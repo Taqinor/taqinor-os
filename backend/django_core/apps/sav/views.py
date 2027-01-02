@@ -41,7 +41,7 @@ from apps.ventes.utils.references import create_with_reference
 from apps.records.champs_stricts import RegexStricte
 
 from . import (
-    actions_lot, activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
+    actions_lot, activity, cause_remede, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
     affectation_auto, attente, couverture, points_entretien, textes_reserves, vues_file,
 )
 from .champs_corps import (
@@ -225,12 +225,6 @@ class SavPremierReponseRequete(drf_serializers.Serializer):
 # déclaré au schéma (un tableau/objet à la place d'un texte levait
 # ``.strip()``/``fromisoformat`` → 500 ; un objet pour ``equipe_id`` ou
 # ``destinataire`` était accepté puis ignoré).
-class SavResoudreRequete(drf_serializers.Serializer):
-    canal_resolution = drf_serializers.ChoiceField(
-        choices=Ticket.CanalResolution.choices, required=False,
-        allow_null=True, allow_blank=True)
-
-
 class SavCloturerRequete(drf_serializers.Serializer):
     """Corps de ``cloturer`` (ACSV60) : forcage responsable motive."""
     sans_facture = BooleenStrict(required=False)
@@ -1374,7 +1368,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         return Response(
             TicketSerializer(ticket, context={'request': request}).data)
 
-    @extend_schema(request=SavResoudreRequete)
+    @extend_schema(request=cause_remede.SavResoudreRequete)
     @action(detail=True, methods=['post'], url_path='resoudre',
             permission_classes=[HasPermissionOrLegacy('sav_gerer')])
     def resoudre(self, request, pk=None):
@@ -1382,14 +1376,14 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
 
         YSERV12 — ``canal_resolution`` optionnel dans le corps : posé
         explicitement AVANT la transition pour ne jamais être écrasé par la
-        proposition automatique (même règle qu'avant YDOCF1)."""
+        proposition automatique (même règle qu'avant YDOCF1). Cause et
+        remède exigés, ou leur motif (``cause_remede``)."""
         ticket = self.get_object()
-        entree = SavResoudreRequete(data=request.data)
-        entree.is_valid(raise_exception=True)
-        canal = entree.validated_data.get('canal_resolution')
-        if canal:
-            ticket.canal_resolution = canal
-        self._appliquer_transition_statut(ticket, Ticket.Statut.RESOLU)
+        corps = cause_remede.lire(ticket, request.data)
+        if corps.get('canal_resolution'):
+            ticket.canal_resolution = corps['canal_resolution']
+        self._appliquer_transition_statut(
+            ticket, Ticket.Statut.RESOLU, resolution=corps)
         return Response(
             TicketSerializer(ticket, context={'request': request}).data)
 
@@ -1541,7 +1535,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                     traites.append(ticket.id)
                 except (ConflitEtat, ValidationError,
                         machine_etats.TransitionInterdite) as exc:
-                    echecs.append({'id': ticket.id, 'raison': str(exc)})
+                    echecs.append({'id': ticket.id, 'raison': actions_lot.phrase(exc)})
 
         elif operation == 'technicien':
             traites += actions_lot.affecter_technicien(

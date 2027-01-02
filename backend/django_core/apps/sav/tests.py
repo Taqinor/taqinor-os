@@ -34,6 +34,7 @@ from apps.stock.models import Produit
 from apps.installations.models import Installation
 from apps.sav.models import Equipement, Ticket, TicketActivity, ContratMaintenance
 from apps.sav.dateutils import add_months
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -449,7 +450,7 @@ class TestTicketWarrantyAndChatter(TestCase):
         self.api.post(f'/api/django/sav/tickets/{closed_id}/demarrer/',
                       {}, format='json')
         self.api.post(f'/api/django/sav/tickets/{closed_id}/resoudre/',
-                      {}, format='json')
+                      MOTIFS, format='json')
         self.api.post(f'/api/django/sav/tickets/{closed_id}/cloturer/',
                       {}, format='json')
         r = self.api.get('/api/django/sav/tickets/')

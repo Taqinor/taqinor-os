@@ -273,13 +273,27 @@ describe('TicketDetail — XS-F5 date de tournée dans l\'en-tête', () => {
 
   it('« Demain » pose la date de demain sans ouvrir de calendrier', async () => {
     const date = await ouvrir({ ...baseTicket, date_tournee: null })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Demain' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Demain' }))
     const demain = new Date()
     demain.setDate(demain.getDate() + 1)
     expect(date).toHaveValue(ymdLocal(demain))
   })
 
-  it('« Demain » un samedi : l’écran avertit et propose le jour travaillé suivant', async () => {
+  it('« Demain » un samedi : le bouton pose et nomme le lundi, jamais le dimanche', async () => {
+    const reel = savApi.getJourTravaille
+    savApi.getJourTravaille = vi.fn((d) => Promise.resolve({ data: {
+      date: d, travaille: d === '2099-03-09', prochain: '2099-03-09' } }))
+    const date = await ouvrir({ ...baseTicket, date_tournee: null })
+    const lundi = await screen.findByRole('button', { name: 'lun. 9' })
+    expect(screen.queryByRole('button', { name: 'Demain' })).toBeNull()
+    fireEvent.click(lundi)
+    expect(date).toHaveValue('2099-03-09')
+    expect(screen.queryByText(/jour non travaillé/)).toBeNull()
+    savApi.getJourTravaille = reel
+  })
+
+  it('une date non travaillée tapée à la main : l’écran avertit et propose le jour suivant', async () => {
     savApi.getJourTravaille = vi.fn((d) => Promise.resolve({ data: {
       date: d, travaille: d === '2099-03-09', prochain: '2099-03-09' } }))
     const date = await ouvrir({ ...baseTicket, date_tournee: null })

@@ -4,7 +4,7 @@ import savApi from '../../../api/savApi'
 import recordsApi from '../../../api/recordsApi'
 import installationsApi from '../../../api/installationsApi'
 import { compressImage } from '../../../ui/file-utils'
-import { champsDuTicket, texteMotifs } from './saisie'
+import { champsDuTicket, corpsResolution, texteMotifs } from './saisie'
 
 // D21 — depuis « Nouveau » ou « Planifié », le geste à distance joue les deux étapes.
 const AVANT_EN_COURS = ['nouveau', 'planifie']
@@ -12,9 +12,9 @@ const AVANT_EN_COURS = ['nouveau', 'planifie']
 function envoiStatut({ ticket, saisie, cible }) {
   if (cible !== 'resolu') return savApi.cloturerTicket(ticket.id)
   if (saisie.canal === 'a_distance' && AVANT_EN_COURS.includes(ticket.statut)) {
-    return savApi.reglerADistanceTicket(ticket.id)
+    return savApi.reglerADistanceTicket(ticket.id, corpsResolution(saisie))
   }
-  return savApi.resoudreTicket(ticket.id, saisie.canal)
+  return savApi.resoudreTicket(ticket.id, corpsResolution(saisie))
 }
 
 function envoisTicket(contexte) {
@@ -41,6 +41,7 @@ function envoisTicket(contexte) {
     libelle: cible === 'resolu' ? 'Ticket résolu' : 'Ticket clôturé',
     envoyer: () => envoiStatut(contexte),
   })
+  if (cible === 'resolu') return liste // cause, remède et motifs sont partis avec le statut
   const champs = champsDuTicket(ticket, saisie)
   liste.push({ cle: 'champs', libelle: 'Cause, remède et lieu', envoyer: () => savApi.updateTicket(id, champs) })
   const motifs = texteMotifs(saisie)

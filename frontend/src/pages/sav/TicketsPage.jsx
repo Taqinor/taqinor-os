@@ -25,7 +25,7 @@ import {
   filterTickets,
   sortTickets,
   statusLabel,
-  statusCountsIndependants,
+  statusCountsIndependants, filtresToutesColonnes,
   filtresPourStatut, descriptionListeVide,
 } from '../../features/sav/ticketStatuses'
 import {
@@ -167,8 +167,9 @@ export default function TicketsPage() {
 
   // Une vue fixe son propre périmètre : le filtre « ouverts » par défaut ne la rogne pas.
   const rows = useMemo(
-    () => sortTickets(filterTickets(lignes, vue ? { ...filters, ouvert: 'tous' } : filters), 'statut', 'asc'),
-    [lignes, vue, filters])
+    () => sortTickets(filterTickets(lignes, (vue && { ...filters, ouvert: 'tous' })
+      || (view === 'kanban' && filtresToutesColonnes(filters)) || filters), 'statut', 'asc'),
+    [lignes, vue, view, filters])
 
   // L306/L314 — comptes par statut (ordre funnel) ; ACSV106 : hors filtres statut/ouverts.
   const counts = useMemo(() => statusCountsIndependants(lignes, filters), [lignes, filters])

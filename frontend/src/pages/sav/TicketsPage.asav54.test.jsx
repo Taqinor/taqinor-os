@@ -44,14 +44,14 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailM
   getTicket: vi.fn((id) => Promise.resolve({ data: serveur.tickets[id] })),
   getCausesDefaillance: vi.fn(() => Promise.resolve({ data: [{ id: 11, nom: 'Surchauffe' }, { id: 12, nom: 'Câblage' }] })),
   getRemedesDefaillance: vi.fn(() => Promise.resolve({ data: [{ id: 21, nom: 'Remplacement ventilateur' }] })),
-  resoudreTicket: vi.fn((id) => {
+  resoudreTicket: vi.fn((id, corps) => {
     serveur.journal.push(`POST resoudre ${id}`)
-    serveur.tickets[id] = { ...serveur.tickets[id], statut: 'resolu' }
+    serveur.tickets[id] = { ...serveur.tickets[id], ...corps, statut: 'resolu' }
     return Promise.resolve({ data: serveur.tickets[id] })
   }),
-  reglerADistanceTicket: vi.fn((id) => {
+  reglerADistanceTicket: vi.fn((id, corps) => {
     serveur.journal.push(`POST regler-a-distance ${id}`)
-    serveur.tickets[id] = { ...serveur.tickets[id], statut: 'resolu', canal_resolution: 'a_distance' }
+    serveur.tickets[id] = { ...serveur.tickets[id], ...corps, statut: 'resolu', canal_resolution: 'a_distance' }
     return Promise.resolve({ data: serveur.tickets[id] })
   }),
   updateTicket: vi.fn((id, data) => {
@@ -111,7 +111,7 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     fireEvent.click(await screen.findByRole('button', { name: 'Remplacement ventilateur' }))
     fireEvent.click(screen.getByRole('button', { name: 'Résoudre le ticket' }))
     await waitFor(() => expect(serveur.tickets[1].cause).toBe(11))
-    expect(serveur.journal.slice(0, 2)).toEqual(['POST resoudre 1', 'PATCH-wizard 1'])
+    expect(serveur.journal.slice(0, 2)).toEqual(['POST resoudre 1'])
     expect(serveur.tickets[1].remede).toBe(21)
     // Le lien d'enquête préparé reste visible et copiable assistant fermé.
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Assistant de clôture' })).not.toBeInTheDocument())

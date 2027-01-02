@@ -3,7 +3,7 @@
 La machine d'états ne s'assouplit pas : le serveur joue « En cours » puis
 « Résolu » par LE service des écrans, dans une seule transaction, avec le canal
 « à distance ». L'historique garde les deux étapes (qui et quand) ; aucune
-intervention n'est créée. Cause et remède déjà posés sont gardés.
+intervention n'est créée. Cause et remède exigés, comme pour « Résoudre ».
 
 Fichier à part : ``views.py`` ne grossit plus.
 """
@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from authentication.permissions import HasPermissionOrLegacy
 from core.conflit_etat import ConflitEtat
 
-from . import selectors_assistant as lectures, services as sav_services
+from . import cause_remede, selectors_assistant as lectures, services as sav_services
 from .couverture import tickets_regles_a_distance
 from .models import Ticket
 from .serializers import TicketSerializer
@@ -55,7 +55,7 @@ def _deja_regle(statut, canal):
 
 
 @transaction.atomic
-def _regler(ticket, request):
+def _regler(ticket, request, corps):
     """Les deux transitions sous verrou ; un second envoi ne rejoue rien."""
     frais = Ticket.objects.select_for_update().get(pk=ticket.pk)
     if frais.annule:
@@ -65,18 +65,21 @@ def _regler(ticket, request):
     if frais.statut not in DEPART:
         raise ConflitEtat({'detail': (
             'Ce ticket est déjà terminé : rouvrez-le pour le régler à distance.')})
+    if manque := cause_remede.refus(frais, corps):  # avant toute écriture
+        raise ConflitEtat(manque)
     ticket.refresh_from_db(fields=['statut'])  # relu sous le verrou
     try:
         sav_services.appliquer_transition_ticket(
             ticket, Ticket.Statut.EN_COURS, request.user, request=request)
         ticket.canal_resolution = A_DISTANCE
         sav_services.appliquer_transition_ticket(
-            ticket, Ticket.Statut.RESOLU, request.user, request=request)
+            ticket, Ticket.Statut.RESOLU, request.user, request=request,
+            resolution=corps)
     except sav_services.TransitionTicketRefusee as exc:
         raise ConflitEtat(exc.detail)
 
 
-@extend_schema(request=None, responses={200: TicketSerializer})
+@extend_schema(request=cause_remede.SavResoudreRequete, responses={200: TicketSerializer})
 @api_view(['POST'])
 @permission_classes([HasPermissionOrLegacy('sav_gerer')])
 def regler_a_distance(request, pk):
@@ -84,7 +87,7 @@ def regler_a_distance(request, pk):
     ticket = lectures.ticket_pour_fiche(request.user, pk)
     if ticket is None:
         raise NotFound('Ticket introuvable.')
-    _regler(ticket, request)
+    _regler(ticket, request, cause_remede.lire(ticket, request.data))
     ticket.refresh_from_db()
     return Response(TicketSerializer(ticket, context={'request': request}).data)
 

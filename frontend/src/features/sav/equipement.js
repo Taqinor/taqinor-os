@@ -10,6 +10,11 @@ export const EQUIP_STATUTS = [
   { value: 'hors_service', label: 'Hors service' },
 ]
 
+/* « Remplacé » n'est jamais un choix : le retrait de l'appareil sur un ticket le pose
+   seul, et le serveur refuse d'y entrer comme d'en sortir. */
+export const statutsChoisissables = (actuel) => EQUIP_STATUTS
+  .filter((s) => (s.value === 'remplace') === (actuel === 'remplace'))
+
 export const EQUIP_STATUT_LABELS = {
   en_service: 'En service',
   remplace: 'Remplacé',

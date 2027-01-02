@@ -52,6 +52,16 @@ export function champsDuTicket(ticket, saisie) {
   return { ...champs, canal_resolution: saisie.canal }
 }
 
+// Ce que « résoudre » exige, dans le MÊME envoi : le serveur refuse sans lui.
+export function corpsResolution(saisie) {
+  const corps = { canal_resolution: saisie.canal }
+  if (saisie.sansCause) corps.motif_cause = saisie.motifCause.trim()
+  else if (saisie.cause) corps.cause = Number(saisie.cause)
+  if (saisie.sansRemede) corps.motif_remede = saisie.motifRemede.trim()
+  else if (saisie.remede) corps.remede = Number(saisie.remede)
+  return corps
+}
+
 // XS-S12 — le motif de la sortie honnête, écrit au fil du ticket.
 export function texteMotifs(saisie) {
   return [

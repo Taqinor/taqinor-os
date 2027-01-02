@@ -19,9 +19,19 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
-from apps.sav.models import Ticket, TicketActivity
+from apps.sav.models import CauseDefaillance, RemedeDefaillance, ReponseType, Ticket, TicketActivity
 
 User = get_user_model()
+
+#: Résoudre exige cause et remède, ou leur motif : la sortie courte des essais.
+MOTIFS = {'motif_cause': 'essai', 'motif_remede': 'essai'}
+
+
+def cause_et_remede(company):
+    """Champs d'un ticket déjà codifié (portes sans corps : lot, macro, assistant)."""
+    return {
+        'cause': CauseDefaillance.objects.get_or_create(company=company, nom='Usure')[0],
+        'remede': RemedeDefaillance.objects.get_or_create(company=company, nom='Remplacement')[0]}
 
 
 def make_company(slug='sav-ydocf1', nom='Sav Co YDOCF1'):
@@ -52,10 +62,10 @@ class YDOCF1MachineEtatsTest(TestCase):
             client=self.client_obj, installation=self.inst,
             type=Ticket.Type.CORRECTIF, created_by=self.admin)
 
-    def _post(self, action):
+    def _post(self, action, corps=None):
         return self.api.post(
             f'/api/django/sav/tickets/{self.ticket.pk}/{action}/',
-            {}, format='json')
+            corps or {}, format='json')
 
     def test_saut_illegal_nouveau_vers_cloture_refuse(self):
         resp = self._post('cloturer')
@@ -76,7 +86,7 @@ class YDOCF1MachineEtatsTest(TestCase):
         self.assertEqual(r2.status_code, 200, r2.data)
         self.assertEqual(r2.data['statut'], 'en_cours')
 
-        r3 = self._post('resoudre')
+        r3 = self._post('resoudre', MOTIFS)
         self.assertEqual(r3.status_code, 200, r3.data)
         self.assertEqual(r3.data['statut'], 'resolu')
 
@@ -96,6 +106,68 @@ class YDOCF1MachineEtatsTest(TestCase):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.statut, Ticket.Statut.NOUVEAU)
+
+    # ── D1 — résoudre exige cause et remède, par TOUTES les portes ──────────
+
+    def _portes_vers_resolu(self):
+        """Chaque geste humain qui peut poser « Résolu », sans cause ni remède."""
+        t, macro = self.ticket.pk, ReponseType.objects.create(
+            company=self.company, titre='Réglé', corps='Réglé.', nouveau_statut='resolu')
+        lot = {'ids': [t], 'operation': 'statut', 'statut': 'resolu'}
+        return {
+            'action résoudre': (f'{t}/resoudre/', {}),
+            'réglé à distance': (f'{t}/regler-a-distance/', {}),
+            'menu Statut et lot': ('actions-groupees/', lot),
+            'réponse type': (f'{t}/noter/', {'reponse_type_id': macro.pk}),
+            'assistant': (f'../assistant/tickets/{t}/resoudre/', {}),
+        }
+
+    def _poster(self, chemin, corps):
+        base = '/api/django/sav/tickets/'
+        url = '/api/django/sav/' + chemin[3:] if chemin.startswith('../') else base + chemin
+        return self.api.post(url, corps, format='json')
+
+    def test_aucune_porte_ne_resout_sans_cause_ni_remede(self):
+        for nom, (chemin, corps) in self._portes_vers_resolu().items():
+            with self.subTest(nom):
+                Ticket.objects.filter(pk=self.ticket.pk).update(statut='en_cours')
+                resp = self._poster(chemin, corps)
+                if 'echecs' in resp.data:
+                    self.assertEqual(resp.data['traites'], [])
+                    message = resp.data['echecs'][0]['raison']
+                else:
+                    self.assertEqual(resp.status_code, 409, resp.data)
+                    message = str(resp.data.get('detail') or resp.data['statut'])
+                self.assertTrue(message.startswith(
+                    'Impossible de résoudre : il manque la cause et le remède.'), message)
+                self.assertNotIn('ErrorDetail', message)
+                self.ticket.refresh_from_db()
+                self.assertEqual(self.ticket.statut, 'en_cours')
+                self.assertIsNone(self.ticket.date_resolution)
+
+    def test_toutes_les_portes_resolvent_un_ticket_codifie(self):
+        for nom, (chemin, corps) in self._portes_vers_resolu().items():
+            with self.subTest(nom):
+                Ticket.objects.filter(pk=self.ticket.pk).update(
+                    statut='en_cours', canal_resolution=None, **cause_et_remede(self.company))
+                resp = self._poster(chemin, corps)
+                self.assertLess(resp.status_code, 300, resp.data)
+                self.ticket.refresh_from_db()
+                self.assertEqual(self.ticket.statut, 'resolu')
+
+    def test_resoudre_porte_cause_et_motif_dans_le_meme_envoi(self):
+        Ticket.objects.filter(pk=self.ticket.pk).update(statut='en_cours')
+        codes = cause_et_remede(self.company)
+        for corps in ({'cause': codes['cause'].pk}, {'motif_cause': 'x', 'motif_remede': '  '}):
+            self.assertEqual(self._post('resoudre', corps).data['code'], 'cause_remede_manquants')
+        etranger = CauseDefaillance.objects.create(
+            company=make_company('sav-ydocf1-b', 'Autre'), nom='Ailleurs')
+        self.assertEqual(self._post('resoudre', {'cause': etranger.pk, **MOTIFS}).status_code, 404)
+        resp = self._post('resoudre', {'cause': codes['cause'].pk, 'motif_remede': 'client parti'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.ticket.refresh_from_db()
+        self.assertEqual((self.ticket.cause, self.ticket.remede), (codes['cause'], None))
+        self.assertTrue(self.ticket.activites.filter(body='Sans remède : client parti').exists())
 
     def test_transition_meme_statut_est_noop(self):
         # NOUVEAU → PLANIFIE → PLANIFIE (re-poster la même action cible) : la

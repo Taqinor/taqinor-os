@@ -52,8 +52,6 @@ function Refus({
   )
 }
 
-/** Les deux dates courantes en un clic (XS-F5). */
-const RACCOURCIS = [['Aujourd’hui', 0], ['Demain', 1]]
 const dansNJours = (n) => {
   const d = new Date()
   d.setDate(d.getDate() + n)
@@ -63,18 +61,51 @@ const dansNJours = (n) => {
 const jourLong = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(
   'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
-/** Le client voit cette date : un jour non travaillé se dit, avec le suivant. */
-function AvisJourChome({ date, set }) {
+const jourCourt = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(
+  'fr-FR', { weekday: 'short', day: 'numeric' })
+
+/** Ce que le calendrier de la société dit d'un jour ; `null` tant qu'il n'a pas répondu. */
+function useJourTravaille(date) {
   const [lu, setLu] = useState(null)
   useEffect(() => {
     let actif = true
     Promise.resolve()
       .then(() => savApi.getJourTravaille(date))
-      .then((r) => { if (actif) setLu({ date, ...r.data }) })
-      .catch(() => {})
+      .then((r) => { if (actif) setLu({ ...r.data, date }) })
+      .catch(() => { if (actif) setLu({ date }) })
     return () => { actif = false }
   }, [date])
-  if (lu?.date !== date || lu.travaille !== false) return null
+  return lu?.date === date ? lu : null
+}
+
+/** Les deux dates courantes en un clic (XS-F5). Demain chômé : le bouton pose, et
+    nomme, le jour travaillé suivant. Il attend la réponse pour ne pas poser un dimanche. */
+function RaccourcisDate({ value, set }) {
+  const aujourdhui = dansNJours(0)
+  const demain = dansNJours(1)
+  const lu = useJourTravaille(demain)
+  const suivant = lu?.travaille === false ? lu.prochain : demain
+  const bouton = (jour, libelle, props) => (
+    <Button type="button" size="sm" className="h-7 flex-1 px-2 text-xs" {...props}
+            variant={value === jour ? 'secondary' : 'outline'} aria-pressed={value === jour}
+            onClick={() => set('date_tournee', jour)}>
+      {libelle}
+    </Button>
+  )
+  return (
+    <div className="flex gap-1">
+      {bouton(aujourdhui, 'Aujourd’hui')}
+      {suivant === demain
+        ? bouton(demain, 'Demain', { disabled: !lu })
+        : bouton(suivant, jourCourt(suivant), { title: `Prochain jour travaillé : ${jourLong(suivant)}` })}
+    </div>
+  )
+}
+
+/** Le client voit cette date : un jour non travaillé se dit, avec le suivant. */
+function AvisJourChome({ date, set }) {
+  const lu = useJourTravaille(date)
+  if (lu?.travaille !== false) return null
   return (
     <div role="status" className="flex flex-col gap-1 text-xs">
       <p className="text-destructive">{jourLong(date)} : jour non travaillé. Le client verra cette date.</p>
@@ -93,18 +124,7 @@ function ChampTournee({ datePosee, value, set, peutGerer }) {
       <Input type="date" aria-label="Date de tournée" value={value ?? ''} disabled={!peutGerer}
              onChange={(e) => set('date_tournee', e.target.value)} />
       {peutGerer && value && value !== datePosee && <AvisJourChome date={value} set={set} />}
-      {peutGerer && (
-        <div className="flex gap-1">
-          {RACCOURCIS.map(([libelle, jours]) => (
-            <Button key={jours} type="button" size="sm" className="h-7 flex-1 px-2 text-xs"
-                    variant={value === dansNJours(jours) ? 'secondary' : 'outline'}
-                    aria-pressed={value === dansNJours(jours)}
-                    onClick={() => set('date_tournee', dansNJours(jours))}>
-              {libelle}
-            </Button>
-          ))}
-        </div>
-      )}
+      {peutGerer && <RaccourcisDate value={value} set={set} />}
       {datePosee && !value && (
         <p className="text-xs text-muted-foreground">
           Une date de tournée se remplace, elle ne se retire pas ici.

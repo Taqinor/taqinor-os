@@ -74,11 +74,11 @@ const savApi = {
   planifierTicket: (id) => api.post(`/sav/tickets/${id}/planifier/`),
   demarrerTicket: (id) => api.post(`/sav/tickets/${id}/demarrer/`),
   // D21 — « Réglé à distance » : « En cours » puis « Résolu » en un seul geste.
-  reglerADistanceTicket: (id) => api.post(`/sav/tickets/${id}/regler-a-distance/`),
+  // Corps = { canal_resolution, cause, remede, motif_cause, motif_remede } : le
+  // serveur refuse de résoudre sans cause ni remède (ou leur motif).
+  reglerADistanceTicket: (id, corps) => api.post(`/sav/tickets/${id}/regler-a-distance/`, corps),
   getReglesADistance: () => api.get('/sav/tickets/regles-a-distance/'),
-  resoudreTicket: (id, canalResolution) =>
-    api.post(`/sav/tickets/${id}/resoudre/`,
-      canalResolution ? { canal_resolution: canalResolution } : {}),
+  resoudreTicket: (id, corps) => api.post(`/sav/tickets/${id}/resoudre/`, corps),
   // ACSV60 — `corps` = { sans_facture: true, motif } : forçage responsable.
   cloturerTicket: (id, corps) => api.post(`/sav/tickets/${id}/cloturer/`, corps),
   // XSAV11 — réouverture d'un ticket vers « nouveau » (transition gardée ;

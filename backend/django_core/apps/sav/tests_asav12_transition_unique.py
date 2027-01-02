@@ -37,6 +37,7 @@ from apps.stock.models import Produit
 from core.events import ticket_resolu
 from core.test_utils import WideTeardownTimeoutMixin
 from testkit.verrous import attendre_un_ecrivain_bloque
+from apps.sav.tests_ydocf1 import MOTIFS, cause_et_remede
 
 User = get_user_model()
 
@@ -130,7 +131,7 @@ class TransitionUniqueTests(TestCase):
         a, _ = self._jumeau('A')
         b, _ = self._jumeau('B')
         with patch('apps.automation.engine.evaluate') as evaluate:
-            r = self.api.post(f'/api/django/sav/tickets/{a.pk}/resoudre/')
+            r = self.api.post(f'/api/django/sav/tickets/{a.pk}/resoudre/', MOTIFS, format='json')
             self.assertEqual(r.status_code, 200, r.content)
             self._resoudre_par_intervention(b)
         cibles = [c.args[1].pk for c in evaluate.call_args_list
@@ -208,7 +209,8 @@ class TransitionCroiseeTests(WideTeardownTimeoutMixin, TransactionTestCase):
             a_tient.wait(5)
             api = APIClient()
             api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.admin)}')
-            res['b'] = api.post(f'/api/django/sav/tickets/{self.ticket.pk}/resoudre/').status_code
+            res['b'] = api.post(
+                f'/api/django/sav/tickets/{self.ticket.pk}/resoudre/', MOTIFS, format='json').status_code
             connection.close()
         fils = [threading.Thread(target=fil_a), threading.Thread(target=fil_b)]
         for fil in fils:
@@ -310,7 +312,7 @@ class TransitionAssistantTests(TestCase):
 
     def test_resoudre_canal_et_refus_hors_fenetre(self):
         self._notifier(True)
-        t = self._ticket(Ticket.Statut.EN_COURS)
+        t = self._ticket(Ticket.Statut.EN_COURS, **cause_et_remede(self.company))
         with patch('apps.crm.selectors.hors_heures_ouvrees', return_value=True):
             refuse = self._poster(t, {'canal_resolution': 'a_distance'}, 'resoudre')
         self.assertEqual((refuse.status_code, refuse.data['code']), (409, 'hors_fenetre_envoi'))

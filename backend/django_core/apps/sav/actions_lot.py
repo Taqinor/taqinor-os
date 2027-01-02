@@ -31,6 +31,16 @@ SCHEMA_ACTIONS_GROUPEES = inline_serializer('SavActionsGroupeesRequete', {
 })
 
 
+def phrase(exc):
+    """La phrase d'un refus, telle qu'un écran la montre. Un refus par champ est un
+    dictionnaire : ``str()`` en rendait le code interne."""
+    detail = getattr(exc, 'detail', None)
+    while isinstance(detail, (dict, list)) and detail:
+        detail = (detail.get('detail') or next(iter(detail.values()))
+                  if isinstance(detail, dict) else detail[0])
+    return str(detail or exc)
+
+
 def replanifier(ticket, jour):
     """ZMFG3 — pose (ou retire) la ``date_tournee`` d'UN ticket, sans toucher
     ni le statut ni le technicien. Action unitaire et lot."""

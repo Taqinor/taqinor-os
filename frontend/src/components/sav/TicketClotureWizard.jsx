@@ -50,11 +50,14 @@ export default function TicketClotureWizard(props) {
   const envoi = useEnvoiCloture({
     ...props, cible: statutCible, saisie, produits, intervention, onToutParti: () => brouillon.oublier(),
   })
+  // À la résolution, cause, remède et motifs partent AVEC le statut.
+  const ecrits = statutCible === 'resolu' && envoi.partis.statut
+    ? { ...envoi.partis, champs: true, motifs: true } : envoi.partis
   const brouillon = useBrouillonCloture(ticket.id, saisie,
-    envoi.termine ? { termine: true } : envoi.partis)
+    envoi.termine ? { termine: true } : ecrits)
   const reseau = useAttenteReseau(envoi.envoyer)
   const manquants = manques(saisie)
-  const verrou = !!envoi.partis.champs
+  const verrou = !!ecrits.champs
   const terrain = { saisie, maj, partis: envoi.partis, echecs: envoi.echecs,
     attente: reseau.attente || envoi.enCours }
 

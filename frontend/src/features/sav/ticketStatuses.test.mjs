@@ -14,6 +14,7 @@ import {
   ticketAgeDays,
   statusCounts,
   statusCountsIndependants,
+  filtresToutesColonnes,
   filtresPourStatut,
   TICKET_PRIORITES,
   prioriteBulkLabel,
@@ -146,6 +147,9 @@ test('ACSV106 — compteurs indépendants du filtre de statut et de « Ouverts s
   assert.equal(c.find((x) => x.key === 'nouveau').count, 1)
   assert.equal(c.find((x) => x.key === 'resolu').count, 1) // le type filtre toujours
   assert.equal(c.find((x) => x.key === 'cloture').count, 0) // annulé exclu
+  // N5 — les colonnes du Kanban comptent la même population que les compteurs.
+  const colonnes = filterTickets(items, filtresToutesColonnes({ type: 'correctif' }))
+  for (const { key, count } of c) assert.equal(colonnes.filter((t) => t.statut === key).length, count, key)
   const f = filtresPourStatut(EMPTY_TICKET_FILTERS, 'resolu')
   assert.deepEqual([f.statut, f.ouvert], ['resolu', 'tous'])
   assert.equal(filterTickets(items, f).length, 2)

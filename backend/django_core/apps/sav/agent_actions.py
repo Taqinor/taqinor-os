@@ -296,8 +296,9 @@ RESOUDRE_TICKET = AgentAction(
     key='sav.ticket.resoudre',
     label='Résoudre un ticket SAV (le client est prévenu si le réglage SAV est allumé)',
     description=(
-        "Sert à : résoudre, après confirmation, un ticket SAV en cours (canal "
-        "à distance ou sur site). Le client est prévenu si la notification SAV "
+        "Sert à : résoudre, après confirmation, un ticket SAV en cours dont la "
+        "cause et le remède sont déjà posés, sinon refus (canal à distance "
+        "ou sur site). Le client est prévenu si la notification SAV "
         "est allumée, jamais hors de la fenêtre d'envoi (8 h 30, jours "
         "ouvrés : refus). Ne pas utiliser pour : clôturer ou rouvrir "
         "(sav.ticket.transition). Exemple : « le ticket 88 est réglé à "

@@ -21,6 +21,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.sav.models import Ticket
 from apps.sav.selectors import taux_reouverture
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -101,7 +102,7 @@ class XSAV11ReopenTest(TestCase):
                 {}, format='json')
             self.api.post(
                 f'/api/django/sav/tickets/{self.ticket.pk}/resoudre/',
-                {}, format='json')
+                MOTIFS, format='json')
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.reopen_count, 3)
 

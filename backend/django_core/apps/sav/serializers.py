@@ -136,6 +136,9 @@ class EquipementSerializer(SupervisionFicheMixin, SansMontantMixin,
         actuel = getattr(self.instance, 'statut', None)
         if value != actuel and Equipement.Statut.REMPLACE in (value, actuel):
             raise ConflitEtat({'statut': [
+                '« Remplacé » ne se choisit pas ici : il se pose tout seul quand '
+                "un ticket SAV enregistre le retrait de l'appareil."
+                if value == Equipement.Statut.REMPLACE else
                 'Un équipement remplacé ne revient au parc que par un '
                 'nouveau remplacement.']})
         return value

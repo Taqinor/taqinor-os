@@ -223,6 +223,20 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     expect(savApi.updateTicket).toHaveBeenCalledWith(9, { canal_resolution: 'sur_site' })
   })
 
+  it('D1 — résoudre porte cause et remède, ou leur motif, dans le MÊME envoi que le statut', async () => {
+    const onTermine = vi.fn()
+    await rendreEtChargerReferentiels({ onTermine, statutCible: 'resolu' })
+    cliquer('Usure normale')
+    cliquer('Sans remède')
+    saisir('Pourquoi il n\'y a pas de remède', 'À surveiller')
+    cliquer('Résoudre le ticket')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(savApi.resoudreTicket).toHaveBeenCalledWith(
+      9, { canal_resolution: 'sur_site', cause: 2, motif_remede: 'À surveiller' })
+    expect(savApi.updateTicket).not.toHaveBeenCalled()
+    expect(savApi.noterTicket).not.toHaveBeenCalledWith(9, expect.stringContaining('Sans remède'))
+  })
+
   it('un seul appui envoie pièce, photo et compte rendu, après la résolution', async () => {
     const onTermine = vi.fn()
     await choisirCauseEtRemede({ onTermine, statutCible: 'resolu' })
@@ -234,8 +248,7 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     expect(recordsApi.uploadAttachment).toHaveBeenCalledWith('sav.ticket', 9, expect.any(File))
     expect(installationsApi.updateIntervention).toHaveBeenCalledWith(5, { compte_rendu: 'Fusible remplacé.' })
     const rang = (f) => f.mock.invocationCallOrder[0]
-    expect(rang(savApi.resoudreTicket)).toBeLessThan(rang(savApi.updateTicket))
-    expect(rang(savApi.updateTicket)).toBeLessThan(rang(savApi.addTicketPiece))
+    expect(rang(savApi.resoudreTicket)).toBeLessThan(rang(savApi.addTicketPiece))
   })
 
   it('à la clôture la pièce part avant le statut, pour que « non facturé » soit jugé avec elle', async () => {
@@ -297,7 +310,7 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     cliquer('Réessayer l\'envoi')
     await waitFor(() => expect(onTermine).toHaveBeenCalled())
     expect(savApi.resoudreTicket).toHaveBeenCalledTimes(1)
-    expect(savApi.updateTicket).toHaveBeenCalledTimes(1)
+    expect(savApi.updateTicket).not.toHaveBeenCalled()
     expect(recordsApi.uploadAttachment).toHaveBeenCalledTimes(1)
     expect(installationsApi.updateIntervention).toHaveBeenCalledTimes(1)
     const cles = savApi.addTicketPiece.mock.calls.map((c) => c[2].idempotencyKey)
@@ -340,10 +353,9 @@ describe('Retouches après essai sur le serveur', () => {
     await screen.findByText(/Stock insuffisant\./)
     cliquer('Réessayer l\'envoi')
     await waitFor(() => expect(onTermine).toHaveBeenCalled())
-    expect(savApi.noterTicket.mock.calls).toEqual([
-      [9, 'Cause non trouvée : panne disparue'],
-      [9, 'Compte rendu : Fusible remplacé.'],
-    ])
+    expect(savApi.resoudreTicket).toHaveBeenCalledWith(
+      9, { canal_resolution: 'sur_site', motif_cause: 'panne disparue', remede: 7 })
+    expect(savApi.noterTicket.mock.calls).toEqual([[9, 'Compte rendu : Fusible remplacé.']])
     expect(installationsApi.updateIntervention).not.toHaveBeenCalled()
   })
 

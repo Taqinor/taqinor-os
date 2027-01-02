@@ -180,6 +180,18 @@ describe('CalendarQuickCreateDialog (WIR178 — client obligatoire)', () => {
     expect(savApi.createTicket).not.toHaveBeenCalled()
   })
 
+  it('N3 — « Aucun client » n\'est dit qu\'après une recherche, jamais à l\'ouverture', async () => {
+    const user = userEvent.setup()
+    render(<TicketCalendarView tickets={tickets} onSelect={() => {}} onReload={() => {}} />)
+    await ouvrirQuickCreate(user)
+    await user.click(screen.getByRole('combobox', { name: 'Client' }))
+    expect(await screen.findByText('Tapez le nom ou l’ICE du client.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun client dans vos données')).toBeNull()
+    searchClients.mockResolvedValueOnce({ data: { results: [] } })
+    await user.type(screen.getByRole('searchbox'), 'z')
+    expect(await screen.findByText('Aucun client dans vos données')).toBeInTheDocument()
+  })
+
   it('crée le ticket avec le client sélectionné dans le corps réel puis le replanifie', async () => {
     const user = userEvent.setup()
     render(<TicketCalendarView tickets={tickets} onSelect={() => {}} onReload={() => {}} />)

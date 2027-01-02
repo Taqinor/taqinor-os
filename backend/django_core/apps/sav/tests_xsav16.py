@@ -26,6 +26,7 @@ from apps.sav.models import Equipement, Ticket
 from apps.sav.services import (
     DowntimeOverlapError, disponibilite_equipement, ouvrir_downtime,
 )
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -161,7 +162,7 @@ class XSAV16DowntimeTest(TestCase):
         api.post(f'/api/django/sav/tickets/{ticket.id}/demarrer/',
                  {}, format='json')
         resp = api.post(f'/api/django/sav/tickets/{ticket.id}/resoudre/',
-                        {}, format='json')
+                        MOTIFS, format='json')
         self.assertEqual(resp.status_code, 200, resp.content)
         dt.refresh_from_db()
         self.assertIsNotNone(dt.fin)
@@ -175,7 +176,7 @@ class XSAV16DowntimeTest(TestCase):
         api.post(f'/api/django/sav/tickets/{ticket.id}/demarrer/',
                  {}, format='json')
         api.post(f'/api/django/sav/tickets/{ticket.id}/resoudre/',
-                 {}, format='json')
+                 MOTIFS, format='json')
         dt.refresh_from_db()
         fin_apres_premiere_cloture = dt.fin
         # Seconde transition (résolu → clôturé) -> ne doit pas planter ni
