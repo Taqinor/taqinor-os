@@ -1,4 +1,5 @@
 import { Button, Input } from '../../../ui'
+import BoutonDore from './BoutonDore'
 
 // ENF19 — les contrôles « Arrêter la cadence » (bouton, puis motif OBLIGATOIRE +
 // Annuler/Confirmer), partagés par la file du Cockpit (RelancesDuJourWidget) et la
@@ -30,9 +31,9 @@ export default function ArretCadenceChamps({
       >
         Annuler
       </Button>
-      <Button type="button" size="sm" disabled={busy || !motif.trim()} onClick={onConfirmer}>
+      <BoutonDore type="button" size="sm" disabled={busy || !motif.trim()} onClick={onConfirmer}>
         Confirmer
-      </Button>
+      </BoutonDore>
     </>
   )
 }
