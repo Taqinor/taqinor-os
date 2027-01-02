@@ -151,6 +151,7 @@ class NoteDeCalculSurCalepinageReelTest(SimpleTestCase):
             layout_hash = 'a' * 64
             version_moteur = 'v'
             roof_image = ''
+            chaines_a_la_pose = True  # D-ACAL-421 — comme le pivot simulé (``PivotSansBase``)
 
             def __init__(self, pivot):
                 self.roof_layout = pivot.roof_layout

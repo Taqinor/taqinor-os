@@ -26,9 +26,11 @@ Run:
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
+from apps.calepinage.tests import test_acal_ecart_devis as _ecart
 from apps.crm.models import Client
 from apps.stock.models import Produit
 from apps.ventes.models import Devis
@@ -773,8 +775,8 @@ class BilanSansBatterieUniqueTest(SimpleTestCase):
         from apps.ventes.horaire import bilan_sans_batterie as S
         bloc, _ = self._cas()
         with mock.patch(self.PATCH_SERVI, side_effect=self.INTERDIT) as lu, self._tarifs():
-            avec = dict(bloc, batterie_kwh_utile=4.6)
-            self.assertIs(S.bilan_sans_unique(self._devis('brouillon', avec), avec), avec)
+            avec = dict(bloc, batterie_kwh_utile=4.6)  # D-ACAL-416 : un brouillon à batterie est DANS le champ
+            self.assertIs(S.bilan_sans_unique(self._devis('envoye', avec), avec), avec)
             pro = self._devis('brouillon', bloc)
             pro.mode_installation = 'commercial'
             self.assertIs(S.bilan_sans_unique(pro, bloc), bloc)
@@ -833,17 +835,20 @@ class BilanSansBatterieUniqueTest(SimpleTestCase):
                 mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
                            side_effect=lambda pk, company, *, batterie: 'avec' if batterie else 'sans'):
             M._base_de_la_pose(resultat, en_memoire, None)
-            resultat.deux_options = True  # L93K-4 : à deux options, « sans » garde les journées types
+            resultat.deux_options = True  # D-ACAL-416 : à deux options aussi, « sans » lit sa simulation
             M._base_de_la_pose(resultat, a_deux, None)
-        self.assertEqual((getattr(a_deux, BS.ATTRIBUT_BILAN), hasattr(a_deux, S.ATTRIBUT_BILAN)), ('avec', False))
+        self.assertEqual((getattr(a_deux, BS.ATTRIBUT_BILAN), getattr(a_deux, S.ATTRIBUT_BILAN)), ('avec', 'sans'))
         self.assertEqual((getattr(en_memoire, BS.ATTRIBUT_BILAN), getattr(en_memoire, S.ATTRIBUT_BILAN)),
                          ('avec', 'sans'))
         # Une simulation avec batterie rangée après la conception la fait relire une fois, jamais deux.
-        with mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose', return_value=servi) as lu:
+        with mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
+                        side_effect=lambda *a, batterie: servi if batterie else None) as lu:
             for etude, attendu in ((bloc, True), (conception, False)):
                 suivie = SimpleNamespace(marche='residentiel', blocs={'etude_horaire': etude})
                 self.assertIs(R._bilan_a_suivre(suivie, None, 5), attendu)
-            self.assertEqual(lu.call_args.kwargs, {'batterie': True})
+            # D-ACAL-416 : la conception à batterie suit aussi la simulation de sa colonne « sans ».
+            self.assertEqual([appel.kwargs for appel in lu.call_args_list[-2:]],
+                             [{'batterie': True}, {'batterie': False}])
 
     def test_commande_liste_les_brouillons_sans_batterie_sans_rien_ecrire(self):
         """Lue sous ``lecture_de_liste`` (aucune relance en file) ; mutant : retirer le bloc ⇒ échec."""
@@ -973,3 +978,158 @@ class CommandesDeListeNeMettentRienEnFileTest(BaseDevisLive):
         self.assertEqual([lu['simule'] for lu in lectures], [True] * 3)
         self.assertEqual(lectures[1:], lectures[:1] * 2)
         self.assertEqual(publie.call_count, 1)
+
+
+class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
+    """ACAL2148 — le devis à deux options de tailles différentes (8 panneaux sans batterie, 5 avec), tel que l'éditeur
+    de devis le demande à ``conception/apercu/``."""
+
+    _deux_options_8_et_5 = _ecart.EcartDevisTest._deux_options_8_et_5
+
+    def setUp(self):
+        from apps.calepinage.services import pose_pour_moteur
+        from apps.calepinage.tests._m0_en_attente import pvgis_injoignable
+
+        super().setUp()
+        manquants = pose_pour_moteur._manquants
+        for bouchon in (pvgis_injoignable(),
+                        patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=_ecart.MATERIEL),
+                        patch.object(pose_pour_moteur, '_manquants',  # la pose complète : la taille vendue s'en écarte
+                                     side_effect=lambda *a, **k: (*manquants(*a, **k)[:2], []))):
+            bouchon.__enter__()
+            self.addCleanup(bouchon.__exit__, None, None, None)
+        self.devis, self.lire = self._deux_options_8_et_5()
+        produits = {p.sku[-1]: p.pk for p in Produit.objects.filter(sku__startswith='L93F18-')}
+        calepinage = django_apps.get_model('calepinage', 'Calepinage').objects.get(devis=self.devis)
+        self.sans = {'nb_panneaux': 8, 'panneau_produit_id': produits['0'], 'onduleur_produit_id': produits['1']}
+        self.avec = {'nb_panneaux': 5, 'panneau_produit_id': produits['0'], 'onduleur_produit_id': produits['2'],
+                     'batterie_produit_id': produits['3']}
+        self.corps = {'lead': self.devis.lead_id, 'devis': self.devis.pk, 'entrees': {},
+                      'calepinage': calepinage.pk}
+
+    def _apercu(self, **plus):
+        reponse = self.api.post('/api/django/ventes/conception/apercu/', dict(self.corps, **plus), format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return reponse.json()
+
+    @staticmethod
+    def _economie(apercu, option):
+        return round(apercu['valeurs'][option]['economies_annuelles']['valeur'])
+
+    def test_l93k1_deux_tailles_une_reponse_lectures_bornees_et_la_colonne_sans_reste(self):
+        """L93K-1 — l'éditeur demandait « 8 sans » puis « 5 + batterie » en deux requêtes et n'affichait aucun chiffre
+        quand la seconde était coupée. Une réponse porte les deux colonnes, la pose du calepinage lue une fois pour
+        les deux et les réglages des gammes une fois (60 requêtes sur 141 avant) ; la colonne batterie en échec
+        laisse la colonne « sans » servie."""
+        from django.db import connection, reset_queries
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.services import electrique
+        from apps.ventes.conception import service
+
+        seules = {'sans': self._apercu(imposes=self.sans, deux_options=True),
+                  'avec': self._apercu(imposes=self.avec, deux_options=True)}
+        reset_queries()  # chaque requête HTTP vide le journal : le compte part de zéro
+        with patch.object(electrique, 'conception_du_calepinage',
+                          wraps=electrique.conception_du_calepinage) as publiee, \
+                CaptureQueriesContext(connection) as requetes:
+            lue = self._apercu(imposes=self.sans, imposes_avec=self.avec)
+        gammes = [q for q in requetes.captured_queries if 'ventes_parametresgammes' in q['sql']]
+        nombre = len(requetes.captured_queries)
+        self.assertEqual((self._economie(lue, 'sans'), self._economie(lue['colonne_avec'], 'avec')),
+                         (self._economie(seules['sans'], 'sans'), self._economie(seules['avec'], 'avec')))
+        self.assertEqual(self._economie(lue['colonne_avec'], 'avec'), self.lire.editeur()['tuile'])
+        # La pose une fois, puis son résultat sous ses trois lectures (câblage, productible, bilan), pour les DEUX
+        # colonnes : 7 avec les deux requêtes de l'éditeur.
+        self.assertEqual(publiee.call_count, 4)
+        self.assertLessEqual(len(gammes), 4)  # une fois par calcul : 60 et 52 avant
+        self.assertLess(nombre, 150)  # 124 mesurées ; 329 avant, pour les deux requêtes de l'éditeur
+        calcul = service.apercu_conception
+
+        def batterie_en_echec(*args, **options):
+            if options['imposes'] == self.avec:
+                raise RuntimeError('calcul de la colonne batterie interrompu')
+            return calcul(*args, **options)
+        with patch.object(service, 'apercu_conception', side_effect=batterie_en_echec), self.assertLogs(service.logger):
+            coupee = self._apercu(imposes=self.sans, imposes_avec=self.avec)
+        self.assertEqual(self._economie(coupee, 'sans'), self._economie(seules['sans'], 'sans'))
+        self.assertEqual(coupee['colonne_avec'], {'etat': 'echec', 'code': 'colonne_avec_indisponible',
+                                                  'detail': service.MESSAGE_COLONNE_INDISPONIBLE})
+
+    def _document(self):
+        """L'économie « sans batterie » du PDF, étude recalculée (ce que fait chaque enregistrement du brouillon)."""
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+
+        rafraichir_etudes_du_devis(Devis.objects.get(pk=self.devis.pk), force=True)
+        return build_quote_data(Devis.objects.get(pk=self.devis.pk), {})['eco_s_ann']
+
+    def _carte_du_lead(self):
+        from apps.ventes.conception.service import relancer
+
+        relancer(self.devis.lead, company=self.company, declencheur={'origine': 'manuel', 'champs': []},
+                 calepinage_id=self.corps['calepinage'], forcer=True)
+        return self._economie(self.api.get('/api/django/ventes/conception/%s/' % self.devis.lead_id).json(), 'sans')
+
+    def _simulation_sans_batterie(self, facteur=1.05):
+        """Le bilan heure par heure du calepinage sans batterie : ``facteur`` d'autoconsommation de plus que les douze
+        journées types du devis. Rend ``(bilan servi, bouchons des deux lectures)``."""
+        mois = [{'mois': m['mois'], 'consommation_kwh': m['consommation_kwh'], 'production_kwh': m['production_kwh'],
+                 'autoconsomme_kwh': m['autoconsomme_sans_kwh'] * facteur,
+                 'export_reseau_kwh': m['production_kwh'] - m['autoconsomme_sans_kwh'] * facteur,
+                 'import_reseau_kwh': m['consommation_kwh'] - m['autoconsomme_sans_kwh'] * facteur}
+                for m in self.journees['mois']]
+        servi = {'perime': False, 'par_mois': mois, 'energie': {cle: sum(m[cle] for m in mois) for cle in (
+            'production_kwh', 'consommation_kwh', 'autoconsomme_kwh')}}
+        return (patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
+                      side_effect=lambda *a, batterie=False: None if batterie else servi),
+                patch('apps.ventes.selectors_calepinage.bilan_sans_batterie_du_calepinage', return_value=servi))
+
+    def test_d_acal_416_brouillon_un_seul_calcul_sans_batterie_a_l_apercu_au_pdf_et_sur_la_carte_du_lead(self):
+        """D-ACAL-416 (L93K-4) — la colonne « sans batterie » d'un brouillon à deux options lit la simulation heure par
+        heure du calepinage, comme un devis sans batterie : l'aperçu de l'éditeur, le PDF et la carte du lead disent
+        le même chiffre (5 550 d'un côté, 5 814 de l'autre avant). À deux tailles comme à une seule."""
+        journees = self._document()
+        self.journees = Devis.objects.get(pk=self.devis.pk).etude_params['etude_horaire_sans']
+        lecture_pose, lecture_devis = self._simulation_sans_batterie()
+        with lecture_pose, lecture_devis:
+            lus = {'PDF': self._document(), 'carte du lead': self._carte_du_lead(),
+                   'aperçu': self._economie(self._apercu(imposes=self.sans, deux_options=True), 'sans'),
+                   'aperçu à deux colonnes': self._economie(
+                       self._apercu(imposes=self.sans, imposes_avec=self.avec), 'sans')}
+            self.assertEqual(lus, dict.fromkeys(lus, lus['PDF']))
+            self.assertGreater(lus['PDF'], journees)
+            # Les deux options à la MÊME taille : la colonne « sans » est portée par le bloc de l'étude avec batterie.
+            self.devis.lignes.filter(variante='avec', produit__sku='L93F18-0').update(quantite=8)
+            meme_taille = {'PDF': self._document(), 'aperçu à deux colonnes': self._economie(
+                self._apercu(imposes=self.sans, imposes_avec=dict(self.avec, nb_panneaux=8)), 'sans')}
+            self.assertEqual(meme_taille, dict.fromkeys(meme_taille, lus['PDF']))
+            etude = Devis.objects.get(pk=self.devis.pk).etude_params
+            self.assertTrue(etude['etude_horaire']['batterie_kwh_utile'])
+            self.assertIn('bilan_servi_sans', etude['etude_horaire'])
+
+    def test_d_acal_416_un_devis_envoye_garde_sa_colonne_sans_batterie(self):
+        """D-ACAL-416 — « envoyés et signés gardent leurs chiffres » : parti avec ses douze journées types, le devis
+        les garde quand la simulation existe ; parti sur la simulation, il garde celle de l'envoi quand le calepinage
+        en range une autre."""
+        from apps.ventes.domain.envoi import geler_document_engage
+
+        def envoyer(statut):
+            geler_document_engage(Devis.objects.get(pk=self.devis.pk), self.user, statut=statut)
+
+        journees = self._document()
+        self.journees = Devis.objects.get(pk=self.devis.pk).etude_params['etude_horaire_sans']
+        for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE):
+            envoyer(statut)
+            parti = self._document()
+            lecture_pose, lecture_devis = self._simulation_sans_batterie()
+            with lecture_pose, lecture_devis:
+                self.assertEqual(self._document(), parti, statut)
+        Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.BROUILLON)
+        lecture_pose, lecture_devis = self._simulation_sans_batterie()
+        with lecture_pose, lecture_devis:
+            simulee = self._document()
+            envoyer(Devis.Statut.ENVOYE)
+        self.assertGreater(simulee, journees)
+        lecture_pose, lecture_devis = self._simulation_sans_batterie(1.02)
+        with lecture_pose, lecture_devis:
+            self.assertEqual(self._document(), simulee)
