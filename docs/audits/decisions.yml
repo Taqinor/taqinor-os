@@ -11009,3 +11009,15 @@ decisions:
     date: "2027-01-02"
     source: "fondateur, réponse du 02/01/2027 (« Passer au plan du site », outil de question)"
     taches: [ACAL487, ACAL1026]
+  - id: D-ACAL-425
+    question: "ACAL2147 et ACAL2148 : la liste des devis touchés (commande `lister_devis_deux_productions`, vrai ERP, lecture seule, 02/01/2027) a été montrée : 6 devis, tous sur l'option « avec batterie » (3 brouillons, 3 envoyés, plus grand écart −26,6 % sur un envoyé qui ne change pas), aucun sur les deux productions. Lève-t-on l'attente ?"
+    options:
+      - cle: construire
+        texte: "Oui, construire : les deux tâches sont dé-gatées ; envoyés et signés gardent leurs chiffres"
+      - cle: attendre
+        texte: "Attendre"
+    reponse: construire
+    date: "2027-01-02"
+    source: "fondateur, 02/01/2027, après la liste affichée dans la conversation (« Oui, construis »)"
+    taches: [ACAL2147, ACAL2148]
+
