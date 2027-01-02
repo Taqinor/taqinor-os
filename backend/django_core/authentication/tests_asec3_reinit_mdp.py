@@ -345,6 +345,17 @@ class AdresseChangeeTests(TestCase):
         self.assertEqual(len(a_l_ancienne), 1)
         self.assertNotIn('neuve', a_l_ancienne[0].subject + a_l_ancienne[0].body)
 
+    def test_celui_qui_change_la_sienne_n_y_lit_pas_la_nouvelle(self):
+        User.objects.filter(pk=self.admin.pk).update(
+            email='avant@x.ma', username='neuf@x.ma', first_name='', last_name='')
+        self.admin.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self._api(self.admin).patch(
+                f'/api/django/users/{self.admin.pk}/', {'email': 'neuf@x.ma'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        (courriel,) = [m for m in mail.outbox if m.to == ['avant@x.ma']]
+        self.assertNotIn('neuf', courriel.body)
+
     def test_un_avertissement_qui_ne_part_pas_est_ecrit(self):
         with mock.patch('authentication.lien_mot_de_passe.courriel_possible', return_value=False):
             self._changer(self.admin)

@@ -51,8 +51,10 @@ def adresse_changee(acteur, cible, ancienne, par=None):
             _poser(cible, None)
         return
     _poser(cible, timezone.now() + ATTENTE)
+    # Dans le courriel, jamais un identifiant : il peut être la nouvelle adresse.
+    sans_identifiant = par or (acteur.get_full_name() if acteur else '') or 'un administrateur'
     par = par or nom_de(acteur)
-    transaction.on_commit(lambda: _prevenir(acteur, cible, ancienne, par))
+    transaction.on_commit(lambda: _prevenir(acteur, cible, ancienne, par, sans_identifiant))
 
 
 def lever_attente(acteur, cible):
@@ -63,7 +65,7 @@ def lever_attente(acteur, cible):
                champ='courriel_attente')
 
 
-def _prevenir(acteur, cible, ancienne, par):
+def _prevenir(acteur, cible, ancienne, par, sans_identifiant):
     """L'ancienne adresse par courriel, et la personne dans l'application."""
     from apps.notifications.services import notify_security_change
     suite = ("Si vous ne l'avez pas demandé, prévenez tout de suite votre Directeur : "
@@ -76,13 +78,13 @@ def _prevenir(acteur, cible, ancienne, par):
         logger.exception('REP-4 : notification du changement non émise')
     if not ancienne:
         return
-    parti = _ecrire_a_l_ancienne(cible, ancienne, par, suite)
+    parti = _ecrire_a_l_ancienne(ancienne, sans_identifiant, suite)
     tracer(acteur, cible, "Ancienne adresse prévenue du changement",
            'prévenue' if parti else "non prévenue : le courriel n'est pas parti",
            champ='courriel_avertissement')
 
 
-def _ecrire_a_l_ancienne(cible, ancienne, par, suite):
+def _ecrire_a_l_ancienne(ancienne, par, suite):
     from django.core.mail import get_connection, send_mail
 
     from .invitations import DELAI_ENVOI_S
@@ -93,7 +95,6 @@ def _ecrire_a_l_ancienne(cible, ancienne, par, suite):
         return bool(send_mail(
             subject="L'adresse e-mail de votre compte a changé",
             message=(
-                # Ni nom ni identifiant : il peut être la nouvelle adresse.
                 'Bonjour,\n\n'
                 f"L'adresse e-mail de votre compte a été changée par {par}, le "
                 f'{moment(timezone.now())}. Ce message est le dernier envoyé ici.\n\n'
