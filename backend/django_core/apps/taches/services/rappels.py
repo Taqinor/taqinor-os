@@ -303,7 +303,7 @@ def _glissement(tache, rappel, ancienne_heure):
 
 def _suivre_l_ancre(tache, rappel, glisse=datetime.timedelta(0)):
     base = getattr(tache, rappel.ancre)
-    avant, heure_avant = rappel.jour, rappel.heure
+    avant, heure_avant, decalage_avant = rappel.jour, rappel.heure, rappel.decalage_jours
     jour, heure = None, heure_avant
     if base is not None:
         cible = datetime.datetime.combine(base + datetime.timedelta(days=rappel.decalage_jours), heure_avant) + glisse
@@ -314,10 +314,11 @@ def _suivre_l_ancre(tache, rappel, glisse=datetime.timedelta(0)):
         rappel.statut = StatutRappel.ANNULE
         rappel.save(update_fields=['statut', 'updated_at'])
         return [op_champ('rappel', rappel, 'statut', StatutRappel.EN_ATTENTE)]
-    rappel.jour, rappel.heure = jour, heure
-    rappel.save(update_fields=['jour', 'heure', 'updated_at'])
-    return [op_champ('rappel', rappel, champ, valeur) for champ, valeur in (('jour', avant), ('heure', heure_avant))
-            if getattr(rappel, champ) != valeur]
+    # une insistance passée de l'autre côté de minuit change aussi d'écart avec le jour de la tâche
+    rappel.jour, rappel.heure, rappel.decalage_jours = jour, heure, (jour - base).days
+    rappel.save(update_fields=['jour', 'heure', 'decalage_jours', 'updated_at'])
+    avants = (('jour', avant), ('heure', heure_avant), ('decalage_jours', decalage_avant))
+    return [op_champ('rappel', rappel, champ, valeur) for champ, valeur in avants if getattr(rappel, champ) != valeur]
 
 
 def _resonner(tache, ancienne_heure):
@@ -379,7 +380,8 @@ def _a_suivi_l_heure(close):
     gestes = GesteAnnulable.objects.filter(
         company_id=close.company_id, proprietaire_id=close.proprietaire_id, annule_le__isnull=True,
         operations__contains=[{'objet': 'tache', 'id': close.pk, 'champ': 'heure_debut'}])
-    faits = [(g.created_at, {op['id'] for op in g.operations if op.get('objet') == 'rappel'}) for g in gestes]
+    faits = [(g.created_at, {
+        op['id'] for op in g.operations if (op.get('objet'), op.get('champ')) == ('rappel', 'heure')}) for g in gestes]
     return lambda r: any(r.pk in suivis for _, suivis in faits) or not any(r.created_at < quand for quand, _ in faits)
 
 
@@ -398,9 +400,10 @@ def heriter_rappels(acteur, close, suivante, ops):
                for premier, *suite in _groupes(anciens) for r in (premier, *suite)]
     for r, glisse in glisses:
         jour = suivante.jour_prevu + datetime.timedelta(days=r.decalage_jours)
-        heure = (datetime.datetime.combine(jour, r.heure) + glisse).time()
+        quand = datetime.datetime.combine(jour, r.heure) + glisse
+        jour, heure = quand.date(), quand.time()
         if len(poses) < min(libres, MAX_PAR_TACHE) and not _passe(jour, heure):
-            poses.setdefault((r.decalage_jours, heure), (jour, r.source))
+            poses.setdefault(((jour - suivante.jour_prevu).days, heure), (jour, r.source))
     for (decalage, heure), (jour, source) in poses.items():
         ops.append(op_creation('rappel', Rappel.objects.create(
             company_id=close.company_id, proprietaire_id=close.proprietaire_id, tache_id=suivante.pk, jour=jour,

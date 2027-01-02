@@ -750,7 +750,7 @@ après acceptation en direct) · **F3 iPhone + Copilote** · **F4 avancé** (mod
 ## 8. Purges et rétention (tâche `taches.nocturne`, A15)
 
 `PlanJour` 400 jours · `LignePlanJour` 90 jours · `IncitationCoach` 90 jours · `Rappel` clos 30 jours ·
-`GesteAnnulable` 7 jours · `SuggestionTache` visible 7 jours, purgée à 30 (gardée tant que sa tâche est ouverte) · Tâche ou projet supprimé : 30 jours puis
+`GesteAnnulable` 7 jours (un changement d'heure est gardé tant que son occurrence d'une série est ouverte ; il ne s'annule plus) · `SuggestionTache` visible 7 jours, purgée à 30 (gardée tant que sa tâche est ouverte) · Tâche ou projet supprimé : 30 jours puis
 suppression dure · « Comprendre mon rythme » coupé : cartes `constat`, `proposition_palier`, `derive_tenir`,
 `garde_taille` supprimées ; `tenir_*`, `ref_taille_min`, `meilleur_tenu`, `echec_*` remis à nul ; champs de rythme de
 `PlanJour` (`statut_jour`, `compte_rythme`, `micro_comptees`, `taille_mediane_min`) effacés ; capacité habituelle et

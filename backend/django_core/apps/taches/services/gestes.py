@@ -66,7 +66,7 @@ LISTE_BLANCHE = {
     'section': frozenset({'nom', 'rang', 'date_debut', 'date_fin'}),
     'element_checklist': frozenset({'libelle', 'fait', 'fait_le', 'rang'}),
     'plan_jour': frozenset({'planifie_le', 'cloture_le', 'allege_le', 'reflexion', 'objectif_du_jour'}),
-    'rappel': frozenset({'statut', 'jour', 'heure'}),
+    'rappel': frozenset({'statut', 'jour', 'heure', 'decalage_jours'}),
     'preference': frozenset({'valeur'}),
     'reglages_rythme': frozenset({
         'mode', 'palier', 'palier_source', 'bloc_debut', 'refus_montee', 'blocs_a_sauter',
