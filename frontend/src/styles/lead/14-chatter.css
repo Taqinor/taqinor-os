@@ -75,8 +75,10 @@
   cursor: pointer;
 }
 
-.chatter-citation[aria-selected="true"],
-.chatter-citation:hover { background: var(--accent); color: var(--accent-foreground); }
+.chatter-citation[aria-selected="true"] { background: var(--accent); color: var(--accent-foreground); }
+@media (hover: hover) {
+  .chatter-citation:hover { background: var(--accent); color: var(--accent-foreground); }
+}
 
 .chatter-citation-poste,
 .chatter-citations-vide,
