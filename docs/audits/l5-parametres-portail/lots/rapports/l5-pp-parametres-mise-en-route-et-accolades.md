@@ -28,3 +28,20 @@ Sous le champ : « Accolade seule ou mal fermée : « {nom ». Écrivez {nom}. �
 Les textes déjà enregistrés ne sont ni réécrits ni bloquants : on peut renommer la règle ou changer l'autre langue (`test_un_texte_deja_casse…`).
 
 **Déjà cassés sur la base de démonstration : aucun.** Lus : 4 messages et 2 e-mails personnalisés, 6 automatisations, aucun gabarit Meta, et tous les textes d'origine. La production n'a pas été lue.
+
+## Contrôles
+
+- Serveur : 2 566 tests (Paramètres, Automatisations, Notifications). Restent rouges quatre tests connus, propres au poste sans migrations (`tests_ntadm41_webhook_plan` ×3, `test_makemigrations_notifications…`).
+- Écran : 1 076 tests (Paramètres, Approbations), tous verts.
+- Gardes rouges qui viennent de la base commune, à régler par leurs propriétaires :
+
+| Garde | Fichier |
+|---|---|
+| propriété | `frontend/client.html`, `frontend/src/client.jsx` sans propriétaire |
+| écrans atteignables | `features/lien/entree/HorsDuClient.jsx` et un autre écran de `lien` |
+| regex sur code source | `features/lien/entree/AppliClient.test.jsx` |
+| liste lue sur la page 1 | `features/portail/client/PortailClientDevis.jsx:135` |
+| erreur avalée | `features/taches/horsligne/captureQueue.js` |
+| attente fixe | `e2e/taches-agenda.spec.js:71` |
+| « Nouveau fichier car » | huit tests neufs de `taches`, `lien`, `portail` |
+| ligne de plus de 120 signes | `installations/photos_client.py:294`, `portail/tests/test_securite_liens.py:203` et `:225` |

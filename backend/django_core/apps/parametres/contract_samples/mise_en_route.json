@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/parametres/mise-en-route/",
-  "forme_serveur": "complete",
+  "forme_serveur": "partielle",
   "pourquoi": "Première mise en route d'une société neuve : huit étapes pour le Directeur, finie quand 1 à 6 sont remplies ou confirmées. `onglet` est la clé `?onglet=`, `champ` l'identifiant du champ à l'écran ; `confirmer` est le mot du bouton (vide : rien à confirmer). `POST {etape}` confirme et rend la même forme.",
   "exemple": {
     "terminee": false,
