@@ -262,6 +262,12 @@
 .tch .ag-sj.auj .ag-sj-date small { color: var(--tch-accent); font-weight: 600; }
 .tch .ag-sj-corps { min-width: 0; }
 .tch .ag-sj-tete { display: block; min-height: 20px; font-size: var(--tch-taille-meta); line-height: 1.125rem; color: var(--tch-texte-doux); }
+/* un jour passé sans rien : une ligne (jour, date, « 0 faite »), de 44 px : elle ouvre le jour */
+.tch .ag-sj.compacte { min-height: 44px; height: 44px; padding-block: 0; align-items: center; }
+.tch .ag-sj.compacte .ag-sj-jour { min-height: 0; }
+.tch .ag-sj.compacte .ag-sj-date { flex-direction: row; justify-content: center; gap: 4px; }
+.tch .ag-sj.compacte .ag-sj-date b { width: auto; height: auto; font-size: var(--tch-taille-meta); line-height: 1rem; }
+.tch .ag-sj.compacte .ag-sj-tete { min-height: 0; }
 .tch .ag-sj-l {
   display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 3px; font-size: var(--tch-taille-texte); line-height: 1.3125rem;
 }

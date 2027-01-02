@@ -473,11 +473,12 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const actions = useActionsLigne({
     aujourdhui,
     maj: majLigne,
+    relire: () => setRelire((n) => n + 1),
     retirer: (item) => {
       let rang = -1
       setResultat((r) => { rang = r.taches.findIndex((t) => t.id === item.id); return { ...r, taches: r.taches.filter((t) => t.id !== item.id) } })
       return () => setResultat((r) => {
-        const taches = [...r.taches]
+        const taches = r.taches.filter((t) => t.id !== item.id) // relue entre-temps : jamais deux fois la même ligne
         taches.splice(rang < 0 ? 0 : Math.min(rang, taches.length), 0, item)
         return { ...r, taches }
       })

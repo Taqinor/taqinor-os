@@ -112,6 +112,114 @@ describe('Fondateur, 02/01/2027 — un point de check-list se coche sans réseau
     api.modifierPoint.mockRejectedValueOnce(new Error('Network Error'))
     expect((await cocherPoint(tache, point, true)).data.enFile).toBe(true)
     expect(await file.count()).toBe(1)
+    await rejouerFile(file) // la réponse perdue avait peut-être abouti : même clé, le serveur ne compte qu'une fois
+    expect(api.modifierPoint.mock.calls.at(-1)[2].cle).toBe(api.modifierPoint.mock.calls.at(-2)[2].cle)
+  })
+
+  it('une coche que le serveur a refusée trois fois ne repasse jamais par-dessus un geste plus récent', async () => {
+    const etats = () => api.modifierPoint.mock.calls.map(([, corps]) => corps.fait)
+    for (const ensuiteEnLigne of [true, false]) {
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockRejectedValue(erreurHttp(503, {}))
+      enLigne(false)
+      await cocherPoint(tache, point, true)
+      enLigne(true)
+      for (let i = 0; i < 3; i += 1) await rejouerFile(file)
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockResolvedValue({ data: {} })
+      enLigne(ensuiteEnLigne)
+      await cocherPoint(tache, { ...point, fait: true }, false)
+      enLigne(true)
+      await rejouerFile(file)
+      expect(etats()).toEqual([false])
+      expect(await file.count()).toBe(0)
+    }
+  })
+
+  it('deux gestes sur le même point partent l\'un après l\'autre, même si le premier tarde ou si la file part', async () => {
+    const ecrits = []
+    let repondre
+    const lente = (_id, { fait }) => new Promise((ok, non) => { repondre = { ok: () => { ecrits.push(fait); ok({ data: {} }) }, non } })
+    const directe = async (_id, { fait }) => { ecrits.push(fait); return { data: {} } }
+    const coupee = async () => { throw new Error('Network Error') }
+    const dernier = async () => { api.modifierPoint.mockImplementation(directe); await rejouerFile(file); return [ecrits.at(-1), await file.count()] }
+    // 1. la réponse du premier arrive après un second geste resté sans réponse : le second attend toujours
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementationOnce(coupee)
+    let un = cocherPoint(tache, point, true)
+    let deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    repondre.ok()
+    await Promise.all([un, deux])
+    expect(await dernier()).toEqual([false, 0])
+    // 2. le premier se perd pendant que le second attend : le second gagne
+    repondre = null
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementation(directe)
+    un = cocherPoint(tache, point, true)
+    deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    repondre.non(new Error('Network Error'))
+    await Promise.all([un, deux])
+    expect(await dernier()).toEqual([false, 0])
+    // 3. la file est en train de partir : le geste fait pendant ce temps passe après
+    repondre = null
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementation(directe)
+    const rejeu = rejouerFile(file)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await new Promise((r) => { setTimeout(r, 20) })
+    repondre.ok()
+    await Promise.all([rejeu, deux])
+    expect(await dernier()).toEqual([false, 0])
+  })
+
+  it('deux rejeux à la fois, ou un rejeu lancé pendant une coche : le dernier état gagne quand même', async () => {
+    for (const ordre of ['rejeux', 'coche']) {
+      const ecrits = []
+      const portes = []
+      enLigne(false)
+      await cocherPoint(tache, point, true)
+      enLigne(true)
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockImplementation((_id, { fait }) => new Promise((ok) => { portes.push(() => { ecrits.push(fait); ok({ data: {} }) }) }))
+      const travaux = ordre === 'rejeux'
+        ? [rejouerFile(file), rejouerFile(file), cocherPoint(tache, { ...point, fait: true }, false)]
+        : [cocherPoint(tache, { ...point, fait: true }, false), rejouerFile(file)]
+      let fini = false
+      Promise.all(travaux).then(() => { fini = true })
+      // les réponses arrivent dans le pire ordre : la dernière demande partie répond la première
+      await vi.waitFor(() => { portes.pop()?.(); expect(fini).toBe(true) })
+      expect([ordre, ecrits.at(-1), await file.count()]).toEqual([ordre, false, 0])
+    }
+  })
+
+  it('gardée sur l\'appareil dès l\'appui, même quand la précédente n\'a pas répondu ; jamais envoyée sous un autre compte', async () => {
+    let repondre
+    api.modifierPoint.mockImplementationOnce(() => new Promise((ok) => { repondre = () => ok({ data: {} }) }))
+    const un = cocherPoint(tache, point, true)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    enLigne(false)
+    await cocherPoint(tache, { ...point, fait: true }, false)
+    expect((await file.pending()).at(-1).payload.corps).toEqual({ fait: false })
+    enLigne(true)
+    const trois = cocherPoint(tache, point, true)
+    definirCompteFile(99)
+    repondre()
+    await Promise.all([un, trois])
+    expect(api.modifierPoint).toHaveBeenCalledTimes(1)
+  })
+
+  it('un refus en ligne garde la coche qui attendait', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockRejectedValueOnce(erreurHttp(503, {}))
+    await expect(cocherPoint(tache, { ...point, fait: true }, false)).rejects.toBeTruthy()
+    expect((await file.pending()).map((op) => op.payload.corps.fait)).toEqual([true])
   })
 })
 

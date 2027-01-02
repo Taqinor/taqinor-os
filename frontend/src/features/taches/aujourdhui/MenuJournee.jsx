@@ -70,7 +70,8 @@ export function progressionApres(progression, item, { fait, quitte } = {}) {
   const ajouter = (cle, delta) => { if (typeof suite[cle] === 'number') suite[cle] = borne(suite[cle] + delta) }
   if (fait !== undefined) {
     const delta = fait ? 1 : -1
-    suite.faites = borne(suite.faites + delta)
+    // routine et sous-tâche ne comptent pas (regles.md §6.1)
+    if (!item.routine && !item.parent_id) suite.faites = borne(suite.faites + delta)
     if (etoile) ajouter('essentiel_faites', delta)
     if (item.prevue_au_plan) ajouter('plan_tenues', delta)
     if (item.type === 'activite') ajouter('activites_closes', delta)

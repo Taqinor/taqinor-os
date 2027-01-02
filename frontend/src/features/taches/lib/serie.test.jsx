@@ -111,6 +111,26 @@ describe('PT-18 — la réponse', () => {
     expect(defaire).toHaveBeenCalledTimes(1)
   })
 
+  it('heure : une réponse qui ne part pas se dit, et « Réessayer » repose la question', async () => {
+    api.modifierRecurrence.mockRejectedValueOnce(new Error('Network Error'))
+    poserHeure()
+    await userEvent.click(screen.getByRole('button', { name: 'Celle-ci seulement' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await act(async () => { await annulerToast() })
+    await userEvent.click(screen.getByRole('button', { name: 'Celle-ci seulement' }))
+    expect(api.modifierRecurrence.mock.calls).toEqual([[9, { heure_serie: '09:00' }], [9, { heure_serie: '09:00' }]])
+    expect(await screen.findByText('Placée à 11:00')).toBeInTheDocument()
+  })
+
+  it('déconnexion : « Réessayer » et la question partent ensemble, rien ne reste au compte suivant', async () => {
+    api.modifierRecurrence.mockRejectedValueOnce(new Error('Network Error'))
+    poserHeure()
+    await userEvent.click(screen.getByRole('button', { name: 'Celle-ci seulement' }))
+    expect(screen.getByTestId('toast')).not.toBeEmptyDOMElement()
+    act(() => { window.dispatchEvent(new Event('taqinor:auth-logout')) })
+    expect(screen.getByTestId('toast')).toBeEmptyDOMElement()
+  })
+
   it('heure : « Toutes les suivantes » ne part que si la série gardait une autre heure', async () => {
     poserHeure()
     await userEvent.click(screen.getByRole('button', { name: 'Toutes les suivantes' }))

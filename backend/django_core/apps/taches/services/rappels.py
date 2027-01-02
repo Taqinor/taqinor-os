@@ -25,6 +25,7 @@ from rest_framework import serializers
 from apps.notifications.selectors import fenetre_notifications
 from apps.taches.choix import AncreRappel, SourceRappel, StatutRappel, StatutTache
 from apps.taches.entrees import MESSAGE_DATE, jour_dans_bornes, refus_etat
+from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import Rappel
 from apps.taches.moteur.gabarits import format_duree, format_heure, format_jour
@@ -302,7 +303,7 @@ def _glissement(tache, rappel, ancienne_heure):
 
 def _suivre_l_ancre(tache, rappel, glisse=datetime.timedelta(0)):
     base = getattr(tache, rappel.ancre)
-    avant, heure_avant = rappel.jour, rappel.heure
+    avant, heure_avant, decalage_avant = rappel.jour, rappel.heure, rappel.decalage_jours
     jour, heure = None, heure_avant
     if base is not None:
         cible = datetime.datetime.combine(base + datetime.timedelta(days=rappel.decalage_jours), heure_avant) + glisse
@@ -313,10 +314,11 @@ def _suivre_l_ancre(tache, rappel, glisse=datetime.timedelta(0)):
         rappel.statut = StatutRappel.ANNULE
         rappel.save(update_fields=['statut', 'updated_at'])
         return [op_champ('rappel', rappel, 'statut', StatutRappel.EN_ATTENTE)]
-    rappel.jour, rappel.heure = jour, heure
-    rappel.save(update_fields=['jour', 'heure', 'updated_at'])
-    return [op_champ('rappel', rappel, champ, valeur) for champ, valeur in (('jour', avant), ('heure', heure_avant))
-            if getattr(rappel, champ) != valeur]
+    # une insistance passée de l'autre côté de minuit change aussi d'écart avec le jour de la tâche
+    rappel.jour, rappel.heure, rappel.decalage_jours = jour, heure, (jour - base).days
+    rappel.save(update_fields=['jour', 'heure', 'decalage_jours', 'updated_at'])
+    avants = (('jour', avant), ('heure', heure_avant), ('decalage_jours', decalage_avant))
+    return [op_champ('rappel', rappel, champ, valeur) for champ, valeur in avants if getattr(rappel, champ) != valeur]
 
 
 def _resonner(tache, ancienne_heure):
@@ -372,22 +374,39 @@ def annuler_rappels(tache, collecte=None):
     return ops
 
 
-def heriter_rappels(acteur, close, suivante_id, premier_jour, ops):
-    """L'occurrence suivante d'une série (prévue `premier_jour`) reprend les rappels ancrés de celle qui se
+def _a_suivi_l_heure(close):
+    """Le rappel dépend-il de l'heure de `close` ? Non s'il était déjà posé quand elle a changé et n'a pas bougé avec
+    elle (14 h avec un rappel à 9 h, celle-ci mise à 10 h : 9 h n'est pas « une heure avant »)."""
+    gestes = GesteAnnulable.objects.filter(
+        company_id=close.company_id, proprietaire_id=close.proprietaire_id, annule_le__isnull=True,
+        operations__contains=[{'objet': 'tache', 'id': close.pk, 'champ': 'heure_debut'}])
+    faits = [(g.created_at, {
+        op['id'] for op in g.operations if (op.get('objet'), op.get('champ')) == ('rappel', 'heure')}) for g in gestes]
+    return lambda r: any(r.pk in suivis for _, suivis in faits) or not any(r.created_at < quand for quand, _ in faits)
+
+
+def heriter_rappels(acteur, close, suivante, ops):
+    """L'occurrence `suivante` d'une série reprend les rappels ancrés de celle qui se
     clôt : ceux qui ont sonné et ceux que cette clôture (`ops`) vient d'annuler, jamais un rappel retiré par son
-    propriétaire."""
+    propriétaire. Après « Celle-ci seulement », elle retrouve l'heure de la série : un rappel lié à l'heure la suit."""
     tus = [op['id'] for op in ops if op.get('objet') == 'rappel' and op.get('champ') == 'statut']
     anciens = (Rappel.objects.select_for_update()
                .filter(company_id=close.company_id, tache_id=close.pk, ancre=AncreRappel.JOUR_PREVU)
                .filter(Q(pk__in=tus) | Q(statut__in=(StatutRappel.ENVOYE, StatutRappel.MANQUE))).order_by('jour', 'pk'))
     poses, libres = {}, MAX_PAR_COMPTE - rappels_de(acteur).filter(statut=StatutRappel.EN_ATTENTE).count()
-    for r in anciens:
-        jour = premier_jour + datetime.timedelta(days=r.decalage_jours)
-        if len(poses) < min(libres, MAX_PAR_TACHE) and not _passe(jour, r.heure):
-            poses.setdefault((r.decalage_jours, r.heure), (jour, r.source))
+    suit, nul = _a_suivi_l_heure(close), datetime.timedelta(0)
+    # un rappel qui insiste garde son écart : toute la suite glisse comme le premier
+    glisses = [(r, _glissement(suivante, premier, close.heure_debut) if suit(premier) else nul)
+               for premier, *suite in _groupes(anciens) for r in (premier, *suite)]
+    for r, glisse in glisses:
+        jour = suivante.jour_prevu + datetime.timedelta(days=r.decalage_jours)
+        quand = datetime.datetime.combine(jour, r.heure) + glisse
+        jour, heure = quand.date(), quand.time()
+        if len(poses) < min(libres, MAX_PAR_TACHE) and not _passe(jour, heure):
+            poses.setdefault(((jour - suivante.jour_prevu).days, heure), (jour, r.source))
     for (decalage, heure), (jour, source) in poses.items():
         ops.append(op_creation('rappel', Rappel.objects.create(
-            company_id=close.company_id, proprietaire_id=close.proprietaire_id, tache_id=suivante_id, jour=jour,
+            company_id=close.company_id, proprietaire_id=close.proprietaire_id, tache_id=suivante.pk, jour=jour,
             heure=heure, ancre=AncreRappel.JOUR_PREVU, decalage_jours=decalage, source=source)))
 
 

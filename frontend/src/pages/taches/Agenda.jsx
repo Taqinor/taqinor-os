@@ -392,6 +392,20 @@ function VueJourGrille({ jour, dates, parJour, aujourdhui, maintenant, gestes, p
   )
 }
 
+/** Le résumé d'un jour (`resume` de Planifier ma semaine) ; si AUCUNE de ses tâches n'a de durée, « {n} tâches · sans durée »
+ *  (pas de « 0 min sur 4 h »). */
+function resumeCharge(j, aujourdhui, capacite) {
+  const r = resumeJour(j, aujourdhui, capacite)
+  const c = j.charge
+  if (r.passe || r.repos || !c?.taches || c.sans_duree !== c.taches) return r
+  const texte = `${r.texte.split(' · ')[0]} · sans durée`
+  return { ...r, texte: r.trop ? `${texte} · ${r.trop}` : texte }
+}
+
+/** Un jour passé dont la Semaine n'écrit que « 0 faite » (elle n'y liste que les faites) : sur iPhone, une seule ligne. */
+const jourPasseVide = (j, aujourdhui) => j.jour < aujourdhui && !j.absent && j.faites_nb === 0
+  && ![...(j.blocs ?? []), ...(j.sans_heure ?? [])].some((t) => t.statut === 'fait')
+
 /** En-tête d'un jour de la Semaine (iPhone) : un jour ouvert à venir dit sa charge « {n} tâches · {h} pour {cap} »
  *  (textes.md §2.8, maquette agenda-semaine.html) par la même règle que Planifier ma semaine — capacité lue dans
  *  `agenda/` (`capacite.minutes`), jamais devinée ; un jour passé dit ce qui y a été fait, « {n} faites » (maquette
@@ -403,7 +417,7 @@ function teteJour(j, aujourdhui, capacite) {
   // R3-125 (C-21) — un week-end où il a travaillé le DIT (« 7 faites · jour non travaillé ») : le calendrier société garde ses jours
   // travaillés, mais ce qui a été fait n'est pas caché derrière « Jour non travaillé »
   if (!j.ouvre) return faites > 0 ? `${dites} · jour non travaillé` : 'Jour non travaillé'
-  if (j.jour >= aujourdhui) return resumeJour(j, aujourdhui, capacite).texte
+  if (j.jour >= aujourdhui) return resumeCharge(j, aujourdhui, capacite).texte
   // R3-125 — un jour passé que la lecture n'a pas encore servi n'est pas « Passé » : rien (le squelette de la ligne), jamais un mot deviné
   if (j.absent) return null
   // R2-102 (règle C-12) — « faites » = les tâches FINIES ce jour-là (`faites_nb` servi, comme Mon rythme) ; non servi : « Passé »
@@ -475,7 +489,8 @@ function SemaineListe({ jours, aujourdhui, capacite, onChoisir, onOuvrir }) {
       {jours.map((j) => {
         const taches = [...(j.blocs ?? []), ...(j.sans_heure ?? [])]
         return (
-          <div key={j.jour} className={j.jour === aujourdhui ? 'ag-sj auj' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
+          <div key={j.jour}
+            className={j.jour === aujourdhui ? 'ag-sj auj' : jourPasseVide(j, aujourdhui) ? 'ag-sj passe compacte' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
             aria-current={j.jour === aujourdhui ? 'date' : undefined}>
             {/* TT-56 — le jour entier est un bouton posé DESSOUS les lignes de tâche (jamais un bouton dans un bouton) */}
             <button type="button" className="ag-sj-jour" aria-label={jourLong(j.jour)} onClick={() => onChoisir(j.jour)} />
@@ -627,7 +642,7 @@ function BoutonPlanifier({ onClick }) {
  *  semaine (« {n} tâches · {h} pour {cap} », textes.md §2.8 ; maquette agenda-mois.html) ; un jour non travaillé ou
  *  férié n'en dit rien ici (« Jour non travaillé » / « Férié » suivent dessous). */
 function TeteJourChoisi({ jour, aujourdhui, capacite }) {
-  const r = resumeJour(jour, aujourdhui, capacite)
+  const r = resumeCharge(jour, aujourdhui, capacite)
   return (
     <div className="ag-jour-tete">
       <b>{jourLong(jour.jour)}</b>

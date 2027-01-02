@@ -5,8 +5,10 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.taches.models.taches import RegleRecurrence, Tache
+from apps.taches.models.gestes import GesteAnnulable
+from apps.taches.models.taches import Rappel, RegleRecurrence, Tache
 from apps.taches.moteur.recurrence import prochaine_occurrence, regle_deplacee
+from apps.taches.services.purge import purger
 from apps.taches.tests import fabriques
 
 URL = '/api/django/taches/'
@@ -163,6 +165,51 @@ class SuivreLOuverteTests(TestCase):
             with self.subTest(fixee=fixee):
                 r, tache = self.serie()
                 self.assertEqual(self.heure(tache, r, heure_serie=fixee)[0], attendue)
+
+    def test_heure_le_rappel_de_la_suivante_suit_l_heure_de_la_serie(self):
+        for fixee, attendu in (('09:00', '08:45'), (None, '10:45')):  # celle-ci seulement ; toutes les suivantes
+            with self.subTest(fixee=fixee):
+                r, tache = self.serie(heure_serie=fixee)
+                Tache.objects.filter(pk=tache.pk).update(heure_debut=datetime.time(11))
+                Rappel.objects.create(company_id=tache.company_id, proprietaire=self.u, tache=tache, jour=self.j,
+                                      heure=datetime.time(10, 45), ancre='jour_prevu', statut='envoye')
+                suivante = Tache.objects.get(pk=self.suivante(tache)['id'])
+                heures = Rappel.objects.filter(tache=suivante).values_list('heure', flat=True)
+                self.assertEqual([h.strftime('%H:%M') for h in heures], [attendu])
+
+    def test_heure_rappel_loin_de_l_heure_ou_qui_insiste(self):
+        # 14 h, rappel 9 h, celle-ci à 10 h : il n'avait pas suivi, la suivante le garde, même jour changé en même temps
+        # ou geste d'il y a dix jours. Qui insiste : suit en entier, minuit compris (`*` = le lendemain).
+        for avant, apres, decale, vieux, poses in (
+                ('14:00', '10:00', 0, False, ['09:00']), ('14:00', '10:00', 1, False, ['09:00']),
+                ('14:00', '10:00', 0, True, ['09:00']),
+                ('10:00', '14:00', 0, False, ['09:45', '09:55', '10:05']),
+                ('10:00', '14:00', 0, False, ['10:00', '10:10', '10:20']),
+                ('23:50', '14:00', 0, False, ['23:50', '00:00*', '00:10*'])):
+            with self.subTest(poses=poses, apres=apres, decale=decale, vieux=vieux):
+                r, tache = self.serie()
+                demain = self.le(1)
+                Tache.objects.filter(pk=tache.pk).update(
+                    jour_prevu=demain, occurrence_du=demain, heure_debut=datetime.time.fromisoformat(avant))
+                for h in poses:
+                    Rappel.objects.create(
+                        company_id=tache.company_id, proprietaire=self.u, tache=tache, ancre='jour_prevu',
+                        jour=self.le(1 + h.count('*')), decalage_jours=h.count('*'),
+                        heure=datetime.time.fromisoformat(h.strip('*')))
+                tache.refresh_from_db()
+                self.assertEqual(self.post(f'taches/{tache.pk}/planifier/', {
+                    'jour_prevu': self.le(1 + decale).isoformat(), 'moment': '', 'heure_debut': apres,
+                    'quelque_jour': False, 'lock_version': tache.lock_version}).status_code, 200)
+                self.client_.patch(f'{URL}recurrences/{r.pk}/', {'heure_serie': avant}, format='json')
+                if vieux:
+                    GesteAnnulable.objects.update(created_at=timezone.now() - datetime.timedelta(days=10))
+                    Rappel.objects.update(created_at=timezone.now() - datetime.timedelta(days=11))
+                    purger(tache.company_id, timezone.localdate())
+                suivante = self.suivante(tache)
+                base = datetime.date.fromisoformat(suivante['jour_prevu'])
+                rendus = [f"{x.heure:%H:%M}{'*' * (x.jour - base).days}" for x in Rappel.objects.filter(
+                    tache=suivante['id']).order_by('jour', 'heure')]
+                self.assertEqual(rendus, poses)
 
     def test_heure_toutes_les_suivantes_la_prennent(self):
         r, tache = self.serie()

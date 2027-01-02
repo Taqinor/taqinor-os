@@ -20,7 +20,7 @@ import VueChronologie, { Burnup } from '../../features/taches/projets/VueChronol
 import FeuilleACrans from '../../features/taches/ui/FeuilleACrans'
 import SelecteurVue from '../../features/taches/ui/SelecteurVue'
 import Tableau from '../../features/taches/ui/Tableau'
-import { CODES_VUES, compteursApresDeplacement, compteursApresStatut, nomsDesEtapes } from '../../features/taches/lib/projets'
+import { CODES_VUES, compteursApresDeplacement, compteursApresRetrait, compteursApresStatut, nomsDesEtapes } from '../../features/taches/lib/projets'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
 import { choixDe, useLotDeListe } from '../../features/taches/lib/selectionLot'
@@ -502,8 +502,8 @@ export default function Projet() {
     maj: (id, champs) => setVue((v) => (v ? remplacerTache(v, { id, ...champs }) : v)),
     retirer: (item) => {
       let place = null
-      setVue((v) => { place = v ? placeDe(v, item.id) : null; return v ? sansTache(v, item.id) : v })
-      return () => setVue((v) => (v ? remettreTache(v, place) : v))
+      setVue((v) => { place = v ? placeDe(v, item.id) : null; return place ? compteursApresRetrait(sansTache(v, item.id), place.tache, place.sectionId, -1) : v })
+      return () => setVue((v) => (v && place ? compteursApresRetrait(remettreTache(v, place), place.tache, place.sectionId, 1) : v))
     },
     sortApres: (code, item, valeurs) => code === 'deplacer' && valeurs.projet_id !== Number(id),
   })

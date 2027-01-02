@@ -501,6 +501,7 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
   it('« Faites » compte aussi les activités closes dans l\'ERP et dit où elles sont', async () => {
     const d = donnees()
     d.progression.detail.activites_closes = 1
+    d.progression.faites = 2 // le serveur compte l'activité close dans « faites »
     servir(d)
     monter()
     await userEvent.click(await screen.findByRole('button', { name: /^Faites\s*2$/ }))
@@ -1526,5 +1527,48 @@ describe('TT-80 — « À revoir » se trie en lot, annulable', () => {
     await toutChoisir(user)
     await user.click(screen.getByRole('checkbox', { name: 'Sélectionner : Timbres' }))
     expect(barre().getAllByRole('button').map((b) => b.textContent)).toEqual(['Quand', 'Terminer', ''])
+  })
+})
+
+describe('Menu d\'une ligne — « Abandonner » (le même geste qu\'« À revoir » et la fiche)', () => {
+  it('poste trancher/ « abandonner », la ligne part, « Abandonnée » avec Annuler', async () => {
+    servir(donnees())
+    api.post.mockResolvedValue({ data: { geste_id: 77 } })
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Timbres')
+    await user.click(screen.getByRole('button', { name: 'Actions pour « Timbres »' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Abandonner' }))
+    expect(api.post).toHaveBeenCalledWith('/taches/taches/42/trancher/', expect.objectContaining({ choix: 'abandonner' }))
+    const toast = await screen.findByRole('group', { name: 'Geste effectué' })
+    expect(toast).toHaveTextContent('Abandonnée')
+    expect(within(toast).getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    expect(screen.queryByText('Timbres')).toBeNull()
+  })
+})
+
+describe('« Faites ({n}) » — le nombre de l\'en-tête, les routines dites à part', () => {
+  it.each([
+    [1, 1, /^Faites\s*1\s*· 1 routine$/],
+    [1, 2, /^Faites\s*1\s*· 2 routines$/],
+    [0, 1, /^Faites\s*0\s*· 1 routine$/],
+  ])('%i comptée(s), %i routine(s)', async (comptees, routines, nom) => {
+    const d = donnees()
+    const faite = d.faites[0]
+    d.faites = [
+      ...(comptees ? [faite] : []),
+      ...Array.from({ length: routines }, (_, i) => ({ ...faite, id: 900 + i, titre: `Routine ${i}`, routine: true })),
+    ]
+    d.progression = { ...d.progression, faites: comptees }
+    servir(d)
+    monter()
+    expect(await screen.findByRole('button', { name: nom })).toBeInTheDocument()
+  })
+
+  it('cocher ou décocher une routine ne bouge pas le compteur, même avant la réponse', async () => {
+    const { progressionApres } = await import('../../features/taches/aujourdhui/MenuJournee')
+    const avant = donnees().progression
+    expect(progressionApres(avant, { type: 'tache', id: 1, routine: true }, { fait: true }).faites).toBe(avant.faites)
+    expect(progressionApres(avant, { type: 'tache', id: 1, routine: false }, { fait: true }).faites).toBe(avant.faites + 1)
   })
 })

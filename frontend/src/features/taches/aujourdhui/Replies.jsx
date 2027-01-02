@@ -115,11 +115,12 @@ function ActionsARevoir({ item, geste, revoir, minimum }) {
   return (
     <div className="reste-choix revoir-actions" role="group" aria-label={`Que faire de « ${item.titre} » ?`} data-necessite-reseau="">
       <button type="button" className="puce" onClick={() => revoir.trancher(item, 'aujourdhui')}>Aujourd&apos;hui</button>
-      <button type="button" className="puce" aria-expanded={calendrier} onClick={() => setCalendrier((v) => !v)}>Choisir un jour</button>
+      <button type="button" className="puce" aria-label="Choisir un jour" data-court="Un jour…" aria-expanded={calendrier}
+        onClick={() => setCalendrier((v) => !v)}><span className="libelle-long">Choisir un jour</span></button>
       <button type="button" className="puce" onClick={() => revoir.trancher(item, 'un_jour')}>Plus tard</button>
       <button type="button" className="puce" onClick={() => revoir.trancher(item, 'abandonner')}>Abandonner</button>
       {item.motif === 'reportee_3_fois' ? (
-        <button type="button" className="puce" onClick={() => (geste.decouper ?? geste.ouvrir)(item)}>Découper en sous-tâches</button>
+        <button type="button" className="puce puce-decouper" onClick={() => (geste.decouper ?? geste.ouvrir)(item)}>Découper en sous-tâches</button>
       ) : null}
       {calendrier ? (
         <input type="date" className="champ-date" aria-label={`Jour pour « ${item.titre} »`} min={minimum}
@@ -170,6 +171,9 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
   const bloquees = donnees.a_trier?.bloquees ?? 0
   // les activités closes dans l'ERP comptent dans « n faites » : la section les compte aussi, et dit où elles sont
   const faitesERP = Math.max(0, (donnees.progression?.detail?.activites_closes ?? 0) - faites.filter((item) => !estTache(item)).length) // R2-027 : « En attente 1 · Bloquées 2 », jamais « en attente » deux fois
+  // « Faites ({n}) » = le nombre de l'en-tête ; les routines, listées mais non comptées (regles.md §6.1), à part
+  const routines = faites.filter((item) => estTache(item) && item.routine).length
+  const comptees = donnees.progression?.faites ?? faites.length - routines + faitesERP
   const lignes = (items, avecActions = false) => (
     <div className="liste" role="list">
       {items.map((item) => (
@@ -220,7 +224,7 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
         </Replie>
       ) : null}
       {faites.length + faitesERP > 0 ? (
-        <Replie titre="Faites" compte={faites.length + faitesERP}>
+        <Replie titre="Faites" compte={comptees} indice={routines > 0 ? `· ${routines} routine${routines > 1 ? 's' : ''}` : ''}>
           {lignes(faites)}
           {faitesERP > 0 ? (
             <p className="apercu-note">

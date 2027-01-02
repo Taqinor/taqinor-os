@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   attendreTache, classerErreur, creerProjet, listerTousLesProjets, marquerEssentiel, planifierTache,
-  restaurerTache, supprimerTache, traiterLot,
+  restaurerTache, supprimerTache, traiterLot, trancherTache,
 } from '../../../api/tachesApi'
 import { lireAgenda } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
@@ -147,15 +147,15 @@ export function FeuilleSupprimer({ item, onConfirmer }) {
 // eslint-disable-next-line react-refresh/only-export-components -- hook du gestionnaire, co-localisé avec ses feuilles (D-ENF22)
 export function useActionsLigne({
   aujourdhui = aujourdhuiIso(), prochainJourOuvre = null, maj, retirer = null, sortApres = () => false, actionsPropres = {},
-  apresEcriture = null,
+  apresEcriture = null, relire = null, // `relire` : l'écran compte ou range les lignes closes, il se relit après « Abandonner » et « Supprimer »
 }) {
   const [feuille, setFeuille] = useState(null)
   const [projets, setProjets] = useState(null)
   const [conflit, setConflit] = useState(null)
   const fermer = useCallback(() => setFeuille(null), [])
-  const rappels = useRef({ maj, retirer, sortApres, apresEcriture })
+  const rappels = useRef({ maj, retirer, sortApres, apresEcriture, relire })
   const relancer = useRef(null)
-  useEffect(() => { rappels.current = { maj, retirer, sortApres, apresEcriture } })
+  useEffect(() => { rappels.current = { maj, retirer, sortApres, apresEcriture, relire } })
 
   /** Pose le changement sur la ligne (ou la sort) ; rend la fonction qui le défait. */
   const poser = useCallback((code, item, champs, valeurs = champs) => {
@@ -305,6 +305,7 @@ export function useActionsLigne({
     const remettre = sortir ? (sortir(item) ?? (() => {})) : (() => {})
     try {
       const { data: supprimee } = await supprimerTache(item.id)
+      rappels.current.relire?.() // l'écran relit ses nombres (« x sur y », groupes)
       proposerAnnuler({
         message: 'Supprimée',
         onAnnuler: async () => {
@@ -315,17 +316,39 @@ export function useActionsLigne({
             if (conflits > 0) { annoncer(`Annulé, sauf ${conflits} modifiée${conflits > 1 ? 's' : ''} depuis.`); return }
             remettre()
             if (taches[item.id]) poserChamps(item.id, { lock_version: taches[item.id].lock_version }) // la version rendue par le serveur
+            rappels.current.relire?.()
             return
           }
           const { data } = await restaurerTache(item.id)
           remettre()
           if (data?.tache) poserChamps(item.id, { lock_version: data.tache.lock_version })
+          rappels.current.relire?.()
         },
       })
     } catch (err) {
       echec(err, remettre)
     }
   }, [echec])
+
+  // « Abandonner » du menu : le même appel, le même toast et le même « Annuler » que la fiche et « À revoir »
+  const abandonner = useCallback(async (item) => {
+    const { retirer: sortir } = rappels.current
+    const defaire = sortir ? (sortir(item) ?? (() => {})) : poser('abandonner', item, { statut: 'annule' })
+    try {
+      const { data } = await trancherTache(item.id, { choix: 'abandonner', ...versionVue(item) })
+      rappels.current.apresEcriture?.(data)
+      rappels.current.relire?.() // l'écran relit ses nombres et ses groupes (« Abandonnées »)
+      proposerAnnuler({
+        message: 'Abandonnée',
+        onAnnuler: data?.geste_id ? async () => {
+          await annuler(data.geste_id, item, defaire)
+          rappels.current.relire?.()
+        } : undefined,
+      })
+    } catch (err) {
+      echec(err, defaire)
+    }
+  }, [poser, echec, annuler])
 
   // la liste des projets n'est lue qu'une fois ; `prechargerProjets` la lit d'avance (clavier : `m` puis Entrée
   // tout de suite doit trouver la liste — F2 acceptation, P144.3)
@@ -360,8 +383,9 @@ export function useActionsLigne({
     else if (code === 'attente') setFeuille({ type: 'attente', item })
     else if (code === 'priorite') setFeuille({ type: 'priorite', item })
     else if (code === 'essentiel') essentiel(item)
+    else if (code === 'abandonner') abandonner(item)
     else if (code === 'supprimer') setFeuille({ type: 'supprimer', item })
-  }, [actionsPropres, reporter, planifier, ouvrirProjets, essentiel])
+  }, [actionsPropres, reporter, planifier, ouvrirProjets, essentiel, abandonner])
 
   const item = feuille?.item
   let feuilleProps = null

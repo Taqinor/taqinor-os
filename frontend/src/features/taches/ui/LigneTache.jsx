@@ -344,6 +344,7 @@ export default function LigneTache({
       { cle: 'essentiel', libelle: item.essentielle ? 'Plus essentielle' : 'Essentielle', faire: action('essentiel') },
       { cle: 'attente', libelle: 'En attente de…', faire: action('attente') },
       { cle: 'priorite', libelle: 'Priorité', faire: action('priorite') },
+      ...(fait || item.statut === 'annule' ? [] : [{ cle: 'abandonner', libelle: 'Abandonner', faire: action('abandonner') }]),
       { cle: 'supprimer', libelle: 'Supprimer', faire: action('supprimer'), destructive: true, separe: true },
     ]
   const choisirDansLaFeuille = (faire) => { geste.current = faire; setFeuilleActions(false) }
