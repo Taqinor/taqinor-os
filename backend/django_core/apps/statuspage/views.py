@@ -155,7 +155,8 @@ class IsDirecteurOrAdmin(BasePermission):
         if getattr(u, 'is_superuser', False) or getattr(u, 'is_admin_role', False):
             return True
         role = getattr(u, 'role', None)
-        return bool(role and role.nom in ('Directeur', 'Administrateur'))
+        return bool(role and not getattr(u, 'est_externe', False)
+                    and role.nom in ('Directeur', 'Administrateur'))
 
 
 @extend_schema(request=None, responses=IncidentPublicSerializer)
