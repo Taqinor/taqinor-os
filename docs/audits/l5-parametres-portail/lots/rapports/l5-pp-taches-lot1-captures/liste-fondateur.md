@@ -32,4 +32,12 @@ durée, « Toute la journée » dans les deux sens, une tâche qui passe minuit 
 | 18 | Changer l'heure ou le jour d'une tâche répétée : la règle écrite décide, l'écran ne demande pas « celle-ci » ou « toutes les suivantes » | (a) demander, comme Google Agenda ; (b) laisser | **a** |
 | 19 | Sans réseau, notes et check-list ne se lisent pas (écran et liste du jour, si) | (a) les garder avec la journée ; (b) laisser | **a** : un technicien en a besoin sur le toit |
 
+## Vie privée et deux appareils (2 janvier)
+
+| N° | Ce qui a été vu | Choix | Conseil |
+|---|---|---|---|
+| 20 | Un Administrateur peut changer le mot de passe de quelqu'un, puis se connecter à sa place et lire ses tâches. C'est noté au journal et la personne est prévenue, mais la page « Vie privée » ne le dit pas | (a) ajouter la phrase à « Qui peut quand même tout lire » ; (b) laisser | **a** : la page doit dire vrai |
+| 21 | Une tâche cochée sans réseau mardi soir et envoyée mercredi compte pour mercredi | (a) la compter pour mardi, même si mardi est déjà clos ; (b) laisser | **a**, pour le jour d'avant au plus |
+| 22 | Une activité que Karim a liée à une de ses tâches, puis confiée à Salma : Salma ne peut pas la lier, et « Cette activité a déjà sa tâche. » lui apprend qu'un collègue en a une (sans dire qui). C'est la règle actuelle (D-ATCH-8, à confirmer par toi) | (a) Salma la lie, Karim garde sa tâche sans le lien ; (b) garder la règle | **a** : Tâches est privé, et Salma n'est plus bloquée. Sans changer la base |
+
 Une réponse suffit : « oui à tous tes conseils », ou les numéros refusés.

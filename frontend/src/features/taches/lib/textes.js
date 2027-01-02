@@ -12,6 +12,7 @@
    ========================================================================== */
 
 import { heureMaroc } from '../../../lib/dateLocale.js'
+import { maintenant } from './horloge.js'
 import { useEffect, useState } from 'react'
 
 export const ABR_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
@@ -25,7 +26,7 @@ const deux = (n) => String(n).padStart(2, '0')
 const JOUR_MAROC = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' })
 
 /** Le jour de Casablanca, en ISO `AAAA-MM-JJ`, quel que soit le fuseau de l'appareil (textes.md §6). */
-export function aujourdhuiIso(date = new Date()) {
+export function aujourdhuiIso(date = maintenant()) {
   return JOUR_MAROC.format(date)
 }
 
@@ -38,7 +39,7 @@ export function useJourCourant() {
     let minuteur
     const relire = () => {
       setJour(aujourdhuiIso())
-      const [h, m, s] = HORLOGE_MAROC.format(new Date()).split(':').map(Number)
+      const [h, m, s] = HORLOGE_MAROC.format(maintenant()).split(':').map(Number)
       clearTimeout(minuteur)
       minuteur = setTimeout(relire, (86401 - (h * 3600 + m * 60 + s)) * 1000)
     }
@@ -232,7 +233,7 @@ export const corpsQuand = (quand) => ({ jour_prevu: null, moment: '', quelque_jo
 /** L'heure qui suit la tâche sur un autre jour (même règle que le serveur) : déjà passée aujourd'hui, elle part. */
 export function heureSurJour(heure, jour, ancienJour, aujourdhui) {
   if (!heure || !jour) return null
-  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= heureMaroc(new Date())
+  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= heureMaroc(maintenant())
   return passee ? null : heure
 }
 

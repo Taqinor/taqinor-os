@@ -11,3 +11,5 @@
 **4. TT-70 : « Fait » et « Reporter » sur la notification du téléphone.** Attend la question 5 du rapport. Conseil : ne pas faire.
 
 **5. C22.** Prévenir celui qui a confié une activité quand elle est faite : aucun type n'existe. Proposition : `ACTIVITE_CONFIEE_FAITE`, envoyé depuis `records` (mon côté), jamais à soi-même. Même accord pour la migration.
+
+**6. Jamais d'e-mail ni de WhatsApp pour Tâches, garanti aussi chez vous.** Un Administrateur peut allumer l'e-mail de `TACHES_*` pour un rôle (`POST /api/django/notifications/defauts-role/`), alors que « Vie privée » promet le contraire : rejoué le 02/01/2027, l'e-mail partait. **Corrigé de mon côté** : mes trois envois passent `skip_email=True`, test rouge avant. Reste chez vous : dans `resolve_prefs`, forcer `email` et `whatsapp` à faux pour les quatre types `TACHES_*`, et ne plus proposer ces cases à l'écran (elles n'ont plus d'effet). WhatsApp n'a pas de réglage par rôle ; seule la personne peut l'allumer pour elle-même. Essai : `test_taches_jamais_par_e_mail_ni_whatsapp_meme_regle`.

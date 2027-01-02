@@ -9,6 +9,7 @@ import { errorMessageFrom, toastError } from '../../../lib/toast'
 import { estEnLigne } from '../lib/enLigne'
 import { fermerToastSi, proposerAnnuler } from '../lib/gestes'
 import { corpsQuand, quandAffiche } from '../lib/textes'
+import { SESSION_RESTORED_EVENT } from '../../../providers/session-bridge'
 import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
@@ -137,11 +138,18 @@ export function lignesAvecContexte(lignes, contexte) {
   })
 }
 
+const AGE_MAX_S = 30 * 86400 // = services côté serveur (`saisie.AGE_MAX`)
+/** L'âge de l'op, en secondes : une DURÉE, juste même sur un téléphone mal réglé (sans elle, lue comme neuve). */
+function ageDe(op) {
+  const age = Math.round((Date.now() - Date.parse(op.queued_at)) / 1000)
+  return age > 0 && age <= AGE_MAX_S ? { il_y_a: age } : {}
+}
+
 /** R2-008a — une phrase mise en file SANS analyse : le serveur la lit au rejeu (aperçu), puis la crée. */
-async function lignesDeLaPhrase(phrase, options) {
+async function lignesDeLaPhrase(phrase, age, options) {
   const textes = phrase.textes ?? []
   const corps = textes.length > 1 ? { textes } : { texte: textes[0] ?? '' }
-  const { data } = await saisieRapide({ ...corps, ignorer: phrase.ignorer ?? [], apercu: true }, { ...options, cle: null })
+  const { data } = await saisieRapide({ ...corps, ...age, ignorer: phrase.ignorer ?? [], apercu: true }, { ...options, cle: null })
   const lues = data?.lignes ?? []
   const aCreer = lignesAvecContexte(
     lues.filter((l) => l.cochee !== false).map((l) => construireLigne(l, phrase)), phrase.contexte,
@@ -155,7 +163,7 @@ async function envoyer(op) {
   const options = { proprietaire: userId }
   if (op.op_type === TYPES.AJOUTER) {
     // une op ANCIENNE (ou une phrase déjà lue) porte ses `lignes` ; une phrase hors ligne porte sa `phrase`
-    const { aCreer: lignes, dejaFaite } = corps.phrase ? await lignesDeLaPhrase(corps.phrase, options) : { aCreer: corps.lignes }
+    const { aCreer: lignes, dejaFaite } = corps.phrase ? await lignesDeLaPhrase(corps.phrase, ageDe(op), options) : { aCreer: corps.lignes }
     if (dejaFaite) return null
     if (!lignes?.length) throw Object.assign(new Error('Aucune ligne lisible.'), { response: { status: 400, data: { detail: 'Aucune ligne lisible.' } } })
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
@@ -418,6 +426,28 @@ export async function viderAppareil(f = fileTaches()) {
     notifier()
   }
   return true
+}
+
+/**
+ * Session expirée puis reconnexion SUR PLACE (la fenêtre « session expirée » garde l'écran ouvert) par une AUTRE
+ * personne : ce que l'appareil garde de la première est vidé et la page relue, sinon ses tâches resteraient affichées.
+ * Jugé sur le numéro du compte, relu par l'ERP juste après (l'identifiant tapé peut être un e-mail) ; tant qu'il
+ * manque, rien n'est vidé. `store` : celui de l'ERP. Rend le débranchement.
+ */
+export function brancherChangementDeCompte(store, recharger = () => window.location.reload()) {
+  const numero = () => store?.getState?.()?.auth?.user?.id
+  const avant = numero()
+  let seDesabonner = null
+  const juger = () => {
+    const apres = numero()
+    if (!Number.isInteger(avant) || !Number.isInteger(apres)) return
+    seDesabonner?.()
+    seDesabonner = null
+    if (apres !== avant) viderAppareil().finally(recharger)
+  }
+  const surReconnexion = () => { seDesabonner ??= store.subscribe(juger) }
+  window.addEventListener(SESSION_RESTORED_EVENT, surReconnexion)
+  return () => { window.removeEventListener(SESSION_RESTORED_EVENT, surReconnexion); seDesabonner?.() }
 }
 
 // ── Branchements ─────────────────────────────────────────────────────────────

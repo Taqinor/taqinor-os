@@ -21,6 +21,7 @@ import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
 import { heureMaroc } from '../../lib/dateLocale'
+import { maintenant as heureCalee } from '../../features/taches/lib/horloge'
 import { estEnLigne, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { frenchError } from '../../lib/frenchError'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
@@ -863,7 +864,7 @@ function DureePosee({ posee, onDuree, onAnnuler, onDeplacer }) {
 export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null }) {
   const [params, setParams] = useSearchParams()
   const vue = VUES.some(([cle]) => cle === params.get('vue')) ? params.get('vue') : 'jour'
-  const horloge = useMemo(() => maintenant ?? new Date(), [maintenant])
+  const horloge = useMemo(() => maintenant ?? heureCalee(), [maintenant])
   const planifier = params.get('placer') === '1'
   // R2-103 — Planifier ma semaine, sans jour dans l'adresse : la semaine à planifier (suivante dès le jeudi 15 h)
   const jourDefaut = planifier ? jourDePlanification(aujourdhui, horloge) : aujourdhui

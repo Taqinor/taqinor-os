@@ -793,6 +793,14 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
   `autre_compte` → op jetée ; tout autre geste est grisé (« Possible une fois connecté ») ; la saisie en cours est
   gardée ; le Copilote dit une phrase. Reporter depuis la fiche part aussi dans la file. App rouverte sans réseau : la
   journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.
+- **Phrase tapée sans réseau** : « demain », « ce soir », « à 15 h » se lisent au moment où elle a été ÉCRITE, pas à
+  celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche compte
+  le jour où le serveur la reçoit.
+- **Horloge de l'appareil** : `badge/` et `aujourdhui/` rendent `maintenant` ; « aujourd'hui », « demain » et l'heure
+  proposée suivent l'heure du serveur, même sur un téléphone mal réglé, en voyage, ou aux fuseaux périmés. Tout est à
+  l'heure du Maroc : un rappel de 9 h sonne à 9 h au Maroc, où que soit la personne.
+- **Session expirée, une autre personne se reconnecte sur le même écran** : ce que l'appareil gardait de la première
+  est vidé et la page est relue ; la même personne ne perd rien.
 - **Conflit (A16-N8)** : un 409 `conflit_version` n'écrase jamais la saisie en cours ; le bandeau propose « Garder la
   mienne » (renvoi avec `actuel.lock_version`) ou « Prendre l'autre » (affiche `actuel`) ; l'heure vient de
   `actuel.updated_at`. La liste est relue au retour du focus.

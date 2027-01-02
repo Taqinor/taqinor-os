@@ -592,7 +592,8 @@ Contrainte `taches_regsoc_uniq` (company). Écrit par un administrateur seulemen
 29. `ReglagesRythme` n'existe que pour un compte qui a créé au moins une tâche ; sans elle : aucune sollicitation,
     aucune suggestion (IR14), `vu/` n'écrit rien.
 30. Une activité ERP liée garde `activite_origine` et n'est PAS close ; seule la conversion d'un à-faire personnel
-    clôt sa source (`records.services.cloturer_a_faire_personnel`).
+    clôt sa source (`records.services.cloturer_a_faire_personnel`). Une tâche restaurée dont
+    l'activité a reçu une autre tâche entre-temps revient sans ce lien.
 31. Hors ligne : toute op envoyée porte `proprietaire_attendu` ; une op d'un autre compte est refusée (409
     `autre_compte`) et jetée.
 32. **Ordre d'affichage d'une section** (M13) : `rang_jour` s'il est posé, sinon `cle_tri` ; `reordonner` numérote

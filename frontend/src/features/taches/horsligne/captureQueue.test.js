@@ -19,7 +19,7 @@ const api = await import('../../../api/tachesApi')
 const {
   abandonner, brancherRejeu, creerFile, definirCompteFile, enfilerAjout, enfilerCoche, enfilerPhrase, enfilerReport, etatFile,
   garderLaMienne, prendreLAutre, remplacerFile, rejouerFile,
-  cocherTache,
+  cocherTache, brancherChangementDeCompte,
 } = await import('./captureQueue')
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
@@ -215,6 +215,22 @@ describe('R2-008a — hors ligne, la PHRASE part en file : le serveur la lit au 
       .toEqual([['2026-11-18', false], [null, true]])
   })
 
+  it('écrite avant-hier, elle part avec son âge : « demain » se lit au jour où elle a été écrite', async () => {
+    api.saisieRapide.mockImplementation((corps) => Promise.resolve(corps.apercu ? lue('Payer', { priorite: 0 }) : { data: {} }))
+    const apercus = () => api.saisieRapide.mock.calls.filter(([c]) => c.apercu).map(([c]) => c.il_y_a)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const ecrite = new Date('2035-05-05T10:00:00Z') // un téléphone réglé n'importe comment : la durée reste juste
+      for (const [secondes, attendu] of [[2 * 86400, 2 * 86400], [-3600, undefined], [400 * 86400, undefined]]) {
+        vi.setSystemTime(ecrite)
+        await enfilerPhrase({ textes: ['Payer demain'], cid: `k${secondes}` })
+        vi.setSystemTime(ecrite.getTime() + secondes * 1000)
+        await rejouerFile(file)
+        expect(apercus().at(-1)).toBe(attendu)
+      }
+    } finally { vi.useRealTimers() }
+  })
+
   it('une coupure pendant l\'aperçu du rejeu laisse la phrase en file ; rien n\'est créé', async () => {
     api.saisieRapide.mockRejectedValue(new Error('Network Error'))
     await enfilerPhrase({ textes: ['Test ce soir'], cid: 'k4' })
@@ -264,6 +280,33 @@ describe('TCH100 — file d\'envoi : autre compte (invariant 31)', () => {
   })
 
   const AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
+
+  it('reconnexion sur place : une autre personne vide l\'appareil et relit la page ; la même ne perd rien', async () => {
+    const recharger = vi.fn()
+    let user = { id: 7 }
+    const abonnes = new Set()
+    const poser = (neuf) => { user = neuf; [...abonnes].forEach((cb) => cb()) }
+    const retirer = brancherChangementDeCompte({
+      getState: () => ({ auth: { user } }), subscribe: (cb) => { abonnes.add(cb); return () => abonnes.delete(cb) },
+    }, recharger)
+    // comme SessionProvider : l'identifiant seul, l'événement, puis le compte entier relu
+    const reconnecter = (id) => {
+      poser({ username: 'tapé' })
+      window.dispatchEvent(new CustomEvent('taqinor:session-restored'))
+      poser({ id })
+    }
+    ecrireJournee(7, 1, '2026-11-17', { jour: '2026-11-17' })
+    enLigne(false)
+    await enfilerCoche(41)
+    reconnecter(7)
+    await new Promise((r) => { setTimeout(r, 10) })
+    expect([await file.count(), recharger.mock.calls.length]).toEqual([1, 0])
+    reconnecter(8)
+    await vi.waitFor(() => expect(recharger).toHaveBeenCalledTimes(1))
+    expect(await file.count()).toBe(0)
+    expect(lireJournee(7, 1, '2026-11-17')).toBeNull()
+    retirer()
+  })
 
   it('une op faite en société 1 ne part jamais sous la société 2', async () => {
     await enfilerAjout([LIGNE])

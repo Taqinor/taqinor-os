@@ -234,7 +234,8 @@ def _envoyer_rappels(ids, maintenant):
                       _variante(maintenant) if variante is None else variante, _nommer(reglages))
         lien = f'{LIEN_AUJOURDHUI}?tache={premier.tache_id}' if n == 1 else LIEN_AUJOURDHUI
         notify(user, EventType.TACHES_RAPPEL, texte('notification', 'titre.rappel', {}), body=corps,
-               link=lien, company=premier.company, badge=sel.compter_journee(user, maintenant.date()))
+               link=lien, company=premier.company, skip_email=True,
+               badge=sel.compter_journee(user, maintenant.date()))
     return 1
 
 
@@ -471,7 +472,7 @@ def _envoyer(reglages, type_, message, maintenant, lecture):
         if not cree:
             return 0
         notify(user, EVENEMENTS[type_], titre, body=corps, link=LIENS[type_], company=user.company,
-               respect_quiet_hours=False, badge=badge)
+               respect_quiet_hours=False, skip_email=True, badge=badge)
     return 1
 
 
@@ -490,5 +491,5 @@ def envoyer_test(user):
         return 0
     notify(user, EventType.TACHES_RAPPEL, texte('notification', 'titre.test', {}),
            body=texte('notification', 'test', {}), link=LIEN_MON_IPHONE, company=user.company,
-           respect_quiet_hours=False)
+           respect_quiet_hours=False, skip_email=True)
     return 1
