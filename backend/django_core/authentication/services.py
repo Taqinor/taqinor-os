@@ -394,5 +394,5 @@ def refus_de_rafraichir(user):
         return "L'accès de ce compte est terminé.", 401
     if (not user.is_superuser and user.company is not None
             and not user.company.est_operationnel):
-        return 'Ce compte société est suspendu.', 403
+        return "L'accès de votre société est suspendu.", 403
     return None

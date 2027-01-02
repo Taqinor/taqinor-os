@@ -18,10 +18,13 @@ import { refusDeConnexion } from '../features/auth/refusConnexion'
 import {
   SESSION_EXPIRED_EVENT, subscribeToSessionLogout, emitAuthLogout, prendreEcritureRefusee, emitSessionRestored,
 } from './session-bridge'
+import { SocieteSuspendue } from './SocieteSuspendue'
+import { useDroitsAJour } from './useDroitsAJour'
 import { toastInfo } from '../lib/toast'
 import { isAnyFormDirty, confirmLeaveIfDirty, useConfirmationSortie } from '../ui/useDirtyGuard'
 
 export function SessionProvider({ children }) {
+  useDroitsAJour()
   useConfirmationSortie() // AERR155 — boîte « Quitter sans enregistrer ? » pour toute l'application
   const [open, setOpen] = useState(false)
   const [username, setUsername] = useState('')
@@ -127,6 +130,7 @@ export function SessionProvider({ children }) {
   return (
     <>
       {children}
+      <SocieteSuspendue />
       <Dialog
         open={open}
         onOpenChange={(v) => { if (!v) dismiss() }}

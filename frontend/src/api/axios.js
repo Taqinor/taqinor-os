@@ -14,7 +14,9 @@ import {
 // NTADM26 — entité active (filtre d'affichage, module pur sans React ici).
 import { lireEntiteActive } from '../lib/entiteActive'
 import { emitSessionExpired, sessionEstActive } from '../providers/session-bridge'
-import { noterEcritureRefusee } from '../providers/session-bridge'
+import {
+  emitDroitRefuse, emitSocieteSuspendue, estSocieteSuspendue, noterEcritureRefusee,
+} from '../providers/session-bridge'
 // VX161 — refresh 401 partagé avec iaApi.js (une seule promesse en vol,
 // jamais un POST /token/refresh/ par requête en échec).
 import {
@@ -152,6 +154,11 @@ api.interceptors.response.use(
             },
           })
         }
+        // Le rafraîchissement ne répond 403 que pour une société suspendue : se reconnecter n'y changerait rien.
+        if (errRefresh?.response?.status === 403) {
+          emitSocieteSuspendue()
+          return Promise.reject(error)
+        }
         // Sinon : un vrai refus, la session est réellement expirée.
       }
       if (!sessionAvantRefresh && sessionEstActive()) {
@@ -173,6 +180,13 @@ api.interceptors.response.use(
       }
       return Promise.reject(error)
     }
+
+    if (estSocieteSuspendue(error)) {
+      emitSocieteSuspendue()
+      return Promise.reject(error)
+    }
+
+    if (error.response?.status === 403 && error.response.data?.error?.code === 'permission_denied') emitDroitRefuse()
 
     // Passe-outre du directeur (règle fondateur du 03/12/2026) — un gel par
     // statut que le serveur a marqué `passe_outre: "directeur"` (il ne le fait
@@ -251,6 +265,12 @@ api.interceptors.response.use(
         const corps = error.response?.data
         if ((typeof Blob !== 'undefined' && corps instanceof Blob) || corps?.erreurs) {
           return apiErrorMessageServi(error).then((m) => { toastError(m); return Promise.reject(error) })
+        }
+        // Un écran qui lit dix listes sans le droit ne dit le même refus qu'une fois.
+        if (status === 403) {
+          const refus = errorMessageFrom(error)
+          toastError(refus, { id: `refus:${refus}` })
+          return Promise.reject(error)
         }
         toastError(errorMessageFrom(error))
       }

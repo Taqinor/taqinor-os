@@ -67,7 +67,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             if company is not None and not getattr(
                     company, 'est_operationnel', True):
                 raise serializers.ValidationError(
-                    {'detail': "Ce compte société est suspendu. Contactez "
+                    {'detail': "L'accès de votre société est suspendu. Contactez "
                                "l'administrateur."},
                     code='tenant_suspendu',
                 )

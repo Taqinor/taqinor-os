@@ -52,6 +52,22 @@ export function emitSessionExpired() {
   window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT))
 }
 
+// La société est suspendue : le serveur refuse chaque appel. L'écran s'arrête une seule fois et le dit
+// (SessionProvider), au lieu d'un avis par appel refusé sur une page qui semble marcher.
+export const SOCIETE_SUSPENDUE_EVENT = 'taqinor:societe-suspendue'
+export const estSocieteSuspendue = (erreur) => erreur?.response?.status === 403
+  && erreur.response.data?.code === 'societe_suspendue'
+export function emitSocieteSuspendue() {
+  if (typeof window === 'undefined' || !sessionEstActive()) return
+  window.dispatchEvent(new CustomEvent(SOCIETE_SUSPENDUE_EVENT))
+}
+
+// Un appel vient d'être refusé faute de droit : le rôle a pu changer pendant la séance (useDroitsAJour relit le profil).
+export const DROIT_REFUSE_EVENT = 'taqinor:droit-refuse'
+export function emitDroitRefuse() {
+  if (typeof window !== 'undefined' && sessionEstActive()) window.dispatchEvent(new CustomEvent(DROIT_REFUSE_EVENT))
+}
+
 // La reconnexion SUR PLACE a réussi (SessionProvider) : les écrans restés ouverts retirent leur phrase
 // « session expirée » sans attendre le geste suivant (atelier de calepinage).
 export const SESSION_RESTORED_EVENT = 'taqinor:session-restored'

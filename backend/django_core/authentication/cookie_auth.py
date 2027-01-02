@@ -197,9 +197,11 @@ class CookieJWTAuthentication(BaseAuthentication):
         if (company is not None and not exempt
                 and not user.is_superuser
                 and not getattr(company, 'est_operationnel', True)):
-            raise PermissionDenied(
-                "Ce compte société est suspendu. "
-                "L'accès est temporairement bloqué.")
+            # Le code stable laisse l'écran s'arrêter une fois, au lieu d'un
+            # avis par appel refusé.
+            raise PermissionDenied({
+                'code': 'societe_suspendue',
+                'detail': "L'accès de votre société est suspendu."})
 
         try:
             porteur._taqinor_jwt_auth = (token, (user, validated))

@@ -291,3 +291,79 @@ describe('TR-22 — la reconnexion sur place rend la saisie', () => {
     expect(note).toHaveValue('Toiture plate, accès par la cour')
   })
 })
+
+describe('société suspendue pendant le travail', () => {
+  const TITRE = "L'accès de votre société est suspendu"
+  const refuser = (corps, statut = 403) => async (config) => {
+    throw Object.assign(new Error('refus'), { config, response: { status: statut, data: corps, headers: {}, config } })
+  }
+  const SUSPENDUE = { code: 'societe_suspendue', detail: TITRE }
+
+  it("s'arrête une seule fois, garde la page, et repart quand l'accès revient", async () => {
+    store.dispatch(setCredentials({ user: { username: 'salma' } }))
+    monterAvecStore()
+    api.defaults.adapter = refuser(SUSPENDUE)
+    await expect(Promise.all([api.get('/crm/leads/'), api.get('/ventes/devis/')])).rejects.toBeTruthy()
+    expect(await screen.findAllByText(TITRE)).toHaveLength(1)
+    expect(screen.queryByText(TITRE_MODALE)).toBeNull()
+    expect(screen.getByText('contenu public')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText("L'accès est toujours suspendu.")).toBeTruthy()
+
+    api.defaults.adapter = async (config) => ({ status: 200, data: {}, headers: {}, config })
+    await new Promise((r) => { setTimeout(r, 450) }) // le bouton ignore un deuxième appui immédiat
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(TITRE)).toBeNull())
+  })
+
+  it('le refus reçu au rafraîchissement du jeton ne demande pas de se reconnecter', async () => {
+    refreshSession.mockRejectedValueOnce(Object.assign(new Error('refus'), { response: { status: 403 } }))
+    store.dispatch(setCredentials({ user: { username: 'salma' } }))
+    monterAvecStore()
+    await declencher401()
+    expect(await screen.findByText(TITRE)).toBeTruthy()
+    expect(screen.queryByText(TITRE_MODALE)).toBeNull()
+  })
+
+  it("un refus de droit ordinaire n'arrête rien", async () => {
+    store.dispatch(setCredentials({ user: { username: 'salma' } }))
+    monterAvecStore()
+    api.defaults.adapter = refuser({ detail: 'Réservé au Directeur.' })
+    await expect(api.get('/crm/leads/')).rejects.toBeTruthy()
+    await waitFor(() => expect(screen.getByText('contenu public')).toBeTruthy())
+    expect(screen.queryByText(TITRE)).toBeNull()
+  })
+})
+
+describe('rôle changé pendant la séance', () => {
+  const PHRASE = /Vos droits ont changé/
+  const jouer = async (profil) => {
+    const lus = []
+    store.dispatch(setCredentials({ user: { username: 'yassine' }, role_nom: 'Technicien', permissions: ['stock_voir', 'crm_voir'] }))
+    monterAvecStore()
+    api.defaults.adapter = async (config) => {
+      if (config.url.endsWith('/auth/me/')) { lus.push(config.url); return { status: 200, data: profil, headers: {}, config } }
+      throw Object.assign(new Error('refus'), {
+        config, response: { status: 403, data: { detail: 'Non.', error: { code: 'permission_denied' } }, headers: {}, config },
+      })
+    }
+    await expect(api.get('/crm/leads/')).rejects.toBeTruthy()
+    await waitFor(() => expect(lus).toHaveLength(1))
+    await waitFor(() => expect(store.getState().auth.loading).toBe(false))
+    await expect(api.get('/crm/clients/')).rejects.toBeTruthy()
+    return lus
+  }
+
+  it('le premier refus relit le profil : le menu suit le nouveau rôle, et la personne le lit', async () => {
+    const lus = await jouer({ id: 5, role_nom: 'Magasinier', menu_tier: 'normal', permissions: ['stock_voir'] })
+    expect(store.getState().auth.permissions).toEqual(['stock_voir'])
+    expect(toastInfo).toHaveBeenCalledWith(expect.stringMatching(PHRASE))
+    expect(lus).toHaveLength(1) // une relecture par minute au plus
+  })
+
+  it('sans changement de rôle, rien ne se dit', async () => {
+    await jouer({ id: 5, role_nom: 'Technicien', menu_tier: 'normal', permissions: ['crm_voir', 'stock_voir'] })
+    expect(toastInfo).not.toHaveBeenCalled()
+  })
+})
