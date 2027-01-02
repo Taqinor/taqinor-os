@@ -166,6 +166,15 @@ def herite_sans_role():
         role__isnull=True, role_legacy=ROLE_ADMIN)
 
 
+def est_directeur_en_fonction(compte):
+    """``est_directeur``, moins le compte sans rôle que REP-3 arrête : la même règle
+    que ``directeurs_actifs``, sur un compte déjà lu."""
+    from core.passe_outre import est_directeur
+    from . import permissions
+    return est_directeur(compte) and not (
+        permissions.SANS_ROLE_REFUSE and permissions.est_sans_role(compte))
+
+
 def directeurs_actifs(company_id):
     """Les comptes ACTIFS de cette société sur qui compter comme Directeur : la
     règle de ``core.passe_outre.est_directeur``, écrite en requête, donc jamais
@@ -189,8 +198,7 @@ def _reste_un_directeur(cible):
 def exiger_un_autre_directeur(cible):
     """D-CHL5-95 — 409 ``dernier_directeur`` si ``cible`` est le dernier
     Directeur actif de sa société. Vaut pour tout acteur, lui-même compris."""
-    from core.passe_outre import est_directeur
-    if cible.is_active and est_directeur(cible) and not _reste_un_directeur(cible):
+    if cible.is_active and est_directeur_en_fonction(cible) and not _reste_un_directeur(cible):
         _lever_dernier_directeur()
 
 
@@ -204,8 +212,7 @@ def sans_le_dernier_directeur(company_id, comptes):
     liste emporterait tous les Directeurs actifs de la société, celui qui s'est
     connecté le plus récemment (``derniere_activite``) reste, d'abord parmi
     ceux dont l'accès n'a pas de fin."""
-    from core.passe_outre import est_directeur
-    directeurs = [c for c in comptes if est_directeur(c)]
+    directeurs = [c for c in comptes if est_directeur_en_fonction(c)]
     if not directeurs or directeurs_actifs(company_id).exclude(
             pk__in=[c.pk for c in directeurs]).exists():
         return comptes, None
@@ -220,7 +227,7 @@ def refus_retrait_directeur(acteur, cible, role_apres):
     Directeur, sinon ``None``. ``acteur`` absent = geste automatique (annuaire
     externe, rôle par défaut d'une fonction) : jamais."""
     from core.passe_outre import CODE_DROIT, est_directeur
-    if getattr(cible, 'is_superuser', False) or not est_directeur(cible):
+    if getattr(cible, 'is_superuser', False) or not est_directeur_en_fonction(cible):
         return None
     if role_apres is None and cible.role_id is None:
         return None  # compte hérité sans rôle : rien ne change

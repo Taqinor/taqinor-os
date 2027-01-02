@@ -475,11 +475,13 @@ class UserSerializer(IdentifiantDistinctMixin, IdInconnu404Mixin, UniciteEn409Mi
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_societes_operables(self, obj):
-        """Sociétés que ce compte peut opérer (home + M2M), dédupliquées."""
+        """Sociétés où ce compte peut entrer (celle-ci, puis celles où il porte un
+        rôle) : jamais une société que la bascule refuserait."""
         try:
             return [
                 {'id': c.id, 'nom': c.nom, 'slug': c.slug}
                 for c in obj.societes_operables()
+                if c.id == obj.company_id or obj.peut_basculer_vers(c.id)
             ]
         except Exception:
             return []
