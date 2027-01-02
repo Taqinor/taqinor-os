@@ -121,14 +121,14 @@ describe('AVIS10 PlanifierVisiteModal — créneau', () => {
     crmApi.planifierVisiteLead.mockResolvedValue({
       data: {
         visite: { id: 2 },
-        conflits: [{ id: 9, debut: '2026-12-10T09:00:00+01:00', fin: '2026-12-10T10:00:00+01:00', lead_nom: 'Alami' }],
+        conflits: [{ id: 9, debut: '2026-12-10T09:00:00+01:00', fin: '2026-12-10T10:00:00+01:00', lead_nom: 'Client Autre' }],
       },
     })
     const { onOpenChange } = monter()
     await choisirDate()
     fireEvent.change(screen.getByLabelText('Heure de début'), { target: { value: '09:30' } })
     fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
-    await waitFor(() => expect(toastWarning).toHaveBeenCalledWith(expect.stringContaining('Alami')))
+    await waitFor(() => expect(toastWarning).toHaveBeenCalledWith(expect.stringContaining('Client Autre')))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 })

@@ -13,10 +13,12 @@ const PAGES = join(SRC, 'pages', 'crm')
 // Dans `pages/crm`, seuls les fichiers du suivi sont à nous.
 const PAGES_DU_SUIVI = /^(Relances|ControleSuivi|controleSuivi|CrmCockpit|CockpitEquipe|Placement|ListeFroide|KpiRelances)/
 
-// Les prénoms déjà rencontrés dans ces dossiers. Un prénom neuf s'ajoute ICI.
+// Les noms déjà rencontrés dans ces dossiers. Un prénom neuf s'ajoute ICI.
 const PRENOMS = [
   'Meryem', 'Meriem', 'Reda', 'Réda', 'Sami', 'Sara', 'Salma', 'Fatima', 'Youssef',
-  'Karim', 'Leila', 'Mehdi', 'Yassine',
+  'Karim', 'Leila', 'Mehdi', 'Yassine', 'Abderrahmane', 'Aziz',
+  // L5S-231 — et les noms de famille trouvés dans les jeux de test.
+  'Alami', 'Benali', 'Bennani', 'Lahlou', 'Essaidi',
 ]
 const MOTIF = new RegExp(`(?<![\\p{L}])(${PRENOMS.join('|')})(?![\\p{L}])`, 'iu')
 // Des identifiants qui existent ailleurs dans le dépôt (chemins, clé de message

@@ -16,7 +16,7 @@ import { ecrireBrouillon } from './brouillonTouche'
 import { STAGE_LABELS } from '../stages'
 
 const ETAPE = {
-  id: 1, lead: 10, lead_nom: 'Abderrahmane Bennani-Lahlou Essaidi Fils', libelle: 'Appel de suivi', canal: 'appel',
+  id: 1, lead: 10, lead_nom: 'Société Exemple du Nord et Associés Fils', libelle: 'Appel de suivi', canal: 'appel',
   cadence: 'contact', statut: 'a_faire', lead_telephone: '+212500000001', overdue: false,
 }
 const gestes = { onFait: vi.fn(), onSauter: vi.fn(), onReporter: vi.fn(), onOuvrirMessage: vi.fn() }
@@ -64,7 +64,7 @@ describe('LigneSuivi — la ligne au repos', () => {
    la ligne est fermée, à toute largeur. jsdom ne mesure rien : la hauteur réelle se vérifie au navigateur. */
 describe('LigneSuivi — la phrase longue', () => {
   const PHRASE = 'Rappeler le client au sujet de son devis et de la visite technique. '.repeat(3).trim()
-  const NOM = 'Abderrahmane Bennani-Lahlou Essaidi Filsx'
+  const NOM = 'Société Exemple du Nord et Associés Filsx'
 
   it('la phrase reste entière dans le nom lu ; la coupe ne vise que la ligne fermée ; le nom n’est coupé que plié, au téléphone', () => {
     monter({ libelle: PHRASE, lead_nom: NOM })
@@ -573,7 +573,7 @@ describe('LigneSuivi — L5S-212 la ligne marquée ne bouge pas', () => {
 
 describe('LigneSuivi — L5S-138 l’heure promise et L5S-140 le survol', () => {
   it('L5S-138 l’heure promise est écrite entière et aucune règle ne la coupe', () => {
-    monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z', lead_nom: 'Abderrahmane Bennani-Lahlou Essaidi Fils' })
+    monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z', lead_nom: 'Société Exemple du Nord et Associés Fils' })
     const quand = ligne().querySelector('.cs-ligne__quand')
     expect(quand.textContent).toMatch(/^promis au client, \d{2}:\d{2}$/)
     expect(quand.className).toBe('cs-ligne__quand')

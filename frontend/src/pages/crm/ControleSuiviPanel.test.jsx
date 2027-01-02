@@ -384,7 +384,7 @@ describe('ControleSuiviPanel — frise', () => {
     const lignes = await within(liste).findAllByTestId('controle-jour-ligne')
     expect(lignes).toHaveLength(SUIVI.results.length)
     const [fait, aFaire] = lignes
-    expect(within(fait).getByRole('link', { name: 'Aziz Benali' }))
+    expect(within(fait).getByRole('link', { name: SUIVI.results[0].lead_nom }))
       .toHaveAttribute('href', '/crm/leads?lead=1489')
     expect(fait).toHaveTextContent('Message d\'identité')
     expect(fait).toHaveTextContent('Fait')
@@ -406,7 +406,7 @@ describe('ControleSuiviPanel — frise', () => {
     await attendreVerdict()
     fireEvent.click(screen.getByTestId('controle-jour-2026-09-29'))
     const liste = await screen.findByTestId('controle-jour-liste')
-    fireEvent.click((await within(liste).findAllByRole('link', { name: 'Aziz Benali' }))[0])
+    fireEvent.click((await within(liste).findAllByRole('link', { name: SUIVI.results[0].lead_nom }))[0])
     expect(naviguer).toHaveBeenCalledWith('/crm/leads?lead=1489')
   })
 
