@@ -52,6 +52,7 @@
     "premier_contact_mesures": 4,
     "premier_contact_sous_objectif": 1,
     "rappels_manuels_en_retard": 0,
+    "regle_retards": "Même règle que le contrôle du suivi, comptée sur toutes les fiches dont chaque membre est responsable, sans le filtre de périmètre ni de segment du contrôle.",
     "relances_en_retard": 1
    }
   },

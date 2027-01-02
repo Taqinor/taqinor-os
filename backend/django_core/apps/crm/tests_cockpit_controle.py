@@ -811,6 +811,16 @@ class ExceptionsTests(_Base):
         self.assertTrue(ligne['cree_le'].startswith(
             _jour(-6).isoformat()))
 
+    def test_les_deux_comptes_de_retards_disent_leur_regle(self):
+        """L5S-226 — le contrôle et le cockpit d'équipe comptent le retard sur
+        deux périmètres : chacun sert sa règle en clair."""
+        from apps.crm import cockpit_equipe
+        regle = self._controle()['exceptions']['en_retard']['regle']
+        self.assertEqual(regle, cl.REGLE_EN_RETARD)
+        self.assertIn('que vous pouvez voir', regle)
+        self.assertIn('toutes les fiches', cockpit_equipe.REGLE_RETARDS)
+        self.assertNotEqual(regle, cockpit_equipe.REGLE_RETARDS)
+
     def test_un_delai_desactive_ne_signale_personne(self):
         self.profil.lead_sla_hours = 0
         self.profil.save(update_fields=['lead_sla_hours'])

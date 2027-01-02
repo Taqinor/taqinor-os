@@ -198,7 +198,8 @@
         "relances_en_retard": 3,
         "rappels_manuels_en_retard": 0,
         "leads_non_contactes": 2,
-        "leads_en_attente": 1
+        "leads_en_attente": 1,
+        "regle_retards": "Même règle que le contrôle du suivi, comptée sur toutes les fiches dont chaque membre est responsable, sans le filtre de périmètre ni de segment du contrôle."
       },
       "pipeline": {
         "leads_ouverts": 17,
@@ -237,6 +238,7 @@
     "equipe_totaux.objectifs": "Cible = somme des cibles des lignes (null si aucune) ; réalisé = somme des réalisés de TOUTES les lignes (responsable compris) ; pct = somme des réalisés des seules lignes qui ont une cible / cible × 100, une décimale (null sans cible) — un membre sans objectif ne gonfle pas le pourcentage.",
     "suivi.premier_contact_5min_pct": "Part des leads arrivés dans la période et attribués à la personne qui ont été contactés en moins de 5 minutes ouvrées (même règle que `leads/kpi-premier-contact/`) ; null si aucun lead mesuré. `leads_en_attente` : par membre = leads en attente d'attribution qui lui sont proposés ; ligne d'équipe = tous les leads de l'équipe en attente d'attribution par le responsable.",
     "membres.jour": "L5S-168 — la journée de la personne, indépendante de la période. `faites_aujourdhui` et `restantes` = les comptes de la file (`relance-etapes/?scope=all&owner=<id>`, bloc `file`) : les étapes de SES FICHES closes « fait » aujourd'hui, et celles à faire maintenant (échues, du jour, et les tâches ouvertes). `jointes_30_jours` = ses fiches actives dont un client a été joint (issue `joint`, `interesse` ou `visite_acceptee` saisie par une personne) dans les 30 derniers jours, chaque fiche comptée une fois. `jours_sans_activite` = les jours écoulés depuis la dernière ligne d'historique qu'elle a écrite (0 = aujourd'hui) ; `null` si elle n'en a jamais écrit. `equipe_totaux.jour` = les sommes (sans `jours_sans_activite`).",
+    "suivi.regle_retards": "L5S-226 — servie sur `equipe_totaux.suivi` seulement : ce que compte `relances_en_retard`, en clair, et pourquoi ce nombre peut différer de celui du contrôle du suivi (`exceptions.en_retard.regle` de `controle_suivi.json`).",
     "suivi.rappels_manuels_en_retard": "D-SUIVI-24 — combien, parmi `relances_en_retard`, sont des rappels posés à la main sur la fiche : ils n'ont pas d'étape, donc ne sont pas dans `jour.restantes`. C'est pourquoi `relances_en_retard` peut dépasser `restantes`.",
     "suivi.premier_contact_sous_objectif": "L5S-164 — le compte derrière `premier_contact_5min_pct` : `premier_contact_sous_objectif` sur `premier_contact_mesures`.",
     "pipeline": "Instantané à la date de la requête (indépendant de la période) : leads ouverts (non archivés, non perdus, étape hors SIGNED/COLD) et devis envoyés en vigueur de ces seuls leads ouverts ; valeur TTC en MAD.",
