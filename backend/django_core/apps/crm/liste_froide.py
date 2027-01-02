@@ -269,12 +269,24 @@ def _dossiers_montres(company, dossiers):
     } for lead, groupe in montres if lead.pk in faits]
 
 
-def etat_liste_froide(company, user):
+def etat_liste_froide(company, user, page=1):
     """Ce que la carte du cockpit montre à ``user`` (GET du contrat) : les
-    comptes, et la liste derrière eux (``dossiers``, L5S-084)."""
+    comptes, et la liste derrière eux (``dossiers``, L5S-084).
+
+    L5S-167 — la liste ne s'arrête plus à sa première page : ``dossiers_total``
+    dit combien de dossiers attendent, ``page`` laquelle est servie
+    (``DOSSIERS_MONTRES`` lignes, dans l'ordre de prise) et ``page_suivante``
+    le numéro de la suivante, ``None`` à la dernière. Une page au-delà de la
+    dernière sert la dernière ; une prise part toujours du début de la liste."""
     dossiers = vivier(company, user)
+    pages = max(1, -(-len(dossiers) // DOSSIERS_MONTRES))
+    page = page if isinstance(page, int) and not isinstance(page, bool) else 1
+    page = min(max(page, 1), pages)
+    debut = (page - 1) * DOSSIERS_MONTRES
     return {**_comptes(company, user, dossiers),
-            'dossiers': _dossiers_montres(company, dossiers)}
+            'dossiers': _dossiers_montres(company, dossiers[debut:]),
+            'dossiers_total': len(dossiers), 'page': page,
+            'page_suivante': page + 1 if page < pages else None}
 
 
 def _comptes(company, user, dossiers):

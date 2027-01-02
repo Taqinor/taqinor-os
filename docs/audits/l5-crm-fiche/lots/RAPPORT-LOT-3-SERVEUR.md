@@ -13,6 +13,15 @@ Non joués par moi : e2e, images-prod, valider-proxy, dependency-audit.
 
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
+**Une capture HTTP déplacée (lot suivant) : `GET leads liste-froide`**, trois clés en plus (`dossiers_total`, `page`, `page_suivante`),
+la même capture que celle de `suivi/ecran-d`.
+
+- **Liste froide, `?page=` : fait.** La route lit `page` (1 par défaut ; 0, négatif ou texte : 400 ; au-delà de la dernière : la
+  dernière). Le sélecteur paginé, son contrat et la capture sont repris à l'identique de `suivi/ecran-d` (L5S-167), pas encore sur `main`.
+  Essai sur 32 dossiers : 30 puis 2, chacun servi une seule fois (`test_les_pages_servent_tous_les_dossiers_une_fois`). La section
+  « rien à faire tenir avec `main` » plus bas est périmée. Pour l'écran : `crmApi.getListeFroide` n'envoie pas encore `page`.
+- **Doublons** et **texte d'aide de `Lead.decideur`** (migration 0170) : déjà faits, et dans la PR.
+
 **Lot suivant, HORS de la PR en cours : tout ce qui suit 29dbc984cf sur cette branche.** La PR s'arrête, pour le serveur, à c447f64bac.
 
 - **Âge d'étape après « Annuler » : fait.** Une seule règle, `leads_selectors.etape_depuis_par_lead`, lue par la liste et par la
