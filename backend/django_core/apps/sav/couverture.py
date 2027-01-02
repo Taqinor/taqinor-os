@@ -225,27 +225,118 @@ def _facturable(ticket, cle, document):
             and (ticket.heures_main_oeuvre or 0) > 0)
 
 
+def _decidees(ticket):
+    """``{ligne: verdict}`` des seules lignes DÉCIDÉES par un responsable."""
+    return {ligne['ligne']: ligne['verdict']
+            for ligne in couverture_ticket(ticket)['lignes']
+            if ligne['decide_le']}
+
+
+def _noms(cles):
+    return ' et '.join(LIBELLES[cle] for cle in cles)
+
+
+def _garantie_chantier_levee(ticket, user, override, decision, decidees,
+                             document):
+    """« Garantie de chantier à confirmer » (409) : les lignes décidées
+    répondent à la question. Il faut celles que le document porterait (le devis
+    annonce toujours la main-d'œuvre) ; rien de décidé : refus inchangé."""
+    from .services import decision_facturation as decision_du_ticket
+
+    if decision['http'] != 409 or not decidees:
+        return decision
+    travail = ('materiel', 'main_oeuvre')
+    portees = (travail if document == 'devis' else
+               [cle for cle in travail if _facturable(ticket, cle, document)]
+               or travail)
+    reste = [cle for cle in portees if cle not in decidees]
+    if reste:
+        return {**decision, 'detail': (
+            f"{decision['detail']} Reste à décider : {_noms(reste)}.")}
+    tout_couvert = all(decidees[cle] == COUVERT for cle in portees)
+    return decision_du_ticket(
+        ticket, user, override,
+        retenue=(Ticket.Couverture.GARANTIE if tout_couvert
+                 else Ticket.Couverture.FACTURABLE))
+
+
 def decision_facturation(ticket, user, override=False, *, document='facture'):
-    """La décision d'ASAV2, puis un garde-fou : la facture (ou le devis)
-    automatique est tout à 0 DH ou tout au prix. Si cela contredit une ligne
-    DÉCIDÉE par un responsable (D3), on refuse en disant quoi faire ; une ligne
+    """La décision d'ASAV2, complétée par les lignes DÉCIDÉES (D3) : elles
+    lèvent « garantie de chantier à confirmer », puis servent de garde-fou. La
+    facture (ou le devis) automatique est tout à 0 DH ou tout au prix : si cela
+    contredit une ligne décidée, on refuse en disant quoi faire ; une ligne
     seulement calculée n'arrête rien."""
     from .services import decision_facturation as decision_du_ticket
 
-    decision = decision_du_ticket(ticket, user, override)
+    decidees = _decidees(ticket)
+    decision = _garantie_chantier_levee(
+        ticket, user, override, decision_du_ticket(ticket, user, override),
+        decidees, document)
     if decision['refuse']:
         return decision
     contraire = PAYANT if decision['couvert'] else COUVERT
-    lignes = [LIBELLES[ligne['ligne']]
-              for ligne in couverture_ticket(ticket)['lignes']
-              if ligne['decide_le'] and ligne['verdict'] == contraire
-              and _facturable(ticket, ligne['ligne'], document)]
+    # Le document automatique ne porte jamais le déplacement : à 0 DH, il
+    # effacerait un déplacement décidé « payant ».
+    lignes = [cle for cle, verdict in decidees.items()
+              if verdict == contraire
+              and (_facturable(ticket, cle, document)
+                   or (cle == 'deplacement' and verdict == PAYANT))]
     if not lignes:
         return decision
-    decide = 'couvert' if contraire == COUVERT else 'payant'
     automatique = ('mettrait tout à 0 DH' if decision['couvert']
                    else 'ferait tout payer')
     return {**decision, 'refuse': True, 'http': 409, 'detail': (
-        f"{' et '.join(lignes)} : décidé « {decide} ». Le document automatique "
+        f"{_noms(lignes)} : décidé « {contraire} ». Le document automatique "
         f"{automatique}. Préparez-le à la main dans Ventes, ou changez la "
         'décision de couverture.')}
+
+
+def _lignes_a_facturer(ticket, user, decidees):
+    """Les lignes que le client doit encore payer. Une ligne décidée suit sa
+    décision, les autres la décision du ticket ; pièces et main-d'œuvre ne
+    comptent que si elles sont relevées, le déplacement que s'il est décidé
+    « payant ». Récidive non facturable : rien (XFSM15)."""
+    from apps.installations.selectors import (
+        consommations_appliquees_du_ticket)
+    from .services import decision_facturation as decision_du_ticket
+
+    releve = []
+    if ticket.pieces.exists() or any(
+            c.quantite for c in consommations_appliquees_du_ticket(
+                ticket.company, ticket.id)):
+        releve.append('materiel')
+    if (ticket.heures_main_oeuvre or 0) > 0:
+        releve.append('main_oeuvre')
+    if decidees.get('deplacement') == PAYANT:
+        releve.append('deplacement')
+    if not releve or ticket.non_facturable:
+        return []
+    decision = decision_du_ticket(ticket, user)
+    d_office = (COUVERT if decision['refuse'] or decision['couvert']
+                else PAYANT)
+    return [cle for cle in releve if decidees.get(cle, d_office) == PAYANT]
+
+
+def refus_cloture(ticket, user):
+    """ACSV60/ACSV111 — la phrase qui refuse de clôturer un ticket à facturer
+    resté sans facture, sinon ``''``. Une ligne décidée (D3) l'emporte ; quand
+    la facture automatique ne peut pas suivre, la phrase dit quoi faire."""
+    if ticket.facture_id_ext:
+        return ''
+    decidees = _decidees(ticket)
+    lignes = _lignes_a_facturer(ticket, user, decidees)
+    if not lignes:
+        return ''
+    refus = 'Impossible de clôturer : ticket facturable sans facture'
+    if not decidees:
+        return f"{refus} (pièces ou main-d'œuvre à facturer)."
+    refus = f'{refus} ({_noms(lignes).lower()} à facturer).'
+    automatique = decision_facturation(ticket, user)
+    if automatique['refuse']:
+        return (f"{refus} {automatique['detail']} Un responsable peut ensuite "
+                'clôturer sans facture en écrivant pourquoi, par exemple le '
+                'numéro de la facture faite à la main.')
+    if 'deplacement' in lignes:
+        return (f'{refus} La facture automatique ne porte pas le '
+                'déplacement : ajoutez-le dans Ventes.')
+    return refus

@@ -1525,15 +1525,6 @@ class TransitionTicketRefusee(Exception):
         self.detail = detail
 
 
-def ticket_a_facturer_non_facture(ticket, user=None):
-    """ACSV60/ACSV111 - facturable, pièces (dont F11) ou MO, sans facture."""
-    from apps.installations.selectors import consommations_appliquees_du_ticket as f11
-    if ticket.facture_id_ext or not (ticket.pieces.exists() or (ticket.heures_main_oeuvre or 0) > 0
-                                     or any(c.quantite for c in f11(ticket.company, ticket.id))):
-        return False
-    return not any(decision_facturation(ticket, user, False)[k] for k in ('refuse', 'couvert'))
-
-
 @transaction.atomic  # ACNC32 — savepoint quand l'appelant ouvre déjà une transaction
 def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
                                 request=None, canal_resolution_defaut=None,
@@ -1585,16 +1576,14 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
     # ACSV60 - cloture d'un ticket facturable non facture : refusee, sauf
     # forcage responsable motive (``sans_facture``) ; le balayage (systeme)
     # laisse le ticket Resolu.
+    from .couverture import refus_cloture
     forcage = ''
     if cible == Ticket.Statut.CLOTURE and old.statut != Ticket.Statut.CLOTURE \
-            and ticket_a_facturer_non_facture(old, user):
+            and (refus := refus_cloture(old, user)):
         forcage = (sans_facture or '').strip()
         if not forcage or systeme:
             raise TransitionTicketRefusee({
-                'statut': ('Impossible de cl\u00f4turer : ticket facturable '
-                           'sans facture (pi\u00e8ces ou main-d\u0027\u0153uvre '
-                           '\u00e0 facturer).'),
-                'code': 'ticket_non_facture'})
+                'statut': refus, 'code': 'ticket_non_facture'})
     try:
         machine_etats.changer_statut(
             ticket, cible, persister=False, systeme=systeme)
@@ -2795,7 +2784,7 @@ def signaler_tickets_en_retard(company, today=None):
 
 
 # ── ASAV2 — UNE décision « qui paie » pour toutes les portes ────────────────
-def decision_facturation(ticket, user, override=False):
+def decision_facturation(ticket, user, override=False, *, retenue=None):
     """ASAV2 — LE service qui décide qui paie un ticket SAV, appelé par
     ``generer-facture``, ``facturer`` et ``creer-devis`` (les trois portes
     donnent la même réponse sur les mêmes cas).
@@ -2804,6 +2793,7 @@ def decision_facturation(ticket, user, override=False):
     sinon la calculée (garantie, contrat — quotas inclus —, facturable),
     jugée à l'ouverture (ASAV4) ; garantie de chantier à confirmer → 409 ;
     (2) récidive non facturable (XFSM15) → 403 sauf ``override`` responsable.
+    ``retenue`` : couverture tirée des lignes décidées (D3, ``couverture.py``).
 
     Renvoie un dict ``{'refuse': bool, 'http': int|None, 'detail': str,
     'couverture': str, 'couvert': bool}``. ``couvert`` = garantie ou contrat
@@ -2811,7 +2801,7 @@ def decision_facturation(ticket, user, override=False):
     from authentication.models import CustomUser
     from .models import Ticket
 
-    couverture = ticket.couverture
+    couverture = retenue or ticket.couverture
     if couverture == Ticket.Couverture.A_DETERMINER:
         couverture = ticket.couverture_calculee()
     if couverture == Ticket.Couverture.A_DETERMINER:
