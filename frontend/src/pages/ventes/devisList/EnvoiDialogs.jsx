@@ -16,7 +16,8 @@ export default function EnvoiDialogs({
 }) {
   const exemple = estDevisExemple(waTarget)
   // Sans adresse sur la fiche, le serveur refuse (409) : il faut en saisir une.
-  const sansAdresseClient = !emailTarget?.client_email
+  // Un rôle qui ne lit pas les fiches clients reçoit seulement « a une adresse », jamais l'adresse.
+  const sansAdresseClient = !emailTarget?.client_a_email
   return (
     <>
       {/* QJ14 — Modale « Envoyer par email » : PDF premium + lien de proposition

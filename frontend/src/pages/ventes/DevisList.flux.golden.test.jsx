@@ -123,7 +123,7 @@ import ventesApi from '../../api/ventesApi'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 const BROUILLON = {
-  id: 101, reference: 'DEV-F-BROUILLON', client_nom: 'ACME', client_email: 'acme@exemple.ma',
+  id: 101, reference: 'DEV-F-BROUILLON', client_nom: 'ACME', client_email: 'acme@exemple.ma', client_a_email: true,
   statut: 'brouillon', date_creation: '2026-08-01', total_ttc: 42000, nb_options: 1,
   version: 1, is_active: true, fichier_pdf: '/media/devis/f1.pdf',
 }

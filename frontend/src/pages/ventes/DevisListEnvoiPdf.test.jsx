@@ -347,7 +347,7 @@ describe('« Envoyer par email » — l’adresse du client', () => {
   }
 
   it('sans adresse : le manque est dit et « Envoyer » reste fermé jusqu’à la saisie', async () => {
-    const { user, boite, envoyer, champ } = await ouvrir({ client_email: null })
+    const { user, boite, envoyer, champ } = await ouvrir({ client_email: null, client_a_email: false })
     expect(boite.getByText(/Ce client n’a pas d’adresse e-mail/)).toBeInTheDocument()
     expect(envoyer).toBeDisabled()
     await user.type(champ, 'saisi@exemple.ma')
@@ -355,10 +355,17 @@ describe('« Envoyer par email » — l’adresse du client', () => {
   })
 
   it('avec adresse : le champ est prérempli et « Envoyer » ouvert', async () => {
-    const { boite, envoyer, champ } = await ouvrir({ client_email: 'client@exemple.ma' })
+    const { boite, envoyer, champ } = await ouvrir({ client_email: 'client@exemple.ma', client_a_email: true })
     expect(champ).toHaveValue('client@exemple.ma')
     expect(envoyer).toBeEnabled()
     expect(boite.queryByText(/Ce client n’a pas d’adresse e-mail/)).toBeNull()
+  })
+
+  it('adresse connue mais réservée : rien n’est affiché, « Envoyer » reste ouvert', async () => {
+    const { boite, envoyer, champ } = await ouvrir({ client_email: null, client_a_email: true })
+    expect(champ).toHaveValue('')
+    expect(envoyer).toBeEnabled()
+    expect(boite.getByText(/Laissez vide pour utiliser l'email du client enregistré/)).toBeInTheDocument()
   })
 })
 

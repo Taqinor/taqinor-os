@@ -5,6 +5,8 @@ from django.utils import timezone
 from drf_spectacular.utils import inline_serializer, extend_schema_field
 from rest_framework import serializers
 
+from core.serializer_mixins import _user_may_see
+
 from .serializers_onglets import ChampsOngletsMixin
 
 
@@ -95,3 +97,30 @@ class ChampsApercuMixin(serializers.Serializer):
         if request is None or not self._un_seul_devis():
             return None
         return suite_prevue(obj, request.user)
+
+
+#: Les droits qui ouvrent la lecture d'une fiche client (``crm.ClientViewSet``, ACRM3).
+DROITS_LECTURE_CLIENT = ('crm_voir', 'sav_voir', 'installation_voir')
+
+
+def adresse_client_lisible(user):
+    """Vrai si ``user`` lirait l'adresse e-mail sur la fiche du client : il ouvre la fiche
+    ET voit ses coordonnées (``client_pii_voir``). Un compte sans rôle fin garde son accès."""
+    return (any(_user_may_see(user, droit) for droit in DROITS_LECTURE_CLIENT)
+            and bool(getattr(user, 'can_view_client_pii', False)))
+
+
+class ChampsEmailClientMixin(serializers.Serializer):
+    """L'adresse du client pour qui peut lire sa fiche ; pour tous, le seul fait qu'elle existe,
+    de quoi éteindre « Envoyer » quand aucune adresse n'est connue."""
+    client_email = serializers.SerializerMethodField()
+    client_a_email = serializers.SerializerMethodField()
+
+    def get_client_email(self, obj) -> str | None:
+        request = self.context.get('request')
+        if request is not None and not adresse_client_lisible(request.user):
+            return None
+        return getattr(obj.client, 'email', None)
+
+    def get_client_a_email(self, obj) -> bool:
+        return bool((getattr(obj.client, 'email', None) or '').strip())

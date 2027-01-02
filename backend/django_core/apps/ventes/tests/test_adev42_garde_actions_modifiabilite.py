@@ -128,6 +128,7 @@ EXEMPTEES = {
     'composition': 'aperçu à blanc, aucune écriture (detail=False).',
     'from_layout': 'création d’un NOUVEAU devis (detail=False).',
     'variante_config': 'réglage de la société (detail=False).',
+    'ranger_brouillons': 'ne vise que de vieux BROUILLONS (tout autre statut est ignoré), pose la seule date de rangement.',
 }
 
 

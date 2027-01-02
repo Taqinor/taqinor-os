@@ -24,7 +24,7 @@ function useVersions(searchParams, montrer) {
     setVariantesEtat({ id, rows: [], loading: true, error: false })
     const poser = (etat) => { if (demande.current === id) setVariantesEtat({ id, rows: [], loading: false, error: false, ...etat }) }
     ventesApi.getVariantes(id)
-      .then((r) => poser({ rows: Array.isArray(r.data) ? r.data : (r.data?.results ?? []) }))
+      .then((r) => poser({ rows: r.data ?? [] }))
       .catch(() => poser({ error: true }))
   }
   const ouvrirVersions = (id) => {

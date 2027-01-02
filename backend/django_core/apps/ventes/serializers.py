@@ -22,7 +22,7 @@ from .models import (
     ParametresGammes,  # PVMRQ
     PlanCommission,  # WIR281/XSAL6
 )
-from .serializers_apercu import ChampsApercuMixin, statut_affiche_facture
+from .serializers_apercu import ChampsApercuMixin, ChampsEmailClientMixin, statut_affiche_facture
 from .serializers_onglets import ChampsOngletsMixin
 from .serializers_offres_tailles import (  # noqa: F401 — déplacés, réexportés
     OffreTailleConfigSerializer, OffreTailleEcritureSerializer,
@@ -523,8 +523,8 @@ def _peut_voir_marge(request):
                 and _user_may_see(user, 'marge_voir'))
 
 
-class DevisSerializer(ChampsApercuMixin, SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
-                      EcheancierValidationMixin, serializers.ModelSerializer):
+class DevisSerializer(ChampsApercuMixin, ChampsEmailClientMixin, SameCompanyFKSerializerMixin,
+                      TiersPayeurValidationMixin, EcheancierValidationMixin, serializers.ModelSerializer):
     # ENF17 — client / lead / entité / approbateur d'une AUTRE société = id
     # absent (400 « objet inexistant »).
     same_company_fields = ('client', 'lead', 'entite', 'remise_approuvee_par',
@@ -545,9 +545,6 @@ class DevisSerializer(ChampsApercuMixin, SameCompanyFKSerializerMixin, TiersPaye
     total_affiche = serializers.SerializerMethodField()
     nb_options = serializers.SerializerMethodField()
     client_nom = serializers.CharField(source='client.nom', read_only=True)
-    # Adresse de la fiche client, pour préremplir « Envoyer par email ».
-    client_email = serializers.CharField(
-        source='client.email', read_only=True, allow_null=True, default=None)
     lead_nom = serializers.SerializerMethodField()
     # VX98 — auteur de la dernière modification (puce de fraîcheur). Lecture seule.
     updated_by_nom = serializers.CharField(
