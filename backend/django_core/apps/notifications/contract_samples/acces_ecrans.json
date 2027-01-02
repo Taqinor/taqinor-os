@@ -21,7 +21,7 @@
     {"chemin": "/ged", "module": "ged", "api": "ged/documents/"},
     {"chemin": "/interventions", "droits": ["installation_voir"], "api": "installations/interventions/"},
     {"chemin": "/ma-journee", "droits": ["installation_voir"], "api": "installations/interventions/"},
-    {"chemin": "/outillage", "droits": ["installation_voir"], "sans_role": true, "api": "outillage/outils/"},
+    {"chemin": "/outillage", "droits": ["installation_voir"], "api": "outillage/outils/"},
     {"chemin": "/parametres", "paliers": ["responsable", "admin"]},
     {"chemin": "/parametres?onglet=api", "paliers": ["admin"], "api": "publicapi/webhooks/"},
     {"chemin": "/parametres/export-reversibilite", "paliers": ["admin"], "api": "core/export-reversibilite/historique/"},
