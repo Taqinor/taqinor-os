@@ -569,7 +569,8 @@ base.describe('suivi : les mesures au téléphone', () => {
   base('B-2 une note de 500 signes d’un seul tenant se lit entière sans faire déborder la ligne @webkit', async ({ page }) => {
     const { etapes } = await monter(page, '/crm/relances')
     const note = `Lien envoyé : ${'x'.repeat(480)} fin.`
-    Object.assign(etapes[0], { note, nb_reports: 1, phrase: { code: 'note', texte: `Note du report : « ${note.slice(0, 68)}… »` } })
+    // Un devis passe devant dans la phrase : la note se lit quand même, entière.
+    Object.assign(etapes[0], { note, nb_reports: 1, note_personne: { texte: note, report: true }, phrase: { code: 'devis', texte: 'Devis envoyé, jamais ouvert : renvoyez-lui le lien.' } })
     await page.reload()
     await expect(lignes(page)).toHaveCount(10)
     const ligne = page.locator(`.cs-file li[data-ligne="${etapes[0].id}"]`)
