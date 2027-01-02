@@ -1346,3 +1346,64 @@ describe('ATCH14 — une relecture partie avant un geste n\'écrase pas le geste
     expect(lectures).toBe(3) // la réponse dépassée est jetée, une lecture repart
   })
 })
+
+describe('TT-80 — « À revoir » se trie en lot, annulable', () => {
+  function vieilles() {
+    const d = donnees()
+    const modele = d.a_decider[0]
+    d.a_decider = [
+      ...Array.from({ length: 30 }, (_, i) => ({ ...modele, id: 900 + i, titre: `Vieille ${i + 1}` })),
+      { ...modele, type: 'activite', id: 77, titre: 'Relance ERP' },
+    ]
+    return d
+  }
+  const ids = Array.from({ length: 30 }, (_, i) => 900 + i)
+  const barre = () => within(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }))
+  async function toutChoisir(user) {
+    servir(vieilles())
+    monter()
+    await screen.findByText('Devis Settat')
+    await user.click(screen.getByRole('button', { name: /^À revoir/ }))
+    await user.click(screen.getByRole('button', { name: 'Tout choisir' }))
+  }
+  const lots = () => api.post.mock.calls.filter(([url]) => url === '/taches/taches/lot/').map(([, corps]) => corps)
+  const repondre = () => {
+    api.post.mockImplementation((url, corps) => Promise.resolve({
+      data: url === '/taches/taches/lot/' ? { appliquees: corps.ids, refusees: [], geste_id: 8 } : {},
+    }))
+  }
+
+  it('Tout choisir, Abandonner : les 30 tâches (pas l’activité ERP, dit) partent, un seul « Annuler » les rend', async () => {
+    const user = userEvent.setup()
+    repondre()
+    await toutChoisir(user)
+    expect(barre().getByRole('status')).toHaveTextContent('30 sélectionnées')
+    expect(screen.getByText(/activités ERP n'entrent pas dans la sélection/)).toBeInTheDocument()
+    expect(barre().getAllByRole('button').map((b) => b.textContent)).toEqual(['Quand', 'Plus tard', 'Abandonner', 'Supprimer', ''])
+    await user.click(barre().getByRole('button', { name: 'Abandonner' }))
+    expect(lots()).toEqual([{ ids, action: 'abandonner' }])
+    await waitFor(() => expect(screen.queryByText('Vieille 1')).not.toBeInTheDocument())
+    expect(screen.getByText('Relance ERP')).toBeInTheDocument()
+    const lectures = api.get.mock.calls.length
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(lectures))
+    expect(api.post.mock.calls.filter(([url]) => url.includes('annuler'))).toHaveLength(1)
+    expect(await screen.findByText('Vieille 30')).toBeInTheDocument()
+  })
+
+  it('Plus tard : `planifier` avec `quelque_jour`', async () => {
+    const user = userEvent.setup()
+    repondre()
+    await toutChoisir(user)
+    await user.click(barre().getByRole('button', { name: 'Plus tard' }))
+    expect(lots()).toEqual([{ ids, action: 'planifier', valeurs: { quelque_jour: true } }])
+    await waitFor(() => expect(screen.queryByText('Vieille 2')).not.toBeInTheDocument())
+  })
+
+  it('une ligne hors « À revoir » dans la sélection : la barre revient à Quand · Terminer', async () => {
+    const user = userEvent.setup()
+    await toutChoisir(user)
+    await user.click(screen.getByRole('checkbox', { name: 'Sélectionner : Timbres' }))
+    expect(barre().getAllByRole('button').map((b) => b.textContent)).toEqual(['Quand', 'Terminer', ''])
+  })
+})

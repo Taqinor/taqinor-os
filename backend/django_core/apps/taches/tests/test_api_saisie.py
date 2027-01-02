@@ -624,6 +624,18 @@ class LotTests(BaseApi):
         annuler_geste(self.u1, corps['geste_id'])
         self.assertEqual(Tache.objects.filter(pk__in=[parent.pk, enfant.pk, autre.pk]).count(), 3)
 
+    def test_abandonner_un_lot_et_le_defaire(self):
+        a, b = fabriques.tache(self.u1), fabriques.tache(self.u1)
+        close = fabriques.tache(self.u1, statut=StatutTache.FAIT)
+        reponse = self._lot([a.pk, b.pk, close.pk], 'abandonner')
+        self.assertEqual(reponse.status_code, 200)
+        corps = reponse.json()
+        self.assertEqual(corps['appliquees'], [a.pk, b.pk])
+        self.assertEqual(corps['refusees'], [{'id': close.pk, 'raison': 'close'}])
+        self.assertEqual([_relue(t).statut for t in (a, b)], [StatutTache.ANNULE] * 2)
+        annuler_geste(self.u1, corps['geste_id'])
+        self.assertEqual([_relue(t).statut for t in (a, b)], [StatutTache.A_FAIRE] * 2)
+
     def test_garder_sans_projet_sort_les_taches_d_a_trier(self):
         a = fabriques.tache(self.u1)
         self._lot([a.pk], 'garder_sans_projet')

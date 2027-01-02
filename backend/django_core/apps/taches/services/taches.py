@@ -1065,7 +1065,8 @@ def _regle_de_la_tache(edition, spec, aujourdhui):
 
 # --- Lot : une action sur une sélection -------------------------------------------------------------
 
-ACTIONS_LOT = ('deplacer', 'planifier', 'prioriser', 'etiqueter', 'terminer', 'supprimer', 'garder_sans_projet')
+ACTIONS_LOT = ('deplacer', 'planifier', 'prioriser', 'etiqueter', 'terminer', 'supprimer', 'garder_sans_projet',
+               'abandonner')
 MAX_LOT = 200
 MESSAGE_LOT_LONG = '200 au plus.'
 RAISON_INTROUVABLE = 'introuvable'
@@ -1076,6 +1077,7 @@ MOTS_LOT = {
     'deplacer': ('déplacée', 'déplacées'), 'prioriser': ('priorisée', 'priorisées'),
     'etiqueter': ('étiquetée', 'étiquetées'), 'terminer': ('faite', 'faites'),
     'supprimer': ('supprimée', 'supprimées'), 'garder_sans_projet': ('gardée sans projet', 'gardées sans projet'),
+    'abandonner': ('abandonnée', 'abandonnées'),
 }
 
 
@@ -1197,10 +1199,18 @@ def _lot_garder_sans_projet(user, t, v, ctx, ops):
     return None
 
 
+def _lot_abandonner(user, t, v, ctx, ops):
+    """TT-80 — comme « Abandonner » de `trancher` : la tâche ouverte passe en annulée."""
+    if t.statut not in OUVERTES:
+        return RAISON_CLOSE
+    _clore(user, t, StatutTache.ANNULE, ctx['maintenant'], ops, enfants=False)
+    return None
+
+
 TRAITEMENTS_LOT = {
     'deplacer': _lot_deplacer, 'planifier': _lot_planifier, 'prioriser': _lot_prioriser,
     'etiqueter': _lot_etiqueter, 'terminer': _lot_terminer, 'supprimer': _lot_supprimer,
-    'garder_sans_projet': _lot_garder_sans_projet,
+    'garder_sans_projet': _lot_garder_sans_projet, 'abandonner': _lot_abandonner,
 }
 
 

@@ -126,7 +126,7 @@ référence données/API.
 | Raison de chaque ligne de Proposé (`RaisonPropose`) | `retard` « prévue hier » (sinon « prévue {jour passé} » ; échéance elle aussi passée : « échéance dépassée le {jj/mm} ») · `echeance_passee` « échéance dépassée le {jj/mm} » · `echeance_proche` « échéance {jour} » · `prochaine_action` « prochaine action de {projet} » (sans projet : « sans projet ») · `action_suivante` « suite de {projet} » |
 | Proposé après Alléger | en-tête replié « Proposé pour aujourd'hui · revient demain » |
 | Après « Garder ces N » | invite « Touche ★ pour ton essentiel » (focus sur Prévu) |
-| À revoir | lot « Tout pour plus tard » ; motifs : `reportee_3_fois` « reportée 3 fois » · `retard_ancien` « prévue le {jj/mm} » ou « échéance dépassée le {jj/mm} » · `activite_passee` « activité ERP du {jj/mm} » |
+| À revoir | lot « Tout pour plus tard » ; « Tout choisir » sélectionne ses tâches, la barre offre « Quand » · « Plus tard » · « Abandonner » · « Supprimer » (TT-80), avec « Les activités ERP n'entrent pas dans la sélection. » s'il y en a ; motifs : `reportee_3_fois` « reportée 3 fois » · `retard_ancien` « prévue le {jj/mm} » ou « échéance dépassée le {jj/mm} » · `activite_passee` « activité ERP du {jj/mm} » |
 | Actions d'une ligne À revoir | Aujourd'hui · Choisir un jour · Plus tard · Abandonner · Découper en sous-tâches (reportée 3 fois) |
 | En attente | « En attente de : {texte} » ; le jour de la relance venu « relancer {qui} » ; tâche : puce « attend : {titre} » |
 | Activité ERP | puce « Activité ERP » ; « Ouvrir » ; case seulement si `peut_cloturer` ; appui long : « Lier une tâche » |
@@ -464,7 +464,7 @@ Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda et Régl
 | Hors ligne | « Partira dès le retour du réseau » ; op refusée car d'un autre compte : « Une action d'un autre compte a été retirée de la file. » ; op refusée par le serveur, sous l'en-tête : « Non envoyée : {motif} » avec « Abandonner » (3 lignes au plus, puis « et {k} autres » ; k = 1 : « et 1 autre ») ; conflit dont le détail n'est plus sur l'appareil : le motif est « Modifiée sur ton autre appareil » ; geste fait dans une autre société que l'active : le motif est « Faite dans une autre société : elle partira quand tu y reviendras. » |
 | En attente de… | « En attente de : {texte} · Annuler » |
 | Priorité | « Priorité haute » / « moyenne » / « basse » / « aucune » · Annuler |
-| Lot (Sélectionner) | « {n} faites · Annuler » (« 1 faite ») ; « Prévues {jour} · Annuler » ; refus : « {n} tâches refusées » ; À trier et projet : « {n} déplacées dans « {projet} » », « {n} pour plus tard », « {n} sans jour » (TT-103) |
+| Lot (Sélectionner) | « {n} faites · Annuler » (« 1 faite ») ; « Prévues {jour} · Annuler » ; refus : « {n} tâches refusées » ; À trier et projet : « {n} déplacées dans « {projet} » », « {n} pour plus tard », « {n} sans jour » (TT-103) ; À revoir : « {n} abandonnées », « {n} supprimées » (TT-80) |
 | À trier | « Gardée sans projet · Annuler » ; « {n} tâches rangées · Annuler » (« 1 tâche rangée ») ; geste refusé : « Cette tâche a changé : elle est restée dans la liste. » |
 | Geste d'une ligne refusé | « Cette tâche a changé : rien n'a été modifié. » (la ligne revient comme avant) |
 | Supprimées récemment | « Restaurée » ; projet « « {projet} » restauré » ; sans son projet : « Restaurée dans À trier » |

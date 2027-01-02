@@ -177,10 +177,15 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
     <div className="replies">
       {aDecider.length > 0 ? (
         <Replie titre="À revoir" compte={aDecider.length} deplier={deplierARevoir}>
+          {contexte.selection?.actif && !aDecider.every(estTache)
+            ? <p className="apercu-note">Les activités ERP n'entrent pas dans la sélection.</p> : null}
           {aDecider.some(estTache) ? (
             <div className="propose-actions">
               <button type="button" className="bouton second" data-necessite-reseau="" aria-disabled={!enLigne || undefined} onClick={revoir.toutEnReserve}>
                 Tout pour plus tard
+              </button>
+              <button type="button" className="bouton lien" onClick={() => contexte.selection.toutChoisir(aDecider)}>
+                Tout choisir
               </button>
               <button type="button" className="bouton lien" data-necessite-reseau="" aria-disabled={!enLigne || undefined}
                 onClick={() => geste.copilote('Aide-moi à prioriser')}>

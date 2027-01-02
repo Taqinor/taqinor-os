@@ -106,8 +106,43 @@ function mapChamps(donnees, ids, champs, versions = null) {
   return { ...donnees, ...Object.fromEntries(TOUTES_LES_LISTES.map((cle) => [cle, (donnees[cle] ?? []).map(fn)])), propose }
 }
 
+const ACTIONS_JOURNEE = [{ code: 'planifier', libelle: 'Quand' }, { code: 'terminer', libelle: 'Terminer' }]
+const ACTIONS_A_REVOIR = [
+  { code: 'planifier', libelle: 'Quand' }, { code: 'plus_tard', libelle: 'Plus tard' },
+  { code: 'abandonner', libelle: 'Abandonner' }, { code: 'supprimer', libelle: 'Supprimer' },
+]
+
+/** La barre du lot d'Aujourd'hui. TT-80 : une sélection toute dans « À revoir » se range (Plus tard, Abandonner…). */
+export function barreJournee(modes, donnees, onQuand) {
+  if (!modes.selection.actif) return null
+  const aRevoir = new Set((donnees?.a_decider ?? []).filter((it) => it.type === 'tache').map(cleDe))
+  const ids = [...modes.selection.ids]
+  const onAction = (code) => {
+    if (code === 'planifier') onQuand()
+    else if (code === 'plus_tard') modes.lot('planifier', { quelque_jour: true })
+    else modes.lot(code)
+  }
+  return {
+    n: ids.length,
+    actions: ids.length > 0 && ids.every((cle) => aRevoir.has(cle)) ? ACTIONS_A_REVOIR : ACTIONS_JOURNEE,
+    onAction,
+    onFermer: modes.quitterSelection,
+  }
+}
+
+/** Les tâches `ids` quittent toutes les listes (rangées, abandonnées, supprimées). */
+function retirer(donnees, ids) {
+  const reste = (liste) => (liste ?? []).filter((it) => !(it.type === 'tache' && ids.has(it.id)))
+  const propose = donnees.propose
+    ? { ...donnees.propose, pour_objectif: reste(donnees.propose.pour_objectif) }
+    : donnees.propose
+  return { ...donnees, ...Object.fromEntries(TOUTES_LES_LISTES.map((cle) => [cle, reste(donnees[cle])])), propose }
+}
+
+const sortDuJour = (code, valeurs) => code === 'abandonner' || code === 'supprimer' || Boolean(valeurs?.quelque_jour)
+
 /** Le lot posé sur la journée : les lignes suivent la réponse ; rend `annuler(gesteId)`. */
-function poserSurJournee({ donnees, setDonnees, setEstampilles, code, valeurs, appliquees }) {
+function poserSurJournee({ donnees, setDonnees, setEstampilles, charger, code, valeurs, appliquees }) {
   // R3-020 — `lot/` ne rend pas de progression : chaque tâche appliquée la fait suivre (même règle que le serveur),
   // et la relecture suivante la recale
   const touchees = TOUTES_LES_LISTES.flatMap((cle) => donnees[cle] ?? [])
@@ -117,6 +152,11 @@ function poserSurJournee({ donnees, setDonnees, setEstampilles, code, valeurs, a
   const partantes = code === 'planifier' && valeurs?.jour_prevu && valeurs.jour_prevu !== donnees.jour
     ? ouvertes.filter((it) => it.echeance !== donnees.jour) : []
   const suivre = (d, liste, changement) => ({ ...d, progression: liste.reduce((p, it) => progressionApres(p, it, changement), d.progression) })
+  if (sortDuJour(code, valeurs)) {
+    const etoiles = ouvertes.filter((it) => it.echeance !== donnees.jour)
+    setDonnees((d) => suivre(retirer(d, appliquees), etoiles, { quitte: true }))
+    return async (gesteId) => { await client.annulerGeste(gesteId); await charger?.() }
+  }
   let joursAvant = {}
   if (code === 'terminer') {
     setDonnees((d) => suivre(mapChamps(d, appliquees, { statut: 'fait' }), ouvertes, { fait: true }))
@@ -145,7 +185,7 @@ function poserSurJournee({ donnees, setDonnees, setEstampilles, code, valeurs, a
  * et Sélectionner (barre d'actions en lot → `lot/`). Optimistes : la ligne bouge AU TOUCHER, un refus
  * la remet et le dit ; jamais de relecture de toute la liste.
  */
-export function useModesJournee({ donnees, setDonnees, garde, setEstampilles }) {
+export function useModesJournee({ donnees, setDonnees, garde, setEstampilles, charger }) {
   const [reorganiser, setReorganiser] = useState(false)
   const {
     selection, selectionner, quitter: quitterSelection, basculer: basculerSelection, lot: traiter,
@@ -182,9 +222,9 @@ export function useModesJournee({ donnees, setDonnees, garde, setEstampilles }) 
     try { garde() } catch { return }
     await traiter(code, valeurs, {
       jour: donnees.jour,
-      poser: (appliquees) => poserSurJournee({ donnees, setDonnees, setEstampilles, code, valeurs, appliquees }),
+      poser: (appliquees) => poserSurJournee({ donnees, setDonnees, setEstampilles, charger, code, valeurs, appliquees }),
     })
-  }, [donnees, garde, traiter, setDonnees, setEstampilles])
+  }, [donnees, garde, traiter, setDonnees, setEstampilles, charger])
 
   return { reorganiser, setReorganiser, selection, selectionner, quitterSelection, basculerSelection, deplacer, lot }
 }

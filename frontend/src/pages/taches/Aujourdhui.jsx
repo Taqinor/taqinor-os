@@ -10,7 +10,7 @@ import { FeuilleLier, useLierActivite } from '../../features/taches/aujourdhui/L
 import Replies, { useARevoir } from '../../features/taches/aujourdhui/Replies'
 import FeuilleBilan from '../../features/taches/aujourdhui/FeuilleBilan'
 import FeuilleAlleger, { candidatesAlleger } from '../../features/taches/aujourdhui/FeuilleAlleger'
-import { actionsJournee, progressionApres, useModesJournee } from '../../features/taches/aujourdhui/MenuJournee'
+import { actionsJournee, barreJournee, progressionApres, useModesJournee } from '../../features/taches/aujourdhui/MenuJournee'
 import ColonneBureau, { ColonneProjets } from '../../features/taches/aujourdhui/ColonneBureau'
 import Propose from '../../features/taches/aujourdhui/Propose'
 import Progression from '../../features/taches/aujourdhui/Progression'
@@ -868,7 +868,7 @@ export default function Aujourdhui() {
     }
   }, [garde, donnees, setDonnees, charger, setParams])
 
-  const modes = useModesJournee({ donnees, setDonnees, garde, setEstampilles })
+  const modes = useModesJournee({ donnees, setDonnees, garde, setEstampilles, charger })
   const revoir = useARevoir({ donnees, setDonnees, garde, charger })
   const lier = useLierActivite({ donnees, setDonnees, garde, charger })
 
@@ -1129,12 +1129,7 @@ export default function Aujourdhui() {
     onReorganiser: () => modes.setReorganiser((v) => !v),
     onSelectionner: modes.basculerSelection,
   })
-  const barreSelection = modes.selection.actif ? {
-    n: modes.selection.ids.size,
-    actions: [{ code: 'planifier', libelle: 'Quand' }, { code: 'terminer', libelle: 'Terminer' }],
-    onAction: (code) => (code === 'planifier' ? setFeuille({ type: 'jour_lot' }) : modes.lot(code)),
-    onFermer: modes.quitterSelection,
-  } : null
+  const barreSelection = barreJournee(modes, donnees, () => setFeuille({ type: 'jour_lot' }))
   // R4-09 — hors ligne, la coquille dit déjà « Hors ligne · dernière synchro à … » : un seul message, jamais aussi
   // « Pas à jour · Réessayer » (réessayer sans réseau ne peut rien) ; le bandeau revient pour un échec EN ligne
   const bandeau = erreur && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={charger} /> : null
