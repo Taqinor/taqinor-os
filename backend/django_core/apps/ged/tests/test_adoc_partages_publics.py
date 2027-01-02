@@ -401,6 +401,9 @@ class PiecesDUneFicheTests(TestCase):
         return resp.data
 
     def test_dt35_pieces_du_client_jointes_et_classees_en_une_liste(self):
+        # Le créneau d'une photo de terrain est une marque interne : il ne se lit jamais dans le nom.
+        from apps.records.models import Attachment
+        Attachment.objects.filter(filename='toit.jpg').update(filename='slot:panneaux_en_pose|toit.jpg')
         pieces = {p['nom']: p for p in self.pieces(self.client_crm, 'crm.client')}
         self.assertEqual(set(pieces), {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'})
         self.assertEqual(pieces['toit.jpg']['origine'], {
