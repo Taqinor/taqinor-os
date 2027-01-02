@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   attendreTache, classerErreur, creerProjet, listerTousLesProjets, marquerEssentiel, planifierTache,
-  restaurerTache, supprimerTache, traiterLot,
+  restaurerTache, supprimerTache, traiterLot, trancherTache,
 } from '../../../api/tachesApi'
 import { lireAgenda } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
@@ -327,6 +327,22 @@ export function useActionsLigne({
     }
   }, [echec])
 
+  // « Abandonner » du menu : le même appel, le même toast et le même « Annuler » que la fiche et « À revoir »
+  const abandonner = useCallback(async (item) => {
+    const { retirer: sortir } = rappels.current
+    const defaire = sortir ? (sortir(item) ?? (() => {})) : poser('abandonner', item, { statut: 'annule' })
+    try {
+      const { data } = await trancherTache(item.id, { choix: 'abandonner', ...versionVue(item) })
+      rappels.current.apresEcriture?.(data)
+      proposerAnnuler({
+        message: 'Abandonnée',
+        onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined,
+      })
+    } catch (err) {
+      echec(err, defaire)
+    }
+  }, [poser, echec, annuler])
+
   // la liste des projets n'est lue qu'une fois ; `prechargerProjets` la lit d'avance (clavier : `m` puis Entrée
   // tout de suite doit trouver la liste — F2 acceptation, P144.3)
   const lectureProjets = useRef(null)
@@ -360,8 +376,9 @@ export function useActionsLigne({
     else if (code === 'attente') setFeuille({ type: 'attente', item })
     else if (code === 'priorite') setFeuille({ type: 'priorite', item })
     else if (code === 'essentiel') essentiel(item)
+    else if (code === 'abandonner') abandonner(item)
     else if (code === 'supprimer') setFeuille({ type: 'supprimer', item })
-  }, [actionsPropres, reporter, planifier, ouvrirProjets, essentiel])
+  }, [actionsPropres, reporter, planifier, ouvrirProjets, essentiel, abandonner])
 
   const item = feuille?.item
   let feuilleProps = null

@@ -124,7 +124,7 @@ describe('TCH44 — clavier : Tab → Actions → item (sans balayage ni glisser
     const menu = await screen.findByRole('menu')
     const libelles = within(menu).getAllByRole('menuitem').map((el) => el.textContent)
     expect(libelles).toEqual([
-      'Reporter à lun. 23', 'Choisir un jour', 'Plus tard', 'Changer de projet…', 'Plus essentielle', 'En attente de…', 'Priorité', 'Supprimer',
+      'Reporter à lun. 23', 'Choisir un jour', 'Plus tard', 'Changer de projet…', 'Plus essentielle', 'En attente de…', 'Priorité', 'Abandonner', 'Supprimer',
     ])
     await user.click(within(menu).getByRole('menuitem', { name: 'Choisir un jour' }))
     expect(onAction).toHaveBeenCalledWith('choisir_jour', expect.objectContaining({ id: 20 }))
@@ -286,7 +286,7 @@ describe('R3-063 (choix C-23) — l\'appui long au doigt ouvre une feuille du ba
     expect(screen.queryByRole('menu')).toBeNull() // plus le menu déroulant du bureau
     expect(within(feuille).getByText('Devis Settat')).toHaveClass('feuille-titre')
     expect(within(feuille).getAllByRole('button').filter((b) => b.classList.contains('action-ligne')).map((b) => b.textContent)).toEqual([
-      'Reporter à lun. 23', 'Choisir un jour', 'Plus tard', 'Changer de projet…', 'Plus essentielle', 'En attente de…', 'Priorité', 'Supprimer',
+      'Reporter à lun. 23', 'Choisir un jour', 'Plus tard', 'Changer de projet…', 'Plus essentielle', 'En attente de…', 'Priorité', 'Abandonner', 'Supprimer',
     ])
     expect(ligne).toHaveClass('en-actions')
     // un NOUVEAU toucher (le doigt qui a ouvert la feuille a été levé) : pointerdown puis click
@@ -654,5 +654,16 @@ describe('TT-78 — en attente : le jour venu, la ligne dit qui relancer', () =>
     expect(screen.getByText('relancer Lydec')).toBeInTheDocument()
     rerender(<div role="list"><LigneTache item={enAttente(null)} aujourdhui={AUJOURDHUI} /></div>)
     expect(screen.getByText('En attente de : Lydec')).toBeInTheDocument()
+  })
+})
+
+describe('Menu d\'une ligne — « Abandonner » avant « Supprimer », jamais sur une tâche close', () => {
+  it.each(['fait', 'annule'])('tâche %s : pas d\'« Abandonner »', async (statut) => {
+    const user = userEvent.setup()
+    monter({ item: { ...item(), statut } })
+    await user.click(screen.getByRole('button', { name: /^Actions pour/ }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).queryByRole('menuitem', { name: 'Abandonner' })).toBeNull()
+    expect(within(menu).getByRole('menuitem', { name: 'Supprimer' })).toBeInTheDocument()
   })
 })
