@@ -2,7 +2,7 @@ import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, use
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from './SigneEtat'
-import RondPersonne from '../signes/RondPersonne'
+import { initiale } from '../signes/initiale'
 import { heureDue, heureTraite, messageRefus, lireBrouillon, ecrireBrouillon, effacerBrouillon } from './brouillonTouche'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
@@ -376,7 +376,7 @@ export default function LigneSuivi(props) {
       onClickCapture={() => disposition?.agir(etape.id)} onFocusCapture={() => disposition?.agir(etape.id)}
     >
       <div className="cs-ligne__rang">
-        <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} taille={32} lettres={1} muet /></span>
+        <span className="cs-ligne__rond" aria-hidden="true"><span className="sg-rond">{initiale(etape.lead_nom, 1) || '?'}</span></span>
         <div className="cs-ligne__texte">
           <div className="cs-ligne__tete">
             {/* L5S-158 — le nom ouvre la fiche à côté. Au téléphone la ligne est une seule cible : « Ouvrir la fiche »

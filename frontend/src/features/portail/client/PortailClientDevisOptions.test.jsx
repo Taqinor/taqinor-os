@@ -54,6 +54,23 @@ function renderPage() {
   )
 }
 
+describe('PortailClientDevis — PT-31 les deux prix', () => {
+  it('deux options : deux prix avant tout appui ; accepté ou une seule option : un seul', async () => {
+    const r = reponseContrat('portail', 'mes_devis_liste')
+    const deux = r.data.results[0]
+    r.data.results = [deux, { ...deux, id: 9, reference: 'DEV-SIGNE', accepte: true, acceptable: false }, r.data.results[1]]
+    portailApi.devis.liste.mockResolvedValue(r)
+    renderPage()
+    await screen.findByText(deux.reference)
+    const prix = screen.getAllByText(/total TTC :/i).map((e) => e.parentElement.textContent.replace(/\s/g, ' '))
+    expect(prix).toHaveLength(4)
+    expect(prix[0]).toMatch(/^Sans batterie, total TTC : 36.400/)
+    expect(prix[1]).toMatch(/^Avec batterie, total TTC : 48.500/)
+    expect(prix[2]).toMatch(/^Total TTC : 48.500/)
+    expect(prix[3]).toMatch(/^Total TTC : 36.000/)
+  })
+})
+
 describe('PortailClientDevis — ADVS20 empreinte du contenu lu', () => {
   it('renvoie la clé lue ; 409 empreinte_perimee : message et liste relue', async () => {
     const reponses = contrat.acceptation.reponses

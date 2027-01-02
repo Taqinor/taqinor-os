@@ -594,12 +594,26 @@ def ordres_reveil_du_lead(etape, ordres):
                     else frozenset(sorted(ordres)[:permis]))
 
 
+def est_appel_de_signal(etape):
+    """D-SUIVI-28 — l'étape est-elle un des deux signaux « appeler »
+    (« Proposition rouverte », « Questionnaire complété »), posé en APPEL ?
+    Hors gabarit, sans clé : reconnu par son libellé, comme à sa pose. Pur."""
+    from .cadence_signaux import SIGNAL_CADENCE, TOUCHES_SIGNAL
+
+    return (etape.cadence == SIGNAL_CADENCE
+            and etape.canal not in _CANAUX_ECRITS
+            and not (getattr(etape, 'cle', '') or '')
+            and (etape.libelle or '').strip() in TOUCHES_SIGNAL.values())
+
+
 def cles_de_reponse(etape):
     """SUIVI-PARCOURS — les clés des réponses que l'écran propose sur
     ``etape``, EXACTEMENT celles de la table pour son type
     (``REPONSES_PAR_TYPE``, dans l'ordre de la table), suivies de ``sauter``
     quand l'étape l'autorise (jamais sur une TÂCHE : devis, planifier la
     visite, décider la suite, devis modifié, question de prix).
+    D-SUIVI-28 — un signal « appeler » est un VRAI appel : « Client joint » y
+    prend la place de « Fait » sans issue.
 
     Signature TOLÉRANTE : un appelant qui passe encore une CADENCE (chaîne)
     reçoit les clés d'une touche d'APPEL de cette cadence."""
@@ -612,6 +626,8 @@ def cles_de_reponse(etape):
     if etape.canal not in _CANAUX_ECRITS:
         cles += [cle for cle in REPONSES_APPEL_PAR_TYPE.get(type_id, ())
                  if cle not in cles]
+    if est_appel_de_signal(etape):
+        cles = ['joint' if cle == CLE_SANS_ISSUE else cle for cle in cles]
     if type_id not in TYPES_TACHE:
         cles.append(CLE_SAUTER)
     return cles

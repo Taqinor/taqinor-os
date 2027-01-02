@@ -689,13 +689,36 @@ describe('R2-041 — SelecteurQuand : l\'heure et le jour s\'écrivent à la sor
     const tuiles = () => screen.getAllByRole('radio').map((r) => r.querySelector('b').textContent)
     const onChoisir = vi.fn()
     const { unmount } = render(<SelecteurQuand valeur={valeur} aujourdhui="2026-11-17" reporterA="2026-11-18" onChoisir={onChoisir} />)
-    expect(tuiles()).toEqual(["Aujourd'hui", 'Demain', 'Ce soir', 'Calendrier…', 'Plus tard', 'Sans jour'])
+    expect(tuiles()).toEqual(["Aujourd'hui", 'Demain', 'Ce soir', 'La semaine prochaine', 'Calendrier…', 'Plus tard', 'Sans jour'])
     fireEvent.click(screen.getByRole('radio', { name: /^Demain/ }))
     expect(onChoisir).toHaveBeenCalledWith(expect.objectContaining({ jour_prevu: '2026-11-18' }))
     unmount()
     // vendredi → le prochain jour travaillé est lundi : les deux tuiles disent deux jours différents, elles restent
     render(<SelecteurQuand valeur={{ ...valeur, jour_prevu: '2026-11-20' }} aujourdhui="2026-11-20" reporterA="2026-11-23" onChoisir={onChoisir} />)
     expect(tuiles()).toEqual(["Aujourd'hui", 'Demain', 'Ce soir', 'Reporter à lun. 23', 'Calendrier…', 'Plus tard', 'Sans jour'])
+  })
+
+  it('TT-57 — « La semaine prochaine » pose le lundi suivant ; un lundi déjà montré par une autre tuile n\'est pas redit', () => {
+    const tuiles = () => screen.getAllByRole('radio').map((r) => r.querySelector('b').textContent)
+    const onChoisir = vi.fn()
+    // mardi 17 → lundi 23
+    const mardi = render(<SelecteurQuand valeur={valeur} aujourdhui="2026-11-17" onChoisir={onChoisir} />)
+    const tuile = screen.getByRole('radio', { name: /^La semaine prochaine/ })
+    expect(tuile).toHaveTextContent('lun. 23')
+    fireEvent.click(tuile)
+    expect(onChoisir).toHaveBeenLastCalledWith({ jour_prevu: '2026-11-23', moment: '', heure_debut: null, quelque_jour: false })
+    mardi.unmount()
+    // un lundi : le SUIVANT, pas aujourd'hui
+    const lundi = render(<SelecteurQuand valeur={valeur} aujourdhui="2026-11-23" onChoisir={onChoisir} />)
+    expect(screen.getByRole('radio', { name: /^La semaine prochaine/ })).toHaveTextContent('lun. 30')
+    lundi.unmount()
+    // vendredi « Reporter à lun. 23 », puis dimanche « Demain » : le même lundi, une seule tuile
+    const vendredi = render(<SelecteurQuand valeur={valeur} aujourdhui="2026-11-20" reporterA="2026-11-23" onChoisir={onChoisir} />)
+    expect(tuiles()).toContain('Reporter à lun. 23')
+    expect(tuiles()).not.toContain('La semaine prochaine')
+    vendredi.unmount()
+    render(<SelecteurQuand valeur={valeur} aujourdhui="2026-11-22" onChoisir={onChoisir} />)
+    expect(tuiles()).not.toContain('La semaine prochaine')
   })
 
   it('R3-060 — démonté avec une heure ou un jour tapés et pas encore écrits (retour arrière, fiche changée) : ils partent, une seule fois', () => {

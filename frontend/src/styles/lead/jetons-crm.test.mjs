@@ -174,7 +174,7 @@ const ENCRE_OR = 'var(--encre-or, var(--nuit))'
 const ALERTE_NUIT = 'var(--panneau-alerte, var(--retard-fort-fond))'
 const PAPIERS = ['--fond', '--surface', '--surface-2', '--surface-3']
 const COUPLES = {
-  'var(--texte-1)': [...PAPIERS, '--wa-fond'],
+  'var(--texte-1)': PAPIERS,
   'var(--texte-2)': PAPIERS,
   'var(--texte-3)': ['--surface'],
   'var(--nuit-texte)': ['--nuit', '--panneau-nuit'],
@@ -192,7 +192,7 @@ const COUPLES = {
   [ENCRE_OR]: ['--or', '--or-haut'],
 }
 // Un pictogramme, pas du texte : 3 pour 1.
-const PICTOS = { 'var(--wa)': ['--surface', '--wa-fond'] }
+const PICTOS = { 'var(--wa)': ['--surface', '--surface-3'] }
 
 function environnementSuivi(sombre) {
   const env = new Map()

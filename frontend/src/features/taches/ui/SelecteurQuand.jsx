@@ -3,7 +3,7 @@ import { aujourdhuiIso, jourNomme } from '../lib/textes'
 
 /* ============================================================================
    TCH82 — Sélecteur « Quand » (textes.md §2.4 ; R3-067 : Aujourd'hui · Demain · Ce soir · Reporter à
-   {jour} (seulement s'il n'est pas demain) · Calendrier… · Plus tard · Sans jour) + l'heure. Un seul composant,
+   {jour} (seulement s'il n'est pas demain) · La semaine prochaine · Calendrier… · Plus tard · Sans jour) + l'heure. Un seul composant,
    posé dans la feuille de saisie, la fiche (TCH84) et À trier (« Choisir un jour »).
 
    La valeur est celle que `planifier/` et `saisie-rapide/` lisent :
@@ -23,6 +23,12 @@ export function ajouterJours(iso, n) {
   if (!m) return null
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n))
   return d.toISOString().split('T')[0]
+}
+
+/** TT-57 — le lundi qui suit `iso` (un lundi donne le suivant) ; un jour férié se pose tel quel, le serveur avertit. */
+function lundiSuivant(iso) {
+  const jour = new Date(`${iso}T00:00:00Z`).getUTCDay()
+  return ajouterJours(iso, (8 - jour) % 7 || 7)
 }
 
 /** R2-041/R2-042 — vrai pour une date ENTIÈRE (`AAAA-MM-JJ`, année ≥ 1900) : pendant la frappe au clavier le champ
@@ -56,12 +62,13 @@ function useFrappe(recue) {
   return [affichee, taper, aEcrire]
 }
 
-function tuileCourante(valeur, { aujourdhui, demain, reporterA }) {
+function tuileCourante(valeur, { aujourdhui, demain, reporterA, semaine }) {
   if (valeur.quelque_jour) return 'reserve'
   if (!valeur.jour_prevu) return 'sans'
   if (valeur.jour_prevu === aujourdhui) return valeur.moment === 'soir' ? 'soir' : 'aujourdhui'
   if (valeur.jour_prevu === demain) return 'demain'
   if (reporterA && valeur.jour_prevu === reporterA) return 'reporter'
+  if (valeur.jour_prevu === semaine) return 'semaine'
   return 'choisir'
 }
 
@@ -74,7 +81,8 @@ export default function SelecteurQuand({
   const idAide = useId()
   const [dateOuverte, setDateOuverte] = useState(false)
   const demain = ajouterJours(aujourdhui, 1)
-  const courante = tuileCourante({ ...QUAND_VIDE, ...valeur }, { aujourdhui, demain, reporterA })
+  const semaine = lundiSuivant(aujourdhui)
+  const courante = tuileCourante({ ...QUAND_VIDE, ...valeur }, { aujourdhui, demain, reporterA, semaine })
   const choisir = (suite) => onChoisir?.({ ...QUAND_VIDE, ...suite })
   // R2-041 — l'heure et le jour tapés restent ici tant qu'on est dans le champ : écrire à chaque frappe valide
   // enregistrait « 11:04 » pour « 1145 » (la fiche redessinait et le 4e chiffre se perdait)
@@ -95,6 +103,15 @@ export default function SelecteurQuand({
       titre: `Reporter à ${jourNomme(reporterA, aujourdhui)}`,
       detail: '',
       pose: () => choisir({ jour_prevu: reporterA, heure_debut: gardeHeure(reporterA) }),
+    })
+  }
+  // TT-57 — même règle : un lundi déjà dit par « Demain » ou « Reporter à » n'a pas de seconde tuile
+  if (semaine !== demain && semaine !== reporterA) {
+    tuiles.push({
+      cle: 'semaine',
+      titre: 'La semaine prochaine',
+      detail: jourNomme(semaine, aujourdhui),
+      pose: () => choisir({ jour_prevu: semaine, heure_debut: gardeHeure(semaine) }),
     })
   }
   tuiles.push(

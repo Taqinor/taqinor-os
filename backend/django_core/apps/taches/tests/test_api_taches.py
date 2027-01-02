@@ -5,11 +5,15 @@ Base requise (`TestCase`) : joué par la CI. Chaque test relit les lignes STOCK�
 comparées aux `exemple` de `contract_samples/` (clés ET ordre).
 """
 import datetime
+from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.notifications.models import Notification
+from apps.notifications.types_evenements import EventType
+from apps.taches import balayage
 from apps.taches.choix import StatutRappel, StatutTache
 from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.taches import ElementChecklist, Etiquette, EtiquetteTache, Rappel, RegleRecurrence, Tache
@@ -299,6 +303,13 @@ class FicheTests(BaseApi):
         corps = reponse.json()
         self.assertEqual(list(corps), list(exemple('tache')))
         self.assertEqual(corps['sous_taches'], {'faites': 0, 'total': 1})
+
+    def test_un_vendredi_la_fiche_sert_lundi_comme_prochain_jour_travaille(self):
+        vendredi = datetime.date(2026, 11, 20)
+        tache = fabriques.tache(self.u1, jour_prevu=vendredi)
+        with mock.patch('apps.taches.services.rythme.aujourdhui', return_value=vendredi):
+            corps = self._get(f'taches/{tache.pk}/').json()
+        self.assertEqual(corps.get('prochain_jour_ouvre'), '2026-11-23')
 
     def test_la_tache_d_un_collegue_ou_d_une_autre_societe_repond_comme_inconnue(self):
         for autre in (fabriques.tache(self.u2), fabriques.tache(self.ext)):
@@ -639,6 +650,30 @@ class PlanifierActionTests(BaseApi):
         self.assertEqual(list(corps['actuel']), list(exemple('tache')))
         self.assertEqual(_relue(tache).jour_prevu, _j(1))
 
+    def test_rejeu_avec_la_meme_cle_rend_la_reponse_gardee(self):
+        """ATCH2 : un report appliqué dont la réponse s'est perdue se rejoue sans conflit ni second effet."""
+        tache = fabriques.tache(self.u1)
+        depart = _relue(tache).lock_version
+        corps = {'jour_prevu': _j(2).isoformat(), 'lock_version': depart}
+        premier = self._post(f'taches/{tache.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        rejeu = self._post(f'taches/{tache.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        self.assertEqual((premier.status_code, rejeu.status_code), (200, 200))
+        self.assertEqual(rejeu.json(), premier.json())
+        self.assertEqual((_relue(tache).jour_prevu, _relue(tache).lock_version), (_j(2), depart + 1))
+        sans_cle = self._post(f'taches/{tache.pk}/planifier/', corps)
+        self.assertEqual(sans_cle.status_code, 409)
+
+    def test_une_cle_ne_sert_ni_un_autre_compte_ni_une_autre_tache(self):
+        """ATCH2 : même clé et même corps, jamais la réponse gardée d'un autre compte ou d'une autre tâche."""
+        tache, autre = fabriques.tache(self.u1), fabriques.tache(self.u1)
+        corps = {'jour_prevu': _j(2).isoformat(), 'lock_version': _relue(tache).lock_version}
+        self._post(f'taches/{tache.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        intrus = self._post(f'taches/{tache.pk}/planifier/', corps, self.u2, HTTP_IDEMPOTENCY_KEY='k1')
+        self.assertEqual(intrus.status_code, 404)
+        reponse = self._post(f'taches/{autre.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        self.assertEqual((reponse.status_code, reponse.json()['tache']['id']), (200, autre.pk))
+        self.assertEqual(_relue(autre).jour_prevu, _j(2))
+
     def test_une_heure_sans_jour_est_refusee_sous_son_champ(self):
         tache = fabriques.tache(self.u1)
         reponse = self._planifier(tache, {'heure_debut': '10:00'})
@@ -673,7 +708,37 @@ class PlanifierActionTests(BaseApi):
         self.assertEqual(self._planifier(autre, {'jour_prevu': _j(1).isoformat()}).status_code, 404)
 
 
+def _terminer_avec_rappel_sur_la_suivante(cas):
+    """Une série hebdo cochée, un rappel sur l'occurrence née → (tâche, réponse, rappel, son instant)."""
+    fabriques.reglages(cas.u1)
+    tache = _occurrence(cas.u1, _serie_hebdo(cas.u1), _j(0))
+    corps = cas._post(f'taches/{tache.pk}/terminer/').json()
+    suivante = Tache.objects.get(pk=corps['suivante']['id'])
+    rappel = _rappel(suivante, suivante.jour_prevu)
+    instant = timezone.make_aware(datetime.datetime.combine(rappel.jour, rappel.heure))
+    return tache, corps, rappel, instant
+
+
+def _balayer(cas, instant):
+    """Balaie à `instant` → le nombre de notifications de rappel du compte."""
+    balayage.executer(instant)
+    return Notification.objects.filter(recipient=cas.u1, event_type=EventType.TACHES_RAPPEL).count()
+
+
 class TerminerTests(BaseApi):
+    def test_annuler_la_terminaison_annule_les_rappels_de_la_suivante(self):
+        _tache, corps, rappel, instant = _terminer_avec_rappel_sur_la_suivante(self)
+        annuler_geste(self.u1, corps['geste_id'])
+        self.assertEqual(_balayer(self, instant), 0)
+        self.assertEqual(_statuts(rappel), [StatutRappel.ANNULE])
+
+    def test_le_rappel_d_une_tache_supprimee_n_est_jamais_envoye(self):
+        fabriques.reglages(self.u1)
+        tache = fabriques.tache(self.u1)
+        rappel = _rappel(tache, _j(1))
+        tache.soft_delete(self.u1, record=False)
+        self.assertEqual(_balayer(self, timezone.make_aware(datetime.datetime.combine(_j(1), rappel.heure))), 0)
+
     def _terminer(self, tache, compte=None, corps=None):
         return self._post(f'taches/{tache.pk}/terminer/', corps, compte)
 
@@ -819,6 +884,20 @@ class TerminerTests(BaseApi):
 
 
 class RouvrirTests(BaseApi):
+    def test_rouvrir_annule_les_rappels_de_la_suivante(self):
+        tache, _corps, rappel, instant = _terminer_avec_rappel_sur_la_suivante(self)
+        geste = self._rouvrir(tache).json()['geste_id']
+        self.assertEqual(_statuts(rappel), [StatutRappel.ANNULE])
+        annuler_geste(self.u1, geste)
+        self.assertEqual(_statuts(rappel), [StatutRappel.EN_ATTENTE])
+        self.assertFalse(Tache.all_objects.get(pk=rappel.tache_id).is_deleted)
+
+    def test_rouvrir_puis_balayer_n_envoie_pas_le_rappel_de_la_suivante(self):
+        tache, _corps, rappel, instant = _terminer_avec_rappel_sur_la_suivante(self)
+        self._rouvrir(tache)
+        self.assertEqual(_balayer(self, instant), 0)
+        self.assertEqual(_statuts(rappel), [StatutRappel.ANNULE])
+
     def _rouvrir(self, tache, compte=None):
         return self._post(f'taches/{tache.pk}/rouvrir/', None, compte)
 
@@ -982,7 +1061,32 @@ class AttendreEtRecuTests(BaseApi):
         self.assertEqual(self._post(f'taches/{autre.pk}/recu/').status_code, 404)
 
 
+def _rappel(tache, jour, heure='09:00'):
+    return Rappel.objects.create(company=tache.company, proprietaire=tache.proprietaire, tache=tache,
+                                 jour=jour, heure=datetime.time.fromisoformat(heure))
+
+
+def _statuts(*rappels):
+    return [Rappel.objects.get(pk=rappel.pk).statut for rappel in rappels]
+
+
 class RestaurerTests(BaseApi):
+    def test_restaurer_repose_les_rappels_a_venir(self):
+        tache = fabriques.tache(self.u1)
+        enfant = fabriques.tache(self.u1, parent=tache)
+        demain, sous_tache = _rappel(tache, _j(1)), _rappel(enfant, _j(2), '08:00')
+        passes = _rappel(tache, _j(-1)), _rappel(tache, _j(0), '00:00')
+        retire = _rappel(tache, _j(3))
+        Rappel.objects.filter(pk=retire.pk).update(statut=StatutRappel.ANNULE,
+                                                   updated_at=timezone.now() - datetime.timedelta(hours=1))
+        self._api().delete(f'{URL}taches/{tache.pk}/')
+        geste = self._post(f'taches/{tache.pk}/restaurer/').json()['geste_id']
+        attente, annule = StatutRappel.EN_ATTENTE, StatutRappel.ANNULE
+        self.assertEqual(_statuts(demain, sous_tache), [attente, attente])
+        self.assertEqual(_statuts(*passes, retire), [annule, annule, annule])
+        annuler_geste(self.u1, geste)
+        self.assertEqual(_statuts(demain, sous_tache), [annule, annule])
+
     def test_restaurer_une_tache_supprimee_avec_ses_sous_taches(self):
         parent = fabriques.tache(self.u1)
         enfant = fabriques.tache(self.u1, parent=parent)

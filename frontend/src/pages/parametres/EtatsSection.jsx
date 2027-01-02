@@ -1,5 +1,6 @@
 import { AlertCircle, ChevronUp, ChevronDown, Trash2 } from 'lucide-react'
 import { Badge, Button, EmptyState, IconButton, Spinner } from '../../ui'
+import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
 
 /* Éléments d'écran PARTAGÉS des sections Paramètres « listes éditables »
    (Checklist, Kits, Sécurité & terrain, Shot list) : état de chargement /
@@ -41,9 +42,11 @@ export function PageReglages({ titre, sousTitre, actions = null, children }) {
 }
 
 /** Pied de formulaire de réglages : bouton « Enregistrer » à droite. */
-export function PiedFormulaire({ saving, disabled }) {
+export function PiedFormulaire({ saving, disabled, resultat, lectureSeule = false }) {
+  if (lectureSeule) return <PhraseLectureSeule />
   return (
-    <div className="flex justify-end">
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      <EtatEnregistrement resultat={resultat} />
       <Button type="submit" loading={saving} disabled={disabled}>
         {saving ? 'Enregistrement…' : 'Enregistrer'}
       </Button>
@@ -52,11 +55,12 @@ export function PiedFormulaire({ saving, disabled }) {
 }
 
 /** Formulaire de réglages : cartes puis pied « Enregistrer ». */
-export function FormulaireReglages({ onSubmit, saving, disabled, children }) {
+export function FormulaireReglages({ onSubmit, saving, disabled, resultat, lectureSeule, children }) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       {children}
-      <PiedFormulaire saving={saving} disabled={disabled} />
+      <PiedFormulaire saving={saving} disabled={disabled} resultat={resultat}
+        lectureSeule={lectureSeule} />
     </form>
   )
 }

@@ -399,7 +399,8 @@ sortie(AclGed.objects.filter(pk=${ids.acl}).exists())`)
       await p.getByRole('option', { name: cab.nom, exact: true }).click()
     }
     await p.getByRole('treeitem').filter({ hasText: dos.nom }).getByRole('button').first().click()
-    await p.getByRole('button', { name: `Détails de ${doc.nom}` }).click({ timeout: 60_000 })
+    await p.getByRole('button', { name: `Plus d'actions pour ${doc.nom}` }).click({ timeout: 60_000 })
+    await p.getByRole('menuitem', { name: 'Détails' }).click({ timeout: 30_000 })
     await p.getByRole('tab', { name: /Accès/ }).click({ timeout: 30_000 })
     await expect(p.getByTestId('ged-acl-entries'), 'droits listés').toContainText(cible.nom, { timeout: 30_000 })
   }

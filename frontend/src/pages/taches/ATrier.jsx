@@ -4,6 +4,8 @@ import { ChevronDown, Ellipsis, Link as LienIcone, ListTodo, Sparkles } from 'lu
 
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { SuggereParLErp } from '../../features/taches/atrier/Suggestions'
+import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { useEnLigne } from '../../features/taches/lib/enLigne'
 import TrierUneParUne from '../../features/taches/atrier/TrierUneParUne'
 import CaseRonde from '../../features/taches/ui/CaseRonde'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
@@ -106,6 +108,9 @@ function LigneATrier({ tache, propose, reserve, actions, aujourdhui, onChoisirJo
   )
 }
 
+/** TT-59 — lectures dites par le bandeau : pas de toast de l'ERP en plus. */
+const DIT_A_L_ECRAN = { suppressErrorToast: true }
+
 export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   const navigate = useNavigate()
   const [lignes, setLignes] = useState([])
@@ -116,6 +121,11 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   const [charge, setCharge] = useState(false)
   const [echec, setEchec] = useState('')
   const [erreur, setErreur] = useState('')
+  // TT-59 — les trois lectures de l'écran partagent UN bandeau « Pas à jour · Réessayer »
+  const [echecSuggestions, setEchecSuggestions] = useState(false)
+  const [derniere, setDerniere] = useState('')
+  const [relire, setRelire] = useState(0)
+  const enLigne = useEnLigne()
   const [aConvertir, setAConvertir] = useState(0)
   const [refus, setRefus] = useState([])
   const [projets, setProjets] = useState([])
@@ -125,12 +135,12 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   const [propositions, setPropositions] = useState(null)
   const [uneParUne, setUneParUne] = useState(false)
 
-  const lire = useCallback(() => listerToutesLesTaches({ vue: 'boite' })
-    .then((taches) => { setLignes(taches); setEchec(''); setCharge(true) })
+  const lire = useCallback(() => listerToutesLesTaches({ vue: 'boite' }, DIT_A_L_ECRAN)
+    .then((taches) => { setLignes(taches); setEchec(''); setCharge(true); setDerniere(new Date().toTimeString().slice(0, 5)) })
     .catch((err) => { setEchec(frenchError(err)); setCharge(true) }), [])
   // « Plus tard {n} » est replié en bas de la liste (ecran-a-trier.html) : son compte se lit dès l'ouverture ;
   // une lecture en échec laisse les lignes déjà lues (jamais une fausse réserve vide)
-  const lireReserve = useCallback(() => listerToutesLesTaches({ vue: 'quelque_jour' })
+  const lireReserve = useCallback(() => listerToutesLesTaches({ vue: 'quelque_jour' }, DIT_A_L_ECRAN)
     .then((taches) => { setReserveLignes(taches); setReserveLue(true); setEchecReserve('') })
     .catch((err) => setEchecReserve(frenchError(err))), [])
 
@@ -141,7 +151,7 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   const relirePastille = useCallback(() => chargerBadgeTaches({ force: true }), [])
 
   useEffect(() => {
-    lireAujourdhui({ jour: aujourdhui })
+    lireAujourdhui({ jour: aujourdhui }, { suppressErrorToast: true })
       .then((r) => setAConvertir(r.data?.a_trier?.a_convertir ?? 0))
       .catch(() => setAConvertir(0))
   }, [aujourdhui])
@@ -340,8 +350,10 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
       {refus.map((phrase) => <p key={phrase} className="apercu-note" role="status">{phrase}</p>)}
 
       {erreur ? <p className="erreur-champ" role="alert">{erreur}</p> : null}
-      {echec ? <p className="erreur-champ" role="alert">{echec}</p> : null}
-      {echecReserve && !echec ? <p className="erreur-champ" role="alert">{echecReserve}</p> : null}
+      {enLigne && (echec || echecReserve || echecSuggestions) ? (
+        <BandeauPasAJour derniere={derniere} onReessayer={() => { lire(); lireReserve(); setRelire((n) => n + 1) }} />
+      ) : null}
+      {!enLigne && (echec || echecReserve) ? <p className="erreur-champ" role="alert">{echec || echecReserve}</p> : null}
       <ChargementTardif actif={!charge} />
 
       {uneParUne ? (
@@ -362,6 +374,8 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
 
       {!uneParUne ? (
         <SuggereParLErp
+          onEchec={setEchecSuggestions}
+          relire={relire}
           onAjoutee={(tache) => { setLignes((liste) => (liste.some((l) => l.id === tache.id) ? liste : [...liste, tache])); relirePastille() }}
           onRetiree={(id) => { setLignes((liste) => liste.filter((l) => l.id !== id)); relirePastille() }}
         />

@@ -67,6 +67,20 @@ def lead_notification_recipients(lead):
         getattr(lead, 'owner', None), getattr(lead, 'company', None))
 
 
+def personnes_liees_au_lead(lead):
+    """NT-06 — qui prévenir d'un signal du client : le responsable du lead et
+    son supérieur direct ; sans responsable actif, les managers de la société
+    (file commune). Les ESCALADES, où le responsable n'a pas agi, gardent
+    ``lead_notification_recipients`` et son repli sur les managers."""
+    owner = getattr(lead, 'owner', None)
+    if owner is None or not owner.is_active:
+        return _company_fallback_managers(getattr(lead, 'company', None))
+    superieur = owner.supervisor
+    if superieur is None or not superieur.is_active or superieur.pk == owner.pk:
+        return [owner]
+    return [owner, superieur]
+
+
 def visite_pro_avant_devis(lead):
     """CIQ411 — ``devis_auto.visite_avant_devis(lead)`` (CIQ404) : le bloc
     {requise, motifs} d'un lead commercial/industriel, ``None`` ailleurs."""

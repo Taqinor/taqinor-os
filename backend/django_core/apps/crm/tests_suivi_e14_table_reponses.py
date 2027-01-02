@@ -49,6 +49,7 @@ from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
     CADENCE_DE_LA_CLE, cle_de, ordres_appel_decision)
 from apps.crm.cadence_reperes import prefixe_activite_message_ouvert
+from apps.crm.cadence_signaux import TOUCHES_SIGNAL
 from apps.crm.cadence_views import (
     MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_ISSUE_APPEL_OBLIGATOIRE,
     MESSAGE_REFUS_SUR_DECIDER_SUITE, MESSAGE_TACHE_NON_SAUTABLE)
@@ -993,6 +994,46 @@ class AppelFermeAvecIssueTests(_Effets):
                 _lead, etape = self._appel_de_filet(cle)
                 self._assert_refusee_sans_issue(
                     etape, self._post(etape, 'fait'))
+
+    def _signal(self, libelle, **champs):
+        lead, etape = self._touche({'cadence': 'generique', 'ordre': 1})
+        RelanceEtape.objects.filter(pk=etape.pk).update(
+            **{'libelle': libelle, 'cle': '', 'ordre': 0, 'canal': 'appel',
+               **champs})
+        etape.refresh_from_db()
+        return lead, etape
+
+    def test_un_signal_appeler_exige_son_issue(self):
+        """D-SUIVI-28 — « Proposition rouverte » et « Questionnaire complété »
+        sont de vrais appels : jamais « Fait » à vide, et « Client joint » y
+        est promis à la place."""
+        for libelle in TOUCHES_SIGNAL.values():
+            with self.subTest(libelle=libelle):
+                lead, etape = self._signal(libelle)
+                self.assertNotIn('sans_issue', st.cles_de_reponse(etape))
+                self.assertEqual(st.promesses_touche(etape)['joint'],
+                                 [st.ETAPE_INFOS_DEVIS_SAUF_SUIVI])
+                self._assert_refusee_sans_issue(
+                    etape, self._post(etape, 'fait'))
+                resp = self._post(etape, 'fait', {'outcome': 'joint'})
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self._assert_close_avec(etape, 'joint')
+                self.assertEqual(
+                    [e.cle for e in lead.relance_etapes.filter(
+                        statut=_A_FAIRE)], ['infos_devis'])
+
+    def test_le_signal_ecrit_et_les_taches_restent_libres(self):
+        """D-SUIVI-28 — un signal posé en WhatsApp n'est pas un appel ; les
+        tâches (devis, devis modifié) gardent leur « Fait » sans issue."""
+        [rouverte, _questionnaire] = TOUCHES_SIGNAL.values()
+        ecrite = self._signal(rouverte, canal='whatsapp')[1]
+        taches = [self._appel_de_filet(cle)[1]
+                  for cle in ('devis', 'devis_modifie')]
+        for etape in (ecrite, *taches):
+            with self.subTest(cle=etape.cle, canal=etape.canal):
+                self.assertIn('sans_issue', st.cles_de_reponse(etape))
+                resp = self._post(etape, 'fait')
+                self.assertEqual(resp.status_code, 200, resp.data)
 
     def test_un_appel_declare_sans_issue_est_refuse(self):
         for spec in (_MSG, _DEVIS):

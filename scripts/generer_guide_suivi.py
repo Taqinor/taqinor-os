@@ -779,7 +779,7 @@ CHANGEMENTS = (
      'du fil (préparer le devis, décider la suite…).'),
     ('Numéro invalide.',
      'Proposé sur tous les appels (sous « Pas joint ») et sur les messages '
-     '(« Numéro invalide / pas sur WhatsApp », sous « Autre réponse »).'),
+     '(sous « Autre réponse », à côté de « Pas sur WhatsApp »).'),
     ('Déléguer mes dossiers.',
      'Un bouton confie d’un geste tes dossiers encore à travailler à une collègue : leurs étapes '
      'passent avec eux.'),

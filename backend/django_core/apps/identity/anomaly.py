@@ -121,6 +121,7 @@ def _notify_directeurs(company, user, detail):
             notify(recipient, EventType.SECURITY_ALERT,
                    'Connexion suspecte détectée',
                    body=f'{getattr(user, "username", "?")} : {detail}',
+                   link='/admin/users',
                    company=company, respect_quiet_hours=False)
     except Exception:
         logger.warning("anomaly._notify_directeurs : erreur ignorée (mode dégradé)", exc_info=True)

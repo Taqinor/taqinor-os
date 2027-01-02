@@ -31,6 +31,8 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from core.models import SoftDeleteModel
+
 
 class _LazyAllowedTargets:
     """Vue ``frozenset``-like sur ``core.platform.record_targets()``, calculée
@@ -340,8 +342,11 @@ class Comment(models.Model):
         return f'Commentaire #{self.pk} par {self.author_id}'
 
 
-class Attachment(models.Model):
-    """Pièce jointe rattachée à un enregistrement (générique), stockée MinIO."""
+class Attachment(SoftDeleteModel):
+    """Pièce jointe rattachée à un enregistrement (générique), stockée MinIO.
+
+    DT-08 — ``objects`` ne rend que les pièces en place ; une pièce retirée
+    d'un lead ou d'un client reste dans ``all_objects`` (``corbeille_pieces``)."""
     company = models.ForeignKey(
         'authentication.Company',
         on_delete=models.CASCADE,  # on_delete: donnée propre à la société — supprimée avec elle (multi-tenant)

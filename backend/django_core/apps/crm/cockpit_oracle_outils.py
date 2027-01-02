@@ -331,6 +331,7 @@ class Oracle:
             'proprietaires': self.proprio,
             'standby_echus': standby_echus,
             'mises_au_froid': mises_au_froid,
+            'froid_avant_regle': self._froid_avant_regle(owner),
             'premier_contact_hors_delai': [(pk, heures)
                                            for _cree, pk, heures in hors_delai],
             'par_type': [
@@ -469,6 +470,30 @@ class Oracle:
                 pk, _local(note.created_at).isoformat(), note.new_value)))
         return [ligne for _quand, _pk, ligne in sorted(trouves)]
 
+    def _froid_avant_regle(self, owner):
+        """D-SUIVI-29 — ``[(lead, date)]`` : au Froid avant le 28/12/2026 sans raison
+        écrite, sans étape ouverte ; la date du passage, la plus ancienne d'abord."""
+        regle = datetime.date(2026, 12, 28)
+        pris = {e.lead_id for e in self.etapes if e.cle == 'liste_froide'}
+        ouvertes = {e.lead_id for e in self.etapes if e.statut == RelanceEtape.Statut.A_FAIRE}
+        trouves = []
+        for pk, lead in self.leads.items():
+            if (lead.stage != stages.COLD or lead.perdu or lead.ne_plus_contacter
+                    or lead.parc_raison or self._reste_d_import(lead, pris)
+                    or (owner is not None and lead.owner_id != owner)
+                    or pk in ouvertes):
+                continue
+            notes = list(lead.activites.order_by('created_at', 'pk'))
+            if any(n.field == 'mise_au_froid' and n.new_value for n in notes):
+                continue
+            passages = [_local(n.created_at) for n in notes if n.field == 'stage'
+                        and n.new_value == stages.STAGE_LABELS[stages.COLD]]
+            if (passages[-1] if passages else _local(lead.date_creation)) < regle:
+                trouves.append((not passages, passages[-1].isoformat() if passages
+                                else None, pk))
+        return [(pk, jour) for _sans, jour, pk in sorted(
+            trouves, key=lambda t: (t[0], t[1] or '', t[2]))]
+
     def _deja_decide(self, lead):
         return (lead.stage in (stages.SIGNED, stages.COLD)
                 or (lead.parc_etat == 'standby' and bool(lead.parc_raison)))
@@ -601,6 +626,7 @@ def ecarts(attendu, servi):
             ('sans_prochaine_etape', ('lead', 'depuis_jours', 'stage')),
             ('standby_echus', ('lead', 'depuis_jours_ouvres')),
             ('mises_au_froid', ('lead', 'date', 'raison')),
+            ('froid_avant_regle', ('lead', 'date')),
             ('premier_contact_hors_delai', ('lead', 'attend_depuis_heures'))):
         verifier(f'exceptions.{cle}.total', len(attendu[cle]),
                  exceptions[cle]['total'])

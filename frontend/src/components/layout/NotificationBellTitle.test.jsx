@@ -65,7 +65,7 @@ describe('NotificationBell — préfixe (N) du titre d’onglet (VX82)', () => {
   })
 
   it('pose le préfixe (N) quand il y a des notifications non lues', async () => {
-    getNotifications.mockResolvedValue({ data: { total: 3 } })
+    getNotifications.mockResolvedValue({ data: { activites_en_retard: [{ id: 1, label: 'A1' }, { id: 2, label: 'A2' }, { id: 3, label: 'A3' }] } })
     renderBell()
     await act(async () => { await Promise.resolve() })
     await act(async () => { await vi.runOnlyPendingTimersAsync() })
@@ -73,7 +73,7 @@ describe('NotificationBell — préfixe (N) du titre d’onglet (VX82)', () => {
   })
 
   it('ne pose aucun préfixe quand tout est lu (total = 0)', async () => {
-    getNotifications.mockResolvedValue({ data: { total: 0 } })
+    getNotifications.mockResolvedValue({ data: { activites_en_retard: [] } })
     renderBell()
     await act(async () => { await Promise.resolve() })
     await act(async () => { await vi.runOnlyPendingTimersAsync() })
@@ -81,13 +81,13 @@ describe('NotificationBell — préfixe (N) du titre d’onglet (VX82)', () => {
   })
 
   it('retire le préfixe une fois retombé à zéro (ne laisse pas de résidu)', async () => {
-    getNotifications.mockResolvedValueOnce({ data: { total: 2 } })
+    getNotifications.mockResolvedValueOnce({ data: { activites_en_retard: [{ id: 1, label: 'A1' }, { id: 2, label: 'A2' }] } })
     renderBell()
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(document.title).toBe('(2) Devis · TAQINOR')
 
     // Le rafraîchissement suivant (3 min) retombe à 0.
-    getNotifications.mockResolvedValueOnce({ data: { total: 0 } })
+    getNotifications.mockResolvedValueOnce({ data: { activites_en_retard: [] } })
     await act(async () => {
       vi.advanceTimersByTime(3 * 60 * 1000)
       await Promise.resolve()

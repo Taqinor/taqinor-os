@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Badge, Skeleton } from '../../../../ui'
 import { useIsAdminOrResponsable } from '../../../../hooks/useHasPermission'
 import { STAGE_LABELS } from '../../stages'
+import { ADRESSE_CONTROLE } from '../libellesSuivi'
 import {
   decimal, dontRappelsManuels, dureeAttente, jjmm, joursOuvres, libelleReponse, lignesLecture, nomType, nombre,
   noteJoursOuvres, phrasePremierContact, phraseReportee, phraseResultats, pl, repereDuType, seuil,
@@ -124,11 +125,25 @@ const LISTES = [
 
 // Une liste sans entrée ci-dessus (les six sorts de la période) : l'échéance de l'étape, et c'est tout.
 const LISTE_SIMPLE = { detail: (l) => (l.due_date ? `prévue le ${jjmm(l.due_date)}` : ''), reportee: true }
-const listeDe = (cle) => LISTES.find((l) => l.cle === cle) ?? { cle, ...LISTE_SIMPLE }
+// D-SUIVI-29 — les fiches au Froid sans raison écrite, rangées avant que la raison soit demandée : montrées à part,
+// pas une exception à traiter. Aucune raison n'est inventée ; une date absente se dit.
+const AVANT_REGLE = {
+  cle: 'froid_avant_regle',
+  titre: () => 'Rangées avant la règle',
+  tone: 'outline',
+  detail: (l) => (l.date ? `au Froid depuis le ${jjmm(l.date)}` : 'date du passage au Froid inconnue'),
+  aide: 'Au Froid depuis avant la règle qui demande une raison. À lire seulement.',
+  // Ces fiches n'ont pas d'étape : la page des relances ne les montre pas.
+  suite: { to: ADRESSE_CONTROLE, nom: 'le contrôle en page entière' },
+}
+const listeDe = (cle) => [...LISTES, AVANT_REGLE].find((l) => l.cle === cle) ?? { cle, ...LISTE_SIMPLE }
 
 /** Le titre d'une liste d'exceptions, seuils servis compris. */
 // eslint-disable-next-line react-refresh/only-export-components -- le titre vit avec la liste qu'il nomme
 export const titreDeListe = (cle, seuils) => listeDe(cle).titre?.(seuils) ?? cle
+/** La phrase qui explique une liste, quand elle en a une. */
+// eslint-disable-next-line react-refresh/only-export-components -- la phrase vit avec la liste qu'elle explique
+export const aideDeListe = (cle) => listeDe(cle).aide ?? ''
 
 /** L5S-162 — la même ligne, dans la page entière du contrôle ; `children` : ses gestes. */
 export function LigneDeListe({ cle, ligne, navigate, children }) {
@@ -159,12 +174,15 @@ function LigneException({ liste, ligne, navigate, children }) {
   )
 }
 
+const LIEN_RESTE = 'font-medium text-primary-text underline-offset-2 hover:underline'
+
 function BlocException({
   liste, bloc, seuils, ouvert, onBasculer, navigate, aide = null,
 }) {
   const id = useId()
   const lignes = bloc.lignes ?? []
   const reste = bloc.total - lignes.length
+  const phraseReste = `et ${nombre(reste)} ${pl(reste, 'autre', 'autres')}`
   return (
     <div data-testid={`controle-exception-${liste.cle}`}>
       <h4 className="text-sm font-semibold">
@@ -199,10 +217,10 @@ function BlocException({
           )}
           {reste > 0 && (
             <p className="text-xs text-muted-foreground" data-testid={`controle-reste-${liste.cle}`}>
-              <Link to="/crm/relances" className="font-medium text-primary-text underline-offset-2 hover:underline">
-                et {nombre(reste)} {pl(reste, 'autre', 'autres')}
-              </Link>
-              {' '}— à retrouver dans le suivi des relances.
+              {liste.suite
+                ? <Link to={liste.suite.to} className={LIEN_RESTE}>{phraseReste}</Link>
+                : <Link to="/crm/relances" className={LIEN_RESTE}>{phraseReste}</Link>}
+              {' '}— à retrouver dans {liste.suite?.nom ?? 'le suivi des relances'}.
             </p>
           )}
         </div>
@@ -217,6 +235,7 @@ export function Exceptions({ exceptions, seuils, navigate }) {
   const [surcharge, setSurcharge] = useState({})
   const estResponsable = useIsAdminOrResponsable()
   const presentes = LISTES.filter((l) => (exceptions?.[l.cle]?.total ?? 0) > 0)
+  const avantRegle = exceptions?.[AVANT_REGLE.cle]
   const note = noteJoursOuvres({
     alerteJours: seuil(seuils, 'retard_alerte_jours'),
     listesRetard: presentes.some((l) => l.cle === 'en_retard' || l.cle === 'taches_en_attente'),
@@ -245,6 +264,14 @@ export function Exceptions({ exceptions, seuils, navigate }) {
           (jours OUVRÉS) dès qu'une liste de retard ou d'attente est affichée. */}
       {note && presentes.length > 0 && (
         <p className="text-xs text-muted-foreground" data-testid="controle-seuils">{note}</p>
+      )}
+      {/* Repliée au départ : elle s'ouvre pour lire, elle ne demande rien. */}
+      {avantRegle?.total > 0 && (
+        <BlocException
+          liste={AVANT_REGLE} bloc={avantRegle} seuils={seuils} navigate={navigate} aide={AVANT_REGLE.aide}
+          ouvert={surcharge[AVANT_REGLE.cle] ?? false}
+          onBasculer={() => setSurcharge((s) => ({ ...s, [AVANT_REGLE.cle]: !(s[AVANT_REGLE.cle] ?? false) }))}
+        />
       )}
     </section>
   )
