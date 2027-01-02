@@ -211,7 +211,7 @@ class GestesSurUnRoleTests(TestCase):
     def test_la_raison_du_refus_est_servie_avec_le_role(self):
         chef = Role.objects.create(
             company=self.societe, nom='Chef', est_systeme=True,
-            permissions=['users_voir', 'users_gerer', 'roles_voir', 'crm_voir'])
+            permissions=['users_voir', 'users_gerer', 'crm_voir'])
         large, etroit = (
             Role.objects.create(company=self.societe, nom=nom, permissions=codes)
             for nom, codes in (('Large', ['crm_voir', 'compta_valider']), ('Étroit', ['crm_voir'])))
