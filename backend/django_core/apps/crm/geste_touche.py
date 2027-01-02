@@ -772,8 +772,10 @@ def appliquer_report(etape, user, quand, mode, champ, note=''):
         return reprise
     from .cadence_plan import reporter_prochaine_touche
     try:
+        # Le « Reporter » de la ligne : décidé par le commercial, jamais une
+        # promesse au client.
         return reporter_prochaine_touche(
-            etape.lead, user, quand, etape=etape, note=note)
+            etape.lead, user, quand, etape=etape, note=note, convenu=False)
     except OverflowError:
         # api-fuzz-full 27/10 (ENF11) — date CONFORME, mais le même écart
         # appliqué aux touches SUIVANTES déjà planifiées (ou à leur
