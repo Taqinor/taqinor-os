@@ -164,7 +164,8 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, dansL
           )}
         </p>
       )}
-      {showStatut && etape.note && (
+      {/* R2 — sous une ligne de la file, la note est déjà dite par son détail (`LigneDepliee`). */}
+      {showStatut && !dansLigne && etape.note && (
         <p className="mt-1 text-xs text-muted-foreground">{etape.note}</p>
       )}
       {/* CAD82 — la PRÉFÉRENCE du client atteint la ligne : Appeler et

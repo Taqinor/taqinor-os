@@ -419,6 +419,20 @@ describe('LigneSuivi — l’arabe reste isolé', () => {
 const bouton = (nom) => screen.getByRole('button', { name: nom })
 const phraseDeLigne = () => bouton('Appel de suivi')
 
+describe('LigneSuivi — R2 la note d’un report, une seule fois', () => {
+  const note = 'Rappeler après la paie'
+  it.each([
+    ['la phrase servie la dit', { code: 'note', texte: `Note du report : « ${note} »` }, `Note du report : « ${note} »`],
+    ['une autre phrase passe devant', { code: 'remarque', texte: 'Remarque du responsable : « Voir le toit »' }, note],
+    ['aucune phrase servie', undefined, note],
+  ])('%s', (_cas, phrase, attendu) => {
+    monter({ id: 43, note, phrase, nb_reports: 1 }, { showStatut: true })
+    fireEvent.click(phraseDeLigne())
+    expect(within(screen.getByTestId('ligne-depliee')).getByText(attendu)).toBeInTheDocument()
+    expect(ligne().textContent.split(note)).toHaveLength(2)
+  })
+})
+
 describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
   afterEach(() => { window.sessionStorage.clear() })
 

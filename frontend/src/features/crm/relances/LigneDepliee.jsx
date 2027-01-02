@@ -34,6 +34,10 @@ function Numero({ numero, sansContact }) {
   )
 }
 
+/* R2 — la note, une seule fois : quand la phrase servie la dit (`code` « note » : « Note du report : « … » »),
+   c'est elle qui s'écrit ; sinon (rappel, réponse, remarque, devis devant) la note brute reste lisible ici. */
+const noteLisible = (etape) => (etape.phrase?.code === 'note' ? etape.phrase.texte : etape.note)
+
 export default function LigneDepliee({ etape }) {
   const origine = jourMoisCasablanca(etape.due_initial_at)
   const visite = typeEtape(etape).famille === 'Visite technique' ? null : jourMoisCasablanca(etape.visite_prevue_le)
@@ -47,7 +51,7 @@ export default function LigneDepliee({ etape }) {
     etape.devis_reference && <>Devis <bdi dir="ltr">{etape.devis_reference}</bdi></>,
     Number.isFinite(montant) && <>Montant du devis : <bdi dir="ltr">{formatMAD(montant)}</bdi> TTC</>,
     visite && <>Visite prévue le <bdi dir="ltr">{visite}</bdi></>,
-    etape.note && <span dir="auto">{etape.note}</span>,
+    noteLisible(etape) && <span dir="auto">{noteLisible(etape)}</span>,
   ].filter(Boolean)
   const numero = !etape.lead_pii_masquee && etape.lead_telephone
   if (!numero && !raisons.length) return null
