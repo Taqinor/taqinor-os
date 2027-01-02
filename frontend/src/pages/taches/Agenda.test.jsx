@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
-import { lireAgenda, listerAgendasExternes, rouvrirTache, terminerTache } from '../../api/tachesApi'
+import { lireAgenda, listerAgendasExternes, planifierTache, rouvrirTache, terminerTache } from '../../api/tachesApi'
 import Agenda from './Agenda'
 
 vi.mock('../../api/tachesApi', async (importOriginal) => ({
@@ -764,5 +764,68 @@ describe('Raccord F2 — Mes agendas', () => {
     await screen.findByRole('button', { name: /Devis Settat/ })
     await waitFor(() => expect(listerAgendasExternes).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: 'Mes agendas' })).toBeNull()
+  })
+})
+
+describe('TT-62 — glisser un bloc à la souris change son heure, avec « Annuler »', () => {
+  const souris = (fin) => vi.stubGlobal('matchMedia', (q) => ({
+    matches: fin && q === '(hover: hover) and (pointer: fine)', media: q, addEventListener() {}, removeEventListener() {},
+  }))
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  /** Un geste de glisser avec sa hauteur : jsdom n'a pas de DragEvent, `clientY` se pose à la main. */
+  const geste = (type, cible, clientY = 0) => {
+    const e = createEvent[type](cible, { dataTransfer: { setData: vi.fn() } })
+    Object.defineProperty(e, 'clientY', { value: clientY })
+    fireEvent(cible, e)
+    return e
+  }
+  /** La colonne mesure 88 px par heure de 07:00 à 21:00, son haut à 0. */
+  const mesurer = (colonne) => {
+    colonne.getBoundingClientRect = () => ({ top: 0, height: 14 * 88, bottom: 14 * 88, left: 0, right: 100, width: 100 })
+  }
+
+  it('lâché à 15 h : `planifierTache` à 15:00, la ligne bouge, « Placée à 15:00 » avec Annuler', async () => {
+    souris(true)
+    planifierTache.mockResolvedValue({ data: { geste_id: 'g-1' } })
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    expect(bloc).toHaveAttribute('draggable', 'true')
+    const colonne = bloc.closest('.ag-colonne')
+    mesurer(colonne)
+    // saisi 20 px sous son haut, lâché 20 px sous 15:00 : le HAUT du bloc se pose à 15:00
+    bloc.getBoundingClientRect = () => ({ top: 3 * 88, height: 88, bottom: 4 * 88, left: 0, right: 100, width: 100 })
+    geste('dragStart', bloc, 3 * 88 + 20)
+    // le dépôt se fait sur un bloc ou un vide : c'est la colonne qui le reçoit
+    expect(geste('dragOver', colonne, 8 * 88 + 20).defaultPrevented).toBe(true)
+    geste('drop', colonne, 8 * 88 + 20)
+    await waitFor(() => expect(planifierTache).toHaveBeenCalledTimes(1))
+    const id = agenda().jours[0].blocs[0].id
+    expect(planifierTache.mock.calls[0][0]).toBe(id)
+    expect(planifierTache.mock.calls[0][1]).toMatchObject({ jour_prevu: AUJOURDHUI, heure_debut: '15:00' })
+    expect(within(grille(container)).getByText('15:00 – 16:00')).toBeInTheDocument()
+    expect((await screen.findAllByText(/Placée à 15:00/)).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'Annuler' }).length).toBeGreaterThan(0)
+  })
+
+  it('lâché à sa propre place : rien n\'est écrit', async () => {
+    souris(true)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    const colonne = bloc.closest('.ag-colonne')
+    mesurer(colonne)
+    bloc.getBoundingClientRect = () => ({ top: 3 * 88, height: 88, bottom: 4 * 88, left: 0, right: 100, width: 100 })
+    geste('dragStart', bloc, 3 * 88 + 20)
+    geste('drop', colonne, 3 * 88 + 22)
+    expect(planifierTache).not.toHaveBeenCalled()
+  })
+
+  it('au doigt : le bloc ne se glisse pas', async () => {
+    souris(false)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    expect(grille(container).querySelector('.bloc[data-bloc]')).not.toHaveAttribute('draggable')
   })
 })

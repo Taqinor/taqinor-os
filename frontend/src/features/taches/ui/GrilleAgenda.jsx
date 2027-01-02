@@ -96,7 +96,44 @@ const classesBloc = (ev) => [
   ev.voies >= 2 ? 'en-voies' : '',
 ]
 
-function BlocTache({ ev, style, choisi, deplacable = false, onCocher, onOuvrir, onDeplacer }) {
+/** TT-62 — glisser un bloc À LA SOURIS (jamais au doigt ni au clavier, qui gardent « Déplacer » et la fiche). La tâche saisie
+ *  est retenue hors de React, sans rendu (même raison que R3-120), avec l'écart entre le pointeur et le haut du bloc. La
+ *  COLONNE reçoit le dépôt — sur un vide comme sur un bloc — et pose le haut du bloc au quart d'heure le plus proche. */
+const PAS_GLISSER = 15
+const aLaSouris = () => Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches)
+
+function glisserBloc(saisie, item) {
+  return {
+    draggable: true,
+    onDragStart: (e) => {
+      e.dataTransfer?.setData('text/plain', item.titre) // Firefox n'amorce aucun glisser sans donnée
+      saisie.current = { item, ecart: e.clientY - e.currentTarget.getBoundingClientRect().top }
+    },
+    onDragEnd: () => { saisie.current = null },
+  }
+}
+
+function depotDeBloc(saisie, jour, debut, fin, onPoser) {
+  return {
+    onDragOver: (e) => { if (saisie.current) e.preventDefault() },
+    onDropCapture: (e) => {
+      if (!saisie.current) return // une tâche venue de « À placer » : le créneau s'en charge
+      e.preventDefault()
+      e.stopPropagation()
+      const { item, ecart } = saisie.current
+      saisie.current = null
+      const colonne = e.currentTarget
+      colonne.querySelectorAll('[data-survol]').forEach((c) => { delete c.dataset.survol })
+      const boite = colonne.getBoundingClientRect()
+      const brut = debut * 60 + ((e.clientY - ecart - boite.top) / boite.height) * (fin - debut) * 60
+      const m = Math.min(fin * 60 - PAS_GLISSER, Math.max(debut * 60, Math.round(brut / PAS_GLISSER) * PAS_GLISSER))
+      if (jour === item.jour_prevu && m === enMinutes(item.heure_debut)) return // lâché à sa place
+      onPoser(item, jour, enHeure(m))
+    },
+  }
+}
+
+function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, onCocher, onOuvrir, onDeplacer }) {
   const { item } = ev
   const fait = item.statut === 'fait'
   const plage = ev.sansDuree
@@ -106,7 +143,7 @@ function BlocTache({ ev, style, choisi, deplacable = false, onCocher, onOuvrir, 
   const classes = ['bloc', ...classesBloc(ev), fait ? 'fait-bloc' : '', choisi ? 'choisi' : '',
     item.essentielle ? 'essentielle' : '', plus ? 'a-plus' : '', deplacable ? 'deplacable' : ''].filter(Boolean).join(' ')
   return (
-    <div className={classes} data-p={item.projet?.couleur || undefined} style={style} data-bloc={item.id}>
+    <div className={classes} data-p={item.projet?.couleur || undefined} style={style} data-bloc={item.id} {...glisser}>
       <button
         type="button"
         className="ag-bc"
@@ -265,6 +302,7 @@ function EtiquetteMaintenant({ maintenant, debut, fin }) {
 
 function Colonne({ jour, nomJour, props, versGauche = false }) {
   const { aujourdhui, maintenant, debut, fin, pas, placement, onDepot, choisi, onCreneau, onCocher, onOuvrir, onDeplacer } = props
+  const { saisie, onGlisserBloc } = props
   const heures = props.heuresParJour[jour.jour]
   const [ouvert, setOuvert] = useState(null)
   const repos = !jour.ouvre || jour.ferie
@@ -273,6 +311,7 @@ function Colonne({ jour, nomJour, props, versGauche = false }) {
       className={['agenda-grille', 'ag-colonne', props.plusieurs ? 'semaine-col' : '', repos ? 'repos-col' : ''].filter(Boolean).join(' ')}
       style={{ height: `calc(var(--tch-heure-h) * ${fin - debut})` }}
       data-jour={jour.jour}
+      {...(onGlisserBloc ? depotDeBloc(saisie, jour.jour, debut, fin, onGlisserBloc) : null)}
     >
       <Creneaux
         jour={jour} debut={debut} heures={heures} pas={pas} plusieurs={props.plusieurs ? nomJour : ''}
@@ -290,6 +329,7 @@ function Colonne({ jour, nomJour, props, versGauche = false }) {
         }
         return (
           <BlocTache key={ev.cle} ev={ev} style={style} choisi={choisi === ev.item.id}
+            glisser={onGlisserBloc && ev.item.statut !== 'fait' && aLaSouris() ? glisserBloc(saisie, ev.item) : null}
             deplacable={Boolean(placement && onDeplacer)} onCocher={onCocher} onOuvrir={onOuvrir} onDeplacer={onDeplacer} />
         )
       })}
@@ -326,6 +366,7 @@ const colonnesSemaine = (jours) => ['56px', ...jours.map((j) => (jourEtroit(j) ?
  * `placement` : `{ onPoser(jour, 'HH:MM') }` pendant « Placer à une heure » (TCH105), sinon nul ;
  * `onDepot(jour, 'HH:MM')` : le dépôt d'une tâche glissée depuis « À placer » (R3-120), accepté sans état « placement » ;
  * `ligneJournee` : la rangée « Toute la journée » de la Semaine, posée sous la tête des jours, dans la grille ;
+ * `onGlisserBloc(item, jour, 'HH:MM')` : un bloc glissé à la souris vers une autre heure (TT-62) ;
  * `creneauxLibres` : n'offrir aucun créneau sous un bloc ou un rendez-vous (R2-107 ; l'Agenda le demande).
  */
 /** R2-107 — au clavier la grille est UN seul arrêt de Tab (créneau d'arrêt, `tabIndex=0`) ; ↑ ↓ passent d'un créneau à
@@ -377,9 +418,10 @@ function useOuvrirPresDeMaintenant(racine) {
 export default function GrilleAgenda({
   jours, aujourdhui, maintenant = null, debut: debutVoulu = 7, fin: finVoulue = 21, pas = 30, nomsJours = {},
   placement = null, onDepot = undefined, choisi = null, ligneJournee = null, creneauxLibres = false, onCreneau, onCocher, onOuvrir,
-  onDeplacer = undefined,
+  onDeplacer = undefined, onGlisserBloc = undefined,
 }) {
   const racine = useRef(null)
+  const saisie = useRef(null) // TT-62 — le bloc en cours de glisser (d'une colonne à l'autre en Semaine)
   useOuvrirPresDeMaintenant(racine)
   const plusieurs = jours.length > 1
   const [debut, fin] = bornes(jours, debutVoulu, finVoulue)
@@ -392,7 +434,7 @@ export default function GrilleAgenda({
   const arret = dernier && heuresParJour[dernier.jour]?.includes(dernier.m) ? dernier : premier
   const props = {
     aujourdhui, maintenant, debut, fin, pas, placement, onDepot, choisi, onCreneau, onCocher, onOuvrir, onDeplacer, plusieurs,
-    heuresParJour, arret, onArret: setDernier,
+    heuresParJour, arret, onArret: setDernier, saisie, onGlisserBloc,
   }
   return (
     <div ref={racine} className={plusieurs ? 'semaine grille-agenda chiffres' : 'agenda grille-agenda chiffres'}

@@ -352,7 +352,7 @@ function VueJourGrille({ jour, dates, parJour, aujourdhui, maintenant, gestes, p
       ) : null}
       <GrilleAgenda
         jours={[jour]} aujourdhui={aujourdhui} maintenant={maintenant} placement={placement} onDepot={onDepot}
-        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres
+        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres onGlisserBloc={gestes.glisserBloc}
         onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
       />
     </>
@@ -545,7 +545,7 @@ function VueSemaine({
         <div className="ag-principal">
           {consigne}
           <GrilleAgenda
-            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres
+            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres onGlisserBloc={gestes.glisserBloc}
             ligneJournee={<LigneJourneeSemaine jours={jours} onOuvrir={gestes.ouvrir} onChoisir={onChoisir} />}
             placement={placement} onDepot={onDepot} onDeplacer={onDeplacer} onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
           />
@@ -888,7 +888,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const jours = dates.map((iso) => parJour[iso] ?? jourVide(iso))
   const gestesEcran = {
     ...gestes,
-    action: actions.surAction,
+    action: actions.surAction, glisserBloc: placement.poser, // TT-62
     cocher: (item) => {
       setErreurGeste('')
       gestes.basculer(item, item.statut !== 'fait').catch((err) => setErreurGeste(frenchError(err)))

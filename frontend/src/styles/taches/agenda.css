@@ -169,6 +169,7 @@
 .tch .ag-colonne .bloc:not([data-p]):not(.erp) {
   --tch-bloc-fond: var(--tch-panneau); --tch-bloc-texte: var(--tch-texte); --tch-point: var(--tch-texte-doux);
 }
+.tch .ag-colonne .bloc.deplacable, .tch .ag-colonne .bloc[draggable] { cursor: grab; }
 .tch .ag-colonne .bloc.court { align-items: center; }
 /* R2-113 — un bloc de ≤ 30 min (ou à côté d'un autre) est étroit : son titre tient sur UNE ligne et finit par « … ». La règle
    du module (base.css `.bloc.court b { display: inline }`) le laissait en ligne, où `text-overflow` ne s'applique pas : le
