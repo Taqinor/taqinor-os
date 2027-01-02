@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { Button } from '../../ui'
 import { MotDePasse, DoubleAuthentification } from './SecuriteCompteSection'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 function Lien({ vers, titre, aide }) {
   return (
@@ -33,13 +34,15 @@ export default function MonCompte() {
         </Button>
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight">Mon compte</h2>
-          <p className="truncate text-xs text-muted-foreground">{[nom, role].filter(Boolean).join(' · ')}</p>
+          <p className="truncate text-xs text-muted-foreground">{[nom, nomDuRole(role)].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
 
       <MotDePasse sobre />
 
       <DoubleAuthentification sobre>
+        <Lien vers="/mes-droits" titre="Mes droits"
+              aide="Ce que je vois et fais dans l'application" />
         <Lien vers="/parametres/notifications" titre="Mes notifications"
               aide="Choisir ce que je reçois, sur ce téléphone" />
         {/* D-PP-18 — la seule liste des appareils est « Mes appareils ». */}

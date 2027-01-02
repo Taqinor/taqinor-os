@@ -1130,7 +1130,7 @@ def _inject_before(html, marker, fragment):
     return html[:idx] + fragment + html[idx:]
 
 
-def generate_dossier_remise(chantier):
+def generate_dossier_remise(chantier, sans=()):
     """N23 — Dossier de remise (handover pack).
 
     AUD307 — le PDF LIT désormais le `HandoverPack` (CH4) qui gate la remise.
@@ -1147,25 +1147,33 @@ def generate_dossier_remise(chantier):
     compte de photos — injecté en HTML déjà échappé (`_equipements_poses_fragment`)
     plutôt que via le contexte du gabarit. Un chantier SANS équipement posé
     garde un document strictement identique à avant cette tâche.
+
+    DT-53 — ``sans`` : les parties écartées (``dossier_remise.PARTIES``).
     """
-    ctx = _base_context(chantier)
-    ctx['composants'] = _composants(chantier)
-    ctx['prestations'] = _composants(chantier, services=True)
-    ctx['guidance'] = DEFAULT_OPERATING_GUIDANCE
-    pack = _handover_pack_summary(chantier)
-    if pack is not None:
-        ctx['pack_remise'] = pack
+    ctx = {**_base_context(chantier), **parties_du_dossier(chantier, sans)}
     html = get_template('document_dossier_remise.html').render(ctx)
     # CIQ632 — site pro raccordé sans batterie : phrase FIXE, sans chiffre
     # (fragment vide ailleurs : dossier résidentiel octet-identique).
     html = _inject_before(html, '<div class="footer">',
                           _arret_coupure_fragment(chantier))
-    html = _inject_before(
-        html, '<div class="footer">', _equipements_poses_fragment(chantier))
-    # AGR611 — le MÊME fragment que le PV de réception (jumeaux du geste).
-    html = _inject_before(
-        html, '<div class="footer">', _recette_pompage_fragment(chantier))
+    if 'materiel' not in sans:
+        # AGR611 — le MÊME fragment de recette que le PV de réception.
+        for fragment in (_equipements_poses_fragment(chantier), _recette_pompage_fragment(chantier)):
+            html = _inject_before(html, '<div class="footer">', fragment)
     return _html_to_pdf(html)
+
+
+def parties_du_dossier(chantier, sans=()):
+    """DT-53 — ce que la fiche du dossier montre, moins les parties écartées."""
+    pack = _handover_pack_summary(chantier) or {}
+    liste = pack if 'liste' not in sans else {}
+    return {
+        'composants': _composants(chantier) if 'garanties' not in sans else [],
+        'prestations': _composants(chantier, services=True) if 'garanties' not in sans else [],
+        'guidance': DEFAULT_OPERATING_GUIDANCE if 'conseils' not in sans else [],
+        'pack_remise': liste,
+        'monitoring_acces': pack.get('monitoring_acces') if 'monitoring' not in sans else '',
+    }
 
 
 # Types d'attestation supportés (clé → libellé + corps français).
@@ -1569,6 +1577,11 @@ def pv_signe_est_fige(chantier):
             or meta.get(EMPREINTE_KEY)) != empreinte_etat_signe(chantier):
         return False
     return bool(_octets_en_vigueur(document))
+
+
+def attestation_etablie(chantier, attestation_type):
+    """DT-53 — cette attestation a-t-elle déjà été émise et figée ?"""
+    return _document_ged(chantier, _source_attestation(attestation_type)) is not None
 
 
 def attestation_pour_client(chantier, attestation_type, regenerer=False):

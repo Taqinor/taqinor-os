@@ -240,7 +240,8 @@ sortie([AclGed.objects.filter(document_id=${g.doc.id}).count(), RegleAclMetadonn
       }
       s.reseau.length = 0
       await ouvrirDossierGed(s.p, g)
-      await bouton(s.p, `Détails de ${g.doc.nom}`).click()
+      await bouton(s.p, `Plus d'actions pour ${g.doc.nom}`).click()
+      await s.p.getByRole('menuitem', { name: 'Détails' }).click()
       await s.p.getByRole('tab', { name: /Accès/ }).first().click()
       await expect(s.p.getByText(/Gérer les droits d.accès/).first(), `${c.nomRole} : fiche document (droits d'accès)`).toBeVisible(V)
       await calme(s.p)

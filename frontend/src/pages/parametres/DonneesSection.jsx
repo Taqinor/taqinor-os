@@ -27,6 +27,7 @@ import { useConfirmDialog } from '../../ui/confirm'
 import { frErrChamps } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import useBrouillonGarde from './useBrouillonGarde'
+import useDroitsReglages from './useDroitsReglages'
 
 const frErr = (err, fallback = 'Une erreur est survenue. Réessayez.') => frErrChamps(err, fallback)
 
@@ -866,9 +867,10 @@ function RemplacementComposant() {
 
 export default function DonneesSection() {
   const navigate = useNavigate()
+  const { admin } = useDroitsReglages() // sessions d'inventaire : `IsAdminRole` au serveur
   return (
     <div className="flex flex-col gap-4">
-      <InventaireSessions />
+      {admin && <InventaireSessions />}
       <KitExplosion />
       <FichesTechniques />
 

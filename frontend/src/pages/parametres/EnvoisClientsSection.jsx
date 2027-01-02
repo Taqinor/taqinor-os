@@ -1,20 +1,19 @@
 // Onglet « Ce que vos clients reçoivent » des Paramètres (TP-47, TP-55).
 // Une ligne par message que l'application envoie D'ELLE-MÊME aux clients, avec
 // son état réel. Liste, états et liens viennent du serveur
-// (apps/parametres/envois_clients.py) : rien n'est écrit en dur ici, et un
-// message sans interrupteur le dit au lieu d'en montrer un faux.
+// (apps/parametres/envois_clients.py) : rien n'est écrit en dur ici. Seul un
+// message que le serveur sait couper (`interrupteur`) montre un interrupteur.
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { Send } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
-import { Badge, Button, Input } from '../../ui'
+import { Badge, Button, Input, Switch } from '../../ui'
 import { toast } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { majVerrouProfil } from '../../features/parametres/store/parametresSlice'
 import { CarteSection, ChargementCarte, Field, SectionTitle } from './peComponents'
-import DerniereModification from './DerniereModification'
 import EchecLecture from './EchecLecture'
 import useBrouillonGarde from './useBrouillonGarde'
 
@@ -73,7 +72,37 @@ function DelaiRappel({ jours, onEnregistre }) {
   )
 }
 
-function LigneEnvoi({ envoi, children }) {
+// TP-48 — couper ou remettre un message. Le serveur répond la page entière :
+// l'état affiché est toujours celui qu'il a enregistré.
+function InterrupteurEnvoi({ envoi, onRegle }) {
+  const peutModifier = useCanModifierParametres()
+  const [enCours, setEnCours] = useState(false)
+  const id = `pe-envoi-${envoi.cle}`
+
+  const regler = async actif => {
+    setEnCours(true)
+    try {
+      const r = await parametresApi.reglerEnvoiClient(envoi.cle, actif)
+      onRegle(r.data)
+      toast.success(actif ? 'Message remis en marche.' : 'Message coupé.')
+    } catch (e) {
+      // S-16 — sans réponse, la coupure est déjà annoncée par le message commun.
+      if (e?.response) toast.error(frenchError(e, 'Enregistrement impossible.'))
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2 py-1">
+      <Switch id={id} checked={envoi.actif} onCheckedChange={regler} disabled={!peutModifier || enCours}
+              aria-label={`Envoyer : ${envoi.titre}`} />
+      <label htmlFor={id} className="text-sm text-foreground">Envoyer ce message</label>
+    </div>
+  )
+}
+
+function LigneEnvoi({ envoi, children, onRegle }) {
   const etat = ETATS[envoi.etat]
   return (
     <li data-testid={`envoi-${envoi.cle}`} className="flex flex-col gap-1 border-t border-border py-3">
@@ -84,10 +113,13 @@ function LigneEnvoi({ envoi, children }) {
       <p className="text-sm text-foreground">{envoi.quand}</p>
       <p className="text-xs text-muted-foreground">À : {envoi.destinataire}. Par : {envoi.canal}.</p>
       {envoi.raison && <p className="text-xs text-foreground">{envoi.raison}</p>}
-      <p className="text-xs text-muted-foreground">
-        {envoi.reglage.texte}{' '}
-        {envoi.reglage.lien && <Link to={envoi.reglage.lien} className={LIEN}>Ouvrir le réglage</Link>}
-      </p>
+      {envoi.interrupteur && <InterrupteurEnvoi envoi={envoi} onRegle={onRegle} />}
+      {(envoi.reglage.texte || envoi.reglage.lien) && (
+        <p className="text-xs text-muted-foreground">
+          {envoi.reglage.texte}{' '}
+          {envoi.reglage.lien && <Link to={envoi.reglage.lien} className={LIEN}>Ouvrir le réglage</Link>}
+        </p>
+      )}
       <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
         <span>Texte :</span>
         {envoi.textes.map(texte => (texte.lien
@@ -123,14 +155,13 @@ export default function EnvoisClientsSection() {
           {branche ? 'Envoi d’e-mails branché' : 'Envoi d’e-mails non branché'}
         </Badge>
       </div>
-      <DerniereModification onglet="envois" />
       <p className="mb-3 text-sm text-muted-foreground">
         L’application peut envoyer ces {envois.length} messages d’elle-même.
         En marche aujourd’hui : {enMarche}.
       </p>
       <ul className="m-0 list-none p-0">
         {envois.map(envoi => (
-          <LigneEnvoi key={envoi.cle} envoi={envoi}>
+          <LigneEnvoi key={envoi.cle} envoi={envoi} onRegle={setDonnees}>
             {envoi.cle === 'facture_avant_echeance'
               && <DelaiRappel key={jours} jours={jours} onEnregistre={charger} />}
           </LigneEnvoi>
@@ -140,6 +171,7 @@ export default function EnvoisClientsSection() {
         Ce que quelqu’un envoie en cliquant n’est pas dans cette liste : un devis par
         e-mail, un reçu, une réponse à une demande de dépannage, une invitation à l’espace client.
         Un message WhatsApp préparé pour votre équipe ne part que si quelqu’un l’envoie.
+        L’accusé d’une demande venue d’une publicité, lui, part tout seul par WhatsApp une fois branché.
       </p>
     </CarteSection>
   )

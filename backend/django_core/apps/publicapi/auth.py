@@ -92,8 +92,8 @@ class ApiKeyAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed('Clé API invalide.')
         if not api_key.enabled:
             raise exceptions.AuthenticationFailed('Clé API désactivée.')
-        # TR-07 — le compte qui a créé la clé est désactivé : elle est coupée.
-        if api_key.auteur_desactive:
+        # TR-07 — auteur désactivé ou société suspendue : la clé est coupée.
+        if api_key.coupee:
             raise exceptions.AuthenticationFailed('Clé API désactivée.')
         # NTAPI23 — la grace period de rotation est TERMINÉE : une clé
         # au-delà de `expire_le` est rejetée comme n'importe quelle clé
@@ -161,7 +161,7 @@ class OAuthBearerAuthentication(authentication.BaseAuthentication):
                 'Client OAuth inconnu ou désactivé.')
         api_key = oauth_client.api_key
         if (api_key is None or not api_key.enabled or api_key.est_expiree
-                or api_key.auteur_desactive):
+                or api_key.coupee):
             raise exceptions.AuthenticationFailed('Client OAuth désactivé.')
         # Défense en profondeur : un jeton dont la société ne correspond plus à
         # celle du client (société déplacée/recréée) n'ouvre RIEN.
@@ -200,7 +200,7 @@ class QueryTokenAuthentication(authentication.BaseAuthentication):
                 'company', 'created_by').get(key_hash=hash_key(raw_key))
         except ApiKey.DoesNotExist:
             raise exceptions.AuthenticationFailed('Jeton invalide.')
-        if not api_key.enabled or api_key.auteur_desactive:
+        if not api_key.enabled or api_key.coupee:
             raise exceptions.AuthenticationFailed('Jeton désactivé.')
         if api_key.est_expiree:
             raise exceptions.AuthenticationFailed('Jeton expiré.')

@@ -115,6 +115,53 @@ describe('XGED1 PublicSignaturePage (mono-signataire)', () => {
   })
 })
 
+describe('SEM-11 — un lien qui ne sert plus dit pourquoi, et ne remercie que pour une vraie signature', () => {
+  const fin = (code, detail) => ({ response: { status: 410, data: { detail, code } } })
+  const NOUVEAU = "Demandez un nouveau lien à la personne qui vous l'a envoyé."
+  const ouvrir = (err, mode = 'signature') => {
+    gedApi.getSignaturePublique.mockRejectedValue(err)
+    gedApi.getSignatairePublique.mockRejectedValue(err)
+    renderAt(`/ged/${mode}/tok-fin`, <PublicSignaturePage mode={mode} />)
+  }
+
+  it.each(['signature', 'signataire'])('déjà signé (%s) : merci, sans rien demander', async (mode) => {
+    ouvrir(fin('signe', 'Vous avez déjà signé ce document.'), mode)
+    expect(await screen.findByText('Merci ! Votre signature a bien été enregistrée.')).toBeInTheDocument()
+    expect(screen.queryByText(NOUVEAU)).toBeNull()
+  })
+
+  it('déjà refusé : la décision, pas un merci de signature', async () => {
+    ouvrir(fin('refuse', 'Vous avez déjà refusé de signer ce document.'))
+    expect(await screen.findByText(/Vous avez refusé de signer ce document/)).toBeInTheDocument()
+    expect(screen.queryByText(/signature a bien été/)).toBeNull()
+  })
+
+  it.each([
+    ['annule', 'Cette demande de signature a été annulée.', 'signature'],
+    ['expire', 'Ce lien de signature a expiré.', 'signature'],
+    ['expire', 'Ce lien de signature a expiré.', 'signataire'],
+    ['close', 'Cette demande de signature est close.', 'signataire'],
+    [undefined, 'Une raison que la page ne connaît pas.', 'signature'],
+  ])('%s : « %s » (%s), et comment avoir un nouveau lien', async (code, phrase, mode) => {
+    ouvrir(fin(code, phrase), mode)
+    expect(await screen.findByRole('alert')).toHaveTextContent(phrase)
+    expect(screen.getByText(NOUVEAU)).toBeInTheDocument()
+    expect(screen.queryByText(/Merci/)).toBeNull()
+    expect(screen.queryByText(/Consultez le document/)).toBeNull()
+  })
+
+  it('annulé pendant que la page est ouverte : ni merci, ni nom, ni titre', async () => {
+    gedApi.getSignaturePublique.mockResolvedValue({ data: {
+      document_nom: 'NDA.pdf', document_id: 7, signataire_nom: 'Amine', statut: 'en_attente', champs: [] } })
+    gedApi.signerPublique.mockRejectedValue(fin('annule', 'Cette demande de signature a été annulée.'))
+    renderAt('/ged/signature/tok-vif', <PublicSignaturePage mode="signature" />)
+    await userEvent.click(await screen.findByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Signer le document' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cette demande de signature a été annulée.')
+    expect(screen.queryByText(/Merci|Amine|NDA\.pdf/)).toBeNull()
+  })
+})
+
 describe('XGED2 PublicSignaturePage (signataire d’un circuit)', () => {
   it('consulte via le jeton du destinataire', async () => {
     gedApi.getSignatairePublique.mockResolvedValue({

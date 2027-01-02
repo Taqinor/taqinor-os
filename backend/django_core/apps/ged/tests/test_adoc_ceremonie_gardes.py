@@ -71,6 +71,23 @@ class CeremonieGardesTests(CeremonieGardesBase):
         self.assertEqual(b.hash_contenu, '')
         demande.refresh_from_db()
         self.assertEqual(demande.statut, SIGNATURE_REFUSE)
+        # SEM-11 — B n'a rien signé : « close » ; A, lui, a refusé.
+        codes = [self.anon.get(f'/api/django/ged/signataire/{s.token}/').data['code'] for s in (b, a)]
+        self.assertEqual(codes, ['close', 'refuse'])
+
+    def test_sem11_un_destinataire_d_un_circuit_annule_ou_echu(self):
+        from django.utils import timezone
+
+        from apps.ged.models import SIGNATAIRE_SIGNE, SIGNATURE_ANNULE, SIGNATURE_EN_ATTENTE
+        demande = self._circuit_parallele()
+        a, b = (demande.signataires.get(nom=nom) for nom in 'AB')
+        type(a).objects.filter(pk=a.pk).update(statut=SIGNATAIRE_SIGNE)
+        hier = timezone.now() - timezone.timedelta(days=1)
+        for statut, attendus in ((SIGNATURE_EN_ATTENTE, ['signe', 'expire']), (SIGNATURE_ANNULE, ['annule', 'annule'])):
+            type(demande).objects.filter(pk=demande.pk).update(statut=statut, expires_at=hier)
+            fins = [self.anon.get(f'/api/django/ged/signataire/{s.token}/') for s in (a, b)]
+            self.assertEqual([r.status_code for r in fins], [410, 410])
+            self.assertEqual([r.data['code'] for r in fins], attendus)
 
     def test_copie_ne_signe_pas_403(self):
         demande = self._circuit_parallele()

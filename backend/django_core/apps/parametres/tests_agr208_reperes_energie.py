@@ -207,4 +207,4 @@ class ApiReperesTests(TestCase):
                 {'reperes_energie_agricole': faute}, format='json')
             # ENF11 — champ JSON libre au schéma : règle métier, 409.
             self.assertEqual(resp.status_code, 409, faute)
-            self.assertIn('reperes_energie_agricole', resp.data['detail'])
+            self.assertIn('reperes_energie_agricole', resp.data)

@@ -8,6 +8,22 @@ from django.utils import timezone
 DUREE_LIEN_JOURS = 30
 
 
+def source_du_partage(pk):
+    """DT-51 — ce que le journal d'accès note quand ce lien est ouvert."""
+    return f'ged.partage:{pk}'
+
+
 def fin_de_lien(expires_at=None):
     """Date de fin d'un lien neuf : celle demandée, sinon dans 30 jours."""
     return expires_at or timezone.now() + timedelta(days=DUREE_LIEN_JOURS)
+
+
+def nom_libre(nom, pris):
+    """Le nom d'une entrée de ZIP, numéroté si ``pris`` l'a déjà ; il y entre."""
+    libre, i = nom, 1
+    while libre in pris:
+        racine, _, ext = nom.rpartition('.')
+        libre = f'{racine or nom}-{i}.{ext}' if ext else f'{nom}-{i}'
+        i += 1
+    pris.add(libre)
+    return libre

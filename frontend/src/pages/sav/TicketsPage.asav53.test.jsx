@@ -48,7 +48,7 @@ describe('TicketDetail — ASAV53 garde de stock côté serveur', () => {
     const user = userEvent.setup()
     rendre()
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Produit de la pièce' })).toBeInTheDocument())
-    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('checkbox', { name: 'Décrémenter le stock' }))
 
     await user.click(screen.getByRole('combobox', { name: 'Produit de la pièce' }))
     await user.click(await screen.findByText(/★ Ventilateur/))
@@ -56,7 +56,7 @@ describe('TicketDetail — ASAV53 garde de stock côté serveur', () => {
     await waitFor(() => expect(serveur.pieces).toHaveLength(1))
     expect(serveur.stock[900]).toBe(4)
 
-    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('checkbox', { name: 'Décrémenter le stock' }))
     await user.click(screen.getByRole('combobox', { name: 'Produit de la pièce' }))
     await user.click(await screen.findByText('Autre (AUT)'))
     await user.click(screen.getByRole('button', { name: /Ajouter la pièce/ }))

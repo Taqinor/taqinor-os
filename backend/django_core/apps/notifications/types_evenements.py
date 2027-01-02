@@ -501,6 +501,11 @@ class EventType(models.TextChoices):
     # NT-01 — un ticket SAV change de main : la personne à qui on le confie
     # est prévenue (``sav_ticket_opened`` ne parle que de la création).
     SAV_TICKET_ASSIGNE = ('sav_ticket_assigne', 'Ticket SAV confié')
+    # NT-46 — couper le récapitulatif ne coupe pas ces deux-là, qui
+    # empruntaient sa clé : ce qui attend un geste d'administration, et le
+    # compte rendu d'un changement de paramètres.
+    ADMIN_ALERTE = ('admin_alerte', 'Administration : à traiter')
+    REGLAGES_INFO = ('reglages_info', 'Paramètres : changement ou contrôle')
     # PT-18 — le client demande un nouveau lien de suivi : fait du CHANTIER,
     # dit à qui en répond (NT-07 le juge sur le droit chantier, pas vente).
     CHANTIER_LIEN_DEMANDE = (

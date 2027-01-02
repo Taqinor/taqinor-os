@@ -57,6 +57,18 @@ def default_statuses(domaine):
     raise KeyError(domaine)
 
 
+_NOMS_DOMAINES = {CHANTIER: 'chantier', SAV: 'SAV',
+                  BON_COMMANDE: 'bon de commande'}
+
+
+def nom_du_statut(domaine, cle):
+    """« Statut de chantier « Planifié » » : ce que l'écran des statuts montre."""
+    if domaine not in _NOMS_DOMAINES:
+        return f'Statut « {cle} »'
+    noms = {c: libelle for c, libelle, _ in default_statuses(domaine)}
+    return f'Statut de {_NOMS_DOMAINES[domaine]} « {noms.get(cle, cle)} »'
+
+
 def default_keys(domaine):
     """Ensemble des clés canoniques valides d'un domaine (pour validation)."""
     return {cle for cle, _, _ in default_statuses(domaine)}

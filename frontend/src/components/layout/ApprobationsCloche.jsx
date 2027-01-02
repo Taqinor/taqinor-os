@@ -5,7 +5,7 @@ import { Inbox } from 'lucide-react'
 import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
 import { formatMAD } from '../../lib/format'
-import { toastError, toastSuccess } from '../../lib/toast'
+import { toastErreurNonAffichee, toastSuccess } from '../../lib/toast'
 import SaisieCloche from './SaisieCloche'
 
 export default function ApprobationsCloche({ total, onDecidee, onOuvrir }) {
@@ -24,7 +24,7 @@ export default function ApprobationsCloche({ total, onDecidee, onOuvrir }) {
       onDecidee()
     })
   const approuver = (a) => decider(a, 'approuver').catch((err) => {
-    toastError(err?.response?.data?.detail || 'La décision n’a pas été enregistrée. Réessayez.')
+    toastErreurNonAffichee(err, 'La décision n’a pas été enregistrée. Réessayez.')
   })
 
   return (

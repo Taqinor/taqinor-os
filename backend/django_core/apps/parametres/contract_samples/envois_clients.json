@@ -23,7 +23,9 @@
             "lien": "/parametres?onglet=email"
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": false,
+        "actif": true
       },
       {
         "cle": "facture_impayee",
@@ -43,7 +45,9 @@
             "lien": "/parametres?onglet=messages"
           }
         ],
-        "note": "Un niveau « WhatsApp », « courrier » ou « appel » donne une tâche à votre équipe : rien ne part au client tout seul."
+        "note": "Un niveau « WhatsApp », « courrier » ou « appel » donne une tâche à votre équipe : rien ne part au client tout seul.",
+        "interrupteur": true,
+        "actif": true
       },
       {
         "cle": "releve_mensuel",
@@ -63,7 +67,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": true,
+        "actif": true
       },
       {
         "cle": "rappel_rendez_vous",
@@ -74,7 +80,7 @@
         "etat": "en_marche",
         "raison": "",
         "reglage": {
-          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "texte": "",
           "lien": ""
         },
         "textes": [
@@ -87,7 +93,9 @@
             "lien": "/parametres?onglet=messages"
           }
         ],
-        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie."
+        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie.",
+        "interrupteur": true,
+        "actif": true
       },
       {
         "cle": "devis_accepte",
@@ -98,7 +106,7 @@
         "etat": "en_marche",
         "raison": "",
         "reglage": {
-          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "texte": "",
           "lien": ""
         },
         "textes": [
@@ -107,7 +115,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": true,
+        "actif": true
       },
       {
         "cle": "code_signature_devis",
@@ -127,7 +137,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": false,
+        "actif": true
       },
       {
         "cle": "code_lecture_devis",
@@ -147,7 +159,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": false,
+        "actif": true
       },
       {
         "cle": "lien_mot_de_passe",
@@ -158,7 +172,7 @@
         "etat": "en_marche",
         "raison": "",
         "reglage": {
-          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "texte": "Part seulement quand le client le demande.",
           "lien": ""
         },
         "textes": [
@@ -167,7 +181,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": false,
+        "actif": true
       },
       {
         "cle": "livraison",
@@ -178,7 +194,7 @@
         "etat": "en_marche",
         "raison": "",
         "reglage": {
-          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "texte": "",
           "lien": ""
         },
         "textes": [
@@ -191,7 +207,9 @@
             "lien": "/parametres?onglet=messages"
           }
         ],
-        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie."
+        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie.",
+        "interrupteur": true,
+        "actif": true
       },
       {
         "cle": "suivi_sav",
@@ -215,7 +233,9 @@
             "lien": "/parametres?onglet=messages"
           }
         ],
-        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie."
+        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie.",
+        "interrupteur": false,
+        "actif": true
       },
       {
         "cle": "etape_chantier",
@@ -226,7 +246,7 @@
         "etat": "en_marche",
         "raison": "",
         "reglage": {
-          "texte": "Seul le client peut le couper, dans son espace en ligne.",
+          "texte": "Chaque client peut aussi le couper, dans son espace en ligne.",
           "lien": ""
         },
         "textes": [
@@ -235,7 +255,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": true,
+        "actif": true
       },
       {
         "cle": "document_a_signer",
@@ -255,7 +277,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": true,
+        "actif": true
       },
       {
         "cle": "code_document",
@@ -275,7 +299,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": false,
+        "actif": true
       },
       {
         "cle": "accuse_whatsapp",
@@ -295,7 +321,9 @@
             "lien": ""
           }
         ],
-        "note": ""
+        "note": "",
+        "interrupteur": true,
+        "actif": true
       }
     ]
   }

@@ -6,7 +6,7 @@ import axios from 'axios'
 import { originFrom } from './origin'
 // L53 (toast d'erreur global) + L57 (session expirée). Ces modules sont
 // volontairement sans React : ils émettent un toast / un événement window.
-import { errorMessageFrom, toastError } from '../lib/toast'
+import { errorMessageFrom, toastError as leverErreur } from '../lib/toast'
 import { apiErrorMessageServi } from '../lib/apiError'
 import {
   estEcritureExpiree, finDeCoupure, MESSAGE_DELAI_DEPASSE, MESSAGE_ECRITURE_EXPIREE, premiereErreurDeLaCoupure,
@@ -14,7 +14,9 @@ import {
 // NTADM26 — entité active (filtre d'affichage, module pur sans React ici).
 import { lireEntiteActive } from '../lib/entiteActive'
 import { emitSessionExpired, sessionEstActive } from '../providers/session-bridge'
-import { noterEcritureRefusee } from '../providers/session-bridge'
+import {
+  emitDroitRefuse, noterEcritureRefusee, signalerArret,
+} from '../providers/session-bridge'
 // VX161 — refresh 401 partagé avec iaApi.js (une seule promesse en vol,
 // jamais un POST /token/refresh/ par requête en échec).
 import {
@@ -42,6 +44,9 @@ const REQUEST_TIMEOUT_MS = 20000
 // J3 — UN seul toast d'expiration à la fois : avec cet id fixe, sonner remplace le toast déjà
 // affiché au lieu d'en empiler un par requête expirée (4 vus au relevé du téléphone, 22/11).
 const ID_TOAST_EXPIRATION = 'connexion-expiree'
+// C12 — même id pour le même message : une panne qui fait échouer trente lectures montre UN avis,
+// pas trente identiques empilés.
+const toastError = (message, options) => leverErreur(message, { id: message, ...options })
 
 const api = axios.create({
   baseURL: ORIGIN,
@@ -101,6 +106,9 @@ api.interceptors.request.use((config) => {
 })
 
 // ── Reponse : refresh silencieux sur 401 ──────────────────────
+// Un écran qui lit dix listes sans le droit ne dit le même refus qu'une fois.
+const direLeRefusUneFois = (refus) => toastError(refus, { id: `refus:${refus}` })
+
 api.interceptors.response.use(
   (response) => {
     noterDansTampon(response.config, response)
@@ -152,6 +160,8 @@ api.interceptors.response.use(
             },
           })
         }
+        // Société suspendue ou compte fermé : se reconnecter n'y changerait rien.
+        if (signalerArret(errRefresh)) return Promise.reject(error)
         // Sinon : un vrai refus, la session est réellement expirée.
       }
       if (!sessionAvantRefresh && sessionEstActive()) {
@@ -167,8 +177,16 @@ api.interceptors.response.use(
       // s'ouvrir par-dessus une vitrine (son overlay bloque tous les clics).
       noterEcritureRefusee(originalRequest.method)
       emitSessionExpired()
+      // Les écrans qui montrent le détail servi disent quoi faire, pas « Informations d'authentification… ».
+      if (error.response.data?.error?.code === 'not_authenticated') {
+        error.response.data.detail = "Vous n'êtes plus connecté. Reconnectez-vous, puis recommencez."
+      }
       return Promise.reject(error)
     }
+
+    if (signalerArret(error)) return Promise.reject(error)
+
+    if (error.response?.status === 403 && error.response.data?.error?.code === 'permission_denied') emitDroitRefuse()
 
     // Passe-outre du directeur (règle fondateur du 03/12/2026) — un gel par
     // statut que le serveur a marqué `passe_outre: "directeur"` (il ne le fait
@@ -248,7 +266,8 @@ api.interceptors.response.use(
         if ((typeof Blob !== 'undefined' && corps instanceof Blob) || corps?.erreurs) {
           return apiErrorMessageServi(error).then((m) => { toastError(m); return Promise.reject(error) })
         }
-        toastError(errorMessageFrom(error))
+        if (status !== 403) toastError(errorMessageFrom(error))
+        else direLeRefusUneFois(errorMessageFrom(error))
       }
     }
     return Promise.reject(error)

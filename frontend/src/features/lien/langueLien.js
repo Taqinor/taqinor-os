@@ -1,0 +1,16 @@
+import { createContext, useContext } from 'react'
+
+/* PT-41, PT-42 (D-PP-28) — l'arabe des pages par lien, et d'elles seules.
+   Tant que les phrases d'`arabe.js` n'ont pas été relues par une personne arabophone,
+   ARABE_RELU reste faux : aucun client ne voit l'arabe ni le bouton. La personne qui relit
+   ouvre n'importe quel lien en ajoutant « ?langue=ar » à la fin de l'adresse. */
+export const ARABE_RELU = false
+
+const francais = (phrase) => phrase
+export const LangueContexte = createContext(francais)
+
+/** `t('phrase française')` : la phrase dans la langue de la page, le français par défaut. */
+export const useT = () => useContext(LangueContexte)
+
+/** Un lien interne garde la langue lue dans l'adresse. */
+export const avecLangue = (chemin, t) => (t === francais ? chemin : `${chemin}?langue=ar`)

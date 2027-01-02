@@ -16,13 +16,15 @@ import automationApi from '../../api/automationApi'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { formatDateTime } from '../../lib/format'
 import {
-  Card, CardContent, Input, Textarea, Button, IconButton, Badge, Spinner,
+  Card, CardContent, Input, Button, IconButton, Badge, Spinner,
   EmptyState, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { SectionTitle, CarteSection } from './peComponents'
+import ConfigAutomatisation from './ConfigAutomatisation'
+import { conditionEnMots } from './reglesAutomatisation'
 import { BoutonSupprimerLigne } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
 import { toastErreurNonAffichee } from '../../lib/toast'
@@ -267,7 +269,7 @@ export default function AutomatisationsSection() {
     const trigCfg = safeParse(aiDraft.trigger_config)
     const actCfg = safeParse(aiDraft.action_config)
     if (trigCfg === null || actCfg === null) {
-      setAiDraftError('Configuration JSON invalide (déclencheur ou action).')
+      setAiDraftError('Le réglage avancé est mal écrit (déclencheur ou action).')
       return
     }
     setAiDraftBusy(true); setAiDraftError(null); setAiDraftResult(null)
@@ -300,7 +302,7 @@ export default function AutomatisationsSection() {
     const trigCfg = safeParse(draft.trigger_config)
     const actCfg = safeParse(draft.action_config)
     if (trigCfg === null || actCfg === null) {
-      toast.error('Configuration JSON invalide (déclencheur ou action).')
+      toast.error('Le réglage avancé est mal écrit (déclencheur ou action).')
       return
     }
     try {
@@ -365,10 +367,7 @@ export default function AutomatisationsSection() {
             votre activité (étape d'un lead, devis accepté, statut de chantier,
             facture en retard, stock sous le seuil…). Chaque règle est
             activable/désactivable et chaque exécution est journalisée. Sans
-            règle activée, rien ne change. Les configurations avancées
-            (déclencheur / action) acceptent un objet JSON optionnel, par ex.
-            {' '}<code>{'{"stage": "SIGNED"}'}</code> ou{' '}
-            <code>{'{"field": "priorite", "value": "haute"}'}</code>.
+            règle activée, rien ne change.
           </p>
           {!admin && reglages && <PhraseLectureSeule />}
 
@@ -383,6 +382,7 @@ export default function AutomatisationsSection() {
                   <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
                     r.enabled ? '' : 'opacity-50'].join(' ')}>{r.nom}</span>
                   <Badge tone="info">{triggerLabel(r.trigger_type)}</Badge>
+                  {conditionEnMots(r) && <Badge tone="info">{conditionEnMots(r)}</Badge>}
                   <span className="text-muted-foreground text-xs">→</span>
                   <Badge tone="primary">{actionLabel(r.action_type)}</Badge>
                   {r.requires_approval && (
@@ -434,7 +434,7 @@ export default function AutomatisationsSection() {
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     <div className="min-w-[180px] flex-1">
                       <Select value={aiDraft.trigger_type}
-                        onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v }))}>
+                        onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {TRIGGERS_PROPOSES.map((t) => (
@@ -445,7 +445,7 @@ export default function AutomatisationsSection() {
                     </div>
                     <div className="min-w-[180px] flex-1">
                       <Select value={aiDraft.action_type}
-                        onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v }))}>
+                        onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {ACTIONS.map((a) => (
@@ -456,14 +456,12 @@ export default function AutomatisationsSection() {
                     </div>
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
-                      placeholder='Config déclencheur (JSON, optionnel)'
-                      value={aiDraft.trigger_config}
-                      onChange={(e) => setAiDraft((d) => ({ ...d, trigger_config: e.target.value }))} />
-                    <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
-                      placeholder='Config action (JSON, optionnel)'
-                      value={aiDraft.action_config}
-                      onChange={(e) => setAiDraft((d) => ({ ...d, action_config: e.target.value }))} />
+                    <ConfigAutomatisation type={aiDraft.trigger_type} placeholder='Config déclencheur (JSON, optionnel)'
+                      texte={aiDraft.trigger_config}
+                      onChange={(v) => setAiDraft((d) => ({ ...d, trigger_config: v }))} />
+                    <ConfigAutomatisation type={aiDraft.action_type} placeholder='Config action (JSON, optionnel)'
+                      texte={aiDraft.action_config}
+                      onChange={(v) => setAiDraft((d) => ({ ...d, action_config: v }))} />
                   </div>
                   {aiDraftError && (
                     <p className="mt-1.5 text-xs text-destructive">{aiDraftError}</p>
@@ -526,7 +524,7 @@ export default function AutomatisationsSection() {
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 <div className="min-w-[180px] flex-1">
                   <Select value={draft.trigger_type}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v }))}>
+                    onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {TRIGGERS_PROPOSES.map((t) => (
@@ -537,7 +535,7 @@ export default function AutomatisationsSection() {
                 </div>
                 <div className="min-w-[180px] flex-1">
                   <Select value={draft.action_type}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v }))}>
+                    onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {ACTIONS.map((a) => (
@@ -548,17 +546,17 @@ export default function AutomatisationsSection() {
                 </div>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <Textarea className="min-w-[160px] flex-1 font-mono text-xs" rows={2}
+                <ConfigAutomatisation type={draft.trigger_type}
                   placeholder='Config déclencheur (JSON, ex. {"stage": "SIGNED"})'
-                  value={draft.trigger_config}
-                  onChange={(e) => setDraft((d) => ({ ...d, trigger_config: e.target.value }))} />
+                  texte={draft.trigger_config}
+                  onChange={(v) => setDraft((d) => ({ ...d, trigger_config: v }))} />
                 <div className="min-w-[160px] flex-1">
-                  <Textarea className="w-full font-mono text-xs" rows={2}
+                  <ConfigAutomatisation type={draft.action_type}
                     placeholder='Config action (JSON, ex. {"body": "..."} )'
-                    aria-invalid={erreursAjout.action_config ? true : undefined}
-                    value={draft.action_config}
-                    onChange={(e) => {
-                      setDraft((d) => ({ ...d, action_config: e.target.value }))
+                    invalide={!!erreursAjout.action_config}
+                    texte={draft.action_config}
+                    onChange={(v) => {
+                      setDraft((d) => ({ ...d, action_config: v }))
                       clearField('action_config')
                     }} />
                   {erreursAjout.action_config && (

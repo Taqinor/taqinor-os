@@ -34,7 +34,10 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
             <li key={t.event_type} id={`np-row-${t.event_type}`}
                 className={`flex flex-wrap items-center justify-between gap-x-4 border-b border-border py-1 last:border-0 ${
                   vise === t.event_type ? 'rounded-md outline outline-2 outline-primary' : ''}`}>
-              <span className="min-w-0 flex-1 basis-48">{t.event_label}</span>
+              <span className="min-w-0 flex-1 basis-48">
+                {t.event_label}
+                {t.du_role && <span className="block text-sm text-muted-foreground">Réglé pour votre rôle</span>}
+              </span>
               <span className="flex flex-wrap items-center gap-4 text-sm">
                 {!t.in_app && (
                   <button type="button" className="focus-ring min-h-11 rounded-md underline"

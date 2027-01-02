@@ -17,7 +17,8 @@ from core.conflit_etat import ConflitEtat
 from core.parseurs import sans_nul
 from core.pdf import render_pdf
 
-from .liens import fin_de_lien
+from .demandes_pieces import matcher_depot_demandes
+from .liens import fin_de_lien, nom_libre
 from .models import (
     LIFECYCLE_OBSOLETE, Cabinet, DepotPublic, Document, DocumentVersion, Folder, RoutageDocumentaire,
 )
@@ -3276,10 +3277,10 @@ def resolve_signature_publique(token):
                .first())
     if demande is None or demande.signataires.exists():
         return SIGNATURE_PUBLIQUE_INTROUVABLE, None
+    if demande.statut not in (SIGNATURE_EN_ATTENTE, SIGNATURE_ANNULE):
+        return SIGNATURE_PUBLIQUE_DEJA_TRAITEE, demande
     if demande.statut == SIGNATURE_ANNULE or demande.is_expired:
         return SIGNATURE_PUBLIQUE_EXPIREE, demande
-    if demande.statut != SIGNATURE_EN_ATTENTE:
-        return SIGNATURE_PUBLIQUE_DEJA_TRAITEE, demande
     return SIGNATURE_PUBLIQUE_OK, demande
 
 
@@ -5120,43 +5121,6 @@ def apres_depot(document, user=None):
         logger.warning('%s : échec ignoré (dégradé)', 'apres_depot', exc_info=True)
 
 
-def matcher_depot_demandes(document):
-    """XGED8 — Solde automatiquement une `DemandeDocument` en attente sur le
-    même dossier quand un document y est déposé (matching best-effort par
-    dossier ; le premier « en_attente » du dossier est soldé — un
-    rapprochement plus fin par libellé reste possible côté appelant)."""
-    from .models import DEMANDE_DOC_EN_ATTENTE, DEMANDE_DOC_SOLDEE, DemandeDocument
-    en_attente = list(
-        DemandeDocument.objects
-        .filter(company=document.company, folder=document.folder,
-                statut=DEMANDE_DOC_EN_ATTENTE)
-        .select_related('exigence')
-        .order_by('created_at', 'id'))
-    # ADOC12/ADOC177 — le dépôt ne solde que la demande de SA PROPRE pièce :
-    # tous les mots du libellé (ou de son exigence) sont des mots entiers du
-    # nom, sans accents ni casse. Jamais de sous-chaîne ni de repli. ADOC188 :
-    # mots découpés sur TOUT non-alphanumérique (« CIN.pdf » → cin, pdf).
-    from django.utils.text import slugify
-
-    def mots(texte):
-        return set(re.split(r'[^a-z0-9]+', slugify(re.sub(r'[\W_]+', ' ', texte or '')))) - {''}
-    mots_nom = mots(document.nom)
-    demande = None
-    for candidate in en_attente:
-        libelles = [candidate.libelle or '']
-        if candidate.exigence_id:
-            libelles.append(candidate.exigence.libelle or '')
-        if any(mots(lib) and mots(lib) <= mots_nom for lib in libelles):
-            demande = candidate
-            break
-    if demande is None:
-        return None
-    demande.statut = DEMANDE_DOC_SOLDEE
-    demande.document = document
-    demande.save(update_fields=['statut', 'document', 'updated_at'])
-    return demande
-
-
 def creer_demande_document(*, folder, company, libelle, created_by=None,
                            exigence=None, utilisateur=None,
                            destinataire_nom='', destinataire_email='',
@@ -5711,14 +5675,7 @@ def zipper_documents(documents):
             if err:
                 erreurs.append({'document': document.pk, 'erreur': err})
                 continue
-            name = version.filename or f'{document.nom}'
-            base_name = name
-            i = 1
-            while name in used_names:
-                stem, _, ext = base_name.rpartition('.')
-                name = f'{stem or base_name}-{i}.{ext}' if ext else f'{base_name}-{i}'
-                i += 1
-            used_names.add(name)
+            name = nom_libre(version.filename or f'{document.nom}', used_names)
             zf.writestr(name, data)
     return buf.getvalue(), erreurs
 

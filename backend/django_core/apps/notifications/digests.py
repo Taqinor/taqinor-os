@@ -32,6 +32,10 @@ from .services import notify
 logger = logging.getLogger(__name__)
 
 
+#: NT-48 — au-delà, une messagerie de téléphone coupe l'objet.
+OBJET_EMAIL_MAX = 50
+
+
 def _companies():
     """Toutes les sociétés actives (best-effort). Liste vide si erreur."""
     try:
@@ -150,31 +154,43 @@ def build_summary(company):
 
 
 def _resume_personnel(user, company, summary, periode, quotidien):
-    """Corps du récapitulatif de ``user`` et les lignes masquées qu'il annonce
-    (D-PP-7 : le quotidien du Directeur reprend ce qui n'a pas sonné)."""
-    from .resume_directeur import en_attente, lignes_du_resume
+    """Suite de l'objet, corps et phrase du récapitulatif de ``user``, puis
+    les lignes masquées qu'il annonce (D-PP-7 : le quotidien du Directeur
+    reprend ce qui n'a pas sonné). Corps vide : rien ne part. NT-48 — le
+    quotidien ne part que s'il y a du nouveau non lu."""
+    from .resume_directeur import en_attente, lignes_du_resume, nouvelles
     lignes = [(label, compte) for label, compte in summary
               if a_le_droit(user, _DROIT_SECTION[label])]
     attente = en_attente(user, company)
     pks = list(attente.values_list('pk', flat=True)) if quotidien else []
-    if not lignes and not pks:
-        return '', '', []
+    faire, lire = nouvelles(user, company) if quotidien else (0, 0)
+    lire += len(pks)
+    if not (faire or lire if quotidien else lignes):
+        return '', '', '', []
+    suite = ', '.join(f'{nombre} {mot}' for nombre, mot in (
+        (faire, 'à faire'), (lire, 'à lire')) if nombre)
     corps = format_body(lignes, periode)
+    if suite:
+        corps = f'Nouveau depuis votre dernier récapitulatif : {suite}.\n\n{corps}'
     if pks:
         corps += '\n\nDepuis le dernier récapitulatif :\n' + '\n'.join(
             lignes_du_resume(attente.filter(pk__in=pks)))
     phrase = ', '.join(f'{label.lower()} : {compte}'
                        for label, compte in lignes if compte)
-    return corps, phrase[:1].upper() + phrase[1:] or 'Rien en attente.', pks
+    phrase = phrase[:1].upper() + phrase[1:] or 'Rien en attente.'
+    return suite, corps, phrase, pks
 
 
 def _envoyer(user, company, title, summary, periode, quotidien):
     """Émet le récapitulatif de ``user`` ; rend 1 s'il est parti. Celui du
     Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
     from .resume_directeur import a_un_resume, ranger
-    body, phrase, pks = _resume_personnel(user, company, summary, periode, quotidien)
+    suite, body, phrase, pks = _resume_personnel(
+        user, company, summary, periode, quotidien)
     if not body or notify(
-            user, EventType.DIGEST, title, body=body, link='/',
+            user, EventType.DIGEST,
+            (f'{title} : {suite}' if suite else title)[:OBJET_EMAIL_MAX],
+            body=body, link='/notifications',
             company=company,
             objet=f'{title} du {localdate():%d/%m}', phrase=phrase,
             respect_quiet_hours=not a_un_resume(user)) is None:

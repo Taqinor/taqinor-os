@@ -96,12 +96,15 @@ class EtatDuLienView(_VuePublique):
             'etat': serializers.ChoiceField(choices=[
                 liens.VALIDE, liens.EXPIRE, liens.UTILISE, liens.INCONNU]),
             'identifiant': serializers.CharField(allow_blank=True),
+            'invitation': serializers.BooleanField(),
         }))
     def post(self, request):
         corps = LienRequete(data=request.data)
         corps.is_valid(raise_exception=True)
-        etat, identifiant = liens.etat_du_lien(corps.validated_data['jeton'])
-        return Response({'etat': etat, 'identifiant': identifiant})
+        etat, identifiant, invitation = liens.etat_du_lien(
+            corps.validated_data['jeton'])
+        return Response({'etat': etat, 'identifiant': identifiant,
+                         'invitation': invitation})
 
 
 class ChoisirMotDePasseView(_VuePublique):

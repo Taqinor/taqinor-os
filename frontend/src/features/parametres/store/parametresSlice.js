@@ -1,12 +1,16 @@
 import { createSlice, createAsyncThunk, isAnyOf } from '@reduxjs/toolkit'
 import parametresApi from '../../../api/parametresApi'
+import { voice } from '../../../lib/voice'
+
+// S-15 — sans réponse du serveur, `err.message` est un texte anglais du navigateur.
+const refus = (err) => err.response?.data ?? voice.networkError
 
 export const fetchProfile = createAsyncThunk('parametres/fetchProfile', async (_, { rejectWithValue }) => {
   try {
     const res = await parametresApi.getProfile()
     return res.data
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue({ response: { status: err.response?.status ?? null } })
   }
 })
 
@@ -15,7 +19,7 @@ export const saveProfile = createAsyncThunk('parametres/saveProfile', async (dat
     const res = await parametresApi.updateProfile(data)
     return res.data
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue(refus(err))
   }
 })
 
@@ -26,7 +30,7 @@ export const uploadLogo = createAsyncThunk('parametres/uploadLogo', async (file,
     const res = await parametresApi.uploadLogo(fd)
     return res.data
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue(refus(err))
   }
 })
 
@@ -35,7 +39,7 @@ export const deleteLogo = createAsyncThunk('parametres/deleteLogo', async (_, { 
     const res = await parametresApi.deleteLogo()
     return res.data
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue(refus(err))
   }
 })
 
@@ -46,7 +50,7 @@ export const uploadSignature = createAsyncThunk('parametres/uploadSignature', as
     const res = await parametresApi.uploadSignature(fd)
     return res.data
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue(refus(err))
   }
 })
 
@@ -55,7 +59,7 @@ export const deleteSignature = createAsyncThunk('parametres/deleteSignature', as
     const res = await parametresApi.deleteSignature()
     return res.data
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue(refus(err))
   }
 })
 
@@ -67,6 +71,8 @@ const parametresSlice = createSlice({
     saving: false,
     uploading: false,
     error: null,
+    // C7 — échec de LECTURE du profil (statut HTTP), jamais mêlé aux refus d'écriture.
+    erreurLecture: null,
     saveSuccess: false,
     // APAR73 — horodatage du verrou optimiste (`updated_at` du profil), rangé
     // à part : une écriture instantanée le fait avancer SANS toucher `profile`
@@ -82,14 +88,14 @@ const parametresSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchProfile.pending, (state) => { state.loading = true; state.error = null })
+      .addCase(fetchProfile.pending, (state) => { state.loading = true; state.error = null; state.erreurLecture = null })
       .addCase(fetchProfile.fulfilled, (state, action) => {
         state.loading = false
         state.profile = action.payload
       })
       .addCase(fetchProfile.rejected, (state, action) => {
         state.loading = false
-        state.error = action.payload
+        state.erreurLecture = action.payload
       })
 
       // APAR42 — une nouvelle tentative / un succès ACQUITTE l'erreur

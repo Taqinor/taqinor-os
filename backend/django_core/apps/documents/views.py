@@ -14,7 +14,7 @@ from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 from apps.installations.models import Installation
 from core.selectors import get_company_object
 
-from . import builders
+from . import builders, dossier_remise
 from .selectors import motif_du_refus
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -129,16 +129,48 @@ class BonLivraisonView(_BaseDocumentView):
         return _pdf_response(pdf, f'bon-livraison-{chantier.reference}.pdf')
 
 
-class DossierRemiseView(_BaseDocumentView):
-    """N23 — Dossier de remise (handover pack)."""
+def _peut_attester(request, chantier):
+    """Les attestations : aux responsables DU chantier (ADOC69, ADOC202)."""
+    from apps.installations.selectors import scoper_chantiers  # portée propriétaire seule (D-ADOC-VER4-1)
+    return IsResponsableOrAdmin().has_permission(request, None) and scoper_chantiers(
+        Installation.objects.filter(pk=chantier.pk), request.user).exists()
 
-    @extend_schema(responses=_PDF)
+
+_PieceDuDossier = inline_serializer('PieceDuDossierDeRemise', {
+    'cle': drf_serializers.CharField(), 'libelle': drf_serializers.CharField()}, many=True)
+
+
+class PiecesDossierRemiseView(_BaseDocumentView):
+    """DT-53 — ce que le dossier de remise peut contenir aujourd'hui."""
+
+    @extend_schema(responses={200: _PieceDuDossier, 409: _Refus409})
+    def get(self, request, pk):
+        chantier = _get_chantier_or_404(request, pk)
+        return _refus_etat(chantier) or Response(
+            dossier_remise.pieces_du_dossier(chantier, _peut_attester(request, chantier)))
+
+
+class DossierRemiseView(_BaseDocumentView):
+    """N23 — Dossier de remise (handover pack). DT-53 — ``?pieces=`` : les
+    clés gardées, séparées par des virgules ; sans lui, la fiche seule."""
+
+    @extend_schema(
+        parameters=[OpenApiParameter('pieces', OpenApiTypes.STR, required=False)],
+        responses=_PDF)
     def get(self, request, pk):
         chantier = _get_chantier_or_404(request, pk)
         refus = _refus_etat(chantier)
         if refus is not None:
             return refus
-        pdf = builders.generate_dossier_remise(chantier)
+        if 'pieces' not in request.query_params:
+            pdf = builders.generate_dossier_remise(chantier)
+        else:
+            attester = _peut_attester(request, chantier)
+            gardees = set(filter(None, request.query_params['pieces'].split(',')))
+            if gardees - {p['cle'] for p in dossier_remise.pieces_du_dossier(chantier, attester)}:
+                return Response({'pieces': ["Une pièce demandée n'existe pas pour ce chantier."]},
+                                status=status.HTTP_400_BAD_REQUEST)
+            pdf = dossier_remise.composer(chantier, gardees, attester)
         return _pdf_response(pdf, f'dossier-remise-{chantier.reference}.pdf')
 
 
@@ -160,8 +192,7 @@ class AttestationView(_BaseDocumentView):
         responses=_PDF)
     def get(self, request, pk):
         chantier = _get_chantier_or_404(request, pk)
-        from apps.installations.selectors import scoper_chantiers  # ADOC202 : portée propriétaire seule (D-ADOC-VER4-1)
-        if not scoper_chantiers(Installation.objects.filter(pk=chantier.pk), request.user).exists():
+        if not _peut_attester(request, chantier):
             return Response({'detail': 'Attestation réservée aux responsables du chantier.'},
                             status=status.HTTP_403_FORBIDDEN)
         attestation_type = request.query_params.get('type', 'installation')

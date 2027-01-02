@@ -4,8 +4,12 @@ tous les émetteurs de l'app notifications (C-APAR-026) : une règle
 approbation d'automatisation ; une règle sur un événement non routable est
 refusée (400).
 """
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
+from django.db.models import F
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from authentication.models import Company
@@ -69,6 +73,124 @@ class RoutageLuTests(TestCase):
             company=self.company, event_type=EventType.DIGEST,
             target_user=self.commercial, enabled=True)
         self.assertEqual(digests._recipients(self.company), [self.commercial])
+
+    def test_defaut_de_role_et_choix_personnel(self):
+        """NT-45 — le défaut du rôle vaut pour qui n'a rien choisi, et un
+        choix personnel survit à son changement."""
+        from apps.parametres.models import SettingsAuditLog
+        from apps.roles.models import Role
+        from .services import resolve_prefs
+        role = Role.objects.create(
+            company=self.company, nom='Magasinier', permissions=['stock_voir'])
+        ailleurs = Role.objects.create(
+            company=Company.objects.create(nom='AUTRE'), nom='Magasinier')
+        neuf, choisi = (User.objects.create_user(
+            username=f'nt45_{n}', password='pw', company=self.company,
+            role=role) for n in 'ab')
+        url = '/api/django/notifications/defauts-role/'
+        api = APIClient()
+        api.force_authenticate(choisi)
+        self.assertEqual(api.get(url).status_code, 403)
+        api.post('/api/django/notifications/preferences/lot/', {'reglages': [
+            {'event_type': 'stock_low', 'push': True}]}, format='json')
+        api.force_authenticate(self.admin)
+        regle = {'role': role.pk, 'reglages': [
+            {'event_type': 'stock_low', 'push': False},
+            {'event_type': 'security_alert', 'push': False}]}
+        rep = api.post(url, regle, format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.assertEqual([r['nom'] for r in rep.data['roles']], ['Magasinier'])
+        types = {t['event_type']: t for t in rep.data['types']}
+        self.assertNotIn('facture_overdue', types)
+        self.assertEqual(
+            (types['stock_low']['push'], types['stock_low']['personnel']),
+            (False, True))
+
+        def sonne(user, type_='stock_low'):
+            return resolve_prefs(user, type_)['push']
+        self.assertEqual((sonne(neuf), sonne(choisi)), (False, True))
+        self.assertTrue(sonne(neuf, 'security_alert'))  # toujours envoyée
+        api.force_authenticate(neuf)
+        vu = {p['event_type']: p for p in api.get(
+            '/api/django/notifications/preferences/').data}['stock_low']
+        self.assertEqual((vu['du_role'], vu['personnel']), (True, False))
+        trace = SettingsAuditLog.objects.get(field_label__startswith='Magasinier')
+        self.assertEqual((trace.old_value, trace.new_value),
+                         ('appareils', 'cloche seulement'))
+        api.force_authenticate(self.admin)
+        api.post(url, {'role': role.pk, 'reglages': [
+            {'event_type': 'stock_low', 'defaut': True}]}, format='json')
+        self.assertEqual((sonne(neuf), sonne(choisi)), (True, True))
+        self.assertEqual(api.post(
+            url, {**regle, 'role': ailleurs.pk}, format='json').status_code, 404)
+
+    def test_trente_jours_sans_ouverture_une_proposition(self):
+        """NT-55 — proposée, jamais imposée ; « garder » la fait taire."""
+        def recevoir(type_, jours, **champs):
+            ligne = Notification.objects.create(
+                company=self.company, recipient=self.commercial,
+                event_type=type_, title='T')
+            quand = timezone.now() - timedelta(days=jours)
+            Notification.objects.filter(pk=ligne.pk).update(
+                created_at=quand, **{
+                    c: quand if v else None for c, v in champs.items()})
+        for type_ in ('stock_low', 'bcf_late', 'relance_due'):
+            for jours in (40, 9, 8, 7, 6, 5):
+                recevoir(type_, jours)
+        recevoir('bcf_late', 4, read_at=True)  # une seule ouverte suffit
+        Notification.objects.filter(  # classée d'office : ne compte pas
+            event_type='relance_due').update(terminee_le=F('created_at'))
+        api = APIClient()
+        api.force_authenticate(self.commercial)
+        url = '/api/django/notifications/preferences/'
+
+        def proposees():
+            return [p['event_type'] for p in api.get(url).data
+                    if p['jamais_ouverte']]
+        avant = {p['event_type']: p for p in api.get(url).data}['stock_low']
+        self.assertTrue(avant['push'])
+        self.assertEqual(proposees(), ['stock_low'])
+        api.post(f'{url}lot/', {'reglages': [{
+            'event_type': 'stock_low', 'push': avant['push'],
+            'email': avant['email']}]}, format='json')
+        apres = {p['event_type']: p for p in api.get(url).data}['stock_low']
+        self.assertEqual(
+            (apres['push'], apres['jamais_ouverte']), (True, False))
+
+    def test_chiffres_par_type(self):
+        """NT-44 — volume, suite donnée et coupures, réels et par société."""
+        from .models import NotificationPreference
+        for i in range(4):
+            Notification.objects.create(
+                company=self.company, recipient=self.commercial,
+                event_type='stock_low', title='T', occurrences=2 if i else 1,
+                terminee_le=None if i else
+                timezone.now() + timedelta(minutes=1))
+        ailleurs = Company.objects.create(nom='AUTRE')
+        Notification.objects.create(
+            company=ailleurs, event_type='stock_low', title='T',
+            recipient=User.objects.create_user(
+                username='nt44_x', password='pw', company=ailleurs))
+        NotificationPreference.objects.create(
+            user=self.commercial, company=self.company,
+            event_type='stock_low', push=False, email=False)
+        api = APIClient()
+        api.force_authenticate(self.commercial)
+        url = '/api/django/notifications/chiffres/'
+        self.assertEqual(api.get(url).status_code, 403)
+        recues = {p['event_type']: p['recues_7_jours'] for p in api.get(
+            '/api/django/notifications/preferences/').data}
+        self.assertEqual((recues['stock_low'], recues['bcf_late']), (7, 0))
+        api.force_authenticate(self.admin)
+        lignes = {c['event_type']: c for c in api.get(url).data}
+        self.assertEqual(lignes['stock_low'], {
+            'event_type': 'stock_low', 'event_label': 'Stock bas',
+            'domaine': 'Stock et achats',
+            'volume': 7, 'suivies': 25, 'coupees': 50})
+        self.assertEqual(
+            (lignes['bcf_late']['volume'], lignes['bcf_late']['suivies']),
+            (0, None))
+        self.assertNotIn('contrat_signe', lignes)  # rien ne l'envoie
 
     def test_palier_du_role_fait_autorite(self):
         from apps.roles.models import Role

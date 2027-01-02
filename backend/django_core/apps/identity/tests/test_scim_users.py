@@ -42,6 +42,13 @@ class ScimUsersTests(TestCase):
         r = self._client().get(self.base)
         self.assertEqual(r.status_code, 401)
 
+    def test_societe_suspendue_refusee_puis_servie_a_la_reouverture(self):
+        for statut, actif, attendu in (('suspendu', False, 403), ('actif', True, 200)):
+            self.company.statut, self.company.actif = statut, actif
+            self.company.save()
+            with self.subTest(statut=statut):
+                self.assertEqual(self._client().get(self.base).status_code, attendu)
+
     def test_slug_mismatch_is_404(self):
         base = f'/api/django/identity/scim/v2/{self.other.slug}/Users'
         r = self._client().get(base)

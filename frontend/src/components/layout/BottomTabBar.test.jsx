@@ -189,7 +189,7 @@ describe('ODY6 — hors de toute app, aucune barre', () => {
   })
 
   it('sur un écran transverse (403), pas de barre non plus', () => {
-    // `/403` (ui/Forbidden.jsx, acquis VX131) n'est déclaré par AUCUN
+    // `/403` (features/auth/AccesRefuse.jsx, acquis VX131) n'est déclaré par AUCUN
     // `module.config.jsx` : coquille neutre, donc aucune nav d'app.
     const { container } = renderBar('/403')
     expect(container.querySelector('.bottom-tabbar')).toBeNull()

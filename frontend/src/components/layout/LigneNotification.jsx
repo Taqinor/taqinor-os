@@ -2,12 +2,12 @@
 // Le dossier et la phrase viennent du serveur (`gabarit.py`) ; une notification
 // plus ancienne n'en a pas : on montre alors son titre et son texte.
 import {
-  Banknote, Bell, BellRing, Check, EyeOff, FileText, HardHat, MessageSquare, MoonStar, Package,
+  Banknote, Bell, BellRing, Clock, FileText, HardHat, MessageSquare, MoonStar, Package,
   ShieldCheck, UserRound, Wrench,
 } from 'lucide-react'
 // Import direct, jamais le barrel `ui` : la cloche est chargée sur chaque page.
 import { initials } from '../../ui/Avatar'
-import { quandCourt } from '../../lib/format'
+import { quandCourt, retourCourt } from '../../lib/format'
 
 const ICONES = {
   ventes: FileText, finance: Banknote, chantier: HardHat, sav: Wrench,
@@ -46,6 +46,14 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
             )}
           </span>
           {phrase && <bdi dir="ltr" className="nb-ligne-phrase">{phrase}</bdi>}
+          {n.aussi?.length > 0 && (
+            <bdi dir="ltr" className="nb-ligne-phrase">Aussi : {n.aussi.join(' ; ')}</bdi>
+          )}
+          {n.programmee_pour && (
+            <span className="nb-ligne-calme">
+              <Clock size={13} aria-hidden="true" /> Reportée : retour {retourCourt(n.programmee_pour)}
+            </span>
+          )}
           {n.rappels > 0 && (
             <span className="nb-ligne-calme">
               <BellRing size={13} aria-hidden="true" /> Rappel : toujours à faire
@@ -64,14 +72,12 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
         {n.reason_label && <span>{n.reason_label} ·</span>}
         <button type="button" className="nb-ligne-geste" onClick={() => onRegler(n)}>Régler</button>
         {onLu && (n.read ? (
-          <button type="button" className="nb-ligne-geste" aria-label="Marquer non-lu"
-                  title="Marquer non lu" onClick={() => onNonLu(n)}>
-            <EyeOff size={15} aria-hidden="true" />
+          <button type="button" className="nb-ligne-geste" onClick={() => onNonLu(n)}>
+            Marquer non lu
           </button>
         ) : (
-          <button type="button" className="nb-ligne-geste" aria-label="Marquer comme lu"
-                  title="Marquer comme lu" onClick={() => onLu(n)}>
-            <Check size={15} aria-hidden="true" />
+          <button type="button" className="nb-ligne-geste" onClick={() => onLu(n)}>
+            Marquer comme lu
           </button>
         ))}
       </div>

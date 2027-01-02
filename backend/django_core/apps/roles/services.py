@@ -38,7 +38,7 @@ def apply_role_to_user(user, role_id) -> bool:
     if user is None or not getattr(user, 'pk', None):
         return False
     role = role_for_company(role_id, getattr(user, 'company_id', None))
-    if role is None or user.role_id == role.id:
+    if role is None or user.role_id == role.id or user.est_externe:
         return False
     # D-CHL5-71 — l'annuaire externe n'a pas d'auteur connu : jamais le rôle
     # du Directeur, sinon un Administrateur l'obtiendrait par un groupe.
@@ -123,6 +123,8 @@ def role_par_defaut_applicable(user, role):
         return False
     if user is None or not getattr(user, 'pk', None):
         return True
+    if user.est_externe:
+        return False  # un compte client, fournisseur ou partenaire garde le sien
     if user.role_id == role.pk or refus_retrait_directeur(None, user, role):
         return False
     perd_admin = user.is_admin_role and 'roles_gerer' not in (

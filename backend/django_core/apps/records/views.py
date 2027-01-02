@@ -35,6 +35,7 @@ from .auteurs_textes import CHAMPS_ACTIVITE, CHAMPS_COMMENTAIRE, journaliser_ret
 from .corbeille_pieces import (
     RestaurationPieceMixin, exiger_retrait, retirer as mettre_a_la_corbeille,
 )
+from .renommer_pieces import PieceDeposeeSerializer, RenommerPieceMixin
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
     ALLOWED_TARGETS,
@@ -1249,10 +1250,10 @@ class CommentViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
     list=extend_schema(parameters=[CibleQuerySerializer]),
     create=extend_schema(
         request={'multipart/form-data': _PIECE_JOINTE_CREATION},
-        responses={201: AttachmentSerializer}),
+        responses={201: PieceDeposeeSerializer}),
 )
 # ── Pièces jointes ──────────────────────────────────────────────────
-class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.ModelViewSet):
+class AttachmentViewSet(RestaurationPieceMixin, RenommerPieceMixin, ParsersParActionMixin, viewsets.ModelViewSet):
     # Type du paramètre de chemin `id` pour le schéma OpenAPI (ENF7) ; le
     # périmètre société reste appliqué par `get_queryset`.
     queryset = Attachment.objects.all()
@@ -1264,7 +1265,8 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
     def get_permissions(self):
         # DT-29 — ``destroy`` et ``restaurer`` : la pièce dit qui peut (``exiger_retrait``).
         # DT-40 — ``create`` : qui voit la fiche y ajoute (``resolve_target``).
-        if self.action in ('list', 'retrieve', 'create', 'download', 'destroy', 'restaurer'):
+        # DT-56 — ``renommer`` : qui l'a ajoutée, ou un administrateur.
+        if self.action in ('list', 'retrieve', 'create', 'download', 'destroy', 'restaurer', 'renommer'):
             return [IsAnyRole()]
         return [IsResponsableOrAdmin()]
 
@@ -1324,7 +1326,7 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
         att = Attachment.objects.create(
             company=company, content_type=ct, object_id=oid,
             uploaded_by=request.user, phase=phase, **meta)
-        return Response(AttachmentSerializer(att, context={'request': request}).data,
+        return Response(PieceDeposeeSerializer(att, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
 
     @extend_schema(request=_PHASE_CORPS, responses=AttachmentSerializer)

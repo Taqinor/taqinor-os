@@ -76,6 +76,8 @@ const recordsApi = {
   },
   deleteAttachment: (id) => api.delete(`/records/attachments/${id}/`),
   // DT-08 — remet sur sa fiche une pièce retirée d'un lead ou d'un client.
+  // DT-56 — change le nom lu ; l'extension reste celle du fichier.
+  renommerAttachment: (id, nom) => api.post(`/records/attachments/${id}/renommer/`, { nom }),
   restaurerAttachment: (id) => api.post(`/records/attachments/${id}/restaurer/`),
   // N5/L5 — re-tague la phase (avant/pendant/après) sans ré-uploader.
   setAttachmentPhase: (id, phase) =>

@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 /* PACT99 — Documents clients (portail) : consultation + marquer_traite,
    jamais de formulaire de dépôt (hors périmètre, dépôt déjà automatique). */
@@ -13,13 +11,9 @@ vi.mock('../../../api/portailApi', () => ({
 import portailApi from '../../../api/portailApi'
 import DocumentsClientPortailAdmin from './DocumentsClientPortailAdmin'
 import { enveloppe, pagine } from './paginationTest'
-
+import { confirmer, renderPage } from './gestes.testHelpers'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
-
-function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
-}
 
 describe('DocumentsClientPortailAdmin — PACT99', () => {
   // AUD148 (b) — le serveur ne publie plus l'URL brute du FileField
@@ -79,6 +73,7 @@ describe('DocumentsClientPortailAdmin — PACT99', () => {
     renderPage(<DocumentsClientPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('Plan toiture').length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('button', { name: /Marquer traité/ })[0])
+    await confirmer('Marquer traité')
     await waitFor(() => expect(portailApi.admin.documentsClient.marquerTraite).toHaveBeenCalledWith(3))
     // Une seule liste rechargée : jamais un second appel de dépôt.
     expect(portailApi.admin.documentsClient.liste).toHaveBeenCalledTimes(2)

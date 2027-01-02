@@ -152,6 +152,32 @@ class PurgeNotificationsAnciennesTests(TestCase):
         old.refresh_from_db()
         self.assertTrue(old.archived)
 
+    def test_un_a_faire_sans_suite_reste(self):
+        """NT-50 — lu ou non, un « à faire » ouvert ne disparaît pas ; la
+        liste et la purge s'arrêtent au même âge."""
+        from rest_framework.test import APIClient
+
+        from .sweeps import _sweep_purge_notifications
+        lue, non_lue, faite, info = (
+            self._create_at(read=lu, days_old=61)
+            for lu in (True, False, True, False))
+        Notification.objects.filter(
+            pk__in=[lue.pk, non_lue.pk, faite.pk]).update(
+            event_type=EventType.APPROVAL_REQUESTED)
+        Notification.objects.filter(pk=faite.pk).update(
+            terminee_le=timezone.now())
+        api = APIClient()
+        api.force_authenticate(info.recipient)
+
+        def montrees():
+            return {n['id'] for n in api.get(
+                '/api/django/notifications/notifications/').data['results']}
+        self.assertEqual(montrees(), {lue.pk, non_lue.pk})
+        _sweep_purge_notifications(self.company)
+        self.assertEqual(montrees(), {lue.pk, non_lue.pk})
+        self.assertFalse(Notification.objects.filter(pk=faite.pk).exists())
+        self.assertTrue(Notification.objects.get(pk=info.pk).archived)
+
     def test_recent_notifications_untouched(self):
         from .sweeps import _sweep_purge_notifications
         recent_read = self._create_at(read=True, days_old=10)
@@ -260,6 +286,43 @@ class SweepStockExpirationSoonTests(TestCase):
         self.manager = User.objects.create_user(
             username='stock_expi_mgr', password='pw',
             company=self.company, role_legacy='admin')
+
+    def test_une_peremption_connue_par_la_reception_est_dite_une_fois(self):
+        """NT-51 — ``stock.expiration_alerts`` la dit déjà : le balayage ne la
+        répète pas, mais garde les lots que la réception ne connaît pas."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur,
+            LigneReceptionFournisseur, LotEntrepot, Produit,
+            ReceptionFournisseur)
+        from apps.stock.tasks import expiration_alerts_task
+        from .sweeps import _sweep_stock_expiration_soon
+        bientot = datetime.date.today() + datetime.timedelta(days=10)
+        recu, autre = (Produit.objects.create(
+            company=self.company, nom=nom, sku=nom, prix_vente=1)
+            for nom in ('Recu', 'Autre'))
+        bcf = BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-51',
+            fournisseur=Fournisseur.objects.create(
+                company=self.company, nom='F'))
+        LigneReceptionFournisseur.objects.create(
+            reception=ReceptionFournisseur.objects.create(
+                company=self.company, reference='REC-51', bon_commande=bcf),
+            ligne_commande=LigneBonCommandeFournisseur.objects.create(
+                bon_commande=bcf, produit=recu, quantite=1,
+                prix_achat_unitaire=1),
+            produit=recu, quantite=1, date_peremption=bientot)
+        for produit in (recu, autre):
+            LotEntrepot.objects.create(
+                company=self.company, produit=produit,
+                numero_lot=f'L-{produit.nom}', quantite_restante=1,
+                date_peremption=bientot)
+        expiration_alerts_task()
+        self.assertEqual(_sweep_stock_expiration_soon(self.company), 1)
+        corps = ' | '.join(Notification.objects.filter(
+            recipient=self.manager,
+            event_type=EventType.STOCK_EXPIRATION_SOON,
+        ).values_list('body', flat=True))
+        self.assertEqual((corps.count('Recu'), corps.count('L-Autre')), (1, 1))
 
     def test_lot_expiring_soon_with_stock_emits(self):
         from apps.stock.models import LotEntrepot, Produit

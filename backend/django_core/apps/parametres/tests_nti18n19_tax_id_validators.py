@@ -9,7 +9,7 @@ la table de contrôle), jamais une valeur inventée.
 from django.test import TestCase
 
 from apps.parametres.tax_id_validators import (
-    validate_ice_ma, validate_siret_fr, validate_tva_intra_fr,
+    validate_ice_ma, validate_rib, validate_siret_fr, validate_tva_intra_fr,
     validate_ninea_rccm_sn_ci, validate_nif_cif_es, validate_tax_id,
 )
 
@@ -122,3 +122,19 @@ class ValidateTaxIdDispatcherTests(TestCase):
         # « jamais bloquant pour les pays sans validateur défini » (énoncé).
         self.assertTrue(validate_tax_id('DE', 'ice', 'nawak')['valide'])
         self.assertTrue(validate_tax_id('MA', 'champ_inconnu', 'nawak')['valide'])
+
+
+class RibTests(TestCase):
+    """Coordonnées bancaires de la société : forme seulement."""
+
+    def test_formes_acceptees(self):
+        for rib in ('', '011 780 0000001234567890 12', '٠' * 24,
+                    'MA64 0117 8000 0012 3456 7890 1234',
+                    'FR76 3000 6000 0112 3456 7890 189'):
+            self.assertTrue(validate_rib(rib)['valide'], rib)
+
+    def test_formes_refusees_avec_le_nombre_recu(self):
+        for rib in ('1234567', '00778ABC123', '1' * 23, '1' * 25):
+            resultat = validate_rib(rib)
+            self.assertFalse(resultat['valide'], rib)
+            self.assertIn(f'reçu {len(rib)} ', resultat['message'])

@@ -57,6 +57,16 @@ describe('GED26 CorbeillePage', () => {
     await waitFor(() => expect(gedApi.restaurerCorbeille).toHaveBeenCalledWith(3))
   })
 
+  it('DT-41 — au téléphone, la date est une ligne nommée, pas le gros titre de la carte', async () => {
+    const { container } = renderPage()
+    await screen.findAllByText('ancien.pdf')
+    const carte = within(container.querySelector('[data-dt-cards]'))
+    expect(carte.getByText('Supprimé le').nextSibling).toHaveTextContent('10/06/2026')
+    // 44 px au doigt, pour chaque bouton des cartes.
+    expect(container.querySelector('[class*="[data-dt-cards]_button]:min-h-11"]')).toContainElement(
+      carte.getByRole('button', { name: 'Restaurer' }))
+  })
+
   it('purge définitivement après confirmation', async () => {
     renderPage()
     await screen.findAllByText('ancien.pdf')
@@ -190,6 +200,18 @@ describe('DT-04 LiensOuvertsPage', () => {
     renderLiens(LECTEUR)
     await screen.findByText('Liens ouverts · 2')
     expect(screen.queryByRole('button', { name: /^Couper/ })).toBeNull()
+  })
+
+  it("DT-40 — le technicien coupe son lien, jamais celui du Directeur", async () => {
+    gedApi.getPartages.mockResolvedValue({ data: [
+      { ...PARTAGE, id: 21, document_nom: 'À moi.pdf', created_by: 5 },
+      { ...PARTAGE, id: 22, document_nom: 'Au Directeur.pdf', created_by: 1 }] })
+    renderLiens({ role: 'normal', role_nom: 'Technicien', permissions: ['ged_voir', 'ged_gerer'], user: { id: 5 } })
+    expect((await screen.findAllByRole('button', { name: 'Couper le lien : À moi.pdf' })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Couper le lien : Au Directeur.pdf' })).toBeNull()
+  })
+
+  it('DT-04 — la page est ouverte à tous les paliers', () => {
     for (const liste of [config.nav.items.filter((i) => i.to === '/ged/liens'), config.routes.filter((r) => r.path === '/ged/liens')]) {
       expect(liste.map((e) => e.roles)).toEqual([['normal', 'responsable', 'admin']])
     }
@@ -197,14 +219,16 @@ describe('DT-04 LiensOuvertsPage', () => {
 })
 
 describe('DT-41 — menu Documents (D-PP-13)', () => {
-  it('trois entrées ; les écrans cachés gardent leur adresse et leurs droits', async () => {
+  it('quatre entrées, « Numériser » comprise ; les écrans cachés gardent leur adresse et leurs droits', async () => {
     const { default: config } = await import('../module.config.jsx')
     expect(config.nav.items.map((i) => [i.to, i.label])).toEqual([
-      ['/ged', 'Documents'], ['/ged/liens', 'Liens ouverts'], ['/ged/corbeille', 'Corbeille'],
+      ['/ged', 'Documents'], ['/ged/numeriser', 'Numériser'], ['/ged/liens', 'Liens ouverts'], ['/ged/corbeille', 'Corbeille'],
     ])
-    const caches = config.routes.filter((r) => !config.nav.items.some((i) => i.to === r.path))
+    // DT-54 — « À classer » s'ouvre par un bouton de la page Documents.
+    const ouverts = ['/ged/a-classer', ...config.nav.items.map((i) => i.to)]
+    const caches = config.routes.filter((r) => !ouverts.includes(r.path))
     expect(caches.map((r) => r.path)).toEqual([
-      '/ged/numeriser', '/ged/checklist', '/ged/approbation', '/ged/retention', '/ged/tags', '/ged/coffres',
+      '/ged/checklist', '/ged/approbation', '/ged/retention', '/ged/tags', '/ged/coffres',
       '/ged/regles-dossier', '/ged/regles-acl', '/ged/routages', '/ged/planifications',
     ])
     for (const r of caches) expect(r.roles).toEqual(['responsable', 'admin'])

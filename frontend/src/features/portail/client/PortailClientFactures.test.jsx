@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import userEvent from '@testing-library/user-event'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* AUD137 — une facture ANNULÉE (ou déjà PAYÉE) n'affiche plus « reste dû » ni
    le bouton « Payer » : l'écran lit désormais `payable` (jamais `!payee`
@@ -18,7 +19,7 @@ import { reponseContrat } from '../../../test/fixtures/contractSamples'
    plutôt qu'un scoping DOM par carte. */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { factures: { liste: vi.fn(), payer: vi.fn() } },
+  default: { factures: { liste: vi.fn(), payer: vi.fn(), annoncerVirement: vi.fn() } },
 }))
 
 import portailApi from '../../../api/portailApi'
@@ -80,6 +81,27 @@ describe('PortailClientFactures — AUD137', () => {
     expect(bloc).toHaveTextContent('RIB : 011 780 0000')
     expect(bloc).toHaveTextContent('Référence à écrire sur le virement : FAC-2026-0101')
     expect(bloc).not.toHaveTextContent(/intention/)
+  })
+
+  it('PT-25 — « J’ai effectué le virement » : date, montant et reçu partent ; la page dit que la facture reste due', async () => {
+    portailApi.factures.liste.mockResolvedValue(reponseContrat('portail', 'mes_factures_liste'))
+    portailApi.factures.payer.mockResolvedValue({ data: { montant: '12000.00', reference: 'FAC-2026-0101', virement: { rib: '011' } } })
+    portailApi.factures.annoncerVirement
+      .mockRejectedValueOnce({ response: { status: 400, data: { date: 'Vérifiez la date du virement.' } } })
+      .mockResolvedValueOnce({ data: exempleContrat('portail', 'mes_factures_virement') })
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /payer/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /^J’ai effectué le virement de la facture / }))
+    const recu = new File(['x'], 'recu.jpg', { type: 'image/jpeg' })
+    await userEvent.upload(screen.getByLabelText(/reçu/), recu)
+    await userEvent.click(screen.getByRole('button', { name: 'Prévenir le bureau' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez la date du virement.')
+    await userEvent.click(screen.getByRole('button', { name: 'Prévenir le bureau' }))
+    expect(await screen.findByText('Virement en vérification')).toBeInTheDocument()
+    expect(screen.getByText(/La facture reste due/)).toHaveTextContent('15/12/2026')
+    expect(portailApi.factures.annoncerVirement).toHaveBeenLastCalledWith(
+      101, { date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), montant: '12000.00', recu })
+    expect(screen.queryByRole('button', { name: /payer/i })).toBeNull()
   })
 
   it('PT-26 — sans RIB renseigné, la page le dit', async () => {

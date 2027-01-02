@@ -47,7 +47,7 @@ describe('PortailClientDocuments — ADOC135', () => {
     await screen.findByText(doc.nom)
     expect(screen.getByTestId(`document-version-${doc.id}`).textContent)
       .toBe(`Version ${doc.version_numero} — mis à jour le ${formatDate(doc.version_date)}`)
-    expect(screen.getByRole('link', { name: 'Télécharger' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: /^Télécharger / }).getAttribute('href'))
       .toBe(`/api/django/portail/mes-documents/${doc.id}/telecharger/`)
   })
 

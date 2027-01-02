@@ -12,6 +12,7 @@ import {
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { Table } from '../reporting/Table'
 import ClientRgpdActions from './ClientRgpdActions'
+import LienDossierClient from '../../features/portail/admin/LienDossierClient'
 import OwnerChain from '../../components/OwnerChain'
 import VisitesResumeBloc from '../../features/visites/VisitesResumeBloc'
 // WIR16/NTCRM11 — Plan de compte (SWOT + objectifs + potentiel + timeline des
@@ -23,6 +24,7 @@ import { formatDate, formatMAD } from '../../lib/format'
 import { telHref, waHref } from '../../lib/contactLinks'
 import { estOppose } from '../../features/crm/stages'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
+import VoletPieces from '../../components/VoletPieces'
 
 // Panneau détail client (L4) — lecture seule : devis, factures et chantiers
 // liés au client, avec référence / statut / total (montants client-facing
@@ -223,6 +225,7 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
                   chantier={{ id: data.chantiers[0].id, nom: data.chantiers[0].reference }}
                 />
               )}
+              <LienDossierClient clientId={client.id} />
               {data && (
                 <>
                   <DocTable
@@ -257,7 +260,8 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
               )}
               {/* AVIS14 — visites techniques du client (lecture, lien « Ouvrir »). */}
               <VisitesResumeBloc className="mt-4" filtre={{ client: client.id }} />
-
+              {/* SEM-04 — les fichiers du client, de son lead et de ses chantiers, sans passer par « Éditer ». */}
+              <VoletPieces model="crm.client" id={client.id} />
             </TabsContent>
             <TabsContent value="plan-compte">
               <PlanComptePage clientId={client.id} />

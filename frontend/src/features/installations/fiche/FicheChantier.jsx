@@ -16,6 +16,7 @@ import ClientChantier from './ClientChantier'
 import GesteClient from './GesteClient'
 import ApercuClient from './ApercuClient'
 import PhotosDuClient from './PhotosDuClient'
+import ProchaineNouvelle from './ProchaineNouvelle'
 import { dateCourte, dateLongue } from './dates'
 import useConfirmationPose from './useConfirmationPose'
 import useRappelPose from './useRappelPose'
@@ -258,6 +259,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
               {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               {/* D-CHL5-94 — à tout statut : le bureau avant la clôture, le Directeur (passe-outre) après. */}
               <ClientChantier installation={installation} contact={contact}
+                nouvelle={bureau && !installation.annule && installation.peut_lire_confirmation === true ? <ProchaineNouvelle id={id} /> : null}
                 geste={bureau ? <GesteClient installation={installation} onFait={() => { rafraichir?.(); chargerFil() }} /> : null} />
             </div>
           </div>

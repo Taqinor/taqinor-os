@@ -46,8 +46,142 @@
       ],
       "date_reception_provisoire": "2026-10-13",
       "date_reception_definitive": null
+    },
+    "suivi_client": {
+      "societe": {
+        "nom": "Taqinor",
+        "telephone": "+212 5 22 00 00 00"
+      },
+      "client_nom": "Bennani",
+      "salutation_client": {
+        "civilite": "M.",
+        "prenom": "Youssef",
+        "nom": "Bennani",
+        "appel": "M. Bennani"
+      },
+      "etape_courante": 3,
+      "etapes": [
+        {
+          "cle": "signe",
+          "libelle": "Devis signé",
+          "etat": "fait",
+          "date": "2026-12-01"
+        },
+        {
+          "cle": "materiel_commande",
+          "libelle": "Matériel commandé",
+          "etat": "fait",
+          "date": "2026-12-04"
+        },
+        {
+          "cle": "planifie",
+          "libelle": "Pose planifiée",
+          "etat": "en_cours",
+          "date": null
+        },
+        {
+          "cle": "en_cours",
+          "libelle": "Pose",
+          "etat": "a_venir",
+          "date": null
+        },
+        {
+          "cle": "installe",
+          "libelle": "Mise en service",
+          "etat": "a_venir",
+          "date": null
+        },
+        {
+          "cle": "receptionne",
+          "libelle": "Réception avec vous",
+          "etat": "a_venir",
+          "date": null
+        },
+        {
+          "cle": "cloture",
+          "libelle": "Dossier complet et garanties",
+          "etat": "a_venir",
+          "date": null
+        }
+      ],
+      "pose": {
+        "date_debut": "2026-12-23",
+        "date_fin": "2026-12-24",
+        "duree_jours": 2,
+        "fenetre_debut": "08:00:00",
+        "fenetre_fin": "09:00:00",
+        "a_venir": true,
+        "raison_depassee": null,
+        "confirmation_client": {
+          "etat": "a_confirmer",
+          "date": "2026-12-23",
+          "confirmee_le": null,
+          "canal": null,
+          "date_proposee": null
+        },
+        "equipe_sur_place": false,
+        "commencee": false,
+        "periode": null,
+        "jour": null,
+        "prochain_jour": null
+      },
+      "prochain_passage": {
+        "libelle": "Raccordement",
+        "annonce": "Raccordement prévu",
+        "date_prevue": "2026-12-28",
+        "fenetre_debut": null,
+        "fenetre_fin": null,
+        "en_route": false
+      },
+      "equipe": {
+        "chef_prenom": "Hamza",
+        "effectif": 3
+      },
+      "nouvelles": [
+        {
+          "type": "photo",
+          "date": "2026-12-05",
+          "texte": "Photo de votre chantier",
+          "photo_url": "/api/django/public/installations/photo-client/<jeton>/"
+        },
+        {
+          "type": "etape",
+          "date": "2026-12-04",
+          "texte": "Votre matériel est commandé.",
+          "photo_url": null
+        },
+        {
+          "type": "etape",
+          "date": "2026-12-01",
+          "texte": "Votre devis est signé.",
+          "photo_url": null
+        }
+      ],
+      "garanties": [
+        {
+          "cle": "installation",
+          "libelle": "Garantie de pose",
+          "duree_mois": 24
+        },
+        {
+          "cle": "etancheite",
+          "libelle": "Garantie d'étanchéité",
+          "duree_mois": 120
+        }
+      ],
+      "documents": [],
+      "conseiller": {
+        "prenom": "Salma",
+        "role": "votre conseillère",
+        "telephone": "+212600000000"
+      },
+      "dossier_reseau": null,
+      "prochaine_nouvelle": "2026-12-16",
+    "pannes": [],
+    "panne_signalable": false
     }
   },
   "recette_pompage_regles": "AGR612 — additif : `recette_pompage` = le sous-objet `vue_portail` du contrat installations `recette_pompage.json` (sélecteur `installations.selectors.recette_pompage_portail`), `null` quand le chantier n'a pas de fiche de recette pompage. Jamais l'instrument, le technicien, un prix ni `prix_achat`.",
-  "recette_ci_regles": "CIQ635 — additif : `recette_ci` = le sous-objet `vue_portail` du contrat installations `recette_ci.json` (sélecteur `installations.selectors.recette_ci_portail`), `null` quand le chantier n'a pas de fiche de recette. Le PR est « à titre d'information », jamais un verdict. Jamais l'instrument, le technicien, un prix ni `prix_achat`."
+  "recette_ci_regles": "CIQ635 — additif : `recette_ci` = le sous-objet `vue_portail` du contrat installations `recette_ci.json` (sélecteur `installations.selectors.recette_ci_portail`), `null` quand le chantier n'a pas de fiche de recette. Le PR est « à titre d'information », jamais un verdict. Jamais l'instrument, le technicien, un prix ni `prix_achat`.",
+  "suivi_client_regles": "PT-11 (D-PP-22) — `suivi_client` = la réponse du contrat installations `chantier_suivi_client.json`, celle de la page du lien : même étape, même date, mêmes photos relues. La réponse à la date de pose part à POST /api/django/portail/mes-chantiers/{id}/date-de-pose/ (corps et refus de la page publique ; 403 pour un accès en lecture seule)."
 }

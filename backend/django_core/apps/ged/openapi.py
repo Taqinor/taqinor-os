@@ -355,11 +355,21 @@ PUBLIC_DEPOT_INFO = S('DepotPublicInfo', {
     'formats': s.ListField(child=s.CharField()),
     'taille_max_octets': s.IntegerField(),
 })
+
+
+class DocumentDuLien(s.Serializer):
+    id = s.IntegerField()
+    nom = s.CharField()
+    mime = s.CharField(allow_blank=True)
+
+
 PUBLIC_PARTAGE_INFO = S('PartagePublicInfo', {
     **_PUBLIC_DE_QUI,
     'mot_de_passe_requis': s.BooleanField(),
     'document_nom': s.CharField(allow_blank=True),
     'mime': s.CharField(allow_blank=True),
+    'nombre': s.IntegerField(),
+    'documents': DocumentDuLien(many=True),
 })
 
 
@@ -374,7 +384,7 @@ class PieceFiche(s.Serializer):
     document de la bibliothèque ; ``origine`` : la fiche d'où elle vient, vide
     si c'est celle qui est ouverte ; ``lien`` : le lien à couper pour retirer
     un document de la fiche."""
-    source = s.ChoiceField(choices=['piece', 'document'])
+    source = s.CharField(help_text='« piece » (jointe à la fiche) ou « document » (bibliothèque).')
     id = s.IntegerField()
     nom = s.CharField(allow_blank=True)
     mime = s.CharField(allow_blank=True)
@@ -389,6 +399,25 @@ class PieceFiche(s.Serializer):
 
 
 PIECES = PieceFiche(many=True)
+
+
+class DemandeDePieceCorps(s.Serializer):
+    """DT-50 — ce que la fiche attend, et pour quand."""
+    model = s.CharField(max_length=100)
+    id = s.IntegerField(min_value=1, max_value=2147483647)
+    libelle = s.CharField(max_length=200)
+    echeance = s.DateField(required=False, allow_null=True)
+
+
+class DemandeDePiece(s.Serializer):
+    """Une pièce attendue ou reçue. ``adresse`` : le lien de dépôt, rendu à son
+    auteur et à la direction tant qu'il accepte des fichiers."""
+    id = s.IntegerField()
+    libelle = s.CharField()
+    echeance = s.DateField(allow_null=True)
+    recue = s.BooleanField()
+    adresse = s.CharField(allow_blank=True)
+    peut_annuler = s.BooleanField()
 
 
 class CibleObligatoire(s.Serializer):
@@ -408,6 +437,21 @@ class CriteresDeRecherche(s.Serializer):
         'Étiquette : ne trouve que des documents de la bibliothèque.'))
 
 
+class EmpreinteDeFichier(s.Serializer):
+    """DT-55 — le SHA-256 du fichier qu'on s'apprête à déposer."""
+    empreinte = s.RegexField(r'^[0-9a-f]{64}$')
+
+
+DOCUMENT_IDENTIQUE = S('DocumentIdentique', {'document': S('DocumentDejaLa', {
+    'id': s.IntegerField(), 'nom': s.CharField(), 'endroit': s.CharField(), 'url': s.CharField()}, allow_null=True)})
+
+
+class DocumentAClasser(PieceFiche):
+    """DT-54 — un document sans fiche, et trois fiches proposées au plus."""
+    propositions = OrigineDePiece(many=True)
+
+
+A_CLASSER = S('DocumentsAClasser', {'total': s.IntegerField(), 'documents': DocumentAClasser(many=True)})
 RECHERCHE_PIECES = S('RecherchePieces', {'total': s.IntegerField(), 'pieces': PieceFiche(many=True)})
 PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'file': s.FileField(),
@@ -461,6 +505,17 @@ PUBLIC_SIGNATAIRE_CORPS = S('SignatairePublicCorps', {
 })
 PUBLIC_PARTAGE_CORPS = S('PartagePublicCorps', {
     'password': s.CharField(required=False, allow_blank=True)})
+#: DT-52 — dans un lien à plusieurs documents : l'un d'eux, ou tous en un ZIP.
+PUBLIC_PARTAGE_PARAMETRES = [
+    OpenApiParameter(
+        'X-Partage-Password', OpenApiTypes.STR,
+        location=OpenApiParameter.HEADER, required=False,
+        description='Mot de passe du partage (jamais en query string).'),
+    OpenApiParameter('document', OpenApiTypes.STR, required=False,
+                     description='Identifiant du document voulu (le premier du lien par défaut).'),
+    OpenApiParameter('tout', OpenApiTypes.STR, required=False,
+                     description='« 1 » : tous les documents du lien, en un fichier ZIP.'),
+]
 PUBLIC_ERREUR = S('PublicDetail', {
     'detail': s.CharField(), 'code': s.CharField(required=False)})
 OTP_REPONSE = S('OtpReponse', {'detail': s.CharField(required=False)})

@@ -6,6 +6,7 @@ from .views.commissioning import (
     CreerAccesClientView, ModifierReserveView, PhotoReserveView, RecettePompageViewSet,
     RemiseClientView, RetirerReserveView)
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
+from .views.prochaine_nouvelle import ProchaineNouvelleView
 from .views.changement_client import ChangementClientView  # D-CHL5-94
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
 from .views.depot_as_built import DepotAsBuiltView
@@ -225,6 +226,8 @@ urlpatterns = [
          name='installations-confirmations-date-pose'),
     path('chantiers/<int:pk>/confirmation-date-pose/', ConfirmationDatePoseView.as_view(),
          name='installations-confirmation-date-pose'),
+    path('chantiers/<int:pk>/prochaine-nouvelle/', ProchaineNouvelleView.as_view(),  # PT-12
+         name='installations-prochaine-nouvelle'),
     # ACHT1903 — trois photos pour le client : le technicien choisit, le
     # bureau relit (contrat contract_samples/intervention_photos_client.json).
     path('interventions/<int:pk>/photos-client/', PhotosClientInterventionView.as_view(),

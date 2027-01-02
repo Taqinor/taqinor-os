@@ -91,10 +91,10 @@ export default function MessageTemplatesCrmSection() {
         <SectionTitle label="Modèles de messages CRM" icon={<><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-4-1L3 21l1-5.5a8.38 8.38 0 0 1-1-4A8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></>}/>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
           Modèles réutilisables pour vos messages WhatsApp/SMS aux leads.
-          Placeholders disponibles :
+          Mots remplacés automatiquement à l’envoi :
           {' '}{PLACEHOLDERS.map((p) => <code key={p} className="mr-1">{p}</code>)}
           {' '}— <code>{'{lien_rdv}'}</code> insère un lien de réservation de
-          visite tokenisé, résolu au moment de l'envoi (nécessite un lead).
+          visite propre au client (seulement si le message part de sa fiche).
         </p>
 
         <ChargementErreur loading={loading} error={error} />

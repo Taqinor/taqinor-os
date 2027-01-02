@@ -22,6 +22,7 @@ const { installationsApiMock, recordsApiMock } = vi.hoisted(() => ({
     getAttachments: vi.fn(() => Promise.resolve({ data: [] })),
     uploadAttachment: vi.fn(),
     deleteAttachment: vi.fn(() => Promise.resolve({})),
+    restaurerAttachment: vi.fn(() => Promise.resolve({})),
     setAttachmentPhase: vi.fn(),
   },
 }))
@@ -31,6 +32,7 @@ vi.mock('../../api/installationsApi', () => ({ default: installationsApiMock }))
 vi.mock('../../api/recordsApi', () => ({ default: recordsApiMock }))
 
 import ChantierPhotos from './ChantierPhotos'
+import { toast } from '../../ui'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
 beforeAll(polyfillResizeObserver)
@@ -111,6 +113,18 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     expect(dialogue).not.toHaveTextContent(/irréversible|supprim/i)
     await userEvent.click(within(dialogue).getByRole('button', { name: 'Retirer' }))
     await waitFor(() => expect(recordsApiMock.deleteAttachment).toHaveBeenCalledWith(7))
+  })
+
+  it('SEM-02 — une photo retirée par erreur revient par « Annuler »', async () => {
+    const annonce = vi.spyOn(toast, 'success')
+    const dialogue = await ouvrirLeRetrait()
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Retirer' }))
+    await waitFor(() => expect(annonce).toHaveBeenCalledWith('« toit.jpg » est dans la corbeille.', expect.anything()))
+    const lectures = recordsApiMock.getAttachments.mock.calls.length
+    await annonce.mock.calls[0][1].action.onClick()
+    expect(recordsApiMock.restaurerAttachment).toHaveBeenCalledWith(7)
+    await waitFor(() => expect(recordsApiMock.getAttachments.mock.calls.length).toBeGreaterThan(lectures))
+    annonce.mockRestore()
   })
 
   it('D2 — un retrait refusé se dit, la photo reste à l’écran', async () => {

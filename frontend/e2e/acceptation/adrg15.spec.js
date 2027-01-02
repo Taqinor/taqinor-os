@@ -407,7 +407,8 @@ etape('PF4-ADRG153-ged-acces', ['ADRG153'], async ({ page, suivi, testInfo }) =>
     /** Ouvre le panneau « Détails » du document puis l'onglet « Accès » ; renvoie le panneau. */
     async function ouvrirAcces(s) {
       await ouvrirDossierGed(s.p, g)
-      await bouton(s.p, `Détails de ${g.doc.nom}`).click()
+      await bouton(s.p, `Plus d'actions pour ${g.doc.nom}`).click()
+      await s.p.getByRole('menuitem', { name: 'Détails' }).click()
       const panneau = s.p.getByRole('dialog').filter({ hasText: g.doc.nom })
       await panneau.getByRole('tab', { name: /Accès/ }).click()
       await expect(panneau.getByText(/Gérer les droits d.accès/), `${s.c.nomRole} : onglet « Accès » rendu`).toBeVisible(V)
