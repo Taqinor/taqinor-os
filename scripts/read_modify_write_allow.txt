@@ -56,4 +56,3 @@ backend/django_core/core/dispatch_outbox.py::_appliquer_resultat  # tâche ACNC 
 backend/django_core/core/workflow.py::approuver_etape  # tâche ACNC du plan securite
 backend/django_core/core/workflow.py::avancer  # tâche ACNC du plan securite
 backend/django_core/core/workflow.py::rejeter_etape  # tâche ACNC du plan securite
-backend/django_core/apps/taches/services/rappels.py::_resonner  # lit le décalage d'un rappel ENVOYÉ pour en CRÉER un autre ; aucune écriture sur la ligne lue, tâche relue sous verrou par l'appelant
