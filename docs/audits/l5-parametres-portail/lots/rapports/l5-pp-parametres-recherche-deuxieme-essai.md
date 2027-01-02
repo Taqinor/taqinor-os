@@ -20,4 +20,4 @@ Tests : `rechercheReglages.test.js` (20 recherches de plus), `viserChamp.test.js
 
 ## `test_ci_guards` : pourquoi un test est rouge ici
 
-`test_feuille_neuve_jugee_par_les_tests_de_logique_pure` lit le fichier concerné dans le rapport de `node --test`. Node 22 (ce poste) ne l'écrit pas, Node 24 oui. Rejoué avec Node 24.24.0 : les 20 tests du groupe sont verts. Aucun fichier de Paramètres n'est en cause. `scripts/controle_branche.py` répond donc « non jugé », jamais « vert », quand un test de logique échoue sous Node 22. Le workflow de la CI demande aussi Node 22.
+`test_feuille_neuve_jugee_par_les_tests_de_logique_pure` lit le fichier concerné dans le rapport de `node --test`. Node 22 (ce poste) ne l'écrit pas, Node 24 oui. Rejoué avec Node 24.24.0 : les 20 tests du groupe sont verts. Aucun fichier de Paramètres n'est en cause. `scripts/controle_branche.py` répond donc « non jugé », jamais « vert », quand un test de logique échoue sous Node 22. Sur GitHub, ce test est vert sur le dernier commit de `main` (2612be11b, lu dans le journal du contrôle `stage-names`).
