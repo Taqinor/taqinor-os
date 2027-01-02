@@ -2461,7 +2461,7 @@ class DocumentLienViewSet(LienEcritureMixin, CorpsObjetMixin, TenantMixin, views
         if model and oid:
             try:
                 ct, _ = resolve_target(
-                    model, oid, self.request.user.company)
+                    model, oid, self.request.user.company, user=self.request.user)
             except ValueError:
                 return qs.none()
             qs = qs.filter(content_type=ct, object_id=oid)
@@ -2472,7 +2472,7 @@ class DocumentLienViewSet(LienEcritureMixin, CorpsObjetMixin, TenantMixin, views
         # 1) cible polymorphe : type autorisé + objet de la société.
         try:
             ct, _obj = resolve_target(
-                request.data.get('model'), request.data.get('id'), company)
+                request.data.get('model'), request.data.get('id'), company, user=request.user)
         except CibleIntrouvable as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_404_NOT_FOUND)

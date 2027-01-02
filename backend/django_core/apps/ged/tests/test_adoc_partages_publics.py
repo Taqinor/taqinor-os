@@ -429,7 +429,10 @@ class PiecesDUneFicheTests(TestCase):
         # Ni l'autre société, ni un compte sans le droit de voir le document.
         self.assertIsNone(deja(self.voisin).data['document'])
         tech = self.compte('Technicien')
+        self.assertIsNone(deja(tech).data['document'])  # une fiche qu'il n'ouvre pas
+        Document.objects.filter(pk=doc.pk).update(created_by=tech)
         self.assertEqual(deja(tech).data['document']['endroit'], 'dossier Factures')  # la fiche, non
+        Document.objects.filter(pk=doc.pk).update(created_by=None)
         doc.coffre = Coffre.objects.create(company=self.co, nom='Direction', proprietaire=self.chef)
         doc.save(update_fields=['coffre'])
         self.assertIsNone(deja(tech).data['document'])
@@ -516,7 +519,11 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(self.deposer(tech, self.chantier, 'installations.installation'), 201)
         self.assertIn('terrain.jpg', [p['nom'] for p in self.pieces(
             self.chantier, 'installations.installation', tech)])
-        self.assertEqual(self.deposer(self.compte('Viewer'), self.chantier, 'installations.installation'), 201)
+        lecteur = self.compte('Viewer')
+        self.assertEqual(self.deposer(lecteur, self.chantier, 'installations.installation'), 404)  # pas son chantier
+        self.chantier.created_by = lecteur
+        self.chantier.save(update_fields=['created_by'])
+        self.assertEqual(self.deposer(lecteur, self.chantier, 'installations.installation'), 201)
         # Sans la fiche, rien : ni l'autre société, ni un module hors du rôle.
         self.assertEqual(self.deposer(self.voisin, self.chantier, 'installations.installation'), 404)
         self.assertEqual(self.deposer(self.compte('Magasinier'), self.lead, 'crm.lead'), 404)

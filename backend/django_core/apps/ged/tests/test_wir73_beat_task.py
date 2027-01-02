@@ -205,12 +205,16 @@ class Wir73MigrerPiecesJointesTaskTests(TestCase):
                 self.assertIs(self._entend(user, version), 'Technicien' not in nom)
 
     def test_son_libre_et_son_de_l_auteur_restent_servis(self):
-        tech = self._comptes()['Technicien']
+        comptes = self._comptes()
+        tech = comptes['Technicien']
         libre = self._copie(self._memo('wir73-a/libre.webm', ''), 'Goulotte à refixer.')
         le_sien = self._copie(self._memo('wir73-a/sien.webm', '', tech), RESERVE)
         photo = DocumentVersion.objects.get(company=self.co_a, file_key='wir73-a/keyA.pdf')
-        for version in (libre, le_sien, photo):
+        for version in (libre, le_sien):
             self.assertTrue(self._entend(tech, version), version.file_key)
+        # La photo tient à un client : à qui ouvre ce client.
+        self.assertTrue(self._entend(comptes['Commercial responsable'], photo))
+        self.assertFalse(self._entend(tech, photo))
 
     def test_memo_supprime_sa_copie_reste_reservee(self):
         comptes = self._comptes()

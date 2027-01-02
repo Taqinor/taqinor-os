@@ -32,7 +32,12 @@ def exiger_ecriture(document, user, visible=False):
 
 
 class LienEcritureMixin:
-    """Délier modifie le document : écriture ACL exigée."""
+    """Un lien vers une fiche que la personne n'ouvre pas n'existe pas pour
+    elle. Délier modifie le document : écriture ACL exigée."""
+
+    def get_queryset(self):
+        from apps.records.portee_fiches import fiches_hors_portee
+        return super().get_queryset().exclude(fiches_hors_portee(self.request.user))
 
     def perform_destroy(self, instance):
         exiger_ecriture(instance.document, self.request.user)

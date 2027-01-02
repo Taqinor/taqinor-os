@@ -822,7 +822,7 @@ class TestVentesAttachmentTargets(TestCase):
     def test_attach_to_devis(self):
         from apps.ventes.models import Devis
         devis = Devis.objects.create(
-            company=self.company, reference='DEV-VA-1', client=self._client())
+            company=self.company, reference='DEV-VA-1', client=self._client(), created_by=self.user)
         resp = self._upload('ventes.devis', devis.id)
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(
@@ -835,7 +835,7 @@ class TestVentesAttachmentTargets(TestCase):
     def test_attach_to_facture(self):
         from apps.facturation.models import Facture
         facture = Facture.objects.create(
-            company=self.company, reference='FAC-VA-1', client=self._client())
+            company=self.company, reference='FAC-VA-1', client=self._client(), created_by=self.user)
         resp = self._upload('facturation.facture', facture.id)
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(
