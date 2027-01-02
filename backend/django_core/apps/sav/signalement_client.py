@@ -74,9 +74,11 @@ def signaler_panne(installation, description, photo=None):
         type(installation).objects.select_for_update().filter(pk=installation.pk).values('pk').first()
         recents = list(_du_client(installation).filter(
             date_creation__gte=timezone.now() - timedelta(hours=24)).order_by('-date_creation'))
-        deja = next((t for t in recents if t.description == description), None)
+        ouverts = [t for t in recents if peut_repondre(t)]
+        # Un ticket clos ne reprend pas : la panne revenue ouvre le sien.
+        deja = next((t for t in ouverts if t.description == description), None)
         if deja is None and len(recents) >= PLAFOND_24H:
-            deja = recents[0]
+            deja = (ouverts or recents)[0]
             _ajouter(deja, description, donnees)
             _prevenir_reponse(deja, description)
         if deja is not None:

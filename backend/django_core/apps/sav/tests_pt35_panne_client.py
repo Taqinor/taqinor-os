@@ -102,3 +102,11 @@ class PanneClientTests(TestCase):
         self.assertEqual(Ticket.objects.count(), 3)
         self.assertEqual(Ticket.objects.get(description='Panne 2').activites.filter(
             field='reponse_client').latest('pk').body, 'Panne 4')
+
+    def test_panne_revenue_apres_cloture(self):
+        from apps.sav.signalement_client import signaler_panne
+        premier = signaler_panne(self.inst, 'Voyant rouge')
+        Ticket.objects.filter(pk=premier.pk).update(statut=Ticket.Statut.CLOTURE)
+        second = signaler_panne(self.inst, 'Voyant rouge')
+        self.assertNotEqual(second.pk, premier.pk)
+        self.assertEqual(signaler_panne(self.inst, 'Voyant rouge').pk, second.pk)
