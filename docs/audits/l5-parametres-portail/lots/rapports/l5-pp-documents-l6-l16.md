@@ -29,10 +29,31 @@ Le texte `revues/pr3/portail-documents.md` n'était pas sur `origin/l5-pp/notes`
 | DT-39 | la recherche trouve aussi les pièces jointes (`GET ged/pieces/recherche/`), selon les droits | c6e0a61849 | `test_dt39_*`, `GedSearch.test.jsx` |
 | DT-40 | qui voit la fiche y ajoute ; un lien public part d'un responsable ou de la direction (D-PP-20) | ee865122a9 | `test_dt40_*`, `GedNavigator.test.jsx` |
 
+| DT-42, 43, 47 | recherche en haut, filtres en puces, favoris et récents | 5b8e1381a | `GedSearch.test.jsx` |
+| DT-44, 45, 46, 48 | liste avec le client, aperçu à côté (flèches, Échap), vignettes des photos, « Déplacer vers… » | 8d1723e2a8 (mêmes lignes) | `GedNavigator.test.jsx`, `test_dt44_*` à `test_dt46_*` |
+
+## Revue en direct (sept points du bureau)
+Le fichier `revues/pr3/direct-portail-documents.md` n'est pas sur `origin/l5-pp/notes` : corrigé d'après le message.
+
+| Point | Fait | Commit | Test |
+|---|---|---|---|
+| 1 | un technicien ou un commercial ne crée plus de lien (serveur et bouton) | ee865122a9 (DT-40) | `test_dt40_seuls_les_responsables_envoient_un_lien` |
+| 2 | seul l'auteur, un responsable ou le Directeur coupe, toujours après confirmation ; « Couper » absent sinon | 46a1d84070 | `test_dt40_couper_un_lien_son_auteur_ou_un_responsable`, `CorbeillePage`, `GedNavigator` |
+| 3 | « Déposé par lien », avec le nom que la personne a saisi | 8fa15371a5 | `test_dt31_un_fichier_recu_par_lien_dit_d_ou_il_vient` |
+| 4 | `nouvelle_version` était corrigé par DT-25 ; même défaut trouvé et corrigé dans le journal d'accès | a811938e8a | `RetentionPage.test.jsx` |
+| 5 | la date n'est plus le gros titre des cartes (corbeille et onze autres colonnes du module) | cc20ea2958 | `CorbeillePage.test.jsx` |
+| 6 | « Restaurer », « Annuler » et les boutons des cartes : 44 px, mesurés à 390 px | f8c258f2f2, 2eddda25d3 | `Toaster`, `CorbeillePage` |
+| 9 | taille, auteur et date sous le nom ; volet du client lisible, vu à 390 px | b86a044f84 | `AttachmentsPanel.test.jsx` |
+
+Réponses du fondateur du 02/01/2027 : DT-16, nom caché avant le mot de passe, gardé tel quel ; DT-41, « Numériser » remis au menu (833fd2aa76, `CorbeillePage.test.jsx`).
+
 ## À savoir
+- DT-35 : un document de la bibliothèque s'ouvrait depuis la fiche à une adresse qui n'existe pas (ma faute) ; corrigé dans 8d1723e2a8, test `test_dt35_chaque_piece_s_ouvre_a_son_adresse`.
+- DT-42 : la case « Sémantique » et la liste des tags ont quitté la recherche ; les vues enregistrées qui s'en servent marchent encore.
+- DT-45 : dans un PDF ouvert à côté, une fois cliqué, les flèches font défiler le PDF au lieu de changer de document.
 - DT-29 : ailleurs (devis, facture, produit…), retirer efface le fichier pour de bon ; le geste y reste à l'administrateur.
 - DT-31 : au-delà de six fichiers à la suite, le serveur web freine la page de dépôt ; les fichiers en trop disent d'attendre une minute puis « Réessayer ».
 - Photos de chantier : la limite affichée était 20 Mo, le serveur en accepte 10 ; l'écran dit maintenant 10.
-- **DT-40 change un droit d'aujourd'hui** : le rôle « Commercial » (et « Technicien ») pouvait créer un partage ou un lien de dépôt ; il ne le peut plus. Il peut encore couper un lien. La maquette « Partage » montre une commerciale qui partage : D-PP-20, plus récente, a été suivie à la lettre.
+- **DT-40 change un droit d'aujourd'hui** : le rôle « Commercial » (et « Technicien ») pouvait créer un partage ou un lien de dépôt ; il ne le peut plus. Il peut encore couper un lien qu'il a créé. La maquette « Partage » montre une commerciale qui partage : D-PP-20, plus récente, a été suivie à la lettre.
 - DT-35 : ne sont pas dans la liste les photos d'intervention, les PDF de devis (calculés, non rangés) et les tickets SAV du client ; 200 fiches liées au plus par module.
-- DT-39 : 200 résultats au plus, le total est dit. La case « Sémantique » et le filtre par tag ne cherchent que dans la bibliothèque.
+- DT-39 : 200 résultats au plus, le total est dit.
