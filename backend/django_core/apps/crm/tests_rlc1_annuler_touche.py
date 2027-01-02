@@ -32,6 +32,7 @@ from apps.crm.models import (
     EquipeCommerciale, Lead, LeadActivity, RelanceEtape)
 from apps.crm.cadence_touche import (
     ANNULATION_TOUCHE_HEURES,
+    CORPS_ANNULATION_AVANCE,
     AnnulationToucheInterdite,
     AnnulationToucheRefusee,
     annuler_touche_relance,
@@ -237,6 +238,21 @@ class ArretDeCadenceDefaitTests(_Base):
             "l'étape de filet posée par cette issue est retirée")
         self.lead.refresh_from_db()
         self.assertEqual(self.lead.stage, stages.NEW)
+
+    def test_la_ligne_du_retour_d_etape_porte_le_texte_fige(self):
+        """La fiche reconnaît ce texte sur des lignes déjà en base : le
+        changer ferait compter un retour annulé comme un vrai passage."""
+        self.assertEqual(
+            CORPS_ANNULATION_AVANCE,
+            'annulation d’un geste — avance automatique défaite')
+        marquer_etape_relance(
+            self.etapes[0], self.acteur, RelanceEtape.Statut.FAIT,
+            outcome='joint')
+        annuler_touche_relance(self.etapes[0], self.acteur)
+        ligne = self.lead.activites.filter(field='stage').latest('pk')
+        self.assertEqual(
+            (ligne.body, ligne.new_value),
+            (CORPS_ANNULATION_AVANCE, stages.STAGE_LABELS[stages.NEW]))
 
     def test_lavance_detape_tient_si_une_autre_reponse_la_confirme(self):
         """« annulée si aucune AUTRE réponse ne l'a confirmée » : un « joint »
