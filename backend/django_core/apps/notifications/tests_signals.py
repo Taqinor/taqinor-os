@@ -1008,11 +1008,24 @@ class DroitDeVoirTests(SocleRoles):
         self.assertEqual(rep.status_code, 200, rep.data)
         self.assertEqual(self.api(self.directeur).get(url).data, [])
 
-    def test_chaque_source_d_approbation_a_sa_regle(self):
-        from apps.notifications.droits import _LIBELLES, A_DECIDER
-        from apps.reporting.approbations import _SOURCE_LOADERS
-        self.assertEqual(set(A_DECIDER), set(_SOURCE_LOADERS))
-        self.assertEqual(set(_LIBELLES), set(_SOURCE_LOADERS))
+    def test_la_cloche_montre_ce_que_la_boite_laisse_decider(self):
+        """Une seule règle : les mêmes demandes dans la cloche et la boîte,
+        demandes libres et étapes de circuit comprises."""
+        from apps.automation.models import ApprovalRequest, ApprovalRequestType
+        ApprovalRequest.objects.create(
+            company=self.company, demandeur=self.commercial,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Note de frais'))
+        for compte in (self.directeur, self.responsable, self.commercial):
+            cloche = self.api(compte).get(
+                '/api/django/notifications/approbations-a-moi/').data
+            boite = self.api(compte).get(
+                '/api/django/reporting/approbations-en-attente/').data
+            self.assertEqual(
+                sorted((li['source'], li['id']) for li in cloche),
+                sorted((li['source'], li['id']) for li in boite['items']
+                       if li['peut_decider']))
+            self.assertEqual(len(cloche), int(compte == self.directeur))
 
 
 # Un « à faire » traité depuis sa fiche quitte la cloche et le push
