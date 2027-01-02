@@ -849,7 +849,8 @@ for (const taille of TAILLES) {
 
 // L5F-244 — la couleur garde un sens, et la zone de note se voit.
 // « Vive » : pixel à saturation ET valeur d'au moins 0,4 (modèle TSV), sur la fiche sans la barre de
-// l'application. Seuil : les 2,23 % relevés sur la maquette approuvée.
+// l'application. Seuils : ce qui a été relevé sur la maquette approuvée, 2,23 % à l'ordinateur et
+// 2,47 % au téléphone (écran entier, bouton or « Appeler » compris).
 async function partVive(page, style) {
   const haut = (await boite(page.locator('.lw-page'))).y
   const { width, height } = page.viewportSize()
@@ -908,16 +909,32 @@ for (const taille of TAILLES) {
 
     for (const theme of ['clair', 'sombre']) {
       test(`${theme} : pas plus de couleurs vives que la maquette, la zone de note à 3:1`, async ({ page }) => {
+        const telephone = taille.width < 768
+        // En sombre, le panneau « Prochaine action » est le composant partagé du suivi : sa teinte (l'accent du
+        // thème, L5S-181) n'est pas décidée par la fiche et la maquette n'a pas de version sombre ; il est
+        // masqué, et le bouton or du téléphone avec lui. En clair rien n'est masqué.
+        const style = theme === 'sombre'
+          ? `.lw-action${telephone ? ', .lw-pouce--appeler' : ''} { visibility: hidden !important; }`
+          : undefined
+        const seuil = telephone && theme === 'clair' ? 2.47 : 2.23
+        const juger = async (etat) => {
+          const part = await partVive(page, style)
+          console.log(`[L5F-244] ${taille.width} ${theme} ${etat} : ${part.toFixed(2)} % de couleurs vives`)
+          expect(part, etat).toBeLessThanOrEqual(seuil)
+        }
+        if (telephone) {
+          // L'écran d'arrivée, celui que dessine la maquette : le fil replié.
+          await page.goto(`/crm/leads/${leadId}`)
+          await expect(page.locator(`${CORPS} .lw-fil__epingle`)).toBeVisible()
+          await expect(page.locator(`${CORPS} .lw-action .cs-action__surtitre`)).toBeVisible()
+          await expect(page.locator(`${CORPS} .lw-action [aria-busy="true"]`)).toHaveCount(0)
+          await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+          if (theme === 'sombre') await page.evaluate(() => document.documentElement.classList.add('dark'))
+          await juger('à l’arrivée')
+        }
         await ouvrirFiche(page)
         if (theme === 'sombre') await page.evaluate(() => document.documentElement.classList.add('dark'))
-        // Au téléphone, le seul bouton or « Appeler » pèse à lui seul plus de 2 % de l'écran (la maquette
-        // le porte aussi) : il est masqué, le reste se juge au même seuil.
-        // En sombre, le panneau « Prochaine action » est le composant partagé du suivi : sa teinte (l'accent du
-        // thème, L5S-181) n'est pas décidée par la fiche et la maquette n'a pas de version sombre ; il est masqué.
-        const masques = [taille.width < 768 && '.lw-pouce--appeler', theme === 'sombre' && '.lw-action'].filter(Boolean)
-        const part = await partVive(page, masques.length ? `${masques.join(', ')} { visibility: hidden !important; }` : undefined)
-        console.log(`[L5F-244] ${taille.width} ${theme} : ${part.toFixed(2)} % de couleurs vives`)
-        expect(part).toBeLessThanOrEqual(2.23)
+        await juger('fil ouvert')
         const zone = page.locator(`${CORPS} .chatter-note-box`).locator('visible=true').first()
         const contour = await contrasteContour(zone)
         console.log(`[L5F-244] ${taille.width} ${theme} : contour de la note ${contour}:1`)
