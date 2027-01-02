@@ -8,14 +8,21 @@ import demoApi from '../../api/demoApi'
 import { Button, Card, CardContent } from '../../ui'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import { SectionTitle } from './peComponents'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 export default function DemoResetButton() {
   const user = useSelector((s) => s.auth.user)
   const { confirm } = useConfirmDialog()
   const [busy, setBusy] = useState(false)
+  // TP-42 — règle serveur `PeutReinitialiserDemo`.
+  const { auth, admin, reglages } = useDroitsReglages()
 
   // Garde stricte : rien ne s'affiche pour une société non-démo.
   if (!user?.company_est_demo) return null
+
+  const permis = admin || !!user.is_superuser
+    || !!auth?.permissions?.includes('peut_reinitialiser_demo')
 
   const onReset = async () => {
     const ok = await confirm({
@@ -49,15 +56,17 @@ export default function DemoResetButton() {
           Cette société est une société de démonstration. Vous pouvez
           régénérer un jeu de données complet à tout moment.
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={onReset}
-        >
-          <RotateCcw className="mr-1.5 size-4" aria-hidden="true" />
-          Réinitialiser les données de démonstration
-        </Button>
+        {permis ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onReset}
+          >
+            <RotateCcw className="mr-1.5 size-4" aria-hidden="true" />
+            Réinitialiser les données de démonstration
+          </Button>
+        ) : reglages && <PhraseLectureSeule />}
       </CardContent>
     </Card>
   )

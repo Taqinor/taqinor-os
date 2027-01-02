@@ -442,9 +442,9 @@ class PhotoRetireeDuChantierTests(TestCase):
         self.assertIsNone(PieceChantierRetiree.objects.get(attachment=photo).restauree_le)
 
     def test_droit_de_retirer_inchange(self):
-        """Retirer reste un geste d'administrateur."""
+        """Retirer la pièce d'un autre reste un geste d'administrateur."""
         photo = self._piece()
-        self.assertEqual(self._retirer(photo, self.responsable).status_code, 403)
+        self.assertEqual(self._retirer(photo, self._compte('Technicien')).status_code, 403)
         self.assertEqual(self._ids_servis(), {photo.id})
 
     def test_retirer_deux_fois_en_parallele_garde_une_seule_marque(self):
@@ -561,8 +561,10 @@ class PhotosPvTest(TestCase):
         self._signer()
         r = self._retirer(self.admin, photo, **ENTETE)
         self.assertEqual(self._refus(r), (409, {'detail': MESSAGE_RESERVE}))
-        for user in (self.bureau, self.tech):  # le droit de retirer d'abord
-            self.assertEqual(self._retirer(user, photo, **ENTETE).status_code, 403)
+        # DT-29 : qui a ajouté la photo bute sur le document signé, un autre sur le droit.
+        r = self._retirer(self.bureau, photo, **ENTETE)
+        self.assertEqual(self._refus(r), (409, {'detail': MESSAGE_RESERVE}))
+        self.assertEqual(self._retirer(self.tech, photo, **ENTETE).status_code, 403)
         r = self._retirer(self.directeur, photo)
         self.assertEqual(self._refus(r), (409, {
             'detail': MESSAGE_RESERVE, 'passe_outre': 'directeur',
@@ -665,8 +667,8 @@ class PhotosPvTest(TestCase):
         photo = self._photo(self.iv)
         reserve = self._reserve(photo, installation=None, intervention=self.iv)
         self._signer()
-        for user in (self.tech, self.bureau):  # le droit de retirer d'abord
-            self.assertEqual(self._retirer(user, photo, **ENTETE).status_code, 403)
+        for user in (self.tech, self.bureau):  # elle se retire sur sa fiche, pas ici
+            self.assertEqual(self._retirer(user, photo, **ENTETE).status_code, 404)
         r = self._retirer(self.admin, photo, **ENTETE)
         self.assertEqual(self._refus(r), (409, {'detail': MESSAGE_RESERVE}))
         r = self._retirer(self.directeur, photo)

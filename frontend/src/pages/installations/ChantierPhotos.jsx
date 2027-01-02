@@ -7,13 +7,19 @@ import { useNavigate } from 'react-router-dom'
 import { useEstDirecteur, useIsAdmin } from '../../hooks/useHasPermission'
 import { frenchError } from '../../lib/frenchError'
 import {
-  Plus, X, FileText, ChevronLeft, ChevronRight, Images,
+  Plus, X, FileText, Images,
 } from 'lucide-react'
 import recordsApi from '../../api/recordsApi'
 import installationsApi from '../../api/installationsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { formatDate } from '../../lib/format'
 import { compressPhotoForUpload } from '../preferences/prefs'
+import BoutonsPhotoFichier from '../../components/BoutonsPhotoFichier'
+import SuiviEnvois from '../../components/SuiviEnvois'
+import useEnvois from '../../hooks/useEnvois'
+import { validateFiles } from '../../ui/file-utils'
+import useEstTelephone from '../../hooks/useEstTelephone'
+import VisionneusePhoto from '../../components/VisionneusePhoto'
 import DataSaverThumb from '../../features/pwa/DataSaverThumb'
 import { apparierAvantApres } from './apparierPhotos'
 import { ecritureOuverte } from '../../features/installations/ecritures'
@@ -52,9 +58,12 @@ const SANS_PHASE = { key: '', label: 'Autres photos des interventions', lecture:
 
 const isImage = (a) => (a.mime ?? '').startsWith('image/')
 
-// Garde côté client : taille max 20 Mo, types image/PDF acceptés.
-const MAX_SIZE = 20 * 1024 * 1024
-const ACCEPTED = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp']
+// DT-28 — sous chaque pièce : « 30/12/2026 · hamza ».
+const dateEtAuteur = (a) => [a.created_at && formatDate(a.created_at), a.uploaded_by_nom].filter(Boolean).join(' · ')
+
+// Garde côté client : la limite du serveur (`records/storage.py`).
+const MAX_SIZE = 10 * 1024 * 1024
+const ACCEPTED = 'application/pdf,image/png,image/jpeg,image/webp'
 
 /* ============================================================================
    APX27 — Vue « Comparer » : une paire avant/après (appariée par ordre
@@ -110,8 +119,8 @@ export default function ChantierPhotos({ installationId, installation, onChange 
   // Droit servi par le serveur : sans lui, ni dépôt ni changement de phase ; les photos restent lisibles.
   const peutJoindre = ecritureOuverte(installation, 'joindre')
   const navigate = useNavigate()
+  const telephone = useEstTelephone()
   const [items, setItems] = useState([])
-  const [busyPhase, setBusyPhase] = useState(null)
   const [toDelete, setToDelete] = useState(null)
   const [uploadError, setUploadError] = useState(null)
   // APX27 — galerie unifiée EN LECTURE : photos des interventions liées à ce
@@ -204,32 +213,23 @@ export default function ChantierPhotos({ installationId, installation, onChange 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement au changement de chantier : setState dans les callbacks de la promesse (D-ENF22)
   useEffect(() => { loadInterventionPhotos() }, [loadInterventionPhotos])
 
-  const upload = async (phase, file) => {
-    if (!file) return
-    // N11 — garde taille/type avant l'envoi, message FR explicite.
-    if (file.type && !ACCEPTED.includes(file.type)) {
-      setUploadError('Format non accepté (images ou PDF uniquement).')
-      return
-    }
-    if (file.size > MAX_SIZE) {
-      setUploadError('Fichier trop volumineux (20 Mo maximum).')
-      return
-    }
+  // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la photo
+  // brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G rurale. Les PDF
+  // passent intouchés. NTMOB12 — respecte « Qualité photo » (Mes préférences).
+  const envoyerUn = useCallback(async (file, _avancement, phase) => {
+    const toSend = await compressPhotoForUpload(file)
+    await recordsApi.uploadAttachment('installations.installation', installationId, toSend, phase, { suppressErrorToast: true })
+  }, [installationId])
+  const apresEnvoi = useCallback(() => { load(); onChange?.() }, [load, onChange])
+  const envois = useEnvois(envoyerUn, apresEnvoi)
+  const deposer = (phase, fichiers, refus) => {
     setUploadError(null)
-    setBusyPhase(phase)
-    try {
-      // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
-      // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la
-      // 3G rurale. Les PDF passent intouchés (compressImage() no-op).
-      // NTMOB12 — respecte la préférence « Qualité photo » (Mes préférences) :
-      // passthrough total si l'utilisateur a choisi Original.
-      const toSend = await compressPhotoForUpload(file)
-      await recordsApi.uploadAttachment('installations.installation', installationId, toSend, phase)
-      load()
-      onChange?.()
-    } catch {
-      setUploadError("Échec de l'envoi. Réessayez.")
-    } finally { setBusyPhase(null) }
+    envois.ajouter(fichiers, { contexte: phase, refus })
+  }
+  // N11 — garde taille/type avant l'envoi : chaque refus dit sa raison.
+  const upload = (phase, fichiers) => {
+    const { accepted, rejected } = validateFiles(fichiers, { accept: ACCEPTED, maxSize: MAX_SIZE })
+    deposer(phase, accepted, rejected)
   }
 
   const remove = async () => {
@@ -263,25 +263,21 @@ export default function ChantierPhotos({ installationId, installation, onChange 
     }
   }
 
-  // Les pièces sans phase (anciennes / génériques) tombent dans « avant » par défaut.
-  const byPhase = (key) => items.filter((a) => (a.phase || 'avant') === key)
-
   // APX27 — galerie unifiée (chantier + interventions liées) par phase,
   // chantier d'abord (ordre d'ajout historique inchangé) puis interventions.
+  // Les pièces sans phase (anciennes / génériques) tombent dans « avant ».
   const byPhaseAll = (key) => [
     ...items.filter((a) => (a.phase || 'avant') === key).map((a) => ({ ...a, origin: 'chantier' })),
     ...interventionPhotos.filter((p) => p.phase === key),
   ]
 
-  // VX44 — compteur de complétion : total de photos (images seulement, un PDF n'en est pas une) + nombre de phases
-  // couvertes (avant/pendant/après), pour voir d'un coup d'œil ce qu'il reste
-  // à documenter sans quitter l'écran. Reste volontairement scopé au chantier
-  // (sa propre obligation documentaire) — les photos d'intervention ne sont
-  // pas SA documentation, seulement visibles en galerie unifiée à côté.
-  const totalPhotos = items.filter(isImage).length
+  // VX44, DT-28 — ce que la galerie montre est ce que le compteur compte :
+  // toutes les photos (un PDF n'en est pas une), celles des interventions
+  // comprises ; une phase qui montre une pièce est couverte.
   const photosInterventions = interventionPhotos.filter(isImage).length
+  const totalPhotos = items.filter(isImage).length + photosInterventions
   const groupes = interventionPhotos.some((p) => p.phase === SANS_PHASE.key) ? [...PHASES, SANS_PHASE] : PHASES
-  const phasesCouvertes = PHASES.filter((p) => byPhase(p.key).length > 0).length
+  const phasesCouvertes = PHASES.filter((p) => byPhaseAll(p.key).length > 0).length
 
   // N4/APX27 — visionneuse : images de la phase, chantier + interventions
   // (galerie unifiée « en lecture »), navigation préc/suiv sans distinction
@@ -292,15 +288,6 @@ export default function ChantierPhotos({ installationId, installation, onChange 
     const index = imgs.findIndex((x) => x.id === att.id)
     if (index >= 0) setViewer({ phase: phaseKey, index })
   }
-  const viewerImages = viewer ? phaseImages(viewer.phase) : []
-  const viewerAtt = viewer ? viewerImages[viewer.index] : null
-  const step = (delta) => setViewer((v) => {
-    if (!v) return v
-    const imgs = phaseImages(v.phase)
-    if (!imgs.length) return null
-    const next = (v.index + delta + imgs.length) % imgs.length
-    return { ...v, index: next }
-  })
 
   // APX27 — vue « Comparer » : appariement avant/après PAR ORDRE (aucune
   // métadonnée ne relie une photo « avant » précise à SON « après » — la
@@ -326,6 +313,7 @@ export default function ChantierPhotos({ installationId, installation, onChange 
           </Button>
         </div>
       )}
+      <SuiviEnvois envois={envois} />
       {/* VX227 — lien croisé discret vers les photos terrain des interventions
           de ce chantier (magasins jamais fusionnés, mais navigables). */}
       <div className="flex items-center justify-between gap-2">
@@ -341,7 +329,7 @@ export default function ChantierPhotos({ installationId, installation, onChange 
         <Images className="size-3.5" aria-hidden="true" />
         <span>
           {totalPhotos} photo{totalPhotos > 1 ? 's' : ''}
-          {photosInterventions > 0 && ` du chantier · ${photosInterventions} photo${photosInterventions > 1 ? 's' : ''} des interventions`}
+          {photosInterventions > 0 && `, dont ${photosInterventions} des interventions`}
           {' · '}{phasesCouvertes}/{PHASES.length} phase
           {phasesCouvertes > 1 ? 's' : ''} couverte{phasesCouvertes > 1 ? 's' : ''}
         </span>
@@ -378,11 +366,6 @@ export default function ChantierPhotos({ installationId, installation, onChange 
         <div className="flex flex-wrap gap-4">
           {groupes.map((p) => {
             const atts = byPhaseAll(p.key)
-            // VX44 — le nudge « À compléter » reste l'obligation PROPRE du
-            // chantier (comme le compteur d'en-tête ci-dessus) : une phase
-            // documentée uniquement par une intervention liée n'éteint pas
-            // l'incitation, sinon la galerie unifiée masquerait un vrai trou.
-            const chantierManquant = !p.lecture && byPhase(p.key).length === 0
             return (
               <div key={p.key} className="min-w-[220px] flex-1">
                 <div className="mb-1.5 flex items-center justify-between">
@@ -390,27 +373,30 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                     {p.label} ({atts.length})
                     {/* VX44 — badge sur une phase vide : signale ce qu'il reste
                         à documenter. */}
-                    {chantierManquant && (
-                      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                    {!p.lecture && atts.length === 0 && (
+                      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-xs font-medium text-warning">
                         À compléter
                       </span>
                     )}
                   </strong>
-                  {peutJoindre && !p.lecture && (
+                  {peutJoindre && !p.lecture && !telephone && (
                     <>
-                      <input ref={fileRefs[p.key]} type="file" className="sr-only"
-                             accept="application/pdf,image/png,image/jpeg,image/webp"
-                             capture="environment"
-                             onChange={(e) => { upload(p.key, e.target.files?.[0]); e.target.value = '' }} />
+                      <input ref={fileRefs[p.key]} type="file" className="sr-only" multiple accept={ACCEPTED}
+                             onChange={(e) => { upload(p.key, [...e.target.files]); e.target.value = '' }} />
                       <Button type="button" size="sm" variant="outline"
-                              loading={busyPhase === p.key}
+                              disabled={envois.enCours}
                               onClick={() => fileRefs[p.key].current?.click()}>
-                        {busyPhase === p.key ? null : <Plus />}
-                        {busyPhase === p.key ? 'Envoi…' : 'Ajouter'}
+                        <Plus /> Ajouter
                       </Button>
                     </>
                   )}
                 </div>
+                {peutJoindre && !p.lecture && telephone && (
+                  <div className="mb-2">
+                    <BoutonsPhotoFichier sujet={p.label} consigne={false} accept={ACCEPTED} maxSize={MAX_SIZE}
+                      disabled={envois.enCours} onChoix={(fichiers, refus) => deposer(p.key, fichiers, refus)} />
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-1.5">
                   {atts.length === 0 && (
                     <span className="text-xs text-muted-foreground">Aucun fichier.</span>
@@ -419,8 +405,9 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                     // D-CHL5-96 — portée par un document signé : éteinte pour l'équipe, avec la raison ;
                     // le Directeur garde le geste (fenêtre commune « Passer outre »).
                     const figee = !directeur && a.origin !== 'intervention' ? a.photo_figee : null
+                    const retirable = a.origin !== 'intervention' && (isAdmin || a.peut_retirer)
                     return (
-                    <div key={a.id} className="flex flex-col items-center gap-1">
+                    <div key={a.id} className="flex w-28 flex-col items-center gap-1 text-center">
                       <div className="relative">
                         {isImage(a) ? (
                           // NTMOB17 — en mode économie de données la vignette
@@ -439,34 +426,37 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                             </span>
                           </a>
                         )}
-                        {isAdmin && a.origin !== 'intervention' && (
+                        {retirable && (
                           <IconButton
                             label="Retirer"
                             variant="destructive"
                             disabled={Boolean(figee)}
                             aria-describedby={figee ? `photo-figee-${a.id}` : undefined}
                             onClick={() => setToDelete(a)}
-                            className="absolute -right-1.5 -top-1.5 size-5 rounded-full p-0 [&_svg]:size-3"
+                            className="absolute -right-1.5 -top-1.5 size-6 !min-h-6 rounded-full p-0 [&_svg]:size-3"
                           >
                             <X />
                           </IconButton>
                         )}
                       </div>
-                      {isAdmin && figee && (
+                      {retirable && figee && (
                         <p id={`photo-figee-${a.id}`} className="max-w-40 text-[13px] leading-tight text-muted-foreground">{figee}</p>
+                      )}
+                      {dateEtAuteur(a) && (
+                        <span className="w-full break-words text-xs text-muted-foreground">{dateEtAuteur(a)}</span>
                       )}
                       {/* APX27 — badge d'origine : une photo d'intervention est
                           EN LECTURE ici (pas de re-tag/suppression — elle
                           appartient à SA fiche intervention). */}
                       {a.origin === 'intervention' ? (
-                        <Badge tone="info" className="max-w-16 truncate text-[10px]" title={a.originLabel}>
+                        <Badge tone="info" className="max-w-full whitespace-normal break-words text-center text-xs">
                           {a.originLabel}
                         </Badge>
                       ) : peutJoindre && (
                         /* L5 — sélecteur de phase : re-tague la pièce sans ré-upload. */
                         <Select value={a.phase || 'avant'}
                                 onValueChange={(v) => movePhase(a, v)}>
-                          <SelectTrigger className="h-6 w-16 px-1.5 text-[11px]"
+                          <SelectTrigger className="h-7 w-24 px-1.5 text-xs"
                                          aria-label="Déplacer vers une autre phase">
                             <SelectValue />
                           </SelectTrigger>
@@ -514,53 +504,12 @@ export default function ChantierPhotos({ installationId, installation, onChange 
         </div>
       )}
 
-      {/* N4 — visionneuse plein écran in-app (préc/suiv dans la phase). */}
-      {viewerAtt && (
-        <div
-          className="fixed inset-0 z-[var(--z-overlay)] flex items-center justify-center bg-black/80 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setViewer(null)}
-        >
-          <IconButton
-            label="Fermer"
-            variant="outline"
-            className="absolute right-3 top-3"
-            onClick={(e) => { e.stopPropagation(); setViewer(null) }}
-          >
-            <X />
-          </IconButton>
-          {viewerImages.length > 1 && (
-            <IconButton
-              label="Précédent"
-              variant="outline"
-              className="absolute left-3"
-              onClick={(e) => { e.stopPropagation(); step(-1) }}
-            >
-              <ChevronLeft />
-            </IconButton>
-          )}
-          <img
-            src={viewerAtt.url}
-            alt={viewerAtt.filename}
-            className="max-h-[85vh] max-w-[85vw] rounded-md object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-          {viewerImages.length > 1 && (
-            <IconButton
-              label="Suivant"
-              variant="outline"
-              className="absolute right-3 top-1/2"
-              onClick={(e) => { e.stopPropagation(); step(1) }}
-            >
-              <ChevronRight />
-            </IconButton>
-          )}
-          <span className="absolute bottom-3 text-xs text-white/80">
-            {viewerAtt.filename} · {viewer.index + 1}/{viewerImages.length}
-          </span>
-        </div>
-      )}
+      <VisionneusePhoto
+        photos={viewer ? phaseImages(viewer.phase).map((a) => ({ ...a, legende: dateEtAuteur(a) })) : []}
+        index={viewer?.index}
+        onIndex={(index) => setViewer((v) => v && { ...v, index })}
+        onFermer={() => setViewer(null)}
+      />
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => { if (!o) setToDelete(null) }}>
         <AlertDialogContent>

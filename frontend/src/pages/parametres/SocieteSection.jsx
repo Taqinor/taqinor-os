@@ -4,6 +4,7 @@
 // e2e : input[name="email"]). La couleur d'accent (donnée utilisateur) pilote
 // encore les aperçus de couleur via styles en ligne.
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
 import {
@@ -14,8 +15,7 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { Card, CardContent, Input, Textarea } from '../../ui'
 import { Ic, SectionTitle, Field, UploadZone } from './peComponents'
 import { mediaUrl } from './peConstants'
-import DemoResetButton from './DemoResetButton'
-import PresentationModeToggle from './PresentationModeToggle'
+import { PhrasePortee } from './SectionEnregistrement'
 
 // L773 — indice de format des identifiants marocains affiché pendant la
 // saisie (longueur en chiffres). APAR31 : l'ICE est NORMALISÉ par le serveur
@@ -40,6 +40,16 @@ function idHint(field, value) {
   return null
 }
 
+// TP-27 — où chaque identifiant paraît, relevé dans les gabarits PDF
+// (templates/pdf et ligne légale des devis).
+const IMPRIME_SUR = {
+  ice: 'Imprimé sur : devis, factures, avoirs, bons et reçus.',
+  identifiant_fiscal: 'Imprimé sur : factures, avoirs, bons, reçus et devis d’une page.',
+  rc: 'Imprimé sur : devis, factures, avoirs, bons et reçus.',
+  patente: 'Imprimé sur : factures, avoirs, bons de commande, reçus et devis d’une page.',
+  cnss: 'Imprimé sur : factures, avoirs, notes de débit et bons de commande.',
+}
+
 export default function SocieteSection({ accent, profile, form, set, uploading, dispatch }) {
   // L772 — bloc « Champs hérités (France) » (SIRET / TVA intra) replié par défaut.
   const [showLegacyFr, setShowLegacyFr] = useState(false)
@@ -52,6 +62,9 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
   // bandeau) : on la lit directement dans le store, via le même mapping DRF
   // que les autres formulaires (`useServerFieldErrors`).
   const saveError = useSelector((s) => s.parametres.error)
+  // Le mode présentation se change dans l'onglet « Démo & Onboarding » : ici,
+  // sa valeur seulement, sur une société de démonstration.
+  const user = useSelector((s) => s.auth.user)
   const { errors: fieldErrors, setFromResponse, clearField } = useServerFieldErrors()
   useEffect(() => {
     if (saveError) setFromResponse(saveError)
@@ -74,10 +87,20 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
 
   return (
     <>
-      {/* NTDMO7/10 — contrôles Démo (sociétés démo seules) : mode présentation
-          + réinitialisation des données. */}
-      <PresentationModeToggle />
-      <DemoResetButton />
+      {/* NTDMO7/10 — sociétés démo seules. */}
+      {user?.company_est_demo && (
+        <p className="text-[12px] text-muted-foreground">
+          <span>
+            Mode présentation : {user.company_mode_presentation_actif ? 'activé' : 'désactivé'}
+          </span>{' · '}
+          <Link
+            className="font-medium text-primary underline"
+            to="/parametres?onglet=demo_onboarding"
+          >
+            Modifier dans Démo &amp; Onboarding
+          </Link>
+        </p>
+      )}
       {/* ── Carte d'aperçu en direct ── */}
       <div
         className="overflow-hidden rounded-xl border shadow-ui-sm"
@@ -107,7 +130,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             <h3 className="font-display text-[1.05rem] font-extrabold tracking-tight" style={{ color: accent }}>
               {form.nom || 'Nom de votre entreprise'}
             </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p dir="ltr" className="mt-0.5 text-xs text-muted-foreground">
               {[form.adresse, form.email, form.telephone].filter(Boolean).join(' · ') || 'Adresse · Email · Téléphone'}
             </p>
           </div>
@@ -155,7 +178,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
               <div className="pe-grid-2">
                 <Field label="Email" htmlFor="pe-email">
                   <Input
-                    id="pe-email" name="email" type="email" value={form.email} onChange={setEmail}
+                    id="pe-email" dir="ltr" name="email" type="email" value={form.email} onChange={setEmail}
                     invalid={!!fieldErrors.email}
                     aria-describedby={fieldErrors.email ? 'pe-email-error' : undefined}
                     placeholder="contact@entreprise.ma"
@@ -168,7 +191,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 </Field>
                 <Field label="Téléphone" htmlFor="pe-telephone">
                   <Input
-                    id="pe-telephone" name="telephone" value={form.telephone} onChange={setTelephone}
+                    id="pe-telephone" dir="ltr" name="telephone" value={form.telephone} onChange={setTelephone}
                     invalid={!!fieldErrors.telephone}
                     aria-describedby={fieldErrors.telephone ? 'pe-telephone-error' : undefined}
                     placeholder="+212 6 XX XX XX XX"
@@ -189,7 +212,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
               <SectionTitle label="Informations légales" icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></>}/>
               <div className="pe-grid-2">
                 <Field label="RIB / IBAN" htmlFor="pe-rib">
-                  <Input id="pe-rib" name="rib" value={form.rib} onChange={onField} {...errProps('rib')} placeholder="RIB 24 chiffres / IBAN"/>
+                  <Input id="pe-rib" dir="ltr" name="rib" value={form.rib} onChange={onField} {...errProps('rib')} placeholder="RIB 24 chiffres / IBAN"/>
                   {fieldErr('rib')}
                 </Field>
                 <Field label="Banque" htmlFor="pe-banque">
@@ -263,7 +286,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             <CardContent className="pt-4 sm:pt-5">
               <SectionTitle label="Identifiants légaux (Maroc)" icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></>}/>
               <p className="mb-2.5 text-[11.5px] text-muted-foreground">
-                L'ICE, l'IF et le RC apparaissent en pied de page de vos factures.
+                Un champ vide ne s'imprime pas.
               </p>
               {/* L771 — ICE obligatoire pour la facturation : bannière non bloquante. */}
               {!String(form.ice || '').trim() && (
@@ -277,32 +300,32 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 </div>
               )}
               <div className="pe-grid-2">
-                <Field label="ICE" required htmlFor="pe-ice">
-                  <Input id="pe-ice" name="ice" value={form.ice} onChange={onField} {...errProps('ice')} placeholder="000000000000000"/>
+                <Field label="ICE" required htmlFor="pe-ice" aide={IMPRIME_SUR.ice}>
+                  <Input id="pe-ice" dir="ltr" name="ice" value={form.ice} onChange={onField} {...errProps('ice')} placeholder="000000000000000"/>
                   {fieldErr('ice')}
                   {idHint('ice', form.ice) && (
                     <p className="text-[11px] text-muted-foreground">{idHint('ice', form.ice)}</p>
                   )}
                 </Field>
-                <Field label="IF (Identifiant Fiscal)" htmlFor="pe-if">
+                <Field label="IF (Identifiant Fiscal)" htmlFor="pe-if" aide={IMPRIME_SUR.identifiant_fiscal}>
                   <Input id="pe-if" name="identifiant_fiscal" value={form.identifiant_fiscal} onChange={onField} {...errProps('identifiant_fiscal')} placeholder="00000000"/>
                   {fieldErr('identifiant_fiscal')}
                   {idHint('identifiant_fiscal', form.identifiant_fiscal) && (
                     <p className="text-[11px] text-muted-foreground">{idHint('identifiant_fiscal', form.identifiant_fiscal)}</p>
                   )}
                 </Field>
-                <Field label="RC (Registre de Commerce)" htmlFor="pe-rc">
+                <Field label="RC (Registre de Commerce)" htmlFor="pe-rc" aide={IMPRIME_SUR.rc}>
                   <Input id="pe-rc" name="rc" value={form.rc} onChange={onField} {...errProps('rc')} placeholder="N° RC"/>
                   {fieldErr('rc')}
                 </Field>
-                <Field label="Patente / Taxe professionnelle" htmlFor="pe-patente">
+                <Field label="Patente / Taxe professionnelle" htmlFor="pe-patente" aide={IMPRIME_SUR.patente}>
                   <Input id="pe-patente" name="patente" value={form.patente} onChange={onField} {...errProps('patente')} placeholder="00000000"/>
                   {fieldErr('patente')}
                   {idHint('patente', form.patente) && (
                     <p className="text-[11px] text-muted-foreground">{idHint('patente', form.patente)}</p>
                   )}
                 </Field>
-                <Field label="CNSS" htmlFor="pe-cnss">
+                <Field label="CNSS" htmlFor="pe-cnss" aide={IMPRIME_SUR.cnss}>
                   <Input id="pe-cnss" name="cnss" value={form.cnss} onChange={onField} {...errProps('cnss')} placeholder="N° affiliation CNSS"/>
                   {fieldErr('cnss')}
                   {idHint('cnss', form.cnss) && (
@@ -345,7 +368,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
         <div className="flex flex-col gap-[1.1rem]">
 
           {/* Logo */}
-          <Card>
+          <Card id="pe-logo" tabIndex={-1}>
             <CardContent className="pt-4 sm:pt-5">
               <SectionTitle label="Logo de l'entreprise" icon={<><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>}/>
               <UploadZone
@@ -356,6 +379,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 onDelete={() => dispatch(deleteLogo())}
                 uploading={uploading}
               />
+              <PhrasePortee section="logo" className="mt-2" />
             </CardContent>
           </Card>
 
@@ -371,6 +395,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 onDelete={() => dispatch(deleteSignature())}
                 uploading={uploading}
               />
+              <PhrasePortee section="signature" className="mt-2" />
             </CardContent>
           </Card>
 

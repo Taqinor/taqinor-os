@@ -197,3 +197,118 @@ class PurgeTaskTests(PurgeBase):
         result = purge_corbeille_echue()
         self.assertFalse(result['dry_run'])
         self.assertFalse(Document.objects.filter(pk=doc.pk).exists())
+
+
+class PieceComptableTests(PurgeBase):
+    """DT-07 — facture de vente ou justificatif de dépense : jamais effacé
+    pour de bon, sauf par le Directeur qui passe outre (tracé)."""
+    ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+    def setUp(self):
+        super().setUp()
+        self.facture = self._doc(self.co_a, self.folder_a, 'FAC-202701-0001.pdf')
+        self.facture.custom_data = {
+            'routage_reference': 'FAC-202701-0001',
+            'routage_source': 'ventes_facture'}
+        self.facture.save(update_fields=['custom_data'])
+        self._en_corbeille_depuis(self.facture, 40)
+
+    def _api(self, nom, codes):
+        from apps.roles.models import Role
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        user = User.objects.create_user(
+            username=f'dt07-{nom}', password='x', company=self.co_a,
+            role=Role.objects.create(
+                company=self.co_a, nom=f'dt07 {nom}', permissions=codes))
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _purger(self, api, document=None, **entetes):
+        pk = (document or self.facture).pk
+        return api.post(f'/api/django/ged/documents/{pk}/purger/', **entetes)
+
+    def test_dt07_refus_explique_et_passe_outre_du_directeur(self):
+        from apps.audit.models import AuditLog
+        codes = ['ged_voir', 'ged_gerer', 'ged_gouvernance']
+        equipe = self._api('equipe', codes)
+        for entetes in ({}, self.ENTETE):
+            resp = self._purger(equipe, **entetes)
+            self.assertEqual(resp.status_code, 409, resp.content)
+            self.assertIn('une facture de vente', resp.data['detail'])
+            self.assertIn('restaurée', resp.data['detail'])
+            self.assertNotIn('passe_outre', resp.data)
+        directeur = self._api('directeur', [*codes, 'passe_outre_directeur'])
+        resp = self._purger(directeur)
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.data['passe_outre'], 'directeur')
+        self.assertTrue(Document.objects.filter(pk=self.facture.pk).exists())
+        resp = self._purger(directeur, **self.ENTETE)
+        self.assertEqual(resp.status_code, 204, resp.content)
+        self.assertFalse(Document.objects.filter(pk=self.facture.pk).exists())
+        self.assertTrue(AuditLog.objects.filter(
+            detail__contains='FAC-202701-0001.pdf').exists())
+
+    def test_dt07_ce_qui_est_une_piece_comptable(self):
+        from django.contrib.contenttypes.models import ContentType
+        from apps.ged.models import DocumentLien
+        from apps.ged.pieces_comptables import nature
+        doc = self._doc(self.co_a, self.folder_a, 'x.pdf')
+        for donnees, attendu in (
+                ({}, ''), ({'categorie': 'photo'}, ''),
+                ({'routage_source': 'ventes_remise'}, ''),
+                ({'routage_source': 'ventes_avoir'}, 'un avoir'),
+                # Critique C2 — routée avant que la source soit notée.
+                ({'routage_reference': 'FAC-202611-0001'}, 'une pièce de vente'),
+                ({'type_piece': 'facture'}, 'une facture'),
+                ({'type': 'Reçu'}, 'un justificatif de dépense')):
+            doc.custom_data = donnees
+            self.assertEqual(nature(doc), attendu, donnees)
+        doc.custom_data = {}
+        DocumentLien.objects.create(
+            company=self.co_a, document=doc, object_id=1,
+            content_type=ContentType.objects.get(
+                app_label='installations', model='demandeachat'))
+        self.assertEqual(nature(doc), 'un justificatif de dépense')
+
+    def test_dt07_modifier_les_metadonnees_garde_la_protection(self):
+        """Critique C2 — ``custom_data: {}`` n'efface pas ce que le serveur a
+        posé : la facture reste une pièce comptable."""
+        from apps.ged.pieces_comptables import nature
+        Document.objects.filter(pk=self.facture.pk).update(supprime_le=None)
+        api = self._api('meta', ['ged_voir', 'ged_gerer', 'ventes_voir', 'prix_vente_voir', 'client_pii_voir'])
+        url = f'/api/django/ged/documents/{self.facture.pk}/'
+        for envoi in ({}, {'routage_source': 'autre'}):
+            resp = api.patch(url, {'custom_data': envoi}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.facture.refresh_from_db()
+            self.assertEqual(nature(self.facture), 'une facture de vente')
+
+    def test_dt07_purge_automatique_et_destruction_la_gardent(self):
+        ordinaire = self._en_corbeille_depuis(
+            self._doc(self.co_a, self.folder_a, 'brouillon'), 40)
+        res = services.purger_corbeille_echue(self.co_a, apply=True)
+        self.assertEqual((res['purges'], res['proteges']), (1, 1))
+        self.assertFalse(Document.objects.filter(pk=ordinaire.pk).exists())
+        from apps.ged.models import DemandeDisposition
+        demande = DemandeDisposition.objects.create(
+            company=self.co_a, libelle='Lot', action='detruire',
+            statut='approuvee', documents=[self.facture.pk])
+        self.assertEqual(
+            services.executer_demande_disposition(demande, user=self.admin_a), [])
+        self.assertTrue(Document.objects.filter(pk=self.facture.pk).exists())
+
+    def test_dt07_effacer_la_version_ne_contourne_pas(self):
+        from apps.ged.models import DocumentVersion
+        version = DocumentVersion.objects.create(
+            company=self.co_a, document=self.facture, version=1,
+            file_key='attachments/dt07.pdf', filename='f.pdf', size=1,
+            mime='application/pdf')
+        api = self._api('version', ['ged_voir', 'ged_gerer', 'ged_gouvernance'])
+        # Visible de ce compte (une pièce de vente routée exige le droit ventes).
+        Document.objects.filter(pk=self.facture.pk).update(
+            supprime_le=None, custom_data={'categorie': 'facture'})
+        resp = api.delete(f'/api/django/ged/versions/{version.pk}/')
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertTrue(DocumentVersion.objects.filter(pk=version.pk).exists())

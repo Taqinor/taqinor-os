@@ -15,7 +15,7 @@ Heure murale (invariant 14) : `fait_le` et `created_at` sont lus à l'heure loca
 """
 import datetime
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from django.db.models import BooleanField, Exists, ExpressionWrapper, OuterRef, Q
 from django.utils import timezone
@@ -24,6 +24,7 @@ from apps.taches.choix import (
     CanalIncitation, ClePreference, FamilleObligation, Moment, SectionJournee, StatutProjet, StatutTache,
     TypeIncitationEcran)
 from apps.taches.confidentialite import est_confidentielle
+from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.journee import LignePlanJour, PlanJour
 from apps.taches.models.projets import RevueProjet
 from apps.taches.models.rythme import IncitationCoach, Preference, ReglagesRythme
@@ -146,6 +147,23 @@ def item_de_tache(tache, focus=frozenset()):
         confidentielle=est_confidentielle(tache), created_at=_local(tache.created_at))
 
 
+def reportees_ce_jour(user, jour, items, travailles):
+    """TT-54 — ids des tâches PRESSÉES mais prévues après `jour` que `user` y a posées pendant le jour `jour` (geste
+    annulable non annulé) : elles ne reviennent pas sous Proposé ce jour-là. Aucune requête sans telle tâche."""
+    futures = {i.id for i in items
+               if i.jour_prevu is not None and i.jour_prevu > jour and classement.raison_presse(i, jour, travailles)}
+    if not futures:
+        return frozenset()
+    debut, fin = bornes_du_jour(jour)
+    gestes = (_du_compte(GesteAnnulable, user).filter(created_at__gte=debut, created_at__lt=fin,
+                                                      annule_le__isnull=True)
+              .values_list('operations', flat=True))
+    return frozenset(
+        op['id'] for operations in gestes for op in operations
+        if op.get('objet') == 'tache' and op.get('champ') == 'jour_prevu' and op.get('id') in futures
+        and op.get('apres') != op.get('avant'))
+
+
 def item_d_activite(activite):
     """`ItemPur` d'une activité ERP ouverte (`records.Activity`) : sa date due est son jour."""
     return classement.ItemPur(
@@ -219,12 +237,13 @@ ESSENTIELLE_VIVANTE = Q(essentielle=True, tache__is_deleted=False) & ~Q(tache__s
 
 def lignes_du_plan(plan):
     """Les lignes d'un plan, chacune annotée `essentielle_vivante` (`ESSENTIELLE_VIVANTE`) et
-    `activite_portee` (son activité ERP porte une tâche : lien ou conversion, la même définition que
+    `activite_portee` (son activité ERP porte une tâche du propriétaire : lien ou conversion, la même définition que
     `activites_closes_du_jour`) — une requête ; aucune sans plan."""
     if plan is None:
         return []
     vivante = ExpressionWrapper(ESSENTIELLE_VIVANTE, output_field=BooleanField())
     portee = Exists(Tache.all_objects.filter(company_id=OuterRef('company_id'),
+                                             proprietaire_id=OuterRef('plan__proprietaire_id'),
                                              activite_origine_id=OuterRef('activite_id')))
     return list(plan.ligneplanjour_set.annotate(essentielle_vivante=vivante, activite_portee=portee))
 
@@ -267,13 +286,44 @@ def travailles_autour(user, jour):
                                          jour + datetime.timedelta(days=JOURS_APRES)))
 
 
-def activites_de_la_journee(user, jour, reglages):
+def activites_de_la_journee(user, jour, reglages, lignes=()):
     """Activités ERP ouvertes dues au plus tard `jour` (`records.selectors.activites_ouvertes_pour`),
-    seulement si « Afficher mes activités ERP » est allumé (défaut : oui)."""
+    seulement si « Afficher mes activités ERP » est allumé (défaut : oui), moins les doublons du suivi des
+    relances (`_sans_relances_suivies`). LA liste de tous les lecteurs d'une journée."""
     if reglages is not None and not reglages.erp_dans_journee:
         return []
     from apps.records.selectors import activites_ouvertes_pour
-    return list(activites_ouvertes_pour(user, jusquau=jour))
+    return _sans_relances_suivies(user, jour, list(activites_ouvertes_pour(user, jusquau=jour)), lignes)
+
+
+def _leads_au_suivi(user, jour):
+    """(le lead de chaque touche comptée dans « Suivi des relances », le nombre en retard) : dues au jour ou en
+    retard, `owner=user` (un admin ne compte pas l'équipe) ; rien sans `crm_voir`."""
+    if not user.has_erp_permission('crm_voir'):
+        return [], 0
+    from apps.crm.selectors import relance_etapes_dues
+    du_jour, en_retard = (
+        list(relance_etapes_dues(user.company, user, scope=portee, owner=user, today=jour)
+             .values_list('lead_id', flat=True))
+        for portee in ('today', 'overdue'))
+    return du_jour + en_retard, len(en_retard)
+
+
+def _sans_relances_suivies(user, jour, activites, lignes):
+    """TT-73 — un lead compté au suivi n'a pas en plus la ligne de son activité AUTOMATIQUE. Elle reste si elle
+    est au plan (`lignes`), ou si le suivi n'est pas lisible : rien ne disparaît des deux côtés."""
+    au_plan = {ligne.activite_id for ligne in lignes}
+    doublons = {a.pk: a.object_id for a in activites
+                if a.auto_relance and a.pk not in au_plan and a.content_type is not None
+                and (a.content_type.app_label, a.content_type.model) == ('crm', 'lead')}
+    if not doublons:
+        return activites
+    try:
+        suivis = set(_leads_au_suivi(user, jour)[0])
+    except Exception:  # noqa: BLE001 — suivi en échec : l'activité reste
+        logger.warning('taches : suivi des relances illisible pour le compte %s', user.pk, exc_info=True)
+        return activites
+    return [a for a in activites if a.pk not in doublons or doublons[a.pk] not in suivis]
 
 
 def _cle_affichage(section, J, travailles):
@@ -321,10 +371,12 @@ def lire_journee(user, jour, *, charger=None, reglages=None, travailles=None, ta
         qs = taches_de_la_journee(user, jour)
         taches = charger(qs) if charger is not None else qs.select_related(
             'projet', 'recurrence', 'parent', 'parent__projet', 'bloquee_par')
-    for tache in taches:
-        journee.items[(TACHE, tache.pk)] = item_de_tache(tache, focus)
+    items = {tache: item_de_tache(tache, focus) for tache in taches}
+    reportees = reportees_ce_jour(user, jour, items.values(), journee.travailles)
+    for tache, item in items.items():
+        journee.items[(TACHE, tache.pk)] = replace(item, reportee_ce_jour=True) if tache.pk in reportees else item
         journee.objets[(TACHE, tache.pk)] = tache
-    for activite in activites_de_la_journee(user, jour, reglages):
+    for activite in activites_de_la_journee(user, jour, reglages, lignes):
         journee.items[(ACTIVITE, activite.pk)] = item_d_activite(activite)
         journee.objets[(ACTIVITE, activite.pk)] = activite
     _ranger(journee)
@@ -411,14 +463,15 @@ def faites_du_jour(user, jour):
 
 def activites_closes_du_jour(user, jour):
     """Ids des activités ERP que `user` a closes le jour local `jour` (`records.selectors.
-    activites_closes_par`), MOINS celles qui portent une tâche (conversion d'un à-faire, lien) : la
+    activites_closes_par`), MOINS celles qui portent une tâche DE `user` (conversion d'un à-faire, lien) : la
     tâche compte déjà, une même chose n'est jamais comptée deux fois (une conversion clôt sa source
     sans que rien n'ait été fait). Une requête."""
     if getattr(user, 'company_id', None) is None or getattr(user, 'pk', None) is None:
         return []
     from apps.records.selectors import activites_closes_par
     debut, fin = bornes_du_jour(jour)
-    portees = (Tache.all_objects.filter(company_id=user.company_id, activite_origine_id__isnull=False)
+    portees = (Tache.all_objects.filter(company_id=user.company_id, proprietaire=user,
+                                        activite_origine_id__isnull=False)
                .values('activite_origine_id'))
     return list(activites_closes_par(user, debut, fin).exclude(pk__in=portees).values_list('pk', flat=True))
 
@@ -429,7 +482,7 @@ ROUTINE = Q(recurrence__isnull=False, recurrence__frequence__in=FREQUENCES_ROUTI
 
 def _faites_de_la_periode(user, du, au, J):
     """`({jour: [ItemPur]}, [(jour, titre)])` des faites de [du, min(au, J)] : les tâches PASSÉES à `fait` ce jour
-    local, et les activités ERP closes par lui moins celles qui portent une tâche (comptées déjà :
+    local, et les activités ERP closes par lui moins celles qui portent une de ses tâches (comptées déjà :
     `activites_closes_du_jour`). Une lecture de tâches et une d'activités pour toute la période."""
     dernier = min(au, J)
     if dernier < du or getattr(user, 'company_id', None) is None or getattr(user, 'pk', None) is None:
@@ -444,7 +497,8 @@ def _faites_de_la_periode(user, du, au, J):
         par_jour.setdefault(timezone.localtime(tache.fait_le).date(), []).append(classement.ItemPur(
             id=tache.pk, statut=tache.statut, parent_id=tache.parent_id, routine=_routine(tache),
             estimation_minutes=tache.estimation_minutes))
-    portees = (Tache.all_objects.filter(company_id=user.company_id, activite_origine_id__isnull=False)
+    portees = (Tache.all_objects.filter(company_id=user.company_id, proprietaire=user,
+                                        activite_origine_id__isnull=False)
                .values('activite_origine_id'))
     closes = (activites_closes_par(user, debut, fin).exclude(pk__in=portees)
               .order_by('-done_at', '-pk').values_list('done_at', 'summary'))
@@ -625,17 +679,12 @@ def _interventions(user, jour):
 
 
 def _touches(user, jour):
-    """« Suivi des relances : n » — touches dues aujourd'hui + en retard dont `user` est le
-    responsable (`owner=user` : un admin ne compte pas l'équipe), si `crm_voir`."""
-    if not user.has_erp_permission('crm_voir'):
-        return []
-    from apps.crm.selectors import relance_etapes_dues
-    du_jour = relance_etapes_dues(user.company, user, scope='today', owner=user, today=jour).count()
-    en_retard = relance_etapes_dues(user.company, user, scope='overdue', owner=user, today=jour).count()
-    if du_jour + en_retard == 0:
+    """« Suivi des relances : n » — les touches de `_leads_au_suivi`."""
+    leads, en_retard = _leads_au_suivi(user, jour)
+    if not leads:
         return []
     return [_obligation(FamilleObligation.TOUCHES, None, TITRE_TOUCHES, jour, URL_RELANCES,
-                        nb=du_jour + en_retard, en_retard=en_retard)]
+                        nb=len(leads), en_retard=en_retard)]
 
 
 _LECTEURS = {

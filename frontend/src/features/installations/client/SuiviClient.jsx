@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import PhotoEnGrand from './PhotoEnGrand'
 import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
@@ -204,6 +205,22 @@ function ligneGaranties(garanties) {
       ? `${g.libelle.trim()}${NB}: ${dureeEnMots(g.duree_mois)}` : null))
     .filter(Boolean)
   return morceaux.length > 0 ? morceaux.join(' · ') : null
+}
+
+/* PT-14 — le dossier de la loi 82-21 après la pose : ce que le serveur sait, rien de
+   plus (ni date d'accord promise, ni organisme deviné). */
+function ligneDossier(d) {
+  if (!['depose', 'complement', 'accepte'].includes(d?.etat)) return null
+  const depose = dateLongue(d.depose_le)
+  const accepte = dateLongue(d.accepte_le)
+  const chez = d.organisme ? ` (${d.organisme})` : ''
+  const depot = depose ? `déposé le ${depose}` : 'déposé'
+  if (d.etat === 'accepte') {
+    return `${accepte ? `accepté le ${accepte}` : 'accepté'}${chez}${depose ? `, ${depot}` : ''}.`
+  }
+  return d.etat === 'complement'
+    ? `${depot}. Un complément est demandé${chez}.`
+    : `${depot}. En attente de la réponse de l'organisme${chez}.`
 }
 
 /* ACHT1902 — la réponse du client à sa date de pose. États servis :
@@ -411,6 +428,7 @@ function lignesDeLEtape(etapes, rang, datePose) {
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
 export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, onRepondre = null }) {
   const s = suivi || {}
+  const [photo, setPhoto] = useState(null) // PT-17 — la photo ouverte en grand
   // Le prochain passage est choisi par le SERVEUR, une fois pour l'aperçu du bureau et pour
   // chaque lien du client : aucune page n'en choisit un autre.
   const intervention = s.prochain_passage ?? null
@@ -419,6 +437,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const documents = Array.isArray(s.documents) ? s.documents : []
   const nouvelles = lignesNouvelles(servies)
   const garanties = ligneGaranties(s.garanties)
+  const dossier = ligneDossier(s.dossier_reseau)
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
   // PC3-05 — une seule clé : l'étape marquée « Vous êtes ici », à défaut le rang servi.
   const rang = idx >= 0 ? idx + 1 : Number.isInteger(s.etape_courante) ? s.etape_courante : null
@@ -465,6 +484,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     rang < 3 && datePose ? `Votre pose ${passee ? 'était' : 'est'} prévue ${datePose}.` : null,
     ...(enRoute || surPlace ? [] : lignesDeLEtape(etapes, rang, datePose)),
     ...(rang === 4 ? lignesDePoseEnCours(s.pose, datePose, retour) : []),
+    // PT-13 — la raison est celle du serveur ; sans elle, rien n'est inventé.
+    passee && !enRoute && !surPlace && finPassee ? s.pose.raison_depassee : null,
     passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
     ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
     !surPlace && !passee && !dejaDit ? ligneFenetre(intervention) : null,
@@ -533,6 +554,11 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
             )
           })}
         </ol>
+        {dossier && (
+          <p className="ch-suivi__dossier">
+            <strong>Dossier réseau (loi{NB}82-21)</strong>{NB}: {dossier}
+          </p>
+        )}
       </section>
 
       {children}
@@ -547,10 +573,12 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                   {n.date && <span className="ch-suivi__nouvelle-date">{dateCourte(n.date)}</span>}
                   <span className="ch-suivi__nouvelle-texte">{n.texte}</span>
                   {n.photos.map((url, i) => (
-                    <a key={url} className="ch-suivi__vignette" href={url} target="_blank" rel="noopener noreferrer"
+                    <button key={url} type="button" className="ch-suivi__vignette"
+                      onClick={() => setPhoto({
+                        url, titre: `Photo de votre chantier${dateLongue(n.date) ? `, ${dateLongue(n.date)}` : ''}` })}
                       aria-label={`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`}>
                       <img src={url} alt="" width="44" height="44" loading="lazy" />
-                    </a>
+                    </button>
                   ))}
                 </li>
               ))}
@@ -595,6 +623,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
       </section>
 
       <PiedContact nom={nomContact} role={roleContact} e164={e164} />
+      <PhotoEnGrand photo={photo} onFermer={() => setPhoto(null)} />
     </div>
   )
 }

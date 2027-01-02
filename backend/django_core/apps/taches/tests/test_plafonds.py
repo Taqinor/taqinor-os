@@ -183,7 +183,8 @@ class PlafondsTests(AssertQueryBudgetMixin, TestCase):
         premiere = Tache.objects.filter(proprietaire=self.compte, parent__isnull=True, jour_prevu=self.jour)
         url = URL_FICHE.format(id=premiere.order_by('pk').first().pk)
         self._lire(url)
-        with self.assertMaxQueries(16):
+        # TT-44 : +3 (préférences, calendrier de la société) pour `prochain_jour_ouvre` ; 17 mesuré.
+        with self.assertMaxQueries(17):
             self._lire(url)
 
     def test_liste_des_projets(self):

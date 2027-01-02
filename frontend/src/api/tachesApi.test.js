@@ -209,6 +209,13 @@ describe('TCH42 — conventions', () => {
     expect(api.post.mock.calls[4][1]).toEqual({})
   })
 
+  it('la déconnexion oublie le propriétaire attendu', async () => {
+    client.definirProprietaire(7)
+    window.dispatchEvent(new CustomEvent('taqinor:auth-logout'))
+    await client.terminerTache(20)
+    expect(api.post.mock.calls[0][1]).toEqual({})
+  })
+
   it('les trois routes à jeton envoient le jeton, jamais le cookie seul', async () => {
     await client.capturer({ titre: 'appeler' }, 'tqc_abc')
     expect(api.post.mock.calls[0][2].headers.Authorization).toBe('Bearer tqc_abc')
@@ -230,6 +237,44 @@ describe('TCH42 — conventions', () => {
     expect(api.get).toHaveBeenLastCalledWith('/taches/aujourdhui/', { params: undefined, suppressErrorToast: true })
     await client.lireAujourdhui({ tout: 1 }, {})
     expect(api.get).toHaveBeenLastCalledWith('/taches/aujourdhui/', { params: { tout: 1 } })
+  })
+
+  it('TT-59 — pastille, « vu », agenda, rythme et réglages : chaque écran dit sa panne, jamais le toast commun', async () => {
+    const silence = { suppressErrorToast: true }
+    await client.lireBadge()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/badge/', silence)
+    await client.lireAgenda({ du: '2026-11-16', au: '2026-11-22' })
+    expect(api.get).toHaveBeenLastCalledWith('/taches/agenda/', { params: { du: '2026-11-16', au: '2026-11-22' }, ...silence })
+    await client.listerAgendasExternes()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/agendas-externes/', silence)
+    await client.lireRythme()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/rythme/', silence)
+    await client.lireReglages()
+    expect(api.get).toHaveBeenLastCalledWith('/taches/reglages/', silence)
+    await client.marquerVu({ ecran: 'aujourdhui' })
+    expect(api.post).toHaveBeenLastCalledWith('/taches/vu/', { ecran: 'aujourdhui' }, silence)
+  })
+
+  it('TT-59 — les lectures d\'À trier, Projets et Recherche transmettent `suppressErrorToast`, pages comprises', async () => {
+    const silence = { suppressErrorToast: true }
+    const lectures = [
+      [() => client.listerTaches({ vue: 'boite' }, silence), '/taches/taches/'],
+      [() => client.rechercher({ q: 'a' }, silence), '/taches/recherche/'],
+      [() => client.listerProjets({ statut: 'actif' }, silence), '/taches/projets/'],
+      [() => client.listerSuggestions(silence), '/taches/suggestions/'],
+      [() => client.lireVueProjet(7, { vue: 'liste' }, silence), '/taches/projets/7/vue/'],
+    ]
+    for (const [lire, chemin] of lectures) {
+      await lire()
+      expect(api.get).toHaveBeenLastCalledWith(chemin, expect.objectContaining(silence))
+    }
+    api.get.mockResolvedValue({ data: { results: [], next: null } })
+    await client.listerToutesLesTaches({ vue: 'boite' }, silence)
+    expect(api.get).toHaveBeenLastCalledWith('/taches/taches/', expect.objectContaining(silence))
+    await client.listerTousLesProjets({ statut: 'actif' }, silence)
+    expect(api.get).toHaveBeenLastCalledWith('/taches/projets/', expect.objectContaining(silence))
+    await client.listerTaches({ vue: 'boite' })
+    expect(api.get).toHaveBeenLastCalledWith('/taches/taches/', { params: { vue: 'boite' } })
   })
 })
 
@@ -467,5 +512,15 @@ describe('TCH42 — listes paginées lues en entier', () => {
     const lignes = await client[nom]({ vue: 'boite' })
     expect(lignes.map((l) => l.id)).toEqual([1, 2, 3])
     expect(api.get.mock.calls.every(([chemin, { params }]) => chemin === url && params.vue === 'boite')).toBe(true)
+  })
+
+  it('TT-58 — une coche muette et un ajout muet transmettent `suppressErrorToast` ; sans option, rien ne change', async () => {
+    const silence = { suppressErrorToast: true }
+    await client.terminerTache(41, {}, silence)
+    expect(api.post).toHaveBeenLastCalledWith('/taches/taches/41/terminer/', {}, silence)
+    await client.saisieRapide({ lignes: [] }, { cle: 'k1', ...silence })
+    expect(api.post).toHaveBeenLastCalledWith('/taches/saisie-rapide/', { lignes: [] }, { headers: { 'Idempotency-Key': 'k1' }, ...silence })
+    await client.terminerTache(41)
+    expect(api.post).toHaveBeenLastCalledWith('/taches/taches/41/terminer/', {})
   })
 })

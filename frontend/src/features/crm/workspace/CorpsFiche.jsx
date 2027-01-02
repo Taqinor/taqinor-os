@@ -4,7 +4,8 @@ import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { MessageCircle, Zap } from 'lucide-react'
 import { Button } from '../../../ui'
 import ActivitiesPanel from '../../../components/ActivitiesPanel'
-import AttachmentsPanel from '../../../components/AttachmentsPanel'
+import VoletPieces from '../../../components/VoletPieces'
+import gedApi from '../../../api/gedApi'
 import recordsApi from '../../../api/recordsApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import PlaybookChecklistPanel from './PlaybookChecklistPanel'
@@ -191,7 +192,13 @@ export default function CorpsFiche({
         .catch(() => { if (leadIdRef.current === requestedId) noterCompte(nom, true) })
     }
     compter('nombre d’activités', recordsApi.getActivities, (l) => setOpenActivites(l.filter((a) => !a.done).length))
-    compter('nombre de pièces', recordsApi.getAttachments, (l) => setNbPieces(l.length))
+    gedApi.getPieces({ model: 'crm.lead', id: requestedId })
+      .then((r) => {
+        if (leadIdRef.current !== requestedId) return
+        setNbPieces(r.data.length)
+        noterCompte('nombre de pièces', false)
+      })
+      .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre de pièces', true) })
   }, [leadId, noterCompte])
   useEffect(() => { loadCounts() }, [loadCounts])
 
@@ -237,7 +244,7 @@ export default function CorpsFiche({
     documents: {
       // L5F-228 — un nombre non lu se dit, il ne vaut pas « 0 ».
       compte: nonComptes.includes('nombre de pièces') ? { texte: 'Non chargé' } : { nombre: nbPieces },
-      apres: vus.has('documents') && <AttachmentsPanel model="crm.lead" id={leadId} onChange={loadCounts} />,
+      apres: vus.has('documents') && <VoletPieces model="crm.lead" id={leadId} onChange={loadCounts} />,
     },
     devis: {
       // L5F-240 — au téléphone, les chiffres du dossier (Devis auto, Calepinage) vivent dans ce groupe.

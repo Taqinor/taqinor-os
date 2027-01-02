@@ -892,6 +892,8 @@ SPECTACULAR_SETTINGS = {
         # ses codes de pièce ; le « code » des paliers API (core.ApiUsagePlan) garde
         # son nom historique « CodeEnum ». Nommage de schéma uniquement.
         'CodeEnum': 'core.models.ApiUsagePlan.Palier',
+        # TP-57 — l'aperçu d'un e-mail reprend la clé des modèles : même nom.
+        'EmailTemplateCleEnum': 'apps.parametres.models_email.EmailTemplate.Cle',
         # PEM5/PEM6 — le profil de la prise en main (« débute » / « connaît le métier ») : nom
         # de schéma propre, pour ne pas entrer en collision avec un autre champ « profil ».
         'ProfilPriseEnMainEnum': 'apps.onboarding.models.PriseEnMainAccord.PROFIL_CHOICES',
@@ -1364,6 +1366,7 @@ CELERY_TASK_ROUTES = {
     'ged.notifier_planifications_echues': {'queue': 'scheduled'},
     'installations.rappel_rdv_j1': {'queue': 'scheduled'},
     'installations.meteo_planning_j3': {'queue': 'scheduled'},
+    'installations.alerter_poses_depassees': {'queue': 'scheduled'},  # PT-13
     # Revue chantier 26/10/2026 — purge quotidienne des positions GPS (30 j).
     'installations.purger_positions_gps': {'queue': 'scheduled'},
     # Fondateur 27/10/2026 — alertes « suivi GPS interrompu » (toutes les 10 min).

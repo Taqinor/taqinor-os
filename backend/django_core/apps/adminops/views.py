@@ -183,7 +183,7 @@ class SandboxEnvironmentViewSet(viewsets.ReadOnlyModelViewSet):
                     env.cree_par, EventType.DIGEST,
                     f'Sandbox {action_label}',
                     body=f"L'environnement sandbox a été {action_label} avec succès.",
-                    company=env.company)
+                    link='/admin/sandbox', company=env.company)
         except Exception:
             logger.warning(
                 "views.SandboxEnvironmentViewSet._audit_et_notifier : erreur ignorée (mode dégradé)", exc_info=True)
@@ -291,7 +291,8 @@ class ConfigPackageViewSet(viewsets.ReadOnlyModelViewSet):
                 notify(
                     package.cree_par, EventType.DIGEST,
                     f'Package de configuration {action_label}',
-                    body=package.nom, company=package.company)
+                    body=package.nom, link='/admin/config-packages',
+                    company=package.company)
         except Exception:
             logger.warning(
                 "views.ConfigPackageViewSet._audit_et_notifier : erreur ignorée (mode dégradé)", exc_info=True)
@@ -311,7 +312,8 @@ class ConfigPackageViewSet(viewsets.ReadOnlyModelViewSet):
             if getattr(user, 'pk', None):
                 notify(
                     user, EventType.DIGEST, 'Package de configuration appliqué',
-                    body=contenu.get('_nom', ''), company=company)
+                    body=contenu.get('_nom', ''),
+                    link='/admin/config-packages', company=company)
         except Exception:
             logger.warning(
                 "views.ConfigPackageViewSet._audit_et_notifier_import : erreur ignorée (mode dégradé)", exc_info=True)

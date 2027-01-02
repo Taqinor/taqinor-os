@@ -100,6 +100,35 @@ class GelTextesEnvoiTests(TestCase):
         self.assertEqual(_gel(devis)['textes']['cgv_titre'], 'TITRE-A')
         self.assertEqual(_gel(devis)['version'], 7)
 
+    def test_portee_textes_envoye_brouillon_et_ancien(self):
+        """La phrase de portée des Modèles de documents : un devis envoyé garde
+        les textes de son envoi, un brouillon prend les nouveaux, un devis
+        envoyé avant le gel suit encore les réglages."""
+        from apps.ventes.quote_engine.builder import build_quote_data
+        modeles = DocumentTemplates.get(company=self.company)
+        modeles.cgv_titre, modeles.garantie_detail = 'TITRE-A', 'GARANTIE-A'
+        modeles.cgv_bullets = PUCES_A
+        modeles.save()
+        envoye, brouillon = self._envoyer(self._devis()), self._devis()
+        ancien = self._envoyer(self._devis())
+        Devis.objects.filter(pk=ancien.pk).update(clauses_appliquees=[])
+
+        def lus(devis):
+            textes = build_quote_data(
+                Devis.objects.get(pk=devis.pk))['doc_texts']
+            return (textes['cgv_titre'], textes['garantie_detail'],
+                    textes['cgv_bullets'])
+        avant = ('TITRE-A', 'GARANTIE-A', PUCES_A)
+        self.assertEqual([lus(d) for d in (envoye, brouillon, ancien)],
+                         [avant] * 3)
+        modeles.cgv_titre, modeles.garantie_detail = 'TITRE-B', 'GARANTIE-B'
+        modeles.cgv_bullets = ['CGV-B']
+        modeles.save()
+        apres = ('TITRE-B', 'GARANTIE-B', ['CGV-B'])
+        self.assertEqual(lus(envoye), avant)
+        self.assertEqual(lus(brouillon), apres)
+        self.assertEqual(lus(ancien), apres)
+
     def test_gel_defaut_sans_personnalisation(self):
         devis = self._envoyer(self._devis())
         gel = _gel(devis)

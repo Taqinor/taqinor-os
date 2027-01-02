@@ -321,7 +321,7 @@ etape('P171.1', ['TCH171', 'TCH98', 'TCH20', 'TCH30'], async (f) => {
   for (const t of await toutesLesTaches(p)) expect(notifs[0].corps, `« ${t.titre} » n'est pas dans le corps`).not.toContain(t.titre)
   await aller(p, '/taches/aujourdhui', 'aujourdhui')
   const panneau = await cloche(p)
-  await expect(panneau.locator('.nb-item').filter({ hasText: /^Aujourd'hui$/ })).toBeVisible()
+  await expect(panneau.locator('.nb-ligne').getByText("Aujourd'hui", { exact: true })).toBeVisible()
   await capturerF3(p, 'cloche')
 })
 
@@ -356,7 +356,7 @@ etape('P171.3', ['TCH171', 'TCH98', 'TCH20', 'TCH35'], async (f) => {
   const p = await ouvrir(f, { instant: `${J24}T10:00:00Z` })
   await aller(p, '/taches/aujourdhui', 'aujourdhui')
   const panneau = await cloche(p)
-  await panneau.locator('.nb-item').filter({ hasText: /^Rappel$/ }).click()
+  await panneau.locator('.nb-ligne').getByText('Rappel', { exact: true }).click()
   await expect(p).toHaveURL(new RegExp(`/taches/aujourdhui\\?tache=${fournisseur.id}$`))
   const sonne = p.getByRole('group', { name: 'Ce rappel vient de sonner' })
   await expect(sonne).toBeVisible({ timeout: 30_000 })

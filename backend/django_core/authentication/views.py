@@ -2041,19 +2041,20 @@ class TwoFactorStatusView(APIView):
 # ── Sessions actives & révocation (N96) ────────────────────────────────────
 class SessionListView(generics.ListAPIView):
     """GET — liste les sessions actives (non révoquées) de l'utilisateur
-    connecté, scopées à sa société. La session courante (déduite du cookie
+    connecté dans TOUTES ses sociétés, pas seulement l'active : un appareil
+    perdu doit rester visible. La session courante (déduite du cookie
     refresh) est marquée ``is_current`` pour l'affichage « cet appareil »."""
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = UserSessionSerializer
     pagination_class = None
 
     def get_queryset(self):
+        from django.db.models import Q
+
+        from .active_company import companies_for_user
         user = self.request.user
-        qs = UserSession.objects.filter(user=user, revoked=False)
-        # Garde multi-tenant : ne jamais sortir de la société de l'utilisateur.
-        if user.company_id:
-            qs = qs.filter(company=user.company)
-        return qs
+        return UserSession.objects.filter(user=user, revoked=False).filter(
+            Q(company__in=companies_for_user(user)) | Q(company__isnull=True))
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
@@ -2072,10 +2073,6 @@ class SessionRevokeView(APIView):
         user = request.user
         session = UserSession.objects.filter(
             pk=pk, user=user, revoked=False).first()
-        # Scope multi-tenant supplémentaire.
-        if session is not None and user.company_id \
-                and session.company_id != user.company_id:
-            session = None
         if session is None:
             return Response(
                 {'detail': 'Session introuvable.'},

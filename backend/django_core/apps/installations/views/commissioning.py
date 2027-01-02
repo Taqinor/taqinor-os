@@ -603,7 +603,8 @@ class CreerAccesClientView(ReserveDuChantierMixin, APIView):
                 "dans « Portail client », « Comptes d'accès ».")})
         try:
             user, cree, envoye = portail.provisionner_compte_portail_client(
-                chantier.company, chantier.client_id, avec_envoi=True)
+                chantier.company, chantier.client_id, avec_envoi=True,
+                adresse=portail.adresse_portail(request=request))
         except portail.ProvisionnementSansEmail as exc:
             raise ConflitEtat({'detail': str(exc)}) from exc
         if user is None:

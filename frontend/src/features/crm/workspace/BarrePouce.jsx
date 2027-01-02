@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import { MessageCircle, Pencil, Phone } from 'lucide-react'
+import { MessageCircle, Paperclip, Pencil, Phone } from 'lucide-react'
 
-/* LW34 / L5F-241 — la barre du pouce du téléphone : Note, WhatsApp, puis Appeler (le seul or).
+/* LW34 / L5F-241 — la barre du pouce du téléphone : Note, WhatsApp, Pièces, puis Appeler (le seul or).
    « Appeler » ouvre la MÊME fenêtre d'appel que le rail (`lw:open-appel`, jamais un `tel:` nu),
    WhatsApp le même chemin que celui du panneau, « Note » la feuille `NoteFeuille`.
    Props : leadId, callPhone, waPhone, refus (raison de ne pas écrire), oppose (« ne plus contacter » : l'appel n'est plus en or), exemple (gestes guidés), boutonNoteRef. */
@@ -53,6 +53,14 @@ export default function BarrePouce({ leadId, callPhone, waPhone, refus, exemple,
           <span>WhatsApp</span>
         </button>
       )}
+      {/* DT-38 — les pièces du lead dès l'ouverture, sans défiler la fiche. */}
+      <button
+        type="button" className="lw-thumbbar-btn"
+        onClick={() => window.dispatchEvent(new CustomEvent('lw:open-onglet', { detail: { onglet: 'pieces', montrer: true } }))}
+      >
+        <Paperclip size={20} strokeWidth={1.8} aria-hidden="true" />
+        <span>Pièces</span>
+      </button>
       <button
         type="button" className={oppose ? 'lw-thumbbar-btn' : 'lw-thumbbar-btn lw-pouce--appeler'} disabled={!callPhone}
         data-aide={exemple ? 'geste-noter-appel' : undefined}
