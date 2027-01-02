@@ -2,11 +2,20 @@
 
 Branche `l5-pp/roles-lot2`. Décisions transmises par le bureau ; aucune n'a été prise ici.
 
-## Questions au fondateur
+## Questions ouvertes (02/01/2027, avec la recommandation)
+
+1. **Renvoyer ses accès à un client dont l'adresse vient d'être corrigée** : faut-il la même prudence que pour l'équipe ? Recommandé : prévenir l'ancienne adresse et l'écrire à l'historique, sans attente de 24 heures (la correction est le cas courant, PT-06).
+2. **Un abonnement webhook déjà créé par une personne dont le rôle est réduit** : continue-t-il ? Recommandé : non, il suit le rôle comme une clé. Aujourd'hui la règle ne vaut qu'à la création et à la modification.
+3. **Voir l'application comme un rôle (TR-63)** : recommandé, non pour l'instant ; « Mes droits », le résumé d'un rôle et la comparaison répondent déjà à la question.
+4. **Demander un accès depuis un refus (TR-60)** : recommandé, oui, par une notification aux administrateurs.
+
+Autorisation demandée au bureau : toucher `core/views.py` et `core/health.py` hors de `ScheduledExportViewSet`, pour finir REP-5 (deux points ; cette session ne peut pas écrire au bureau, le détail est dans son dernier message).
+
+À compter en production avant la mise en ligne : les clés d'API dont l'auteur n'a plus « Gérer les intégrations », « Voir les coordonnées des clients » ou « Voir les prix de vente » ; elles, ou la portée en cause, s'arrêteront.
+
+## Questions déjà répondues
 
 Quatre questions posées (clé d'API, bouton « Lecture seule », compte sans rôle, adresse e-mail changée par un Administrateur). Détail donné au bureau ; réponses du 02/01/2027 construites, voir `l5-pp-roles-reponses-0201.md`.
-
-Toujours en attente : TR-63, décision 11 (TR-60).
 
 ## Décidé et construit
 
