@@ -18,7 +18,7 @@ class ListesRapidesTests(SocieteAvecTousLesRoles):
     LISTES = {
         'dossiers/': (4, 5), 'documents/?folder={dossier}': (12, 24), 'documents/corbeille/': (5, 14),
         'documents/recherche/?q=contrat': (6, 15), 'pieces/recherche/?q=contrat+alaoui': (32, 64),
-        'pieces/a-classer/': (20, 40), 'partages/': (5, 24), 'demandes-signature/': (5, 14),
+        'pieces/a-classer/': (20, 44), 'partages/': (5, 24), 'demandes-signature/': (5, 14),
     }
 
     def remplir(self, combien, qui):

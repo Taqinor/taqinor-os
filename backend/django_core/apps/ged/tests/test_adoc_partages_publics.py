@@ -536,9 +536,13 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertNotIn('CIN_Benzorgati.pdf', self.a_classer())
         self.assertNotIn('CIN_Benzorgati.pdf', self.a_classer(self.voisin))
-        # Un autre document du même dossier : la fiche voisine est proposée.
-        Document.objects.create(company=self.co, folder=cin.folder, nom='verso.pdf')
-        self.assertEqual(self.a_classer()['verso.pdf'], [('crm.client', self.client_crm.pk)])
+        # Un dossier qui parle d'une fiche la propose ; un dossier de tout le monde, non.
+        for nom, au_client, attendu in (('recto.pdf', 1, [('crm.client', self.client_crm.pk)]), ('notice.pdf', 5, [])):
+            dossier = Folder.objects.create(company=self.co, cabinet=cin.folder.cabinet, nom=nom)
+            Document.objects.filter(pk=cin.pk).update(folder=dossier)
+            Document.objects.bulk_create(
+                Document(company=self.co, folder=dossier, nom=nom) for _ in range(au_client))
+            self.assertEqual(self.a_classer()[nom], attendu, nom)
 
     def test_dt55_un_fichier_identique_dit_ou_il_est_deja_selon_les_droits(self):
         from apps.ged.models import Coffre, DocumentLien

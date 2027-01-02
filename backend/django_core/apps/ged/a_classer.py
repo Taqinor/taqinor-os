@@ -5,7 +5,7 @@ seul : c'est le lien posé par une personne qui sort le document de la liste.
 import re
 from collections import Counter
 
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from core.recherche_fts import sans_accents
 from core.scoping import portee_memorisee
@@ -20,12 +20,15 @@ from .routage_source import CLE_CLIENT
 LIMITE = 20
 PROPOSITIONS = 3
 MOTS_PAR_DOCUMENT = 8
+#: Un dossier parle d'une fiche quand un quart de ses documents y tient ; un seul
+#: document lié dans « Documentation » ne dit rien des autres.
+PART_DU_DOSSIER = 4
 
 # Mots qui disent la nature du fichier, jamais la personne ou l'affaire.
 GENERIQUES = frozenset((
-    'attestation bon chantier client copie des devis doc docx document documents dossier facture factures fichier '
-    'image img jpeg jpg lead les livraison par photo photos pdf piece pieces plan png pour recu recues reception scan '
-    'signe sur version whatsapp').split())
+    'attestation bon chantier client copie des dev devis doc document documents docx dossier fac facture '
+    'factures fichier image img jpeg jpg lead les livraison par pdf photo photos piece pieces plan png pour '
+    'reception recu recues scan signe sur version whatsapp').split())
 # À égalité, la personne d'abord, puis l'affaire.
 RANGS = ('crm.client', 'crm.lead', 'installations.installation', 'ventes.devis', 'facturation.facture')
 REFERENCE = re.compile(r'[A-Za-z]{2,}-\d[\d-]*\d')
@@ -56,13 +59,17 @@ def sans_fiche(user):
 
 
 def _voisins(user, documents):
-    """``{dossier: {fiches auxquelles d'autres documents du dossier sont liés}}``."""
+    """``{dossier: {fiches dont parle le dossier}}`` (``PART_DU_DOSSIER``)."""
+    dossiers = {d.folder_id for d in documents}
+    combien = dict(selectors.documents_visible_to_user(user).filter(folder__in=dossiers).order_by()
+                   .values_list('folder_id').annotate(Count('pk', distinct=True)))
     par_dossier = {}
     for lien in DocumentLien.objects.filter(
-            company_id=user.company_id, document__folder__in={d.folder_id for d in documents},
+            company_id=user.company_id, document__folder__in=dossiers,
             document__in=selectors.document_ids_visibles(user)).select_related('content_type', 'document'):
-        par_dossier.setdefault(lien.document.folder_id, set()).add((_modele(lien), lien.object_id))
-    return par_dossier
+        par_dossier.setdefault(lien.document.folder_id, Counter())[_modele(lien), lien.object_id] += 1
+    return {dossier: {cle for cle, lies in fiches.items() if lies * PART_DU_DOSSIER >= combien.get(dossier, 0)}
+            for dossier, fiches in par_dossier.items()}
 
 
 def _proposer(mots, candidates, voisines):
