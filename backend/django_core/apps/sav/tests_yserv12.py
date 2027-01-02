@@ -195,8 +195,21 @@ class D21RegleADistanceTest(TestCase):
             type_intervention=Intervention.Type.DEPANNAGE,
             statut=Intervention.Statut.SUR_SITE, created_by=self.admin)
         url = f'/api/django/public/sav/ticket/{ticket.ensure_share_token()}/'
-        self.assertIn('intervention', [
-            e['cle'] for e in APIClient().get(url).data['etapes']])
+
+        def etapes():
+            return [e['cle'] for e in APIClient().get(url).data['etapes']]
+
+        def taux():
+            return taux_resolution_a_distance(
+                self.company)['global']['a_distance']
+        self.assertIn('intervention', etapes())
+        self.assertEqual(taux(), 0)
+        # Visite annulée, ou seulement prévue : personne ne s'est déplacé.
+        for champs in ({'annulee': True},
+                       {'annulee': False, 'statut': 'a_preparer'}):
+            ticket.interventions.update(**champs)
+            self.assertNotIn('intervention', etapes(), champs)
+            self.assertEqual(taux(), 1, champs)
 
     def test_second_envoi_ne_resout_pas_deux_fois(self):
         ticket = self._ticket('SAV-D21-2', statut=Ticket.Statut.NOUVEAU)

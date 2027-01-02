@@ -163,6 +163,18 @@ class GarantieChantierTests(TestCase):
         r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
         self.assertEqual(r.data['sous_garantie_effectif_display'],
                          'Décidé, voir « Qui paie ? »')
+        # Décidé sur l'appareil plutôt que sur le ticket : même mention.
+        decisions = Ticket.objects.get(pk=recent.pk).couverture_decisions
+        appareil = Equipement.objects.create(
+            company=self.company, installation=recent.installation,
+            produit=Produit.objects.create(
+                company=self.company, nom='Appareil A11-5', prix_vente=1),
+            couverture_decisions=decisions)
+        Ticket.objects.filter(pk=recent.pk).update(
+            couverture_decisions=[], equipement=appareil)
+        r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
+        self.assertEqual(r.data['sous_garantie_effectif_display'],
+                         'Décidé, voir « Qui paie ? »')
         Ticket.objects.filter(pk=recent.pk).update(couverture_decisions=[])
         r = self.api.post(f'/api/django/sav/tickets/{recent.pk}/facturer/',
                           {}, format='json')

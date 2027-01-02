@@ -279,7 +279,31 @@ class DecisionFacturationTests(TestCase):
                       deplacement='payant')
         r = self.api.post(f'{BASE}/{seul.pk}/facturer/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)
-        self.assertIn('Seul le déplacement', r.data['detail'])
+        self.assertIn('La facture serait vide', r.data['detail'])
+        # Des heures, mais aucun taux horaire : rien à écrire non plus.
+        seul.heures_main_oeuvre = Decimal('2')
+        seul.save(update_fields=['heures_main_oeuvre'])
+        r = self.api.post(f'{BASE}/{seul.pk}/facturer/', {}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('aucun taux horaire', r.data['detail'])
+        self.assertFalse(Facture.objects.filter(
+            company=self.company, lignes__isnull=True).exists())
+
+    def test_ligne_calculee_jamais_contredite(self):
+        """Contrat « pièces à 0 % », garantie finie : la pièce est « payant »
+        par calcul ; la facture à 0 DH du contrat est refusée."""
+        contrat = self._contrat()
+        ContratMaintenance.objects.filter(pk=contrat.pk).update(
+            pieces_couvertes_pct=0)
+        appareil = Equipement.objects.create(
+            company=self.company, produit=self.produit,
+            installation=self.inst, numero_serie='SN-D3-C',
+            date_fin_garantie=self.today - timedelta(days=1))
+        ticket = self._ticket('SAV-D3-C', equipement=appareil)
+        trancher(ticket, main_oeuvre='couvert', deplacement='couvert')
+        r = self.api.post(f'{BASE}/{ticket.pk}/facturer/', {}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('Matériel : noté « payant »', r.data['detail'])
 
     def test_ligne_a_confirmer_bloque_facture_et_devis(self):
         """Tant qu'une ligne est « à confirmer », rien ne part, même pour un

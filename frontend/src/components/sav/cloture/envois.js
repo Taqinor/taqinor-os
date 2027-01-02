@@ -18,15 +18,18 @@ function envoiStatut({ ticket, saisie, cible }) {
 }
 
 function envoisTicket(contexte) {
-  const { ticket, saisie, cible, rapide } = contexte
+  const { ticket, saisie, cible, rapide, partis = {} } = contexte
   const id = ticket.id
   const liste = []
   // À la clôture, passer à « À distance » (ou en revenir) part AVANT : le
   // serveur s'en sert pour savoir si un déplacement payant reste à facturer.
   const distance = (canal) => canal === 'a_distance'
-  if (cible !== 'resolu' && distance(saisie.canal) !== distance(ticket.canal_resolution)) {
+  // Après un refus, le serveur garde le dernier lieu parti, pas celui de la fiche.
+  const lieux = Object.keys(partis).filter((cle) => cle.startsWith('lieu-'))
+  const auServeur = lieux.length ? lieux.at(-1).split('/')[1] : ticket.canal_resolution
+  if (cible !== 'resolu' && distance(saisie.canal) !== distance(auServeur)) {
     liste.push({
-      cle: 'lieu',
+      cle: `lieu-${lieux.length}/${saisie.canal}`,
       bloquant: true,
       libelle: 'À distance ou sur site',
       envoyer: () => savApi.updateTicket(id, { canal_resolution: saisie.canal }),

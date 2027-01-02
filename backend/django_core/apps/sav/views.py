@@ -2290,6 +2290,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             'facture_reference': _CharF(),
             'couverture': _CharF(),
             'sous_garantie': drf_serializers.BooleanField(),
+            'avertissement': _CharF(),
         })})
     @action(detail=True, methods=['post'], url_path='generer-facture',
             permission_classes=[HasPermissionOrLegacy('sav_gerer'),

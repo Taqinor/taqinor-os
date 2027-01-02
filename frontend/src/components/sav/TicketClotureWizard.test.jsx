@@ -139,6 +139,20 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
       .toBeLessThan(savApi.cloturerTicket.mock.invocationCallOrder[0])
   })
 
+  it('clôture refusée « à distance » puis corrigée « sur site » : le serveur l\'apprend avant le nouvel essai', async () => {
+    savApi.cloturerTicket.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Refus' } } })
+    await choisirCauseEtRemede()
+    cliquer('À distance')
+    cliquer('Clôturer le ticket')
+    await screen.findByText(/Refus/)
+    cliquer('Sur site')
+    cliquer('Clôturer le ticket')
+    await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalledTimes(2))
+    expect(savApi.updateTicket.mock.calls[1]).toEqual([9, { canal_resolution: 'sur_site' }])
+    expect(savApi.updateTicket.mock.invocationCallOrder[1])
+      .toBeLessThan(savApi.cloturerTicket.mock.invocationCallOrder[1])
+  })
+
   it('déclenche l\'enquête, affiche le lien client et le remet à la fiche', async () => {
     const onTermine = vi.fn()
     await choisirCauseEtRemede({ onTermine })

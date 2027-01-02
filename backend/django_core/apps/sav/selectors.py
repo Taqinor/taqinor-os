@@ -349,6 +349,8 @@ def taux_resolution_a_distance(company, *, date_debut=None, date_fin=None,
     ``canal_resolution`` (jamais renseigné — comportement historique) est
     EXCLU du dénominateur : le taux ne porte que sur les tickets où le canal
     est connu. Aucune division par zéro (0 résolu → taux ``None``)."""
+    from .couverture import tickets_regles_a_distance
+
     qs = Ticket.objects.filter(
         company=company,
         statut__in=(Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE),
@@ -363,8 +365,7 @@ def taux_resolution_a_distance(company, *, date_debut=None, date_fin=None,
         total = queryset.count()
         if not total:
             return {'resolus': 0, 'a_distance': 0, 'taux_pct': None}
-        a_distance = queryset.filter(
-            canal_resolution=Ticket.CanalResolution.A_DISTANCE).count()
+        a_distance = tickets_regles_a_distance(queryset).count()
         return {
             'resolus': total,
             'a_distance': a_distance,

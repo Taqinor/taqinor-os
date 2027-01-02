@@ -18,6 +18,7 @@ from authentication.permissions import HasPermissionOrLegacy
 from core.conflit_etat import ConflitEtat
 
 from . import selectors_assistant as lectures, services as sav_services
+from .couverture import tickets_regles_a_distance
 from .models import Ticket
 from .serializers import TicketSerializer
 
@@ -94,7 +95,8 @@ def regler_a_distance(request, pk):
 def regles_a_distance(request):
     """``GET /api/django/sav/tickets/regles-a-distance/`` — compte à part, dans
     la portée de l'appelant : tickets résolus ou clôturés « à distance »."""
-    return Response({'regles_a_distance': lectures.tickets_visibles(
-        request.user).filter(
-            annule=False, canal_resolution=A_DISTANCE,
-            statut__in=(Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE)).count()})
+    resolus = lectures.tickets_visibles(request.user).filter(
+        annule=False,
+        statut__in=(Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE))
+    return Response(
+        {'regles_a_distance': tickets_regles_a_distance(resolus).count()})

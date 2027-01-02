@@ -26,6 +26,10 @@ LIBELLES = {'materiel': 'Matériel', 'main_oeuvre': "Main-d'œuvre",
             'deplacement': 'Déplacement'}
 ARTICLES = {'materiel': 'le matériel', 'main_oeuvre': "la main-d'œuvre",
             'deplacement': 'le déplacement'}
+#: Une intervention non annulée à l'un de ces statuts : on s'est déplacé.
+VISITE_FAITE = ('sur_site', 'terminee', 'validee')
+SANS_TAUX = ("La main-d'œuvre relevée n'est pas sur la facture : aucun taux "
+             'horaire SAV dans les paramètres.')
 SANS_DEPLACEMENT = ('La facture automatique ne porte pas le déplacement : '
                     'ajoutez-le dans Ventes.')
 COUVERT, PAYANT, A_CONFIRMER = 'couvert', 'payant', 'a_confirmer'
@@ -196,28 +200,34 @@ def _facturable(ticket, cle, document):
 
 
 def regle_a_distance(ticket):
-    """Dit « à distance » et aucune intervention sur le ticket : d'anciens
-    tickets portent ce canal sans que personne ne l'ait choisi."""
+    """Dit « à distance » et personne ne s'est déplacé : d'anciens tickets
+    portent ce canal sans que personne ne l'ait choisi. Une visite seulement
+    prévue, ou annulée, ne compte pas."""
     return (ticket.canal_resolution == Ticket.CanalResolution.A_DISTANCE
-            and not ticket.interventions.exists())
+            and not ticket.interventions.filter(
+                annulee=False, statut__in=VISITE_FAITE).exists())
+
+
+def tickets_regles_a_distance(tickets):
+    """``regle_a_distance`` pour un queryset de tickets."""
+    visites = Ticket.objects.filter(
+        interventions__annulee=False, interventions__statut__in=VISITE_FAITE)
+    return tickets.filter(
+        canal_resolution=Ticket.CanalResolution.A_DISTANCE,
+    ).exclude(pk__in=visites.values('pk'))
+
+
+def _lignes(ticket):
+    """Les lignes qui comptent : pas de déplacement quand tout s'est réglé à
+    distance."""
+    return [ligne for ligne in couverture_ticket(ticket)['lignes']
+            if ligne['ligne'] != 'deplacement' or not regle_a_distance(ticket)]
 
 
 def _decidees(ticket):
-    """``{ligne: verdict}`` des seules lignes DÉCIDÉES par un responsable.
-    Réglé à distance : personne ne s'est déplacé, la ligne ne compte pas."""
+    """``{ligne: verdict}`` des seules lignes DÉCIDÉES par un responsable."""
     return {ligne['ligne']: ligne['verdict']
-            for ligne in couverture_ticket(ticket)['lignes']
-            if ligne['decide_le'] and not (
-                ligne['ligne'] == 'deplacement'
-                and regle_a_distance(ticket))}
-
-
-def _a_confirmer(ticket):
-    """Les lignes que personne n'a tranchées (sans le déplacement quand tout
-    s'est réglé à distance)."""
-    return [ligne['ligne'] for ligne in couverture_ticket(ticket)['lignes']
-            if ligne['verdict'] == A_CONFIRMER and not (
-                ligne['ligne'] == 'deplacement' and regle_a_distance(ticket))]
+            for ligne in _lignes(ticket) if ligne['decide_le']}
 
 
 def _noms(cles):
@@ -225,51 +235,59 @@ def _noms(cles):
     return ' et '.join([', '.join(noms[:-1])] * (len(noms) > 1) + noms[-1:])
 
 
-def _garantie_chantier_levee(ticket, user, override, decision, decidees,
+def _garantie_chantier_levee(ticket, user, override, decision, verdicts,
                              document):
-    """« Garantie de chantier à confirmer » (409) : les lignes décidées
-    répondent à la question. Il faut celles que le document porterait (le devis
-    annonce toujours la main-d'œuvre) ; rien de décidé : refus inchangé."""
+    """« Garantie de chantier à confirmer » (409) : les lignes tranchées
+    répondent à la question, pour ce que le document porterait (le devis
+    annonce toujours la main-d'œuvre)."""
     from .services import decision_facturation as decision_du_ticket
 
-    if decision['http'] != 409 or not decidees:
+    if decision['http'] != 409:
         return decision
     travail = ('materiel', 'main_oeuvre')
     portees = (travail if document == 'devis' else
                [cle for cle in travail if _facturable(ticket, cle, document)]
                or travail)
-    reste = [cle for cle in portees if cle not in decidees]
-    if reste:
-        return {**decision, 'detail': (
-            f"{decision['detail']} Reste à décider : {_noms(reste)}.")}
-    tout_couvert = all(decidees[cle] == COUVERT for cle in portees)
+    tout_couvert = all(verdicts[cle] == COUVERT for cle in portees)
     return decision_du_ticket(
         ticket, user, override,
         retenue=(Ticket.Couverture.GARANTIE if tout_couvert
                  else Ticket.Couverture.FACTURABLE))
 
 
-def _deplacement_a_ajouter(ticket, decision):
-    """Déplacement décidé « payant », que la facture automatique ne porte pas :
-    refus s'il n'y a rien d'autre à facturer, sinon la phrase à montrer."""
-    if any(_facturable(ticket, cle, 'facture')
-           for cle in ('materiel', 'main_oeuvre')):
-        return {**decision, 'avertissement': SANS_DEPLACEMENT}
+def _sans_ligne_oubliee(ticket, decision, verdicts):
+    """Ce qui est « payant » et que la facture automatique ne portera pas :
+    la phrase à montrer, ou un refus s'il n'y a rien d'autre à facturer."""
+    from apps.parametres.models import CompanyProfile
+
+    heures = _facturable(ticket, 'main_oeuvre', 'facture')
+    taux = CompanyProfile.get(ticket.company).taux_horaire_sav or 0
+    oublis = []
+    if heures and taux <= 0 and not decision['couvert']:
+        oublis.append(SANS_TAUX)
+    if verdicts.get('deplacement') == PAYANT:
+        oublis.append(SANS_DEPLACEMENT)
+    if not oublis:
+        return decision
+    if (heures and taux > 0) or _facturable(ticket, 'materiel', 'facture'):
+        return {**decision, 'avertissement': ' '.join(oublis)}
     return {**decision, 'refuse': True, 'http': 409, 'detail': (
-        'Seul le déplacement est à facturer, et la facture automatique ne le '
-        'porte pas : préparez-la dans Ventes.')}
+        f"{' '.join(oublis)} La facture serait vide : préparez-la dans "
+        'Ventes.')}
 
 
 def decision_facturation(ticket, user, override=False, *, document='facture'):
-    """La décision d'ASAV2, complétée par les lignes DÉCIDÉES (D3) : elles
-    lèvent « garantie de chantier à confirmer », puis servent de garde-fou. La
-    facture (ou le devis) automatique est tout à 0 DH ou tout au prix : si cela
-    contredit une ligne décidée, on refuse en disant quoi faire. Tant qu'une
+    """La décision d'ASAV2, complétée par les trois lignes (D3). Tant qu'une
     ligne est « à confirmer », rien ne part, pour personne : ni facture à tort,
-    ni main-d'œuvre offerte."""
+    ni main-d'œuvre offerte. Ensuite, la facture (ou le devis) automatique est
+    tout à 0 DH ou tout au prix : si cela contredit une ligne, décidée ou
+    calculée, on refuse en disant quoi faire."""
     from .services import decision_facturation as decision_du_ticket
 
-    reste = _a_confirmer(ticket)
+    toutes = _lignes(ticket)
+    verdicts = {ligne['ligne']: ligne['verdict'] for ligne in toutes}
+    reste = [cle for cle, verdict in verdicts.items()
+             if verdict == A_CONFIRMER]
     if reste:
         return {
             'refuse': True, 'http': 409, 'couverture': ticket.couverture,
@@ -277,29 +295,29 @@ def decision_facturation(ticket, user, override=False, *, document='facture'):
                 f'{_noms(reste)} : à confirmer. Avant la facture ou le devis, '
                 'un responsable ou un administrateur décide dans « Garantie : '
                 'qui paie ? », avec un motif.')}
-    decidees = _decidees(ticket)
     decision = _garantie_chantier_levee(
         ticket, user, override, decision_du_ticket(ticket, user, override),
-        decidees, document)
+        verdicts, document)
     if decision['refuse']:
         return decision
     contraire = PAYANT if decision['couvert'] else COUVERT
     # Le document automatique ne porte jamais le déplacement : à 0 DH, il
     # effacerait un déplacement décidé « payant ».
-    lignes = [cle for cle, verdict in decidees.items()
-              if verdict == contraire
-              and (_facturable(ticket, cle, document)
-                   or (cle == 'deplacement' and verdict == PAYANT))]
+    lignes = [ligne for ligne in toutes
+              if ligne['verdict'] == contraire
+              and (_facturable(ticket, ligne['ligne'], document)
+                   or (ligne['ligne'] == 'deplacement'
+                       and contraire == PAYANT))]
     if not lignes:
-        if document == 'facture' and decidees.get('deplacement') == PAYANT:
-            return _deplacement_a_ajouter(ticket, decision)
-        return decision
+        return (_sans_ligne_oubliee(ticket, decision, verdicts)
+                if document == 'facture' else decision)
+    mot = 'décidé' if all(li['decide_le'] for li in lignes) else 'noté'
     automatique = ('mettrait tout à 0 DH' if decision['couvert']
                    else 'ferait tout payer')
     return {**decision, 'refuse': True, 'http': 409, 'detail': (
-        f"{_noms(lignes)} : décidé « {contraire} ». Le document automatique "
-        f"{automatique}. Préparez-le à la main dans Ventes, ou changez la "
-        'décision de couverture.')}
+        f"{_noms(li['ligne'] for li in lignes)} : {mot} « {contraire} ». Le "
+        f'document automatique {automatique}. Préparez-le à la main dans '
+        'Ventes, ou changez la décision de couverture.')}
 
 
 def _lignes_a_facturer(ticket, user, decidees):
