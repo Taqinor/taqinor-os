@@ -8,7 +8,7 @@ import {
   testSessionFraiche as test,
   uniq, uiLogin, ADMIN, gotoLeads, createLead,
   assertNoSeriousA11yViolations,
-  API_DJANGO, lireJson, listeDe, telephoneMobileUnique,
+  ciblesFautives, API_DJANGO, lireJson, listeDe, telephoneMobileUnique,
 } from './helpers'
 
 // CAD85 — les écrans QUOTIDIENS de la cadence rejoignent la liste : le cockpit
@@ -565,4 +565,27 @@ test('VNT81: onglet Devis → dialogue d’acompte à 375 px (tiroir bas, cibles
   expect(boite.x + boite.width, 'le tiroir tient dans 375 px').toBeLessThanOrEqual(376)
   expect(boite.y + boite.height, 'tiroir BAS : collé au bas de l’écran').toBeGreaterThanOrEqual(811)
   await assertNoHorizontalOverflow(page, 'dialogue « Facturer la vente » (375 px)')
+})
+
+// L5S-177 — le suivi au pouce : chaque cible fait 44 px et se tient à 8 px de sa voisine. Aucun geste n'est
+// enregistré : on ouvre et on referme. Une base sans relance mesure la page seule.
+test('L5S-177: au suivi, 0 cible sous 44 px et 0 écart sous 8 px', async ({ page }) => {
+  for (const chemin of ['/crm/relances', '/crm/cockpit', '/crm/cockpit?vue=controle', '/crm/cockpit-equipe']) {
+    await page.goto(chemin)
+    await expect(page.locator('.cs-coque')).toBeVisible()
+    await page.waitForLoadState('networkidle').catch(() => {})
+    expect((await ciblesFautives(page, '.cs-coque')).fautes, chemin).toEqual([])
+  }
+  await page.goto('/crm/relances')
+  await page.waitForLoadState('networkidle').catch(() => {})
+  const plus = page.locator('.cs-file .cs-plus__bouton')
+  if (await plus.count() === 0) return
+  await plus.first().click()
+  const feuille = page.locator('.cs-plus__feuille')
+  await expect(feuille).toBeVisible()
+  expect((await ciblesFautives(page, '.cs-plus__feuille')).fautes, 'menu « Plus »').toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(feuille).toHaveCount(0)
+  await page.locator('.cs-file .cs-geste[data-code="reporter"]').first().click()
+  expect((await ciblesFautives(page, '.cs-coque')).fautes, 'report').toEqual([])
 })

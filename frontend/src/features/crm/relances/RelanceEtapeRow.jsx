@@ -1,3 +1,4 @@
+import { enregistrerAppel } from './appelPasse'
 import { useEffect, useRef, useState } from 'react'
 import { toastInfo } from '../../../lib/toast'
 import { aujourdhuiCasa } from './datesSuivi'
@@ -28,6 +29,7 @@ import {
   organiserReponses, proposerDarija, confirmationMessageExigee,
   AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
+import { ChoixSobres, SansDore } from './marqueSuivi'
 import { recouvrirEcran, useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExemple'
 
@@ -98,7 +100,7 @@ import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExem
 const CANAUX_MESSAGE = ['whatsapp', 'email']
 
 export default function RelanceEtapeRow({
-  etape, onFait, onSauter, onReporter, onOuvrirMessage, busyId, navigate,
+  etape, onFait, onSauter, onReporter, onReporterLigne = null, onOuvrirMessage, busyId, navigate,
   compact = false, readOnly = false, showStatut = false,
   // CAD44 (TRANCHÉ 21/09/2026, MRY32 rouverte) — une touche À VENIR n'est
   // plus en lecture seule : Appeler, WhatsApp et Reporter (et le panneau de
@@ -130,6 +132,10 @@ export default function RelanceEtapeRow({
   whatsappExemple = false,
   // Dépliée sous une ligne de la file : le nom, la phrase et le score y sont déjà dits.
   dansLigne = false,
+  // L5S-155 — la file sait quand le panneau d'appel est ouvert, et y pose les issues de l'étape.
+  onPanneauAppel = null, issuesAppel,
+  // L5S-212 — dans la file : vrai quand une autre ligne ouverte tient le doré.
+  sansDore = false,
 }) {
   const ancre = (cle) => (porteAncres ? `geste-${cle}` : undefined)
   // CAD80 — un brouillon laissé (page rechargée au retour d'appel, ligne
@@ -261,11 +267,14 @@ export default function RelanceEtapeRow({
   const appeler = () => {
     if (!etape.lead_telephone) return
     if (panel === 'fait' && saisie !== 'null') ecrireBrouillon(etape.id, JSON.parse(saisie))
-    if (typeof crmApi.appelerRelanceEtape === 'function') {
-      crmApi.appelerRelanceEtape(etape.id).catch(() => {})
-    }
+    enregistrerAppel(etape.id)
     window.location.href = `tel:${etape.lead_telephone}`
   }
+
+  useEffect(() => {
+    onPanneauAppel?.(Boolean(panneauAppelOuvert))
+    return () => onPanneauAppel?.(false)
+  }, [onPanneauAppel, panneauAppelOuvert])
 
   // CAD152 — « Appeler » ouvre le panneau d'appel AVANT de composer : le
   // script et les questions sont sous les yeux quand le client décroche ;
@@ -287,6 +296,17 @@ export default function RelanceEtapeRow({
     setTypePiece(''); setFichierPiece(null); setErreurPiece('')
     setParAppel(false)
   }
+
+  // L5S-282 — « Annuler » d'un panneau rend le focus au geste qui l'avait ouvert (`data-geste` de la
+  // barre) : le bouton « Annuler » disparaît avec son panneau, le focus ne doit pas retomber sur la page.
+  const racine = useRef(null)
+  const gesteARendre = useRef('')
+  const annulerPanneau = () => { gesteARendre.current = panel; fermer() }
+  useEffect(() => {
+    if (!gesteARendre.current || panel) return
+    racine.current?.querySelector(`[data-geste="${gesteARendre.current}"]`)?.focus()
+    gesteARendre.current = ''
+  })
 
   // CAD10 — lecture paresseuse des motifs, au geste (jamais dans un effet) :
   // un échec laisse simplement la liste vide — le motif est FACULTATIF.
@@ -446,7 +466,7 @@ export default function RelanceEtapeRow({
   }
 
   // L'envoi lui-même vit dans `envoiFait.js` ; la ligne lui passe son état.
-  const contexteFait = { etape, onFait, fermer, onOuvrirMessage, afficherRefus }
+  const contexteFait = { etape, onFait, fermer, onOuvrirMessage, afficherRefus, annoncer: !dansLigne }
   const payloadFait = () => composerPayload({
     reponseChoisie, note, issueAppel, rappelLe, rappelHeure, motifRefus, motifPerte,
     raisonEffective, exigeFrein, freinEffectif, perduJunk, motifJunkEffectif,
@@ -523,7 +543,8 @@ export default function RelanceEtapeRow({
 
   // Les envois de « Reporter », « Sauter » et « Pièce reçue » : `envoiFait.js`.
   const envoyerReporter = () => confirmerReporter({
-    etape, reportDate, reportHeure, reportPasse, modeReport,
+    annoncer: !dansLigne,
+    etape, reportDate, reportHeure: reportHeure || (dansLigne ? '' : '09:00'), reportPasse, modeReport,
     onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel,
   })
   const envoyerSauter = () => confirmerSauter({
@@ -534,8 +555,12 @@ export default function RelanceEtapeRow({
     setEnvoiPiece, setErreurPiece,
   })
 
+  // L5S-212 — dans la file, aucun bouton doré pendant un appel, ni quand une autre ligne tient le doré.
+  const eteint = dansLigne && (sansDore || Boolean(panneauAppelOuvert))
+
   return (
-    <li className="rounded-md border border-border p-2" data-testid="relance-etape-row">
+    <ChoixSobres.Provider value={dansLigne}><SansDore.Provider value={eteint}>
+    <li className="rounded-md border border-border p-2" data-testid="relance-etape-row" ref={racine}>
       <EnteteEtape
         etape={etape} type={type} estTacheLibre={estTacheLibre}
         compact={compact} dansLigne={dansLigne} showStatut={showStatut} navigate={navigate}
@@ -548,7 +573,10 @@ export default function RelanceEtapeRow({
           cockpit), jamais seulement compact. T5-02 : plus proposée une fois la
           visite planifiée ou faite (`lead_visite_prevue_ou_faite`, servi). */}
       {!readOnly && !etape.lead_visite_prevue_ou_faite && (
-        <PanneauProposerVisite etape={etape} onPlanifier={() => setPlanifierOuvert(true)} />
+        // Dans la file, le doré de la ligne est « Fait » : proposer la visite ne le prend pas.
+        <SansDore.Provider value={dansLigne}>
+          <PanneauProposerVisite etape={etape} onPlanifier={() => setPlanifierOuvert(true)} />
+        </SansDore.Provider>
       )}
       {/* CAD152 — le panneau d'appel guidé, FRÈRE du coaching visite : gaté
           sur une touche d'APPEL (ou ouvert par « Appeler » sur une autre
@@ -576,6 +604,7 @@ export default function RelanceEtapeRow({
           // se retrouver sous une autre question.
           onSaisirIssue={() => { setErreurOutcome(''); setErreurRappel(''); setParAppel(true); setPanel('fait') }}
           issueEnAvance={enAvance}
+          dansFile={dansLigne && !etape.exemple} issues={issuesAppel}
           onLeadEcrit={() => (onLeadEcrit ?? onVisiteChanged)?.(etape.id)}
         />
       )}
@@ -592,11 +621,12 @@ export default function RelanceEtapeRow({
       )}
       {!readOnly && panel === '' && (
         <BarreGestes
-          etape={etape} type={type} busy={busy} navigate={navigate} ancre={ancre} carteDoree={carteDoree}
+          etape={etape} type={type} busy={busy} navigate={navigate} ancre={ancre}
+          carteDoree={carteDoree || eteint}
           toucheEmail={toucheEmail} toucheMessage={toucheMessage}
           faitVerrouille={faitVerrouille} sauterVerrouille={sauterVerrouille}
           ouvrirPanneauAppel={ouvrirPanneauAppel} onOuvrirMessage={onOuvrirMessage}
-          setTexteOuvert={setTexteOuvert} setPanel={setPanel} setParAppel={setParAppel}
+          setTexteOuvert={setTexteOuvert} setPanel={(p) => (p === 'reporter' && onReporterLigne ? onReporterLigne() : setPanel(p))} setParAppel={setParAppel}
         />
       )}
       {readOnly && whatsappExemple && (
@@ -605,7 +635,7 @@ export default function RelanceEtapeRow({
       {!readOnly && !sauterVerrouille && panel === 'sauter' && (
         <PanneauSauter
           etape={etape} busy={busy} note={note} setNote={setNote} erreurOutcome={erreurOutcome}
-          onAnnuler={fermer} onConfirmer={envoyerSauter}
+          onAnnuler={annulerPanneau} onConfirmer={envoyerSauter}
         />
       )}
       {!readOnly && panel === 'fait' && (
@@ -632,7 +662,7 @@ export default function RelanceEtapeRow({
           etape={etape} typePiece={typePiece} setTypePiece={setTypePiece} setFichierPiece={setFichierPiece}
           note={note} setNote={setNote} envoiPiece={envoiPiece}
           erreurPiece={erreurPiece} setErreurPiece={setErreurPiece}
-          onAnnuler={fermer} onConfirmer={envoyerPiece}
+          onAnnuler={annulerPanneau} onConfirmer={envoyerPiece}
         />
       )}
       {!readOnly && panel === 'reporter' && (
@@ -643,7 +673,7 @@ export default function RelanceEtapeRow({
           reportDate={reportDate} setReportDate={setReportDate}
           reportHeure={reportHeure} setReportHeure={setReportHeure}
           erreurRappel={erreurRappel} setErreurRappel={setErreurRappel} erreurOutcome={erreurOutcome}
-          onAnnuler={fermer} onConfirmer={envoyerReporter}
+          onAnnuler={annulerPanneau} onConfirmer={envoyerReporter}
         />
       )}
       {/* VISCAD6 — PARTAGÉE par le CTA du panneau de coaching ci-dessus ET
@@ -671,5 +701,6 @@ export default function RelanceEtapeRow({
         onSansDate={gestePlanification === 'planification' ? enregistrerSansDate : undefined}
       />
     </li>
+    </SansDore.Provider></ChoixSobres.Provider>
   )
 }

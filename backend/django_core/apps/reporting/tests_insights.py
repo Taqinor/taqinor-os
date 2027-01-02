@@ -7,9 +7,11 @@ isolation par société (la donnée d'une 2e société n'est jamais renvoyée).
 """
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -26,6 +28,16 @@ from apps.parametres.models import CompanyProfile
 User = get_user_model()
 
 BASE = '/api/django/reporting/insights'
+
+
+def _ligne_au_cout_saisi(devis, sku):
+    """D5 — une ligne dont le produit a un prix d'achat : coût complet."""
+    produit = Produit.objects.create(
+        company=devis.company, nom=f'Kit {sku}', sku=sku,
+        prix_vente=Decimal('10'), prix_achat=Decimal('6'), quantite_stock=0)
+    LigneDevis.objects.create(
+        devis=devis, produit=produit, designation=produit.nom,
+        quantite=Decimal('1'), prix_unitaire=Decimal('10'))
 
 
 class InsightsBase(TestCase):
@@ -72,6 +84,49 @@ class TestRecurringRevenue(InsightsBase):
         body = b''.join(x.streaming_content) if x.streaming else x.content
         self.assertTrue(body.startswith(b'PK'))
 
+    def _lire_comme(self, nom, suffixe='', permissions=None):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom=nom, defaults={'permissions': list(
+                permissions or dict(CANONICAL_SYSTEM_ROLES)[nom])})
+        user, _ = User.objects.get_or_create(
+            username=f'recurrent-{nom}',
+            defaults={'company': self.company, 'role': role})
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api.get(f'{BASE}/recurring-revenue/{suffixe}')
+
+    def test_sans_droit_aux_prix_de_vente_refuse(self):
+        """D-ACAL-165 — le prix d'un contrat est un prix de VENTE : sans
+        `prix_vente_voir`, 403 au JSON et au classeur, même avec le droit
+        d'export ; les rôles qui voient les prix gardent le rapport."""
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        client = Client.objects.create(company=self.company, nom='C-SECRET')
+        ContratMaintenance.objects.create(
+            company=self.company, client=client, periodicite='mensuel',
+            date_debut=date.today(), prix=Decimal('1234'), actif=True)
+        tr = list(dict(CANONICAL_SYSTEM_ROLES)['Technicien responsable'])
+        exportateur = tr + ['reporting_export']
+        for nom, droits in (('Technicien', None),
+                            ('Technicien responsable', None),
+                            ('Technicien exportateur', exportateur)):
+            for suffixe in ('', '?export=xlsx', '?export=xlsx&sortie=donnees'):
+                with self.subTest(role=nom, suffixe=suffixe):
+                    resp = self._lire_comme(nom, suffixe, droits)
+                    self.assertEqual(resp.status_code, 403,
+                                     getattr(resp, 'data', resp))
+                    self.assertNotIn(b'1234', resp.content)
+                    self.assertNotIn(b'C-SECRET', resp.content)
+        for nom in ('Directeur', 'Commercial responsable', 'Commercial'):
+            with self.subTest(role=nom):
+                resp = self._lire_comme(nom)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(
+                    Decimal(resp.data['contracts'][0]['prix']),
+                    Decimal('1234'))
+
 
 class TestAuditLog(InsightsBase):
     def setUp(self):
@@ -87,6 +142,80 @@ class TestAuditLog(InsightsBase):
         return Role.objects.create(
             company=self.company, nom=nom,
             permissions=list(dict(CANONICAL_SYSTEM_ROLES)[nom]))
+
+    def test_coordonnees_du_lead_masquees_comme_dans_sa_fiche(self):
+        """CRX19 — le journal rend l'avant / après d'une coordonnée du lead
+        comme l'historique de sa fiche : « ••• » sans `client_pii_voir`, en
+        clair avec ; à l'écran et au classeur. Rien n'est réécrit en base."""
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        from apps.parametres.models import SettingsAuditLog
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, DIRECTEUR_PERMISSIONS,
+        )
+        lead = Lead.objects.create(company=self.company, nom='LPII')
+        secrets = ('0612345678', '0698765432', 'lead.secret@exemple.ma',
+                   '0655443322', '12 rue Cachée')
+        for champ, libelle, avant, apres in (
+                ('telephone', 'Téléphone', secrets[0], secrets[1]),
+                ('email', 'Email', '', secrets[2]),
+                ('whatsapp', 'WhatsApp', secrets[3], ''),
+                ('adresse', 'Adresse', '', secrets[4]),
+                ('stage', 'Étape', 'Nouveau', 'Contacté')):
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, kind='modification',
+                field=champ, field_label=libelle,
+                old_value=avant, new_value=apres)
+        SettingsAuditLog.objects.create(
+            company=self.company, user=self.user, section='Société',
+            field='email', field_label='Email société',
+            old_value='', new_value='contact@societe.ma')
+        en_base = list(lead.activites.order_by('pk').values_list(
+            'old_value', 'new_value'))
+
+        for nom, droits, lisible in (
+                ('Directeur', DIRECTEUR_PERMISSIONS, True),
+                ('Commercial avec journal',
+                 COMMERCIAL_PERMISSIONS + ['journal_activite_voir', 'reporting_export'], True),
+                ('Directeur sans coordonnées',
+                 [c for c in DIRECTEUR_PERMISSIONS if c != 'client_pii_voir'], False),
+                ('Commercial sans coordonnées',
+                 [c for c in COMMERCIAL_PERMISSIONS if c != 'client_pii_voir']
+                 + ['journal_activite_voir', 'reporting_export'], False)):
+            role = Role.objects.create(
+                company=self.company, nom=f'PII {nom}',
+                permissions=sorted(set(droits)))
+            api = APIClient()
+            api.force_authenticate(User.objects.create_user(
+                username=f'pii-{role.pk}', password='x', company=self.company,
+                role=role))
+            with self.subTest(role=nom, sortie='écran'):
+                resp = api.get(f'{BASE}/audit-log/')
+                self.assertEqual(resp.status_code, 200, resp.content)
+                ecran = [i['summary'] for i in resp.data['items']]
+                for secret in secrets:
+                    self.assertEqual(
+                        secret in ' | '.join(ecran), lisible, ecran)
+                self.assertIn('Étape : Nouveau → Contacté', ecran)
+                self.assertIn('Email société : ∅ → contact@societe.ma', ecran)
+                if not lisible:
+                    self.assertIn('Téléphone : ••• → •••', ecran)
+                    self.assertIn('Email : ∅ → •••', ecran)
+            with self.subTest(role=nom, sortie='classeur'):
+                x = api.get(f'{BASE}/audit-log/?export=xlsx')
+                self.assertEqual(x.status_code, 200)
+                brut = b''.join(x.streaming_content) if x.streaming else x.content
+                texte = ' | '.join(
+                    str(c) for f in load_workbook(BytesIO(brut))
+                    for ligne in f.iter_rows(values_only=True) for c in ligne)
+                for secret in secrets:
+                    self.assertEqual(secret in texte, lisible, texte)
+        self.assertEqual(
+            list(lead.activites.order_by('pk').values_list(
+                'old_value', 'new_value')), en_base)
 
     def test_commercial_sans_journal_activite_voir_refuse(self):
         """ADRG69 (C-ADRG-018) — Commercial livré : 403 au JSON et à
@@ -322,6 +451,7 @@ class TestJobCosting(InsightsBase):
             company=self.company, reference='DEV-VNT109-1', client=client,
             statut=Devis.Statut.ACCEPTE, is_active=False, superseded_by=v2)
         Devis.objects.filter(pk=v2.pk).update(version_parent=v1)
+        _ligne_au_cout_saisi(v1, 'VNT109-KIT')
         Installation.objects.create(
             company=self.company, reference='CH-VNT109', client=client,
             devis=v1, statut=Installation.Statut.RECEPTIONNE,
@@ -385,7 +515,128 @@ class TestJobCosting(InsightsBase):
         self.assertEqual(resp.status_code, 403)
 
 
+class TestCoutManquant(InsightsBase):
+    """D5/F16 — jamais de marge inventée : chantier annulé exclu, chantier au
+    coût incomplet sans marge, écarté des totaux et compté."""
+
+    def setUp(self):
+        super().setUp()
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='C-D5')
+        self._chantier('CH-COMPLET', achat='600')
+        self._chantier('CH-ACHAT-VIDE', achat='0')
+        Installation.objects.create(
+            company=self.company, reference='CH-SANS-DEVIS',
+            client=self.client_obj)
+        self._chantier('CH-ANNULE', achat='600', annule=True)
+
+    def _chantier(self, ref, achat, annule=False):
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-{ref}',
+            client=self.client_obj, statut=Devis.Statut.ACCEPTE)
+        produit = Produit.objects.create(
+            company=self.company, nom=ref, sku=ref, quantite_stock=0,
+            prix_vente=Decimal('1000'), prix_achat=Decimal(achat))
+        LigneDevis.objects.create(
+            devis=devis, produit=produit, designation=ref,
+            quantite=Decimal('1'), prix_unitaire=Decimal('1000'))
+        Installation.objects.create(
+            company=self.company, reference=ref, client=self.client_obj,
+            devis=devis, annule=annule, date_reception=date.today())
+        Facture.objects.create(
+            company=self.company, reference=f'FAC-{ref}',
+            client=self.client_obj, devis=devis, statut=Facture.Statut.EMISE,
+            montant_ht=Decimal('1000'), montant_tva=Decimal('200'),
+            montant_ttc=Decimal('1200'))
+
+    def test_job_costing(self):
+        d = self.api.get(f'{BASE}/job-costing/').data
+        lignes = {r['ref']: r for r in d['chantiers']}
+        self.assertEqual(
+            sorted(lignes), ['CH-ACHAT-VIDE', 'CH-COMPLET', 'CH-SANS-DEVIS'])
+        for ref in ('CH-ACHAT-VIDE', 'CH-SANS-DEVIS'):
+            self.assertTrue(lignes[ref]['cout_manquant'])
+            self.assertIsNone(lignes[ref]['margin'])
+            self.assertIsNone(lignes[ref]['margin_pct'])
+            self.assertIsNone(lignes[ref]['cost_estimate'])
+        self.assertFalse(lignes['CH-COMPLET']['cout_manquant'])
+        self.assertEqual(Decimal(lignes['CH-COMPLET']['margin']), 400)
+        self.assertEqual(d['nb_cout_manquant'], 2)
+        self.assertEqual(Decimal(d['total_invoiced_ht']), 1000)
+        self.assertEqual(Decimal(d['total_cost_estimate']), 600)
+        self.assertEqual(Decimal(d['total_margin']), 400)
+        mois = d['margin_by_month']
+        self.assertEqual([Decimal(m['margin']) for m in mois], [400])
+        self.assertEqual(sum(m['nb_cout_manquant'] for m in mois), 1)
+        self.assertEqual((d['en_cours']['nombre'],
+                          d['en_cours']['nb_cout_manquant']), (1, 1))
+
+    def test_marge_d_un_chantier_pas_fini_hors_des_mois(self):
+        """D22 — signé mais pas fini : dans aucun mois, compté à part ;
+        mois + en cours = total."""
+        Installation.objects.filter(reference='CH-COMPLET').update(
+            date_reception=None, date_signature=date.today())
+        d = self.api.get(f'{BASE}/job-costing/').data
+        self.assertEqual([m['margin'] for m in d['margin_by_month']], [None])
+        self.assertEqual(d['en_cours']['nombre'], 2)
+        self.assertEqual(Decimal(d['en_cours']['margin']), 400)
+        self.assertEqual(Decimal(d['total_margin']), 400)
+
+    def test_export_dit_cout_manquant(self):
+        import io
+
+        from openpyxl import load_workbook
+        resp = self.api.get(f'{BASE}/job-costing/?export=xlsx')
+        body = (b''.join(resp.streaming_content) if resp.streaming
+                else resp.content)
+        cellules = [
+            str(c.value) for ws in load_workbook(io.BytesIO(body))
+            for row in ws.iter_rows() for c in row]
+        self.assertEqual(cellules.count('coût manquant'), 6)
+
+    def test_profitability(self):
+        d = self.api.get(f'{BASE}/profitability/').data
+        self.assertEqual(d['nb_cout_manquant'], 2)
+        self.assertEqual(Decimal(d['total_revenue_ht']), 1000)
+        self.assertEqual(Decimal(d['total_margin']), 400)
+        self.assertEqual(sum(r['count'] for r in d['rows']), 3)
+        self.assertEqual(sum(r['nb_cout_manquant'] for r in d['rows']), 2)
+
+
 class TestAnalytics(InsightsBase):
+    def test_delai_et_kwc_selon_d3_et_d22(self):
+        """D3 — du premier contact (pas de la création) à la signature ;
+        D22 — un chantier signé mais pas fini n'est pas « installé »."""
+        client = Client.objects.create(company=self.company, nom='C-D3')
+        for ref, contact in (('A', timezone.now() - timedelta(days=9)),
+                             ('B', None)):
+            lead = Lead.objects.create(company=self.company, nom=ref)
+            Lead.objects.filter(pk=lead.pk).update(
+                date_creation=timezone.now() - timedelta(days=60),
+                first_contacted_at=contact)
+            Devis.objects.create(
+                company=self.company, reference=f'DEV-D3-{ref}',
+                client=client, lead=lead, statut=Devis.Statut.ACCEPTE,
+                date_acceptation=timezone.localdate())
+        for ref, fin, kwc in (('FINI', date(2026, 5, 4), '6'),
+                              ('OUVERT', None, '11')):
+            Installation.objects.create(
+                company=self.company, reference=f'CH-{ref}', client=client,
+                date_signature=date(2026, 3, 2), date_reception=fin,
+                puissance_installee_kwc=Decimal(kwc))
+        d = self.api.get(f'{BASE}/analytics/').data
+        self.assertEqual(
+            (d['avg_days_lead_to_signature'], d['lead_to_signature_count'],
+             d['lead_to_signature_non_mesures']), (9.0, 1, 1))
+        self.assertEqual([(m['mois'], Decimal(m['kwc']))
+                          for m in d['kwc_by_month']], [('2026-05', 6)])
+        self.assertEqual((d['kwc_en_cours']['nombre'],
+                          Decimal(d['kwc_en_cours']['kwc'])), (1, 11))
+        velocite = self.api.get(
+            '/api/django/reporting/commercial/dashboard/').data['sales_velocity']
+        self.assertEqual(velocite, {
+            'avg_days': 9.0, 'sample_count': 1, 'non_mesures': 1})
+
     def test_shape_and_scope(self):
         client = Client.objects.create(company=self.company, nom='C1')
         lead = Lead.objects.create(company=self.company, nom='L1', stage='NEW')
@@ -399,6 +650,12 @@ class TestAnalytics(InsightsBase):
             date_signature=date.today() - timedelta(days=10),
             date_reception=date.today(),
             puissance_installee_kwc=Decimal('7.5'))
+
+        # D5 — un chantier annulé n'est pas installé.
+        Installation.objects.create(
+            company=self.company, reference='CH-ANN', client=client,
+            annule=True, date_signature=date.today(),
+            puissance_installee_kwc=Decimal('9'))
 
         # Donnée d'une autre société (chantier avec kWc) — ne doit pas compter.
         other_client = Client.objects.create(company=self.other, nom='CX')
@@ -857,17 +1114,34 @@ class TestCohorts(InsightsBase):
             (c for c in resp.data['cohorts'] if c['cohorte'] == month_key), None)
         self.assertIsNotNone(entry, f'Cohorte {month_key} absente')
         self.assertGreaterEqual(entry['nb_leads'], 2)
-        self.assertGreaterEqual(entry['nb_signes'], 1)
 
-    def test_cohorts_taux_signature(self):
-        """Taux de signature cohérent (0–100)."""
-        self._make_lead('C1', 'SIGNED', months_ago=1)
-        self._make_lead('C2', 'NEW', months_ago=1)
+    def test_cohorts_taux_et_delai_d3(self):
+        """D3 — 10 leads, 5 devis envoyés, 2 signés : 40 %, jamais 20 %. Le
+        délai va du premier contact à la signature (9 jours), quoi qu'on
+        modifie ensuite sur le lead."""
+        contact = timezone.now() - timedelta(days=20)
+        client = Client.objects.create(company=self.company, nom='C-COH')
+        for i in range(10):
+            lead = self._make_lead(f'C{i}', 'NEW', months_ago=1)
+            if i < 5:
+                signe = i < 2
+                Devis.objects.create(
+                    company=self.company, reference=f'DEV-COH-{i}',
+                    client=client, lead=lead, date_envoi=contact,
+                    statut=(Devis.Statut.ACCEPTE if signe
+                            else Devis.Statut.ENVOYE),
+                    date_acceptation=(timezone.localtime(contact).date()
+                                      + timedelta(days=9)) if signe else None)
+            # Le second signé n'a aucun premier contact noté : non mesuré.
+            Lead.objects.filter(pk=lead.pk).update(
+                first_contacted_at=None if i == 1 else contact)
         resp = self.api.get('/api/django/reporting/insights/cohorts/')
         self.assertEqual(resp.status_code, 200)
-        for entry in resp.data['cohorts']:
-            self.assertGreaterEqual(entry['taux_signature'], 0)
-            self.assertLessEqual(entry['taux_signature'], 100)
+        (cohorte,) = resp.data['cohorts']
+        self.assertEqual(
+            (cohorte['nb_leads'], cohorte['devis_envoyes'],
+             cohorte['devis_signes'], cohorte['taux_signature'],
+             cohorte['avg_days_to_sign']), (10, 5, 2, 40.0, 9.0))
 
     def test_cohorts_company_scoped(self):
         """Les leads d'une autre société n'apparaissent pas."""
@@ -979,6 +1253,28 @@ class TestProfitability(InsightsBase):
         body = b''.join(resp.streaming_content) if resp.streaming else resp.content
         self.assertTrue(body.startswith(b'PK'))
 
+    def test_tri_par_ca_numerique(self):
+        """R7 — 100000 passe devant 90000 (tri sur le nombre, pas le texte)."""
+        cas = {'residentiel': Decimal('90000'), 'industriel': Decimal('100000')}
+        client = Client.objects.create(company=self.company, nom='TriCli')
+        montants = {}
+        for i, (segment, montant) in enumerate(cas.items()):
+            devis = Devis.objects.create(
+                company=self.company, reference=f'DEV-TRI-{i}', client=client)
+            montants[devis.pk] = montant
+            _ligne_au_cout_saisi(devis, f'TRI-KIT-{i}')
+            Installation.objects.create(
+                company=self.company, client=client, reference=f'TRI-{i}',
+                type_installation=segment, devis=devis)
+        with mock.patch('apps.reporting.insights._facture_ht_vente',
+                        side_effect=lambda d: montants[d.pk]):
+            resp = self.api.get('/api/django/reporting/insights/profitability/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [r['segment_value'] for r in resp.data['rows']],
+            ['industriel', 'residentiel'])
+        self.assertEqual(resp.data['rows'][0]['revenue_ht'], '100000')
+
 
 class TestCfModuleModelSingleSource(TestCase):
     """WIR83 — `_cf_module_model` dérive de la source unique (registre
@@ -1003,3 +1299,40 @@ class TestCfModuleModelSingleSource(TestCase):
         self.assertIn('registry.get_model', src)
         # Aucune branche if module == '...' hardcodée ne subsiste.
         self.assertNotIn("if module ==", src)
+
+
+class TestJournalExportFidele(InsightsBase):
+    """F8 — le journal exporté date ses lignes et annonce sa coupure."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        self.user.role = Role.objects.create(
+            company=self.company, nom='Directeur',
+            permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Directeur']))
+        self.user.save(update_fields=['role'])
+        lead = Lead.objects.create(
+            company=self.company, nom='LF', stage='CONTACTED')
+        for corps in ('un', 'deux'):
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, kind='note', body=corps,
+                user=self.user)
+
+    def _feuille(self, requete):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        resp = self.api.get(f'{BASE}/audit-log/?export=xlsx&{requete}')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return load_workbook(BytesIO(resp.content)).active
+
+    def test_date_en_cellule_et_coupure_annoncee(self):
+        ws = self._feuille('type=lead&limit=1')
+        self.assertEqual(ws['A1'].value, 'Type : Lead')
+        self.assertTrue(ws['A3'].is_date)
+        self.assertEqual(ws.cell(ws.max_row, 1).value,
+                         'Export limité à 1 lignes')
+
+    def test_pas_de_coupure_sous_le_plafond(self):
+        ws = self._feuille('type=lead&limit=50')
+        self.assertEqual(ws.max_row, 4)

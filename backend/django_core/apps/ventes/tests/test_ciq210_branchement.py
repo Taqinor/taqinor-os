@@ -471,3 +471,41 @@ class VuesEconomieCiTest(_BaseDevis):
         indicateurs = bloc.get('indicateurs') or {}
         self.assertIsNone(indicateurs.get('retour_ans'))
         self.assertIsNone(indicateurs.get('tri_pct'))
+
+
+class PorteeReglagesCiTests(_BaseDevis):
+    """La phrase de portée : la mention du crédit-bail et le délai de suivi
+    sont relus à chaque lecture, même sur un devis déjà envoyé."""
+
+    def _envoye(self):
+        from apps.ventes.domain.envoi import mark_devis_sent
+        from apps.ventes.tests.test_ciq318_bloc_financement import OFFRE
+        devis = self._devis('DEV-PORTEE-CI', extra={
+            'saisies_economie_ci': {
+                'offre_financement': dict(OFFRE, nature='credit_bail')}})
+        mark_devis_sent(devis=devis, user=self.user)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, 'envoye')
+        return devis
+
+    def test_portee_credit_bail_change_aussi_le_devis_envoye(self):
+        from apps.parametres.models_tariff import TariffSettings
+        devis = self._envoye()
+
+        def libelle():
+            return self._data(
+                devis)['economie_ci']['financement']['libelle_client']
+        self.assertNotIn('crédit-bail', libelle())
+        tarif = TariffSettings.get(company=self.co)
+        tarif.mention_credit_bail_autorisee = True
+        tarif.save()
+        self.assertIn('crédit-bail', libelle())
+
+    def test_portee_delai_de_suivi_change_aussi_le_devis_envoye(self):
+        from apps.parametres.models import CompanyProfile
+        devis = self._envoye()
+        profil = CompanyProfile.get(self.co)
+        profil.delai_intervention_suivi_heures = 99
+        profil.save()
+        self.assertEqual(
+            self._data(devis)['delai_intervention_suivi_heures'], 99)

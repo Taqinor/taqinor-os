@@ -124,7 +124,7 @@ class SpeedToLeadNotificationReachesAssignedOwnerTests(TestCase):
         self.company = Company.objects.create(
             nom='Taqinor QW6 Notif', slug='taqinor-qw6-notif')
         self.role = Role.objects.create(
-            company=self.company, nom='Commercial', permissions=['crm_creer'])
+            company=self.company, nom='Commercial', permissions=['crm_creer', 'crm_voir'])
 
     def test_round_robin_assigned_lead_still_gets_notified(self):
         owner = User.objects.create_user(

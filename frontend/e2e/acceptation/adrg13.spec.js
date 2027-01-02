@@ -480,7 +480,7 @@ async function ouvrirDossierGed(p, { cab, dos, doc }) {
     await p.getByRole('option', { name: cab.nom, exact: true }).click()
   }
   await p.getByRole('treeitem').filter({ hasText: dos.nom }).getByRole('button').first().click()
-  await expect(p.getByRole('button', { name: `Aperçu de ${doc.nom}` }), 'document listé').toBeVisible(V)
+  await expect(p.getByRole('table', { name: 'Documents du dossier' }).getByRole('button', { name: doc.nom, exact: true }), 'document listé').toBeVisible(V)
 }
 const USERS_ROLES = /^\/(auth\/)?(users|roles)\/$/
 const TIMELINE = (id) => new RegExp(`^/ged/documents/${id}/timeline/$`)

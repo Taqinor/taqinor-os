@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react'
 import useEstTelephone from '../../../../hooks/useEstTelephone'
+import useDocumentTitle from '../../../../hooks/useDocumentTitle'
 import BandeauSuivi from './BandeauSuivi'
 import RailCrm from './RailCrm'
 import AideSuivi from './AideSuivi'
@@ -12,9 +13,11 @@ const NotificationBell = lazy(() => import('../../../../components/layout/Notifi
    blanches de l'écran (`Piece`). Pose la portée des jetons du CRM (`.crm-jetons`).
    Elle remplit la fenêtre : sa route doit être servie hors du cadre de l'ERP sur
    ordinateur (elle porte le repère `main`). Au téléphone : ni bandeau ni rail, le
-   cadre de l'ERP (et son `main`) reste, avec son « ? Aide ». Les autres propriétés vont au bandeau. */
+   cadre de l'ERP (et son `main`) reste, avec son « ? Aide ». Les autres propriétés vont au bandeau ;
+   son `titre` est aussi celui de l'onglet du navigateur (L5S-184), au téléphone compris. */
 export default function CoqueSuivi({ config, children, actions = null, ...bandeau }) {
   const telephone = useEstTelephone()
+  useDocumentTitle(bandeau.titre)
   if (telephone) {
     return (
       <div className="crm-jetons cs-coque" data-cadre="telephone">

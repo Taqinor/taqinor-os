@@ -16,6 +16,7 @@ Le rendu PDF est remplacé par un double (WeasyPrint est une dépendance lourde
 qui n'a rien à faire dans un test de planification) ; le HTML qui l'alimente,
 lui, est vérifié tel quel.
 """
+from datetime import date
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -23,11 +24,15 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from apps.reporting import scheduled_reports
+from apps.crm.models import Client
 from apps.reporting.models import EnvoiRapport, SavedReport
+from apps.reporting.tests_envois_periodes import prospects_sur
+from apps.sav.models import Ticket
 from authentication.models import Company
 from core import data_explorer
 from core.models import Dashboard, SavedQuery
 from testkit.time import frozen
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -49,6 +54,8 @@ class AbonnementDashboardTests(TestCase):
         cls.user = User.objects.create_user(
             username='ntdata37_u', password='x', company=cls.company,
             role_legacy='admin')
+        cls.lecteurs = comptes_internes(
+            cls.company, 'direction@taqinor.ma', 'direction@exemple.ma', 'x@exemple.ma', 'x@libre.ma')
 
     def setUp(self):
         data_explorer.register_dataset(
@@ -132,8 +139,9 @@ class AbonnementDashboardTests(TestCase):
                 'echec', 'Propriétaire du rapport désactivé : envoi suspendu.')])
             rapport.refresh_from_db()
             self.assertIsNone(rapport.last_sent_at)
-            resp = self.client.get('/api/django/reporting/rapports-partages/'
-                                   f'{make_report_token(rapport)}/')
+            resp = self.client.get(
+                '/api/django/reporting/rapports-partages/'
+                f'{make_report_token(rapport, self.lecteurs)}/')
             self.assertEqual(resp.status_code, 404)
             self.assertEqual(resp.json()['detail'], 'Rapport indisponible.')
             self.user.is_active = True
@@ -412,8 +420,9 @@ class AbonnementDashboardTests(TestCase):
                  .values_list('statut', 'erreur')),
             [('echec', "Le propriétaire n'a pas le droit d'export du stock : "
                        'envoi suspendu.')])
-        lien = self.client.get('/api/django/reporting/rapports-partages/'
-                               f'{make_report_token(rapport)}/')
+        lien = self.client.get(
+            '/api/django/reporting/rapports-partages/'
+            f'{make_report_token(rapport, self.lecteurs)}/')
         self.assertEqual(lien.status_code, 404)
 
         stock = '/api/django/reporting/reports/stock/'
@@ -448,6 +457,11 @@ class AbonnementDashboardTests(TestCase):
                                  target_kind=SavedReport.TargetKind.SALES)
         r_service = self._rapport(owner=admin_v, name='Service hebdo',
                                   target_kind=SavedReport.TargetKind.SERVICE)
+        # D16 — de quoi remplir les deux rapports (un rapport vide ne part pas).
+        prospects_sur(r_ventes.company, date(2026, 4, 6), date(2026, 4, 12))
+        Ticket.objects.create(
+            company=r_ventes.company, reference='T-ADRG159',
+            client=Client.objects.create(company=r_ventes.company, nom='Cli'))
         envoyer = mock.Mock(return_value=True)
         with frozen(LUNDI_06H), \
                 mock.patch.object(scheduled_reports, '_is_email_configured',
@@ -463,8 +477,9 @@ class AbonnementDashboardTests(TestCase):
                      .values_list('statut', 'erreur')),
                 [('echec', "Le propriétaire n'a pas le droit de lecture du "
                            f'module {module} : envoi suspendu.')])
-            lien = self.client.get('/api/django/reporting/rapports-partages/'
-                                   f'{make_report_token(rapport)}/')
+            lien = self.client.get(
+                '/api/django/reporting/rapports-partages/'
+                f'{make_report_token(rapport, self.lecteurs)}/')
             self.assertEqual(lien.status_code, 404)
         self.assertEqual(SavedReport.objects.filter(pk__in=[r_ventes.pk, r_service.pk]).count(), 2)
 

@@ -8,7 +8,7 @@
 // onglets — chaque ressource est montée par sa propre tâche PACT (même
 // patron que `pages/sav/SavParametresPage.jsx`) : chaque tâche suivante
 // ajoute SON onglet ici, jamais un re-routage.
-import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   TooltipProvider, Tabs, TabsList, TabsTrigger, TabsContent,
 } from '../../../ui'
@@ -19,8 +19,19 @@ import DocumentsClientPortailAdmin from './DocumentsClientPortailAdmin'
 import JalonsChantierPortailAdmin from './JalonsChantierPortailAdmin'
 import DemandesTicketPortailAdmin from './DemandesTicketPortailAdmin'
 
+const ONGLETS = ['comptes', 'acceptations-devis', 'paiements-facture', 'documents-client', 'jalons-chantier', 'demandes-ticket']
+
 export default function PortailAdminPage() {
-  const [tab, setTab] = useState('comptes')
+  // NT-10 — `?onglet=` : la notification « demande d'un client » ouvre SON onglet, y compris
+  // quand la page est déjà ouverte. L'adresse porte l'onglet choisi.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const demande = searchParams.get('onglet')
+  const tab = ONGLETS.includes(demande) ? demande : 'comptes'
+  const setTab = (onglet) => setSearchParams((prev) => {
+    const suite = new URLSearchParams(prev)
+    suite.set('onglet', onglet)
+    return suite
+  }, { replace: true })
 
   return (
     <TooltipProvider delayDuration={200}>

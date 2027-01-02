@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
-import { traiterGesteTouche } from './refusGeste'
+import useGestesSuivi from './useGestesSuivi'
+import { DUREE_REPLI } from './marqueSuivi'
 import { toastError } from '../../../lib/toast'
 
 /** La logique de la file « À faire aujourd'hui » : lecture des touches dues et
@@ -25,17 +26,13 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // traitées aujourd'hui). Gardé d'un chargement à l'autre : un serveur qui ne
   // le sert pas (ou pas encore) laisse simplement les libellés sans compteur.
   const [file, setFile] = useState(null)
-  const [busyId, setBusyId] = useState(null)
-  // CAD50 — étapes traitées (Fait/Sauter) DANS CETTE session, offertes au
-  // retour arrière (`annulerRelanceEtape`, fenêtre serveur 24h — voir la note
-  // d'en-tête). Purement local : le serveur ne renvoie plus ces étapes une
-  // fois traitées (`relance_etapes_dues` ne sert que du `a_faire`).
-  const [justeTraitees, setJusteTraitees] = useState([])
-
   // Seule la réponse à la DERNIÈRE demande écrit l'écran, et une relecture
   // différée (après un geste) demande le segment AFFICHÉ au moment où elle part.
   const demande = useRef(0)
   const segment = useRef(scope)
+  const lu = useRef(null)
+  const monte = useRef(true)
+  useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
   const charger = () => {
     const laDemande = { active: true, numero: ++demande.current }
     const perimee = estPerimee.bind(null, laDemande, demande)
@@ -46,6 +43,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
         setError(false)  // AERR101 — une relecture réussie efface l'avis
         setEtapes(r.data?.results ?? [])
         if (r.data?.file) setFile(r.data.file)
+        lu.current = demandee
         setReussite({ scope: demandee, instant: new Date().toISOString() })
       })
       .catch(() => { if (!perimee()) setError(true) })
@@ -55,52 +53,46 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   useEffect(() => {
     segment.current = scope
-    queueMicrotask(() => setLoading(true))
+    // Une relecture du même segment se fait en place : la file ne se vide jamais pour se remplir.
+    if (lu.current !== scope) queueMicrotask(() => setLoading(true))
     return charger()
   }, [scope, rafraichir])  // `rafraichir` : la page signale une écriture voisine (liste froide)
 
   const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))
 
-  // CKP4 / SUIVI-REFUS / F2 — voir `traiterGesteTouche` (`features/crm/relances/
-  // refusGeste.js`) : un refus NOMMÉ (400/409 `erreurs`/`detail`, 403 rôle) est
-  // relancé à la ligne qui l'affiche sous le geste (panneau ouvert, touche
-  // gardée) ; réseau, 5xx et réponse sans message restent signalés par le toast.
-  const traiter = (id, action, payload) => traiterGesteTouche({
-    action, id, payload, setBusyId,
-    surSucces: () => {
-      // CAD50 — Fait/Sauter : la touche quitte cette liste (retirer), mais
-      // reste offerte au retour arrière (`justeTraitees`) — Reporter, lui,
-      // ne clôt rien, rien à annuler.
-      if (action === 'fait' || action === 'sauter') {
-        const etape = etapes.find((e) => e.id === id)
-        // Le GESTE fait est gardé avec la touche : sa ligne « Annuler » dit « Faite » ou
-        // « Sautée » — le `statut_libelle` de la copie date d'AVANT le geste (« À faire »).
-        if (etape) {
-          setJusteTraitees((prev) => [
-            ...prev.filter((e) => e.id !== id), { ...etape, gesteFait: action }])
-        }
-      }
-      retirer(id)
+  // L5S-159 — la fiche ouverte à côté a changé : seules SES lignes sont relues, à leur place. Une étape qui n'est plus
+  // à faire, ou passée à un autre jour que celui montré, quitte la liste ; une panne laisse la ligne telle quelle.
+  const relireLead = (lead) => {
+    signaler()
+    return crmApi.getRelanceEtapesDues({ lead, scope: 'lead' }, { suppressErrorToast: true }).then(({ data }) => {
+      if (data?.next) throw new Error('liste partielle')  // cette route rend tout ; une suite annoncée ne se devine pas
+      const servies = new Map((data?.results ?? []).map((e) => [e.id, e]))
+      setEtapes((prev) => prev.flatMap((e) => {
+        if (e.lead !== lead) return [e]
+        const lue = servies.get(e.id)
+        return lue?.statut === 'a_faire' && (segment.current === 'week' || lue.due_date === e.due_date) ? [{ ...e, ...lue }] : []
+      }))
+    }).catch(() => console.warn('useFileSuivi (relireLead) : ligne non rafraîchie.'))
+  }
+
+  // Un refus NOMMÉ est relancé à la ligne, qui l'affiche sous le geste ; voir `refusGeste.js`.
+  // Le geste fait quitte la liste ; `useGestesSuivi` en garde le journal, pour « Dernier geste ».
+  const gestes = useGestesSuivi({
+    trouver: (id) => etapes.find((e) => e.id === id),
+    apresGeste: (id, _action, _res, replier) => {
+      // L5S-145 — la ligne n'est plus à faire tout de suite ; elle se replie en 0,2 s, puis quitte la liste.
+      if (replier) {
+        setEtapes((prev) => prev.map((e) => (e.id === id ? { ...e, statut: 'fait', part: true } : e)))
+        setTimeout(() => retirer(id), DUREE_REPLI)
+      } else retirer(id)
       signaler()
       // MRY9/MRY11 — une action peut faire naître une NOUVELLE touche due
       // (report, clôture de cadence…) : refetch silencieux, jamais bloquant.
-      setTimeout(() => { charger() }, 1000)
+      setTimeout(() => { if (monte.current) charger() }, 1000)
     },
+    // CAD50 — la touche redevient `a_faire` : la relecture la rend à sa place, dans l'ordre du serveur.
+    apresAnnulation: () => { charger(); signaler() },
   })
-
-  // CAD50 — retour arrière (24h, refus motivé du serveur au-delà — voir
-  // `apps/crm/services.py annuler_touche_relance`) : la touche redevient
-  // `a_faire`, donc un refetch la fait réapparaître dans la liste normale.
-  const annulerTouche = async (id) => {
-    try {
-      await crmApi.annulerRelanceEtape(id)
-      setJusteTraitees((prev) => prev.filter((e) => e.id !== id))
-      charger()
-      signaler()
-    } catch {
-      toastError('Annulation impossible pour le moment.')
-    }
-  }
 
   // CAD50 — motif OBLIGATOIRE porté par `ArreterCadenceControl` (même contrat
   // que `SectionPipeline.jsx`). Un refetch retire les touches désormais
@@ -120,7 +112,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   }
 
   return {
-    scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
-    signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
+    scope, setScope, loading, error, etapes, reussite, file,
+    signaler, charger, retirer, relireLead, arreterCadenceLead, ...gestes,
   }
 }

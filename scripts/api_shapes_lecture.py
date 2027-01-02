@@ -7,6 +7,7 @@ reponse de succes et un refus. Aucune lecture de fichier ici.
 from __future__ import annotations
 
 import ast
+import copy
 import re
 from collections import deque
 
@@ -225,3 +226,44 @@ def _js_kind(value: str) -> str:
     if value.startswith(("true", "false")):
         return BOOLEEN
     return INCONNU
+
+
+def _verbe_teste(test):
+    """`get` pour `request.method == 'GET'` ; None pour toute autre condition."""
+    if (isinstance(test, ast.Compare) and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.Eq)
+            and isinstance(test.left, ast.Attribute) and test.left.attr == "method"
+            and isinstance(test.left.value, ast.Name) and test.left.value.id == "request"
+            and isinstance(test.comparators[0], ast.Constant)
+            and isinstance(test.comparators[0].value, str)):
+        return test.comparators[0].value.lower()
+    return None
+
+
+def pour_ce_verbe(found, verb: str):
+    """La vue reduite a ce qu'elle execute pour CE verbe (L5S-172).
+
+    Une seule fonction sert parfois deux verbes, separes en tete par
+    `if request.method == 'GET': … return …`. Sans ce tri, la liste (GET) et la
+    creation (POST) etaient lues comme UNE reponse, et l'exemple juste de l'une
+    etait accuse d'omettre les cles de l'autre. Seules les egalites litterales
+    de PREMIER niveau sont triees ; toute autre condition garde l'union.
+    """
+    if found is None:
+        return None
+    module, node = found
+    corps = []
+    for statement in node.body:
+        teste = _verbe_teste(statement.test) if isinstance(statement, ast.If) else None
+        if teste is None:
+            corps.append(statement)
+            continue
+        branche = statement.body if teste == verb.lower() else statement.orelse
+        corps.extend(branche)
+        if branche and isinstance(branche[-1], (ast.Return, ast.Raise)):
+            break
+    if len(corps) == len(node.body) and all(a is b for a, b in zip(corps, node.body)):
+        return found
+    reduite = copy.copy(node)
+    reduite.body = corps or [ast.Pass()]
+    return module, reduite

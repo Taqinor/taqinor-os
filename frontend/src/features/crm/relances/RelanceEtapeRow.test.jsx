@@ -138,7 +138,7 @@ describe('CKP4 RelanceEtapeRow — issue obligatoire sur un appel', () => {
 
   it('le message de confirmation vient de la RÉPONSE serveur (prochaine_touche.due_at), jamais calculé localement', async () => {
     const onFait = vi.fn(() => Promise.resolve({
-      prochaine_touche: { due_at: '2026-09-12T09:00:00Z', canal: 'appel' },
+      prochaine_touche: { due_at: new Date(Date.now() + 2 * 864e5).toISOString(), canal: 'appel' },
     }))
     render(
       <RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />,
@@ -148,6 +148,33 @@ describe('CKP4 RelanceEtapeRow — issue obligatoire sur un appel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalled())
     expect(toastInfo.mock.calls[0][0]).toMatch(/Prochain appel programmé le/)
+  })
+
+  it.each([
+    ['un appel', { canal: 'appel' }, 'Appel'],
+    ['une étape nommée', { canal: 'appel', cle: 'devis', libelle: 'Préparer et envoyer le devis' }, 'Préparer et envoyer le devis'],
+  ])('une échéance PASSÉE servie pour %s est dite en retard, jamais « programmée »', async (_nom, touche, nom) => {
+    const passee = new Date(Date.now() - 36 * 864e5)
+    const onFait = vi.fn(() => Promise.resolve({ prochaine_touche: { due_at: passee.toISOString(), ...touche } }))
+    render(<RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    cliquerDans('Pas joint', 'Pas de réponse')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(toastInfo).toHaveBeenCalled())
+    const dit = toastInfo.mock.calls[0][0]
+    expect(dit).toContain(`Étape suivante déjà en retard : « ${nom} », prévue le `)
+    expect(dit).toMatch(/\(il y a 36 jours\)\.$/)
+    expect(dit).not.toMatch(/programmé|pour le/)
+  })
+
+  it('une échéance de l’instant même n’est ni « programmée » ni « en retard » : à faire dès maintenant', async () => {
+    const onFait = vi.fn(() => Promise.resolve({ prochaine_touche: { due_at: new Date().toISOString(), canal: 'appel' } }))
+    render(<RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    cliquerDans('Pas joint', 'Pas de réponse')
+    await new Promise((r) => { setTimeout(r, 5) })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith('Étape suivante : « Appel », à faire dès maintenant.'))
   })
 
   it('sans prochaine_touche dans la réponse (dernière touche, cadence arrêtée) : aucun message inventé', async () => {
@@ -175,13 +202,13 @@ describe('CKP1/CKP4 RelanceEtapeRow — badges honnêtes (sautée ≠ annulée)'
     expect(screen.getByText(/^Sautée · Commerciale Test · \d{2}:\d{2}$/)).toBeInTheDocument()
   })
 
-  it('« annulee » affiche « Annulée (moteur) · motif », jamais un auteur', () => {
+  it('« annulee » affiche « Annulée automatiquement · motif », jamais un auteur', () => {
     const etape = { ...ETAPE_APPEL, statut: 'annulee', note: 'devis accepté', traite_par_nom: '' }
     render(
       <RelanceEtapeRow etape={etape} onFait={noop} onSauter={noop} onReporter={noop}
         onOuvrirMessage={noop} showStatut readOnly />,
     )
-    expect(screen.getByText('Annulée (moteur) · devis accepté')).toBeInTheDocument()
+    expect(screen.getByText('Annulée automatiquement · devis accepté')).toBeInTheDocument()
     expect(screen.queryByText(/Sautée/)).not.toBeInTheDocument()
   })
 })
@@ -747,7 +774,7 @@ describe('CAD26 RelanceEtapeRow — décaler ou mettre en veille', () => {
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
       ETAPE_APPEL.id, { rappel_le: '2026-10-14', rappel_heure: '09:00', mode: 'veille' }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalledWith(
-      'Dossier en veille : le suivi reprendra à cette même étape.'))
+      'Fiche en veille : le suivi reprendra à cette même étape.'))
   })
 
   // CAD27 — une date passée est REFUSÉE par l'écran (champ borné, message qui
@@ -1100,9 +1127,9 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     expect(screen.queryByTestId('frein-principal')).not.toBeInTheDocument()
   })
 
-  it('« Classer le dossier » poste perdu + le motif de perte choisi', async () => {
+  it('« Classer la fiche » poste perdu + le motif de perte choisi', async () => {
     const onFait = ouvrirDecision()
-    fireEvent.click(screen.getByRole('button', { name: 'Classer le dossier' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Classer la fiche' }))
     const motif = await screen.findByLabelText('Motif de perte (obligatoire)')
     await screen.findByRole('option', { name: 'Prix' })
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
@@ -1131,11 +1158,11 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     expect(toastInfo).not.toHaveBeenCalled()
   })
 
-  it('sur toute autre touche rien ne change : ni frein ni « Classer le dossier »', () => {
+  it('sur toute autre touche rien ne change : ni frein ni « Classer la fiche »', () => {
     ouvrirDecision(ETAPE_APPEL)
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
     expect(screen.queryByTestId('frein-principal')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Classer le dossier' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Classer la fiche' })).not.toBeInTheDocument()
   })
 })
 

@@ -98,6 +98,19 @@ class DueTests(unittest.TestCase):
     def test_avant_l_heure(self):
         self.assertFalse(due('plan_matin', le(8, 29), PREFS, FENETRE))
 
+    def test_ramadan_heure_ramenee_au_bord(self):
+        def dus(fenetre, h, m=0):
+            types = ('plan_matin', 'relance', 'bilan_soir')
+            return [t for t in types if due(t, le(h, m), PREFS, fenetre)]
+        ramadan = Fenetre(time(9, 0), time(15, 0), ramener=True)
+        self.assertEqual([dus(ramadan, 9), dus(ramadan, 14, 45)],
+                         [['plan_matin'], ['relance', 'bilan_soir']])
+        # Hors période : la même fenêtre ne ramène rien, les heures dites tiennent.
+        etroite = Fenetre(time(9, 0), time(15, 0))
+        self.assertEqual([dus(etroite, 9), dus(etroite, 14, 45)], [[], []])
+        self.assertEqual([dus(FENETRE, 8, 30), dus(FENETRE, 15), dus(FENETRE, 18)],
+                         [['plan_matin'], ['relance'], ['bilan_soir']])
+
     def test_relance_a_15_h_avec_motif(self):
         self.assertTrue(due('relance', le(15, 5), PREFS, FENETRE))
 

@@ -50,9 +50,20 @@ describe('TCH46 — jours', () => {
     expect(ecartJours('pas une date', AUJOURDHUI)).toBeNull()
   })
 
-  it('aujourdhuiIso suit le jour LOCAL de l\'appareil', () => {
-    expect(aujourdhuiIso(new Date(2026, 10, 17, 23, 59))).toBe('2026-11-17')
-    expect(aujourdhuiIso(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05')
+  it('aujourdhuiIso rend le jour de Casablanca, appareil en UTC', () => {
+    const avant = globalThis.process.env.TZ
+    // Instants choisis pour valoir avec l'ancienne comme avec la nouvelle tzdata (Maroc à UTC+0 depuis 09/2026)
+    const jour = (tz, instant) => { globalThis.process.env.TZ = tz; return aujourdhuiIso(new Date(instant)) }
+    try {
+      expect(jour('UTC', '2026-06-01T23:30:00Z')).toBe('2026-06-02') // Casablanca UTC+1
+      expect(jour('UTC', '2027-02-15T23:30:00Z')).toBe('2027-02-15') // Ramadan : UTC+0
+      expect(jour('Pacific/Kiritimati', '2026-12-05T12:00:00Z')).toBe('2026-12-05') // appareil déjà au 6
+      expect(jour('America/Los_Angeles', '2026-12-06T03:00:00Z')).toBe('2026-12-06') // appareil encore au 5
+      expect(jour('Africa/Casablanca', '2026-06-01T23:30:00Z')).toBe('2026-06-02')
+    } finally {
+      if (avant === undefined) delete globalThis.process.env.TZ
+      else globalThis.process.env.TZ = avant
+    }
   })
 
   it('une date vide ou invalide ne produit aucun texte', () => {

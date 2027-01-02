@@ -36,7 +36,7 @@ from apps.taches.services.gestes import (
     enregistrer_geste, op_champ, op_creation, op_suppression_douce, op_suppression_dure,
 )
 from apps.taches.services.planification import MESSAGE_CONFLIT, planifier
-from apps.taches.services.rappels import annuler_rappels, recalculer_ancres
+from apps.taches.services.rappels import annuler_rappels, recalculer_ancres, reposer_rappels
 from core.conflit_etat import ConflitEtat
 from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
 
@@ -204,8 +204,12 @@ def restaurer_projet(user, projet_id):
             raise ConflitEtat({'detail': MESSAGE_NOM_PRIS, 'code': CODE_NOM_PRIS})
         quand = projet.deleted_at
         projet.restore()
-        nombre = Tache.all_objects.filter(projet=projet, is_deleted=True, deleted_at=quand).update(
+        mortes = Tache.all_objects.filter(projet=projet, is_deleted=True, deleted_at=quand)
+        ids = list(mortes.values_list('pk', flat=True))
+        nombre = mortes.update(
             is_deleted=False, deleted_at=None, deleted_by=None, updated_at=timezone.now())
+        from apps.taches.services.taches import FENETRE_SUPPRESSION_GROUPEE
+        reposer_rappels(ids, quand, FENETRE_SUPPRESSION_GROUPEE)
     return ResultatProjet(projet, restaurees=nombre)
 
 

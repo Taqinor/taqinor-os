@@ -22,11 +22,15 @@ import {
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { SectionTitle, CarteSection } from './peComponents'
 import { EtatChargementSection, ActionsLigneParam } from './EtatsSection'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 import { slugifyCle as slugify, permuterOrdre } from './listeOrdonnee'
 
 
 export default function SecuriteTerrainSection() {
   const dispatch = useDispatch()
+  // TP-42 — consignes : administrateur ; réglages de société : `parametres_modifier`.
+  const { admin, reglages } = useDroitsReglages()
   const [slots, setSlots] = useState([])
   const [loading, setLoading] = useState(true)
   // ERR62 — un échec de chargement affiche une erreur + Réessayer (au lieu d'un
@@ -116,6 +120,7 @@ export default function SecuriteTerrainSection() {
             (EPI portés, consignation électrique…). Désactiver retire le point
             des nouvelles interventions sans toucher à l'historique.
           </p>
+          {!admin && <PhraseLectureSeule />}
           <div className="flex flex-col gap-2">
             {slots.length === 0 && (
               <EmptyState title="Aucune consigne"
@@ -125,21 +130,26 @@ export default function SecuriteTerrainSection() {
               <div key={s.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
                 {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
                 <Input key={s.libelle} className={['min-w-[200px] flex-[1_1_200px]', s.actif ? '' : 'opacity-50'].join(' ')}
-                  defaultValue={s.libelle} onBlur={(e) => rename(s, e.target.value)} />
-                <ActionsLigneParam s={s} i={i} total={slots.length} move={move} toggleActif={toggleActif} del={del}
-                  labelSupprimer="Supprimer" />
+                  defaultValue={s.libelle} onBlur={(e) => rename(s, e.target.value)}
+                  disabled={!admin} />
+                {admin && (
+                  <ActionsLigneParam s={s} i={i} total={slots.length} move={move} toggleActif={toggleActif} del={del}
+                    labelSupprimer="Supprimer" />
+                )}
               </div>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            <Input className="min-w-[200px] flex-[1_1_200px]"
-              placeholder="Nouvelle consigne (ex. Harnais antichute si > 2 m)"
-              value={newLibelle} onChange={(e) => setNewLibelle(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-            <Button type="button" onClick={add}>
-              <Plus className="size-4" aria-hidden="true" /> Ajouter
-            </Button>
-          </div>
+          {admin && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <Input className="min-w-[200px] flex-[1_1_200px]"
+                placeholder="Nouvelle consigne (ex. Harnais antichute si > 2 m)"
+                value={newLibelle} onChange={(e) => setNewLibelle(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+              <Button type="button" onClick={add}>
+                <Plus className="size-4" aria-hidden="true" /> Ajouter
+              </Button>
+            </div>
+          )}
       </CarteSection>
 
       {/* ── F12 — Seuil de dépassement de consommation ── */}
@@ -150,8 +160,10 @@ export default function SecuriteTerrainSection() {
             Seuil de dépassement de la consommation prévue au-delà duquel une
             intervention est signalée à la revue.
           </p>
+          {admin && !reglages && <PhraseLectureSeule />}
           <div className="flex max-w-xs items-center gap-2">
             <Input type="number" step="any" defaultValue={profile?.overage_seuil_pct}
+              disabled={!reglages}
               onBlur={(e) => saveProfile({ overage_seuil_pct: e.target.value })} />
             <span className="text-sm text-muted-foreground">%</span>
           </div>
@@ -171,18 +183,21 @@ export default function SecuriteTerrainSection() {
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Fournisseur OCR n° de série (F9)
               <Input defaultValue={profile?.ocr_serie_provider}
+                disabled={!reglages}
                 placeholder="vide = désactivé"
                 onBlur={(e) => saveProfile({ ocr_serie_provider: e.target.value })} />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Fournisseur de transcription (F14)
               <Input defaultValue={profile?.transcription_provider}
+                disabled={!reglages}
                 placeholder="vide = désactivé"
                 onBlur={(e) => saveProfile({ transcription_provider: e.target.value })} />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Fournisseur QA photo IA (F20)
               <Input defaultValue={profile?.photo_qa_provider}
+                disabled={!reglages}
                 placeholder="vide = désactivé"
                 onBlur={(e) => saveProfile({ photo_qa_provider: e.target.value })} />
             </label>

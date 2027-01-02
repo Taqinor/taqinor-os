@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -8,6 +8,10 @@ import { marquer } from './copieLocale.js'
 import { heure } from './commun'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+import { oublier } from './viser'
+
+// Le repère encore attendu d'un écran démonté ne survit pas à son essai.
+afterEach(oublier)
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),

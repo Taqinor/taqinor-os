@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 beforeAll(polyfillResizeObserver)
 
-function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
+function renderPage(ui, auth = ADMIN) {
+  return afficher(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>, auth)
 }
 
 /* WIR26 — Paramètres → Achats (`stock.AchatsParametres`, singleton par
@@ -43,6 +43,11 @@ vi.mock('../../api/stockApi', () => ({
 import stockApi from '../../api/stockApi'
 import AchatsParametresPage from './AchatsParametresPage'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 describe('AchatsParametresPage (WIR26 — Paramètres → Achats)', () => {
   it('charge le réglage existant', async () => {
@@ -111,5 +116,15 @@ describe('ACEL42 — relance proposée des BCF en retard', () => {
     await waitFor(() => expect(stockApi.updateAchatsParametres).toHaveBeenCalledWith(
       9, expect.objectContaining({ relance_bcf_actif: true }),
     ))
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+describe('TP-42 AchatsParametresPage en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    renderPage(<AchatsParametresPage />, LECTEUR)
+    await screen.findByRole('switch', { name: /RAS-TVA/i })
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })

@@ -221,6 +221,7 @@ describe('TCH165 — cartes Tâches du Copilote (2/2)', () => {
     await userEvent.click(within(ligne).getByRole('button', { name: 'Reporter à jeu. 19' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
       '/taches/taches/21/planifier/', expect.objectContaining({ jour_prevu: '2026-11-19', lock_version: 2 }),
+      { headers: { 'Idempotency-Key': expect.any(String) } },
     ))
   })
 
@@ -274,7 +275,8 @@ describe('TCH165 — cartes Tâches du Copilote (2/2)', () => {
     expect(reporter).toHaveLength(d.lignes.length)
     await userEvent.click(reporter[0])
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/taches/taches/${d.lignes[0].item.id}/planifier/`,
-      expect.objectContaining({ jour_prevu: d.plus_tard, lock_version: d.lignes[0].item.lock_version })))
+      expect.objectContaining({ jour_prevu: d.plus_tard, lock_version: d.lignes[0].item.lock_version }),
+      { headers: { 'Idempotency-Key': expect.any(String) } }))
     expect(within(carte).getByRole('link', { name: 'Alléger ma journée' })).toHaveAttribute('href', '/taches/aujourdhui?ouvrir=alleger')
   })
 

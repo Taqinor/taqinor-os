@@ -10,6 +10,8 @@ import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import api from '../../api/axios'
 import crmApi from '../../api/crmApi'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
+import { mockMatchMedia } from '../../test/matchMedia'
+import configCrm from '../../features/crm/module.config'
 import CrmCockpit from './CrmCockpit'
 
 /* ODY15 — rendu smoke du cockpit CRM (ModuleHero + actions rapides + KPI).
@@ -99,7 +101,7 @@ function mount(opts) {
     <Provider store={store}>
       <MemoryRouter initialEntries={['/crm/cockpit']}>
         <ThemeProvider>
-          <CrmCockpit />
+          <CrmCockpit configCoque={opts?.coque} />
         </ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -144,6 +146,28 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
 // (RelancesDuJourWidget, KpiRelancesPanel…) gardent leur comportement réel
 // des tests smoke ci-dessus : leurs lectures reçoivent les réponses vides du haut
 // du fichier.
+describe('CrmCockpit — L5S-181 l’or va à l’action suivante, à rien d’autre', () => {
+  it('file et cartes montrées : « Appeler » est le seul bouton doré de l’écran', async () => {
+    const avant = window.matchMedia
+    mockMatchMedia((q) => q === '(min-width: 1280px)')
+    vi.spyOn(crmApi, 'getRelanceEtapesDues').mockResolvedValue(reponseContrat('crm', 'relance_etape_v2'))
+    vi.spyOn(crmApi, 'getListeFroide').mockResolvedValue({
+      data: { ...exempleContrat('crm', 'liste_froide'), peut_prendre: true, prise_max: 30, prise_proposee: 10, raison: '' },
+    })
+    try {
+      mount({ coque: configCrm })
+      await screen.findByRole('button', { name: 'Prendre 10 fiches' })
+      expect(screen.getByRole('button', { name: 'Appliquer' })).toBeInTheDocument()
+      await waitFor(() => expect(document.querySelector('.cs-action__principal--dore')).toBeInTheDocument())
+      const dores = [...document.querySelectorAll('button, a')]
+        .filter((b) => /(^|\s)bg-primary(\s|$)/.test(b.className) || b.matches('.cs-action__principal--dore'))
+      expect(dores.map((b) => b.textContent.trim())).toEqual(['Appeler'])
+    } finally {
+      window.matchMedia = avant
+    }
+  })
+})
+
 describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
@@ -184,7 +208,7 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue({ data: vide })
     mount()
     await screen.findByTestId('chaine-commerciale-panel')
-    expect(screen.getAllByText('Aucun dossier.')).toHaveLength(3)
+    expect(screen.getAllByText('Aucune fiche.')).toHaveLength(3)
   })
 
   it('erreur réseau : la chaîne le dit, le reste du cockpit tient', async () => {
@@ -241,11 +265,11 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     .filter((id) => BLOCS.includes(id))
 
   it.each(['admin', 'responsable', 'normal'])(
-    '%s : le MÊME ordre — file, contrôle, puis en-tête, insights, chaîne et la grille (étroit)',
+    '%s : le MÊME ordre — contrôle, file, puis en-tête, insights, chaîne et la grille (étroit, L5S-286)',
     async (role) => {
       await monterEtAttendre(role)
       expect(ordreDuDocument()).toEqual([
-        'cockpit-file', 'cockpit-controle-suivi', 'crm-cockpit-stats', 'crm-insights-stub',
+        'cockpit-controle-suivi', 'cockpit-file', 'crm-cockpit-stats', 'crm-insights-stub',
         'chaine-commerciale-panel', 'kpi-relances-panel',
         // La carte de placement se gate elle-même aux rôles responsable / admin
         // (MRY33) : c'est la SEULE différence entre les rôles.
@@ -282,13 +306,13 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     }
   })
 
-  it.each(['admin', 'normal'])('%s : la file puis le contrôle sont AU-DESSUS du reste de la page (L5S-134)', async (role) => {
+  it.each(['admin', 'normal'])('%s : le contrôle puis la file sont AU-DESSUS du reste de la page (L5S-134, L5S-286)', async (role) => {
     const {
       controle, file, insights, chaine, dormants,
     } = await monterEtAttendre(role)
     const entete = screen.getByRole('heading', { name: 'CRM' })
-    expect(precede(file, controle)).toBe(true)
-    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(controle, reste)).toBe(true))
+    expect(precede(controle, file)).toBe(true)
+    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(file, reste)).toBe(true))
   })
 
   it('pleine largeur : ni le contrôle ni la file ne sont dans la grille à deux colonnes', async () => {
@@ -556,4 +580,27 @@ describe('CrmCockpit — L5S-224 (un compteur attend au lieu d’afficher zéro)
     await waitFor(() => expect(tuile('Clients')).toHaveTextContent('0'))
     expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
   })
+})
+
+// L5S-136 — la coupe à 50 se vérifie sur l'écran qui la porte, pas sur le seul crochet.
+describe('CrmCockpit — L5S-136 la file ne dessine que 50 lignes à l’ouverture', () => {
+  it('L5S-136 393 étapes servies : 50 lignes dans la page, puis 100 ; les pastilles comptent la file entière', async () => {
+    const DUES = reponseContrat('crm', 'relance_etape_v2').data
+    const results = Array.from({ length: 393 }, (_, i) => ({
+      ...DUES.results[0], id: 5000 + i, lead: 6000 + i, lead_nom: `Client ${i}`,
+    }))
+    vi.spyOn(crmApi, 'getRelanceEtapesDues').mockResolvedValue({
+      data: { ...DUES, count: 393, results, file: { maintenant: 393, demain: 0, semaine: 393, traitees_aujourdhui: 0 } },
+    })
+    mount()
+    const lignes = () => lignesDeLaFile(within(screen.getByTestId('cockpit-file')).queryAllByTestId('relance-etape-row'))
+    const suite = await screen.findByRole('button', { name: 'Voir les 50 suivantes' }, { timeout: 20000 })
+    const pastilles = () => screen.getByRole('group', { name: 'Filtrer par type' }).textContent
+    const comptes = pastilles()
+    expect(comptes).toContain('393')
+    expect(lignes()).toHaveLength(50)
+    fireEvent.click(suite)
+    expect(lignes()).toHaveLength(100)
+    expect(pastilles()).toBe(comptes)
+  }, 60000)
 })

@@ -254,7 +254,7 @@ def merge_leads(survivor, others, user):
                 Activity.objects.filter(
                     content_type=ct, object_id=absorbed.id).update(
                     object_id=survivor.id)
-                Attachment.objects.filter(
+                Attachment.all_objects.filter(  # corbeille comprise (DT-08)
                     content_type=ct, object_id=absorbed.id).update(
                     object_id=survivor.id)
             except Exception:

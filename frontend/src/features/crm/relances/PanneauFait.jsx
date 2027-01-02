@@ -5,6 +5,8 @@ import { Phone } from 'lucide-react'
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
+import BoutonDore from './BoutonDore'
+import BoutonChoix from './BoutonChoix'
 import { suiteAnnoncee } from './suite'
 import { FREINS_DECISION } from './parcours'
 import { GLISSEMENT_DU_PLAN } from './envoiFait'
@@ -56,7 +58,7 @@ export default function PanneauFait({
           Le client accepte ?{' '}
           <a
             href={`/ventes/devis?devis=${etape.devis}`}
-            className="font-medium text-primary underline"
+            className="font-medium text-primary-text underline"
             onClick={(e) => {
               if (!navigate) return
               e.preventDefault()
@@ -65,7 +67,7 @@ export default function PanneauFait({
           >
             Marquer le devis{etape.devis_reference ? ` ${etape.devis_reference}` : ''} accepté
           </a>
-          {' '}: le dossier passe en Signé et les relances s’arrêtent.
+          {' '}: la fiche passe en Signé et les relances s’arrêtent.
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">{questionsTouche.aide}</p>
@@ -102,23 +104,23 @@ export default function PanneauFait({
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={questionsTouche.question}
            aria-describedby={erreurOutcome ? `erreur-outcome-${etape.id}` : undefined}>
         {affichageReponses.map((item) => (item.genre === 'reponse' ? (
-          <Button
+          <BoutonChoix
             key={`reponse-${item.idx}`} type="button" size="sm"
-            variant={reponseId === item.reponse.id ? 'default' : 'outline'}
+            choisi={reponseId === item.reponse.id} aria-pressed={reponseId === item.reponse.id}
             onClick={() => { setGroupeOuvert(''); choisirReponse(item.idx) }}
           >
             {item.reponse.label}
-          </Button>
+          </BoutonChoix>
         ) : (
-          <Button
+          <BoutonChoix
             key={`groupe-${item.cle}`} type="button" size="sm"
             data-testid={`groupe-${item.cle}`}
             aria-expanded={groupeOuvert === item.cle}
-            variant={groupeOuvert === item.cle ? 'default' : 'outline'}
+            choisi={groupeOuvert === item.cle}
             onClick={() => cliquerGroupe(item)}
           >
             {item.label}
-          </Button>
+          </BoutonChoix>
         )))}
       </div>
       {/* La SECONDE rangée du groupe déplié : « Pas joint » (précision
@@ -133,14 +135,14 @@ export default function PanneauFait({
           <div className="flex flex-wrap gap-1.5" role="group"
                aria-label={groupeActif.titre || groupeActif.label}>
             {groupeActif.membres.map(({ idx, reponse }) => (
-              <Button
+              <BoutonChoix
                 key={`membre-${idx}`} type="button" size="sm"
                 aria-pressed={reponseId === reponse.id}
-                variant={reponseId === reponse.id ? 'default' : 'outline'}
+                choisi={reponseId === reponse.id}
                 onClick={() => choisirReponse(idx, false)}
               >
                 {reponse.label}
-              </Button>
+              </BoutonChoix>
             ))}
           </div>
         </div>
@@ -322,7 +324,7 @@ export default function PanneauFait({
             ))}
           </select>
           {motifsIllisibles && (
-            <p className="text-xs text-warning" role="status" data-testid="motif-perte-illisibles">
+            <p className="text-xs text-warning-text" role="status" data-testid="motif-perte-illisibles">
               Motifs illisibles —{' '}
               <button type="button" className="underline underline-offset-2" onClick={chargerMotifs}>
                 Réessayer
@@ -330,7 +332,7 @@ export default function PanneauFait({
             </p>
           )}
           {motifs !== null && !motifsIllisibles && (motifs ?? []).length === 0 && (
-            <p className="text-xs text-warning" data-testid="motif-perte-aucun">
+            <p className="text-xs text-warning-text" data-testid="motif-perte-aucun">
               Aucun motif de perte n’est paramétré (Paramètres → CRM → Motifs de perte).
             </p>
           )}
@@ -413,13 +415,13 @@ export default function PanneauFait({
         <Button size="sm" variant="outline" disabled={busy} onClick={fermer}>
           Annuler
         </Button>
-        <Button
+        <BoutonDore
           size="sm"
           disabled={busy || Boolean(raisonConfirmerGrise)}
           onClick={confirmerFait}
         >
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
       {/* SUIVI-BLOCAGE — un bouton grisé dit pourquoi (règle fondateur du
           08/09 : le champ fautif, le message exact). */}

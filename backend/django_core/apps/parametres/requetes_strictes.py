@@ -157,6 +157,9 @@ class EmailTemplatesBulkLigneSerializer(serializers.Serializer):
     sujet_ar = ChaineStricte(required=False, allow_null=True, allow_blank=True)
     corps_en = ChaineStricte(required=False, allow_null=True, allow_blank=True)
     corps_ar = ChaineStricte(required=False, allow_null=True, allow_blank=True)
+    # Remet le texte d'origine, traductions comprises (les autres champs de la
+    # ligne sont alors ignorés), comme ``reset`` pour un message WhatsApp.
+    reset = BooleenStrict(required=False)
 
 
 class EmailTemplatesBulkRequestSerializer(serializers.Serializer):

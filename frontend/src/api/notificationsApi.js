@@ -10,12 +10,30 @@ const notificationsApi = {
   markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),
+  // NT-22 — parmi celles que l'appareil affiche, celles qui attendent encore.
+  encoreDues: (ids) => api.post('/notifications/notifications/encore-dues/', { ids }),
+  // NT-21 — les approbations que je peux décider, depuis la cloche.
+  approbationsAMoi: () => api.get('/notifications/approbations-a-moi/'),
+  // NT-20 — gestes sur une ligne ; `rouvrir` annule l'un ou l'autre.
+  terminer: (id) => api.post(`/notifications/notifications/${id}/terminer/`),
+  rouvrir: (id) => api.post(`/notifications/notifications/${id}/rouvrir/`),
+  choixDeReport: () => api.get('/notifications/notifications/choix-de-report/'),
+  reporter: (id, report) => api.post(`/notifications/notifications/${id}/reporter/`, { report }),
+  // NT-13 — la cloche vient d'être ouverte : la pastille se vide.
+  marquerVues: () => api.post('/notifications/notifications/vues/'),
 
   // ── Préférences de canaux par événement ──
   getPreferences: () => api.get('/notifications/preferences/'),
-  // `eventType` = clé d'événement (ex. 'lead_assigned').
-  savePreference: (eventType, data) =>
-    api.patch(`/notifications/preferences/${eventType}/`, data),
+  // NT-30 — plusieurs réglages en un geste ; rend la liste à jour.
+  regler: (reglages) => api.post('/notifications/preferences/lot/', { reglages }),
+
+  // NT-40 — { debut, fin, personnelles, societe_debut, societe_fin } en « HH:MM » ;
+  // un corps vide reprend les heures de la société.
+  mesHeures: () => api.get('/notifications/mes-heures/'),
+  reglerMesHeures: (heures) => api.put('/notifications/mes-heures/', heures),
+
+  // NT-43 — { etat: 'parti' | 'echec' | 'non_envoye', motif }.
+  essai: (canal, endpoint = '') => api.post('/notifications/essai/', { canal, endpoint }),
 
   // VX207 — décompte canonique unique d'attention (cloche/badge sidebar/
   // en-tête Ma file convergent tous sur ce seul endpoint) :
@@ -30,6 +48,9 @@ const notificationsApi = {
     api.post('/notifications/push/subscribe/', subscription),
   pushUnsubscribe: (endpoint) =>
     api.post('/notifications/push/unsubscribe/', { endpoint }),
+  // NT-29 — { push_configure, appareil_connu, email_configure, adresse }.
+  etatCanaux: (endpoint = '') =>
+    api.post('/notifications/etat-canaux/', { endpoint }),
 
   // ── WIR154 — administration Notifications (admin) ──
   // FG4 — règles de routage par événement/rôle.

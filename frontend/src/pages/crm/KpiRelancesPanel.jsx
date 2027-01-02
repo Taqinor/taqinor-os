@@ -11,6 +11,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { formatPercent } from '../../lib/format'
+import { assezDeCas, partOuCompte } from './controleSuiviTexte'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 
 const PERIODES = [
@@ -32,6 +33,9 @@ function Metric({ label, value, hint }) {
     </div>
   )
 }
+
+// Le compte derrière le pourcentage, quand le serveur le sert ; sinon le pourcentage, comme avant.
+const partServie = (n, total, part) => (total === undefined ? pct(part) : partOuCompte(n, total, part))
 
 export default function KpiRelancesPanel() {
   const [jours, setJours] = useState('30')
@@ -94,17 +98,24 @@ export default function KpiRelancesPanel() {
           </BlocPanne>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Metric label={`% touchés < ${objectif ?? '—'} min`} value={pct(contact?.pct_sous_objectif)} />
-            <Metric label="Médiane (min ouvrées)" value={dash(contact?.mediane_minutes_ouvrees)} />
+            <Metric
+              label={`Touchés en moins de ${objectif ?? '—'} min`}
+              value={partOuCompte(contact?.nb_sous_objectif, contact?.nb_leads, contact?.pct_sous_objectif)}
+              hint={assezDeCas(contact?.nb_leads) ? `${contact.nb_sous_objectif} sur ${contact.nb_leads} leads` : undefined}
+            />
+            <Metric
+              label="Médiane (min ouvrées)" value={dash(contact?.mediane_minutes_ouvrees)}
+              hint={objectif === null ? undefined : `objectif : ${objectif} min`}
+            />
             <Metric
               label="Nuit rappelés avant 9 h 30"
               value={dash(contact?.nb_nuit_rappeles_avant_930)}
               hint={contact ? `sur ${contact.nb_nuit} lead(s) de nuit` : undefined}
             />
-            <Metric label="Joints sous 5 j ouvrés" value={pct(cadences?.joints_sous_5j_pct)} />
+            <Metric label="Joints sous 5 j ouvrés" value={partServie(cadences?.joints_sous_5j, cadences?.leads_crees, cadences?.joints_sous_5j_pct)} />
             <Metric label="Relances complètes" value={dash(cadences?.cadences_completes)} />
             <Metric label="Arrêtées (joint)" value={dash(cadences?.cadences_arretees_joint)} />
-            <Metric label="Perdus avec motif" value={pct(cadences?.perdus_avec_motif_pct)} />
+            <Metric label="Perdus avec motif" value={partServie(cadences?.perdus_avec_motif, cadences?.perdus, cadences?.perdus_avec_motif_pct)} />
             <Metric label="Signatures" value={dash(cadences?.signatures)} />
             <Metric label="Devis envoyés" value={dash(cadences?.devis_envoyes)} />
             <Metric label="Tentatives avant abandon" value={dash(cadences?.tentatives_moy_avant_abandon)} />

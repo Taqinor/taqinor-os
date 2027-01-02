@@ -28,6 +28,7 @@ export const FileUpload = forwardRef(function FileUpload(
     disabled = false,
     onFiles, // (File[]) => void  — fichiers déjà validés
     onReject, // (rejected: {file,error}[]) => void
+    onChoix, // (accepted, rejected) => void — les deux ensemble, à la place des deux précédents
     progress, // number 0–100 | undefined
     busy = false,
     hint, // texte d'aide additionnel
@@ -45,6 +46,7 @@ export const FileUpload = forwardRef(function FileUpload(
 
   const handle = (fileList) => {
     const { accepted, rejected } = validateFiles(fileList, { accept, maxSize, multiple })
+    if (onChoix) { onChoix(accepted, rejected); return }
     if (rejected.length) onReject?.(rejected)
     if (accepted.length) onFiles?.(accepted)
   }

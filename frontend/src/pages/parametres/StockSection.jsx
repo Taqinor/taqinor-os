@@ -1,6 +1,7 @@
 // Onglet « Stock » de la page Paramètres (marques, catégories, fournisseurs).
 // Restylé sur le système de design (@/ui) ; champs, libellés et comportement
 // identiques.
+import { PhraseLectureSeule } from './SectionEnregistrement'
 import { Plus, Trash2 } from 'lucide-react'
 import {
   createCategorie, updateCategorie, deleteCategorie,
@@ -10,10 +11,12 @@ import { Card, CardContent, Input, Button, IconButton, Switch } from '../../ui'
 import { SectionTitle, ReferentielBlock, CarteSection } from './peComponents'
 import NomenclaturesCodeBarresSection from './NomenclaturesCodeBarresSection'
 import { toastError } from '../../lib/toast'
+import EchecLecture from './EchecLecture'
 
 export default function StockSection({
   categories, fournisseurs, dispatch,
   marques, newMarque, setNewMarque, addMarque, delMarque,
+  echecs = {}, relire = {},
   form, setForm, boutonEnregistrer, lectureSeule = false,
 }) {
   return (
@@ -48,7 +51,7 @@ export default function StockSection({
                       onCheckedChange={v => setForm(f => ({ ...f, stock_scan_actif: v }))} />
               Scan code-barres (panneaux de réception scan-first)
             </label>
-            {boutonEnregistrer}
+            {lectureSeule ? <PhraseLectureSeule /> : boutonEnregistrer}
           </div>
       </CarteSection>
       {/* Stock — Marques */}
@@ -58,6 +61,7 @@ export default function StockSection({
             Marques proposées sur les produits (ajout libre possible). Une
             marque utilisée par des produits ne peut pas être supprimée.
           </p>
+          <EchecLecture erreur={echecs.marques} onRetry={relire.marques} />
           {marques.map(m => (
             <div key={m.id} className="mb-1.5 flex items-center gap-1.5">
               <Input className="flex-1" defaultValue={m.nom} readOnly />

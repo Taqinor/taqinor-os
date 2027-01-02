@@ -19,6 +19,7 @@ from core.texte_libre import ignores
 
 from .erreurs_metier import valider_ou_conflit
 from .models import CompanyProfile, SettingsAuditLog
+from .selectors import reste_a_regler
 from .serializers import CompanyProfileSerializer
 from .views_common import _audit_company, _profile
 
@@ -189,6 +190,16 @@ def _conflit_verrou(request, profile):
         'code': 'profil_modifie',
         'updated_at': CompanyProfileSerializer(profile).data.get('updated_at'),
     }, status=status.HTTP_409_CONFLICT)
+
+
+@extend_schema(responses=inline_serializer(
+    name='ResteARegler', fields={'manques': serializers.ListField(
+        child=serializers.DictField(child=serializers.CharField()))}))
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+def get_reste_a_regler(request):
+    """TP-28 — les réglages vides qui servent aux documents (ma société)."""
+    return Response({'manques': reste_a_regler(_audit_company(request))})
 
 
 @extend_schema(responses=CompanyProfileSerializer)

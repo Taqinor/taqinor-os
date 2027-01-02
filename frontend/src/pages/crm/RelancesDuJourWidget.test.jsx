@@ -38,7 +38,7 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/cadenceFriseMo
 // prévient l'agent (jamais le catch muet d'avant), sans dépendre du rendu
 // visuel réel de sonner.
 vi.mock('../../lib/toast', () => ({ toastError: vi.fn(), toastSuccess: vi.fn() }))
-// « Déléguer mes dossiers » — le droit crm_reassign est un mock réassignable.
+// « Déléguer mes fiches » — le droit crm_reassign est un mock réassignable.
 const droit = vi.fn(() => true)
 vi.mock('../../features/sav/useDroitMetier', () => ({ default: (code) => droit(code) }))
 
@@ -163,10 +163,11 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
       PREMIERE.id, { rappel_le: DEMAIN, rappel_heure: '11:00' }))
-    await waitFor(() => expect(screen.queryByText(PREMIERE.lead_nom)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
+    expect(screen.getByTestId('bandeau-geste')).toHaveTextContent(PREMIERE.lead_nom)
   })
 
-  it('F1 — Reporter sans heure saisie retombe sur 09:00 (jamais un due_at calculé côté écran)', async () => {
+  it('F1 — Reporter sans heure saisie n’en envoie aucune : le serveur la choisit', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
     await ouvrirLaFile()
@@ -174,7 +175,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      PREMIERE.id, { rappel_le: DEMAIN, rappel_heure: '09:00' }))
+      PREMIERE.id, { rappel_le: DEMAIN }))
   })
 
   it('Sauter ouvre une note optionnelle puis confirme', async () => {
@@ -203,7 +204,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     expect(screen.getByRole('button', { name: /Sauter/ })).toBeInTheDocument()
   })
 
-  it('F2 — un échec réseau affiche un toast d\'erreur et laisse la ligne cliquable (jamais un catch muet)', async () => {
+  it('F2 / L5S-148 — un échec réseau se dit sur sa ligne (plus de toast) et laisse la ligne cliquable (jamais un catch muet)', async () => {
     crmApi.marquerRelanceEtapeSautee.mockRejectedValueOnce(new Error('boom'))
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
@@ -211,7 +212,8 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalled())
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.'))
+    expect(await screen.findByTestId('echec-ligne')).toHaveTextContent('Non enregistré : « étape sautée »')
+    expect(toastError).not.toHaveBeenCalled()
     // La ligne n'a PAS été retirée (retirer() jamais appelé sur l'échec) et
     // redevient cliquable (busyId remis à null) — jamais un état bloqué.
     expect(screen.getAllByText(PREMIERE.lead_nom).length).toBeGreaterThan(0)
@@ -281,21 +283,21 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   })
 })
 
-/* « Déléguer mes dossiers » — l'aperçu et le résultat viennent de l'exemple
+/* « Déléguer mes fiches » — l'aperçu et le résultat viennent de l'exemple
    COMMITTÉ `lead_deleguer.json` (PACT10), jamais d'un objet retapé. */
 // Seul le nom du collègue est remplacé : l'exemple porte un nom propre.
 const APERCU = { ...exempleContrat('crm', 'lead_deleguer', 'exemple_apercu'), vers_nom: 'Commerciale Test' }
 const RESULTAT = { ...exempleContrat('crm', 'lead_deleguer'), vers_nom: 'Commerciale Test' }
 
 async function ouvrirEtChoisir() {
-  fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Déléguer mes fiches/ }))
   const select = await screen.findByLabelText('Collègue')
   await screen.findByRole('option', { name: 'commerciale' })
   fireEvent.change(select, { target: { value: '12' } })
   await screen.findByTestId('delegation-apercu')
 }
 
-describe('Déléguer mes dossiers (17/11/2026)', () => {
+describe('Déléguer mes fiches (17/11/2026)', () => {
   beforeEach(() => {
     droit.mockReturnValue(true)
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
@@ -308,7 +310,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
   it('le widget porte le bouton', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
-    expect(screen.getByTestId('bouton-deleguer-dossiers')).toHaveTextContent('Déléguer mes dossiers')
+    expect(screen.getByTestId('bouton-deleguer-dossiers')).toHaveTextContent('Déléguer mes fiches')
   })
 
   it('reste caché sans le droit crm_reassign', () => {
@@ -324,13 +326,13 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     await ouvrirEtChoisir()
     expect(crmApi.apercuDelegation).toHaveBeenCalledWith({ vers: '12' })
     expect(await screen.findByTestId('delegation-apercu')).toHaveTextContent(
-      '26 dossiers, dont 41 étapes ouvertes (40 en retard), passeront à Commerciale Test.')
+      '26 fiches, dont 41 étapes ouvertes (40 en retard), passeront à Commerciale Test.')
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Déléguer' }))
     await waitFor(() => expect(crmApi.deleguerDossiers).toHaveBeenCalledWith(
       { vers: 12, prevenir_clients: false }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
-      '26 dossiers confiés à Commerciale Test.'))
+      '26 fiches confiées à Commerciale Test.'))
     expect(onDone).toHaveBeenCalledWith(RESULTAT)
   })
 
@@ -348,7 +350,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     crmApi.apercuDelegation.mockResolvedValue({ data: { ...APERCU, dossiers: 0 } })
     mount()
     await ouvrirEtChoisir()
-    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucun dossier à confier à Commerciale Test.')
+    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucune fiche à confier à Commerciale Test.')
     expect(screen.getByRole('button', { name: 'Déléguer' })).toBeDisabled()
   })
 
@@ -357,14 +359,14 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
       { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale', first_name: 'Commerciale Test' },
     ] })
     mount()
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes fiches/ }))
     expect(await screen.findByRole('option', { name: 'Commerciale Test' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'responsable' })).toBeInTheDocument()
   })
 
   it('agit sur un autre responsable avec `de`', async () => {
     render(<BoutonDeleguerDossiers de={3} deNom="responsable" />)
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer les dossiers de responsable/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer les fiches de responsable/ }))
     const select = await screen.findByLabelText('Collègue')
     await screen.findByRole('option', { name: 'commerciale' })
     // le propriétaire des dossiers n'est pas proposé comme cible
@@ -393,7 +395,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
 
   it('sans collègue choisi (donc sans aperçu), « Déléguer » est grisé et rien n’est écrit', async () => {
     mount()
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes fiches/ }))
     await screen.findByLabelText('Collègue')
     const bouton = screen.getByRole('button', { name: 'Déléguer' })
     expect(bouton).toBeDisabled()
@@ -507,7 +509,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     await monterFile()
     await ouvrirLaFile()
     fait()
-    await waitFor(() => expect(screen.getByTestId('cad50-annuler-liste')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('bandeau-geste')).toBeInTheDocument())
     await laisserRelire()
     expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))

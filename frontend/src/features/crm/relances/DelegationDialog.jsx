@@ -10,9 +10,10 @@ import useDroitMetier from '../../sav/useDroitMetier'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { toastSuccess } from '../../../lib/toast'
 import { nommerRefus } from './refusGeste'
+import { nomPersonne } from './libellesSuivi'
 
 /* ============================================================================
-   « Déléguer mes dossiers » (fondateur, 17/11/2026) — confier d'un geste les
+   « Déléguer mes fiches » (fondateur, 17/11/2026) — confier d'un geste les
    dossiers encore à travailler d'un responsable à un collègue (la commerciale). Les
    touches de relance suivent le responsable de leur lead : elles passent donc
    avec lui. Contrat : `apps/crm/contract_samples/lead_deleguer.json`
@@ -23,16 +24,15 @@ import { nommerRefus } from './refusGeste'
    passation n'est posée que si on la coche (décochée par défaut).
    ========================================================================== */
 
-const plurielDossier = (n) => `${n} dossier${n > 1 ? 's' : ''}`
+const plurielFiche = (n) => `${n} fiche${n > 1 ? 's' : ''}`
 const plurielEtape = (n) => `${n} étape${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
 /** Le nom d'un collègue, comme le serveur le donne dans l'aperçu (`vers_nom`). */
-const nomCollegue = (u) => u.first_name || u.username
 
 /** La phrase de l'aperçu. */
 function phraseApercu(apercu) {
   const { dossiers, etapes_ouvertes: ouvertes, etapes_en_retard: retard, vers_nom: nom } = apercu
-  if (!dossiers) return `Aucun dossier à confier à ${nom}.`
-  return `${plurielDossier(dossiers)}, dont ${plurielEtape(ouvertes)} (${retard} en retard), passeront à ${nom}.`
+  if (!dossiers) return `Aucune fiche à confier à ${nom}.`
+  return `${plurielFiche(dossiers)}, dont ${plurielEtape(ouvertes)} (${retard} en retard), passeront à ${nom}.`
 }
 
 export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', onDone }) {
@@ -83,7 +83,7 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
 
   const deleguer = () => {
     if (!vers) {
-      setFromResponse({ vers: ['Choisissez le collègue à qui confier les dossiers.'] })
+      setFromResponse({ vers: ['Choisissez le collègue à qui confier les fiches.'] })
       return
     }
     setBusy(true)
@@ -92,7 +92,7 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
     crmApi.deleguerDossiers(corps)
       .then((r) => {
         const { confies, vers_nom: nom } = r.data
-        toastSuccess(`${plurielDossier(confies)} confié${confies > 1 ? 's' : ''} à ${nom}.`)
+        toastSuccess(`${plurielFiche(confies)} confiée${confies > 1 ? 's' : ''} à ${nom}.`)
         onOpenChange(false)
         if (typeof onDone === 'function') onDone(r.data)
       })
@@ -104,9 +104,9 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-testid="delegation-dialog">
         <DialogHeader>
-          <DialogTitle>À qui confier {de ? `les dossiers de ${deNom || 'ce collègue'}` : 'vos dossiers'} ?</DialogTitle>
+          <DialogTitle>À qui confier {de ? `les fiches de ${deNom || 'ce collègue'}` : 'vos fiches'} ?</DialogTitle>
           <DialogDescription>
-            Les dossiers encore à travailler passent au collègue choisi avec leurs étapes de relance : les dossiers au Froid aussi, et un dossier signé s'il lui reste une étape ouverte (jamais un perdu, un archivé ni un opposé). Il n'y a pas d'annulation : pour les reprendre, il faudra les déléguer à nouveau.
+            Les fiches encore à travailler passent au collègue choisi avec leurs étapes de relance : les fiches au Froid aussi, et une fiche signée s'il lui reste une étape ouverte (jamais une fiche perdue, archivée ou opposée). Il n'y a pas d'annulation : pour les reprendre, il faudra les déléguer à nouveau.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1">
@@ -120,14 +120,14 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
           >
             <option value="">Choisir…</option>
             {users.filter((u) => String(u.id) !== String(exclureId)).map((u) => (
-              <option key={u.id} value={String(u.id)}>{nomCollegue(u)}</option>
+              <option key={u.id} value={String(u.id)}>{nomPersonne(u)}</option>
             ))}
           </select>
           {(errors.vers || errors.de) && (
             <p id="delegation-vers-erreur" role="alert" className="text-sm text-destructive">
               {errors.vers
                 ? nommerRefus('Collègue', errors.vers)
-                : nommerRefus('Dossiers à confier', errors.de)}
+                : nommerRefus('Fiches à confier', errors.de)}
             </p>
           )}
         </div>
@@ -141,7 +141,7 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
             aria-describedby={errors.prevenir_clients ? 'delegation-prevenir-erreur' : undefined}
           />
           <label htmlFor="delegation-prevenir" className="text-sm">
-            Poser une étape de passation sur chaque dossier déjà contacté (message à envoyer par vous)
+            Poser une étape de passation sur chaque fiche déjà contactée (message à envoyer par vous)
           </label>
         </div>
         {errors.prevenir_clients && (
@@ -166,7 +166,7 @@ export default function BoutonDeleguerDossiers({ de = null, deNom = '', onDone, 
   const peut = useDroitMetier('crm_reassign')
   const [open, setOpen] = useState(false)
   if (!peut) return null
-  const libelle = de ? `Déléguer les dossiers de ${deNom || 'ce collègue'}` : 'Déléguer mes dossiers'
+  const libelle = de ? `Déléguer les fiches de ${deNom || 'ce collègue'}` : 'Déléguer mes fiches'
   return (
     <>
       <Button

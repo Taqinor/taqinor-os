@@ -13,6 +13,8 @@ stock — même pour un administrateur. Chaque paramètre est borné et publié 
 paramètre inconnu, répété ou hors borne répond 400 en le nommant (aussi quand
 le contrôle de plateforme ``API_QUERY_PARAMS_STRICT`` est éteint).
 """
+from decimal import Decimal
+
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -27,6 +29,7 @@ from core.parseurs import PARSEURS_JSON
 from .. import selectors_assistant as SA
 from ..domain import resolution_catalogue as rc
 from ..gardes_lecture import LectureFactures, LectureVentes
+from ..openapi_params import entier_ou_none
 from . import openapi_assistant as DA
 from . import openapi_docs as D
 
@@ -98,10 +101,11 @@ def _limite(params, erreurs):
     brut = params.get('limite')
     if brut is None:
         return LIMITE_DEFAUT
-    if not brut.isdigit() or not (1 <= int(brut) <= LIMITE_MAX):
+    valeur = entier_ou_none(brut)
+    if valeur is None or not (1 <= valeur <= LIMITE_MAX):
         erreurs['limite'] = ['Entier attendu entre 1 et %d.' % LIMITE_MAX]
         return LIMITE_DEFAUT
-    return int(brut)
+    return valeur
 
 
 def _lire(request):
@@ -165,12 +169,14 @@ class CatalogueAssistantView(APIView):
             entrees = [e for e in entrees if e.genre == rc.GENRE_ONDULEUR
                        and (not lus['phase'] or e.phase == lus['phase'])
                        and (not lus['famille'] or e.famille == lus['famille'])]
-        statut, raison = '', ''
+        statut, raison, nombre = '', '', None
         taille = lus.get(TAILLE_DU_GENRE.get(genre, ''), None) if genre else None
         if taille:
             resolution = self._resoudre(company, genre, entrees, taille, lus)
             statut, raison = resolution.statut, resolution.raison
             entrees = resolution.candidats
+            if statut == rc.STATUT_UNIQUE:
+                nombre = resolution.nombre
         else:
             entrees = sorted(entrees, key=lambda e: (
                 _ORDRE_GENRE.get(e.genre, 9),
@@ -178,6 +184,9 @@ class CatalogueAssistantView(APIView):
         total = len(entrees)
         lignes = [rc.ligne_catalogue(e, company)
                   for e in entrees[:lus['limite']]]
+        # ADNV3 — la banque retenue : le nombre que la composition pose, et son prix.
+        prix_total = (SA.texte_montant(Decimal(lignes[0]['prix_ttc']) * nombre)
+                      if nombre else None)
         return Response({
             'q': lus['q'],
             'genre': genre,
@@ -185,6 +194,8 @@ class CatalogueAssistantView(APIView):
             'limite': lus['limite'],
             'statut': statut,
             'raison': raison,
+            'nombre': nombre,
+            'prix_ttc_total': prix_total,
             'lignes': lignes,
         })
 
@@ -240,10 +251,11 @@ def _lire_liste(request, parametres, statuts=()):
            'client': None, 'mes_relances': False, 'statut': ''}
     brut = params.get('client')
     if brut is not None:
-        if not brut.isdigit() or not 1 <= int(brut) <= ID_MAX:
+        valeur = entier_ou_none(brut)
+        if valeur is None or not 1 <= valeur <= ID_MAX:
             erreurs['client'] = ['Identifiant de client entier positif attendu.']
         else:
-            lus['client'] = int(brut)
+            lus['client'] = valeur
     brut = params.get('mes_relances')
     if brut is not None:
         if brut not in BOOLEENS:
@@ -383,10 +395,11 @@ def _entier_borne(params, nom, erreurs, mini, maxi=None, requis=False):
         if requis:
             erreurs[nom] = ['Paramètre obligatoire.']
         return None
-    if not brut.isdigit() or int(brut) < mini or (maxi and int(brut) > maxi):
+    valeur = entier_ou_none(brut)
+    if valeur is None or valeur < mini or (maxi and valeur > maxi):
         erreurs[nom] = ['Entier attendu entre %d et %s.' % (mini, maxi or '∞')]
         return None
-    return int(brut)
+    return valeur
 
 
 def _lire_taille(request):
@@ -486,11 +499,12 @@ def _lire_liste_devis(request):
             erreurs[nom] = ['Date attendue au format AAAA-MM-JJ.']
     brut = params.get('limite')
     if brut is not None:
-        if not brut.isdigit() or not 1 <= int(brut) <= SA.DEVIS_LIMITE_MAX:
+        valeur = entier_ou_none(brut)
+        if valeur is None or not 1 <= valeur <= SA.DEVIS_LIMITE_MAX:
             erreurs['limite'] = ['Entier attendu entre 1 et %d.'
                                  % SA.DEVIS_LIMITE_MAX]
         else:
-            lus['limite'] = int(brut)
+            lus['limite'] = valeur
     if erreurs:
         raise ValidationError(erreurs)
     return lus
@@ -515,7 +529,7 @@ class DevisAssistantActionsMixin:
         ``contract_samples/assistant_devis_liste.json``."""
         lus = _lire_liste_devis(request)
         return Response(SA.devis_cherches(
-            self.get_queryset(), request.user.company_id, statut=lus['statut'],
+            self.get_queryset(), request.user.company, statut=lus['statut'],
             depuis=lus['depuis'], jusqu_a=lus['jusqu_a'], q=lus['q'],
             limite=lus['limite']))
 

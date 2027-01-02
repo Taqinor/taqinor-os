@@ -26,7 +26,7 @@ import { Input } from '../../ui/Input'
 import { Button } from '../../ui/Button'
 import { ThemeToggle } from '../../design/ThemeToggle'
 import { useDensity } from '../../design/theme-context'
-import { moduleConfigs } from '../../router/moduleRoutes'
+import { useInstalledApps } from '../../lib/apps/useInstalledApps'
 import AppLockSetting from '../../features/pwa/AppLockSetting'
 import api from '../../api/axios'
 import { fetchMe } from '../../features/auth/store/authSlice'
@@ -251,9 +251,12 @@ export default function PreferencesPanel({ open, onOpenChange }) {
     setPhotoQualityPref(value)
   }
 
-  // Modules « coquille » avec cockpit (nav.items[0].to) — mêmes candidats que
-  // le lanceur d'apps (VX9) et les épingles (VX10).
-  const landingOptions = moduleConfigs.filter((c) => c.nav?.items?.[0]?.to)
+  // Les mêmes applications que le menu. Un choix enregistré devenu interdit
+  // s'affiche comme le Menu d'accueil, qui est ce que la connexion ouvre alors.
+  const apps = useInstalledApps()
+  const choix = landing === LANDING_LAST_MODULE || apps.some((a) => a.key === landing)
+    ? landing
+    : ''
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -292,7 +295,7 @@ export default function PreferencesPanel({ open, onOpenChange }) {
             </label>
             <select
               id="pref-landing"
-              value={landing}
+              value={choix}
               onChange={handleLandingChange}
               className="h-9 w-full rounded-md border border-border bg-card px-2.5 text-sm text-foreground"
             >
@@ -301,8 +304,8 @@ export default function PreferencesPanel({ open, onOpenChange }) {
                   disponible, mais en choix explicite. */}
               <option value="">Menu d'accueil — mes applications (par défaut)</option>
               <option value={LANDING_LAST_MODULE}>Dernier module visité</option>
-              {landingOptions.map((c) => (
-                <option key={c.key} value={c.key}>{c.nav.label}</option>
+              {apps.map((a) => (
+                <option key={a.key} value={a.key}>{a.label}</option>
               ))}
             </select>
             <p className="mt-1 text-xs text-muted-foreground">

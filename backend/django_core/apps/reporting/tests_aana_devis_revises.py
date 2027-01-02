@@ -69,6 +69,8 @@ class TestDevisReviseCompteUneFois(TestCase):
         LigneDevis.objects.create(
             devis=self.v2, produit=produit, designation='P',
             quantite=Decimal('10'), prix_unitaire=Decimal('1000'))
+        lead.first_contacted_at = lead.date_creation  # D3 : délai mesurable
+        lead.save(update_fields=['first_contacted_at'])
         # État laissé par la révision : V1 acceptée mais remplacée (inactive).
         Devis.objects.filter(pk=self.v1.pk).update(
             is_active=False, superseded_by=self.v2)

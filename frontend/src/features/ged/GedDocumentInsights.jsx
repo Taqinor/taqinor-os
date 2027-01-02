@@ -10,6 +10,7 @@ import {
   Switch, toast,
 } from '../../ui'
 import { formatDate } from '../../lib/format'
+import { libelleEvenement, libelleNiveau, libelleOrigine } from './libellesDetails'
 import { toutesLesPages } from './advanced/shared.js'
 import useDroitMetier from '../sav/useDroitMetier'
 import { useConfirmDialog } from '../../ui/confirm'
@@ -157,7 +158,7 @@ export default function GedDocumentInsights({ document, onClose }) {
       <SheetContent side="right" className="w-full max-w-md">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            {document.nom}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{document.nom}</span>
             <Button size="sm" variant="ghost" onClick={toggleFavori}
               aria-label={favori ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
               <Star size={16} className={favori ? 'fill-amber-400 text-amber-400' : ''} />
@@ -166,7 +167,7 @@ export default function GedDocumentInsights({ document, onClose }) {
         </SheetHeader>
         <Tabs defaultValue="timeline" className="mt-3">
           <TabsList>
-            <TabsTrigger value="timeline"><Clock size={14} /> Timeline</TabsTrigger>
+            <TabsTrigger value="timeline"><Clock size={14} /> Historique</TabsTrigger>
             <TabsTrigger value="chatter"><MessageSquare size={14} /> Notes</TabsTrigger>
             <TabsTrigger value="acl"><ShieldCheck size={14} /> Accès</TabsTrigger>
           </TabsList>
@@ -179,7 +180,7 @@ export default function GedDocumentInsights({ document, onClose }) {
                 {timeline.map((e, i) => (
                   <li key={i} className="rounded-md border px-3 py-2 text-sm">
                     <div className="flex items-center gap-1.5">
-                      <Badge tone="info">{e.evenement || e.type}</Badge>
+                      <Badge tone="info">{libelleEvenement(e.evenement || e.type)}</Badge>
                       <span className="ml-auto text-xs text-muted-foreground">
                         {formatDate(e.created_at)}
                       </span>
@@ -219,9 +220,9 @@ export default function GedDocumentInsights({ document, onClose }) {
                   <li key={i} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
                     <span className="font-medium">{l.label}</span>
                     <Badge tone={l.niveau && l.niveau !== 'aucune' ? 'success' : 'neutral'}>
-                      {l.niveau || 'aucune'}
+                      {libelleNiveau(l.niveau)}
                     </Badge>
-                    <span className="ml-auto text-xs text-muted-foreground">{l.source}</span>
+                    <span className="ml-auto text-xs text-muted-foreground">{libelleOrigine(l.source)}</span>
                   </li>
                 ))}
               </ul>
@@ -294,7 +295,7 @@ export default function GedDocumentInsights({ document, onClose }) {
                         <Badge tone="neutral">
                           {e.utilisateur_nom || e.role_nom || '—'}
                         </Badge>
-                        <Badge tone="info">{e.niveau}</Badge>
+                        <Badge tone="info">{libelleNiveau(e.niveau)}</Badge>
                       </span>
                       {peutGouverner && <Button
                         type="button" variant="ghost" size="sm"

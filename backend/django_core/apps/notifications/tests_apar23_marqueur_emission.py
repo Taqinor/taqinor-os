@@ -82,11 +82,11 @@ class MarqueurEmissionTests(TestCase):
         self.assertEqual(self._passage(PASSAGE_2), 0)
 
     def test_quotidien_sans_notification(self):
-        lien = '/ventes/factures?facture=1'
-        self.assertFalse(sweeps._already_notified_today(
-            self.company, EventType.FACTURE_OVERDUE, lien))
-        self.assertTrue(sweeps._already_notified_today(
-            self.company, EventType.FACTURE_OVERDUE, lien))
+        lien = 'facture:1'
+        for attendu in (True, False):
+            self.assertEqual(sweeps._reserver_emission(
+                self.company, EventType.FACTURE_OVERDUE, lien,
+                '2026-11-01'), attendu)
         # Le marqueur seul porte l'idempotence : aucune notification
         # « facture en retard » n'est créée par la vérification. (Bornée à
         # cet événement : la création du lead du setUp, avec propriétaire,

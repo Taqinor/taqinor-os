@@ -156,7 +156,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(DEJA_TRAITEE)
     expect(crmApi.reporterRelanceEtape).toHaveBeenCalledTimes(1)
     expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      APPEL.id, { rappel_le: jourCasa(1), rappel_heure: '09:00' })
+      APPEL.id, { rappel_le: jourCasa(1) })
     // Rien n'est refermé « comme réussi » : ni le panneau, ni la ligne.
     expect(screen.getByLabelText('Reporter au')).toHaveValue(jourCasa(1))
     expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
@@ -175,7 +175,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     // La touche n'a pas été traitée : rien à « Annuler ».
-    expect(screen.queryByTestId('cad50-annuler-liste')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('bandeau-geste')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmer' })).not.toBeDisabled())
   })
 
@@ -207,21 +207,23 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(toastError).not.toHaveBeenCalled()
   })
 
-  it('« Sauter » : un échec RÉSEAU garde son toast (F2) ET la phrase claire sous le geste', async () => {
+  it('« Sauter » : un échec RÉSEAU se dit sur sa ligne (L5S-148) ET garde la phrase claire sous le geste', async () => {
     crmApi.marquerRelanceEtapeSautee.mockRejectedValueOnce(new Error('Network Error'))
     await ouvrirSauter()
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Pas de connexion au serveur')
-    expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.')
+    expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Non enregistré/)
+    expect(toastError).not.toHaveBeenCalled()
     expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
   })
 
-  it('« Reporter » : une 500 garde son toast (F2) ET la phrase claire sous le geste', async () => {
+  it('« Reporter » : une 500 se dit sur sa ligne (L5S-148) ET garde la phrase claire sous le geste', async () => {
     crmApi.reporterRelanceEtape.mockRejectedValueOnce(refus(500, {}))
     await ouvrirReporter()
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Le serveur n’a pas pu enregistrer')
-    expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.')
+    expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Non enregistré/)
+    expect(toastError).not.toHaveBeenCalled()
   })
 
   // La relecture du cockpit part UNE SECONDE après un geste réussi (une touche
@@ -242,7 +244,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     servirLaSuivante()
     confirmer()
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      APPEL.id, { rappel_le: jourCasa(1), rappel_heure: '09:00' }))
+      APPEL.id, { rappel_le: jourCasa(1) }))
     await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
     expect(toastError).not.toHaveBeenCalled()
     expect(await screen.findByText(SUIVANTE, {}, { timeout: 4000 })).toBeInTheDocument()
@@ -254,7 +256,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     confirmer()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(APPEL.id, ''))
     await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
-    expect(screen.getByTestId('cad50-annuler-liste')).toBeInTheDocument()
+    expect(screen.getByTestId('bandeau-geste')).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     expect(await screen.findByText(SUIVANTE, {}, { timeout: 4000 })).toBeInTheDocument()
   })

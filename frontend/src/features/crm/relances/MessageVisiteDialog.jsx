@@ -25,6 +25,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
   Button, Spinner,
 } from '../../../ui'
+import BoutonChoix from './BoutonChoix'
+import { ChoixSobres } from './marqueSuivi'
 
 // AVIS12 (D-VIS-3) — messages client d'une VISITE (confirmation, rappel la
 // veille, « en route », compte rendu), rédigés côté serveur en FR + darija :
@@ -164,18 +166,16 @@ export default function MessageVisiteDialog({
           <div className="flex flex-col gap-3">
             {rendu?.corps_darija && (
               <div className="flex gap-1.5" role="group" aria-label="Langue du message">
-                <Button
-                  type="button" size="sm" variant={langue === 'fr' ? 'default' : 'outline'}
-                  onClick={() => setLangue('fr')}
-                >
-                  Français
-                </Button>
-                <Button
-                  type="button" size="sm" variant={langue === 'darija' ? 'default' : 'outline'}
-                  onClick={() => setLangue('darija')}
-                >
-                  Darija
-                </Button>
+                <ChoixSobres.Provider value>
+                  {[['fr', 'Français'], ['darija', 'Darija']].map(([code, libelle]) => (
+                    <BoutonChoix
+                      key={code} type="button" size="sm" choisi={langue === code} aria-pressed={langue === code}
+                      onClick={() => setLangue(code)}
+                    >
+                      {libelle}
+                    </BoutonChoix>
+                  ))}
+                </ChoixSobres.Provider>
               </div>
             )}
             {/* Darija = écriture arabe, de droite à gauche — même garde que

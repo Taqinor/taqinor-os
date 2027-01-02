@@ -1,7 +1,7 @@
 // Lane CAD-ROW3 — la ligne de touche : canaux, langues, messages. Étapes de
 // départ = les touches du contrat COMMITTÉ `relance_etape_v2.json` (PACT10),
 // jamais un objet retapé à la main.
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
 import { ligne } from '../../../test/relanceEtapeRowHarness'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import PanneauProposerVisite from './PanneauProposerVisite'
@@ -256,6 +256,9 @@ describe('CAD101 — pièce reçue sur WhatsApp : le geste pour l’enregistrer'
   })
 
   it('« Facture » + Confirmer : la touche est close et l’étape « préparer le devis » annoncée', async () => {
+    // L'horloge est calée sur la réponse du contrat : son étape suivante est à venir.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(REPONSE.prochaine_touche.due_at).getTime() - 60000 })
+    onTestFinished(() => { vi.useRealTimers() })
     crmApi.enregistrerPieceRecue.mockResolvedValue({ data: REPONSE })
     const onPieceRecue = vi.fn()
     ligne(ETAPE_CONTACT_MESSAGE, { onPieceRecue })

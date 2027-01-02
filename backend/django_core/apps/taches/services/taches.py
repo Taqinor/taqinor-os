@@ -48,7 +48,7 @@ from apps.taches.services.planification import (
     MESSAGE_CONFLIT, planifier, etat_minimal, avertissements_du_jour,
 )
 from apps.taches.services.rappels import est_hors_fenetre
-from apps.taches.services.rappels import annuler_rappels, recalculer_ancres
+from apps.taches.services.rappels import annuler_rappels, recalculer_ancres, reposer_rappels
 from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
 
 OUVERTES = (StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)
@@ -212,23 +212,23 @@ def liste_taches(user, params, *, assistant=False, aujourdhui=None):
 
 
 def reverifier_lien(user, tache):
-    """Revérifie le lien ERP de `tache` (invariant 23) : libellé et état relus par la porte de l'app cible.
+    """Revérifie le lien ERP de `tache` (invariant 23) : même verdict que la nuit (`erp._verdict`).
     Écrit SEULEMENT si quelque chose a changé, par `update()` : lire une fiche ne bouge pas `lock_version`.
     Un lien `efface` (lead effacé) le RESTE, comme la nuit (`erp.reverifier_liens`) : le lead anonymisé se lit
     encore par la porte de crm (« Anonymisé ») pour qui a `crm_voir`, et ne redevient jamais un lien vivant."""
     if tache.content_type_id is None or tache.object_id is None or tache.lien_etat == LienEtat.EFFACE:
         return tache
     cible = f'{tache.content_type.app_label}.{tache.content_type.model}'
-    libelle = libelle_de_cible(user, cible, tache.object_id)
-    if libelle is not None:
-        etat = LienEtat.OK
-    else:
-        etat, libelle = LienEtat.INTROUVABLE, ''
+    from apps.taches.services.erp import _verdict  # `erp` importe ce module
+    etat, libelle = _verdict(user, cible, tache.object_id)
     if (etat, libelle) == (tache.lien_etat, tache.lien_libelle) and tache.lien_verifie_le is not None:
         return tache
     maintenant = timezone.now()
-    Tache.objects.filter(pk=tache.pk).update(lien_etat=etat, lien_libelle=libelle, lien_verifie_le=maintenant)
-    tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = etat, libelle, maintenant
+    vivante = Tache.objects.filter(pk=tache.pk).exclude(lien_etat=LienEtat.EFFACE)  # effacée entre-temps
+    if vivante.update(lien_etat=etat, lien_libelle=libelle, lien_verifie_le=maintenant):
+        tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = etat, libelle, maintenant
+    else:
+        tache.refresh_from_db(fields=['lien_etat', 'lien_libelle', 'lien_verifie_le'])
     return tache
 
 
@@ -427,6 +427,8 @@ def _lien(edition, lien):
     """Pose ou retire le lien ERP (cible ∈ `CibleLiable` ET visible : sinon 400 sur `lien`)."""
     tache = edition.tache
     avant = _lien_courant(tache)
+    if avant and tache.lien_etat == LienEtat.EFFACE:
+        avant['etat'] = LienEtat.EFFACE.value  # « Annuler » le repose effacé
     if lien is None:
         tache.content_type, tache.object_id = None, None
         tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = '', '', None
@@ -437,7 +439,7 @@ def _lien(edition, lien):
         tache.object_id = lien['id']
         tache.lien_etat, tache.lien_verifie_le = LienEtat.OK, timezone.now()
         tache.lien_libelle = libelle_de_cible(edition.user, lien['cible'], lien['id']) or ''
-    if _lien_courant(tache) != avant:
+    if _lien_courant(tache) != (avant and {'cible': avant['cible'], 'id': avant['id']}):
         edition.avant['lien'] = avant
         edition.ecrire |= {'content_type', 'object_id', 'lien_etat', 'lien_libelle', 'lien_verifie_le'}
 
@@ -655,6 +657,7 @@ def _supprimer_la_suivante(user, t, ops):
                 .filter(recurrence_id=t.recurrence_id, statut__in=OUVERTES, occurrence_du__gt=t.occurrence_du)
                 .order_by('occurrence_du').first())
     if suivante is not None and suivante.lock_version <= VERSION_OCCURRENCE_NEUVE:
+        annuler_rappels(suivante, collecte=ops)
         suivante.soft_delete(user, record=False)
         ops.append(op_suppression_douce('tache', suivante))
 
@@ -773,10 +776,11 @@ def restaurer_tache(user, pk):
         if sans_projet:
             Tache.all_objects.filter(pk__in=[t.pk for t in groupe]).update(projet=None, section=None, triee_le=None)
         detacher_d_un_parent_supprime(morte)
-        ops = []
+        ops, supprimee_le = [], morte.deleted_at
         for t in groupe:
             t.restore()
             ops.append(op_creation('tache', t))
+        reposer_rappels(groupe, supprimee_le, FENETRE_SUPPRESSION_GROUPEE, collecte=ops)
         message = 'Restaurée dans À trier' if sans_projet else 'Restaurée'
         geste = enregistrer_geste(user, 'restauration', message, ops)
     return ResultatEcriture(tache_du_compte(user, pk), geste)

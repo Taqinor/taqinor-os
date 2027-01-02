@@ -1,9 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { ouvrirLigne, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import {
+  act,
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
+import { mockMatchMedia } from '../../test/matchMedia'
+import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
 
 /* COCKPIT-CONTRÔLE F2 — la file du jour (« À faire aujourd'hui ») suit la cadence. Charge utile =
    les exemples COMMITTÉS de `relance_etape_v2.json` (PACT10) : la liste, son
@@ -35,11 +41,23 @@ vi.mock('../../api/crmApi', () => ({
     whatsappRelanceEtape: vi.fn(),
     annulerRelanceEtape: vi.fn(),
     arreterCadence: vi.fn(),
+    getLead: vi.fn((id) => Promise.resolve({ data: { id, nom: 'Essai' } })),
   },
+}))
+// La vraie fiche a ses propres suites : ici, sa croix et un geste qui vient d'écrire.
+vi.mock('../../features/crm/workspace/LeadWorkspace', () => ({
+  default: ({ lead, variant, onClose, onSaved }) => (
+    <div data-testid="vraie-fiche" data-lead={lead.id} data-variant={variant}>
+      <button type="button" onClick={onClose}>Fermer la vraie fiche</button>
+      <button type="button" onClick={() => onSaved(undefined, lead.id)}>Écrire dans la fiche</button>
+    </div>
+  ),
 }))
 
 import crmApi from '../../api/crmApi'
 import RelancesDuJourWidget from './RelancesDuJourWidget'
+import suiviApi from '../../features/crm/relances/suiviApi'
+import { STAGE_LABELS } from '../../features/crm/stages'
 
 /** La réponse du serveur : la liste demandée + le bloc `file` du contrat. */
 const reponse = (results, file = FILE) => ({
@@ -264,6 +282,43 @@ describe('« À faire aujourd\'hui » — état vide utile', () => {
   })
 })
 
+describe('L5S-157 — l\'appel a son issue', () => {
+  it('un geste enregistré sur l\'étape : la question du retour ne reviendra pas', async () => {
+    window.localStorage.setItem('taqinor.relance.appel', String(APPEL.id))
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL]))
+    mount()
+    const question = await screen.findByRole('dialog', { name: 'Alors, cet appel ?' })
+    fireEvent.click(within(question).getAllByRole('button')[0])
+    await waitFor(() => expect(window.localStorage.getItem('taqinor.relance.appel')).toBeNull())
+  })
+})
+
+describe('L5S-173/174 — relue en place', () => {
+  const widget = (rafraichir) => <MemoryRouter><RelancesDuJourWidget rafraichir={rafraichir} /></MemoryRouter>
+
+  it('une relecture voisine garde les lignes à l\'écran, sans repasser par les lignes grises', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL]))
+    const { rerender } = render(widget(0))
+    await attendreListe()
+    crmApi.getRelanceEtapesDues.mockReturnValue(new Promise(() => {}))
+    rerender(widget(1))
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2))
+    await new Promise((fini) => { setTimeout(fini, 20) })
+    expect(screen.queryByTestId('file-chargement')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+  })
+
+  it('file vide, puis relecture en échec : jamais « c\'est fait »', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([]))
+    const { rerender } = render(widget(0))
+    await screen.findByRole('heading', { name: 'C’est fait pour aujourd’hui' })
+    crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('réseau'))
+    rerender(widget(1))
+    expect(await screen.findByRole('heading', { name: 'Liste vide à la dernière lecture' })).toBeInTheDocument()
+    expect(screen.queryByText(/C’est fait|Tout est traité/)).not.toBeInTheDocument()
+  })
+})
+
 describe('« À faire aujourd\'hui » — le sous-bloc « leads sans cadence » a disparu', () => {
   it('plus de compteur cliquable, et `getKpiAdherence` n\'est plus appelé', async () => {
     mount()
@@ -280,12 +335,12 @@ describe('« À faire aujourd\'hui » — le sous-bloc « leads sans cadence » 
     mount()
     await attendreListe()
     expect(await screen.findByTestId('cad99-cadences-echues')).toBeInTheDocument()
-    expect(screen.getByText('1 suivi échu à clore')).toBeInTheDocument()
+    expect(screen.getByText('1 suivi en retard à clore')).toBeInTheDocument()
   })
 })
 
 describe('« À faire aujourd’hui » — la file prévient la page quand elle a écrit (le contrôle voisin se relit)', () => {
-  it('`onChange` après un geste RÉUSSI ; la ligne « Annuler » dit « Sautée », pas l’ancien « À faire »', async () => {
+  it('`onChange` après un geste RÉUSSI ; « Dernier geste » dit « sautée », pas l’ancien « À faire »', async () => {
     const onChange = vi.fn()
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL, MESSAGE]))
     crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: { statut: 'sautee' } })
@@ -296,8 +351,9 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
-    const annuler = await screen.findByTestId('cad50-annuler-liste')
-    expect(annuler).toHaveTextContent(`${APPEL.lead_nom} — Sautée`)
+    const annuler = await screen.findByTestId('bandeau-geste')
+    expect(annuler).toHaveTextContent(APPEL.lead_nom)
+    expect(annuler).toHaveTextContent('étape sautée')
     expect(annuler).not.toHaveTextContent('À faire')
   })
 
@@ -400,7 +456,7 @@ describe('la ligne dans la file — les gestes offerts', () => {
 
   it('constat : aucun « Annuler » dans la file avant un geste', async () => {
     await ouvrirFile()
-    expect(screen.queryByTestId('cad50-annuler-liste')).toBeNull()
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
   })
 })
@@ -445,18 +501,27 @@ describe('la ligne dans la file — « Sauter » et « Reporter » : corps exact
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(APPEL.id, 'Déjà vu'))
   })
 
+  it('D2 « Dernier geste » dit la date rendue par le serveur, pas celle envoyée', async () => {
+    await ouvrirFile()
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...APPEL, due_at: '2099-01-06T09:30:00Z' } })
+    cliquer(APPEL, 'Reporter')
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demainCasa() } })
+    choisir('Confirmer')
+    expect((await screen.findAllByText(/reportée au mardi 6 janvier 2099, 09:30/)).length).toBeGreaterThan(0)
+  })
+
   it.each([
     ['un appel', APPEL],
     ['un message', MESSAGE_JOIGNABLE],
     ['une tâche', TACHE],
-  ])('reporter %s envoie la date et 09:00 par défaut', async (_, etape) => {
+  ])('reporter %s envoie la date seule, sans heure inventée', async (_, etape) => {
     await ouvrirFile()
     cliquer(etape, 'Reporter')
     const date = demainCasa()
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: date } })
     choisir('Confirmer')
     await waitFor(() => expect(crmApi.reporterRelanceEtape)
-      .toHaveBeenCalledWith(etape.id, { rappel_le: date, rappel_heure: '09:00' }))
+      .toHaveBeenCalledWith(etape.id, { rappel_le: date }))
   })
 })
 
@@ -486,7 +551,7 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
   ])('après %s, « Annuler » appelle l\'annulation de cette touche', async (_, geste) => {
     await ouvrirFile()
     await geste()
-    const liste = await screen.findByTestId('cad50-annuler-liste')
+    const liste = await screen.findByTestId('bandeau-geste')
     fireEvent.click(within(liste).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(APPEL.id))
   })
@@ -503,8 +568,866 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
   })
 })
 
+/* Un serveur qui retient ce qu'on lui dit : la file servie perd l'étape traitée et la rend, à SA place,
+   après une annulation. */
+function serveurVivant(etapes) {
+  const faites = new Set()
+  crmApi.getRelanceEtapesDues.mockImplementation(() => Promise.resolve(
+    reponse(etapes.filter((e) => !faites.has(e.id)))))
+  const clore = (statut) => (id) => {
+    faites.add(id)
+    return Promise.resolve({ data: { ...etapes.find((e) => e.id === id), statut, annulation: { possible: true } } })
+  }
+  crmApi.marquerRelanceEtapeFait.mockImplementation(clore('fait'))
+  crmApi.marquerRelanceEtapeSautee.mockImplementation(clore('sautee'))
+  crmApi.annulerRelanceEtape.mockImplementation((id) => {
+    faites.delete(id)
+    return Promise.resolve({ data: etapes.find((e) => e.id === id) })
+  })
+  return faites
+}
+const nomsDeLaFile = () => lignesDeLaFile(screen.queryAllByTestId('relance-etape-row'))
+  .map((li) => li.querySelector('.cs-ligne__nom').textContent)
+const ligneDe = (nom) => screen.getAllByText(nom, { selector: '.cs-ligne__nom' })[0].closest('[data-ligne]')
+const CINQ = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'].map((n, i) => ({
+  ...APPEL, id: 700 + i, lead: 800 + i, lead_nom: `Client ${n}`, libelle: `Appel ${n}`,
+}))
+// La file dans sa disposition, comme au cockpit.
+const monterDisposee = (props = {}) => mount({
+  habiller: ({ carte, lignes, entiere, bandeau, mouvement, ouvrirMessage }) => (
+    <DispositionSuivi
+      file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage}
+      bandeau={bandeau} mouvement={mouvement}
+    />
+  ),
+  ...props,
+})
+
+describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
+  const animer = vi.fn()
+  beforeEach(() => { animer.mockReset(); window.HTMLElement.prototype.animate = animer })
+  afterEach(() => { delete window.HTMLElement.prototype.animate; vi.unstubAllGlobals() })
+  const moinsDAnimations = (oui) => vi.stubGlobal('matchMedia', (q) => ({
+    matches: q.includes('reduced-motion') ? oui : q.includes('1280'), addEventListener() {}, removeEventListener() {},
+  }))
+  // Un vrai clic pose d'abord le pointeur ; au clavier, une frappe précède le même « click ».
+  const jouer = (nom, annonce) => {
+    const bouton = within(ligneDe(nom)).getByRole('button', { name: 'Pas joint' })
+    annonce(bouton)
+    fireEvent.click(bouton)
+  }
+  const clic = (b) => fireEvent.pointerDown(b)
+  const frappe = (b) => fireEvent.keyDown(b, { key: 'Enter' })
+  const monterFileVivante = async (reduit = false) => {
+    moinsDAnimations(reduit)
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+  }
+
+  it('clic : la suivante est marquée et reçoit le clavier pendant le repli ; « Prochaine action » la montre', async () => {
+    await monterFileVivante()
+    jouer('Client Deux', clic)
+    await waitFor(() => expect(animer).toHaveBeenCalledTimes(1))
+    expect(animer.mock.calls[0][1]).toMatchObject({ duration: 200 })
+    // La ligne faite est encore là : la suivante n'attend pas la fin du repli.
+    expect(nomsDeLaFile()).toContain('Client Deux')
+    expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true')
+    expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    expect(screen.getByRole('region', { name: 'Prochaine action' })).toHaveTextContent('Client Trois')
+    expect(screen.getByTestId('annonce-geste')).toHaveTextContent('Client Deux, Appel Deux : Pas de réponse.')
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+  })
+
+  it.each([['au clavier', frappe, false], ['« moins d’animations » demandé', clic, true]])(
+    '%s : aucun repli, la ligne part d’un coup et la suivante est marquée', async (_nom, entree, reduit) => {
+      await monterFileVivante(reduit)
+      jouer('Client Deux', entree)
+      await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+      expect(animer).not.toHaveBeenCalled()
+      // La marque suit le départ de la ligne au rendu d'après.
+      await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
+      expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    })
+
+  it('rien ne bouge avant l’accord du serveur, ni sur un refus', async () => {
+    await monterFileVivante()
+    crmApi.marquerRelanceEtapeFait.mockRejectedValueOnce({ response: { status: 400, data: { erreurs: { etape: 'Déjà traitée.' } } } })
+    jouer('Client Deux', clic)
+    expect(nomsDeLaFile()).toContain('Client Deux')
+    expect(await screen.findByTestId('refus-ligne')).toHaveTextContent('Déjà traitée.')
+    expect(animer).not.toHaveBeenCalled()
+    expect(ligneDe('Client Deux')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('la dernière de la file : la marque revient à la première qui reste ; une saisie en cours garde le clavier', async () => {
+    await monterFileVivante()
+    fireEvent.click(ligneDe('Client Un').querySelector('.cs-ligne__phrase'))
+    const menu = within(ligneDe('Client Un')).getByRole('button', { name: /^Plus de gestes/ })
+    jouer('Client Cinq', clic)
+    menu.focus()
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Cinq'))
+    expect(ligneDe('Client Un')).toHaveAttribute('aria-current', 'true')
+    expect(menu).toHaveFocus()
+  })
+})
+
+describe('L5S-149 « Passer » et « Noter »', () => {
+  const choisirAuMenu = (nom, geste) => {
+    fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: /^Plus de gestes/ }))
+    fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: geste }))
+  }
+  // Tout ce que le banc sait appeler sur le réseau, compté d'un coup.
+  const appels = () => Object.values(crmApi).reduce((n, f) => n + (f?.mock?.calls.length ?? 0), 0)
+  // Les relectures différées (1 s) des essais d'avant et les lectures du panneau d'appel sont passées.
+  const auCalme = () => act(() => new Promise((r) => { setTimeout(r, 1100) }))
+  const monterFileVivante = async () => {
+    window.matchMedia = mockLarge
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+  }
+  const mockLarge = (q) => ({ matches: q.includes('1280'), addEventListener() {}, removeEventListener() {} })
+  const avant = window.matchMedia
+  afterEach(() => { window.matchMedia = avant })
+
+  it('« Passer » : la suivante est marquée et reçoit le clavier, zéro appel d’API, la ligne reste à faire', async () => {
+    await monterFileVivante()
+    await auCalme()
+    const compte = appels()
+    choisirAuMenu('Client Deux', 'Passer')
+    await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
+    expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    await new Promise((r) => { setTimeout(r, 50) })
+    expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
+    expect(screen.getByTestId('avis-file')).toHaveTextContent('Client Deux : rien n’est noté, l’étape reste à faire. Ligne suivante : Client Trois.')
+    expect(appels()).toBe(compte)
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
+    // L'avis suit la marque : dès qu'on choisit une autre ligne, il se tait.
+    fireEvent.click(ligneDe('Client Cinq').querySelector('.cs-ligne__phrase'))
+    expect(screen.getByTestId('avis-file')).toBeEmptyDOMElement()
+  })
+
+  it('« Passer » après un appel ouvert : l’étape reste due, avec ses réponses', async () => {
+    await monterFileVivante()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Appeler' }))
+    await screen.findByText('Composer le numéro')
+    await auCalme()
+    const compte = appels()
+    choisirAuMenu('Client Un', 'Passer')
+    await waitFor(() => expect(ligneDe('Client Deux')).toHaveAttribute('aria-current', 'true'))
+    expect(appels()).toBe(compte)
+    expect(ligneDe('Client Un')).toHaveAttribute('data-ouverte', 'oui')
+    expect(nomsDeLaFile()).toContain('Client Un')
+  })
+
+  it('« Passer » sur la dernière ligne le dit, et la marque ne bouge pas', async () => {
+    await monterFileVivante()
+    choisirAuMenu('Client Cinq', 'Passer')
+    expect(screen.getByTestId('avis-file')).toHaveTextContent(/C’est la dernière ligne de la liste\.$/)
+    expect(ligneDe('Client Cinq')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('« Noter » écrit une note libre : la ligne reste, les comptes ne bougent pas', async () => {
+    crmApi.noterLead = vi.fn().mockResolvedValue({ data: {} })
+    await monterFileVivante()
+    const comptes = () => screen.getByRole('group', { name: 'Filtrer par type' }).textContent
+    const avantNote = comptes()
+    choisirAuMenu('Client Deux', 'Noter')
+    fireEvent.change(screen.getByLabelText('Note pour la fiche'), { target: { value: 'Toit en terrasse' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la note' }))
+    await waitFor(() => expect(crmApi.noterLead).toHaveBeenCalledWith(CINQ[1].lead, 'Toit en terrasse'))
+    await waitFor(() => expect(screen.queryByTestId('panneau-noter')).toBeNull())
+    expect(nomsDeLaFile()).toContain('Client Deux')
+    expect(comptes()).toBe(avantNote)
+    expect(crmApi.marquerRelanceEtapeFait).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
+  })
+})
+
+describe('L5S-148 un échec se dit sur sa ligne', () => {
+  const SANS_REPONSE = Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+  const etat = (nom) => within(ligneDe(nom)).queryByTestId('echec-ligne')
+  const pasJoint = (nom) => fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: 'Pas joint' }))
+  const envois = (i) => crmApi.marquerRelanceEtapeFait.mock.calls.filter(([id]) => id === CINQ[i].id).length
+  // `relues` : ce que répond la relecture d'une fiche (`scope=lead`) ; la file, elle, reste servie.
+  const monterAvec = async (envoi, relues) => {
+    const faites = serveurVivant(CINQ)
+    const file = crmApi.getRelanceEtapesDues.getMockImplementation()
+    const clore = crmApi.marquerRelanceEtapeFait.getMockImplementation()
+    crmApi.getRelanceEtapesDues.mockImplementation((p) => (p?.scope === 'lead' ? relues(p.lead, faites) : file(p)))
+    crmApi.marquerRelanceEtapeFait.mockImplementation((id) => envoi(id, faites, clore))
+    monterDisposee()
+    await attendreListe()
+  }
+  const fiche = (lead, faites) => Promise.resolve(reponse(CINQ.filter((e) => e.lead === lead)
+    .map((e) => (faites.has(e.id) ? { ...e, statut: 'fait', annulation: { possible: true } } : e))))
+
+  it('trois lignes en échec disent chacune leur état', async () => {
+    let finir
+    await monterAvec((id) => Promise.reject(id === CINQ[0].id ? new Error('Network Error') : SANS_REPONSE),
+      (lead) => (lead === CINQ[1].lead ? new Promise((r) => { finir = r }) : Promise.reject(new Error('Network Error'))))
+    for (const nom of ['Client Un', 'Client Deux', 'Client Trois']) pasJoint(nom)
+    await waitFor(() => expect(etat('Client Un')).toHaveTextContent('Non enregistré : « Pas de réponse ». Votre saisie est gardée.'))
+    await waitFor(() => expect(etat('Client Deux')).toHaveTextContent('Peut-être enregistré : on vérifie avant de renvoyer.'))
+    await waitFor(() => expect(etat('Client Trois')).toHaveTextContent('Peut-être enregistré : la fiche n’a pas pu être relue'))
+    expect(within(etat('Client Un')).getByRole('button')).toHaveTextContent('Réessayer')
+    // Pendant la vérification : aucun « Réessayer », et la ligne n'envoie plus rien.
+    expect(within(etat('Client Deux')).getByRole('button')).toBeDisabled()
+    expect(within(etat('Client Deux')).queryByText('Réessayer')).toBeNull()
+    expect(within(ligneDe('Client Deux')).getByRole('button', { name: 'Pas joint' })).toBeDisabled()
+    expect(within(etat('Client Trois')).getByRole('button')).toHaveTextContent('Vérifier')
+    expect(etat('Client Quatre')).toBeNull()
+    finir(reponse([CINQ[1]]))
+    await waitFor(() => expect(etat('Client Deux')).toHaveTextContent('Non enregistré'))
+  })
+
+  it('un geste reçu sans réponse n’est jamais renvoyé : la fiche relue dit qu’il est enregistré', async () => {
+    await monterAvec((id, faites) => { faites.add(id); return Promise.reject(SANS_REPONSE) }, fiche)
+    pasJoint('Client Deux')
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+    expect(screen.getByTestId('bandeau-geste')).toHaveTextContent('Vérifié : c’était bien enregistré, rien à renvoyer.')
+    expect(envois(1)).toBe(1)
+  })
+
+  it('« Réessayer » relit la fiche, puis renvoie le même geste une seule fois', async () => {
+    let coupe = true
+    const relues = vi.fn(fiche)
+    await monterAvec((id, _f, clore) => (coupe ? Promise.reject(new Error('Network Error')) : clore(id)), relues)
+    pasJoint('Client Deux')
+    await waitFor(() => expect(etat('Client Deux')).not.toBeNull())
+    coupe = false
+    fireEvent.click(within(etat('Client Deux')).getByRole('button'))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+    expect(relues).toHaveBeenCalledTimes(1)
+    expect(crmApi.marquerRelanceEtapeFait.mock.calls.map(([, corps]) => corps)).toEqual([{ outcome: 'non_joint' }, { outcome: 'non_joint' }])
+  })
+
+  it('relecture ratée, puis « Vérifier » : enregistré, donc aucun second envoi', async () => {
+    let coupe = true
+    await monterAvec((id, faites) => { faites.add(id); return Promise.reject(SANS_REPONSE) },
+      (lead, faites) => (coupe ? Promise.reject(new Error('Network Error')) : fiche(lead, faites)))
+    pasJoint('Client Deux')
+    await waitFor(() => expect(etat('Client Deux')).toHaveAttribute('data-etat', 'doute'))
+    coupe = false
+    fireEvent.click(within(etat('Client Deux')).getByRole('button'))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
+    expect(envois(1)).toBe(1)
+  })
+})
+
+describe('L5S-146 « Dernier geste »', () => {
+  const sauterLigne = (nom) => {
+    const li = ligneDe(nom)
+    fireEvent.click(within(li).getByRole('button', { name: /^Plus de gestes/ }))
+    fireEvent.click(within(li).getByRole('button', { name: 'Sauter' }))
+    return waitFor(() => fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: 'Confirmer' })))
+  }
+  const bandeau = () => screen.queryByTestId('bandeau-geste')
+
+  it('cinq gestes, puis cinq annulations dans l’ordre inverse : chaque ligne reprend sa place, marquée', async () => {
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    // Dans le désordre : l'ordre rendu doit venir de la file, jamais de l'ordre des gestes.
+    const ordre = [2, 0, 4, 1, 3].map((i) => CINQ[i].lead_nom)
+    for (const nom of ordre) {
+      await sauterLigne(nom)
+      await waitFor(() => expect(bandeau()).toHaveTextContent(`${nom} `))
+      expect(nomsDeLaFile()).not.toContain(nom)
+    }
+    expect(nomsDeLaFile()).toEqual([])
+    for (const nom of [...ordre].reverse()) {
+      expect(bandeau()).toHaveTextContent(`${nom} `)
+      fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+      // La marque est posée par un effet, juste après le retour de la ligne.
+      await waitFor(() => expect(ligneDe(nom)).toHaveAttribute('aria-current', 'true'))
+    }
+    expect(crmApi.annulerRelanceEtape.mock.calls.map(([id]) => id))
+      .toEqual([3, 1, 4, 0, 2].map((i) => CINQ[i].id))
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
+    expect(bandeau()).toBeNull()
+  })
+
+  it('il ne prend jamais le clavier, ne part pas seul, et sa croix cache sans rien annuler', async () => {
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    await sauterLigne('Client Un')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    expect(bandeau().contains(document.activeElement)).toBe(false)
+    expect(screen.getByTestId('annonce-geste')).toHaveTextContent('Client Un, Appel Un : étape sautée.')
+    await new Promise((r) => { setTimeout(r, 1300) }) // la file s'est relue : le bandeau reste
+    expect(bandeau()).not.toBeNull()
+    fireEvent.click(within(bandeau()).getByRole('button', { name: /^Cacher ce message/ }))
+    expect(bandeau()).toBeNull()
+    expect(crmApi.annulerRelanceEtape).not.toHaveBeenCalled()
+  })
+
+  it('une annulation refusée dit la phrase du serveur ; refus définitif : plus de bouton ; panne : il reste', async () => {
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    await sauterLigne('Client Un')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    crmApi.annulerRelanceEtape.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    expect(await within(bandeau()).findByRole('alert')).toHaveTextContent('Pas de connexion')
+    const motif = 'Le devis est déjà parti : ce geste ne se défait plus.'
+    crmApi.annulerRelanceEtape.mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { statut: motif } } } })
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(within(bandeau()).getByRole('alert')).toHaveTextContent(motif))
+    expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+
+  it('L5S-054 les autres étapes retirées par le geste sont nommées, et le retard de la suite est en jours ouvrés', async () => {
+    serveurVivant(CINQ)
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {
+      ...CINQ[0], statut: 'fait', annulation: { possible: true },
+      etape_fermee: { id: CINQ[0].id, libelle: CINQ[0].libelle },
+      etapes_retirees: [{ id: 419, libelle: '2e appel' }, { id: 420, libelle: 'Dernier message' }],
+      prochaine_touche: { due_at: '2026-09-01T09:00:00Z', canal: 'appel', libelle: 'Appel de suivi', cle: '', jours_ouvres_retard: 7 },
+    } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('2 autres étapes retirées : « 2e appel », « Dernier message ».'))
+    expect(bandeau()).toHaveTextContent('(7 jours ouvrés de retard)')
+  })
+
+  it('un report sans jeton d’annulation (longue veille) est dit avec sa date, sans « Annuler »', async () => {
+    serveurVivant(CINQ)
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], due_at: '2099-03-02T09:00:00Z' } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))
+    fireEvent.change(await screen.findByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('en veille jusqu’au lundi 2 mars 2099, 09:00'))
+    expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+
+  it('un report s’annule avec le jeton que le serveur vient de rendre ; un refus dit sa phrase et retire le bouton', async () => {
+    serveurVivant(CINQ)
+    const annulerReport = vi.spyOn(suiviApi, 'annulerReport')
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], due_at: '2099-03-02T09:00:00Z', annulation_report: 'jeton-essai' } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))
+    fireEvent.change(await screen.findByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    const motif = 'Cette fiche a changé depuis le report : choisissez une nouvelle date.'
+    annulerReport.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    expect(await within(bandeau()).findByRole('alert')).toHaveTextContent('Pas de connexion')
+    annulerReport.mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { jeton: motif } } } })
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(within(bandeau()).getByRole('alert')).toHaveTextContent(motif))
+    expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+    expect(annulerReport.mock.calls).toEqual([[CINQ[0].id, 'jeton-essai'], [CINQ[0].id, 'jeton-essai']])
+    expect(crmApi.annulerRelanceEtape).not.toHaveBeenCalled()
+    annulerReport.mockRestore()
+  })
+
+  it('L5S-142 deux gestes jusqu’au message : « Pas joint », puis « Ouvrir le WhatsApp prêt » ; rien ne part seul', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Deux')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('Client Deux Appel Deux : Pas de réponse.'))
+    expect(crmApi.marquerRelanceEtapeFait.mock.calls).toEqual([[CINQ[1].id, { outcome: 'non_joint' }]])
+    expect(crmApi.getRelanceEtapeMessage).not.toHaveBeenCalled()
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Ouvrir le WhatsApp prêt' }))
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(CINQ[1].id))
+    expect(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })).toBeInTheDocument()
+    expect(crmApi.whatsappRelanceEtape).not.toHaveBeenCalled()
+    expect(ouvrir).not.toHaveBeenCalled()
+    ouvrir.mockRestore()
+  })
+
+  it('le bandeau flotte 16 px au-dessus du pied et la file lui garde sa place (rien n’est couvert)', () => {
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
+    expect(css).toMatch(/\[data-disposition='large'\] \.cs-dernier \{[^}]*bottom: 16px; left: 50%/)
+    expect(css).toMatch(/\[data-disposition='large'\] \.cs-file:has\(\.cs-dernier\) \.cs-file__cadre \{[^}]*scroll-padding-bottom: 96px/)
+    expect(css).toMatch(/\.cs-file:has\(\.cs-dernier\) li\.cs-ligne \{ scroll-margin-bottom: 140px/)
+    expect(css).toMatch(/\.cs-dernier \{[^}]*gap: 8px/)
+    // `.cs-bandeau` est l'en-tête de la coque : les deux bandeaux ne partagent aucune classe.
+    expect(readFileSync('src/features/crm/relances/BandeauAnnuler.jsx', 'utf8')).not.toContain('cs-bandeau')
+  })
+})
+
 // Après un geste, la file se relit 1 s plus tard (`setTimeout` du widget). Si le
 // dernier test finit avant, cette relecture part quand l'environnement du test
 // est déjà démonté (« window is not defined », erreur non rattrapée qui rougit
 // la suite par intermittence). On laisse donc passer ce délai avant de rendre la main.
 afterAll(() => new Promise((resolve) => { setTimeout(resolve, 1100) }))
+
+/* L5S-286 / L5S-147 — la liste vient du serveur (`scope=faites`, mêmes lignes que la file) : seuls changent
+   les champs d'une étape faite. */
+describe('« Fait aujourd\'hui »', () => {
+  const faite = (base, champs) => ({
+    ...base, statut: 'fait', statut_libelle: 'Faite', traite_le: '2026-09-06T10:12:00Z', traite_par_nom: 'agent',
+    annulation: { possible: true, motif: '', jusqu_a: '2026-09-07T10:12:00Z' }, ...champs,
+  })
+  const DEFAISABLE = faite(V2.results[0], { id: 901, lead_nom: 'Client Un' })
+  const MOTIF = 'Annulation possible dans les 24 h suivant le traitement : ce délai est dépassé.'
+  const FIGEE = faite(V2.results[1], {
+    id: 902, lead_nom: 'Client Deux', annulation: { possible: false, motif: MOTIF, jusqu_a: null },
+  })
+
+  // Le serveur simulé : ce qui est fait vit ICI, jamais dans la page.
+  let faites
+  let panne
+  beforeEach(() => {
+    faites = [DEFAISABLE, FIGEE]
+    panne = false
+    crmApi.getRelanceEtapesDues.mockImplementation(({ scope }) => {
+      if (scope !== 'faites') {
+        return Promise.resolve({ data: { ...V2, file: { ...V2.file, traitees_aujourdhui: faites.length } } })
+      }
+      return panne ? Promise.reject(new Error('réseau')) : Promise.resolve({ data: { count: faites.length, results: faites } })
+    })
+    crmApi.annulerRelanceEtape.mockImplementation((id) => {
+      faites = faites.filter((e) => e.id !== id)
+      return Promise.resolve({ data: {} })
+    })
+  })
+  const monter = (props) => render(<MemoryRouter><RelancesDuJourWidget {...props} /></MemoryRouter>)
+  const titre = () => screen.findByRole('button', { name: /^Fait aujourd'hui/ })
+  const ouvrir = async () => { fireEvent.click(await titre()) }
+  const lignes = () => screen.queryAllByTestId('ligne-faite')
+  const lecturesFaites = () => crmApi.getRelanceEtapesDues.mock.calls.filter(([p]) => p.scope === 'faites').length
+
+  it('repliée : le compte du serveur, aucune lecture de plus ; ouverte : heure, nom et étape', async () => {
+    monter()
+    expect(await titre()).toHaveTextContent("Fait aujourd'hui 2 étapes faites")
+    expect(await titre()).toHaveAttribute('aria-expanded', 'false')
+    expect(lecturesFaites()).toBe(0)
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(2))
+    expect(lignes()[0]).toHaveTextContent(`Client Un ${DEFAISABLE.libelle}, par agent`)
+    expect(lignes()[0]).toHaveTextContent(/\d\d:12/)
+  })
+
+  it('L5S-147 recharger la page puis annuler marche ; la file et le contrôle sont relus', async () => {
+    monter()
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(2))
+    cleanup() // rechargement : plus rien en mémoire
+    const onChange = vi.fn()
+    monter({ onChange })
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(2))
+    fireEvent.click(within(lignes()[0]).getByRole('button', { name: /^Annuler/ }))
+    await waitFor(() => expect(lignes()).toHaveLength(1))
+    expect(crmApi.annulerRelanceEtape.mock.calls).toEqual([[901]])
+    expect(onChange).toHaveBeenCalledTimes(1)
+    await waitFor(async () => expect(await titre()).toHaveTextContent('1 étape faite'))
+  })
+
+  it('L5S-147 un geste qui ne se défait plus montre sa raison, sans bouton', async () => {
+    monter()
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(2))
+    expect(lignes()[1]).toHaveTextContent(MOTIF)
+    expect(within(lignes()[1]).queryByRole('button')).toBeNull()
+  })
+
+  it.each([409, 403])('refus %i : la phrase du serveur sur la ligne, qui reste', async (status) => {
+    const phrase = 'Seul l’auteur du geste ou son responsable peut l’annuler.'
+    crmApi.annulerRelanceEtape.mockRejectedValue({ response: { status, data: { erreurs: { traite_par: phrase } } } })
+    monter()
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(2))
+    fireEvent.click(within(lignes()[0]).getByRole('button', { name: /^Annuler/ }))
+    expect(await within(lignes()[0]).findByRole('alert')).toHaveTextContent(phrase)
+    expect(lignes()).toHaveLength(2)
+  })
+
+  it('une relecture ratée garde les lignes et le dit ; « Réessayer » relit', async () => {
+    const vue = monter({ rafraichir: 0 })
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(2))
+    panne = true
+    vue.rerender(<MemoryRouter><RelancesDuJourWidget rafraichir={1} /></MemoryRouter>)
+    const section = screen.getByTestId('fait-aujourdhui')
+    expect(await within(section).findByRole('status')).toHaveTextContent('Pas à jour')
+    expect(lignes()).toHaveLength(2)
+    panne = false
+    fireEvent.click(within(section).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(within(section).queryByRole('status')).toBeNull())
+  })
+
+  it('un serveur qui ne sert pas encore la liste : la file due n’est JAMAIS montrée comme faite', async () => {
+    faites = [V2.results[0]] // statut « à faire »
+    monter()
+    await ouvrir()
+    expect(await within(screen.getByTestId('fait-aujourdhui')).findByRole('alert')).toHaveTextContent('n’ont pas pu être chargées')
+    expect(lignes()).toHaveLength(0)
+  })
+
+  it('la fiche d’exemple, servie en tête et encore à faire, ne casse ni ne grossit la liste', async () => {
+    faites = [{ ...V2.results[0], id: 1, exemple: true }, DEFAISABLE]
+    monter()
+    await ouvrir()
+    await waitFor(() => expect(lignes()).toHaveLength(1))
+    expect(lignes()[0]).toHaveTextContent('Client Un')
+    expect(within(screen.getByTestId('fait-aujourdhui')).queryByRole('alert')).toBeNull()
+  })
+
+  it('sans compte servi, la section n’est pas affichée', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 1, results: [V2.results[0]] } })
+    monter()
+    await screen.findAllByTestId('relance-etape-row')
+    expect(screen.queryByTestId('fait-aujourdhui')).toBeNull()
+  })
+})
+
+describe('L5S-135 la file en groupes, dans l’ordre servi', () => {
+  const { groupes, ordre_phrase } = exempleContrat('crm', 'relance_etape_v2', 'ajout_l5s063_groupes_de_la_file').exemple.file
+  const [ATTEND, RETARD, JOUR] = groupes.map((g) => g.cle)
+  const rangees = [ATTEND, RETARD, RETARD, JOUR, JOUR].map((groupe, i) => ({ ...CINQ[i], groupe, promis_le: null }))
+  const servir = (lignes, plus = {}) => crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(lignes, { ...FILE, groupes, ordre_phrase, ...plus }))
+  const groupe = (titre) => screen.getByRole('region', { name: titre })
+  const nomsDe = (zone) => [...zone.querySelectorAll('.cs-ligne__nom')].map((n) => n.textContent)
+
+  it('les titres et l’ordre du serveur, le compte des lignes de chaque groupe, la phrase de l’ordre', async () => {
+    servir(rangees)
+    monterDisposee()
+    await attendreListe()
+    expect(groupes.map((g) => nomsDe(groupe(g.titre)))).toEqual([['Client Un'], ['Client Deux', 'Client Trois'], ['Client Quatre', 'Client Cinq']])
+    expect(within(groupe('En retard')).getByRole('heading')).toHaveTextContent('En retard · 2')
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
+    expect(screen.getByText(ordre_phrase)).toBeInTheDocument()
+  })
+
+  it('« En retard » seul se replie : son nombre reste, ses lignes partent, les autres groupes restent', async () => {
+    servir(rangees)
+    monterDisposee()
+    await attendreListe()
+    expect(within(groupe("Aujourd'hui")).queryByRole('button', { expanded: true, name: /Aujourd/ })).toBeNull()
+    fireEvent.click(within(groupe('En retard')).getByRole('button', { name: /^En retard/ }))
+    expect(within(groupe('En retard')).getByRole('button', { name: /^En retard/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(groupe('En retard')).toHaveTextContent('En retard · 2')
+    expect(nomsDeLaFile()).toEqual(['Client Un', 'Client Quatre', 'Client Cinq'])
+  })
+
+  it('tous les groupes repliés ne disent jamais « aucune relance »', async () => {
+    servir([rangees[1]])
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(groupe('En retard')).getByRole('button', { name: /^En retard/ }))
+    expect(nomsDeLaFile()).toEqual([])
+    expect(screen.queryByTestId('file-filtre-vide')).toBeNull()
+    expect(groupe('En retard')).toHaveTextContent('En retard · 1')
+  })
+
+  it('un serveur sans groupes, ou une autre période : une seule liste, sans titre ni phrase', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(CINQ))
+    monterDisposee()
+    await attendreListe()
+    expect(document.querySelector('.cs-groupe')).toBeNull()
+    expect(screen.queryByTestId('ordre-file')).toBeNull()
+    expect(nomsDeLaFile()).toHaveLength(5)
+  })
+
+  it('D-SUIVI-24 un rappel posé à la main est montré à part, hors des lignes et des comptes, et ouvre la fiche', async () => {
+    servir(rangees, { rappels_manuels: [{ lead: 1517, lead_nom: 'Essai suivi 001', lead_stage: 'CONTACTED', owner_nom: 'commerciale', libelle: 'Rappel prévu à la main', relance_date: '2026-09-28', jours_ouvres_retard: 2 }] })
+    monterDisposee()
+    await attendreListe()
+    const zone = screen.getByRole('region', { name: 'Rappels posés à la main' })
+    expect(within(zone).getByRole('link', { name: /Essai suivi 001/ })).toHaveAttribute('href', '/crm/leads?lead=1517')
+    expect(zone).toHaveTextContent('En retard, rappel prévu')
+    expect(nomsDeLaFile()).toHaveLength(5)
+  })
+})
+
+describe('L5S-137 ce qui arrive est annoncé, rien ne bouge sans clic', () => {
+  const compter = vi.spyOn(suiviApi, 'depuisLaLecture')
+  afterAll(() => compter.mockRestore())
+  const revenir = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  const annonce = () => within(screen.getByTestId('relances-du-jour-widget')).getAllByRole('status').find((z) => z.closest('.cs-ordre'))
+  const file = { ...FILE, ordre_phrase: 'Ordre servi.' }
+
+  it('au retour sur l’onglet : le nombre servi est dit, la file ne change qu’au clic', async () => {
+    compter.mockResolvedValue({ data: { nouvelles: 2, promis_dus: 0 } })
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(CINQ, file))
+    monterDisposee()
+    await attendreListe()
+    await act(async () => {}) // l’écoute se pose après le dessin
+    expect(compter).not.toHaveBeenCalled()
+    // Dès maintenant une relecture rendrait la fiche neuve : tant que personne ne clique, elle n’est pas là.
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, id: 799, lead: 899, lead_nom: 'Client Neuf' }, ...CINQ], file))
+    await revenir()
+    expect(compter).toHaveBeenCalledTimes(1)
+    expect(Number.isNaN(Date.parse(compter.mock.calls[0][0]))).toBe(false)
+    await waitFor(() => expect(annonce()).toHaveTextContent('2 nouvelles demandes.'))
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher' }))
+    await waitFor(() => expect(nomsDeLaFile()[0]).toBe('Client Neuf'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Afficher' })).toBeNull())
+    expect(screen.getByText('Ordre servi.')).toBeInTheDocument()
+  })
+
+  it('C3 « Afficher » déplie le groupe, va au-delà des 50 premières lignes et mène à la demande neuve', async () => {
+    compter.mockResolvedValue({ data: { nouvelles: 1, promis_dus: 0 } })
+    const vus = []
+    const dorigine = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function voir() { vus.push(this.getAttribute('data-ligne')) }
+    try {
+      const groupee = { ...file, groupes: [{ cle: 'en_retard', titre: 'En retard' }] }
+      const vieilles = Array.from({ length: 60 }, (_, i) => ({ ...APPEL, id: 2000 + i, lead: 3000 + i, lead_nom: `Ancien ${i}`, groupe: 'en_retard' }))
+      crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(vieilles, groupee))
+      monterDisposee()
+      const plier = await screen.findByRole('button', { name: /^En retard/ })
+      fireEvent.click(plier)
+      await act(async () => {})
+      const neuve = { ...APPEL, id: 799, lead: 899, lead_nom: 'Client Neuf', groupe: 'en_retard' }
+      crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([...vieilles, neuve], groupee))
+      await revenir()
+      fireEvent.click(await screen.findByRole('button', { name: 'Afficher' }))
+      await waitFor(() => expect(document.querySelector('[data-ligne="799"]')?.contains(document.activeElement)).toBe(true))
+      expect(vus).toContain('799')
+      expect(screen.getByRole('button', { name: /^En retard/ })).toHaveAttribute('aria-expanded', 'true')
+    } finally { Element.prototype.scrollIntoView = dorigine }
+  })
+
+  it('un compte qui n’arrive pas ne dit rien et ne vide rien', async () => {
+    compter.mockRejectedValue(new Error('Network Error'))
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(CINQ, file))
+    monterDisposee()
+    await attendreListe()
+    await act(async () => {}) // l’écoute se pose après le dessin
+    await revenir()
+    expect(annonce()).toBeEmptyDOMElement()
+    expect(nomsDeLaFile()).toHaveLength(5)
+  })
+
+  it('un rappel promis s’annonce à son heure, sans recharger ni déplacer', async () => {
+    crmApi.getRelanceEtapesDues.mockImplementation(() => Promise.resolve(reponse(
+      [...CINQ.slice(0, 4), { ...CINQ[4], promis_le: new Date(Date.now() + 400).toISOString() }], file)))
+    monterDisposee()
+    await attendreListe()
+    await act(async () => {}) // l’écoute se pose après le dessin
+    expect(annonce()).toBeEmptyDOMElement()
+    await waitFor(() => expect(annonce()).toHaveTextContent('1 rappel promis est dû : Client Cinq'), { timeout: 2000 })
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
+  })
+})
+
+describe('L5S-187 le passage d’étape causé par un geste est dit', () => {
+  const bandeau = () => screen.queryByTestId('bandeau-geste')
+  const passer = async (lead_stage) => {
+    serveurVivant(CINQ.map((e) => ({ ...e, lead_stage: 'NEW' })))
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...CINQ[0], statut: 'fait', annulation: { possible: true }, lead_stage } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    await within(bandeau()).findByRole('button', { name: 'Annuler' })
+  }
+  it('la réponse porte une autre étape : les deux sont nommées', async () => {
+    await passer('CONTACTED')
+    expect(bandeau()).toHaveTextContent(`Ce geste a fait passer la fiche de « ${STAGE_LABELS.NEW} » à « ${STAGE_LABELS.CONTACTED} ».`)
+  })
+  it('« Client joint » sur un premier contact : le passage est dit aussi', async () => {
+    serveurVivant(CINQ.map((e) => ({ ...e, lead_stage: 'NEW' })))
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...CINQ[0], statut: 'fait', annulation: { possible: true }, lead_stage: 'CONTACTED' } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Il a répondu' }))
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: /^Client joint/ }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent(`« ${STAGE_LABELS.NEW} » à « ${STAGE_LABELS.CONTACTED} »`))
+    expect(crmApi.marquerRelanceEtapeFait.mock.calls[0][0]).toBe(700)
+  })
+  it('la même étape : aucune phrase', async () => {
+    await passer('NEW')
+    expect(bandeau()).not.toHaveTextContent('fait passer la fiche')
+  })
+})
+
+describe('L5S-158/159 — la fiche à côté de la file', () => {
+  const matchMediaDorigine = window.matchMedia
+  afterEach(() => { window.matchMedia = matchMediaDorigine })
+  const Adresse = () => {
+    const aller = useNavigate()
+    return <button type="button" data-testid="adresse" onClick={() => aller(-1)}>{useLocation().search}</button>
+  }
+  const adresse = () => screen.getByTestId('adresse').textContent
+  const monterAvecFiche = async (adresses = ['/crm/cockpit?vu=oui']) => {
+    mockMatchMedia((q) => q.includes('min-width'))
+    render(
+      <MemoryRouter initialEntries={adresses}>
+        <RelancesDuJourWidget habiller={({ carte, lignes, entiere, ouvrirMessage, relireLead }) => (
+          <DispositionSuivi file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage} onFicheModifiee={relireLead} />
+        )} />
+        <Adresse />
+      </MemoryRouter>,
+    )
+    await attendreListe()
+  }
+  const lien = (etape) => within(document.querySelector(`[data-ligne="${etape.id}"]`)).getByRole('link', { name: etape.lead_nom })
+  const colonne = () => document.querySelector('.cs-colonne')
+  const cadre = () => document.querySelector('.cs-file__cadre')
+
+  it.each([['la croix de la fiche', () => screen.getByRole('button', { name: 'Fermer la vraie fiche' })], ['Retour', () => screen.getByTestId('adresse')]])(
+    'L5S-158 le nom ouvre la fiche à droite ; %s rend la même ligne, la même place et les mêmes filtres', async (_nom, geste) => {
+      await monterAvecFiche()
+      fireEvent.click(filtreRadio('Messages (1)'))
+      cadre().scrollTop = 37
+      fireEvent.click(lien(MESSAGE))
+      expect(await screen.findByTestId('vraie-fiche')).toHaveAttribute('data-variant', 'page')
+      expect(adresse()).toBe(`?vu=oui&lead=${MESSAGE.lead}&file=suivi&etape=${MESSAGE.id}`)
+      expect(colonne()).toHaveAttribute('hidden')
+      cadre().scrollTop = 0
+      const lectures = crmApi.getRelanceEtapesDues.mock.calls.length
+      fireEvent.click(geste())
+      await waitFor(() => expect(screen.queryByTestId('vraie-fiche')).toBeNull())
+      expect(adresse()).toBe('?vu=oui')
+      expect(colonne()).not.toHaveAttribute('hidden')
+      expect(cadre().scrollTop).toBe(37)
+      expect(lien(MESSAGE)).toHaveFocus()
+      expect(document.querySelector('[data-marquee]').dataset.ligne).toBe(String(MESSAGE.id))
+      expect(filtreRadio('Messages (1)')).toHaveAttribute('aria-pressed', 'true')
+      expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(lectures)
+    })
+
+  it('L5S-158 un lien direct ouvre la fiche ; la fermer retire l’adresse sans quitter l’écran', async () => {
+    await monterAvecFiche([`/crm/cockpit?lead=${APPEL.lead}&file=suivi&etape=${APPEL.id}`])
+    fireEvent.click(await screen.findByRole('button', { name: 'Fermer la vraie fiche' }))
+    await waitFor(() => expect(adresse()).toBe(''))
+  })
+
+  it('L5S-158 une fiche illisible le dit, et se ferme', async () => {
+    crmApi.getLead.mockRejectedValueOnce({ response: { status: 404 } })
+    await monterAvecFiche()
+    fireEvent.click(lien(APPEL))
+    expect(await screen.findByText('Cette fiche n’existe plus.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la fiche' }))
+    await waitFor(() => expect(screen.queryByTestId('fiche-a-cote')).toBeNull())
+  })
+
+  it('L5S-159 un geste dans la fiche change SA ligne seule, sans relire la file', async () => {
+    await monterAvecFiche()
+    fireEvent.click(lien(APPEL))
+    const ecrire = await screen.findByRole('button', { name: 'Écrire dans la fiche' })
+    crmApi.getRelanceEtapesDues.mockClear()
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, libelle: 'Étape changée dans la fiche' }], null))
+    fireEvent.click(ecrire)
+    await waitFor(() => expect(document.querySelector(`[data-ligne="${APPEL.id}"] .cs-ligne__phrase`)).toHaveTextContent('Étape changée dans la fiche'))
+    expect(crmApi.getRelanceEtapesDues.mock.calls.map(([p]) => p)).toEqual([{ lead: APPEL.lead, scope: 'lead' }])
+    expect(lien(MESSAGE)).toBeInTheDocument()
+    // L'étape n'est plus à faire : la ligne part ; une lecture ratée, elle, ne vide rien.
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, statut: 'fait' }], null))
+    fireEvent.click(ecrire)
+    await waitFor(() => expect(document.querySelector(`[data-ligne="${APPEL.id}"]`)).toBeNull())
+    crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('panne'))
+    fireEvent.click(ecrire)
+    await act(async () => {})
+    expect(lien(MESSAGE)).toBeInTheDocument()
+  })
+})
+
+describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
+  const matchMediaDorigine = window.matchMedia
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => { window.matchMedia = matchMediaDorigine; window.localStorage.clear() })
+  const ouvrirAuClavier = async () => {
+    mockMatchMedia((q) => q.includes('min-width'))
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+  }
+  const touche = (key, options) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...options })
+  const marquee = () => document.querySelector('[data-marquee] .cs-ligne__nom').textContent
+  const phrase = (nom) => ligneDe(nom).querySelector('.cs-ligne__phrase')
+  const ecritures = () => [crmApi.marquerRelanceEtapeFait, crmApi.marquerRelanceEtapeSautee, crmApi.reporterRelanceEtape,
+    crmApi.arreterCadence, crmApi.annulerRelanceEtape].reduce((n, f) => n + f.mock.calls.length, 0)
+
+  it('L5S-179 flèches, J et K : la file entière se parcourt, sans sortir de ses bords', async () => {
+    await ouvrirAuClavier()
+    for (const [t, nom] of [['ArrowDown', 'Deux'], ['j', 'Trois'], ['ArrowDown', 'Quatre'], ['j', 'Cinq'], ['j', 'Cinq'],
+      ['k', 'Quatre'], ['ArrowUp', 'Trois'], ['k', 'Deux'], ['k', 'Un'], ['ArrowUp', 'Un']]) {
+      touche(t)
+      expect(marquee()).toBe(`Client ${nom}`)
+      expect(phrase(`Client ${nom}`)).toHaveFocus()
+    }
+  })
+
+  it('L5S-179 Entrée ouvre la ligne marquée, Échap la ferme et lui rend le clavier', async () => {
+    await ouvrirAuClavier()
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(phrase('Client Un')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(phrase('Client Un'), { key: 'Escape' })
+    expect(phrase('Client Un')).toHaveAttribute('aria-expanded', 'false')
+    expect(phrase('Client Un')).toHaveFocus()
+    // Le panneau d'un geste se ferme de même, sans rien envoyer.
+    const avant = ecritures()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))
+    fireEvent.keyDown(ligneDe('Client Un').querySelector('[data-dessous] button'), { key: 'Escape' })
+    expect(document.querySelector('[data-dessous]')).toBeNull()
+    expect(ecritures()).toBe(avant)
+  })
+
+  it('L5S-179 P passe la ligne pour cette session, sans rien écrire', async () => {
+    await ouvrirAuClavier()
+    const avant = ecritures()
+    touche('p')
+    await waitFor(() => expect(marquee()).toBe('Client Deux'))
+    expect(ecritures()).toBe(avant)
+  })
+
+  it('L5S-179 dans un champ, avec « g » ou sous une fenêtre, aucune lettre n’agit ; aucune touche seule n’écrit', async () => {
+    await ouvrirAuClavier()
+    const avant = ecritures()
+    const champ = document.body.appendChild(document.createElement('textarea'))
+    for (const key of ['j', 'k', 'p', 'ArrowDown', 'Enter', '?']) fireEvent.keyDown(champ, { key })
+    champ.remove()
+    touche('g'); touche('p')
+    expect(marquee()).toBe('Client Un')
+    expect(screen.queryByTestId('aide-clavier')).toBeNull()
+    for (const key of 'abcdefhiklmnoqrstuvwxyz0123456789'.split('').concat(['Delete', 'Backspace', ' '])) fireEvent.keyDown(document.body, { key })
+    expect(ecritures()).toBe(avant)
+    expect(nomsDeLaFile()).toHaveLength(5)
+    touche('?')
+    fireEvent.keyDown(await screen.findByTestId('aide-clavier'), { key: 'j' })
+    expect(marquee()).toBe('Client Un')
+  })
+
+  it('L5S-179 « ? » montre l’aide ; on y éteint les touches, et le choix est gardé', async () => {
+    await ouvrirAuClavier()
+    touche('?')
+    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces touches dans la file' }))
+    fireEvent.keyDown(screen.getByTestId('aide-clavier'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('aide-clavier')).toBeNull())
+    touche('j')
+    expect(marquee()).toBe('Client Un')
+    cleanup()
+    await ouvrirAuClavier()
+    touche('j')
+    expect(marquee()).toBe('Client Un')
+    fireEvent.click(screen.getByRole('button', { name: /^Clavier/ }))
+    expect(await screen.findByRole('checkbox', { name: 'Utiliser ces touches dans la file' })).not.toBeChecked()
+  })
+
+  it('L5S-180 un geste : une seule annonce, et « Annuler » s’atteint et se joue au clavier', async () => {
+    await ouvrirAuClavier()
+    const dites = new Set()
+    const veille = new MutationObserver(() => document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')
+      .forEach((z) => { if (/Client Un|Appel Un/.test(z.textContent)) dites.add(z.textContent) }))
+    veille.observe(document.body, { subtree: true, childList: true, characterData: true })
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Un'))
+    await act(async () => {})
+    veille.disconnect()
+    expect([...dites]).toEqual(['Client Un, Appel Un : Pas de réponse. Annuler est possible.'])
+    const annuler = within(screen.getByTestId('bandeau-geste')).getByRole('button', { name: 'Annuler' })
+    annuler.focus()
+    expect(annuler).toHaveFocus()
+    touche('z', { ctrlKey: true })
+    await waitFor(() => expect(nomsDeLaFile()).toContain('Client Un'))
+  })
+})

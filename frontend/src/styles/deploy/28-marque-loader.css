@@ -41,3 +41,12 @@
   transition-duration: var(--motion-base) !important;
 }
 
+/* DT-18 — la croix reste ronde au doigt (la règle « 44 px de haut » au toucher
+   l'étirait en ovale) ; sa zone d'appui, elle, fait 44 px. */
+[data-sonner-toast][data-styled='true'] [data-close-button] { min-width: 0; min-height: 0; width: 24px; height: 24px; }
+[data-sonner-toast][data-styled='true'] [data-close-button]::after { content: ''; position: absolute; inset: -10px; }
+/* Page ouverte par un client : rien ne passe par-dessus le titre ni les champs. */
+.page-publique { padding-bottom: 96px; }
+body:has(.page-publique) [data-sonner-toaster][data-y-position='top'] { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); }
+body:has(.page-publique) [data-sonner-toaster][data-y-position='top'] [data-sonner-toast] { top: auto; bottom: 0; --lift: -1; --lift-amount: calc(-1 * var(--gap)); }
+

@@ -4,6 +4,7 @@ Vue / consigne / impression uniquement — aucun envoi.
 """
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -11,6 +12,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client
+from apps.parametres.models_audit import SettingsAuditLog
 from apps.stock.models import Produit
 from apps.ventes.models import (
     Facture, LigneFacture, FollowupLevel, RelanceLog,
@@ -280,3 +282,118 @@ class TestSeedDefaultsNiveaux(TestCase):
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(
             FollowupLevel.objects.filter(company=self.company).count(), 1)
+
+
+class TestJournalNiveauxRelance(TestCase):
+    """TP-06 — chaque changement d'un niveau de relance laisse sa trace au
+    journal des réglages : qui, quand, avant, après, un champ par ligne."""
+
+    URL = '/api/django/facturation/niveaux-relance/'
+
+    def setUp(self):
+        self.company = make_company(slug='tp06-co', nom='TP06 Co')
+        self.admin = User.objects.create_user(
+            username='tp06_admin', password='x', role_legacy='admin',
+            company=self.company)
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.admin)}')
+
+    def _niveau(self):
+        return FollowupLevel.objects.create(
+            company=self.company, ordre=1, nom='Relance', delai_jours=7,
+            message='Bonjour')
+
+    def _traces(self):
+        return list(SettingsAuditLog.objects.filter(
+            company=self.company, section='relances').order_by('id'))
+
+    def test_modifier_un_delai_dit_qui_quand_avant_apres(self):
+        niveau = self._niveau()
+        r = self.api.patch(f'{self.URL}{niveau.pk}/', {
+            'delai_jours': 10, 'nom': 'Relance'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        trace, = self._traces()
+        self.assertEqual(trace.user_id, self.admin.pk)
+        self.assertIsNotNone(trace.timestamp)
+        self.assertEqual((trace.old_value, trace.new_value), ('7', '10'))
+        self.assertEqual(
+            trace.field_label, 'Niveau « Relance » : délai en jours')
+
+    def test_une_ligne_par_champ_change_et_le_canal_en_clair(self):
+        niveau = self._niveau()
+        r = self.api.patch(f'{self.URL}{niveau.pk}/', {
+            'canal': 'appel', 'frais_fixes': '50.00', 'message': 'Bonjour'},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(
+            {(t.old_value, t.new_value) for t in self._traces()},
+            {('Email', 'Appel (tâche téléphonique)'), ('0.00', '50.00')})
+
+    def test_rien_ne_change_rien_au_journal(self):
+        niveau = self._niveau()
+        r = self.api.patch(f'{self.URL}{niveau.pk}/', {
+            'nom': 'Relance', 'delai_jours': 7, 'frais_fixes': '0'},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._traces(), [])
+
+    def test_creation_et_suppression(self):
+        r = self.api.post(self.URL, {
+            'nom': 'Ferme', 'delai_jours': 30, 'ordre': 3}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        crees = {t.field_label: (t.old_value, t.new_value)
+                 for t in self._traces()}
+        self.assertEqual(crees['Niveau « Ferme » : nom'], ('', 'Ferme'))
+        self.assertEqual(crees['Niveau « Ferme » : délai en jours'], ('', '30'))
+        SettingsAuditLog.objects.all().delete()
+        r = self.api.delete(f'{self.URL}{r.data["id"]}/')
+        self.assertEqual(r.status_code, 204)
+        retires = {t.field_label: (t.old_value, t.new_value)
+                   for t in self._traces()}
+        self.assertEqual(retires['Niveau « Ferme » : nom'], ('Ferme', ''))
+        self.assertEqual(
+            retires['Niveau « Ferme » : délai en jours'], ('30', ''))
+        self.assertEqual({t.user_id for t in self._traces()}, {self.admin.pk})
+
+    def test_niveaux_par_defaut_traces_au_nom_de_qui_clique(self):
+        r = self.api.post(f'{self.URL}seed-defaults/')
+        self.assertEqual(r.status_code, 201, r.data)
+        noms = [t for t in self._traces() if t.field_label.endswith(': nom')]
+        self.assertEqual([t.new_value for t in noms],
+                         ['Rappel courtois', 'Relance', 'Relance ferme'])
+        self.assertEqual({t.user_id for t in self._traces()}, {self.admin.pk})
+        avant = len(self._traces())
+        self.assertEqual(
+            self.api.post(f'{self.URL}seed-defaults/').status_code, 409)
+        self.assertEqual(len(self._traces()), avant)
+
+    def test_niveaux_poses_tout_seuls_sont_traces_sans_auteur(self):
+        self.assertEqual(self.api.get(self.URL).status_code, 200)
+        self.assertEqual({t.user_id for t in self._traces()}, {None})
+
+    def test_trace_impossible_rien_n_est_ecrit(self):
+        niveau = self._niveau()
+        self.api.raise_request_exception = False
+        with mock.patch.object(SettingsAuditLog, 'log_change',
+                               side_effect=RuntimeError('journal')):
+            r1 = self.api.patch(f'{self.URL}{niveau.pk}/',
+                                {'delai_jours': 10}, format='json')
+            r2 = self.api.delete(f'{self.URL}{niveau.pk}/')
+            r3 = self.api.post(self.URL, {
+                'nom': 'X', 'delai_jours': 3}, format='json')
+        self.assertEqual(
+            [r1.status_code, r2.status_code, r3.status_code], [500] * 3)
+        niveau.refresh_from_db()
+        self.assertEqual(niveau.delai_jours, 7)
+        self.assertEqual(
+            FollowupLevel.objects.filter(company=self.company).count(), 1)
+
+    def test_societe_voisine_introuvable_et_sans_trace(self):
+        autre = FollowupLevel.objects.create(
+            company=make_company(slug='tp06-b', nom='B'), nom='B')
+        r = self.api.patch(f'{self.URL}{autre.pk}/', {'delai_jours': 1},
+                           format='json')
+        self.assertEqual(r.status_code, 404)
+        self.assertFalse(SettingsAuditLog.objects.filter(
+            section='relances').exists())

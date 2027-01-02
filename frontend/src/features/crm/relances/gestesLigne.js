@@ -3,7 +3,7 @@
 import { SEUIL_RETARD_FORT } from '../signes/PastilleRetard'
 import { estTache, typeEtape } from './parcours'
 
-const ORDRE_MENU = ['passer', 'noter', 'confier', null, 'classer', 'arreter']
+const ORDRE_MENU = ['passer', 'sauter', 'noter', 'confier', null, 'classer', 'arreter']
 
 export function gestesDeLigne(etape, disponible = () => true, type = typeEtape(etape)) {
   let base
@@ -24,5 +24,8 @@ export function gestesDeLigne(etape, disponible = () => true, type = typeEtape(e
   // Un séparateur ne reste qu'entre deux groupes non vides.
   const propre = suite.filter((code, i) => code !== null || (i > 0 && i < suite.length - 1))
   const menu = remplaces.length ? [...remplaces, ...(propre.length ? [null] : []), ...propre] : propre
-  return { ligne, menu, remplaces }
+  // Ouverte, la ligne ne montre plus ses colonnes : « Classer » et « Confier », absents du panneau, restent
+  // dans le menu.
+  const menuOuvert = [...menu, ...['confier', 'classer'].filter((code) => ligne.includes(code))]
+  return { ligne, menu, menuOuvert, remplaces }
 }

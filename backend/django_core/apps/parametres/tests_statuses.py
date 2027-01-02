@@ -83,6 +83,34 @@ class StatutConfigTest(TestCase):
         # Le libellé par défaut reste exposé (pour un bouton « réinitialiser »).
         self.assertEqual(rows['signe']['libelle_defaut'], 'Signé')
 
+    def test_portee_les_dossiers_gardent_leur_statut(self):
+        """La phrase de portée des Statuts : renommer, ranger ou masquer change
+        la liste affichée, jamais le statut des dossiers déjà ouverts."""
+        from apps.crm.models import Client
+        client = Client.objects.create(company=self.company, nom='Statuts')
+        chantier = Installation.objects.create(
+            company=self.company, reference='CHT-PORTEE', client=client,
+            statut=Installation.Statut.SIGNE)
+        ticket = Ticket.objects.create(
+            company=self.company, reference='SAV-PORTEE', client=client,
+            description='Panne', statut=Ticket.Statut.NOUVEAU)
+        for domaine, dossier in (('chantier', chantier), ('sav', ticket)):
+            with self.subTest(domaine=domaine):
+                cle = dossier.statut
+                r = self.api.put(BASE + 'bulk/', {
+                    'domaine': domaine, 'statuts': [
+                        {'cle': cle, 'libelle': 'Nom neuf', 'ordre': 5,
+                         'actif': False}]}, format='json')
+                self.assertEqual(r.status_code, 200, r.data)
+                ligne = next(row for row in self.api.get(
+                    BASE + 'effective/',
+                    {'domaine': domaine}).data['results']
+                    if row['cle'] == cle)
+                self.assertEqual((ligne['libelle'], ligne['actif']),
+                                 ('Nom neuf', False))
+                dossier.refresh_from_db()
+                self.assertEqual(dossier.statut, cle)
+
     # ── company FORCÉE côté serveur (jamais lue du corps) ────────────────
     def test_company_forced_on_create(self):
         other = _company(slug='stat-evil', nom='Evil')

@@ -5,6 +5,21 @@ import { autreAnnee } from './datesSuivi'
 import { CANAL_LABELS } from './libellesSuivi'
 import { typeEtape, estTache } from './parcours'
 
+/** L5S-148 — le geste est parti, la réponse n'est pas revenue (délai de 20 s d'`api/axios.js`, passerelle
+ *  coupée) : il est PEUT-ÊTRE enregistré. Une connexion refusée ou une erreur 500 ne l'est pas. */
+export function reponsePerdue(err) {
+  return err?.code === 'ECONNABORTED' || [502, 504].includes(err?.response?.status)
+}
+
+/** Un envoi raté que le serveur n'a pas expliqué. « Rien n'a été modifié » ne se dit que s'il a REFUSÉ (4xx) :
+ *  sans réponse, ou en erreur 5xx, l'écriture a pu se faire (une note écrite était dite perdue). */
+export function phraseSansRefus(err) {
+  const statut = err?.response?.status
+  return statut >= 400 && statut < 500
+    ? 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+    : 'Peut-être enregistré : le serveur n’a pas confirmé. Relisez la fiche avant de recommencer.'
+}
+
 /** SUIVI-BLOCAGE — le message d'un refus qui n'est PAS une erreur de champ :
  *  le rôle (403), une touche déjà traitée, un serveur ou un réseau en panne.
  *  Toujours en clair, sous les réponses — jamais un toast générique. */
@@ -13,6 +28,7 @@ export function messageRefus(err) {
   if (statut === 403) {
     return 'Votre rôle ne permet pas de traiter les relances (responsable ou administrateur requis).'
   }
+  if (reponsePerdue(err)) return 'Peut-être enregistré : le serveur n’a pas répondu. Relisez l’étape avant de recommencer.'
   const detail = err?.response?.data?.detail
   if ((statut === 400 || statut === 409) && typeof detail === 'string' && detail) return detail
   if (statut >= 500) return 'Le serveur n’a pas pu enregistrer la réponse — réessayez dans un instant.'
@@ -29,10 +45,21 @@ export function messageProchaineTouche(prochaine) {
   if (!prochaine?.due_at) return null
   const t = new Date(prochaine.due_at).getTime()
   if (Number.isNaN(t)) return null
+  const jourServi = todayLocalIso(new Date(t))
   const quand = new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-    timeZone: fuseauMaroc(t),
+    timeZone: fuseauMaroc(t), ...(autreAnnee(jourServi) && { year: 'numeric' }),
   }).format(t)
+  // Une échéance d'un jour passé n'est jamais « programmée » : elle est en retard (même règle que le
+  // serveur : la veille au plus tard). Le retard en jours ouvrés est celui de la fiche, s'il est servi
+  // (`jours_ouvres_retard`) ; sinon des jours du CALENDRIER, dits « il y a » : il ne se calcule pas ici.
+  const ouvres = prochaine.jours_ouvres_retard
+  const jours = joursEntre(jourServi, todayLocalIso())
+  if (ouvres > 0 || (ouvres === undefined && jours > 0)) {
+    const nom = (prochaine.cle && prochaine.libelle) || (CANAL_LABELS[prochaine.canal] ?? prochaine.canal)
+    const age = ouvres > 0 ? `${ouvres} ${ouvres > 1 ? 'jours ouvrés' : 'jour ouvré'} de retard` : `il y a ${jours} ${jours > 1 ? 'jours' : 'jour'}`
+    return `Étape suivante déjà en retard${nom ? ` : « ${nom} »` : ''}, prévue le ${quand} (${age}).`
+  }
   // SUIVI-BLOCAGE (30/09/2026) — une ÉTAPE posée par le moteur (« Préparer et
   // envoyer le devis », « Planifier la visite »…) porte le canal « appel »
   // par défaut sans être un appel : annoncer « Prochain appel programmé »
@@ -45,6 +72,7 @@ export function messageProchaineTouche(prochaine) {
         ? ' Vous pouvez la traiter dès maintenant.' : '')
   }
   const canal = CANAL_LABELS[prochaine.canal] ?? prochaine.canal
+  if (t <= Date.now()) return `Étape suivante${canal ? ` : « ${canal} »` : ''}, à faire dès maintenant.`
   return canal
     ? `Prochain${canal === 'Appel' ? ' appel' : ` ${canal.toLowerCase()}`} programmé le ${quand}.`
     : `Prochaine étape programmée le ${quand}.`

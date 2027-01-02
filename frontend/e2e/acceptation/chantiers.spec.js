@@ -765,7 +765,7 @@ etape('P99.9', ['ACHT99'], async ({ page, suivi, testInfo }) => {
       const pub = suivi.surveiller(await prive.newPage())
       suivi.attendre(/\/public\/installations\/intervention\//, 404)
       await pub.goto(lien.path)
-      await expect(pub.getByText(/introuvable ou a expiré/)).toBeVisible({ timeout: 30_000 })
+      await expect(pub.getByText(/trop ancien ou incomplet/)).toBeVisible({ timeout: 30_000 })
     } finally { await prive.close() }
   })
 })

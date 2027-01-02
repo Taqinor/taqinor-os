@@ -67,8 +67,34 @@ describe('RelancesSuiviPage — CAD50 (« Annuler »/« Arrêter » hors fiche)'
     await screen.findAllByTestId('relance-etape-row')
 
     const bouton = screen.getByRole('button', { name: 'Annuler' })
+    // L5S-280 — « Annuler » est DANS la ligne de l'étape traitée : aucune rangée à part dessous.
+    const ligne = screen.getAllByTestId('relance-etape-row').find((l) => l.dataset.ligne === '901')
+    expect(ligne.querySelector('.cs-ligne__rang')).toContainElement(bouton)
+    expect(ligne).toHaveAttribute('data-traitee', 'oui')
+    expect(document.querySelector('li.cs-ligne-suite')).toBeNull()
     fireEvent.click(bouton)
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(901))
+  })
+
+  it('N8 : le serveur refuse l’annulation : aucun « Annuler », son motif à la place, comme dans le cockpit', async () => {
+    const ilYA2H = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+    const motif = 'Seule la personne qui a traité cette étape, ou son responsable, peut l’annuler.'
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: {
+        results: [{
+          ...ETAPE_MODELE, id: 903, statut: 'fait', traite_le: ilYA2H, due_date: casaISO(new Date()),
+          annulation: { possible: false, motif, jusqu_a: null },
+        }],
+        resume: { a_faire: 0, en_retard: 0, fait: 1, sautee: 0, annulee: 0 },
+      },
+    })
+    mount()
+    await screen.findAllByTestId('relance-etape-row')
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
+    // F1 — la phrase passe SOUS le rang du nom : dedans, elle prenait la place du nom et de l'heure.
+    const ligne = screen.getByText(motif).closest('[data-ligne]')
+    expect(ligne).toHaveAttribute('data-ligne', '903')
+    expect(ligne.querySelector('.cs-ligne__rang')).not.toHaveTextContent(motif)
   })
 
   it('une touche « fait » traitée il y a plus de 24h ne porte PAS « Annuler »', async () => {

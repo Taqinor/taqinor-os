@@ -42,6 +42,7 @@ import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusion
 import RelancesEquipePanel from './RelancesEquipePanel'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 import api from '../../api/axios'
+import { oublier } from '../../features/onboarding/priseEnMain/viser'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import { jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
 
@@ -55,7 +56,7 @@ beforeEach(() => {
       ? { fiche: null } : exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde'),
   }))
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
+afterEach(() => { oublier(); cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
 
 // Bornes Casablanca — recalculées ICI indépendamment de l'écran (jamais un
 // import de son détail interne) pour que le test reste une vraie preuve, pas
@@ -224,7 +225,7 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(DEJA_TRAITEE)
     expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      780, { rappel_le: demain(), rappel_heure: '09:00' })
+      780, { rappel_le: demain() })
     expect(screen.getByLabelText('Reporter au')).toHaveValue(demain())
     expect(toastError).not.toHaveBeenCalled()
     expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(1)
@@ -241,13 +242,14 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
     expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(1)
   })
 
-  it('« Reporter » : un échec RÉSEAU garde son toast (F2) ET la phrase claire sous le geste', async () => {
+  it('« Reporter » : un échec RÉSEAU se dit sur sa ligne (L5S-148) ET garde la phrase claire sous le geste', async () => {
     crmApi.reporterRelanceEtape.mockRejectedValueOnce(new Error('Network Error'))
     await monterEtOuvrir(/Reporter/)
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demain() } })
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Pas de connexion au serveur')
-    expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.')
+    expect(screen.getByTestId('echec-ligne')).toHaveTextContent(/^Non enregistré/)
+    expect(toastError).not.toHaveBeenCalled()
   })
 
   // SUIVI-RELOAD (02/11/2026) — ces deux succès relisaient toute la PÉRIODE
@@ -311,6 +313,26 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     return screen.getByRole('checkbox', { name })
   }
 
+  it('onglet du jour : une ancienne faite aujourd’hui reste avec « Annuler » ; « Faites » montre autant de lignes qu’elle en annonce', async () => {
+    const auj = casaISO(new Date())
+    const ancienne = { ...ETAPES[0], id: 901, lead_nom: 'Faite ce jour', due_date: decalerJours(auj, -5), traite_le: new Date().toISOString() }
+    const hier = { ...ETAPES[0], id: 902, lead_nom: 'Faite avant', due_date: decalerJours(auj, -5), traite_le: new Date(Date.now() - 4 * 864e5).toISOString() }
+    const ouverte = { ...ETAPES[1], id: 903, lead_nom: 'Encore à faire', due_date: auj }
+    // Le serveur compte toute la fenêtre de 62 jours : 2 faites, dont une seule est du jour.
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: {
+      ...DONNEES, results: [ancienne, hier, ouverte], resume: { a_faire: 1, en_retard: 0, fait: 2, sautee: 0, annulee: 0 } } })
+    monterAvecUrl()
+    await waitFor(() => expect(lignesVisibles()).toHaveLength(2))
+    expect(screen.queryByText('Faite avant')).not.toBeInTheDocument()
+    caseStatut('Faites')
+    expect(screen.getByText(/Faites\s*:\s*1$/)).toBeInTheDocument()
+    fireEvent.click(caseStatut('Faites'))
+    await waitFor(() => expect(lignesVisibles()).toHaveLength(1))
+    expect(screen.queryByText('Aucune étape sur cette période.')).not.toBeInTheDocument()
+    const ligne = screen.getByText('Faite ce jour').closest('[data-testid="relance-etape-row"]')
+    expect(within(ligne).getByRole('button', { name: /^Annuler/ })).toBeInTheDocument()
+  })
+
   it('cocher « Faites » ne garde que les touches faites et écrit ?statut=fait ; les compteurs restent ceux du serveur', async () => {
     monterAvecUrl()
     activerOnglet('7 derniers jours')
@@ -358,7 +380,7 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
   it('la tête de file : le compte des lignes avec les pastilles, puis les périodes avec « Afficher »', async () => {
     monterAvecUrl()
     activerOnglet('7 derniers jours')
-    await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^1 relance à faire · 1 faite$/))
+    await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^2 relances$/))
     const tete = document.querySelector('.cs-suivi-tete')
     const barre = document.querySelector('.cs-suivi-barre')
     expect(tete).toContainElement(await screen.findByRole('group', { name: 'Filtrer par type' }))
@@ -399,28 +421,21 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     await waitFor(() => expect(lignesVisibles()).toHaveLength(0))
   })
 
-  it('la vue d\'équipe est absente au rôle normal (qui a la pièce Contrôle), présente aux responsables et lue sur le contrat controle_suivi', async () => {
-    isAdminOrResponsableMock.mockReturnValue(false)
-    mount()
-    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalled())
-    expect(screen.queryByTestId('relances-equipe-panel')).not.toBeInTheDocument()
-    // Le rôle normal a la pièce Contrôle : la route est lue UNE fois, par elle seule.
-    await waitFor(() => expect(screen.getByTestId('suivi-controle-suivi')).toBeInTheDocument())
-    expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
-    expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 })
-    cleanup()
-    crmApi.getControleSuivi.mockClear()
-
-    isAdminOrResponsableMock.mockReturnValue(true)
-    mount()
-    await waitFor(() => expect(screen.getByTestId('relances-equipe-panel')).toBeInTheDocument())
-    // Par défaut « Toute l'équipe » : 14 jours, aucun `owner` (comme la file).
-    await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 }))
-    // Société vide (`exemple_vide`) : le bloc le dit, sans inventer un chiffre.
-    await waitFor(() => expect(screen.getByTestId('equipe-vide')).toBeInTheDocument())
-    // Pas de seconde lecture pour le responsable : sa vue d'équipe lit déjà la route.
-    expect(screen.queryByTestId('suivi-controle-suivi')).not.toBeInTheDocument()
-    expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
+  it('L5S-286 tous ont la pièce Contrôle ; la pièce Équipe aux responsables seuls, sur la même lecture', async () => {
+    crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi'))
+    const equipe = () => screen.queryByRole('button', { name: /^Équipe \d+ personne/ })
+    for (const responsable of [false, true]) {
+      crmApi.getControleSuivi.mockClear()
+      isAdminOrResponsableMock.mockReturnValue(responsable)
+      mount()
+      await screen.findByTestId('controle-chiffre-retard')
+      expect(screen.getByTestId('suivi-controle-suivi')).toBeInTheDocument()
+      expect(Boolean(equipe())).toBe(responsable)
+      expect(screen.queryByTestId('relances-equipe-panel')).not.toBeInTheDocument()
+      expect(crmApi.getControleSuivi.mock.calls).toEqual([[{ jours: 14 }]])
+      cleanup()
+    }
+    crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi', 'exemple_vide'))
   })
 })
 
@@ -457,6 +472,15 @@ describe('RelancesEquipePanel (SUIVI-ÉQUIPE)', () => {
     await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 7 }))
     rerender(<RelancesEquipePanel owner="7" />)
     await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 7, owner: '7' }))
+  })
+
+  it('D3 « À temps » sous 20 cas : ni pourcentage du jour, ni celui de la période d’avant', async () => {
+    crmApi.getControleSuivi.mockResolvedValue({ data: { ...DONNEES_EQUIPE, verdict: { ...DONNEES_EQUIPE.verdict, du: 19, a_temps: 15, a_temps_pct: 78.9 } } })
+    render(<RelancesEquipePanel owner="" />)
+    const tuile = await screen.findByTestId('equipe-tuile-a-temps')
+    expect(tuile).toHaveTextContent('15 sur 19')
+    expect(tuile).not.toHaveTextContent('%')
+    expect(tuile).not.toHaveTextContent('période précédente')
   })
 
   it('les quatre tuiles et les barres rendent les chiffres SERVIS, tels quels, dans l\'ordre servi', async () => {
@@ -1073,11 +1097,11 @@ const TOUTES = [APPEL_J, MESSAGE_J, TACHE_J, FAITE, FUTURE]
 
 const rangee = (etape) => ouvrirLigne(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
   .find((r) => r.textContent.includes(etape.lead_nom)))
-// « Arrêter » est rangé sous « ⋯ » ; une étape close garde ses contrôles sous la ligne.
+// « Arrêter » est rangé sous « ⋯ » ; une étape close garde ses contrôles DANS sa ligne (L5S-280).
 const controles = (etape) => {
   const li = rangee(etape)
   const plus = li.querySelector('.cs-plus__bouton')
-  if (!plus) return li.nextElementSibling
+  if (!plus) return li.querySelector('.cs-ligne__rang > [data-testid="cad50-controls"]')
   if (plus.getAttribute('aria-expanded') === 'false') fireEvent.click(plus)
   return li.querySelector('.cs-plus__menu')
 }
@@ -1193,9 +1217,9 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     const date = decalerJours(AUJOURDHUI, 2)
     cliquer(etape, 'Reporter')
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: date } })
-    choisir('Confirmer')
+    choisir('Reporter à cette date')
     await waitFor(() => expect(crmApi.reporterRelanceEtape)
-      .toHaveBeenCalledWith(etape.id, { rappel_le: date, rappel_heure: '09:00' }))
+      .toHaveBeenCalledWith(etape.id, { rappel_le: date, rappel_heure: '11:00' }))
   })
 
   it.each([
@@ -1213,6 +1237,48 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledWith(etape.id))
     expect(ouvrir).toHaveBeenCalledWith(APERCU_SUIVI.wa_url, '_blank', 'noopener')
     ouvrir.mockRestore()
+  })
+
+  // E1, N7 — les jours viennent de la racine de la réponse ; la date dite est celle que le serveur rend.
+  const reporterDemain = async (reponse) => {
+    const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    const plage = { debut: '00:00', fin: '23:59', pause: null }
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [ligneE1], jours_ouvres: [{ date, appel: plage, message: plage }] } })
+    crmApi.reporterRelanceEtape.mockImplementationOnce(reponse)
+    mount()
+    await ouvrirLaFile()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reporter' })[0])
+    const p = within(await screen.findByTestId('panneau-reporter'))
+    fireEvent.click(within(p.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0])
+    await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalled())
+  }
+  const ligneE1 = { ...ETAPES[0], id: 951, statut: 'a_faire', due_date: casaISO(new Date()), overdue: false }
+
+  it('L5S-185 une veille de plus d’un mois : « Dernier geste » dit que le suivi est arrêté et un réveil daté', async () => {
+    const plage = { debut: '00:00', fin: '23:59', pause: null }
+    const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [ligneE1], jours_ouvres: [{ date, appel: plage, message: plage }] } })
+    crmApi.reporterRelanceEtape.mockResolvedValueOnce({ data: { ...ligneE1, cadence: 'reveil', due_date: '2099-01-05', due_at: '2099-01-05T09:00:00Z' } })
+    mount()
+    await ouvrirLaFile()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reporter' })[0])
+    const p = within(await screen.findByTestId('panneau-reporter'))
+    fireEvent.click(p.getByRole('button', { name: /Mettre en veille/ }))
+    fireEvent.click(within(p.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0])
+    expect(await screen.findByTestId('bandeau-geste')).toHaveTextContent('le suivi est arrêté et un réveil est daté')
+  })
+
+  it('E1 « Reporter » : « Dernier geste » dit la date rendue par le serveur, pas celle qui a été choisie', async () => {
+    await reporterDemain(() => Promise.resolve({ data: { ...ligneE1, due_date: '2099-01-05', due_at: '2099-01-05T09:00:00Z' } }))
+    expect(await screen.findByTestId('bandeau-geste')).toHaveTextContent(/lundi 5/)
+  })
+
+  const dit = 'Le dimanche est fermé : choisissez un jour travaillé.'
+  it.each([[{ due_at: dit }], [{ rappel_le: dit, due_at: dit }]])('E1 un report refusé (409, %o) se lit une fois sous le champ, le panneau reste ouvert', async (erreurs) => {
+    await reporterDemain(() => Promise.reject({ response: { status: 409, data: { erreurs } } }))
+    expect(await screen.findByTestId('refus-report')).toHaveTextContent(`« Reporter au » : ${dit}`)
+    expect(screen.getByTestId('refus-report').textContent.split(dit)).toHaveLength(2)
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
   })
 
   it('« Annuler » sur une étape faite aujourd\'hui', async () => {
@@ -1245,7 +1311,7 @@ describe('la ligne dans le suivi — la pièce Contrôle se relit après un gest
     ['« Reporter »', () => {
       cliquer(APPEL_J, 'Reporter')
       fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
-      choisir('Confirmer')
+      choisir('Reporter à cette date')
     }],
     ['« Annuler »', () => {
       fireEvent.click(within(controles(FAITE)).getByRole('button', { name: 'Annuler' }))
@@ -1442,6 +1508,7 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     await ouvrirLaSemaineLeQuatorze()
     await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /^Reporter/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Date précise/ }))
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2026-01-20' } })
     const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
     let servir
@@ -1603,7 +1670,7 @@ describe('RelancesSuiviPage — L5S-228 (date du jour, une seule mention de reta
     expect(jours.map((h) => h.textContent)).toEqual(['jeudi 26 novembre 2026', 'jeudi 24 décembre'])
     expect(jours[0]).not.toHaveClass('capitalize')
     for (const row of screen.getAllByTestId('relance-etape-row')) {
-      expect(within(row).getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
+      expect(within(row).getAllByText(/En retard/).map((n) => n.textContent)).toEqual([expect.stringMatching(/^En retard, prévue jeudi (26 novembre|24)( décembre)?$/)])
       expect(row).not.toHaveTextContent('maintenant')
     }
   })
@@ -1629,16 +1696,18 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
   const entete = () => document.querySelector('.cs-suivi-tete h2')
   const tout = () => Number(within(screen.getByRole('group', { name: 'Filtrer par type' }))
     .getByRole('button', { name: /^Tout/ }).textContent.replace(/\D/g, ''))
-  const somme = () => (entete().textContent.match(/\d+/g) ?? []).reduce((s, n) => s + Number(n), 0)
 
   async function monterAvec(results, resume) {
     crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results, resume } })
     mount()
     activerOnglet('7 derniers jours')
-    await waitFor(() => expect(entete()).toHaveTextContent('à faire'))
+    await waitFor(() => expect(entete()).toHaveTextContent(/^\d+ relances?$/))
+    // L'onglet relit la file : le titre du précédent reste un instant à l'écran.
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi.mock.calls.length).toBeGreaterThan(1))
+    await act(async () => {})
   }
 
-  it('nomme chaque statut affiché, et la somme est le compte de la pastille « Tout »', async () => {
+  it('un seul nombre, celui de la pastille « Tout » ; « moteur » n’est écrit nulle part, le détail est sous « Afficher »', async () => {
     await monterAvec([
       ligne(1), ligne(2),
       ligne(3, { statut: 'fait' }),
@@ -1648,18 +1717,20 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
       ligne(7, { statut: 'annulee', note: null }),
       ligne(8, { exemple: true }),
     ], { a_faire: 3, en_retard: 0, fait: 1, sautee: 2, annulee: 2 })
-    expect(entete()).toHaveTextContent(/^2 relances à faire · 2 faites · 2 sautées · 1 annulée \(moteur\)$/)
+    expect(entete()).toHaveTextContent(/^7 relances$/)
     expect(tout()).toBe(7)
-    expect(somme()).toBe(tout())
+    fireEvent.click(screen.getByRole('button', { name: /^Afficher/ }))
+    expect(screen.getByRole('group', { name: 'Filtrer par statut' })).toHaveTextContent('Annulées automatiquement : 2')
+    expect(document.body).not.toHaveTextContent(/moteur/i)
   })
 
-  it('tout est à faire : un seul morceau', async () => {
+  it('tout est à faire : le même compte', async () => {
     await monterAvec([ligne(1), ligne(2)], { a_faire: 2, en_retard: 0, fait: 0, sautee: 0, annulee: 0 })
-    expect(entete()).toHaveTextContent(/^2 relances à faire$/)
-    expect(somme()).toBe(tout())
+    expect(entete()).toHaveTextContent(/^2 relances$/)
+    expect(tout()).toBe(2)
   })
 
-  it('au téléphone : l’en-tête dit le compte, la date du jour servi et les faites', async () => {
+  it('au téléphone : l’en-tête dit le compte et la date du jour servi', async () => {
     const dorigine = window.matchMedia
     window.matchMedia = (query) => ({
       matches: query === '(max-width: 767px)', media: query,
@@ -1669,7 +1740,7 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
       await monterAvec([ligne(1), ligne(2), ligne(3, { statut: 'fait' })],
         { a_faire: 2, en_retard: 0, fait: 1, sautee: 0, annulee: 0 })
       const titre = document.querySelector('.cs-suivi-titre')
-      expect(titre).toHaveTextContent('2 relances à faire · 1 faite')
+      expect(titre).toHaveTextContent('3 relances')
       expect(titre).toHaveTextContent(jourTitre(casaISO(new Date())))
     } finally { window.matchMedia = dorigine }
   })

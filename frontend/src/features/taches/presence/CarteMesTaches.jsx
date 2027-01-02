@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Star } from 'lucide-react'
-import { annulerGeste, lireAujourdhui, rouvrirTache, terminerTache } from '../../../api/tachesApi'
+import { annulerGeste, lireAujourdhui, rouvrirTache } from '../../../api/tachesApi'
+import { cocherTache } from '../horsligne/captureQueue'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { ROUTE } from '../../../lib/search/entityRoutes'
 import { proposerAnnuler } from '../lib/gestes'
@@ -89,7 +90,7 @@ function CarteActive() {
 
   useEffect(() => {
     let vivant = true
-    lireAujourdhui()
+    lireAujourdhui(undefined, { suppressErrorToast: true })
       .then(({ data }) => { if (vivant) setDonnees(data) })
       .catch(() => { /* jamais de carte vidée ni de faux chiffre : sans lecture, la carte reste absente */ })
     return () => { vivant = false }
@@ -103,7 +104,7 @@ function CarteActive() {
   const reconcilier = async (progression) => {
     if (progression && typeof progression.faites === 'number') { setDonnees((d) => (d ? { ...d, progression } : d)); return true }
     try {
-      const { data } = await lireAujourdhui()
+      const { data } = await lireAujourdhui(undefined, { suppressErrorToast: true })
       setDonnees(data)
       setEtats(new Map())
       return true
@@ -113,8 +114,9 @@ function CarteActive() {
   }
 
   const terminer = async (tache, suivant) => {
-    const { data } = suivant ? await terminerTache(tache.id) : await rouvrirTache(tache.id)
+    const { data } = suivant ? await cocherTache(tache) : await rouvrirTache(tache.id)
     poserEtat(tache.id, suivant)
+    if (data?.enFile) return
     await reconcilier(data?.progression)
     if (!suivant) return
     proposerAnnuler({

@@ -7,9 +7,10 @@ import DocumentsDuChantier from './DocumentsDuChantier'
 import HistoriqueChantier from './HistoriqueChantier'
 import { grouperSorties, phraseDuChangement, phraseDuTitre } from './phrases'
 
-const lectures = vi.hoisted(() => ({ getSuiviClient: vi.fn(), getDocumentsVente: vi.fn(), getAttachments: vi.fn() }))
+const lectures = vi.hoisted(() => ({ getSuiviClient: vi.fn(), getDocumentsVente: vi.fn(), getPieces: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: { getSuiviClient: lectures.getSuiviClient, getDocumentsVente: lectures.getDocumentsVente } }))
-vi.mock('../../../api/recordsApi', () => ({ default: { getAttachments: lectures.getAttachments } }))
+vi.mock('../../../api/gedApi', () => ({ default: { getPieces: lectures.getPieces } }))
+vi.mock('../../../features/ged/droits', () => ({ useDroitGed: () => false, usePeutEnvoyerUnLien: () => false }))
 
 const VENTE = exempleContrat('installations', 'chantier_documents_vente')
 const ligne = (id, extra) => ({ id, created_at: '2026-12-01T10:00:00+00:00', user_nom: 'Salma', ...extra })
@@ -67,25 +68,25 @@ describe('grouperSorties', () => {
 })
 
 describe('DocumentsDuChantier', () => {
-  it('liste ce que la pastille compte : documents de la vente, comptes rendus et pièces jointes, sans les images', async () => {
+  it('liste ce que la pastille compte : documents de la vente, comptes rendus, puis les pièces du chantier (DT-38)', async () => {
     lectures.getSuiviClient.mockResolvedValue({ data: { ...exempleContrat('installations', 'chantier_suivi_client'),
       documents: [exempleContrat('installations', 'chantier_suivi_client', 'exemple_document')] } })
     lectures.getDocumentsVente.mockResolvedValue({ data: VENTE })
-    lectures.getAttachments.mockResolvedValue({ data: { count: 2, results: [
-      { id: 1, filename: 'attestation.pdf', mime: 'application/pdf', url: '/api/pj/1/', created_at: '2026-12-24T10:00:00+00:00' },
-      { id: 2, filename: 'toit.jpg', mime: 'image/jpeg', url: '/api/pj/2/' }] } })
+    lectures.getPieces.mockResolvedValue({ data: [
+      { source: 'piece', id: 1, nom: 'attestation.pdf', mime: 'application/pdf', url: '/api/pj/1/', date: '2026-12-24T10:00:00+00:00', auteur: 'Hamza', origine: null }] })
     render(<DocumentsDuChantier id={73} />)
     expect(await screen.findByRole('link', { name: 'Devis accepté' })).toHaveAttribute('href', VENTE.documents[0].url)
+    expect(await screen.findByRole('link', { name: 'attestation.pdf' })).toHaveAttribute('href', '/api/pj/1/')
     expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
-      'Devis accepté · 01/12/2026', "Reçu de l'acompte · 02/12/2026", "Compte rendu d'intervention · 24/12/2026", 'attestation.pdf · 24/12/2026'])
-    expect(lectures.getAttachments).toHaveBeenCalledWith('installations.installation', 73, expect.anything())
+      'Devis accepté · 01/12/2026', "Reçu de l'acompte · 02/12/2026", "Compte rendu d'intervention · 24/12/2026", expect.stringContaining('PDF · Hamza, 24/12/2026')])
+    expect(lectures.getPieces).toHaveBeenCalledWith({ model: 'installations.installation', id: 73 })
   })
 
   it('sans le droit des montants : devis et reçu annoncés, jamais un lien', async () => {
     cleanup()
     lectures.getSuiviClient.mockResolvedValue({ data: { documents: [] } })
     lectures.getDocumentsVente.mockResolvedValue({ data: exempleContrat('installations', 'chantier_documents_vente', 'exemple_technicien') })
-    lectures.getAttachments.mockResolvedValue({ data: { count: 0, results: [] } })
+    lectures.getPieces.mockResolvedValue({ data: [] })
     render(<DocumentsDuChantier id={73} />)
     expect((await screen.findAllByRole('listitem')).map((l) => l.textContent)).toEqual([
       'Devis accepté · 01/12/2026 · accès réservé', "Reçu de l'acompte · 02/12/2026 · accès réservé"])
@@ -96,7 +97,7 @@ describe('DocumentsDuChantier', () => {
     cleanup()
     lectures.getSuiviClient.mockResolvedValue({ data: { documents: [] } })
     lectures.getDocumentsVente.mockRejectedValue({ response: { status: 403 } })
-    lectures.getAttachments.mockResolvedValue({ data: { count: 0, results: [] } })
+    lectures.getPieces.mockResolvedValue({ data: [] })
     render(<DocumentsDuChantier id={73} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Une partie des documents')
     expect(screen.queryByText(/Aucun document/)).toBeNull()

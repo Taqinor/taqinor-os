@@ -1,3 +1,4 @@
+import { useSelector } from 'react-redux'
 import PortalLayout from '../PortalLayout'
 import PortailClientRecherche from './PortailClientRecherche'
 
@@ -44,11 +45,13 @@ const NAV_CLIENT = [
 ]
 
 export default function PortalClientLayout({ children }) {
+  // PT-04 — la recherche est refusée avant le changement du mot de passe.
+  const doitChanger = useSelector((s) => !!s.auth.user?.must_change_password)
   return (
     <PortalLayout titre="Espace client" titreAr="فضاء العميل"
                   items={NAV_CLIENT}>
       {/* ADOC141 — recherche globale du portail client (scopée serveur). */}
-      <PortailClientRecherche />
+      {!doitChanger && <PortailClientRecherche />}
       {children}
     </PortalLayout>
   )

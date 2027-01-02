@@ -1,10 +1,77 @@
 // Les panneaux « Reporter » et « Sauter » d'une ligne de relance : AFFICHAGE
 // seul. L'état reste dans `RelanceEtapeRow.jsx`, l'envoi dans `envoiFait.js`.
+import { useState } from 'react'
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
+import BoutonDore from './BoutonDore'
+import BoutonChoix from './BoutonChoix'
+import ReporterRapide from './ReporterRapide'
+import { joursEntre } from './brouillonTouche'
+import { aujourdhuiCasa } from './datesSuivi'
 import { suiteDuSaut } from './suite'
 import { GLISSEMENT_DU_PLAN, VEILLE_PROPOSEE_APRES_JOURS } from './envoiFait'
+
+// Le choix entre décaler et mettre en veille, avec ce qui les sépare dit en clair.
+function GenreReport({ modeReport, reportMode, setReportMode, veilleProposee }) {
+  return (
+    <>
+      {/* CAD26 — DEUX gestes : décaler (quelques jours, la suite glisse)
+          ou mettre en veille (la cadence se tait et reprend au même
+          barreau ; au-delà d'un mois, réveil daté). Au-delà de 7 jours,
+          la veille est proposée d'elle-même — le choix explicite prime. */}
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Geste de report">
+        <BoutonChoix
+          type="button" size="sm"
+          choisi={modeReport === 'decaler'}
+          aria-pressed={modeReport === 'decaler'}
+          onClick={() => setReportMode('decaler')}
+        >
+          Décaler ce rappel
+        </BoutonChoix>
+        <BoutonChoix
+          type="button" size="sm"
+          choisi={modeReport === 'veille'}
+          aria-pressed={modeReport === 'veille'}
+          onClick={() => setReportMode('veille')}
+        >
+          Mettre en veille jusqu’au…
+        </BoutonChoix>
+      </div>
+      <p className="text-xs text-muted-foreground" data-testid="suite-report">
+        {modeReport === 'veille'
+          ? 'Le suivi se tait jusqu’à cette date et reprend à cette même étape — aucune relance ne part d’ici là. Au-delà d’un mois, elle bascule en réveil daté.'
+          : 'Cette étape est déplacée à la date choisie.'}
+      </p>
+      {veilleProposee && !reportMode && (
+        <p className="text-xs text-warning-text" data-testid="veille-proposee">
+          Report de plus de {VEILLE_PROPOSEE_APRES_JOURS} jours : la mise en veille est proposée.
+        </p>
+      )}
+    </>
+  )
+}
+
+/* L5S-150 — « Reporter » sous une ligne de la file : des jours à toucher (`ReporterRapide`), avec le même choix
+   « décaler » ou « mettre en veille ». Au-delà de 7 jours, une date précise propose la veille, comme sur la fiche. */
+export function ReporterLigne({ etape, libelle, joursOuvres, occupe, refus, onReporter, onFerme }) {
+  const [reportMode, setReportMode] = useState(null)
+  const [date, setDate] = useState('')
+  const veilleProposee = Boolean(date) && joursEntre(aujourdhuiCasa(), date) > VEILLE_PROPOSEE_APRES_JOURS
+  const modeReport = reportMode || (veilleProposee ? 'veille' : 'decaler')
+  return (
+    <div className="cs-ligne__hors cs-ligne__hors--large" role="group" aria-label={`${libelle} : ${etape.lead_nom}`} data-testid="panneau-reporter">
+      <ReporterRapide
+        etape={etape} joursOuvres={joursOuvres} occupe={occupe} refus={refus} onDate={setDate} onFerme={onFerme}
+        avant={<GenreReport modeReport={modeReport} reportMode={reportMode} setReportMode={setReportMode} veilleProposee={veilleProposee} />}
+        suite={modeReport === 'decaler' && <p className="text-xs text-muted-foreground">{GLISSEMENT_DU_PLAN}</p>}
+        onChoisir={({ rappelLe, rappelHeure, note }) => onReporter({
+          rappel_le: rappelLe, ...(rappelHeure && { rappel_heure: rappelHeure }), ...(modeReport === 'veille' ? { mode: 'veille' } : {}), ...(note ? { note } : {}),
+        })}
+      />
+    </div>
+  )
+}
 
 export default function PanneauReporter({
   etape, busy, aujourdhui, modeReport, reportMode, setReportMode, veilleProposee, reportPasse,
@@ -13,38 +80,7 @@ export default function PanneauReporter({
 }) {
   return (
     <div className="mt-2 flex flex-col gap-1.5">
-      {/* CAD26 — DEUX gestes : décaler (quelques jours, la suite glisse)
-          ou mettre en veille (la cadence se tait et reprend au même
-          barreau ; au-delà d'un mois, réveil daté). Au-delà de 7 jours,
-          la veille est proposée d'elle-même — le choix explicite prime. */}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Geste de report">
-        <Button
-          type="button" size="sm"
-          variant={modeReport === 'decaler' ? 'default' : 'outline'}
-          aria-pressed={modeReport === 'decaler'}
-          onClick={() => setReportMode('decaler')}
-        >
-          Décaler ce rappel
-        </Button>
-        <Button
-          type="button" size="sm"
-          variant={modeReport === 'veille' ? 'default' : 'outline'}
-          aria-pressed={modeReport === 'veille'}
-          onClick={() => setReportMode('veille')}
-        >
-          Mettre en veille jusqu’au…
-        </Button>
-      </div>
-      <p className="text-xs text-muted-foreground" data-testid="suite-report">
-        {modeReport === 'veille'
-          ? 'Le suivi se tait jusqu’à cette date et reprend à cette même étape — aucune relance ne part d’ici là. Au-delà d’un mois, elle bascule en réveil daté.'
-          : 'Cette étape est déplacée à la date choisie.'}
-      </p>
-      {veilleProposee && !reportMode && (
-        <p className="text-xs text-warning" data-testid="veille-proposee">
-          Report de plus de {VEILLE_PROPOSEE_APRES_JOURS} jours : la mise en veille est proposée.
-        </p>
-      )}
+      <GenreReport modeReport={modeReport} reportMode={reportMode} setReportMode={setReportMode} veilleProposee={veilleProposee} />
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <Label className="text-xs" htmlFor={`report-date-${etape.id}`}>Reporter au</Label>
@@ -94,9 +130,9 @@ export default function PanneauReporter({
         <Button size="sm" variant="outline" disabled={busy} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={busy || !reportDate || reportPasse} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={busy || !reportDate || reportPasse} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )
@@ -131,9 +167,9 @@ export function PanneauSauter({
         <Button size="sm" variant="outline" disabled={busy} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={busy} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={busy} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )

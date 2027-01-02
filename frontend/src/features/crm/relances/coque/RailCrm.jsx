@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
-import { CalendarClock, Ellipsis, List, SquareEqual, Users } from 'lucide-react'
+import { ClipboardCheck, Ellipsis, List, SquareEqual, Users } from 'lucide-react'
 import { estAutoriseEntree, masqueeAuMenu } from '../../../../router/moduleGating'
+import { usePointsControle } from '../controle/pointsControle'
+import { ADRESSE_CONTROLE } from '../libellesSuivi'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
 
 /* L5S-206 — rail du CRM : quatre tuiles et « Plus ». UN seul menu pour le CRM :
@@ -11,18 +13,19 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
    garde du menu. `config` est passé par l'appelant (aucun import du module.config
    ici : il chargera cette coque, ce serait un cycle). Droits d'une tuile : ceux de
    la route qui porte son chemin, comme le rail des Chantiers. */
-// Le libellé d'une tuile est le titre du bandeau de sa route. « Relances » = la file du jour. Le contrôle
-// du suivi n'a pas d'adresse à lui (SE19) : pas de tuile qui mènerait à l'écran d'une autre.
+// Le libellé d'une tuile est le titre du bandeau de sa route. « Relances » = la file du jour. L5S-286 : le
+// contrôle a son adresse (`ADRESSE_CONTROLE`) ; « Suivi des relances », une seconde file, passe sous « Plus ».
 const TUILES = [
   { cle: 'relances', libelle: 'Relances', to: '/crm/cockpit', picto: List },
-  { cle: 'suivi', libelle: 'Suivi des relances', to: '/crm/relances', picto: CalendarClock },
-  { cle: 'equipe', libelle: 'Cockpit d’équipe', to: '/crm/cockpit-equipe', picto: Users },
+  { cle: 'controle', libelle: 'Contrôle', to: ADRESSE_CONTROLE, picto: ClipboardCheck },
+  { cle: 'equipe', libelle: 'Équipe', to: '/crm/cockpit-equipe', picto: Users },
   { cle: 'leads', libelle: 'Leads', to: '/crm/leads', picto: SquareEqual },
 ]
 
 const couvre = (to, chemin) => chemin === to || chemin.startsWith(`${to}/`)
 
-function peutOuvrir(config, chemin, droits) {
+function peutOuvrir(config, to, droits) {
+  const [chemin] = to.split('?')
   const route = (config?.routes ?? []).find((r) => r.path === chemin)
   if (!route) return (config?.nav?.items ?? []).some((it) => it.to === chemin && estAutoriseEntree(it, ...droits))
   return !route.roles || estAutoriseEntree(route, ...droits)
@@ -33,8 +36,10 @@ export default function RailCrm({ config }) {
   const permissions = useSelector((s) => s.auth?.permissions)
   const roleNom = useSelector((s) => s.auth?.role_nom)
   const profil = useSelector((s) => s.auth?.user)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [ouvert, setOuvert] = useState(false)
+  // L5S-160 — ce que la page a lu du contrôle : en rouge sur sa tuile ; rien à voir ou rien de lu : rien.
+  const points = usePointsControle()
   const droits = [role, permissions, roleNom]
   const items = config?.nav?.items ?? []
   const masquee = (to) => items.some((it) => it.to === to && masqueeAuMenu(it, profil))
@@ -42,7 +47,7 @@ export default function RailCrm({ config }) {
   const plus = items
     .filter((it) => estAutoriseEntree(it, ...droits) && !masquee(it.to) && !tuiles.some((t) => t.to === it.to))
   // L'entrée la plus précise couvre le chemin : « /crm » (Clients) ne prend pas tout le CRM.
-  const courante = [...tuiles, ...plus]
+  const courante = `${pathname}${search}`.startsWith(ADRESSE_CONTROLE) ? ADRESSE_CONTROLE : [...tuiles, ...plus]
     .filter((e) => couvre(e.to, pathname))
     .sort((a, b) => b.to.length - a.to.length)[0]?.to ?? null
 
@@ -54,6 +59,12 @@ export default function RailCrm({ config }) {
           <Link key={cle} to={to} className="cs-rail__tuile" aria-current={courante === to ? 'page' : undefined}>
             <Picto size={20} strokeWidth={2.2} aria-hidden="true" focusable="false" />
             <span>{libelle}</span>
+            {cle === 'controle' && points > 0 && (
+              <>
+                {' '}<span className="cs-rail__compte">{points}</span>{' '}
+                <span className="sr-only">{points > 1 ? 'points' : 'point'} à voir</span>
+              </>
+            )}
           </Link>
         )
       })}

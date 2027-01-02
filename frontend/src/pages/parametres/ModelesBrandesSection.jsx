@@ -35,6 +35,9 @@ import {
   ChargementTexte, ErreurChargementListe, BoutonSupprimerLigne, ZoneCreation, LigneChamps,
 } from './EtatsSection'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import useDirtyGuard from '../../ui/useDirtyGuard'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 // Canaux du modèle (miroir de BrandedTemplate.KIND_CHOICES).
 // source-choix: core.BrandedTemplate.kind
@@ -68,6 +71,8 @@ export default function ModelesBrandesSection() {
   const [selectedId, setSelectedId] = useState(null)
   const [edit, setEdit] = useState(null)   // copie éditable du modèle choisi
   const [dirty, setDirty] = useState(false)
+  const retour = useResultatEnregistrement([selectedId, edit])
+  useDirtyGuard(dirty)
 
   const [contexteTexte, setContexteTexte] = useState(
     () => JSON.stringify(CONTEXTE_EXEMPLE, null, 2))
@@ -158,9 +163,10 @@ export default function ModelesBrandesSection() {
         nom: edit.nom, sujet: edit.sujet, corps: edit.corps, actif: edit.actif,
       })
       setDirty(false)
+      retour.reussir()
       charger()
     } catch (e) {
-      toastErreurNonAffichee(e, 'Enregistrement impossible.')
+      retour.echouer(e)
     } finally { setBusy(false) }
   }
 
@@ -319,6 +325,7 @@ export default function ModelesBrandesSection() {
                 <Button type="button" onClick={enregistrer} disabled={busy || !dirty}>
                   <Save className="size-4" aria-hidden="true" /> Enregistrer
                 </Button>
+                <EtatEnregistrement resultat={retour.resultat} />
               </div>
             )}
 

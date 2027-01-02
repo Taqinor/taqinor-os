@@ -5667,7 +5667,7 @@ def notify_expiring_conformite_documents(company, jours=30):
     count = 0
     for doc in docs:
         try:
-            from apps.notifications.services import notify_many
+            from apps.notifications.etats import alerter_une_fois
             from apps.notifications.types_evenements import EventType
             from django.contrib.auth import get_user_model
             User = get_user_model()
@@ -5679,10 +5679,9 @@ def notify_expiring_conformite_documents(company, jours=30):
             corps = (f'{doc.get_type_document_display()} de '
                      f'{doc.fournisseur.nom} expire le '
                      f'{doc.date_expiration}.')
-            notify_many(
-                recipients, EventType.SUPPLIER_DOC_EXPIRING,
-                title=titre, body=corps, company=company)
-            count += 1
+            count += alerter_une_fois(
+                company, EventType.SUPPLIER_DOC_EXPIRING, f'conformite:{doc.pk}',
+                doc.date_expiration, recipients, title=titre, body=corps)
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning(
                 'notify_expiring_conformite_documents: échec pour doc %s',
@@ -5711,7 +5710,7 @@ def notify_expiring_documents_fournisseur(company, jours=30, *, link=None):
     count = 0
     for doc in docs:
         try:
-            from apps.notifications.services import notify_many
+            from apps.notifications.etats import alerter_une_fois
             from apps.notifications.types_evenements import EventType
             from django.contrib.auth import get_user_model
             User = get_user_model()
@@ -5723,10 +5722,9 @@ def notify_expiring_documents_fournisseur(company, jours=30, *, link=None):
             corps = (f"{doc['type_document_display']} de "
                      f"{doc['fournisseur_nom']} expire le "
                      f"{doc['date_expiration']}.")
-            notify_many(
-                recipients, EventType.SUPPLIER_DOC_EXPIRING,
-                title=titre, body=corps, link=link, company=company)
-            count += 1
+            count += alerter_une_fois(
+                company, EventType.SUPPLIER_DOC_EXPIRING, f"piece:{doc['document_id']}",
+                doc['date_expiration'], recipients, title=titre, body=corps, link=link)
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning(
                 'notify_expiring_documents_fournisseur: échec pour doc %s',
@@ -6330,16 +6328,15 @@ def notify_bcf_en_retard(company):
     count = 0
     for bc in en_retard:
         try:
-            from apps.notifications.services import notify_many
+            from apps.notifications.etats import alerter_une_fois
             from apps.notifications.types_evenements import EventType
             recipients = destinataires_achats(company)  # AAPV51
-            notify_many(
-                recipients, EventType.BCF_LATE,
+            count += alerter_une_fois(
+                company, EventType.BCF_LATE, f'bcf:{bc.pk}',
+                bc.date_confirmee_fournisseur or bc.date_livraison_prevue, recipients,
                 title=f'BCF en retard ({bc.reference})',
                 body=(f'{bc.reference} chez {bc.fournisseur.nom} est en '
-                      f'retard de livraison.'),
-                company=company)
-            count += 1
+                      f'retard de livraison.'))
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning('notify_bcf_en_retard: échec pour BCF %s', bc.pk)
     return count
@@ -8110,7 +8107,7 @@ def notify_bcf_confirmation_fournisseur(bc):
             from apps.notifications.types_evenements import EventType
             notify(
                 bc.created_by, EventType.APPROVAL_DECIDED,
-                title='Confirmation fournisseur',
+                title='Confirmation fournisseur', link=f'/stock/bons-commande-fournisseur?ref={bc.reference}',
                 body=(
                     f'{bc.fournisseur.nom} a confirmé le BCF {bc.reference} '
                     f'pour le {bc.date_confirmee_fournisseur}.'),
@@ -8585,7 +8582,7 @@ def notify_annonce_livraison_fournisseur(annonce):
             from apps.notifications.services import notify
             notify(
                 bc.created_by, EventType.APPROVAL_DECIDED,
-                title='Livraison annoncée',
+                title='Livraison annoncée', link=f'/stock/bons-commande-fournisseur?ref={bc.reference}',
                 body=(
                     f'{bc.fournisseur.nom} annonce une expédition sur le BCF '
                     f'{bc.reference}'

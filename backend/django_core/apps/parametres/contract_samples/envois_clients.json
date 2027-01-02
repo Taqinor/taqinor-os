@@ -1,0 +1,302 @@
+{
+  "endpoint": "GET /api/django/parametres/envois-clients/",
+  "pourquoi": "TP-47 — la page « Ce que vos clients reçoivent » affiche exactement ce que le serveur lit : une ligne par envoi automatique, son état réel et où le régler. Exemple d'une société neuve dont l'envoi d'e-mails est branché ; comparé à la vraie réponse par tests_envois_clients.",
+  "exemple": {
+    "email_branche": true,
+    "rappel_avant_echeance_jours": 5,
+    "envois": [
+      {
+        "cle": "facture_avant_echeance",
+        "titre": "Rappel avant la date limite d'une facture",
+        "quand": "5 jours avant la date limite de la facture.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Nombre de jours avant la date limite ; 0 coupe ce rappel.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Modèles d'e-mail",
+            "lien": "/parametres?onglet=email"
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "facture_impayee",
+        "titre": "Relance d'une facture impayée",
+        "quand": "Aux jours de vos niveaux de relance.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Le moyen se choisit niveau par niveau ; un client peut aussi être relancé à la main seulement.",
+          "lien": "/parametres?onglet=messages"
+        },
+        "textes": [
+          {
+            "libelle": "Messages",
+            "lien": "/parametres?onglet=messages"
+          }
+        ],
+        "note": "Un niveau « WhatsApp », « courrier » ou « appel » donne une tâche à votre équipe : rien ne part au client tout seul."
+      },
+      {
+        "cle": "releve_mensuel",
+        "titre": "Relevé de compte du mois",
+        "quand": "Le 1er de chaque mois, tant que le client a un reste à payer.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "coupe",
+        "raison": "Aucun client n'a demandé le relevé du mois.",
+        "reglage": {
+          "texte": "Se choisit client par client, sur sa fiche.",
+          "lien": "/crm"
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "rappel_rendez_vous",
+        "titre": "Rappel d'un rendez-vous",
+        "quand": "La veille d'une visite ou d'une intervention.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Modèles d'e-mail",
+            "lien": "/parametres?onglet=email"
+          },
+          {
+            "libelle": "Messages",
+            "lien": "/parametres?onglet=messages"
+          }
+        ],
+        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie."
+      },
+      {
+        "cle": "devis_accepte",
+        "titre": "Confirmation d'un devis accepté",
+        "quand": "Dès que le devis est accepté, avec le devis en pièce jointe.",
+        "destinataire": "Le signataire et le client",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "code_signature_devis",
+        "titre": "Code pour signer un devis",
+        "quand": "Quand le client demande à signer son devis en ligne.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "coupe",
+        "raison": "La signature se fait sans code sur ce serveur.",
+        "reglage": {
+          "texte": "Se règle sur le serveur, pas ici.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "code_lecture_devis",
+        "titre": "Code pour ouvrir un devis",
+        "quand": "Quand le client ouvre un lien de devis protégé par un code.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Se choisit pour chaque lien de devis.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "lien_mot_de_passe",
+        "titre": "Lien pour choisir un nouveau mot de passe",
+        "quand": "Quand le client clique sur « Mot de passe oublié ».",
+        "destinataire": "Le client avec un espace en ligne",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "livraison",
+        "titre": "Livraison en route, puis livrée",
+        "quand": "Quand la livraison passe en route, puis livrée.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Ne peut pas être coupé aujourd'hui.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Modèles d'e-mail",
+            "lien": "/parametres?onglet=email"
+          },
+          {
+            "libelle": "Messages",
+            "lien": "/parametres?onglet=messages"
+          }
+        ],
+        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie."
+      },
+      {
+        "cle": "suivi_sav",
+        "titre": "Suivi d'une demande de dépannage",
+        "quand": "Quand la demande est reçue, planifiée, puis résolue.",
+        "destinataire": "Le client",
+        "canal": "E-mail",
+        "etat": "coupe",
+        "raison": "Coupé dans les réglages du service après-vente.",
+        "reglage": {
+          "texte": "Se règle dans les réglages du service après-vente.",
+          "lien": "/sav/parametres"
+        },
+        "textes": [
+          {
+            "libelle": "Modèles d'e-mail",
+            "lien": "/parametres?onglet=email"
+          },
+          {
+            "libelle": "Messages",
+            "lien": "/parametres?onglet=messages"
+          }
+        ],
+        "note": "Sans e-mail envoyé, un message WhatsApp est préparé pour votre équipe : il ne part que si quelqu'un l'envoie."
+      },
+      {
+        "cle": "etape_chantier",
+        "titre": "Étape du chantier atteinte",
+        "quand": "Quand le chantier passe une étape visible par le client.",
+        "destinataire": "Le client avec un espace en ligne",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Seul le client peut le couper, dans son espace en ligne.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "document_a_signer",
+        "titre": "Document à signer, et ses rappels",
+        "quand": "Quand vous envoyez la demande, puis aux rappels que vous avez choisis.",
+        "destinataire": "Le signataire",
+        "canal": "E-mail",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Les rappels se choisissent pour chaque demande.",
+          "lien": "/ged"
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "code_document",
+        "titre": "Code pour signer un document",
+        "quand": "Quand le signataire demande son code.",
+        "destinataire": "Le signataire",
+        "canal": "E-mail ou SMS",
+        "etat": "en_marche",
+        "raison": "",
+        "reglage": {
+          "texte": "Se choisit pour chaque demande de signature.",
+          "lien": "/ged"
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      },
+      {
+        "cle": "accuse_whatsapp",
+        "titre": "Accusé d'une demande venue d'une publicité",
+        "quand": "Quand une demande arrive en dehors de vos heures de travail et que la personne a accepté WhatsApp.",
+        "destinataire": "La personne qui a rempli le formulaire",
+        "canal": "WhatsApp",
+        "etat": "impossible",
+        "raison": "L'envoi WhatsApp automatique n'est pas branché : rien ne part.",
+        "reglage": {
+          "texte": "Se branche sur le serveur, pas ici.",
+          "lien": ""
+        },
+        "textes": [
+          {
+            "libelle": "Texte fixe",
+            "lien": ""
+          }
+        ],
+        "note": ""
+      }
+    ]
+  }
+}

@@ -376,6 +376,7 @@ def evaluer_option_avec(kwc, onduleurs, composition, banque, *, charge, producti
     bilan, alertes_bilan = bilan_horaire(charge, production, kwc, tension=tension,
                                          revente_choisie=revente_choisie)
     capacite = capacite_banque(banque)
+    nominal = _f(banque.get('kwh_nominal'))
     rendement = _f(banque.get('rendement')) or 1.0
     borne = puissance_charge_kw(banque, onduleurs, hybrides)
     borne_dech = puissance_decharge_kw(banque, onduleurs, hybrides)
@@ -397,6 +398,9 @@ def evaluer_option_avec(kwc, onduleurs, composition, banque, *, charge, producti
             'quantite': int(banque.get('quantite') or 0),
             'kwh_utile_unitaire': _f(banque.get('kwh_utile')),
             'capacite_utile_kwh': round(capacite, 2), 'rendement': rendement,
+            # ADNV32 — ce que le client lit (fiche) ; aucun calcul ne le prend.
+            'capacite_nominale_kwh': (round(nominal * int(banque.get('quantite') or 0), 2)
+                                      if nominal else None),
             'puissance_charge_kw': borne, 'puissance_decharge_kw': borne_dech,
             'surplus_jour_min_kwh': round(surplus_min, 2), 'mois_surplus_min': mois_min,
             'se_remplit_tous_les_jours': round(capacite, 2) <= round(surplus_min, 2),

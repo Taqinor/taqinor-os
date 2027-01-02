@@ -83,7 +83,7 @@ export function lignesLecture(seuils) {
     lignes.push({
       cle: 'niveaux',
       terme: null,
-      texte: `« ${MOTS_NIVEAU.alerte} » : un retard de ${joursOuvres(alerte)} ou plus, un dossier sans `
+      texte: `« ${MOTS_NIVEAU.alerte} » : un retard de ${joursOuvres(alerte)} ou plus, une fiche sans `
         + `prochaine étape ou un premier contact hors délai. « ${MOTS_NIVEAU.attention} » : un retard, `
         + `une tâche en attente depuis ${joursOuvres(attente)}, ou une étape reportée ${nombre(reports)} fois.`,
     })
@@ -218,11 +218,11 @@ export function phraseExceptions(exceptions, niveau) {
 
   const sans = total('sans_prochaine_etape')
   if (sans > 0) {
-    parts.push(`${nombre(sans)} ${pl(sans, 'dossier sans prochaine étape', 'dossiers sans prochaine étape')}`)
+    parts.push(`${nombre(sans)} ${pl(sans, 'fiche sans prochaine étape', 'fiches sans prochaine étape')}`)
   }
 
   const standby = total('standby_echus')
-  if (standby > 0) parts.push(`${nombre(standby)} ${pl(standby, 'standby échu', 'standby échus')}`)
+  if (standby > 0) parts.push(`${nombre(standby)} ${pl(standby, 'standby en retard', 'standby en retard')}`)
 
   const premier = total('premier_contact_hors_delai')
   if (premier > 0) {
@@ -239,6 +239,16 @@ export function phraseExceptions(exceptions, niveau) {
   return ''
 }
 
+/* L5S-164 — sous 20 cas, un pourcentage ment : le compte seul. */
+const CAS_POUR_UN_POURCENTAGE = 20
+export const assezDeCas = (total) => Number(total) >= CAS_POUR_UN_POURCENTAGE
+
+/** « 86 % » à partir de 20 cas, « 4 sur 7 » en dessous ; « — » si rien n'est mesuré. */
+export function partOuCompte(n, total, pct) {
+  if (pct === null || pct === undefined || !total) return '—'
+  return assezDeCas(total) ? formatPercent(pct, { decimals: 1 }) : `${nombre(n)} sur ${nombre(total)}`
+}
+
 /** « Sur 14 jours : 36 étapes sur 42 traitées à temps (86 %), 3 traitées en retard, 1 sautée,
  *  2 toujours en retard — dont 6 reportées au moins une fois. »
  *  `ouvert` = encore à faire ET déjà en retard (contrat `notes.verdict`) ; `reportees` est
@@ -248,20 +258,23 @@ export function phrasePeriode(verdict, periodeJours) {
   const v = verdict || {}
   const periode = `Sur ${nombre(periodeJours)} jours`
   if (!v.du) return `${periode} : aucune étape n'était due.`
-  const pct = v.a_temps_pct === null || v.a_temps_pct === undefined ? '—' : formatPercent(v.a_temps_pct)
+  const mesure = v.a_temps_pct !== null && v.a_temps_pct !== undefined
+  const pct = mesure && !assezDeCas(v.du) ? '' : ` (${mesure ? formatPercent(v.a_temps_pct) : '—'})`
   const reportees = Number(v.reportees) > 0
     ? ` — dont ${nombre(v.reportees)} ${pl(v.reportees, 'reportée', 'reportées')} au moins une fois`
     : ''
   return `${periode} : ${nombre(v.a_temps)} ${pl(v.a_temps, 'étape', 'étapes')} sur ${nombre(v.du)} `
-    + `${pl(v.a_temps, 'traitée', 'traitées')} à temps (${pct}), `
+    + `${pl(v.a_temps, 'traitée', 'traitées')} à temps${pct}, `
     + `${nombre(v.en_retard)} ${pl(v.en_retard, 'traitée', 'traitées')} en retard, `
     + `${nombre(v.sautees)} ${pl(v.sautees, 'sautée', 'sautées')}, `
     + `${nombre(v.ouvert)} toujours en retard${reportees}.`
 }
 
-/** Comparaison à la période précédente ; `null` (rien à dire) si l'un des deux pourcentages est `null`. */
+/** Comparaison à la période précédente ; `null` (rien à dire) si l'un des deux pourcentages est `null`,
+ *  ou sous 20 cas. */
 export function comparaisonPrecedent(verdict) {
   const v = verdict || {}
+  if (!assezDeCas(v.du)) return null
   if (v.a_temps_pct === null || v.a_temps_pct === undefined
     || v.precedent_a_temps_pct === null || v.precedent_a_temps_pct === undefined) return null
   // L'écart se lit sur les deux pourcentages TELS QU'AFFICHÉS (arrondis) : la

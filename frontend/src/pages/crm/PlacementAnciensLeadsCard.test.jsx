@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 
 /* MRY33 — carte Cockpit « Anciens leads à placer dans les cadences ». Charge
    utile venant de l'exemple COMMITTÉ
@@ -35,6 +35,7 @@ vi.mock('../../ui/confirm', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import { toast } from '../../ui/confirm'
 import PlacementAnciensLeadsCard from './PlacementAnciensLeadsCard'
@@ -253,15 +254,15 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
     render(<ListeFroideCard />)
     expect(await screen.findByTestId('liste-froide-vivier')).toHaveTextContent(
-      `${etat.restes_odoo} dossiers repris d’Odoo, ${etat.dossiers_chiffres} dossiers déjà chiffrés `
+      `${etat.restes_odoo} fiches reprises d’Odoo, ${etat.dossiers_chiffres} fiches déjà chiffrées `
       + `et ${etat.demandes_sans_reponse} demandes sans réponse attendent un appel.`)
     expect(screen.getByTestId('liste-froide-vivier'))
-      .toHaveTextContent('Les dossiers repris d’Odoo passent en premier')
+      .toHaveTextContent('Les fiches reprises d’Odoo passent en premier')
     expect(screen.getByTestId('liste-froide-ouverts'))
       .toHaveTextContent(`${etat.appels_ouverts} / ${etat.plafond_appels_ouverts}`)
     // Le champ part du nombre proposé par le serveur, jamais du maximum.
-    expect(screen.getByLabelText('Combien de dossiers')).toHaveValue(etat.prise_proposee)
-    expect(screen.getByRole('button', { name: `Prendre ${etat.prise_proposee} dossiers` })).not.toBeDisabled()
+    expect(screen.getByLabelText('Combien de fiches')).toHaveValue(etat.prise_proposee)
+    expect(screen.getByRole('button', { name: `Prendre ${etat.prise_proposee} fiches` })).not.toBeDisabled()
   })
 
   it('elle choisit combien elle prend : le nombre saisi part au serveur (20/11/2026)', async () => {
@@ -269,22 +270,73 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
     crmApi.prendreListeFroide.mockResolvedValue({ data: { ...etat, nombre_places: 3, du_jour: true } })
     render(<ListeFroideCard />)
-    const champ = await screen.findByLabelText('Combien de dossiers')
+    const champ = await screen.findByLabelText('Combien de fiches')
     fireEvent.change(champ, { target: { value: '3' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Prendre 3 dossiers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Prendre 3 fiches' }))
     await waitFor(() => expect(crmApi.prendreListeFroide).toHaveBeenCalledWith(3))
     fireEvent.change(champ, { target: { value: String(etat.prise_max) } })
-    expect(screen.getByRole('button', { name: `Prendre ${etat.prise_max} dossiers` })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: `Prendre ${etat.prise_max} fiches` })).not.toBeDisabled()
+  })
+
+  it('L5S-167 la liste a changé entre lire et prendre : les fiches vraiment prises sont nommées, lire n’envoie aucun POST', async () => {
+    const etat = exempleContrat('crm', 'liste_froide', 'exemple_apercu')
+    const place = exempleContrat('crm', 'liste_froide').places[0]
+    const places = [place, { ...place, lead: 1513, etape: 48212, nom: 'Compte B' }]
+    crmApi.getListeFroide.mockResolvedValue({ data: etat })
+    crmApi.prendreListeFroide.mockResolvedValue({ data: { ...etat, places, nombre_places: 2, du_jour: true } })
+    render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    const prendre = await screen.findByRole('button', { name: 'Prendre 10 fiches' })
+    expect(crmApi.prendreListeFroide).not.toHaveBeenCalled()
+    expect(screen.queryByRole('list', { name: 'Fiches prises' })).not.toBeInTheDocument()
+    fireEvent.click(prendre)
+    const liens = within(await screen.findByRole('list', { name: 'Fiches prises' })).getAllByRole('link')
+    expect(liens.map((a) => [a.textContent, a.getAttribute('href')]))
+      .toEqual(places.map((p) => [p.nom, `/crm/leads?lead=${p.lead}`]))
+    expect(screen.getByTestId('liste-froide-succes')).toHaveTextContent('2 appels ajoutés')
+  })
+
+  it('L5S-167 « Voir la liste » : les fiches servies, dans l’ordre de prise, et lire n’envoie aucun POST', async () => {
+    const etat = { ...exempleContrat('crm', 'liste_froide', 'exemple_apercu'), restes_odoo: 1, dossiers_chiffres: 1, demandes_sans_reponse: 0 }
+    const dossiers = [
+      { lead: 1512, nom: 'Compte A', groupe: 'O', deja_appele: true, appels_passes: 2, dernier_signe: { code: 'proposition', texte: 'a ouvert sa proposition le 02/08/2026', le: '2026-08-02' } },
+      { lead: 1513, nom: 'Compte B', groupe: 'B', deja_appele: false, appels_passes: 0, dernier_signe: null },
+    ]
+    crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers } })
+    render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir la liste' }))
+    const lignes = within(screen.getByRole('list', { name: 'Fiches de la liste froide' })).getAllByRole('listitem')
+    // Autant de lignes que la carte compte de fiches.
+    expect(lignes).toHaveLength(etat.restes_odoo + etat.dossiers_chiffres + etat.demandes_sans_reponse)
+    expect(lignes[0]).toHaveTextContent('Compte A' + 'déjà appelée 2 fois · a ouvert sa proposition le 02/08/2026')
+    expect(lignes[1]).toHaveTextContent('Compte B' + 'jamais appelée · aucun signe du client')
+    expect(within(lignes[0]).getByRole('link')).toHaveAttribute('href', '/crm/leads?lead=1512')
+    expect(crmApi.prendreListeFroide).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cacher la liste' }))
+    expect(screen.queryByRole('list', { name: 'Fiches de la liste froide' })).toBeNull()
+  })
+
+  it('L5S-167 plus de fiches que la liste n’en montre : elle le dit ; sans liste servie, aucun bouton', async () => {
+    const etat = { ...exempleContrat('crm', 'liste_froide', 'exemple_apercu'), restes_odoo: 103, dossiers_chiffres: 14, demandes_sans_reponse: 100 }
+    const dossiers = [{ lead: 1, nom: 'Compte A', deja_appele: false, appels_passes: 0, dernier_signe: null }]
+    crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers } })
+    const { unmount } = render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir la liste' }))
+    expect(screen.getByText('1 sur 217, dans l’ordre où elles se prennent.')).toBeInTheDocument()
+    unmount()
+    crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers: undefined } })
+    render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    await screen.findByTestId('liste-froide-vivier')
+    expect(screen.queryByRole('button', { name: 'Voir la liste' })).toBeNull()
   })
 
   it('un nombre hors bornes est dit sous le champ, sans être corrigé à sa place', async () => {
     const etat = exempleContrat('crm', 'liste_froide', 'exemple_apercu')
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
     render(<ListeFroideCard />)
-    const champ = await screen.findByLabelText('Combien de dossiers')
+    const champ = await screen.findByLabelText('Combien de fiches')
     for (const valeur of [String(etat.prise_max + 1), '0', '2.5', '']) {
       fireEvent.change(champ, { target: { value: valeur } })
-      expect(screen.getByRole('button', { name: 'Prendre des dossiers' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Prendre des fiches' })).toBeDisabled()
       expect(screen.getByText(`Choisissez un nombre entier entre 1 et ${etat.prise_max}.`))
         .toHaveAttribute('id', 'liste-froide-nombre-aide')
     }
@@ -295,7 +347,7 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     const etat = exempleContrat('crm', 'liste_froide')
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
     render(<ListeFroideCard />)
-    const bouton = await screen.findByRole('button', { name: 'Prendre des dossiers' })
+    const bouton = await screen.findByRole('button', { name: 'Prendre des fiches' })
     expect(bouton).toBeDisabled()
     expect(bouton).toHaveAttribute('aria-describedby', 'liste-froide-motif')
     expect(screen.getByText(etat.raison)).toHaveAttribute('id', 'liste-froide-motif')
@@ -307,14 +359,14 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
     crmApi.prendreListeFroide.mockResolvedValue({ data: prise })
     const onPris = vi.fn()
-    render(<ListeFroideCard onPris={onPris} />)
-    fireEvent.click(await screen.findByRole('button', { name: `Prendre ${etat.prise_proposee} dossiers` }))
+    render(<MemoryRouter><ListeFroideCard onPris={onPris} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: `Prendre ${etat.prise_proposee} fiches` }))
     expect(await screen.findByTestId('liste-froide-succes'))
       .toHaveTextContent(`${prise.nombre_places} appels ajoutés à vos étapes du jour.`)
     expect(crmApi.prendreListeFroide).toHaveBeenCalledWith(etat.prise_proposee)
     expect(onPris).toHaveBeenCalledWith(prise)
     // L'état servi par le POST remplace celui du GET (plafond atteint : bouton désactivé).
-    expect(screen.getByRole('button', { name: 'Prendre des dossiers' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Prendre des fiches' })).toBeDisabled()
   })
 
   it('un refus du serveur s’affiche SOUS le bouton qui l’a causé', async () => {
@@ -323,11 +375,11 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
     crmApi.prendreListeFroide.mockRejectedValue({ response: { status: 409, data: refus } })
     render(<ListeFroideCard />)
-    fireEvent.click(await screen.findByRole('button', { name: `Prendre ${etat.prise_proposee} dossiers` }))
+    fireEvent.click(await screen.findByRole('button', { name: `Prendre ${etat.prise_proposee} fiches` }))
     const alerte = await screen.findByRole('alert')
     expect(alerte).toHaveTextContent(refus.detail)
     expect(alerte).toHaveAttribute('id', 'liste-froide-motif')
-    expect(screen.getByRole('button', { name: `Prendre ${etat.prise_proposee} dossiers` }))
+    expect(screen.getByRole('button', { name: `Prendre ${etat.prise_proposee} fiches` }))
       .toHaveAttribute('aria-describedby', 'liste-froide-motif')
   })
 })

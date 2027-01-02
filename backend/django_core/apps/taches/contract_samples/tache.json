@@ -143,6 +143,7 @@
     "activite_origine_id": null,
     "lien_verifie_le": "2026-11-17T09:12:00+01:00",
     "created_at": "2026-11-16T18:02:00+01:00",
-    "updated_at": "2026-11-17T10:42:00+01:00"
+    "updated_at": "2026-11-17T10:42:00+01:00",
+    "prochain_jour_ouvre": "2026-11-18"
   }
 }

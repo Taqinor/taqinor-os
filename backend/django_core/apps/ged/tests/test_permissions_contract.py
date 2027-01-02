@@ -1,7 +1,8 @@
 """GED37 — Permissions & garde-prix sur TOUS les endpoints GED.
 
 Contrat vérifié de bout en bout :
-  * LECTURE (list) ouverte à tout rôle authentifié (IsAnyRole) ;
+  * LECTURE des documents, armoires et dossiers : un code du module
+    (LectureDuModule ; un compte hérité sans rôle fin lit comme avant) ;
   * ÉCRITURE (create/update/delete + actions de mutation) réservée aux
     responsables/admins — un utilisateur « normal » (lecture seule) est REFUSÉ
     (403) sur les endpoints d'écriture ;
@@ -42,6 +43,11 @@ def auth(user):
     api = APIClient()
     api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
     return api
+
+
+def lignes(resp):
+    data = resp.json()
+    return data['results'] if isinstance(data, dict) else data
 
 
 class GedPermissionContractTests(TestCase):
@@ -313,3 +319,100 @@ class GedPermissionContractTests(TestCase):
         # Rendu seulement : la base garde les coordonnées.
         self.assertEqual(SignataireDemande.objects.filter(
             demande=demande, email__endswith='@client.ma').count(), 2)
+
+
+class ArmoiresEtDossiersTests(TestCase):
+    """DT-09 — les armoires rangées par l'ERP ne se remanient pas au palier
+    « normal »."""
+
+    def setUp(self):
+        self.co = make_company('ged-dt09', 'Ged DT09')
+        # Semée avec la société (routages par défaut).
+        self.tenue, _ = Cabinet.objects.get_or_create(
+            company=self.co, nom='Documents clients')
+        self.libre = Cabinet.objects.create(company=self.co, nom='Atelier')
+        self.dossier = Folder.objects.create(
+            company=self.co, cabinet=self.tenue, nom='Fassi')
+
+    def _api(self, nom, codes):
+        from apps.roles.models import Role
+        role = Role.objects.create(
+            company=self.co, nom=f'dt09 {nom}', permissions=codes)
+        return auth(User.objects.create_user(
+            username=f'dt09-{nom}', password='x', company=self.co, role=role))
+
+    def _creer(self, api, cabinet, nom='Nouveau'):
+        return api.post(f'{BASE}/dossiers/', {'cabinet': cabinet.pk, 'nom': nom},
+                        format='json')
+
+    def test_dt09_armoire_de_l_erp_fermee_au_commercial(self):
+        api = self._api('commercial', ['ged_voir', 'ged_gerer'])
+        refus = self._creer(api, self.tenue)
+        self.assertEqual(refus.status_code, 403, refus.content)
+        self.assertIn('Documents clients', refus.json()['detail'])
+        url = f'{BASE}/dossiers/{self.dossier.pk}/'
+        for resp in (api.patch(url, {'nom': 'X'}, format='json'),
+                     api.post(f'{url}deplacer/', {'parent': None}, format='json'),
+                     api.delete(url),
+                     api.patch(f'{BASE}/cabinets/{self.tenue.pk}/', {'nom': 'X'},
+                               format='json')):
+            self.assertEqual(resp.status_code, 403, resp.content)
+        self.dossier.refresh_from_db()
+        self.assertEqual(self.dossier.nom, 'Fassi')
+        # Une autre armoire reste ouverte, et la lecture ne change pas.
+        self.assertEqual(self._creer(api, self.libre).status_code, 201)
+        self.assertEqual(api.get(url).status_code, 200)
+        dits = {c['nom']: c['dossiers_modifiables']
+                for c in lignes(api.get(f'{BASE}/cabinets/'))}
+        self.assertEqual(dits, {'Documents clients': False, 'Atelier': True})
+
+    def test_dt09_chantiers_et_portail_client_fermees_aussi(self):
+        commercial = self._api('commercial', ['ged_voir', 'ged_gerer'])
+        responsable = self._api('responsable', [
+            'ged_voir', 'ged_gerer', 'users_voir'])
+        for nom in ('Chantiers', 'Importé', 'Portail client'):
+            armoire, _ = Cabinet.objects.get_or_create(company=self.co, nom=nom)
+            self.assertEqual(
+                self._creer(commercial, armoire).status_code, 403, nom)
+            self.assertEqual(
+                self._creer(responsable, armoire).status_code, 201, nom)
+
+    def test_dt09_la_direction_range_partout(self):
+        api = auth(make_user(self.co, 'dt09-admin', 'admin'))
+        self.assertEqual(self._creer(api, self.tenue).status_code, 201)
+        self.assertTrue(all(c['dossiers_modifiables']
+                            for c in lignes(api.get(f'{BASE}/cabinets/'))))
+
+    def test_dt10_sans_droit_ni_armoire_ni_dossier(self):
+        """DT-10 — même règle de lecture que les documents."""
+        routes = ('documents', 'cabinets', 'dossiers',
+                  f'cabinets/{self.tenue.pk}', f'dossiers/{self.dossier.pk}',
+                  f'dossiers/{self.dossier.pk}/descendants')
+        sans, lecteur = (self._api('sans droit', ['stock_voir']),
+                         self._api('lecteur', ['ged_voir']))
+        self.assertEqual(
+            {r: sans.get(f'{BASE}/{r}/').status_code for r in routes},
+            dict.fromkeys(routes, 403))
+        self.assertEqual(
+            {r: lecteur.get(f'{BASE}/{r}/').status_code for r in routes},
+            dict.fromkeys(routes, 200))
+
+    def test_dt10_armoire_et_dossier_reserves_ne_se_lisent_pas(self):
+        from apps.ged.models import AclGed
+        lecteur = self._api('lecteur', ['ged_voir'])
+        prive = Cabinet.objects.create(company=self.co, nom='Direction')
+        racine = Folder.objects.create(company=self.co, cabinet=self.libre, nom='R')
+        enfant = Folder.objects.create(
+            company=self.co, cabinet=self.libre, parent=racine, nom='Salaires')
+        ferme = Folder.objects.create(company=self.co, cabinet=prive, nom='Paie')
+        for dossier in (enfant, ferme):
+            AclGed.objects.create(
+                company=self.co, folder=dossier, niveau='lecture',
+                utilisateur=make_user(self.co, f'dt10-{dossier.pk}', 'normal'))
+        self.assertNotIn('Direction', {
+            c['nom'] for c in lignes(lecteur.get(f'{BASE}/cabinets/'))})
+        sous = lecteur.get(f'{BASE}/dossiers/{racine.pk}/descendants/')
+        self.assertEqual([d['nom'] for d in sous.json()], [])
+        admin = auth(make_user(self.co, 'dt10-admin', 'admin'))
+        self.assertIn('Direction', {
+            c['nom'] for c in lignes(admin.get(f'{BASE}/cabinets/'))})

@@ -473,7 +473,7 @@ def _completer(ctx, tache, ligne, jour):
     if isinstance(rappel, dict):
         poser_rappel(tache, acteur=ctx.user, heure=rappel.get('heure'), jour=rappel.get('jour'),
                      ancre=rappel.get('ancre') or '', decalage_jours=rappel.get('decalage_jours') or 0,
-                     collecte=ctx.ops_taches)
+                     collecte=ctx.ops_taches, refuser_passe=False)  # la saisie place déjà l'heure passée
     return tache
 
 

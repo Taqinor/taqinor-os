@@ -46,7 +46,7 @@ function renderPage() {
 // contrat committé partagent la même valeur « 1 », un `getByText('1')`
 // global serait ambigu).
 function texteDeLaCarte(titre) {
-  return screen.getByText(titre).closest('div').textContent
+  return screen.getByText(titre).closest('a').textContent
 }
 
 describe('PortailClientAccueil — NTPRT9', () => {
@@ -62,6 +62,16 @@ describe('PortailClientAccueil — NTPRT9', () => {
       .toContain(String(RESUME.data.factures_impayees))
     expect(texteDeLaCarte('Tickets SAV ouverts'))
       .toContain(String(RESUME.data.tickets_ouverts))
+  })
+
+  it('PT-28 — chaque carte chiffrée mène à son écran', async () => {
+    portailApi.tableauDeBord.mockResolvedValue(reponseContrat('portail', 'client_tableau_de_bord'))
+    renderPage()
+    await screen.findByText('Devis en attente')
+    for (const [nom, adresse] of [[/Devis en attente/, 'devis'], [/Factures impayées/, 'factures'],
+      [/Tickets SAV ouverts/, 'sav'], [/Prochain jalon chantier/, 'chantiers']]) {
+      expect(screen.getByRole('link', { name: nom })).toHaveAttribute('href', `/portail/client/${adresse}`)
+    }
   })
 
   it('affiche le libellé du prochain jalon quand il existe', async () => {
@@ -89,6 +99,16 @@ describe('PortailClientAccueil — NTPRT9', () => {
     renderPage()
 
     expect(await screen.findByText('Tableau de bord indisponible')).toBeInTheDocument()
+  })
+
+  it('PT-32 — l’accueil ne promet pas une signature que « Mes devis » refuse', async () => {
+    portailApi.tableauDeBord.mockResolvedValue(
+      reponseContrat('portail', 'client_tableau_de_bord', 'exemple_vide'))
+    renderPage()
+    await screen.findByText('Prochain jalon chantier')
+    expect(screen.queryByText(/accepter en ligne/)).toBeNull()
+    expect(screen.getByRole('link', { name: /Mes devis/ }))
+      .toHaveTextContent('signer le devis final après la visite technique')
   })
 
   it('propose un lien vers « Mes chantiers »', async () => {

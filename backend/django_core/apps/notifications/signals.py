@@ -36,9 +36,13 @@ import logging
 
 from django.db.models.signals import post_save, pre_save
 
+from core.audit_registry import current_user
 from core.events import abonne_best_effort
 from core.numbering import est_reference_exemple
 
+from . import traitees
+from .gabarit import OBJET_MAX, confie, objet_de
+from .regroupement import TITRE_LEAD_ASSIGNE
 from .types_evenements import EventType
 from .services import notify, resolve_recipients_reason
 
@@ -66,6 +70,13 @@ def lead_pre_save(sender, instance, **kwargs):
     setattr(instance, _OLD_OWNER_ATTR, old)
 
 
+def textes_du_lead(lead):
+    """Ce qui nomme le prospect dans sa ligne « Nouveau lead assigné »."""
+    ville = getattr(lead, 'ville', '') or ''
+    return {'body': (lead.nom or '') + (f' — {ville}' if ville else ''),
+            'objet': objet_de(lead)[:OBJET_MAX]}
+
+
 def lead_post_save(sender, instance, created, **kwargs):
     old_owner = getattr(instance, _OLD_OWNER_ATTR, None)
     new_owner = instance.owner_id
@@ -73,20 +84,22 @@ def lead_post_save(sender, instance, created, **kwargs):
         return
     if instance.exemple:  # PEM21 — la fiche d'exemple n'est pas un lead reçu
         return
+    if old_owner:  # NT-22 — la passation n'attend plus l'ancien responsable
+        traitees.classer(instance.company, [f'lead:{instance.pk}'],
+                         {EventType.LEAD_ASSIGNED}, old_owner)
     if getattr(instance, 'is_deleted', False):
         return  # jamais « Nouveau lead assigné » pour un lead en corbeille
     try:
-        ville = getattr(instance, 'ville', '') or ''
         notify(
             user=instance.owner,
             event_type=EventType.LEAD_ASSIGNED,
-            title='Nouveau lead assigné',
-            body=(instance.nom or '') + (f' — {ville}' if ville else ''),
+            title=TITRE_LEAD_ASSIGNE,
             # WIR176 — `/leads/<pk>` n'existe pas côté front ; LeadsPage
             # consomme `?lead=<pk>` (même format que `_lead_id_from_link`
             # dans sweeps.py, à préserver).
             link=f'/crm/leads?lead={instance.pk}',
             reason='assigne_a_vous',  # VX212(a)
+            **textes_du_lead(instance), phrase=confie('ce prospect', current_user()),
         )
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception('notify LEAD_ASSIGNED failed (lead %s)', instance.pk)
@@ -116,12 +129,13 @@ def devis_post_save(sender, instance, created, **kwargs):
     from apps.ventes.selectors import predecesseur_accepte
     if predecesseur_accepte(instance) is not None:
         return
-    if getattr(instance, 'created_by', None) is None:
-        return
     # NTPLT11 — l'envoi est un effet DURABLE de l'outbox : livré tout de suite
     # (dans la transaction, comme avant) et, si la livraison échoue (Redis
     # coupé, panne), REJOUÉ par le worker au redémarrage — jamais perdu.
-    _confier_a_l_outbox(EFFET_DEVIS_ACCEPTE, instance)
+    # NT-05 — l'auteur voyage avec l'effet : rejoué plus tard, hors de toute
+    # requête, l'envoi sait encore qui ne pas prévenir.
+    _confier_a_l_outbox(EFFET_DEVIS_ACCEPTE, instance,
+                        auteur_id=getattr(current_user(), 'pk', None))
 
 
 # ── NTPLT11 — effets durables (outbox) des notifications de devis ───────────
@@ -134,7 +148,7 @@ EFFET_DEVIS_ACCEPTE = 'notifications.devis_accepted'
 EFFET_DEVIS_EXPIRE = 'notifications.devis_expired'
 
 
-def _confier_a_l_outbox(effet, devis):
+def _confier_a_l_outbox(effet, devis, **extra):
     """Écrit l'effet dans l'outbox et le livre tout de suite (point de
     sauvegarde) — jamais bloquant pour le save d'origine."""
     from django.db import transaction
@@ -142,7 +156,7 @@ def _confier_a_l_outbox(effet, devis):
     from core.events import IMMEDIAT_TRANSACTION, enqueue_durable
     try:
         with transaction.atomic():
-            enqueue_durable(effet, {'devis_id': devis.pk},
+            enqueue_durable(effet, {'devis_id': devis.pk, **extra},
                             company=devis.company_id,
                             immediat=IMMEDIAT_TRANSACTION)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
@@ -161,20 +175,26 @@ def _devis_de(outbox_event):
 
 
 def livrer_devis_accepte(outbox_event):
-    """Handler durable de ``EFFET_DEVIS_ACCEPTE`` : notifie le créateur."""
+    """Handler durable de ``EFFET_DEVIS_ACCEPTE`` : NT-05, prévient les
+    personnes liées au dossier, jamais celle qui vient d'accepter."""
+    from .destinataires import personnes_du_devis
     devis = _devis_de(outbox_event)
-    recipient = getattr(devis, 'created_by', None)
-    if recipient is None:
+    if devis is None:
         return
-    notify(
-        user=recipient,
-        event_type=EventType.DEVIS_ACCEPTED,
-        title='Devis accepté',
-        body=f'Le devis {devis.reference} a été accepté.',
-        # QX12be — deep-link qui ATTERRIT : /devis/<pk> n'existe pas côté
-        # front ; DevisList consomme le param ?devis=<pk>.
-        link=f'/ventes/devis?devis={devis.pk}',
-    )
+    for personne in personnes_du_devis(devis):
+        notify(
+            user=personne,
+            event_type=EventType.DEVIS_ACCEPTED,
+            title='Devis accepté',
+            body=f'Le devis {devis.reference} a été accepté.',
+            # QX12be — deep-link qui ATTERRIT : /devis/<pk> n'existe pas côté
+            # front ; DevisList consomme le param ?devis=<pk>.
+            link=f'/ventes/devis?devis={devis.pk}',
+            company=devis.company,
+            auteur=(outbox_event.payload or {}).get('auteur_id'),
+            objet=objet_de(devis.lead or devis.client),
+            phrase=f'Le devis {devis.reference} est accepté.',
+        )
 
 
 def livrer_devis_expire(outbox_event):
@@ -288,7 +308,8 @@ def workflow_etape_activee_receiver(sender, step, company, **kwargs):
     for approver in _managers(company, EventType.APPROVAL_REQUESTED):
         notify(
             approver, EventType.APPROVAL_REQUESTED, title, body=body,
-            link=link, company=company, reason=resolve_recipients_reason(
+            link=link, company=company, dossier=f'workflow:{step.pk}',
+            reason=resolve_recipients_reason(
                 company, EventType.APPROVAL_REQUESTED))
 
 
@@ -411,7 +432,8 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
             for approver in _managers(company, EventType.APPROVAL_REQUESTED):
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
-                    link=link, company=company, reason=resolve_recipients_reason(
+                    link=link, company=company,
+                    dossier=f'automation:{instance.pk}', reason=resolve_recipients_reason(
                         company, EventType.APPROVAL_REQUESTED))
             return
 
@@ -483,7 +505,8 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
                         f'{montant if voit else ""}\nObjet : {instance.objet}')
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
-                    link=link, company=company, reason=resolve_recipients_reason(
+                    link=link, company=company,
+                    dossier=f'installations:{instance.pk}', reason=resolve_recipients_reason(
                         company, EventType.APPROVAL_REQUESTED))
             return
 
@@ -551,12 +574,13 @@ def ged_demande_approbation_post_save(sender, instance, created, **kwargs):
                 notify(
                     approbateur, EventType.APPROVAL_REQUESTED, title,
                     body=body, link=link, company=company,
-                    reason='assigne_a_vous')
+                    dossier=f'ged:{instance.pk}', reason='assigne_a_vous')
             else:
                 for approver in _managers(company, EventType.APPROVAL_REQUESTED):
                     notify(
                         approver, EventType.APPROVAL_REQUESTED, title,
                         body=body, link=link, company=company,
+                        dossier=f'ged:{instance.pk}',
                         reason=resolve_recipients_reason(
                             company, EventType.APPROVAL_REQUESTED))
             return
@@ -680,3 +704,7 @@ def connect():
     post_save.connect(
         ged_demande_approbation_post_save, sender=GedDemandeApprobation,
         dispatch_uid='notifications_ged_demande_approbation_events')
+    # NT-01 / NT-03 — passations : ticket confié, collègue cité dans une note.
+    from . import passations
+    passations.connect()
+    traitees.connect()

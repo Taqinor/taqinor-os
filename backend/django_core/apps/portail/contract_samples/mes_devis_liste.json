@@ -20,11 +20,13 @@
         "options": [
           {
             "cle": "sans_batterie",
-            "libelle": "Sans batterie"
+            "libelle": "Sans batterie",
+            "total_ttc": "36400.00"
           },
           {
             "cle": "avec_batterie",
-            "libelle": "Avec batterie"
+            "libelle": "Avec batterie",
+            "total_ttc": "48500.00"
           }
         ],
         "exige_identite_entreprise": true,
@@ -114,11 +116,13 @@
         "options": [
           {
             "cle": "sans_batterie",
-            "libelle": "Sans batterie"
+            "libelle": "Sans batterie",
+            "total_ttc": "36400.00"
           },
           {
             "cle": "avec_batterie",
-            "libelle": "Avec batterie"
+            "libelle": "Avec batterie",
+            "total_ttc": "48500.00"
           }
         ],
         "exige_identite_entreprise": true
@@ -161,11 +165,13 @@
         "options": [
           {
             "cle": "sans_batterie",
-            "libelle": "Sans batterie"
+            "libelle": "Sans batterie",
+            "total_ttc": "36400.00"
           },
           {
             "cle": "avec_batterie",
-            "libelle": "Avec batterie"
+            "libelle": "Avec batterie",
+            "total_ttc": "48500.00"
           }
         ],
         "exige_identite_entreprise": true,
@@ -196,7 +202,7 @@
       }
     ]
   },
-  "options": "ADOC110 — ADDITIF : null si mono-option (`deux_options` faux), sinon la liste fixe [{cle:'sans_batterie', libelle:'Sans batterie'}, {cle:'avec_batterie', libelle:'Avec batterie'}] (= Devis.OptionAcceptee) ; la `cle` est la valeur à renvoyer dans `option` à l'acceptation. AUCUN montant : le chiffrage par option reste le PDF /proposal (règle #4). Servi par ADOC113 avec `deux_options`.",
+  "options": "ADOC110 — ADDITIF : null si mono-option (`deux_options` faux), sinon la liste fixe [{cle:'sans_batterie', libelle:'Sans batterie', total_ttc}, {cle:'avec_batterie', libelle:'Avec batterie', total_ttc}] (= Devis.OptionAcceptee) ; la `cle` est la valeur à renvoyer dans `option` à l'acceptation. PT-31 (01/01/2027) : `total_ttc` = le total TTC de l'option, `option_totaux` de Ventes (celui du PDF /proposal, règle #4, et de l'acceptation), pour que la liste montre les deux prix ; jamais un prix d'achat. Servi par ADOC113 avec `deux_options`.",
   "acceptation": {
     "endpoint": "POST /api/django/portail/mes-devis/{id}/accepter/",
     "corps": {

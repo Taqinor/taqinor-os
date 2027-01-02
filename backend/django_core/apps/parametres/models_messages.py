@@ -5,6 +5,8 @@ changement de champ, de ``Meta`` ou de nom de table — la table reste
 ``parametres_messagetemplate`` (split sans migration)."""
 from django.db import models
 
+from .sens_lecture import garder_le_sens
+
 
 # Modèles de message WhatsApp éditables (Paramètres → Messages). Placeholders
 # supportés : {civilite} {nom} {reference} {lien} {n}. Le défaut s'applique tant
@@ -902,6 +904,10 @@ class MessageTemplate(models.Model):
 
     @classmethod
     def get_corps(cls, company, cle, langue='fr'):
+        return garder_le_sens(cls._corps_saisi(company, cle, langue))
+
+    @classmethod
+    def _corps_saisi(cls, company, cle, langue):
         """Corps du message pour (company, cle, langue), défaut si absent.
 
         MRY12 — la Darija a son PROPRE défaut validé

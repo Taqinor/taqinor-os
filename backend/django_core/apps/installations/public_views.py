@@ -269,6 +269,34 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
                          confirmation_pose.confirmation_client(interv.installation)})
 
 
+class PublicDemandeLienThrottle(PublicTokenThrottle):
+    """PT-18 — une demande de nouveau lien : plafond bas, compteur distinct."""
+    scope = 'installations_public_demande_lien'
+
+    def get_rate(self):
+        return '5/min'
+
+
+_DemandeLienPublique = inline_serializer('DemandeLienPublique', {
+    'detail': serializers.CharField(),
+})
+
+
+class DemandeLienPubliqueView(_EntetesPublicsMixin, APIView):
+    """PT-18 — ``POST intervention/<token>/nouveau-lien/`` : le client d'un
+    lien mort demande un nouveau lien. Aucun champ lu. Toujours la même
+    réponse, jeton connu ou non (D-CHL5-16 : rien ne dit qu'un dossier existe)."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PublicDemandeLienThrottle]
+
+    @extend_schema(request=None, responses=_DemandeLienPublique)
+    def post(self, request, token):
+        from .demande_lien import demander_nouveau_lien
+        demander_nouveau_lien(token)
+        return Response({'detail': 'Demande envoyée.'})
+
+
 class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
     """ACHT1903 (D-CHL5-4) — une photo du chantier ACCEPTÉE par le bureau,
     servie au client par un jeton propre à la photo. Jeton inconnu, photo non

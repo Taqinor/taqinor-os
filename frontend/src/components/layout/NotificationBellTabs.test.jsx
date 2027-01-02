@@ -4,18 +4,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
-/* VX14 — Centre de notifications : le panneau groupait DÉJÀ par domaine en
-   sections empilées (Activités en retard / Garanties / Factures impayées /
-   Contrats à renouveler). On vérifie ici le passage aux onglets internes
-   déclaratifs (Activités / Échéances / Financier) avec compteur correct
-   (somme des groupes qu'ils contiennent), et que seul le groupe de l'onglet
-   actif est rendu à la fois.
-
-   NTADM19 — un 4e onglet « Annonces » (nouveautés produit de l'éditeur) s'est
-   ajouté depuis. Il est `toujoursVisible` (il ne dépend d'aucune app métier),
-   d'où 4 onglets attendus ici. Ses annonces sont INFORMATIVES : elles ne
-   gonflent jamais le badge ACTIONS de la cloche — l'assertion
-   « Notifications : 3 » plus bas le vérifie. */
+/* NT-19 — la cloche a deux vues. « À faire » s'ouvre d'abord et contient aussi
+   les échéances calculées (ex-onglets Activités, Échéances, Financier) ; les
+   nouveautés de l'ERP sont dans « Pour information » et ne comptent jamais dans
+   la pastille. */
 
 vi.mock('../../api/reportingApi', () => ({
   default: {
@@ -51,6 +43,8 @@ vi.mock('../../api/adminopsApi', () => ({
 }))
 
 import NotificationBell from './NotificationBell'
+import notificationsApi from '../../api/notificationsApi'
+import reportingApi from '../../api/reportingApi'
 
 // ODY27 — la palette/la cloche interrogent desormais la source UNIQUE des
 // apps visibles (`useInstalledApps`, ODY1), qui lit le store : un Provider
@@ -75,59 +69,51 @@ function renderBell() {
   )
 }
 
-describe('NotificationBell — onglets internes déclaratifs (VX14)', () => {
+describe('NotificationBell — deux vues (NT-19)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
   afterEach(() => {
     cleanup()
+    localStorage.clear()
     vi.useRealTimers()
-    vi.restoreAllMocks()
   })
+  const attendre = () => act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
 
-  it('affiche 4 onglets, un seul groupe actif à la fois, compteurs corrects', async () => {
+  it('« À faire » d’abord, échéances calculées comprises, avec leur nombre', async () => {
     renderBell()
-    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
-
-    await act(async () => { await Promise.resolve() })
-
-    // Les onglets déclarés existent (3 métier + « Annonces », NTADM19).
-    const tabs = screen.getAllByRole('tab')
-    expect(tabs).toHaveLength(4)
-    expect(screen.getByRole('tab', { name: /Activités/ })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Échéances/ })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Financier/ })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Annonces/ })).toBeInTheDocument()
-
-    // Onglet par défaut = Activités : le groupe "Activités en retard" est visible,
-    // "Garanties" et "Factures impayées" ne le sont pas.
-    await act(async () => { await vi.runOnlyPendingTimersAsync() })
-    expect(screen.getByText('Relancer client A')).toBeInTheDocument()
-    expect(screen.queryByText('Onduleur X')).not.toBeInTheDocument()
-    expect(screen.queryByText('FAC-001')).not.toBeInTheDocument()
-
-    // Bascule vers Échéances : Garanties apparaît, Activités disparaît.
-    fireEvent.click(screen.getByRole('tab', { name: /Échéances/ }))
-    expect(screen.getByText('Onduleur X')).toBeInTheDocument()
-    expect(screen.queryByText('Relancer client A')).not.toBeInTheDocument()
-
-    // Bascule vers Financier : Factures impayées apparaît.
-    fireEvent.click(screen.getByRole('tab', { name: /Financier/ }))
-    expect(screen.getByText('FAC-001')).toBeInTheDocument()
-    expect(screen.queryByText('Onduleur X')).not.toBeInTheDocument()
-
-    // Le compteur total (somme des groupes) reste correct sur le bouton cloche :
-    // 3 alertes dérivées + 0 non-lu du feed = 3.
+    await attendre()
     expect(screen.getByLabelText('Notifications : 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Notifications : 3'))
+    await attendre()
+
+    expect(screen.getAllByRole('tab').map((t) => t.textContent))
+      .toEqual(['À faire · 3', 'Pour information'])
+    for (const ligne of ['Relancer client A', 'Onduleur X', 'FAC-001']) {
+      expect(screen.getByText(ligne)).toBeInTheDocument()
+    }
+    // Jamais « rien n'attend » au-dessus de lignes affichées (NOT-05).
+    expect(screen.queryByText(/Rien n’attend/)).not.toBeInTheDocument()
+
+    // NT-13 — ouvrir la cloche vide la pastille, et la refermer ne la remet pas.
+    fireEvent.click(screen.getByLabelText('Notifications : 0'))
+    expect(screen.getByLabelText('Notifications : 0')).toBeInTheDocument()
   })
 
-  it('onglet vide affiche un message dédié plutôt qu’un panneau vide silencieux', async () => {
+  it('une information n’est que dans sa vue, et chaque vue vide le dit', async () => {
+    notificationsApi.list.mockImplementation(({ vue }) => Promise.resolve({
+      data: { results: vue === 'info' ? [{ id: 9, title: 'Devis ouvert', is_action: false, read: false }] : [] },
+    }))
+    reportingApi.getNotifications.mockResolvedValue({ data: {} })
     renderBell()
+    await attendre()
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
-    await act(async () => { await Promise.resolve() })
+    await attendre()
+    expect(screen.getByText('Rien n’attend un geste de vous.')).toBeInTheDocument()
+    expect(screen.queryByText('Devis ouvert')).not.toBeInTheDocument()
 
-    // Financier a 1 facture impayée (non vide) -> pas de message vide.
-    fireEvent.click(screen.getByRole('tab', { name: /Financier/ }))
-    expect(screen.queryByText('Rien à signaler ici')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Pour information' }))
+    expect(screen.getByText('Devis ouvert')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune information récente.')).not.toBeInTheDocument()
   })
 })

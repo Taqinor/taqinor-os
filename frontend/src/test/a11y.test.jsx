@@ -3,8 +3,8 @@
 // Sidebar) plutôt que des pages entières bruyantes, pour des assertions stables
 // et rapides. `vitest-axe` lance axe-core sur le DOM rendu et échoue sur toute
 // violation d'accessibilité (rôles, contrastes structurels, attributs ARIA…).
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
@@ -33,6 +33,12 @@ import Breadcrumbs from '../components/layout/Breadcrumbs'
 import BottomTabBar from '../components/layout/BottomTabBar'
 import Sidebar from '../components/layout/Sidebar'
 import Header from '../components/layout/Header'
+import DispositionSuivi from '../features/crm/relances/ColonneSuivi'
+import LigneSuivi from '../features/crm/relances/LigneSuivi'
+import ControleSuiviPanel from '../pages/crm/ControleSuiviPanel'
+import crmApi from '../api/crmApi'
+import { exempleContrat } from './fixtures/contractSamples'
+import { mockMatchMedia } from './matchMedia'
 import ClientQuickCreateModal from '../pages/ventes/ClientQuickCreateModal'
 
 expect.extend(axeMatchers)
@@ -182,7 +188,7 @@ describe('a11y (YHARD8) — dialogue Radix + formulaire + navigation principale'
 
   it('Header : le menu utilisateur (Radix DropdownMenu) est navigable au clavier et garde les hooks e2e existants', async () => {
     const store = configureStore({
-      reducer: { auth: (s = { user: { username: 'reda', email: 'r@x.ma' } }) => s },
+      reducer: { auth: (s = { user: { username: 'reda', email: 'r@x.ma' }, role: 'admin' }) => s },
     })
     const { container } = render(
       <Provider store={store}>
@@ -196,5 +202,58 @@ describe('a11y (YHARD8) — dialogue Radix + formulaire + navigation principale'
     // Sélecteurs e2e intacts (préservés, jamais renommés par cette passe a11y).
     expect(container.querySelector('.header-title')).toBeInTheDocument()
     expect(container.querySelector('.header-cmdk-kbd')).toBeInTheDocument()
+  })
+})
+
+// L5S-180 — le suivi commercial : chaque champ et chaque bouton porte un nom, dans chaque état de la file.
+describe('a11y (L5S-180) — le suivi commercial', () => {
+  const matchMediaDorigine = window.matchMedia
+  const LIGNES = [
+    { id: 1, lead: 11, lead_nom: 'Client Essai A', libelle: 'Appel de suivi', canal: 'appel', cadence: 'contact', statut: 'a_faire', lead_telephone: '+212500000001', overdue: true, jours_ouvres_retard: 3 },
+    { id: 2, lead: 12, lead_nom: 'Client Essai B', libelle: 'Message après devis', canal: 'whatsapp', cadence: 'contact', statut: 'a_faire', lead_whatsapp: '+212500000002' },
+  ]
+  const gestes = { onFait: vi.fn(), onSauter: vi.fn(), onReporter: vi.fn(), onOuvrirMessage: vi.fn() }
+  beforeEach(() => {
+    vi.spyOn(crmApi, 'getPanneauAppel').mockResolvedValue({ data: exempleContrat('crm', 'panneau_appel') })
+    vi.spyOn(crmApi, 'getControleSuivi').mockImplementation(({ liste }) => Promise.resolve({
+      data: liste ? exempleContrat('crm', 'controle_suivi', 'exemple_liste') : exempleContrat('crm', 'controle_suivi'),
+    }))
+  })
+  afterEach(() => { window.matchMedia = matchMediaDorigine; vi.restoreAllMocks() })
+  const monterFile = (large) => {
+    window.matchMedia = matchMediaDorigine
+    if (large) mockMatchMedia((q) => q.includes('min-width'))
+    return render(
+      <Provider store={authStore()}><MemoryRouter><main><h1>Relances</h1>
+        <DispositionSuivi
+          lignes={LIGNES} onOuvrirMessage={vi.fn()}
+          file={<ul>{LIGNES.map((etape) => <LigneSuivi key={etape.id} etape={etape} {...gestes} />)}</ul>}
+        />
+      </main></MemoryRouter></Provider>,
+    )
+  }
+  const ligne = () => document.querySelector('[data-ligne="1"]')
+  const bouton = (name) => fireEvent.click(within(ligne()).getAllByRole('button', { name })[0])
+  const verifier = async () => expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations()
+
+  describe.each([['grand écran', true], ['téléphone', false]])('%s', (_nom, large) => {
+    it.each([
+      ['la file', () => {}],
+      ['la ligne dépliée', () => bouton('Appel de suivi')],
+      ['le report', () => (large ? bouton('Reporter') : (bouton(/^Plus de gestes pour/), fireEvent.click(document.querySelector('.cs-plus__menu [data-code="reporter"], .cs-plus__feuille [data-code="reporter"]') ?? ligne().querySelector('[data-code="reporter"]'))))],
+      ['l’appel', async () => { bouton('Appeler'); await screen.findByTestId('issues-appel') }],
+      ['l’aide du clavier', () => fireEvent.keyDown(document.body, { key: '?' })],
+    ])('%s : 0 erreur axe', async (_etat, ouvrir) => {
+      monterFile(large)
+      await ouvrir()
+      await verifier()
+    })
+
+    it('le contrôle : 0 erreur axe', async () => {
+      if (large) mockMatchMedia((q) => q.includes('min-width'))
+      render(<Provider store={authStore()}><MemoryRouter><main><h1>Contrôle</h1><ControleSuiviPanel pleine /></main></MemoryRouter></Provider>)
+      await screen.findByTestId('controle-page')
+      await verifier()
+    })
   })
 })

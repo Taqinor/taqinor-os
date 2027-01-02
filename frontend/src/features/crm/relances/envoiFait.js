@@ -1,6 +1,7 @@
 // La logique d'envoi des panneaux de `RelanceEtapeRow.jsx`, SANS affichage :
 // chaque fonction reçoit en arguments les valeurs, les setters et les
 // callbacks du parent qu'elle utilise. L'état, lui, reste dans la ligne.
+import { direVeille } from './direGeste'
 import crmApi from '../../../api/crmApi'
 import { toastInfo } from '../../../lib/toast'
 import { messageProchaineTouche, effacerBrouillon } from './brouillonTouche'
@@ -27,13 +28,14 @@ export const VEILLE_PROPOSEE_APRES_JOURS = 7
 // state se réinitialise dès le succès dans les parents qui retirent la
 // ligne).
 export function envoyerFait(payload, messageAPropose, {
-  etape, onFait, fermer, onOuvrirMessage, afficherRefus,
+  etape, onFait, fermer, onOuvrirMessage, afficherRefus, annoncer = true,
 }) {
   Promise.resolve(onFait(etape.id, payload)).then((data) => {
     // CAD80 — la touche est enregistrée : le brouillon n'a plus d'objet.
     effacerBrouillon(etape.id)
     fermer()
-    const message = messageProchaineTouche(data?.prochaine_touche)
+    // Dans la file (`annoncer` faux), c'est « Dernier geste » qui dit la suite, une seule fois.
+    const message = annoncer && messageProchaineTouche(data?.prochaine_touche)
     if (message) toastInfo(message)
     // CAD-A — l'accusé convenu (« je ne vous rappellerai plus »…) est
     // PROPOSÉ dans la modale d'aperçu du parent (elle survit au retrait de
@@ -94,16 +96,37 @@ export function composerPayload({
   return payload
 }
 
+/** Une réponse envoyée d'un seul geste depuis la ligne : le MÊME corps que « Fait » puis « Confirmer », sans
+ *  autre champ que la date d'un rappel. `reponseDirecte` dit si rien d'autre n'est exigé. */
+export function envoyerDirect(etape, reponse, { rappelLe = '', rappelHeure = '', note = '' }, contexte) {
+  const toucheMessage = ['whatsapp', 'email'].includes(etape.canal)
+  const rien = () => {}
+  envoyerFait(composerPayload({
+    reponseChoisie: reponse, note, rappelLe, rappelHeure, toucheMessage,
+    messageOuvertLe: etape.message_ouvert_le, reponseParTelephone: reponse.id === 'joint_telephone',
+    setErreurOutcome: rien, setErreurLangue: rien,
+  }), reponse.message, { etape, fermer: rien, annoncer: false, ...contexte })
+}
+
+/** Vrai quand une réponse peut partir sans passer par « Fait » (le panneau de la ligne demande lui-même la
+ *  date d'un rappel et la confirmation de « Ne plus me contacter »). */
+export function reponseDirecte(etape, reponse) {
+  return Boolean(reponse) && !reponse.geste && !reponse.raison && !reponse.motif_perte
+    && !(etape.appel_decision && reponse.outcome === 'joint')
+}
+
 export function confirmerReporter({
   etape, reportDate, reportHeure, reportPasse, modeReport,
-  onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel,
+  onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel, annoncer = true,
 }) {
   if (!reportDate || reportPasse) return
   // F1 — forme SÛRE ancrée Casablanca CÔTÉ SERVEUR (`_parse_rappel`) :
   // jamais un `new Date(...).toISOString()`, qui interprète
   // `${date}T${heure}:00` dans le fuseau du NAVIGATEUR et décale l'heure
   // réellement reportée dès que l'agent n'est pas sur ce fuseau.
-  const payload = { rappel_le: reportDate, rappel_heure: reportHeure || '09:00' }
+  // Dans la file, sans heure saisie, rien n'est inventé : le serveur choisit l'heure et la rend (`due_at`). La frise
+  // de la fiche envoie encore 09:00 (`RelanceEtapeRow`), demande écrite à la session fiche.
+  const payload = { rappel_le: reportDate, ...(reportHeure && { rappel_heure: reportHeure }) }
   const enVeille = modeReport === 'veille'
   if (enVeille) payload.mode = 'veille'
   // SUIVI-REFUS (incident du double clic sur « Reporter », SUIVI E8) : le
@@ -118,12 +141,8 @@ export function confirmerReporter({
     // montée après un report (la touche est déplacée, pas retirée) et
     // affichait encore « Confirmer » cliquable.
     fermer()
-    if (!enVeille || !data) return
-    // La réponse serveur dit ce qui s'est réellement passé : la touche
-    // déplacée (même barreau) ou la première touche d'un réveil daté.
-    toastInfo(data.cadence === 'reveil' && etape.cadence !== 'reveil'
-      ? 'Plus d’un mois d’attente : le suivi est arrêté et un réveil est daté.'
-      : 'Dossier en veille : le suivi reprendra à cette même étape.')
+    const veille = annoncer && direVeille(etape, payload, data)
+    if (veille) toastInfo(veille)
   }).catch(afficherRefus)
 }
 

@@ -12,7 +12,7 @@ import SigneEtat from './SigneEtat'
 
    numero { affiche, tel, aCorriger } · retard { jours, texte, signe }
    gestePrincipal { code, libelle, icone (élément), onClick, href, occupe, dore }
-   gestesSecondaires [{ code, libelle, onClick, href, inactif }], six au plus
+   gestesSecondaires [{ code, libelle, suite, onClick, href, inactif }], six au plus
    `children` remplace les gestes (l'issue d'un appel).
 
    L5S-209 — états : sans titre, « Rien de prévu » ; `nePlusContacter` retire tout
@@ -151,6 +151,10 @@ export default function ProchaineAction({
                 ))}
               </div>
             )}
+            {/* L5S-142 — ce qu'un geste en un clic entraîne, lu AVANT le clic. */}
+            {secondaires.filter((g) => g.suite).map((g) => (
+              <p key={g.code} className="cs-action__effets">{g.libelle} : {g.suite}</p>
+            ))}
           </>
         )}
       </div>

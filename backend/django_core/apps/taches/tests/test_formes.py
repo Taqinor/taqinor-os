@@ -123,7 +123,8 @@ class TachesChargeesContreEchantillonsTests(TestCase):
         return charger(taches_de(self.compte).filter(pk=20)).get()
 
     def test_tache_rend_exactement_tache_json(self):
-        rendu = formes.TacheSerializer(self._tache(), context=self.contexte).data
+        contexte_ = {**self.contexte, 'prochain_jour_ouvre': datetime.date(2026, 11, 18)}
+        rendu = formes.TacheFicheSerializer(self._tache(), context=contexte_).data
         self.assertEqual(list(rendu), list(exemple('tache')))
         self.assertEqual(rendu_json(rendu), heure_murale(exemple('tache')))
 

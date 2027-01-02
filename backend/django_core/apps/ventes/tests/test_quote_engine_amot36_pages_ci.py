@@ -329,3 +329,131 @@ class PagesCiTests(SimpleTestCase):
                 doc = self._rendre(sample, renderer, 40)
                 texte = " ".join(page.get_text() for page in doc)
                 self.assertIn("Suite des conditions", texte)
+
+
+# ── ADNV30 / ADNV39 — capacité NOMINALE au client (fondateur 04/12/2026) ────
+
+_NOMINAL, _UTILE = 46.08, 41.47
+
+
+def _avec_nominal(data, nominal=_NOMINAL, nominal_depart=5.12):
+    """9 batteries de 5,12 kWh nominaux (4,6 utiles) : l'option « avec » et le
+    départ à une batterie, formes ``etude_ci`` servies par ADNV32."""
+    data = _avec_depart(data, capacite_utile_kwh=4.6,
+                        capacite_nominale_kwh=nominal_depart)
+    avec = data["etude"]["etude_ci"]["option_avec"]
+    avec["batterie"] = {"quantite": 9, "capacite_utile_kwh": _UTILE,
+                        "capacite_nominale_kwh": nominal}
+    avec["bilan"]["batterie"]["capacite_utile_kwh"] = _UTILE
+    return data
+
+
+def _texte_client(html):
+    """Le texte LU par le client : ni styles, ni balises, ni attributs (les
+    identifiants et hachages ne sont pas du texte)."""
+    import html as h
+    import re
+    html = re.sub(r"<(style|script)\b.*?</\1>", " ", html, flags=re.S | re.I)
+    return " ".join(h.unescape(re.sub(r"<[^>]*>", "", html)).split())
+
+
+_UTILE_IMPRIMEE = (r"kWh\s+utiles|usable\s+kWh|kWh\s+usable|سعة مفيدة|بسعة مفيدة"
+                   r"|(?<!\d)41[.,]5\s*(?:kWh|كيلوواط)|(?<!\d)4[.,]6\s*(?:kWh|كيلوواط)")
+
+
+def _rendus_clients_ci(lg):
+    """LA LISTE des endroits où la capacité de la batterie C&I atteint le
+    client, ``(nom, texte lu)`` — un nouvel imprimeur s'ajoute ICI."""
+    from apps.ventes.quote_engine.ci import mentions, synthese
+    from apps.ventes.quote_engine.commercial import render as c_render
+    from apps.ventes.quote_engine.industriel import render as i_render
+    from apps.ventes.tests.test_qjr120_hypotheses_industriel import _data
+
+    def com():
+        d = _avec_nominal(c_sample.build())
+        d["langue_sortie"] = lg
+        return d
+
+    def ind():
+        d = _avec_nominal(_option_avec_chiffree(_data()))
+        d["langue_sortie"] = lg
+        return d
+
+    yield ("mentions.valeur_option_avec (phrase)",
+           mentions.valeur_option_avec(com())["textes"][lg])
+    yield ("mentions.depart_une_batterie_option_avec (page publique)",
+           mentions.depart_une_batterie_option_avec(com())["textes"][lg])
+    public = synthese._option_batterie(com())
+    yield ("synthese._option_batterie.valeur_chiffree (page publique)",
+           public["valeur_chiffree"]["textes"][lg])
+    yield ("synthese._option_batterie.depart_une_batterie (page publique)",
+           public["depart_une_batterie"]["textes"][lg])
+    yield ("PDF commercial (blocs.bloc_option_avec, equip, départ)",
+           _texte_client(c_render.build_html(c_renderer._augment(com()))))
+    yield ("PDF industriel (finance, finance_deux._titre_option)",
+           _texte_client(i_render.build_html(i_renderer._augment(ind()))))
+
+
+class CapaciteNominaleClientTests(SimpleTestCase):
+    def test_contrats_nomment_la_capacite_nominale(self):
+        """ADNV30 — le contrat du départ (exemple + règle de sortie) et la
+        forme ``option_avec.batterie`` de l'aperçu portent le nominal."""
+        import json
+        import os
+        dossier = os.path.join(os.path.dirname(__file__), os.pardir, "contract_samples")
+        with open(os.path.join(dossier, "devis_depart_une_batterie.json"), encoding="utf-8") as fh:
+            depart = json.load(fh)
+        with open(os.path.join(dossier, "etude_ci_preview.json"), encoding="utf-8") as fh:
+            apercu = fh.read()
+        self.assertIn("capacite_nominale_kwh", depart["etude_ci_depart_une_batterie"])
+        self.assertIn("capacite_nominale_kwh", depart["regles_sorties"])
+        # Conservée : les calculs internes restent en utile.
+        self.assertIn("capacite_utile_kwh", depart["etude_ci_depart_une_batterie"])
+        self.assertIn("capacite_nominale_kwh", apercu)
+
+    def test_nominal_imprime_quand_servi(self):
+        """ADNV39 — phrase de l'option, carte « … batterie de 46,1 kWh » et
+        départ disent le nominal, en fr / en / ar."""
+        from apps.ventes.quote_engine.ci.mentions import (
+            depart_une_batterie_option_avec, valeur_option_avec)
+        from apps.ventes.quote_engine.industriel import finance_deux
+        from apps.ventes.quote_engine.montants import format_langue
+        from apps.ventes.tests.test_qjr120_hypotheses_industriel import _data
+        for lg, cap, une in (("fr", "46,1", "5,12"), ("en", "46.1", "5.12"),
+                             ("ar", "46,1", "5,12")):
+            data = _avec_nominal(_option_avec_chiffree(_data()))
+            data["langue_sortie"] = lg
+            d = i_renderer._augment(data)
+            with format_langue(data):  # le contexte posé par le rendu réel (séparateur)
+                carte = finance_deux._titre_option(
+                    d, {"cle": "avec"}, lambda cle, defaut="", **_k: defaut)[1]
+            textes = {
+                "option": (valeur_option_avec(data)["textes"][lg], cap),
+                "carte": (_texte_client(carte), cap),
+                "depart": (depart_une_batterie_option_avec(data)["textes"][lg], une),
+            }
+            for nom, (texte, attendu) in textes.items():
+                with self.subTest(langue=lg, imprimeur=nom):
+                    self.assertIn(attendu, texte)
+                    self.assertNotRegex(texte, _UTILE_IMPRIMEE)
+                    if lg == "fr" and nom != "depart":
+                        self.assertRegex(texte, r"[Bb]atterie de 46,1\s*kWh")
+            if lg == "fr":
+                self.assertIn("1 batterie de 5,12 kWh", textes["depart"][0])
+
+    def test_sans_nominal_le_texte_d_hier(self):
+        """ADNV39 — nominal ``null`` (fiche muette) : « kWh utiles », jamais un
+        nominal dérivé de l'utile."""
+        from apps.ventes.quote_engine.ci.mentions import (
+            depart_une_batterie_option_avec, valeur_option_avec)
+        data = _avec_nominal(c_sample.build(), nominal=None, nominal_depart=None)
+        self.assertIn("41,5 kWh utiles", valeur_option_avec(data)["textes"]["fr"])
+        self.assertIn("4,6 kWh utiles",
+                      depart_une_batterie_option_avec(data)["textes"]["fr"])
+
+    def test_garde_de_classe_aucun_rendu_client_ne_porte_l_utile(self):
+        for lg in ("fr", "en", "ar"):
+            for nom, texte in _rendus_clients_ci(lg):
+                with self.subTest(langue=lg, endroit=nom):
+                    self.assertRegex(texte, r"(?:46[.,]1|5[.,]12)\s*(?:kWh|كيلوواط)")
+                    self.assertNotRegex(texte, _UTILE_IMPRIMEE)

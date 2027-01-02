@@ -46,9 +46,12 @@ from apps.records.openapi import (
 )
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
-from . import openapi as oa, selectors, services
+from . import openapi as oa, pieces_comptables, selectors, services
+from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
-    ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin)
+    ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
+    gardes_d_un_lien_client)
+from .recherche_pieces import ClientDesDocumentsMixin
 from .corps_requete import (
     GedArchiverLegalementCorps,
     GedDemandeDispositionCorps, GedDemandeSignatureCorps, GedLegalHoldCorps,
@@ -72,6 +75,8 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
+from .infos_publiques import infos_depot
+from .reponses import reponse_fichier
 from .serializers import (
     AclGedSerializer,
     AnnotationDocumentSerializer, ArchivageLegalSerializer, CabinetSerializer,
@@ -103,9 +108,9 @@ READ_ACTIONS = ['list', 'retrieve']
 # ``sav_gerer`` pouvait geler ou caviarder un document).
 #
 # Trois codes, deux paliers :
-#   * ``ged_voir``        — lecture (déclaratif : la LECTURE GED reste ouverte à
-#     tout rôle interne via ``IsAnyRole``, contrat GED37 — WIR174 ne referme PAS
-#     les branches de lecture) ;
+#   * ``ged_voir``        — lecture : exigée par ``LectureDuModule`` (un code du
+#     module suffit) sur les documents, les dépôts et, depuis DT-02, les
+#     partages ; les vues en ``IsAnyRole`` restent lisibles de tout rôle ;
 #   * ``ged_gerer``       — écriture documentaire courante (mappé sur tous les
 #     rôles qui écrivaient déjà : aucun accès retiré) ;
 #   * ``ged_gouvernance`` — DIRECTION SEULE : poser/lever un legal hold,
@@ -217,7 +222,7 @@ def _refus_sous_arbre_non_vide(folder_ids):
         status=status.HTTP_409_CONFLICT)
 
 
-class CabinetViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class CabinetViewSet(DroitsArmoireMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """Cabinets (armoires racines) d'une société."""
     queryset = Cabinet.objects.all()
     serializer_class = CabinetSerializer
@@ -228,7 +233,7 @@ class CabinetViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         return [IsResponsableOrAdmin()]
 
     def destroy(self, request, *args, **kwargs):
@@ -243,7 +248,7 @@ class CabinetViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=oa.Q_FOLDERS))
-class FolderViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class FolderViewSet(DroitsDossierMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """Dossiers arborescents (chemin matérialisé). Filtrable par cabinet et
     parent ; expose le sous-arbre via l'action `descendants`."""
     queryset = Folder.objects.select_related('cabinet', 'parent').all()
@@ -256,7 +261,7 @@ class FolderViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in READ_ACTIONS or self.action in (
                 'descendants', 'favori'):
-            return [IsAnyRole()]
+            return [LectureDuModule()]
         return [IsResponsableOrAdmin()]
 
     def _resolve_company_folder(self, folder_id):
@@ -283,10 +288,6 @@ class FolderViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
         # ADOC5 — l'arbre ne montre que les dossiers lisibles (ACL GED19).
         return selectors.folders_visibles(qs, self.request.user)
 
-    def perform_create(self, serializer):
-        # company posée côté serveur (jamais du corps).
-        serializer.save(company=self.request.user.company)
-
     def destroy(self, request, *args, **kwargs):
         """ADOC2 — refuse (409) un dossier dont le sous-arbre contient un
         document ; un dossier vide se supprime toujours (204)."""
@@ -302,7 +303,7 @@ class FolderViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     def descendants(self, request, pk=None):
         """Sous-arbre strict du dossier (via le chemin matérialisé)."""
         folder = self.get_object()
-        qs = folder.descendants()
+        qs = selectors.folders_visibles(folder.descendants(), request.user)
         data = FolderSerializer(qs, many=True, context={'request': request}).data
         return Response(data)
 
@@ -431,7 +432,7 @@ class CoffreViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=oa.Q_DOCUMENTS))
-class DocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """Documents logiques (conteneurs versionnés) d'une société.
 
     GED8 — l'ACL coffre-fort est appliquée en lecture : un document placé dans
@@ -1531,7 +1532,7 @@ class DocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
         `POST …/documents/<id>/purger/`. Effacement RÉEL et irréversible — exige
         que le document soit DÉJÀ dans la corbeille (sinon 400). Les gardes
         légales restent respectées : archivage légal (GED23) ou legal hold actif
-        (GED24) → 403 (jamais 500). Le document cible est résolu dans la
+        (GED24) → 403 (jamais 500) ; pièce comptable (DT-07) → 409 expliqué. Le document cible est résolu dans la
         corbeille de la société (autre société / vivant → 404). Écriture :
         responsable/admin."""
         document = self._get_corbeille_object(request, pk)
@@ -1541,7 +1542,7 @@ class DocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
                 status=selectors.statut_hors_corbeille(request.user, pk))
         self.check_object_permissions(request, document)  # ASEC38 — ACL
         try:
-            services.purger_definitivement(document)
+            pieces_comptables.purger(document, request)  # DT-07 — 409
         except (ArchivageLegalError, LegalHoldError) as exc:
             return Response(
                 {'detail': str(exc)}, status=status.HTTP_403_FORBIDDEN)
@@ -2276,7 +2277,7 @@ class DocumentVersionViewSet(CorpsObjetMixin, ParsersParActionMixin, TenantMixin
         from django.db.models import ProtectedError, RestrictedError
         from rest_framework.exceptions import PermissionDenied
         try:
-            instance.delete()
+            pieces_comptables.supprimer_version(instance, self.request)
         except (ArchivageLegalError, LegalHoldError) as exc:
             raise PermissionDenied(str(exc))
         except (ProtectedError, RestrictedError):
@@ -2426,11 +2427,7 @@ class DocumentVersionViewSet(CorpsObjetMixin, ParsersParActionMixin, TenantMixin
                         else ACCES_TELECHARGEMENT),
             adresse_ip=_ip_client(request))
 
-        resp = HttpResponse(data, content_type=mime)
-        resp['Content-Disposition'] = f'{disposition}; filename="{safe_name}"'
-        resp['X-Content-Type-Options'] = 'nosniff'
-        resp['Content-Security-Policy'] = 'sandbox'  # ADOC8
-        return resp
+        return reponse_fichier(data, mime, disposition, safe_name, cadre=True)
 
 
 @extend_schema_view(
@@ -2721,8 +2718,8 @@ class PartageGedViewSet(PartageEcritureMixin, CorpsObjetMixin, TenantMixin, view
     généré côté serveur. Le mot de passe se pose via le champ `password`
     (write-only) — jamais renvoyé en clair.
 
-    Lecture : tout rôle authentifié (un responsable suit ses partages).
-    Création/modification/révocation : responsable/admin.
+    Lecture : un code du module Documents (DT-02 — la liste porte des noms de
+    documents et des échéances). Création/modification/révocation : responsable/admin.
     """
     queryset = PartageGed.objects.select_related(
         'document', 'created_by', 'company').all()
@@ -2733,8 +2730,8 @@ class PartageGedViewSet(PartageEcritureMixin, CorpsObjetMixin, TenantMixin, view
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
-        return [IsResponsableOrAdmin()]
+            return [LectureDuModule()]
+        return gardes_d_un_lien_client(self.action)
 
     def get_queryset(self):
         # ADOC6 — partages des seuls documents visibles de l'appelant.
@@ -3754,7 +3751,7 @@ class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
     `company`/`created_by`/`token` posés côté serveur. L'accès public au dépôt
     passe par l'endpoint token-only `public_depot` (AllowAny), jamais par ce
-    viewset. Lecture : tout rôle. Création/révocation : responsable/admin."""
+    viewset. Lecture : un code du module. Création/révocation : responsable/admin."""
     queryset = DepotPublic.objects.select_related('folder', 'created_by').all()
     serializer_class = DepotPublicSerializer
     parser_classes = [JSONParser]
@@ -3764,10 +3761,13 @@ class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return [IsResponsableOrAdmin()]
+        return gardes_d_un_lien_client(self.action)
 
     def get_queryset(self):
-        qs = super().get_queryset().filter(company=self.request.user.company)
+        # DT-04 — dépôts des seuls dossiers lisibles (règle ADOC6 des partages).
+        user = self.request.user
+        qs = super().get_queryset().filter(folder__in=selectors.folders_visibles(
+            Folder.objects.filter(company=user.company), user))
         folder = self.request.query_params.get('folder')
         if folder:
             qs = qs.filter(folder_id=folder)
@@ -4807,11 +4807,7 @@ def public_partage(request, token):
         partage.document, utilisateur=None, type_acces=ACCES_PUBLIC,
         adresse_ip=_ip_client(request))
 
-    resp = HttpResponse(data, content_type=mime)
-    resp['Content-Disposition'] = f'{disposition}; filename="{safe_name}"'
-    resp['X-Content-Type-Options'] = 'nosniff'
-    resp['Content-Security-Policy'] = 'sandbox'  # ADOC8
-    return _ged_noindex(resp)
+    return _ged_noindex(reponse_fichier(data, mime, disposition, safe_name))
 
 
 # ── XGED7 — Endpoint PUBLIC (sans login) de DÉPÔT par jeton ──────────────────
@@ -4858,12 +4854,7 @@ def public_depot(request, token):
             status=status.HTTP_410_GONE))
 
     if request.method == 'GET':
-        return _ged_noindex(Response({
-            'message': depot.message,
-            'quota_fichiers_restant': (
-                None if depot.quota_fichiers is None
-                else max(0, depot.quota_fichiers - depot.depots_effectues)),
-        }))
+        return _ged_noindex(Response(infos_depot(depot)))
 
     file = request.FILES.get('file')
     if not file:
@@ -5372,10 +5363,8 @@ def _servir_document_a_signer(request, demande):
     safe_name = nom_fichier_sur(
         version.filename or demande.document.nom or 'document')
     disposition = 'inline' if mime in _INLINE_MIMES else 'attachment'
-    resp = HttpResponse(data, content_type=mime)
-    resp['Content-Disposition'] = f'{disposition}; filename="{safe_name}"'
-    resp['X-Content-Type-Options'] = 'nosniff'
-    return _ged_noindex(resp)
+    return _ged_noindex(reponse_fichier(
+        data, mime, disposition, safe_name, cadre=True, sandbox=False))
 
 
 def _demande_lisible_par_jeton(demande):

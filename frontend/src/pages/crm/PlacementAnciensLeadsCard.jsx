@@ -233,11 +233,11 @@ export default function PlacementAnciensLeadsCard() {
             </div>
           )}
           {interrompu ? (
-            <Button size="sm" onClick={reprendre} disabled={applying}>
+            <Button size="sm" variant="outline" onClick={reprendre} disabled={applying}>
               Reprendre
             </Button>
           ) : (
-            <Button size="sm" onClick={appliquer} disabled={!aApercu || donnees?.a_placer === 0 || applying}>
+            <Button size="sm" variant="outline" onClick={appliquer} disabled={!aApercu || donnees?.a_placer === 0 || applying}>
               Appliquer
             </Button>
           )}

@@ -3,6 +3,7 @@
 Vérifie l'agrégation des documents d'un client et d'un chantier, l'isolation
 multi-tenant (404 inter-société), et la présence des URLs de téléchargement.
 """
+from datetime import date
 from decimal import Decimal
 
 from django.test import SimpleTestCase, TestCase
@@ -42,7 +43,7 @@ class PapiersDuChantierSansBaseTest(SimpleTestCase):
             self.assertEqual(len(_chantier_post_sale_docs(chantier)), nombre, (statut, annule))
         self.assertEqual(
             [_date_lue(d) for d in ('2026-12-24T09:15:00+00:00', '2026-12-24', None)],
-            ['24/12/2026', '24/12/2026', ''])
+            [date(2026, 12, 24), date(2026, 12, 24), None])
 
     def test_les_gardes_de_l_apercu_sont_celles_de_la_route(self):
         """D4 — si la route change de garde, ce test rougit."""
@@ -236,9 +237,12 @@ class ArchiveDocumentsTest(TestCase):
         url = f'/api/django/reporting/archive/client/{self.client_obj.id}/'
         r = self.api.get(url, {'export': 'xlsx', 'type': 'devis'})
         ws = load_workbook(io.BytesIO(r.content)).active
-        # En-tête + lignes devis uniquement.
+        # Filtre annoncé, en-tête, puis lignes devis uniquement.
+        self.assertEqual(ws['A1'].value, 'Type : Devis')
         self.assertEqual(
-            [c.value for c in ws[1]], ['Type', 'Référence', 'Date'])
+            [c.value for c in ws[2]], ['Type', 'Référence', 'Date'])
+        for i in range(3, ws.max_row + 1):
+            self.assertTrue(ws.cell(row=i, column=3).is_date)
         body_types = {ws.cell(row=i, column=1).value
-                      for i in range(2, ws.max_row + 1)}
+                      for i in range(3, ws.max_row + 1)}
         self.assertTrue(body_types <= {'Devis'})

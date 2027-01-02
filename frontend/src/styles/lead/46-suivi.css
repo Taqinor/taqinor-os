@@ -34,8 +34,11 @@
   align-content: start;
   min-width: 0;
 }
-/* Le défilement reste dans la page : la marge négative laisse vivre les ombres. */
+/* Le défilement reste dans la page : la marge négative laisse vivre les ombres.
+   L5S-281 — `position: relative` : un texte « lu seulement » (`.sr-only`, en absolu) reste dans la zone qui
+   défile ; sans lui il s'accrochait à `body` et allongeait le document d'une bande vide sous la coque. */
 .cs-coque[data-cadre='plein'] .cs-corps {
+  position: relative;
   min-height: 0;
   overflow: auto;
   margin: 0 calc(-1 * var(--marge)) calc(-1 * var(--marge));
@@ -94,6 +97,8 @@ button.cs-jauge { cursor: pointer; }
   font-size: var(--t-12);
 }
 
+.cs-ajour--non { color: var(--texte-2); }
+
 /* Rail : 76 px, rayon 20, tuiles de 64 px. */
 .cs-coque .cs-rail {
   display: flex;
@@ -141,6 +146,7 @@ button.cs-jauge { cursor: pointer; }
 .cs-rail__tuile[data-courant='oui'] { color: var(--texte-1); font-weight: 600; text-decoration: underline; }
 .cs-rail__tuile:focus-visible,
 .cs-rail__lien:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
+.cs-rail__compte { position: absolute; top: 4px; right: 4px; min-width: 20px; padding: 0 6px; border-radius: var(--r-puce); background: var(--regler); color: var(--fond); font-size: var(--t-12); font-weight: 700; line-height: 20px; font-variant-numeric: tabular-nums; }
 .cs-rail__plus { margin-top: auto; }
 .crm-jetons.cs-rail__liste {
   width: auto;
@@ -207,7 +213,7 @@ button.cs-jauge { cursor: pointer; }
   white-space: nowrap;
   cursor: pointer;
 }
-@media (hover: hover) { .cs-filtre:hover { background: var(--surface-3); } }
+@media (hover: hover) { .cs-filtre:hover { background: var(--surface-3); } .cs-filtre:hover .cs-filtre__compte { color: var(--texte-2); } }
 .cs-filtre:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-filtre__compte { color: var(--texte-3); }
 .cs-filtre[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
@@ -217,6 +223,10 @@ button.cs-jauge { cursor: pointer; }
   .cs-filtres { overflow-x: auto; padding-bottom: 12px; }
   .cs-filtre { padding: 0 14px; }
 }
+/* L5S-285 — la rangée qui défile le dit : fondu du bord où il reste des pastilles (posé par l'écran, mesuré). */
+.cs-filtres[data-suite] { mask-image: linear-gradient(to right, var(--surface) calc(100% - 48px), transparent); }
+.cs-filtres[data-avant] { mask-image: linear-gradient(to left, var(--surface) calc(100% - 48px), transparent); }
+.cs-filtres[data-avant][data-suite] { mask-image: linear-gradient(to right, transparent, var(--surface) 48px, var(--surface) calc(100% - 48px), transparent); }
 
 /* L5S-208 — bloc « Prochaine action » : bleu nuit et lumière dorée, dans les deux
    thèmes. Les tuiles des gestes sont le blanc du texte en transparence (::before). */
@@ -259,8 +269,8 @@ button.cs-jauge { cursor: pointer; }
 .cs-action__raison { margin: 0; color: var(--nuit-detail); font-size: var(--t-14); }
 .cs-action__retard { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
 /* Sur bleu nuit, le rouge de la liste ne se lit pas : l'orangé pâle des jetons. */
-.cs-action .cs-signe--regler { color: var(--retard-fort-fond); }
-.cs-action .cs-signe--regler::before { border-bottom-color: var(--retard-fort-fond); }
+.cs-action .cs-signe--regler { color: var(--panneau-alerte, var(--retard-fort-fond)); }
+.cs-action .cs-signe--regler::before { border-bottom-color: var(--panneau-alerte, var(--retard-fort-fond)); }
 .cs-action .cs-signe--surveiller { color: var(--or); }
 .cs-action__numero {
   display: flex;
@@ -285,11 +295,11 @@ button.cs-jauge { cursor: pointer; }
   unicode-bidi: isolate;
 }
 .cs-action__chiffres--barre { text-decoration: line-through; }
-.cs-action__a-corriger { color: var(--retard-fort-fond); font-size: var(--t-13); font-weight: 600; }
-.cs-action__interdit { margin: 8px 0; color: var(--retard-fort-fond); font-weight: 600; }
+.cs-action__a-corriger { color: var(--panneau-alerte, var(--retard-fort-fond)); font-size: var(--t-13); font-weight: 600; }
+.cs-action__interdit { margin: 8px 0; color: var(--panneau-alerte, var(--retard-fort-fond)); font-weight: 600; }
 .cs-action__bas { margin-top: 18px; }
 .cs-action__bas:empty { display: none; }
-.cs-action__refus { margin: 0 0 8px; color: var(--retard-fort-fond); font-weight: 600; }
+.cs-action__refus { margin: 0 0 8px; color: var(--panneau-alerte, var(--retard-fort-fond)); font-weight: 600; }
 .cs-action__geste {
   position: relative;
   isolation: isolate;
@@ -337,7 +347,7 @@ button.cs-jauge { cursor: pointer; }
 .cs-action__principal--dore {
   background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or));
   box-shadow: var(--action-ombre);
-  color: var(--nuit);
+  color: var(--encre-or, var(--nuit));
 }
 .cs-action__principal--dore::before { content: none; }
 .cs-action__suite {
@@ -367,6 +377,12 @@ span.cs-action__forme::before { content: none; }
 .cs-coque .cs-bloc { min-width: 0; }
 .cs-coque .cs-bloc:empty { display: none; }
 .cs-coque .cs-bloc--marge { padding: 16px; }
+/* L5S-286 — cockpit d'équipe : la pièce a sa marge (le titre ne touche plus le bord) ; un tableau plus
+   large que l'écran le dit (fondu à droite) et garde la colonne des noms en place. */
+.cs-bloc--equipe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
+.cs-tableau[data-suite] { mask-image: linear-gradient(to right, var(--surface) calc(100% - 40px), transparent); }
+.cs-tableau :is(th, td):first-child { position: sticky; left: 0; background: var(--surface); }
+@media (max-width: 767px) { .cs-bloc--equipe { padding: 16px; } }
 .cs-coque .cs-bloc > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--r-carte); }
 
 /* L5S-134 — la disposition. Large : la file à gauche dans son cadre, 400 px à droite (430 dès 1600).
@@ -383,7 +399,7 @@ span.cs-action__forme::before { content: none; }
 }
 .cs-file { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .cs-file__cadre { flex: 1 1 auto; min-height: 0; min-width: 0; padding: 12px; }
-.cs-suivi[data-disposition='large'] .cs-file__cadre { overflow: auto; }
+.cs-suivi[data-disposition='large'] .cs-file__cadre { position: relative; overflow: auto; }
 .cs-file__cadre > [class*='shadow-card'],
 .cs-file__cadre [data-testid='cockpit-file'] > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; }
 .cs-file__cadre .page { max-width: none; padding: 0; }
@@ -393,17 +409,43 @@ span.cs-action__forme::before { content: none; }
 .cs-suivi[data-disposition='large'] .cs-file__cadre li[data-marquee] .cs-geste--un { background: var(--surface); }
 .cs-file__cadre ul > li.cs-ligne[data-marquee]::after,
 .cs-file__cadre ul > li.cs-ligne:has(+ li[data-marquee])::after { border-bottom-color: transparent; }
-.cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang { margin: 0 -8px; padding-inline: 8px; border-radius: var(--r-tuile); background: var(--panneau-lumiere), var(--panneau-nuit); color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-ligne__nom { color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang :focus-visible { outline-color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang :is(.cs-ligne__quand, .cs-ligne__quand *, .cs-ligne__phrase, .cs-geste, .cs-geste svg) { color: var(--nuit-detail); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un { background: none; box-shadow: inset 0 0 0 1px var(--panneau-filet); color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un { background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); box-shadow: var(--action-ombre); color: var(--nuit); }
-.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit); }
+.cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee] > .cs-ligne__rang { margin: 0 -8px; padding-inline: 8px; border-radius: var(--r-tuile); background: var(--panneau-lumiere), var(--panneau-nuit); color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__nom { color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :focus-visible { outline-color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :is(.cs-ligne__quand, .cs-ligne__quand *, .cs-ligne__phrase, .cs-geste, .cs-geste svg) { color: var(--nuit-detail); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: none; box-shadow: inset 0 0 0 1px var(--nuit-detail); color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); box-shadow: var(--action-ombre); color: var(--encre-or, var(--nuit)); }
+.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--encre-or, var(--nuit)); }
 /* Sur la ligne bleu nuit, la pastille garde les couleurs de son fond pâle, sans quoi elle ne se lit plus. */
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-ligne__quand .sg-jr * { color: var(--retard-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-ligne__quand .sg-jr-fort * { color: var(--retard-fort-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__quand .sg-jr * { color: var(--retard-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__quand .sg-jr-fort * { color: var(--retard-fort-texte); }
+/* L5S-146 — « Dernier geste » : bleu nuit, au centre, 16 px au-dessus du pied. Large, il flotte sur la file ;
+   étroite, il colle au bas de l'écran (`clip` : la file ne devient pas une zone qui défile). La file garde
+   sous sa dernière ligne la place du bandeau, et la ligne marquée s'arrête au-dessus de lui. */
+.cs-suivi[data-disposition='etroite'] .cs-file { overflow: clip; }
+.cs-file__bandeau { position: relative; z-index: var(--z-sticky); }
+.cs-dernier { display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 8px 8px 8px 18px; border-radius: var(--r-entete); background: var(--panneau-nuit); box-shadow: var(--ombre-menu); color: var(--nuit-detail); font-size: var(--t-13); line-height: 18px; }
+.cs-dernier__texte { min-width: 0; margin: 0 8px 0 0; text-wrap: balance; }
+.cs-dernier__texte b { color: var(--nuit-texte); }
+.cs-dernier__refus { display: block; color: var(--nuit-texte); font-weight: 600; }
+.cs-dernier__bouton { flex: none; min-height: 40px; }
+.cs-dernier__bouton--wa { color: var(--wa-nuit); }
+.cs-dernier__croix { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 50%; color: var(--nuit-texte); }
+.cs-dernier :focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
+.cs-suivi[data-disposition='large'] .cs-dernier { position: absolute; bottom: 16px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); }
+.cs-suivi[data-disposition='large'] .cs-file:has(.cs-dernier) .cs-file__cadre { padding-bottom: 96px; scroll-padding-bottom: 96px; }
+.cs-suivi[data-disposition='etroite'] .cs-file__bandeau:has(.cs-dernier) { position: sticky; bottom: 16px; margin: 0 8px 16px; }
+/* Un panneau ouvert sous une ligne a ses boutons en bas : le bandeau reprend sa place sous la file, sans les couvrir. */
+.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-ligne__hors, .cs-ligne[data-ouverte]) .cs-file__bandeau:has(.cs-dernier) { position: relative; bottom: auto; }
+.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-dernier) li.cs-ligne { scroll-margin-bottom: 140px; }
+@media (max-width: 767px) {
+  .cs-dernier { flex-wrap: wrap; padding: 10px 10px 10px 16px; }
+  .cs-dernier__texte { flex: 1 1 calc(100% - 72px); margin: 0; }
+  .cs-dernier__croix { order: 1; width: var(--cible); height: var(--cible); }
+  .cs-dernier__bouton { order: 2; flex: 1; min-height: var(--cible); }
+}
+.cs-file__avis { position: relative; z-index: 1; margin: 0; padding: 6px 16px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
 .cs-file__pied {
   position: relative;
   display: flex;
@@ -417,6 +459,12 @@ span.cs-action__forme::before { content: none; }
   color: var(--texte-3);
   font-size: var(--t-12);
 }
+.cs-file__aide { margin-left: auto; padding: 4px 8px; color: inherit; }
+.cs-file__aide kbd, .cs-touches kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border: 1px solid var(--filet-fort); border-radius: 6px; background: var(--surface); color: var(--texte-1); font-family: inherit; font-size: var(--t-12); line-height: 16px; text-align: center; }
+.cs-touches { display: grid; gap: 8px; margin: 0; }
+.cs-touches > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 12px; }
+.cs-touches dt { display: flex; gap: 4px; }
+.cs-touches dd { margin: 0; font-size: var(--t-14); color: var(--texte-1); }
 .cs-suivi[data-disposition='large'] .cs-file__pied::before {
   content: '';
   position: absolute;
@@ -425,16 +473,80 @@ span.cs-action__forme::before { content: none; }
   background: linear-gradient(to bottom, transparent, var(--surface));
   pointer-events: none;
 }
-.cs-colonne { display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
+.cs-colonne { position: relative; display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
+.cs-colonne[hidden] { display: none; }
+/* L5S-158 — la fiche à côté : la file se resserre, et la fiche se lit en une colonne, comme au téléphone. */
+.cs-suivi[data-fiche] { grid-template-columns: minmax(0, 1fr) minmax(480px, 46%); }
+.cs-fiche { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.cs-fiche .lw-root { border-radius: inherit; background: transparent; }
+.cs-fiche .lw-body--edit { display: block; overflow-y: auto; }
+.cs-fiche .lw-zone { overflow: visible; }
+.cs-fiche :is(.lw-rail-identity, .lw-rail-context) { border: 0; border-block: 1px solid var(--filet); }
+.cs-fiche__attente { display: grid; flex: 1; place-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--texte-2); }
+.cs-ligne__fiche { display: inline-block; min-width: 0; margin-top: -6px; padding-top: 6px; color: inherit; text-decoration: none; }
+.cs-ligne__fiche:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; border-radius: 4px; }
+@media (hover: hover) { .cs-ligne__fiche:hover { text-decoration: underline; } }
 .cs-colonne > * { flex: 0 0 auto; }
 .cs-colonne > :last-child { flex-grow: 1; }
 .cs-autour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .cs-autour:empty { display: none; }
+/* L5S-286 — étroite : Contrôle et Équipe au-dessus de la file, côte à côte ; une pièce dépliée prend la largeur. */
+.cs-etages { grid-template-columns: auto minmax(0, 1fr); }
+.cs-etages:has(> :only-child), .cs-etages:has(.cs-replie[aria-expanded='true']) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 767px) { .cs-etages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cs-replie { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; padding: 0 16px; text-align: left; }
 .cs-replie__titre { font-size: var(--t-14); font-weight: 700; }
 .cs-replie__resume { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-13); color: var(--texte-2); }
 .cs-replie > svg { margin-left: auto; flex: none; }
 .cs-replie[aria-expanded="true"] > svg { transform: rotate(180deg); }
+/* L5S-286 — « Fait aujourd'hui », sous la file. */
+/* L5S-135/137 — la rangée de tête garde sa hauteur : phrase de l'ordre, ou avis à sa place. */
+.cs-ordre { display: flex; box-sizing: border-box; height: 44px; align-items: center; gap: 12px; overflow: hidden; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
+.cs-ordre:has(.cs-ordre__avis) { padding: 0 4px 0 14px; border-radius: var(--r-bouton); background: var(--surveiller-fond); box-shadow: inset 0 0 0 1px var(--surveiller-filet); color: var(--surveiller-texte); }
+.cs-ordre p { margin: 0; }
+.cs-ordre__avis { min-width: 0; flex: 1 1 auto; }
+.cs-ordre__bouton { flex: none; min-height: 36px; padding: 0 14px; border-radius: var(--r-bouton); background: var(--surface); color: var(--texte-1); font-weight: 600; }
+.cs-groupe + .cs-groupe { margin-top: 14px; }
+.cs-groupe__tete { display: flex; min-height: 32px; align-items: center; }
+.cs-groupe__plier { display: inline-flex; min-height: 32px; align-items: center; gap: 10px; border-radius: var(--r-bouton); color: var(--texte-1); }
+.cs-groupe__plier[aria-expanded='false'] > svg { transform: rotate(-90deg); }
+.cs-groupe__titre { margin: 0; color: var(--texte-1); font-size: var(--t-18); font-weight: 700; line-height: 24px; }
+.cs-groupe__compte { color: var(--texte-2); font-size: var(--t-13); font-weight: 400; }
+/* Première ligne entière sous 320 px : au large, l'ordre ou l'avis tient sur la rangée du premier titre, à sa droite. */
+@container zone (min-width: 640px) {
+  .cs-ordre { height: 30px; font-size: var(--t-12); line-height: 15px; }
+  .cs-ordre__bouton { min-height: 24px; }
+  .cs-ordre[data-titree] { position: relative; width: calc(100% - 270px); margin: 0 0 -30px auto; justify-content: flex-end; }
+  .cs-groupe__tete { min-height: 30px; }
+  .cs-groupe__plier { min-height: 30px; }
+}
+@container zone (max-width: 639px) {
+  .cs-ordre__bouton, .cs-groupe__plier { min-height: var(--cible); }
+  .cs-groupe__tete { min-height: 26px; }
+  .cs-groupe__tete:has(.cs-groupe__plier) { padding-bottom: 4px; }
+  /* La cible de 44 px remonte à gauche du bouton « Afficher » : le titre reste contre ses lignes. */
+  .cs-ordre + .cs-groupe .cs-groupe__plier { margin-top: -21px; align-items: flex-end; }
+  .cs-groupe__plier > svg { margin-bottom: 4px; }
+}
+.cs-manuels { margin-top: 16px; }
+.cs-manuels__fiche { display: flex; min-height: var(--cible); flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 4px 8px; border-radius: var(--r-bouton); color: var(--texte-1); font-size: var(--t-14); }
+.cs-manuels__fiche > span { color: var(--retard-texte); font-size: var(--t-13); }
+
+.cs-faites { margin-top: 16px; border-top: 1px solid var(--filet); }
+.cs-faites__titre { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; text-align: left; font-size: var(--t-14); font-weight: 700; color: var(--texte-1); }
+.cs-faites__titre > svg { margin-left: auto; flex: none; }
+.cs-faites__titre[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.cs-faites__compte, .cs-faites__vide { font-size: var(--t-13); font-weight: 400; color: var(--texte-2); }
+.cs-faite { display: flex; min-height: 52px; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--filet); font-size: var(--t-13); line-height: 18px; color: var(--texte-2); }
+.cs-faite:first-child { border-top: 0; }
+.cs-faite__coche { flex: none; color: var(--ok-texte); }
+.cs-faite__heure { flex: none; }
+.cs-faite__texte { flex: 1 1 120px; min-width: 0; }
+.cs-faite__texte b { color: var(--texte-1); }
+.cs-faite__motif { flex: 0 1 auto; max-width: 100%; }
+.cs-faite button { min-height: 36px; }
+@media (max-width: 767px) { .cs-faite button { min-height: var(--cible); } }
+.cs-faite__refus { flex: 1 1 100%; color: var(--retard-texte); }
 /* L5S-160 — les pièces Contrôle et Équipe de la colonne : titre, lien à droite, puis le contenu. */
 .cs-controle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
 .cs-carte__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; }
@@ -444,6 +556,120 @@ span.cs-action__forme::before { content: none; }
 .cs-controle__chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
 .cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
+/* L5S-181 — l'or va à l'action suivante, à rien d'autre : un lien du suivi est bleu. */
+.cs-coque a.text-primary-text { color: var(--lien); }
+.cs-carte__lien--suite { margin-left: 0; }
+/* L5S-161 — le contrôle en page entière : une tête (retards, puis deux nombres), une grille de deux colonnes. */
+.cs-pile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--marge); min-width: 0; }
+.cs-controle__haut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cs-controle__points { margin: 0; font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; }
+.cs-controle__tete, .cs-controle__grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--marge); }
+.cs-nuit { min-width: 0; padding: 20px 24px; border-radius: var(--r-carte); background-color: var(--panneau-nuit); background-image: var(--panneau-lumiere); color: var(--nuit-texte); }
+.cs-nuit p { margin: 0; }
+.cs-nuit__nom { font-size: var(--t-13); color: var(--nuit-detail); }
+.cs-nuit__nombre { font-family: var(--police-titre); font-size: 58px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cs-nuit__barres { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 16px; margin: 12px 0 0; padding: 0; list-style: none; }
+.cs-nuit__barres :is(button, div) { display: grid; width: 100%; min-height: var(--cible); align-content: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--t-13); text-align: left; }
+.cs-nuit__barres button { cursor: pointer; }
+.cs-nuit__barres i { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 3px; }
+.cs-nuit__barres i::before { position: absolute; inset: 0; background: var(--nuit-detail); opacity: 0.3; content: ''; }
+.cs-nuit__barres i::after { position: absolute; inset: 0 auto 0 0; width: calc(var(--part, 0) * 100%); background: var(--panneau-alerte, var(--retard-fort-fond)); content: ''; }
+.cs-nuit__tout { min-height: var(--cible); padding: 0; border: 0; background: none; color: var(--nuit-texte); font: inherit; font-size: var(--t-13); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cs-nuit :focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
+.cs-chiffre { display: grid; align-content: start; gap: 4px; padding: 20px 24px; }
+.cs-chiffre p { margin: 0; }
+.cs-chiffre .cs-controle__nombre { display: inline; }
+.cs-liste { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; min-width: 0; }
+.cs-liste > :is(ul, header) { width: 100%; }
+.cs-sorts, .cs-liste ul { margin: 0; padding: 0; list-style: none; }
+.cs-sorts > li, .cs-ctl-ligne { border-top: 1px solid var(--filet); }
+.cs-ctl-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; font-size: var(--t-14); }
+.cs-ctl-ligne > :first-child { flex: 1 1 100%; }
+.cs-ctl-ligne > p { flex: 1 1 220px; margin: 0; }
+.cs-ctl-ligne > div:first-child > a { color: var(--texte-1); font-weight: 600; }
+/* Les gestes à droite de la ligne ; leur panneau prend toute la largeur dessous. */
+.cs-gestes-controle { display: contents; }
+.cs-gestes-controle__rang { display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-gestes-controle > :not(.cs-gestes-controle__rang) { flex: 1 1 100%; min-width: 0; }
+.cs-gestes-controle__panneau { display: grid; gap: 8px; }
+.cs-sorts__bande { display: flex; gap: 3px; height: 10px; }
+.cs-sorts__bande i { min-width: 3px; }
+.cs-sorts__bande i:first-child { border-radius: 5px 0 0 5px; }
+.cs-sorts__bande i:last-child { border-radius: 0 5px 5px 0; }
+[data-sort='faites'] { background: var(--ok); }
+[data-sort='tentees_sans_joindre'] { background: var(--lien); }
+[data-sort='reportees'] { background: var(--or-trait); }
+[data-sort='sautees'] { background: var(--contour-champ); }
+[data-sort='retirees'] { background: var(--a-venir); }
+[data-sort='ouvertes'] { background: var(--regler); }
+.cs-sorts__nom { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-weight: 600; }
+.cs-sorts__nom i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
+.cs-sorts__nom small { color: var(--texte-2); font-size: var(--t-12); font-weight: 400; }
+.cs-sorts__rang { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.cs-sorts__nombre { min-width: var(--cible); padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: none; font: inherit; font-weight: 700; line-height: 36px; font-variant-numeric: tabular-nums; text-align: center; }
+span.cs-sorts__nombre { color: var(--texte-2); }
+button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); cursor: pointer; }
+@media (max-width: 767px) {
+  .cs-sorts__nombre { line-height: var(--cible); }
+  .cs-controle__haut button, .cs-liste button { min-height: var(--cible); }
+  /* Le nom est un lien : sans détail dessous, il touche presque les gestes ; 8 px entre eux comme entre eux et leur panneau. */
+  .cs-ctl-ligne { row-gap: 8px; }
+}
+@media (min-width: 768px) { .cs-controle__tete { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; } }
+@media (min-width: 1280px) {
+  .cs-controle__tete { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cs-controle__tete > .cs-nuit { grid-column: span 2; }
+  .cs-controle__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+/* L5S-173 — la file sans ligne : un signe, un texte, un geste, au centre de la pièce. */
+.cs-etat { display: grid; justify-items: center; gap: 10px; padding: 64px 24px; text-align: center; }
+.cs-etat p { max-width: 52ch; margin: 0; color: var(--texte-2); font-size: var(--t-14); }
+.cs-etat__signe { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 50%; background: var(--surface-3); color: var(--texte-2); }
+.cs-etat__signe[data-genre='fini'] { background: var(--ok-fond); color: var(--ok-texte); }
+.cs-etat__titre { margin: 0; font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; line-height: 1.2; }
+.cs-etat button { margin-top: 8px; }
+/* L5S-174 — des lignes grises à la taille des vraies : rien ne saute quand la file arrive. */
+.cs-attente { cursor: progress; }
+.cs-attente > span { display: grid; gap: 9px; }
+.cs-attente i, .cs-attente__jour i { display: block; height: 12px; border-radius: var(--r-bouton); background: var(--surface-3); }
+.cs-attente .cs-attente__geste { width: 220px; height: 40px; }
+.cs-attente__jour { display: flex; align-items: center; height: 20px; }
+.cs-attente__jour i { width: 190px; }
+@media (prefers-reduced-motion: no-preference) { .cs-attente i, .cs-attente__jour i { animation: cs-pouls 1.6s ease-in-out infinite; } }
+@keyframes cs-pouls { 50% { opacity: 0.5; } }
+@media (max-width: 767px) { .cs-etat { padding: 40px 16px; } .cs-etat button { min-height: var(--cible); } .cs-ligne__rang.cs-attente { display: grid; grid-template-columns: 1fr; align-content: space-between; min-height: 104px; } .cs-attente .cs-attente__geste { width: 90px; } }
+/* L5S-161 — le contrôle par-dessus la file : panneau à droite, plein écran au téléphone. */
+.crm-jetons.cs-panneau { width: min(960px, calc(100% - 108px)); gap: var(--marge); padding: 16px 20px 24px; border: 0; background: var(--fond); color: var(--texte-1); }
+.cs-panneau__tete { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; padding-right: 48px; }
+.cs-panneau .cs-controle__grille { grid-template-columns: minmax(0, 1fr); }
+.cs-panneau .cs-controle__tete { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-panneau .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; }
+@media (max-width: 767px) { .crm-jetons.cs-panneau { width: 100%; padding: 12px 12px 24px; } }
+/* L5S-168 — la page Équipe : le tableau du jour à gauche, ce qui se confie et la permanence à droite. */
+.cs-equipe-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--marge); align-items: start; }
+@media (min-width: 1280px) { .cs-equipe-grille { grid-template-columns: minmax(0, 1fr) 400px; } }
+.cs-gens { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cs-gens :is(th, td) { padding: 10px 12px; border-top: 1px solid var(--filet); text-align: right; white-space: nowrap; }
+.cs-gens :is(th, td):first-child { padding-left: 0; text-align: left; }
+.cs-gens thead th { border-top: 0; color: var(--texte-2); font-size: var(--t-13); font-weight: 400; }
+.cs-gens tfoot :is(th, td) { font-weight: 700; }
+.cs-gens__qui { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+.cs-gens__qui a { color: inherit; text-decoration: none; }
+@media (hover: hover) { .cs-gens__qui a:hover { text-decoration: underline; } }
+.cs-gens__qui small, .cs-permanence small { display: block; color: var(--texte-2); font-size: var(--t-12); font-weight: 400; }
+.cs-gens__retard { min-width: var(--cible); min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: var(--surface-3); color: var(--retard-fort-texte); font: inherit; font-weight: 700; cursor: pointer; }
+.cs-permanence { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cs-permanence li { display: flex; align-items: center; gap: 12px; }
+.cs-confier { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--t-13); }
+.cs-confier p { margin: 0; }
+.cs-confier .cs-ligne__choix { width: auto; min-width: 180px; }
+.cs-confier [role='alert'] { flex-basis: 100%; }
+.cs-liste__choix { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--t-13); cursor: pointer; }
+.cs-liste__choix input { width: 18px; height: 18px; accent-color: var(--nuit); }
+.cs-vide { display: grid; justify-items: start; gap: 12px; padding: 32px 24px; }
+.cs-vide p { margin: 0; }
+.cs-vide__geste { display: inline-flex; align-items: center; min-height: var(--cible); padding: 0 20px; border-radius: var(--r-bouton); background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); color: var(--encre-or, var(--nuit)); font-weight: 600; text-decoration: none; }
+@media (max-width: 767px) { .cs-equipe-grille button, .cs-liste__choix { min-height: var(--cible); } }
 .cs-equipe { display: grid; gap: 12px; padding: 20px 24px; }
 .cs-equipe__note { margin: 0; color: var(--texte-2); font-size: var(--t-13); }
 .cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -497,6 +723,8 @@ span.cs-action__forme::before { content: none; }
 /* « Annuler » d'une étape traitée appartient à sa ligne : le trait passe sous lui, pas entre eux. */
 .cs-file__cadre ul > li.cs-ligne:has(+ li.cs-ligne-suite)::after { content: none; }
 .cs-file__cadre ul > li.cs-ligne-suite { justify-content: flex-end; margin: 0 8px; padding: 0 0 6px; list-style: none; border-bottom: 1px solid var(--filet-fort); }
+/* L5S-280 — étape traitée : « Annuler » tient dans la ligne, à la place des gestes ; plus de rangée dessous. */
+.cs-ligne__fait { display: flex; align-items: center; justify-content: flex-end; }
 .cs-ligne__rond { display: none; }
 .cs-ligne__texte { min-width: 0; }
 /* L'heure qui ne tient pas à côté du nom descend d'un rang et la phrase se range à sa gauche : pas de rang perdu. */
@@ -511,11 +739,14 @@ span.cs-action__forme::before { content: none; }
    toujours dans le nom lu du bouton. */
 .cs-ligne__phrase[aria-expanded='false'] .cs-ligne__coupe { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .cs-ligne__dessous { margin: 0; padding: 0 0 8px; list-style: none; }
-/* Ouverte, marquée ou non, à toute largeur : UN fond papier couvre l'en-tête et tout ce qui est déplié ;
-   la carte bleu nuit n'habille que la ligne fermée. */
+/* Ouverte, à toute largeur : UN fond papier couvre ce qui est déplié. L5S-286 — en disposition étroite, la
+   tête de la ligne marquée reste bleu nuit une fois ouverte (maquette). */
 .cs-file__cadre ul > li.cs-ligne[data-ouverte] { padding: 4px 12px; background: var(--surface-3); }
 .cs-file__cadre ul > li.cs-ligne[data-ouverte] .cs-geste--un { background: var(--surface); }
 .cs-file__cadre ul.cs-ligne__dessous > li { border: 0; padding: 0; }
+/* L5S-283 — sur le fond papier de la ligne ouverte, le badge rouge translucide tombait à 4,37 de contraste
+   (mesuré) : il se pose sur la surface blanche, cerné de sa couleur (5,7). */
+.cs-ligne[data-ouverte] .cs-ligne__dessous [class*='bg-destructive/'][class*='text-destructive'] { border-color: currentColor; background-color: var(--surface); }
 .cs-depliee { display: grid; gap: 4px; padding: 0 0 8px; }
 .cs-depliee__numero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
 .cs-depliee__chiffres { font-size: var(--t-16); font-weight: 700; color: var(--texte-1); }
@@ -523,6 +754,7 @@ span.cs-action__forme::before { content: none; }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .cs-ligne__rond { display: block; }
+  .cs-ligne .cs-ligne__motif { padding-left: 44px; }
 }
 
 /* L5S-139 — les gestes, sans contour : le premier sur papier, les autres en texte, en colonnes. */
@@ -543,27 +775,61 @@ span.cs-action__forme::before { content: none; }
 .cs-plus__menu hr { border: 0; border-top: 1px solid var(--filet); }
 /* « Arrêter le suivi », dernière entrée : même alignement et même texte que les autres, en couleur de danger. */
 .cs-plus__menu ul { margin: 0; padding: 0; list-style: none; }
-.cs-file .cs-plus__menu [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
-.cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
-@media (hover: hover) { .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
+:is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
+:is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
+@media (hover: hover) { :is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
+.cs-ligne__motif { margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
+.cs-ligne__effet { display: none; margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-12); line-height: 16px; }
+.cs-suivi[data-disposition='etroite'] .cs-ligne__effet { display: block; }
+.cs-ligne__echec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 8px; color: var(--retard-texte); font-size: var(--t-13); line-height: 18px; }
+.cs-ligne__echec p { margin: 0; }
+.cs-ligne__refus { margin: 0; padding: 0 0 8px; font-size: var(--t-12); color: var(--retard-texte); }
+.cs-action__effets { margin: 10px 0 0; color: var(--nuit-detail); font-size: var(--t-12); line-height: 16px; }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
+/* L5S-291 — « Noter » et « Confier » : un panneau sous la ligne, sans la déplier. */
+.cs-ligne__hors.cs-ligne__hors--large { max-width: 760px; }
+/* L5S-150 — les jours à toucher : le nom, puis la date et l'heure qui partent. */
+.cs-report { display: grid; gap: 10px; }
+.cs-report__jours { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-report__jour { display: grid; height: auto; min-height: var(--cible); padding: 6px 14px; text-align: left; justify-items: start; gap: 0; line-height: 18px; }
+.cs-report__jour small { font-size: var(--t-12); font-weight: 400; }
+.cs-report__heures { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-report__note { display: grid; grid-template-columns: max-content minmax(0, 420px); align-items: center; gap: 8px; }
+.cs-report__pied { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cs-reponses { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.cs-reponse { display: grid; align-content: start; gap: 2px; min-height: var(--cible); padding: 10px 14px; border: 1px solid var(--filet-fort); border-radius: var(--r-tuile); background: var(--surface); text-align: left; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); }
+.cs-reponse b { font-size: var(--t-14); line-height: 20px; color: var(--texte-1); }
+.cs-reponse__alerte { color: var(--retard-texte); font-weight: 600; }
+.cs-reponse:disabled { opacity: 0.6; }
+@media (hover: hover) { .cs-reponse:not(:disabled):hover { background: var(--surface-3); } }
+.cs-reponse:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
+.cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
+.cs-ligne__hors { display: grid; gap: 8px; padding: 8px 0 12px; max-width: 520px; }
+.cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
 }
 @container zone (max-width: 639px) {
-  .cs-ligne__rang { display: block; position: relative; padding: 2px 0; }
+  .cs-ligne__rang { display: block; position: relative; padding: 4px 0; }
   .cs-geste { min-height: var(--cible); padding: 0; }
-  .cs-plus { position: absolute; right: -4px; top: 2px; }
+  .cs-plus { position: absolute; right: -4px; top: 4px; }
+  .cs-plus__bouton { width: var(--cible); }
   /* Nom et heure ENTIERS, puis la phrase, puis les gestes. Tout le bloc de texte déplie la ligne. */
   .cs-ligne__texte { position: relative; min-height: var(--cible); }
-  .cs-ligne__tete { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; }
+  .cs-ligne__tete { display: flex; align-items: baseline; gap: 8px; }
+  /* La zone qui déplie s'arrête à 8 px du « ⋯ ». */
+  .cs-ligne:not([data-traitee]) .cs-ligne__texte { margin-right: 48px; }
   .cs-ligne__nom { flex: 0 1 auto; min-width: 0; }
   .cs-ligne__quand { flex: 0 0 auto; max-width: 60%; float: none; margin-left: auto; white-space: normal; text-align: right; }
   .cs-ligne__phrase { width: 100%; min-height: 0; line-height: 18px; }
   .cs-ligne__phrase::after { content: ''; position: absolute; inset: 0; }
-  .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+  .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .cs-geste__long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cs-geste__mot { display: inline-block; }
+  .cs-geste__mot::first-letter { text-transform: uppercase; }
   .cs-geste { justify-content: center; text-align: center; font-size: var(--t-12); line-height: 14px; }
   .cs-geste--un { margin-right: 0; }
+  .cs-ligne[data-traitee] > .cs-ligne__rang { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
 }
 /* SE13 — la tête de file : le compte et les pastilles, puis les périodes et les réglages. */
 .cs-suivi-pile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -603,94 +869,152 @@ span.cs-action__forme::before { content: none; }
   .cs-suivi-titre .lp-cb-title, .cs-file__entete .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cs-suivi-compte { font-size: var(--t-14); }
   .cs-suivi-titre .cs-suivi-compte { font-size: var(--t-24); line-height: 28px; white-space: normal; }
-  .cs-suivi-compte__autre { display: inline-block; margin-left: 4px; font-size: var(--t-13); font-weight: 500; color: var(--texte-2); }
   .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
-  /* Les périodes sur deux rangées : libellés entiers, aucun défilement de côté. */
-  .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; overflow: visible; }
+  /* L5S-294 — les périodes sur UNE rangée de quatre : libellés entiers (sur deux lignes au besoin), aucun
+     défilement de côté ; la rangée gagnée remonte la première ligne. */
+  .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; height: auto; padding: 0; overflow: visible; }
   .cs-suivi-onglets [role='tab'] { min-height: var(--cible); white-space: normal; line-height: 15px; text-align: center; }
-  .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 4px; }
+  .cs-suivi-pile { gap: 8px; }
+  .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 0; }
+  .cs-coque #suivi-liste { margin-top: 0; }
+  .cs-coque .cs-suivi-pile > #suivi-liste > div { padding-top: 0; }
   .cs-suivi-outils > *, .cs-suivi-outils .cs-afficher > button { min-height: var(--cible); }
   .cs-afficher__panneau { position: static; }
   .cs-coque #suivi-liste > div { padding-inline: 8px; }
   .cs-file [data-testid='suivi-pas-a-jour'] { gap: 0; margin-bottom: 0; }
   .cs-coque #suivi-liste:has([data-testid='suivi-pas-a-jour']) > div { padding-top: 0; }
   /* Cockpit : le titre court et les périodes sur une rangée, les pastilles sur la suivante. */
-  .cs-file .cs-file__entete { padding: 8px 0 4px; gap: 4px 8px; }
-  .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
-  .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
+  .cs-file .cs-file__entete { padding: 4px 0; gap: 8px; }
+  .cs-file__entete .cs-filtres { margin-bottom: 4px; padding-bottom: 0; }
+  .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; gap: 8px; padding: 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; padding-inline: 6px; justify-content: center; white-space: nowrap; }
   .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
 }
-.cs-coque #suivi-liste { margin-top: 4px; }
+/* L5S-157 — la feuille du retour d'appel : tout tient sur un écran, sans défiler. */
+/* L5S-153/155 — l'appel sous la ligne : le script défile dans son cadre, le numéro et les issues ne bougent pas. */
+.cs-appel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.cs-appel__zone { max-height: 360px; overflow-y: auto; padding-right: 8px; overscroll-behavior: contain; }
+.cs-appel__zone:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
+.cs-appel__dire { margin: 0; font-size: var(--t-18); line-height: 26px; color: var(--texte-1); white-space: pre-wrap; }
+.cs-appel__coche { display: inline-block; margin-right: 6px; color: var(--ok-texte); vertical-align: -3px; }
+.cs-appel__forme { justify-self: start; }
+/* Étroite : le numéro en haut, les issues en bas, le script défile entre les deux ; rien à faire défiler pour appeler ou noter. */
+.cs-suivi[data-disposition='etroite'] .cs-appel { grid-template-rows: auto minmax(96px, 1fr) auto; max-height: calc(100dvh - var(--appel-hors)); scroll-margin-top: var(--appel-haut); }
+.cs-suivi[data-disposition='etroite'] { --appel-haut: 8px; --appel-hors: 128px; }
+.cs-suivi[data-disposition='etroite'] .cs-appel > .cs-issues { display: contents; }
+.cs-suivi[data-disposition='etroite'] .cs-appel .cs-issue--composer { order: -1; }
+.cs-suivi[data-disposition='etroite'] .cs-appel__zone { max-height: none; min-height: 0; }
+.cs-issues { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.cs-issues__titre { margin: 0; font-size: var(--t-14); font-weight: 600; }
+.cs-issues__grille, .cs-issues__bas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cs-issue { display: grid; align-content: center; gap: 2px; min-height: var(--cible); padding: 8px 12px; border: 1px solid var(--filet-fort); border-radius: var(--r-tuile); background: var(--surface); color: var(--texte-2); font-size: var(--t-12); line-height: 16px; text-align: left; }
+.cs-issue > b { color: var(--texte-1); font-size: var(--t-14); line-height: 18px; }
+.cs-issue--composer { justify-content: center; gap: 2px 8px; text-align: center; }
+.cs-issue > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cs-issue:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
+.cs-action .cs-issue { position: relative; isolation: isolate; border-color: transparent; background: none; color: var(--nuit-detail); }
+.cs-action .cs-issue::before { content: ''; position: absolute; inset: 0; z-index: var(--z-derriere); border-radius: inherit; background: var(--nuit-texte); opacity: 0.1; }
+.cs-action .cs-issue > b { color: var(--nuit-texte); }
+.cs-action .cs-issue:focus-visible { outline-color: var(--nuit-texte); }
+.cs-retour { display: flex; flex-direction: column; gap: 12px; padding: 24px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); color: var(--texte-1); }
+.cs-retour__titre { font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; }
+.cs-retour__qui { margin: 0; font-size: var(--t-14); color: var(--texte-2); }
+.cs-retour__issues { display: grid; gap: 8px; }
+.cs-retour__note { display: grid; gap: 4px; }
+.cs-retour button { min-height: var(--cible); }
+/* L5S-177 — au téléphone, toute cible fait 44 px, à 8 px au moins de sa voisine : ligne, panneaux, bandeau,
+   contrôle, équipe, et la feuille « Plus » qui monte du bas. */
+@media (max-width: 767px) {
+  .cs-suivi :is(button, select, textarea, input:not([type='checkbox'], [type='radio'])), .cs-suivi :is(.cs-depliee, .cs-ligne__dessous, .cs-etage, .cs-equipe, .cs-piece__tete, [data-testid='cockpit-file']) a { min-height: var(--cible); }
+  .cs-suivi :is(.cs-depliee, .cs-ligne__dessous, .cs-piece__tete, [data-testid='cockpit-file']) a { display: inline-flex; align-items: center; }
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) :is(button:not(.cs-ligne__phrase), a, select, textarea, input:not([type='checkbox'], [type='radio'])) { min-width: var(--cible); min-height: var(--cible); }
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) :is(a, h4 > button) { display: inline-flex; align-items: center; }
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) :is([role='radiogroup'], .cs-gestes-controle__rang, [class*='gap-1']) { gap: 8px; }
+  .cs-nuit__tout { margin-top: 8px; }
+  /* Les jours : autant par rangée qu'il en tient de 44 px, à 8 px l'un de l'autre. */
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) ol.grid-cols-7 { grid-template-columns: repeat(auto-fill, minmax(var(--cible), 1fr)); }
+  .cs-panneau__tete { padding-right: 60px; }
+  .cs-panneau > button[class*='absolute'] { display: grid; place-items: center; }
+  .cs-suivi .cs-ligne .cs-ligne__phrase { min-height: 0; }
+  .cs-suivi :is(.cs-ligne__dessous, .cs-ligne__hors, .cs-suivi-outils) :is(.flex-wrap, [class*='gap-1'], .cs-report__heures), .cs-suivi .cs-suivi-outils { gap: 8px; }
+  .cs-suivi :is(button, a):not(.cs-ligne__phrase) { min-width: var(--cible); }
+  /* L5S-176 — la ligne marquée va jusqu'aux bords de la pièce. */
+  .cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee] > .cs-ligne__rang { --bord: 29px; margin-inline: calc(-1 * var(--bord)); padding-inline: var(--bord); }
+  .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] li[data-marquee] > .cs-ligne__rang { --bord: 37px; }
+  .cs-suivi[data-disposition='etroite'] .cs-file__cadre li.cs-ligne[data-marquee][data-ouverte] > .cs-ligne__rang { --bord: 8px; }
+  .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-plus { right: calc(var(--bord) - 4px); }
+  .cs-plus__feuille { display: flex; flex-direction: column; gap: 8px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--surface); color: var(--texte-1); }
+  .cs-plus__feuille > button:not([class*='absolute']), .crm-jetons.cs-plus__feuille [data-testid^='cad50-'] > button:only-child { min-height: 48px; padding: 0 10px; border: 0; border-radius: var(--r-puce); font-size: var(--t-14); text-align: left; }
+  .cs-plus__feuille > button[class*='absolute'] { display: grid; place-items: center; min-width: var(--cible); min-height: var(--cible); }
+  .cs-plus__feuille :is(button, input) { min-height: var(--cible); }
+  .cs-plus__feuille ul { margin: 0; padding: 0; list-style: none; }
+  .cs-plus__feuille hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--filet); }
+  .cs-plus__titre { margin: 0 48px 0 0; padding: 10px; font-size: var(--t-16); }
+}
+/* L5S-294 — disposition étroite : Contrôle et Équipe sont au-dessus de la file (L5S-286) ; la tête de la
+   file se resserre d'autant, la première ligne reste entière sous 320 px à 1279 et sous 420 px à 390. */
+.cs-suivi[data-disposition='etroite'] { gap: 8px; }
+.cs-suivi[data-disposition='etroite'] .cs-file__cadre { padding-top: 4px; }
+@media (min-width: 768px) {
+  .cs-suivi [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 4px 8px; }
+  .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 0 4px; }
+  .cs-suivi [data-testid='cockpit-file'] .cs-file__reglages { margin-bottom: 4px; }
+}
+@media (min-width: 768px) { .cs-coque #suivi-liste { margin-top: 4px; } }
 .cs-coque #suivi-liste > div { padding-block: 4px 8px; }
 .cs-coque #suivi-liste [data-aide-tete] { gap: 4px; }
 .cs-coque #suivi-liste .cs-filtres { padding-block: 0 4px; }
 .cs-coque #suivi-liste h3 { margin-bottom: 0; }
 
-/* ── Coque claire quel que soit le thème ─────────────────────────────────────────
-   La maquette du suivi est claire et aucun thème sombre n'est dessiné. Les jetons de
-   00-jetons-crm.css ne basculent pas, ceux du socle si (`.dark`) : texte bleu nuit sur
-   fond sombre. Sous `.dark`, la coque et ce qu'elle sort en portail sur `body`
-   reprennent les valeurs CLAIRES de design/tokens.css, par les primitives `--color-*` (elles ne
-   basculent pas) et, là où aucune n'a la valeur exacte, en `rgb()`. SEUL endroit de cette
-   feuille où des couleurs sont recopiées ; traitFile.test.mjs compare chacune à sa source. */
-:root.dark:not([data-sunlight='1']) .cs-coque,
-:root.dark:not([data-sunlight='1']) body:has(.cs-coque) > :not(#root) {
-  color-scheme: light;
-  /* Source : design/tokens.css, bloc `:root` (et ses dérivés des mêmes variables). */
-  --background: rgb(246 248 252); --foreground: var(--color-encre); --surface: var(--color-white); --card: var(--color-white);
-  --card-foreground: var(--color-encre); --popover: var(--color-white); --popover-foreground: var(--color-encre); --primary: var(--color-brass-400);
-  --primary-foreground: rgb(26 21 5); --primary-text: var(--color-brass-600); --secondary: rgb(238 242 251);
-  --secondary-foreground: var(--color-azur-900); --muted: rgb(238 241 248); --muted-foreground: var(--color-encre-faint); --accent: rgb(238 242 251);
-  --accent-foreground: var(--color-azur-900); --destructive: rgb(179 64 42); --destructive-foreground: var(--color-white);
-  --success: rgb(47 122 63); --success-foreground: var(--color-white); --success-text: rgb(37 107 52); --warning: rgb(200 135 15);
-  --warning-foreground: rgb(26 21 5); --warning-text: rgb(133 90 10); --info: var(--color-azur-600);
-  --info-foreground: var(--color-white); --module-accent-brass: var(--color-brass-600);
-  --module-accent-azur: var(--info); --module-accent-nuit: var(--color-encre-soft);
-  --module-accent-success: var(--success); --module-accent-destructive: var(--destructive);
-  --module-accent-warning: var(--warning); --module-accent-lune: var(--color-lune-faint);
-  --module-accent-primary: var(--primary-text); --cat-gold: var(--primary);
-  --gen-chart-avec: var(--primary); --stage-new: var(--info);
-  --stage-contacted: color-mix(in oklch, var(--info) 55%, var(--color-nuit) 45%);
-  --stage-quote-sent: var(--primary);
-  --stage-follow-up: color-mix(in oklch, var(--primary) 55%, var(--destructive) 45%);
-  --stage-signed: var(--success); --stage-cold: var(--muted-foreground);
-  --score-chaud-bg: color-mix(in oklch, var(--warning) 22%, var(--card) 78%);
-  --score-chaud-fg: color-mix(in oklch, var(--warning) 65%, var(--foreground) 35%);
-  --score-chaud-border: color-mix(in oklch, var(--warning) 45%, var(--card) 55%);
-  --score-tiede-bg: color-mix(in oklch, var(--info) 15%, var(--card) 85%);
-  --score-tiede-fg: color-mix(in oklch, var(--info) 70%, var(--foreground) 30%);
-  --score-tiede-border: color-mix(in oklch, var(--info) 35%, var(--card) 65%);
-  --score-froid-bg: var(--muted); --score-froid-fg: var(--muted-foreground);
-  --score-froid-border: var(--border); --owner-color-1: var(--info);
-  --owner-color-2: var(--success); --owner-color-3: var(--primary);
-  --owner-color-4: color-mix(in oklch, var(--destructive) 55%, var(--color-encre-soft) 45%);
-  --owner-color-5: var(--destructive);
-  --owner-color-6: color-mix(in oklch, var(--info) 55%, var(--success) 45%);
-  --owner-color-7: color-mix(in oklch, var(--color-nuit-700) 45%, var(--info) 55%);
-  --owner-color-8: color-mix(in oklch, var(--warning) 70%, var(--color-nuit) 30%);
-  --owner-color-9: color-mix(in oklch, var(--destructive) 50%, var(--primary) 50%);
-  --owner-color-10: color-mix(in oklch, var(--success) 55%, var(--color-nuit) 45%);
-  --tag-1-bg: rgb(224 242 254); --tag-1-fg: rgb(7 89 133); --tag-2-bg: rgb(254 243 199); --tag-2-fg: rgb(146 96 10);
-  --tag-3-bg: rgb(220 252 231); --tag-3-fg: rgb(21 128 61); --tag-4-bg: rgb(250 232 255); --tag-4-fg: rgb(162 28 175);
-  --tag-5-bg: rgb(254 226 226); --tag-5-fg: rgb(185 28 28); --tag-6-bg: rgb(226 232 240); --tag-6-fg: rgb(71 85 105);
-  --tag-7-bg: rgb(253 240 220); --tag-7-fg: rgb(154 91 10); --tag-8-bg: rgb(219 234 254); --tag-8-fg: rgb(29 78 216);
-  --tag-9-bg: rgb(252 231 243); --tag-9-fg: rgb(165 23 91); --tag-10-bg: rgb(236 252 203); --tag-10-fg: rgb(77 124 15);
-  --brand-whatsapp: rgb(31 168 85); --brand-whatsapp-foreground: var(--color-white); --border: rgb(221 227 240);
-  --input: rgb(210 217 234); --ring: var(--color-azur-600);
-  --focus-ring: 0 0 0 var(--ring-width) var(--ring), 0 0 0 calc(var(--ring-width) + var(--ring-offset)) var(--background);
-  --shadow-xs: 0 1px 2px 0 rgb(12 19 53 / 0.06);
-  --shadow-sm: 0 1px 3px 0 rgb(12 19 53 / 0.10), 0 1px 2px -1px rgb(12 19 53 / 0.08);
-  --shadow-md: 0 4px 12px -2px rgb(12 19 53 / 0.12), 0 2px 6px -2px rgb(12 19 53 / 0.08);
-  --shadow-lg: 0 12px 28px -6px rgb(12 19 53 / 0.18), 0 6px 12px -6px rgb(12 19 53 / 0.10);
-  --elevation-card: 0 0 0 1px var(--border); --elevation-card-hover: var(--shadow-sm);
-  --elevation-menu: var(--shadow-md); --elevation-modal: var(--shadow-lg);
-  --elevation-toast: var(--shadow-lg);
-  --shadow-primary-hover: 0 1px 3px 0 color-mix(in oklch, var(--primary) 35%, rgb(12 19 53 / 0.10)), 0 1px 2px -1px rgb(12 19 53 / 0.08);
-}
-/* Un portail hérite sinon de la couleur de texte sombre de `body`. */
-:root.dark:not([data-sunlight='1']) body:has(.cs-coque) > :not(#root) { color: var(--foreground); }
-/* Source : design/tokens.css, texte secondaire au doigt (`pointer: coarse`, AVIS337). */
-@media (pointer: coarse) {
-  :root.dark:not([data-sunlight='1']) .cs-coque,
-  :root.dark:not([data-sunlight='1']) body:has(.cs-coque) > :not(#root) { --muted-foreground: rgb(67 76 112); }
+/* ── L5S-288 (D-SUIVI-20) — la coque suit le thème de l'ERP ──────────────────────────────
+   En sombre, chaque jeton du CRM (00-jetons-crm.css, posé en clair) prend la valeur du thème en place
+   (design/tokens.css, bloc `.dark`) : aucune couleur n'est écrite ici. Mêmes correspondances que la liste
+   des leads (30-board-lb.css), sauf l'actif : le suivi garde un bleu nuit (`--accent`) pour l'onglet, le
+   filtre et le panneau « Prochaine action », et l'or reste l'action suivante. « Plein soleil » garde le clair. */
+/* Chaque bloc qui pose lui-même `.crm-jetons` (filtres, « Prochaine action », liste du rail en portail) reprend
+   les mêmes correspondances : sans cela, il retombe sur les valeurs claires. */
+:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille, .cs-retour, .cs-panneau, .cs-clavier) {
+  --fond: var(--background);
+  --surface: var(--card);
+  --surface-2: var(--muted);
+  --surface-3: var(--muted);
+  --a-venir: var(--border);
+  --texte-1: var(--foreground);
+  --texte-2: var(--muted-foreground);
+  --texte-3: var(--muted-foreground);
+  --filet: var(--border);
+  --filet-fort: color-mix(in srgb, var(--muted-foreground) 40%, var(--card));  /* trait entre les lignes : Lc 15 */
+  --contour-champ: color-mix(in srgb, var(--muted-foreground) 55%, var(--card));
+  --nuit: var(--accent);
+  --nuit-texte: var(--foreground);
+  --nuit-detail: var(--muted-foreground);
+  --panneau-nuit: var(--accent);
+  --panneau-lumiere: linear-gradient(165deg, color-mix(in srgb, var(--accent) 92%, var(--foreground)), var(--accent) 58%);
+  --panneau-alerte: color-mix(in srgb, var(--destructive) 45%, var(--foreground));  /* alerte écrite sur le panneau */
+  --or: var(--primary);
+  --or-haut: var(--primary);
+  --encre-or: var(--primary-foreground);  /* texte posé sur l'or */
+  --or-trait: var(--primary);
+  --or-texte: var(--warning-text);
+  --actif-ombre: var(--shadow-xs);
+  --action-ombre: var(--shadow-sm);
+  --ok: var(--success);
+  --ok-texte: var(--success-text);
+  --ok-fond: color-mix(in srgb, var(--success) 14%, var(--card));
+  --regler: var(--destructive);
+  --retard-fond: color-mix(in srgb, var(--destructive) 14%, var(--card));
+  --retard-texte: var(--destructive);
+  --retard-fort-fond: color-mix(in srgb, var(--destructive) 34%, var(--card));
+  --retard-fort-texte: var(--foreground);
+  --jour-fond: color-mix(in srgb, var(--info) 14%, var(--card));
+  --wa: var(--brand-whatsapp);
+  --wa-fond: color-mix(in srgb, var(--brand-whatsapp) 14%, var(--card));
+  --wa-nuit: color-mix(in srgb, var(--brand-whatsapp) 60%, var(--foreground));
+  --surveiller-fond: color-mix(in srgb, var(--warning) 12%, var(--card));
+  --surveiller-filet: color-mix(in srgb, var(--warning) 34%, var(--card));
+  --surveiller-texte: var(--warning-text);
+  --lien: var(--info);
+  --ombre-carte: var(--shadow-xs);
+  --ombre-posee: inset 0 0 0 1px var(--border);  /* une ombre ne se voit pas sur le sombre : un liseré */
+  --ombre-menu: var(--shadow-lg);
 }

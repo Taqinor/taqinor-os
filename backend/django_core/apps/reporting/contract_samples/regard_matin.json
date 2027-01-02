@@ -1,0 +1,51 @@
+{
+  "endpoint": "GET /api/django/reporting/regard-du-matin/",
+  "forme_serveur": "complete",
+  "pourquoi": "L5 Reporting (D7, D8, 01/01/2027) — la page du matin : sept chiffres puis « Qui relancer ? » et « À traiter », même page pour tous, bornée aux droits et à la portée du rôle. Paramètres `du`, `au` (AAAA-MM-JJ, défaut : du 1er du mois à aujourd'hui ; illisible → 400 nommé ; au avant du → 409) et `comparer` (avant | an | aucun, défaut avant). `avant` : un mois entamé se compare aux MÊMES JOURS du mois précédent ; une période de mois entiers aux mois entiers précédents ; sinon à la même durée juste avant. Un chiffre que le rôle ne peut pas lire n'est pas dans `chiffres` mais dans `absents`. `solde: true` = lu aujourd'hui, ne suit pas la période, jamais de comparaison. Montants en texte décimal, MAD. Tout chiffre est la somme des lignes de `regard-du-matin/detail/`. `comparer=aucun` : `comparaison` et `avant` valent null. Une période en cours (fin après aujourd'hui) se compare sur sa part écoulée. `portee` : societe | equipe | soi. Sans lecture des ventes, `encaisse_cumule`, `tranches`, `qui_relancer` et `a_traiter.devis_expirants` valent null ; sans lecture du CRM, `a_traiter.relances` vaut null. `telephone` null sans le droit aux coordonnées. Les `lignes` de « Qui relancer ? » et « À traiter » s'arrêtent à 50, `nombre` et `nb_clients` restent le total. Compte sans société → 403.",
+  "exemple": {
+    "periode": {"du": "2027-01-01", "au": "2027-01-10"},
+    "comparaison": {"du": "2026-12-01", "au": "2026-12-10"},
+    "aujourdhui": "2027-01-10",
+    "calcule_le": "2027-01-10T08:12:00+01:00",
+    "portee": "societe",
+    "chiffres": [
+      {"cle": "devis_signes", "famille": "ventes", "nombre": 2, "montant": "89000.00", "base": "HT", "solde": false, "avant": {"nombre": 3, "montant": "120000.00"}},
+      {"cle": "ca_facture", "famille": "ventes", "nombre": 3, "montant": "60700.00", "base": "HT", "solde": false, "avant": {"nombre": 5, "montant": "214000.00"}},
+      {"cle": "devis_envoyes", "famille": "ventes", "nombre": 11, "montant": "948000.00", "base": "HT", "solde": false, "avant": {"nombre": 7, "montant": "610000.00"}},
+      {"cle": "pipeline", "famille": "ventes", "nombre": 16, "montant": "1718400.00", "base": "TTC", "solde": true, "avant": null},
+      {"cle": "encaisse", "famille": "argent", "nombre": 4, "montant": "87088.00", "base": "TTC", "solde": false, "avant": {"nombre": 2, "montant": "54000.00"}},
+      {"cle": "a_encaisser", "famille": "argent", "nombre": 19, "montant": "689836.00", "base": "TTC", "solde": true, "avant": null, "en_retard": {"nombre": 12, "montant": "513844.00"}},
+      {"cle": "chantiers_en_cours", "famille": "chantiers", "nombre": 3, "montant": null, "base": null, "solde": true, "avant": null}
+    ],
+    "absents": [],
+    "encaisse_cumule": {
+      "periode": [{"jour": "2027-01-02", "cumul": "10000.00"}, {"jour": "2027-01-08", "cumul": "87088.00"}],
+      "avant": [{"jour": "2026-12-08", "cumul": "54000.00"}]
+    },
+    "tranches": [
+      {"cle": "non_echu", "nombre": 7, "montant": "175992.00"},
+      {"cle": "1_30", "nombre": 4, "montant": "144064.00"},
+      {"cle": "31_60", "nombre": 3, "montant": "178360.00"},
+      {"cle": "61_90", "nombre": 1, "montant": "20000.00"},
+      {"cle": "90_plus", "nombre": 4, "montant": "171420.00"}
+    ],
+    "qui_relancer": {
+      "nb_clients": 8, "montant": "513844.00",
+      "lignes": [{"client_id": 12, "client": "Ferme, Berrechid", "telephone": "0600000001", "jours_retard": 115, "montant": "166620.00"}]
+    },
+    "a_traiter": {
+      "devis_expirants": {"nombre": 4, "montant": "489600.00", "base": "TTC",
+        "lignes": [{"id": 31, "reference": "DEV-2027-01-0031", "client": "Atelier, Berrechid", "expire_le": "2027-01-13", "montant": "178800.00"}]},
+      "approbations": {"nombre": 2, "lignes": [{"source": "automation", "id": 9, "titre": "Remise de 12 %", "en_retard": false}]},
+      "relances": {"en_retard": 3}
+    }
+  },
+  "detail": {
+    "endpoint": "GET /api/django/reporting/regard-du-matin/detail/?chiffre=encaisse&du=2027-01-01&au=2027-01-10",
+    "pourquoi": "La liste DERRIÈRE un chiffre : même période, même portée ; `nombre` et `montant` égaux à la carte au centime. `chiffre` = une clé de `chiffres`, `en_retard` ou `retard_<tranche>` (`retard_non_echu`, `retard_1_30`, `retard_31_60`, `retard_61_90`, `retard_90_plus`) (clé inconnue → 400 ; droit absent → 403). Toutes les lignes, sans coupure muette : `coupe` vaut null ou le nombre total quand la liste est bornée. Bornée à 1 000 lignes, récentes d'abord ; `nombre` et `montant` restent ceux de toute la liste. `type` : paiement | facture | avoir | devis | chantier ; `lien_id` = l'objet à ouvrir (pour un paiement ou un avoir : sa facture, null pour une avance). `ca_facture` : une ligne par facture et une ligne NÉGATIVE par avoir, chacun à sa date d'émission. `encaisse` : l'argent reçu, sans l'escompte accordé. Un solde ignore la période.",
+    "exemple": {
+      "chiffre": "encaisse", "base": "TTC", "nombre": 4, "montant": "87088.00", "coupe": null,
+      "lignes": [{"id": 55, "type": "paiement", "reference": "FAC-2026-12-0031", "client": "Ferme, Settat", "date": "2027-01-02", "montant": "10000.00", "lien_id": 31}]
+    }
+  }
+}

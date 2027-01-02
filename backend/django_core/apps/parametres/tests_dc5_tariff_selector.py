@@ -168,5 +168,5 @@ class TestAMOT64ReglagesEcranOntUnLecteur(SimpleTestCase):
         ecran = ECRAN_AVANCE.read_text(encoding='utf-8')
         self.assertNotIn('name="rendement_global"', ecran)
         self.assertRegex(
-            ecran, r'label="[^"]*repli sans distributeur[^"]*"'
+            ecran, r'aide="Utilisé quand le distributeur n’est pas connu\."'
                    r' htmlFor="pe-onee"')

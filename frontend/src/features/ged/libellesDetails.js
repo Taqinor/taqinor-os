@@ -1,0 +1,36 @@
+/* DT-25 — les mots de « Détails » : aucun code du serveur à l'écran. */
+const EVENEMENTS = {
+  activite: 'Activité',
+  changement_statut: 'Changement de statut',
+  creation: 'Création',
+  modification: 'Modification',
+  note: 'Note',
+  nouvelle_version: 'Nouvelle version',
+  partage_cree: 'Lien de partage créé',
+  signature_completee: 'Signature terminée',
+  signature_prolongee: 'Signature prolongée',
+  verrou_avertissement_force: 'Avertissement levé par un responsable',
+  verrou_avertissement_leve: 'Avertissement levé',
+  verrou_avertissement_pose: 'Avertissement posé',
+}
+
+const ORIGINES = {
+  admin: 'Administrateur',
+  aucune: 'Aucune règle',
+  heritage_dossier: 'Hérité du dossier',
+  override_document: 'Posé sur ce document',
+  override_dossier: 'Posé sur ce dossier',
+  regle_metadonnee: 'Règle automatique',
+}
+
+const NIVEAUX = { aucune: 'Aucun accès', lecture: 'Lecture', ecriture: 'Écriture', gestion: 'Gestion' }
+
+// Un code que l'écran ne connaît pas encore reste lisible : « partage_coupe » → « Partage coupe ».
+const lisible = (code) => {
+  const mots = String(code || '').replaceAll('_', ' ').trim()
+  return mots ? mots[0].toUpperCase() + mots.slice(1) : '—'
+}
+
+export const libelleEvenement = (code) => EVENEMENTS[code] ?? lisible(code)
+export const libelleOrigine = (code) => ORIGINES[code] ?? lisible(code)
+export const libelleNiveau = (code) => NIVEAUX[code || 'aucune'] ?? lisible(code)

@@ -8,6 +8,12 @@ export const numeroLisible = (numero) => formatPhoneMA(String(numero).replace(/^
    ailleurs), et comment « Prochaine action » lui demande son appel. `null` hors disposition. */
 export const MarqueSuivi = createContext(null)
 
+/* L5S-212 — vrai là où aucun bouton n'est doré : appel en cours, ou doré tenu par un autre panneau. */
+export const SansDore = createContext(false)
+
+/* L5S-212 — vrai dans la file : un choix pris (`BoutonChoix`) ne s'y marque pas en doré. */
+export const ChoixSobres = createContext(false)
+
 export const LIGNE = '[data-testid="relance-etape-row"]'
 
 // Les panneaux ouverts sous une ligne portent la même accroche : ils ne comptent pas.
@@ -16,3 +22,6 @@ export const lignesDuCadre = (cadre) => [...cadre.querySelectorAll(LIGNE)]
 
 /* Vrai dans une pièce repliée : son bouton dit déjà le titre, la pièce ne l'affiche pas une seconde fois. */
 export const PieceRepliee = createContext(false)
+
+/* L5S-145 — le temps, en ms, que met une ligne faite à se replier. */
+export const DUREE_REPLI = 200

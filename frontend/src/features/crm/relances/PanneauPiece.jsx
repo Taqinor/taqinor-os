@@ -3,6 +3,8 @@
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
+import BoutonDore from './BoutonDore'
+import BoutonChoix from './BoutonChoix'
 
 // CAD101 — les pièces qu'un client envoie spontanément (clés servies par le
 // serveur, `services.TYPES_PIECE_RECUE`).
@@ -21,14 +23,14 @@ export default function PanneauPiece({
       <p className="text-sm font-medium">Qu’a envoyé le client ?</p>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pièce reçue">
         {PIECES_RECUES.map((p) => (
-          <Button
+          <BoutonChoix
             key={p.cle} type="button" size="sm"
-            variant={typePiece === p.cle ? 'default' : 'outline'}
+            choisi={typePiece === p.cle}
             aria-pressed={typePiece === p.cle}
             onClick={() => { setTypePiece(p.cle); setErreurPiece('') }}
           >
             {p.label}
-          </Button>
+          </BoutonChoix>
         ))}
       </div>
       {/* La conséquence est DITE avant le clic (règle CAD17 : jamais un
@@ -57,9 +59,9 @@ export default function PanneauPiece({
         <Button size="sm" variant="outline" disabled={envoiPiece} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={!typePiece || envoiPiece} loading={envoiPiece} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={!typePiece || envoiPiece} loading={envoiPiece} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )

@@ -1,8 +1,5 @@
 import { lazy } from 'react'
-import {
-  FolderOpen, FileSignature, ShieldCheck, Tags, ScanLine, Trash2, ClipboardList,
-  Files, Vault, Workflow, KeyRound, Route, CalendarClock,
-} from 'lucide-react'
+import { FolderOpen, Tags, Trash2, Files, Link2 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 
 /* ============================================================================
@@ -36,6 +33,8 @@ const ApprobationPage = lazy(() => import('./advanced/ApprobationPage.jsx'))
 const RetentionPage = lazy(() => import('./advanced/RetentionPage.jsx'))
 const TagsPage = lazy(() => import('./advanced/TagsPage.jsx'))
 const NumeriserPage = lazy(() => import('./NumeriserPage.jsx'))
+// DT-04 — tout ce qu'une personne sans compte peut ouvrir ou envoyer.
+const LiensOuvertsPage = lazy(() => import('./advanced/LiensOuvertsPage.jsx'))
 const CorbeillePage = lazy(() => import('./advanced/CorbeillePage.jsx'))
 // WIR164 — checklist de pièces (XGED8), validation OCR (XGED13), tampons
 // société (XGED16) : groupe (a) monté côté backend sans écran jusqu'ici.
@@ -66,24 +65,19 @@ export default {
     // par `lib/apps/appGlyph.test.jsx`.
     icon: appGlyph(Files),
     accent: 'lune', // VX8 — documentaire = accent lune (dérivé)
+    // DT-41 (D-PP-13) — le menu s'arrête à ce qui sert. Les autres écrans sont
+    // cachés, pas supprimés : routes, titres, données et droits sont inchangés ;
+    // en remettre un au menu = lui rendre sa ligne ici.
     items: [
       // ODY22 — /ged (DocumentsPage) déjà routé ailleurs (router/index.jsx) :
       // AUCUNE entrée `routes` correspondante ici (voir note d'en-tête).
-      { to: '/ged', label: 'Documents (GED)', icon: <FolderOpen size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
-      { to: '/ged/numeriser', label: 'Numériser', icon: <ScanLine size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/checklist', label: 'Checklist & tampons', icon: <ClipboardList size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/approbation', label: 'Approbation & signature', icon: <FileSignature size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/retention', label: 'Rétention & archivage', icon: <ShieldCheck size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/tags', label: 'Tags & liens', icon: <Tags size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/corbeille', label: 'Corbeille', icon: <Trash2 size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/coffres', label: 'Coffres-forts', icon: <Vault size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/regles-dossier', label: 'Règles de dossier', icon: <Workflow size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/regles-acl', label: 'Règles ACL métadonnée', icon: <KeyRound size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/routages', label: 'Routage documentaire', icon: <Route size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/planifications', label: 'Planifications', icon: <CalendarClock size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
+      { to: '/ged', label: 'Documents', icon: <FolderOpen size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
+      { to: '/ged/liens', label: 'Liens ouverts', icon: <Link2 size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
+      { to: '/ged/corbeille', label: 'Corbeille', icon: <Trash2 size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
     ],
   },
   titles: [
+    ['/ged/liens', 'Liens ouverts'],
     ['/ged/numeriser', 'Numériser'],
     ['/ged/checklist', 'Checklist & tampons'],
     ['/ged/approbation', 'Approbation & signature'],
@@ -99,16 +93,17 @@ export default {
   ],
   sectionLabels: { ged: 'Documents (GED)' },
   routes: [
-    { path: '/ged/numeriser', component: NumeriserPage, roles: ROLES },
-    { path: '/ged/checklist', component: ChecklistPage, roles: ROLES },
-    { path: '/ged/approbation', component: ApprobationPage, roles: ROLES },
-    { path: '/ged/retention', component: RetentionPage, roles: ROLES },
-    { path: '/ged/tags', component: TagsPage, roles: ROLES },
-    { path: '/ged/corbeille', component: CorbeillePage, roles: ROLES },
-    { path: '/ged/coffres', component: CoffresPage, roles: ROLES },
-    { path: '/ged/regles-dossier', component: ReglesDossierPage, roles: ROLES },
-    { path: '/ged/regles-acl', component: ReglesAclPage, roles: ROLES },
-    { path: '/ged/routages', component: RoutagesPage, roles: ROLES },
-    { path: '/ged/planifications', component: PlanificationsPage, roles: ROLES },
+    { path: '/ged/liens', component: LiensOuvertsPage, roles: TOUS },
+    { path: '/ged/numeriser', component: NumeriserPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/checklist', component: ChecklistPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/approbation', component: ApprobationPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/retention', component: RetentionPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/tags', component: TagsPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/corbeille', component: CorbeillePage, roles: TOUS },
+    { path: '/ged/coffres', component: CoffresPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/regles-dossier', component: ReglesDossierPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/regles-acl', component: ReglesAclPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/routages', component: RoutagesPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/planifications', component: PlanificationsPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
   ],
 }

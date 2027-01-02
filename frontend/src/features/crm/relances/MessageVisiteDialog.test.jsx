@@ -161,3 +161,18 @@ describe('AVIS12 — messages client d’une visite (serveur d’abord)', () => 
     expect(crmApi.getMessageVisite).toHaveBeenCalledWith(LEAD, 'visite_proposition')
   })
 })
+
+describe('L5S-212 — un seul doré dans la fenêtre : l’envoi', () => {
+  it('la langue choisie se lit à son cadre, jamais en doré', async () => {
+    render(<MessageVisiteDialog leadId={LEAD} open onOpenChange={() => {}} />)
+    await screen.findByText(RENDU.corps_fr)
+    const dores = () => [...document.querySelectorAll('button')]
+      .filter((b) => /(^| )bg-primary( |$)/.test(b.className)).map((b) => b.textContent.trim())
+    expect(dores()).toEqual(['Ouvrir WhatsApp'])
+    fireEvent.click(screen.getByRole('button', { name: 'Darija' }))
+    await screen.findByText(RENDU.corps_darija)
+    expect(screen.getByRole('button', { name: 'Darija' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Darija' })).toHaveClass('border-foreground')
+    expect(dores()).toEqual(['Ouvrir WhatsApp'])
+  })
+})

@@ -1,8 +1,10 @@
 // Petit lexique du suivi commercial : le mot qu'emploie le code ou le cahier,
 // et LE mot à afficher. Les mots affichés sont ceux déjà à l'écran (boutons
-// « Sauter », « Reporter », « Déléguer », statut « En retard ») ; « passer »,
+// « Sauter », « Reporter », « Confier », statut « En retard ») ; « passer »,
 // « sans suite » et « classer » viennent du cahier du suivi. Partout « fiche »,
-// jamais « dossier ».
+// jamais « dossier ». L5S-284 — « sauter » clôt l'étape (elle devient « sautée ») ;
+// « passer » va à la ligne suivante sans rien écrire (L5S-149) :
+// aucun geste qui écrit ne s'appelle « Passer ».
 export const LEXIQUE = Object.freeze({
   etape: 'étape',
   en_retard: 'en retard',
@@ -11,7 +13,7 @@ export const LEXIQUE = Object.freeze({
   passer: 'passer',
   sauter: 'sauter',
   reporter: 'reporter',
-  confier: 'déléguer',
+  confier: 'confier',
   classer: 'classer',
 })
 
@@ -23,6 +25,15 @@ export const MOTS_INTERDITS = Object.freeze(['touche', 'cadence'])
 const MOTIF_INTERDIT = new RegExp(
   `(?<![\\p{L}\\p{N}_])(${MOTS_INTERDITS.join('|')})s?(?![\\p{L}\\p{N}_])`, 'iu',
 )
+
+// L5S-183 — deux mots pour la même chose : « dossier » se dit « fiche » et « échu » se dit « en retard ». Un
+// dossier d'aide ou de subvention (FDA) est un vrai dossier, pas une fiche.
+const MOTIF_SYNONYME = /(?<![\p{L}\p{N}_])(dossiers?(?! (?:FDA|d.aide|de subvention))|échue?s?)(?![\p{L}\p{N}_])/iu
+
+/** Vrai si le texte dit autrement ce que le lexique nomme déjà. */
+export function emploieSynonyme(texte) {
+  return MOTIF_SYNONYME.test(texte || '')
+}
 
 /** Vrai si le texte emploie l'un des mots interdits à l'écran. */
 export function emploieMotInterdit(texte) {

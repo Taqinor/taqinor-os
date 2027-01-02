@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -9,6 +9,10 @@ import registre from '../../../../../backend/django_core/apps/onboarding/contrac
 import BienvenuePage from './BienvenuePage'
 import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import { tailles } from './taillesEcrites'
+import { oublier } from './viser'
+
+// Le repère encore attendu d'un écran démonté ne survit pas à son essai.
+afterEach(oublier)
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),

@@ -6,7 +6,8 @@ import { frenchError } from '../../../lib/frenchError'
 import { ROUTE } from '../../../lib/search/entityRoutes'
 import { IconButton } from '../../../ui/IconButton'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/Popover'
-import { annulerGeste, listerTaches, listerToutesLesTaches, terminerTache } from '../../../api/tachesApi'
+import { annulerGeste, listerTaches, listerToutesLesTaches } from '../../../api/tachesApi'
+import { cocherTache } from '../horsligne/captureQueue'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import CaseRonde from '../ui/CaseRonde'
 import { cibleDepuisEcran, EVENEMENT_SAISIR, libelleDeCible } from './cibleEcran'
@@ -77,8 +78,9 @@ function Actif({ cible }) {
 
   const terminer = async (tache) => {
     try {
-      const { data } = await terminerTache(tache.id)
+      const { data } = await cocherTache(tache)
       retirer(tache.id)
+      if (data?.enFile) return
       proposerAnnuler({
         message: 'Faite',
         annonce: `Fait : ${tache.titre}`,

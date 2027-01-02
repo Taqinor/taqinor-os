@@ -47,11 +47,11 @@ describe('RelancesDuJourWidget — CAD50 (« Annuler »/« Arrêter » hors fich
 
     // La liste principale (RelanceEtapeRow) l'a retirée, mais elle réapparaît
     // dans le bloc « Annuler » (même lead, même touche).
-    const listeAnnuler = await screen.findByTestId('cad50-annuler-liste')
+    const listeAnnuler = await screen.findByTestId('bandeau-geste')
     expect(listeAnnuler).toHaveTextContent(PREMIERE.lead_nom)
 
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(PREMIERE.id))
-    await waitFor(() => expect(screen.queryByTestId('cad50-annuler-liste')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('bandeau-geste')).not.toBeInTheDocument())
   })
 })

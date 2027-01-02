@@ -7451,7 +7451,7 @@ def _notifier_prochaine_etape_approbation_achat(demande):
                   f'{montant_ligne}'
                   f'Objet : {demande.objet}'),
             link='/approbations?source=installations',
-            company=demande.company, reason=reason)
+            company=demande.company, reason=reason, dossier=f'installations:{demande.pk}')
     except Exception:  # jamais bloquant
         import logging
         logging.getLogger(__name__).warning(

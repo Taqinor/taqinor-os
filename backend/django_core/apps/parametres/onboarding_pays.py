@@ -66,6 +66,7 @@ def provisionner_localisation(
     from django.core.management import call_command
     from rest_framework.exceptions import ValidationError
 
+    from apps.notifications.models import Holiday
     from apps.parametres.models_audit import SettingsAuditLog
     from apps.parametres.models_company import CompanyProfile
     from apps.parametres.serializers_company import CompanyProfileSerializer
@@ -97,7 +98,16 @@ def provisionner_localisation(
     seeder_utilise = None
     if seeder_disponible(pays):
         seeder_utilise = SEEDERS_FERIES_PAR_PAYS[pays]
+        feries = Holiday.objects.filter(company=company)
+        avant = feries.count()
         call_command(seeder_utilise, company_id=company.id)
+        apres = feries.count()
+        if apres != avant:  # TP-07 — jours posés tracés, comme les réglages
+            SettingsAuditLog.log_change(
+                company=company, user=user, section='localisation',
+                field='jours_feries',
+                field_label='Localisation — nombre de jours fériés',
+                old=avant, new=apres)
         feries_seedes = True
 
     return {

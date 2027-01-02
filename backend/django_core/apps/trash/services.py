@@ -74,7 +74,23 @@ def caviarder_lead_anonymise(*, company, crm_lead_id):
     cible = dict(company=company, content_type__app_label='crm', content_type__model='lead', object_id=crm_lead_id)
     DeletionRecord.objects.filter(**cible).update(label='Lead anonymisé')  # le journal d'undo fige str(lead)
     return ElementSupprime.objects.filter(**cible).update(  # ASUP68 — entrées restaurées comprises
-        libelle_snapshot='Lead anonymisé', donnees_snapshot={}, updated_at=timezone.now())
+        libelle_snapshot='Lead anonymisé', donnees_snapshot={}, updated_at=timezone.now(),
+    ) + caviarder_pieces_anonymisees(company=company, fiche='lead', fiche_id=crm_lead_id)
+
+
+def caviarder_pieces_anonymisees(*, company, fiche, fiche_id):
+    """DT-08 — les pièces retirées d'un lead ou d'un client (``fiche``) portent son nom dans leur libellé de
+    corbeille, et souvent dans leur nom de fichier : effacés avec lui, l'entrée reste restaurable."""
+    from apps.records.models import Attachment
+    from core.models import DeletionRecord
+    cible = dict(company=company, content_type__app_label='records', content_type__model='attachment',
+                 object_id__in=Attachment.all_objects.filter(
+                     company=company, content_type__app_label='crm', content_type__model=fiche,
+                     object_id=fiche_id).values('pk'))
+    libelle = f'Pièce jointe · {fiche} anonymisé'
+    DeletionRecord.objects.filter(**cible).update(label=libelle)
+    return ElementSupprime.objects.filter(**cible).update(
+        libelle_snapshot=libelle, donnees_snapshot={}, updated_at=timezone.now())
 
 
 def _restauration_generique(element):
@@ -173,7 +189,7 @@ def purger_expires(*, now=None, company=None):
         # (une clé encore tenue ailleurs est conservée) ; la ligne métier reste.
         from apps.records.models import Attachment
         from apps.records.storage import delete_attachment
-        for piece in Attachment.objects.filter(pk__in=qs.filter(
+        for piece in Attachment.all_objects.filter(pk__in=qs.filter(
                 restaure_le__isnull=True, content_type__app_label='records',
                 content_type__model='attachment').values('object_id')):
             delete_attachment(piece.file_key, liberee_par=(piece,))

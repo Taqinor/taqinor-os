@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -46,6 +46,7 @@ beforeEach(() => {
   })
   vi.spyOn(crmApi, 'getRelanceEtapesSuivi').mockResolvedValue({ data: { results: [], resume: {} } })
   vi.spyOn(crmApi, 'getCockpitEquipe').mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
+  vi.spyOn(crmApi, 'getPermanences').mockResolvedValue(reponseContrat('crm', 'dispatch_permanences'))
   vi.spyOn(crmApi, 'getChaineCommerciale').mockRejectedValue({ response: { status: 403 } })
   vi.spyOn(crmApi, 'getAssignableUsers').mockResolvedValue({ data: [] })
 })
@@ -104,7 +105,7 @@ describe('L5S-211 — le suivi dans sa coque', () => {
 
   it.each([
     ['/crm/relances', RelancesSuiviPage, 'Suivi des relances'],
-    ['/crm/cockpit-equipe', CockpitEquipePage, 'Cockpit d’équipe'],
+    ['/crm/cockpit-equipe', CockpitEquipePage, 'Équipe'],
   ])('%s : un seul titre, celui du bandeau', async (chemin, Page, titre) => {
     monter(Page, chemin)
     expect(await screen.findByText(/À jour, /)).toBeInTheDocument()
@@ -132,11 +133,103 @@ function soixanteRelances() {
   return { data: { ...data, results } }
 }
 
+describe('L5S-184 — le titre de l’onglet du navigateur', () => {
+  it.each([['bureau', false], ['téléphone', true]])('%s : trois écrans, trois titres justes, rendus en partant', (_, telephone) => {
+    mockMatchMedia(telephone)
+    document.title = 'Clients'
+    const lus = ECRANS.map(([chemin, Page]) => {
+      const vue = monter(Page, chemin)
+      const titre = document.title
+      vue.unmount()
+      expect(document.title).toBe('Clients')
+      return titre
+    })
+    expect(lus).toEqual(['Relances', 'Suivi des relances', 'Équipe'])
+  })
+})
+
+describe('L5S-173/174 — la file sans ligne', () => {
+  const ECRANS_FILE = [
+    ['/crm/cockpit', CrmCockpit, 'getRelanceEtapesDues'],
+    ['/crm/relances', RelancesSuiviPage, 'getRelanceEtapesSuivi'],
+  ]
+  // Le titre, les pastilles, le bandeau et la pièce : aucun nombre (la date du jour mise à part).
+  const sansNombre = () => {
+    const periodes = /7 (prochains |derniers )?jours/g // des noms de période, pas des comptes
+    expect(document.querySelector('.cs-file').textContent.replace(periodes, '')).not.toMatch(/\d/)
+    expect(document.querySelector('.cs-jauge')).toBeNull()
+    expect(document.querySelectorAll('.cs-filtre__compte')).toHaveLength(0)
+  }
+
+  it.each(ECRANS_FILE)('%s : tant que la file arrive, des lignes grises, aucun nombre, jamais « c’est fait »', async (chemin, Page, lecture) => {
+    grandEcran()
+    crmApi[lecture].mockReturnValue(new Promise(() => {}))
+    monter(Page, chemin)
+    expect(await screen.findByText('La file se charge.')).toBeInTheDocument()
+    expect(document.querySelectorAll('.cs-file .cs-ligne')).toHaveLength(4)
+    expect(document.querySelectorAll('.cs-filtre')).toHaveLength(5)
+    expect(document.querySelector('.cs-ajour')).toHaveTextContent('chargement en cours')
+    expect(document.querySelector('.cs-etat')).toBeNull()
+    sansNombre()
+  })
+
+  it.each(ECRANS_FILE)('%s : pas arrivée, « Réessayer », « pas à jour », aucun nombre', async (chemin, Page, lecture) => {
+    grandEcran()
+    crmApi[lecture].mockRejectedValue({ response: { status: 500 } })
+    monter(Page, chemin)
+    const bloc = (await screen.findByRole('heading', { name: 'La file n’est pas arrivée' })).closest('.cs-etat')
+    expect(within(bloc).getAllByRole('button').map((b) => b.textContent)).toEqual(['Réessayer'])
+    expect(bloc).toHaveTextContent('rien n’est marqué comme fait')
+    // Le bandeau reçoit l'état de la file juste après elle : on attend son état final.
+    await waitFor(() => expect(document.querySelector('.cs-ajour')).toHaveTextContent('pas à jour'))
+    expect(document.querySelector('[data-genre="fini"]')).toBeNull()
+    sansNombre()
+  })
+
+  it('tout est traité : « C’est fait pour aujourd’hui », et la suite de demain', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 0, results: [], file: { semaine: 5, maintenant: 0, traitees_aujourdhui: 8, demain: 3 } } })
+    monter(CrmCockpit, '/crm/cockpit')
+    const bloc = (await screen.findByRole('heading', { name: 'C’est fait pour aujourd’hui' })).closest('.cs-etat')
+    expect(bloc).toHaveTextContent('8 étapes faites aujourd’hui.')
+    expect(within(bloc).getAllByRole('button').map((b) => b.textContent)).toEqual(['Voir demain (3)'])
+  })
+
+  it('rien à faire et rien fait : on ne félicite pas', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 0, results: [], file: { semaine: 5, maintenant: 0, traitees_aujourdhui: 0, demain: 0 } } })
+    monter(CrmCockpit, '/crm/cockpit')
+    expect(await screen.findByRole('heading', { name: 'Rien à faire maintenant' })).toBeInTheDocument()
+    expect(screen.queryByText(/C’est fait/)).not.toBeInTheDocument()
+  })
+
+  it('un filtre sans résultat le dit, et « Enlever le filtre » rend la file', async () => {
+    grandEcran()
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
+    monter(RelancesSuiviPage, '/crm/relances')
+    await screen.findByRole('button', { name: 'Voir les 10 suivantes' })
+    fireEvent.click(document.querySelectorAll('.cs-filtre')[4])
+    const bloc = screen.getByRole('heading', { name: 'Aucun résultat pour ce filtre' }).closest('.cs-etat')
+    expect(bloc).toHaveTextContent('60 étapes sont dans le reste de la file.')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Enlever le filtre' }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(50)
+  })
+
+  it('un statut sans résultat se retire du même geste', async () => {
+    grandEcran()
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
+    monter(RelancesSuiviPage, '/crm/relances')
+    await screen.findByRole('button', { name: 'Voir les 10 suivantes' })
+    fireEvent.click(screen.getByRole('button', { name: /^Afficher :/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Faites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enlever le filtre', hidden: true }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(50)
+  })
+})
+
 describe('le suivi dans sa coque — titres, file et aide', () => {
   it.each([
     ['/crm/cockpit', CrmCockpit, 'Relances'],
-    ['/crm/relances', RelancesSuiviPage, 'Suivi des relances'],
-    ['/crm/cockpit-equipe', CockpitEquipePage, 'Cockpit d’équipe'],
+    ['/crm/cockpit?vue=controle', CrmCockpit, 'Contrôle'],
+    ['/crm/cockpit-equipe', CockpitEquipePage, 'Équipe'],
   ])('%s : la tuile active porte le titre du bandeau', (chemin, Page, titre) => {
     monter(Page, chemin)
     const menu = screen.getByRole('navigation', { name: 'Menu du CRM' })
@@ -219,4 +312,54 @@ describe('le suivi au téléphone — la tête de file', () => {
     expect(avant(screen.getByRole('group', { name: 'Filtrer par type' }), ligne)).toBe(true)
     expect(avant(ligne, screen.getByRole('button', { name: /^Afficher :/ }))).toBe(true)
   }, 20000)
+})
+
+// L5S-211 — « Retour » : les tuiles sont de vraies adresses, l'historique ramène au même écran.
+describe('le suivi dans sa coque — L5S-211 le bouton Retour', () => {
+  function Retour() {
+    const aller = useNavigate()
+    return <button type="button" onClick={() => aller(-1)}>Retour du navigateur</button>
+  }
+
+  it('L5S-211 cockpit, puis « Suivi des relances », puis Retour : le même écran, coque comprise', () => {
+    const etat = {
+      auth: { role: 'admin', permissions: [], user: { id: 1 }, modulesDesactives: [] },
+      crm: { clients: [], leads: [], loading: false, error: null },
+    }
+    const store = configureStore({ reducer: { auth: (s = etat.auth) => s, crm: (s = etat.crm) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/crm/cockpit']}>
+          <ThemeProvider>
+            <ConfirmProvider>
+              <Routes>
+                <Route path="/crm/cockpit" element={<CrmCockpit configCoque={config} />} />
+                <Route path="/crm/relances" element={<RelancesSuiviPage configCoque={config} />} />
+                <Route path="/crm/cockpit-equipe" element={<CockpitEquipePage configCoque={config} />} />
+              </Routes>
+              <Retour />
+            </ConfirmProvider>
+          </ThemeProvider>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const ecran = () => [
+      document.querySelector('.cs-bandeau__titre').textContent,
+      screen.getByRole('navigation', { name: 'Menu du CRM' }).querySelector('[aria-current="page"]').getAttribute('href'),
+    ]
+    const depart = ecran()
+    expect(depart).toEqual(['Relances', '/crm/cockpit'])
+    // L5S-286 — « Suivi des relances » est rangé sous « Plus » ; le contrôle a sa tuile.
+    const menu = () => within(screen.getByRole('navigation', { name: 'Menu du CRM' }))
+    fireEvent.click(menu().getByRole('link', { name: 'Contrôle' }))
+    expect(ecran()).toEqual(['Contrôle', '/crm/cockpit?vue=controle'])
+    expect(screen.getByRole('heading', { level: 1, name: 'Contrôle du suivi' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retour du navigateur' }))
+    expect(ecran()).toEqual(depart)
+    fireEvent.click(menu().getByRole('button', { name: 'Plus' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Suivi des relances' }))
+    expect(document.querySelector('.cs-bandeau__titre')).toHaveTextContent('Suivi des relances')
+    fireEvent.click(screen.getByRole('button', { name: 'Retour du navigateur' }))
+    expect(ecran()).toEqual(depart)
+  })
 })

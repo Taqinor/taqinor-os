@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Provider } from 'react-redux'
@@ -69,7 +69,7 @@ import QuoteToCashPage from './QuoteToCashPage'
 
 describe('QuoteToCashPage (WIR84 — consommateur des agrégateurs ventes)', () => {
   it('appelle les trois endpoints ventes et rend chaque source', async () => {
-    render(<QuoteToCashPage />)
+    render(<MemoryRouter><QuoteToCashPage /></MemoryRouter>)
 
     await waitFor(() => {
       expect(ventesApi.getDashboardQuoteToCash).toHaveBeenCalled()
@@ -82,7 +82,7 @@ describe('QuoteToCashPage (WIR84 — consommateur des agrégateurs ventes)', () 
     expect(screen.getByText('50 %')).toBeInTheDocument()
     // AANA57 — le hint lit les deux effectifs SERVIS du taux (acceptes_periode / envoyes_periode).
     expect(screen.getByText('4 / 8 devis envoyés')).toBeInTheDocument()
-    expect(screen.getByText('21.5 j')).toBeInTheDocument()
+    expect(screen.getByText('21,5 j')).toBeInTheDocument()
 
     // FG47 — buckets d'encaissement.
     expect(screen.getByText('En retard')).toBeInTheDocument()
@@ -91,6 +91,42 @@ describe('QuoteToCashPage (WIR84 — consommateur des agrégateurs ventes)', () 
     // ZFAC10 — analyse de facturation.
     expect(screen.getByText('ACME SARL')).toBeInTheDocument()
     expect(screen.getByText('2026-07')).toBeInTheDocument()
+  })
+
+  const monter = (adresse) => render(
+    <MemoryRouter initialEntries={[adresse]}><QuoteToCashPage /></MemoryRouter>)
+
+  it('garde 365 jours quand seule la fin est choisie', async () => {
+    monter('/?to=2024-06-30')
+    await waitFor(() => expect(ventesApi.getDashboardQuoteToCash).toHaveBeenCalledWith(
+      { start: '2023-07-01', end: '2024-06-30' }))
+  })
+
+  it('une fin saisie depuis la vue par défaut ne garde pas le début par défaut', async () => {
+    monter('/')
+    fireEvent.change(await screen.findByLabelText('Au'), { target: { value: '2024-06-30' } })
+    await waitFor(() => expect(ventesApi.getDashboardQuoteToCash).toHaveBeenLastCalledWith(
+      { start: '2023-07-01', end: '2024-06-30' }))
+  })
+
+  it('envoie start/end aux deux routes qui les lisent, et écrit la base des montants', async () => {
+    monter('/?from=2026-01-01&to=2026-03-31')
+    const bornes = { start: '2026-01-01', end: '2026-03-31' }
+    await waitFor(() => expect(ventesApi.getDashboardQuoteToCash).toHaveBeenLastCalledWith(bornes))
+    expect(ventesApi.getAnalyseFacturation).toHaveBeenLastCalledWith(bornes)
+    expect(ventesApi.getCashFlowForecast).toHaveBeenLastCalledWith()
+    expect((await screen.findAllByText(/brut, TTC/)).length).toBe(2)
+    expect(screen.getByText(/à ce jour : ne suit pas la période/)).toBeInTheDocument()
+  })
+
+  it('une source en échec propose Réessayer sans masquer les autres', async () => {
+    ventesApi.getCashFlowForecast.mockRejectedValueOnce(new Error('500'))
+    monter('/')
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(await screen.findByText('Sami Bennani')).toBeInTheDocument()
+    const avant = ventesApi.getCashFlowForecast.mock.calls.length
+    fireEvent.click(bouton)
+    await waitFor(() => expect(ventesApi.getCashFlowForecast.mock.calls.length).toBe(avant + 1))
   })
 })
 

@@ -243,8 +243,21 @@ def _username_portail_disponible(base):
     return candidat
 
 
+#: PT-05 — la page où le titulaire d'un accès se connecte, par portail.
+PAGE_PORTAIL = {'client': '/portail/client', 'partenaire': '/portail/partenaire'}
+
+
+def adresse_portail(portee_libelle='client', request=None):
+    """PT-05 — l'adresse ABSOLUE qui ouvre la connexion du portail (réglage
+    ``PUBLIC_BASE_URL``, sinon l'hôte de la requête) ; ``''`` si rien ne la
+    donne (jamais un chemin sans hôte dans un e-mail)."""
+    from apps.ventes.services import public_url
+    adresse = public_url(PAGE_PORTAIL[portee_libelle], request)
+    return adresse if adresse.startswith('http') else ''
+
+
 def _envoyer_identifiants_portail(
-        user, mot_de_passe, company, *, portee_libelle='client'):
+        user, mot_de_passe, company, *, portee_libelle='client', adresse=''):
     """Envoie le mot de passe temporaire au destinataire. Best-effort, jamais
     fatal. ``portee_libelle`` (« client »/« partenaire »/…) n'affecte que le
     libellé de l'email — jamais la logique d'accès.
@@ -268,12 +281,15 @@ def _envoyer_identifiants_portail(
         from .branding import marque_portail
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
+        adresse = adresse or adresse_portail(portee_libelle)
+        ou_entrer = f'Connectez-vous ici : {adresse}\n' if adresse else ''
         return bool(send_mail(
             subject=f'Votre accès au portail {portee_libelle} {societe}',
             message=(
                 f'Bonjour,\n\n'
                 f'Votre accès au portail {portee_libelle} de {societe} est '
                 f'ouvert.\n\n'
+                f'{ou_entrer}'
                 f'Identifiant : {user.username}\n'
                 f'Mot de passe temporaire : {mot_de_passe}\n\n'
                 f'Il vous sera demandé de le changer à la première '
@@ -299,7 +315,7 @@ MESSAGE_PROVISIONNEMENT_SANS_EMAIL = (
     "le mot de passe temporaire part par e-mail.")
 
 
-def provisionner_compte_portail_client(company, client_id, avec_envoi=False):
+def provisionner_compte_portail_client(company, client_id, avec_envoi=False, adresse=''):
     """NTPRT2 — Crée (ou relie) le compte utilisateur portail d'un client.
 
     ADOC123 — un client SANS e-mail lève ``ProvisionnementSansEmail`` avant
@@ -390,8 +406,70 @@ def provisionner_compte_portail_client(company, client_id, avec_envoi=False):
         user.set_password(mot_de_passe)
         user.save()
 
-    return _rendu(user, True,
-                  _envoyer_identifiants_portail(user, mot_de_passe, company))
+    return _rendu(user, True, _envoyer_identifiants_portail(
+        user, mot_de_passe, company, adresse=adresse))
+
+
+class RenvoiImpossible(Exception):
+    """PT-06 — pas d'accès à renvoyer, ou accès fermé : dit tel quel au bureau."""
+
+
+def _titulaires_portail_client():
+    """Les comptes utilisateur TITULAIRES de l'espace client : ouverts par le
+    bureau, jamais un collègue entré par invitation."""
+    from authentication.models import CustomUser
+
+    from .models import InvitationPortail
+    return CustomUser.objects.filter(
+        portee=CustomUser.PORTEE_PORTAIL_CLIENT,
+    ).exclude(pk__in=InvitationPortail.objects.filter(
+        utilisateur_cree__isnull=False).values('utilisateur_cree')).order_by('id')
+
+
+def avec_identifiant(comptes):
+    """PT-06 — ``comptes`` avec ``identifiant_acces`` : le nom d'utilisateur du
+    titulaire, ``None`` tant qu'aucun accès n'est ouvert."""
+    from django.db.models import OuterRef, Subquery
+    return comptes.annotate(identifiant_acces=Subquery(
+        _titulaires_portail_client().filter(
+            company_id=OuterRef('company_id'),
+            portail_client_id=OuterRef('client_id')).values('username')[:1]))
+
+
+def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
+    """PT-06 — Nouveau mot de passe temporaire, envoyé à l'e-mail ACTUEL de la
+    fiche client (une adresse corrigée est le cas courant). Rend ``(user,
+    envoye)``. Le mot de passe ne change QUE si le message est parti : sinon le
+    client perdrait un accès que personne ne pourrait lui redonner. Jamais
+    rendu à l'appelant ; ses séances ouvertes se ferment."""
+    from django.db import transaction
+    from django.utils.crypto import get_random_string
+
+    from apps.crm.selectors import get_company_client
+    from authentication.selectors import revoke_user_sessions
+
+    client = get_company_client(company, client_id) if company and client_id else None
+    user = None if client is None else _titulaires_portail_client().filter(
+        company=company, portail_client_id=client.id).first()
+    if user is None:
+        raise RenvoiImpossible("Aucun accès n'est ouvert pour ce client.")
+    if not user.is_active:
+        raise RenvoiImpossible("L'accès de ce client est révoqué : rouvrez-le d'abord.")
+    email = (getattr(client, 'email', '') or '').strip()
+    if not email:
+        raise RenvoiImpossible(MESSAGE_PROVISIONNEMENT_SANS_EMAIL)
+    mot_de_passe = get_random_string(LONGUEUR_MOT_DE_PASSE_TEMPORAIRE)
+    with transaction.atomic():
+        user.email = email
+        user.must_change_password = True
+        user.set_password(mot_de_passe)
+        user.save(update_fields=['email', 'must_change_password', 'password'])
+        envoye = _envoyer_identifiants_portail(user, mot_de_passe, company, adresse=adresse)
+        if envoye:
+            revoke_user_sessions(user)
+        else:
+            transaction.set_rollback(True)
+    return user, envoye
 
 
 def phrase_du_provisionnement(cree, envoye):
@@ -699,6 +777,8 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
                 f"Vous êtes invité·e à rejoindre l'équipe du portail client "
                 f'de {societe}.\n\n'
                 f'Ouvrez ce lien pour créer votre mot de passe :\n{lien}\n\n'
+                f'Ensuite, connectez-vous ici avec votre e-mail : '
+                f'{base}{PAGE_PORTAIL["client"]}\n\n'
                 f'Ce lien expire le '  # AMSG71 — heure de Casablanca
                 f'{timezone.localtime(invitation.expire_le):%d/%m/%Y %H:%M}.\n'
             ),
@@ -853,6 +933,27 @@ def accepter_invitation_portail(token, mot_de_passe, valider_mot_de_passe=None):
     return user
 
 
+def invitation_ouverte(token):
+    """PT-09 — ce que la page d'invitation montre AVANT toute saisie : la marque
+    de la société et la langue du compte qui invite, ou ``None`` pour tout lien
+    mort (inconnu, expiré, utilisé, révoqué — jamais distingués). Ni e-mail, ni
+    nom, ni rôle ; rien n'est écrit."""
+    from .branding import marque_portail
+    from .models import InvitationPortail, PreferencePortail
+
+    invitation = InvitationPortail.objects.filter(
+        token_invitation=token, statut=InvitationPortail.Statut.EN_ATTENTE,
+    ).select_related('company', 'compte_portail_client').first() if token else None
+    if invitation is None or invitation.expiree:
+        return None
+    langue = PreferencePortail.objects.filter(
+        company=invitation.company,
+        utilisateur__in=_titulaires_portail_client().filter(
+            portail_client_id=invitation.compte_portail_client.client_id),
+    ).values_list('langue', flat=True).first()
+    return {'marque': marque_portail(invitation.company), 'langue': langue or 'fr'}
+
+
 def revoquer_invitation_portail(company, invitation_id):
     """NTPRT6 — Révoque une invitation. Si déjà acceptée, ferme AUSSI l'accès
     du compte utilisateur créé (même garantie que ``revoquer_acces_client`` :
@@ -927,10 +1028,11 @@ def est_admin_portail_client(user):
     return not InvitationPortail.objects.filter(utilisateur_cree=user).exists()
 
 
-def notifier_demande_client(company, client_id, titre, detail):
+def notifier_demande_client(company, client_id, titre, detail, onglet):
     """ASOC46 — prévient l'interne (type ``portail_demande_client``, routage
     par défaut) d'un geste du client sur le portail. BEST-EFFORT : un échec de
-    notification ne fait jamais échouer le geste, déjà enregistré."""
+    notification ne fait jamais échouer le geste, déjà enregistré. NT-10 —
+    ``onglet`` : celui de l'écran d'administration qui porte la demande."""
     try:
         from apps.crm.selectors import client_label
         from apps.notifications.services import notify_many, resolve_recipients
@@ -939,7 +1041,7 @@ def notifier_demande_client(company, client_id, titre, detail):
         notify_many(
             resolve_recipients(company, 'portail_demande_client'),
             'portail_demande_client', f'{nom} : {titre}', body=detail,
-            link='/portail/administration', company=company)
+            link=f'/portail/administration?onglet={onglet}', company=company)
     except Exception:  # noqa: BLE001 — best-effort, ne casse jamais (D-ENF22-BLE001)
         logger.warning('ASOC46 : notification portail échouée (client %s)',
                        client_id, exc_info=True)

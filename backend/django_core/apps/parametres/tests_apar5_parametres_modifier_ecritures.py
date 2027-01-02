@@ -17,7 +17,9 @@ nomme cette route et échoue.
 """
 import re
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import TestCase
 from django.urls import URLPattern, URLResolver
 from rest_framework.test import APIClient
@@ -25,6 +27,9 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.parametres import urls as parametres_urls
 from apps.parametres.models_messages import MessageTemplate
+from apps.parametres.gestes_reglages_tests import (
+    jouer, sans_stockage_de_fichiers,
+)
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     ADMIN_RH_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS,
@@ -165,3 +170,70 @@ class EcrituresReglagesTests(TestCase):
         ok = self._api('Directeur').put(f'{BASE}messages/', {
             'cle': 'facture', 'corps_fr': 'Bonjour {lien}'}, format='json')
         self.assertEqual(ok.status_code, 200, ok.data)
+
+
+class DroitRetireGestesReelsTests(TestCase):
+    """TP-16 — de VRAIS gestes (donnée existante, corps valide) avec un rôle
+    qui a tous les droits du Directeur SAUF ``parametres_modifier`` : 403 et
+    rien ne bouge ; avec le droit, le même geste passe."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='TP16 Co', slug='tp16-co')
+        sans = [p for p in DIRECTEUR_PERMISSIONS if p != 'parametres_modifier']
+        self.api_sans = self._api('sans', sans)
+        self.api_avec = self._api('avec', DIRECTEUR_PERMISSIONS)
+
+    def _api(self, nom, permissions):
+        role = Role.objects.create(
+            company=self.company, nom=f'TP16 {nom}',
+            permissions=list(permissions))
+        user = User.objects.create_user(
+            username=f'tp16_{nom}', password='x', role=role,
+            company=self.company)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _etat(self):
+        return {m.__name__: list(m.objects.order_by('pk').values())
+                for m in django_apps.get_app_config('parametres').get_models()}
+
+    def test_sans_le_droit_403_et_rien_ne_bouge(self):
+        fautes = []
+        for methode, route in _routes_ecriture():
+            if _exemptee(route):
+                continue
+            nom = f'{methode.upper()} {route}'
+            with transaction.atomic(), sans_stockage_de_fichiers():
+                etats = []
+
+                class _Api:
+                    """Photographie l'état JUSTE avant l'envoi du geste."""
+                    def __getattr__(_self, verbe):
+                        etats.append(self._etat())
+                        return getattr(self.api_sans, verbe)
+
+                r = jouer(_Api(), BASE, self.company, methode, route)
+                if r is None:
+                    fautes.append(f'{nom} : aucun geste au catalogue '
+                                  '(gestes_reglages_tests.py)')
+                elif r.status_code != 403:
+                    fautes.append(f'{nom} → {r.status_code}')
+                elif self._etat() != etats[0]:
+                    fautes.append(f'{nom} : refusé mais des données ont bougé')
+                transaction.set_rollback(True)
+        self.assertEqual(fautes, [], 'réglages ouverts sans le droit')
+
+    def test_avec_le_droit_le_geste_passe(self):
+        refus = []
+        for methode, route in _routes_ecriture():
+            if _exemptee(route):
+                continue
+            with transaction.atomic(), sans_stockage_de_fichiers():
+                r = jouer(self.api_avec, BASE, self.company, methode, route)
+                if r is None or not 200 <= r.status_code < 300:
+                    refus.append(f'{methode.upper()} {route} → '
+                                 f'{r and (r.status_code, r.data)}')
+                transaction.set_rollback(True)
+        self.assertEqual(refus, [])

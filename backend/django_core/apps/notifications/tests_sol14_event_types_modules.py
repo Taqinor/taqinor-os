@@ -9,10 +9,12 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.notifications.models import NotificationPreference
-from apps.notifications.types_evenements import EventType
+from apps.notifications.types_evenements import (
+    POUR_LE_PORTAIL, SANS_EMETTEUR, EventType)
 from apps.notifications.module_map import (
     EVENT_TYPE_MODULE, event_types_masques,
 )
+from apps.notifications.reglages import ADMINISTRATION, FAMILLES
 from apps.notifications.services import merged_preferences
 from authentication.models import Company
 from core import modules as modules_infra
@@ -71,17 +73,24 @@ class GrilleDesPreferencesTests(TestCase):
             company=cls.company)
 
     def test_sans_module_eteint_la_grille_est_complete(self):
-        lignes = merged_preferences(self.user)
-        self.assertEqual(len(lignes), len(EventType.choices))
+        vus = {ligne['event_type'] for ligne in merged_preferences(self.user)}
+        self.assertEqual(
+            vus, set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL
+            - set(FAMILLES[ADMINISTRATION]))
         self.assertEqual(event_types_masques(self.company), frozenset())
+
+    def test_aucun_type_sans_emetteur_n_est_propose(self):
+        vus = {ligne['event_type'] for ligne in merged_preferences(self.user)}
+        self.assertEqual(vus & SANS_EMETTEUR, set())
+        self.assertNotIn(EventType.CONTRAT_SIGNE, vus)
+        self.assertIn(EventType.DEVIS_ACCEPTED, vus)
 
     def test_un_module_eteint_retire_ses_evenements(self):
         ModuleToggle.objects.create(
-            company=self.company, module='scm', actif=False)
+            company=self.company, module='taches', actif=False)
         vus = {ligne['event_type'] for ligne in merged_preferences(self.user)}
-        self.assertNotIn('scm_previsions_generees', vus)
-        self.assertNotIn('scm_cycle_sop_ouvert', vus)
-        self.assertNotIn('scm_ecart_prevision_important', vus)
+        self.assertNotIn('taches_rappel', vus)
+        self.assertNotIn('taches_plan_du_jour', vus)
         # Les événements des autres modules restent proposés.
         self.assertIn('devis_accepted', vus)
         self.assertIn('digest', vus)

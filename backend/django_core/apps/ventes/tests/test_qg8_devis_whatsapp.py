@@ -296,6 +296,23 @@ class BuildSingleDevisWhatsappTests(TestCase):
         self.assertIn(link['token'], message)
         self.assertTrue(link['token'])
 
+    def test_portee_modele_vaut_pour_les_prochains_messages(self):
+        """La phrase de portée des messages WhatsApp : le prochain message suit
+        le nouveau modèle, et aucun texte n'est gardé d'une fois sur l'autre."""
+        from apps.parametres.models import MessageTemplate
+        rf = RequestFactory().get('/')
+        modele = MessageTemplate.objects.create(
+            company=self.company, cle='devis_unique',
+            corps_fr='Ancien {reference} {lien}')
+        premier, lien = build_single_devis_whatsapp(rf, self.devis, 'fr')
+        self.assertTrue(premier.startswith('Ancien DEV-QG8-B1'), premier)
+        modele.corps_fr = 'Neuf {reference} {lien}'
+        modele.save()
+        second, meme_lien = build_single_devis_whatsapp(rf, self.devis, 'fr')
+        self.assertTrue(second.startswith('Neuf DEV-QG8-B1'), second)
+        # Le lien déjà reçu par le client reste le bon.
+        self.assertEqual(meme_lien['token'], lien['token'])
+
     def test_lien_vise_la_page_proposition(self):
         # ADVS42 — la page (code d'accès, sections, signer), jamais le PDF brut.
         rf = RequestFactory().get('/')

@@ -10,12 +10,16 @@
 // Section autonome (comme Statuts/Documents) : elle charge ses propres
 // surcharges, gère son état d'édition, s'enregistre via l'endpoint bulk, puis
 // rafraîchit les surcharges du provider i18n (effet immédiat, sans rechargement).
+import { useSelector } from 'react-redux'
+import { useHasPermission, useHasRole } from '../../hooks/useHasPermission'
 import { useEffect, useMemo, useState } from 'react'
 import { RotateCcw, Save, CheckCircle2, Search, X } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { CATALOGS, LOCALES, useI18n } from '../../i18n'
 import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '../../ui'
-import { marquerEnregistre, toastEnregistrementImpossible } from './enregistrement'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Libellés des colonnes de langue (ordre d'affichage = ordre du cadre N93).
 const LOCALE_LABELS = { fr: 'Français', en: 'English', ar: 'العربية' }
@@ -56,7 +60,13 @@ export default function TraductionsSection() {
   // drafts = { `${locale}:${key}`: value } édités mais pas encore enregistrés.
   const [drafts, setDrafts] = useState({})
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  // TP-42 — le droit exigé par le serveur pour les libellés (`PeutGererLocalisation`).
+  const palierEcriture = useHasRole(['admin', 'responsable'])
+  const porteLeDroit = useHasPermission('localisation_gerer')
+  const roleNom = useSelector((s) => s.auth.role_nom)
+  const peutModifier = palierEcriture && (porteLeDroit || !roleNom)
+  const { resultat, reussir, echouer } = useResultatEnregistrement(drafts)
+  const saved = Boolean(resultat?.ok)
   const [q, setQ] = useState('')
 
   useEffect(() => {
@@ -98,6 +108,7 @@ export default function TraductionsSection() {
   }, [q, drafts, overrides])
 
   const dirtyCount = Object.keys(drafts).length
+  useDirtyGuard(dirtyCount > 0)
 
   const save = async () => {
     if (dirtyCount === 0) return
@@ -113,8 +124,8 @@ export default function TraductionsSection() {
       setDrafts({})
       // Effet immédiat : le provider i18n adopte les nouvelles surcharges.
       setOverrides(fresh)
-      marquerEnregistre(setSaved)
-    } catch (e) { toastEnregistrementImpossible(e) } finally { setSaving(false) }
+      reussir()
+    } catch (e) { echouer(e) } finally { setSaving(false) }
   }
 
   return (
@@ -205,13 +216,15 @@ export default function TraductionsSection() {
 
           {/* Barre d'enregistrement (collante en bas de la section) */}
           <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
-            <Button type="button" onClick={save} loading={saving}
+            {!peutModifier && <PhraseLectureSeule />}
+            {peutModifier && <Button type="button" onClick={save} loading={saving}
               disabled={saving || dirtyCount === 0}
               variant={saved ? 'success' : 'default'}>
               {saved
                 ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
                 : <><Save className="size-4" aria-hidden="true" /> Enregistrer{dirtyCount ? ` (${dirtyCount})` : ''}</>}
-            </Button>
+            </Button>}
+            {!saved && <EtatEnregistrement resultat={resultat} />}
             {dirtyCount > 0 && (
               <span className="text-xs text-muted-foreground">
                 {dirtyCount} modification{dirtyCount > 1 ? 's' : ''} non enregistrée{dirtyCount > 1 ? 's' : ''}.

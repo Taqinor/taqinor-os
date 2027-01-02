@@ -17,10 +17,11 @@ from rest_framework.views import APIView
 
 from apps.taches.choix import Source
 from apps.taches.confidentialite import ASSISTANT, ECRAN
-from apps.taches.selectors.base import etiquettes_servies, taches_de
+from apps.taches.selectors.base import etiquettes_servies, prochain_jour_travaille, taches_de
 from apps.taches.selectors.journee import progression_courante
 from apps.taches.serializers.formes import (
-    ItemSerializer, RappelEcritSerializer, TacheEcriteSerializer, TacheSerializer, charger_items, contexte,
+    ItemSerializer, RappelEcritSerializer, TacheEcriteSerializer, TacheFicheSerializer,
+    charger_items, contexte,
 )
 from apps.taches.serializers.saisie import (
     CHAMPS_CREATION, AttendreEntreeSerializer, ChangementEntreeSerializer, ChecklistEntreeSerializer,
@@ -38,6 +39,7 @@ from apps.taches.services.etiquettes import (
     creer_etiquette, creer_vue, liste_vues, modifier_etiquette, modifier_vue, supprimer_etiquette, supprimer_vue,
 )
 from apps.taches.services.gestes import annuler_geste, titres_des_gestes
+from apps.taches.services import rythme
 from apps.taches.services.planification import planifier
 from apps.taches.services.rappels import poser_rappel, repeter_rappel, retirer_rappel
 from apps.taches.services.taches import (
@@ -66,7 +68,7 @@ CONFLIT_TACHE = inline_serializer('TachesConflitTache', {
     'detail': serializers.CharField(),
     'code': serializers.CharField(),
     'lock_version': serializers.IntegerField(required=False),
-    'actuel': TacheSerializer(required=False),
+    'actuel': TacheFicheSerializer(required=False),
 })
 ECRITE = reponses(TacheEcriteSerializer, erreurs=(400, 404))
 #: Action qu'un ÉTAT de la tâche peut refuser (non récurrente, close, date d'ancre absente…) : 409 `refus_etat`.
@@ -92,9 +94,16 @@ def _reponse(request, resultat):
 
 def _conflit_complet(request, exc, pk):
     """409 `conflit_version` : `actuel` devient la forme TACHE COMPLÈTE (le bandeau de conflit la lit)."""
-    exc.detail['actuel'] = TacheSerializer(
-        taches_chargees(request.user, [pk])[0], context=contexte(assistant=est_assistant(request))).data
+    tache = taches_chargees(request.user, [pk])[0]
+    exc.detail['actuel'] = _fiche(request, tache, contexte(assistant=est_assistant(request)))
     return exc
+
+
+def _fiche(request, tache, contexte_):
+    """La forme de la fiche : TACHE + le prochain jour travaillé, celui de la journée (jamais avant le jour prévu)."""
+    depart = rythme.aujourdhui()
+    contexte_['prochain_jour_ouvre'] = prochain_jour_travaille(request.user, max(depart, tache.jour_prevu or depart))
+    return TacheFicheSerializer(tache, context=contexte_).data
 
 
 FILTRES_LISTE = [
@@ -210,7 +219,7 @@ class TacheVue(APIView):
     permission_classes = PERMISSIONS
     parser_classes = PARSEURS
 
-    @extend_schema(responses=reponses(TacheSerializer, erreurs=(404,)))
+    @extend_schema(responses=reponses(TacheFicheSerializer, erreurs=(404,)))
     def get(self, request, id):
         trouvees = taches_chargees(request.user, [id])
         if not trouvees:
@@ -219,7 +228,7 @@ class TacheVue(APIView):
         # +1 requête (plafond `test_plafonds.py`) : les lignes du plan du jour, pour la MÊME ★ que la journée
         calculs = calculs_du_plan(request.user, [tache])
         contexte_ = contexte(assistant=est_assistant(request), calculs=calculs)
-        return Response(TacheSerializer(tache, context=contexte_).data)
+        return Response(_fiche(request, tache, contexte_))
 
     @extend_schema(request=TachePatchSerializer,
                    responses=reponses(TacheEcriteSerializer, erreurs=(400, 404), conflit=CONFLIT_TACHE))
@@ -240,7 +249,7 @@ class TacheVue(APIView):
         return Response({'geste_id': geste.pk})
 
 
-class TachePlanifierVue(APIView):
+class TachePlanifierVue(IdempotentCreateMixin, APIView):
     """POST taches/{id}/planifier/ — seul chemin du jour, de l'heure et du moment."""
 
     permission_classes = PERMISSIONS
@@ -251,6 +260,11 @@ class TachePlanifierVue(APIView):
     def post(self, request, id):
         donnees = lire_corps(PlanifierEntreeSerializer, request.data)
         verifier_proprietaire(request.user, donnees.get('proprietaire_attendu'))
+        # La tâche est dans le suffixe : l'empreinte ne lit que le corps, pas l'adresse.
+        return self._avec_idempotence(request, lambda: self._planifier(request, donnees, id),
+                                      suffixe=f'planifier.{id}.u{request.user.pk}')
+
+    def _planifier(self, request, donnees, id):
         try:
             resultat = planifier(
                 id, acteur=request.user, jour_prevu=donnees.get('jour_prevu'), moment=donnees.get('moment', ''),

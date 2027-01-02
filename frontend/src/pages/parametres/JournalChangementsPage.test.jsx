@@ -1,0 +1,76 @@
+// TP-45 — la page « Journal des changements » : qui, quand, réglage, avant puis
+// après, filtres envoyés au serveur, vide seulement après une lecture réussie.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+
+vi.mock('../../lib/monitoring', () => ({ captureException: vi.fn() }))
+vi.mock('../../api/parametresApi', () => ({
+  default: { getAudit: vi.fn(), getAuditSections: vi.fn() },
+}))
+
+import parametresApi from '../../api/parametresApi'
+import JournalChangementsPage from './JournalChangementsPage'
+
+const ligne = {
+  id: 1, section: 'utilisateurs', field: 'user:hamza:mot_de_passe',
+  field_label: 'Mot de passe réinitialisé', old_value: '',
+  new_value: 'réinitialisé', qui: 'Reda', timestamp: '2026-01-02T08:52:00Z',
+  reglage: 'Mot de passe de hamza réinitialisé',
+  famille_label: 'Équipe & Sécurité', onglet: 'equipe', avant: '', apres: '',
+  note: "Le mot de passe n'est jamais affiché.",
+}
+const page = (results) => ({ data: { count: results.length, next: null, results } })
+const ouvrir = (adresse = '/parametres/journal') => render(
+  <MemoryRouter initialEntries={[adresse]}>
+    <JournalChangementsPage />
+  </MemoryRouter>)
+
+describe('JournalChangementsPage (TP-45)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    parametresApi.getAuditSections.mockResolvedValue({ data: {
+      sections: [],
+      familles: [{ value: 'equipe', label: 'Équipe & Sécurité' }],
+      personnes: [{ value: 7, label: 'Reda' }],
+    } })
+  })
+
+  it('montre la ligne en mots de l’équipe et son détail', async () => {
+    parametresApi.getAudit.mockResolvedValue(page([ligne]))
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button',
+      { name: /Mot de passe de hamza réinitialisé/ }))
+    expect(screen.getAllByText("Le mot de passe n'est jamais affiché."))
+      .not.toHaveLength(0)
+    expect(screen.queryByText('réinitialisé')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Ouvrir le réglage' }))
+      .toHaveAttribute('href', '/parametres?onglet=equipe')
+  })
+
+  it('envoie les filtres au serveur (30 jours par défaut)', async () => {
+    parametresApi.getAudit.mockResolvedValue(page([ligne]))
+    ouvrir()
+    await screen.findByRole('option', { name: 'Reda' })
+    expect(parametresApi.getAudit.mock.calls[0][0].date_debut)
+      .toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    fireEvent.change(screen.getByLabelText('Famille'),
+      { target: { value: 'equipe' } })
+    fireEvent.change(screen.getByLabelText('Personne'),
+      { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('Période'),
+      { target: { value: '' } })
+    await waitFor(() => expect(parametresApi.getAudit).toHaveBeenLastCalledWith(
+      { limit: 50, offset: 0, famille: 'equipe', user: '7' }))
+  })
+
+  it('lecture en échec : pas d’état vide, on peut réessayer', async () => {
+    parametresApi.getAudit.mockRejectedValueOnce(new Error('panne'))
+    ouvrir()
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.queryByText('Aucun changement')).toBeNull()
+    parametresApi.getAudit.mockResolvedValue(page([]))
+    fireEvent.click(reessayer)
+    expect(await screen.findByText('Aucun changement')).toBeInTheDocument()
+  })
+})

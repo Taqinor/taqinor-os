@@ -23,6 +23,7 @@ from .. import premium_base
 from ..ci import blocs as ci_blocs
 from ..ci import couverture as ci_couverture
 from ..ci import options_cote
+from ..ci.mentions import texte_capacite
 from ..figures import ancre
 from ..lecture_pure import nombre_ou_none as _num
 from ..montants import decimale, regles_avant_2710
@@ -191,10 +192,11 @@ def _titre_option(d, o, L):
     kwc = d.get("ind_kwc") if o["cle"] == "sans" else d.get("puissance_kwc_avec")
     puissance = options_cote._ligne_puissance(d, kwc, False)
     details = [puissance[1]] if puissance else []
-    capacite = (_num(_valeur_avec(d)[1].get("capacite_utile_kwh"))
-                if o["cle"] == "avec" else None)
+    valeur = _valeur_avec(d)[1] if o["cle"] == "avec" else {}
+    nominal = _num(valeur.get("capacite_nominale_kwh"))  # ADNV39 — repli : l'utile, dit « utile »
+    capacite = nominal or _num(valeur.get("capacite_utile_kwh"))
     if capacite:
-        details.append(_t(d, "batterie", kwh=decimale(f"{capacite:.1f}")))
+        details.append(texte_capacite(_t(d, "batterie", kwh=decimale(f"{capacite:.1f}")), nominal))
     return (f'{L("ci_opt_option", "Option")} {rang} — {nom}',
             " · ".join(details))
 

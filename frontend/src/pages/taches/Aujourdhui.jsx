@@ -21,7 +21,7 @@ import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } f
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
-import { MESSAGE_EN_FILE as TOAST_EN_FILE, compteFile, enfilerCoche, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
+import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { accord, aujourdhuiIso, heureDuConflit, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
@@ -100,12 +100,16 @@ function heureLocale(iso) {
  * Raccord F2 (TCH100) — la journée lue est gardée dans le cache du compte (`cacheJournee`) ; sans réseau, l'écran
  * s'ouvre sur ce cache (« Hors ligne · dernière synchro à {HH:MM} ») au lieu d'un écran vide.
  */
-function useAujourdhui(tout, userId) {
+function useAujourdhui(tout, userId, societe) {
   // R3-025 — revenir sur Aujourd'hui montre AUSSITÔT la dernière journée connue du compte (le cache du jour), puis la
   // relit en silence : jamais un écran blanc entre deux onglets ; le squelette ne vient qu'au tout premier chargement
-  const [cache] = useState(() => (userId === null ? null : lireJournee(userId, aujourdhuiIso())))
+  const [cache] = useState(() => (userId === null ? null : lireJournee(userId, societe, aujourdhuiIso())))
   const initiale = cache?.donnees ?? null
-  const [donnees, setDonnees] = useState(initiale)
+  const [donnees, poserDonnees] = useState(initiale)
+  // ATCH14 — rangs des lectures et des écritures locales (modèle : `derniere` d'Agenda)
+  const lectures = useRef(0)
+  const ecritures = useRef(0)
+  const setDonnees = useCallback((maj) => { ecritures.current += 1; poserDonnees(maj) }, [])
   const [erreur, setErreur] = useState(false)
   const [derniere, setDerniere] = useState(() => (initiale ? heureLocale(cache.ecrit_a) : ''))
   const [squelette, setSquelette] = useState(false)
@@ -117,34 +121,41 @@ function useAujourdhui(tout, userId) {
 
   const charger = useCallback(async () => {
     const minuteur = presentes.current ? null : setTimeout(() => setSquelette(true), DELAI_SQUELETTE_MS)
+    lectures.current += 1
+    const rang = lectures.current
     try {
       // l'échec se DIT à l'écran (bandeau « Pas à jour · Réessayer », liste gardée) : le toast de l'ERP ne le redit pas
-      const { data } = await client.lireAujourdhui(tout ? { tout: 1 } : undefined, { suppressErrorToast: true })
-      if (!vivant.current) return
+      let data
+      let vues
+      do { // un geste passé pendant la lecture : réponse jetée, on relit
+        vues = ecritures.current
+        ;({ data } = await client.lireAujourdhui(tout ? { tout: 1 } : undefined, { suppressErrorToast: true }))
+        if (!vivant.current || rang !== lectures.current) return // démonté, ou une lecture plus récente fait foi
+      } while (vues !== ecritures.current)
       presentes.current = true
       synchro.current = new Date()
-      setDonnees(data)
+      poserDonnees(data)
       setErreur(false)
       setDerniere(heureDe(data.maintenant))
     } catch {
       if (!vivant.current) return
       setErreur(true)
-      const cache = presentes.current || userId === null ? null : lireJournee(userId, aujourdhuiIso())
+      const cache = presentes.current || userId === null ? null : lireJournee(userId, societe, aujourdhuiIso())
       if (cache?.donnees) {
         presentes.current = true
-        setDonnees(cache.donnees)
+        poserDonnees(cache.donnees)
         setDerniere(heureLocale(cache.ecrit_a))
       }
     } finally {
       if (minuteur) clearTimeout(minuteur)
       if (vivant.current) setSquelette(false)
     }
-  }, [tout, userId])
+  }, [tout, userId, societe])
 
   // le cache suit l'écran (gestes optimistes compris), daté de la dernière lecture RÉUSSIE
   useEffect(() => {
-    if (donnees?.jour && userId !== null && synchro.current) ecrireJournee(userId, donnees.jour, donnees, synchro.current)
-  }, [donnees, userId])
+    if (donnees?.jour && userId !== null && synchro.current) ecrireJournee(userId, societe, donnees.jour, donnees, synchro.current)
+  }, [donnees, userId, societe])
 
   useEffect(() => {
     vivant.current = true
@@ -496,7 +507,7 @@ export default function Aujourdhui() {
       window.removeEventListener(EVENEMENT_SAISIE_FERMEE, relire)
     }
   }, [societe, userId])
-  const { donnees, setDonnees, erreur, derniere, squelette, enLigne, charger } = useAujourdhui(tout, userId)
+  const { donnees, setDonnees, erreur, derniere, squelette, enLigne, charger } = useAujourdhui(tout, userId, societe)
   const [estampilles, setEstampilles] = useState({})
   const [restes, setRestes] = useState(() => new Set()) // R3-021 : lignes reportées que leur échéance garde ici
   const [feuille, setFeuille] = useState(null)
@@ -542,13 +553,12 @@ export default function Aujourdhui() {
     // hors ligne (TCH100) : cocher une tâche part dans la file ; décocher et clore une activité ERP attendent le réseau
     if (!enLigne && item.type === 'tache' && suivant) {
       try {
-        await enfilerCoche(item.id)
+        await cocherTache(item)
       } catch (err) {
         annoncer(frenchError(err)) // sans compte connecté, la file refuse : la case revient en arrière
         throw err
       }
       patcher(cle, (it) => ({ ...it, statut: 'fait' }))
-      proposerAnnuler({ message: TOAST_EN_FILE, annonce: `Fait : ${item.titre}` })
       return
     }
     // R2-008b — décocher hors ligne : le refus se VOIT (un toast), pas seulement au lecteur d'écran ; la case revient
@@ -570,13 +580,14 @@ export default function Aujourdhui() {
       setDonnees((d) => (d ? { ...d, progression: progressionApres(d.progression, item, { fait }) } : d))
     }
     marquer(suivant)
-    const envoi = enchainer(cle, () => (suivant ? client.terminerTache(item.id) : client.rouvrirTache(item.id)))
+    const envoi = enchainer(cle, () => (suivant ? cocherTache(item) : client.rouvrirTache(item.id)))
     const annuler = async () => {
       geste.annule = true
       rangGeste.current += 1 // une réponse en retard ne recale plus l'écran
       marquer(false)
       const reponse = await envoi.then((r) => r, () => null)
       if (!reponse) return // l'écriture a échoué : rien n'est à défaire côté serveur
+      if (reponse.data.enFile) { await abandonner(reponse.data.opId); return } // pas encore partie : retirée de la file
       try {
         const retour = await annulerEtRecaler(reponse.data.geste_id, [item.id]) // la version change : on garde celle du serveur
         patcher(cle, (it) => ({ ...it, lock_version: versionDe(retour, item.id, it.lock_version) }))
@@ -590,6 +601,7 @@ export default function Aujourdhui() {
     else if (dernierFaite.current?.cle === cle && dernierFaite.current.toast === toastCourant.current) fermerToast()
     dernierFaite.current = toastFaite ? { cle, toast: toastFaite } : null
     envoi.then(({ data }) => {
+      if (data.enFile) return
       const aJour = !geste.annule && geste.rang === rangGeste.current
       patcher(cle, (it) => ({
         ...it,

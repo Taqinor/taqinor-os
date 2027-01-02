@@ -95,3 +95,73 @@ class PalierLicenceTests(TestCase):
         PlanLicence.objects.filter(pk=self.plan.pk).update(actif=False)
         self.assertNotEqual(
             api.get('/api/django/ventes/devis/').status_code, 404)
+
+
+class CodeDuPalierAfficheTests(TestCase):
+    """TP-14 (ERR125) — les deux écrans du fondateur montrent le VRAI palier.
+
+    Les deux vues importaient ``plan_code_for_company``, qui n'existait pas :
+    l'``ImportError`` était avalée et le palier restait vide partout."""
+
+    def setUp(self):
+        self.plan, _ = PlanLicence.objects.update_or_create(
+            code=PlanLicence.Code.PRO,
+            defaults={'nom': 'Pro', 'actif': True, 'modules_inclus': ['crm']})
+        self.abonnee = Company.objects.create(nom='TP14 A', slug='tp14-a')
+        CompanyProfile.objects.create(
+            company=self.abonnee, nom='TP14 A', plan=self.plan)
+        self.sans_plan = Company.objects.create(nom='TP14 B', slug='tp14-b')
+        CompanyProfile.objects.create(company=self.sans_plan, nom='TP14 B')
+        self.sans_profil = Company.objects.create(nom='TP14 C', slug='tp14-c')
+        CompanyProfile.objects.filter(company=self.sans_profil).delete()
+        self.root = User.objects.create_superuser(
+            username='tp14_root', password='x', email='root@tp14.test')
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.root)}')
+
+    def _console(self, company):
+        r = self.api.get('/api/django/auth/console/tenants/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return next(t for t in r.data if t['id'] == company.pk)
+
+    def _facture(self, company):
+        r = self.api.post('/api/django/adminops/facturation-licences/', {
+            'company': company.pk, 'periode': '2026-10'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        return r.data['plan_code']
+
+    def test_les_deux_vues_donnent_le_vrai_palier(self):
+        self.assertEqual(self._facture(self.abonnee), 'pro')
+        self.assertEqual(self._console(self.abonnee).get('plan_code'), 'pro')
+
+    def test_sans_palier_chaine_vide_et_aucune_ecriture(self):
+        for co in (self.sans_plan, self.sans_profil):
+            self.assertEqual(self._facture(co), '')
+            self.assertEqual(self._console(co).get('plan_code'), '')
+            self.assertEqual(plan_flags.plan_code_for_company(co), '')
+        self.assertEqual(plan_flags.plan_code_for_company(None), '')
+        # Lecture pure : demander le palier ne crée jamais de profil.
+        plan_flags.plan_code_for_company(self.sans_profil)
+        self.assertFalse(CompanyProfile.objects.filter(
+            company=self.sans_profil).exists())
+
+    def test_palier_inactif_ou_vide_reste_celui_de_l_abonnement(self):
+        """Un palier retiré de la vente ne borne plus les modules, mais la
+        société y est toujours abonnée : son code reste affiché et facturé."""
+        PlanLicence.objects.filter(pk=self.plan.pk).update(
+            actif=False, modules_inclus=[])
+        self.assertTrue(plan_flags.has_feature(self.abonnee, 'stock'))
+        self.assertEqual(self._facture(self.abonnee), 'pro')
+        self.assertEqual(self._console(self.abonnee).get('plan_code'), 'pro')
+
+    def test_une_panne_de_lecture_n_est_plus_avalee(self):
+        """La facture ne part plus sans palier quand la lecture casse."""
+        from unittest import mock
+        self.api.raise_request_exception = False
+        with mock.patch.object(plan_flags, 'plan_code_for_company',
+                               side_effect=RuntimeError('panne')):
+            r = self.api.post('/api/django/adminops/facturation-licences/', {
+                'company': self.abonnee.pk, 'periode': '2026-10'},
+                format='json')
+        self.assertEqual(r.status_code, 500)
