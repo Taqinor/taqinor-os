@@ -223,8 +223,10 @@ SANS tiret = sous-tâche, sous une tâche à tiret = une tâche de plus (TT-39) 
 **Champ « Étapes »** de l'écran (R2-062, `mode: "etapes"`) — le « : » n'est plus exigé : une ligne NON indentée, sans
 puce ni jalon, EST une étape (un « : » final est toléré et retiré) ; ses lignes en retrait (tabulation = 4 espaces) ou à
 tiret sont ses tâches ; une puce plus en retrait que la tâche qui la précède en est la sous-tâche ; « ◆ » ou « jalon: »
-= jalon. « Transport / Hébergement / Sur place » = 3 étapes, 0 tâche. Sans `mode` (ou `mode: "plan"`), la grammaire
-ci-dessus ne change pas. La réponse a la même forme dans les deux modes.
+= jalon. « Transport / Hébergement / Sur place » = 3 étapes, 0 tâche. Dans ce mode seulement, les dates écrites
+dans une tâche (jour, échéance) sont lues comme dans la saisie et quittent son titre (pas celles des sous-tâches). Sans `mode` (ou `mode: "plan"`), la grammaire
+ci-dessus ne change pas. La réponse a la même forme dans les deux modes (en `etapes`, une tâche datée porte en plus
+`jour_prevu` ou `echeance`).
 
 ### 1.11 Table de test (critère : `analyser` rend exactement ces champs ; vide = nul, 0 ou absent)
 

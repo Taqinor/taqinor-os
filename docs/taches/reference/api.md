@@ -1550,7 +1550,8 @@ tâche ouverte d'un projet mis en pause AUJOURD'HUI et prévue aujourd'hui reste
 **`restaurer/`** (409 `nom_pris`) → `projet_ecrit.json`. **`planification/apercu/`**
 `{"texte":"Études :\nVisite\n- photos\n◆ Mise en service","mode":"plan"}` (`mode` facultatif : `plan` par défaut ; `etapes` =
 le champ « Étapes » de l'écran, où une ligne non indentée EST une étape — `regles.md` §1.10 ; 400 « Valeur inconnue. » sinon)
-→ `planification_apercu.json` (même forme dans les deux modes ; `projet` {id, lock_version} : où
+→ `planification_apercu.json` (même forme dans les deux modes ; en `etapes`, une tâche datée porte en plus `jour_prevu` /
+`echeance`, que `planification/` accepte et écrit ; `projet` {id, lock_version} : où
 écrire et le verrou à renvoyer — la carte `plan_projet` n'a que cette réponse). **`planification/`**
 `{"priorite":3,"objectif":"Stand monté","echeance":"2026-12-29","risque":"","sections":[{"nom":"Études","taches":[{"titre":"Visite","jalon":false,"sous_taches":["photos"]}]}],"actions":[{"titre":"Réserver le stand","quand":"aujourdhui"}],"lock_version":4}`
 → `planification.json`. **`decaler/`** `{"delta_jours":7,"apercu":true}` (sans `apercu` : aperçu) → `decalage.json`

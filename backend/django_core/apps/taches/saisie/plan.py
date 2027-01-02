@@ -3,10 +3,11 @@
 Autre grammaire que la saisie rapide, même paquet : une ligne finissant par
 « : » ouvre une étape ; les lignes suivantes sont des tâches ; « - » ou « * »
 sous une tâche écrite SANS tiret en fait une sous-tâche ; « ◆ » ou « jalon: » en tête marque un
-jalon ; les lignes vides sont ignorées. Rien n'est analysé en dates.
+jalon ; les lignes vides sont ignorées. Seul le champ « Étapes » lit les dates des tâches (`dater_taches`).
 """
 import re
 
+from apps.taches.saisie.analyseur import analyser
 from apps.taches.saisie.collage import MAX_LIGNES, MESSAGE_TROP_DE_LIGNES
 from apps.taches.saisie.normalisation import normaliser
 
@@ -110,6 +111,29 @@ def decouper_plan(texte, mode='plan'):
     if not sections[0]['taches']:
         sections = sections[1:]
     return {'sections': sections}
+
+
+def _sans_la_date(titre, aujourdhui, maintenant):
+    """La tâche lue comme une phrase de saisie, mais seuls les mots de date (jour, échéance) quittent le titre."""
+    ignorer = []
+    while True:
+        lue = analyser(titre, aujourdhui, maintenant, ignorer=ignorer)
+        autres = [{'type': j['type'], 'source': j['source']} for j in lue.jetons
+                  if j['type'] not in ('jour', 'echeance')]
+        autres = [a for a in autres if a not in ignorer]
+        if not autres:
+            break
+        ignorer += autres
+    dates = {c: lue.champs[c] for c in ('jour_prevu', 'echeance') if lue.champs.get(c)}
+    return {'titre': lue.titre, **dates} if dates and lue.titre else {}
+
+
+def dater_taches(plan, aujourdhui, maintenant):
+    """`plan` dont chaque tâche datée porte `jour_prevu` / `echeance` (les sous-tâches restent telles qu'écrites)."""
+    for section in plan['sections']:
+        for tache in section['taches']:
+            tache.update(_sans_la_date(tache['titre'], aujourdhui, maintenant))
+    return plan
 
 
 def erreurs_limites_plan(texte):

@@ -443,7 +443,8 @@ def _lignes_du_plan(projet, donnees, etapes, jour):
     for bloc in donnees.get('sections', ()):
         for tache in bloc.get('taches', ()):
             lignes.append({'titre': tache['titre'], 'projet_id': projet.pk, 'section_id': etapes.get(bloc.get('nom')),
-                           'jalon': bool(tache.get('jalon'))})
+                           'jalon': bool(tache.get('jalon')), 'jour_prevu': tache.get('jour_prevu'),
+                           'echeance': tache.get('echeance')})
             parents.append(tache.get('sous_taches') or [])
     quand = {'aujourdhui': jour, 'demain': jour + datetime.timedelta(days=1)}
     for action in donnees.get('actions', ()):

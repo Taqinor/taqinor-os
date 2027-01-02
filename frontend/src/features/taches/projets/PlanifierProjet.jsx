@@ -147,7 +147,13 @@ function resumeDuPlan(sections) {
   return `${accord(etapes, 'étape')} · ${accord(taches, 'tâche')}`
 }
 
-function Plus({ etat, maj, apercu, onApercu, erreurs, occupe }) {
+/** Les dates lues dans une tâche de la liste (elles ont quitté son titre). */
+function datesLues(tache, aujourdhui) {
+  return [tache.jour_prevu && jourCourt(tache.jour_prevu, aujourdhui),
+    tache.echeance && `échéance ${jourCourt(tache.echeance, aujourdhui)}`].filter(Boolean).map((d) => ` · ${d}`).join('')
+}
+
+function Plus({ etat, maj, apercu, onApercu, erreurs, occupe, aujourdhui }) {
   const jalons = (apercu?.sections ?? []).flatMap((s) => s.taches.filter((t) => t.jalon))
   return (
     <details className="ep-plus">
@@ -168,7 +174,7 @@ function Plus({ etat, maj, apercu, onApercu, erreurs, occupe }) {
               {apercu.sections.map((s, i) => (
                 <li key={`${s.nom}:${i}`}>
                   <b>{s.nom ?? 'Sans étape'}</b>
-                  {s.taches.length > 0 ? <ul>{s.taches.map((t, j) => <li key={`${t.titre}:${j}`}>{t.titre}</li>)}</ul> : null}
+                  {s.taches.length > 0 ? <ul>{s.taches.map((t, j) => <li key={`${t.titre}:${j}`}>{t.titre}{datesLues(t, aujourdhui)}</li>)}</ul> : null}
                 </li>
               ))}
             </ul>
@@ -245,7 +251,7 @@ function PasDeux({ etat, maj, erreurs, projet, apercu, onApercu, occupe, onAjout
           </button>
         )}
       </div>
-      <Plus etat={etat} maj={maj} apercu={apercu} onApercu={onApercu} erreurs={erreurs} occupe={occupe} />
+      <Plus etat={etat} maj={maj} apercu={apercu} onApercu={onApercu} erreurs={erreurs} occupe={occupe} aujourdhui={aujourdhui} />
     </>
   )
 }

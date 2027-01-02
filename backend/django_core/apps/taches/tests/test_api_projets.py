@@ -833,6 +833,22 @@ class PlanificationTests(_Base):
         self.assertEqual([s['nom'] for s in sans.json()['sections']], [None])
         self.assertEqual(Section.objects.count(), 0)
 
+    def test_f3_les_dates_des_etapes_sont_lues_et_creees(self):
+        projet = fabriques.projet(self.u1)
+        api = self._api(self.u1)
+        jour = _j(10)
+        texte = f'Transport\n- Assurer le local avant le {jour:%d/%m/%Y}\n- Louer la salle le {jour:%d/%m/%Y}'
+        apercu = api.post(_url(f'projets/{projet.pk}/planification/apercu/'),
+                          {'texte': texte, 'mode': 'etapes'}, format='json').json()
+        taches = apercu['sections'][0]['taches']
+        self.assertEqual([t['titre'] for t in taches], ['Assurer le local', 'Louer la salle'])
+        self.assertEqual((taches[0]['echeance'], taches[1]['jour_prevu']), (jour.isoformat(), jour.isoformat()))
+        reponse = api.post(_url(f'projets/{projet.pk}/planification/'),
+                           {'sections': apercu['sections'], 'lock_version': projet.lock_version}, format='json')
+        self.assertEqual(reponse.status_code, 201)
+        self.assertEqual(Tache.objects.get(titre='Assurer le local').echeance, jour)
+        self.assertEqual(Tache.objects.get(titre='Louer la salle').jour_prevu, jour)
+
     def test_apercu_limites_et_projet_etranger(self):
         projet = fabriques.projet(self.u1)
         etranger = fabriques.projet(self.voisin)
