@@ -234,3 +234,16 @@ class ExportsHorsDeLeurEcranTests(TestCase):
                 resp = self._api(compte).post('/api/django/core/jobs/run/', {
                     'task': 'notifications.daily_digest'}, format='json')
                 self.assertEqual(resp.status_code, 202)  # les autres jobs : inchangés
+
+    def test_relancer_un_export_suspendu_en_fait_le_sien(self):
+        """Son créateur est parti : le Directeur qui le relance en répond ; une
+        simple correction ne change pas de créateur."""
+        directeur, parti = self.comptes[2][0], self.comptes[0][0]
+        export = ScheduledExport.objects.create(
+            company=self.co, titre='Arrêté', dataset='devis', actif=False, created_by=parti)
+        adresse = f'/api/django/core/scheduled-exports/{export.pk}/'
+        for corps, createur in (({'titre': 'Renommé'}, parti), ({'actif': True}, directeur)):
+            resp = self._api(directeur).patch(adresse, corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            export.refresh_from_db()
+            self.assertEqual(export.created_by, createur)

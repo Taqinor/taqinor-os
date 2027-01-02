@@ -32,7 +32,12 @@ class ExportsDuDirecteurMixin:
         jeu = serializer.validated_data.get('dataset', serializer.instance.dataset)
         if jeu != serializer.instance.dataset:
             _exiger_jeu_connu(jeu)
+        reprise = serializer.validated_data.get('actif') and not serializer.instance.actif
         super().perform_update(serializer)
+        if reprise:
+            # Suspendu parce que son créateur est parti : qui le relance en répond.
+            serializer.instance.created_by = self.request.user
+            serializer.instance.save(update_fields=['created_by'])
 
 
 def _exiger_jeu_connu(jeu):

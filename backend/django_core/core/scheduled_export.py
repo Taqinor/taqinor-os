@@ -601,6 +601,14 @@ def _cause_suspension(export):
         return ''
     if not createur.is_active:
         return "Créateur de l'extrait désactivé : extrait suspendu."
+    if createur.acces_termine:
+        return "L'accès du créateur de l'extrait est terminé : extrait suspendu."
+    # Jugé sur son rôle dans la société de l'EXTRAIT, pas sur celui d'une autre.
+    from authentication import permissions
+    from authentication.active_company import role_dans_societe
+    membre, createur.role = role_dans_societe(createur, export.company_id)
+    if not membre or (permissions.SANS_ROLE_REFUSE and permissions.est_sans_role(createur)):
+        return "Le créateur de l'extrait n'a plus de rôle dans cette société : extrait suspendu."
     try:
         data_explorer.exiger_export_dataset(export.dataset, createur)  # ADRG76
     except data_explorer.DatasetNonAutorise:
