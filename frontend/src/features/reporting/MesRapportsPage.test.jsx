@@ -41,6 +41,19 @@ describe('MesRapportsPage (D12)', () => {
     expect(screen.getByText(/Tableau de bord/)).toBeInTheDocument()
   })
 
+  it('R1 — Modifier et Supprimer seulement à qui le serveur les accorde', async () => {
+    const r = { target_kind: 'sales', schedule: 'none' }
+    fetchAllPages.mockResolvedValue([
+      { ...r, id: 1, name: 'Le mien', peut_modifier: true },
+      { ...r, id: 2, name: 'Celui du directeur', peut_modifier: false },
+    ])
+    monter(ENREGISTRES)
+    expect(await screen.findByText('Celui du directeur')).toBeInTheDocument()
+    expect(screen.getAllByTitle('Épingler')).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Modifier' })).toHaveLength(1)
+    expect(screen.getAllByTitle('Supprimer')).toHaveLength(1)
+  })
+
   it('erreur et Réessayer, jamais une liste vide', async () => {
     fetchAllPages.mockRejectedValueOnce(new Error('500'))
     monter(ENREGISTRES)

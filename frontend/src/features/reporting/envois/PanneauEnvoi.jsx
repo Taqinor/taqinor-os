@@ -135,18 +135,20 @@ function ChampsDestinataires({ form, maj, erreurs, collegues }) {
   )
 }
 
-function Apercu({ apercu }) {
+function Apercu({ apercu, canal }) {
   if (!apercu?.prochain_envoi) return null
   const periode = periodeTexte(apercu.periode_du, apercu.periode_au)
+  const whatsapp = canal === 'whatsapp'
+  const configure = whatsapp ? apercu.whatsapp_configure : apercu.email_configure
   return (
     <div className="rounded-md border p-3 text-sm sm:col-span-2" data-testid="envoi-apercu">
       <p>
         {`Le premier envoi partira le ${dateHeure(apercu.prochain_envoi)} `}
         {apercu.periode_du ? `et couvrira ${periode}.` : `avec la situation ${periode}.`}
       </p>
-      {apercu.email_configure === false && (
+      {configure === false && (
         <p className="text-destructive">
-          {"L'envoi par e-mail n'est pas configuré : rien ne partira tant qu'il ne l'est pas."}
+          {`L'envoi par ${whatsapp ? 'WhatsApp' : 'e-mail'} n'est pas configuré : rien ne partira tant qu'il ne l'est pas.`}
         </p>
       )}
     </div>
@@ -215,7 +217,7 @@ export default function PanneauEnvoi({ rapport, collegues, onFerme, onEnregistre
         </FormField>
         <ChampsRythme form={form} maj={maj} erreurs={erreurs} />
         <ChampsDestinataires form={form} maj={maj} erreurs={erreurs} collegues={collegues} />
-        <Apercu apercu={apercu} />
+        <Apercu apercu={apercu} canal={form.canal} />
         <p className="text-xs text-muted-foreground sm:col-span-2">
           {"L'e-mail écrit la période et l'heure du calcul. Un rapport vide ne part pas. Si l'envoi échoue, vous êtes prévenu."}
         </p>

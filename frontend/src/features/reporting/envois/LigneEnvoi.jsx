@@ -38,7 +38,7 @@ function DernierEnvoi({ rapport, onRenvoyer, occupe }) {
         </span>
       )}
       {envoi.erreur && <span className="text-xs text-muted-foreground">{envoi.erreur}</span>}
-      {envoi.statut === 'echec' && (
+      {envoi.statut === 'echec' && rapport.peut_envoyer && (
         <Button variant="outline" size="sm" disabled={occupe} onClick={() => onRenvoyer(rapport)}>
           Renvoyer
         </Button>
@@ -79,7 +79,7 @@ function Historique({ rapport, version }) {
       {etat.lignes.map((e) => (
         <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`envoi-${e.id}`}>
           <Etat envoi={e} />
-          <span>{`Parti le ${dateHeure(e.envoye_le)}`}</span>
+          <span>{`${e.statut === 'envoye' ? 'Parti le' : 'Essai du'} ${dateHeure(e.envoye_le)}`}</span>
           {e.periode_au && <span>{`Période ${periodeTexte(e.periode_du, e.periode_au)}`}</span>}
           <span className="min-w-0 break-all">{e.destinataires}</span>
           {e.erreur && <span className="text-muted-foreground">{e.erreur}</span>}
@@ -102,14 +102,16 @@ function Actions({ rapport, occupe, ouvert, actions }) {
   )
   return (
     <div className="flex flex-wrap gap-1 md:justify-end">
-      <Button variant="outline" size="sm" disabled={occupe} onClick={() => actions.envoyer(rapport)}>
-        <Send /> Envoyer maintenant
-      </Button>
+      {rapport.peut_envoyer && (
+        <Button variant="outline" size="sm" disabled={occupe} onClick={() => actions.envoyer(rapport)}>
+          <Send /> Envoyer maintenant
+        </Button>
+      )}
       {bouton(History, 'Historique de', () => actions.historique(rapport), { 'aria-expanded': ouvert })}
-      {bouton(Pencil, 'Modifier', () => actions.modifier(rapport))}
+      {rapport.peut_modifier && bouton(Pencil, 'Modifier', () => actions.modifier(rapport))}
       {rapport.canal === 'whatsapp'
         && bouton(Link2Off, 'Couper le lien public de', () => actions.couperLien(rapport))}
-      {bouton(Trash2, 'Supprimer', () => actions.supprimer(rapport))}
+      {rapport.peut_modifier && bouton(Trash2, 'Supprimer', () => actions.supprimer(rapport))}
     </div>
   )
 }

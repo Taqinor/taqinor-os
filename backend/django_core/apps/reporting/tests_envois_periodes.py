@@ -395,6 +395,48 @@ class EnvoisTests(TestCase):
         admin = self._client(self.patron).patch(url, {'name': 'V'}, format='json')
         self.assertEqual(admin.status_code, 200, admin.data)
 
+    def test_supprimer_reserve_au_proprietaire_ou_admin(self):
+        """R1 — même règle que modifier : ni le rapport ni son historique."""
+        autre = self._compte('resp_suppr', [
+            'crm_voir', 'crm_modifier', 'ventes_voir', 'reporting_voir',
+            'reporting_export'])
+        rapport = self._rapport()
+        EnvoiRapport.objects.create(
+            company=self.company, saved_report=rapport, canal='email',
+            statut='envoye')
+        refus = self._client(autre).delete(f'{BASE}{rapport.pk}/')
+        self.assertEqual(refus.status_code, 403, refus.data)
+        self.assertIn('créé ce rapport', str(refus.data['detail']))
+        self.assertEqual(rapport.envois.count(), 1)
+        sien = self._rapport(owner=autre)
+        self.assertEqual(
+            self._client(autre).delete(f'{BASE}{sien.pk}/').status_code, 204)
+        self.assertEqual(
+            self._client(self.patron).delete(f'{BASE}{rapport.pk}/').status_code, 204)
+
+    def test_la_liste_dit_qui_peut_modifier_et_envoyer(self):
+        """R1 — l'écran n'offre que les gestes que le serveur accepte."""
+        avec = self._compte('avec', ['crm_modifier', 'reporting_voir', 'reporting_export'])
+        sans = self._compte('sans', ['crm_modifier', 'reporting_voir'])
+        for qui, proprietaire, attendu in (
+                (self.patron, avec, (True, True)),
+                (avec, avec, (True, True)),
+                (avec, self.patron, (False, False)),
+                (sans, sans, (True, False))):
+            rapport = self._rapport(owner=proprietaire)
+            lu = self._client(qui).get(f'{BASE}{rapport.pk}/').data
+            self.assertEqual(
+                (lu['peut_modifier'], lu['peut_envoyer']), attendu, qui.username)
+
+    def test_l_apercu_dit_si_whatsapp_est_configure(self):
+        """R7 — chaque canal annonce SON réglage, pas celui de l'e-mail."""
+        for arme in (True, False):
+            with mock.patch('apps.notifications.services.whatsapp_bsp_actif',
+                            return_value=arme):
+                lu = self._client(self.patron).get(f'{BASE}apercu/', {
+                    'target_kind': 'sales', 'schedule': 'weekly'}).data
+            self.assertIs(lu['whatsapp_configure'], arme)
+
     def test_envoyer_maintenant_reserve_au_proprietaire_ou_admin(self):
         autre = self._compte('resp', ['reporting_voir', 'reporting_export'],
                              role_legacy='responsable')

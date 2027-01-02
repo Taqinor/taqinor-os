@@ -218,16 +218,20 @@ export default function MesRapportsEnregistres() {
                       ? <PinOff className="h-4 w-4 text-warning" />
                       : <Pin className="h-4 w-4" />}
                   </Button>
-                  <Button variant="ghost" size="sm"
-                          onClick={() => { setShowForm(false); setEditing(r) }}>
-                    Modifier
-                  </Button>
-                  <Button variant="ghost" size="icon"
-                          disabled={deletingId === r.id}
-                          onClick={() => handleDelete(r.id)}
-                          title="Supprimer">
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {r.peut_modifier && (
+                    <>
+                      <Button variant="ghost" size="sm"
+                              onClick={() => { setShowForm(false); setEditing(r) }}>
+                        Modifier
+                      </Button>
+                      <Button variant="ghost" size="icon"
+                              disabled={deletingId === r.id}
+                              onClick={() => handleDelete(r.id)}
+                              title="Supprimer">
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               </CardHeader>
             </>

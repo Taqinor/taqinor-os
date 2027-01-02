@@ -39,6 +39,17 @@ from drf_spectacular.utils import (
 from rest_framework.parsers import JSONParser
 
 
+def _whatsapp_configure():
+    from apps.notifications.services import whatsapp_bsp_actif
+    return whatsapp_bsp_actif()
+
+
+def _peut_modifier(user, rapport):
+    """R1 — LA règle des gestes sur un envoi (modifier, supprimer, lancer) :
+    la personne qui l'a créé, ou un administrateur."""
+    return rapport.owner_id == user.pk or bool(user.is_admin_role)
+
+
 class EnvoiRapportSerializer(serializers.ModelSerializer):
     """NTDATA40 — une tentative de diffusion, en LECTURE seule."""
 
@@ -102,6 +113,8 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
     periode_prochaine = serializers.SerializerMethodField()
     dernier_envoi = serializers.SerializerMethodField()
     email_configure = serializers.SerializerMethodField()
+    peut_modifier = serializers.SerializerMethodField()
+    peut_envoyer = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_prochain_envoi(self, obj):
@@ -144,6 +157,18 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
     def get_email_configure(self, obj):
         return _is_email_configured()
 
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_modifier(self, obj):
+        user = getattr(self.context.get('request'), 'user', None)
+        return user is not None and _peut_modifier(user, obj)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_envoyer(self, obj):
+        requete = self.context.get('request')
+        return self.get_peut_modifier(obj) and bool(
+            HasPermissionOrLegacy('reporting_export')().has_permission(
+                requete, self.context.get('view')))
+
     class Meta:
         model = SavedReport
         # company + owner posés côté serveur — jamais lus du corps.
@@ -157,6 +182,8 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
             # D16 — ce que l'écran annonce.
             'prochain_envoi', 'periode_prochaine', 'dernier_envoi',
             'email_configure',
+            # R1 — les gestes que le serveur accepte de CE compte.
+            'peut_modifier', 'peut_envoyer',
         ]
         read_only_fields = [
             'id', 'target_kind_label', 'schedule_label', 'last_sent_at',
@@ -314,12 +341,19 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
         rapport, demandes = serializer.instance, serializer.validated_data
         change = [c for c, v in demandes.items()
                   if c != 'pinned' and getattr(rapport, c, None) != v]
-        if change and rapport.owner_id != self.request.user.pk and not (
-                self.request.user.is_admin_role):
+        if change and not _peut_modifier(self.request.user, rapport):
             raise PermissionDenied(
                 'Seuls la personne qui a créé ce rapport et un '
                 'administrateur peuvent le modifier.')
         super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        """R1 — supprimer efface aussi l'historique : même règle que modifier."""
+        if not _peut_modifier(self.request.user, instance):
+            raise PermissionDenied(
+                'Seuls la personne qui a créé ce rapport et un '
+                'administrateur peuvent le supprimer.')
+        super().perform_destroy(instance)
 
     @extend_schema(request=None, responses=inline_serializer(
         'SavedReportPartageCoupe', {'partage_revoque_le': serializers.DateTimeField()}))
@@ -344,7 +378,7 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
         """D16 — envoie tout de suite, avec les mêmes droits que la cadence et
         sans la décaler. Réservé au propriétaire ou à un administrateur."""
         rapport = self.get_object()
-        if rapport.owner_id != request.user.pk and not request.user.is_admin_role:
+        if not _peut_modifier(request.user, rapport):
             raise PermissionDenied(
                 'Seuls la personne qui a programmé cet envoi et un '
                 'administrateur peuvent le lancer.')
@@ -366,7 +400,8 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
             'prochain_envoi': serializers.DateTimeField(allow_null=True),
             'periode_du': serializers.DateField(allow_null=True),
             'periode_au': serializers.DateField(allow_null=True),
-            'email_configure': serializers.BooleanField()}))
+            'email_configure': serializers.BooleanField(),
+            'whatsapp_configure': serializers.BooleanField()}))
     @action(detail=False, methods=['get'], url_path='apercu')
     def apercu(self, request):
         """D16 — « le premier envoi partira le … et couvrira du … au … »."""
@@ -380,7 +415,8 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
             'prochain_envoi': moment.isoformat() if moment else None,
             'periode_du': periode.du if periode else None,
             'periode_au': periode.au if periode else None,
-            'email_configure': _is_email_configured()})
+            'email_configure': _is_email_configured(),
+            'whatsapp_configure': _whatsapp_configure()})
 
     @extend_schema(request=None, responses=inline_serializer(
         'SavedReportDestinataire', {

@@ -481,7 +481,7 @@
 - frontend/src/api/recordsApi.js :: unfollow -> /api/django/records/followers/<>
     detail:texte
 - frontend/src/api/reportingApi.js :: apercuEnvoi -> /api/django/reporting/saved-reports/apercu
-    email_configure:inconnu, periode_au:inconnu, periode_du:inconnu, prochain_envoi:inconnu
+    email_configure:inconnu, periode_au:inconnu, periode_du:inconnu, prochain_envoi:inconnu, whatsapp_configure:inconnu
 - frontend/src/api/reportingApi.js :: approbationsEnAttente -> /api/django/reporting/approbations-en-attente
     items:inconnu, total:nombre
 - frontend/src/api/reportingApi.js :: auditAnalytics -> /api/django/audit/analytics
@@ -1656,7 +1656,7 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: createSavedReport -> /api/django/reporting/saved-reports  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: deleteClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
@@ -1673,7 +1673,7 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: deleteSavedReport -> /api/django/reporting/saved-reports/<>  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: getClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
@@ -1700,7 +1700,7 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: listSavedReports -> /api/django/reporting/saved-reports  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: updateClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
@@ -1715,7 +1715,7 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: updateSavedReport -> /api/django/reporting/saved-reports/<>  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/rolesApi.js :: createRole -> /api/django/roles  [RoleSerializer]

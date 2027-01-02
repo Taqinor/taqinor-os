@@ -58,6 +58,7 @@ const preparerMocks = () => {
       periode_du: '2026-10-26',
       periode_au: '2026-11-01',
       email_configure: true,
+      whatsapp_configure: true,
     },
   })
   reportingApi.listDestinataires.mockResolvedValue({ data: COLLEGUES })
@@ -113,6 +114,52 @@ describe('EnvoisProgrammesPage (D16)', () => {
     await userEvent.click(within(ligne).getByRole('button', { name: 'Renvoyer' }))
     await waitFor(() => expect(reportingApi.envoyerMaintenant).toHaveBeenCalledWith(RAPPORT.id))
     await waitFor(() => expect(reportingApi.listSavedReports).toHaveBeenCalledTimes(2))
+  })
+
+  it('R1 : sans droit sur cet envoi, ni envoyer, ni renvoyer, ni modifier, ni supprimer', async () => {
+    reportingApi.listSavedReports.mockResolvedValue(page([{
+      ...RAPPORT, peut_modifier: false, peut_envoyer: false, dernier_envoi: ECHEC,
+    }]))
+    render(<EnvoisProgrammesPage />)
+    const ligne = await screen.findByTestId(`envoi-programme-${RAPPORT.id}`)
+    expect(within(ligne).getByRole('button', { name: 'Historique de Ventes du lundi' })).toBeInTheDocument()
+    for (const nom of [/Envoyer maintenant/, 'Renvoyer', /^Modifier/, /^Supprimer/]) {
+      expect(within(ligne).queryByRole('button', { name: nom })).toBeNull()
+    }
+  })
+
+  it('R8 : seul un envoi parti dit « Parti le »', async () => {
+    reportingApi.listEnvoisRapports.mockResolvedValue(page([
+      { ...ENVOI, id: 1, statut: 'envoye', statut_label: 'Envoyé', erreur: '' },
+      { ...ENVOI, id: 2, statut: 'non_configure', statut_label: 'Canal non configuré', erreur: 'aucun message envoyé.' },
+    ]))
+    render(<EnvoisProgrammesPage />)
+    await screen.findByTestId(`envoi-programme-${RAPPORT.id}`)
+    await userEvent.click(screen.getByRole('button', { name: 'Historique de Ventes du lundi' }))
+    expect(await screen.findByTestId('envoi-1')).toHaveTextContent('Parti le 26')
+    expect(screen.getByTestId('envoi-2')).toHaveTextContent('Essai du 26')
+    expect(screen.getByTestId('envoi-2')).not.toHaveTextContent('Parti le')
+  })
+
+  it('R7 : l’avertissement parle du canal choisi', async () => {
+    const apercu = (email, whatsapp) => reportingApi.apercuEnvoi.mockResolvedValue({
+      data: {
+        prochain_envoi: '2026-11-02T08:00:00+01:00', periode_du: '2026-10-26', periode_au: '2026-11-01',
+        email_configure: email, whatsapp_configure: whatsapp,
+      },
+    })
+    apercu(false, true)
+    await ouvrirPanneau()
+    await userEvent.selectOptions(screen.getByLabelText(/Rapport à envoyer/), 'sales')
+    expect(await screen.findByText(/envoi par e-mail n'est pas configuré/)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Canal'), 'whatsapp')
+    expect(screen.queryByText(/n'est pas configuré/)).toBeNull()
+    cleanup()
+    apercu(true, false)
+    await ouvrirPanneau()
+    await userEvent.selectOptions(screen.getByLabelText(/Rapport à envoyer/), 'sales')
+    await userEvent.selectOptions(screen.getByLabelText('Canal'), 'whatsapp')
+    expect(await screen.findByText(/envoi par WhatsApp n'est pas configuré/)).toBeInTheDocument()
   })
 
   it('« Envoyer maintenant » lance l’envoi puis recharge la liste', async () => {
