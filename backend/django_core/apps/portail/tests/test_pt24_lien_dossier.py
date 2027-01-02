@@ -68,7 +68,9 @@ class LienDossierTests(TestCase):
         corps = {'date': date.today().isoformat(), 'montant': '700.00'}
         geste = f'{page}factures/{self.facture.pk}/virement-effectue/'
         self.assertEqual(self.public.post(geste, corps).status_code, 201)
-        self.assertEqual(self.public.post(geste, corps).status_code, 409)
+        # RES-3 : la même annonce renvoyée est la même ; un autre montant est refusé.
+        self.assertEqual(self.public.post(geste, corps).status_code, 201)
+        self.assertEqual(self.public.post(geste, {**corps, 'montant': '600.00'}).status_code, 409)
         self.assertEqual(Activity.objects.filter(summary=RESUME_TACHE).count(), 1)
         self.assertEqual(Facture.objects.get(pk=self.facture.pk).montant_du, 700)
 

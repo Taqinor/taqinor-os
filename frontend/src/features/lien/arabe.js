@@ -54,6 +54,13 @@ const EXACTES = {
   'à venir': 'لاحقًا',
   // Lien mort et pannes
   'Suivi de votre intervention': 'متابعة التدخل لديكم',
+  // Noms lus par le lecteur d'écran seulement (A11Y-7).
+  Chargement: 'جارٍ التحميل',
+  'Souci passager': 'مشكل عابر',
+  'Votre prochaine étape': 'مرحلتكم التالية',
+  'Les étapes de votre installation': 'مراحل تركيبكم',
+  'Nouvelles et documents': 'المستجدات والوثائق',
+  'Un problème avec votre installation': 'مشكلة في تركيبكم',
   'Lien expiré': 'رابط منتهي الصلاحية',
   Merci: 'شكرًا',
   'Si ce lien est reconnu, la personne qui suit votre dossier est prévenue et vous renvoie un lien.':

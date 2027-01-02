@@ -70,7 +70,7 @@ function Reponse({ devis, type, envoyer, onFermer }) {
       {sous('texte')}
       {sous('detail')}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : refus ? 'Refuser ce devis' : 'Envoyer ma demande')}</Button>
+        <Button type="submit" size="sm" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : refus ? 'Refuser ce devis' : 'Envoyer ma demande')}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={() => { vider(); onFermer() }}>{t('Annuler')}</Button>
       </div>
     </form>

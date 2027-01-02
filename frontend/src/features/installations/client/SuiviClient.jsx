@@ -533,7 +533,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         <span className="ch-suivi__lead">{t('Votre installation solaire')}{s.lieu ? ` · ${s.lieu}` : ''}</span>
       </header>
 
-      <section className="ch-suivi__une" aria-label="Votre prochaine étape">
+      <section className="ch-suivi__une" aria-label={t('Votre prochaine étape')}>
         <svg className="ch-suivi__lueur" width="200" height="140" viewBox="0 0 200 140" aria-hidden="true" focusable="false">
           <circle cx="172" cy="24" r="54" fill="none" stroke="currentColor" strokeOpacity="0.16" />
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
@@ -550,7 +550,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         </div>
       </section>
 
-      <section className="ch-suivi__carte" aria-label="Les étapes de votre installation">
+      <section className="ch-suivi__carte" aria-label={t('Les étapes de votre installation')}>
         <div className="ch-suivi__tete">
           <Sous className="ch-suivi__h2">{t('Les étapes')}</Sous>
           {rang != null && etapes.length > 0 && (
@@ -584,7 +584,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
 
       {children}
 
-      <section className="ch-suivi__carte" aria-label={nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents'}>
+      <section className="ch-suivi__carte" aria-label={t(nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents')}>
         {nouvelles.length > 0 && (
           <>
             <Sous className="ch-suivi__h2">{t('Dernières nouvelles')}</Sous>

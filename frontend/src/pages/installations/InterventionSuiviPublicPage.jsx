@@ -57,7 +57,7 @@ function PageDuLien() {
     return (
       <main className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={null} />
-        <section className="ch-suivi__carte" aria-label="Chargement"><p role="status">{t('Chargement…')}</p></section>
+        <section className="ch-suivi__carte" aria-label={t('Chargement')}><p role="status">{t('Chargement…')}</p></section>
       </main>
     )
   }
@@ -73,7 +73,7 @@ function PageDuLien() {
     return (
       <main className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={marque} />
-        <section className="ch-suivi__carte" aria-label="Souci passager">
+        <section className="ch-suivi__carte" aria-label={t('Souci passager')}>
           <h1 className="ch-suivi__h2">{t(horsLigne ? TITRE_HORS_LIGNE : 'Un souci de notre côté')}</h1>
           <p role="alert">{t(horsLigne ? PHRASE_HORS_LIGNE : 'Un souci de notre côté, réessayez dans un instant.')}</p>
           <p>{t('Votre lien de suivi reste valable.')}</p>
@@ -136,7 +136,7 @@ function LienMort({ token, marque }) {
   return (
     <main className="chantiers-v2 ch-suivi">
       <EnteteRefus marque={marque} />
-      <section ref={zone} className="ch-suivi__carte ch-suivi__lien-mort" aria-label="Lien expiré">
+      <section ref={zone} className="ch-suivi__carte ch-suivi__lien-mort" aria-label={t('Lien expiré')}>
         <span className="ch-suivi__lien-mort-icone">
           {envoi === 'envoyee' ? <Check size={30} aria-hidden="true" /> : <Clock size={30} aria-hidden="true" />}
         </span>

@@ -90,7 +90,7 @@ export default function PanneClient({ token, suivi }) {
     </Link>
   )
   return (
-    <section ref={zone} className="ch-suivi__carte ch-suivi__panne" aria-label="Un problème avec votre installation">
+    <section ref={zone} className="ch-suivi__carte ch-suivi__panne" aria-label={t('Un problème avec votre installation')}>
       <h2 className="ch-suivi__h2">{t('Un problème avec votre installation ?')}</h2>
       {envoyee && (
         <div role="status" data-suite="" tabIndex={-1}>

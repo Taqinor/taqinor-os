@@ -154,7 +154,7 @@ function PageDuLien() {
             && RESOLU_STATUTS.includes(ticket.statut) && csatState !== 'sent' && (
             <form onSubmit={submitCsat} className="flex flex-col gap-2" noValidate>
               <p className="font-medium">{t('Votre ticket est résolu. Êtes-vous satisfait(e) ?')}</p>
-              <div className="flex gap-1" role="group" aria-label={t('Note de satisfaction')}>
+              <div className="flex flex-wrap gap-1" role="group" aria-label={t('Note de satisfaction')}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
@@ -166,9 +166,8 @@ function PageDuLien() {
                     style={{ background: 'none', border: 'none', cursor: 'pointer' }}
                   >
                     <Star
-                      className="size-6"
-                      fill={n <= note ? 'currentColor' : 'none'}
-                      style={{ color: n <= note ? '#f5a623' : '#ccc' }}
+                      className="size-6 text-muted-foreground"
+                      fill={n <= note ? '#f5a623' : 'none'}
                     />
                   </button>
                 ))}
