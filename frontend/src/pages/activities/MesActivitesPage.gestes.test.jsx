@@ -185,10 +185,11 @@ describe('TT-66 — la ligne de la file porte le nom de la fiche', () => {
 
 describe('TT-64 — « ?activite= » met l’activité demandée en avant', () => {
   it('l’activité d’un collègue, absente de mes listes, est affichée avec son nom de fiche', async () => {
-    serveur.api.getActivity = vi.fn(() => Promise.resolve({ data: { id: 9, summary: 'Visiter le toit', due_date: '2027-01-02', target_label: 'Benali Sara', done: false } }))
+    serveur.api.getActivity = vi.fn(() => Promise.resolve({ data: { id: 9, summary: 'Visiter le toit', due_date: '2027-01-02', target_label: 'Benali Sara', assigned_to_nom: 'Youssef', done: false } }))
     rendre('/activites?activite=9')
     const bloc = await screen.findByRole('table', { name: 'Activité ouverte' })
     expect(bloc).toHaveTextContent('Visiter le toit')
+    expect(screen.getByText('Confiée à Youssef')).toBeInTheDocument()
     expect(serveur.api.getActivity).toHaveBeenCalledWith('9')
   })
 
