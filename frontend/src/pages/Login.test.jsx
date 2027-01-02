@@ -31,7 +31,10 @@ const { themePublic } = vi.hoisted(() => ({
 }))
 vi.mock('../api/portailApi', () => ({ default: { themePublic } }))
 
+import api from '../api/axios'
 import Login from './Login'
+import MotDePasseOublie from '../features/auth/MotDePasseOublie'
+import NouveauMotDePasse from '../features/auth/NouveauMotDePasse'
 
 function makeStore() {
   return configureStore({ reducer: { auth: (s = {}) => s } })
@@ -73,7 +76,7 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
 
   it('domaine générique : le bouton est en BRASS, jamais le bleu générique', async () => {
     renderLogin()
-    const bouton = await screen.findByRole('button', { name: 'Se connecter →' })
+    const bouton = await screen.findByRole('button', { name: 'Se connecter' })
     expect(bouton.style.background).toContain('--login-brass')
     expect(bouton.style.background).not.toContain('--login-azur')
   })
@@ -87,7 +90,7 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
     expect(container.textContent).not.toMatch(/taqinor/i)
     expect(container.querySelector('svg.taqinor-mark')).toBeNull()
     // Et son bouton reste EXACTEMENT celui d'avant (azur), pas notre brass.
-    const bouton = screen.getByRole('button', { name: 'Se connecter →' })
+    const bouton = screen.getByRole('button', { name: 'Se connecter' })
     expect(bouton.style.background).toContain('--login-azur')
   })
 
@@ -105,14 +108,14 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
     renderLogin()
     expect(screen.getByPlaceholderText('Entrez votre identifiant')).toBeInTheDocument()
     expect(document.querySelector('input[type="password"]')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Se connecter →' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeInTheDocument()
   })
 
   it('UI en français préservée (libellés du formulaire)', () => {
     renderLogin()
-    expect(screen.getByText("Nom d'utilisateur")).toBeInTheDocument()
+    expect(screen.getByText('Identifiant')).toBeInTheDocument()
     expect(screen.getByText('Mot de passe')).toBeInTheDocument()
-    expect(screen.getByText('Connectez-vous à votre espace de gestion')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Connectez-vous' })).toBeInTheDocument()
   })
 
   // VX150 — le wordmark utilise la police de marque (var(--font-display)), pas
@@ -121,6 +124,109 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
     renderLogin()
     const wordmark = await screen.findByText('Taqinor')
     expect(wordmark.style.fontFamily).toContain('--font-display')
+  })
+})
+
+// TR-12 — l'écran s'utilise au clavier et se remplit tout seul.
+describe('Login — champs reliés et clavier', () => {
+  afterEach(() => cleanup())
+
+  it('le curseur est dans l’identifiant et chaque étiquette désigne son champ', () => {
+    renderLogin()
+    const identifiant = screen.getByLabelText('Identifiant')
+    expect(identifiant).toHaveFocus()
+    expect(identifiant).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByLabelText('Mot de passe')).toHaveAttribute('autocomplete', 'current-password')
+  })
+
+  it('« Afficher » est un vrai bouton, atteint au clavier', () => {
+    renderLogin()
+    const champ = screen.getByLabelText('Mot de passe')
+    const bouton = screen.getByRole('button', { name: 'Afficher le mot de passe' })
+    expect(bouton).toHaveTextContent('Afficher')
+    expect(bouton.tabIndex).toBe(0)
+    fireEvent.click(bouton)
+    expect(champ).toHaveAttribute('type', 'text')
+    fireEvent.click(screen.getByRole('button', { name: 'Masquer le mot de passe' }))
+    expect(champ).toHaveAttribute('type', 'password')
+  })
+
+  it('TR-20 — après une inscription, l’écran dit qu’elle a réussi', () => {
+    render(
+      <Provider store={makeStore()}>
+        <MemoryRouter initialEntries={['/login?inscription=ok']}><Login /></MemoryRouter>
+      </Provider>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Votre société est créée.')
+  })
+
+  it('sans compte, l’écran dit qui envoie l’invitation', () => {
+    renderLogin()
+    expect(screen.getByText(/La personne qui gère Taqinor dans votre\s+entreprise vous envoie une invitation/))
+      .toBeInTheDocument()
+  })
+})
+
+// TR-13 — le refus est dit sous le champ, avec ce qu'il faut faire.
+describe('Login — refus de connexion', () => {
+  afterEach(() => cleanup())
+
+  const essayer = (refus) => {
+    api.post.mockRejectedValueOnce(refus)
+    fireEvent.change(screen.getByLabelText('Identifiant'), { target: { value: 'salma' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'faux' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+  }
+
+  it('le message est sous le mot de passe, sa place était déjà réservée', async () => {
+    renderLogin()
+    const zone = screen.getByRole('alert')
+    expect(zone).toBeEmptyDOMElement()
+    essayer({ response: { status: 401, data: { detail: 'peu importe' } } })
+    await waitFor(() => expect(zone).toHaveTextContent('Identifiant ou mot de passe incorrect.'))
+    expect(zone).toHaveTextContent('attendez 15 minutes ou choisissez un nouveau mot de passe')
+    const champ = screen.getByLabelText('Mot de passe')
+    expect(champ).toHaveAttribute('aria-describedby', zone.id)
+    expect(champ).toHaveAttribute('aria-invalid', 'true')
+    expect(champ).toHaveFocus()
+  })
+
+  it.each([
+    [{ message: 'Network Error' }, 'Le serveur ne répond pas.'],
+    [{ response: { status: 429, data: {} } }, 'Trop d’essais en peu de temps.'],
+    [{ response: { status: 502, data: '<html>' } }, 'Votre mot de passe n’est pas en cause.'],
+    [{ response: { status: 403, data: { detail: 'Passez par votre annuaire.' } } }, 'Passez par votre annuaire.'],
+  ])('dit la vraie cause : %j', async (refus, phrase) => {
+    renderLogin()
+    essayer(refus)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(phrase))
+  })
+
+  it('pendant l’envoi, le bouton reste actif et n’envoie pas deux fois', async () => {
+    api.post.mockClear()
+    renderLogin()
+    let finir
+    api.post.mockReturnValueOnce(new Promise((_, non) => { finir = non }))
+    fireEvent.change(screen.getByLabelText('Identifiant'), { target: { value: 'salma' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    const bouton = await screen.findByRole('button', { name: 'Connexion en cours…' })
+    expect(bouton).toBeEnabled()
+    fireEvent.click(bouton)
+    expect(api.post).toHaveBeenCalledTimes(1)
+    finir({ response: { status: 401, data: {} } })
+    await screen.findByText('Identifiant ou mot de passe incorrect.')
+  })
+
+  it('le code demandé n’est pas une erreur ; un code faux en est une', async () => {
+    renderLogin()
+    essayer({ response: { status: 401, data: { otp_required: true } } })
+    const code = await screen.findByLabelText('Code de double authentification')
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    api.post.mockRejectedValueOnce({ response: { status: 401, data: { otp_required: true } } })
+    fireEvent.change(code, { target: { value: '000000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ce code ne marche pas.'))
   })
 })
 
@@ -172,7 +278,7 @@ describe('Login — retour à l’adresse d’origine', () => {
     )
     fireEvent.change(screen.getByPlaceholderText('Entrez votre identifiant'), { target: { value: 'reda' } })
     fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'x' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Se connecter →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
     return (await screen.findByTestId('arrivee')).textContent
   }
 
@@ -190,4 +296,132 @@ describe('Login — retour à l’adresse d’origine', () => {
   it.each(['//', '/\\', '//['])('une adresse illisible n’empêche pas d’entrer : %j', async (next) => {
     expect(await seConnecter(next)).toMatch(/^\/[a-z]/)
   })
+})
+
+// TR-15 — mot de passe oublié : demander, ouvrir le lien, revenir.
+describe('Mot de passe oublié', () => {
+  afterEach(() => { cleanup(); api.post.mockReset(); api.post.mockResolvedValue({ data: {} }) })
+
+  const ouvrir = (adresse) => render(
+    <Provider store={makeStore()}>
+      <MemoryRouter initialEntries={[adresse]}>
+        <Adresse />
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/mot-de-passe-oublie" element={<MotDePasseOublie />} />
+          <Route path="/nouveau-mot-de-passe" element={<NouveauMotDePasse />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  )
+  function Adresse() {
+    const { pathname, hash } = useLocation()
+    return <p data-testid="adresse">{pathname + hash}</p>
+  }
+  const taper = (etiquette, value) => fireEvent.change(screen.getByLabelText(etiquette), { target: { value } })
+  const appuyer = (name) => fireEvent.click(screen.getByRole('button', { name }))
+
+  it('de la connexion au courriel, sans retaper l’identifiant ni révéler un compte', async () => {
+    ouvrir('/login')
+    taper('Identifiant', 'salma')
+    fireEvent.click(screen.getByRole('link', { name: /Mot de passe oublié/ }))
+    expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+    api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
+    appuyer('Envoyer le lien')
+    expect(await screen.findByRole('heading', { name: 'Regardez vos courriels' })).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1).slice(0, 2)).toEqual(['/auth/mot-de-passe-oublie/', { identifiant: 'salma' }])
+    expect(screen.getByText(/Si un compte existe pour/)).toHaveTextContent('Si un compte existe pour salma')
+    appuyer('Revenir à la connexion')
+    expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+    expect(screen.getByLabelText('Mot de passe')).toHaveFocus()
+  })
+
+  // TR-16 — la limite est dite sur place, et ne dépend pas du compte.
+  it('« Renvoyer le lien » trop tôt dit combien attendre', async () => {
+    ouvrir('/mot-de-passe-oublie')
+    taper('Identifiant', 'salma')
+    api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
+    appuyer('Envoyer le lien')
+    await screen.findByRole('heading', { name: 'Regardez vos courriels' })
+    const zone = screen.getByRole('status')
+    expect(zone).toBeEmptyDOMElement()
+    for (const [data, phrase] of [
+      [{ accepte: false, renvoyer_dans_s: 42 }, 'dans 42 secondes'],
+      [{ accepte: false, renvoyer_dans_s: 2710 }, 'dans 46 minutes'],
+      [{ accepte: true, renvoyer_dans_s: 60 }, 'Un autre lien vient de partir, si le compte existe.'],
+    ]) {
+      api.post.mockResolvedValueOnce({ data })
+      appuyer('Renvoyer le lien')
+      await waitFor(() => expect(zone).toHaveTextContent(phrase))
+    }
+    api.post.mockRejectedValueOnce({ response: { status: 429, data: {} } })
+    appuyer('Renvoyer le lien')
+    await waitFor(() => expect(zone).toHaveTextContent('Trop de demandes depuis votre connexion internet.'))
+  })
+
+  it('une première demande trop proche d’une autre le dit tout de suite', async () => {
+    ouvrir('/mot-de-passe-oublie')
+    taper('Identifiant', 'salma')
+    api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
+    appuyer('Envoyer le lien')
+    expect(await screen.findByText(/dans 30 secondes/)).toBeInTheDocument()
+  })
+
+  it('le lien ouvre le choix, puis ramène à la connexion', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma' } })
+    ouvrir('/nouveau-mot-de-passe#jeton-recu')
+    expect(await screen.findByText('salma')).toBeInTheDocument()
+    expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/nouveau-mot-de-passe$/)
+    api.post.mockRejectedValueOnce({ response: { status: 400, data: { mot_de_passe: ['Il est trop court.'] } } })
+    taper('Nouveau mot de passe', '123')
+    appuyer('Enregistrer')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Il est trop court.'))
+    taper('Nouveau mot de passe', 'Toiture-solaire-2027')
+    appuyer('Enregistrer')
+    expect(await screen.findByText(/Votre nouveau mot de passe est enregistré/)).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1).slice(0, 2)).toEqual([
+      '/auth/mot-de-passe-oublie/choisir/', { jeton: 'jeton-recu', mot_de_passe: 'Toiture-solaire-2027' }])
+    expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+  })
+
+  it('une coupure n’est pas un mauvais lien', async () => {
+    api.post.mockRejectedValueOnce({ message: 'Network Error' })
+    ouvrir('/nouveau-mot-de-passe#jeton-recu')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur ne répond pas.')
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma' } })
+    appuyer('Recommencer')
+    expect(await screen.findByLabelText('Nouveau mot de passe')).toBeInTheDocument()
+  })
+
+  // TR-17
+  it('un lien expiré dit pourquoi et se remplace sur place', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'expire', identifiant: 'salma' } })
+    ouvrir('/nouveau-mot-de-passe#vieux')
+    expect(await screen.findByRole('heading', { name: 'Ce lien a expiré' })).toBeInTheDocument()
+    expect(screen.getByText(/Un lien sert pendant 30 minutes/)).toBeInTheDocument()
+    api.post.mockRejectedValueOnce({ message: 'Network Error' })
+    appuyer('Renvoyer un lien')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Le serveur ne répond pas.'))
+    api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
+    appuyer('Renvoyer un lien')
+    expect(await screen.findByRole('heading', { name: 'Regardez vos courriels' })).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1).slice(0, 2)).toEqual(['/auth/mot-de-passe-oublie/', { identifiant: 'salma' }])
+  })
+
+  it('un lien qui expire pendant la saisie le dit aussi', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma' } })
+    ouvrir('/nouveau-mot-de-passe#lent')
+    await screen.findByText('salma')
+    api.post.mockRejectedValueOnce({ response: { status: 404, data: { code: 'lien_expire', detail: 'Ce lien a expiré.' } } })
+    taper('Nouveau mot de passe', 'Toiture-solaire-2027')
+    appuyer('Enregistrer')
+    expect(await screen.findByRole('button', { name: 'Renvoyer un lien' })).toBeInTheDocument()
+  })
+
+  it.each([['utilise', 'Ce lien a déjà servi'], ['inconnu', 'Ce lien ne marche pas']])(
+    'un lien %s dit pourquoi', async (etat, titre) => {
+      api.post.mockResolvedValueOnce({ data: { etat, identifiant: '' } })
+      ouvrir('/nouveau-mot-de-passe#x')
+      expect(await screen.findByRole('heading', { name: titre })).toBeInTheDocument()
+    })
 })

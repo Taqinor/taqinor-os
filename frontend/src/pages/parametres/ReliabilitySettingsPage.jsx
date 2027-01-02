@@ -12,6 +12,7 @@ import { toast } from '../../ui/confirm'
 import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import useFormulaireReglages from './useFormulaireReglages'
+import useBrouillonGarde from './useBrouillonGarde'
 import { LectureEchouee } from './SectionEnregistrement'
 
 const DEFAUTS = {
@@ -54,6 +55,7 @@ export default function ReliabilitySettingsPage() {
     form, setForm, loading, setLoading, saving, setSaving, setField,
     resultat, reussir, refuser,
   } = useFormulaireReglages(DEFAUTS)
+  const recaler = useBrouillonGarde(form) // TP-08
   // TP-42 — droit d'écriture du serveur (`core.maintenance_windows.FiabilitePermission`).
   const estAdmin = useIsAdmin()
   const direction = useHasPermission(null, ['Directeur', 'Administrateur'])
@@ -67,14 +69,14 @@ export default function ReliabilitySettingsPage() {
   useEffect(() => {
     let active = true
     parametresApi.getReliabilitySettings()
-      .then((r) => { if (active) setForm(depuisServeur(r.data)) })
+      .then((r) => { if (active) { setForm(depuisServeur(r.data)); recaler() } })
       .catch((err) => {
         if (active) setLectureEchouee(true)
         toast.error(frErr(err, 'Chargement des réglages de fiabilité impossible.'))
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [setForm, setLoading, essai])
+  }, [setForm, setLoading, recaler, essai])
 
   const submit = (e) => {
     e.preventDefault()
@@ -83,6 +85,7 @@ export default function ReliabilitySettingsPage() {
     parametresApi.saveReliabilitySettings(form)
       .then((r) => {
         setForm(depuisServeur(r.data))
+        recaler()
         reussir()
         toast.success('Réglages de fiabilité enregistrés.')
       })

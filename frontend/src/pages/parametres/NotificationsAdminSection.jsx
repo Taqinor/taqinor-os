@@ -131,8 +131,8 @@ function RoutingRulesPanel() {
       ) : (
         <ul className="flex flex-col gap-1.5">
           {rules.map((r) => (
-            <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex items-center gap-2">
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
                 <Badge tone="info">{r.event_label || r.event_type}</Badge>
                 <span className="text-muted-foreground">→ {r.target_role_label || r.target_role || `#${r.target_user}`}</span>
                 {!r.enabled && <Badge tone="neutral">désactivée</Badge>}
@@ -221,7 +221,7 @@ function CalendrierPanel() {
           </label>
         ))}
       </div>
-      <div className="mb-3 flex items-end gap-2">
+      <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
           <Label>Heures par jour</Label>
           <Input type="number" step="any" value={wh.hours_per_day ?? ''}
@@ -269,7 +269,7 @@ function CalendrierPanel() {
       {holidays.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {holidays.map((h) => (
-            <li key={h.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span>{h.date} — {h.nom}{h.recurrent_annuel ? ' (récurrent)' : ''}</span>
               <IconButton size="md" variant="ghost" label="Supprimer"
                           className="text-destructive hover:text-destructive"
@@ -335,7 +335,7 @@ function AnnoncesPanel() {
           <Input id="annonce-titre" value={form.titre}
                  onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))} />
         </div>
-        <div className="flex-1">
+        <div className="min-w-[10rem] flex-1">
           <Label htmlFor="annonce-message">Message</Label>
           <Input id="annonce-message" value={form.corps}
                  onChange={(e) => setForm((f) => ({ ...f, corps: e.target.value }))} />
@@ -353,8 +353,8 @@ function AnnoncesPanel() {
       ) : (
         <ul className="flex flex-col gap-1.5">
           {annonces.map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex items-center gap-2">
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{a.titre}</span>
                 <span className="text-muted-foreground">{a.cible_type_label}</span>
                 <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
@@ -435,7 +435,7 @@ function WhatsAppTemplatesPanel() {
           <Input value={form.name}
                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         </div>
-        <div className="flex-1">
+        <div className="min-w-[10rem] flex-1">
           <Label>Corps (FR)</Label>
           <Input value={form.body_fr}
                  onChange={(e) => setForm((f) => ({ ...f, body_fr: e.target.value }))} />
@@ -447,8 +447,8 @@ function WhatsAppTemplatesPanel() {
       ) : (
         <ul className="flex flex-col gap-1.5">
           {templates.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="flex items-center gap-2">
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{t.name}</span>
                 <Badge tone="info">{t.statut_approbation_label || t.statut_approbation}</Badge>
               </span>

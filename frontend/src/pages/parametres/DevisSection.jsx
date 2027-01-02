@@ -162,14 +162,14 @@ export default function DevisSection({
             const jalons = jalonsDe(mode)
             const somme = sommeJalons(jalons)
             return (
-              <div key={mode} className="mb-3 grid gap-1.5" data-testid={`echeancier-${mode}`}>
+              <div key={mode} className="mb-3 grid grid-cols-1 gap-1.5" data-testid={`echeancier-${mode}`}>
                 <div className="text-xs font-semibold text-foreground">{libelleMode}</div>
                 {jalons.map((j, i) => (
                   <div key={i} className="flex flex-wrap items-end gap-2">
-                    <div className="flex flex-col gap-1">
+                    <div className="flex min-w-0 max-w-full flex-col gap-1">
                       <Label className="text-[10.5px] font-normal text-muted-foreground">Jalon</Label>
                       <select aria-label={`Jalon ${i + 1} — ${libelleMode}`}
-                              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                              className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
                               value={j.jalon}
                               onChange={e => majJalon(mode, i, 'jalon', e.target.value)}>
                         {JALONS_SOCIETE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -377,13 +377,13 @@ export default function DevisSection({
               de « (indicatif) ». Champ VIDÉ ⇒ le délai n'apparaît sur aucun
               document — jamais un forfait déguisé en donnée société. */}
           <div className="pe-grid-2 mt-2.5">
-            <Field label="Délai de visite technique (indicatif ; vide = non affiché)"
+            <Field label="Délai de visite technique" aide="Indicatif. Vide : non affiché."
                    htmlFor="pe-delai-visite">
               <Input id="pe-delai-visite" name="delai_visite_technique"
                      placeholder="48-72 h"
                      value={form.delai_visite_technique} onChange={set} />
             </Field>
-            <Field label="Délai d'installation (indicatif ; vide = non affiché)"
+            <Field label="Délai d’installation" aide="Indicatif. Vide : non affiché."
                    htmlFor="pe-delai-installation">
               <Input id="pe-delai-installation" name="delai_installation"
                      placeholder="7-14 jours ouvrés"

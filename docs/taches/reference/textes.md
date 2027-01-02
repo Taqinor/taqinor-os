@@ -202,7 +202,7 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Priorité (champ) | Haute · Moyenne · Basse (même ordre partout) |
 | Découper en sous-tâches | champ « Découper en sous-tâches » (une sous-tâche par ligne ; « Découper en sous-tâches » d'À revoir ouvre la fiche dessus) |
 | Aide repliée | « Confier à quelqu'un : crée une activité dans l'ERP, sur la fiche concernée. » |
-| Sélecteur Quand (la feuille s'appelle « Quand ? », R3-067) | Aujourd'hui · Demain · Ce soir · Reporter à {jour} (une seule tuile « Demain » quand le prochain jour travaillé EST demain) · Calendrier… (le champ date garde son nom « Choisir un jour ») · Plus tard · Sans jour |
+| Sélecteur Quand (la feuille s'appelle « Quand ? », R3-067) | Aujourd'hui · Demain · Ce soir · Reporter à {jour} (une seule tuile « Demain » quand le prochain jour travaillé EST demain) · La semaine prochaine (le lundi suivant, jour écrit dessous ; pas de tuile si « Demain » ou « Reporter à » disent déjà ce lundi) · Calendrier… (le champ date garde son nom « Choisir un jour ») · Plus tard · Sans jour |
 | Heure | « Heure » ; à l'agenda, bloc sans durée : « durée non estimée » |
 | Rappel | « Le jour même » / « La veille » / « Choisir » + heure ; ancré (R2-046) : sur le jour prévu « Le jour prévu à {HH:MM} » (décalage 0) ou « {n} jour(s) avant le jour prévu à {HH:MM} » ; sur l'échéance « Le jour même à {HH:MM} » (décalage 0) ou « {n} jour(s) avant l'échéance à {HH:MM} » — jamais « 0 jour avant » ; tâche sans jour ni échéance (R4-24) : ni « Le jour même » ni « La veille », « Cette tâche n'a pas de jour : choisis la date du rappel. » [Poser le jour] (ouvre « Quand je la fais ») + le champ « Jour du rappel » ; « Poser le rappel » sans jour : « Choisis le jour du rappel. » sous le champ, rien n'est envoyé ; un refus du serveur (jour hors bornes, moment passé, heure illisible, plafond de rappels, tâche close) se dit en alerte sous l'heure du rappel, sans toast (R4 couture : `poserRappel` porte `erreurSousLeChamp`) |
 | Question du premier rappel (A17-T4) | « Montrer le titre sur l'écran verrouillé ? » [Oui] [Non] ; sous la question : « Sans réponse, l'écran verrouillé n'affiche que des nombres. » |
@@ -512,7 +512,7 @@ répondu, écarté ou suivi, aucun autre ne s'affiche jusqu'au lendemain, même 
 | `retour` | §4.2 |
 | brouillon (navigateur) | « Ta saisie de tout à l'heure t'attend. » [Reprendre] |
 | `bilan_hier` | « Bilan d'hier pas fait : possible jusqu'à midi. » [Faire le bilan d'hier] [Passer] |
-| `garder` | « {n} tâches proposées » · « pour atteindre {objectif} » [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
+| `garder` | « {n} tâches proposées » · « pour atteindre ton objectif de {objectif} tâches » (1 : « 1 tâche ») [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
 | `alleger` | « {faites} faite(s) sur {objectif} à {heure} » + « · {x} de trop » quand la charge du jour déborde (R4-05 : le compte VIVANT de la page) [Alléger ma journée] [Pas maintenant] ; rangée compacte (R4-06) ; « Pas maintenant » tient la journée sur l'appareil (R4-03) |
 | `faire_bilan` | « Ta journée se termine. » [Faire le bilan] |
 | `rythme` | la PROPOSITION (§4.2) |
@@ -1068,7 +1068,7 @@ premier rappel ; Mon iPhone 3 jours ; accessibilité ; codes 409 ; états vides 
 ## Révision 3.1
 
 Libellés exacts des maquettes unifiées (maquettes-unification.md du dossier de travail) : puce « Aujourd'hui » (R3-151), « En tête : … », carte « {n}
-tâches proposées · pour atteindre {objectif} », « Pas à jour · {HH:MM} », « Tout reporter à {jour} », « Les 10 derniers
+tâches proposées · pour atteindre ton objectif de {objectif} tâches », « Pas à jour · {HH:MM} », « Tout reporter à {jour} », « Les 10 derniers
 jours travaillés », constat C1 court, À placer (Aujourd'hui · À revoir · Mes projets), toasts « Placée… », santé courte,
 « Sans date », Copilote, Mon iPhone, résumés de Réglages, « Ouvertes / Faites ».
 

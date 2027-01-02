@@ -1231,7 +1231,7 @@ describe('F2 acceptation (P144.3) — clavier : une feuille ouverte par une touc
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Choisir un jour' }))
     const feuille = await screen.findByRole('dialog', { name: 'Quand ?' })
     const tuiles = within(feuille).getAllByRole('radio').map((t) => t.querySelector('b').textContent)
-    expect(tuiles).toEqual(["Aujourd'hui", 'Demain', 'Ce soir', 'Reporter à jeu. 19', 'Calendrier…', 'Plus tard', 'Sans jour'])
+    expect(tuiles).toEqual(["Aujourd'hui", 'Demain', 'Ce soir', 'Reporter à jeu. 19', 'La semaine prochaine', 'Calendrier…', 'Plus tard', 'Sans jour'])
     await userEvent.click(within(feuille).getByRole('radio', { name: /^Demain/ }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/planifier/', expect.objectContaining({ jour_prevu: '2026-11-18' }), { headers: { 'Idempotency-Key': expect.any(String) } }))
     expect(screen.queryByRole('dialog', { name: 'Quand ?' })).toBeNull()

@@ -475,7 +475,7 @@ export default function TarificationSection() {
       )}
 
       <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
-        lectureSeule={!peutModifier} desactive={lectureEchouee} />
+        lectureSeule={!peutModifier} desactive={lectureEchouee} portee="tarification" />
 
       {/* VX233 — historique des changements de la TARIFICATION (section
           « tarification » seule) : qui a changé le barème/ROI, quand,
@@ -823,11 +823,11 @@ function GrilleHoraire({ saison, onChange }) {
   return (
     <fieldset className="space-y-1.5">
       <legend className="text-[12px] font-medium text-foreground">{saison.label}</legend>
-      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8 lg:grid-cols-12">
+      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-8">
         {HEURES.map(h => (
           <label key={h} className="block">
             <span className="block text-[10.5px] text-muted-foreground">{hh(h)}</span>
-            <Input sanitize="off" value={saison.cellules[h]}
+            <Input sanitize="off" className="px-1.5" value={saison.cellules[h]}
               aria-label={`Tranche ${saison.label} ${hh(h)}`}
               onChange={e => onChange(h, e.target.value)} />
           </label>

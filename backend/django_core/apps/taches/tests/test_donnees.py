@@ -2,8 +2,9 @@
 TCH75 — la nuit : purges par dates (donnees.md §8) et revérification des liens des tâches ouvertes.
 
 Base requise (`TestCase`) : joué par la CI. Deux sociétés réelles (`'a'`, `'b'`), deux comptes dans A.
-Aucun modèle d'une autre app n'est lu ici : un lead ou un client lié est un couple (ContentType,
-identifiant), la résolution d'un sujet par `crm` est remplacée par un double de
+Aucun modèle d'une autre app n'est importé ici : un lead ou un client lié est un couple (ContentType,
+identifiant) — le lead du test multi-société est une vraie ligne, prise au registre d'applications —,
+la résolution d'un sujet par `crm` est remplacée par un double de
 `crm.selectors.cibles_du_sujet` (sa propre preuve vit dans `crm/tests_acrm_dsr_copies_brutes.py`) ;
 la présence d'un objet lié (`records.serializers.resolve_target`) et sa visibilité (la porte de
 `selectors/liens.py`) sont doublées quand l'objet devrait exister. Jour et instant injectés.
@@ -12,6 +13,7 @@ import datetime
 from types import SimpleNamespace
 from unittest import mock
 
+from django.apps import apps as registre
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.test import TestCase
@@ -20,6 +22,7 @@ from rest_framework.test import APIClient
 
 from apps.notifications.models import Notification
 from apps.notifications.types_evenements import EventType
+from apps.roles.models import Role
 from apps.taches import agenda_externe as lecteur
 from apps.taches import dsr
 from apps.taches.choix import (
@@ -44,6 +47,7 @@ from apps.taches.services.purge import purger
 from apps.taches.tests import fabriques
 from apps.taches.tests.test_agenda_externe import ics_du_jour
 from apps.taches.views.base import exemple_de
+from authentication.models import AppartenanceSociete
 from core import dsr as registre_dsr
 from core.events import lead_erased
 from core.models import DeletionRecord
@@ -519,3 +523,24 @@ class ReverificationTests(_Base):
         for tache, etat in ((effacee, LienEtat.EFFACE), (ailleurs, LienEtat.OK), (sans_lien, '')):
             tache.refresh_from_db()
             self.assertEqual((tache.lien_etat, tache.lien_verifie_le), (etat, None))
+
+    def test_lien_multi_societe_reverifie_dans_la_societe_de_la_tache(self):
+        """u1 (attaché à A, où il ne lit pas le CRM) travaille dans B avec un rôle qui le lit : le lead de B
+        est vérifié avec la société ET le rôle de B ; son appartenance retirée, son lien n'est plus touché."""
+        lead = registre.get_model('crm', 'Lead').objects.create(
+            company=self.b, nom='Benali', prenom='Karim', ville='Casablanca')
+        role_b = Role.objects.create(company=self.b, nom='Tâches B', permissions=['taches_voir', 'crm_voir'])
+        appartenance = AppartenanceSociete.objects.create(user=self.u1, company=self.b, role=role_b)
+        tache = _liee(self.u1, CibleLiable.LEAD, lead.pk, libelle='Ancien libellé')
+        Tache.objects.filter(pk=tache.pk).update(company=self.b)
+        self.assertEqual(reverifier_liens(self.b.pk, JOUR, maintenant=self.MAINTENANT), 1)
+        tache.refresh_from_db()
+        attendu = (self.b.pk, LienEtat.OK, 'Karim Benali — Casablanca', self.MAINTENANT)
+        self.assertEqual((tache.company_id, tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le), attendu)
+        self.u1.refresh_from_db()
+        self.assertEqual(self.u1.company_id, self.a.pk, "la société d'attache a été écrite")
+        appartenance.delete()
+        demain = self.MAINTENANT + datetime.timedelta(days=1)
+        self.assertEqual(reverifier_liens(self.b.pk, JOUR, maintenant=demain), 0)
+        tache.refresh_from_db()
+        self.assertEqual((tache.company_id, tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le), attendu)

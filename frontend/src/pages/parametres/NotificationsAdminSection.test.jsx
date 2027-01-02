@@ -203,3 +203,17 @@ describe('TP-42 NotificationsAdminSection en lecture seule', () => {
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
+
+describe('Calendrier et annonces au téléphone', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+  it('les heures par jour et la ligne d’une annonce passent à la ligne', async () => {
+    apiMock.getAnnonces.mockResolvedValueOnce({
+      data: [{ id: 7, titre: 'Consignes de sécurité en toiture', publiee: false }],
+    })
+    await rendreCalendrier()
+    expect((await screen.findByText('Heures par jour')).parentElement.parentElement)
+      .toHaveClass('flex-wrap')
+    expect((await screen.findByText('Consignes de sécurité en toiture')).closest('li'))
+      .toHaveClass('flex-wrap')
+  })
+})

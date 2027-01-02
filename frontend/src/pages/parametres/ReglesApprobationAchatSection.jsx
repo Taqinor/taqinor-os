@@ -9,6 +9,8 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatMAD } from '../../lib/format'
 import toutesLesPages from './toutesLesPages'
 import useBrouillonGarde from './useBrouillonGarde'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 /* ============================================================================
    NTP2P32 — Paramètres → Achats → Règles d'approbation des demandes d'achat.
@@ -145,6 +147,8 @@ function RegleDialog({ regle, chantiers, onClose, onDone }) {
 }
 
 export default function ReglesApprobationAchatSection() {
+  // TP-42 — écriture réservée à l'administrateur.
+  const { admin, reglages } = useDroitsReglages()
   const [regles, setRegles] = useState([])
   const [chantiers, setChantiers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -195,11 +199,14 @@ export default function ReglesApprobationAchatSection() {
             <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
             Règles d&apos;approbation des demandes d&apos;achat (NTP2P2)
           </h2>
-          <Button type="button" size="sm" variant="outline"
-            onClick={() => setDialogRegle(null)}>
-            <Plus className="size-4" aria-hidden="true" /> Nouvelle règle
-          </Button>
+          {admin && (
+            <Button type="button" size="sm" variant="outline"
+              onClick={() => setDialogRegle(null)}>
+              <Plus className="size-4" aria-hidden="true" /> Nouvelle règle
+            </Button>
+          )}
         </div>
+        {!admin && reglages && <PhraseLectureSeule />}
         <p className="text-xs text-muted-foreground">
           La règle ACTIVE la plus spécifique (seuil + chantier) s&apos;applique
           aux nouvelles demandes d&apos;achat dépassant son seuil.
@@ -243,18 +250,20 @@ export default function ReglesApprobationAchatSection() {
                     {' · '}{r.nombre_approbateurs} approbateur(s)
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
-                  <Switch checked={r.actif} onCheckedChange={() => toggleActif(r)}
-                    aria-label={`Activer/désactiver ${r.libelle}`} />
-                  <Button type="button" size="sm" variant="ghost" aria-label={`Modifier ${r.libelle}`}
-                    onClick={() => setDialogRegle(r)}>
-                    <Pencil className="size-4" aria-hidden="true" />
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" aria-label={`Supprimer ${r.libelle}`}
-                    onClick={() => setASupprimer(r)}>
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </Button>
-                </div>
+                {admin && (
+                  <div className="flex items-center gap-1">
+                    <Switch checked={r.actif} onCheckedChange={() => toggleActif(r)}
+                      aria-label={`Activer/désactiver ${r.libelle}`} />
+                    <Button type="button" size="sm" variant="ghost" aria-label={`Modifier ${r.libelle}`}
+                      onClick={() => setDialogRegle(r)}>
+                      <Pencil className="size-4" aria-hidden="true" />
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" aria-label={`Supprimer ${r.libelle}`}
+                      onClick={() => setASupprimer(r)}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -6,13 +6,15 @@ La ligne et le fichier restent (``core.models.SoftDeleteModel``) : tous les
 jours ; au terme, ``apps.trash`` efface le fichier. Les autres fiches gardent
 leur règle (chantier : ``installations.pieces_retirees``).
 """
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
-from authentication.permissions import IsAdminRole
+from authentication.permissions import IsAnyRole
 from core import montants_ecrits
 from core.conflit_etat import ConflitEtat
 from core.models import DeletionRecord
@@ -23,6 +25,27 @@ from .serializers import AttachmentSerializer
 
 #: Fiches dont une pièce retirée passe par la corbeille.
 FICHES = {('crm', 'lead'), ('crm', 'client')}
+#: Fiches dont une pièce retirée peut revenir (chantier :
+#: ``installations.pieces_retirees``). Ailleurs le retrait efface le fichier.
+REVERSIBLES = FICHES | {('installations', 'installation')}
+
+
+def peut_retirer(piece, user):
+    """DT-29 — un administrateur retire toute pièce ; chacun retire celle qu'il
+    a ajoutée, là où le retrait peut être annulé."""
+    if getattr(user, 'is_admin_role', False):
+        return True
+    if not piece.content_type_id or piece.uploaded_by_id is None or piece.uploaded_by_id != getattr(user, 'pk', None):
+        return False
+    cible = ContentType.objects.get_for_id(piece.content_type_id)
+    return (cible.app_label, cible.model) in REVERSIBLES
+
+
+def exiger_retrait(piece, user):
+    """403 expliqué si ``user`` ne peut ni retirer ni remettre ``piece``."""
+    if not peut_retirer(piece, user):
+        raise PermissionDenied('Seule la personne qui a ajouté cette pièce, ou un '
+                               'administrateur, peut la retirer.')
 
 
 def _nom_lisible(piece):
@@ -66,10 +89,11 @@ class RestaurationPieceMixin:
 
     @extend_schema(request=None, responses=AttachmentSerializer)
     @action(detail=True, methods=['post'], url_path='restaurer',
-            permission_classes=[IsAdminRole])
+            permission_classes=[IsAnyRole])
     def restaurer(self, request, pk=None):
         """Remet sur sa fiche une pièce retirée (même droit que la retirer)."""
         piece = get_object_or_404(Attachment.all_objects.filter(
             company_id=request.user.company_id, company__isnull=False), pk=pk)
+        exiger_retrait(piece, request.user)
         return Response(AttachmentSerializer(
             remettre(piece), context={'request': request}).data)

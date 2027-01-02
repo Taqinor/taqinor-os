@@ -17,6 +17,8 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import useBrouillonGarde from './useBrouillonGarde'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 // Icône (chemins bruts) partagée par les trois cartes de référentiel.
 const REF_ICON = <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>
@@ -26,6 +28,7 @@ const asList = (data) => (Array.isArray(data) ? data : (data?.results ?? []))
 
 // ── Taux de TVA ────────────────────────────────────────────────────────────
 function TauxTvaList() {
+  const { reglages } = useDroitsReglages()
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
@@ -77,27 +80,32 @@ function TauxTvaList() {
             <div className="text-sm text-muted-foreground">{row.code} — {row.taux} %</div>
           </div>
           <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
-            aria-label="Actif" />
-          <IconButton title="Supprimer" onClick={() => remove(row)}>
-            <Trash2 size={16} />
-          </IconButton>
+            disabled={!reglages} aria-label="Actif" />
+          {reglages && (
+            <IconButton title="Supprimer" onClick={() => remove(row)}>
+              <Trash2 size={16} />
+            </IconButton>
+          )}
         </div>
       ))}
-      <div className="flex items-end gap-2 pt-2">
-        <Input placeholder="Code" value={draft.code}
-          onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
-        <Input placeholder="Libellé" value={draft.libelle}
-          onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-        <Input placeholder="Taux %" value={draft.taux}
-          onChange={e => setDraft(d => ({ ...d, taux: e.target.value }))} />
-        <Button onClick={create}><Plus size={16} /> Ajouter</Button>
-      </div>
+      {reglages && (
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
+          <Input placeholder="Code" value={draft.code}
+            onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
+          <Input placeholder="Libellé" value={draft.libelle}
+            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          <Input placeholder="Taux %" value={draft.taux}
+            onChange={e => setDraft(d => ({ ...d, taux: e.target.value }))} />
+          <Button onClick={create}><Plus size={16} /> Ajouter</Button>
+        </div>
+      )}
     </div>
   )
 }
 
 // ── Conditions de paiement ───────────────────────────────────────────────────
 function ConditionsList() {
+  const { reglages } = useDroitsReglages()
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
@@ -151,29 +159,34 @@ function ConditionsList() {
             </div>
           </div>
           <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
-            aria-label="Actif" />
-          <IconButton title="Supprimer" onClick={() => remove(row)}>
-            <Trash2 size={16} />
-          </IconButton>
+            disabled={!reglages} aria-label="Actif" />
+          {reglages && (
+            <IconButton title="Supprimer" onClick={() => remove(row)}>
+              <Trash2 size={16} />
+            </IconButton>
+          )}
         </div>
       ))}
-      <div className="flex items-end gap-2 pt-2">
-        <Input placeholder="Libellé" value={draft.libelle}
-          onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-        <Input placeholder="Délai (j)" value={draft.delai_jours}
-          onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
-        {accesEscompte === 'visible' && (
-          <Input placeholder="Escompte %" value={draft.escompte_pct}
-            onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
-        )}
-        <Button onClick={create}><Plus size={16} /> Ajouter</Button>
-      </div>
+      {reglages && (
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
+          <Input placeholder="Libellé" value={draft.libelle}
+            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          <Input placeholder="Délai (j)" value={draft.delai_jours}
+            onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
+          {accesEscompte === 'visible' && (
+            <Input placeholder="Escompte %" value={draft.escompte_pct}
+              onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
+          )}
+          <Button onClick={create}><Plus size={16} /> Ajouter</Button>
+        </div>
+      )}
     </div>
   )
 }
 
 // ── Unités de mesure ─────────────────────────────────────────────────────────
 function UnitesList() {
+  const { reglages } = useDroitsReglages()
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
@@ -220,26 +233,52 @@ function UnitesList() {
             <div className="text-sm text-muted-foreground">{row.code}</div>
           </div>
           <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
-            aria-label="Actif" />
-          <IconButton title="Supprimer" onClick={() => remove(row)}>
-            <Trash2 size={16} />
-          </IconButton>
+            disabled={!reglages} aria-label="Actif" />
+          {reglages && (
+            <IconButton title="Supprimer" onClick={() => remove(row)}>
+              <Trash2 size={16} />
+            </IconButton>
+          )}
         </div>
       ))}
-      <div className="flex items-end gap-2 pt-2">
-        <Input placeholder="Code" value={draft.code}
-          onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
-        <Input placeholder="Libellé" value={draft.libelle}
-          onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
-        <Button onClick={create}><Plus size={16} /> Ajouter</Button>
-      </div>
+      {reglages && (
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
+          <Input placeholder="Code" value={draft.code}
+            onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
+          <Input placeholder="Libellé" value={draft.libelle}
+            onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
+          <Button onClick={create}><Plus size={16} /> Ajouter</Button>
+        </div>
+      )}
     </div>
   )
 }
 
-export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
+// TP-27 — les heures d'appel se lisent ici, à côté des cadences ; elles se
+// règlent dans « Leads » (un seul endroit).
+const heure = (v) => (v ? String(v).slice(0, 5) : 'non renseigné')
+
+function HeuresAppel({ profil, onRegler }) {
+  return (
+    <div role="group" aria-label="Heures d’appel"
+         className="rounded-lg border border-border px-3 py-2 text-sm">
+      <p className="font-semibold">Heures d’appel</p>
+      <p>Appels : {heure(profil.appel_heure_debut)} à {heure(profil.appel_heure_fin)}</p>
+      <p>Messages à partir de {heure(profil.message_heure_debut)}</p>
+      <p>Pause du vendredi : {heure(profil.vendredi_pause_debut)} à {heure(profil.vendredi_pause_fin)}</p>
+      <Button type="button" variant="link" size="sm" className="h-auto p-0"
+              onClick={onRegler}>
+        Régler les heures d’appel
+      </Button>
+    </div>
+  )
+}
+
+export default function ReferentielsSection({ onOuvrirTvaDefaut, profil, onOuvrirHeuresAppel }) {
+  const { reglages } = useDroitsReglages()
   return (
     <div className="space-y-6">
+      {!reglages && <PhraseLectureSeule />}
       <Card>
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Taux de TVA" />
@@ -270,7 +309,7 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
       </Card>
       {/* MRY28 — éditeur des trois cadences de relance (contact / après devis /
           réveil). Les fenêtres d'appel de la société vivent dans l'onglet
-          « Leads » (LeadsSection), à côté du SLA de premier contact. */}
+          « Leads » (LeadsSection) ; TP-27 les montre ici en lecture. */}
       <Card>
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Cadences de relance" />
@@ -279,7 +318,8 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
             (délai, canal, gabarit de message). Les lignes sont posées à
             l'activation — cet écran modifie, n'ajoute ni ne supprime rien.
           </p>
-          <CadenceRelanceEditor />
+          {profil && <HeuresAppel profil={profil} onRegler={onOuvrirHeuresAppel} />}
+          <CadenceRelanceEditor lectureSeule={!reglages} />
         </CardContent>
       </Card>
     </div>

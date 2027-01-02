@@ -60,7 +60,7 @@ function lancer() {
   enVol = lireBadge()
     .then(async (badge) => {
       const direct = badge.data?.a_trier
-      const journee = Number.isInteger(direct) ? null : await lireAujourdhui()
+      const journee = Number.isInteger(direct) ? null : await lireAujourdhui(undefined, { suppressErrorToast: true })
       return [badge, journee, direct]
     })
     .then(([badge, journee, direct]) => {

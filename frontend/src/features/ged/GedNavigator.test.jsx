@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // U14 — la GED n'est plus en lecture seule : on couvre les NOUVEAUX chemins
@@ -122,11 +122,12 @@ const paginer = (items, taille = 50) => (params = {}) => {
 }
 // ADRG23 — les gestes d'écriture suivent `ged_gerer` : store du Commercial
 // (porteur du code) par défaut, store du Viewer (lecture seule) à la demande.
-const AUTH_COMMERCIAL = { role: 'responsable', role_nom: 'Commercial', permissions: ['ged_voir', 'ged_gerer'] }
+const AUTH_RESPONSABLE = { role: 'responsable', role_nom: 'Commercial responsable', permissions: ['ged_voir', 'ged_gerer'] }
+const AUTH_TECHNICIEN = { role: 'normal', role_nom: 'Technicien', permissions: ['ged_voir', 'ged_gerer'] }
 const AUTH_VIEWER = { role: 'normal', role_nom: 'Viewer', permissions: ['ged_voir'] }
 // ADRG89 — « Caviarder… » suit `ged_gouvernance` (Directeur).
 const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ged_voir', 'ged_gerer', 'ged_gouvernance'] }
-const renderGed = (auth = AUTH_COMMERCIAL, adresse = '/ged') =>
+const renderGed = (auth = AUTH_RESPONSABLE, adresse = '/ged') =>
   render(
     <Provider store={configureStore({ reducer: { auth: (state = auth) => state } })}>
       <ThemeProvider>
@@ -236,6 +237,25 @@ describe('GedNavigator — écriture (U14)', () => {
     await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalled())
     expect(gedApi.uploadDocument.mock.calls[0][0]).toMatchObject({ folder: 5 })
     expect(gedApi.uploadDocument.mock.calls[0][0].file).toBeInstanceOf(File)
+  })
+
+  it('DT-31 — cinq fichiers dont un refusé : quatre arrivent, le cinquième dit pourquoi', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    gedApi.uploadDocument.mockImplementation(({ file }) => (file.name === 'c.pdf'
+      ? Promise.reject({ response: { status: 400, data: { detail: 'Contenu non reconnu.' } } })
+      : Promise.resolve(ok({ id: 3 }))))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: /Téléverser un document/i }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.upload(dialog.querySelector('input[type="file"]'),
+      ['a', 'b', 'c', 'd', 'e'].map((n) => new File(['%PDF-1.4'], `${n}.pdf`, { type: 'application/pdf' })))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Téléverser' }))
+    expect(await within(dialog).findByText('Envoi terminé : 4 sur 5')).toBeInTheDocument()
+    expect(within(dialog).getByText('Contenu non reconnu.')).toBeInTheDocument()
+    expect(gedApi.uploadDocument).toHaveBeenCalledTimes(5)
   })
 
   it('GED14 — clic sur un document ouvre l’aperçu inline', async () => {
@@ -719,6 +739,115 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Bennani Amal' }))
     expect(screen.queryByText('Bennani (panneau)')).toBeNull()
     expect(gedApi.createLien).toHaveBeenCalledWith({ document: 8, model: 'crm.client', id: 31 })
+  })
+
+  it('DT-40 — un Technicien dépose et lie, mais n’envoie aucun lien', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'plan.pdf', updated_at: '2026-06-01T10:00:00Z' }]))
+    renderGed(AUTH_TECHNICIEN)
+    await userEvent.click(await screen.findByText('Docs'))
+    expect(await screen.findByRole('button', { name: 'Aperçu de plan.pdf' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Téléverser' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Partager/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lien de dépôt' })).toBeNull()
+  })
+
+  const dossierDe = async (docs, versions = [{ id: 20, version: 1, mime: 'application/pdf' }]) => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([
+      { id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }, { id: 6, nom: 'Photos', cabinet: 1, parent: 5, path: '/5/6/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok(docs))
+    gedApi.getVersions.mockResolvedValue(ok(versions))
+    const vue = renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await screen.findByRole('button', { name: docs[0].nom })
+    return vue
+  }
+  const DOCS = Array.from({ length: 10 }, (_, i) => ({
+    id: 30 + i, nom: `piece-${i + 1}.pdf`, folder: 5, derniere_mime: 'application/pdf', updated_at: '2026-06-01T10:00:00Z' }))
+
+  it('DT-44 — une ligne dit le type, le client, la version, l’auteur et la date', async () => {
+    await dossierDe([{ ...DOCS[0], nom: 'FAC-7.pdf', client_nom: 'Bennani', derniere_version: 2, created_by_nom: 'Salma' }])
+    expect(screen.getByText('PDF · Bennani · v2 · Salma, 01/06/2026')).toBeInTheDocument()
+  })
+
+  it('DT-46 — une photo montre sa vignette, un PDF et une vignette absente gardent une icône', async () => {
+    const { container } = await dossierDe([DOCS[0], { ...DOCS[1], nom: 'toit.jpg', derniere_mime: 'image/jpeg' }])
+    const vignettes = () => [...container.querySelectorAll('td img')]
+    expect(vignettes().map((i) => i.getAttribute('src'))).toEqual(['/api/django/ged/vignettes/document/31/'])
+    fireEvent.error(vignettes()[0])
+    expect(vignettes()).toEqual([])
+  })
+
+  it('DT-45 — dix documents aux flèches sans refermer, Échap rend la main à la liste', async () => {
+    await dossierDe(DOCS)
+    const premier = screen.getByRole('button', { name: 'piece-1.pdf' })
+    await userEvent.click(premier)
+    const apercu = await screen.findByRole('dialog', { name: 'Aperçu de piece-1.pdf' })
+    expect(screen.getByRole('tree', { name: 'Dossiers' })).toBeInTheDocument()
+    expect(within(apercu).getByText('1 sur 10')).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowLeft}')
+    for (let n = 2; n <= 10; n += 1) {
+      await userEvent.keyboard('{ArrowRight}')
+      expect(screen.getByRole('dialog', { name: `Aperçu de piece-${n}.pdf` })).toBe(apercu)
+    }
+    await userEvent.keyboard('{ArrowRight}')
+    expect(within(apercu).getByText('10 sur 10')).toBeInTheDocument()
+    await waitFor(() => expect(gedApi.getVersions).toHaveBeenLastCalledWith(expect.objectContaining({ document: 39 })))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(premier).toHaveFocus()
+  })
+
+  it('DT-45 — Échap ferme la fenêtre des versions avant l’aperçu', async () => {
+    await dossierDe(DOCS, [{ id: 20, version: 1, mime: 'application/pdf' }, { id: 21, version: 2, mime: 'application/pdf' }])
+    await userEvent.click(screen.getByRole('button', { name: 'piece-1.pdf' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Versions…' }))
+    await screen.findByRole('dialog', { name: 'Versions du document' })
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Versions du document' })).toBeNull())
+    expect(screen.getByRole('dialog', { name: 'Aperçu de piece-1.pdf' })).toBeInTheDocument()
+  })
+
+  it('DT-48 — sans souris : déplacer, annuler, puis supprimer sans perdre le curseur', async () => {
+    gedApi.operationsLot.mockResolvedValue({ data: { resultats: [30], erreurs: [] } })
+    gedApi.mettreEnCorbeille.mockResolvedValue({ data: {} })
+    await dossierDe(DOCS.slice(0, 2))
+    screen.getByRole('button', { name: "Plus d'actions pour piece-1.pdf" }).focus()
+    await userEvent.keyboard('{Enter}')
+    ;(await screen.findByRole('menuitem', { name: 'Déplacer vers…' })).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('button', { name: 'Docs (dossier actuel)' })).toBeDisabled()
+    screen.getByRole('button', { name: 'Photos' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(gedApi.operationsLot).toHaveBeenCalledWith({ documents: [30], operation: 'deplacer', params: { folder: 6 } }))
+    const annonce = toast.success.mock.lastCall
+    expect(annonce[0]).toBe('« piece-1.pdf » est maintenant dans « Photos ».')
+    await annonce[1].action.onClick()
+    expect(gedApi.operationsLot).toHaveBeenLastCalledWith({ documents: [30], operation: 'deplacer', params: { folder: 5 } })
+
+    // Ouverture, déplacement, annulation : trois lectures du dossier, avant la quatrième.
+    await waitFor(() => expect(gedApi.getDocuments).toHaveBeenCalledTimes(3))
+    await gedApi.getDocuments.mock.results[2].value
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    gedApi.getDocuments.mockResolvedValue(ok([DOCS[1]]))
+    screen.getByRole('button', { name: "Plus d'actions pour piece-1.pdf" }).focus()
+    await userEvent.keyboard('{Enter}')
+    ;(await screen.findByRole('menuitem', { name: 'Mettre à la corbeille' })).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'piece-1.pdf' })).toBeNull())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'piece-2.pdf' })).toHaveFocus())
+  })
+
+  it('DT-48 — un déplacement refusé dit pourquoi, le document reste', async () => {
+    gedApi.operationsLot.mockResolvedValue({ data: { resultats: [], erreurs: [{ document: 30, erreur: 'Pièce comptable protégée.' }] } })
+    await dossierDe(DOCS.slice(0, 1))
+    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions pour piece-1.pdf" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Déplacer vers…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pièce comptable protégée.'))
+    expect(screen.getByRole('heading', { name: 'Déplacer vers…' })).toBeInTheDocument()
   })
 
   it('XGED14 — sélection + mise en corbeille par lot', async () => {

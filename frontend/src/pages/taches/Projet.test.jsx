@@ -9,6 +9,8 @@ import { reinitialiserGestes } from '../../features/taches/lib/gestes'
 import { ecrireProjetsCache } from '../../features/taches/horsligne/cacheProjets'
 import { ZoneAnnonces } from '../../features/taches/coquille/CoquilleTaches'
 import { poserRectangles } from '../../features/taches/projets/rectanglesDeTest'
+import { memoryStore } from '../../lib/offlineOutbox'
+import { creerFile, remplacerFile } from '../../features/taches/horsligne/captureQueue'
 
 vi.mock('../../api/tachesApi', async (original) => ({
   ...(await original()),
@@ -70,7 +72,7 @@ describe('TCH89 — Un projet : en-tête', () => {
     expect(screen.getByRole('button', { name: 'Priorité haute, changer' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '12 sur 20' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ventes')
-    expect(api.lireVueProjet).toHaveBeenCalledWith('3', { vue: 'liste' })
+    expect(api.lireVueProjet).toHaveBeenCalledWith('3', { vue: 'liste' }, { suppressErrorToast: true })
   })
 
   describe('R4-43 — le même en-tête dans les trois vues (deux lignes)', () => {
@@ -171,7 +173,7 @@ describe('TCH89 — Un projet : étapes', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const etape = await screen.findByRole('region', { name: 'Études' })
     await user.click(within(etape).getByRole('checkbox', { name: /Marquer « Devis Settat »/ }))
-    expect(api.terminerTache).toHaveBeenCalledWith(20)
+    expect(api.terminerTache).toHaveBeenCalledWith(20, {})
     expect(await screen.findByText('13 sur 20')).toBeInTheDocument()
     expect(api.lireVueProjet).toHaveBeenCalledTimes(1)
 
@@ -1054,5 +1056,33 @@ describe('R2-067 — Projets au bureau (≥ 1024 px) : la liste à gauche, le pr
     await screen.findByText('12 sur 20')
     expect(screen.queryByRole('complementary', { name: 'Liste des projets' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Projets' })).toBeInTheDocument()
+  })
+})
+
+describe('TT-58 — cocher quand le réseau manque, depuis un projet', () => {
+  let file
+  beforeEach(() => {
+    file = creerFile({ store: memoryStore() })
+    remplacerFile(file)
+  })
+  afterEach(() => { remplacerFile(null) })
+
+  it('la coche part dans la file et reste cochée, un seul message', async () => {
+    api.terminerTache.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+    const connecte = { getState: () => ({ auth: { user: { id: 42, company_id: 7 } } }), subscribe: () => () => {}, dispatch: () => {} }
+    render(
+      <ReactReduxContext.Provider value={{ store: connecte }}>
+        <MemoryRouter initialEntries={['/taches/projets/3']}>
+          <Routes><Route path="/taches/projets/:id" element={<Projet />} /></Routes>
+        </MemoryRouter>
+      </ReactReduxContext.Provider>,
+    )
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const etape = await screen.findByRole('region', { name: 'Études' })
+    await user.click(within(etape).getByRole('checkbox', { name: /Marquer « Devis Settat »/ }))
+    await waitFor(async () => expect(await file.pending()).toHaveLength(1))
+    expect((await file.pending())[0]).toMatchObject({ op_type: 'cocher', target: 20 })
+    expect(await screen.findByText('Partira dès le retour du réseau')).toBeInTheDocument()
+    expect(within(etape).getByRole('checkbox', { name: /Marquer « Devis Settat »/ })).toHaveAttribute('aria-checked', 'true')
   })
 })

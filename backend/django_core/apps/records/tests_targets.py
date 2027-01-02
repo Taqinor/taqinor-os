@@ -393,6 +393,31 @@ class CorbeilleDesPiecesTests(TestCase):
             content_type=ContentType.objects.get_for_model(type(cible)),
             filename=nom, size=1, mime='application/pdf', uploaded_by=self.user)
 
+    def test_dt29_chacun_retire_et_remet_sa_piece_jamais_celle_d_un_autre(self):
+        """DT-29 — chantier et lead : qui a ajouté une pièce la retire et la
+        remet ; un collègue est refusé, et la liste le dit d'avance."""
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+        from apps.records.models import Attachment
+        base = '/api/django/records/attachments/'
+        chantier = Installation.objects.create(
+            company=self.company, reference='CHT-DT29',
+            client=Client.objects.create(company=self.company, nom='Fassi'))
+        technicien = self._compte(self.company, 'dt29-tech', 'normal')
+        for cible, cle in ((chantier, 'installations.installation'), (self.lead, 'crm.lead')):
+            autre, sienne = self._piece_de(cible, 'autre.pdf'), self._piece_de(cible, 'sienne.pdf')
+            Attachment.objects.filter(pk=sienne.pk).update(uploaded_by=technicien)
+            api = self._api(technicien)
+            lignes = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
+            self.assertEqual({p['id']: p['peut_retirer'] for p in lignes}, {autre.pk: False, sienne.pk: True})
+            self.assertEqual(api.delete(f'{base}{autre.pk}/').status_code, 403)
+            self.assertEqual(api.delete(f'{base}{sienne.pk}/').status_code, 204)
+            restantes = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
+            self.assertEqual([p['id'] for p in restantes], [autre.pk])
+        self.assertEqual(api.post(f'{base}{sienne.pk}/restaurer/').status_code, 200)
+        self._api(self.admin).delete(f'{base}{autre.pk}/')
+        self.assertEqual(api.post(f'{base}{autre.pk}/restaurer/').status_code, 403)
+
     def test_dt08_retiree_puis_restauree_sur_sa_fiche(self):
         """DT-08 — lead et client : la pièce part à la corbeille, son fichier
         reste, et « restaurer » la rend à sa fiche."""
@@ -401,6 +426,7 @@ class CorbeilleDesPiecesTests(TestCase):
         client = Client.objects.create(company=self.company, nom='Fassi')
         base = '/api/django/records/attachments/'
         api = self._api(self.admin)
+        collegue = self._compte(self.company, 'dt08-autre', 'responsable')
         for modele, cible in (('crm.lead', self.lead), ('crm.client', client)):
             piece = self._piece_de(cible)
 
@@ -422,7 +448,7 @@ class CorbeilleDesPiecesTests(TestCase):
                     object_id=piece.pk, content_type__model='attachment')
                 self.assertIn('CIN Fassi.pdf', entree.libelle_snapshot)
                 url = f'{base}{piece.pk}/restaurer/'
-                self.assertEqual(self._api(self.user).post(url).status_code, 403)
+                self.assertEqual(self._api(collegue).post(url).status_code, 403)
                 self.assertEqual(api.post(url).status_code, 200)
                 self.assertEqual(lues(), [piece.pk])
                 entree.refresh_from_db()

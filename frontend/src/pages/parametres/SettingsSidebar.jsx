@@ -14,9 +14,10 @@
 // le focus au bouton. À partir de `md`, le choix remonte la page (TP-21).
 import { useId, useRef, useState } from 'react'
 import { Menu } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { cn } from '../../lib/cn'
 
-export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonter, searchSlot, pied }) {
+export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonter, searchSlot }) {
   const [ouvert, setOuvert] = useState(false)
   const boutonRef = useRef(null)
   const panneauId = useId()
@@ -32,25 +33,32 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonte
   const liste = (
     <div className="flex flex-col gap-4">
       {groups.map(group => (
-        <div key={group.key}>
+        <div key={group.key} data-famille={group.key}>
           <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             {group.label}
           </h3>
           <ul className="flex flex-col gap-0.5">
             {group.tabs.map(t => {
               const active = t.key === activeTab
+              const classes = cn(
+                'flex w-full items-center rounded-md px-3 py-1.5 max-md:min-h-11 text-left text-sm transition-colors',
+                active
+                  ? 'bg-accent font-medium text-foreground'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+              )
+              // TP-25 — `to` : une page à route propre, ouverte par son adresse.
+              if (t.to) {
+                return (
+                  <li key={t.key}><Link to={t.to} className={classes}>{t.label}</Link></li>
+                )
+              }
               return (
                 <li key={t.key}>
                   <button
                     type="button"
                     onClick={() => onSelect(t.key)}
                     aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'flex w-full items-center rounded-md px-3 py-1.5 max-md:min-h-11 text-left text-sm transition-colors',
-                      active
-                        ? 'bg-accent font-medium text-foreground'
-                        : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-                    )}
+                    className={classes}
                   >
                     {t.label}
                   </button>
@@ -83,7 +91,7 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonte
         id={panneauId}
         className={cn('max-md:mt-3', !ouvert && 'max-md:hidden')}
         onClick={e => {
-          if (!e.target.closest('li button, [data-resultat-reglage]')) return
+          if (!e.target.closest('li button, li a, [data-resultat-reglage]')) return
           // Panneau cliquable alors qu'il n'est pas « ouvert » : c'est le bureau.
           if (ouvert) refermer()
           else onRemonter?.()
@@ -91,7 +99,6 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, onRemonte
       >
         {searchSlot && <div className="mb-3">{searchSlot}</div>}
         {liste}
-        {pied}
       </div>
     </nav>
   )

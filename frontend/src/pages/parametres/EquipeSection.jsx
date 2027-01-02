@@ -814,7 +814,7 @@ export default function EquipeSection({ canManageSensitive = false }) {
       <CarteContenu contenu="pt-4 sm:pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionTitle label="Organisation" icon={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>}/>
-          <div className="flex shrink-0 gap-1" role="tablist" aria-label="Organisation">
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Organisation">
             <button type="button" role="tab" aria-selected={onglet === 'organigramme'} className={tabCls(onglet === 'organigramme')} onClick={() => setOnglet('organigramme')}>Organigramme</button>
             <button type="button" role="tab" aria-selected={onglet === 'fonctions'} className={tabCls(onglet === 'fonctions')} onClick={() => setOnglet('fonctions')}>Fonctions</button>
             <button type="button" role="tab" aria-selected={onglet === 'departements'} className={tabCls(onglet === 'departements')} onClick={() => setOnglet('departements')}>Départements</button>

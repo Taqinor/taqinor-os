@@ -127,7 +127,7 @@ function InventaireSessions() {
         <EmptyState icon={ClipboardCheck} title="Aucune session d'inventaire"
                     description="Les sessions de comptage physique apparaîtront ici." />
       ) : (
-        <TableauLignes enveloppe="overflow-x-auto rounded-lg border border-border" className="w-full min-w-[32rem] text-sm"
+        <TableauLignes enveloppe="pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[32rem] text-sm"
           tete={(
             <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -301,7 +301,7 @@ function KitExplosion() {
         revisions.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">Ce kit n&apos;a aucune révision enregistrée.</p>
         ) : (
-          <TableauLignes enveloppe="mt-2 overflow-x-auto rounded-lg border border-border" className="w-full min-w-[26rem] text-sm"
+          <TableauLignes enveloppe="mt-2 pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[26rem] text-sm"
             tete={(
               <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -344,7 +344,7 @@ function KitExplosion() {
         lignes.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">Ce kit n&apos;a aucun composant.</p>
         ) : (
-          <TableauLignes enveloppe="mt-3 overflow-x-auto rounded-lg border border-border" className="w-full min-w-[30rem] text-sm"
+          <TableauLignes enveloppe="mt-3 pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[30rem] text-sm"
             tete={(
               <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -577,7 +577,7 @@ function FichesTechniques() {
         <EmptyState icon={FileText} title="Aucune fiche technique"
                     description="Ajoutez-en une pour un produit ci-dessous." />
       ) : (
-        <TableauLignes enveloppe="overflow-x-auto rounded-lg border border-border" className="w-full min-w-[36rem] text-sm"
+        <TableauLignes enveloppe="pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[36rem] text-sm"
           tete={(
             <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -824,7 +824,7 @@ function RemplacementComposant() {
           </p>
         ) : (
           <div className="mt-3">
-            <TableauLignes enveloppe="overflow-x-auto rounded-lg border border-border" className="w-full min-w-[28rem] text-sm"
+            <TableauLignes enveloppe="pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[28rem] text-sm"
               tete={(
                 <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>

@@ -211,14 +211,14 @@ def reverifier_liens(company_id, jour, *, maintenant=None):
     taches = list(
         Tache.objects.filter(company_id=company_id, content_type__isnull=False, object_id__isnull=False)
         .exclude(lien_etat=LienEtat.EFFACE)
-        .select_related('content_type', 'proprietaire', 'proprietaire__company'))
+        .select_related('content_type', 'company', 'proprietaire', 'proprietaire__role'))
     verdicts, revues = {}, {}  # revues : verdict → ids
     for tache in taches:
         cle = (tache.proprietaire_id, tache.content_type_id, tache.object_id)
         if cle not in verdicts:
             verdicts[cle] = _verdict_isole(tache)
         if verdicts[cle] is None:
-            continue  # revue F2 #2 : ce lien reste tel quel, les autres comptes sont revérifiés
+            continue  # revue F2 #2, ATCH70 : ce lien reste tel quel, les autres comptes sont revérifiés
         revues.setdefault(verdicts[cle], []).append(tache.pk)
     # Écriture conditionnelle : un effacement 09-08 posé pendant le passage n'est jamais écrasé.
     return sum(Tache.objects.filter(pk__in=ids).exclude(lien_etat=LienEtat.EFFACE)
@@ -387,10 +387,15 @@ def refuser_suggestion(user, suggestion_id):
 
 
 def _verdict_isole(tache):
-    """`_verdict` d'une tâche, ou `None` s'il lève (journal sans donnée personnelle : ids et classe)."""
+    """`_verdict` d'une tâche, lu dans SA société et avec le rôle que le propriétaire y a ; `None` s'il n'y opère
+    plus, ou si le verdict lève (journal sans donnée personnelle : ids et classe)."""
+    from apps.taches.auth_jeton import _poser_societe
+
     cible = f'{tache.content_type.app_label}.{tache.content_type.model}'
     try:
         with transaction.atomic():
+            if not _poser_societe(tache.proprietaire, tache):
+                return None
             return _verdict(tache.proprietaire, cible, tache.object_id)
     except Exception as erreur:  # noqa: BLE001 — un lien illisible n'arrête pas la nuit des autres comptes
         logger.error('taches.nocturne : lien de la tâche %s (compte %s) non revérifié (%s)',

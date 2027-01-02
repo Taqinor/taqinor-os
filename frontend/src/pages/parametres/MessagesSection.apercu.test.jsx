@@ -52,3 +52,63 @@ describe('TP-42 MessagesSection en lecture seule', () => {
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
   })
 })
+
+// TP-58 — même vocabulaire que les e-mails : « Remettre le texte d'origine » et
+// la marque « Modifié ».
+describe('TP-58 — texte d’origine des messages WhatsApp', () => {
+  afterEach(cleanup)
+  const modele = (champs) => message('devis_unique', {
+    corps_fr: 'Bonjour {nom}', default_fr: 'Bonjour {nom}',
+    default_darija: 'Salam {nom}', ...champs,
+  })
+
+  it('le bouton dit « Remettre le texte d’origine »', () => {
+    afficher(<MessagesSection niveaux={[]} messages={[modele({})]} resetMessage={() => {}} />)
+    expect(screen.getByRole('button', { name: /Remettre le texte d'origine/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Réinitialiser/ })).toBeNull()
+  })
+
+  it.each([
+    ['textes d’origine', {}, 0],
+    ['darija d’origine recopiée', { corps_darija: 'Salam {nom}' }, 0],
+    ['français vidé : le texte d’origine part', { corps_fr: '' }, 0],
+    ['français changé', { corps_fr: 'Salut {nom}' }, 1],
+    ['darija changée', { corps_darija: 'Ahlan {nom}' }, 1],
+  ])('marque « Modifié » : %s', (_cas, champs, attendu) => {
+    afficher(<MessagesSection niveaux={[]} messages={[modele(champs)]} />)
+    expect(screen.queryAllByText('Modifié')).toHaveLength(attendu)
+  })
+})
+
+describe('Aperçu en arabe : numéros lisibles de gauche à droite', () => {
+  afterEach(cleanup)
+
+  it('pose la marque invisible devant le numéro et le RIB, comme à l’envoi', () => {
+    const [rendu] = apercus([message('devis_unique', {
+      corps_darija: 'اتصلوا بنا على +212 661 23 45 67 أو 011 780 123 {lien}',
+      placeholders: ['{lien}'],
+    })])
+    expect(rendu).toContain('\u200e+212 661 23 45 67')
+    expect(rendu).toContain('\u200e011 780 123')
+    expect(screen.getByText('Aperçu (exemple)').nextElementSibling).toHaveAttribute('dir', 'auto')
+  })
+
+  it('laisse un aperçu en français tel quel', () => {
+    const [rendu] = apercus([message('devis_unique', { corps_fr: 'Tél. +212 661 23 45 67' })])
+    expect(rendu).toBe('Tél. +212 661 23 45 67')
+  })
+})
+
+describe('TP-40 — portée des messages et des niveaux de relance', () => {
+  afterEach(cleanup)
+  const phrases = [/Un message déjà envoyé ne change pas/, /Les relances déjà faites gardent leur trace/]
+
+  it('une phrase par groupe ; aucune en lecture seule', () => {
+    const ecran = <MessagesSection niveaux={[]} messages={[message('relance', {})]} />
+    const { unmount } = afficher(ecran)
+    phrases.forEach((p) => expect(screen.getByText(p)).toBeInTheDocument())
+    unmount()
+    afficher(ecran, LECTEUR)
+    phrases.forEach((p) => expect(screen.queryByText(p)).toBeNull())
+  })
+})

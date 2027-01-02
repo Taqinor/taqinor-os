@@ -496,6 +496,17 @@ describe('TCH82 — feuille de saisie', () => {
       expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Partira dès le retour du réseau')
     })
 
+    it('TT-58 — écriture coupée : le pont reste muet, le seul message est celui de la mise en file', async () => {
+      const user = userEvent.setup()
+      monter()
+      await user.type(champ(), PHRASE)
+      await screen.findByText('Nouveau projet : SiteWeb', {}, { timeout: 3000 })
+      mocks.saisieRapide.mockRejectedValue(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+      await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+      await waitFor(async () => expect(await file.pending()).toHaveLength(1))
+      expect(mocks.saisieRapide.mock.calls.every(([, options]) => options?.suppressErrorToast === true)).toBe(true)
+    })
+
     it('R3-046 — sans réseau : l\'envoi annoncé `part` finit par `en_file` (la ligne « En attente d\'envoi » prend le relais)', async () => {
       const annonces = []
       const ecouter = (e) => annonces.push(e.detail)

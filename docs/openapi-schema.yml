@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5607, operations: 8497, components: 4393}
+counts: {paths: 5633, operations: 8521, components: 4408}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -483,8 +483,10 @@ operations:
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - get /api/django/auth/mes-appareils/ -> django_auth_mes_appareils_list
-- post /api/django/auth/mes-appareils/deconnecter/ -> django_auth_mes_appareils_deconnecter_create
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
+- post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
+- post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
+- post /api/django/auth/mot-de-passe-oublie/lien/ -> django_auth_mot_de_passe_oublie_lien_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
 - post /api/django/auth/sessions/{id}/revoke/ -> django_auth_sessions_revoke_create
@@ -2480,16 +2482,12 @@ operations:
 - get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
 - get /api/django/notifications/calendar/check/ -> django_notifications_calendar_check_retrieve
-- post /api/django/notifications/essai/ -> django_notifications_essai_create
-- post /api/django/notifications/etat-canaux/ -> django_notifications_etat_canaux_create
 - get /api/django/notifications/holidays/ -> django_notifications_holidays_list
 - post /api/django/notifications/holidays/ -> django_notifications_holidays_create
 - delete /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_destroy
 - get /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_retrieve
 - patch /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_partial_update
 - put /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_update
-- get /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_retrieve
-- put /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_update
 - get /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_list
 - post /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_create
 - get /api/django/notifications/messages-accueil/a-lire/ -> django_notifications_messages_accueil_a_lire_retrieve
@@ -2509,7 +2507,6 @@ operations:
 - post /api/django/notifications/notifications/{id}/terminer/ -> django_notifications_notifications_terminer_create
 - post /api/django/notifications/notifications/{id}/unread/ -> django_notifications_notifications_unread_create
 - get /api/django/notifications/preferences/ -> django_notifications_preferences_list
-- post /api/django/notifications/preferences/lot/ -> django_notifications_preferences_lot_create
 - patch /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_partial_update
 - put /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_update
 - post /api/django/notifications/push/subscribe/ -> django_notifications_push_subscribe_create
@@ -2600,12 +2597,15 @@ operations:
 - put /api/django/parametres/document-templates/update/ -> django_parametres_document_templates_update_update
 - get /api/django/parametres/email-templates/ -> django_parametres_email_templates_list
 - post /api/django/parametres/email-templates/ -> django_parametres_email_templates_create
+- post /api/django/parametres/email-templates/apercu/ -> django_parametres_email_templates_apercu_create
 - put /api/django/parametres/email-templates/bulk/ -> django_parametres_email_templates_bulk_update
 - get /api/django/parametres/email-templates/effective/ -> django_parametres_email_templates_effective_retrieve
+- post /api/django/parametres/email-templates/essai/ -> django_parametres_email_templates_essai_create
 - delete /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_destroy
 - get /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_retrieve
 - patch /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_partial_update
 - put /api/django/parametres/email-templates/{id}/ -> django_parametres_email_templates_update
+- get /api/django/parametres/envois-clients/ -> django_parametres_envois_clients_retrieve
 - get /api/django/parametres/fetes-mobiles/ -> django_parametres_fetes_mobiles_retrieve
 - post /api/django/parametres/fetes-mobiles/enregistrer/ -> django_parametres_fetes_mobiles_enregistrer_create
 - get /api/django/parametres/gabarits-document/ -> django_parametres_gabarits_document_list
@@ -4779,8 +4779,10 @@ operations:
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - get /api/v1/auth/mes-appareils/ -> v1_auth_mes_appareils_list
-- post /api/v1/auth/mes-appareils/deconnecter/ -> v1_auth_mes_appareils_deconnecter_create
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
+- post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
+- post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
+- post /api/v1/auth/mot-de-passe-oublie/lien/ -> v1_auth_mot_de_passe_oublie_lien_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
 - post /api/v1/auth/sessions/{id}/revoke/ -> v1_auth_sessions_revoke_create
@@ -6776,16 +6778,12 @@ operations:
 - get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
 - get /api/v1/notifications/calendar/check/ -> v1_notifications_calendar_check_retrieve
-- post /api/v1/notifications/essai/ -> v1_notifications_essai_create
-- post /api/v1/notifications/etat-canaux/ -> v1_notifications_etat_canaux_create
 - get /api/v1/notifications/holidays/ -> v1_notifications_holidays_list
 - post /api/v1/notifications/holidays/ -> v1_notifications_holidays_create
 - delete /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_destroy
 - get /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_retrieve
 - patch /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_partial_update
 - put /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_update
-- get /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_retrieve
-- put /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_update
 - get /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_list
 - post /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_create
 - get /api/v1/notifications/messages-accueil/a-lire/ -> v1_notifications_messages_accueil_a_lire_retrieve
@@ -6805,7 +6803,6 @@ operations:
 - post /api/v1/notifications/notifications/{id}/terminer/ -> v1_notifications_notifications_terminer_create
 - post /api/v1/notifications/notifications/{id}/unread/ -> v1_notifications_notifications_unread_create
 - get /api/v1/notifications/preferences/ -> v1_notifications_preferences_list
-- post /api/v1/notifications/preferences/lot/ -> v1_notifications_preferences_lot_create
 - patch /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_partial_update
 - put /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_update
 - post /api/v1/notifications/push/subscribe/ -> v1_notifications_push_subscribe_create
@@ -6896,12 +6893,15 @@ operations:
 - put /api/v1/parametres/document-templates/update/ -> v1_parametres_document_templates_update_update
 - get /api/v1/parametres/email-templates/ -> v1_parametres_email_templates_list
 - post /api/v1/parametres/email-templates/ -> v1_parametres_email_templates_create
+- post /api/v1/parametres/email-templates/apercu/ -> v1_parametres_email_templates_apercu_create
 - put /api/v1/parametres/email-templates/bulk/ -> v1_parametres_email_templates_bulk_update
 - get /api/v1/parametres/email-templates/effective/ -> v1_parametres_email_templates_effective_retrieve
+- post /api/v1/parametres/email-templates/essai/ -> v1_parametres_email_templates_essai_create
 - delete /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_destroy
 - get /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_retrieve
 - patch /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_partial_update
 - put /api/v1/parametres/email-templates/{id}/ -> v1_parametres_email_templates_update
+- get /api/v1/parametres/envois-clients/ -> v1_parametres_envois_clients_retrieve
 - get /api/v1/parametres/fetes-mobiles/ -> v1_parametres_fetes_mobiles_retrieve
 - post /api/v1/parametres/fetes-mobiles/enregistrer/ -> v1_parametres_fetes_mobiles_enregistrer_create
 - get /api/v1/parametres/gabarits-document/ -> v1_parametres_gabarits_document_list
@@ -9020,7 +9020,7 @@ query_params:
   get /api/django/notifications/calendar/check/: date
   get /api/django/notifications/holidays/: ordering page page_size search year
   get /api/django/notifications/messages-accueil/: ordering page page_size search
-  get /api/django/notifications/notifications/: avant page page_size search unread vue
+  get /api/django/notifications/notifications/: ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
@@ -9900,7 +9900,7 @@ query_params:
   get /api/v1/notifications/calendar/check/: date
   get /api/v1/notifications/holidays/: ordering page page_size search year
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
-  get /api/v1/notifications/notifications/: avant page page_size search unread vue
+  get /api/v1/notifications/notifications/: ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
@@ -10507,6 +10507,9 @@ components:
 - AnnulerOrdreAssemblageRequeteRequest
 - AnomalyEvent
 - AnomalyEventKindEnum
+- ApercuEmail
+- ApercuEmailRequestLangueEnum
+- ApercuEmailRequestRequest
 - ApiKey
 - ApiKeyCreateRequest
 - ApiKeyCree
@@ -10516,7 +10519,6 @@ components:
 - AppareilEquipe
 - AppareilEquipeCeNavigateurRequestRequest
 - AppareilEquipeRequest
-- AppareilsDeconnectes
 - AppelCommande
 - AppelCommandeRequest
 - AppliesToEnum
@@ -10968,7 +10970,9 @@ components:
 - ChecklistTemplate
 - ChecklistTemplateRequest
 - ChoisirKitRequeteRequest
-- ChoixEnum
+- ChoisirMotDePasseReponse
+- ChoisirMotDePasseRequeteRequest
+- Choix521Enum
 - ChoixPhotosRequeteRequest
 - CibleTypeEnum
 - CiviliteEnum
@@ -11273,7 +11277,6 @@ components:
 - DeclarerConsommationCorpsRequest
 - DeclarerRebutRequeteRequest
 - DeclencheurEnum
-- DeconnecterRequest
 - Defi
 - DefiRequest
 - DegradedModeEntree
@@ -11297,6 +11300,8 @@ components:
 - DemandeInscription
 - DemandeInscriptionStatutEnum
 - DemandeLienPublique
+- DemandeLienReponse
+- DemandeLienRequeteRequest
 - DemandeSignatureDocument
 - DemandeSignatureDocumentRoutageEnum
 - DemandeSignatureDocumentStatutEnum
@@ -11567,10 +11572,13 @@ components:
 - EntiteRequest
 - EntityTypeEnum
 - EnvironnementEnum
+- EnvoiClient
+- EnvoiClientEtatEnum
 - EnvoiRapport
 - EnvoiRapportStatutEnum
 - EnvoiResume
 - EnvoiWhatsapp
+- EnvoisClients
 - EnvoyerEmailCorpsRequest
 - EquipChauffeEauCreneauEnum
 - EquipVeCreneauEnum
@@ -11596,10 +11604,7 @@ components:
 - ErreurRelanceWhatsappAssistant
 - ErreurReponseDatePose
 - ErreurTailleAssistant
-- EssaiCanalEnum
-- EssaiRequest
-- EssaiResultat
-- EssaiResultatEtatEnum
+- EssaiEmail
 - EtapeApprobationAchat
 - EtapeAssemblage
 - EtapeAssemblageRequest
@@ -11608,8 +11613,9 @@ components:
 - EtapePlanActivite
 - EtapePlanActiviteRequest
 - EtatActePublic
-- EtatCanaux
 - EtatConstateEnum
+- EtatDuLienReponse
+- EtatDuLienReponseEtatEnum
 - EtatEssaiRecetteEnum
 - EtatEtapeDemarrageEnum
 - EtatStockEnum
@@ -12060,6 +12066,7 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
 - LigneAvoir
@@ -12170,9 +12177,6 @@ components:
 - MesDocumentsPortailLigneRequest
 - MesFacturesPortailLigne
 - MesFacturesPortailListe
-- MesHeures
-- MesHeuresRefusees
-- MesHeuresRequest
 - MesLivraisonsPortail
 - MesLivraisonsPortailArticle
 - MesLivraisonsPortailLigne
@@ -13644,6 +13648,7 @@ components:
 - ReserveStatutEnum
 - ReserverSerieRequeteRequest
 - ResetDemoReponse
+- ResolutionConflitChoixEnum
 - ResolutionConflitReponse
 - ResolutionConflitRequest
 - ResoudreReserveRequeteRequest
@@ -13832,7 +13837,6 @@ components:
 - SchemaUnifilaireJson
 - SchemaUnifilaireRequestRequest
 - ScopesEnum
-- SeanceCouranteInconnue
 - SearchGlobalSearchReponse
 - SearchNotificationsReponse
 - SearchSuggestReponse
@@ -14320,6 +14324,7 @@ components:
 - TachesTache
 - TachesTacheCourte
 - TachesTacheEcrite
+- TachesTacheFiche
 - TachesVueEnregistree
 - Tag
 - TagRequest
@@ -14641,7 +14646,6 @@ components:
 - _Equipe
 - _Etape
 - _EtapeCleEnum
-- _EtatCanauxRequest
 - _Fait
 - _Import
 - _ImportAnnule
@@ -14652,8 +14656,5 @@ components:
 - _Lieux
 - _LigneACorriger
 - _LigneServie
-- _ReglageEventTypeEnum
-- _ReglageRequest
-- _ReglagesRequest
 - _ResoudreRequeteRequest
 - _TransitionRequeteRequest

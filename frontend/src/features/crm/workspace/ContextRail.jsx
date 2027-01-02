@@ -4,7 +4,8 @@ import {
 import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { Tabs, TabsList, TabsTrigger, TabsContent, Button } from '../../../ui'
 import ActivitiesPanel from '../../../components/ActivitiesPanel'
-import AttachmentsPanel from '../../../components/AttachmentsPanel'
+import VoletPieces from '../../../components/VoletPieces'
+import gedApi from '../../../api/gedApi'
 import recordsApi from '../../../api/recordsApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import TimelineTab from './TimelineTab'
@@ -130,6 +131,8 @@ export default function ContextRail({
     // Z18 A3-02 — la prise en main ouvre l'onglet qui porte le geste demandé.
     const ouvrirOnglet = (e) => {
       if (ONGLETS_PAR_LIEN.includes(e.detail?.onglet)) changeTab(e.detail.onglet)
+      // DT-38 — au téléphone, le rail est sous la fiche : l'amener à l'écran.
+      if (e.detail?.montrer) rail.current?.scrollIntoView?.({ block: 'start' })
     }
     window.addEventListener('lw:open-onglet', ouvrirOnglet)
     window.addEventListener('lw:show-kwc-cible', montrerCible)
@@ -157,6 +160,7 @@ export default function ContextRail({
   // Activités/Pièces du lead A en vol ne peignent plus le lead B après un
   // J/K rapide (même patron `cancelled` que LeadDetailPage.jsx).
   const leadIdRef = useRef(leadId)
+  const rail = useRef(null)
   useEffect(() => { leadIdRef.current = leadId })
   const loadCounts = useCallback(() => {
     if (!leadId) return
@@ -170,11 +174,10 @@ export default function ContextRail({
         noterCompte('nombre d’activités', false)
       })
       .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre d’activités', true) })
-    fetchAllPages((page, { page_size: pageSize } = {}) =>
-      recordsApi.getAttachments('crm.lead', requestedId, { page, page_size: pageSize }).then((r) => r.data))
-      .then((rows) => {
+    gedApi.getPieces({ model: 'crm.lead', id: requestedId })
+      .then((r) => {
         if (leadIdRef.current !== requestedId) return
-        setNbPieces((Array.isArray(rows) ? rows : (rows?.results ?? [])).length)
+        setNbPieces(r.data.length)
         noterCompte('nombre de pièces', false)
       })
       .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre de pièces', true) })
@@ -235,7 +238,7 @@ export default function ContextRail({
   }, [dispatch])
 
   return (
-    <aside className="lw-zone lw-rail-context" data-testid="lw-context-rail">
+    <aside ref={rail} className="lw-zone lw-rail-context" data-testid="lw-context-rail">
       {dansRouteur && <RetirerOngletDuLien />}
       <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="lw-context-tabs">
@@ -301,7 +304,7 @@ export default function ContextRail({
         </TabsContent>
 
         <TabsContent value="pieces">
-          <AttachmentsPanel model="crm.lead" id={leadId} onChange={loadCounts} />
+          <VoletPieces model="crm.lead" id={leadId} onChange={loadCounts} />
         </TabsContent>
 
         {/* VT5 — visite technique terrain. */}

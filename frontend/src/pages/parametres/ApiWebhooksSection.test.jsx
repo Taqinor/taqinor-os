@@ -92,3 +92,37 @@ describe('ApiWebhooksSection — Monitoring des intégrations (NTAPI40)', () => 
     await waitFor(() => expect(publicapiApi.getMonitoring).toHaveBeenCalledWith(30))
   })
 })
+
+describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
+  it('dit laquelle est coupée, et seulement celle-là', async () => {
+    const cle = { scopes: [], enabled: true, prefix: 'tqk_x', environnement: 'live' }
+    publicapiApi.getKeys.mockResolvedValueOnce({ data: { results: [
+      { ...cle, id: 1, label: 'Tableur de Karim', created_by_nom: 'Karim Alami', auteur_desactive: true },
+      { ...cle, id: 2, label: 'Site public', created_by_nom: 'Salma', auteur_desactive: false },
+    ] } })
+    render(<ApiWebhooksSection />)
+    expect(await screen.findByText('Coupée : le compte de Karim Alami est désactivé', {}, { timeout: 5000 }))
+      .toBeInTheDocument()
+    expect(screen.getByText('Site public')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Coupée/)).toHaveLength(1)
+  })
+})
+
+describe('Webhooks au téléphone', () => {
+  it('les actions d’un webhook passent à la ligne', async () => {
+    publicapiApi.getWebhooks.mockReturnValueOnce(ok({ results: [{
+      id: 1, label: 'Comptabilité', target_url: 'https://exemple.ma/hook', events: [], enabled: true,
+    }] }))
+    render(<ApiWebhooksSection />)
+    const bouton = await screen.findByRole('button', { name: /Régénérer le secret/ })
+    expect(bouton.parentElement).toHaveClass('flex-wrap')
+  })
+})
+
+describe('Nouveautés à 320 px', () => {
+  it('la date d’une nouveauté passe à la ligne', async () => {
+    render(<ApiWebhooksSection />)
+    const titre = await screen.findByText('Nouveau tableau de bord', {}, { timeout: 5000 })
+    expect(titre.parentElement).toHaveClass('flex-wrap')
+  })
+})

@@ -1,29 +1,28 @@
-/* DT-23 — une ligne de la liste des documents. Tant que l'arbre et les
-   colonnes ne tiennent pas côte à côte : la case, puis le nom avec sa date et ses
-   gestes dessous ; rien ne sort de l'écran. */
-import { FileText, Lock } from 'lucide-react'
+/* DT-23, DT-44 — une ligne de la liste des documents : la case, la vignette ou
+   l'icône, le nom sur une ligne avec son type, son client, son auteur et sa date
+   dessous ; les gestes à droite, ou sous le nom quand la place manque. */
+import { Lock } from 'lucide-react'
 import { Badge } from '../../ui'
-import { formatDate } from '../../lib/format'
+import { detailsDuDocument } from '../../components/provenancePiece'
+import Vignette from '../../components/Vignette'
+import NomDeFichier from '../../ui/NomDeFichier'
 import DocumentActions from './DocumentActions'
 
-export const LISTE_ETROITE = '(max-width: 1439px)'
+/** DT-48 — une case à cocher dont la cible fait 32 px. */
+function Case({ libelle, ...props }) {
+  return (
+    <label className="grid size-8 cursor-pointer place-items-center">
+      <input type="checkbox" aria-label={libelle} {...props} />
+    </label>
+  )
+}
 
-export function EnteteDocuments({ etroit, toutCoche, onToutCocher }) {
+export function EnteteDocuments({ toutCoche, onToutCocher }) {
   return (
     <>
-      <th scope="col" className="w-8 py-2 pl-3">
-        {/* XGED14 — tout sélectionner. */}
-        <input type="checkbox" aria-label="Tout sélectionner" checked={toutCoche} onChange={onToutCocher} />
-      </th>
+      {/* XGED14 — tout sélectionner. */}
+      <th scope="col" className="w-10 pl-2"><Case libelle="Tout sélectionner" checked={toutCoche} onChange={onToutCocher} /></th>
       <th scope="col" className="px-2 text-left">Document</th>
-      {!etroit && (
-        <>
-          <th scope="col" className="px-2 text-left">Versions</th>
-          <th scope="col" className="px-2 text-left">Créé par</th>
-          <th scope="col" className="px-2 text-left">Mis à jour</th>
-          <th scope="col" aria-label="Actions" />
-        </>
-      )}
     </>
   )
 }
@@ -37,34 +36,26 @@ function Reserve({ doc: d }) {
   )
 }
 
-export default function LigneDocument({ doc: d, etroit, coche, onCocher, gestes, peutGerer }) {
-  const actions = <DocumentActions doc={d} gestes={gestes} peutGerer={peutGerer} />
+export default function LigneDocument({ doc: d, coche, onCocher, gestes, peutGerer, ouvert }) {
   return (
-    <tr>
-      <td className={`w-8 pl-3${etroit ? ' pt-3 align-top' : ''}`}>
-        <input type="checkbox" aria-label={`Sélectionner ${d.nom}`} checked={coche} onChange={() => onCocher(d.id)} />
+    <tr className={ouvert ? 'bg-muted/60' : undefined}>
+      <td className="w-10 pl-2 pt-2 align-top">
+        <Case libelle={`Sélectionner ${d.nom}`} checked={coche} onChange={() => onCocher(d.id)} />
       </td>
-      <td className={`px-2 py-1.5 font-medium${etroit ? '' : ' w-full'}`}>
-        {/* GED14 — clic sur le nom → aperçu du document. */}
-        <button type="button" className="flex items-center gap-1.5 text-left hover:underline" onClick={() => gestes.apercu(d)}>
-          <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{d.nom}</span>
-        </button>
-        {etroit && (
-          <div className="grid gap-1 pb-2 font-normal">
-            <p className="text-xs text-muted-foreground">{[formatDate(d.updated_at), d.derniere_version && `v${d.derniere_version}`, d.created_by_nom].filter(Boolean).join(' · ')}<Reserve doc={d} /></p>
-            {actions}
+      <td className="px-2 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Vignette source="document" id={d.id} mime={d.derniere_mime} />
+          <div className="grid min-w-0 flex-1 basis-56 gap-0.5">
+            {/* GED14 — clic sur le nom → aperçu du document. */}
+            <button type="button" aria-label={d.nom} aria-current={ouvert || undefined} data-document={d.id}
+              className="flex min-h-6 min-w-0 items-center text-left font-medium hover:underline" onClick={() => gestes.apercu(d)}>
+              <NomDeFichier nom={d.nom} />
+            </button>
+            <p className="text-xs text-muted-foreground">{detailsDuDocument(d)}<Reserve doc={d} /></p>
           </div>
-        )}
+          <DocumentActions doc={d} gestes={gestes} peutGerer={peutGerer} />
+        </div>
       </td>
-      {!etroit && (
-        <>
-          <td className="whitespace-nowrap px-2">{d.version_count ?? 0}{d.derniere_version ? ` (v${d.derniere_version})` : ''}</td>
-          <td className="whitespace-nowrap px-2">{d.created_by_nom || '—'}<Reserve doc={d} /></td>
-          <td className="whitespace-nowrap px-2">{formatDate(d.updated_at)}</td>
-          <td className="pr-2 text-right">{actions}</td>
-        </>
-      )}
     </tr>
   )
 }

@@ -144,14 +144,20 @@ etape('PF4.2-ADRG23', ['ADRG23'], async ({ page, suivi, testInfo }) => {
   const m = marque()
   const g = await dossierGed(page.request, m, 'ADRG23')
   const nom = g.doc.nom
-  const ECRITURE = [/^Téléverser$/, /^Renommer$/, /^Déplacer$/, /Lien de dépôt/, /Nouvelle armoire/,
-    new RegExp(`^Partager ${echapper(nom)}$`)]
-  for (const [nomRole, prefixe, gerer] of [['Viewer', 'adrg23vi', false], ['Commercial', 'adrg23co', true]]) {
+  const ECRITURE = [/^Téléverser$/, /^Renommer$/, /^Déplacer$/, /Nouvelle armoire/]
+  // DT-40 (D-PP-20) : un lien qui sort de la société part d'un responsable ou de la direction.
+  const LIENS = [/Lien de dépôt/, new RegExp(`^Partager ${echapper(nom)}$`)]
+  for (const [nomRole, prefixe, gerer, envoyer] of [
+    ['Viewer', 'adrg23vi', false, false], ['Commercial', 'adrg23co', true, false],
+    ['Commercial responsable', 'adrg23cr', true, true]]) {
     const s = await ecranSous(page, suivi, testInfo, nomRole, prefixe)
     await ouvrirDossierGed(s.p, g)
     await s.p.waitForLoadState('networkidle')
     for (const geste of ECRITURE) {
       await expect(s.p.getByRole('button', { name: geste }), `${nomRole} : ${geste}`).toHaveCount(gerer ? 1 : 0)
+    }
+    for (const geste of LIENS) {
+      await expect(s.p.getByRole('button', { name: geste }), `${nomRole} : ${geste}`).toHaveCount(envoyer ? 1 : 0)
     }
     // Lot : ZIP ouvert à tous ; corbeille / étiqueter en lot sous ged_gerer.
     await s.p.getByRole('checkbox', { name: `Sélectionner ${nom}` }).check()

@@ -1807,3 +1807,78 @@ class UneSourceTests(_Base):
                                   '2026-11-17': (3, False)})
         faites_agenda = {j['jour']: j['faites_nb'] for j in agenda['jours'] if j['jour'] in rythme}
         self.assertEqual({jour: faites for jour, (faites, _hors) in rythme.items()}, faites_agenda)
+
+
+class RelanceUneSeuleFoisTests(TestCase):
+    """TT-73 : un lead compté dans « Suivi des relances » n'a pas en plus la ligne de son activité automatique."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.societe = fabriques.societe('a')
+        cls.u = compte_erp(cls.societe, 'suivi', ['crm_voir'])
+
+    def relance(self, compte, owner=None, due=True):
+        """(activité automatique, activité à la main) du même lead, avec ou sans touche due."""
+        from django.contrib.contenttypes.models import ContentType
+        cible = lead(self.societe, owner or compte)
+        if due:
+            touche(self.societe, cible, J)
+        sur_le_lead = {'content_type': ContentType.objects.get_for_model(cible), 'object_id': cible.pk,
+                       'personnelle': False, 'due_date': J}
+        return (fabriques.activite(compte, auto_relance=True, summary='Relance commerciale', **sur_le_lead),
+                fabriques.activite(compte, summary='Rappeler', **sur_le_lead))
+
+    def montrees(self, compte):
+        return {pk for type_, pk in sel.lire_journee(compte, J).items if type_ == sel.ACTIVITE}
+
+    def test_lead_compte_au_suivi_une_seule_fois(self):
+        auto, main = self.relance(self.u)
+        self.assertEqual(self.montrees(self.u), {main.pk})
+        self.assertEqual(sel.obligations_du_jour(self.u, J).lignes[0]['nb'], 1)
+        self.assertEqual(sel.progression_courante(self.u, J)['activites'], 1)
+
+    def test_lead_hors_suivi_garde_son_activite(self):
+        auto, main = self.relance(self.u, due=False)
+        self.assertEqual(self.montrees(self.u), {auto.pk, main.pk})
+        autre, sa_main = self.relance(self.u, owner=compte_erp(self.societe, 'voisin', []))
+        self.assertIn(autre.pk, self.montrees(self.u))
+
+    def test_sans_suivi_ou_suivi_en_echec_l_activite_reste(self):
+        from unittest import mock
+        seul = compte_erp(self.societe, 'sans-crm', [])
+        auto, main = self.relance(seul)
+        self.assertEqual(self.montrees(seul), {auto.pk, main.pk})
+        auto, main = self.relance(self.u)
+        with mock.patch('apps.crm.selectors.relance_etapes_dues', side_effect=RuntimeError('panne')):
+            self.assertEqual(self.montrees(self.u), {auto.pk, main.pk})
+
+    def test_activite_gardee_au_plan_reste_et_compte(self):
+        auto, main = self.relance(self.u)
+        ligne(fabriques.plan(self.u, J), activite_id=auto.pk)
+        self.assertEqual(self.montrees(self.u), {auto.pk, main.pk})
+        self.assertEqual(sel.progression_courante(self.u, J)['plan_lignes'], 1)
+
+
+class ReporteeAujourdhuiTests(TestCase):
+    """TT-54 : une tâche reportée à la main ne revient pas sous Proposé le jour même."""
+
+    def setUp(self):
+        self.u = fabriques.compte(fabriques.societe('a'))
+        self.jour = timezone.localdate()
+        hier = self.jour - datetime.timedelta(days=1)
+        self.t = fabriques.tache(self.u, echeance=hier, triee_le=timezone.now())
+
+    def raison(self, jour):
+        placement = sel.lire_journee(self.u, jour).placements.get((sel.TACHE, self.t.pk))
+        return placement and (placement.section, placement.code)
+
+    def test_reportee_aujourd_hui_plus_proposee_et_revient_ensuite(self):
+        from apps.taches.services.gestes import annuler_geste
+        from apps.taches.services.taches import planifier
+        proposee = (S.PROPOSE, 'echeance_passee')
+        self.assertEqual(self.raison(self.jour), proposee)
+        geste = planifier(self.t, acteur=self.u, jour_prevu=self.jour + datetime.timedelta(days=3)).geste
+        self.assertIsNone(self.raison(self.jour))
+        self.assertEqual(self.raison(self.jour + datetime.timedelta(days=1)), proposee)
+        annuler_geste(self.u, geste.pk)
+        self.assertEqual(self.raison(self.jour), proposee)

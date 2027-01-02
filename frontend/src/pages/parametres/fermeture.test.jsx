@@ -17,6 +17,11 @@ import EmailSection from './EmailSection'
 import ReferentielsSection from './ReferentielsSection'
 import AchatsParametresPage from './AchatsParametresPage'
 import GammesMarquesPage from './GammesMarquesPage'
+import ReliabilitySettingsPage from './ReliabilitySettingsPage'
+import UxParametresPage from './UxParametresPage'
+import ReglesAttributionEditor from './ReglesAttributionEditor'
+import api from '../../api/axios'
+import crmApi from '../../api/crmApi'
 
 vi.mock('../../api/monitoringApi', () => ({
   default: {
@@ -124,5 +129,69 @@ describe('TP-08 — avertissement à la fermeture ou au rechargement', () => {
     }
     rendre(<ReferentielsSection />)
     await saisirEtVerifier(() => screen.getAllByRole('textbox')[0], 'tva_10')
+  })
+
+  // Après un enregistrement accepté, plus rien n'avertit.
+  const enregistrerEtVerifier = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer/ }))
+    await waitFor(() => expect(avertit()).toBe(false))
+  }
+
+  it('Fiabilité', async () => {
+    parametresApi.getReliabilitySettings = vi.fn(() => Promise.resolve({ data: { notifier_incident_region: 'Casablanca' } }))
+    parametresApi.saveReliabilitySettings = vi.fn((d) => Promise.resolve({ data: d }))
+    rendre(<ReliabilitySettingsPage />)
+    await saisirEtVerifier(() => screen.getByDisplayValue('Casablanca'), 'Rabat')
+    await enregistrerEtVerifier()
+  })
+
+  it('Réglages UX', async () => {
+    const lire = vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve(
+      { data: url === '/uxviews/parametres/' ? { max_favoris_par_utilisateur: 31 } : [] }))
+    const ecrire = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} })
+    rendre(<UxParametresPage />)
+    await saisirEtVerifier(() => screen.getByDisplayValue('31'), '40')
+    await enregistrerEtVerifier()
+    lire.mockRestore(); ecrire.mockRestore()
+  })
+
+  it('règle d’attribution : un refus avertit encore, une réussite plus', async () => {
+    crmApi.getReglesAttribution = vi.fn(() => Promise.resolve(
+      { data: [{ id: 1, villes: 'Rabat', membre: 4, actif: true, ordre: 0 }] }))
+    crmApi.saveRegleAttribution = vi.fn()
+      .mockRejectedValueOnce({ response: { status: 500 } }).mockResolvedValue({ data: { id: 1 } })
+    rendre(<ReglesAttributionEditor onSaveReglages={vi.fn()}
+      equipe={{ id: 7, nom: 'Casa', confirmation_responsable: true }}
+      membres={[{ id: 4, username: 'nadia' }]} />)
+    await saisirEtVerifier(() => screen.getByDisplayValue('Rabat'), 'Salé')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await screen.findByText(/votre saisie est gardée/)
+    expect(avertit()).toBe(true)
+    await enregistrerEtVerifier()
+  })
+})
+
+// TP-39 — un niveau refusé garde ce qui a été tapé ; les autres sont enregistrés.
+describe('TP-39 — niveau de relance refusé', () => {
+  afterEach(cleanup)
+
+  it('la saisie refusée reste, et reste signalée', async () => {
+    repond(ventesApi.getNiveauxRelance, [
+      { id: 1, nom: 'Rappel', ordre: 1, delai_jours: 7, message: '' },
+      { id: 2, nom: 'Ferme', ordre: 2, delai_jours: 30, message: '' },
+    ])
+    ventesApi.saveNiveauRelance = vi.fn((id) => (id === 2
+      ? Promise.reject({ response: { status: 400 } }) : Promise.resolve({ data: {} })))
+    rendreParametresEntreprise(undefined, '/?onglet=messages')
+    fireEvent.change(await screen.findByDisplayValue('Rappel'), { target: { value: 'Rappel doux' } })
+    fireEvent.change(screen.getByDisplayValue('Ferme'), { target: { value: 'Très ferme' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les niveaux' }))
+    expect(await screen.findByText(/non enregistré\(s\) : « Très ferme »/)).toBeTruthy()
+    expect(screen.getByDisplayValue('Très ferme')).toBeTruthy()
+    expect(screen.getByDisplayValue('Rappel doux')).toBeTruthy()
+    expect(avertit()).toBe(true)
+    // Le niveau accepté ne compte plus comme non enregistré.
+    fireEvent.change(screen.getByDisplayValue('Très ferme'), { target: { value: 'Ferme' } })
+    await waitFor(() => expect(avertit()).toBe(false))
   })
 })

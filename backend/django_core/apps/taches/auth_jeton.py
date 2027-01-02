@@ -115,18 +115,19 @@ def _compte_interne_actif(user):
     return bool(user.is_active) and getattr(user, 'portee', interne) == interne
 
 
-def _poser_societe(user, jeton):
-    """Pose la société du jeton (et son rôle) sur l'instance ; faux si le compte n'y opère pas."""
+def _poser_societe(user, ligne):
+    """Pose sur l'instance (jamais un `save()`) la société de `ligne` (jeton, tâche, rappel, réglages) et le
+    rôle du compte dans elle ; faux si le compte n'y opère pas."""
     from authentication.active_company import role_dans_societe, user_can_operate
-    if jeton.company_id != user.company_id:
-        if not user_can_operate(user, jeton.company_id):
+    if ligne.company_id != user.company_id:
+        if not user_can_operate(user, ligne.company_id):
             return False
-        autorise, role = role_dans_societe(user, jeton.company_id)
+        autorise, role = role_dans_societe(user, ligne.company_id)
         if not autorise:
             return False
         user._company_id_attache = user.company_id
         user.role = role
-    user.company = jeton.company
+    user.company = ligne.company
     return True
 
 

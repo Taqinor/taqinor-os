@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useHasPermission } from '../../hooks/useHasPermission'
+import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useDirtyGuard from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
 import viserChamp from './viserChamp'
 import DerniereModification from './DerniereModification'
+import { PhrasePortee } from './SectionEnregistrement'
 import ResteARegler from './ResteARegler'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
@@ -33,11 +34,14 @@ import {
 import { useConfirmDialog } from '../../ui/confirm'
 import {
   TOUS_LES_ONGLETS, DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
-  searchSettings, groupTabs, saveModelForTab, SAVE_MODEL_HINTS,
+  searchSettings, groupTabs, saveModelForTab, SAVE_MODEL_HINTS, ETAT_SYSTEME,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
 } from './peConstants'
 import SettingsSidebar from './SettingsSidebar'
+import { usePagesConsultation } from './etatSysteme'
+import { estUnReglage, lireReglage } from './valeursReglages'
+import useAccesMontant from '../../features/parametres/useAccesMontant'
 import OnboardingSection from './OnboardingSection'
 import DemoOnboardingSection from './DemoOnboardingSection'
 import SocieteSection from './SocieteSection'
@@ -59,6 +63,7 @@ import NotificationsAdminSection from './NotificationsAdminSection'
 import SecuriteTerrainSection from './SecuriteTerrainSection'
 import EquipeSection from './EquipeSection'
 import MessagesSection from './MessagesSection'
+import EnvoisClientsSection from './EnvoisClientsSection'
 import EmailSection from './EmailSection'
 import ApiWebhooksSection from './ApiWebhooksSection'
 import AvanceSection from './AvanceSection'
@@ -119,8 +124,10 @@ export default function ParametresEntreprise() {
   const canModifier = useCanModifierParametres()
 
   // TP-45 — mêmes droits que la lecture du journal côté serveur.
-  const droitJournal = useHasPermission('journal_activite_voir')
-  const palierJournal = useIsAdminOrResponsable()
+  const pagesConsultation = usePagesConsultation()
+  // TP-26 — la recherche ne montre un montant qu'à qui le voit à l'écran.
+  const accesMontant = useAccesMontant()
+  const accesAdmin = useAccesMontant({ administrateur: true })
 
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
@@ -145,12 +152,23 @@ export default function ParametresEntreprise() {
   }
   // VX35 — onglets rangés en familles pour la sidebar verticale (ordre =
   // SETTINGS_GROUPS). groupTabs garantit qu'aucun onglet ne disparaît.
-  const tabGroups = groupTabs(allTabs)
-  const tabLabel = (key) => (allTabs.find(t => t.key === key)?.label ?? key)
+  // TP-25 — « État du système », en bas : les pages qu'on ne fait que lire.
+  const tabGroups = [
+    ...groupTabs(allTabs.filter(t => !ETAT_SYSTEME.sections.includes(t.key))),
+    {
+      ...ETAT_SYSTEME,
+      tabs: [
+        ...pagesConsultation.map(p => ({ key: p.to, ...p })),
+        ...allTabs.filter(t => ETAT_SYSTEME.sections.includes(t.key)),
+      ],
+    },
+  ]
+  const entrees = tabGroups.flatMap(g => g.tabs)
+  const tabLabel = (key) => (entrees.find(t => t.key === key)?.label ?? key)
   // TP-18 — seules les sections que la personne voit sont proposées
   // (« Applications » est fermée à qui n'est pas administrateur).
   const searchResults = searchSettings(search).filter(r =>
-    allTabs.some(t => t.key === r.tab) && (r.tab !== 'applications' || canManageSensitive))
+    entrees.some(t => t.key === r.tab) && (r.tab !== 'applications' || canManageSensitive))
   // Champ à viser une fois sa section ouverte (résultat de recherche ; TP-12).
   const cible = useRef(null)
   const [viseeDemandee, setViseeDemandee] = useState(0)
@@ -468,7 +486,11 @@ export default function ParametresEntreprise() {
   }
   // L776 — réinitialiser un modèle WhatsApp au texte par défaut (endpoint reset).
   const resetMessage = async (m) => {
-    if (!(await confirmerAction({ title: `Réinitialiser le message « ${m.label} » au modèle par défaut ?` }))) return
+    if (!(await confirmerAction({
+      title: `Remettre le texte d'origine de « ${m.label} » ?`,
+      description: "Vos textes en français et en darija seront remplacés. L'ancien texte reste lisible dans l'historique des réglages.",
+      confirmLabel: 'Remettre', destructive: false,
+    }))) return
     try {
       const r = await parametresApi.saveMessage({ cle: m.cle, reset: true })
       setMessages(ms => ms.map(x => (x.cle === m.cle
@@ -478,7 +500,7 @@ export default function ParametresEntreprise() {
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
     } catch (e) {
-      toastErreurNonAffichee(e, 'Réinitialisation impossible.')
+      toastErreurNonAffichee(e, "Texte d'origine non remis.")
     }
   }
 
@@ -545,8 +567,11 @@ export default function ParametresEntreprise() {
         ordre: n.ordre, message: n.message || '',
       })))
     const failed = niveaux.filter((n, i) => results[i].status === 'rejected')
-    loadNiveaux()
     if (failed.length > 0) {
+      // TP-39 — relire effacerait la saisie refusée : seuls les niveaux acceptés
+      // deviennent la référence, les autres restent « non enregistrés ».
+      setNiveauxLus(lus => lus.map(l =>
+        niveaux.find(n => n.id === l.id && !failed.includes(n)) ?? l))
       const noms = failed.map(n => `« ${n.nom} »`).join(', ')
       setNiveauxError(
         failed.length === niveaux.length
@@ -554,6 +579,7 @@ export default function ParametresEntreprise() {
           : `Niveau(x) non enregistré(s) : ${noms}. Les autres ont bien été sauvegardés.`)
       return
     }
+    loadNiveaux()
     setNiveauxSaved(true)
     setTimeout(() => setNiveauxSaved(false), 3000)
   }
@@ -947,6 +973,16 @@ export default function ParametresEntreprise() {
   // ── L790 — recherche de réglage (saute à l'onglet correspondant). Rendue en
   //    tête de la sidebar (VX35) ; sa logique — searchSettings, jumpToTab — est
   //    inchangée. ──
+  // TP-26 — un résultat par réglage trouvé, sinon un par section.
+  const lignesRecherche = searchResults.flatMap((r) => {
+    const reglages = r.champs.filter(estUnReglage)
+    if (!reglages.length) return [{ ...r, id: r.tab }]
+    return reglages.map((champ) => ({
+      ...r, champ, id: r.tab + champ,
+      reglage: lireReglage(champ, { form, assignables, niveaux }, { montant: accesMontant, admin: accesAdmin }),
+    }))
+  })
+
   const searchBlock = (
     <div className="relative">
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -965,16 +1001,27 @@ export default function ParametresEntreprise() {
       )}
       {search.trim().length >= 2 && (
         <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-ui-md">
-          {searchResults.length === 0 ? (
+          {lignesRecherche.length === 0 ? (
             <p className="px-3 py-2.5 text-xs text-muted-foreground">Aucun réglage correspondant.</p>
           ) : (
-            searchResults.slice(0, 8).map(({ tab: rt, hits, champ }) => (
-              <button key={rt} type="button" onClick={() => jumpToTab(rt, champ)} data-resultat-reglage
-                      className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-accent">
-                <span className="text-sm font-medium text-foreground">{tabLabel(rt)}</span>
-                <span className="text-[11px] text-muted-foreground">{hits.slice(0, 4).join(' · ')}</span>
-              </button>
-            ))
+            lignesRecherche.slice(0, 8).map(({ id, tab: rt, hits, champ, reglage }) => {
+              // TP-25 — un résultat à route propre est un lien vers son adresse.
+              const Resultat = rt.startsWith('/') ? Link : 'button'
+              const cible = rt.startsWith('/') ? { to: rt } : { type: 'button', onClick: () => jumpToTab(rt, champ) }
+              const famille = tabGroups.find(g => g.tabs.some(t => t.key === rt))?.label
+              // TP-26 — un réglage : son nom, son chemin, sa valeur actuelle.
+              return (
+                <Resultat key={id} {...cible} data-resultat-reglage
+                          className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-accent">
+                  <span className="text-sm font-medium text-foreground">{reglage?.libelle ?? tabLabel(rt)}</span>
+                  <span className="text-[11px] text-muted-foreground">{reglage ? `${famille} › ${tabLabel(rt)}` : famille}</span>
+                  {!reglage && <span className="text-[11px] text-muted-foreground">{hits.slice(0, 4).join(' · ')}</span>}
+                  {reglage && reglage.valeur != null && (
+                    <span className="w-full truncate text-xs text-foreground">{reglage.valeur}</span>
+                  )}
+                </Resultat>
+              )
+            })
           )}
         </div>
       )}
@@ -1007,12 +1054,6 @@ export default function ParametresEntreprise() {
             onSelect={setTab}
             onRemonter={remonter}
             searchSlot={searchBlock}
-            pied={droitJournal && palierJournal && (
-              <Link to="/parametres/journal"
-                className="mt-4 flex min-h-11 items-center rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground md:min-h-0">
-                Journal des changements
-              </Link>
-            )}
           />
 
           <div className="min-w-0 flex-1">
@@ -1116,6 +1157,7 @@ export default function ParametresEntreprise() {
           {tab === 'equipe'   && <EquipeSection {...ctx} />}
           {tab === 'messages' && <MessagesSection {...ctx} />}
           {/* N87/N88 — état du compte d'envoi email & capture entrante (autonome). */}
+          <SectionGardee actif={tab === 'envois'} vue={vues.envois}><EnvoisClientsSection /></SectionGardee>
           <SectionGardee actif={tab === 'email'} vue={vues.email}><EmailSection /></SectionGardee>
           {/* N89 — clés d'API publiques & webhooks signés (section autonome). */}
           {tab === 'api'      && <ApiWebhooksSection />}
@@ -1136,7 +1178,8 @@ export default function ParametresEntreprise() {
           {/* ODX5 — catalogue de modules (admin-gated, autonome). */}
           {tab === 'applications' && <ApplicationsSection />}
           {/* WIR66 — référentiels société : TVA / conditions / unités. */}
-          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection onOuvrirTvaDefaut={ouvrirTvaDefaut} /></SectionGardee>
+          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection onOuvrirTvaDefaut={ouvrirTvaDefaut} profil={profile}
+            onOuvrirHeuresAppel={() => ouvrir('leads', '#pe-appel-heure-debut')} /></SectionGardee>
           {/* Catalogue des installations réelles (preuve de la touche J4). */}
           <SectionGardee actif={tab === 'realisations'} vue={vues.realisations}><RealisationsSection /></SectionGardee>
           {/* PACT117 — modèles brandés PDF/email/WhatsApp + aperçu serveur. */}
@@ -1146,6 +1189,7 @@ export default function ParametresEntreprise() {
 
           {/* Bouton d'enregistrement du profil (onglets porteurs de champs) */}
           {showSave && !lectureSeule && saveButton}
+          {showSave && !lectureSeule && <PhrasePortee section={tab} className="mt-2" />}
           </fieldset>
         </form>
 

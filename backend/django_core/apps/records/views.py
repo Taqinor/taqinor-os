@@ -32,7 +32,9 @@ from core.selectors import get_company_object
 from core.texte_libre import EcritureSansMentionMixin, reserve, sans_montant
 
 from .auteurs_textes import CHAMPS_ACTIVITE, CHAMPS_COMMENTAIRE, journaliser_retouches
-from .corbeille_pieces import RestaurationPieceMixin, retirer as mettre_a_la_corbeille
+from .corbeille_pieces import (
+    RestaurationPieceMixin, exiger_retrait, retirer as mettre_a_la_corbeille,
+)
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
     ALLOWED_TARGETS,
@@ -1194,10 +1196,10 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
     parsers_par_action = {'create': [MultiPartParser]}
 
     def get_permissions(self):
-        if self.action in ('list', 'retrieve', 'download'):
+        # DT-29 — ``destroy`` et ``restaurer`` : la pièce dit qui peut (``exiger_retrait``).
+        # DT-40 — ``create`` : qui voit la fiche y ajoute (``resolve_target``).
+        if self.action in ('list', 'retrieve', 'create', 'download', 'destroy', 'restaurer'):
             return [IsAnyRole()]
-        if self.action in ('destroy', 'restaurer'):
-            return [IsAdminRole()]
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
@@ -1233,8 +1235,7 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
         _exiger_objet(request)
         model, oid = cible_corps_ou_400(request.data)
         try:
-            ct, _obj = resolve_target(
-                model, oid, company, user=self.request.user, ecriture=True)
+            ct, _obj = resolve_target(model, oid, company, user=self.request.user)
         except CibleIntrouvable as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_404_NOT_FOUND)
@@ -1312,6 +1313,7 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
         la pièce est retirée de la fiche et part à la corbeille, sauf refus
         d'un document signé (``installations.pieces_retirees``). Sur un lead
         ou un client, elle part à la corbeille commune."""
+        exiger_retrait(instance, self.request.user)
         cible = instance.content_type
         if cible.app_label == 'installations' and cible.model in ('installation', 'intervention'):
             from apps.installations.pieces_retirees import retirer
