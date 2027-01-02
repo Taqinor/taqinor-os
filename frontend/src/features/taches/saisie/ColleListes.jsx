@@ -26,13 +26,40 @@ const MAX_POINT = 255
 // eslint-disable-next-line react-refresh/only-export-components -- ré-export du helper pur de la file (D-ENF22)
 export { construireLigne }
 
+const TYPES_DATES = ['jour', 'heure', 'moment', 'echeance', 'quelque_jour', 'rappel']
+const CHAMPS_DATES = ['jour_prevu', 'moment', 'heure_debut', 'echeance', 'echeance_heure', 'quelque_jour', 'rappel']
+const cleJeton = (j) => `${j.type}|${j.source}`
+const jetonsDates = (l) => (l.jetons ?? []).filter((j) => TYPES_DATES.includes(j.type))
+
+/**
+ * F1 — les mêmes mots de date qu'à la première lecture gardent les jours lus alors : `lue` (relue plus tard, « demain »
+ * a glissé) reprend les valeurs et les champs de date de `avant`. Des mots de date différents : la relecture vaut.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé, relu par FeuilleSaisie
+export function reprendreDates(lue, avant) {
+  const vus = new Map(jetonsDates(avant).map((j) => [cleJeton(j), j]))
+  const dates = jetonsDates(lue)
+  if (dates.length === 0 || dates.length !== vus.size || !dates.every((j) => vus.has(cleJeton(j)))) return lue
+  const champs = { ...(lue.champs ?? {}) }
+  CHAMPS_DATES.forEach((c) => {
+    if (avant.champs?.[c] === undefined) delete champs[c]
+    else champs[c] = avant.champs[c]
+  })
+  const jetons = lue.jetons.map((j) => {
+    const vu = vus.get(cleJeton(j))
+    return vu ? { ...j, valeur: vu.valeur, libelle: vu.libelle } : j
+  })
+  return { ...lue, champs, jetons }
+}
+
 const aSonProjet = (ligne) => (ligne.jetons ?? []).some((j) => j.type === 'projet')
 
 /**
  * R2-005 — une ligne relue par le serveur remplace titre, puces, alertes et champs lus ; le projet qu'elle RECEVAIT
  * de son titre de groupe (aucun `#projet` à elle) est gardé, comme le × d'une puce le fait côté serveur.
  */
-function fusionner(ligne, lue) {
+function fusionner(ligne, relue) {
+  const lue = reprendreDates(relue, ligne)
   const herite = aSonProjet(ligne) || aSonProjet(lue) ? {} : Object.fromEntries(
     ['projet_id', 'nouveau_projet', 'section_id'].filter((c) => ligne.champs?.[c] != null).map((c) => [c, ligne.champs[c]]))
   const { texte, ignorer, ...reste } = lue
@@ -121,7 +148,7 @@ function compterProjets(aEnvoyer) {
 }
 
 export default function ColleListes({
-  apercu, cid, priorites = {}, projets = SANS_PROJETS, onPriorite, onCreer, onCollerEncore, envoi = false, erreur = '',
+  apercu, cid, priorites = {}, projets = SANS_PROJETS, onPriorite, onCreer, onCollerEncore, onAbandonner, envoi = false, erreur = '',
 }) {
   const [modifs, setModifs] = useState(MODIFS_VIDES)
   const maj = (cle, index, valeur) => setModifs((m) => ({ ...m, [cle]: { ...m[cle], [index]: valeur } }))
@@ -186,6 +213,9 @@ export default function ColleListes({
         onPriorite={onPriorite}
       />
       {erreur || erreurRelecture ? <p className="erreur-champ" role="alert">{erreur || erreurRelecture}</p> : null}
+      <p className="aide-champ">
+        <button type="button" className="bouton discret" onClick={onAbandonner}>Abandonner la liste</button>
+      </p>
       <div className="feuille-pied">
         <button type="button" className="bouton second" onClick={onCollerEncore}>Coller encore</button>
         <button

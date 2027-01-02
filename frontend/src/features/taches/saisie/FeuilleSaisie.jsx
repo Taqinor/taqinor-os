@@ -16,7 +16,7 @@ import FeuilleACrans from '../ui/FeuilleACrans'
 import SelecteurProjet from '../ui/SelecteurProjet'
 import SelecteurQuand from '../ui/SelecteurQuand'
 import { ecrireTexte, lireTexte, viderPrefixe } from '../lib/stockage'
-import ColleListes, { construireLigne } from './ColleListes'
+import ColleListes, { construireLigne, reprendreDates } from './ColleListes'
 
 /* ============================================================================
    TCH82 — Feuille de saisie : « ajouter une tâche en une phrase ». La coquille l'ouvre (bouton
@@ -74,7 +74,7 @@ const DELAI_APERCU_MS = 300
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé, relu par TCH77/TCH91 et testé directement (D-ENF22)
 export const cleBrouillon = (societe, compte) => `${PREFIXE_BROUILLON}${societe ?? '0'}:${compte ?? '0'}`
 
-/** Le brouillon `{ texte, quand, collages?, courant? }` de ce compte, ou `null` (stockage absent, illisible, vide). */
+/** Le brouillon `{ texte, quand, collages?, courant?, lus? }` de ce compte, ou `null` (stockage absent, illisible, vide). */
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé, relu par TCH77/TCH91 et testé directement (D-ENF22)
 export function lireBrouillon(societe, compte) {
   // stockage bloqué (`lib/stockage` rend '') ou JSON abîmé : pas de brouillon, la saisie reste possible
@@ -230,6 +230,50 @@ function lireContexte(detail) {
   }
 }
 
+/**
+ * F1 — un brouillon rouvert un AUTRE jour garde les jours lus à la frappe : `lus` retient, par ligne (collage, titre,
+ * mots lus), la lecture du jour où elle a été tapée (il part avec le brouillon).
+ */
+function garderJours(donnees, lus) {
+  if (!donnees?.lignes) return donnees
+  const le = aujourdhuiIso()
+  const lignes = donnees.lignes.map((l) => {
+    const cle = [l.collage, l.titre, ...(l.jetons ?? []).map((x) => x.source)].join('|')
+    if (lus[cle] && lus[cle].le !== le) return reprendreDates(l, lus[cle])
+    lus[cle] = { le, champs: l.champs, jetons: l.jetons }
+    return l
+  })
+  return { ...donnees, lignes }
+}
+
+/** Collages d'un aperçu (regles.md §1.7) : au-delà, la phrase ajoutée rejoint le dernier (le champ garde sa place). */
+const MAX_COLLAGES = 10
+const ajouterCollage = (liste, texte) => (liste.length < MAX_COLLAGES - 1
+  ? [...liste, texte] : [...liste.slice(0, -1), `${liste[liste.length - 1]}\n${texte}`])
+
+/** Les lignes à créer que l'aperçu `donnees` donne pour ce gel (cochées, ou forcées par « Ajouter quand même » /
+ *  « Mettre le reste en note »). */
+const lignesLues = (gel, donnees) => {
+  // R2-002 — le Quand de DÉPART (jour de l'écran) cède à une date lue dans la phrase ; un Quand choisi à la main, non
+  const depart = gel.quand != null && gel.quand === gel.quandDepart
+  // R2-007 — « Mettre le reste en note » : la ligne au titre trop long part quand même, coupée
+  const coupee = (l) => gel.resteEnNote && (l.titre?.length ?? 0) > TITRE_MAX && Object.keys(l.erreurs ?? {}).every((c) => c === 'titre')
+  const forcee = (l) => gel.memeSiDouble && Boolean(raisonDouble(l))
+  return (donnees?.lignes ?? []).filter((l) => l.cochee !== false || coupee(l) || forcee(l)).map((l) => {
+    const base = construireLigne(l, {
+      cid: gel.cid, quand: depart ? null : gel.quand, quandDefaut: depart ? gel.quand : null, priorites: gel.priorites,
+    })
+    return coupee(l) ? { ...base, ...couperTitre(l.titre) } : base
+  })
+}
+/** R3-046 — les lignes annoncées au toucher : les lignes prêtes (liste), celles de l'aperçu frais, sinon la phrase
+ *  tapée (une ligne provisoire, que le retour du serveur remplace). */
+const lignesAnnoncees = (gel) => {
+  const lignes = gel.lignes ?? (gel.frais ? lignesLues(gel, gel.frais) : [])
+  if (lignes.length > 0) return lignes.map((l) => ({ client_id: l.client_id, titre: l.titre, jour: l.jour_prevu ?? null }))
+  const titre = [...gel.collages, gel.texte].map((t) => t.trim()).filter(Boolean).join(' ')
+  return [{ client_id: `${gel.cid}:0`, titre, jour: gel.quand?.quelque_jour ? null : gel.quand?.jour_prevu ?? null }]
+}
 
 export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null, demandes = null }) {
   const { societe, compte } = useCompte()
@@ -244,6 +288,7 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
   const [ignorer, setIgnorer] = useState([])
   const [priorites, setPriorites] = useState({})
   const [apercu, setApercu] = useState(null)
+  const lus = useRef(initial?.lus ?? {})
   const [erreur, setErreur] = useState('')
   const [cid, setCid] = useState(() => nouvelleCle())
   const [contexte, setContexte] = useState(() => lireContexte(null))
@@ -296,8 +341,9 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
   // le brouillon suit la frappe ; une phrase vide l'efface
   useEffect(() => {
     const tout = [...collages, texte].filter((t) => t.trim()).join('\n\n')
-    ecrireBrouillon(cle, tout ? { texte: tout, quand, quandAuto: Boolean(quand) && quandAuto.current, collages, courant: texte } : null)
-  }, [cle, texte, collages, quand])
+    if (!tout) lus.current = {}
+    ecrireBrouillon(cle, tout ? { texte: tout, quand, quandAuto: Boolean(quand) && quandAuto.current, collages, courant: texte, lus: lus.current } : null)
+  }, [cle, texte, collages, quand, apercu])
 
   const remettreAZero = useCallback(() => {
     setTexte(''); setCollages([]); setQuand(null); setQuandOuvert(false); setChampReplie(false); setIgnorer([])
@@ -375,7 +421,7 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
     let vivant = true
     const minuteur = setTimeout(() => {
       saisieRapide(corpsApercu(collages, texte, ignorer), { cle: null, ...SANS_PONT })
-        .then((r) => { if (vivant) setApercu({ texte, collages, ignorer, donnees: r.data }) })
+        .then((r) => { if (vivant) setApercu({ texte, collages, ignorer, donnees: garderJours(r.data, lus.current) }) })
         .catch((err) => {
           if (!vivant) return
           setApercu(null)
@@ -444,8 +490,9 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
   const couleurLu = existantLu ? valeurLue.couleur ?? couleurDe(valeurLue.id) : null
   const surIgnorer = (jeton) => setIgnorer((liste) => [...liste, jeton])
   const surPriorite = (nom, niveau) => setPriorites((p) => ({ ...p, [nom]: niveau }))
-  const collerEncore = () => {
-    if (texte.trim()) setCollages((liste) => [...liste, texte])
+  const abandonner = () => { ecrireBrouillon(cle, null); remettreAZero(); onFermer?.() }
+  const collerEncore = (ajouter = (liste, t) => [...liste, t]) => {
+    if (texte.trim()) setCollages((liste) => ajouter(liste, texte))
     setTexte(''); setChampReplie(false); setErreur('')
   }
 
@@ -511,30 +558,6 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
     proposerAnnuler({ message: TOAST_EN_FILE, annonce: ANNONCE_EN_FILE })
   }
 
-  /** Les lignes à créer que l'aperçu `donnees` donne pour ce gel (cochées, ou forcées par « Ajouter quand même » /
-   *  « Mettre le reste en note »). */
-  const lignesLues = (gel, donnees) => {
-    // R2-002 — le Quand de DÉPART (jour de l'écran) cède à une date lue dans la phrase ; un Quand choisi à la main, non
-    const depart = gel.quand != null && gel.quand === gel.quandDepart
-    // R2-007 — « Mettre le reste en note » : la ligne au titre trop long part quand même, coupée
-    const coupee = (l) => gel.resteEnNote && (l.titre?.length ?? 0) > TITRE_MAX && Object.keys(l.erreurs ?? {}).every((c) => c === 'titre')
-    const forcee = (l) => gel.memeSiDouble && Boolean(raisonDouble(l))
-    return (donnees?.lignes ?? []).filter((l) => l.cochee !== false || coupee(l) || forcee(l)).map((l) => {
-      const base = construireLigne(l, {
-        cid: gel.cid, quand: depart ? null : gel.quand, quandDefaut: depart ? gel.quand : null, priorites: gel.priorites,
-      })
-      return coupee(l) ? { ...base, ...couperTitre(l.titre) } : base
-    })
-  }
-  /** R3-046 — les lignes annoncées au toucher : les lignes prêtes (liste), celles de l'aperçu frais, sinon la phrase
-   *  tapée (une ligne provisoire, que le retour du serveur remplace). */
-  const lignesAnnoncees = (gel) => {
-    const lignes = gel.lignes ?? (gel.frais ? lignesLues(gel, gel.frais) : [])
-    if (lignes.length > 0) return lignes.map((l) => ({ client_id: l.client_id, titre: l.titre, jour: l.jour_prevu ?? null }))
-    const titre = [...gel.collages, gel.texte].map((t) => t.trim()).filter(Boolean).join(' ')
-    return [{ client_id: `${gel.cid}:0`, titre, jour: gel.quand?.quelque_jour ? null : gel.quand?.jour_prevu ?? null }]
-  }
-
   /** Les lignes du gel : déjà prêtes (liste), lues dans l'aperçu frais, ou demandées au serveur maintenant. */
   const lignesDuGel = async (gel) => {
     if (gel.lignes) return { lignes: gel.lignes }
@@ -542,7 +565,8 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
     if (!donnees) {
       if (!estEnLigne()) return { horsLigne: true }
       try {
-        donnees = (await saisieRapide(corpsApercu(gel.collages, gel.texte, gel.ignorer), { cle: null, ...SANS_PONT })).data
+        const { data } = await saisieRapide(corpsApercu(gel.collages, gel.texte, gel.ignorer), { cle: null, ...SANS_PONT })
+        donnees = garderJours(data, lus.current)
       } catch (err) {
         return sansReseau(err) ? { horsLigne: true } : { erreur: phraseErreur(err) }
       }
@@ -624,6 +648,8 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
 
   const envoyer = () => {
     if (!texte.trim()) return
+    // F1 — après « Coller encore », Entrée ajoute la phrase à l'aperçu : seul « Créer n tâches » crée
+    if (collages.length > 0) { collerEncore(ajouterCollage); return }
     // R2-007 — un titre trop long ne part pas : le message du serveur reste sous le champ, rien n'est effacé
     if (titreTropLong) { setErreur(erreurLue); return }
     if (doubleLu) { setErreur(doubleLu); return }
@@ -679,7 +705,9 @@ export default function FeuilleSaisie({ ouverte, onFermer, lienParDefaut = null,
             projets={projetsOuverts}
             onPriorite={surPriorite}
             onCreer={creer}
-            onCollerEncore={collerEncore}
+            onCollerEncore={() => collerEncore()}
+            onAbandonner={abandonner}
+            envoi={enLigne && !frais}
             erreur={erreur}
           />
         ) : null}

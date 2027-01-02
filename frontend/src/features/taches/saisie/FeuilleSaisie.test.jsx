@@ -1370,3 +1370,69 @@ describe('TT-102 — le champ de saisie suit le sens du texte tapé', () => {
     expect(container.querySelector('.saisie-miroir')).toHaveAttribute('dir', 'auto')
   })
 })
+
+describe('F1 — une liste collée puis fermée', () => {
+  const jetonDemain = (jour, libelle) => ({ type: 'jour', source: 'demain', debut: 5, fin: 11, valeur: jour, libelle })
+  const lire = (corps, jour = '2026-11-18', libelle = 'mer. 18 nov.') => ({
+    projets_communs: [],
+    projets_nouveaux: [],
+    lignes: (corps.textes ?? [corps.texte]).flatMap((t, collage) => t.split('\n').map((titre) => ({ titre, collage })))
+      .map(({ titre, collage }, index) => (titre.endsWith(' demain')
+        ? { ...apercu.lignes[0], index, collage, titre: titre.replace(' demain', ''), jetons: [jetonDemain(jour, libelle)], champs: { jour_prevu: jour } }
+        : { ...apercu.lignes[0], index, collage, titre, jetons: [], champs: {} })),
+  })
+  const creations = () => mocks.saisieRapide.mock.calls.filter(([corps]) => corps.apercu === false)
+  const coller = async (texte) => {
+    fireEvent.change(champ(), { target: { value: texte } })
+    await screen.findByText('Aperçu de ta liste', {}, { timeout: 3000 })
+  }
+  beforeEach(() => {
+    mocks.saisieRapide.mockImplementation((corps) => Promise.resolve({ data: corps.apercu ? lire(corps) : creation }))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('« Abandonner la liste » jette le brouillon et ferme, sans rien créer', async () => {
+    const user = userEvent.setup()
+    const { onFermer } = monter()
+    await coller('lait\npain')
+    await user.click(screen.getByRole('button', { name: 'Abandonner la liste' }))
+    expect(onFermer).toHaveBeenCalled()
+    expect(lireBrouillon(7, 42)).toBeNull()
+    expect(champ()).toHaveValue('')
+    expect(screen.queryByText('Aperçu de ta liste')).toBeNull()
+    expect(creations()).toEqual([])
+  })
+
+  it('après « Coller encore », Entrée ajoute la phrase à l\'aperçu sans créer les anciennes lignes', async () => {
+    const user = userEvent.setup()
+    monter()
+    await coller('lait\npain')
+    await user.click(screen.getByRole('button', { name: 'Coller encore' }))
+    await user.type(champ(), 'Acheter du café{Enter}')
+    expect(champ()).toHaveValue('')
+    expect(await screen.findByRole('button', { name: 'Créer 3 tâches' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(creations()).toEqual([])
+    expect(lireBrouillon(7, 42).collages).toEqual(['lait\npain', 'Acheter du café'])
+  })
+
+  it('un brouillon rouvert un AUTRE jour garde les jours lus à la frappe', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-17T18:00:00Z'))
+    const user = userEvent.setup()
+    const premier = monter()
+    await coller('lait demain\npain')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Créer 2 tâches' })).not.toHaveAttribute('aria-disabled'))
+    premier.unmount()
+
+    vi.setSystemTime(new Date('2026-11-18T08:00:00Z'))
+    mocks.saisieRapide.mockImplementation((corps) => Promise.resolve({
+      data: corps.apercu ? lire(corps, '2026-11-19', 'jeu. 19 nov.') : creation,
+    }))
+    monter()
+    expect(await screen.findByText('mer. 18 nov.', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText('jeu. 19 nov.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Créer 2 tâches' }))
+    await waitFor(() => expect(creations()).toHaveLength(1))
+    expect(creations()[0][0].lignes[0].jour_prevu).toBe('2026-11-18')
+  })
+})
