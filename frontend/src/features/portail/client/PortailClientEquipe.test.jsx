@@ -31,7 +31,9 @@ describe('PortailClientEquipe — ADOC138', () => {
     portailApi.equipe.inviter.mockResolvedValue({ data: contrat.invitation.reponses['201'] })
     renderPage()
     await screen.findByText('collegue@exemple.ma')
-    fireEvent.change(screen.getByLabelText('E-mail'),
+    expect(screen.getByLabelText(/^E-mail/)).toBeRequired() // D1 — et c'est écrit
+    expect(screen.getByText(/obligatoire/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^E-mail/),
       { target: { value: contrat.invitation.exemple_corps.email } })
     fireEvent.click(screen.getByRole('button', { name: 'Inviter' }))
     await waitFor(() => expect(portailApi.equipe.inviter)
@@ -48,7 +50,7 @@ describe('PortailClientEquipe — ADOC138', () => {
     })
     renderPage()
     await screen.findByText('collegue@exemple.ma')
-    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'a@b.ma' } })
+    fireEvent.change(screen.getByLabelText(/^E-mail/), { target: { value: 'a@b.ma' } })
     fireEvent.click(screen.getByRole('button', { name: 'Inviter' }))
     expect(await screen.findByText(
       "Invitation enregistrée, mais l'e-mail n'est pas parti : votre collègue ne l'a pas reçue.")).toBeTruthy()
@@ -95,7 +97,7 @@ describe('PortailClientEquipe — ADOC138', () => {
     })
     renderPage()
     await screen.findByText('collegue@exemple.ma')
-    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'a@b.ma' } })
+    fireEvent.change(screen.getByLabelText(/^E-mail/), { target: { value: 'a@b.ma' } })
     fireEvent.click(screen.getByRole('button', { name: 'Inviter' }))
     expect(await screen.findByText(contrat.invitation.reponses['403'].detail)).toBeTruthy()
   })
