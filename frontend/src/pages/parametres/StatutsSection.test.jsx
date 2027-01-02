@@ -97,3 +97,34 @@ describe('TP-40 — portée des statuts', () => {
     expect(screen.getAllByText(/Les dossiers gardent leur statut/)).toHaveLength(2)
   })
 })
+
+describe('StatutsSection : noms', () => {
+  afterEach(cleanup)
+  const deux = () => parametresApi.getStatutsEffective.mockImplementation((domaine) =>
+    Promise.resolve({ data: { results: domaine === 'sav' ? [
+      { cle: 'a', libelle: 'Ouvert', libelle_defaut: 'Ouvert', actif: true },
+      { cle: 'b', libelle: 'Clos', libelle_defaut: 'Clos', actif: true },
+    ] : [] } }))
+
+  it('refuse le nom d’un autre statut, avec une phrase', async () => {
+    deux()
+    parametresApi.saveStatuts.mockReset()
+    afficher(<StatutsSection />)
+    const champ = await screen.findByLabelText('Libellé du statut a')
+    fireEvent.change(champ, { target: { value: ' clos ' } })
+    expect(screen.getByText(/Un autre statut porte déjà ce nom/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    expect(await screen.findByText(/Non enregistré/)).toBeInTheDocument()
+    expect(parametresApi.saveStatuts).not.toHaveBeenCalled()
+    expect(champ).toHaveValue(' clos ')
+  })
+
+  it('un champ vidé dit qu’il reprend le nom d’origine', async () => {
+    deux()
+    afficher(<StatutsSection />)
+    const champ = await screen.findByLabelText('Libellé du statut a')
+    fireEvent.change(champ, { target: { value: '' } })
+    expect(screen.getByText('Champ vide : le nom d’origine « Ouvert » sera utilisé.'))
+      .toBeInTheDocument()
+  })
+})

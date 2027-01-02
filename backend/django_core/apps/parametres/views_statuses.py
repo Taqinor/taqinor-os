@@ -89,6 +89,27 @@ def effective_statuses(company, domaine):
     return rows
 
 
+def _nom_deja_pris(actuels, items):
+    """Phrase de refus si un nom CHANGÉ est celui d'un autre statut.
+
+    Un doublon ancien, que l'envoi ne touche pas, ne bloque rien.
+    """
+    avant = {r['cle']: (r['libelle'] or r['libelle_defaut']) for r in actuels}
+    defauts = {r['cle']: r['libelle_defaut'] for r in actuels}
+    apres = dict(avant)
+    for item in items:
+        cle = (item or {}).get('cle')
+        if cle in apres and item.get('libelle') is not None:
+            apres[cle] = str(item['libelle']).strip()[:120] or defauts[cle]
+    noms = [nom.casefold() for nom in apres.values()]
+    for cle, nom in apres.items():
+        if (nom.casefold() != avant[cle].casefold()
+                and noms.count(nom.casefold()) > 1):
+            return (f'Le nom « {nom} » est déjà celui d’un autre statut. '
+                    'Choisissez un nom différent.')
+    return None
+
+
 #: ENF11 (api-fuzz « rejected schema-compliant request ») — la clé d'un statut
 #: n'existe que dans SON domaine (``StatutConfigSerializer.validate``) : le
 #: corps publié de la création / du remplacement apparie chaque domaine à ses
@@ -211,6 +232,11 @@ class StatutConfigViewSet(SettingsAuditedMixin, TenantMixin,
             return Response(
                 {'detail': 'Champ « statuts » : liste attendue.'},
                 status=status.HTTP_400_BAD_REQUEST)
+        refus = _nom_deja_pris(
+            effective_statuses(company, domaine), items)
+        if refus:
+            return Response(
+                {'statuts': [refus]}, status=status.HTTP_400_BAD_REQUEST)
         for item in items:
             cle = (item or {}).get('cle')
             if cle not in defauts:
@@ -224,7 +250,9 @@ class StatutConfigViewSet(SettingsAuditedMixin, TenantMixin,
             before = defauts[cle] if cree else (
                 obj.libelle, obj.ordre, obj.actif)
             if 'libelle' in item and item['libelle'] is not None:
-                obj.libelle = str(item['libelle'])[:120]
+                # Un nom vidé reprend le nom d'origine.
+                obj.libelle = (str(item['libelle']).strip()[:120]
+                               or defauts[cle][0])
             if 'ordre' in item and item['ordre'] is not None:
                 try:
                     obj.ordre = max(0, int(item['ordre']))

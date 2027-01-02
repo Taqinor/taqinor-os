@@ -67,6 +67,15 @@ const appliquer = (rows, valeurs) => {
   }))
 }
 
+// Le nom réellement affiché : un champ vide reprend le nom d'origine.
+const nomAffiche = (r) => (r.libelle || '').trim() || r.libelle_defaut
+const comparable = (r) => nomAffiche(r).toLocaleLowerCase('fr')
+
+// Les clés dont le nom affiché est aussi celui d'un autre statut de la liste.
+const homonymes = (rows) => new Set(rows
+  .filter(r => rows.some(x => x.cle !== r.cle && comparable(x) === comparable(r)))
+  .map(r => r.cle))
+
 // Une sous-liste éditable pour UN domaine. Charge l'effectif, édite en local,
 // enregistre via l'endpoint bulk. Réordonne par flèches ; masque par l'œil.
 function DomaineList({ domaine, label, hint, icon }) {
@@ -123,10 +132,18 @@ function DomaineList({ domaine, label, hint, icon }) {
         ordre: i,
         actif: !!r.actif,
       }))
+      // Un nom que JE change ne peut pas être celui d'un autre statut (la
+      // phrase est déjà sous le champ).
+      if ([...homonymes(appliquer(relues.current, changes))]
+        .some(cle => `libelle:${cle}` in changes)) {
+        throw Object.assign(new Error('Nom déjà pris'), { response: { status: 400, data: {} } })
+      }
       const res = await parametresApi.saveStatuts(domaine, payload)
       setRows((res.data?.results ?? payload).map(x => ({ ...x })))
     })
   }
+
+  const doublons = homonymes(rows ?? [])
 
   return (
     <Card role="group" aria-label={label}>
@@ -142,7 +159,8 @@ function DomaineList({ domaine, label, hint, icon }) {
           <>
             <div className="mb-3 flex flex-col gap-1.5">
               {rows.map((r, i) => (
-                <div key={r.cle} role="group" aria-label={r.libelle} className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap">
+                <div key={r.cle} role="group" aria-label={r.libelle}>
+                <div className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap">
                   {/* Réordonnancement */}
                   <div className="flex flex-col">
                     <IconButton size="sm" variant="ghost" label="Monter"
@@ -183,6 +201,16 @@ function DomaineList({ domaine, label, hint, icon }) {
                       ? <Eye className="size-3.5" aria-hidden="true" />
                       : <EyeOff className="size-3.5 text-muted-foreground" aria-hidden="true" />}
                   </IconButton>
+                </div>
+                {!(r.libelle || '').trim() ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Champ vide : le nom d’origine « {r.libelle_defaut} » sera utilisé.
+                  </p>
+                ) : doublons.has(r.cle) && comparable(r) !== r.libelle_defaut.toLocaleLowerCase('fr') ? (
+                  <p role="alert" className="mt-1 text-xs text-destructive">
+                    Un autre statut porte déjà ce nom. Choisissez un nom différent.
+                  </p>
+                ) : null}
                 </div>
               ))}
             </div>

@@ -147,6 +147,24 @@ class StatutConfigTest(TestCase):
         # La clé inconnue n'a PAS été créée.
         self.assertFalse(StatutConfig.objects.filter(cle='inconnu').exists())
 
+    def test_bulk_refuse_un_nom_deja_pris_et_repond_au_nom_vide(self):
+        def envoyer(*statuts):
+            return self.api.put(
+                BASE + 'bulk/', {'domaine': 'sav', 'statuts': list(statuts)},
+                format='json')
+
+        self.assertEqual(
+            envoyer({'cle': 'nouveau', 'libelle': 'À traiter'}).status_code,
+            200)
+        r = envoyer({'cle': 'cloture', 'libelle': ' à TRAITER '})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('déjà celui', r.data['statuts'][0])
+        self.assertFalse(StatutConfig.objects.filter(cle='cloture').exists())
+        r = envoyer({'cle': 'nouveau', 'libelle': '  '})
+        rows = {row['cle']: row for row in r.data['results']}
+        self.assertEqual(rows['nouveau']['libelle'],
+                         rows['nouveau']['libelle_defaut'])
+
     # ── Scoping société : une société ne voit pas l'autre ────────────────
     def test_company_scoped_list(self):
         self.api.post(BASE, {
