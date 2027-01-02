@@ -268,6 +268,7 @@ pas une constante déplacée. L'exception est écrite sur la ligne de la tâche,
 
 Texte à recopier tel quel :
 
+- [x] **L5F-034** `serializers.py` ne contient plus que des ré-exports. Exception C20 : FACADE backend/django_core/apps/crm/serializers.py::nom_affichable_responsable car : nom lu par les fichiers du suivi (`controle_suivi.py`, `file_suivi.py`, `controle_listes.py`), qui ne sont pas à nous.
 - [x] **L5F-035** Sans objet : la PR 1752 est fusionnée et les captures portent déjà `exemple`. Fini quand : les captures HTTP sont vertes sur `main`. (S-08, S-47)
 - [x] **L5F-036** Tailles, budgets et numéro de migration relevés le 01/01/2027. Fini quand : prochaine migration du CRM = 0170 (`ls migrations` finit à 0169) ; `models.py` 1 975 lignes, `views.py` 596, `serializers_lead.py` 1 380, `fiche_ecritures.py` 898, `fiche_bulk.py` 773 ; budgets 15 et 16 verts. (S-08)
 - [x] **L5F-044** Sortir GPS, ville et références proches dans un mixin de `geo_views.py` (neuf) ; `locataire` reste dans `views.py`, comme l'explique l'en-tête de `geo_views.py`. (CRXB8, S-14, S-28)
