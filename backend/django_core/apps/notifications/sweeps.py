@@ -37,7 +37,6 @@ BREACH_OPEN_DAYS = 7         # ticket ouvert depuis ≥ 7 jours sans résolution
 CHANTIER_DUE_DAYS = 14      # chantier dont date_pose_prevue arrive dans 14 j
 DA_STALE_DAYS = 3            # VX213 — DA soumise sans décision depuis ≥ 3 jours
 STOCK_EXPIRATION_HORIZON_DAYS = 30  # VX209(d) — lot expirant dans 30 jours
-NOTIFICATION_RETENTION_DAYS = 60    # VX209(c) — purge lues / archive non-lues
 
 
 def _companies():
@@ -570,25 +569,11 @@ def _sweep_stock_expiration_soon(company):
 # ── Purge périodique (VX209(c)) ──────────────────────────────────────────────
 
 def _sweep_purge_notifications(company):
-    """Table ``Notification`` bornée dans le temps par société : les LUES de
-    plus de ``NOTIFICATION_RETENTION_DAYS`` jours sont supprimées (historique
-    non requis une fois traitées) ; les NON-LUES du même âge sont ARCHIVÉES.
-    NT-50 — un « à faire » sans suite n'est ni l'un ni l'autre, quel que soit
-    son âge : lu n'est pas fait. Une ligne archivée n'est jamais supprimée
-    (``archived=True`` la retire de ``list()``). Renvoie le nombre de lignes affectées (supprimées +
-    archivées)."""
+    """Les durées de ``conservation.py`` ; rend le nombre de lignes touchées
+    (supprimées et archivées)."""
     try:
-        from django.utils import timezone as tz
-        from .models import Notification
-        from .severity import ACTION_EVENT_TYPES
-        cutoff = tz.now() - timedelta(days=NOTIFICATION_RETENTION_DAYS)
-        anciennes = Notification.objects.filter(
-            company=company, created_at__lt=cutoff,
-        ).exclude(event_type__in=ACTION_EVENT_TYPES, terminee_le__isnull=True)
-        deleted, _ = anciennes.filter(read=True, archived=False).delete()
-        archived = anciennes.filter(
-            read=False, archived=False).update(archived=True)
-        return deleted + archived
+        from .conservation import nettoyer
+        return nettoyer(company)
     except Exception:  # pragma: no cover
         logger.warning('sweeps: purge_notifications société %s échouée',
                        getattr(company, 'pk', None), exc_info=True)
@@ -598,7 +583,7 @@ def _sweep_purge_notifications(company):
 @shared_task(name='notifications.purge_notifications_anciennes')
 def purge_notifications_anciennes():
     """VX209(c) — tâche Celery périodique : purge la table ``Notification``
-    par société (lues > 60 j supprimées, non-lues > 60 j archivées). Idempotent
+    par société (durées : ``conservation.py``). Idempotent
     et best-effort par société."""
     total = 0
     for company in _companies():

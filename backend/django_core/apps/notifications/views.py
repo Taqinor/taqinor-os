@@ -38,6 +38,7 @@ from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
 
+from .conservation import RETENTION, terminees_visibles
 from .defauts_role import defauts_de
 from .models import (
     Annonce,
@@ -281,17 +282,14 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             # Les autres actions (detail, read/unread, read-all) restent SUR
             # LA QUERYSET COMPLÈTE : un lien profond envoyé par email vers une
             # notification plus ancienne doit continuer de fonctionner.
-            from datetime import timedelta as _timedelta
-
-            from .sweeps import NOTIFICATION_RETENTION_DAYS
-            horizon = timezone.now() - _timedelta(
-                days=NOTIFICATION_RETENTION_DAYS)
-            qs = qs.filter(
-                Q(created_at__gte=horizon) | Q(
-                    event_type__in=ACTION_EVENT_TYPES,
-                    terminee_le__isnull=True),
-                archived=False,
-                terminee_le__isnull=vue != 'terminees')  # NT-20
+            maintenant = timezone.now()
+            if vue == 'terminees':  # NT-20
+                gardees = terminees_visibles(maintenant)
+            else:
+                gardees = Q(terminee_le__isnull=True) & (
+                    Q(created_at__gte=maintenant - RETENTION)
+                    | Q(event_type__in=ACTION_EVENT_TYPES))
+            qs = qs.filter(gardees, archived=False)
         if self.action == 'list':
             qs = self._suite(qs).alias(cherche=_TEXTE_CHERCHE)
         return qs

@@ -78,11 +78,8 @@ class Notification(models.Model):
     read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    # VX209(c) — une notification NON LUE de plus de 60 j est archivée (jamais
-    # supprimée — l'historique reste consultable) par la purge périodique
-    # `purge_notifications_anciennes` ; les LUES de plus de 60 j sont
-    # supprimées. Exclue par défaut de `list()` (borné 90 j) — comportement
-    # historique inchangé pour tout le monde tant que rien n'a 60 j.
+    # VX209(c) — sortie de la liste par le ménage de la nuit ou le classement
+    # d'office ; supprimée au bout de 24 mois (durées : ``conservation.py``).
     archived = models.BooleanField(default=False)
     # N1 (décision fondateur du 25/09/2026) — « aucune notification à minuit
     # ni à 23 h ; garde-les toutes, mais aux heures de travail ». Une
@@ -146,8 +143,7 @@ class Notification(models.Model):
                 fields=['company', 'dossier'], name='notif_dossier_ouvert_idx',
                 condition=models.Q(terminee_le__isnull=True)
                 & ~models.Q(dossier='')),
-            # Ce que la cloche lit : jamais l'historique archivé, qui grandit
-            # sans fin.
+            # Ce que la cloche lit : jamais l'historique archivé.
             models.Index(
                 fields=['recipient', 'read', 'created_at'],
                 name='notif_cloche_idx',

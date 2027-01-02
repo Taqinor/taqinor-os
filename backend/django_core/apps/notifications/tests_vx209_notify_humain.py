@@ -165,8 +165,7 @@ class PurgeNotificationsAnciennesTests(TestCase):
         Notification.objects.filter(
             pk__in=[lue.pk, non_lue.pk, faite.pk]).update(
             event_type=EventType.APPROVAL_REQUESTED)
-        Notification.objects.filter(pk=faite.pk).update(
-            terminee_le=timezone.now())
+        self._age(faite, terminee_le=61)  # K1 : 61 jours depuis le geste
         api = APIClient()
         api.force_authenticate(info.recipient)
 
@@ -204,6 +203,109 @@ class PurgeNotificationsAnciennesTests(TestCase):
         self.assertIsNone(archivee.terminee_le)
         self.assertTrue(a_faire.archived)
         self.assertEqual(a_faire.terminee_le, a_faire.created_at)
+
+    def _age(self, ligne, **jours):
+        """Pose ``champ=jours`` écoulés ; ``archived`` tel quel."""
+        Notification.objects.filter(pk=ligne.pk).update(**{
+            champ: valeur if champ == 'archived' or valeur is None
+            else timezone.now() - datetime.timedelta(days=valeur)
+            for champ, valeur in jours.items()})
+        return ligne
+
+    def test_soixante_jours_depuis_le_jour_ou_elle_est_terminee(self):
+        """K1 (fondateur, 02/01/2027) — terminée ce matin, une vieille ligne
+        se lit dans « Terminées » et passe la nuit ; 61 jours après le geste
+        elle n'y est plus et le ménage l'efface."""
+        from rest_framework.test import APIClient
+
+        from .sweeps import _sweep_purge_notifications
+        ce_matin, hier_encore, finie = (
+            self._age(self._create_at(read=True, days_old=200), terminee_le=j)
+            for j in (0, 59, 61))
+        api = APIClient()
+        api.force_authenticate(self.user)
+        vues = {n['id'] for n in api.get(
+            '/api/django/notifications/notifications/?vue=terminees'
+        ).data['results']}
+        self.assertEqual(vues, {ce_matin.pk, hier_encore.pk})
+        _sweep_purge_notifications(self.company)
+        self.assertEqual(set(Notification.objects.values_list(
+            'pk', flat=True)), vues)
+
+    def test_une_archive_part_au_bout_de_24_mois(self):
+        """K2 (fondateur, 02/01/2027) — pas un jour plus tôt, par paquets, et
+        seulement dans la société du ménage."""
+        from unittest import mock
+
+        from . import conservation
+        vieilles = [self._age(self._create_at(read=False, days_old=800),
+                              archived=True) for _ in range(5)]
+        # 24 mois d'âge, mais archivée 60 jours après son arrivée.
+        pas_encore = self._age(
+            self._create_at(read=False, days_old=740), archived=True)
+        lue_depuis = self._age(self._create_at(read=True, days_old=900),
+                               archived=True, read_at=30)
+        ailleurs = _make_company('Purge Co voisine')
+        voisine = Notification.objects.create(
+            company=ailleurs, recipient=_make_user(
+                ailleurs, username='purge_voisine'),
+            event_type=EventType.DIGEST, title='T')
+        self._age(voisine, archived=True, created_at=800)
+        with mock.patch.object(conservation, 'PAQUET', 2):
+            self.assertEqual(conservation.nettoyer(self.company), len(vieilles))
+        self.assertEqual(
+            set(Notification.objects.values_list('pk', flat=True)),
+            {pas_encore.pk, lue_depuis.pk, voisine.pk})
+
+    def test_les_lignes_classees_d_office_restent_24_mois(self):
+        """K2 — rangées le 02/01/2027 : archivées à 60 jours au lieu d'être
+        supprimées, puis gardées 24 mois depuis le rangement, même celles qui
+        étaient déjà vieilles ce jour-là."""
+        from io import StringIO
+
+        from dateutil.relativedelta import relativedelta
+        from django.core.management import call_command
+
+        from .conservation import nettoyer
+        for lu in (True, False):
+            for age in (5, 300):
+                self._create_at(read=lu, days_old=age)
+        jour = timezone.now()
+        call_command('classer_anciennes_notifications', '--appliquer',
+                     f'--avant={jour.isoformat()}', stdout=StringIO())
+        for nuit in (datetime.timedelta(days=1), datetime.timedelta(days=61),
+                     relativedelta(months=24)):
+            nettoyer(self.company, jour + nuit)
+            self.assertEqual(Notification.objects.count(), 4, nuit)
+        self.assertEqual(Notification.objects.filter(archived=True).count(), 4)
+        nettoyer(self.company, jour + relativedelta(months=24, days=61))
+        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_compter_le_menage_n_ecrit_rien(self):
+        """L'essai à blanc annonce exactement ce que la nuit fera."""
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+
+        from .conservation import nettoyer
+        self._create_at(read=True, days_old=61)
+        self._create_at(read=False, days_old=61)
+        self._age(self._create_at(read=False, days_old=800), archived=True)
+        avant = list(Notification.objects.order_by('pk').values())
+        sortie = StringIO()
+        call_command('compter_nettoyage_notifications', stdout=sortie)
+        self.assertIn(
+            f'Société {self.company.pk} : 1 lue(s) ou terminée(s) à '
+            'supprimer, 1 à archiver, 1 archive(s) de plus de 24 mois',
+            sortie.getvalue())
+        self.assertEqual(
+            list(Notification.objects.order_by('pk').values()), avant)
+        self.assertEqual(nettoyer(self.company), 3)
+        call_command('compter_nettoyage_notifications', '--le=2099-01-01',
+                     stdout=sortie)
+        self.assertIn('au 01/01/2099', sortie.getvalue())
+        with self.assertRaises(CommandError):
+            call_command('compter_nettoyage_notifications', '--le=demain')
 
     def test_recent_notifications_untouched(self):
         from .sweeps import _sweep_purge_notifications

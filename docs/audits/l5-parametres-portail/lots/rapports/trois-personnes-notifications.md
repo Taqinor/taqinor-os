@@ -78,7 +78,9 @@ Les recommandations du tableau datent d'avant sa réponse ; il a tout pris, F8 c
 
 ## F8 : ce qui change pour un prospect du vendredi soir
 
-Le calendrier par défaut est du lundi au vendredi, de 8 h 30 à **20 h**. C'est celui qui s'applique : le bureau n'a lu aucune ligne de jours de travail en production (02/01/2027). L'heure de fin, elle, est « Fin des appels » dans le profil de la société : à vérifier là.
+Le calendrier par défaut est du lundi au vendredi, de 8 h 30 à **20 h**. C'est celui qui s'applique, lu en production par le bureau le 02/01/2027 : aucune ligne de jours de travail, et pour les deux sociétés messages dès 8 h 30, appels de 9 h à 20 h, pause du vendredi de 11 h 30 à 15 h.
+
+**Le lundi, ça sonne à 8 h 30, pas à 9 h.** Une notification est un message à l'équipe : elle suit l'ouverture des messages (`message_heure_debut`), pas celle des appels (décision du 25/09/2026). Chacun lit le prospect avant les premiers appels de 9 h. Pour la même raison, la pause du vendredi ne retient rien : un prospect de vendredi 12 h sonne à 12 h. Une personne qui a choisi ses propres heures est prévenue à leur début.
 
 | Le prospect arrive | Avant | Maintenant |
 |---|---|---|
