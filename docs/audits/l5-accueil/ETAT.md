@@ -3,14 +3,14 @@
 ## Reprendre ici (02/01/2027, session cloud)
 
 Branche `l5-accueil/campagne` (`main` du 02/01 fusionné dedans). Régime :
-EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822, **FERMÉE par le poste sans fusion** (une
-seule PR à la fois pour toute la campagne L5). Reporting est fusionné : selon le poste, c'est le tour de l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre. **Rien n'est fusionné, rien n'est en ligne.**
+EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822, **rouverte par le poste**,
+seule PR ouverte de la campagne L5. **Rien n'est fusionné, rien n'est en ligne.**
 
 **Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Les deux correctifs
 (rôle exigé par une étape, **défaut présent aussi sur `main`** ; « Ma file ») sont APPLIQUÉS par le poste : `c0d681fc08`, ne pas les
 réappliquer. Question ouverte chez Reda, rien à construire avant sa réponse : `decisions-a-poser.md` § E.
-**Rejeu du poste sur `325fbf18f`, trois points (détail : fin de `revue-ecran-0201.md`)** : total d'un lot, corrigé ; « Ma file », **correctif À
-APPLIQUER PAR LE POSTE : `ma-file-retards-nommes.patch`** ; ≡ couvert au téléphone : **`main` fait pareil, pas corrigé ici**.
+**Rejeu du poste sur `325fbf18f`, trois points (détail : fin de `revue-ecran-0201.md`)** : total d'un lot, corrigé ; « Ma file », correctif
+appliqué par le poste (`ma-file-retards-nommes.patch`) ; ≡ couvert au téléphone : **`main` fait pareil, pas corrigé ici**.
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
 **Le lot 5 est entier sur la branche** (`BRIEF-LOT5.md`, 5A à 5F ; migration additive `automation/0023`). Restent chez leurs propriétaires : achats, documents.
@@ -44,7 +44,7 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
 11. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 12. La revue d'écran du 02/01, à rejouer : liste dans `revue-ecran-0201.md`.
 
-**CI** : verte sur `201f416954` (lots 1 et 2). Les lots 3 et 4 n'ont PAS passé la CI (PR fermée).
+**CI sur `b5ddd26776`** : tests serveur et parcours navigateur (e2e) verts ; rouge sur deux contrôles, tout vient d'ici et est corrigé ensuite. `frontend-static` : survol de la bande « À traiter » non limité aux appareils à souris (`frontend-lint` ne fait que le répéter). `stage-names`, 5 gardes : réponse 404 de la fiche sans forme (garde et son test), `api-contracts.md` pas régénéré, 6 lignes de test copiées, tâches à plusieurs propriétaires dans un plan à un seul. CI des corrections : à lire sur la PR.
 
 ### 1. Fait
 | Étape | Fichier | État |
@@ -102,7 +102,7 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Contrôle du schéma d'API en mode strict, migrations manquantes, toutes les gardes | sans erreur |
 
 ### 3. Attend le poste
-1. Rouvrir la PR 1822 à son tour, lire la CI du lot 3, prouver la file à l'écran (ordinateur, téléphone, WebKit).
+1. Lire la CI de la PR 1822, prouver la file à l'écran (ordinateur, téléphone, WebKit).
 2. Ligne de base de K6 (clics, écrans) et K7 (tailles, cibles) sur l'ERP d'essai, avec chaque rôle.
 3. Production, lecture seule : approbations par semaine et par source, délai de décision, part au téléphone et en lot,
    demandes bloquées par une absence, avis envoyés par personne et par jour, premier écran ouvert après connexion.
@@ -142,7 +142,7 @@ Non vérifié dans le code : l'historique « un rappel vous a été envoyé » d
 | ASEC101 | **PROUVÉE** : `tests_ody10_badges.py::test_ma_file_dit_qui_et_combien_comme_la_boite` (mêmes lignes et même nombre, chaque rôle) |
 | ASEC98 | construite, RESTE OUVERTE : `etapes_a_mi_sla` rend encore une étape dont ce n'est pas le tour (joué : étapes 1 et 2 rendues à mi-délai) ; manquent un test de `approuver_etape(step=étape 2)` et de `etape_courante` relue |
 | ASEC100 | construite, RESTE OUVERTE : son test n'affirme ni l'AUTRE étape approuvée, ni la sienne relue `en_attente` |
-| ASEC99, ASEC102, ADEP110 (correctif prêt : `e8-bascule-societe.patch`), ADEP111, ADOC203 à 205, ACHT2036 à 2038 | OUVERTES, non construites |
+| Au plan transverse : ASEC99, ACHT2036, ACHT2037, ADOC204, ADOC205. Chez leur propriétaire : ASEC102, ADEP110 (correctif prêt : `e8-bascule-societe.patch`), ADEP111, ADOC203, ACHT2038 | OUVERTES, non construites |
 | ADEV116, ATCH11 | OUVERTES, hors de ce lot (`tri.md`) |
 **Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
 commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé « contrats »
