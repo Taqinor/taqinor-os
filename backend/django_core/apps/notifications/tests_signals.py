@@ -902,6 +902,41 @@ class SansSuiteTests(SocleRoles):
         self.assertEqual(self.le(8), (0, []))
 
 
+class EnMasseTests(SocleRoles):
+    def test_reaffecter_cinquante_prospects_une_seule_notification(self):
+        """NT-49 — cinquante prospects d'un geste : une ligne, un envoi."""
+        from apps.crm.models import RelanceEtape
+        autre = self.compte('nt-49-autre')
+        leads = [Lead.objects.create(
+            company=self.company, nom=f'P{i}', owner=autre)
+            for i in range(50)]
+        for rang, lead in enumerate(leads[:2]):  # « Dossier repris » aussi
+            RelanceEtape.objects.create(
+                company=self.company, lead=lead, ordre=90 + rang,
+                canal='appel', due_date=timezone.localdate())
+        with mock.patch('apps.notifications.services._dispatch_webpush') \
+                as push, mock.patch(
+                    'apps.notifications.sweeps.envoyer_apres_retouches'
+                    '.apply_async') as plus_tard, \
+                self.captureOnCommitCallbacks(execute=True):
+            rep = self.api(self.directeur).post('/api/django/crm/leads/bulk/', {
+                'action': 'reassign', 'ids': [lead.pk for lead in leads],
+                'owner': self.commercial.pk}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        ligne = self.recues(self.commercial, EventType.LEAD_ASSIGNED).get()
+        self.assertEqual((ligne.objet, ligne.link, ligne.dossier),
+                         ('50 prospects', '/crm/leads', ''))
+        self.assertIn('ces prospects', ligne.phrase)
+        push.assert_not_called()
+        self.assertEqual(plus_tard.call_count, 1)
+        with mock.patch(
+                'apps.notifications.services._dispatch_webpush') as push:
+            self.assertTrue(regroupement.envoyer(
+                *plus_tard.call_args.args[0]))
+        self.assertEqual(
+            push.call_args.kwargs['notification'].body, '50 prospects')
+
+
 class RegroupementTests(SocleRoles):
     def setUp(self):
         super().setUp()

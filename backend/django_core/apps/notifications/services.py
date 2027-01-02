@@ -756,7 +756,11 @@ def notify(user, event_type, title, body='', link=None, company=None,
             objet, phrase, auteur_a_ecrire(auteur),
             dossier or cle_d_approbation(approval_action), link))
 
-    from .regroupement import attendre, regrouper
+    from .regroupement import attendre, emise, en_masse, regrouper
+    if prefs.get('in_app'):
+        lot = en_masse(ligne_cloche)
+        if lot is not None:  # NT-49 — son envoi est déjà prévu
+            return lot
     repetee = regrouper(ligne_cloche) if prefs.get('in_app') else None
     if repetee is not None:  # NT-24 — ni nouvelle ligne, ni second push
         attendre(repetee)
@@ -798,6 +802,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
                 user, company, event_type, channel='in_app', ok=True,
                 instance=created)
 
+    emise(created, ligne_cloche)
     if attendre(created):  # NT-28
         return created
     # Diffusions hors-app : best-effort, chacune isolée. APAR18 — DIFFÉRÉES
@@ -808,10 +813,11 @@ def notify(user, event_type, title, body='', link=None, company=None,
     # in-app, elle, reste transactionnelle (créée/annulée avec l'émetteur).
     # Hors transaction (autocommit), ``on_commit`` exécute immédiatement :
     # comportement inchangé.
-    transaction.on_commit(lambda: _diffuser_hors_app(
-        user, company, event_type, title, body, link, prefs,
-        instance=created, skip_email=skip_email,
-        approval_action=approval_action, badge=badge))
+    transaction.on_commit(
+        lambda: getattr(created, 'absorbee', False) or _diffuser_hors_app(
+            user, company, event_type, title, body, link, prefs,
+            instance=created, skip_email=skip_email,
+            approval_action=approval_action, badge=badge))
     return created
 
 

@@ -17,6 +17,9 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from core.audit_registry import current_request
+
+from .gabarit import confie
 from .models import Notification
 from .types_evenements import EventType
 
@@ -39,6 +42,57 @@ TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
 def est_retouche(event_type, title, dossier):
     return bool(dossier) and event_type in RETOUCHES and (
         event_type != EventType.LEAD_ASSIGNED or title == TITRE_LEAD_ASSIGNE)
+
+
+def _lot_de(ligne):
+    """Les prospects confiés à cette personne par la requête en cours."""
+    requete = current_request()
+    if requete is None or ligne['event_type'] != EventType.LEAD_ASSIGNED \
+            or not ligne['dossier'].startswith('lead:'):
+        return None
+    lots = vars(requete).setdefault('_notif_prospects_confies', {})
+    lot = lots.setdefault(ligne['recipient'].pk, {
+        'dossiers': set(), 'emises': [], 'ligne': None,
+        'debut': timezone.now()})
+    if ligne['title'] == TITRE_LEAD_ASSIGNE:
+        lot['dossiers'].add(ligne['dossier'])
+    return lot if ligne['dossier'] in lot['dossiers'] else None
+
+
+def en_masse(ligne):
+    """NT-49 — un seul geste qui confie plusieurs prospects à une personne
+    tient en UNE ligne, qui les compte. Rend cette ligne, sinon ``None``."""
+    lot = _lot_de(ligne)
+    if lot is None or len(lot['dossiers']) < 2:
+        return None
+    if lot['ligne'] is None:
+        emises = Notification.objects.filter(
+            recipient=ligne['recipient'], event_type=ligne['event_type'],
+            dossier__in=lot['dossiers'], created_at__gte=lot['debut'])
+        garde = emises.filter(title=TITRE_LEAD_ASSIGNE).order_by('pk').first()
+        if garde is None:
+            return None
+        lot['ligne'] = garde
+        emises.exclude(pk=garde.pk).delete()
+        for autre in lot['emises']:
+            autre.absorbee = autre.pk is None or autre.pk != garde.pk
+    garde = lot['ligne']
+    nombre = f"{len(lot['dossiers'])} prospects"
+    if garde.objet != nombre:
+        garde.objet = garde.body = nombre
+        garde.phrase = confie('ces prospects', garde.auteur)
+        garde.dossier, garde.link = '', '/crm/leads'
+        garde.save(update_fields=[
+            'objet', 'body', 'phrase', 'dossier', 'link'])
+    return garde
+
+
+def emise(instance, ligne):
+    """Retient une ligne qui vient d'être écrite : si le geste en confie
+    d'autres, son envoi, encore en attente, n'a plus lieu d'être."""
+    lot = _lot_de(ligne) if instance is not None else None
+    if lot is not None:
+        lot['emises'].append(instance)
 
 
 def regrouper(ligne, maintenant=None):
@@ -106,7 +160,8 @@ def _planifier(pk, touchee):
 
 def _relire(ligne):
     """Le dossier a pu changer pendant l'attente ; False s'il a disparu."""
-    if ligne.event_type != EventType.LEAD_ASSIGNED:
+    # NT-49 — une ligne qui compte plusieurs prospects n'a pas de dossier.
+    if ligne.event_type != EventType.LEAD_ASSIGNED or not ligne.dossier:
         return True
     from apps.crm.models import Lead
 
