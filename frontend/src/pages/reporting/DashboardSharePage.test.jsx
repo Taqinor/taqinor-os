@@ -130,7 +130,7 @@ describe('DashboardSharePage — partage interne (PACT120)', () => {
     renderPage(<DashboardSharePage />)
     await screen.findByTestId('partage-interne')
 
-    await user.selectOptions(screen.getByLabelText('Dashboard à partager'), '5')
+    await user.selectOptions(screen.getByLabelText('Tableau de bord à partager'), '5')
     await user.selectOptions(screen.getByLabelText('Utilisateur'), '43')
     await user.selectOptions(screen.getByLabelText('Niveau'), 'edition')
     await user.click(screen.getByRole('button', { name: /Partager en interne/ }))
@@ -144,7 +144,7 @@ describe('DashboardSharePage — partage interne (PACT120)', () => {
     renderPage(<DashboardSharePage />)
     await screen.findByTestId('partage-interne')
 
-    await user.selectOptions(screen.getByLabelText('Dashboard à partager'), '5')
+    await user.selectOptions(screen.getByLabelText('Tableau de bord à partager'), '5')
     await user.selectOptions(screen.getByLabelText('Partager à'), 'role')
     await user.selectOptions(screen.getByLabelText('Rôle'), 'admin')
     await user.click(screen.getByRole('button', { name: /Partager en interne/ }))
