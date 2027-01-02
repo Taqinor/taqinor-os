@@ -545,7 +545,7 @@ for (const taille of BUREAUX) {
   test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
     test.use({ viewport: taille })
 
-    test('« doublon probable » arrive sans déplacer la note, le fil ni la page', async ({ page }) => {
+    test('« doublon probable » arrive sans déplacer la note, le fil, Énergie ni la page', async ({ page }) => {
       const telephone = telephoneMobileUnique()
       const creer = async (nomLead) => lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
         data: { nom: uniq(nomLead), telephone, ville: 'Casablanca' },
@@ -570,7 +570,7 @@ for (const taille of BUREAUX) {
           const c = document.querySelector(corps)
           const haut = (s) => Math.round(c.querySelector(s).getBoundingClientRect().top)
           const zone = document.querySelector('.layout-content')
-          mesure.vues.add(`note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`)
+          mesure.vues.add(`note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} énergie ${haut('.lw-energie-place')} page ${zone.scrollHeight - zone.clientHeight}`)
           mesure.images += 1
           requestAnimationFrame(relever)
         }

@@ -427,7 +427,7 @@ function Fiche({
 
   // ── Création : le formulaire rapide (défauts VX93, « créer un autre ») ────
   const [saving, setSaving] = useState(false)
-  // Les bandeaux tardifs se posent en tête de la colonne de droite (CorpsFiche la rend).
+  // Les bandeaux tardifs se posent sous Énergie, colonne de droite (CorpsFiche).
   const [emplacementBandeaux, setEmplacementBandeaux] = useState(null)
   const [creerUnAutre, changerCreerUnAutre] = useCreerUnAutre(CREER_UN_AUTRE_KEY, mode === 'create')
   const [savedConfirm, setSavedConfirm] = useState(false)

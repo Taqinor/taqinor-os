@@ -44,10 +44,10 @@ function SectionDeGroupe({ id, label, Icon, ouverte, seule, onBascule, lectureSe
 
 /* La droite de la fiche : « Énergie et facture », puis « Le reste de la fiche ».
    Props : celles de SectionsPane, plus `groupes` (état ouvert / fermé, sinon local),
-   `pieces` ({ [groupe]: { avant, apres, compte } }) et `children`, posé sous la table. */
+   `pieces` ({ [groupe]: { avant, apres, compte } }) et `children`, posé sous la table ; `sousEnergie`, posé entre Énergie et la table. */
 export default function SectionsFiche({
   state, setField, errors = {}, focusSection = null, refData = {}, scrollRef,
-  groupes: groupesRecus, pieces = {}, children, tete,
+  groupes: groupesRecus, pieces = {}, children, sousEnergie,
 }) {
   const peutModifier = useDroitMetier('crm_modifier')
   const locaux = useGroupesOuverts(state.leadId, TOUS)
@@ -122,7 +122,6 @@ export default function SectionsFiche({
 
   return (
     <div className="lw-zone lw-center lw-bas-droite" ref={scrollRef}>
-      {tete}
       {chips.length > 0 && (
         <div className="lw-todo" role="group" aria-label="Informations à compléter">
           <span className="lw-todo-label">À compléter</span>
@@ -139,6 +138,7 @@ export default function SectionsFiche({
       <div className="lw-energie-place" data-nav-id="energie">
         <BlocEnergie state={state} setField={setField} errors={errors} lectureSeule={!peutModifier} />
       </div>
+      {sousEnergie}
       <TableFiche groupes={lignes} ouverts={ouverts} onBasculer={basculer} onToutOuvrir={toutOuvrir} />
       {children}
     </div>
