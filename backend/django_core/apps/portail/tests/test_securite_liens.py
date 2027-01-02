@@ -140,6 +140,27 @@ class InvitationCoupeeTests(TestCase):
         ], [404, 404])
         self.assertFalse(CustomUser.objects.filter(email='collegue@example.invalid').exists())
 
+    def test_q_l_invitation_survit_au_compte_de_l_invitant_et_le_client_la_retire(self):
+        """Question Q (02/01/2027) : désactiver UN compte n'est pas couper le client."""
+        CustomUser.objects.filter(pk=self.admin.pk).update(is_active=False)
+        verifier = {'token': self.invitation.token_invitation}
+        self.assertEqual(self.api.post(f'{BASE}invitations/verifier/', verifier, format='json').status_code, 200)
+        CustomUser.objects.filter(pk=self.admin.pk).update(is_active=True, must_change_password=False)
+        self.admin.refresh_from_db()
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        equipe = '/api/django/portail/mon-equipe/'
+        self.assertEqual([x['email'] for x in client.get(equipe).json()['results']], ['collegue@example.invalid'])
+        self.assertEqual(client.post(f'{equipe}{self.invitation.pk}/revoquer/').status_code, 200)
+        self._mort()
+
+    def test_q_l_invite_entre_meme_si_l_invitant_est_desactive(self):
+        CustomUser.objects.filter(pk=self.admin.pk).update(is_active=False)
+        r = self.api.post(f'{BASE}invitations/accepter/', {
+            'token': self.invitation.token_invitation, 'mot_de_passe': MDP}, format='json')
+        self.assertIn(r.status_code, (200, 201), r.content)
+        self.assertTrue(CustomUser.objects.get(email='collegue@example.invalid').is_active)
+
     def test_acces_retire(self):
         revoquer_acces_client(self.co, self.client_a.pk)
         self.invitation.refresh_from_db()
