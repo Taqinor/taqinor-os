@@ -629,9 +629,105 @@ Aucune adresse ne change. Joués : même lien avant puis après le déploiement,
 
 ### Demandes
 - **Bureau, `.github/workflows/ci.yml:2508`** : ajouter `lien-client.spec.js` après `health.spec.js`. Sans cela, l'essai ne tourne que la nuit, pas sur la demande de fusion. Environ 8 secondes.
-- **Chantiers, `e2e/installations-suivi-client-tailles.spec.js:105`** : 9 essais rouges (« confirmée, formulaire ouvert, équipe en route »), **à l'identique avec l'ancienne page d'entrée**. De 360 à 430 px, `.ch-suivi__une` est signalé comme coupé ; à 320 px, la plage « entre … » n'est pas trouvée.
+- **Chantiers, `e2e/installations-suivi-client-tailles.spec.js:105`** : 9 essais rouges. Causes et ligne à changer : section suivante, partie 2.
 
 Tâches décidées restantes dans mon lot : aucune. Aucune question nouvelle.
+
+## Relecture adverse, neuf contrôles, parcours, poids (02/01/2027, dernier tour)
+
+### 1. Relecture par un agent neuf : ce qui était vrai, et réparé
+Sept défauts, chacun rejoué par une requête ; aucun ne donnait les données d'un autre client. Base des requêtes : `/api/django/`.
+
+| | Requête qui le montre | Avant | Maintenant | Test |
+|---|---|---|---|---|
+| SEC-6 | `GET public/installations/intervention/<jeton>/`, puis `date-de-pose/`, `panne/`, `intervention-rapport/<jeton>/` et `pdf/`, société suspendue ou client effacé | 200, date écrite, ticket créé (201) | 404 partout, photos et demande de nouveau lien comprises | `SuiviFermeTests` |
+| SEC-7 | 150 faux jetons depuis une même adresse IP | 150 fois 404, aucun frein | 120 liens morts par minute, puis 429. Les liens qui s'ouvrent ne comptent pas : 125 ouvertures par 5 clients d'un même réseau passent | `test_changer_de_jeton_…` |
+| SEC-8 | effacement légal (loi 09-08) d'un client | e-mails du client et de ses collègues gardés dans les comptes et les invitations | remplacés par « portail-efface-N » ou vidés ; la trace (qui, quand, quel rôle) reste | `test_efface_ses_adresses_…` |
+| SEC-9 | inviter un collègue dont l'e-mail sert déjà d'identifiant ailleurs | son identifiant devient `…-2`, dit nulle part : il ne peut pas se connecter | la page écrit « Votre identifiant : … » (rejoué au navigateur, FR et AR) | `test_l_identifiant_cree_…` |
+| SEC-10 | 200 `POST portail/mon-equipe/` ou `mes-demandes-sav/` de suite | 200 fois 201 | 20 invitations et 30 demandes par heure et par compte, puis 429 | `test_plafonds` |
+| SEC-11 | nombre, liste, caractère nul, e-mail faux, date `2026-02-30`, client `²` | erreur 500, ou « pas un email » accepté | 400 qui nomme le champ | `SaisiesDuClientTests` |
+| FIC-1 | télécharger un document au nom arabe | nom illisible, sans extension | nom et extension gardés (fonction de la GED) | `test_un_nom_arabe_…` |
+
+Tests dans `portail/tests/test_securite_liens.py`, sauf FIC-1 (`test_adoc_mes_documents_version.py`). Ceux de SEC-8 à SEC-11 ont été joués rouges sur l'ancien code.
+
+**Ce qui a tenu**
+- Client 1 contre client 2, société A contre société B : numéros dans l'adresse, la requête ou le corps.
+- Accès coupé, société suspendue, lien « Votre dossier » après effacement, adresse IP forgée, rôle forgé dans une invitation, deux acceptations en même temps.
+- Dépôts HTML, SVG, faux PDF, trop lourds. Ni prix d'achat, ni marge, ni note interne dans les réponses.
+- Un compte client sur les 3 103 routes de l'ERP, en lecture, création, modification et suppression : rien hors de ses routes et de ses propres réglages.
+- Temps de réponse d'un lien mort connu contre un lien inventé : 4,13 contre 4,05 ms (dossier), 7,26 contre 6,37 ms (suivi). L'écart du suivi ne sert qu'à qui a déjà le jeton entier.
+
+**Contact invité « en lecture »** : il voit **tout, montants compris** (devis, factures, export complet). Il ne peut rien écrire, sauf sa langue. C'est conforme à la promesse écrite (« seulement consulter »), qui ne parle pas des montants : c'est la question K.
+
+### 2. Les neuf contrôles rouges : aucun défaut visible
+Capture : `captures-parcours-0201/9-neuf-controles.jpg`.
+
+| Écran | Carte, hauteur visible | Hauteur reçue | Verdict |
+|---|---|---|---|
+| 320 x 568 | 164 | 164 | rien ne dépasse |
+| 360 et 375 de large | 120 attendu | 140 | le halo décoratif dépasse de 20 px, caché |
+| 390 à 430 de large | 124 attendu | 140 | le halo décoratif dépasse de 16 px, caché |
+
+- **Cause 1, à moi, réparée** : le halo faisait 140 px de haut. Il suit maintenant la carte (`70-suivi-client.css`, `SuiviClient.jsx`). Les neuf captures avant et après sont identiques au pixel près : un client ne voyait rien.
+- **Cause 2, au test** : il pose l'heure d'arrivée à l'ancienne place. La page la lit dans `suivi_client.prochain_passage` depuis PC5-02. « entre … » attendu, « L'équipe de Hamza s'occupe de votre pose. » reçu.
+- Avec la ligne corrigée : 22 verts sur 22. Sans elle : encore 9 rouges, tous sur cette ligne.
+
+**Demande à Chantiers**, dans `frontend/e2e/installations-suivi-client-tailles.spec.js`, remplacer `const sansFenetre = suivi(null)` par :
+```js
+const sansFenetre = { ...suivi(null), prochain_passage: { ...CONTRAT.exemple.prochain_passage, date_prevue: '2099-12-28', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', en_route: true } }
+```
+
+### 3. Le parcours du client sur la version construite, 390 px, français puis arabe
+21 écrans. Aucune erreur, aucun débordement, aucun bouton de moins de 44 px sur mes pages. Captures à côté des maquettes : `captures-parcours-0201/1` à `8`.
+
+**Réparé**
+1. Photo illisible : un carré cassé. Elle disparaît, et sa ligne avec la dernière.
+2. Quatrième photo perdue sous la date : les vignettes ont leur rangée.
+3. Date de pose : dorée en français, blanche en arabe. Dorée partout.
+4. Page d'invitation : ancien style. Même style que les autres (l'ancienne est en dernière colonne de la planche 8).
+5. RIB en un bloc de 24 chiffres : groupé 3, 3, 16, 2, copié sans espaces.
+
+**Différences gardées**
+
+6. Bouton de langue caché en français (D-PP-28) ; en arabe, sur sa propre ligne.
+7. Deux boutons de date côte à côte au lieu d'empilés, sans la ligne « À faire de votre côté ».
+8. « Devis accepté » au lieu de « Devis signé ».
+9. Étape « Pose » sans ses jours prévus : la date est déjà dans le titre.
+10. « Prochaine nouvelle » seulement si le bureau a écrit une date.
+11. Pas de « Répond sous un jour ouvré » (D-PP-27).
+12. « MAD » au lieu de « DH ».
+13. Payer s'ouvre dans « Votre dossier », pas sur une page à part.
+14. Trois onglets non construits (D-PP-1).
+
+**Ancien style, pages des autres modules (planche 8)** : voir Demandes.
+
+### 4. Poids de l'application du bureau
+| | Avant l'entrée client | Maintenant |
+|---|---|---|
+| Scripts de la page de connexion | 1 269 Ko | 575 Ko |
+| Scripts de l'accueil | 1 371 Ko | 678 Ko |
+| Styles | 212 Ko | 212 Ko |
+| Tous les morceaux, compressés | 5 043 Ko (839) | 5 053 Ko (840) |
+
+- Aucun morceau orphelin. Les écrans client existent une fois sur le disque, partagés ; l'entrée client n'ajoute que 2,2 Ko.
+- Retiré : trois fonctions mortes de `portalScope.js`.
+- Gardé : les routes client de l'application du bureau. Elles servent hors ligne, sur l'ERP d'essai (`scripts/erp-essai/serveur/nginx.conf`) et de secours.
+
+### Fichiers touchés hors de mes dossiers
+`installations/public_views.py`, `demande_lien.py`, `photos_client.py` ; `features/installations/client/SuiviClient.jsx` ; `styles/chantiers/70-suivi-client.css`.
+
+### Demandes
+- **Chantiers** : la ligne du test, partie 2.
+- **SAV** : `/e/<jeton>` sans marge et bouton de 40 px ; `/suivi` à l'ancien style.
+- **CRM** : `/rdv`, mêmes défauts que `/e`. **Facturation** : `/payer`, ancien style. **Visites** : `/pre-visite`, ancien style.
+- Toujours ouvertes, sections précédentes : jeton du dossier masqué dans les journaux de Caddy et nginx ; formule de l'e-mail de nouveau mot de passe ; libellés du SAV.
+
+### Questions nouvelles
+| | Question | Options | Conseillé |
+|---|---|---|---|
+| P | Le client annonce un virement plus grand que la facture (99 999 999 pour 1 200) : accepté, puis il ne peut plus corriger. Que faire ? | 1. lui laisser corriger son annonce tant que le bureau ne l'a pas vérifiée ; 2. refuser au-dessus du reste dû ; 3. laisser | **1** : un virement peut payer plusieurs factures, le refuser serait faux |
+| Q | Un collègue invité par quelqu'un dont le compte est ensuite désactivé, seul : l'invitation reste valable. Normal ? | 1. oui, le client la voit et peut la retirer ; 2. non, elle se ferme | **1** |
+| R | La page d'invitation montre déjà son arabe, jamais relu (avant la règle D-PP-28). | 1. cacher le bouton jusqu'à la relecture ; 2. laisser | **1**, par cohérence |
 
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.

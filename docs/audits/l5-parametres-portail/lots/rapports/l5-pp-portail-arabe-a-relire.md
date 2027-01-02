@@ -1,6 +1,6 @@
 # Arabe des pages par lien : phrases à relire (PT-41, PT-42, D-PP-28)
 
-Écrites par Claude, **relues par personne**. Rien n'est visible des clients : le bouton « العربية » reste caché tant que
+Écrites par Claude, **relues par personne**. Rien n'est visible des clients, sauf la page d'invitation (dernière section) : le bouton « العربية » reste caché tant que
 `ARABE_RELU` vaut `false` (`frontend/src/features/lien/langueLien.js`). Pour voir une page en arabe avant la relecture, ajouter
 `?langue=ar` à la fin d'un lien. La personne qui relit écrit sa correction dans la troisième colonne ; les corrections se reportent
 dans `frontend/src/features/lien/arabe.js`.
