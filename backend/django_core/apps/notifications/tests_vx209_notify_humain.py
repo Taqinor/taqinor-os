@@ -685,7 +685,9 @@ class PremierMatinTests(TestCase):
         self.assertEqual(_leads_deja_escalades(self.company), {42})
         Notification.objects.update(
             created_at=timezone.now() - datetime.timedelta(days=90))
-        Notification.objects.update(terminee_le=F('created_at'))
+        # Terminée par quelqu'un : une ligne classée d'office, elle, est gardée.
+        Notification.objects.update(
+            terminee_le=F('created_at') + datetime.timedelta(minutes=1))
         _sweep_purge_notifications(self.company)
         self.assertFalse(Notification.objects.exists())
         self.assertEqual(_leads_deja_escalades(self.company), {42})

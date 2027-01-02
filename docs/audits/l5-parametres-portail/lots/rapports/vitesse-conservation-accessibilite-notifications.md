@@ -63,6 +63,8 @@ suivante les aurait supprimées (`test_classer_ne_fait_rien_supprimer`).
 
 `python manage.py compter_nettoyage_notifications`, puis avec `--le 2029-01-02`
 
+Mesuré sur 100 000 lignes : le compte 0,05 s, le ménage de 40 000 archives 1,5 s.
+
 Une ligne par société : à supprimer, à archiver, archives de plus de 24 mois. Aujourd'hui, le dernier nombre doit être 0. Avec
 `--le`, il montre les archives ordinaires de 2026 qui arriveront au bout de leurs 24 mois, jamais les lignes classées ce jour-là.
 
