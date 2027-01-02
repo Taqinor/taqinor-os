@@ -25,7 +25,8 @@ from . import (
     activity, auteurs_textes, dsr_provider, pdf, selectors_assistant, serializers, serializers_maintenance,
     textes_reserves, views,
 )
-from .couverture import COUVERT, ajouter_decision
+from .couverture import COUVERT
+from .couverture_journal import ajouter_decision
 from .models import (
     CategorieEquipement, ContratMaintenance, PrestationContrat, Equipement, KbArticle, SavSlaSettings, Ticket,
     TicketActivity, TicketChecklistItem, TicketWorksheet, WarrantyClaim,
