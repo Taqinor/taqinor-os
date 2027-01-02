@@ -527,6 +527,67 @@ Trous trouvés et fermés (rouges avant, verts après) :
 - **Tâches décidées de mon lot : il n'en reste pas.**
 - Chromium seulement, ni vrai lecteur d'écran ni vrai téléphone : les noms et le focus sont lus dans le navigateur, pas entendus. L'espace à onglets reste en français (D-PP-28). Trois phrases arabes ajoutées à la liste de relecture.
 
+## Poids du lien client, réseau lent, messages (02/01/2027, second tour)
+
+Mesures : version de production servie compressée, téléphone de 390 px, sans cache. « Lent » = 50 Ko/s, 400 ms ; « moyen » = 200 Ko/s, 150 ms ; processeur ralenti 4 fois.
+
+### 1. Ce qui pesait 1,6 Mo, et ce qui reste
+| Part (Ko compressés) | Avant | Maintenant | Ce que c'était |
+|---|---|---|---|
+| Outil 3D des toitures | 696 | 0 | un petit outil de Vite, rangé dans son paquet |
+| Styles | 216 | environ 30 | ceux de toute l'application |
+| Entrée, routes, environ 90 petits fichiers | environ 400 | environ 90 | menus, magasins de données, écrans de l'équipe |
+| React | 93 | 93 | nécessaire |
+| Composants et icônes | 84 | 21 | tous, au lieu de ceux de la page |
+| Polices | 122 | 122 | nécessaires |
+| **Total « Votre dossier »** | **1 618 Ko, 119 fichiers** | **356 Ko, 32 fichiers** | objectif : moins de 400 |
+
+Code et styles seuls, par page : de 206 à 228 Ko. **Plafond 250 Ko** dans `npm run check:bundle` : il suit les imports réels, page par page, et refuse l'outil 3D, les graphiques ou le lecteur PDF. L'ancien contrôle ne lisait que les balises de préchargement : il n'a jamais vu les 696 Ko.
+
+Comment : une seconde page HTML, `frontend/client.html`, pour les dix adresses du client. L'application garde ses propres routes : sans la règle nginx, tout marche comme avant. L'équipe y gagne aussi : connexion 1 609 → 916 Ko, 36,4 → 22,5 s en réseau lent.
+
+Contrôle visuel : 108 vues (10 pages et leurs liens morts, clair et sombre, 360 et 1440 px, français et arabe) comparées élément par élément à l'ancienne version : identiques, sauf l'invitation, changée exprès (plus bas).
+
+### 2. Réseau lent
+| Page | Premier texte, lent | Page lisible et premier geste, lent | Premier texte, moyen | Premier geste, moyen |
+|---|---|---|---|---|
+| Votre dossier | 35,5 → **0,6 s** | 37,4 → **7,9 s** | 9,9 → 0,3 s | 10,8 → 2,6 s |
+| Suivi | 35,5 → 0,6 s | 37,4 → 7,9 s | 9,9 → 0,3 s | 10,8 → 2,6 s |
+| SAV | 35,5 → 0,6 s | 36,8 → 7,8 s | 9,9 → 0,3 s | 10,8 → 2,6 s |
+| Invitation | 35,5 → 0,6 s | 36,4 → 6,9 s | 9,9 → 0,3 s | 10,3 → 2,5 s |
+
+« Premier texte » : « Chargement de votre page… », écrit dans la page elle-même.
+**Sauts** : l'invitation sautait de 155 px quand le formulaire arrivait ; elle est ancrée en haut. Reste 3 px sur le titre de deux pages quand la police arrive (0,0002, invisible). Ailleurs : zéro.
+
+### 3. Ce que le client reçoit
+Cas rendu : Nadia Alaoui, chantier CHT-202701-0002. Rien n'est parti. Chaque lien a été ouvert sur téléphone, avec et sans séance : tous mènent à la bonne page, aucune ne déborde.
+
+| Message | Client nommé | Geste | Le lien ouvre | État |
+|---|---|---|---|---|
+| E-mail, identifiants | oui | Se connecter | la connexion, puis l'espace | **MSG-2** : « espace client », plus « portail » |
+| E-mail, invitation d'un collègue | oui (le titulaire) | Choisir son mot de passe | la page d'invitation | **MSG-3** : deux liens côte à côte ; l'adresse pour revenir passe en dernier. « invité·e » retiré |
+| WhatsApp, « Votre dossier » | **non → oui** | Ouvrir le dossier | le dossier | **MSG-1** : le lien partait seul, sans un mot. Le bureau copie maintenant un message |
+| WhatsApp, suivi du chantier | oui | Ouvrir le suivi | le suivi | bon |
+| E-mail, étape franchie (5) | oui | Ouvrir l'espace | la connexion, puis « Mes chantiers » | bon |
+| E-mail, mot de passe oublié | **non** : « Bonjour nadia.alaoui@… » | Choisir un mot de passe | la bonne page | demande plus bas |
+| E-mail et WhatsApp, SAV (3) | oui | Voir le suivi | le suivi SAV | « ticket SAV SAV-202701-0003 » : demande plus bas |
+| E-mail et WhatsApp, livraison (2) | oui | Voir la livraison | la connexion, puis « Mes livraisons » | un client sans compte est arrêté : demande déjà faite |
+
+Aucun numéro interne, aucun nom de code, aucun champ vide. **Arabe** : un client réglé en arabe reçoit le même texte en français ; aucun texte arabe n'existe, et je n'en ai pas écrit : c'est la question N, toujours ouverte.
+
+### 4. Fichiers touchés hors de mes dossiers
+Le découpage demandé ne pouvait pas se faire sans eux : `frontend/vite.config.js`, `frontend/nginx.conf`, `frontend/client.html` et `src/client.jsx` (neufs), `scripts/check_bundle_budget.mjs`, `scripts/tests/test_nginx_cache_control.py`. Et une seule ligne d'import, sans effet à l'écran, dans `TicketSuiviPage.jsx`, `EquipementSignalerPage.jsx` (SAV), `ActePublicPage.jsx`, `SignaturePad.jsx` (Chantiers), `PublicBookingPage.jsx` (CRM) : elles importaient toute la bibliothèque d'écrans, environ 110 Ko de trop chacune.
+
+Les demandes des tours précédents sur `vite.config.js`, « Chargement… » et l'application hors ligne sont **réglées pour ces dix pages**. L'onglet et l'aperçu WhatsApp de « Votre dossier » ne disent plus « ERP Agentique ».
+
+### 5. Demandes aux propriétaires
+- **Serveur, toujours la plus importante** : masquer le jeton de « Votre dossier » dans les journaux d'accès (détail au tour précédent).
+- **Rôles, `authentication/lien_mot_de_passe.py`, `envoyer_lien`** : `user.get_full_name() or user.username` écrit « Bonjour nadia.alaoui@example.invalid ». Pour un compte du portail, prendre `apps.portail.courriels.nom_du_client(user.company, user.portail_client_id)`, sinon « Bonjour, ». Nommer aussi la société. La page ouverte a encore pour onglet « TAQINOR — ERP Agentique ».
+- **SAV, modèles `ticket_recu`, `ticket_planifie`, `ticket_resolu`** : « votre ticket SAV SAV-202701-0003 » se répète ; écrire « votre demande SAV-202701-0003 ».
+
+### 6. Vérifié, et limites
+Portail : 616 tests. Écrans du client et des modules voisins : 3 643 tests avant les messages, 246 rejoués après. Routage joué sur un vrai nginx 1.24 (16 adresses), pas dans l'image de production. Vitesse mesurée sur un réseau simulé, pas sur un vrai téléphone en 3G. Aucune question nouvelle.
+
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.

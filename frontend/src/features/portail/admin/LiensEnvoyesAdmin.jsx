@@ -50,17 +50,19 @@ export default function LiensEnvoyesAdmin() {
     try { await geste() } catch (err) { erreurDite(err, echec) } finally { setOccupe(null) }
   }
   // Un lien mort est refait par la même lecture : le serveur en rend un neuf.
-  const adresse = async (row) => (row.type === 'dossier'
-    ? (await (row.demande_le ? portailApi.dossier.ouvrirLien(row.client) : portailApi.dossier.lien(row.client))).data.url
+  // MSG-1 — « Votre dossier » se copie avec son message : il n'a pas de bouton « Envoyer ».
+  const aCopier = async (row) => (row.type === 'dossier'
+    ? (await (row.demande_le ? portailApi.dossier.ouvrirLien(row.client) : portailApi.dossier.lien(row.client))).data.message
     : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)).data.url)
 
   const copier = (row) => faire(row, async () => {
-    const url = await adresse(row)
+    const texte = await aCopier(row)
+    const dit = row.type === 'dossier' ? 'Message' : 'Lien'
     try {
-      await navigator.clipboard.writeText(url)
-      toast.success('Lien copié')
+      await navigator.clipboard.writeText(texte)
+      toast.success(row.type === 'dossier' ? 'Message copié, avec le lien' : 'Lien copié')
     } catch {
-      toast.error(`Copie impossible. Le lien : ${url}`)
+      toast.error(`Copie impossible. ${dit} à envoyer : ${texte}`)
     }
     if (!row.ouvert || row.demande_le) lire()
   }, "Le lien n'a pas pu être copié.")
@@ -120,7 +122,7 @@ export default function LiensEnvoyesAdmin() {
                       aria-label={`Envoyer à ${r.client_nom} : ${nomDuLien(r)}`}><Send /> Envoyer</Button>
             )}
             <Button size="sm" variant="outline" disabled={pris} onClick={() => copier(r)}
-                    aria-label={`Copier le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
+                    aria-label={`${r.type === 'dossier' ? 'Copier le message et le lien' : 'Copier le lien'} de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
             {r.ouvert && (
               <Button size="sm" variant="ghost" disabled={pris} onClick={() => couper(r)}
                       aria-label={`Couper le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Unlink /> Couper</Button>

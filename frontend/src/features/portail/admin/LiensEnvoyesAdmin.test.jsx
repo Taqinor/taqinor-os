@@ -38,11 +38,11 @@ describe('PT-44 — les liens envoyés', () => {
   it('MAQ-1 — « Votre dossier » redemandé : « Copier » en refait un neuf et relit la liste', async () => {
     const ecrire = vi.fn(() => Promise.resolve())
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: ecrire } })
-    portailApi.dossier.ouvrirLien.mockResolvedValue({ data: { url: 'https://exemple.test/dossier/neuf' } })
+    portailApi.dossier.ouvrirLien.mockResolvedValue({ data: { url: 'https://exemple.test/dossier/neuf', message: 'Bonjour Nadia Alaoui, voici votre dossier : https://exemple.test/dossier/neuf' } })
     ouvrir([{ ...dossier, ouvert: false, demande_le: '2027-01-02' }])
     expect((await screen.findAllByText('Nouveau lien demandé')).length).toBeGreaterThan(0)
-    fireEvent.click(await bouton(/Copier le lien de Nadia Alaoui/))
-    await waitFor(() => expect(ecrire).toHaveBeenCalledWith('https://exemple.test/dossier/neuf'))
+    fireEvent.click(await bouton(/Copier le message et le lien de Nadia Alaoui/))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledWith('Bonjour Nadia Alaoui, voici votre dossier : https://exemple.test/dossier/neuf'))
     await waitFor(() => expect(portailApi.admin.liensEnvoyes.liste).toHaveBeenCalledTimes(2))
     vi.unstubAllGlobals()
   })
@@ -82,7 +82,7 @@ describe('PT-44 — les liens envoyés', () => {
 
   it('« Votre dossier » montre des montants : jamais proposé au numéro du chantier', async () => {
     ouvrir([dossier])
-    await bouton(/Copier le lien de Nadia Alaoui/)
+    await bouton(/Copier le message et le lien de Nadia Alaoui/)
     expect(screen.queryByRole('button', { name: /Envoyer/ })).toBeNull()
   })
 

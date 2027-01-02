@@ -282,9 +282,9 @@ def _envoyer_identifiants_portail(
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         adresse = adresse or adresse_portail(portee_libelle)
-        from .courriels import corps_identifiants, nom_du_client
+        from .courriels import a_l_espace, corps_identifiants, nom_du_client
         return bool(send_mail(
-            subject=f'Votre accès au portail {portee_libelle} {societe}',
+            subject=f'Votre accès {a_l_espace(portee_libelle)} {societe}',
             message=corps_identifiants(
                 nom_du_client(company, user.portail_client_id), portee_libelle,
                 societe, adresse, user.username, mot_de_passe),
@@ -779,7 +779,7 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
         lien = (f'{base}/portail/invitation/accepter'
                 f'#token={invitation.token_invitation}')  # SEC-2 : jamais envoyé au serveur ni journalisé
         return bool(send_mail(
-            subject=f"Invitation au portail {societe}",
+            subject=f"Invitation à l'espace client {societe}",
             message=corps_invitation(
                 nom_du_client(company, invitation.compte_portail_client.client_id),
                 societe, lien, f'{base}{PAGE_PORTAIL["client"]}', invitation.expire_le),

@@ -47,5 +47,6 @@
     "visite": {"etat": "planifiee", "date_prevue": "2027-01-12", "heure_debut": "09:30"}
   },
   "exemple_reponse_devis": {"reponse": {"type": "modifier", "le": "2027-01-02"}},
-  "exemple_lien": {"url": "https://exemple.test/dossier/jeton", "expire_le": "2027-02-01T09:00:00Z"}
+  "exemple_lien": {"url": "https://exemple.test/dossier/jeton",
+    "message": "Bonjour Nadia Alaoui, voici votre dossier : vos devis, vos factures et vos documents. Il s'ouvre sans mot de passe : https://exemple.test/dossier/jeton", "expire_le": "2027-02-01T09:00:00Z"}
 }

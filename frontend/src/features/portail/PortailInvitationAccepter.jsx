@@ -95,8 +95,9 @@ export default function PortailInvitationAccepter() {
     <Button asChild><Link to="/login">{t('connexion')}</Link></Button>
   )
 
+  // POI-3 — ancrée en haut, jamais centrée : le formulaire, plus haut que « Vérification… », faisait sauter le titre.
   return (
-    <main className={`mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4 ${CIBLES}`}
+    <main className={`mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 p-4 pt-[12vh] ${CIBLES}`}
          lang={langue} dir={directionLangue(langue)}>
       <div className="flex flex-wrap items-center gap-3">
         {marque.logoUrl ? (

@@ -546,6 +546,11 @@ export function checkClientFirstLoad(distDir) {
   const communs = [...html.matchAll(/(?:src|href)="\/assets\/([^"]+)"/g)].map((m) => m[1])
   const table = JSON.parse(html.match(/<script>(\[\[.*?\]\]\])\.forEach/)?.[1] || '[["(entrée)",[]]]')
   const violations = []
+  // POI-3 — une feuille de styles avant « Chargement de votre page… » retient ce premier texte (0,6 s contre 3,9 s).
+  const feuille = html.indexOf('rel="stylesheet"')
+  if (feuille !== -1 && feuille < html.indexOf('id="root"')) {
+    violations.push('  - client.html : une feuille de styles précède « Chargement de votre page… » et retient le premier texte')
+  }
   const pages = table.map(([adresse, fichiers]) => {
     const tous = fermetureStatique(assetsDir, [...communs, ...fichiers.map((f) => f.replace('assets/', ''))])
     const kb = [...tous].reduce((somme, f) => somme + gzipSizeKb(path.join(assetsDir, f)), 0)

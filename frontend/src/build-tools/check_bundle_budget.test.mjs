@@ -147,14 +147,14 @@ test('chunk count metric is reported and a runaway chunk count fails', () => {
 
 // POI-2 — premier écran d'un lien client : on suit les imports RÉELS, pas les seules balises de
 // préchargement (l'outil toiture arrivait par un import statique qu'aucune balise n'annonçait).
-function avecPageClient(tailleEntreeKb, importe = '') {
+function avecPageClient(tailleEntreeKb, importe = '', tete = '') {
   const dir = makeDistDir()
   writeJsOfGzipSizeKb(path.join(dir, 'assets', 'gros-abc.js'), tailleEntreeKb)
   writeJsOfGzipSizeKb(path.join(dir, 'assets', 'roof-tool-abc.js'), 1)
   writeFileSync(path.join(dir, 'assets', 'client-abc.js'), 'import{a as b}from"./gros-abc.js";')
   writeFileSync(path.join(dir, 'assets', 'Dossier-abc.js'), importe)
   writeFileSync(path.join(dir, 'client.html'),
-    '<script type="module" src="/assets/client-abc.js"></script>'
+    tete + '<script type="module" src="/assets/client-abc.js"></script><div id="root"></div><link rel="stylesheet" href="/x.css">'
     + '<script>[["/dossier",["assets/Dossier-abc.js"]]].forEach(function(p){})</script>')
   try { return checkBundleBudget(dir) } finally { rmSync(dir, { recursive: true, force: true }) }
 }
@@ -174,4 +174,9 @@ test('POI-2 — un lien client au-dessus du plafond échoue en nommant la page',
 test('POI-2 — un lien client qui importe l\'outil toiture échoue, même sans balise de préchargement', () => {
   const r = avecPageClient(40, 'import"./roof-tool-abc.js";')
   assert.ok(r.violations.some((v) => v.includes('télécharge roof-tool-abc.js')))
+})
+
+test('POI-3 — une feuille de styles avant le premier texte échoue', () => {
+  const r = avecPageClient(40, '', '<link rel="stylesheet" href="/y.css">')
+  assert.ok(r.violations.some((v) => v.includes('retient le premier texte')))
 })

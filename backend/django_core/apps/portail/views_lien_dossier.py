@@ -15,6 +15,7 @@ from . import lien_dossier
 
 _LIEN = inline_serializer('LienDossierClient', {
     'url': serializers.CharField(allow_null=True),
+    'message': serializers.CharField(allow_null=True),
     'expire_le': serializers.DateTimeField(allow_null=True)})
 
 
@@ -54,8 +55,13 @@ class LienDossierClientView(APIView):
     @staticmethod
     def _servi(request, lien):
         from apps.ventes.services import public_url
-        return {'url': public_url(f'/dossier/{lien.token}', request) if lien else None,
-                'expire_le': lien.expire_le if lien else None}
+
+        from .courriels import message_lien_dossier, nom_du_client
+        if not lien:
+            return {'url': None, 'message': None, 'expire_le': None}
+        url = public_url(f'/dossier/{lien.token}', request)
+        return {'url': url, 'expire_le': lien.expire_le,
+                'message': message_lien_dossier(nom_du_client(lien.company, lien.client_id), url)}
 
     @extend_schema(responses=_LIEN)
     def get(self, request, client_id):

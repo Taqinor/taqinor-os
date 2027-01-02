@@ -105,7 +105,7 @@ function roofBuilderTsPlugin() {
 // POI-2 — ce que les pages des liens client (client.html) prennent de Radix et des icônes ; le reste
 // n'est chargé que par l'application. Plafond tenu par scripts/check_bundle_budget.mjs.
 const RADIX_SOCLE = /[\\/]node_modules[\\/]@radix-ui[\\/](primitive|react-(compose-refs|context|dialog|dismissable-layer|focus-guards|focus-scope|id|label|portal|presence|primitive|slot|use-[a-z-]+))[\\/]/
-const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?!icons[\\/]|lucide-react)|[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](camera|check|chevron-right|circle-alert|circle-check|circle-exclamation-point|clock|download|file-text|info|key-round|pen-line|shield-check|star|sun|triangle-alert|triangle-exclamation-point|wifi-off|x)\.m?js$/
+const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?!icons[\\/]|lucide-react)|[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](camera|check|chevron-right|circle-alert|circle-check|circle-exclamation-point|clock|download|eraser|file-text|info|key-round|pen-line|shield-check|star|sun|triangle-alert|triangle-exclamation-point|wifi-off|x)\.m?js$/
 
 // POI-2 — client.html : pas de manifeste (un client n'installe pas l'ERP sur son téléphone), et le morceau de
 // la page demandée part en même temps que l'entrée, au lieu d'attendre qu'elle soit lue.
@@ -130,7 +130,14 @@ const pageDuClient = {
         return [adresse.split('/:')[0], [...fermeture(page.fileName)].filter((n) => !dejaLa.has(n))]
       })
       const script = `<script>${JSON.stringify(table)}.forEach(function(p){if((location.pathname+'/').indexOf(p[0]+'/')===0)p[1].forEach(function(f){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href='/'+f;document.head.appendChild(l)})})</script>`
-      return html.replace(/\s*<link rel="manifest"[^>]*>/, '').replace('</head>', () => `  ${script}\n  </head>`)
+      // POI-3 — les feuilles passent APRÈS « Chargement de votre page… » : le navigateur affiche cette phrase sans
+      // les attendre ; les scripts, eux, les attendent toujours (jamais de page sans style).
+      const feuilles = []
+      return html
+        .replace(/\s*<link rel="manifest"[^>]*>/, '')
+        .replace(/\s*<link rel="stylesheet"[^>]*>/g, (lien) => { feuilles.push(lien); return '' })
+        .replace('</head>', () => `  ${script}\n  </head>`)
+        .replace('</body>', () => `${feuilles.join('')}\n  </body>`)
     },
   },
 }

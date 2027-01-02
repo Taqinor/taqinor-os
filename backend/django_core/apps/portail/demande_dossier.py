@@ -8,7 +8,7 @@ from django.utils import timezone
 
 RESUME_TACHE = 'Le client demande un nouveau lien « Votre dossier »'
 NOTE_TACHE = ("Le lien « Votre dossier » qu'il a reçu ne s'ouvre plus. Dans « Liens envoyés », « Copier » "
-              "en donne un neuf : envoyez-le au numéro noté dans le dossier.")
+              "donne le message et son lien neuf : envoyez-le au numéro noté dans le dossier.")
 
 
 def _demandes(company):

@@ -212,6 +212,12 @@ describe('PT-24 — « Votre dossier »', () => {
     api.post.mockResolvedValueOnce({ data: exempleContrat('portail', 'dossier_client', 'exemple_lien') })
     fireEvent.click(await screen.findByRole('button', { name: 'Créer le lien' }))
     expect(await screen.findByLabelText('Lien à envoyer au client')).toHaveValue('https://exemple.test/dossier/jeton')
+    // MSG-1 — ce qui part au client a un mot et un nom, pas une adresse nue.
+    const ecrire = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: ecrire } })
+    fireEvent.click(screen.getByRole('button', { name: 'Copier le message' }))
+    expect(ecrire).toHaveBeenCalledWith(expect.stringMatching(/^Bonjour Nadia Alaoui, .*https:\/\/exemple\.test\/dossier\/jeton$/))
+    vi.unstubAllGlobals()
     api.delete.mockResolvedValueOnce({})
     fireEvent.click(screen.getByRole('button', { name: 'Fermer le lien' }))
     expect(await screen.findByRole('button', { name: 'Créer le lien' })).toBeInTheDocument()
