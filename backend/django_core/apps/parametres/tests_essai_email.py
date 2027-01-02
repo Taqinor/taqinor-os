@@ -73,9 +73,14 @@ class EssaiEmailTests(TestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_un_texte_jamais_utilise_ne_s_essaie_pas(self):
-        r = self.essayer(cle='facture', corps='Payez ici {lien}')
+        r = self.essayer(cle='facture', corps='')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(mail.outbox, [])
+
+    def test_un_texte_a_lien_s_essaie_avec_un_lien_d_exemple(self):
+        r = self.essayer(cle='facture', corps='Payez ici {lien}')  # D-PP-47
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('Payez ici https://exemple.com/suivi', mail.outbox[0].body)
 
     def test_un_echec_d_envoi_n_est_jamais_annonce_comme_parti(self):
         with mock.patch.object(

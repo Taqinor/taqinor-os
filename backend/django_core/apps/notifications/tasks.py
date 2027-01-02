@@ -105,10 +105,8 @@ def rappel_fetes_mobiles(now=None):
             libelles = ', '.join(FETES_MOBILES_LIBELLES[cle] for cle in manquantes)
             title = f'Fêtes mobiles {annee_suivante} à saisir'
             body = (
-                f'{len(manquantes)} fête(s) mobile(s) de {annee_suivante} '
-                f'restent à saisir : {libelles}. Sans cette saisie, le '
-                'calendrier RH/projet de janvier calculera des jours ouvrés '
-                'incorrects.')
+                f'Fêtes de {annee_suivante} à saisir : {libelles}. Sans ces '
+                "dates, l'ERP comptera ces jours comme travaillés.")
             for admin in _admins_rh(company):
                 notify(admin, EventType.FETES_MOBILES_A_SAISIR, title,
                        body=body, company=company)

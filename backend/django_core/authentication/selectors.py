@@ -78,7 +78,31 @@ def active_company_ids():
     return list(active_companies().values_list('id', flat=True))
 
 
-def revoke_user_sessions(user):
+def peut_se_connecter(user):
+    """TR-76 — la règle de connexion : compte actif, accès pas terminé. Lue par
+    simplejwt (``USER_AUTHENTICATION_RULE``) et à chaque requête."""
+    return user is not None and user.is_active and not user.acces_termine
+
+
+def oublier_appareils_retenus(user, sauf=''):
+    """TR-65, TR-68 — le code à 6 chiffres est redemandé partout, sauf sur
+    l'appareil qui présente le jeton ``sauf``. Rend le nombre d'appareils."""
+    from django.utils import timezone
+    retenus = user.trusted_devices.filter(revoque_le__isnull=True)
+    if sauf:
+        retenus = retenus.exclude(device_fingerprint=sauf)
+    return retenus.update(revoque_le=timezone.now())
+
+
+def fermer_liens(user):
+    """Les liens de mot de passe encore ouverts de ``user`` ne servent plus."""
+    from django.utils import timezone
+    maintenant = timezone.now()
+    user.liens_mot_de_passe.filter(
+        utilise_le=None, expire_le__gt=maintenant).update(expire_le=maintenant)
+
+
+def revoke_user_sessions(user, sauf_jti=None, sauf_appareil=''):
     """Révoque TOUTES les sessions actives d'un utilisateur (NTSEC5/10/25).
 
     Marque chaque ``UserSession`` non révoquée ``revoked=True`` ET blackliste
@@ -86,11 +110,20 @@ def revoke_user_sessions(user):
     rafraîchir d'accès. Fondation partagée : révocation de sessions lors d'un
     déprovisioning SCIM, d'une éviction de session concurrente ou d'une
     désactivation de compte dormant. Renvoie le nombre de sessions révoquées.
+    ``sauf_jti`` (TR-65) : la séance de l'appareil en main reste ouverte.
+
+    Dans le même geste, aucun appareil ne reste dispensé du code à 6 chiffres
+    (``sauf_appareil`` : celui en main), et les liens de mot de passe d'un
+    compte désactivé ne se rouvrent pas à sa réactivation.
     """
     if user is None or not getattr(user, 'pk', None):
         return 0
     from authentication.models import UserSession
-    sessions = list(UserSession.objects.filter(user=user, revoked=False))
+    oublier_appareils_retenus(user, sauf=sauf_appareil)
+    if not user.is_active:
+        fermer_liens(user)
+    sessions = list(UserSession.objects.filter(
+        user=user, revoked=False).exclude(jti=sauf_jti or ''))
     n = 0
     for s in sessions:
         try:
@@ -222,10 +255,15 @@ def basculer_acces_comptes(actif, **filtre):
     ``filtre`` porte toujours la société (``company=...``). Renvoie le nombre
     de comptes touchés.
     """
+    from authentication.journal_comptes import tracer_acces
     from authentication.models import CustomUser
     comptes = CustomUser.objects.filter(**filtre)
-    a_fermer = [] if actif else list(comptes.filter(is_active=True))
+    changes = list(comptes.exclude(is_active=actif))
+    a_fermer = [] if actif else changes
     nb = comptes.update(is_active=actif)
     for compte in a_fermer:
+        compte.is_active = False
         revoke_user_sessions(compte)
+    for compte in changes:
+        tracer_acces(compte, actif)
     return nb

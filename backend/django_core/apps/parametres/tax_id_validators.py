@@ -73,6 +73,17 @@ def validate_ice_ma(value) -> dict:
     return _ok()
 
 
+# ── Coordonnées bancaires — RIB marocain (24 chiffres) ou IBAN ─────────────
+def validate_rib(value) -> dict:
+    """Forme seulement : la clé n'est pas vérifiée, un vrai numéro n'est
+    jamais refusé. Vide accepté."""
+    rib = _SEPARATEURS_RE.sub('', str(value or '').translate(_CHIFFRES_ARABES)).upper()
+    if not rib or re.fullmatch(r'\d{24}|[A-Z]{2}\d{2}[A-Z0-9]{11,30}', rib):
+        return _ok()
+    return _erreur('Le RIB doit comporter 24 chiffres '
+                   f'(reçu {len(rib)} caractère(s)), ou être un IBAN complet.')
+
+
 # ── France — SIRET (14 chiffres + clé de Luhn) ─────────────────────────────
 def _luhn_valide(chiffres: str) -> bool:
     total = 0

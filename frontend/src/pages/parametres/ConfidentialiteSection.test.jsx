@@ -9,15 +9,13 @@ import { configureStore } from '@reduxjs/toolkit'
    admin/responsable. */
 
 const {
-  listRegistre, createRegistre, updateRegistre, removeRegistre, exportCsv,
+  listRegistre, createRegistre, exportCsv,
   listDsr, createDsr, traiterDsr,
 } = vi.hoisted(() => ({
   listRegistre: vi.fn(() => Promise.resolve({
     data: [{ id: 1, code: 'leads_clients', finalite: 'Gestion des prospects', base_legale: 'Consentement', actif: true }],
   })),
   createRegistre: vi.fn(() => Promise.resolve({ data: {} })),
-  updateRegistre: vi.fn(() => Promise.resolve({ data: {} })),
-  removeRegistre: vi.fn(() => Promise.resolve({ data: {} })),
   exportCsv: vi.fn(() => Promise.resolve({ data: new Blob(['x']), headers: {} })),
   listDsr: vi.fn(() => Promise.resolve({
     data: [{ id: 5, subject_identifier: 'client@x.ma', kind: 'acces', statut: 'recue' }],
@@ -30,8 +28,7 @@ vi.mock('../../api/coreApi', () => ({
   default: {
     confidentialite: {
       registreTraitements: {
-        list: listRegistre, create: createRegistre, update: updateRegistre,
-        remove: removeRegistre, exportCsv,
+        list: listRegistre, create: createRegistre, exportCsv,
       },
       dsrRequests: { list: listDsr, create: createDsr, traiter: traiterDsr },
     },
@@ -82,6 +79,13 @@ describe('ConfidentialiteSection (XPLT23)', () => {
     expect(screen.getByText('Gestion des prospects')).toBeInTheDocument()
     expect(screen.getByText('client@x.ma')).toBeInTheDocument()
     expect(screen.getAllByText('Accès (export)').length).toBeGreaterThan(0)
+  })
+
+  it('une ligne du registre ne propose ni interrupteur ni suppression : le serveur les refuse toujours', async () => {
+    renderWithRole('admin')
+    await screen.findByText('Gestion des prospects')
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.queryByRole('button', { name: /supprimer/i })).toBeNull()
   })
 
   it('montre un 403 DSR comme un refus nommant le droit, pas comme une panne (ERR-APFS-DSR-ECRAN-REFUS-GENERIQUE)', async () => {

@@ -14,7 +14,7 @@ import { cibleDepuisEcran, EVENEMENT_SAISIR, libelleDeCible } from './cibleEcran
 
 /* ============================================================================
    TCH102 — `BoutonTachesIci` : la pastille ✓+ de l'en-tête de l'ERP (spec-6a-erp.md « Écrans »).
-   Sur la fiche d'un lead, d'un client ou d'un devis (`cibleDepuisEcran`), elle montre le NOMBRE de
+   Sur la fiche d'un lead, d'un client, d'un devis ou d'un chantier (`cibleDepuisEcran`), elle montre le NOMBRE de
    tâches ouvertes liées à cet objet — `GET taches/taches/?cible=&cible_id=&ouvertes=1`, UNE requête
    par objet affiché, relue quand une tâche est créée (`taqinor:taches:creees`) ou à l'ouverture de la
    liste. Au clic : la liste (cocher = terminer, comme partout : optimiste, « Annuler »), et

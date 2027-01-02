@@ -153,3 +153,66 @@ class DocumentTemplatesApiTest(TestCase):
         api = _auth(limited)
         r = api.patch(PUT_URL, {'cgv_titre': 'Z'}, format='json')
         self.assertIn(r.status_code, (401, 403))
+
+
+class AccoladesRefuseesTest(TestCase):
+    """Une accolade que le PDF ne remplit pas partait telle quelle."""
+
+    def test_seule_une_accolade_neuve_et_inconnue_est_refusee(self):
+        company = _company('accolades', 'Accolades')
+        api = _auth(User.objects.create_user(
+            username='accolades', password='x', role_legacy='admin',
+            company=company))
+        for corps, bon in (
+                ({'cgv_bullets': ['Acompte {acompte} %']}, True),
+                ({'cgv_bullets': ['Acompte {acompte %']}, False),
+                ({'cgv_bullets': ['Le {date}']}, False),
+                ({'acceptance_stamp': 'Accepté le {date} par {nom}'}, True),
+                ({'bpa_titre': 'Bon {nom}'}, False),
+                ({'validite_onepage': '{validite}'}, True),
+                ({'cgv_par_mode': {'commercial': {
+                    'titre': '', 'bullets': ['{echeancier}']}}}, True),
+                ({'cgv_par_mode': {'commercial': {
+                    'titre': '', 'bullets': ['{acompte}']}}}, False)):
+            r = api.patch(PUT_URL, corps, format='json')
+            self.assertEqual(r.status_code, 200 if bon else 409, (corps, r.data))
+            if not bon:
+                self.assertIn('Mots possibles', r.data['detail'])
+        ancien = DocumentTemplates.get(company=company)
+        ancien.cgv_bullets = ['Vieux {texte']
+        ancien.save()
+        r = api.patch(PUT_URL, {'cgv_bullets': ['Vieux {texte', 'Neuf']},
+                      format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+
+class TextesParDefautTest(TestCase):
+    """L'écran montre les textes du moteur, jamais une copie à lui."""
+
+    def test_modifier_une_puce_garde_la_date_reelle(self):
+        from apps.ventes.quote_engine.clauses_cgv import (
+            cgv_bullets_defaut, remplir_cgv_bullets)
+        company = _company('defauts', 'Défauts')
+        user = User.objects.create_user(
+            username='defauts', password='x', role_legacy='admin',
+            company=company)
+        api = _auth(user)
+        defauts = api.get(GET_URL).data['textes_par_defaut']
+        self.assertNotRegex(str(defauts), r'\d+ jours|87,4|&#')
+        # ACAL1221 — le barème est national.
+        self.assertIn('barème national', defauts['cgv_bullets'][-1])
+        puces = [*defauts['cgv_bullets'], 'Une puce de plus']
+        r = api.patch(PUT_URL, {
+            'cgv_bullets': puces, 'textes_par_defaut': {'cgv_titre': 'non'}},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['textes_par_defaut'], defauts)
+        valeurs = dict(acompte=30, materiel=60, solde=10, tva_note='TVA',
+                       valid_until='16/02/2027')
+        from html import unescape
+        imprime = [unescape(p) for p in remplir_cgv_bullets(
+            r.data['cgv_bullets'], **valeurs)]
+        d_origine = [unescape(p) for p in remplir_cgv_bullets(
+            cgv_bullets_defaut('fr', neuf=True), **valeurs)]
+        self.assertEqual(imprime, [*d_origine, 'Une puce de plus'])
+        self.assertIn('16/02/2027', imprime[0])

@@ -190,16 +190,17 @@ class JetonAccesPortailTests(TestCase):
     # ── ADRG96 — le client d'un compte ne se réaffecte pas ─────────────────
 
     def test_le_client_d_un_compte_ne_se_reaffecte_pas(self):
-        """ADRG96 (C-ADRG-053) — un compte au rôle système « Commercial » (semé
-        comme ``init_roles``) PATCH ``{client: B}`` sur le compte de A ⇒ 409
+        """ADRG96 (C-ADRG-053) — un compte au rôle système « Commercial responsable » (semé
+        comme ``init_roles`` ; BUR-1 : le Commercial n'atteint plus la route)
+        PATCH ``{client: B}`` sur le compte de A ⇒ 409
         sur ``client``, le compte reste à A et le jeton de A sert toujours le
         client A ; renvoyer le MÊME client reste accepté. Mutant : retirer
         ``validate_client`` ⇒ échec (200, relevé de B par le jeton de A)."""
         from apps.roles.models import Role
         from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
         role = Role.objects.create(
-            company=self.co, nom='Commercial', est_systeme=True,
-            permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Commercial']))
+            company=self.co, nom='Commercial responsable', est_systeme=True,
+            permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Commercial responsable']))
         commercial = auth(CustomUser.objects.create_user(
             username='adrg96-commercial', password='motdepasse-test-1234',
             company=self.co, role_legacy='normal', role=role))

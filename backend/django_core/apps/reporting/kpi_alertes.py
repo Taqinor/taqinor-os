@@ -24,7 +24,7 @@ from decimal import Decimal
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, viewsets
 
-from authentication.permissions import IsResponsableOrAdmin
+from authentication.permissions import IsAdminOrResponsableTier
 from core.conflit_etat import ConflitEtat
 from core.champs_stricts import ChampsStrictsMixin, IdInconnu404Mixin, TexteLie
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
@@ -185,7 +185,7 @@ class KpiAlerteViewSet(TenantMixin, viewsets.ModelViewSet):
     par cohérence avec les autres réglages de Paramètres)."""
     serializer_class = KpiAlerteSerializer
     parser_classes = [JSONParser]
-    permission_classes = [IsResponsableOrAdmin]
+    permission_classes = [IsAdminOrResponsableTier]
     queryset = KpiAlerte.objects.all()
 
 

@@ -29,7 +29,8 @@ class ResteAReglerTests(TestCase):
         self.company = Company.objects.create(nom='TP28', slug='tp28')
         self.autre = Company.objects.create(nom='TP28 autre', slug='tp28b')
         self.user = User.objects.create_user(
-            username='tp28', password='x', company=self.company)
+            username='tp28', password='x', company=self.company,
+            role_legacy='responsable')
         CompanyProfile.get(company=self.company)
 
     def _regler(self, company, **valeurs):

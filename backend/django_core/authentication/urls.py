@@ -2,7 +2,7 @@ from django.urls import path, include
 from drf_spectacular.utils import extend_schema_view
 from rest_framework.routers import DefaultRouter
 from .corps_requetes import SCHEMA_LOGOUT, exiger_corps
-from .appareils import MesAppareilsView
+from .appareils import FermerLesAutresView, MesAppareilsView
 from .views import (
     RegisterView,
     RegisterCompanyView,
@@ -24,10 +24,13 @@ from .views import (
     SwitchCompanyView,
 )
 from .views_console_create import TenantConsoleCreateView
+from .views_gestes_compte import GestesUrgentsViewSet
+from .views_invitations import InvitationViewSet
 from .views_mot_de_passe_oublie import (
     ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
 )
 from .views_telephone import MonTelephoneView
+from .views_acces import QuiOuvreView
 from .views_console import (
     TenantConsoleListView,
     TenantConsoleStatutView,
@@ -78,8 +81,11 @@ urlpatterns = [
     path('auth/2fa/disable/', TwoFactorDisableView.as_view(), name='auth_2fa_disable'),
     # Sessions actives & révocation + rotation du mot de passe (N96).
     # D-PP-18 — « Mes appareils » : les séances ouvertes, en clair.
+    path('auth/qui-ouvre/', QuiOuvreView.as_view(), name='auth_qui_ouvre'),
     path('auth/mes-appareils/', MesAppareilsView.as_view(),
          name='auth_mes_appareils'),
+    path('auth/mes-appareils/fermer-les-autres/', FermerLesAutresView.as_view(),
+         name='auth_fermer_les_autres'),
     path('auth/sessions/', SessionListView.as_view(), name='auth_sessions'),
     path('auth/sessions/<int:pk>/revoke/', SessionRevokeView.as_view(),
          name='auth_session_revoke'),
@@ -120,5 +126,19 @@ urlpatterns = [
     # d'authentification reste minimale), et cette app de FONDATION ne doit pas
     # importer une app satellite. La composition inter-apps est le rôle de
     # l'urlconf racine.
+    # TR-23 à TR-25 — inviter une personne ; renvoyer, copier, annuler.
+    path('users/inviter/', InvitationViewSet.as_view({'post': 'inviter'}),
+         name='users-inviter'),
+    path('users/<int:pk>/invitation/', InvitationViewSet.as_view(
+        {'post': 'renvoyer', 'delete': 'annuler'}), name='users-invitation'),
+    path('users/<int:pk>/invitation/lien/', InvitationViewSet.as_view(
+        {'post': 'copier_lien'}), name='users-invitation-lien'),
+    # TR-36 et TR-37 — débloquer un compte ; fermer tous ses appareils.
+    path('users/<int:pk>/debloquer/', GestesUrgentsViewSet.as_view(
+        {'post': 'debloquer'}), name='users-debloquer'),
+    path('users/<int:pk>/fermer-appareils/', GestesUrgentsViewSet.as_view(
+        {'post': 'fermer_appareils'}), name='users-fermer-appareils'),
+    path('users/<int:pk>/retirer-double-verification/', GestesUrgentsViewSet.as_view(
+        {'post': 'retirer_double_verification'}), name='auth_retirer_double_verification'),
     path('', include(router.urls)),
 ]

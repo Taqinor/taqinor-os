@@ -29,7 +29,7 @@ import { toast } from '../../ui/confirm'
 // VX233 — feed d'audit extrait, verrouillé sur la section « tarification ».
 import SettingsAuditFeed from './SettingsAuditFeed'
 import { useHasPermission } from '../../hooks/useHasPermission'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
 
 // Champ numérique étiqueté + indice. step="any" : la frappe reste souveraine.
@@ -73,7 +73,7 @@ export default function TarificationSection() {
   const [lectureEchouee, setLectureEchouee] = useState(false)
   const { resultat, reussir, echouer, effacer } =
     useResultatEnregistrement([form, tiers, lot5, pompage, ci])
-  const recaler = useBrouillonGarde([form, tiers, lot5, pompage, ci])
+  const { recaler, modifie } = useBrouillon([form, tiers, lot5, pompage, ci])
 
   const charger = useCallback(() => {
     parametresApi.getTariffSettings()
@@ -474,8 +474,8 @@ export default function TarificationSection() {
         </div>
       )}
 
-      <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
-        lectureSeule={!peutModifier} desactive={lectureEchouee} portee="tarification" />
+      {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
+        desactive={lectureEchouee} portee="tarification" />}
 
       {/* VX233 — historique des changements de la TARIFICATION (section
           « tarification » seule) : qui a changé le barème/ROI, quand,
