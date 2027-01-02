@@ -309,7 +309,10 @@ _FICHE_REPONSE = inline_serializer('ApprobationsFicheReponse', {
 })
 
 
-@extend_schema(responses={200: _FICHE_REPONSE, 404: OpenApiTypes.OBJECT})
+@extend_schema(responses={
+    200: _FICHE_REPONSE,
+    404: inline_serializer('ApprobationsFicheIntrouvable', {
+        'detail': drf_serializers.CharField()})})
 @api_view(['GET'])
 @permission_classes([IsAnyRole])
 @schema(mots_operation(get='fiche'))

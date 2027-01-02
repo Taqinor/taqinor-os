@@ -682,5 +682,7 @@
 /* L5 E10 — masquer / remettre la bande. */
 .home-menu-bande-masquer { min-height: 44px; color: var(--portal-fg-soft); }
 .home-menu-bande-remettre { min-height: 44px; margin-top: 4px; color: var(--portal-fg-soft); }
-.home-menu-bande-masquer:hover,
-.home-menu-bande-remettre:hover { background: var(--portal-field); color: var(--portal-fg); }
+@media (hover: hover) {
+  .home-menu-bande-masquer:hover,
+  .home-menu-bande-remettre:hover { background: var(--portal-field); color: var(--portal-fg); }
+}

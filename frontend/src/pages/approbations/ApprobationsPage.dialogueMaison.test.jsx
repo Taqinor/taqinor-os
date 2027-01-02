@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { render, screen, waitFor, cleanup, within } from '@testing-library/react'
+import { screen, waitFor, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 /* APAR41 — refus unitaire et demande de complément passent par le dialogue
@@ -49,18 +47,15 @@ vi.mock('../../api/axios', async () => {
 import reportingApi from '../../api/reportingApi'
 import ApprobationsPage from './ApprobationsPage'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import { withProviders } from '../../test/renderAvecProviders'
 
 function renderPage() {
   const store = configureStore({
     reducer: { auth: (s = { user: { id: 1 }, role: 'admin', permissions: [] }) => s },
   })
-  return render(
+  return withProviders(
     <Provider store={store}>
-      <MemoryRouter>
-        <ThemeProvider>
-          <ConfirmProvider><ApprobationsPage /></ConfirmProvider>
-        </ThemeProvider>
-      </MemoryRouter>
+      <ConfirmProvider><ApprobationsPage /></ConfirmProvider>
     </Provider>,
   )
 }
