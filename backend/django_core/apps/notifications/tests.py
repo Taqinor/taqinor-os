@@ -5,7 +5,9 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.db import connection
 from django.test import TestCase, override_settings, SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework.parsers import JSONParser
@@ -1565,7 +1567,7 @@ class VolumeEtDeuxSocietesTests(TestCase):
         with self.assertNumQueries(requetes):
             return api.get(self.URL + suite).data
 
-    def _lignes(self, nombre):
+    def _lignes(self, nombre, etat=lambda i: {}):
         types = [
             (EventType.LEAD_ASSIGNED, '/crm/leads?lead={}'),
             (EventType.SAV_TICKET_OPENED, '/sav?ticket={}'),
@@ -1577,7 +1579,8 @@ class VolumeEtDeuxSocietesTests(TestCase):
             Notification(
                 company=self.company, recipient=self.user, auteur=self.user,
                 event_type=types[i % 5][0], title=f'Ligne {i}',
-                link=types[i % 5][1].format(i)) for i in range(nombre)])
+                link=types[i % 5][1].format(i), **etat(i))
+            for i in range(nombre)])
 
     def test_le_nombre_de_requetes_ne_depend_pas_du_nombre_de_lignes(self):
         for nombre in (5, 500):
@@ -1589,6 +1592,34 @@ class VolumeEtDeuxSocietesTests(TestCase):
             self.assertEqual(compte['unread'], nombre)
             self.assertEqual(
                 compte['actions'] + compte['infos'], nombre)
+
+    def test_cinq_mille_lignes_et_un_long_historique(self):
+        """5 000 lignes dont 300 non lues, et des années d'archives : autant
+        de requêtes, et le compteur ne lit que les 300."""
+        self._lignes(5000, lambda i: {
+            'read': i < 4700,
+            'terminee_le': timezone.now() if i < 2000 else None})
+        Notification.objects.bulk_create([Notification(
+            company=self.company, recipient=self.user, archived=True,
+            event_type=EventType.STOCK_LOW, title='Ancienne')
+            for _ in range(5000)])
+        with connection.cursor() as curseur:
+            curseur.execute('ANALYZE notifications_notification')
+        for suite in ('', '?vue=a_faire', '?vue=info', '?vue=terminees'):
+            self.lire(suite, requetes=4)
+        with CaptureQueriesContext(connection) as requetes:
+            compte = self.lire('unread-count/', requetes=4)
+        self.assertEqual(compte['unread'], 300)
+        du_compteur = next(r['sql'] for r in requetes
+                           if 'COUNT(*)' in r['sql'])
+        with connection.cursor() as curseur:
+            # Ici toute la table est à cette personne : seul cas où la relire
+            # en entier serait juste.
+            curseur.execute('SET LOCAL enable_seqscan = off')
+            curseur.execute(f'EXPLAIN (ANALYZE, FORMAT JSON) {du_compteur}')
+            plan = str(curseur.fetchone()[0])
+        self.assertIn('notif_cloche_idx', plan)
+        self.assertNotIn("'Rows Removed by Filter'", plan)
 
     def _rafale(self, event_type, dossier, lien):
         with self.captureOnCommitCallbacks(execute=True):

@@ -178,6 +178,32 @@ class PurgeNotificationsAnciennesTests(TestCase):
         self.assertFalse(Notification.objects.filter(pk=faite.pk).exists())
         self.assertTrue(Notification.objects.get(pk=info.pk).archived)
 
+    def test_classer_ne_fait_rien_supprimer(self):
+        """D-PP-33 — la purge de la nuit qui suit garde tout ce que la
+        commande a classé, et les archives qu'elle n'a pas à toucher."""
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from .sweeps import _sweep_purge_notifications
+        a_faire, archivee, recente = (
+            self._create_at(read=False, days_old=j) for j in (90, 200, 10))
+        Notification.objects.filter(pk=a_faire.pk).update(
+            event_type=EventType.APPROVAL_REQUESTED)
+        Notification.objects.filter(pk=archivee.pk).update(archived=True)
+        sortie = StringIO()
+        call_command('classer_anciennes_notifications', '--appliquer',
+                     f'--avant={timezone.now().isoformat()}', stdout=sortie)
+        self.assertIn('2 ligne(s) classée(s)', sortie.getvalue())
+        self.assertIn('1 ont plus de 60 jours', sortie.getvalue())
+        _sweep_purge_notifications(self.company)
+        for ligne in (a_faire, archivee, recente):
+            ligne.refresh_from_db()
+        self.assertFalse(archivee.read)
+        self.assertIsNone(archivee.terminee_le)
+        self.assertTrue(a_faire.archived)
+        self.assertEqual(a_faire.terminee_le, a_faire.created_at)
+
     def test_recent_notifications_untouched(self):
         from .sweeps import _sweep_purge_notifications
         recent_read = self._create_at(read=True, days_old=10)

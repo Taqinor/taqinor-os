@@ -579,7 +579,7 @@ def _sweep_purge_notifications(company):
         anciennes = Notification.objects.filter(
             company=company, created_at__lt=cutoff,
         ).exclude(event_type__in=ACTION_EVENT_TYPES, terminee_le__isnull=True)
-        deleted, _ = anciennes.filter(read=True).delete()
+        deleted, _ = anciennes.filter(read=True, archived=False).delete()
         archived = anciennes.filter(
             read=False, archived=False).update(archived=True)
         return deleted + archived
