@@ -1,0 +1,120 @@
+<!-- Accueil Commerciale | 1440 | 900 -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil Commerciale</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { background: #070b1d; }
+body { position: relative; overflow: hidden; background: #070b1d; color: #d6dbe9;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 24px;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+ul { list-style: none; }
+button, input { font: inherit; color: inherit; }
+h1 { font-size: 22px; line-height: 28px; font-weight: 600; color: #fff; letter-spacing: -0.01em; }
+h2 { font-size: 16px; line-height: 24px; font-weight: 600; color: #fff; }
+.date { color: #adb5cd; }
+.moi { display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  border: 1px solid #5a6488; background: transparent; font-weight: 600; color: #dde5f8; cursor: pointer; }
+.entete { display: flex; align-items: center; justify-content: space-between; }
+.bande { background: #0b1226; border: 1px solid #101a3c; border-radius: 16px; }
+.ligne + .ligne { border-top: 1px solid #101a3c; }
+.nombre { font-size: 22px; line-height: 24px; font-weight: 700; color: #fff; }
+.quoi { font-weight: 600; color: #fff; }
+.detail { color: #adb5cd; }
+.retard { color: #ff8a7a; }
+.chevron { color: #8d96b4; display: flex; }
+.laiton { display: flex; align-items: center; justify-content: center; gap: 8px; border: 0;
+  border-radius: 12px; background: #f3cc66; color: #070b1d; font-weight: 600; cursor: pointer; }
+.champ { position: relative; color: #8d96b4; }
+.champ svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); }
+.champ input { width: 100%; padding: 0 16px 0 48px; border-radius: 12px; border: 1px solid #5a6488;
+  background: #0b1226; color: #fff; }
+.champ input::placeholder { color: #8d96b4; }
+.tuile { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.carre { position: relative; display: flex; align-items: center; justify-content: center;
+  border-radius: 16px; background: #0b1226; border: 1px solid #101a3c; color: #b9c8f0; }
+.favori { position: absolute; top: 8px; right: 8px; color: #8d96b4; display: flex; }
+.nom { margin-top: 8px; font-size: 13px; line-height: 16px; font-weight: 600; color: #d6dbe9;
+  white-space: nowrap; }
+.compte { margin-top: 4px; font-size: 13px; line-height: 16px; color: #adb5cd; white-space: nowrap; }
+.pied { position: absolute; left: 0; right: 0; bottom: 0; background: #070b1d; text-align: center;
+  font-size: 13px; line-height: 16px; color: #8d96b4; }
+
+
+body { width: 1440px; height: 900px; }
+.page { width: 1200px; margin-left: 120px; padding-top: 24px; }
+.moi { width: 40px; height: 40px; }
+.bande { margin-top: 16px; }
+.titre-bande { padding: 12px 24px 8px; border-bottom: 1px solid #101a3c; }
+.ligne { display: flex; align-items: center; min-height: 64px; padding-right: 24px; gap: 24px; }
+.ouvre { display: grid; grid-template-columns: 40px 320px 1fr auto; column-gap: 16px; align-items: baseline;
+  align-content: center; flex: 1; align-self: stretch; padding: 8px 0 8px 24px; }
+.ouvre .chevron { align-self: center; }
+.ligne.avec-action .ouvre { grid-template-columns: 40px 320px 1fr; }
+.nombre { text-align: right; }
+.detail { white-space: nowrap; }
+.laiton { width: 160px; height: 40px; }
+.rapides { display: grid; grid-template-columns: 480px 360px 360px; align-items: start;
+  margin-top: 24px; }
+.champ { justify-self: end; width: 320px; }
+.champ input { height: 40px; }
+.grille { display: grid; grid-template-columns: repeat(10, 120px); align-items: start; row-gap: 12px;
+  margin-top: 12px; }
+.favoris .grille, .recents .grille { grid-template-columns: repeat(3, 120px); }
+.toutes { margin-top: 16px; }
+.carre { width: 72px; height: 72px; }
+.pied { padding: 16px 0 24px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="entete">
+    <div><h1>Bonjour Salma</h1><p class="date">Lundi 4 janvier 2027</p></div>
+    <button type="button" class="moi" aria-label="Mon compte, Salma">S</button>
+  </header>
+  <section class="bande" aria-labelledby="a-traiter">
+    <h2 class="titre-bande" id="a-traiter">À traiter</h2>
+    <ul>
+      <li class="ligne avec-action"><a href="#" class="ouvre"><span class="nombre">5</span><span class="quoi">relances <span class="retard">en retard</span></span><span class="detail">D’abord : Mme Alaoui, devis envoyé il y a 6 jours</span></a><button type="button" class="laiton">Commencer</button></li>
+      <li class="ligne"><a href="#" class="ouvre"><span class="nombre">3</span><span class="quoi">relances aujourd’hui</span><span class="detail">La première : M. Tazi, à rappeler ce matin</span><span class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></a></li>
+      <li class="ligne"><a href="#" class="ouvre"><span class="nombre">1</span><span class="quoi">visite aujourd’hui</span><span class="detail">15:00, Villa Idrissi</span><span class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></a></li>
+    </ul>
+  </section>
+  <div class="rapides">
+  <section class="apps favoris" aria-labelledby="sec-favoris">
+    <h2 id="sec-favoris">Favoris</h2>
+    <ul class="grille">
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.1-5.5 6.5-5.5s6 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .8 3.2 2.5 3.5 5.2"/></svg><span class="favori" role="img" aria-label="Favori"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.4-4-3.800 5.4-.7z" fill="currentColor"/></svg></span></span><span class="nom">CRM</span><span class="compte">5 en retard</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.7-7-11a7 7 0 0 1 14 0c0 5.300-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span class="favori" role="img" aria-label="Favori"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.4-4-3.800 5.4-.7z" fill="currentColor"/></svg></span></span><span class="nom">VISITES</span><span class="compte">1 visite</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg><span class="favori" role="img" aria-label="Favori"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.4-4-3.800 5.4-.7z" fill="currentColor"/></svg></span></span><span class="nom">VENTES</span></a></li>
+    </ul>
+  </section>
+  <section class="apps recents" aria-labelledby="sec-recents">
+    <h2 id="sec-recents">Récents</h2>
+    <ul class="grille">
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5h12l3 12H3z"/><path d="M4.500 11h15M10 5L8.500 17M14 5l1.500 12M12 17v3M9 20h6"/></svg></span><span class="nom">CALEPINAGE</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="nom">DOCUMENTS</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M5 18v-3a7 7 0 0 1 14 0v3"/><path d="M10 8.3V5h4v3.300M10 8.500V12M14 8.500V12"/></svg></span><span class="nom">CHANTIERS</span></a></li>
+    </ul>
+  </section>
+  <div class="champ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><input type="search" aria-label="Rechercher une application" placeholder="Rechercher une application"></div>
+  </div>
+  <section class="apps toutes" aria-labelledby="sec-toutes">
+    <h2 id="sec-toutes">Applications</h2>
+    <ul class="grille">
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9M8 5.25l8 4.5"/></svg></span><span class="nom">STOCK</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.5-8.5"/><path d="M19.5 11.5a4 4 0 0 0 .3-4.3l-2.6 2.6-2.6-.4-.4-2.6 2.6-2.6a4 4 0 0 0-5 5"/></svg></span><span class="nom">SAV</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800z"/><path d="M18.500 16v5M16 18.500h5"/></svg></span><span class="nom">IA</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.800 16c.4-1.6 1.6-2.4 3.2-2.4s2.8.8 3.2 2.4M15 10h3M15 14h3"/></svg></span><span class="nom">TIERS</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 16v-4M12.500 16V8M17 16v-6"/></svg></span><span class="nom">ANALYSE</span></a></li>
+      <li><a href="#" class="tuile"><span class="carre"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4" width="7" height="9" rx="2"/><rect x="13.500" y="4" width="7" height="5" rx="2"/><rect x="13.500" y="12" width="7" height="8" rx="2"/><rect x="3.500" y="16" width="7" height="4" rx="2"/></svg></span><span class="nom">TABLEAU DE BORD</span></a></li>
+    </ul>
+  </section>
+</main>
+<footer class="pied">Proposition — attend H1, H2, H3</footer>
+</body>
+</html>

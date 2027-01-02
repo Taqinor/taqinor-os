@@ -314,7 +314,8 @@ class AutomationApprovalSerializer(SameCompanyFKSerializerMixin,
             'id', 'rule', 'rule_nom', 'target_model', 'target_id',
             'description', 'context', 'status', 'status_display',
             'requested_by', 'requested_by_nom',
-            'decided_by', 'decided_by_nom', 'decided_at', 'date_creation',
+            'decided_by', 'decided_by_nom', 'decided_at', 'decision_note',
+            'date_creation',
         ]
         read_only_fields = fields
 
@@ -431,10 +432,8 @@ class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMix
                                    serializers.ModelSerializer):
     # ASEC30 — délégant et suppléant d'une autre société = id absent (400).
     same_company_fields = ('delegant', 'suppleant')
-    delegant_nom = serializers.CharField(
-        source='delegant.username', read_only=True, default=None)
-    suppleant_nom = serializers.CharField(
-        source='suppleant.username', read_only=True, default=None)
+    delegant_nom = serializers.SerializerMethodField()
+    suppleant_nom = serializers.SerializerMethodField()
     # ENF11 — dates rendues en UTC (``…Z``) : le fuseau local rendait un
     # décalage historique (-00:30:20) invalide en RFC 3339 pour les dates
     # anciennes que le schéma accepte.
@@ -442,6 +441,16 @@ class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMix
         default_timezone=datetime.timezone.utc)
     date_fin = serializers.DateTimeField(
         default_timezone=datetime.timezone.utc)
+
+    def _nom(self, compte) -> str:
+        """Le nom d'une personne, son identifiant seulement à défaut."""
+        return compte.get_full_name() or compte.username
+
+    def get_delegant_nom(self, ligne) -> str:
+        return self._nom(ligne.delegant)
+
+    def get_suppleant_nom(self, ligne) -> str:
+        return self._nom(ligne.suppleant)
 
     class Meta:
         model = ApprovalDelegation
@@ -463,6 +472,13 @@ class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMix
         if debut and fin and fin < debut:
             raise ConflitEtat({  # ENF11 (nocturne 15/10) : règle croisée = 409
                 'date_fin': 'La date de fin précède la date de début.'})
+        # Même famille : deux champs qui se contredisent.
+        absent = (self.instance.delegant if self.instance
+                  else attrs.get('delegant') or self.context['request'].user)
+        if 'suppleant' in attrs and attrs['suppleant'] == absent:
+            raise ConflitEtat({
+                'suppleant': 'Le suppléant est une autre personne que celle '
+                             "qu'il remplace."})
         return attrs
 
     def update(self, instance, validated_data):
