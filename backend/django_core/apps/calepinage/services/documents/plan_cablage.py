@@ -424,14 +424,25 @@ def _chaines_a_fleche(plan):
 _COTE_MINIMAL_NUMEROTE = 4.5
 
 
-def _numeros_du_plan(plan, vers_feuille):
+def _poses_du_plan(plan, vers_feuille):
+    """``(positions, serrees)`` des numéros du plan, par ``id(module)`` : les règles du plan de pose
+    (``planche_pan`` — décalage hors de la flèche ; lot 97, écriture serrée quand un numéro ou un signe
+    sortirait de son module)."""
+    from ..planche_pan import _poses_serrees, _positions_des_numeros
+
+    chaines = [{'modules': lot} for lot in _modules_par_chaine_ordonnes(plan).values()]
+    positions = _positions_des_numeros(plan['modules'], chaines, vers_feuille)
+    return positions, _poses_serrees(plan['modules'], vers_feuille, positions)
+
+
+def _numeros_du_plan(plan, vers_feuille, poses=None):
     """P102-15 — sur chaque module, le numéro que le plan de pose lui donne
     (même dessin, même décalage hors de la flèche : ``planche_pan``)."""
-    from ..planche_pan import _numero_du_module, _positions_des_numeros
+    from ..planche_pan import _numero_du_module
 
     chaines = [{'modules': lot}
                for lot in _modules_par_chaine_ordonnes(plan).values()]
-    positions = _positions_des_numeros(plan['modules'], chaines, vers_feuille)
+    positions, serrees = poses or _poses_du_plan(plan, vers_feuille)
     bouts = {id(lot['modules'][rang]) for lot in chaines for rang in (0, -1)}
     morceaux = ['<g class="numeros-modules">']
     for module in plan['modules']:
@@ -440,8 +451,8 @@ def _numeros_du_plan(plan, vers_feuille):
             math.dist(a, b) for a, b in zip(coins, coins[1:])
         ) < _COTE_MINIMAL_NUMEROTE
         if not serre or id(module) in bouts:
-            morceaux.append(_numero_du_module(module, vers_feuille,
-                                              positions.get(id(module))))
+            morceaux.append(_numero_du_module(module, vers_feuille, positions.get(id(module)),
+                                              serrees.get(id(module))))
     morceaux.append('</g>')
     return ''.join(morceaux)
 
@@ -715,13 +726,16 @@ def _svg_de_plan_cablage(plan, *, titre='', sous_titre='', pied=''):
         vers_feuille, _echelle = _transformation(geometrie['etendue'])
         for module in plan['modules']:
             couche.append(_forme_de_module(module, vers_feuille))
+        from ..planche_pan import _reperes_de_chaine
+
         totaux = _totaux_de_chaine(plan)
+        poses = _poses_du_plan(plan, vers_feuille)
         for chaine, modules in _chaines_a_fleche(plan).items():
-            couche.append(_fleche_de_chaine(
-                modules, vers_feuille,
-                bouts_publies(modules, totaux.get(chaine))))
+            # Lot 97 — la flèche et ses signes comme au plan de pose : un signe reste dans son module.
+            couche += _reperes_de_chaine({'modules': modules, 'chaine': chaine,
+                                          'bouts': bouts_publies(modules, totaux.get(chaine))}, vers_feuille, poses[1])
         # P102-15 — les numéros du plan de pose, par-dessus les flèches.
-        couche.append(_numeros_du_plan(plan, vers_feuille))
+        couche.append(_numeros_du_plan(plan, vers_feuille, poses))
         for module in plan['modules']:
             if module['manuel']:
                 couche.append(_marque_manuelle(module, vers_feuille))

@@ -1231,47 +1231,68 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
                 traces, numeros = self.fleches_et_numeros(self.svg(nombre, par_chaine, colonnes))
                 self.assertGreater(min(rang for rang, _b, _f, _t in numeros), max(rang for rang, _t in traces))
 
+    def serre(self, debut, nombre=72, colonnes=12):
+        """Un pan Paysage de ``nombre`` panneaux numérotés depuis ``debut``, en chaînes d'une rangée."""
+        layout = layout_en_grille(nombre, colonnes, pas_x=2.4, pas_y=1.2)
+        for rang, panneau in enumerate(layout['zones'][0]['geometry']['panels']):
+            panneau['n'] = debut + rang
+        cles = ['z1#%d' % (debut + k) for k in range(nombre)]
+        return layout, affectation(*[(c + 1, cles[c * colonnes:(c + 1) * colonnes])
+                                     for c in range(nombre // colonnes)])
+
+    def tout_tient_dans_son_panneau(self, svg, numeros, chaines, cote_max):
+        """Chaque numéro (fond compris) et chaque repère « + » / « − » est DANS un panneau, sans recouvrement."""
+        panneaux = []
+        for brut in re.findall(r'<polygon (?:class="module-chaine" [^>]*)?points="([^"]+)" [^>]*stroke-width="0.15" />',
+                               svg):
+            points = [tuple(map(float, c.split(','))) for c in brut.split()]
+            panneaux.append((min(x for x, _ in points), min(y for _, y in points),
+                             max(x for x, _ in points), max(y for _, y in points)))
+        self.assertEqual(len(panneaux), len(numeros))
+        self.assertLess(max(b[3] - b[1] for b in panneaux), cote_max)  # le cas serré, pas un plan à grande échelle
+        boites = []
+        for x, y, corps, texte in re.findall(
+                r'<text x="([^"]+)" y="([^"]+)" font-size="([^"]+)" font-weight="bold" text-anchor="middle" '
+                r'fill="[^"]+"(?: stroke="[^"]+" stroke-width="[^"]+" paint-order="stroke")?>(\d+|[+−])</text>',
+                svg):
+            x, y, corps = float(x), float(y), float(corps)
+            demi = 0.3 * corps * len(texte)
+            boites.append((texte, (x - demi, y - corps, x + demi, y)))
+        for fx, fy, fl, fh in re.findall(
+                r'<rect class="fond-numero" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"', svg):
+            boites.append(('fond', (float(fx), float(fy), float(fx) + float(fl), float(fy) + float(fh))))
+        self.assertEqual(sorted(t for t, _ in boites if t.isdigit()), sorted(numeros))
+        self.assertEqual(sum(t in '+−' for t, _ in boites), 2 * chaines)
+        self.assertEqual(sum(t == 'fond' for t, _ in boites), len(numeros))
+        for texte, boite in boites:
+            with self.subTest(texte=texte, boite=boite):
+                self.assertTrue(any(p[0] <= boite[0] and p[1] <= boite[1] and p[2] >= boite[2] and p[3] >= boite[3]
+                                    for p in panneaux), 'hors de tout panneau')
+        ecrits = [b for t, b in boites if t != 'fond']
+        for i, a in enumerate(ecrits):
+            for b in ecrits[i + 1:]:
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+
     def test_g1_paysage_chaque_numero_et_chaque_signe_tient_dans_son_panneau(self):
         """Lot 96, constat G1 — plan Paysage de 72 panneaux : à cette échelle un module fait 16 × 9 mm. Chaque numéro
         (fond compris) et chaque repère « + » / « − » reste DANS le panneau qui le porte, sans en recouvrir un autre."""
         from apps.calepinage.services.planche_pan import _svgs_de_pans
 
         for debut in (1, 91):  # 91…162 : trois chiffres, le cas du relecteur
-            layout = layout_en_grille(72, 12, pas_x=2.4, pas_y=1.2)
-            for rang, panneau in enumerate(layout['zones'][0]['geometry']['panels']):
-                panneau['n'] = debut + rang
-            cles = ['z1#%d' % (debut + k) for k in range(72)]
-            (svg,) = _svgs_de_pans(layout, affectation(*[(c + 1, cles[c * 12:(c + 1) * 12]) for c in range(6)]),
-                                   pied='x')
-            panneaux = []
-            for brut in re.findall(r'<polygon points="([^"]+)" [^>]*stroke-width="0.15" />', svg):
-                points = [tuple(map(float, c.split(','))) for c in brut.split()]
-                panneaux.append((min(x for x, _ in points), min(y for _, y in points),
-                                 max(x for x, _ in points), max(y for _, y in points)))
-            self.assertEqual(len(panneaux), 72)
-            self.assertLess(max(b[3] - b[1] for b in panneaux), 10.0)  # le cas serré, pas un plan à grande échelle
-            boites = []
-            for x, y, corps, texte in re.findall(
-                    r'<text x="([^"]+)" y="([^"]+)" font-size="([^"]+)" font-weight="bold" text-anchor="middle" '
-                    r'fill="[^"]+"(?: stroke="[^"]+" stroke-width="[^"]+" paint-order="stroke")?>(\d+|[+−])</text>',
-                    svg):
-                x, y, corps = float(x), float(y), float(corps)
-                demi = 0.3 * corps * len(texte)
-                boites.append((texte, (x - demi, y - corps, x + demi, y)))
-            for fx, fy, fl, fh in re.findall(
-                    r'<rect class="fond-numero" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"', svg):
-                boites.append(('fond', (float(fx), float(fy), float(fx) + float(fl), float(fy) + float(fh))))
-            self.assertEqual(sorted(t for t, _ in boites if t.isdigit()), sorted(str(debut + k) for k in range(72)))
-            self.assertEqual(sum(t in '+−' for t, _ in boites), 12)
-            self.assertEqual(sum(t == 'fond' for t, _ in boites), 72)
-            for texte, boite in boites:
-                with self.subTest(debut=debut, texte=texte, boite=boite):
-                    self.assertTrue(any(p[0] <= boite[0] and p[1] <= boite[1] and p[2] >= boite[2] and p[3] >= boite[3]
-                                        for p in panneaux), 'hors de tout panneau')
-            ecrits = [b for t, b in boites if t != 'fond']
-            for i, a in enumerate(ecrits):
-                for b in ecrits[i + 1:]:
-                    self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+            with self.subTest(debut=debut):
+                (svg,) = _svgs_de_pans(*self.serre(debut), pied='x')
+                self.tout_tient_dans_son_panneau(svg, [str(debut + k) for k in range(72)], 6, 10.0)
+
+    def test_g1_plan_de_cablage_chaque_numero_et_chaque_signe_tient_dans_son_panneau(self):
+        """Lot 97 — le plan de câblage (A3, tout le toit) écrit les mêmes numéros et les mêmes signes : même règle,
+        à 72 panneaux en Paysage (module de 26 × 14 mm) comme à 216 (15 × 8 mm)."""
+        from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage, _svg_de_plan_cablage
+
+        for nombre, colonnes, cote_max in ((72, 12, 15.0), (216, 18, 10.0)):
+            with self.subTest(nombre=nombre):
+                svg = _svg_de_plan_cablage(_plan_de_cablage(*self.serre(91, nombre, colonnes)))
+                self.tout_tient_dans_son_panneau(svg, [str(91 + k) for k in range(nombre)], nombre // colonnes,
+                                                 cote_max)
 
     def test_acal1719_le_plan_de_cablage_garde_sa_fleche(self):
         """Fleche foncee sur liseré clair par chaine ; P102-15 : chaque module porte son numero."""
