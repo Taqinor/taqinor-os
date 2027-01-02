@@ -907,7 +907,8 @@ class ClientViewSet(CompanyScopedModelViewSet):
             {
                 'id': i.id,
                 'reference': i.reference,
-                'statut': _statut(i),
+                # Annulé est un drapeau à part : l'étape reste celle d'avant.
+                'statut': 'Annulé' if i.annule else _statut(i),
             }
             for i in client.installations.all().order_by('-id')
         ]

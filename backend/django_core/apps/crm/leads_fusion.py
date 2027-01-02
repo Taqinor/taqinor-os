@@ -25,10 +25,14 @@ FUSION_TOUCHE_NOTE = 'annulée — fusion de fiches'
 NOTE_FUSION = '[Fusionné dans le lead #'  # ASUP9 — relu par la garde de restauration du lead
 
 
+#: La définition unique d'une touche ouverte, lue aussi en lot par l'aperçu.
+RELANCE_OUVERTE = {'statut': RelanceEtape.Statut.A_FAIRE}
+
+
 def relances_ouvertes_de(lead):
     """Les touches encore À FAIRE d'un lead (l'aperçu et la fusion comptent
     la même chose — jamais deux définitions)."""
-    return lead.relance_etapes.filter(statut=RelanceEtape.Statut.A_FAIRE)
+    return lead.relance_etapes.filter(**RELANCE_OUVERTE)
 
 
 def reprendre_relances_apres_fusion(absorbed, survivor, user):

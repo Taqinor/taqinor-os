@@ -307,11 +307,24 @@ def is_strong_identity_match(other, *, phone=None, email=None):
             and normalize_email(other.email) == email)
 
 
-def resume_doublon(lead, *, avec_ville=False):
+def comptes_par_lead(leads, relation, **filtre):
+    """``{lead_id: nombre}`` de la ``relation`` (``devis``, ``activites``,
+    ``relance_etapes``) pour tous les ``leads``, en UNE requête ; un lead sans
+    rien est absent. Mêmes lignes que ``lead.<relation>.filter(...).count()``."""
+    from django.db.models import Count
+    modele = Lead._meta.get_field(relation).related_model
+    return dict(
+        modele._default_manager
+        .filter(lead_id__in=[lead.pk for lead in leads], **filtre)
+        .order_by().values_list('lead_id').annotate(Count('pk')))
+
+
+def resume_doublon(lead, *, avec_ville=False, nb_devis=None):
     """Résumé d'un doublon, commun à ``duplicates/``, ``check-duplicates/`` et
     aux ``members`` de ``doublons/``. Chaque appelant ajoute ses propres clés
     (``match_fort``, ou activités/complétude/date) puis masque la PII.
-    ``avec_ville`` : seul l'atelier sert la ville, entre e-mail et étape."""
+    ``avec_ville`` : seul l'atelier sert la ville, entre e-mail et étape.
+    ``nb_devis`` : le nombre déjà compté en lot, sinon il est lu ici."""
     resume = {
         'id': lead.id, 'nom': lead.nom, 'prenom': lead.prenom,
         'societe': lead.societe, 'telephone': lead.telephone,
@@ -321,7 +334,7 @@ def resume_doublon(lead, *, avec_ville=False):
         resume['ville'] = lead.ville
     resume['stage'] = lead.stage
     resume['is_archived'] = lead.is_archived
-    resume['nb_devis'] = lead.devis.count()
+    resume['nb_devis'] = lead.devis.count() if nb_devis is None else nb_devis
     return resume
 
 

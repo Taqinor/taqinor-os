@@ -312,14 +312,21 @@ class LeadIntakeActionsMixin:
             cluster_match_keys,
             _MERGE_FILL_FIELDS,
             _est_vide,
+            comptes_par_lead,
             resume_doublon,
         )
-        from .models import LeadActivity
+        from .leads_fusion import RELANCE_OUVERTE, stage_apres_fusion
         valider_pagination(request)
         include_archived = request.query_params.get('archived') in ('1', 'true')
         clusters, _ = find_duplicate_clusters(
             request.user.company, include_archived=include_archived,
             queryset=self._leads_en_portee())
+        # Une requête par compte pour TOUS les groupes, jamais une par fiche.
+        membres = [lead for groupe in clusters for lead in groupe]
+        nb_devis = comptes_par_lead(membres, 'devis')
+        nb_activites = comptes_par_lead(membres, 'activites')
+        nb_relances = comptes_par_lead(
+            membres, 'relance_etapes', **RELANCE_OUVERTE)
         # Libellés FR des champs comblés à la fusion (aperçu avant confirmation).
         field_labels = activity.TRACKED_FIELDS
         out = []
@@ -329,17 +336,14 @@ class LeadIntakeActionsMixin:
             others = [d for d in group if d.id != suggested.id]
             # Aperçu de fusion : devis + activités migrés, et champs vides du
             # survivant que les absorbés viendraient combler.
-            devis_migres = sum(d.devis.count() for d in others)
-            activites_migrees = sum(
-                LeadActivity.objects.filter(lead=d).count() for d in others)
+            devis_migres = sum(nb_devis.get(d.pk, 0) for d in others)
+            activites_migrees = sum(nb_activites.get(d.pk, 0) for d in others)
             # CAD106 — l'aperçu annonçait devis, activités et champs comblés,
             # JAMAIS les relances : on confirmait une fusion sans savoir que
             # des touches ouvertes allaient quitter leur plan. Le compte vient
-            # de la MÊME définition que la fusion (`relances_ouvertes_de`),
+            # de la MÊME définition que la fusion (`RELANCE_OUVERTE`),
             # jamais d'un second filtre qui dériverait.
-            from .leads_fusion import relances_ouvertes_de, stage_apres_fusion
-            relances_reprises = sum(
-                relances_ouvertes_de(d).count() for d in others)
+            relances_reprises = sum(nb_relances.get(d.pk, 0) for d in others)
             champs_combles = []
             for field in _MERGE_FILL_FIELDS:
                 # ACRM13 — la MÊME règle « vide » que la fusion (un 0 saisi
@@ -365,8 +369,9 @@ class LeadIntakeActionsMixin:
                 # ACRM4 — PII vidée pour un rôle sans ``client_pii_voir``.
                 'members': [
                     masquer_pii_dict({
-                        **resume_doublon(d, avec_ville=True),
-                        'nb_activites': LeadActivity.objects.filter(lead=d).count(),
+                        **resume_doublon(
+                            d, avec_ville=True, nb_devis=nb_devis.get(d.pk, 0)),
+                        'nb_activites': nb_activites.get(d.pk, 0),
                         'completeness': _completeness(d),
                         'date_creation': d.date_creation.isoformat(),
                     }, request.user)
