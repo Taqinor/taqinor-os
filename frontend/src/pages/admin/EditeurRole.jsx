@@ -26,8 +26,7 @@ const limites = (modele) => ({
   ...(modele?.perimetre ? { perimetre: modele.perimetre } : {}),
 })
 
-const messageDe = (err) => err.response?.data?.nom?.[0]
-  || err.response?.data?.permissions?.[0]
+const messageDe = (err) => err.response?.data?.permissions?.[0]
   || err.response?.data?.detail
   || err.message
 
@@ -89,6 +88,7 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
   const [nom, setNom] = useState(role?.nom ?? '')
   const [permissions, setPermissions] = useState(depart)
   const [erreur, setErreur] = useState(null)
+  const [erreurNom, setErreurNom] = useState(null)
   const champNom = useRef(null)
   const [saving, setSaving] = useState(false)
   const [aConfirmer, setAConfirmer] = useState(false)
@@ -105,8 +105,9 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
   }, [affichables])
 
   // ODY26 — « Lecture seule » ne coche que des droits d'action : un `app_<clé>_voir` restreint.
+  // `salaires_voir` écrit aussi : « rien ne se modifie » serait faux.
   const lectureSeule = () => setPermissions(
-    affichables.filter((c) => c.endsWith('_voir') && !isAppVisibilityPermission(c)))
+    affichables.filter((c) => c.endsWith('_voir') && c !== 'salaires_voir' && !isAppVisibilityPermission(c)))
   const basculer = (code) => setPermissions((avant) => (
     avant.includes(code) ? avant.filter((c) => c !== code) : [...avant, code]))
   const toutDuDomaine = (codes, prendre) => setPermissions((avant) => (
@@ -118,21 +119,24 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
   const touchees = memes(depart, permissions) ? [] : (role?.users ?? [])
   const modifie = nom.trim() !== (role?.nom ?? '') || !memes(depart, permissions)
 
-  const refus = () => {
+  const refusDuNom = () => {
     if (!nom.trim()) return 'Le nom du rôle est obligatoire.'
-    if (permissions.length === 0) return 'Cochez au moins un droit.'
     const pris = roles.some((r) => r.id !== role?.id && r.nom.trim().toLowerCase() === nom.trim().toLowerCase())
     return pris ? 'Un rôle portant ce nom existe déjà.' : null
+  }
+  /** Un nom refusé se lit sous son champ, où le curseur revient. */
+  const direLeNom = (raison) => {
+    setErreurNom(raison)
+    if (raison) champNom.current?.focus()
   }
 
   const soumettre = (e) => {
     e.preventDefault()
-    const raison = refus()
+    const raisonNom = refusDuNom()
+    const raison = permissions.length === 0 ? 'Cochez au moins un droit.' : null
+    direLeNom(raisonNom)
     setErreur(raison)
-    if (raison) {
-      if (permissions.length > 0) champNom.current?.focus() // seul le nom est en cause
-      return
-    }
+    if (raisonNom || raison) return
     if (touchees.length > 0) setAConfirmer(true)
     else enregistrer()
   }
@@ -147,7 +151,9 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
         : await rolesApi.createRole({ ...corps, ...limites(modele) })
       await onEnregistre(res?.data?.id ?? role?.id)
     } catch (err) {
-      setErreur(`Erreur : ${messageDe(err)}`)
+      const nomRefuse = err.response?.data?.nom?.[0]
+      direLeNom(nomRefuse ?? null)
+      setErreur(nomRefuse ? null : `Erreur : ${messageDe(err)}`)
       setSaving(false)
     }
   }
@@ -167,12 +173,14 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
       <Form onSubmit={soumettre} className="gap-5">
         <div className="flex flex-col gap-1.5 sm:max-w-xs">
           <Label htmlFor="role-nom" required>Nom du rôle</Label>
-          <Input id="role-nom" ref={champNom} autoFocus aria-describedby={erreur ? 'role-erreur' : undefined} value={nom} placeholder="ex: Comptable, Magasinier…"
-            onChange={(e) => setNom(e.target.value)} />
+          <Input id="role-nom" ref={champNom} autoFocus value={nom} placeholder="ex: Comptable, Magasinier…"
+            aria-invalid={erreurNom ? true : undefined} aria-describedby={erreurNom ? 'role-nom-erreur' : undefined}
+            onChange={(e) => { setNom(e.target.value); setErreurNom(null) }} />
+          {erreurNom && <p id="role-nom-erreur" role="alert" className="text-sm text-destructive">{erreurNom}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button type="button" variant="outline" className="min-h-11" onClick={lectureSeule}><Eye /> Lecture seule</Button>
-          <p className="text-[13px] text-muted-foreground">Remplace les cases cochées : tout se voit, rien ne se modifie.</p>
+          <p className="text-[13px] text-muted-foreground">Remplace les cases cochées : tout se voit, même les prix d&apos;achat, les marges et la paie ; rien ne se modifie.</p>
         </div>
         <DroitsDuRole groupes={groupes} permissions={permissions} onChange={basculer} onTout={toutDuDomaine} manques={manques} />
         <DroitsQuiManquent manques={manques} onAjouter={(codes) => toutDuDomaine(codes, true)} />
@@ -182,7 +190,7 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
           <Resume permissions={permissions} />
         </section>
         <RoleVoisin voisin={voisin} />
-        {erreur && <p id="role-erreur" role="alert" className="text-sm text-destructive">{erreur}</p>}
+        {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
         {/* Collée au vrai bas de la zone qui défile : sans cela, la liste passait aussi dessous. */}
         <FormActions className="-bottom-8 max-sm:flex-row-reverse max-sm:[&>[type=submit]]:flex-1 max-md:bottom-[calc(-64px-max(0.9rem,env(safe-area-inset-bottom)))]">
           <Button type="button" variant="ghost" onClick={onFermer}>Annuler</Button>
