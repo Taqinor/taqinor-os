@@ -37,4 +37,3 @@ backend/django_core/core/views.py::OutboxEventViewSet
 # ticket_public_status). Le jeton aléatoire et unique du ticket EST
 # l'autorisation : aucun compte donc aucune société d'appelant, un seul ticket
 # lu, et tout ce qui est écrit prend la société DE CE ticket. Relu 2027-01-02.
-backend/django_core/apps/sav/public_suivi_client.py::ticket_public_repondre

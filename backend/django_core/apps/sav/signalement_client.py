@@ -105,6 +105,14 @@ def pannes_du_client(installation):
             .order_by('-date_creation')[:3]]
 
 
+def ticket_du_jeton(token):
+    """Le ticket que désigne le jeton public (le jeton EST l'autorisation), ou None."""
+    if not token:
+        return None
+    return Ticket.objects.select_related(
+        'company', 'technicien_responsable').filter(share_token=token).first()
+
+
 def peut_repondre(ticket):
     return not ticket.annule and ticket.statut != Ticket.Statut.CLOTURE
 

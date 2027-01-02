@@ -9,7 +9,6 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from . import signalement_client
-from .models import Ticket
 from .public_views import SavPublicThrottle, _noindex, _not_found
 
 
@@ -40,8 +39,7 @@ class ReponsePubliqueRequete(serializers.Serializer):
 @throttle_classes([SavReponsePubliqueThrottle])
 def ticket_public_repondre(request, token):
     """Le ticket vient du jeton, jamais du corps. Ticket clos ou annulé : 409."""
-    ticket = Ticket.objects.select_related(
-        'company', 'technicien_responsable').filter(share_token=token).first() if token else None
+    ticket = signalement_client.ticket_du_jeton(token)
     if ticket is None:
         return _not_found()
     if not signalement_client.peut_repondre(ticket):
