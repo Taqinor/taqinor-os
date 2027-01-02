@@ -18,6 +18,11 @@ logger = logging.getLogger(__name__)
 COURANT = object()
 
 
+def nom_de(compte):
+    """Le nom écrit au journal : jamais un numéro de compte."""
+    return (compte.get_full_name() or compte.username) if compte else 'personne'
+
+
 def tracer(acteur, cible, libelle, valeur, champ='invitation', avant=None):
     """Une ligne au journal des changements de comptes ; jamais un jeton."""
     if acteur is COURANT:

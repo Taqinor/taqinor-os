@@ -733,7 +733,8 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         validated_data.pop('password', None)
         fonction_avant = instance.fonction_id
         actif_avant = instance.is_active
-        role_avant, fin_avant = instance.role_id, instance.acces_jusquau
+        avant = {champ: getattr(instance, champ) for champ in (
+            'role_id', 'acces_jusquau', 'email', 'username')}
         # Sans rôle avant ni après : rien ne change, le palier hérité reste.
         role_change = 'role' in validated_data and (
             instance.role_id is not None or validated_data['role'] is not None)
@@ -755,19 +756,25 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 # geste : elles ne se rouvrent pas à la réactivation (TR-03).
                 from .selectors import revoke_user_sessions
                 revoke_user_sessions(instance)
-        self._tracer(instance, role_avant, fin_avant)
+        self._tracer(instance, avant)
         return instance
 
-    def _tracer(self, instance, role_avant, fin_avant):
-        """TR-73, TR-76 — le motif d'un changement de rôle et la fin d'accès."""
+    def _tracer(self, instance, avant):
+        """TR-73, TR-76 — le motif d'un changement de rôle, la fin d'accès, et
+        ce qui sert à se connecter : l'identifiant et l'adresse."""
         from .journal_comptes import tracer
         acteur = getattr(self.context.get('request'), 'user', None)
-        if self._motif_role and instance.role_id != role_avant:
+        if self._motif_role and instance.role_id != avant['role_id']:
             tracer(acteur, instance, f'Motif du changement de rôle de {instance.username}',
                    self._motif_role, champ='motif_role')
-        if instance.acces_jusquau != fin_avant:
+        if instance.acces_jusquau != avant['acces_jusquau']:
             tracer(acteur, instance, "Accès jusqu'au", instance.acces_jusquau or 'sans fin',
-                   champ='acces_jusquau', avant=fin_avant)
+                   champ='acces_jusquau', avant=avant['acces_jusquau'])
+        for colonne, champ, libelle in (
+                ('username', 'identifiant', "Nom d'utilisateur"), ('email', 'courriel', 'Adresse e-mail')):
+            if getattr(instance, colonne) != avant[colonne]:
+                tracer(acteur, instance, libelle, getattr(instance, colonne),
+                       champ=champ, avant=avant[colonne])
 
 
 class UserModificationSerializer(UserSerializer):

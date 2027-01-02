@@ -75,14 +75,16 @@ export const raisonSelectionGardee = (choisis, estDirecteur) => {
 export const trierDesactivation = (choisis, comptes, { soi, estDirecteur, estAdmin }) => {
   const aDesactiver = []
   const laisses = []
-  let admins = comptes.filter((c) => estAdmin(c) && c.is_active).length
+  // Un administrateur dont l'accès a une fin ne compte pas (serveur : `est_dernier_proprietaire`).
+  const quiReste = (c) => estAdmin(c) && c.is_active && !c.acces_jusquau
+  let admins = comptes.filter(quiReste).length
   const raisonDe = (compte) => {
     if (!compte.is_active) return 'déjà inactif'
     if (compte.username === soi) return 'votre compte'
     if (compte.is_protected) return 'propriétaire protégé'
     const garde = raisonCompteGarde(compte, estDirecteur, comptes)
     if (garde) return garde === RAISON_DERNIER_DIRECTEUR ? 'dernier Directeur actif' : 'géré par un Directeur seulement'
-    return estAdmin(compte) && admins <= 1 ? 'dernier administrateur actif' : null
+    return estAdmin(compte) && admins - quiReste(compte) <= 0 ? 'dernier administrateur actif' : null
   }
   for (const compte of choisis) {
     const raison = raisonDe(compte)
@@ -90,7 +92,7 @@ export const trierDesactivation = (choisis, comptes, { soi, estDirecteur, estAdm
       laisses.push(`${nomDe(compte)} (${raison})`)
       continue
     }
-    if (estAdmin(compte)) admins -= 1
+    if (quiReste(compte)) admins -= 1
     aDesactiver.push(compte)
   }
   return { aDesactiver, laisses }

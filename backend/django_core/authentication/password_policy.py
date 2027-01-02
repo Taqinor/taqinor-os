@@ -258,6 +258,8 @@ def register_failed_login(user, ip=None):
             plancher = int(getattr(settings, 'LOGIN_PLANCHER_ECHECS', 10) or 0)
             detail = (f'Compte verrouillé pour une adresse IP après '
                       f'{plancher} échecs de connexion consécutifs.')
+        from .journal_comptes import tracer
+        tracer(None, user, 'Connexion bloquée', detail, champ='verrou')
         try:
             from apps.audit.recorder import record
             from apps.audit.models import AuditLog

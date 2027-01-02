@@ -415,6 +415,9 @@ describe('UsersManagement — DataTable (J145)', () => {
     expect(trier(tous, tous, true)).toEqual([['sami', 'patron', 'associe'], ['demo_admin (votre compte)']])
     const sansProprietaire = [USERS[1], ...tous.slice(2)]
     expect(trier(sansProprietaire, sansProprietaire, true)).toEqual([['sami', 'patron'], ['associe (dernier administrateur actif)']])
+    // Un administrateur dont l'accès a une fin ne compte pas : le jour venu, il ne resterait personne.
+    const aFin = sansProprietaire.map((u) => (u.username === 'associe' ? { ...u, role_nom: 'Administrateur', role: 9, acces_jusquau: '2099-01-31' } : u))
+    expect(trier(aFin, aFin, true)[1].join()).toMatch(/patron \(dernier/)
   })
 
   it('refus 409 du dernier Directeur : pas de bloc « Désactiver le compte »', async () => {
@@ -1309,6 +1312,50 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await user.click(within(fiche).getByRole('combobox', { name: 'Responsable direct' }))
     expect(await screen.findByRole('option', { name: /Sara/ })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Ali/ })).toBeNull()
+  })
+
+  describe('historique du compte', () => {
+    const ligne = (id, plus) => ({ id, quand: '2026-12-30T09:15:00Z', qui: 'Reda', geste: 'Rôle', avant: 'Magasin', apres: 'Directeur', note: '', ...plus })
+    const jouer = async (journal, permissions = ['roles_gerer', 'journal_activite_voir']) => {
+      compteMock.actuel = { role: 'admin', role_nom: 'Directeur', permissions }
+      const ouverte = await ouvrirFiche()
+      apiMock.get.mockImplementation((url, config) => (url.includes('/journal/')
+        ? journal(url, config) : Promise.resolve({ data: [USERS[0], NOUR] })))
+      return ouverte
+    }
+
+    it('dit qui a changé quoi, et la suite se demande', async () => {
+      const { user, fiche } = await jouer((_url, { params }) => Promise.resolve({ data: params.debut
+        ? { total: 3, suite: null, lignes: [ligne(1, { geste: 'Personne invitée', qui: 'Automatique', avant: '' })] }
+        : { total: 3, suite: 2, lignes: [ligne(3), ligne(2, { geste: 'Mot de passe', avant: '', apres: '', note: "Le mot de passe n'est jamais affiché." })] } }))
+      await user.click(within(fiche).getByRole('button', { name: 'Historique du compte' }))
+      const fenetre = await screen.findByRole('dialog', { name: /Historique du compte de Nour/ })
+      const lignes = await within(fenetre).findAllByRole('listitem')
+      expect(lignes[0]).toHaveTextContent(/RôleMagasin → Directeur30.*Reda/)
+      expect(lignes[1]).toHaveTextContent("Le mot de passe n'est jamais affiché.")
+      await user.click(within(fenetre).getByRole('button', { name: 'Voir plus ancien' }))
+      expect(await within(fenetre).findByText('Personne invitée')).toBeInTheDocument()
+      expect(within(fenetre).queryByRole('button', { name: 'Voir plus ancien' })).toBeNull()
+      await user.click(within(fenetre).getByRole('button', { name: /Télécharger/ }))
+      await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/users/20/journal/export/', expect.objectContaining({ responseType: 'blob' })))
+    })
+
+    it('une lecture en échec se dit et se recommence', async () => {
+      let essais = 0
+      const { user, fiche } = await jouer(() => {
+        essais += 1
+        return essais === 1 ? Promise.reject(new Error('502')) : Promise.resolve({ data: { total: 0, suite: null, lignes: [] } })
+      })
+      await user.click(within(fiche).getByRole('button', { name: 'Historique du compte' }))
+      expect(await screen.findByText(/L'historique n'a pas pu être lu/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Réessayer/ }))
+      expect(await screen.findByText("Rien n'a encore changé sur ce compte")).toBeInTheDocument()
+    })
+
+    it('sans le droit du journal, le bouton n’est pas proposé', async () => {
+      const { fiche } = await jouer(() => Promise.reject(new Error('jamais')), ['roles_gerer'])
+      expect(within(fiche).queryByRole('button', { name: 'Historique du compte' })).toBeNull()
+    })
   })
 
   it('TR-36 : « Bloqué jusqu’à », puis Débloquer depuis la ligne', async () => {

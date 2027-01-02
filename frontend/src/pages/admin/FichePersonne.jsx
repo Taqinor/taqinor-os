@@ -8,9 +8,12 @@ import {
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { frenchError } from '../../lib/frenchError'
+import { useHasPermission } from '../../hooks/useHasPermission'
 import CeQuePeutFaire from './CeQuePeutFaire'
 import EcartDeDroits from './EcartDeDroits'
+import HistoriqueCompte from './HistoriqueCompte'
 import { derniereConnexion, heureDuBlocage, peutSeConnecter, sorteExterne } from './etatCompte'
+import { de } from '../../features/onboarding/priseEnMain/outils'
 import { isPortalUser } from '../../features/portail/portalScope'
 import {
   isAdminRole, motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE,
@@ -62,6 +65,8 @@ export default function FichePersonne({
   })
   const externe = sorteExterne(compte) // client, fournisseur ou partenaire : ni rôle de l'équipe, ni fonction, ni responsable
   const [voirDroits, setVoirDroits] = useState(false)
+  const [voirHistorique, setVoirHistorique] = useState(false)
+  const litLeJournal = useHasPermission('journal_activite_voir')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [erreurMotDePasse, setErreurMotDePasse] = useState(null)
@@ -177,6 +182,7 @@ export default function FichePersonne({
               <Button key={g.id} type="button" size="sm" variant="outline" onClick={g.onClick}><g.icon /> {g.label}</Button>
             ))}
             {!externe && <Button type="button" size="sm" variant="outline" onClick={() => setVoirDroits(true)}>Ce que cette personne peut faire</Button>}
+            {litLeJournal && <Button type="button" size="sm" variant="outline" onClick={() => setVoirHistorique(true)}>Historique du compte</Button>}
           </div>
         </div>
 
@@ -337,6 +343,11 @@ export default function FichePersonne({
           <div className="max-h-[70vh] overflow-y-auto">
             <CeQuePeutFaire permissions={compte.permissions ?? []} roleNom={compte.role_nom ?? roleAvant?.nom} />
           </div>
+        </ResponsiveDialog>
+      )}
+      {voirHistorique && (
+        <ResponsiveDialog open onOpenChange={setVoirHistorique} className="max-w-xl" title={`Historique du compte ${de(nomDe(compte))}`}>
+          <div className="max-h-[70vh] overflow-y-auto"><HistoriqueCompte compte={compte} /></div>
         </ResponsiveDialog>
       )}
     </ResponsiveDialog>
