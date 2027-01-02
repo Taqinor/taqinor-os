@@ -8,9 +8,10 @@
 export const TARGET_KINDS = [
   ['sales', 'Ventes'], ['stock', 'Stock'], ['service', 'Service'],
   ['dashboard', 'Tableau de bord'], ['query', 'Requête sauvegardée'],
+  ['rapport', 'Rapport croisé'],
 ]
 // Cibles qui exigent un `cible_id` (`SavedReport.KINDS_AVEC_CIBLE`).
-export const KINDS_AVEC_CIBLE = ['dashboard', 'query']
+export const KINDS_AVEC_CIBLE = ['dashboard', 'query', 'rapport']
 export const SCHEDULES = [
   ['none', 'Aucune'], ['daily', 'Quotidien'], ['weekly', 'Hebdomadaire'],
   ['monthly', 'Mensuel'],
@@ -19,4 +20,5 @@ export const CANAUX = [['email', 'Email'], ['whatsapp', 'WhatsApp']]
 export const STATUTS = [
   ['envoye', 'Envoyé'], ['echec', 'Échec'],
   ['non_configure', 'Canal non configuré'], ['sans_destinataire', 'Aucun destinataire'],
+  ['rien_a_envoyer', 'Rien à envoyer'],
 ]

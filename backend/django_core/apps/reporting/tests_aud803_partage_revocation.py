@@ -23,6 +23,7 @@ from authentication.models import Company
 
 from . import diffusion_views
 from .models import AccesRapportPartage, SavedReport
+from .tests_f25_droits_destinataire import comptes_internes
 
 URL = '/api/django/reporting/rapports-partages/{token}/'
 
@@ -32,7 +33,8 @@ class Aud803RevocationDuLienPublicTests(TestCase):
         self.company = Company.objects.create(nom='AUD803 Co')
         self.report = SavedReport.objects.create(
             company=self.company, name='Stock', target_kind='stock')
-        self.token = diffusion_views.make_report_token(self.report)
+        self.token = diffusion_views.make_report_token(
+            self.report, comptes_internes(self.company, 'lecteur@aud803.ma'))
 
     # ── Révocation ────────────────────────────────────────────────────────
     def test_un_rapport_neuf_a_son_partage_actif(self):

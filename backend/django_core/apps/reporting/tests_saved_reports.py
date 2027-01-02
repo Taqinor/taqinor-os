@@ -1,5 +1,6 @@
 """N79 — Tests des rapports sauvegardés : portée société + envoi planifié."""
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -12,6 +13,8 @@ from authentication.models import Company
 
 from .models import SavedReport
 from .scheduled_reports import email_saved_reports
+from .tests_envois_periodes import prospects_sur
+from apps.reporting.tests_f25_droits_destinataire import comptes_internes
 
 User = get_user_model()
 
@@ -30,6 +33,7 @@ def _auth(user):
 class SavedReportModelTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='ScopeCo')
+        comptes_internes(self.company, 'a@b.com')
         self.other = Company.objects.create(nom='OtherCo')
         self.user = User.objects.create_user(
             username='owner', password='x', role_legacy='responsable',
@@ -145,6 +149,10 @@ class ScheduledReportSelectionTests(TestCase):
 
     def setUp(self):
         self.company = Company.objects.create(nom='DueCo')
+        comptes_internes(self.company, 'boss@example.com', 'a@example.com')
+        hier = date.today() - timedelta(days=1)
+        prospects_sur(self.company, hier - timedelta(days=1), hier + timedelta(days=1))
+        prospects_sur(self.company, date(2026, 6, 8), date(2026, 6, 14))
 
     def test_selects_due_daily_report_and_emails_xlsx(self):
         SavedReport.objects.create(
@@ -173,7 +181,7 @@ class ScheduledReportSelectionTests(TestCase):
 
     def test_weekly_only_sent_on_monday(self):
         SavedReport.objects.create(
-            company=self.company, name='Hebdo', target_kind='service',
+            company=self.company, name='Hebdo', target_kind='sales',
             schedule='weekly', recipients='boss@example.com')
         from unittest import mock
         from datetime import datetime
@@ -221,6 +229,7 @@ class SavedReportTypesStrictsTests(TestCase):
 
     def setUp(self):
         self.company = Company.objects.create(nom='StrictCo')
+        comptes_internes(self.company, 'a@b.com')
         self.user = User.objects.create_user(
             username='strict_owner', password='x', role_legacy='responsable',
             company=self.company)
@@ -257,6 +266,7 @@ class EnvoisProgrammesContratTests(TestCase):
     def setUp(self):
         self.contrat = json.loads(CONTRAT_RAPPORTS.read_text(encoding='utf-8'))
         self.company = Company.objects.create(nom='AANA45 Co')
+        comptes_internes(self.company, 'direction@exemple.ma')
         self.user = User.objects.create_user(
             username='aana45_resp', password='x', role_legacy='responsable',
             company=self.company)
@@ -290,7 +300,8 @@ class EnvoisProgrammesContratTests(TestCase):
 
     def test_edition_et_suppression_par_les_methodes_existantes(self):
         sr = SavedReport.objects.create(
-            company=self.company, name='À éditer', target_kind='sales')
+            company=self.company, name='À éditer', target_kind='sales',
+            owner=self.user)
         url = f'{self.URL}{sr.id}/'
         res = self.api.patch(url, {'schedule': 'daily'}, format='json')
         self.assertEqual(res.status_code, 200, res.data)

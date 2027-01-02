@@ -5,7 +5,7 @@ Deux aspects complémentaires :
   QJ18  commercial_dashboard :
         - Entonnoir de conversion % par étape (clés STAGES.py)
         - Temps moyen dans chaque étape (goulots d'étranglement)
-        - Vélocité de vente (délai lead→devis accepté)
+        - Vélocité de vente (délai premier contact → signature, D3)
         - Taux de victoire global
         - Classement par commercial (CA signé, nb devis, deal moyen, win rate)
 
@@ -32,6 +32,7 @@ from apps.crm import stages as stage_mod
 # (survivant des deux copies), mémoïsé par lead quand ses devis sont préchargés.
 from apps.reporting.pipeline import (
     _lead_value, durees_par_etape, leads_avec_devis_totaux,
+    marquer_devis_signes,
 )
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -97,7 +98,7 @@ def commercial_dashboard(request):
       funnel          : conversion % par étape (clés STAGES.py, non hardcodés)
       time_in_stage   : durée moyenne (jours) par étape (via LeadActivity)
       win_rate_pct    : taux de victoire global (SIGNED non perdus / total non perdus)
-      sales_velocity  : délai moyen lead→devis accepté (jours)
+      sales_velocity  : délai moyen premier contact → signature (jours, D3)
       leaderboard     : classement par commercial (CA HT, nb signés, deal moyen, win rate)
     """
     co = _co(request.user)
@@ -118,6 +119,7 @@ def commercial_dashboard(request):
         leads_qs = leads_qs.filter(date_creation__date__lte=end)
 
     leads = list(leads_avec_devis_totaux(leads_qs))
+    marquer_devis_signes(leads)
 
     # ── Entonnoir de conversion ───────────────────────────────────────────────
     total_active = len([le for le in leads if not le.perdu])
@@ -160,10 +162,11 @@ def commercial_dashboard(request):
             'sample_count': len(dwells),
         })
 
-    # ── Vélocité de vente : délai moyen lead→devis accepté ───────────────────
+    # ── Vélocité de vente : premier contact → signature (D3) ───────────────────
     # AANA19 — devis signés = acceptés ACTIFS ; AANA62 — la vélocité seule
     # lit les devis à lead (le classement construit sa propre population).
     from apps.reporting.pipeline import _devis_signes
+    from apps.reporting.services import delai_contact_signature
     signed_devis = (borner_portee(_devis_signes(co), request.user, 'devis').exclude(lead__isnull=True)
                     .select_related('lead'))
     if start:
@@ -171,17 +174,18 @@ def commercial_dashboard(request):
     if end:
         signed_devis = signed_devis.filter(date_acceptation__lte=end)
 
-    velocity_days = []
+    velocity_days, non_mesures = [], 0
     for d in signed_devis:
-        if d.lead and d.lead.date_creation and d.date_acceptation:
-            created = d.lead.date_creation.date()
-            days = (d.date_acceptation - created).days
-            if 0 <= days <= 730:
-                velocity_days.append(days)
+        days = delai_contact_signature(d.lead, d.date_acceptation)
+        if days is None:
+            non_mesures += 1
+        else:
+            velocity_days.append(days)
 
     sales_velocity = {
         'avg_days': round(sum(velocity_days) / len(velocity_days), 1) if velocity_days else None,
         'sample_count': len(velocity_days),
+        'non_mesures': non_mesures,
     }
 
     # ── Classement par commercial ─────────────────────────────────────────────

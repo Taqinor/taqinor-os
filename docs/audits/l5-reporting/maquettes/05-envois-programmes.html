@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Envois programmés et mes rapports · Maquette Reporting</title>
+<style>
+/* ===== SOCLE COMMUN (à recopier tel quel dans les maquettes 02 à 05) ===== */
+/* Jetons : valeurs de frontend/src/design/tokens.css, clair puis sombre. */
+:root{
+  --background:#f6f8fc; --foreground:#0c1335; --card:#ffffff; --muted:#eef1f8; --muted-foreground:#5a6488;
+  --border:#dde3f0; --input:#d2d9ea; --ring:#2342b5;
+  --accent-text:#8f6a0e;            /* --primary-text : or laiton lisible */
+  --success-text:#256b34; --destructive:#b3402a; --warning-text:#855a0a;
+  --shadow-md:0 4px 12px -2px rgb(12 19 53 / .12),0 2px 6px -2px rgb(12 19 53 / .08);
+  --voile:rgb(12 19 53 / .32);
+  --t1:24px; --t2:14px; --t3:12px;  /* les trois seules tailles de texte */
+  --radius:10px; color-scheme:light;
+}
+:root[data-theme=dark]{
+  --background:oklch(15.7% .028 270); --foreground:#e7ecf6; --card:oklch(19.3% .028 270); --muted:oklch(24% .03 269);
+  --muted-foreground:#adb5cd; --border:oklch(33% .03 270); --input:oklch(37% .03 270); --ring:oklch(85.9% .0961 89);
+  --accent-text:oklch(85.9% .0961 89);
+  --success-text:#4caf6a; --destructive:#e06a52; --warning-text:oklch(85.9% .0961 89);
+  --shadow-md:0 4px 12px -2px rgb(3 5 12 / .6),0 2px 6px -2px rgb(3 5 12 / .5);
+  --voile:rgb(3 5 12 / .6); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--background);color:var(--foreground);
+  font:400 var(--t2)/1.45 'Hanken Grotesk',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0} ul{list-style:none}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
+.rg-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.rg-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 24px;min-height:32px;
+  background:var(--muted);border-bottom:1px solid var(--border);color:var(--muted-foreground);font-size:var(--t3)}
+
+.rg-app{display:grid;grid-template-columns:208px minmax(0,1fr)}
+.rg-nav{border-right:1px solid var(--border);padding:20px 12px;font-size:var(--t2)}
+.rg-nav p{padding:0 12px 8px;color:var(--muted-foreground);font-size:var(--t3)}
+.rg-nav a{display:block;padding:7px 12px;color:var(--muted-foreground);text-decoration:none;border-radius:6px}
+.rg-nav a:hover{background:var(--muted);color:var(--foreground)}
+.rg-nav a[aria-current]{color:var(--foreground);font-weight:600;box-shadow:inset 2px 0 var(--accent-text);border-radius:0}
+.rg-page{max-width:1280px;padding:20px 24px 40px;min-width:0}
+
+/* En-tête de page : titre, période unique, dates écrites, fraîcheur */
+.rg-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:16px}
+.rg-head h1{font-size:var(--t1);font-weight:600;line-height:1.2;letter-spacing:-.01em;margin-right:auto}
+.rg-dates{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 24px;align-items:center;color:var(--muted-foreground)}
+.rg-dates strong{color:var(--foreground);font-weight:600}
+.rg-dates .rg-meta{display:flex;gap:16px;align-items:center;font-size:var(--t3)}
+.rg-seg{display:inline-flex;padding:2px;background:var(--muted);border:1px solid var(--border);border-radius:8px}
+.rg-seg button{border:0;background:none;padding:0 12px;height:30px;border-radius:6px;color:var(--muted-foreground);cursor:pointer}
+.rg-seg button:hover{color:var(--foreground)}
+.rg-seg button[aria-pressed=true]{background:var(--card);color:var(--foreground);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.rg-field{height:36px;padding:0 10px;background:var(--card);border:1px solid var(--input);border-radius:8px}
+.rg-free{display:none;align-items:center;gap:8px;color:var(--muted-foreground)} .rg-free.on{display:flex}
+.rg-free input{color:var(--foreground)}
+.rg-period-sel{display:none}
+
+/* Liens et boutons */
+.rg-link{display:inline-flex;align-items:center;min-height:24px;padding:0;border:0;background:none;color:var(--foreground);cursor:pointer;
+  text-decoration:underline;text-decoration-color:var(--muted-foreground);text-decoration-thickness:1px;text-underline-offset:3px;text-align:left}
+.rg-link:hover{text-decoration-color:var(--accent-text);text-decoration-thickness:2px}
+.rg-btn{height:32px;padding:0 12px;border:1px solid var(--input);border-radius:8px;background:var(--card);cursor:pointer}
+.rg-btn:hover{background:var(--muted)}
+.rg-info{flex:none;width:24px;height:24px;margin:-3px -5px -3px 0;padding:0;border:0;background:none;color:var(--muted-foreground);cursor:help;display:grid;place-items:center}
+.rg-info:hover{color:var(--foreground)}
+
+/* Carte de chiffre */
+.rg-stats{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.rg-stats>*{grid-column:span 3} .rg-stats>.rg-w4{grid-column:span 4}
+.rg-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
+.rg-stat{padding:12px 16px 8px;display:flex;flex-direction:column;min-width:0}
+.rg-stat-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rg-stat-label{font-weight:500}
+.rg-stat-value{font-size:var(--t1);font-weight:600;line-height:1.25;letter-spacing:-.01em;margin-top:2px}
+.rg-stat-unit{color:var(--muted-foreground);font-size:var(--t3);min-height:18px} .rg-stat-unit .rg-link{margin:-3px 0}
+.rg-stat-delta{margin-top:4px;font-size:var(--t3);display:flex;flex-wrap:wrap;gap:0 6px;align-items:center;min-height:18px}
+.rg-stat-links{display:flex;flex-wrap:wrap;gap:0 16px;font-size:var(--t3);margin-top:2px}
+
+/* Couleurs de sens : la flèche et le mot les portent, le nombre reste à l'encre */
+.rg-stat-delta{color:var(--muted-foreground)} .rg-stat-delta .rg-delta-num{color:var(--foreground)}
+.rg-bon{color:var(--success-text)} .rg-mauvais{color:var(--destructive)} .rg-neutre{color:var(--muted-foreground)} .rg-attention{color:var(--warning-text)}
+.rg-delta-num{display:inline-flex;align-items:center;gap:3px;font-weight:600}
+
+/* Blocs */
+.rg-cols{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:12px;align-items:start}
+.rg-stack{display:grid;gap:12px}
+.rg-block{padding:14px 16px}
+.rg-block-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.rg-block-head>.rg-link{flex:none}
+.rg-block-head h2,.rg-h2{font-size:var(--t2);font-weight:600}
+.rg-sub{color:var(--muted-foreground);font-size:var(--t3)}
+
+/* Tableau */
+.rg-table{width:100%;border-collapse:collapse}
+.rg-table th{font-size:var(--t3);font-weight:500;color:var(--muted-foreground);text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--border)}
+.rg-table td{padding:5px 12px 5px 0;border-bottom:1px solid var(--border);vertical-align:baseline}
+.rg-table .rg-link{min-height:24px}
+.rg-table .rg-r{text-align:right;padding-right:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-table tbody tr:hover td{background:var(--muted)}
+.rg-table tbody:last-of-type tr:last-child td{border-bottom:0}
+.rg-table tfoot td{font-weight:600;border-top:1px solid var(--muted-foreground);border-bottom:0}
+.rg-table .rg-group th{padding:12px 12px 5px 0;vertical-align:baseline;color:var(--foreground);font-size:var(--t2);font-weight:600}
+.rg-table .rg-group .rg-r{padding-top:12px;padding-right:0;font-weight:600}
+.rg-table .rg-group:hover td{background:none}
+.rg-ref{display:block;color:var(--muted-foreground);font-size:var(--t3)}
+
+/* Pastille de statut : point + mot */
+.rg-pill{display:inline-flex;align-items:center;gap:6px;font-size:var(--t3);white-space:nowrap}
+.rg-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* Graphiques */
+.rg-legend{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:var(--t3);color:var(--muted-foreground);margin:6px 0 2px}
+.rg-key{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle;border-radius:1px}
+.rg-plot{position:relative} .rg-plot svg{display:block;width:100%;overflow:visible}
+.rg-plot text{font-size:var(--t3);fill:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.rg-plot .rg-strong{fill:var(--foreground);font-weight:600}
+.rg-bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px;align-items:center;font-size:var(--t3)}
+.rg-bars .l,.rg-bars .v{line-height:26px;text-align:left} .rg-bars .v{text-align:right;font-weight:600}
+.rg-track{height:26px;display:flex;align-items:center;border-left:1px solid var(--muted-foreground)}
+.rg-track i{display:block;height:12px;background:var(--accent-text);border-radius:0 4px 4px 0}
+.rg-tip{position:fixed;z-index:1400;max-width:300px;padding:8px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;
+  box-shadow:var(--shadow-md);font-size:var(--t3);pointer-events:none;visibility:hidden}
+.rg-tip b{display:block;font-weight:600}
+
+/* Volet « les dossiers derrière le chiffre » */
+.rg-sheet{margin:0 0 0 auto;height:100dvh;max-height:none;width:min(560px,100vw);max-width:none;border:0;border-left:1px solid var(--border);
+  padding:0;background:var(--card);color:var(--foreground)}
+.rg-sheet::backdrop{background:var(--voile)}
+.rg-sheet-head{position:sticky;top:0;background:var(--card);padding:16px 20px 12px;display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border)}
+.rg-sheet-body{padding:4px 20px 24px}
+
+/* États d'un bloc */
+.rg-skel{display:block;background:var(--muted);border-radius:4px;animation:rg-p 1.4s ease-in-out infinite alternate}
+@keyframes rg-p{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.rg-skel{animation:none}}
+.rg-state-msg{margin:4px 0 8px;color:var(--muted-foreground)}
+
+@media (max-width:1100px){
+  .rg-app{grid-template-columns:minmax(0,1fr);align-content:start}
+  .rg-nav{display:flex;flex-wrap:wrap;gap:0 4px;padding:4px 10px;border-right:0;border-bottom:1px solid var(--border)} .rg-nav p{display:none}
+  .rg-nav a{display:flex;align-items:center;min-height:32px;padding:0 8px;white-space:nowrap}
+  .rg-nav a[aria-current]{box-shadow:inset 0 -2px var(--accent-text)}
+  .rg-stats>*,.rg-stats>.rg-w4{grid-column:span 6} .rg-cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  .rg-banner{padding:4px 16px} .rg-page{padding:16px 16px 32px}
+  .rg-head h1{flex-basis:100%} .rg-seg{display:none} .rg-period-sel{display:block;flex:1}
+  .rg-free.on{flex-basis:100%} .rg-free input{flex:1;min-width:0}
+  .rg-stats>*,.rg-stats>.rg-w4{grid-column:1/-1} .rg-stats{gap:8px}
+  .rg-field{height:40px;min-width:0}
+  .rg-todo thead{display:none} .rg-todo,.rg-todo tbody{display:block}
+  .rg-todo tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;border-bottom:1px solid var(--border);padding:8px 0}
+  .rg-todo tr td,.rg-todo tr.rg-group th{padding:0;border:0}
+  .rg-todo tr.rg-group{padding-top:14px} .rg-todo td:nth-child(2){grid-row:2} .rg-todo td:nth-child(3){grid-column:2;grid-row:1}
+  .rg-todo tr.rg-more td{grid-column:1/-1;grid-row:auto}
+  .rg-todo tr.rg-group td:nth-child(2){grid-column:2;grid-row:1;padding:0} .rg-todo tbody:last-of-type tr:last-child{border-bottom:0}
+  .rg-block-head{flex-wrap:wrap;gap:0 12px}
+  .rg-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-bottom:10px} .rg-stat>*{grid-column:1/-1}
+  .rg-stat>.rg-stat-value{grid-column:1;grid-row:2} .rg-stat-value~.rg-stat-links{grid-column:2;grid-row:2;align-self:center;margin:0}
+}
+/* ===== FIN DU SOCLE COMMUN ===== */
+/* ===== Propre à cet écran ===== */
+.rg-states{margin-top:32px;padding-top:20px;border-top:1px solid var(--border)}
+.rg-states .rg-stats{margin-top:12px}
+.rg-tabs{display:flex;gap:24px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.rg-tabs button{border:0;background:none;padding:8px 0;min-height:40px;color:var(--muted-foreground);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.rg-tabs button[aria-selected=true]{color:var(--foreground);font-weight:600;border-bottom-color:var(--foreground)}
+.rg-list td,.rg-list th{vertical-align:top} .rg-list td{padding-top:10px;padding-bottom:10px}
+.rg-list td:first-child{font-weight:600} .rg-list td:first-child .rg-ref{font-weight:400}
+.rg-list .rg-acts{text-align:right;padding-right:0;white-space:nowrap}
+.rg-acts .rg-link+.rg-link{margin-left:16px}
+.rg-list tr.rg-hist>td{font-weight:400;background:var(--muted);padding:4px 16px 8px}
+.rg-hist .rg-table td{background:none;padding-top:6px;padding-bottom:6px} .rg-hist .rg-table td:first-child{font-weight:400}
+.rg-list .rg-pill{white-space:normal}
+.rg-danger{color:var(--destructive);border-color:var(--destructive);font-weight:600}
+.rg-primary{background:var(--foreground);border-color:var(--foreground);color:var(--background);font-weight:600}
+.rg-primary:hover{background:var(--foreground);text-decoration:underline}
+.rg-btn:disabled{background:var(--muted);border-color:var(--input);color:var(--muted-foreground);cursor:not-allowed;text-decoration:none}
+.rg-form{display:grid;gap:14px;padding-top:16px}
+.rg-form label.rg-lab,.rg-form legend{display:block;font-weight:600;margin-bottom:4px;padding:0}
+.rg-form .rg-field{width:100%;color:var(--foreground)}
+.rg-form fieldset{border:0;margin:0;padding:0;min-width:0}
+.rg-check{display:flex;align-items:center;gap:10px;min-height:36px;border-bottom:1px solid var(--border);cursor:pointer}
+.rg-check input{width:18px;height:18px;margin:0;accent-color:var(--foreground)}
+.rg-check span:last-child{margin-left:auto;color:var(--muted-foreground);font-size:var(--t3)}
+.rg-preview{background:var(--muted);border-radius:8px;padding:12px 14px}
+.rg-preview p+p{margin-top:4px}
+.rg-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.rg-confirm{width:min(420px,calc(100vw - 32px));border:1px solid var(--border);border-radius:var(--radius);padding:20px;background:var(--card);color:var(--foreground)}
+.rg-confirm::backdrop{background:var(--voile)}
+.rg-confirm p{margin:8px 0 16px}
+.rg-notice{margin-bottom:12px;min-height:0} .rg-notice:not(:empty){padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
+.rg-empty{padding:8px 0 4px}
+@media (max-width:640px){
+  .rg-tabs button{flex:1}
+  .rg-add{width:100%;height:40px}
+  .rg-list thead{display:none}
+  .rg-list,.rg-list>tbody,.rg-list>tbody>tr,.rg-list>tbody>tr>td{display:block}
+  .rg-list>tbody>tr{border-bottom:1px solid var(--border);padding:12px 0}
+  .rg-list>tbody>tr:last-child{border-bottom:0}
+  .rg-list>tbody>tr>td{border:0;padding:2px 0;text-align:left}
+  .rg-list>tbody>tr>td[data-l]::before{content:attr(data-l);display:block;font-size:var(--t3);font-weight:400;color:var(--muted-foreground);margin-top:4px}
+  .rg-list .rg-acts{padding-top:8px;white-space:normal}
+  .rg-list .rg-acts .rg-link{min-height:32px}
+  .rg-list>tbody>tr.rg-hist{padding:0} .rg-list>tbody>tr.rg-hist>td{padding:4px 12px 8px}
+  .rg-hist thead{display:none} .rg-hist .rg-table,.rg-hist tbody,.rg-hist tr,.rg-hist td{display:block}
+  .rg-hist .rg-table tr{padding:6px 0;border-bottom:1px solid var(--border)} .rg-hist .rg-table tr:last-child{border:0}
+  .rg-hist .rg-table td{border:0;padding:0}
+  .rg-hist .rg-table td[data-p]::before{content:"Période : ";color:var(--muted-foreground)}
+  .rg-link{min-height:24px} .rg-confirm .rg-btn,.rg-actions .rg-btn{height:40px}
+}
+</style>
+</head>
+<body>
+<div class="rg-banner"><span>Maquette — chiffres d'exemple</span><button class="rg-link" id="theme" type="button">Thème sombre</button></div>
+<div class="rg-app">
+  <nav class="rg-nav" aria-label="Analyse">
+    <p>Analyse</p>
+    <a href="01-regard-du-matin.html">Le regard du matin</a>
+    <a href="02-mes-chiffres.html">Mes chiffres</a>
+    <a href="03-rapports-paquet-comptable.html">Rapports</a>
+    <a href="04-balance-agee.html">Balance âgée</a>
+    <a href="05-envois-programmes.html" aria-current="page">Envois programmés</a>
+  </nav>
+  <main class="rg-page">
+    <header class="rg-head">
+      <h1>Envois programmés et mes rapports</h1>
+      <button class="rg-btn rg-primary rg-add" type="button" id="add">Programmer un envoi</button>
+      <div class="rg-dates"><p>Dates et heures : <strong>heure du Maroc</strong>.</p>
+        <div class="rg-meta"><span class="rg-num">À jour au 10/01 à 08:12</span><a class="rg-link" href="#" data-noop>Ancien écran</a></div></div>
+    </header>
+    <div class="rg-tabs" role="tablist" aria-label="Vue">
+      <button type="button" role="tab" id="tab-envois" aria-controls="pan-envois">Envois programmés</button>
+      <button type="button" role="tab" id="tab-rapports" aria-controls="pan-rapports">Mes rapports</button>
+    </div>
+    <div class="rg-notice" id="notice" role="status"></div>
+    <section class="rg-card rg-block" id="pan-envois" role="tabpanel" aria-labelledby="tab-envois"></section>
+    <section class="rg-card rg-block" id="pan-rapports" role="tabpanel" aria-labelledby="tab-rapports" hidden></section>
+    <section class="rg-states" aria-labelledby="t-et">
+      <h2 class="rg-h2" id="t-et">États</h2>
+      <p class="rg-sub">Pour la relecture seulement : les quatre états que prend chaque liste. Un échec n'affiche jamais « aucun ».</p>
+      <div class="rg-stats" id="etats"></div>
+    </section>
+  </main>
+</div>
+<dialog class="rg-sheet" id="sheet" aria-labelledby="sh-t"></dialog>
+<dialog class="rg-confirm" id="confirm" aria-labelledby="cf-t"></dialog>
+
+<script>
+(()=>{'use strict';
+const $=i=>document.getElementById(i);
+const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='on')for(const[n,f]of Object.entries(v))e.addEventListener(n,f);else if(v!==null&&v!==false)e.setAttribute(x,v===true?'':v)}
+  k.flat(Infinity).forEach(c=>c!=null&&c!==false&&e.append(c));return e};
+const lien=(txt,f,plus={})=>h('button',{class:'rg-link',type:'button',...plus,on:{click:f}},txt);
+const btn=(txt,f,cl='')=>h('button',{class:'rg-btn '+cl,type:'button',on:{click:f}},txt);
+const liste=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' et '+a.at(-1);
+
+/* ---------- Données INVENTÉES. Aujourd'hui : dimanche 10/01/2027. Vous = Youssef. ---------- */
+const GENS=[['Youssef','vous, Direction'],['Fatima','Comptabilité'],['Karim','Commercial'],['Salma','Commerciale'],['Nadia','Chantiers']];
+const RYTHMES={jour:['Chaque jour à\u00a08\u00a0h','11/01/2027'],lundi:['Chaque lundi à\u00a08\u00a0h','11/01/2027'],mois:['Chaque 1er du mois à\u00a08\u00a0h','01/02/2027']};
+const PERIODES={hier:'La veille',semaine:'Semaine dernière',mois:'Mois dernier'};
+/* période couverte par le premier envoi, selon le rythme choisi */
+const COUVRE={jour:{hier:'du 10 janvier 2027',semaine:'du 4 au 10 janvier 2027',mois:'du 1er au 31 décembre 2026'},
+  lundi:{hier:'du 10 janvier 2027',semaine:'du 4 au 10 janvier 2027',mois:'du 1er au 31 décembre 2026'},
+  mois:{hier:'du 31 janvier 2027',semaine:'du 25 au 31 janvier 2027',mois:'du 1er au 31 janvier 2027'}};
+const ok=(q,p,a)=>({q,p,a,e:'ok'}), rien=(q,p,a,m)=>({q,p,a,e:'rien',m}), ko=(q,p,a,m)=>({q,p,a,e:'echec',m});
+let envois=[
+ {id:1,rap:'Ventes de la semaine',r:'lundi',per:'semaine',dest:['Youssef'],prochain:'11/01/2027 à 08:00',couvre:'du 4 au 10 janvier 2027',hist:[
+   ok('04/01/2027 à 08:00','28/12/2026 – 03/01/2027',['Youssef']),ok('28/12/2026 à 08:00','21/12 – 27/12/2026',['Youssef']),
+   ok('21/12/2026 à 08:00','14/12 – 20/12/2026',['Youssef']),ok('14/12/2026 à 08:00','07/12 – 13/12/2026',['Youssef']),ok('07/12/2026 à 08:00','30/11 – 06/12/2026',['Youssef'])]},
+ {id:2,rap:'Chantiers terminés',r:'lundi',per:'semaine',dest:['Nadia','Youssef'],prochain:'11/01/2027 à 08:00',couvre:'du 4 au 10 janvier 2027',hist:[
+   rien('04/01/2027 à 08:00','28/12/2026 – 03/01/2027',['Nadia','Youssef'],'Aucun chantier terminé sur la période.'),ok('28/12/2026 à 08:00','21/12 – 27/12/2026',['Nadia','Youssef']),
+   ok('21/12/2026 à 08:00','14/12 – 20/12/2026',['Nadia','Youssef']),rien('14/12/2026 à 08:00','07/12 – 13/12/2026',['Nadia','Youssef'],'Aucun chantier terminé sur la période.'),ok('07/12/2026 à 08:00','30/11 – 06/12/2026',['Nadia'])]},
+ {id:3,rap:'Ventes du mois',r:'mois',per:'mois',dest:['Youssef','Fatima'],prochain:'01/02/2027 à 08:00',couvre:'du 1er au 31 janvier 2027',hist:[
+   ko('01/01/2027 à 08:00','01/12 – 31/12/2026',['Youssef','Fatima'],"L'adresse e-mail de Fatima a été refusée."),ok('01/12/2026 à 08:00','01/11 – 30/11/2026',['Youssef','Fatima']),
+   ok('01/11/2026 à 08:00','01/10 – 31/10/2026',['Youssef','Fatima']),ok('01/10/2026 à 08:00','01/09 – 30/09/2026',['Youssef']),ok('01/09/2026 à 08:00','01/08 – 31/08/2026',['Youssef'])]},
+ {id:4,rap:'Mes chiffres',r:'lundi',per:'semaine',dest:['Karim','Salma'],prochain:'11/01/2027 à 08:00',couvre:'du 4 au 10 janvier 2027',hist:[
+   ok('04/01/2027 à 08:00','28/12/2026 – 03/01/2027',['Karim','Salma'])]}
+];
+let rapports=[
+ {id:1,nom:'Ventes du mois',quoi:'Devis signés et montant TTC, total de la société',per:'Mois dernier',le:'04/01/2027',par:'Youssef'},
+ {id:2,nom:'Ventes de la semaine',quoi:'Devis envoyés et signés, par commercial',per:'Semaine dernière',le:'14/12/2026',par:'Youssef'},
+ {id:3,nom:'Chantiers terminés',quoi:'Chantiers terminés, comptés par ville',per:'Semaine dernière',le:'02/12/2026',par:'Youssef'},
+ {id:4,nom:'Impayés en retard',quoi:'Reste dû TTC et jours de retard, par client',per:'Au jour de la lecture',le:'18/12/2026',par:'Youssef'},
+ {id:5,nom:'Encaissements par mode de paiement',quoi:'Paiements reçus TTC, par mode de paiement',per:'Mois dernier',le:'06/01/2027',par:'Fatima',lecture:true},
+ {id:6,nom:'Mes chiffres',quoi:'Devis envoyés et signés du destinataire seulement, jamais ceux d\'un collègue',per:'Semaine dernière',le:'04/01/2027',par:'Youssef'}
+];
+/* qui peut recevoir chaque rapport, d'après son rôle */
+const PEUT={1:['Youssef','Fatima'],2:['Youssef'],3:['Youssef','Nadia'],4:['Youssef','Fatima'],5:['Youssef','Fatima'],6:['Karim','Salma']};
+rapports.forEach(r=>r.pour=PEUT[r.id]);
+let seq=10, ouvert=null;
+const quiEst=d=>d.map(n=>n==='Youssef'?'Youssef (vous)':n);
+const dit=t=>$('notice').textContent=t;
+
+/* ---------- État d'un envoi : point + mots ---------- */
+const pastille=x=>h('span',{class:'rg-pill '+({ok:'rg-bon',echec:'rg-mauvais',rien:'rg-neutre'})[x.e]},{ok:'Envoyé',echec:'Échec',rien:'Rien à envoyer'}[x.e]);
+function renvoyer(v,i){const x=v.hist[i];v.hist[i]=ok('10/01/2027 à 08:12',x.p,x.a);
+  v.hist.unshift(...v.hist.splice(i,1));v.hist.length=Math.min(5,v.hist.length);
+  dit(`« ${v.rap} » renvoyé à ${liste(x.a)} pour la période ${x.p}.`);rendre()}
+
+/* ---------- Envois ---------- */
+function histo(v){return h('tr',{class:'rg-hist',id:'hist-'+v.id},h('td',{colspan:6},h('table',{class:'rg-table'},
+  h('caption',{class:'rg-sr'},'Cinq derniers envois de '+v.rap),h('thead',{},h('tr',{},['Parti le','Période couverte','Destinataires','État'].map(t=>h('th',{},t)))),
+  h('tbody',{},v.hist.slice(0,5).map(x=>h('tr',{},h('td',{class:'rg-num'},x.q),h('td',{class:'rg-num','data-p':true},x.p),h('td',{},liste(x.a)),h('td',{},pastille(x),x.m?h('span',{class:'rg-ref'},x.m):null)))))))}
+function videEnvois(){return h('div',{class:'rg-empty'},h('p',{class:'rg-state-msg'},'Aucun envoi programmé. Un envoi vous adresse un rapport par e-mail à rythme fixe.'),btn('Programmer un envoi',()=>formulaire()))}
+function panEnvois(){const p=$('pan-envois');
+  p.replaceChildren(h('div',{class:'rg-block-head'},h('h2',{},envois.length+(envois.length>1?' envois programmés':' envoi programmé')),h('span',{class:'rg-sub'},'Un rapport vide ne part pas. Un échec est signalé à qui a programmé l\'envoi.')));
+  if(!envois.length)return p.append(videEnvois());
+  p.append(h('table',{class:'rg-table rg-list'},h('thead',{},h('tr',{},['Rapport et période couverte','Rythme','Destinataires','Prochain envoi','Dernier envoi'].map(t=>h('th',{},t)),h('th',{class:'rg-r'},h('span',{class:'rg-sr'},'Actions')))),
+    h('tbody',{},envois.map(v=>{const d=v.hist[0],o=ouvert===v.id;
+      return[h('tr',{'data-id':v.id},
+        h('td',{},v.rap,h('span',{class:'rg-ref'},'Prochain : '+v.couvre)),
+        h('td',{'data-l':'Rythme'},RYTHMES[v.r][0].toLowerCase()),
+        h('td',{'data-l':'Destinataires'},liste(quiEst(v.dest))),
+        h('td',{'data-l':'Prochain envoi',class:'rg-num'},v.prochain),
+        h('td',{'data-l':'Dernier envoi'},!d?h('span',{class:'rg-sub'},'Pas encore parti'):[pastille(d),h('span',{class:'rg-ref rg-num'},d.q),
+          h('span',{class:'rg-ref rg-num'},'Période : '+d.p),d.m?h('span',{class:'rg-ref'},d.m):null,d.e==='echec'?[h('span',{class:'rg-ref'},'Vous avez été prévenu.'),lien('Renvoyer',()=>renvoyer(v,0))]:null]),
+        h('td',{class:'rg-acts'},d?lien(o?'Fermer l\'historique':'Historique',()=>{ouvert=o?null:v.id;rendre()},{'aria-expanded':o,'aria-controls':'hist-'+v.id,'data-h':v.id}):null,
+          lien('Supprimer',()=>confirme('Supprimer cet envoi ?',`« ${v.rap} », ${RYTHMES[v.r][0].toLowerCase()}, ne partira plus à ${liste(v.dest)}. Le rapport lui-même est gardé.`,()=>{envois=envois.filter(x=>x!==v);dit('Envoi supprimé.');rendre()}),{'aria-label':'Supprimer l\'envoi '+v.rap}))),
+        o?histo(v):null]}))))}
+
+/* ---------- Mes rapports ---------- */
+function panRapports(){const p=$('pan-rapports');
+  p.replaceChildren(h('div',{class:'rg-block-head'},h('h2',{},rapports.length+' rapports enregistrés'),h('span',{class:'rg-sub'},'Les vôtres, et ceux partagés avec vous.')));
+  if(!rapports.length)return p.append(h('p',{class:'rg-state-msg'},'Aucun rapport enregistré. Un rapport garde vos colonnes et votre période pour les retrouver. ',h('a',{class:'rg-link',href:'03-rapports-paquet-comptable.html'},'Aller aux rapports')));
+  p.append(h('table',{class:'rg-table rg-list'},h('thead',{},h('tr',{},['Nom','Ce qu\'il montre','Période','Modifié'].map(t=>h('th',{},t)),h('th',{class:'rg-r'},h('span',{class:'rg-sr'},'Actions')))),
+    h('tbody',{},rapports.map(r=>h('tr',{},
+      h('td',{},r.nom,r.lecture?h('span',{class:'rg-ref'},h('span',{class:'rg-pill rg-neutre'},'lecture seule')):null),
+      h('td',{'data-l':'Ce qu\'il montre'},r.quoi),h('td',{'data-l':'Période'},r.per),
+      h('td',{'data-l':'Modifié'},h('span',{class:'rg-num'},'le '+r.le),' par '+(r.par==='Youssef'?'vous':r.par)),
+      h('td',{class:'rg-acts'},lien('Ouvrir',()=>ouvre(r),{'aria-label':'Ouvrir '+r.nom}),lien('Dupliquer',()=>dupliquer(r),{'aria-label':'Dupliquer '+r.nom}),
+        r.lecture?null:lien('Supprimer',()=>supprimeRapport(r),{'aria-label':'Supprimer '+r.nom}))))))) }
+function dupliquer(r){rapports.push({...r,id:++seq,nom:'Copie de '+r.nom,le:'10/01/2027',par:'Youssef',lecture:false});dit(`« Copie de ${r.nom} » ajouté à vos rapports.`);rendre()}
+function supprimeRapport(r){const n=envois.filter(v=>v.rap===r.nom).length;
+  confirme('Supprimer ce rapport ?',`« ${r.nom} » sera supprimé pour vous et pour les personnes avec qui il est partagé.`+(n?' Son envoi programmé ne partira plus.':''),()=>{rapports=rapports.filter(x=>x!==r);envois=envois.filter(v=>v.rap!==r.nom);dit('Rapport supprimé.');rendre()})}
+
+/* ---------- Volets ---------- */
+const sheet=$('sheet'),conf=$('confirm');
+const tete=(t,sous)=>h('div',{class:'rg-sheet-head'},h('div',{},h('h2',{class:'rg-h2',id:'sh-t'},t),h('p',{class:'rg-sub'},sous)),btn('Fermer',()=>sheet.close()));
+function ouvre(r){const nom=h('input',{class:'rg-field',id:'f-nom',value:r.nom,readonly:r.lecture});
+  sheet.replaceChildren(tete(r.nom,r.lecture?`Partagé par ${r.par}, lecture seule`:'Votre rapport'),h('div',{class:'rg-sheet-body'},h('div',{class:'rg-form'},
+    h('div',{},h('label',{class:'rg-lab',for:'f-nom'},'Nom'),nom),
+    h('div',{},h('p',{class:'rg-h2'},'Ce qu\'il montre'),h('p',{},r.quoi)),h('div',{},h('p',{class:'rg-h2'},'Période'),h('p',{},r.per)),
+    r.lecture?h('p',{class:'rg-sub'},'Vous pouvez le lire. Pour le changer, dupliquez-le : la copie sera à vous.'):null,
+    h('div',{class:'rg-actions'},r.lecture?btn('Dupliquer',()=>{sheet.close();dupliquer(r)}):btn('Enregistrer',()=>{const v=nom.value.trim();if(!v)return nom.focus();envois.forEach(x=>{if(x.rap===r.nom)x.rap=v});r.nom=v;r.le='10/01/2027';sheet.close();dit('Rapport enregistré.');rendre()},'rg-primary')))));
+  sheet.showModal()}
+function formulaire(){
+  const choix=(id,lab,o,v)=>{const s=h('select',{class:'rg-field',id},o.map(([k,t])=>h('option',{value:k},t)));s.value=v;s.addEventListener('change',maj);return[h('div',{},h('label',{class:'rg-lab',for:id},lab),s),s]};
+  const noms=[...new Set(rapports.map(r=>r.nom))];
+  const[d1,rap]=choix('f-rap','Rapport',noms.map(n=>[n,n]),noms[0]),[d2,ry]=choix('f-ry','Rythme',Object.entries(RYTHMES).map(([k,v])=>[k,v[0]]),'mois'),[d3,per]=choix('f-per','Période couverte',Object.entries(PERIODES),'mois');
+  const cases=GENS.map(([n,role])=>h('input',{type:'checkbox',value:n,checked:n==='Youssef'||n==='Fatima',on:{change:()=>maj()}}));
+  const apercu=h('div',{class:'rg-preview','aria-live':'polite'});
+  const go=h('button',{class:'rg-btn rg-primary',type:'submit'},'Programmer');
+  const dest=()=>cases.filter(c=>c.checked).map(c=>c.value);
+  function maj(){const pour=(rapports.find(r=>r.nom===rap.value)||{}).pour||[];cases.forEach(c=>{c.disabled=!pour.includes(c.value);if(c.disabled)c.checked=false});const d=dest(),t=RYTHMES[ry.value],quoi={hier:'de la veille',semaine:'de la semaine dernière',mois:'du mois clos'}[per.value];go.disabled=!d.length||!rap.value;
+    apercu.replaceChildren(...(d.length?[h('p',{},h('strong',{},`${t[0]}, le rapport « ${rap.value} » ${quoi} part à ${liste(d)}.`)),h('p',{class:'rg-sub'},`Premier envoi le ${t[1]} à 08:00 (heure du Maroc), pour la période ${COUVRE[ry.value][per.value]}.`)]
+      :[h('p',{class:'rg-attention'},'Choisissez au moins un destinataire.')]))}
+  const f=h('form',{class:'rg-form',on:{submit:e=>{e.preventDefault();const d=dest();if(!d.length)return;
+      envois.push({id:++seq,rap:rap.value,r:ry.value,per:per.value,dest:d,prochain:RYTHMES[ry.value][1]+' à 08:00',couvre:COUVRE[ry.value][per.value],hist:[]});
+      sheet.close();onglet('envois');dit(`Envoi programmé. Premier envoi le ${RYTHMES[ry.value][1]} à 08:00.`);rendre()}}},
+    d1,d2,d3,h('fieldset',{},h('legend',{},'Destinataires'),h('p',{class:'rg-sub'},'Un destinataire ne reçoit que ce que son rôle peut voir.'),GENS.map(([n,role],i)=>h('label',{class:'rg-check'},cases[i],h('span',{},n),h('span',{},role)))),apercu,
+    h('p',{class:'rg-sub'},'L\'e-mail écrit la période et l\'heure du calcul. Un rapport vide ne part pas. Si l\'envoi échoue, vous êtes prévenu.'),
+    h('div',{class:'rg-actions'},btn('Annuler',()=>sheet.close()),go));
+  sheet.replaceChildren(tete('Programmer un envoi','Envoi par e-mail à rythme fixe'),h('div',{class:'rg-sheet-body'},f));maj();sheet.showModal();sheet.scrollTop=0}
+function confirme(titre,texte,fait){const non=btn('Annuler',()=>conf.close());
+  conf.replaceChildren(h('h2',{class:'rg-h2',id:'cf-t'},titre),h('p',{},texte),h('div',{class:'rg-actions'},non,btn('Supprimer',()=>{conf.close();fait()},'rg-danger')));conf.showModal();non.focus()}
+[sheet,conf].forEach(d=>d.addEventListener('click',e=>e.target===d&&d.close()));
+
+/* ---------- Les quatre états ---------- */
+function etats(){
+  const coq=(lib,...k)=>h('article',{class:'rg-card rg-stat'},h('div',{class:'rg-stat-top'},h('h3',{class:'rg-h2 rg-stat-label'},lib)),k);
+  const sk=(w,m)=>h('span',{class:'rg-skel',style:`width:${w};height:12px;margin-top:${m}px`});
+  const charge=()=>{const c=coq('Chargement',h('span',{class:'rg-sr',role:'status'},'Chargement en cours'),sk('70%',10),sk('50%',8),sk('85%',8),sk('40%',10));c.setAttribute('aria-busy','true');return c};
+  const rempli=()=>coq('Rempli',h('p',{},h('strong',{},'Ventes de la semaine')),h('p',{class:'rg-sub'},'chaque lundi à 8 h, à Youssef'),h('p',{},h('span',{class:'rg-pill rg-bon'},'Envoyé'),' ',h('span',{class:'rg-sub rg-num'},'04/01/2027 à 08:00')));
+  const vide=coq('Vide',videEnvois());
+  const err=coq('Erreur',h('p',{class:'rg-state-msg',role:'alert'},'La liste des envois n\'a pas pu être lue. Cela n\'annule aucun envoi.'),h('div',{},btn('Réessayer',()=>{const c=charge();err.replaceWith(c);setTimeout(()=>c.replaceWith(err),900)})));
+  $('etats').replaceChildren(charge(),vide,err,rempli())}
+
+/* ---------- Rendu, adresse, thème ---------- */
+let vue=location.hash==='#vue=rapports'?'rapports':'envois';
+function onglet(v){vue=v;for(const k of['envois','rapports']){const t=$('tab-'+k),o=k===v;t.setAttribute('aria-selected',o);t.tabIndex=o?0:-1;$('pan-'+k).hidden=!o}
+  history.replaceState(null,'','#vue='+v)}
+function rendre(){panEnvois();panRapports()}
+for(const k of['envois','rapports']){const t=$('tab-'+k);t.onclick=()=>{dit('');onglet(k)};
+  t.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const o=k==='envois'?'rapports':'envois';onglet(o);$('tab-'+o).focus()}}}
+$('add').onclick=()=>formulaire();
+document.addEventListener('click',e=>{if(e.target.closest('[data-noop]'))e.preventDefault()});
+const mq=matchMedia('(prefers-color-scheme:dark)');let th=null;try{th=localStorage.getItem('rg-theme')}catch{}
+const theme=()=>{const s=th?th==='dark':mq.matches;document.documentElement.dataset.theme=s?'dark':'light';$('theme').textContent=s?'Thème clair':'Thème sombre'};
+$('theme').onclick=()=>{th=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('rg-theme',th)}catch{}theme()};mq.addEventListener('change',theme);
+theme();rendre();onglet(vue);etats();
+})();
+</script>
+</body>
+</html>

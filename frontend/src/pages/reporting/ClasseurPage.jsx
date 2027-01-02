@@ -4,7 +4,7 @@ import { RefreshCw, Save } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import { Button, Input } from '../../ui'
 import { toast } from '../../ui/confirm'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { ChargementPage } from '../../ui/ChargementPage'
 
 /* ============================================================================
@@ -37,6 +37,8 @@ export default function ClasseurPage() {
   const [saving, setSaving] = useState(false)
 
   const cellules = classeur?.cellules || {}
+  // Le serveur dit si ce lecteur peut modifier ; il refuserait de toute façon.
+  const lectureSeule = classeur?.modifiable === false
 
   const reload = () => reportingApi.getClasseur(id)
     .then((r) => setClasseur(r.data))
@@ -118,13 +120,17 @@ export default function ClasseurPage() {
         subtitle="Mini-tableur BI — formules =SOMME(...) et plages liées à des requêtes sauvegardées, recalculées à chaque chargement."
       />
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={rafraichir} data-testid="classeur-rafraichir">
           <RefreshCw /> Rafraîchir
         </Button>
-        <Button onClick={enregistrer} loading={saving} data-testid="classeur-enregistrer">
-          <Save /> Enregistrer
-        </Button>
+        {lectureSeule ? (
+          <p role="status" className="text-sm text-muted-foreground">Partagé en lecture</p>
+        ) : (
+          <Button onClick={enregistrer} loading={saving} data-testid="classeur-enregistrer">
+            <Save /> Enregistrer
+          </Button>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-md border border-border" data-testid="classeur-grid">
@@ -151,6 +157,7 @@ export default function ClasseurPage() {
                       aria-label={`Cellule ${ref}`}
                       className="h-8 rounded-none border-0 text-xs"
                       value={cellRawValue(cellules[ref])}
+                      readOnly={lectureSeule}
                       onChange={(e) => editCell(ref, e.target.value)}
                       title={resolved[ref] != null ? `= ${resolved[ref]}` : undefined}
                     />
