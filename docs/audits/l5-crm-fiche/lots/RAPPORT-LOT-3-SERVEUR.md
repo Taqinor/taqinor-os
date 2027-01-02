@@ -2,16 +2,20 @@
 
 **Sans responsable serveur : c447f64bac** (`origin/main` 28f51e02bf fusionné, conflit de `reporting/pipeline.py` tranché)
 
-**suite serveur sur 89e866e6ee : EN COURS, 3 tranches sur 8 finies. Tri des rouges déjà sortis : 0 vrai rouge de la branche.**
+**suite serveur sur 89e866e6ee : 56 914 passés, 6 rouges, aucun vrai rouge de la branche** (56 934 tests, 13 sautés, 1 échec
+attendu ; les 8 tranches de la file, base migrée, MinIO, mêmes exclusions). Cloisonnement entre sociétés (`backend-rls`) : 10 passés, 0 rouge.
 
-49 tests rouges en tout : 46 du premier passage complet (56 892 tests, base créée SANS les migrations) et les rouges des
-tranches 0 à 2, sans les doublons. Les 49 ont été rejoués ensemble sur la base réellement migrée, avec plus de verrous :
-**47 verts, 2 rouges**.
-- 47 « dus à ma base locale » : lignes posées par les migrations absentes de la base rapide, ou « out of shared memory ».
-- `test_generation_dans_tmp_produit_fichiers_valides` : dû à mon poste. `black` y est installé et reformate le fichier généré ;
-  vert quand je le retire du chemin.
-- `RenduHtmlSolarTests.test_empreintes_html_identiques` : dû à mon poste. Rouge aussi sur `main` 28f51e02bf ici, avec exactement
-  les mêmes empreintes que 89e866e6ee, et vert sur ce même `main` dans la vraie file (run 53271046528).
+| Rouge des tranches | Tri | Preuve |
+|---|---|---|
+| `SaisiesConcurrentesTest.test_saisies_concurrentes…` (calepinage) | ma base locale : « out of shared memory » | rejoué vert, plus de verrous |
+| `ResetDemoChatterTest.test_reset_demo_note_survives…` (authentication) | ma base locale : idem | rejoué vert |
+| `RetoursConcurrentsTests.test_retours_concurrents_un_seul_passe` (facturation) | ma base locale : idem | rejoué vert |
+| `StartAppErpTest.test_generation_dans_tmp…` (core) | mon poste : `black` installé reformate le fichier généré | vert sans `black` |
+| `EndpointPermissionInventoryTests.test_inventory_artifact_is_in_sync` (core) | mon poste : fichier hors dépôt laissé par mon premier passage | vert dans un arbre propre |
+| `RenduHtmlSolarTests.test_empreintes_html_identiques` (ventes) | rouge aussi sur `main` ici, mêmes empreintes ; vert sur `main` dans la vraie file (run 53271046528) | reste rouge sur mon poste |
+
+Les 46 rouges du premier passage (base créée SANS les migrations) : 44 verts une fois rejoués sur la base migrée ; les 2 autres
+sont `test_generation_dans_tmp…` et `test_empreintes_html_identiques`, déjà dans la table.
 
 ## Essai 5
 
