@@ -10,7 +10,10 @@ import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { reinitialiserGestes } from '../../features/taches/lib/gestes'
 import { ajouterAgendaExterne, exporterMesDonnees, lireReglages, listerAgendasExternes, modifierAgendaExterne } from '../../api/tachesApi'
-import { listerJetons, modifierReglages, rafraichirAgendaExterne, retirerAgendaExterne, toutEffacer, lireBadge } from '../../api/tachesApi'
+import { listerJetons, modifierReglages, rafraichirAgendaExterne, retirerAgendaExterne, toutEffacer, lireBadge, saisieRapide } from '../../api/tachesApi'
+import { memoryStore } from '../../lib/offlineOutbox'
+import { creerFile, definirCompteFile, enfilerAjout, rejouerFile, remplacerFile } from '../../features/taches/horsligne/captureQueue'
+import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
 import { reinitialiserBadgeTaches } from '../../features/taches/useBadgeTaches'
 import Reglages from './Reglages'
 
@@ -27,6 +30,7 @@ vi.mock('../../api/tachesApi', async (importOriginal) => ({
   rafraichirAgendaExterne: vi.fn(),
   retirerAgendaExterne: vi.fn(),
   lireBadge: vi.fn(),
+  saisieRapide: vi.fn(),
 }))
 
 /* TCH108 — Réglages (cœur) : rubriques, Vie privée MOT POUR MOT (relue dans textes.md §6), Mes données
@@ -178,6 +182,51 @@ describe('TCH108 — Réglages', () => {
     expect(within(dialogue).getByRole('textbox', { name: 'Confirmation' })).toHaveValue('EFFACER')
     await userEvent.click(within(dialogue).getByRole('button', { name: 'Tout effacer' }))
     expect(await screen.findByTestId('lieu')).toHaveTextContent('/taches/aujourdhui')
+  })
+
+  it('Tout effacer vide aussi la file et la journée gardées sur cet appareil', async () => {
+    const occupe = exempleContrat('taches', 'erreurs').effacement_occupe
+    toutEffacer.mockRejectedValueOnce(Object.assign(new Error('409'), { response: { status: 409, data: occupe } }))
+    toutEffacer.mockResolvedValueOnce({ data: exemple('tout_effacer') })
+    saisieRapide.mockRejectedValue(Object.assign(new Error('503'), { response: { status: 503, data: {} } }))
+    const store = memoryStore()
+    const file = creerFile({ store })
+    remplacerFile(file)
+    window.localStorage.clear()
+    monter('/taches/reglages/donnees')
+    await userEvent.click(await screen.findByRole('button', { name: 'Tout effacer' }))
+    const dialogue = await screen.findByRole('dialog', { name: 'Tout effacer ?' })
+    expect(dialogue).toHaveTextContent('ni tes autres appareils ne sont touchés ; sur cet appareil, les gestes en attente et la journée gardée sont effacés aussi.')
+
+    definirCompteFile(7, 1)
+    await enfilerAjout([{ index: 0, collage: 0, client_id: 'c1:0', titre: 'Rdv notaire' }])
+    await rejouerFile(file) // 503 : l'ajout reste en file
+    ecrireJournee(7, 1, '2026-11-19', { titre: 'Rdv notaire' }, new Date('2026-11-19T09:00:00'))
+    const gardees = ['taqinor:draft:taches:plan-projet:3', 'taches:brouillon:1:7', 'taches:fiche:1:7:42', 'taches:conflits:7']
+    for (const cle of gardees) window.localStorage.setItem(cle, '"Rdv notaire"')
+    window.localStorage.setItem('taqinor:taches:sans-delai:7', '1') // un réglage d'affichage : pas touché
+    const clesTaches = () => Object.keys(window.localStorage)
+      .filter((c) => c.startsWith('taches:') || c.startsWith('taqinor:draft:taches:'))
+
+    await userEvent.type(within(dialogue).getByRole('textbox', { name: 'Confirmation' }), 'EFFACER')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Tout effacer' }))
+    await within(dialogue).findByRole('alert') // 409 : rien n'est vidé
+    expect(await file.count()).toBe(1)
+    expect(clesTaches()).toHaveLength(5)
+
+    saisieRapide.mockClear()
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Tout effacer' }))
+    expect(await screen.findByTestId('lieu')).toHaveTextContent('/taches/aujourdhui')
+    expect(await creerFile({ store }).pending()).toEqual([]) // relu comme après un rechargement
+    expect(clesTaches()).toEqual([])
+    expect(lireJournee(7, 1, '2026-11-19')).toBeNull()
+    expect(window.localStorage.getItem('taqinor:taches:sans-delai:7')).toBe('1')
+    definirCompteFile(7, 1)
+    await rejouerFile(file) // retour du réseau : rien n'est recréé
+    expect(saisieRapide).not.toHaveBeenCalled()
+    remplacerFile(null)
+    definirCompteFile(null)
+    window.localStorage.clear()
   })
 
   it('Mon iPhone : les agendas (étape 2) sont listés avec leur état lisible ; Avancé : « Messages sans délai » se pose', async () => {

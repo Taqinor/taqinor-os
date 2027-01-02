@@ -1,0 +1,20 @@
+{
+  "endpoint": "POST /api/django/public/portail/invitations/verifier/",
+  "forme_serveur": "complete",
+  "pourquoi": "PT-09 — la page d'invitation sait, à l'ouverture et avant toute saisie, si le lien est encore ouvert. Corps : `token` SEUL (jamais dans l'adresse). 200 : `marque` (même forme que le thème public) et `langue` du compte qui invite ; ni e-mail, ni nom, ni rôle. 404 : la réponse unique de l'acceptation pour un jeton inconnu, utilisé, révoqué ou expiré. Anonyme, 60 lectures par heure et par IP ; rien n'est écrit.",
+  "corps": {
+    "token": "str, requis"
+  },
+  "exemple": {
+    "marque": {
+      "nom_affichage": "Solaire Exemple",
+      "logo_url": "",
+      "couleur_primaire": "#0B3D91",
+      "couleur_secondaire": ""
+    },
+    "langue": "fr"
+  },
+  "exemple_jeton_invalide": {
+    "detail": "Invitation introuvable, déjà utilisée, révoquée ou expirée."
+  }
+}

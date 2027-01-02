@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, Diamond, Plus, TriangleAlert } from 'lucide-react'
 import { annulerGeste, classerErreur, listerTousLesProjets, modifierProjet, modifierTache } from '../../api/tachesApi'
 import { reordonnerProjet, restaurerProjet, rouvrirProjet, reordonnerTache, rouvrirTache } from '../../api/tachesApi'
-import { terminerTache, listerToutesLesTaches, lireVueProjet } from '../../api/tachesApi'
+import { listerToutesLesTaches, lireVueProjet } from '../../api/tachesApi'
 import { frenchError } from '../../lib/frenchError'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
@@ -26,6 +26,7 @@ import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
 import { annoncer, annulerToast, proposerAnnuler } from '../../features/taches/lib/gestes'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { estEnLigne, useCompteTaches } from '../../features/taches/lib/enLigne'
+import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../../features/taches/horsligne/cacheProjets'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
 import { accord, aujourdhuiIso, jourCourt, jourNomme } from '../../features/taches/lib/textes'
@@ -305,26 +306,26 @@ export default function Projet() {
 
   // R2-070 — la dernière vue LUE du projet est gardée par compte (`cacheProjets`) : sans réseau et sans rien à l'écran,
   // elle tient lieu de lecture (l'erreur reste dite) — jamais un écran muet
-  const { userId } = useCompteTaches()
+  const { userId, societe } = useCompteTaches()
   const dejaLu = useRef(false)
   const charger = useCallback(async () => {
     try {
-      const { data } = await lireVueProjet(id, { vue: 'liste' })
+      const { data } = await lireVueProjet(id, { vue: 'liste' }, { suppressErrorToast: true })
       setVue(data)
       setErreur('')
       setIntrouvable(false)
       dejaLu.current = true
-      ecrireProjetsCache(userId, `projet-${id}`, data)
+      ecrireProjetsCache(userId, societe, `projet-${id}`, data)
     } catch (err) {
       if (classerErreur(err).code === 'introuvable') { setIntrouvable(true); return }
-      const cache = dejaLu.current ? null : lireProjetsCache(userId, `projet-${id}`)
+      const cache = dejaLu.current ? null : lireProjetsCache(userId, societe, `projet-${id}`)
       // hors ligne, la ligne « Hors ligne » de la coquille est le seul signal tant qu'une vue (déjà lue, ou la dernière
       // gardée) est à l'écran ; sans réseau ET sans rien à montrer, l'erreur reste dite
       const vueAEcran = dejaLu.current || Boolean(cache?.donnees)
       // R3-136 — jamais ouvert sur cet appareil et sans réseau : le titre est quand même le NOM du projet (lu dans la liste gardée) et
       // la page dit ce qui va se passer, sans promettre de « saisies conservées » qu'elle ne montre pas
       if (!vueAEcran) {
-        const gardee = lireProjetsCache(userId, 'liste')?.donnees
+        const gardee = lireProjetsCache(userId, societe, 'liste')?.donnees
         const connu = [...(gardee?.actifs ?? []), ...(gardee?.enPause ?? [])].find((p) => String(p.id) === String(id))
         setConnuHorsLigne(connu ? { nom: connu.nom, couleur: connu.couleur } : null)
       }
@@ -332,7 +333,7 @@ export default function Projet() {
         : (!vueAEcran && !estEnLigne() ? 'Ses tâches s\'afficheront au retour du réseau.' : frenchError(err, 'Le projet n\'a pas pu être chargé. Réessaie.')))
       if (cache?.donnees) { dejaLu.current = true; setVue(cache.donnees) }
     }
-  }, [id, userId])
+  }, [id, userId, societe])
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de l'écran (D-ENF22)
   useEffect(() => { charger() }, [charger])
@@ -438,10 +439,10 @@ export default function Projet() {
   })
 
   const terminer = async (item, suivant) => {
-    const { data } = suivant ? await terminerTache(item.id) : await rouvrirTache(item.id)
+    const { data } = suivant ? await cocherTache(item) : await rouvrirTache(item.id)
     majTache(data.tache ?? { ...item, statut: suivant ? 'fait' : 'a_faire' })
     ajusterFaites(suivant ? 1 : -1, item)
-    if (suivant) {
+    if (suivant && !data.enFile) {
       proposerAnnuler({
         message: 'Faite',
         annonce: `Fait : ${item.titre}`,

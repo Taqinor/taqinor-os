@@ -3,7 +3,7 @@
    JUMEAU de `apps/taches/moteur/gabarits.py` (TCH30) : mêmes règles, mêmes sorties,
    testées sur les mêmes dates (`textes.test.js`). Source : docs/taches/reference/textes.md
    « Conventions d'écriture ». Fonctions PURES : aucune horloge cachée — le jour courant
-   est toujours un argument (ISO `AAAA-MM-JJ`), défaut = le jour local de l'appareil.
+   est toujours un argument (ISO `AAAA-MM-JJ`), défaut = le jour de Casablanca.
 
    Jours : « aujourd'hui », « demain », sinon « jeu. 19 » dans les 13 jours, « mar. 1 déc. »
    au-delà, « 12/11/2027 » hors de l'année, et au passé « jeu. 12 nov. » (UNE forme de date à l'écran).
@@ -19,9 +19,11 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 
 const deux = (n) => String(n).padStart(2, '0')
 
-/** Le jour local de l'appareil, en ISO `AAAA-MM-JJ`. */
+const JOUR_MAROC = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' })
+
+/** Le jour de Casablanca, en ISO `AAAA-MM-JJ`, quel que soit le fuseau de l'appareil (textes.md §6). */
 export function aujourdhuiIso(date = new Date()) {
-  return `${date.getFullYear()}-${deux(date.getMonth() + 1)}-${deux(date.getDate())}`
+  return JOUR_MAROC.format(date)
 }
 
 function composants(iso) {

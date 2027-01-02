@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 // NTMOB12 — compressImage() dépend du décodage d'image (Image/canvas), non
@@ -18,6 +18,7 @@ import {
   APP_RESUME_KEY, APP_RESUME_ASK, APP_RESUME_ALWAYS, APP_RESUME_NEVER,
 } from './prefs'
 import { compressImage } from '../../ui/file-utils'
+import { resolveLandingFromAuth } from '../../lib/apps/landing'
 import api from '../../api/axios'
 import PreferencesPanel from './PreferencesPanel'
 import { ThemeProvider } from '../../design/ThemeProvider'
@@ -242,5 +243,50 @@ describe('Mes préférences — mon numéro de téléphone', () => {
     saisir('abc')
     expect(await screen.findByRole('alert')).toHaveTextContent('Numéro de téléphone invalide.')
     expect(screen.queryByText('Numéro enregistré.')).toBeNull()
+  })
+})
+
+describe('Module d’accueil : seulement les applications que la personne ouvre', () => {
+  const technicien = { role: 'normal', permissions: [] }
+  const administrateur = { role: 'admin', permissions: [] }
+  const ouvrir = (auth) => render(
+    <Provider store={configureStore({
+      reducer: { auth: (etat = { user: { id: 3 }, ...auth }) => etat },
+    })}>
+      <ThemeProvider><PreferencesPanel open onOpenChange={() => {}} /></ThemeProvider>
+    </Provider>,
+  )
+  const liste = () => screen.getByLabelText("Module d'atterrissage au login")
+
+  beforeEach(() => {
+    mockMatchMedia(false)
+    window.localStorage.removeItem(LANDING_KEY)
+    api.get.mockReset().mockResolvedValue({ data: {} })
+  })
+  afterEach(() => {
+    cleanup()
+    window.localStorage.removeItem(LANDING_KEY)
+  })
+
+  it('un technicien ne voit pas Paramètres dans la liste', () => {
+    ouvrir(technicien)
+    expect(within(liste()).queryByRole('option', { name: 'PARAMÈTRES' })).toBeNull()
+  })
+
+  it('un administrateur voit Paramètres dans la liste', () => {
+    ouvrir(administrateur)
+    expect(within(liste()).getByRole('option', { name: 'PARAMÈTRES' })).toBeInTheDocument()
+  })
+
+  it('un choix devenu interdit : la liste montre le Menu d’accueil', () => {
+    setLandingModule('parametres')
+    ouvrir(technicien)
+    expect(liste()).toHaveValue('')
+  })
+
+  it('un choix devenu interdit : la connexion ouvre le Menu d’accueil', () => {
+    setLandingModule('parametres')
+    expect(resolveLandingFromAuth(technicien)).toBe('/apps')
+    expect(resolveLandingFromAuth(administrateur)).toBe('/parametres')
   })
 })

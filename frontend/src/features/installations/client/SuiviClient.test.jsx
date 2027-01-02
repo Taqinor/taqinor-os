@@ -250,11 +250,13 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
 
   it('passée et pas faite : « était prévue », date à fixer, ni heure, ni équipe, ni confirmation', () => le(24, () => {
     // une confirmation servie par erreur ne ferait pas confirmer une date passée
-    const pose = { ...PASSEE, date_fin: '2026-12-23', confirmation_client: A_CONFIRMER }
+    const pose = { ...PASSEE, date_fin: '2026-12-23', confirmation_client: A_CONFIRMER,
+      raison_depassee: "La pose n'a pas pu commencer à cette date." }
     render(<SuiviClient onRepondre={vi.fn()}
       suivi={{ ...EXEMPLE, pose, prochain_passage: { date_prevue: null, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' } }} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose était prévue mercredi 23 décembre')
-    expect(carte()).toHaveTextContent('La nouvelle date est à fixer avec vous.')
+    // PT-13 — la raison du serveur, puis la suite
+    expect(carte()).toHaveTextContent("La pose n'a pas pu commencer à cette date.La nouvelle date est à fixer avec vous.")
     expect(carte()).not.toHaveTextContent(/est prévue|arrive|Arrivée|\d\s?h\b|personnes|s'occupe/)
     expect(within(carte()).queryByRole('button')).toBeNull()
   }))
@@ -549,8 +551,8 @@ describe('SuiviClient — relecture 3', () => {
   it('PC3-09 — une photo ou une étape faite ne porte jamais un jour futur', () => a(9, 0, () => {
     const nouvelles = [{ ...EXEMPLE.nouvelles[0], date: '2026-12-28' }, { ...EXEMPLE.nouvelles[0], date: '2026-12-23', photo_url: '/b/' }]
     render(<SuiviClient suivi={{ ...aLEtape(3, {}, { 1: '2026-12-30' }), nouvelles, prochain_passage: null }} />)
-    expect(screen.getByRole('link', { name: 'Voir la photo' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Voir la photo du mercredi 23\sdécembre/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Voir la photo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Voir la photo du mercredi 23\sdécembre/ })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/(28|30)\sdéc/)
   }))
 
@@ -687,13 +689,52 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
   })
 
+  it('PT-14 — dossier réseau après la pose : déposé le, réponse de qui, accepté le ; rien sans dossier', () => {
+    const DOSSIER = exempleContrat('installations', 'chantier_suivi_client', 'exemple_dossier_reseau')
+    const ligne = (d) => {
+      cleanup()
+      const { container } = render(<SuiviClient suivi={{ ...SUIVI, dossier_reseau: d }} />)
+      return container.querySelector('.ch-suivi__dossier')
+    }
+    expect(ligne(DOSSIER)).toHaveTextContent(
+      "Dossier réseau (loi 82-21) : déposé le lundi 28 décembre. En attente de la réponse de l'organisme (ONEE).")
+    expect(ligne({ ...DOSSIER, depose_le: null, organisme: null })).toHaveTextContent(
+      "déposé. En attente de la réponse de l'organisme.")
+    expect(ligne({ ...DOSSIER, etat: 'complement' })).toHaveTextContent('Un complément est demandé (ONEE).')
+    expect(ligne({ ...DOSSIER, etat: 'accepte', accepte_le: '2026-12-30' })).toHaveTextContent(
+      'accepté le mercredi 30 décembre (ONEE), déposé le lundi 28 décembre.')
+    expect(ligne(null)).toBeNull()
+  })
+
   it('ACHT1903 — une photo relue par le bureau paraît en vignette, par son lien à jeton', () => {
     render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
-    const lien = screen.getByRole('link', { name: /^Voir la photo du samedi 5\sdécembre$/ })
-    expect(lien).toHaveAttribute('href', PHOTO)
-    expect(lien.querySelector('img')).toHaveAttribute('src', PHOTO)
+    const vignette = screen.getByRole('button', { name: /^Voir la photo du samedi 5\sdécembre$/ })
+    expect(vignette.querySelector('img')).toHaveAttribute('src', PHOTO)
     // les lignes d'étape n'ont pas de vignette
     expect(document.querySelectorAll('.ch-suivi__vignette')).toHaveLength(1)
+  })
+
+  it('PT-17 — la photo s’ouvre en grand sur la page ; un appui, Échap ou le retour la ferme', async () => {
+    render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
+    const vignette = screen.getByRole('button', { name: /^Voir la photo du/ })
+    const ouvrir = async () => {
+      vignette.focus()
+      fireEvent.click(vignette)
+      const d = screen.getByRole('dialog', { name: /Photo de votre chantier, samedi 5\sdécembre/ })
+      expect(d.querySelector('img')).toHaveAttribute('src', PHOTO)
+      await waitFor(() => expect(window.history.state?.lwCouche).toBeTruthy())
+      return within(d).getByRole('button', { name: /Fermer/ })
+    }
+    fireEvent.click(await ouvrir())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(vignette).toHaveFocus())
+    await waitFor(() => expect(window.history.state?.lwCouche).toBeFalsy())
+    fireEvent.keyDown(await ouvrir(), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(window.history.state?.lwCouche).toBeFalsy())
+    await ouvrir()
+    window.history.back()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('ACHT1903 — les trois photos d’un même jour tiennent sur une seule ligne', () => {
@@ -706,7 +747,7 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
     expect(lignes).toHaveLength(2)
     expect(lignes[0].querySelectorAll('.ch-suivi__vignette')).toHaveLength(3)
     expect(lignes[0]).toHaveTextContent('Photos de votre chantier')
-    expect(screen.getByRole('link', { name: /^Voir la photo 3 du samedi 5\sdécembre$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Voir la photo 3 du samedi 5\sdécembre$/ })).toBeInTheDocument()
   })
 
   it('une photo sans lien servi, ou vers un autre site en clair, n’est jamais affichée', () => {
@@ -930,7 +971,7 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
   it('lien expiré : la marque est affichée seulement si le serveur la sert', async () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.', societe: { nom: 'Taqinor Solar' } } } })
     rendre()
-    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/trop ancien ou incomplet/)
     expect(screen.getByText('Taqinor Solar')).toBeInTheDocument()
   })
 
@@ -960,6 +1001,6 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
   it('jeton invalide → le message neutre existant', async () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
     rendre()
-    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/trop ancien ou incomplet/)
   })
 })
