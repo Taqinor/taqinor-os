@@ -224,8 +224,8 @@ class SuiviFermeTests(TestCase):
         base = f'{self.SUIVI}intervention/{jeton}/'
         jour = timezone.localdate().isoformat()
         return [self.api.get(base).status_code, self.api.get(f'{base}societe/').status_code,
-                self.api.post(
-                    f'{base}date-de-pose/', {'reponse': 'confirmer', 'date': jour}, format='json').status_code,
+                self.api.post(f'{base}date-de-pose/', {'reponse': 'confirmer', 'date': jour},
+                              format='json').status_code,
                 self.api.post(f'{base}panne/', {'description': 'Plus de courant'}, format='json').status_code]
 
     def test_societe_suspendue_ou_client_efface_plus_rien_ne_s_ouvre_ni_ne_s_ecrit(self):
@@ -247,8 +247,8 @@ class SuiviFermeTests(TestCase):
             base = f'{self.SUIVI}intervention-rapport/jeton-rapport/'
             self.assertEqual(self.api.get(base).status_code, 200)
             anonymiser_client(self.co, self.client_a, motif='essai')
-            self.assertEqual(
-                [self.api.get(base + s).status_code for s in ('', 'pdf/', 'societe/', 'photos/1/')], [404] * 4)
+            chemins = ('', 'pdf/', 'societe/', 'photos/1/')
+            self.assertEqual([self.api.get(base + s).status_code for s in chemins], [404] * 4)
 
     def test_changer_de_jeton_ne_remet_pas_le_plafond_a_zero(self):
         codes = [self.api.get(f'{self.SUIVI}intervention/faux-{i}/').status_code for i in range(125)]

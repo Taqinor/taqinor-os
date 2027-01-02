@@ -770,6 +770,7 @@ owners:
       - frontend/.gitignore
       - frontend/Dockerfile.prod
       - frontend/README.md
+      - frontend/client.html
       - frontend/eslint.config.js
       - frontend/index.html
       - frontend/nginx.conf
@@ -792,6 +793,7 @@ owners:
       - frontend/src/features/pwa/**
       - frontend/src/features/queue/**
       - frontend/src/hooks/**
+      - frontend/src/client.jsx
       - frontend/src/hover-compat.layout.test.mjs
       - frontend/src/i18n/**
       - frontend/src/index.css

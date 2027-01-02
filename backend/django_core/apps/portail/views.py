@@ -69,6 +69,8 @@ class _PortailBaseViewSet(TenantMixin, viewsets.ModelViewSet):
 
 
 _OBJ = OpenApiTypes.OBJECT
+_OUVRIR_ACCES = inline_serializer('PortailOuvrirAccesRequest', {
+    'client': serializers.IntegerField(min_value=1, max_value=2**63 - 1)})
 _TICKET_ID = inline_serializer('PortailTicketIdRequest', {
     'ticket_id': serializers.IntegerField(),
 })
@@ -183,7 +185,7 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
         """
         return self._ouvrir(request, self.get_object().client_id)
 
-    @extend_schema(request=_OBJ, responses={200: _OBJ, 404: _OBJ, 409: _OBJ})
+    @extend_schema(request=_OUVRIR_ACCES, responses={200: _OBJ, 404: _OBJ, 409: _OBJ})
     @action(detail=False, methods=['post'], url_path='ouvrir-acces', permission_classes=[IsAdminRole])
     def ouvrir_acces(self, request):
         """N2 — ``{client}`` : la ligne ET l'accès, en UNE demande. Une page rechargée

@@ -7,17 +7,28 @@ import { describe, expect, it, vi } from 'vitest'
 import { ADRESSES_CLIENT, estAdresseClient, PAGES_CLIENT } from './adresses'
 import HorsDuClient from './HorsDuClient'
 
+// Chaque page remplacée par un témoin qui dit son propre chemin sous `src/`.
+vi.mock('../../portail/dossier/DossierClientPage', () => ({ default: () => 'features/portail/dossier/DossierClientPage.jsx' }))
+vi.mock('../../../pages/installations/InterventionSuiviPublicPage', () => ({ default: () => 'pages/installations/InterventionSuiviPublicPage.jsx' }))
+vi.mock('../../../pages/installations/InterventionRapportPublicPage', () => ({ default: () => 'pages/installations/InterventionRapportPublicPage.jsx' }))
+vi.mock('../../../pages/sav/TicketSuiviPage', () => ({ default: () => 'pages/sav/TicketSuiviPage.jsx' }))
+vi.mock('../../../pages/sav/EquipementSignalerPage', () => ({ default: () => 'pages/sav/EquipementSignalerPage.jsx' }))
+vi.mock('../../../pages/ventes/factureList/PagePaiementPublic', () => ({ default: () => 'pages/ventes/factureList/PagePaiementPublic.jsx' }))
+vi.mock('../../../pages/installations/contrats/ActePublicPage', () => ({ default: () => 'pages/installations/contrats/ActePublicPage.jsx' }))
+vi.mock('../../../pages/visites/PreVisitePublicPage', () => ({ default: () => 'pages/visites/PreVisitePublicPage.jsx' }))
+vi.mock('../../../pages/crm/PublicBookingPage', () => ({ default: () => 'pages/crm/PublicBookingPage.jsx' }))
+vi.mock('../../portail/PortailInvitationAccepter', () => ({ default: () => 'features/portail/PortailInvitationAccepter.jsx' }))
+
 const src = (f) => join(cwd(), 'src', f)
 
 describe('POI-2 — entrée des liens client', () => {
-  it('chaque adresse a sa page, et la page est celle que le préchargement annonce', () => {
-    const entree = readFileSync(src('features/lien/entree/AppliClient.jsx'), 'utf8')
-    for (const [adresse, page] of Object.entries(PAGES_CLIENT)) {
-      expect(existsSync(src(page)), page).toBe(true)
-      const importee = entree.match(new RegExp(`'${adresse}': lazy\\(\\(\\) => import\\('([^']+)'\\)`))?.[1]
-      expect(page, adresse).toBe(`${importee.replace(/^\.\.\/\.\.\/\.\.\//, '').replace(/^\.\.\/\.\.\//, 'features/')}.jsx`)
-    }
-    expect(entree.match(/: lazy\(/g)).toHaveLength(Object.keys(PAGES_CLIENT).length)
+  it.each(Object.entries(PAGES_CLIENT))('%s affiche la page que le préchargement annonce', async (adresse, page) => {
+    expect(existsSync(src(page)), page).toBe(true)
+    window.history.pushState({}, '', adresse.replace(':token', 'jeton'))
+    vi.resetModules() // le routeur du client lit l'adresse à son chargement
+    const { default: AppliClient } = await import('./AppliClient')
+    render(<AppliClient />)
+    expect(await screen.findByText(page)).toBeInTheDocument()
   })
 
   it('chaque page est dans la feuille de styles du client', () => {
