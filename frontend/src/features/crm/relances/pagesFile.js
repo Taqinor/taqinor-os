@@ -38,6 +38,8 @@ async function lirePages({ nombre = PAGE, curseur = null, canal = null, config }
     const limite = Math.min(PAGE_MAXI, Math.max(PAGE, nombre - nombreDe(lignes)))
     const params = { scope: 'all', limite, ...(suite && { curseur: suite }), ...(canal && { canal }) }
     const { data } = await (config ? crmApi.getRelanceEtapesDues(params, config) : crmApi.getRelanceEtapesDues(params))
+    // Cette route coupe par `curseur_suivant` seul : une autre coupe cacherait des lignes sans le dire.
+    if (data?.next) throw new Error('liste partielle')
     lignes.push(...lignesServies(data))
     file = data?.file ?? file
     const avant = suite

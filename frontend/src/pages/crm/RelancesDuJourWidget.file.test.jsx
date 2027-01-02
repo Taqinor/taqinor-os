@@ -1763,6 +1763,12 @@ describe('L5S-227 la file par pages', () => {
     expect(screen.queryByRole('button', { name: /^Voir l/ })).toBeNull()
   })
 
+  it('une réponse coupée autrement que par son curseur n’est jamais prise pour la file', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { ...servirPage({ limite: 50 }).data, next: '/page/2' } })
+    mount()
+    expect(await screen.findByText('La file n’est pas arrivée')).toBeInTheDocument()
+  })
+
   it('les nombres des pastilles et des groupes sont ceux de la file entière, pas ceux de la page', async () => {
     mount()
     await attendreLignes(50)
