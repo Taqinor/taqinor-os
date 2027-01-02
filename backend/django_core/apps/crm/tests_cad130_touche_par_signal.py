@@ -165,6 +165,26 @@ class ToucheParSignalTests(TestCase):
         self.assertEqual(self.plan.due_at, JEUDI_10H)
         self.assertTrue(self._touches_signal())
 
+    def test_une_etape_seulement_reportee_glisse_derriere_le_signal(self):
+        """D-SUIVI-34 — un report du bouton « Reporter » n'est pas un rappel
+        convenu : l'étape glisse derrière le signal, comme toute étape du
+        plan (ACVI42 ne protège que la date donnée par le client)."""
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+        resp = api.post(
+            f'/api/django/crm/relance-etapes/{self.plan.pk}/reporter/',
+            {'due_at': JEUDI_10H.replace(hour=11).isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.plan.refresh_from_db()
+        self.assertIsNone(self.plan.rappel_convenu_le)
+        reportee_a = self.plan.due_at
+        self._signal()
+        self.plan.refresh_from_db()
+        self.assertGreater(self.plan.due_at, reportee_a)
+
     def _touches_signal(self):
         return RelanceEtape.objects.filter(lead=self.lead, libelle=LIBELLE)
 

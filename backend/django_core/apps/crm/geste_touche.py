@@ -762,8 +762,10 @@ def appliquer_report(etape, user, quand, mode, champ, note=''):
     reprise."""
     if mode == 'veille':
         from .cadence_reponses import mettre_en_veille
+        # D-SUIVI-34 — en veille aussi, « Reporter » reste le bouton du
+        # commercial : aucune date convenue avec le client.
         reprise = mettre_en_veille(
-            etape.lead, user, quand, etape=etape, note=note)
+            etape.lead, user, quand, etape=etape, note=note, convenu=False)
         if reprise is None:
             # Bascule sans réveil possible : la touche (arrêtée) est
             # rendue telle quelle, jamais une réponse vide.

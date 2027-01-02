@@ -706,7 +706,7 @@ def _instant_de_veille(quand):
 
 
 def mettre_en_veille(lead, user, quand, *, etape=None, journaliser=True,
-                     note=''):
+                     note='', convenu=True):
     """CAD26 — met le dossier en VEILLE jusqu'à ``quand`` (date du client).
 
     * attente ≤ ``VEILLE_BASCULE_REVEIL_JOURS`` : la touche ``etape`` (sinon
@@ -718,7 +718,9 @@ def mettre_en_veille(lead, user, quand, *, etape=None, journaliser=True,
 
     ``journaliser=False`` supprime la note de veille : l'appelant en écrit
     une qui dit la vraie raison (la réponse « Plus tard » de CAD6), jamais
-    deux lignes pour un seul geste. Renvoie la touche qui portera la reprise
+    deux lignes pour un seul geste. ``convenu=False`` (D-SUIVI-34) : la date
+    vient du bouton « Reporter », pas du client — aucune date convenue n'est
+    écrite. Renvoie la touche qui portera la reprise
     (la même, déplacée — ou la première touche du réveil), ou ``None``."""
     from . import horaires
 
@@ -729,18 +731,22 @@ def mettre_en_veille(lead, user, quand, *, etape=None, journaliser=True,
     jour = quand.astimezone(horaires.CASABLANCA).date()
     if (jour - aujourd_hui_local()).days > VEILLE_BASCULE_REVEIL_JOURS:
         return _basculer_veille_en_reveil(
-            lead, user, cible, quand, journaliser=journaliser, note=note)
+            lead, user, cible, quand, journaliser=journaliser, note=note,
+            convenu=convenu)
     return _veille_simple(
-        lead, user, cible, quand, journaliser=journaliser, note=note)
+        lead, user, cible, quand, journaliser=journaliser, note=note,
+        convenu=convenu)
 
 
-def _veille_simple(lead, user, cible, quand, *, journaliser=True, note=''):
+def _veille_simple(lead, user, cible, quand, *, journaliser=True, note='',
+                   convenu=True):
     """CAD26 — la VEILLE SIMPLE : ``cible`` n'est pas consommée, elle est
     déplacée à la date du client avec la suite de sa cadence et son ancre
     (``reporter_prochaine_touche``) ; la reprise se fait au MÊME barreau.
     Renvoie la touche déplacée, ou ``None``."""
     deplacee = reporter_prochaine_touche(
-        lead, user, quand, etape=cible, journaliser=False, note=note)
+        lead, user, quand, etape=cible, journaliser=False, note=note,
+        convenu=convenu)
     if deplacee is not None and journaliser:
         libelle = (deplacee.libelle or '').strip() \
             or deplacee.get_canal_display()
@@ -756,7 +762,7 @@ def _veille_simple(lead, user, cible, quand, *, journaliser=True, note=''):
 
 
 def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True,
-                               note=''):
+                               note='', convenu=True):
     """CAD26 — plus d'un mois d'attente : la cadence en cours s'ARRÊTE (motif
     tracé sur chaque touche + note) et un RÉVEIL est daté du jour demandé.
 
@@ -779,7 +785,8 @@ def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True,
     gabarits = CadenceRelanceEtape.cadence_pour(lead.company, 'reveil')
     if not gabarits:
         return _veille_simple(lead, user, cible, quand,
-                              journaliser=journaliser, note=note)
+                              journaliser=journaliser, note=note,
+                              convenu=convenu)
     arreter_cadence(
         lead, user=user,
         motif=(f'mise en veille jusqu’au {jour:%d/%m/%Y} — plus d’un mois '

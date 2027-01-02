@@ -141,6 +141,18 @@ class VeilleCourteTests(_Base):
         self.assertEqual(
             deplacee.rappel_convenu_le, deplacee.due_date)
 
+    def test_reporter_en_veille_ne_promet_rien_au_client(self):
+        """D-SUIVI-34 — « Reporter » à une date lointaine passe en veille :
+        c'est encore le bouton du commercial, aucune date convenue."""
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(
+            rappel_convenu_le=datetime.date(2026, 9, 22))
+        resp = self._veille(TROIS_SEMAINES)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertIsNone(resp.data['rappel_convenu_le'])
+        self.etape.refresh_from_db()
+        self.assertEqual(self.etape.due_date.isoformat(), TROIS_SEMAINES)
+        self.assertIsNone(self.etape.rappel_convenu_le)
+
     def test_aucune_touche_intermediaire_ne_part(self):
         resp = self._veille(TROIS_SEMAINES)
         self.assertEqual(resp.status_code, 200, resp.data)

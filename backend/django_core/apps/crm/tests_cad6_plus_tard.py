@@ -88,6 +88,15 @@ class _Base(TestCase):
 class PlusTardTests(_Base):
     slug = 'cad6-base'
 
+    def test_plus_tard_du_client_reste_une_promesse(self):
+        """D-SUIVI-34 — la RÉPONSE « Plus tard » du client garde sa date
+        convenue : c'est lui qui l'a donnée."""
+        self.assertEqual(self._plus_tard().status_code, 200)
+        self.etape.refresh_from_db()
+        self.assertEqual(self.etape.statut, RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(self.etape.rappel_convenu_le,
+                         datetime.date.fromisoformat(DATE_CONVENUE))
+
     def test_plus_tard_ecrit_l_etat_standby(self):
         """CADV77 — la touche reste déplacée au même barreau ET le lead porte
         Standby jusqu'à la date ; rejouer la même date n'ajoute aucune ligne.
