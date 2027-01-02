@@ -665,7 +665,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-gens__qui a { color: inherit; text-decoration: none; }
 @media (hover: hover) { .cs-gens__qui a:hover { text-decoration: underline; } }
 .cs-gens__qui small, .cs-permanence small { display: block; color: var(--texte-2); font-size: var(--t-12); font-weight: 400; }
-.cs-gens__retard { min-width: var(--cible); min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: var(--surface-3); color: var(--retard-fort-texte); font: inherit; font-weight: 700; cursor: pointer; }
+/* L5S-164 — la pastille déborde de sa marge : son chiffre finit sous ceux des autres lignes. */
+.cs-gens__retard { display: inline-flex; align-items: center; justify-content: flex-end; margin-inline-end: -12px; min-width: var(--cible); min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: var(--surface-3); color: var(--retard-fort-texte); font: inherit; font-weight: 700; cursor: pointer; }
 .cs-permanence { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-permanence li { display: flex; align-items: center; gap: 12px; }
 .cs-confier { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--t-13); }

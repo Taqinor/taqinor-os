@@ -10,6 +10,7 @@ import {
 } from '../../../../ui'
 import { apiErrorMessage } from '../../../../lib/apiError'
 import { formatMAD, formatNumber } from '../../../../lib/format'
+import { cn } from '../../../../lib/cn'
 import { assezDeCas } from '../../../../pages/crm/controleSuiviTexte'
 import Piece from '../coque/Piece'
 import useBordsDefilement from '../useBordsDefilement'
@@ -163,6 +164,8 @@ function Bloc({ titre, children }) {
 }
 const TH = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground whitespace-nowrap'
 const TD = 'px-3 py-2 align-top whitespace-nowrap'
+// L5S-164 — une colonne de nombres : à droite et à chasse fixe, titre compris.
+const CHIFFRE = 'text-right tabular-nums'
 
 // La liste des leads comprend `?owner=<id>` : les leads de CE membre. Le
 // responsable de l'équipe (il prend aussi des leads) porte un badge.
@@ -231,23 +234,23 @@ export default function TableauxEquipe({ donnees, onEnregistre }) {
       <Bloc titre="Discipline de suivi">
         <Tableau>
           <thead><tr>
-            <th className={TH}>Membre</th><th className={TH}>Premier contact &lt; 5 min</th>
-            <th className={TH}>Relances en retard</th><th className={TH}>Jamais contactés</th>
-            <th className={TH}>En attente d’attribution</th>
+            <th className={TH}>Membre</th><th className={cn(TH, CHIFFRE)}>Premier contact &lt; 5 min</th>
+            <th className={cn(TH, CHIFFRE)}>Relances en retard</th><th className={cn(TH, CHIFFRE)}>Jamais contactés</th>
+            <th className={cn(TH, CHIFFRE)}>En attente d’attribution</th>
           </tr></thead>
           <tbody>
             {lignesSuivi.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
                 <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
-                <td className={TD}>
+                <td className={cn(TD, CHIFFRE)}>
                   {premierContact(l.s).valeur}
                   {premierContact(l.s).cas > 0 && (
                     <span className="ml-1 text-xs font-normal text-muted-foreground">({l.s.premier_contact_mesures} mesurés)</span>
                   )}
                 </td>
-                <td className={TD}>{l.s.relances_en_retard}</td>
-                <td className={TD}>{l.s.leads_non_contactes}</td>
-                <td className={TD}>{l.s.leads_en_attente}</td>
+                <td className={cn(TD, CHIFFRE)}>{l.s.relances_en_retard}</td>
+                <td className={cn(TD, CHIFFRE)}>{l.s.leads_non_contactes}</td>
+                <td className={cn(TD, CHIFFRE)}>{l.s.leads_en_attente}</td>
               </tr>
             ))}
           </tbody>
@@ -257,16 +260,16 @@ export default function TableauxEquipe({ donnees, onEnregistre }) {
       <Bloc titre="Pipeline">
         <Tableau>
           <thead><tr>
-            <th className={TH}>Membre</th><th className={TH}>Leads ouverts</th>
-            <th className={TH}>Devis ouverts</th><th className={TH}>Valeur des devis ouverts</th>
+            <th className={TH}>Membre</th><th className={cn(TH, CHIFFRE)}>Leads ouverts</th>
+            <th className={cn(TH, CHIFFRE)}>Devis ouverts</th><th className={cn(TH, CHIFFRE)}>Valeur des devis ouverts</th>
           </tr></thead>
           <tbody>
             {lignesPipeline.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
                 <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
-                <td className={TD}>{l.p.leads_ouverts}</td>
-                <td className={TD}>{l.p.devis_ouverts}</td>
-                <td className={TD}>{formatMAD(l.p.valeur_devis_ouverts, { decimals: 0 })}</td>
+                <td className={cn(TD, CHIFFRE)}>{l.p.leads_ouverts}</td>
+                <td className={cn(TD, CHIFFRE)}>{l.p.devis_ouverts}</td>
+                <td className={cn(TD, CHIFFRE)}>{formatMAD(l.p.valeur_devis_ouverts, { decimals: 0 })}</td>
               </tr>
             ))}
           </tbody>
