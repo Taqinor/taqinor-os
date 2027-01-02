@@ -37,6 +37,12 @@ class CompanySerializer(serializers.ModelSerializer):
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    # TR-13 — la même phrase claire pour un identifiant inconnu, un mauvais mot
+    # de passe ou un compte verrouillé (ASEC14) ; le texte d'origine parlait
+    # d'un « compte actif » introuvable.
+    default_error_messages = {
+        'no_active_account': 'Identifiant ou mot de passe incorrect.'}
+
     # Double authentification (2FA TOTP) — opt-in (N96). Champ optionnel : il
     # n'est EXIGÉ que si l'utilisateur a activé le 2FA. Un compte sans 2FA se
     # connecte exactement comme avant (le champ est ignoré).
@@ -677,6 +683,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         # refuse déjà le champ ; ceinture ici).
         validated_data.pop('password', None)
         fonction_avant = instance.fonction_id
+        actif_avant = instance.is_active
         # Sans rôle avant ni après : rien ne change, le palier hérité reste.
         role_change = 'role' in validated_data and (
             instance.role_id is not None or validated_data['role'] is not None)
@@ -693,6 +700,11 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             instance.save()
             if instance.fonction_id != fonction_avant:
                 recalculer_hierarchie(instance.company_id)
+            if actif_avant and not instance.is_active:
+                # TR-02 (D-PP-5) — désactiver ferme les séances dans le même
+                # geste : elles ne se rouvrent pas à la réactivation (TR-03).
+                from .selectors import revoke_user_sessions
+                revoke_user_sessions(instance)
         return instance
 
 

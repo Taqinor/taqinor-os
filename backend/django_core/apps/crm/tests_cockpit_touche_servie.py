@@ -213,8 +213,9 @@ class ToucheServieTests(TestCase):
 
 
 class RequetesDeLaFileTests(TestCase):
-    """L5S-004 — le nombre de requêtes de ``scope=all`` et de ``suivi/`` à 2
-    puis 40 étapes de types mêlés (appel, message, visite, dernière étape)."""
+    """L5S-004, L5S-220 — le MÊME nombre de requêtes de ``scope=all`` et de
+    ``suivi/`` à 2 et à 393 étapes de types mêlés (appel, message, visite,
+    dernière étape)."""
 
     def setUp(self):
         gel = frozen(GEL)
@@ -253,7 +254,7 @@ class RequetesDeLaFileTests(TestCase):
                 company=self.company, owner=self.acteur,
                 nom=f'Essai requetes {self.n}-{self.posees}',
                 stage=stages.CONTACTED,
-                telephone=f'06 00 00 00 {self.posees:02d}')
+                telephone=f'06 00 00 {self.posees:04d}')
             RelanceEtape.objects.create(
                 company=self.company, lead=lead, cadence=cadence,
                 ordre=ordre, canal=canal, libelle=libelle, cle=cle,
@@ -268,25 +269,22 @@ class RequetesDeLaFileTests(TestCase):
 
     def _a_deux_tailles(self, url, params):
         comptes = []
-        for total in (2, 40):
+        for total in (2, 393):
             self._peupler(total)
             self._requetes(url, params, total)  # échauffement
             comptes.append(self._requetes(url, params, total))
         return tuple(comptes)
 
-    def test_constat_la_file_scope_all(self):
-        """Constat (L5S-004) : 20 requêtes à 2 étapes, 21 à 40 ; une de
-        plus depuis D-SUIVI-24 (les rappels posés à la main)."""
+    def test_la_file_scope_all(self):
         self.assertEqual(
-            self._a_deux_tailles(URL, {'scope': 'all'}), (21, 22))
+            self._a_deux_tailles(URL, {'scope': 'all'}), (21, 21))
 
-    def test_constat_le_suivi(self):
-        """Constat (L5S-004) : 22 requêtes à 2 étapes, 23 à 40."""
+    def test_le_suivi(self):
         jour = GEL.date().isoformat()
         self.assertEqual(
             self._a_deux_tailles(
                 f'{URL}suivi/', {'date_debut': jour, 'date_fin': jour}),
-            (26, 27))
+            (26, 26))
 
 
 class JeuDEssaiFileTests(TestCase):

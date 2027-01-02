@@ -30,7 +30,8 @@ import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboa
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
-  motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_RETRAIT_RESERVE,
+  motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_PROPRE_COMPTE,
+  RAISON_RETRAIT_RESERVE,
   raisonSelectionGardee, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
 import { isPortalUser } from '../../features/portail/portalScope'
@@ -64,6 +65,9 @@ const isAdminRole = (r) => {
 
 // Le nom affiché partout ; l'identifiant seulement quand le nom est vide.
 const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
+
+// TR-04 — dit après coup, quand le serveur a vraiment désactivé le compte.
+const phraseDesactive = (u) => `Le compte ${de(nomDe(u))} est désactivé.`
 
 // PEM44 — l'accord proposé à la création. `null` (rien à l'écran) quand la fonction est éteinte
 // ou que le registre n'a aucun geste pour ce rôle, dans ses droits (même règle que le serveur).
@@ -166,6 +170,9 @@ export default function UsersManagement() {
         return
       }
     }
+    // TR-04 — éteindre « Compte actif » coupe l'accès : demandé avant toute écriture, mot de passe compris.
+    const coupe = editUser.is_active && !editForm.is_active
+    if (coupe && !await confirmerDesactivation([editUser])) return
     setEditSaving(true)
     setEditError(null)
     setEditPasswordError(null)
@@ -196,7 +203,7 @@ export default function UsersManagement() {
       }
       await api.patch(`/users/${editUser.id}/`, payload)
       closeEdit()
-      toast.success('Utilisateur enregistré.')
+      toast.success(coupe ? phraseDesactive(editUser) : 'Utilisateur enregistré.')
       await load()
     } catch (err) {
       setEditError(err.response?.data?.detail
@@ -388,18 +395,41 @@ export default function UsersManagement() {
   }
 
   const desactiverRefuse = async () => {
-    await setActive({ id: refusTraces.id }, false)
-    setRefusTraces(null)
+    if (await askDeactivate(refusTraces)) setRefusTraces(null)
   }
 
-  // ── Activation / désactivation rapide (et en masse) ──
+  // ── Activation / désactivation rapide (et en masse) ── rend `true` si le serveur l'a fait.
   const setActive = async (u, active) => {
     try {
       await api.patch(`/users/${u.id}/`, { is_active: active })
       setUsers(list => list.map(x => (x.id === u.id ? { ...x, is_active: active } : x)))
+      return true
     } catch (err) {
       signaler404(err, 'Modification impossible.')
+      return false
     }
+  }
+
+  // TR-04 — désactiver coupe l'accès tout de suite : jamais au premier clic.
+  const confirmerDesactivation = (comptes) => {
+    const seul = comptes.length === 1
+    return askConfirm({
+      title: seul ? `Désactiver le compte ${de(nomDe(comptes[0]))} ?` : `Désactiver ${comptes.length} comptes ?`,
+      description: seul
+        ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place.'
+        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place.`,
+      confirmLabel: 'Désactiver',
+      cancelLabel: 'Annuler',
+      destructive: true,
+    })
+  }
+
+  const askDeactivate = async (u) => {
+    // Le bandeau du refus de suppression ne garde que l'identifiant : le nom vient de la liste.
+    const compte = users.find(x => x.id === u.id) ?? u
+    if (!await confirmerDesactivation([compte]) || !await setActive(compte, false)) return false
+    toast.success(phraseDesactive(compte))
+    return true
   }
 
   // ── Colonnes du DataTable (cellule avatar, pastilles de rôle/statut) ──
@@ -457,24 +487,27 @@ export default function UsersManagement() {
     },
   ], [])
 
-  const raisonActif = editUser?.is_active ? raisonCompteGarde(editUser, estDirecteur, users) : null // D-CHL5-95
+  const soiMeme = editUser?.username === currentUsername
+  const raisonActif = editUser?.is_active
+    ? (soiMeme ? RAISON_PROPRE_COMPTE : raisonCompteGarde(editUser, estDirecteur, users)) : null // TR-05, D-CHL5-95
   const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
   const rowActions = (u) => {
+    const soi = u.username === currentUsername // TR-05 : sa propre ligne n'offre ni l'un ni l'autre
     const isLastAdmin = isAdminUser(u) && adminCount <= 1
     const garde = raisonCompteGarde(u, estDirecteur, users) // D-CHL5-95 : la fiche dit la raison
     const deleteLocked = u.is_protected || isLastAdmin || !!garde
     const actions = [
       { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => openEdit(u) },
     ]
-    if (!u.is_active || !garde) actions.push(
+    if (!u.is_active || (!soi && !garde)) actions.push(
       u.is_active
-        ? { id: 'deactivate', label: 'Désactiver', icon: UserX, onClick: () => setActive(u, false) }
+        ? { id: 'deactivate', label: 'Désactiver', icon: UserX, onClick: () => askDeactivate(u) }
         : { id: 'activate', label: 'Activer', icon: UserCheck, onClick: () => setActive(u, true) },
     )
-    if (u.username !== currentUsername && !deleteLocked) {
+    if (!soi && !deleteLocked) {
       actions.push({
         id: 'delete',
         label: 'Supprimer',
@@ -507,7 +540,14 @@ export default function UsersManagement() {
         // VX235(d), D-CHL5-95 — le tri est dans `roleReserveDirecteur.js`.
         const { aDesactiver, gardes } = trierDesactivation(
           rows, users, { soi: currentUsername, estDirecteur, estAdmin: isAdminUser })
-        for (const u of aDesactiver) await setActive(u, false)
+        if (aDesactiver.length > 0) {
+          if (!await confirmerDesactivation(aDesactiver)) return
+          const faits = []
+          for (const u of aDesactiver) if (await setActive(u, false)) faits.push(u)
+          if (faits.length > 0) {
+            toast.success(faits.length === 1 ? phraseDesactive(faits[0]) : `${faits.length} comptes sont désactivés.`)
+          }
+        }
         if (gardes.length > 0) {
           toast.info(
             `${gardes.length} compte(s) laissé(s) actif(s) : ${gardes.join(', ')}. Il faut toujours un `

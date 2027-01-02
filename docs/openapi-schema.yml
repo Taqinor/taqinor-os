@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5569, operations: 8457, components: 4362}
+counts: {paths: 5579, operations: 8467, components: 4370}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -483,6 +483,9 @@ operations:
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
+- post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
+- post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
+- post /api/django/auth/mot-de-passe-oublie/lien/ -> django_auth_mot_de_passe_oublie_lien_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
 - post /api/django/auth/sessions/{id}/revoke/ -> django_auth_sessions_revoke_create
@@ -2795,6 +2798,7 @@ operations:
 - post /api/django/publicapi/webhooks/{id}/test/ -> django_publicapi_webhooks_test_create
 - get /api/django/records/activities/ -> django_records_activities_list
 - post /api/django/records/activities/ -> django_records_activities_create
+- get /api/django/records/activities/faites/ -> django_records_activities_faites_retrieve
 - get /api/django/records/activities/ma-file/ -> django_records_activities_ma_file_retrieve
 - get /api/django/records/activities/mine/ -> django_records_activities_mine_retrieve
 - post /api/django/records/activities/snooze-approbation/ -> django_records_activities_snooze_approbation_create
@@ -2803,6 +2807,7 @@ operations:
 - patch /api/django/records/activities/{id}/ -> django_records_activities_partial_update
 - put /api/django/records/activities/{id}/ -> django_records_activities_update
 - post /api/django/records/activities/{id}/done/ -> django_records_activities_done_create
+- post /api/django/records/activities/{id}/rouvrir/ -> django_records_activities_rouvrir_create
 - post /api/django/records/activities/{id}/snooze/ -> django_records_activities_snooze_create
 - get /api/django/records/activity-types/ -> django_records_activity_types_list
 - post /api/django/records/activity-types/ -> django_records_activity_types_create
@@ -4758,6 +4763,9 @@ operations:
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
+- post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
+- post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
+- post /api/v1/auth/mot-de-passe-oublie/lien/ -> v1_auth_mot_de_passe_oublie_lien_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
 - post /api/v1/auth/sessions/{id}/revoke/ -> v1_auth_sessions_revoke_create
@@ -7025,6 +7033,7 @@ operations:
 - post /api/v1/publicapi/webhooks/{id}/test/ -> v1_publicapi_webhooks_test_create
 - get /api/v1/records/activities/ -> v1_records_activities_list
 - post /api/v1/records/activities/ -> v1_records_activities_create
+- get /api/v1/records/activities/faites/ -> v1_records_activities_faites_retrieve
 - get /api/v1/records/activities/ma-file/ -> v1_records_activities_ma_file_retrieve
 - get /api/v1/records/activities/mine/ -> v1_records_activities_mine_retrieve
 - post /api/v1/records/activities/snooze-approbation/ -> v1_records_activities_snooze_approbation_create
@@ -7033,6 +7042,7 @@ operations:
 - patch /api/v1/records/activities/{id}/ -> v1_records_activities_partial_update
 - put /api/v1/records/activities/{id}/ -> v1_records_activities_update
 - post /api/v1/records/activities/{id}/done/ -> v1_records_activities_done_create
+- post /api/v1/records/activities/{id}/rouvrir/ -> v1_records_activities_rouvrir_create
 - post /api/v1/records/activities/{id}/snooze/ -> v1_records_activities_snooze_create
 - get /api/v1/records/activity-types/ -> v1_records_activity_types_list
 - post /api/v1/records/activity-types/ -> v1_records_activity_types_create
@@ -10924,6 +10934,8 @@ components:
 - ChecklistTemplate
 - ChecklistTemplateRequest
 - ChoisirKitRequeteRequest
+- ChoisirMotDePasseReponse
+- ChoisirMotDePasseRequeteRequest
 - ChoixEnum
 - ChoixPhotosRequeteRequest
 - CibleTypeEnum
@@ -11251,6 +11263,8 @@ components:
 - DemandeInfoRequest
 - DemandeInscription
 - DemandeInscriptionStatutEnum
+- DemandeLienReponse
+- DemandeLienRequeteRequest
 - DemandeSignatureDocument
 - DemandeSignatureDocumentRoutageEnum
 - DemandeSignatureDocumentStatutEnum
@@ -11557,6 +11571,8 @@ components:
 - EtapePlanActiviteRequest
 - EtatActePublic
 - EtatConstateEnum
+- EtatDuLienReponse
+- EtatDuLienReponseEtatEnum
 - EtatEssaiRecetteEnum
 - EtatEtapeDemarrageEnum
 - EtatStockEnum
@@ -12002,6 +12018,7 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
 - LigneAvoir
@@ -13450,6 +13467,7 @@ components:
 - RecordsActiviteFaiteCorpsRequest
 - RecordsActiviteSnoozeCorpsRequest
 - RecordsActiviteSuiteRequest
+- RecordsActivitesFaites
 - RecordsActivitesMine
 - RecordsChatterNoteCorpsRequest
 - RecordsCommentaireCreationRequest
