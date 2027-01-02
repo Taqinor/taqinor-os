@@ -469,6 +469,32 @@ describe('UsersManagement — DataTable (J145)', () => {
     expect(screen.queryByRole('option', { name: 'client-portail' })).toBeNull()
   })
 
+  it('un compte portail n’est ni une personne de l’équipe, ni candidat à un rôle de l’équipe', async () => {
+    const client = { id: 12, username: 'client-portail', first_name: 'Omar', portee: 'portail_client', role: 9, role_nom: 'Portail client', is_active: true }
+    apiMock.get.mockImplementation((url) => Promise.resolve({
+      data: url.startsWith('/users/') ? [...USERS, client] : [],
+    }))
+    apiMock.patch.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('sami')
+    expect(screen.queryByText('Omar')).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Clients et partenaires (1)' }))
+    expect(screen.queryByText('sami')).toBeNull()
+    const ligne = screen.getAllByText('Omar')[0].closest('tr')
+    expect(within(ligne).getByText('Client')).toBeInTheDocument()
+
+    await user.click(within(ligne).getByRole('button', { name: /actions/i }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Modifier' }))
+    const fiche = await screen.findByRole('dialog', { name: 'Accès client — Omar' })
+    for (const champ of ['Rôle', 'Fonction', 'Responsable direct']) expect(within(fiche).queryByLabelText(champ)).toBeNull()
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
+    const [adresse, corps] = apiMock.patch.mock.calls.at(-1)
+    expect(adresse).toBe('/users/12/')
+    for (const champ of ['role', 'motif_role', 'fonction', 'poste', 'supervisor']) expect(corps).not.toHaveProperty(champ)
+  })
+
   it('VX104 — création SANS superviseur affiche un toast de rappel avec lien', async () => {
     const messageSpy = vi.spyOn(toast, 'message')
     apiMock.post.mockResolvedValueOnce({ data: { id: 41 } })
