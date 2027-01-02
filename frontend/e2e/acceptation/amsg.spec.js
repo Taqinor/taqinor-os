@@ -215,27 +215,32 @@ sortie(1)`)
     expect(b.wa_drafts[devis.temoin.id] ?? b.wa_drafts[String(devis.temoin.id)], 'témoin : brouillon gardé').toBeTruthy()
     expect(lt.client_telephone, 'témoin : téléphone gardé').toBeTruthy()
     expect(lt.client_whatsapp, 'témoin : WhatsApp gardé').toBeTruthy()
-    // Écran du commercial : Ventes → « Relances du jour » : ni « Appeler » ni WhatsApp sur les trois lignes.
+    // Écran du commercial : ni « Appeler » ni WhatsApp sur les trois lignes.
     const p = suivi.surveiller(await ctxUi.newPage())
     await p.addInitScript(() => {
       try { localStorage.setItem('taqinor-pwa-install-dismissed', '1') } catch { /* mode privé */ }
       try { localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* mode privé */ }
     })
     await uiLoginJusquAuxApps(p, { username: com.nom, password: MDP_ESSAI })
+    // Ventes L5 — l'ancienne adresse mène à « À faire », qui n'écrit aucun numéro ni aucun lien WhatsApp :
+    // « Relancer » demande le message au serveur, et n'est pas proposé pour ces trois leads.
     await p.goto('/ventes/devis/action-requise')
-    const ligneEcran = (d) => p.locator('li').filter({ hasText: d.reference }).first()
-    await expect(ligneEcran(devis.temoin)).toBeVisible({ timeout: 60_000 })
-    await expect(ligneEcran(devis.temoin).getByTitle('Appeler')).toHaveCount(1)
-    await expect(ligneEcran(devis.temoin).getByRole('link', { name: /^WhatsApp/ })).toHaveCount(1)
+    await expect(p).toHaveURL(/\/ventes\/a-faire$/, { timeout: 60_000 })
+    await expect(p.getByRole('heading', { level: 1, name: 'À faire' })).toBeVisible()
+    // Témoin : sans étape à venir dans la file du CRM, son devis est sur la page AVEC « Relancer ».
+    // `?groupe=` : toutes les lignes, la société démo pouvant en avoir plus de vingt.
+    await py(`from django.apps import apps
+apps.get_model('crm', 'RelanceEtape').objects.filter(lead_id__in=${J(Object.values(leads).map((l) => l.id))}).delete()
+sortie(1)`)
+    await p.goto('/ventes/a-faire?groupe=devis_sans_suite')
+    const ligneDe = (d) => p.locator('li').filter({ hasText: d.reference })
+    await expect(ligneDe(devis.temoin).getByRole('button', { name: 'Relancer' }), 'témoin : relance proposée')
+      .toBeVisible({ timeout: 60_000 })
+    await expect(p.locator('main a[href*="wa.me"], main a[href^="tel:"]')).toHaveCount(0)
     for (const cas of ['oppose', 'perdu', 'archive']) {
-      await expect(ligneEcran(devis[cas]), `${cas} : ligne affichée`).toBeVisible()
-      await expect(ligneEcran(devis[cas]).getByTitle('Appeler'), `${cas} : pas d'appel`).toHaveCount(0)
-      await expect(ligneEcran(devis[cas]).getByRole('link', { name: /^WhatsApp/ }), `${cas} : pas de WhatsApp`).toHaveCount(0)
+      await expect(ligneDe(devis[cas]), `${cas} : sa ligne est là`).toHaveCount(1)
+      await expect(ligneDe(devis[cas]).getByRole('button', { name: 'Relancer' }), `${cas} : pas de relance`).toHaveCount(0)
     }
-    // Persistance : recharger l'écran, relire.
-    await p.reload()
-    await expect(ligneEcran(devis.oppose)).toBeVisible({ timeout: 60_000 })
-    await expect(ligneEcran(devis.oppose).getByRole('link', { name: /^WhatsApp/ })).toHaveCount(0)
   } finally {
     await ctxUi.close().catch(() => undefined)
     await nettoyer(page.request, { devis: Object.values(devis).map((d) => d.id), leads: Object.values(leads).map((l) => l.id) })

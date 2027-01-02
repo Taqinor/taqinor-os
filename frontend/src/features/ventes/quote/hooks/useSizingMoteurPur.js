@@ -58,6 +58,11 @@ export function decisionSizing({
   // Une frappe manuelle gagne TOUJOURS (invariant 1 du reducer QJR87).
   if (toucheNbPanneaux) return { action: 'abandonner', raison: 'saisie-manuelle' }
   if (chargement) return { action: 'attendre', raison: 'en-vol' }
+  // D1 — un délai dépassé GARDE les derniers chiffres (d'une autre clé) à l'écran : l'échec du corps COURANT ferme
+  // quand même l'attente, sinon « Dimensionnement en cours… » restait pour toujours.
+  if (erreur && cleErreur === cleCourante && cleServie !== cleCourante) {
+    return { action: 'refuser', motif: motifRefus(null, erreur) }
+  }
   // BRANCHE SUCCÈS — la réponse doit décrire ce qu'on a sous les yeux.
   if (donnees && cleServie !== cleCourante) {
     return { action: 'attendre', raison: 'reponse-perimee' }

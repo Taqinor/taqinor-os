@@ -56,20 +56,22 @@ EtudeCiPreviewResponse = inline_serializer('EtudeCiPreviewResponse', {
 })
 
 
-def _devis_de_la_societe(company, devis_id, user=None):
-    """Le devis ``devis_id`` de la société, borné à la portée équipe de
-    ``user`` (ADEV21 — mêmes ``owner_fields`` que ``DevisViewSet``)."""
-    if not devis_id or company is None:
-        return None
+def _devis_a_modifier(request, devis_id):
+    """Le devis ``devis_id`` si l'appelant peut le MODIFIER : les gardes de ``DevisViewSet``
+    (``partial_update``), évaluées telles quelles (403), puis sa portée (404)."""
+    from rest_framework.exceptions import NotFound
+
     from .models import Devis
-    qs = Devis.objects.filter(company=company)
-    if user is not None:
-        from core.scoping import scope_queryset
-        qs = scope_queryset(qs, user, ['created_by'])
-    try:
-        return qs.filter(pk=int(devis_id)).first()
-    except (TypeError, ValueError):
-        return None
+    from .selectors_assistant import identifiant_de_devis
+    from .views.devis import DevisViewSet
+    vue = DevisViewSet(action='partial_update', request=request)
+    vue.check_permissions(request)
+    # Relu nu : le devis de la vue porte des lignes préchargées, périmées dès la recomposition.
+    devis = Devis.objects.filter(pk__in=vue.get_queryset().filter(
+        pk=identifiant_de_devis(devis_id)).values('pk')).first()
+    if devis is None:
+        raise NotFound('Devis introuvable.')
+    return devis
 
 
 class _DevisALaSaisie:
@@ -97,16 +99,6 @@ def _devis_a_la_saisie(devis, corps):
     return _DevisALaSaisie(devis, consommation)
 
 
-def _lead_de_la_societe(company, lead_id):
-    if not lead_id or company is None:
-        return None
-    from apps.crm.selectors import get_company_lead
-    try:
-        return get_company_lead(company, int(lead_id))
-    except (TypeError, ValueError):
-        return None
-
-
 @extend_schema(
     summary="Aperçu serveur de l'étude commercial / industriel (CIQ118, aucune écriture)",
     description=("Profil déclaré heure par heure, production PVGIS, taille par la "
@@ -120,6 +112,7 @@ def etude_ci_preview(request):
     """POST /ventes/etude-ci/preview/ — calcule, n'écrit rien."""
     from .domain.etude_ci import CLE_TAILLE_CREATION, devis_auto_possible, etudier_ci
     from .domain.etude_ci_batterie import CLE as CLE_OPTION_AVEC
+    from .selectors_assistant import devis_ouvert_par
 
     # CI #997 — corps non objet (``[null, null]``) : 400, plus un calcul
     # « omis » rendu 200 sur un corps hors schéma.
@@ -128,15 +121,15 @@ def etude_ci_preview(request):
         raise ParseError('Corps JSON objet attendu.')
     corps = request.data
     company = getattr(request.user, 'company', None)
-    devis = _devis_de_la_societe(company, corps.get('devis'), request.user)
+    devis = devis_ouvert_par(request.user, corps.get('devis'))
     if corps.get('devis') not in (None, '') and devis is None:
         # ADEV21 — un devis désigné mais hors société ou hors portée : 404,
         # jamais un calcul silencieux sur ses données.
         # (exception, pas un dict : la forme 200 du contrat reste seule.)
         from rest_framework.exceptions import NotFound
         raise NotFound('Devis introuvable.')
-    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
-    lead = _lead_de_la_societe(company, corps.get('lead')) or lead_ouvrable(request.user, corps.get('lead'))
+    from apps.crm.selectors import lead_ouvert_par
+    lead = lead_ouvert_par(request.user, corps.get('lead'))
     entrees = {k: v for k, v in corps.items() if k not in CLES_CONTEXTE}
     vu = _devis_a_la_saisie(devis, corps)
     etude = None
@@ -204,7 +197,7 @@ DevisReviseVisiteResponse = inline_serializer('DevisReviseVisiteResponse', {
 @permission_classes([IsResponsableOrAdmin])
 def devis_reviser_apres_visite(request):
     """POST /ventes/etude-ci/reviser-apres-visite/ — {devis} → devis révisé."""
-    from rest_framework.exceptions import NotFound, ParseError
+    from rest_framework.exceptions import ParseError
 
     from core.conflit_etat import ConflitEtat
 
@@ -214,10 +207,7 @@ def devis_reviser_apres_visite(request):
 
     if not isinstance(request.data, dict):
         raise ParseError('Corps JSON objet attendu.')
-    company = getattr(request.user, 'company', None)
-    devis = _devis_de_la_societe(company, request.data.get('devis'), request.user)
-    if devis is None:
-        raise NotFound('Devis introuvable.')
+    devis = _devis_a_modifier(request, request.data.get('devis'))
     try:
         resultat = reviser_devis_apres_visite(devis, user=request.user)
     except RevisionVisiteError as exc:
@@ -268,7 +258,7 @@ DevisRecomposerBatteriesResponse = inline_serializer('DevisRecomposerBatteriesRe
 @permission_classes([IsResponsableOrAdmin, DroitDeLaGrille('ventes_modifier')])
 def devis_recomposer_batteries(request):
     """POST /ventes/etude-ci/recomposer-batteries/ — {devis, nb_batteries}."""
-    from rest_framework.exceptions import NotFound, ParseError
+    from rest_framework.exceptions import ParseError
 
     from core.conflit_etat import ConflitEtat
 
@@ -277,10 +267,7 @@ def devis_recomposer_batteries(request):
 
     if not isinstance(request.data, dict):
         raise ParseError('Corps JSON objet attendu.')
-    company = getattr(request.user, 'company', None)
-    devis = _devis_de_la_societe(company, request.data.get('devis'), request.user)
-    if devis is None:
-        raise NotFound('Devis introuvable.')
+    devis = _devis_a_modifier(request, request.data.get('devis'))
     try:
         resultat = recomposer_batteries(devis, request.data.get('nb_batteries'),
                                         user=request.user)

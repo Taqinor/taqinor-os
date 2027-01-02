@@ -198,7 +198,7 @@ etape('PF9.2-ecran', ['ACNC2'], async ({ page, suivi, testInfo }) => {
   const rx = /\/creer-note-debit\/$/
   const ouvrir = async (f) => {
     const ligne = await ligneFacture(p, f.reference, f.id)
-    await ligne.getByRole('button', { name: /Actions/ }).click()
+    await ligne.getByTitle("Plus d'actions").click()
     await p.getByRole('menuitem', { name: 'Note de débit' }).click()
     const dlg = p.getByRole('dialog').filter({ hasText: `Notes de débit — ${f.reference}` })
     await expect(dlg).toBeVisible({ timeout: 30_000 })
@@ -236,7 +236,7 @@ etape('PF9.2-ecran', ['ACNC2'], async ({ page, suivi, testInfo }) => {
   expect(cents(e.du), 'montant_du majoré une fois').toBe(cents(e.ttc) + 60000)
   await p.reload()
   const ligne = await ligneFacture(p, fb.reference, fb.id)
-  await ligne.getByRole('button', { name: /Actions/ }).click()
+  await ligne.getByTitle("Plus d'actions").click()
   await p.getByRole('menuitem', { name: 'Note de débit' }).click()
   await expect(p.getByRole('dialog').filter({ hasText: `Notes de débit — ${fb.reference}` }).locator('li').filter({ hasText: /ND-/ }), 'rechargé : une note').toHaveCount(1, { timeout: 60_000 })
 })
@@ -315,7 +315,8 @@ etape('PF9.3-ecran', ['ACNC3'], async ({ page, suivi, testInfo }) => {
   const base = await etatAvoirs(f.id, v.produitId)
   // (a) Avoir partiel : double clic tenu.
   let ligne = await ligneFacture(p, f.reference, f.id)
-  await ligne.getByRole('button', { name: 'Avoir', exact: true }).click()
+  await ligne.getByTitle("Plus d'actions").click()
+  await p.getByRole('menuitem', { name: 'Créer un avoir' }).click()
   const dlgA = p.getByRole('dialog').filter({ hasText: `Créer un avoir — ${f.reference}` })
   await expect(dlgA).toBeVisible({ timeout: 30_000 })
   await dlgA.locator('input[type=number]').first().fill('1')
@@ -334,7 +335,7 @@ etape('PF9.3-ecran', ['ACNC3'], async ({ page, suivi, testInfo }) => {
   // (b) Retour client : double clic tenu (1 panneau, remis en stock).
   const ouvrirRetour = async () => {
     ligne = await ligneFacture(p, f.reference, f.id)
-    await ligne.getByRole('button', { name: /Actions/ }).click()
+    await ligne.getByTitle("Plus d'actions").click()
     await p.getByTestId('retour-client').click()
     const dlg = p.getByRole('dialog').filter({ hasText: `Retour client — ${f.reference}` })
     await expect(dlg).toBeVisible({ timeout: 30_000 })
@@ -425,7 +426,8 @@ etape('PF9.5-ecran', ['ACNC5'], async ({ page, suivi, testInfo }) => {
   const rxE = new RegExp(`/ventes/factures/${b.id}/emettre/$`)
   const t = await tenir(p, rxE)
   const emettre = li.getByRole('button', { name: 'Émettre' })
-  await emettre.dblclick()
+  await emettre.click()
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Confirmer' }).dblclick()
   await expect.poll(() => t.envois.length, { timeout: 30_000 }).toBeGreaterThan(0)
   await expect(emettre, '« Émettre » en vol').toHaveAttribute('aria-busy', 'true')
   await expect(li.getByRole('button', { name: 'Supprimer' }), '« Supprimer » grisé pendant le geste').toBeDisabled()
@@ -446,7 +448,7 @@ etape('PF9.5-ecran', ['ACNC5'], async ({ page, suivi, testInfo }) => {
   expect(rep.status(), 'onglet A : émise').toBe(200)
   const rxD = new RegExp(`/ventes/factures/${c.id}/$`)
   suivi.attendre(rxD, 409) // le refus PROUVÉ par l'étape
-  await ligneB.getByRole('button', { name: /Actions/ }).click()
+  await ligneB.getByTitle("Plus d'actions").click()
   await pB.getByTestId('supprimer-brouillon').click()
   const [del] = await Promise.all([reponse(pB, rxD, 'DELETE'), pB.getByTestId('supprimer-brouillon-confirmer').click()])
   expect(del.status(), 'onglet B : supprimer ⇒ 409').toBe(409)
@@ -535,7 +537,8 @@ etape('PF9.6-ecran', ['ACNC6'], async ({ page, suivi, testInfo }) => {
   await liB.getByRole('button', { name: 'Modifier le montant' }).click()
   await expect(liB.getByLabel(`Montant TTC de ${b.reference}`), 'montant prérempli').toHaveValue(/\d/)
   const liA = await panneau(pA)
-  const [em] = await Promise.all([reponse(pA, new RegExp(`/ventes/factures/${b.id}/emettre/$`)), liA.getByRole('button', { name: 'Émettre' }).click()])
+  await liA.getByRole('button', { name: 'Émettre' }).click()
+  const [em] = await Promise.all([reponse(pA, new RegExp(`/ventes/factures/${b.id}/emettre/$`)), pA.getByRole('alertdialog').getByRole('button', { name: 'Confirmer' }).click()])
   expect(em.status(), 'onglet A : émise').toBe(200)
   const rxM = new RegExp(`/ventes/factures/${b.id}/montant-tranche/$`)
   suivi.attendre(rxM, 409)
@@ -639,7 +642,7 @@ etape('PF9.9-ecran', ['ACNC9'], async ({ page, suivi, testInfo }) => {
   const rx = /\/encaissement-groupe\/$/
   const ouvrir = async (lot) => {
     await p.goto('/ventes/factures')
-    await p.getByPlaceholder('Référence, client').fill(lot.nomClient, { timeout: 60_000 })
+    await p.getByPlaceholder('Référence ou client').fill(lot.nomClient, { timeout: 60_000 })
     for (const f of [lot.a, lot.b]) {
       await expect(p.locator(`#facture-row-${f.id}`)).toBeVisible({ timeout: 60_000 })
       await p.getByRole('checkbox', { name: `Sélectionner la facture ${f.reference}` }).check()
@@ -711,7 +714,7 @@ etape('PF9.10', ['ACNC10'], async ({ page, suivi, testInfo }) => {
   const pB = suivi.surveiller(await ctx.newPage())
   const ouvrir = async (p) => {
     await p.goto('/ventes/factures')
-    await p.getByPlaceholder('Référence, client').fill(l3.nomClient, { timeout: 60_000 })
+    await p.getByPlaceholder('Référence ou client').fill(l3.nomClient, { timeout: 60_000 })
     for (const f of [l3.a, l3.b]) {
       await expect(p.locator(`#facture-row-${f.id}`)).toBeVisible({ timeout: 60_000 })
       await p.getByRole('checkbox', { name: `Sélectionner la facture ${f.reference}` }).check()

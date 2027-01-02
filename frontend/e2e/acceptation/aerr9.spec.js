@@ -144,7 +144,7 @@ etape('PF12.3-AERR175', ['AERR175'], async ({ page, suivi, testInfo }) => {
   const B = await factureDe(api, admin, `${m}b`)
   expect([A.statut, B.statut], 'Given : deux factures émises').toEqual(['emise', 'emise'])
   const ligne = (f) => p.locator(`#facture-row-${f.id}`)
-  const actions = (f) => ligne(f).locator('button', { hasText: 'Actions' })
+  const actions = (f) => ligne(f).getByTitle("Plus d'actions")
   const boite = (f) => p.getByRole('dialog').filter({ hasText: `Notes de débit — ${f.reference}` })
   const etat = (f) => ligne(f).evaluate((el) => {
     const h = el.closest('[aria-hidden="true"]')

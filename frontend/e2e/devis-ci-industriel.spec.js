@@ -150,7 +150,7 @@ test('CIQ346 — créer (MT, 12 factures, taux d’actualisation déclaré), rou
   const sauvegarde = page.waitForResponse((r) => r.request().method() !== 'GET'
     && new RegExp(`/ventes/devis/${etat.devisId}/replace-lines/`).test(new URL(r.url()).pathname)
     && r.status() < 300, { timeout: 60_000 })
-  await page.locator('#gen-form').getByRole('button', { name: /Enregistrer les modifications/ }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: /Enregistrer les modifications/ }).click()
   await sauvegarde
   await expect.poll(async () => {
     const relu = await lireJson(await request.get(`${API}/ventes/devis/${etat.devisId}/`), 'devis relu')

@@ -90,23 +90,32 @@ async function pdf(request, chemin, methode = 'get') {
   return textePdf(await rep.body())
 }
 
-/** Ligne de la facture dans /ventes/factures (recherche « Référence, client… », `#facture-row-<id>`). */
+/** Ligne de la facture dans /ventes/factures (recherche « Référence ou client », `#facture-row-<id>`). */
 async function ligneFacture(page, f) {
   await page.goto('/ventes/factures')
-  await page.getByPlaceholder('Référence, client').fill(f.reference)
+  await page.getByPlaceholder('Référence ou client').fill(f.reference)
   const ligne = page.locator(`#facture-row-${f.id}`)
   await expect(ligne).toBeVisible({ timeout: 60_000 })
   return ligne
 }
 
-/** L'écran (ligne de liste) porte le TTC, le payé et le dû servis par l'API. */
+/** L'écran (ligne de liste) porte le TTC et le reste à payer servis par l'API, sa fiche les paiements. */
 async function ecranEgalApi(page, f) {
   const ligne = await ligneFacture(page, f)
   const texte = await ligne.innerText()
-  for (const [nom, v] of [['TTC', f.total_ttc], ['payé', f.montant_paye], ['dû', f.montant_du]]) {
+  for (const [nom, v] of [['TTC', f.total_ttc], ['reste à payer', f.montant_exigible ?? f.montant_du]]) {
     const brut = plat(texte)
     expect(brut.includes(f2(v)) || brut.includes(String(Math.round(Number(v)))), `écran ${nom} ${v} dans « ${texte} »`).toBeTruthy()
   }
+  // Le payé se lit dans la fiche, paiement par paiement.
+  await page.locator(`#facture-ouvrir-${f.id}`).click()
+  const fiche = page.getByTestId('facture-panneau')
+  await expect(fiche).toBeVisible({ timeout: 30_000 })
+  const decompte = plat(await fiche.innerText())
+  for (const p of (f.paiements ?? []).filter((x) => x.statut === 'encaisse')) {
+    expect(decompte.includes(f2(p.montant)) || decompte.includes(String(Math.round(Number(p.montant)))), `fiche : paiement ${p.montant}`).toBeTruthy()
+  }
+  await fiche.getByRole('button', { name: 'Fermer la facture' }).click()
   return ligne
 }
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import React from 'react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -12,6 +12,8 @@ import { renderHook, act, waitFor } from '@testing-library/react'
    `dispatch`. */
 import api from '../../../api/axios'
 import ventesReducer, { fetchDevis } from '../../../features/ventes/store/ventesSlice'
+import ventesApi from '../../../api/ventesApi'
+import { toast } from '../../../ui'
 import { useDevisEnvoi } from './useDevisEnvoi'
 
 const N = 2000
@@ -85,5 +87,42 @@ describe('APRF8 — action unitaire = au plus 1 lecture', () => {
     await store.dispatch(fetchDevis())
     expect(store.getState().ventes.devis[41].statut).toBe('envoye')
     expect(store.getState().ventes.devis.filter((d) => d.statut === 'envoye')).toHaveLength(1)
+  })
+})
+
+describe('Relancer depuis la liste — une trace honnête (V-F-02)', () => {
+  const D = { id: 7, reference: 'DEV-7', statut: 'envoye' }
+  let notes, question
+  beforeEach(() => {
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.spyOn(ventesApi, 'whatsappPreviewDevis').mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000007?text=x' } })
+    vi.spyOn(ventesApi, 'whatsappDevis').mockResolvedValue({ data: {} })
+    vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: D })
+    notes = vi.spyOn(ventesApi, 'noterDevis').mockResolvedValue({ data: {} })
+    question = vi.spyOn(toast, 'message').mockReturnValue(1)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const ouvrir = async (geste) => {
+    const { hook } = monter()
+    await act(async () => { await hook.result.current[geste](D) })
+    await act(async () => { await hook.result.current.openWhatsApp() })
+  }
+
+  it('ouvrir WhatsApp note « préparée » ; « envoyée » attend « Oui, envoyé »', async () => {
+    await ouvrir('handleRelancer')
+    expect(notes.mock.calls).toEqual([[7, 'Relance du devis DEV-7 préparée par WhatsApp.']])
+    const [texte, { action }] = question.mock.calls[0]
+    expect(texte).toBe('DEV-7 : message préparé. Envoyé ?')
+    expect(action.label).toBe('Oui, envoyé')
+    await act(async () => { await action.onClick() })
+    expect(notes).toHaveBeenLastCalledWith(7, 'Relance du devis DEV-7 envoyée par WhatsApp.')
+  })
+
+  it('un premier envoi ne laisse aucune trace de relance', async () => {
+    await ouvrir('handleEnvoyer')
+    expect(ventesApi.whatsappDevis).toHaveBeenCalled()
+    expect(notes).not.toHaveBeenCalled()
+    expect(question).not.toHaveBeenCalled()
   })
 })

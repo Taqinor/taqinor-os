@@ -38,12 +38,13 @@ def _devis_visibles(user):
 
     from authentication.scoping import visible_user_ids
     from core.entite_scoping import scope_entite_queryset
+    from core.mixins import company_qs
 
     from apps.crm.selectors import lead_ids_du_responsable
 
     from .models import Devis
 
-    qs = Devis.objects.filter(company_id=user.company_id)
+    qs = company_qs(Devis.objects.all(), user)
     visibles = visible_user_ids(user)
     if visibles is not None:
         qs = qs.filter(Q(created_by__in=visibles)

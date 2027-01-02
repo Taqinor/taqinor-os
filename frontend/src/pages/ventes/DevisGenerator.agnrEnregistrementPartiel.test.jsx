@@ -6,10 +6,11 @@
 // Run : npx vitest run src/pages/ventes/DevisGenerator.agnrEnregistrementPartiel.test.jsx
 import { describe, it, expect, vi } from 'vitest'
 import { cycleEcran } from '../../test/cycleEcran'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 
 import { DATE_FIGEE, LEAD, monter, attendreStable, DEVIS_REGISTRE, autoRemplirAvecPanneaux } from './DevisGeneratorGoldenHarnais'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { emitSessionRestored } from '../../providers/session-bridge'
 
 vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
@@ -54,6 +55,24 @@ describe('AGNR21 — enregistrement partiel', () => {
     await cliquerEnregistrer(/Enregistrer les modifications/)
     await waitFor(() => expect(vue.ventesApi.replaceLignesDevis).toHaveBeenCalledTimes(2))
     expect(vue.ventesApi.createDevisAtomic).not.toHaveBeenCalled()
+  }, 60000)
+
+  it('session expirée à l’enregistrement : une fois reconnecté, l’écran dit de cliquer à nouveau', async () => {
+    const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_REGISTRE.id}`, {
+      devis: DEVIS_REGISTRE,
+      avant: ({ ventesApi }) => {
+        ventesApi.replaceLignesDevis.mockRejectedValue({
+          response: { status: 401, data: { detail: 'Informations d’authentification non fournies.' } },
+        })
+      },
+    })
+    await attendreStable(vue.container, act)
+    expect(document.getElementById('gen-sec-enregistrer')).toHaveTextContent(/puis enregistrez les modifications/)
+    await cliquerEnregistrer(/Enregistrer les modifications/)
+    const erreur = await screen.findByTestId('erreur-enregistrement')
+    expect(erreur).toHaveTextContent(/session a expiré.*votre saisie est gardée/)
+    act(() => emitSessionRestored())
+    expect(screen.getByTestId('erreur-enregistrement')).toHaveTextContent(/reconnecté.*cliquez à nouveau/)
   }, 60000)
 
   it('T4-X6-008 — édition : ce que le serveur a ajusté en enregistrant est dit tout de suite', async () => {
@@ -203,4 +222,123 @@ describe('D-AGR-16 — devis agricole créé depuis l’atelier', () => {
     expect(await lierDevisALAtelier({ ...base, leadId: 78 })).toBe('')
     expect(calepinages.depuisModele).not.toHaveBeenCalled()
   })
+})
+
+// Ventes L5, lot 5 (critique 5-1) — la création a réussi, la suite est refusée ou sa réponse s'est perdue, et la PAGE EST
+// RECHARGÉE : la saisie remise en place ne doit jamais créer un second devis.
+describe('V-E-12 — création à moitié faite puis page rechargée : un seul devis', () => {
+  const ROUTE = `/ventes/devis/nouveau?lead=${LEAD.id}`
+  const CREE = { ...DEVIS_REGISTRE, id: 900, reference: 'DEV-202610-0900', statut: 'brouillon', modifiable: true,
+    lead: LEAD.id, updated_at: '2026-10-08T09:00:00Z' }
+  const COUPURE = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+  const brouillons = () => Object.keys(window.localStorage).filter((c) => c.startsWith('taqinor:draft:devis'))
+
+  const ouvrir = async (avant, route = ROUTE, options = {}) => {
+    const vue = await monter(route, { devis: CREE, ...options, avant: (apis) => {
+      apis.ventesApi.composerDevis.mockResolvedValue({ data: exempleContrat('ventes', 'devis_composition', 'exemple') })
+      avant(apis)
+    } })
+    await attendreStable(vue.container, act)
+    return vue
+  }
+  const creer = async (avant) => {
+    const vue = await ouvrir(avant)
+    await autoRemplirAvecPanneaux('8')
+    await waitFor(() => expect(vue.ventesApi.composerDevis).toHaveBeenCalled())
+    await attendreStable(vue.container, act)
+    await cliquerEnregistrer(/Créer le devis/)
+    await waitFor(() => expect(vue.ventesApi.createDevisAtomic).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    await attendreStable(vue.container, act)
+    return vue
+  }
+  const fermerLaPage = () => { window.dispatchEvent(new Event('pagehide')); cleanup() }
+  const changerQuantite = (valeur) => act(async () => {
+    fireEvent.change(document.querySelector('input[data-role="line-qty"]'), { target: { value: valeur } })
+  })
+  const etudeRefusee = ({ ventesApi }) => {
+    ventesApi.createDevisAtomic.mockClear(); ventesApi.replaceLignesDevis.mockClear()
+    ventesApi.createDevisAtomic.mockResolvedValue({ data: CREE })
+    ventesApi.patchEtudeParams.mockRejectedValue(REFUS)
+  }
+  const toutPasse = ({ ventesApi }) => {
+    ventesApi.createDevisAtomic.mockClear(); ventesApi.replaceLignesDevis.mockClear()
+    ventesApi.createDevisAtomic.mockResolvedValue({ data: CREE })
+    ventesApi.patchEtudeParams.mockResolvedValue({ data: {} })
+  }
+
+  it('étude refusée : la page rechargée rouvre CE devis, saisie comprise, et l’enregistre', async () => {
+    await creer(etudeRefusee)
+    await changerQuantite('11.5')
+    fermerLaPage()
+
+    const vue = await ouvrir(toutPasse)
+    expect(screen.queryByRole('button', { name: 'Créer le devis' })).toBeNull()
+    expect(screen.getByTestId('draft-repris-banner')).toHaveTextContent(/DEV-202610-0900 est déjà créé/)
+    expect(document.querySelector('input[data-role="line-qty"]').value).toBe('11.5')
+    await cliquerEnregistrer(/Enregistrer les modifications/)
+    await waitFor(() => expect(vue.ventesApi.replaceLignesDevis).toHaveBeenCalledTimes(1))
+    expect(vue.ventesApi.replaceLignesDevis.mock.calls[0][0]).toBe(900)
+    expect(vue.ventesApi.createDevisAtomic).not.toHaveBeenCalled()
+    // Tout est enregistré : la porte du lead redevient neuve.
+    await waitFor(() => expect(brouillons()).toEqual([]))
+  }, 90000)
+
+  it('« Commencer un autre devis » : le premier reste, l’écran repart neuf', async () => {
+    await creer(etudeRefusee)
+    fermerLaPage()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const vue = await ouvrir(toutPasse)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Commencer un autre devis' })) })
+    await attendreStable(vue.container, act)
+    expect(screen.getByRole('button', { name: 'Créer le devis' })).toBeTruthy()
+    expect(brouillons()).toEqual([])
+    vi.restoreAllMocks()
+  }, 90000)
+
+  it.each([
+    ['envoyé depuis', { devis: { ...CREE, statut: 'envoye' } }],
+    ['supprimé depuis', { refus: { response: { status: 404, data: {} } } }],
+  ])('devis %s : il n’est pas rouvert à la place d’un nouveau', async (_nom, { devis = CREE, refus }) => {
+    await creer(etudeRefusee)
+    fermerLaPage()
+    const vue = await ouvrir((apis) => {
+      toutPasse(apis)
+      if (refus) apis.ventesApi.getDevisById.mockRejectedValue(refus)
+    }, ROUTE, { devis })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Créer le devis' })).toBeTruthy())
+    await attendreStable(vue.container, act)
+    expect(brouillons()).toEqual([])
+  }, 90000)
+
+  it('réponse de création perdue, rechargée puis RETOUCHÉE : même demande rejouée, la retouche va au devis rendu', async () => {
+    const premiere = await creer(({ ventesApi }) => {
+      toutPasse({ ventesApi })
+      ventesApi.createDevisAtomic.mockRejectedValue(COUPURE)
+    })
+    const [corps, { idempotencyKey }] = premiere.ventesApi.createDevisAtomic.mock.calls[0]
+    fermerLaPage()
+
+    const vue = await ouvrir(toutPasse)
+    await changerQuantite('11.5')
+    await cliquerEnregistrer(/Créer le devis/)
+    await waitFor(() => expect(vue.ventesApi.createDevisAtomic).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    // Le serveur compare l'empreinte du corps : mot pour mot le même, sinon 409.
+    expect(vue.ventesApi.createDevisAtomic.mock.calls[0]).toEqual([JSON.parse(JSON.stringify(corps)), { idempotencyKey }])
+    await waitFor(() => expect(vue.ventesApi.replaceLignesDevis).toHaveBeenCalledTimes(1))
+    const [id, lignes] = vue.ventesApi.replaceLignesDevis.mock.calls[0]
+    expect(id).toBe(900)
+    expect(Number(lignes[0].quantite)).toBe(11.5)
+  }, 90000)
+
+  it('création REFUSÉE par le serveur : rien n’existe, l’essai corrigé part avec son propre contenu', async () => {
+    const vue = await creer(({ ventesApi }) => {
+      toutPasse({ ventesApi })
+      ventesApi.createDevisAtomic.mockRejectedValueOnce(REFUS)
+    })
+    await changerQuantite('11.5')
+    await cliquerEnregistrer(/Créer le devis/)
+    await waitFor(() => expect(vue.ventesApi.createDevisAtomic).toHaveBeenCalledTimes(2), { timeout: 5000 })
+    expect(Number(vue.ventesApi.createDevisAtomic.mock.calls[1][0].lignes[0].quantite)).toBe(11.5)
+    expect(vue.ventesApi.replaceLignesDevis).not.toHaveBeenCalled()
+  }, 90000)
 })

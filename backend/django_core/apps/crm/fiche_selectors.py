@@ -28,6 +28,51 @@ def get_company_lead(company, lead_id, avec_corbeille=False):
     return gestionnaire.filter(pk=lead_id, company=company).first()
 
 
+def _id_lisible(user, identifiant, *droits):
+    """L'entier ``identifiant`` si ``user`` porte l'un des ``droits`` de
+    lecture (comptes historiques compris), sinon ``None`` — comme un
+    identifiant vide ou illisible."""
+    from core.permissions import _user_has_or_legacy
+
+    try:
+        identifiant = int(identifiant or 0)
+    except (TypeError, ValueError, OverflowError):  # ``1e999`` = infini
+        return None
+    if not identifiant or not any(_user_has_or_legacy(user, d) for d in droits):
+        return None
+    return identifiant
+
+
+def lead_ouvert_par(user, lead_id):
+    """Le lead ``lead_id`` si ``GET crm/leads/<id>/`` répond 200 à ``user``
+    (droit, portée, entités, fiche d'exemple), sinon ``None``. Égalité avec la
+    fiche tenue par ``ventes/tests/test_adev21_portee_lignes.py``."""
+    from .exemple_prise_en_main import lead_ouvrable
+    from .portee_selectors import leads_visibles
+
+    lead_id = _id_lisible(user, lead_id, 'crm_voir')
+    if lead_id is None:
+        return None
+    return (leads_visibles(user).filter(pk=lead_id).first()
+            or lead_ouvrable(user, lead_id, lecture=True))
+
+
+def client_ouvert_par(user, client_id):
+    """Le client ``client_id`` si ``GET crm/clients/<id>/`` répond 200 à
+    ``user`` (droits de lecture de ``ClientViewSet`` et portée), sinon ``None``."""
+    from authentication.scoping import scope_client_queryset
+    from core.mixins import company_qs
+
+    from .models import Client
+
+    client_id = _id_lisible(
+        user, client_id, 'crm_voir', 'sav_voir', 'installation_voir')
+    if client_id is None:
+        return None
+    return scope_client_queryset(
+        company_qs(Client.objects.all(), user), user).filter(pk=client_id).first()
+
+
 def get_company_leads_by_ids(company, ids, avec_corbeille=False):
     """CALX407 — le batch de ``get_company_lead`` : plusieurs leads bornés
     société en UNE requête (``select_related('owner')`` inclus — l'appelant

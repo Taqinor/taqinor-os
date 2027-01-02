@@ -1,36 +1,50 @@
+import { Suspense } from 'react'
 import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
-/* ODY16 — passe Ventes (Groupe ODY, checklist commune « module.config
-   COMPLET, zéro route orpheline ») : comme `compta.test.jsx`/`adsengine.test.jsx`
-   le font pour leur propre module, on vérifie ici la parité route↔nav de
-   `ventes`, l'ajout du cockpit (porte d'entrée de l'app) et le sous-groupe
-   `navGroup: 'facturation'` préparé pour ODX18 (`features/facturation/`).
+/* ODY16 — parité route↔nav de `ventes` et sous-groupe `navGroup: 'facturation'`
+   (préparé pour ODX18). Ventes L5 (D-VENTES-2) — l'ordre du menu et « Plus ».
 
-   Deux routes RESTENT volontairement sans entrée de nav DÉDIÉE, ni bug ni
-   oubli (mêmes patrons que le reste de l'ERP — actions atteintes depuis un
-   écran, jamais un item de menu à part) :
-     - `/ventes/devis/nouveau` — le générateur de devis (DevisGenerator),
-       ouvert depuis le bouton « Nouveau devis » (DevisList, ce cockpit) ;
-     - `/ventes/devis/:id` n'existe pas dans ce registre (les vues détail
-       `/ventes/devis/:id/3d` et `/devis-design/:id` restent NON-MIGRABLES
-       dans `router/index.jsx`, hors du périmètre de ce fichier). */
-describe('ventes — module.config (ODY16 : cockpit + parité route↔nav)', () => {
-  it('déclare /ventes/cockpit en route ET en PREMIER item du menu Ventes (convention nav.items[0] = cockpit)', async () => {
+   Trois routes restent volontairement sans entrée de nav : `/ventes/devis/nouveau`
+   (bouton « Nouveau devis ») et les deux anciennes adresses qui mènent à « À faire ». */
+describe('ventes — module.config (menu L5 + parité route↔nav)', () => {
+  it('« À faire » ouvre l’app, puis les écrans de tous les jours, puis « Plus »', async () => {
     const { default: config } = await import('./module.config.jsx')
     expect(config.key).toBe('ventes')
+    const menu = (plus) => config.nav.items.filter((i) => !!i.plus === plus).map((i) => [i.label, i.to])
+    expect(menu(false)).toEqual([
+      ['À faire', '/ventes/a-faire'],
+      ['Devis', '/ventes/devis'],
+      ['Factures', '/ventes/factures'],
+      ['Encaissements', '/ventes/paiements'],
+      ['Relances et impayés', '/ventes/relances'],
+      ['Conception 3D', '/ventes/conception-3d'],
+    ])
+    expect(menu(true)).toEqual([
+      ['Bons de commande', '/ventes/bons-commande'],
+      ['Avoirs', '/ventes/avoirs'],
+      ['Import relevé bancaire', '/ventes/paiements/import-releve'],
+      ['Listes de prix', '/ventes/listes-prix'],
+      ['Dossiers réglementaires', '/ventes/dossiers-reglementaires'],
+      ["Remises d'encaissement", '/ventes/remises-encaissement'],
+    ])
+    expect(config.nav.items[0].to).toBe('/ventes/a-faire')
+    expect(config.titles.find(([path]) => path === '/ventes/a-faire')?.[1]).toBe('À faire')
+  })
 
-    const route = config.routes.find((r) => r.path === '/ventes/cockpit')
-    expect(route).toBeTruthy()
-
-    expect(config.nav.items[0].to).toBe('/ventes/cockpit')
-    expect(config.nav.items[0].label).toBe('Cockpit')
-    expect(config.nav.items[0].roles).toEqual(['normal', 'responsable', 'admin'])
-    expect(config.nav.items[0].icon).toBeTruthy()
-
-    // Le titre de page fonctionne réellement (aucun `/ventes` générique dans
-    // routes.meta.js pour le masquer, contrairement à un sous-chemin de /crm).
-    const title = config.titles?.find(([path]) => path === '/ventes/cockpit')
-    expect(title?.[1]).toBe('Cockpit Ventes')
+  it.each(['/ventes/cockpit', '/ventes/devis/action-requise'])('%s mène à « À faire »', async (ancienne) => {
+    const { default: config } = await import('./module.config.jsx')
+    const Ancien = config.routes.find((r) => r.path === ancienne).component
+    render(
+      <MemoryRouter initialEntries={[ancienne]}>
+        <Routes>
+          <Route path={ancienne} element={<Suspense fallback={null}><Ancien /></Suspense>} />
+          <Route path="/ventes/a-faire" element={<p>page à faire</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('page à faire')).toBeInTheDocument()
   })
 
   it('ODY16 — Factures/Avoirs/Encaissements/Relances portent `navGroup: \'facturation\'` (préparation ODX18)', async () => {
@@ -53,7 +67,7 @@ describe('ventes — module.config (ODY16 : cockpit + parité route↔nav)', () 
     const { default: config } = await import('./module.config.jsx')
     const staticRoutes = config.routes.map((r) => r.path)
     const navTargets = config.nav.items.map((i) => i.to)
-    const ACTION_EXCEPTIONS = ['/ventes/devis/nouveau']
+    const ACTION_EXCEPTIONS = ['/ventes/devis/nouveau', '/ventes/cockpit', '/ventes/devis/action-requise']
 
     const orphans = staticRoutes.filter(
       (p) => !navTargets.includes(p) && !ACTION_EXCEPTIONS.includes(p),
@@ -88,7 +102,7 @@ describe('ventes — client API sans fonction de facturation morte (VNT94)', () 
 // (`LectureDuModule`) : un compte légacy garde son palier.
 describe('ventes — droits des écrans (T4-X8-014)', () => {
   const TECHNICIEN = ['installation_voir', 'sav_voir', 'stock_voir', 'calepinage_voir', 'visites_voir']
-  const FERMES = ['/ventes/cockpit', '/ventes/devis', '/ventes/devis/nouveau', '/ventes/factures', '/ventes/listes-prix']
+  const FERMES = ['/ventes/a-faire', '/ventes/cockpit', '/ventes/devis/action-requise', '/ventes/devis', '/ventes/devis/nouveau', '/ventes/factures', '/ventes/listes-prix']
   const OUVERTS = ['/ventes/dossiers-reglementaires', '/ventes/remises-encaissement']
 
   it('le Technicien : routes et menu fermés, sauf dossiers réglementaires et remises', async () => {

@@ -155,17 +155,19 @@ describe('ODY6 — le tiroir « Plus » est celui DE L’APP', () => {
     expect(container.querySelectorAll('.bottom-tab')).toHaveLength(2) // Apps + Tableau de bord
   })
 
-  it('ouvre la liste COMPLÈTE des sections de l’app, et d’aucune autre', async () => {
-    renderBar('/ventes/devis')
-    await userEvent.click(screen.getByRole('button', { name: /Plus de sections de VENTES/i }))
-    const dialog = screen.getByRole('dialog', { name: /Sections de VENTES/i })
-    const autorises = new Set(itemsOf('ventes').map((it) => it.to))
-    const rendus = Array.from(dialog.querySelectorAll('a[href]')).map((a) => a.getAttribute('href'))
-    expect(rendus).toHaveLength(autorises.size)
-    rendus.forEach((href) => {
-      expect(autorises.has(href), `fuite d’une autre app dans le tiroir : ${href}`).toBe(true)
+  // Ventes range des écrans (`plus: true`) : ses onglets directs ne sont pas répétés dans le tiroir.
+  it.each([['ventes', '/ventes/devis', 3], ['crm', '/crm/leads', 0]])(
+    '%s : les onglets et le tiroir couvrent TOUTES les sections de l’app, et d’aucune autre',
+    async (cle, chemin, nonRepetes) => {
+      const { container } = renderBar(chemin)
+      const onglets = Array.from(container.querySelectorAll('a.bottom-tab:not(.bottom-tab-apps)'))
+      await userEvent.click(screen.getByRole('button', { name: /Plus de sections de/i }))
+      const tiroir = Array.from(screen.getByRole('dialog', { name: /Sections de/i }).querySelectorAll('a[href]'))
+      const attendus = itemsOf(cle).map((it) => it.to)
+      const href = (a) => a.getAttribute('href')
+      expect(tiroir).toHaveLength(attendus.length - nonRepetes)
+      expect(new Set([...onglets, ...tiroir].map(href))).toEqual(new Set(attendus))
     })
-  })
 
   it('ne montre plus la grille de catégories inter-apps (acquis VX12 retiré)', async () => {
     renderBar('/ventes/devis')

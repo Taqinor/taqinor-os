@@ -6,9 +6,8 @@ travers les selectors reporting EXISTANTS, compare au seuil configuré
 et notifie une seule fois par franchissement (dédup via `deja_notifie`).
 
 Catalogue fermé (``KpiAlerte.Kpi``) :
-  * ``encours_echu_total``   — Σ des tranches d'âge >30 j de la balance âgée
-                                (``apps.reporting.balance_export.balance_agee_rows``,
-                                même app).
+  * ``encours_echu_total``   — encours en retard dès le premier jour, sur les
+                                factures de la balance âgée (D4).
   * ``valeur_stock_totale``  — valorisation vente du stock
                                 (même agrégat que ``apps.reporting.reports.
                                 stock_report``).
@@ -193,18 +192,14 @@ class KpiAlerteViewSet(TenantMixin, viewsets.ModelViewSet):
 # ── Évaluation des KPI (lecture via selectors EXISTANTS uniquement) ─────────
 
 def _compute_encours_echu_total(company, user):
-    """Σ des tranches >30 j de la balance âgée (même app — pas de selector
-    cross-app requis)."""
-    from .balance_export import balance_agee_rows
-    rows = balance_agee_rows(user)
-    if not rows:
-        return Decimal('0')
-    # La dernière ligne est le pied de page « Total » (b31_60+b61_90+b90_plus).
-    total_row = rows[-1]
-    if total_row[0] != 'Total':
-        return Decimal('0')
-    return Decimal(str(total_row[2])) + Decimal(str(total_row[3])) \
-        + Decimal(str(total_row[4]))
+    """D4 — encours en retard, dès le premier jour (``jours_retard > 0``),
+    sur les MÊMES factures que la balance âgée (factures relançables de la
+    portée de ``user``)."""
+    from apps.facturation.recouvrement import factures_dues_qs, facture_relancable
+    return sum(
+        (f.montant_du for f in factures_dues_qs(user)
+         if facture_relancable(f)[0] and f.jours_retard > 0),
+        Decimal('0'))
 
 
 def _compute_valeur_stock_totale(company):
@@ -466,7 +461,7 @@ def _compute_anomalie(alerte, user):
 
 def _resolve_representative_user(company):
     """Un utilisateur actif de la société pour porter le scope des selectors
-    qui exigent un ``user`` (ex. ``balance_agee_rows``). Préfère un
+    qui exigent un ``user`` (ex. la balance âgée). Préfère un
     admin/responsable actif ; dégrade proprement à None (KPI ignoré) si
     aucun utilisateur exploitable.
 
@@ -582,6 +577,11 @@ def _libelle_surveille(alerte):
     return alerte.get_kpi_display() or alerte.nom or 'KPI'
 
 
+def _nombre_fr(valeur):
+    """« 50,4 » : la virgule française dans une phrase."""
+    return str(valeur).replace('.', ',')
+
+
 def _notify_kpi_alerte(alerte, valeur):
     """Notifie les destinataires configurés (rôle legacy + utilisateurs
     précis). Réutilise ``apps.notifications.services.notify`` — best-effort,
@@ -595,18 +595,19 @@ def _notify_kpi_alerte(alerte, valeur):
     # trajectoire sont métrique-seulement — toutes leurs notifications auraient
     # été anonymes.
     sujet = _libelle_surveille(alerte)
+    valeur, seuil = _nombre_fr(valeur), _nombre_fr(alerte.seuil)
     mode = getattr(alerte, 'mode_detection', KpiAlerte.ModeDetection.SEUIL)
     if mode == KpiAlerte.ModeDetection.VARIATION:
         mesure = (f'sa variation vs la période précédente est de {valeur} % '
                   f'(seuil : {alerte.get_operateur_display()} '
-                  f'{alerte.seuil} %)')
+                  f'{seuil} %)')
     elif mode == KpiAlerte.ModeDetection.ANOMALIE:
         mesure = (f"son écart à l'habitude est de {valeur} écart(s)-type(s) "
                   f'(seuil : {alerte.get_operateur_display()} '
-                  f'{alerte.seuil})')
+                  f'{seuil})')
     else:
         mesure = (f'valeur actuelle {valeur} (seuil : '
-                  f'{alerte.get_operateur_display()} {alerte.seuil})')
+                  f'{alerte.get_operateur_display()} {seuil})')
     title = f'Alerte KPI : {sujet}'
     body = f'{sujet} — {mesure}.'
     # D-ACAL-165 — la « Valeur de stock totale » est une valorisation de VENTE :

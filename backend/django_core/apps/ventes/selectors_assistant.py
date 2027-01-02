@@ -332,6 +332,27 @@ def devis_ouvrable_par(user, devis_id):
     return bool(devis_id and lit_les_devis(user) and _devis_visibles(user).filter(pk=devis_id).exists())
 
 
+def identifiant_de_devis(valeur):
+    """``valeur`` en entier ; 0 (aucun devis) si vide ou illisible, 400 si infinie (``1e999``)."""
+    try:
+        return int(valeur or 0)
+    except OverflowError:
+        from rest_framework.exceptions import ParseError
+        raise ParseError('Identifiant de devis invalide.')
+    except (TypeError, ValueError):
+        return 0
+
+
+def devis_ouvert_par(user, devis_id):
+    """Le devis ``devis_id`` si ``user`` peut l'ouvrir (même règle que :func:`devis_ouvrable_par`), sinon ``None``."""
+    from .selectors_libelles import _devis_visibles
+
+    devis_id = identifiant_de_devis(devis_id)
+    if not devis_id or not lit_les_devis(user):
+        return None
+    return _devis_visibles(user).filter(pk=devis_id).first()
+
+
 def ecrit_l_etude_du_devis(user, devis_id):
     """R2-02 — vrai si ``user`` peut PATCHer ``etude-params`` (case « Devis final ») du devis
     ``devis_id``, évalué telle quelle : la garde DÉCLARÉE de l'action

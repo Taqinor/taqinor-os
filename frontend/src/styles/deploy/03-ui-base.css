@@ -272,6 +272,19 @@
   .calm-list .actions-cell { opacity: 1; }
 }
 
+/* Listes d'argent (Factures, Encaissements) : en-têtes en casse de phrase (ils se
+   cliquent pour trier), lignes de 64 px, montants calés sur le même bord droit. */
+.liste-argent.data-table { border-radius: 0; box-shadow: none; }
+.liste-argent.data-table th { padding-block: 0; height: 44px; text-transform: none; letter-spacing: normal; }
+/* La règle `th` ci-dessus aligne à gauche : un montant garde son titre au-dessus de lui. */
+.liste-argent.data-table th.ta-right { text-align: right; }
+@media (min-width: 768px) { .liste-argent.data-table td { height: 64px; padding-block: 4px; } }
+/* Au téléphone : une seule liste de cartes jointes, chacune sur toute la largeur. */
+@media (max-width: 767px) {
+  .liste-argent.data-table tr { margin: 0; padding: 4px 12px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+  .liste-argent.data-table tr:last-child { border-bottom: 0; }
+}
+
 /* ── Badge ────────────────────────────────────────────── */
 .badge {
   display: inline-flex;

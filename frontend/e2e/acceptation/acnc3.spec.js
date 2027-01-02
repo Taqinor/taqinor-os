@@ -168,7 +168,8 @@ sortie({'lignes': sorted(LigneFacture.objects.filter(facture=f).values_list('des
   const pB = suivi.surveiller(await ctx.newPage())
   const editer = async (p) => {
     const ligne = await ligneFacture(p, fr.reference, f.id)
-    await ligne.getByRole('button', { name: 'Éditer' }).click()
+    await ligne.getByTitle("Plus d'actions").click()
+    await p.getByRole('menuitem', { name: 'Éditer' }).click()
     const dlg = p.getByRole('dialog').filter({ hasText: `Éditer — ${fr.reference}` })
     await expect(dlg).toBeVisible({ timeout: 30_000 })
     return dlg

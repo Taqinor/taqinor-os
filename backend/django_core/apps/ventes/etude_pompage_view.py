@@ -55,47 +55,6 @@ EtudePompagePreviewResponse = inline_serializer('EtudePompagePreviewResponse', {
 CLES_CONTEXTE = ('devis', 'lead', 'client')
 
 
-def _devis_de_la_societe(company, devis_id, user=None):
-    """Le devis ``devis_id`` de la société, borné à la portée équipe de
-    ``user`` (ADEV21 — mêmes ``owner_fields`` que ``DevisViewSet``)."""
-    if not devis_id or company is None:
-        return None
-    from .models import Devis
-    qs = Devis.objects.filter(company=company)
-    if user is not None:
-        from core.scoping import scope_queryset
-        qs = scope_queryset(qs, user, ['created_by'])
-    try:
-        return qs.filter(pk=int(devis_id)).first()
-    except (TypeError, ValueError):
-        return None
-
-
-def _lead_de_la_societe(company, lead_id, user=None):
-    """Le lead ``lead_id`` de la société, borné à la portée de ``user``
-    (AGM11 : ``leads_visibles`` = société + portée équipe + entités, comme le
-    devis voisin ADEV21) ; un lead hors société OU hors portée est ignoré."""
-    if not lead_id or company is None or user is None:
-        return None
-    from apps.crm.selectors import leads_visibles
-    try:
-        return leads_visibles(user, company).filter(pk=int(lead_id)).first()
-    except (TypeError, ValueError):
-        return None
-
-
-def _client_de_la_societe(company, client_id):
-    """AGRI-SITE — le client ``client_id`` de la société (façade crm), ou
-    ``None`` (absent, invalide ou d'une autre société)."""
-    if not client_id or company is None:
-        return None
-    from apps.crm.selectors import get_company_client
-    try:
-        return get_company_client(company, int(client_id))
-    except (TypeError, ValueError):
-        return None
-
-
 @extend_schema(
     summary="Aperçu serveur du pompage solaire (AGR121, aucune écriture)",
     description=("Dimensionnement agricole complet (HMT, besoin, pompe, "
@@ -110,6 +69,7 @@ def _client_de_la_societe(company, client_id):
 def etude_pompage_preview(request):
     """POST /ventes/etude-pompage/preview/ — calcule, n'écrit rien."""
     from .domain.pompage import etudier_pompage, facture_de_l_apercu
+    from .selectors_assistant import devis_ouvert_par
 
     # CI #997 — corps non objet (``[null, null]``) : 400, plus un calcul
     # « omis » rendu 200 sur un corps hors schéma.
@@ -118,19 +78,18 @@ def etude_pompage_preview(request):
         raise ParseError('Corps JSON objet attendu.')
     corps = request.data
     company = getattr(request.user, 'company', None)
-    devis = _devis_de_la_societe(company, corps.get('devis'), request.user)
+    devis = devis_ouvert_par(request.user, corps.get('devis'))
     if corps.get('devis') not in (None, '') and devis is None:
         # ADEV21 — un devis désigné mais hors société ou hors portée : 404,
         # jamais un calcul silencieux sur ses données.
         # (exception, pas un dict : la forme 200 du contrat reste seule.)
         from rest_framework.exceptions import NotFound
         raise NotFound('Devis introuvable.')
-    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
-    lead = (_lead_de_la_societe(company, corps.get('lead'), request.user)
-            or lead_ouvrable(request.user, corps.get('lead')))
+    from apps.crm.selectors import client_ouvert_par, lead_ouvert_par
+    lead = lead_ouvert_par(request.user, corps.get('lead'))
     # AGRI-SITE (28/10/2026) — le client du devis en cours (sans lead) :
-    # repli du SITE sur sa fiche, borné société (un id étranger est ignoré).
-    client = _client_de_la_societe(company, corps.get('client'))
+    # repli du SITE sur sa fiche, si l'appelant peut l'ouvrir.
+    client = client_ouvert_par(request.user, corps.get('client'))
     entrees = {k: v for k, v in corps.items() if k not in CLES_CONTEXTE}
     from .domain.inclinaison_etudes import plan_de_l_etude_pompage
     with plan_de_l_etude_pompage(devis):  # 03/12/2026 : l'angle de l'étude de pompage rangée

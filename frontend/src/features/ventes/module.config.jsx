@@ -1,10 +1,7 @@
 import { createElement, lazy } from 'react'
 import {
-  FileText, ShoppingCart, Receipt, FileMinus, Wallet, CalendarClock, AlertTriangle, Tags,
-  LayoutDashboard,
-  HandCoins,
-  Banknote,
-  Box,
+  FileText, Receipt, Wallet, Clock, Tags, ListChecks, HandCoins, Box,
+  Truck, Undo2, Landmark, FileCheck, Upload,
 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 import { REPLI_ROLES } from '../../router/moduleGating'
@@ -27,18 +24,13 @@ import { REPLI_ROLES } from '../../router/moduleGating'
    section par clé (`navFor('ventes')`), à la même place dans l'ordre
    d'affichage.
 
-   WIR23 — `ListesPrixPage` (route déjà enregistrée ci-dessous, API XSAL1-2
-   prête) et `DevisActionBoardPage` (route déjà enregistrée, miroir de
-   `/sav/action-requise`/ZSAV6) étaient construites/testées mais orphelines
-   de menu. Rôles alignés sur ce que la page permet réellement : lecture
-   `ListesPrixPage` ouverte à tout rôle authentifié (écriture Responsable/
-   Admin gardée serveur, cf. `apps/ventes/views/liste_prix.py`) ;
-   `DevisActionBoardPage` était réservé responsable/admin, comme son miroir
-   SAV — CAD115 (SIG9) l'a rouvert à `['normal','responsable','admin']`,
-   même palier que `/crm/relances` (la file calendaire du CRM qu'il arbitre
-   désormais via `prochaine_touche_crm`) : c'est le rôle qui relance
-   réellement les clients qui en avait besoin, pas seulement responsable/
-   admin. Garde serveur alignée (`IsAnyRole`, `apps/ventes/views/devis.py`).
+   WIR23 — `ListesPrixPage` : lecture ouverte à tout rôle authentifié (écriture
+   Responsable/Admin gardée serveur, cf. `apps/ventes/views/liste_prix.py`).
+
+   Ventes L5 (D-VENTES-2) — le menu : « À faire » d'abord, puis les écrans de
+   tous les jours ; `plus: true` range un écran peu servi sous « Plus » (Sidebar,
+   BottomTabBar). Rien n'est retiré. « À faire » remplace le cockpit et « Action
+   requise » (D-VENTES-1) : leurs adresses y mènent.
    ========================================================================== */
 
 /* T4-X8-014 — un rôle FIN sans `ventes_voir` (le Technicien) ne voit plus ces
@@ -56,11 +48,10 @@ const CREATION_DEVIS = { roles: ROLES_VENTES, perm: 'ventes_creer', permRepliPal
 const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'aria-hidden': 'true' })
 
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
-// ODY16 — Cockpit Ventes : porte d'entrée de l'app (ModuleHero + actions + KPI).
-const VentesCockpit = lazy(() => import('../../pages/ventes/VentesCockpit'))
+// Ventes L5 — « À faire » : porte d'entrée de l'app.
+const AFairePage = lazy(() => import('../../pages/ventes/AFairePage'))
+const VersAFaire = lazy(() => import('./aFaire/VersAFaire'))
 const DevisList = lazy(() => import('../../pages/ventes/DevisList'))
-// QX29 — « Relances du jour » : tableau d'action des devis (miroir ZSAV6).
-const DevisActionBoardPage = lazy(() => import('../../pages/ventes/DevisActionBoardPage'))
 const DevisGenerator = lazy(() => import('../../pages/ventes/DevisGenerator'))
 // Fondateur 18/08 — « une vraie app pour ça » : entrée de nav de plein droit
 // pour le layouteur 3D (jusqu'ici atteignable seulement depuis une fiche lead
@@ -96,63 +87,37 @@ const config = {
     icon: appGlyph(HandCoins),
     accent: 'brass',
     items: [
-      // ODY16 — porte d'entrée de l'app : PREMIER item (convention
-      // `nav.items[0].to` déjà lue comme « cockpit du module » par
-      // AppLauncher/PinnedApps/la préférence d'atterrissage VX46).
-      { to: '/ventes/cockpit',       label: 'Cockpit',          k: 'nav.ventes_cockpit', icon: navIcon(LayoutDashboard), roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
-      { to: '/ventes/devis',         label: 'Devis',            k: 'nav.devis',      icon: navIcon(FileText),        roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
-      // Fondateur 18/08 — le layouteur 3D en item de nav de plein droit
-      // (jusqu'ici atteignable seulement depuis une fiche lead ou une ligne
-      // de la liste des devis) ; ouvert sans contexte, il fait choisir un
-      // devis brouillon (ChoisirDevisPourDesign) avant de calepiner.
-      { to: '/ventes/conception-3d', label: 'Conception 3D',    k: 'nav.conception_3d', icon: navIcon(Box), roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
-      { to: '/ventes/bons-commande', label: 'Bons de commande', k: 'nav.bons_commande', icon: navIcon(ShoppingCart),  roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
-      // ODY16 — sous-groupe « Facturation » (Factures/Avoirs/Encaissements/
-      // Relances) : reste DANS Ventes tant qu'ODX18 n'a pas livré
-      // `features/facturation/module.config.jsx` — `navGroup` marque
-      // exactement le lot qu'ODX18 devra déplacer tel quel (Sidebar ignore ce
-      // champ aujourd'hui, purement préparatoire, aucun rendu ≠ actuel).
-      { to: '/ventes/factures',      label: 'Factures',         k: 'nav.factures',   icon: navIcon(Receipt),     roles: ['normal','responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
-      { to: '/ventes/avoirs',        label: 'Avoirs',           k: 'nav.avoirs',     icon: navIcon(FileMinus),        roles: ['normal','responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
-      { to: '/ventes/paiements',     label: 'Encaissements',    k: 'nav.encaissements', icon: navIcon(Wallet),    roles: ['normal','responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
-      // WIR265/FG42 — import d'un relevé bancaire (dry-run puis import). Le
-      // couple d'endpoints multipart existait sans aucun consommateur. Même
-      // écran que les encaissements (l'assistant s'y ouvre sur cette route) :
-      // l'import n'a de sens qu'à côté de la liste qu'il alimente. Réservé
-      // responsable/admin, comme la garde serveur `IsResponsableOrAdmin`.
-      { to: '/ventes/paiements/import-releve', label: 'Import relevé bancaire', k: 'nav.import_releve', icon: navIcon(Wallet), roles: ['responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
-      { to: '/ventes/relances',      label: 'Relances / Impayés', k: 'nav.relances', icon: navIcon(CalendarClock),      roles: ['responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
-      // WIR23 — miroir de `/sav/action-requise` (ZSAV6) : « quels devis
-      // traiter aujourd'hui » (QX29/QX30). CAD115 (SIG9) — ouvert au rôle
-      // qui relance réellement (même palier que `/crm/relances`, la file
-      // calendaire du CRM que ce tableau arbitre désormais) ; garde serveur
-      // alignée (`IsAnyRole`, apps/ventes/views/devis.py::action_requise).
-      { to: '/ventes/devis/action-requise', label: 'Action requise', k: 'nav.devis_action_requise', icon: navIcon(AlertTriangle), roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
-      // WIR23 — lecture ouverte à tout rôle (écriture Responsable/Admin
-      // gardée serveur, cf. apps/ventes/views/liste_prix.py).
-      { to: '/ventes/listes-prix',   label: 'Listes de prix',   k: 'nav.listes_prix', icon: navIcon(Tags),  roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
-      // WIR104 — dossiers réglementaires & mise en service (lecture).
-      { to: '/ventes/dossiers-reglementaires', label: 'Dossiers réglementaires', k: 'nav.dossiers_reglementaires', icon: navIcon(FileText), roles: ['normal','responsable','admin'] },
-      // AFAC19 — « Mandats de paiement » (PACT43) PARQUÉ : pile sans appelant MVP.
-      // PACT46 — remises d'encaissement terrain : la déclaration est ouverte à
-      // tout rôle (le technicien déclare SA collecte), la clôture reste gardée
-      // serveur (IsResponsableOrAdmin).
-      { to: '/ventes/remises-encaissement', label: 'Remises d\'encaissement', k: 'nav.remises_encaissement', icon: navIcon(Banknote), roles: ['normal','responsable','admin'], navGroup: 'facturation' },
+      // PREMIER item : `nav.items[0].to` est l'écran d'accueil de l'app (AppLauncher,
+      // PinnedApps, préférence d'atterrissage VX46).
+      { to: '/ventes/a-faire', label: 'À faire', k: 'nav.ventes_a_faire', icon: navIcon(ListChecks), roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
+      { to: '/ventes/devis', label: 'Devis', k: 'nav.devis', icon: navIcon(FileText), roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
+      // ODY16 — `navGroup: 'facturation'` : le lot qu'ODX18 déplacera tel quel.
+      { to: '/ventes/factures', label: 'Factures', k: 'nav.factures', icon: navIcon(Receipt), roles: ['normal','responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
+      { to: '/ventes/paiements', label: 'Encaissements', k: 'nav.encaissements', icon: navIcon(Wallet), roles: ['normal','responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
+      { to: '/ventes/relances', label: 'Relances et impayés', k: 'nav.relances', icon: navIcon(Clock), roles: ['responsable','admin'], navGroup: 'facturation', ...LECTURE_VENTES },
+      // Fondateur 18/08 — ouvert sans contexte, il fait choisir un devis brouillon.
+      { to: '/ventes/conception-3d', label: 'Conception 3D', k: 'nav.conception_3d', icon: navIcon(Box), roles: ['normal','responsable','admin'], ...LECTURE_VENTES },
+      // Sous « Plus ».
+      { to: '/ventes/bons-commande', label: 'Bons de commande', k: 'nav.bons_commande', icon: navIcon(Truck), roles: ['normal','responsable','admin'], plus: true, ...LECTURE_VENTES },
+      { to: '/ventes/avoirs', label: 'Avoirs', k: 'nav.avoirs', icon: navIcon(Undo2), roles: ['normal','responsable','admin'], plus: true, navGroup: 'facturation', ...LECTURE_VENTES },
+      // WIR265 — même écran que les encaissements ; garde serveur `IsResponsableOrAdmin`.
+      { to: '/ventes/paiements/import-releve', label: 'Import relevé bancaire', k: 'nav.import_releve', icon: navIcon(Landmark), roles: ['responsable','admin'], plus: true, navGroup: 'facturation', ...LECTURE_VENTES },
+      { to: '/ventes/listes-prix', label: 'Listes de prix', k: 'nav.listes_prix', icon: navIcon(Tags), roles: ['normal','responsable','admin'], plus: true, ...LECTURE_VENTES },
+      { to: '/ventes/dossiers-reglementaires', label: 'Dossiers réglementaires', k: 'nav.dossiers_reglementaires', icon: navIcon(FileCheck), roles: ['normal','responsable','admin'], plus: true },
+      // PACT46 — déclaration ouverte à tout rôle, clôture gardée serveur.
+      { to: '/ventes/remises-encaissement', label: 'Remises d\'encaissement', k: 'nav.remises_encaissement', icon: navIcon(Upload), roles: ['normal','responsable','admin'], plus: true, navGroup: 'facturation' },
     ],
   },
-  // ODY16 — `/ventes/cockpit` n'a pas de générique `/ventes` dans
-  // `routes.meta.js` (BASE_PAGE_TITLES) pour le masquer : ce `titles` est
-  // effectivement lu par `titleFor()` (contrairement à un sous-chemin de
-  // `/crm`, déjà shadowé par l'entrée générique `/crm`).
+  // Aucun générique `/ventes` dans `routes.meta.js` pour masquer ce titre.
   titles: [
-    ['/ventes/cockpit', 'Cockpit Ventes'],
+    ['/ventes/a-faire', 'À faire'],
   ],
   routes: [
-    // ODY16 — cockpit Ventes (porte d'entrée de l'app).
-    { path: '/ventes/cockpit', component: VentesCockpit, roles: ROLES_VENTES, ...LECTURE_VENTES },
+    { path: '/ventes/a-faire', component: AFairePage, roles: ROLES_VENTES, ...LECTURE_VENTES },
+    // Anciennes adresses (favoris, liens de l'assistant) : elles mènent à « À faire ».
+    { path: '/ventes/cockpit', component: VersAFaire, roles: ROLES_VENTES, ...LECTURE_VENTES }, // contextuelle: ancienne adresse, mène à « À faire »
+    { path: '/ventes/devis/action-requise', component: VersAFaire, roles: ROLES_VENTES, ...LECTURE_VENTES }, // contextuelle: ancienne adresse, mène à « À faire »
     { path: '/ventes/devis', component: DevisList, roles: ROLES_VENTES, ...LECTURE_VENTES },
-    // QX29 — « Relances du jour » : tableau d'action des devis (miroir ZSAV6).
-    { path: '/ventes/devis/action-requise', component: DevisActionBoardPage, roles: ROLES_VENTES, ...LECTURE_VENTES },
     { path: '/ventes/devis/nouveau', component: DevisGenerator, ...CREATION_DEVIS },
     // Fondateur 18/08 — entrée standalone du layouteur 3D (choisit un devis
     // brouillon puis ouvre `/ventes/devis/:id/design`).

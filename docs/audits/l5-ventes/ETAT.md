@@ -46,6 +46,21 @@ Prises seules, par la recommandation (à redire à Reda, réversibles) : motif d
 acceptation saisie par l'équipe dite comme telle, photo facultative ; CPQ et Marketing non restaurés ; domaine de
 contact `.ma` ; échéancier 30/60/10 gardé et mesuré.
 
+### Lot 9 (factures, encaissements) et relances au téléphone : branche `l5-ventes/lot9-factures` (02/01/2027)
+- Les six points de la critique (`lot6-9/CRITIQUE.md`) sont corrigés. Filtres d'adresse de la liste des factures :
+  `?vue=en_retard&etat=a_relancer` (exactement les factures en retard que compte « À faire »), `?facture=<id>` (ouvre
+  la fiche), `?vue=en_retard` (onglet entier, factures contestées ou exclues comprises).
+- Les 27 tests serveur en échec sur la machine de la session (1 855 joués, sans MinIO ni stockage de fichiers) : LES MÊMES
+  27 échouent sur le code d'avant le lot (c9dea308c), liste comparée test par test. Le lot n'en est pas la cause.
+  Rejoués après la fusion de `main` (1 856 tests) : les mêmes 27, plus 3 erreurs de PostgreSQL
+  (« out of shared memory », quatre processus en parallèle) ; ces trois classes, rejouées seules, passent (7 tests).
+- Relances à 390 px : les colonnes portaient leur `data-label`, mais le tableau partagé (`pages/reporting/Table.jsx`) a la
+  classe `report-table` et le pliage en cartes du téléphone ne visait que `.data-table`. La classe `cartes-telephone`
+  le demande maintenant ; le bureau garde son habillage. Âge, nombre de relances et mode restent masqués au téléphone
+  (`m-hide`, choix déjà écrit dans la page, sans effet jusque-là).
+- Adresse e-mail du client sur les factures (quatre endroits), correctif et test prêts à poser après le merge du lot 7, et état
+  des specs de parcours : `lot9/ETAT.md`.
+
 ### Ce qui attend
 - Lot 1 : CI, critique du diff serveur, puis merge par la file. Pas de deploy (geste de Reda).
 - Non fait du lot 1 : le filtre `?client=` de la liste des devis demande un paramètre côté serveur

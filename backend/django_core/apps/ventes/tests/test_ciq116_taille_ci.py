@@ -472,8 +472,8 @@ class ApercuVerdictCreationAcal1226Tests(unittest.TestCase):
         societe = object()
         requete = SimpleNamespace(data=corps, user=SimpleNamespace(company=societe))
         with mock.patch('apps.ventes.domain.etude_ci.etudier_ci', etudier), \
-                mock.patch.object(V, '_devis_de_la_societe', return_value=devis), \
-                mock.patch.object(V, '_lead_de_la_societe', return_value=None):
+                mock.patch('apps.ventes.selectors_assistant.devis_ouvert_par', return_value=devis), \
+                mock.patch('apps.crm.selectors.lead_ouvert_par', return_value=None):
             with self.assertRaises(_Arret):
                 V.etude_ci_preview.cls().post(requete)
         self.assertIs(vus['company'], societe)

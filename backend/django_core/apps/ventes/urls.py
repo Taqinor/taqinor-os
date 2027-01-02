@@ -65,6 +65,7 @@ from .public.lecture_views import proposal_engagement, proposal_vu  # XSAL16, SP
 from .public.paiement_views import proposal_virement_declare  # QX33be, SPL252
 from .public.visite_views import proposal_demande_visite  # CADV131
 from .dashboard_view import dashboard_quote_to_cash
+from .views.a_faire import ventes_a_faire
 from .insights_view import cash_flow_forecast, analyse_facturation_view  # ZFAC10
 from .journal_view import journal_ventes, export_comptable, export_status
 from .numbering_view import numerotation_audit, numerotation_preview
@@ -303,6 +304,8 @@ urlpatterns = [
          name='paiements-import-releve-dry-run'),
     path('paiements/import-releve/commit/', releve_commit,
          name='paiements-import-releve-commit'),
+    # Ventes L5 — la page « À faire » : ses trois groupes en un seul appel.
+    path('a-faire/', ventes_a_faire, name='ventes-a-faire'),
     # FG45 — tableau de bord Quote-to-Cash (agrégation lecture seule).
     path('dashboard/', dashboard_quote_to_cash, name='ventes-dashboard'),
     # FG47 — prévision cash-flow / encaissements à venir (lecture seule).

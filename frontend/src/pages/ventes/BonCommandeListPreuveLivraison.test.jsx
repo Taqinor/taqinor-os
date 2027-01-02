@@ -57,7 +57,7 @@ function renderPage() {
     reducer: { ventes: ventesReducer },
     preloadedState: {
       ventes: {
-        devis: [], bonsCommande: [BC], factures: [], facturesKpis: null,
+        devis: [], bonsCommande: [BC], factures: [],
         loading: false, error: null, pdfLoading: false,
       },
     },

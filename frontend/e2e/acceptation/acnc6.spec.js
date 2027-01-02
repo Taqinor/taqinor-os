@@ -189,7 +189,7 @@ etape('PF9.2-ACNC71-ecran', ['ACNC71'], async ({ page, suivi, testInfo }) => {
   const boite = (f) => p.getByRole('dialog').filter({ hasText: `Notes de débit — ${f.reference}` })
   const ouvrir = async (f) => {
     const ligne = await ligneFacture(p, f.reference, f.id)
-    const bouton = ligne.getByRole('button', { name: /Actions/ })
+    const bouton = ligne.getByTitle("Plus d'actions")
     // Patron aerr6.spec.js (AERR133) : si la page reste inerte au pointeur après une boîte refermée (défaut antérieur
     // de FactureRow.jsx, hors des Files d'ACNC71), la ligne est ouverte au clavier.
     if (await p.evaluate(() => getComputedStyle(document.body).pointerEvents) === 'none') {

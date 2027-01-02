@@ -57,7 +57,7 @@ test('VX68: les actions de ligne sont atteignables sans survol sur tablette', as
   await expect(page.locator('.header-title')).toBeVisible()
   await page.waitForLoadState('networkidle').catch(() => {})
 
-  const kebab = page.getByRole('button', { name: "Plus d'actions sur la ligne" }).first()
+  const kebab = page.getByRole('button', { name: /^(Plus d'actions sur la ligne|Autres actions pour)/ }).first()
   // S'il y a au moins une facture, son menu d'actions est atteignable au doigt.
   if (await kebab.count()) {
     await expect(kebab).toBeVisible()

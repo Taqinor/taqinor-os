@@ -714,6 +714,7 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
         expect(badge(container), `${document_} retouché`).toEqual(retouche)
       }, { timeout: 8000, interval: 400 })
       unmount()
+      window.localStorage.clear() // V-E-12 : sinon la quantité retouchée revient à l'ouverture suivante
     }
   }, 60000)
 
@@ -871,4 +872,79 @@ describe('reunirOptions — le tableau des tailles réunit les deux aperçus imp
       taille_du_devis: ['sans', 'avec'], economie_sans_mad: 9000,
       batterie_disponible: true, economie_avec_mad: 12599, batterie_kwh: 10 }])
   })
+})
+
+// Revue d'écran de l'éditeur (02/01/2027) — « Auto-remplir » sur un devis neuf né d'un lead à factures.
+describe('Auto-remplir depuis un lead : panne du moteur, second clic, première frappe', () => {
+  const LEAD = { id: RANGEE.lead, nom: 'Revue', prenom: 'Lead', ville: 'Casablanca', type_installation: 'residentiel', facture_hiver: '1200.00' }
+  const taille = (panneaux, panel_watt = 710) => ({ panneaux, panel_watt, kwc: panneaux * panel_watt / 1000 })
+  const conseil = (sans, avec) => ({ ...APERCU, blocs: { ...APERCU.blocs, dimensionnement: {
+    ...APERCU.blocs.dimensionnement, recommandation: taille(sans), recommandation_avec: taille(avec) } } })
+  const ligne = (produit, quantite, variante) => ({ produit: produit.id, designation: produit.nom, quantite,
+    prix_unitaire: produit.prix_vente, taux_tva: produit.tva, variante })
+  const composer = ({ dimensionnement_avec: avec }) => Promise.resolve({ data: { panel_watt: 710, avertissements: [], lignes: [
+    ligne(PANNEAU, 6, 'sans'), ligne(ONDULEUR, 1, 'sans'),
+    ligne(PANNEAU, avec?.nb_panneaux ?? 6, 'avec'), ligne(HYBRIDE, 1, 'avec'), ligne(BATTERIE, 1, 'avec')] } })
+  const ouvrir = () => {
+    ventesApi.composerDevis.mockReset()
+    ventesApi.composerDevis.mockImplementation(composer)
+    return renderGeneratorPage(DevisGenerator, { crmApi, stockApi, leads: [LEAD], store: makeDevisStore('normal', 'Commercial'),
+      produits: [PANNEAU, ONDULEUR, HYBRIDE, BATTERIE], route: `/ventes/devis/nouveau?lead=${LEAD.id}` })
+  }
+  const par = (container, id) => container.querySelector(`[data-testid="${id}"]`)
+  const pret = (container) => waitFor(() => expect(container.querySelector('#gen-hiver')?.value).toBe('1200.00'), { timeout: 5000 })
+  const cliquer = (container) => act(async () => { fireEvent.click(par(container, 'btn-auto-remplir')) })
+  const pause = (ms) => act(async () => { await new Promise((r) => { setTimeout(r, ms) }) })
+
+  it('D2 — l’aperçu des lignes conseille un panneau de moins : le second clic compose la MÊME taille, même total', async () => {
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockImplementation((corps) => Promise.resolve({ data: corps?.imposes?.nb_panneaux ? conseil(6, 7) : conseil(6, 8) }))
+    const { container } = ouvrir()
+    await pret(container)
+    await waitFor(() => expect(par(container, 'dimensionnement-deux-valeurs')?.textContent).toContain('8 panneaux'), { timeout: 5000 })
+    await cliquer(container)
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.some(([c]) => c?.imposes?.nb_panneaux)).toBe(true), { timeout: 5000 })
+    await pause(900)
+    const total = par(container, 'gen-barre-total').textContent
+    expect(par(container, 'dimensionnement-deux-valeurs').textContent).toContain('8 panneaux')
+    await cliquer(container)
+    await pause(900)
+    expect(ventesApi.composerDevis.mock.calls.map(([c]) => c.dimensionnement_avec?.nb_panneaux)).toEqual([8, 8])
+    expect(par(container, 'gen-barre-total').textContent).toBe(total)
+  }, 30000)
+
+  it('D1 — appel abandonné (délai) alors qu’une version rangée existe : l’échec est dit, le clic suivant relance, la réponse compose', async () => {
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockImplementation(() => new Promise((_, non) => { setTimeout(() => non({ code: 'ECONNABORTED' }), 300) }))
+    const { container } = ouvrir()
+    await pret(container)
+    await cliquer(container)
+    await waitFor(() => expect(par(container, 'autofill-erreur')?.textContent).toMatch(/rien n’a été rempli.*Réessayer/), { timeout: 5000 })
+    expect(ventesApi.composerDevis).not.toHaveBeenCalled()
+    const appels = ventesApi.apercuConception.mock.calls.length
+    ventesApi.apercuConception.mockResolvedValue({ data: conseil(6, 8) })
+    await cliquer(container)
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.length).toBeGreaterThan(appels), { timeout: 5000 })
+    await waitFor(() => expect(ventesApi.composerDevis).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    expect(par(container, 'autofill-erreur')?.textContent ?? '').not.toMatch(/rien n’a été rempli/)
+  }, 30000)
+
+  // Le navigateur rend un état posé en capture AVANT que le champ reçoive sa frappe (jsdom non) : `flushSync`, entre les
+  // deux, rejoue cet ordre. Avant : « 2600 » tapé sur 1700 donnait 1700600.
+  it('première frappe dans un champ pré-rempli : rien n’est réécrit sous le curseur', async () => {
+    const { flushSync } = await import('react-dom')
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockResolvedValue({ data: conseil(6, 8) })
+    const { container } = ouvrir()
+    await pret(container)
+    const hiver = container.querySelector('#gen-hiver')
+    const entreDeux = () => flushSync(() => {})
+    document.body.addEventListener('input', entreDeux, { capture: true })
+    await act(async () => { hiver.focus() })
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(hiver, '2')
+    hiver.dispatchEvent(new Event('input', { bubbles: true }))
+    document.body.removeEventListener('input', entreDeux, { capture: true })
+    await pause(50)
+    expect(hiver.value).toBe('2')
+  }, 20000)
 })

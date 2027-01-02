@@ -40,7 +40,8 @@ async function brouillon(r, m) {
 }
 const editer = async (p, fr, id) => {
   const ligne = await ligneFacture(p, fr.reference, id)
-  await ligne.getByRole('button', { name: 'Éditer' }).click()
+  await ligne.getByTitle("Plus d'actions").click()
+  await p.getByRole('menuitem', { name: 'Éditer' }).click()
   const dlg = p.getByRole('dialog').filter({ hasText: `Éditer — ${fr.reference}` })
   await expect(dlg).toBeVisible({ timeout: 30_000 })
   return dlg

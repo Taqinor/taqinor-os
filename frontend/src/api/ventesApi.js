@@ -324,7 +324,7 @@ const ventesApi = {
     { timeout: 120000, suppressErrorToast: true }),
   // WR1 — FG44 : refus explicite (motif/date/chatter), fait avancer le funnel
   // (devis_refused) — chemin canonique, à la place d'un PATCH statut direct.
-  refuserDevis: (id, payload = {}) => api.post(`/ventes/devis/${id}/refuser/`, payload),
+  refuserDevis: (id, payload = {}, config = undefined) => api.post(`/ventes/devis/${id}/refuser/`, payload, config),
   // ── WIR104 — Cluster réglementaire / mise en service (FG245, FG268-287) ──
   // Décision consignée en tête de `apps/ventes/models_regulatory.py` : ces
   // données RESTENT dans `ventes` (dossier réglementaire de l'affaire), face à
@@ -416,7 +416,7 @@ const ventesApi = {
   acquitterDeriveDevis: (id) => api.post(`/ventes/devis/${id}/acquitter-derive/`, {}),
   getHistoriqueConfigurationDevis: (id, params) =>
     api.get(`/ventes/devis/${id}/historique-configuration/`, params ? { params } : undefined),
-  noterDevis: (id, body) => api.post(`/ventes/devis/${id}/noter/`, { body }),
+  noterDevis: (id, body, config = undefined) => api.post(`/ventes/devis/${id}/noter/`, { body }, config),
   // TAILLES (fondateur 26/08/2026) — écran vendeur des trois tailles
   // Éco/Recommandé/Max (DevisOffresTailles.jsx). Contrat :
   // apps/ventes/contract_samples/offres_tailles.json. `patchOffreTailleConfig`
@@ -440,11 +440,11 @@ const ventesApi = {
   // (réponse 202 initiale de journalVentes / export-comptable) : poller
   // jusqu'à {status:'ready', download_url, filename} ou {status:'error'}.
   exportStatus: (jobId) => api.get(`/ventes/export/status/${jobId}/`),
-  // QX29 — « Relances du jour » : devis nécessitant une action (envoyés sans
-  // réponse par palier de cadence, acceptés non facturés — réutilise le
-  // sélecteur ZFAC12, refusés sans motif, expirant bientôt). Miroir de
-  // savApi.getSavFileAction() (ZSAV6) — buckets { count, ids }.
-  getDevisActionBoard: () => api.get('/ventes/devis/action-requise/'),
+  // Ventes L5 — la page « À faire », ses trois groupes en un appel (contrat : ventes_a_faire.json).
+  // `groupe` : « Voir la liste » de ce groupe, toutes ses lignes.
+  getAFaire: (groupe) => api.get('/ventes/a-faire/', {
+    params: groupe ? { groupe } : undefined, suppressErrorToast: true,
+  }),
 
   // Lignes de devis
   createLigneDevis: (data) => api.post('/ventes/devis-lignes/', data),
@@ -499,7 +499,7 @@ const ventesApi = {
   telechargerPdfFacture: (id) => api.get(`/ventes/factures/${id}/telecharger-pdf/`, { responseType: 'blob' }),
   envoyerEmailFacture: (id, email) => api.post(`/ventes/factures/${id}/envoyer-email/`, email ? { to_email: email } : {}),  // AMSG34 — la clé que le serveur lit
   // Envoyer par WhatsApp : lien wa.me prêt à envoyer (modele 'facture'/'relance').
-  whatsappFacture: (id, payload = {}) => api.post(`/ventes/factures/${id}/whatsapp/`, payload),
+  whatsappFacture: (id, payload = {}, config = undefined) => api.post(`/ventes/factures/${id}/whatsapp/`, payload, config),
   // N38 — export structuré UBL 2.1 (aperçu BROUILLON, jamais transmis) en XML.
   telechargerUbl: (id) => api.get(`/ventes/factures/${id}/ubl/`, { responseType: 'blob' }),
   // N31 — audit admin de la numérotation séquentielle (trous/doublons).
@@ -617,7 +617,7 @@ const ventesApi = {
   // Aperçu de la fenêtre « Relancer » : niveau suivant + objet/message exacts.
   // Contrat : apps/ventes/contract_samples/facture_relance_apercu.json.
   getRelanceApercu: (factureId) => api.get(`/ventes/factures/${factureId}/relance-apercu/`),
-  relancerFacture: (id, data) => api.post(`/ventes/factures/${id}/relancer/`, data),
+  relancerFacture: (id, data, config = undefined) => api.post(`/ventes/factures/${id}/relancer/`, data, config),
   exclureRelance: (id, exclu) => api.post(`/ventes/factures/${id}/exclure-relance/`, { exclu }),
   getRelancesFacture: (id) => api.get(`/ventes/factures/${id}/relances/`),
   // N87 — état du compte d'envoi des emails de facture.

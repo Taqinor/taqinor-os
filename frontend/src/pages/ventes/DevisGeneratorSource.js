@@ -38,6 +38,7 @@ export const FILES = [
   'pages/ventes/generator/ApercuSimulation.jsx',
   'pages/ventes/generator/BandeauxEdition.jsx',
   'pages/ventes/generator/hooks/useBrouillonEcran.js',
+  'pages/ventes/generator/hooks/useRepriseBrouillon.js',
   'pages/ventes/generator/CarteParametresTechniques.jsx',
 ]
 

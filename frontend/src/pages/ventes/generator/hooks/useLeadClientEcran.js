@@ -24,6 +24,7 @@ export function useLeadClientEcran(ctx) {
     appliquerEntreesPompage,
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
     pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur,
+    repriseAuto = false, // V-E-12 — une saisie va être remise en place : pas de pré-remplissage par-dessus
   } = ctx
   // `?calepinage=` : arrivée depuis l'atelier d'un lead agricole, dont le dimensionnement rangé prime sur la fiche.
   const [parametresUrl] = useSearchParams()
@@ -166,7 +167,7 @@ export function useLeadClientEcran(ctx) {
 
   // Client pré-sélectionné par ?client=<id> : même pré-remplissage, une seule
   // fois au montage (jamais rejoué ensuite).
-  const sitePrefillDone = useRef(false)
+  const sitePrefillDone = useRef(repriseAuto)
   useEffect(() => {
     if (sitePrefillDone.current || !clientId || leadId) return
     sitePrefillDone.current = true

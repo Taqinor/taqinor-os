@@ -11,7 +11,7 @@
 // DevisGeneratorTarif.test.jsx (rendu réel, mocks des couches api) mais n'a
 // PAS été exécuté ici — seule la vérification de syntaxe (esbuild) l'a été.
 
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { screen, fireEvent, waitFor, renderHook, act } from '@testing-library/react'
 
 
@@ -62,6 +62,9 @@ import { PRODUITS_COMPOSITION as PRODUITS, bancCreation } from './devisGenerator
 
 const { renderGenerator } = bancCreation({ DevisGenerator, crmApi, stockApi, produits: PRODUITS })
 
+
+// V-E-12 — la saisie d'un test ne doit pas revenir dans le suivant.
+beforeEach(() => { window.localStorage.clear() })
 
 describe('PVMRQ — marque de panneau épinglée introuvable au stock', () => {
   // CIQ127 — l'écran ne charge plus le réglage « Gammes & marques » : plus

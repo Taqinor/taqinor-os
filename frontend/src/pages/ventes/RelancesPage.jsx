@@ -546,12 +546,15 @@ export default function RelancesPage() {
   const relancesColumns = [
     {
       key: 'sel',
+      label: 'Sélectionner',
       header: <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Tout sélectionner" />,
       headerClassName: 'w-8',
       cell: (r) => (
-        <Checkbox checked={!!selected[r.id]}
-                  onCheckedChange={() => toggleSel(r.id)}
-                  aria-label={`Sélectionner ${r.reference}`} />
+        <label className="inline-flex items-center justify-end max-md:min-h-11 max-md:min-w-11">
+          <Checkbox checked={!!selected[r.id]}
+                    onCheckedChange={() => toggleSel(r.id)}
+                    aria-label={`Sélectionner ${r.reference}`} />
+        </label>
       ),
     },
     { key: 'reference', header: 'Facture', cell: (r) => <strong>{r.reference}</strong> },
@@ -658,7 +661,6 @@ export default function RelancesPage() {
     },
     {
       key: 'actions',
-      header: '',
       align: 'right',
       cell: (r) => (
         /* VX20 — « soupe d'actions » réduite : Relancer (action principale) +
@@ -685,7 +687,7 @@ export default function RelancesPage() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" aria-label={`Plus d'actions — ${r.reference}`}>
+              <Button size="sm" variant="ghost" className="max-md:min-w-11" aria-label={`Plus d'actions — ${r.reference}`}>
                 <MoreHorizontal className="size-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
@@ -878,6 +880,7 @@ export default function RelancesPage() {
               `data-label` (repli en cartes sous 768 px), en-tête de tri
               conservé, et un export CSV de la file de recouvrement. */}
           <Table
+            className="cartes-telephone"
             aria-label="Factures à relancer"
             caption="Factures impayées à relancer"
             rows={displayed}

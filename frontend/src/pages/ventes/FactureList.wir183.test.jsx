@@ -11,11 +11,6 @@ import CONTRAT_AVOIR from '../../../../backend/django_core/apps/facturation/cont
    point d'entrée existe, qu'il envoie le VRAI corps attendu par le serveur,
    et qu'un refus serveur est affiché tel quel. */
 
-vi.mock('../../features/ventes/store/ventesSlice', async (importOriginal) => {
-  const actual = await importOriginal()
-  return { ...actual, fetchFactures: () => ({ type: 'ventes/fetchFactures/noop' }) }
-})
-
 // ASEC64 — gestes d'argent sur le droit `encaisser` (bascule par test).
 const droits = vi.hoisted(() => ({ encaisser: true }))
 vi.mock('../../hooks/useHasPermission', async (importOriginal) => ({
@@ -36,8 +31,7 @@ const api = vi.hoisted(() => ({
   facturerPenalitesFacture: vi.fn(() => Promise.resolve({ data: { reference: 'FAC-PEN-1' } })),
   consoliderFactures: vi.fn(() => Promise.resolve({ data: { reference: 'FAC-CONSO-1' } })),
   encaissementGroupeFactures: vi.fn(() => Promise.resolve({ data: [{ id: 1 }, { id: 2 }] })),
-  // AERR3 — tuiles d'argent relues après un geste d'argent.
-  getFacturesKpis: vi.fn(() => Promise.resolve({ data: { encaisse_mois: '0' } })),
+  getFactures: vi.fn(() => Promise.resolve({ data: { count: 0, next: null, results: [] } })),
   emettreFacture: vi.fn(() => Promise.resolve({ data: {} })),
   supprimerFacture: vi.fn(() => Promise.resolve({ data: {} })),
   annulerFacture: vi.fn(() => Promise.resolve({ data: {} })),
@@ -85,7 +79,6 @@ vi.mock('../../api/uxviewsApi', async () =>
 
 import FactureList from './FactureList'
 import { renderFactureList } from './factureList.testHelpers.jsx'
-import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { toast } from '../../ui/Toaster'
 
 const renderList = (opts) => renderFactureList(FactureList, opts)
@@ -102,23 +95,32 @@ const enRetard = {
 
 const ouvrirMenu = async (user, reference) => {
   const row = screen.getByText(reference).closest('tr')
-  await user.click(within(row).getByRole('button', { name: /Actions/ }))
+  await user.click(within(row).getByRole('button', { name: /Autres actions/ }))
 }
 
-// Store ventes RÉEL (kpis relus par `fetchFacturesKpis`) + une facture émise de 12 000 MAD.
-async function monterAvecKpis(factures = [{ ...emise, total_ttc: 12000, montant_du: 12000 }]) {
+const ouvrirConsolider = async (user) => {
+  await user.click(await screen.findByRole('button', { name: 'Exporter' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Consolider des devis' }))
+}
+
+// Store ventes RÉEL : la liste vient de `getFactures`, relue après chaque geste d'argent
+// (AERR3). `avant` puis `apres` sont les lectures successives du serveur.
+const page = (factures) => ({ data: { count: factures.length, next: null, results: factures } })
+async function monterRelue(avant, apres) {
   const { configureStore } = await import('@reduxjs/toolkit')
   const { Provider } = await import('react-redux')
   const { MemoryRouter } = await import('react-router-dom')
   const { render } = await import('@testing-library/react')
   const ventes = (await import('../../features/ventes/store/ventesSlice')).default
-  const store = configureStore({
-    reducer: { ventes, auth: (s = { role: 'admin' }) => s },
-    preloadedState: { ventes: { ...ventes(undefined, { type: 'init' }), factures } },
-  })
-  const page = <ThemeProvider><FactureList /></ThemeProvider>
-  return render(<Provider store={store}><MemoryRouter initialEntries={['/ventes/factures']}>{page}</MemoryRouter></Provider>)
+  api.getFactures.mockResolvedValueOnce(page([avant]))
+  if (apres instanceof Error) api.getFactures.mockRejectedValue(apres)
+  else api.getFactures.mockResolvedValue(page(apres))
+  const store = configureStore({ reducer: { ventes, auth: (s = { role: 'admin' }) => s } })
+  const ecran = <ThemeProvider><FactureList /></ThemeProvider>
+  render(<Provider store={store}><MemoryRouter initialEntries={['/ventes/factures']}>{ecran}</MemoryRouter></Provider>)
+  await screen.findByText(avant.reference)
 }
+const total = () => screen.getByTestId('factures-total')
 
 let confirmSpy
 beforeEach(() => {
@@ -286,7 +288,7 @@ describe('WIR183 — XFAC11 : consolider des devis', () => {
   it('envoie les ids de DEVIS sélectionnés (jamais des ids de facture)', async () => {
     const user = userEvent.setup()
     renderList({ factures: [emise] })
-    await user.click(await screen.findByRole('button', { name: 'Consolider des devis' }))
+    await ouvrirConsolider(user)
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('checkbox', { name: 'Sélectionner le devis DEV-1' }))
     await user.click(within(dialog).getByRole('checkbox', { name: 'Sélectionner le devis DEV-2' }))
@@ -300,7 +302,7 @@ describe('WIR183 — XFAC11 : consolider des devis', () => {
     })
     const user = userEvent.setup()
     renderList({ factures: [emise] })
-    await user.click(await screen.findByRole('button', { name: 'Consolider des devis' }))
+    await ouvrirConsolider(user)
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('checkbox', { name: 'Sélectionner le devis DEV-1' }))
     await user.click(within(dialog).getByRole('checkbox', { name: 'Sélectionner le devis DEV-2' }))
@@ -310,9 +312,9 @@ describe('WIR183 — XFAC11 : consolider des devis', () => {
   })
 })
 
-// AERR161 — note de débit créée et échéance changée : les tuiles d'argent sont relues.
-describe('AERR161 — tuiles d’argent relues après note de débit / échéance', () => {
-  const tuileDu = () => screen.getByText('Total dû').parentElement.parentElement
+// AERR161 — note de débit créée et échéance changée : la liste et son total sont relus.
+describe('AERR161 — total relu après note de débit / échéance', () => {
+  const douze = { ...emise, total_ttc: 12000, montant_du: 12000 }
   const creerNote = async (user) => {
     await ouvrirMenu(user, 'FAC-2026-07-0001')
     await user.click(await screen.findByRole('menuitem', { name: /Note de débit/ }))
@@ -322,40 +324,28 @@ describe('AERR161 — tuiles d’argent relues après note de débit / échéanc
     await user.click(within(dialog).getByRole('button', { name: /Créer la note de débit/ }))
   }
 
-  it('AERR161 — note de débit créée : tuiles relues', async () => {
-    // Mutant : remettre `dispatch(fetchFactures())` ⇒ `getFacturesKpis` non rappelé.
-    api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12200' } })
-    await monterAvecKpis()
-    await waitFor(() => expect(tuileDu()).toHaveTextContent(/12\s?000/))
+  it('note de débit créée : le total suit le serveur', async () => {
+    await monterRelue(douze, [{ ...douze, montant_du: 12200 }])
+    expect(total()).toHaveTextContent(/12\s?000/)
     await creerNote(userEvent.setup())
-    await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(tuileDu()).toHaveTextContent(/12\s?200/))
+    await waitFor(() => expect(total()).toHaveTextContent(/12\s?200/))
   })
 
-  it('AERR161 — relecture des tuiles rejetée : Indicateurs pas à jour', async () => {
-    api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
-      .mockRejectedValueOnce(new Error('réseau'))
-    await monterAvecKpis()
-    await waitFor(() => expect(tuileDu()).toHaveTextContent(/12\s?000/))
+  it('relecture rejetée : la liste se dit pas à jour et garde ses chiffres', async () => {
+    await monterRelue(douze, new Error('réseau'))
     await creerNote(userEvent.setup())
-    expect(await screen.findByText(/Indicateurs pas à jour/)).toBeInTheDocument()
-    expect(tuileDu()).toHaveTextContent(/12\s?000/)
+    expect(await screen.findByTestId('factures-pas-a-jour', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(total()).toHaveTextContent(/12\s?000/)
   })
 
-  it('AERR161 — échéance changée : tuiles relues', async () => {
-    api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
-    await monterAvecKpis()
+  it('échéance changée depuis la fiche : la liste est relue', async () => {
+    await monterRelue(douze, [douze])
     const user = userEvent.setup()
-    await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(1))
+    await user.click(screen.getByRole('button', { name: 'ACME' }))
     await user.click(await screen.findByRole('button', { name: /Modifier l’échéance de la facture FAC-2026-07-0001/ }))
-    await user.click(screen.getByRole('button', { name: 'OK' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(api.patchFacture).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.getFactures).toHaveBeenCalledTimes(2))
   })
 })
 
@@ -397,45 +387,44 @@ describe('WIR183 — ZFAC6 : encaissement groupé', () => {
       })))
   })
 
-  it('après l’encaissement groupé, la tuile Encaissé ce mois relit le serveur', async () => {
-    // AERR3 (C-AERR-003) — mutant : retirer fetchFacturesKpis() du point de relecture ⇒ échec.
-    api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), encaisse_mois: '0' } })
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), encaisse_mois: '12000' } })
-    await monterAvecKpis()
-    const tuile = () => screen.getByText('Encaissé ce mois').parentElement.parentElement
-    await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(1))
+  it('une retenue de garantie ne se solde pas au passage : part et total proposés la laissent de côté', async () => {
+    const user = userEvent.setup()
+    const retenue = { ...deux[0], montant_du: '12000.00', montant_exigible: '10800.00', decompte: { retenue_garantie: '1200.00' } }
+    renderList({ factures: [retenue, { ...deux[1], montant_du: '500.00', montant_exigible: '500.00' }] })
+    await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    await user.click(within(await screen.findByRole('region', { name: 'Actions factures en masse' }))
+      .getByRole('button', { name: 'Encaissement groupé' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Encaisser' }))
+    await waitFor(() => expect(api.encaissementGroupeFactures).toHaveBeenCalledWith(
+      expect.objectContaining({ montant: '11300', repartition: { 1: '10800.00', 3: '500.00' } })))
+  })
+
+  it('après l’encaissement groupé, le total relit le serveur', async () => {
+    // AERR3 (C-AERR-003) — mutant : retirer fetchFactures() du point de relecture ⇒ échec.
+    await monterRelue({ ...emise, montant_du: 12000 }, [{ ...emise, montant_du: 3000 }])
     const user = userEvent.setup()
     await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
     const barre = await screen.findByRole('region', { name: 'Actions factures en masse' })
     await user.click(within(barre).getByRole('button', { name: 'Encaissement groupé' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Encaisser' }))
-    await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(tuile()).toHaveTextContent(/12\s?000/))
+    await waitFor(() => expect(total()).toHaveTextContent(/3\s?000/))
   })
 
-  // T4-V2-023 — après « Émettre », la carte « Total dû » restait à l'ancien chiffre
-  // (acompte émis absent) pendant que « Reste à encaisser (onglet) » le comptait.
-  it('après « Émettre », la tuile Total dû relit le serveur', async () => {
+  // T4-V2-023 — un brouillon ne réclame rien ; émis, il entre dans le reste à payer.
+  it('après « Émettre », le total relit le serveur', async () => {
     const brouillon = { ...emise, id: 7, reference: 'BROUILLON-7', statut: 'brouillon', total_ttc: 21960, montant_du: 21960 }
-    api.emettreFacture.mockResolvedValueOnce({ data: { ...brouillon, reference: 'FAC-7', statut: 'emise' } })
-    api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '0' } })
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '21960' } })
-    await monterAvecKpis([brouillon])
-    const tuile = () => screen.getByText('Total dû').parentElement.parentElement
-    await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(1))
-    const user = userEvent.setup()
+    const emiseSept = { ...brouillon, reference: 'FAC-7', statut: 'emise' }
+    api.emettreFacture.mockResolvedValueOnce({ data: emiseSept })
+    await monterRelue(brouillon, [emiseSept])
+    expect(total()).toHaveTextContent(/reste à payer 0 MAD/)
     const row = screen.getByText('BROUILLON-7').closest('tr')
-    await user.click(within(row).getAllByRole('button', { name: /Émettre/ })[0])
+    await userEvent.setup().click(within(row).getByRole('button', { name: /Émettre/ }))
     await waitFor(() => expect(api.emettreFacture).toHaveBeenCalledWith(7, { suppressErrorToast: true }))
-    await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(tuile()).toHaveTextContent(/21\s?960/))
+    await waitFor(() => expect(total()).toHaveTextContent(/21\s?960/))
   })
 
-  // Lot 7 L5 — suppression ou annulation : l'en-tête gardait « Total dû » et
-  // « factures à encaisser » d'avant le geste, la liste seule était relue.
+  // Lot 7 L5 — suppression ou annulation : l'en-tête suit la liste relue.
   it.each([
     ['suppression', { reference: 'BROUILLON-7', statut: 'brouillon' }, 'supprimerFacture', async (user) => {
       await user.click(await screen.findByTestId('supprimer-brouillon'))
@@ -445,18 +434,13 @@ describe('WIR183 — ZFAC6 : encaissement groupé', () => {
       await user.click(await screen.findByTestId('annuler-facture'))
       await user.click(await screen.findByRole('button', { name: 'Annuler la facture' }))
     }],
-  ])('après une %s depuis la ligne, la tuile Total dû relit le serveur', async (_nom, champs, route, geste) => {
-    api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '79954' } })
-      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '43854' } })
-    await monterAvecKpis([{ ...emise, id: 7, ...champs }])
-    const tuile = () => screen.getByText('Total dû').parentElement.parentElement
-    await waitFor(() => expect(tuile()).toHaveTextContent(/79\s?954/))
+  ])('après une %s depuis la ligne, le total relit le serveur', async (_nom, champs, route, geste) => {
+    await monterRelue({ ...emise, id: 7, ...champs }, [{ ...emise, id: 8, reference: 'FAC-8', montant_du: 43854 }])
     const user = userEvent.setup()
     await ouvrirMenu(user, champs.reference)
     await geste(user)
     await waitFor(() => expect(api[route]).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(tuile()).toHaveTextContent(/43\s?854/))
+    await waitFor(() => expect(total()).toHaveTextContent(/43\s?854/))
   })
 
   it('est désactivé si la sélection mélange plusieurs clients', async () => {
@@ -577,8 +561,8 @@ describe('WIR183 — gating de palier', () => {
    l'échéancier). Types et réponse simulée : contrat partagé `avoir.json`. */
 describe('ATOT36 — type d’avoir à l’émission', () => {
   const ouvrirAvoir = async (user) => {
-    const row = screen.getByText('FAC-2026-07-0001').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /^Avoir$/ }))
+    await ouvrirMenu(user, 'FAC-2026-07-0001')
+    await user.click(await screen.findByRole('menuitem', { name: 'Créer un avoir' }))
     return screen.findByTestId('avoir-type')
   }
   beforeEach(() => {

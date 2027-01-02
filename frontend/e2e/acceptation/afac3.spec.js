@@ -47,7 +47,7 @@ etape('P103.1', ['AFAC103'], async ({ page }) => {
   await facture(d1.id, `FAC-K-${m}`, '3000.00')
   await lireJson(await r.post(`${API}/ventes/factures/${F}/enregistrer-paiement/`, { ...T, data: { montant: '5000.00', date_paiement: jour(), mode: 'virement', reference: `VIR-${m}` } }), 'paiement F')
   await page.goto('/ventes/factures')
-  await page.getByPlaceholder('Référence, client').fill(m)
+  await page.getByPlaceholder('Référence ou client').fill(m)
   const ligne = page.locator(`#facture-row-${F}`).first()
   await expect(ligne).toBeVisible({ timeout: 60_000 })
   await ligne.getByTitle("Plus d'actions").click()

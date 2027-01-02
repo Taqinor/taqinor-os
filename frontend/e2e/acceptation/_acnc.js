@@ -159,7 +159,7 @@ export const LEGALE = /^FAC-/
 /** Ligne de la facture dans /ventes/factures. */
 export async function ligneFacture(p, ref, id) {
   await p.goto('/ventes/factures')
-  await p.getByPlaceholder('Référence, client').fill(ref, { timeout: 60_000 })
+  await p.getByPlaceholder('Référence ou client').fill(ref, { timeout: 60_000 })
   const ligne = p.locator(`#facture-row-${id}`).first()
   await expect(ligne, `ligne ${ref}`).toBeVisible({ timeout: 60_000 })
   return ligne

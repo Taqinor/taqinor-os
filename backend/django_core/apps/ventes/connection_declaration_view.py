@@ -19,7 +19,6 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from .gardes_lecture import LectureVentes
-from .models import Devis
 from .connection_declaration import (
     build_declaration_data, render_declaration_pdf)
 import logging
@@ -44,19 +43,9 @@ def declaration_raccordement(request, pk):
     lié. ``?regime=`` ajoute la liste des pièces du régime. ``?format=pdf`` rend
     le PDF, sinon JSON.
     """
-    user = request.user
-    qs = Devis.objects.select_related('client')
-    if getattr(user, 'company_id', None):
-        # ADEV41 — même portée équipe que ``DevisViewSet``/ADEV21 : un devis
-        # hors portée est introuvable (404), jamais servi.
-        from core.scoping import scope_queryset
-        qs = scope_queryset(qs.filter(company=user.company), user,
-                            ['created_by'])
-    elif not user.is_superuser:
-        qs = qs.none()
-    try:
-        devis = qs.prefetch_related('lignes').get(pk=pk)
-    except Devis.DoesNotExist:
+    from .selectors_assistant import devis_ouvert_par
+    devis = devis_ouvert_par(request.user, pk)
+    if devis is None:
         raise Http404("Devis introuvable.")
 
     # Lien chantier en LECTURE via le sélecteur cross-app (jamais d'import

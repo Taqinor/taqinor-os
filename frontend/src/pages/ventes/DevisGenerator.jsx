@@ -203,7 +203,9 @@ import {
 } from '../../features/ventes/quote/ecranDefauts.js'
 import { useLibelleFil } from '../../components/layout/libelleFil'
 import DialogueRenommage from './generator/DialogueRenommage'
-import BoutonCreerDevis from './generator/BoutonCreerDevis'
+import AideClavier from './generator/AideClavier'
+import { libelleTotal } from './generator/libelleTotal'
+import { useDevisDejaCree, useRepriseBrouillon } from './generator/hooks/useRepriseBrouillon'
 
 // QX43 — 4 marchés réels : industriel et commercial sont désormais distincts.
 const MODE_OPTIONS = [
@@ -244,7 +246,8 @@ const MODE_OPTIONS = [
 // l'ancienne version restaient affichées, et « Enregistrer » les écrivait sur la nouvelle.
 export default function DevisGenerator(props) {
   const [searchParams] = useSearchParams()
-  return <EcranDevis key={props.embedded ? undefined : searchParams.get('edit')} {...props} />
+  const [depart, setDepart] = useState(0) // V-E-12 — « Repartir de zéro » : un écran neuf, sans recharger la page
+  return <EcranDevis key={`${props.embedded ? '' : searchParams.get('edit')}#${depart}`} {...props} onRepartir={() => setDepart(n => n + 1)} />
 }
 
 /**
@@ -268,6 +271,7 @@ export default function DevisGenerator(props) {
  *                               l'enregistrement d'un devis EXISTANT en
  *                               embarqué : l'écran reste ouvert (sans elle,
  *                               repli sur `onDone` comme avant).
+ * @param {object}   abandonRef  V-E-12 (optionnel) — reçoit la fonction qui efface la saisie gardée sur l'appareil.
  */
 function EcranDevis({
   embedded = false,
@@ -279,7 +283,7 @@ function EcranDevis({
   onCancel = null,
   onVoirPdf = null,
   onDirtyChange = null,
-  onEnregistre = null,
+  onEnregistre = null, abandonRef = null, onRepartir = null,
 } = {}) {
   const navigate = useNavigate()
   // APX17 — confirmations maison (VX19/L152) : plus une seule popup du système.
@@ -373,7 +377,10 @@ function EcranDevis({
 
   // Édition d'un brouillon existant (?edit=ID) : chargé une fois, sauvegarde
   // EN PLACE (mêmes référence et statut) au lieu d'une création.
-  const editId = embedded ? editIdProp : searchParams.get('edit')
+  const entree = embedded ? { lead: leadIdProp, auto: autoProp } : Object.fromEntries(searchParams)
+  const editIdDemande = embedded ? editIdProp : searchParams.get('edit')
+  const dejaCree = useDevisDejaCree(editIdDemande, entree)
+  const editId = editIdDemande || dejaCree
   const [editDevis, setEditDevis] = useState(null)
   // AGNR21 — l'enregistrement PARTIEL (lignes écrites, étude ou registre
   // refusés) : bandeau persistant, l'écran reste sur le formulaire.
@@ -730,9 +737,9 @@ function EcranDevis({
   // SPL54 — brouillon local + garde de sortie (déplacés tels quels dans le hook, même position : l'ordre des hooks est inchangé).
   const {
     restored, discard, clear, savedAt, brouillonProposable, marquerEnregistre, handleRestoreDraft,
-    dirty, retoucheAbsorbeeRef,
+    dirty, retoucheAbsorbeeRef, repriseAuto, reprise, setReprise, reprendreSeul, creation,
   } = useBrouillonEcran({
-    editId, leadId, clientId, dateValidite, scenario,
+    entree, editId, leadId, clientId, dateValidite, scenario,
     recommendedChoice, note, fHiver, fEte, monthly,
     provenanceMois, distributeur, realBillMode, realBillMad,
     realBillKwh, realBillSaisi, distributeurChoisi,
@@ -770,24 +777,6 @@ function EcranDevis({
   // (sorties protégées EDC6, « Voir le PDF » EDC11) : appelée à chaque
   // changement de `dirty`, jamais une valeur déduite côté panneau.
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
-  // EDC6 (suite, orchestrateur 09/10/2026) — « Annuler » (barre en tête, pied,
-  // rail) sur un écran MODIFIÉ : on le dit avant d'abandonner, comme Échap et
-  // le voile du panneau (EDC6). Sans modification : sortie directe, comme
-  // avant. `cancel()` reste le chemin brut (refus du chargeur, écran vierge).
-  const annuler = async () => {
-    if (dirty) {
-      const ok = await confirm({
-        title: 'Abandonner les modifications ?',
-        description: "Les modifications de ce devis n'ont pas été enregistrées : "
-          + 'elles seront perdues si vous quittez.',
-        confirmLabel: 'Abandonner',
-        cancelLabel: 'Rester',
-      })
-      if (!ok) return
-    }
-    cancel()
-  }
-
   useEffect(() => {
     Promise.resolve().then(lireProduits).catch(() => {}).finally(() => setRefsLoading(false))
   }, [lireProduits])
@@ -940,7 +929,7 @@ function EcranDevis({
     facturesSaisies, facturesLues, moisNonSaisis, leadsListe,
     selectedLead, typeLeadEffectif, marcheSegment,
     bandeauSegment, rappelIce, rappelIceAcceptation, changerTypeLead, roi,
-    villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees,
+    villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees, conseilMoteur,
     etudeHoraireChargement, etudeHoraireErreur,
     etudeHoraireAnnuel, etudeHoraireSourceServeur,
     etudeHoraireAnnuelAvec, etudeHoraireLignes,
@@ -1081,7 +1070,7 @@ function EcranDevis({
   // par-dessus un choix déjà fait par l'utilisateur.
   const resolveKwcAvec = () => {
     if (toucheNbPanneauxPourComposition(sizing)) return kwp
-    const backendAvec = etudeHoraireDonnees?.dimensionnement?.recommandation_avec
+    const backendAvec = (conseilMoteur ?? etudeHoraireDonnees?.dimensionnement)?.recommandation_avec
     if (Number(backendAvec?.kwc) > 0) return Number(backendAvec.kwc)
     // U3-MOTEUR (fondateur 29/08/2026) — le repli local (balayage par paliers
     // `computeAutoSizing`, objectif avecBatterie) est RETIRÉ : ce kWc part au
@@ -1171,7 +1160,10 @@ function EcranDevis({
     setConsoMensuelle, setHorsReseau, horsReseauTouched, setPompeCv, setPompeHmt, setPompeDebit,
     appliquerEntreesPompage,
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
-    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur,
+    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur, repriseAuto,
+  })
+  const { repartirDeZero, annuler, surRefusOuverture } = useRepriseBrouillon({
+    dejaCree, editDevis, dirty, cancel, repriseAuto, reprendreSeul, reprise, editId, autoRanRef: autoRan, applyLead, overridesReg, dispatchSizing, setRecommendedChoice, confirm, clear, onRepartir, abandonRef,
   })
 
   // SPL45 — chargeur `?edit=` (déplacé tel quel dans le hook, même position : l'ordre des effets est inchangé).
@@ -1179,7 +1171,7 @@ function EcranDevis({
     rechargerDevisRecompose,
   } = useChargeurEdition({
     setLeadDuDevis, setErrors, dispatchSizing, cancel,
-    editId, setEditDevis, jetonRef, captureReferenceJusqua,
+    surRefusOuverture, editId, setEditDevis, jetonRef, captureReferenceJusqua,
     rechargeEdit, setRechargeEdit, setRecommendedChoice,
     setLeadId, setClientId, setDateValidite, setNote,
     setEcheancierSaisieBrut, echeancierAEnvoyer,
@@ -1441,7 +1433,7 @@ function EcranDevis({
     produits, setErrors, dispatchSizing, panelW, scenario, modeInstallation, structureType,
     structureProduitId, recalcDimTick, setPompageAutoFilled, setOnduleursIncomplets,
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
-    etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
+    etudeHoraireDonnees, conseilMoteur, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
     recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, phaseSansLead: sansLead.phase, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
   })
 
@@ -1536,7 +1528,7 @@ function EcranDevis({
   } = usePersistanceDevis({
     navigate, confirm, setClients, setLeads, setSaving,
     setErrors, setWarnings, facturesEcartConfirmeRef,
-    finish, editId, editDevis, dirty, retoucheAbsorbeeRef, jetonRef, forcerSansJetonRef,
+    creation, finish, editId, editDevis, dirty, retoucheAbsorbeeRef, jetonRef, forcerSansJetonRef,
     setConflitVerrou, armerJeton, setRechargeEdit,
     recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur,
@@ -1679,7 +1671,7 @@ function EcranDevis({
 
       {/* EDC4 — barre d'actions COLLÉE en haut du défileur (panneau ou page),
           HORS du <form> (les ancres `#gen-form` des e2e ne la voient pas) :
-          son Enregistrer est `form="gen-form"`, même chemin que le pied.
+          V-E-11 : SEUL bouton d'enregistrement (`form="gen-form"`).
           « Voir le PDF » : embarqué + devis existant + prop du panneau. */}
       <BarreActionsDevis
         reference={editDevis?.reference ?? null}
@@ -1687,8 +1679,8 @@ function EcranDevis({
         chargement={Boolean(editId) && !editDevis}
         enEdition={Boolean(editDevis)}
         dirty={dirty}
-        totalTtc={kpiTotal}
-        saving={saving}
+        totalTtc={kpiTotal} libelle={libelleTotal(lines, showSans && showAvec, optionArgent)}
+        saving={saving} exemple={selectedLead?.exemple}
         onAnnuler={annuler}
         onVoirPdf={embedded && editDevis && onVoirPdf ? () => onVoirPdf() : null}
       />
@@ -1715,6 +1707,7 @@ function EcranDevis({
           handleSubmit={handleSubmit} brouillonProposable={brouillonProposable} restored={restored}
           handleRestoreDraft={handleRestoreDraft} discard={discard} savedAt={savedAt}
           refsLoading={refsLoading} loadFailed={echecsFiches} relireFiches={relireFiches} saleWarnings={saleWarnings} dirty={dirty} confirm={confirm} enregistrer={enregistrerAvantModele}
+          dejaCree={Boolean(dejaCree)} repriseAuto={repriseAuto} reprise={reprise} setReprise={setReprise} onRepartir={repartirDeZero}
         />
         {/* ── Mode d'installation (marché) ── */}
         <Card>
@@ -2095,8 +2088,8 @@ function EcranDevis({
 
       {/* VX16 — rail récapitulatif STICKY (jamais sur mobile).
           Total TTC de l'option retenue + marge indicative (INTERNE, jamais dans
-          le PDF/client) + résumé système (kWc/panneaux) + Annuler/Créer câblés
-          sur le même formulaire (form="gen-form").
+          le PDF/client) + résumé système (kWc/panneaux) + les touches utiles.
+          V-E-11 : plus de bouton ici, le seul est dans la barre en tête.
           EDC2 — plus AUCUNE classe `lg:` ni `top` en ligne : visibilité,
           largeur (18 rem) et collage sont décidés par `@container gen`
           (index.css, bloc EDC2) — replié sous 1 200 px de LARGEUR D'ÉCRAN DU
@@ -2158,12 +2151,9 @@ function EcranDevis({
                            nbPanneaux={nbPanneaux} showSans={showSans} showAvec={showAvec}
                            agricole={modeInstallation === 'agricole'} optionArgent={optionArgent} />
             </div>
-            <div className="flex flex-col gap-2 pt-1">
-              <BoutonCreerDevis saving={saving} editDevis={editDevis} exemple={selectedLead?.exemple} />
-              <Button type="button" variant="ghost" onClick={annuler}>Annuler</Button>
-            </div>
           </CardContent>
         </Card>
+        <AideClavier enEdition={Boolean(editDevis)} savedAt={savedAt} />
       </aside>
       </div>
       <ClientQuickCreateModal

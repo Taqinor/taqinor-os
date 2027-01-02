@@ -87,6 +87,7 @@ from .attribution_selectors import (
 )
 from .fiche_selectors import (
     get_company_lead, get_company_leads_by_ids, rechercher_leads_minimal, lead_card,
+    lead_ouvert_par, client_ouvert_par,
     ids_leads_pour_recherche, nom_affiche_lead_sous_requete,
     _VALEUR_CHATTER_VIDE, provenance_site, LEAD_PROVENANCE_FIELDS,
     _LEAD_PROVENANCE_MARQUEURS, _RAISON_LU_EN_DIRECT, _RAISON_PROFIL_APPEL,
@@ -147,7 +148,7 @@ __all__ = [
     'kpi_cadences', 'kpi_premier_contact', 'lead_appointment_stats', 'lead_bills_for_devis',
     'lead_capi_identifiers', 'lead_card', 'lead_chatter_envelope', 'lead_contact_identifiers',
     'lead_criteria_for_territoire', 'lead_current_stage', 'lead_devis_ids_by_id', 'lead_du_devis',
-    'lead_en_attente_ou_veille', 'lead_ids_anonymises', 'lead_ids_by_contact',
+    'lead_en_attente_ou_veille', 'lead_ids_anonymises', 'lead_ids_by_contact', 'lead_ouvert_par', 'client_ouvert_par',
     'lead_ids_du_responsable', 'lead_ids_par_identifiant', 'lead_jalons_devis',
     'lead_known_field_codes', 'lead_merge_fields', 'lead_provenance_champs_energie_toit',
     'lead_provenance_omissions', 'lead_provenance_stamp', 'lead_signe_q',

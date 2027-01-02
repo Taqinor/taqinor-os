@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -302,10 +303,37 @@ describe('RelancesPage (AUD129 — consigner n\'envoie rien sans opt-in)', () =>
   })
 })
 
-describe('RelancesPage — montant dû nommé au téléphone', () => {
-  it('la cellule « Dû » porte son data-label', async () => {
+/* À 390 px, la file gardait le tableau du bureau (1 006 px dans 359) : les colonnes portaient leur nom, mais aucune règle
+   du téléphone ne visait ce tableau. La vraie feuille est analysée par le moteur CSS et son bloc téléphone APPLIQUÉ au
+   tableau rendu (jsdom n'évalue pas les media queries) ; on lit le style calculé. */
+describe('RelancesPage — la file au téléphone', () => {
+  const feuilles = []
+  afterEach(() => { feuilles.splice(0).forEach((f) => f.remove()) })
+  const poser = (texte) => {
+    const feuille = document.createElement('style')
+    feuille.textContent = texte
+    document.head.appendChild(feuille)
+    feuilles.push(feuille)
+    return feuille
+  }
+  const appliquerTelephone = () => {
+    const source = readFileSync(`${globalThis.process.cwd()}/src/styles/deploy/12-progression-mobile.css`, 'utf8')
+    const blocs = [...poser(source).sheet.cssRules].filter((r) => /max-width: 76[78]px/.test(r.media?.mediaText ?? ''))
+    poser(blocs.flatMap((b) => [...b.cssRules]).map((r) => r.cssText).join('\n'))
+  }
+  const affichage = (noeud) => getComputedStyle(noeud).display
+
+  it('chaque facture devient une carte, et chaque valeur y porte son nom', async () => {
     renderPage()
     const ligne = (await screen.findByText('ACME SARL')).closest('tr')
-    expect(ligne.querySelector('td[data-label="Dû"]')).not.toBeNull()
+    const table = ligne.closest('table')
+    expect(affichage(table)).toBe('table')
+    appliquerTelephone()
+    expect([table, ligne].map(affichage)).toEqual(['block', 'block'])
+    expect(affichage(table.querySelector('thead'))).toBe('none')
+    const visibles = [...ligne.cells].filter((td) => affichage(td) !== 'none')
+    expect(visibles.map(affichage)).toEqual(visibles.map(() => 'flex'))
+    expect(visibles.map((td) => td.dataset.label)).toEqual(
+      ['Sélectionner', 'Facture', 'Client', 'Échéance', 'Dû', 'Retard', 'Niveau', 'Promesse', undefined])
   })
 })

@@ -1,15 +1,16 @@
 // SPL49 — LE BAS DU FORMULAIRE DU GÉNÉRATEUR, déplacé tel quel de
 // DevisGenerator.jsx : montage de l'échéancier (Édition complète), notes
 // client (QJR627), avertissements non bloquants, raisons de blocage et carte
-// « Création du Devis » (QJ28 contacter le supérieur, Réinitialiser, Annuler,
-// Enregistrer). Props nommées une par une, jamais de spread.
+// « Création du Devis » (QJ28 contacter le supérieur, Réinitialiser, Annuler).
+// V-E-11 — plus de bouton d'enregistrement ici : le seul de l'écran est celui de
+// la barre (BarreActionsDevis.jsx), toujours visible. Props nommées une par une, jamais de spread.
 import { Link } from 'react-router-dom'
 import CarteEcheancier from './CarteEcheancier'
 import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 import { erreursConditions } from '../../../features/ventes/echeancierEdition'
 import { Button, Card, CardContent, Textarea } from '../../../ui'
 import { GenCardHeader } from './CarteMetrique'
-import { FileText, RotateCcw, StickyNote, Sun } from 'lucide-react'
+import { FileText, RotateCcw, StickyNote } from 'lucide-react'
 import { formatMoney } from '../../../features/ventes/solar'
 import { erreursBloquantes } from '../../../features/ventes/quote/etatDevis'
 import { messagePompeSansPrix } from '../../../features/ventes/etudePompagePreviewPur'
@@ -114,7 +115,7 @@ export default function CarteCreation({
               : embedded
               ? "Vérifiez puis enregistrez. Le devis s'affiche ensuite ici même "
                 + 'avec son PDF, sans quitter la fiche du lead.'
-              : 'Vérifiez les informations ci-dessus puis créez le devis. Le PDF '
+              : `Vérifiez les informations ci-dessus puis ${editDevis ? 'enregistrez les modifications' : 'créez le devis'}. Le PDF `
                 + 'premium se génère ensuite depuis la liste des devis (bouton « PDF »).'}
           </p>
           {/* T4-U3-004 — la pompe que retient le dimensionnement, pourquoi, et
@@ -160,11 +161,6 @@ export default function CarteCreation({
             )}
             <Button type="button" variant="ghost" onClick={cancel}>
               Annuler
-            </Button>
-            <Button type="submit" loading={saving}>
-              {saving
-                ? 'Enregistrement...'
-                : (editDevis ? <><Sun /> Enregistrer les modifications</> : <><Sun /> Créer le devis</>)}
             </Button>
           </div>
         </CardContent>

@@ -63,12 +63,14 @@ const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours… le remplissage suivr
 export const MESSAGE_CATALOGUE_NON_LU = 'Le catalogue des produits est vide ou n’a pas encore pu être lu : aucune ligne n’a été remplie.'
 const MESSAGE_LEAD_EN_COURS = 'Lead en cours de chargement — réessayez dans un instant.'
 
+const CLE_ECHEC_MOTEUR = 'echec-moteur'
+
 export function useCompositionEcran(ctx) {
   const {
     produits, setErrors, dispatchSizing, panelW, scenario, modeInstallation, structureType,
     structureProduitId, recalcDimTick, setPompageAutoFilled, setOnduleursIncomplets,
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
-    etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
+    etudeHoraireDonnees, conseilMoteur = null, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
     recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard, sizing, lines,
     editId, leadAttendu = null, roi = null, phaseSansLead,
   } = ctx
@@ -81,8 +83,9 @@ export function useCompositionEcran(ctx) {
   // précédence que `resolveKwcAvec` ci-dessus (le moteur horaire serveur
   // prime), sans jamais inventer un nombre de panneaux hors d'une dérivation
   // réelle (repli sur la conversion kWc→panneaux du wattage saisi).
+  const conseilAvec = (conseilMoteur ?? etudeHoraireDonnees?.dimensionnement)?.recommandation_avec
   const buildDimensionnementAvec = (kwpAvec) => {
-    const backendAvec = etudeHoraireDonnees?.dimensionnement?.recommandation_avec
+    const backendAvec = conseilAvec
     const panelWNum = parseFloat(panelW) || 710
     // QJR37 — le moteur horaire (recommandation/recommandation_avec) émet la
     // clé `panneaux` (vérifié contre apps/ventes/contract_samples/
@@ -195,7 +198,7 @@ export function useCompositionEcran(ctx) {
 
   // ACAL1205 (revue 4) — l'attente ne porte que sur la taille « avec » ABSENTE ; son message est réécrit dès
   // que l'attente cesse : « prêt — réessayez » si la taille est arrivée, effacé sinon (l'erreur d'étude parle).
-  const tailleAvecServie = Number(etudeHoraireDonnees?.dimensionnement?.recommandation_avec?.kwc) > 0
+  const tailleAvecServie = Number(conseilAvec?.kwc) > 0
   const attendEtudeAvec = modeInstallation === 'residentiel' && !horsReseau && !!etudeHoraireChargement
     && (scenario === SCENARIO_LES_DEUX || scenario === SCENARIO_AVEC) && !tailleAvecServie
   // ACAL1205 — taille d'un lead à factures encore attendue du moteur (`attenteMoteur`). Rejeu 22 : AUSSI quand une
@@ -222,6 +225,15 @@ export function useCompositionEcran(ctx) {
     if (!catalogueLu) return
     queueMicrotask(() => setErrors(e => (e.autofill === MESSAGE_CATALOGUE_NON_LU ? { ...e, autofill: null } : e)))
   }, [catalogueLu, setErrors])
+
+  // D1 — attente close sur un moteur muet : ni une saisie ni la fiche ne porte la taille.
+  const moteurMuet = modeInstallation === 'residentiel' && !!sizing?.motifMoteur
+  const rejouer = (reessayer) => {
+    autoFillEnAttente.current = true
+    dispatchSizing({ type: 'MOTEUR_RELANCE' })
+    setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+    reessayer()
+  }
 
   const handleAutoFill = async () => {
     if (!catalogueLu) {
@@ -288,6 +300,11 @@ export function useCompositionEcran(ctx) {
       if (attendTailleMoteur) {
         autoFillEnAttente.current = true
         setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+        return
+      }
+      // D1 — le moteur n'a pas répondu (délai, 5xx, réseau) et aucune taille ne tient : le clic relance le calcul.
+      if (moteurMuet && roi?.reessayer) {
+        rejouer(roi.reessayer)
         return
       }
       if (kwp <= 0) {
@@ -358,7 +375,7 @@ export function useCompositionEcran(ctx) {
               // puissance UNIQUE de la requête.
               // Lot 53 — UN seul chiffre : le NOMBRE de panneaux du moteur, à SON watt quand il le
               // dit ; jamais son kWc redivisé par le watt de l'écran (8,25 kWc ÷ 710 W = 12, pas 15).
-              const recoAvec = etudeHoraireDonnees?.dimensionnement?.recommandation_avec
+              const recoAvec = conseilAvec
               delete body.kwc
               body.nb_panneaux = buildDimensionnementAvec(kwpAvec).nb_panneaux
               if (Number(recoAvec?.panel_watt) > 0) body.panel_watt = Number(recoAvec.panel_watt)
@@ -446,25 +463,25 @@ export function useCompositionEcran(ctx) {
   const echecMoteur = useRef(null)
   useEffect(() => { echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null })
   const phraseEchec = ({ message, reessayer }) => {
-    const rejouer = () => {
-      autoFillEnAttente.current = true
-      dispatchSizing({ type: 'MOTEUR_RELANCE' })
-      setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
-      reessayer()
-    }
     const motif = message && message !== APERCU_INDISPONIBLE ? `${message.replace(/[\s.]+$/, '')} : ` : MESSAGE_MOTEUR_MUET
-    return createElement(Fragment, null, `${motif}rien n’a été rempli. `,
-      createElement('button', { type: 'button', className: 'underline', onClick: rejouer }, 'Réessayer'))
+    return createElement(Fragment, { key: CLE_ECHEC_MOTEUR }, `${motif}rien n’a été rempli. `,
+      createElement('button', { type: 'button', className: 'underline', onClick: () => rejouer(reessayer) }, 'Réessayer'))
   }
+  // Le calcul est reparti par un autre « Réessayer » : la phrase de l'échec d'avant ne reste pas à l'écran.
+  useEffect(() => {
+    if (!attendTailleMoteur) return
+    queueMicrotask(() => setErrors(e => (e.autofill?.key === CLE_ECHEC_MOTEUR ? { ...e, autofill: null } : e)))
+  }, [attendTailleMoteur, setErrors])
   useEffect(() => {
     if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
     autoFillEnAttente.current = false
-    const echec = tailleServie ? null : echecMoteur.current
+    // Une ancienne taille encore à l'écran ne remplace pas la réponse qui manque.
+    const echec = tailleServie && !moteurMuet ? null : echecMoteur.current
     queueMicrotask(() => {
       setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: echec ? phraseEchec(echec) : null } : e))
-      if (tailleServie) relanceAutoFill.current?.()
+      if (tailleServie && !echec) relanceAutoFill.current?.()
     })
-  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : rendue d'après des refs et des setters stables
+  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, moteurMuet, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : rendue d'après des refs et des setters stables
 
   const appliquerTailleDimensionnement = (ligne) => {
     if (!ligne || !(ligne.panneaux > 0)) return

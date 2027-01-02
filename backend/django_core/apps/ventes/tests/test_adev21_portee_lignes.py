@@ -18,10 +18,12 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client, Lead
+from apps.entites.models import Entite
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     COMMERCIAL_PERMISSIONS, RESPONSABLE_PERMISSIONS)
 from apps.stock.models import Produit
+from apps.tiers.models import Tiers
 from apps.ventes.domain import pompage
 from apps.ventes.models import Devis, LigneDevis
 from authentication.models import Company
@@ -103,6 +105,235 @@ class PorteeLignesTests(TestCase):
             resp = self.api.post(url, {'devis': self.devis_autrui.pk},
                                  format='json')
             self.assertEqual(resp.status_code, 404, url)
+
+    def _codes(self, compte, devis):
+        """Statuts de (lecture du devis, aperçu C&I, aperçu pompage)."""
+        api = APIClient()
+        api.force_authenticate(compte)
+        return (
+            api.get('/api/django/ventes/devis/%s/' % devis.pk).status_code,
+            *(api.post(url, {'devis': devis.pk}, format='json').status_code
+              for url in ('/api/django/ventes/etude-ci/preview/', URL_POMPAGE)))
+
+    def test_apercus_ouverts_au_responsable_du_lead(self):
+        """Qui peut ouvrir le devis d'un collègue sur SON lead en voit l'étude."""
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(self.commercial))
+        self.assertEqual(self._codes(self.commercial, self.devis_autrui),
+                         (200, 200, 200))
+
+    def test_apercus_fermes_a_qui_ne_lit_pas_le_devis(self):
+        lead = self._lead(self.auteur)
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(lead=lead)
+        self.assertEqual(self._codes(self.commercial, self.devis_autrui),
+                         (404, 404, 404))
+        # Autre société : même « voit tout », rien.
+        autre = Company.objects.create(nom='ADEV21 B', slug='adev21-b')
+        etranger = User.objects.create_user(
+            username='adev21_etr', password='x', role_legacy='admin',
+            company=autre)
+        self.assertEqual(self._codes(etranger, self.devis_autrui),
+                         (404, 404, 404))
+        # Un rôle sans aucun droit du module Ventes ne lit pas les devis (403),
+        # même responsable du lead : ses aperçus n'en disent rien (404).
+        sans_ventes = User.objects.create_user(
+            username='adev21_sv', password='x', role_legacy='normal',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom='Magasin',
+                permissions=['stock_voir'], est_systeme=False))
+        lead.owner = sans_ventes
+        lead.save(update_fields=['owner'])
+        self.assertEqual(self._codes(sans_ventes, self.devis_autrui),
+                         (403, 404, 404))
+
+    def _portes(self, compte, devis):
+        """Ce que chaque porte répond à ``compte`` : d'abord la référence
+        (lire le devis, modifier son en-tête), puis les portes."""
+        api = APIClient()
+        api.force_authenticate(compte)
+        v = '/api/django/ventes/'
+        fiche = '%sdevis/%s/' % (v, devis.pk)
+        horaire = api.post(v + 'etude-horaire/preview/',
+                           {'devis': devis.pk}, format='json')
+        self.assertEqual(horaire.status_code, 200, horaire.content[:300])
+        # Cet aperçu-ci n'a pas de refus : il chiffre sans le devis.
+        with mock.patch('apps.ventes.economie_ci.reglages_au_niveau_du_devis',
+                        return_value=True) as niveau:
+            api.post(v + 'economie-ci/preview/', {'devis': devis.pk},
+                     format='json')
+        return {
+            'lire': api.get(fiche).status_code,
+            'modifier': api.patch(fiche, {'note': 'x'},
+                                  format='json').status_code,
+            'horaire': 'Devis introuvable' not in horaire.content.decode(),
+            'economie': niveau.called,
+            'schema': api.get(fiche + 'schema-unifilaire/',
+                              {'format': 'json'}).status_code,
+            'declaration': api.get(
+                fiche + 'declaration-raccordement/').status_code,
+            # 409 : la porte est passée, c'est le devis (résidentiel) qui
+            # ne s'y prête pas.
+            'reviser': api.post(v + 'etude-ci/reviser-apres-visite/',
+                                {'devis': devis.pk}, format='json').status_code,
+            'recomposer': api.post(
+                v + 'etude-ci/recomposer-batteries/',
+                {'devis': devis.pk, 'nb_batteries': 1},
+                format='json').status_code,
+        }
+
+    @staticmethod
+    def _attendu(lire, modifier):
+        ouvert = lire == 200
+        return {
+            'lire': lire, 'modifier': modifier,
+            'horaire': ouvert, 'economie': ouvert,
+            'schema': 200 if ouvert else 404,
+            'declaration': lire,
+            'reviser': 409 if modifier == 200 else modifier,
+            'recomposer': 409 if modifier == 200 else modifier}
+
+    def _compte(self, nom, permissions, company=None):
+        company = company or self.company
+        return User.objects.create_user(
+            username=nom, password='x', role_legacy='responsable',
+            company=company, role=Role.objects.create(
+                company=company, nom=nom, permissions=permissions,
+                est_systeme=False))
+
+    def test_portes_responsable_du_lead(self):
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(self.commercial))
+        self.assertEqual(self._portes(self.commercial, self.devis_autrui),
+                         self._attendu(200, 200))
+
+    def test_portes_hors_portee_et_autre_societe(self):
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(self.auteur))
+        self.assertEqual(self._portes(self.commercial, self.devis_autrui),
+                         self._attendu(404, 404))
+        autre = Company.objects.create(nom='ADEV21 C', slug='adev21-c')
+        etranger = User.objects.create_user(
+            username='adev21_etr2', password='x', role_legacy='admin',
+            company=autre)
+        self.assertEqual(self._portes(etranger, self.devis_autrui),
+                         self._attendu(404, 404))
+
+    def test_portes_sans_droit_ventes(self):
+        compte = self._compte('adev21_mag', ['stock_voir', 'stock_modifier'])
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(compte))
+        self.assertEqual(self._portes(compte, self.devis_autrui),
+                         self._attendu(403, 403))
+
+    def test_portes_lire_n_est_pas_modifier(self):
+        compte = self._compte('adev21_lec', ['ventes_voir', 'ventes_creer'])
+        self.assertEqual(self._portes(compte, self.devis_autrui),
+                         self._attendu(200, 403))
+
+    def test_portes_compte_plateforme_sans_societe(self):
+        """Le super-utilisateur sans société lit tout, comme sur la fiche."""
+        plateforme = User.objects.create_superuser(
+            username='adev21_root', password='x', email='r@example.com')
+        User.objects.filter(pk=plateforme.pk).update(company=None)
+        plateforme.refresh_from_db()
+        obtenu = self._portes(plateforme, self.devis_autrui)
+        self.assertEqual(obtenu, self._attendu(200, 200))
+
+    def test_portes_portee_soi(self):
+        """Portée « les siens » : le devis d'un collègue reste introuvable."""
+        compte = self._compte(
+            'adev21_soi', RESPONSABLE_PERMISSIONS + ['records_scope_soi'])
+        self.assertEqual(self._portes(compte, self.devis_autrui),
+                         self._attendu(404, 404))
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(created_by=compte)
+        self.assertEqual(self._portes(compte, self.devis_autrui),
+                         self._attendu(200, 200))
+
+    def test_portes_perimetre_d_entites(self):
+        ent_a, ent_b = (Entite.objects.create(
+            company=self.company, nom=n, code=n) for n in 'AB')
+        compte = self._compte('adev21_ent', RESPONSABLE_PERMISSIONS)
+        compte.role.entites_visibles.set([ent_a])
+        for entite, code in ((ent_b, 404), (ent_a, 200)):
+            with self.subTest(entite=entite.nom):
+                Devis.objects.filter(pk=self.devis_autrui.pk).update(
+                    entite=entite)
+                self.assertEqual(self._portes(compte, self.devis_autrui),
+                                 self._attendu(code, code))
+
+    def test_portes_devis_archive(self):
+        """Archivé : les portes suivent la fiche, ouverte comme fermée."""
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(is_active=False)
+        for compte in (self._compte('adev21_arc', RESPONSABLE_PERMISSIONS),
+                       self.commercial):
+            with self.subTest(compte=compte.username):
+                obtenu = self._portes(compte, self.devis_autrui)
+                lire = obtenu['lire']
+                self.assertEqual(lire, 404 if compte == self.commercial
+                                 else 200)
+                attendu = self._attendu(lire, obtenu['modifier'])
+                if lire == 200:  # le refus d'état (409) n'est pas un accès
+                    attendu.update(reviser=409, recomposer=409)
+                self.assertEqual(obtenu, attendu)
+
+    def test_portes_compte_portail_et_anonyme(self):
+        """Ni un compte portail ni un anonyme ne passe une seule porte : même
+        doté d'un rôle interne, le portail ne modifie pas le devis (404)."""
+        portail = self._compte('adev21_por', RESPONSABLE_PERMISSIONS)
+        User.objects.filter(pk=portail.pk).update(
+            portee='portail_client',
+            portail_client_id=self.devis_autrui.client_id)
+        portail.refresh_from_db()
+        v = '/api/django/ventes/'
+        api = APIClient()
+        api.force_authenticate(portail)
+        self.assertEqual(api.patch(
+            '%sdevis/%s/' % (v, self.devis_autrui.pk), {'note': 'x'},
+            format='json').status_code, 404)
+        for nom, compte, refus in (('portail', portail, {403, 404}),
+                                   ('anonyme', None, {401, 403})):
+            api = APIClient()
+            if compte is not None:
+                api.force_authenticate(compte)
+            for url in ('etude-horaire/preview/', 'economie-ci/preview/',
+                        'etude-ci/preview/', 'etude-pompage/preview/',
+                        'etude-ci/reviser-apres-visite/',
+                        'etude-ci/recomposer-batteries/'):
+                with self.subTest(compte=nom, porte=url):
+                    resp = api.post(v + url, {
+                        'devis': self.devis_autrui.pk, 'nb_batteries': 1},
+                        format='json')
+                    self.assertIn(resp.status_code, refus)
+
+    def test_portes_d_ecriture_devis_ci_envoye(self):
+        """Un devis industriel ENVOYÉ : qui ne peut pas le modifier n'en
+        change rien et n'apprend rien de son état."""
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            mode_installation='industriel', statut=Devis.Statut.ENVOYE)
+        lecteur = self._compte('adev21_lec2', ['ventes_voir', 'ventes_creer'])
+        avant = Devis.objects.values().get(pk=self.devis_autrui.pk)
+        nombre = Devis.objects.count()
+        for compte, code in ((self.commercial, 404), (lecteur, 403)):
+            obtenu = self._portes(compte, self.devis_autrui)
+            self.assertEqual(
+                [obtenu[p] for p in ('modifier', 'reviser', 'recomposer')],
+                [code] * 3, compte.username)
+        self.assertEqual(Devis.objects.values().get(pk=self.devis_autrui.pk),
+                         avant)
+        self.assertEqual(Devis.objects.count(), nombre)
+
+    def test_identifiant_de_devis_non_fini(self):
+        """``1e999`` se lit « infini » : 400, jamais une erreur 500."""
+        v = '/api/django/ventes/'
+        for url in ('etude-horaire/preview/', 'economie-ci/preview/',
+                    'etude-ci/preview/', 'etude-pompage/preview/',
+                    'etude-ci/reviser-apres-visite/',
+                    'etude-ci/recomposer-batteries/'):
+            with self.subTest(porte=url):
+                resp = self.api.generic(
+                    'POST', v + url, '{"devis": 1e999, "nb_batteries": 1}',
+                    content_type='application/json')
+                self.assertEqual(resp.status_code, 400, resp.content[:300])
 
     def test_propres_lignes_ok(self):
         url = '%s%s/' % (URL_LIGNES, self.ligne_propre.pk)
@@ -258,3 +489,159 @@ class PorteeLignesTests(TestCase):
                                'panel_watt': 550}, format='json')
                 self.assertEqual(
                     Devis.objects.filter(lead=lead).count(), crees_avant)
+
+
+class PorteeFicheApercusTests(TestCase):
+    """Un aperçu lit le ``lead`` ou le ``client`` du corps EXACTEMENT quand la
+    fiche répond 200 au même compte ; sinon il répond, à l'octet près, ce
+    qu'il répond à un identifiant absent (aucun signal d'existence)."""
+
+    V = '/api/django/ventes/'
+    FICHES = {'lead': '/api/django/crm/leads/%s/',
+              'client': '/api/django/crm/clients/%s/'}
+    LECTEURS = {'lead': ('etude-ci', 'etude-horaire', 'etude-pompage'),
+                'client': ('etude-pompage',)}
+    ABSENT = 2_000_000_000
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.company = Company.objects.create(nom='APF', slug='apf-co')
+        cls.collegue = cls._compte('apf_collegue', RESPONSABLE_PERMISSIONS)
+        cls.lead = Lead.objects.create(
+            company=cls.company, owner=cls.collegue, nom='Agri', prenom='Lead',
+            telephone='+212600000077', type_installation='industriel',
+            ville='Taroudant', gps_lat=Decimal('30.47'),
+            gps_lng=Decimal('-8.87'), besoin_eau_m3j=Decimal('90'),
+            besoin_eau_source='client')
+        cls.client_crm = Client.objects.create(
+            company=cls.company, nom='Ferme', created_by=cls.collegue,
+            tiers=Tiers.objects.create(
+                company=cls.company, nom='Ferme', ville='Marrakech',
+                gps_lat=Decimal('31.63'), gps_lng=Decimal('-7.99')))
+
+    @classmethod
+    def _compte(cls, nom, permissions, company=None):
+        company = company or cls.company
+        return User.objects.create_user(
+            username=nom, password='x', role_legacy='responsable',
+            company=company, role=Role.objects.create(
+                company=company, nom=nom, permissions=permissions,
+                est_systeme=False))
+
+    def _apercu(self, api, porte, cle, valeur):
+        brut = '{"%s": %s}' % (cle, valeur)
+        with mock.patch.object(pompage, 'profils_horaires_site',
+                               return_value=None), \
+                mock.patch.object(pompage, 'temperatures_du_site',
+                                  return_value=None):
+            resp = api.generic('POST', '%s%s/preview/' % (self.V, porte), brut,
+                               content_type='application/json')
+        return resp.status_code, resp.content
+
+    def _verifier(self, compte, cle, attendu):
+        """La fiche répond ``attendu`` et chaque aperçu la suit."""
+        api = APIClient()
+        api.force_authenticate(compte)
+        pk = {'lead': self.lead, 'client': self.client_crm}[cle].pk
+        fiche = api.get(self.FICHES[cle] % pk)
+        self.assertEqual(fiche.status_code, attendu, fiche.content[:300])
+        for porte in self.LECTEURS[cle]:
+            with self.subTest(compte=compte.username, cle=cle, porte=porte):
+                absent = self._apercu(api, porte, cle, self.ABSENT)
+                obtenu = self._apercu(api, porte, cle, pk)
+                self.assertEqual((absent[0], obtenu[0]), (200, 200))
+                self.assertEqual(obtenu != absent, attendu == 200,
+                                 obtenu[1][:600])
+
+    def test_portee_equipe_et_soi(self):
+        for portee in ('records_scope_equipe', 'records_scope_soi'):
+            compte = self._compte(
+                'apf_' + portee, RESPONSABLE_PERMISSIONS + [portee])
+            for cle in self.FICHES:
+                self._verifier(compte, cle, 404)
+            Lead.objects.filter(pk=self.lead.pk).update(owner=compte)
+            Client.objects.filter(pk=self.client_crm.pk).update(
+                created_by=compte)
+            for cle in self.FICHES:
+                self._verifier(compte, cle, 200)
+            Lead.objects.filter(pk=self.lead.pk).update(owner=self.collegue)
+            Client.objects.filter(pk=self.client_crm.pk).update(
+                created_by=self.collegue)
+
+    def test_role_sans_crm_voir(self):
+        """403 sur la fiche, même responsable du lead et auteur du client."""
+        compte = self._compte('apf_sans_crm', ['ventes_voir', 'ventes_creer'])
+        Lead.objects.filter(pk=self.lead.pk).update(owner=compte)
+        Client.objects.filter(pk=self.client_crm.pk).update(created_by=compte)
+        for cle in self.FICHES:
+            self._verifier(compte, cle, 403)
+
+    def test_client_ouvert_au_sav_sans_crm_voir(self):
+        """La fiche client s'ouvre aussi par ``sav_voir`` : l'aperçu de même."""
+        compte = self._compte('apf_sav', ['ventes_voir', 'sav_voir'])
+        self._verifier(compte, 'client', 200)
+        self._verifier(compte, 'lead', 403)
+
+    def test_compte_historique_sans_role(self):
+        for legacy, code in (('responsable', 200), ('normal', 403)):
+            compte = User.objects.create_user(
+                username='apf_' + legacy, password='x', role_legacy=legacy,
+                company=self.company)
+            for cle in self.FICHES:
+                self._verifier(compte, cle, code)
+
+    def test_perimetre_d_entites(self):
+        ent_a, ent_b = (Entite.objects.create(
+            company=self.company, nom=n, code=n) for n in 'AB')
+        compte = self._compte('apf_ent', RESPONSABLE_PERMISSIONS)
+        compte.role.entites_visibles.set([ent_a])
+        for entite, code in ((ent_b, 404), (ent_a, 200)):
+            Lead.objects.filter(pk=self.lead.pk).update(entite=entite)
+            self._verifier(compte, 'lead', code)
+
+    def test_autre_societe_et_plateforme(self):
+        autre = Company.objects.create(nom='APF B', slug='apf-b')
+        etranger = self._compte('apf_etr', RESPONSABLE_PERMISSIONS, autre)
+        plateforme = User.objects.create_superuser(
+            username='apf_root', password='x', email='r2@example.com')
+        User.objects.filter(pk=plateforme.pk).update(company=None)
+        plateforme.refresh_from_db()
+        for cle in self.FICHES:
+            self._verifier(etranger, cle, 404)
+            self._verifier(plateforme, cle, 200)
+
+    def test_lead_archive_et_corbeille(self):
+        compte = self._compte('apf_arc', RESPONSABLE_PERMISSIONS)
+        Lead.objects.filter(pk=self.lead.pk).update(is_archived=True)
+        self._verifier(compte, 'lead', 200)
+        Lead.all_objects.filter(pk=self.lead.pk).update(is_deleted=True)
+        self._verifier(compte, 'lead', 404)
+
+    def test_portail_et_anonyme(self):
+        portail = self._compte('apf_por', RESPONSABLE_PERMISSIONS)
+        User.objects.filter(pk=portail.pk).update(
+            portee='portail_client', portail_client_id=self.client_crm.pk)
+        portail.refresh_from_db()
+        connecte = APIClient()
+        connecte.force_authenticate(portail)
+        for api in (connecte, APIClient()):
+            for cle, portes in self.LECTEURS.items():
+                for porte in portes:
+                    with self.subTest(porte=porte, cle=cle):
+                        code, _ = self._apercu(api, porte, cle, self.lead.pk)
+                        self.assertIn(code, (401, 403))
+
+    def test_identifiant_illisible_comme_absent(self):
+        """Ni ``1e999`` (infini) ni un texte ne font une erreur 500."""
+        api = APIClient()
+        api.force_authenticate(self.collegue)
+        for cle, portes in self.LECTEURS.items():
+            for porte in portes:
+                absent = self._apercu(api, porte, cle, self.ABSENT)
+                for valeur in ('1e999', '"abc"', '[1]'):
+                    with self.subTest(porte=porte, cle=cle, valeur=valeur):
+                        obtenu = self._apercu(api, porte, cle, valeur)
+                        if porte == 'etude-horaire':  # corps validé : 400
+                            self.assertEqual(obtenu[0], 400)
+                        else:
+                            self.assertEqual(obtenu, absent)
