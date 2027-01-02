@@ -93,7 +93,8 @@ def _ecrire_a_l_ancienne(cible, ancienne, par, suite):
         return bool(send_mail(
             subject="L'adresse e-mail de votre compte a changé",
             message=(
-                f'Bonjour {cible.get_full_name() or cible.username},\n\n'
+                # Ni nom ni identifiant : il peut être la nouvelle adresse.
+                'Bonjour,\n\n'
                 f"L'adresse e-mail de votre compte a été changée par {par}, le "
                 f'{moment(timezone.now())}. Ce message est le dernier envoyé ici.\n\n'
                 f'{suite}\n'),
