@@ -9,6 +9,7 @@ import {
   Check, SkipForward, Clock3, Ban, MapPin,
 } from 'lucide-react'
 import crmApi from '../../../../api/crmApi'
+import { lecturesApi } from '../lecturesFiche'
 import { Spinner, Badge } from '../../../../ui'
 import { formatDate } from '../../../../lib/format'
 import { fuseauMaroc, jourEcheanceSociete } from '../../../../lib/dateLocale'
@@ -153,12 +154,7 @@ export default function CadenceFrise({
     if (!leadId) return undefined
     let active = true
     queueMicrotask(() => { if (active) { setLoading(true); setErreur(false) } })
-    // Garde défensive (même motif que `getLeadVisites` ci-dessous) : des
-    // suites existantes mockent `crmApi` sans `getRelanceEtapesLead`.
-    const requete = typeof crmApi.getRelanceEtapesLead === 'function'
-      ? crmApi.getRelanceEtapesLead(leadId)
-      : Promise.reject(new Error('getRelanceEtapesLead indisponible'))
-    requete
+    lecturesApi.etapes(leadId)
       .then((r) => {
         if (active) { leadLuOkRef.current = leadId; setEtapes(r.data?.results ?? []); setLeadLu(leadId) }
       })
@@ -194,17 +190,9 @@ export default function CadenceFrise({
   useEffect(() => {
     if (!leadId) return undefined
     let active = true
-    // VISCAD1 — appel INDÉPENDANT du fetch des touches ci-dessus : ni
-    // bloquant pour le rendu principal, ni fatal pour la frise. Garde
-    // défensive `typeof … === 'function'` : de nombreux tests existants
-    // (CadenceFrise.mry15, SectionPipeline.relance, LeadWorkspace…) mockent
-    // `crmApi` avec un sous-ensemble de méthodes qui ne connaît pas encore
-    // `getLeadVisites` — la frise doit continuer de fonctionner À L'IDENTIQUE
-    // pour eux (repli silencieux, comme un échec réseau).
-    const requete = typeof crmApi.getLeadVisites === 'function'
-      ? crmApi.getLeadVisites(leadId)
-      : Promise.reject(new Error('getLeadVisites indisponible'))
-    requete
+    // VISCAD1 — appel INDÉPENDANT des touches ci-dessus : ni bloquant, ni
+    // fatal pour la frise (repli silencieux sur une panne).
+    lecturesApi.visites(leadId)
       .then((r) => { if (active) setVisites(r.data?.visites ?? []) })
       .catch(() => { if (active) setVisites([]) })
     return () => { active = false }

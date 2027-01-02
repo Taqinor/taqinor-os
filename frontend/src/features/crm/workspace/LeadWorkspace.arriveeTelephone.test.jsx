@@ -53,7 +53,7 @@ describe('L5F-240 — la fiche à l’arrivée sur téléphone', () => {
 
   it('« Tout ouvrir » ouvre aussi le fil et l’énergie', async () => {
     await ouvrirFiche()
-    fireEvent.click(screen.getByRole('button', { name: /Tout ouvrir/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Tout ouvrir/ }))
     expect(bas()).toHaveAttribute('data-fil', 'ouvert')
     expect(bas()).toHaveAttribute('data-energie', 'ouvert')
   })

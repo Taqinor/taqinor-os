@@ -33,6 +33,16 @@ const format = (kwc) => formatKwc(kwc).replace(/\s*kWc$/, '')
 
 // Les mêmes lectures que CarteConception : option acceptée par le client, sinon retenue servie, valeurs `{ valeur }`.
 function puissanceDe({ statut, donnees }, server) {
+  // D1 — lead signé : quand la fiche sert la puissance du devis accepté (`conception.devis`), c'est elle, sans attendre
+  // ni consulter la conception recalculée depuis. Ses panneaux ne sont pas servis : omis.
+  const signe = devisRetenu(server)
+  const vendu = server.conception?.devis
+  if (signe?.statut === 'accepte' && vendu?.id === signe.id && 'kwc' in vendu) {
+    const kwc = positif(vendu.kwc)
+    const option = optionAcceptee(server)
+    return kwc === null ? { texte: 'Indisponible' }
+      : { kwc, texteKwc: format(kwc), panneaux: null, quelle: option ? `, ${option} batterie` : '', perimee: false }
+  }
   if (statut === 'charge') return { texte: '…' }
   if (statut === 'attente') return { texte: 'En calcul' }
   if (statut === 'erreur') return { texte: 'Indisponible' }

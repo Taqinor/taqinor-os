@@ -65,6 +65,25 @@ describe('ChiffresDossier — sources', () => {
       .toBe(norm(`${formatNumber(4.56, { maxDecimals: 2 })} ou ${formatNumber(5.7, { maxDecimals: 2 })} kWc`))
   })
 
+  // D1 — lead signé : la puissance est celle du devis accepté servi par la fiche (`conception.devis`), jamais celle de
+  // la conception recalculée depuis (les panneaux de celle-ci ne sont pas ceux du devis : omis).
+  it('L5F-260 : devis accepté servi avec sa puissance — c’est elle qui s’affiche, même pendant un calcul', () => {
+    const devis = [{ id: 2, statut: 'brouillon' }, { id: 1, statut: 'accepte', retenu: true, option_acceptee: 'sans_batterie' }]
+    const signe = { devis, conception: { kwc: 14.3, devis: { id: 1, statut: 'accepte', kwc: 7.87 } } }
+    for (const lecture of [conception, null]) {
+      lire(lecture, lecture ? 'charge' : 'attente')
+      render(<ChiffresDossier state={etat(signe)} />)
+      expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance, sans batterie${formatKwc(7.87)}`))
+      cleanup()
+    }
+    render(<ResumeDevis server={{ id: 7, ...signe }} />)
+    expect(norm(document.body.textContent)).toContain(norm(formatKwc(7.87)))
+    cleanup()
+    lire(conception)
+    render(<ChiffresDossier state={etat({ devis, conception: { devis: { id: 1, statut: 'accepte', kwc: null } } })} />)
+    expect(norm(chiffre('puissance').textContent)).toBe('PuissanceIndisponible')
+  })
+
   it('devis : lead.devis, le devis retenu et son libellé de statut', () => {
     const server = { devis: [
       { id: 1, statut: 'refuse' },

@@ -588,7 +588,7 @@ for (const taille of BUREAUX) {
   test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
     test.use({ viewport: taille })
 
-    test('« doublon probable » arrive sans déplacer la note, le fil ni la page', async ({ page }) => {
+    test('« doublon probable » arrive sans déplacer la note, le fil, Énergie ni la page', async ({ page }) => {
       const telephone = telephoneMobileUnique()
       const creer = async (nomLead) => lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
         data: { nom: uniq(nomLead), telephone, ville: 'Casablanca' },
@@ -613,7 +613,7 @@ for (const taille of BUREAUX) {
           const c = document.querySelector(corps)
           const haut = (s) => Math.round(c.querySelector(s).getBoundingClientRect().top)
           const zone = document.querySelector('.layout-content')
-          mesure.vues.add(`note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`)
+          mesure.vues.add(`note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} énergie ${haut('.lw-energie-place')} page ${zone.scrollHeight - zone.clientHeight}`)
           mesure.images += 1
           requestAnimationFrame(relever)
         }
@@ -692,6 +692,35 @@ test.describe('la fiche par son adresse au téléphone', () => {
     const etoile = await boite(page.locator('.route-fade > div:not(.lw-page) button'))
     expect(etoile.w).toBeGreaterThanOrEqual(43.5)
     expect(etoile.h).toBeGreaterThanOrEqual(43.5)
+  })
+
+  test('la carte « La fiche » ne bouge plus après son premier affichage', async ({ page }) => {
+    const images = (n) => page.evaluate((total) => new Promise((fin) => {
+      let reste = total
+      const suivante = () => { reste -= 1; if (reste > 0) requestAnimationFrame(suivante); else fin() }
+      requestAnimationFrame(suivante)
+    }), n)
+    // Les étapes arrivent après la fiche : la réponse est la vraie, rendue une fois la carte montée.
+    await page.route(/\/crm\/relance-etapes\/\?.*lead=/, async (route) => {
+      await page.locator('.lw-body--edit .lw-bas').first().waitFor({ state: 'attached' })
+      await images(10)
+      await route.continue()
+    })
+    // Un relevé à chaque image où la carte se voit (jamais sous la couche d’attente).
+    await page.addInitScript((corps) => {
+      window.__carte = new Set()
+      const relever = () => {
+        const carte = document.querySelector(`${corps} .lw-bas`)
+        if (carte && !carte.closest('[aria-hidden="true"]')) window.__carte.add(Math.round(carte.getBoundingClientRect().top))
+        requestAnimationFrame(relever)
+      }
+      requestAnimationFrame(relever)
+    }, CORPS)
+    await page.goto(`/crm/leads/${leadId}`)
+    await expect(page.locator(`${CORPS} .lw-action .cs-action__titre`)).toBeVisible()
+    await expect(page.locator(`${CORPS} .lw-action [aria-busy="true"]`)).toHaveCount(0)
+    await images(30)
+    expect(await page.evaluate(() => [...window.__carte])).toHaveLength(1)
   })
 
   test('une seule barre en bas : celle du pouce', async ({ page }) => {

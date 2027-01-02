@@ -231,7 +231,17 @@ function Fiche({
   // L5F-216 — le lead qui a une étape de suivi ouverte (dit par le panneau).
   const [etapeOuverte, setEtapeOuverte] = useState(null)
   const [etapeAuPanneau, setEtapeAuPanneau] = useState(null)
+  // L5F-285 — au téléphone, la hauteur du panneau d'action n'est connue qu'une fois les étapes
+  // lues : la fiche attend cette lecture (3 s au plus) et s'affiche à sa place définitive.
+  const [etapesLuesDe, setEtapesLuesDe] = useState(null)
+  const attenteEtapes = isMobile && mode === 'edit' && leadId != null && etapesLuesDe !== leadId
+  useEffect(() => {
+    if (!attenteEtapes) return undefined
+    const plafond = setTimeout(() => setEtapesLuesDe(leadId), 3000)
+    return () => clearTimeout(plafond)
+  }, [attenteEtapes, leadId])
   const noterEtape = useCallback((id, ouverte, etapeId) => {
+    setEtapesLuesDe(id)
     setEtapeOuverte(ouverte ? id : null)
     setEtapeAuPanneau(etapeId)
   }, [])
@@ -443,7 +453,7 @@ function Fiche({
 
   // ── Création : le formulaire rapide (défauts VX93, « créer un autre ») ────
   const [saving, setSaving] = useState(false)
-  // Les bandeaux tardifs se posent en tête de la colonne de droite (CorpsFiche la rend).
+  // Les bandeaux tardifs se posent sous Énergie, colonne de droite (CorpsFiche).
   const [emplacementBandeaux, setEmplacementBandeaux] = useState(null)
   const [creerUnAutre, changerCreerUnAutre] = useCreerUnAutre(CREER_UN_AUTRE_KEY, mode === 'create')
   const [savedConfirm, setSavedConfirm] = useState(false)
@@ -584,9 +594,9 @@ function Fiche({
         // LW25 — squelette en forme de la vraie fiche (étapes et action, puis fil et table).
         // Il ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que l'étape est
         // connue (ligne de la liste), la fiche est lisible et reste à l'écran. Le bandeau
-        // est hors de cette zone : il reste visible pendant la lecture.
+        // est hors de cette zone : il reste visible pendant la lecture. Au téléphone, voir `attenteEtapes`.
         <FadeSwap
-          loading={showSkeleton && !stageCourant}
+          loading={(showSkeleton && !stageCourant) || attenteEtapes}
           className="lw-skeleton-swap"
           skeleton={(
             <div className="lw-body lw-body--edit" aria-hidden="true">

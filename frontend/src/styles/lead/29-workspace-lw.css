@@ -318,8 +318,8 @@
   gap: 8px;
 }
 .lw-alertes:empty { display: none; }
-/* Les bandeaux qui arrivent après la fiche : en tête de la colonne de droite, ils ne
-   poussent ni la note ni le fil. */
+/* Les bandeaux qui arrivent après la fiche : sous Énergie, colonne de droite, ils ne
+   poussent ni la note, ni le fil, ni Énergie. */
 .lw-bandeaux-tardifs {
   flex: none;
   display: flex;
@@ -1592,9 +1592,7 @@ div:has(+ .lw-note-feuille) {
 /* L5F-245 — les blocs d'attente prennent la taille des pièces qu'ils annoncent. */
 .lw-skeleton-swap .lw-haut > * { min-height: 220px; }
 .lw-skeleton-swap .lw-haut-gauche { gap: 12px; }
-/* La place des bandeaux tardifs n'est pas une pièce : le plancher va à la suivante. */
-.lw-skeleton-swap .lw-bas-droite > :first-child:not(.lw-bandeaux-tardifs),
-.lw-skeleton-swap .lw-bas-droite > .lw-bandeaux-tardifs + * { min-height: 265px; }
+.lw-skeleton-swap .lw-bas-droite > :first-child { min-height: 265px; }
 .lw-skeleton-swap .lw-bas-droite > :last-child { min-height: 210px; padding: 16px; }
 .lw-skeleton-swap .lw-bas-droite > :first-child > * { border: 0; }
 /* Fiche affichée : la couche d'attente, devenue invisible, ne continue pas à scintiller. */

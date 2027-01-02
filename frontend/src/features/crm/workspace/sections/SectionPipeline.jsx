@@ -4,6 +4,7 @@ import NonCharge from '../NonCharge'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import useDroitMetier from '../../../sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import crmApi from '../../../../api/crmApi'
+import { lecturesApi } from '../lecturesFiche'
 import ventesApi from '../../../../api/ventesApi'
 import { toast } from '../../../../ui/confirm'
 import { todayLocalIso } from '../../../../lib/dateLocale'
@@ -131,7 +132,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
   // un lead à cadence active, son PATCH n'ajoute pas un rappel, il appelle
   // `reporter_prochaine_touche` (`apps/crm/views.py`) — il déplace la
   // PROCHAINE touche ET tout le reste du plan. Lu ici en LECTURE SEULE
-  // (`getRelanceEtapesLead`, même appel que `CadenceFrise`) : une cadence est
+  // (lecture partagée avec `CadenceFrise`) : une cadence est
   // « active » tant qu'au moins une étape reste `a_faire`. Recalculé après
   // chaque geste de cadence (mêmes jetons que la frise/le journal).
   const [cadenceLue, setCadenceActive] = useState(false)
@@ -141,7 +142,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
   useEffect(() => {
     if (state.leadId == null) return undefined
     let actif = true
-    crmApi.getRelanceEtapesLead(state.leadId)
+    lecturesApi.etapes(state.leadId)
       .then((r) => {
         if (!actif) return
         const etapes = r.data?.results ?? r.data ?? []
