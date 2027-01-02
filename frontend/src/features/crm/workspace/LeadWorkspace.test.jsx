@@ -14,7 +14,6 @@ import { makeStore } from '../../../test/leadWorkspaceHarness'
 import { initState } from './draftCore'
 import { toast } from '../../../ui'
 import FicheACote from '../relances/FicheACote'
-import { fileDuSuivi } from '../lienSuivi'
 
 /* LW37 — sémantiques MIGRÉES des anciennes suites LeadForm.test.jsx +
    LeadFormVX89ResponsiveDialog.test.jsx sur le NOUVEAU cockpit, PLUS les tests

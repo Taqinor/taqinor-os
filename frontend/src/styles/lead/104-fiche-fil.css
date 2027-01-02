@@ -267,6 +267,20 @@
 /* L5F-220 — la zone de note tient en une ligne : le champ, puis la dictée, la pièce jointe,
    « Journal d'appel » et « Noter ». Le champ grandit avec le texte ; trop étroit, les gestes
    passent dessous. La feuille du téléphone garde sa forme (14 et 29). */
+/* L'aide « @ » de la zone de note reste lue par les lecteurs d'écran (aria-describedby) ; dans la fiche elle ne prend
+   pas de ligne : la zone de note tient sur une ligne, à place fixe (maquette). */
+.lw-context-timeline .chatter-note-aide,
+.lw-note-feuille .chatter-note-aide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  font-size: var(--t-12);
+}
 .lw-context-timeline .chatter-note-box {
   display: flex;
   flex-direction: row;
