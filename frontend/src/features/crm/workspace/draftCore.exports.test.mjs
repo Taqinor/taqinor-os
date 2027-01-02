@@ -8,7 +8,7 @@ import * as coeur from './draftCore.js'
 import * as regles from './reglesSections.js'
 
 // [nom, nature] — 'function' ou 'object' (constantes : listes, tables), 'string' pour une constante texte.
-// L5F-208 : `sectionCoeurKeys` retiré (lu par deux tests seulement ; ils lisent `sectionCoeurGroupes`).
+// L5F-208 : la liste à plat des clés du cœur de section a été retirée ; on lit `sectionCoeurGroupes`.
 const EXPORTS = [
   ['CHAMPS_ENSEMBLE', 'object'],
   ['CHAMPS_SITE', 'object'],
@@ -92,4 +92,10 @@ test('les composants importent les règles par section depuis reglesSections.js'
     }
   }
   assert.deepEqual(fautes, [])
+})
+
+test('L5F-211 : les segments professionnels sont UNE seule liste, celle du guide d’appel', async () => {
+  const guide = await import('../relances/appelGuidance.js')
+  assert.equal(regles.SEGMENTS_PRO, guide.SEGMENTS_PRO)
+  assert.equal(coeur.SEGMENTS_PRO, guide.SEGMENTS_PRO)
 })

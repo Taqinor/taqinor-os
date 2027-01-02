@@ -91,6 +91,11 @@
    libellé à gauche sur ordinateur et au-dessus au téléphone, et de l'air entre deux. */
 .lw-center .lw-section-body ::placeholder { color: var(--texte-2); opacity: 1; }
 .lw-center .lw-section-body select:has(> option[value=""]:checked) { color: var(--texte-2); }
+/* Au téléphone le champ date est nu (à l'ordinateur `ValeurLue` le couvre) : vide, il dit la même chose. */
+@media (max-width: 767px) {
+  .lw-center .lw-section-body input[type='date'][data-vide]:not(:focus-within)::-webkit-datetime-edit { display: none; }
+  .lw-center .lw-section-body input[type='date'][data-vide]:not(:focus-within)::before { content: '+ Ajouter'; flex: 1; color: var(--texte-2); }
+}
 .lw-center .lw-section-body .form-row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 0 0 10px; }
 .lw-center .lw-section-body .form-row > * { flex: 0 0 auto; width: 100%; min-width: 0; margin: 0; }
 .lw-center .lw-section-body label[for] { display: block; line-height: 1.3; }

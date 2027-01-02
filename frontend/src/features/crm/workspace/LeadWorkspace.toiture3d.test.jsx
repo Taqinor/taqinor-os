@@ -1,6 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
-import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
-import { installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import ventesApi from '../../../api/ventesApi'
@@ -8,21 +6,12 @@ import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractS
 import Conception3DPage from '../../../pages/ventes/Conception3DPage'
 import { createAutoQuote } from '../../ventes/autoQuote'
 
-/* L5F-207 — la fiche du lead n'a plus d'action « concevoir la toiture » : son
-   entrée de menu est retirée depuis ACAL904, l'action et ses deux dialogues
-   n'avaient plus de déclencheur. Les règles PV22 / QJR636 / ACAL1325 que cette
-   suite gardait PAR l'action sont gardées ici sur les chemins vivants : la page
+/* L5F-207 — la fiche du lead n'a plus d'action de conception du toit (son absence
+   du menu est gardée par `IdentityRail.test.jsx`, ACAL904). Les règles PV22 /
+   QJR636 / ACAL1325 sont gardées ici sur les chemins vivants : la page
    « Conception 3D » (choix du devis à calepiner) et le devis automatique
    (`createAutoQuote`, le bouton de devis automatique de la fiche). */
 
-vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
-
-// Le rail est intercepté pour rejouer l'ancien geste contre le contrat `onAction`.
-vi.mock('./IdentityRail', async () => (await import('../../../test/leadWorkspaceMocks'))
-  .identityRailMock([[['toiture-3d'], 'toiture-3d']]))
-
-vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiLeadWorkspace())
 vi.mock('../../../api/ventesApi', () => ({
   default: { getDevis: vi.fn(), creerDevisAuto: vi.fn() },
 }))
@@ -33,9 +22,9 @@ vi.mock('react-router-dom', async (importOriginal) => {
   return { ...actual, useNavigate: () => navigateMock }
 })
 
-const LEAD = { id: 88, nom: 'Alaoui', prenom: 'Youssef', stage: 'NEW', is_archived: false }
+beforeEach(() => { vi.clearAllMocks() })
 
-installerHooksLeadWorkspace()
+const LEAD = { id: 88, nom: 'Alaoui', prenom: 'Youssef', stage: 'NEW', is_archived: false }
 
 const ouvrirConception = (results) => {
   ventesApi.getDevis.mockResolvedValue({ data: { count: results.length, results } })
@@ -43,19 +32,6 @@ const ouvrirConception = (results) => {
 }
 
 const devisAuto = (lead) => createAutoQuote({ lead, discountStr: '0' })
-
-describe('L5F-207 — l’action de conception a quitté la fiche', () => {
-  it('rejouer l’ancien geste ne lit aucun devis, n’en crée aucun, n’ouvre rien', async () => {
-    renderLeadWorkspace({ lead: LEAD })
-    fireEvent.click(screen.getByText('toiture-3d'))
-    await new Promise((r) => setTimeout(r, 0))
-    expect(ventesApi.getDevis).not.toHaveBeenCalled()
-    expect(ventesApi.creerDevisAuto).not.toHaveBeenCalled()
-    expect(navigateMock).not.toHaveBeenCalled()
-    expect(screen.queryByTestId('pv22-choix-devis')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('pv22-devis-auto-impossible')).not.toBeInTheDocument()
-  })
-})
 
 describe('PV22 — résolution du devis à concevoir (chemins vivants)', () => {
   it('UN seul devis concevable : le serveur filtre, on l’ouvre, aucun devis créé', async () => {

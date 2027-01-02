@@ -443,6 +443,32 @@ test.describe('la fiche en clair, groupes ouverts', () => {
   })
 })
 
+test.describe('L5F-228 — un champ date vide au téléphone', () => {
+  test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+  test('se dit « + Ajouter » comme les autres champs vides, et rend la saisie du navigateur au focus', async ({ page }) => {
+    await ouvrirFiche(page)
+    await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+    const champ = page.locator(`${CORPS} #lf-date-cloture`)
+    const texte = () => champ.evaluate((el) => getComputedStyle(el, '::before').content)
+    await champ.scrollIntoViewIfNeeded()
+    await expect.poll(texte).toBe('"+ Ajouter"')
+    const couleurs = await champ.evaluate((el) => [
+      getComputedStyle(el, '::before').color,
+      getComputedStyle(el.closest('.lw-body--edit').querySelector('#lf-telephone'), '::placeholder').color,
+    ])
+    expect(couleurs[0]).toBe(couleurs[1])
+    await champ.focus()
+    expect(await texte()).toBe('none')
+    await champ.fill('2030-01-07')
+    await champ.blur()
+    expect(await texte()).toBe('none')
+    await champ.fill('')
+    await champ.blur()
+    await expect.poll(texte).toBe('"+ Ajouter"')
+  })
+})
+
 // Maquette : le menu des étapes a un titre et l'étape courante s'y lit en gras, jamais grisée.
 test.describe('le menu des étapes', () => {
   test.use({ viewport: BUREAUX[1] })
