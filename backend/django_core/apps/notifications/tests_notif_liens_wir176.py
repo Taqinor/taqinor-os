@@ -816,6 +816,9 @@ class ChacunOuvreSaPageTests(TestCase):
              '/portail/administration?onglet=demandes-ticket'),
             ('Technicien responsable', E.PORTAIL_DEMANDE_CLIENT,
              '/portail/administration?onglet=documents-client', ''),
+            # Elle ouvre l'écran, pas l'onglet des demandes de ticket.
+            ('Admin Ventes', E.PORTAIL_DEMANDE_CLIENT,
+             '/portail/administration?onglet=demandes-ticket', ''),
             ('Admin Ventes', E.ADSENGINE_ALERT, '/publicite/regles', ''),
             ('Commercial responsable', E.INTERVENTION_REPLANIFIEE,
              '/planification/suivi-gps', ''),

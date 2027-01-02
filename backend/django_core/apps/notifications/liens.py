@@ -153,8 +153,11 @@ def normaliser(lien):
 
 def lien_a_ouvrir(user, event_type, lien):
     """La page montrée à ``user`` : celle de l'émetteur, sinon celle du type,
-    et chaîne vide quand il ne peut ouvrir ni l'une ni l'autre."""
-    pages = [normaliser(lien), DESTINATIONS.get(event_type, '')]
+    et chaîne vide quand il ne peut ouvrir ni l'une ni l'autre. Le même écran
+    sur un autre onglet n'est pas un repli : il ne montre pas l'objet."""
+    voulue, generale = normaliser(lien), DESTINATIONS.get(event_type, '')
+    meme_ecran = voulue and voulue.split('?')[0] == generale
+    pages = [voulue, '' if meme_ecran else generale]
     if _COMPTE in pages:
         pages.append(_APPAREILS)
     return next((p for p in pages if p and peut_ouvrir(user, p)), '')
