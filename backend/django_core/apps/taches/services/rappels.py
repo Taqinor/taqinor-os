@@ -374,15 +374,22 @@ def annuler_rappels(tache, collecte=None):
     return ops
 
 
-def _a_suivi_l_heure(close):
+def _a_suivi_l_heure(close, anciens):
     """Le rappel dépend-il de l'heure de `close` ? Non s'il était déjà posé quand elle a changé et n'a pas bougé avec
     elle (14 h avec un rappel à 9 h, celle-ci mise à 10 h : 9 h n'est pas « une heure avant »)."""
     gestes = GesteAnnulable.objects.filter(
         company_id=close.company_id, proprietaire_id=close.proprietaire_id, annule_le__isnull=True,
         operations__contains=[{'objet': 'tache', 'id': close.pk, 'champ': 'heure_debut'}])
-    faits = [(g.created_at, {
-        op['id'] for op in g.operations if (op.get('objet'), op.get('champ')) == ('rappel', 'heure')}) for g in gestes]
-    return lambda r: any(r.pk in suivis for _, suivis in faits) or not any(r.created_at < quand for quand, _ in faits)
+    gestes = [(g.created_at, [op for op in g.operations if op.get('objet') == 'rappel']) for g in gestes]
+    glisses = {op['id'] for _, ops in gestes for op in ops if op.get('champ') == 'heure'}
+    # déjà envoyé, il a été reposé par ce changement (`_resonner`) : à une autre heure que l'envoyé, il a suivi
+    reposes = {op['id'] for _, ops in gestes for op in ops if op['op'] == 'creation'}
+
+    def suit(rappel):
+        if rappel.pk in reposes:
+            return all(a.pk == rappel.pk or a.heure != rappel.heure for a in anciens)
+        return rappel.pk in glisses or not any(rappel.created_at < quand for quand, _ in gestes)
+    return suit
 
 
 def heriter_rappels(acteur, close, suivante, ops):
@@ -394,7 +401,7 @@ def heriter_rappels(acteur, close, suivante, ops):
                .filter(company_id=close.company_id, tache_id=close.pk, ancre=AncreRappel.JOUR_PREVU)
                .filter(Q(pk__in=tus) | Q(statut__in=(StatutRappel.ENVOYE, StatutRappel.MANQUE))).order_by('jour', 'pk'))
     poses, libres = {}, MAX_PAR_COMPTE - rappels_de(acteur).filter(statut=StatutRappel.EN_ATTENTE).count()
-    suit, nul = _a_suivi_l_heure(close), datetime.timedelta(0)
+    suit, nul = _a_suivi_l_heure(close, anciens), datetime.timedelta(0)
     # un rappel qui insiste garde son écart : toute la suite glisse comme le premier
     glisses = [(r, _glissement(suivante, premier, close.heure_debut) if suit(premier) else nul)
                for premier, *suite in _groupes(anciens) for r in (premier, *suite)]

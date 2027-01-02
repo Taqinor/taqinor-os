@@ -211,6 +211,25 @@ class SuivreLOuverteTests(TestCase):
                     tache=suivante['id']).order_by('jour', 'heure')]
                 self.assertEqual(rendus, poses)
 
+    def test_heure_un_rappel_deja_envoye_ne_revient_pas_deux_fois(self):
+        # 14 h, rappel déjà envoyé, celle-ci mise après-demain à 10 h : il y est reposé ; la suivante a le sien, un seul
+        for heure, repose in (('13:45', '09:45'), ('09:00', '09:00')):
+            with self.subTest(heure=heure):
+                r, tache = self.serie()
+                hier = self.le(-1)
+                Tache.objects.filter(pk=tache.pk).update(
+                    jour_prevu=hier, occurrence_du=hier, heure_debut=datetime.time(14))
+                Rappel.objects.create(company_id=tache.company_id, proprietaire=self.u, tache=tache, jour=hier,
+                                      heure=datetime.time.fromisoformat(heure), ancre='jour_prevu', statut='envoye')
+                tache.refresh_from_db()
+                self.assertEqual(self.post(f'taches/{tache.pk}/planifier/', {
+                    'jour_prevu': self.le(2).isoformat(), 'moment': '', 'heure_debut': '10:00', 'quelque_jour': False,
+                    'lock_version': tache.lock_version}).status_code, 200)
+                self.assertEqual(f"{Rappel.objects.get(tache=tache, statut='en_attente').heure:%H:%M}", repose)
+                self.client_.patch(f'{URL}recurrences/{r.pk}/', {'heure_serie': '14:00'}, format='json')
+                self.assertEqual([f'{x.heure:%H:%M}' for x in Rappel.objects.filter(
+                    tache=self.suivante(tache)['id'])], [heure])
+
     def test_heure_toutes_les_suivantes_la_prennent(self):
         r, tache = self.serie()
         self.assertEqual(self.heure(tache, r)[0], '11:00')

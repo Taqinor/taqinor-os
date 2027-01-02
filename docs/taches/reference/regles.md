@@ -417,7 +417,7 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
 - Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Posé dans la fiche, N compte celle-ci et les suivantes : `date_debut` devient l'occurrence ouverte (PT-15). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
   recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. L'HEURE passe à la suivante ;
-  changée, l'écran demande : « celle-ci seulement » écrit `heure_serie`, que les suivantes gardent jusqu'à un « toutes » ; un rappel lié à l'heure la suit. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
+  changée, l'écran demande : « celle-ci seulement » écrit `heure_serie`, que les suivantes gardent jusqu'à un « toutes » ; un rappel lié à l'heure la suit s'il avait suivi le changement (9 h pour 14 h, celle-ci mise à 10 h : reste 9 h), avec toute son insistance. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.
 - **« Celle-ci seulement » / « Toutes les suivantes » (PT-18)** : déplacer une occurrence ne touche jamais la règle ;
   l'écran demande ensuite, seulement si le nouveau jour n'est pas déjà un jour de la série (jamais pour une routine,
@@ -812,7 +812,7 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
   journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.
 - **Notes et check-lists sans réseau (PT-19)** : avec la journée, l'appareil garde celles des tâches ouvertes prévues, à
   rendre ou gardées jusqu'à DEMAIN (200 au plus, relues toutes les 5 min au plus) et celles des 50 dernières fiches
-  lues. Elles se LISENT, avec l'heure de lecture ; un point s'y coche, rien ne s'y écrit ni ne s'y ajoute ; par compte et société, vidées à la
+  lues. Elles se LISENT, avec l'heure de lecture ; un point s'y coche, rien ne s'y écrit ni ne s'y ajoute (même en ligne, la coche est gardée sur l'appareil jusqu'à la réponse ; UN envoi à la fois, le dernier état gagne) ; par compte et société, vidées à la
   déconnexion ; une tâche confidentielle n'est pas servie à une session d'assistance.
 - **Phrase tapée sans réseau** : « demain », « ce soir », « à 15 h » se lisent au moment où elle a été ÉCRITE, pas à
   celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche faite
