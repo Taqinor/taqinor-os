@@ -59,6 +59,7 @@ SANS_ACCENTS = ''.join(
     unicodedata.normalize('NFD', c)[0] for c in _LETTRES_ACCENTUEES)
 _TABLE = str.maketrans(ACCENTS, SANS_ACCENTS)
 # Grave, aigu, circonflexe, tilde, tréma, rond, cédille, écrits à part.
+_SEPARATEURS = '[^A-Za-z0-9]'
 _ACCENTS_SEULS = '\u0300\u0301\u0302\u0303\u0308\u030a\u0327'
 
 
@@ -72,12 +73,19 @@ def _texte_normalise(champ):
                 function='translate', output_field=TextField())
 
 
-def contient(champ, mot):
+def contient(champ, mot, *, colle=True):
     """Q : ``champ`` contient ``mot``, accents et majuscules mis à part. Un nom
-    venu d'un Mac ou d'un iPhone écrit « é » en deux signes : l'accent seul est ôté."""
+    venu d'un Mac ou d'un iPhone écrit « é » en deux signes : l'accent seul est ôté.
+    ``colle`` : une référence ou un numéro se compare aussi sans ses séparateurs
+    (« DEV2027010007 » vaut « DEV-202701-0007 »)."""
     lu = Func(F(champ), Value(ACCENTS + _ACCENTS_SEULS), Value(SANS_ACCENTS),
               function='translate', output_field=TextField())
-    return Q(IContains(lu, sans_accents(unicodedata.normalize('NFC', mot))))
+    critere = Q(IContains(lu, sans_accents(unicodedata.normalize('NFC', mot))))
+    serre = re.sub(_SEPARATEURS, '', mot)
+    if colle and len(serre) >= 6 and sum(c.isdigit() for c in serre) >= 4:
+        critere |= Q(IContains(Func(F(champ), Value(_SEPARATEURS), Value(''), Value('g'),
+                                    function='regexp_replace', output_field=TextField()), serre))
+    return critere
 
 
 def expression_vecteur(champs):

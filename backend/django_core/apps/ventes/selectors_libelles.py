@@ -157,7 +157,7 @@ def devis_fige_par_statut(devis):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', mots=(), fiches=None):
+def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', telephone='', mots=(), fiches=None):
     """DT-35 — devis et factures dont les pièces se lisent depuis une fiche
     ``client``, ``lead`` ou ``devis``, ou dont le client ou la référence
     contient ``q`` (ou l'un des ``mots``) : ``[{'model', 'id', 'libelle', 'reference', 'client',
@@ -178,6 +178,10 @@ def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', mots=(), 
         for mot in mots or [q]:
             du_devis |= (contient('client__nom', mot) | contient('client__prenom', mot)
                          | contient('reference', mot))
+        de_la_facture = du_devis
+    elif telephone:
+        # Un numéro est une coordonnée : il ne se cherche qu'avec ``client_pii_voir``.
+        du_devis = contient('client__telephone', telephone) if user.can_view_client_pii else Q(pk__in=[])
         de_la_facture = du_devis
     elif client:
         du_devis = de_la_facture = Q(client_id=client)

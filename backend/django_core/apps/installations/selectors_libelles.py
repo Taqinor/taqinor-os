@@ -60,7 +60,7 @@ def libelles_installations(user, *, chantier=None, intervention=None):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None, **_autres):
+def fiches_a_pieces(user, *, client=None, lead=None, q='', telephone='', mots=(), fiches=None, **_autres):
     """DT-35 — chantiers dont les pièces se lisent depuis une fiche ``client``
     ou ``lead``, ou dont le client ou la référence contient ``q`` (ou l'un
     des ``mots``) :
@@ -83,6 +83,8 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None,
         for mot in mots or [q]:
             critere |= (contient('client__nom', mot) | contient('client__prenom', mot)
                         | contient('reference', mot))
+    elif telephone:
+        critere = contient('client__telephone', telephone) if user.can_view_client_pii else Q(pk__in=[])
     elif client:
         critere = Q(client_id=client)
     elif lead:

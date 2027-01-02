@@ -20,14 +20,19 @@ VIDES = frozenset('a au aux d de des du en et l la le les pour sur'.split())
 JOUR = r'(?P<j>\d{1,2})[/.-](?P<m>\d{1,2})[/.-](?P<a>20\d\d)|(?P<a2>20\d\d)-(?P<m2>\d{2})-(?P<j2>\d{2})'
 DU_MOIS = rf'(?P<nom>{"|".join(MOIS)})\s+(?P<a3>20\d\d)'
 DATE = re.compile(rf'(?<![\w/-])(?:{JOUR}|{DU_MOIS})(?![\w/-])', re.IGNORECASE)
+# Un numéro marocain sous toutes ses écritures, ou un numéro étranger avec son « + ».
+TELEPHONE = re.compile(
+    r'(?<![\w-])(?:(?:\+|00)?212[ .-]?(?:\(?0\)?[ .-]?)?[5-8](?:[ .-]?\d){8}'
+    r'|0[5-8](?:[ .-]?\d){8}|\+\d(?:[ .-]?\d){8,13})(?![\w-])')
 # Une nature se lit aussi sur la pièce : « photo bennani » trouve IMG_4821.jpg.
 MODELES = {'facture': 'facture', 'devis': 'devis', 'chantier': 'installation'}
 
 
 class Terme(NamedTuple):
-    """Une idée tapée : ses écritures, et ses dates si c'en est une."""
+    """Une idée tapée : ses écritures, et ses dates ou son numéro si c'en est un."""
     ecritures: tuple
     jours: tuple = ()
+    telephone: str = ''
 
 
 def _terme_de_date(lue):
@@ -46,31 +51,37 @@ def _terme_de_date(lue):
     return Terme(tuple(jour.strftime(forme) for forme in formes), (jour, jour))
 
 
+def _terme_de_numero(ecrit):
+    """Les neuf derniers chiffres : « 0661… » et « +212 661… » sont le même."""
+    numero = re.sub(r'\D', '', ecrit)[-9:]
+    return Terme((numero,), telephone=numero)
+
+
 def _singulier(mot):
     return mot[:-1] if len(mot) > 4 and mot[-1] in 'sx' and mot.isalpha() and mot != 'devis' else mot
 
 
 def termes(q):
     """Les ``MOTS_MAX`` premières idées de ``q`` ; toutes doivent être trouvées."""
-    texte, dates = sans_accents(str(q)), []
+    texte, trouves = sans_accents(str(q)), []
 
     def retenir(lue):
-        terme = _terme_de_date(lue)
+        terme = _terme_de_date(lue) if lue.re is DATE else _terme_de_numero(lue[0])
         if terme is None:
             return lue[0]
-        dates.append(terme)
+        trouves.append(terme)
         return ' '
 
-    reste = DATE.sub(retenir, texte)
+    reste = TELEPHONE.sub(retenir, DATE.sub(retenir, texte))
     mots = [m for m in (m.strip('.-/') for m in re.split(r'[\s,;:!?()"«»“”\'’]+', reste)) if m]
-    utiles = [m for m in mots if m.lower() not in VIDES] or ([] if dates else mots)
-    return (dates + [Terme((_singulier(m.lower()),)) for m in utiles])[:MOTS_MAX]
+    utiles = [m for m in mots if m.lower() not in VIDES] or ([] if trouves else mots)
+    return (trouves + [Terme((_singulier(m.lower()),)) for m in utiles])[:MOTS_MAX]
 
 
 def _ecrit(champ, terme):
     critere = Q()
     for ecriture in terme.ecritures:
-        critere |= contient(champ, ecriture)
+        critere |= contient(champ, ecriture, colle=not terme.jours)
     return critere
 
 

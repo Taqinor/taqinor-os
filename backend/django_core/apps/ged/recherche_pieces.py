@@ -22,7 +22,8 @@ def _par_mot(user, q):
     le fichier (nom, date, nature) ou dans le nom de sa fiche (client, référence)."""
     des_pieces, des_documents = Q(), Q()
     for terme in termes(q):
-        fiches = [] if terme.jours else fiches_liees(user, q=terme.ecritures[0])
+        cherche = {'telephone': terme.telephone} if terme.telephone else {'q': terme.ecritures[0]}
+        fiches = [] if terme.jours else fiches_liees(user, **cherche)
         critere, _index = cibles(fiches)
         des_pieces &= piece_dit(terme) | critere
         des_documents &= document_dit(terme) | tient_a(fiches, critere)
