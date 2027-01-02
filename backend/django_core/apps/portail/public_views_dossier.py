@@ -3,7 +3,6 @@
 expiré rend le même 404 ; une facture d'un autre client aussi."""
 import logging
 
-from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -48,11 +47,9 @@ def _indisponible():
 
 
 def _fichier(octets, nom, mime, disposition):
-    reponse = HttpResponse(octets, content_type=mime)
-    nom = nom.replace('"', '').replace('\r', '').replace('\n', '')
-    reponse['Content-Disposition'] = f'{disposition}; filename="{nom}"'
-    reponse['X-Content-Type-Options'] = 'nosniff'
-    return reponse
+    from apps.ged.reponses import reponse_fichier
+    # FIC-1 — un nom arabe garde son nom et son extension ; aucun saut de ligne dans l'en-tête.
+    return reponse_fichier(octets, mime, disposition, ' '.join(nom.split()), sandbox=False)
 
 
 def _pdf(rendre):
