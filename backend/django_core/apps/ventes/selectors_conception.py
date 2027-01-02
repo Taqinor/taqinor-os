@@ -302,31 +302,33 @@ def _autre_taille(produits, table):
     return (au_devis, int(a_la_conception)) if differe else None
 
 
-def _payback_servi(version, valeurs):
+def _payback_servi(version, valeurs, devis=None):
     """Relecture E6 — le payback SERVI À LA LECTURE (jamais rangé périmé) : par option, LA
     fonction du PDF (``quote_engine/pricing.payback_publiable``, appelée telle quelle) sur
     l'investissement TTC de l'option du devis de référence et l'économie de la conception,
     provision d'onduleur au prix de ses lignes ; ``source: 'devis'``. Rend ``(valeurs,
-    {devis_ref, motif})`` ; sans devis : payback ``None`` et le motif dit."""
+    {devis_ref, motif})`` ; sans devis : payback ``None`` et le motif dit. ``devis`` : le devis accepté d'un lead signé,
+    seul à faire référence alors (``conception/devis_accepte.py``)."""
     import copy
 
     if version.etat != 'complet' or version.marche == 'agricole':
         return valeurs, {'devis_ref': None, 'motif': None}
-    devis = _devis_de_reference(version)
+    signe, devis = devis is not None, devis or _devis_de_reference(version)
     if devis is None:
         return valeurs, {'devis_ref': None, 'motif': MOTIF_PAYBACK_SANS_DEVIS}
     from . import offres_tailles
     from .conception.valeurs import entrees_du_payback
     from .domain.role_ligne import role_de_ligne
     from .quote_engine.pricing import payback_publiable
-    from .utils.options import lignes_avec_produit, option_totaux
+    from .utils.options import deux_options_declarees, lignes_avec_produit, option_totaux
 
     servies, lignes = copy.deepcopy(valeurs), list(lignes_avec_produit(devis))
     if version.marche in ('commercial', 'industriel'):
         # T4-X6-006 — C&I : LE retour que le PDF du devis imprime, lu, jamais recalculé.
         for option, table in servies.items():
             if 'payback' in table:
-                table['payback'] = _payback_ci(devis, option, len(servies) > 1)
+                table['payback'] = _payback_ci(devis, option, len(servies) > 1 or (
+                    signe and deux_options_declarees(devis, lignes=lignes)))
         return servies, {'devis_ref': devis.reference, 'motif': None}
     decoupees = _lignes_par_option(devis, list(servies), lignes)
     motif, motifs = None, {}  # rejeu 22 : un motif PAR option (sa colonne), jamais celui de l'autre
