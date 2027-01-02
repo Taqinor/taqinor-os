@@ -1,8 +1,41 @@
 # Lot 3 de la liste des leads — rapport de la session « écran »
 
-**leads-density vert : 927da6415f**
+**Sans responsable corrigé : dd09abc410**
 
-**prêt pour refusion : 927da6415f** (code jugé ; seul ce rapport le suit). Aucune fusion depuis 4834c8be8c.
+**prêt pour refusion : dd09abc410** (code jugé ; seul ce rapport le suit). `leads-density` vert depuis 927da6415f. Aucune fusion depuis 4834c8be8c.
+
+## Essai 5 : « Sans responsable » (L5F-163)
+
+**Cause.** La clé `?owner=` de l'adresse servait deux fois : au filtre Responsable (un nom, ou `__sans__`) et au lien du cockpit (un identifiant). Dès que le filtre s'écrivait dans l'adresse, l'écran le relisait comme un identifiant, ne trouvait personne et vidait tout.
+
+**Plus large que le verdict.** Choisir une personne par son nom, et ouvrir la liste depuis le cockpit d'équipe ou les Rapports, donnait aussi 0 lead. Vu avant correction sur la pile locale.
+
+| Adresse (93 leads inventés) | Avant | Après |
+|---|---|---|
+| `owner=__sans__` | 0 ligne, toutes les vues à 0 | 3 lignes, « À traiter » garde 91 |
+| `owner=<nom>` | 0 ligne | 42 lignes |
+| `owner=<identifiant>` | 0 ligne | 42 lignes, l'adresse prend le nom |
+
+**Ce qui a changé**
+
+1. `?owner=` n'est plus lu que par le filtre. Un identifiant y est remplacé par le nom de la personne dès qu'un lead lu le porte. « Sans responsable » n'est jamais envoyé au serveur : la liste n'envoie pas ce filtre, et `compteurs/` n'accepte qu'un identifiant. L'écran compte alors lui-même. **Aucun changement du serveur n'est nécessaire.**
+2. Un filtre refusé par le serveur (400) est retiré de l'écran, de l'adresse et de la session, avec « Filtre « Responsable » non reconnu : il a été retiré. ». Le message brut ne s'affiche plus dans ce cas.
+3. Tests : quatre cas dans `LeadsPage.vueATraiter.test.jsx` et un parcours dans `e2e/leads.spec.js` (clic sur la vue, puis retour sur la page), tous rouges sur l'ancien code.
+
+Le 400 et son message brut n'ont pas été reproduits en cliquant sur la pile locale ; le retrait du filtre refusé est vérifié par test, avec un refus simulé.
+
+**Pas touchés ce coup-ci, pour le lot d'après** : L5F-176 (« Relance commerci… » sur la carte de 28 caractères), L5F-178 (5e carte coupée à 1440), L5F-167 (par étape vers liste), L5F-064 et L5F-115 (demandes au serveur plus bas). L5F-176 et L5F-178 tirent en sens contraire : un texte entier prend une ligne, donc une carte.
+
+### Contrôles à dd09abc410
+
+| Contrôle | Résultat |
+|---|---|
+| Tests d'écran `pages/crm`, `features/crm`, `api` | 4 299 réussis, 0 échec ; les autres dossiers n'ont pas été rejoués |
+| `node --test` | 4 673 réussis, 0 échec |
+| Playwright `leads`, `leads-board`, `leads-density`, `mobile` | 57 réussis, 1 ignoré, 0 échec |
+| ESLint, build, budget de taille, `backend-lint-fast`, CODEMAP | 0 erreur |
+| `stage-names` | les deux mêmes rouges que plus bas |
+| ERP d'essai, code fusionné de la fiche | non joués |
 
 ## Les trois rouges de `leads-density` (vus sur 552508a6b9)
 
