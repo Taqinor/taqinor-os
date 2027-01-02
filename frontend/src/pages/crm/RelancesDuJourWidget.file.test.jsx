@@ -106,6 +106,19 @@ describe('« À faire aujourd\'hui » — sélecteur et compteurs du serveur', (
     expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'all' })
   })
 
+  it('L5S-173 autre période : aucun nombre d’avant pendant son chargement, ni après sa panne', async () => {
+    mount()
+    await attendreListe()
+    let rater
+    crmApi.getRelanceEtapesDues.mockImplementation(() => new Promise((_, non) => { rater = non }))
+    fireEvent.click(scopeRadio(`Demain (${FILE.demain})`))
+    await waitFor(() => expect(scopeRadio('Demain')).toHaveAttribute('aria-checked', 'true'))
+    expect(scopeRadio('Maintenant')).toBeInTheDocument()
+    rater(new Error('réseau'))
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getAllByRole('radio').map((r) => r.textContent).join()).not.toMatch(/\d+\)/)
+  })
+
   it('un serveur qui ne sert pas `file` : les libellés restent sans compteur, jamais un nombre inventé', async () => {
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL], null))
     mount()

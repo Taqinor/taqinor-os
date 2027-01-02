@@ -62,11 +62,13 @@ export const RAISONS_SANS_CONTACT = RAISONS_FROID.filter(([code]) => ['faux_nume
 
 /** La ligne repliée de la pièce Équipe (écran étroit) : les retards SERVIS d'abord, puis le nombre de personnes ;
  *  aucun retard servi, aucun signe ni mot sur les retards. */
-export function resumeEquipe(lignes) {
+export function resumeEquipe(lignes, perime = false) {
   const servis = lignes.map((l) => l.retards).filter((n) => typeof n === 'number')
   const n = servis.reduce((a, b) => a + b, 0)
   const personnes = `${lignes.length} ${lignes.length > 1 ? 'personnes' : 'personne'}`
   if (servis.length === 0) return { etat: null, texte: personnes }
+  // L5S-173 — des retards d'avant une panne ne passent pas pour ceux de maintenant.
+  if (perime) return { etat: null, texte: 'pas à jour' }
   return { etat: n > 0 ? 'surveiller' : 'ok', texte: `${n > 0 ? `${n} ${n > 1 ? 'retards' : 'retard'}` : 'à l’heure'}, ${personnes}` }
 }
 

@@ -298,7 +298,8 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // Sélecteur : le compteur du segment vient du bloc `file`, jamais recompté.
   const optionsScope = SCOPES.map(({ value, label, cle }) => ({
     value,
-    label: file && Number.isFinite(file[cle]) ? `${label} (${formatNumber(file[cle])})` : label,
+    // L5S-173 — pendant un chargement ou après une panne, aucun nombre d'avant ne se lit comme celui de maintenant.
+    label: file && !loading && !error && Number.isFinite(file[cle]) ? `${label} (${formatNumber(file[cle])})` : label,
   }))
 
   const toutes = etapes.filter(garde)
@@ -341,7 +342,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // Sous la coque, le titre porte le compte servi de la période et les filtres tiennent sur sa ligne ; le
   // bandeau dit déjà l'avancement : la jauge ne reste que pour les lecteurs d'écran.
   const restantes = file?.[SCOPES.find((s) => s.value === scope)?.cle]
-  const titre = enCoque && Number.isInteger(restantes) && !illisible
+  const titre = enCoque && Number.isInteger(restantes) && !loading && !error
     ? `${formatNumber(restantes)} ${pl(restantes, 'relance', 'relances')} à faire${QUAND_SCOPE[scope] ?? ''}`
     : "À faire aujourd'hui"
   const porte = (

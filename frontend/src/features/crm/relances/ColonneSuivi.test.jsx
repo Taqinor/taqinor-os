@@ -118,6 +118,8 @@ describe('DispositionSuivi', () => {
     expect(resumeEquipe([{ retards: 2 }, { retards: 0 }])).toEqual({ etat: 'surveiller', texte: '2 retards, 2 personnes' })
     expect(resumeEquipe([{ retards: 0 }])).toEqual({ etat: 'ok', texte: 'à l’heure, 1 personne' })
     expect(resumeEquipe([{}, {}])).toEqual({ etat: null, texte: '2 personnes' })
+    // L5S-173 — relecture ratée : aucun nombre d'avant.
+    expect(resumeEquipe([{ retards: 2 }], true)).toEqual({ etat: null, texte: 'pas à jour' })
   })
 
   it('large : une liste filtrée vide garde la prochaine action de la file entière', () => {

@@ -676,7 +676,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         resumeControle={resumeControle}
         equipe={isResponsableOuAdmin && equipe.lignes.length > 0
           ? <EquipeSuivi commerciaux={equipe.lignes} segment={equipe.segment} perime={equipe.perime} /> : null}
-        resumeEquipe={resumeEquipe(equipe.lignes)}
+        resumeEquipe={resumeEquipe(equipe.lignes, equipe.perime)}
         file={(
           <div className="cs-suivi-pile">
       {/* Les périodes restent (D-SUIVI, CAD44) mais dans la pièce : la tête porte le compte et les pastilles seuls. */}

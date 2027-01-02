@@ -279,7 +279,7 @@ function Cockpit({ configCoque }) {
               ? <EquipeSuivi commerciaux={equipe.lignes} segment={equipe.segment} perime={equipe.perime} />
               : null}
             resumeControle={resumeControle}
-            resumeEquipe={resumeEquipe(equipe.lignes)}
+            resumeEquipe={resumeEquipe(equipe.lignes, equipe.perime)}
           />
         )}
       />
