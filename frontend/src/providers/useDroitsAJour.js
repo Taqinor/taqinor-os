@@ -9,7 +9,8 @@ const empreinte = ({ role_nom: nom, permissions }) => JSON.stringify([nom, [...(
 
 /* Le rôle a changé pendant la séance : le serveur applique le nouveau tout de
    suite, mais le menu gardait l'ancien jusqu'au rechargement. Au premier refus,
-   le profil est relu (une fois par minute au plus) et le menu suit. */
+   le profil est relu (une fois par minute au plus) et le menu suit. Un droit GAGNÉ
+   ne provoque aucun refus : il se voit quand la personne revient sur l'onglet. */
 export function useDroitsAJour() {
   const dispatch = useDispatch()
   const store = useStore()
@@ -26,7 +27,15 @@ export function useDroitsAJour() {
         toastInfo('Vos droits ont changé. Le menu montre maintenant ce que votre rôle permet.')
       }
     }
+    const auRetour = () => {
+      const { isAuthenticated, depuisProfilGarde } = store.getState().auth
+      if (document.visibilityState === 'visible' && isAuthenticated && !depuisProfilGarde && navigator.onLine !== false) relire()
+    }
     window.addEventListener(DROIT_REFUSE_EVENT, relire)
-    return () => window.removeEventListener(DROIT_REFUSE_EVENT, relire)
+    document.addEventListener('visibilitychange', auRetour)
+    return () => {
+      window.removeEventListener(DROIT_REFUSE_EVENT, relire)
+      document.removeEventListener('visibilitychange', auRetour)
+    }
   }, [dispatch, store])
 }

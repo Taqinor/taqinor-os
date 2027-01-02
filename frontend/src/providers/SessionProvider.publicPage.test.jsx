@@ -367,6 +367,16 @@ describe('rôle changé pendant la séance', () => {
     expect(lus).toHaveLength(1) // une relecture par minute au plus
   })
 
+  it("un droit gagné se voit au retour sur l'onglet", async () => {
+    store.dispatch(setCredentials({ user: { username: 'lina' }, role_nom: 'Magasinier', permissions: ['stock_voir'] }))
+    monterAvecStore()
+    const profil = { id: 6, role_nom: 'Commercial', menu_tier: 'normal', permissions: ['crm_voir', 'stock_voir'] }
+    api.defaults.adapter = async (config) => ({ status: 200, data: profil, headers: {}, config })
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(store.getState().auth.permissions).toContain('crm_voir'))
+    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith(expect.stringMatching(PHRASE)))
+  })
+
   it('sans changement de rôle, rien ne se dit', async () => {
     await jouer({ id: 5, role_nom: 'Technicien', menu_tier: 'normal', permissions: ['crm_voir', 'stock_voir'] })
     expect(toastInfo).not.toHaveBeenCalled()
