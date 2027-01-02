@@ -598,12 +598,12 @@ export default function AvanceSection({
               <div className="mt-2 flex flex-wrap items-center gap-3 text-[11.5px] text-muted-foreground">
                 {/* Code non modifiable : protégé serveur dès qu'une donnée existe (L814). */}
                 <span>Code : <code>{d.code}</code></span>
-                <label className="flex items-center gap-1.5">
+                <label className="flex min-h-11 items-center gap-1.5">
                   <Checkbox checked={!!cfEdit?.obligatoire}
                             onCheckedChange={v => setCfEdit(c => ({ ...c, obligatoire: !!v }))} />
                   Obligatoire
                 </label>
-                <label className="flex items-center gap-1.5">
+                <label className="flex min-h-11 items-center gap-1.5">
                   <Checkbox checked={!!cfEdit?.visible_liste}
                             onCheckedChange={v => setCfEdit(c => ({ ...c, visible_liste: !!v }))} />
                   Visible en liste
@@ -658,12 +658,12 @@ export default function AvanceSection({
                    value={newCf.options} onChange={e => setNewCf(c => ({ ...c, options: e.target.value }))} />
           )}
           {/* L811 — obligatoire à la création ; L812 — visible en liste. */}
-          <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          <label className="flex min-h-11 items-center gap-1.5 text-[11.5px] text-muted-foreground">
             <Checkbox checked={!!newCf.obligatoire}
                       onCheckedChange={v => setNewCf(c => ({ ...c, obligatoire: !!v }))} />
             Obligatoire
           </label>
-          <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          <label className="flex min-h-11 items-center gap-1.5 text-[11.5px] text-muted-foreground">
             <Checkbox checked={!!newCf.visible_liste}
                       onCheckedChange={v => setNewCf(c => ({ ...c, visible_liste: !!v }))} />
             Visible en liste
