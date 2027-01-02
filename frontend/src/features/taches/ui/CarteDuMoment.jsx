@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Hand, Lightbulb } from 'lucide-react'
 import { duree, heureDite } from '../lib/textes'
 import { lireTexte, ecrireTexte, viderALaDeconnexion } from '../lib/stockage'
+import { raccourcisLettre } from '../lib/clavierListe'
 
 /* ============================================================================
    TCH77 — LA carte du moment : UNE seule, en haut d'Aujourd'hui, sous la progression.
@@ -91,7 +92,8 @@ function prochaineAstuce(jour) {
   const { vues, jour: dernier } = lireAstuces()
   if (dernier === jour) return null
   const surDoigt = auDoigt()
-  return ASTUCES.find((a) => !vues.includes(a.cle) && (!a.appareil || (a.appareil === 'doigt') === surDoigt)) ?? null
+  const lettres = raccourcisLettre() // TT-95 — « Touche n » ne s'apprend pas quand elle est coupée
+  return ASTUCES.find((a) => !vues.includes(a.cle) && (lettres || a.cle !== 'touches') && (!a.appareil || (a.appareil === 'doigt') === surDoigt)) ?? null
 }
 
 function Boutons({ boutons, onRepondre, desactive }) {

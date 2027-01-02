@@ -981,6 +981,16 @@ describe('R2-067 — Projets au bureau (≥ 1024 px) : la liste à gauche, le pr
     expect(screen.getByTestId('lieu')).toHaveTextContent('/taches/projets/8')
   })
 
+  it('TT-95 — raccourcis coupés : j ne change plus de projet', async () => {
+    window.localStorage.setItem('taqinor:taches:raccourcis-lettre', '0')
+    monterBureau('/taches/projets/5')
+    const colonne = await screen.findByRole('complementary', { name: 'Liste des projets' })
+    ;(await within(colonne).findByRole('button', { name: 'Site web' })).focus()
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).keyboard('j')
+    expect(screen.getByTestId('lieu')).toHaveTextContent('/taches/projets/5')
+    window.localStorage.clear()
+  })
+
   it('↑ (focus dans la colonne) revient au projet précédent', async () => {
     monterBureau('/taches/projets/5')
     const colonne = await screen.findByRole('complementary', { name: 'Liste des projets' })

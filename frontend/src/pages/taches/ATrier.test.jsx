@@ -458,3 +458,23 @@ describe('TT-112 — À trier : le retard se dit en mots', () => {
     expect(await screen.findByText('échéance dépassée le 06/01')).not.toHaveClass('alerte')
   })
 })
+
+describe('TT-95 — À trier, raccourcis à une lettre coupés', () => {
+  afterEach(() => { window.localStorage.clear() })
+
+  it('j, e, h et n ne font rien, plus de « n » sur le bouton ; Entrée reste', async () => {
+    window.localStorage.setItem('taqinor:taches:raccourcis-lettre', '0')
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Appeler Karim')
+    await user.keyboard('j')
+    expect(document.body).toHaveFocus()
+    const titre = within(lignes()[0]).getByRole('button', { name: 'Appeler Karim' })
+    await act(async () => { titre.focus() })
+    await user.keyboard('eh')
+    expect(screen.getByTestId('position')).not.toHaveTextContent('tache=')
+    expect(document.querySelector('.saisie-bureau kbd')).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('position')).toHaveTextContent('?tache=41')
+  })
+})

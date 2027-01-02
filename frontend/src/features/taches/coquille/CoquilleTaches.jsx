@@ -21,6 +21,7 @@ import {
 } from '../horsligne/captureQueue'
 import { heureDuConflit } from '../lib/textes'
 import { MARQUE_FICHE } from '../lib/fiche'
+import { lettreCoupee, raccourcisLettre } from '../lib/clavierListe'
 
 /* ============================================================================
    TCH43 — LA coquille de l'app Tâches : UNE seule, montée par chaque page de
@@ -78,7 +79,8 @@ const TOUCHES = [
 ]
 
 function AideTouches({ ecran }) {
-  const visibles = TOUCHES.filter(([, , ecrans]) => !ecrans || ecrans.includes(ecran))
+  const lettres = raccourcisLettre() // TT-95 — coupées : l'aide ne les montre plus
+  const visibles = TOUCHES.filter(([touche, , ecrans]) => (!ecrans || ecrans.includes(ecran)) && (lettres || !/^[a-z]( \/ [a-z])?$/.test(touche)))
   return (
     // focus initial sur la liste : au bureau, la poignée (premier focalisable de la feuille) est masquée et ne prend
     // pas le focus — sans lui, Échap (écouté par la feuille) ne fermait pas l'aide
@@ -282,7 +284,7 @@ export function SaisieBureau({ onClick }) {
       <button type="button" className="saisie-bureau bureau-seul" onClick={onClick}>
         <Plus className="i" aria-hidden="true" />
         Ajouter une tâche
-        <kbd aria-hidden="true">n</kbd>
+        {raccourcisLettre() ? <kbd aria-hidden="true">n</kbd> : null}
       </button>
       <div className="saisie-ancre bureau-seul" />
     </>
@@ -409,7 +411,7 @@ export default function CoquilleTaches({
   // la bloquent pas. Elle n'écrit rien (aucun raccourci destructif).
   useEffect(() => {
     const surTouche = (e) => {
-      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || lettreCoupee(e)) return
       if (e.target?.closest?.(`input, textarea, select, [contenteditable="true"], ${MODALE}`)) return
       if (document.querySelector(MODALE)) return
       e.preventDefault()

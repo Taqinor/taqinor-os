@@ -239,6 +239,13 @@ describe('R2-015 — une astuce par appareil : le balayage n\'est jamais appris 
     ])
   })
 
+  it('TT-95 — raccourcis coupés : l\'astuce « Touche n » ne se montre pas', async () => {
+    window.localStorage.setItem('taqinor:taches:raccourcis-lettre', '0')
+    const vues = await lesAstuces(['2031-03-01', '2031-03-02'], false)
+    expect(vues).toEqual(["Glisse une tâche sur l'agenda pour lui donner une heure.", 'Tape #nom pour ranger dans un projet.'])
+    window.localStorage.clear()
+  })
+
   it('au doigt : le balayage, puis l\'appui long, puis #nom ; jamais les touches du clavier', async () => {
     const vues = await lesAstuces(['2031-02-01', '2031-02-02', '2031-02-03', '2031-02-04'], true)
     expect(vues).toEqual([

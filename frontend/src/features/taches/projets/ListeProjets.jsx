@@ -14,6 +14,7 @@ import LigneProjet, { PRIORITES } from './LigneProjet'
 import FeuilleACrans, { naviguerApresFeuille } from '../ui/FeuilleACrans'
 import ChargementTardif from '../ui/ChargementTardif'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
+import { lettreCoupee } from '../lib/clavierListe'
 import { accord, useJourCourant } from '../lib/textes'
 import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { BandeauPasAJour } from '../aujourdhui/Sections'
@@ -466,7 +467,7 @@ export function AsideProjets({ ouvertId }) {
 
   const navigables = useMemo(() => [...actifsOrdonnes, ...(pauseOuverte ? enPause : [])], [actifsOrdonnes, enPause, pauseOuverte])
   const surTouche = (e) => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || lettreCoupee(e)) return
     if (e.target.closest?.('input, textarea, select, [role="menu"], [role="dialog"]')) return
     const suivant = e.key === 'j' || e.key === 'ArrowDown'
     const precedent = e.key === 'k' || e.key === 'ArrowUp'
