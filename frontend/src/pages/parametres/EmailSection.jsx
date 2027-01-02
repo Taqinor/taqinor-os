@@ -166,9 +166,8 @@ export default function EmailSection() {
           </div>
           </>)}
           <p className="mt-3 text-[11px] text-muted-foreground">
-            Activation (administrateur serveur) : définir
-            {' '}<code>EMAIL_BACKEND</code>,{' '}<code>BREVO_API_KEY</code> et
-            {' '}<code>DEFAULT_FROM_EMAIL</code> dans l'environnement.
+            Ce compte se branche sur le serveur, pas depuis cet écran : demandez-le à la
+            personne qui gère l’hébergement.
           </p>
         </CardContent>
       </Card>
@@ -224,6 +223,12 @@ export default function EmailSection() {
                   </span>
                 )}
               </div>
+              {t.cle === 'relance' && (
+                <p className="mb-2 text-[11.5px] text-muted-foreground">
+                  Le nom et le message d&apos;un niveau de relance (onglet Messages) passent
+                  avant ce modèle : il sert quand le niveau n&apos;a pas de message.
+                </p>
+              )}
               <Field label="Sujet" htmlFor={`pe-email-sujet-${t.cle}`}>
                 <Input id={`pe-email-sujet-${t.cle}`} value={t.sujet}
                        onChange={e => setTemplateField(t.cle, 'sujet', e.target.value)} />

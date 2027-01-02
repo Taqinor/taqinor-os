@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), annulerGeste: vi.fn(), creerEtiquette: vi.fn(),
   listerToutesLesEtiquettes: vi.fn(), listerVues: vi.fn(), creerVue: vi.fn(), rechercher: vi.fn(),
   listerTaches: vi.fn(), listerToutesLesTaches: vi.fn(), listerTousLesProjets: vi.fn(),
+  modifierEtiquette: vi.fn(), supprimerEtiquette: vi.fn(), modifierVue: vi.fn(), supprimerVue: vi.fn(),
 }))
 vi.mock('../../../api/tachesApi', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -220,5 +221,104 @@ describe('TCH166 — vues enregistrées dans la Recherche', () => {
     await plusDeFiltres(user)
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Étiquette' }), '2')
     await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ etiquette: 2 }), { suppressErrorToast: true }))
+  })
+})
+
+describe('TT-118 — renommer et supprimer depuis l\'écran', () => {
+  beforeEach(() => {
+    api.lireTache.mockResolvedValue({ data: tache })
+    api.annulerGeste.mockResolvedValue({ data: { restaurees: [], conflits: [], deja: false } })
+    api.listerToutesLesEtiquettes.mockResolvedValue(etiquettes.results)
+    api.rechercher.mockResolvedValue({ data: recherche })
+    api.listerVues.mockResolvedValue({ data: vues })
+    api.modifierEtiquette.mockImplementation((id, { nom }) => Promise.resolve({ data: { id, nom, couleur: 'ciel', geste_id: 41 } }))
+    api.supprimerEtiquette.mockResolvedValue({ data: { geste_id: 42 } })
+    api.modifierVue.mockImplementation((id, { nom }) => Promise.resolve({ data: { ...vues.results[0], id, nom, geste_id: 43 } }))
+    api.supprimerVue.mockResolvedValue({ data: { geste_id: 44 } })
+  })
+  afterEach(() => {
+    vi.clearAllMocks()
+    reinitialiserGestes()
+  })
+
+  const choisir = async (user, nom, geste) => {
+    await user.click(screen.getByRole('button', { name: `Modifier « ${nom} »` }))
+    await user.click(await screen.findByRole('menuitem', { name: geste }))
+  }
+  const annuler = async (user) => user.click(within(await screen.findByRole('group', { name: 'Geste effectué' })).getByRole('button', { name: 'Annuler' }))
+  const ouvrirFiche = async (user) => {
+    render(<div className="tch"><Fiche id={20} aujourdhui={AUJOURDHUI} onFermer={vi.fn()} /><ZoneAnnonces /></div>)
+    await screen.findByRole('textbox', { name: 'Titre' })
+    await user.click(screen.getByRole('button', { name: 'Plus' }))
+    await screen.findByRole('button', { name: 'magasin' })
+  }
+  const ouvrirVues = async (user) => {
+    render(<MemoryRouter initialEntries={['/taches/recherche?q=devis']}><div className="tch"><Recherche aujourdhui={AUJOURDHUI} /></div></MemoryRouter>)
+    await screen.findByRole('region', { name: /Ouvertes/ })
+    await user.click(screen.getByRole('button', { name: 'Plus de filtres' }))
+    await screen.findByRole('button', { name: 'Haute cette semaine' })
+  }
+
+  it('étiquette renommée depuis la fiche : le nom change, « Annuler » défait et relit', async () => {
+    const user = userEvent.setup()
+    await ouvrirFiche(user)
+    await choisir(user, 'magasin', 'Renommer')
+    const champ = screen.getByRole('textbox', { name: 'Nouveau nom de « magasin »' })
+    await user.clear(champ)
+    await user.type(champ, 'dépôt{Enter}')
+    await waitFor(() => expect(api.modifierEtiquette).toHaveBeenCalledWith(2, { nom: 'dépôt' }, SOUS_LE_CHAMP))
+    expect(await screen.findByRole('button', { name: 'dépôt' })).toBeInTheDocument()
+    await annuler(user)
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(41))
+    expect(await screen.findByRole('button', { name: 'magasin' })).toBeInTheDocument()
+  })
+
+  it('nom déjà pris : le message du serveur sous le champ, la saisie reste', async () => {
+    const user = userEvent.setup()
+    api.modifierEtiquette.mockRejectedValue(erreurHttp({ nom: ['Une étiquette « appels » existe déjà.'] }, 400))
+    await ouvrirFiche(user)
+    await choisir(user, 'magasin', 'Renommer')
+    const champ = screen.getByRole('textbox', { name: 'Nouveau nom de « magasin »' })
+    await user.clear(champ)
+    await user.type(champ, 'appels{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Une étiquette « appels » existe déjà.')
+    expect(champ).toHaveValue('appels')
+  })
+
+  it('étiquette supprimée : elle part sans confirmation, « Annuler » la rend', async () => {
+    const user = userEvent.setup()
+    await ouvrirFiche(user)
+    await choisir(user, 'magasin', 'Supprimer')
+    await waitFor(() => expect(api.supprimerEtiquette).toHaveBeenCalledWith(2))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'magasin' })).toBeNull())
+    await annuler(user)
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(42))
+    expect(await screen.findByRole('button', { name: 'magasin' })).toBeInTheDocument()
+  })
+
+  it('vue renommée sur sa puce ; doublon dit sous le champ', async () => {
+    const user = userEvent.setup()
+    api.modifierVue.mockRejectedValueOnce(erreurHttp({ nom: ['Une vue « Appels » existe déjà.'] }, 400))
+    await ouvrirVues(user)
+    await choisir(user, 'Haute cette semaine', 'Renommer')
+    const champ = screen.getByRole('textbox', { name: 'Nouveau nom de « Haute cette semaine »' })
+    await user.clear(champ)
+    await user.type(champ, 'Appels{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Une vue « Appels » existe déjà.')
+    await user.clear(champ)
+    await user.type(champ, 'Priorités{Enter}')
+    await waitFor(() => expect(api.modifierVue).toHaveBeenLastCalledWith(vues.results[0].id, { nom: 'Priorités' }, SOUS_LE_CHAMP))
+    expect(await screen.findByRole('button', { name: 'Priorités' })).toBeInTheDocument()
+  })
+
+  it('vue supprimée sur sa puce, « Annuler » la rend à sa place', async () => {
+    const user = userEvent.setup()
+    await ouvrirVues(user)
+    await choisir(user, 'Haute cette semaine', 'Supprimer')
+    await waitFor(() => expect(api.supprimerVue).toHaveBeenCalledWith(vues.results[0].id))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Haute cette semaine' })).toBeNull())
+    await annuler(user)
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(44))
+    expect(await screen.findByRole('button', { name: 'Haute cette semaine' })).toBeInTheDocument()
   })
 })

@@ -23,6 +23,7 @@ vi.mock('../../features/pwa/pushSubscribe', () => ({
 
 import notificationsApi from '../../api/notificationsApi'
 import { lireCanaux, noterChoixPush, subscribeToPush } from '../../features/pwa/pushSubscribe'
+import { nombreErreursEmises } from '../../lib/toast'
 import NotificationsPreferences from './NotificationsPreferences'
 
 const type = (event_type, event_label, famille, push, plus = {}) => ({
@@ -70,13 +71,13 @@ describe('Mes notifications — par famille (NT-30)', () => {
     ])
     expect(await screen.findByText('Enregistré : Stock et achats sur « Rien »')).toBeInTheDocument()
     expect(within(stock).getByRole('radio', { name: 'Rien' })).toBeChecked()
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Annuler : / }))
     expect(notificationsApi.regler).toHaveBeenLastCalledWith([
       { event_type: 'stock_low', in_app: true, push: true, email: true },
       { event_type: 'bcf_late', defaut: true },
     ])
     await waitFor(() => expect(within(stock).getByRole('radio', { name: 'Tout' })).toBeChecked())
-    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Annuler : / })).not.toBeInTheDocument()
   })
 
   it('offre « L’important » quand la famille mêle les deux, et le détail se cherche', async () => {
@@ -112,13 +113,52 @@ describe('Mes notifications — par famille (NT-30)', () => {
   })
 })
 
+describe('Reçu ces 7 derniers jours (NT-47)', () => {
+  it('trente jours sans ouverture : une proposition, qui se refuse (NT-55)', async () => {
+    const ignorer = (data) => data.map((t) => ({
+      ...t, jamais_ouverte: t.event_type === 'bcf_late' && !t.personnel }))
+    notificationsApi.getPreferences.mockResolvedValue({ data: ignorer(LISTE) })
+    notificationsApi.regler.mockImplementation((reglages) => Promise.resolve({
+      data: ignorer(LISTE.map((t) => (reglages[0].event_type === t.event_type && !reglages[0].defaut
+        ? { ...t, ...reglages[0], personnel: true } : t))) }))
+    ouvrir()
+    const bloc = await screen.findByRole('region', { name: 'Jamais ouvertes depuis 30 jours' })
+    expect(notificationsApi.regler).not.toHaveBeenCalled()
+    fireEvent.click(within(bloc).getByRole('button', { name: /^Garder/ }))
+    expect(notificationsApi.regler).toHaveBeenCalledWith([{ event_type: 'bcf_late', push: true, email: false }])
+    await waitFor(() => expect(bloc).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /^Annuler : / }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Cloche seulement/ }))
+    expect(notificationsApi.regler).toHaveBeenLastCalledWith([{ event_type: 'bcf_late', push: false, email: false }])
+  })
+
+  it('range par nombre reçu et coupe sur place, avec retour en arrière', async () => {
+    const recues = { stock_low: 2, devis_accepted: 6, devis_opened: 4, chat_mention: 1 }
+    const avec = (data) => data.map((t) => ({ ...t, recues_7_jours: recues[t.event_type] || 0 }))
+    notificationsApi.getPreferences.mockResolvedValue({ data: avec(LISTE) })
+    notificationsApi.regler.mockImplementation((reglages) => Promise.resolve({
+      data: avec(LISTE.map((t) => ({ ...t, ...reglages.find((r) => r.event_type === t.event_type) }))) }))
+    ouvrir()
+    const bloc = await screen.findByRole('region', { name: 'Reçu ces 7 derniers jours' })
+    expect(within(bloc).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Devis accepté6Couper', 'Proposition ouverte par le client4Cloche seule',
+      'Stock bas2Couper', 'Vous avez été mentionné1'])
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Couper : Stock bas' }))
+    expect(notificationsApi.regler).toHaveBeenCalledWith(
+      [{ event_type: 'stock_low', push: false, email: false }])
+    expect(await screen.findByText('Enregistré : Stock bas coupé')).toBeInTheDocument()
+    expect(within(bloc).getAllByText('Cloche seule')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /^Annuler : / })).toBeInTheDocument()
+  })
+})
+
 describe('Par où l’on est prévenu (NT-29)', () => {
   it('un appareil oublié du serveur se réactive en un geste', async () => {
     lireCanaux.mockResolvedValueOnce({ ...CANAUX, push: 'perdu' }).mockResolvedValue({ ...CANAUX, push: 'actif' })
     subscribeToPush.mockResolvedValue({ ok: true })
     ouvrir()
-    fireEvent.click(await screen.findByRole('button', { name: 'Réactiver' }))
-    expect(await screen.findByRole('button', { name: 'Couper' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /^Réactiver les notifications/ }))
+    expect(await screen.findByRole('button', { name: /^Couper les notifications/ })).toBeInTheDocument()
     expect(noterChoixPush).toHaveBeenCalledWith(true)
   })
 
@@ -150,9 +190,23 @@ describe('Mes heures calmes (NT-40)', () => {
     expect(notificationsApi.reglerMesHeures).toHaveBeenCalledWith({ debut: '10:00', fin: '19:00' })
     expect(await screen.findByText('Enregistré : prévenu de 10 h à 19 h')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reprendre les heures de la société' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Annuler : / }))
     expect(await screen.findByText(/Heures calmes : de 19 h à 8 h 30/)).toBeInTheDocument()
     expect(notificationsApi.reglerMesHeures).toHaveBeenLastCalledWith({})
+  })
+
+  it('refusées par le serveur : aucune seconde bulle, et « Enregistré » s’efface', async () => {
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: 'Changer mes heures' }))
+    const debut = screen.getByRole('combobox', { name: 'Me prévenir de' })
+    fireEvent.change(debut, { target: { value: '10:00' } })
+    expect(await screen.findByText('Enregistré : prévenu de 10 h à 19 h')).toBeInTheDocument()
+    const avant = nombreErreursEmises()
+    notificationsApi.reglerMesHeures.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Non.' } } })
+    fireEvent.change(debut, { target: { value: '11:00' } })
+    await waitFor(() => expect(screen.queryByText(/Enregistré :/)).not.toBeInTheDocument())
+    expect(nombreErreursEmises()).toBe(avant)
+    expect(screen.getByText(/Heures calmes : de 19 h à 10 h/)).toBeInTheDocument()
   })
 })
 
@@ -197,5 +251,39 @@ describe('M’envoyer un essai (NT-43)', () => {
     notificationsApi.essai.mockResolvedValue({ data: { etat: 'non_envoye', motif: 'canal non configuré' } })
     await essayer('M’envoyer un essai par e-mail')
     expect(await screen.findByText('L’essai n’est pas parti : canal non configuré.')).toBeInTheDocument()
+  })
+})
+
+describe('Lu par un lecteur d’écran', () => {
+  const noms = (role) => screen.getAllByRole(role).map((e) => e.getAttribute('aria-label') || e.textContent.trim())
+
+  it('chaque interrupteur et chaque bouton dit, seul, ce qu’il coupe', async () => {
+    lireCanaux.mockResolvedValue({ ...CANAUX, push: 'actif' })
+    notificationsApi.getPreferences.mockResolvedValue({ data: LISTE.map((t) => (
+      t.event_type === 'stock_low' ? { ...t, in_app: false } : t)) })
+    ouvrir()
+    await screen.findByRole('radiogroup', { name: 'Stock et achats' })
+    for (const famille of ['Devis et signatures', 'Stock et achats']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(famille), expanded: false }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Changer mes heures' }))
+    expect(noms('switch')).toEqual(LISTE.filter((t) => !t.obligatoire).flatMap((t) => [
+      `${t.event_label} sur mes appareils`, `${t.event_label} par e-mail`]))
+    const boutons = noms('button')
+    expect(boutons).toEqual(expect.arrayContaining([
+      'Couper les notifications sur cet ordinateur', 'Couper le son', 'Couper les e-mails',
+      'Remettre dans la cloche : Stock bas', 'Fermer le choix des heures']))
+    expect(boutons.filter((nom) => /^(Couper|Activer|Annuler|Fermer|)$/.test(nom))).toEqual([])
+    expect(new Set(boutons).size).toBe(boutons.length)
+    expect(screen.getByRole('combobox', { name: 'Me prévenir jusqu’à' })).toHaveValue('19:00')
+  })
+
+  it('le geste est annoncé, et « Annuler » dit quoi', async () => {
+    window.location.hash = '#stock_low'
+    ouvrir()
+    fireEvent.click(await screen.findByRole('switch', { name: 'Stock bas sur mes appareils' }))
+    expect(await screen.findByRole('button', { name: 'Annuler : Stock bas coupé sur mes appareils' }))
+      .toBeInTheDocument()
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('Enregistré : Stock bas coupé sur mes appareils')
   })
 })

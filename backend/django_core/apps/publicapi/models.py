@@ -162,12 +162,21 @@ class ApiKey(models.Model):
 
     @property
     def auteur_desactive(self):
-        """TR-07 — vrai quand le compte qui a créé la clé est désactivé : la
-        clé ne répond plus (son texte n'a été montré qu'à cette personne).
-        Lu à chaque appel, donc vrai quel que soit le chemin de désactivation
-        (écran, annuaire, compte dormant). Une clé sans auteur connu n'est pas
-        concernée ; la rotation par un collègue la remplace."""
-        return self.created_by is not None and not self.created_by.is_active
+        """TR-07, TR-76 — vrai quand le compte qui a créé la clé est désactivé
+        ou que son dernier jour d'accès est passé : la clé ne répond plus (son
+        texte n'a été montré qu'à cette personne). Lu à chaque appel, donc vrai
+        quel que soit le chemin de désactivation (écran, annuaire, compte
+        dormant). Une clé sans auteur connu n'est pas concernée ; la rotation
+        par un collègue la remplace."""
+        auteur = self.created_by
+        return auteur is not None and (not auteur.is_active or auteur.acces_termine)
+
+    @property
+    def coupee(self):
+        """La clé ne répond plus : son auteur est désactivé, ou la société est
+        suspendue ou fermée (comme la connexion des personnes). Une société
+        rouverte retrouve ses clés telles quelles."""
+        return self.auteur_desactive or not self.company.est_operationnel
 
     def rotate(self, *, grace_jours=7, created_by=None):
         """NTAPI23 — rotation sans coupure : émet une NOUVELLE clé (mêmes

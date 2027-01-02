@@ -9,7 +9,7 @@ import { grouperSorties, phraseDuChangement, phraseDuTitre } from './phrases'
 
 const lectures = vi.hoisted(() => ({ getSuiviClient: vi.fn(), getDocumentsVente: vi.fn(), getPieces: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: { getSuiviClient: lectures.getSuiviClient, getDocumentsVente: lectures.getDocumentsVente } }))
-vi.mock('../../../api/gedApi', () => ({ default: { getPieces: lectures.getPieces } }))
+vi.mock('../../../api/gedApi', () => ({ default: { getPieces: lectures.getPieces, getPiecesDemandees: () => Promise.resolve({ data: [] }) } }))
 vi.mock('../../../features/ged/droits', () => ({ useDroitGed: () => false, usePeutEnvoyerUnLien: () => false }))
 
 const VENTE = exempleContrat('installations', 'chantier_documents_vente')

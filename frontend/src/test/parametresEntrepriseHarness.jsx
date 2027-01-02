@@ -39,7 +39,9 @@ vi.mock('../lib/monitoring', () => ({
 }))
 vi.mock('../api/parametresApi', () => ({
   default: h.apiProxy({
-    getProfile: () => Promise.resolve({ data: h.etat.profil }),
+    getProfile: () => (h.etat.echecProfil
+      ? Promise.reject({ response: { status: h.etat.echecProfil, data: { detail: 'Erreur interne.' } } })
+      : Promise.resolve({ data: h.etat.profil })),
     updateProfile: (d) => h.updateProfile(d),
   }),
 }))
@@ -57,6 +59,11 @@ import parametresReducer from '../features/parametres/store/parametresSlice'
 import ParametresEntreprise from '../pages/parametres/ParametresEntreprise'
 
 export const updateProfile = h.updateProfile
+
+// Statut HTTP de la prochaine lecture du profil (null = lecture réussie).
+export function echouerProfil(statut) {
+  h.etat.echecProfil = statut
+}
 
 export function definirProfil(profil) {
   h.etat.profil = profil

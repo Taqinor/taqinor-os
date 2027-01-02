@@ -54,6 +54,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from django.core.management.sql import emit_post_migrate_signal
 from django.test import SimpleTestCase, TransactionTestCase
 from django.test.runner import DiscoverRunner
 from django.test.testcases import is_pickable
@@ -66,6 +67,7 @@ from core.test_utils import cascading_flush, wide_fixture_teardown_timeout
 _ATTR_POSEE = '_taqinor_flush_cascade'
 _ATTR_TRANSMISSIBLE = '_taqinor_echec_transmissible'
 _ATTR_GARDE_PVGIS = '_taqinor_garde_pvgis'
+_ATTR_TYPES = '_taqinor_types_apres_flush'
 
 #: Hôte du service PVGIS (ACAL1606) : aucun test ne l'appelle.
 HOTE_PVGIS = 're.jrc.ec.europa.eu'
@@ -86,6 +88,28 @@ def installer_flush_cascade():
 
     setattr(_fixture_teardown, _ATTR_POSEE, True)
     TransactionTestCase._fixture_teardown = _fixture_teardown
+
+
+def installer_types_de_contenu_apres_flush():
+    """Django n'émet PAS ``post_migrate`` après la purge d'une classe à
+    ``available_apps`` : ``django_content_type`` reste vide, et le
+    ``TransactionTestCase`` suivant qui lit un type de contenu répond 500
+    (``ContentType.DoesNotExist``), selon le seul ordre des classes du shard.
+    Les types et permissions sont donc recréés APRÈS ``_post_teardown``, une
+    fois toutes les apps rétablies. Idempotent, sans effet hors tests."""
+    origine = TransactionTestCase._post_teardown
+    if getattr(origine, _ATTR_TYPES, False):
+        return
+
+    @functools.wraps(origine)
+    def _post_teardown(self):  # nom imposé par Django
+        origine(self)
+        if self.available_apps is not None:
+            for alias in self._databases_names(include_mirrors=False):
+                emit_post_migrate_signal(verbosity=0, interactive=False, db=alias)
+
+    setattr(_post_teardown, _ATTR_TYPES, True)
+    TransactionTestCase._post_teardown = _post_teardown
 
 
 def installer_echec_transmissible():
@@ -158,6 +182,7 @@ class TaqinorTestRunner(DiscoverRunner):
 
     def setup_test_environment(self, **kwargs):
         installer_flush_cascade()
+        installer_types_de_contenu_apres_flush()
         installer_echec_transmissible()
         configurer_freezegun()
         installer_garde_pvgis()

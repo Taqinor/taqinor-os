@@ -7,6 +7,7 @@ sauvegarde modifiée, ``version`` est incrémentée (N67) et chaque champ modifi
 est journalisé (SettingsAuditLog).
 """
 import copy
+import re
 
 from django.db.models import F
 from drf_spectacular.utils import extend_schema
@@ -17,8 +18,9 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAnyRole,
+    HasPermissionOrLegacy, IsAdminOrResponsableTier,
 )
+from core.conflit_etat import ConflitEtat
 from .models import SettingsAuditLog
 from .models_documents import DEVIS_TEXT_KEYS, DocumentTemplates
 from .serializers_documents import DocumentTemplatesSerializer
@@ -51,9 +53,46 @@ def _templates(request):
     )
 
 
+#: Mots entre accolades que le PDF sait remplir, champ par champ.
+_MOTS_DU_CHAMP = {
+    'validite_badge_p1': ('validite',), 'validite_onepage': ('validite',),
+    'cgv_bullets': ('acompte', 'materiel', 'solde', 'tva_note',
+                    'validite_offre'),
+    'cgv_par_mode': ('echeancier', 'retenue', 'tva_note'),
+    'acceptance_stamp': ('date', 'nom'),
+}
+
+
+def _textes(valeur):
+    if isinstance(valeur, dict):
+        return [t for v in valeur.values() for t in _textes(v)]
+    if isinstance(valeur, list):
+        return [t for v in valeur for t in _textes(v)]
+    return [str(valeur or '')]
+
+
+def _refuser_accolades(avant, apres):
+    """409 sur une accolade que le PDF ne remplit pas : elle partirait telle
+    quelle chez le client. Un texte déjà enregistré ne bloque rien."""
+    for champ, valeur in apres.items():
+        anciens = _textes(avant.get(champ))
+        mots = _MOTS_DU_CHAMP.get(champ, ())
+        for texte in _textes(valeur):
+            reste = re.sub('|'.join('{%s}' % m for m in mots) or r'(?!)',
+                           '', texte)
+            if texte in anciens or not set('{}') & set(reste):
+                continue
+            message = (
+                f'{_DOC_AUDIT_FIELDS[champ]} : « {texte} » contient une '
+                'accolade que le PDF imprimerait telle quelle. Mots '
+                'possibles : '
+                f"{' '.join('{%s}' % m for m in mots) or 'aucun'}.")
+            raise ConflitEtat({champ: [message], 'detail': message})
+
+
 @extend_schema(responses=DocumentTemplatesSerializer)
 @api_view(['GET'])
-@permission_classes([IsAnyRole])
+@permission_classes([IsAdminOrResponsableTier])
 def get_document_templates(request):
     obj = _templates(request)
     return Response(DocumentTemplatesSerializer(obj).data)
@@ -78,6 +117,7 @@ def update_document_templates(request):
         context={'request': request},
     )
     serializer.is_valid(raise_exception=True)
+    _refuser_accolades(before, serializer.validated_data)
     updated = serializer.save()
 
     # Détecte un vrai changement (un seul champ suffit) → version + audit.

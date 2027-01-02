@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), planifierTache: vi.fn(), terminerTache: vi.fn(), rouvrirTache: vi.fn(),
   marquerEssentiel: vi.fn(), repeterRappel: vi.fn(), annulerGeste: vi.fn(), ajouterPoint: vi.fn(), modifierPoint: vi.fn(),
   retirerPoint: vi.fn(), listerTousLesProjets: vi.fn(), creerProjet: vi.fn(), modifierReglages: vi.fn(), trancherTache: vi.fn(),
+  lireFicheLiee: vi.fn(),
 }))
 vi.mock('../../../api/tachesApi', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   api.repeterRappel.mockResolvedValue({ data: rappel })
   api.annulerGeste.mockResolvedValue({ data: {} })
   api.listerTousLesProjets.mockResolvedValue([exempleContrat('taches', 'projets_liste').results[0]])
+  api.lireFicheLiee.mockResolvedValue({ data: {} })
 })
 afterEach(() => {
   vi.clearAllMocks()
@@ -56,6 +58,13 @@ afterEach(() => {
 })
 
 describe('TCH84 — fiche d\'une tâche', () => {
+  it('l\'étoile de la fiche envoie le numéro de la tâche, pas le texte de l\'adresse (400 sinon)', async () => {
+    const user = userEvent.setup()
+    monter({ id: String(tache.id) })
+    await user.click(await screen.findByRole('checkbox', { name: 'Essentielle : Devis Settat' }))
+    expect(api.marquerEssentiel).toHaveBeenCalledWith({ tache_id: tache.id, essentielle: false })
+  })
+
   it('montre Quand · Échéance · Projet · Priorité · Essentielle · Notes · Check-list de la tâche lue', async () => {
     const user = userEvent.setup()
     monter()
@@ -118,7 +127,7 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(await screen.findByRole('alertdialog', { name: 'Supprimer « Devis Settat »' })).toBeInTheDocument()
     await user.click(within(actions).getByRole('button', { name: 'Actions' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Abandonner' }))
-    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner' }))
+    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner', lock_version: 4 }))
     await waitFor(() => expect(onFermer).toHaveBeenCalled())
   })
 
@@ -139,6 +148,7 @@ describe('TCH84 — fiche d\'une tâche', () => {
   })
 
   it('passe visuelle n° 29/56 — « ✓ Fait » vert (bouton fait) ; « Plus » avec indice et chevron, nom lu « Plus »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [] } }) // F5 : un rappel posé remplace l'indice
     monter()
     await screen.findByRole('textbox', { name: 'Titre' })
     const fait = screen.getByRole('button', { name: 'Fait' })
@@ -149,6 +159,42 @@ describe('TCH84 — fiche d\'une tâche', () => {
     const plus = screen.getByRole('button', { name: 'Plus' })
     expect(plus).toHaveTextContent('Répéter, durée, étiquettes, en attente de…')
     expect(screen.getByText('1/1')).toBeInTheDocument() // compte de la check-list
+  })
+
+  it('F5 — un rappel posé se lit sur la ligne « Plus » sans l\'ouvrir ; sans rappel, la ligne ne change pas', async () => {
+    const rappel = { id: 31, ancre: '', decalage_jours: 0, statut: 'en_attente', jour: AUJOURDHUI, heure: '14:15' }
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [{ ...rappel, id: 32, jour: '2026-11-20', heure: '08:00' }, rappel] } })
+    const { unmount } = monter()
+    const plus = await screen.findByRole('button', { name: 'Plus' })
+    await waitFor(() => expect(plus).toHaveTextContent('Rappel 14:15'))
+    expect(plus).toHaveAccessibleDescription('Rappel 14:15 (+1)')
+    unmount()
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [{ ...rappel, statut: 'envoye' }] } })
+    monter()
+    await screen.findByText('Encore 10 min')
+    const sans = screen.getByRole('button', { name: 'Plus' })
+    expect(sans).toHaveTextContent('Répéter, durée, étiquettes, en attente de…')
+    expect(sans).not.toHaveAccessibleDescription()
+  })
+
+  it('T5 — « Connexion perdue » d\'un geste de check-list s\'efface au retour du réseau, ou au geste réussi suivant', async () => {
+    api.modifierPoint.mockRejectedValue(new Error('Network Error'))
+    const user = userEvent.setup()
+    monter()
+    const ajout = await screen.findByRole('textbox', { name: 'Ajouter un point' })
+    const liste = ajout.closest('ul')
+    const cocher = () => user.click(within(liste).getAllByRole('checkbox')[0])
+    await cocher()
+    expect(await screen.findByText(/Connexion perdue/)).toBeInTheDocument()
+    act(() => { window.dispatchEvent(new Event('online')) })
+    expect(screen.queryByText(/Connexion perdue/)).toBeNull()
+
+    await new Promise((r) => { queueMicrotask(r) })
+    await cocher()
+    expect(await screen.findByText(/Connexion perdue/)).toBeInTheDocument()
+    api.retirerPoint.mockResolvedValue({ data: {} })
+    await user.click(within(liste).getAllByRole('button', { name: /^Retirer le point/ })[0])
+    await waitFor(() => expect(screen.queryByText(/Connexion perdue/)).toBeNull())
   })
 
   it('une tâche introuvable est dite, la fiche reste montée', async () => {
@@ -182,6 +228,29 @@ describe('TCH84 — fiche d\'une tâche', () => {
     const alerte = await screen.findByRole('alert')
     expect(alerte).toHaveTextContent('Une heure demande un jour prévu.')
     expect(screen.getByRole('button', { name: /Quand je la fais/ }).getAttribute('aria-describedby')).toBe(alerte.id)
+  })
+
+  it('TT-74 : fermée par l\'ERP, la fiche dit pourquoi et propose « Rouvrir »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'annule', clos_par_erp: 'devis_refuse' } })
+    const user = userEvent.setup()
+    monter()
+    expect(await screen.findByText('Close par l\'ERP : devis refusé')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fait' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Rouvrir' }))
+    expect(api.rouvrirTache).toHaveBeenCalledWith(20)
+    await waitFor(() => expect(screen.queryByText(/Close par l'ERP/)).toBeNull())
+  })
+
+  it('F9 — abandonnée : la fiche le dit avec la date, « Reprendre » à la place de « Reporter » et « Fait »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'annule', clos_par_erp: '', annule_le: '2026-11-12T10:00:00+01:00' } })
+    const user = userEvent.setup()
+    monter()
+    expect(await screen.findByText('Abandonnée le jeu. 12 nov.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fait' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Reporter à/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abandonner' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Reprendre' }))
+    expect(api.rouvrirTache).toHaveBeenCalledWith(20)
   })
 
   it('Fait : la tâche est terminée, le bouton devient « Rouvrir », toast « Faite · Annuler »', async () => {
@@ -373,6 +442,13 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Rappel dans 1 h')
   })
 
+  it('une tâche faite n\'offre plus de faire resonner son rappel', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'fait', rappels: [{ id: 31, jour: AUJOURDHUI, heure: '09:45', ancre: '', decalage_jours: 0, statut: 'envoye' }] } })
+    monter()
+    await screen.findByRole('button', { name: 'Rouvrir' })
+    expect(screen.queryByRole('button', { name: 'Encore 10 min' })).toBeNull()
+  })
+
   it('une tâche sans rappel envoyé n\'a pas la rangée « Encore »', async () => {
     monter()
     await screen.findByRole('textbox', { name: 'Titre' })
@@ -388,6 +464,27 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(notes).toHaveAttribute('rows', '1')
     fireEvent.change(notes, { target: { value: 'Ligne 1\nLigne 2\nLigne 3' } })
     expect(notes).toHaveAttribute('rows', '3')
+  })
+
+  it('états extrêmes — un titre de 280 caractères se lit en entier : le champ grandit, une ligne collée reste une ligne, Entrée enregistre', async () => {
+    const long = 'Relancer le client de Settat '.repeat(10).slice(0, 280)
+    api.lireTache.mockResolvedValue({ data: { ...tache, titre: long } })
+    const hauteur = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(224)
+    try {
+      monter()
+      const champ = await screen.findByRole('textbox', { name: 'Titre' })
+      await waitFor(() => expect(champ).toHaveValue(long))
+      expect(champ.tagName).toBe('TEXTAREA')
+      expect(champ).toHaveStyle({ height: '224px' })
+      fireEvent.change(champ, { target: { value: 'Une\nphrase' } })
+      expect(champ).toHaveValue('Une phrase')
+      champ.focus()
+      fireEvent.keyDown(champ, { key: 'Enter' })
+      expect(champ).not.toHaveFocus()
+      await waitFor(() => expect(api.modifierTache).toHaveBeenCalledWith(20, { titre: 'Une phrase', lock_version: 4 }))
+    } finally {
+      hauteur.mockRestore()
+    }
   })
 
   it('R2-021b — `section="decouper"` : « Plus » est déplié et le curseur est dans « Découper en sous-tâches »', async () => {
@@ -588,6 +685,34 @@ describe('R3-061 — la fiche s\'ouvre tout de suite sur ce que la ligne sait d�
     expect(screen.getByRole('button', { name: /Quand je la fais/ })).toHaveTextContent('Demain')
   })
 
+  it('TT-47 — l\'objet lié se voit et s\'ouvre en haut de la fiche, sans toucher « Plus »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, lien: { etat: 'ok', libelle: 'Mehdi Idrissi', url: '/crm/leads/2398' } } })
+    monter()
+    const lien = await screen.findByRole('link', { name: 'Lié à : Mehdi Idrissi' })
+    expect(lien).toHaveAttribute('href', '/crm/leads/2398')
+    // en haut : avant les champs de la tâche
+    expect(lien.compareDocumentPosition(screen.getByRole('button', { name: /Quand je la fais/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole('button', { name: 'Plus' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it.each([['introuvable', 'Élément introuvable ou hors de ta portée'], ['efface', 'Lead effacé']])(
+    'TT-47 — lien %s : « %s » en haut, rien à ouvrir',
+    async (etat, message) => {
+      api.lireTache.mockResolvedValue({ data: { ...tache, lien: { etat } } })
+      monter()
+      expect(await screen.findByText(message)).toBeInTheDocument()
+      expect(document.querySelector('.fiche-lien a, .fiche-lien button')).toBeNull()
+    },
+  )
+
+  it('TT-76 — liée à un lead : « Appeler » sous le lien, sans quitter la tâche', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, lien: { cible: 'crm.lead', id: 9, etat: 'ok', libelle: 'Mehdi Idrissi', url: '/crm/leads?lead=9' } } })
+    api.lireFicheLiee.mockResolvedValue({ data: { id: 9, telephone: '0661000001' } })
+    monter()
+    expect(await screen.findByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:0661000001')
+    expect(api.lireFicheLiee).toHaveBeenCalledWith('crm.lead', 9)
+  })
+
   it('sans aperçu (lien direct, rappel) : un squelette de fiche, pas une petite feuille « Chargement… » qui saute', () => {
     retenirLecture()
     const { container } = monter()
@@ -665,6 +790,13 @@ describe('TT-44 — « Reporter » mène au jour travaillé servi, le même que 
     await screen.findByRole('textbox', { name: 'Ajouter un point' })
     expect(screen.queryByRole('button', { name: /^Reporter à/ })).not.toBeInTheDocument()
   })
+
+  it('C16 — une tâche faite n\'offre plus « Reporter » sur sa fiche', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...duVendredi, statut: 'fait' } })
+    monter({ aujourdhui: VENDREDI })
+    await screen.findByRole('button', { name: 'Rouvrir' })
+    expect(screen.queryByRole('button', { name: /^Reporter à/ })).toBeNull()
+  })
 })
 
 const coupure = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
@@ -709,4 +841,13 @@ describe('TT-58 — cocher quand le réseau manque, depuis la fiche', () => {
     expect(screen.getByRole('button', { name: 'Fait' })).toBeInTheDocument()
     toasts.mockRestore()
   })
+})
+
+describe('TT-102 — titre et notes tapés : le sens de lecture suit le texte', () => {
+  it('le titre et les notes de la fiche portent dir="auto"', async () => {
+    monter()
+    expect(await screen.findByRole('textbox', { name: 'Titre' })).toHaveAttribute('dir', 'auto')
+    expect(await screen.findByRole('textbox', { name: 'Notes' })).toHaveAttribute('dir', 'auto')
+  })
+
 })

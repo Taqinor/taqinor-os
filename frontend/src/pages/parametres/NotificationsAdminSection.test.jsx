@@ -13,6 +13,8 @@ const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     getRoutingRules: vi.fn(() => Promise.resolve({ data: [] })),
     getPreferences: vi.fn(() => Promise.resolve({ data: [] })),  // APAR21
+    chiffres: vi.fn(() => Promise.resolve({ data: [] })),
+    defautsRole: vi.fn(() => Promise.resolve({ data: { roles: [], types: [] } })),
     saveRoutingRule: vi.fn(() => Promise.resolve({ data: {} })),
     deleteRoutingRule: vi.fn(() => Promise.resolve({ data: {} })),
     getWorkingHours: vi.fn(() => Promise.resolve({
@@ -24,6 +26,7 @@ const { apiMock } = vi.hoisted(() => ({
     createHoliday: vi.fn(() => Promise.resolve({ data: {} })),
     deleteHoliday: vi.fn(() => Promise.resolve({ data: {} })),
     getAnnonces: vi.fn(() => Promise.resolve({ data: [] })),
+    ciblesAnnonce: vi.fn(() => Promise.resolve({ data: { roles: [], personnes: [] } })),
     createAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     publierAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     deleteAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
@@ -212,5 +215,14 @@ describe('Calendrier et annonces au téléphone', () => {
       .toHaveClass('flex-wrap')
     expect((await screen.findByText('Consignes de sécurité en toiture')).closest('li'))
       .toHaveClass('flex-wrap')
+  })
+
+  it('un jour férié se lit en français, et le message d’une annonce a plusieurs lignes', async () => {
+    apiMock.getHolidays.mockResolvedValueOnce({
+      data: [{ id: 3, date: '2027-01-11', nom: 'Manifeste de l’Indépendance', recurrent_annuel: true }],
+    })
+    await rendreCalendrier()
+    expect(await screen.findByText('11/01/2027, Manifeste de l’Indépendance (chaque année)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Message').tagName).toBe('TEXTAREA')
   })
 })

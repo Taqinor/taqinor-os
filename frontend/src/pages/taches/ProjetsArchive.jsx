@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { listerProjets, listerTousLesProjets, rouvrirProjet } from '../../api/tachesApi'
 import { frenchError } from '../../lib/frenchError'
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { avancementDe } from '../../features/taches/projets/LigneProjet'
 import { annoncer } from '../../features/taches/lib/gestes'
-import { aujourdhuiIso } from '../../features/taches/lib/textes'
+import { useJourCourant } from '../../features/taches/lib/textes'
 import { jourProjet } from '../../features/taches/projets/LigneProjet'
 
 /* ============================================================================
@@ -18,7 +18,7 @@ const sansAccents = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, 
 const ISSUES = { atteint: 'Atteint', abandonne: 'Abandonné' }
 
 export default function ProjetsArchive() {
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const [projets, setProjets] = useState([])
   const [charge, setCharge] = useState(false)
   const [q, setQ] = useState('')

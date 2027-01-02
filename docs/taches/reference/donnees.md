@@ -55,7 +55,7 @@ Règles transverses (chaque modèle) :
 | `Couleur` | `terre` · `ambre` · `olive` · `vert` · `menthe` · `ciel` · `bleu` · `indigo` · `prune` · `rose` | A15, spec-8 §3 |
 | `Visibilite` | `prive` | socle, D-TCH-1 |
 | `LienEtat` | `''` · `ok` · `archive` · `introuvable` · `inaccessible` · `efface` | s6a §3.2 |
-| `CibleLiable` | `crm.lead` · `crm.client` · `ventes.devis` | A3 |
+| `CibleLiable` | `crm.lead` · `crm.client` · `ventes.devis` · `installations.installation` (TT-75) | A3 |
 | `Frequence` / `ModeRecurrence` | `quotidien` · `jours_ouvres` · `hebdo` · `mensuel` · `annuel` / `calendrier` · `apres_fait` | s2 §3.5 |
 | `ModeRythme` | `pousser` « En faire plus » (défaut) · `tenir` « Garder ce rythme » · `libre` « Sans objectif » | s5a, s7 |
 | `SourceObjectif` | `defaut` · `calcule` · `accepte` · `dit` · `libre` | C13 |
@@ -195,6 +195,7 @@ Suppression dure ; ses tâches passent « Sans étape ». Propriétaire = `proje
 | `confidentiel` | `BooleanField` | `False` | drapeau propre ; l'effectif = `est_confidentielle()` |
 | `fait_le` | `DateTimeField` | `null` | socle |
 | `annule_le` | `DateTimeField` | `null` | socle |
+| `clos_par_erp` | `CharField(20, choices=RaisonClotureErp)`, défaut en base | `''` | TT-74 : `devis_accepte` · `devis_refuse` · `devis_expire` · `chantier_annule` ; posé par l'ERP seul, non vide ⇒ `statut = annule` |
 
 Contraintes : `taches_tache_cli_uniq` (company, proprietaire, client_id) `condition=Q(client_id__isnull=False,
 is_deleted=False)` · `taches_tache_act_uniq` (company, activite_origine) `condition=Q(activite_origine__isnull=False,
@@ -556,7 +557,8 @@ Contrainte `taches_regsoc_uniq` (company). Écrit par un administrateur seulemen
 14. **Heure murale** : dates et heures stockées locales, jamais d'instant UTC pré-calculé.
 15. `jour_prevu`, `heure_debut`, `moment` ne changent que par `services.planifier()` (PATCH les refuse), sauf
     `annuler_geste()` qui restaure l'état d'avant (min-17) ; `heure_debut` exige `jour_prevu` ; `moment` dérivé.
-16. `statut = fait` ⇔ `fait_le` non nul ; `annule` ⇔ `annule_le` non nul ; rouvrir les remet à nul.
+16. `statut = fait` ⇔ `fait_le` non nul ; `annule` ⇔ `annule_le` non nul ; rouvrir les remet à nul
+    et vide `clos_par_erp`.
 17. Un projet ne passe `termine` que par `terminer` (projet ou revue, un seul service) ; `issue` obligatoire.
 18. ≤ 3 lignes `essentielle` par plan ; revalider n'ajoute que des lignes ; Alléger retire les lignes des tâches
     renvoyées, pose `allege_le` ; Proposé reste replié et vide jusqu'au lendemain.
@@ -633,7 +635,7 @@ Opérations : `{"op":"champ","objet","id","champ","avant","apres"}` · `{"op":"c
 
 | `objet` | Champs restaurables |
 |---|---|
-| `tache` | titre, notes, statut, fait_le, annule_le, priorite, jour_prevu, moment, heure_debut, echeance, echeance_heure, quelque_jour, estimation_minutes, projet, section, reports, reports_tranches, premier_jour_prevu, rang_projet, rang_jour, triee_le, en_attente_de, bloquee_par, jalon, confidentiel, `lien` (revalidé par `resolve_target`) |
+| `tache` | titre, notes, statut, fait_le, annule_le, priorite, jour_prevu, moment, heure_debut, echeance, echeance_heure, quelque_jour, estimation_minutes, projet, section, reports, reports_tranches, premier_jour_prevu, rang_projet, rang_jour, triee_le, en_attente_de, bloquee_par, jalon, confidentiel, clos_par_erp, `lien` (revalidé par `resolve_target`) |
 | `projet` | nom, objectif, icone, couleur, priorite, statut, statut_depuis, date_debut, echeance, termine_le, issue, bilan, risque, domaine, planification_le, rang, confidentiel, affichage |
 | `section` | nom, rang, date_debut, date_fin |
 | `element_checklist` | libelle, fait, fait_le, rang |
@@ -743,7 +745,7 @@ après acceptation en direct) · **F3 iPhone + Copilote** · **F4 avancé** (mod
 ## 8. Purges et rétention (tâche `taches.nocturne`, A15)
 
 `PlanJour` 400 jours · `LignePlanJour` 90 jours · `IncitationCoach` 90 jours · `Rappel` clos 30 jours ·
-`GesteAnnulable` 7 jours · `SuggestionTache` visible 7 jours, purgée à 30 · Tâche ou projet supprimé : 30 jours puis
+`GesteAnnulable` 7 jours · `SuggestionTache` visible 7 jours, purgée à 30 (gardée tant que sa tâche est ouverte) · Tâche ou projet supprimé : 30 jours puis
 suppression dure · « Comprendre mon rythme » coupé : cartes `constat`, `proposition_palier`, `derive_tenir`,
 `garde_taille` supprimées ; `tenir_*`, `ref_taille_min`, `meilleur_tenu`, `echec_*` remis à nul ; champs de rythme de
 `PlanJour` (`statut_jour`, `compte_rythme`, `micro_comptees`, `taille_mediane_min`) effacés ; capacité habituelle et
@@ -799,7 +801,7 @@ privée (A9) est dans `textes.md` §6.
 - `JetonAcces.empreinte` → `jeton_hash` (M6) ; `cree_le` = `created_at`.
 - `Projet.planifie_le` → `planification_le` ; `visibilite = partage`.
 - `SuggestionTache.destinataire` → `proprietaire` ; `lien_libelle` et `{client}` dans les titres (A4, M5) ; cibles
-  facture, chantier, ticket et les 9 autres (A3).
+  facture, ticket et les 9 autres (A3).
 - `LignePlanJour.titre_fige` (I6) ; `taches_tache_cible_idx`.
 - Seuil 6/10 et « arrondi inférieur » → 5/10 et demie vers le bas (A2) ; journée type à chaque baisse (verif-5a c. 7).
 - Capture « sans analyse, toujours dans la Boîte » → A1, A14-M6 ; « Plus tard » non lu par la capture (A15).

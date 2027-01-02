@@ -15,7 +15,7 @@ import logging
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .gabarit import OBJET_MAX, PHRASE_MAX
+from .gabarit import OBJET_MAX, PHRASE_MAX, au_format
 from .models import MarqueurEmissionBalayage, Notification
 from .traitees import classer
 
@@ -65,6 +65,7 @@ def mettre_a_jour(company, event_type, dossier, title, body='', objet='',
                   phrase=''):
     """Le texte des lignes encore ouvertes, sans toucher ni leur date ni leur
     état lu : aucun envoi."""
+    title, body, phrase = au_format(event_type, title, body, phrase)
     return Notification.objects.filter(
         company=company, event_type=event_type, dossier=dossier,
         terminee_le__isnull=True,

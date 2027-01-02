@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from django.test import SimpleTestCase
+from django.utils.module_loading import import_string
 
 from apps.automation.models import ActionType
 from apps.notifications.types_evenements import EventType
@@ -168,6 +169,57 @@ def ecarts():
     return {famille: (sorted(reel - connu), sorted(connu - reel))
             for famille, (reel, connu) in familles.items()
             if reel != connu}
+
+
+#: TP-48 — l'essai qui coupe chaque envoi et vérifie que rien ne part.
+ESSAIS_COUPURE = {
+    'facture_impayee': (
+        'apps.facturation.tests.test_afac_relance_echec_envoi.'
+        'RelanceEchecEnvoiTests',
+        'test_relance_coupee_par_la_societe_garde_niveau_et_date'),
+    'releve_mensuel': (
+        'apps.ventes.tests.test_xfac25_releve_mensuel.XFAC25ReleveMensuelTests',
+        'test_releve_coupe_par_la_societe'),
+    'rappel_rendez_vous': (
+        'apps.installations.tests_xfsm6_rappel_rdv.TestRappelRdvJ1',
+        'test_rappel_coupe_par_la_societe_ni_email_ni_brouillon'),
+    'devis_accepte': (
+        'apps.ventes.tests.test_qjr134_acceptation_atomique.'
+        'LaConfirmationVaAuxDeuxParties',
+        'test_confirmation_coupee_par_la_societe'),
+    'livraison': (
+        'apps.installations.tests_xstk22_livraison_client.'
+        'TestNotificationTransit',
+        'test_livraison_coupee_par_la_societe_rien_ne_part'),
+    'etape_chantier': (
+        'apps.installations.tests_revue_chantier_reception.'
+        'PortailDocumentsRemiseTests',
+        'test_avis_d_etape_coupe_par_la_societe'),
+    'document_a_signer': (
+        'apps.ged.tests.test_xged2_multi_signataires.RelancesTests',
+        'test_rappels_coupes_par_la_societe'),
+    'accuse_whatsapp': (
+        'apps.adsengine.tests.test_whatsapp_ack.AccuseHorsHeuresTests',
+        'test_accuse_coupe_par_la_societe_rien'),
+}
+
+
+class InterrupteursProuvesTests(SimpleTestCase):
+    def test_chaque_interrupteur_a_son_essai_de_coupure(self):
+        """Un interrupteur sans essai pourrait être un faux bouton."""
+        self.assertEqual(
+            set(ESSAIS_COUPURE), set(envois_clients.TITRES_COUPABLES))
+        for cle, (classe, essai) in ESSAIS_COUPURE.items():
+            self.assertTrue(hasattr(import_string(classe), essai), cle)
+
+    def test_seuls_les_codes_et_liens_demandes_restent_sans_arret(self):
+        """D-PP-39 — la liste de ce qui n'a pas d'interrupteur ici, et rien
+        d'autre : les réponses que la personne demande elle-même, et les deux
+        envois qui ont déjà leur arrêt (0 jour, réglages du SAV)."""
+        self.assertEqual(
+            {e.cle for e in envois_clients.ENVOIS if not e.interrupteur},
+            {'facture_avant_echeance', 'suivi_sav', 'code_signature_devis',
+             'code_lecture_devis', 'code_document', 'lien_mot_de_passe'})
 
 
 class ListeCompleteTests(SimpleTestCase):

@@ -60,6 +60,15 @@ VARIABLES_RELANCE = ('reference', 'client', 'montant_du', 'jours_retard',
 _PLACEHOLDER_RE = re.compile(r'\{[^{}]*\}')
 
 
+def mots_non_remplis(texte):
+    """Morceaux à accolades que le rendu ferait disparaître (D-PP-47)."""
+    texte = texte or ''
+    fautifs = [m for m in _PLACEHOLDER_RE.findall(texte)
+               if m[1:-1].strip() not in VARIABLES_RELANCE]
+    reste = _PLACEHOLDER_RE.sub('', texte)
+    return fautifs + [a for a in '{}' if a in reste]
+
+
 def variables_relance(facture):
     """Valeurs des variables déclarées pour ``facture``, prêtes à insérer."""
     from core.money import quantize_mad
@@ -286,7 +295,7 @@ def _niveau_dict(niveau):
             'delai_jours': niveau.delai_jours}
 
 
-def apercu_relance(facture):
+def apercu_relance(facture, request=None):
     """Fenêtre « Relancer » : QUEL niveau part maintenant + l'aperçu EXACT de
     l'email (contrat ``contract_samples/facture_relance_apercu.json``).
 
@@ -316,7 +325,8 @@ def apercu_relance(facture):
     sujet, message = composer_relance_email(
         facture,
         niveau_nom=suivant.nom if suivant is not None else '',
-        message=suivant.message if suivant is not None else '')
+        message=suivant.message if suivant is not None else '',
+        request=request, apercu=True)
     return {
         'facture_id': facture.id,
         'facture_reference': facture.reference,

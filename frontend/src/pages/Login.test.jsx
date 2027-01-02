@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
@@ -165,6 +165,13 @@ describe('Login — champs reliés et clavier', () => {
     expect(screen.getByText(/La personne qui gère Taqinor dans votre\s+entreprise vous envoie une invitation/))
       .toBeInTheDocument()
   })
+
+  it('PT-10 — un client sans accès lit de contacter le bureau, sans délai promis', () => {
+    renderLogin()
+    const phrase = screen.getByText(/Vous êtes client et votre accès ne marche plus/)
+    expect(phrase).toHaveTextContent('Contactez-nous, nous vous en renvoyons un.')
+    expect(phrase).not.toHaveTextContent(/heure|jour|minute|rapidement|vite/)
+  })
 })
 
 // TR-13 — le refus est dit sous le champ, avec ce qu'il faut faire.
@@ -221,12 +228,32 @@ describe('Login — refus de connexion', () => {
   it('le code demandé n’est pas une erreur ; un code faux en est une', async () => {
     renderLogin()
     essayer({ response: { status: 401, data: { otp_required: true } } })
-    const code = await screen.findByLabelText('Code de double authentification')
+    const code = await screen.findByLabelText('Code de double vérification')
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
     api.post.mockRejectedValueOnce({ response: { status: 401, data: { otp_required: true } } })
     fireEvent.change(code, { target: { value: '000000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ce code ne marche pas.'))
+    expect(screen.queryByRole('checkbox')).toBeNull() // société qui ne l'ouvre pas
+  })
+
+  it('TR-67 : « Ne plus demander de code » dit sa durée et part seulement si on la coche', async () => {
+    renderLogin()
+    const refus = { response: { status: 401, data: { otp_required: true, confiance_jours: 30 } } }
+    essayer(refus)
+    const envoyer = (code) => {
+      api.post.mockClear()
+      api.post.mockRejectedValueOnce(refus)
+      fireEvent.change(screen.getByLabelText('Code de double vérification'), { target: { value: code } })
+      fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
+      return api.post.mock.calls[0][1]
+    }
+    const laCase = await screen.findByRole('checkbox', { name: /Ne plus demander de code sur cet appareil pendant 30 jours/ })
+    expect(envoyer('111111')).not.toHaveProperty('trust_device')
+    await screen.findByText('Ce code ne marche pas.')
+    fireEvent.click(laCase)
+    expect(envoyer('222222')).toMatchObject({ trust_device: true })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Vérifier le code' })).toBeEnabled())
   })
 })
 
@@ -348,6 +375,7 @@ describe('Mot de passe oublié', () => {
     for (const [data, phrase] of [
       [{ accepte: false, renvoyer_dans_s: 42 }, 'dans 42 secondes'],
       [{ accepte: false, renvoyer_dans_s: 2710 }, 'dans 46 minutes'],
+      [{ accepte: false, renvoyer_dans_s: 3566 }, 'dans une heure'],
       [{ accepte: true, renvoyer_dans_s: 60 }, 'Un autre lien vient de partir, si le compte existe.'],
     ]) {
       api.post.mockResolvedValueOnce({ data })
@@ -357,6 +385,23 @@ describe('Mot de passe oublié', () => {
     api.post.mockRejectedValueOnce({ response: { status: 429, data: {} } })
     appuyer('Renvoyer le lien')
     await waitFor(() => expect(zone).toHaveTextContent('Trop de demandes depuis votre connexion internet.'))
+  })
+
+  it('l’attente descend à l’écran, puis dit qu’on peut redemander', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      ouvrir('/mot-de-passe-oublie')
+      taper('Identifiant', 'salma')
+      api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
+      appuyer('Envoyer le lien')
+      await screen.findByText(/dans 30 secondes/)
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(screen.getByRole('timer')).toHaveTextContent(/dans 2[45] secondes/)
+      await act(() => vi.advanceTimersByTimeAsync(26000))
+      expect(screen.getByRole('status')).toHaveTextContent('Vous pouvez en demander un autre.')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('une première demande trop proche d’une autre le dit tout de suite', async () => {
@@ -382,6 +427,20 @@ describe('Mot de passe oublié', () => {
     expect(api.post.mock.calls.at(-1).slice(0, 2)).toEqual([
       '/auth/mot-de-passe-oublie/choisir/', { jeton: 'jeton-recu', mot_de_passe: 'Toiture-solaire-2027' }])
     expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+  })
+
+  // TR-23, TR-24
+  it('une invitation se dit telle, ouverte comme expirée', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma', invitation: true } })
+    ouvrir('/nouveau-mot-de-passe#recu')
+    expect(await screen.findByRole('heading', { name: 'Bienvenue' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Mot de passe')).toBeInTheDocument()
+    expect(screen.queryByText(/autres appareils/)).toBeNull()
+    cleanup()
+    api.post.mockResolvedValueOnce({ data: { etat: 'expire', identifiant: 'salma', invitation: true } })
+    ouvrir('/nouveau-mot-de-passe#vieux')
+    expect(await screen.findByRole('heading', { name: 'Cette invitation ne sert plus' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Renvoyer un lien' })).toBeNull()
   })
 
   it('une coupure n’est pas un mauvais lien', async () => {

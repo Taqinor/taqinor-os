@@ -52,7 +52,7 @@ class VerrouProfilTests(TestCase):
     def test_ecriture_concurrente_409(self):
         lu_par_a = self._api(self.a).get(URL_GET).data['updated_at']
         r_b = self._api(self.b).patch(URL_PATCH, {
-            'rib': 'B-RIB', 'updated_at': lu_par_a}, format='json')
+            'rib': '2' * 24, 'updated_at': lu_par_a}, format='json')
         self.assertEqual(r_b.status_code, 200, r_b.data)
 
         r_a = self._api(self.a).patch(URL_PATCH, {
@@ -62,7 +62,7 @@ class VerrouProfilTests(TestCase):
         self.assertIn('recharger', r_a.data['detail'])
 
         profil = CompanyProfile.objects.get(company=self.company)
-        self.assertEqual(profil.rib, 'B-RIB')
+        self.assertEqual(profil.rib, '2' * 24)
         self.assertNotEqual(float(profil.tva_standard), 14.0)
         self.assertFalse(SettingsAuditLog.objects.filter(
             company=self.company, user=self.a).exists())
@@ -74,7 +74,7 @@ class VerrouProfilTests(TestCase):
             format='json')
         self.assertEqual(r_a2.status_code, 200, r_a2.data)
         profil.refresh_from_db()
-        self.assertEqual(profil.rib, 'B-RIB')
+        self.assertEqual(profil.rib, '2' * 24)
         self.assertEqual(float(profil.tva_standard), 14.0)
         self.assertFalse(SettingsAuditLog.objects.filter(
             company=self.company, user=self.a, field='rib').exists())
@@ -83,12 +83,12 @@ class VerrouProfilTests(TestCase):
 
     def test_sans_updated_at_comportement_historique(self):
         r = self._api(self.a).patch(
-            URL_PATCH, {'rib': 'SEUL'}, format='json')
+            URL_PATCH, {'rib': '3' * 24}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
 
     def test_updated_at_illisible_400(self):
         r = self._api(self.a).patch(
-            URL_PATCH, {'rib': 'X', 'updated_at': 'pas une date'},
+            URL_PATCH, {'rib': '4' * 24, 'updated_at': 'pas une date'},
             format='json')
         self.assertEqual(r.status_code, 400, r.data)
 

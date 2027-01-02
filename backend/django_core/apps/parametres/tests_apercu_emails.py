@@ -69,9 +69,9 @@ class ApercuEmailsTests(TestCase):
         self.assertFalse(r.data['repli_francais'])
 
     def test_un_texte_que_l_envoi_remplacerait_est_signale(self):
-        """Devis, facture et relance partent sans lien : un texte qui contient
-        {lien} est remplacé à l'envoi par le texte standard. Comparé ici à la
-        fonction même de l'envoi."""
+        """Devis, facture et relance : un champ laissé vide est remplacé par le
+        texte standard ; un texte à {lien} part avec le lien (D-PP-47). Comparé
+        ici à la fonction même de l'envoi."""
         from apps.crm.models import Client
         from apps.ventes.email_service import _modele_email_personnalise
         client = Client.objects.create(
@@ -79,13 +79,14 @@ class ApercuEmailsTests(TestCase):
         client.civilite = 'M.'
         reference = valeurs_exemple('facture')['reference']
         for cle in ('devis', 'facture', 'relance'):
-            for corps in ('Payez ici {lien}', 'Bonjour {civilite} {nom}'):
+            for corps in ('Payez ici {lien}', ''):
                 with self.subTest(cle=cle, corps=corps):
                     textes = {'sujet': 'Facture {reference}', 'corps': corps}
                     EmailTemplate.objects.update_or_create(
                         company=self.societe, cle=cle, defaults=textes)
                     envoi = _modele_email_personnalise(
-                        self.societe, cle, client, reference)
+                        self.societe, cle, client, reference,
+                        lien=lambda: valeurs_exemple(cle)['lien'])
                     apercu = apercu_email(self.societe, cle, textes, 'fr')
                     self.assertEqual(apercu['sujet'], envoi['sujet'])
                     self.assertEqual(apercu['corps'], envoi.get('corps', ''))

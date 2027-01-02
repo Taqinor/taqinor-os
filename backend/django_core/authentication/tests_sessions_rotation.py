@@ -153,6 +153,33 @@ class TestActiveSessions(TestCase):
             {('Chrome sur Windows', True), ('Safari sur iPhone', False)})
         self.assertEqual(len(rep.data), 2)
 
+    def test_fermer_tous_ses_autres_appareils(self):
+        """TR-65 — toutes mes séances sauf celle-ci ; jamais celles d'un collègue."""
+        from apps.identity.models import TrustedDevice
+        collegue = User.objects.create_user(
+            username='carla', password='x', company=self.company)
+        for n in range(22):
+            UserSession.objects.create(user=self.user, company=self.company, jti=f'tr65-{n}')
+        UserSession.objects.create(user=collegue, company=self.company, jti='tr65-autre')
+        adresse = '/api/django/auth/mes-appareils/fermer-les-autres/'
+        self._login()
+        for jeton in ('ici', 'ailleurs'):
+            TrustedDevice.objects.create(
+                user=self.user, company=self.company, device_fingerprint=jeton,
+                approuve_le=timezone.now(), expire_le=timezone.now() + timedelta(days=30))
+        self.api.cookies['device_trust_id'] = 'ici'
+        rep = self.api.post(adresse)
+        self.assertEqual((rep.status_code, rep.data), (200, {'fermes': 22}))
+        self.assertEqual(
+            [s['is_current'] for s in self.api.get('/api/django/auth/mes-appareils/').data], [True])
+        self.assertEqual(
+            [d.device_fingerprint for d in TrustedDevice.objects.filter(revoque_le=None)], ['ici'])
+        self.assertFalse(UserSession.objects.get(jti='tr65-autre').revoked)
+        sans_cookie = APIClient()
+        sans_cookie.force_authenticate(self.user)
+        self.assertEqual(sans_cookie.post(adresse).status_code, 409)
+        self.assertEqual(APIClient().post(adresse).status_code, 401)
+
     def test_ses_seances_restent_siennes_apres_un_changement_de_societe(self):
         """Passé à une autre société, on voit et on ferme encore tout."""
         self._login()
