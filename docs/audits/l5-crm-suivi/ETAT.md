@@ -381,3 +381,14 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Aiguilleur : 1833 fusionnée 14:05 ; la Fiche (1830, 614 fichiers) passe maintenant ; suivi ensuite → refusionner main après elle, repasser les contrôles.
 - Tri des 105 ouvertes (TRI-TACHES-OUVERTES) : A 48, B 16, C 10, D 15, E 3, F 9, G 4.
 - Serveur 3b attend une réponse de Reda dans sa fenêtre (exception tables neuves, D-SUIVI-36).
+
+## 02/01 ~17:10 UTC — quatrième jugement : PRÊT
+
+- Branche de PR `suivi/groupe10-pr` 314511e9fe (main avec 1822 et 1842 fusionné ; compte du schéma d'API additionné à la main, à vérifier sous Linux par la session D). Jugée PRÊT sur ce851955d (JUGEMENT-G10-4) ; depuis : seulement 8d90dccadb (serveur, note_personne par forme complète) et la fusion de main.
+- Relectures du jour : DELTA (note coupée), DELTA2 (phrase à dire, fausse étiquette), DELTA3 (note cachée), DELTA4 (reconnaissance par début) → toutes traitées ; 8d90dccadb n'a pas encore été relu par un tiers.
+- Ajouts depuis 13:15 : garde retard unique (0d547ff79a), L5S-223 (dc0744b7df), L5S-072 (af4a9cd6af + droit resserré), L5S-226 phrase SLA, placement de toute ouverture d'une ligne (06cb81eb38), phrase à dire stable (d16ac662a6), note_personne serveur + écran.
+- Hors de cette PR, prêts pour la suivante : groupe 11 (file par pages, 37549e1eac), L5S-186 (ea8d181721), écran des signaux (suivi/ecran-c beeac13895+), L5S-096 écran (69d7cded80, attend 1830), decisions_sans_reponse (commit local de D).
+- Défauts du jugement 4 pour la PR suivante : P1 phrase à dire coupée par les avertissements, P2 « Autre issue » en WebKit, P3 « Ne plus me contacter » (avertissement caché et en double).
+- Serveur 3b : lot signaux fini en local, attend la réponse de Reda dans sa fenêtre (fichiers réservés + migration 0171 après 0170 de la fiche).
+- Fiche : session hors ligne sur ce poste depuis ~16:15 ; PR 1830 en contrôle ; elle prend `compteurs_leads` et `resume_leads_sla` (vitesse) dans son lot suivant.
+- ERP d'essai rendu au calepinage 17:10.

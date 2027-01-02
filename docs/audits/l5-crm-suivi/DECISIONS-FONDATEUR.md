@@ -83,3 +83,9 @@ Le défaut existait déjà sur main : la date choisie n'était pas écrite comme
 
 ### D-SUIVI-36 (02/01, prise sans question, réversible) — deux tables neuves du suivi, avec l'accord écrit de la session fiche
 La session fiche ne construira pas D9, D10, D11 ; elle a proposé par écrit (02/01 ~13:00 UTC) que le suivi crée deux tables neuves dans apps/crm, dans des fichiers neufs, sans toucher au modèle Lead : `crm.SignalSuivi` (remarque, décision, numéro à corriger → L5S-091, 092, 093, 188, 189) et `crm.OuvertureScript` (compteur du script → L5S-094, 190). Écart à la frontière, limité et tracé : une ligne d'import par modèle dans `apps/crm/models.py`, une ligne d'inclusion d'URL, une migration neuve numérotée après celles de la fiche — chacune dans un commit « accord fiche : … ». La frontière reste entière pour tout le reste. À relire par le fondateur.
+
+### D-SUIVI-37 (02/01, prise sans question, réversible) — la note d'une étape : dans le doute, elle est d'une personne
+Le serveur sert sur chaque ligne `note_personne` (la note entière, et si l'étape a été reportée). Une note n'est tenue pour « écrite par le moteur » que si elle a la forme COMPLÈTE d'une phrase que le code écrit ; dans le doute elle est affichée. Une note du moteur montrée par erreur est un défaut mineur ; une note de personne cachée est un bloquant. L'écran ne devine plus rien sur le texte.
+
+### D-SUIVI-38 (02/01, prise sans question, réversible) — qui voit le montant du devis sur une ligne du suivi
+Le montant TTC du devis (jamais un prix d'achat ni une marge) n'est servi qu'à qui a le droit de LIRE les ventes : un rôle qui n'a que « encaisser » ne le voit pas. Plus strict que la liste des devis elle-même.
