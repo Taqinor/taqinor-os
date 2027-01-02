@@ -88,15 +88,7 @@ function sansMotInterdit(ecran) {
   const lus = textesLus()
   expect(lus.length, `${ecran} : écran vide`).toBeGreaterThan(3)
   expect(lus.filter((t) => !TEXTES_DE_SOURCE.has(t.trim())
-    && (emploieMotInterdit(t) || (emploieSynonyme(t) && !synonymeDeLaTable(t)))), ecran).toEqual([])
-}
-
-/* L5S-183, hors « touche » et « cadence » : des libellés de `parcours_suivi.json`
-   disent encore « dossier » ; le guide PDF les épingle
-   (`apps/ged/tests_guide_suivi_a_jour.py`). Tolérés par cette source, pour ce
-   seul synonyme : un mot interdit y reste rouge. */
-function synonymeDeLaTable(texte) {
-  return libellesDeLaTable(TABLE).includes(texte.trim())
+    && (emploieMotInterdit(t) || emploieSynonyme(t))), ecran).toEqual([])
 }
 
 const dans = (el) => render(<MemoryRouter><ConfirmProvider>{el}</ConfirmProvider></MemoryRouter>)
@@ -356,6 +348,6 @@ describe('lexique du suivi — le panneau d’appel, les réponses et la table',
   it('les libellés de la table du parcours', () => {
     const lus = libellesDeLaTable(TABLE)
     expect(lus.length).toBeGreaterThan(40)
-    expect(lus.filter(emploieMotInterdit)).toEqual([])
+    expect(lus.filter((t) => emploieMotInterdit(t) || emploieSynonyme(t))).toEqual([])
   })
 })

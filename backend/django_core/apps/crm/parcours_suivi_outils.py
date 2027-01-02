@@ -207,7 +207,7 @@ FAMILLES = {
     'Après l’appel (avant devis)': 'apres_l_appel',
     'Suivi de proposition (après devis)': 'suivi_de_proposition',
     'Visite technique': 'visite',
-    'Réveil (dossier au Froid)': 'reveil',
+    'Réveil (fiche au Froid)': 'reveil',
     'Autres étapes': 'autres',
 }
 
