@@ -121,3 +121,19 @@ Personne ne peut toucher la ligne d'un autre, ni dans sa société ni dans une a
 | Arrivé à 8 h 20, il sonnait à 8 h 35 | `test_arrive_juste_avant_l_ouverture_il_sonne_a_l_ouverture` |
 | Récapitulatif coupé : le plan du matin ne sonnait plus non plus | `test_le_plan_sonne_si_le_recapitulatif_ne_sonne_plus` |
 | Avec des heures personnelles, un prospect reporté sonnait plus tard que demandé, et le premier d'un groupe jamais | `test_des_prospects_reportes_sonnent_a_l_heure_demandee` |
+
+## Deuxième relecture, puis le téléphone (02/01/2027)
+Un relecteur neuf a cherché ce que le tour précédent avait cassé : huit défauts, tous reproduits par une sonde, puis corrigés (adaefedc0af).
+
+| Défaut | Maintenant | Test |
+|---|---|---|
+| Deux rappels et un prospect neuf ratés ensemble : plus rien ne sonnait, ou un mauvais nombre | deux envois justes | `test_un_prospect_neuf_rate_n_entre_pas…` |
+| Un prospect du soir reporté perdait son e-mail et sa reprise | l'e-mail part au retour, une fois | `test_un_prospect_du_soir_reporte…` |
+| Un rappel sonnait la nuit ou un férié si la ligne avait été reportée avant | il attend l'ouverture | `test_un_rappel_ne_sonne_pas_la_nuit…` |
+| « Lead non contacté » muet alors que l'arrivée ne sonnerait pas | il sonne | `test_lead_non_contacte_sonne_si…` |
+| Cloche coupée pour les arrivées : deux sonneries le lundi | une seule | même test |
+| Un envoi groupé raté perdait son e-mail si une ligne avait été reportée | l'e-mail part | `test_un_groupe_rate_garde_l_email…` |
+| « Publier » attendait les envois de qui a coupé la cloche | ils partent après, en 5 min au plus | `test_publier_n_attend_pas_non_plus…` |
+| Une information rouverte la veille de ses 60 jours partait la nuit | elle reste 60 jours | `test_une_vieille_information_rouverte…` |
+
+**Au téléphone** (f5439bb1bcc, d6afb18815c, aff062c3e29), chaque point vu par de vraies tapes à 390 px avant correction : deux tapes rapides publiaient ou supprimaient une annonce, et terminaient deux cartes ; la bulle dit maintenant laquelle. Une panne affichait « Aucune règle ». La page du Directeur commence par les annonces et les réglages, le journal des envois est en bas et montre cinq lignes ; un canal resté muet exprès n'y est plus dit « Envoyée ». La pastille compte les lignes qu'on voit. Trois alertes aux noms voisins disent quand elles partent. Une lecture obligatoire passe en tête des annonces.

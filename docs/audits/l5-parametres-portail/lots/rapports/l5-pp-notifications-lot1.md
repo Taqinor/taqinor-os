@@ -4,9 +4,9 @@
 - **K1.** 60 jours depuis le jour où la ligne est terminée, dans « Terminées » comme pour le ménage.
 - **K2.** Archives supprimées au bout de 24 mois, par société et par paquets. Les 12 132 lignes classées ce jour sont gardées 24 mois, même celles que l'ancien ménage aurait supprimées à 60 jours.
 - **À lire avant la première nuit** : `python manage.py compter_nettoyage_notifications` (n'écrit jamais ; `--le` pour une autre date). Le nombre d'archives doit être 0.
-- **Dernier tour (02/01/2027).** « Publier » dit « Un instant… » puis « Publication en cours… » tout de suite, un seul envoi même avec deux touchers, et la réponse n'attend plus les push ni les e-mails : e729a66c349, `publier-en-cours-tel.png`. Relecture neuve : neuf défauts corrigés, 1e91a7b77de. Lundi à 390 px : f6add7ab8cf, captures, et **deux choix au fondateur, L1 et L2** : tout est dans `trois-personnes-notifications.md`. À CRM : CRM-6, CRM-7.
+- **Dernier tour (02/01/2027).** « Publier » dit « Un instant… » puis « Publication en cours… » tout de suite, un seul envoi même avec deux touchers, et la réponse n'attend plus les push ni les e-mails : e729a66c349, `publier-en-cours-tel.png`. Deux relectures neuves : neuf puis huit défauts corrigés, 1e91a7b77de et adaefedc0af. Téléphone : une double tape ne publie, ne supprime et ne termine plus par erreur, f5439bb1bcc. Lundi à 390 px : f6add7ab8cf, captures, et **deux choix au fondateur : L1** (un client qui demande un rappel reste en tête ; avis : oui), **L2** (un seul envoi « 4 prospects confiés » à l'ouverture ; avis : oui). Tout est dans `trois-personnes-notifications.md`. À CRM : CRM-6, CRM-7.
 
-Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `l5-pp/pr5-lots` fusionnée jusqu'à 275f5a54a9a. Tous les lots constructibles sont faits.
+Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `l5-pp/pr5-lots` fusionnée jusqu'à 2cc2b00fcef. Tous les lots constructibles sont faits.
 
 | Lot | Fait : tâche, SHA, preuve |
 |---|---|

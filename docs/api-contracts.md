@@ -467,7 +467,7 @@
 - frontend/src/api/notificationsApi.js :: suivi -> /api/django/notifications/suivi
     lignes:liste, suite:booleen
 - frontend/src/api/notificationsApi.js :: unreadCount -> /api/django/notifications/notifications/unread-count
-    a_faire:inconnu, actions:inconnu, infos:nombre, non_vues:nombre, unread:inconnu
+    a_faire:inconnu, actions:inconnu, infos:nombre, non_vues:inconnu, unread:inconnu
 - frontend/src/api/offlinesyncApi.js :: resoudreConflit -> /api/django/offlinesync/operations/<>/resoudre
     detail:texte, operation:inconnu, resultat:inconnu
 - frontend/src/api/parametresApi.js :: essaiEmail -> /api/django/parametres/email-templates/essai
