@@ -1233,7 +1233,7 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
 
     def test_g1_paysage_chaque_numero_et_chaque_signe_tient_dans_son_panneau(self):
         """Lot 96, constat G1 — plan Paysage de 72 panneaux : à cette échelle un module fait 16 × 9 mm. Chaque numéro
-        (fond compris) et chaque repère « + » / « − » reste DANS le panneau qui le porte, aucun n'en recouvre un autre."""
+        (fond compris) et chaque repère « + » / « − » reste DANS le panneau qui le porte, sans en recouvrir un autre."""
         from apps.calepinage.services.planche_pan import _svgs_de_pans
 
         for debut in (1, 91):  # 91…162 : trois chiffres, le cas du relecteur
@@ -1253,7 +1253,8 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
             boites = []
             for x, y, corps, texte in re.findall(
                     r'<text x="([^"]+)" y="([^"]+)" font-size="([^"]+)" font-weight="bold" text-anchor="middle" '
-                    r'fill="[^"]+"(?: stroke="[^"]+" stroke-width="[^"]+" paint-order="stroke")?>(\d+|[+−])</text>', svg):
+                    r'fill="[^"]+"(?: stroke="[^"]+" stroke-width="[^"]+" paint-order="stroke")?>(\d+|[+−])</text>',
+                    svg):
                 x, y, corps = float(x), float(y), float(corps)
                 demi = 0.3 * corps * len(texte)
                 boites.append((texte, (x - demi, y - corps, x + demi, y)))

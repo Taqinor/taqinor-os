@@ -279,7 +279,9 @@ def _numero_du_module(module, vers_feuille, position_numero=None, serree=None):
     G1 — ``serree`` (``_pose_serree``) : centré dans un module trop petit pour le décalage."""
     couleur = module['couleur']
     place = position_numero or vers_feuille(module['centre'])
-    x, base, taille = (serree['x'], serree['y'], serree['corps']) if serree else (place[0], place[1] + 3.2, _CORPS_NUMERO)
+    x, base, taille = place[0], place[1] + 3.2, _CORPS_NUMERO
+    if serree:
+        x, base, taille = serree['x'], serree['y'], serree['corps']
     numero = _numero(module)
     fond = ''
     if couleur:
