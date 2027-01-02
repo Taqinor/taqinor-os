@@ -927,6 +927,9 @@ Au téléphone : boutons et onglets passés de 32 à 44 px, débordement 0.
 ### Sortie réelle
 756 essais serveur (portail, suivi de chantier) et 183 écrans du portail verts ; essais nginx et Caddy verts.
 
+Dernier passage du relecteur, sur les réparations : rien de neuf. 406 comptes (rôles livrés, rôles sur mesure, comptes hérités) : chaque partie
+d'« À traiter » est fermée exactement quand son écran l'est. Les captures datent d'avant ce dernier commit, qui ne change aucun écran.
+
 ### Question V
 Une commerciale peut redonner à son client un lien de suivi que le Directeur a coupé (une nouvelle adresse ; l'ancienne reste morte).
 Est-ce voulu ? Recommandation : oui, et l'écran lui dit d'abord qui l'a coupé.
