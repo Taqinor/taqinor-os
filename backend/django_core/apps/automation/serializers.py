@@ -8,6 +8,7 @@ from core.champs_stricts import (
 from rest_framework import serializers
 
 from apps.parametres.montants_reglages import CLES_ARGENT_REGLE, SansClesArgentMixin
+from apps.parametres.texte_modele import refus_accolade
 from core.conflit_etat import ConflitEtat
 from core.mixins import SameCompanyFKSerializerMixin
 from core.parseurs import ObjetJSON
@@ -23,6 +24,22 @@ from .models import (
 
 #: AMSG68 — clés d'``action_config`` qui portent le texte d'un e-mail.
 CLES_CORPS_EMAIL = ('body', 'message', 'template')
+
+#: Clés d'``action_config`` rendues avec leurs ``{mot}`` à l'envoi.
+CLES_TEXTE = ('body', 'message', 'subject', 'sujet', 'objet', 'description')
+
+
+def _refus_accolades_config(cfg):
+    """Le premier refus d'accolade d'une action, sous-actions comprises."""
+    if isinstance(cfg, list):
+        return next(filter(None, map(_refus_accolades_config, cfg)), None)
+    if not isinstance(cfg, dict):
+        return None
+    textes = (cfg[cle] for cle in CLES_TEXTE if isinstance(cfg.get(cle), str))
+    return (next(filter(None, map(refus_accolade, textes)), None)
+            or _refus_accolades_config(cfg.get('sous_actions'))
+            or _refus_accolades_config(cfg.get('action_config')))
+
 
 #: APAR9 — message unique (création et modification d'un webhook entrant).
 WEBHOOK_REGLE_INCOMPATIBLE = (
@@ -154,6 +171,10 @@ class AutomationRuleSerializer(SansClesArgentMixin, ChampsStrictsSansDecimalMixi
                 'Déclencheur indisponible (module parqué) : rien ne peut '
                 'plus le déclencher.')})
         self._valider_corps_email(attrs)
+        # Un texte enregistré avant la règle ne bloque que sa propre réécriture.
+        accolade = _refus_accolades_config(attrs.get('action_config'))
+        if accolade:
+            raise ConflitEtat({'action_config': [accolade], 'detail': accolade})
         trigger_type = attrs.get(
             'trigger_type', getattr(self.instance, 'trigger_type', None))
         if trigger_type != TriggerType.RECORD_STATE_CHANGE:

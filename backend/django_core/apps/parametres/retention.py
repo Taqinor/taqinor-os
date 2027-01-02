@@ -19,6 +19,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from .mise_en_route import SECTION as SECTION_MISE_EN_ROUTE
 from .models import CompanyProfile, SettingsAuditLog
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,8 @@ def purge_company_audit(company, user=None):
                 company=company, timestamp__lt=cutoff,
             ).exclude(
                 section=PURGE_SECTION, field=PURGE_FIELD,
+            ).exclude(  # une étape confirmée le reste
+                section=SECTION_MISE_EN_ROUTE,
             ).delete()[0]
             SettingsAuditLog.objects.create(
                 company=company,

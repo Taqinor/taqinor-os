@@ -19,14 +19,17 @@ class AccoladeMessageTests(TestCase):
         self.api.force_authenticate(user)
 
     def test_accolade_seule_refusee_sous_le_bon_champ(self):
-        for champ, texte in (('corps_fr', 'Bonjour {nom'),
-                             ('corps_darija', 'Salam nom}'),
-                             ('corps_fr', 'Devis {{reference}}')):
+        for champ, texte, fautif in (
+                ('corps_fr', 'Bonjour {nom du client', '« {nom ». Écrivez {nom}.'),
+                ('corps_darija', 'Salam nom}, {lien}', '« nom} ». Écrivez {nom}.'),
+                ('corps_fr', 'Devis {{reference}}', '« {{reference}} ». Écrivez {reference}.'),
+                ('corps_fr', 'Reste 5 }', '« } ». Un mot remplacé')):
             with self.subTest(texte=texte):
                 reponse = self.api.put(
                     URL, {'cle': 'facture', champ: texte}, format='json')
                 self.assertEqual(reponse.status_code, 400)
                 self.assertIn('Accolade seule', reponse.data[champ][0])
+                self.assertIn(fautif, reponse.data[champ][0])
         self.assertFalse(
             MessageTemplate.objects.filter(company=self.company).exists())
 
@@ -41,9 +44,64 @@ class AccoladeMessageTests(TestCase):
             '/api/django/parametres/config-import/',
             {'message_templates': [{'cle': 'facture', 'corps_fr': 'Oui {nom'}]},
             format='json')
-        self.assertIn('Accolade seule', str(reponse.data))
+        self.assertIn('« {nom »', str(reponse.data))
         self.assertFalse(
             MessageTemplate.objects.filter(company=self.company).exists())
+
+    def test_modele_d_email_nomme_le_mot_fautif(self):
+        for texte, fautif in (('Devis {reference', '« {reference »'),
+                              ('Devis {{reference}}', '« {{reference}} »')):
+            with self.subTest(texte=texte):
+                reponse = self.api.put(
+                    '/api/django/parametres/email-templates/bulk/',
+                    {'templates': [{'cle': 'envoi_devis', 'sujet': 'Devis',
+                                    'corps': texte}]}, format='json')
+                self.assertEqual(reponse.status_code, 400)
+                self.assertIn(fautif, str(reponse.data['corps']))
+
+    def test_message_d_automatisation_et_gabarit_whatsapp(self):
+        regle = {'nom': 'R', 'trigger_type': 'devis_accepted',
+                 'action_type': 'send_whatsapp'}
+        url = '/api/django/automation/rules/'
+        for config in ({'message': 'Bonjour {client_nom'},
+                       {'sous_actions': [{'action_type': 'send_email',
+                                          'action_config': {
+                                              'body': 'Bonjour {client_nom'}}]}):
+            with self.subTest(config=config):
+                reponse = self.api.post(
+                    url, {**regle, 'action_config': config}, format='json')
+                self.assertEqual(reponse.status_code, 409, reponse.data)
+                self.assertIn('« {client_nom »',
+                              reponse.data['action_config'][0])
+        reponse = self.api.post(
+            url, {**regle, 'action_config': {'message': 'Bonjour {client_nom}'}},
+            format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        url = '/api/django/notifications/whatsapp-templates/'
+        reponse = self.api.post(
+            url, {'name': 'a', 'body_fr': 'Bonjour {{1}, devis {{2}}'},
+            format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('{{1}', reponse.data['body_fr'][0])
+        reponse = self.api.post(
+            url, {'name': 'a', 'body_fr': 'Bonjour {{1}}'}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+
+    def test_un_texte_deja_casse_n_est_ni_reecrit_ni_bloquant(self):
+        from apps.automation.models import AutomationRule
+        regle = AutomationRule.objects.create(
+            company=self.company, nom='Ancienne', trigger_type='devis_accepted',
+            action_type='send_whatsapp',
+            action_config={'message': 'Bonjour {client_nom'})
+        MessageTemplate.objects.create(
+            company=self.company, cle='facture', corps_fr='Bonjour {nom')
+        reponse = self.api.patch(f'/api/django/automation/rules/{regle.pk}/',
+                                 {'nom': 'Renommée'}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        reponse = self.api.put(
+            URL, {'cle': 'facture', 'corps_darija': 'Salam {nom}'}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(MessageTemplate.objects.get().corps_fr, 'Bonjour {nom')
 
     def test_niveau_de_relance_refuse_ce_que_la_relance_ne_remplit_pas(self):
         from apps.ventes.models import FollowupLevel

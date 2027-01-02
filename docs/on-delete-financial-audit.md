@@ -298,7 +298,7 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/parametres/models_audit.py::SettingsAuditLog.company` | backend/django_core/apps/parametres/models_audit.py:18 | authentication.Company | CASCADE |
 | `backend/django_core/apps/parametres/models_company.py::CompanyProfile.company` | backend/django_core/apps/parametres/models_company.py:21 | authentication.Company | CASCADE |
 | `backend/django_core/apps/parametres/models_documents.py::DocumentTemplates.company` | backend/django_core/apps/parametres/models_documents.py:48 | authentication.Company | CASCADE |
-| `backend/django_core/apps/parametres/models_email.py::EmailTemplate.company` | backend/django_core/apps/parametres/models_email.py:225 | authentication.Company | CASCADE |
+| `backend/django_core/apps/parametres/models_email.py::EmailTemplate.company` | backend/django_core/apps/parametres/models_email.py:226 | authentication.Company | CASCADE |
 | `backend/django_core/apps/parametres/models_messages.py::MessageTemplate.company` | backend/django_core/apps/parametres/models_messages.py:882 | authentication.Company | CASCADE |
 | `backend/django_core/apps/parametres/models_payment_terms.py::ConditionPaiement.company` | backend/django_core/apps/parametres/models_payment_terms.py:29 | authentication.Company | CASCADE |
 | `backend/django_core/apps/parametres/models_pos.py::ParametresPos.company` | backend/django_core/apps/parametres/models_pos.py:30 | authentication.Company | CASCADE |

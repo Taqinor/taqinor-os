@@ -33,7 +33,7 @@ import {
 import { useConfirmDialog } from '../../ui/confirm'
 import {
   DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
-  saveModelForTab, SAVE_MODEL_HINTS,
+  saveModelForTab, SAVE_MODEL_HINTS, TOUS_LES_ONGLETS,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload, jalonsDuMode,
 } from './peConstants'
@@ -166,6 +166,7 @@ export default function ParametresEntreprise() {
   const [searchParams, setSearchParams] = useSearchParams()
   const demande = searchParams.get('onglet')
   const tab = allTabs.some(t => t.key === demande) ? demande : 'accueil'
+  const fermee = tab === demande ? null : TOUS_LES_ONGLETS.find(t => t.key === demande)
   const setTab = (key) => {
     if (key === tab) return
     setSearchParams((prev) => {
@@ -1161,7 +1162,7 @@ export default function ParametresEntreprise() {
         {/* ── VX151 — modèle de sauvegarde annoncé AVANT édition : chaque onglet
               dit s'il s'enregistre via le bouton partagé du bas, via ses
               propres boutons de section, ou s'il n'a rien à enregistrer. ── */}
-        {!accueil && <p
+        {!accueil && !lectureSeule && <p
           className="mb-4 flex items-center gap-2 text-[13px] text-muted-foreground"
           data-testid="settings-save-hint"
           data-save-model={saveModelForTab(tab)}
@@ -1178,6 +1179,11 @@ export default function ParametresEntreprise() {
               noValidate (ERR28) : la validation HTML5 native (min/max/step) ne
               doit JAMAIS bloquer/snapper une valeur tapée — la coercition douce
               se fait en JS dans handleSave. ── */}
+        {fermee && (
+          <p role="status" className="mb-4 rounded-lg border border-border bg-muted px-4 py-2.5 text-[13px] text-foreground">
+            « {fermee.label} » n’est pas proposé à votre compte.
+          </p>
+        )}
         {accueil && (
           <AccueilReglages search={search} setSearch={setSearch} profile={profile} peutRegler={canModifier}
             onOuvrir={jumpToTab}

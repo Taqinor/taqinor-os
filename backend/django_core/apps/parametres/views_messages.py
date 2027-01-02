@@ -17,6 +17,7 @@ from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAnyRole,
 )
 from .gabarits_schema import corps_messages_par_cle
+from .texte_modele import refus_accolade
 from .requetes_strictes import (
     MessageTemplateEcritRequestSerializer, valider_corps,
 )
@@ -69,12 +70,6 @@ def placeholders_autorises(cle):
             if tok not in vus:
                 vus.append(tok)
     return vus
-
-
-def _accolade_seule(text):
-    """D-PP-47 — vrai s'il reste une accolade une fois les ``{mot}`` retirés."""
-    reste = _PLACEHOLDER_RE.sub('', text or '')
-    return '{' in reste or '}' in reste
 
 
 def _unknown_placeholders(text, cle):
@@ -212,10 +207,8 @@ def _messages_save(request):
     for champ, langue in (('corps_fr', 'FR'), ('corps_darija', 'Darija')):
         if champ not in request.data:
             continue
-        if _accolade_seule(request.data.get(champ) or ''):
-            phrase = (f'Accolade seule ou mal fermée dans le message {langue}. '
-                      'Un mot remplacé s\'écrit entre deux accolades, par '
-                      'exemple {reference}.')
+        phrase = refus_accolade(request.data.get(champ) or '')
+        if phrase:
             return Response({'detail': phrase, champ: [phrase]},
                             status=status.HTTP_400_BAD_REQUEST)
         inconnus = _unknown_placeholders(request.data.get(champ) or '', cle)

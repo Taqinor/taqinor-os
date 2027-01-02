@@ -20,7 +20,7 @@ const MODULE_DE_L_ONGLET = {
 
 // Codes du module « installations » (PERMISSION_MODULE, apps/roles) : listes
 // lues par `LectureDuModule`, sans l'octroi `ventes_voir`.
-const CODES_CHANTIERS = [
+export const CODES_CHANTIERS = [
   'installation_voir', 'installation_gerer', 'installation_export',
   'intervention_gerer', 'technicien_assign', 'approuver_demande_achat',
 ]

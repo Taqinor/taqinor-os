@@ -34,6 +34,7 @@ from rest_framework import serializers
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes,
 )
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
@@ -320,6 +321,7 @@ _LISTES = {
     'email_templates': "Modèles d'e-mail", 'statuts': 'Statuts',
     'profile': 'Réglages de la société',
     'document_templates': 'Textes des documents',
+    'automation_rules': 'Automatisations',
 }
 
 
@@ -379,6 +381,47 @@ class ImportInvalide(Exception):
 
 def _prefixer(prefixe, erreurs):
     return {f'{prefixe}.{champ}': msg for champ, msg in erreurs.items()}
+
+
+def _nom(ligne):
+    """Nom d'une ligne du fichier, vide s'il n'est pas un texte."""
+    nom = ligne.get('nom')
+    return nom.replace('\x00', '').strip() if isinstance(nom, str) else ''
+
+
+def _connu(cle, valides):
+    return isinstance(cle, str) and cle in valides
+
+
+def _ligne_valide(lieu, ser):
+    """Une ligne passe les contrôles de SON écran ; un refus d'état (dernier
+    Directeur…) est montré comme un refus de valeur."""
+    try:
+        if ser.is_valid():
+            return True
+        erreurs = ser.errors
+    except (ConflitEtat, PermissionDenied) as exc:
+        detail = exc.detail
+        erreurs = detail if isinstance(detail, dict) else {'detail': [detail]}
+        erreurs = {k: v for k, v in erreurs.items() if k != 'code'}
+    _refuser(_prefixer(lieu, erreurs))
+    return False
+
+
+def _textes_valides(lieu, modele, ligne, champs):
+    """Chaque champ est un texte que la base accepte (type, longueur)."""
+    refus = {}
+    for champ in champs:
+        valeur = ligne.get(champ)
+        longueur = modele._meta.get_field(champ).max_length
+        if valeur is not None and not isinstance(valeur, str):
+            refus[champ] = ['Texte attendu.']
+        elif valeur and '\x00' in valeur:
+            refus[champ] = ['Caractère interdit.']
+        elif valeur and longueur and len(valeur) > longueur:
+            refus[champ] = [f'{longueur} caractères au plus.']
+    _refuser(_prefixer(lieu, refus))
+    return not refus
 
 
 def _import_profile(company, data, overwrite, user=None, request=None):
@@ -476,11 +519,12 @@ def _import_document_templates(company, data, overwrite, user=None):
     return len(changed)
 
 
-def _import_roles(company, rows, overwrite, user=None):
+def _import_roles(company, rows, overwrite, user=None, request=None):
     from apps.roles.models import Role
+    from apps.roles.serializers import RoleSerializer
     created = updated = 0
-    for r in rows or []:
-        nom = (r.get('nom') or '').strip()
+    for i, r in enumerate(rows or []):
+        nom = _nom(r)
         if not nom:
             _ignorer('Rôle', nom)
             continue
@@ -492,21 +536,29 @@ def _import_roles(company, rows, overwrite, user=None):
         # APOD79 — seul un Directeur importe un rôle qui gagne ou perd le
         # passe-outre ; rien n'est écrit (tout-ou-rien de l'import).
         ecrit = existing is None or (overwrite and not existing.est_systeme)
-        if ecrit and passe_outre.octroi_refuse(
+        if ecrit and isinstance(r.get('permissions'), list) and passe_outre.octroi_refuse(
                 user, existing.permissions if existing else [], r.get('permissions')):
             _refuser({'roles': [passe_outre.REFUS_OCTROI]})
             continue
+        if not ecrit:
+            continue
+        # Les contrôles de l'écran Rôles, dernier Directeur compris : l'import
+        # pouvait lui retirer ses droits et laisser la société sans personne.
+        ser = RoleSerializer(
+            existing, data={'nom': nom, 'permissions': r.get('permissions')},
+            context={'request': request})
+        if not _ligne_valide(f'roles[{i}]', ser):
+            continue
+        new_permissions = list(ser.validated_data['permissions'])
         if existing is None:
             Role.objects.create(
-                company=company, nom=nom,
-                permissions=list(r.get('permissions') or []),
+                company=company, nom=nom, permissions=new_permissions,
                 est_systeme=False)
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'role.{nom}', f'Rôle « {nom} » — créé',
-                None, list(r.get('permissions') or []), cree=True)
+                None, new_permissions, cree=True)
             created += 1
-        elif overwrite and not existing.est_systeme:
-            new_permissions = list(r.get('permissions') or [])
+        else:
             _log_config_import_change(
                 company, user, f'role.{nom}.permissions',
                 f'Rôle « {nom} » — permissions',
@@ -519,22 +571,26 @@ def _import_roles(company, rows, overwrite, user=None):
 
 def _import_message_templates(company, rows, overwrite, user=None):
     from .views_messages import (
-        _accolade_seule, _unknown_placeholders, placeholders_autorises,
+        _unknown_placeholders, placeholders_autorises,
     )
+    from .texte_modele import refus_accolade
     valid = {c.value for c in MessageTemplate.Cle}
     created = updated = 0
     for i, r in enumerate(rows or []):
         cle = r.get('cle')
-        if cle not in valid:
+        if not _connu(cle, valid):
             _ignorer('Modèle de message', cle)
+            continue
+        if not _textes_valides(
+                f'message_templates[{i}]', MessageTemplate, r, MESSAGE_FIELDS):
             continue
         # APAR30 — même liste blanche que l'écran Messages (APAR12).
         refuse = False
         for champ in MESSAGE_FIELDS:
-            if _accolade_seule(r.get(champ) or ''):
+            accolade = refus_accolade(r.get(champ) or '')
+            if accolade:
                 refuse = True
-                _refuser({f'message_templates[{i}].{champ}': [
-                    'Accolade seule ou mal fermée.']})
+                _refuser({f'message_templates[{i}].{champ}': [accolade]})
                 continue
             inconnus = _unknown_placeholders(r.get(champ) or '', cle)
             if inconnus:
@@ -599,8 +655,11 @@ def _import_email_templates(company, rows, overwrite, user=None):
     created = updated = 0
     for i, r in enumerate(rows or []):
         cle = r.get('cle')
-        if cle not in valid:
+        if not _connu(cle, valid):
             _ignorer("Modèle d'e-mail", cle)
+            continue
+        if not _textes_valides(
+                f'email_templates[{i}]', EmailTemplate, r, EMAIL_FIELDS):
             continue
         refuse = False
         for champ in EMAIL_FIELDS:
@@ -644,50 +703,73 @@ def _import_email_templates(company, rows, overwrite, user=None):
     return created, updated
 
 
+#: Champs d'une règle lus du fichier.
+CHAMPS_REGLE = (
+    'enabled', 'trigger_type', 'trigger_config', 'action_type',
+    'action_config', 'requires_approval', 'approval_threshold', 'ordre')
+
+
+def _champs_regle(ligne, existante):
+    """Ce que la ligne change vraiment : une clé absente laisse la valeur en
+    base (seuil retiré d'un export fait sans le droit des montants), et une
+    ancienne règle reprise telle quelle ne repasse pas les contrôles."""
+    data = {k: ligne[k] for k in CHAMPS_REGLE if k in ligne}
+    for k in ('trigger_config', 'action_config'):
+        if k in data and data[k] is None:
+            data[k] = {}
+    if existante is None:
+        return data
+    return {k: v for k, v in data.items()
+            if _jsonable(getattr(existante, k)) != v}
+
+
 def _import_automation_rules(company, rows, overwrite, user=None,
                              request=None):
-    from apps.automation.models import AutomationRule, ActionType, TriggerType
+    from apps.automation.models import (
+        ActionType, AutomationRule, TriggerType, creer_version_automation_rule,
+    )
+    from apps.automation.serializers import AutomationRuleSerializer
     valid_trig = {c.value for c in TriggerType}
     valid_act = {c.value for c in ActionType}
     created = updated = 0
-    for r in rows or []:
+    for i, r in enumerate(rows or []):
         r = ecarter(r, request, CLES_ARGENT_REGLE)
-        nom = (r.get('nom') or '').strip()
+        nom = _nom(r)
         trig = r.get('trigger_type')
         act = r.get('action_type')
-        if not nom or trig not in valid_trig or act not in valid_act:
+        if not nom or not _connu(trig, valid_trig) or not _connu(act, valid_act):
             _ignorer('Règle', nom)
             continue
         existing = AutomationRule.objects.filter(
             company=company, nom=nom).first()
-        payload = dict(
-            enabled=bool(r.get('enabled', True)),
-            trigger_type=trig,
-            trigger_config=r.get('trigger_config') or {},
-            action_type=act,
-            action_config=r.get('action_config') or {},
-            requires_approval=bool(r.get('requires_approval', False)),
-            approval_threshold=r.get('approval_threshold'),
-            ordre=r.get('ordre') or 0,
-        )
-        if 'approval_threshold' not in r:
-            # Export fait sans le droit des montants : le seuil en base reste.
-            del payload['approval_threshold']
+        if existing is not None and not overwrite:
+            continue
+        # Les contrôles de l'écran Automatisations (« enabled »: "false"
+        # mettait la règle en marche).
+        data = _champs_regle(r, existing)
+        ser = AutomationRuleSerializer(
+            existing, data={'nom': nom, **data}, partial=existing is not None,
+            context={'request': request})
+        if not _ligne_valide(f'automation_rules[{i}]', ser):
+            continue
+        valeurs = {k: v for k, v in ser.validated_data.items() if k != 'nom'}
         if existing is None:
-            AutomationRule.objects.create(company=company, nom=nom, **payload)
+            AutomationRule.objects.create(company=company, nom=nom, **valeurs)
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'automation_rule.{nom}',
                 f'Règle « {nom} » — créée', None, f'{trig} → {act}',
                 cree=True)
             created += 1
-        elif overwrite:
-            for k, v in payload.items():
-                _log_config_import_change(
-                    company, user, f'automation_rule.{nom}.{k}',
-                    f'Règle « {nom} » — {k}', getattr(existing, k, None), v)
-                setattr(existing, k, v)
-            existing.save()
-            updated += 1
+            continue
+        if valeurs:  # restaurable, comme une modification à l'écran
+            creer_version_automation_rule(existing, auteur=user)
+        for k, v in valeurs.items():
+            _log_config_import_change(
+                company, user, f'automation_rule.{nom}.{k}',
+                f'Règle « {nom} » — {k}', getattr(existing, k, None), v)
+            setattr(existing, k, v)
+        existing.save()
+        updated += 1
     return created, updated
 
 
@@ -700,7 +782,8 @@ def _import_statuts(company, rows, overwrite, user=None):
     for i, r in enumerate(rows or []):
         domaine = r.get('domaine')
         cle = r.get('cle')
-        if domaine not in VALID_DOMAINES or cle not in default_keys(domaine):
+        if not _connu(domaine, VALID_DOMAINES) or not _connu(
+                cle, default_keys(domaine)):
             _ignorer('Statut', cle)
             continue
         existing = StatutConfig.objects.filter(
@@ -832,7 +915,8 @@ def config_import(request):
     try:
         with transaction.atomic():
             roles_c, roles_u = _import_roles(
-                company, data.get('roles'), overwrite, user=user)
+                company, data.get('roles'), overwrite, user=user,
+                request=request)
             msg_c, msg_u = _import_message_templates(
                 company, data.get('message_templates'), overwrite, user=user)
             mail_c, mail_u = _import_email_templates(

@@ -11,6 +11,8 @@
     "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
     "routes": {
       "get /api/django/parametres/reste-a-regler/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/parametres/mise-en-route/": ["Directeur"],
+      "post /api/django/parametres/mise-en-route/": ["Directeur"],
       "patch /api/django/parametres/update/": ["Directeur"],
       "post /api/django/parametres/upload-logo/": ["Directeur"],
       "delete /api/django/parametres/delete-logo/": ["Directeur"]

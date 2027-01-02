@@ -1,5 +1,6 @@
 import datetime
 from zoneinfo import ZoneInfo
+import re
 
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -16,6 +17,8 @@ from core.conflit_etat import ConflitEtat
 from apps.records.champs_stricts import (
     ChampsStrictsBornesMixin, DecimalLitteral, RegexStricte,
 )
+
+from apps.parametres.texte_modele import refus_accolade
 
 from .gabarit import accorde
 from .models import (
@@ -301,6 +304,14 @@ class WhatsAppTemplateSerializer(ChampsStrictsBornesMixin, serializers.ModelSeri
             'id', 'statut_approbation', 'statut_approbation_label',
             'motif_rejet', 'categorie_label', 'created_at', 'updated_at',
         ]
+
+    def validate_body_fr(self, valeur):
+        """Une accolade seule est refusée ; Meta écrit ses mots ``{{1}}``."""
+        refus = refus_accolade(re.sub(r'\{\{[^{}]*\}\}', '', valeur or ''))
+        if refus:
+            raise ConflitEtat({'body_fr': [refus.replace(
+                '{reference}', '{{1}}')]})
+        return valeur
 
 
 _CASABLANCA = ZoneInfo('Africa/Casablanca')

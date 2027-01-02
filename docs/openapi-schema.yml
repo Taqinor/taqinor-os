@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5725, operations: 8635, components: 4527}
+counts: {paths: 5727, operations: 8639, components: 4529}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2647,6 +2647,8 @@ operations:
 - get /api/django/parametres/gabarits-document/{code}/rendre/ -> django_parametres_gabarits_document_rendre_retrieve
 - get /api/django/parametres/messages/ -> django_parametres_messages_list
 - put /api/django/parametres/messages/ -> django_parametres_messages_update
+- get /api/django/parametres/mise-en-route/ -> django_parametres_mise_en_route_retrieve
+- post /api/django/parametres/mise-en-route/ -> django_parametres_mise_en_route_create
 - post /api/django/parametres/onboarding-localisation/ -> django_parametres_onboarding_localisation_create
 - get /api/django/parametres/realisations/ -> django_parametres_realisations_list
 - post /api/django/parametres/realisations/ -> django_parametres_realisations_create
@@ -7016,6 +7018,8 @@ operations:
 - get /api/v1/parametres/gabarits-document/{code}/rendre/ -> v1_parametres_gabarits_document_rendre_retrieve
 - get /api/v1/parametres/messages/ -> v1_parametres_messages_list
 - put /api/v1/parametres/messages/ -> v1_parametres_messages_update
+- get /api/v1/parametres/mise-en-route/ -> v1_parametres_mise_en_route_retrieve
+- post /api/v1/parametres/mise-en-route/ -> v1_parametres_mise_en_route_create
 - post /api/v1/parametres/onboarding-localisation/ -> v1_parametres_onboarding_localisation_create
 - get /api/v1/parametres/realisations/ -> v1_parametres_realisations_list
 - post /api/v1/parametres/realisations/ -> v1_parametres_realisations_create
@@ -11270,6 +11274,7 @@ components:
 - ConfirmerDatePoseRequeteRequest
 - ConfirmerEnvoiCorpsCanalEnum
 - ConfirmerEnvoiCorpsRequest
+- ConfirmerEtapeRequest
 - ConfirmerRdvRequeteRequest
 - ConsentRecord
 - ConsentRecordCanalEnum
@@ -12465,6 +12470,7 @@ components:
 - MetriquesExportReponse
 - MetriquesImportReponse
 - MetriquesPourAgentReponse
+- MiseEnRoute
 - MiseEnServiceRequeteRequest
 - MobileHomeRouteReponse
 - MobileHomeRouteRequeteRequest

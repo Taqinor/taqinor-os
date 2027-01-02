@@ -33,7 +33,7 @@ from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, BooleenStrict, ChaineS
 from core.parametres_requete import choix_ou_400
 from core.recherche_fts import ACCENTS, SANS_ACCENTS, sans_accents
 from core.viewsets import CompanyScopedModelViewSet
-from apps.parametres.views_common import SettingsAuditedMixin  # ASOC82
+from apps.parametres.views_common import SettingsAuditedMixin, societe_exigee  # ASOC82
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
@@ -600,7 +600,7 @@ class WorkingHoursConfigViewSet(SettingsAuditedMixin, mixins.UpdateModelMixin,
             return Response(
                 {'detail': 'Réservé aux administrateurs.'},
                 status=status.HTTP_403_FORBIDDEN)
-        company = request.user.company
+        company = societe_exigee(request)
         cfg, _ = WorkingHoursConfig.objects.get_or_create(
             company=company,
             defaults={'working_days': WorkingHoursConfig.DEFAULT_WORKING_DAYS})

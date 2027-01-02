@@ -143,7 +143,13 @@ def incoming_webhook(request, token):
         data = json.loads(raw_body.decode('utf-8')) if raw_body else {}
         if not isinstance(data, dict):
             raise ValueError('payload non-objet')
-    except (ValueError, UnicodeDecodeError):
+        # PostgreSQL refuse le caractère nul et les demi-caractères isolés
+        # (``encode`` lève sur ces derniers).
+        texte = json.dumps(data, ensure_ascii=False)
+        texte.encode('utf-8')
+        if '\\u0000' in texte:
+            raise ValueError('caractère nul')
+    except (ValueError, RecursionError):
         return JsonResponse({'detail': 'JSON invalide.'}, status=400)
 
     rule = trigger.rule

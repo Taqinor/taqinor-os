@@ -45,6 +45,15 @@ beforeEach(() => {
 })
 
 describe('ReglesApprobationAchatSection (NTP2P32)', () => {
+  it('ne demande pas une liste que le rôle ne peut pas lire', async () => {
+    renderAvecAuth(<ReglesApprobationAchatSection />, {
+      role: 'responsable', role_nom: 'Commercial responsable', permissions: ['crm_voir', 'ventes_voir'],
+    })
+    expect(await screen.findByText('Votre rôle ne donne pas accès à cette liste.')).toBeInTheDocument()
+    expect(getReglesApprobationAchat).not.toHaveBeenCalled()
+    expect(getInstallations).not.toHaveBeenCalled()
+  })
+
   it('liste les règles existantes avec leur seuil et leur niveau', async () => {
     getReglesApprobationAchat.mockResolvedValue({ data: [REGLE_EXISTANTE] })
     render(<ReglesApprobationAchatSection />)
@@ -114,7 +123,7 @@ describe('TP-42 règles d’approbation en lecture seule', () => {
   }
 
   it('responsable : phrase, la règle se lit sans aucun bouton', async () => {
-    const ligne = await monter({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier'] })
+    const ligne = await monter({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier', 'installation_voir'] })
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
     expect(ligne.getByText('Active')).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
