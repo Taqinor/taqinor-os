@@ -30,7 +30,7 @@ vi.mock('../../api/automationApi', () => ({ default: {
 } }))
 vi.mock('../../api/publicapiApi', () => ({ default: {
   getKeys: vide, getWebhooks: vide, getChangelog: vide,
-  getCatalogue: async () => ({ data: { scopes: [], events: [] } }),
+  getCatalogue: async () => ({ data: { scopes: [{ code: 'devis', label: 'Lire les devis' }], events: [] } }),
   getPlan: async () => ({ data: null }), getMonitoring: async () => ({ data: null }),
   createKey: refus('label'),
 } }))
@@ -117,7 +117,10 @@ describe('refus d’une création sous son champ', () => {
 
   it('API (clé)', async () => {
     monter(<ApiWebhooksSection />)
-    await saisirDans('Libellé (ex. Intégration comptabilité)', 'Compta')
+    await saisirDans('Nom (ex. Logiciel de comptabilité)', 'Compta')
+    // Une clé sans aucun droit ne servirait à rien : elle ne se crée pas.
+    expect(screen.getByRole('button', { name: /Créer la clé/ })).toBeDisabled()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Lire les devis', hidden: true }))
     cliquer(/Créer la clé/)
     await attendreRefus('label', 'Compta')
   })

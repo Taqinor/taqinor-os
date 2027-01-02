@@ -90,7 +90,10 @@ describe('CAD53 — ajout, suppression et case dimanche', () => {
     const envoye = parametresApi.createCadenceRelanceEtape.mock.calls[0][0]
     expect(envoye.cadence).toBe('contact')
     expect(envoye).not.toHaveProperty('ordre')
-    expect(await screen.findByDisplayValue('Nouvelle relance')).toBeInTheDocument()
+    const nom = await screen.findByDisplayValue('Nouvelle relance')
+    // Elle naît en bas de la liste : ouverte, et prête à être nommée.
+    await waitFor(() => expect(nom).toHaveFocus())
+    expect(nom.closest('details').open).toBe(true)
   })
 
   it('supprime un barreau après confirmation, et rappelle la non-rétroactivité', async () => {

@@ -82,8 +82,8 @@ describe('CAD37 — dates de Ramadan : rappel et proposition', () => {
     const rappel = screen.getByTestId('cad37-rappel-ramadan')
     expect(rappel).toBeInTheDocument()
     const attendu = proposerRamadan(AUJOURDHUI)
-    expect(rappel).toHaveTextContent(attendu.debut)
-    expect(rappel).toHaveTextContent(attendu.fin)
+    expect(rappel).toHaveTextContent(attendu.debut.split('-').reverse().join('/'))
+    expect(rappel).toHaveTextContent(attendu.fin.split('-').reverse().join('/'))
   })
 
   it('ne POSE aucune date : le clic remplit le formulaire, rien de plus', async () => {

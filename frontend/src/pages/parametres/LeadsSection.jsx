@@ -83,6 +83,7 @@ function NomEntier({ nom }) {
   return <span aria-hidden="true" className="text-xs text-muted-foreground sm:hidden">{nom}</span>
 }
 
+const jourFr = (iso) => iso.split('-').reverse().join('/')
 const H4_REPLI = 'text-xs font-semibold text-foreground'
 const heureCourte = (v) => (v ? String(v).slice(0, 5) : '?')
 
@@ -357,8 +358,8 @@ export default function LeadsSection({
                 <p className="mt-1.5">
                   Proposition à vérifier (calendrier hégirien{' '}
                   {ramadanPropose.anneeHegirienne}) :{' '}
-                  <strong>{ramadanPropose.debut}</strong> →{' '}
-                  <strong>{ramadanPropose.fin}</strong>. Les dates officielles
+                  <strong>{jourFr(ramadanPropose.debut)}</strong> →{' '}
+                  <strong>{jourFr(ramadanPropose.fin)}</strong>. Les dates officielles
                   sont annoncées chaque année : corrigez-les si besoin, puis
                   enregistrez.
                   <Button type="button" size="sm" variant="outline"

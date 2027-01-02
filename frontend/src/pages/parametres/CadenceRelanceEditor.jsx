@@ -158,10 +158,17 @@ function quand(row) {
 }
 
 // Une relance repliée. Un refus sur l'un de ses champs l'ouvre.
-function Relance({ row, erreurs, children }) {
+function Relance({ row, erreurs, nouvelle, children }) {
   const bloc = useRef(null)
   const refusee = Object.keys(erreurs ?? {}).length > 0
   useEffect(() => { if (refusee) bloc.current.open = true }, [refusee, erreurs])
+  // Une relance ajoutée naît en bas de la liste : on y va, ouverte, nom en main.
+  useEffect(() => {
+    if (!nouvelle) return
+    bloc.current.open = true
+    bloc.current.scrollIntoView?.({ block: 'center' })
+    bloc.current.querySelector('input')?.focus({ preventScroll: true })
+  }, [nouvelle])
   return (
     <details ref={bloc} className="group">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
@@ -187,6 +194,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
   const [aSupprimer, setASupprimer] = useState(null)
   const [suppression, setSuppression] = useState(false)
   const [ajout, setAjout] = useState(false)
+  const [ajoutee, setAjoutee] = useState(null)
   // CAD113 — erreurs serveur PAR LIGNE puis PAR CHAMP : { [id]: { champ: msg } }
   const [erreurs, setErreurs] = useState({})
   // TP-39 — la dernière ligne enregistrée, jusqu'à la saisie suivante.
@@ -221,11 +229,12 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
     try {
       // `ordre` est calculé par le serveur (le seul à connaître la cadence
       // entière) ; le libellé est modifiable juste après, en place.
-      await parametresApi.createCadenceRelanceEtape({
+      const { data: creee } = await parametresApi.createCadenceRelanceEtape({
         cadence, libelle: 'Nouvelle relance', delai_jours: 1,
         delai_minutes: 0, canal: 'appel', template_cle: '',
         dimanche_ok: false, actif: true,
       })
+      setAjoutee(creee?.id ?? null)
       await recharger()
     } catch (e) {
       const data = e?.response?.data
@@ -364,7 +373,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
       {rows.map(row => (
         <div key={row.id} role="group" aria-label={`Relance ${row.ordre} : ${row.libelle}`} onInput={() => setLigneEnregistree(null)}
              className="rounded-md border border-border">
-          <Relance row={row} erreurs={erreurs[row.id]}>
+          <Relance row={row} erreurs={erreurs[row.id]} nouvelle={row.id === ajoutee}>
           <div className="flex flex-wrap items-end gap-2 px-3 pb-2">
           {ligneEnregistree === row.id && (
             <div className="w-full"><EtatEnregistrement resultat={{ ok: true }} /></div>

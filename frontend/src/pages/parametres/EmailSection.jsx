@@ -7,7 +7,7 @@
 // n'est envoyé). Aucun secret n'est affiché ici.
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useCallback, useEffect, useState } from 'react'
-import { CheckCircle2, AlertCircle, Mail, Inbox, Check, RotateCcw } from 'lucide-react'
+import { CheckCircle2, AlertCircle, ChevronRight, Mail, Inbox, Check, RotateCcw } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Spinner, Textarea, Input, Button } from '../../ui'
@@ -165,9 +165,8 @@ export default function EmailSection() {
         <CardContent className="pt-4 sm:pt-5">
           <SectionTitle label="Compte d'envoi email" icon={<Mail className="size-4" />} />
           <p className="mb-3 text-[11.5px] text-muted-foreground">
-            Envoi des documents clients (devis, factures) et des relances par
-            email. Tant qu'aucune clé n'est configurée, l'envoi reste inactif :
-            aucun email réel n'est expédié (le comportement actuel est préservé).
+            Les devis, les factures et les relances partent aux clients par ce
+            compte. Sans compte branché, aucun e-mail ne part.
           </p>
           <EchecLecture erreur={echecs.config} onRetry={lireConfig} />
           {!echecs.config && (<>
@@ -196,9 +195,8 @@ export default function EmailSection() {
         <CardContent className="pt-4 sm:pt-5">
           <SectionTitle label="Capture des emails entrants" icon={<Inbox className="size-4" />} />
           <p className="mb-3 text-[11.5px] text-muted-foreground">
-            Rattache automatiquement les réponses des clients au bon fil
-            (devis/facture) lorsqu'une référence est reconnue. Inactive tant
-            qu'aucune boîte de réception n'est configurée.
+            Range la réponse d'un client avec son devis ou sa facture, quand
+            l'e-mail en cite le numéro.
           </p>
           {echecs.config ? (
             <p className="text-xs text-muted-foreground">État non lu.</p>
@@ -222,27 +220,36 @@ export default function EmailSection() {
           <SectionTitle label="Modèles d'e-mail" icon={<Mail className="size-4" />} />
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
             Sujet et corps des e-mails envoyés aux clients (devis, factures,
-            relances). Un champ laissé vide retombe sur le modèle par défaut —
-            le comportement d'envoi actuel reste inchangé tant que rien n'est
-            personnalisé ici.
+            relances). Un champ laissé vide reprend le texte d'origine.
           </p>
           {peutModifier && <PhrasePortee section="messages" />}
           {templates.map(t => (
             <ErreursChamps.Provider key={t.cle} value={refus.cle === t.cle ? refus.champs : null}>
-            <div role="group" aria-label={t.label} className="mt-2.5 border-t border-border pt-2.5">
-              <div className="mb-1 text-xs font-semibold text-foreground">
+            <div role="group" aria-label={t.label} className="border-t border-border">
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">
                 {t.label}
-                {t.placeholders?.length > 0 && (
-                  <span className="ml-1.5 font-normal text-muted-foreground">
-                    ({t.placeholders.join(' ')})
-                  </span>
+                {modifies.includes(t) && (
+                  <span className="ml-1.5 text-xs font-normal text-warning-foreground">À enregistrer</span>
                 )}
                 {t.personnalise && (
                   <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary-text">
                     Modifié
                   </span>
                 )}
-              </div>
+                </span>
+                <span className="block truncate text-[11.5px] text-muted-foreground group-open:hidden">{t.sujet || t.sujet_defaut}</span>
+                </span>
+              </summary>
+              <div className="pb-3">
+              {t.placeholders?.length > 0 && (
+                <p className="mb-1 text-[11.5px] text-muted-foreground">
+                  Mots possibles : {t.placeholders.join(' ')}
+                </p>
+              )}
               {t.cle === 'relance' && (
                 <p className="mb-2 text-[11.5px] text-muted-foreground">
                   Le nom et le message d&apos;un niveau de relance (onglet Messages) passent
@@ -267,7 +274,7 @@ export default function EmailSection() {
               )}
               {LANGUES_TRADUITES.map(({ code, libelle, dir }) => (
                 <details key={code} className="mb-1.5">
-                  <summary className="cursor-pointer text-[11.5px] font-medium text-muted-foreground">
+                  <summary className="flex min-h-11 cursor-pointer items-center text-[11.5px] font-medium text-muted-foreground">
                     {libelle}
                   </summary>
                   <Field champ={`sujet_${code}`} label={`Sujet (${libelle.toLowerCase()})`} htmlFor={`pe-email-sujet-${code}-${t.cle}`}>
@@ -307,6 +314,8 @@ export default function EmailSection() {
                 {cleRetour === t.cle && !resultat?.ok && <EtatEnregistrement resultat={resultat} />}
               </div>
               <EmailApercu modele={t} />
+              </div>
+            </details>
             </div>
             </ErreursChamps.Provider>
           ))}

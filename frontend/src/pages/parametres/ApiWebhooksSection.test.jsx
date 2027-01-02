@@ -81,7 +81,7 @@ describe('ApiWebhooksSection — Monitoring des intégrations (NTAPI40)', () => 
     render(<ApiWebhooksSection />)
     await screen.findByText('4820')
     expect(screen.getByText('40 succès')).toBeInTheDocument()
-    expect(screen.getByText('1 échec(s) définitif(s)')).toBeInTheDocument()
+    expect(screen.getByText('1 perdu(s)')).toBeInTheDocument()
     expect(screen.getByText('import — leads')).toBeInTheDocument()
   })
 
@@ -124,5 +124,22 @@ describe('Nouveautés à 320 px', () => {
     render(<ApiWebhooksSection />)
     const titre = await screen.findByText('Nouveau tableau de bord', {}, { timeout: 5000 })
     expect(titre.parentElement).toHaveClass('flex-wrap')
+  })
+})
+
+// Relecture en usage réel du 02/01/2027, à 390 px.
+describe('Clés : valeur montrée une fois, lecture ratée', () => {
+  it('la clé créée prend le focus, et une lecture ratée ne dit pas « aucune clé »', async () => {
+    publicapiApi.getCatalogue.mockReturnValueOnce(ok({ scopes: [{ code: 'devis', label: 'Lire les devis' }], events: [] }))
+    publicapiApi.getKeys.mockRejectedValueOnce(new Error('coupure'))
+    publicapiApi.createKey = vi.fn(() => ok({ key: 'tqk_une_fois' }))
+    render(<ApiWebhooksSection />)
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryByText("Aucune clé pour l'instant.")).toBeNull()
+    fireEvent.change(screen.getByLabelText('Nom de la clé'), { target: { value: 'Compta' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lire les devis', hidden: true }))
+    fireEvent.click(screen.getByRole('button', { name: /Créer la clé/ }))
+    const valeur = await screen.findByText('tqk_une_fois')
+    expect(valeur.closest('[role=status]')).toHaveFocus()
   })
 })

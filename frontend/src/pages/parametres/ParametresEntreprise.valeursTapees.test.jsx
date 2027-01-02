@@ -2,7 +2,7 @@ import {
   definirProfil, rendreParametresEntreprise, updateProfile,
 } from '../../test/parametresEntrepriseHarness'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import parametresApi from '../../api/parametresApi'
 
 /* APAR39 — le profil société envoie les valeurs TAPÉES telles quelles : vider
@@ -95,7 +95,12 @@ describe('AERR72 — la saisie d’une section autonome survit au changement d�
     fireEvent.click(screen.getAllByRole('button', { name: 'Leads' })[0])
     await waitFor(() => expect(container.querySelector('input[name="lead_sla_hours"]')).not.toBeNull())
     fireEvent.click(screen.getAllByRole('button', { name: 'Email' })[0])
-    expect(await screen.findByDisplayValue('Bonjour {client} — modifié')).toBeVisible()
+    // Le modèle revient replié : sa ligne dit qu'il reste à enregistrer.
+    const garde = await screen.findByDisplayValue('Bonjour {client} — modifié')
+    const pli = garde.closest('details')
+    expect(within(pli).getByText('À enregistrer')).toBeVisible()
+    fireEvent.click(pli.querySelector('summary'))
+    expect(garde).toBeVisible()
   })
 
   it('corps de modèle brandé gardé après aller-retour d’onglet', async () => {

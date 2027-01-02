@@ -3,9 +3,9 @@
 // montrée qu'UNE fois, à la création) et de gérer des webhooks sortants signés
 // (le secret n'est lui aussi montré qu'une fois). Aucun secret n'est jamais
 // re-affiché après coup : on régénère ou on supprime.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  KeyRound, Webhook as WebhookIcon, Plus, Trash2, Copy, Check, Ban, BookOpen,
+  ChevronRight, KeyRound, Webhook as WebhookIcon, Plus, Trash2, Copy, Check, Ban, BookOpen,
   RotateCw, History, Send, Play, Sparkles, Activity,
 } from 'lucide-react'
 import publicapiApi from '../../api/publicapiApi'
@@ -17,6 +17,8 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatDateTime } from '../../lib/format'
 import { SectionTitle, CarteSection, ChargementCarte, ErreurChamp } from './peComponents'
 import toutesLesPages from './toutesLesPages'
+import EchecLecture from './EchecLecture'
+import useEchecsLecture from './useEchecsLecture'
 import useBrouillonGarde from './useBrouillonGarde'
 import useRefusCreation from './useRefusCreation'
 import { ErreursChamps } from './valeursAvant'
@@ -25,6 +27,12 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 // Bloc « copier une fois » : affiche un secret généré avec un bouton copier.
 function RevealOnce({ label, value, onDismiss }) {
   const [copied, setCopied] = useState(false)
+  // Montrée une seule fois : elle vient sous les yeux, jamais hors de l'écran.
+  const bloc = useRef(null)
+  useEffect(() => {
+    bloc.current.scrollIntoView?.({ block: 'center' })
+    bloc.current.focus({ preventScroll: true })
+  }, [value])
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value)
@@ -36,18 +44,37 @@ function RevealOnce({ label, value, onDismiss }) {
     setTimeout(() => setCopied(false), 1800)
   }
   return (
-    <div className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3">
+    <div ref={bloc} tabIndex={-1} role="status" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3">
       <p className="mb-1 text-xs font-medium text-warning-foreground">
-        {label} — copiez-le maintenant, il ne sera plus affiché.
+        {label}. À copier maintenant : cette valeur ne sera plus affichée.
       </p>
       <div className="flex items-center gap-2">
         <code className="flex-1 break-all rounded bg-background px-2 py-1 text-xs">{value}</code>
-        <Button type="button" size="sm" variant="outline" onClick={copy}>
+        <Button type="button" size="sm" variant="outline" aria-label="Copier" onClick={copy}>
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>OK</Button>
       </div>
     </div>
+  )
+}
+
+const nomsDe = (codes, options) => (codes || [])
+  .map(code => options.find(o => o.code === code)?.label ?? code).join(', ')
+
+// Longue liste à cocher, repliée : la ligne fermée dit ce qui est choisi.
+function Choix({ titre, choisis, options, vide, children }) {
+  return (
+    <details className="group mt-2">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block text-sm font-medium text-foreground">{titre}</span>
+          <span className="block text-xs text-muted-foreground group-open:hidden">{nomsDe(choisis, options) || vide}</span>
+        </span>
+      </summary>
+      <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">{children}</div>
+    </details>
   )
 }
 
@@ -372,8 +399,7 @@ function MonitoringDashboard() {
           <Segmented options={FENETRE_OPTIONS} value={jours} onChange={setJours} size="sm" />
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
-          Volume d’appels, taux d’erreur et latence sur la fenêtre choisie, santé des
-          webhooks sur 24 h et jobs d’import/export en cours.
+          Ce que les autres logiciels ont lu, et si les messages sont bien arrivés.
         </p>
 
         {loading && <p className="text-sm text-muted-foreground"><Spinner /> Chargement…</p>}
@@ -385,21 +411,21 @@ function MonitoringDashboard() {
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-muted-foreground">Appels ({jours} j)</p>
+                <p className="text-xs text-muted-foreground">Lectures ({jours} j)</p>
                 <p className="text-lg font-semibold tabular-nums">{donnees.appels.total}</p>
               </div>
               <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-muted-foreground">Taux d’erreur 4xx/5xx</p>
+                <p className="text-xs text-muted-foreground">Lectures en erreur</p>
                 <p className="text-lg font-semibold tabular-nums">{donnees.appels.taux_erreur_pct} %</p>
               </div>
               <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-muted-foreground">Latence moyenne</p>
+                <p className="text-xs text-muted-foreground">Temps de réponse</p>
                 <p className="text-lg font-semibold tabular-nums">
                   {donnees.appels.latence_moyenne_ms ?? '—'} ms
                 </p>
               </div>
               <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-muted-foreground">Latence p95</p>
+                <p className="text-xs text-muted-foreground">Le plus lent (sur 20)</p>
                 <p className="text-lg font-semibold tabular-nums">
                   {donnees.appels.latence_p95_ms ?? '—'} ms
                 </p>
@@ -408,7 +434,7 @@ function MonitoringDashboard() {
 
             {donnees.top_endpoints.length > 0 && (
               <div>
-                <p className="mb-1 text-xs font-medium">Endpoints les plus appelés</p>
+                <p className="mb-1 text-xs font-medium">Les plus lus</p>
                 <div className="flex flex-col gap-1">
                   {donnees.top_endpoints.map((ep) => (
                     <div key={ep.chemin} className="flex flex-wrap items-center justify-between gap-2 rounded bg-background px-2 py-1 text-xs">
@@ -424,14 +450,14 @@ function MonitoringDashboard() {
             )}
 
             <div>
-              <p className="mb-1 text-xs font-medium">Santé des webhooks (24 h)</p>
+              <p className="mb-1 text-xs font-medium">Messages envoyés (24 h)</p>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Badge tone="success">{donnees.webhooks.succes_24h} succès</Badge>
                 <Badge tone={donnees.webhooks.echecs_24h > 0 ? 'warning' : 'neutral'}>
-                  {donnees.webhooks.echecs_24h} échec(s) retentable(s)
+                  {donnees.webhooks.echecs_24h} à renvoyer
                 </Badge>
                 <Badge tone={donnees.webhooks.echecs_definitifs_24h > 0 ? 'danger' : 'neutral'}>
-                  {donnees.webhooks.echecs_definitifs_24h} échec(s) définitif(s)
+                  {donnees.webhooks.echecs_definitifs_24h} perdu(s)
                 </Badge>
                 <span className="text-muted-foreground">
                   {donnees.webhooks.webhooks_actifs} actif(s) · {donnees.webhooks.webhooks_desactives} désactivé(s)
@@ -442,7 +468,7 @@ function MonitoringDashboard() {
             {donnees.jobs.derniers.length > 0 && (
               <div>
                 <p className="mb-1 text-xs font-medium">
-                  Jobs récents ({donnees.jobs.en_cours} en cours, {donnees.jobs.en_echec} en échec)
+                  Imports et exports récents ({donnees.jobs.en_cours} en cours, {donnees.jobs.en_echec} en échec)
                 </p>
                 <div className="flex flex-col gap-1">
                   {donnees.jobs.derniers.map((job) => (
@@ -464,6 +490,7 @@ function MonitoringDashboard() {
 }
 
 export default function ApiWebhooksSection() {
+  const [echecs, suivre] = useEchecsLecture()
   const [loading, setLoading] = useState(true)
   const [catalogue, setCatalogue] = useState({ scopes: [], events: [] })
   const [keys, setKeys] = useState([])
@@ -515,17 +542,19 @@ export default function ApiWebhooksSection() {
 
   const loadAll = () => {
     Promise.all([
-      toutesLesPages((params) => publicapiApi.getKeys(params)).then(setKeys).catch(() => {}),
-      toutesLesPages((params) => publicapiApi.getWebhooks(params)).then(setWebhooks).catch(() => {}),
+      suivre('cles', toutesLesPages((params) => publicapiApi.getKeys(params)).then(setKeys)),
+      suivre('webhooks', toutesLesPages((params) => publicapiApi.getWebhooks(params)).then(setWebhooks)),
     ]).finally(() => setLoading(false))
   }
 
+  const lireCatalogue = () => suivre('catalogue', publicapiApi.getCatalogue()
+    .then(r => setCatalogue(r.data)))
+
   useEffect(() => {
-    publicapiApi.getCatalogue()
-      .then(r => setCatalogue(r.data))
-      .catch(() => setCatalogue({ scopes: [], events: [] }))
+    lireCatalogue()
     publicapiApi.getPlan().then(r => setPlan(r.data)).catch(() => {})
     loadAll()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule lecture, à l'ouverture (D-ENF22)
   }, [])
 
   const toggle = (list, setList, code) =>
@@ -545,17 +574,16 @@ export default function ApiWebhooksSection() {
   // NTAPI23 — rotation sans coupure : nouvelle clé + grace period sur l'ancienne.
   const rotateKey = (k) => setPendingAction({
     severity: 'medium',
-    title: `Faire tourner la clé « ${k.label} » ?`,
-    description: "Une nouvelle clé est émise immédiatement ; l'ancienne reste "
-      + 'valide 7 jours (période de grâce) pour laisser le temps de migrer vos '
-      + 'intégrations, puis cesse de fonctionner.',
-    confirmLabel: 'Faire tourner',
+    title: `Remplacer la clé « ${k.label} » ?`,
+    description: "Une nouvelle clé est créée tout de suite. L'ancienne marche "
+      + 'encore 7 jours, le temps de mettre la nouvelle dans votre logiciel.',
+    confirmLabel: 'Remplacer',
     run: async () => {
       try {
         const r = await publicapiApi.rotateKey(k.id)
         setRevealedKey(r.data.key)
         loadAll()
-      } catch (e) { toastErreurNonAffichee(e, 'Rotation impossible.') }
+      } catch (e) { toastErreurNonAffichee(e, 'Remplacement impossible.') }
     },
   })
   const toggleDeliveries = async (webhookId) => {
@@ -579,17 +607,17 @@ export default function ApiWebhooksSection() {
   const sendTestPing = async (webhookId) => {
     try {
       await publicapiApi.testPingWebhook(webhookId)
-      toast.success('Ping de test envoyé.')
+      toast.success('Message d’essai envoyé.')
       const r = await publicapiApi.getWebhookDeliveries(webhookId)
       setOpenDeliveries(prev => ({ ...prev, [webhookId]: r.data }))
-    } catch (e) { toastErreurNonAffichee(e, 'Envoi du ping impossible.') }
+    } catch (e) { toastErreurNonAffichee(e, 'Message d’essai non envoyé.') }
   }
   const revokeKey = (k) => setPendingAction({
     severity: 'medium',
     title: `Désactiver la clé « ${k.label} » ?`,
     description: 'La clé cessera immédiatement de fonctionner pour tout système externe qui l’utilise. Réversible (réactivable ensuite).',
     confirmLabel: 'Désactiver',
-    run: async () => { try { await publicapiApi.revokeKey(k.id); loadAll() } catch (e) { toastErreurNonAffichee(e, 'Révocation impossible.') } },
+    run: async () => { try { await publicapiApi.revokeKey(k.id); loadAll() } catch (e) { toastErreurNonAffichee(e, 'Désactivation impossible.') } },
   })
   const deleteKey = (k) => setPendingAction({
     severity: 'high',
@@ -646,35 +674,31 @@ export default function ApiWebhooksSection() {
       <CarteSection>
           <SectionTitle icon={<KeyRound className="size-4" />} label="Clés d'API" />
           <p className="mb-3 text-sm text-muted-foreground">
-            Les clés permettent à un système externe de lire vos données via l'API
-            publique (<code>/api/public/v1/</code>). Chaque clé est limitée aux droits
-            cochés. La clé complète n'est affichée qu'à la création.
+            Une clé laisse un autre logiciel lire vos données, seulement ce que
+            vous cochez. Elle n'est affichée en entier qu'à la création.
           </p>
 
           {/* NTAPI22 — quota consommé (jour/mois) de la société. */}
           {plan && (
             <p className="mb-3 text-xs text-muted-foreground">
-              Usage — aujourd'hui : <strong>{plan.usage_jour}</strong>
-              {plan.quota_par_jour ? ` / ${plan.quota_par_jour}` : ''} req. · ce mois-ci :{' '}
+              Lectures aujourd'hui : <strong>{plan.usage_jour}</strong>
+              {plan.quota_par_jour ? ` / ${plan.quota_par_jour}` : ''} · ce mois-ci :{' '}
               <strong>{plan.usage_mois}</strong>
-              {plan.quota_par_mois ? ` / ${plan.quota_par_mois}` : ''} req. (plan « {plan.code} »)
+              {plan.quota_par_mois ? ` / ${plan.quota_par_mois}` : ''}
             </p>
           )}
 
           {/* Création */}
           <ErreursChamps.Provider value={refusCle.refus}>
           <div className="rounded-lg border border-border p-3">
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                placeholder="Libellé (ex. Intégration comptabilité)"
-                value={newKeyLabel}
-                onChange={e => setNewKeyLabel(e.target.value)} />
-              <Button type="button" onClick={createKey} disabled={!newKeyLabel.trim()}>
-                <Plus className="size-4" /> Créer la clé
-              </Button>
-            </div>
+            <Input
+              aria-label="Nom de la clé"
+              placeholder="Nom (ex. Logiciel de comptabilité)"
+              value={newKeyLabel}
+              onChange={e => setNewKeyLabel(e.target.value)} />
             <ErreurChamp champ="label" />
-            <div className="mt-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+            <Choix titre="Ce que la clé peut lire" choisis={newKeyScopes}
+                   options={catalogue.scopes} vide="Aucun droit choisi : la clé ne lira rien">
               {catalogue.scopes.map(s => (
                 <label key={s.code} className="flex min-h-11 items-center gap-2 text-sm">
                   <Checkbox
@@ -683,8 +707,9 @@ export default function ApiWebhooksSection() {
                   {s.label}
                 </label>
               ))}
-            </div>
+            </Choix>
             <ErreurChamp champ="scopes" />
+            <EchecLecture erreur={echecs.catalogue} onRetry={lireCatalogue} />
             {/* NTAPI26 — environnement : `test` opère sur un bac à sable isolé
                 (NTAPI27), `live` sur les données réelles. */}
             <RadioGroup
@@ -698,6 +723,10 @@ export default function ApiWebhooksSection() {
               </label>
             </RadioGroup>
             <ErreurChamp champ="environnement" />
+            <Button type="button" className="mt-2" onClick={createKey}
+                    disabled={!newKeyLabel.trim() || newKeyScopes.length === 0}>
+              <Plus className="size-4" /> Créer la clé
+            </Button>
             {revealedKey && (
               <RevealOnce label="Votre nouvelle clé API" value={revealedKey}
                 onDismiss={() => setRevealedKey(null)} />
@@ -707,7 +736,8 @@ export default function ApiWebhooksSection() {
 
           {/* Liste */}
           <div className="mt-3 flex flex-col gap-2">
-            {keys.length === 0 && (
+            <EchecLecture erreur={echecs.cles} onRetry={loadAll} />
+            {!echecs.cles && keys.length === 0 && (
               <p className="text-sm text-muted-foreground">Aucune clé pour l'instant.</p>
             )}
             {keys.map(k => (
@@ -716,13 +746,13 @@ export default function ApiWebhooksSection() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{k.label}</span>
-                    {!k.enabled && <Badge variant="secondary">Révoquée</Badge>}
+                    {!k.enabled && <Badge variant="secondary">Désactivée</Badge>}
                     {k.enabled && k.auteur_desactive && <Badge variant="secondary">Coupée : le compte de {k.created_by_nom || 'son auteur'} est désactivé</Badge>}
                     {k.environnement === 'test' && <Badge tone="info">Test</Badge>}
-                    {k.expire_le && <Badge tone="outline">Rotation en cours — expire {new Date(k.expire_le).toLocaleDateString()}</Badge>}
+                    {k.expire_le && <Badge tone="outline">Remplacée, marche encore jusqu'au {new Date(k.expire_le).toLocaleDateString('fr-FR')}</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    <code>{k.prefix}…</code> · {(k.scopes || []).join(', ') || 'aucun droit'}
+                    <code>{k.prefix}…</code> · {nomsDe(k.scopes, catalogue.scopes) || 'aucun droit'}
                     {' · '}dernier usage : {k.last_used_at ? formatDateTime(k.last_used_at) : 'jamais'}
                   </div>
                 </div>
@@ -730,10 +760,10 @@ export default function ApiWebhooksSection() {
                   {k.enabled && (
                     <>
                       <Button type="button" size="sm" variant="ghost" onClick={() => rotateKey(k)}>
-                        <RotateCw className="size-4" /> Rotation
+                        <RotateCw className="size-4" /> Remplacer
                       </Button>
                       <Button type="button" size="sm" variant="ghost" onClick={() => revokeKey(k)}>
-                        <Ban className="size-4" /> Révoquer
+                        <Ban className="size-4" /> Désactiver
                       </Button>
                     </>
                   )}
@@ -750,8 +780,8 @@ export default function ApiWebhooksSection() {
       <CarteSection>
           <SectionTitle icon={<WebhookIcon className="size-4" />} label="Webhooks" />
           <p className="mb-3 text-sm text-muted-foreground">
-            Recevez une notification HTTP signée (HMAC-SHA256) sur vos évènements
-            métier. Le secret de signature n'est affiché qu'à la création.
+            Un autre logiciel est prévenu dès qu'une chose arrive ici. Le code
+            secret qui prouve que le message vient de vous n'est affiché qu'une fois.
           </p>
 
           {/* Création */}
@@ -759,17 +789,20 @@ export default function ApiWebhooksSection() {
           <div className="rounded-lg border border-border p-3">
             <div className="flex flex-col gap-2">
               <Input
-                placeholder="URL cible (https://…)"
+                aria-label="Adresse à prévenir"
+                placeholder="Adresse à prévenir (https://…)"
                 value={newHookUrl}
                 onChange={e => setNewHookUrl(e.target.value)} />
               <ErreurChamp champ="target_url" />
               <Input
-                placeholder="Libellé (optionnel)"
+                aria-label="Nom (facultatif)"
+                placeholder="Nom (facultatif)"
                 value={newHookLabel}
                 onChange={e => setNewHookLabel(e.target.value)} />
               <ErreurChamp champ="label" />
             </div>
-            <div className="mt-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+            <Choix titre="Prévenir quand" choisis={newHookEvents}
+                   options={catalogue.events} vide="Aucun évènement choisi">
               {catalogue.events.map(ev => (
                 <label key={ev.code} className="flex min-h-11 items-center gap-2 text-sm">
                   <Checkbox
@@ -778,7 +811,7 @@ export default function ApiWebhooksSection() {
                   {ev.label}
                 </label>
               ))}
-            </div>
+            </Choix>
             <ErreurChamp champ="events" />
             <div className="mt-2">
               <Button type="button" onClick={createWebhook} disabled={!newHookUrl.trim()}>
@@ -794,7 +827,8 @@ export default function ApiWebhooksSection() {
 
           {/* Liste */}
           <div className="mt-3 flex flex-col gap-2">
-            {webhooks.length === 0 && (
+            <EchecLecture erreur={echecs.webhooks} onRetry={loadAll} />
+            {!echecs.webhooks && webhooks.length === 0 && (
               <p className="text-sm text-muted-foreground">Aucun webhook pour l'instant.</p>
             )}
             {webhooks.map(h => (
@@ -804,13 +838,13 @@ export default function ApiWebhooksSection() {
                   <div className="min-w-0">
                     <div className="font-medium">{h.label || h.target_url}</div>
                     <div className="break-all text-xs text-muted-foreground">
-                      {h.target_url} · {(h.events || []).join(', ') || 'aucun évènement'}
+                      {h.target_url} · {nomsDe(h.events, catalogue.events) || 'aucun évènement'}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Switch checked={h.enabled} aria-label={`${h.label || h.target_url} actif`} onCheckedChange={() => toggleWebhook(h)} />
                     <Button type="button" size="sm" variant="ghost" onClick={() => sendTestPing(h.id)}>
-                      <Send className="size-4" /> Ping de test
+                      <Send className="size-4" /> Essayer
                     </Button>
                     <Button type="button" size="sm" variant="ghost" onClick={() => toggleDeliveries(h.id)}>
                       <History className="size-4" /> Historique
@@ -833,7 +867,7 @@ export default function ApiWebhooksSection() {
                       <div key={d.id}
                         className="flex flex-wrap items-center justify-between gap-2 rounded bg-background px-2 py-1 text-xs">
                         <span>
-                          {d.event} — <Badge tone={d.status === 'success' ? 'success' : 'danger'}>{d.status}</Badge>
+                          {nomsDe([d.event], catalogue.events)} : <Badge tone={d.status === 'success' ? 'success' : 'danger'}>{d.status === 'success' ? 'Reçu' : d.status === 'pending' ? 'En attente' : 'Non reçu'}</Badge>
                           {' '}{formatDateTime(d.created_at)}
                           {d.response_status ? ` · HTTP ${d.response_status}` : ''}
                         </span>
@@ -852,14 +886,19 @@ export default function ApiWebhooksSection() {
       {/* ── Monitoring des intégrations (NTAPI39/40) ── */}
       <MonitoringDashboard />
 
-      {/* ── Référence de l'API (FG105) ── */}
-      <DocsReference />
-
-      {/* ── Console de docs interactive (NTAPI21) ── */}
-      <InteractiveConsole />
-
-      {/* ── Nouveautés / changelog public (WIR158) ── */}
-      <ChangelogFeed />
+      {/* Référence (FG105), console (NTAPI21) et nouveautés (WIR158) : pour
+          la personne qui branche le logiciel, pas pour l'équipe. */}
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-1 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+          Documentation pour votre développeur
+        </summary>
+        <div className="flex flex-col gap-4">
+          <DocsReference />
+          <InteractiveConsole />
+          <ChangelogFeed />
+        </div>
+      </details>
 
       <ConfirmDialog
         open={!!pendingAction}
