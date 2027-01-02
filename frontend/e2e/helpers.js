@@ -1333,7 +1333,7 @@ export async function simulerSuivi(page, { tenir = false, refuser = null } = {})
   const reponses = [
     [/\/auth\/me\/$/, () => ({ id: 42, username: 'essai', email: 'essai@example.test', menu_tier: 'admin', role: 'admin', role_nom: 'Direction', permissions: [], modules_desactives: ['prise_en_main'], company: 1 })],
     [/\/relance-etapes\/suivi\/$/, (u) => ({ count: etapes.length, date_debut: etapes[1].due_date, date_fin: etapes[0].due_date, resume: { a_faire: 10, en_retard: 3, fait: 0, sautee: 0, annulee: 0 }, jours_ouvres, results: etapes.filter((e) => dansLesBornes(u, e)) })],
-    [/\/relance-etapes\/$/, () => ({ count: dues().length, results: dues(), file: { ...crm('relance_etape_v2').file, ...file, groupes, jours_ouvres } })],
+    [/\/relance-etapes\/$/, (u) => (u.searchParams.get('scope') === 'faites' ? { count: 0, results: etapes.filter((e) => e.statut === 'fait') } : { count: dues().length, results: dues(), file: { ...crm('relance_etape_v2').file, ...file, groupes, jours_ouvres } })],
     [/\/relance-etapes\/controle\/$/, (u) => {
       const cle = u.searchParams.get('liste')
       if (!cle) return controle

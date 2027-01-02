@@ -218,6 +218,26 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
   const confirmer = () => fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
   const demain = () => decalerJours(AUJOURDHUI(), 1)
 
+  it('L5S-286 « Fait aujourd’hui » et l’ordre réel de la page, sur le seul onglet du jour ; rien n’est lu avant l’ouverture', async () => {
+    const faite = { ...touche(), id: 901, lead_nom: 'Client Fait', statut: 'fait', traite_le: new Date().toISOString(), annulation: { possible: true, motif: '' } }
+    crmApi.getRelanceEtapesDues.mockImplementation((p) => Promise.resolve({ data: { count: 1, results: p?.scope === 'faites' ? [faite] : [touche()] } }))
+    crmApi.annulerRelanceEtape.mockResolvedValue({ data: { ...faite, statut: 'a_faire', traite_le: null } })
+    mount()
+    await screen.findAllByTestId('relance-etape-row')
+    expect(screen.getByTestId('ordre-suivi')).toHaveTextContent('Ordre : jour par jour, les retards les plus anciens d’abord, puis par heure.')
+    const section = screen.getByTestId('fait-aujourdhui')
+    expect(document.querySelector('.cs-file')).toContainElement(section)
+    expect(crmApi.getRelanceEtapesDues).not.toHaveBeenCalled()
+    fireEvent.click(within(section).getByRole('button', { name: /^Fait aujourd/ }))
+    expect(await within(section).findByText('Client Fait')).toBeInTheDocument()
+    expect(within(section).getByText('1 étape faite')).toBeInTheDocument()
+    expect(crmApi.getRelanceEtapesDues.mock.calls[0][0]).toMatchObject({ scope: 'faites' })
+    fireEvent.click(within(section).getByRole('button', { name: /^Annuler/ }))
+    await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(901))
+    activerOnglet('Demain')
+    await waitFor(() => expect(screen.queryByTestId('fait-aujourdhui')).not.toBeInTheDocument())
+  })
+
   it('« Reporter » refusé (400 erreurs.etape) : panneau ouvert, message exact, liste non relue, aucun toast générique', async () => {
     crmApi.reporterRelanceEtape.mockRejectedValueOnce(refus400({ etape: DEJA_TRAITEE }))
     await monterEtOuvrir(/Reporter/)
@@ -645,7 +665,7 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     // désormais que le message a été ouvert (RLC3) au lieu de demander la
     // confirmation « message non ouvert ».
     await ouvrirLaFile()
-    fireEvent.click(await screen.findByRole('button', { name: /Fait/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Fait$/ }))
     expect(await screen.findByTestId('rappel-message-ouvert'))
       .toHaveTextContent(/Message ouvert à \d{2}:\d{2} depuis l/)
     expect(screen.queryByTestId('confirmer-sans-ouverture')).not.toBeInTheDocument()

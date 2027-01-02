@@ -36,6 +36,7 @@ import Piece from '../../features/crm/relances/coque/Piece'
 import DispositionSuivi, { EquipeSuivi } from '../../features/crm/relances/ColonneSuivi'
 import { CompteFile, FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
+import FaitAujourdhui from '../../features/crm/relances/FaitAujourdhui'
 import { nomPersonne, resumeEquipe } from '../../features/crm/relances/libellesSuivi'
 import MenuAfficher from '../../features/crm/relances/MenuAfficher'
 
@@ -709,6 +710,13 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
           ) : groupes.length === 0 ? (
             <EtatFile genre={pasAJour ? 'panne' : 'fini'} role={undefined} titre={pasAJour ? 'Liste vide à la dernière lecture' : 'Rien à faire ici'}><p>Aucune étape sur cette période.</p></EtatFile>
           ) : (
+            <>
+            {/* L5S-286 — l'ordre RÉEL de cette page (le serveur trie par jour, puis par heure), pas celui du cockpit. */}
+            {retenues.length > 0 && (
+              <div className="cs-ordre" data-titree="oui" data-testid="ordre-suivi">
+                <p className="cs-ordre__phrase">{telephone || onglet !== 'aujourdhui' ? 'Ordre : par jour, puis par heure.' : 'Ordre : jour par jour, les retards les plus anciens d’abord, puis par heure.'}</p>
+              </div>
+            )}
             <div className="flex flex-col gap-4" data-aide-tete>
               {retenues.length === 0 && (
                 <FiltreSansResultat reste={chargees.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')}>{libelleVide}</FiltreSansResultat>
@@ -765,6 +773,11 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
               ))}
               <SuiteFile reste={retenues.length - montrees.size} onSuite={voirSuite} />
             </div>
+            </>
+          )}
+          {/* L5S-286 — comme au cockpit. Le responsable choisi vaut ici aussi ; un geste relit la section. */}
+          {onglet === 'aujourdhui' && !loading && !erreur && (
+            <FaitAujourdhui owner={owner} lueA={`${lueA}|${versionControle}`} onAnnuler={annuler} />
           )}
         </CardContent>
       </Card>

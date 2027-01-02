@@ -14,8 +14,8 @@ import { erreursDuRefus } from './refusGeste'
 
 // La fiche d'exemple de la prise en main peut précéder la liste : hors compteurs, elle n'y figure pas. Un
 // serveur qui ne connaît pas `faites` répond la file DUE : jamais présentée comme faite.
-async function lireFaites() {
-  const lignes = lignesEntieres(await crmApi.getRelanceEtapesDues({ scope: 'faites' })).filter((l) => !l.exemple)
+async function lireFaites(owner) {
+  const lignes = lignesEntieres(await crmApi.getRelanceEtapesDues({ scope: 'faites', ...(owner && { owner }) }, { suppressErrorToast: true })).filter((l) => !l.exemple)
   if (lignes.some((l) => l.statut !== 'fait')) throw new Error('scope=faites non servi')
   return lignes
 }
@@ -46,9 +46,10 @@ function LigneFaite({ etape, refus, busy, onAnnuler }) {
   )
 }
 
-/** `compte` : `file.traitees_aujourdhui` ; `lueA` : instant de la dernière lecture de la file (une file relue
+/** `compte` : `file.traitees_aujourdhui`, ou `null` quand l'écran ne lit pas la file (`/crm/relances`) : la section
+ *  ne dit son nombre qu'une fois ouverte, celui de sa propre liste : aucune lecture de plus à l'arrivée. `owner` : le responsable choisi ; `lueA` : instant de la dernière lecture de la file (une file relue
  *  relit la section ouverte) ; `onAnnuler(id)` : promesse, rejetée avec le refus du serveur. */
-export default function FaitAujourdhui({ compte, lueA, onAnnuler }) {
+export default function FaitAujourdhui({ compte = null, owner = null, lueA, onAnnuler }) {
   const [ouvert, setOuvert] = useState(false)
   const [lignes, setLignes] = useState(null)
   const [erreur, setErreur] = useState(false)
@@ -60,13 +61,15 @@ export default function FaitAujourdhui({ compte, lueA, onAnnuler }) {
   useEffect(() => {
     if (!ouvert) return undefined
     let active = true
-    lireFaites()
+    lireFaites(owner)
       .then((lues) => {
         if (active) { setLignes(lues); setErreur(false) }
       })
       .catch(() => { if (active) setErreur(true) })
     return () => { active = false }
-  }, [ouvert, lueA, essai])
+  }, [ouvert, lueA, essai, owner])
+
+  const nombre = compte ?? lignes?.length ?? null
 
   const annuler = async (etapeId) => {
     setBusyId(etapeId)
@@ -90,9 +93,11 @@ export default function FaitAujourdhui({ compte, lueA, onAnnuler }) {
           onClick={() => setOuvert((o) => !o)}
         >
           <span>Fait aujourd&apos;hui</span>{' '}
-          <span className="cs-faites__compte">
-            {formatNumber(compte)} {compte > 1 ? 'étapes faites' : 'étape faite'}
-          </span>
+          {nombre !== null && (
+            <span className="cs-faites__compte">
+              {formatNumber(nombre)} {nombre > 1 ? 'étapes faites' : 'étape faite'}
+            </span>
+          )}
           <ChevronDown className="size-4" aria-hidden="true" />
         </button>
       </h2>

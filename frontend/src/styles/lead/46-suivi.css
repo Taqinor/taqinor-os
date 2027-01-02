@@ -529,6 +529,8 @@ span.cs-action__forme::before { content: none; }
   .cs-ordre { height: 30px; font-size: var(--t-12); line-height: 15px; }
   .cs-ordre__bouton { min-height: 24px; }
   .cs-ordre[data-titree] { position: relative; width: calc(100% - 270px); margin: 0 0 -30px auto; justify-content: flex-end; }
+  /* /crm/relances : le titre du jour ne fait que 20 px. */
+  #suivi-liste .cs-ordre[data-titree] { height: 20px; margin-bottom: -20px; white-space: nowrap; }
   .cs-groupe__tete { min-height: 30px; }
   .cs-groupe__plier { min-height: 30px; }
 }
