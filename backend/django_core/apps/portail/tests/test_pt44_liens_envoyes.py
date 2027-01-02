@@ -70,7 +70,9 @@ class LiensEnvoyesTests(TestCase):
         r = self.bureau.delete(f'{URL}suivi/{self.pose.pk}/')
         self.assertEqual(r.status_code, 204, r.content)
         self.assertEqual(self.public.get(page).status_code, 404)
-        self.assertEqual(self._lignes(), [])
+        ligne, = self._lignes()  # question V : coupé, il reste à l'écran avec qui et quand
+        self.assertFalse(ligne['ouvert'])
+        self.assertTrue(ligne['coupe']['par'] and ligne['coupe']['le'])
         self.assertEqual(self.bureau.delete(f'{URL}suivi/{self.pose.pk}/').status_code, 404)
         self.pose.refresh_from_db()
         self.pose.ensure_lien_client_token()

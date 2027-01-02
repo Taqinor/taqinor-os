@@ -130,6 +130,38 @@ class VirementEffectueTests(TestCase):
         self.assertIn('déjà vérifié', r.json()['detail'])
         self.assertEqual(AvisVirementPortail.objects.get().montant, Decimal('950'))
 
+    def test_reglee_ou_annulee_pendant_l_envoi_du_recu_rien_ne_reste_a_verifier(self):
+        stocke = {'file_key': 'k', 'filename': 'recu.jpg', 'size': 68, 'mime': 'image/jpeg'}
+        for statut in (Facture.Statut.PAYEE, Facture.Statut.ANNULEE):
+            with self.subTest(statut):
+                Facture.objects.filter(pk=self.facture.pk).update(statut=Facture.Statut.EMISE)
+
+                def pendant_l_envoi(*_a, **_k):
+                    Facture.objects.filter(pk=self.facture.pk).update(statut=statut)
+                    return stocke, None
+                with patch(STOCKAGE, side_effect=pendant_l_envoi):
+                    r = self._annoncer(recu=SimpleUploadedFile('recu.jpg', JPEG, 'image/jpeg'))
+                self.assertEqual(r.status_code, 409, r.content)
+                self.assertFalse(AvisVirementPortail.objects.exists() or Activity.objects.filter(
+                    summary=RESUME_TACHE).exists())
+
+    def test_p_verifiee_au_meme_instant_la_correction_est_refusee_sans_erreur(self):
+        from apps.portail import avis_virement
+        self.assertEqual(self._annoncer().status_code, 201)
+        lire = avis_virement._deja
+
+        def puis_le_bureau_coche(*a, **k):
+            rendu = lire(*a, **k)
+            if puis_le_bureau_coche.fois:
+                Activity.objects.filter(summary=RESUME_TACHE).update(done=True)
+            puis_le_bureau_coche.fois += 1
+            return rendu
+        puis_le_bureau_coche.fois = 0
+        with patch.object(avis_virement, '_deja', puis_le_bureau_coche):
+            r = self._annoncer(montant='800', corrige='true')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(AvisVirementPortail.objects.get().montant, Decimal('1200'))
+
     def test_vir1_la_facture_reglee_ferme_la_tache_et_elle_seule(self):
         from apps.ventes.services import enregistrer_paiement, marquer_facture_soldee
         self.assertEqual(self._annoncer().status_code, 201)

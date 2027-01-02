@@ -14,6 +14,7 @@ import { nomDuLien } from './liens'
    Le lien « Votre dossier » montre des montants : il se copie, sans être proposé au numéro du
    chantier, qui peut être celui d'un contact sur place. */
 const etat = (r) => {
+  if (r.coupe) return { tone: 'neutral', label: 'Lien coupé' }
   if (r.demande_le) return { tone: 'warning', label: r.annule ? 'Client à rappeler' : r.ouvert ? 'Nouveau lien prêt, à envoyer' : 'Nouveau lien demandé' }
   return { tone: 'success', label: r.expire_le ? `Ouvert jusqu'au ${formatDate(r.expire_le)}` : 'Ouvert' }
 }
@@ -24,6 +25,8 @@ const VUES = [
   ['Nouveau lien demandé', (r) => Boolean(r.demande_le)],
   ['Pas encore ouverts', (r) => r.ouvert && !r.premiere_ouverture],
 ]
+
+const parQui = (coupe) => `par ${coupe.par ?? "une personne de l'équipe"}`
 
 const erreurDite = (err, defaut) => toast.error(err?.response?.data?.detail ?? defaut)
 
@@ -52,9 +55,17 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
   // MSG-1 — « Votre dossier » se copie avec son message : il n'a pas de bouton « Envoyer ».
   const aCopier = async (row) => (row.type === 'dossier'
     ? (await (row.demande_le ? portailApi.dossier.ouvrirLien(row.client) : portailApi.dossier.lien(row.client))).data.message
-    : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id, true)).data.url)
+    : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id, true, row.coupe?.id)).data.url)
 
-  const copier = (row) => faire(row, async () => {
+  // Question V (fondateur, 02/01/2027) — un lien coupé ne se refait qu'après avoir lu par qui et quand.
+  const coupureLue = (row) => !row.coupe || confirm({
+    title: `Donner un nouveau lien à ${row.client_nom} ?`,
+    description: `Ce lien a été coupé ${parQui(row.coupe)} le ${formatDateTime(row.coupe.le)}. `
+      + "Il était peut-être parti à la mauvaise personne : vérifiez à qui vous envoyez le nouveau. L'ancien reste fermé.",
+    confirmLabel: 'Donner un nouveau lien', cancelLabel: 'Laisser coupé', destructive: false,
+  })
+
+  const copier = async (row) => await coupureLue(row) && faire(row, async () => {
     const texte = await aCopier(row)
     const dit = row.type === 'dossier' ? 'Message' : 'Lien'
     try {
@@ -66,8 +77,8 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
     if (!row.ouvert || row.demande_le) lire()
   }, "Le lien n'a pas pu être copié.")
 
-  const envoyer = (row) => faire(row, async () => {
-    const { data } = await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)
+  const envoyer = async (row) => await coupureLue(row) && faire(row, async () => {
+    const { data } = await portailApi.admin.liensEnvoyes.remettreSuivi(row.id, false, row.coupe?.id)
     if (data.wa_url) setApercu({ id: row.id, message: data.message, url: null, wa_url: data.wa_url, client: row.client_nom })
     else toast.error(`${data.motif} Copiez le lien pour l'envoyer autrement.`)
     if (!row.ouvert) lire()
@@ -78,7 +89,7 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
       title: `Couper le lien de ${row.client_nom} ?`,
       description: `${nomDuLien(row)} : l'ancien lien cesse aussitôt de s'ouvrir, pour toute personne qui l'a reçu. `
         + 'Pour en donner un nouveau : '
-        + (row.type === 'dossier' ? 'la fiche du client.' : "l'intervention, « Générer le lien de suivi »."),
+        + (row.type === 'dossier' ? 'la fiche du client.' : '« Envoyer » ou « Copier », dans cette liste.'),
       confirmLabel: 'Couper le lien', cancelLabel: 'Garder le lien', destructive: true,
     })
     if (!ok) return
@@ -94,8 +105,13 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
     { id: 'client', header: 'Client', width: 170, accessor: (r) => r.client_nom || '—' },
     { id: 'lien', header: 'Lien', width: 250, accessor: nomDuLien },
     {
-      id: 'etat', header: 'État', width: 200, sortable: false, exportValue: (r) => etat(r).label,
-      cell: (_v, r) => <StatusPill {...etat(r)} />,
+      id: 'etat', header: 'État', width: 200, sortable: false, exportValue: (r) => (r.coupe ? `${etat(r).label} ${parQui(r.coupe)} le ${formatDateTime(r.coupe.le)}` : etat(r).label),
+      cell: (_v, r) => (r.coupe ? (
+        <span className="flex flex-col items-start gap-1 text-sm">
+          <StatusPill {...etat(r)} />
+          <span className="text-muted-foreground">{`${parQui(r.coupe)}, le ${formatDateTime(r.coupe.le)}`}</span>
+        </span>
+      ) : <StatusPill {...etat(r)} />),
     },
     {
       id: 'ouverture', header: 'Ouvert par le client', width: 200, sortable: false,
@@ -118,13 +134,13 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
         return (
           <span className="flex flex-wrap items-center gap-1.5">
             {r.type === 'suivi' && (
-              <Button size="sm" variant="outline" disabled={pris} onClick={() => envoyer(r)}
+              <Button size="sm" className="min-h-11 sm:min-h-0" variant="outline" disabled={pris} onClick={() => envoyer(r)}
                       aria-label={`Envoyer à ${r.client_nom} : ${nomDuLien(r)}`}><Send /> Envoyer</Button>
             )}
-            <Button size="sm" variant="outline" disabled={pris} onClick={() => copier(r)}
+            <Button size="sm" className="min-h-11 sm:min-h-0" variant="outline" disabled={pris} onClick={() => copier(r)}
                     aria-label={`${r.type === 'dossier' ? 'Copier le message et le lien' : 'Copier le lien'} de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
             {r.ouvert && !commerciale && (
-              <Button size="sm" variant="ghost" disabled={pris} onClick={() => couper(r)}
+              <Button size="sm" className="min-h-11 sm:min-h-0" variant="ghost" disabled={pris} onClick={() => couper(r)}
                       aria-label={`Couper le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Unlink /> Couper</Button>
             )}
           </span>
@@ -137,7 +153,7 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         {commerciale ? 'Les pages de suivi que vos clients ouvrent sans mot de passe, et ceux qui demandent un nouveau lien. '
-          + '« Envoyer » et « Copier » refont un lien fermé. Rien ne part tout seul : vous envoyez le message vous-même. '
+          + '« Envoyer » et « Copier » refont un lien fermé ou coupé. Rien ne part tout seul : vous envoyez le message vous-même. '
           + 'Pour couper un lien parti à la mauvaise personne, demandez à un responsable. Une ouverture faite par l\'équipe compte aussi.'
           : <>Les pages que vos clients ouvrent sans mot de passe. « Envoyer » et « Copier » refont un lien
         fermé ; « Couper » ferme un lien parti à la mauvaise personne. Rien ne part tout seul : vous

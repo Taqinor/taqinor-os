@@ -74,12 +74,12 @@ describe('PT-44 — les liens envoyés', () => {
     fireEvent.click(await bouton(/Envoyer à Nadia Alaoui/))
     const dialogue = await screen.findByRole('dialog')
     expect(dialogue).toHaveTextContent(remise.exemple.message)
-    expect(portailApi.admin.liensEnvoyes.remettreSuivi).toHaveBeenCalledWith(31)
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi).toHaveBeenCalledWith(31, false, undefined)
     expect(fenetre).not.toHaveBeenCalled()
     fireEvent.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(fenetre).toHaveBeenCalledWith(remise.exemple.wa_url, '_blank', 'noopener')
     // La demande du client est close par l'envoi, pas par la lecture du message.
-    expect(portailApi.admin.liensEnvoyes.remettreSuivi.mock.calls).toEqual([[31], [31, true]])
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi.mock.calls).toEqual([[31, false, undefined], [31, true]])
   })
 
   it('BUR-3 — client sans numéro : aucun WhatsApp vide, la raison est dite', async () => {
@@ -107,6 +107,25 @@ describe('PT-44 — les liens envoyés', () => {
     await new Promise((r) => { setTimeout(r, 450) })
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Couper le lien' }))
     await waitFor(() => expect(portailApi.admin.liensEnvoyes.couperSuivi).toHaveBeenCalledWith(31))
+  })
+
+  it('question V — lien coupé : qui et quand, puis une confirmation, avant un lien neuf', async () => {
+    const coupe = contrat.exemple_coupe
+    ouvrir([coupe], { commerciale: true })
+    expect((await screen.findAllByText(/par Salma Idrissi, le/)).length).toBeGreaterThan(0)
+    fireEvent.click(await bouton(/^Envoyer à Nadia Alaoui/))
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent(/coupé par Salma Idrissi le/)
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi).not.toHaveBeenCalled()
+    await new Promise((r) => { setTimeout(r, 450) })
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Laisser coupé' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi).not.toHaveBeenCalled()
+    fireEvent.click(await bouton(/^Envoyer à Nadia Alaoui/))
+    const encore = await screen.findByRole('alertdialog')
+    await new Promise((r) => { setTimeout(r, 450) })
+    fireEvent.click(within(encore).getByRole('button', { name: 'Donner un nouveau lien' }))
+    await waitFor(() => expect(portailApi.admin.liensEnvoyes.remettreSuivi).toHaveBeenCalledWith(32, false, 812))
   })
 
   it('chantier annulé : aucun lien à refaire, la fiche à ouvrir', async () => {

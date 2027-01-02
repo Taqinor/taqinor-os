@@ -10,6 +10,8 @@ import { nomDuLien } from './liens'
 /* MATIN-1 — le matin du responsable : ce que les clients attendent de lui, sur le premier écran
    du portail. Chaque ligne mène là où le geste se fait ; une partie interdite n'est pas montrée. */
 const ADMIN = '/portail/administration?onglet='
+// La commerciale a sa page, et pas les chantiers : chaque demande de ses clients mène à sa liste de liens.
+const SES_LIENS = '/portail/liens-envoyes?onglet=liens-envoyes'
 const INVITE = {
   en_attente: { tone: 'info', label: 'Pas encore inscrit' },
   expiree: { tone: 'neutral', label: 'Invitation expirée' },
@@ -39,7 +41,7 @@ const PARTIES = [
     cle: 'pannes', titre: 'Problèmes signalés', Icone: Wrench, rien: 'Aucun problème en cours.', tout: `${ADMIN}activite`,
     ligne: (p) => ({
       id: `${p.lien}-${p.objet}-${p.depuis}`, qui: p.client_nom, quoi: p.objet, plus: [p.texte, `Signalé le ${formatDate(p.depuis)}`],
-      pastille: p.confie_a ? { tone: 'info', label: `${p.etat}, confié à ${p.confie_a}` } : { tone: 'warning', label: 'À confier' },
+      pastille: !p.lien ? { tone: 'info', label: p.etat } : p.confie_a ? { tone: 'info', label: `${p.etat}, confié à ${p.confie_a}` } : { tone: 'warning', label: 'À confier' },
       vers: p.lien, geste: 'Ouvrir',
     }),
   },
@@ -55,8 +57,13 @@ const PARTIES = [
 ]
 const MONTREES = 5
 
+// Question U — elle lit les problèmes de ses clients ; l'équipe après-vente les traite.
+const pourElle = (partie) => (partie.cle === 'pannes' ? { ...partie, tout: null, aide: "L'équipe après-vente s'en occupe. Cette liste vous prévient avant que votre client vous en parle." } : {
+  ...partie, tout: SES_LIENS, ligne: (l) => ({ ...partie.ligne(l), vers: SES_LIENS, geste: l.annule ? 'Voir dans la liste' : 'Envoyer le lien' }),
+})
+
 function Partie({ partie, lignes }) {
-  const { titre, Icone, rien, tout, ligne, information } = partie
+  const { titre, Icone, rien, tout, ligne, information, aide } = partie
   const [ouverte, setOuverte] = useState(false)
   return (
     <Card className="flex min-w-0 flex-col gap-3 p-4" role="region" aria-label={titre}>
@@ -65,9 +72,12 @@ function Partie({ partie, lignes }) {
           <Icone size={17} aria-hidden="true" className="shrink-0" />
           {information ? titre : `${titre}\u00a0· ${lignes.length}`}
         </h2>
-        <Link to={tout} aria-label={`Tout voir : ${titre}`}
-              className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium underline sm:min-h-0">Tout voir</Link>
+        {tout && (
+          <Link to={tout} aria-label={`Tout voir : ${titre}`}
+                className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium underline sm:min-h-0">Tout voir</Link>
+        )}
       </div>
+      {aide && lignes.length > 0 && <p className="text-sm text-muted-foreground">{aide}</p>}
       {lignes.length === 0 ? <p className="text-sm text-muted-foreground">{rien}</p> : (
         <ul className="flex flex-col divide-y divide-border">
           {lignes.slice(0, ouverte ? undefined : MONTREES).map(ligne).map((l) => (
@@ -93,14 +103,14 @@ function Partie({ partie, lignes }) {
       {lignes.length > MONTREES && (
         <button type="button" aria-expanded={ouverte} onClick={() => setOuverte((o) => !o)}
                 className="min-h-11 self-start text-sm font-medium underline sm:min-h-0">
-          {ouverte ? 'Montrer moins' : `Montrer les ${lignes.length - MONTREES} autres`}
+          {ouverte ? 'Montrer moins' : lignes.length - MONTREES === 1 ? 'Montrer la dernière' : `Montrer les ${lignes.length - MONTREES} autres`}
         </button>
       )}
     </Card>
   )
 }
 
-export default function ATraiterPortail() {
+export default function ATraiterPortail({ commerciale = false }) {
   const [donnees, setDonnees] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -114,7 +124,7 @@ export default function ATraiterPortail() {
     <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={() => { setLoading(true); lire() }}
                          erreur="Ce qui attend n'a pas pu être chargé. Réessayez.">
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {donnees && PARTIES.filter((p) => donnees[p.cle]).map((p) => <Partie key={p.cle} partie={p} lignes={donnees[p.cle]} />)}
+        {donnees && PARTIES.filter((p) => donnees[p.cle]).map((p) => <Partie key={p.cle} partie={commerciale ? pourElle(p) : p} lignes={donnees[p.cle]} />)}
       </div>
     </EtatChargementAdmin>
   )

@@ -200,7 +200,8 @@ const portailApi = {
     // PT-44 — les liens remis aux clients ; l'adresse n'y est jamais (AUD141).
     liensEnvoyes: {
       liste: () => api.get('/portail/liens-envoyes/'),
-      remettreSuivi: (interventionId, remis = false) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, { remis }),
+      // `coupure` : le numéro de la coupure que la personne vient de lire (question V).
+      remettreSuivi: (interventionId, remis = false, coupure = undefined) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, { remis, coupure }),
       couperSuivi: (interventionId) => api.delete(`/portail/liens-envoyes/suivi/${interventionId}/`),
     },
     comptes: {

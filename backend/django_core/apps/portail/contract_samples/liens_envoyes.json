@@ -1,5 +1,5 @@
 {
-  "_doc": "PT-44 — GET portail/liens-envoyes/ : les liens remis aux clients. Jamais l'adresse (AUD141). Un lien fermé n'y figure que si le client en demande un nouveau (`demande_le`) ; refaire un lien « Votre dossier » termine sa demande. Question M (02/01/2027) : la commerciale n'y lit que les liens de suivi de ses clients. premiere/derniere_ouverture (PT-45) : l'heure seulement, null = pas encore ouvert.",
+  "_doc": "PT-44 — GET portail/liens-envoyes/ : les liens remis aux clients. Jamais l'adresse (AUD141). Un lien fermé n'y figure que si le client en demande un nouveau (`demande_le`) ; refaire un lien « Votre dossier » termine sa demande. Question M (02/01/2027) : la commerciale n'y lit que les liens de suivi de ses clients. premiere/derniere_ouverture (PT-45) : l'heure seulement, null = pas encore ouvert. Question V : coupe = {id, par, le} d'un lien coupé par le bureau, sinon null ; par est null si le compte n'existe plus.",
   "endpoint": "GET /api/django/portail/liens-envoyes/",
   "forme_serveur": "element",
   "exemple": {
@@ -15,7 +15,8 @@
     "expire_le": null,
     "premiere_ouverture": "2027-01-01T10:00:00Z",
     "derniere_ouverture": "2027-01-02T08:30:00Z",
-    "demande_le": "2027-01-02"
+    "demande_le": "2027-01-02",
+    "coupe": null
   },
   "exemple_dossier": {
     "type": "dossier",
@@ -30,6 +31,27 @@
     "expire_le": "2027-02-01T08:00:00Z",
     "premiere_ouverture": null,
     "derniere_ouverture": null,
-    "demande_le": null
+    "demande_le": null,
+    "coupe": null
+  },
+  "exemple_coupe": {
+    "type": "suivi",
+    "id": 32,
+    "client": 9,
+    "client_nom": "Nadia Alaoui",
+    "chantier": 12,
+    "objet": "CHT-202701-0004",
+    "lieu": "Tanger",
+    "ouvert": false,
+    "annule": false,
+    "expire_le": null,
+    "premiere_ouverture": "2027-01-01T10:00:00Z",
+    "derniere_ouverture": "2027-01-02T08:30:00Z",
+    "demande_le": null,
+    "coupe": {
+      "id": 812,
+      "par": "Salma Idrissi",
+      "le": "2027-01-02T13:05:00Z"
+    }
   }
 }

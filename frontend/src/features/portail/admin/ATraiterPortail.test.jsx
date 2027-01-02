@@ -6,8 +6,10 @@ import virement from '../../../../../backend/django_core/apps/portail/contract_s
 import liens from '../../../../../backend/django_core/apps/portail/contract_samples/liens_envoyes.json'
 
 vi.mock('../../../api/portailApi', () => ({ default: { admin: { aTraiter: { lire: vi.fn() } } } }))
+vi.mock('./LiensEnvoyesAdmin', () => ({ default: ({ commerciale }) => commerciale && 'sa liste de liens' }))
 import portailApi from '../../../api/portailApi'
 import ATraiterPortail from './ATraiterPortail'
+import LiensDeMesClients from './LiensDeMesClients'
 
 const ouvrir = (data) => {
   portailApi.admin.aTraiter.lire.mockResolvedValue({ data })
@@ -37,4 +39,18 @@ it('MATIN-1 — une partie interdite est tue, une partie vide le dit ; au-delà 
   expect(screen.queryByText('SAV-6')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Montrer les 2 autres' }))
   expect(screen.getByText('SAV-6')).toBeInTheDocument()
+})
+
+it('MATIN-2 — la commerciale : ses demandes, et un clic jusqu\'à sa liste, jamais vers un écran fermé', async () => {
+  portailApi.admin.aTraiter.lire.mockResolvedValue({ data: {
+    virements: null, pannes: [contrat.exemple_commerciale], invites: null, liens: [liens.exemple, { ...liens.exemple, id: 99, annule: true }] } })
+  render(<MemoryRouter><LiensDeMesClients /></MemoryRouter>)
+  const l = within(await partie(/Nouveaux liens/))
+  l.getAllByRole('link').forEach((a) => expect(a).toHaveAttribute('href', '/portail/liens-envoyes?onglet=liens-envoyes'))
+  // Question U — le problème et où il en est, sans aucun geste.
+  const p = within(await partie(/Problèmes/))
+  expect(p.getByText('En cours')).toBeInTheDocument()
+  expect(p.queryByRole('link')).toBeNull()
+  fireEvent.click(l.getByRole('link', { name: /^Envoyer le lien/ }))
+  expect(screen.getByText('sa liste de liens')).toBeInTheDocument()
 })

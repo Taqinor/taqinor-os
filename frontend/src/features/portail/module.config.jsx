@@ -62,7 +62,7 @@ const config = {
       },
       {
         to: '/portail/liens-envoyes',
-        label: 'Liens envoyés',
+        label: 'Mes clients',
         icon: <Link2 size={17} strokeWidth={1.75} aria-hidden="true" />,
         ...COMMERCIALE,
       },
@@ -70,7 +70,7 @@ const config = {
   },
   titles: [
     ['/portail/administration', 'Portail client — Administration'],
-    ['/portail/liens-envoyes', 'Liens envoyés'],
+    ['/portail/liens-envoyes', 'Portail de mes clients'],
   ],
   sectionLabels: { portail: 'Portail client' },
   routes: [

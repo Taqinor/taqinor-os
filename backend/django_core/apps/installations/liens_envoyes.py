@@ -6,11 +6,15 @@ from collections import defaultdict
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from .models import Installation, Intervention, OuvertureLienSuivi
+from .models import Installation, InstallationActivity, Intervention, OuvertureLienSuivi
 
 logger = logging.getLogger(__name__)
+
+#: Question V — marque, dans le fil du chantier, la coupure du lien de CETTE intervention.
+MARQUE_COUPURE = 'lien_suivi_coupe:'
 
 
 def noter_ouverture(intervention):
@@ -39,7 +43,8 @@ def _demandes_ouvertes(company):
 
 def _demandes(company):
     """``{chantier: jour}`` des demandes de nouveau lien pas encore closes."""
-    return {pk: le.date() for pk, le in _demandes_ouvertes(company).values_list('object_id', 'created_at')}
+    return {pk: timezone.localtime(le).date()
+            for pk, le in _demandes_ouvertes(company).values_list('object_id', 'created_at')}
 
 
 def _lire_jours_de_pose(company, interventions):
@@ -53,12 +58,23 @@ def _lire_jours_de_pose(company, interventions):
         interv.installation.jours_de_pose_lus = jours[interv.installation_id]
 
 
+def _coupures(company, **filtre):
+    """``{intervention: {id, par, le}}`` : la dernière coupure de chaque lien, lue dans le fil du chantier."""
+    return {int(a.field.removeprefix(MARQUE_COUPURE)): {
+        'id': a.pk, 'le': a.created_at,
+        'par': (a.user.get_full_name() or a.user.username) if a.user else None,
+    } for a in InstallationActivity.objects.filter(
+        company=company, field__startswith=MARQUE_COUPURE, **filtre).select_related('user').order_by('pk')}
+
+
 def liens_de_suivi(company, clients):
-    """Les liens de suivi des ``clients`` (queryset) : ceux qui s'ouvrent, et les
-    fermés dont le client demande un nouveau. Nombre de requêtes constant."""
+    """Les liens de suivi des ``clients`` (queryset) : ceux qui s'ouvrent, les fermés dont le
+    client demande un nouveau, et les coupés, avec qui et quand. Nombre de requêtes constant."""
     from .nom_client import nom_affiche_client
+    coupures = _coupures(company, installation__client__in=clients)
     interventions = list(Intervention.objects.filter(
-        company=company, lien_client_token__isnull=False, installation__client__in=clients,
+        Q(lien_client_token__isnull=False) | Q(pk__in=coupures),
+        company=company, installation__client__in=clients,
     ).select_related('installation__client').order_by('-pk'))
     demandes = _demandes(company)
     _lire_jours_de_pose(company, interventions)
@@ -66,9 +82,11 @@ def liens_de_suivi(company, clients):
     lignes, demandes_dites = [], set()
     for interv in interventions:
         chantier = interv.installation
-        ouvert = not (interv.annulee or chantier.annule or interv.lien_client_expire)
+        vit = not (interv.annulee or chantier.annule or interv.lien_client_expire)
+        ouvert = vit and bool(interv.lien_client_token)
+        coupe = coupures.get(interv.pk) if not interv.lien_client_token else None
         demande = demandes.get(chantier.pk) if chantier.pk not in demandes_dites else None
-        if not ouvert and demande is None:
+        if not ouvert and demande is None and not (coupe and vit):
             continue
         demandes_dites.add(chantier.pk)
         vu = ouvertures.get(interv.lien_client_token)
@@ -78,7 +96,7 @@ def liens_de_suivi(company, clients):
             'chantier': chantier.pk, 'objet': chantier.reference, 'lieu': chantier.site_ville or None,
             'ouvert': ouvert, 'annule': bool(chantier.annule or interv.annulee), 'expire_le': None,
             'premiere_ouverture': vu and vu.premiere, 'derniere_ouverture': vu and vu.derniere,
-            'demande_le': demande,
+            'demande_le': demande, 'coupe': coupe,
         })
     return lignes
 
@@ -95,16 +113,19 @@ def couper(company, clients, intervention_id, user):
             return None
         interv.lien_client_token = None
         interv.save(update_fields=['lien_client_token'])
-        log_note(interv.installation, user, "Lien de suivi du client coupé : l'ancien lien ne s'ouvre plus.")
+        log_note(interv.installation, user, "Lien de suivi du client coupé : l'ancien lien ne s'ouvre plus.",
+                 cite=f'{MARQUE_COUPURE}{interv.pk}')
     return interv
 
 
-def a_remettre(company, clients, intervention_id, user, request=None, remis=False):
+def a_remettre(company, clients, intervention_id, user, request=None, remis=False, coupure=None):
     """BUR-3 — l'adresse du lien de suivi et son message prêt, pour qui tient cet écran
     (la route de l'intervention demande un droit de chantier que le Commercial
     responsable n'a pas). Un lien fermé en rend un neuf. ``None`` : introuvable.
     ``ConflitEtat`` : annulé, ou client opposé au contact. ``remis`` : la personne le copie ou
-    part l'envoyer, la demande du client n'attend plus personne (comme « Votre dossier »)."""
+    part l'envoyer, la demande du client n'attend plus personne (comme « Votre dossier »).
+    Question V — un lien coupé n'en rend un neuf qu'à qui a lu qui l'a coupé et quand :
+    ``coupure`` est le numéro de la coupure lue, la dernière."""
     from apps.portail.selectors import message_arabe_du_suivi
     from core.conflit_etat import ConflitEtat
 
@@ -120,6 +141,12 @@ def a_remettre(company, clients, intervention_id, user, request=None, remis=Fals
     refus = refuser_envoi(chantier, user, 'Lien de suivi')
     if refus:
         raise ConflitEtat(DETAILS_REFUS[refus])
+    if not interv.lien_client_token:
+        coupe = _coupures(company, installation=chantier).get(interv.pk)
+        if coupe and coupe['id'] != coupure:
+            raise ConflitEtat(
+                f"Ce lien a été coupé par {coupe['par'] or 'une personne de l’équipe'} le "
+                f"{timezone.localtime(coupe['le']):%d/%m/%Y à %H:%M}. Relisez la liste, puis confirmez.")
     url = field_services.url_page_client(f'/intervention/{interv.ensure_lien_client_token()}', request)
     message = message_arabe_du_suivi(chantier, url) or (
         f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}')

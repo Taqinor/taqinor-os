@@ -886,3 +886,67 @@ nginx dans son image Docker ; partage et dépôt sur un vrai téléphone ; l'ara
   de codes-barres, absent des dépendances, y était installé et le test attend son absence).
 - Écrans : 1 431 verts, puis 308 après la seconde fusion (liens et Documents). `check_bundle_budget` et l'essai nginx verts.
 - `ci_guards backend-lint-fast` : 57 gardes vertes sur 59 ; les deux rouges sont la route de Documents ci-dessus.
+
+## Relecture neuve, et « À traiter » selon la personne (02/01/2027)
+
+### Ce que la relecture a trouvé
+Un relecteur neuf a rejoué chaque route neuve : tous les rôles livrés, comptes clients, partenaires, fournisseurs, sans compte, une autre
+société, le client d'un autre. **Aucune lecture ni aucun geste au-delà du droit de la personne.** Six défauts, chacun réparé avec un essai qui
+échouait avant :
+
+| Défaut | Maintenant |
+|---|---|
+| Facture réglée ou annulée pendant que le client envoie son reçu : un virement restait « à vérifier » pour toujours | l'annonce est refusée, et le dit ; aucune tâche |
+| Correction au moment même où le bureau vérifie : erreur du serveur | refus clair, « déjà vérifié » |
+| « À traiter » disait « rien » au Technicien responsable alors qu'une panne lui était confiée | les mêmes fiches que ses écrans SAV et Demandes |
+| Client anonymisé : ses liens restaient proposés à l'envoi, vers une page fermée | ils ne le sont plus ; son virement à vérifier reste, et son lien se coupe encore |
+| Rôle sur mesure en lecture seule : « À traiter » lui montrait plus que ses écrans (trouvé au second passage ; aucun rôle livré concerné) | chaque partie suit la règle exacte de l'écran où elle vit |
+| Journaux d'accès : le masquage des adresses ne couvrait que les liens de chantier | toutes les adresses de client dans `frontend/nginx.conf`, joué sur un vrai nginx 1.24 |
+
+**Demande à Déploiement** : la même règle dans ses deux fichiers, patch prêt (`demande-deploy-journaux-liens-client.md`).
+**Laissé tel quel** : un reçu corrigé de même nom et de même taille passe pour un renvoi du premier ; un envoi refusé laisse son fichier au stockage.
+
+### « À traiter » à 390 et 1440 px (capture 12)
+
+| | Responsable | Commerciale |
+|---|---|---|
+| Où | Portail client, Administration | « Mes clients » (ancien « Liens envoyés »), deux onglets |
+| Virements, invitations, pannes | tous ceux de ses clients visibles | absents : ces écrans lui sont fermés par vos règles |
+| Liens redemandés | suivi et « Votre dossier » | le lien de suivi de ses clients seulement |
+| Essai au navigateur | les demandes de sa société ; celle d'un chantier d'une autre société n'y est pas | 1 lue, celle de sa cliente ; les autres absentes de la réponse du serveur aussi |
+
+Au téléphone : boutons et onglets passés de 32 à 44 px, débordement 0.
+
+### Question nouvelle
+- **U.** La commerciale n'est pas prévenue, sur cet écran, qu'un de **ses** clients a signalé une panne ou annoncé un virement. La règle actuelle lui
+  ferme ces fiches. Ma recommandation : lui montrer la panne en lecture (qui, quand, à qui c'est confié), sans les montants des virements.
+
+### Fichiers touchés hors de mes dossiers
+`sav/signalement_client.py` (exception du bureau), `frontend/nginx.conf` et son essai. `origin/l5-pp/pr5-lots` est fusionné.
+
+### Sortie réelle
+756 essais serveur (portail, suivi de chantier) et 183 écrans du portail verts ; essais nginx et Caddy verts.
+
+Dernier passage du relecteur, sur les réparations : rien de neuf. 406 comptes (rôles livrés, rôles sur mesure, comptes hérités) : chaque partie
+d'« À traiter » est fermée exactement quand son écran l'est. Les captures datent d'avant ce dernier commit, qui ne change aucun écran.
+
+### Question V
+Une commerciale peut redonner à son client un lien de suivi que le Directeur a coupé (une nouvelle adresse ; l'ancienne reste morte).
+Est-ce voulu ? Recommandation : oui, et l'écran lui dit d'abord qui l'a coupé.
+
+### Pas vérifié
+Les journaux du serveur : tant que Déploiement n'a pas appliqué son patch, seul le conteneur du front est couvert.
+
+## Tour D (02/01/2027)
+
+**U, construite.** « À traiter » de la commerciale montre les problèmes signalés par SES clients et où ils en sont. Ni montant, ni nom de
+la personne à qui c'est confié, ni lien à ouvrir, ni geste.
+**V, construite.** Un lien coupé reste dans « Liens envoyés » avec qui et quand. « Envoyer » et « Copier » le disent et demandent de confirmer ;
+le serveur refuse aussi tant que la dernière coupure n'a pas été lue. La règle vaut pour tous, responsables compris. Les liens coupés avant ce lot
+n'étaient pas marqués : ils ne reviennent pas dans la liste.
+
+### Ce que j'ai changé dans le SAV, et pourquoi ce n'était pas une demande
+Une seule fonction, `pannes_ouvertes_du_bureau` de `sav/signalement_client.py`, écrite par ce lot (MATIN-1) et lue par « À traiter » seulement. Elle
+prenait une société et des clients ; elle prend la personne, et applique la règle de lecture de l'écran SAV (`scope_queryset` sur le technicien et le
+créateur). Aucun modèle, aucune route, aucun écran SAV touché. **Cela pouvait être une demande** : je l'ai corrigée moi-même parce que la fonction
+venait de ce lot. Je n'y touche plus ; la question U est construite sans elle.
