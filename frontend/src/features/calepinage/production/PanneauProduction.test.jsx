@@ -1464,6 +1464,45 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     expect(within(sur).queryByText('Conforme')).toBeNull()
   })
 
+  // ACAL1833 (D-ACAL-428) — les deux états que la société d'essai ne peut pas montrer sans vider un réglage se prouvent
+  // ici, sur un état fabriqué : l'étape Électrique faite, et un réglage à valeur publiée encore vide. Les couleurs sont
+  // lues sur les VRAIES feuilles (jetons v2 + étape Résultats), jamais sur un nom de classe.
+  it('ACAL1833 (D-ACAL-428) — étape Électrique faite ⇒ « Conforme » en vert ; un réglage à valeur publiée vide ⇒ « Voir les valeurs » en or', async () => {
+    const servi = incomplet()
+    // L'état fabriqué porte bien un réglage de société vide (la salissure mensuelle, qui a une valeur publiée).
+    expect(servi.cascade.a_renseigner.lignes.some((l) => l.nature === 'reglage_societe' && !l.motif)).toBe(true)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
+    rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'fait' }], manque: [] })
+    const sur = await screen.findByTestId('acal700-sur')
+    const feuilles = ['49-jetons-v2.css', '54-etape-resultats.css'].map((f) => {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+      document.head.appendChild(style)
+      return style
+    })
+    const jeton = (nom) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/49-jetons-v2.css`, 'utf8')
+      .match(new RegExp(`--${nom}:\\s*([^;]+);`))[1].trim()
+    const resolue = (el, prop) => {
+      const v = getComputedStyle(el)[prop]
+      const m = /^var\((--[a-z0-9-]+)\)$/.exec(v)
+      return m ? jeton(m[1].slice(2)) : v
+    }
+    try {
+      const tuile = within(sur).getByText('Raccordement').parentElement
+      expect(tuile).toHaveTextContent('Conforme')
+      expect(tuile).not.toHaveTextContent('à renseigner')
+      const conforme = within(tuile).getByText('Conforme')
+      expect(jeton('cal-ok')).toBe('rgb(30 122 87)') // le vert de la maquette v2, thème clair
+      expect(resolue(conforme.closest('.cal-resinc-tuile-valeur'), 'color').replace(/,/g, '')).toBe(jeton('cal-ok'))
+      const lien = screen.getByTestId('acal700-lien-reglages')
+      expect(lien).toHaveTextContent('Voir les valeurs')
+      expect(jeton('cal-action')).toBe('rgb(226 181 74)') // l'or de la maquette v2
+      expect(resolue(lien, 'background').replace(/,/g, '')).toBe(jeton('cal-action')) // jsdom garde le raccourci `background` tel qu'écrit
+    } finally {
+      feuilles.forEach((f) => f.remove())
+    }
+  })
+
   it('ACAL1833 — tuile « Ombres proches » non servie ⇒ « à renseigner » ; chiffre avec séparateur insécable visible', async () => {
     const servi = incomplet()
     servi.cascade.postes_lisibles.postes[0] = { ...servi.cascade.postes_lisibles.postes[0], statut: 'non_compte', perte_pct: null, perte_kwh: null }

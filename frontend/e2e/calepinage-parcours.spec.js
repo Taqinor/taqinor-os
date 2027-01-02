@@ -102,7 +102,10 @@ test('CAL221: /calepinage → créer depuis un lead → variante → retenir →
   expect(calepinageId, 'aucun identifiant de calepinage dans l’URL').toBeTruthy()
   // Lot 73 (toit-vide) — un toit tracé, posé par l'API puis atelier rechargé : sans toit, la garde « aucun toit tracé » ferme
   // les étapes après le Toit en Guidé (ACAL2168) et l'onglet demandé retombe sur « pente ».
-  await poserToitParApi(page.request, calepinageId)
+  // Lot 97 (fiche L96H-ACAL1286) — `simple` : le toit seul, sans le champ au sol ni l'ombrière de l'exemple. Avec eux le
+  // dossier porte 148 panneaux (106,56 kWc), que « Retenir » refuse à bon droit là où le catalogue n'a pas l'onduleur
+  // pour eux (409, raison dite à l'écran) : ce parcours joue une variante retenue, pas un refus électrique.
+  await poserToitParApi(page.request, calepinageId, { simple: true })
   await page.reload()
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
 
@@ -436,11 +439,23 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   await expect(polyBtn).toBeVisible()
   await polyBtn.click()
   await expect(polyBtn).toHaveAttribute('aria-pressed', 'true')
-  const obsPts = [
-    { x: cx - 25, y: haut + h / 2 - 18 },
-    { x: cx + 25, y: haut + h / 2 - 18 },
-    { x: cx, y: haut + h / 2 + 18 },
-  ]
+  // Lot 97 (fiche L96H-ACAL1286) — les trois points se placent sur le toit TEL QU'IL EST À L'ÉCRAN après son recadrage
+  // (ACAL1801), autour de son centre et à un sixième de ses côtés : placés avec les pixels d'avant le recadrage, le
+  // troisième tombait sur le bord du toit et le double-clic qui ferme l'obstacle touchait le contour.
+  const obsPts = await page.evaluate((coins) => {
+    const m = window.__carte440()
+    const r = m.getContainer().getBoundingClientRect()
+    const px = coins.map((c) => m.project(c))
+    const centre = { x: r.left + px.reduce((t, p) => t + p.x, 0) / 4, y: r.top + px.reduce((t, p) => t + p.y, 0) / 4 }
+    const dx = Math.abs(px[1].x - px[0].x) / 6
+    const dy = Math.abs(px[3].y - px[0].y) / 6
+    return [
+      { x: centre.x - dx, y: centre.y - dy },
+      { x: centre.x + dx, y: centre.y - dy },
+      { x: centre.x, y: centre.y + dy },
+    ]
+  }, coinsGeo)
+  expect(Math.min(obsPts[1].x - obsPts[0].x, obsPts[2].y - obsPts[0].y), 'le toit recadré est assez grand pour un obstacle').toBeGreaterThan(12)
   for (const pt of obsPts) {
     await page.mouse.click(pt.x, pt.y)
   }

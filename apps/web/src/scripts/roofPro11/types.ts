@@ -260,6 +260,8 @@ export interface RoofToolApi {
   setAffectationChaines: (
     rows: readonly import('./scene3d').AffectationRow[] | null | undefined,
     mode?: import('./scene3d').AffectationMode,
+    /** D-ACAL-426 — `electrique.affectation_obsolete[]` : les lignes à la main dont le panneau n'est plus posé. */
+    obsoletes?: readonly { module: string }[],
   ) => void;
   /** ACAL71 — un contour géoréférencé [[lng, lat], …] devient un NOUVEAU pan de l'atelier
    *  (identifiant `prochainId`), refusé — motif nommé, aucun pan — s'il se croise ou sort

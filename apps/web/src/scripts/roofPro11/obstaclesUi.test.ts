@@ -976,12 +976,38 @@ describe('ACAL962 — fermer une allée : refus affiché et largeur préremplie'
     const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], exclusionZones: [], opts } as unknown as Ctx;
     const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }),
       on: (ev: string, fn: (e: unknown) => void) => { if (typeof fn === 'function') (handlers[ev] ??= []).push(fn); },
-      dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
-    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+      dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [], getZoom: () => 20 } as never;
+    const statuts: string[] = [];
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: (t: string) => { statuts.push(t); }, redrawTrace: () => {} });
     const el = (id: string) => document.getElementById(id) as HTMLInputElement;
     const clic = (lng: number, lat: number) => (handlers.click ?? []).forEach((f) => f({ lngLat: { lng, lat }, point: { x: 0, y: 0 } }));
-    return { ctx, el, clic, fermer: () => (handlers.dblclick ?? []).forEach((f) => f({ preventDefault() {}, lngLat: { lng: 0, lat: 0 } })) };
+    const dbl = (e: unknown) => (handlers.dblclick ?? []).forEach((f) => f(e));
+    return { ctx, el, clic, dbl, statuts, fermer: () => (handlers.dblclick ?? []).forEach((f) => f({ preventDefault() {}, lngLat: { lng: 0, lat: 0 } })) };
   }
+  // Lot 97 (fiche L96H-ACAL1286) — fermer un obstacle polygonal par un double-clic SUR LE BORD du toit ne touche pas au
+  // contour : le même double-clic, une fois le tracé fermé, insérait aussi un sommet (« Sommet inséré sur le côté »).
+  it('fermer un obstacle polygonal par un double-clic sur le bord du toit n’ajoute aucun sommet au contour', () => {
+    const m = monterAllee({});
+    const etats: string[] = [];
+    const carre = [[-7.6, 33.5], [-7.5998, 33.5], [-7.5998, 33.5002], [-7.6, 33.5002]] as Array<[number, number]>;
+    Object.assign(m.ctx, { closed: true, vertices: carre.map((v) => [...v]), areas: [], activeAreaId: null });
+    m.el('rp9-obs-polygone').click();
+    m.clic(-7.59993, 33.50012);
+    m.clic(-7.59987, 33.50012);
+    m.clic(-7.5999, 33.5); // le troisième point est sur le côté bas du toit
+    const evenement = {
+      defaultPrevented: false, lngLat: { lng: -7.5999, lat: 33.5 }, point: { x: 0, y: 0 },
+      preventDefault() { this.defaultPrevented = true; },
+    };
+    m.dbl(evenement);
+    etats.push(...m.statuts);
+    expect(m.ctx.obstacles.filter((o) => (o as { forme?: string }).forme === 'polygone')).toHaveLength(1);
+    expect((m.ctx as unknown as { vertices: unknown[] }).vertices).toHaveLength(4);
+    expect(etats.join(' | ')).not.toContain('Sommet inséré');
+    // Le double-clic sur un côté, hors de tout tracé, insère toujours son sommet (CALX91).
+    m.dbl({ defaultPrevented: false, lngLat: { lng: -7.5999, lat: 33.5002 }, point: { x: 0, y: 0 }, preventDefault() {} });
+    expect((m.ctx as unknown as { vertices: unknown[] }).vertices).toHaveLength(5);
+  });
   function tracerEtFermer(opts: Record<string, unknown>, viderLargeur: boolean) {
     const m = monterAllee(opts);
     m.el('rp9-allee-tracer').click();

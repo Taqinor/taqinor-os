@@ -4,7 +4,7 @@
 // `scrollWidth - innerWidth`. La carte peut être absente (ERR121, aucune clé MapTiler) :
 // `#rp9-map` reste un conteneur, la mesure porte sur le DOM du builder.
 import { expect, devices } from '@playwright/test'
-import { testSessionFraiche as test, gotoLeads, createLead, uniq, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, gotoLeads, createLead, uniq, poserToitParApi, repondreEnModifiant, API_DJANGO, lireJson, telephoneMobileUnique } from './helpers'
 
 // ACAL482 — appareil WebKit réel (iPhone 13) pour TOUT le fichier : la surcharge `test.use`
 // fait lancer WebKit même sous le projet `chromium` (qui garde son `storageState`).
@@ -61,12 +61,17 @@ test.beforeEach(({ page }) => { page.on('console', (m) => { if (m.text().startsW
 test('ACAL482 : liste, fiche et onglet releve à 390 px — sans défilement horizontal', async ({ page }) => {
   const erreurs = []
   page.on('pageerror', (err) => erreurs.push(err))
-  await gotoLeads(page)
-  const nomLead = await createLead(page, { nom: uniq('Tel ACAL482'), facture: 700, ville: 'Casablanca' })
-  // WebKit rejette les requêtes encore en vol quand on QUITTE la page (« … due to access control checks ») : chaque
-  // écran finit ses lectures avant d'être quitté, pour que `pageerror` ne compte que les vraies erreurs de l'écran.
-  await page.waitForLoadState('networkidle')
+  // Lot 97 (fiche L96H-ACAL1312) — le lead se crée par l'API. Créé par la page Leads, le cas attendait ensuite le repos
+  // du réseau de cette page, qui lit TOUS les leads par pages de 50 : sur une base chargée il s'arrêtait là (trois fois),
+  // avant toute vérification d'écran. Ce cas mesure la liste, la fiche et le relevé du calepinage, pas la page Leads.
+  const nomLead = uniq('Tel ACAL482')
+  await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    timeout: 120_000,
+    data: { nom: nomLead, ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '700' },
+  }), 'lead')
 
+  // WebKit rejette les requêtes encore en vol quand on QUITTE une page (« … due to access control checks ») : chaque
+  // écran finit ses lectures avant d'être quitté, pour que `pageerror` ne compte que les vraies erreurs de l'écran.
   await page.goto('/calepinage')
   await expect(page.getByRole('heading', { name: 'Calepinages' })).toBeVisible()
   expect(await sansDebordement(page), 'liste : défilement horizontal (px)').toBeLessThanOrEqual(0)

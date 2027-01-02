@@ -121,6 +121,35 @@ async function carteRefusee(context) {
   }))
 }
 
+// Lot 97 (fiche L96H-ACAL1286) — catalogue des modules illisible : le message est la seule issue de la page (« Réessayer »).
+// Sur une seule ligne, il sortait de sa bulle et poussait le bouton hors de l'écran (x 1508 à 1572 pour 1440 px de large).
+for (const [largeur, hauteur] of [[1440, 900], [1180, 820], [390, 844]]) {
+  test(`Coque : catalogue des modules illisible à ${largeur} × ${hauteur} — le message tient dans sa bulle, « Réessayer » reste dans l’écran`, async ({ page }) => {
+    await page.setViewportSize({ width: largeur, height: hauteur })
+    await page.route(/\/calepinages\/\d+\/modules-disponibles\//, (route) => route.fulfill({ status: 503, json: { detail: 'indisponible' } }))
+    await ouvrirAtelier(page)
+    const message = page.getByTestId('cal-erreur-enregistrement')
+    await expect(message).toContainText('Catalogue des modules indisponible', { timeout: 60_000 })
+    const bouton = message.getByRole('button', { name: 'Réessayer' })
+    await expect(bouton).toBeVisible()
+    const mesure = await message.evaluate((el) => {
+      const bulle = el.closest('.cal-barre-messages').getBoundingClientRect()
+      const b = el.querySelector('button').getBoundingClientRect()
+      const texte = document.createRange()
+      texte.selectNodeContents(el)
+      const t = texte.getBoundingClientRect()
+      return { bulle: [bulle.left, bulle.right], bouton: [b.left, b.right, b.top, b.bottom], texte: [t.left, t.right], fenetre: [window.innerWidth, window.innerHeight] }
+    })
+    expect(mesure.bouton[0], `« Réessayer » commence dans l’écran (${JSON.stringify(mesure)})`).toBeGreaterThanOrEqual(0)
+    expect(mesure.bouton[1], `« Réessayer » finit dans l’écran (${JSON.stringify(mesure)})`).toBeLessThanOrEqual(mesure.fenetre[0])
+    expect(mesure.bouton[3], '« Réessayer » est dans la hauteur de l’écran').toBeLessThanOrEqual(mesure.fenetre[1])
+    expect(mesure.bulle[0], `la bulle commence dans l’écran (${JSON.stringify(mesure)})`).toBeGreaterThanOrEqual(0)
+    expect(mesure.bulle[1], `la bulle finit dans l’écran (${JSON.stringify(mesure)})`).toBeLessThanOrEqual(mesure.fenetre[0])
+    expect(mesure.texte[0], 'le message ne sort pas de sa bulle à gauche').toBeGreaterThanOrEqual(mesure.bulle[0] - 0.5)
+    expect(mesure.texte[1], 'le message ne sort pas de sa bulle à droite').toBeLessThanOrEqual(mesure.bulle[1] + 0.5)
+  })
+}
+
 test('Coque : une étape pleine (Résultats) masque la carte sans la démonter, et la carte revient', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await carteRefusee(page.context())

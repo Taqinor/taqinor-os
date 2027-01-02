@@ -838,7 +838,7 @@ export function hdTargetSize(
 export interface AffectationRow {
   module: string;
   pan?: string | null;
-  chaine: number | null; chaine_affichee?: number | null; // D-ACAL-315 : identifiant ; numéro affiché servi
+  chaine: number | null; chaine_affichee?: number | null; source?: string | null; // D-ACAL-315 : identifiant ; numéro affiché servi ; D-ACAL-426 : source (à la main)
   onduleur?: number | null;
   mppt: number | null;
   /** ACAL286 — la teinte SERVIE de la ligne (`rgb(r, g, b)`), une par mode : le serveur

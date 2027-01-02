@@ -452,6 +452,7 @@ export default function EtapeElectrique(props) {
   // de l'étape Panneaux écrit le même canal).
   const peutColorer = typeof builderApi?.setAffectationChaines === 'function'
   const lignes = resultat?.electrique?.affectation
+  const obsoletes = resultat?.electrique?.affectation_obsolete // D-ACAL-426 : le câblage à la main devenu périmé
   // R73-elec — la pose VIVANTE (document du constructeur) face au chaînage SERVI : le serveur câble le calepinage
   // ENREGISTRÉ, l'écran peut avoir changé depuis (obstacle, panneau retiré) ou la relecture suivre l'enregistrement.
   // Tant que les deux comptes diffèrent, aucun verdict, ligne ni couleur de l'ancienne pose n'est montré.
@@ -471,8 +472,8 @@ export default function EtapeElectrique(props) {
   useEffect(() => {
     if (!peutColorer) return
     if (enRecalcul) builderApi.setAffectationChaines(null, 'chaine')
-    else if (!perime && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
-  }, [peutColorer, builderApi, lignes, perime, enRecalcul])
+    else if (!perime && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine', ...(obsoletes?.length ? [obsoletes] : []))
+  }, [peutColorer, builderApi, lignes, obsoletes, perime, enRecalcul])
   const [attenteLongue, setAttenteLongue] = useState(false)
   useEffect(() => {
     if (!enRecalcul) return undefined

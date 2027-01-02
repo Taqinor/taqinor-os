@@ -168,6 +168,10 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   right: 0;
   width: 22rem;
   padding: 10px 12px;
+  /* Lot 97 — le bandeau interdit le retour à la ligne (`nowrap` hérité) : ici le message se lit en entier dans sa bulle,
+     et son bouton (« Réessayer ») reste dans l'écran. */
+  white-space: normal;
+  overflow-wrap: anywhere;
   background: var(--popover);
   border: 1px solid var(--border);
   border-radius: 10px;

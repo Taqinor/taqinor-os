@@ -4320,8 +4320,8 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // ACAL286 — la table d'affectation SERVIE (électrique.affectation[], couleurs de chaîne /
     // MPPT) teinte les modules du pan actif ; table vide ou non servie ⇒ teinte éteinte.
     // Aucune écriture : la teinte est dérivée du résultat serveur, jamais sérialisée.
-    setAffectationChaines: (rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine') => {
-      poserAffectationChaines(ctx, rows, mode); // ACAL1641
+    setAffectationChaines: (rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine', obsoletes?: readonly { module: string }[]) => {
+      poserAffectationChaines(ctx, rows, mode, obsoletes); // ACAL1641 ; D-ACAL-426
       optimizer.repeindreCarte(); // ACAL1914 — l'estimation de la carte ne compte que les panneaux raccordés
       scene3d.rafraichirAffectation();
     },
