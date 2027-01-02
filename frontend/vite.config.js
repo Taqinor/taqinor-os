@@ -1,4 +1,4 @@
-import { PAGES_CLIENT } from './src/features/lien/entree/adresses.js'
+import { estAdresseClient, PAGES_CLIENT } from './src/features/lien/entree/adresses.js'
 import { defineConfig, transformWithOxc } from 'vite'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -109,9 +109,19 @@ const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](
 
 // POI-2 — client.html : pas de manifeste (un client n'installe pas l'ERP sur son téléphone), et le morceau de
 // la page demandée part en même temps que l'entrée, au lieu d'attendre qu'elle soit lue.
+// En développement et sous `vite preview` (les e2e), il n'y a pas de nginx : la même liste y fait le même choix.
+const servirClientHtml = (serveur) => {
+  serveur.middlewares.use((req, _res, suite) => {
+    const [chemin, ...params] = req.url.split('?')
+    if (estAdresseClient(chemin)) req.url = ['/client.html', ...params].join('?')
+    suite()
+  })
+}
 const pageDuClient = {
   name: 'page-du-client',
   enforce: 'post',
+  configureServer: servirClientHtml,
+  configurePreviewServer: servirClientHtml,
   transformIndexHtml: {
     order: 'post',
     handler(html, ctx) {

@@ -99,3 +99,5 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] N2 — ouvrir l'accès une seule fois. Nouveau fichier car : deux demandes en parallèle demandent de vraies transactions (`TransactionTestCase`), que `test_pt_acces_client` n'a pas : `backend/django_core/apps/portail/tests/test_n2_ouvrir_acces_une_fois.py`.
 - [x] SEC — ce qui ferme chaque route publique du portail, son plafond, ce qui s'écrit. Nouveau fichier car : tableau complet « route × cause de coupure » et garde « route neuve absente du tableau », aucun module ne croisait les routes : `backend/django_core/apps/portail/tests/test_securite_liens.py`.
 - `frontend/src/features/lien/entree/AppliClient.test.jsx` (POI-2 : adresses, feuille de styles et sortie de l’entrée des liens client)
+- `frontend/src/features/lien/entree/serviceWorker.test.js` (POI-2 : ancienne application hors ligne installée, le lien va d’abord au serveur)
+- `frontend/e2e/lien-client.spec.js` (POI-2 : les liens client sur la version construite ; seul un navigateur voit quel HTML et quels morceaux arrivent)

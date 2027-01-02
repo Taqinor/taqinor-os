@@ -588,6 +588,51 @@ Les demandes des tours précédents sur `vite.config.js`, « Chargement… » et
 ### 6. Vérifié, et limites
 Portail : 616 tests. Écrans du client et des modules voisins : 3 643 tests avant les messages, 246 rejoués après. Routage joué sur un vrai nginx 1.24 (16 adresses), pas dans l'image de production. Vitesse mesurée sur un réseau simulé, pas sur un vrai téléphone en 3G. Aucune question nouvelle.
 
+## `client.html` : comment il est servi, et ce qui ne change pas (02/01/2027)
+
+Chaîne rejouée avec les fichiers du dépôt : Caddy 2.11.9 → nginx dorsal → nginx du front → version construite (nginx 1.24 ici, 1.27 en production). Seuls les hôtes, les ports et les chemins ont été remplacés.
+
+### a. Qui répond `client.html`
+| Étape | Preuve |
+|---|---|
+| Vite construit deux pages | `frontend/vite.config.js:349` |
+| L'image du front emporte les pages **et** leurs règles, ensemble | `frontend/Dockerfile.prod:45-46` |
+| **La règle** : nginx du front | `frontend/nginx.conf:67-69` (suivi, compte rendu) et `:100-102` (dossier, SAV, panne, paiement, acte, pré-visite, rendez-vous, invitation) |
+| Tout le reste : `index.html`, comme avant | `frontend/nginx.conf:108` et `:119` |
+| Liste des dix adresses | `frontend/src/features/lien/entree/adresses.js`, comparée à nginx par `scripts/tests/test_nginx_cache_control.py` |
+
+Ni Django, ni redirection : l'adresse ne change pas.
+
+### b. Serveur de production : rien à modifier
+- Caddy est un conteneur qui lit le fichier du dépôt (`docker-compose.prod.yml:70`). Il envoie tout à nginx, sans regarder l'adresse (`backend/caddy/Caddyfile:48`, `:63`). Inchangé.
+- Le nginx dorsal envoie ces adresses au front (`backend/nginx/nginx.conf:681`, `:690`). Inchangé.
+- Le déploiement habituel reconstruit déjà le front quand `frontend/` change (`scripts/auto-deploy.sh:184`).
+- Limite : le serveur réel n'a pas été lu d'ici ; la preuve porte sur les fichiers du dépôt.
+
+### c. Liens déjà envoyés
+Aucune adresse ne change. Joués : même lien avant puis après le déploiement, ancien nom de serveur, ancienne invitation « ?token= », paramètres ajoutés par Facebook, barre finale. Tous s'ouvrent. L'application garde aussi ses routes (`src/router/index.jsx:509`, `:539`) : sans la règle nginx, le lien s'ouvrirait comme avant.
+
+**Défaut trouvé et corrigé.** Un lien abîmé, avec un morceau en trop (`/intervention/jeton/reste`), se rechargeait sans fin. Il dit maintenant « Ce lien est incomplet ».
+
+### d. Application hors ligne
+`src/sw.js:57` : le réseau d'abord, la coquille gardée seulement s'il manque. Joué sur un téléphone qui avait l'ancienne version installée : après le déploiement, le lien reçoit la page neuve du premier coup. Hors ligne : même message qu'avant. `client.html` n'installe rien.
+
+### e. Passer d'un monde à l'autre
+| Qui | Ouvre | Arrive |
+|---|---|---|
+| Bureau, connecté | un lien client | la page du client ; puis l'application, toujours connecté |
+| Client, sans séance | une adresse du bureau | la connexion |
+| Client, après l'invitation | « Se connecter » | la connexion |
+
+### f. Essai sur la version construite
+`frontend/e2e/lien-client.spec.js` : 7 essais, tous verts. `vite preview` n'a pas de nginx : jusqu'ici les essais ouvraient donc l'ancienne page. `vite.config.js:116` y applique maintenant la même liste, en développement aussi. Autres tests : `AppliClient.test.jsx`, `serviceWorker.test.js`.
+
+### Demandes
+- **Bureau, `.github/workflows/ci.yml:2508`** : ajouter `lien-client.spec.js` après `health.spec.js`. Sans cela, l'essai ne tourne que la nuit, pas sur la demande de fusion. Environ 8 secondes.
+- **Chantiers, `e2e/installations-suivi-client-tailles.spec.js:105`** : 9 essais rouges (« confirmée, formulaire ouvert, équipe en route »), **à l'identique avec l'ancienne page d'entrée**. De 360 à 430 px, `.ch-suivi__une` est signalé comme coupé ; à 320 px, la plage « entre … » n'est pas trouvée.
+
+Tâches décidées restantes dans mon lot : aucune. Aucune question nouvelle.
+
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.

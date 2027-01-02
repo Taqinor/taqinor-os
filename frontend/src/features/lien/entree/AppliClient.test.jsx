@@ -4,7 +4,7 @@ import { cwd } from 'node:process'
 import { render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { PAGES_CLIENT } from './adresses'
+import { ADRESSES_CLIENT, estAdresseClient, PAGES_CLIENT } from './adresses'
 import HorsDuClient from './HorsDuClient'
 
 const src = (f) => join(cwd(), 'src', f)
@@ -33,6 +33,26 @@ describe('POI-2 — entrée des liens client', () => {
     render(<RouterProvider router={routeur} />)
     await waitFor(() => expect(ouvrir).toHaveBeenCalledWith('/login?next=%2Fa#b'))
     expect(screen.getByRole('status')).toHaveTextContent('Chargement de votre page…')
+  })
+
+  it('un lien abîmé le dit, sans se recharger sans fin', () => {
+    const ouvrir = vi.fn()
+    const routeur = createMemoryRouter([{ path: '*', element: <HorsDuClient servie="/intervention/jeton/reste" ouvrir={ouvrir} /> }],
+      { initialEntries: ['/intervention/jeton/reste'] })
+    render(<RouterProvider router={routeur} />)
+    expect(screen.getByRole('heading', { name: 'Ce lien est incomplet' })).toBeInTheDocument()
+    expect(ouvrir).not.toHaveBeenCalled()
+  })
+
+  it('les liens déjà envoyés, anciens formats compris, reçoivent la page du client ; les écrans de l’équipe, jamais', () => {
+    for (const adresse of ADRESSES_CLIENT) {
+      const lien = adresse.replace(':token', 'r20260901_zhFDbpVJ5Za-S4uBjvmD1JMG')
+      expect([estAdresseClient(lien), estAdresseClient(`${lien}/`)], lien).toEqual([true, true])
+    }
+    for (const bureau of ['/', '/login', '/dashboard', '/interventions', '/interventions/12', '/dossiers/4', '/equipements/4',
+      '/portail/client', '/portail/client/devis', '/ged/partage/abc', '/assets/client-abc.js', '/client.html']) {
+      expect(estAdresseClient(bureau), bureau).toBe(false)
+    }
   })
 
   it('l’attente de l’écran est la même que celle du HTML brut : rien ne saute', () => {

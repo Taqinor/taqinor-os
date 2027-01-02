@@ -14,3 +14,7 @@ export const PAGES_CLIENT = {
   '/portail/invitation/accepter': 'features/portail/PortailInvitationAccepter.jsx',
 }
 export const ADRESSES_CLIENT = Object.keys(PAGES_CLIENT)
+
+/** Cette adresse (sans paramètres) reçoit-elle client.html ? Même réponse que nginx.conf. */
+export const estAdresseClient = (chemin) => ADRESSES_CLIENT.some((adresse) => (
+  new RegExp(`^${adresse.replace(':token', '[^/]+')}/?$`).test(chemin)))
