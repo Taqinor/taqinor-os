@@ -947,6 +947,22 @@ class EnMasseTests(SocleRoles):
             push.call_args.kwargs['notification'].body, '50 prospects')
 
 
+class RappelDuJourTests(SocleRoles):
+    def test_le_rappel_des_relances_du_jour_remplace_celui_de_la_veille(self):
+        """SEM-02 — une seule ligne « relances à faire » reste ouverte ; une
+        alerte propre à un prospect, du même type, n'est pas touchée."""
+        def dire(titre, link='/crm/cockpit'):
+            return notify(self.commercial, EventType.RELANCE_DUE, titre,
+                          link=link, company=self.company)
+        dire('Visite sans retour', '/crm/leads?lead=7')
+        dire('1 relance à faire')
+        dire('6 relances à faire')
+        self.assertEqual(
+            sorted(self.recues(self.commercial).filter(
+                terminee_le__isnull=True).values_list('title', flat=True)),
+            ['6 relances à faire', 'Visite sans retour'])
+
+
 class RegroupementTests(SocleRoles):
     def setUp(self):
         super().setUp()
