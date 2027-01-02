@@ -27,10 +27,12 @@ import copy as _copy
 
 from django.db import transaction
 
+from core.conflit_etat import ConflitEtat
 from core.models import (
     WorkflowDefinition,
     WorkflowStepDefinition,
 )
+from core.workflow import role_existe
 
 __all__ = [
     'WORKFLOW_TEMPLATES',
@@ -39,6 +41,7 @@ __all__ = [
     'installer_modele_workflow',
     'dupliquer_definition_workflow',
     'ModeleWorkflowInconnu',
+    'RoleDeModeleInconnu',
 ]
 
 
@@ -372,6 +375,10 @@ WORKFLOW_TEMPLATES = [
 ]
 
 
+class RoleDeModeleInconnu(ConflitEtat):
+    """Une étape du modèle demande un rôle que la société n'a pas."""
+
+
 class ModeleWorkflowInconnu(ValueError):
     """Levée quand un ``code`` ne correspond à aucun modèle du catalogue."""
 
@@ -412,7 +419,7 @@ def get_modele_workflow(code):
 
 
 @transaction.atomic
-def installer_modele_workflow(company, code):
+def installer_modele_workflow(company, code, roles=None):
     """Installe (idempotemment) le modèle ``code`` pour ``company``.
 
     Crée un ``WorkflowDefinition`` (FG366) + ses ``WorkflowStepDefinition`` à
@@ -424,9 +431,16 @@ def installer_modele_workflow(company, code):
     Retourne ``(definition, created)`` où ``created`` indique si l'installation
     a effectivement matérialisé une nouvelle définition.
 
-    Lève ``ModeleWorkflowInconnu`` si ``code`` n'est pas au catalogue.
+    ``roles`` (``{ordre: rôle}``, optionnel) : le rôle choisi pour une étape,
+    à la place de celui du modèle.
+
+    Lève ``ModeleWorkflowInconnu`` si ``code`` n'est pas au catalogue, et
+    ``RoleDeModeleInconnu`` si une étape demande un rôle que la société n'a
+    pas (fondateur, 02/01/2027) : personne, hors le Directeur, ne pourrait la
+    décider.
     """
     tpl = get_modele_workflow(code)
+    roles = roles or {}
 
     # NTWFL25 — un ``code`` désigne une LIGNÉE de versions : on réutilise la
     # dernière version active, à défaut la plus récente (sans ce repli, une
@@ -438,6 +452,22 @@ def installer_modele_workflow(company, code):
         existing = lignee.order_by('-version', '-id').first()
     if existing is not None:
         return existing, False
+
+    role_de = {
+        step['ordre']: (roles.get(str(step['ordre']))
+                        or step.get('role_requis', ''))
+        for step in tpl['steps']}
+    manquants = [
+        f"l’étape « {step['nom']} » est réservée au rôle "
+        f"« {role_de[step['ordre']]} »"
+        for step in tpl['steps']
+        if role_de[step['ordre']]
+        and not role_existe(company, role_de[step['ordre']])]
+    if manquants:
+        raise RoleDeModeleInconnu(
+            'Ce modèle ne peut pas être installé : ' + ' ; '.join(manquants)
+            + '. Votre société n’a pas ce rôle : choisissez un rôle existant '
+              'pour chaque étape citée.')
 
     definition = WorkflowDefinition.objects.create(
         company=company,
@@ -453,7 +483,7 @@ def installer_modele_workflow(company, code):
             nom=step['nom'],
             type_approbation=step['type_approbation'],
             sla_heures=step['sla_heures'],
-            role_requis=step.get('role_requis', ''),
+            role_requis=role_de[step['ordre']],
             escalade_vers=step.get('escalade_vers', ''),
             formulaire=_materialiser_formulaire(company, step.get('formulaire')),
         )

@@ -36,14 +36,11 @@ function Numero({ numero, sansContact }) {
   )
 }
 
-/* R2 — la note de la personne, une seule fois et EN ENTIER (jusqu'à 500 signes) : la phrase servie la coupe à
-   68 signes et ne la remplace jamais ici. Même règle que le serveur (`file_suivi.py::_phrase_de`) : « Note du
-   report » seulement si l'étape a été reportée, « Note » sinon, et RIEN pour une note du moteur (« Posée
-   automatiquement… »). L'écran ne sait pas reconnaître une note du moteur : il n'écrit que la note que la phrase
-   servie cite elle-même (`code` « note », ou un rappel promis qui la cite). */
-const citeLaNote = (phrase) => phrase?.code === 'note' || (phrase?.code === 'rappel' && /«/.test(phrase.texte ?? ''))
-const noteDeLaPersonne = (etape) => etape.note && citeLaNote(etape.phrase) && (
-  <span dir="auto" className="cs-depliee__note">{etape.nb_reports > 0 ? 'Note du report' : 'Note'} : « {etape.note} »</span>
+/* R2 / N-1 — la note de la personne, une seule fois et EN ENTIER (jusqu'à 500 signes), quoi que cite la phrase
+   servie (réponse, remarque, devis). C'est le serveur qui tranche : `note_personne` vaut `null` (pas de note, ou
+   note du moteur) ou `{texte, report}` ; l'écran ne devine rien sur le texte. Clé absente (ancienne réponse) : rien. */
+const noteDeLaPersonne = ({ note_personne: note }) => note?.texte && (
+  <span dir="auto" className="cs-depliee__note">{note.report ? 'Note du report' : 'Note'} : « {note.texte} »</span>
 )
 
 /* L5S-188 — la ligne dit ce qui vient d'être signalé ici, fermée ou non ; ouverte, elle dit le reste et lit les signaux. */

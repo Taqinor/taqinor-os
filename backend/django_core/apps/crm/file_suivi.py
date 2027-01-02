@@ -669,11 +669,20 @@ def phrases_par_etape(contexte, etapes):
 
 
 def lit_les_montants(user) -> bool:
-    """Ce compte lit-il les montants des devis ? LA règle de lecture du module
-    Ventes (``peut_lire_module``) ; sans compte connecté, non."""
+    """Ce compte lit-il les montants des devis ? Un compte interne qui lit le
+    module Ventes (``peut_lire_module``) ET, pour un rôle fin non
+    administrateur, qui porte ``ventes_voir`` : un rôle qui ne fait
+    qu'encaisser entre dans le module sans y lire le total d'un devis. Sans
+    compte connecté, non."""
     from authentication.permissions import peut_lire_module
-    return bool(getattr(user, 'is_authenticated', False)
-                and peut_lire_module(user, 'ventes'))
+    if not (getattr(user, 'is_authenticated', False)
+            and peut_lire_module(user, 'ventes')):
+        return False
+    if (getattr(user, 'is_superuser', False)
+            or getattr(user, 'is_admin_role', False)
+            or not getattr(user, 'role_id', None)):
+        return True
+    return user.has_erp_permission('ventes_voir')
 
 
 def montants_par_etape(etapes):
