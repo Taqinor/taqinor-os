@@ -517,6 +517,7 @@
 /* PT-41 (D-PP-28) — la page par lien en arabe : de droite à gauche, lettres liées (un
    interlettrage les détacherait) ; les repères posés à gauche passent à droite. */
 .lien-bilingue { width: 100%; }
+.lien-bilingue > .page { padding-inline: 16px; }
 .lien-bilingue__barre { display: flex; justify-content: flex-end; max-width: 576px; margin: 0 auto; padding: 4px 16px 0; }
 .lien-bilingue__barre button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: 600 14px/1 system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
 .lien-bilingue[dir='rtl'] * { letter-spacing: normal; }

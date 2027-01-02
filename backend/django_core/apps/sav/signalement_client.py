@@ -120,6 +120,12 @@ def _ajouter(ticket, texte, donnees):
     _prevenir(ticket, f'Le client a répondu — {ticket.reference}', texte[:300])
 
 
+def auteur_du_message(entree, company):
+    """Qui a écrit, tel que le client le lit : « Vous », sinon le nom d'intervenant."""
+    from apps.parametres.selectors import nom_intervenant
+    return 'Vous' if entree.field == CHAMP_CLIENT else nom_intervenant(entree.user, company)
+
+
 def fil_public(ticket):
     """Le fil lu par le client : ses messages et ceux que le SAV lui adresse
     (``visible_client``), du plus ancien au plus récent."""
