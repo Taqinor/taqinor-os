@@ -5,7 +5,10 @@ import portailApi from '../../api/portailApi'
 import { normalizeTenantTheme, resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
 import { CIBLES } from './cibles'
 import { LANGUES, chrome, directionLangue, phraseInvitation } from './langue'
-import { Button, Card, Form, FormField, Input } from '../../ui'
+import { Button } from '../../ui/Button'
+import { Card } from '../../ui/Card'
+import { Form, FormField } from '../../ui/Form'
+import { Input } from '../../ui/Input'
 
 /* ============================================================================
    ADOC117 — Page PUBLIQUE d'acceptation d'une invitation portail

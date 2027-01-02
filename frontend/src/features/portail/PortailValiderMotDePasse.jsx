@@ -1,5 +1,5 @@
 import { KeyRound } from 'lucide-react'
-import { Button } from '../../ui'
+import { Button } from '../../ui/Button'
 
 /* ADOC117 / ADOC119 — pied commun des formulaires de mot de passe portail
    (acceptation d'invitation, changement du mot de passe temporaire) :

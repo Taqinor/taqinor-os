@@ -5,7 +5,8 @@ import { useT } from '../../lien/langueLien'
 import { messageDe as message, refusDe } from '../../lien/envoi'
 import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import { brouillonEnAttente, useBrouillon } from '../../lien/useBrouillon'
-import { Button, Textarea } from '../../../ui'
+import { Button } from '../../../ui/Button'
+import { Textarea } from '../../../ui/Textarea'
 
 /* PT-33 — un devis encore ouvert : le lire, demander une modification, ou le refuser avec
    ses mots. Rien n'est changé sur le devis : notre équipe lit la réponse et décide. */

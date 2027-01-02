@@ -4,7 +4,8 @@ import { useT } from '../../lien/langueLien'
 import { messageDe as message, photoReduite, refusDe } from '../../lien/envoi'
 import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import { useBrouillon } from '../../lien/useBrouillon'
-import { Button, Input } from '../../../ui'
+import { Button } from '../../../ui/Button'
+import { Input } from '../../../ui/Input'
 import { formatDate, formatMAD, todayLocalIso } from '../../../lib/format'
 
 /* PT-25 (D-PP-26) — « J'ai effectué le virement » : date, montant, photo du reçu

@@ -1,3 +1,4 @@
+import { PAGES_CLIENT } from './src/features/lien/entree/adresses.js'
 import { defineConfig, transformWithOxc } from 'vite'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -101,6 +102,39 @@ function roofBuilderTsPlugin() {
 // builder (`@roofpro/numerotation` via Vue2DPlan) passent par la MÊME transpilation
 // sans découverte de tsconfig — en CI, le job vitest n'installe pas `apps/web`, donc
 // `astro/tsconfigs/strict` n'existe pas et oxc refuserait le fichier.
+// POI-2 — ce que les pages des liens client (client.html) prennent de Radix et des icônes ; le reste
+// n'est chargé que par l'application. Plafond tenu par scripts/check_bundle_budget.mjs.
+const RADIX_SOCLE = /[\\/]node_modules[\\/]@radix-ui[\\/](primitive|react-(compose-refs|context|dialog|dismissable-layer|focus-guards|focus-scope|id|label|portal|presence|primitive|slot|use-[a-z-]+))[\\/]/
+const ICONES_CLIENT = /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?!icons[\\/]|lucide-react)|[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](camera|check|chevron-right|circle-alert|circle-check|circle-exclamation-point|clock|download|file-text|info|key-round|pen-line|shield-check|star|sun|triangle-alert|triangle-exclamation-point|wifi-off|x)\.m?js$/
+
+// POI-2 — client.html : pas de manifeste (un client n'installe pas l'ERP sur son téléphone), et le morceau de
+// la page demandée part en même temps que l'entrée, au lieu d'attendre qu'elle soit lue.
+const pageDuClient = {
+  name: 'page-du-client',
+  enforce: 'post',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, ctx) {
+      if (!ctx.path.endsWith('/client.html') || !ctx.bundle) return html
+      const morceaux = Object.values(ctx.bundle).filter((m) => m.type === 'chunk')
+      const fermeture = (nom, vus = new Set()) => {
+        if (vus.has(nom)) return vus
+        vus.add(nom)
+        ctx.bundle[nom]?.imports?.forEach((i) => fermeture(i, vus))
+        return vus
+      }
+      const dejaLa = fermeture(ctx.chunk.fileName)
+      const table = Object.entries(PAGES_CLIENT).map(([adresse, source]) => {
+        const page = morceaux.find((m) => m.facadeModuleId?.replaceAll('\\', '/').endsWith(`/src/${source}`))
+        if (!page) throw new Error(`client.html : aucun morceau pour ${source} (${adresse})`)
+        return [adresse.split('/:')[0], [...fermeture(page.fileName)].filter((n) => !dejaLa.has(n))]
+      })
+      const script = `<script>${JSON.stringify(table)}.forEach(function(p){if((location.pathname+'/').indexOf(p[0]+'/')===0)p[1].forEach(function(f){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href='/'+f;document.head.appendChild(l)})})</script>`
+      return html.replace(/\s*<link rel="manifest"[^>]*>/, '').replace('</head>', () => `  ${script}\n  </head>`)
+    },
+  },
+}
+
 export { roofBuilderTsPlugin }
 
 // https://vite.dev/config/
@@ -234,6 +268,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
+    pageDuClient,
   ],
   // Alias d'IMPORT du builder 3D vendu sur le site public — réutilisé tel quel
   // par la page ERP ToitureDesign. `@roofbuilder` pointe sur l'entrée
@@ -293,6 +328,8 @@ export default defineConfig({
       ),
     },
     rollupOptions: {
+      // POI-2 — deux pages : l'application (index.html) et les liens envoyés au client (client.html).
+      input: { index: resolvePath(__dir, 'index.html'), client: resolvePath(__dir, 'client.html') },
       output: {
         // Découpe les gros vendors en chunks dédiés (mis en cache séparément du
         // code applicatif). Un module hors de ces groupes suit le découpage par
@@ -308,6 +345,9 @@ export default defineConfig({
           // aussi le nom que `check_bundle_budget.mjs` cherche (VENDOR_CHUNK_
           // BUDGETS_KB['roof-tool']) pour lui donner son budget dédié.
           if (id.startsWith(RB_PREFIX)) return 'roof-tool'
+          // POI-2 — l'aide de Vite aux `import()` et le pluriel, utiles partout, tombaient DANS `roof-tool` :
+          // chaque page de l'ERP et chaque lien client téléchargeait l'outil toiture (696 Ko gzip) pour eux.
+          if (id.includes('vite/preload-helper') || /[\\/]lib[\\/]pluriel/.test(id)) return 'demarrage'
           // AOF192 — Atelier de calepinage AO (`features/ao/studio/`, canvas/
           // géométrie/relevé) isolé dans son PROPRE chunk nommé, exactement
           // comme `roof-tool` ci-dessus : il ne doit précharger au boot SUR
@@ -337,6 +377,8 @@ export default defineConfig({
           // dedicated always-cached vendor chunk for these two), not a hash-based
           // allowlist. `radix-ui`/`react-vendor` don't hit this — no boot-path
           // code deduplicates against them — so they keep their forced chunk.
+          // POI-2 — le socle des fenêtres et des boutons, seul utile aux liens client, à part du reste de Radix.
+          if (RADIX_SOCLE.test(id)) return 'radix-socle'
           if (/[\\/]node_modules[\\/]@radix-ui[\\/]/.test(id)) return 'radix-ui'
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {
             return 'react-vendor'
@@ -346,6 +388,7 @@ export default defineConfig({
           // nommé `import { X } from 'lucide-react'` utilisé partout dans
           // l'app) sur 345 chunks au total : un seul chunk `icons` partagé,
           // mis en cache une fois pour toute l'app plutôt que fragmenté.
+          if (ICONES_CLIENT.test(id)) return 'icones-client'
           if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) return 'icons'
           return undefined
         },

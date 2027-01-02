@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useT } from '../../lien/langueLien'
 import { formatMAD } from '../../../lib/format'
-import { Button } from '../../../ui'
+import { Button } from '../../../ui/Button'
 
 /* MAQ-3 (maquette Portail-TelPayer) — chaque valeur du virement se copie d'un appui : un RIB
    de 24 chiffres ne se recopie pas à la main. */
