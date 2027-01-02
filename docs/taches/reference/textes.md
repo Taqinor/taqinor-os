@@ -886,7 +886,7 @@ Sous le texte : interrupteur « Comprendre mon rythme » · lien « Mes données
 ## 7. L'écran « Mon iPhone » (`/taches/reglages/iphone`)
 
 En tête : « Six étapes, à faire une fois. Chacune se replie quand elle est faite. » et « {k} sur 6 » (R3-098). Chaque étape : « Fait » ou « À
-faire » ; pour son jeton : Créer · Copier mon jeton · Régénérer · Révoquer · « Dernier usage : {jour} {HH:MM} » («
+faire » ; pour son jeton : Créer (« Création… », désactivé comme « Régénérer », pendant l'appel) · Copier mon jeton · Régénérer · Révoquer · « Dernier usage : {jour} {HH:MM} » («
 Jamais utilisé »). Régénérer : « Régénérer ? L'ancien cesse de marcher tout de suite. » Copie : « Copié. Il ne sera plus
 affiché : colle-le maintenant. » Perdu : « Perdu ? Régénère-le. » La carte « Mon iPhone » d'Aujourd'hui y mène, 3 jours
 au plus.
