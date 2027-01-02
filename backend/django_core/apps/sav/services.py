@@ -1551,7 +1551,7 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
     écrire sur une transition refusée. Renvoie le ticket."""
     from django.db.models import F
 
-    from . import activity, machine_etats, selectors_assistant
+    from . import activity, machine_etats, reglage_distance, selectors_assistant
     from .models import Ticket
 
     clotures = (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE)
@@ -1600,15 +1600,10 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
             ticket, cible, persister=False, systeme=systeme)
     except machine_etats.TransitionInterdite as exc:
         raise TransitionTicketRefusee({'statut': str(exc)})
-    # YSERV12 — à la transition vers RESOLU, propose canal_resolution si
-    # l'appelant n'en a pas déjà posé un (jamais écrasé) ; le champ est
-    # toujours listé dans update_fields (sinon perdu en silence).
-    update_fields = ['statut']
-    if cible == Ticket.Statut.RESOLU and old.statut != Ticket.Statut.RESOLU:
-        if not ticket.canal_resolution:
-            ticket.canal_resolution = (
-                canal_resolution_defaut or old.canal_resolution_propose())
-        update_fields.append('canal_resolution')
+    # YSERV12 — canal proposé à la résolution, vidé à la réouverture ; listé
+    # dans update_fields (sinon perdu en silence).
+    update_fields = ['statut'] + reglage_distance.canal_de_la_transition(
+        ticket, old, cible, canal_resolution_defaut)
     # ASAV14 — la date de résolution est posée par le SERVEUR (date locale
     # Maroc) au passage à résolu/clôturé si vide, et vidée à la réouverture.
     if ticket.statut in clotures and old.statut not in clotures:

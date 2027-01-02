@@ -191,6 +191,23 @@ class D21RegleADistanceTest(TestCase):
         ticket.refresh_from_db()
         self.assertEqual(ticket.statut, Ticket.Statut.NOUVEAU)
 
+    def test_reouvert_le_canal_repart_de_zero(self):
+        ticket = self._ticket('SAV-D21-10', statut=Ticket.Statut.NOUVEAU)
+        api = auth(self.admin)
+        api.post(self._url(ticket), {}, format='json')
+        base = f'/api/django/sav/tickets/{ticket.pk}/'
+        resp = api.post(base + 'reouvrir/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        ticket.refresh_from_db()
+        self.assertIsNone(ticket.canal_resolution)
+        # Seconde résolution : jamais comptée « à distance » sans le dire.
+        for geste in ('demarrer', 'resoudre'):
+            resp = api.post(f'{base}{geste}/', {}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.statut, Ticket.Statut.RESOLU)
+        self.assertIsNone(ticket.canal_resolution)
+
     def test_ticket_annule_ou_deja_resolu_sur_site_refuse(self):
         annule = self._ticket('SAV-D21-4', statut=Ticket.Statut.NOUVEAU)
         annule.annule = True
