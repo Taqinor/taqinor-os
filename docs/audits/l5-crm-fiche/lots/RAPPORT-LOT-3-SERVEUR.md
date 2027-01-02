@@ -1,3 +1,38 @@
+**lot suivant serveur prêt : cd13a227ce** (tout ce qui suit 29dbc984cf sur `l5-crm-fiche/lot-3-serveur` ; rien de cela n'est dans la PR 1830)
+
+| Tâche | État et preuve | Ce que l'écran lit |
+|---|---|---|
+| L5F-188 | fait : `GET crm/leads/?ordering=retard`, le groupe « En retard » de `trier_par_urgence`, puis tous les autres, chacun par `-date_creation, id` ; `test_les_retards_d_abord_puis_l_ordre_par_defaut` (rouge avant) | rien à changer : l'écran envoie déjà `ordering=retard` |
+| L5F-115 | fait : les deux totaux, égaux à `comparaison_options` de la liste des devis (`tests_perf_n1_leads.py`, rouge avant). Calcul existant du portail client, réutilisé | `nb_options` (1 ou 2) et `options` : `null`, ou deux objets `{cle: "sans_batterie" / "avec_batterie", libelle, total_ttc}`. Sur `devis[]` de `GET crm/leads/<id>/` et de `GET crm/clients/<id>/documents/`. **Pas** sur la liste `crm/leads/`. Un devis refusé ou remplacé reste servi : `retenu` et `superseded_by` (fiche du lead) disent lequel montrer |
+| L5F-064 | mesuré, **aucun index posé** : 2 059 leads inventés, devis lourds, pages de 50 : 32 à 188 ms au mieux, 44 ms de SQL au plus ; un premier appel à froid à 619 ms. Le reste est la mise en forme de la page : un index ne changerait presque rien. **Cible non vérifiée sur l'ERP d'essai** | rien ; à lancer là-bas : `ANALYZE`, puis `manage.py mesurer_lectures_leads --utilisateur <compte>` |
+| L5S-256, `sla-breach/?resume=1` | fait : **2 094 → 15 ms** (tableau) ; `test_memes_fiches_que_le_tri_en_python_sans_croiser_la_table` (rouge avant) | rien |
+| L5S-225, `compteurs/` | **déjà corrigé dans la PR 1830** : 744 ms sur `main`, 19 ms ici (tableau) | rien |
+| Âge d'étape après « Annuler » | fait, `test_joint_puis_annuler_garde_lanciennete_detape` | `stage_since_days`, inchangé |
+| `page` de la liste froide | fait, `test_les_pages_servent_tous_les_dossiers_une_fois` | `GET crm/leads/liste-froide/?page=n` ; `dossiers_total`, `page`, `page_suivante` (`null` à la dernière) |
+| Aide de `Lead.decideur` | déjà dans la PR 1830 (migration 0170) | rien |
+| 034 ; 035, 036, 044 | 034 déjà faite ; les trois autres : textes périmés, rien à coder (« Textes à corriger ») | rien |
+
+**Avant / après, 2 400 fiches inventées, 1 088 hors délai, meilleur de quatre essais, compte administrateur**
+
+| Lecture | Statistiques PostgreSQL | `main` 2612be11bc | ma branche avant | après | Requêtes |
+|---|---|---|---|---|---|
+| `sla-breach/?resume=1` | absentes | 2 174 ms | 2 094 ms | **15 ms** | 7, inchangé |
+| `sla-breach/?resume=1` | à jour | 17 ms | 15 ms | 14 ms | 7 |
+| `compteurs/` | absentes | 744 ms | 19 ms | 20 ms | 11, inchangé |
+| `compteurs/` | à jour | 25 ms | 20 ms | 17 ms | 11 |
+
+Cause : la requête rejoignait la table des leads à elle-même. Sans statistiques, PostgreSQL croisait chaque fiche avec toutes les autres (2 018 784
+lignes écartées dans le plan). Les réponses des 12 lectures mesurées (deux comptes) sont identiques sur les trois versions. Sur l'ERP d'essai, `ANALYZE`
+doit déjà accélérer l'ancien code ; non vérifié là-bas.
+
+**Contrôles** : crm, adsengine et les tests voisins sur cd13a227ce : 9 546 tests, 0 rouge, 2 sautés (base bâtie sans rejouer les migrations).
+compta et `test_recu_format_mentions` : verts sur d9a403a54b, pas rejoués depuis. `makemigrations --check` : aucun changement ; lint-imports : 24
+contrats ; OpenAPI strict et `backend-lint-fast` (59 gardes) : verts. `stage-names` : 5 rouges sur 202, déjà connus : deux appels d'écran corrigés dans la PR
+(`devis-auto`, `urlFilters.js`, soit trois gardes) et deux dus à ce poste (ADEP21, QAH11). Fuzz, ventes et reporting : **non rejoués** sur ce lot.
+
+**À la fusion** : conflits vus à blanc avec la fiche 216c8cc8e5 : `docs/CODEMAP.md` seulement (à régénérer) ; avec `suivi/ecran-d` :
+`tests_rlc1_annuler_touche.py`, deux tests ajoutés au même endroit, garder les deux.
+
 **rejeu serveur sur 9d4c23e675 : 24 034 passés, 2 rouges, 0 vrai rouge de la branche** (crm, reporting, ventes, core : 24 049 tests, 12 sautés, 1
 échec attendu ; main 2612be11bc dedans ; base migrée, MinIO). Vaut aussi pour 216c8cc8e5, tête actuelle de la PR 1830 : aucun fichier
 de `backend/` ni de `scripts/` ne change entre les deux. CI de la PR sur 216c8cc8e5 : 37 contrôles verts, 0 rouge, 6 sautés.
