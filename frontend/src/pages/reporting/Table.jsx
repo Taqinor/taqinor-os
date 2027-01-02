@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn'
    scrollable (`overflow-x-auto`) pour l'invariant PWA 375px (L878).
 
    Props :
-     columns : [{ key, header, align?: 'right', cell?(row, index), headerClassName?, cellClassName? }]
+     columns : [{ key, header, label? (data-label si header n'est pas un texte), align?: 'right', cell?(row, index), headerClassName?, cellClassName? }]
      rows    : objet[] (lignes de données)
      getRowKey : (row, i) => key  (défaut i)
      footer  : noeud <tr>… optionnel (ligne de total)
@@ -62,7 +62,7 @@ export function Table({
                 {columns.map((c) => (
                   <td
                     key={c.key}
-                    data-label={typeof c.header === 'string' ? c.header : undefined}
+                    data-label={c.label ?? (typeof c.header === 'string' ? c.header : undefined)}
                     className={cn(
                       'px-3 py-2 text-foreground',
                       c.align === 'right' && 'text-right tabular-nums',

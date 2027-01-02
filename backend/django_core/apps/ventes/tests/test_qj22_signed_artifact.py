@@ -21,7 +21,7 @@ from django.utils import timezone
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.ventes.models import Devis, DevisSignature
-from apps.ventes.serializers import DevisSerializer
+from apps.ventes.serializers import DevisListeSerializer, DevisSerializer
 from apps.ventes.services import accept_devis
 from apps.ventes.tests._quote_engine_common import pdf_signe_en_ligne
 
@@ -448,3 +448,55 @@ class TestPdfSigneHorsRequete(TestCase):
         self.assertEqual(info['pdf_signe'], 'refuse')
         self.assertFalse(info['has_pdf'])
         self.assertEqual(Devis.objects.get(pk=devis.pk).statut, statut_avant)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# (i) Adresse e-mail du client servie à la liste (dialogue « Envoyer par email »)
+# ═══════════════════════════════════════════════════════════════════════════
+
+class TestClientEmailServi(TestCase):
+
+    def test_client_email_servi_en_liste_et_en_detail(self):
+        company = _make_company('qj22-mail', 'QJ22 Mail')
+        client = _make_client(company, 'QJ22 Mail Client')
+        client.email = 'client@exemple.ma'
+        client.save(update_fields=['email'])
+        devis = _make_devis(company, client, 'DEV-QJ22-M01')
+        for serializer in (DevisSerializer, DevisListeSerializer):
+            self.assertEqual(
+                serializer(devis).data['client_email'], 'client@exemple.ma')
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# (j) Signature du client vs acceptation saisie par l'équipe
+# ═══════════════════════════════════════════════════════════════════════════
+
+class TestSigneeParClient(TestCase):
+
+    def setUp(self):
+        self.company = _make_company('qj22-qui', 'QJ22 Qui')
+        self.client_obj = _make_client(self.company, 'QJ22 Qui Client')
+
+    def _info(self, ref, **preuve):
+        devis = _make_devis(self.company, self.client_obj, ref,
+                            statut=Devis.Statut.ACCEPTE)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='X',
+            signed_at=timezone.now(), **preuve)
+        return DevisSerializer(devis).data['signature_info']
+
+    def test_signature_en_ligne_du_client(self):
+        info = self._info(
+            'DEV-QJ22-Q01', consentement_explicite=True, consent_esign=True,
+            ip_address='203.0.113.7', user_agent='Navigateur')
+        self.assertIs(info['signee_par_client'], True)
+
+    def test_saisie_equipe_sans_consentement(self):
+        info = self._info('DEV-QJ22-Q02', consentement_explicite=False,
+                          consent_esign=False)
+        self.assertIs(info['signee_par_client'], False)
+
+    def test_saisie_equipe_ancienne_avec_drapeaux_mais_sans_navigateur(self):
+        info = self._info('DEV-QJ22-Q03', consentement_explicite=True,
+                          consent_esign=True)
+        self.assertIs(info['signee_par_client'], False)

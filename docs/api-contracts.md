@@ -822,6 +822,12 @@
     detail:texte, ok:inconnu, raisons:inconnu
 - frontend/src/features/adsengine/adsengineApi.js :: veille -> /api/django/adsengine/concurrents/veille
     brief_material:inconnu, cadence:inconnu, finding:inconnu
+- frontend/src/features/auth/motDePasseOublieApi.js :: choisir -> /api/django/auth/mot-de-passe-oublie/choisir
+    detail:texte
+- frontend/src/features/auth/motDePasseOublieApi.js :: demander -> /api/django/auth/mot-de-passe-oublie
+    accepte:inconnu, detail:inconnu, renvoyer_dans_s:inconnu
+- frontend/src/features/auth/motDePasseOublieApi.js :: etat -> /api/django/auth/mot-de-passe-oublie/lien
+    etat:inconnu, identifiant:inconnu
 - frontend/src/features/entites/entitesApi.js :: groupe -> /api/django/entites/entites/groupe
     disponible:booleen, effectif_note:texte, entites:inconnu, total:objet
 - frontend/src/features/entites/entitesApi.js :: historique -> /api/django/entites/entites/<>/historique

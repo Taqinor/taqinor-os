@@ -86,11 +86,14 @@ class ApiKeyAuthentication(authentication.BaseAuthentication):
 
         raw_key = parts[1]
         try:
-            api_key = ApiKey.objects.select_related('company').get(
-                key_hash=hash_key(raw_key))
+            api_key = ApiKey.objects.select_related(
+                'company', 'created_by').get(key_hash=hash_key(raw_key))
         except ApiKey.DoesNotExist:
             raise exceptions.AuthenticationFailed('Clé API invalide.')
         if not api_key.enabled:
+            raise exceptions.AuthenticationFailed('Clé API désactivée.')
+        # TR-07 — le compte qui a créé la clé est désactivé : elle est coupée.
+        if api_key.auteur_desactive:
             raise exceptions.AuthenticationFailed('Clé API désactivée.')
         # NTAPI23 — la grace period de rotation est TERMINÉE : une clé
         # au-delà de `expire_le` est rejetée comme n'importe quelle clé
@@ -149,14 +152,16 @@ class OAuthBearerAuthentication(authentication.BaseAuthentication):
 
         oauth_client = (
             OAuthClient.objects
-            .select_related('api_key', 'api_key__company')
+            .select_related('api_key', 'api_key__company',
+                            'api_key__created_by')
             .filter(client_id=charge['sub'], actif=True)
             .first())
         if oauth_client is None:
             raise exceptions.AuthenticationFailed(
                 'Client OAuth inconnu ou désactivé.')
         api_key = oauth_client.api_key
-        if api_key is None or not api_key.enabled or api_key.est_expiree:
+        if (api_key is None or not api_key.enabled or api_key.est_expiree
+                or api_key.auteur_desactive):
             raise exceptions.AuthenticationFailed('Client OAuth désactivé.')
         # Défense en profondeur : un jeton dont la société ne correspond plus à
         # celle du client (société déplacée/recréée) n'ouvre RIEN.
@@ -191,11 +196,11 @@ class QueryTokenAuthentication(authentication.BaseAuthentication):
         if not raw_key:
             return None  # laisse les autres classes / l'anonyme jouer
         try:
-            api_key = ApiKey.objects.select_related('company').get(
-                key_hash=hash_key(raw_key))
+            api_key = ApiKey.objects.select_related(
+                'company', 'created_by').get(key_hash=hash_key(raw_key))
         except ApiKey.DoesNotExist:
             raise exceptions.AuthenticationFailed('Jeton invalide.')
-        if not api_key.enabled:
+        if not api_key.enabled or api_key.auteur_desactive:
             raise exceptions.AuthenticationFailed('Jeton désactivé.')
         if api_key.est_expiree:
             raise exceptions.AuthenticationFailed('Jeton expiré.')

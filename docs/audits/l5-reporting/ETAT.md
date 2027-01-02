@@ -39,7 +39,7 @@ sans droit d'export ; double envoi d'une même adresse ; envoi repris le lendema
   banque en montre 9 800. Le changer doit se faire des deux côtés à la fois.
 - « kWc installés par mois » impute un chantier sans date de réception ni de clôture à sa date de signature (règle d'origine).
 - Un rapport croisé quotidien ou hebdomadaire ne se filtre pas au jour : l'e-mail le dit (« situation au … »).
-- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 et L5F957 (deploy), L5F955 (paramètres), L5F956 (devis).
+- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 (deploy), L5F957 (deploy, écrite sur la branche de 7e), L5F955 (paramètres), L5F956 (devis).
 
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |

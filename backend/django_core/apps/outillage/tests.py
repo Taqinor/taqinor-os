@@ -308,3 +308,35 @@ class GestesDesChantiersTests(SimpleTestCase):
         with mock.patch('apps.outillage.services.sortir_outil') as sortie:
             cocher_outil_ligne(ligne, True)
         sortie.assert_called_once_with(ligne.outil)
+
+
+class LectureReserveeAuModuleTests(TestCase):
+    """TR-11 — un rôle sans aucun droit des chantiers ne lit pas l'outillage.
+
+    Mesuré avant la correction : les trois listes répondaient 200, non vides,
+    à un rôle qui ne porte que deux droits des documents."""
+
+    LISTES = ('outils', 'kits', 'kit-items')
+
+    def _lecture(self, *droits):
+        from apps.roles.models import Role
+        co = Company.objects.create(slug='tr11', nom='TR11')
+        outil = Outillage.objects.create(company=co, nom='Perceuse')
+        kit = KitOutillage.objects.create(company=co, nom='Kit')
+        KitOutillageItem.objects.create(company=co, kit=kit, outil=outil)
+        role = Role.objects.create(
+            company=co, nom='Deux droits', permissions=list(droits))
+        api = auth(User.objects.create_user(
+            username='tr11', password='x', company=co, role=role))
+        return [api.get(f'/api/django/outillage/{liste}/')
+                for liste in self.LISTES]
+
+    def test_un_role_hors_chantiers_est_refuse(self):
+        self.assertEqual(
+            [r.status_code
+             for r in self._lecture('ged_voir', 'ged_televerser')], [403] * 3)
+
+    def test_un_role_des_chantiers_lit_toujours(self):
+        for resp in self._lecture('installation_voir'):
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(len(rows(resp)), 1)
