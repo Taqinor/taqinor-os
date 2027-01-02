@@ -49,6 +49,12 @@ function reglesProposees(jour) {
   ]
 }
 
+/** Ce que chaque choix remet à zéro : une règle déjà posée ne garde ni ses jours, ni son quantième, ni son rang. */
+const REGLE_NUE = { jours_semaine: '0000000', jour_du_mois: null, rang_dans_mois: null }
+
+/** Le libellé du serveur sans « après fait » ni « jusqu'au … » : la façon de répéter seule. */
+const facon = (libelle) => String(libelle ?? '').replace(/ (après fait|jusqu'au) ?.*$/, '')
+
 /** R2-046 — un rappel ancré, dit comme on le dirait : « Le jour prévu à 22:00 », « Le jour même à 09:00 » (échéance,
  *  décalage 0), « 1 jour avant l'échéance à 18:00 », « 2 jours avant le jour prévu à 08:00 » — jamais « 0 jour avant ». */
 function texteRappelAncre(r) {
@@ -156,24 +162,31 @@ function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
 }
 
 function Repeter({ tache, aujourdhui, ecrire, patcher, erreur }) {
-  const regle = tache.recurrence
-  const propositions = reglesProposees(tache.jour_prevu ?? aujourdhui)
-  const [apresFait, setApresFait] = useState(regle?.mode === 'apres_fait')
+  const regle = tache.recurrence?.actif === false ? null : tache.recurrence // arrêtée : la tâche ne se répète plus
   const debut = tache.jour_prevu ?? aujourdhui
+  const propositions = reglesProposees(debut)
+  const [apresFait, setApresFait] = useState(regle?.mode === 'apres_fait')
 
+  const modifier = (corps) => ecrire(() => modifierRecurrence(tache.recurrence.id, corps), 'repeter', undefined, true)
   const choisir = async (proposition) => {
-    const corps = { ...proposition.regle, mode: apresFait ? 'apres_fait' : 'calendrier', date_debut: regle?.date_debut ?? debut }
-    if (regle) await ecrire(() => modifierRecurrence(regle.id, corps), 'repeter', undefined, true)
+    const corps = { ...proposition.regle, mode: apresFait ? 'apres_fait' : 'calendrier', date_debut: debut }
+    if (regle) await modifier({ ...REGLE_NUE, ...corps })
+    else if (tache.recurrence) await modifier({ ...REGLE_NUE, ...corps, date_fin: null, actif: true })
     else await patcher({ recurrence: corps }, 'repeter')
   }
-  const arreter = () => ecrire(() => modifierRecurrence(regle.id, { actif: false }), 'repeter', undefined, true)
-  const appliquer = () => ecrire(() => modifierRecurrence(regle.id, { appliquer_a_l_ouverte: true }), 'repeter', undefined, true)
+  const basculerApresFait = async (coche) => {
+    setApresFait(coche)
+    erreur('repeter', '')
+    if (regle) await modifier({ mode: coche ? 'apres_fait' : 'calendrier' })
+  }
+  const arreter = () => modifier({ actif: false })
+  const appliquer = () => modifier({ appliquer_a_l_ouverte: true })
   const sauter = () => ecrire(() => sauterTache(tache.id), 'repeter', undefined, true)
 
   return (
     <section className="fiche-bloc" aria-label="Répéter">
       <h3 className="fiche-bloc-titre">Répéter</h3>
-      {regle ? <p className="chiffres">{`${regle.libelle}${regle.mode === 'apres_fait' ? ' après fait' : ''}`}</p> : null}
+      {regle ? <p className="chiffres">{regle.libelle}</p> : null}
       <div className="puces" role="radiogroup" aria-label="Répéter">
         {propositions.map((p) => (
           <button
@@ -181,7 +194,7 @@ function Repeter({ tache, aujourdhui, ecrire, patcher, erreur }) {
             type="button"
             role="radio"
             className="puce"
-            aria-checked={regle?.frequence === p.regle.frequence}
+            aria-checked={facon(regle?.libelle) === p.libelle}
             onClick={() => choisir(p)}
           >
             {p.libelle}
@@ -189,7 +202,7 @@ function Repeter({ tache, aujourdhui, ecrire, patcher, erreur }) {
         ))}
       </div>
       <label className="fiche-ajout">
-        <input type="checkbox" checked={apresFait} onChange={(e) => { setApresFait(e.target.checked); erreur('repeter', '') }} />
+        <input type="checkbox" checked={apresFait} onChange={(e) => basculerApresFait(e.target.checked)} />
         <span>après fait</span>
       </label>
       {regle ? (

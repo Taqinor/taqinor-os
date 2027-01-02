@@ -1,5 +1,5 @@
 import { createElement as h } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
@@ -19,6 +19,7 @@ const api = await import('../../../api/tachesApi')
 const {
   abandonner, brancherRejeu, creerFile, definirCompteFile, enfilerAjout, enfilerCoche, enfilerPhrase, enfilerReport, etatFile,
   garderLaMienne, prendreLAutre, remplacerFile, rejouerFile,
+  cocherTache,
 } = await import('./captureQueue')
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
@@ -507,7 +508,7 @@ describe('TCH100 — dans la coquille', () => {
     await enfilerAjout([LIGNE])
     await enfilerReport(42, REPORT)
     enLigne(true)
-    const ligne = () => screen.queryByText(`Non envoyée : ${motif}`)
+    const ligne = () => screen.queryByText(`Non envoyée : « ${LIGNE.titre} » · ${motif}`)
 
     const { unmount } = monter()
     await screen.findByRole('group', { name: 'Conflit entre appareils' })
@@ -522,6 +523,36 @@ describe('TCH100 — dans la coquille', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Abandonner' }))
     await vi.waitFor(() => expect(ligne()).toBeNull())
     expect((await file.pending()).map((op) => op.op_type)).toEqual(['reporter'])
+  })
+
+  it('une coche refusée (tâche supprimée ailleurs) dit DE QUELLE tâche il s\'agit ; le bandeau de conflit aussi', async () => {
+    api.terminerTache.mockRejectedValue(erreurHttp(404, { detail: 'Introuvable.' }))
+    api.planifierTache.mockRejectedValue(erreurHttp(409, {
+      detail: 'Modifiée.', code: 'conflit_version', lock_version: 5, actuel: exempleContrat('taches', 'tache'),
+    }))
+    enLigne(false)
+    await enfilerCoche({ id: 41, titre: 'Envoyer la brochure' })
+    await enfilerReport(42, REPORT)
+    enLigne(true)
+    monter()
+    expect(await screen.findByText(/^Non envoyée : « Envoyer la brochure » · /)).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Conflit entre appareils' })).toHaveTextContent(exempleContrat('taches', 'tache').titre)
+  })
+
+  it('une fois la file rejouée au retour, « Partira dès le retour du réseau » s\'en va et les écrans se relisent, même si tout est refusé', async () => {
+    const relu = vi.fn()
+    window.addEventListener('taqinor:taches:creees', relu)
+    try {
+      enLigne(false)
+      monter()
+      await act(async () => { await cocherTache({ id: 41, titre: 'Envoyer la brochure' }) })
+      expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Partira dès le retour du réseau')
+      api.terminerTache.mockRejectedValue(erreurHttp(404, { detail: 'Introuvable.' }))
+      enLigne(true)
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      await vi.waitFor(() => expect(relu).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Geste effectué' })).toBeNull())
+    } finally { window.removeEventListener('taqinor:taches:creees', relu) }
   })
 
   it('au plus trois lignes refusées, puis « et {k} autres » ; jamais celles d\'un autre compte', async () => {

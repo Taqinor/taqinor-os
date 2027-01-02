@@ -7,7 +7,8 @@ import {
 import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom, toastError } from '../../../lib/toast'
 import { estEnLigne } from '../lib/enLigne'
-import { proposerAnnuler } from '../lib/gestes'
+import { fermerToastSi, proposerAnnuler } from '../lib/gestes'
+import { corpsQuand, quandAffiche } from '../lib/textes'
 import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
@@ -261,8 +262,10 @@ export const enfilerPhrase = (phrase, f) => enfiler(TYPES.AJOUTER, {
     },
   },
 }, undefined, f)
-/** Cocher une tâche (`terminer/`). */
-export const enfilerCoche = (tacheId, f) => enfiler(TYPES.COCHER, { tacheId }, tacheId, f)
+/** La tâche d'une op : son numéro, et son titre quand on l'a (un refus dit alors DE QUELLE tâche il parle). */
+const cible = (tache) => (typeof tache === 'object' ? { tacheId: tache.id, titre: tache.titre } : { tacheId: tache })
+/** Cocher une tâche (`terminer/`) : la tâche, ou son seul numéro. */
+export const enfilerCoche = (tache, f) => enfiler(TYPES.COCHER, cible(tache), cible(tache).tacheId, f)
 /** TT-58 — le pont est muet sur une coche : un refus du serveur est redit ici (401, 404, 409 : comme le pont). */
 function direRefus(err) {
   if (![401, 404, 409].includes(err.response.status)) toastError(errorMessageFrom(err))
@@ -282,7 +285,7 @@ export async function cocherTache(tache, corps = {}) {
       if (err?.response) { direRefus(err); throw err }
     }
   }
-  const opId = await enfilerCoche(tache.id)
+  const opId = await enfilerCoche(tache)
   proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `Fait : ${tache.titre}` })
   return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
 }
@@ -295,17 +298,30 @@ function heureEnAttente(precedent, corps) {
 }
 
 /** Reporter : `corps` = `{ jour_prevu, moment, heure_debut, quelque_jour, lock_version }` (version du cache). */
-export async function enfilerReport(tacheId, corps, f = fileTaches()) {
+export async function enfilerReport(tache, corps, f = fileTaches()) {
+  const { tacheId, titre } = cible(tache)
   // ATCH4 — un report encore en attente (non marqué) de la même tâche est fondu : le dernier gagne, même version lue
   const avant = (await f.pending()).filter((op) => op.op_type === TYPES.REPORTER && op.target === tacheId
     && !op.serverError && op.payload.userId === compte?.userId)
   const repris = avant.length
     ? { ...corps, ...heureEnAttente(avant.at(-1).payload.corps, corps), lock_version: avant[0].payload.corps.lock_version }
     : corps
-  const id = await enfiler(TYPES.REPORTER, { tacheId, corps: repris }, tacheId, f)
+  const id = await enfiler(TYPES.REPORTER, { tacheId, titre, corps: repris }, tacheId, f)
   for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de report perdu
   notifier()
   return id
+}
+
+/**
+ * Reporter depuis la fiche : sans réseau, le report part dans la file comme depuis la liste (UN message le dit) et la
+ * réponse porte `data.enFile` et la tâche telle qu'elle sera ; en ligne, `planifier/` tout court (un refus est relancé).
+ */
+export async function planifierOuEnfiler(tache, quand, lockVersion, aujourdhui) {
+  const corps = { ...corpsQuand(quand), lock_version: lockVersion }
+  if (estEnLigne()) return planifierTache(tache.id, { ...quand, lock_version: lockVersion })
+  await enfilerReport(tache, corps)
+  proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: 'Reportée' })
+  return { data: { enFile: true, tache: { ...tache, ...quandAffiche(corps, tache, aujourdhui) } } }
 }
 
 /**
@@ -406,6 +422,23 @@ export async function viderAppareil(f = fileTaches()) {
 
 // ── Branchements ─────────────────────────────────────────────────────────────
 
+/** « Non envoyée : … » : DE QUELLE tâche il s'agit, puis le motif. */
+export function titreDeLOp(op) {
+  const { titre, corps } = op.payload ?? {}
+  return titre ?? corps?.lignes?.[0]?.titre ?? corps?.phrase?.textes?.[0] ?? ''
+}
+
+/** Une décision sur la file (rejeu, conflit tranché) : les écrans ouverts se relisent une fois. */
+export const relireLesEcrans = () => window.dispatchEvent(new CustomEvent(EVENEMENT_CREEES, { detail: { rejeu: true } }))
+
+/** Raccord F2 — des gestes faits hors ligne viennent d'arriver, ou d'être refusés : l'écran se relit (il montre alors ce
+ *  que le serveur a) et « Partira dès le retour du réseau » s'en va : c'est parti. */
+export function direRejeu(res) {
+  if (!res || (res.flushed ?? 0) + (res.failed ?? 0) === 0) return
+  fermerToastSi(MESSAGE_EN_FILE)
+  relireLesEcrans()
+}
+
 /**
  * Au retour du réseau (`online`) la file se rejoue ; à la déconnexion (`taqinor:auth-logout`) file ET cache sont
  * vidés. `surJetees(n)` est appelé quand des ops d'un autre compte ont été retirées. Rend le débranchement.
@@ -415,8 +448,7 @@ export function brancherRejeu({ surJetees, f = fileTaches() } = {}) {
   const surEnLigne = async () => {
     const res = await rejouerFile(f)
     if (res?.jetees.length) surJetees?.(res.jetees.length)
-    // Raccord F2 — des gestes faits hors ligne viennent d'arriver : les écrans ouverts se relisent une fois
-    if (res?.flushed > 0) window.dispatchEvent(new CustomEvent(EVENEMENT_CREEES, { detail: { rejeu: true } }))
+    direRejeu(res)
   }
   const surDeconnexion = () => viderAppareil(f)
   window.addEventListener('online', surEnLigne)

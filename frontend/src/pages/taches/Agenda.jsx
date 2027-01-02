@@ -4,11 +4,11 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, ListChecks, Ma
 
 import { annulerGeste, lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, trancherTache } from '../../api/tachesApi'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
-import { AvisFeries, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { AfficheAuRetour, AvisFeries, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import PlanifierSemaine, { chargeSuivie, resume as resumeJour } from '../../features/taches/agenda/PlanifierSemaine'
 import VueMois from '../../features/taches/agenda/VueMois'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
-import { proposerAnnuler } from '../../features/taches/lib/gestes'
+import { annoncer, proposerAnnuler } from '../../features/taches/lib/gestes'
 import { annulerEtRecaler } from '../../features/taches/lib/versions'
 import {
   ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme, texteRetard,
@@ -21,6 +21,7 @@ import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
 import { heureMaroc } from '../../lib/dateLocale'
+import { estEnLigne, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { frenchError } from '../../lib/frenchError'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 
@@ -373,8 +374,8 @@ function VueJourGrille({ jour, dates, parJour, aujourdhui, maintenant, gestes, p
       ) : null}
       <GrilleAgenda
         jours={[jour]} aujourdhui={aujourdhui} maintenant={maintenant} placement={placement} onDepot={onDepot}
-        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres onGlisserBloc={gestes.glisserBloc}
-        onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
+        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres onGlisserBloc={gestes.glisserBloc} onEtirerBloc={gestes.etirerBloc}
+        onAppuiLong={onDeplacer} onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
       />
     </>
   )
@@ -493,9 +494,15 @@ function SemaineListe({ jours, aujourdhui, capacite, onChoisir, onOuvrir }) {
  *  le reste se dit « +n » (touche : ouvre le jour). */
 const PUCES_PAR_JOUR = 2
 
-function PuceTache({ tache, echeance = false, libelle = null, onOuvrir }) {
+/** `onGlisser` : une tâche sans heure se glisse de « Toute la journée » vers un créneau, comme depuis « À placer ». */
+function PuceTache({ tache, echeance = false, libelle = null, onOuvrir, onGlisser = null }) {
+  const glisser = onGlisser && tache.statut !== 'fait' ? {
+    draggable: true,
+    onDragStart: (e) => { e.dataTransfer?.setData('text/plain', tache.titre); onGlisser(tache) },
+    onDragEnd: () => onGlisser(null),
+  } : null
   return (
-    <button type="button" className={tache.statut === 'fait' ? 'ag-tj-item ag-tj-tache faite' : 'ag-tj-item ag-tj-tache'}
+    <button type="button" {...glisser} className={tache.statut === 'fait' ? 'ag-tj-item ag-tj-tache faite' : 'ag-tj-item ag-tj-tache'}
       data-p={tache.projet?.couleur || undefined} onClick={() => { retenirApercu(tache); onOuvrir(tache) }}>
       <i className="point" aria-hidden="true" />
       <span>{libelle ?? (echeance ? `${tache.titre} · échéance` : tache.titre)}</span>
@@ -503,19 +510,19 @@ function PuceTache({ tache, echeance = false, libelle = null, onOuvrir }) {
   )
 }
 
-function CaseJourneeSemaine({ jour, nom, onOuvrir, onChoisir }) {
+function CaseJourneeSemaine({ jour, nom, onOuvrir, onChoisir, onGlisser }) {
   const dejaLa = new Set([...(jour.blocs ?? []), ...(jour.sans_heure ?? [])].map((t) => t.id))
   const puces = [
     ...(jour.toute_la_journee ?? []).map((e) => <PuceJournee key={`erp:${e.famille}:${e.id}`} element={e} />),
     ...externesDuMatin(jour).map((e) => <PuceJournee key={`ext:${e.cle}`} element={e} />),
     ...(jour.suites ?? []).map((t) => <PuceTache key={`suite:${t.id}`} tache={t} libelle={jusqua(t.titre, finMinutes(t))} onOuvrir={onOuvrir} />),
-    ...(jour.sans_heure ?? []).map((t) => <PuceTache key={`sh:${t.id}`} tache={t} onOuvrir={onOuvrir} />),
+    ...(jour.sans_heure ?? []).map((t) => <PuceTache key={`sh:${t.id}`} tache={t} onOuvrir={onOuvrir} onGlisser={onGlisser} />),
     ...(jour.echeances ?? []).filter((t) => !dejaLa.has(t.id))
       .map((t) => <PuceTache key={`ech:${t.id}`} tache={t} echeance onOuvrir={onOuvrir} />),
   ]
   const reste = puces.length - PUCES_PAR_JOUR
   return (
-    <div className={!jour.ouvre || jour.ferie ? 'repos-fond' : undefined}>
+    <div className={!jour.ouvre || jour.ferie ? 'repos-fond' : undefined} data-journee={jour.jour}>
       {puces.slice(0, PUCES_PAR_JOUR)}
       {reste > 0 ? (
         <button type="button" className="ag-tj-plus chiffres" aria-label={`+${reste} de plus, ouvrir ${nom}`}
@@ -529,12 +536,12 @@ function CaseJourneeSemaine({ jour, nom, onOuvrir, onChoisir }) {
 
 /** Passe visuelle n° 36 — la rangée « Toute la journée » de la Semaine au bureau : une cellule par jour, posée par
  *  GrilleAgenda sous la tête des jours (mêmes colonnes ; sam./dim. ne décalent plus rien). */
-function LigneJourneeSemaine({ jours, onOuvrir, onChoisir }) {
+function LigneJourneeSemaine({ jours, onOuvrir, onChoisir, onGlisser }) {
   return (
     <div className="ag-semtj" role="group" aria-label="Toute la journée">
       <div className="ag-tj-label">Toute la journée</div>
       {jours.map((j) => (
-        <CaseJourneeSemaine key={j.jour} jour={j} nom={nomCourt(j.jour)} onOuvrir={onOuvrir} onChoisir={onChoisir} />
+        <CaseJourneeSemaine key={j.jour} jour={j} nom={nomCourt(j.jour)} onOuvrir={onOuvrir} onChoisir={onChoisir} onGlisser={onGlisser} />
       ))}
     </div>
   )
@@ -568,8 +575,8 @@ function VueSemaine({
         <div className="ag-principal">
           {consigne}
           <GrilleAgenda
-            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres onGlisserBloc={gestes.glisserBloc}
-            ligneJournee={<LigneJourneeSemaine jours={jours} onOuvrir={gestes.ouvrir} onChoisir={onChoisir} />}
+            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres onGlisserBloc={gestes.glisserBloc} onEtirerBloc={gestes.etirerBloc}
+            ligneJournee={<LigneJourneeSemaine jours={jours} onOuvrir={gestes.ouvrir} onChoisir={onChoisir} onGlisser={onGlisser} />}
             placement={placement} onDepot={onDepot} onDeplacer={onDeplacer} onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
           />
         </div>
@@ -675,6 +682,7 @@ function useGestes(setDonnees) {
 // --- TCH105 — Placer à une heure (et TCH106 : sur un jour) ------------------------------------
 
 const MOTIF_A_TRANCHER = 'reportee_3_fois'
+const HORS_LIGNE = 'Possible une fois connecté'
 const PAS_DUREE = 15
 const DUREE_MIN = 15
 const DUREE_MAX = 960
@@ -690,11 +698,17 @@ function usePlacement(setDonnees, setErreur, aujourdhui) {
   // (`GrilleAgenda onDepot`), et le dépôt la pose comme le toucher.
   const glisse = useRef(null)
   const glisser = useCallback((item) => { glisse.current = item }, [])
+  // deux gestes de suite sur le même bloc (le déplacer, puis tirer son bas) : le second part avec la version RENDUE au premier,
+  // même si la souris a saisi le bloc avant que l'écran ne l'ait reçue — sinon il se ferait refuser par lui-même
+  const versions = useRef({})
+  const retenir = (t) => { if (t?.id && t.lock_version != null) versions.current[t.id] = t.lock_version }
+  const versionDe = (t) => (t.lock_version == null ? null : Math.max(t.lock_version, versions.current[t.id] ?? 0))
 
   /** Pose `item` sur `jour` (à `heureDebut`, ou sans heure) : optimiste, réconciliée, annulable.
    *  R2-106 — une tâche « À revoir » (reportée 3 fois) ne sort d'À revoir que par `trancher/` : la poser sur un jour EST
    *  la décision (`choix: 'jour'`), puis, si un créneau est choisi, l'heure par `planifier/`. */
   const poser = useCallback(async (item, jour, heureDebut = null) => {
+    if (!estEnLigne()) { glisse.current = null; setChoisie(null); annoncer(HORS_LIGNE); setErreur(HORS_LIGNE); return }
     let precedent = null
     const aTrancher = item.motif === MOTIF_A_TRANCHER
     const posable = aTrancher ? { ...item, motif: null } : item
@@ -703,7 +717,7 @@ function usePlacement(setDonnees, setErreur, aujourdhui) {
     setErreur('')
     setDonnees((d) => { precedent = d; return deplacerVers(d, posable, jour, heureDebut) })
     const corps = { jour_prevu: jour, heure_debut: heureDebut, moment: '', quelque_jour: false }
-    if (item.lock_version != null) corps.lock_version = item.lock_version
+    if (item.lock_version != null) corps.lock_version = versionDe(item)
     const gestes = []
     let reponse
     try {
@@ -730,6 +744,7 @@ function usePlacement(setDonnees, setErreur, aujourdhui) {
       }
       return
     }
+    retenir(reponse?.data?.tache)
     reconcilier(setDonnees, reponse?.data?.tache)
     const placee = { ...posable, ...(reponse?.data?.tache ?? {}), jour_prevu: jour, heure_debut: heureDebut }
     if (heureDebut) setPosee(placee)
@@ -740,6 +755,7 @@ function usePlacement(setDonnees, setErreur, aujourdhui) {
       let retour = null
       for (const geste of [...gestes].reverse()) retour = await annulerEtRecaler(geste, [item.id])
       setDonnees(precedent)
+      retenir(retour?.taches?.[item.id])
       if (retour?.taches?.[item.id]) reconcilier(setDonnees, retour.taches[item.id])
       setPosee(null)
       setPosees((p) => Object.fromEntries(Object.entries(p).filter(([, t]) => t.id !== item.id)))
@@ -751,25 +767,38 @@ function usePlacement(setDonnees, setErreur, aujourdhui) {
     })
   }, [setDonnees, setErreur, aujourdhui])
 
-  /** Durée de la tâche posée, par pas de 15 min (Maj+↓ / Maj+↑, ou 30 min · 1 h · 2 h). */
-  const changerDuree = useCallback(async (minutes) => {
-    if (!posee) return
-    const valeur = Math.min(DUREE_MAX, Math.max(DUREE_MIN, minutes))
-    const avant = posee.estimation_minutes
-    setPosee((p) => (p ? { ...p, estimation_minutes: valeur } : p))
-    setDonnees((d) => avecItem(d, posee.id, (it) => ({ ...it, estimation_minutes: valeur })))
-    try {
-      const corps = { estimation_minutes: valeur }
-      if (posee.lock_version != null) corps.lock_version = posee.lock_version
-      const reponse = await modifierTache(posee.id, corps)
-      reconcilier(setDonnees, reponse?.data?.tache)
-      const version = reponse?.data?.tache?.lock_version
-      if (version != null) setPosee((p) => (p ? { ...p, lock_version: version } : p))
-    } catch (err) {
-      setPosee((p) => (p ? { ...p, estimation_minutes: avant } : p))
-      setDonnees((d) => avecItem(d, posee.id, (it) => ({ ...it, estimation_minutes: avant })))
-      setErreur(frenchError(err, "La durée n'a pas pu être changée."))
+  /** Durée de la tâche posée, par pas de 15 min (Maj+↓ / Maj+↑, ou 30 min · 1 h · 2 h) ; ou de `bloc`, dont le bas a été tiré à
+   *  la souris : son « Annuler » remet la durée d'avant. */
+  const changerDuree = useCallback(async (minutes, bloc = null) => {
+    const tache = bloc ?? posee
+    if (!tache) return
+    setErreur('')
+    if (!estEnLigne()) { annoncer(HORS_LIGNE); setErreur(HORS_LIGNE); return }
+    const avant = tache.estimation_minutes ?? null
+    const ecrire = async (valeur, siEchec, version) => {
+      const montrer = (m) => {
+        setPosee((p) => (p?.id === tache.id ? { ...p, estimation_minutes: m } : p))
+        setDonnees((d) => avecItem(d, tache.id, (it) => ({ ...it, estimation_minutes: m })))
+      }
+      montrer(valeur)
+      try {
+        const corps = { estimation_minutes: valeur }
+        if (version != null) corps.lock_version = version
+        const ecrite = (await modifierTache(tache.id, corps))?.data?.tache
+        retenir(ecrite)
+        reconcilier(setDonnees, ecrite)
+        const suivante = ecrite?.lock_version ?? null
+        if (suivante != null) setPosee((p) => (p?.id === tache.id ? { ...p, lock_version: suivante } : p))
+        return { version: suivante }
+      } catch (err) {
+        montrer(siEchec)
+        setErreur(frenchError(err, "La durée n'a pas pu être changée."))
+        return null
+      }
     }
+    const valeur = Math.min(DUREE_MAX, Math.max(DUREE_MIN, minutes))
+    const faite = await ecrire(valeur, avant, versionDe(tache))
+    if (bloc && faite) proposerAnnuler({ message: `Durée : ${dureeTexte(valeur)}`, onAnnuler: () => ecrire(avant, valeur, faite.version) })
   }, [posee, setDonnees, setErreur])
 
   useEffect(() => {
@@ -845,6 +874,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const avecVeille = !planifier && (vue === 'jour' || vue === 'semaine')
   const [donnees, setDonnees] = useState(null)
   const [echec, setEchec] = useState(null)
+  const [periodeLue, setPeriodeLue] = useState('') // la période à l'écran a-t-elle été lue ? (hors ligne, un jour blanc ne ment pas)
   const [maj, setMaj] = useState('')
   const [relire, setRelire] = useState(0)
   const [erreurGeste, setErreurGeste] = useState('')
@@ -854,6 +884,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const placement = usePlacement(setDonnees, setErreurGeste, aujourdhui)
   const navigate = useNavigate()
   const mobile = useIsMobile()
+  const enLigne = useEnLigne()
+  useRetourReseau(() => setRelire((n) => n + 1))
   // Mes agendas (§2.20) : vivent dans Réglages → Mon iPhone, étape « calendrier » (`?etape=calendrier`) ; lus une fois
   const [agendas, setAgendas] = useState(null)
   useEffect(() => {
@@ -894,6 +926,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       if (rang !== derniere.current) return
       setDonnees(reponse.data)
       setEchec(null)
+      setPeriodeLue(`${periode.du}|${periode.au}`)
       setMaj(heureMaj())
     }).catch(() => {
       if (rang === derniere.current) setEchec(true)
@@ -916,7 +949,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const jours = dates.map((iso) => parJour[iso] ?? jourVide(iso))
   const gestesEcran = {
     ...gestes,
-    action: actions.surAction, glisserBloc: placement.poser, // TT-62
+    action: actions.surAction, glisserBloc: placement.poser, etirerBloc: (item, minutes) => placement.changerDuree(minutes, item), // TT-62
     cocher: (item) => {
       setErreurGeste('')
       gestes.basculer(item, item.statut !== 'fait').catch((err) => setErreurGeste(frenchError(err)))
@@ -924,20 +957,21 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   }
   // R2-105 — sur iPhone le volet « À placer » est SOUS la grille : une tâche choisie, la vue remonte sur la grille, près de
   // la ligne « maintenant » (sinon en haut de la grille) — jamais de défilement manuel pour trouver où la poser.
+  const tousAPlacer = [...(donnees?.a_placer ?? []), ...(donnees?.mes_projets ?? []).flatMap((g) => g.items)]
+  const dansLeVolet = tousAPlacer.find((it) => it.id === placement.choisie) ?? null
+  const vientDuVolet = dansLeVolet != null
   const lu = donnees != null
   useEffect(() => {
-    if (placement.choisie == null || vue !== 'jour' || planifier || !lu) return
+    if (placement.choisie == null || !vientDuVolet || vue !== 'jour' || planifier || !lu) return // un bloc déplacé est déjà sous le doigt
     if (window.matchMedia?.('(min-width: 1024px)').matches) return // au bureau le volet est à côté de la grille
     const grille = document.querySelector('.tch .grille-agenda')
     const cible = grille?.querySelector('.maintenant') ?? grille
     const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     cible?.scrollIntoView?.({ block: cible === grille ? 'start' : 'center', behavior: reduit ? 'auto' : 'smooth' })
-  }, [placement.choisie, vue, planifier, lu])
+  }, [placement.choisie, vientDuVolet, vue, planifier, lu])
   const choisirJour = (iso) => changer({ vue: 'jour', jour: iso })
   const planifierSemaine = () => changer({ placer: '1' })
-  const tousAPlacer = [...(donnees?.a_placer ?? []), ...(donnees?.mes_projets ?? []).flatMap((g) => g.items)]
   // R2-105 — la tâche choisie peut aussi être un bloc déjà posé (« Déplacer ») : on la cherche dans les jours aussi
-  const dansLeVolet = tousAPlacer.find((it) => it.id === placement.choisie) ?? null
   const choisie = dansLeVolet ?? (placement.choisie == null ? null
     : jours.flatMap((j) => [...(j.blocs ?? []), ...(j.sans_heure ?? [])]).find((it) => it.id === placement.choisie) ?? null)
   const consigneDeplacement = choisie && !dansLeVolet && (vue === 'jour' || vue === 'semaine') ? (
@@ -976,7 +1010,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   // au premier échec, sans heure de mise à jour, il dit « Pas à jour » seul — jamais une phrase de plus.
   const etats = (
     <>
-      {echec ? <BandeauPasAJour derniere={maj} onReessayer={() => setRelire((n) => n + 1)} /> : null}
+      {echec && enLigne ? <BandeauPasAJour derniere={maj} onReessayer={() => setRelire((n) => n + 1)} /> : null}
+      {echec && !enLigne && periodeLue !== `${periode.du}|${periode.au}` ? <AfficheAuRetour /> : null}
       {erreurGeste ? <p className="ag-erreur" role="alert">{erreurGeste}</p> : null}
       <ChargementTardif actif={!donnees && !echec} />
     </>
@@ -1026,8 +1061,9 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       feuille={actions.feuille} selecteurProjet={actions.selecteurProjet} conflit={actions.conflit}
       contexteSaisie={vue === 'jour' ? { jour_prevu: jour } : null}>
       {/* R2-110 — les vues et la navigation sont UNE barre : une seule ligne au bureau, la grille remonte */}
-      {/* F15 — pas en vue Jour : la grille y commence haut (R2-110) ; les autres vues et Réglages le disent */}
-      {vue === 'jour' ? null : <AvisFeries feries={donnees?.feries_manquants} />}
+      {/* F15 — jamais en vue Jour ; Semaine et Mois le disent SOUS leurs jours (maquette agenda-semaine : les jours d'abord,
+          deux bandeaux prenaient 130 px au téléphone) ; « À venir » est une longue liste : en tête */}
+      {vue === 'a-venir' ? <AvisFeries feries={donnees?.feries_manquants} /> : null}
       <div className="ag-barre-haute">
         <div className="ag-vues">
           <SegmenteVues vue={vue} onVue={(cle) => changer({ vue: cle })} />
@@ -1052,13 +1088,11 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
         ) : null}
       </div>
       {etats}
-      {agendas && agendas.length === 0 && (vue === 'jour' || vue === 'semaine')
-        ? <InvitationAgendas onOuvrir={ouvrirMesAgendas} /> : null}
       {/* rien de lu : ni grille vide ni « Rien ce jour-là » (ce serait un constat inventé) */}
       {donnees && vue === 'jour' ? (
         <VueJour jour={parJour[jour] ?? jourVide(jour)} dates={joursEntre(lundiDe(jour), decaler(lundiDe(jour), 6))}
           parJour={parJour} aujourdhui={aujourdhui} maintenant={horloge} gestes={gestesEcran}
-          placement={placementGrille} onDepot={deposer} onDeplacer={deplacer} choisi={placement.posee?.id ?? null} volet={volet}
+          placement={placementGrille} onDepot={deposer} onDeplacer={deplacer} choisi={placement.posee?.id ?? placement.choisie} volet={volet}
           consigne={consigneDeplacement ?? bandeauPose('ag-consigne-pose')} onChoisir={(iso) => changer({ jour: iso })} />
       ) : null}
       {donnees && vue === 'jour' && placement.posee ? (
@@ -1089,6 +1123,9 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
         </>
       ) : null}
       {donnees && vue === 'a-venir' ? <VueAVenir jours={jours} aujourdhui={aujourdhui} gestes={gestesEcran} /> : null}
+      {vue === 'semaine' || vue === 'mois' ? <AvisFeries feries={donnees?.feries_manquants} /> : null}
+      {agendas && agendas.length === 0 && (vue === 'jour' || vue === 'semaine')
+        ? <InvitationAgendas onOuvrir={ouvrirMesAgendas} /> : null}
     </CoquilleTaches>
   )
 }

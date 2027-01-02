@@ -75,7 +75,8 @@ export function jourCourt(iso, aujourdhui = aujourdhuiIso()) {
   if (ecart === 0) return "aujourd'hui"
   if (ecart === 1) return 'demain'
   // à plus de six mois, l'année se dit aussi : « 28/12 » écrit début janvier part presque un an plus loin
-  if (c.annee !== ref.annee || ecart > 183) return `${deux(c.jour)}/${deux(c.mois)}/${c.annee}`
+  // (à treize jours au plus du changement d'année, elle encombre : « jeu. 31 déc. », pas « 31/12/2026 »)
+  if ((c.annee !== ref.annee && Math.abs(ecart) > 13) || ecart > 183) return `${deux(c.jour)}/${deux(c.mois)}/${c.annee}`
   if (ecart > 0 && ecart <= 13) return `${ABR_JOURS[c.joursem]} ${c.jour}`
   return `${ABR_JOURS[c.joursem]} ${c.jour} ${ABR_MOIS[c.mois - 1]}`
 }
@@ -85,7 +86,7 @@ export function jourNomme(iso, aujourdhui = aujourdhuiIso()) {
   const c = composants(iso)
   if (!c) return ''
   const ecart = ecartJours(iso, aujourdhui)
-  if (ecart !== null && ecart >= 0 && ecart <= 13 && c.annee === composants(aujourdhui).annee) {
+  if (ecart !== null && ecart >= 0 && ecart <= 13) {
     return `${ABR_JOURS[c.joursem]} ${c.jour}`
   }
   return jourCourt(iso, aujourdhui)

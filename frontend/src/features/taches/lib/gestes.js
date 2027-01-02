@@ -44,6 +44,11 @@ export function fermerToast() {
   if (etat.toast) poser({ toast: null })
 }
 
+/** Ferme le toast s'il dit encore `message` (« Partira dès le retour du réseau », une fois parti). */
+export function fermerToastSi(message) {
+  if (etat.toast?.message === message) fermerToast()
+}
+
 /** Pause du compte à rebours (`raison` : « survol » ou « focus ») — tant qu'une raison tient, il ne s'écoule pas. */
 export function pauserToast(raison) {
   if (!etat.toast || etat.sansDelai) return
