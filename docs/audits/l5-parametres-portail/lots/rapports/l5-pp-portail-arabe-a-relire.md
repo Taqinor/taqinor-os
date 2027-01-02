@@ -309,3 +309,4 @@ Elle existait sur `main` avant la règle D-PP-28 : son bouton « AR » est affic
 | Compte créé — vous pouvez maintenant vous connecter. | <span dir="rtl">تم إنشاء الحساب. يمكنك الآن تسجيل الدخول.</span> | |
 | L’invitation n’a pas pu être acceptée. | <span dir="rtl">تعذر قبول الدعوة.</span> | |
 | Se connecter | <span dir="rtl">تسجيل الدخول</span> | |
+| Votre identifiant : | <span dir="rtl">اسم المستخدم الخاص بك:</span> | |

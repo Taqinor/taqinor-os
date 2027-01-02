@@ -34,6 +34,7 @@ export default function PortailInvitationAccepter() {
   const [langue, setLangue] = useState('fr')
   const [mdp, setMdp] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [identifiant, setIdentifiant] = useState('')
   const [busy, setBusy] = useState(false)
   const [refus, setRefus] = useState([])
   const [erreur, setErreur] = useState(null)
@@ -76,7 +77,8 @@ export default function PortailInvitationAccepter() {
     }
     setBusy(true)
     try {
-      await portailApi.invitation.accepter({ token, mot_de_passe: mdp })
+      const { data } = await portailApi.invitation.accepter({ token, mot_de_passe: mdp })
+      setIdentifiant(data?.identifiant || '')
       setEtat('creee')
     } catch (err) {
       const data = err?.response?.data
@@ -137,7 +139,11 @@ export default function PortailInvitationAccepter() {
         </section>
       ) : etat === 'creee' ? (
         <section className="ch-suivi__carte flex flex-col gap-3">
-          <p className="text-sm" role="status">{t('cree')}</p>
+          <div role="status">
+            <p className="text-sm">{t('cree')}</p>
+            {/* SEC-9 — pas toujours l'e-mail : sans lui, la connexion échoue sans dire pourquoi. */}
+            {identifiant ? <p className="text-sm">{t('identifiant')}{' '}<bdi className="break-all font-semibold">{identifiant}</bdi></p> : null}
+          </div>
           {connexion}
         </section>
       ) : (

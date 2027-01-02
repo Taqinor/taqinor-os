@@ -32,7 +32,8 @@ def demander_nouveau_lien(token):
     L'appelant répond la même chose dans tous les cas."""
     interv = (Intervention.objects.select_related('installation')
               .filter(lien_client_token=token).first())
-    if interv is None or not _lien_mort(interv):
+    from .public_views import chantier_ferme_au_public
+    if interv is None or not _lien_mort(interv) or chantier_ferme_au_public(interv.installation):
         return None
     with transaction.atomic():
         # Verrou du chantier : deux appuis simultanés ne font qu'une tâche.
