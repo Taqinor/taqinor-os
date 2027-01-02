@@ -90,7 +90,7 @@ export function reponseComplete(entree, segment = '') {
 export const CONTEXTES_MASQUANTS = {
   visite_prevue: (etape) => Boolean(etape?.visite_prevue_le),
   // 17/11/2026 — la touche est un APPEL : une réponse « message seulement »
-  // (« Numéro invalide / pas sur WhatsApp » de l'étape générique, que ses
+  // (« Numéro invalide », « Pas sur WhatsApp » de l'étape générique, que ses
   // `reponses_appel` proposent déjà sur un appel) se retire.
   touche_appel: (etape) => familleCanal(etape?.canal) === 'appel',
   // 17/11/2026 — le lead n'a JAMAIS reçu de devis (`lead_devis_envoye`, servi

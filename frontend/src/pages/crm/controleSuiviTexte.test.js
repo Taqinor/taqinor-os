@@ -434,9 +434,9 @@ describe('libelleReponse — une clé PARTAGÉE par plusieurs réponses dit le l
     expect(libelleReponse('suivi_message', 'non_joint')).toBe('Pas de réponse')
     type.reponses_appel = ['repondeur', 'occupe'] // identifiants de modèle, sans objet
     try {
-      // Quatre réponses partagent maintenant `non_joint` (Pas de réponse, Numéro
-      // invalide / pas sur WhatsApp, Répondeur, Occupé) : le générique l'emporte.
-      expect(porteuses('suivi_message', 'non_joint')).toHaveLength(4)
+      // Cinq réponses partagent maintenant `non_joint` (Pas de réponse, Numéro
+      // invalide, Pas sur WhatsApp, Répondeur, Occupé) : le générique l'emporte.
+      expect(porteuses('suivi_message', 'non_joint')).toHaveLength(5)
       expect(libelleReponse('suivi_message', 'non_joint')).toBe('Pas de réponse')
     } finally {
       delete type.reponses_appel
