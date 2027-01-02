@@ -15,6 +15,7 @@ import { FileUpload } from '../ui/FileUpload'
 import useEstTelephone from '../hooks/useEstTelephone'
 import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
+import NomsProposes from './NomsProposes'
 import SuiviEnvois from './SuiviEnvois'
 import NomDeFichier from '../ui/NomDeFichier'
 import { formatFileSize } from '../ui/file-utils'
@@ -40,7 +41,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
   useEffect(() => { load() }, [load])
 
   const apres = useCallback(() => { load(); onChange?.() }, [load, onChange])
-  const { envois, deposer } = useAjoutPieces(model, id, apres)
+  const { envois, noms, deposer } = useAjoutPieces(model, id, apres)
   const supprimer = useSuppressionPiece(apres)
 
   return (
@@ -52,6 +53,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
 
       {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
       <SuiviEnvois envois={envois} />
+      <NomsProposes noms={noms} />
 
       <div className="flex flex-col gap-1.5">
         {erreurLecture && (

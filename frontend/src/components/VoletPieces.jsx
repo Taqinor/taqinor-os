@@ -18,6 +18,7 @@ import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
 import { annonceAnnulable } from './annonceAnnulable'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
 import { estPhoto, provenance } from './provenancePiece'
+import NomsProposes from './NomsProposes'
 import SuiviEnvois from './SuiviEnvois'
 import Vignette from './Vignette'
 import VisionneusePhoto from './VisionneusePhoto'
@@ -111,7 +112,7 @@ export default function VoletPieces({ model, id, onChange }) {
   const peutLier = useDroitGed('ged_gerer')
   const peutPartager = usePeutEnvoyerUnLien()
   const apres = useCallback(() => { lire(); onChange?.() }, [lire, onChange])
-  const { envois, deposer } = useAjoutPieces(model, id, apres)
+  const { envois, noms, deposer } = useAjoutPieces(model, id, apres)
   const [relier] = useLier(apres)
   const supprimer = useSuppressionPiece(apres)
   const visibles = useMemo(() => pieces.filter(FILTRES.find(([cle]) => cle === filtre)[2]), [pieces, filtre])
@@ -121,6 +122,7 @@ export default function VoletPieces({ model, id, onChange }) {
     <section aria-label="Pièces" className="flex flex-col gap-3">
       {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
       <SuiviEnvois envois={envois} onRelier={peutLier ? (doc) => relier(doc, model, { id, label: 'cette fiche' }) : null} />
+      <NomsProposes noms={noms} />
       {peutLier && (
         <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setLier(true)}>
           <Link2 className="size-4" aria-hidden="true" /> Lier un document existant

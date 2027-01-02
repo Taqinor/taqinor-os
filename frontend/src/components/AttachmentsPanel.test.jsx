@@ -7,6 +7,7 @@ vi.mock('../api/recordsApi', () => ({
     uploadAttachment: vi.fn(),
     deleteAttachment: vi.fn(() => Promise.resolve({})),
     restaurerAttachment: vi.fn(() => Promise.resolve({})),
+    renommerAttachment: vi.fn(() => Promise.resolve({})),
   },
 }))
 vi.mock('../ui/Toaster', () => ({
@@ -271,6 +272,31 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     await waitFor(() => expect(container.querySelector('input[type="file"]')).toBeEnabled())
     choisir(container, 'rib.pdf')
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+  })
+
+  it('DT-56 — une photo sans nom parlant en reçoit un, modifiable ; l’ancien se garde', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    api.post.mockResolvedValueOnce({ data: { id: 8, filename: 'IMG_1234.jpg', fiche_nom: 'Benzorgati' } })
+      .mockResolvedValueOnce({ data: { id: 9, filename: 'CIN Benzorgati.pdf', fiche_nom: 'Benzorgati' } })
+      .mockResolvedValueOnce({ data: { id: 10, filename: 'Scan 001.pdf', fiche_nom: 'Benzorgati' } })
+    const { container } = render(<VoletPieces model="crm.client" id={4} />)
+    choisir(container, 'IMG_1234.pdf')
+    const nom = await screen.findByLabelText('Nouveau nom de IMG_1234.jpg')
+    expect(nom.value).toMatch(/^Photo - Benzorgati - \d{4}-\d\d-\d\d \(IMG_1234\)\.jpg$/)
+    expect(recordsApi.renommerAttachment).not.toHaveBeenCalled()
+    fireEvent.change(nom, { target: { value: 'Toit sud.jpg' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Renommer' }))
+    await waitFor(() => expect(recordsApi.renommerAttachment).toHaveBeenCalledWith(8, 'Toit sud.jpg'))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Noms proposés' })).toBeNull())
+    // Un nom qui dit déjà quelque chose ne provoque aucune question.
+    choisir(container, 'CIN Benzorgati.pdf')
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(container.querySelector('input[type="file"]')).toBeEnabled())
+    expect(screen.queryByRole('form', { name: 'Noms proposés' })).toBeNull()
+    choisir(container, 'Scan 001.pdf')
+    fireEvent.click(await screen.findByRole('button', { name: 'Garder le nom d’origine' }))
+    expect(screen.queryByRole('form', { name: 'Noms proposés' })).toBeNull()
+    expect(recordsApi.renommerAttachment).toHaveBeenCalledTimes(1)
   })
 
   it('DT-37 — « Retirer de la fiche » coupe le lien et ne supprime rien', async () => {

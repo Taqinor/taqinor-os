@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import useEnvois from '../../hooks/useEnvois'
+import { nomPropose } from '../../lib/nomParlant'
 import { documentDejaLa } from './dejaLa'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import {
@@ -30,7 +31,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
   const choisir = (fichiers, refuses) => {
     setChoix(fichiers)
     setRefus(refuses)
-    setNom(fichiers.length === 1 ? fichiers[0].name : '')
+    setNom(fichiers.length === 1 ? (nomPropose(fichiers[0].name, folder?.nom) ?? fichiers[0].name) : '')
   }
   const submit = (e) => {
     e.preventDefault()
@@ -58,6 +59,12 @@ function Formulaire({ folder, onUploaded, fermer, onRelier }) {
         <Input aria-label="Nom du document"
           placeholder="Nom du document (par défaut : nom du fichier)"
           value={nom} onChange={(e) => setNom(e.target.value)} />
+      )}
+      {/* DT-56 — un nom parlant est proposé ; l'ancien se reprend d'un geste. */}
+      {choix.length === 1 && nom !== choix[0].name && (
+        <Button type="button" size="sm" variant="ghost" className="justify-self-start" onClick={() => setNom(choix[0].name)}>
+          Garder le nom d’origine
+        </Button>
       )}
       <Textarea aria-label="Description" rows={2}
         placeholder="Description (optionnel)"

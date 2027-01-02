@@ -1,9 +1,10 @@
 // Ajouter et supprimer une pièce jointe d'une fiche (`model` + `id`), partagé
 // par AttachmentsPanel (pièces de la fiche) et VoletPieces (toutes les pièces).
 import { annonceAnnulable } from '../components/annonceAnnulable'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import api from '../api/axios'
 import recordsApi from '../api/recordsApi'
+import { nomPropose } from '../lib/nomParlant'
 import { compressImage } from '../ui/file-utils'
 import { toast, useConfirmDialog } from '../ui/confirm'
 import { documentDejaLa } from '../features/ged/dejaLa'
@@ -16,9 +17,31 @@ const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
 // `records/corbeille_pieces.py::REVERSIBLES`) ; ailleurs, c'est définitif.
 const AVEC_CORBEILLE = ['crm.lead', 'crm.client', 'installations.installation']
 
-/** `apres()` est appelé quand la liste a changé. Rend la liste d'envoi et les
-    props de la zone de dépôt. */
+/** DT-56 — les noms proposés pour les pièces qui viennent d'arriver. */
+function useNomsProposes(apres) {
+  const [liste, setListe] = useState([])
+  const noter = useCallback(({ id, filename, fiche_nom: sujet }) => {
+    const nom = filename ? nomPropose(filename, sujet) : null
+    if (nom) setListe((l) => [...l, { id, ancien: filename, nom }])
+  }, [])
+  const poser = async () => {
+    for (const { id, nom } of liste) {
+      // Un refus est annoncé par l'intercepteur axios ; la ligne reste à corriger.
+      try { await recordsApi.renommerAttachment(id, nom) } catch { break }
+      setListe((l) => l.filter((f) => f.id !== id))
+    }
+    apres()
+  }
+  return [noter, {
+    liste, poser, garder: () => setListe([]),
+    corriger: (id, nom) => setListe((l) => l.map((f) => (f.id === id ? { ...f, nom } : f))),
+  }]
+}
+
+/** `apres()` est appelé quand la liste a changé. Rend la liste d'envoi, les
+    noms proposés et les props de la zone de dépôt. */
 export function useAjoutPieces(model, id, apres) {
+  const [noter, noms] = useNomsProposes(apres)
   const envoyerUn = useCallback(async (file, avancement) => {
     // VX246(a) — les images sont compressées ; un PDF passe intact.
     const toSend = await compressImage(file)
@@ -26,17 +49,19 @@ export function useAjoutPieces(model, id, apres) {
     fd.append('model', model)
     fd.append('id', id)
     fd.append('file', toSend)
-    await api.post('/records/attachments/', fd, {
+    const { data } = await api.post('/records/attachments/', fd, {
       // La raison de l'échec est sur la ligne du fichier, pas dans une bulle.
       suppressErrorToast: true,
       onUploadProgress: (e) => {
         if (e.total) avancement(Math.round((e.loaded / e.total) * 100))
       },
     })
-  }, [model, id])
+    noter(data ?? {})
+  }, [model, id, noter])
   const envois = useEnvois(envoyerUn, apres, documentDejaLa)
   return {
     envois,
+    noms,
     deposer: {
       accept: ACCEPT,
       maxSize: MAX_SIZE,

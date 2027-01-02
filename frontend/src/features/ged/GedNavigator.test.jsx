@@ -230,13 +230,20 @@ describe('GedNavigator — écriture (U14)', () => {
     const dialog = await screen.findByRole('dialog')
     const input = dialog.querySelector('input[type="file"]')
     const file = new File(['%PDF-1.4'], 'cni.pdf', { type: 'application/pdf' })
+    // DT-56 — un nom de scanner reçoit une proposition ; l'ancien se reprend.
+    await userEvent.upload(input, new File(['%PDF-1.4'], 'Scan_0042.pdf', { type: 'application/pdf' }))
+    const nom = within(dialog).getByLabelText('Nom du document')
+    expect(nom.value).toMatch(/^Document - Docs - [\d-]{10} \(Scan_0042\)\.pdf$/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Garder le nom d’origine' }))
+    expect(nom).toHaveValue('Scan_0042.pdf')
     await userEvent.upload(input, file)
+    expect(nom).toHaveValue('cni.pdf')
 
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Téléverser' }))
 
     await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalled())
-    expect(gedApi.uploadDocument.mock.calls[0][0]).toMatchObject({ folder: 5 })
+    expect(gedApi.uploadDocument.mock.calls[0][0]).toMatchObject({ folder: 5, nom: 'cni.pdf' })
     expect(gedApi.uploadDocument.mock.calls[0][0].file).toBeInstanceOf(File)
   })
 
