@@ -29,6 +29,7 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{f.reference}</p>
+          {f.lieu && <p>{t(`Chantier ${f.lieu}`)}</p>}
           <p className="text-xs text-muted-foreground">
             {t(`Du ${formatDate(f.date_emission)}${f.payable && f.date_echeance
               ? `, à régler avant le ${formatDate(f.date_echeance)}` : ''}`)}

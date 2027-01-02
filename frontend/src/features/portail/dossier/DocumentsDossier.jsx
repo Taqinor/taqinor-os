@@ -21,7 +21,10 @@ export default function DocumentsDossier({ token, documents, garanties }) {
                 <a className="ch-suivi__document !min-h-12 py-1" target="_blank" rel="noopener noreferrer"
                   href={portailApi.dossier.documentUrl(token, d.type, d.id)}>
                   <span className="ch-suivi__doc-picto"><FileText size={17} aria-hidden="true" /></span>
-                  <span className="ch-suivi__doc-nom break-words">{t(d.nom)}</span>
+                  <span className="ch-suivi__doc-nom break-words">
+                    {t(d.nom)}
+                    {d.lieu && <span className="block font-normal">{t(`Chantier ${d.lieu}`)}</span>}
+                  </span>
                   {d.date && <span className="ch-suivi__lead shrink-0">{formatDate(d.date)}</span>}
                 </a>
               </li>

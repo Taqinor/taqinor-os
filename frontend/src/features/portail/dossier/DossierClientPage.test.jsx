@@ -92,6 +92,15 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(api.post.mock.calls.at(-1)[1]).toEqual({ type: 'refuser', motif: 'prix', texte: '' })
   })
 
+  it('CAS-1 : client à deux chantiers, la facture et le devis signé disent pour lequel', async () => {
+    const d = exempleContrat('portail', 'dossier_client')
+    api.get.mockResolvedValueOnce({ data: { ...d,
+      factures: [{ ...d.factures[0], lieu: 'Tanger' }], documents: [{ ...d.documents[0], lieu: 'Rabat' }] } })
+    ouvrir()
+    expect((await screen.findByText('FAC-2026-12-0041')).closest('li')).toHaveTextContent('Chantier Tanger')
+    expect(screen.getByRole('link', { name: /Devis signé DEV-2026-10-0009/ })).toHaveTextContent('Chantier Rabat')
+  })
+
   it('un devis sans lien ouvert dit comment le lire', async () => {
     const dossier = exempleContrat('portail', 'dossier_client')
     api.get.mockResolvedValueOnce({ data: { ...dossier, devis: dossier.devis.map((d) => ({ ...d, url: null })) } })

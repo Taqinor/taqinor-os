@@ -86,7 +86,22 @@ def liens_de_dossier(company, clients):
     return lignes
 
 
-def factures(lien):
+def lieux_des_ventes(lien):
+    """CAS-1 — ``({devis: lieu}, {facture: lieu})``, vides si le client n'a qu'un chantier :
+    à deux installations, une facture dit pour laquelle elle est."""
+    from apps.facturation.selectors import factures_non_annulees_des_devis
+    from apps.installations.lieu_du_chantier import lieux_du_client
+    from apps.installations.selectors import devis_ids_des_chantiers
+    lieux = lieux_du_client(lien.company_id, lien.client_id)
+    if not lieux:
+        return {}, {}
+    par_devis = {devis: lieux[chantier] for chantier, devis
+                 in devis_ids_des_chantiers(lien.company, lieux).items()}
+    return par_devis, {f.pk: par_devis[f.devis_id] for f in factures_non_annulees_des_devis(
+        lien.company, list(par_devis)).filter(client_id=lien.client_id)}
+
+
+def factures(lien, lieux):
     """Les factures du client : total, règlements reçus, reste, virement annoncé."""
     from apps.ventes.selectors import facture_du_client_portail, factures_du_client_portail
     from apps.ventes.selectors_portail import (
@@ -102,6 +117,7 @@ def factures(lien):
         **{cle: f[cle] for cle in ('id', 'reference', 'statut', 'statut_display',
                                    'date_emission', 'date_echeance', 'montant_ttc',
                                    'montant_du', 'montant_exigible', 'payable')},
+        'lieu': lieux.get(f['id']),
         'reglements': recus.get(f['id'], []),
         'virement': virement_facture_portail(facture_du_client_portail(
             lien.company, lien.client_id, f['id'])) if f['payable'] else None,
@@ -122,21 +138,22 @@ def a_faire(lignes_devis, lignes_factures):
     ]
 
 
-def documents(lien):
+def documents(lien, lieux):
     """PT-30 — devis signés, reçus et documents partagés (attestations, notices…),
     chacun sous un nom clair ; ``type`` et ``id`` donnent son adresse."""
     from apps.ged.selectors import documents_partages_client_portail, latest_version
     from apps.ventes.selectors_portail import devis_signes_du_client, recus_du_client
-    lignes = [{'type': 'devis-signe', 'id': d['id'], 'nom': f"Devis signé {d['reference']}", 'date': d['date']}
+    lignes = [{'type': 'devis-signe', 'id': d['id'], 'nom': f"Devis signé {d['reference']}", 'date': d['date'],
+               'lieu': lieux.get(d['id'])}
               for d in devis_signes_du_client(lien.company, lien.client_id)]
-    lignes += [{'type': 'recu', 'id': r['id'], 'date': r['date'],
+    lignes += [{'type': 'recu', 'id': r['id'], 'date': r['date'], 'lieu': None,
                 'nom': 'Reçu de paiement' + (f", facture {r['facture']}" if r['facture'] else ', avance')}
                for r in recus_du_client(lien.company, lien.client_id)]
     for doc in documents_partages_client_portail(lien.company, lien.client_id):
         version = latest_version(doc)
         if version is not None:
             lignes.append({'type': 'partage', 'id': doc.pk, 'nom': doc.nom,
-                           'date': version.created_at.date()})
+                           'date': version.created_at.date(), 'lieu': None})
     return lignes
 
 
@@ -159,7 +176,8 @@ def dossier(lien):
     from apps.installations.nom_client import nom_affiche_client
     from apps.parametres.selectors import coordonnees_client
     from apps.ventes.selectors_portail import devis_du_dossier_client
-    lignes_factures = factures(lien)
+    lieux_devis, lieux_factures = lieux_des_ventes(lien)
+    lignes_factures = factures(lien, lieux_factures)
     lignes_devis = devis_du_dossier_client(lien.company, lien.client_id)
     return {
         'societe': coordonnees_client(lien.company),
@@ -169,6 +187,6 @@ def dossier(lien):
         # PT-33 — les devis encore ouverts ; le signé est dans ``documents``.
         'devis': [d for d in lignes_devis if d['statut'] in ('envoye', 'expire')],
         'factures': lignes_factures,
-        'documents': documents(lien),
+        'documents': documents(lien, lieux_devis),
         'garanties': garanties(lien),
     }
