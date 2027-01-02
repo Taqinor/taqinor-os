@@ -11,7 +11,7 @@
    Durées : « 45 min », « 1 h », « 3 h 10 ». Accord : 0 et 1 au singulier, ≥ 2 au pluriel.
    ========================================================================== */
 
-import { heureMaroc } from '../../../lib/dateLocale'
+import { heureMaroc } from '../../../lib/dateLocale.js'
 import { useEffect, useState } from 'react'
 
 export const ABR_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
