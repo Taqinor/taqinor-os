@@ -6,6 +6,8 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from core.passe_outre import est_directeur
+
 from .corps_requetes import ID_COMPTE
 from .journal_comptes import tracer
 from .lien_mot_de_passe import base_des_liens, envoyer_par_un_gerant
@@ -37,8 +39,12 @@ class GesteCompteViewSet(UserViewSet):
 class GestesUrgentsViewSet(GesteCompteViewSet):
     @extend_schema(request=None, parameters=ID_COMPTE, responses=UserSerializer)
     def debloquer(self, request, pk=None):
+        """Décidé le 02/01/2027 — le compte d'un Directeur, même protégé ou
+        dernier : un Administrateur le débloque, et rien d'autre."""
         cible = self.get_object()
-        refus = self._refus_rang(cible)
+        refus = None
+        if not (request.user.is_admin_role and est_directeur(cible)):
+            refus = self._refus_rang(cible)
         if refus is not None:
             return refus
         debloquer(cible)
