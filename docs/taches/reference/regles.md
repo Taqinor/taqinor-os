@@ -757,7 +757,7 @@ saisie gardé) juste après `retour`, et l'astuce de geste avant la révélation
 | `retour` | carte `retour` du jour non répondue (§4.8) | PROPOSITION |
 | `bilan_hier` | avant 12:00, hier a des restes et le `cloture_le` d'hier est nul | `{"jour"}` |
 | `faire_bilan` | à partir de `heure_soir`, `cloture_le` nul, plan validé ou ≥ 1 faite — R4-02 : il passe AVANT `garder` et `alleger` (le soir d'un jour en retard est celui où il sert le plus) | `{}` |
-| `garder` | rien n'est encore gardé (`planifie_le` nul) et `pour_objectif` non vide | `{"n","objectif"}` |
+| `garder` | rien n'est encore gardé (`planifie_le` nul), le bilan n'est pas fait (`cloture_le` nul) et `pour_objectif` non vide | `{"n","objectif"}` |
 | `alleger` | R4-04 — entre `relance_jour` et `heure_soir` (jamais le soir : le bilan prend la place) ; objectif DIT (`nb` non nul et `source` ≠ `defaut` : jamais le premier jour ni sur l'objectif par défaut, on ne lit pas « 0 sur 5 ») ; ni `allege_le` ni `cloture_le` (jamais après « Bilan enregistré ») ; au moins une tâche qu'Alléger peut renvoyer (gardée ouverte prévue aujourd'hui sans échéance ≤ aujourd'hui, §4.5) ; et la journée est en retard (`faites` < objectif / 2, le seuil de la dérive, §7) OU trop pleine (`progression.charge.deborde_minutes` > 0, §4.9) | `{"faites","prevues"}` |
 | `rythme` | une PROPOSITION ouverte (`proposition_palier`, `derive_tenir`, `garde_taille`, ou un `constat` qui pose une QUESTION — jamais C5) et aucun conseil répondu aujourd'hui | PROPOSITION |
 | `pause` | une carte `pause` non répondue (type de sollicitation mis en pause) et aucun conseil répondu aujourd'hui | PROPOSITION |
