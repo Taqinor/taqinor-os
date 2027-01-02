@@ -4,6 +4,7 @@ rôle."""
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_field, inline_serializer)
+from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes)
@@ -179,8 +180,9 @@ def defauts_par_role(request):
         return Response({'detail': 'Ce rôle n’existe pas.'},
                         status=status.HTTP_404_NOT_FOUND)
     if reglages:
-        defauts_role.journaliser(request.user, role, defauts_role.regler(
-            company, role, reglages))
+        with transaction.atomic():
+            defauts_role.journaliser(request.user, role, defauts_role.regler(
+                company, role, reglages))
     return Response({
         'roles': [{'id': r.pk, 'nom': r.nom} for r in roles],
         'types': defauts_role.lignes(company, role) if role else []})

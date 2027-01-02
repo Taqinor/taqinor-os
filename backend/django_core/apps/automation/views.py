@@ -793,7 +793,7 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
             serializer.save(company=user.company, delegant=delegant)
         delegation = serializer.instance
         services.journaliser_delegation(
-            user, delegation.pk, 'créé',
+            user, delegation, 'créé',
             new=services.resume_delegation(delegation))
 
     def _exiger_le_delegant(self, delegation):
@@ -807,21 +807,26 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     @transaction.atomic
     def perform_update(self, serializer):
         self._exiger_le_delegant(serializer.instance)
-        avant = services.resume_delegation(serializer.instance)
+
+        def etat(d):
+            return d.delegant_id, d.suppleant_id, d.date_debut, d.date_fin
+
+        delegation = serializer.instance
+        etat_avant, avant = etat(delegation), services.resume_delegation(delegation)
         super().perform_update(serializer)
-        apres = services.resume_delegation(serializer.instance)
-        if apres != avant:
+        delegation = serializer.instance
+        if etat(delegation) != etat_avant:
             services.journaliser_delegation(
-                self.request.user, serializer.instance.pk, 'modifié',
-                old=avant, new=apres)
+                self.request.user, delegation, 'modifié',
+                old=avant, new=services.resume_delegation(delegation))
 
     @transaction.atomic
     def perform_destroy(self, instance):
         self._exiger_le_delegant(instance)
-        pk, avant = instance.pk, services.resume_delegation(instance)
-        super().perform_destroy(instance)
         services.journaliser_delegation(
-            self.request.user, pk, 'supprimé', old=avant)
+            self.request.user, instance, 'supprimé',
+            old=services.resume_delegation(instance))
+        super().perform_destroy(instance)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

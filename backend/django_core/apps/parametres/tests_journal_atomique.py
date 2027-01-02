@@ -10,9 +10,11 @@ from apps.automation.models import (
     ActionType, AutomationRule, AutomationRuleVersion, ApprovalRequestType,
     TriggerType,
 )
-from apps.notifications.models import Holiday
+from apps.notifications.models import (
+    DefautNotification, Holiday, WhatsAppTemplate,
+)
 from apps.parametres.models import (
-    CompanyProfile, MessageTemplate, TariffSettings, TauxTVA,
+    CompanyProfile, MessageTemplate, SettingsAuditLog, TariffSettings, TauxTVA,
     TranslationOverride,
 )
 from apps.parametres.models_documents import DocumentTemplates
@@ -157,6 +159,36 @@ class JournalAtomiqueTests(TestCase):
         )
         for nom, appel, etat in routes:
             self._en_panne(nom, appel, etat)
+
+    def test_notifications(self):
+        from apps.roles.models import Role
+        role = Role.objects.create(company=self.co, nom='Magasinier')
+        gabarit = WhatsAppTemplate.objects.create(company=self.co, name='g1')
+        url = f'/api/django/notifications/whatsapp-templates/{gabarit.pk}/'
+
+        def statut():
+            gabarit.refresh_from_db()
+            return gabarit.statut_approbation, gabarit.motif_rejet
+
+        def refuser(motif):
+            return self.api.post(url + 'decision/', {
+                'statut_approbation': 'rejete', 'motif_rejet': motif},
+                format='json')
+        for nom, appel, etat in (
+                ('départ par rôle', lambda: self.api.post(
+                    '/api/django/notifications/defauts-role/', {
+                        'role': role.pk, 'reglages': [
+                            {'event_type': 'stock_low', 'push': False}]},
+                    format='json'),
+                 lambda: DefautNotification.objects.filter(role=role).count()),
+                ('gabarit : envoi', lambda: self.api.post(url + 'submit/'), statut),
+                ('gabarit : refus', lambda: refuser('A'), statut)):
+            self._en_panne(nom, appel, etat)
+        refuser('A')
+        refuser('B')  # le motif seul change : tracé aussi
+        self.assertTrue(SettingsAuditLog.objects.filter(
+            company=self.co, old_value__contains='motif_rejet=A',
+            new_value__contains='motif_rejet=B').exists())
 
     def test_images_du_profil(self):
         """L'ancienne image n'est retirée du stockage qu'une fois la trace

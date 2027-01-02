@@ -22,6 +22,7 @@ from django.db import models
 
 from core.models import TenantModel
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -529,6 +530,14 @@ class ApprovalFieldKey(models.TextChoices):
     REFERENCE = 'reference', 'Référence'
 
 
+def _est_un_montant(valeur):
+    """« 1 500,50 », « 1500 DH » ou 1500 : un nombre positif ou nul."""
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float, str)):
+        return False
+    texte = re.sub(r'\s|DHS?$|MAD$', '', str(valeur).strip().upper())
+    return bool(re.fullmatch(r'[0-9]{1,12}([.,][0-9]{1,4})?', texte))
+
+
 class ApprovalRequestType(models.Model):
     """Type de demande d'approbation ad-hoc, défini par un admin (XKB2).
 
@@ -625,6 +634,9 @@ class ApprovalRequestType(models.Model):
             if value in (None, '', [], {}):
                 errors.append(
                     f'Le champ « {self._label_for(champ)} » est requis.')
+        montant = payload.get(ApprovalFieldKey.MONTANT)
+        if montant not in (None, '') and not _est_un_montant(montant):
+            errors.append('Le montant doit être un nombre, par exemple 1500.')
         return errors
 
 

@@ -98,6 +98,7 @@ vi.mock('../../api/axios', () => ({
 }))
 
 import reportingApi from '../../api/reportingApi'
+import api from '../../api/axios'
 import automationApi from '../../api/automationApi'
 import ApprobationsPage from './ApprobationsPage'
 import { toast } from '../../ui/confirm'
@@ -178,6 +179,18 @@ describe('ApprobationsPage — AERR125 période de délégation', () => {
 })
 
 describe('ApprobationsPage — onglet Délégations (VX103)', () => {
+  it('ne propose comme remplaçant qu’un collègue actif, jamais soi-même', async () => {
+    api.get.mockResolvedValueOnce({ data: { results: [
+      { id: 1, username: 'reda' }, { id: 2, username: 'meryem', portee: 'interne', is_active: true },
+      { id: 3, username: 'client', portee: 'portail_client' }, { id: 4, username: 'parti', is_active: false },
+    ] } })
+    renderPage(<ApprobationsPage />, { ...DELEGANT, user: { id: 1 } })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findAllByText('meryem', { exact: false })
+    const choix = [...document.getElementById('delegation-suppleant').options].map((o) => o.textContent)
+    expect(choix.filter((c) => ['reda', 'client', 'parti', 'meryem'].includes(c))).toEqual(['meryem'])
+  })
+
   it('affiche l’onglet Délégations et charge les délégations à l’activation', async () => {
     renderPage(<ApprobationsPage />)
 

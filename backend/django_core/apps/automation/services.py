@@ -63,13 +63,13 @@ def masquer_secret(valeur):
     return '••••' + texte[-4:] if len(texte) > 8 else '••••'
 
 
-def journaliser_config(user, field, label, old=None, new=None):
+def journaliser_config(user, field, label, old=None, new=None, company=None):
     """APAR27 — écrit UNE ligne du Journal d'audit des Paramètres (section
     ``automatisations``). Acteur + société côté serveur. Une panne remonte :
     l'appelant écrit le réglage et cette ligne dans la même transaction."""
     from apps.parametres.models import SettingsAuditLog
     SettingsAuditLog.log_change(
-        company=getattr(user, 'company', None), user=user,
+        company=company or getattr(user, 'company', None), user=user,
         section='automatisations', field=field, field_label=label,
         old=old, new=new)
 
@@ -116,18 +116,22 @@ def resume_delegation(delegation):
 
     from apps.parametres.journal_lisible import nom_de
 
+    def qui(personne):
+        nom, compte = nom_de(personne), personne.get_username()
+        return nom if nom == compte else f'{nom} ({compte})'
+
     def jour(moment):
         return f'{timezone.localtime(moment):%d/%m/%Y à %H:%M}'
-    return (f'{nom_de(delegation.suppleant)} remplace '
-            f'{nom_de(delegation.delegant)} du {jour(delegation.date_debut)} '
+    return (f'{qui(delegation.suppleant)} remplace '
+            f'{qui(delegation.delegant)} du {jour(delegation.date_debut)} '
             f'au {jour(delegation.date_fin)}')
 
 
-def journaliser_delegation(user, pk, geste, old=None, new=None):
+def journaliser_delegation(user, delegation, geste, old=None, new=None):
     """La ligne du journal d'un remplacement pour les approbations."""
     journaliser_config(
-        user, f'delegation:{pk}', f"Remplacement d'approbation {geste}",
-        old=old, new=new)
+        user, f'delegation:{delegation.pk}', f"Remplacement d'approbation {geste}",
+        old=old, new=new, company=delegation.company)
 
 
 class ApprovalError(Exception):

@@ -538,7 +538,7 @@ def corps_activite(source, instance, company, context):
     Un ancien corps qui n'est pas un texte est laissé tel quel."""
     corps = (source.action_config or {}).get('body') or ''
     if not isinstance(corps, str):
-        return corps, []
+        return str(corps), []
     rendu, manquantes = rendre_texte(corps, instance, company, context)
     if manquantes:
         rendu = re.sub(

@@ -163,7 +163,8 @@ def _decrire_activite(source, instance, company, context):
     suite = (' ' + actions.motif_variables(
         manquantes, 'laissée(s) telle(s) quelle(s)') if manquantes else '')
     return _effet(source.action_type,
-                  'Une activité serait créée.' + suite, corps=corps,
+                  'Une activité serait créée.' + suite,
+                  corps=corps or getattr(source, 'nom', ''),
                   statut_prevu='success')
 
 
@@ -262,12 +263,13 @@ def _descripteurs():
 class _Source:
     """Couple action_type/action_config décrit (règle mono-action ou étape)."""
 
-    __slots__ = ('action_type', 'action_config', 'etape_ordre')
+    __slots__ = ('action_type', 'action_config', 'etape_ordre', 'nom')
 
-    def __init__(self, action_type, action_config, etape_ordre=None):
+    def __init__(self, action_type, action_config, etape_ordre=None, nom=''):
         self.action_type = action_type
         self.action_config = action_config or {}
         self.etape_ordre = etape_ordre
+        self.nom = nom
 
 
 def _sources(rule):
@@ -278,9 +280,9 @@ def _sources(rule):
         logger.warning("simulation._sources : erreur ignorée (mode dégradé)", exc_info=True)
         steps = []
     if steps:
-        return [_Source(s.action_type, s.action_config, s.ordre)
+        return [_Source(s.action_type, s.action_config, s.ordre, rule.nom)
                 for s in steps]
-    return [_Source(rule.action_type, rule.action_config)]
+    return [_Source(rule.action_type, rule.action_config, nom=rule.nom)]
 
 
 def simuler_regle(rule, instance, company, *, context=None, user=None,

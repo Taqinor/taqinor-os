@@ -59,6 +59,11 @@ class ActiviteMotsTests(TestCase):
         self.assertEqual(effet['corps'], 'Voir {nom}')
         self.assertIn('{nom}', effet['effet'])
 
+    def test_sans_texte_l_essai_annonce_la_note_ecrite(self):
+        rule, _, _ = self._jouer('')
+        effet = simulation.simuler_regle(rule, self.lead, self.co)[0]
+        self.assertEqual([effet['corps']], self._notes())
+
     def test_texte_qui_n_en_est_pas_un(self):
         base = {'trigger_type': TriggerType.LEAD_STAGE_CHANGE,
                 'action_type': ActionType.CREATE_ACTIVITY}

@@ -6,6 +6,7 @@ destinataire/utilisateur sont posés côté serveur, jamais lus du corps.
 """
 import re as _re
 
+from django.db import transaction
 from django.db.models import Func, Q, TextField, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
@@ -689,19 +690,24 @@ class WhatsAppTemplateViewSet(SettingsAuditedMixin, TenantMixin,
             qs = qs.filter(groupe=groupe)
         return qs
 
+    @staticmethod
+    def _etat_approbation(tpl):
+        motif = f' ; motif_rejet={tpl.motif_rejet}' if tpl.motif_rejet else ''
+        return f'statut_approbation={tpl.statut_approbation}{motif}'
+
     def _tracer_statut(self, tpl, avant):
-        if tpl.statut_approbation != avant:
-            self._journaliser(
-                tpl.pk, 'modifié', nom=f' « {tpl.name} »',
-                old=f'statut_approbation={avant}',
-                new=f'statut_approbation={tpl.statut_approbation}')
+        apres = self._etat_approbation(tpl)
+        if apres != avant:
+            self._journaliser(tpl.pk, 'modifié', nom=f' « {tpl.name} »',
+                              old=avant, new=apres)
 
     @extend_schema(request=None, responses=WhatsAppTemplateSerializer)
     @action(detail=True, methods=['post'], url_path='submit')
+    @transaction.atomic
     def submit(self, request, pk=None):
         """Soumet le gabarit à l'approbation Meta (gated, no-op sans jeton)."""
         tpl = self.get_object()
-        avant = tpl.statut_approbation
+        avant = self._etat_approbation(tpl)
         submit_template_for_approval(tpl, user=request.user)
         tpl.refresh_from_db()
         self._tracer_statut(tpl, avant)
@@ -711,12 +717,13 @@ class WhatsAppTemplateViewSet(SettingsAuditedMixin, TenantMixin,
         request=_DecisionGabaritSerializer,
         responses={200: WhatsAppTemplateSerializer, 400: _DETAIL})
     @action(detail=True, methods=['post'], url_path='decision')
+    @transaction.atomic
     def decision(self, request, pk=None):
         """Saisie manuelle du statut d'approbation (retour Meta Business Manager).
 
         Corps : { statut_approbation: 'approuve'|'rejete', motif_rejet? }."""
         tpl = self.get_object()
-        avant = tpl.statut_approbation
+        avant = self._etat_approbation(tpl)
         corps = _DecisionGabaritSerializer(data=request.data)
         if not corps.is_valid():
             return Response(

@@ -738,7 +738,7 @@ etape('P6', ['APAR41', 'APAR45'], async ({ page, testInfo, suivi }) => {
   const dialogues = []
   page.on('dialog', (d) => { dialogues.push(d.type()) })
   await page.goto('/approbations')
-  await page.getByRole('tab', { name: /Demandes ad-hoc/i }).click()
+  await page.getByRole('tab', { name: /^Demandes$/i }).click()
   const ligne = page.locator('tr, li, article, [data-testid]').filter({ hasText: type.nom }).last()
   await expect(ligne).toBeVisible({ timeout: 60_000 })
   await ligne.getByRole('button', { name: /Refuser/i }).first().click()

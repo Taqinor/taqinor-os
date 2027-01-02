@@ -29,7 +29,7 @@ test('automationApi expose les demandes + actions (create/approve/reject/demande
 })
 
 test('ApprobationsPage ajoute un onglet « Demandes ad-hoc »', () => {
-  assert.match(PAGE, /<TabsTrigger value="demandes">Demandes ad-hoc<\/TabsTrigger>/)
+  assert.match(PAGE, /<TabsTrigger value="demandes">Demandes<\/TabsTrigger>/)
   assert.match(PAGE, /<DemandesAdHocTab \/>/)
 })
 

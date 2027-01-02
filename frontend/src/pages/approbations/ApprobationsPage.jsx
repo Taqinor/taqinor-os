@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Inbox, Trash2, UserCog, XCircle } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Inbox, Trash2, UserCog, XCircle } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import automationApi from '../../api/automationApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import api from '../../api/axios'
 import { formatMAD } from '../../lib/format'
+import { errorMessageFrom } from '../../lib/toast'
 import {
   Badge, Button, Card, DataTable, DateRangePicker, EmptyState, Form,
   FormActions, FormField, FormSection, Input, Label, Select, SelectTrigger,
@@ -62,6 +63,14 @@ function fetchApprobations(params) {
    à faire ici pour ça. *(@coord NTWFL3 étend la couverture backend de cette
    même délégation au moteur WorkflowStepInstance — cette UI ne suppose pas la
    seule couverture ApprovalRequest.)* ============================================================================ */
+// Le client HTTP dit déjà ce message : le même `id` évite de l'afficher deux fois.
+// Sans réponse du serveur, il a déjà dit la coupure : rien à ajouter.
+function direErreur(err, repli) {
+  if (err?.isAxiosError && !err.response) return
+  const message = errorMessageFrom(err, repli)
+  toast.error(message, { id: message })
+}
+
 function isDelegationActive(d) {
   const now = new Date()
   return new Date(d.date_debut) <= now && now <= new Date(d.date_fin)
@@ -128,10 +137,8 @@ function DelegationsTab() {
         setFromResponse(refus) // nommé sous la période (AERR125)
         return
       }
-      toast.error(err?.response?.data?.detail
-        || err?.response?.data?.suppleant?.[0]
-        || err?.response?.data?.non_field_errors?.[0]
-        || 'Création impossible.')
+      if (refus?.suppleant) { setFromResponse(refus); return }
+      direErreur(err, 'Création impossible.')
     } finally {
       setSaving(false)
     }
@@ -149,11 +156,15 @@ function DelegationsTab() {
       toast.success('Délégation révoquée.')
       load()
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Révocation impossible.')
+      direErreur(err, 'Révocation impossible.')
     }
   }
 
   const userLabel = (id) => users.find((u) => u.id === id)?.username || `#${id}`
+
+  // Jamais soi-même, un compte client ou un compte désactivé (le serveur refuse aussi).
+  const collegues = users.filter((u) => u.id !== moi && u.is_active !== false
+    && (u.portee ?? 'interne') === 'interne')
 
   const now = new Date()
   const actives = delegations.filter((d) => isDelegationActive(d))
@@ -195,11 +206,11 @@ function DelegationsTab() {
       <Card className="p-4 sm:p-5">
         <Form onSubmit={create} className="gap-4">
           <FormSection title="Nouvelle délégation" description="Pendant votre absence, votre suppléant voit et décide vos demandes en attente.">
-            <FormField label="Suppléant" required htmlFor="delegation-suppleant">
+            <FormField label="Suppléant" required htmlFor="delegation-suppleant" error={errors.suppleant}>
               <Select value={suppleant ? String(suppleant) : undefined} onValueChange={setSuppleant}>
                 <SelectTrigger id="delegation-suppleant"><SelectValue placeholder="Choisir un suppléant…" /></SelectTrigger>
                 <SelectContent>
-                  {users.map((u) => (
+                  {collegues.map((u) => (
                     <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
                   ))}
                 </SelectContent>
@@ -663,6 +674,25 @@ function ApprobationsFileTab() {
   )
 }
 
+const NOMS_CHAMPS = {
+  montant: 'Montant', tiers: 'Tiers', date_debut: 'Date de début',
+  date_fin: 'Date de fin', quantite: 'Quantité', reference: 'Référence',
+}
+const nomChamp = (champ) => NOMS_CHAMPS[champ]
+  ?? `${champ.charAt(0).toUpperCase()}${champ.slice(1).replaceAll('_', ' ')}`
+const saisieChamp = (champ) => (champ === 'montant' || champ === 'quantite'
+  ? { inputMode: 'decimal' } : champ.startsWith('date_') ? { type: 'date' } : {})
+function direValeurChamp(champ, valeur) {
+  if (valeur === '' || valeur == null) return 'non renseigné'
+  if (champ === 'montant') {
+    const nombre = Number(String(valeur).replace(/\s|DHS?$|MAD$/gi, '').replace(',', '.'))
+    if (Number.isFinite(nombre)) return formatMAD(nombre)
+  }
+  const jour = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valeur)
+  if (jour) return `${jour[3]}/${jour[2]}/${jour[1]}`
+  return typeof valeur === 'object' ? JSON.stringify(valeur) : String(valeur)
+}
+
 // WIR62 / XKB2 — Demandes d'approbation ad-hoc : un admin définit un type
 // (champs requis, palier approbateur), un employé soumet une demande, un
 // approbateur décide. Le backend (automation) porte toute la logique et la
@@ -670,6 +700,8 @@ function ApprobationsFileTab() {
 function DemandesAdHocTab() {
   const { confirmDelete } = useConfirmDialog()
   const currentUserId = useSelector((s) => s.auth.user?.id)
+  const estAdmin = useIsAdmin()
+  const [echec, setEchec] = useState(false)
   const [types, setTypes] = useState([])
   const [demandes, setDemandes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -703,8 +735,9 @@ function DemandesAdHocTab() {
         const pending = liste(d)
         const infoRequested = liste(di)
         setDemandes([...pending, ...infoRequested])
+        setEchec(false)
       })
-      .catch(() => toast.error('Chargement impossible.'))
+      .catch(() => setEchec(true))
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -725,7 +758,7 @@ function DemandesAdHocTab() {
       toast.success('Type créé.')
       setTypeForm({ nom: '', champs: '', palier: 'responsable' })
       load()
-    } catch { toast.error('Création impossible (réservé admin ?).') }
+    } catch (err) { direErreur(err, 'Création impossible.') }
     finally { setBusy(false) }
   }
 
@@ -741,7 +774,7 @@ function DemandesAdHocTab() {
       toast.success('Demande soumise.')
       setDemTypeId(''); setDemValues({})
       load()
-    } catch { toast.error('Soumission impossible (champs requis manquants ?).') }
+    } catch (err) { direErreur(err, 'Demande non envoyée.') }
     finally { setBusy(false) }
   }
 
@@ -757,7 +790,7 @@ function DemandesAdHocTab() {
       else await automationApi.rejectApprovalRequest(id, motif.trim())
       toast.success('Décision enregistrée.')
       load()
-    } catch { toast.error('Décision impossible (séparation des tâches ?).') }
+    } catch (err) { direErreur(err, 'Décision non enregistrée.') }
     finally { setBusy(false) }
   }
 
@@ -774,7 +807,7 @@ function DemandesAdHocTab() {
       toast.success('Complément demandé.')
       load()
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Demande de complément impossible.')
+      direErreur(err, 'Demande de complément impossible.')
     } finally {
       setBusy(false)
     }
@@ -793,11 +826,11 @@ function DemandesAdHocTab() {
     try {
       await automationApi.resoumettreApprovalRequest(
         resoumettreState.demande.id, resoumettreState.values)
-      toast.success('Demande resoumise.')
+      toast.success('Demande renvoyée.')
       setResoumettreState(null)
       load()
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Resoumission impossible.')
+      direErreur(err, 'Demande non renvoyée.')
     } finally {
       setBusy(false)
     }
@@ -815,99 +848,37 @@ function DemandesAdHocTab() {
       toast.success('Type supprimé.')
       load()
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Suppression impossible (réservé admin ?).')
+      direErreur(err, 'Suppression impossible.')
     } finally {
       setBusy(false)
     }
   }
 
   if (loading) return <Spinner />
+  if (echec) {
+    return (
+      <EmptyState icon={Inbox} title="Chargement impossible"
+        description="Les demandes n’ont pas pu être lues."
+        action={<Button type="button" variant="outline" onClick={load}>Réessayer</Button>} />
+    )
+  }
+
+  // L'ordre du type, pas celui de la base ; puis ce qui resterait.
+  const champsDe = (typeId, valeurs) => {
+    const type = types.find((t) => t.id === typeId)
+    const attendus = [...(type?.champs_requis || []), ...(type?.champs_optionnels || [])]
+    return [...new Set([...attendus, ...Object.keys(valeurs || {})])]
+      .filter((champ) => champ in (valeurs || {}))
+  }
 
   return (
     <div className="flex flex-col gap-5">
-      {/* (a) Admin — définir un type de demande. */}
-      <Card className="space-y-3 p-5">
-        <h3 className="text-sm font-semibold">Définir un type de demande (admin)</h3>
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <Label>Nom</Label>
-            <Input value={typeForm.nom} placeholder="Note de frais"
-                   onChange={(e) => setTypeForm((f) => ({ ...f, nom: e.target.value }))} />
-          </div>
-          <div>
-            <Label>Champs requis (séparés par des virgules)</Label>
-            <Input value={typeForm.champs} placeholder="montant, motif"
-                   onChange={(e) => setTypeForm((f) => ({ ...f, champs: e.target.value }))} />
-          </div>
-          <div>
-            <Label>Palier approbateur</Label>
-            <Select value={typeForm.palier}
-                    onValueChange={(v) => setTypeForm((f) => ({ ...f, palier: v }))}>
-              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="responsable">Responsable</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <Button type="button" onClick={creerType} disabled={busy}>Créer le type</Button>
-        </div>
-        {types.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {types.map((t) => (
-              <span key={t.id} className="inline-flex items-center gap-1">
-                <Badge tone={t.enabled ? 'info' : 'neutral'}>{t.nom}</Badge>
-                {/* WIR261 — suppression d'un type (réservé admin : un 403
-                    responsable/normal est toléré proprement, cf. supprimerType). */}
-                <Button
-                  type="button" variant="ghost" size="sm" disabled={busy}
-                  aria-label={`Supprimer le type ${t.nom}`}
-                  onClick={() => supprimerType(t)}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </span>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      {/* (b) Employé — soumettre une demande. */}
-      <Card className="space-y-3 p-5">
-        <h3 className="text-sm font-semibold">Soumettre une demande</h3>
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <Label>Type</Label>
-            <Select value={demTypeId} onValueChange={(v) => { setDemTypeId(v); setDemValues({}) }}>
-              <SelectTrigger className="w-56"><SelectValue placeholder="Choisir un type" /></SelectTrigger>
-              <SelectContent>
-                {types.filter((t) => t.enabled).map((t) => (
-                  <SelectItem key={t.id} value={String(t.id)}>{t.nom}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {(selectedType?.champs_requis || []).map((champ) => (
-            <div key={champ}>
-              <Label>{champ}</Label>
-              <Input
-                value={demValues[champ] || ''}
-                onChange={(e) => setDemValues((v) => ({ ...v, [champ]: e.target.value }))}
-              />
-            </div>
-          ))}
-          <Button type="button" onClick={soumettre} disabled={busy || !demTypeId}>
-            Soumettre
-          </Button>
-        </div>
-      </Card>
-
       {/* (c) Approbateur — demandes en attente/complément demandé + décision. */}
       <Card className="p-5">
         {/* WIR261 — le titre reflète les DEUX statuts désormais chargés
             (pending + info_requested, ZCTR8) : « en attente » seul masquait
             le cycle de complément. */}
-        <h3 className="mb-3 text-sm font-semibold">Demandes en attente / complément demandé</h3>
+        <h3 className="mb-3 text-sm font-semibold">Demandes à traiter</h3>
         {demandes.length === 0 ? (
           <EmptyState icon={Inbox} title="Aucune demande en attente"
                       description="Les demandes soumises apparaîtront ici." />
@@ -916,17 +887,28 @@ function DemandesAdHocTab() {
             {demandes.map((d) => {
               const infoRequested = d.status === 'info_requested'
               const mine = currentUserId != null && d.demandeur === currentUserId
+              const auDirecteur = types.find((t) => t.id === d.request_type)?.palier_approbateur === 'admin'
+              // Le serveur refuse ces décisions : l'écran ne les propose pas.
+              const attenteDAutrui = estAdmin ? ''
+                : mine ? 'En attente d’une décision' : auDirecteur ? 'Le Directeur décide' : ''
               return (
                 <li key={d.id} className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex flex-col">
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                    <span className="flex min-w-0 flex-col">
                       <span className="font-medium">{d.request_type_nom || `Demande #${d.id}`}</span>
                       <span className="text-muted-foreground">
                         {d.demandeur_nom || '—'}
                         {d.min_approbations > 1 && ` · ${d.approvals_count}/${d.min_approbations} approbations`}
                       </span>
+                      {/* On ne décide pas sans lire ce qui est demandé. */}
+                      {champsDe(d.request_type, d.payload).map((champ) => (
+                        <span key={champ} className="break-words">
+                          <span className="text-muted-foreground">{nomChamp(champ)} : </span>
+                          <strong className="font-medium">{direValeurChamp(champ, d.payload[champ])}</strong>
+                        </span>
+                      ))}
                     </span>
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex flex-wrap items-center gap-1.5">
                       {infoRequested ? (
                         <>
                           <Badge tone="warning">{d.status_display || 'Complément demandé'}</Badge>
@@ -936,10 +918,12 @@ function DemandesAdHocTab() {
                             <Button type="button" variant="outline" size="sm" disabled={busy}
                                     onClick={() => ouvrirResoumettre(d)}
                                     data-testid={`approbation-adhoc-resoumettre-${d.id}`}>
-                              Resoumettre
+                              Corriger et renvoyer
                             </Button>
                           )}
                         </>
+                      ) : attenteDAutrui ? (
+                        <span className="text-muted-foreground">{attenteDAutrui}</span>
                       ) : (
                         <>
                           <Button type="button" variant="outline" size="sm" disabled={busy}
@@ -971,6 +955,90 @@ function DemandesAdHocTab() {
         )}
       </Card>
 
+      {/* (b) Employé — soumettre une demande. */}
+      <Card className="space-y-3 p-5">
+        <h3 className="text-sm font-semibold">Faire une demande</h3>
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <Label>Type</Label>
+            <Select value={demTypeId} onValueChange={(v) => { setDemTypeId(v); setDemValues({}) }}>
+              <SelectTrigger className="w-56"><SelectValue placeholder="Choisir un type" /></SelectTrigger>
+              <SelectContent>
+                {types.filter((t) => t.enabled).map((t) => (
+                  <SelectItem key={t.id} value={String(t.id)}>{t.nom}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {(selectedType?.champs_requis || []).map((champ) => (
+            <div key={champ}>
+              <Label htmlFor={`dem-${champ}`}>{nomChamp(champ)}</Label>
+              <Input id={`dem-${champ}`} {...saisieChamp(champ)}
+                value={demValues[champ] || ''}
+                onChange={(e) => setDemValues((v) => ({ ...v, [champ]: e.target.value }))}
+              />
+            </div>
+          ))}
+          <Button type="button" onClick={soumettre} disabled={busy || !demTypeId}>
+            Envoyer la demande
+          </Button>
+        </div>
+      </Card>
+
+      {/* (a) Admin — définir un type de demande. */}
+      {estAdmin && (
+      <Card className="px-5 py-2">
+        <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+          Types de demande ({types.length})
+        </summary>
+        <div className="space-y-3 pb-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <Label>Nom</Label>
+            <Input value={typeForm.nom} placeholder="Note de frais"
+                   onChange={(e) => setTypeForm((f) => ({ ...f, nom: e.target.value }))} />
+          </div>
+          <div>
+            <Label>Ce qu’il faut remplir (séparé par des virgules)</Label>
+            <Input value={typeForm.champs} placeholder="montant, motif"
+                   onChange={(e) => setTypeForm((f) => ({ ...f, champs: e.target.value }))} />
+          </div>
+          <div>
+            <Label>Qui décide</Label>
+            <Select value={typeForm.palier}
+                    onValueChange={(v) => setTypeForm((f) => ({ ...f, palier: v }))}>
+              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="responsable">Responsable</SelectItem>
+                <SelectItem value="admin">Directeur</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="button" onClick={creerType} disabled={busy}>Créer le type</Button>
+        </div>
+        {types.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {types.map((t) => (
+              <span key={t.id} className="inline-flex items-center gap-1">
+                <Badge tone={t.enabled ? 'info' : 'neutral'}>{t.nom}</Badge>
+                <Button
+                  type="button" variant="ghost" size="sm" disabled={busy}
+                  aria-label={`Supprimer le type ${t.nom}`}
+                  onClick={() => supprimerType(t)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </span>
+            ))}
+          </div>
+        )}
+        </div>
+        </details>
+      </Card>
+      )}
+
       <MotifDialog
         etat={motifDemande}
         onChange={(v) => setMotifDemande((st) => (st ? { ...st, motif: v } : st))}
@@ -988,15 +1056,15 @@ function DemandesAdHocTab() {
         <ResponsiveDialog
           open
           onOpenChange={(o) => { if (!o) setResoumettreState(null) }}
-          title="Resoumettre la demande"
-          description="Corrigez les valeurs avant de rouvrir le cycle d'approbation."
+          title="Renvoyer la demande"
+          description="Corrigez ou complétez, puis renvoyez."
           footer={(
             <>
               <Button variant="ghost" onClick={() => setResoumettreState(null)} disabled={busy}>
                 Annuler
               </Button>
               <Button onClick={confirmResoumettre} disabled={busy}>
-                {busy ? 'Envoi…' : 'Resoumettre'}
+                {busy ? 'Envoi…' : 'Renvoyer'}
               </Button>
             </>
           )}
@@ -1004,12 +1072,12 @@ function DemandesAdHocTab() {
           <div className="flex flex-col gap-3">
             {Object.keys(resoumettreState.values).length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Aucun champ à corriger — resoumettre relance simplement le cycle.
+                Rien à corriger : la demande repart telle quelle.
               </p>
-            ) : Object.keys(resoumettreState.values).map((champ) => (
+            ) : champsDe(resoumettreState.demande.request_type, resoumettreState.values).map((champ) => (
               <div key={champ}>
-                <Label>{champ}</Label>
-                <Input
+                <Label htmlFor={`resoumettre-${champ}`}>{nomChamp(champ)}</Label>
+                <Input id={`resoumettre-${champ}`} {...saisieChamp(champ)}
                   value={resoumettreState.values[champ] ?? ''}
                   onChange={(e) => setResoumettreState((s) => (s ? {
                     ...s, values: { ...s.values, [champ]: e.target.value },
@@ -1030,17 +1098,15 @@ export default function ApprobationsPage() {
       <div className="page-header">
         <h1 className="page-title">Approbations en attente</h1>
         <div className="page-subtitle">
-          Boîte unique — automatisations, GED, réquisitions
-          installations et étapes de workflow en attente de votre décision, plus
-          les demandes d'approbation ad-hoc et la gestion de vos délégations
-          d'absence.
+          Ce qui attend votre décision, les demandes de l’équipe, et qui vous
+          remplace pendant une absence.
         </div>
       </div>
 
       <Tabs defaultValue="file">
         <TabsList>
           <TabsTrigger value="file">File</TabsTrigger>
-          <TabsTrigger value="demandes">Demandes ad-hoc</TabsTrigger>
+          <TabsTrigger value="demandes">Demandes</TabsTrigger>
           <TabsTrigger value="delegations">Délégations</TabsTrigger>
         </TabsList>
         <TabsContent value="file">

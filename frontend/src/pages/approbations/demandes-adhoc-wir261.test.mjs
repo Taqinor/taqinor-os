@@ -49,10 +49,7 @@ test('appel 2/3 — « Resoumettre » réservé au demandeur original, payload c
 test('appel 3/3 — suppression d’un type (403 FR toléré, jamais un crash)', () => {
   assert.match(PAGE, /const supprimerType = async \(type\) => \{/)
   assert.match(PAGE, /automationApi\.deleteApprovalRequestType\(type\.id\)/)
-  assert.match(
-    PAGE,
-    /toast\.error\(err\?\.response\?\.data\?\.detail \|\| 'Suppression impossible \(réservé admin \?\)\.'\)/,
-  )
+  assert.match(PAGE, /direErreur\(err, 'Suppression impossible\.'\)/)
 })
 
 test('une demande info_requested reste visible et affiche son motif', () => {

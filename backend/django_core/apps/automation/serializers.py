@@ -484,6 +484,21 @@ class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMix
         if debut and fin and fin < debut:
             raise ConflitEtat({  # ENF11 (nocturne 15/10) : règle croisée = 409
                 'date_fin': 'La date de fin précède la date de début.'})
+        suppleant = attrs.get('suppleant')
+        if suppleant is not None:
+            requete = self.context.get('request')
+            delegant = (getattr(self.instance, 'delegant', None)
+                        or attrs.get('delegant')
+                        or getattr(requete, 'user', None))
+            refus = None
+            if suppleant == delegant:
+                refus = 'Choisissez une autre personne que celle remplacée.'
+            elif suppleant.est_externe:
+                refus = "Choisissez quelqu'un de l'équipe, pas un compte client."
+            elif not suppleant.is_active:
+                refus = 'Ce compte est désactivé.'
+            if refus:
+                raise ConflitEtat({'suppleant': [refus], 'detail': refus})
         return attrs
 
     def update(self, instance, validated_data):
