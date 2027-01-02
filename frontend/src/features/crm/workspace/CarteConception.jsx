@@ -116,7 +116,7 @@ function Colonne({ option, titre, table, payback, retenue = false, nonLivrable =
         )}
       </dl>
       {nonLivrable && (
-        <p className="m-0 mt-1 text-xs text-warning" data-testid={`carte-conception-non-livrable-${option}`}>{nonLivrable}</p>
+        <p className="m-0 mt-1 text-xs text-warning-text" data-testid={`carte-conception-non-livrable-${option}`}>{nonLivrable}</p>
       )}
       {motifSeul && !nonLivrable && (
         <p className="m-0 mt-1 text-xs text-muted-foreground first-letter:uppercase"
@@ -173,13 +173,13 @@ function EtatRecalcul({ perimee, epuisee, leadId }) {
   if (!perimee) return null
   if (!epuisee) {
     return (
-      <span className="text-xs text-warning" role="status" data-testid="carte-conception-recalcul">
+      <span className="text-xs text-warning-text" role="status" data-testid="carte-conception-recalcul">
         Recalcul en cours
       </span>
     )
   }
   return (
-    <span className="flex items-center gap-2 text-xs text-warning" role="status" data-testid="carte-conception-recalcul-long">
+    <span className="flex items-center gap-2 text-xs text-warning-text" role="status" data-testid="carte-conception-recalcul-long">
       Le recalcul n'est pas terminé.
       <Button type="button" size="sm" variant="outline" onClick={() => relireConceptionLead(leadId)}>Relire</Button>
     </span>
@@ -277,7 +277,7 @@ function CarteCalculee({ leadId, creeLe = null, calepinage = null, delaiRelectur
         {titre}
         {/* R11-31 — après une correction, l'ancien refus reste lisible mais marqué « recalcul en cours ». */}
         <EtatRecalcul perimee={perimee} epuisee={epuisee} leadId={leadId} />
-        <p className="m-0 text-warning" data-testid="carte-conception-refus">
+        <p className="m-0 text-warning-text" data-testid="carte-conception-refus">
           {refus.message}{refus.objet ? ` (à corriger : ${refus.objet})` : ''}
         </p>
       </section>
@@ -325,7 +325,7 @@ function CarteCalculee({ leadId, creeLe = null, calepinage = null, delaiRelectur
       {/* Lot 59 (rejeu 25) — la pose simulée du calepinage ne produit rien : LA réserve de l'étape Résultats,
           des raisons servies (même verdict), sous les chiffres gardés. */}
       {Array.isArray(conception.production_nulle?.raisons) && (
-        <p className="m-0 mt-2 text-xs text-warning" role="status" data-testid="carte-conception-production-nulle">
+        <p className="m-0 mt-2 text-xs text-warning-text" role="status" data-testid="carte-conception-production-nulle">
           {[TITRE_PRODUCTION_NULLE, ...causesProductionNulle(conception.production_nulle.raisons), GESTE_PRODUCTION_NULLE].join(' ')}
         </p>
       )}

@@ -1173,6 +1173,28 @@ test.describe('la carte « Conception » d’un lead signé', () => {
   })
 })
 
+// L5F-244 — le refus de conception d'un lead professionnel est un texte ambre : il se lit dans les deux thèmes.
+test.describe('le refus de conception d’un lead professionnel', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('se lit à 4,5:1 au moins, en clair comme en sombre', async ({ page }) => {
+    const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Refus E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca', type_installation: 'commercial', facture_hiver: '18500' },
+    }), 'création du lead')
+    // Le moteur refuse (jours d'ouverture inconnus) : la tentative fait calculer la conception, refus compris.
+    expect((await page.request.post(`${API_DJANGO}/ventes/devis/auto/`, { data: { lead: lead.id } })).status()).toBe(409)
+    await page.goto(`/crm/leads/${lead.id}`)
+    await page.locator(`${CORPS} .lw-table-ligne`).filter({ hasText: 'Devis et conception' }).first().click()
+    const refus = page.locator(`${CORPS} [data-testid="carte-conception-refus"]`)
+    await expect(refus).toBeVisible({ timeout: 20000 })
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+    const faibles = async () => (await releverSombre(page)).faibles
+    expect(await faibles()).toEqual([])
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    expect(await faibles()).toEqual([])
+  })
+})
+
 // L5F-241 — la barre du pouce a quatre boutons : elle tient dans l'écran, sans texte coupé, à 390 comme à 358.
 for (const largeur of [390, 358]) {
   test.describe(`la barre du pouce à ${largeur} de large`, () => {
