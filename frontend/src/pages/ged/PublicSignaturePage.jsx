@@ -22,7 +22,7 @@ import gedApi from '../../api/gedApi'
 import { Button } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
-import PagePublique, { PanneReseau } from './PagePublique'
+import PagePublique, { LienMort, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
 
 // Types de champ dont la VALEUR doit être saisie par le signataire (XGED3).
@@ -34,7 +34,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
   const { t } = langue
   const signataireMode = mode === 'signataire'
 
-  // loading | panne | valid | invalid | done
+  // loading | panne | valid | invalid | done (« merci » : signé ou refusé, et seulement cela)
   const [status, setStatus] = useState('loading')
   const [demande, setDemande] = useState(null)
   const [error, setError] = useState(null)
@@ -50,6 +50,19 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
   // ZGED2 — code d'authentification extra (mode signataire uniquement).
   const [code, setCode] = useState('')
   const [codeEnvoye, setCodeEnvoye] = useState(false)
+
+  /** Le lien ne sert plus : son `code` dit pourquoi. Seuls « signe » et « refuse »
+      remercient ; tout autre (annulé, échu, clos, inconnu) dit que le lien est mort,
+      sans rien garder du document ni du nom. */
+  const finDuLien = useCallback((err) => {
+    if (err?.response?.status !== 410) return false
+    const code = err.response.data?.code
+    const traitee = code === 'signe' || code === 'refuse'
+    setDemande(traitee ? { statut: code } : null)
+    setError(traitee ? null : errMessage(err, "Ce lien de signature n'est plus valable."))
+    setStatus(traitee ? 'done' : 'invalid')
+    return true
+  }, [])
 
   const consulter = useCallback(async () => {
     const call = signataireMode
@@ -67,18 +80,11 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       }
     } catch (err) {
       if (estPanne(err)) { setStatus('panne'); return }
-      const st = err?.response?.status
-      // 410 = déjà traitée / expirée : on l'affiche comme un état terminal
-      // honnête plutôt qu'une erreur brute.
-      if (st === 410) {
-        setError(errMessage(err, 'Ce lien de signature a expiré ou a déjà été traité.'))
-        setStatus('done')
-      } else {
-        setError(errMessage(err, 'Ce lien de signature est introuvable ou a expiré.'))
-        setStatus('invalid')
-      }
+      if (finDuLien(err)) return
+      setError(errMessage(err, 'Ce lien de signature est introuvable ou a expiré.'))
+      setStatus('invalid')
     }
-  }, [token, signataireMode])
+  }, [token, signataireMode, finDuLien])
 
   useEffect(() => {
     // `consulter` pilote lui-même `status` (valid/done/invalid) ; l'état initial
@@ -107,7 +113,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
         await consulter()
       }
     } catch (err) {
-      setError(errMessage(err, 'Impossible d’envoyer le code — réessayez.'))
+      if (!finDuLien(err)) setError(errMessage(err, 'Impossible d’envoyer le code — réessayez.'))
     }
   }
 
@@ -118,7 +124,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       const res = await gedApi.validerCodeSignataire(token, code.trim())
       setDemande(res.data)
     } catch (err) {
-      setError(errMessage(err, 'Code invalide — réessayez.'))
+      if (!finDuLien(err)) setError(errMessage(err, 'Code invalide — réessayez.'))
     } finally {
       setSubmitting(false)
     }
@@ -153,9 +159,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       setStatus('done')
       setDemande((d) => ({ ...(d || {}), statut: 'signe' }))
     } catch (err) {
-      const st = err?.response?.status
-      setError(errMessage(err, 'La signature n’a pas pu être enregistrée.'))
-      if (st === 410) setStatus('done')
+      if (!finDuLien(err)) setError(errMessage(err, 'La signature n’a pas pu être enregistrée.'))
     } finally {
       setSubmitting(false)
     }
@@ -176,7 +180,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       setStatus('done')
       setDemande((d) => ({ ...(d || {}), statut: 'refuse' }))
     } catch (err) {
-      setError(errMessage(err, 'Le refus n’a pas pu être enregistré.'))
+      if (!finDuLien(err)) setError(errMessage(err, 'Le refus n’a pas pu être enregistré.'))
     } finally {
       setSubmitting(false)
     }
@@ -188,17 +192,17 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
 
   return (
     <PagePublique langue={langue} titre={t('Signature électronique')}>
-      <p className="text-sm text-muted-foreground">
-        {t('Signature à valeur légale (loi 53-05). Consultez le document avant de signer.')}
-      </p>
+      {status === 'valid' && (
+        <p className="text-sm text-muted-foreground">
+          {t('Signature à valeur légale (loi 53-05). Consultez le document avant de signer.')}
+        </p>
+      )}
 
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
 
       {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); consulter() }} />}
 
-      {status === 'invalid' && (
-        <p role="alert" className="page-error">{t(error)}</p>
-      )}
+      {status === 'invalid' && <LienMort raison={error} />}
 
       {status === 'done' && (
         <div role="status" className="page-card" style={{ marginTop: 16 }}>
@@ -207,7 +211,6 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
             : <p>{signataireNom
               ? t('Merci {nom} ! Votre signature a bien été enregistrée.', { nom: signataireNom })
               : t('Merci ! Votre signature a bien été enregistrée.')}</p>}
-          {error && <p className="text-sm text-muted-foreground">{t(error)}</p>}
         </div>
       )}
 

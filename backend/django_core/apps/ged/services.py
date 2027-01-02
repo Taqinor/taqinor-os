@@ -3277,10 +3277,10 @@ def resolve_signature_publique(token):
                .first())
     if demande is None or demande.signataires.exists():
         return SIGNATURE_PUBLIQUE_INTROUVABLE, None
+    if demande.statut not in (SIGNATURE_EN_ATTENTE, SIGNATURE_ANNULE):
+        return SIGNATURE_PUBLIQUE_DEJA_TRAITEE, demande
     if demande.statut == SIGNATURE_ANNULE or demande.is_expired:
         return SIGNATURE_PUBLIQUE_EXPIREE, demande
-    if demande.statut != SIGNATURE_EN_ATTENTE:
-        return SIGNATURE_PUBLIQUE_DEJA_TRAITEE, demande
     return SIGNATURE_PUBLIQUE_OK, demande
 
 
