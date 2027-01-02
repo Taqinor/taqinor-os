@@ -112,7 +112,7 @@ Administrateur. Deux choix : garder (il dirige l'équipe), ou ne lui montrer que
 modèle qui nomme un rôle inexistant ne s'installe pas tant qu'un rôle n'est pas choisi. Aucun circuit n'est installé en production
 (selon le poste). Sa réponse porte sur qui décide ; l'installation est la **recommandation du poste jointe à sa réponse**.
 
-**Construit, en correctif à appliquer par le poste : `etape-role-seul.patch`** (le moteur est dans `core`, hors de nos dossiers) :
+**Construit et appliqué par le poste (`dd17d84afb`)** :
 - une étape réservée à un rôle est vue et décidée par un compte qui porte CE rôle, même sous le niveau responsable, et par le
   Directeur ; par les quatre portes (boîte, route directe, lot de la boîte, lot du moteur). Le demandeur ne décide jamais la sienne ;
 - installer un modèle dont une étape nomme un rôle absent de la société est refusé (409), en nommant l'étape et le rôle ; l'appel
@@ -125,8 +125,12 @@ modèle qui nomme un rôle inexistant ne s'installe pas tant qu'un rôle n'est p
   sa propre demande quand il a le droit de décider l'étape ;
 - « Directeur » se reconnaît à son droit, pas à son nom : un rôle créé sous ce nom sans ce droit ne décide rien.
 
-**Reste ouvert, hors de nos dossiers** : l'avis « Approbation demandée » part aux seuls responsables
-(`apps/notifications/signals.py`). Un Commercial voit son étape dans la boîte et au nombre du menu, mais ne reçoit pas d'avis.
+**L'avis suit la même règle : correctif `avis-etape-role.patch`, à appliquer par le poste** (fichiers de Paramètres :
+`apps/notifications/droits.py`, `apps/notifications/signals.py`, `apps/automation/services.py`, et le test
+`apps/notifications/test_ntwfl5_workflow_notify.py`). Pour une étape réservée à un rôle, « Approbation demandée » et la relance
+partent aux porteurs du rôle et au Directeur, et à eux seuls ; le suppléant d'un porteur absent est prévenu aussi. Une règle de
+routage de Paramètres n'écarte plus ceux qui peuvent décider ; un destinataire de la règle qui ne peut pas décider cette étape ne
+reçoit rien. Si personne ne peut la décider, les responsables sont prévenus. Sans rôle demandé : comme avant.
 
 État d'avant la réponse : la règle d'alors appliquée aux six modèles livrés (20 étapes) et aux rôles livrés avec l'ERP.
 

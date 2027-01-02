@@ -8,7 +8,7 @@ seule PR ouverte de la campagne L5. **Rien n'est fusionné, rien n'est en ligne.
 
 **Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Les deux correctifs
 (rôle exigé par une étape, **défaut présent aussi sur `main`** ; « Ma file ») sont APPLIQUÉS par le poste : `c0d681fc08`, ne pas les
-réappliquer. **§ E RÉPONDUE (« Named role + Director », 02/01) : correctif À APPLIQUER PAR LE POSTE, `etape-role-seul.patch`**, puis rejouer sur cette tête.
+réappliquer. **§ E RÉPONDUE (« Named role + Director », 02/01) : règle APPLIQUÉE par le poste (`dd17d84afb`). Reste à appliquer : `avis-etape-role.patch`** (l'avis suit la même règle ; fichiers de Paramètres), puis rejouer.
 **Rejeu du poste sur `325fbf18f`, trois points (détail : fin de `revue-ecran-0201.md`)** : total d'un lot, corrigé ; « Ma file », correctif
 appliqué par le poste (`ma-file-retards-nommes.patch`) ; ≡ couvert au téléphone : **`main` fait pareil, pas corrigé ici**.
 
@@ -44,7 +44,7 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
 11. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 12. La revue d'écran du 02/01, à rejouer : liste dans `revue-ecran-0201.md`.
 
-**CI sur `e52713a122`** : 37 contrôles verts, aucun rouge, 6 non joués. `etape-role-seul.patch` n'y est PAS encore passé. Joué ici, branche + correctif : 6 044 tests serveur, seuls les 5 échecs d'environnement connus ; avant le correctif, 6 des nouveaux contrôles échouent ; gardes sans nouvel échec.
+**CI** : aucun contrôle n'a tourné sur `dd17d84afb` (conflit avec `main`) ; `main` est refusionné le 02/01, lire la CI sur la tête de la PR. Joué ici sur la fusion : 6 122 tests serveur, seuls les 5 échecs connus. À REVOIR À L'ÉCRAN : « Ma file » (écran de `main`, nos mots pour les retards). L'avis et la relance vont à qui peut décider, règle de la boîte. Avec `avis-etape-role.patch` : 5 827 tests, mêmes 5 échecs ; sans lui, 4 des 5 nouveaux contrôles échouent.
 
 ### 1. Fait
 | Étape | Fichier | État |
@@ -102,7 +102,7 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Contrôle du schéma d'API en mode strict, migrations manquantes, toutes les gardes | sans erreur |
 
 ### 3. Attend le poste
-1. Appliquer `etape-role-seul.patch`, lire la CI de la PR 1822, prouver la file à l'écran (ordinateur, téléphone, WebKit).
+1. Appliquer `avis-etape-role.patch`, lire la CI de la PR 1822, prouver la file à l'écran (ordinateur, téléphone, WebKit).
 2. Ligne de base de K6 (clics, écrans) et K7 (tailles, cibles) sur l'ERP d'essai, avec chaque rôle.
 3. Production, lecture seule : approbations par semaine et par source, délai de décision, part au téléphone et en lot,
    demandes bloquées par une absence, avis envoyés par personne et par jour, premier écran ouvert après connexion.
