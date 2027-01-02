@@ -612,7 +612,7 @@ export default function GedNavigator() {
         />
       )}
       {partageDoc && <PartageDialog {...partageDoc} onClose={() => setPartageDoc(null)} />}
-      {lierDoc && <LierDialog document={lierDoc} onClose={() => setLierDoc(null)} />}
+      {lierDoc && <LierDialog document={lierDoc} onClose={() => { setLierDoc(null); reloadDocuments() }} />}
       {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}
       {docQaOpen && <DocQaDialog onClose={() => setDocQaOpen(false)} />}

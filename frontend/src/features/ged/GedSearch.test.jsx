@@ -140,6 +140,11 @@ describe('ZGED7/8/13 — favoris, récents et recherches enregistrées', () => {
     gedApi.getMesRecents.mockResolvedValue({ data: { consultes: [{ id: 9, nom: 'devis.pdf' }], deposes: [] } })
     const onOpenDocument = vi.fn()
     ouvrir({ onOpenDocument })
+    // Au téléphone, une ligne les déplie.
+    const ligne = await screen.findByRole('button', { name: 'Favoris, récents et recherches' })
+    expect(ligne).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(ligne)
+    expect(ligne).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(await screen.findByText('facture.pdf'))
     expect(onOpenDocument).toHaveBeenCalledWith({ id: 8, nom: 'facture.pdf', favori_id: 1 }, expect.any(Array))
     await userEvent.click(screen.getByText('devis.pdf'))

@@ -926,11 +926,13 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(new Set(libelles.map((l) => l.split(' ')[0])).size).toBe(libelles.length)
     gedApi.createLien.mockResolvedValueOnce({ status: 201, data: { id: 77 } })
     await userEvent.click(screen.getByRole('menuitem', { name: 'Lier à une fiche…' }))
+    const lectures = gedApi.getDocuments.mock.calls.length
     await userEvent.type(await screen.findByLabelText('Nom de la fiche'), 'Benn')
     await userEvent.click(await screen.findByRole('button', { name: 'Bennani Amal' }))
     expect(screen.queryByText('Bennani (panneau)')).toBeNull()
     expect(gedApi.createLien).toHaveBeenCalledWith({ document: 8, model: 'crm.client', id: 31 })
-    // Le lien qui vient d'être posé se défait depuis l'annonce.
+    // La liste se relit : la ligne montre la fiche. Le lien posé se défait depuis l'annonce.
+    await waitFor(() => expect(gedApi.getDocuments.mock.calls.length).toBeGreaterThan(lectures))
     await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith(
       '« plan.pdf » est lié à Bennani Amal.', expect.objectContaining({ action: expect.anything() })))
     await act(async () => { await toast.success.mock.lastCall[1].action.onClick() })

@@ -1,9 +1,9 @@
 // ZGED7/8/13 — favoris, documents récents et vues enregistrées : atteindre un
 // document connu sans rien taper.
 import { useCallback, useEffect, useState } from 'react'
-import { Clock, Star, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, Star, Trash2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { Badge, IconButton, toast } from '../../ui'
+import { Badge, Button, IconButton, toast } from '../../ui'
 import NomDeFichier from '../../ui/NomDeFichier'
 import { toutesLesPages } from './listesGed'
 
@@ -32,6 +32,7 @@ export default function RaccourcisGed({ version, onOpenDocument, onVue }) {
   const [favoris, setFavoris] = useState([])
   const [recents, setRecents] = useState([])
   const [vues, setVues] = useState([])
+  const [deplie, setDeplie] = useState(false)
   const relireVues = useCallback(() => toutesLesPages(gedApi.getVues).then(setVues).catch(() => setVues([])), [])
   useEffect(() => {
     gedApi.getMesFavoris().then((r) => setFavoris(r.data.documents)).catch(() => setFavoris([]))
@@ -44,8 +45,14 @@ export default function RaccourcisGed({ version, onOpenDocument, onVue }) {
 
   if (!favoris.length && !recents.length && !vues.length) return null
   const documents = (liste) => liste.map((d) => <li key={d.id}><Lien nom={d.nom} onClick={() => onOpenDocument?.(d, liste)} /></li>)
+  const Fleche = deplie ? ChevronDown : ChevronRight
   return (
-    <div className="grid gap-3 sm:grid-cols-3" data-testid="ged-favoris-recents-vues">
+    <>
+    {/* Au téléphone, une ligne à ouvrir : les dossiers restent visibles à l'arrivée. */}
+    <Button type="button" variant="ghost" className="min-h-11 justify-start px-1 md:hidden" aria-expanded={deplie} onClick={() => setDeplie(!deplie)}>
+      <Fleche className="size-4" aria-hidden="true" /> Favoris, récents et recherches
+    </Button>
+    <div className={`grid gap-3 sm:grid-cols-3${deplie ? '' : ' max-md:hidden'}`} data-testid="ged-favoris-recents-vues">
       {favoris.length > 0 && <Groupe titre="Favoris" icone={Star}>{documents(favoris)}</Groupe>}
       {recents.length > 0 && <Groupe titre="Récemment consultés" icone={Clock}>{documents(recents)}</Groupe>}
       {vues.length > 0 && (
@@ -62,5 +69,6 @@ export default function RaccourcisGed({ version, onOpenDocument, onVue }) {
         </Groupe>
       )}
     </div>
+    </>
   )
 }
