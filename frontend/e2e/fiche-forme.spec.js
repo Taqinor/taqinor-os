@@ -1144,6 +1144,35 @@ test.describe('le haut d’un lead signé à 1440×900', () => {
   })
 })
 
+// Essai 4, reste de D1 — lead signé puis brouillon plus grand : la carte « Conception » dit le devis signé, rien d'autre.
+test.describe('la carte « Conception » d’un lead signé', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('dit le devis accepté et sa puissance, comme les chiffres du dossier', async ({ page }) => {
+    const api = page.request
+    const creer = async (chemin, data, quoi) => lireJson(await api.post(`${API_DJANGO}/${chemin}`, { data }), quoi)
+    const lead = await creer('crm/leads/', {
+      nom: uniq('Conçu signé E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca', facture_hiver: '900',
+    }, 'création du lead')
+    const signe = await creer('ventes/devis/auto/', { lead: lead.id }, 'devis à signer')
+    await creer(`ventes/devis/${signe.devis_id}/accepter/`, { nom: 'Client E2E', option: 'sans_batterie' }, 'signature')
+    await lireJson(await api.patch(`${API_DJANGO}/crm/leads/${lead.id}/`, { data: { facture_hiver: '3000' } }), 'facture')
+    await creer('ventes/devis/auto/', { lead: lead.id }, 'brouillon plus récent')
+    const { conception } = await lireJson(await api.get(`${API_DJANGO}/crm/leads/${lead.id}/`), 'lecture du lead')
+    expect(conception.devis).toMatchObject({ id: signe.devis_id, statut: 'accepte' })
+    const puissance = String(Number(conception.devis.kwc.toFixed(2))).replace('.', ',')
+
+    await page.goto(`/crm/leads/${lead.id}`)
+    await page.locator(`${CORPS} .lw-table-ligne`).filter({ hasText: 'Devis et conception' }).first().click()
+    const carte = page.locator(`${CORPS} [data-testid="carte-conception-signee"]`)
+    await expect(carte).toContainText(signe.reference)
+    await expect(carte).toContainText(new RegExp(`${puissance}0?\\s*kWc`))
+    await expect(carte).not.toContainText(/retenue|batterie|MAD/)
+    await expect(page.locator(`${CORPS} [data-testid="carte-conception"]`)).toHaveCount(0)
+    await expect(page.locator(`${CORPS} [data-testid="chiffre-puissance"]`)).toContainText(new RegExp(`${puissance}0?\\s*kWc`))
+  })
+})
+
 // L5F-241 — la barre du pouce a quatre boutons : elle tient dans l'écran, sans texte coupé, à 390 comme à 358.
 for (const largeur of [390, 358]) {
   test.describe(`la barre du pouce à ${largeur} de large`, () => {

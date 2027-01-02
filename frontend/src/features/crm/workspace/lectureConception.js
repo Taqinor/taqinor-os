@@ -10,6 +10,15 @@ export const optionAcceptee = (server) => {
   return (devis?.statut === 'accepte' && CLE_OPTION[devis.option_acceptee]) || null
 }
 
+/** Lead signé : le devis accepté tel que la pastille le lit (`conception.devis` servi : `{id, reference, statut,
+    kwc}`, la puissance de l'option acceptée), `{}` s'il est signé sans que la fiche le serve encore, sinon null. La
+    carte « Conception » ne lit alors que cela : ni la conception recalculée depuis, ni un brouillon plus récent. */
+export const devisSigne = (server) => {
+  const servi = server?.conception?.devis
+  if (servi?.statut === 'accepte') return servi
+  return devisRetenu(server)?.statut === 'accepte' ? {} : null
+}
+
 // L5F-202 — ce que la fiche dit de la conception 3D d'un lead, lu sur la seule
 // donnée servie (`server.conception`). Pur : les puces, les faits clés et le
 // bouton calepinage du rail le partagent.
