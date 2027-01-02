@@ -2,9 +2,9 @@
 
 ## Reprendre ici (mis à jour le 02/01/2027, session cloud)
 
-**Régime : EXISTANT · L5.** Plan `PLAN_AUDIT_SAV.md` : 252 cochées, 0 ouverte. Aucune case cochée par cette session.
-Branche : `l5-sav/campagne`, `main` du 02/01/2027 (Reporting compris) fusionné dedans. **PR 1823 fermée le 02/01 par le poste**, le temps que
-Reporting passe (fusionné depuis) ; les correctifs sont poussés, le poste la rouvre à son tour. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
+**Régime : EXISTANT · L5.** Plan `PLAN_AUDIT_SAV.md` : 252 cochées, 83 ouvertes écrites le 02/01/2027. Aucune case cochée par cette session.
+Branche : `l5-sav/campagne`, `main` du 02/01/2027 (Reporting compris) fusionné dedans. **PR 1823 ouverte** : le poste
+la met en file quand ses contrôles sont verts. Les tâches écrites sont sur `l5-sav/suite` (sans PR). **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
 
 ### Quatrième rejeu du poste (commit `27397d0b3`) : rien de bloquant ; trois points traités
 - R4-1 : vider « Date de tournée » la retire, l'écran l'annonce, et le message « rendez-vous annulé » est proposé (la nuit, il ne se reprend pas).
@@ -125,21 +125,11 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.
-4. Déposer ces lignes dans le plan de leur propriétaire (les claims sont refusées à une session cloud, erreur 403) :
-   - CRM : la recherche de client ne cherche que par nom et ICE ; ajouter le téléphone (06…, +212…, avec espaces).
-   - Records (`views.py`, `services.py`) : des lignes de « Ma file » mènent à `/sav` sans le numéro du ticket.
-   - Chantiers : pas de filtre `?client=` sur la liste des chantiers ; signature sur place dans `pages/interventions`.
-   - Système de design : bordures des jetons à 1,3 à 1,6 pour 1 sur blanc, sous le 3 pour 1 demandé (XS-B2).
-   - Ventes : `create_devis_pour_ticket` laisse tomber une ligne sans produit (main-d'œuvre) ; facturer ligne par ligne,
-     pour suivre les trois lignes de couverture quand elles diffèrent.
-   - Chantiers (`installations/selectors.py`, interventions ouvertes d'un ticket) : une intervention annulée compte comme
-     ouverte et empêche de clôturer le ticket, même avec un motif.
-   - Chantiers : un filtre `types=` au sélecteur des interventions (pose et dépannage le même jour).
-   - **Reporting, à faire en premier** : `insights.py::recurring_revenue` (`reporting/insights/recurring-revenue/`) montre à un
-     technicien TOUS les contrats de la société AVEC LES PRIX (prouvé, 200). Contraire à D8 ; défaut ancien, aussi sur `main`.
-   - Reporting : `resolution_a_distance` n'est affiché nulle part ; la recherche globale (`search.py`, `_SANS_PORTEE`) et le
-     calendrier montrent encore à un technicien le client de chaque contrat de la société : reprendre `regles_vues.contrats_lisibles`.
-   - Public : la page `/e/:token` n'a pas la balise qui interdit l'indexation (l'en-tête du serveur l'a).
+4. Cocher : chaque objet de la campagne a sa ligne, non cochée, dans le plan du propriétaire de ses fichiers ; la liste est dans
+   `taches-ecrites.md` (97 lignes : 76 construites dont 52 à rejouer, 1 écrite à appliquer, 20 pas construites). Ces lignes sont sur
+   la branche `l5-sav/suite`, sans PR : elles partent avec le prochain lot. Les défauts chez les autres propriétaires y sont aussi.
+   Le revenu récurrent des contrats lu par un technicien est déjà corrigé sur `main`.
+5. Poids des pages client (02/01/2027) : `/suivi` 344,9 → 224,3 Ko, `/e` 334,5 → 210,7 Ko, budget 250 Ko tenu (commit 3f489812b7, PR 1823).
 
 ### Ce qui attend le fondateur
 - La lecture des deux fiches d'entretien par son technicien (D6) ; Reda a dit « yes to all six » le 02/01, elles sont allumées.
