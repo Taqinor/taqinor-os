@@ -557,7 +557,7 @@ div:has(+ .lw-note-feuille) {
 .lw-note-feuille .chatter-note-box { margin-bottom: 0; }
 .lw-note-feuille .chatter-note-actions { flex-wrap: wrap; }
 .lw-note-feuille .chatter-note-file-preview { margin: 0; }
-.lw-note-feuille textarea.chatter-note-input { font-size: var(--t-16, 16px); }
+.lw-note-feuille textarea.chatter-note-input { font-size: var(--t-16, 16px); border-color: var(--contour-champ, var(--muted-foreground)); }
 @media (hover: hover) {
   .lw-thumbbar-btn:hover:not(:disabled):not([aria-disabled="true"]) {
     background: color-mix(in oklch, var(--muted-foreground) 8%, transparent);

@@ -277,8 +277,12 @@
   padding: 6px 6px 6px 16px;
   border-radius: var(--r-tuile);
   background: var(--surface-3);
+  /* L5F-244 — contour à 3:1, en ombre rentrée pour ne rien déplacer. */
+  box-shadow: inset 0 0 0 1px var(--contour-champ);
 }
-.lw-context-timeline .chatter-note-box:focus-within { box-shadow: 0 0 0 2px var(--filet-fort); }
+.lw-context-timeline .chatter-note-box:focus-within {
+  box-shadow: inset 0 0 0 1px var(--contour-champ), 0 0 0 2px var(--filet-fort);
+}
 .lw-context-timeline .chatter-note-box textarea.chatter-note-input {
   flex: 1 1 180px;
   width: auto;
