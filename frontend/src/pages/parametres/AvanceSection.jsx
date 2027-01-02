@@ -152,7 +152,7 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
         )
       })}
       {REGLAGES_CI_BOOLEENS.map(({ champ, label }) => (
-        <label key={champ} className="flex items-center gap-2 text-[12.5px]">
+        <label key={champ} className="flex min-h-11 items-center gap-2 text-[12.5px]">
           <input type="checkbox" name={champ} checked={!!f[champ]} onChange={set} />
           {label}
         </label>
@@ -318,7 +318,7 @@ export default function AvanceSection({
                      name="audit_retention_days"
                      value={form.audit_retention_days} onChange={set} />
             </Field>
-            <label className="sm:col-span-2 flex items-center gap-2.5 text-sm text-foreground">
+            <label className="sm:col-span-2 flex min-h-11 items-center gap-2.5 text-sm text-foreground">
               <input type="checkbox" name="password_require_complexity"
                      checked={!!form.password_require_complexity} onChange={set} />
               Exiger un mélange majuscule / minuscule / chiffre / caractère spécial

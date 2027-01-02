@@ -101,7 +101,7 @@ export default function FicheInterventionModelesSection() {
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Input className="flex-[2_1_10rem]" placeholder="Nom du modèle" value={newNom}
             onChange={(e) => { creation.effacer(); setNewNom(e.target.value) }} />
-          <Input className="flex-1" placeholder="Type d'intervention" value={newType}
+          <Input className="min-w-0 flex-[1_1_10rem]" placeholder="Type d'intervention" value={newType}
             onChange={(e) => { creation.effacer(); setNewType(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTemplate() } }} />
           <Button type="button" onClick={addTemplate} aria-label="Ajouter le modèle"><Plus className="size-4" aria-hidden="true" /></Button>
