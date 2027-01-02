@@ -472,12 +472,12 @@ export default function RelanceEtapeRow({
     // CADV119 — le frein refusé (409) garde le choix et dit sa phrase d'écran.
     if (refus.frein) setErreurFrein(nommerRefus('Frein principal', REFUS_FREIN_DECISION))
     if (refus.langue) setErreurLangue(refus.langue)
-    // Sans champ à corriger, la réponse se dé-choisit tout de suite ; son message reste sous les réponses.
+    // Sans aucun champ à corriger, la réponse se dé-choisit tout de suite ; son message reste sous les réponses.
     const nomme = estRefusNomme(err)
     setRefusee(nomme)
     if (refus.general || refus.muet) {
       setErreurOutcome(refus.general || messageRefus(err))
-      if (nomme) { setReponseId(null); setGroupeOuvert('') }
+      if (nomme && Object.keys(refus).every((cle) => cle === 'general' || cle === 'muet')) { setReponseId(null); setGroupeOuvert('') }
     }
   }
 
