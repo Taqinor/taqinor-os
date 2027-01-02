@@ -188,6 +188,38 @@ function premierContact(s) {
   return { valeur: `${formatNumber(part, { decimals: 0 })} %`, cas: mesures }
 }
 
+function DisciplineSuivi({ lignes, regle }) {
+  return (
+    <Bloc titre="Discipline de suivi">
+      <Tableau>
+        <thead><tr>
+          <th className={TH}>Membre</th><th className={cn(TH, CHIFFRE)}>Premier contact &lt; 5 min</th>
+          <th className={cn(TH, CHIFFRE)}>Relances en retard</th><th className={cn(TH, CHIFFRE)}>Jamais contactés</th>
+          <th className={cn(TH, CHIFFRE)}>En attente d’attribution</th>
+        </tr></thead>
+        <tbody>
+          {lignes.map((l) => (
+            <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
+              <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
+              <td className={cn(TD, CHIFFRE)}>
+                {premierContact(l.s).valeur}
+                {premierContact(l.s).cas > 0 && (
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">({l.s.premier_contact_mesures} mesurés)</span>
+                )}
+              </td>
+              <td className={cn(TD, CHIFFRE)}>{l.s.relances_en_retard}</td>
+              <td className={cn(TD, CHIFFRE)}>{l.s.leads_non_contactes}</td>
+              <td className={cn(TD, CHIFFRE)}>{l.s.leads_en_attente}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Tableau>
+      {/* R3 — ce que compte « Relances en retard », tel que servi ; absent, rien. */}
+      {regle && <p className="mt-2 text-xs text-muted-foreground" data-testid="regle-retards">{regle}</p>}
+    </Bloc>
+  )
+}
+
 export default function TableauxEquipe({ donnees, onEnregistre }) {
   const [cible, setCible] = useState(null)
   const { periode, metriques, membres, equipe_totaux: tot } = donnees
@@ -231,31 +263,7 @@ export default function TableauxEquipe({ donnees, onEnregistre }) {
         </Tableau>
       </Bloc>
 
-      <Bloc titre="Discipline de suivi">
-        <Tableau>
-          <thead><tr>
-            <th className={TH}>Membre</th><th className={cn(TH, CHIFFRE)}>Premier contact &lt; 5 min</th>
-            <th className={cn(TH, CHIFFRE)}>Relances en retard</th><th className={cn(TH, CHIFFRE)}>Jamais contactés</th>
-            <th className={cn(TH, CHIFFRE)}>En attente d’attribution</th>
-          </tr></thead>
-          <tbody>
-            {lignesSuivi.map((l) => (
-              <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
-                <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
-                <td className={cn(TD, CHIFFRE)}>
-                  {premierContact(l.s).valeur}
-                  {premierContact(l.s).cas > 0 && (
-                    <span className="ml-1 text-xs font-normal text-muted-foreground">({l.s.premier_contact_mesures} mesurés)</span>
-                  )}
-                </td>
-                <td className={cn(TD, CHIFFRE)}>{l.s.relances_en_retard}</td>
-                <td className={cn(TD, CHIFFRE)}>{l.s.leads_non_contactes}</td>
-                <td className={cn(TD, CHIFFRE)}>{l.s.leads_en_attente}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Tableau>
-      </Bloc>
+      <DisciplineSuivi lignes={lignesSuivi} regle={tot?.suivi?.regle_retards} />
 
       <Bloc titre="Pipeline">
         <Tableau>

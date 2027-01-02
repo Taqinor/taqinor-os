@@ -434,8 +434,8 @@ const demainCasa = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Ca
 
 async function ouvrirFile(etapes = [APPEL, MESSAGE_JOIGNABLE, TACHE]) {
   crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(etapes))
-  crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {} })
-  crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: {} })
+  crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { annulation: { possible: true } } })
+  crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: { annulation: { possible: true } } })
   crmApi.reporterRelanceEtape.mockResolvedValue({ data: {} })
   crmApi.annulerRelanceEtape.mockResolvedValue({ data: {} })
   crmApi.arreterCadence.mockResolvedValue({ data: {} })
@@ -1052,6 +1052,20 @@ describe('L5S-146 « Dernier geste »', () => {
     expect(annulerReport.mock.calls).toEqual([[CINQ[0].id, 'jeton-essai'], [CINQ[0].id, 'jeton-essai']])
     expect(crmApi.annulerRelanceEtape).not.toHaveBeenCalled()
     annulerReport.mockRestore()
+  })
+
+  it('R1 « Plus tard » laisse l’étape à faire : aucun « Annuler », le motif servi se lit', async () => {
+    serveurVivant(CINQ)
+    const motif = 'Cette étape est à faire : rien à annuler.'
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {
+      ...CINQ[0], statut: 'a_faire', due_at: '2099-03-02T09:00:00Z', annulation: { possible: false, motif, jusqu_a: null },
+    } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent(motif))
+    expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+    expect(screen.getByTestId('annonce-geste')).not.toHaveTextContent('Annuler est possible')
   })
 
   it('L5S-142 deux gestes jusqu’au message : « Pas joint », puis « Ouvrir le WhatsApp prêt » ; rien ne part seul', async () => {

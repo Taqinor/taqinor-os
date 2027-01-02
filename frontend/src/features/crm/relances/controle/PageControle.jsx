@@ -52,6 +52,8 @@ function BlocRetards({ donnees, commerciaux, ownerId, ouvert, onOuvrir }) {
         <span className="cs-nuit__nombre">{nombre(R)}</span>{' '}
         {R > 0 && ancien != null && <span className="cs-nuit__nom">la plus ancienne a {joursOuvres(ancien)}</span>}
       </p>
+      {/* R3 — ce que compte ce nombre, tel que servi ; absent, rien. */}
+      {donnees.exceptions?.en_retard?.regle && <p className="cs-nuit__nom">{donnees.exceptions.en_retard.regle}</p>}
       {/* D-SUIVI-24 — pourquoi ce nombre dépasse celui de la file : ces retards-là n'ont pas d'étape. */}
       {dontRappelsManuels(donnees.exceptions?.en_retard?.rappels_manuels) && (
         <p className="cs-nuit__nom" data-testid="controle-nuit-manuels">

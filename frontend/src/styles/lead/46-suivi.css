@@ -942,18 +942,19 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-appel__coche { display: inline-block; margin-right: 6px; color: var(--ok-texte); vertical-align: -3px; }
 .cs-appel__forme { justify-self: start; }
 /* Étroite : le numéro en haut, les issues en bas, le script défile entre les deux ; rien à faire défiler pour appeler ou noter. */
-.cs-suivi[data-disposition='etroite'] .cs-appel { margin-top: 8px; grid-template-rows: auto minmax(96px, 1fr) auto; max-height: calc(100dvh - var(--appel-hors)); scroll-margin-top: var(--appel-haut); }
-.cs-suivi[data-disposition='etroite'] { --appel-haut: 8px; --appel-hors: 128px; }
+.cs-suivi[data-disposition='etroite'] .cs-appel { margin-top: 8px; scroll-margin-top: var(--appel-haut); }
+.cs-suivi[data-disposition='etroite'] { --appel-haut: 8px; }
 .cs-suivi[data-disposition='etroite'] .cs-appel > .cs-issues { display: contents; }
-.cs-suivi[data-disposition='etroite'] .cs-appel .cs-issue--composer { order: -1; }
-.cs-suivi[data-disposition='etroite'] .cs-appel__zone { max-height: none; min-height: 0; }
+/* N4 — les suites des réponses sont entières, donc hautes : « Autre » et « Fermer » montent sous « Composer »,
+   le script garde une part bornée de l'écran et la suite de la page défile. */
+.cs-suivi[data-disposition='etroite'] .cs-appel :is(.cs-issue--composer, .cs-issues__bas) { order: -1; }
+.cs-suivi[data-disposition='etroite'] .cs-appel__zone { min-height: 96px; max-height: 30dvh; }
 .cs-issues { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .cs-issues__titre { margin: 0; font-size: var(--t-14); font-weight: 600; }
 .cs-issues__grille, .cs-issues__bas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cs-issue { display: grid; align-content: center; gap: 2px; min-height: var(--cible); padding: 8px 12px; border: 1px solid var(--filet-fort); border-radius: var(--r-tuile); background: var(--surface); color: var(--texte-2); font-size: var(--t-12); line-height: 16px; text-align: left; }
 .cs-issue > b { color: var(--texte-1); font-size: var(--t-14); line-height: 18px; }
 .cs-issue--composer { justify-content: center; gap: 2px 8px; text-align: center; }
-.cs-issue > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .cs-issue:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-action .cs-issue { position: relative; isolation: isolate; border-color: transparent; background: none; color: var(--nuit-detail); }
 .cs-action .cs-issue::before { content: ''; position: absolute; inset: 0; z-index: var(--z-derriere); border-radius: inherit; background: var(--nuit-texte); opacity: 0.1; }
@@ -981,6 +982,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-suivi .cs-ligne .cs-ligne__phrase { min-height: 0; }
   .cs-suivi :is(.cs-ligne__dessous, .cs-ligne__hors, .cs-suivi-outils) :is(.flex-wrap, [class*='gap-1'], .cs-report__heures), .cs-suivi .cs-suivi-outils { gap: 8px; }
   .cs-suivi :is(button, a):not(.cs-ligne__phrase) { min-width: var(--cible); }
+  /* N6 — ligne ouverte : le numéro à 8 px des gestes. */
+  .cs-suivi .cs-depliee { padding-top: 4px; }
   /* L5S-176 — la ligne marquée va jusqu'aux bords de la pièce. */
   .cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee] > .cs-ligne__rang { --bord: 29px; margin-inline: calc(-1 * var(--bord)); padding-inline: var(--bord); }
   .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] li[data-marquee] > .cs-ligne__rang { --bord: 37px; }

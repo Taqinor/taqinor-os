@@ -15,6 +15,7 @@ export default function BandeauAnnuler({ geste, occupe = false, onAnnuler, onCac
         <div className="cs-dernier" role="group" aria-label="Dernier geste" data-testid="bandeau-geste">
           <p className="cs-dernier__texte">
             <b><bdi>{geste.etape.lead_nom}</bdi></b>{' '}{phrase}
+            {geste.motif && <span className="cs-dernier__motif">{' '}{geste.motif}</span>}
             {geste.refus && <span role="alert" className="cs-dernier__refus">{geste.refus}</span>}
           </p>
           {geste.message && onOuvrirMessage && (

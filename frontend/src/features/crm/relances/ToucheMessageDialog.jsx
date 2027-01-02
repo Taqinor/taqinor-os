@@ -316,7 +316,8 @@ export default function ToucheMessageDialog({
             )}
           </div>
         )}
-        <DialogFooter>
+        {/* O3 — quatre boutons ne tiennent pas sur une rangée : ils passent à la ligne. */}
+        <DialogFooter className="sm:flex-wrap">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={sending}>
             Fermer
           </Button>

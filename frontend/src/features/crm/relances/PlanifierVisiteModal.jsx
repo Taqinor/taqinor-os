@@ -136,14 +136,18 @@ export default function PlanifierVisiteModal({
   // Liste des commerciaux assignables — même endpoint que le sélecteur
   // « Responsable » déjà utilisé dans le Suivi commercial (SectionPipeline
   // AssigneePicker), jamais un champ numérique brut.
+  // L5S-260 — une lecture en panne ne vide jamais la liste : elle reste, la panne se dit sous le champ,
+  // « Réessayer » relit.
+  const [panneUsers, setPanneUsers] = useState(false)
+  const [lecture, setLecture] = useState(0)
   useEffect(() => {
     if (!open) return undefined
     let active = true
     crmApi.getAssignableUsers()
-      .then((r) => { if (active) setUsers(r.data ?? []) })
-      .catch(() => { if (active) setUsers([]) })
+      .then((r) => { if (active) { setUsers(r.data ?? []); setPanneUsers(false) } })
+      .catch(() => { if (active) setPanneUsers(true) })
     return () => { active = false }
-  }, [open])
+  }, [open, lecture])
 
   const fermer = () => { if (!saving) onOpenChange(false) }
 
@@ -273,6 +277,12 @@ export default function PlanifierVisiteModal({
                 <option key={u.id} value={u.id}>{nomPersonne(u)}</option>
               ))}
             </select>
+            {panneUsers && (
+              <p className="form-error" role="alert" data-testid="pv-panne-techniciens">
+                La liste des techniciens n’a pas pu être lue.{' '}
+                <Button type="button" variant="outline" size="sm" onClick={() => setLecture((n) => n + 1)}>Réessayer</Button>
+              </p>
+            )}
           </FormField>
           <FormField label="Note (optionnelle)" htmlFor="pv-notes" error={erreurs.notes?.[0]}>
             <div className="flex items-start gap-2">

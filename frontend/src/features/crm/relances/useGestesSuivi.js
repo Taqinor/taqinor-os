@@ -61,13 +61,16 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
     effacerReponses(id)
     direEchec(id, null)
     if (etape) {
-      const annulation = res?.data?.statut && res.data.statut !== 'a_faire' ? res.data.annulation : null
+      // R1 — « Fait » et « Sauter » : « Annuler » seulement si le serveur le dit possible (« Plus tard » laisse
+      // l'étape à faire : refusé), sinon son motif. Un report, lui, se juge à son jeton.
+      const annulation = CLOTURES.includes(action) ? res?.data?.annulation : null
       setJournal((j) => [...j.filter((g) => g.id !== id), {
         id, etape, action, texte: direGeste(etape, action, action === 'reporter' ? { ...payload, ...dateRendue(res?.data) } : payload),
         suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : [direPassage(etape, res?.data), action === 'reporter' && direVeille(etape, payload, res?.data), messageProchaineTouche(res?.data?.prochaine_touche), direRetirees(res?.data?.etapes_retirees)].filter(Boolean).join(' ') || null,
         // Un report se défait avec le jeton que sa réponse porte ; sans jeton (longue veille), il ne s'annule pas.
         jeton: action === 'reporter' ? res?.data?.annulation_report ?? null : null,
-        annulable: action === 'reporter' ? Boolean(res?.data?.annulation_report) : CLOTURES.includes(action) && annulation?.possible !== false,
+        annulable: action === 'reporter' ? Boolean(res?.data?.annulation_report) : annulation?.possible === true,
+        motif: annulation?.possible === false ? annulation.motif : '',
         message: messageApres(etape, action, payload, res?.data), refus: '',
       }])
       setMontre(true)

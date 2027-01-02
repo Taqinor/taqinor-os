@@ -507,6 +507,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     // Le banc commun ne sert pas cette route : on la pose pour ce seul test.
     crmApi.annulerRelanceEtape = vi.fn().mockResolvedValue({ data: {} })
     await monterFile()
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...PREMIERE, statut: 'fait', annulation: { possible: true } } })
     await ouvrirLaFile()
     fait()
     await waitFor(() => expect(screen.getByTestId('bandeau-geste')).toBeInTheDocument())

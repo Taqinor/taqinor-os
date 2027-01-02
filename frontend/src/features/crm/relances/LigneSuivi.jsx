@@ -1,3 +1,4 @@
+import { placerALecran } from './placerALecran'
 import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
@@ -96,6 +97,15 @@ const SORTIES = ['classer', 'perdu']
 const ICONES = { appeler: Phone, whatsapp: MessageCircle, email: Mail }
 const ANCRES = { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp', reporter: 'geste-fixer-rappel' }
 
+// N2 — « Pas sur WhatsApp » choisi, au menu ou sous « Autre réponse » : sa case et « Confirmer » se placent à
+// l'écran (deux passes, comme N1 : le panneau finit de se monter entre les deux).
+function placerPasSurWhatsApp(bouton, zone) {
+  if (bouton?.textContent.trim() !== PARCOURS.modeles.pas_sur_whatsapp.label) return
+  const placer = () => placerALecran(zone.querySelector('[data-testid="confirmer-sans-ouverture"], textarea'), zone)
+  setTimeout(placer, 0)
+  setTimeout(placer, 300)
+}
+
 // La suite de boutons de `RelanceEtapeRow` qui mène à une réponse : son groupe, puis elle.
 function cheminVers(reponses, cible) {
   if (!cible) return []
@@ -132,13 +142,13 @@ function catalogue(etape, type, props) {
     // L5S-142 — un clic note la première réponse du groupe, comme « Fait » puis « Confirmer » ; `suite` se
     // lit avant ce clic.
     pasjoint: groupe && !verrou
-      ? { libelle: groupe.label, chemin: [groupe.label], directe: groupe.membres[0].reponse, suite: suiteAnnoncee(etape, groupe.membres[0].reponse) }
+      ? { libelle: groupe.label, chemin: [groupe.label], directe: groupe.membres[0].reponse, suite: suiteAnnoncee(etape, groupe.membres[0].reponse, props.joursOuvres) }
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
     // D-SUIVI-4 — le bouton s'écrit « Sans réponse » (mot de la table) ; le libellé entier de la réponse reste
     // le nom lu, avec le même mot en tête.
     // L5S-143 — message ouvert depuis l'ERP : un clic suffit. Sinon « Pas ouvert » demande d'abord la case.
     sansreponse: sansReponse && !verrou ? {
-      ...issue(sansReponse.label, sansReponse), directe: sansReponse, suite: suiteAnnoncee(etape, sansReponse),
+      ...issue(sansReponse.label, sansReponse), directe: sansReponse, suite: suiteAnnoncee(etape, sansReponse, props.joursOuvres),
       ...(heureTraite(etape.message_ouvert_le)
         ? { libelle: table.sans_reponse, nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse) }
         : { libelle: table.pas_ouvert, nom: PARCOURS.gestes.find((g) => g.id === 'pas_ouvert')?.nom_lu, panneau: true }),
@@ -233,6 +243,19 @@ export default function LigneSuivi(props) {
     return () => clearTimeout(minuterie)
   }, [suite, etape.id])
 
+  // N1 — une issue touchée dans le panneau d'appel ouvre son formulaire : il se place ENTIER à l'écran, une fois
+  // ouvert puis une fois le script replié (deux passes : le même résultat dans tous les moteurs).
+  const placerRef = useRef(false)
+  useEffect(() => {
+    if (!placerRef.current || !ouvert || suite.length) return undefined
+    const placer = () => {
+      const champs = dessous.current?.querySelectorAll('input, textarea, select')
+      if (champs?.length) placerALecran(champs[0].closest('label, .cs-champ') ?? champs[0], dessous.current)
+    }
+    const minuteries = [setTimeout(placer, 0), setTimeout(() => { placerRef.current = false; placer() }, 300)]
+    return () => minuteries.forEach(clearTimeout)
+  }, [ouvert, suite, montage])
+
   useEffect(() => {
     if (!focusRef.current || !ouvert || suite.length) return undefined
     const minuterie = setTimeout(() => {
@@ -326,7 +349,7 @@ export default function LigneSuivi(props) {
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 
-  // L5S-178 — au téléphone, « Appeler » est le vrai lien d'appel ; le script reste sous la ligne ouverte. La fiche
+  // L5S-178 — au téléphone, « Appeler » est le vrai lien d'appel, et la ligne s'ouvre sur son script (F7). La fiche
   // d'exemple garde son panneau : on ne compose pas pour s'exercer. « Par écrit uniquement » aussi : la ligne
   // ouverte le dit avant tout appel.
   const lienAppel = telephone && !etape.exemple && etape.lead_contact_preference !== 'whatsapp_only' && !etape.lead_pii_masquee && !etape.lead_ne_plus_contacter && busyId !== etape.id
@@ -348,7 +371,7 @@ export default function LigneSuivi(props) {
   const actionsAppel = !avecIssues ? null : [
     numeroAppel && { code: 'composer', libelle: 'Composer le numéro', suite: numeroLisible(etape.lead_telephone), href: numeroAppel },
     // Une `precision` décrit ce qui s'ouvre ensuite : elle se lit là-bas, pas pendant l'appel.
-    ...issuesEtape.map((r) => ({ code: r.id, libelle: r.label, suite: suiteAnnoncee(etape, { ...r, precision: '' }) })),
+    ...issuesEtape.map((r) => ({ code: r.id, libelle: r.label, suite: suiteAnnoncee(etape, { ...r, precision: '' }, props.joursOuvres) })),
     { code: 'autre', libelle: 'Autre issue' },
     { code: 'fermer', libelle: 'Fermer sans noter' },
   ].filter(Boolean)
@@ -360,7 +383,7 @@ export default function LigneSuivi(props) {
     if (reponse && reponseSansSaisie(etape, reponse) && !lireBrouillon(etape.id)) { envoyer(reponse); return }
     // Le script reste ouvert pendant qu'on note l'issue : aucun doré avant la fin de l'appel.
     if (code === 'fermer') { setAppel(false); setOuvert(false) }
-    else ouvrirPanneau(['Fait', ...(reponse ? cheminVers(reponsesDeLEtape(type, etape), reponse) : [])])
+    else { placerRef.current = true; ouvrirPanneau(['Fait', ...(reponse ? cheminVers(reponsesDeLEtape(type, etape), reponse) : [])]) }
   }
   const aDroite = Boolean(disposition?.large)
   const appelEnCours = Boolean(ouvert && enAppel && actionsAppel)
@@ -371,7 +394,8 @@ export default function LigneSuivi(props) {
   useEffect(() => {
     if (!appelEnCours || aDroite) return undefined
     // Après la ligne, qui se place elle-même à son ouverture.
-    const minuterie = setTimeout(() => racine.current?.querySelector('.cs-appel')?.scrollIntoView?.({ block: 'start' }), 0)
+    // N1 — jamais pendant qu'une issue ouvre son formulaire : le script, remonté un instant, le chasserait de l'écran.
+    const minuterie = setTimeout(() => { if (!placerRef.current) racine.current?.querySelector('.cs-appel')?.scrollIntoView?.({ block: 'start' }) }, 0)
     return () => clearTimeout(minuterie)
   }, [appelEnCours, aDroite])
 
@@ -429,7 +453,8 @@ export default function LigneSuivi(props) {
                   data-aide={porteAncres ? ANCRES[code] : undefined}
                   title={offre[code].directe && !offre[code].panneau ? offre[code].suite || undefined : undefined}
                   aria-label={offre[code].nom && offre[code].nom !== offre[code].libelle ? offre[code].nom : undefined}
-                  onClick={(e) => (lien ? enregistrerAppel(etape.id) : faire(code, e.detail === 0))}
+                  // F7 — le lien compose ; la ligne ne s'ouvre qu'après, pour que le lien touché reste en place.
+                  onClick={(e) => { if (!lien) { faire(code, e.detail === 0); return } enregistrerAppel(etape.id); setTimeout(() => faire(code), 0) }}
                 >
                   {Icone && <Icone className="size-4" aria-hidden="true" />}
                   {/* L5S-176 — au téléphone, « Il a répondu » s'écrit « Répondu » ; le nom lu reste entier. */}
@@ -494,13 +519,16 @@ export default function LigneSuivi(props) {
       )}
       {actif && retour && (
         <RetourAppel
-          etape={etape} rapides={issuesRapides} onAutre={autreIssue} occupe={busyId === etape.id} onFerme={fermerRetour}
+          etape={etape} joursOuvres={props.joursOuvres} rapides={issuesRapides} onAutre={autreIssue} occupe={busyId === etape.id} onFerme={fermerRetour}
           onEnvoyer={(reponse, note) => { fermerRetour(); envoyer(reponse, { note }) }}
         />
       )}
       {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (
-        <ul className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}>
+        <ul
+          className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}
+          onClick={(e) => placerPasSurWhatsApp(e.target.closest('button'), e.currentTarget)}
+        >
           <RelanceEtapeRow
             key={montage}
             {...props} busyId={busyId} porteAncres={porteAncres}

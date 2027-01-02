@@ -417,7 +417,8 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     if (sauf !== 'file') await screen.findAllByTestId('relance-etape-row')
     if (sauf !== 'chaine') await screen.findByTestId('chaine-commerciale-panel')
     if (sauf !== 'froide') await screen.findByTestId('liste-froide-card')
-    if (sauf !== 'echues') await screen.findByTestId('cad99-cadences-echues')
+    // F6 — sans file lue, le compte « à clore » ne se dit pas.
+    if (sauf !== 'echues' && sauf !== 'file') await screen.findByTestId('cad99-cadences-echues')
   }
 
   it('contrôle du suivi en panne : son bloc dit « Indisponible » et offre « Réessayer », la file reste', async () => {

@@ -47,7 +47,7 @@ export default function PanneauReponse({
             {montrees.map((r) => (
               <button key={r.id} type="button" className="cs-reponse" disabled={occupe || attendCase(r)} aria-describedby={attendCase(r) ? idGrise : undefined} onClick={() => choisir(r)}>
                 <b>{r.label}</b>
-                <span data-suite>{suiteAnnoncee(etape, r)}</span>
+                <span data-suite>{suiteAnnoncee(etape, r, joursOuvres)}</span>
                 {r.avertissement && <span className="cs-reponse__alerte">{r.avertissement}</span>}
               </button>
             ))}
@@ -64,7 +64,7 @@ export default function PanneauReponse({
         <ReporterRapide
           etape={etape} joursOuvres={joursOuvres} occupe={occupe} refus={refus} bouton={choisie.label}
           avant={<p className="text-sm font-medium">{choisie.label}</p>}
-          suite={<p className="text-xs text-muted-foreground">{suiteAnnoncee(etape, choisie)}</p>}
+          suite={<p className="text-xs text-muted-foreground">{suiteAnnoncee(etape, choisie, joursOuvres)}</p>}
           onChoisir={(date) => onEnvoyer(choisie, date)} onFerme={() => setChoisie(null)}
         />
       )}
@@ -75,7 +75,7 @@ export default function PanneauReponse({
             <input type="checkbox" checked={confirmee} onChange={(e) => setConfirmee(e.target.checked)} />
             <span>{choisie.confirmation}</span>
           </label>
-          <p className="text-xs text-muted-foreground">{suiteAnnoncee(etape, choisie)}</p>
+          <p className="text-xs text-muted-foreground">{suiteAnnoncee(etape, choisie, joursOuvres)}</p>
           <div className="flex flex-wrap gap-2">
             <BoutonDore type="button" size="sm" disabled={!confirmee || occupe} onClick={() => onEnvoyer(choisie)}>{choisie.label}</BoutonDore>
             <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={() => setChoisie(null)}>Revenir aux réponses</Button>
