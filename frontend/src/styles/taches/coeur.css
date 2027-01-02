@@ -325,3 +325,30 @@
 .tch .tch-bureau-agenda .agenda-echec { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; margin: 8px 0 4px;
   font-size: var(--tch-taille-texte); color: var(--tch-texte-doux); }
 .tch .tch-bureau-agenda .agenda-echec .bouton.lien { min-height: 44px; font-weight: 600; color: var(--tch-accent); }
+
+/* TT-77 — « Imprimer ma journée » : la feuille n'est là que le temps de l'impression (ImpressionJournee.jsx) ;
+   elle SEULE s'imprime, en noir sur blanc même en thème sombre. La page porte un NOM : le format et les marges
+   ne changent rien à l'impression des autres écrans. Les hauteurs en mm sont celles du plafond du composant. */
+.tch-impr { display: none; }
+@media print {
+  @page tch-journee { size: A4; margin: 14mm; }
+  html:has(> body > .tch-impr),
+  body:has(> .tch-impr) { height: auto !important; min-height: 0 !important; margin: 0; padding: 0;
+    overflow: visible !important; position: static !important; }
+  body:has(> .tch-impr) > :not(.tch-impr) { display: none !important; }
+  .tch-impr { display: block; page: tch-journee; color-scheme: light; background: Canvas; color: CanvasText;
+    font-family: var(--tch-font-texte); overflow-wrap: anywhere; }
+  .tch-impr :is(h1, h2, p, ul, li) { margin: 0; padding: 0; color: inherit; font-family: inherit; letter-spacing: 0; }
+  .tch-impr h1 { height: 14mm; font-size: 18pt; line-height: 9mm; font-weight: 700; }
+  .tch-impr h2 { box-sizing: border-box; height: 9mm; padding-top: 3mm; font-size: 11pt; line-height: 5mm;
+    font-weight: 700; text-transform: uppercase; border-bottom: 0.3mm solid CanvasText; break-after: avoid; }
+  .tch-impr ul { list-style: none; }
+  .tch-impr li { display: flex; gap: 3mm; padding: 1.25mm 0; break-inside: avoid; }
+  .tch-impr-case { flex: none; box-sizing: border-box; width: 4mm; height: 4mm; margin-top: 0.5mm;
+    border: 0.3mm solid CanvasText; border-radius: 0.5mm; }
+  .tch-impr-corps { flex: 1; min-width: 0; }
+  .tch-impr-titre { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+    font-size: 11pt; line-height: 5mm; }
+  .tch-impr-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 9pt; line-height: 4mm; }
+  .tch-impr p { height: 7mm; font-size: 11pt; line-height: 7mm; }
+}

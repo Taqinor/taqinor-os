@@ -91,7 +91,8 @@ référence données/API.
 | Nom de l'app | Tâches |
 | Onglets (`nav.items`, dernière vague) | Aujourd'hui · À trier · Projets · Agenda |
 | Pastille d'À trier | `{boite_reception}` (masquée à 0) |
-| ⋯ d'Aujourd'hui | Alléger ma journée · Faire le bilan (tant que la journée n'est pas close, R4-02) · Réorganiser · Sélectionner · En faire mon accueil |
+| ⋯ d'Aujourd'hui | Alléger ma journée · Faire le bilan (tant que la journée n'est pas close, R4-02) · Réorganiser · Sélectionner · Imprimer ma journée (marche hors ligne) · En faire mon accueil |
+| Feuille imprimée (TT-77) | « Ma journée · {jour en toutes lettres} {année} » ; « Rendez-vous · Essentielles · Prévues · À rendre » ; « à rendre le {jour}[ {année}][ à HH:MM] » ; « Tâche confidentielle » ; « Rien de prévu aujourd'hui. » ; « et 1 autre » / « et {n} autres » |
 | ⋯ (suite, tous les écrans) | Revue de la semaine · Mon rythme · Supprimées (R2-125) · Réglages |
 | Loupe | Chercher dans mes tâches |
 | Rangée du haut sur iPhone (barre de l'ERP masquée dans Tâches) | ☰ « Ouvrir le menu » (le tiroir de l'ERP) · cloche « Notifications : {n} » (« 99+ » au-delà de 99 ; sans compte : « Notifications » ; celle de l'ERP) ; au défilement, le titre de la page en compact |

@@ -10,6 +10,7 @@ import Sections, {
 import { FeuilleLier, useLierActivite } from '../../features/taches/aujourdhui/LignesErp'
 import Replies, { useARevoir } from '../../features/taches/aujourdhui/Replies'
 import FeuilleBilan from '../../features/taches/aujourdhui/FeuilleBilan'
+import useImpressionJournee from '../../features/taches/aujourdhui/useImpressionJournee'
 import FeuilleAlleger, { candidatesAlleger } from '../../features/taches/aujourdhui/FeuilleAlleger'
 import { actionsJournee, barreJournee, progressionApres, useModesJournee } from '../../features/taches/aujourdhui/MenuJournee'
 import ColonneBureau, { ColonneProjets } from '../../features/taches/aujourdhui/ColonneBureau'
@@ -1046,6 +1047,8 @@ export default function Aujourdhui() {
     glissable,
   }), [donnees, estampilles, fileDuJour.reports, restes, invite, focusPrevu, modes.reorganiser, modes.selection, glissable])
 
+  const papier = useImpressionJournee(donnees, contexte) // TT-77 — « Imprimer ma journée »
+
   // Clavier (spec-7 §5) : j/k, Espace, * … ; jamais une touche seule qui fait disparaître une ligne
   const racine = useClavierListe((action, { cle }) => {
     const item = cle ? chercher(donnees, cle) : null
@@ -1191,6 +1194,7 @@ export default function Aujourdhui() {
     onBilan: () => ouvrirFeuille('bilan', { jour: null }),
     onReorganiser: () => modes.setReorganiser((v) => !v),
     onSelectionner: modes.basculerSelection,
+    onImprimer: donnees ? papier.imprimer : null,
   })
   const barreSelection = barreJournee(modes, donnees, () => setFeuille({ type: 'jour_lot' }))
   // R4-09 — hors ligne, la coquille dit déjà « Hors ligne · dernière synchro à … » : un seul message, jamais aussi
@@ -1291,6 +1295,7 @@ export default function Aujourdhui() {
       selection={barreSelection}
       saisieBureau={false}
     >
+      {papier.feuille}
       {bureau ? (
         <div className="tch-bureau">
           <ColonneProjets ecarts={ecartsProjets} />

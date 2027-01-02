@@ -57,7 +57,7 @@ describe('TCH79 — menu ⋯ d\'Aujourd\'hui', () => {
     await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
     const noms = (await screen.findAllByRole('menuitem')).map((n) => n.textContent)
     expect(noms).toEqual([
-      'Alléger ma journée', 'Faire le bilan', 'Réorganiser', 'Sélectionner', 'En faire mon accueil',
+      'Alléger ma journée', 'Faire le bilan', 'Réorganiser', 'Sélectionner', 'Imprimer ma journée', 'En faire mon accueil',
       'Revue de la semaine', 'Mon rythme', 'Supprimées', 'Réglages',
     ])
   })

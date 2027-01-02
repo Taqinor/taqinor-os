@@ -766,6 +766,13 @@ La pastille ne change qu'à l'ouverture ou au push suivant (limite dite).
   (tâches ET activités ERP), plafonné à 99 ; JAMAIS Proposé (A16-N5) ; peut valoir 0 (→ `clearAppBadge`). Ni À revoir,
   En attente, À trier, ni obligations. Calculée par `compter_journee` pour `badge/`, `aujourdhui/` et `notify(badge=n)`.
 
+### 4.9 bis « Imprimer ma journée » (TT-77, décision du 02/01/2027)
+
+UNE page A4, lisible en noir et blanc, tirée de la journée que l'écran a déjà lue (aucune requête, marche hors ligne) :
+rendez-vous, essentielles, prévues (« Ce soir » compris, l'heure d'abord), à rendre. Ni Proposé, ni À revoir, ni En attente,
+ni ce qui est fait. Une confidentielle n'a ni titre ni projet. Ce qui ne tient pas est compté (« et {n} autres »).
+L'impression des autres écrans ne change pas.
+
 ### 4.10 La carte du moment (`carte_du_moment`, valeurs de `CarteDuMoment`)
 
 Une seule, la première vraie dans cet ordre (spec-7 r3.1 §4) ; le navigateur insère « Reprendre » (brouillon de

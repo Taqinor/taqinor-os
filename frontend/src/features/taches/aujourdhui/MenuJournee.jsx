@@ -10,7 +10,7 @@ import { PHRASE_HORS_LIGNE } from './Sections'
 
 /* ============================================================================
    TCH79 — Le menu ⋯ d'Aujourd'hui (reference/textes.md §2.1) : « Alléger ma journée »,
-   « Réorganiser », « Sélectionner », « En faire mon accueil » ; la coquille y ajoute Revue,
+   « Réorganiser », « Sélectionner », « Imprimer ma journée », « En faire mon accueil » ; la coquille y ajoute Revue,
    Mon rythme, Supprimées (avec ses derniers gestes) et Réglages (spec-7 §2 « Plus »).
    · Alléger : ouvre la feuille (FeuilleAlleger) — grisé hors ligne ;
    · Réorganiser : bascule le mode ▲▼ des lignes de la journée (Alt+↑/↓ au clavier) ;
@@ -44,7 +44,7 @@ async function faireMonAccueil() {
  * portée même si la carte du moment dit autre chose.
  */
 export function actionsJournee({
-  enLigne, peutAlleger = true, onAlleger, peutBilan = false, onBilan, onReorganiser, onSelectionner,
+  enLigne, peutAlleger = true, onAlleger, peutBilan = false, onBilan, onReorganiser, onSelectionner, onImprimer,
 }) {
   const garde = (action) => () => (enLigne ? action() : annoncer(PHRASE_HORS_LIGNE))
   return [
@@ -52,6 +52,7 @@ export function actionsJournee({
     ...(peutBilan && onBilan ? [{ libelle: 'Faire le bilan', onSelect: garde(onBilan) }] : []),
     { libelle: 'Réorganiser', onSelect: onReorganiser },
     { libelle: 'Sélectionner', onSelect: onSelectionner },
+    ...(onImprimer ? [{ libelle: 'Imprimer ma journée', onSelect: onImprimer }] : []), // TT-77 — marche hors ligne
     { libelle: 'En faire mon accueil', onSelect: garde(faireMonAccueil) },
   ]
 }
