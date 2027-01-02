@@ -10,8 +10,11 @@ ARABE_RELU = False
 
 
 def en_arabe(client):
-    """Le client est réglé en arabe (``langue_document`` de sa fiche) et l'arabe est allumé."""
-    return ARABE_RELU and getattr(client, 'langue_document', None) == 'ar'
+    """L'arabe est allumé et la fiche du client est réglée en arabe PAR UNE PERSONNE. Un lead
+    « Darija » règle aussi sa fiche en arabe, tout seul, à la création du client : ce client-là
+    lit le français et garde le bouton (fondateur, 02/01/2027)."""
+    return (ARABE_RELU and getattr(client, 'langue_document', None) == 'ar'
+            and not client.leads.filter(langue_preferee='darija').exists())
 
 
 def _isole(texte):

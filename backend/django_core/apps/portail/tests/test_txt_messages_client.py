@@ -193,3 +193,14 @@ class MessagesAuClientTests(TestCase):
         for lien in (dossier, suivi):
             self.assertTrue(lien['message'].endswith(f": {lien['url']}?langue=ar"), lien['message'])
         self.assertIn('\u2068Nadia Alaoui\u2069', corps[0])
+
+    def test_n_allume_le_client_venu_d_un_lead_darija_lit_le_francais(self):
+        """Fondateur, 02/01/2027 : « Darija » ne met pas l'arabe d'office, le client a le bouton."""
+        from apps.crm.models import Lead
+        from apps.crm.services import resolve_client_for_lead
+        from apps.portail.messages_arabe import en_arabe
+        lead = Lead.objects.create(company=self.co, nom='Darija', telephone='0612345699', langue_preferee='darija')
+        client = resolve_client_for_lead(lead)
+        self.assertEqual(client.langue_document, 'ar')  # posé par le CRM, pas par une personne
+        with patch('apps.portail.messages_arabe.ARABE_RELU', True):
+            self.assertFalse(en_arabe(client))
