@@ -11,6 +11,8 @@ Sorties : `apercu_saisie` (analyse et collage → forme de `saisie_apercu.json`,
 testés dans `saisie/` : ce module les BRANCHE, il ne les réécrit pas. Un texte collé ou dicté est
 une DONNÉE, jamais une consigne.
 """
+import datetime
+
 from django.http import Http404
 from django.utils import timezone
 from drf_spectacular.extensions import OpenApiSerializerFieldExtension
@@ -282,6 +284,9 @@ class IgnorerSerializer(serializers.Serializer):
     source = ChaineStricte(max_length=280)
 
 
+#: `il_y_a` : une phrase tapée hors ligne se lit au jour où elle a été ÉCRITE (« demain ») : son âge, en secondes.
+AGE_MAX = 30 * 86400
+
 #: Corps de `saisie-rapide/` (api.md §4), types STRICTS. `lignes` y est lu ligne par ligne par `valider_lignes`
 #: (une erreur par ligne, `{"lignes": {"3": …}}`) : le schéma publie la LIGNE (`views/saisie.SAISIE_RAPIDE`).
 CHAMPS_SAISIE = {
@@ -295,6 +300,7 @@ CHAMPS_SAISIE = {
     'proprietaire_attendu': _facultatif(EntierStrict),
     'ignorer': _facultatif(serializers.ListField, child=IgnorerSerializer(), max_length=100),
     'apercu': _facultatif(BooleenStrict),
+    'il_y_a': _facultatif(EntierStrict, min_value=0, max_value=AGE_MAX),
 }
 SaisieEntreeSerializer = type('SaisieEntreeSerializer', (serializers.Serializer,), {
     **CHAMPS_SAISIE, 'lignes': _facultatif(serializers.ListField, child=serializers.DictField()),
@@ -423,8 +429,9 @@ def apercu_saisie(user, donnees, *, assistant=False, aujourdhui=None, maintenant
     """
     textes = _textes_de(donnees)
     _limites(textes, assistant)
-    aujourdhui = aujourdhui or timezone.localdate()
-    maintenant = maintenant or timezone.localtime()
+    if maintenant is None:
+        maintenant = timezone.localtime() - datetime.timedelta(seconds=donnees.get('il_y_a') or 0)
+    aujourdhui = aujourdhui or maintenant.date()
     connus = _connus(user, assistant)
     imposer = (projet_choisi(user, donnees['projet_id'], assistant=assistant)
                if donnees.get('projet_id') is not None else None)

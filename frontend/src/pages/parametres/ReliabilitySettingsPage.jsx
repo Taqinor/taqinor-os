@@ -7,12 +7,14 @@ import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
 import { useEffect, useState } from 'react'
 import { BellRing } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
-import { Card, CardContent, Input, Label, Switch } from '../../ui'
+import { Card, CardContent, Input, Switch } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { frErrDetail as frErr } from '../../lib/frErr'
-import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
+import { PageChargement, PageReglages } from './EtatsSection'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { FormulairePage } from './FormulaireReglage'
+import { Field } from './peComponents'
 import useFormulaireReglages from './useFormulaireReglages'
-import useBrouillonGarde from './useBrouillonGarde'
 import { LectureEchouee } from './SectionEnregistrement'
 
 const DEFAUTS = {
@@ -40,6 +42,11 @@ const INTERRUPTEURS = [
   },
 ]
 
+const NOMS = {
+  ...Object.fromEntries(INTERRUPTEURS.map(({ cle, titre }) => [cle, titre])),
+  notifier_incident_region: 'Région suivie',
+}
+
 function depuisServeur(data) {
   const d = data ?? {}
   return {
@@ -52,10 +59,14 @@ function depuisServeur(data) {
 
 export default function ReliabilitySettingsPage() {
   const {
-    form, setForm, loading, setLoading, saving, setSaving, setField,
-    resultat, reussir, refuser,
+    form, setForm, loading, setLoading, setField,
   } = useFormulaireReglages(DEFAUTS)
-  const recaler = useBrouillonGarde(form) // TP-08
+  const formulaire = useFormulaireReglage(form, {
+    lire: () => parametresApi.getReliabilitySettings().then((r) => depuisServeur(r.data)),
+    poser: setForm,
+    noms: NOMS,
+  })
+  const { recaler } = formulaire
   // TP-42 — droit d'écriture du serveur (`core.maintenance_windows.FiabilitePermission`).
   const estAdmin = useIsAdmin()
   const direction = useHasPermission(null, ['Directeur', 'Administrateur'])
@@ -78,19 +89,13 @@ export default function ReliabilitySettingsPage() {
     return () => { active = false }
   }, [setForm, setLoading, recaler, essai])
 
-  const submit = (e) => {
-    e.preventDefault()
-    if (lectureEchouee) return
-    setSaving(true)
-    parametresApi.saveReliabilitySettings(form)
+  const enregistrer = () => {
+    if (lectureEchouee || !formulaire.modifie) return
+    formulaire.enregistrer((changes) => parametresApi.saveReliabilitySettings(changes)
       .then((r) => {
-        setForm(depuisServeur(r.data))
-        recaler()
-        reussir()
+        setForm((f) => depuisServeur({ ...f, ...r.data }))
         toast.success('Réglages de fiabilité enregistrés.')
-      })
-      .catch(refuser)
-      .finally(() => setSaving(false))
+      }))
   }
 
   if (loading) return <PageChargement />
@@ -99,8 +104,7 @@ export default function ReliabilitySettingsPage() {
     <PageReglages titre="Réglages fiabilité"
       sousTitre="Ce que votre société reçoit et affiche au sujet de la disponibilité du service.">
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat}
-        lectureSeule={!peutAdministrer}>
+      <FormulairePage formulaire={formulaire} save={enregistrer} peutModifier={peutAdministrer}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -108,7 +112,8 @@ export default function ReliabilitySettingsPage() {
               Notifications et affichage
             </h2>
             {INTERRUPTEURS.map(({ cle, titre, aide }) => (
-              <div key={cle} className="flex items-center justify-between gap-3 rounded-md border p-3">
+              <Field key={cle} champ={cle}>
+              <div className="flex items-center justify-between gap-3 rounded-md border p-3">
                 <div>
                   <p className="text-sm font-medium">{titre}</p>
                   <p className="text-xs text-muted-foreground">{aide}</p>
@@ -120,9 +125,11 @@ export default function ReliabilitySettingsPage() {
                   aria-label={titre}
                 />
               </div>
+              </Field>
             ))}
             <div className="max-w-sm">
-              <Label htmlFor="fiab-region">Région suivie pour les maintenances</Label>
+              <Field label="Région suivie pour les maintenances" htmlFor="fiab-region"
+                champ="notifier_incident_region">
               <Input
                 id="fiab-region"
                 value={form.notifier_incident_region}
@@ -130,13 +137,14 @@ export default function ReliabilitySettingsPage() {
                 placeholder="Vide = toutes les régions"
                 onChange={(e) => setField('notifier_incident_region', e.target.value)}
               />
+              </Field>
               <p className="mt-1 text-xs text-muted-foreground">
                 Renseignée, seules les maintenances de cette région (ou sans région) sont annoncées.
               </p>
             </div>
           </CardContent>
         </Card>
-      </FormulaireReglages>
+      </FormulairePage>
       )}
     </PageReglages>
   )

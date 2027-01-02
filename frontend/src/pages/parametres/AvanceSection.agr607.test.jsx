@@ -90,7 +90,7 @@ describe('AGR607 — écart de recette pompage toléré', () => {
                                      erreur={{ [CHAMP_ECART_RECETTE]: [message] }} />)
     expect(screen.getByRole('alert')).toHaveTextContent(message)
     expect(champ()).toHaveAttribute('aria-invalid', 'true')
-    expect(champ()).toHaveAttribute('aria-describedby', 'pe-ecart-recette-erreur')
+    expect(champ()).toHaveAccessibleDescription(expect.stringContaining(message))
     expect(screen.queryByText(/sans verdict/)).toBeNull()
   })
 

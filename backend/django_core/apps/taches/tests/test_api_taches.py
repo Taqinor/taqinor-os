@@ -1643,6 +1643,70 @@ class RegleDeRecurrenceTests(BaseApi):
         self._patch(regle, {'jours_semaine': '0100000'})
         self.assertEqual(_relue(retard).jour_prevu, _j(-3))
 
+    def test_la_derniere_occurrence_faite_ou_sautee_ferme_la_serie(self):
+        for geste in ('terminer', 'sauter'):
+            with self.subTest(geste=geste):
+                regle = _serie_hebdo(self.u1, date_fin=_j(3), frequence='quotidien')
+                tache = _occurrence(self.u1, regle, _j(3))
+                corps = self._post(f'taches/{tache.pk}/{geste}/').json()
+                regle.refresh_from_db()
+                self.assertEqual((corps['suivante'], regle.actif), (None, False))
+                self.assertFalse(Tache.objects.filter(recurrence=regle, statut=StatutTache.A_FAIRE).exists())
+
+    def test_sauter_ne_touche_ni_la_regle_ni_les_occurrences_passees(self):
+        regle = _serie_hebdo(self.u1, frequence='quotidien')
+        hier = _occurrence(self.u1, regle, _j(-1), statut=StatutTache.FAIT, fait_le=timezone.now())
+        tache = _occurrence(self.u1, regle, _j(0))
+        corps = self._post(f'taches/{tache.pk}/sauter/').json()
+        regle.refresh_from_db()
+        self.assertEqual((regle.actif, regle.frequence, regle.date_debut), (True, 'quotidien', _j(-7)))
+        self.assertEqual((_relue(hier).statut, corps['suivante']['jour_prevu']), (StatutTache.FAIT, _j(1).isoformat()))
+
+    def test_celle_ci_seule_deplacer_ne_change_pas_la_serie(self):
+        """« Celle-ci seulement » : la déplacer d'un jour ne décale pas les suivantes."""
+        regle = _serie_hebdo(self.u1, frequence='quotidien', intervalle=7, date_debut=_j(0))
+        tache = _occurrence(self.u1, regle, _j(0))
+        self._post(f'taches/{tache.pk}/planifier/',
+                   {'jour_prevu': _j(2).isoformat(), 'lock_version': _relue(tache).lock_version})
+        self.assertEqual((_relue(tache).jour_prevu, _relue(tache).occurrence_du), (_j(2), _j(0)))
+        suivante = self._post(f'taches/{tache.pk}/terminer/').json()['suivante']
+        self.assertEqual(suivante['jour_prevu'], _j(7).isoformat())
+
+    def test_toutes_les_suivantes_la_regle_change_sans_l_ouverte(self):
+        regle = _serie_hebdo(self.u1, frequence='quotidien', intervalle=7, date_debut=_j(0))
+        tache = _occurrence(self.u1, regle, _j(0))
+        self._patch(regle, {'intervalle': 3})
+        self.assertEqual(_relue(tache).jour_prevu, _j(0))
+        suivante = self._post(f'taches/{tache.pk}/terminer/').json()['suivante']
+        self.assertEqual(suivante['jour_prevu'], _j(3).isoformat())
+
+    def test_arretee_la_tache_ne_dit_plus_qu_elle_se_repete_et_la_serie_reprend(self):
+        regle, tache = self._regle()
+        self.assertTrue(self._get(f'taches/{tache.pk}/').json()['recurrente'])
+        self._patch(regle, {'actif': False})
+        fiche = self._get(f'taches/{tache.pk}/').json()
+        self.assertEqual((fiche['recurrente'], fiche['recurrence']['actif']), (False, False))
+        reponse = self._patch(regle, {'actif': True, 'frequence': 'quotidien', 'jours_semaine': '0000000'})
+        self.assertTrue(reponse.json()['tache']['recurrente'])
+        self.assertIsNotNone(self._post(f'taches/{tache.pk}/terminer/').json()['suivante'])
+
+    def test_passer_du_dernier_vendredi_a_une_date_du_mois(self):
+        """La fiche remet à zéro ce que le choix ne dit pas : sinon le rang l'emporterait sur le quantième."""
+        regle, _tache = self._regle(frequence='mensuel', jours_semaine='0000100', rang_dans_mois=-1)
+        reponse = self._patch(regle, {'frequence': 'mensuel', 'intervalle': 1, 'jour_du_mois': 5,
+                                      'jours_semaine': '0000000', 'rang_dans_mois': None})
+        self.assertEqual(reponse.json()['tache']['recurrence']['libelle'], 'chaque mois le 5')
+
+    def test_la_phrase_avec_une_fin_cree_une_serie_qui_finit(self):
+        fin = _j(20)
+        texte = f"Arroser chaque jour jusqu'au {fin:%d/%m/%Y}"
+        lignes = self._post('saisie-rapide/', {'texte': texte, 'apercu': True}).json()['lignes']
+        reponse = self._post('saisie-rapide/', {'apercu': False, 'lignes': [
+            {'index': 0, 'client_id': 'serie-fin:0', 'titre': lignes[0]['titre'], **lignes[0]['champs']}]})
+        self.assertEqual(reponse.status_code, 201, reponse.content[:400])
+        tache = Tache.objects.get(titre='Arroser')
+        self.assertEqual((tache.jour_prevu, tache.recurrence.date_fin), (_j(0), fin))
+
     def test_valeurs_refusees_sous_leur_champ(self):
         regle, _tache = self._regle()
         for corps, champ in (({'frequence': 'toutes'}, 'frequence'), ({'intervalle': 0}, 'intervalle'),

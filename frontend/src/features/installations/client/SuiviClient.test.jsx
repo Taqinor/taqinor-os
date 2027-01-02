@@ -13,6 +13,7 @@ api.getInterventionPubliqueSilencieuse = api.getInterventionPublique
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
 import SuiviClient from './SuiviClient'
+import { LangueContexte } from '../../lien/langueLien'
 import InterventionSuiviPublicPage from '../../../pages/installations/InterventionSuiviPublicPage'
 
 /* ACHT1371 — « Suivi du client » : les sept étapes avec les MOTS DU CLIENT
@@ -1020,5 +1021,27 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
     rendre()
     expect(await screen.findByRole('alert')).toHaveTextContent(/trop ancien ou incomplet/)
+  })
+})
+
+describe('MAQ-5 et MAQ-6 : le parcours rejoué à côté des maquettes', () => {
+  const PHOTOS = { type: 'photo', date: '2026-12-20', texte: 'Photos de votre chantier' }
+  it('une photo que le stockage ne rend pas disparaît, et sa ligne avec la dernière', () => {
+    const { container } = render(<SuiviClient suivi={{ ...SUIVI, nouvelles: [
+      { ...PHOTOS, photo_url: '/p1' }, { ...PHOTOS, photo_url: '/p2' }] }} />)
+    const images = () => [...container.querySelectorAll('.ch-suivi__vignette img')]
+    expect(images()).toHaveLength(2)
+    fireEvent.error(images()[0])
+    expect(images().map((i) => i.getAttribute('src'))).toEqual(['/p2'])
+    fireEvent.error(images()[0])
+    expect(screen.queryByText('Photos de votre chantier')).toBeNull()
+  })
+  it('en arabe aussi, la date du titre garde sa couleur', async () => {
+    const { traduire } = await import('../../lien/arabe')
+    const { container } = render(
+      <LangueContexte.Provider value={traduire}><SuiviClient suivi={{ ...SUIVI, etapes: EXEMPLE.etapes }} /></LangueContexte.Provider>)
+    const date = container.querySelector('h1 .ch-suivi__date')
+    expect(date?.textContent).toMatch(/[\u0600-\u06ff]/)
+    expect(container.querySelector('h1').textContent).toContain(date.textContent)
   })
 })

@@ -33,6 +33,9 @@
   display: block; margin-top: 2px; font-size: 0.875rem; line-height: 1.4;
   color: var(--muted-foreground); overflow-wrap: anywhere;
 }
+/* Trois lignes dans la cloche, six dans la liste ; la compacte en montre une. */
+.nb-ligne-phrase { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.nl-carte .nb-ligne-phrase { -webkit-line-clamp: 6; }
 .nb-ligne-calme {
   display: flex; align-items: center; gap: 4px; margin-top: 4px;
   font-size: 0.8rem; color: var(--muted-foreground);
@@ -192,7 +195,7 @@
 .nl-compact .nb-ligne { padding-top: 4px; padding-bottom: 0; }
 .nl-compact .nb-ligne-avatar { width: 28px; height: 28px; font-size: 0.7rem; }
 .nl-compact .nb-ligne-type { display: none; }
-.nl-compact .nb-ligne-phrase { margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nl-compact .nb-ligne-phrase { display: block; margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nl-compact .nb-ligne-pied, .nl-compact .nb-gestes { padding-left: 40px; }
 /* Quatre vues sur un téléphone : deux par rang, chacune sur une ligne. */
 @media (max-width: 560px) {
@@ -243,8 +246,20 @@
 /* NT-23 — la panne se voit, « à jour » aussi. */
 .nb-panne { margin: 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--destructive) 8%, var(--card)); }
 .nb-panne > svg, .nb-panne strong { color: var(--destructive); }
+.nb-reessayer { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
 .nb-a-jour {
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
   background: color-mix(in srgb, var(--success) 12%, var(--card)); color: var(--success);
 }
 @media (max-width: 768px) { .nl-carte .nb-section { margin-bottom: 10px; } }
+/* Sans raison devant lui, « Régler » commence au ras du texte. */
+.nb-ligne-pied > .nb-ligne-geste:first-child { padding-left: 0; min-width: 0; }
+
+/* NT-37 — au clavier et en gros caractères (200 %) : la ligne atteinte ne passe
+   pas sous « Voir toute la liste », et rien ne sort de l'écran. */
+.nb-panel { scroll-padding-bottom: 56px; }
+.nb-panel:focus { outline: none; }
+.nb-header, .nb-ligne-tete, .nb-ligne-pied { flex-wrap: wrap; }
+.nb-ligne-objet { flex: 1 1 9em; min-width: 0; }
+.nl-filtres .nb-vues { flex-wrap: wrap; max-width: 100%; }
+@media (max-width: 768px), (pointer: coarse) { .nb-ligne-pied > .nb-ligne-geste:first-child { min-width: 44px; } }

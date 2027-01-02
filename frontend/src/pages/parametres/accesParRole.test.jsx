@@ -65,9 +65,9 @@ describe.each(['Commercial responsable', 'Technicien responsable'])('%s, section
   afterEach(cleanup)
 
   it.each(onglets.filter((s) => s.acces[nom] === 'cache').map((s) => s.cle))(
-    '« %s » cachée : son adresse ouvre « Société & identité »', async (cle) => {
+    '« %s » cachée : son adresse ouvre l’accueil des réglages', async (cle) => {
       rendreParametresEntreprise(auth(nom), `/?onglet=${cle}`)
-      expect((await menu()).getByRole('button', { name: 'Société & identité' }))
+      expect((await menu()).getByRole('button', { name: 'Accueil des réglages' }))
         .toHaveAttribute('aria-current', 'page')
     })
 

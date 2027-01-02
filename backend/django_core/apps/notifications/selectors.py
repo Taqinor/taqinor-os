@@ -295,6 +295,16 @@ def est_hors_fenetre_silence(moment, company) -> bool:
 
 
 # ── APAR20 — destinataires INTERNES des notifications ───────────────────────
+def sans_acces_termine(comptes):
+    """``comptes`` (queryset) moins ceux dont l'accès a pris fin. La règle est
+    ``peut_se_connecter`` ; elle ne s'applique qu'aux comptes dont l'accès a
+    une date de fin."""
+    from authentication.selectors import peut_se_connecter
+    finis = [compte.pk for compte in comptes.filter(
+        acces_jusquau__isnull=False) if not peut_se_connecter(compte)]
+    return comptes.exclude(pk__in=finis) if finis else comptes
+
+
 def utilisateurs_internes_actifs(company):
     """QuerySet des comptes ACTIFS et INTERNES (``portee='interne'``) de
     ``company`` — l'UNIQUE base de tout destinataire « toute la société / par
@@ -304,5 +314,5 @@ def utilisateurs_internes_actifs(company):
     ``adminops.views_annonces.destinataires_annonce``)."""
     from django.contrib.auth import get_user_model
     User = get_user_model()
-    return User.objects.filter(
-        company=company, is_active=True, portee=User.PORTEE_INTERNE)
+    return sans_acces_termine(User.objects.filter(
+        company=company, is_active=True, portee=User.PORTEE_INTERNE))

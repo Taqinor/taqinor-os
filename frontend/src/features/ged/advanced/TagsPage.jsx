@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, Tag as TagIcon, Link2, Unlink } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
   Label, Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent,
   SelectItem, Tag, Tabs, TabsList, TabsTrigger, TabsContent, toast,
 } from '../../../ui'
@@ -14,6 +14,7 @@ import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { toastSiMuet } from '../listesGed'
 import { ChoixDeFiche } from '../LierDialog'
 import { useConfirmDialog } from '../../../ui/confirm'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* ============================================================================
    UX47 — Tags & liens transverses.
@@ -300,14 +301,14 @@ function LienDialog({ documents, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Lier un document à une fiche</DialogTitle>
           <DialogDescription>Le document reste à sa place dans la bibliothèque.</DialogDescription>
         </DialogHeader>
         <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
         {documentId && <ChoixDeFiche occupe={saving} onChoisir={lier} />}
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

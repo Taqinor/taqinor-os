@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 from rest_framework import serializers
 
+from .bornes import BORNES_TARIF, kwargs_bornes
 from .erreurs_metier import refus_metier, regle_metier
 from .models_tariff import TariffSettings
 from .requetes_strictes import TypageStrictReglages
@@ -73,8 +74,9 @@ class TariffSettingsSerializer(TypageStrictReglages, serializers.ModelSerializer
             'charges_pompage_solaire', 'regle_fda_pompage', 'sensibilites_ci')}
         # ERR-PARAM-REDEVANCE-COMPTEUR — charges fixes d'abonnement : décimal
         # >= 0 ; null = non déclarées (la conversion MAD→kWh refuse alors).
-        extra_kwargs['redevance_compteur_mad_mois'] = {
-            'allow_null': True, 'required': False, 'min_value': Decimal('0')}
+        extra_kwargs.update(kwargs_bornes(TariffSettings, BORNES_TARIF))
+        extra_kwargs['redevance_compteur_mad_mois'].update(
+            allow_null=True, required=False)
 
     @regle_metier
     def validate(self, attrs):

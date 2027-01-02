@@ -33,6 +33,7 @@ vi.mock('../api/portailApi', () => ({ default: { themePublic } }))
 
 import api from '../api/axios'
 import Login from './Login'
+import { noterAccesRouvert, signalerArret } from '../providers/session-bridge'
 import MotDePasseOublie from '../features/auth/MotDePasseOublie'
 import NouveauMotDePasse from '../features/auth/NouveauMotDePasse'
 
@@ -209,6 +210,29 @@ describe('Login — refus de connexion', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(phrase))
   })
 
+  it('un champ vide se dit sous lui, lu avec lui, et rien ne part', async () => {
+    api.post.mockClear()
+    renderLogin()
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    const identifiant = screen.getByLabelText('Identifiant')
+    expect(identifiant).toHaveFocus()
+    expect(identifiant).toHaveAccessibleDescription(/Tapez votre identifiant/)
+    expect(identifiant).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Mot de passe')).toHaveAccessibleDescription(/Tapez votre mot de passe/)
+    expect(api.post).not.toHaveBeenCalled()
+    essayer({ message: 'Network Error' })
+    await screen.findByText('Le serveur ne répond pas.')
+    // Une panne n'accuse aucun champ, et laisse le curseur où il est.
+    expect(screen.getByLabelText('Mot de passe')).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByLabelText('Mot de passe')).not.toHaveFocus()
+    expect(screen.queryByText('Tapez votre identifiant.')).toBeNull()
+  })
+
+  it('chaque écran nomme son onglet', () => {
+    renderLogin()
+    expect(document.title).toBe('Connexion')
+  })
+
   it('pendant l’envoi, le bouton reste actif et n’envoie pas deux fois', async () => {
     api.post.mockClear()
     renderLogin()
@@ -234,6 +258,8 @@ describe('Login — refus de connexion', () => {
     fireEvent.change(code, { target: { value: '000000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ce code ne marche pas.'))
+    expect(code).toHaveFocus() // le curseur revient au code, pas au bouton
+    expect(code).toHaveAccessibleDescription(/Ce code ne marche pas/)
     expect(screen.queryByRole('checkbox')).toBeNull() // société qui ne l'ouvre pas
   })
 
@@ -385,6 +411,7 @@ describe('Mot de passe oublié', () => {
     api.post.mockRejectedValueOnce({ response: { status: 429, data: {} } })
     appuyer('Renvoyer le lien')
     await waitFor(() => expect(zone).toHaveTextContent('Trop de demandes depuis votre connexion internet.'))
+    expect(zone).toHaveTextContent('Recommencez dans 60 secondes.')
   })
 
   it('l’attente descend à l’écran, puis dit qu’on peut redemander', async () => {
@@ -394,9 +421,13 @@ describe('Mot de passe oublié', () => {
       taper('Identifiant', 'salma')
       api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
       appuyer('Envoyer le lien')
-      await screen.findByText(/dans 30 secondes/)
+      // Dite une fois à voix haute ; le compte à rebours, lui, ne parle pas à chaque seconde.
+      expect(await screen.findByRole('timer')).toHaveTextContent('dans 30 secondes')
+      expect(screen.getByRole('status')).toHaveTextContent('dans 30 secondes')
+      expect(screen.getByRole('status')).not.toContainElement(screen.getByRole('timer'))
       await act(() => vi.advanceTimersByTimeAsync(5000))
       expect(screen.getByRole('timer')).toHaveTextContent(/dans 2[45] secondes/)
+      expect(screen.getByRole('status')).toHaveTextContent('dans 30 secondes')
       await act(() => vi.advanceTimersByTimeAsync(26000))
       expect(screen.getByRole('status')).toHaveTextContent('Vous pouvez en demander un autre.')
     } finally {
@@ -409,7 +440,7 @@ describe('Mot de passe oublié', () => {
     taper('Identifiant', 'salma')
     api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
     appuyer('Envoyer le lien')
-    expect(await screen.findByText(/dans 30 secondes/)).toBeInTheDocument()
+    expect(await screen.findByRole('timer')).toHaveTextContent('dans 30 secondes')
   })
 
   it('le lien ouvre le choix, puis ramène à la connexion', async () => {
@@ -421,6 +452,7 @@ describe('Mot de passe oublié', () => {
     taper('Nouveau mot de passe', '123')
     appuyer('Enregistrer')
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Il est trop court.'))
+    expect(screen.getByLabelText('Nouveau mot de passe')).toHaveAccessibleDescription(/autres appareils seront déconnectés\. Il est trop court/)
     taper('Nouveau mot de passe', 'Toiture-solaire-2027')
     appuyer('Enregistrer')
     expect(await screen.findByText(/Votre nouveau mot de passe est enregistré/)).toBeInTheDocument()
@@ -431,16 +463,37 @@ describe('Mot de passe oublié', () => {
 
   // TR-23, TR-24
   it('une invitation se dit telle, ouverte comme expirée', async () => {
+    api.post.mockClear()
     api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma', invitation: true } })
     ouvrir('/nouveau-mot-de-passe#recu')
     expect(await screen.findByRole('heading', { name: 'Bienvenue' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Mot de passe')).toBeInTheDocument()
+    appuyer('Enregistrer')
+    expect(screen.getByLabelText('Mot de passe')).toHaveAccessibleDescription(/Tapez le mot de passe que vous choisissez/)
+    expect(api.post).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(/autres appareils/)).toBeNull()
     cleanup()
     api.post.mockResolvedValueOnce({ data: { etat: 'expire', identifiant: 'salma', invitation: true } })
     ouvrir('/nouveau-mot-de-passe#vieux')
     expect(await screen.findByRole('heading', { name: 'Cette invitation ne sert plus' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Renvoyer un lien' })).toBeNull()
+  })
+
+  it.each([
+    [{ 'retry-after': '900' }, 'Recommencez dans 15 minutes.'],
+    [{}, 'Recommencez dans 60 secondes.'],
+  ])('invitation : trop de demandes, à l’ouverture puis à l’enregistrement, avec l’attente (%j)', async (headers, attente) => {
+    const limite = { response: { status: 429, headers, data: {} } }
+    api.post.mockRejectedValueOnce(limite)
+    ouvrir('/nouveau-mot-de-passe#recu')
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Trop de demandes depuis votre connexion internet. ${attente}`)
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma', invitation: true } })
+    appuyer('Recommencer')
+    await screen.findByRole('heading', { name: 'Bienvenue' })
+    taper('Mot de passe', 'Toiture-solaire-2027')
+    api.post.mockRejectedValueOnce(limite)
+    appuyer('Enregistrer')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(attente))
+    expect(screen.getByLabelText('Mot de passe')).toHaveValue('Toiture-solaire-2027')
   })
 
   it('une coupure n’est pas un mauvais lien', async () => {
@@ -456,7 +509,9 @@ describe('Mot de passe oublié', () => {
   it('un lien expiré dit pourquoi et se remplace sur place', async () => {
     api.post.mockResolvedValueOnce({ data: { etat: 'expire', identifiant: 'salma' } })
     ouvrir('/nouveau-mot-de-passe#vieux')
-    expect(await screen.findByRole('heading', { name: 'Ce lien a expiré' })).toBeInTheDocument()
+    const titre = await screen.findByRole('heading', { name: 'Ce lien a expiré' })
+    await waitFor(() => expect(titre).toHaveFocus()) // l'écran a changé : il se lit
+    expect(document.title).toBe('Ce lien a expiré')
     expect(screen.getByText(/Un lien sert pendant 30 minutes/)).toBeInTheDocument()
     api.post.mockRejectedValueOnce({ message: 'Network Error' })
     appuyer('Renvoyer un lien')
@@ -483,4 +538,41 @@ describe('Mot de passe oublié', () => {
       ouvrir('/nouveau-mot-de-passe#x')
       expect(await screen.findByRole('heading', { name: titre })).toBeInTheDocument()
     })
+})
+
+describe('Login — application rouverte après la fin de l’accès', () => {
+  afterEach(() => {
+    cleanup()
+    noterAccesRouvert()
+  })
+  const refus = (code) => ({ response: { status: 401, data: { code } } })
+
+  it('dit que le compte est fermé, au lieu de laisser essayer un mot de passe', () => {
+    expect(signalerArret(refus('compte_ferme'))).toBe(false)
+    renderLogin()
+    expect(screen.getByText(/Le compte ouvert sur cet appareil est fermé/)).toBeInTheDocument()
+  })
+
+  it('dit que la société est suspendue', () => {
+    signalerArret(refus('societe_suspendue'))
+    renderLogin()
+    expect(screen.getByText(/L'accès de votre société est suspendu/)).toBeInTheDocument()
+  })
+
+  it('une séance simplement finie ne dit rien, et une connexion réussie efface la phrase', async () => {
+    signalerArret(refus('token_not_valid'))
+    const { unmount } = renderLogin()
+    expect(screen.queryByText(/est fermé|est suspendu/)).toBeNull()
+    unmount()
+    signalerArret(refus('compte_ferme'))
+    renderLogin()
+    api.post.mockResolvedValueOnce({ data: { role: 'normal', permissions: [] } })
+    fireEvent.change(screen.getByLabelText('Identifiant'), { target: { value: 'autre' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe', { selector: 'input' }), { target: { value: 'Mdp-essai-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    cleanup()
+    renderLogin()
+    expect(screen.queryByText(/est fermé/)).toBeNull()
+  })
 })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Zap } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import { Card, EmptyState, Spinner } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatDate } from '../../../lib/format'
 
 /* ============================================================================
@@ -51,10 +52,7 @@ export default function PortailClientConsommation() {
 
   if (erreur || !data) {
     return (
-      <EmptyState
-        title="Consommation indisponible"
-        description="Vos données n’ont pas pu être chargées. Réessayez plus tard."
-      />
+      <EchecChargement title="Consommation indisponible" quoi="Vos données n’ont pas pu être chargées." />
     )
   }
 

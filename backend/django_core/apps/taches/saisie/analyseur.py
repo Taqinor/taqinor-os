@@ -157,7 +157,8 @@ def regle_en_champ(regle):
     return {'frequence': str(regle.frequence), 'intervalle': regle.intervalle,
             'jours_semaine': regle.jours_semaine, 'jour_du_mois': regle.jour_du_mois,
             'rang_dans_mois': regle.rang_dans_mois, 'mode': str(regle.mode),
-            'date_debut': regle.date_debut.isoformat()}
+            'date_debut': regle.date_debut.isoformat(),
+            **({'date_fin': regle.date_fin.isoformat()} if regle.date_fin else {})}
 
 
 def _lire_regle(m, ctx, frequence, **champs):
@@ -256,7 +257,7 @@ MOTIFS_ANALYSEUR = (
        r'|travailles?)|weekdays?|(?:working|business)\s+days?)|en\s+semaine)(?!\w)' + _AF,
        'rec_jours_ouvres'),
     _m('recurrence', rf'(?<!\w){_EV}\s+(?P<liste>{_LISTE})(?!\w)' + _AF, 'rec_hebdo'),
-    _m('recurrence', rf'(?<!\w){_EV}\s+(?:(?P<n>\d+)\s+)?(?:semaines?|weeks?)'
+    _m('recurrence', rf'(?<!\w){_EV}\s+(?:(?P<n>\d+)\s+)?(?:semaines?|weeks?)(?![\s-]?end)'
        rf'(?:\s+(?:le|on)\s+(?P<liste>{_LISTE}))?(?!\w)' + _AF, 'rec_hebdo'),
     _m('recurrence', r'(?<!\w)(?:chaque\s+fin\s+de\s+mois|every(?P<bang>!)?\s+end\s+of\s+'
        r'(?:the\s+)?month)(?!\w)' + _AF, 'rec_fin_mois'),
@@ -437,12 +438,27 @@ _PREFIXE_DEPART = re.compile(
 _QUANTIEME_ECRIT = re.compile(r'(?<!\w)(?:le|on|the)\s+(?:\d|dernier|last)')
 
 
-def _avec_prefixe_depart(cands, masque):
-    """« à partir du / de, dès (le), from, starting » collé devant une date part avec elle."""
+_PREFIXE_FIN = re.compile(r"(?<!\w)(?:jusqu'\s?(?:aux?|a)|until|till)\s+(?:(?:le|the)\s+)?$")
+_PREFIXE_SAUF = re.compile(r'(?<!\w)(?:sauf|hors|except)\s+(?:(?:le|les|on)\s+)?$')
+
+
+def _avec_bornes_de_serie(cands, masque):
+    """Autour d'une récurrence : « à partir du / de, dès (le), from, starting » collé devant une date part avec elle
+    (le départ) ; « jusqu'au / jusqu'à / until » en fait la FIN de la série ; « sauf dimanche » n'est pas une date."""
     lus = []
     for c in cands:
-        m = _PREFIXE_DEPART.search(masque, 0, c.debut) if c.type == 'jour' else None
-        lus.append(c if m is None else replace(c, debut=m.start()))
+        if c.type != 'jour' or _PREFIXE_SAUF.search(masque, 0, c.debut):
+            lus += [] if c.type == 'jour' else [c]
+            continue
+        fin = _PREFIXE_FIN.search(masque, 0, c.debut)
+        depart = _PREFIXE_DEPART.search(masque, 0, c.debut)
+        if fin is not None:
+            jour = c.valeur
+            c = replace(c, type='fin_serie', debut=fin.start(),
+                        libelle=f"jusqu'au {jour.day:02d}/{jour.month:02d}/{jour.year}")
+        elif depart is not None:
+            c = replace(c, debut=depart.start())
+        lus.append(c)
     return lus
 
 
@@ -512,7 +528,7 @@ def lire(texte, ctx):
         bases += [en_tete] if en_tete is not None else []
     bases += projets_nommes_en_entier(masque, texte, ctx)
     if any(c.type == 'recurrence' for c in retirer_ignores(bases, ctx.ignorer, texte)):
-        bases = _avec_prefixe_depart(bases, masque)
+        bases = _avec_bornes_de_serie(bases, masque)
     bases = filtrer_contexte(retirer_ignores(bases, ctx.ignorer, texte), masque)
     retenus, doubles = _choisir(bases, _composes(masque, texte, bases, ctx), ctx)
     alertes = list(rejets) + doubles
@@ -729,6 +745,19 @@ def _partir_du_jour_dit(retenus, alertes, ctx, texte):
     return [depart if c is rec else c for c in retenus]
 
 
+def _finir_au_jour_dit(retenus, alertes, ctx):
+    """§1.6.1 — « jusqu'au … » est la fin de la série ; avant sa première date, elle reste du texte."""
+    rec = next((c for c in retenus if c.type == 'recurrence'), None)
+    fin = next((c for c in retenus if c.type == 'fin_serie'), None)
+    if fin is None:
+        return retenus
+    bornee = replace(rec.valeur, date_fin=fin.valeur) if rec is not None else None
+    if bornee is None or premiere_occurrence(bornee, ctx.est_ouvre) is None:
+        alertes.append(AlerteSaisie.DATE_PASSEE.value)
+        return [c for c in retenus if c is not fin]
+    return [replace(c, valeur=bornee) if c is rec else c for c in retenus]
+
+
 def _regle_au_depart(regle, jour, source):
     """Ce que la phrase ne dit pas (jour de semaine, quantième) vient de la date de départ."""
     champs = {'date_debut': jour}
@@ -744,6 +773,7 @@ def assembler(retenus, ctx, texte):
     """Dérivations de §1.6 dans l'ordre : `(retenus, champs, alertes)` finaux."""
     alertes = []
     retenus = _partir_du_jour_dit(retenus, alertes, ctx, texte)
+    retenus = _finir_au_jour_dit(retenus, alertes, ctx)
     par_type = {}
     for c in retenus:
         par_type.setdefault(c.type, c)
@@ -785,6 +815,7 @@ def _libelle_rappel(valeur, aujourdhui):
 
 _VALEURS_PUBLIQUES = {
     'jour': date.isoformat,
+    'fin_serie': date.isoformat,
     'heure': lambda v: _hhmm(v.en_time()),
     'moment': lambda v: v[0],
     'echeance': _valeur_echeance,

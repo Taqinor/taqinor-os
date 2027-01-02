@@ -513,6 +513,78 @@ class RetraitDirecteurRouteTests(TestCase):
         self.assertIn('is_active', ecran.get_readonly_fields(requete, requete.user))
         self.assertNotIn('is_active', ecran.get_readonly_fields(requete, self.admin))
 
+    def _dernier_directeur_et_deux_acteurs(self):
+        """Seuls deux Directeurs ne comptent pas : sans société, ou à l'accès daté."""
+        sans_societe = User.objects.create_user(
+            username='plateforme', password='Mdp-initial-123!', is_superuser=True)
+        date = self._compte('date', 'Directeur',
+                            acces_jusquau=timezone.localdate() + timedelta(days=5))
+        return sans_societe, date
+
+    def test_le_dernier_directeur_ne_se_supprime_pas(self):
+        for acteur in self._dernier_directeur_et_deux_acteurs():
+            with self.subTest(acteur=acteur.username):
+                reponse = self._sortir(acteur, self.directeur, supprimer=True)
+                self.assertEqual(reponse.status_code, 409, reponse.data)
+                self.assertEqual(reponse.data['code'], 'dernier_directeur')
+        self._compte('dir2', 'Directeur')
+        self.assertEqual(self._sortir(acteur, self.directeur, supprimer=True).status_code, 204)
+
+    def test_la_revue_des_acces_garde_le_dernier_directeur(self):
+        from apps.accessreview.models import AccessReviewCampaign, AccessReviewItem
+        _, date = self._dernier_directeur_et_deux_acteurs()
+        campagne = AccessReviewCampaign.objects.create(company=self.societe, nom='Revue')
+        constat = AccessReviewItem.objects.create(
+            company=self.societe, campagne=campagne, user=self.directeur,
+            role_snapshot={'role_id': self.directeur.role_id})
+
+        def revoquer():
+            return self._api(date).post(
+                f'/api/django/accessreview/campaigns/{campagne.pk}/attester/',
+                {'item': constat.pk, 'decision': 'revoque'}, format='json')
+        reponse = revoquer()
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['code'], 'dernier_directeur')
+        self.directeur.refresh_from_db()
+        constat.refresh_from_db()
+        self.assertTrue(est_directeur(self.directeur))
+        self.assertEqual(constat.decision, 'en_attente')
+        self._compte('dir2', 'Directeur')
+        self.assertEqual(revoquer().status_code, 200)
+        self.directeur.refresh_from_db()
+        self.assertFalse(est_directeur(self.directeur))
+
+    def test_l_administration_django_garde_le_dernier_directeur(self):
+        """Le vrai formulaire de /admin/, rempli comme le navigateur l'envoie."""
+        from django.contrib import admin
+        from django.forms.models import model_to_dict
+        from django.test import RequestFactory
+        ailleurs = Company.objects.create(nom='Ailleurs', slug='retrait-admin')
+        requete = RequestFactory().post('/admin/')
+        requete.user, _ = self._dernier_directeur_et_deux_acteurs()
+        ecran = admin.site._registry[User]
+
+        def erreurs(compte, **champs):
+            compte = User.objects.get(pk=compte.pk)
+            formulaire = ecran.get_form(requete, compte, change=True)
+            donnees = {c: v for c, v in model_to_dict(compte).items()
+                       if c in formulaire.base_fields and v is not None}
+            donnees.update(date_joined_0='2026-01-01', date_joined_1='10:00:00', **champs)
+            donnees = {c: v for c, v in donnees.items() if v is not False}
+            return formulaire(donnees, instance=compte).errors.as_text()
+        sorties = ({'is_active': False}, {'role': self.roles['Commercial'].pk},
+                   {'role': self.roles['Administrateur'].pk}, {'role': '', 'role_legacy': 'normal'},
+                   {'company': ailleurs.pk, 'role': ''})  # TR-49 : le rôle ne suit pas
+        for champs in sorties:
+            with self.subTest(champs=champs):
+                self.assertIn('dernier Directeur', erreurs(self.directeur, **champs))
+        self.assertEqual(erreurs(self.directeur, first_name='Nadia'), '')
+        self.assertEqual(erreurs(self.admin, is_active=False), '')
+        self._compte('dir2', 'Directeur')
+        for champs in sorties:
+            with self.subTest(champs=champs, second=True):
+                self.assertEqual(erreurs(self.directeur, **champs), '')
+
     def test_une_autre_societe_reste_introuvable(self):
         ailleurs = Company.objects.create(nom='Ailleurs', slug='retrait-ailleurs')
         for nom, champs in (('dir_b', {'role_legacy': 'admin'}), ('su_b', {'is_superuser': True})):

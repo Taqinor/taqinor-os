@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, History } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, Label, Input,
+  Button, Dialog, DialogHeader, DialogTitle, Label, Input,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem, StatusPill,
   toast,
 } from '../../../ui'
@@ -16,6 +16,7 @@ import DialogueFormulaire from './DialogueFormulaire.jsx'
 import ConditionOperateurValeur from './ConditionOperateurValeur.jsx'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* ============================================================================
    PACT132 — Règles de dossier : action automatique au dépôt (XGED19).
@@ -300,7 +301,7 @@ function JournalDialog({ regle, onClose }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Journal d’exécution — {regle.nom}</DialogTitle></DialogHeader>
         {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -323,7 +324,7 @@ function JournalDialog({ regle, onClose }) {
           </ul>
         )}
         <PiedFermer onClose={onClose} />
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

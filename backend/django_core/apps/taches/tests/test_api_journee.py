@@ -723,13 +723,49 @@ class CarteDuMomentTests(_Base):
         demain = services.aujourdhui(self.u, jours(1), timezone.localtime(a(jours(1), 9, 12)))['carte_du_moment']
         self.assertEqual(demain['type'], 'pause')
 
+    # --- l'ordre des cartes, deux à deux (regles.md §4.10) ---
+
+    def repondre_tout(self, type_):
+        from apps.taches.models.rythme import IncitationCoach
+        IncitationCoach.objects.filter(proprietaire=self.u, type=type_).delete()
+
+    def test_le_retour_passe_avant_le_bilan_d_hier(self):
+        fabriques.reglages(self.u)
+        self.tache(jour_prevu=jours(-1))
+        fabriques.plan(self.u, J, planifie_le=a(J, 8))
+        self.incitation('retour', donnees={'jours': 10, 'taches': 1, 'ids': []})
+        self.assertEqual(self.carte(9)['type'], 'retour')
+        self.repondre_tout('retour')
+        self.assertEqual(self.carte(9)['type'], 'bilan_hier')
+
+    def test_garder_passe_avant_alleger(self):
+        self.journee_en_retard()
+        from apps.taches.models.journee import PlanJour
+        PlanJour.objects.filter(proprietaire=self.u, jour=J).update(planifie_le=None)
+        self.tache(echeance=jours(1))  # ce qui presse : il reste de quoi garder
+        self.assertEqual(self.carte(15, 30)['type'], 'garder')
+        PlanJour.objects.filter(proprietaire=self.u, jour=J).update(planifie_le=a(J, 8))
+        self.assertEqual(self.carte(15, 30)['type'], 'alleger')
+
+    def test_alleger_puis_le_rythme_puis_la_pause(self):
+        self.journee_en_retard()
+        self.incitation('constat', 'C7', donnees={'n': 2})
+        self.incitation('pause', 'plan_matin', donnees={'type_pause': 'plan_matin', 'ignorees': 3})
+        self.assertEqual(self.carte(15, 30)['type'], 'alleger')
+        self.assertEqual(self.carte(9)['type'], 'rythme')  # le matin, rien à alléger
+        self.repondre_tout('constat')
+        self.assertEqual(self.carte(9)['type'], 'pause')
+
 
 class BadgeEtVuTests(_Base):
     def test_badge(self):
         self.tache(jour_prevu=timezone.localdate())
         rendu = client_de(self.u).get('/api/django/taches/badge/').json()
         self.assertEqual(set(rendu), set(exemple('badge')))
-        self.assertEqual(rendu, {'n': 1, 'jour': timezone.localdate().isoformat(), 'a_trier': 0})
+        self.assertEqual(rendu, {'n': 1, 'jour': timezone.localdate().isoformat(), 'a_trier': 0,
+                                 'maintenant': rendu['maintenant']})
+        ecart = timezone.now() - datetime.datetime.fromisoformat(rendu['maintenant'])
+        self.assertLess(abs(ecart.total_seconds()), 60)
 
     def test_badge_porte_le_compte_a_trier_de_aujourdhui(self):
         self.tache(jour_prevu=timezone.localdate())

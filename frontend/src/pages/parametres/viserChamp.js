@@ -10,6 +10,11 @@ export default function viserChamp(selecteur, delai = 5000) {
     if (replie) replie.open = true
     champ.scrollIntoView?.({ block: 'center' })
     champ.focus()
+    // Lecture seule : un champ inerte ne prend pas le curseur, son bloc oui.
+    if (document.activeElement !== champ && champ.parentElement) {
+      champ.parentElement.tabIndex = -1
+      champ.parentElement.focus({ preventScroll: true })
+    }
     return true
   }
   if (viser()) return undefined

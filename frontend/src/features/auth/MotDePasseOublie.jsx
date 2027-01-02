@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import motDePasseOublieApi from './motDePasseOublieApi'
-import { BoutonPrincipal, EcranSansSession, MessageSousLeChamp } from './EcranSansSession'
+import { BoutonPrincipal, Champ, EcranSansSession, MessageSousLeChamp } from './EcranSansSession'
 import LienEnvoye, { RetourConnexion } from './LienEnvoye'
 import { refusDeDemande } from './refusConnexion'
 import { useMarqueDuDomaine } from './marqueDuDomaine'
+import { useManques } from './useManques'
 
 /* TR-15 — demander un lien pour choisir un nouveau mot de passe. */
 export default function MotDePasseOublie() {
@@ -15,11 +16,11 @@ export default function MotDePasseOublie() {
   const [demande, setDemande] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [manques, toutEstRempli] = useManques({ 'oubli-identifiant': 'Tapez votre identifiant.' })
 
   const envoyer = async (e) => {
-    e.preventDefault()
-    if (occupe) return
     setErreur(null)
+    if (!toutEstRempli(e) || occupe) return
     setOccupe(true)
     try {
       const saisi = identifiant.trim()
@@ -39,23 +40,16 @@ export default function MotDePasseOublie() {
     )
   }
   return (
-    <EcranSansSession>
+    <EcranSansSession titre="Mot de passe oublié">
       <RetourConnexion />
       <h1>Mot de passe oublié</h1>
       <p className="cnx-texte">
         Nous envoyons à l’adresse de votre compte un lien pour choisir un nouveau mot de passe.
       </p>
-      <form className="cnx-form" onSubmit={envoyer}>
-        <div className="cnx-champ">
-          <label htmlFor="oubli-identifiant">Identifiant</label>
-          <div className="cnx-saisie">
-            <input id="oubli-identifiant" type="text" value={identifiant} required autoFocus maxLength={150}
-                   autoComplete="username" autoCapitalize="none" spellCheck={false}
-                   aria-describedby="oubli-aide oubli-erreur" aria-invalid={!!erreur}
-                   onChange={(e) => setIdentifiant(e.target.value)} />
-          </div>
-          <p className="cnx-aide" id="oubli-aide">Celui que vous tapez pour vous connecter.</p>
-        </div>
+      <form className="cnx-form" noValidate onSubmit={envoyer}>
+        <Champ id="oubli-identifiant" label="Identifiant" aide="Celui que vous tapez pour vous connecter."
+               manque={manques['oubli-identifiant']} decritPar="oubli-erreur" value={identifiant} autoFocus
+               maxLength={150} autoComplete="username" onChange={(e) => setIdentifiant(e.target.value)} />
         <MessageSousLeChamp id="oubli-erreur" message={erreur} courte />
         <BoutonPrincipal marque={marque} occupe={occupe}>
           {occupe ? 'Envoi en cours…' : 'Envoyer le lien'}

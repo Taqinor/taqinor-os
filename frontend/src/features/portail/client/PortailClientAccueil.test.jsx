@@ -99,6 +99,7 @@ describe('PortailClientAccueil — NTPRT9', () => {
     renderPage()
 
     expect(await screen.findByText('Tableau de bord indisponible')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument() // RES-8
   })
 
   it('PT-32 — l’accueil ne promet pas une signature que « Mes devis » refuse', async () => {

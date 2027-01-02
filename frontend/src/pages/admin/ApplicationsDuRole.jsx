@@ -3,6 +3,7 @@ import { Button, Checkbox, Label } from '../../ui'
 import AppIcon from '../../ui/AppIcon'
 // ODY26 — l'axe « App visible » se sert de LA source unique des apps (ODY1) :
 // jamais une liste locale.
+import { nomDeLApp } from '../../lib/apps/nomDeLApp'
 import useInstalledApps, {
   appVisibilityPermission, isAppVisibilityPermission,
 } from '../../lib/apps/useInstalledApps'
@@ -54,7 +55,7 @@ export default function ApplicationsDuRole({ permissions, setPermissions }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          className="min-h-11"
           disabled={!appsRestreintes}
           onClick={toutesLesApps}
         >
@@ -81,7 +82,7 @@ export default function ApplicationsDuRole({ permissions, setPermissions }) {
             <label
               key={app.key}
               className={[
-                'flex items-center gap-2.5 rounded-md border border-border p-2 text-sm text-foreground',
+                'flex min-h-11 items-center gap-2.5 rounded-md border border-border p-2 text-sm text-foreground',
                 derniere ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
               ].join(' ')}
               title={derniere
@@ -92,7 +93,7 @@ export default function ApplicationsDuRole({ permissions, setPermissions }) {
                 checked={visible}
                 disabled={derniere}
                 onCheckedChange={() => toggleApp(app.key)}
-                aria-label={`Application ${app.label} visible pour ce rôle`}
+                aria-label={`Application ${nomDeLApp(app)} visible pour ce rôle`}
               />
               <AppIcon
                 icon={app.icon}
@@ -101,7 +102,7 @@ export default function ApplicationsDuRole({ permissions, setPermissions }) {
                 size="xs"
                 className="shrink-0"
               />
-              <span className="min-w-0 truncate">{app.label}</span>
+              <span className="min-w-0 truncate">{nomDeLApp(app)}</span>
             </label>
           )
         })}

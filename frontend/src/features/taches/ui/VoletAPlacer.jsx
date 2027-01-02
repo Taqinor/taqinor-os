@@ -4,7 +4,7 @@ import { duree as dureeTexte } from '../lib/textes'
 
 /* ============================================================================
    TCH105 — le volet « À placer ({n}) » de l'Agenda : trois groupes « Aujourd'hui ({n}) » ·
-   « À revoir ({n}) » · « Mes projets ({n}) » (replié, puis « ● {projet} ({n}) »), chaque tâche
+   « À revoir ({n}) » · « Mes projets ({n}) » (replié, puis un point de SA couleur et « {projet} ({n}) »), chaque tâche
    avec sa durée (« 30 min », « 1 h ») quand elle en a une : une tâche sans durée n'en affiche aucune (jamais de durée inventée). Toucher une tâche la CHOISIT (une seule à la fois,
    `aria-pressed`) : la page rend alors les créneaux « Placer à {HH:MM} » ; la glisser sur un
    créneau la pose aussi. Vide : « Tout est placé ». Maquettes : agenda-placer-heure.html,
@@ -69,10 +69,12 @@ function MesProjets({ groupes, ouvertAuDepart, ...props }) {
         <span className="projet-nom">Mes projets</span><span className="compte chiffres">{total}</span>
         <ChevronDown className="i i-16" aria-hidden="true" />
       </button>
+      {/* le tour porte aussi les tâches « Garder sans projet » : leur groupe a un projet nul (comme Proposé) */}
       {ouvert ? groupes.filter((g) => g.items.length).map((g) => (
-        <div key={g.projet.id} role="group" aria-label={`${g.projet.nom} (${g.items.length})`}>
-          <div className="ag-groupe titre-mes" data-p={g.projet.couleur || undefined}>
-            <span className="projet-nom">{`● ${g.projet.nom} (${g.items.length})`}</span>
+        <div key={g.projet?.id ?? 'sans'} role="group" aria-label={`${g.projet?.nom ?? 'Sans projet'} (${g.items.length})`}>
+          <div className="ag-groupe titre-mes" data-p={g.projet?.couleur || undefined}>
+            {g.projet ? <i className="point" aria-hidden="true" /> : null}
+            <span className="projet-nom">{g.projet ? `${g.projet.nom} (${g.items.length})` : `Sans projet (${g.items.length})`}</span>
           </div>
           {g.items.map((it) => <LignePlacer key={it.id} item={it} {...props} />)}
         </div>

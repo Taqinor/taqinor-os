@@ -92,9 +92,9 @@ export default {
     ['/ged/regles-acl', 'Règles ACL métadonnée'],
     ['/ged/routages', 'Routage documentaire'],
     ['/ged/planifications', 'Planifications'],
-    ['/ged', 'Documents (GED)'],
+    ['/ged', 'Documents'],
   ],
-  sectionLabels: { ged: 'Documents (GED)' },
+  sectionLabels: { ged: 'Documents' },
   routes: [
     { path: '/ged/liens', component: LiensOuvertsPage, roles: TOUS },
     { path: '/ged/numeriser', component: NumeriserPage, roles: ROLES },

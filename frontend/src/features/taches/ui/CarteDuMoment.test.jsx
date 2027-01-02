@@ -93,6 +93,12 @@ describe('TCH77 — chaque type de carte du moment', () => {
     expect(screen.queryByText(/pour atteindre/)).toBeNull()
   })
 
+  it('l\'objectif déjà couvert par les tâches prévues : la carte ne dit pas « pour atteindre » (6 prévues, objectif 5)', () => {
+    monter({ carte: { type: 'garder', proposition: null, donnees: { n: 5, objectif: 5 } }, prevues: 6 })
+    expect(screen.getByText('ton objectif du jour : 5 tâches')).toBeInTheDocument()
+    expect(screen.queryByText(/pour atteindre/)).toBeNull()
+  })
+
   it('`alleger` : « 1 faite sur 5 à 15 h », Alléger ma journée, et « Pas maintenant » écarte la carte sans rien écrire', async () => {
     const { onAlleger, onRepondre } = monter({ carte: { type: 'alleger', proposition: null, donnees: { faites: 1, prevues: 4 } } })
     expect(screen.getByText('1 faite sur 5 à 15 h')).toBeInTheDocument()

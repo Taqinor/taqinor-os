@@ -31,7 +31,7 @@ ETIQUETTE = 'etiquette'  # seul type qui peut être lu plusieurs fois
 
 # Ordre de départage à position et longueur égales (§1.5).
 ORDRE_TYPES = (
-    'recurrence', 'rappel', 'echeance', 'duree', 'heure', 'jour', 'moment',
+    'recurrence', 'fin_serie', 'rappel', 'echeance', 'duree', 'heure', 'jour', 'moment',
     'quelque_jour', 'projet', 'section', 'priorite', ETIQUETTE)
 
 # Types lus par chaque porte (§1.8) : la capture n'en lit que sept.

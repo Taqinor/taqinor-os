@@ -15,7 +15,7 @@ export default function EquipesLecture({
         <SectionTitle label={titre} icon={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>}/>
         <p className="mb-2 text-[11.5px] text-muted-foreground">{description}</p>
         <Link to="/parametres?onglet=equipe"
-              className="mb-3 inline-block text-sm font-medium text-primary-text underline">
+              className="pe-lien-tactile mb-3 inline-block text-sm font-medium text-primary-text underline">
           Modifier dans Équipe
         </Link>
         {children}
