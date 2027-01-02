@@ -20,7 +20,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 
 from .constants import ENV_TEST
-from .models import ApiKey
+from .models import ApiKey, OAuthClient
 from .portees import SCOPE_READ_LEADS
 
 User = get_user_model()
@@ -98,3 +98,79 @@ class ClesTestGereesTest(TestCase):
         lignes = lignes['results'] if isinstance(lignes, dict) \
             and 'results' in lignes else lignes
         self.assertNotIn(cle_b, [ligne['id'] for ligne in lignes])
+
+
+class CleDUnCompteDesactiveTest(TestCase):
+    """TR-07 — la clé créée par un compte désactivé ne répond plus.
+
+    Une clé appartient à la société, mais c'est la personne qui l'a créée qui
+    en connaît le texte (il n'est montré qu'une fois, à elle). Mesuré avant la
+    correction : l'appel répondait 200 après la désactivation du compte."""
+
+    def setUp(self):
+        self.co = Company.objects.create(slug='tr07', nom='TR07')
+        self.admin = User.objects.create_user(
+            username='tr07-admin', password='x', company=self.co,
+            role_legacy='admin')
+        self.parti = User.objects.create_user(
+            username='tr07-parti', password='x', company=self.co,
+            role_legacy='admin')
+
+    def _desactiver(self):
+        resp = _session(self.admin).patch(
+            f'/api/django/users/{self.parti.pk}/', {'is_active': False},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def _cle(self, auteur):
+        return ApiKey.issue(company=self.co, label='x', created_by=auteur,
+                            scopes=[SCOPE_READ_LEADS])
+
+    def test_la_cle_dans_l_en_tete_est_refusee(self):
+        _, brute = self._cle(self.parti)
+        _, autre = self._cle(self.admin)
+        self.assertEqual(
+            _cle_api(brute).get('/api/public/v1/leads/').status_code, 200)
+        self._desactiver()
+        self.assertEqual(
+            _cle_api(brute).get('/api/public/v1/leads/').status_code, 401)
+        # Les clés des autres, et celles sans auteur connu, continuent.
+        _, sans_auteur = self._cle(None)
+        for toujours_bonne in (autre, sans_auteur):
+            self.assertEqual(_cle_api(toujours_bonne).get(
+                '/api/public/v1/leads/').status_code, 200)
+
+    def test_la_cle_dans_l_adresse_est_refusee(self):
+        cle, brute = self._cle(self.parti)
+        url = f'/api/public/v1/exports/leads.csv?token={brute}'
+        self.assertEqual(APIClient().get(url).status_code, 200)
+        self._desactiver()
+        self.assertEqual(APIClient().get(url).status_code, 401)
+
+    def test_l_acces_oauth_est_refuse_meme_avec_un_jeton_deja_emis(self):
+        client, client_id, secret = OAuthClient.issue(
+            company=self.co, label='x', scopes=[SCOPE_READ_LEADS],
+            created_by=self.parti)
+        corps = {'grant_type': 'client_credentials', 'client_id': client_id,
+                 'client_secret': secret}
+        resp = APIClient().post('/api/public/v1/oauth/token/', corps,
+                                format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {resp.json()["access_token"]}')
+        self.assertEqual(api.get('/api/public/v1/leads/').status_code, 200)
+        self._desactiver()
+        self.assertEqual(api.get('/api/public/v1/leads/').status_code, 401)
+        self.assertEqual(APIClient().post(
+            '/api/public/v1/oauth/token/', corps, format='json').status_code,
+            401)
+
+    def test_la_liste_des_cles_dit_laquelle_ne_repond_plus(self):
+        morte, _ = self._cle(self.parti)
+        vivante, _ = self._cle(self.admin)
+        self._desactiver()
+        resp = _session(self.admin).get(URL_CLES)
+        lignes = resp.data['results'] if 'results' in resp.data else resp.data
+        etat = {ligne['id']: ligne['auteur_desactive'] for ligne in lignes}
+        self.assertEqual(etat, {morte.pk: True, vivante.pk: False})

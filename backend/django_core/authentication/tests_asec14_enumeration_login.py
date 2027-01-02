@@ -77,6 +77,9 @@ class EnumerationLoginTests(TestCase):
             self.assertEqual(c.get('detail'), corps[0].get('detail'))
             self.assertEqual(set(c), set(corps[0]))
             self.assertNotIn('sso_required', c)
+        # TR-13 — une phrase qui ne parle pas de l'état d'un compte.
+        self.assertEqual(corps[0]['detail'],
+                         'Identifiant ou mot de passe incorrect.')
 
     def test_bon_mdp_verrou_meme_401_que_faux(self):
         faux = self._login('asec14_normal', 'faux-mot-de-passe')
