@@ -69,6 +69,10 @@ const TROIS = () => [
   }),
 ]
 
+// L5F-167 — 50 lignes d'abord, les 200 du palier juste après l'affichage.
+const toutPose = (nombre = 200) => waitFor(
+  () => expect(document.querySelectorAll('tr.lv-row')).toHaveLength(nombre), { timeout: 20000 })
+
 const SESSION = { role: 'admin', permissions: [], user: { id: 1 } }
 const magasin = () => configureStore({ reducer: { crm: crmReducer, auth: (etat = SESSION) => etat } })
 
@@ -354,10 +358,11 @@ describe('ListView — « Tout sélectionner » et groupes repliés', () => {
 })
 
 describe('ListView — « Charger plus »', () => {
-  it('200 lignes, puis le reste au clic', async () => {
+  it('50 lignes posées d’abord, 200 juste après, puis le reste au clic', async () => {
     const user = userEvent.setup()
     rendre(Array.from({ length: 205 }, (_, i) => lead(i + 1)))
-    expect(document.querySelectorAll('tr.lv-row')).toHaveLength(200)
+    expect(document.querySelectorAll('tr.lv-row')).toHaveLength(50)
+    await toutPose()
     await user.click(screen.getByText('Voir les 5 autres sans rien de prévu'))
     expect(document.querySelectorAll('tr.lv-row')).toHaveLength(205)
     expect(screen.queryByText(/Charger plus|Voir les/)).toBeNull()
@@ -562,6 +567,7 @@ describe('ListView — plafond d’affichage', () => {
     const onRefetch = vi.fn()
     const reseau = vi.spyOn(globalThis, 'fetch')
     rendre(BEAUCOUP(), { onToggleSelect: vi.fn(), onToggleAll, onRefetch })
+    await toutPose()
     fireEvent.click(screen.getByLabelText('Tout sélectionner'))
     expect(onToggleAll.mock.calls[0][0]).toHaveLength(200)
     await user.click(screen.getByText('Voir 1 autre sans rien de prévu'))
@@ -577,6 +583,7 @@ describe('ListView — plafond d’affichage', () => {
     localStorage.setItem('taqinor.leads.listGroup', 'stage')
     const user = userEvent.setup()
     rendre(BEAUCOUP())
+    await toutPose()
     expect(document.querySelector('.lv-group-count').textContent).toBe('201')
     expect(montees()).toHaveLength(200)
     await user.click(screen.getByText('Charger plus (1 restant)'))
@@ -628,12 +635,12 @@ describe('ListView — le plafond reste en place quand un lead change', () => {
   // Deux de plus que le palier : les lignes au-delà se comptent sans en monter 400.
   const fiches = Array.from({ length: 202 }, (_, i) => lead(i + 1))
 
-  it('les lignes au-delà de 200 restent montées après un changement d’étape ; filtre, ordre et groupe repartent à 200', () => {
+  it('les lignes au-delà de 200 restent montées après un changement d’étape ; filtre, ordre et groupe repartent à 200', async () => {
     colonnesReduites()
     const filtres = { q: '' }
     const vue = render(page({ leads: fiches, filtres }))
     const encore = () => fireEvent.click(screen.getByText(/^(Charger plus \(2 restants\)|Voir les 2 autres)/))
-    expect(montees()).toBe(200)
+    await toutPose()
     encore()
     expect(montees()).toBe(202)
 
@@ -687,6 +694,7 @@ describe('ListView — retour à la ligne de départ', () => {
     vi.useFakeTimers()
     colonnesReduites()
     rendre(FICHES(), { onOpenLead: vi.fn() })
+    act(() => { vi.advanceTimersByTime(40) })
     fireEvent.click(entete('Nom').querySelector('button.lv-th-btn'))
     fireEvent.click(screen.getByText('Charger plus (50 restants)'))
     fireEvent.click(ligne(240))
@@ -1113,12 +1121,12 @@ describe('ListView — « À traiter » sous quatre titres', () => {
     expect(montees()).toBe(1)
   })
 
-  it('le plafond compte les fiches, pas les titres, et chaque groupe annonce son reste', () => {
+  it('le plafond compte les fiches, pas les titres, et chaque groupe annonce son reste', async () => {
     colonnesReduites()
     const fiches = Array.from({ length: 203 }, (_, i) => lead(i + 1, i < 150
       ? { relance_date: '2026-09-01', touche_en_retard: true } : {}))
     render(page({ leads: fiches }))
-    expect(montees()).toBe(200)
+    await toutPose()
     expect(titres()).toEqual(['En retard · 150', 'Rien de prévu · 53'])
     fireEvent.click(screen.getByText('Voir les 3 autres sans rien de prévu'))
     expect(montees()).toBe(203)
