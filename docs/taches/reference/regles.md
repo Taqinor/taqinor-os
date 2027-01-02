@@ -79,10 +79,11 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` décalage | dans N jour(s) / semaine(s) / mois (N ≥ 1 ; N en chiffres, ou en lettres de un à trente : « dans quinze jours », « dans vingt et un jours », « dans une semaine » — R3-047) | in N day(s) / week(s) / month(s) | J+N ; J+7N ; même quantième N mois plus tard, borné à la fin du mois |
 | `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J ; avec année passée : gardée + alerte `date_passee` |
 | `jour` de semaine + date | [le] mardi[,] 15 décembre, le mardi 15/12 | Monday, Dec 14 ; on Monday 14 December | la date gagne et le tout quitte le titre ; jour de semaine qui ne concorde pas : date gardée + alerte `deux_jour` |
+| `jour` nom du jour + numéro | lundi 11, le lundi 11, lundi 11 à 10h | monday 11 | le prochain 11 (numéro 1 à 31) ; jour de semaine discordant : le numéro gagne, `deux_jour` ; pas un numéro s'il est suivi d'une unité ou d'un nom (« lundi 18 panneaux », « lundi 18h », « vendredi 15 min ») |
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
 | `heure` | à 15h, 15h, 15 h, 15h30, 15 h 30, 15:30, à 15 heures, à midi, à minuit | at 3pm, 3pm, 3:30pm, 15:30, at noon, at midnight | `heure_debut` ; `Nh` nu seulement si 7 ≤ N ≤ 23 ; `NhMM` nu seulement si 5 ≤ N ≤ 23 (IR5) |
 | `moment` | ce matin, cet après-midi, ce soir ; matin, après-midi, soir (contexte §1.4) | this morning, this afternoon, this evening, tonight ; morning, afternoon, evening, in the morning… | `moment` ; ce/cet/this/tonight posent J |
-| `echeance` | pour / avant / d'ici / échéance [:] + date [heure], ou + heure seule (après ces mots, « lundi 11 » = le prochain 11 ; jour de semaine discordant : `deux_jour` ; « l'échéance », « la / une / cette échéance » ne déclenchent rien) | due / by / for / deadline + date [heure], ou + heure | `echeance`, `echeance_heure` ; `jour_prevu` intact |
+| `echeance` | pour / avant / d'ici / échéance [:] + date [heure], ou + heure seule (« l'échéance », « la / une / cette échéance » ne déclenchent rien) | due / by / for / deadline + date [heure], ou + heure | `echeance`, `echeance_heure` ; `jour_prevu` intact |
 | `quelque_jour` | « un jour » ou « pour plus tard » en fin de ligne | someday (partout) | `quelque_jour = true` (montré « Plus tard ») |
 | `projet` | `#mot` (lettre après `#`, `_` = espace, tiret permis) ; le nom d'un projet EXISTANT écrit avec ses espaces est lu en entier (le plus long de deux mots ou plus, comparé par `cle_nom` : « #Chantier Benali 9 kWc » — c'est ainsi que la liste `#` l'insère ; R3-047) | idem | §1.9 |
 | `section` | `/mot` après un `#projet` de la même ligne | idem | étape existante (par `cle_nom`), sinon créée |
@@ -342,6 +343,13 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | X5 | Devis échéance lundi 24 | Devis | | | 24/11 | | 0 | `deux_jour` |
 | X6 | Revoir l'échéance demain | Revoir l'échéance | 18/11 | | | | 0 | |
 | X7 | Appeler Ali demain, puis Sara | Appeler Ali, puis Sara | 18/11 | | | | 0 | |
+| X8 | Vérifier onduleur Tazi lundi 23 | Vérifier onduleur Tazi | 23/11 | | | | 0 | |
+| X9 | Relancer lundi 23 à 10h | Relancer | 23/11 | 10:00 · matin | | | 0 | |
+| X10 | Relancer mardi 23 | Relancer | 23/11 | | | | 0 | `deux_jour` |
+| X11 | Poser lundi 18 panneaux | Poser 18 panneaux | 23/11 | | | | 0 | |
+| X12 | Poser lundi 3 rails | Poser 3 rails | 23/11 | | | | 0 | |
+| X13 | Poser lundi 18h | Poser | 23/11 | 18:00 · soir | | | 0 | |
+| X14 | Vérifier onduleur Tazi lundi 18 (saisi le mer. 06/01/2027) | Vérifier onduleur Tazi | 18/01 | | | | 0 | |
 | R1 | Rappeler Mehdi demain à 10h rappel 15 min avant | Rappeler Mehdi | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:45 |
 | R2 | Livrer demain 9h rappelle-moi 1h avant | Livrer | 18/11 | 09:00 · matin | | | 0 | rappel 0, 08:00 |
 | R3 | Appeler demain à 10h rappelle-moi 30 min avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:30 |

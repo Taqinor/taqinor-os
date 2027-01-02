@@ -292,6 +292,15 @@ LIGNES += [
     ('X5', 'Devis échéance lundi 24', 'Devis', {'echeance': j(24)}, ('deux_jour',)),
     ('X6', "Revoir l'échéance demain", "Revoir l'échéance", {'jour_prevu': j(18)}),
     ('X7', 'Appeler Ali demain, puis Sara', 'Appeler Ali, puis Sara', {'jour_prevu': j(18)}),
+    # C18 — « lundi 23 » (sans mois) : le prochain 23, sauf si une unité ou un nom suit le nombre.
+    ('X8', 'Vérifier onduleur Tazi lundi 23', 'Vérifier onduleur Tazi', {'jour_prevu': j(23)}),
+    ('X9', 'Relancer lundi 23 à 10h', 'Relancer', {'jour_prevu': j(23), 'heure_debut': '10:00', 'moment': 'matin'}),
+    ('X10', 'Relancer mardi 23', 'Relancer', {'jour_prevu': j(23)}, ('deux_jour',)),
+    ('X11', 'Poser lundi 18 panneaux', 'Poser 18 panneaux', {'jour_prevu': j(23)}),
+    ('X12', 'Poser lundi 3 rails', 'Poser 3 rails', {'jour_prevu': j(23)}),
+    ('X13', 'Poser lundi 18h', 'Poser', {'jour_prevu': j(23), 'heure_debut': '18:00', 'moment': 'soir'}),
+    ('X14', 'Vérifier onduleur Tazi lundi 18', 'Vérifier onduleur Tazi',
+     {'jour_prevu': '2027-01-18'}, (), (date(2027, 1, 6), MARDI[1])),
 ]
 
 

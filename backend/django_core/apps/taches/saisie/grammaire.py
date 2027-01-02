@@ -289,7 +289,7 @@ def conv_jour_quantieme(m, ctx, texte):
 
 
 def conv_jour_semaine_quantieme(m, ctx, texte):
-    """C14 — « échéance lundi 11 » : le prochain 11 ; un jour de semaine qui ne concorde pas pose `deux_jour`."""
+    """C14, C18 — « lundi 11 » : le prochain 11 ; un jour de semaine qui ne concorde pas pose `deux_jour`."""
     lu = conv_jour_quantieme(m, ctx, texte)
     if lu is not None and lu.valeur.weekday() != JOURS_SEMAINE[m.group('j')]:
         return lu._replace(alertes=(alerte_deux('jour'),))
@@ -468,8 +468,6 @@ _HM = (r'\d{1,2}(?:h(?:\d{2})?|\s+h(?:\s+\d{2})?'
 _JOUR_DEBUT = r"(?:(?<!\w)le\s+|(?<![\w/]))"   # « le » optionnel, sinon frontière de nombre
 _PREFIXE_DUREE = r'(?P<pre>(?<!\w)(?:pendant|duree|during|pour|for)\s*:?\s+)'
 _APRES_QUANTIEME = r'(?=\s*(?:$|[.,;!?)]|(?:a|at)\s|\d{1,2}\s*h|\d{1,2}:))'  # rien, ou une heure
-# « lundi 11 » (sans mois) n'est lu qu'après un mot d'échéance
-_APRES_ECHEANCE = r"(?:(?<=echeance )|(?<=echeance: )|(?<=echeance : )|(?<=avant )|(?<=pour )|(?<=d'ici ))"
 _ANCRE_HEURE = r'(?P<a>(?<!\w)(?:a|at)\s+)?'
 # « [le|on] <jour de semaine>[,] » devant une date écrite
 _AVANT_DATE = rf'(?<!\w)(?:(?:le|on)\s+)?(?P<j>{_DOW}),?\s+'
@@ -506,7 +504,9 @@ MOTIFS = (
     _m('jour', r'(?<!\w)(?:fin\s+d(?:e|u)\s+mois|end\s+of\s+(?:the\s+)?month)(?!\w)', 'jour_fin_mois'),
     # R2-006 — « le 25 » seul : le prochain 25, quand rien ne suit (fin, ponctuation) ou qu'une heure suit
     _m('jour', r'(?<!\w)le\s+(?P<d>\d{1,2})(?:er)?' + _APRES_QUANTIEME, 'jour_quantieme'),
-    _m('jour', _APRES_ECHEANCE + rf'(?:le\s+)?(?P<j>{_DOW})\s+(?P<d>\d{{1,2}})(?:er)?' + _APRES_QUANTIEME,
+    # C18 — « lundi 11 » = le prochain 11 ; « lundi 18 panneaux », « lundi 18h », « vendredi 15 min » n'en sont pas
+    _m('jour', rf'(?<![\w/-])(?:(?:le|on)\s+)?(?P<j>{_DOW})\s+(?:le\s+)?(?P<d>\d{{1,2}})(?:er)?(?!\d|[.,:/-]\d)'
+       + _APRES_QUANTIEME,
        'jour_semaine_quantieme'),
     *(_m('jour', _AVANT_DATE + forme, 'jour_semaine_date') for forme in _FORMES_DATE),
     # heure
