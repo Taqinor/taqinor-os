@@ -225,8 +225,8 @@ class SavPremierReponseRequete(drf_serializers.Serializer):
 # déclaré au schéma (un tableau/objet à la place d'un texte levait
 # ``.strip()``/``fromisoformat`` → 500 ; un objet pour ``equipe_id`` ou
 # ``destinataire`` était accepté puis ignoré).
-class SavCloturerRequete(drf_serializers.Serializer):
-    """Corps de ``cloturer`` (ACSV60) : forcage responsable motive."""
+class SavCloturerRequete(cause_remede.SavResoudreRequete):
+    """Corps de ``cloturer`` : cause, remède (ou leur motif) ; ACSV60, forcage motive."""
     sans_facture = BooleenStrict(required=False)
     motif = ChaineStricte(required=False, allow_blank=True)
 
@@ -1397,9 +1397,10 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
 
         ACSV60 — un ticket facturable non facturé (pièces / main-d'œuvre) est
         refusé (409 ``ticket_non_facture``) ; ``{sans_facture: true, motif}``
-        (responsable/admin) force la clôture, tracée au chatter."""
+        (responsable/admin) force la clôture, tracée au chatter. Cause et
+        remède exigés, même forcée (``cause_remede``)."""
         ticket = self.get_object()
-        corps = SavCloturerRequete().run_validation(request.data)
+        corps = cause_remede.lire(ticket, request.data, SavCloturerRequete)
         motif = (corps.get('motif') or '').strip()
         if corps.get('sans_facture'):
             from authentication.models import CustomUser
@@ -1411,7 +1412,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             if not motif:
                 raise ValidationError({'motif': 'Motif obligatoire.'})
         self._appliquer_transition_statut(
-            ticket, Ticket.Statut.CLOTURE,
+            ticket, Ticket.Statut.CLOTURE, resolution=corps,
             sans_facture=motif if corps.get('sans_facture') else '')
         return Response(
             TicketSerializer(ticket, context={'request': request}).data)

@@ -32,6 +32,7 @@ from apps.sav.services import (
     retourner_pret_equipement,
 )
 from apps.sav.tasks import scan_sla_pre_alerts_and_escalations_quotidien
+from apps.sav.tests_ydocf1 import cause_et_remede
 from apps.stock.models import MouvementStock, Produit
 from core.test_utils import WideTeardownTimeoutMixin
 from testkit.verrous import attendre_un_ecrivain_bloque
@@ -205,7 +206,7 @@ class XSAV27PretEquipementServiceTest(TestCase):
         fusion, le prêt du doublon suit le principal ; retourné : clôture 200."""
         api = auth(self.admin)
         Ticket.objects.filter(pk=self.ticket.pk).update(
-            statut=Ticket.Statut.RESOLU)
+            statut=Ticket.Statut.RESOLU, **cause_et_remede(self.company))
         pret = creer_pret_equipement(
             company=self.company, ticket=self.ticket, produit=self.onduleur,
             numero_serie='SN-PRET-67', date_sortie=date.today(),

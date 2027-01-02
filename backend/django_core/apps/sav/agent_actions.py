@@ -268,7 +268,8 @@ TRANSITION_TICKET = AgentAction(
         "seulement à planifier et à rouvrir, si la notification SAV est "
         "allumée, et jamais hors de la fenêtre d'envoi (8 h 30, jours "
         "ouvrés : refus). Ne pas utiliser pour : résoudre (sav.ticket."
-        "resoudre) ni clôturer sans facture (écran SAV). Exemple : « passe le "
+        "resoudre), clôturer sans cause ni remède posés (refus) ni clôturer sans "
+        "facture (écran SAV). Exemple : « passe le "
         "ticket 88 en planifié » → id=88, vers=planifier. Résultat : le "
         "ticket ; relire sav.ticket.fiche ; 409 nommant l'écran si refusé."
     ),

@@ -17,6 +17,7 @@ from apps.installations.models import Installation, Intervention
 from apps.notifications.models import Notification
 from apps.sav import tasks
 from apps.sav.models import SavSlaSettings, Ticket, TicketActivity
+from apps.sav.tests_ydocf1 import cause_et_remede
 
 User = get_user_model()
 
@@ -54,7 +55,8 @@ class BalayagesSavTests(TestCase):
             company=company, reference=f'SAV-ASAV33-{self.n}',
             client=company._client, installation=company._inst,
             type=Ticket.Type.CORRECTIF, statut=statut,
-            technicien_responsable=company._tech, created_by=company._tech)
+            technicien_responsable=company._tech, created_by=company._tech,
+            **cause_et_remede(company))
         Ticket.objects.filter(pk=t.pk).update(**champs)
         t.refresh_from_db()
         return t

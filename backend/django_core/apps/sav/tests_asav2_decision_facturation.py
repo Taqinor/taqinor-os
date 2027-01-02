@@ -23,6 +23,7 @@ from apps.roles.permissions_registre import (
 from apps.sav.couverture_journal import ajouter_decision
 from apps.sav.models import (
     ContratMaintenance, Equipement, PieceConsommee, Ticket)
+from apps.sav.tests_ydocf1 import cause_et_remede
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, Facture
 
@@ -68,7 +69,8 @@ class DecisionFacturationTests(TestCase):
         ticket = Ticket.objects.create(
             company=self.company, reference=ref, client=self.client_obj,
             installation=self.inst, type=Ticket.Type.CORRECTIF,
-            created_by=self.user, date_ouverture=self.today, **kw)
+            created_by=self.user, date_ouverture=self.today,
+            **cause_et_remede(self.company), **kw)
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=self.produit,
             quantite=Decimal('1'), created_by=self.user)

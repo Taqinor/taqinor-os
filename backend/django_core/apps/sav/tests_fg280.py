@@ -29,6 +29,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.stock.models import Produit
 from apps.sav.models import AlarmeOnduleur, Equipement, Ticket
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -383,7 +384,7 @@ class TestResoudreALaMain(TestCase):
     def test_cloturer_le_ticket_ne_resout_pas_l_alarme(self):
         resp = self.api.post(
             f'/api/django/sav/tickets/{self.ticket.id}/cloturer/',
-            {'sans_facture': True, 'motif': 'essai'}, format='json')
+            {'sans_facture': True, 'motif': 'essai', **MOTIFS}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.alarme.refresh_from_db()
         self.assertEqual(self.alarme.statut, 'active')

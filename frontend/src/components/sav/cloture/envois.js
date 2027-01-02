@@ -10,7 +10,7 @@ import { champsDuTicket, corpsResolution, texteMotifs } from './saisie'
 const AVANT_EN_COURS = ['nouveau', 'planifie']
 
 function envoiStatut({ ticket, saisie, cible }) {
-  if (cible !== 'resolu') return savApi.cloturerTicket(ticket.id)
+  if (cible !== 'resolu') return savApi.cloturerTicket(ticket.id, corpsResolution(saisie))
   if (saisie.canal === 'a_distance' && AVANT_EN_COURS.includes(ticket.statut)) {
     return savApi.reglerADistanceTicket(ticket.id, corpsResolution(saisie))
   }
@@ -18,7 +18,7 @@ function envoiStatut({ ticket, saisie, cible }) {
 }
 
 function envoisTicket(contexte) {
-  const { ticket, saisie, cible, partis = {} } = contexte
+  const { ticket, saisie, cible, refus, partis = {} } = contexte
   const id = ticket.id
   const liste = []
   // À la clôture, passer à « À distance » (ou en revenir) part AVANT : le
@@ -41,7 +41,9 @@ function envoisTicket(contexte) {
     libelle: cible === 'resolu' ? 'Ticket résolu' : 'Ticket clôturé',
     envoyer: () => envoiStatut(contexte),
   })
-  if (cible === 'resolu') return liste // cause, remède et motifs sont partis avec le statut
+  // Cause, remède et motifs partent avec le statut. Seule exception : clôture refusée
+  // « non facturé », où ils s'enregistrent avant la clôture sans facture de la fiche.
+  if (!refus) return liste
   const champs = champsDuTicket(ticket, saisie)
   liste.push({ cle: 'champs', libelle: 'Cause, remède et lieu', envoyer: () => savApi.updateTicket(id, champs) })
   const motifs = texteMotifs(saisie)

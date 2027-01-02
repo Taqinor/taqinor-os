@@ -1538,7 +1538,7 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
     résolution YSERV12, ``ticket_resolu`` (ARC37), RECORD_STATE_CHANGE
     (ARC34), ``sla_breach`` (FG81), ``reopen_count`` (XSAV11), chatter,
     notification client (XSAV4), suiveurs (ZSAV9), clôture des
-    immobilisations (XSAV16). Résoudre à la main exige cause et remède
+    immobilisations (XSAV16). Résoudre à la main et clôturer exigent cause et remède
     (``resolution``, voir ``cause_remede``). Lève ``TransitionTicketRefusee`` sans rien
     écrire sur une transition refusée. Renvoie le ticket."""
     from django.db.models import F
@@ -1591,9 +1591,10 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
     except machine_etats.TransitionInterdite as exc:
         raise TransitionTicketRefusee({'statut': str(exc)})
     champs_resolution, notes_resolution = [], []
-    if (cible == Ticket.Statut.RESOLU and not systeme
+    if (cible == Ticket.Statut.CLOTURE != old.statut
+            or cible == Ticket.Statut.RESOLU and not systeme
             and old.statut in Ticket.OPEN_STATUTS):
-        if manque := cause_remede.refus(old, resolution):
+        if manque := cause_remede.refus(old, resolution, cible):
             ticket.statut = old.statut
             raise TransitionTicketRefusee(manque)
         champs_resolution, notes_resolution = cause_remede.appliquer(

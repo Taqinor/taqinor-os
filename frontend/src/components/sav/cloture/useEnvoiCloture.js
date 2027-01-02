@@ -39,7 +39,7 @@ export default function useEnvoiCloture(options) {
     if (enVol.current) return
     enVol.current = true
     options.onEnvoiEnCours?.(true)
-    const tous = construireEnvois({ ...options, partis: partis.current })
+    const tous = construireEnvois({ ...options, refus: etat.refus, partis: partis.current })
     const envois = etat.refus ? tous.filter(horsCloture) : tous
     setEtat((e) => ({ ...e, enCours: true, echecs: [] }))
     const echecs = await lancerEnvois(envois, partis.current)

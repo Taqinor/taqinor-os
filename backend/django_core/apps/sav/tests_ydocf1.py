@@ -11,15 +11,22 @@ Couvre :
 Run :
     docker compose exec django_core python manage.py test apps.sav.tests_ydocf1 -v 2
 """
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
-from apps.sav.models import CauseDefaillance, RemedeDefaillance, ReponseType, Ticket, TicketActivity
+from apps.sav.models import (
+    CauseDefaillance, RemedeDefaillance, ReponseType, SavSlaSettings, Ticket, TicketActivity,
+)
+from apps.sav.services import appliquer_transition_ticket
+from apps.sav.tasks import scan_auto_cloture_tickets_resolus
 
 User = get_user_model()
 
@@ -154,6 +161,100 @@ class YDOCF1MachineEtatsTest(TestCase):
                 self.assertLess(resp.status_code, 300, resp.data)
                 self.ticket.refresh_from_db()
                 self.assertEqual(self.ticket.statut, 'resolu')
+
+    # ── Reda, 02/01/2027 (« Yes, require them ») : clôturer l'exige aussi ───
+
+    def _resolu_tout_seul(self, **champs):
+        """Résolu par un automatisme : ni cause, ni remède, ni motif."""
+        TicketActivity.objects.filter(ticket=self.ticket).delete()
+        Ticket.objects.filter(pk=self.ticket.pk).update(**{
+            'statut': 'en_cours', 'cause': None, 'remede': None, 'annule': False, **champs})
+        self.ticket.refresh_from_db()
+        appliquer_transition_ticket(
+            self.ticket, Ticket.Statut.RESOLU, None, systeme=True)
+
+    def _balayage(self):
+        sla = SavSlaSettings.get(self.company)
+        sla.auto_cloture_jours = 1
+        sla.save()
+        TicketActivity.objects.filter(ticket=self.ticket).update(
+            created_at=timezone.now() - timedelta(days=3))
+        scan_auto_cloture_tickets_resolus()
+
+    def _portes_vers_cloture(self):
+        t, macro = self.ticket.pk, ReponseType.objects.create(
+            company=self.company, titre='Clos', corps='Clos.', nouveau_statut='cloture')
+        force = {'sans_facture': True, 'motif': 'geste commercial'}
+        return {
+            'action clôturer': (f'{t}/cloturer/', {}),
+            'clôturer sans facture': (f'{t}/cloturer/', force),
+            'menu Statut et lot': (
+                'actions-groupees/', {'ids': [t], 'operation': 'statut', 'statut': 'cloture'}),
+            'réponse type': (f'{t}/noter/', {'reponse_type_id': macro.pk}),
+            'assistant': (f'../assistant/tickets/{t}/transition/', {'vers': 'cloturer'}),
+            'balayage automatique': None,
+        }
+
+    def test_aucune_porte_ne_cloture_sans_cause_ni_remede(self):
+        for nom, porte in self._portes_vers_cloture().items():
+            with self.subTest(nom):
+                self._resolu_tout_seul()
+                if porte is None:
+                    self._balayage()
+                else:
+                    resp = self._poster(*porte)
+                    if 'echecs' in resp.data:
+                        message = resp.data['echecs'][0]['raison']
+                    else:
+                        self.assertEqual(resp.status_code, 409, resp.data)
+                        message = str(resp.data.get('detail') or resp.data['statut'])
+                    self.assertTrue(message.startswith(
+                        'Impossible de clôturer : il manque la cause et le remède. '
+                        'Ouvrez le ticket et choisissez « Clôturer ».'), message)
+                self.ticket.refresh_from_db()
+                self.assertEqual(self.ticket.statut, 'resolu')
+
+    def test_toutes_les_portes_cloturent_un_ticket_codifie(self):
+        for nom, porte in self._portes_vers_cloture().items():
+            with self.subTest(nom):
+                self._resolu_tout_seul(**cause_et_remede(self.company))
+                if porte is None:
+                    self._balayage()
+                else:
+                    resp = self._poster(*porte)
+                    self.assertLess(resp.status_code, 300, resp.data)
+                self.ticket.refresh_from_db()
+                self.assertEqual(self.ticket.statut, 'cloture')
+
+    def test_cloturer_porte_cause_motif_et_lieu_dans_le_meme_envoi(self):
+        self._resolu_tout_seul()
+        codes = cause_et_remede(self.company)
+        refus = self._post('cloturer', {'cause': codes['cause'].pk})
+        self.assertIn('il manque le remède.', str(refus.data['statut']))
+        resp = self._post('cloturer', {
+            'cause': codes['cause'].pk, 'motif_remede': 'client parti',
+            'canal_resolution': 'sur_site'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.ticket.refresh_from_db()
+        self.assertEqual(
+            (self.ticket.cause, self.ticket.remede, self.ticket.canal_resolution),
+            (codes['cause'], None, 'sur_site'))
+        self.assertTrue(self.ticket.activites.filter(body='Sans remède : client parti').exists())
+
+    def test_le_motif_donne_en_resolvant_vaut_a_la_cloture_pas_apres_reouverture(self):
+        Ticket.objects.filter(pk=self.ticket.pk).update(statut='en_cours')
+        self.assertEqual(self._post('resoudre', MOTIFS).status_code, 200)
+        self._post('reouvrir')
+        self.ticket.refresh_from_db()
+        appliquer_transition_ticket(self.ticket, Ticket.Statut.RESOLU, None, systeme=True)
+        self.assertEqual(self._post('cloturer').data['code'], 'cause_remede_manquants')
+        self._post('noter', {'body': 'Cause non trouvée : essai\nSans remède : essai'})
+        self.assertEqual(self._post('cloturer').status_code, 200)
+
+    def test_un_ticket_deja_cloture_n_est_pas_touche(self):
+        Ticket.objects.filter(pk=self.ticket.pk).update(statut='cloture')
+        self.assertEqual(self._post('cloturer').status_code, 200)
+        self.assertEqual(self._post('reouvrir').status_code, 200)
 
     def test_resoudre_porte_cause_et_motif_dans_le_meme_envoi(self):
         Ticket.objects.filter(pk=self.ticket.pk).update(statut='en_cours')

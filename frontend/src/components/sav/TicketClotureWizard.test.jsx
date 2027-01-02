@@ -129,12 +129,10 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     await choisirCauseEtRemede()
     cliquer('À distance')
     cliquer('Clôturer le ticket')
-    await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalledWith(9))
-    await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalledWith(9, {
-      cause: 1, remede: 7, canal_resolution: 'a_distance',
-    }))
+    await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalledWith(
+      9, { cause: 1, remede: 7, canal_resolution: 'a_distance' }))
     // Le lieu est dit au serveur AVANT la clôture : il décide du déplacement à facturer.
-    expect(savApi.updateTicket.mock.calls[0]).toEqual([9, { canal_resolution: 'a_distance' }])
+    expect(savApi.updateTicket.mock.calls).toEqual([[9, { canal_resolution: 'a_distance' }]])
     expect(savApi.updateTicket.mock.invocationCallOrder[0])
       .toBeLessThan(savApi.cloturerTicket.mock.invocationCallOrder[0])
   })
@@ -218,9 +216,9 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     saisir('Pourquoi il n\'y a pas de remède', 'À surveiller')
     cliquer('Clôturer le ticket')
     await waitFor(() => expect(onTermine).toHaveBeenCalled())
-    expect(savApi.noterTicket).toHaveBeenCalledWith(
-      9, 'Cause non trouvée : Panne intermittente\nSans remède : À surveiller')
-    expect(savApi.updateTicket).toHaveBeenCalledWith(9, { canal_resolution: 'sur_site' })
+    expect(savApi.cloturerTicket).toHaveBeenCalledWith(9, {
+      canal_resolution: 'sur_site', motif_cause: 'Panne intermittente', motif_remede: 'À surveiller' })
+    expect(savApi.noterTicket).not.toHaveBeenCalled() // le serveur écrit le motif, une seule fois
   })
 
   it('D1 — résoudre porte cause et remède, ou leur motif, dans le MÊME envoi que le statut', async () => {

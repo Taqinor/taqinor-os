@@ -59,6 +59,7 @@ ClotureTel, Equipement, D2, D17) et a transmis ses réponses ; elles n'ont pas �
 |---|---|---|
 | D3, portée du « à confirmer » | « Yes, refuse until decided (Recommended) » | Ni facture automatique ni devis de réparation tant qu'une ligne est « à confirmer », pour personne |
 | D7, D8, D22, portée du technicien | « Readings yes, contracts of his team only (Recommended) » | Il saisit relevés et arrêts sur l'appareil de son ticket ; il ne lit que les contrats et retours fabricant des chantiers de son équipe, toujours sans prix |
+| Clôturer un ticket résolu automatiquement (question posée par le poste : « SAV: should closing a ticket that was resolved automatically also require a cause and a remedy? ») | « Yes, require them » | Aucun ticket ne se clôture sans cause ni remède (ou leur motif écrit), qu'il ait été résolu à la main ou par une visite terminée, et par aucune porte : clôture simple, sans facture, en lot, réponse type, assistant, balayage automatique. Les tickets déjà clôturés ne sont pas réécrits |
 
 ## Ce que le fondateur seul peut fournir
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (Huawei, Deye, autres marques posées). Rien ne les remplace (D4).

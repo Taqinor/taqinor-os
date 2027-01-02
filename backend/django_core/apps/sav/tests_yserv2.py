@@ -21,6 +21,7 @@ from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation, Intervention
 from apps.sav.models import Ticket, TicketActivity
+from apps.sav.tests_ydocf1 import cause_et_remede
 
 User = get_user_model()
 
@@ -51,7 +52,8 @@ class YSERV2HandoffTest(TestCase):
     def _ticket(self, ref='SAV-YSERV2-1', installation=None, statut=Ticket.Statut.NOUVEAU):
         return Ticket.objects.create(
             company=self.company, reference=ref, client=self.client_obj,
-            installation=installation, statut=statut, created_by=self.admin)
+            installation=installation, statut=statut, created_by=self.admin,
+            **cause_et_remede(self.company))
 
     def test_planifier_intervention_un_clic(self):
         ticket = self._ticket(installation=self.inst)
