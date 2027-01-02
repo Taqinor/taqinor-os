@@ -126,7 +126,7 @@ def pannes_signalees_par_lien(company, client_id):
         'statut': t.statut, 'statut_display': t.get_statut_display(),
         'ouverte': t.statut not in (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE),
         'chantier_id': t.installation_id, 'date_creation': t.date_creation.isoformat(),
-        'suivi': f'/suivi/{t.share_token}' if t.share_token else None,
+        'jeton': t.share_token or None,
     } for t in Ticket.objects.filter(
         Exists(mots), company=company, client_id=client_id, annule=False,
         type=Ticket.Type.CORRECTIF, created_by__isnull=True).order_by('-date_creation', '-pk')]

@@ -755,6 +755,7 @@ const sansFenetre = { ...suivi(null), prochain_passage: { ...CONTRAT.exemple.pro
 - Django : `apps.portail`, liens et suivi des chantiers, panne par lien : 792 tests, verts. 23 frontières entre modules tenues.
 - Front : portail, pages par lien et routeur, 348 verts.
 - Navigateur, base locale : commerciale et client, à 1440 et 390 px ; aucun débordement, aucun refus du serveur. Technicien : page « pas ouverte à votre rôle ».
+- `ci_guards.py backend-lint-fast` : 3 rouges trouvés (lignes trop longues, une adresse de panne sans nom de site), corrigés et rejoués un par un.
 - Schéma de l'API régénéré (il manquait la forme des pannes par lien).
 - `check_test_determinism` est rouge pour `frontend/e2e/taches-agenda.spec.js:71`, fichier du module Tâches, pas le mien.
 

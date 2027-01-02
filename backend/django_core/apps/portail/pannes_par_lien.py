@@ -14,7 +14,7 @@ class MaPanneParLienSerializer(serializers.Serializer):
     ouverte = serializers.BooleanField()
     chantier_id = serializers.IntegerField(allow_null=True)
     date_creation = serializers.DateTimeField()
-    suivi = serializers.CharField(allow_null=True)
+    jeton = serializers.CharField(allow_null=True)
 
 
 def pannes_par_lien(company, client_id, user):
@@ -26,4 +26,4 @@ def pannes_par_lien(company, client_id, user):
     deja = set(DemandeTicketPortail.objects.filter(
         company=company, client_id=client_id, ticket_id__isnull=False).values_list('ticket_id', flat=True))
     pannes = [p for p in pannes_signalees_par_lien(company, client_id) if p['ticket_id'] not in deja]
-    return pannes if services.peut_ecrire_portail_client(user) else [{**p, 'suivi': None} for p in pannes]
+    return pannes if services.peut_ecrire_portail_client(user) else [{**p, 'jeton': None} for p in pannes]

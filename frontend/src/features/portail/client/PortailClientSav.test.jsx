@@ -41,12 +41,12 @@ function remplir() {
 describe('PortailClientSav — ADOC136', () => {
   it('question J — la panne signalée par le lien se lit ici et mène à son suivi', async () => {
     const [panne] = exempleContrat('portail', 'mes_demandes_sav_liste').pannes
-    portailApi.demandesSav.liste.mockResolvedValue({ data: { results: [], pannes: [panne, { ...panne, ticket_id: 62, reference: 'SAV-LU', suivi: null },
+    portailApi.demandesSav.liste.mockResolvedValue({ data: { results: [], pannes: [panne, { ...panne, ticket_id: 62, reference: 'SAV-LU', jeton: null },
       { ...panne, ticket_id: 63, reference: 'SAV-CLOS', statut: 'cloture', ouverte: false }] } })
     portailApi.chantiers.liste.mockResolvedValue({ data: { results: [] } })
     renderPage()
     expect(await screen.findByRole('link', { name: `Lire le suivi et répondre : ${panne.reference}` }))
-      .toHaveAttribute('href', panne.suivi)
+      .toHaveAttribute('href', `/suivi/${panne.jeton}`)
     expect(screen.getAllByText(panne.description)).toHaveLength(3)
     expect(screen.getByRole('link', { name: 'Lire le suivi : SAV-CLOS' })).toBeTruthy()
     expect(screen.getAllByRole('link')).toHaveLength(2)

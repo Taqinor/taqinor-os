@@ -173,8 +173,8 @@ export default function PortailClientSav() {
                   </div>
                   <Badge tone={p.ouverte ? 'info' : 'success'}>{p.statut_display}</Badge>
                 </div>
-                {p.suivi ? (
-                  <Link to={p.suivi} className="self-start text-sm font-medium underline"
+                {p.jeton ? (
+                  <Link to={`/suivi/${p.jeton}`} className="self-start text-sm font-medium underline"
                         aria-label={`${lienDuSuivi(p)} : ${p.reference}`}>{lienDuSuivi(p)}</Link>
                 ) : null}
               </Card>

@@ -40,8 +40,8 @@ class PannesParLienTests(TestCase):
         self.assertEqual(compte, 1)
         contrat = json.loads((CONTRATS / 'mes_demandes_sav_liste.json').read_text(encoding='utf-8'))
         self.assertEqual(set(ligne), set(contrat['exemple']['pannes'][0]))
-        self.assertEqual((ligne['reference'], ligne['suivi'], ligne['ouverte']),
-                         (ticket.reference, f'/suivi/{ticket.share_token}', True))
+        self.assertEqual((ligne['reference'], ligne['jeton'], ligne['ouverte']),
+                         (ticket.reference, ticket.share_token, True))
         # Le bureau reformule la panne : le client la retrouve toujours.
         Ticket.objects.filter(pk=ticket.pk).update(description='Défaut DC', statut=Ticket.Statut.RESOLU)
         compte, (ligne,) = self._lu()
@@ -68,4 +68,4 @@ class PannesParLienTests(TestCase):
         signalement_client.signaler_panne(self.chantier, 'Panne')
         with mock.patch('apps.portail.services.peut_ecrire_portail_client', return_value=False):
             _, (ligne,) = self._lu()
-        self.assertIsNone(ligne['suivi'])
+        self.assertIsNone(ligne['jeton'])
