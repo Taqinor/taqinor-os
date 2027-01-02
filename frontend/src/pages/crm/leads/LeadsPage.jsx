@@ -28,8 +28,9 @@ import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { toast } from '../../../ui/Toaster'
-import { toastSuccess } from '../../../lib/toast'
-import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
+import { toastError, toastSuccess } from '../../../lib/toast'
+import FicheDuLead from './FicheDuLead'
+import { chargerFiche } from './chargerFiche'
 import useRetourCouche from './useRetourCouche'
 import ModalesLeads from './ModalesLeads'
 import useLecturesAnnexes from './useLecturesAnnexes'
@@ -90,6 +91,14 @@ export default function LeadsPage() {
   // Une première réponse (ou son échec) : les lectures annexes peuvent partir.
   const { users, slaBreach, messageTemplates, doublonsCount, refreshDoublonsCount } = useLecturesAnnexes(
     leads.length > 0 || premierePageVenue, premierePageVenue && !fetchLeadsInFlight)
+
+  // La fiche se charge une fois la première ligne affichée : elle est prête au premier clic.
+  const aDesLeads = leads.length > 0
+  useEffect(() => {
+    if (!aDesLeads) return undefined
+    const t = setTimeout(() => { chargerFiche().catch(() => {}) }, 300)
+    return () => clearTimeout(t)
+  }, [aDesLeads])
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
@@ -354,7 +363,13 @@ export default function LeadsPage() {
   // L5F-126/247 — tant que la liste arrive : les nombres du serveur, et la recherche faite par lui.
   const servis = useCompteursLeads({
     view, filters, leads, myUsername: currentUser?.username,
-    lienOwner: searchParams.get('owner'), lienEquipe: searchParams.get('equipe'),
+    lienEquipe: searchParams.get('equipe'),
+    // L5F-163 — un filtre refusé est retiré (écran, adresse, session) et dit en clair.
+    onRefus: (cles) => {
+      const noms = cles.map((cle) => facets.find((f) => f.key === cle)?.dim ?? cle).join(', ')
+      setFilters((f) => ({ ...f, ...Object.fromEntries(cles.map((cle) => [cle, EMPTY_FILTERS[cle]])) }))
+      toastError(`Filtre « ${noms} » non reconnu : il a été retiré.`)
+    },
   })
   const rechercheEnCours = useRechercheServeur(filters)
 
@@ -381,7 +396,7 @@ export default function LeadsPage() {
   // T4-U3-014 — la fiche ouverte par son lien (`?lead=<id>`) ne dépend JAMAIS de la liste : elle reste montée même
   // quand la liste n'a pas pu être lue.
   const fiche = (showForm || deepLead) && (
-    <LeadWorkspace
+    <FicheDuLead
       lead={showForm ? editLead : deepLead}
       ficheLue={estFicheLue(showForm ? editLead : deepLead)}
       onClose={closeForm}

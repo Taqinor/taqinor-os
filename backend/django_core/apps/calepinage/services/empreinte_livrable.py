@@ -106,7 +106,9 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: celle de l'étude, ou sans conception rangée (ACAL2035).
 #: 16 (28/12/2026) : la planche dessine les panneaux d'un calepinage qui n'enregistrait pas leur pose (ACAL1834).
 #: 17 (28/12/2026) : la synthèse du rapport anglais traduit les phrases fixes du moteur (ACAL1834).
-VERSION_RENDU = 17
+#: 18 (01/01/2027) : le tableau des contrôles électriques dit la température de chaque contrôle (D-ACAL-421).
+#: 19 (02/01/2027) : le rapport anglais traduit le sixième contrôle, « tension de démarrage » (D-ACAL-422).
+VERSION_RENDU = 19
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -114,6 +116,8 @@ VERSION_RENDU = 17
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    19: 'fa0abe45ed70f7e8ed52121250aef1badb8ff127f5c9a395e2be42bfbd0b64db',
+    18: '948feaa8823734caa0e8ebcc37bb9fe5663dec679af1203a77a79a4d4eb01da3',
     17: '442a52b78e094fbf0b3ac4f7a8355ad6a2542f6c3f3bd0e939448c8207f1fa43',
     16: '5752aac5accf05e82c3056b6d08df669c0c8ad8f1d09917e457e53ab86cd6a9d',
     15: 'b50aab88bdd0b75e504ada537ac0bdf8a61ed2b9746a95e9a9b59b4656c18241',

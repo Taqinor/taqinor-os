@@ -20,14 +20,14 @@ class EventType(models.TextChoices):
     DEVIS_OPENED = 'devis_opened', 'Proposition ouverte par le client'
     # QX36 — le client RÉPOND par email à une proposition/facture (réponse
     # rattachée au devis via sa référence) : le vendeur est notifié.
-    DEVIS_REPLY = 'devis_reply', 'Réponse email du client sur un devis'
+    DEVIS_REPLY = 'devis_reply', 'Réponse du client par e-mail'
     # QX13 — une relance de devis (cadence j+2/j+5/j+10) est DUE : notification
     # in-app au vendeur avec brouillon wa.me + lien proposition prêts.
     DEVIS_NUDGE_DUE = 'devis_nudge_due', 'Relance de devis à faire'
     # QX31be — un lead CHAUD (score élevé) dont la notif d'arrivée reste NON LUE
     # après N minutes : escalade speed-to-lead (21× de qualification si contact
     # < 5 min). Notifie les managers en plus du destinataire initial.
-    HOT_LEAD_UNREAD = 'hot_lead_unread', 'Lead chaud non contacté (escalade)'
+    HOT_LEAD_UNREAD = 'hot_lead_unread', 'Lead chaud pas encore contacté'
     # QJ27 — le client demande à être contacté (depuis la proposition publique).
     CLIENT_CONTACT_REQUEST = (
         'client_contact_request', 'Client souhaite être contacté')
@@ -42,12 +42,12 @@ class EventType(models.TextChoices):
     # QW4 — le rappel demandé n'a pas été actionné dans le SLA serré (moitié
     # du SLA générique premier contact) : escalade dédiée.
     LEAD_CALLBACK_SLA_BREACH = (
-        'lead_callback_sla_breach', 'Rappel demandé non actionné (SLA)')
+        'lead_callback_sla_breach', 'Rappel demandé, pas encore fait')
     # MRY0 — le filet de rattrapage 15 min a créé un lead Meta que le webhook
     # temps réel n'avait pas livré : le câblage du webhook est à vérifier.
     # Zéro alerte quand le webhook fonctionne (le pull ne crée alors rien).
     LEAD_RATTRAPE = (
-        'lead_rattrape', 'Lead Meta rattrapé par le pull (webhook muet)')
+        'lead_rattrape', 'Lead Meta arrivé en retard')
     # MRY17 — le digest de 08:30 des touches de cadence dues, et l'alerte
     # quand l'objectif de PREMIER CONTACT est dépassé sur un lead neuf.
     # Deux clés distinctes : couper le digest quotidien ne doit jamais
@@ -55,7 +55,7 @@ class EventType(models.TextChoices):
     RELANCE_DUE = 'relance_due', 'Relances du jour à faire'
     PREMIER_CONTACT_DEPASSE = (
         'premier_contact_depasse',
-        'Nouveau lead non touché (objectif dépassé)')
+        'Nouveau lead sans premier contact')
     # MRY21 — bilan HEBDOMADAIRE du moteur de relances, envoyé à la
     # direction le lundi matin. Clé distincte de `digest` : couper le
     # récapitulatif générique ne doit pas couper le pilotage commercial.
@@ -87,19 +87,19 @@ class EventType(models.TextChoices):
     CHAT_MESSAGE = 'chat_message', 'Nouveau message'
     # VX209(b) — @mention dans une note/activité (`apps.records`), jamais
     # liée à un module de messagerie : reste même après SOLMVP19.
-    CHAT_MENTION = 'chat_mention', 'Vous avez été mentionné'
+    CHAT_MENTION = 'chat_mention', 'Votre nom est cité'
     DIGEST = 'digest', 'Récapitulatif'
     # XKB5 — annonce interne publiée (programmée ou immédiate).
     ANNONCE_PUBLISHED = 'annonce_published', 'Nouvelle annonce interne'
     # XKB6 — relance de lecture obligatoire non confirmée.
     ANNONCE_READ_REMINDER = (
-        'annonce_read_reminder', 'Relance lecture obligatoire')
+        'annonce_read_reminder', 'Annonce à lire : rappel')
     # YEVNT8 — demandes d'approbation (automation N73).
     APPROVAL_REQUESTED = 'approval_requested', "Approbation demandée"
     APPROVAL_DECIDED = 'approval_decided', "Approbation décidée"
     # YEVNT9 — relance/escalade d'une approbation restée en attente.
     APPROVAL_REMINDER = 'approval_reminder', "Relance d'approbation"
-    APPROVAL_ESCALATED = 'approval_escalated', "Approbation escaladée"
+    APPROVAL_ESCALATED = 'approval_escalated', 'Approbation sans réponse depuis longtemps'
     # XPUR1 — document de conformité fournisseur (ARF/CNSS/RC/assurance)
     # expiré ou bientôt expiré.
     SUPPLIER_DOC_EXPIRING = (
@@ -112,23 +112,23 @@ class EventType(models.TextChoices):
     # retard, distinct de BCF_LATE (l'alerte buyer XPUR7) : jamais de
     # doublon de notification.
     BCF_RELANCE_PROPOSEE = (
-        'bcf_relance_proposee', 'Brouillon de relance BCF proposé')
+        'bcf_relance_proposee', 'Relance fournisseur à envoyer')
     # XPRJ22 — retard/risque de planning sur un projet (app ``gestion_projet``
     # — SOLMVP19 ne retire QUE les références notifications→gestion_projet ;
     # ``gestion_projet`` référence encore CE type directement tant qu'elle
     # n'est pas elle-même coquillée, SOLMVP33 — jamais retiré avant).
-    PROJET_RETARD = 'projet_retard', 'Retard planning projet'
+    PROJET_RETARD = 'projet_retard', 'Projet en retard'
     # XFLT18 — dépassement de budget flotte annuel (par catégorie de coût).
     FLOTTE_BUDGET_DEPASSEMENT = (
         'flotte_budget_depassement', 'Dépassement budget flotte')
     # XFLT24 — géofencing : entrée en zone interdite / mouvement hors plage
     # horaire autorisée, détecté sur les relevés télématiques déjà ingérés.
     FLOTTE_ZONE_ALERTE = (
-        'flotte_zone_alerte', 'Alerte géofencing véhicule')
+        'flotte_zone_alerte', 'Véhicule hors de sa zone')
     # XFLT25 — code défaut moteur (DTC) critique détecté sur un relevé
     # télématique (manuel ou fournisseur).
     FLOTTE_DTC_CRITIQUE = (
-        'flotte_dtc_critique', 'Code défaut moteur critique (DTC)')
+        'flotte_dtc_critique', 'Panne moteur signalée par un véhicule')
     # ZGED14 — une demande de signature en attente approche de son expiration
     # (versant ÉMETTEUR, complète les relances SIGNATAIRE de XGED2).
     GED_SIGNATURE_EXPIRATION_PROCHE = (
@@ -139,13 +139,13 @@ class EventType(models.TextChoices):
     DEVIS_EXPIRED = 'devis_expired', 'Devis expiré'
     # YEVNT12 — un incident QHSE CRITIQUE est déclaré (au-delà de la note
     # chatter existante QHSE32) : notifie les responsables QHSE.
-    INCIDENT_CRITICAL = 'incident_critical', 'Incident QHSE critique'
+    INCIDENT_CRITICAL = 'incident_critical', 'Incident critique'
     # XMKT35 — un post réseau social planifié arrive à échéance SANS jeton
     # Meta Graph configuré : rappel manuel (texte prêt à coller) à l'auteur.
-    POST_SOCIAL_RAPPEL = 'post_social_rappel', 'Post social à publier (rappel)'
+    POST_SOCIAL_RAPPEL = 'post_social_rappel', 'Publication à faire sur les réseaux'
     # YSERV11 — réponse NPS promoteur (9-10) : proposer le parrainage au
     # moment de l'enchantement (notification au commercial du client).
-    NPS_PROMOTEUR = 'nps_promoteur', 'Client promoteur — proposer le parrainage'
+    NPS_PROMOTEUR = 'nps_promoteur', 'Client très satisfait : proposer le parrainage'
     # ARC36 — une facture est intégralement réglée (résiduel→0, bus
     # ``facture_payee``) : notifie le vendeur (créateur de la facture).
     FACTURE_PAYEE = 'facture_payee', 'Facture intégralement réglée'
@@ -178,18 +178,18 @@ class EventType(models.TextChoices):
     # événement notifie EN INTERNE les responsables qu'un rapport vient
     # d'être envoyé, pour que l'équipe O&M ait enfin une trace côté
     # notifications (jusqu'ici totalement invisible en interne).
-    MONITORING_RAPPORT = 'monitoring_rapport', 'Rapport O&M envoyé au client'
+    MONITORING_RAPPORT = 'monitoring_rapport', "Rapport d'entretien envoyé au client"
     # ARC39 — ARC25 émettait déjà ``notify_many(..., 'paie_rib_divergence',
     # ...)`` sans que ce type soit enregistré (avertissement + notification
     # in-app jamais persistée). Enregistrement de l'événement existant, aucun
     # changement de comportement de l'appelant.
     PAIE_RIB_DIVERGENCE = (
-        'paie_rib_divergence', 'Divergence RIB paie ↔ RH')
+        'paie_rib_divergence', 'RIB différent entre la paie et la fiche')
     # ARC39 — un run de paie (``PeriodePaie``) devient PRÊT (statut
     # ``validee`` : tous ses bulletins sont validés) : notifie les
     # gestionnaires paie que le run peut passer à la génération de l'ordre de
     # virement / la clôture.
-    PAIE_RUN_PRET = 'paie_run_pret', 'Run de paie prêt (validé)'
+    PAIE_RUN_PRET = 'paie_run_pret', 'Paie du mois prête'
     # NTPAY25 — même cas que PAIE_RIB_DIVERGENCE (ARC39) : la tâche de rappel
     # des échéances déclaratives appelait déjà ``notify_many(...,
     # 'paie_echeance_rappel', ...)`` sans que le type soit enregistré, donc
@@ -208,7 +208,7 @@ class EventType(models.TextChoices):
     DA_DECIDEE = 'da_decidee', "Demande d'achat décidée"
     # VX213 — SLA : une demande d'achat reste SOUMISE au-delà du seuil sans
     # décision → relance des approbateurs (miroir de sav_ticket_breaching).
-    DA_SOUMISE_STALE = 'da_soumise_stale', "Demande d'achat en attente (SLA)"
+    DA_SOUMISE_STALE = 'da_soumise_stale', "Demande d'achat en attente de décision"
     # CHT9 — désenchevêtrement : ``CHANTIER_DUE`` (« Chantier à installer »,
     # l'alerte de date de pose/météo de ``tasks.py``) servait aussi, par
     # facilité, à TROIS faits métier sans rapport (réassignation
@@ -224,7 +224,7 @@ class EventType(models.TextChoices):
     INTERVENTION_ANNULEE = (
         'intervention_annulee', 'Intervention annulée')
     TRANCHE_A_FACTURER = (
-        'tranche_a_facturer', "Tranche d'échéancier à facturer")
+        'tranche_a_facturer', 'Tranche à facturer')
     # CHT15 — le bon de commande rattaché à un chantier est CONFIRMÉ (matériel
     # commandé) : notifie le responsable du chantier
     # (``apps.ventes.views.bon_commande.confirmer``).
@@ -233,7 +233,7 @@ class EventType(models.TextChoices):
     # VX210(a) — un item snoozé (``records.Activity`` VX85, ou une approbation
     # VX210(b) via ``SnoozedItem``) revient dans la file : notification
     # LÉGÈRE au propriétaire, jamais une nouvelle demande d'action.
-    SNOOZE_REVEIL = 'snooze_reveil', '⏰ De retour'
+    SNOOZE_REVEIL = 'snooze_reveil', 'Ligne reportée, de retour'
     # NTSEC12/13/30 — sécurité. ``SECURITY_ALERT`` : anomalie de connexion
     # (voyage impossible, appareil inconnu) notifiée au Directeur.
     # ``SECURITY_CHANGE`` : changement d'un facteur de sécurité (mot de passe,
@@ -253,12 +253,12 @@ class EventType(models.TextChoices):
     # feedback_digest_actif) du feedback produit (apps.innovation.
     # FeedbackProduit) non-lu, par thème — notifie les gérants/staff de
     # chaque société (même patron de destinataires que N76 daily_digest).
-    FEEDBACK_DIGEST = 'feedback_digest', 'Récapitulatif feedback produit'
+    FEEDBACK_DIGEST = 'feedback_digest', "Récapitulatif des avis sur l'ERP"
     # NTIDE45 — un feedback produit (apps.innovation.FeedbackProduit) est
     # marqué « étoilé » (important) : notifie les admins/gérants de la
     # société (« founder », si déployé — même patron de destinataires que
     # ``FEEDBACK_DIGEST``), UNE SEULE fois, à la transition False → True.
-    FEEDBACK_STARRED = 'feedback_starred', 'Feedback marqué important'
+    FEEDBACK_STARRED = 'feedback_starred', "Avis sur l'ERP marqué important"
     # NTEDU40 — un élève actif n'a aucune ``education.Inscription`` créée pour
     # l'année scolaire suivante après la date limite paramétrable
     # (``ParametresEducation.date_limite_reinscription``) : notifie
@@ -270,7 +270,7 @@ class EventType(models.TextChoices):
     # création NON brouillon), retenue et réalisée (à la transition de
     # statut) — notifie l'AUTEUR (in-app + email, sujet/corps personnalisables
     # via InnovationSettings, préférences respectées par notify()).
-    IDEA_RECEIVED = 'idea_received', 'Idée reçue (bienvenue)'
+    IDEA_RECEIVED = 'idea_received', 'Idée reçue'
     IDEA_RETAINED = 'idea_retenue', 'Idée retenue'
     IDEA_REALIZED = 'idea_realisee', 'Idée réalisée'
     # NTADM22 — le support de l'éditeur DEMANDE à ouvrir une session
@@ -278,7 +278,7 @@ class EventType(models.TextChoices):
     # qui seuls peuvent autoriser : sans leur clic explicite, aucune session
     # n'est ouverte (cf. apps.adminops.impersonation_service).
     IMPERSONATION_REQUESTED = (
-        'impersonation_requested', 'Demande de session support')
+        'impersonation_requested', "Demande d'accès de l'assistance")
     # NTADM18 — annonce PRODUIT publiée par l'éditeur (nouveautés de l'ERP,
     # « Quoi de neuf »). Distincte de ANNONCE_PUBLISHED, qui porte les annonces
     # INTERNES d'un tenant à ses propres équipes : ici l'émetteur est l'éditeur
@@ -318,11 +318,11 @@ class EventType(models.TextChoices):
     # de demande (tâche planifiée `apps.scm.tasks.generer_previsions_
     # mensuelles_task`).
     SCM_PREVISIONS_GENEREES = (
-        'scm_previsions_generees', 'Prévisions de demande générées (mensuel)')
+        'scm_previsions_generees', 'Prévisions de demande du mois prêtes')
     # NTSCM22 — ouverture automatique du cycle S&OP du mois suivant (opt-in
     # par société, `apps.scm.models.ParametresSCM.sop_actif`).
     SCM_CYCLE_SOP_OUVERT = (
-        'scm_cycle_sop_ouvert', 'Cycle S&OP ouvert automatiquement')
+        'scm_cycle_sop_ouvert', 'Nouveau cycle de prévision ouvert')
     # NTRET32 — clôture de SessionCaisse (apps.pos) dont l'écart (espèces ou
     # TPE) dépasse le seuil configuré (Paramètres POS) : notifie les
     # managers/gérants (resolve_recipients). Seuil vide/0 = désactivé,
@@ -336,7 +336,7 @@ class EventType(models.TextChoices):
     # destinataires résolus (`resolve_recipients` — managers par défaut,
     # ou un rôle dédié via une `NotificationRoutingRule`).
     SCM_ECART_PREVISION_IMPORTANT = (
-        'scm_ecart_prevision_important', 'Écart de prévision important (MAPE)')
+        'scm_ecart_prevision_important', 'Écart de prévision important')
     # T-TRACE (ordres fondateur 25/08/2026) — les DEUX alertes ROUGES du
     # traçage anti-fraude (`apps.crm.visites`). Classées CRITIQUE dans
     # `severity.py` : elles arrivent en TÊTE de la cloche, devant tout le
@@ -354,7 +354,7 @@ class EventType(models.TextChoices):
     #     can show it is a competitor ».
     VISITEUR_CONCURRENT_SUSPECTE = (
         'visiteur_concurrent_suspecte',
-        'Appareil suivant plusieurs prospects (concurrent suspecté)')
+        'Concurrent possible')
     # VT3 — les deux bords du FEU VERT de la visite technique terrain. Deux
     # clés distinctes à dessein : « ta visite est validée » (bonne nouvelle,
     # informationnelle) et « ta visite revient à refaire » (une ACTION t'est
@@ -362,7 +362,7 @@ class EventType(models.TextChoices):
     # les fondre aurait obligé le commercial à ouvrir la fiche pour savoir
     # laquelle des deux vient d'arriver.
     VISITE_TERRAIN_VALIDEE = (
-        'visite_terrain_validee', 'Visite technique validée (feu vert)')
+        'visite_terrain_validee', 'Visite technique validée')
     VISITE_TERRAIN_A_REFAIRE = (
         'visite_terrain_a_refaire', 'Visite technique à refaire')
     # NTGRC9 — une personne qui a RETIRÉ son consentement est de nouveau
@@ -378,14 +378,14 @@ class EventType(models.TextChoices):
     # réactivation reste un geste MANUEL explicite — jamais une remise en
     # service automatique vers une cible qui a cessé de répondre.
     API_WEBHOOK_DESACTIVE = (
-        'api_webhook_desactive', 'Webhook désactivé automatiquement')
+        'api_webhook_desactive', 'Connexion externe arrêtée')
     # NTAPI41 — le taux d'erreur 5xx d'une intégration sortante (webhook) sur
     # une fenêtre glissante dépasse un seuil configurable : notifie l'admin
     # AVANT que le webhook n'atteigne le seuil d'échecs consécutifs qui le
     # désactiverait (NTAPI11, `API_WEBHOOK_DESACTIVE` ci-dessus) — signal
     # précoce, distinct, jamais un doublon de l'alerte de désactivation.
     API_TAUX_ERREUR_ELEVE = (
-        'api_taux_erreur_eleve', "Taux d'erreur élevé sur une intégration")
+        'api_taux_erreur_eleve', 'Connexion externe en erreur')
     # NTOBS6 — l'export de réversibilité complet d'un tenant (ZIP CSV+fichiers,
     # core.export_registry) devient téléchargeable : notifie le demandeur avec
     # le lien tokenisé (7 jours, core.signed_download).
@@ -441,14 +441,14 @@ class EventType(models.TextChoices):
     PORTAIL_FACTURE_ECHUE = (
         'portail_facture_echue', 'Facture échue')
     PORTAIL_JALON_CHANTIER_ATTEINT = (
-        'portail_jalon_chantier_atteint', 'Jalon de chantier atteint')
+        'portail_jalon_chantier_atteint', 'Étape de chantier franchie')
     PORTAIL_TICKET_MAJ = (
         'portail_ticket_maj', 'Mise à jour de votre ticket')
     # NTWFL18 — le dossier transverse (core.Dossier, NTWFL17) a une échéance
     # dépassée alors qu'il est encore ouvert (balayage quotidien
     # core.dossiers.notifier_echeances_depassees). Notifie le propriétaire.
     DOSSIER_ECHEANCE_DEPASSEE = (
-        'dossier_echeance_depassee', 'Dossier en retard (échéance dépassée)')
+        'dossier_echeance_depassee', 'Dossier en retard')
     # ACHT75 — l'échéance de calibration d'un outil (FG80) est à 30 jours ou
     # moins : `calibrer` et la tâche quotidienne `outillage.calibrations_a_
     # echeance` notifient. Avant, le type n'existait pas (notify() renvoyait
@@ -460,7 +460,7 @@ class EventType(models.TextChoices):
     # 'appointment_reminder' mais le type n'existait pas : notify() renvoyait
     # None et AUCUNE notification n'était jamais créée (même défaut qu'ACHT75).
     APPOINTMENT_REMINDER = (
-        'appointment_reminder', 'Rappel de rendez-vous / visite réservée')
+        'appointment_reminder', 'Rappel de rendez-vous')
     # APAR58 — alertes du moteur de publicité (adsengine) : émises via
     # ``notify_many`` (fenêtre de notification, préférences, module) au lieu
     # d'une écriture directe de ``Notification``.
@@ -468,7 +468,7 @@ class EventType(models.TextChoices):
     # AMON85 — un recalcul de rattrapage a fait bouger le crédit SLA dû d'un
     # snapshot (``core.sla._notifier_recalcul_credit``). Transverse : aucun
     # module (comme ``security_alert``).
-    SLA_CREDIT_RECALCULE = ('sla_credit_recalcule', 'Crédit SLA recalculé')
+    SLA_CREDIT_RECALCULE = ('sla_credit_recalcule', 'Crédit pour délai dépassé recalculé')
     # AMON86 — ouverture d'un épisode de sous-performance sur un système
     # supervisé (émis par AMON87). Rattaché au module ``monitoring``.
     MONITORING_SOUS_PERFORMANCE = (
@@ -477,23 +477,23 @@ class EventType(models.TextChoices):
     # ASOC46 — un client a ouvert une demande SAV ou déposé un justificatif
     # sur le portail (``apps.portail.services.notifier_demande_client``).
     PORTAIL_DEMANDE_CLIENT = (
-        'portail_demande_client', 'Demande ou dépôt du client (portail)')
+        'portail_demande_client', 'Demande ou document du client')
     # ASOC20 — alertes qui partaient sous ``digest`` (une préférence
     # « Récapitulatif » coupée les taisait) : incohérence détectée par l'audit
     # nocturne (ventes.coherence, ASOC92) et demande portail sur un contrat de
     # maintenance (sav, ASOC93).
     COHERENCE_VIOLATION = (
-        'coherence_violation', 'Incohérence détectée (audit de cohérence)')
+        'coherence_violation', 'Incohérence trouvée dans les données')
     SAV_DEMANDE_CONTRAT_PORTAIL = (
         'sav_demande_contrat_portail',
-        'Demande portail sur un contrat de maintenance')
+        'Demande du client sur son contrat de maintenance')
     # ASOC28 — deux types émis mais absents du catalogue (``notify`` rendait
     # None) : candidature au portail fournisseur (stock) et audit Trust Center
     # de plus de 12 mois (``core.tasks.verifier_fraicheur_trust_center_task``).
     FOURNISSEUR_CANDIDATURE = (
         'fournisseur_candidature', 'Nouvelle candidature fournisseur')
     TRUST_CENTER_AUDIT_EXPIRE = (
-        'trust_center_audit_expire', 'Audit Trust Center expiré')
+        'trust_center_audit_expire', "Rapport d'audit de sécurité expiré")
     # ACEL11 — un export ou un job de fond tué est passé en échec par le
     # balayage ``core.balayer_travaux_orphelins`` (transverse : aucun module).
     TRAVAIL_DE_FOND_ECHOUE = (
@@ -501,6 +501,11 @@ class EventType(models.TextChoices):
     # NT-01 — un ticket SAV change de main : la personne à qui on le confie
     # est prévenue (``sav_ticket_opened`` ne parle que de la création).
     SAV_TICKET_ASSIGNE = ('sav_ticket_assigne', 'Ticket SAV confié')
+    # NT-46 — couper le récapitulatif ne coupe pas ces deux-là, qui
+    # empruntaient sa clé : ce qui attend un geste d'administration, et le
+    # compte rendu d'un changement de paramètres.
+    ADMIN_ALERTE = ('admin_alerte', 'Administration : à traiter')
+    REGLAGES_INFO = ('reglages_info', 'Paramètres : changement ou contrôle')
     # PT-18 — le client demande un nouveau lien de suivi : fait du CHANTIER,
     # dit à qui en répond (NT-07 le juge sur le droit chantier, pas vente).
     CHANTIER_LIEN_DEMANDE = (

@@ -67,7 +67,7 @@ function LeadCard({
   const lieu = [
     lead.ville,
     TYPE_INSTALLATION_LABELS[lead.type_installation],
-    kwc > 0 ? `${formatNumber(kwc, { maxDecimals: 2 })} kWc` : null,
+    kwc > 0 ? `${formatNumber(kwc, { maxDecimals: 2 })}\u00a0kWc` : null,
     lead.societe && lead.societe !== nomComplet ? lead.societe : null,
   ].filter(Boolean).join(' · ')
 

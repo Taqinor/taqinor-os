@@ -5,6 +5,8 @@ import {
   Badge, Button, Card, EmptyState, Input, Spinner, Textarea,
 } from '../../../ui'
 import { formatDate, formatDateTime } from '../../../lib/format'
+import { SANS_REPONSE } from '../../lien/envoi'
+import { useBrouillon } from '../../lien/useBrouillon'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
@@ -38,9 +40,8 @@ export default function PortailClientSav() {
   const [loading, setLoading] = useState(true)
   useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
-  const [sujet, setSujet] = useState('')
-  const [description, setDescription] = useState('')
-  const [chantierId, setChantierId] = useState('')
+  const [{ sujet, description, chantierId }, changer, vider] = useBrouillon(
+    'demande-sav', { sujet: '', description: '', chantierId: '' })
   const [envoi, setEnvoi] = useState(false)
   const [messageCreation, setMessageCreation] = useState(null)
   const [erreurCreation, setErreurCreation] = useState(null)
@@ -70,13 +71,11 @@ export default function PortailClientSav() {
       const corps = { sujet: sujet.trim(), description: description.trim() }
       if (chantierId) corps.chantier_id = Number(chantierId)
       await portailApi.demandesSav.creer(corps)
-      setMessageCreation('Demande envoyée. Nous revenons vers vous rapidement.')
-      setSujet('')
-      setDescription('')
-      setChantierId('')
+      setMessageCreation('Demande envoyée. Vous la suivez dans la liste ci-dessous.')
+      vider()
       charger()
     } catch (err) {
-      setErreurCreation(messageErreur(err))
+      setErreurCreation(err?.response ? messageErreur(err) : SANS_REPONSE)
     } finally {
       setEnvoi(false)
     }
@@ -125,18 +124,18 @@ export default function PortailClientSav() {
           <label className="flex flex-col gap-1.5 text-sm">
             Sujet
             <Input value={sujet} maxLength={200}
-                   onChange={(e) => setSujet(e.target.value)} />
+                   onChange={(e) => changer({ sujet: e.target.value })} />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             Description
             <Textarea aria-label="Description" value={description} maxLength={4000}
-                      onChange={(e) => setDescription(e.target.value)} />
+                      onChange={(e) => changer({ description: e.target.value })} />
           </label>
           {chantiers.length > 0 && (
             <label className="flex flex-col gap-1.5 text-sm">
               Chantier concerné
               <select value={chantierId}
-                      onChange={(e) => setChantierId(e.target.value)}
+                      onChange={(e) => changer({ chantierId: e.target.value })}
                       className="h-9 rounded-md border border-border bg-background px-2">
                 <option value="">Aucun chantier précis</option>
                 {chantiers.map((c) => (
@@ -172,7 +171,7 @@ export default function PortailClientSav() {
           {rows.map((d) => {
             const fil = fils[d.id]
             return (
-              <Card key={d.id} id={`ticket-${d.id}`} tabIndex={-1}
+              <Card as="li" key={d.id} id={`ticket-${d.id}`} tabIndex={-1}
                   className={`${CARTE_TROUVEE} flex flex-col gap-2 p-4`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -194,6 +193,7 @@ export default function PortailClientSav() {
                 {d.ticket_id ? (
                   <div className="flex flex-col gap-2">
                     <Button variant="outline" size="sm" className="self-start"
+                            aria-label={`Voir le suivi : ${d.sujet}`}
                             onClick={() => voirFil(d)}>
                       Voir le suivi
                     </Button>

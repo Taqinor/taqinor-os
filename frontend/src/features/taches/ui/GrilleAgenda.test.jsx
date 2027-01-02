@@ -42,7 +42,7 @@ describe('R4-40 — en-têtes de jours de la Semaine', () => {
   })
 })
 
-describe('R4-40 — la grille s\'ouvre près de maintenant (bureau)', () => {
+describe('R4-40 / TT-61 — au bureau la grille défile près de maintenant, jamais la page', () => {
   /** Un cadre défilant (la page de l'ERP) de 600 px visibles : la ligne « maintenant » est à `ligneTop` px du haut de l'écran. */
   function dansUnCadre(ligneTop) {
     vi.stubGlobal('matchMedia', (q) => ({ matches: q === '(min-width: 769px)', media: q, addEventListener() {}, removeEventListener() {} }))
@@ -53,14 +53,22 @@ describe('R4-40 — la grille s\'ouvre près de maintenant (bureau)', () => {
     cadre.getBoundingClientRect = () => ({ top: 100, bottom: 700, height: 600, left: 0, right: 1000, width: 1000 })
     document.body.appendChild(cadre)
     const posteur = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function boite() {
-      if (this === cadre) return { top: 100, bottom: 700, height: 600, left: 0, right: 1000, width: 1000 }
+      if (this.classList?.contains('grille-agenda') || this === cadre) return { top: 100, bottom: 700, height: 600, left: 0, right: 1000, width: 1000 }
       if (this.classList?.contains('maintenant')) return { top: ligneTop, bottom: ligneTop + 2, height: 2, left: 0, right: 100, width: 100 }
       return { top: 0, bottom: 56, height: 56, left: 0, right: 100, width: 100 }
     })
     return { cadre, posteur }
   }
 
-  it('la ligne « maintenant » hors de vue : la page défile pour la poser à 40 % de la hauteur visible', () => {
+  const defileur = (container) => container.querySelector('.grille-agenda')
+
+  it('TT-85 — la ligne « maintenant » est à l’heure de Casablanca, quel que soit le fuseau du téléphone', () => {
+    const maintenant = Object.assign(new Date('2026-11-19T17:30:00Z'), { getHours: () => 18 }) // un appareil en UTC+1
+    const { container } = render(<GrilleAgenda jours={JOURS} aujourdhui="2026-11-19" maintenant={maintenant} nomsJours={NOMS} onCreneau={() => {}} />)
+    expect(container.querySelector('.maintenant')).toHaveTextContent('17:30')
+  })
+
+  it('la ligne « maintenant » hors de vue : la GRILLE défile pour la poser à 40 %, la page (titre, « Jour / Semaine / Mois ») ne bouge pas', () => {
     const { cadre } = dansUnCadre(1500)
     const { container } = render(
       <GrilleAgenda jours={JOURS} aujourdhui="2026-11-19" maintenant={new Date(2026, 10, 19, 17, 30)} nomsJours={NOMS} onCreneau={() => {}} />,
@@ -68,28 +76,54 @@ describe('R4-40 — la grille s\'ouvre près de maintenant (bureau)', () => {
     )
     expect(container.querySelector('.maintenant')).not.toBeNull()
     // 1500 - (100 + (600 - 56) * 0,4 + 56) = 1126,4
-    expect(cadre.scrollTop).toBeCloseTo(1126.4, 1)
+    expect(cadre.scrollTop).toBe(0)
+    expect(defileur(container).scrollTop).toBeCloseTo(1126.4, 1)
     cadre.remove()
   })
 
   it('la ligne déjà en vue : rien ne bouge', () => {
     const { cadre } = dansUnCadre(300)
-    render(
+    const { container } = render(
       <GrilleAgenda jours={JOURS} aujourdhui="2026-11-19" maintenant={new Date(2026, 10, 19, 10, 0)} nomsJours={NOMS} onCreneau={() => {}} />,
       { container: cadre.appendChild(document.createElement('div')) },
     )
     expect(cadre.scrollTop).toBe(0)
+    expect(defileur(container).scrollTop).toBe(0)
     cadre.remove()
   })
 
   it('sur iPhone (< 769 px) : jamais de défilement automatique', () => {
     const { cadre } = dansUnCadre(1500)
     vi.stubGlobal('matchMedia', (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }))
-    render(
+    const { container } = render(
       <GrilleAgenda jours={JOURS} aujourdhui="2026-11-19" maintenant={new Date(2026, 10, 19, 17, 30)} nomsJours={NOMS} onCreneau={() => {}} />,
       { container: cadre.appendChild(document.createElement('div')) },
     )
     expect(cadre.scrollTop).toBe(0)
+    expect(defileur(container).scrollTop).toBe(0)
     cadre.remove()
+  })
+})
+
+describe('TT-106 — une tâche avant 7 h ou après 21 h se voit à sa vraie heure', () => {
+  const heuresDe = (container) => [...container.querySelectorAll('.agenda-heures > div')].map((d) => d.textContent)
+  const jourDe = (blocs) => [{ jour: '2026-11-19', ouvre: true, blocs }]
+
+  it('6 h 30 et 22 h : la grille s\'étend, chaque bloc est à son heure', () => {
+    const { container } = monter({ jours: jourDe([
+      { id: 1, titre: 'Visite tôt', heure_debut: '06:30', estimation_minutes: 60 },
+      { id: 2, titre: 'Appel tard', heure_debut: '22:00', estimation_minutes: 60 },
+    ]) })
+    expect(heuresDe(container)[0]).toBe('06:00')
+    expect(heuresDe(container).at(-1)).toBe('22:00')
+    expect(container.querySelector('[data-bloc="1"]').style.top).toBe('calc(var(--tch-heure-h) * 0.5 + 1px)')
+    expect(container.querySelector('[data-bloc="1"]').style.height).toBe('calc(var(--tch-heure-h) * 1 - 2px)')
+    expect(container.querySelector('[data-bloc="2"]').style.top).toBe('calc(var(--tch-heure-h) * 16 + 1px)')
+  })
+
+  it('rien hors de 7 h – 21 h : la grille reste de 07:00 à 20:00', () => {
+    const { container } = monter({ jours: jourDe([{ id: 1, titre: 'Visite', heure_debut: '10:00', estimation_minutes: 60 }]) })
+    expect(heuresDe(container)).toHaveLength(14)
+    expect(heuresDe(container)[0]).toBe('07:00')
   })
 })

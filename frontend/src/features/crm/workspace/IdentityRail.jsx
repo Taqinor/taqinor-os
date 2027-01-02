@@ -124,6 +124,7 @@ export default function IdentityRail({
             nePlusContacter={oppose} refus={refusWhatsApp(state)} exemple={exemple} compact={compact}
             reloadToken={reloadToken} onEtape={onEtape}
             signe={devisRetenu(state.server)?.statut === 'accepte'}
+            lead={state.server}
             onChanged={(action) => (onRelanceChanged ?? (() => onAction('refresh')))(action)}
             aides={exemple ? { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp' } : undefined}
           />

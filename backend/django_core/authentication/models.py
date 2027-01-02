@@ -425,14 +425,22 @@ class CustomUser(AbstractUser):
         comptes encore sans rôle."""
         if self.is_superuser:
             return self.ROLE_ADMIN
+        if self.est_externe:
+            return self.ROLE_NORMAL
         if self.role_id:
             return self.tier_for_role(self.role)
         return self.role_legacy
 
     @property
+    def est_externe(self):
+        """Compte d'un client, fournisseur ou partenaire : quel que soit le
+        rôle posé dessus, il n'a AUCUN droit du bureau."""
+        return self.portee != self.PORTEE_INTERNE and not self.is_superuser
+
+    @property
     def is_admin_role(self):
-        if self.is_superuser:
-            return True
+        if self.is_superuser or self.est_externe:
+            return self.is_superuser
         if self.role:
             return 'roles_gerer' in (self.role.permissions or [])
         return self.role_legacy == self.ROLE_ADMIN
@@ -450,16 +458,27 @@ class CustomUser(AbstractUser):
         if company is not None:
             qs = qs.filter(company=company)
         return qs.filter(
-            Q(role__permissions__contains=['roles_gerer'])
-            | Q(role__isnull=True, role_legacy=CustomUser.ROLE_ADMIN)
+            Q(portee=CustomUser.PORTEE_INTERNE) & (
+                Q(role__permissions__contains=['roles_gerer'])
+                | Q(role__isnull=True, role_legacy=CustomUser.ROLE_ADMIN))
             | Q(is_superuser=True)
         )
+
+    @property
+    def acces_termine(self):
+        """TR-76 — le dernier jour d'accès est passé."""
+        from django.utils import timezone
+        return (self.acces_jusquau is not None
+                and self.acces_jusquau < timezone.localdate())
 
     def est_dernier_proprietaire(self):
         """True si retirer ce compte laisserait sa société sans aucun admin."""
         if not self.is_admin_role:
             return False
-        autres = self.admins_actifs_qs(self.company).exclude(pk=self.pk)
+        # TR-76 — un administrateur dont l'accès a une fin ne compte pas : le
+        # jour venu, il ne resterait personne.
+        autres = self.admins_actifs_qs(self.company).exclude(
+            pk=self.pk).filter(acces_jusquau__isnull=True)
         return not autres.exists()
 
     @property
@@ -481,8 +500,8 @@ class CustomUser(AbstractUser):
         légitimes (Commercial, Technicien…) qui détiennent leurs droits
         d'écriture fins. Les comptes HÉRITÉS sans Role fin gardent exactement
         leur comportement via ``role_legacy`` (aucune régression légacy)."""
-        if self.is_superuser:
-            return True
+        if self.is_superuser or self.est_externe:
+            return self.is_superuser
         if self.role_id:
             return self._role_grants_write(self.role.permissions or [])
         return self.role_legacy in (
@@ -516,11 +535,15 @@ class CustomUser(AbstractUser):
 
     def has_erp_permission(self, code):
         """Check if user has a specific ERP permission code."""
-        if self.is_superuser:
-            return True
-        if self.role:
-            return code in (self.role.permissions or [])
-        return False
+        return self.is_superuser or self._porte(code, sans_role=False)
+
+    def _porte(self, code, sans_role):
+        """Le rôle fin accorde-t-il ``code`` ? ``sans_role`` : la réponse d'un
+        compte interne hérité, sans rôle fin. Un compte externe ne porte que
+        ses codes ``portail_*``."""
+        if self.est_externe and not code.startswith('portail_'):
+            return False
+        return code in (self.role.permissions or []) if self.role_id else sans_role
 
     @property
     def can_view_buy_prices(self):
@@ -528,11 +551,8 @@ class CustomUser(AbstractUser):
         explicite (Directeur/Admin), avec REPLI historique pour les comptes
         SANS rôle fin (légacy) — comme ``HasPermissionOrLegacy`` : on ne retire
         jamais l'accès aux comptes hérités."""
-        if self.is_superuser:
-            return True
-        if self.role_id:
-            return 'prix_achat_voir' in (self.role.permissions or [])
-        return True  # compte légacy sans rôle fin → comportement historique
+        # compte légacy sans rôle fin → comportement historique
+        return self.is_superuser or self._porte('prix_achat_voir', sans_role=True)
 
     @property
     def can_view_sale_prices(self):
@@ -540,11 +560,8 @@ class CustomUser(AbstractUser):
         ``prix_vente_voir``, portée par tous les rôles système sauf Technicien
         et Technicien responsable). Même repli que ``can_view_buy_prices`` :
         un compte légacy SANS rôle fin garde l'accès historique."""
-        if self.is_superuser:
-            return True
-        if self.role_id:
-            return 'prix_vente_voir' in (self.role.permissions or [])
-        return True  # compte légacy sans rôle fin → comportement historique
+        # compte légacy sans rôle fin → comportement historique
+        return self.is_superuser or self._porte('prix_vente_voir', sans_role=True)
 
     @property
     def can_view_marge(self):
@@ -552,11 +569,8 @@ class CustomUser(AbstractUser):
         explicite ``marge_voir`` (Directeur/Admin par défaut), avec repli
         historique pour les comptes SANS rôle fin (légacy) : on ne retire jamais
         l'accès aux comptes hérités. Superuser toujours autorisé."""
-        if self.is_superuser:
-            return True
-        if self.role_id:
-            return 'marge_voir' in (self.role.permissions or [])
-        return True  # compte légacy sans rôle fin → comportement historique
+        # compte légacy sans rôle fin → comportement historique
+        return self.is_superuser or self._porte('marge_voir', sans_role=True)
 
     @property
     def can_view_client_pii(self):
@@ -564,11 +578,8 @@ class CustomUser(AbstractUser):
         (téléphone, email, adresse, WhatsApp, GPS). Permission ``client_pii_voir``
         (accordée par défaut aux rôles opérationnels), repli historique pour les
         comptes légacy. Superuser toujours autorisé."""
-        if self.is_superuser:
-            return True
-        if self.role_id:
-            return 'client_pii_voir' in (self.role.permissions or [])
-        return True  # compte légacy sans rôle fin → comportement historique
+        # compte légacy sans rôle fin → comportement historique
+        return self.is_superuser or self._porte('client_pii_voir', sans_role=True)
 
     @property
     def can_view_cout_non_qualite(self):
@@ -576,21 +587,14 @@ class CustomUser(AbstractUser):
         CAPA/incident). Permission ``cout_non_qualite_voir`` (même palier que
         ``marge_voir``/``prix_achat_voir``), repli historique pour les comptes
         légacy. Superuser toujours autorisé."""
-        if self.is_superuser:
-            return True
-        if self.role_id:
-            return 'cout_non_qualite_voir' in (self.role.permissions or [])
-        return True  # compte légacy sans rôle fin → comportement historique
+        # compte légacy sans rôle fin → comportement historique
+        return self.is_superuser or self._porte('cout_non_qualite_voir', sans_role=True)
 
     @property
     def can_view_activity_log(self):
         """Voir le Journal d'activité (Feature G). Permission explicite
         (Directeur par défaut). Superuser toujours autorisé."""
-        if self.is_superuser:
-            return True
-        if self.role_id:
-            return 'journal_activite_voir' in (self.role.permissions or [])
-        return False
+        return self.is_superuser or self._porte('journal_activite_voir', sans_role=False)
 
     def record_scope(self):
         """'all' | 'subtree' | 'team' | 'self' — portée de visibilité (Feature F).
@@ -638,6 +642,9 @@ class CustomUser(AbstractUser):
     # Compteur d'échecs CONSÉCUTIFS de connexion (remis à 0 sur succès) et date
     # de fin de verrouillage temporaire. Additifs, défaut inerte : tant que la
     # société n'active pas ``lockout_max_attempts`` (>0), rien ne se verrouille.
+    # TR-76 — dernier jour d'accès (compris) ; vide : aucune fin.
+    acces_jusquau = models.DateField(
+        null=True, blank=True, verbose_name="Accès jusqu'au")
     failed_login_count = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     # Horodatage du dernier changement de mot de passe (informatif, affiché dans
@@ -791,7 +798,13 @@ class LienMotDePasse(models.Model):
     Seule l'EMPREINTE du jeton est gardée : lire cette table n'ouvre aucun
     compte. Un lien sert une seule fois (``utilise_le``) et expire
     (``expire_le``). Une seule construction pour tout lien à usage unique
-    d'un compte (oubli, lien envoyé par un gérant, invitation)."""
+    d'un compte (oubli, lien envoyé par un gérant, invitation).
+
+    ``adresse`` et ``role`` sont ceux du compte quand le lien est créé : il ne
+    sert plus si l'adresse change, ni, pour une invitation (qu'un gérant peut
+    copier), si un autre rôle est donné entre-temps."""
+
+    OUBLI, INVITATION = 'oubli', 'invitation'
 
     company = models.ForeignKey(
         Company,
@@ -804,6 +817,17 @@ class LienMotDePasse(models.Model):
         'authentication.CustomUser',
         on_delete=models.CASCADE,  # on_delete: lié à l'utilisateur
         related_name='liens_mot_de_passe',
+    )
+    nature = models.CharField(
+        max_length=12, default=OUBLI, db_default=OUBLI,
+        choices=[(OUBLI, 'Mot de passe oublié'), (INVITATION, 'Invitation')])
+    adresse = models.CharField(max_length=254, blank=True, default='', db_default='')
+    role = models.ForeignKey(
+        'roles.Role',
+        on_delete=models.SET_NULL,
+        related_name='+',
+        null=True,
+        blank=True,
     )
     token_hash = models.CharField(max_length=64, unique=True)
     cree_le = models.DateTimeField(auto_now_add=True)

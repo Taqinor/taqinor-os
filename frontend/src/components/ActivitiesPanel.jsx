@@ -5,6 +5,7 @@ import recordsApi from '../api/recordsApi'
 import AssigneePicker from './AssigneePicker'
 import { useConfirmDialog } from '../ui/confirm'
 import FollowToggle from './FollowToggle'
+import { toastError, toastInfo } from '../lib/toast'
 import { DatePicker } from '../ui/DatePicker'
 import { today as todayDate } from '../ui/date-utils'
 import { formatDate } from '../lib/format'
@@ -53,6 +54,17 @@ const dateFromYmd = (ymd) => (ymd ? new Date(`${ymd}T00:00:00`) : null)
 const ymdFromDate = (d) => (d
   ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   : '')
+
+// CONC — écran périmé : le toast global a déjà dit le refus (409), un 404 se dit ici ; la liste se relit.
+function echecGeste(e, relire, setErreur) {
+  const statut = e?.response?.status
+  if (statut !== 409 && statut !== 404) { setErreur('Action impossible — réessayez.'); return }
+  if (statut === 404) toastError('Supprimée sur un autre écran.')
+  relire()
+}
+
+// « Déjà faite par … » ou « Remplace le report … » : la phrase servie, dite calmement.
+const direMessage = (res) => { if (res?.data?.message) toastInfo(res.data.message) }
 
 export default function ActivitiesPanel({ model, id, users = [], onChange }) {
   const { confirmDelete } = useConfirmDialog()
@@ -111,7 +123,7 @@ export default function ActivitiesPanel({ model, id, users = [], onChange }) {
 
   const markDone = async (act) => {
     setError(null)
-    try { await recordsApi.markActivityDone(act.id); load(); onChange?.() } catch { setError('Action impossible — réessayez.') }
+    try { direMessage(await recordsApi.markActivityDone(act.id)); load(); onChange?.() } catch (e) { echecGeste(e, load, setError) }
   }
   const remove = async (act) => {
     // AERR68 — boîte maison qui nomme l'activité.
@@ -139,11 +151,11 @@ export default function ActivitiesPanel({ model, id, users = [], onChange }) {
     setBusy(true)
     setError(null)
     try {
-      await recordsApi.snoozeActivity(act.id, date, triggerEvent)
+      direMessage(await recordsApi.snoozeActivity(act.id, date, triggerEvent))
       cancelSnooze()
       load(); onChange?.()
-    } catch {
-      setError('Action impossible — réessayez.')
+    } catch (e) {
+      echecGeste(e, load, setError)
     } finally { setBusy(false) }
   }
   // VX210(c) — option contextuelle : un lead reçoit « jusqu'à réponse
@@ -163,11 +175,11 @@ export default function ActivitiesPanel({ model, id, users = [], onChange }) {
     setBusy(true)
     setError(null)
     try {
-      await recordsApi.updateActivity(act.id, { due_date: reschedDate })
+      await recordsApi.updateActivity(act.id, { due_date: reschedDate, echeance_attendue: act.due_date ?? null })
       cancelResched()
       load(); onChange?.()
-    } catch {
-      setError('Action impossible — réessayez.')
+    } catch (e) {
+      echecGeste(e, load, setError)
     } finally { setBusy(false) }
   }
 

@@ -4,27 +4,59 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 10:45 UTC) — PAS ENCORE « tête finale de la PR » : deux marqueurs attendus + UN CONFLIT avec main à trancher côté serveur
+## Message à l'orchestrateur (02/01/2027, 13:34 UTC) — dernière refusion EN ATTENTE de la liste
 
-**1. Marqueurs** : à 10:38, « Sans responsable corrigé » absent de la liste (8c5698b4a6) et « Sans responsable serveur »
-absent du serveur (a55b03584e). Je revérifie toutes les 10 minutes.
+J'attends « leads-density tout vert : <sha> » en tête de `RAPPORT-LOT-3-LISTE.md`. Vérifié toutes les 5 à 10 minutes
+depuis 12:40 : la branche `claude/focused-ramanujan-syzdet` est immobile à bba0b4bd71 et la ligne n'y est pas. `main` est à
+1fcefd3119. Rien fusionné ni rejoué depuis la tête ci-dessous, qui reste valable en attendant.
 
-**2. BLOQUE LA TÊTE FINALE — conflit de fond avec `origin/main` (28f51e02bf), dans un fichier du serveur.** J'ai essayé la
-fusion de main à blanc (annulée, rien poussé) : 3 conflits. `docs/CODEMAP.md` et `docs/openapi-schema.yml` se règlent
-par régénération (routine). Le troisième n'est PAS à moi (`backend/` m'est interdit) et demande un choix de règle :
-`backend/django_core/apps/reporting/pipeline.py::_lead_value`.
-- Notre branche (serveur, L5F-293, 3d7129b951 / 41a729a774) : valeur d'un lead = total TTC de son devis RETENU
-  (`crm.devis_selectors.devis_retenu_de` : l'accepté, sinon le plus récent ni refusé ni remplacé).
-- `origin/main` (campagne reporting L5, f98bde68be / 70d36be4cc, règle F6/D2) : valeur = somme des devis de
-  `_devis_qui_valent(lead)` : lead SIGNÉ → ses devis signés en vigueur (`devis_signes_en_vigueur`) et rien d'autre ;
-  sinon son dernier devis actif ; mémo par devis `_ttc_du_devis`.
-Les deux règles donnent des chiffres différents (plusieurs devis signés ; lead signé sans devis signé ; « ni refusé ni
-remplacé » contre « actif »). **Demande au SERVEUR** : fusionner `origin/main` dans `l5-crm-fiche/lot-3-serveur`, trancher
-`_lead_value` (et ses tests des deux côtés), pousser, écrire le sha ; je prends alors sa tête et main passe sans conflit
-de fond chez moi. Si tu préfères que je tranche moi-même, dis laquelle des deux règles garder.
+### Message précédent — tête finale de la PR : 031c347f4e (code ; le commit de ce rapport, docs seulement, est la tête de la branche ; plus aucune poussée ensuite)
 
-**Prêt de mon côté** : `pwsh` 7.4.6 (pour `ci_guards.py stage-names` en entier) et `bandit` 1.9.4 installés ; plus aucun
-changement de produit sur la branche.
+**Fusionné** : liste b088707034 (« Sans responsable corrigé : dd09abc410 »), serveur 26348b9d1f (« Sans responsable
+serveur : c447f64bac », main dedans, `_lead_value` : SA résolution, aucun conflit chez moi), `origin/main` 28f51e02bf
+(« Already up to date » au moment de la fusion). Migrations appliquées sur la pile.
+
+**Tes points 2 à 4**
+- 2a. `frontend/src/api/crmApi.js` : `checkDevisAuto` et son commentaire retirés (fichier hors de mes fichiers, touché sur
+  ta demande, cette seule suppression). `check_api_contract.py` : « OK : 2522 appel(s) frontend verifies, tous resolus ».
+  Reste hors de mon périmètre : `frontend/e2e/acceptation/acvi2.spec.js:423,432` appelle encore `crm/leads/<id>/devis-auto/`.
+- 2b. `pages/crm/leads/urlFilters.js:102` : déjà corrigé par la liste (`catch { console.warn(...) }`), je n'y ai pas
+  touché. `check_frontend_errors.py` : « OK - 2059 fichiers ».
+- 3. `W/PanneauAction.jsx` (+ `IdentityRail.jsx` qui lui passe la fiche enregistrée) : sans étape ouverte, le panneau lit
+  `views/prochaineActionListe.js` (étape, activité planifiée ET date de relance) ; un rappel dépassé s'écrit « Rappeler »,
+  « En retard de 2 jours ouvrés · 28 déc. ». « Rien de prévu » reste quand la règle de la liste le dit. Deux tests
+  ajoutés à `PanneauAction.test.jsx`, rouges puis verts (31 passés). **Non vu au navigateur** (vitest seulement).
+- 4. `compteurs/` lu sans `owner=__sans__` : confirmé par `LeadsPage.vueATraiter.test.jsx:738` (fichier : 87 passés).
+
+**Contrôles, tous joués sur 031c347f4e**
+- `npm run lint` : 0. `VITE_E2E=1 npm run build` : 0. `npm run check-hex` : 0.
+- `npx vitest run` entier : 1311 fichiers, **21 327 passés, 1 échec** :
+  `src/pages/ventes/DevisGeneratorGoldenGestes.test.jsx` › « lead/client : chercher et choisir un client… ». Rejoué seul :
+  14 passés, 0 échec (la suite tournait en même temps que les 202 gardes). Suite entière NON rejouée une seconde fois.
+- `node --test "src/**/*.test.mjs"` : 4676 passés, 0 échec. Feuilles de style, `node --test "src/styles/**/*.test.mjs"` :
+  50 passés, 0 échec.
+- Playwright (fiche-forme, leads, leads-board, leads-density, mobile, devis), un ouvrier : **121 passés, 3 rouges,
+  2 sautés**. Les 3 rouges sont dans `e2e/leads-density.spec.js` et sont **identiques sur la branche de la liste seule**
+  (b088707034 bâtie et jouée à part sur la même pile : « 3 failed, 6 passed ») :
+  - `:838` « téléphone 390×844, sans groupe : première fiche haute, et le compte de fiches entières » : 7 pour ≥ 8.
+  - `:916` « Carte, 1440 px » et « Carte, 1366 px : « Casablanca · Résidentiel · 6,5 kWc » entier » : le texte déborde
+    (`scrollWidth <= clientWidth` faux).
+  Les deux `:206` (kanban) sont verts maintenant.
+- `python scripts/ci_guards.py stage-names` (avec `pwsh` 7.4.6), dernières lignes :
+  « ci_guards: 2 garde(s) en ECHEC : Check pipeline stage names against STAGES.py (code 1) ; Tests runner de gardes +
+  inverse branchement (ADEP12/21) (ADEP21) (code 1) » ; 202 gardes jouées, 200 vertes.
+  - `check_stages.py` : le rouge ne citait QUE `.claude/worktrees/agent-*/…` (copies de travail de mes anciennes lanes
+    sur ce disque). Copies supprimées, garde rejouée seule : **rc 0, « Stage names consistent with STAGES.py. »**
+  - ADEP21 : un seul test rouge, `TestControleBranche.test_feuille_neuve_jugee_par_les_tests_de_logique_pure`
+    (« 'non jugé' != 'rouge' … node:test interrompu (code 1) »). **Rouge aussi sur `origin/main` seul** (28f51e02bf, copie
+    à part, même machine, même message) ; notre branche ne touche ni `scripts/controle_branche.py`, ni
+    `scripts/ci_guards.py`, ni ce test. Je ne sais pas s'il est rouge en CI : cause non cherchée (propre à cette machine
+    ou à main).
+- `python scripts/ci_guards.py backend-lint-fast` : rc 0.
+- `bandit -r backend/django_core -ll -b .bandit.baseline` (1.9.4) : rc 0.
+- `check_openapi_schema.py --strict` : « OK : instantane docs/openapi-schema.yml a jour du code (8533 operations) »,
+  « 0 signature(s) unique(s) d'avertissement/erreur ». Empreinte CODEMAP : OK.
+- Non joué : la suite serveur (tests Django) ; Safari / iOS.
 
 ### Message précédent — tête pour essai 5 : 89e866e6ee
 

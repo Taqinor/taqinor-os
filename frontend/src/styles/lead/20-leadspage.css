@@ -422,10 +422,12 @@
       Le titre, déjà écrit dans l'en-tête de l'ERP, reste lu par les lecteurs d'écran.
       Texte de 16 px : en dessous, l'iPhone grossit la page au toucher. ── */
 @media (max-width: 768px) {
-  .lp-page.crm-jetons { margin-top: -8px; }
+  .lp-page.crm-jetons { margin-top: -10px; }
+  /* La 8e fiche reste au-dessus de « Nouveau lead », avec quelques pixels de marge. */
+  .lp-page.crm-jetons[data-view="liste"] > .lp-view-area { padding-top: 0; }
   .lp-page .lp-controlbar { flex-wrap: nowrap; }
   /* La liste descend jusqu'à la barre d'onglets ; sa fin défile au-dessus de « Nouveau lead ». */
-  .lp-page.crm-jetons[data-view="liste"]:not(:has(.lp-lecture)) { height: calc(100% + 90px); margin-bottom: -82px; }
+  .lp-page.crm-jetons[data-view="liste"]:not(:has(.lp-lecture)) { height: calc(100% + 92px); margin-bottom: -82px; }
   .lp-page.crm-jetons[data-view="liste"]:not(:has(.lp-lecture)) .lv-wrap { padding-bottom: 72px; scroll-padding-bottom: 72px; }
   /* Le bouton répond jusque dans ses coins arrondis : un doigt n'y ouvre pas la fiche du dessous. */
   .lp-page .fab-button::after { content: ''; position: absolute; inset: 0; }

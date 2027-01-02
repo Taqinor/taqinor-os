@@ -3,6 +3,7 @@ import { Button, toast } from '../../../ui'
 import {
   lireCanaux, noterChoixPush, unsubscribeFromPush,
 } from '../../pwa/pushSubscribe'
+import { choisirSon, sonActif } from '../son'
 import { activerPush, surTelephone } from './activerPush'
 import { essayer } from './essai'
 
@@ -19,7 +20,7 @@ const ETATS = {
 
 function Canal({ titre, texte, children }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
       <div className="min-w-0 flex-1 basis-40">
         <p className="font-semibold">{titre}</p>
         <p className="text-sm text-muted-foreground">{texte}</p>
@@ -46,7 +47,7 @@ function Essai({ canal, adresse, nom }) {
   }
   return (
     <div className="basis-full">
-      <Button variant="ghost" className="min-h-11 px-0" aria-label={`M’envoyer un essai ${nom}`}
+      <Button variant="ghost" className="min-h-11 px-0 text-info" aria-label={`M’envoyer un essai ${nom}`}
               disabled={occupe} onClick={envoyer}>
         M’envoyer un essai
       </Button>
@@ -59,6 +60,7 @@ function Essai({ canal, adresse, nom }) {
    `canaux` : voir `lireCanaux`. */
 export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail }) {
   const [occupe, setOccupe] = useState(false)
+  const [son, setSon] = useState(sonActif)
   const lire = useCallback(() => lireCanaux().then(setCanaux).catch((err) => {
     console.warn('Canaux.lire : état illisible', err)
     setCanaux({ push: 'inconnu' })
@@ -84,13 +86,22 @@ export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail })
       <Canal titre={surTelephone() ? 'Sur ce téléphone' : 'Sur cet ordinateur'} texte={texte}>
         {geste && (
           <Button variant={canaux.push === 'actif' ? 'outline' : 'default'}
+                  aria-label={`${geste} les notifications ${surTelephone() ? 'sur ce téléphone' : 'sur cet ordinateur'}`}
                   className="min-h-11 max-sm:w-full" disabled={occupe} onClick={agir}>
             {geste}
           </Button>
         )}
         {canaux.push === 'actif' && <Essai canal="push" nom="sur cet appareil" />}
       </Canal>
-      <Canal titre="Dans l’application" texte="Toujours actif : la cloche garde la liste complète." />
+      <Canal titre="Dans l’application"
+             texte={`La cloche garde la liste complète. ${son ? 'Un son annonce l’urgent, et rien d’autre.' : 'Aucun son.'}`}>
+        <Button variant="outline" className="min-h-11 max-sm:w-full" onClick={() => {
+          choisirSon(!son)
+          setSon(!son)
+        }}>
+          {son ? 'Couper le son' : 'Activer le son'}
+        </Button>
+      </Canal>
       {canaux.email_configure !== undefined && (
         <Canal titre="Par e-mail"
                texte={!canaux.email_configure ? 'L’envoi d’e-mails n’est pas encore branché.'

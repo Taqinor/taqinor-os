@@ -14,6 +14,10 @@
 # liste (champ inexistant, ou nature incompatible).
 
 
+- frontend/src/api/accessReviewApi.js :: lire -> /api/django/accessreview/constats
+    revu_le:inconnu, revu_par:inconnu
+- frontend/src/api/accessReviewApi.js :: marquerRevus -> /api/django/accessreview/constats
+    revu_le:inconnu, revu_par:inconnu
 - frontend/src/api/accessReviewApi.js :: seedStandard -> /api/django/accessreview/sod-rules/seed_standard
     created:inconnu
 - frontend/src/api/accessReviewApi.js :: violations -> /api/django/accessreview/sod-rules/violations
@@ -194,6 +198,10 @@
     created:inconnu, detail:texte, document:inconnu, document_nom:inconnu
 - frontend/src/api/gedApi.js :: getChecklist -> /api/django/ged/demandes-document/checklist
     [liste] demande:inconnu, exigence:inconnu, folder:texte, statut:inconnu
+- frontend/src/api/gedApi.js :: getDocumentDejaLa -> /api/django/ged/pieces/deja-la
+    document:inconnu
+- frontend/src/api/gedApi.js :: getDocumentsAClasser -> /api/django/ged/pieces/a-classer
+    documents:inconnu, total:inconnu
 - frontend/src/api/gedApi.js :: getDocumentsEchus -> /api/django/ged/politiques-retention/echus
     [liste] action_echeance:inconnu, document:inconnu, document_nom:inconnu, duree_conservation_jours:inconnu, jours_depasses:inconnu, politique:inconnu, politique_nom:inconnu
 - frontend/src/api/gedApi.js :: getMesFavoris -> /api/django/ged/mes-favoris
@@ -279,11 +287,13 @@
 - frontend/src/api/installationsApi.js :: declarerRebutAssemblage -> /api/django/installations/ordres-assemblage/<>/declarer-rebut
     id:inconnu, motif_rebut:inconnu, produit:inconnu, quantite:inconnu, reference:inconnu
 - frontend/src/api/installationsApi.js :: demanderNouveauLienPublic -> /api/django/public/installations/intervention/<>/nouveau-lien
-    detail:texte
+    detail:inconnu
 - frontend/src/api/installationsApi.js :: deplacerPose -> /api/django/installations/chantiers/<>/deplacer-pose
     a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: deposerAsBuilt -> /api/django/installations/chantiers/<>/dossier-as-built
     date_revision:texte, detail:inconnu, indice:inconnu, piece:inconnu, type_doc:inconnu
+- frontend/src/api/installationsApi.js :: fixerProchaineNouvelle -> /api/django/installations/chantiers/<>/prochaine-nouvelle
+    date:inconnu, par:inconnu, peut_fixer:booleen
 - frontend/src/api/installationsApi.js :: getApprovisionnement -> /api/django/installations/chantiers/<>/approvisionnement
     bons_commande:inconnu, demandes_achat:inconnu, installation:inconnu, lignes:inconnu, reference:inconnu, reservations:inconnu, resume:objet, statut:inconnu
 - frontend/src/api/installationsApi.js :: getCalendrierInterventions -> /api/django/installations/interventions/calendrier
@@ -317,7 +327,7 @@
 - frontend/src/api/installationsApi.js :: getInterventionPubliqueSilencieuse -> /api/django/public/installations/intervention/<>
     date_prevue:inconnu, detail:texte, distance_km:inconnu, eta_minutes:inconnu, fenetre_debut:inconnu, fenetre_fin:inconnu, site_ville:inconnu, statut:inconnu, statut_display:inconnu, suivi_client:inconnu, technicien_avatar_url:inconnu, technicien_nom:inconnu
 - frontend/src/api/installationsApi.js :: getInterventionRapportPublic -> /api/django/public/installations/intervention-rapport/<>
-    chantier_reference:inconnu, consommation:inconnu, date_realisee:inconnu, detail:texte, equipe:inconnu, pdf_url:inconnu, photos:inconnu, reserves:inconnu, serials:inconnu, signataire_nom:inconnu, signe_le:inconnu, site_ville:inconnu, societe:objet, statut:inconnu, statut_display:inconnu, type_intervention_display:inconnu
+    chantier_reference:inconnu, consommation:inconnu, date_realisee:inconnu, detail:texte, equipe:inconnu, pdf_url:inconnu, photos:inconnu, reserves:inconnu, serials:inconnu, signataire_nom:inconnu, signe_le:inconnu, site_ville:inconnu, societe:inconnu, statut:inconnu, statut_display:inconnu, type_intervention_display:inconnu
 - frontend/src/api/installationsApi.js :: getLandedCostDossier -> /api/django/installations/dossiers-import/<>/landed-cost
     dossier_id:inconnu, lignes:inconnu, total_fob:nombre, total_frais:nombre, total_landed:nombre
 - frontend/src/api/installationsApi.js :: getLienClientIntervention -> /api/django/installations/interventions/<>/lien-client
@@ -350,6 +360,8 @@
     a_confirmer_par_client:inconnu, a_placer:inconnu, charge:inconnu, conflits:inconnu, debut:texte, equipes:inconnu, indisponibilites:inconnu, jours:liste, legende:liste, meteo:inconnu, nb_prets_a_poser:inconnu, peut_saisir_indisponibilite:inconnu
 - frontend/src/api/installationsApi.js :: getPresenceIntervention -> /api/django/installations/interventions/<>/presence
     derniere_position:inconnu, derniere_sortie:inconnu, duree_sur_site_min:inconnu, intervention:inconnu, nb_positions:inconnu, premiere_entree:inconnu, source_debut:inconnu
+- frontend/src/api/installationsApi.js :: getProchaineNouvelle -> /api/django/installations/chantiers/<>/prochaine-nouvelle
+    date:inconnu, par:inconnu, peut_fixer:booleen
 - frontend/src/api/installationsApi.js :: getRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage
     installation:inconnu, record:inconnu
 - frontend/src/api/installationsApi.js :: getRegimeSuggestion -> /api/django/installations/chantiers/regime-suggestion
@@ -414,8 +426,14 @@
     approbations:inconnu
 - frontend/src/api/notificationsApi.js :: calendarCheck -> /api/django/notifications/calendar/check
     date:texte, detail:texte, is_jour_ouvre:inconnu, prochain_jour_ouvre:texte
+- frontend/src/api/notificationsApi.js :: chiffres -> /api/django/notifications/chiffres
+    [liste] coupees:inconnu, domaine:inconnu, event_label:inconnu, event_type:inconnu, suivies:inconnu, volume:inconnu
 - frontend/src/api/notificationsApi.js :: choixDeReport -> /api/django/notifications/notifications/choix-de-report
     [liste] libelle:inconnu, quand:inconnu, report:inconnu
+- frontend/src/api/notificationsApi.js :: ciblesAnnonce -> /api/django/notifications/annonces/cibles
+    personnes:inconnu, roles:inconnu
+- frontend/src/api/notificationsApi.js :: defautsRole -> /api/django/notifications/defauts-role
+    detail:texte, roles:liste, types:inconnu
 - frontend/src/api/notificationsApi.js :: encoreDues -> /api/django/notifications/notifications/encore-dues
     ids:liste
 - frontend/src/api/notificationsApi.js :: essai -> /api/django/notifications/essai
@@ -434,10 +452,12 @@
     detail:texte, id:inconnu
 - frontend/src/api/notificationsApi.js :: pushUnsubscribe -> /api/django/notifications/push/unsubscribe
     deleted:inconnu, detail:texte
+- frontend/src/api/notificationsApi.js :: reglerDefautsRole -> /api/django/notifications/defauts-role
+    detail:texte, roles:liste, types:inconnu
 - frontend/src/api/notificationsApi.js :: reporter -> /api/django/notifications/notifications/<>/reporter
     retour:inconnu
 - frontend/src/api/notificationsApi.js :: unreadCount -> /api/django/notifications/notifications/unread-count
-    a_faire:nombre, actions:inconnu, infos:nombre, non_vues:nombre, unread:inconnu
+    a_faire:inconnu, actions:inconnu, infos:nombre, non_vues:nombre, unread:inconnu
 - frontend/src/api/offlinesyncApi.js :: resoudreConflit -> /api/django/offlinesync/operations/<>/resoudre
     detail:texte, operation:inconnu, resultat:inconnu
 - frontend/src/api/parametresApi.js :: essaiEmail -> /api/django/parametres/email-templates/essai
@@ -454,6 +474,8 @@
     overrides:inconnu
 - frontend/src/api/parametresApi.js :: getUsageLimites -> /api/django/core/usage-limites
     genere_le:texte, ressources:inconnu
+- frontend/src/api/parametresApi.js :: reglerEnvoiClient -> /api/django/parametres/envois-clients
+    email_branche:inconnu, envois:inconnu, rappel_avant_echeance_jours:inconnu
 - frontend/src/api/parametresApi.js :: saveEmailTemplates -> /api/django/parametres/email-templates/bulk
     detail:texte, results:inconnu
 - frontend/src/api/parametresApi.js :: saveStatuts -> /api/django/parametres/statuts/bulk
@@ -472,18 +494,16 @@
     detail:texte, lien:inconnu, token_acces:inconnu
 - frontend/src/api/portailApi.js :: payer -> /api/django/portail/mes-factures/<>/payer
     detail:texte, montant:texte, paiement_en_ligne_actif:booleen, paiement_id:inconnu, reference:inconnu, statut:inconnu, virement:inconnu
-- frontend/src/api/portailApi.js :: photos -> /api/django/portail/mes-chantiers/<>/photos
-    detail:texte, results:inconnu
 - frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces
     actif:inconnu, adresse:inconnu, cree:inconnu, detail:inconnu, email:inconnu, email_envoye:inconnu, username:inconnu, utilisateur_id:inconnu
 - frontend/src/api/portailApi.js :: recherche -> /api/django/portail/client/recherche
     groups:inconnu, query:inconnu
-- frontend/src/api/portailApi.js :: regenererJeton -> /api/django/portail/comptes-portail/<>/regenerer-jeton
-    detail:texte, token_apercu:inconnu
 - frontend/src/api/portailApi.js :: releves -> /api/django/portail/mes-chantiers/<>/releves
     detail:texte, equipements:inconnu, m3_jour_estime_devis:inconnu, omissions:inconnu, releves:inconnu
 - frontend/src/api/portailApi.js :: renvoyerIdentifiants -> /api/django/portail/comptes-portail/<>/renvoyer-identifiants
     detail:texte, email:inconnu, email_envoye:inconnu, username:inconnu
+- frontend/src/api/portailApi.js :: repondreDevis -> /api/django/public/portail/dossier/<>/devis/<>/reponse
+    reponse:inconnu
 - frontend/src/api/portailApi.js :: set -> /api/django/portail/ma-preference
     langue:inconnu, langues_disponibles:inconnu
 - frontend/src/api/portailApi.js :: verifier -> /api/django/public/portail/invitations/verifier
@@ -502,6 +522,8 @@
     devis_id:inconnu, devis_reference:inconnu, lead_id:inconnu, mode:inconnu
 - frontend/src/api/publicapiApi.js :: sandboxTry -> /api/django/publicapi/sandbox/try
     resource:inconnu, results:inconnu, sandbox:booleen
+- frontend/src/api/recordsApi.js :: getDoneActivities -> /api/django/records/activities/faites
+    faites:inconnu
 - frontend/src/api/recordsApi.js :: getMaFile -> /api/django/records/activities/ma-file
     items:inconnu, resume:objet, total:nombre
 - frontend/src/api/recordsApi.js :: getMyActivities -> /api/django/records/activities/mine
@@ -510,6 +532,8 @@
     detail:texte, ok:booleen
 - frontend/src/api/recordsApi.js :: unfollow -> /api/django/records/followers/<>
     detail:texte
+- frontend/src/api/reportingApi.js :: apercuEnvoi -> /api/django/reporting/saved-reports/apercu
+    email_configure:inconnu, periode_au:inconnu, periode_du:inconnu, prochain_envoi:inconnu, whatsapp_configure:inconnu
 - frontend/src/api/reportingApi.js :: approbationsEnAttente -> /api/django/reporting/approbations-en-attente
     items:inconnu, total:nombre
 - frontend/src/api/reportingApi.js :: auditAnalytics -> /api/django/audit/analytics
@@ -520,6 +544,8 @@
     partage_revoque_le:inconnu
 - frontend/src/api/reportingApi.js :: effectiveDashboardConfig -> /api/django/reporting/dashboard-config/effective
     cards:inconnu, config_id:inconnu, menu_tier:inconnu, source:texte
+- frontend/src/api/reportingApi.js :: envoyerMaintenant -> /api/django/reporting/saved-reports/<>/envoyer-maintenant
+    envois:inconnu
 - frontend/src/api/reportingApi.js :: executerRapportDefinition -> /api/django/reporting/rapport-definitions/<>/executer
     detail:texte, pivot:inconnu, rows:inconnu
 - frontend/src/api/reportingApi.js :: funnelVelocity -> /api/django/reporting/pipeline/velocity
@@ -544,8 +570,14 @@
     badges:inconnu, count:nombre, tuiles:inconnu
 - frontend/src/api/reportingApi.js :: kpiP2p -> /api/django/reporting/p2p/kpi
     budgets_departement:liste, conformite_fournisseur_moyenne:inconnu, debut:inconnu, delai_demande_bcf_jours:inconnu, fin:inconnu, taux_conversion_pct:inconnu
+- frontend/src/api/reportingApi.js :: listAnciensEnvois -> /api/django/reporting/saved-reports/anciens
+    [liste] dernier_statut:texte, derniere_execution_le:inconnu, destinataires:inconnu, id:inconnu, rythme:inconnu, titre:inconnu
+- frontend/src/api/reportingApi.js :: mesChiffres -> /api/django/reporting/mes-chiffres
+    absents:liste, calcule_le:inconnu, chiffres:inconnu, commerciaux:inconnu, comparaison:inconnu, objectif:inconnu, periode:inconnu, personne:objet, relances:inconnu
 - frontend/src/api/reportingApi.js :: rafraichirClasseur -> /api/django/reporting/classeurs/<>/rafraichir
     cellules:inconnu
+- frontend/src/api/reportingApi.js :: regardMatin -> /api/django/reporting/regard-du-matin
+    a_traiter:objet, absents:liste, aujourdhui:texte, calcule_le:inconnu, chiffres:inconnu, comparaison:inconnu, encaisse_cumule:inconnu, periode:inconnu, portee:inconnu, qui_relancer:inconnu, tranches:inconnu
 - frontend/src/api/reportingApi.js :: regenererCalendarSubscription -> /api/django/reporting/calendar/subscription
     token:inconnu, url:inconnu
 - frontend/src/api/reportingApi.js :: savTauxAttache -> /api/django/reporting/insights/sav-taux-attache
@@ -561,7 +593,7 @@
 - frontend/src/api/rolesApi.js :: getPermissionCatalog -> /api/django/roles/permission-catalog
     permissions:inconnu, routes:inconnu
 - frontend/src/api/rolesApi.js :: getPermissionsDisponibles -> /api/django/roles/permissions-disponibles
-    modules:inconnu, permissions:inconnu
+    demandes:inconnu, modules:inconnu, permissions:inconnu
 - frontend/src/api/savApi.js :: creerDevisTicket -> /api/django/sav/tickets/<>/creer-devis
     detail:inconnu, devis_id:inconnu, devis_reference:inconnu, lignes:inconnu
 - frontend/src/api/savApi.js :: creerLeadDepuisTicket -> /api/django/sav/tickets/<>/creer-lead
@@ -849,7 +881,7 @@
 - frontend/src/features/auth/motDePasseOublieApi.js :: demander -> /api/django/auth/mot-de-passe-oublie
     accepte:inconnu, detail:inconnu, renvoyer_dans_s:inconnu
 - frontend/src/features/auth/motDePasseOublieApi.js :: etat -> /api/django/auth/mot-de-passe-oublie/lien
-    etat:inconnu, identifiant:inconnu
+    etat:inconnu, identifiant:inconnu, invitation:inconnu
 - frontend/src/features/crm/relances/suiviApi.js :: absences -> /api/django/crm/relance-etapes/absences
     absences:inconnu
 - frontend/src/features/crm/relances/suiviApi.js :: declarerAbsence -> /api/django/crm/relance-etapes/absences
@@ -1097,7 +1129,7 @@
 - frontend/src/api/gedApi.js :: createModeleDocument -> /api/django/ged/modeles-document  [ModeleDocumentSerializer]
     champs: actif, cabinet_cible, categorie, corps_html, created_at, created_by, created_by_nom, description, dossier_cible, id, nom, sections, updated_at
 - frontend/src/api/gedApi.js :: createPartage -> /api/django/ged/partages  [PartageGedSerializer]
-    champs: actif, created_at, created_by, created_by_nom, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
+    champs: actif, autres_documents, created_at, created_by, created_by_nom, derniere_ouverture, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
 - frontend/src/api/gedApi.js :: createPlanificationDocument -> /api/django/ged/planifications  [PlanificationDocumentSerializer]
     champs: assigne_a, assigne_a_nom, created_at, created_by, document, document_nom, echeance, faite, id, libelle, notifiee
 - frontend/src/api/gedApi.js :: createPolitiqueRetention -> /api/django/ged/politiques-retention  [PolitiqueRetentionSerializer]
@@ -1175,7 +1207,7 @@
 - frontend/src/api/gedApi.js :: getModelesDocument -> /api/django/ged/modeles-document  [ModeleDocumentSerializer]
     champs: actif, cabinet_cible, categorie, corps_html, created_at, created_by, created_by_nom, description, dossier_cible, id, nom, sections, updated_at
 - frontend/src/api/gedApi.js :: getPartages -> /api/django/ged/partages  [PartageGedSerializer]
-    champs: actif, created_at, created_by, created_by_nom, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
+    champs: actif, autres_documents, created_at, created_by, created_by_nom, derniere_ouverture, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
 - frontend/src/api/gedApi.js :: getPlanificationsDocument -> /api/django/ged/planifications  [PlanificationDocumentSerializer]
     champs: assigne_a, assigne_a_nom, created_at, created_by, document, document_nom, echeance, faite, id, libelle, notifiee
 - frontend/src/api/gedApi.js :: getPolitiquesRetention -> /api/django/ged/politiques-retention  [PolitiqueRetentionSerializer]
@@ -1217,7 +1249,7 @@
 - frontend/src/api/gedApi.js :: updateDossier -> /api/django/ged/dossiers/<>  [FolderSerializer]
     champs: alias_email, cabinet, cabinet_nom, created_at, id, nom, parent, parent_nom, path, updated_at
 - frontend/src/api/gedApi.js :: updatePartage -> /api/django/ged/partages/<>  [PartageGedSerializer]
-    champs: actif, created_at, created_by, created_by_nom, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
+    champs: actif, autres_documents, created_at, created_by, created_by_nom, derniere_ouverture, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
 - frontend/src/api/gedApi.js :: updatePlanificationDocument -> /api/django/ged/planifications/<>  [PlanificationDocumentSerializer]
     champs: assigne_a, assigne_a_nom, created_at, created_by, document, document_nom, echeance, faite, id, libelle, notifiee
 - frontend/src/api/gedApi.js :: updatePolitiqueRetention -> /api/django/ged/politiques-retention/<>  [PolitiqueRetentionSerializer]
@@ -1231,7 +1263,7 @@
 - frontend/src/api/gedApi.js :: updateTag -> /api/django/ged/tags/<>  [DocumentTagSerializer]
     champs: chemin, couleur, created_at, description, document_count, id, nom, parent, parent_nom, slug, updated_at
 - frontend/src/api/identityApi.js :: forget -> /api/django/identity/trusted-devices/<>  [TrustedDeviceSerializer]
-    champs: approuve_le, expire_le, id, is_active, label, revoque_le
+    champs: appareil, approuve_le, expire_le, id, is_active, label, revoque_le
 - frontend/src/api/installationsApi.js :: createBinAffectation -> /api/django/installations/bin-affectations  [BinAffectationSerializer]
     champs: bin, date_creation, date_modification, id, produit, produit_nom, quantite
 - frontend/src/api/installationsApi.js :: createBinLocation -> /api/django/installations/bin-locations  [BinLocationSerializer]
@@ -1575,8 +1607,8 @@
 - frontend/src/api/monitoringApi.js :: getWarranties -> /api/django/monitoring/warranties  [ProductionWarrantySerializer]
     champs: compensation_mad_per_kwh, date_creation, date_modification, degradation_pct_per_year, guaranteed_year1_kwh, id, installation, installation_reference, note, start_year, tolerance_pct
 - frontend/src/api/notificationsApi.js :: createAnnonce -> /api/django/notifications/annonces  [AnnonceSerializer]
-    champs: auteur, auteur_username, cible_departement_nom, cible_role, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lus_count, publiee, titre, updated_at
-    cible_type ∈ {departement, role, tous}
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: createHoliday -> /api/django/notifications/holidays  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
 - frontend/src/api/notificationsApi.js :: createMessageAccueil -> /api/django/notifications/messages-accueil  [MessageAccueilSerializer]
@@ -1586,36 +1618,36 @@
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: deleteAnnonce -> /api/django/notifications/annonces/<>  [AnnonceSerializer]
-    champs: auteur, auteur_username, cible_departement_nom, cible_role, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lus_count, publiee, titre, updated_at
-    cible_type ∈ {departement, role, tous}
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: deleteHoliday -> /api/django/notifications/holidays/<>  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
 - frontend/src/api/notificationsApi.js :: deleteMessageAccueil -> /api/django/notifications/messages-accueil/<>  [MessageAccueilSerializer]
     champs: auteur, auteur_nom, corps, created_at, destinataire, destinataire_nom, id, lu_le, visible_a_partir_de
 - frontend/src/api/notificationsApi.js :: deleteRoutingRule -> /api/django/notifications/routing-rules/<>  [NotificationRoutingRuleSerializer]
     champs: created_at, enabled, event_label, event_type, id, target_role, target_role_label, target_user
-    event_type ∈ {adsengine_alert, annonce_published, annonce_read_reminder, api_taux_erreur_eleve, api_webhook_desactive, appointment_reminder, approval_decided, approval_escalated, approval_reminder, approval_requested, bcf_cancelled, bcf_late, bcf_relance_proposee, bon_commande_cree, caisse_ecart_anormal, chantier_assigne, chantier_due, chantier_lien_demande, chantier_materiel_confirme, chat_mention, chat_message, client_contact_request, coherence_violation, compte_a_reactiver, consentement_retire_traite, contrat_signe, crm_bilan_hebdo, da_decidee, da_soumise_stale, devis_accepted, devis_expired, devis_nudge_due, devis_opened, devis_reply, devis_superior_contact_requested, digest, dossier_echeance_depassee, education_reinscription_relance, export_reversibilite_pret, facture_overdue, facture_payee, feedback_digest, feedback_starred, fetes_mobiles_a_saisir, flotte_budget_depassement, flotte_dtc_critique, flotte_zone_alerte, fournisseur_candidature, ged_signature_expiration_proche, hot_lead_unread, idea_realisee, idea_received, idea_retenue, idea_vote, impersonation_requested, incident_critical, innovation_campagne, intervention_annulee, intervention_assignee, intervention_replanifiee, lead_assigned, lead_callback_requested, lead_callback_sla_breach, lead_new, lead_non_contacte, lead_rattrape, maintenance_due, maintenance_window_announced, monitoring_rapport, monitoring_sous_performance, nps_promoteur, outillage_calibration_proche, paie_echeance_rappel, paie_rib_divergence, paie_run_pret, portail_demande_client, portail_devis_pret, portail_facture_echue, portail_jalon_chantier_atteint, portail_ticket_maj, post_social_rappel, premier_contact_depasse, product_announcement, projet_retard, projet_statut_change, relance_due, sav_activite_due, sav_demande_contrat_portail, sav_equipement_remplace, sav_ticket_assigne, sav_ticket_breaching, sav_ticket_followed_update, sav_ticket_opened, sav_ticket_resolu, sav_visites_auto_generees, scm_cycle_sop_ouvert, scm_ecart_prevision_important, scm_previsions_generees, security_alert, security_change, sla_credit_recalcule, snooze_reveil, stock_expiration_soon, stock_low, supplier_doc_expiring, taches_bilan_soir, taches_plan_du_jour, taches_rappel, taches_relance, tranche_a_facturer, transport_etape_retard, travail_de_fond_echoue, trust_center_audit_expire, usage_quota_seuil_franchi, uxviews_favoris_obsoletes, uxviews_vue_equipe_modifiee, veille_ao_alarme_silence, veille_ao_nouveaux_avis, visite_retour_terrain, visite_terrain_a_refaire, visite_terrain_a_valider, visite_terrain_assignee, visite_terrain_validee, visiteur_appareil_partage, visiteur_concurrent_suspecte, warranty_expiring}
+    event_type ∈ {admin_alerte, adsengine_alert, annonce_published, annonce_read_reminder, api_taux_erreur_eleve, api_webhook_desactive, appointment_reminder, approval_decided, approval_escalated, approval_reminder, approval_requested, bcf_cancelled, bcf_late, bcf_relance_proposee, bon_commande_cree, caisse_ecart_anormal, chantier_assigne, chantier_due, chantier_lien_demande, chantier_materiel_confirme, chat_mention, chat_message, client_contact_request, coherence_violation, compte_a_reactiver, consentement_retire_traite, contrat_signe, crm_bilan_hebdo, da_decidee, da_soumise_stale, devis_accepted, devis_expired, devis_nudge_due, devis_opened, devis_reply, devis_superior_contact_requested, digest, dossier_echeance_depassee, education_reinscription_relance, export_reversibilite_pret, facture_overdue, facture_payee, feedback_digest, feedback_starred, fetes_mobiles_a_saisir, flotte_budget_depassement, flotte_dtc_critique, flotte_zone_alerte, fournisseur_candidature, ged_signature_expiration_proche, hot_lead_unread, idea_realisee, idea_received, idea_retenue, idea_vote, impersonation_requested, incident_critical, innovation_campagne, intervention_annulee, intervention_assignee, intervention_replanifiee, lead_assigned, lead_callback_requested, lead_callback_sla_breach, lead_new, lead_non_contacte, lead_rattrape, maintenance_due, maintenance_window_announced, monitoring_rapport, monitoring_sous_performance, nps_promoteur, outillage_calibration_proche, paie_echeance_rappel, paie_rib_divergence, paie_run_pret, portail_demande_client, portail_devis_pret, portail_facture_echue, portail_jalon_chantier_atteint, portail_ticket_maj, post_social_rappel, premier_contact_depasse, product_announcement, projet_retard, projet_statut_change, reglages_info, relance_due, sav_activite_due, sav_demande_contrat_portail, sav_equipement_remplace, sav_ticket_assigne, sav_ticket_breaching, sav_ticket_followed_update, sav_ticket_opened, sav_ticket_resolu, sav_visites_auto_generees, scm_cycle_sop_ouvert, scm_ecart_prevision_important, scm_previsions_generees, security_alert, security_change, sla_credit_recalcule, snooze_reveil, stock_expiration_soon, stock_low, supplier_doc_expiring, taches_bilan_soir, taches_plan_du_jour, taches_rappel, taches_relance, tranche_a_facturer, transport_etape_retard, travail_de_fond_echoue, trust_center_audit_expire, usage_quota_seuil_franchi, uxviews_favoris_obsoletes, uxviews_vue_equipe_modifiee, veille_ao_alarme_silence, veille_ao_nouveaux_avis, visite_retour_terrain, visite_terrain_a_refaire, visite_terrain_a_valider, visite_terrain_assignee, visite_terrain_validee, visiteur_appareil_partage, visiteur_concurrent_suspecte, warranty_expiring}
 - frontend/src/api/notificationsApi.js :: deleteWhatsAppTemplate -> /api/django/notifications/whatsapp-templates/<>  [WhatsAppTemplateSerializer]
     champs: active, body_fr, categorie, categorie_label, created_at, groupe, id, language, motif_rejet, name, statut_approbation, statut_approbation_label, updated_at
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: getAnnonces -> /api/django/notifications/annonces  [AnnonceSerializer]
-    champs: auteur, auteur_username, cible_departement_nom, cible_role, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lus_count, publiee, titre, updated_at
-    cible_type ∈ {departement, role, tous}
+    champs: auteur, auteur_nom, auteur_username, cible_departement_nom, cible_personnes, cible_role, cible_roles, cible_type, cible_type_label, corps, created_at, date_expiration, date_publication, date_publication_effective, epinglee, id, is_expiree, lecture_obligatoire, lu_par_moi, lus_count, publiee, titre, updated_at
+    cible_type ∈ {departement, personnes, role, tous}
 - frontend/src/api/notificationsApi.js :: getHolidays -> /api/django/notifications/holidays  [HolidaySerializer]
     champs: created_at, date, id, nom, recurrent_annuel
 - frontend/src/api/notificationsApi.js :: getMessagesAccueil -> /api/django/notifications/messages-accueil  [MessageAccueilSerializer]
     champs: auteur, auteur_nom, corps, created_at, destinataire, destinataire_nom, id, lu_le, visible_a_partir_de
 - frontend/src/api/notificationsApi.js :: getRoutingRules -> /api/django/notifications/routing-rules  [NotificationRoutingRuleSerializer]
     champs: created_at, enabled, event_label, event_type, id, target_role, target_role_label, target_user
-    event_type ∈ {adsengine_alert, annonce_published, annonce_read_reminder, api_taux_erreur_eleve, api_webhook_desactive, appointment_reminder, approval_decided, approval_escalated, approval_reminder, approval_requested, bcf_cancelled, bcf_late, bcf_relance_proposee, bon_commande_cree, caisse_ecart_anormal, chantier_assigne, chantier_due, chantier_lien_demande, chantier_materiel_confirme, chat_mention, chat_message, client_contact_request, coherence_violation, compte_a_reactiver, consentement_retire_traite, contrat_signe, crm_bilan_hebdo, da_decidee, da_soumise_stale, devis_accepted, devis_expired, devis_nudge_due, devis_opened, devis_reply, devis_superior_contact_requested, digest, dossier_echeance_depassee, education_reinscription_relance, export_reversibilite_pret, facture_overdue, facture_payee, feedback_digest, feedback_starred, fetes_mobiles_a_saisir, flotte_budget_depassement, flotte_dtc_critique, flotte_zone_alerte, fournisseur_candidature, ged_signature_expiration_proche, hot_lead_unread, idea_realisee, idea_received, idea_retenue, idea_vote, impersonation_requested, incident_critical, innovation_campagne, intervention_annulee, intervention_assignee, intervention_replanifiee, lead_assigned, lead_callback_requested, lead_callback_sla_breach, lead_new, lead_non_contacte, lead_rattrape, maintenance_due, maintenance_window_announced, monitoring_rapport, monitoring_sous_performance, nps_promoteur, outillage_calibration_proche, paie_echeance_rappel, paie_rib_divergence, paie_run_pret, portail_demande_client, portail_devis_pret, portail_facture_echue, portail_jalon_chantier_atteint, portail_ticket_maj, post_social_rappel, premier_contact_depasse, product_announcement, projet_retard, projet_statut_change, relance_due, sav_activite_due, sav_demande_contrat_portail, sav_equipement_remplace, sav_ticket_assigne, sav_ticket_breaching, sav_ticket_followed_update, sav_ticket_opened, sav_ticket_resolu, sav_visites_auto_generees, scm_cycle_sop_ouvert, scm_ecart_prevision_important, scm_previsions_generees, security_alert, security_change, sla_credit_recalcule, snooze_reveil, stock_expiration_soon, stock_low, supplier_doc_expiring, taches_bilan_soir, taches_plan_du_jour, taches_rappel, taches_relance, tranche_a_facturer, transport_etape_retard, travail_de_fond_echoue, trust_center_audit_expire, usage_quota_seuil_franchi, uxviews_favoris_obsoletes, uxviews_vue_equipe_modifiee, veille_ao_alarme_silence, veille_ao_nouveaux_avis, visite_retour_terrain, visite_terrain_a_refaire, visite_terrain_a_valider, visite_terrain_assignee, visite_terrain_validee, visiteur_appareil_partage, visiteur_concurrent_suspecte, warranty_expiring}
+    event_type ∈ {admin_alerte, adsengine_alert, annonce_published, annonce_read_reminder, api_taux_erreur_eleve, api_webhook_desactive, appointment_reminder, approval_decided, approval_escalated, approval_reminder, approval_requested, bcf_cancelled, bcf_late, bcf_relance_proposee, bon_commande_cree, caisse_ecart_anormal, chantier_assigne, chantier_due, chantier_lien_demande, chantier_materiel_confirme, chat_mention, chat_message, client_contact_request, coherence_violation, compte_a_reactiver, consentement_retire_traite, contrat_signe, crm_bilan_hebdo, da_decidee, da_soumise_stale, devis_accepted, devis_expired, devis_nudge_due, devis_opened, devis_reply, devis_superior_contact_requested, digest, dossier_echeance_depassee, education_reinscription_relance, export_reversibilite_pret, facture_overdue, facture_payee, feedback_digest, feedback_starred, fetes_mobiles_a_saisir, flotte_budget_depassement, flotte_dtc_critique, flotte_zone_alerte, fournisseur_candidature, ged_signature_expiration_proche, hot_lead_unread, idea_realisee, idea_received, idea_retenue, idea_vote, impersonation_requested, incident_critical, innovation_campagne, intervention_annulee, intervention_assignee, intervention_replanifiee, lead_assigned, lead_callback_requested, lead_callback_sla_breach, lead_new, lead_non_contacte, lead_rattrape, maintenance_due, maintenance_window_announced, monitoring_rapport, monitoring_sous_performance, nps_promoteur, outillage_calibration_proche, paie_echeance_rappel, paie_rib_divergence, paie_run_pret, portail_demande_client, portail_devis_pret, portail_facture_echue, portail_jalon_chantier_atteint, portail_ticket_maj, post_social_rappel, premier_contact_depasse, product_announcement, projet_retard, projet_statut_change, reglages_info, relance_due, sav_activite_due, sav_demande_contrat_portail, sav_equipement_remplace, sav_ticket_assigne, sav_ticket_breaching, sav_ticket_followed_update, sav_ticket_opened, sav_ticket_resolu, sav_visites_auto_generees, scm_cycle_sop_ouvert, scm_ecart_prevision_important, scm_previsions_generees, security_alert, security_change, sla_credit_recalcule, snooze_reveil, stock_expiration_soon, stock_low, supplier_doc_expiring, taches_bilan_soir, taches_plan_du_jour, taches_rappel, taches_relance, tranche_a_facturer, transport_etape_retard, travail_de_fond_echoue, trust_center_audit_expire, usage_quota_seuil_franchi, uxviews_favoris_obsoletes, uxviews_vue_equipe_modifiee, veille_ao_alarme_silence, veille_ao_nouveaux_avis, visite_retour_terrain, visite_terrain_a_refaire, visite_terrain_a_valider, visite_terrain_assignee, visite_terrain_validee, visiteur_appareil_partage, visiteur_concurrent_suspecte, warranty_expiring}
 - frontend/src/api/notificationsApi.js :: getWhatsAppTemplates -> /api/django/notifications/whatsapp-templates  [WhatsAppTemplateSerializer]
     champs: active, body_fr, categorie, categorie_label, created_at, groupe, id, language, motif_rejet, name, statut_approbation, statut_approbation_label, updated_at
     categorie ∈ {marketing, utility}
     statut_approbation ∈ {approuve, brouillon, rejete, soumis}
 - frontend/src/api/notificationsApi.js :: list -> /api/django/notifications/notifications  [NotificationSerializer]
-    champs: auteur_compte, auteur_nom, body, category, created_at, event_label, event_type, id, is_action, link, objet, occurrences, phrase, rappels, read, read_at, reason, reason_label, retenue_le, severity, title
-    event_type ∈ {adsengine_alert, annonce_published, annonce_read_reminder, api_taux_erreur_eleve, api_webhook_desactive, appointment_reminder, approval_decided, approval_escalated, approval_reminder, approval_requested, bcf_cancelled, bcf_late, bcf_relance_proposee, bon_commande_cree, caisse_ecart_anormal, chantier_assigne, chantier_due, chantier_lien_demande, chantier_materiel_confirme, chat_mention, chat_message, client_contact_request, coherence_violation, compte_a_reactiver, consentement_retire_traite, contrat_signe, crm_bilan_hebdo, da_decidee, da_soumise_stale, devis_accepted, devis_expired, devis_nudge_due, devis_opened, devis_reply, devis_superior_contact_requested, digest, dossier_echeance_depassee, education_reinscription_relance, export_reversibilite_pret, facture_overdue, facture_payee, feedback_digest, feedback_starred, fetes_mobiles_a_saisir, flotte_budget_depassement, flotte_dtc_critique, flotte_zone_alerte, fournisseur_candidature, ged_signature_expiration_proche, hot_lead_unread, idea_realisee, idea_received, idea_retenue, idea_vote, impersonation_requested, incident_critical, innovation_campagne, intervention_annulee, intervention_assignee, intervention_replanifiee, lead_assigned, lead_callback_requested, lead_callback_sla_breach, lead_new, lead_non_contacte, lead_rattrape, maintenance_due, maintenance_window_announced, monitoring_rapport, monitoring_sous_performance, nps_promoteur, outillage_calibration_proche, paie_echeance_rappel, paie_rib_divergence, paie_run_pret, portail_demande_client, portail_devis_pret, portail_facture_echue, portail_jalon_chantier_atteint, portail_ticket_maj, post_social_rappel, premier_contact_depasse, product_announcement, projet_retard, projet_statut_change, relance_due, sav_activite_due, sav_demande_contrat_portail, sav_equipement_remplace, sav_ticket_assigne, sav_ticket_breaching, sav_ticket_followed_update, sav_ticket_opened, sav_ticket_resolu, sav_visites_auto_generees, scm_cycle_sop_ouvert, scm_ecart_prevision_important, scm_previsions_generees, security_alert, security_change, sla_credit_recalcule, snooze_reveil, stock_expiration_soon, stock_low, supplier_doc_expiring, taches_bilan_soir, taches_plan_du_jour, taches_rappel, taches_relance, tranche_a_facturer, transport_etape_retard, travail_de_fond_echoue, trust_center_audit_expire, usage_quota_seuil_franchi, uxviews_favoris_obsoletes, uxviews_vue_equipe_modifiee, veille_ao_alarme_silence, veille_ao_nouveaux_avis, visite_retour_terrain, visite_terrain_a_refaire, visite_terrain_a_valider, visite_terrain_assignee, visite_terrain_validee, visiteur_appareil_partage, visiteur_concurrent_suspecte, warranty_expiring}
+    champs: auteur_compte, auteur_nom, body, category, created_at, event_label, event_type, id, is_action, link, objet, occurrences, phrase, programmee_pour, rappels, read, read_at, reason, reason_label, retenue_le, severity, title
+    event_type ∈ {admin_alerte, adsengine_alert, annonce_published, annonce_read_reminder, api_taux_erreur_eleve, api_webhook_desactive, appointment_reminder, approval_decided, approval_escalated, approval_reminder, approval_requested, bcf_cancelled, bcf_late, bcf_relance_proposee, bon_commande_cree, caisse_ecart_anormal, chantier_assigne, chantier_due, chantier_lien_demande, chantier_materiel_confirme, chat_mention, chat_message, client_contact_request, coherence_violation, compte_a_reactiver, consentement_retire_traite, contrat_signe, crm_bilan_hebdo, da_decidee, da_soumise_stale, devis_accepted, devis_expired, devis_nudge_due, devis_opened, devis_reply, devis_superior_contact_requested, digest, dossier_echeance_depassee, education_reinscription_relance, export_reversibilite_pret, facture_overdue, facture_payee, feedback_digest, feedback_starred, fetes_mobiles_a_saisir, flotte_budget_depassement, flotte_dtc_critique, flotte_zone_alerte, fournisseur_candidature, ged_signature_expiration_proche, hot_lead_unread, idea_realisee, idea_received, idea_retenue, idea_vote, impersonation_requested, incident_critical, innovation_campagne, intervention_annulee, intervention_assignee, intervention_replanifiee, lead_assigned, lead_callback_requested, lead_callback_sla_breach, lead_new, lead_non_contacte, lead_rattrape, maintenance_due, maintenance_window_announced, monitoring_rapport, monitoring_sous_performance, nps_promoteur, outillage_calibration_proche, paie_echeance_rappel, paie_rib_divergence, paie_run_pret, portail_demande_client, portail_devis_pret, portail_facture_echue, portail_jalon_chantier_atteint, portail_ticket_maj, post_social_rappel, premier_contact_depasse, product_announcement, projet_retard, projet_statut_change, reglages_info, relance_due, sav_activite_due, sav_demande_contrat_portail, sav_equipement_remplace, sav_ticket_assigne, sav_ticket_breaching, sav_ticket_followed_update, sav_ticket_opened, sav_ticket_resolu, sav_visites_auto_generees, scm_cycle_sop_ouvert, scm_ecart_prevision_important, scm_previsions_generees, security_alert, security_change, sla_credit_recalcule, snooze_reveil, stock_expiration_soon, stock_low, supplier_doc_expiring, taches_bilan_soir, taches_plan_du_jour, taches_rappel, taches_relance, tranche_a_facturer, transport_etape_retard, travail_de_fond_echoue, trust_center_audit_expire, usage_quota_seuil_franchi, uxviews_favoris_obsoletes, uxviews_vue_equipe_modifiee, veille_ao_alarme_silence, veille_ao_nouveaux_avis, visite_retour_terrain, visite_terrain_a_refaire, visite_terrain_a_valider, visite_terrain_assignee, visite_terrain_validee, visiteur_appareil_partage, visiteur_concurrent_suspecte, warranty_expiring}
     reason ∈ {assigne_a_vous, manager, regle_de_routage, vous_suivez}
 - frontend/src/api/offlinesyncApi.js :: listConflits -> /api/django/offlinesync/operations  [OfflineOperationSerializer]
     champs: client_op_id, conflit, created_at, date_creation, date_resolution, date_traitement, erreur, id, module, module_libelle, op_type, payload, resolution, resolution_libelle, resultat, statut, statut_libelle, updated_at
@@ -1683,7 +1715,7 @@
 - frontend/src/api/recordsApi.js :: getTags -> /api/django/records/tags  [TagSerializer]
     champs: couleur, created_at, id, nom
 - frontend/src/api/reportingApi.js :: createClasseur -> /api/django/reporting/classeurs  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: createKpiAlerte -> /api/django/reporting/kpi-alertes  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}
@@ -1694,11 +1726,11 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: createSavedReport -> /api/django/reporting/saved-reports  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: deleteClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: deleteDashboardConfig -> /api/django/reporting/dashboard-config/<>  [DashboardConfigSerializer]
     champs: cards, created_at, id, menu_tier, updated_at, user
 - frontend/src/api/reportingApi.js :: deleteKpiAlerte -> /api/django/reporting/kpi-alertes/<>  [KpiAlerteSerializer]
@@ -1711,19 +1743,23 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: deleteSavedReport -> /api/django/reporting/saved-reports/<>  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: getClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
+- frontend/src/api/reportingApi.js :: listCiblesRequetes -> /api/django/core/saved-queries  [SavedQuerySerializer]
+    champs: created_at, dataset, id, owner, partage, spec, titre, updated_at
+- frontend/src/api/reportingApi.js :: listCiblesTableaux -> /api/django/core/dashboards  [DashboardSerializer]
+    champs: created_at, description, id, layout, owner, partage, titre, updated_at
 - frontend/src/api/reportingApi.js :: listClasseurs -> /api/django/reporting/classeurs  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: listDashboardConfigs -> /api/django/reporting/dashboard-config  [DashboardConfigSerializer]
     champs: cards, created_at, id, menu_tier, updated_at, user
 - frontend/src/api/reportingApi.js :: listEnvoisRapports -> /api/django/reporting/envois-rapports  [EnvoiRapportSerializer]
-    champs: canal, canal_label, destinataires, envoye_le, erreur, id, rapport_nom, saved_report, statut, statut_label
+    champs: canal, canal_label, destinataires, envoye_le, erreur, id, periode_au, periode_du, rapport_nom, saved_report, statut, statut_label
     canal ∈ {email, whatsapp}
-    statut ∈ {echec, envoye, non_configure, sans_destinataire}
+    statut ∈ {echec, envoye, non_configure, rien_a_envoyer, sans_destinataire}
 - frontend/src/api/reportingApi.js :: listKpiAlertes -> /api/django/reporting/kpi-alertes  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}
@@ -1734,11 +1770,11 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: listSavedReports -> /api/django/reporting/saved-reports  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/reportingApi.js :: updateClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: updateKpiAlerte -> /api/django/reporting/kpi-alertes/<>  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}
@@ -1749,27 +1785,27 @@
     champs: created_at, dataset, id, owner_username, partage, partage_label, pivot_spec, spec, titre, updated_at
     partage ∈ {prive, societe}
 - frontend/src/api/reportingApi.js :: updateSavedReport -> /api/django/reporting/saved-reports/<>  [SavedReportSerializer]
-    champs: canal, cible_id, created_at, definition, destinataires_whatsapp, heure_envoi, id, jour_du_mois, last_sent_at, name, pinned, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
+    champs: canal, cible_id, created_at, definition, dernier_envoi, destinataires_whatsapp, email_configure, heure_envoi, id, jour_du_mois, last_sent_at, name, periode_prochaine, peut_envoyer, peut_modifier, pinned, prochain_envoi, recipients, schedule, schedule_label, target_kind, target_kind_label, updated_at
     schedule ∈ {daily, monthly, none, weekly}
-    target_kind ∈ {dashboard, query, sales, service, stock}
+    target_kind ∈ {dashboard, query, rapport, sales, service, stock}
 - frontend/src/api/rolesApi.js :: createRole -> /api/django/roles  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: deleteDepartement -> /api/django/roles/departements/<>  [DepartementSerializer]
     champs: actif, est_direction, id, nom, ordre, responsable, responsable_nom
 - frontend/src/api/rolesApi.js :: deleteRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: getDepartements -> /api/django/roles/departements  [DepartementSerializer]
     champs: actif, est_direction, id, nom, ordre, responsable, responsable_nom
 - frontend/src/api/rolesApi.js :: getPostes -> /api/django/roles/postes  [PosteSerializer]
     champs: actif, departement, departement_nom, id, intitule, nb_titulaires, role, role_nom
 - frontend/src/api/rolesApi.js :: getRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: getRoles -> /api/django/roles  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: patchRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: updateRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/savApi.js :: deleteCategorieEquipement -> /api/django/sav/categories-equipement/<>  [CategorieEquipementSerializer]
     champs: alias_email, commentaire, equipe_responsable, equipe_responsable_nom, id, nb_equipements, nom, responsable, responsable_nom
 - frontend/src/api/savApi.js :: deleteCategorieTicket -> /api/django/sav/categories-ticket/<>  [CategorieTicketSerializer]

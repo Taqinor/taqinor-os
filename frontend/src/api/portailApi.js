@@ -1,4 +1,5 @@
 import api from './axios'
+import { ENVOI_FICHIER } from '../features/lien/envoi'
 
 /* ============================================================================
    NTPRT10/NTPRT11 — API du portail CLIENT authentifié.
@@ -12,6 +13,14 @@ import api from './axios'
    Le PDF du devis passe par l'UNIQUE chemin canonique `/proposal`
    (CLAUDE.md règle #4), jamais par un rendu spécifique au portail.
    ========================================================================== */
+
+const corpsVirement = ({ date, montant, recu }) => {
+  const corps = new FormData()
+  corps.append('date', date)
+  corps.append('montant', montant)
+  if (recu) corps.append('recu', recu)
+  return corps
+}
 
 const portailApi = {
   // NTPRT19 — marque du portail pour le domaine appelant. PUBLIC (sans
@@ -46,7 +55,7 @@ const portailApi = {
     liste: () => api.get('/portail/mes-documents/'),
     telechargerUrl: (id) => `/api/django/portail/mes-documents/${id}/telecharger/`,
     deposer: (formData) => api.post('/portail/mes-documents/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+      headers: { 'Content-Type': 'multipart/form-data' }, timeout: ENVOI_FICHIER.timeout,
     }),
   },
   // ADOC138 — « Mon équipe » (contrat mon_equipe.json) : invitations/membres,
@@ -80,10 +89,29 @@ const portailApi = {
     // Règle #4 — chemin canonique du PDF client, ouvert au propriétaire.
     pdfUrl: (id) => `/api/django/ventes/devis/${id}/proposal/`,
   },
+  // PT-24 — « Votre dossier », la page par lien du client (contrat dossier_client.json).
+  dossier: {
+    lire: (token) => api.get(`/public/portail/dossier/${token}/`, { suppressErrorToast: true }),
+    facturePdfUrl: (token, id) => `/api/django/public/portail/dossier/${token}/factures/${id}/pdf/`,
+    // PT-33 — `{type: 'modifier'|'refuser', motif, texte}`.
+    repondreDevis: (token, id, reponse) =>
+      api.post(`/public/portail/dossier/${token}/devis/${id}/reponse/`, reponse, { suppressErrorToast: true }),
+    // PT-30 — `type` : devis-signe | recu | partage.
+    documentUrl: (token, type, id) => `/api/django/public/portail/dossier/${token}/documents/${type}/${id}/`,
+    annoncerVirement: (token, id, avis) =>
+      api.post(`/public/portail/dossier/${token}/factures/${id}/virement-effectue/`, corpsVirement(avis), { suppressErrorToast: true, timeout: ENVOI_FICHIER.timeout }),
+    // Au bureau : relire, ouvrir ou fermer le lien d'un client.
+    lien: (clientId) => api.get(`/portail/clients/${clientId}/lien-dossier/`, { suppressErrorToast: true }),
+    ouvrirLien: (clientId) => api.post(`/portail/clients/${clientId}/lien-dossier/`, {}),
+    fermerLien: (clientId) => api.delete(`/portail/clients/${clientId}/lien-dossier/`),
+  },
   factures: {
     liste: () => api.get('/portail/mes-factures/'),
     detail: (id) => api.get(`/portail/mes-factures/${id}/`),
     payer: (id) => api.post(`/portail/mes-factures/${id}/payer/`, {}),
+    // PT-25 — `{date, montant, recu?}` (contrat mes_factures_virement.json) : un avis, jamais un paiement.
+    annoncerVirement: (id, avis) =>
+      api.post(`/portail/mes-factures/${id}/virement-effectue/`, corpsVirement(avis), { suppressErrorToast: true, timeout: ENVOI_FICHIER.timeout }),
   },
   // WIR216 — « Mes livraisons » : lecture seule, scopée serveur au client
   // connecté (jamais cout_transport ni prix d'achat, voir selectors
@@ -112,16 +140,13 @@ const portailApi = {
     // ADOC136 — fil client-visible du ticket lié (contrat mes_tickets_fil.json).
     fil: (id) => api.get(`/portail/mes-demandes-sav/${id}/fil/`),
   },
-  // NTPRT14 — « Mes chantiers » : timeline (jalons portail CHT10/CHT11,
-  // lecture seule) + galerie photos avant/pendant/après, jamais de donnée
-  // financière (BOM/prix exclus, voir selectors installations).
+  // NTPRT14, PT-11 — « Mes chantiers » : le détail porte la page de suivi du
+  // lien (`suivi_client`), jamais de donnée financière.
   chantiers: {
     liste: () => api.get('/portail/mes-chantiers/'),
     detail: (id) => api.get(`/portail/mes-chantiers/${id}/`),
-    // `results[].url` de la réponse porte déjà le chemin complet servant les
-    // octets (route scopée au client connecté) — jamais reconstruit ici.
-    photos: (id, phase) => api.get(`/portail/mes-chantiers/${id}/photos/`,
-      { params: phase ? { phase } : {} }),
+    repondreDatePose: (id, payload) =>
+      api.post(`/portail/mes-chantiers/${id}/date-de-pose/`, payload),
     // AGR618 — « Relevés de ma pompe » (contrat `mes_releves_pompage.json`) :
     // le client connecté saisit heures de pompage / index du compteur d'eau.
     // Le chantier, la société et le client viennent du COMPTE, jamais du corps.
@@ -170,6 +195,12 @@ const portailApi = {
   // `IsResponsableOrAdmin` côté serveur (`IsAdminRole` en plus pour
   // `provisionner-acces`) — voir apps/portail/views.py.
   admin: {
+    // PT-44 — les liens remis aux clients ; l'adresse n'y est jamais (AUD141).
+    liensEnvoyes: {
+      liste: () => api.get('/portail/liens-envoyes/'),
+      remettreSuivi: (interventionId) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, {}),
+      couperSuivi: (interventionId) => api.delete(`/portail/liens-envoyes/suivi/${interventionId}/`),
+    },
     comptes: {
       liste: (params) => api.get('/portail/comptes-portail/', { params }),
       creer: (payload) => api.post('/portail/comptes-portail/', payload),
@@ -181,15 +212,14 @@ const portailApi = {
         api.post(`/portail/comptes-portail/${id}/renvoyer-identifiants/`, {}),
       // AUD141 — le jeton d'accès ne figure plus dans le payload de liste
       // (seul un aperçu `token_apercu`). Le lien complet se DEMANDE, par une
-      // action POST réservée à l'administrateur et journalisée côté serveur ;
-      // `regenererJeton` invalide l'ancien lien en cas de fuite.
+      // action POST réservée à l'administrateur et journalisée côté serveur.
       lienAcces: (id) => api.post(`/portail/comptes-portail/${id}/lien-acces/`, {}),
-      regenererJeton: (id) =>
-        api.post(`/portail/comptes-portail/${id}/regenerer-jeton/`, {}),
     },
     acceptationsDevis: {
       liste: (params) => api.get('/portail/acceptations-devis-portail/', { params }),
     },
+    // BUR-5 — les virements que les clients disent avoir faits.
+    virementsAnnonces: { liste: () => api.get('/portail/virements-annonces/') },
     paiementsFacture: {
       liste: (params) => api.get('/portail/paiements-facture-portail/', { params }),
       rapprocher: (id, payload) =>

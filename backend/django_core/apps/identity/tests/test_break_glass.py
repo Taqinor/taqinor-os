@@ -162,6 +162,19 @@ class BreakGlassEndpointTests(TenantAPITestCase):
         target.refresh_from_db()
         self.assertEqual(target.role_legacy, CustomUser.ROLE_ADMIN)
 
+    def test_la_liste_se_lit_en_entier_page_par_page(self):
+        """Au-delà de 100, les plus anciens accès n'étaient plus lisibles."""
+        admin = self._admin_with_mfa()
+        for n in range(3):
+            BreakGlassGrant.objects.create(
+                company=self.company, user=admin, motif=f'panne {n}',
+                active_jusqu_a=timezone.now())
+        pages = [self.client_as(user=admin).get(
+            self.URL, {'page': n, 'page_size': 2}).json() for n in (1, 2)]
+        self.assertEqual(
+            [g['motif'] for p in pages for g in p['results']], ['panne 2', 'panne 1', 'panne 0'])
+        self.assertEqual((pages[0]['count'], pages[1]['next']), (3, None))
+
     def test_soi_meme_403_et_rien_n_est_eleve(self):
         admin = self._admin_with_mfa()
         r = self.client_as(user=admin).post(

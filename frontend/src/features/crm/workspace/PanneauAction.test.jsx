@@ -21,6 +21,7 @@ vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastError: 
 
 import crmApi from '../../../api/crmApi'
 import PanneauAction from './PanneauAction'
+import { CONTACTED_STAGE } from '../stages'
 
 const MODELE = exempleContrat('crm', 'relance_etape_v2').results[0]
 const etape = (plus = {}) => ({
@@ -201,6 +202,30 @@ describe('L5F-259 les sept gestes', () => {
       expect(screen.queryByRole('button', { name: nom })).toBeNull()
     }
     expect(geste(/^Reporter/)).toBeEnabled()
+  })
+
+  // Essai 5 — sans étape ouverte, la fiche dit la même prochaine action que la liste (étape, activité, date de relance).
+  it('sans étape ouverte : la règle de la liste, un rappel dépassé se dit « Rappeler · en retard »', async () => {
+    servir()
+    const { container } = rendre({ lead: { id: 7, stage: CONTACTED_STAGE, relance_date: '2026-12-28', jours_ouvres_retard: 2 } })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Rappeler' })).toBeInTheDocument()
+    expect(container.querySelector('.cs-action__retard')).toHaveTextContent('En retard de 2 jours ouvrés · 28 déc.')
+    expect(container.querySelector('.cs-action__retard .lw-action__tard')).not.toBeNull()
+    expect(screen.queryByText('Rien de prévu')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Fait/ })).toBeNull()
+  })
+
+  it('sans étape ouverte : l’activité planifiée à venir donne son résumé et sa date ; sans rien, « Rien de prévu »', async () => {
+    servir()
+    const { container, unmount } = rendre({ lead: {
+      id: 7, stage: CONTACTED_STAGE, next_activity: { summary: 'Envoyer la facture', due_date: '2027-01-04', state: 'planned' },
+    } })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Envoyer la facture' })).toBeInTheDocument()
+    expect(container.querySelector('.cs-action__retard')).toHaveTextContent('Lun. 4 janv.')
+    expect(container.querySelector('.lw-action__tard')).toBeNull()
+    unmount()
+    rendre({ lead: { id: 7, stage: CONTACTED_STAGE } })
+    expect(await screen.findByRole('heading', { name: 'Rien de prévu' })).toBeInTheDocument()
   })
 
   it('rien de prévu : Appeler, WhatsApp, Message préparé et le script', async () => {

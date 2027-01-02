@@ -92,7 +92,7 @@ export default function ClientsSection() {
           B2B, segment commercial…). Ils apparaissent dans le formulaire client ;
           rien n'est perdu si vous désactivez ou retirez un champ. Le
           ré-ordonnancement et l'édition fine se font dans l'onglet
-          <strong> Avancé</strong> (module « Clients »).
+          <strong> Calculs, chantiers et champs</strong> (module « Clients »).
         </p>
         {!admin && <PhraseLectureSeule />}
 

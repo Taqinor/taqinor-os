@@ -8,10 +8,11 @@ import logging
 from collections.abc import Mapping
 from datetime import timedelta
 
-from django.db import models
+from django.db import models, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
@@ -35,6 +36,7 @@ from .auteurs_textes import CHAMPS_ACTIVITE, CHAMPS_COMMENTAIRE, journaliser_ret
 from .corbeille_pieces import (
     RestaurationPieceMixin, exiger_retrait, retirer as mettre_a_la_corbeille,
 )
+from .renommer_pieces import PieceDeposeeSerializer, RenommerPieceMixin
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
     ALLOWED_TARGETS,
@@ -47,8 +49,12 @@ from .selectors import document_reserve_au_bureau, nom_lu
 from .serializers import (
     ActivitySerializer, ActivityTypeSerializer, AttachmentSerializer,
     ChatterActivitySerializer, CommentSerializer, FollowerSerializer,
-    TaggedItemSerializer, TagSerializer, CibleIntrouvable, module_refuse,
+    TaggedItemSerializer, TagSerializer, CibleIntrouvable,
     resolve_target,
+)
+from .services import (
+    phrase_deja_faite, refuser_si_deplacee, refuser_si_faite,
+    verrouiller_activite,
 )
 from .storage import delete_attachment, fetch_attachment, store_attachment
 import re as _re
@@ -93,6 +99,8 @@ _MINE = _S('ActivitesMine', {
     'a_venir': ActivitySerializer(many=True),
 })
 
+_FAITES = _S('ActivitesFaites', {'faites': ActivitySerializer(many=True)})
+
 _ACTIVITE_CREATION = _S('ActiviteCreation', {
     # api-fuzz-full 24/10 — type facultatif : à-faire et relance d'appel sans type.
     'activity_type': drf.IntegerField(
@@ -121,6 +129,7 @@ _ACTIVITE_FAITE = _S('ActiviteFaite', {
     'next': ActivitySerializer(allow_null=True),
     'chained': ActivitySerializer(allow_null=True),
     'suggestion': drf.DictField(allow_null=True),
+    'message': drf.CharField(required=False),
 })
 
 _SNOOZE_CORPS = _S('ActiviteSnoozeCorps', {
@@ -270,19 +279,11 @@ def pieces_visibles(qs, user, garder=None):
     (ni, pour un rôle fin sans ``crm_voir``, celles d'aucun lead). ACVI105 —
     aussi les commentaires et activités ; ``garder`` (Q) : ce dont ``user`` est
     auteur ou assigné reste visible. APFS20 — ni celles d'une cible dont le
-    module n'est pas dans le rôle (``module_refuse``, règle de ``resolve_target``)."""
-    from django.contrib.contenttypes.models import ContentType
+    module n'est pas dans le rôle, ni celles d'une fiche qu'il n'ouvre pas
+    (``portee_fiches``, règle de ``resolve_target``)."""
+    from .portee_fiches import fiches_hors_portee
 
-    from apps.crm.selectors import portee_leads  # ACVI106 — + périmètre d'entités
-    from core.permissions import _user_has_or_legacy
-
-    ct = ContentType.objects.get(app_label='crm', model='lead')
-    visibles = portee_leads(ct.model_class().objects.all(), user)
-    if getattr(user, 'role', None) is not None and not _user_has_or_legacy(user, 'crm_voir'):
-        visibles = visibles.none()
-    hors = models.Q(content_type=ct) & ~models.Q(object_id__in=visibles.values('pk'))
-    for app_label in {a for a, _m in ALLOWED_TARGETS if module_refuse(user, a)}:
-        hors |= models.Q(content_type__app_label=app_label)
+    hors = fiches_hors_portee(user)
     if not getattr(user, 'is_admin_role', False):  # ALEC4 — cible non déclarée : comme ``resolve_target``
         declarees = models.Q()
         for app_label, model in ALLOWED_TARGETS:
@@ -403,7 +404,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # `request.user` côté serveur, comme `mine`) : tout rôle authentifié
         # voit la SIENNE, y compris un technicien `normal` (chantiers/
         # interventions affectés). Sans ça la file d'exécution VX214 est 403.
-        if self.action in ('list', 'retrieve', 'mine', 'ma_file'):
+        if self.action in ('list', 'retrieve', 'mine', 'ma_file', 'faites'):
             return [IsAnyRole()]
         return [IsResponsableOrAdmin()]
 
@@ -473,12 +474,13 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                             status=status.HTTP_400_BAD_REQUEST)
         ser = self.get_serializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        ser.save(
+        act = ser.save(
             company=company, content_type=ct,
             object_id=oid,
             created_by=request.user,
             assigned_to=ser.validated_data.get('assigned_to') or request.user,
         )
+        _notify_reassignment(act, request.user)  # TT-66
         return Response(ser.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses=_MINE)
@@ -507,6 +509,27 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             else:
                 buckets['a_venir'].append(data)
         return Response(buckets)
+
+    @extend_schema(responses=_FAITES)
+    @action(detail=False, methods=['get'])
+    def faites(self, request):
+        """TT-50 — mes activités faites depuis lundi, les dernières d'abord."""
+        aujourdhui = timezone.localdate()
+        qs = sans_cibles_archivees(_scoped(Activity.objects.select_related(
+            'activity_type', 'content_type', 'assigned_to'), request.user).filter(
+            assigned_to=request.user, done=True, kind='',
+            done_at__date__gte=aujourdhui - timedelta(days=aujourdhui.weekday())))
+        ser = ActivitySerializer(qs.order_by('-done_at', '-id'), many=True,
+                                 context={'request': request})
+        return Response({'faites': ser.data})
+
+    @extend_schema(request=None, responses=ActivitySerializer)
+    @action(detail=True, methods=['post'])
+    def rouvrir(self, request, pk=None):
+        """TT-50 — « Annuler » après « Fait » (mêmes droits que « done »)."""
+        from .services import rouvrir_activite
+        act = rouvrir_activite(self.get_object())
+        return Response(ActivitySerializer(act, context={'request': request}).data)
 
     @extend_schema(responses=_MA_FILE)
     @action(detail=False, methods=['get'], url_path='ma-file')
@@ -609,8 +632,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
 
         # ── 3) Mentions non lues (notifications chat_mention) ──────────────
-        for it in _ma_file_mentions(request.user, company):
-            items.append(it)
+        items.extend(_ma_file_mentions(request.user, company))
 
         # ── 4) File commerciale (relances / leads chauds / devis) ──────────
         if company is not None:
@@ -619,6 +641,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 items.extend(ma_file_commercial_items(company, request.user))
             except Exception:  # pragma: no cover - défensif
                 logger.warning("views.ActivityViewSet.ma_file : erreur ignorée (mode dégradé)", exc_info=True)
+        items = _sans_relances_en_double(items, acts)
 
         # ── 5) VX214 — kinds d'EXÉCUTION (jamais une 2ᵉ boîte) ──────────────
         # Un chantier assigné, une intervention du jour, une DA approuvée à
@@ -688,18 +711,23 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             _ACTIVITE_FAITE_CORPS, request.data).get('next')
         chained = None
         suggestion = None
-        first_close = not act.done
-        # ASEC6 — AVANT toute écriture : l'enchaînement et la suite demandée ne
-        # désignent qu'un type de la société de l'activité (400 sinon, rien
-        # n'est modifié, aucun libellé étranger renvoyé ; id inexistant = 400).
-        refus = _refus_types_hors_societe(act, suite, first_close)
-        if refus is not None:
-            return refus
+        # CONC — sous verrou : une seule première clôture, même à deux.
+        with transaction.atomic():
+            first_close = not verrouiller_activite(act).done
+            # ASEC6 — AVANT toute écriture : l'enchaînement et la suite
+            # demandée ne désignent qu'un type de la société de l'activité (400
+            # sinon, rien n'est modifié ; id inexistant = 400).
+            refus = _refus_types_hors_societe(act, suite, first_close)
+            if refus is not None:
+                return refus
+            if not first_close and suite and suite.get('activity_type'):
+                refuser_si_faite(act)  # jamais une seconde suite
+            if first_close:
+                act.done = True
+                act.done_at = timezone.now()
+                act.done_by = request.user
+                act.save(update_fields=['done', 'done_at', 'done_by'])
         if first_close:
-            act.done = True
-            act.done_at = timezone.now()
-            act.done_by = request.user
-            act.save(update_fields=['done', 'done_at', 'done_by'])
             _log_done_to_chatter(act, request.user)
             # ZSAL1 — enchaînement du type d'activité, UNIQUEMENT à la
             # PREMIÈRE clôture (re-clôturer une activité déjà faite ne
@@ -719,6 +747,8 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                     due_date=nxt.get('due_date') or None,
                     assigned_to=act.assigned_to or request.user,
                     created_by=request.user)
+                if not act.personnelle:
+                    _notify_reassignment(created, request.user)  # TT-66
             except Exception:
                 logger.warning("views.ActivityViewSet.marquer_fait : erreur ignorée (mode dégradé)", exc_info=True)
                 created = None
@@ -729,6 +759,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
             'chained': ActivitySerializer(
                 chained, context={'request': request}).data if chained else None,
             'suggestion': suggestion,
+            **({} if first_close else {'message': phrase_deja_faite(act)}),
         })
 
     @extend_schema(request=_SNOOZE_CORPS, responses=ActivitySerializer)
@@ -761,8 +792,16 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # ``snoozed_until`` : date ISO ou ``null`` — ``""``, ``0`` ou ``false``
         # annulaient le report en silence alors que le schéma les refuse.
         d = _corps_valide(_SNOOZE_CORPS, request.data).get('snoozed_until')
-        snooze_activity(act, d, trigger)
-        return Response(ActivitySerializer(act, context={'request': request}).data)
+        with transaction.atomic():
+            refuser_si_faite(verrouiller_activite(act))
+            avant = act.snoozed_until
+            snooze_activity(act, d, trigger)
+        corps = ActivitySerializer(act, context={'request': request}).data
+        # CONC — un report encore à venir remplacé par un autre est DIT.
+        if d and avant and avant != d and avant > timezone.localdate():
+            corps = {**corps,
+                     'message': f'Remplace le report au {avant:%d/%m/%Y}.'}
+        return Response(corps)
 
     @extend_schema(request=_SNOOZE_APPRO_CORPS, responses=_OK)
     @action(detail=False, methods=['post'], url_path='snooze-approbation',
@@ -815,10 +854,16 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # travail ne doit jamais tomber entre deux personnes en silence) :
         # notifie le NOUVEAU propriétaire avec un `link` profond, une fois la
         # sauvegarde confirmée. Best-effort — n'échoue jamais la requête.
-        instance = serializer.instance
-        old_assigned_id = instance.assigned_to_id if instance else None
-        avant = {c: getattr(instance, c) for c in CHAMPS_ACTIVITE}
-        act = serializer.save()
+        # CONC — relue sous verrou : ni réouverture ni écrasement en silence.
+        saisie = serializer.validated_data
+        with transaction.atomic():
+            instance = verrouiller_activite(serializer.instance)
+            refuser_si_faite(instance)
+            if 'echeance_attendue' in saisie:
+                refuser_si_deplacee(instance, saisie.pop('echeance_attendue'))
+            old_assigned_id = instance.assigned_to_id
+            avant = {c: getattr(instance, c) for c in CHAMPS_ACTIVITE}
+            act = serializer.save()
         journaliser_retouches(act, avant, self.request.user)
         new_assigned_id = act.assigned_to_id
         if new_assigned_id and new_assigned_id != old_assigned_id:
@@ -826,7 +871,8 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
 
 
 def _notify_reassignment(act, actor):
-    """VX85(c) — notifie le nouveau `assigned_to` d'une activité réaffectée.
+    """VX85(c)/TT-66 — notifie l'`assigned_to` d'une activité réaffectée ou
+    créée à l'écran pour un autre compte.
 
     Best-effort (jamais d'exception remontée) : company/link/notify passent
     tous par leurs conventions habituelles (jamais un import de modèle
@@ -839,10 +885,14 @@ def _notify_reassignment(act, actor):
         from apps.notifications.services import notify
         link = _deep_link(act.content_type, act.object_id)
         actor_label = getattr(actor, 'username', '') or 'Quelqu\'un'
+        fiche = (ActivitySerializer().get_target_label(act)
+                 if act.content_type is not None else None)
+        resume = sans_montant(
+            act.summary or '', user=user, objet=act, champ='summary')
         notify(
             user, ET.LEAD_ASSIGNED,
             f'{actor_label} vous a assigné une activité',
-            body=sans_montant(act.summary or '', user=user, objet=act, champ='summary'),
+            body=' — '.join(t for t in (fiche, resume) if t),
             link=link, company=act.company)
     except Exception:  # pragma: no cover - défensif, jamais de 500
         logger.warning("views._notify_reassignment : erreur ignorée (mode dégradé)", exc_info=True)
@@ -886,6 +936,16 @@ def _telephones_cibles(acts, company):
     except Exception:  # noqa: BLE001 — best-effort, repli unitaire (D-ENF22-BLE001)
         logger.warning("views._telephones_cibles : erreur ignorée (mode dégradé)", exc_info=True)
         return None
+
+
+def _sans_relances_en_double(items, acts):
+    """Règle TT-73 : un lead en ligne « relance » n'a pas en plus la ligne de
+    son activité AUTOMATIQUE (même échéance). Une activité manuelle reste."""
+    automatiques = {a.id for a in acts if a.auto_relance}
+    relances = {it['link'] for it in items if it['kind'] == 'relance'}
+    return [it for it in items
+            if not (it.get('activity_id') in automatiques
+                    and it['link'] in relances)]
 
 
 def _ma_file_activity_link(data):
@@ -1183,10 +1243,10 @@ class CommentViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
     list=extend_schema(parameters=[CibleQuerySerializer]),
     create=extend_schema(
         request={'multipart/form-data': _PIECE_JOINTE_CREATION},
-        responses={201: AttachmentSerializer}),
+        responses={201: PieceDeposeeSerializer}),
 )
 # ── Pièces jointes ──────────────────────────────────────────────────
-class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.ModelViewSet):
+class AttachmentViewSet(RestaurationPieceMixin, RenommerPieceMixin, ParsersParActionMixin, viewsets.ModelViewSet):
     # Type du paramètre de chemin `id` pour le schéma OpenAPI (ENF7) ; le
     # périmètre société reste appliqué par `get_queryset`.
     queryset = Attachment.objects.all()
@@ -1198,7 +1258,8 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
     def get_permissions(self):
         # DT-29 — ``destroy`` et ``restaurer`` : la pièce dit qui peut (``exiger_retrait``).
         # DT-40 — ``create`` : qui voit la fiche y ajoute (``resolve_target``).
-        if self.action in ('list', 'retrieve', 'create', 'download', 'destroy', 'restaurer'):
+        # DT-56 — ``renommer`` : qui l'a ajoutée, ou un administrateur.
+        if self.action in ('list', 'retrieve', 'create', 'download', 'destroy', 'restaurer', 'renommer'):
             return [IsAnyRole()]
         return [IsResponsableOrAdmin()]
 
@@ -1258,7 +1319,7 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
         att = Attachment.objects.create(
             company=company, content_type=ct, object_id=oid,
             uploaded_by=request.user, phase=phase, **meta)
-        return Response(AttachmentSerializer(att, context={'request': request}).data,
+        return Response(PieceDeposeeSerializer(att, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
 
     @extend_schema(request=_PHASE_CORPS, responses=AttachmentSerializer)
@@ -1304,7 +1365,7 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
             data, content_type=att.mime or 'application/octet-stream')
         nom = nom_lu(att, request.user)
         safe_name = (nom or 'fichier').replace('"', '')
-        resp['Content-Disposition'] = f'inline; filename="{safe_name}"'
+        resp['Content-Disposition'] = content_disposition_header(False, safe_name)
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 

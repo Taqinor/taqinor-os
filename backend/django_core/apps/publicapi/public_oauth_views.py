@@ -122,13 +122,13 @@ class PublicOAuthTokenView(PublicApiResponseMixin, APIView):
         client_id = (corps.get('client_id') or '').strip()
         client_secret = corps.get('client_secret') or ''
         oauth_client = OAuthClient.objects.select_related(
-            'api_key__created_by').filter(
+            'api_key__created_by', 'api_key__company').filter(
             client_id=client_id, actif=True).first() if client_id else None
         # Réponse IDENTIQUE dans tous les cas d'échec (cf. docstring) ; TR-07 —
-        # y compris quand le compte qui a créé l'accès est désactivé.
+        # y compris quand son auteur est désactivé ou la société suspendue.
         if (oauth_client is None
                 or not oauth_client.verifie_secret(client_secret)
-                or oauth_client.api_key.auteur_desactive):
+                or oauth_client.api_key.coupee):
             return _erreur('invalid_client', _ECHEC, request=request)
 
         scope_demande = (corps.get('scope') or '').split()

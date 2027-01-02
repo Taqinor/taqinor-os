@@ -376,8 +376,8 @@ test.describe('Tâches — enveloppe sur iPhone (390 × 844, tactile)', () => {
     expect(mesure.fond, 'le panneau a la surface haute du module, pas le blanc de l\'ERP').toBe(mesure.attendu)
     expect(mesure.voile, 'un voile derrière le panneau').toBe(true)
     expect(mesure.poignee, 'la poignée de 36 px').toBe('36px')
-    // toucher le voile ferme le panneau
-    await page.mouse.click(195, 120)
+    // toucher le voile ferme le panneau (la feuille laisse 32 px de voile en haut de l'écran)
+    await page.mouse.click(195, 12)
     await expect(panneau).toBeHidden()
     // hors de Tâches : l'en-tête de l'ERP n'a pas de voile
     await page.goto('/apps')

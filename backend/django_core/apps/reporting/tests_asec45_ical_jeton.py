@@ -86,6 +86,14 @@ class JetonIcalTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn('BEGIN:VCALENDAR', r.content.decode())
 
+    def test_societe_suspendue_ne_sert_plus_le_flux(self):
+        jeton = make_ics_token(self.user)
+        self.assertEqual(APIClient().get(FLUX + jeton).status_code, 200)
+        societe = self.user.company
+        societe.statut, societe.actif = 'suspendu', False
+        societe.save()
+        self.assertEqual(APIClient().get(FLUX + jeton).status_code, 404)
+
     def test_throttle_flux(self):
         jeton = make_ics_token(self.user)
         client = APIClient()

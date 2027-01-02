@@ -515,7 +515,7 @@ def _base_de_la_pose(resultat, devis, company):
     # L93F-22 — avec batterie aussi : l'économie de la conception est celle que le devis lira.
     from apps.ventes.horaire import batterie_servie, bilan_sans_batterie
     from apps.ventes.selectors_calepinage import bilan_de_la_pose
-    for lecteur, batterie in ((bilan_sans_batterie, False), (batterie_servie, True))[int(resultat.deux_options):]:
+    for lecteur, batterie in ((bilan_sans_batterie, False), (batterie_servie, True)):  # D-ACAL-416 : les deux
         try:
             bilan = bilan_de_la_pose(calepinage_id, company, batterie=batterie)
         except Exception:  # noqa: BLE001 — le calcul du devis reste (D-ENF22-BLE001)

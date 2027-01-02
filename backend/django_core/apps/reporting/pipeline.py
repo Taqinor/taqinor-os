@@ -7,6 +7,7 @@ Tout est calculé à la lecture ; rien n'est persisté.
 from datetime import date, datetime
 from decimal import Decimal
 
+from django.db.models import prefetch_related_objects
 from django.utils import timezone
 
 from rest_framework.decorators import api_view, permission_classes
@@ -110,10 +111,54 @@ def _lead_win_weight(lead):
         return Decimal(str(base_probability_for_stage(stage)))
 
 
+def marquer_devis_signes(leads):
+    """F6/D2 — pose sur chaque lead SIGNÉ les identifiants de ses devis signés
+    en vigueur (``ventes.selectors.devis_signes_en_vigueur``), lus en UNE fois
+    pour tout le lot : ``_lead_value`` ne relit plus rien lead par lead."""
+    from apps.ventes.selectors import devis_signes_en_vigueur
+
+    signes = [le for le in leads if le.stage == stage_mod.SIGNED]
+    if not signes:
+        return
+    ids = set(devis_signes_en_vigueur(
+        None, lead_ids=[le.pk for le in signes]).values_list('pk', flat=True))
+    for lead in signes:
+        lead._f6_devis_signes = ids
+
+
+def _devis_signes_du_lead(lead):
+    """F6/D2 — les devis signés en vigueur d'un lead SIGNÉ ; vide sinon."""
+    if lead.stage != stage_mod.SIGNED:
+        return []
+    if not hasattr(lead, '_f6_devis_signes'):
+        marquer_devis_signes([lead])
+    return [d for d in lead.devis.all() if d.pk in lead._f6_devis_signes]
+
+
+def _devis_qui_valent(lead):
+    """F6/D2 — les devis qui font la valeur d'un lead : pour un lead SIGNÉ,
+    ses devis signés en vigueur et RIEN d'autre (sans devis signé, aucune
+    valeur : ``signes_sans_devis`` les compte) ; sinon son devis en jeu, LE
+    devis retenu de la fiche et de l'export (L5F-293, ``crm.devis_retenu`` :
+    l'accepté, sinon le plus récent ni refusé ni remplacé)."""
+    if lead.stage == stage_mod.SIGNED:
+        return _devis_signes_du_lead(lead)
+    from apps.crm.devis_selectors import devis_retenu_de
+    retenu = devis_retenu_de(lead)
+    return [retenu] if retenu is not None else []
+
+
+def _ttc_du_devis(devis):
+    """R3 — le total TTC d'un devis chargé en lot, calculé UNE fois par
+    instance (la valeur de son lead et le bloc « par statut » le relisent)."""
+    if not hasattr(devis, '_r3_ttc'):
+        devis._r3_ttc = Decimal(str(devis.total_ttc or 0))
+    return devis._r3_ttc
+
+
 def _lead_value(lead):
-    """Valeur pipeline d'un lead = total TTC de son devis RETENU (L5F-293 :
-    l'accepté, sinon le plus récent ni refusé ni remplacé —
-    ``crm.devis_retenu``, la règle de la fiche et de l'export) ; 0 sans lui.
+    """Valeur pipeline d'un lead = total TTC des devis de
+    ``_devis_qui_valent`` (F6/D2).
 
     APRF14 (C-APRF-004) — calculée UNE fois par lead : quand ses devis sont
     préchargés (``leads_avec_devis_totaux``), la valeur est mémoïsée sur
@@ -126,8 +171,12 @@ def _lead_value(lead):
     memo = 'devis' in prefetch
     if memo and hasattr(lead, '_aprf14_valeur'):
         return lead._aprf14_valeur
-    from apps.crm.devis_selectors import devis_retenu_de
-    valeur = _montant_du_devis(devis_retenu_de(lead))
+    valeur = Decimal('0')
+    for devis in _devis_qui_valent(lead):
+        try:
+            valeur += _ttc_du_devis(devis) if memo else Decimal(str(devis.total_ttc or 0))
+        except Exception:
+            logger.warning("lead value : échec ignoré, comportement dégradé", exc_info=True)
     if memo:
         lead._aprf14_valeur = valeur
     return valeur
@@ -248,10 +297,10 @@ def _devis_signes(co):
 
 def _lead_forecast_value(lead):
     """XSAL7 — Valeur pipeline pondérable d'un lead pour le forecast :
-    ``_lead_value`` (son devis) s'il a un devis actif, SINON
-    ``montant_estime`` (saisie libre pré-devis) — jamais les deux (pas de
-    double comptage)."""
-    if _lead_has_devis_actif(lead):
+    ``_lead_value`` (son devis) s'il a un devis signé en vigueur ou actif,
+    SINON ``montant_estime`` (saisie libre pré-devis) — jamais les deux (pas
+    de double comptage). D2 — un lead SIGNÉ ne vaut que son devis signé."""
+    if lead.stage == stage_mod.SIGNED or _lead_has_devis_actif(lead):
         return _lead_value(lead)
     if lead.montant_estime is not None:
         try:
@@ -287,6 +336,7 @@ def pipeline(request):
     # APRF14 — devis préchargés AVEC leurs totaux (requêtes constantes).
     leads = list(leads_avec_devis_totaux(
         borner_portee(Lead.objects.filter(**co, is_archived=False), request.user, 'leads')))  # ALEC22
+    marquer_devis_signes(leads)
 
     # ── Valeur par étape + prévision pondérée ────────────────────────────
     par_etape = []
@@ -316,17 +366,20 @@ def pipeline(request):
     # un second devis (ni une seconde vente si elle était acceptée).
     statut_labels = dict(Devis.Statut.choices)
     buckets = {}
-    # APRF14 — ``devis_avec_totaux`` (lignes__produit) + la société lue par
-    # ``is_expired`` : plus aucune requête par devis.
-    from apps.ventes.selectors import devis_avec_totaux
-    devis_actifs = devis_avec_totaux(borner_portee(
-        Devis.objects.filter(**co, is_active=True), request.user, 'devis').select_related('company'))
+    # R3 — un devis déjà chargé avec son lead n'est ni relu ni recalculé : ses
+    # lignes et son total viennent de la lecture ci-dessus ; seuls les devis
+    # sans lead lu ici chargent les leurs (``lignes__produit``, en lot).
+    deja_lus = {d.pk: d for le in leads for d in le.devis.all()}
+    devis_actifs = [deja_lus.get(d.pk, d) for d in borner_portee(
+        Devis.objects.filter(**co, is_active=True), request.user, 'devis').select_related('company')]
+    prefetch_related_objects(
+        [d for d in devis_actifs if d.pk not in deja_lus], 'lignes__produit')
     for d in devis_actifs:
         statut = 'expire' if is_expired(d) else d.statut
         b = buckets.setdefault(statut, {'count': 0, 'valeur': Decimal('0')})
         b['count'] += 1
         try:
-            b['valeur'] += Decimal(str(d.total_ttc or 0))
+            b['valeur'] += _ttc_du_devis(d)
         except Exception:
             logger.warning("pipeline : échec ignoré, comportement dégradé", exc_info=True)
     devis_par_statut = [
@@ -353,6 +406,8 @@ def pipeline(request):
         'gagnes': {
             'count': len(gagnes),
             'valeur': str(sum((_lead_value(le) for le in gagnes), Decimal('0'))),
+            'sans_devis_signe': sum(
+                1 for le in gagnes if not _devis_signes_du_lead(le)),
         },
         'perdus_par_motif': [
             {'motif': k, 'count': v['count'], 'valeur': str(v['valeur'])}

@@ -191,7 +191,7 @@ export default function ListView({
   )
 
   const {
-    limiteRendu, rendus, restants, montees, chargerPlus, voirPlus, repereId,
+    limiteRendu, palier, rendus, restants, montees, chargerPlus, voirPlus, repereId,
   } = usePalierTableau({
     sort, tri, listGroup, filtres, crees, sorted, ordonnes, sections,
     ficheOuverte, listeComplete, wrapRef, theadRef,
@@ -219,9 +219,13 @@ export default function ListView({
 
   // La sélection « tout » porte sur les lignes RENDUES : on ne coche jamais ce
   // qui n'est pas à l'écran, ni au-delà du palier ni dans un groupe replié.
+  // L5F-167 — le palier, pas les seules lignes de l'écran posées d'abord : les autres arrivent.
+  const duPalier = (fiches) => avecLesCrees(fiches, palier, crees)
+  const enVue = limiteRendu === palier ? (montees?.flatMap((s) => s.rendus) ?? rendus) : duPalier(ordonnes)
   const visibleIds = (groupedRows
-    ? groupedRows.filter((g) => !collapsedGroups.has(g.key)).flatMap((g) => g.leads)
-    : montees?.flatMap((s) => s.rendus) ?? rendus
+    ? groupedRows.filter((g) => !collapsedGroups.has(g.key))
+      .flatMap((g) => (limiteRendu === palier ? g.leads : duPalier(sorted.filter((l) => l.stage === g.key))))
+    : enVue
   ).map((l) => l.id)
   const allChecked = allVisibleSelected(selected, visibleIds)
 

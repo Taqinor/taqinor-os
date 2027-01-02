@@ -204,19 +204,25 @@ for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['t�
     test.use({ viewport })
     for (const vue of ['kanban', 'liste']) {
       test(`${vue} : mention lisible, rien de recouvert, rien ne bouge à la fin`, async ({ page }) => {
-        // La base e2e tient sur une page : on en annonce une deuxième, retenue.
+        // Deux pages, la deuxième retenue, quelle que soit la base : ses leads viennent après ceux
+        // de la première, comme le serveur les range (`ordering`, retards d'abord « Par étape »).
         let finir
         const fin = new Promise((ok) => { finir = ok })
         await page.route(/\/crm\/leads\/\?/, async (route) => {
           const n = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
           if (n > 1) await fin
-          const reponse = await route.fetch()
-          if (!reponse.ok()) { // la page annoncée en trop
-            await route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } })
-            return
-          }
+          const adresse = new URL(route.request().url())
+          adresse.searchParams.set('page', '1')
+          const reponse = await route.fetch({ url: adresse.href })
           const corps = await reponse.json()
-          if (n === 1 && !corps.next) { corps.count += 1; corps.next = 'page=2' }
+          const suivants = corps.results.slice(0, 5).map((l, i) => ({
+            ...l, id: 900000 + i, nom: `Suivant ${i}`, date_creation: '2020-01-01T08:00:00Z',
+            relance_date: null, next_activity: null, prochaine_touche_at: null, touche_en_retard: false,
+          }))
+          Object.assign(corps, {
+            count: corps.results.length + suivants.length, next: n === 1 ? 'page=2' : null,
+            results: n === 1 ? corps.results : suivants,
+          })
           await route.fulfill({ response: reponse, json: corps })
         })
         // « Fiches masquées · Tout montrer » arrive avec ce nombre, à part.
@@ -888,6 +894,9 @@ for (const width of [358, 390]) {
 
     test('chaque étape est entière à l’écran', async ({ page }) => {
       await ouvrirLeads(page, 'kanban')
+      await expect(page.locator('article.kb-card').first()).toBeVisible()
+      // Une page qui arrive peut encore déplacer la première carte, et fermer son menu.
+      await expect(page.getByText('Lecture des leads en cours')).toHaveCount(0, { timeout: 45_000 })
       await page.getByRole('button', { name: /^Actions du lead/ }).first().tap()
       await page.getByRole('menuitem', { name: 'Déplacer vers…' }).tap()
       for (const nom of Object.values(STAGE_LABELS)) {
@@ -904,12 +913,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   test.describe(`Carte, ${viewport.width} px : rien de coupé`, () => {
     test.use({ viewport })
 
-    test('« Casablanca · Résidentiel · 6,5 kWc » entier', async ({ page }) => {
+    test('« Casablanca · Résidentiel · 6,5 kWc » sur une ligne, nom de 27 caractères entier', async ({ page }) => {
       await page.route(/\/crm\/leads\/\?/, async (route) => {
         const reponse = await route.fetch()
         const corps = await reponse.json()
         corps.results = (corps.results ?? []).map((l) => ({
-          ...l, ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5',
+          ...l, nom: 'Benjelloun Essai Abdelkarim', prenom: '', societe: '',
+          ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5',
         }))
         Object.assign(corps, { count: corps.results.length, next: null })
         await route.fulfill({ response: reponse, json: corps })
@@ -917,7 +927,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       await ouvrirLeads(page, 'kanban')
       const lieu = page.locator('.kb-card-lieu').first()
       await expect(lieu).toContainText('6,5')
-      expect(await lieu.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true)
+      expect(await lieu.evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientHeight <= 17)).toBe(true)
+      const nom = page.locator('.kb-card-name').first()
+      expect(await nom.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
     })
   })
 }
@@ -932,8 +944,13 @@ test.describe('Les cinq gestes au clavier', () => {
     const choix = page.getByRole('menuitem', { name: entree })
       .or(page.getByRole('menuitemcheckbox', { name: entree })).first()
     await expect(choix).toBeVisible()
+    // Le menu déplace son focus un instant APRÈS la touche : attendre chaque pas, sinon on dépasse l'entrée visée.
+    const actif = page.locator('[role^="menuitem"]:focus')
+    await expect(actif).toHaveCount(1)
     for (let i = 0; i < 12 && !(await choix.evaluate((e) => e === document.activeElement)); i += 1) {
+      const avant = await actif.textContent()
       await page.keyboard.press('ArrowDown')
+      await expect(actif).not.toHaveText(avant)
     }
     await expect(choix).toBeFocused()
     await page.keyboard.press('Enter')

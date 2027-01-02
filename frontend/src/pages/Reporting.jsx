@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
 import {
   RefreshCw, Wallet, Clock, Users, Package, BarChart3, AlertTriangle, Download,
 } from 'lucide-react'
@@ -11,11 +10,12 @@ import { fetchDashboard } from '../features/reporting/store/reportingSlice'
 import reportingApi from '../api/reportingApi'
 import api from '../api/axios'
 import { downloadXlsx } from '../api/importApi'
-import { formatMAD, formatNumber, formatPercent, toNumber } from '../lib/format'
+import { formatDate, formatMAD, formatNumber, formatPercent, toNumber } from '../lib/format'
 import {
   Button, Card, CardHeader, CardTitle, CardContent, CardDescription,
-  Stat, Badge, StatusPill, Segmented, Skeleton, EmptyState, Progress,
+  Badge, StatusPill, Segmented, Skeleton, EmptyState, Progress,
 } from '../ui'
+import { toast } from '../ui/confirm'
 // VX28 — un seul langage de graphique (kit ui/charts) + un seul PageHeader.
 // Le camembert « Répartition des factures » reste en recharts natif (le kit ne
 // fournit pas de primitive Pie) ; l'aire CA et les barres top-produits passent
@@ -23,17 +23,20 @@ import {
 import {
   AreaSansAxe, BarArrondie, ChartTooltip, ChartEmpty, CaCompareChart, CaCompareToggle,
 } from '../ui/charts'
+import { categoricalColor } from '../ui/charts/chart-theme'
+import KpiCard from './reporting/KpiCard'
+import VoirEnTableau from '../features/reporting/socle/VoirEnTableau'
 import { PageHeader } from '../ui/PageHeader'
 import { Table } from './reporting/Table'
 import KpiP2pCard from '../features/reporting/KpiP2pCard'
 import { useHasPermission, useIsAdminOrResponsable, useCanLireTableauDeBord } from '../hooks/useHasPermission'
 
-// ── Formatage monétaire (DH, sans décimales — comme l'écran historique) ──────
+// ── Formatage monétaire (MAD, sans décimales) ────────────────────────────────
 // K149 — toutes les figures passent par les utilitaires F19 (Intl fr-MA / MAD).
-const dh = (v) => formatMAD(v, { decimals: 0 }).replace(' MAD', ' DH')
+const mad = (v) => formatMAD(v, { decimals: 0 })
 
-// K149 — Montant COMPACT pour les tuiles KPI (« 1,2 M DH », « 320 k DH »).
-// Notation compacte fr-MA + suffixe DH ; tiret cadratin si valeur invalide.
+// K149 — Montant COMPACT pour les tuiles KPI (« 1,2 M MAD », « 320 k MAD »).
+// Notation compacte fr-MA + suffixe MAD ; tiret cadratin si valeur invalide.
 const dhCompact = (v) => {
   const n = toNumber(v)
   if (n === null) return '—'
@@ -41,7 +44,7 @@ const dhCompact = (v) => {
     notation: 'compact',
     maximumFractionDigits: 1,
   }).format(n)
-  return `${body} DH`
+  return `${body} MAD`
 }
 
 // ── Barre de conversion (J146 — composant Progress partagé) ──────────────────
@@ -55,13 +58,24 @@ function ConversionBar({ label, value, max, tone }) {
         <span>{label}</span>
         <span className="font-semibold tabular-nums text-foreground">{formatNumber(value)}</span>
       </div>
-      <Progress value={largeur} tone={tone} />
+      <Progress value={largeur} tone={tone} aria-label={label} aria-valuetext={formatNumber(value)} />
     </div>
   )
 }
 
+// « du 1er au 15 janvier » pour le mois en cours, sinon les deux dates.
+function periodeLisible(du, au) {
+  if (!du || !au) return undefined
+  if (du.slice(0, 7) !== au.slice(0, 7) || !du.endsWith('-01')) {
+    return `du ${formatDate(du)} au ${formatDate(au)}`
+  }
+  const jour = Number(au.slice(8))
+  const mois = new Date(`${du}T12:00:00`).toLocaleDateString('fr-MA', { month: 'long' })
+  return jour === 1 ? `le 1er ${mois}` : `du 1er au ${jour} ${mois}`
+}
+
 // ── Valeur du pipeline (T7) — section auto-chargée (lecture seule) ───────────
-function StageTable({ title, rows, keyField, labelField }) {
+function StageTable({ title, rows, keyField, labelField, entete, unite }) {
   // J146 — migré vers le primitif Table partagé (plus de <table data-table>).
   // L878 — le primitif enveloppe toujours sa table d'un conteneur scrollable.
   return (
@@ -73,9 +87,9 @@ function StageTable({ title, rows, keyField, labelField }) {
         aria-label={title}
         getRowKey={(s) => s[keyField]}
         columns={[
-          { key: labelField, cell: (s) => s[labelField] },
-          { key: 'count', align: 'right', cellClassName: 'text-muted-foreground', cell: (s) => formatNumber(s.count) },
-          { key: 'valeur', align: 'right', cellClassName: 'font-semibold', cell: (s) => dh(s.valeur) },
+          { key: labelField, header: entete, cell: (s) => s[labelField] },
+          { key: 'count', header: unite, align: 'right', cellClassName: 'text-muted-foreground', cell: (s) => formatNumber(s.count) },
+          { key: 'valeur', header: 'Valeur TTC', align: 'right', cellClassName: 'font-semibold', cell: (s) => mad(s.valeur) },
         ]}
         rows={rows}
       />
@@ -87,11 +101,12 @@ function PipelineSection() {
   const [p, setP] = useState(null)
   // 'loading' | 'ok' | 'error' — distingue le chargement d'un échec de fetch.
   const [phase, setPhase] = useState('loading')
+  const [tentative, setTentative] = useState(0)
   useEffect(() => {
     reportingApi.getPipeline()
       .then((r) => { setP(r.data); setPhase('ok') })
       .catch(() => { setP(null); setPhase('error') })
-  }, [])
+  }, [tentative])
   if (phase === 'error') {
     return (
       <Card className="mb-6">
@@ -100,6 +115,10 @@ function PipelineSection() {
           <p className="text-sm text-destructive">
             Valeur du pipeline indisponible
           </p>
+          <Button variant="outline" size="sm" className="mt-2"
+            onClick={() => { setPhase('loading'); setTentative((n) => n + 1) }}>
+            <RefreshCw /> Réessayer
+          </Button>
         </CardContent>
       </Card>
     )
@@ -111,16 +130,19 @@ function PipelineSection() {
       <CardHeader>
         <CardTitle>Valeur du pipeline</CardTitle>
         <CardDescription>
-          Prévision pondérée : <strong className="text-foreground tabular-nums">{dh(p.prevision_ponderee)}</strong>
+          Tout l'historique. Prévision pondérée (devis TTC, sinon montant estimé du lead) :{' '}
+          <strong className="text-foreground tabular-nums">{mad(p.prevision_ponderee)}</strong>
           {' · '}Gagnés : <strong className="text-foreground tabular-nums">{formatNumber(p.gagnes.count)}</strong>{' '}
-          ({dh(p.gagnes.valeur)})
+          ({mad(p.gagnes.valeur)} TTC)
+          {p.gagnes.sans_devis_signe > 0
+            && ` · dont ${formatNumber(p.gagnes.sans_devis_signe)} sans devis signé, comptés sans valeur`}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid gap-5 md:grid-cols-2">
-          <StageTable title="Par étape" rows={p.par_etape} keyField="stage" labelField="label" />
+          <StageTable title="Par étape" rows={p.par_etape} keyField="stage" labelField="label" entete="Étape" unite="Leads" />
           <div className="space-y-4">
-            <StageTable title="Devis par statut" rows={p.devis_par_statut} keyField="statut" labelField="label" />
+            <StageTable title="Devis par statut" rows={p.devis_par_statut} keyField="statut" labelField="label" entete="Statut" unite="Devis" />
             {p.perdus_par_motif.length > 0 && (
               <div>
                 <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -130,9 +152,9 @@ function PipelineSection() {
                   aria-label="Pertes par motif"
                   getRowKey={(m) => m.motif}
                   columns={[
-                    { key: 'motif', cell: (m) => m.motif },
-                    { key: 'count', align: 'right', cellClassName: 'text-muted-foreground', cell: (m) => formatNumber(m.count) },
-                    { key: 'valeur', align: 'right', cell: (m) => dh(m.valeur) },
+                    { key: 'motif', header: 'Motif', cell: (m) => m.motif },
+                    { key: 'count', header: 'Leads', align: 'right', cellClassName: 'text-muted-foreground', cell: (m) => formatNumber(m.count) },
+                    { key: 'valeur', header: 'Valeur TTC', align: 'right', cell: (m) => mad(m.valeur) },
                   ]}
                   rows={p.perdus_par_motif}
                 />
@@ -170,26 +192,6 @@ function LoadingState() {
   )
 }
 
-// KPI cliquable : ouvre la liste des enregistrements correspondants au lieu de
-// rester un compteur sans issue.
-function ClickableStat({ to, navigate, ...props }) {
-  return (
-    <Stat
-      {...props}
-      role="button"
-      tabIndex={0}
-      className="cursor-pointer transition-colors hover:border-primary/40"
-      onClick={() => navigate(to)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          navigate(to)
-        }
-      }}
-    />
-  )
-}
-
 export function Component() {
   const dispatch = useDispatch()
   // ADRG73 — l'export Excel exige `reporting_export` (serveur : DroitDeLaGrille,
@@ -200,7 +202,6 @@ export function Component() {
   // ADRG145 — `GET reporting/dashboard/` exige la lecture des ventes (ADRG120, 1 définition).
   const peutLireTableau = useCanLireTableauDeBord()
   const peutExporter = peutLireTableau && (aCodeExport || (sansRoleFin && palierResponsable))
-  const navigate = useNavigate()
   const { data, loading, error } = useSelector((s) => s.reporting)
 
   // Fenêtre d'affichage du CA mensuel (filtrage CLIENT sur les données déjà
@@ -210,6 +211,8 @@ export function Component() {
   const [caCompare, setCaCompare] = useState(false)
   // WIR100(b) — KPI fédérés (ARC40) : tuiles agrégées des modules actifs.
   const [kpiFederes, setKpiFederes] = useState(null)
+  const [kpiFederesEchec, setKpiFederesEchec] = useState(false)
+  const [kpiFederesTentative, setKpiFederesTentative] = useState(0)
 
   useEffect(() => {
     if (peutLireTableau) dispatch(fetchDashboard())
@@ -217,9 +220,10 @@ export function Component() {
 
   useEffect(() => {
     reportingApi.kpiFederes()
-      .then(r => setKpiFederes(r.data?.tuiles || []))
-      .catch(() => setKpiFederes(null))
-  }, [])
+      .then(r => { setKpiFederes(r.data?.tuiles || []); setKpiFederesEchec(false) })
+      // 403 = compte hors palier (`IsResponsableOrAdmin`) : le bloc reste absent.
+      .catch(e => { setKpiFederes(null); setKpiFederesEchec(e?.response?.status !== 403) })
+  }, [kpiFederesTentative])
 
   const caWindow = useMemo(() => {
     if (!data?.ca_mensuel) return []
@@ -242,17 +246,29 @@ export function Component() {
 
   // Export .xlsx (KPIs + créances clients), scopé société côté serveur.
   const exportDashboard = () => api
-    .get('/reporting/dashboard/', { params: { export: 'xlsx' }, responseType: 'blob' })
+    .get('/reporting/dashboard/',
+      { params: { export: 'xlsx' }, responseType: 'blob', suppressErrorToast: true })
     .then((r) => downloadXlsx(r.data, 'reporting-dashboard.xlsx'))
-    .catch(() => {})
+    .catch(() => { toast.error("L'export n'a pas pu être fait. Réessayez.") })
 
-  const cartesKpiFederes = kpiFederes && kpiFederes.length > 0 && (
+  const cartesKpiFederes = kpiFederesEchec ? (
+    <Card className="mb-4">
+      <CardHeader><CardTitle>KPI fédérés</CardTitle></CardHeader>
+      <CardContent>
+        <p className="text-sm text-destructive">Indicateurs fédérés indisponibles</p>
+        <Button variant="outline" size="sm" className="mt-2"
+          onClick={() => { setKpiFederesEchec(false); setKpiFederesTentative((n) => n + 1) }}>
+          <RefreshCw /> Réessayer
+        </Button>
+      </CardContent>
+    </Card>
+  ) : kpiFederes && kpiFederes.length > 0 && (
     <Card className="mb-4">
       <CardHeader><CardTitle>KPI fédérés</CardTitle></CardHeader>
       <CardContent>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {kpiFederes.map((t) => (
-            <Stat
+            <KpiCard
               key={t.id}
               label={t.label}
               value={t.unite ? `${formatNumber(t.valeur)} ${t.unite}` : formatNumber(t.valeur)}
@@ -334,12 +350,30 @@ export function Component() {
 
       {/* ── KPIs ── */}
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=payee" label="CA encaissé" value={dhCompact(kpis.ca_paye)} hint="Factures payées" icon={Wallet} />
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=en_retard" label="En attente de paiement" value={dhCompact(kpis.ca_attente)} hint="Émises + en retard" icon={Clock} />
-        <ClickableStat navigate={navigate} to="/crm" label="Clients actifs" value={formatNumber(kpis.nb_clients)} hint="Total base clients" icon={Users} />
+        <KpiCard
+          icon={<Wallet className="size-5" />} label="Encaissé" value={dhCompact(kpis.ca_paye)}
+          base="TTC" periode={periodeLisible(kpis.ca_paye_du, kpis.ca_paye_au)}
+          definition="Argent reçu des clients, à la date du paiement, toutes taxes comprises ; paiements rejetés exclus."
+          vers="/ventes/paiements" libelleVers="Voir les paiements"
+        />
+        <KpiCard
+          icon={<Clock className="size-5" />} label="En attente" value={dhCompact(kpis.ca_attente)}
+          base="TTC" periode="à ce jour"
+          definition="Total dû de la balance âgée : factures ouvertes à relancer, paiements et avoirs déduits ; factures contestées et retenues de garantie seules exclues."
+          vers="/reporting/balance-agee" libelleVers="Voir la balance âgée"
+        />
+        <KpiCard
+          icon={<Users className="size-5" />} label="Clients en base" value={formatNumber(kpis.nb_clients)}
+          periode="à ce jour" definition="Tous les clients enregistrés, avec ou sans activité."
+          vers="/crm" libelleVers="Ouvrir le CRM"
+        />
         {/* `null` = le compte n'a pas droit à la valeur du stock de la société : tuile absente. */}
         {kpis.valeur_stock != null && (
-          <ClickableStat navigate={navigate} to="/stock" label="Valeur du stock" value={dhCompact(kpis.valeur_stock)} hint="Prix vente × quantité" icon={Package} />
+          <KpiCard
+            icon={<Package className="size-5" />} label="Valeur du stock" value={dhCompact(kpis.valeur_stock)}
+            periode="à ce jour" definition="Quantité en stock × prix de vente, produits non archivés."
+            vers="/stock" libelleVers="Voir le stock"
+          />
         )}
       </div>
 
@@ -348,7 +382,12 @@ export function Component() {
         {/* CA mensuel */}
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3">
-            <CardTitle>CA mensuel</CardTitle>
+            <div>
+              <CardTitle>Encaissé par mois</CardTitle>
+              <CardDescription>
+                TTC, au mois du paiement : {caWindow.length} derniers mois.
+              </CardDescription>
+            </div>
             <div className="flex items-center gap-2">
               {/* VX41 — comparaison « période précédente », uniquement quand la
                   fenêtre 6 mois laisse assez d'historique déjà chargé pour
@@ -372,30 +411,48 @@ export function Component() {
             {caVide ? (
               <ChartEmpty
                 icon={BarChart3}
-                title="Aucune facture payée"
-                description="Aucune facture payée sur la période sélectionnée."
+                title="Aucun encaissement"
+                description={`Aucun paiement reçu ces ${caWindow.length} derniers mois.`}
               />
             ) : caCompare && caCompareAvailable ? (
-              <>
-                <CaCompareChart data={caWindowCompare} height={220} format={(v) => dh(v)} />
-              </>
+              <VoirEnTableau
+                titre="Encaissé par mois" rows={caWindowCompare}
+                columns={[
+                  { key: 'mois', header: 'Mois', cell: (m) => m.mois },
+                  { key: 'ca', header: 'Encaissé TTC', align: 'right', cell: (m) => mad(m.ca) },
+                  { key: 'caPrecedent', header: 'Encaissé TTC, période précédente', align: 'right', cell: (m) => mad(m.caPrecedent) },
+                ]}
+              >
+                <CaCompareChart data={caWindowCompare} height={220} format={(v) => mad(v)} />
+              </VoirEnTableau>
             ) : (
-              <AreaSansAxe
-                data={caWindow}
-                dataKey="ca"
-                xKey="mois"
-                tone="info"
-                name="CA HT"
-                height={220}
-                tooltipFormat={(v) => dh(v)}
-              />
+              <VoirEnTableau
+                titre="Encaissé par mois" rows={caWindow}
+                columns={[
+                  { key: 'mois', header: 'Mois', cell: (m) => m.mois },
+                  { key: 'ca', header: 'Encaissé TTC', align: 'right', cell: (m) => mad(m.ca) },
+                ]}
+              >
+                <AreaSansAxe
+                  data={caWindow}
+                  dataKey="ca"
+                  xKey="mois"
+                  tone="info"
+                  name="Encaissé TTC"
+                  height={220}
+                  tooltipFormat={(v) => mad(v)}
+                />
+              </VoirEnTableau>
             )}
           </CardContent>
         </Card>
 
         {/* Top produits */}
         <Card>
-          <CardHeader><CardTitle>Top 5 produits vendus (quantité)</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Top 5 produits vendus (quantité)</CardTitle>
+            <CardDescription>Factures payées, tout l'historique.</CardDescription>
+          </CardHeader>
           <CardContent>
             {top_produits.length === 0 ? (
               <ChartEmpty
@@ -404,17 +461,25 @@ export function Component() {
                 description="Aucune vente enregistrée."
               />
             ) : (
-              <BarArrondie
-                data={top_produits}
-                dataKey="qte"
-                categoryKey="nom"
-                layout="vertical"
-                tone="primary"
-                name="Qté vendue"
-                height={220}
-                categoryWidth={100}
-                tooltipFormat={(v) => `${formatNumber(v)} unités`}
-              />
+              <VoirEnTableau
+                titre="Top 5 produits vendus" rows={top_produits}
+                columns={[
+                  { key: 'nom', header: 'Produit', cell: (p) => p.nom },
+                  { key: 'qte', header: 'Qté vendue', align: 'right', cell: (p) => formatNumber(p.qte) },
+                ]}
+              >
+                <BarArrondie
+                  data={top_produits}
+                  dataKey="qte"
+                  categoryKey="nom"
+                  layout="vertical"
+                  tone="primary"
+                  name="Qté vendue"
+                  height={220}
+                  categoryWidth={100}
+                  tooltipFormat={(v) => `${formatNumber(v)} unités`}
+                />
+              </VoirEnTableau>
             )}
           </CardContent>
         </Card>
@@ -424,35 +489,53 @@ export function Component() {
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         {/* Statuts factures */}
         <Card>
-          <CardHeader><CardTitle>Répartition des factures</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Répartition des factures</CardTitle>
+            <CardDescription>Nombre de factures par statut, tout l'historique.</CardDescription>
+          </CardHeader>
           <CardContent>
             {statuts_factures.length === 0 ? (
               <ChartEmpty icon={BarChart3} title="Aucune facture" />
             ) : (
-              <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
-                  <Pie
-                    data={statuts_factures}
-                    cx="50%" cy="50%"
-                    innerRadius={55} outerRadius={80}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {statuts_factures.map((entry, i) => (
-                      <Cell key={i} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<ChartTooltip format={(v) => formatNumber(v)} />} />
-                  <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-                </PieChart>
-              </ResponsiveContainer>
+              <VoirEnTableau
+                titre="Répartition des factures" rows={statuts_factures}
+                columns={[
+                  { key: 'name', header: 'Statut', cell: (s) => s.name },
+                  { key: 'value', header: 'Factures', align: 'right', cell: (s) => formatNumber(s.value) },
+                ]}
+              >
+                {/* Dessin seul : la légende et le tableau portent les valeurs. */}
+                <div aria-hidden="true">
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart accessibilityLayer={false}>
+                    <Pie
+                      rootTabIndex={-1}
+                      data={statuts_factures}
+                      cx="50%" cy="50%"
+                      innerRadius={55} outerRadius={80}
+                      paddingAngle={3}
+                      dataKey="value"
+                    >
+                      {statuts_factures.map((entry, i) => (
+                        <Cell key={entry.name} fill={categoricalColor(i)} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<ChartTooltip format={(v) => formatNumber(v)} />} />
+                    <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+                </div>
+              </VoirEnTableau>
             )}
           </CardContent>
         </Card>
 
         {/* Conversion */}
         <Card>
-          <CardHeader><CardTitle>Tunnel de conversion</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Tunnel de conversion</CardTitle>
+            <CardDescription>Effectifs : tout l'historique. Taux : devis envoyés sur 365 jours.</CardDescription>
+          </CardHeader>
           <CardContent>
             <ConversionBar label="Devis créés" value={conversion.nb_devis} max={conversion.nb_devis} tone="info" />
             <ConversionBar label="Devis acceptés" value={conversion.nb_acceptes} max={conversion.nb_devis} tone="success" />
@@ -521,14 +604,19 @@ export function Component() {
       {/* ── Créances clients ── */}
       {creances.length > 0 && (
         <Card className="mb-4">
-          <CardHeader><CardTitle>Créances clients (factures impayées)</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Créances clients (factures impayées)</CardTitle>
+            <CardDescription>
+              Reste dû TTC à ce jour, mêmes factures que la balance âgée : les 10 plus gros débiteurs au maximum.
+            </CardDescription>
+          </CardHeader>
           <CardContent>
             <Table
               aria-label="Créances clients"
               columns={[
                 { key: 'client', header: 'Client', cellClassName: 'font-medium', cell: (c) => c.client },
                 { key: 'nb_factures', header: 'Nb factures', align: 'right', cellClassName: 'text-muted-foreground', cell: (c) => formatNumber(c.nb_factures) },
-                { key: 'montant_total', header: 'Montant total', align: 'right', cellClassName: 'font-semibold text-destructive', cell: (c) => dh(c.montant_total) },
+                { key: 'montant_total', header: 'Reste dû TTC', align: 'right', cellClassName: 'font-semibold text-destructive', cell: (c) => mad(c.montant_total) },
                 {
                   key: 'jours_retard_max',
                   header: 'Retard max',

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import * as client from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { annulerEtRecaler, versionDe } from '../lib/versions'
-import { jourCourt, jourNomme } from '../lib/textes'
+import { annulerEtRecaler, refusPerime, versionDe, versionVue, versionsVues } from '../lib/versions'
+import { jourCourt, jourNomme, echeanceTexte } from '../lib/textes'
 import { Ligne } from './Sections'
 import { Ailleurs } from './LignesErp'
 
@@ -37,6 +38,12 @@ function raisonARevoir(item, aujourdhui) {
   return ''
 }
 
+/** F18 — le motif dit déjà l'échéance : la puce de la ligne se tait. */
+function ditLEcheance(item, aujourdhui) {
+  const ech = item.echeance ? echeanceTexte(item.echeance, aujourdhui) : null
+  return Boolean(ech) && raisonARevoir(item, aujourdhui).includes(ech.texte)
+}
+
 /** « tâche » : seules les tâches se tranchent ; une activité ERP en retard se coche ou s'ouvre. */
 const estTache = (item) => item.type === 'tache'
 
@@ -46,7 +53,7 @@ export function useARevoir({ donnees, setDonnees, garde, charger }) {
   const trancher = useCallback(async (item, choix, jour = null) => {
     try { garde() } catch { return }
     try {
-      const { data } = await client.trancherTache(item.id, jour ? { choix, jour } : { choix })
+      const { data } = await client.trancherTache(item.id, { choix, ...(jour ? { jour } : {}), ...versionVue(item) })
       setDonnees((d) => {
         const suite = { ...d, a_decider: (d.a_decider ?? []).filter((it) => cleDe(it) !== cleDe(item)) }
         if (choix === 'aujourdhui') suite.journee = [...(d.journee ?? []), { ...item, jour_prevu: d.jour, motif: null }]
@@ -70,22 +77,30 @@ export function useARevoir({ donnees, setDonnees, garde, charger }) {
         },
       })
     } catch (err) {
-      annoncer(frenchError(err))
+      const perime = refusPerime(err)
+      annoncer(perime ?? frenchError(err))
+      if (perime) await charger() // CONC — la journée se relit
     }
-  }, [donnees, setDonnees, garde])
+  }, [donnees, setDonnees, garde, charger])
 
   const toutEnReserve = useCallback(async () => {
     try { garde() } catch { return }
-    const ids = (donnees.a_decider ?? []).filter(estTache).map((it) => it.id)
+    const lignes = (donnees.a_decider ?? []).filter(estTache)
+    const ids = lignes.map((it) => it.id)
     if (ids.length === 0) return
     try {
-      const { data } = await client.traiterLot({ ids, action: 'planifier', valeurs: { quelque_jour: true } })
+      const { data } = await client.traiterLot({ ids, action: 'planifier', valeurs: { quelque_jour: true }, ...versionsVues(lignes) })
       const rangees = new Set(data.appliquees ?? [])
       setDonnees((d) => ({ ...d, a_decider: (d.a_decider ?? []).filter((it) => !(estTache(it) && rangees.has(it.id))) }))
       proposerAnnuler({
         message: `${rangees.size} pour plus tard`,
         onAnnuler: async () => { await client.annulerGeste(data.geste_id); await charger() },
       })
+      const refusees = data.refusees?.length ?? 0
+      if (refusees > 0) {
+        annoncer(`${refusees} ${refusees > 1 ? 'tâches ont changé' : 'tâche a changé'} : rien n'y a été modifié.`)
+        await charger()
+      }
     } catch (err) {
       annoncer(frenchError(err))
     }
@@ -118,8 +133,8 @@ function ActionsARevoir({ item, geste, revoir, minimum }) {
  * Un en-tête replié (« À revoir 2 ») : un bouton qui déplie ses lignes. `deplier` (un compteur) le déplie de
  * l'extérieur et le fait défiler à l'écran — R2-014b : « Oui » de la carte « tâches reportées » mène ici.
  */
-function Replie({ titre, compte = null, indice = '', onOuvrir = null, deplier = 0, children }) {
-  const [ouvert, setOuvert] = useState(false)
+function Replie({ titre, compte = null, indice = '', onOuvrir = null, deplier = 0, ouvertDAbord = false, children }) {
+  const [ouvert, setOuvert] = useState(ouvertDAbord)
   const [deplie, setDeplie] = useState(deplier)
   const entete = useRef(null)
   if (deplier !== deplie) { // demande reçue pendant le rendu : l'état suit, jamais dans un effet
@@ -150,12 +165,17 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
   const aDecider = donnees.a_decider ?? []
   const enAttente = donnees.en_attente ?? []
   const faites = donnees.faites ?? []
-  const bloquees = donnees.a_trier?.bloquees ?? 0 // R2-027 : « En attente 1 · Bloquées 2 », jamais « en attente » deux fois
+  const aEcheance = enAttente.filter((item) => item.echeance && item.echeance <= donnees.jour).length // repliée, elle se dirait nulle part
+  const aRelancer = enAttente.filter((item) => item.statut === 'en_attente' && item.jour_prevu && item.jour_prevu <= donnees.jour).length
+  const bloquees = donnees.a_trier?.bloquees ?? 0
+  // les activités closes dans l'ERP comptent dans « n faites » : la section les compte aussi, et dit où elles sont
+  const faitesERP = Math.max(0, (donnees.progression?.detail?.activites_closes ?? 0) - faites.filter((item) => !estTache(item)).length) // R2-027 : « En attente 1 · Bloquées 2 », jamais « en attente » deux fois
   const lignes = (items, avecActions = false) => (
     <div className="liste" role="list">
       {items.map((item) => (
         <div key={cleDe(item)}>
-          <Ligne item={item} contexte={contexte} geste={geste} />
+          <Ligne item={item} contexte={contexte} geste={geste}
+            extra={avecActions && ditLEcheance(item, donnees.jour) ? { sansEcheance: true } : {}} />
           {avecActions && raisonARevoir(item, donnees.jour) ? (
             <p className="revoir-raison">{raisonARevoir(item, donnees.jour)}</p>
           ) : null}
@@ -170,10 +190,15 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
     <div className="replies">
       {aDecider.length > 0 ? (
         <Replie titre="À revoir" compte={aDecider.length} deplier={deplierARevoir}>
+          {contexte.selection?.actif && !aDecider.every(estTache)
+            ? <p className="apercu-note">Les activités ERP n'entrent pas dans la sélection.</p> : null}
           {aDecider.some(estTache) ? (
             <div className="propose-actions">
               <button type="button" className="bouton second" data-necessite-reseau="" aria-disabled={!enLigne || undefined} onClick={revoir.toutEnReserve}>
                 Tout pour plus tard
+              </button>
+              <button type="button" className="bouton lien" onClick={() => contexte.selection.toutChoisir(aDecider)}>
+                Tout choisir
               </button>
               <button type="button" className="bouton lien" data-necessite-reseau="" aria-disabled={!enLigne || undefined}
                 onClick={() => geste.copilote('Aide-moi à prioriser')}>
@@ -188,12 +213,22 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
         <Replie
           titre="En attente"
           compte={enAttente.length}
-          indice={bloquees > 0 ? `· Bloquées ${bloquees}` : ''}
+          ouvertDAbord={aRelancer > 0} // le jour de la relance est venu : elle se voit sans rien toucher
+          indice={[aRelancer > 0 ? `· ${aRelancer} à relancer` : '', aEcheance > 0 ? `· ${aEcheance} à échéance` : '', bloquees > 0 ? `· Bloquées ${bloquees}` : ''].filter(Boolean).join(' ')}
         >
           {lignes(enAttente)}
         </Replie>
       ) : null}
-      {faites.length > 0 ? <Replie titre="Faites" compte={faites.length}>{lignes(faites)}</Replie> : null}
+      {faites.length + faitesERP > 0 ? (
+        <Replie titre="Faites" compte={faites.length + faitesERP}>
+          {lignes(faites)}
+          {faitesERP > 0 ? (
+            <p className="apercu-note">
+              {faitesERP > 1 ? `${faitesERP} activités faites` : '1 activité faite'} dans <Link to="/activites">Mes activités</Link>
+            </p>
+          ) : null}
+        </Replie>
+      ) : null}
       <Replie titre="Ailleurs dans l'ERP"><Ailleurs /></Replie>
     </div>
   )

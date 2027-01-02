@@ -71,6 +71,20 @@ def entier_borne_param(request, nom, mini=1, maxi=ID_MAXI):
     return int(brut)
 
 
+#: ``?owner=__sans__`` : les leads sans responsable (essai 5, la valeur que
+#: l'écran envoie, ``SANS_RESPONSABLE`` de ``features/crm/stages.js``).
+SANS_RESPONSABLE = '__sans__'
+
+
+def filtre_responsable_param(request):
+    """Le filtre de ``?owner=`` : ``{}`` (absent), ``{'owner__isnull': True}``
+    (``__sans__``) ou ``{'owner_id': n}`` ; tout autre texte, 400."""
+    if (request.query_params.get('owner') or '').strip() == SANS_RESPONSABLE:
+        return {'owner__isnull': True}
+    owner = entier_borne_param(request, 'owner')
+    return {} if owner is None else {'owner_id': owner}
+
+
 def date_param(request, nom):
     """Date ISO (AAAA-MM-JJ) du paramètre ``nom`` ; ``None`` si absent.
 

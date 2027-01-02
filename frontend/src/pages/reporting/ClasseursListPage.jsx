@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PageHeader } from '../../ui/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { Sheet, Plus } from 'lucide-react'
 import { colonneSupprimer } from './colonneSupprimer'
@@ -71,25 +72,22 @@ export default function ClasseursListPage() {
       .catch(() => toast.error('Suppression impossible.'))
   }
 
+  // Le serveur dit ce que ce lecteur peut faire de chaque classeur.
+  const actions = colonneSupprimer(remove)
   const columns = [
     { id: 'titre', header: 'Titre', accessor: (r) => r.titre },
     {
-      id: 'partage', header: 'Partagé', width: 100,
-      accessor: (r) => (r.partage ? 'Oui' : 'Non'),
+      id: 'partage', header: 'Partagé', width: 160,
+      accessor: (r) => (r.modifiable === false ? 'Partagé en lecture' : r.partage ? 'Oui' : 'Non'),
     },
-    colonneSupprimer(remove),
+    { ...actions, cell: (v, r) => (r.supprimable === false ? null : actions.cell(v, r)) },
   ]
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">Classeurs</h1>
-        <div className="page-subtitle">Mini-tableurs BI avec données live et formules.</div>
-      </div>
-
-      <div className="mb-4 flex justify-end">
-        <Button onClick={() => setDialogOpen(true)}><Plus /> Nouveau classeur</Button>
-      </div>
+      <PageHeader headingAs="h1" title="Classeurs"
+        subtitle="Petits tableurs avec formules, reliés aux données du jour."
+        actions={<Button onClick={() => setDialogOpen(true)}><Plus /> Nouveau classeur</Button>} />
 
       {pasAJour && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">

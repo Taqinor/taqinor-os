@@ -32,7 +32,7 @@
  [
   "DEVIS_REPLY",
   "devis_reply",
-  "Réponse email du client sur un devis"
+  "Réponse du client par e-mail"
  ],
  [
   "DEVIS_NUDGE_DUE",
@@ -42,7 +42,7 @@
  [
   "HOT_LEAD_UNREAD",
   "hot_lead_unread",
-  "Lead chaud non contacté (escalade)"
+  "Lead chaud pas encore contacté"
  ],
  [
   "CLIENT_CONTACT_REQUEST",
@@ -62,12 +62,12 @@
  [
   "LEAD_CALLBACK_SLA_BREACH",
   "lead_callback_sla_breach",
-  "Rappel demandé non actionné (SLA)"
+  "Rappel demandé, pas encore fait"
  ],
  [
   "LEAD_RATTRAPE",
   "lead_rattrape",
-  "Lead Meta rattrapé par le pull (webhook muet)"
+  "Lead Meta arrivé en retard"
  ],
  [
   "RELANCE_DUE",
@@ -77,7 +77,7 @@
  [
   "PREMIER_CONTACT_DEPASSE",
   "premier_contact_depasse",
-  "Nouveau lead non touché (objectif dépassé)"
+  "Nouveau lead sans premier contact"
  ],
  [
   "CRM_BILAN_HEBDO",
@@ -147,7 +147,7 @@
  [
   "CHAT_MENTION",
   "chat_mention",
-  "Vous avez été mentionné"
+  "Votre nom est cité"
  ],
  [
   "DIGEST",
@@ -162,7 +162,7 @@
  [
   "ANNONCE_READ_REMINDER",
   "annonce_read_reminder",
-  "Relance lecture obligatoire"
+  "Annonce à lire : rappel"
  ],
  [
   "APPROVAL_REQUESTED",
@@ -182,7 +182,7 @@
  [
   "APPROVAL_ESCALATED",
   "approval_escalated",
-  "Approbation escaladée"
+  "Approbation sans réponse depuis longtemps"
  ],
  [
   "SUPPLIER_DOC_EXPIRING",
@@ -202,12 +202,12 @@
  [
   "BCF_RELANCE_PROPOSEE",
   "bcf_relance_proposee",
-  "Brouillon de relance BCF proposé"
+  "Relance fournisseur à envoyer"
  ],
  [
   "PROJET_RETARD",
   "projet_retard",
-  "Retard planning projet"
+  "Projet en retard"
  ],
  [
   "FLOTTE_BUDGET_DEPASSEMENT",
@@ -217,12 +217,12 @@
  [
   "FLOTTE_ZONE_ALERTE",
   "flotte_zone_alerte",
-  "Alerte géofencing véhicule"
+  "Véhicule hors de sa zone"
  ],
  [
   "FLOTTE_DTC_CRITIQUE",
   "flotte_dtc_critique",
-  "Code défaut moteur critique (DTC)"
+  "Panne moteur signalée par un véhicule"
  ],
  [
   "GED_SIGNATURE_EXPIRATION_PROCHE",
@@ -237,17 +237,17 @@
  [
   "INCIDENT_CRITICAL",
   "incident_critical",
-  "Incident QHSE critique"
+  "Incident critique"
  ],
  [
   "POST_SOCIAL_RAPPEL",
   "post_social_rappel",
-  "Post social à publier (rappel)"
+  "Publication à faire sur les réseaux"
  ],
  [
   "NPS_PROMOTEUR",
   "nps_promoteur",
-  "Client promoteur — proposer le parrainage"
+  "Client très satisfait : proposer le parrainage"
  ],
  [
   "FACTURE_PAYEE",
@@ -282,17 +282,17 @@
  [
   "MONITORING_RAPPORT",
   "monitoring_rapport",
-  "Rapport O&M envoyé au client"
+  "Rapport d'entretien envoyé au client"
  ],
  [
   "PAIE_RIB_DIVERGENCE",
   "paie_rib_divergence",
-  "Divergence RIB paie ↔ RH"
+  "RIB différent entre la paie et la fiche"
  ],
  [
   "PAIE_RUN_PRET",
   "paie_run_pret",
-  "Run de paie prêt (validé)"
+  "Paie du mois prête"
  ],
  [
   "PAIE_ECHEANCE_RAPPEL",
@@ -312,7 +312,7 @@
  [
   "DA_SOUMISE_STALE",
   "da_soumise_stale",
-  "Demande d'achat en attente (SLA)"
+  "Demande d'achat en attente de décision"
  ],
  [
   "INTERVENTION_ASSIGNEE",
@@ -332,7 +332,7 @@
  [
   "TRANCHE_A_FACTURER",
   "tranche_a_facturer",
-  "Tranche d'échéancier à facturer"
+  "Tranche à facturer"
  ],
  [
   "CHANTIER_MATERIEL_CONFIRME",
@@ -342,7 +342,7 @@
  [
   "SNOOZE_REVEIL",
   "snooze_reveil",
-  "⏰ De retour"
+  "Ligne reportée, de retour"
  ],
  [
   "SECURITY_ALERT",
@@ -367,12 +367,12 @@
  [
   "FEEDBACK_DIGEST",
   "feedback_digest",
-  "Récapitulatif feedback produit"
+  "Récapitulatif des avis sur l'ERP"
  ],
  [
   "FEEDBACK_STARRED",
   "feedback_starred",
-  "Feedback marqué important"
+  "Avis sur l'ERP marqué important"
  ],
  [
   "EDUCATION_REINSCRIPTION_RELANCE",
@@ -382,7 +382,7 @@
  [
   "IDEA_RECEIVED",
   "idea_received",
-  "Idée reçue (bienvenue)"
+  "Idée reçue"
  ],
  [
   "IDEA_RETAINED",
@@ -397,7 +397,7 @@
  [
   "IMPERSONATION_REQUESTED",
   "impersonation_requested",
-  "Demande de session support"
+  "Demande d'accès de l'assistance"
  ],
  [
   "PRODUCT_ANNOUNCEMENT",
@@ -432,12 +432,12 @@
  [
   "SCM_PREVISIONS_GENEREES",
   "scm_previsions_generees",
-  "Prévisions de demande générées (mensuel)"
+  "Prévisions de demande du mois prêtes"
  ],
  [
   "SCM_CYCLE_SOP_OUVERT",
   "scm_cycle_sop_ouvert",
-  "Cycle S&OP ouvert automatiquement"
+  "Nouveau cycle de prévision ouvert"
  ],
  [
   "CAISSE_ECART_ANORMAL",
@@ -447,7 +447,7 @@
  [
   "SCM_ECART_PREVISION_IMPORTANT",
   "scm_ecart_prevision_important",
-  "Écart de prévision important (MAPE)"
+  "Écart de prévision important"
  ],
  [
   "VISITEUR_APPAREIL_PARTAGE",
@@ -457,12 +457,12 @@
  [
   "VISITEUR_CONCURRENT_SUSPECTE",
   "visiteur_concurrent_suspecte",
-  "Appareil suivant plusieurs prospects (concurrent suspecté)"
+  "Concurrent possible"
  ],
  [
   "VISITE_TERRAIN_VALIDEE",
   "visite_terrain_validee",
-  "Visite technique validée (feu vert)"
+  "Visite technique validée"
  ],
  [
   "VISITE_TERRAIN_A_REFAIRE",
@@ -477,12 +477,12 @@
  [
   "API_WEBHOOK_DESACTIVE",
   "api_webhook_desactive",
-  "Webhook désactivé automatiquement"
+  "Connexion externe arrêtée"
  ],
  [
   "API_TAUX_ERREUR_ELEVE",
   "api_taux_erreur_eleve",
-  "Taux d'erreur élevé sur une intégration"
+  "Connexion externe en erreur"
  ],
  [
   "EXPORT_REVERSIBILITE_PRET",
@@ -532,7 +532,7 @@
  [
   "PORTAIL_JALON_CHANTIER_ATTEINT",
   "portail_jalon_chantier_atteint",
-  "Jalon de chantier atteint"
+  "Étape de chantier franchie"
  ],
  [
   "PORTAIL_TICKET_MAJ",
@@ -542,6 +542,6 @@
  [
   "DOSSIER_ECHEANCE_DEPASSEE",
   "dossier_echeance_depassee",
-  "Dossier en retard (échéance dépassée)"
+  "Dossier en retard"
  ]
 ]

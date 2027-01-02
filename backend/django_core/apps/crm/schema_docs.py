@@ -117,6 +117,17 @@ def param_entier_borne(nom, mini, maxi, description):
         OpenApiParameter.QUERY, required=False, description=description)
 
 
+#: ``owner`` de la liste des leads et de ses compteurs
+#: (``params_requete.filtre_responsable_param``).
+P_OWNER_OU_SANS = OpenApiParameter(
+    'owner',
+    {'anyOf': [{'type': 'integer', 'minimum': 1, 'maximum': 2**63 - 1},
+               {'type': 'string', 'enum': ['', '__sans__']}]},
+    OpenApiParameter.QUERY, required=False,
+    description='Identifiant du responsable, ou « __sans__ » (leads sans '
+                'responsable).')
+
+
 def param_texte_motif(nom, motif, maxi, description):
     """Paramètre texte à forme imposée (vide = absent) : hors du ``motif`` ou
     plus long que ``maxi``, le serveur répond 400 nommant le paramètre."""

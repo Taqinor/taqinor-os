@@ -37,15 +37,12 @@ const crmApi = {
   // VX55 — même `config` optionnel (signal d'annulation) que getClients.
   getLeads: (params, config) => api.get('/crm/leads/', { params, ...config }),
   // L5F-299 — les nombres de la liste, comptés par le serveur.
-  leadCompteurs: (params) => api.get('/crm/leads/compteurs/', { params }),
+  leadCompteurs: (params, config) => api.get('/crm/leads/compteurs/', { params, ...config }),
   getLead: (id, config) => api.get(`/crm/leads/${id}/`, config),
   createLead: (data) => api.post('/crm/leads/', data),
   updateLead: (id, data, config) => (config
     ? api.patch(`/crm/leads/${id}/`, data, config)
     : api.patch(`/crm/leads/${id}/`, data)),
-  // Garde serveur du « Devis auto » : 200 {ok:true} si le lead est prêt, 400 {detail:'Manque : …'} sinon. Plus aucun
-  // écran ne l'appelle (la fiche lit `lead.devis_auto`) : à retirer AVEC la route du serveur (L5F-157, D-ACRM-6).
-  checkDevisAuto: (id) => api.post(`/crm/leads/${id}/devis-auto/`),
   // Archivage réversible (Commerciale) + suppression RÉVERSIBLE (admin, VX96 :
   // soft-delete + corbeille 30 min). `deleteLead` renvoie { corbeille_id } ;
   // `restaurerCorbeille` annule la suppression via le TrashViewSet partagé.

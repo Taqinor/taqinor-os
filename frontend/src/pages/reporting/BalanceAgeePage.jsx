@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
+import { PageHeader } from '../../ui/PageHeader'
+import { useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, Send, CheckCircle2, Download } from 'lucide-react'
+import { FileText, Send, CheckCircle2 } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import reportingApi from '../../api/reportingApi'
-import { downloadXlsx } from '../../api/importApi'
+import { downloadXlsx, filenameFromResponse } from '../../api/importApi'
+import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { openPdfBlob } from '../../utils/pdfBlob'
-import { formatMAD } from '../../lib/format'
+import { formatMAD, formatDate } from '../../lib/format'
 import { Button, Card, CardContent, Segmented, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { Table } from './Table'
 import { StateBlock } from '../../components/StateBlock'
 import SqueletteLignesCarte from '../../ui/SqueletteLignesCarte'
+import BoutonExport from '../../features/reporting/socle/BoutonExport'
 
 const dh = (v) => formatMAD(v, { decimals: 2 })
 
@@ -34,6 +38,8 @@ export default function BalanceAgeePage() {
   // échec de chargement affiche un état d'erreur + bouton Réessayer au lieu
   // d'un tableau vide trompeur.
   const [loadError, setLoadError] = useState(false)
+  // S2 — date d'arrêté : le jour où les montants ont été lus.
+  const [situation, setSituation] = useState(null)
   // APX35 — la tranche n'avait AUCUN paramètre d'URL : la page était un
   // cul-de-sac non adressable. `?bucket=` la rend deep-linkable (le cockpit
   // financier y pointe ses 4 buckets) ; le filtrage reste purement un filtre
@@ -52,11 +58,15 @@ export default function BalanceAgeePage() {
       return next
     }, { replace: true })
   }
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState('')
+  // Serveur : `reporting_export` (repli hérité : compte sans rôle fin au
+  // palier responsable/admin), même règle que l'export de /reporting.
+  const aCodeExport = useHasPermission('reporting_export')
+  const palierResponsable = useIsAdminOrResponsable()
+  const sansRoleFin = !useSelector((s) => s.auth.role_nom)
+  const peutExporter = aCodeExport || (sansRoleFin && palierResponsable)
 
   const load = () => ventesApi.getBalanceAgee()
-    .then(r => { setRows(r.data); setLoadError(false) })
+    .then(r => { setRows(r.data); setSituation(new Date()); setLoadError(false) })
     .catch(() => setLoadError(true))
     .finally(() => setLoading(false))
 
@@ -69,50 +79,41 @@ export default function BalanceAgeePage() {
     } catch { toast.error('Relevé indisponible.') }
   }
 
-  // Export .xlsx (une ligne par client, buckets + total) — borné société.
-  const exporter = async () => {
-    setExportError('')
-    setExporting(true)
-    try {
-      const res = await reportingApi.balanceAgeeXlsx()
-      downloadXlsx(res.data, 'balance-agee.xlsx')
-    } catch {
-      setExportError('Export indisponible. Réessayez.')
-    } finally {
-      setExporting(false)
-    }
+  // Export .xlsx borné société ; en « données » : une ligne par facture.
+  const exporter = async (sortie) => {
+    const res = await reportingApi.balanceAgeeXlsx(segment, sortie)
+    downloadXlsx(res.data, filenameFromResponse(res, 'balance-agee.xlsx'))
   }
 
+  // F24 — le plus gros « Total dû » d'abord : la tranche 0–30 j servie mêle
+  // des factures non échues, le montant en retard n'est donc pas connu.
   const filtered = useMemo(() => {
     const seg = SEGMENTS.find(s => s.value === segment)
-    if (!seg?.key) return rows
-    return rows.filter(r => Number(r[seg.key] || 0) > 0)
+    return rows
+      .filter(r => !seg?.key || Number(r[seg.key] || 0) > 0)
+      .sort((a, b) => Number(b.total || 0) - Number(a.total || 0))
   }, [rows, segment])
 
   const sum = (k) => filtered.reduce((s, r) => s + Number(r[k] || 0), 0)
 
   return (
     <div className="ui-root page">
-      {/* APX32 — la marge était un style INLINE en rem codé à la main : classe
-          utilitaire (échelle d'espacement du thème) comme partout ailleurs. */}
-      <div className="page-header mb-5">
-        <h2>Balance âgée</h2>
+      <PageHeader title="Balance âgée" actions={(
         <div className="flex flex-wrap items-center gap-2">
           {!loading && rows.length > 0 && (
             <Segmented size="sm" value={segment} onChange={setSegment} options={SEGMENTS} />
           )}
           {!loading && rows.length > 0 && (
-            <Button variant="outline" size="sm" onClick={exporter} disabled={exporting}>
-              <Download /> {exporting ? 'Export…' : 'Exporter'}
-            </Button>
+            <BoutonExport label="Exporter" onExporter={exporter} disabled={!peutExporter}
+              raison="Droit d'export du reporting requis" />
           )}
         </div>
-      </div>
+      )} />
 
-      {exportError && (
-        <div className="mb-3 rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {exportError}
-        </div>
+      {!loading && !loadError && situation && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Situation au {formatDate(situation)} · montants TTC
+        </p>
       )}
 
       {loading ? (
@@ -140,7 +141,7 @@ export default function BalanceAgeePage() {
                 { key: 'b0_30', header: '0–30 j', align: 'right', cell: (r) => dh(r.b0_30) },
                 { key: 'b31_60', header: '31–60 j', align: 'right', cell: (r) => dh(r.b31_60) },
                 { key: 'b61_90', header: '61–90 j', align: 'right', cell: (r) => dh(r.b61_90) },
-                { key: 'b90_plus', header: '90+ j', align: 'right', cellClassName: 'text-destructive', cell: (r) => dh(r.b90_plus) },
+                { key: 'b90_plus', header: '90+ j', align: 'right', cell: (r) => <span className={Number(r.b90_plus) > 0 ? 'text-destructive' : undefined}>{dh(r.b90_plus)}</span> },
                 { key: 'total', header: 'Total dû', align: 'right', cell: (r) => <strong>{dh(r.total)}</strong> },
                 {
                   key: 'releve',
