@@ -181,7 +181,7 @@ export async function ouvrirRejeu(nom, { taille = 'bureau', tactile = false } = 
     await page.goto('/login')
     await page.getByPlaceholder('Entrez votre identifiant').fill(compte)
     await page.locator('input[type="password"]').fill(motDePasse)
-    await page.getByRole('button', { name: 'Se connecter →' }).click()
+    await page.getByRole('button', { name: 'Se connecter' }).click()
     await page.waitForURL(/\/(apps|dashboard|calepinage|onboarding)/, { timeout: 60_000 })
   } catch (erreur) {
     // Le journal d'appel de Playwright peut citer la valeur saisie : on ne relaie que la première ligne, masquée.

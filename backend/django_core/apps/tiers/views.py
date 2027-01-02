@@ -154,7 +154,20 @@ class TiersViewSet(
                 for t in qs
             ]
         company = request.user.company
+
+        def _lisibles(qs):
+            # TR-11 — une fiche client ne se nomme qu'à qui lit le CRM, une
+            # fiche fournisseur qu'à qui lit le stock (règle de la liste,
+            # sans la portée : prévenir d'un doublon chez un collègue est le
+            # but du contrôle).
+            if not peut_lire_module(request.user, 'crm'):
+                qs = qs.exclude(is_client=True)
+            if not peut_lire_module(request.user, 'stock'):
+                qs = qs.exclude(is_fournisseur=True)
+            return qs
         return Response({
-            'ice_matches': _serialize(selectors.find_by_ice(company, ice)),
-            'email_matches': _serialize(selectors.find_by_email(company, email)),
+            'ice_matches': _serialize(
+                _lisibles(selectors.find_by_ice(company, ice))),
+            'email_matches': _serialize(
+                _lisibles(selectors.find_by_email(company, email))),
         })
