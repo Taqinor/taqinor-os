@@ -50,3 +50,13 @@ for; if something is not yet verified, say so explicitly. If tests fail, say so 
 - Relecteur K, point 5 — constat G1 : planche d'un plan Paysage serré (72 panneaux) : chaque numéro et chaque repère + / − tient
   dans son panneau, lu sur le PDF de la planche. Point 1 — la mémoire des numéros doit survivre à un enregistrement puis à un
   rechargement de la page.
+
+## Relecteurs L, M, N — acceptations de groupe
+Chacun joue UNE ou DEUX tâches « @acceptation » du plan (ta consigne te dit lesquelles). Lis la ligne entière de la tâche dans
+`docs/plans/PLAN_AUDIT_CALEPINAGE.md` : elle liste les tâches cochées à couvrir. Pour CHACUNE de ces tâches cochées, lis son
+« fini quand » / « Preuve en direct » et rejoue-le sur l'ERP d'essai (capture 1440 × 900 regardée, chiffre relu). Verdict par id :
+TIENT / NE TIENT PAS (clause, preuve) / NON REJOUABLE ICI (raison précise : PVGIS en panne jusqu'au 4 janvier, clé de carte absente…).
+Une tâche cochée qui ne tient pas est un défaut numéroté, jamais passée sous silence. Ne rejoue pas ce qu'un enregistrement de
+`docs/audits/acceptation/ACAL/` daté d'après le 20/12/2026 couvre déjà pour le même id : cite-le.
+Fiche : `docs/audits/l5-calepinage/lot97/preuves/L97<lettre>-<ACALxxxx>.md`, un tableau id | clause | preuve | verdict, écrite au fur
+et à mesure. Dossier de travail `C:/dev/taqinor-pile-revue/tmp/l97<lettre>/`. Les règles communes du haut s'appliquent toutes.
