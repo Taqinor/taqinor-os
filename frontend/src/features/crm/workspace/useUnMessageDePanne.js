@@ -16,9 +16,12 @@ export default function useUnMessageDePanne(panne, etat) {
     if (panne) {
       etaitEnPanne.current = true
       if (erreurs.some((b) => b.title !== ECHEC)) retirer(erreurs.filter((b) => b.title === ECHEC))
-    } else if (etaitEnPanne.current && etat === 'enregistre') {
+    } else if (etat === 'enregistre') {
+      // Enregistré : plus aucune bulle d'échec d'enregistrement, panne ou refus sans motif. « Connexion perdue »
+      // ne part qu'après une panne de cette fiche : ailleurs, elle parle d'autre chose.
+      const apresPanne = etaitEnPanne.current
       etaitEnPanne.current = false
-      retirer(erreurs.filter((b) => b.title === ECHEC || b.title === voice.networkError))
+      retirer(erreurs.filter((b) => b.title === ECHEC || (apresPanne && b.title === voice.networkError)))
     }
   }, [panne, etat])
 }
