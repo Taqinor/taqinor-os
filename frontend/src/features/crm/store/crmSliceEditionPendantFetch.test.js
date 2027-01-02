@@ -752,6 +752,13 @@ describe('L5F-311 — la lecture complète sous « la plus urgente d’abord »'
     expect(affichages(urgent)).toEqual(affichages(parDefaut))
   })
 
+  it('L5F-188 : « Par étape » lit les retards d’abord, même magasin à la fin', async () => {
+    servir()
+    const store = await lire('retard')
+    expect(demandes()).toEqual([[1, 'retard'], [2, 'retard'], [3, 'retard']])
+    expect(ids(store.getState().crm.leads)).toEqual([6, 2, 5, 1, 3, 4])
+  })
+
   it('une fiche reçue deux fois (l’ordre a bougé pendant la lecture) : relue dans l’ordre par défaut', async () => {
     servir([3, 1, 1, 6, 2, 4].map((id) => PAR_DEFAUT.find((l) => l.id === id)))
     const store = await lire(true)

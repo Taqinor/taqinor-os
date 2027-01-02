@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import ForecastView, { RENDER_CAP } from './ForecastView'
-import { NombresExacts } from '../nombresExacts'
+import CarteView from './CarteView'
+import EtatVideVueLeads from './EtatVideVueLeads'
+import { NombresExacts, RechercheEnCours } from '../nombresExacts'
 import {
   filterLeads, formatMAD, COLD_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, SIGNED_STAGE,
 } from '../../../../features/crm/stages'
@@ -497,5 +499,36 @@ describe('ForecastView — liste lue en partie', () => {
     expect(screen.getAllByText('Lecture en cours…').length).toBeGreaterThan(0)
     rerender(<ForecastView leads={lot(1)} />)
     expect(screen.getAllByText('Déposer un lead ici').length).toBeGreaterThan(0)
+  })
+})
+
+// L5F-128 — « Aucun lead ne correspond » n'est écrit que si c'est vrai : toutes les vues passent par ce seul état vide.
+const SANS_RESULTAT = 'Aucun lead ne correspond à ces filtres.'
+
+describe('EtatVideVueLeads (L5F-128)', () => {
+  it.each([
+    ['état vide seul', EtatVideVueLeads], ['carte', CarteView], ['prévision', ForecastView],
+  ])('%s, société sans aucun lead : « Aucun lead encore », pas « ne correspond »', (_nom, Vue) => {
+    render(createElement(Vue, { leads: [], totalLeads: 0, onClearFilters: () => {} }))
+    expect(screen.getByText('Aucun lead encore')).toBeInTheDocument()
+    expect(screen.queryByText(SANS_RESULTAT)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).toBeNull()
+  })
+
+  it.each([['carte', CarteView], ['prévision', ForecastView]])(
+    '%s filtrée à zéro : la phrase et « Effacer les filtres »', (_nom, Vue) => {
+      render(createElement(Vue, { leads: [], totalLeads: 5, onClearFilters: () => {} }))
+      expect(screen.getByText(SANS_RESULTAT)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Effacer les filtres' })).toBeInTheDocument()
+    })
+
+  it('une recherche pendant la lecture : « Recherche… », jamais « aucun »', () => {
+    render(
+      <NombresExacts.Provider value={false}>
+        <RechercheEnCours.Provider value><EtatVideVueLeads totalLeads={0} /></RechercheEnCours.Provider>
+      </NombresExacts.Provider>,
+    )
+    expect(screen.getByText('Recherche…')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/aucun/i)
   })
 })

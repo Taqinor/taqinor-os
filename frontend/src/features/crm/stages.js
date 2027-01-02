@@ -209,6 +209,12 @@ export function isSortieSigne(current, target) {
   return current === CONVERSION_STAGE && target !== CONVERSION_STAGE
 }
 
+// Demande du suivi (01/01/2027) — une fiche signée ne passe pas au Froid : le
+// serveur refuse (409) et dit quoi faire. La liste et le tableau n'ouvrent donc
+// ni question ni choix de raison : ils envoient, et montrent son refus.
+export const isFroidRefuse = (current, target) => (
+  current === CONVERSION_STAGE && target === COLD_STAGE)
+
 // Référence du devis ACCEPTÉ d'un lead (lignes `lead.devis` du serializer),
 // ou null — pour nommer le devis dans la question ci-dessus.
 export const devisAccepteReference = (lead) => (

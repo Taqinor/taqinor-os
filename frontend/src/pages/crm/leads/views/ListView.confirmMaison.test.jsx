@@ -194,6 +194,22 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     expect(onInlineSave).toHaveBeenLastCalledWith(LEAD, 'stage', 'NEW', { undo: true })
   })
 
+  it('fiche signée vers le Froid : ni question ni raison, la demande part et le serveur refuse', async () => {
+    const onInlineSave = vi.fn(() => Promise.reject({ stage: ['Cette fiche est signée.'] }))
+    const user = userEvent.setup()
+    const signee = { ...LEAD, stage: 'SIGNED' }
+    rendre({ onInlineSave, lead: signee })
+    await user.click(screen.getByRole('button', { name: /Signé/ }))
+    const select = document.querySelector('select.ie-input')
+    fireEvent.change(select, { target: { value: 'COLD' } })
+    fireEvent.blur(select)
+    await waitFor(() => expect(onInlineSave).toHaveBeenCalledTimes(1))
+    expect(onInlineSave.mock.calls[0].slice(0, 3)).toEqual([signee, 'stage', 'COLD'])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByLabelText('Raison de mise au Froid')).toBeNull()
+    expect(toastWithUndo).not.toHaveBeenCalled()
+  })
+
   it('Froid refusé par le serveur : aucun « Annuler » pour un changement qui n’a pas eu lieu', async () => {
     const onInlineSave = vi.fn(() => Promise.reject({ detail: 'Refusé.' }))
     const user = userEvent.setup()

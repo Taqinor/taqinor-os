@@ -169,8 +169,7 @@ export default function useGestesLead({ relire }) {
       // revient en « Signé » par le SigneDialog (ré-acceptation, célébrée).
       if (prev === CONVERSION_STAGE) {
         const ref = devisAccepteReference(lead)
-        if (parcRaison) toastSuccess('Lead rangé au Froid.')
-        else toastSuccess(ref
+        toastSuccess(ref
           ? `Étape modifiée — le devis ${ref} est repassé en « Envoyé ».`
           : 'Étape modifiée.')
         return

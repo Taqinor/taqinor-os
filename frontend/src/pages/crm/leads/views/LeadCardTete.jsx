@@ -3,7 +3,7 @@
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { Zap, MoreHorizontal } from 'lucide-react'
 import RondPersonne from '../../../../features/crm/signes/RondPersonne'
-import { COLD_STAGE, CONVERSION_STAGE, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
+import { COLD_STAGE, CONVERSION_STAGE, isFroidRefuse, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
@@ -15,7 +15,8 @@ import PerduPopover from '../PerduPopover'
 // de suspension annoncent les étapes qui ouvrent d'abord une fenêtre.
 const libelleDeplacement = (etape, courante) => {
   if (etape === courante) return `${STAGE_LABELS[etape]} (en cours)`
-  const fenetre = etape === CONVERSION_STAGE || etape === COLD_STAGE
+  const fenetre = etape === CONVERSION_STAGE
+    || (etape === COLD_STAGE && !isFroidRefuse(courante, etape))
   return fenetre ? `${STAGE_LABELS[etape]}…` : STAGE_LABELS[etape]
 }
 

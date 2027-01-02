@@ -4,7 +4,7 @@
 import {
   CONTACTED_STAGE, FOLLOW_UP_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, isPerdu, relanceEnRetard,
 } from '../../../../features/crm/stages'
-import { todayLocalIso } from '../../../../lib/dateLocale'
+import { formateurDate, todayLocalIso } from '../../../../lib/dateLocale'
 import { GROUPES_URGENCE, echeances, estEnRetard } from './groupesUrgence'
 
 const VERBES = {
@@ -24,7 +24,7 @@ const lendemain = (jour) => {
 // « Lun. 4 janv. » (« 4 janv. » sans le jour de la semaine) : le jour est déjà
 // celui du Maroc, lu sans décalage.
 const jourEnClair = (jour, semaine = true) => {
-  const texte = new Intl.DateTimeFormat('fr-FR', {
+  const texte = formateurDate('fr-FR', {
     ...(semaine && { weekday: 'short' }), day: 'numeric', month: 'short', timeZone: 'UTC',
     // Une date d'une année passée dit son année.
     ...(jour.slice(0, 4) < todayLocalIso().slice(0, 4) && { year: 'numeric' }),
