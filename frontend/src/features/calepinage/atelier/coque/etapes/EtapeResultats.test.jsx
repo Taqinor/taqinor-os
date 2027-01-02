@@ -208,6 +208,37 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
   })
 
+  it('L96F-3 — chaîne sous la tension de démarrage (D-ACAL-422) : le risque que l’onduleur ne démarre pas est dit en Guidé', async () => {
+    const raison = 'par forte chaleur, la tension des panneaux (141,2 V) reste sous la tension de démarrage de cet onduleur (160,0 V) : il risque de ne pas démarrer'
+    const chaud = 'par forte chaleur, la tension des panneaux (141,2 V) tombe sous la plage de travail de cet onduleur (200,0 V)'
+    const avec = (codes) => {
+      const d = COMPLET()
+      d.electrique.verdicts = [
+        ...d.electrique.verdicts.filter((v) => v.code !== 'vmp_hot_over_demarrage').map((v) => (
+          v.code === 'vmp_hot_over_mppt_min' && codes.includes(v.code) ? { ...v, conforme: false, raison: chaud } : v)),
+        { code: 'vmp_hot_over_demarrage', conforme: !codes.includes('vmp_hot_over_demarrage'), bloquant: false,
+          raison: codes.includes('vmp_hot_over_demarrage') ? raison : null },
+      ]
+      return d
+    }
+    // le démarrage SEUL : la carte existe et nomme le risque
+    servir(avec(['vmp_hot_over_demarrage']))
+    const { unmount } = rendre()
+    let alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveAttribute('data-zone', 'cablage-perd-la-production')
+    expect(alerte).toHaveTextContent('Avec ce raccordement, l’onduleur risque de ne pas démarrer quand les panneaux chauffent.')
+    expect(alerte).toHaveTextContent('Cause : Par forte chaleur, la tension des panneaux (141,2 V) reste sous la tension de démarrage de cet onduleur (160,0 V) : il risque de ne pas démarrer.')
+    expect(alerte).not.toHaveTextContent('est perdue')
+    unmount()
+    // avec la plage de travail : les deux causes, chacune dans sa phrase servie
+    servir(avec(['vmp_hot_over_mppt_min', 'vmp_hot_over_demarrage']))
+    rendre()
+    alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('la production des heures où les panneaux chauffent est perdue')
+    expect(alerte).toHaveTextContent('tombe sous la plage de travail de cet onduleur (200,0 V)')
+    expect(alerte).toHaveTextContent('Risque de non-démarrage : Par forte chaleur, la tension des panneaux (141,2 V) reste sous la tension de démarrage')
+  })
+
   it.each([
     [63.5, 'fait perdre l’essentiel de la production : 63,5 %'],
     [4.2, 'fait perdre la production des heures les plus chaudes : 4,2 %'],
