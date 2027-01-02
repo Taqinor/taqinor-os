@@ -17,6 +17,13 @@ describe('NTI18N28 I18nCoverageSection', () => {
     expect(screen.getByText(`${coverageReport.coverage_pct.toLocaleString("fr-FR")} %`)).toBeInTheDocument()
   })
 
+  it('donne à chaque partie du rapport un nom d’écran, jamais son nom de code', () => {
+    const { container } = render(<I18nCoverageSection />)
+    const noms = [...container.querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent)
+    expect(noms).toHaveLength(Object.keys(coverageReport.domains).length)
+    expect(noms.filter((n) => n in coverageReport.domains)).toEqual([])
+  })
+
   it('propose un export CSV', () => {
     render(<I18nCoverageSection />)
     expect(screen.getByRole('button', { name: /exporter en csv/i })).toBeInTheDocument()
@@ -24,10 +31,9 @@ describe('NTI18N28 I18nCoverageSection', () => {
 
   it('liste au moins un domaine du rapport dans le tableau', () => {
     render(<I18nCoverageSection />)
-    const [firstDomain] = Object.keys(coverageReport.domains || {}).sort()
-    if (firstDomain) {
-      expect(screen.getByText(firstDomain)).toBeInTheDocument()
-    }
+    expect(coverageReport.domains).toHaveProperty('adsengine')
+    expect(screen.getByText('Publicité')).toBeInTheDocument()
+    expect(screen.queryByText('adsengine')).not.toBeInTheDocument()
   })
 
   it('garde les titres et la première colonne en vue dans le grand tableau', () => {

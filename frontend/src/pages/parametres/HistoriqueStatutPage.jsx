@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FilePlus2 } from 'lucide-react'
 import statuspageApi from '../../api/statuspageApi'
 import {
@@ -7,6 +7,8 @@ import {
   DialogFooter,
 } from '../../ui'
 import { formatDateTime } from '../../lib/format'
+import useEchecsLecture from './useEchecsLecture'
+import EchecLecture from './EchecLecture'
 
 /* ============================================================================
    NTOBS33 — Paramètres → Fiabilité → « Historique brut » (admin interne).
@@ -43,16 +45,16 @@ function libelleStatut(v) {
 export default function HistoriqueStatutPage() {
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [echecs, suivre] = useEchecsLecture()
+  const error = echecs.liste
   const [prefill, setPrefill] = useState(null)
   const [prefillLoading, setPrefillLoading] = useState(false)
 
-  useEffect(() => {
-    statuspageApi.getHistoriqueStatut()
-      .then((r) => setLogs(Array.isArray(r.data) ? r.data : (r.data?.results ?? [])))
-      .catch(() => setError('Historique indisponible.'))
-      .finally(() => setLoading(false))
-  }, [])
+  const lire = useCallback(() => suivre('liste', statuspageApi.getHistoriqueStatut()
+    .then((r) => setLogs(Array.isArray(r.data) ? r.data : (r.data?.results ?? []))))
+    .finally(() => setLoading(false)), [suivre])
+
+  useEffect(() => { lire() }, [lire])
 
   const creerDepuis = async (log) => {
     setPrefillLoading(true)
@@ -75,7 +77,7 @@ export default function HistoriqueStatutPage() {
       </p>
 
       {loading && <div className="flex justify-center py-8"><Spinner /></div>}
-      {!loading && error && <p className="text-sm text-destructive">{error}</p>}
+      {!loading && <EchecLecture erreur={error} onRetry={() => { setLoading(true); lire() }} />}
       {!loading && !error && logs.length === 0 && (
         <p className="text-sm text-muted-foreground">Aucun changement de statut détecté.</p>
       )}

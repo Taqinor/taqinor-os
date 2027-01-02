@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Badge } from '../../ui'
 import tiersApi from '../../api/tiersApi'
+import useEchecsLecture from './useEchecsLecture'
+import EchecLecture from './EchecLecture'
 
 /* ============================================================================
    WIR152 — Écran admin « Doublons tiers » (`/parametres/tiers-doublons`).
@@ -20,14 +22,14 @@ const CLE_LABEL = { ice: 'ICE', email: 'Email' }
 export default function TiersDoublonsPage() {
   const [clusters, setClusters] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [echecs, suivre] = useEchecsLecture()
+  const error = echecs.liste
 
-  useEffect(() => {
-    tiersApi.doublons()
-      .then((r) => setClusters(Array.isArray(r?.data?.clusters) ? r.data.clusters : []))
-      .catch(() => setError('Chargement impossible.'))
-      .finally(() => setLoading(false))
-  }, [])
+  const lire = useCallback(() => suivre('liste', tiersApi.doublons()
+    .then((r) => setClusters(Array.isArray(r?.data?.clusters) ? r.data.clusters : [])))
+    .finally(() => setLoading(false)), [suivre])
+
+  useEffect(() => { lire() }, [lire])
 
   return (
     <div className="page flex flex-col gap-4">
@@ -39,7 +41,7 @@ export default function TiersDoublonsPage() {
       </div>
 
       {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
-      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+      {!loading && <EchecLecture erreur={error} onRetry={() => { setLoading(true); lire() }} />}
       {!loading && !error && clusters.length === 0 && (
         <p className="text-sm text-muted-foreground">Aucun doublon détecté pour l’instant.</p>
       )}

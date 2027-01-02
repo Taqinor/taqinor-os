@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
@@ -30,7 +30,8 @@ describe('EtatDependancesPage (NTOBS11)', () => {
       ],
     })
     renderPage(<EtatDependancesPage />)
-    await waitFor(() => expect(screen.getByText('Stockage objet (MinIO)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Fichiers et photos')).toBeInTheDocument())
+    expect(screen.getByText('MinIO')).toBeInTheDocument()
     expect(screen.getByText('Panne')).toBeInTheDocument()
     expect(screen.getByText('Téléversement de documents')).toBeInTheDocument()
     expect(screen.getByText('CRUD leads/devis')).toBeInTheDocument()
@@ -44,5 +45,19 @@ describe('EtatDependancesPage (NTOBS11)', () => {
     })
     renderPage(<EtatDependancesPage />)
     await waitFor(() => expect(screen.getByText('Opérationnel')).toBeInTheDocument())
+  })
+})
+
+describe('EtatDependancesPage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    coreApi.degradedMode.getStatus.mockReset()
+    coreApi.degradedMode.getStatus.mockRejectedValueOnce(new Error('boom'))
+    coreApi.degradedMode.getStatus.mockResolvedValue({ data: [{ cle: 'db', label: 'Base', statut: 'ok', impactees: [], continuent: [] }] })
+    renderPage(<EtatDependancesPage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText('Opérationnel')).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Opérationnel')).toBeInTheDocument()
   })
 })

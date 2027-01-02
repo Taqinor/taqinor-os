@@ -60,6 +60,28 @@ export const LIMITES_TARIF = {
   tolerance_kwh: 'Un nombre entier, 0 ou plus.',
 }
 
+// Ce que l'écran refuse avant envoi : `[mini, maxi]` du serveur (`null` : rien
+// de ce côté). Sans maxi dit, la valeur est la plus grande que la base garde.
+export const PLAGES_TARIF = {
+  amortissement_coefficient: [1.001, 99.999],
+  autoconsommation_pct_defaut: [0, 100],
+  azimut_defaut_deg: [-180, 180],
+  charge_minimale_mad_jour: [0, 99999999.99],
+  force_motrice_prix_kwh_ttc: [0, 20],
+  inclinaison_defaut_deg: [0, 90],
+  indexation_tarif_pct_an: [null, 999.999],
+  pertes_systeme_pct: [0, 100],
+  plafond_annuel_kwh: [0, 9999999999.99],
+  poste_bas: [0, 20],
+  poste_haut: [0, 20],
+  prix_unique_kwh: [0, 20],
+  productible_manuel_kwh_kwc: [0, 3000],
+  ratio_compensation: [0, 1],
+  redevance_compteur_mad_mois: [0, 99999.99],
+  surplus_prix_kwh_ttc: [0, 20],
+  taux_imposition_pct: [0, 99.99],
+}
+
 export const LIMITES_TAUX_TVA = {
   taux: 'De 0 à 100 %.',
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, fireEvent } from '@testing-library/react'
 import { declarerResizeObserver, renderPage } from './pageThemee.testHelpers.jsx'
 
 declarerResizeObserver()
@@ -27,5 +27,19 @@ describe('SlaReportPage (NTOBS16)', () => {
     renderPage(<SlaReportPage />)
     await waitFor(() =>
       expect(screen.getByText(/Aucun rapport SLA/)).toBeInTheDocument())
+  })
+})
+
+describe('SlaReportPage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    parametresApi.getSlaSnapshots.mockReset()
+    parametresApi.getSlaSnapshots.mockRejectedValueOnce(new Error('boom'))
+    parametresApi.getSlaSnapshots.mockResolvedValue({ data: [] })
+    renderPage(<SlaReportPage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText(/Aucun rapport/)).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Aucun rapport/)).toBeInTheDocument()
   })
 })

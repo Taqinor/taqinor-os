@@ -102,8 +102,8 @@ describe('refus d’une création sous son champ', () => {
   it('confidentialité (registre)', async () => {
     monter(<ConfidentialiteSection />)
     await saisirDans('Code (ex. leads_clients)', 'paie')
-    await saisirDans('Finalité (ex. gestion des prospects)', 'Paie')
-    await saisirDans('Base légale (ex. consentement, contrat)', 'Contrat')
+    await saisirDans('Finalité (ex. prospects)', 'Paie')
+    await saisirDans('Base légale (ex. contrat)', 'Contrat')
     fireEvent.click(screen.getAllByRole('button', { name: /Ajouter/ })[0])
     await attendreRefus('code', 'paie')
   })

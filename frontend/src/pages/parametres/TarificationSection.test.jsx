@@ -237,6 +237,23 @@ describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', (
   })
 })
 
+describe('Nombre hors plage — la limite est dite, rien n’est envoyé', () => {
+  it.each([
+    ['force_motrice_prix_kwh_ttc', 'De 0 à 20 MAD par kWh.'],
+    ['redevance_compteur_mad_mois', 'Maximum : 99'],
+  ])('%s = 123456789', async (nom, limite) => {
+    const user = userEvent.setup()
+    await rendreVierge()
+    await user.clear(champ(nom))
+    await user.type(champ(nom), '123456789')
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
+
+    expect(updateTariffSettings).not.toHaveBeenCalled()
+    expect(screen.getByTestId(`erreur-${nom}`)).toHaveTextContent(limite)
+    expect(champ(nom)).toHaveValue(123456789)
+  })
+})
+
 describe('ERR-PARAM-REDEVANCE-COMPTEUR — redevance compteur saisissable', () => {
   it('champ vide servi, envoyé en nombre texte, null si vidé', async () => {
     const user = userEvent.setup()

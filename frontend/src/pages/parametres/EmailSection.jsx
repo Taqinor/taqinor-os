@@ -273,8 +273,9 @@ export default function EmailSection() {
                 </Field>
               )}
               {LANGUES_TRADUITES.map(({ code, libelle, dir }) => (
-                <details key={code} className="mb-1.5">
-                  <summary className="flex min-h-11 cursor-pointer items-center text-[11.5px] font-medium text-muted-foreground">
+                <details key={code} className="group/langue mb-1.5">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[12.5px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open/langue:rotate-90" aria-hidden="true" />
                     {libelle}
                   </summary>
                   <Field champ={`sujet_${code}`} label={`Sujet (${libelle.toLowerCase()})`} htmlFor={`pe-email-sujet-${code}-${t.cle}`}>

@@ -1,5 +1,6 @@
 import { AlertCircle, ChevronUp, ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { Badge, Button, EmptyState, IconButton, Spinner } from '../../ui'
+import EchecLecture from './EchecLecture'
 import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isAnyFormDirty } from '../../ui/useDirtyGuard'
@@ -71,11 +72,16 @@ export function FormulaireReglages({ onSubmit, saving, disabled, resultat, lectu
 }
 
 /** Chargement ou erreur d'une page de lecture seule (Fiabilité). */
-export function EtatPageLecture({ loading, erreur }) {
+export function EtatPageLecture({ loading, erreur, onRetry, titre }) {
   if (loading) {
     return <div className="flex items-center justify-center py-16"><Spinner /></div>
   }
-  return <div className="p-6 text-sm text-destructive">{erreur}</div>
+  return (
+    <div className="mx-auto max-w-2xl p-6">
+      <h1 className="text-xl font-semibold">{titre}</h1>
+      <EchecLecture erreur={erreur} onRetry={onRetry} />
+    </div>
+  )
 }
 
 /** Échec de chargement d'une liste d'administration (état vide + message fixe). */

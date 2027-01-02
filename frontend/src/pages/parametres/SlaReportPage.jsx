@@ -21,12 +21,14 @@ function formatPeriode(iso) {
 }
 
 export default function SlaReportPage() {
-  const { data: snapshots, loading, erreur } = useLectureSeule(
+  const { data: snapshots, loading, erreur, relire } = useLectureSeule(
     () => parametresApi.getSlaSnapshots(),
-    [], [],
-    'Impossible de charger le rapport SLA.')
+    [], [])
 
-  if (loading || erreur) return <EtatPageLecture loading={loading} erreur={erreur} />
+  if (loading || erreur) return (
+    <EtatPageLecture loading={loading} erreur={erreur} onRetry={relire}
+      titre="Rapport SLA" />
+  )
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-6">

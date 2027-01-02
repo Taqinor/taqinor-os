@@ -19,16 +19,37 @@ import { downloadBlob, stampedFilename } from '../../utils/downloadBlob'
 
 const pct = (v) => `${Number(v ?? 0).toLocaleString('fr-FR')} %`
 
+// Les noms d'écran de chaque partie (ceux de Paramètres → Applications), et
+// non le nom de code du rapport. Une partie inconnue garde sa clé.
+const NOMS = {
+  admin: 'Administration', adminops: 'Maintenance de l’ERP', adsengine: 'Publicité',
+  ao: 'Appels d’offres', assurances: 'Assurances', btp_chantier: 'BTP Chantier',
+  compta: 'Comptabilité', contrats: 'Contrats', core: 'Données', cpq: 'CPQ',
+  credit: 'Crédit client', crm: 'CRM', entites: 'Entités', esg: 'ESG / RSE',
+  fiscal: 'Conformité fiscale', flotte: 'Flotte', fpa: 'FP&A', ged: 'GED',
+  gestion_projet: 'Gestion de projet', ia: 'Intelligence', innovation: 'Innovation',
+  installations: 'Chantiers', juridique: 'Juridique', kb: 'Base de connaissances',
+  litiges: 'Réclamations & litiges', logistique: 'Logistique', magasin: 'Magasin',
+  marketing: 'Marketing', migration: 'Migration', offlinesync: 'Mode hors ligne',
+  paie: 'Paie', parametres: 'Paramètres', portail: 'Portail client',
+  pos: 'Vente comptoir', qhse: 'QHSE', reporting: 'Rapports',
+  rh: 'Ressources humaines', sav: 'Après-vente', scm: 'Planification supply chain',
+  stock: 'Stock', tiers: 'Tiers', transport: 'Transport',
+  veille_ao: 'Veille appels d’offres', ventes: 'Ventes', voip: 'Téléphonie',
+  workflow: 'Circuits de validation',
+}
+const nomDe = (key) => NOMS[key] ?? key
+
 export default function I18nCoverageSection() {
   const domains = useMemo(
-    () => Object.entries(coverageReport.domains || {}).sort((a, b) => a[0].localeCompare(b[0])),
+    () => Object.entries(coverageReport.domains || {}).sort((a, b) => nomDe(a[0]).localeCompare(nomDe(b[0]), 'fr')),
     [],
   )
 
   const exportCsv = () => {
     const header = 'domaine;composants_migres;composants_total;pourcentage;chaines_en_dur_restantes'
     const lines = domains.map(([key, d]) =>
-      `${key};${d.migrated};${d.total};${d.pct};${d.hardcoded_strings}`)
+      `${nomDe(key)};${d.migrated};${d.total};${d.pct};${d.hardcoded_strings}`)
     // BOM UTF-8 en tête : Excel (cible principale d'un export « relecture
     // métier ») affiche sinon les accents FR/AR mal décodés.
     const csv = ['﻿' + header, ...lines].join('\n')
@@ -64,22 +85,27 @@ export default function I18nCoverageSection() {
       <Card>
         <CardContent className="pt-4 sm:pt-5">
           <div className="pe-grand-tableau">
-          <table className="w-full text-sm">
+          <table className="w-full text-[12.5px] sm:text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">Partie</th>
                 <th className="py-2 pr-3 text-right font-medium">Prêts</th>
-                <th className="py-2 pr-3 text-right font-medium">Total</th>
+                <th className="hidden py-2 pr-3 text-right font-medium sm:table-cell">Total</th>
                 <th className="py-2 pr-3 text-right font-medium">Part</th>
-                <th className="py-2 text-right font-medium">Textes restants</th>
+                <th className="py-2 text-right font-medium">
+                  <span className="sm:hidden">Textes</span>
+                  <span className="hidden sm:inline">Textes restants</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {domains.map(([key, d]) => (
                 <tr key={key} className="border-b border-border/60 last:border-0">
-                  <td className="py-2 pr-3 font-mono text-[12.5px]">{key}</td>
-                  <td className="py-2 pr-3 text-right">{d.migrated}</td>
-                  <td className="py-2 pr-3 text-right">{d.total}</td>
+                  <td className="py-2 pr-3">{nomDe(key)}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-right">
+                    {d.migrated}<span className="sm:hidden">/{d.total}</span>
+                  </td>
+                  <td className="hidden py-2 pr-3 text-right sm:table-cell">{d.total}</td>
                   <td className="py-2 pr-3 text-right">
                     <Badge className="whitespace-nowrap" tone={d.pct >= 60 ? 'success' : d.pct > 0 ? 'info' : 'neutral'}>
                       {pct(d.pct)}
