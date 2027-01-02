@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { construireEnvois, lancerEnvois } from './envois'
 import { messageErreur } from './saisie'
 
+// Ce qui part encore après un refus de clôture.
 const horsCloture = (envoi) => envoi.cle !== 'statut' && envoi.cle !== 'lien'
   && !envoi.cle.startsWith('alarme-') // pas d'alarme résolue sans clôture
 
@@ -13,25 +14,19 @@ const refusFacture = (echec) => echec?.cle === 'statut'
   && echec.erreur.response.data?.code === 'ticket_non_facture'
 
 export default function useEnvoiCloture(options) {
-  const [etat, setEtat] = useState({ partis: {}, echecs: [], refus: null, rapide: false, termine: false, enCours: false })
+  const [etat, setEtat] = useState({ partis: {}, echecs: [], refus: null, termine: false, enCours: false })
   const partis = useRef({})
-  const rapideRef = useRef(false)
   const enVol = useRef(false)
 
-  const resultat = () => (rapideRef.current
-    ? { rapide: true }
-    : { rapide: false, lienEnquete: partis.current.lien?.reponse?.data?.url || '' })
+  const resultat = () => ({ lienEnquete: partis.current.lien?.reponse?.data?.url || '' })
 
-  const conclure = (envois, echecs) => {
+  const conclure = (echecs) => {
     const { onTermine, onRefusNonFacture, onEnvoiPartiel } = options
     let refus = etat.refus
     // Fermer maintenant ferait relire le ticket : quelque chose est déjà écrit.
     if ((echecs.length || refus) && Object.keys(partis.current).length) onEnvoiPartiel?.()
     if (!refus && onRefusNonFacture && refusFacture(echecs[0])) {
-      const message = messageErreur(echecs[0].erreur, 'La clôture est refusée.')
-      // Rien à garder : la fiche prend la main tout de suite.
-      if (!envois.some(horsCloture)) { onRefusNonFacture(message); return { refus: null } }
-      return { refus: message, echecs: [] }
+      return { refus: messageErreur(echecs[0].erreur, 'La clôture est refusée.'), echecs: [] }
     }
     if (echecs.length) return { echecs, refus }
     options.onToutParti?.() // D11 — le brouillon du téléphone n'a plus d'objet.
@@ -40,20 +35,18 @@ export default function useEnvoiCloture(options) {
     return { echecs, termine: true }
   }
 
-  // `rapide` : raccourci sans cause ni remède exigés ; ce qui est saisi part.
-  const envoyer = async (rapide) => {
+  const envoyer = async () => {
     if (enVol.current) return
     enVol.current = true
     options.onEnvoiEnCours?.(true)
-    if (!partis.current.statut) rapideRef.current = rapide
-    const tous = construireEnvois({ ...options, rapide: rapideRef.current, partis: partis.current })
+    const tous = construireEnvois({ ...options, partis: partis.current })
     const envois = etat.refus ? tous.filter(horsCloture) : tous
     setEtat((e) => ({ ...e, enCours: true, echecs: [] }))
     const echecs = await lancerEnvois(envois, partis.current)
     enVol.current = false
     options.onEnvoiEnCours?.(false)
-    const suite = conclure(envois, echecs)
-    setEtat((e) => ({ ...e, ...suite, partis: { ...partis.current }, rapide: rapideRef.current, enCours: false }))
+    const suite = conclure(echecs)
+    setEtat((e) => ({ ...e, ...suite, partis: { ...partis.current }, enCours: false }))
   }
 
   // La clôture est passée : fermer en abandonnant ce qui n'est pas parti.

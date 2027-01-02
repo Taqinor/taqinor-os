@@ -321,7 +321,9 @@ export default function WarrantyClaimsPage() {
           <EmptyState
             icon={ShieldAlert}
             title="Aucune réclamation"
-            description="Créez une réclamation garantie fournisseur (RMA) ci-dessus."
+            description={peutEcrire
+              ? 'Créez une réclamation garantie fournisseur (RMA) ci-dessus.'
+              : 'Le bureau les crée : votre compte les lit seulement.'}
           />
         ) : (
           <DataTable codeExport="sav_export" data={visibleRows} columns={columns} getRowId={(row) => row.id}

@@ -163,6 +163,12 @@ describe('TicketSuiviPage — où en est la demande (D2)', () => {
     expect(etapes[2]).toHaveAttribute('aria-current', 'step')
   })
 
+  it('D6 — le titre dit l’étape en cours, jamais un statut en retard sur elle', async () => {
+    await ouvrir(ticket({ statut: 'planifie', statut_display: 'Planifié' }))
+    expect(screen.getAllByText('Intervention')).toHaveLength(2) // le titre et l’étape
+    expect(screen.queryByText('Planifié')).toBeNull()
+  })
+
   it.each([
     ['client', 'Nous attendons votre réponse.'],
     ['piece', 'Nous attendons une pièce.'],

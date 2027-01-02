@@ -13,7 +13,9 @@ Run :
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -23,6 +25,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.roles.models import Role
 from apps.sav.models import SavSlaSettings, Ticket
+from core.conflit_etat import ConflitEtat
 
 User = get_user_model()
 
@@ -260,21 +263,46 @@ class D5AttenteMotifTest(TestCase):
     def test_saisie_refusee_en_francais(self):
         hier = (self.aujourdhui - timedelta(days=1)).isoformat()
         cas = [
-            ({'motif': 'piece', 'retour_le': hier}, 'retour_le'),
-            ({'motif': 'piece'}, 'retour_le'),
-            ({'motif': 'client'}, 'retour_le'),
-            ({'motif': 'meteo', 'retour_le': self.retour.isoformat()}, 'motif'),
+            ({'motif': 'piece', 'retour_le': hier}, 'retour_le', 409),
+            ({'motif': 'piece'}, 'retour_le', 400),
+            ({'motif': 'client'}, 'retour_le', 400),
+            ({'motif': 'meteo', 'retour_le': self.retour.isoformat()}, 'motif', 400),
         ]
-        for corps, champ in cas:
+        for corps, champ, code in cas:
             with self.subTest(corps=corps):
                 resp = self._post('attente-client', corps)
-                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertEqual(resp.status_code, code, resp.content)
                 self.assertIn(champ, resp.data)
         self.assertIn('à revoir le', str(
             self._post('attente-client', {'motif': 'piece'}).data).lower())
         self.ticket.refresh_from_db()
         self.assertIsNone(self.ticket.attente_motif)
         self.assertFalse(self.ticket.en_attente_client)
+
+    def test_geste_juge_l_etat_a_jour_sous_verrou(self):
+        from apps.sav import attente
+        perime = Ticket.objects.get(pk=self.ticket.pk)
+        Ticket.objects.filter(pk=self.ticket.pk).update(
+            statut=Ticket.Statut.RESOLU)
+        with CaptureQueriesContext(connection) as requetes:
+            with self.assertRaises(ConflitEtat):
+                attente.mettre_en_attente(perime, self.user, {
+                    'motif': 'piece', 'retour_le': self.retour.isoformat()})
+        self.assertTrue(any('FOR UPDATE' in q['sql']
+                            for q in requetes.captured_queries))
+
+    def test_demain_dit_le_prochain_jour_travaille(self):
+        url = '/api/django/sav/jour-travaille/'
+        for jour, travaille, prochain in (
+                ('2027-06-04', True, '2027-06-04'),
+                ('2027-06-06', False, '2027-06-07')):
+            r = self.api.get(url, {'date': jour})
+            self.assertEqual(r.json(), {
+                'date': jour, 'travaille': travaille, 'prochain': prochain})
+        self.assertEqual(self.api.get(url).json()['date'],
+                         (self.aujourdhui + timedelta(days=1)).isoformat())
+        self.assertEqual(self.api.get(url, {'date': '9999-12-31'}).status_code, 200)
+        self.assertEqual(self.api.get(url, {'date': 'demain'}).status_code, 400)
 
     def test_aujourd_hui_est_accepte(self):
         self._attendre('retour', self.aujourdhui)

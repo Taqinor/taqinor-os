@@ -228,15 +228,16 @@ class DossierFabricantTests(TestCase):
 
     def test_ordre_et_dates_refuses(self):
         self.assertEqual(
-            self._post('etape', {'etape': 'accord'}).status_code, 400)
+            self._post('etape', {'etape': 'accord'}).status_code, 409)
         WarrantyClaim.objects.filter(pk=self.claim.pk).update(
             statut='envoye', date_envoi_fournisseur=timezone.localdate())
         self.assertEqual(
-            self._post('etape', {'etape': 'piece'}).status_code, 400)
-        for date_ko in (str(timezone.localdate() + timedelta(days=1)),
-                        '2020-01-01', 'demain'):
+            self._post('etape', {'etape': 'piece'}).status_code, 409)
+        for date_ko, code in (
+                (str(timezone.localdate() + timedelta(days=1)), 409),
+                ('2020-01-01', 409), ('demain', 400)):
             r = self._post('etape', {'etape': 'accord', 'date': date_ko})
-            self.assertEqual(r.status_code, 400, date_ko)
+            self.assertEqual(r.status_code, code, date_ko)
         self.claim.refresh_from_db()
         self.assertIsNone(self.claim.accord_recu_le)
 
@@ -269,4 +270,5 @@ class DossierFabricantTests(TestCase):
                    {'X': {'declarer_jours': '30'}},
                    {'X': {'declarer_jours': True}}, {'X': {'autre': 1}}):
             r = api.post(url, {'delais_garantie_marques': ko}, format='json')
-            self.assertEqual(r.status_code, 400, ko)
+            # Seul le nom vide échappe au schéma publié : 409 (ENF11).
+            self.assertEqual(r.status_code, 409 if ko == {'': {}} else 400, ko)

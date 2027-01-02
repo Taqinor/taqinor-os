@@ -16,3 +16,18 @@ export const pannePassagere = (err) => {
 // Cibles tactiles de 44 px au moins (XS-S9).
 export const BOUTON = 'h-auto min-h-12 w-full whitespace-normal text-base'
 export const CARTE = 'rounded-2xl border border-border bg-card p-4 shadow-ui-xs'
+
+// Les étapes d'une demande, nommées pour le client.
+export const NOMS = {
+  recue: 'Demande reçue',
+  prise_en_charge: 'Prise en charge',
+  intervention: 'Intervention',
+  resolu: 'Résolu',
+}
+
+// Le titre dit la même chose que les étapes dessous : celle en cours, sinon le
+// statut (tout est fait, ou aucune étape servie).
+export const titreDemande = (ticket) => {
+  const enCours = ticket.etapes?.find((e) => e.etat === 'en_cours')
+  return NOMS[enCours?.cle] || ticket.statut_display || ticket.statut
+}

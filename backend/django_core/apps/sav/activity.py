@@ -48,6 +48,12 @@ def _display(ticket: Ticket, field: str, value):
     return str(value)
 
 
+def nom_a_l_ecran(user):
+    """Qui a agi, pour l'ÉCRAN interne : nom complet, sinon identifiant (jamais
+    la société, qui ne dit pas qui). Un papier client garde ``nom_intervenant``."""
+    return user.get_full_name().strip() or user.get_username()
+
+
 def _nom_auteur(user, company):
     from apps.parametres.selectors import nom_intervenant
     return nom_intervenant(user, company) or '—'

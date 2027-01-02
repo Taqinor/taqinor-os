@@ -8,9 +8,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.recorder import record_field_change
-from apps.parametres.selectors import nom_intervenant
 
-from .activity import log_note
+from .activity import log_note, nom_a_l_ecran
 from .couverture import LIBELLES
 from .models import Ticket
 
@@ -30,7 +29,7 @@ def ajouter_decision(objet, user, *, ligne, verdict, motif, fin=None):
         entree = {
             'ligne': ligne, 'verdict': verdict, 'motif': motif,
             'fin': fin.isoformat() if fin else None, 'par': user.pk,
-            'par_nom': nom_intervenant(user, verrou.company) or '',
+            'par_nom': nom_a_l_ecran(user),
             'le': timezone.localtime().isoformat(),
         }
         verrou.couverture_decisions = [

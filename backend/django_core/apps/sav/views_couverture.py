@@ -14,6 +14,8 @@ from authentication.models import CustomUser
 from authentication.permissions import HasPermissionOrLegacy
 from authentication.scoping import scope_queryset, visible_user_ids
 from core.champs_stricts import ChaineStricte
+from core.conflit_etat import ConflitEtat
+from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parseurs import PARSEURS_JSON
 from core.texte_libre import ecrire, lecture
 
@@ -50,6 +52,13 @@ _REPONSE = inline_serializer('Couverture', {
 })
 
 
+#: Le verdict accepté, dit sur l'opération : le champ garde son type texte
+#: (une liste fermée renommerait le « VerdictEnum » d'un autre module).
+#: Une date impossible dépend du ticket ou de l'autre champ : 409 (ENF11).
+_CORPS_DECISION = {EXTENSION_CORPS_RESSERRE: {
+    'properties': {'verdict': {'enum': [COUVERT, PAYANT]}}}}
+
+
 class _DecisionSerializer(serializers.Serializer):
     ligne = serializers.ChoiceField(choices=LIGNES)
     verdict = serializers.CharField(help_text=f'{COUVERT} ou {PAYANT}')
@@ -67,10 +76,10 @@ class _DecisionSerializer(serializers.Serializer):
     def validate(self, attrs):
         fin = attrs.get('fin')
         if fin and attrs['verdict'] != COUVERT:
-            raise serializers.ValidationError({
+            raise ConflitEtat({
                 'fin': 'La date de fin ne vaut que pour « couvert ».'})
         if fin and fin < self.context['date_reference']:
-            raise serializers.ValidationError({
+            raise ConflitEtat({
                 'fin': 'La fin précède le jour où la garantie est jugée.'})
         return attrs
 
@@ -161,7 +170,8 @@ def couverture_de_l_equipement(request, pk):
         request, _equipement_ou_404(request, pk, 'retrieve'))
 
 
-@extend_schema(request=_DecisionSerializer, responses=_REPONSE)
+@extend_schema(request=_DecisionSerializer, responses=_REPONSE,
+               extensions=_CORPS_DECISION)
 @api_view(['POST'])
 @parser_classes(PARSEURS_JSON)
 @permission_classes([_PalierResponsable, HasPermissionOrLegacy('sav_gerer')])
@@ -174,7 +184,8 @@ def decider_couverture_du_ticket(request, pk):
             ticket, decision['ligne'], decision['verdict']))
 
 
-@extend_schema(request=_DecisionSerializer, responses=_REPONSE)
+@extend_schema(request=_DecisionSerializer, responses=_REPONSE,
+               extensions=_CORPS_DECISION)
 @api_view(['POST'])
 @parser_classes(PARSEURS_JSON)
 @permission_classes(
@@ -208,7 +219,7 @@ class _FabricantSerializer(serializers.Serializer):
     def validate(self, attrs):
         debut = attrs.get('debut')
         if debut and attrs['fin'] < debut:
-            raise serializers.ValidationError({
+            raise ConflitEtat({
                 'fin': 'La fin précède le départ.'})
         return attrs
 

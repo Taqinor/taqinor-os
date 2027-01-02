@@ -1,7 +1,9 @@
 // Fiche ticket — l'en-tête de DÉCISION (XS-S4), collant en haut de la fiche :
 // statut, priorité, technicien et « Mettre à jour ». Seul exemplaire de ces
 // champs (mêmes `fields` que le formulaire), le refus d'enregistrement avec eux.
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Save } from 'lucide-react'
+import savApi from '../../api/savApi'
 import { TICKET_PRIORITES, statusLabel } from '../../features/sav/ticketStatuses'
 import { ymdLocal } from '../../pages/sav/ticketsLogique'
 import {
@@ -58,12 +60,39 @@ const dansNJours = (n) => {
   return ymdLocal(d)
 }
 
+const jourLong = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(
+  'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** Le client voit cette date : un jour non travaillé se dit, avec le suivant. */
+function AvisJourChome({ date, set }) {
+  const [lu, setLu] = useState(null)
+  useEffect(() => {
+    let actif = true
+    Promise.resolve()
+      .then(() => savApi.getJourTravaille(date))
+      .then((r) => { if (actif) setLu({ date, ...r.data }) })
+      .catch(() => {})
+    return () => { actif = false }
+  }, [date])
+  if (lu?.date !== date || lu.travaille !== false) return null
+  return (
+    <div role="status" className="flex flex-col gap-1 text-xs">
+      <p className="text-destructive">{jourLong(date)} : jour non travaillé. Le client verra cette date.</p>
+      <Button type="button" size="sm" variant="outline" className="h-auto min-h-7 whitespace-normal px-2 text-xs"
+              onClick={() => set('date_tournee', lu.prochain)}>
+        Choisir {jourLong(lu.prochain)}
+      </Button>
+    </div>
+  )
+}
+
 /** XS-F5 — la date de tournée du calendrier, posée ou changée depuis la fiche. */
 function ChampTournee({ datePosee, value, set, peutGerer }) {
   return (
     <Champ libelle="Date de tournée">
       <Input type="date" aria-label="Date de tournée" value={value ?? ''} disabled={!peutGerer}
              onChange={(e) => set('date_tournee', e.target.value)} />
+      {peutGerer && value && value !== datePosee && <AvisJourChome date={value} set={set} />}
       {peutGerer && (
         <div className="flex gap-1">
           {RACCOURCIS.map(([libelle, jours]) => (

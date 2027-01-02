@@ -163,4 +163,13 @@ describe('WarrantyClaimsPage — D8 le technicien lit', () => {
     expect(screen.queryByLabelText('Équipement')).toBeNull()
     expect(screen.getAllByRole('button', { name: /Dossier/ }).length).toBeGreaterThan(0)
   })
+
+  it('D3 — liste vide : rien ne lui dit de créer', async () => {
+    savApi.getWarrantyClaims.mockResolvedValue({ data: [] })
+    const auth = { role: 'normal', permissions: ['sav_voir', 'sav_gerer', 'equipement_voir'] }
+    const store = configureStore({ reducer: { auth: (state = auth) => state } })
+    renderPage(<Provider store={store}><WarrantyClaimsPage /></Provider>)
+    expect(await screen.findByText('Le bureau les crée : votre compte les lit seulement.')).toBeInTheDocument()
+    expect(screen.queryByText(/Créez une réclamation/)).toBeNull()
+  })
 })

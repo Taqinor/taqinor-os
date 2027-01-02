@@ -348,20 +348,22 @@ function EquipementDetailCorps({ equipement, onClose, onSaved }) {
             )}
           </FormSection>
 
-          <FormSection title="Suivi">
+          <FormSection title="Suivi"
+                       description={codeRebut ? undefined : 'Lecture seule : votre compte ne gère pas les équipements.'}>
             <FormField label="Numéro de série" fullWidth>
-              <Input value={fields.numero_serie}
+              <Input value={fields.numero_serie} readOnly={!codeRebut}
                      onChange={(e) => set('numero_serie', e.target.value)} />
             </FormField>
             <FormField label="Date de pose">
-              <Input type="date" value={fields.date_pose ?? ''}
+              <Input type="date" value={fields.date_pose ?? ''} readOnly={!codeRebut}
                      onChange={(e) => set('date_pose', e.target.value)} />
             </FormField>
             <FormField label="Statut">
-              <SelectStatutEquipement value={fields.statut} onValueChange={(v) => set('statut', v)} />
+              <SelectStatutEquipement value={fields.statut} disabled={!codeRebut}
+                                      onValueChange={(v) => set('statut', v)} />
             </FormField>
             <FormField label="Note" fullWidth>
-              <Textarea rows={2} value={fields.note ?? ''}
+              <Textarea rows={2} value={fields.note ?? ''} readOnly={!codeRebut}
                         onChange={(e) => set('note', e.target.value)} />
             </FormField>
           </FormSection>

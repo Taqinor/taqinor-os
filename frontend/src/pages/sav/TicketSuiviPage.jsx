@@ -15,7 +15,7 @@ import NoIndex from '../../components/NoIndex'
 import { CadrePublic, LienInvalide, Panne } from '../../components/sav/PagePublique'
 import NoteEtoiles from '../../components/sav/NoteEtoiles'
 import { AttenteEtDate, EtapesDemande, NousJoindre } from '../../components/sav/SuiviDemande'
-import { BOUTON, CARTE, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
+import { BOUTON, CARTE, lienInconnu, pannePassagere, titreDemande } from '../../components/sav/pagePublique'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
 
@@ -108,7 +108,7 @@ export default function TicketSuiviPage() {
             ) : ticket.annule ? (
               <p role="status" className="text-xl font-bold">Annulé</p>
             ) : (
-              <p className="text-xl font-bold">{ticket.statut_display || ticket.statut}</p>
+              <p className="text-xl font-bold">{titreDemande(ticket)}</p>
             )}
             <AttenteEtDate motif={ticket.attente_motif} prochaine={ticket.prochaine_date} />
             {ticket.date_modification && (

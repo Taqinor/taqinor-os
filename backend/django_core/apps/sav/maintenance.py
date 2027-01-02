@@ -417,7 +417,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
             description='Date de la visite (défaut : dernière visite).')],
         responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
     @action(detail=True, methods=['get'], url_path='rapport-pdf',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[EcritureBureauSav])
     def rapport_pdf(self, request, pk=None):
         """N47 — rapport court de visite de maintenance (PDF, client-facing).
 

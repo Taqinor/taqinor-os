@@ -18,7 +18,7 @@ function envoiStatut({ ticket, saisie, cible }) {
 }
 
 function envoisTicket(contexte) {
-  const { ticket, saisie, cible, rapide, partis = {} } = contexte
+  const { ticket, saisie, cible, partis = {} } = contexte
   const id = ticket.id
   const liste = []
   // À la clôture, passer à « À distance » (ou en revenir) part AVANT : le
@@ -41,10 +41,8 @@ function envoisTicket(contexte) {
     libelle: cible === 'resolu' ? 'Ticket résolu' : 'Ticket clôturé',
     envoyer: () => envoiStatut(contexte),
   })
-  const champs = champsDuTicket(ticket, saisie, rapide)
-  if (champs) {
-    liste.push({ cle: 'champs', libelle: 'Cause, remède et lieu', envoyer: () => savApi.updateTicket(id, champs) })
-  }
+  const champs = champsDuTicket(ticket, saisie)
+  liste.push({ cle: 'champs', libelle: 'Cause, remède et lieu', envoyer: () => savApi.updateTicket(id, champs) })
   const motifs = texteMotifs(saisie)
   if (motifs) {
     liste.push({ cle: 'motifs', libelle: 'Motif écrit sur le ticket', envoyer: () => savApi.noterTicket(id, motifs) })
@@ -92,8 +90,8 @@ function envoisCompteRendu(id, texte, intervention) {
 }
 
 export function construireEnvois(contexte) {
-  const { ticket, saisie, rapide } = contexte
-  const lien = !rapide && saisie.enquete
+  const { ticket, saisie } = contexte
+  const lien = saisie.enquete
     ? [{ cle: 'lien', libelle: 'Lien d\'enquête', envoyer: () => savApi.lienClientTicket(ticket.id) }]
     : []
   const pieces = envoisPieces(contexte)

@@ -359,7 +359,8 @@ class D22AppareilsDuChantierDuTicketTests(TestCase):
 
     def test_lie_un_appareil_du_chantier_seulement(self):
         r = self._patch(equipement=self.e2.pk)
-        self.assertEqual(r.status_code, 400, r.content)
+        # Dépend des données (à quel chantier est l'appareil) : 409 (ENF11).
+        self.assertEqual(r.status_code, 409, r.content)
         self.assertIn('chantier', str(r.data['equipement']))
         r = self._patch(equipement=self.e1.pk)
         self.assertEqual(r.status_code, 200, r.content)

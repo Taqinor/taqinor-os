@@ -128,16 +128,28 @@ class D19GardeAppareilTest(TestCase):
         corps.setdefault('designation', 'Onduleur 5 kW')
         return self.api.post(self._url('prendre/'), corps, format='json')
 
+    def _rendre(self):
+        return self.api.post(
+            self._url('rendre/'), {'etat': 'Réparé, propre'}, format='json')
+
     def test_prendre_puis_rendre(self, _dl):
-        r = self.api.post(self._url('rendre/'))
+        r = self._rendre()
         self.assertEqual(r.status_code, 409, r.content)
         r = self._prendre(serie='SN-9', etat='Boîtier rayé')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertTrue(r.data['chez_nous'])
         self.assertEqual(r.data['gardes'][0]['jours'], 0)
         self.assertEqual(self._prendre().status_code, 409)
-        r = self.api.post(self._url('rendre/'))
+        # D5 (revue écran) — sans l'état au retour, rien n'est rendu.
+        for corps in ({}, {'etat': ''}, {'etat': '   '}):
+            r = self.api.post(self._url('rendre/'), corps, format='json')
+            self.assertEqual(r.status_code, 400, r.content)
+        r = self._rendre()
         self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data['gardes'][0]['etat'], 'Boîtier rayé')
+        self.assertEqual(r.data['gardes'][0]['etat_retour'], 'Réparé, propre')
+        # D4 — sans nom saisi, l'identifiant ; jamais la société.
+        self.assertEqual(r.data['gardes'][0]['pris_par'], self.user.username)
         self.assertFalse(r.data['chez_nous'])
         self.assertIsNotNone(r.data['gardes'][0]['rendu_le'])
         self.ticket.refresh_from_db()
@@ -173,7 +185,7 @@ class D19GardeAppareilTest(TestCase):
         self._prendre(etat='Boîtier rayé')
         r = self.api.get(self._url('1/recu/retour/'))
         self.assertEqual(r.status_code, 404)
-        self.api.post(self._url('rendre/'))
+        self.assertEqual(self._rendre().status_code, 200)
         for sens in ('prise', 'retour'):
             r = self.api.get(self._url(f'1/recu/{sens}/'))
             self.assertEqual(r.status_code, 200)
@@ -181,7 +193,12 @@ class D19GardeAppareilTest(TestCase):
         self.ticket.refresh_from_db()
         html = html_recu(self.ticket, gardes(self.ticket)[0], 'retour')
         self.assertIn('Reçu de retour', html)
-        self.assertIn('Boîtier rayé', html)
+        # Le client signe l'état au RETOUR : celui de la prise n'y est pas.
+        self.assertIn('Réparé, propre', html)
+        self.assertNotIn('Boîtier rayé', html)
+        prise = html_recu(self.ticket, gardes(self.ticket)[0], 'prise')
+        self.assertIn('Boîtier rayé', prise)
+        self.assertNotIn('Réparé, propre', prise)
         self.assertEqual(html.count('Signature'), 2)
         for interdit in ('31-08', 'loi ', 'garantie', 'Garantie', 'prix',
                          'MAD', 'Onduleur en défaut'):

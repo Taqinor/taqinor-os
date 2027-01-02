@@ -122,4 +122,13 @@ describe('TicketDetail — D18 rendez-vous : prévenir le client', () => {
     await user.click(await screen.findByRole('button', { name: 'Message « rendez-vous posé »' }))
     expect(await screen.findByRole('dialog', { name: 'Message « rendez-vous posé » prêt' })).toBeInTheDocument()
   }, 60000)
+
+  it('hors des heures ouvrées : « Suivi client » garde le message en vue, sans bouton', async () => {
+    savApi.getMessageClient = vi.fn(() => Promise.resolve({ data: { texte: '', code: 'nuit', raison: 'Trop tard.' } }))
+    const user = userEvent.setup()
+    renderDetail(TICKET)
+    await user.click(await screen.findByText('Suivi client & SLA'))
+    expect(await screen.findByText(/^Message « rendez-vous posé » en attente/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Message « rendez-vous posé »' })).toBeNull()
+  }, 60000)
 })

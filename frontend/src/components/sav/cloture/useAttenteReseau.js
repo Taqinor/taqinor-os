@@ -14,22 +14,22 @@ const coupe = () => navigator.onLine === false
 
 export default function useAttenteReseau(envoyer) {
   const horsReseau = useSyncExternalStore(suivre, coupe)
-  const [attente, setAttente] = useState(null)
+  const [attente, setAttente] = useState(false)
   const dernier = useRef(envoyer)
   useEffect(() => { dernier.current = envoyer })
 
   useEffect(() => {
     if (!attente) return undefined
     // La saisie la plus récente part : elle a pu être corrigée en attendant.
-    const partir = () => { setAttente(null); dernier.current(attente.rapide) }
+    const partir = () => { setAttente(false); dernier.current() }
     window.addEventListener('online', partir, { once: true })
     return () => window.removeEventListener('online', partir)
   }, [attente])
 
-  const lancer = (rapide) => {
-    if (coupe()) { setAttente({ rapide }); return }
-    dernier.current(rapide)
+  const lancer = () => {
+    if (coupe()) { setAttente(true); return }
+    dernier.current()
   }
 
-  return { horsReseau, attente: !!attente, lancer }
+  return { horsReseau, attente, lancer }
 }

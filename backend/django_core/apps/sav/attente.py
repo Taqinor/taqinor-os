@@ -10,6 +10,7 @@ Deux natures d'attente :
 Rien n'est envoyé au client. Résoudre, clôturer ou annuler un ticket met fin
 à l'attente (``terminer_si_ticket_fini``, branché dans ``receivers.py``).
 """
+from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
@@ -17,6 +18,7 @@ from rest_framework import serializers
 
 from core.champs_stricts import DateStricte
 from core.conflit_etat import ConflitEtat
+from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 
 from . import activity
 from .models import Ticket
@@ -32,6 +34,11 @@ _CLIENT = Ticket.AttenteMotif.CLIENT
 @extend_schema_field(OpenApiTypes.STR)
 class _Motif(serializers.ChoiceField):
     pass
+
+
+#: Un motif exige sa date ; un corps vide reste l'ancien appel « client ».
+CORPS_ATTENTE = {EXTENSION_CORPS_RESSERRE: {'anyOf': [
+    {'required': ['retour_le']}, {'maxProperties': 0}]}}
 
 
 class MiseEnAttenteRequete(serializers.Serializer):
@@ -50,9 +57,15 @@ class MiseEnAttenteRequete(serializers.Serializer):
             raise serializers.ValidationError(
                 {'retour_le': ['Indiquez la date « à revoir le ».']})
         if retour is not None and retour < timezone.localdate():
-            raise serializers.ValidationError({'retour_le': [
+            # Dépend du jour, inexprimable au schéma : 409 (ENF11).
+            raise ConflitEtat({'retour_le': [
                 'La date « à revoir le » ne peut pas être dans le passé.']})
         return attrs
+
+
+def _relire(ticket):
+    """Après le verrou : la seconde personne juge l'état À JOUR."""
+    ticket.refresh_from_db(fields=['statut', 'annule', *CHAMPS])
 
 
 def _tracer(ticket, user, motif, retour):
@@ -68,10 +81,17 @@ def mettre_en_attente(ticket, user, data):
     """Met ``ticket`` en attente (ou change son attente) et trace le geste."""
     requete = MiseEnAttenteRequete(data=data)
     requete.is_valid(raise_exception=True)
+    _appliquer(ticket, user, requete.validated_data)
+
+
+@transaction.atomic
+def _appliquer(ticket, user, saisie):
+    Ticket.objects.select_for_update().get(pk=ticket.pk)
+    _relire(ticket)
     if ticket.statut not in Ticket.OPEN_STATUTS or ticket.annule:  # ASAV110
         raise ConflitEtat('Seul un ticket ouvert non annulé se met en attente.')
-    motif = requete.validated_data.get('motif')
-    retour = requete.validated_data.get('retour_le')
+    motif = saisie.get('motif')
+    retour = saisie.get('retour_le')
     if motif is None and retour is None and ticket.en_attente_client:
         return  # ancien appel répété : rien à changer
     motif = motif or _CLIENT
@@ -106,8 +126,11 @@ def _en_attente(ticket):
                 or ticket.attente_retour_le or ticket.attente_depuis)
 
 
+@transaction.atomic
 def reprendre(ticket, user):
     """Met fin à l'attente en cours (sans attente : ne fait rien)."""
+    Ticket.objects.select_for_update().get(pk=ticket.pk)
+    _relire(ticket)
     if not (ticket.en_attente_client or ticket.attente_motif
             or ticket.attente_retour_le):
         return
@@ -129,6 +152,11 @@ def terminer_si_ticket_fini(ticket):
         return
     if not _en_attente(ticket):
         return
-    _vider(ticket)
-    Ticket.objects.filter(pk=ticket.pk).update(
-        **{champ: getattr(ticket, champ) for champ in CHAMPS})
+    with transaction.atomic():  # le cumul de pause part de l'état à jour
+        Ticket.objects.select_for_update().get(pk=ticket.pk)
+        _relire(ticket)
+        if not _en_attente(ticket):
+            return
+        _vider(ticket)
+        Ticket.objects.filter(pk=ticket.pk).update(
+            **{champ: getattr(ticket, champ) for champ in CHAMPS})

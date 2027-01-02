@@ -195,7 +195,7 @@ describe('GardeAppareil — D19 appareil emporté puis rendu', () => {
   it('chez nous : jours gardés, reçu de prise, puis rendre', async () => {
     savApi.getGardeAppareil
       .mockResolvedValueOnce(etat([garde()]))
-      .mockResolvedValue(etat([garde({ rendu_le: '2026-03-08T10:00:00Z' })]))
+      .mockResolvedValue(etat([garde({ rendu_le: '2026-03-08T10:00:00Z', etat_retour: 'Réparé' })]))
     savApi.rendreAppareil.mockResolvedValue({})
     const user = userEvent.setup()
     render(<GardeAppareil ticketId={5} peutGerer />)
@@ -204,10 +204,15 @@ describe('GardeAppareil — D19 appareil emporté puis rendu', () => {
     await user.click(screen.getByRole('button', { name: 'Reçu de prise' }))
     expect(savApi.recuGardePdf).toHaveBeenCalledWith(5, 1, 'prise')
     expect(downloadBlob).toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Rendre l\'appareil' }))
-    expect(savApi.rendreAppareil).toHaveBeenCalledWith(5)
+    // D5 (revue écran) — le client signe ce reçu : l'état au retour est exigé.
+    const rendre = screen.getByRole('button', { name: 'Rendre l\'appareil' })
+    expect(rendre).toBeDisabled()
+    await user.type(screen.getByLabelText('État au retour'), 'Réparé, boîtier propre')
+    await user.click(rendre)
+    expect(savApi.rendreAppareil).toHaveBeenCalledWith(5, { etat: 'Réparé, boîtier propre' })
     expect(await screen.findByText('Gardé 7 jours')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reçu de retour' })).toBeInTheDocument()
+    expect(screen.getByText('État au retour : Réparé')).toBeInTheDocument()
   })
 
   it('lecture seule : aucun geste proposé', async () => {

@@ -183,16 +183,21 @@ export function MessagesARetrouver({ ticket, proposer }) {
         && { id, reference, cas: 'rdv_pose', nouvelle: jour },
     ].filter(Boolean)
   }, [id, reference, statut, annule, jour])
-  const lignes = useBrouillons(messages).filter((l) => l.texte)
+  const lignes = useBrouillons(messages).filter((l) => l.texte || l.code === 'nuit')
   if (lignes.length === 0) return null
   return (
     <div className="flex flex-wrap gap-2">
-      {lignes.map(({ message: m }) => (
+      {lignes.map(({ message: m, texte }) => (!texte ? (
+        // Retenu : la fiche le garde en vue, le bouton reviendra à l'heure ouvrée.
+        <p key={cleDe(m)} className="w-full text-sm text-muted-foreground">
+          Message « {LIBELLES[m.cas]} » en attente : il pourra être envoyé ici pendant les heures et jours travaillés.
+        </p>
+      ) : (
         <Button key={cleDe(m)} type="button" variant="outline" size="sm" className={BOUTON}
                 onClick={() => proposer(m)}>
           Message « {LIBELLES[m.cas]} »
         </Button>
-      ))}
+      )))}
     </div>
   )
 }

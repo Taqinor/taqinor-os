@@ -13,7 +13,7 @@ import { useAlarmesOuvertes, useInterventions, useProduits, useReferentiels } fr
 /* NTSRV30 / XS-S5 — clôture d'un ticket sur UN écran à défiler : photo, pièce
    posée, cause, remède, compte rendu, à distance ou sur site, lien d'enquête,
    puis un bouton principal toujours visible. Cause et remède sont exigés, avec
-   une sortie honnête (XS-S12) ; « Clôture rapide » garde le raccourci.
+   une sortie honnête (XS-S12) ; aucun raccourci ne les contourne.
 
    La transition de statut part D'ABORD (ASAV42/54 : un refus serveur n'écrit
    rien), le reste ensuite. Seule exception : les pièces d'une CLÔTURE partent
@@ -32,7 +32,7 @@ const DIAGNOSTIC = [
 export default function TicketClotureWizard(props) {
   const { ticket, onAnnuler, statutCible = 'cloture', canalPropose } = props
   // XS-F24 — `canalPropose` ne change que le point de départ : la comparaison
-  // au ticket reste la vraie, donc « Clôture rapide » écrit aussi le canal.
+  // au ticket reste la vraie.
   const [saisie, setSaisie] = useState(() => ({
     ...saisieInitiale(ticket), ...(canalPropose && { canal: canalPropose }),
   }))
@@ -59,14 +59,14 @@ export default function TicketClotureWizard(props) {
     attente: reseau.attente || envoi.enCours }
 
   const valider = () => {
-    // Après la clôture d'un raccourci, ou sur un refus « non facturé » : rien d'exigé.
-    const exige = !envoi.refus && !(envoi.partis.statut && envoi.rapide) && !verrou
+    // Sur un refus « non facturé » : rien d'exigé, la fiche prend la main.
+    const exige = !envoi.refus && !verrou
     if (exige && manquants.length) {
       setTente(true)
       racine.current?.querySelector(`[data-champ="${manquants[0].champ}"]`)?.focus()
       return
     }
-    reseau.lancer(false)
+    reseau.lancer()
   }
 
   if (brouillon.retrouve) {

@@ -253,7 +253,8 @@ class TroisLignesTests(TestCase):
              ligne['decide_le']),
             ('couvert', self.today + timedelta(days=30), 'Pose à revoir',
              self.today))
-        self.assertTrue(ligne['decide_par'])
+        # D4 (revue écran) — jamais un tiret : sans nom saisi, l'identifiant.
+        self.assertEqual(ligne['decide_par'], self.user.username)
         self.assertEqual(
             self._decider(ticket, verdict='payant').status_code, 200)
         ticket.refresh_from_db()
@@ -299,12 +300,13 @@ class TroisLignesTests(TestCase):
 
     def test_decision_refusee_si_incomplete(self):
         ticket = self._ticket('SAV-D3-8', jours=0)
-        for corps in ({'motif': ''}, {'verdict': 'a_confirmer'},
-                      {'ligne': 'toiture'},
-                      {'verdict': 'payant', 'fin': str(self.today)},
-                      {'fin': str(self.today - timedelta(days=1))}):
+        for corps, code in (
+                ({'motif': ''}, 400), ({'verdict': 'a_confirmer'}, 400),
+                ({'ligne': 'toiture'}, 400),
+                ({'verdict': 'payant', 'fin': str(self.today)}, 409),
+                ({'fin': str(self.today - timedelta(days=1))}, 409)):
             r = self._decider(ticket, **corps)
-            self.assertEqual(r.status_code, 400, (corps, r.content))
+            self.assertEqual(r.status_code, code, (corps, r.content))
         ticket.refresh_from_db()
         self.assertFalse(ticket.couverture_decisions)
 

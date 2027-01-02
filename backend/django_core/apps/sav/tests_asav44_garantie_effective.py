@@ -135,10 +135,12 @@ class DeuxGarantiesTests(TestCase):
 
     def test_saisie_refusee_si_incomplete(self):
         eq = self._equipement('A44-D3', 10)
-        for corps in ({'source': ''}, {'source': '   '}, {'fin': None},
-                      {'debut': str(self.today + timedelta(days=60))}):
+        for corps, code in (
+                ({'source': ''}, 400), ({'source': '   '}, 400),
+                ({'fin': None}, 400),
+                ({'debut': str(self.today + timedelta(days=60))}, 409)):
             r = self._saisir(eq, **corps)
-            self.assertEqual(r.status_code, 400, (corps, r.content))
+            self.assertEqual(r.status_code, code, (corps, r.content))
         eq.refresh_from_db()
         self.assertIsNone(eq.garantie_fabricant_fin)
 

@@ -37,21 +37,18 @@ export function manques(saisie) {
 }
 
 // Valeur à écrire pour cause/remède, ou `undefined` (rien à écrire).
-function valeurReferentiel(ancien, choix, sans, rapide) {
+function valeurReferentiel(ancien, choix, sans) {
   if (sans) return ancien ? null : undefined
-  if (!choix || (rapide && choix === String(ancien ?? ''))) return undefined
-  return Number(choix)
+  return choix ? Number(choix) : undefined
 }
 
-// Champs du ticket à écrire. « Clôture rapide » sans rien de changé : `null`.
-export function champsDuTicket(ticket, saisie, rapide) {
+// Champs du ticket à écrire.
+export function champsDuTicket(ticket, saisie) {
   const champs = {}
-  const cause = valeurReferentiel(ticket.cause, saisie.cause, saisie.sansCause, rapide)
-  const remede = valeurReferentiel(ticket.remede, saisie.remede, saisie.sansRemede, rapide)
+  const cause = valeurReferentiel(ticket.cause, saisie.cause, saisie.sansCause)
+  const remede = valeurReferentiel(ticket.remede, saisie.remede, saisie.sansRemede)
   if (cause !== undefined) champs.cause = cause
   if (remede !== undefined) champs.remede = remede
-  const canalInchange = saisie.canal === (ticket.canal_resolution || 'sur_site')
-  if (rapide && canalInchange && Object.keys(champs).length === 0) return null
   return { ...champs, canal_resolution: saisie.canal }
 }
 

@@ -18,14 +18,14 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
-from apps.parametres.selectors import nom_intervenant
 from apps.ventes.utils.pdf import _company_context, _html_to_pdf
 from authentication.permissions import HasPermissionOrLegacy
+from core.champs_stricts import ChaineStricte
 from core.conflit_etat import ConflitEtat
+from core.texte_libre import pour_document, sans_montant
 
 from . import activity, selectors_assistant as lectures
 from .models import Ticket
-from .pdf import _document, _lu
 
 PRISE = 'prise'
 RETOUR = 'retour'
@@ -40,6 +40,12 @@ class _Prise(serializers.Serializer):
         required=False, allow_blank=True, max_length=100)
 
 
+class _Retour(serializers.Serializer):
+    etat = ChaineStricte(max_length=500, error_messages={
+        'blank': "Écrivez l'état de l'appareil au retour.",
+        'required': "Écrivez l'état de l'appareil au retour."})
+
+
 _APPAREIL = inline_serializer('SavGardeAppareilLie', {
     'designation': serializers.CharField(),
     'serie': serializers.CharField()}, allow_null=True)
@@ -52,6 +58,7 @@ _GARDE = inline_serializer('SavGardeLigne', {
     'pris_par': serializers.CharField(),
     'rendu_le': serializers.DateTimeField(allow_null=True),
     'rendu_par': serializers.CharField(),
+    'etat_retour': serializers.CharField(),
     'jours': serializers.IntegerField()}, many=True)
 _ETAT = inline_serializer('SavGardesAppareil', {
     'chez_nous': serializers.BooleanField(),
@@ -86,10 +93,11 @@ def gardes(ticket):
                 'etat': entree.get('etat', ''),
                 'pris_le': entree['le'],
                 'pris_par': entree.get('par_nom', ''),
-                'rendu_le': None, 'rendu_par': ''})
+                'rendu_le': None, 'rendu_par': '', 'etat_retour': ''})
         elif lignes:
             lignes[-1].update(
-                rendu_le=entree['le'], rendu_par=entree.get('par_nom', ''))
+                rendu_le=entree['le'], rendu_par=entree.get('par_nom', ''),
+                etat_retour=entree.get('etat', ''))
     for ligne in lignes:
         fin = (_jour(ligne['rendu_le']) if ligne['rendu_le']
                else timezone.localdate())
@@ -105,11 +113,12 @@ def _etat(ticket):
     lignes = gardes(ticket)
     appareil = _appareil_lie(ticket)
     if appareil:
-        appareil = {cle: _lu(valeur) for cle, valeur in appareil.items()}
+        appareil = {cle: sans_montant(valeur) for cle, valeur in appareil.items()}
     return {'chez_nous': _chez_nous(lignes), 'appareil': appareil,
-            'gardes': [dict(ligne, etat=_lu(ligne['etat']),
-                            designation=_lu(ligne['designation']),
-                            serie=_lu(ligne['serie'])) for ligne in lignes]}
+            'gardes': [dict(ligne, etat=sans_montant(ligne['etat']),
+                            etat_retour=sans_montant(ligne['etat_retour']),
+                            designation=sans_montant(ligne['designation']),
+                            serie=sans_montant(ligne['serie'])) for ligne in lignes]}
 
 
 def _ticket(request, pk):
@@ -141,7 +150,7 @@ def _inscrire(ticket, user, action, data=None):
     frais = Ticket.objects.select_for_update().get(pk=ticket.pk)
     chez_nous = _chez_nous(gardes(frais))
     ligne = {'action': action, 'par': user.pk,
-             'par_nom': nom_intervenant(user, frais.company) or '',
+             'par_nom': activity.nom_a_l_ecran(user),
              'le': timezone.now().isoformat()}
     if action == PRISE:
         if frais.annule:
@@ -151,6 +160,10 @@ def _inscrire(ticket, user, action, data=None):
         ligne.update(_saisie_prise(frais, data))
     elif not chez_nous:
         raise ConflitEtat({'detail': "Cet appareil n'est pas chez nous."})
+    else:
+        saisie = _Retour(data=data)
+        saisie.is_valid(raise_exception=True)
+        ligne['etat'] = saisie.validated_data['etat']
     frais.gardes_appareil = [*(frais.gardes_appareil or []), ligne]
     frais.save(update_fields=['gardes_appareil', 'date_modification'])
     activity.log_note(frais, user, (
@@ -177,8 +190,12 @@ def html_recu(ticket, garde, sens):
               _ligne('Appareil', garde['designation'])]
     if garde['serie']:
         lignes.append(_ligne('N° de série', garde['serie']))
-    if garde['etat']:
-        lignes.append(_ligne('État constaté', _document(garde['etat'])))
+    # Papier signé : chaque reçu ne dit que l'état constaté CE jour-là.
+    etat = garde['etat'] if sens == PRISE else garde['etat_retour']
+    if etat:
+        lignes.append(_ligne(
+            'État constaté' if sens == PRISE else 'État au retour',
+            pour_document(etat)))
     lignes.append(_ligne('Emporté le', le(garde['pris_le'])))
     if sens == RETOUR:
         lignes.append(_ligne('Rendu le', le(garde['rendu_le'])))
@@ -225,13 +242,13 @@ def prendre_appareil(request, pk):
     return Response(_etat(ticket))
 
 
-@extend_schema(request=None, responses={200: _ETAT})
+@extend_schema(request=_Retour, responses={200: _ETAT})
 @api_view(['POST'])
 @permission_classes([HasPermissionOrLegacy('sav_gerer')])
 def rendre_appareil(request, pk):
     """``POST …/garde-appareil/rendre/``."""
     return Response(_etat(_inscrire(
-        _ticket(request, pk), request.user, RETOUR)))
+        _ticket(request, pk), request.user, RETOUR, request.data)))
 
 
 @extend_schema(

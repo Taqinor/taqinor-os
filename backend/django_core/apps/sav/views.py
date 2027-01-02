@@ -60,7 +60,7 @@ from .models import (
     WorksheetMaintenanceModele, TicketWorksheet, Probleme, ProblemeIncident,
 )
 from .dateutils import add_months
-from .droits_sav import PeutSaisirSuivi, permissions_bureau, permissions_du_suivi
+from .droits_sav import PeutSaisirSuivi, permissions_bureau
 from .query_params import (
     CORPS_ACTIONS_GROUPEES_VALEUR_REQUISE, CORPS_TICKET_CLIENT_OU_EQUIPEMENT,
     DATE_OU_VIDE, ENTIER_ID, ID_MAX, LIMITE_MAX, ORDRES_PROBLEME, ORDRES_PROBLEME_SCHEMA, ou_vide,
@@ -417,15 +417,10 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
                 'etiquettes', 'registre_garanties', 'historique',
                 'estimations_maintenance', 'disponibilite']:
             return [HasPermissionOrLegacy('equipement_voir')()]
-        elif self.action in WRITE_ACTIONS + [
-                # ZMFG12 — mise au rebut / réactivation, réservé responsable/
-                # admin (spec : action motivée, pas une simple écriture de
-                # champ).
-                'mettre_au_rebut', 'reactiver_rebut']:
-            if self.action in ('mettre_au_rebut', 'reactiver_rebut'):  # ADRG39 : + equipement_gerer
-                return [IsResponsableOrAdmin(), HasPermissionOrLegacy('equipement_gerer')()]
+        elif self.action in WRITE_ACTIONS:
             return [HasPermissionOrLegacy('equipement_gerer')()]
-        return permissions_du_suivi(self)
+        # Mise au rebut / réactivation (ZMFG12, ADRG39) : droit déclaré sur l'action.
+        return declared_action_permissions(self) or [IsAdminRole()]
 
     @extend_schema(responses=HistoriqueLigneSerializer(many=True))
     @action(detail=True, methods=['get'], pagination_class=None)
@@ -547,7 +542,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
     @extend_schema(
         request=_SCHEMA_REBUT, responses=EquipementSerializer)
     @action(detail=True, methods=['post'], url_path='mettre-au-rebut',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsResponsableOrAdmin, HasPermissionOrLegacy('equipement_gerer')])
     def mettre_au_rebut(self, request, pk=None):
         """ZMFG12 — Mise au rebut motivée (motif obligatoire, réservé
         responsable/admin). Fige les horloges de garantie (aucun recalcul
@@ -573,7 +568,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
 
     @extend_schema(request=None, responses=EquipementSerializer)
     @action(detail=True, methods=['post'], url_path='reactiver-rebut',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsResponsableOrAdmin, HasPermissionOrLegacy('equipement_gerer')])
     def reactiver_rebut(self, request, pk=None):
         """ZMFG12 — Réactivation d'un équipement au rebut (retour au parc
         actif et aux générations de visites préventives)."""
@@ -2694,7 +2689,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                 return Response({'detail': str(exc)}, status=400)
         return Response(TicketWorksheetSerializer(worksheet).data)
 
-    @extend_schema(request=attente.MiseEnAttenteRequete)
+    @extend_schema(request=attente.MiseEnAttenteRequete, extensions=attente.CORPS_ATTENTE)
     @action(detail=True, methods=['post'], url_path='attente-client',
             permission_classes=[HasPermissionOrLegacy('sav_gerer')])
     def attente_client(self, request, pk=None):

@@ -3,7 +3,7 @@
    Tout vient du serveur ; ce qui est inconnu n'est pas affiché. */
 import { Button } from '../../ui'
 import { formatDate } from '../../lib/format'
-import { BOUTON, CARTE } from './pagePublique'
+import { BOUTON, CARTE, NOMS } from './pagePublique'
 
 const ATTENTES = {
   client: 'Nous attendons votre réponse.',
@@ -12,12 +12,6 @@ const ATTENTES = {
   retour: 'Une nouvelle visite est à prévoir.',
 }
 const PROCHAINES = { rendez_vous: 'Rendez-vous prévu le', point: 'Nous refaisons le point le' }
-const NOMS = {
-  recue: 'Demande reçue',
-  prise_en_charge: 'Prise en charge',
-  intervention: 'Intervention',
-  resolu: 'Résolu',
-}
 
 const jour = (d) => formatDate(d, { long: true })
 

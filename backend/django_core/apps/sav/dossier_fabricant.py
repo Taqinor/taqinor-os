@@ -11,16 +11,20 @@ import unicodedata
 from datetime import date, timedelta
 
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter, extend_schema, extend_schema_field, inline_serializer,
+)
 from rest_framework import serializers
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule
+from core.conflit_etat import ConflitEtat
 from core.parseurs import PARSEURS_JSON
 
 from . import activity
+from .champs_corps import sans_substituts
 from .droits_sav import EcritureBureauSav
 from .models import Equipement, SavSlaSettings, Ticket, WarrantyClaim
 from .query_params import ENTIER_ID, entier_param
@@ -53,11 +57,14 @@ def valider_delais_marques(valeur):
         return None
     if not isinstance(valeur, dict):
         raise serializers.ValidationError('Un réglage par marque est attendu.')
+    valeur = sans_substituts(valeur)
     propre, vues = {}, set()
     for marque, delais in valeur.items():
         cle = cle_marque(marque)
         if not cle or cle in vues or len(marque) > 100 or '\x00' in marque:
-            raise serializers.ValidationError(f'Marque refusée : « {marque} ».')
+            # Nom de clé : inexprimable au schéma 3.0, donc 409 (ENF11).
+            raise ConflitEtat({'delais_garantie_marques': [
+                f'Marque refusée : « {marque} ».']})
         vues.add(cle)
         if not isinstance(delais, dict) or set(delais) - set(CLES_DELAI):
             raise serializers.ValidationError(f'{marque} : réglage inconnu.')
@@ -68,6 +75,16 @@ def valider_delais_marques(valeur):
                     f'{marque} : un nombre de jours entre 1 et {JOURS_MAX}, ou vide.')
         propre[marque.strip()] = delais
     return propre
+
+
+@extend_schema_field({
+    'type': 'object', 'nullable': True, 'additionalProperties': {
+        'type': 'object', 'additionalProperties': False, 'properties': {
+            cle: {'type': 'integer', 'nullable': True, 'minimum': 1,
+                  'maximum': JOURS_MAX} for cle in CLES_DELAI}}})
+class DelaisMarquesField(serializers.JSONField):
+    def to_internal_value(self, data):
+        return valider_delais_marques(data)
 
 
 def delais_par_marque(company):
@@ -310,7 +327,7 @@ def noter_etape(request, pk):
     jour = _jour(brut) if brut else timezone.localdate()
     refus = _refus_etape(claim, etape, jour)
     if refus:
-        raise ValidationError({'date': [refus]})
+        raise ConflitEtat({'date': [refus]})  # selon l'état du dossier
     champ, libelle = GESTES[etape]
     setattr(claim, champ, jour)
     claim.save(update_fields=[champ])

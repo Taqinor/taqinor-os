@@ -25,7 +25,7 @@ from apps.stock.permissions import MasqueMontantsAchatMixin
 from .regles_vues import refus_appareil_hors_chantier
 from .messages_client import TextesClientField  # D1 / D18
 from .champs_corps import TexteSansSubstitut, sans_substituts
-from .dossier_fabricant import valider_delais_marques
+from .dossier_fabricant import DelaisMarquesField
 from .supervision_fiche import SupervisionFicheMixin
 from .points_entretien import precedente
 from .textes_reserves import valeurs_lues
@@ -871,7 +871,8 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
             attrs.pop('date_ouverture', None)
         refus = refus_appareil_hors_chantier(self.instance, attrs)
         if refus:
-            raise serializers.ValidationError({'equipement': [refus]})
+            # Relation entre deux objets, inexprimable au schéma : 409 (ENF11).
+            raise ConflitEtat({'equipement': [refus]})
         return super().validate(attrs)
 
     def update(self, instance, validated_data):
@@ -891,6 +892,7 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
 @extend_schema_serializer(many=False)
 class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
     textes_client = TextesClientField(required=False, allow_null=True)
+    delais_garantie_marques = DelaisMarquesField(required=False, allow_null=True)
 
     class Meta:
         model = SavSlaSettings
@@ -921,9 +923,6 @@ class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
             'sla_response_days', 'sla_resolution_days', 'sla_warning_days',
             'auto_cloture_jours', 'recidive_fenetre_jours',
             'visites_avance_jours')}
-
-    def validate_delais_garantie_marques(self, valeur):
-        return valider_delais_marques(valeur)
 
 
 # ── FG82 — Checklist templates ────────────────────────────────────────────────

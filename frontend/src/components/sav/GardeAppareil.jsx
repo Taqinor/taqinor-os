@@ -9,7 +9,7 @@ import { frError } from '../../pages/sav/ticketsLogique'
 import { Button, FormField, Input, Textarea } from '../../ui'
 import { SectionRepliee } from './SectionRepliee'
 
-const VIDE = { designation: '', serie: '', etat: '' }
+const VIDE = { designation: '', serie: '', etat: '', retour: '' }
 const jourCourt = (iso) => new Date(iso).toLocaleDateString('fr-FR')
 const duree = (jours) => (jours === 0 ? 'depuis aujourd\'hui' : `depuis ${jours} jour${jours > 1 ? 's' : ''}`)
 const garde = (jours) => (jours === 0 ? 'Rendu le jour même' : `Gardé ${jours} jour${jours > 1 ? 's' : ''}`)
@@ -21,6 +21,7 @@ function Garde({ ligne, recu }) {
         {ligne.designation}{ligne.serie ? ` (série ${ligne.serie})` : ''}
       </span>
       {ligne.etat && <span className="text-muted-foreground">État constaté : {ligne.etat}</span>}
+      {ligne.etat_retour && <span className="text-muted-foreground">État au retour : {ligne.etat_retour}</span>}
       <span className="text-muted-foreground">
         Emporté le {jourCourt(ligne.pris_le)}{ligne.pris_par ? ` par ${ligne.pris_par}` : ''}
         {ligne.rendu_le ? `, rendu le ${jourCourt(ligne.rendu_le)}` : ''}
@@ -83,10 +84,18 @@ export default function GardeAppareil({ ticketId, peutGerer }) {
         </ul>
       )}
       {peutGerer && data?.chez_nous && (
-        <Button type="button" variant="outline" className="min-h-11 self-start" disabled={occupe}
-                onClick={() => agir(() => savApi.rendreAppareil(ticketId), 'Retour non enregistré.')}>
-          Rendre l&apos;appareil
-        </Button>
+        <>
+          <FormField label="État au retour" htmlFor="garde-retour"
+                     hint="Écrit sur le reçu de retour que le client signe.">
+            <Input id="garde-retour" maxLength={500} value={saisie.retour} onChange={maj('retour')} />
+          </FormField>
+          <Button type="button" variant="outline" className="min-h-11 self-start"
+                  disabled={occupe || !saisie.retour.trim()}
+                  onClick={() => agir(() => savApi.rendreAppareil(ticketId, { etat: saisie.retour.trim() }),
+                    'Retour non enregistré.')}>
+            Rendre l&apos;appareil
+          </Button>
+        </>
       )}
       {peutGerer && data && !data.chez_nous && (
         <>
@@ -108,7 +117,8 @@ export default function GardeAppareil({ ticketId, peutGerer }) {
           </FormField>
           <Button type="button" variant="outline" className="min-h-11 self-start"
                   disabled={occupe || (!data.appareil && !saisie.designation.trim())}
-                  onClick={() => agir(() => savApi.prendreAppareil(ticketId, saisie), 'Prise non enregistrée.')}>
+                  onClick={() => agir(() => savApi.prendreAppareil(ticketId, {
+                    designation: saisie.designation, serie: saisie.serie, etat: saisie.etat }), 'Prise non enregistrée.')}>
             Emporter l&apos;appareil
           </Button>
         </>

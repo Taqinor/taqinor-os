@@ -87,6 +87,14 @@ function rendre(id) {
   </MemoryRouter></Provider>)
 }
 
+/** Remplir cause et remède dans l'assistant, puis son bouton principal. */
+async function terminer(bouton, assistant) {
+  const zone = within(assistant ?? await screen.findByRole('region', { name: 'Assistant de clôture' }))
+  fireEvent.click(await zone.findByRole('button', { name: 'Surchauffe' }))
+  fireEvent.click(await zone.findByRole('button', { name: 'Remplacement ventilateur' }))
+  fireEvent.click(zone.getByRole('button', { name: bouton }))
+}
+
 describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche', () => {
   it('résolution par l\'assistant, puis cause saisie sur deux fiches : un regroupement apparaît', async () => {
     const user = userEvent.setup()
@@ -126,7 +134,7 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     expect(regroupements()).toHaveLength(1)
   }, 180000)
 
-  it('ACSV105 — « Clôture rapide » refusée (non facturé) : le forçage motivé est offert sans cause/remède', async () => {
+  it('ACSV105 — clôture refusée (non facturé) : le forçage motivé est offert, la cause saisie est gardée', async () => {
     const user = userEvent.setup()
     rendre(4)
     await screen.findByText('Ticket SAV — SAV-4', { exact: false })
@@ -134,13 +142,14 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     await user.click(statut)
     await user.click(await screen.findByRole('option', { name: 'Clôturé' }))
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
-    await user.click(await screen.findByRole('button', { name: 'Clôture rapide' }))
+    await terminer('Clôturer le ticket')
+    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer la saisie, puis clôturer sans facture' }))
     const bloc = await screen.findByTestId('cloture-sans-facture')
     expect(screen.queryByRole('region', { name: 'Assistant de clôture' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Motif de la clôture sans facture'), { target: { value: 'Geste commercial' } })
     fireEvent.click(within(bloc).getByRole('button', { name: 'Clôturer sans facture' }))
     await waitFor(() => expect(serveur.tickets[4].statut).toBe('cloture'))
-    expect(serveur.tickets[4].cause).toBeNull()
+    expect(serveur.tickets[4].cause).toBe(11)
   }, 60000)
 
   it('XS-S6 — les autres saisies partent à l\'ouverture de l\'assistant, et sa cause n\'est pas écrasée', async () => {
@@ -179,7 +188,8 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     }
     await choisir('Résolu', 'Clôturé')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
-    await user.click(await screen.findByRole('button', { name: 'Clôture rapide' }))
+    await terminer('Clôturer le ticket')
+    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer la saisie, puis clôturer sans facture' }))
     const bloc = await screen.findByTestId('cloture-sans-facture')
     await choisir('Normale', 'Urgente')
     fireEvent.change(screen.getByLabelText('Motif de la clôture sans facture'), { target: { value: 'Geste commercial' } })
@@ -228,14 +238,14 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     expect(screen.queryByRole('button', { name: 'Clôturer' })).not.toBeInTheDocument()
   }, 120000)
 
-  it('XS-F24 — « Réglé à distance » ouvre la résolution avec « À distance » déjà choisi, même en clôture rapide', async () => {
+  it('XS-F24 — « Réglé à distance » ouvre la résolution avec « À distance » déjà choisi', async () => {
     const user = userEvent.setup()
     rendre(10)
     await screen.findByText('Ticket SAV — SAV-10', { exact: false })
     await user.click(screen.getByRole('button', { name: 'Réglé à distance' }))
     const assistant = await screen.findByRole('region', { name: 'Assistant de clôture' })
     expect(within(assistant).getByRole('button', { name: 'À distance' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(within(assistant).getByRole('button', { name: 'Clôture rapide' }))
+    await terminer('Résoudre le ticket', assistant)
     await waitFor(() => expect(serveur.tickets[10].canal_resolution).toBe('a_distance'))
     expect(serveur.tickets[10].statut).toBe('resolu')
   }, 120000)
@@ -248,7 +258,7 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     await screen.findByText('Ticket SAV — SAV-11', { exact: false })
     await user.click(screen.getByRole('button', { name: 'Réglé à distance' }))
     const assistant = await screen.findByRole('region', { name: 'Assistant de clôture' })
-    await user.click(within(assistant).getByRole('button', { name: 'Clôture rapide' }))
+    await terminer('Résoudre le ticket', assistant)
     await waitFor(() => expect(serveur.tickets[11].statut).toBe('resolu'))
     expect(savApi.reglerADistanceTicket).toHaveBeenCalledTimes(1)
     expect(savApi.resoudreTicket).not.toHaveBeenCalled()

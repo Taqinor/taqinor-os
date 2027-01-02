@@ -279,6 +279,17 @@ describe('TicketDetail — XS-F5 date de tournée dans l\'en-tête', () => {
     expect(date).toHaveValue(ymdLocal(demain))
   })
 
+  it('« Demain » un samedi : l’écran avertit et propose le jour travaillé suivant', async () => {
+    savApi.getJourTravaille = vi.fn((d) => Promise.resolve({ data: {
+      date: d, travaille: d === '2099-03-09', prochain: '2099-03-09' } }))
+    const date = await ouvrir({ ...baseTicket, date_tournee: null })
+    fireEvent.change(date, { target: { value: '2099-03-08' } })
+    expect(await screen.findByText(/jour non travaillé\. Le client verra cette date\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /lundi 9 mars/ }))
+    expect(date).toHaveValue('2099-03-09')
+    await waitFor(() => expect(screen.queryByText(/jour non travaillé/)).toBeNull())
+  })
+
   it('date refusée : dit que le reste est enregistré, pas la date', async () => {
     savApi.replanifierTicket.mockRejectedValueOnce({ response: { data: { detail: 'Refusé.' } } })
     const date = await ouvrir()

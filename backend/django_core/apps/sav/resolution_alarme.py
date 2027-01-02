@@ -11,7 +11,9 @@ from rest_framework.decorators import api_view, parser_classes, permission_class
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
-from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
+from authentication.permissions import (
+    HasPermissionOrLegacy, IsResponsableOrAdmin, LectureDuModule,
+)
 from core.parseurs import PARSEURS_JSON
 
 from . import activity
@@ -22,7 +24,7 @@ from .views import _tickets_visibles
 
 @extend_schema(request=None, responses=AlarmeOnduleurSerializer)
 @api_view(['POST'])
-@permission_classes([IsResponsableOrAdmin])
+@permission_classes([IsResponsableOrAdmin, HasPermissionOrLegacy('sav_gerer')])
 @parser_classes(PARSEURS_JSON)
 def resoudre_alarme(request, pk):
     alarme = AlarmeOnduleur.objects.filter(

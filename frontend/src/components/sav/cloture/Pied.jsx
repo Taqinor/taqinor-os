@@ -60,12 +60,6 @@ export default function Pied({ envoi, enRevision, manquants, tente, onValider, o
         {libellePrincipal(envoi, enRevision)}
       </Button>
       <div className="flex flex-wrap justify-between gap-2">
-        {!parti && !refus && (
-          <Button type="button" variant="outline" className="min-h-11" disabled={enCours || termine || reseau.attente}
-            onClick={() => reseau.lancer(true)}>
-            Clôture rapide
-          </Button>
-        )}
         {parti && !termine ? (
           <Button type="button" variant="ghost" className="min-h-11" disabled={enCours} onClick={envoi.fermer}>
             Fermer sans envoyer le reste

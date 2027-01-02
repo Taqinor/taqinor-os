@@ -5,9 +5,9 @@ import { Provider } from 'react-redux'
 /* NTSRV30 / XS-S5 — Clôture d'un ticket sur UN écran à défiler.
 
    Critère d'acceptation : un agent novice ne peut pas refermer un ticket en
-   oubliant cause/remède (ou sans dire pourquoi il n'y en a pas — XS-S12), un
-   agent expert garde l'ancien raccourci « Clôture rapide » en un clic, et un
-   envoi qui échoue au milieu ne fait perdre aucune saisie.
+   oubliant cause/remède (ou sans dire pourquoi il n'y en a pas — XS-S12),
+   aucun raccourci ne contourne cette règle (D1, revue écran), et un envoi
+   qui échoue au milieu ne fait perdre aucune saisie.
    SOLMVP41 — l'étape « Créer un article KB » est partie avec l'app kb
    (Groupe SOLMVP) ; ses tests dédiés partent avec elle. */
 
@@ -160,7 +160,7 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     expect(await screen.findByText('https://exemple.test/suivi/jeton-9')).toBeInTheDocument()
     expect(savApi.lienClientTicket).toHaveBeenCalledWith(9)
     await waitFor(() => expect(onTermine).toHaveBeenCalledWith(
-      { rapide: false, lienEnquete: 'https://exemple.test/suivi/jeton-9' }))
+      { lienEnquete: 'https://exemple.test/suivi/jeton-9' }))
   })
 
   it('n\'appelle pas l\'enquête quand la case est décochée', async () => {
@@ -172,34 +172,35 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
     expect(savApi.lienClientTicket).not.toHaveBeenCalled()
   })
 
-  it('garde le raccourci « Clôture rapide » en un clic', async () => {
-    const onTermine = vi.fn()
-    await rendreEtChargerReferentiels({ onTermine })
-    cliquer('Clôture rapide')
-    await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalledWith(9))
-    await waitFor(() => expect(onTermine).toHaveBeenCalledWith({ rapide: true }))
-    // Le raccourci ne pose NI cause NI remède : comportement d'avant, intact.
-    expect(savApi.updateTicket).not.toHaveBeenCalled()
+  it.each(['cloture', 'resolu'])('D1 — aucun bouton ne termine (%s) sans cause ni remède', async (statutCible) => {
+    await rendreEtChargerReferentiels({ statutCible })
+    screen.getAllByRole('button').filter((b) => !b.hasAttribute('aria-pressed'))
+      .forEach((b) => fireEvent.click(b))
+    expect(screen.queryByRole('button', { name: 'Clôture rapide' })).not.toBeInTheDocument()
+    await Promise.resolve()
+    expect(savApi.cloturerTicket).not.toHaveBeenCalled()
+    expect(savApi.resoudreTicket).not.toHaveBeenCalled()
   })
 
   it('affiche l\'erreur serveur au lieu d\'un message générique', async () => {
     savApi.cloturerTicket.mockRejectedValueOnce({
       response: { data: { detail: 'Transition interdite depuis Nouveau.' } },
     })
-    await rendreEtChargerReferentiels()
-    cliquer('Clôture rapide')
+    await choisirCauseEtRemede()
+    cliquer('Clôturer le ticket')
     expect(await screen.findByText(/Transition interdite depuis Nouveau\./)).toBeInTheDocument()
   })
 
-  it('ACSV105 — refus « non facturé » renvoyé à la fiche (forçage sans cause/remède)', async () => {
+  it('ACSV105 — refus « non facturé » renvoyé à la fiche après l\'envoi de la saisie', async () => {
     const message = 'Impossible de clôturer : ticket facturable sans facture.'
     savApi.cloturerTicket.mockRejectedValueOnce({
       response: { status: 409, data: { code: 'ticket_non_facture', detail: message } },
     })
     const onRefusNonFacture = vi.fn()
     const onTermine = vi.fn()
-    await rendreEtChargerReferentiels({ onRefusNonFacture, onTermine })
-    cliquer('Clôture rapide')
+    await choisirCauseEtRemede({ onRefusNonFacture, onTermine })
+    cliquer('Clôturer le ticket')
+    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer la saisie, puis clôturer sans facture' }))
     await waitFor(() => expect(onRefusNonFacture).toHaveBeenCalledWith(message))
     expect(onTermine).not.toHaveBeenCalled()
   })
@@ -542,7 +543,9 @@ describe('D9 / XS-F8 — alarme liée à la clôture', () => {
     render(<TicketClotureWizard ticket={TICKET} />)
     expect(await screen.findByRole('checkbox', { name: CASE })).not.toBeChecked()
     expect(screen.getByText('Cochez seulement si l’alarme a disparu.')).toBeTruthy()
-    cliquer('Clôture rapide')
+    fireEvent.click(await screen.findByRole('button', { name: 'Défaut composant' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remplacement pièce' }))
+    cliquer('Clôturer le ticket')
     await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalled())
     expect(savApi.resoudreAlarme).not.toHaveBeenCalled()
   })
@@ -551,7 +554,9 @@ describe('D9 / XS-F8 — alarme liée à la clôture', () => {
     savApi.getAlarmesDuTicket.mockResolvedValueOnce(ALARME)
     render(<TicketClotureWizard ticket={TICKET} />)
     fireEvent.click(await screen.findByRole('checkbox', { name: CASE }))
-    cliquer('Clôture rapide')
+    fireEvent.click(await screen.findByRole('button', { name: 'Défaut composant' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remplacement pièce' }))
+    cliquer('Clôturer le ticket')
     await waitFor(() => expect(savApi.resoudreAlarme).toHaveBeenCalledWith(4))
   })
 })

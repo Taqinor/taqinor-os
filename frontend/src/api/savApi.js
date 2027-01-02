@@ -91,7 +91,9 @@ const savApi = {
   // N45 — rapport d'intervention (PDF régénéré à la demande, sans prix d'achat).
   getGardeAppareil: (id) => api.get(`/sav/tickets/${id}/garde-appareil/`),
   prendreAppareil: (id, corps) => api.post(`/sav/tickets/${id}/garde-appareil/prendre/`, corps),
-  rendreAppareil: (id) => api.post(`/sav/tickets/${id}/garde-appareil/rendre/`),
+  rendreAppareil: (id, corps) => api.post(`/sav/tickets/${id}/garde-appareil/rendre/`, corps),
+  // « Demain » suit les jours travaillés de la société (week-end, fériés).
+  getJourTravaille: (date) => api.get('/sav/jour-travaille/', { params: { date } }),
   recuGardePdf: (id, numero, sens) =>
     api.get(`/sav/tickets/${id}/garde-appareil/${numero}/recu/${sens}/`, { responseType: 'blob' }),
   rapportPdf: (id) => api.get(`/sav/tickets/${id}/rapport-pdf/`, { responseType: 'blob' }),

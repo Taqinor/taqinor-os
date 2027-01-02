@@ -1,7 +1,7 @@
 """D7 / D8 — droits SAV partagés (contrats, retours fabricant, suivi d'un
 équipement). Le miroir écran est ``features/sav/useDroitBureau.js``."""
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminRole, IsResponsableOrAdmin, LectureDuModule,
+    HasPermissionOrLegacy, IsResponsableOrAdmin, LectureDuModule,
 )
 
 #: D7 — relevés et immobilisations : qui gère les tickets OU les équipements.
@@ -28,13 +28,6 @@ class EcritureBureauSav(IsResponsableOrAdmin):
     def has_permission(self, request, view):
         return (super().has_permission(request, view)
                 and est_bureau(request.user))
-
-
-def permissions_du_suivi(viewset):
-    """Fin du ``get_permissions`` du parc : le suivi (D7), sinon l'admin."""
-    if viewset.action in ('downtime', 'cloturer_downtime', 'releves_compteur'):
-        return [PeutSaisirSuivi()]
-    return [IsAdminRole()]
 
 
 def permissions_bureau(viewset):

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5621, operations: 8510, components: 4401}
+counts: {paths: 5623, operations: 8512, components: 4403}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -3061,6 +3061,7 @@ operations:
 - get /api/django/sav/insights/sav-parts-forecast/ -> django_sav_insights_sav_parts_forecast_list
 - get /api/django/sav/insights/sav-performance-agent/ -> django_sav_insights_sav_performance_agent_retrieve
 - get /api/django/sav/insights/sav-resume-equipe/ -> django_sav_insights_sav_resume_equipe_retrieve
+- get /api/django/sav/jour-travaille/ -> django_sav_jour_travaille_retrieve
 - get /api/django/sav/kb-articles/ -> django_sav_kb_articles_list
 - post /api/django/sav/kb-articles/ -> django_sav_kb_articles_create
 - delete /api/django/sav/kb-articles/{id}/ -> django_sav_kb_articles_destroy
@@ -7317,6 +7318,7 @@ operations:
 - get /api/v1/sav/insights/sav-parts-forecast/ -> v1_sav_insights_sav_parts_forecast_list
 - get /api/v1/sav/insights/sav-performance-agent/ -> v1_sav_insights_sav_performance_agent_retrieve
 - get /api/v1/sav/insights/sav-resume-equipe/ -> v1_sav_insights_sav_resume_equipe_retrieve
+- get /api/v1/sav/jour-travaille/ -> v1_sav_jour_travaille_retrieve
 - get /api/v1/sav/kb-articles/ -> v1_sav_kb_articles_list
 - post /api/v1/sav/kb-articles/ -> v1_sav_kb_articles_create
 - delete /api/v1/sav/kb-articles/{id}/ -> v1_sav_kb_articles_destroy
@@ -9150,6 +9152,7 @@ query_params:
   get /api/django/sav/insights/sav-pannes/: date_debut date_fin group_by
   get /api/django/sav/insights/sav-parts-forecast/: months
   get /api/django/sav/insights/sav-performance-agent/: date_debut date_fin export
+  get /api/django/sav/jour-travaille/: date
   get /api/django/sav/kb-articles/: categorie ordering page page_size produit search
   get /api/django/sav/problemes/: ordering page page_size search statut
   get /api/django/sav/problemes/regroupements-suggeres/: fenetre_jours seuil
@@ -10030,6 +10033,7 @@ query_params:
   get /api/v1/sav/insights/sav-pannes/: date_debut date_fin group_by
   get /api/v1/sav/insights/sav-parts-forecast/: months
   get /api/v1/sav/insights/sav-performance-agent/: date_debut date_fin export
+  get /api/v1/sav/jour-travaille/: date
   get /api/v1/sav/kb-articles/: categorie ordering page page_size produit search
   get /api/v1/sav/problemes/: ordering page page_size search statut
   get /api/v1/sav/problemes/regroupements-suggeres/: fenetre_jours seuil
@@ -13771,6 +13775,7 @@ components:
 - SavGardeAppareilLie
 - SavGardeLigne
 - SavGardesAppareil
+- SavJourTravaille
 - SavLienClientReponse
 - SavLogAppelReponse
 - SavLogAppelRequeteRequest
@@ -14681,4 +14686,5 @@ components:
 - _OuvertureRequest
 - _PriseRequest
 - _ResoudreRequeteRequest
+- _RetourRequest
 - _TransitionRequeteRequest
