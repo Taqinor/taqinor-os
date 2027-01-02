@@ -147,7 +147,9 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
    **Rappel relatif** (« … avant », « rappelle-moi » seul en fin de ligne ou « rappelle-moi de X » en tête, délai nul) :
    il faut une heure de tâche (`heure_debut`) ; `{ancre:"jour_prevu", decalage_jours, heure}` = heure de la tâche moins
    le délai (`decalage_jours` −1 si l'on passe minuit ; 6 jours au plus). Jamais une durée. Sans heure de tâche, ou à la
-   porte `capture`, rien n'est lu : tous les mots restent dans le titre. « rappelle-moi [jour] à 11h de X » : le « de »
+   porte `capture`, rien n'est lu : tous les mots restent dans le titre. En jours (« la veille [à 18h] », « N jours avant », 1 à 6) : l'heure dite,
+   sinon celle de la tâche, sinon 09:00 (celle que propose la fiche), avant le jour prévu ou, à défaut, l'échéance ; sans
+   aucun jour, rien n'est lu. « rappelle-moi [jour] à 11h de X » : le « de »
    part avec le rappel.
 6. Projet, étape, étiquettes (§1.9). Priorité absente → 0.
 7. `triee_le` : posé par `creer_taches()` dès qu'un projet, un jour (`jour_prevu`) ou « Plus tard » est reconnu,

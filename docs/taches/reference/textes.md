@@ -633,6 +633,7 @@ notifié.
 | revue | « Semaine : {faites} tâches en {jours} jours. La revue t'attend. » | « Fin de semaine : {faites} faites. On passe tes projets en revue ? » | « Revue de la semaine : {projets} projets actifs à passer en revue. » | — |
 | revue · semaine courte | « Semaine courte : on reprend lundi. » | (une seule formulation) | — | — |
 | rappel | « Une tâche à {heure}. » ({n} > 1 : « {n} tâches à {heure}. ») | « Rappel de {heure} : {n} tâche. » | « C'est l'heure : {n} tâche à {heure}. » | « « {titre} » · {heure} » |
+| rappel, quelle heure | l'heure de la TÂCHE, pas celle de l'envoi : en avance, toujours « Une tâche à {heure}. » ; tâche d'un autre jour, ou plusieurs heures, toujours « Rappel de {heure de l'envoi} : {n} tâche. » | | | |
 | test | « Les notifications de Tâches arrivent bien sur cet appareil. » | (une seule formulation) | — | — |
 
 Accords : « 1 prévue », « 1 tâche prévue », « 1 tâche t'attend », « 1 tâche a son échéance » / « 2 tâches ont leur

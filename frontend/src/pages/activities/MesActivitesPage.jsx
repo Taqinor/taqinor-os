@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { useIsAdmin } from '../../hooks/useHasPermission'
 import { useTachesActives } from '../../features/taches/presence/useTachesActives'
@@ -648,6 +648,12 @@ export default function MesActivitesPage() {
                 loading={todoBusy} disabled={todoBusy || !todoText.trim()}>
           Ajouter
         </Button>
+        {peutTaches && (
+          <p className="basis-full text-sm text-muted-foreground">
+            Vos tâches personnelles sont dans{' '}
+            <Link to="/taches/aujourdhui" className="inline-flex min-h-11 items-center font-medium text-primary underline">Tâches</Link>.
+          </p>
+        )}
       </form>
 
       {/* ZSAL1 — proposition d'activité de suivi à la clôture d'une activité

@@ -506,6 +506,24 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(
             a.erreurs, {'titre': ['Le titre est vide une fois la date et le projet retirés.']})
 
+    def test_rappel_en_jours_avant(self):
+        # semaine simulée (F4) : « la veille » et « 2 jours avant » restaient dans le titre, sans rappel
+        for texte, jours, heure, titre, ancre in (
+            ('Déposer le dossier vendredi rappelle-moi la veille', -1, '09:00', 'Déposer le dossier', 'jour_prevu'),
+            ('Envoyer le contrat vendredi 16h rappel 2 jours avant', -2, '16:00', 'Envoyer le contrat', 'jour_prevu'),
+            ('Envoyer le contrat vendredi 16h rappel la veille à 18h', -1, '18:00', 'Envoyer le contrat', 'jour_prevu'),
+            ('Payer la CNSS avant le 30/11 rappelle-moi trois jours avant', -3, '09:00', 'Payer la CNSS', 'echeance'),
+        ):
+            with self.subTest(texte):
+                a = lire(texte)
+                self.assertEqual(a.champs['rappel'], {'ancre': ancre, 'decalage_jours': jours, 'heure': heure})
+                self.assertEqual(a.titre, titre)
+        self.assertIn('Rappel jeu. 19 nov. 09:00',
+                      [x['libelle'] for x in lire('Déposer le dossier vendredi rappelle-moi la veille').jetons])
+        sans_jour = lire('Déposer le dossier rappelle-moi la veille')
+        self.assertNotIn('rappel', sans_jour.champs)
+        self.assertEqual(sans_jour.titre, 'Déposer le dossier rappelle-moi la veille')
+
     def test_rappel_avec_sa_propre_date_est_absolu(self):
         a = lire('Appeler Karim rappel demain 9h')
         self.assertEqual(a.champs['rappel'], {'jour': j(18), 'heure': '09:00'})

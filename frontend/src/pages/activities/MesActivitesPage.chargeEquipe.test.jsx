@@ -181,6 +181,7 @@ describe('TCH159 — « + À faire » : une seule saisie', () => {
     await saisirTexte()
     window.removeEventListener('taqinor:taches:saisir', ecouteur)
     expect(recus).toEqual([{ texte: 'Appeler Settat' }])
+    expect(screen.getByRole('link', { name: 'Tâches' })).toHaveAttribute('href', '/taches/aujourdhui') // où la retrouver (F12)
     expect(creer).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Nouvelle tâche à faire')).toHaveValue('')
   })

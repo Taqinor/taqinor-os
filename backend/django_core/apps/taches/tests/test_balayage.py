@@ -112,6 +112,23 @@ class BalayageTests(TestCase):
         self.assertEqual(set(Rappel.objects.filter(pk__in=[premier.pk, second.pk]).values_list('statut', flat=True)),
                          {StatutRappel.ENVOYE})
 
+    def test_la_notification_dit_l_heure_de_la_tache_pas_celle_de_l_envoi(self):
+        # semaine simulée : tâche à 16 h rappelée à 15 h, la cloche disait « 1 tâche à 15 h »
+        def corps(*rappels):
+            balayage.executer(a(15, 0))
+            notification = self.notifications(EventType.TACHES_RAPPEL).latest('pk')
+            self.assertFalse(Rappel.objects.filter(pk__in=[r.pk for r in rappels], statut=StatutRappel.EN_ATTENTE))
+            return notification.body
+
+        def tache(heure, jour=J):
+            return fabriques.tache(self.u1, jour_prevu=jour, heure_debut=datetime.time(heure))
+
+        self.assertEqual(corps(self.rappel(15, 0, tache=tache(16))), 'Une tâche à 16 h.')
+        self.assertEqual(corps(self.rappel(15, 0, tache=tache(16)), self.rappel(15, 0, tache=tache(17))),
+                         'Rappel de 15 h : 2 tâches.')
+        demain = tache(9, J + datetime.timedelta(days=1))
+        self.assertEqual(corps(self.rappel(15, 0, tache=demain)), 'Rappel de 15 h : 1 tâche.')
+
     def test_rappel_manque_au_dela_de_deux_heures_jamais_envoye(self):
         en_retard, juste = self.rappel(12, 59), self.rappel(13, 0)
         resultat = balayage.executer(a(15, 0))
