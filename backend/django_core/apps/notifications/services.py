@@ -734,7 +734,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
     if event_module_disabled(event_type, company):
         return None
     from .droits import peut_voir
-    if not peut_voir(user, event_type, link):  # NT-07
+    if not peut_voir(user, event_type, link or ''):  # NT-07
         return None
 
     prefs = resolve_prefs(user, event_type)
@@ -1504,10 +1504,11 @@ def _sweep_one_pending_approval(company, instance, *, approver, requester,
     state = _approval_reminder_state(company, instance)
 
     if state.palier < 2 and today >= escalade_due:
-        from .sweeps import _managers
+        from .droits import a_prevenir
         title = "Approbation escaladée"
         body = f'{description} reste en attente depuis {escalade_days}+ jours ouvrés.'
-        for admin in _managers(company, EventType.APPROVAL_ESCALATED):
+        for admin in a_prevenir('automation', instance, company,
+                                EventType.APPROVAL_ESCALATED):
             notify(admin, EventType.APPROVAL_ESCALATED, title, body=body,
                    link=link, company=company, approval_action=approval_action)
         state.palier = 2
@@ -1545,8 +1546,9 @@ def sweep_approval_reminders(company, *, today=None):
         ).select_related('rule', 'requested_by')
         for approval in pending:
             try:
-                from .sweeps import _managers
-                approvers = _managers(company, EventType.APPROVAL_REMINDER)
+                from .droits import a_prevenir
+                approvers = a_prevenir('automation', approval, company,
+                                       EventType.APPROVAL_REMINDER)
                 approver = approvers[0] if approvers else None
                 count += _sweep_one_pending_approval(
                     company, approval, approver=approver,
@@ -1590,14 +1592,15 @@ def sweep_workflow_step_reminders(company, *, now=None):
 
     for step in etapes:
         try:
-            from .sweeps import _managers
+            from .droits import a_prevenir
             title = "Relance d'approbation"
             body = (f'L\'étape « {step.step_def.nom} » attend toujours une '
                     'décision (plus de la moitié du délai SLA écoulé).')
             # NT-08 — la boîte filtrée sur la source : l'écran « une
             # approbation » (/approbations/:source/:id) n'existe pas.
             link = '/approbations?source=workflow'
-            for approver in _managers(company, EventType.APPROVAL_REMINDER):
+            for approver in a_prevenir('workflow', step, company,
+                                       EventType.APPROVAL_REMINDER):
                 notify(
                     approver, EventType.APPROVAL_REMINDER, title, body=body,
                     link=link, company=company,

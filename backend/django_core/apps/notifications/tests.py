@@ -71,7 +71,10 @@ class NotifyServiceTests(TestCase):
 
     def test_sla_credit_recalcule_catalogue(self):
         """AMON85 — le littéral émis par ``core.sla`` est catalogué."""
-        n = notify(self.user, 'sla_credit_recalcule',
+        directeur = User.objects.create_user(
+            username='sla-dir', password='pw', company=self.company,
+            role_legacy='admin')
+        n = notify(directeur, 'sla_credit_recalcule',
                    'Crédit SLA recalculé — septembre 2026',
                    company=self.company)
         self.assertIsNotNone(n)
@@ -151,7 +154,10 @@ class NotifyServiceTests(TestCase):
         prefs = merged_preferences(self.user)
         self.assertEqual(
             {p['event_type'] for p in prefs},
-            set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION]))
+            set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION])
+            # Des files qu'un compte sans rôle ne peut pas ouvrir.
+            - {EventType.PORTAIL_DEMANDE_CLIENT,
+               EventType.VISITE_TERRAIN_A_VALIDER})
         # Un type envoyé a sa famille ; ajouter un type sans la choisir échoue.
         self.assertEqual(
             set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL,

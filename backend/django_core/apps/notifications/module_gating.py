@@ -82,8 +82,8 @@ EVENT_MODULE = {
     EventType.FLOTTE_BUDGET_DEPASSEMENT: 'flotte',
     EventType.FLOTTE_ZONE_ALERTE: 'flotte',
     EventType.FLOTTE_DTC_CRITIQUE: 'flotte',
-    # qhse
-    EventType.INCIDENT_CRITICAL: 'qhse',
+    # Seul émetteur : le rappel d'un produit (apps.stock).
+    EventType.INCIDENT_CRITICAL: 'stock',
     # paie
     EventType.PAIE_RIB_DIVERGENCE: 'paie',
     EventType.PAIE_RUN_PRET: 'paie',

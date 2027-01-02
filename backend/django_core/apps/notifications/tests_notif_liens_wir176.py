@@ -729,3 +729,137 @@ class LienServiTests(TestCase):
             self.assertIn('prévenez tout de suite', ligne.body)
             self.assertEqual(self.lien_servi(
                 user, ligne.event_type, ligne.link), '/mes-appareils')
+
+
+class ChacunOuvreSaPageTests(TestCase):
+    """Un lien reçu ne mène jamais à « accès refusé », quel que soit le rôle."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        cls.company = Company.objects.create(nom='Chacun', slug='nt-chacun')
+        cls.comptes = {}
+        for rang, (nom, codes) in enumerate(CANONICAL_SYSTEM_ROLES):
+            if nom.startswith('Portail'):
+                continue
+            role, _ = Role.objects.get_or_create(
+                company=cls.company, nom=nom,
+                defaults={'permissions': list(codes), 'est_systeme': True})
+            cls.comptes[nom] = _make_user(
+                cls.company, f'nt-page-{rang}', role=role)
+        for palier in ('normal', 'responsable'):
+            cls.comptes[f'sans rôle, {palier}'] = _make_user(
+                cls.company, f'nt-page-{palier}', palier)
+
+    def test_la_regle_dit_ce_que_le_serveur_repond(self):
+        from .acces import peut_ouvrir, regles
+        ecarts, vus = [], 0
+        for nom, user in self.comptes.items():
+            api = APIClient()
+            api.force_authenticate(user)
+            for regle in regles():
+                if 'api' not in regle:
+                    continue
+                vus += 1
+                code = api.get(f"/api/django/{regle['api']}").status_code
+                # Le routeur ferme deux écrans que le serveur laisserait lire
+                # à un compte sans rôle : la règle suit le plus strict.
+                if user.role is None and code != 403 and not user.is_responsable:
+                    continue
+                if (code != 403) != peut_ouvrir(user, regle['chemin']):
+                    ecarts.append((nom, regle['chemin'], code))
+        self.assertGreater(vus, 300)
+        self.assertEqual(ecarts, [])
+
+    def test_chaque_page_visee_a_sa_regle_ou_est_ouverte_a_tous(self):
+        from . import acces
+        from .liens import DESTINATIONS, normaliser
+        ouverts = acces.ouverts()
+        visees = {normaliser(lien) for lien in _liens_emis()}
+        visees |= set(DESTINATIONS.values())
+        self.assertEqual(sorted(
+            lien for lien in visees
+            if lien and not acces.regle_de(lien)
+            and not lien.startswith(('/api/', '/portail/client', *ouverts))),
+            [])
+
+    def test_sans_acces_la_page_du_type_ou_aucun_lien(self):
+        from .liens import lien_a_ouvrir
+        E = EventType
+        attendus = [
+            ('Commercial responsable', E.IMPERSONATION_REQUESTED, '', ''),
+            ('Directeur', E.IMPERSONATION_REQUESTED, '',
+             '/admin/impersonation'),
+            ('Technicien', E.CHAT_MENTION, '/crm/leads?lead=3', ''),
+            ('Commercial', E.CHAT_MENTION, '/crm/leads?lead=3',
+             '/crm/leads?lead=3'),
+            ('Technicien', E.CHAT_MENTION, '/calepinage/3', '/calepinage/3'),
+            ('Commercial terrain', E.SECURITY_CHANGE, '', '/mes-appareils'),
+            ('Commercial terrain', E.VISITE_TERRAIN_ASSIGNEE, '/visites/3',
+             '/visites/3'),
+            ('Viewer', E.VISITE_TERRAIN_ASSIGNEE, '/visites/3', ''),
+            ('Directeur', E.SLA_CREDIT_RECALCULE, '', '/parametres/sla'),
+            ('Directeur', E.DOSSIER_ECHEANCE_DEPASSEE, '', ''),
+            ('Technicien', E.APPOINTMENT_REMINDER, '/crm/leads?lead=3',
+             '/calendrier'),
+        ]
+        self.assertEqual(
+            [(nom, str(t), lien_a_ouvrir(self.comptes[nom], t, lien))
+             for nom, t, lien, _ in attendus],
+            [(nom, str(t), voulu) for nom, t, _, voulu in attendus])
+
+    def test_une_file_ne_previent_que_qui_peut_l_ouvrir(self):
+        from .services import notify
+        tech = self.comptes['Technicien responsable']
+        chef = self.comptes['Directeur']
+        for event_type, lien in (
+                (EventType.BON_COMMANDE_CREE, '/ventes/bons-commande'),
+                (EventType.VISITEUR_CONCURRENT_SUSPECTE,
+                 '/crm/visiteurs?appareil=a'),
+                (EventType.COHERENCE_VIOLATION, None)):
+            self.assertIsNone(
+                notify(tech, event_type, 'T', link=lien), event_type)
+            self.assertIsNotNone(
+                notify(chef, event_type, 'T', link=lien), event_type)
+        # Ce qui lui est confié lui parvient, même sans page à ouvrir.
+        self.assertIsNotNone(notify(
+            self.comptes['Commercial terrain'],
+            EventType.INTERVENTION_ASSIGNEE, 'T', link='/interventions?id=3'))
+        # Une activité sans fiche confiée à un technicien, oui ; un prospect,
+        # non.
+        self.assertIsNotNone(
+            notify(self.comptes['Technicien'], EventType.LEAD_ASSIGNED, 'T'))
+        self.assertIsNone(notify(
+            self.comptes['Technicien'], EventType.LEAD_ASSIGNED, 'T',
+            link='/crm/leads?lead=3'))
+
+    def test_un_rappel_de_produit_suit_le_module_stock(self):
+        """Seul le stock l'émet : couper la qualité ne doit pas le taire."""
+        from core.models import ModuleToggle
+
+        from .services import notify
+
+        def recu():
+            return notify(self.comptes['Directeur'],
+                          EventType.INCIDENT_CRITICAL, 'Rappel produit')
+        ModuleToggle.objects.create(
+            company=self.company, module='qhse', actif=False)
+        self.assertIsNotNone(recu())
+        ModuleToggle.objects.create(
+            company=self.company, module='stock', actif=False)
+        self.assertIsNone(recu())
+
+    def test_une_demande_n_est_annoncee_qu_a_qui_peut_la_decider(self):
+        from apps.installations.models import DemandeAchat
+        da = DemandeAchat.objects.create(
+            company=self.company, reference='DA-NT-1', objet='Câble',
+            created_by=self.comptes['Technicien'])
+        da.statut = DemandeAchat.Statut.SOUMISE
+        da.save()
+        prevenus = set(Notification.objects.filter(
+            event_type=EventType.APPROVAL_REQUESTED).values_list(
+                'recipient__role__nom', flat=True))
+        self.assertIn('Directeur', prevenus)
+        self.assertNotIn('Commercial responsable', prevenus)
+        self.assertNotIn('Technicien responsable', prevenus)
