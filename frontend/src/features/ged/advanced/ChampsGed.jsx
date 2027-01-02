@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import {
   Button, DialogFooter, Label, Textarea, Select, SelectTrigger, SelectValue,
   SelectContent, SelectItem,
@@ -7,9 +8,22 @@ import {
    (approbation, rétention, tags, checklist, planifications) : choix d'un
    document et commentaire optionnel. Un seul endroit — jamais recopiés. */
 
+/* F7 — sans document à choisir, le champ le dit et mène au dépôt ; `null` =
+   liste pas encore lue (lente ou en panne) : jamais annoncée vide. */
+function SansDocument({ documents }) {
+  if (!documents) return <p role="status" className="text-sm text-muted-foreground">La liste des documents n’est pas encore chargée.</p>
+  return (
+    <div role="status" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+      <p>Aucun document pour le moment. Ajoutez-en un, puis revenez ici.</p>
+      <Button asChild variant="outline" size="sm"><Link to="/ged">Ajouter un document</Link></Button>
+    </div>
+  )
+}
+
 export function ChampDocument({
   documents, documentId, setDocumentId, disabled, ariaLabel,
 }) {
+  if (!documents?.length) return <div><Label>Document</Label><SansDocument documents={documents} /></div>
   return (
     <div>
       <Label>Document</Label>

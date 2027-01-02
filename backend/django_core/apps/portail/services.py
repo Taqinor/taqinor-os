@@ -282,19 +282,12 @@ def _envoyer_identifiants_portail(
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         adresse = adresse or adresse_portail(portee_libelle)
-        ou_entrer = f'Connectez-vous ici : {adresse}\n' if adresse else ''
+        from .courriels import corps_identifiants, nom_du_client
         return bool(send_mail(
             subject=f'Votre accès au portail {portee_libelle} {societe}',
-            message=(
-                f'Bonjour,\n\n'
-                f'Votre accès au portail {portee_libelle} de {societe} est '
-                f'ouvert.\n\n'
-                f'{ou_entrer}'
-                f'Identifiant : {user.username}\n'
-                f'Mot de passe temporaire : {mot_de_passe}\n\n'
-                f'Il vous sera demandé de le changer à la première '
-                f'connexion.\n'
-            ),
+            message=corps_identifiants(
+                nom_du_client(company, user.portail_client_id), portee_libelle,
+                societe, adresse, user.username, mot_de_passe),
             from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
             recipient_list=[user.email],
             fail_silently=False,
@@ -772,22 +765,16 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
         from django.core.mail import send_mail
 
         from .branding import marque_portail
+        from .courriels import corps_invitation, nom_du_client
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         lien = (f'{base}/portail/invitation/accepter'
                 f'?token={invitation.token_invitation}')
         return bool(send_mail(
             subject=f"Invitation au portail {societe}",
-            message=(
-                f'Bonjour,\n\n'
-                f"Vous êtes invité·e à rejoindre l'équipe du portail client "
-                f'de {societe}.\n\n'
-                f'Ouvrez ce lien pour créer votre mot de passe :\n{lien}\n\n'
-                f'Ensuite, connectez-vous ici avec votre e-mail : '
-                f'{base}{PAGE_PORTAIL["client"]}\n\n'
-                f'Ce lien expire le '  # AMSG71 — heure de Casablanca
-                f'{timezone.localtime(invitation.expire_le):%d/%m/%Y %H:%M}.\n'
-            ),
+            message=corps_invitation(
+                nom_du_client(company, invitation.compte_portail_client.client_id),
+                societe, lien, f'{base}{PAGE_PORTAIL["client"]}', invitation.expire_le),
             from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
             recipient_list=[invitation.email],
             fail_silently=False,

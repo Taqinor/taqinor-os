@@ -29,7 +29,7 @@ export default function GestesNotification({ n, principale, onTerminer, onReport
   return (
     <div className="nb-gestes">
       {lead && (
-        <button type="button" className="nb-geste" aria-expanded={reponse}
+        <button type="button" className={`nb-geste${principale ? ' nb-geste-principal' : ''}`} aria-expanded={reponse}
                 onClick={() => { setChoix(null); setReponse((v) => !v) }}>
           Répondre
         </button>

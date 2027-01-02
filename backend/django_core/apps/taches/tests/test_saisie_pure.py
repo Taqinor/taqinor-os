@@ -390,6 +390,12 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(puces('Appeler Tazi 02/12'), ['mer. 2 déc.'])
         self.assertEqual(puces('Payer Tazi avant le 02/01'), ['échéance sam. 2 janv. 2027'])
 
+    def test_une_date_a_presque_un_an_dit_son_annee(self):
+        from apps.taches.saisie.grammaire import libelle_jour
+        janvier = datetime(2027, 1, 6).date()
+        self.assertEqual(libelle_jour(datetime(2027, 12, 28).date(), janvier), 'mar. 28 déc. 2027')
+        self.assertEqual(libelle_jour(datetime(2027, 3, 12).date(), janvier), 'ven. 12 mars')
+
     def test_ignorer_remet_le_jeton_dans_le_titre(self):
         a = lire('Appeler Karim demain', ignorer=[{'type': 'jour', 'source': 'demain'}])
         self.assertEqual((a.titre, a.champs, a.jetons),

@@ -5,31 +5,49 @@ la même chose pour les canaux que la personne a demandés.
 
 NT-42 — un « à faire » qui devait sortir de l'application, que rien n'a porté
 et que personne n'a vu dans la cloche, part par un autre canal. Vu, il ne part
-pas une seconde fois ; un canal que la personne a coupé reste coupé. Les
-comptes du portail n'ont pas de relais.
+pas une seconde fois ; un canal que la personne a coupé reste coupé. Une
+information et un compte du portail n'ont pas de relais : seul le canal qui a
+échoué est retenté.
+
+Une ligne naît avec ``envois`` vide (``{}``) : son envoi est dû. Il est réservé
+d'un seul geste avant de partir, donc deux passages ne l'envoient jamais deux
+fois, et un envoi dont le serveur s'est arrêté en route se reconnaît. Une ligne
+d'avant cette règle porte ``None`` : rien n'est repris pour elle.
 """
 import datetime
 import logging
 
+from django.db.models import Q
 from django.utils import timezone
 
 from authentication.selectors import active_companies
 
 from . import services
+from .droits import compte_dans
+from .liens import lien_a_ouvrir
 from .models import (
     Notification, NotificationPreference, PushSubscription)
 from .severity import ACTION_EVENT_TYPES
+from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
 
 PARTI, ECHEC, NON_ENVOYE = 'parti', 'echec', 'non_envoye'
 COUPE = 'coupé dans les réglages'
 PAR_L_EMETTEUR = 'e-mail envoyé par ailleurs'
+#: Le message a pu partir : ce canal-là n'est pas retenté.
+INTERROMPU = 'envoi interrompu, résultat inconnu'
 
 #: Le temps laissé à la personne pour voir la ligne dans la cloche.
 DELAI_RELAIS = datetime.timedelta(minutes=15)
 #: Au-delà (un week-end férié compris), la ligne n'est plus relayée.
 RELAIS_MAX = datetime.timedelta(days=4)
+#: L'attente après chaque reprise ratée ; la dernière est définitive.
+PAUSES = (datetime.timedelta(hours=1), datetime.timedelta(hours=4))
+ESSAIS_MAX = len(PAUSES) + 1
+#: Le compte de la personne : la reprise n'attend pas l'ouverture des bureaux.
+A_TOUTE_HEURE = frozenset({
+    EventType.SECURITY_ALERT, EventType.SECURITY_CHANGE})
 
 
 def empechement(user, canal):
@@ -73,6 +91,31 @@ def noter(ligne, **canaux):
     ligne.envois = envois
 
 
+def reserver(ligne, canaux):
+    """Prend l'envoi dû de ``ligne`` ; faux s'il est déjà pris ou parti."""
+    if ligne is None:
+        return True
+    pris = {c: {'etat': ECHEC, 'motif': INTERROMPU,
+                'le': timezone.now().isoformat()} for c in canaux}
+    return not canaux or bool(Notification.objects.filter(
+        pk=ligne.pk, envois={}).update(envois=pris))
+
+
+def reprise_masquee(resultats, essais=0):
+    """Cloche coupée et aucun canal n'a porté la notification : les colonnes
+    de la ligne masquée qui en garde la reprise ; ``None`` s'il n'y en a pas
+    à prévoir."""
+    etats = [v[0] for v in resultats.values()]
+    if PARTI in etats or ECHEC not in etats or essais >= len(PAUSES):
+        return None
+    maintenant = timezone.now()
+    return {
+        'programmee_pour': maintenant + PAUSES[essais],
+        'envois': {'relais': {
+            'etat': ECHEC, 'motif': '', 'essais': essais + 1,
+            'le': maintenant.isoformat()}}}
+
+
 def _coupes(ligne):
     """Les canaux que la personne a elle-même coupés pour ce type."""
     choix = NotificationPreference.objects.filter(
@@ -80,48 +123,113 @@ def _coupes(ligne):
     return {c for c in ('push', 'email') if choix and not getattr(choix, c)}
 
 
-def _a_relayer(ligne):
-    """Aucun canal n'a porté la ligne, et l'un d'eux aurait dû."""
-    etats = [v for c, v in ligne.envois.items() if c in ('push', 'email')]
-    return (all(v['etat'] != PARTI for v in etats)
-            and any(v['motif'] != COUPE for v in etats))
+def _canaux_a_reprendre(ligne):
+    """Par quoi retenter ``ligne``, dans l'ordre ; rien si un canal l'a portée."""
+    etats = {c: v for c, v in ligne.envois.items() if c in ('push', 'email')}
+    if any(v['etat'] == PARTI for v in etats.values()):
+        return []
+    user = ligne.recipient
+    if (ligne.event_type in ACTION_EVENT_TYPES
+            and user.portee == user.PORTEE_INTERNE
+            and any(v['motif'] != COUPE for v in etats.values())):
+        coupes = _coupes(ligne) | ({'email'} if ligne.sans_email else set())
+        voulus = [c for c in ('push', 'email') if c not in coupes]
+    else:
+        voulus = [c for c, v in etats.items() if v['etat'] == ECHEC]
+    return [c for c in voulus
+            if etats.get(c, {}).get('motif') != INTERROMPU
+            and not empechement(user, c)]
+
+
+def _essais(ligne, maintenant):
+    """Les reprises déjà faites, ou ``None`` s'il n'est pas temps d'une autre."""
+    relais = ligne.envois.get('relais')
+    if relais is None:
+        return 0
+    faits = relais.get('essais', ESSAIS_MAX)
+    if relais['etat'] == PARTI or faits >= ESSAIS_MAX:
+        return None
+    dernier = datetime.datetime.fromisoformat(relais['le'])
+    return faits if maintenant - dernier >= PAUSES[faits - 1] else None
+
+
+def _reprendre(ligne, maintenant):
+    """Une reprise de ``ligne`` ; vrai si un canal l'a portée."""
+    user = compte_dans(ligne.recipient, ligne.company)
+    essais = _essais(ligne, maintenant)
+    canaux = [] if essais is None else _canaux_a_reprendre(ligne)
+    if not canaux:
+        return False
+    relais = {'etat': ECHEC, 'motif': INTERROMPU,
+              'le': maintenant.isoformat(), 'essais': essais + 1}
+    pris = {**ligne.envois, 'relais': relais}
+    if not Notification.objects.filter(
+            pk=ligne.pk, envois=ligne.envois, read=False,
+            vue_le__isnull=True).update(envois=pris):
+        return False
+    for canal in canaux:
+        resultat = etat(user, canal, services.envoyer_par(
+            canal, user, ligne.event_type, ligne.title, ligne.body,
+            lien_a_ouvrir(user, ligne.event_type, ligne.link) or None, ligne))
+        relais = {**relais, 'etat': resultat[0], 'motif': resultat[1]}
+        pris = {**pris, 'relais': relais, canal: {
+            'etat': resultat[0], 'motif': resultat[1],
+            'le': maintenant.isoformat()}}
+        Notification.objects.filter(pk=ligne.pk).update(envois=pris)
+        services._audit_notify(
+            user, ligne.company, ligne.event_type, channel=canal,
+            ok=resultat[0] == PARTI, instance=ligne,
+            statut=statut_du_journal(*resultat))
+        if resultat[0] == PARTI:
+            return True
+    return False
+
+
+def _envoyer_le_du(ligne):
+    """L'envoi prévu n'a jamais eu lieu (serveur arrêté, file perdue)."""
+    from . import regroupement
+    if regroupement.est_retouche(
+            ligne.event_type, ligne.title, ligne.dossier):
+        return regroupement.envoyer(ligne.pk, ligne.created_at.isoformat())
+    user = compte_dans(ligne.recipient, ligne.company)
+    services._diffuser_hors_app(
+        user, ligne.company, ligne.event_type, ligne.title, ligne.body,
+        ligne.link or None, services.canaux_de(user, ligne.event_type),
+        instance=ligne, skip_email=ligne.sans_email)
+    return True
+
+
+def _a_reprendre(maintenant):
+    """Les lignes que personne n'a vues et qu'aucun envoi n'a portées."""
+    return Notification.objects.select_related(
+        'recipient', 'company').filter(
+        Q(event_type__in=ACTION_EVENT_TYPES, recipient__portee='interne')
+        | Q(envois={}) | Q(envois__push__etat=ECHEC)
+        | Q(envois__email__etat=ECHEC),
+        company__in=active_companies(), envois__isnull=False,
+        recipient__is_active=True,
+        created_at__gte=maintenant - RELAIS_MAX,
+        created_at__lte=maintenant - DELAI_RELAIS,
+        read=False, vue_le__isnull=True, terminee_le__isnull=True,
+        programmee_pour__isnull=True, archived=False).order_by('pk')
 
 
 def relayer(maintenant=None):
     """NT-42 — balayage ; rend le nombre de lignes relayées."""
     from .heures import fenetre_de
     maintenant = maintenant or timezone.now()
-    lignes = Notification.objects.select_related(
-        'recipient', 'company').filter(
-        company__in=active_companies(),
-        event_type__in=ACTION_EVENT_TYPES, envois__isnull=False,
-        envois__relais__isnull=True, recipient__is_active=True,
-        recipient__portee='interne',
-        created_at__gte=maintenant - RELAIS_MAX,
-        created_at__lte=maintenant - DELAI_RELAIS,
-        read=False, vue_le__isnull=True, terminee_le__isnull=True,
-        programmee_pour__isnull=True, archived=False)
     relayees = 0
-    for ligne in lignes:
-        user = ligne.recipient
-        if not _a_relayer(ligne) or not fenetre_de(
-                user, ligne.company, maintenant).ouverte:
+    for ligne in _a_reprendre(maintenant):
+        if ligne.event_type not in A_TOUTE_HEURE and not fenetre_de(
+                ligne.recipient, ligne.company, maintenant).ouverte:
             continue
-        coupes = _coupes(ligne)
-        for canal in ('push', 'email'):
-            if canal in coupes or empechement(user, canal):
-                continue
-            resultat = etat(user, canal, services.envoyer_par(
-                canal, user, ligne.event_type, ligne.title, ligne.body,
-                ligne.link, ligne))
-            noter(ligne, **{canal: resultat, 'relais': resultat})
-            services._audit_notify(
-                user, ligne.company, ligne.event_type, channel=canal,
-                ok=resultat[0] == PARTI, instance=ligne,
-                statut=statut_du_journal(*resultat))
-            if resultat[0] == PARTI:
-                relayees += 1
-                break
+        try:
+            relayees += bool(
+                _reprendre(ligne, maintenant) if ligne.envois
+                else _envoyer_le_du(ligne))
+        except Exception:  # noqa: BLE001 — une ligne n'arrête pas les autres (D-ENF22-BLE001)
+            logger.warning('reprise de l\'envoi %s échouée', ligne.pk,
+                           exc_info=True)
     return relayees
 
 

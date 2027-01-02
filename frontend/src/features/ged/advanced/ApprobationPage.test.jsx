@@ -249,6 +249,10 @@ describe('ADOC63 ApprobationPage — lien de signature', () => {
     await userEvent.type(champs[1], 'a@x.ma')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Créer la demande' }))
 
+    // F6 — l'identifiant part en NOMBRE : le serveur refuse « 4 » en texte.
+    expect(gedApi.createDemandeSignature).toHaveBeenCalledWith({
+      document: 4, signataire_nom: 'Client A', signataire_email: 'a@x.ma',
+    })
     const lien = await screen.findByLabelText('Lien de signature')
     expect(lien).toHaveValue(LIEN)
     const writeText = vi.fn(() => Promise.resolve())
@@ -256,6 +260,32 @@ describe('ADOC63 ApprobationPage — lien de signature', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copier le lien de signature' }))
     expect(writeText).toHaveBeenCalledWith(LIEN)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lien de signature copié.'))
+  })
+})
+
+describe('F7 ApprobationPage — choix du document sans document', () => {
+  async function ouvrirLaDemande() {
+    gedApi.getModelesDocument.mockResolvedValue({ data: [] })
+    gedApi.getLotsEnvoi.mockResolvedValue({ data: [] })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Signatures' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: /Nouvelle demande/i }))[0])
+    return within(await screen.findByRole('dialog'))
+  }
+
+  it('dit qu’il n’y a aucun document et mène à l’ajout', async () => {
+    gedApi.getDocumentsList.mockResolvedValue({ data: [] })
+    const boite = await ouvrirLaDemande()
+    expect(await boite.findByText(/Aucun document pour le moment/)).toBeInTheDocument()
+    expect(boite.getByRole('link', { name: 'Ajouter un document' })).toHaveAttribute('href', '/ged')
+    expect(boite.queryByText('Choisir un document…')).toBeNull()
+  })
+
+  it('tant que la liste n’est pas lue, ne la dit jamais vide', async () => {
+    gedApi.getDocumentsList.mockReturnValue(new Promise(() => {}))
+    const boite = await ouvrirLaDemande()
+    expect(boite.getByText(/n’est pas encore chargée/)).toBeInTheDocument()
+    expect(boite.queryByText(/Aucun document/)).toBeNull()
   })
 })
 

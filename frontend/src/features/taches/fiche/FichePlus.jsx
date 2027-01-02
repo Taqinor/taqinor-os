@@ -77,7 +77,6 @@ function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
   const [heureTapee, setHeureRappel] = useState(null)
   const [jourChoisi, setJourChoisi] = useState('')
   const [manque, setManque] = useState(false)
-  const ancre = Boolean(tache.echeance)
   const pivot = tache.echeance ?? tache.jour_prevu
   // R4-24 — ni jour ni échéance : « Le jour même » / « La veille » n'ont rien à quoi s'accrocher (le serveur refusait
   // `jour: null` d'un « Jour : Ce champ ne peut être nul. » en toast) ; seul le jour choisi est proposé
@@ -90,8 +89,8 @@ function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
     let corps
     if (mode === 'choisir' && !jourChoisi) { setManque(true); return }
     if (mode === 'choisir') corps = { jour: jourChoisi, heure: heureRappel }
-    else if (ancre) corps = { ancre: 'echeance', decalage_jours: mode === 'veille' ? -1 : 0, heure: heureRappel }
-    else corps = { jour: mode === 'veille' ? ajouterJours(pivot, -1) : pivot, heure: heureRappel }
+    // ancré : « Le jour même » et « La veille » suivent la tâche quand on la reporte
+    else corps = { ancre: tache.echeance ? 'echeance' : 'jour_prevu', decalage_jours: mode === 'veille' ? -1 : 0, heure: heureRappel }
     const r = await ecrire(() => poserRappel(tache.id, corps, { erreurSousLeChamp: true }), 'rappel')
     if (r) {
       const pose = r.data?.rappel ?? corps

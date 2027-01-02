@@ -8,9 +8,10 @@
 // onglets — chaque ressource est montée par sa propre tâche PACT (même
 // patron que `pages/sav/SavParametresPage.jsx`) : chaque tâche suivante
 // ajoute SON onglet ici, jamais un re-routage.
+import { useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import {
-  TooltipProvider, Tabs, TabsList, TabsTrigger, TabsContent,
+  EmptyState, TooltipProvider, Tabs, TabsList, TabsTrigger, TabsContent,
 } from '../../../ui'
 import ComptesPortailAdmin from './ComptesPortailAdmin'
 import AcceptationsDevisPortailAdmin from './AcceptationsDevisPortailAdmin'
@@ -19,15 +20,26 @@ import DocumentsClientPortailAdmin from './DocumentsClientPortailAdmin'
 import JalonsChantierPortailAdmin from './JalonsChantierPortailAdmin'
 import DemandesTicketPortailAdmin from './DemandesTicketPortailAdmin'
 import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
+import { ongletsPermis } from './ongletsPermis'
 
-const ONGLETS = ['comptes', 'liens-envoyes', 'acceptations-devis', 'paiements-facture', 'documents-client', 'jalons-chantier', 'demandes-ticket']
+const ONGLETS = {
+  comptes: { nom: "Comptes d'accès", Ecran: ComptesPortailAdmin },
+  'liens-envoyes': { nom: 'Liens envoyés', Ecran: LiensEnvoyesAdmin },
+  'acceptations-devis': { nom: 'Acceptations de devis', Ecran: AcceptationsDevisPortailAdmin },
+  'paiements-facture': { nom: 'Paiements de facture', Ecran: PaiementsFacturePortailAdmin },
+  'documents-client': { nom: 'Documents client', Ecran: DocumentsClientPortailAdmin },
+  'jalons-chantier': { nom: 'Jalons de chantier', Ecran: JalonsChantierPortailAdmin },
+  'demandes-ticket': { nom: 'Demandes de ticket', Ecran: DemandesTicketPortailAdmin },
+}
 
 export default function PortailAdminPage() {
   // NT-10 — `?onglet=` : la notification « demande d'un client » ouvre SON onglet, y compris
   // quand la page est déjà ouverte. L'adresse porte l'onglet choisi.
   const [searchParams, setSearchParams] = useSearchParams()
   const demande = searchParams.get('onglet')
-  const tab = ONGLETS.includes(demande) ? demande : 'comptes'
+  const auth = useSelector((s) => s.auth)
+  const permis = ongletsPermis(auth)
+  const tab = permis.includes(demande) ? demande : permis[0]
   const setTab = (onglet) => setSearchParams((prev) => {
     const suite = new URLSearchParams(prev)
     suite.set('onglet', onglet)
@@ -47,39 +59,20 @@ export default function PortailAdminPage() {
           </p>
         </header>
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="flex w-full flex-wrap justify-start">
-            <TabsTrigger value="comptes">Comptes d'accès</TabsTrigger>
-            <TabsTrigger value="liens-envoyes">Liens envoyés</TabsTrigger>
-            <TabsTrigger value="acceptations-devis">Acceptations de devis</TabsTrigger>
-            <TabsTrigger value="paiements-facture">Paiements de facture</TabsTrigger>
-            <TabsTrigger value="documents-client">Documents client</TabsTrigger>
-            <TabsTrigger value="jalons-chantier">Jalons de chantier</TabsTrigger>
-            <TabsTrigger value="demandes-ticket">Demandes de ticket</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="comptes">
-            <ComptesPortailAdmin />
-          </TabsContent>
-          <TabsContent value="liens-envoyes">
-            <LiensEnvoyesAdmin />
-          </TabsContent>
-          <TabsContent value="acceptations-devis">
-            <AcceptationsDevisPortailAdmin />
-          </TabsContent>
-          <TabsContent value="paiements-facture">
-            <PaiementsFacturePortailAdmin />
-          </TabsContent>
-          <TabsContent value="documents-client">
-            <DocumentsClientPortailAdmin />
-          </TabsContent>
-          <TabsContent value="jalons-chantier">
-            <JalonsChantierPortailAdmin />
-          </TabsContent>
-          <TabsContent value="demandes-ticket">
-            <DemandesTicketPortailAdmin />
-          </TabsContent>
-        </Tabs>
+        {tab ? (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList className="flex w-full flex-wrap justify-start">
+              {permis.map((o) => <TabsTrigger key={o} value={o}>{ONGLETS[o].nom}</TabsTrigger>)}
+            </TabsList>
+            {permis.map((o) => {
+              const { Ecran } = ONGLETS[o]
+              return <TabsContent key={o} value={o}><Ecran /></TabsContent>
+            })}
+          </Tabs>
+        ) : (
+          <EmptyState title="Rien à gérer ici avec votre rôle"
+                      description="Cette page demande un droit sur les clients, les ventes, les chantiers ou l'après-vente. Un administrateur peut vous le donner." />
+        )}
       </div>
     </TooltipProvider>
   )

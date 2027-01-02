@@ -110,9 +110,14 @@ class Candidat:
 
 # ---------------------------------------------------------------- libellés
 
+JOURS_SANS_ANNEE = 183
+
+
 def libelle_jour(d, aujourdhui=None):
-    """« mer. 18 nov. » (puce de jeton) ; l'année se dit si ce n'est pas celle d'`aujourdhui`."""
-    annee = f' {d.year}' if aujourdhui and d.year != aujourdhui.year else ''
+    """« mer. 18 nov. » (puce de jeton) ; l'année se dit si ce n'est pas celle d'`aujourdhui`, ou à plus de
+    six mois : « 28/12 » écrit début janvier part presque un an plus loin."""
+    loin = aujourdhui and (d.year != aujourdhui.year or (d - aujourdhui).days > JOURS_SANS_ANNEE)
+    annee = f' {d.year}' if loin else ''
     return f'{_JOURS_ABREGES[d.weekday()]} {d.day} {_MOIS_ABREGES[d.month - 1]}{annee}'
 
 

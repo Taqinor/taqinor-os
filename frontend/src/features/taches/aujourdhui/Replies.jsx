@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import * as client from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
@@ -132,8 +133,8 @@ function ActionsARevoir({ item, geste, revoir, minimum }) {
  * Un en-tête replié (« À revoir 2 ») : un bouton qui déplie ses lignes. `deplier` (un compteur) le déplie de
  * l'extérieur et le fait défiler à l'écran — R2-014b : « Oui » de la carte « tâches reportées » mène ici.
  */
-function Replie({ titre, compte = null, indice = '', onOuvrir = null, deplier = 0, children }) {
-  const [ouvert, setOuvert] = useState(false)
+function Replie({ titre, compte = null, indice = '', onOuvrir = null, deplier = 0, ouvertDAbord = false, children }) {
+  const [ouvert, setOuvert] = useState(ouvertDAbord)
   const [deplie, setDeplie] = useState(deplier)
   const entete = useRef(null)
   if (deplier !== deplie) { // demande reçue pendant le rendu : l'état suit, jamais dans un effet
@@ -165,7 +166,10 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
   const enAttente = donnees.en_attente ?? []
   const faites = donnees.faites ?? []
   const aEcheance = enAttente.filter((item) => item.echeance && item.echeance <= donnees.jour).length // repliée, elle se dirait nulle part
-  const bloquees = donnees.a_trier?.bloquees ?? 0 // R2-027 : « En attente 1 · Bloquées 2 », jamais « en attente » deux fois
+  const aRelancer = enAttente.filter((item) => item.statut === 'en_attente' && item.jour_prevu && item.jour_prevu <= donnees.jour).length
+  const bloquees = donnees.a_trier?.bloquees ?? 0
+  // les activités closes dans l'ERP comptent dans « n faites » : la section les compte aussi, et dit où elles sont
+  const faitesERP = Math.max(0, (donnees.progression?.detail?.activites_closes ?? 0) - faites.filter((item) => !estTache(item)).length) // R2-027 : « En attente 1 · Bloquées 2 », jamais « en attente » deux fois
   const lignes = (items, avecActions = false) => (
     <div className="liste" role="list">
       {items.map((item) => (
@@ -209,12 +213,22 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
         <Replie
           titre="En attente"
           compte={enAttente.length}
-          indice={[aEcheance > 0 ? `· ${aEcheance} à échéance` : '', bloquees > 0 ? `· Bloquées ${bloquees}` : ''].filter(Boolean).join(' ')}
+          ouvertDAbord={aRelancer > 0} // le jour de la relance est venu : elle se voit sans rien toucher
+          indice={[aRelancer > 0 ? `· ${aRelancer} à relancer` : '', aEcheance > 0 ? `· ${aEcheance} à échéance` : '', bloquees > 0 ? `· Bloquées ${bloquees}` : ''].filter(Boolean).join(' ')}
         >
           {lignes(enAttente)}
         </Replie>
       ) : null}
-      {faites.length > 0 ? <Replie titre="Faites" compte={faites.length}>{lignes(faites)}</Replie> : null}
+      {faites.length + faitesERP > 0 ? (
+        <Replie titre="Faites" compte={faites.length + faitesERP}>
+          {lignes(faites)}
+          {faitesERP > 0 ? (
+            <p className="apercu-note">
+              {faitesERP > 1 ? `${faitesERP} activités faites` : '1 activité faite'} dans <Link to="/activites">Mes activités</Link>
+            </p>
+          ) : null}
+        </Replie>
+      ) : null}
       <Replie titre="Ailleurs dans l'ERP"><Ailleurs /></Replie>
     </div>
   )

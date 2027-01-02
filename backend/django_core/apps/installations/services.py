@@ -6513,12 +6513,12 @@ def _notifier_client_jalon_atteint(installation, jalon, user=None):
     client = getattr(installation, 'client', None)
     if client is None:
         return
-    from .whatsapp_client import refuser_envoi
+    from .whatsapp_client import _bonjour, refuser_envoi
     if refuser_envoi(installation, user, f'Avis « {jalon.libelle} atteint »', envoi='etape_chantier'):
         return
     try:
         corps = (
-            'Bonjour,\n\n'
+            f'{_bonjour(installation)}\n\n'
             f"Votre chantier {installation.reference} vient de franchir "
             f"l'étape « {jalon.libelle} ». Suivez son avancement depuis "
             'votre espace client.')
@@ -6533,7 +6533,7 @@ def _notifier_client_jalon_atteint(installation, jalon, user=None):
         from apps.notifications.types_evenements import EventType
         notifier_portail_client(  # e-mail au commit (``notify``, ACSV98)
             installation.company, client.id, EventType.PORTAIL_JALON_CHANTIER_ATTEINT,
-            f'Chantier {installation.reference} — {jalon.libelle} atteint',
+            f'Chantier {installation.reference} : étape « {jalon.libelle} » franchie',
             body=corps, link='/portail/client/chantiers')
     except Exception:  # pragma: no cover - défensif, best-effort
         logger.warning(

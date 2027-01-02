@@ -568,6 +568,11 @@ class CarteDuMomentTests(_Base):
         self.tache()
         self.assertEqual(self.carte(), {'type': 'garder', 'proposition': None, 'donnees': {'n': 1, 'objectif': 5}})
 
+    def test_bilan_fait_on_ne_propose_plus_de_remplir_la_journee(self):
+        self.tache()
+        fabriques.plan(self.u, J, cloture_le=a(J, 17, 30))
+        self.assertIsNone(self.carte(17, 35))
+
     def test_rythme_a_la_forme_de_l_echantillon(self):
         from apps.taches.models.rythme import IncitationCoach
         fabriques.reglages(self.u)

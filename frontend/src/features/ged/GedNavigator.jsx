@@ -821,8 +821,8 @@ function BulkOperationsDialog({ documents, folders, onClose, onDone }) {
 
   const submit = async () => {
     const params = operation === 'deplacer'
-      ? { folder: folderId }
-      : { tag: tagId }
+      ? { folder: Number(folderId) }
+      : { tag: Number(tagId) }
     if (operation === 'deplacer' ? !folderId : !tagId) {
       toast.error(operation === 'deplacer' ? 'Choisissez un dossier cible.' : 'Choisissez une étiquette.')
       return

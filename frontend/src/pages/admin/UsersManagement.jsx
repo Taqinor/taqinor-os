@@ -16,7 +16,7 @@ import {
   TooltipProvider,
   Form, FormSection, FormField, FormActions,
   Label, Input, Switch,
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
+  Segmented, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
@@ -34,7 +34,7 @@ import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
   nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
-import { compteDesPersonnes, derniereConnexion, etatDuCompte } from './etatCompte'
+import { compteDesPersonnes, derniereConnexion, etatDuCompte, sorteExterne } from './etatCompte'
 import { debloquerCompte, fermerAppareils, peutFermerAppareils, peutRetirerDoubleVerification, retirerDoubleVerification } from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import { nomDuRole } from '../../lib/nomDuRole'
@@ -105,6 +105,7 @@ export default function UsersManagement() {
   const estDirecteur = useEstDirecteur()
   const peutGerer = useCanGererComptes() // TR-31
   const [filtre, setFiltre] = useState(FiltresComptes.TOUS) // TR-34
+  const [voirExternes, setVoirExternes] = useState(false)
   const navigate = useNavigate()
   const { confirm: askConfirm } = useConfirmDialog()
   const [users, setUsers] = useState([])
@@ -145,11 +146,17 @@ export default function UsersManagement() {
   const ficheId = Number(params.get('compte'))
   const setFicheId = (id) => setParams(id ? { compte: id } : {}, { replace: true })
   const fiche = users.find((u) => u.id === ficheId)
-  const ficheEnregistree = async ({ coupe, rouvert }) => {
+  // Un client, un fournisseur ou un partenaire n'est jamais montré comme une personne de l'équipe.
+  const equipe = users.filter((u) => !isPortalUser(u))
+  const externes = users.filter(isPortalUser)
+  const surExternes = voirExternes && externes.length > 0
+  const ficheEnregistree = async ({ coupe, rouvert, motDePasse }) => {
     setFicheId(null)
     if (coupe) direEtat(phraseDesactive(fiche))
     else if (rouvert) direReactives([fiche])
-    else toast.success('Utilisateur enregistré.')
+    else if (!motDePasse) toast.success('Utilisateur enregistré.')
+    // F4 — posé à la main : l'application ne l'envoie à personne.
+    if (motDePasse) toast.success('Mot de passe changé. Il n\'a pas été envoyé : donnez-le vous-même à la personne.', { duration: 10000 })
     await load()
   }
 
@@ -292,8 +299,8 @@ export default function UsersManagement() {
     return false
   }
 
-  const adminCount = users.filter(isAdminUser).length
-  const adminsActifs = users.filter((u) => isAdminUser(u) && u.is_active && !u.invitation)
+  const adminCount = equipe.filter(isAdminUser).length
+  const adminsActifs = equipe.filter((u) => isAdminUser(u) && u.is_active && !u.invitation)
 
   // ── Suppression d'un utilisateur (confirmation maison, jamais window.confirm) ──
   const askDelete = async (u) => {
@@ -436,9 +443,9 @@ export default function UsersManagement() {
     },
     {
       id: 'role',
-      header: 'Rôle',
+      header: surExternes ? 'Accès' : 'Rôle',
       width: 170,
-      accessor: (u) => nomDuRole(u.role_nom) || '',
+      accessor: (u) => sorteExterne(u) ?? (nomDuRole(u.role_nom) || ''),
       cell: (value) => (value
         ? <StatusPill label={value} tone={roleTone(value)} />
         : <span className="text-muted-foreground">—</span>),
@@ -483,7 +490,7 @@ export default function UsersManagement() {
       accessor: (u) => u.email || '',
       cell: (value) => value || '—',
     },
-  ], [currentUsername])
+  ], [currentUsername, surExternes])
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
@@ -728,7 +735,7 @@ export default function UsersManagement() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">— Aucun —</SelectItem>
-                      {users.filter(u => !isPortalUser(u)).map(u => (
+                      {equipe.map(u => (
                         <SelectItem key={u.id} value={String(u.id)}>{nomDe(u)}</SelectItem>
                       ))}
                     </SelectContent>
@@ -788,9 +795,18 @@ export default function UsersManagement() {
           />
         ) : (
           <>
-            <FiltresComptes roles={roles} filtre={filtre} onChange={setFiltre} />
+            {externes.length > 0 && (
+              <Segmented aria-label="Quels comptes" className="self-start" value={surExternes ? 'externes' : 'equipe'}
+                onChange={(v) => setVoirExternes(v === 'externes')}
+                options={[
+                  { value: 'equipe', label: `Équipe (${equipe.length})` },
+                  { value: 'externes', label: `Clients et partenaires (${externes.length})` },
+                ]} />
+            )}
+            {!surExternes && <FiltresComptes roles={roles} filtre={filtre} onChange={setFiltre} />}
             <DataTable
-              data={FiltresComptes.retenir(users, filtre)}
+              key={surExternes ? 'externes' : 'equipe'}
+              data={surExternes ? externes : FiltresComptes.retenir(equipe, filtre)}
               columns={columns}
               initialColumnState={COLONNES}
               getRowId={(u) => u.id}
@@ -800,14 +816,16 @@ export default function UsersManagement() {
               rowActions={peutGerer ? rowActions : undefined}
               selectable={peutGerer}
               bulkActions={peutGerer ? bulkActions : undefined}
-              exportName="utilisateurs"
+              exportName={surExternes ? 'acces-externes' : 'utilisateurs'}
               emptyTitle="Aucun utilisateur"
               emptyDescription="Aucun utilisateur ne correspond à cette recherche."
-              aria-label="Liste des utilisateurs"
+              aria-label={surExternes ? 'Accès des clients et partenaires' : 'Liste des utilisateurs'}
             />
             {users.length > 0 && (
               <p className="text-sm text-muted-foreground">
-                {compteDesPersonnes(users)} Personne ne peut désactiver son propre compte.
+                {surExternes
+                  ? 'Ces personnes ne sont pas de l\'équipe : elles ouvrent seulement leur espace.'
+                  : `${compteDesPersonnes(equipe)} Personne ne peut désactiver son propre compte.`}
               </p>
             )}
           </>

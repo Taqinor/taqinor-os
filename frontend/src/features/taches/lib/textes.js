@@ -74,7 +74,8 @@ export function jourCourt(iso, aujourdhui = aujourdhuiIso()) {
   if (!c || !ref || ecart === null) return ''
   if (ecart === 0) return "aujourd'hui"
   if (ecart === 1) return 'demain'
-  if (c.annee !== ref.annee) return `${deux(c.jour)}/${deux(c.mois)}/${c.annee}`
+  // à plus de six mois, l'année se dit aussi : « 28/12 » écrit début janvier part presque un an plus loin
+  if (c.annee !== ref.annee || ecart > 183) return `${deux(c.jour)}/${deux(c.mois)}/${c.annee}`
   if (ecart > 0 && ecart <= 13) return `${ABR_JOURS[c.joursem]} ${c.jour}`
   return `${ABR_JOURS[c.joursem]} ${c.jour} ${ABR_MOIS[c.mois - 1]}`
 }

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 
 from django.db import models
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema, extend_schema_view, inline_serializer,
@@ -49,7 +50,7 @@ from apps.records.serializers import CibleIntrouvable, resolve_target
 from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
-    ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
+    ACTIONS_ECRITURE_ASEC59, FinDeLienMixin, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
     gardes_d_un_lien_client)
 from .recherche_pieces import ClientDesDocumentsMixin
 from .corps_requete import (
@@ -2461,7 +2462,7 @@ class DocumentLienViewSet(LienEcritureMixin, CorpsObjetMixin, TenantMixin, views
         if model and oid:
             try:
                 ct, _ = resolve_target(
-                    model, oid, self.request.user.company)
+                    model, oid, self.request.user.company, user=self.request.user)
             except ValueError:
                 return qs.none()
             qs = qs.filter(content_type=ct, object_id=oid)
@@ -2472,7 +2473,7 @@ class DocumentLienViewSet(LienEcritureMixin, CorpsObjetMixin, TenantMixin, views
         # 1) cible polymorphe : type autorisé + objet de la société.
         try:
             ct, _obj = resolve_target(
-                request.data.get('model'), request.data.get('id'), company)
+                request.data.get('model'), request.data.get('id'), company, user=request.user)
         except CibleIntrouvable as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_404_NOT_FOUND)
@@ -3109,7 +3110,7 @@ class ModeleDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet)
                 status=status.HTTP_503_SERVICE_UNAVAILABLE)
         safe_name = nom_fichier_sur(modele.nom or 'document')
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
-        resp['Content-Disposition'] = f'attachment; filename="{safe_name}.pdf"'
+        resp['Content-Disposition'] = content_disposition_header(True, f'{safe_name}.pdf')
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 
@@ -3313,8 +3314,7 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
                 status=status.HTTP_404_NOT_FOUND)
         safe_name = nom_fichier_sur(demande.document.nom or 'document')
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
-        resp['Content-Disposition'] = (
-            f'attachment; filename="{safe_name}-signe.pdf"')
+        resp['Content-Disposition'] = content_disposition_header(True, f'{safe_name}-signe.pdf')
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 
@@ -3736,7 +3736,7 @@ class QuotaStockageViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[oa.Q_FOLDER]))
-class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class DepotPublicViewSet(FinDeLienMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """XGED7 — Gestion (côté propriétaire) des liens de dépôt public.
 
     `company`/`created_by`/`token` posés côté serveur. L'accès public au dépôt
@@ -4024,9 +4024,8 @@ class AnnotationDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelView
         except ValueError as exc:  # PDF inexploitable → 409 (api-fuzz-full)
             return reponse_valeur_ou_409(exc)
         response = HttpResponse(out_bytes, content_type='application/pdf')
-        response['Content-Disposition'] = (
-            f'attachment; filename="{nom_fichier_sur(version.filename or "annote")}'
-            '-annote.pdf"')
+        response['Content-Disposition'] = content_disposition_header(
+            True, f'{nom_fichier_sur(version.filename or "annote")}-annote.pdf')
         return response
 
 
@@ -4681,7 +4680,7 @@ def _partage_echec_mdp(partage):
     request=oa.PUBLIC_PARTAGE_CORPS,
     parameters=oa.PUBLIC_PARTAGE_PARAMETRES,
     responses={(200, '*/*'): OpenApiTypes.BINARY, 403: oa.PUBLIC_ERREUR,
-               410: oa.PUBLIC_ERREUR})
+               410: oa.PUBLIC_ERREUR, 503: oa.PUBLIC_ERREUR})
 @api_view(['GET', 'POST'])
 @authentication_classes([])
 @permission_classes([AllowAny])

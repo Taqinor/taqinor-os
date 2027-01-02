@@ -178,9 +178,12 @@ class ContratAnnoncesActivesTests(TestCase):
         affiche un vide silencieux (le défaut du 03/08/2026)."""
         Annonce.objects.create(
             company=self.company, titre='Contrat 2', corps='C',
+            auteur=User.objects.create_user(
+                username='nadia', first_name='Nadia', last_name='Lahlou', company=self.company),
             publiee=True, date_publication_effective=timezone.now())
         reelle = self._reponse_active().data['results'][0]
-        for champ in ('id', 'titre', 'corps', 'auteur_username', 'epinglee',
+        self.assertEqual(reelle['auteur_nom'], 'Nadia Lahlou')
+        for champ in ('id', 'titre', 'corps', 'auteur_nom', 'epinglee',
                       'lecture_obligatoire', 'date_publication_effective'):
             with self.subTest(champ=champ):
                 self.assertIn(champ, reelle)

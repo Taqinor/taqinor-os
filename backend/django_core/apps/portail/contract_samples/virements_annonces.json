@@ -1,0 +1,17 @@
+{
+  "_doc": "BUR-5 — GET portail/virements-annonces/ : les virements que les clients disent avoir faits, à vérifier d'abord. a_verifier est faux dès que la tâche est cochée ou que le reste dû a baissé ; une ligne traitée disparaît après 90 jours. Rien n'est encaissé ici.",
+  "endpoint": "GET /api/django/portail/virements-annonces/",
+  "forme_serveur": "element",
+  "exemple": {
+    "id": 5,
+    "facture": 12,
+    "facture_reference": "FAC-202701-0004",
+    "client_nom": "Nadia Alaoui",
+    "date_virement": "2027-01-02",
+    "montant": "12500.00",
+    "reste_du": "25000.00",
+    "recu_joint": true,
+    "annonce_le": "2027-01-02T08:30:00Z",
+    "a_verifier": true
+  }
+}
