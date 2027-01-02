@@ -91,7 +91,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `etiquette` | `%mot` (lettre après `%`) | idem | existante (par `cle_nom`), sinon créée |
 | `duree` | N min, N mn, N minutes, ~Nm, ~Nh ; `Nh`/`NhMM` nus si N ≤ 6 (NhMM : N ≤ 4) ; après « pendant / durée » : Nh, NhMM, N heures jusqu'à 16 h ; après « pour » : formes ≤ 6 h | N min, ~30m, N hours ; après « for » : formes ≤ 6 h ; après « during » : jusqu'à 16 h | `estimation_minutes`, borné 5-960 |
 | `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
-| `fin_serie` (seulement avec une `recurrence`) | jusqu'au / jusqu'à + date (« chaque lundi jusqu'au 29/03 ») | until / till + date | `date_fin` de la règle (comprise) ; avant la première date de la série : reste du texte + `date_passee` |
+| `fin_serie` (seulement avec une `recurrence`) | jusqu'au / jusqu'à + date (« chaque lundi jusqu'au 29/03 ») ; pendant N jours / semaines / mois ; pendant N fois ; N fois (N ≥ 3, après la répétition, sans « par » derrière) | until / till + date ; for N days / weeks / months ; N times | « N fois » → `fin_apres` ; « pendant N semaines » → `date_fin` = 1re occurrence + N semaines − 1 jour (PT-14) ; sinon `date_fin` de la règle (comprise) ; avant la première date de la série : reste du texte + `date_passee` |
 | `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure ; [avec un] rappel / rappelle-moi N min (heures) avant (N en chiffres ou en lettres) ; « rappelle-moi » en fin de ligne ; « rappelle-moi de … » en tête | remind [me] [date] at heure ; remind me en fin de ligne | `rappel` (§1.6) |
 
 Ambiguïtés tranchées : « 5/6 » = 5 juin (jamais 6 mai, même en anglais : choix Maroc) ; « 2h » = durée, « à 2h » =
@@ -413,7 +413,7 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
 - **`apres_fait`** : depuis la date locale de `fait_le` : + n jours ; + n jours ouvrés ; `hebdo` = premier jour du
   masque ≥ fait + 7n − 6 (IR8) ; + n mois bornés au quantième de `fait_le` (le décalage s'enchaîne : 31/01 → 28/02 →
   28/03) ; + n ans bornés.
-- Au-delà de `date_fin` → `None` et `actif = False`. Une seule occurrence ouverte (invariant 5) ; une manquée reste
+- Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
   recale l'ouverte sur la première date ≥ J. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.

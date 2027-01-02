@@ -254,6 +254,7 @@ Contrainte `taches_etiqt_uniq` (company, tache, etiquette).
 | `mode` | `CharField(12, choices=ModeRecurrence)` | `calendrier` | s2 |
 | `date_debut` | `DateField` | — | s2 |
 | `date_fin` | `DateField` | `null` | s2 |
+| `fin_apres` | `PositiveSmallIntegerField` | `null` | « 5 fois » : 1-999 occurrences depuis `date_debut` (PT-14, migration 0003) |
 | `actif` | `BooleanField` | `True` | « Arrêter » = `False` |
 
 ### 2.8 `PlanJour` (`TenantModel`) — compteurs du jour, SANS aucun titre

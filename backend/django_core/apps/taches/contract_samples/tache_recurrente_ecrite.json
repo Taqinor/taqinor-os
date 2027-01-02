@@ -205,6 +205,7 @@
         "mode": "calendrier",
         "date_debut": "2026-11-17",
         "date_fin": null,
+        "fin_apres": null,
         "actif": true,
         "libelle": "chaque lundi"
       },

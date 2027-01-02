@@ -31,7 +31,7 @@ from apps.taches.models.projets import Projet
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import ElementChecklist, EtiquetteTache, RegleRecurrence, Tache
 from apps.taches.moteur.gabarits import format_heure, format_jour
-from apps.taches.moteur.recurrence import prochaine_occurrence
+from apps.taches.moteur.recurrence import epuisee, prochaine_occurrence
 from apps.taches.selectors.base import (
     TACHE_CONFIDENTIELLE, etiquettes_de, filtrer_q, gestes_de, jours_travailles_de, projets_de, rappels_de,
     sections_de, taches_de,
@@ -582,6 +582,14 @@ def _ligne_de_la_suivante(t, jour, etiquettes, checklist):
             'etiquettes': etiquettes, 'checklist': checklist}
 
 
+def _serie_epuisee(user, regle):
+    """PT-14 : « 5 fois » se compte sur les occurrences VIVANTES de la série depuis son départ, sautées comprises —
+    « Annuler » et « Rouvrir » suppriment la suivante, le compte suit sans rien défaire de plus."""
+    if regle.fin_apres is None:
+        return False
+    return epuisee(regle, taches_de(user).filter(recurrence=regle, occurrence_du__gte=regle.date_debut).count())
+
+
 def _occurrence_suivante(user, t, maintenant, aujourdhui, *, apres_fait):
     """L'occurrence qui naît quand `t` est close (terminer ou sauter) : une seule ouverte par règle
     (invariant 5). Rend la tâche née, ou `None` (série arrêtée ou close : la règle s'éteint)."""
@@ -592,7 +600,7 @@ def _occurrence_suivante(user, t, maintenant, aujourdhui, *, apres_fait):
         # La série a DÉJÀ son occurrence ouverte (invariant 5 tenu) : rien ne naît — cocher ou sauter cette
         # occurrence-ci ne doit jamais échouer sur le refus d'état de `creation._regle_existante` (409).
         return None
-    jour = prochaine_occurrence(
+    jour = None if _serie_epuisee(user, regle) else prochaine_occurrence(
         regle, t.occurrence_du, aujourdhui, fait_le=timezone.localtime(maintenant) if apres_fait else None,
         est_ouvre=est_ouvre_de(user, aujourdhui))
     if jour is None:
@@ -929,8 +937,9 @@ def apercu_changement(user, pk, geste, titre=None, *, usage=ECRAN):
 
 MESSAGE_FIN_AVANT_DEBUT = 'La date de fin précède la date de début.'
 CHAMPS_REGLE = ('frequence', 'intervalle', 'jours_semaine', 'jour_du_mois', 'rang_dans_mois', 'mode',
-                'date_debut', 'date_fin')
+                'date_debut', 'date_fin', 'fin_apres')
 RANGS_DU_MOIS = (1, 2, 3, 4, -1)
+FIN_APRES_MAX = 999
 
 
 def _date_de_regle(valeur):
@@ -957,6 +966,7 @@ CONTROLES_REGLE = {
     'jours_semaine': lambda v: isinstance(v, str) and len(v) == 7 and set(v) <= {'0', '1'},
     'jour_du_mois': lambda v: v is None or v == -1 or _entier_entre(v, 1, 31),
     'rang_dans_mois': lambda v: v is None or v in RANGS_DU_MOIS,
+    'fin_apres': lambda v: v is None or _entier_entre(v, 1, FIN_APRES_MAX),
 }
 
 

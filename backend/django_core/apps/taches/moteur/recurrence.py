@@ -7,7 +7,7 @@ production : jour ouvré de la société, bitmask + fériés) ; seule la fréque
 
 Les fonctions lisent une règle par ATTRIBUTS (`frequence`, `intervalle`,
 `jours_semaine`, `jour_du_mois`, `rang_dans_mois`, `mode`, `date_debut`,
-`date_fin`, `actif`) : `RegleRecurrencePure` ci-dessous, ou le modèle
+`date_fin`, `fin_apres`, `actif`) : `RegleRecurrencePure` ci-dessous, ou le modèle
 `RegleRecurrence`, donnent le même résultat.
 """
 import calendar
@@ -34,6 +34,7 @@ class RegleRecurrencePure:
     rang_dans_mois: 'int | None' = None
     mode: str = ModeRecurrence.CALENDRIER
     date_fin: 'date | None' = None
+    fin_apres: 'int | None' = None
     actif: bool = True
 
 
@@ -193,6 +194,11 @@ def _apres_fait(regle, fait, est_ouvre):
     return None
 
 
+def epuisee(regle, nees):
+    """PT-14 : la série « N fois » a déjà ses N occurrences (`nees`, celle qu'on ferme comprise)."""
+    return regle.fin_apres is not None and nees >= regle.fin_apres
+
+
 def _borner(regle, d):
     """None au-delà de `date_fin` (la série est close)."""
     if d is not None and regle.date_fin is not None and d > regle.date_fin:
@@ -294,4 +300,6 @@ def libelle_regle(regle):
     if regle.date_fin is not None:
         fin = regle.date_fin
         texte += f" jusqu'au {fin.day:02d}/{fin.month:02d}/{fin.year}"
+    if regle.fin_apres is not None:
+        texte += f', {regle.fin_apres} fois'
     return texte

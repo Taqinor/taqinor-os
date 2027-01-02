@@ -261,7 +261,8 @@ def echeance_menacee(taches, projet, J, travailles, rythme=False):
     # R2-034 — la conséquence d'abord ; R3-011 — UN chiffre à lire, déjà soustrait (« il manque environ 2 jours »),
     # jamais un calcul à refaire de tête ; le détail (besoin, reste, F28, J28) reste dans `donnees`
     manque = besoin - reste
-    phrase = f"À ce rythme, pas prêt pour {_quand(ech, J)} : il manque environ {manque} jour{'s' if manque > 1 else ''}."
+    jours = f"{manque} jour{'s' if manque > 1 else ''}"
+    phrase = f"À ce rythme, pas prêt pour {_quand(ech, J)} : il manque environ {jours}."
     return _signal_menace('d', phrase, {'besoin': besoin, 'reste': reste, 'f28': f28, 'j28': j28,
                                         'echeance': ech.isoformat()})
 

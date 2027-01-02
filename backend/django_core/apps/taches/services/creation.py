@@ -351,7 +351,8 @@ def _regle_neuve(ctx, spec, jour):
         intervalle=max(1, int(spec.get('intervalle') or 1)),
         jours_semaine=str(spec.get('jours_semaine') or '0000000')[:7],
         jour_du_mois=spec.get('jour_du_mois'), rang_dans_mois=spec.get('rang_dans_mois'),
-        mode=mode, date_debut=debut, date_fin=_date(spec.get('date_fin'), 'recurrence'))
+        mode=mode, date_debut=debut, date_fin=_date(spec.get('date_fin'), 'recurrence'),
+        fin_apres=spec.get('fin_apres'))
 
 
 def _recurrence(ctx, ligne, jour):

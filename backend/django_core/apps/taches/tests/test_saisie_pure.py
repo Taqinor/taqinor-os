@@ -593,6 +593,35 @@ class SortieEtOptionsTests(unittest.TestCase):
                 self.assertEqual({t['type']: t['libelle'] for t in a.jetons}, {
                     'recurrence': 'chaque lundi', 'fin_serie': f"jusqu'au {fin[8:]}/{fin[5:7]}/{fin[:4]}"})
 
+    def test_pt14_n_fois_arrete_la_serie(self):
+        for saisie, n in (('Point chaque lundi pendant 5 fois', 5), ('Point chaque lundi, 5 fois', 5),
+                          ('Point pendant deux fois chaque lundi', 2), ('Point every monday 6 times', 6)):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual((a.titre, a.champs['recurrence']['fin_apres'], a.alertes), ('Point', n, ()))
+                self.assertEqual({t['type']: t['libelle'] for t in a.jetons},
+                                 {'recurrence': 'chaque lundi', 'fin_serie': f'{n} fois'})
+
+    def test_pt14_pendant_n_semaines_finit_a_une_date(self):
+        for saisie, fin in (('Point chaque lundi pendant 5 semaines', '2026-12-27'),  # 5 lundis : 23/11 au 21/12
+                            ('Point chaque lundi et jeudi pendant trois semaines', '2026-12-09'),
+                            ('Point chaque jour pendant 10 jours', '2026-11-26'),
+                            ('Point chaque mois le 20 pendant 3 mois', '2027-02-19')):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual((a.titre, a.champs['recurrence']['date_fin'], a.alertes), ('Point', fin, ()))
+
+    def test_pt14_n_fois_qui_ne_parle_pas_de_la_serie_reste_dans_le_titre(self):
+        for saisie, titre in (('Arroser 3 fois chaque jour', 'Arroser 3 fois'),
+                              ('Arroser chaque jour 2 fois', 'Arroser 2 fois'),
+                              ('Arroser chaque lundi 3 fois par jour', 'Arroser 3 fois par jour'),
+                              ('Appeler Karim 5 fois', 'Appeler Karim 5 fois'),
+                              ('Essai pendant 3 semaines', 'Essai pendant 3 semaines')):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual(a.titre, titre)
+                self.assertNotIn('fin_apres', a.champs.get('recurrence', {}))
+
     def test_depart_et_fin_de_serie_dans_la_meme_phrase(self):
         a = lire("Point chaque lundi à partir du 4 janvier jusqu'au 29/03 à 9h")
         regle = a.champs['recurrence']

@@ -1707,9 +1707,38 @@ class RegleDeRecurrenceTests(BaseApi):
         tache = Tache.objects.get(titre='Arroser')
         self.assertEqual((tache.jour_prevu, tache.recurrence.date_fin), (_j(0), fin))
 
+    def test_pt14_trois_fois_puis_la_serie_s_arrete(self):
+        ligne = {'index': 0, 'client_id': 'trois:0', 'titre': 'Arroser', 'recurrence': {
+            'frequence': 'quotidien', 'intervalle': 1, 'fin_apres': 3}}
+        reponse = self._post('saisie-rapide/', {'apercu': False, 'lignes': [ligne]})
+        self.assertEqual(reponse.status_code, 201, reponse.content[:400])
+        premiere = Tache.objects.get(titre='Arroser')
+        self.assertEqual(self._get(f'taches/{premiere.pk}/').json()['recurrence']['libelle'], 'chaque jour, 3 fois')
+        deuxieme = self._post(f'taches/{premiere.pk}/terminer/').json()['suivante']['id']
+        # rouvrir puis refermer ne consomme pas une fois de plus
+        self._post(f'taches/{premiere.pk}/rouvrir/')
+        self.assertFalse(Tache.objects.filter(pk=deuxieme).exists())
+        deuxieme = self._post(f'taches/{premiere.pk}/terminer/').json()['suivante']['id']
+        troisieme = self._post(f'taches/{deuxieme}/sauter/').json()['suivante']['id']  # sautée : elle compte
+        self.assertIsNone(self._post(f'taches/{troisieme}/terminer/').json()['suivante'])
+        self.assertEqual(Tache.objects.filter(titre='Arroser').count(), 3)
+        premiere.recurrence.refresh_from_db()
+        self.assertFalse(premiere.recurrence.actif)
+
+    def test_pt14_n_fois_se_compte_depuis_le_depart_de_la_regle(self):
+        """« 2 fois » posé dans la fiche sur une vieille série : à partir de celle-ci."""
+        regle, tache = self._regle()
+        for recul in (7, 14, 21):
+            _occurrence(self.u1, regle, tache.occurrence_du - datetime.timedelta(days=recul), statut='fait')
+        self._patch(regle, {'fin_apres': 2, 'date_debut': tache.occurrence_du.isoformat()})
+        suivante = self._post(f'taches/{tache.pk}/terminer/').json()['suivante']
+        self.assertIsNotNone(suivante)
+        self.assertIsNone(self._post(f"taches/{suivante['id']}/terminer/").json()['suivante'])
+
     def test_valeurs_refusees_sous_leur_champ(self):
         regle, _tache = self._regle()
-        for corps, champ in (({'frequence': 'toutes'}, 'frequence'), ({'intervalle': 0}, 'intervalle'),
+        for corps, champ in (({'fin_apres': 0}, 'fin_apres'), ({'fin_apres': 1000}, 'fin_apres'),
+                             ({'frequence': 'toutes'}, 'frequence'), ({'intervalle': 0}, 'intervalle'),
                              ({'intervalle': 100}, 'intervalle'), ({'jours_semaine': 'abc'}, 'jours_semaine'),
                              ({'mode': 'jamais'}, 'mode'), ({'rang_dans_mois': 7}, 'rang_dans_mois'),
                              ({'jour_du_mois': 40}, 'jour_du_mois')):
