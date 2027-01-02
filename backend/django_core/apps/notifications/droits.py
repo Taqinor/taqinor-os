@@ -9,18 +9,18 @@ DROIT_DU_MODULE = {
     'qhse': 'qhse_voir', 'paie': 'paie_voir', 'gestion_projet': 'projet_voir',
 }
 #: Types hors de la carte des modules, dont l'objet est pourtant une vente.
-DROIT_DU_TYPE = {EventType.TRANCHE_A_FACTURER: 'ventes_voir'}
+DROIT_DU_TYPE = {EventType.TRANCHE_A_FACTURER: 'ventes_voir',
+                 EventType.ADSENGINE_ALERT: 'adsengine_view'}
 #: Envoyés à une fonction et non à une personne désignée : qui ne peut pas en
 #: ouvrir la page n'est pas prévenu. Ce qu'on confie, décide ou répond à
 #: quelqu'un de précis lui parvient toujours, sans lien si besoin.
 POUR_QUI_OUVRE = frozenset({
-    EventType.BON_COMMANDE_CREE, EventType.COHERENCE_VIOLATION,
-    EventType.DA_SOUMISE_STALE, EventType.OUTILLAGE_CALIBRATION_PROCHE,
+    EventType.BON_COMMANDE_CREE, EventType.DA_SOUMISE_STALE,
+    EventType.OUTILLAGE_CALIBRATION_PROCHE,
     EventType.VISITE_TERRAIN_A_VALIDER, EventType.VISITEUR_APPAREIL_PARTAGE,
     EventType.VISITEUR_CONCURRENT_SUSPECTE, EventType.PORTAIL_DEMANDE_CLIENT,
     EventType.MONITORING_RAPPORT, EventType.MONITORING_SOUS_PERFORMANCE,
-    EventType.ADSENGINE_ALERT, EventType.API_WEBHOOK_DESACTIVE,
-    EventType.USAGE_QUOTA_SEUIL_FRANCHI, EventType.SLA_CREDIT_RECALCULE,
+    EventType.API_WEBHOOK_DESACTIVE,
 })
 #: Son propre agenda : un commercial terrain n'a pas le CRM mais a ses visites.
 SANS_DROIT = frozenset({EventType.APPOINTMENT_REMINDER})

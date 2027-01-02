@@ -30,8 +30,10 @@ def regles():
 
 
 def regle_de(lien):
-    chemin = str(lien or '').split('?')[0].split('#')[0].rstrip('/')
-    return next((r for r in regles() if chemin == r['chemin']
+    """La règle de l'onglet visé s'il a la sienne, sinon celle de l'écran."""
+    lien = str(lien or '').split('#')[0]
+    chemin = lien.split('?')[0].rstrip('/')
+    return next((r for r in regles() if r['chemin'] in (lien, chemin)
                  or chemin.startswith(r['chemin'] + '/')), {})
 
 

@@ -71,10 +71,7 @@ class NotifyServiceTests(TestCase):
 
     def test_sla_credit_recalcule_catalogue(self):
         """AMON85 — le littéral émis par ``core.sla`` est catalogué."""
-        directeur = User.objects.create_user(
-            username='sla-dir', password='pw', company=self.company,
-            role_legacy='admin')
-        n = notify(directeur, 'sla_credit_recalcule',
+        n = notify(self.user, 'sla_credit_recalcule',
                    'Crédit SLA recalculé — septembre 2026',
                    company=self.company)
         self.assertIsNotNone(n)

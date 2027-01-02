@@ -763,11 +763,16 @@ class ChacunOuvreSaPageTests(TestCase):
                     continue
                 vus += 1
                 code = api.get(f"/api/django/{regle['api']}").status_code
-                # Le routeur ferme deux écrans que le serveur laisserait lire
-                # à un compte sans rôle : la règle suit le plus strict.
-                if user.role is None and code != 403 and not user.is_responsable:
+                self.assertNotEqual(code, 404, regle['api'])
+                ouvre = peut_ouvrir(user, regle['chemin'])
+                # Le routeur ferme des écrans que le serveur laisserait lire
+                # (un palier, un compte sans rôle) : la règle suit le plus
+                # strict des deux.
+                if code != 403 and not ouvre and (
+                        'paliers' in regle
+                        or user.role is None and not user.is_responsable):
                     continue
-                if (code != 403) != peut_ouvrir(user, regle['chemin']):
+                if (code != 403) != ouvre:
                     ecarts.append((nom, regle['chemin'], code))
         self.assertGreater(vus, 300)
         self.assertEqual(ecarts, [])
@@ -792,6 +797,9 @@ class ChacunOuvreSaPageTests(TestCase):
             ('Directeur', E.IMPERSONATION_REQUESTED, '',
              '/admin/impersonation'),
             ('Technicien', E.CHAT_MENTION, '/crm/leads?lead=3', ''),
+            # Le lien de parrainage prêt : cette adresse n'a pas d'écran.
+            ('Commercial', E.DEVIS_ACCEPTED, '/ventes/devis/890',
+             '/ventes/devis?devis=890'),
             ('Commercial', E.CHAT_MENTION, '/crm/leads?lead=3',
              '/crm/leads?lead=3'),
             ('Technicien', E.CHAT_MENTION, '/calepinage/3', '/calepinage/3'),
@@ -803,6 +811,14 @@ class ChacunOuvreSaPageTests(TestCase):
             ('Directeur', E.DOSSIER_ECHEANCE_DEPASSEE, '', ''),
             ('Technicien', E.APPOINTMENT_REMINDER, '/crm/leads?lead=3',
              '/calendrier'),
+            ('Technicien responsable', E.PORTAIL_DEMANDE_CLIENT,
+             '/portail/administration?onglet=demandes-ticket',
+             '/portail/administration?onglet=demandes-ticket'),
+            ('Technicien responsable', E.PORTAIL_DEMANDE_CLIENT,
+             '/portail/administration?onglet=documents-client', ''),
+            ('Admin Ventes', E.ADSENGINE_ALERT, '/publicite/regles', ''),
+            ('Commercial responsable', E.INTERVENTION_REPLANIFIEE,
+             '/planification/suivi-gps', ''),
         ]
         self.assertEqual(
             [(nom, str(t), lien_a_ouvrir(self.comptes[nom], t, lien))
@@ -816,8 +832,7 @@ class ChacunOuvreSaPageTests(TestCase):
         for event_type, lien in (
                 (EventType.BON_COMMANDE_CREE, '/ventes/bons-commande'),
                 (EventType.VISITEUR_CONCURRENT_SUSPECTE,
-                 '/crm/visiteurs?appareil=a'),
-                (EventType.COHERENCE_VIOLATION, None)):
+                 '/crm/visiteurs?appareil=a')):
             self.assertIsNone(
                 notify(tech, event_type, 'T', link=lien), event_type)
             self.assertIsNotNone(
@@ -863,3 +878,55 @@ class ChacunOuvreSaPageTests(TestCase):
         self.assertIn('Directeur', prevenus)
         self.assertNotIn('Commercial responsable', prevenus)
         self.assertNotIn('Technicien responsable', prevenus)
+
+    def test_chaque_emetteur_du_stock_atteint_la_bonne_personne(self):
+        """Le vrai code d'envoi : qui est prévenu, et la page qui s'ouvre."""
+        from apps.stock import services, services_wms
+        from apps.stock.models import (
+            AlerteRappel, BonCommandeFournisseur, Fournisseur, Produit)
+
+        from .liens import lien_a_ouvrir
+        magasinier = self.comptes['Magasinier']
+        fournisseur = Fournisseur.objects.create(
+            company=self.company, nom='Câbles du Nord')
+        services.notify_bcf_annule(BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-NT-1',
+            fournisseur=fournisseur, created_by=magasinier))
+        services.enregistrer_candidature_fournisseur(
+            self.company, {'nom': 'Structures Atlas'})
+        services_wms.notifier_rappel(AlerteRappel.objects.create(
+            company=self.company, motif='Connecteur défectueux',
+            produit=Produit.objects.create(
+                company=self.company, nom='Connecteur', prix_vente=1)))
+
+        def recus(event_type):
+            lignes = Notification.objects.filter(
+                event_type=event_type).select_related('recipient__role')
+            return {(ligne.recipient_id,
+                     lien_a_ouvrir(ligne.recipient, event_type, ligne.link))
+                    for ligne in lignes}
+        self.assertEqual(recus(EventType.BCF_CANCELLED), {
+            (magasinier.pk, '/stock/bons-commande-fournisseur')})
+        self.assertEqual(recus(EventType.FOURNISSEUR_CANDIDATURE), {
+            (self.comptes[nom].pk, '/stock/fournisseurs')
+            for nom in ('Directeur', 'Administrateur')})
+        self.assertIn(
+            (self.comptes['sans rôle, responsable'].pk,
+             '/stock/entrepot/qualite'), recus(EventType.INCIDENT_CRITICAL))
+
+    def test_un_prospect_meta_rattrape_previent_la_direction(self):
+        from django.core.cache import cache
+
+        from apps.adsengine.tasks import _alerter_lead_rattrape
+        from apps.crm.models import Lead
+
+        cache.delete(f'adsengine.lead_rattrape.{self.company.pk}')
+        lead = Lead.objects.create(company=self.company, nom='Rattrapé')
+        _alerter_lead_rattrape(self.company, lead, {
+            'created_time': timezone.now().timestamp() - 3600})
+        self.assertEqual(
+            set(Notification.objects.filter(
+                event_type=EventType.LEAD_RATTRAPE).values_list(
+                    'recipient__role__nom', 'link')),
+            {(nom, f'/crm/leads?lead={lead.pk}')
+             for nom in ('Directeur', 'Administrateur')})

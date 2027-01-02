@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5633, operations: 8525, components: 4421}
+counts: {paths: 5631, operations: 8523, components: 4418}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -483,7 +483,6 @@ operations:
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - get /api/django/auth/mes-appareils/ -> django_auth_mes_appareils_list
-- post /api/django/auth/mes-appareils/deconnecter/ -> django_auth_mes_appareils_deconnecter_create
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
 - post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
 - post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
@@ -4793,7 +4792,6 @@ operations:
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - get /api/v1/auth/mes-appareils/ -> v1_auth_mes_appareils_list
-- post /api/v1/auth/mes-appareils/deconnecter/ -> v1_auth_mes_appareils_deconnecter_create
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
 - post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
 - post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
@@ -10553,7 +10551,6 @@ components:
 - AppareilEquipe
 - AppareilEquipeCeNavigateurRequestRequest
 - AppareilEquipeRequest
-- AppareilsDeconnectes
 - AppelCommande
 - AppelCommandeRequest
 - AppliesToEnum
@@ -11316,7 +11313,6 @@ components:
 - DeclarerConsommationCorpsRequest
 - DeclarerRebutRequeteRequest
 - DeclencheurEnum
-- DeconnecterRequest
 - DefautsNotificationRole
 - Defi
 - DefiRequest
@@ -13892,7 +13888,6 @@ components:
 - SchemaUnifilaireJson
 - SchemaUnifilaireRequestRequest
 - ScopesEnum
-- SeanceCouranteInconnue
 - SearchGlobalSearchReponse
 - SearchNotificationsReponse
 - SearchSuggestReponse
