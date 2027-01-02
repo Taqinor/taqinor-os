@@ -19,7 +19,7 @@ export default function EcartDeDroits({ avant, apres }) {
   const { gagne, perd, nGagne, nPerd, portee, autres, rien } = ecartDeDroits(avant, apres)
   if (rien) return <p className="text-sm text-foreground">Les droits sont les mêmes.</p>
   return (
-    <div className="flex max-h-[40vh] flex-col gap-3 overflow-y-auto">
+    <div className="flex flex-col gap-3">
       <Bloc titre={`Gagne ${droitsDe(nGagne)}`} domaines={gagne} teinte="text-success" />
       <Bloc titre={`Perd ${droitsDe(nPerd)}`} domaines={perd} teinte="text-destructive" />
       {portee && (

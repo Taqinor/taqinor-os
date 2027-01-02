@@ -1223,6 +1223,8 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await user.click(await screen.findByRole('option', { name: /^Magasin/ }))
     expect(within(fiche).getByText(/devient Magasin$/)).toBeInTheDocument()
     expect(within(fiche).getByText('Gagne 1 droit')).toBeInTheDocument()
+    // Une seule surface défile : une liste à part cachait les droits perdus sur un téléphone.
+    expect(within(fiche).getByText('Gagne 1 droit').parentElement.parentElement).not.toHaveClass('overflow-y-auto')
     expect(within(fiche).getByText('Perd 1 droit')).toBeInTheDocument()
     expect(within(fiche).getByText(/Tous les dossiers de la société\. Avant : Ses dossiers/)).toBeInTheDocument()
     await user.click(within(fiche).getByRole('button', { name: 'Enregistrer et donner ce rôle' }))
