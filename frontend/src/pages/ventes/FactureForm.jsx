@@ -54,7 +54,8 @@ const today = todayLocalIso()
 const CHAMPS_FORMULAIRE = ['client', 'bon_commande', 'date_echeance', 'date_livraison', 'taux_tva',
   'remise_globale', 'conditions_paiement', 'reference_commande_client', 'note', 'lines', 'submit']
 
-export default function FactureForm({ facture = null, onClose, onSaved, scopeRef }) {
+/** `surRetenue` : ouvert pour libérer la retenue de garantie, le curseur va sur sa date. */
+export default function FactureForm({ facture = null, onClose, onSaved, scopeRef, surRetenue = false }) {
   const dispatch = useDispatch()
   const isEdit = !!facture
   // AFAC71 — une facture hors BROUILLON (émise, payée, en retard, annulée) s'ouvre en
@@ -129,7 +130,9 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
         retenue_liberee_le: data.retenue_liberee_le ?? null,
         montant_exigible: data.montant_exigible ?? null,
       })
+      versionRef.current = data.lock_version ?? versionRef.current // « Mettre à jour » juste après : pas un conflit
       setLiberation({ enCours: false, erreur: null })
+      onSaved?.() // la liste et la fiche derrière ne réclament plus cette retenue à part
     } catch (err) {
       const detail = err?.response?.data?.detail
       setLiberation({ enCours: false,
@@ -769,7 +772,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="grid gap-1">
                     <Label htmlFor="fc-date-liberation">Date de réception définitive</Label>
-                    <Input id="fc-date-liberation" type="date" value={dateLiberation}
+                    <Input id="fc-date-liberation" type="date" autoFocus={surRetenue} value={dateLiberation}
                            onChange={e => setDateLiberation(e.target.value)} />
                   </div>
                   <Button type="button" variant="outline" loading={liberation.enCours}

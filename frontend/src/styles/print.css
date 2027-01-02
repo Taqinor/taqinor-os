@@ -31,8 +31,10 @@
     display: none !important;
   }
 
-  /* Boutons d'action (dont « Imprimer » lui-même) : jamais sur le papier. */
-  button,
+  /* Boutons d'action (dont « Imprimer » lui-même) : jamais sur le papier.
+     `.a-imprimer` : un bouton dont le texte EST l'information (nom du client qui
+     ouvre sa fiche, titre de colonne qui trie, échéance qui se modifie). */
+  button:not(.a-imprimer),
   .no-print {
     display: none !important;
   }
@@ -90,6 +92,28 @@
     color: #000 !important;
     animation: none !important;
   }
+
+  .a-imprimer { text-decoration: none !important; }
+  .a-imprimer svg { display: none !important; }
+
+  /* Listes d'argent : en portrait, la page est plus étroite qu'un téléphone et les règles
+     mobiles transformaient le tableau en cartes sans titres. Sur papier, il reste un tableau. */
+  .liste-argent.data-table { display: table !important; width: 100% !important; font-size: 9pt !important; }
+  .liste-argent.data-table thead { display: table-header-group !important; }
+  .liste-argent.data-table tbody { display: table-row-group !important; }
+  .liste-argent.data-table tr { display: table-row !important; }
+  .liste-argent.data-table :is(th, td) {
+    display: table-cell !important;
+    height: auto !important;
+    max-width: none !important;
+    padding: 4px 6px !important;
+    font-size: inherit !important;
+    text-align: left !important;
+  }
+  .liste-argent.data-table :is(th, td).ta-right { text-align: right !important; }
+  /* Un nom long passe à la ligne ; une référence ne se coupe jamais. */
+  .liste-argent.data-table .truncate { overflow: visible !important; white-space: normal !important; }
+  .liste-argent.data-table span.truncate { white-space: nowrap !important; }
 
   @page {
     margin: 2cm;

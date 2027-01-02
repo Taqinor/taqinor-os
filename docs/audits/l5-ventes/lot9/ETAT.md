@@ -251,7 +251,17 @@ Deux attentes plus anciennes que le produit ont été mises à jour au passage :
 Toutes les étapes n'ont pas été jouées : dans ces fichiers, certaines de celles que le lot n'a pas adaptées ne l'ont pas été.
 
 ## À savoir
-- Un lien `?id=` ouvre la fiche latérale. Le grand formulaire d'une facture ÉMISE n'est plus atteint par un lien : seule
-  l'échéance s'y modifie, depuis la fiche.
+- Un lien `?id=` ouvre la fiche latérale. Le grand formulaire d'une facture émise (conditions, commande du client, note,
+  pièces jointes) s'ouvre depuis cette fiche ou le menu « … » ; « Libérer la retenue de garantie » y mène directement.
 - `visual.spec` garde deux images de l'ancienne liste (`facture-list-light`, `facture-list-dark`) : à régénérer
   (jouées par `release-verify`, pas par la CI d'une PR).
+
+## Ouvert, relevé par la relecture croisée du lot 7 (existe aussi sur `main`, NON corrigé ici)
+Rapport : `docs/audits/l5-ventes/lot7/relecture-croisee-lot9.md`.
+- **D3** : l'impression d'une liste de plus de 100 lignes n'en sort que 20.
+- **D4** : des factures cochées le restent après un changement d'onglet ou une recherche ; la barre les compte et les gestes
+  groupés les visent sans qu'elles soient visibles.
+- **D5** : « Exporter Excel » ignore l'onglet et les filtres, et le fichier n'a aucun montant.
+- **D6** : une vue enregistrée oublie la recherche et le tri.
+
+D10 (deux « reste » différents) attend une décision : `DECISIONS-A-DEMANDER.md`.

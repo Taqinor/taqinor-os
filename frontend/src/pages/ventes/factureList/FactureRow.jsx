@@ -43,7 +43,7 @@ function NomClient({ f, ctx, sous }) {
   return (
     <span className="grid min-w-0 justify-items-start">
       <button type="button" id={`facture-ouvrir-${f.id}`} onClick={() => ctx.ouvrirFacture(f)}
-        className="max-w-full truncate rounded text-left font-semibold text-foreground hover:underline focus-ring">
+        className="a-imprimer max-w-full truncate rounded text-left font-semibold text-foreground hover:underline focus-ring max-md:min-w-11">
         {f.client_nom || 'Client non renseigné'}
       </button>
       {sous && <span className="max-w-full truncate text-xs text-muted-foreground">{sous}</span>}

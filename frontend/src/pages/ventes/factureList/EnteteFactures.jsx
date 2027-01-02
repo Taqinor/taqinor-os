@@ -65,7 +65,7 @@ function MenuExporter({ factures, compta, gestes, isAdmin }) {
 }
 
 export default function EnteteFactures({ factures, liste, compta, gestes, isAdmin, onNouvelle, ficheOuverte }) {
-  const n = liste.visibles.length
+  const n = liste.nombre
   return (
     <EnteteVentes
       className={ENTETE_UNE_LIGNE}

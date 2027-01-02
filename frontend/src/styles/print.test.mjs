@@ -56,6 +56,16 @@ test('print.css : rend le Sheet (role=dialog) statique et pleine page pour la ch
   assert.match(PRINT_CSS, /position:\s*static\s*!important/)
 })
 
+test('print.css : un bouton dont le texte est l’information reste imprimé', () => {
+  assert.match(PRINT_CSS, /button:not\(\.a-imprimer\),\s*\.no-print\s*\{\s*display:\s*none/)
+})
+
+test('print.css : en portrait, une liste d’argent reste un tableau avec ses titres', () => {
+  assert.match(PRINT_CSS, /\.liste-argent\.data-table thead\s*\{\s*display:\s*table-header-group\s*!important/)
+  assert.match(PRINT_CSS, /\.liste-argent\.data-table tr\s*\{\s*display:\s*table-row\s*!important/)
+  assert.match(PRINT_CSS, /\.liste-argent\.data-table \.truncate\s*\{[^}]*white-space:\s*normal\s*!important/)
+})
+
 test('index.css importe print.css exactement une fois', () => {
   const matches = INDEX_CSS.match(/@import\s+["'].*print\.css["']/g) || []
   assert.equal(matches.length, 1)

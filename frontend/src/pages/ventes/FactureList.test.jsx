@@ -55,6 +55,8 @@ vi.mock('../../api/ventesApi', async (importOriginal) =>
     getFacture: vi.fn(() => Promise.resolve({ data: {} })),
     getRelancesFacture: vi.fn(() => Promise.resolve({ data: [] })),
     relancerFacture: vi.fn(() => Promise.resolve({ data: {} })),
+    libererRetenueFacture: vi.fn(),
+    patchFacture: vi.fn(() => Promise.resolve({ data: { id: 121 } })),
   }))
 
 vi.mock('../../api/parametresApi', async (importOriginal) =>
@@ -917,5 +919,95 @@ describe('Factures — la fiche à côté', () => {
   it('« Toute la vente » dit le jour où le devis a été accepté', async () => {
     ouvrir('?id=1', [{ ...FACTURES[0], devis_accepte_le: '2026-12-13' }])
     expect(await within(fiche()).findByText(/^accepté le 13\/12/)).toBeInTheDocument()
+  })
+})
+
+/* Relecture croisée du 02/01/2027 : une facture émise garde son formulaire, le papier garde
+   les noms, et l'en-tête compte comme l'onglet. */
+describe('Factures — formulaire, impression et comptes', () => {
+  beforeEach(preparerFiche)
+
+  it('la fiche d’une facture émise ouvre conditions, commande du client, note et pièces jointes', async () => {
+    const user = userEvent.setup()
+    ouvrir('?id=2')
+    await user.click(within(fiche()).getByRole('button', { name: 'Conditions, note et pièces jointes' }))
+    const formulaire = await screen.findByRole('dialog', { name: 'Éditer — FAC-202612-0002' })
+    for (const champ of ['Conditions et mode de paiement', 'Référence de commande du client', 'Note interne']) {
+      expect(within(formulaire).getByLabelText(champ)).toBeEnabled()
+    }
+    expect(within(formulaire).getByText('Pièces jointes')).toBeInTheDocument()
+  })
+
+  it('le menu d’une facture émise mène au même formulaire', async () => {
+    const user = userEvent.setup()
+    ouvrir()
+    await user.click(screen.getByRole('button', { name: 'Autres actions pour M. Karim Bennis' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Conditions, note et pièces jointes' }))
+    expect(await screen.findByRole('dialog', { name: 'Éditer — FAC-202612-0002' })).toBeInTheDocument()
+  })
+
+  it('la retenue de garantie se libère depuis la fiche', async () => {
+    ventesApi.libererRetenueFacture.mockResolvedValue({ data: { ...RETENUE, retenue_garantie_mad: '1200.00', retenue_liberee_le: '2026-12-31', montant_exigible: '12000.00', lock_version: 8 } })
+    const user = userEvent.setup()
+    ouvrir('?id=121', [{ ...RETENUE, retenue_garantie_mad: '1200.00', retenue_liberee_le: null, lock_version: 7, montant_ht: '10000.00' }])
+    await user.click(within(fiche()).getByRole('button', { name: 'Libérer la retenue de garantie' }))
+    const date = await screen.findByLabelText('Date de réception définitive')
+    expect(date).toHaveFocus()
+    fireEvent.change(date, { target: { value: '2026-12-31' } })
+    await user.click(screen.getByTestId('fc-liberer-retenue'))
+    expect(await screen.findByText(/libérée le 2026-12-31/)).toBeInTheDocument()
+    expect(ventesApi.libererRetenueFacture).toHaveBeenCalledWith(121, '2026-12-31')
+    // Enregistrer la note juste après part avec la version que la libération a servie.
+    await user.type(screen.getByLabelText('Note interne'), 'Réception faite')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await waitFor(() => expect(ventesApi.patchFacture).toHaveBeenCalledWith(121, expect.objectContaining({ note: 'Réception faite', lock_version: 8 })))
+  })
+
+  it('sans retenue, la libération n’est pas proposée', () => {
+    ouvrir('?id=2')
+    expect(within(fiche()).queryByRole('button', { name: 'Libérer la retenue de garantie' })).toBeNull()
+  })
+
+  it('le nom du client et les titres de colonne restent sur le papier', () => {
+    ouvrir()
+    const table = screen.getByRole('table', { name: 'Factures' })
+    for (const nom of ['Client', 'Type et date', 'Total TTC', 'Reste à payer', 'M. Karim Bennis']) {
+      expect(within(table).getByRole('button', { name: nom })).toHaveClass('a-imprimer')
+    }
+  })
+
+  it('au téléphone : recherche, menu, retour, suivante, échéance et croix font 44 px', async () => {
+    ecran.telephone = true
+    ouvrir('?id=2')
+    for (const nom of ['Retour à la liste', 'Facture précédente', 'Facture suivante', 'Autres actions pour M. Karim Bennis', /^Modifier l’échéance/]) {
+      expect(within(fiche()).getByRole('button', { name: nom })).toHaveClass('max-md:min-w-11')
+    }
+    expect((await within(fiche()).findByText('Historique'))).toHaveClass('max-md:py-3')
+    fireEvent.click(within(fiche()).getByRole('button', { name: 'Retour à la liste' }))
+    expect(screen.getByRole('searchbox')).toHaveClass('max-md:h-11')
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../styles/deploy/01-base.css'), 'utf8')
+    expect(css).toMatch(/\[role="dialog"\] > button\[aria-label="Fermer"\]::before \{[^}]*inset: 0 -10px/)
+  })
+
+  it.each([
+    ['?facture=4', 'Toutes 3', /^3 factures, reste à payer 62\s950\sMAD$/],
+    ['?vue=payees&facture=2', 'Payées 1', /^1 facture, reste à payer 0\sMAD$/],
+  ])('%s : la facture du lien est montrée, l’en-tête compte comme l’onglet', (lien, onglet, total) => {
+    ouvrir(lien)
+    expect(screen.getByRole('tab', { name: onglet })).toHaveAttribute('data-state', 'active')
+    expect(screen.getByTestId('factures-total')).toHaveTextContent(total)
+    expect(document.getElementById(`facture-row-${lien.at(-1)}`)).toBeInTheDocument()
+    expect(within(fiche()).queryByText(/ sur \d/)).toBeNull()
+  })
+
+  it('« Toutes » dit qu’une annulée répond à la recherche, et y mène', async () => {
+    const user = userEvent.setup()
+    ouvrir()
+    expect(screen.queryByTestId('annulees-trouvees')).toBeNull()
+    await user.type(screen.getByRole('searchbox'), 'zidane')
+    expect(screen.getByTestId('annulees-trouvees')).toHaveTextContent('1 facture annulée correspond aussi : « Toutes » ne les montre pas.')
+    await user.click(screen.getByRole('button', { name: 'Voir l’annulée' }))
+    expect(clients()).toEqual([4])
+    expect(screen.queryByTestId('annulees-trouvees')).toBeNull()
   })
 })

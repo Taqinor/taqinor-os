@@ -47,7 +47,7 @@ export function OngletsListe({ vues, valeur, onChange, comptes, libelle }) {
 export function RechercheListe({ valeur, onChange, invite, className = 'w-full sm:w-72' }) {
   return (
     <div className={className}>
-      <Input type="search" leading={<Search />} placeholder={invite}
+      <Input type="search" className="max-md:h-11" leading={<Search />} placeholder={invite}
         aria-label={invite} value={valeur} onChange={(e) => onChange(e.target.value)} />
     </div>
   )
@@ -81,7 +81,7 @@ export function EnTeteTri({ cle, libelle, tri, onTri, droite = false }) {
     <th scope="col" className={droite ? 'ta-right' : undefined}
       aria-sort={!actif ? 'none' : tri.sens === 'desc' ? 'descending' : 'ascending'}>
       <button type="button" onClick={() => onTri(cle)}
-        className={`inline-flex min-h-10 items-center gap-1 font-semibold focus-ring ${actif ? 'text-foreground' : ''}`}>
+        className={`a-imprimer inline-flex min-h-10 items-center gap-1 font-semibold focus-ring ${actif ? 'text-foreground' : ''}`}>
         {libelle}
         <Icone className="size-3.5" aria-hidden="true" />
       </button>

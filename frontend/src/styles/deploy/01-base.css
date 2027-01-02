@@ -288,6 +288,8 @@ button:active, [role="button"]:active, a.btn:active,
     :not(label) > button:is([role="checkbox"], [role="switch"])[data-state]::before {
       content: ""; position: absolute; inset: -13px -4px;
     }
+    /* La croix d'une fenêtre fait 24 px de large : même zone invisible, 44 px au doigt. */
+    [role="dialog"] > button[aria-label="Fermer"]::before { content: ""; position: absolute; inset: 0 -10px; }
   }
   /* Champs de saisie : ≥ 16 px pour ne jamais déclencher le zoom auto iOS. */
   input, select, textarea, .form-control, .form-select { font-size: 16px; }

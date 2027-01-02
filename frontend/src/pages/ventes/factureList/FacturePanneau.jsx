@@ -12,7 +12,7 @@ import { useActionsVente } from '../../../features/ventes/vente/useActionsVente'
 import HistoriqueActivitesListe from '../HistoriqueActivitesListe'
 import { dateCourte, enCentimes } from '../triListe.js'
 import { lignesDecompte, precisionStatut, resteAPayer, retenueAPart, statutAffiche, typeFacture } from './vueFactures.js'
-import MenuFacture, { ActionDuMoment, BoutonPdfFacture } from './MenuFacture'
+import MenuFacture, { ActionDuMoment, BoutonPdfFacture, ouvreFormulaire } from './MenuFacture'
 import useFicheFacture, { derniereRelance } from './useFicheFacture.js'
 
 const TELEDECLARATION = { non_soumise: 'non soumise', soumise: 'soumise', validee: 'validée' }
@@ -51,7 +51,7 @@ function Echeance({ f, ctx }) {
   return (
     <Montant libelle="Échéance">
       {modifiable ? (
-        <button type="button" className="min-h-10 rounded underline underline-offset-4 focus-ring"
+        <button type="button" className="a-imprimer min-h-10 rounded underline underline-offset-4 focus-ring max-md:min-h-11 max-md:min-w-11"
           aria-label={`Modifier l’échéance de la facture ${f.reference}`} onClick={() => ctx.startEditEcheance(f)}>
           {texte}
         </button>
@@ -87,6 +87,14 @@ function CetteFacture({ f, ctx, mad }) {
       ))}
       <Montant libelle="Reste sur cette facture" fort>{f.statut === 'brouillon' ? 'rien avant l’émission' : mad(resteAPayer(f))}</Montant>
       <Echeance f={f} ctx={ctx} />
+      <div className="flex flex-wrap gap-2 pt-1">
+        {retenueAPart(f) > 0 && ctx.peutEncaisser && (
+          <Button variant="outline" onClick={() => ctx.ouvrirRetenue(f)}>Libérer la retenue de garantie</Button>
+        )}
+        {ouvreFormulaire(ctx, f) && (
+          <Button variant="outline" onClick={() => ctx.openEdit(f)}>Conditions, note et pièces jointes</Button>
+        )}
+      </div>
       {actions.erreur && <p role="alert" data-testid="facture-erreur" className="text-sm text-destructive">{actions.erreur.message}</p>}
     </Section>
   )
@@ -186,7 +194,7 @@ function Suite({ f, ctx, mad }) {
       {f.statut !== 'brouillon' && <DerniereRelance f={f} ctx={ctx} fiche={fiche} relireFiche={relireFiche} />}
       {fiche.detail.situation_vente && <TouteLaVente f={f} vente={fiche.detail.situation_vente} mad={mad} aujourdhui={ctx.today} />}
       <details className="border-t border-border py-4">
-        <summary className="min-h-10 cursor-pointer text-sm font-semibold focus-ring">Historique</summary>
+        <summary className="min-h-10 cursor-pointer text-sm font-semibold focus-ring max-md:py-3">Historique</summary>
         {fiche.historique.length
           ? <HistoriqueActivitesListe activites={fiche.historique} />
           : <p className="text-sm text-muted-foreground">Aucune modification consignée.</p>}
@@ -210,13 +218,13 @@ function BarreFiche({ rang, total, onRang, pleine, telephone, onPleine, onFermer
   return (
     <div className="flex items-center gap-2 border-b border-border px-4 py-3 md:px-6">
       {(pleine || telephone) && (
-        <Button size="icon" variant="ghost" aria-label="Retour à la liste" onClick={onFermer}><ArrowLeft /></Button>
+        <Button size="icon" variant="ghost" className="max-md:min-w-11" aria-label="Retour à la liste" onClick={onFermer}><ArrowLeft /></Button>
       )}
       {rang >= 0 && (
         <>
-          <Button size="icon" variant="outline" aria-label="Facture précédente" disabled={rang === 0} onClick={() => onRang(rang - 1)}><ChevronLeft /></Button>
+          <Button size="icon" variant="outline" className="max-md:min-w-11" aria-label="Facture précédente" disabled={rang === 0} onClick={() => onRang(rang - 1)}><ChevronLeft /></Button>
           <span className="whitespace-nowrap px-1 text-sm text-muted-foreground">{rang + 1} sur {total}</span>
-          <Button size="icon" variant="outline" aria-label="Facture suivante" disabled={rang === total - 1} onClick={() => onRang(rang + 1)}><ChevronRight /></Button>
+          <Button size="icon" variant="outline" className="max-md:min-w-11" aria-label="Facture suivante" disabled={rang === total - 1} onClick={() => onRang(rang + 1)}><ChevronRight /></Button>
         </>
       )}
       {!telephone && (

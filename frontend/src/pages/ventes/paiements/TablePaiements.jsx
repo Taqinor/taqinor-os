@@ -37,7 +37,7 @@ function NomClient({ p, ctx }) {
   if (!p.client || !p.client_nom) return <span className="font-semibold">{p.client_nom || 'Client non renseigné'}</span>
   return (
     <button type="button" onClick={() => ctx.filtrerClient(p.client)} title={`Voir les paiements de ${p.client_nom}`}
-      className="max-w-full truncate rounded text-left font-semibold text-foreground hover:underline focus-ring">
+      className="a-imprimer max-w-full truncate rounded text-left font-semibold text-foreground hover:underline focus-ring max-md:min-w-11">
       {p.client_nom}
     </button>
   )
@@ -46,7 +46,7 @@ function NomClient({ p, ctx }) {
 function LienFacture({ p }) {
   if (!p.facture) return <span className="text-muted-foreground">Sans facture</span>
   return (
-    <Link className="text-info hover:underline" to={`/ventes/factures?facture=${p.facture}`}>
+    <Link className="text-info hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center" to={`/ventes/factures?facture=${p.facture}`}>
       {p.facture_reference || `Facture nº ${p.facture}`}
     </Link>
   )
@@ -56,7 +56,7 @@ function MenuPaiement({ p, ctx }) {
   const corrigeable = ctx.peutEncaisser && estCompte(p)
   return (
     <MenuActionsLigne declencheur={(
-      <Button variant="ghost" size="icon" title="Plus d'actions" loading={ctx.suppression === p.id}
+      <Button variant="ghost" size="icon" className="max-md:min-w-11" title="Plus d'actions" loading={ctx.suppression === p.id}
         aria-label={`Actions sur le paiement de ${p.client_nom || 'ce client'}, ${formatMAD(p.montant)}`}>
         <MoreHorizontal aria-hidden="true" />
       </Button>

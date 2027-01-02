@@ -53,6 +53,18 @@ function SuiteEncaissement({ facture, onFermer }) {
   )
 }
 
+/** « Toutes » laisse les annulées à part : une recherche qui en trouve le dit et y mène. */
+function AnnuleesTrouvees({ liste }) {
+  const n = liste.comptes.annulees
+  if (liste.vue !== 'toutes' || !n || !(liste.search || liste.filtresActifs)) return null
+  return (
+    <p role="status" data-testid="annulees-trouvees" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      {n > 1 ? `${n} factures annulées correspondent` : '1 facture annulée correspond'} aussi : « Toutes » ne les montre pas.
+      <Button variant="outline" onClick={() => liste.changerVue('annulees')}>Voir {n > 1 ? 'les annulées' : 'l’annulée'}</Button>
+    </p>
+  )
+}
+
 function ListeVide({ liste, onNouvelle }) {
   const filtree = Boolean(liste.search || liste.filtresActifs || liste.vue !== 'toutes')
   return (
@@ -94,12 +106,15 @@ export default function FactureList() {
 
   const [showForm, setShowForm] = useState(false)
   const [editFacture, setEditFacture] = useState(null)
+  const [surRetenue, setSurRetenue] = useState(false)
   const [payTarget, setPayTarget] = useState(null) // facture à encaisser (PaiementDialog partagé)
   const [noteDebitTarget, setNoteDebitTarget] = useState(null)
   const [dernierEncaissement, setDernierEncaissement] = useState(null)
   const [choixMultiple, setChoixMultiple] = useState(false)
-  const openNew = () => { setEditFacture(null); setShowForm(true) }
-  const openEdit = (f) => { setEditFacture(f); setShowForm(true) }
+  const ouvrirFormulaire = (f, versRetenue = false) => { setEditFacture(f); setSurRetenue(versRetenue); setShowForm(true) }
+  const openNew = () => ouvrirFormulaire(null)
+  const openEdit = (f) => ouvrirFormulaire(f)
+  const ouvrirRetenue = (f) => ouvrirFormulaire(f, true)
 
   useEffect(() => { dispatch(fetchFactures()) }, [dispatch])
 
@@ -120,7 +135,7 @@ export default function FactureList() {
 
   const ctx = {
     ...docs, ...gestes, ...echeance,
-    factures, isAdmin, telephone, relire, emettreFacture, openEdit,
+    factures, isAdmin, telephone, relire, emettreFacture, openEdit, ouvrirRetenue,
     selectedIds: lot.selectedIds, toggleSelect: lot.toggleSelect, choixMultiple,
     openPayModal: setPayTarget, openNoteDebit: setNoteDebitTarget,
     today: todayLocalIso(), decimals: liste.decimals,
@@ -179,6 +194,7 @@ export default function FactureList() {
               <FiltresFactures liste={liste} docs={docs} choixMultiple={choixMultiple} setChoixMultiple={setChoixMultiple} telephone={telephone} />
               {!liste.tri && !ouverte && <span className="ml-auto text-sm text-muted-foreground max-md:hidden">Les plus en retard d’abord</span>}
             </div>
+            <AnnuleesTrouvees liste={liste} />
             <BarreLotFactures lot={lot} gestes={gestes} />
             {liste.kanban ? <FactureKanbanBoard factures={visibles} today={ctx.today} onOpenFacture={liste.ouvrir} />
               : visibles.length === 0 ? <Card><ListeVide liste={liste} onNouvelle={openNew}
@@ -187,15 +203,15 @@ export default function FactureList() {
           </div>
         )}
         {ouverte && (
-          <FacturePanneau f={ouverte} ctx={ctx} panneauRef={panneauRef} rang={liste.rang} total={visibles.length}
-            onRang={(i) => liste.ouvrir(visibles[i])} pleine={liste.pleine} telephone={telephone}
+          <FacturePanneau f={ouverte} ctx={ctx} panneauRef={panneauRef} rang={liste.rang} total={liste.nombre}
+            onRang={(i) => liste.ouvrir(liste.deLaVue[i])} pleine={liste.pleine} telephone={telephone}
             onPleine={liste.basculerPleine} onFermer={fermerFiche} />
         )}
       </div>
 
       <PayeeSecheDialog gestes={gestes} />
       {showForm && (
-        <FactureForm facture={editFacture} onClose={() => { setShowForm(false); setEditFacture(null) }}
+        <FactureForm facture={editFacture} surRetenue={surRetenue} onClose={() => { setShowForm(false); setEditFacture(null) }}
           onSaved={() => dispatch(fetchFactures())} scopeRef={formScopeRef} />
       )}
       <PaiementDialog

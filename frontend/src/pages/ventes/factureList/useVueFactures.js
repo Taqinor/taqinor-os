@@ -22,16 +22,19 @@ export default function useVueFactures(factures) {
   const cible = searchParams.get('facture') || ''
   const comptes = compterVues(trouvees)
   const visibles = trierFactures(dansVue(trouvees, vue, cible), tri)
+  // Le nombre et les totaux sont ceux de l'onglet : la facture d'un lien s'ajoute aux
+  // lignes montrées sans être comptée quand elle n'en fait pas partie.
+  const deLaVue = trierFactures(dansVue(trouvees, vue), tri)
   const ouverteId = searchParams.get('id') || cible
-  const rang = visibles.findIndex((f) => String(f.id) === ouverteId)
+  const rang = deLaVue.findIndex((f) => String(f.id) === ouverteId)
   return {
-    vue, etat, type, tri, search, chercher, comptes, visibles, rang,
+    vue, etat, type, tri, search, chercher, comptes, visibles, deLaVue, nombre: deLaVue.length, rang,
     // Une facture ouverte par un lien reste ouverte même hors de la vue courante.
     ouverte: ouverteId ? factures.find((f) => String(f.id) === ouverteId) ?? null : null,
     pleine: searchParams.get('plein') === '1',
     kanban: searchParams.get('affichage') === 'kanban',
-    total: totalReste(visibles),
-    retenues: totalRetenues(visibles),
+    total: totalReste(deLaVue),
+    retenues: totalRetenues(deLaVue),
     decimals: decimalesDe(factures.flatMap((f) => [f.total_ttc, f.montant_du, f.montant_exigible])),
     filtresActifs: [type, etat].filter(Boolean).length,
     changerVue: (v) => changer({ vue: v === 'toutes' ? '' : v, statut: '' }),

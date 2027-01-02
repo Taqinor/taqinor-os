@@ -25,6 +25,11 @@ const FACTURE_PDF_GENERATION_LABELS = [
 
 const EMISES = ['emise', 'payee', 'en_retard']
 
+/** Une facture émise garde son formulaire : conditions, numéro de commande du client, note
+    interne, pièces jointes, retenue de garantie. L'argent et les lignes y sont verrouillés. */
+// eslint-disable-next-line react-refresh/only-export-components -- règle partagée par le menu et la fiche
+export const ouvreFormulaire = (ctx, f) => f.statut !== 'brouillon' && (ctx.peutModifier || ctx.peutEncaisser)
+
 /** « Voir le PDF » s'il existe déjà, sinon « Générer le PDF » (moteur legacy, inchangé). */
 export function BoutonPdfFacture({ f, ctx, variant = 'outline' }) {
   const enCours = !!ctx.pdfGenerating[f.id]
@@ -93,13 +98,16 @@ export default function MenuFacture({ f, ctx }) {
   return (
     <>
       <MenuActionsLigne declencheur={
-        <Button size="icon" variant="ghost" title="Plus d'actions"
+        <Button size="icon" variant="ghost" className="max-md:min-w-11" title="Plus d'actions"
           aria-label={`Autres actions pour ${f.client_nom || f.reference}`}>
           <MoreHorizontal />
         </Button>
       }>
         {peutModifier && f.statut === 'brouillon' && (
           <DropdownMenuItem onSelect={() => openEdit(f)}><Pencil /> Éditer</DropdownMenuItem>
+        )}
+        {ouvreFormulaire(ctx, f) && (
+          <DropdownMenuItem onSelect={() => openEdit(f)}><FileText /> Conditions, note et pièces jointes</DropdownMenuItem>
         )}
         {/* FG53/AFAC26 — lien « Payer en ligne » copié au presse-papier, seulement si
             quelque chose est exigible (une retenue de garantie seule ne l'est pas). */}
