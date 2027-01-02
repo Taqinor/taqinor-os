@@ -95,9 +95,9 @@ def default_prefs_for(event_type):
     return prefs
 
 
-def resolve_prefs(user, event_type, choix=None):
+def resolve_prefs(user, event_type, choix=None, poses=None):
     """Préférences effectives (ligne stockée sinon défauts). Best-effort.
-    ``choix`` : les lignes déjà lues, par type."""
+    ``choix``, ``poses`` : lignes et réglages du rôle déjà lus, par type."""
     try:
         pref = choix.get(event_type) if choix is not None else (
             NotificationPreference.objects.filter(
@@ -106,7 +106,8 @@ def resolve_prefs(user, event_type, choix=None):
         logger.warning("resolve prefs : échec ignoré, comportement dégradé", exc_info=True)
         pref = None
     if pref is None:
-        return default_prefs_for(event_type)
+        from .defauts_role import defauts_de  # NT-45
+        return defauts_de(user, event_type, poses)
     from .reglages import OBLIGATOIRES
     toujours = event_type in OBLIGATOIRES  # NT-30
     return {
@@ -142,8 +143,8 @@ def _branded_html(company, sujet, corps, **pied):
             company_telephone=identite.get('telephone', ''),
             company_email=identite.get('email', ''),
             couleur_principale=identite.get('couleur_principale', ''),
-        )
             **pied,
+        )
     except Exception:  # noqa: BLE001 — un email ne casse jamais sur ce point (D-ENF22-BLE001)
         logger.warning("branded html : échec ignoré, comportement dégradé", exc_info=True)
         return ''
@@ -950,7 +951,7 @@ def _audit_notify(user, company, event_type, *, channel, ok, instance=None,
         logger.debug('audit_notify (canal %s) échoué : %s', channel, exc)
 
 
-def merged_preferences(user):
+def merged_preferences(user, choix=None):
     """Liste des préférences effectives pour TOUS les événements (UI).
 
     Combine les défauts avec les lignes stockées de l'utilisateur. Ne crée
@@ -963,9 +964,10 @@ def merged_preferences(user):
     enregistrées restent en base intactes : réactiver le module rend le
     réglage tel quel. Un événement dont le module est incertain n'est jamais
     masqué (cf. `module_map`)."""
-    stored = {}
+    stored = {} if choix is None else choix
     try:
-        for p in NotificationPreference.objects.filter(user=user):
+        for p in (NotificationPreference.objects.filter(user=user)
+                  if choix is None else ()):
             stored[p.event_type] = p
     except Exception:  # pragma: no cover - défensif
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
@@ -976,13 +978,17 @@ def merged_preferences(user):
     except Exception:  # pragma: no cover - jamais priver d'un réglage
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
         masques = frozenset()
+    from .chiffres import recues_par_type
+    from .defauts_role import du_role
     from .reglages import FAMILLE_DE, OBLIGATOIRES, types_reglables
     out = []
+    poses = du_role(getattr(user, 'role_id', None))
+    recues = recues_par_type(user) if user.pk else {}
     for type_ in types_reglables(user):
         value = type_.value
         if value in masques:
             continue
-        canaux = resolve_prefs(user, value, stored)
+        canaux = resolve_prefs(user, value, stored, poses)
         conseil = default_prefs_for(value)
         out.append({
             'event_type': value, 'event_label': type_.label, **canaux,
@@ -994,6 +1000,10 @@ def merged_preferences(user):
             'email_conseille': conseil['email'],
             'obligatoire': value in OBLIGATOIRES,
             'personnel': value in stored,
+            # NT-45 — posé par l'administrateur pour ce rôle, suivi ici.
+            'du_role': value in poses and value not in stored,
+            # NT-47
+            'recues_7_jours': recues.get(value, 0),
         })
     return out
 

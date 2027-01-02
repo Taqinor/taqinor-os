@@ -37,6 +37,7 @@ from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
 
+from .defauts_role import defauts_de
 from .models import (
     Annonce,
     Holiday,
@@ -60,7 +61,7 @@ from .serializers import (
 )
 from .reglages import regler
 from .services import (
-    acknowledge_annonce, annonce_compliance_report, appareil_connu, default_prefs_for,
+    acknowledge_annonce, annonce_compliance_report, appareil_connu,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -105,6 +106,8 @@ _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'email_conseille': serializers.BooleanField(),
     'obligatoire': serializers.BooleanField(),
     'personnel': serializers.BooleanField(),
+    'du_role': serializers.BooleanField(),
+    'recues_7_jours': serializers.IntegerField(),
 })
 _PREFERENCE_REQUEST = inline_serializer('PreferenceEcriture', {
     'in_app': BooleenStrict(required=False),
@@ -366,10 +369,10 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
 
     @extend_schema(request=None, responses=_CHOIX_REPORT)
     @action(detail=False, methods=['get'], url_path='choix-de-report',
+            permission_classes=[IsAnyRole],
             pagination_class=None, filter_backends=[])
     def choix_de_report(self, request):
         """NT-20 — les reports offerts maintenant, avec leur heure."""
-            permission_classes=[IsAnyRole],
         return Response([
             {'report': c, 'libelle': libelle, 'quand': quand}
             for c, libelle, quand in choix_de_report(request.user.company)])
@@ -446,7 +449,7 @@ class NotificationPreferenceViewSet(TenantMixin, viewsets.ViewSet):
             user=request.user, event_type=event_type,
             # Les canaux que la personne n'a pas touchés gardent leur défaut.
             defaults={'company': request.user.company,
-                      **default_prefs_for(event_type)})
+                      **defauts_de(request.user, event_type)})
         # Société toujours alignée côté serveur sur celle de l'utilisateur.
         if pref.company_id != request.user.company_id:
             pref.company = request.user.company

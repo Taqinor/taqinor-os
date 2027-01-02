@@ -112,6 +112,27 @@ describe('Mes notifications — par famille (NT-30)', () => {
   })
 })
 
+describe('Reçu ces 7 derniers jours (NT-47)', () => {
+  it('range par nombre reçu et coupe sur place, avec retour en arrière', async () => {
+    const recues = { stock_low: 2, devis_accepted: 6, devis_opened: 4, chat_mention: 1 }
+    const avec = (data) => data.map((t) => ({ ...t, recues_7_jours: recues[t.event_type] || 0 }))
+    notificationsApi.getPreferences.mockResolvedValue({ data: avec(LISTE) })
+    notificationsApi.regler.mockImplementation((reglages) => Promise.resolve({
+      data: avec(LISTE.map((t) => ({ ...t, ...reglages.find((r) => r.event_type === t.event_type) }))) }))
+    ouvrir()
+    const bloc = await screen.findByRole('region', { name: 'Reçu ces 7 derniers jours' })
+    expect(within(bloc).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Devis accepté6Couper', 'Proposition ouverte par le client4Cloche seule',
+      'Stock bas2Couper', 'Vous avez été mentionné1'])
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Couper : Stock bas' }))
+    expect(notificationsApi.regler).toHaveBeenCalledWith(
+      [{ event_type: 'stock_low', push: false, email: false }])
+    expect(await screen.findByText('Enregistré : Stock bas coupé')).toBeInTheDocument()
+    expect(within(bloc).getAllByText('Cloche seule')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+  })
+})
+
 describe('Par où l’on est prévenu (NT-29)', () => {
   it('un appareil oublié du serveur se réactive en un geste', async () => {
     lireCanaux.mockResolvedValueOnce({ ...CANAUX, push: 'perdu' }).mockResolvedValue({ ...CANAUX, push: 'actif' })

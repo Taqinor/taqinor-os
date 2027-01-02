@@ -5,6 +5,7 @@ import { Button, Card, CardContent, EmptyState, Input, Spinner, toast } from '..
 import notificationsApi from '../../api/notificationsApi'
 import Canaux from '../../features/notifications/reglages/Canaux'
 import Heures from '../../features/notifications/reglages/Heures'
+import RecuSemaine from '../../features/notifications/reglages/RecuSemaine'
 import Famille from '../../features/notifications/reglages/Famille'
 import {
   chercher, parFamille, pourAnnuler,
@@ -97,7 +98,9 @@ export default function NotificationsPreferences() {
       <Canaux canaux={canaux} setCanaux={setCanaux}
               emailActif={emailActif} basculerEmail={basculerEmail} />
       <Heures noter={(texte, annuler) => setEnregistre({ texte, annuler })} />
-      <Card>
+      <div className="flex flex-col gap-4 xl:flex-row-reverse xl:items-start [&>:first-child:not(:only-child)]:xl:w-96">
+      <RecuSemaine types={types} regler={regler} />
+      <Card className="min-w-0 flex-1">
         <CardContent className="pt-4 sm:pt-6">
           {loading ? (
             <p className="flex items-center gap-2"><Spinner /> Chargement…</p>
@@ -139,6 +142,7 @@ export default function NotificationsPreferences() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

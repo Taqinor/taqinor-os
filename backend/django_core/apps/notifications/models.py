@@ -172,6 +172,29 @@ class HeuresNotification(models.Model):
         return f'{self.user_id} : {self.debut:%H:%M}-{self.fin:%H:%M}'
 
 
+class DefautNotification(models.Model):
+    """NT-45 — ce qu'un rôle reçoit sur ses appareils et par e-mail tant que
+    la personne n'a rien choisi. Lecture et écriture : ``defauts_role.py``."""
+    company = models.ForeignKey(
+        'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
+        related_name='+')
+    role = models.ForeignKey(
+        'roles.Role', on_delete=models.CASCADE,  # on_delete: composition (rôle)
+        related_name='defauts_notification')
+    event_type = models.CharField(
+        max_length=40, choices=EventType.choices)
+    push = models.BooleanField()
+    email = models.BooleanField()
+
+    class Meta:
+        verbose_name = 'Réglage de notification par rôle'
+        verbose_name_plural = 'Réglages de notification par rôle'
+        unique_together = [('role', 'event_type')]
+
+    def __str__(self):
+        return f'{self.role_id} / {self.event_type}'
+
+
 class NotificationPreference(models.Model):
     """Préférence de canaux par utilisateur ET par type d'événement.
 

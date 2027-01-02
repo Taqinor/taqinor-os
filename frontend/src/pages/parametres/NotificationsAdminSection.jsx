@@ -9,6 +9,8 @@ import {
 import { estFerieFixeMa } from '../../lib/feriesMaroc'
 import { SectionTitle } from './peComponents'
 import toutesLesPages from './toutesLesPages'
+import Chiffres from '../../features/notifications/admin/Chiffres'
+import DefautsRole from '../../features/notifications/admin/DefautsRole'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import useBrouillonGarde from './useBrouillonGarde'
@@ -478,6 +480,8 @@ export default function NotificationsAdminSection() {
   return (
     <div>
       {!estAdmin && <PhraseLectureSeule />}
+      <Chiffres />
+      {estAdmin && <DefautsRole />}
       <fieldset disabled={!estAdmin} className="contents">
       <RoutingRulesPanel />
       <CalendrierPanel />

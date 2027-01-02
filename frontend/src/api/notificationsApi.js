@@ -35,6 +35,12 @@ const notificationsApi = {
   // NT-43 — { etat: 'parti' | 'echec' | 'non_envoye', motif }.
   essai: (canal, endpoint = '') => api.post('/notifications/essai/', { canal, endpoint }),
 
+  // NT-44 — [{ event_type, event_label, domaine, volume, suivies, coupees }], 30 jours.
+  chiffres: () => api.get('/notifications/chiffres/'),
+  // NT-45 — { roles: [{ id, nom }], types } ; `types` a la forme des préférences.
+  defautsRole: (role = '') => api.get('/notifications/defauts-role/', { params: role ? { role } : {} }),
+  reglerDefautsRole: (role, reglages) => api.post('/notifications/defauts-role/', { role, reglages }),
+
   // VX207 — décompte canonique unique d'attention (cloche/badge sidebar/
   // en-tête Ma file convergent tous sur ce seul endpoint) :
   // { actions_dues, en_retard, aujourdhui, approbations, mentions_non_lues }.
