@@ -1014,7 +1014,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None, empreinte=None):
     from .layout import simuler_apres_enregistrement
     from .simulation_auto import relancer_sur_designation
 
-    relancer_sur_designation(calepinage, avant_saisie, posee)  # ACAL2013 : désignation ⇒ entrée imposée
+    relancer_sur_designation(calepinage, avant_saisie, posee, reglages)  # ACAL2013 : désignation ⇒ entrée imposée
 
     if apres_envoi(calepinage):
         # ACAL43 — une saisie d'un devis ENVOYÉ se TRACE (corrigé après envoi).
@@ -1373,8 +1373,8 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
     # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une température de CELLULE.
     temperatures = temperatures_pour_calepinage(
         calepinage, saisie=donnees, module_specs=materiel.get('module'))
-    conception = concevoir_par_pan(
-        document, module_specs=materiel['module'],
+    conception, concevoir = _chaud_de_pose.composer(
+        calepinage, entree, concevoir_par_pan, document, module_specs=materiel['module'],
         onduleur_specs=materiel['onduleur'], temperatures=temperatures,
         module_designation=materiel['designations']['module'],
         onduleur_designation=materiel['designations']['onduleur'],
@@ -1391,7 +1391,7 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
         **options_de_la_conception(_options_entree(donnees), calepinage, donnees, document),  # ACAL2013, E5 M4
         **_options_batterie(calepinage, donnees, materiel))
     return (_nommer_module_pose(_chaud_de_pose.juger_a_la_pose(  # D-ACAL-414
-        conception, document, materiel, reglages, getattr(calepinage, 'devis', None)), materiel, document),
+        conception, document, materiel, reglages, getattr(calepinage, 'devis', None), concevoir), materiel, document),
             materiel, donnees, document)
 
 
@@ -1739,7 +1739,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     """
     from .chaines import bloc_electrique, bloc_pose
     from .simulation import empreinte_simulation
-    from .tensions_chaines import conception_cablee
+    from .tensions_chaines import cablage_a_juger, conception_cablee
 
     conception, materiel, donnees, document = conception_du_calepinage(
         calepinage, entree=entree, layout=layout, materiel=(injecte := materiel))
@@ -1769,7 +1769,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     verdicts = _verdicts_electriques(
         conception, optimiseur, nom_optimiseur,
         reglages=electrique_societe, onduleur_sku=sku_onduleur,
-        bornes_ratio=_bornes_ratio(**bornes_ratio), conception_ratio=cablee)
+        bornes_ratio=_bornes_ratio(**bornes_ratio), conception_ratio=cablee,
+        cablage=cablage_a_juger(calepinage, conception, cablee))
     regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur, sku_onduleur)
     electrique, avertissements = bloc_electrique(conception, verdicts=verdicts, imposee=imposee, cablee=cablee)
     # CALX16 — la chaîne la plus faible en ombrage, LUE sur le document et
@@ -3708,6 +3709,7 @@ VERDICTS_DE_CHAINE = (
      "Voc à froid sous la tension maximale admissible de l'onduleur"),
     ('vmp_cold_under_mppt_max', 'Vmp à froid dans le haut de la plage MPPT'),
     ('vmp_hot_over_mppt_min', 'Vmp à chaud au-dessus du bas de la plage MPPT'),
+    ('vmp_hot_over_demarrage', "Vmp à chaud au-dessus de la tension de démarrage de l'onduleur"),  # D-ACAL-422
     ('courant_par_entree_mppt',
      'Courant par entrée MPPT sous le courant admissible'),
     ('ratio_dc_ac', 'Ratio DC/AC face à la borne du devis ou de la société'),
@@ -3718,15 +3720,16 @@ LIBELLE_RATIO = VERDICTS_DE_CHAINE[-1][1]
 def _verdicts_electriques(conception, optimiseur_specs=None,
                           optimiseur_designation='', *, reglages=None,
                           onduleur_sku=None, bornes_ratio=None,
-                          conception_ratio=None):
+                          conception_ratio=None, cablage=None):
     """Les verdicts du contrat CAL244, dérivés des chiffres de FICHE.
 
     ACAL1299 — ``conception_ratio`` : la conception sur le câblage EFFECTIF
     (``conception_cablee``) dont le SEUL ratio DC/AC est jugé ; absente, la
-    ``conception`` elle-même.
+    ``conception`` elle-même. D-ACAL-420 — ``cablage`` : la même, quand ses CHAÎNES dessinées à la main sont celles
+    que les contrôles de tension et de courant jugent (``tensions_chaines.cablage_a_juger`` : jamais un devis signé).
 
-    Les cinq codes sont ceux du contrat (``voc_cold_under_vmax``,
-    ``vmp_cold_under_mppt_max``, ``vmp_hot_over_mppt_min``,
+    Les six codes sont ceux du contrat (``voc_cold_under_vmax``,
+    ``vmp_cold_under_mppt_max``, ``vmp_hot_over_mppt_min``, ``vmp_hot_over_demarrage`` — D-ACAL-422, alerte —,
     ``courant_par_entree_mppt``, ``ratio_dc_ac``). Un contrôle dont une borne
     n'est pas publiée vaut ``conforme: null`` — jamais ``true`` (un faux vert
     est pire que pas de verdict) et jamais ``false`` (rien ne prouve le
@@ -3752,11 +3755,11 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
     if conception.resultat is None or not conception.chaines:
         return ()
     onduleur = conception.entree.onduleur
-    chaines = conception.chaines
+    chaines = (cablage or conception).chaines
 
     voc_max = max(c.voc_froid_v for c in chaines)
     vmp_froid_max = max(c.vmp_froid_v for c in chaines)
-    vmp_chaud_min, temperatures_chaud, chaud_c = _chaud_de_pose.a_chaud(conception)  # J1-a : la pose réelle
+    vmp_chaud_min, temperatures_chaud, chaud_c = _chaud_de_pose.a_chaud(cablage or conception)  # J1-a : la pose réelle
     imp_par_mppt = {}
     isc_par_mppt = {}
     for chaine in chaines:
@@ -3810,6 +3813,9 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
                  vmp_chaud_min, onduleur.mppt_v_min, 'au-dessus',
                  bloquant=False, unite='V',
                  temperatures=temperatures_chaud, temperature_c=chaud_c),
+        # D-ACAL-422 — le sixième contrôle : sous la tension de démarrage PUBLIÉE, l'onduleur risque de ne pas démarrer.
+        _verdict('vmp_hot_over_demarrage', VERDICTS_DE_CHAINE[3][1], vmp_chaud_min, onduleur.v_demarrage_v,
+                 'au-dessus', bloquant=False, unite='V', temperatures=temperatures_chaud, temperature_c=chaud_c),
     ]
 
     # Courant d'entrée : DEUX bornes de fiche, et la ligne de partage n'est

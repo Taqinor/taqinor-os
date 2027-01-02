@@ -231,3 +231,14 @@ def chaines_servies(calepinage):
 
     return {ligne['chaine']: ligne
             for ligne in evaluation_electrique(calepinage)['chaines']}
+
+
+def cablage_a_juger(calepinage, conception, cablee):
+    """D-ACAL-420 — la conception dont les contrôles SERVIS (``electrique.verdicts``) jugent les chaînes : ``cablee``
+    quand un câblage dessiné à la main est en vigueur, sinon ``None`` (l'automatique). Un devis SIGNÉ ne change
+    jamais : ses contrôles restent jugés sur l'automatique, comme le jour de sa signature."""
+    from ..selectors_devis import garde_ce_qui_est_signe
+
+    if cablee is conception or not getattr(getattr(cablee, 'resultat', None), 'chaines', None):
+        return None
+    return None if garde_ce_qui_est_signe(getattr(calepinage, 'devis', None)) else cablee
