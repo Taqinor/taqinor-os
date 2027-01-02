@@ -571,8 +571,9 @@ def _import_roles(company, rows, overwrite, user=None, request=None):
 
 def _import_message_templates(company, rows, overwrite, user=None):
     from .views_messages import (
-        _accolade_seule, _unknown_placeholders, placeholders_autorises,
+        _unknown_placeholders, placeholders_autorises,
     )
+    from .texte_modele import refus_accolade
     valid = {c.value for c in MessageTemplate.Cle}
     created = updated = 0
     for i, r in enumerate(rows or []):
@@ -586,10 +587,10 @@ def _import_message_templates(company, rows, overwrite, user=None):
         # APAR30 — même liste blanche que l'écran Messages (APAR12).
         refuse = False
         for champ in MESSAGE_FIELDS:
-            if _accolade_seule(r.get(champ) or ''):
+            accolade = refus_accolade(r.get(champ) or '')
+            if accolade:
                 refuse = True
-                _refuser({f'message_templates[{i}].{champ}': [
-                    'Accolade seule ou mal fermée.']})
+                _refuser({f'message_templates[{i}].{champ}': [accolade]})
                 continue
             inconnus = _unknown_placeholders(r.get(champ) or '', cle)
             if inconnus:

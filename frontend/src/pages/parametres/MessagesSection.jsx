@@ -32,9 +32,22 @@ function motsInconnus({ corps_fr, corps_darija, placeholders }) {
   return [...new Set(mots)].filter(mot => !placeholders?.includes(mot))
 }
 
-// D-PP-47 — même règle que le serveur : une accolade hors d'un {mot} est refusée.
-const accoladeSeule = (texte) => /[{}]/.test((texte || '').replace(/\{[^{}]*\}/g, ''))
-const ALERTE_ACCOLADE = 'Une accolade est seule ou mal fermée. Ce message ne pourra pas être enregistré.'
+// Même règle que le serveur (texte_modele.accolade_fautive) : le morceau dont
+// l'accolade est seule ou doublée.
+function accoladeFautive(texte) {
+  const doublee = (texte || '').match(/\{{2,}[^{}]*\}+|\{[^{}]*\}{2,}/)
+  if (doublee) return doublee[0]
+  const reste = (texte || '').replace(/\{[^{}]*\}/g, ' ')
+  return reste.match(/\{[^\s{}.,;:!?]*|[^\s{}.,;:!?]*\}/)?.[0] ?? null
+}
+function AlerteAccolade({ texte }) {
+  const fautif = accoladeFautive(texte)
+  return fautif && (
+    <p className="mb-1 text-[11.5px] text-destructive">
+      Accolade seule ou mal fermée : « {fautif} ». Ce message ne pourra pas être enregistré.
+    </p>
+  )
+}
 
 // TP-58 — « Modifié » : le texte diffère de l'origine. Un champ vide n'est pas
 // une modification, le texte d'origine part alors à sa place.
@@ -163,17 +176,13 @@ export default function MessagesSection({
                           value={m.corps_fr}
                           onChange={e => setMsgField(m.cle, 'corps_fr', e.target.value)} />
               </Field>
-              {accoladeSeule(m.corps_fr) && (
-                <p className="mb-1 text-[11.5px] text-destructive">{ALERTE_ACCOLADE}</p>
-              )}
+              <AlerteAccolade texte={m.corps_fr} />
               <Field label="Darija (laisser vide = utiliser le Français)" htmlFor={`pe-msg-dr-${m.cle}`} champ={`message-${m.cle}-corps_darija`}>
                 <Textarea id={`pe-msg-dr-${m.cle}`} className="min-h-[54px] resize-y"
                           value={m.corps_darija}
                           onChange={e => setMsgField(m.cle, 'corps_darija', e.target.value)} />
               </Field>
-              {accoladeSeule(m.corps_darija) && (
-                <p className="mb-1 text-[11.5px] text-destructive">{ALERTE_ACCOLADE}</p>
-              )}
+              <AlerteAccolade texte={m.corps_darija} />
               {/* L774 — aperçu rendu avec valeurs d'exemple substituées. */}
               <div className="mt-1 rounded-md border border-dashed border-border bg-muted/40 p-2">
                 <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">

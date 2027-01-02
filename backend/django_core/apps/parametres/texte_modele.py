@@ -12,6 +12,34 @@ def refuser_mise_en_forme(texte):
             raise ValueError('mise en forme interdite')
 
 
+#: « {{mot}} » (l'accolade doublée partirait telle quelle), « {mot » ou « mot} ».
+_DOUBLEES = re.compile(r'\{{2,}[^{}]*\}+|\{[^{}]*\}{2,}')
+_SEULE = re.compile(r'\{[^\s{}\0.,;:!?]*|[^\s{}\0.,;:!?]*\}')
+
+
+def accolade_fautive(texte):
+    """Le morceau de ``texte`` dont l'accolade est seule ou doublée, ``None``
+    si toutes forment des ``{mot}``."""
+    doublee = _DOUBLEES.search(texte or '')
+    if doublee:
+        return doublee.group()
+    reste = re.sub(r'\{[^{}]*\}', '\0', texte or '')
+    seule = _SEULE.search(reste)
+    return seule.group() if seule else None
+
+
+def refus_accolade(texte):
+    """La phrase qui nomme le mot fautif et dit comment l'écrire, ou ``None``."""
+    fautif = accolade_fautive(texte)
+    if fautif is None:
+        return None
+    mot = fautif.strip('{}').strip()
+    return (f'Accolade seule ou mal fermée : « {fautif} ». '
+            + (f'Écrivez {{{mot}}}.' if mot else
+               "Un mot remplacé s'écrit entre deux accolades, par exemple "
+               '{reference}.'))
+
+
 def sur_une_ligne(sujet):
     """Un sujet d'e-mail tient sur une ligne : avec un retour, l'envoi est
     refusé et le message se perdait sans prévenir."""

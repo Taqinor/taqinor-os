@@ -13,15 +13,16 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAnyRole,
+    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
 from core.texte_libre import ignores
 
+from . import mise_en_route
 from .erreurs_metier import valider_ou_conflit
 from .models import CompanyProfile, SettingsAuditLog
 from .selectors import reste_a_regler
 from .serializers import CompanyProfileSerializer
-from .views_common import _audit_company, _profile
+from .views_common import _audit_company, _profile, societe_exigee
 
 
 # AUD807 — libellés FR pour les champs de profil audités. Cette table n'est
@@ -276,6 +277,24 @@ def _conflit_verrou(request, profile):
 def get_reste_a_regler(request):
     """TP-28 — les réglages vides qui servent aux documents (ma société)."""
     return Response({'manques': reste_a_regler(_audit_company(request))})
+
+
+@extend_schema(methods=['POST'], request=inline_serializer(
+    name='ConfirmerEtape', fields={'etape': serializers.CharField()}))
+@extend_schema(responses=inline_serializer(
+    name='MiseEnRoute', fields={
+        'terminee': serializers.BooleanField(),
+        'etapes': serializers.ListField(child=serializers.DictField())}))
+@api_view(['GET', 'POST'])
+@parser_classes([JSONParser])
+@permission_classes([IsAdminRole])
+def premiere_mise_en_route(request):
+    """Les huit étapes d'une société neuve ; un POST en confirme une."""
+    company = societe_exigee(request)
+    if request.method == 'POST':
+        cle = request.data.get('etape') if isinstance(request.data, dict) else None
+        return Response(mise_en_route.confirmer(company, request.user, cle))
+    return Response(mise_en_route.etapes(company))
 
 
 @extend_schema(responses=CompanyProfileSerializer)

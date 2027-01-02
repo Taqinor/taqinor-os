@@ -141,17 +141,20 @@ describe("TP-19 — l'adresse suit la section choisie", () => {
   })
 })
 
-describe('TP-28 — « Il reste à régler » sur la page', () => {
+describe('TP-28 — « Il reste à régler » (mise en route pour le Directeur) sur la page', () => {
   beforeEach(() => definirProfil(PROFIL))
   afterEach(cleanup)
 
   it.each([
-    ['le droit de modifier', { role: 'admin', role_nom: 'Directeur', permissions: ['parametres_modifier'] }, 1],
-    ['la lecture seule', { role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'] }, 0],
-  ])('avec %s', async (_nom, compte, lectures) => {
+    ['le droit de modifier', { role: 'admin', role_nom: 'Directeur', permissions: ['parametres_modifier'] }, 1, 0],
+    ['le droit sans être Directeur', { role: 'responsable', role_nom: 'Adjoint', permissions: ['parametres_voir', 'parametres_modifier'] }, 0, 1],
+    ['la lecture seule', { role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'] }, 0, 0],
+  ])('avec %s', async (_nom, compte, etapes, lectures) => {
     parametresApi.getResteARegler.mockClear()
+    parametresApi.getMiseEnRoute.mockClear()
     rendreParametresEntreprise(compte, '/parametres')
     await screen.findByRole('navigation', { name: 'Sections des paramètres' })
+    expect(parametresApi.getMiseEnRoute).toHaveBeenCalledTimes(etapes)
     expect(parametresApi.getResteARegler).toHaveBeenCalledTimes(lectures)
   })
 })

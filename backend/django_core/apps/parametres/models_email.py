@@ -25,7 +25,7 @@ import logging
 from django.db import models
 
 from .sens_lecture import garder_le_sens
-from .texte_modele import refuser_mise_en_forme, sur_une_ligne
+from .texte_modele import refus_accolade, refuser_mise_en_forme, sur_une_ligne
 
 logger = logging.getLogger(__name__)
 
@@ -359,18 +359,16 @@ def _safe_format(text, context):
         return text or ''
 
 
-#: APAR13 — message sous le champ quand le texte ne se rend pas.
-MESSAGE_ACCOLADE = (
-    "Accolade non fermée ou isolée : un placeholder s'écrit entre deux "
-    "accolades, par exemple {reference}.")
-
-
 def erreur_de_rendu(text):
     """APAR13 — ``None`` si ``text`` se rend par le MÊME moteur que l'envoi
     (``_formater`` sur un contexte factice), sinon le message FR à afficher
     sous le champ."""
+    refus = refus_accolade(text)
+    if refus:
+        return refus
     try:
         _formater(text, {})
     except (ValueError, IndexError, KeyError, AttributeError):
-        return MESSAGE_ACCOLADE
+        return ('Écrivez le mot seul entre accolades, sans « : » ni « ! », '
+                'par exemple {reference}.')
     return None

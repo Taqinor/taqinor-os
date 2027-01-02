@@ -27,6 +27,7 @@ FAMILLE_REPLI = 'connexions'
 #: section écrite au journal → (nom français, famille, onglet).
 SECTIONS = {
     'profil': ('Profil de la société', 'societe', 'societe'),
+    'mise_en_route': ('Première mise en route', 'societe', ''),
     'localisation': ('Pays et jours fériés', 'societe', ''),
     'fetes_mobiles': ('Fêtes mobiles', 'societe', ''),
     'messages': ('Modèles de message', 'messages', 'messages'),
