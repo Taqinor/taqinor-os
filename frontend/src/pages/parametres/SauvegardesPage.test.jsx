@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
@@ -128,5 +128,19 @@ describe('SauvegardesPage (NTOBS5)', () => {
     await waitFor(() =>
       expect(screen.getByText(/Aucune sauvegarde réussie/)).toBeInTheDocument())
     expect(screen.getByText(/Aucun test de restauration/)).toBeInTheDocument()
+  })
+})
+
+describe('SauvegardesPage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    parametresApi.getMesSauvegardes.mockReset()
+    parametresApi.getMesSauvegardes.mockRejectedValueOnce(new Error('boom'))
+    parametresApi.getMesSauvegardes.mockResolvedValue({ data: {} })
+    renderPage(<SauvegardesPage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText(/Aucune sauvegarde/)).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Aucune sauvegarde/)).toBeInTheDocument()
   })
 })

@@ -25,12 +25,14 @@ const STATUT_TONE = {
 }
 
 export default function EtatDependancesPage() {
-  const { data: dependances, loading, erreur } = useLectureSeule(
+  const { data: dependances, loading, erreur, relire } = useLectureSeule(
     () => coreApi.degradedMode.getStatus(),
-    [], [],
-    "Impossible de charger l'état des dépendances.")
+    [], [])
 
-  if (loading || erreur) return <EtatPageLecture loading={loading} erreur={erreur} />
+  if (loading || erreur) return (
+    <EtatPageLecture loading={loading} erreur={erreur} onRetry={relire}
+      titre="État des dépendances" />
+  )
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-6">

@@ -55,12 +55,14 @@ function RessourceCard({ ressource }) {
 }
 
 export default function LimitesUsagePage() {
-  const { data, loading, erreur } = useLectureSeule(
+  const { data, loading, erreur, relire } = useLectureSeule(
     () => parametresApi.getUsageLimites(),
-    null, {},
-    'Impossible de charger les limites et usages.')
+    null, {})
 
-  if (loading || erreur) return <EtatPageLecture loading={loading} erreur={erreur} />
+  if (loading || erreur) return (
+    <EtatPageLecture loading={loading} erreur={erreur} onRetry={relire}
+      titre="Limites & usage" />
+  )
 
   const ressources = data?.ressources ?? []
 

@@ -1,23 +1,24 @@
 import { useEffect, useState } from 'react'
+import useEchecsLecture from './useEchecsLecture'
 
-/* Chargement commun des pages Paramètres « Fiabilité » en lecture seule
-   (État des dépendances, Rapport SLA, Limites & usage) : donnée, état de
-   chargement et message d'erreur. `charger` renvoie la promesse axios ;
-   `vide` remplace une réponse sans donnée. */
-export default function useLectureSeule(charger, initial, vide, messageErreur) {
+/* Chargement commun des pages Paramètres en lecture seule (Sauvegardes, État
+   des dépendances, Rapport SLA, Limites & usage) : donnée, état de chargement,
+   échec et relecture. `charger` renvoie la promesse axios ; `vide` remplace une
+   réponse sans donnée. */
+export default function useLectureSeule(charger, initial, vide) {
   const [data, setData] = useState(initial)
   const [loading, setLoading] = useState(true)
-  const [erreur, setErreur] = useState('')
+  const [echecs, suivre] = useEchecsLecture()
+
+  const lire = () => suivre('page', charger().then((r) => setData(r.data ?? vide)))
+    .finally(() => setLoading(false))
 
   useEffect(() => {
-    let active = true
-    charger()
-      .then((r) => { if (active) setData(r.data ?? vide) })
-      .catch(() => { if (active) setErreur(messageErreur) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+    lire()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement au montage seulement (D-ENF22)
   }, [])
 
-  return { data, loading, erreur }
+  const relire = () => { setLoading(true); lire() }
+
+  return { data, loading, erreur: echecs.page, relire }
 }

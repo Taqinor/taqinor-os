@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import useLectureSeule from './useLectureSeule'
+import { EtatPageLecture } from './EtatsSection'
 import { DatabaseBackup, ShieldCheck } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
-import { Badge, Card, CardContent, Spinner } from '../../ui'
+import { Badge, Card, CardContent } from '../../ui'
 import { formatDateTime } from '../../lib/format'
 
 /* ============================================================================
@@ -38,30 +39,14 @@ function StatutBadge({ statut }) {
 }
 
 export default function SauvegardesPage() {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [erreur, setErreur] = useState('')
+  const { data, loading, erreur, relire } = useLectureSeule(
+    () => parametresApi.getMesSauvegardes(),
+    null, {})
 
-  useEffect(() => {
-    let active = true
-    parametresApi.getMesSauvegardes()
-      .then((r) => { if (active) setData(r.data ?? {}) })
-      .catch(() => { if (active) setErreur('Impossible de charger le statut des sauvegardes.') })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [])
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Spinner />
-      </div>
-    )
-  }
-
-  if (erreur) {
-    return <div className="p-6 text-sm text-destructive">{erreur}</div>
-  }
+  if (loading || erreur) return (
+    <EtatPageLecture loading={loading} erreur={erreur} onRetry={relire}
+      titre="Sauvegardes" />
+  )
 
   const derniere = data?.derniere_sauvegarde
   const copie = data?.copie_distante

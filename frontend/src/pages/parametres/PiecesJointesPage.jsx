@@ -7,6 +7,8 @@ import {
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
 import { formatDateTime } from '../../lib/format'
 import { useFiltresPaginees } from './useFiltresPaginees'
+import useEchecsLecture from './useEchecsLecture'
+import EchecLecture from './EchecLecture'
 import PaginationPrecedentSuivant from './PaginationPrecedentSuivant'
 
 /* ============================================================================
@@ -53,11 +55,11 @@ export default function PiecesJointesPage() {
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [erreur, setErreur] = useState(null)
+  const [echecs, suivre] = useEchecsLecture()
+  const erreur = echecs.liste
 
   const charger = useCallback(() => {
     setLoading(true)
-    setErreur(null)
     const params = { page }
     if (filtres.mime) params.mime = filtres.mime
     if (filtres.mime_like) params.mime_like = filtres.mime_like
@@ -68,15 +70,14 @@ export default function PiecesJointesPage() {
     if (filtres.model) params.model = filtres.model
     if (filtres.since) params.since = filtres.since
 
-    recordsApi.getAllAttachments(params)
+    suivre('liste', recordsApi.getAllAttachments(params)
       .then((r) => {
         const data = r.data ?? {}
         setItems(Array.isArray(data) ? data : (data.results ?? []))
         setTotal(Array.isArray(data) ? data.length : (data.count ?? 0))
-      })
-      .catch(() => setErreur('Pièces jointes indisponibles.'))
+      }))
       .finally(() => setLoading(false))
-  }, [filtres, page])
+  }, [filtres, page, suivre])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement au montage / au changement de filtre (D-ENF22)
@@ -91,7 +92,7 @@ export default function PiecesJointesPage() {
         <h1 className="page-title flex items-center gap-2">
           <Paperclip className="size-5" aria-hidden="true" />
           Pièces jointes
-          <Badge tone="neutral">{total}</Badge>
+          {!loading && !erreur && <Badge tone="neutral">{total}</Badge>}
         </h1>
         <p className="page-subtitle">
           Tous les fichiers de la société, du plus récent au plus ancien.
@@ -143,7 +144,7 @@ export default function PiecesJointesPage() {
           <Spinner className="size-4" /> Chargement des pièces jointes…
         </p>
       ) : erreur ? (
-        <EmptyState title="Pièces jointes indisponibles" description={erreur} />
+        <EchecLecture erreur={erreur} onRetry={charger} />
       ) : items.length === 0 ? (
         <EmptyState
           title="Aucune pièce jointe"

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, fireEvent } from '@testing-library/react'
 import { declarerResizeObserver, renderPage } from './pageThemee.testHelpers.jsx'
 
 declarerResizeObserver()
@@ -53,5 +53,19 @@ describe('LimitesUsagePage (NTOBS8)', () => {
     })
     renderPage(<LimitesUsagePage />)
     await waitFor(() => expect(screen.getByText('Atteint')).toBeInTheDocument())
+  })
+})
+
+describe('LimitesUsagePage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    parametresApi.getUsageLimites.mockReset()
+    parametresApi.getUsageLimites.mockRejectedValueOnce(new Error('boom'))
+    parametresApi.getUsageLimites.mockResolvedValue({ data: { ressources: [] } })
+    renderPage(<LimitesUsagePage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText(/Aucune ressource/)).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Aucune ressource/)).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* WIR270/FG10 — centre de pièces jointes société. `getAllAttachments` était un
@@ -101,6 +101,21 @@ describe('PiecesJointesPage — WIR270', () => {
   it('dégrade proprement quand l’endpoint échoue', async () => {
     api.getAllAttachments.mockRejectedValue(new Error('boom'))
     render(<PiecesJointesPage />)
-    expect(await screen.findByText('Pièces jointes indisponibles')).toBeInTheDocument()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+  })
+})
+
+describe('PiecesJointesPage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    api.getAllAttachments.mockReset()
+    api.getAllAttachments.mockRejectedValueOnce(new Error('boom'))
+    api.getAllAttachments.mockResolvedValue({ data: { count: 0, results: [] } })
+    render(<PiecesJointesPage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText('Aucune pièce jointe')).not.toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Aucune pièce jointe')).toBeInTheDocument()
   })
 })

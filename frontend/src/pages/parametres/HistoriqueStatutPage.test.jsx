@@ -66,3 +66,17 @@ describe('HistoriqueStatutPage (NTOBS33)', () => {
     expect(screen.getByText('API', { selector: 'dd' })).toBeInTheDocument()
   })
 })
+
+describe('HistoriqueStatutPage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    mocks.getHistoriqueStatut.mockReset()
+    mocks.getHistoriqueStatut.mockRejectedValueOnce(new Error('boom'))
+    mocks.getHistoriqueStatut.mockResolvedValue({ data: [] })
+    render(<HistoriqueStatutPage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText(/Aucun changement/)).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Aucun changement/)).toBeInTheDocument()
+  })
+})

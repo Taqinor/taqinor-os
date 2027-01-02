@@ -19,6 +19,8 @@ import { formatDateTime } from '../../lib/format'
 import { downloadBlob, stampedFilename } from '../../utils/downloadBlob'
 import RestaurationMasseDialog from './RestaurationMasseDialog'
 import { useFiltresPaginees } from './useFiltresPaginees'
+import useEchecsLecture from './useEchecsLecture'
+import EchecLecture from './EchecLecture'
 import PaginationPrecedentSuivant from './PaginationPrecedentSuivant'
 
 const FILTRES_VIDES = { type: '', depuis: '', jusqua: '' }
@@ -37,7 +39,8 @@ export default function CorbeillePage() {
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [erreur, setErreur] = useState(null)
+  const [echecs, suivre] = useEchecsLecture()
+  const erreur = echecs.liste
   const [restaurationEnCours, setRestaurationEnCours] = useState(null)
   // NTUX24 — export .xlsx du journal, MÊMES filtres que la liste.
   const [exporting, setExporting] = useState(false)
@@ -58,18 +61,16 @@ export default function CorbeillePage() {
 
   const charger = useCallback(() => {
     setLoading(true)
-    setErreur(null)
     const params = { ...buildParams(), page }
 
-    trashApi.listCorbeille(params)
+    suivre('liste', trashApi.listCorbeille(params)
       .then((r) => {
         const data = r.data ?? {}
         setItems(Array.isArray(data) ? data : (data.results ?? []))
         setTotal(Array.isArray(data) ? data.length : (data.count ?? 0))
-      })
-      .catch(() => setErreur('Corbeille indisponible.'))
+      }))
       .finally(() => setLoading(false))
-  }, [buildParams, page])
+  }, [buildParams, page, suivre])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement au montage / au changement de filtre (D-ENF22)
@@ -158,7 +159,7 @@ export default function CorbeillePage() {
           <h1 className="page-title flex items-center gap-2">
             <Trash2 className="size-5" aria-hidden="true" />
             Corbeille
-            <Badge tone="neutral">{total}</Badge>
+            {!loading && !erreur && <Badge tone="neutral">{total}</Badge>}
           </h1>
           <p className="page-subtitle">
             Éléments supprimés de toute l'application, conservés 30 jours et
@@ -210,7 +211,7 @@ export default function CorbeillePage() {
           <Spinner className="size-4" /> Chargement de la corbeille…
         </p>
       ) : erreur ? (
-        <EmptyState title="Corbeille indisponible" description={erreur} />
+        <EchecLecture erreur={erreur} onRetry={charger} />
       ) : items.length === 0 ? (
         <EmptyState
           title="Corbeille vide"

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
@@ -54,5 +54,19 @@ describe('TiersDoublonsPage (WIR152)', () => {
     doublons.mockResolvedValueOnce({ data: { count: 0, clusters: [] } })
     withProviders(<TiersDoublonsPage />)
     expect(await screen.findByText('Aucun doublon détecté pour l’instant.')).toBeInTheDocument()
+  })
+})
+
+describe('TiersDoublonsPage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    doublons.mockReset()
+    doublons.mockRejectedValueOnce(new Error('boom'))
+    doublons.mockResolvedValue({ data: { clusters: [] } })
+    withProviders(<TiersDoublonsPage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText(/Aucun doublon/)).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Aucun doublon/)).toBeInTheDocument()
   })
 })

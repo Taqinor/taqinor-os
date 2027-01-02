@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* NTUX7 — écran /parametres/corbeille : moitié frontend manquante d'un
@@ -138,7 +138,7 @@ describe('CorbeillePage — NTUX7', () => {
   it('dégrade proprement quand l’endpoint échoue', async () => {
     api.listCorbeille.mockRejectedValue(new Error('boom'))
     render(<CorbeillePage />)
-    expect(await screen.findByText('Corbeille indisponible')).toBeInTheDocument()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
   })
 
   // ── NTUX24 — export .xlsx du journal ────────────────────────────────────
@@ -222,5 +222,20 @@ describe('CorbeillePage — NTUX7', () => {
       expect(screen.getByText(/1 élément restauré/)).toBeInTheDocument()
       expect(screen.getByText(/1 échec/)).toBeInTheDocument()
     })
+  })
+})
+
+describe('CorbeillePage — lecture en échec', () => {
+  it('dit l’échec sans liste vide, puis « Réessayer » relit', async () => {
+    api.listCorbeille.mockReset()
+    api.listCorbeille.mockRejectedValueOnce(new Error('boom'))
+    api.listCorbeille.mockResolvedValue({ data: { count: 0, results: [] } })
+    render(<CorbeillePage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText('Corbeille vide')).not.toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Corbeille vide')).toBeInTheDocument()
   })
 })
