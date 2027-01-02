@@ -431,6 +431,21 @@ class CriteresDeRecherche(s.Serializer):
         'Étiquette : ne trouve que des documents de la bibliothèque.'))
 
 
+class EmpreinteDeFichier(s.Serializer):
+    """DT-55 — le SHA-256 du fichier qu'on s'apprête à déposer."""
+    empreinte = s.RegexField(r'^[0-9a-f]{64}$')
+
+
+DOCUMENT_IDENTIQUE = S('DocumentIdentique', {'document': S('DocumentDejaLa', {
+    'id': s.IntegerField(), 'nom': s.CharField(), 'endroit': s.CharField(), 'url': s.CharField()}, allow_null=True)})
+
+
+class DocumentAClasser(PieceFiche):
+    """DT-54 — un document sans fiche, et trois fiches proposées au plus."""
+    propositions = OrigineDePiece(many=True)
+
+
+A_CLASSER = S('DocumentsAClasser', {'total': s.IntegerField(), 'documents': DocumentAClasser(many=True)})
 RECHERCHE_PIECES = S('RecherchePieces', {'total': s.IntegerField(), 'pieces': PieceFiche(many=True)})
 PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'file': s.FileField(),

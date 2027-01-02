@@ -8,9 +8,25 @@ const ETATS = {
   attente: () => 'En attente',
   envoi: (l) => (l.avancement ? `Envoi en cours, ${l.avancement} %` : 'Envoi en cours'),
   rate: (l) => l.motif,
+  deja: (l) => `Déjà là : « ${l.document.nom} », sur ${l.document.endroit}.`,
 }
 
-export default function SuiviEnvois({ envois }) {
+/* DT-55 — le même fichier est déjà rangé : relier l'existant, ou continuer. */
+function ChoixDejaLa({ ligne, envois, onRelier }) {
+  return (
+    <span className="mt-1 flex flex-wrap gap-2">
+      {onRelier && (
+        <Button type="button" size="sm" variant="outline" aria-label={`Relier l’existant : ${ligne.document.nom}`}
+          onClick={() => { envois.oublier(ligne.cle); onRelier(ligne.document) }}>Relier l’existant</Button>
+      )}
+      <Button type="button" size="sm" variant="ghost" aria-label={`Envoyer quand même ${ligne.nom}`}
+        onClick={() => envois.reessayer([ligne.cle])}>Envoyer quand même</Button>
+    </span>
+  )
+}
+
+/** `onRelier(document)` : relier le document déjà rangé au lieu d'envoyer le fichier. */
+export default function SuiviEnvois({ envois, onRelier }) {
   const { lignes, enCours, reessayer, vider } = envois
   if (!lignes.length) return null
   const faits = lignes.filter((l) => l.etat === 'fait').length
@@ -42,10 +58,11 @@ export default function SuiviEnvois({ envois }) {
               : <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
             <span className="min-w-0 flex-1">
               <NomDeFichier nom={l.nom} />
-              <span role={l.etat === 'rate' ? 'alert' : undefined}
+              <span role={['rate', 'deja'].includes(l.etat) ? 'alert' : undefined}
                 className={`block text-xs ${l.etat === 'rate' ? 'text-destructive' : 'text-muted-foreground'}`}>
                 {ETATS[l.etat](l)}
               </span>
+              {l.etat === 'deja' && !enCours && <ChoixDejaLa ligne={l} envois={envois} onRelier={onRelier} />}
             </span>
             {l.etat === 'rate' && l.rejouable && (
               <Button type="button" size="sm" variant="outline" aria-label={`Réessayer ${l.nom}`}

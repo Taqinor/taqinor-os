@@ -224,7 +224,9 @@ describe('DT-41 — menu Documents (D-PP-13)', () => {
     expect(config.nav.items.map((i) => [i.to, i.label])).toEqual([
       ['/ged', 'Documents'], ['/ged/numeriser', 'Numériser'], ['/ged/liens', 'Liens ouverts'], ['/ged/corbeille', 'Corbeille'],
     ])
-    const caches = config.routes.filter((r) => !config.nav.items.some((i) => i.to === r.path))
+    // DT-54 — « À classer » s'ouvre par un bouton de la page Documents.
+    const ouverts = ['/ged/a-classer', ...config.nav.items.map((i) => i.to)]
+    const caches = config.routes.filter((r) => !ouverts.includes(r.path))
     expect(caches.map((r) => r.path)).toEqual([
       '/ged/checklist', '/ged/approbation', '/ged/retention', '/ged/tags', '/ged/coffres',
       '/ged/regles-dossier', '/ged/regles-acl', '/ged/routages', '/ged/planifications',

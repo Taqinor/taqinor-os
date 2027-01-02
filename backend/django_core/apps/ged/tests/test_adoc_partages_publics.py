@@ -341,6 +341,61 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(set(self.trouver(q='benzorgati', user=self.voisin)), {'secret.jpg'})
         self.assertEqual(self.trouver(q='zzz'), {})
 
+    def a_classer(self, user=None):
+        resp = auth(user or self.chef).get(f'{BASE}pieces/a-classer/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {d['nom']: [(p['model'], p['id']) for p in d['propositions']] for d in resp.data['documents']}
+
+    def test_dt54_un_document_sans_fiche_propose_trois_fiches_et_sort_une_fois_relie(self):
+        cin = self.classer('CIN_Benzorgati.pdf', self.co)
+        self.classer('Scan facture FAC-202701-0007.pdf', self.co)
+        self.classer('IMG_1234.pdf', self.co)
+        liste = self.a_classer()
+        # Ce qu'un module a produit (la facture du décor) n'est pas à classer.
+        self.assertEqual(set(liste), {'CIN_Benzorgati.pdf', 'Scan facture FAC-202701-0007.pdf', 'IMG_1234.pdf'})
+        self.assertEqual(liste['CIN_Benzorgati.pdf'], [
+            ('crm.client', self.client_crm.pk), ('crm.lead', self.lead.pk),
+            ('installations.installation', self.chantier.pk)])
+        self.assertEqual(
+            liste['Scan facture FAC-202701-0007.pdf'], [('facturation.facture', self.facture.pk)])
+        self.assertEqual(liste['IMG_1234.pdf'], [])
+        resp = auth(self.chef).post(
+            f'{BASE}liens/', {'document': cin.pk, 'model': 'crm.client', 'id': self.client_crm.pk}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertNotIn('CIN_Benzorgati.pdf', self.a_classer())
+        self.assertNotIn('CIN_Benzorgati.pdf', self.a_classer(self.voisin))
+        # Un autre document du même dossier : la fiche voisine est proposée.
+        Document.objects.create(company=self.co, folder=cin.folder, nom='verso.pdf')
+        self.assertEqual(self.a_classer()['verso.pdf'], [('crm.client', self.client_crm.pk)])
+
+    def test_dt55_un_fichier_identique_dit_ou_il_est_deja_selon_les_droits(self):
+        from apps.ged.models import Coffre, DocumentLien
+        empreinte = 'a' * 64
+
+        def deja(user, **params):
+            return auth(user).get(f'{BASE}pieces/deja-la/', params or {'empreinte': empreinte})
+        self.assertIsNone(deja(self.chef).data['document'])
+        doc = self.classer('CIN.pdf', self.co)
+        DocumentVersion.objects.filter(document=doc).update(checksum=empreinte)
+        self.assertEqual(
+            {c: deja(self.chef).data['document'][c] for c in ('id', 'endroit')},
+            {'id': doc.pk, 'endroit': 'dossier Factures'})
+        DocumentLien.objects.create(company=self.co, document=doc, content_object=self.client_crm)
+        self.assertEqual(deja(self.chef).data['document']['endroit'], 'client Benzorgati')
+        # Ni l'autre société, ni un compte sans le droit de voir le document.
+        self.assertIsNone(deja(self.voisin).data['document'])
+        tech = self.compte('Technicien')
+        self.assertEqual(deja(tech).data['document']['endroit'], 'dossier Factures')  # la fiche, non
+        doc.coffre = Coffre.objects.create(company=self.co, nom='Direction', proprietaire=self.chef)
+        doc.save(update_fields=['coffre'])
+        self.assertIsNone(deja(tech).data['document'])
+        self.assertEqual(deja(self.chef, empreinte='zz').status_code, 400)
+
+    def test_dt54_la_liste_est_a_ceux_qui_relient(self):
+        resp = auth(self.compte('Viewer')).get(f'{BASE}pieces/a-classer/')
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.a_classer(self.compte('Technicien')), {})
+
     def test_dt42_les_filtres_se_cumulent(self):
         from apps.ged.models import DocumentTag, DocumentTagAssignment
         from apps.records.models import Attachment
@@ -457,7 +512,8 @@ class PiecesDUneFicheTests(TestCase):
         avant = Notification.objects.count()
         with mock.patch('apps.ged.views.fetch_attachment', return_value=(b'%PDF-', None)):
             self.assertEqual(APIClient().get(f'{BASE}public/{ouvert.token}/').status_code, 200)
-        lus = {p['id']: p['derniere_ouverture'] for p in chef.get(f'{BASE}partages/', {'document': doc.pk}).data['results']}
+        liste = chef.get(f'{BASE}partages/', {'document': doc.pk}).data['results']
+        lus = {p['id']: p['derniere_ouverture'] for p in liste}
         self.assertEqual(lus[ouvert.pk][:10], timezone.localdate().isoformat())
         self.assertIsNone(lus[jamais.pk])
         self.assertEqual(Notification.objects.count(), avant)

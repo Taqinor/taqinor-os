@@ -15,6 +15,7 @@ import {
   Folder, FolderOpen, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
   Trash2, Link2, Share2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import gedApi from '../../api/gedApi'
 import {
   toutesLesPages, toastSiMuet,
@@ -381,6 +382,9 @@ export default function GedNavigator() {
             </Select>
           </div>
         )}
+        {peutGerer && <Button variant="secondary" asChild>
+          <Link to="/ged/a-classer"><Inbox className="size-4" aria-hidden="true" /> À classer</Link>
+        </Button>}
         {peutGerer && <Button variant="secondary" onClick={() => setCabinetDlg(true)}>
           <Plus className="size-4" aria-hidden="true" /> Nouvelle armoire
         </Button>}
@@ -562,7 +566,7 @@ export default function GedNavigator() {
       <FolderDialog state={folderDlg} onClose={() => setFolderDlg(null)}
         cabinetId={cabinetId} folders={folders} onChanged={onFolderChanged} />
       <TeleverserDialog open={uploadDlg} onOpenChange={setUploadDlg}
-        folder={selected} onUploaded={onDocumentUploaded} />
+        folder={selected} onUploaded={onDocumentUploaded} onRelier={setLierDoc} />
       {deplacerDoc && (
         <DeplacerDialog document={deplacerDoc} folders={folders} onClose={() => setDeplacerDoc(null)}
           onDone={() => { quitteLaListe(deplacerDoc.id); reloadDocuments() }} />

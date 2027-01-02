@@ -6,9 +6,9 @@ import gedApi from '../../api/gedApi'
 import { useEntitySearch } from '../../lib/search/entityRoutes'
 import {
   Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-  Input, toast,
+  Input,
 } from '../../ui'
-import { toastSiMuet } from './listesGed'
+import useLier from './useLier'
 
 // Type rendu par la recherche → fiche qui accepte un document.
 const FICHES = {
@@ -75,23 +75,6 @@ function Fenetre({ titre, description, onClose, children }) {
       </DialogContent>
     </Dialog>
   )
-}
-
-/** Pose le lien ; `fini(fiche)` seulement s'il est posé. */
-function useLier(fini) {
-  const [envoi, setEnvoi] = useState(false)
-  const lier = async (document, model, fiche) => {
-    setEnvoi(true)
-    try {
-      await gedApi.createLien({ document: document.id, model, id: fiche.id })
-      toast.success(`« ${document.nom} » est lié à ${fiche.label}.`)
-      fini()
-    } catch (err) {
-      toastSiMuet(err, 'Le document n’a pas pu être lié.')
-      setEnvoi(false)
-    }
-  }
-  return [lier, envoi]
 }
 
 export default function LierDialog({ document: doc, onClose }) {

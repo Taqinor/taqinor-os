@@ -77,9 +77,9 @@ def libelles_crm(user, *, lead=None, touche=None, client=None):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, q='', fiches=None, **_autres):
+def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None, **_autres):
     """DT-35 — leads (et clients, pour une recherche) dont les pièces se lisent
-    depuis la fiche ``client`` ou ``lead``, ou dont le nom contient ``q`` :
+    depuis la fiche ``client`` ou ``lead``, ou dont le nom contient ``q`` (ou l'un des ``mots``) :
     ``[{'model', 'id', 'libelle', 'client', 'client_nom'}]``, dans la portée de
     ``user``. ``fiches`` : ``{modèle: [ids]}``, celles-là seulement."""
     from django.db.models import Q
@@ -98,8 +98,10 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', fiches=None, **_autre
     if fiches is not None:
         leads = leads.filter(pk__in=fiches.get('crm.lead', ()))
         clients = clients.filter(pk__in=fiches.get('crm.client', ()))
-    elif q:
-        nom = Q(nom__icontains=q) | Q(prenom__icontains=q)
+    elif q or mots:
+        nom = Q(pk__in=[])
+        for mot in mots or [q]:
+            nom |= Q(nom__icontains=mot) | Q(prenom__icontains=mot)
         leads, clients = leads.filter(nom), clients.filter(nom)
     elif client:
         leads, clients = leads.filter(client_id=client), clients.none()

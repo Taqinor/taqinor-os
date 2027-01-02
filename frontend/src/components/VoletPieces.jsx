@@ -8,6 +8,7 @@ import { useDroitGed, usePeutEnvoyerUnLien } from '../features/ged/droits'
 import PiecesDemandees from '../features/ged/PiecesDemandees'
 import { LierDocumentDialog } from '../features/ged/LierDialog'
 import { toastSiMuet } from '../features/ged/listesGed'
+import useLier from '../features/ged/useLier'
 import PartageDialog from '../features/ged/PartageDialog'
 import { Button, IconButton } from '../ui'
 import { FileUpload } from '../ui/FileUpload'
@@ -111,6 +112,7 @@ export default function VoletPieces({ model, id, onChange }) {
   const peutPartager = usePeutEnvoyerUnLien()
   const apres = useCallback(() => { lire(); onChange?.() }, [lire, onChange])
   const { envois, deposer } = useAjoutPieces(model, id, apres)
+  const [relier] = useLier(apres)
   const supprimer = useSuppressionPiece(apres)
   const visibles = useMemo(() => pieces.filter(FILTRES.find(([cle]) => cle === filtre)[2]), [pieces, filtre])
   const photos = visibles.filter(estPhoto)
@@ -118,7 +120,7 @@ export default function VoletPieces({ model, id, onChange }) {
   return (
     <section aria-label="Pièces" className="flex flex-col gap-3">
       {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
-      <SuiviEnvois envois={envois} />
+      <SuiviEnvois envois={envois} onRelier={peutLier ? (doc) => relier(doc, model, { id, label: 'cette fiche' }) : null} />
       {peutLier && (
         <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setLier(true)}>
           <Link2 className="size-4" aria-hidden="true" /> Lier un document existant

@@ -35,6 +35,7 @@ const TagsPage = lazy(() => import('./advanced/TagsPage.jsx'))
 const NumeriserPage = lazy(() => import('./NumeriserPage.jsx'))
 // DT-04 — tout ce qu'une personne sans compte peut ouvrir ou envoyer.
 const LiensOuvertsPage = lazy(() => import('./advanced/LiensOuvertsPage.jsx'))
+const AClasserPage = lazy(() => import('./advanced/AClasserPage.jsx'))
 const CorbeillePage = lazy(() => import('./advanced/CorbeillePage.jsx'))
 // WIR164 — checklist de pièces (XGED8), validation OCR (XGED13), tampons
 // société (XGED16) : groupe (a) monté côté backend sans écran jusqu'ici.
@@ -80,6 +81,7 @@ export default {
   titles: [
     ['/ged/liens', 'Liens ouverts'],
     ['/ged/numeriser', 'Numériser'],
+    ['/ged/a-classer', 'À classer'],
     ['/ged/checklist', 'Checklist & tampons'],
     ['/ged/approbation', 'Approbation & signature'],
     ['/ged/retention', 'Rétention & archivage'],
@@ -100,6 +102,7 @@ export default {
     { path: '/ged/approbation', component: ApprobationPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
     { path: '/ged/retention', component: RetentionPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
     { path: '/ged/tags', component: TagsPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/a-classer', component: AClasserPage, roles: TOUS }, // contextuelle: bouton « À classer » de la page Documents
     { path: '/ged/corbeille', component: CorbeillePage, roles: TOUS },
     { path: '/ged/coffres', component: CoffresPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
     { path: '/ged/regles-dossier', component: ReglesDossierPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés

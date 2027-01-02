@@ -4,13 +4,14 @@ import { useCallback, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import useEnvois from '../../hooks/useEnvois'
+import { documentDejaLa } from './dejaLa'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import {
   Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
 } from '../../ui'
 
-function Formulaire({ folder, onUploaded, fermer }) {
+function Formulaire({ folder, onUploaded, fermer, onRelier }) {
   const [choix, setChoix] = useState([])
   const [refus, setRefus] = useState([])
   const [nom, setNom] = useState('')
@@ -24,7 +25,7 @@ function Formulaire({ folder, onUploaded, fermer }) {
     toast.success(arrives > 1 ? `${arrives} documents téléversés.` : 'Document téléversé.')
     fermer()
   }, [onUploaded, fermer])
-  const envois = useEnvois(envoyerUn, apres)
+  const envois = useEnvois(envoyerUn, apres, documentDejaLa)
 
   const choisir = (fichiers, refuses) => {
     setChoix(fichiers)
@@ -61,7 +62,7 @@ function Formulaire({ folder, onUploaded, fermer }) {
       <Textarea aria-label="Description" rows={2}
         placeholder="Description (optionnel)"
         value={description} onChange={(e) => setDescription(e.target.value)} />
-      <SuiviEnvois envois={envois} />
+      <SuiviEnvois envois={envois} onRelier={onRelier} />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="ghost">Fermer</Button>
@@ -75,7 +76,8 @@ function Formulaire({ folder, onUploaded, fermer }) {
   )
 }
 
-export default function TeleverserDialog({ open, onOpenChange, folder, onUploaded }) {
+/** `onRelier(document)` : relier à une fiche le document identique déjà rangé. */
+export default function TeleverserDialog({ open, onOpenChange, folder, onUploaded, onRelier }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -84,7 +86,7 @@ export default function TeleverserDialog({ open, onOpenChange, folder, onUploade
           <DialogDescription>{folder ? `Dans le dossier « ${folder.nom} ».` : null}</DialogDescription>
         </DialogHeader>
         {/* Monté à l'ouverture : chaque envoi repart d'un formulaire vide. */}
-        <Formulaire folder={folder} onUploaded={onUploaded} fermer={() => onOpenChange(false)} />
+        <Formulaire folder={folder} onUploaded={onUploaded} fermer={() => onOpenChange(false)} onRelier={onRelier} />
       </DialogContent>
     </Dialog>
   )

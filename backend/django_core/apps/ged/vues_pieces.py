@@ -7,9 +7,11 @@ from rest_framework.response import Response
 
 from apps.records.openapi import CibleQuerySerializer, cible_requete_ou_400
 from apps.records.serializers import resolve_target
-from authentication.permissions import IsAnyRole
+from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 
 from . import openapi as oa
+from .a_classer import a_classer
+from .deja_la import document_identique
 from .pieces_fiche import pieces_de_la_fiche
 from .recherche_pieces import rechercher
 
@@ -51,3 +53,22 @@ def recherche_pieces(request):
         _type, criteres['client'] = fiche_lisible(request.user, 'crm.client', criteres['client'])
     total, lignes = rechercher(request.user, **criteres) if criteres else (0, [])
     return Response({'total': total, 'pieces': oa.PieceFiche(lignes, many=True).data})
+
+
+@extend_schema(responses=oa.A_CLASSER)
+@api_view(['GET'])
+@permission_classes([IsResponsableOrAdmin])
+def documents_a_classer(request):
+    """DT-54 — les documents sans fiche, pour ceux qui peuvent les relier."""
+    total, lignes = a_classer(request.user)
+    return Response({'total': total, 'documents': oa.DocumentAClasser(lignes, many=True).data})
+
+
+@extend_schema(parameters=[oa.EmpreinteDeFichier], responses=oa.DOCUMENT_IDENTIQUE)
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+def document_deja_la(request):
+    """DT-55 — le document visible qui a déjà ce contenu, s'il y en a un."""
+    lu = oa.EmpreinteDeFichier(data=request.query_params)
+    lu.is_valid(raise_exception=True)
+    return Response({'document': document_identique(request.user, lu.validated_data['empreinte'])})

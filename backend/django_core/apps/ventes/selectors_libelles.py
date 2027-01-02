@@ -118,10 +118,10 @@ def devis_fige_par_statut(devis):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', fiches=None):
+def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', mots=(), fiches=None):
     """DT-35 — devis et factures dont les pièces se lisent depuis une fiche
     ``client``, ``lead`` ou ``devis``, ou dont le client ou la référence
-    contient ``q`` : ``[{'model', 'id', 'libelle', 'reference', 'client',
+    contient ``q`` (ou l'un des ``mots``) : ``[{'model', 'id', 'libelle', 'reference', 'client',
     'client_nom'}]``, dans la portée de ``user``. Aucun montant. ``fiches`` :
     ``{modèle: [ids]}``, celles-là seulement."""
     from django.db.models import Q
@@ -133,9 +133,12 @@ def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', fiches=No
     if fiches is not None:
         du_devis, de_la_facture = (
             Q(pk__in=fiches.get(modele, ())) for modele in ('ventes.devis', 'facturation.facture'))
-    elif q:
-        du_devis = de_la_facture = (
-            Q(client__nom__icontains=q) | Q(client__prenom__icontains=q) | Q(reference__icontains=q))
+    elif q or mots:
+        du_devis = Q(pk__in=[])
+        for mot in mots or [q]:
+            du_devis |= (Q(client__nom__icontains=mot) | Q(client__prenom__icontains=mot)
+                         | Q(reference__icontains=mot))
+        de_la_facture = du_devis
     elif client:
         du_devis = de_la_facture = Q(client_id=client)
     elif devis or lead:

@@ -6,6 +6,7 @@ import api from '../api/axios'
 import recordsApi from '../api/recordsApi'
 import { compressImage } from '../ui/file-utils'
 import { toast, useConfirmDialog } from '../ui/confirm'
+import { documentDejaLa } from '../features/ged/dejaLa'
 import useEnvois from './useEnvois'
 
 export const MAX_SIZE = 10 * 1024 * 1024 // la limite du serveur (`records/storage.py`)
@@ -33,7 +34,7 @@ export function useAjoutPieces(model, id, apres) {
       },
     })
   }, [model, id])
-  const envois = useEnvois(envoyerUn, apres)
+  const envois = useEnvois(envoyerUn, apres, documentDejaLa)
   return {
     envois,
     deposer: {

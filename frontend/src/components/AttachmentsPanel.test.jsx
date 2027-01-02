@@ -20,7 +20,7 @@ vi.mock('../ui/file-utils', async (original) => ({ ...(await original()), compre
 vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
 vi.mock('../api/gedApi', () => ({ default: {
-  getPieces: vi.fn(), searchDocuments: vi.fn(),
+  getPieces: vi.fn(), searchDocuments: vi.fn(), getDocumentDejaLa: vi.fn(() => Promise.resolve({ data: { document: null } })),
   getPiecesDemandees: vi.fn(() => Promise.resolve({ data: [] })), demanderPiece: vi.fn(), annulerDemandePiece: vi.fn(() => Promise.resolve({})),
   createLien: vi.fn(() => Promise.resolve({})), deleteLien: vi.fn(() => Promise.resolve({})),
 } }))
@@ -157,6 +157,7 @@ describe('AttachmentsPanel — plusieurs fichiers et réseau coupé', () => {
       .mockImplementationOnce(() => new Promise((_, refuser) => { couper = refuser }))
     choisir([pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')])
     expect(await screen.findByText('Gardez cette page ouverte.')).toBeInTheDocument()
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
     couper(new Error('Network Error'))
     expect(await screen.findByText('Envoi terminé : 0 sur 3')).toBeInTheDocument()
     expect(screen.queryByText('Gardez cette page ouverte.')).toBeNull()
@@ -234,6 +235,42 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Contrat de pose\.pdf/ }))
     await waitFor(() => expect(gedApi.createLien).toHaveBeenCalledWith({ document: 31, model: 'crm.client', id: 4 }))
     await waitFor(() => expect(gedApi.getPieces).toHaveBeenCalledTimes(2))
+  })
+
+  const choisir = (conteneur, nom) => {
+    const fichier = new File(['%PDF'], nom, { type: 'application/pdf' })
+    fichier.arrayBuffer = async () => new TextEncoder().encode('%PDF').buffer
+    fireEvent.change(conteneur.querySelector('input[type="file"]'), { target: { files: [fichier] } })
+  }
+  const DEJA = { data: { document: { id: 31, nom: 'CIN Benzorgati.pdf', endroit: 'lead Benzorgati', url: '/x' } } }
+
+  it('DT-55 — fichier déjà là : l’endroit est dit, on relie l’existant sans renvoyer', async () => {
+    droit.gerer = true
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.getDocumentDejaLa.mockResolvedValueOnce(DEJA)
+    const { container } = render(<VoletPieces model="crm.client" id={4} />)
+    choisir(container, 'cin.pdf')
+    expect(await screen.findByText('Déjà là : « CIN Benzorgati.pdf », sur lead Benzorgati.')).toBeInTheDocument()
+    expect(gedApi.getDocumentDejaLa).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f]{64}$/))
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Relier l’existant : CIN Benzorgati.pdf' }))
+    await waitFor(() => expect(gedApi.createLien).toHaveBeenCalledWith({ document: 31, model: 'crm.client', id: 4 }))
+    expect(screen.queryByText(/^Déjà là/)).toBeNull()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('DT-55 — ou l’on envoie quand même ; un avis en panne ne retient rien', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.getDocumentDejaLa.mockResolvedValueOnce(DEJA)
+    const { container } = render(<VoletPieces model="crm.client" id={4} />)
+    choisir(container, 'cin.pdf')
+    fireEvent.click(await screen.findByRole('button', { name: 'Envoyer quand même cin.pdf' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: /Relier l’existant/ })).toBeNull() // sans le droit de relier
+    gedApi.getDocumentDejaLa.mockRejectedValueOnce(new Error('panne'))
+    await waitFor(() => expect(container.querySelector('input[type="file"]')).toBeEnabled())
+    choisir(container, 'rib.pdf')
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
   })
 
   it('DT-37 — « Retirer de la fiche » coupe le lien et ne supprime rien', async () => {
