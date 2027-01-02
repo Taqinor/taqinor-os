@@ -22,6 +22,8 @@ Format : numéro | gravité | rôle | taille | geste | vu | capture | suite.
 | SEM-13 | faible | commercial | les deux | comparer « À faire · 18 » et la liste | 17 lignes : deux notifications de la même fiche font une ligne mais comptaient pour deux | `geste-com-bureau-reporter.png` | 1b5ee1fbe2a `test_les_deux_vues_et_leurs_nombres` |
 | SEM-14 | moyenne | tous | bureau | presser E, H ou U dès que la liste s'affiche | erreur de l'écran, rien ne se passe : la touche visait la liste d'avant | vu par un test | c8d133be533 `NotificationBell.test.jsx` (rouge sur l'ancien code) |
 | SEM-15 | moyenne | Directeur | les deux | ouvrir les réglages par rôle quand le serveur répond sans rôle | toute la page Paramètres tombe (erreur laissée par les tests de Paramètres) | vu par un test | « NT-45 : une réponse sans rôle… », rouge sur l'ancien code |
+| SEM-16 | grave | technicien | les deux | lire la ligne d'un chantier après la demande d'un nouveau lien de suivi | « Le client demande un nouveau lien ×3 » cache « Date de pose dépassée » ; « Terminé » fermait les trois sans les avoir nommées | `apres-tec-tel-lien-demande.png` | 8cd2ed0af59 « deux alertes qui ouvrent la même LISTE… » |
+| SEM-17 | moyenne | Directeur | les deux | lire « À faire » une semaine plus tard | « 1 relance(s) à faire aujourd'hui » du 5 janvier encore là le 12 : relance faite, aucun rappel neuf ne la remplace | journal, mardi 12 à 9 h | 036adf82339 `test_le_rappel_du_jour_ne_survit_pas…` |
 
 ## La même semaine, avant et après
 | | Lignes reçues | Envois au téléphone | Encore « À faire » le mardi, avant les corrections → après |
@@ -31,11 +33,11 @@ Format : numéro | gravité | rôle | taille | geste | vu | capture | suite.
 | Technicien | 12 → 10 | 11 → 10 | 12 → 10 |
 | Magasinier | 6 → 5 | 5 → 4 | 6 → 4 |
 
-Les envois sont comptés au départ du serveur : sur le téléphone, SEM-09 en réunit encore. Seconde semaine rejouée avec SEM-01 à SEM-11 et les jours fériés de la société (le lundi 11 janvier est férié ; la première semaine l'ignorait, ce qui explique une partie de l'écart). SEM-12 à SEM-14 sont venus après, prouvés par leurs tests.
+Les envois sont comptés au départ du serveur : sur le téléphone, SEM-09 en réunit encore. Seconde semaine rejouée avec SEM-01 à SEM-11 et les jours fériés de la société (le lundi 11 janvier est férié ; la première semaine l'ignorait, ce qui explique une partie de l'écart). SEM-12 à SEM-14 sont venus après, prouvés par leurs tests. Troisième semaine rejouée après la fusion avec `l5-pp/pr3-lots` : le client appuie deux fois sur « Demander un nouveau lien » d'un lien mort, le technicien reçoit une seule ligne et un seul envoi.
 
 ## Ce que chacun peut faire depuis une ligne (rejoué)
-- Terminé puis Annuler, Reporter : commercial et technicien à 390 et 1280 px, Directeur à 390 px. Les heures proposées sautent le férié (« La semaine prochaine, mar. 12 janv. »). Magasinier : lignes lues et liens ouverts, gestes non rejoués.
-- Répondre à une citation sur un prospect : commercial et Directeur à 390 px ; la note s'écrit sur la fiche et la ligne se termine (`geste-com-tel-repondre.png`).
+- Terminé puis Annuler, Reporter : Directeur, commercial, technicien et magasinier à 390 et 1280 px. Les heures proposées sautent le férié (« La semaine prochaine, mar. 12 janv. »).
+- Répondre à une citation sur un prospect : commercial à 390 px, Directeur aux deux tailles ; la note s'écrit sur la fiche et la ligne se termine (`geste-com-tel-repondre.png`).
 - Approuver une demande d'achat : Directeur à 390 px, un toucher, la ligne part et le demandeur est prévenu (`geste-dir-tel-approuver.png`, `…-apres.png`).
 - Chaque lien ouvre un écran qui répond, sauf ceux listés ci-dessous. Aucun défilement horizontal.
 
