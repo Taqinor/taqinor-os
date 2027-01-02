@@ -65,3 +65,9 @@ VERDICT : FONCTIONNE. Liste des notifications, panneau de la cloche, Mes notific
 
 ## Remise en état
 Heures du technicien revenues à celles de la société ; pièces jointes d'essai mises à la corbeille ; adresse du client essai vidée ; tâche essai supprimée ; tâches 799 et 800 soldées ; responsable du chantier essai remis ; intervention d'essai 18 annulée puis supprimée (DELETE 204). Restent : des lignes de corbeille d'essai, des sessions et alertes « nouvelle connexion » créées par les connexions, la notification 299 reportée puis rouverte.
+
+## Contre-rejeu 90cbbb4ba (02/01/2027, rev_directeur ; code-courant = code-90cbbb4ba ; 1280x850 et 390x844)
+1. N1 (client 2644, « Éditer ») : CORRIGÉ aux deux tailles. Bouton corbeille `type="button"`. Marqueur saisi dans Adresse puis corbeille puis « Annuler » : aucune écriture (ni PUT/PATCH crm/clients ni DELETE), formulaire ouvert, saisie conservée à l'écran, pièce présente ; après rechargement adresse vide et date de modification inchangée. Suppression confirmée : seul DELETE records/attachments/169/ (PC) et 170/ (tel) 204, pièce partie, formulaire ouvert, toast « est dans la corbeille » ; fiche relue inchangée. Captures captures/c90-{pc,tel}-{a-corbeille,b-annuler,c-supprime,d-relu}.png.
+2. GET ged/pieces/?model=facturation.facture&id=106, 105, 104 : CORRIGÉ, 200 `[]` trois fois.
+3. PUT notifications/mes-heures/ {debut 12:00, fin 12:00} : CORRIGÉ, 409 {"detail":"Choisissez des heures entre 08:30 et 20:00, la fin après le début."}. Heures relues identiques (08:30-20:00, personnelles=false) : rien à restaurer. Appel direct depuis la session ; l'affichage du refus à l'écran (deux bulles, point 3 ci-dessus) n'a pas été rejoué.
+État laissé : adresse et heures inchangées ; deux pièces d'essai essai-l5-crb-{pc,tel}.pdf restent dans la corbeille (30 jours).
