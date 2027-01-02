@@ -1,5 +1,6 @@
 // « Passée de Nouveau à Contacté » et « Annuler », en message flottant bleu nuit
 // au bas de l'écran. La même fonction pour la liste, la vue par étape et la fiche.
+import { toast } from '../../../ui/Toaster'
 import { toastWithUndo } from '../../../lib/toast'
 import { STAGE_LABELS } from '../stages'
 
@@ -19,12 +20,17 @@ const PRESENTATION = {
  * @param {string} [message]     remplace « Passée de X à Y » (déplacement en masse)
  * @param {string} [description] précision sous le message
  */
+// Un seul « Annuler » d'étape à la fois : le serveur ne défait que le DERNIER déplacement, le message du précédent se retire.
+let dernier = null
+
 export default function annulerEtape({ de, vers, onUndo, message, description }) {
-  return toastWithUndo({
+  if (dernier != null) toast.dismiss(dernier)
+  dernier = toastWithUndo({
     message: message ?? `Passée de ${STAGE_LABELS[de] ?? de} à ${STAGE_LABELS[vers] ?? vers}`,
     description,
     duration: DUREE_ANNULER_MS,
     presentation: PRESENTATION,
     onUndo,
   })
+  return dernier
 }
