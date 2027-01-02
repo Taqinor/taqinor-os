@@ -4,8 +4,8 @@ import { ChevronDown, Ellipsis, Link as LienIcone, ListTodo, Sparkles } from 'lu
 
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { SuggereParLErp } from '../../features/taches/atrier/Suggestions'
-import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
-import { useEnLigne } from '../../features/taches/lib/enLigne'
+import { AfficheAuRetour, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import TrierUneParUne from '../../features/taches/atrier/TrierUneParUne'
 import CaseRonde from '../../features/taches/ui/CaseRonde'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
@@ -193,6 +193,7 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   useEffect(() => { lire(); lireReserve() }, [lire, lireReserve])
   // une création ailleurs (saisie, collage, file rejouée) : les listes se relisent une fois, sans recharger la page
   useApresCreation(useCallback(() => { lire(); lireReserve() }, [lire, lireReserve]))
+  useRetourReseau(() => { lire(); lireReserve(); setRelire((n) => n + 1) })
   const ouvrirFiche = useOuvrirFiche()
   const relirePastille = useCallback(() => chargerBadgeTaches({ force: true }), [])
 
@@ -415,7 +416,7 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
       {enLigne && (echec || echecReserve || echecSuggestions) ? (
         <BandeauPasAJour derniere={derniere} onReessayer={() => { lire(); lireReserve(); setRelire((n) => n + 1) }} />
       ) : null}
-      {!enLigne && (echec || echecReserve) ? <p className="erreur-champ" role="alert">{echec || echecReserve}</p> : null}
+      {!enLigne && echec && !derniere ? <AfficheAuRetour /> : null}
       <ChargementTardif actif={!charge} />
       <ModeSelection lot={lot} items={reserveOuverte ? [...lignes, ...reserveLignes] : lignes} />
 

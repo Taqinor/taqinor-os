@@ -402,22 +402,49 @@ function titresEnFile(op) {
 
 /**
  * R2-008b — les tâches ajoutées HORS LIGNE (file `captureQueue`, op « ajouter » de CE compte) : l'écran les montre tout
- * de suite, grisées « En attente d'envoi », jusqu'au rejeu (la journée se relit alors et elles y prennent leur place).
+ * de suite, grisées « En attente d'envoi », jusqu'au rejeu (la journée se relit alors et elles y prennent leur place) ;
+ * et les reports en attente (`reports` : clé de la ligne → jour), et les coches.
  */
-function useAjoutsEnFile() {
+function useFileDuJour() {
   const version = useVersionFile()
-  const [ajouts, setAjouts] = useState([])
+  const [file, setFile] = useState({ ajouts: [], reports: {}, coches: [] })
   useEffect(() => {
     let courant = true
     const moi = compteFile()?.userId
     fileTaches().pending().then((ops) => {
       if (!courant) return
-      const miens = (ops ?? []).filter((op) => op.op_type === OPS_FILE.AJOUTER && !op.serverError && op.payload?.userId === moi)
-      setAjouts(miens.flatMap((op) => titresEnFile(op).map((titre, rang) => ({ cle: `${op.client_op_id}:${rang}`, titre }))))
+      const miens = (ops ?? []).filter((op) => !op.serverError && op.payload?.userId === moi)
+      setFile({
+        ajouts: miens.filter((op) => op.op_type === OPS_FILE.AJOUTER)
+          .flatMap((op) => titresEnFile(op).map((titre, rang) => ({ cle: `${op.client_op_id}:${rang}`, titre }))),
+        coches: miens.filter((op) => op.op_type === OPS_FILE.COCHER).map((op) => `tache:${op.target}`),
+        reports: Object.fromEntries(miens.filter((op) => op.op_type === OPS_FILE.REPORTER)
+          .map((op) => [`tache:${op.target}`, op.payload.corps?.jour_prevu ?? null])),
+      })
     }, (err) => { if (courant) annoncer(frenchError(err)) })
     return () => { courant = false }
   }, [version])
-  return ajouts
+  return file
+}
+
+/** Une coche en attente d'envoi : la ligne est faite et comptée, UNE fois (d'où que soit venue la coche, fiche comprise). */
+function faiteHorsLigne(donnees, cle) {
+  const item = donnees ? chercher(donnees, cle) : null
+  if (!item || item.statut === 'fait') return donnees
+  return {
+    ...mapItems(donnees, (it) => (cleDe(it) === cle ? { ...it, statut: 'fait' } : it)),
+    progression: progressionApres(donnees.progression, item, { fait: true }),
+  }
+}
+
+/** Les lignes reportées hors ligne gardent « → lun. 4 » quand l'app est rouverte avant le retour du réseau : sans cela,
+ *  la journée gardée les remontrait comme si rien n'avait été fait. Une ligne que son échéance garde ici n'en a pas. */
+function estampillesDeLaFile(reports, donnees) {
+  return Object.fromEntries(Object.entries(reports).flatMap(([cle, jour]) => {
+    const item = donnees ? chercher(donnees, cle) : null
+    if (!item || jour === donnees.jour || item.echeance === donnees.jour) return []
+    return [[cle, jour ? `→ ${jourNomme(jour, donnees.jour)}` : '→ Sans jour']]
+  }))
 }
 
 /**
@@ -518,7 +545,10 @@ export default function Aujourdhui() {
   const [focusPrevu, setFocusPrevu] = useState(0)
   const [deplierARevoir, setDeplierARevoir] = useState(0)
   const bureau = useBureau()
-  const ajoutsEnFile = useAjoutsEnFile()
+  const fileDuJour = useFileDuJour()
+  useEffect(() => {
+    if (fileDuJour.coches.length > 0) setDonnees((d) => fileDuJour.coches.reduce(faiteHorsLigne, d))
+  }, [fileDuJour.coches, setDonnees])
   const enEnvoi = useEnvois(donnees?.jour ?? null, setDonnees)
   const [glisse, setGlisse] = useState(null) // la ligne qu'on glisse vers une heure de l'Agenda (bureau seulement)
 
@@ -560,7 +590,7 @@ export default function Aujourdhui() {
         annoncer(frenchError(err)) // sans compte connecté, la file refuse : la case revient en arrière
         throw err
       }
-      patcher(cle, (it) => ({ ...it, statut: 'fait' }))
+      setDonnees((d) => faiteHorsLigne(d, cle))
       return
     }
     // R2-008b — décocher hors ligne : le refus se VOIT (un toast), pas seulement au lecteur d'écran ; la case revient
@@ -981,7 +1011,7 @@ export default function Aujourdhui() {
 
   const contexte = useMemo(() => ({
     donnees,
-    estampilles,
+    estampilles: { ...estampillesDeLaFile(fileDuJour.reports, donnees), ...estampilles },
     restes,
     nbEssentielles: donnees?.essentiel?.length ?? 0,
     gardee: Boolean(donnees?.plan?.planifie_le),
@@ -990,7 +1020,7 @@ export default function Aujourdhui() {
     reorganiser: modes.reorganiser,
     selection: modes.selection,
     glissable,
-  }), [donnees, estampilles, restes, invite, focusPrevu, modes.reorganiser, modes.selection, glissable])
+  }), [donnees, estampilles, fileDuJour.reports, restes, invite, focusPrevu, modes.reorganiser, modes.selection, glissable])
 
   // Clavier (spec-7 §5) : j/k, Espace, * … ; jamais une touche seule qui fait disparaître une ligne
   const racine = useClavierListe((action, { cle }) => {
@@ -1158,7 +1188,7 @@ export default function Aujourdhui() {
           bouton flottant dans ces états-là aussi) — on ne retire jamais le moyen d'ajouter une tâche. */}
       <SaisieBureau onClick={() => ouvrirSaisie({})} />
       {bandeau}
-      <AjoutsEnFile ajouts={ajoutsEnFile} />
+      <AjoutsEnFile ajouts={fileDuJour.ajouts} />
       <AjoutsEnFile ajouts={enEnvoi} titre="Envoi en cours" meta="envoi…" attribut="data-envoi" />
       {donnees && !journeeVide(donnees) ? (
         <CarteDuMoment

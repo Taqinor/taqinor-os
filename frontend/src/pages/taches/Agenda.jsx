@@ -4,7 +4,7 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, ListChecks, Ma
 
 import { annulerGeste, lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, trancherTache } from '../../api/tachesApi'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
-import { AvisFeries, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { AfficheAuRetour, AvisFeries, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import PlanifierSemaine, { chargeSuivie, resume as resumeJour } from '../../features/taches/agenda/PlanifierSemaine'
 import VueMois from '../../features/taches/agenda/VueMois'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
@@ -21,6 +21,7 @@ import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
 import { heureMaroc } from '../../lib/dateLocale'
+import { useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { frenchError } from '../../lib/frenchError'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 
@@ -845,6 +846,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const avecVeille = !planifier && (vue === 'jour' || vue === 'semaine')
   const [donnees, setDonnees] = useState(null)
   const [echec, setEchec] = useState(null)
+  const [periodeLue, setPeriodeLue] = useState('') // la période à l'écran a-t-elle été lue ? (hors ligne, un jour blanc ne ment pas)
   const [maj, setMaj] = useState('')
   const [relire, setRelire] = useState(0)
   const [erreurGeste, setErreurGeste] = useState('')
@@ -854,6 +856,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const placement = usePlacement(setDonnees, setErreurGeste, aujourdhui)
   const navigate = useNavigate()
   const mobile = useIsMobile()
+  const enLigne = useEnLigne()
+  useRetourReseau(() => setRelire((n) => n + 1))
   // Mes agendas (§2.20) : vivent dans Réglages → Mon iPhone, étape « calendrier » (`?etape=calendrier`) ; lus une fois
   const [agendas, setAgendas] = useState(null)
   useEffect(() => {
@@ -894,6 +898,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       if (rang !== derniere.current) return
       setDonnees(reponse.data)
       setEchec(null)
+      setPeriodeLue(`${periode.du}|${periode.au}`)
       setMaj(heureMaj())
     }).catch(() => {
       if (rang === derniere.current) setEchec(true)
@@ -976,7 +981,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   // au premier échec, sans heure de mise à jour, il dit « Pas à jour » seul — jamais une phrase de plus.
   const etats = (
     <>
-      {echec ? <BandeauPasAJour derniere={maj} onReessayer={() => setRelire((n) => n + 1)} /> : null}
+      {echec && enLigne ? <BandeauPasAJour derniere={maj} onReessayer={() => setRelire((n) => n + 1)} /> : null}
+      {echec && !enLigne && periodeLue !== `${periode.du}|${periode.au}` ? <AfficheAuRetour /> : null}
       {erreurGeste ? <p className="ag-erreur" role="alert">{erreurGeste}</p> : null}
       <ChargementTardif actif={!donnees && !echec} />
     </>

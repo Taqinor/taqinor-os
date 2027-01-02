@@ -5,7 +5,7 @@ import { Check, ChevronDown, CircleX, Search } from 'lucide-react'
 import NomModifiable from '../../features/taches/ui/NomModifiable'
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
-import { estEnLigne, useEnLigne } from '../../features/taches/lib/enLigne'
+import { estEnLigne, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { frenchError } from '../../lib/frenchError'
 import {
@@ -262,6 +262,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   // une écriture de la fiche (Supprimer, son « Annuler »…) ou un ajout : les résultats se relisent, comme sur les autres écrans
   useApresCreation(useCallback(() => setRelire((n) => n + 1), []))
   const enLigne = useEnLigne()
+  useRetourReseau(() => setRelire((n) => n + 1))
   const [vues, setVues] = useState([])
   const [nomVue, setNomVue] = useState('')
   const [erreurVue, setErreurVue] = useState('')

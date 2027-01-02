@@ -735,6 +735,28 @@ describe('TCH104 — une lecture en échec ne vide rien', () => {
     expect(await screen.findByRole('button', { name: /Devis Settat/ })).toBeInTheDocument()
   })
 
+  it('hors ligne, jamais lu : une phrase calme ; un jour non lu le dit aussi ; au retour, l\'agenda se lit seul', async () => {
+    const reseau = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      lireAgenda.mockRejectedValue(new Error('Network Error'))
+      monter()
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByText('Pas à jour')).toBeNull()
+      lireAgenda.mockResolvedValue({ data: agenda() })
+      reseau.mockReturnValue(true)
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      expect(await screen.findByRole('button', { name: /Devis Settat/ })).toBeInTheDocument()
+      // le réseau repart, et on change de période : rien d'affirmé sur une période jamais lue
+      lireAgenda.mockRejectedValue(new Error('Network Error'))
+      reseau.mockReturnValue(false)
+      await act(async () => { window.dispatchEvent(new Event('offline')) })
+      fireEvent.click(screen.getByRole('radio', { name: 'Semaine' }))
+      fireEvent.click(screen.getByRole('button', { name: /suivante/i }))
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByText('Rien ce jour-là')).toBeNull()
+    } finally { reseau.mockRestore(); lireAgenda.mockResolvedValue({ data: agenda() }) }
+  })
+
   it('relecture adverse F4 n° 7 — « Planifier ma semaine » sans rien de lu : « Terminer » reste là et quitte le mode', async () => {
     lireAgenda.mockRejectedValueOnce({ response: { status: 503, data: {} } })
     monter('/taches/agenda?vue=semaine&placer=1')

@@ -8,6 +8,7 @@ import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom, toastError } from '../../../lib/toast'
 import { estEnLigne } from '../lib/enLigne'
 import { proposerAnnuler } from '../lib/gestes'
+import { corpsQuand, quandAffiche } from '../lib/textes'
 import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
@@ -306,6 +307,18 @@ export async function enfilerReport(tacheId, corps, f = fileTaches()) {
   for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de report perdu
   notifier()
   return id
+}
+
+/**
+ * Reporter depuis la fiche : sans réseau, le report part dans la file comme depuis la liste (UN message le dit) et la
+ * réponse porte `data.enFile` et la tâche telle qu'elle sera ; en ligne, `planifier/` tout court (un refus est relancé).
+ */
+export async function planifierOuEnfiler(tache, quand, lockVersion, aujourdhui) {
+  const corps = { ...corpsQuand(quand), lock_version: lockVersion }
+  if (estEnLigne()) return planifierTache(tache.id, { ...quand, lock_version: lockVersion })
+  await enfilerReport(tache.id, corps)
+  proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: 'Reportée' })
+  return { data: { enFile: true, tache: { ...tache, ...quandAffiche(corps, tache, aujourdhui) } } }
 }
 
 /**
