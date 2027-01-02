@@ -1,5 +1,7 @@
 # Rôles et connexion : suites de la troisième critique (point D1)
 
+**Pour Notifications : `from authentication.selectors import peut_se_connecter` (une personne), `peuvent_se_connecter` (une liste).**
+
 Branche `l5-pp/roles-lot2`, aucune pull request, aucune migration, aucun droit élargi. `origin/l5-pp/pr4-lots`, qui contient `main`, y est fusionnée.
 
 ## 1. La règle à appeler
