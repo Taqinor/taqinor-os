@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5725, operations: 8633, components: 4532}
+counts: {paths: 5729, operations: 8639, components: 4536}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1592,6 +1592,7 @@ operations:
 - put /api/django/ged/modeles-document/{id}/ -> django_ged_modeles_document_update
 - post /api/django/ged/modeles-document/{id}/generer/ -> django_ged_modeles_document_generer_create
 - post /api/django/ged/modeles-document/{id}/rendre/ -> django_ged_modeles_document_rendre_create
+- get /api/django/ged/outils/ -> django_ged_outils_retrieve
 - get /api/django/ged/partages/ -> django_ged_partages_list
 - post /api/django/ged/partages/ -> django_ged_partages_create
 - delete /api/django/ged/partages/{id}/ -> django_ged_partages_destroy
@@ -1601,6 +1602,8 @@ operations:
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
 - get /api/django/ged/pieces/ -> django_ged_pieces_list
 - get /api/django/ged/pieces/a-classer/ -> django_ged_pieces_a_classer_retrieve
+- delete /api/django/ged/pieces/a-classer/{id}/aucune-fiche/ -> django_ged_pieces_a_classer_aucune_fiche_destroy
+- post /api/django/ged/pieces/a-classer/{id}/aucune-fiche/ -> django_ged_pieces_a_classer_aucune_fiche_create
 - get /api/django/ged/pieces/attendues/ -> django_ged_pieces_attendues_list
 - get /api/django/ged/pieces/deja-la/ -> django_ged_pieces_deja_la_retrieve
 - get /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_list
@@ -5960,6 +5963,7 @@ operations:
 - put /api/v1/ged/modeles-document/{id}/ -> v1_ged_modeles_document_update
 - post /api/v1/ged/modeles-document/{id}/generer/ -> v1_ged_modeles_document_generer_create
 - post /api/v1/ged/modeles-document/{id}/rendre/ -> v1_ged_modeles_document_rendre_create
+- get /api/v1/ged/outils/ -> v1_ged_outils_retrieve
 - get /api/v1/ged/partages/ -> v1_ged_partages_list
 - post /api/v1/ged/partages/ -> v1_ged_partages_create
 - delete /api/v1/ged/partages/{id}/ -> v1_ged_partages_destroy
@@ -5969,6 +5973,8 @@ operations:
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
 - get /api/v1/ged/pieces/ -> v1_ged_pieces_list
 - get /api/v1/ged/pieces/a-classer/ -> v1_ged_pieces_a_classer_retrieve
+- delete /api/v1/ged/pieces/a-classer/{id}/aucune-fiche/ -> v1_ged_pieces_a_classer_aucune_fiche_destroy
+- post /api/v1/ged/pieces/a-classer/{id}/aucune-fiche/ -> v1_ged_pieces_a_classer_aucune_fiche_create
 - get /api/v1/ged/pieces/attendues/ -> v1_ged_pieces_attendues_list
 - get /api/v1/ged/pieces/deja-la/ -> v1_ged_pieces_deja_la_retrieve
 - get /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_list
@@ -8984,8 +8990,8 @@ query_params:
   get /api/django/ged/planifications/: document ordering page page_size
   get /api/django/ged/politiques-retention/: actif ordering page page_size search
   get /api/django/ged/politiques-retention/echus/: ordering search
-  get /api/django/ged/public/{token}/: document tout
-  post /api/django/ged/public/{token}/: document tout
+  get /api/django/ged/public/{token}/: document liste tout
+  post /api/django/ged/public/{token}/: document liste tout
   get /api/django/ged/quotas-stockage/: ordering page page_size search
   get /api/django/ged/regles-acl-metadonnee/: ordering page page_size
   get /api/django/ged/regles-approbation/: ordering page page_size
@@ -9888,8 +9894,8 @@ query_params:
   get /api/v1/ged/planifications/: document ordering page page_size
   get /api/v1/ged/politiques-retention/: actif ordering page page_size search
   get /api/v1/ged/politiques-retention/echus/: ordering search
-  get /api/v1/ged/public/{token}/: document tout
-  post /api/v1/ged/public/{token}/: document tout
+  get /api/v1/ged/public/{token}/: document liste tout
+  post /api/v1/ged/public/{token}/: document liste tout
   get /api/v1/ged/quotas-stockage/: ordering page page_size search
   get /api/v1/ged/regles-acl-metadonnee/: ordering page page_size
   get /api/v1/ged/regles-approbation/: ordering page page_size
@@ -12052,6 +12058,7 @@ components:
 - GedDeplacerDocumentCorpsRequest
 - GedDeplacerDossierCorpsRequest
 - GedDepotPublicCorpsRequest
+- GedDepotPublicFerme
 - GedDepotPublicInfo
 - GedDepotPublicReponse
 - GedDocQaFragment
@@ -12085,6 +12092,7 @@ components:
 - GedOperationsLotReponse
 - GedPartagePublicCorpsRequest
 - GedPartagePublicInfo
+- GedPartagePublicListe
 - GedPermissionsEffectives
 - GedPlanifierCorpsRequest
 - GedProlongerCorpsRequest
@@ -12360,6 +12368,7 @@ components:
 - LotPrelevement
 - LotPrelevementRequest
 - LotSortirCorpsRequest
+- MaPanneParLien
 - MaintenanceBasculeRequestRequest
 - MaintenanceChecklistItem
 - MaintenanceChecklistItemRequest
@@ -12619,6 +12628,7 @@ components:
 - OutillageRequest
 - OutillageStatutEnum
 - OutillageSuppressionRefusee
+- OutilsGed
 - OuvertureRequest
 - OwnershipEnum
 - PaginatedAbonnementMonitoringList
