@@ -94,6 +94,12 @@ describe('TCH108 — Réglages', () => {
     expect(screen.getByRole('textbox', { name: /^Adresse de l'agenda/ })).toBeInTheDocument()
   })
 
+  it('là où le lien se crée : changer de mot de passe l\'arrête, dit une fois', async () => {
+    monter('/taches/reglages/iphone?etape=calendrier')
+    await screen.findByRole('button', { name: 'Créer le lien du calendrier' })
+    expect(screen.getAllByText('Si tu changes ton mot de passe, ce lien s\'arrête : recrée-le ici.')).toHaveLength(1)
+  })
+
   it('Avancé ne porte plus « Mes agendas » (il vit dans Mon iPhone)', async () => {
     monter('/taches/reglages/avance')
     await screen.findByRole('switch', { name: 'Messages sans délai' })
@@ -370,5 +376,69 @@ describe('TCH108 — Réglages', () => {
     monter()
     expect(await screen.findByText('Pas à jour')).toBeInTheDocument()
     expect(screen.getByRole('list')).toBeInTheDocument()
+  })
+})
+
+describe('TT-95 — les raccourcis à une lettre se coupent', () => {
+  afterEach(() => { window.localStorage.clear() })
+
+  it('allumés par défaut ; coupés : gardé sur l\'appareil, sans requête, `n` et l\'aide se taisent', async () => {
+    const saisies = vi.fn()
+    window.addEventListener('taqinor:taches:saisir', saisies)
+    const premier = monter('/taches/reglages/avance')
+    const interrupteur = await screen.findByRole('switch', { name: 'Raccourcis clavier' })
+    expect(interrupteur).toBeChecked()
+    await userEvent.keyboard('n')
+    expect(saisies).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(interrupteur)
+    expect(interrupteur).not.toBeChecked()
+    expect(modifierReglages).not.toHaveBeenCalled()
+    premier.unmount()
+    monter('/taches/reglages/avance')
+    expect(await screen.findByRole('switch', { name: 'Raccourcis clavier' })).not.toBeChecked()
+    saisies.mockClear()
+    await userEvent.keyboard('n')
+    expect(saisies).not.toHaveBeenCalled()
+    await userEvent.keyboard('?')
+    const aide = await screen.findByRole('dialog', { name: 'Touches de Tâches' })
+    const touches = [...aide.querySelectorAll('kbd')].map((k) => k.textContent)
+    expect(touches).not.toContain('n')
+    expect(touches).toEqual(expect.arrayContaining(['Échap', 'c t', 'g j', '/']))
+    window.removeEventListener('taqinor:taches:saisir', saisies)
+  })
+})
+
+describe('TT-98 — la pastille : ce qu\'elle compte, et le point', () => {
+  afterEach(() => { window.localStorage.clear(); delete navigator.setAppBadge; delete navigator.clearAppBadge })
+
+  it('la phrase est à l\'écran ; le point se choisit, reste sur l\'appareil et repose l\'icône sans nombre', async () => {
+    navigator.setAppBadge = vi.fn().mockResolvedValue()
+    navigator.clearAppBadge = vi.fn().mockResolvedValue()
+    lireBadge.mockResolvedValue({ data: { n: 4, jour: '2026-11-19', a_trier: 2 } })
+    const premier = monter('/taches/reglages/avance')
+    expect(await screen.findByText('Elle compte tes tâches d\'aujourd\'hui gardées et pas encore faites. Jamais Proposé ni À trier.')).toBeInTheDocument()
+    const interrupteur = screen.getByRole('switch', { name: 'Un point au lieu du nombre' })
+    expect(interrupteur).not.toBeChecked()
+    await userEvent.click(interrupteur)
+    expect(interrupteur).toBeChecked()
+    await vi.waitFor(() => expect(navigator.setAppBadge.mock.lastCall).toEqual([]))
+    expect(modifierReglages).not.toHaveBeenCalled()
+    premier.unmount()
+    monter('/taches/reglages/avance')
+    expect(await screen.findByRole('switch', { name: 'Un point au lieu du nombre' })).toBeChecked()
+    await userEvent.click(screen.getByRole('switch', { name: 'Un point au lieu du nombre' }))
+    await vi.waitFor(() => expect(navigator.setAppBadge.mock.lastCall).toEqual([4]))
+  })
+})
+
+describe('F15 — jours fériés non saisis', () => {
+  it('Réglages le dit, fêtes à date variable comprises', async () => {
+    lireReglages.mockResolvedValue({ data: { ...exemple('reglages'), feries_manquants: [{ annee: 2027, manque: 'mobiles' }] } })
+    monter()
+    expect(await screen.findByText(/Des fêtes à date variable manquent pour 2027 : Tâches les compte comme des jours travaillés\./))
+      .toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
+      .toHaveAttribute('href', '/parametres?onglet=notifications')
   })
 })

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,7 +10,7 @@ import Fiche from './Fiche'
 const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), poserRappel: vi.fn(), modifierReglages: vi.fn(), annulerGeste: vi.fn(),
   supprimerTache: vi.fn(), restaurerTache: vi.fn(), trancherTache: vi.fn(), attendreTache: vi.fn(), creerTache: vi.fn(),
-  modifierRecurrence: vi.fn(), sauterTache: vi.fn(), retirerRappel: vi.fn(), rechercher: vi.fn(), recevoirTache: vi.fn(),
+  modifierRecurrence: vi.fn(), sauterTache: vi.fn(), retirerRappel: vi.fn(), repeterRappel: vi.fn(), rechercher: vi.fn(), recevoirTache: vi.fn(),
 }))
 vi.mock('../../../api/tachesApi', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -63,8 +63,8 @@ describe('TCH85 — fiche → Plus', () => {
     const plus = document.querySelector('.fiche-plus')
     const texte = plus.textContent
     const place = (mot) => texte.indexOf(mot)
-    // Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Lié à · Confidentielle · Sous-tâches
-    const ordre = ['Rappel', 'Répéter', 'Étiquettes', 'Durée', 'En attente de', 'Jalon', 'Lié à', 'Confidentielle']
+    // Rappel · Répéter · Étiquettes · Durée · En attente de… · Jalon · Confidentielle · Sous-tâches (TT-47 : « Lié à » est en haut)
+    const ordre = ['Rappel', 'Répéter', 'Étiquettes', 'Durée', 'En attente de', 'Jalon', 'Confidentielle']
     const places = ordre.map(place)
     expect(places.every((i) => i >= 0)).toBe(true)
     expect([...places].sort((x, y) => x - y)).toEqual(places)
@@ -105,6 +105,16 @@ describe('TCH85 — fiche → Plus', () => {
     expect(screen.queryByRole('group', { name: "Question sur l'écran verrouillé" })).toBeNull()
   })
 
+  it('sans échéance, « Le jour même » et « La veille » s\'ancrent au jour prévu : reportée, la tâche garde son rappel', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: { ...tache, echeance: null, echeance_heure: null, jour_prevu: '2026-11-20' } })
+    monter()
+    await ouvrirPlus(user)
+    await user.click(screen.getByRole('radio', { name: 'La veille' }))
+    await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
+    await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { ancre: 'jour_prevu', decalage_jours: -1, heure: '09:00' }, SOUS_LE_CHAMP))
+  })
+
   it('« Non » à la question écrit aussi le réglage', async () => {
     const user = userEvent.setup()
     api.poserRappel.mockResolvedValue({ data: { ...ecrite, question_titres: true } })
@@ -132,6 +142,37 @@ describe('TCH85 — fiche → Plus', () => {
     expect(await within(bloc).findByText('5 rappels au plus par tâche.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
     await waitFor(() => expect(within(bloc).queryByRole('alert')).toBeNull())
+  })
+
+  describe('TT-60 — l\'heure proposée est à venir (heure de Casablanca)', () => {
+    // 16 h UTC en juin = 17 h à Casablanca (seule l'heure compte ici : le jour est la propriété `aujourdhui`)
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-06-17T16:00:00Z')) })
+    afterEach(() => { vi.useRealTimers() })
+    const duJour = { ...tache, jour_prevu: AUJOURDHUI, echeance: null, rappels: [] }
+
+    it('à 17 h, une tâche du jour propose 18:00, et c\'est 18:00 qui part ; la veille ou un autre jour : 09:00', async () => {
+      const user = userEvent.setup()
+      api.lireTache.mockResolvedValue({ data: duJour })
+      monter()
+      await ouvrirPlus(user)
+      const champHeure = screen.getByLabelText('Heure du rappel')
+      expect(champHeure).toHaveValue('18:00')
+      await user.click(screen.getByRole('radio', { name: 'Choisir' }))
+      fireEvent.change(screen.getByLabelText('Jour du rappel'), { target: { value: '2026-11-20' } })
+      expect(champHeure).toHaveValue('09:00')
+      await user.click(screen.getByRole('radio', { name: 'Le jour même' }))
+      await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
+      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { ancre: 'jour_prevu', decalage_jours: 0, heure: '18:00' }, { erreurSousLeChamp: true }))
+    })
+
+    it('une heure tapée n\'est jamais remplacée', async () => {
+      const user = userEvent.setup()
+      api.lireTache.mockResolvedValue({ data: duJour })
+      monter()
+      await ouvrirPlus(user)
+      fireEvent.change(screen.getByLabelText('Heure du rappel'), { target: { value: '07:15' } })
+      expect(screen.getByLabelText('Heure du rappel')).toHaveValue('07:15')
+    })
   })
 
   describe('R4-24 — rappel d\'une tâche SANS jour ni échéance', () => {
@@ -178,11 +219,11 @@ describe('TCH85 — fiche → Plus', () => {
       expect(within(bloc).getByRole('radio', { name: 'Le jour même' })).toHaveAttribute('aria-checked', 'true')
       expect(bloc).not.toHaveTextContent("Cette tâche n'a pas de jour")
       await user.click(screen.getByRole('button', { name: 'Poser le rappel' }))
-      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { jour: '2026-11-19', heure: '09:00' }, { erreurSousLeChamp: true }))
+      await waitFor(() => expect(api.poserRappel).toHaveBeenCalledWith(20, { ancre: 'jour_prevu', decalage_jours: 0, heure: '09:00' }, { erreurSousLeChamp: true }))
     })
   })
 
-  it('rouvrir le volet montre les mêmes valeurs (durée, jalon, confidentielle, lien, sous-tâches)', async () => {
+  it('rouvrir le volet montre les mêmes valeurs (durée, jalon, confidentielle, sous-tâches)', async () => {
     const user = userEvent.setup()
     monter()
     await ouvrirPlus(user)
@@ -190,7 +231,6 @@ describe('TCH85 — fiche → Plus', () => {
       expect(screen.getByRole('spinbutton')).toHaveValue(60)
       expect(screen.getByRole('switch', { name: 'Jalon' })).toHaveAttribute('aria-checked', 'false')
       expect(screen.getByRole('switch', { name: 'Confidentielle' })).toHaveAttribute('aria-checked', 'false')
-      expect(screen.getByRole('link', { name: 'Lié à : DEV-2026-11-0042' })).toHaveAttribute('href', '/ventes/devis?devis=512')
       expect(screen.getByText('Relire les quantités')).toBeInTheDocument()
     }
     verifier()
@@ -262,7 +302,47 @@ describe('TCH85 — fiche → Plus', () => {
     await ouvrirPlus(user)
     await user.type(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' }), 'Lydec')
     await user.tab()
-    await waitFor(() => expect(api.attendreTache).toHaveBeenCalledWith(20, { en_attente_de: 'Lydec' }))
+    // TT-78 — la relance part avec elle : dans 3 jours (mardi 17 → vendredi 20), puis la date tapée
+    await waitFor(() => expect(api.attendreTache).toHaveBeenCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-20', lock_version: 4 }))
+    const quand = screen.getByLabelText('Quand relancer ?')
+    expect(screen.getByRole('button', { name: 'Dans 3 jours' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(quand, { target: { value: '2026-11-25' } })
+    fireEvent.blur(quand)
+    await waitFor(() => expect(api.attendreTache).toHaveBeenLastCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-25', lock_version: 4 }))
+  })
+
+  it('« Reçu » avant la relance : le nom quitte le champ, le message dit le jour et propose d\'annuler', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'en_attente', en_attente_de: 'Lydec', jour_prevu: '2026-11-20' } })
+    api.recevoirTache.mockResolvedValue({ data: { tache: { ...tache, statut: 'a_faire', en_attente_de: '' }, geste_id: 9 } })
+    monter()
+    expect(await screen.findByText('En attente de : Lydec')).toBeInTheDocument() // dit en haut, sans ouvrir « Plus »
+    await ouvrirPlus(user)
+    expect(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' })).toHaveValue('Lydec')
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'a_faire', en_attente_de: '', jour_prevu: '2026-11-17' } })
+    await user.click(screen.getByRole('button', { name: 'Reçu' }))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' })).toHaveValue(''))
+    const message = await screen.findByRole('group', { name: 'Geste effectué' })
+    expect(message).toHaveTextContent("Reçue · à faire aujourd'hui")
+    expect(within(message).getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Quand relancer ?')).not.toBeInTheDocument()
+  })
+
+  it('recherche en échec : dite une fois, sous le champ, sans le toast commun', async () => {
+    const user = userEvent.setup()
+    api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
+    monter()
+    await ouvrirPlus(user)
+    await user.click(screen.getByRole('radio', { name: 'Une autre tâche' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher une tâche' }), 'p')
+    const alerte = await screen.findByText('Erreur du serveur.')
+    expect(alerte).toHaveClass('erreur-champ')
+    expect(screen.getAllByText('Erreur du serveur.')).toHaveLength(1)
+    expect(api.rechercher).toHaveBeenCalledWith({ q: 'p', limite: 8 }, { suppressErrorToast: true })
+    // la recherche suivante réussit : l'erreur d'avant s'en va
+    api.rechercher.mockResolvedValue({ data: { taches: [] } })
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher une tâche' }), 'o')
+    await waitFor(() => expect(screen.queryByText('Erreur du serveur.')).toBeNull())
   })
 
   it('en attente d\'une autre tâche : cherche, choisit, écrit bloquee_par_id', async () => {
@@ -324,7 +404,7 @@ describe('TCH85 — fiche → Plus', () => {
     const { onFermer } = monter()
     await ouvrirPlus(user)
     await user.click(screen.getByRole('button', { name: 'Abandonner' }))
-    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner' }))
+    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner', lock_version: 4 }))
     expect(onFermer).toHaveBeenCalled()
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Abandonnée')
   })
@@ -372,5 +452,37 @@ describe('TCH85 — fiche → Plus', () => {
     await user.click(within(toast).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(77))
     expect(api.restaurerTache).not.toHaveBeenCalled()
+  })
+})
+
+describe('TT-71 — « Insister » sur un rappel posé', () => {
+  const r = (id, h, jour = '2026-11-19') => ({ id, jour, heure: h, ancre: '', decalage_jours: 0, statut: 'en_attente' })
+  const ouvrir = async (rappels) => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels } })
+    api.repeterRappel.mockResolvedValue({ data: { rappel: rappels[0], geste_id: 7 } })
+    monter()
+    await ouvrirPlus(user)
+    return user
+  }
+
+  it('cocher la case demande au serveur de faire insister le rappel', async () => {
+    const user = await ouvrir([r(1, '16:30')])
+    expect(screen.getByText('toutes les 10 min, 3 fois au plus')).toBeInTheDocument()
+    const boite = screen.getByRole('checkbox', { name: /Insister/ })
+    expect(boite).not.toBeChecked()
+    await user.click(boite)
+    await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(1, { insister: true }, { erreurSousLeChamp: true }))
+  })
+
+  it('trois rappels à dix minutes font UNE ligne ; décocher arrête d\'insister', async () => {
+    const user = await ouvrir([r(1, '16:30'), r(2, '16:40'), r(3, '16:50')])
+    const lignes = [...document.querySelectorAll('.fiche-rappel-ligne')].map((p) => p.firstChild.textContent)
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0]).toMatch(/16:30, insiste jusqu'à 16:50$/)
+    const boite = screen.getByRole('checkbox', { name: /Insister/ })
+    expect(boite).toBeChecked()
+    await user.click(boite)
+    await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(1, { insister: false }, { erreurSousLeChamp: true }))
   })
 })

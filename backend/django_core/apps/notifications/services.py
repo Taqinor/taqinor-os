@@ -15,7 +15,7 @@ NO-OP silencieux (comportement actuel préservé).
 import logging
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from .models import (
@@ -27,8 +27,9 @@ from .models import (
 from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
-from .gabarit import champs_de_ligne, cle_d_approbation, push_discret
-from .types_evenements import EventType
+from .gabarit import (
+    au_format, champs_de_ligne, cle_d_approbation, push_discret)
+from .types_evenements import POUR_LE_PORTAIL, EventType
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,9 @@ EVENT_DEFAULT_OVERRIDES = {
 # limite de colonne) l'était pas — un appelant pouvait écrire une notification
 # arbitrairement grosse. On borne le corps de façon cohérente.
 MAX_BODY_LEN = 2000
+#: Un service d'envoi muet ne retient pas le geste de la personne au-delà de
+#: ces secondes : l'envoi compte comme échoué et sera retenté (``envois.py``).
+ATTENTE_RESEAU = 10
 
 
 def default_prefs_for(event_type):
@@ -95,9 +99,9 @@ def default_prefs_for(event_type):
     return prefs
 
 
-def resolve_prefs(user, event_type, choix=None):
+def resolve_prefs(user, event_type, choix=None, poses=None):
     """Préférences effectives (ligne stockée sinon défauts). Best-effort.
-    ``choix`` : les lignes déjà lues, par type."""
+    ``choix``, ``poses`` : lignes et réglages du rôle déjà lus, par type."""
     try:
         pref = choix.get(event_type) if choix is not None else (
             NotificationPreference.objects.filter(
@@ -106,7 +110,8 @@ def resolve_prefs(user, event_type, choix=None):
         logger.warning("resolve prefs : échec ignoré, comportement dégradé", exc_info=True)
         pref = None
     if pref is None:
-        return default_prefs_for(event_type)
+        from .defauts_role import defauts_de  # NT-45
+        return defauts_de(user, event_type, poses)
     from .reglages import OBLIGATOIRES
     toujours = event_type in OBLIGATOIRES  # NT-30
     return {
@@ -127,7 +132,7 @@ def _is_email_configured():
         return False
 
 
-def _branded_html(company, sujet, corps):
+def _branded_html(company, sujet, corps, **pied):
     """VX76 — wrapper HTML de marque (logo + en-tête navy + pied) autour du
     corps texte existant. Best-effort : jamais d'exception, jamais de
     changement du corps texte brut conservé en repli MIME."""
@@ -142,13 +147,50 @@ def _branded_html(company, sujet, corps):
             company_telephone=identite.get('telephone', ''),
             company_email=identite.get('email', ''),
             couleur_principale=identite.get('couleur_principale', ''),
+            **pied,
         )
     except Exception:  # noqa: BLE001 — un email ne casse jamais sur ce point (D-ENF22-BLE001)
         logger.warning("branded html : échec ignoré, comportement dégradé", exc_info=True)
         return ''
 
 
-def _dispatch_email(user, title, body):
+MOTIF_PORTAIL = 'Vous recevez cet e-mail parce que vous avez un espace client chez nous.'
+
+
+def pied_de_l_email(event_type, link, instance=None):
+    """NT-48 — le bouton, le motif et le réglage d'un e-mail. Sans adresse
+    publique de l'ERP (``PUBLIC_BASE_URL``) ni bouton ni lien : un lien
+    relatif ne s'ouvre pas dans une messagerie."""
+    from django.conf import settings
+    base = (getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
+    if event_type in POUR_LE_PORTAIL:
+        # TXT-1 — lu par un client : les réglages de l'ERP lui sont fermés.
+        return {'motif': MOTIF_PORTAIL, **(
+            {'bouton': ('Ouvrir votre espace client', f'{base}{link}')}
+            if base and link and str(link).startswith('/') else {})}
+    type_ = dict(EventType.choices).get(event_type, event_type)
+    motif = instance.get_reason_display() if (
+        instance is not None and instance.reason) else ''
+    pied = {'motif': f'Vous recevez « {type_} »'
+                     + (f' : {motif}.' if motif else '.')}
+    if base:
+        pied['reglage'] = f'{base}/parametres/notifications#{event_type}'
+        if link and str(link).startswith('/'):
+            pied['bouton'] = (
+                'Ouvrir ma liste' if event_type == EventType.DIGEST
+                else 'Ouvrir le dossier', f'{base}{link}')
+    return pied
+
+
+def _pied_en_texte(bouton=None, motif='', reglage=''):
+    lignes = [f'{bouton[0]} : {bouton[1]}'] if bouton else []
+    lignes += [' '.join(filter(None, (
+        motif, reglage and f'Régler ou arrêter cet envoi : {reglage}')))] \
+        if motif else []
+    return ''.join(f'\n\n{ligne}' for ligne in lignes)
+
+
+def _dispatch_email(user, title, body, **pied):
     """Diffuse une notification par email via le backend Django configuré.
 
     NO-OP silencieux si l'email n'est pas configuré ou si l'utilisateur n'a pas
@@ -164,13 +206,15 @@ def _dispatch_email(user, title, body):
         from django.conf import settings
         from django.core.mail import EmailMultiAlternatives, get_connection
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'noreply@erp.local'
-        connection = get_connection(fail_silently=True)
+        connection = get_connection(
+            fail_silently=True, timeout=ATTENTE_RESEAU)
         corps = body or title
         msg = EmailMultiAlternatives(
-            subject=title[:300], body=corps,
+            subject=title[:300], body=corps + _pied_en_texte(**pied),
             from_email=from_email, to=[dest], connection=connection,
         )
-        html = _branded_html(getattr(user, 'company', None), title, corps)
+        html = _branded_html(
+            getattr(user, 'company', None), title, corps, **pied)
         if html:
             msg.attach_alternative(html, 'text/html')
         # APAR19 — le VRAI résultat du backend (nombre de messages remis ;
@@ -369,7 +413,7 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
                 subscription_info=sub.as_subscription_info(),
                 data=payload,
                 vapid_private_key=vapid_private,
-                vapid_claims=dict(claims),
+                vapid_claims=dict(claims), timeout=ATTENTE_RESEAU,
             )
             sent += 1
         except WebPushException as exc:  # pragma: no cover - dépend du réseau
@@ -588,6 +632,9 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
     from . import envois
     from .liens import lien_a_ouvrir
+    if not envois.reserver(instance, [
+            c for c in ('push', 'email') if prefs.get(c)]):
+        return {}
     link = lien_a_ouvrir(user, event_type, link) or None
     resultats = {}
     for canal in ('email', 'whatsapp', 'push'):
@@ -606,6 +653,28 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
             ok=resultat[0] == envois.PARTI, instance=instance,
             statut=envois.statut_du_journal(*resultat))
     envois.noter(instance, **resultats)
+    return resultats
+
+
+def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
+    """La personne a coupé la cloche pour ce type : rien ne s'affiche, et un
+    envoi raté est repris plus tard depuis une ligne masquée."""
+    from . import envois
+    resultats = _diffuser_hors_app(
+        user, ligne['company'], ligne['event_type'], ligne['title'],
+        ligne['body'], ligne['link'] or None, prefs,
+        skip_email=ligne['sans_email'])
+    reprise = envois.reprise_masquee(resultats, essais)
+    if reprise:
+        Notification.objects.create(recipient=user, **ligne, **reprise)
+
+
+def canaux_de(user, event_type):
+    """Les canaux d'un envoi. Un changement de sécurité part partout, quels
+    que soient les réglages (NTSEC30)."""
+    if event_type == EventType.SECURITY_CHANGE:
+        return {'in_app': True, 'email': True, 'push': True}
+    return resolve_prefs(user, event_type)
 
 
 def envoyer_par(canal, user, event_type, title, body, link, instance=None,
@@ -616,7 +685,9 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
     ne part. Son texte ne montre ni nom de client ni montant (NT-15)."""
     try:
         if canal == 'email':
-            return _dispatch_email(user, str(title), str(body or ''))
+            return _dispatch_email(
+                user, str(title), str(body or ''),
+                **pied_de_l_email(event_type, link, instance))
         if canal == 'whatsapp':
             return _dispatch_whatsapp(user, str(title), str(body or ''))
         return bool(_dispatch_webpush(
@@ -690,7 +761,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
         return None
     if est_son_propre_geste(user, event_type, auteur):
         return None
-
+    title, body, phrase = au_format(event_type, title, body, phrase)
     company = company if company is not None else getattr(user, 'company', None)
 
     # ODX23 — un événement d'un module ModuleToggle-OFF pour la société ne
@@ -700,8 +771,9 @@ def notify(user, event_type, title, body='', link=None, company=None,
     from .module_gating import event_module_disabled
     if event_module_disabled(event_type, company):
         return None
-    from .droits import peut_voir
-    if not peut_voir(user, event_type):  # NT-07
+    from .droits import compte_dans, peut_voir
+    user = compte_dans(user, company)
+    if not peut_voir(user, event_type, link or ''):  # NT-07
         return None
 
     prefs = resolve_prefs(user, event_type)
@@ -723,7 +795,11 @@ def notify(user, event_type, title, body='', link=None, company=None,
             objet, phrase, auteur_a_ecrire(auteur),
             dossier or cle_d_approbation(approval_action), link))
 
-    from .regroupement import attendre, regrouper
+    from .regroupement import attendre, emise, en_masse, regrouper
+    if prefs.get('in_app'):
+        lot = en_masse(ligne_cloche)
+        if lot is not None:  # NT-49 — son envoi est déjà prévu
+            return lot
     repetee = regrouper(ligne_cloche) if prefs.get('in_app') else None
     if repetee is not None:  # NT-24 — ni nouvelle ligne, ni second push
         attendre(repetee)
@@ -756,7 +832,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
         try:
             # APAR48 — création in-app sous point de sauvegarde (cf. plus haut).
             with transaction.atomic():
-                created = Notification.objects.create(**ligne_cloche)
+                created = Notification.objects.create(
+                    **ligne_cloche, sans_email=bool(skip_email), envois={})
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification in-app échouée : %s', exc)
             created = None
@@ -765,6 +842,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
                 user, company, event_type, channel='in_app', ok=True,
                 instance=created)
 
+    emise(created, ligne_cloche)
     if attendre(created):  # NT-28
         return created
     # Diffusions hors-app : best-effort, chacune isolée. APAR18 — DIFFÉRÉES
@@ -775,10 +853,17 @@ def notify(user, event_type, title, body='', link=None, company=None,
     # in-app, elle, reste transactionnelle (créée/annulée avec l'émetteur).
     # Hors transaction (autocommit), ``on_commit`` exécute immédiatement :
     # comportement inchangé.
-    transaction.on_commit(lambda: _diffuser_hors_app(
-        user, company, event_type, title, body, link, prefs,
-        instance=created, skip_email=skip_email,
-        approval_action=approval_action, badge=badge))
+    if not prefs.get('in_app') and not approval_action:
+        transaction.on_commit(lambda: _diffuser_sans_cloche(
+            user, prefs, company=company, event_type=event_type,
+            title=ligne_cloche['title'], body=ligne_cloche['body'],
+            link=ligne_cloche['link'], sans_email=bool(skip_email)))
+        return None
+    transaction.on_commit(
+        lambda: getattr(created, 'absorbee', False) or _diffuser_hors_app(
+            user, company, event_type, title, body, link, prefs,
+            instance=created, skip_email=skip_email,
+            approval_action=approval_action, badge=badge))
     return created
 
 
@@ -819,16 +904,13 @@ def _livrer_differee(pk, maintenant):
     Limite assumée : les jetons d'approbation push (NTMOB7) ne survivent pas
     au report — le push du réveil ouvre l'application au lieu d'offrir les
     boutons natifs « Approuver/Refuser »."""
-    reclamee = Notification.objects.filter(
-        pk=pk, programmee_pour__isnull=False,
-    ).update(programmee_pour=None, created_at=maintenant)
-    if not reclamee:
-        return False
     ligne = (Notification.objects.select_related('recipient', 'company')
-             .filter(pk=pk).first())
-    if ligne is None:  # pragma: no cover - supprimée entre-temps
+             .filter(pk=pk, programmee_pour__isnull=False).first())
+    if ligne is None:
         return False
-    user, company, event_type = ligne.recipient, ligne.company, ligne.event_type
+    from .droits import compte_dans
+    company, event_type = ligne.company, ligne.event_type
+    user = compte_dans(ligne.recipient, company)
     from .module_gating import event_module_disabled
     if event_module_disabled(event_type, company):
         ligne.delete()
@@ -837,16 +919,28 @@ def _livrer_differee(pk, maintenant):
     if not getattr(user, 'is_active', True):
         # Compte désactivé pendant la nuit : rien ne part hors de l'app.
         prefs = {'in_app': prefs.get('in_app')}
-    if prefs.get('in_app'):
-        _audit_notify(user, company, event_type, channel='in_app', ok=True,
-                      instance=ligne)
+    en_attente = Notification.objects.filter(
+        pk=pk, programmee_pour__isnull=False)
+    if not prefs.get('in_app'):
+        # Le support disparaît avant l'envoi : il ne s'affiche jamais, et un
+        # second passage ne trouve plus rien à envoyer.
+        if not en_attente.delete()[0]:
+            return False
+        _diffuser_sans_cloche(
+            user, prefs,
+            essais=(ligne.envois or {}).get('relais', {}).get('essais', 0),
+            company=company, event_type=event_type, title=ligne.title,
+            body=ligne.body, link=ligne.link, sans_email=ligne.sans_email)
+        return True
+    if not en_attente.update(
+            programmee_pour=None, created_at=maintenant, envois={}):
+        return False
+    _audit_notify(user, company, event_type, channel='in_app', ok=True,
+                  instance=ligne)
     _diffuser_hors_app(
         user, company, event_type, ligne.title, ligne.body,
-        ligne.link or None, prefs,
-        instance=ligne if prefs.get('in_app') else None,
+        ligne.link or None, prefs, instance=ligne,
         skip_email=ligne.sans_email)
-    if not prefs.get('in_app'):
-        ligne.delete()
     return True
 
 
@@ -918,7 +1012,7 @@ def _audit_notify(user, company, event_type, *, channel, ok, instance=None,
         logger.debug('audit_notify (canal %s) échoué : %s', channel, exc)
 
 
-def merged_preferences(user):
+def merged_preferences(user, choix=None):
     """Liste des préférences effectives pour TOUS les événements (UI).
 
     Combine les défauts avec les lignes stockées de l'utilisateur. Ne crée
@@ -931,9 +1025,10 @@ def merged_preferences(user):
     enregistrées restent en base intactes : réactiver le module rend le
     réglage tel quel. Un événement dont le module est incertain n'est jamais
     masqué (cf. `module_map`)."""
-    stored = {}
+    stored = {} if choix is None else choix
     try:
-        for p in NotificationPreference.objects.filter(user=user):
+        for p in (NotificationPreference.objects.filter(user=user)
+                  if choix is None else ()):
             stored[p.event_type] = p
     except Exception:  # pragma: no cover - défensif
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
@@ -944,13 +1039,18 @@ def merged_preferences(user):
     except Exception:  # pragma: no cover - jamais priver d'un réglage
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
         masques = frozenset()
+    from .chiffres import jamais_ouvertes, recues_par_type
+    from .defauts_role import du_role
     from .reglages import FAMILLE_DE, OBLIGATOIRES, types_reglables
     out = []
+    poses = du_role(getattr(user, 'role_id', None))
+    recues = recues_par_type(user) if user.pk else {}
+    ignores = jamais_ouvertes(user) if user.pk else ()
     for type_ in types_reglables(user):
         value = type_.value
         if value in masques:
             continue
-        canaux = resolve_prefs(user, value, stored)
+        canaux = resolve_prefs(user, value, stored, poses)
         conseil = default_prefs_for(value)
         out.append({
             'event_type': value, 'event_label': type_.label, **canaux,
@@ -962,6 +1062,15 @@ def merged_preferences(user):
             'email_conseille': conseil['email'],
             'obligatoire': value in OBLIGATOIRES,
             'personnel': value in stored,
+            # NT-45 — posé par l'administrateur pour ce rôle, suivi ici.
+            'du_role': value in poses and value not in stored,
+            # NT-47
+            'recues_7_jours': recues.get(value, 0),
+            # NT-55 — proposé une fois : garder est aussi un choix personnel.
+            'jamais_ouverte': (
+                value in ignores and value not in stored
+                and value not in OBLIGATOIRES
+                and (canaux['push'] or canaux['email'])),
         })
     return out
 
@@ -1158,7 +1267,9 @@ def annonce_recipients(annonce):
     """Résout les destinataires d'une annonce selon son ciblage (XKB5).
 
     - TOUS : tous les utilisateurs actifs de la société.
-    - ROLE : utilisateurs actifs avec ce `role_legacy`.
+    - ROLE : utilisateurs actifs portant un des `cible_roles` ; sans eux,
+      ceux du `role_legacy` (anciennes annonces).
+    - PERSONNES : les utilisateurs actifs nommés.
     - DEPARTEMENT : SOLMVP19 — l'app rh (source des départements) est sortie
       du produit ; ce ciblage ne résout plus personne (aucune donnée de
       département n'existe encore ailleurs). Le choix reste au schéma
@@ -1172,7 +1283,11 @@ def annonce_recipients(annonce):
         # compte portail ne lit jamais une annonce interne (sinon le rapport
         # de conformité ne peut jamais atteindre 100 %).
         base = utilisateurs_internes_actifs(annonce.company)
+        if annonce.cible_type == Annonce.Cible.PERSONNES:
+            return base.filter(pk__in=annonce.cible_personnes.values('pk'))
         if annonce.cible_type == Annonce.Cible.ROLE:
+            if annonce.cible_roles.exists():
+                return base.filter(role__in=annonce.cible_roles.values('pk'))
             if not annonce.cible_role:
                 return base.none()
             return base.filter(role_legacy=annonce.cible_role)
@@ -1184,6 +1299,51 @@ def annonce_recipients(annonce):
                        getattr(annonce, 'pk', None), exc)
         from django.contrib.auth import get_user_model
         return get_user_model().objects.none()
+
+
+def annonces_adressees(annonces, user):
+    """NT-52 — parmi ``annonces``, celles publiées que ``user`` reçoit : la
+    même règle que ``annonce_recipients``, lue dans l'autre sens."""
+    from .models import Annonce
+    cible = Annonce.Cible
+    if user.portee != user.PORTEE_INTERNE:
+        return annonces.none()
+    return annonces.filter(publiee=True).filter(
+        Q(cible_type=cible.TOUS)
+        | Q(cible_type=cible.PERSONNES,
+            pk__in=Annonce.objects.filter(cible_personnes=user).values('pk'))
+        | Q(cible_type=cible.ROLE, pk__in=Annonce.objects.filter(
+            cible_roles=user.role_id or 0).values('pk'))
+        | Q(cible_type=cible.ROLE, cible_roles__isnull=True,
+            cible_role=user.role_legacy or '-'))
+
+
+def cibles_d_annonce(company):
+    """NT-53 — ce que l'administrateur peut viser : les rôles et les personnes
+    qui recevraient vraiment l'annonce, avec leur nombre."""
+    from .selectors import utilisateurs_internes_actifs
+    comptes = utilisateurs_internes_actifs(company).select_related('role')
+    roles, personnes = {}, []
+    for compte in comptes.order_by('first_name', 'username'):
+        personnes.append({
+            'id': compte.pk,
+            'nom': compte.get_full_name() or compte.username})
+        if compte.role is not None:
+            ligne = roles.setdefault(compte.role_id, {
+                'id': compte.role_id, 'nom': compte.role.nom, 'nombre': 0})
+            ligne['nombre'] += 1
+    return {'roles': sorted(roles.values(), key=lambda r: r['nom'].lower()),
+            'personnes': personnes}
+
+
+def lien_annonce(annonce):
+    """L'annonce dépliée sur l'écran de ses lecteurs."""
+    return f'/annonces?annonce={annonce.pk}'
+
+
+def lecteurs_attendus(annonce):
+    """Ceux dont on attend la lecture : les destinataires, sans l'auteur."""
+    return [u for u in annonce_recipients(annonce) if u.pk != annonce.auteur_id]
 
 
 def publish_annonce(annonce, *, now=None):
@@ -1199,7 +1359,7 @@ def publish_annonce(annonce, *, now=None):
     # WIR177 — route REELLE de l'ecran destinataire : `/annonces` avec le
     # motif `?annonce=<pk>` que la page lit pour deplier l'annonce visee.
     # `/annonces/<pk>` n'a JAMAIS existe cote routeur (404 garanti).
-    link = '/annonces?annonce=' + str(annonce.pk)
+    link = lien_annonce(annonce)
     for user in recipients:
         try:
             notify(
@@ -1228,6 +1388,9 @@ def acknowledge_annonce(annonce, user):
     lecture, _created = AnnonceLecture.objects.get_or_create(
         annonce=annonce, utilisateur=user,
         defaults={'company': annonce.company})
+    from .traitees import classer_lien
+    classer_lien(user, {EventType.ANNONCE_PUBLISHED,
+                        EventType.ANNONCE_READ_REMINDER}, lien_annonce(annonce))
     return lecture
 
 
@@ -1242,7 +1405,7 @@ def annonce_compliance_report(annonce):
     if not annonce.lecture_obligatoire or not annonce.publiee:
         return {'lus': [], 'manquants': [], 'total_cibles': 0}
 
-    destinataires = list(annonce_recipients(annonce))
+    destinataires = lecteurs_attendus(annonce)
     lectures = {
         lc.utilisateur_id: lc
         for lc in AnnonceLecture.objects.filter(
@@ -1305,11 +1468,11 @@ def sweep_annonce_reminders(company, *, delay_days=None, today=None):
                 annonce.date_publication_effective.date(), delay, company)
             if due_date > today:
                 continue
-            destinataires = list(annonce_recipients(annonce))
+            destinataires = lecteurs_attendus(annonce)
             lu_ids = set(AnnonceLecture.objects.filter(
                 annonce=annonce).values_list('utilisateur_id', flat=True))
             # WIR177 — meme route reelle que la publication ci-dessus.
-            link = '/annonces?annonce=' + str(annonce.pk)
+            link = lien_annonce(annonce)
             for user in destinataires:
                 if user.pk in lu_ids:
                     continue  # déjà lu → aucune relance.
@@ -1396,10 +1559,12 @@ def _sweep_one_pending_approval(company, instance, *, approver, requester,
     state = _approval_reminder_state(company, instance)
 
     if state.palier < 2 and today >= escalade_due:
-        from .sweeps import _managers
-        title = "Approbation escaladée"
-        body = f'{description} reste en attente depuis {escalade_days}+ jours ouvrés.'
-        for admin in _managers(company, EventType.APPROVAL_ESCALATED):
+        from .droits import a_prevenir
+        title = 'Approbation sans réponse'
+        body = (f'{description} attend une décision depuis au moins '
+                f'{escalade_days} jours ouvrés.')
+        for admin in a_prevenir('automation', instance, company,
+                                EventType.APPROVAL_ESCALATED):
             notify(admin, EventType.APPROVAL_ESCALATED, title, body=body,
                    link=link, company=company, approval_action=approval_action)
         state.palier = 2
@@ -1437,8 +1602,9 @@ def sweep_approval_reminders(company, *, today=None):
         ).select_related('rule', 'requested_by')
         for approval in pending:
             try:
-                from .sweeps import _managers
-                approvers = _managers(company, EventType.APPROVAL_REMINDER)
+                from .droits import a_prevenir
+                approvers = a_prevenir('automation', approval, company,
+                                       EventType.APPROVAL_REMINDER)
                 approver = approvers[0] if approvers else None
                 count += _sweep_one_pending_approval(
                     company, approval, approver=approver,
@@ -1482,14 +1648,15 @@ def sweep_workflow_step_reminders(company, *, now=None):
 
     for step in etapes:
         try:
-            from .sweeps import _managers
+            from .droits import a_prevenir
             title = "Relance d'approbation"
             body = (f'L\'étape « {step.step_def.nom} » attend toujours une '
-                    'décision (plus de la moitié du délai SLA écoulé).')
+                    'décision : plus de la moitié du délai est passée.')
             # NT-08 — la boîte filtrée sur la source : l'écran « une
             # approbation » (/approbations/:source/:id) n'existe pas.
             link = '/approbations?source=workflow'
-            for approver in _managers(company, EventType.APPROVAL_REMINDER):
+            for approver in a_prevenir('workflow', step, company,
+                                       EventType.APPROVAL_REMINDER):
                 notify(
                     approver, EventType.APPROVAL_REMINDER, title, body=body,
                     link=link, company=company,
@@ -1549,20 +1716,18 @@ def notify_security_change(user, title, body='', *, link=None, company=None):
             created = Notification.objects.create(
                 company=company, recipient=user, event_type=event_type,
                 title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
-                link=str(link or '')[:512])
+                link=str(link or '')[:512], envois={})
         _audit_notify(user, company, event_type, channel='in_app', ok=True,
                       instance=created)
     except Exception as exc:  # pragma: no cover - défensif
         logger.warning('Notification sécurité in-app échouée : %s', exc)
 
-    # Email TOUJOURS tenté (best-effort), indépendamment des préférences —
-    # ASOC31 : au COMMIT seulement (un changement annulé n'envoie rien).
-    def _envoyer_email():
-        try:
-            _dispatch_email(user, str(title), str(body or ''))
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('Email notification sécurité échoué : %s', exc)
-    transaction.on_commit(_envoyer_email)
+    # Toujours tenté, indépendamment des préférences — ASOC31 : au COMMIT
+    # seulement (un changement annulé n'envoie rien). Le chemin commun : état
+    # sur la ligne, journal, et reprise si l'envoi échoue.
+    transaction.on_commit(lambda: _diffuser_hors_app(
+        user, company, event_type, title, body, link,
+        canaux_de(user, event_type), instance=created))
     return created
 
 

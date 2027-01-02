@@ -6,8 +6,8 @@ import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import installationsReducer from '../installations/store/installationsSlice'
 import ticketsReducer from '../sav/store/ticketsSlice'
-import { applyStatutConfig } from '../installations/statuses'
-import { applyTicketStatutConfig } from '../sav/ticketStatuses'
+import { applyStatutConfig, sortInstallations } from '../installations/statuses'
+import { applyTicketStatutConfig, sortTickets } from '../sav/ticketStatuses'
 
 /* APAR54 — les libellés réglés dans Paramètres › Statuts doivent apparaître sur
    les écrans chantier et SAV. Les pages sont rendues pour de vrai ; seule la
@@ -192,5 +192,20 @@ describe('useStatutConfig (APAR54)', () => {
     renderInstallationDetail({ id: 9, reference: 'CH-APAR54-9', client_nom: 'Client C', statut: 'cloture' })
     await waitFor(() => expect(screen.getAllByText('Livré').length).toBeGreaterThan(0))
     expect(mocks.getStatutsEffective).toHaveBeenCalledWith('chantier')
+  })
+})
+
+describe('ordre réglé dans Paramètres › Statuts', () => {
+  const lignes = [{ id: 1, statut: 'nouveau' }, { id: 2, statut: 'resolu' }]
+  const chantiers = [{ id: 1, statut: 'signe' }, { id: 2, statut: 'cloture' }]
+  const ids = (l) => l.map((x) => x.id)
+
+  it('ordre : le tri par statut suit l\'ordre réglé (chantier et SAV)', () => {
+    expect(ids(sortInstallations(chantiers, 'statut', 'asc'))).toEqual([1, 2])
+    expect(ids(sortTickets(lignes, 'statut', 'asc'))).toEqual([1, 2])
+    applyStatutConfig([{ cle: 'signe', ordre: 9 }, { cle: 'cloture', ordre: 0 }])
+    applyTicketStatutConfig([{ cle: 'nouveau', ordre: 9 }, { cle: 'resolu', ordre: 0 }])
+    expect(ids(sortInstallations(chantiers, 'statut', 'asc'))).toEqual([2, 1])
+    expect(ids(sortTickets(lignes, 'statut', 'asc'))).toEqual([2, 1])
   })
 })

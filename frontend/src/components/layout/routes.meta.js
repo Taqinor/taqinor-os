@@ -54,6 +54,7 @@ const BASE_PAGE_TITLES = [
   ['/activites', 'Mes activités'],
   ['/calendrier', 'Calendrier'],
   ['/mes-appareils', 'Mes appareils'],
+  ['/mes-droits', 'Mes droits'],
 
   // Ventes
   ['/ventes/devis/nouveau', 'Nouveau devis solaire'],
@@ -118,6 +119,7 @@ const BASE_PAGE_TITLES = [
   ['/parametres', 'Paramètres'],
   ['/mon-compte', 'Mon compte'],
   ['/notifications', 'Toutes les notifications'],
+  ['/annonces', 'Annonces'],
 ]
 
 // Les titres des modules (préfixes distincts, ex. `/comptabilite`) sont ajoutés

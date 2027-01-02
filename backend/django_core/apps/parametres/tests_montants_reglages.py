@@ -71,7 +71,7 @@ NON_ARGENT = {
         'vendredi_pause_fin ramadan_debut ramadan_fin ramadan_appel_debut '
         'ramadan_appel_fin premier_contact_objectif_min '
         'premier_contact_alerte_min premier_contact_escalade_min '
-        'rappel_pre_echeance_jours credit_hold_retard_jours '
+        'rappel_pre_echeance_jours envois_client_coupes credit_hold_retard_jours '
         'jours_alerte_peremption rto_annonce_heures audit_retention_days '
         'dormant_days round_robin_plafond_leads_ouverts seuil_mql '
         'pression_marketing_max_par_contact pression_marketing_periode_jours '

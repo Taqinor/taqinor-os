@@ -6,6 +6,7 @@ const recordsApi = {
   // ALEA20 — `extra` (page, page_size…) : lecture COMPLÈTE par `fetchAllPages`.
   getActivities: (model, id, extra) =>
     api.get('/records/activities/', { params: { model, id, ...extra } }),
+  getActivity: (id) => api.get(`/records/activities/${id}/`),
   getMyActivities: () => api.get('/records/activities/mine/'),
   // VX83 — « Ma file » : file de travail unifiée cross-module.
   getMaFile: () => api.get('/records/activities/ma-file/'),
@@ -15,6 +16,9 @@ const recordsApi = {
   deleteActivity: (id) => api.delete(`/records/activities/${id}/`),
   markActivityDone: (id, next) =>
     api.post(`/records/activities/${id}/done/`, next ? { next } : {}),
+  // TT-50 — annuler un « Fait », et revoir ce qui a été fait cette semaine.
+  reopenActivity: (id) => api.post(`/records/activities/${id}/rouvrir/`),
+  getDoneActivities: () => api.get('/records/activities/faites/'),
   // VX210 — « ⏰ Plus tard » actif : `snoozed_until` (null pour annuler) +
   // `snooze_trigger_event` optionnel (ex. 'client_reply:42') qui réveille
   // l'item dès que l'événement survient, même avant l'échéance.
@@ -68,10 +72,13 @@ const recordsApi = {
     fd.append('id', id)
     fd.append('file', file)
     if (phase) fd.append('phase', phase)
-    return api.post('/records/attachments/', fd, options)
+    // Un fichier lourd sur un réseau de chantier dépasse le délai ordinaire.
+    return api.post('/records/attachments/', fd, { timeout: 120000, ...options })
   },
   deleteAttachment: (id) => api.delete(`/records/attachments/${id}/`),
   // DT-08 — remet sur sa fiche une pièce retirée d'un lead ou d'un client.
+  // DT-56 — change le nom lu ; l'extension reste celle du fichier.
+  renommerAttachment: (id, nom) => api.post(`/records/attachments/${id}/renommer/`, { nom }),
   restaurerAttachment: (id) => api.post(`/records/attachments/${id}/restaurer/`),
   // N5/L5 — re-tague la phase (avant/pendant/après) sans ré-uploader.
   setAttachmentPhase: (id, phase) =>

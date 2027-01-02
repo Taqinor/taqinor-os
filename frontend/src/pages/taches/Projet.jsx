@@ -23,13 +23,15 @@ import Tableau from '../../features/taches/ui/Tableau'
 import { CODES_VUES, compteursApresDeplacement, compteursApresStatut, nomsDesEtapes } from '../../features/taches/lib/projets'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
+import { choixDe, useLotDeListe } from '../../features/taches/lib/selectionLot'
+import ModeSelection from '../../features/taches/ui/ModeSelection'
 import { annoncer, annulerToast, proposerAnnuler } from '../../features/taches/lib/gestes'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { estEnLigne, useCompteTaches } from '../../features/taches/lib/enLigne'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../../features/taches/horsligne/cacheProjets'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
-import { accord, aujourdhuiIso, jourCourt, jourNomme } from '../../features/taches/lib/textes'
+import { accord, jourCourt, jourNomme, useJourCourant } from '../../features/taches/lib/textes'
 
 /* ============================================================================
    TCH89 — Écran « Un projet », vue Liste (`/taches/projets/:id`). Maquette : docs/taches/maquettes/projet-liste.html.
@@ -290,12 +292,31 @@ function Entete({ vue, aujourdhui, onPriorite, onObjectif, selecteur = null, ver
   )
 }
 
+/** Le menu ⋯ d'un projet. */
+function actionsDuProjet({ projet, vueCode, setDialogue, setParams, navigate, setReorganiser, choisir, mettreEnHaut, mettreEnPause }) {
+  return [
+    { libelle: 'Renommer', onSelect: () => setDialogue('renommer') },
+    { libelle: 'Couleur…', onSelect: () => setDialogue('couleur') },
+    { libelle: 'Échéance…', onSelect: () => setDialogue('echeance') },
+    { libelle: 'Planifier le projet', onSelect: () => setParams((p) => { const s = new URLSearchParams(p); s.set('planifier', '1'); return s }) },
+    { libelle: "Voir dans l'agenda", onSelect: () => navigate(`/taches/agenda?projet=${projet.id}`) },
+    { libelle: 'Avancement par semaine', onSelect: () => setDialogue('burnup') },
+    ...(vueCode === 'liste' ? [{ libelle: 'Réorganiser', onSelect: () => setReorganiser((v) => !v) }, { libelle: 'Sélectionner', onSelect: choisir }] : []),
+    { libelle: 'Décaler les dates…', onSelect: () => setDialogue('decaler') },
+    { libelle: 'Dupliquer', onSelect: () => setDialogue('dupliquer') },
+    { libelle: 'Modèle…', onSelect: () => setDialogue('modele') },
+    ...(projet.statut === 'actif' ? [{ libelle: 'Mettre en haut', onSelect: mettreEnHaut }, { libelle: 'Mettre en pause', onSelect: mettreEnPause }] : []),
+    { libelle: 'Terminer le projet…', onSelect: () => setDialogue('terminer') },
+    { libelle: 'Supprimer le projet…', onSelect: () => setDialogue('supprimer') },
+  ]
+}
+
 export default function Projet() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const planifier = params.get('planifier') === '1'
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const [vue, setVue] = useState(null)
   const [erreur, setErreur] = useState('')
   const [introuvable, setIntrouvable] = useState(false)
@@ -483,6 +504,8 @@ export default function Projet() {
     },
     sortApres: (code, item, valeurs) => code === 'deplacer' && valeurs.projet_id !== Number(id),
   })
+  // TT-103 — après un lot (et son « Annuler »), la vue se relit une fois
+  const lot = useLotDeListe({ aujourdhui, poser: () => { charger(); return charger } })
 
   // Tableau — la carte change d'étape : la colonne bouge à l'instant, le serveur confirme (verrou de la tâche),
   // « Annuler » la remet ; un échec la ramène d'où elle vient. La vue n'est jamais relue.
@@ -552,8 +575,9 @@ export default function Projet() {
     else if (action === 'essentiel') actions.essentiel(tache)
     else if (action === 'quand') actions.surAction('choisir_jour', tache)
     else if (action === 'deplacer') actions.surAction('deplacer', tache, { clavier: true })
+    else if (action === 'selectionner') lot.selectionner(tache)
     else if (['renommer', 'heure'].includes(action)) ouvrirFiche(tache.id, { focus: action === 'renommer' ? 'titre' : 'heure' })
-  }, { actif: Boolean(vue) && !planifier && !dialogue && !actions.feuille && !actions.selecteurProjet })
+  }, { actif: Boolean(vue) && !planifier && !dialogue && !actions.feuille && !actions.selecteurProjet && !lot.ouvert })
 
   const poserPriorite = async (projet, valeur) => {
     if (valeur === projet.priorite) return
@@ -688,21 +712,9 @@ export default function Projet() {
   // R2-071 — un projet sans aucune tâche (ni ouverte ni faite) : l'invite « Ajoute la première tâche » + « Planifier le projet »
   const projetVide = Boolean(vue) && !((vue.faites_nb ?? 0) > 0)
     && (vue.sans_section ?? []).length === 0 && (vue.sections ?? []).every((s) => (s.taches ?? []).length === 0)
-  const actionsEcran = projet ? [
-    { libelle: 'Renommer', onSelect: () => setDialogue('renommer') },
-    { libelle: 'Couleur…', onSelect: () => setDialogue('couleur') },
-    { libelle: 'Échéance…', onSelect: () => setDialogue('echeance') },
-    { libelle: 'Planifier le projet', onSelect: () => setParams((p) => { const s = new URLSearchParams(p); s.set('planifier', '1'); return s }) },
-    { libelle: "Voir dans l'agenda", onSelect: () => navigate(`/taches/agenda?projet=${projet.id}`) },
-    { libelle: 'Avancement par semaine', onSelect: () => setDialogue('burnup') },
-    ...(vueCode === 'liste' ? [{ libelle: 'Réorganiser', onSelect: () => setReorganiser((v) => !v) }] : []),
-    { libelle: 'Décaler les dates…', onSelect: () => setDialogue('decaler') },
-    { libelle: 'Dupliquer', onSelect: () => setDialogue('dupliquer') },
-    { libelle: 'Modèle…', onSelect: () => setDialogue('modele') },
-    ...(projet.statut === 'actif' ? [{ libelle: 'Mettre en haut', onSelect: mettreEnHaut }, { libelle: 'Mettre en pause', onSelect: mettreEnPause }] : []),
-    { libelle: 'Terminer le projet…', onSelect: () => setDialogue('terminer') },
-    { libelle: 'Supprimer le projet…', onSelect: () => setDialogue('supprimer') },
-  ] : []
+  const actionsEcran = projet ? actionsDuProjet({
+    projet, vueCode, setDialogue, setParams, navigate, setReorganiser, choisir: lot.basculer, mettreEnHaut, mettreEnPause,
+  }) : []
 
   // Passe visuelle n° 43 — le point de couleur du projet devant son nom (projet-liste.html, `.ep-projet-nom`)
   const titre = projet ? (
@@ -730,7 +742,8 @@ export default function Projet() {
     <CoquilleTaches ecran="projet" titre={titre} actionsEcran={actionsEcran}
       largeur={vueCode === 'tableau' || vueCode === 'chronologie' ? 'pleine' : null}
       retour={maitreDetail ? null : { libelle: 'Projets', vers: '/taches/projets' }}
-      feuille={actions.feuille} selecteurProjet={actions.selecteurProjet} conflit={actions.conflit} contexteSaisie={contexteSaisie}>
+      selection={vueCode === 'liste' ? lot.barre : null}
+      feuille={lot.feuille ?? actions.feuille} selecteurProjet={lot.selecteurProjet ?? actions.selecteurProjet} conflit={actions.conflit} contexteSaisie={contexteSaisie}>
       {maitreDetail ? <AsideProjets ouvertId={id} /> : null}
       {erreur ? <p className="ep-alerte-ligne" role="alert">{erreur}</p> : null}
       {introuvable ? <p className="ep-alerte-ligne" role="alert">Ce projet n'existe plus.</p> : null}
@@ -775,11 +788,13 @@ export default function Projet() {
               <button type="button" className="bouton lien" onClick={() => setReorganiser(false)}>OK</button>
             </div>
           ) : null}
+          {vueCode === 'liste' ? <ModeSelection lot={lot} items={[...(vue.sections ?? []).flatMap((s) => s.taches ?? []), ...(vue.sans_section ?? [])]} /> : null}
           {vueCode === 'liste' && !(projetVide && (vue.sections ?? []).length === 0) ? (
             <VueListe
               racine={racine}
               reorganiser={reorganiser}
               onReordonner={reordonner}
+              onEtape={deplacerVersEtape}
               vue={vue}
               aujourdhui={aujourdhui}
               onTerminer={terminer}
@@ -788,6 +803,8 @@ export default function Projet() {
               chargerFaites={chargerFaites}
               onAjouter={ajouter}
               onAnnonce={annoncer}
+              choix={(t) => choixDe(lot, t)}
+              onSelectionner={lot.selectionner}
             />
           ) : null}
         </>

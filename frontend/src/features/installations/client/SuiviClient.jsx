@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import { useSuivreFocus } from '../../lien/useSuivreFocus'
+import { useBrouillon } from '../../lien/useBrouillon'
+import { useT } from '../../lien/langueLien'
 import PhotoEnGrand from './PhotoEnGrand'
+import CoordonneesSociete from '../../lien/CoordonneesSociete'
 import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
@@ -153,18 +157,19 @@ function lignesEquipe(pose, equipe) {
 }
 
 function Puce({ etat }) {
+  const t = useT()
   if (etat === 'fait') {
     return (
-      <span className="ch-suivi__puce" data-etat="fait" role="img" aria-label="fait">
+      <span className="ch-suivi__puce" data-etat="fait" role="img" aria-label={t('fait')}>
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 6L9 17l-5-5" /></svg>
       </span>
     )
   }
   if (etat === 'en_cours') {
-    return <span className="ch-suivi__puce" data-etat="en_cours" role="img" aria-label="en cours"><span /></span>
+    return <span className="ch-suivi__puce" data-etat="en_cours" role="img" aria-label={t('en cours')}><span /></span>
   }
-  return <span className="ch-suivi__puce" data-etat="a_venir" role="img" aria-label="à venir"><span /></span>
+  return <span className="ch-suivi__puce" data-etat="a_venir" role="img" aria-label={t('à venir')}><span /></span>
 }
 
 /* ACHT1406 / ACHT1903 — « Dernières nouvelles » (clé `nouvelles`, au plus 8 lignes
@@ -249,12 +254,14 @@ function motsDuRefus(e) {
 }
 
 function ConfirmationDate({ confirmation, onRepondre }) {
+  const t = useT()
   const [reponse, setReponse] = useState(null)
-  const [ouvert, setOuvert] = useState(false)
-  const [proposee, setProposee] = useState('')
+  const [{ proposee }, changer, vider, repris] = useBrouillon(`pose:${globalThis.location?.pathname}:${confirmation.date}`, { proposee: '' })
+  const [ouvert, setOuvert] = useState(repris)
   const [envoi, setEnvoi] = useState(false)
   const [refus, setRefus] = useState(null)
   const c = reponse && ETATS_CONFIRMATION.has(reponse.etat) ? reponse : confirmation
+  const zone = useSuivreFocus(`${ouvert}|${c.etat}`)
   const inerte = typeof onRepondre !== 'function'
   const jourPose = dateLongue(c.date)
 
@@ -264,7 +271,7 @@ function ConfirmationDate({ confirmation, onRepondre }) {
     setRefus(null)
     try {
       const suite = await onRepondre(corps)
-      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); setProposee('') }
+      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); vider() }
     } catch (e) {
       setRefus(motsDuRefus(e))
     } finally {
@@ -290,21 +297,21 @@ function ConfirmationDate({ confirmation, onRepondre }) {
   }
 
   return (
-    <div className="ch-suivi__reponse" data-etat={c.etat}>
-      {etat && <p className="ch-suivi__reponse-etat" role="status">{etat}</p>}
+    <div ref={zone} className="ch-suivi__reponse" data-etat={c.etat}>
+      {etat && <p className="ch-suivi__reponse-etat" role="status">{t(etat)}</p>}
       {ouvert ? (
         <form className="ch-suivi__proposer" onSubmit={proposer} noValidate>
           <label className="ch-suivi__proposer-champ">
-            <span>Quel jour vous conviendrait pour la pose ?</span>
+            <span>{t('Quel jour vous conviendrait pour la pose ?')}</span>
             <input type="date" value={proposee} min={isoLocal(1)} max={isoLocal(DELAI_MAX_JOURS)}
-              onChange={(ev) => { setProposee(ev.target.value); setRefus(null) }} />
+              onChange={(ev) => { changer({ proposee: ev.target.value }); setRefus(null) }} />
           </label>
           <div className="ch-suivi__gestes">
             <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>
-              {envoi ? 'Envoi…' : 'Envoyer cette date'}
+              {t(envoi ? 'Envoi…' : 'Envoyer cette date')}
             </button>
             <button type="button" className="ch-suivi__autre" disabled={envoi}
-              onClick={() => { setOuvert(false); setRefus(null) }}>Annuler</button>
+              onClick={() => { vider(); setOuvert(false); setRefus(null) }}>{t('Annuler')}</button>
           </div>
         </form>
       ) : (
@@ -313,23 +320,24 @@ function ConfirmationDate({ confirmation, onRepondre }) {
             <button type="button" className="ch-suivi__confirmer" disabled={inerte || envoi}
               onClick={() => envoyer({ reponse: 'confirmer', date: c.date })}>
               <Icone taille={18} trait={2.4} d="M20 6L9 17l-5-5" />
-              {envoi ? 'Envoi…' : (
+              {envoi ? t('Envoi…') : (
                 <span className="ch-suivi__confirmer-texte">
                   {/* ACHT2024 — le bouton nomme la pose qu'il confirme : la carte peut écrire juste
                       au-dessus une autre date (raccordement, date proposée). Jamais « cette date ». */}
-                  <span>{c.etat === 'autre_date_proposee' ? 'Garder la pose' : 'Confirmer la pose'}</span>{' '}
-                  {dateCourte(c.date) && <span>du {dateCourte(c.date)}</span>}
+                  <span>{t(c.etat === 'autre_date_proposee' ? 'Garder la pose' : 'Confirmer la pose')}</span>{' '}
+                  {dateCourte(c.date) && <span>{t(`du ${dateCourte(c.date)}`)}</span>}
                 </span>
               )}
             </button>
           )}
           <button type="button" className="ch-suivi__autre" disabled={inerte || envoi}
             onClick={() => { setOuvert(true); setRefus(null) }}>
-            <span>Proposer une</span> <span>autre date</span>
+            {t('Proposer une autre date') === 'Proposer une autre date'
+              ? <><span>Proposer une</span> <span>autre date</span></> : <span>{t('Proposer une autre date')}</span>}
           </button>
         </div>
       )}
-      {refus && <p className="ch-suivi__reponse-refus" role="alert">{refus}</p>}
+      {refus && <p className="ch-suivi__reponse-refus" role="alert">{t(refus)}</p>}
     </div>
   )
 }
@@ -350,6 +358,14 @@ function titreDeLEtape(etape, datePose, passee) {
     case 'en_cours': return 'Votre pose est en cours'
     default: return etape?.libelle ? <>Votre installation : <Fort>{etape.libelle}</Fort></> : 'Votre installation solaire'
   }
+}
+// Le titre mis en valeur, dit en une phrase : ce que la traduction reconnaît.
+const enTexte = (noeud) => (Array.isArray(noeud) ? noeud.map(enTexte).join('')
+  : noeud?.props ? enTexte(noeud.props.children) : noeud ?? '')
+function titreDit(titre, t) {
+  const phrase = enTexte(titre)
+  const traduit = t(phrase)
+  return traduit === phrase ? titre : traduit
 }
 /* PC4-01 — dès l'étape « Pose », son jour est `pose.date_debut` (date servie, celle de la
    fiche) : la date portée par l'étape peut être celle du changement de statut, elle n'est lue
@@ -427,6 +443,7 @@ function lignesDeLEtape(etapes, rang, datePose) {
 /* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
 export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, onRepondre = null }) {
+  const t = useT()
   const s = suivi || {}
   const [photo, setPhoto] = useState(null) // PT-17 — la photo ouverte en grand
   // Le prochain passage est choisi par le SERVEUR, une fois pour l'aperçu du bureau et pour
@@ -445,6 +462,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const datePose = dateLongue(s.pose?.date_debut)
   const avantPose = rang != null && rang <= 4
   const appel = appelClient(s.salutation_client)
+  const Racine = niveauTitre === 1 ? 'main' : 'div' // A11Y-1 — seule la page du lien est un « contenu principal »
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
   // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
@@ -489,6 +507,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
     ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
     !surPlace && !passee && !dejaDit ? ligneFenetre(intervention) : null,
+    // PT-12 — seulement une date saisie par une personne, qui est rappelée ce jour-là.
+    (s.prochaine_nouvelle || '') >= isoLocal(0) && dateLongue(s.prochaine_nouvelle)
+      ? `Prochaine nouvelle le ${dateLongue(s.prochaine_nouvelle)}.` : null,
   ].filter(Boolean)
 
   // ACHT1902 — la question n'est posée que si le serveur la sert, avant la pose,
@@ -502,26 +523,26 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   // Appeler vont à SON numéro s'il est servi (`conseiller.telephone`, forme publiée
   // par entete_chantier.conseiller_du_chantier) ; sinon le numéro de la société.
   const e164 = (prenom ? normalizePhoneE164(s.conseiller?.telephone) : null) || normalizePhoneE164(s.societe?.telephone)
-  const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
+  const nomContact = prenom ? t(`${prenom},`) : s.societe?.nom || null
   const roleContact = prenom ? s.conseiller.role || 'votre contact' : 'votre installateur'
 
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <Racine className="chantiers-v2 ch-suivi">
       <header className="ch-suivi__entete">
         {s.societe?.nom ? <span className="ch-suivi__marque">{s.societe.nom}</span> : <span />}
-        <span className="ch-suivi__lead">Votre installation solaire</span>
+        <span className="ch-suivi__lead">{t('Votre installation solaire')}{s.lieu ? ` · ${s.lieu}` : ''}</span>
       </header>
 
-      <section className="ch-suivi__une" aria-label="Votre prochaine étape">
+      <section className="ch-suivi__une" aria-label={t('Votre prochaine étape')}>
         <svg className="ch-suivi__lueur" width="200" height="140" viewBox="0 0 200 140" aria-hidden="true" focusable="false">
           <circle cx="172" cy="24" r="54" fill="none" stroke="currentColor" strokeOpacity="0.16" />
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
         <div className="ch-suivi__une-corps">
-          <span className="ch-suivi__bonjour">{`Bonjour ${appel}`.trim()}</span>
-          <Titre className="ch-suivi__titre">{titre}</Titre>
+          <span className="ch-suivi__bonjour">{t(`Bonjour ${appel}`.trim())}</span>
+          <Titre className="ch-suivi__titre">{titreDit(titre, t)}</Titre>
           {lignes.length > 0 && (
-            <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>
+            <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{t(l)}</span>)}</p>
           )}
           {confirmation && (
             <ConfirmationDate key={confirmation.date} confirmation={confirmation} onRepondre={onRepondre} />
@@ -529,11 +550,11 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         </div>
       </section>
 
-      <section className="ch-suivi__carte" aria-label="Les étapes de votre installation">
+      <section className="ch-suivi__carte" aria-label={t('Les étapes de votre installation')}>
         <div className="ch-suivi__tete">
-          <Sous className="ch-suivi__h2">Les étapes</Sous>
+          <Sous className="ch-suivi__h2">{t('Les étapes')}</Sous>
           {rang != null && etapes.length > 0 && (
-            <span className="ch-suivi__compteur">étape {rang} sur {etapes.length}</span>
+            <span className="ch-suivi__compteur">{t(`étape ${rang} sur ${etapes.length}`)}</span>
           )}
         </div>
         <ol className="ch-suivi__etapes">
@@ -546,37 +567,37 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
                   {/* La maquette : « Matériel commandé · reçu le 15 déc. » — la date servie est celle de la réception. */}
-                  {recu ? 'Matériel commandé' : dateInsecable(e.libelle)}
-                  {date && <span className="ch-suivi__quand">{recu ? ' · reçu le ' : ' · '}{date}</span>}
+                  {t(recu ? 'Matériel commandé' : dateInsecable(e.libelle))}
+                  {date && <span className="ch-suivi__quand">{' · '}{t(recu ? `reçu le ${date}` : date)}</span>}
                 </span>
-                {e.etat === 'en_cours' && <span className="ch-suivi__ici">Vous êtes ici</span>}
+                {e.etat === 'en_cours' && <span className="ch-suivi__ici">{t('Vous êtes ici')}</span>}
               </li>
             )
           })}
         </ol>
         {dossier && (
           <p className="ch-suivi__dossier">
-            <strong>Dossier réseau (loi{NB}82-21)</strong>{NB}: {dossier}
+            <strong>{t(`Dossier réseau (loi${NB}82-21)`)}</strong>{NB}: {t(dossier)}
           </p>
         )}
       </section>
 
       {children}
 
-      <section className="ch-suivi__carte" aria-label={nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents'}>
+      <section className="ch-suivi__carte" aria-label={t(nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents')}>
         {nouvelles.length > 0 && (
           <>
-            <Sous className="ch-suivi__h2">Dernières nouvelles</Sous>
+            <Sous className="ch-suivi__h2">{t('Dernières nouvelles')}</Sous>
             <ol className="ch-suivi__nouvelles">
               {nouvelles.map((n) => (
                 <li key={`${n.date}|${n.texte}|${n.photos[0] || ''}`} className="ch-suivi__nouvelle">
-                  {n.date && <span className="ch-suivi__nouvelle-date">{dateCourte(n.date)}</span>}
-                  <span className="ch-suivi__nouvelle-texte">{n.texte}</span>
+                  {n.date && <span className="ch-suivi__nouvelle-date">{t(dateCourte(n.date))}</span>}
+                  <span className="ch-suivi__nouvelle-texte">{t(n.texte)}</span>
                   {n.photos.map((url, i) => (
                     <button key={url} type="button" className="ch-suivi__vignette"
                       onClick={() => setPhoto({
-                        url, titre: `Photo de votre chantier${dateLongue(n.date) ? `, ${dateLongue(n.date)}` : ''}` })}
-                      aria-label={`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`}>
+                        url, titre: t(`Photo de votre chantier${dateLongue(n.date) ? `, ${dateLongue(n.date)}` : ''}`) })}
+                      aria-label={t(`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`)}>
                       <img src={url} alt="" width="44" height="44" loading="lazy" />
                     </button>
                   ))}
@@ -586,7 +607,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
             <div className="ch-suivi__filet" aria-hidden="true" />
           </>
         )}
-        <Sous className="ch-suivi__h2">Vos documents</Sous>
+        <Sous className="ch-suivi__h2">{t('Vos documents')}</Sous>
         {documents.length > 0 ? (
           <ul className="ch-suivi__documents">
             {documents.map((doc) => (
@@ -596,34 +617,35 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                     <Icone taille={16} trait={1.9} d={FEUILLE} />
                   </span>
                   <span className="ch-suivi__doc-nom">
-                    {doc.libelle}
+                    {t(doc.libelle)}
                     {/* PC3-13 — le point médian suit sa date ; si elle passe à la ligne, il disparaît */}
                     {dateCourte(doc.date) && (
                       <>
                         <span className="ch-suivi__blanc"> </span>
-                        <span className="ch-suivi__quand"><span className="ch-suivi__point">·{NB}</span>{dateCourte(doc.date)}</span>
+                        <span className="ch-suivi__quand"><span className="ch-suivi__point">·{NB}</span>{t(dateCourte(doc.date))}</span>
                       </>
                     )}
                   </span>
                   {/* D-CHL5-47 — seuls les comptes rendus sont servis ici : une page qui s'ouvre, jamais un PDF à montants. */}
-                  <span className="ch-suivi__ouvrir">Ouvrir</span>
+                  <span className="ch-suivi__ouvrir">{t('Ouvrir')}</span>
                 </a>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="ch-suivi__vide">Aucun document à consulter pour le moment.</p>
+          <p className="ch-suivi__vide">{t('Aucun document à consulter pour le moment.')}</p>
         )}
         {garanties && (
           <p className="ch-suivi__garanties">
             <Icone taille={16} trait={1.9} d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />
-            <span>{garanties}</span>
+            <span>{t(garanties)}</span>
           </p>
         )}
       </section>
 
+      <CoordonneesSociete societe={{ ...s.societe, nom: prenom ? s.societe?.nom : null }} className="ch-suivi__societe" />
       <PiedContact nom={nomContact} role={roleContact} e164={e164} />
       <PhotoEnGrand photo={photo} onFermer={() => setPhoto(null)} />
-    </div>
+    </Racine>
   )
 }

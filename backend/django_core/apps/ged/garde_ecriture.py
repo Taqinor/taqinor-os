@@ -32,7 +32,12 @@ def exiger_ecriture(document, user, visible=False):
 
 
 class LienEcritureMixin:
-    """Délier modifie le document : écriture ACL exigée."""
+    """Un lien vers une fiche que la personne n'ouvre pas n'existe pas pour
+    elle. Délier modifie le document : écriture ACL exigée."""
+
+    def get_queryset(self):
+        from apps.records.portee_fiches import fiches_hors_portee
+        return super().get_queryset().exclude(fiches_hors_portee(self.request.user))
 
     def perform_destroy(self, instance):
         exiger_ecriture(instance.document, self.request.user)
@@ -41,14 +46,35 @@ class LienEcritureMixin:
 
 def gardes_d_un_lien_client(action):
     """DT-40 (D-PP-20) — un lien qui sort de la société (partage, dépôt) part
-    d'un responsable ou de la direction ; le couper reste ouvert à qui gère."""
-    from authentication.permissions import IsAdminOrResponsableTier, IsResponsableOrAdmin
+    d'un responsable ou de la direction ; son auteur peut aussi le couper. Dans tous
+    les cas il faut le droit « gérer les documents » de la grille des rôles."""
+    from authentication.permissions import HasPermissionOrLegacy, IsAdminOrResponsableTier
+
+    class AuteurOuResponsable(IsAdminOrResponsableTier):
+        """Le palier responsable, ou la personne qui a créé CE lien."""
+        message = "Seul l'auteur du lien, un responsable ou le Directeur peut le couper."
+
+        def has_permission(self, request, view):
+            return True  # la règle porte sur le lien, pas sur la route
+
+        def has_object_permission(self, request, view, lien):
+            return lien.created_by_id == request.user.pk or super().has_permission(request, view)
+
     if action in ('create', 'update', 'partial_update'):
-        return [IsResponsableOrAdmin(), IsAdminOrResponsableTier()]
-    return [IsResponsableOrAdmin()]
+        return [HasPermissionOrLegacy('ged_gerer')(), IsAdminOrResponsableTier()]
+    return [HasPermissionOrLegacy('ged_gerer')(), AuteurOuResponsable()]
 
 
-class PartageEcritureMixin:
+class FinDeLienMixin:
+    """Vider la date d'un lien (partage ou dépôt) le rend à trente jours,
+    jamais éternel : même règle qu'à la création (D-PP-12)."""
+
+    def perform_update(self, serializer):
+        recu = serializer.validated_data
+        serializer.save(**({'expires_at': fin_de_lien(recu['expires_at'])} if 'expires_at' in recu else {}))
+
+
+class PartageEcritureMixin(FinDeLienMixin):
     """Partage public : document visible (404) puis écriture (403).
     company + created_by posés côté serveur (jamais du corps) ; le document
     est validé company-scopé dans le serializer (`validate_document`)."""
@@ -65,7 +91,7 @@ class PartageEcritureMixin:
         exiger_ecriture(serializer.validated_data.get(
             'document', serializer.instance.document),
             self.request.user, visible=True)
-        serializer.save()
+        super().perform_update(serializer)
 
 
 class PlanificationEcritureMixin:

@@ -8,6 +8,7 @@ jamais recopiées ; ce que ces formes ne calculent pas seules (santé, compteurs
 `selectors/projets.etat_projets` par `contexte(calculs=…)`.
 """
 from django.db.models import F
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
@@ -15,7 +16,7 @@ from apps.taches.choix import Couleur, DecisionRevue, IssueProjet, Priorite, Sta
 from apps.taches.confidentialite import est_confidentielle, nom_pour
 from apps.taches.entrees import MESSAGE_DATE, Choix, ChoixEntier, DateBornee, sans_nul
 from apps.taches.saisie.collage import MAX_LIGNES, MESSAGE_TROP_DE_LIGNES, erreurs_limites
-from apps.taches.saisie.plan import decouper_plan
+from apps.taches.saisie.plan import dater_taches, decouper_plan
 from apps.taches.selectors import journee as journee_lue
 from apps.taches.selectors import projets as lecture
 from apps.taches.selectors.base import sections_de, taches_de
@@ -198,6 +199,8 @@ class _TachePlanSerializer(CorpsTaches):
     titre = _texte(280)
     jalon = BooleenStrict(required=False, default=False)
     sous_taches = serializers.ListField(child=_texte(280), required=False)
+    jour_prevu = DateBornee(required=False, allow_null=True)
+    echeance = DateBornee(required=False, allow_null=True)
 
 
 @extend_schema_serializer(component_name='TachesCorpsPlanificationSection')
@@ -340,8 +343,11 @@ def section_ecrite(section, geste):
 def apercu_du_plan(projet, texte, mode='plan'):
     """`planification_apercu.json` : la liste collée lue (étapes, tâches, jalons, sous-tâches), rien d'écrit ;
     `projet` = où l'écrire et son verrou (la carte `plan_projet` du Copilote n'a que cette réponse). Même forme
-    pour les deux `mode` : seule la lecture du texte change."""
-    return {'projet': {'id': projet.pk, 'lock_version': projet.lock_version}, **decouper_plan(texte, mode)}
+    pour les deux `mode` : seule la lecture du texte change ; en `etapes`, les dates des tâches sont lues."""
+    plan = decouper_plan(texte, mode)
+    if mode == 'etapes':
+        dater_taches(plan, timezone.localdate(), timezone.localtime())
+    return {'projet': {'id': projet.pk, 'lock_version': projet.lock_version}, **plan}
 
 
 def planification_rendue(user, resultat, ctx):

@@ -444,7 +444,12 @@ class PhotoRetireeDuChantierTests(TestCase):
     def test_droit_de_retirer_inchange(self):
         """Retirer la pièce d'un autre reste un geste d'administrateur."""
         photo = self._piece()
-        self.assertEqual(self._retirer(photo, self._compte('Technicien')).status_code, 403)
+        technicien = self._compte('Technicien')
+        # Pas son chantier : la photo n'existe pas pour lui ; le sien : refusé.
+        self.assertEqual(self._retirer(photo, technicien).status_code, 404)
+        self.inst.technicien_responsable = technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        self.assertEqual(self._retirer(photo, technicien).status_code, 403)
         self.assertEqual(self._ids_servis(), {photo.id})
 
     def test_retirer_deux_fois_en_parallele_garde_une_seule_marque(self):

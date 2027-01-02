@@ -243,7 +243,8 @@ class FactureLotActionsMixin:
                         results[fid_int] = {'ok': False, 'detail': motif_refus}
                         continue
                     log = send_document_email(
-                        facture, user=request.user, attach_pdf=True)
+                        facture, user=request.user, attach_pdf=True,
+                        request=request)
                     if log.statut == EmailLog.Statut.ECHEC:
                         results[fid_int] = {
                             'ok': False,

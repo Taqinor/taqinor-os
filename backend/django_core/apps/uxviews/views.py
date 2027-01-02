@@ -9,7 +9,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
 from authentication.permissions import (
-    IsAdminOrResponsableTier, IsAdminRole, IsAnyRole, IsResponsableOrAdmin,
+    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole, IsAnyRole, IsResponsableOrAdmin,
 )
 from core.conflit_etat import ConflitEtat
 from core.events import saved_view_shared
@@ -736,8 +736,8 @@ class UxParametresView(generics.RetrieveUpdateAPIView):
 
     LECTURE ouverte à tout collaborateur interne : `duree_hover_peek_ms` et
     `duree_undo_toast_s` pilotent l'UI de CHAQUE utilisateur, ils doivent donc
-    être lisibles par tous. ÉCRITURE réservée Directeur/Admin (le palier limité
-    n'entre pas dans `/parametres/*`).
+    être lisibles par tous. ÉCRITURE réservée Directeur/Admin : réglage de toute
+    la société, donc `parametres_modifier` (D-ADRG-5), en plus du palier.
     """
 
     serializer_class = UxParametresSerializer
@@ -749,7 +749,7 @@ class UxParametresView(generics.RetrieveUpdateAPIView):
     def get_permissions(self):
         if self.request.method in permissions.SAFE_METHODS:
             return [IsAnyRole()]
-        return [IsAdminOrResponsableTier()]
+        return [IsAdminOrResponsableTier(), HasPermissionOrLegacy('parametres_modifier')()]
 
     def get_serializer_context(self):
         context = super().get_serializer_context()

@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, act, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { mockMatchMedia } from '../../test/matchMedia'
 
 /* ACHT77 — les sections de paramètres chantier affichent le message serveur
    d'un refus (400 sous le champ, 409 `detail`) au lieu d'un message générique
@@ -23,12 +25,29 @@ const apiMock = vi.hoisted(() => ({
   deleteFicheChamp: vi.fn(),
 }))
 vi.mock('../../api/installationsApi', () => ({ default: apiMock }))
+// TP-34 — les équipes terrain se modifient dans « Équipe » : le reste de
+// l'organisation est vide.
+vi.mock('../../api/rolesApi', () => ({
+  default: {
+    getOrganisation: () => Promise.resolve({
+      data: {
+        departements: [], a_completer: [],
+        equipes_sans_departement: [{ id: 7, type: 'terrain', nom: 'E1', chef: null, membres: [], membres_ids: [] }],
+      },
+    }),
+    getPostes: () => Promise.resolve({ data: [] }),
+    getDepartements: () => Promise.resolve({ data: [] }),
+    getRoles: () => Promise.resolve({ data: [] }),
+  },
+}))
+vi.mock('../../api/crmApi', () => ({ default: { getEquipes: () => Promise.resolve({ data: [] }) } }))
+vi.mock('../../api/axios', () => ({ default: { get: () => Promise.resolve({ data: [] }) } }))
 
 import { toast } from '../../ui/confirm'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import EtapesChantierSection from './EtapesChantierSection'
-import EquipeTerrainSection from './EquipeTerrainSection'
+import EquipeSection from './EquipeSection'
 import FicheInterventionModelesSection from './FicheInterventionModelesSection'
 
 const store = configureStore({
@@ -46,7 +65,9 @@ const renderWith = async (ui) => {
     render(
       <Provider store={store}>
         <ThemeProvider>
-          <ConfirmProvider>{ui}</ConfirmProvider>
+          <MemoryRouter>
+            <ConfirmProvider>{ui}</ConfirmProvider>
+          </MemoryRouter>
         </ThemeProvider>
       </Provider>,
     )
@@ -56,6 +77,8 @@ const renderWith = async (ui) => {
 beforeEach(() => {
   Object.values(apiMock).forEach((f) => f.mockReset())
   vi.spyOn(toast, 'error').mockImplementation(() => {})
+  mockMatchMedia(false)
+  apiMock.getEquipesTerrain.mockResolvedValue({ data: [] })
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -86,29 +109,28 @@ describe('ACHT77 EtapesChantierSection — doublon de clé', () => {
   })
 })
 
-describe('ACHT77 EquipeTerrainSection — suppression refusée', () => {
+describe('ACHT77 équipes terrain (dans Équipe) — refus du serveur', () => {
   it('affiche le message du 409 et ne masque plus l\'erreur', async () => {
-    apiMock.getEquipesTerrain.mockResolvedValue({
-      data: { results: [{ id: 7, nom: 'E1', actif: true, chef: null, membres: [], nb_membres: 0 }] },
-    })
     apiMock.deleteEquipeTerrain.mockRejectedValue(
       reponseErreur(409, { detail: 'Utilisée par 1 intervention.' }))
-    await renderWith(<EquipeTerrainSection assignables={[]} />)
-    await screen.findByDisplayValue('E1')
-    fireEvent.click(screen.getByLabelText("Supprimer l'équipe"))
+    await renderWith(<EquipeSection canManageSensitive />)
+    fireEvent.click(await screen.findByRole('button', { name: "Modifier l'équipe E1" }))
+    fireEvent.click(await screen.findByRole('button', { name: "Supprimer l'équipe" }))
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByText('Utilisée par 1 intervention.')).toBeInTheDocument()
-    // CLAUSE PERSISTANCE : la section recharge la liste, l'équipe est toujours là.
-    expect(screen.getByDisplayValue('E1')).toBeInTheDocument()
+    // CLAUSE PERSISTANCE : la liste est relue, l'équipe est toujours là.
+    await waitFor(() => expect(apiMock.getEquipesTerrain).toHaveBeenCalledTimes(2))
+    expect(screen.getByTestId('org-equipe-terrain-7')).toBeInTheDocument()
   })
 
   it('un doublon de nom à la création affiche le message sous forme lisible', async () => {
-    apiMock.getEquipesTerrain.mockResolvedValue({ data: { results: [] } })
     apiMock.saveEquipeTerrain.mockRejectedValue(reponseErreur(400, { nom: ['Cette équipe existe déjà.'] }))
-    await renderWith(<EquipeTerrainSection assignables={[]} />)
-    fireEvent.change(await screen.findByPlaceholderText('Nouvelle équipe terrain'), { target: { value: 'E1' } })
-    fireEvent.keyDown(screen.getByPlaceholderText('Nouvelle équipe terrain'), { key: 'Enter' })
+    await renderWith(<EquipeSection canManageSensitive />)
+    fireEvent.click(await screen.findByRole('button', { name: '+ Équipe' }))
+    fireEvent.change(screen.getByLabelText("Type d'équipe"), { target: { value: 'terrain' } })
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'E1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByText('Nom : Cette équipe existe déjà.')).toBeInTheDocument() // AERR52
   })
 })

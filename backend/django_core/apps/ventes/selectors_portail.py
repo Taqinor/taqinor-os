@@ -8,6 +8,9 @@ aucun import de ``.selectors`` en tête (cycle).
 """
 import logging
 
+from django.utils.dateparse import parse_datetime
+from django.utils.timezone import localtime
+
 logger = logging.getLogger(__name__)
 
 
@@ -472,8 +475,155 @@ def pdf_recu_acompte(devis_id, company):
     return octets, f"Recu_acompte_{acompte.numero_recu or 'client'}.pdf"
 
 
+# ── PT-24 (D-PP-24) — la facture sur la page « Votre dossier » ─────────────
+
+def pdf_facture_portail(facture):
+    """``(octets, nom de fichier)`` du PDF de cette facture, le même que celui
+    de son lien public (à jour, sinon l'exemplaire déjà stocké)."""
+    from .utils.filenames import document_filename
+    from .utils.pdf import cle_facture_pdf_a_jour, download_pdf
+    try:
+        cle = cle_facture_pdf_a_jour(facture)
+    except Exception:
+        if not facture.fichier_pdf:
+            raise
+        logger.warning('PT-24 : facture %s servie telle que stockée', facture.reference, exc_info=True)
+        cle = facture.fichier_pdf
+    return download_pdf(cle), document_filename(
+        'Facture', facture.reference, client=facture.client, company=facture.company)
+
+
+def reglements_du_client_portail(company, client_id):
+    """``{facture_id: [{'date', 'montant', 'mode'}]}`` : les règlements COMPTÉS,
+    posés sur la facture ou ventilés depuis une avance, du plus ancien au plus
+    récent. Un règlement rejeté ou annulé n'y figure pas."""
+    from .models import AffectationPaiement, Paiement
+    if company is None or not client_id:
+        return {}
+    lignes = {}
+
+    def ajouter(facture_id, paiement, montant):
+        lignes.setdefault(facture_id, []).append({
+            'date': paiement.date_paiement, 'montant': f'{montant:.2f}',
+            'mode': paiement.get_mode_display()})
+
+    comptes = Paiement.objects.filter(company=company).exclude(
+        statut__in=Paiement.STATUTS_NON_COMPTES)
+    for p in comptes.filter(facture__client_id=client_id, facture__company=company):
+        ajouter(p.facture_id, p, p.montant)
+    for a in (AffectationPaiement.objects
+              .filter(facture__company=company, facture__client_id=client_id,
+                      paiement__in=comptes)
+              .select_related('paiement')):
+        if a.paiement.facture_id != a.facture_id:
+            ajouter(a.facture_id, a.paiement, a.montant)
+    return {cle: sorted(v, key=lambda r: r['date']) for cle, v in lignes.items()}
+
+
+def devis_du_dossier_client(company, client_id):
+    """PT-28 (D-PP-24) — les devis du client pour « Votre dossier », SANS aucun
+    montant : ``a_signer`` est le verdict d'acceptation du portail, ``url`` la
+    page de la proposition si un lien ouvert existe DÉJÀ (aucun n'est créé
+    ici ; son code de lecture éventuel reste demandé là-bas), sinon ``None``."""
+    from .activity import CHAMP_REPONSE_CLIENT
+    from .models import Devis, DevisActivity, ShareLink
+    from .utils.client_links import proposition_url
+    if company is None or not client_id:
+        return []
+    devis = list(Devis.objects.filter(company=company, client_id=client_id, is_active=True)
+                 .exclude(statut=Devis.Statut.BROUILLON).order_by('-date_creation')[:50])
+    liens = {}
+    for lien in (ShareLink.objects.filter(company=company, devis__in=devis)
+                 .order_by('expires_at', 'created_at')):
+        if lien.is_valid:
+            liens[lien.devis_id] = lien
+    reponses = {}
+    for a in (DevisActivity.objects.filter(devis__in=devis, field=CHAMP_REPONSE_CLIENT)
+              .order_by('created_at', 'pk')):
+        reponses[a.devis_id] = a
+
+    def reponse(d):
+        # Un devis corrigé depuis la réponse attend une nouvelle réponse.
+        note = reponses.get(d.pk)
+        corrige = parse_datetime(_date_correction_apres_envoi(d) or '')
+        if note is None or (corrige and corrige > note.created_at):
+            return None
+        return {'type': note.new_value, 'le': localtime(note.created_at).date().isoformat()}
+
+    def ouvert(d):
+        # Un lien de proposition qui exige un code de lecture garde ses réponses chez lui.
+        return (d.statut in (Devis.Statut.ENVOYE, Devis.Statut.EXPIRE)
+                and not (d.pk in liens and liens[d.pk].otp_lecture))
+    return [{
+        'id': d.pk, 'reference': d.reference, 'statut': d.statut,
+        'statut_display': d.get_statut_display(),
+        'a_signer': _acceptable_portail(d),
+        'url': proposition_url(liens[d.pk].token) if d.pk in liens else None,
+        # PT-33 — modifier / refuser : permis, et la réponse déjà donnée.
+        'repondable': ouvert(d), 'reponse': reponse(d),
+    } for d in devis]
+
+
+# ── PT-30 (D-PP-24) — devis signés et reçus rangés sur « Votre dossier » ────
+
+def devis_signes_du_client(company, client_id):
+    """``[{'id', 'reference', 'date'}]`` des ventes signées EN VIGUEUR du client."""
+    from .selectors import devis_signes_en_vigueur
+    if company is None or not client_id:
+        return []
+    return [{'id': d.pk, 'reference': d.reference, 'date': d.date_acceptation}
+            for d in devis_signes_en_vigueur(company).filter(client_id=client_id).order_by('-pk')]
+
+
+def _encaissements_du_client(company, client_id):
+    """Les paiements COMPTÉS du client ; un remboursement (négatif) n'a pas de reçu."""
+    from django.db.models import Q
+
+    from .models import Paiement
+    if company is None or not client_id:
+        return Paiement.objects.none()
+    return (Paiement.objects.select_related('facture')
+            .filter(Q(facture__client_id=client_id) | Q(facture__isnull=True, client_id=client_id),
+                    company=company, montant__gt=0)
+            .exclude(statut__in=Paiement.STATUTS_NON_COMPTES)
+            .order_by('-date_paiement', '-pk'))
+
+
+def recus_du_client(company, client_id):
+    """``[{'id', 'facture', 'date'}]`` ; ``facture`` est nulle pour une avance."""
+    return [{'id': p.pk, 'facture': p.facture.reference if p.facture_id else None,
+             'date': p.date_paiement} for p in _encaissements_du_client(company, client_id)]
+
+
+def pdf_recu_du_client(company, client_id, paiement_id):
+    """``(octets, nom de fichier)`` du reçu, ou ``None`` si ce paiement n'est pas
+    un encaissement de CE client."""
+    from .utils.pdf import generate_recu_pdf
+    paiement = _encaissements_du_client(company, client_id).filter(pk=paiement_id).first()
+    if paiement is None:
+        return None
+    octets = generate_recu_pdf(paiement)
+    return octets, f"Recu_{paiement.numero_recu or 'paiement'}.pdf"
+
+
 def code_signature_actif():
     """TP-47 — vrai quand signer un devis en ligne demande un code (réglage du
     serveur, lu par son propriétaire ``domain.cycle_vie``)."""
     from .domain.cycle_vie import _esign_otp_enabled
     return _esign_otp_enabled()
+
+
+def textes_document_par_defaut():
+    """Les textes que le devis neuf imprime quand la société n'a rien saisi,
+    marqueurs compris, lus dans le moteur : l'écran des modèles de documents
+    les montre au lieu d'en tenir une copie. Un texte vide = le moteur le
+    compose depuis les fiches des produits du devis."""
+    from html import unescape
+
+    from .quote_engine.clauses_cgv import cgv_bullets_defaut
+    from .quote_engine.generate_devis_premium import DEFAULT_DOC_TEXTS
+    return {
+        **{cle: unescape(texte) for cle, texte in DEFAULT_DOC_TEXTS.items()
+           if isinstance(texte, str)},
+        'cgv_bullets': [unescape(p) for p in cgv_bullets_defaut('fr', neuf=True)],
+    }

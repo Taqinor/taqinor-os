@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { renderInstallationDetail as rendre } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import AttestationsChantier from '../../features/installations/fiche/AttestationsChantier'
+import DossierRemise from '../../features/installations/fiche/DossierRemise'
 import { toast } from '../../ui/confirm'
 
 /* ADOC73 — deux attestations distinctes (installation / fin de travaux) qui
@@ -12,7 +13,7 @@ import { toast } from '../../ui/confirm'
 
 beforeAll(polyfillResizeObserver)
 
-const docs = vi.hoisted(() => ({ attestation: vi.fn(), pvReceptionDefinitive: vi.fn() }))
+const docs = vi.hoisted(() => ({ attestation: vi.fn(), pvReceptionDefinitive: vi.fn(), dossierRemise: vi.fn(), piecesDossierRemise: vi.fn() }))
 vi.mock('../../api/documentsApi', () => ({ default: docs }))
 vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
 vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif')).crmApiMock)
@@ -82,6 +83,34 @@ describe('InstallationDetail — ADOC73 attestations', () => {
     await user.click(await screen.findByRole('tab', { name: /Jalons/ }))
     await user.click(await screen.findByRole('button', { name: 'PV de réception définitive' }))
     await waitFor(() => expect(docs.pvReceptionDefinitive).toHaveBeenCalledWith(12))
+  })
+})
+
+describe('DT-53 — dossier de remise composé', () => {
+  it('tout est coché ; la pièce décochée n’est pas demandée', async () => {
+    docs.piecesDossierRemise.mockResolvedValue({ data: [
+      { cle: 'garanties', libelle: 'Garanties' }, { cle: 'monitoring', libelle: 'Accès au suivi de production' },
+      { cle: 'pv_reception', libelle: 'PV de réception signé' }] })
+    const ouvrirApercu = vi.fn()
+    render(<DossierRemise installation={{ id: 7, reference: 'CH-7' }} pret ouvrirApercu={ouvrirApercu} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Dossier de remise' }))
+    const acces = await screen.findByRole('checkbox', { name: 'Accès au suivi de production' })
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(3)
+    await userEvent.click(acces)
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le dossier' }))
+    expect(ouvrirApercu).toHaveBeenCalledWith('Dossier de remise', 'dossier-remise-CH-7.pdf', expect.any(Function))
+    ouvrirApercu.mock.calls[0][2]()
+    expect(docs.dossierRemise).toHaveBeenCalledWith(7, ['garanties', 'pv_reception'])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('rien à remettre encore : le refus du serveur est dit, aucune fenêtre', async () => {
+    docs.piecesDossierRemise.mockRejectedValue({ response: { status: 409, data: { detail: 'Chantier annulé' } } })
+    const dit = vi.spyOn(toast, 'error')
+    render(<DossierRemise installation={{ id: 7, reference: 'CH-7' }} pret ouvrirApercu={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Dossier de remise' }))
+    await waitFor(() => expect(dit).toHaveBeenCalledWith('Chantier annulé'))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

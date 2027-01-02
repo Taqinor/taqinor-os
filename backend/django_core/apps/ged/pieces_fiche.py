@@ -8,6 +8,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Prefetch, Q
 
 from . import selectors
+from .auteur_document import depose_par_lien
 from .models import DocumentLien, DocumentVersion
 from .routage_source import CLE_CLIENT
 
@@ -94,7 +95,8 @@ def ligne_de_document(document, fiche, lien=None):
     return {
         'source': 'document', 'id': document.pk, 'nom': document.nom,
         'mime': version.mime if version else '', 'taille': version.size if version else 0,
-        'date': document.created_at, 'auteur': _nom_de(document.created_by),
+        'date': document.created_at,
+        'auteur': _nom_de(document.created_by) or depose_par_lien(document) or '',
         'origine': _origine(fiche), 'client_nom': (fiche or {}).get('client_nom', ''),
         'url': (f'/api/django/ged/versions/{version.pk}/apercu/' if version else document.url_externe),
         'lien': lien, 'peut_retirer': False,

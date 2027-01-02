@@ -137,6 +137,8 @@ export default function TraductionsSection() {
         vide ou <em>réinitialisée</em> revient au texte livré par défaut.
       </div>
 
+      {!peutModifier && <PhraseLectureSeule />}
+
       {/* Recherche (clé ou valeur) */}
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -186,7 +188,7 @@ export default function TraductionsSection() {
                               <span className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
                                 {LOCALE_LABELS[loc]}
                               </span>
-                              {isOverridden(loc, key) && (
+                              {peutModifier && isOverridden(loc, key) && (
                                 <span className="flex items-center gap-1">
                                   <Badge tone="info">modifié</Badge>
                                   <IconButton size="sm" variant="ghost"
@@ -200,6 +202,7 @@ export default function TraductionsSection() {
                             </div>
                             <Input
                               value={cellValue(loc, key)}
+                              disabled={!peutModifier}
                               dir={loc === 'ar' ? 'rtl' : 'ltr'}
                               aria-label={`Traduction ${LOCALE_LABELS[loc]} de ${key}`}
                               onChange={e => setCell(loc, key, e.target.value)}
@@ -216,7 +219,6 @@ export default function TraductionsSection() {
 
           {/* Barre d'enregistrement (collante en bas de la section) */}
           <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
-            {!peutModifier && <PhraseLectureSeule />}
             {peutModifier && <Button type="button" onClick={save} loading={saving}
               disabled={saving || dirtyCount === 0}
               variant={saved ? 'success' : 'default'}>

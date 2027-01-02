@@ -59,6 +59,18 @@ async function mettreTroisOpsHorsLigne() {
   expect(await file.count()).toBe(3)
 }
 
+describe('C12 — un report fondu ne perd pas ce que le précédent disait de l\'heure', () => {
+  it('heure choisie puis jour seul : l\'heure part avec ; « Plus tard » puis un jour : elle reste effacée', async () => {
+    const dernier = async () => (await file.pending()).at(-1).payload.corps
+    await enfilerReport(42, { ...REPORT, heure_debut: '10:00' })
+    await enfilerReport(42, { jour_prevu: '2026-11-20', moment: '', quelque_jour: false, lock_version: 3 })
+    expect((await dernier()).heure_debut).toBe('10:00')
+    await enfilerReport(42, { jour_prevu: null, moment: '', quelque_jour: true, lock_version: 3 })
+    await enfilerReport(42, { jour_prevu: '2026-11-23', moment: '', quelque_jour: false, lock_version: 3 })
+    expect((await dernier()).heure_debut).toBeNull()
+  })
+})
+
 describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
   it('3 ops mises en file hors ligne sont rejouées dans l\'ordre après `online`, avec le propriétaire attendu', async () => {
     const retirer = brancherRejeu({ f: file })

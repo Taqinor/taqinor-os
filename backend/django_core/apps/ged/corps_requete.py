@@ -181,7 +181,10 @@ class _DateIsoStricte(drf_serializers.Field):
 
 
 class GedDemandeSignatureCorps(drf_serializers.Serializer):
-    document = _id_corps()
+    document = _id_corps(error_messages={
+        'required': 'Le document à signer est requis.',
+        'null': 'Le document à signer est requis.',
+        'invalid': 'Choisissez le document à signer dans la liste.'})
     signataire_nom = _non_vide(max_length=255)
     signataire_email = _CourrielStrict(max_length=254)
 

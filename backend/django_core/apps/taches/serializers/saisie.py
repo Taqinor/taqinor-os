@@ -369,11 +369,11 @@ def _connus(user, assistant):
 
 
 def _taches_ouvertes(user, assistant):
-    """`(id, titre)` des tâches ouvertes du compte (doublons) ; jamais une confidentielle pour l'assistant."""
+    """`(id, titre, projet_id)` des tâches ouvertes du compte ; jamais une confidentielle pour l'assistant."""
     ouvertes = taches_de(user).filter(statut__in=OUVERTES, parent__isnull=True)
     if assistant:
         ouvertes = ouvertes.exclude(TACHE_CONFIDENTIELLE)
-    return tuple(ouvertes.values_list('pk', 'titre'))
+    return tuple(ouvertes.values_list('pk', 'titre', 'projet_id'))
 
 
 def _relire_ignorees(lignes, ignorer, base):
@@ -603,6 +603,7 @@ class PlanifierEntreeSerializer(ProprietaireEntreeSerializer):
 class TrancherEntreeSerializer(CorpsTaches):
     choix = _choix(CHOIX_TRANCHER)
     jour = DateBornee(required=False, allow_null=True)
+    lock_version = EntierStrict(required=False, min_value=0)
 
     regles_croisees = ((valeur('choix', *(c for c in CHOIX_TRANCHER if c != 'jour')), present('jour', DATE)),)
 
@@ -612,6 +613,8 @@ class AttendreEntreeSerializer(CorpsTaches):
     en_attente_de = ChaineStricte(max_length=200, error_messages={
         'required': MESSAGE_ATTENTE_VIDE, 'null': MESSAGE_ATTENTE_VIDE, 'blank': MESSAGE_ATTENTE_VIDE,
         'max_length': MESSAGE_ATTENTE_LONGUE})
+    relancer_le = DateBornee(required=False, allow_null=True)
+    lock_version = EntierStrict(required=False, min_value=0)
 
 
 #: « `avant_id` ou `apres_id` » (un voisin au moins, non nul) : publié en règle croisée.
@@ -654,16 +657,19 @@ class RappelEntreeSerializer(CorpsTaches):
 
 @extend_schema_serializer(component_name='TachesCorpsRepeter')
 class RepeterEntreeSerializer(CorpsTaches):
-    """Corps de `repeter/` : `{dans_minutes}` ou `{jour, heure}`."""
+    """Corps de `repeter/` : `{dans_minutes}`, `{jour, heure}` ou `{insister}`."""
 
     dans_minutes = EntierStrict(required=False, min_value=1, max_value=DANS_MINUTES_MAX)
     jour = DateBornee(required=False)
     heure = champ_heure(required=False)
+    insister = BooleenStrict(required=False)
 
-    regles_croisees = ((present('dans_minutes', ENTIER), {'required': ['jour', 'heure']}),)
+    regles_croisees = ((present('dans_minutes', ENTIER), {'required': ['jour', 'heure']},
+                        present('insister', {'type': 'boolean'})),)
 
     def validate(self, donnees):
-        if 'dans_minutes' not in donnees and not ('jour' in donnees and 'heure' in donnees):
+        if 'dans_minutes' not in donnees and 'insister' not in donnees and not (
+                'jour' in donnees and 'heure' in donnees):
             raise serializers.ValidationError({'dans_minutes': [MESSAGE_REQUIS]})
         return donnees
 
@@ -718,6 +724,7 @@ class LotEntreeSerializer(CorpsTaches):
                                                 'max_length': MESSAGE_LOT_LONG})
     action = _choix(ACTIONS_LOT)
     valeurs = serializers.DictField(required=False)
+    versions = serializers.DictField(required=False, child=EntierStrict(min_value=0))
 
     regles_croisees = ((
         _action('deplacer', {'anyOf': [{'required': ['projet_id']}, {'required': ['par_tache']}]}),

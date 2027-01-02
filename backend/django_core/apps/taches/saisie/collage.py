@@ -7,6 +7,7 @@ par liste) en lignes analysées : puces et cases retirées, titres de groupe
 résultat est l'aperçu que l'écran montre avant « Créer N tâches ».
 """
 import re
+import unicodedata
 from dataclasses import dataclass, replace
 
 from apps.taches.choix import AlerteSaisie
@@ -32,6 +33,9 @@ MESSAGE_TROP_DE_PROJETS = '10 nouveaux projets au plus par envoi.'
 _PUCE = re.compile(r'(?:[•·]\s*|[-*–—]\s+|\d{1,3}[.)]\s+)')
 _CASE_FAITE = re.compile(r'(?:\[[xX]\]|✓|✔|☑)\s*')
 _CASE_VIDE = re.compile(r'(?:\[\s?\]|☐|□)\s*')
+# Export WhatsApp : « [jj/mm/aaaa, hh:mm] Nom: » ou « jj/mm/aaaa, hh:mm - Nom: »
+_DATE_HEURE = r'\d{1,2}/\d{1,2}/(?:\d{4}|\d{2}),?\s+\d{1,2}:\d{2}(?::\d{2})?'
+_EXPORT = re.compile(rf'(?:\[{_DATE_HEURE}\]\s*|{_DATE_HEURE}\s+-\s+)[^:]{{1,40}}:\s*')
 
 
 LONGUEUR_MAX_TITRE = 60           # R2-004 : un titre de groupe sans « : » tient sur une ligne courte
@@ -59,8 +63,11 @@ def _mesurer_retrait(brute):
 
 
 def _retirer_prefixes(texte):
-    """`(texte, deja_faite, avait_puce)` : puces de tête, puis case cochée ou vide."""
-    avait = False
+    """`(texte, deja_faite, avait_puce)` : préfixe d'export, puces de tête, puis case cochée ou vide."""
+    m = _EXPORT.match(texte)
+    avait = m is not None  # une ligne d'export n'est jamais « première ligne = projet »
+    if m:
+        texte = texte[m.end():]
     m = _PUCE.match(texte)
     if m:
         texte, avait = texte[m.end():], True
@@ -210,8 +217,23 @@ def _champs_projet(valeur):
     return {'projet_id': valeur['id']}
 
 
+#: Les verbes par lesquels commence une tâche : liste fermée, « Chantier » ou « Atelier » n'en sont pas.
+_VERBES_DE_TACHE = frozenset((
+    'acheter ajouter annuler appeler apporter archiver chercher choisir classer commander comparer completer confirmer '
+    'contacter controler corriger creer deposer demander donner ecrire envoyer faire fermer finir imprimer installer '
+    'lancer lire livrer mettre modifier nettoyer organiser parler passer payer planifier poser preparer prendre '
+    'programmer publier ranger rappeler recuperer rediger regler relancer remplacer remplir rendre renouveler reparer '
+    'repondre reserver retirer revoir scanner signer telecharger telephoner terminer transferer trier trouver valider '
+    'verifier voir').split())
+
+
+def _commence_par_un_verbe(nette):
+    mots = normaliser(nette.texte).split()
+    return len(mots) > 1 and mots[0] in _VERBES_DE_TACHE
+
+
 def projet_premiere_ligne(nettes, base, projets):
-    """(a)-(e) de §1.10.5 : la première ligne devient le projet commun de son collage.
+    """(a)-(f) de §1.10.5 : la première ligne devient le projet commun de son collage.
 
     Rend `(valeur de projet, nom)` ou None.
     """
@@ -222,6 +244,8 @@ def projet_premiere_ligne(nettes, base, projets):
         return None
     if len(premiere.texte) > LONGUEUR_MAX_PROJET_LIGNE:
         return None
+    if not nettes[1].avait_puce and all(_commence_par_un_verbe(n) for n in nettes[:2]):
+        return None  # « Demander le devis / Trier les factures » : une liste de tâches, sans titre
     lecture = analyser(premiere.texte, base['aujourdhui'], base['maintenant'], projets=projets)
     if lecture.jetons:
         return None
@@ -338,20 +362,24 @@ def _lignes_du_collage(numero, nettes, base, projets, depart, commun):
 
 def marquer_doublons(lignes, taches_ouvertes, projets):
     """§1.10.8-9 : doublon d'une tâche ouverte ou d'une ligne précédente ; projet suggéré."""
+    # ATCH39 : clé (titre, projet) ; `None` = tout projet, pour une ligne qui n'en a pas.
     ouvertes = {}
-    for identifiant, titre in taches_ouvertes:
-        ouvertes.setdefault(cle_nom(titre), identifiant)
+    for identifiant, titre, projet_id in taches_ouvertes:
+        for projet in (None, projet_id):
+            ouvertes.setdefault((cle_nom(titre), projet), identifiant)
     vues = {}
     for ligne in lignes:
         if ligne['etape_de'] is not None:
             continue
-        cle = cle_nom(ligne['titre'])
-        if cle and cle in ouvertes:
+        titre, nouveau = cle_nom(ligne['titre']), ligne['champs'].get('nouveau_projet')
+        cle = (titre, cle_nom(nouveau['nom']) if nouveau else ligne['champs'].get('projet_id'))
+        if titre and cle in ouvertes:
             ligne['doublon_de'], ligne['cochee'] = ouvertes[cle], False
-        elif cle and cle in vues:
+        elif titre and cle in vues:
             ligne['doublon_de_ligne'], ligne['cochee'] = vues[cle], False
-        elif cle:
-            vues[cle] = ligne['index']
+        elif titre:
+            for clef in (cle, (titre, None)):
+                vues.setdefault(clef, ligne['index'])
         if not _a_un_projet(ligne):
             ligne['projet_suggere'] = _projet_suggere(ligne['titre'], projets)
 
@@ -399,12 +427,13 @@ def decouper_collage(textes, aujourdhui, maintenant, projets=(), sections=(), et
     """Aperçu d'un ou plusieurs collages (rien n'est écrit).
 
     `textes` : un collage par élément (un par note). `taches_ouvertes` :
-    `(id, titre)` des tâches ouvertes du propriétaire (doublons). `projet_impose`
+    `(id, titre, projet_id)` des tâches ouvertes du propriétaire (doublons). `projet_impose`
     : valeur de projet (`resoudre_projet`) valable pour tout l'envoi, qui
     remplace la « première ligne = projet ». Rend `{'projets_communs',
     'lignes', 'projets_nouveaux'}` (forme de `saisie_apercu.json`).
     """
     textes = [textes] if isinstance(textes, str) else list(textes)
+    textes = [unicodedata.normalize('NFC', texte) for texte in textes]
     projets = tuple(projets)
     base = {'aujourdhui': aujourdhui, 'maintenant': maintenant, 'sections': tuple(sections),
             'etiquettes': tuple(etiquettes), 'est_ouvre': est_ouvre}
