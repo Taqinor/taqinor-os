@@ -38,7 +38,9 @@ class MesHeuresSerializer(serializers.Serializer):
 @extend_schema(
     methods=['PUT'], request=MesHeuresSerializer,
     responses={200: MesHeuresSerializer, 400: inline_serializer(
-        'MesHeuresRefusees', {'detail': serializers.CharField()})})
+        'MesHeuresRefusees', {'detail': serializers.CharField()}),
+        409: inline_serializer(
+            'MesHeuresImpossibles', {'detail': serializers.CharField()})})
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAnyRole])
 @parser_classes([JSONParser])
@@ -54,8 +56,10 @@ def mes_heures(request):
                 status=status.HTTP_400_BAD_REQUEST)
         refus = heures.regler(user, company, **corps.validated_data)
         if refus:
+            # Des heures bien écrites mais impossibles (début = fin…) : 409,
+            # comme tout refus d'état ; 400 reste la saisie mal formée.
             return Response(
-                {'detail': refus}, status=status.HTTP_400_BAD_REQUEST)
+                {'detail': refus}, status=status.HTTP_409_CONFLICT)
     return Response(MesHeuresSerializer(heures.lire(user, company)).data)
 
 

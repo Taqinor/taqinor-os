@@ -275,7 +275,8 @@ class LivraisonDiffereeTests(_Base):
                            ('12:00', '12:00')):
             refus = api.put(URL_HEURES, {'debut': debut, 'fin': fin},
                             format='json')
-            self.assertEqual(refus.status_code, 400, refus.data)
+            self.assertEqual(refus.status_code, 409, refus.data)
+            self.assertTrue(refus.data['detail'])
         self.assertFalse(
             api.put(URL_HEURES, {}, format='json').data['personnelles'])
 
