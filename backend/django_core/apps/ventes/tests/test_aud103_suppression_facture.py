@@ -259,6 +259,13 @@ class TestSuppressionFacture(TestCase):
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=piece,
             quantite=Decimal('1'), created_by=self.superuser)
+        # « Qui paie ? » (D3) — sans décision écrite, la facture est refusée.
+        for ligne in ('materiel', 'main_oeuvre', 'deplacement'):
+            r = self.api_su.post(
+                f'/api/django/sav/tickets/{ticket.id}/couverture/decider/',
+                {'ligne': ligne, 'verdict': 'payant', 'motif': 'Hors garantie'},
+                format='json')
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
         r = self.api_su.post(f'/api/django/sav/tickets/{ticket.id}/facturer/')
         self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
         brouillon = Facture.objects.get(pk=r.data['facture_id'])

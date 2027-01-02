@@ -455,6 +455,17 @@ class PortesSavInterventionNumeroTests(TestCase):
             quantite=Decimal('1'), created_by=self.user)
         return ticket
 
+    def _ticket_decide(self, produit):
+        ticket = self._ticket(produit)
+        # « Qui paie ? » (D3) — sans décision écrite, la facture est refusée.
+        for ligne in ('materiel', 'main_oeuvre', 'deplacement'):
+            r = self.api.post(
+                f'/api/django/sav/tickets/{ticket.id}/couverture/decider/',
+                {'ligne': ligne, 'verdict': 'payant', 'motif': 'Hors garantie'},
+                format='json')
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        return ticket
+
     def _intervention(self, produit, ticket=None):
         from apps.installations.models import (
             ConsommationLigne, Installation, Intervention,
@@ -490,7 +501,7 @@ class PortesSavInterventionNumeroTests(TestCase):
         self.assertEqual(Facture.objects.get(pk=facture.pk).reference, attendu)
 
     def test_ticket_sav_brouillon_sans_numero_legal(self):
-        ticket = self._ticket(self._onduleur())
+        ticket = self._ticket_decide(self._onduleur())
         r = self.api.post(
             f'/api/django/sav/tickets/{ticket.id}/facturer/', {},
             format='json')
@@ -597,6 +608,7 @@ class PorteInterventionTicketTests(TestCase):
     setUp = PortesFacturationTests.setUp
     _onduleur = PortesSavInterventionNumeroTests._onduleur
     _ticket = PortesSavInterventionNumeroTests._ticket
+    _ticket_decide = PortesSavInterventionNumeroTests._ticket_decide
     _intervention = PortesSavInterventionNumeroTests._intervention
 
     def _generer(self, interv):
@@ -607,7 +619,7 @@ class PorteInterventionTicketTests(TestCase):
     def test_intervention_rattachee_ticket_refusee(self):
         from apps.ventes.models import Facture
         onduleur = self._onduleur()
-        ticket = self._ticket(onduleur)
+        ticket = self._ticket_decide(onduleur)
         r = self.api.post(
             f'/api/django/sav/tickets/{ticket.id}/facturer/', {},
             format='json')
