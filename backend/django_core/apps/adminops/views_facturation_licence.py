@@ -13,7 +13,6 @@ Aucune passerelle de paiement : « payée » est un pointage MANUEL du fondateur
 """
 from __future__ import annotations
 
-import logging
 from datetime import date
 
 from django.http import HttpResponse
@@ -33,8 +32,6 @@ from authentication.views_console import IsSuperuserConsole
 
 from .models import FactureLicence
 from .serializers import FactureLicenceSerializer
-
-logger = logging.getLogger(__name__)
 
 
 def _premier_jour(valeur):
@@ -246,14 +243,9 @@ class FactureLicenceExportCsvView(APIView):
 
 
 def _plan_du_tenant(company):
-    """Code de plan courant, lu derrière une garde d'import.
+    """Code du palier auquel la société est abonnée (``''`` sans palier).
 
-    Le modèle `PlanLicence` / `has_feature` appartient à une AUTRE lane : tant
-    qu'il n'est pas fondu, on renvoie simplement une chaîne vide au lieu de
-    hand-rouler un substitut local."""
-    try:
-        from apps.parametres.feature_flags import plan_code_for_company
-        return plan_code_for_company(company) or ''
-    except Exception:  # noqa: BLE001 — la lane plan n'est pas encore fondue (D-ENF22-BLE001)
-        logger.warning("views_facturation_licence._plan_du_tenant : erreur ignorée (mode dégradé)", exc_info=True)
-        return ''
+    ERR125 — plus de garde d'import : une panne se voit au lieu de facturer
+    un palier vide."""
+    from apps.parametres.feature_flags import plan_code_for_company
+    return plan_code_for_company(company)

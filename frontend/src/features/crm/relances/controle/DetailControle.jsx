@@ -74,7 +74,7 @@ const LISTES = [
   },
   {
     cle: 'sans_prochaine_etape',
-    titre: () => 'Dossiers sans prochaine étape',
+    titre: () => 'Fiches sans prochaine étape',
     tone: 'danger',
     // Ligne du contrat (`exemple_alerte`) : `stage` est une clé de STAGES.py,
     // dite avec le libellé FR des constantes du frontend (`features/crm/stages`,
@@ -95,10 +95,10 @@ const LISTES = [
     // CADV88 (D-CADV-4) — une veille (Standby) dont la date est dépassée : le retard
     // est servi en JOURS OUVRÉS (`depuis_jours_ouvres`), jamais recalculé ici.
     cle: 'standby_echus',
-    titre: () => 'Standby échus',
+    titre: () => 'Standby en retard',
     tone: 'warning',
     detail: (l) => (l.depuis_jours_ouvres == null ? ''
-      : `échu depuis ${joursOuvres(l.depuis_jours_ouvres)}`),
+      : `en retard de ${joursOuvres(l.depuis_jours_ouvres)}`),
   },
   {
     cle: 'premier_contact_hors_delai',
@@ -122,17 +122,31 @@ const LISTES = [
   },
 ]
 
-function LigneException({ liste, ligne, navigate }) {
+// Une liste sans entrée ci-dessus (les six sorts de la période) : l'échéance de l'étape, et c'est tout.
+const LISTE_SIMPLE = { detail: (l) => (l.due_date ? `prévue le ${jjmm(l.due_date)}` : ''), reportee: true }
+const listeDe = (cle) => LISTES.find((l) => l.cle === cle) ?? { cle, ...LISTE_SIMPLE }
+
+/** Le titre d'une liste d'exceptions, seuils servis compris. */
+// eslint-disable-next-line react-refresh/only-export-components -- le titre vit avec la liste qu'il nomme
+export const titreDeListe = (cle, seuils) => listeDe(cle).titre?.(seuils) ?? cle
+
+/** L5S-162 — la même ligne, dans la page entière du contrôle ; `children` : ses gestes. */
+export function LigneDeListe({ cle, ligne, navigate, children }) {
+  return <LigneException liste={listeDe(cle)} ligne={ligne} navigate={navigate}>{children}</LigneException>
+}
+
+function LigneException({ liste, ligne, navigate, children }) {
   const type = ligne.type_etape ? nomType(ligne.type_etape) : ''
   const etiquette = liste.etiquette ? liste.etiquette(ligne) : ''
   const meta = [
     type && type !== ligne.libelle ? type : '',
     liste.detail(ligne),
-    liste.reportee && ligne.nb_reports >= 1 ? phraseReportee(ligne.nb_reports) : '',
+    liste.reportee && ligne.nb_reports >= 1
+      ? `${phraseReportee(ligne.nb_reports)}${ligne.prevu_au_depart ? `, prévue au départ le ${jjmm(ligne.prevu_au_depart)}` : ''}` : '',
     ligne.owner_nom ? `Responsable : ${ligne.owner_nom}` : '',
   ].filter(Boolean).join(' · ')
   return (
-    <li className="rounded-md border border-border p-2 text-sm" data-testid="controle-exception-ligne">
+    <li className={children ? 'cs-ctl-ligne' : 'rounded-md border border-border p-2 text-sm'} data-testid="controle-exception-ligne">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <LienLead leadId={ligne.lead} nom={ligne.lead_nom} navigate={navigate} />
         {ligne.libelle && <span>{ligne.libelle}</span>}
@@ -140,6 +154,7 @@ function LigneException({ liste, ligne, navigate }) {
         {ligne.est_tache && liste.cle !== 'taches_en_attente' && <Badge tone="primary">Tâche</Badge>}
       </div>
       {meta && <p className="mt-0.5 text-xs text-muted-foreground">{meta}</p>}
+      {children}
     </li>
   )
 }
@@ -152,7 +167,7 @@ function BlocException({
   const reste = bloc.total - lignes.length
   return (
     <div data-testid={`controle-exception-${liste.cle}`}>
-      <h5 className="text-sm font-semibold">
+      <h4 className="text-sm font-semibold">
         <button
           type="button" aria-expanded={ouvert} aria-controls={id} onClick={onBasculer}
           className="focus-ring flex w-full items-center gap-1.5 rounded-md py-1 text-left"
@@ -163,7 +178,7 @@ function BlocException({
           <span>{liste.titre(seuils)}</span>
           <Badge tone={liste.tone} data-testid={`controle-total-${liste.cle}`}>{nombre(bloc.total)}</Badge>
         </button>
-      </h5>
+      </h4>
       {ouvert && (
         <div id={id} className="mt-1 flex flex-col gap-1.5">
           <ul className="flex flex-col gap-1.5">
@@ -203,7 +218,7 @@ export function Exceptions({ exceptions, seuils, navigate }) {
   })
   return (
     <section data-testid="controle-exceptions" className="flex flex-col gap-1.5">
-      <h4 className="text-sm font-semibold">À traiter en priorité</h4>
+      <h3 className="text-sm font-semibold">À traiter en priorité</h3>
       {presentes.length === 0 ? (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Forme glyphe="●" className="text-success" />
@@ -237,7 +252,7 @@ export function DetailParEtape({ parType }) {
   if (!parType || parType.length === 0) return null
   return (
     <section data-testid="controle-detail">
-      <h4 className="text-sm font-semibold">
+      <h3 className="text-sm font-semibold">
         <button
           type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((o) => !o)}
           className="focus-ring flex items-center gap-1.5 rounded-md py-1 text-left"
@@ -247,7 +262,7 @@ export function DetailParEtape({ parType }) {
             : <ChevronRight className="size-4 shrink-0" aria-hidden="true" />}
           Détail par étape
         </button>
-      </h4>
+      </h3>
       {ouvert && (
         <div id={id} className="mt-1 flex flex-col gap-1.5">
           <TableauDefilant enveloppe="overflow-x-auto" className="w-full text-xs">
@@ -319,11 +334,11 @@ export function PremierContactEtResultats({ donnees }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <section className="rounded-lg border border-border p-3" data-testid="controle-premier-contact">
-        <h4 className="text-sm font-semibold">Premier contact</h4>
+        <h3 className="text-sm font-semibold">Premier contact</h3>
         <p className="mt-1 text-sm text-muted-foreground">{phrasePremierContact(donnees.premier_contact)}</p>
       </section>
       <section className="rounded-lg border border-border p-3" data-testid="controle-resultats">
-        <h4 className="text-sm font-semibold">Résultats de la période</h4>
+        <h3 className="text-sm font-semibold">Résultats de la période</h3>
         <p className="mt-1 text-sm text-muted-foreground">{phraseResultats(donnees.resultats)}</p>
       </section>
     </div>
@@ -339,7 +354,7 @@ export function CommentLire({ seuils }) {
   const lignes = lignesLecture(seuils)
   return (
     <section data-testid="controle-comment-lire">
-      <h4 className="text-xs font-medium text-muted-foreground">
+      <h3 className="text-xs font-medium text-muted-foreground">
         <button
           type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((o) => !o)}
           className="focus-ring flex items-center gap-1.5 rounded-md py-1 text-left hover:text-foreground"
@@ -349,7 +364,7 @@ export function CommentLire({ seuils }) {
             : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
           Comment lire ce bloc
         </button>
-      </h4>
+      </h3>
       {ouvert && (
         <ul id={id} className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
           {lignes.map((ligne) => (

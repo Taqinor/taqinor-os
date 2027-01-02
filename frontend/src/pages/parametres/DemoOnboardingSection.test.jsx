@@ -14,6 +14,7 @@ vi.mock('../../features/auth/store/authSlice', () => ({ fetchMe: () => ({ type: 
 
 import DemoOnboardingSection from './DemoOnboardingSection'
 import OnboardingSection from './OnboardingSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 function renderAvec(user, contenu) {
   apiMock.get.mockImplementation(() => Promise.resolve({ data: [] }))
@@ -55,5 +56,31 @@ describe('DemoOnboardingSection (NTDMO27)', () => {
     expect(screen.queryByText(/Premiers pas/i)).toBeNull()
     const urls = apiMock.get.mock.calls.map(([url]) => url)
     expect(urls.filter((u) => /tours|items-masques/.test(u))).toEqual([])
+  })
+})
+
+// TP-42 — mode présentation et remise à zéro : le serveur a sa propre règle.
+describe('TP-42 démonstration en lecture seule', () => {
+  const monter = (auth) => renderAvecAuth(<DemoOnboardingSection />, { user: DEMO, ...auth })
+
+  it('responsable avec les paramètres : les deux cartes le disent, sans commande', () => {
+    monter({ role: 'responsable', role_nom: 'Chef', permissions: ['parametres_modifier'] })
+    expect(screen.getAllByTestId('section-lecture-seule')).toHaveLength(2)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Réinitialiser/ })).toBeNull()
+  })
+
+  it('porteur du droit de remise à zéro : il garde ce geste', () => {
+    monter({ role: 'responsable', role_nom: 'Chef', permissions: ['peut_reinitialiser_demo'] })
+    expect(screen.getByRole('button', { name: /Réinitialiser/ })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('super-administrateur : rien ne change', () => {
+    renderAvecAuth(<DemoOnboardingSection />,
+      { user: { ...DEMO, is_superuser: true }, role: 'admin', role_nom: null, permissions: [] })
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByRole('checkbox')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Réinitialiser/ })).toBeInTheDocument()
   })
 })

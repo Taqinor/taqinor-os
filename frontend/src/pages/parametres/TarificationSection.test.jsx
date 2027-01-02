@@ -27,6 +27,7 @@ vi.mock('../../api/parametresApi', () => ({
 }))
 
 vi.mock('../../ui/confirm', () => ({
+  useConfirmDialog: () => ({ confirm: () => Promise.resolve(true) }),
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 
@@ -56,9 +57,9 @@ function champsServis() {
 const CHAMPS_LOT5 = champsServis()
 
 // ALEC28 — l'écran lit le droit `journal_activite_voir` (historique masqué sans).
-function rendreEcran() {
+function rendreEcran(auth = { role: 'admin', role_nom: null, permissions: [] }) {
   const store = configureStore({
-    reducer: { auth: (s = { role: 'admin', role_nom: null, permissions: [] }) => s },
+    reducer: { auth: (s = auth) => s },
   })
   return render(<Provider store={store}><TarificationSection /></Provider>)
 }
@@ -423,5 +424,50 @@ describe('AERR56 — lecture rejetée : jamais enregistrable', () => {
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByRole('button', { name: /Enregistrer/ })).toBeEnabled()
     expect(getTariffSettings).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('TP-39 tarification : réseau coupé', () => {
+  it('une phrase reste à côté du bouton', async () => {
+    const user = userEvent.setup()
+    updateTariffSettings.mockRejectedValue(new Error('Network Error'))
+    await rendreVierge()
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    expect(await screen.findByText(/Non enregistré, votre saisie est gardée\./))
+      .toHaveAttribute('role', 'alert')
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement et une phrase le dit.
+describe('TP-42 TarificationSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', async () => {
+    rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
+    await waitFor(() => expect(champ('tou_source')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+  })
+})
+
+describe('Grille horaire au téléphone', () => {
+  it('trois heures par ligne pour que le nom de la tranche reste lisible', async () => {
+    await rendreVierge()
+    const heure = document.querySelector('input[aria-label$=" 00 h"]')
+    expect(heure.closest('.grid')).toHaveClass('grid-cols-3')
+    expect(heure).toHaveClass('px-1.5')
+  })
+})
+
+describe('TP-40 — portée de la tarification', () => {
+  const phrase = /règle de l’aide FDA changent aussi sur les devis agricoles déjà envoyés/
+
+  it('paraît à côté du bouton, et pas en lecture seule', async () => {
+    await rendreVierge()
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+    expect(screen.getByText(/^Barème ONEE résidentiel et redevance compteur/))
+      .toBeInTheDocument()
+    cleanup()
+    rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
+    expect(await screen.findByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByText(phrase)).toBeNull()
   })
 })

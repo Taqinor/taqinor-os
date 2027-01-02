@@ -55,6 +55,8 @@ class ItemPur:
     jalon: bool = False
     confidentielle: bool = False
     created_at: datetime | None = None
+    #: Posée à un jour futur pendant le jour lu (`selectors.journee.reportees_ce_jour`).
+    reportee_ce_jour: bool = False
 
 
 @dataclass(frozen=True)
@@ -185,7 +187,9 @@ def _dans(d, debut, fin):
 
 
 def raison_presse(item, J, travailles):
-    """`retard`, `echeance_passee`, `echeance_proche` (dans cet ordre) ou None."""
+    """`retard`, `echeance_passee`, `echeance_proche` (dans cet ordre) ou None ; None le jour où elle a été reportée."""
+    if item.reportee_ce_jour:
+        return None
     if _dans(item.jour_prevu, J - timedelta(days=7), J - timedelta(days=1)):
         return RaisonPropose.RETARD
     if _dans(item.echeance, J - timedelta(days=7), J - timedelta(days=1)):

@@ -64,6 +64,17 @@ def entier_requete(request, nom):
     return None if brut is None else int(brut)
 
 
+def entier_ou_none(brut):
+    """ADNV36 — ``brut`` en entier positif, ou ``None`` s'il n'en est pas un.
+    ``isdigit()`` accepte « ² » que ``int()`` refuse : jamais une 500."""
+    if not brut.isdigit():
+        return None
+    try:
+        return int(brut)
+    except ValueError:
+        return None
+
+
 def choix_requete(request, nom, choix):
     """CI #997 (2) — paramètre à ``enum`` publiée : absent → ``None`` ;
     répété ou hors liste (``?concevable=AAA``) → 400 nommant le paramètre."""

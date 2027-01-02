@@ -1,6 +1,6 @@
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -56,6 +56,8 @@ vi.mock('../../api/crmApi', () => ({
     saveEquipe: saveEquipeCom, getDispatch, attribuerLead, getEquipes: getEquipesCom,
     getAssignableUsers, getReglesAttribution, saveRegleAttribution, saveReglagesDispatch, getCanaux,
     getCockpitEquipe, saveObjectif, deleteObjectif,
+    // Le tableau du jour et la permanence de la page Équipe : lus, pas l'objet de ces essais.
+    getControleSuivi: () => Promise.reject(new Error('hors sujet')), getPermanences: () => Promise.reject(new Error('hors sujet')),
   },
 }))
 vi.mock('../../api/rolesApi', () => ({ default: rolesMock }))
@@ -70,6 +72,9 @@ vi.mock('../../api/installationsApi', () => ({
 
 import EquipeTerrainSection from './EquipeTerrainSection'
 import EquipeSection from './EquipeSection'
+import ReglesAttributionEditor from './ReglesAttributionEditor'
+import EquipesCommercialesSection from './EquipesCommercialesSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
 import AttributionLeadsPage from '../crm/AttributionLeadsPage'
 import CockpitEquipePage from '../crm/CockpitEquipePage'
 import { MemoryRouter } from 'react-router-dom'
@@ -377,13 +382,19 @@ describe('AttributionLeadsPage (attribution des leads)', () => {
 })
 
 describe('CockpitEquipePage (cockpit d’équipe)', () => {
-  const monter = () => render(<MemoryRouter><CockpitEquipePage /></MemoryRouter>)
+  const store = configureStore({ reducer: { auth: (s = { role: 'responsable', permissions: [] }) => s } })
+  const monter = () => render(
+    <Provider store={store}><MemoryRouter><CockpitEquipePage /></MemoryRouter></Provider>,
+  )
+  // Les lignes des trois tableaux de la période (le tableau du jour a les siennes).
+  const rangees = () => ['Objectifs', 'Discipline de suivi', 'Pipeline']
+    .flatMap((nom) => within(screen.getByRole('region', { name: nom })).getAllByRole('row'))
 
   it('affiche les membres avec réalisé / cible et pourcentage', async () => {
     getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
     monter()
     expect(await screen.findByText('Octobre 2026')).toBeInTheDocument()
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = rangees().find((r) => within(r).queryByText('Sara'))
     expect(within(ligne).getByText('36')).toBeInTheDocument()
     expect(within(ligne).getByText(/\/ 40/)).toBeInTheDocument()
     expect(within(ligne).getByText('90 %')).toBeInTheDocument()
@@ -394,7 +405,7 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
     monter()
     await screen.findByText('Octobre 2026')
-    const lignes = screen.getAllByRole('row')
+    const lignes = rangees()
     // Badge « Responsable » sur la ligne du responsable (une fois par tableau), jamais sur un membre.
     const meryem = lignes.filter((r) => within(r).queryByText('Meryem'))
     expect(meryem).toHaveLength(3)
@@ -418,7 +429,7 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     const user = userEvent.setup()
     monter()
     await screen.findByText('Octobre 2026')
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = rangees().find((r) => within(r).queryByText('Sara'))
     await user.click(within(ligne).getByRole('button', { name: /Fixer un objectif/ }))
     await user.type(await screen.findByLabelText('Cible'), '30')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
@@ -432,12 +443,117 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     const user = userEvent.setup()
     monter()
     await screen.findByText('Octobre 2026')
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = rangees().find((r) => within(r).queryByText('Sara'))
     await user.click(within(ligne).getByText(/\/ 40/))
     const champ = await screen.findByLabelText('Cible')
     await user.clear(champ)
     await user.type(champ, '50')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(saveObjectif).toHaveBeenCalledWith(31, { cible: '50.00' }))
+  })
+})
+
+// TP-42 — équipes en lecture seule selon le droit que le serveur exige.
+const EQUIPE_COM = {
+  id: 7, nom: 'Casa', membres: [4, 5], responsable: 3, confirmation_responsable: true, actif: true,
+}
+
+describe('TP-42 équipes commerciales et terrain en lecture seule', () => {
+  const lecteur = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir', 'crm_voir'] }
+
+  it('terrain : ni ajout, ni suppression, ni modification', async () => {
+    getEquipes.mockResolvedValue({ data: EQUIPES })
+    renderAvecAuth(<EquipeTerrainSection assignables={USERS} />,
+      { ...lecteur, permissions: ['parametres_voir', 'parametres_modifier'] })
+    expect(await screen.findByDisplayValue('Équipe Nord')).toBeDisabled()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Nouvelle équipe terrain')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Archiver|Réactiver|Supprimer/ })).toBeNull()
+  })
+
+  const monterCom = async (auth, reglables = []) => {
+    getEquipesCom.mockResolvedValue({ data: [EQUIPE_COM] })
+    getDispatch.mockResolvedValue({ data: { equipes_reglables: reglables } })
+    renderAvecAuth(<EquipesCommercialesSection assignables={USERS} />, auth)
+    await screen.findByDisplayValue('Casa')
+  }
+
+  it('responsable avec les paramètres : l’équipe et les règles sont en lecture seule', async () => {
+    await monterCom({ role: 'responsable', role_nom: 'Chef', permissions: ['crm_modifier', 'parametres_modifier'], user: { id: 9 } })
+    expect(screen.getByDisplayValue('Casa')).toBeDisabled()
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ajouter une règle|Supprimer|Archiver/ })).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Commercial par défaut' })).toBeDisabled()
+  })
+
+  it('responsable de l’équipe : il garde le réglage des règles, pas l’équipe', async () => {
+    await monterCom({ role: 'responsable', role_nom: 'Chef', permissions: ['crm_modifier'], user: { id: 3 } })
+    expect(screen.getByDisplayValue('Casa')).toBeDisabled()
+    expect(await screen.findByRole('button', { name: /Ajouter une règle/ })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'Commercial par défaut' })).toBeEnabled()
+  })
+
+  it('administrateur : rien ne change', async () => {
+    await monterCom({ role: 'admin', role_nom: null, permissions: [], user: { id: 1 } })
+    expect(screen.getByDisplayValue('Casa')).toBeEnabled()
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getByRole('button', { name: /Ajouter une règle/ })).toBeEnabled()
+    expect(getDispatch).not.toHaveBeenCalled()
+  })
+})
+
+// TP-39 — « Enregistrer » d'une règle répond à côté du bouton.
+describe('TP-39 règle d’attribution : retour près du bouton', () => {
+  const REGLE = { id: 1, villes: 'Rabat', membre: 4, actif: true, ordre: 0 }
+
+  const monter = async () => {
+    getReglesAttribution.mockResolvedValue({ data: [REGLE] })
+    render(<ReglesAttributionEditor
+      equipe={{ id: 7, nom: 'Casa', confirmation_responsable: true, membres: [4, 5] }}
+      assignables={[{ id: 4, username: 'nadia' }]} onSaveReglages={vi.fn()} />)
+    return (await screen.findAllByTestId('regle-attribution'))[0]
+  }
+  const enregistrer = (ligne) => fireEvent.click(within(ligne).getByRole('button', { name: 'Enregistrer' }))
+
+  it('réussite : « Enregistré » dans la ligne, effacé à la modification suivante', async () => {
+    const ligne = await monter()
+    enregistrer(ligne)
+    expect(await within(ligne).findByRole('status')).toHaveTextContent('Enregistré')
+    fireEvent.change(within(ligne).getByDisplayValue('Rabat'), { target: { value: 'Salé' } })
+    expect(within(ligne).queryByRole('status')).toBeNull()
+  })
+
+  it('échec : la phrase est près du bouton et la saisie reste', async () => {
+    saveRegleAttribution.mockRejectedValueOnce({ response: { status: 500 } })
+    const ligne = await monter()
+    fireEvent.change(within(ligne).getByDisplayValue('Rabat'), { target: { value: 'Salé' } })
+    enregistrer(ligne)
+    expect(await within(ligne).findByRole('alert')).toHaveTextContent('Non enregistré, votre saisie est gardée.')
+    expect(within(ligne).getByDisplayValue('Salé')).toBeInTheDocument()
+  })
+
+  it('nouvelle règle : « Enregistré » reste après le rechargement', async () => {
+    saveRegleAttribution.mockResolvedValueOnce({ data: { id: 2 } })
+    getReglesAttribution.mockResolvedValueOnce({ data: [] })
+      .mockResolvedValue({ data: [{ ...REGLE, id: 2 }] })
+    render(<ReglesAttributionEditor
+      equipe={{ id: 7, nom: 'Casa', confirmation_responsable: true, membres: [4, 5] }}
+      assignables={[{ id: 4, username: 'nadia' }]} onSaveReglages={vi.fn()} />)
+    // La première lecture (liste vide) doit être rendue avant d'ajouter.
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter une règle/ }))
+    const neuve = screen.getByTestId('regle-attribution')
+    fireEvent.change(within(neuve).getByRole('combobox'), { target: { value: '4' } })
+    enregistrer(neuve)
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+    expect(screen.getByDisplayValue('Rabat')).toBeInTheDocument()
+  })
+})
+
+describe('Organisation à 320 px', () => {
+  it('les trois onglets passent à la ligne au lieu de sortir de l’écran', async () => {
+    mockMatchMedia(false)
+    monterOrg()
+    expect(await screen.findByRole('tablist', { name: 'Organisation' })).toHaveClass('flex-wrap')
   })
 })

@@ -329,7 +329,7 @@ except Exception as exc: print('nettoyage', exc)`))
   const p = await ecran(page, suivi, testInfo, co.nom, { viewport: { width: 1600, height: 1000 } })
   const fichier = `piece-aerr61-${m}.pdf`
   await lireJson(await p.request.post(`${API}/records/attachments/`, { ...T, multipart: { model: 'crm.lead', id: String(lead), file: { name: fichier, mimeType: 'application/pdf', buffer: PDF } } }), 'pièce jointe')
-  const LECTURE = /\/api\/django\/records\/attachments\/\?/
+  const LECTURE = /\/api\/django\/ged\/pieces\/\?/
   const avis = p.getByRole('alert').filter({ hasText: 'Pièces jointes non chargées.' })
   const ouvrirPieces = async () => {
     await p.goto(`/crm/leads/${lead}`)
@@ -339,7 +339,7 @@ except Exception as exc: print('nettoyage', exc)`))
   await ouvrirPieces()
   await expect(avis, 'avis « Pièces jointes non chargées »').toBeVisible({ timeout: 30_000 })
   await expect(avis.getByRole('button', { name: 'Réessayer' })).toBeVisible()
-  await expect(p.getByText('Aucune pièce jointe.'), 'jamais « Aucune pièce jointe. » sur une lecture rejetée').toHaveCount(0)
+  await expect(p.getByText('Aucune pièce pour le moment.'), 'jamais « Aucune pièce » sur une lecture rejetée').toHaveCount(0)
   await cliche(p, 'PF12.3-AERR61', 'lecture-coupee')
   // « Réessayer » relance la lecture (API rétablie) et montre la pièce servie.
   await coupure.lever()
@@ -374,7 +374,7 @@ Notification.objects.filter(recipient_id=${co.id}).delete()`))
   const p = await ecran(page, suivi, testInfo, co.nom)
   const cloche = p.getByRole('button', { name: /^Notifications : \d+\+?$/ }).first()
   const panneau = p.locator('.nb-panel')
-  const lues = panneau.locator('.nb-item').filter({ hasText: `AERR127 lue` })
+  const lues = panneau.locator('.nb-ligne').filter({ hasText: `AERR127 lue` })
   const FIL = /\/api\/django\/notifications\/notifications\/\?/
   // Le panneau se ferme par un clic hors de lui ou un second clic sur la cloche (Échap ne le ferme pas).
   const ouvrir = async () => { await cloche.click({ timeout: 60_000 }); await expect(panneau).toBeVisible({ timeout: 30_000 }) }
@@ -393,14 +393,14 @@ sortie(1)`)
   await expect.poll(() => coupure.hits.n, { message: 'le fil a été relu (sondage) et la lecture rejetée', timeout: 75_000 }).toBeGreaterThan(0)
   await ouvrir()
   await expect(lues, 'sondage rejeté : les 3 notifications restent dans le menu').toHaveCount(3, { timeout: 30_000 })
-  await expect(panneau.getByText('Rien à signaler 🎉'), 'jamais « Rien à signaler » sur un sondage rejeté').toHaveCount(0)
+  await expect(panneau.getByText('Rien n’attend un geste de vous.'), 'jamais le message vide sur un sondage rejeté').toHaveCount(0)
   await cliche(p, 'PF12.3-AERR127', 'sondage-rejete')
   await fermer()
   // Persistance : API rétablie, recharger ⇒ le fil relu montre les 4 (base).
   await coupure.lever()
   await p.reload()
   await ouvrir()
-  await expect(panneau.locator('.nb-item').filter({ hasText: 'AERR127' }), 'après rechargement : 4 notifications').toHaveCount(4, { timeout: 30_000 })
+  await expect(panneau.locator('.nb-ligne').filter({ hasText: 'AERR127' }), 'après rechargement : 4 notifications').toHaveCount(4, { timeout: 30_000 })
   const n = await py(`from apps.notifications.models import Notification
 sortie(Notification.objects.filter(recipient_id=${co.id}, title__startswith='AERR127').count())`)
   expect(n, 'en base : 4 notifications').toBe(4)
@@ -410,7 +410,7 @@ sortie(Notification.objects.filter(recipient_id=${co.id}, title__startswith='AER
   await p.reload()
   await ouvrir()
   await expect(panneau.getByText('Notifications indisponibles'), 'premier chargement rejeté : avis').toBeVisible({ timeout: 30_000 })
-  await expect(panneau.getByText('Rien à signaler 🎉')).toHaveCount(0)
+  await expect(panneau.getByText('Rien n’attend un geste de vous.')).toHaveCount(0)
   await cliche(p, 'PF12.3-AERR127', 'premier-chargement-rejete')
 })
 

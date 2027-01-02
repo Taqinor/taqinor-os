@@ -529,18 +529,12 @@ AutomationScheduledStep.objects.filter(rule_id=${regle.id}).delete(); Lead.objec
   }
 })
 
-// ── P3.3 — préférences : canal WhatsApp grisé « non disponible » ───────────────────────────────
+// ── P3.3 — « Mes notifications » : WhatsApp, que rien n'envoie, n'est pas proposé ───────────────
 etape('P3.3', ['APAR19', 'APAR45'], async ({ page }) => {
   await page.goto('/parametres/notifications')
-  await expect(page.getByText('non disponible').first()).toBeVisible({ timeout: 60_000 })
-  const indispo = page.getByRole('switch', { name: /non disponible/ })
-  const n = await indispo.count()
-  expect(n, 'cases du canal indisponible').toBeGreaterThan(0)
-  for (let i = 0; i < Math.min(n, 5); i += 1) {
-    await expect(indispo.nth(i)).toBeDisabled()
-    await expect(indispo.nth(i)).not.toBeChecked()
-  }
-  await expect(page.getByText(/whatsapp/i).first()).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Prospects et relances' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('list', { name: 'Par où vous êtes prévenu' })).not.toContainText(/whatsapp/i)
+  await expect(page.getByRole('switch', { name: /whatsapp/i })).toHaveCount(0)
 })
 
 // ── P3.4 — approuver deux fois la même demande : « Décision déjà prise » ────────────────────────

@@ -1,0 +1,83 @@
+{
+  "sha": "e778715c7c2ee2320bcb37328467d84ef9c4455d",
+  "date": "2027-01-01",
+  "groupe": "ADNV",
+  "verdict": "PASS",
+  "couvre": [
+    "ADNV1",
+    "ADNV31",
+    "ADNV39"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L5V2-ADNV39-pdf-nominale",
+      "taches": [
+        "ADNV39"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/l5-ventes/lot2/REJEU-ECRAN.md",
+      "oracles": {
+        "1": "PASS",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "PDF C&I rendus par le produit en fr, en et ar, pages regardees : 46,1 kWh nominal, jamais « utiles » ; depart une batterie « 16,08 kWh ». Captures adnv39-9x5kwh-p3-fr-en-ar.png, adnv32-depart-une-batterie-p2-fr-en-ar.png. Aucun 5xx pendant la passe."
+    },
+    {
+      "id": "L5V2-ADNV1-recomposition",
+      "taches": [
+        "ADNV1"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/l5-ventes/lot2/REJEU-ECRAN.md",
+      "oracles": {
+        "1": "PASS",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Recomposition de l'option avec batterie a l'ecran : une ligne tapee a la main est refusee avec la ligne nommee ; API du devis lue avant et apres chaque geste. Capture adnv1-refus-ligne-a-la-main.png."
+    },
+    {
+      "id": "L5V2-ADNV31-batterie-option",
+      "taches": [
+        "ADNV31"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/l5-ventes/lot2/REJEU-ECRAN.md",
+      "oracles": {
+        "1": "PASS",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Batterie posee dans la seule option avec batterie : reponses de l'API lues et PDF /proposal rendu. Capture adnv31-35-proposal.png."
+    }
+  ]
+}

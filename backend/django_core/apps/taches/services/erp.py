@@ -7,7 +7,7 @@
   `records.services.cloturer_a_faire_personnel` ; 200 partiel, une raison par refus ; UN geste.
 
 - `reverifier_liens` (TCH75) : étape de nuit appelée par `nocturne.executer` (TCH37) : l'état et le
-  libellé du lien de chaque tâche ouverte, tels que son propriétaire les voit.
+  libellé du lien de chaque tâche liée, tels que son propriétaire les voit.
 
 Activités lues par les SEULES portes de `records` (`selectors.py`, `services.py`).
 
@@ -28,7 +28,7 @@ from django.utils import timezone
 
 from apps.records.selectors import a_faire_personnels_de, activite_ouverte_de
 from apps.records.services import cloturer_a_faire_personnel
-from apps.taches.choix import CibleLiable, LienEtat, Source, StatutSuggestion, StatutTache
+from apps.taches.choix import CibleLiable, LienEtat, Source, StatutSuggestion
 from apps.taches.models.erp import SuggestionTache
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import Tache
@@ -51,8 +51,6 @@ PLAFOND_CONVERSION = 200
 #: Titre d'un à-faire sans résumé ni note (le nom que l'ERP lui donne, textes.md « Bandeau »).
 TITRE_A_FAIRE = 'À-faire personnel'
 LONGUEUR_TITRE = 280
-#: Tâches dont la nuit revérifie le lien (invariant 23 : « les tâches ouvertes »).
-OUVERTES = (StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)
 #: `suggestions/` sert au plus 20 suggestions (api.md §3.2).
 PLAFOND_SUGGESTIONS = 20
 #: Texte du geste « Pas utile » (le libellé du bouton, textes.md §2.5 ; aucun toast dédié).
@@ -186,8 +184,8 @@ def convertir_activites(user, *, ids=(), toutes=False):
 
 def _verdict(user, cible, object_id):
     """(`lien_etat`, libellé) d'un lien vu par son propriétaire `user` (spec-6a §3.2) : objet absent
-    de la société → `introuvable` ; archivé ou supprimé → `archive` ; présent mais hors de la
-    portée de `user` → `inaccessible` ; sinon `ok` et le libellé du moment. Libellé vide hors `ok`."""
+    de la société, hors de la portée de `user` ou en corbeille → `introuvable` ; archivé (et visible)
+    → `archive` ; sinon `ok` et le libellé du moment. Libellé vide hors `ok`."""
     from apps.records.serializers import resolve_target
 
     if cible not in CibleLiable.values or getattr(user, 'company', None) is None:
@@ -196,37 +194,36 @@ def _verdict(user, cible, object_id):
         _type, objet = resolve_target(cible, object_id, user.company)
     except ValueError:  # `CibleIntrouvable` en est une sous-classe
         return LienEtat.INTROUVABLE, ''
-    if getattr(objet, 'is_archived', False) or getattr(objet, 'is_deleted', False):
+    libelle = libelle_de_cible(user, cible, object_id)  # la portée AVANT l'archivage (D-ATCH-11)
+    if libelle is None or getattr(objet, 'is_deleted', False):
+        return LienEtat.INTROUVABLE, ''
+    if getattr(objet, 'is_archived', False):
         return LienEtat.ARCHIVE, ''
-    libelle = libelle_de_cible(user, cible, object_id)
-    if libelle is None:
-        return LienEtat.INACCESSIBLE, ''
     return LienEtat.OK, libelle
 
 
 def reverifier_liens(company_id, jour, *, maintenant=None):
-    """Nuit du `jour` : revérifie le lien ERP des tâches OUVERTES de la société (`lien_etat`,
+    """Nuit du `jour` : revérifie le lien ERP de toutes les tâches de la société (`lien_etat`,
     `lien_libelle`, `lien_verifie_le` ; invariant 23). Un lien `efface` (lead effacé) le reste. Écrit
     sans toucher `lock_version` ni `updated_at` (aucun conflit pour une fiche ouverte) → nombre de
     tâches revérifiées."""
     maintenant = maintenant or timezone.now()
     taches = list(
-        Tache.objects.filter(company_id=company_id, statut__in=OUVERTES, content_type__isnull=False,
-                             object_id__isnull=False)
+        Tache.objects.filter(company_id=company_id, content_type__isnull=False, object_id__isnull=False)
         .exclude(lien_etat=LienEtat.EFFACE)
-        .select_related('content_type', 'proprietaire', 'proprietaire__company'))
-    verdicts, revues = {}, []
+        .select_related('content_type', 'company', 'proprietaire', 'proprietaire__role'))
+    verdicts, revues = {}, {}  # revues : verdict → ids
     for tache in taches:
         cle = (tache.proprietaire_id, tache.content_type_id, tache.object_id)
         if cle not in verdicts:
             verdicts[cle] = _verdict_isole(tache)
         if verdicts[cle] is None:
-            continue  # revue F2 #2 : ce lien reste tel quel, les autres comptes sont revérifiés
-        tache.lien_etat, tache.lien_libelle = verdicts[cle]
-        tache.lien_verifie_le = maintenant
-        revues.append(tache)
-    Tache.objects.bulk_update(revues, ['lien_etat', 'lien_libelle', 'lien_verifie_le'], batch_size=500)
-    return len(revues)
+            continue  # revue F2 #2, ATCH70 : ce lien reste tel quel, les autres comptes sont revérifiés
+        revues.setdefault(verdicts[cle], []).append(tache.pk)
+    # Écriture conditionnelle : un effacement 09-08 posé pendant le passage n'est jamais écrasé.
+    return sum(Tache.objects.filter(pk__in=ids).exclude(lien_etat=LienEtat.EFFACE)
+               .update(lien_etat=etat, lien_libelle=libelle, lien_verifie_le=maintenant)
+               for (etat, libelle), ids in revues.items())
 
 
 # --- Suggestions venues de l'ERP (TCH71, regles.md §9) ----------------------------------------
@@ -390,10 +387,15 @@ def refuser_suggestion(user, suggestion_id):
 
 
 def _verdict_isole(tache):
-    """`_verdict` d'une tâche, ou `None` s'il lève (journal sans donnée personnelle : ids et classe)."""
+    """`_verdict` d'une tâche, lu dans SA société et avec le rôle que le propriétaire y a ; `None` s'il n'y opère
+    plus, ou si le verdict lève (journal sans donnée personnelle : ids et classe)."""
+    from apps.taches.auth_jeton import _poser_societe
+
     cible = f'{tache.content_type.app_label}.{tache.content_type.model}'
     try:
         with transaction.atomic():
+            if not _poser_societe(tache.proprietaire, tache):
+                return None
             return _verdict(tache.proprietaire, cible, tache.object_id)
     except Exception as erreur:  # noqa: BLE001 — un lien illisible n'arrête pas la nuit des autres comptes
         logger.error('taches.nocturne : lien de la tâche %s (compte %s) non revérifié (%s)',
