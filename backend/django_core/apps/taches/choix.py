@@ -302,6 +302,13 @@ class RaisonClotureErp(models.TextChoices):
     DEVIS_REFUSE = 'devis_refuse', 'devis refusé'
     DEVIS_EXPIRE = 'devis_expire', 'devis expiré'
     CHANTIER_ANNULE = 'chantier_annule', 'chantier annulé'
+    ACCEPTATION_ANNULEE = 'acceptation_annulee', 'acceptation du devis annulée'
+    CHANTIER_RECEPTIONNE = 'chantier_receptionne', 'chantier réceptionné'
+
+
+#: Choix DÉCLARÉS de la colonne `Tache.clos_par_erp`, figés comme la migration 0002 les a écrits : une raison de plus
+#: n'a besoin d'aucune migration (l'ERP seul écrit cette colonne, toujours depuis `RaisonClotureErp`).
+RAISONS_DE_LA_COLONNE = RaisonClotureErp.choices[:4]
 
 
 class StatutSuggestion(models.TextChoices):

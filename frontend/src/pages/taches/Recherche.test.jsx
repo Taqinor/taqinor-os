@@ -150,6 +150,22 @@ describe('TCH87 — Recherche', () => {
     expect(within(screen.getByRole('region', { name: 'Faites (1)' })).queryByText('Acheter du café')).toBeNull()
   })
 
+  it('une tâche fermée par l\'ERP a son groupe à part, jamais « Abandonnées » ; cochée, elle passe sous « Faites »', async () => {
+    const user = userEvent.setup()
+    api.rechercher.mockResolvedValue({ data: { projets: [], taches: [
+      item(13, 'Acheter du café', { statut: 'annule' }),
+      item(14, 'Préparer le chantier', { statut: 'annule', clos_par_erp: 'chantier_receptionne' }),
+    ] } })
+    monter()
+    const closes = await screen.findByRole('region', { name: "Closes par l'ERP (1)" })
+    expect(within(closes).getByText('Préparer le chantier')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Abandonnées (1)' })).queryByText('Préparer le chantier')).toBeNull()
+    api.terminerTache.mockResolvedValue({ data: { tache: { id: 14, statut: 'fait' }, geste_id: 9 } })
+    await user.click(within(closes).getByRole('checkbox'))
+    expect(await screen.findByRole('region', { name: 'Faites (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Closes par/ })).toBeNull()
+  })
+
   it('passe visuelle n° 46 — la loupe est DANS le champ (recherche.html), champ et filtres dans la rangée alignée', async () => {
     monter()
     const champ = screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })

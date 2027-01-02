@@ -155,6 +155,32 @@ def fermer_sur_devis_expire(sender, devis=None, **kwargs):
     return _devis_avance(devis, RaisonClotureErp.DEVIS_EXPIRE, ce_devis=True)
 
 
+def _fermer_preparer_le_chantier(company_id, devis_id, raison):
+    """« Préparer le chantier » du devis `devis_id` se ferme, avec sa raison."""
+    if company_id is None or not devis_id:
+        return 0
+    from apps.taches.services.erp import fermer_taches
+    return fermer_taches(company_id, raison, Q(cle=cle_suggestion(FamilleSuggestion.DEVIS_ACCEPTE, devis_id)))
+
+
+@receiver(devis_acceptation_annulee, dispatch_uid='taches.fermer_sur_acceptation_annulee')
+@abonne_best_effort
+def fermer_sur_acceptation_annulee(sender, devis=None, **kwargs):
+    """Acceptation annulée : il n'y a plus de chantier à préparer. Le devis accepté de nouveau la repropose
+    (`services/erp.py`, `_reproposer_si_defaite`)."""
+    return _fermer_preparer_le_chantier(getattr(devis, 'company_id', None), getattr(devis, 'pk', None),
+                                        RaisonClotureErp.ACCEPTATION_ANNULEE)
+
+
+@receiver(chantier_receptionne, dispatch_uid='taches.fermer_sur_chantier_receptionne')
+@abonne_best_effort
+def fermer_sur_chantier_receptionne(sender, installation=None, **kwargs):
+    """Chantier réceptionné : le préparer n'a plus de sens ; « Demander un avis », qui naît de cet événement, reste."""
+    return _fermer_preparer_le_chantier(getattr(installation, 'company_id', None),
+                                        getattr(installation, 'devis_id', None),
+                                        RaisonClotureErp.CHANTIER_RECEPTIONNE)
+
+
 @receiver(chantier_annule, dispatch_uid='taches.fermer_sur_chantier_annule')
 @abonne_best_effort
 def fermer_sur_chantier_annule(sender, installation=None, **kwargs):

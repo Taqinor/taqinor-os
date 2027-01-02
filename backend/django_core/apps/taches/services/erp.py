@@ -28,7 +28,7 @@ from django.utils import timezone
 
 from apps.records.selectors import a_faire_personnels_de, activite_ouverte_de
 from apps.records.services import cloturer_a_faire_personnel
-from apps.taches.choix import CibleLiable, LienEtat, Source, StatutSuggestion, StatutTache
+from apps.taches.choix import CibleLiable, LienEtat, RaisonClotureErp, Source, StatutSuggestion, StatutTache
 from apps.taches.models.erp import SuggestionTache
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import Tache
@@ -277,13 +277,30 @@ def _reproposer_si_retiree(suggestion):
         statut=StatutSuggestion.PROPOSEE, decidee_le=None, tache=None, created_at=maintenant, updated_at=maintenant))
 
 
+#: L'événement d'origine a été DÉFAIT : s'il se reproduit, le travail est à refaire.
+RAISONS_DEFAITES = (RaisonClotureErp.ACCEPTATION_ANNULEE, RaisonClotureErp.DEVIS_REFUSE, RaisonClotureErp.DEVIS_EXPIRE,
+                    RaisonClotureErp.CHANTIER_ANNULE)
+
+
+def _reproposer_si_defaite(suggestion):
+    """Vrai si la tâche née de `suggestion`, que l'ERP a FERMÉE parce que son événement a été défait, redevient une
+    suggestion neuve quand il se reproduit (devis accepté de nouveau). Une tâche encore ouverte, rouverte, faite ou
+    abandonnée par la personne n'est jamais reproposée."""
+    maintenant = timezone.now()
+    return bool(SuggestionTache.objects.filter(
+        pk=suggestion.pk, statut=StatutSuggestion.ACCEPTEE, tache__statut=StatutTache.ANNULE,
+        tache__clos_par_erp__in=RAISONS_DEFAITES).update(
+        statut=StatutSuggestion.PROPOSEE, decidee_le=None, tache=None, created_at=maintenant, updated_at=maintenant))
+
+
 def proposer_suggestion(company_id, *, famille, cle, titre, lead_id, cible, cible_id):
     """Propose la suggestion `cle` à chaque destinataire admis → nombre de suggestions créées ou reproposées.
 
     Anti-doublon : `get_or_create` sur (`company`, `proprietaire`, `cle`) — contrainte
     `taches_sugg_cle_uniq`. Une suggestion existante n'est reproposée que si le SYSTÈME l'avait retirée
-    (`retiree` : l'événement avait été annulé et se reproduit) ; refusée par l'utilisateur (« Pas utile »),
-    acceptée (tâche créée) ou encore proposée : jamais reproposée, jamais en double (regles.md §9)."""
+    (`retiree`) ou avait fermé sa tâche parce que l'événement était défait, et qu'il se reproduit ; refusée par
+    l'utilisateur (« Pas utile »), encore proposée, ou ajoutée et sa tâche non fermée par l'ERP : jamais reproposée,
+    jamais en double (regles.md §9)."""
     app_label, modele = cible.split('.', 1)
     content_type = ContentType.objects.get_by_natural_key(app_label, modele)
     creees = 0
@@ -292,7 +309,7 @@ def proposer_suggestion(company_id, *, famille, cle, titre, lead_id, cible, cibl
             company_id=company_id, proprietaire=user, cle=cle,
             defaults={'famille': famille, 'titre_propose': titre, 'content_type': content_type,
                       'object_id': cible_id, 'lead_ref': lead_id})
-        creees += int(creee or _reproposer_si_retiree(suggestion))
+        creees += int(creee or _reproposer_si_retiree(suggestion) or _reproposer_si_defaite(suggestion))
     return creees
 
 

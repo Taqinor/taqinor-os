@@ -44,6 +44,7 @@
     "peut_cloturer": true,
     "a_notes": true,
     "fait_le": null,
+    "clos_par_erp": "",
     "lock_version": 4
   }
 }

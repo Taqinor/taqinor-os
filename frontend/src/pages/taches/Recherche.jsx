@@ -22,7 +22,7 @@ import { ajouterJours } from '../../features/taches/ui/SelecteurQuand'
 
 /* ============================================================================
    TCH87 — Recherche (`/taches/recherche?q=`) : un champ « Chercher dans mes tâches », ses groupes
-   « Ouvertes ({n}) », « Faites ({n}) » puis « Abandonnées ({n}) ». Filtres visibles : En retard · Faites la semaine dernière (TT-55) · Faites cette semaine (R2-124 : groupes par jour,
+   « Ouvertes ({n}) », « Faites ({n}) », « Abandonnées ({n}) » puis « Closes par l'ERP ({n}) ». Filtres visibles : En retard · Faites la semaine dernière (TT-55) · Faites cette semaine (R2-124 : groupes par jour,
    « Aujourd'hui (n) », « Hier (n) », « mar. 17 (n) ») · Faites aussi · Projet ▾ · Priorité haute ;
    repliés : Aujourd'hui · À revoir · 7 prochains jours · Sans date · En attente · Plus tard · Faites depuis 4 semaines (TT-83) · Avec échéance ·
    Étiquette ▾, le tri, « Enregistrer cette vue » (« Nom de la vue ») et les vues déjà enregistrées (TCH166 : un
@@ -436,7 +436,9 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   }, [actif, source, puces, tri, aujourdhui, recentes])
   const ouvertes = lignes.filter(ouverte)
   const faitesLignes = lignes.filter((t) => t.statut === 'fait')
-  const abandonnees = lignes.filter((t) => t.statut === 'annule')
+  // une tâche que l'ERP a fermée n'a pas été abandonnée par la personne : son groupe à part (décision du 02/01/2027)
+  const abandonnees = lignes.filter((t) => t.statut === 'annule' && !t.clos_par_erp)
+  const closesParErp = lignes.filter((t) => t.statut === 'annule' && t.clos_par_erp)
   // une tâche rouverte ici reste dans son jour, case vide : on la recoche sans la chercher (geste réversible sur place)
   // R3-093 — la semaine servie : total (= la tête de la Revue, l'Agenda) et les activités ERP closes. Elles ne suivent
   // que les mots tapés : une puce de jour, un projet, une priorité ne les concernent pas (elles n'en ont pas) — on les tait alors.
@@ -458,7 +460,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
 
   const terminer = async (item, suivant) => {
     const { data } = await (suivant ? cocherTache(item) : rouvrirTache(item.id))
-    majLigne(item.id, { statut: data?.tache?.statut ?? (suivant ? 'fait' : 'a_faire') })
+    majLigne(item.id, { statut: data?.tache?.statut ?? (suivant ? 'fait' : 'a_faire'), clos_par_erp: '' })
     if (suivant && !data?.enFile) {
       proposerAnnuler({
         message: 'Faite',
@@ -637,6 +639,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
             ))}
             <Groupe titre="Faites" lignes={faitesLignes} aujourdhui={aujourdhui} surligne={approches ? '' : mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
             <Groupe titre="Abandonnées" lignes={abandonnees} aujourdhui={aujourdhui} surligne={approches ? '' : mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
+            <Groupe titre="Closes par l'ERP" lignes={closesParErp} aujourdhui={aujourdhui} surligne={approches ? '' : mots} onOuvrir={ouvrirFiche} onTerminer={terminer} onAction={action} />
           </>
         )}
       </div>

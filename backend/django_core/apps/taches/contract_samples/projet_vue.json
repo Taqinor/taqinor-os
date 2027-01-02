@@ -93,6 +93,7 @@
       "peut_cloturer": true,
       "a_notes": true,
       "fait_le": null,
+      "clos_par_erp": "",
       "lock_version": 4
     },
     "prochaine_action": {
@@ -138,6 +139,7 @@
       "peut_cloturer": true,
       "a_notes": true,
       "fait_le": null,
+      "clos_par_erp": "",
       "lock_version": 4
     },
     "sections": [
@@ -191,6 +193,7 @@
             "peut_cloturer": true,
             "a_notes": true,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 4
           }
         ],
@@ -239,6 +242,7 @@
         "peut_cloturer": true,
         "a_notes": false,
         "fait_le": null,
+        "clos_par_erp": "",
         "lock_version": 1
       }
     ],

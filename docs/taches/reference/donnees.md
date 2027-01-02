@@ -195,7 +195,7 @@ Suppression dure ; ses tâches passent « Sans étape ». Propriétaire = `proje
 | `confidentiel` | `BooleanField` | `False` | drapeau propre ; l'effectif = `est_confidentielle()` |
 | `fait_le` | `DateTimeField` | `null` | socle |
 | `annule_le` | `DateTimeField` | `null` | socle |
-| `clos_par_erp` | `CharField(20, choices=RaisonClotureErp)`, défaut en base | `''` | TT-74 : `devis_accepte` · `devis_refuse` · `devis_expire` · `chantier_annule` ; posé par l'ERP seul, non vide ⇒ `statut = annule` |
+| `clos_par_erp` | `CharField(20, choices=RaisonClotureErp)`, défaut en base | `''` | TT-74 : `devis_accepte` · `devis_refuse` · `devis_expire` · `chantier_annule` · `acceptation_annulee` · `chantier_receptionne` (les deux dernières sans migration : `RAISONS_DE_LA_COLONNE` reste figée) ; posé par l'ERP seul, non vide ⇒ `statut = annule` |
 
 Contraintes : `taches_tache_cli_uniq` (company, proprietaire, client_id) `condition=Q(client_id__isnull=False,
 is_deleted=False)` · `taches_tache_act_uniq` (company, activite_origine) `condition=Q(activite_origine__isnull=False,

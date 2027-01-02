@@ -119,6 +119,7 @@
           "peut_cloturer": true,
           "a_notes": true,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": 4
         }
       ],
@@ -197,6 +198,7 @@
           "peut_cloturer": true,
           "a_notes": false,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": 1
         },
         {
@@ -243,6 +245,7 @@
           "peut_cloturer": false,
           "a_notes": false,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": null
         }
       ],
@@ -290,6 +293,7 @@
           "peut_cloturer": true,
           "a_notes": false,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": 0
         }
       ],
@@ -342,6 +346,7 @@
             "peut_cloturer": true,
             "a_notes": false,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 2
           },
           {
@@ -385,6 +390,7 @@
             "peut_cloturer": true,
             "a_notes": false,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 3
           },
           {
@@ -433,6 +439,7 @@
             "peut_cloturer": true,
             "a_notes": false,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 2
           }
         ],
@@ -488,6 +495,7 @@
           "peut_cloturer": true,
           "a_notes": false,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": 6
         }
       ],
@@ -530,6 +538,7 @@
           "peut_cloturer": true,
           "a_notes": false,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": 3
         }
       ],
@@ -577,6 +586,7 @@
           "peut_cloturer": true,
           "a_notes": false,
           "fait_le": "2026-11-17T09:20:00+01:00",
+          "clos_par_erp": "",
           "lock_version": 5
         }
       ],

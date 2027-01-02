@@ -59,6 +59,7 @@
         "peut_cloturer": true,
         "a_notes": false,
         "fait_le": null,
+        "clos_par_erp": "",
         "lock_version": 6
       }
     ],
@@ -110,6 +111,7 @@
           "peut_cloturer": true,
           "a_notes": false,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": 2
         },
         "deja_prevue": false,
@@ -162,6 +164,7 @@
           "peut_cloturer": true,
           "a_notes": false,
           "fait_le": null,
+          "clos_par_erp": "",
           "lock_version": 2
         },
         "deja_prevue": false,
@@ -251,6 +254,7 @@
             "peut_cloturer": true,
             "a_notes": false,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 0
           }
         ]

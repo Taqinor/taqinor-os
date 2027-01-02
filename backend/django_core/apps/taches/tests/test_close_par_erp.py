@@ -20,7 +20,7 @@ from apps.taches.services.purge import purger
 from apps.taches.services.taches import rouvrir_tache
 from apps.taches.tests import fabriques
 from apps.taches.tests.test_suggestions import _Base, _Rattache
-from core.events import chantier_annule, devis_expired, devis_refused
+from core.events import chantier_annule, chantier_receptionne, devis_acceptation_annulee, devis_expired, devis_refused
 
 
 class _Avec(_Base):
@@ -101,6 +101,69 @@ class CloseParLErpTests(_Avec):
         comprendre = self._ajoutee()
         self._annuler_chantier()  # le même événement rejoué
         self.assertOuverte(comprendre)
+
+    def _annuler_acceptation(self):
+        devis_acceptation_annulee.send(sender=self.Devis, devis=self.devis, user=self.commercial,
+                                       option_acceptee='', date_acceptation=None, motif='test')
+
+    def _receptionner(self, **champs):
+        chantier = SimpleNamespace(**{'pk': 4242, 'company_id': self.a.pk, 'lead_id': self.lead.pk,
+                                      'devis_id': self.devis.pk, **champs})
+        receivers.suggerer_sur_chantier_receptionne(sender=None, installation=chantier)
+        receivers.fermer_sur_chantier_receptionne(sender=None, installation=chantier)
+
+    def test_acceptation_annulee_ferme_preparer_le_chantier_avec_sa_raison_rien_n_est_efface(self):
+        self._accepter()
+        tache = self._ajoutee()
+        self._annuler_acceptation()
+        self.assertClose(tache, RaisonClotureErp.ACCEPTATION_ANNULEE)
+        geste = GesteAnnulable.objects.filter(proprietaire=self.commercial).latest('pk')
+        self.assertEqual(geste.message, "Close par l'ERP : acceptation du devis annulée")
+        annuler_geste(self.commercial, geste.pk)
+        self.assertOuverte(tache)
+
+    def test_devis_accepte_de_nouveau_repropose_la_tache_que_l_erp_avait_fermee(self):
+        self._accepter()
+        self._ajoutee()
+        self._annuler_acceptation()
+        self._accepter()
+        nouvelle = self._ajoutee()
+        self.assertOuverte(nouvelle)
+        self.assertEqual(Tache.objects.filter(proprietaire=self.commercial).count(), 2)
+
+    def test_devis_accepte_de_nouveau_ne_repropose_ni_une_tache_rouverte_ni_une_tache_abandonnee(self):
+        self._accepter()
+        tache = self._ajoutee()
+        self._annuler_acceptation()
+        rouvrir_tache(self.commercial, tache.pk)
+        self._accepter()
+        self.assertEqual(self._de(self.commercial).get().statut, StatutSuggestion.ACCEPTEE)
+        Tache.objects.filter(pk=tache.pk).update(statut=StatutTache.ANNULE, annule_le=timezone.now())
+        self._annuler_acceptation()
+        self._accepter()
+        self.assertEqual(self._de(self.commercial).get().statut, StatutSuggestion.ACCEPTEE)
+
+    def test_chantier_receptionne_ferme_preparer_le_chantier_et_laisse_l_avis(self):
+        self._accepter()
+        tache = self._ajoutee()
+        self._receptionner()
+        self.assertClose(tache, RaisonClotureErp.CHANTIER_RECEPTIONNE)
+        avis = self._ajoutee()
+        self.assertIn('avis', avis.titre)
+        self._receptionner()  # le même événement rejoué
+        self.assertOuverte(avis)
+
+    def test_chantier_receptionne_sans_devis_ou_d_une_autre_societe_ne_ferme_rien(self):
+        self._accepter()
+        tache = self._ajoutee()
+        self._receptionner(devis_id=None)
+        self._receptionner(company_id=self.b.pk)
+        self.assertOuverte(tache)
+
+    def test_les_abonnes_ecoutent_bien_le_bus(self):
+        for signal, nom in ((devis_acceptation_annulee, 'taches.fermer_sur_acceptation_annulee'),
+                            (chantier_receptionne, 'taches.fermer_sur_chantier_receptionne')):
+            self.assertIn(nom, [cle[0] for cle, *_ in signal.receivers])
 
     def test_une_tache_ecrite_a_la_main_ne_bouge_pas(self):
         main = fabriques.tache(self.commercial, titre='Rappeler Karim')

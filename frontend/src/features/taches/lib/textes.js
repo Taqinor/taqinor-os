@@ -224,6 +224,7 @@ export function phraseAbandon(annuleLe, aujourdhui) {
 /** TT-74 — pourquoi l'ERP a fermé la tâche (`RaisonClotureErp`) ; '' quand ce n'est pas lui. */
 const RAISONS_ERP = {
   devis_accepte: 'devis accepté', devis_refuse: 'devis refusé', devis_expire: 'devis expiré', chantier_annule: 'chantier annulé',
+  acceptation_annulee: 'acceptation du devis annulée', chantier_receptionne: 'chantier réceptionné',
 }
 export const phraseCloseParErp = (raison) => (RAISONS_ERP[raison] ? `Close par l'ERP : ${RAISONS_ERP[raison]}` : '')
 

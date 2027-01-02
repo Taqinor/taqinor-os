@@ -57,6 +57,7 @@
             "peut_cloturer": true,
             "a_notes": false,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 1
           }
         ],
@@ -104,6 +105,7 @@
             "peut_cloturer": true,
             "a_notes": true,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 4
           }
         ],
@@ -151,6 +153,7 @@
             "peut_cloturer": true,
             "a_notes": false,
             "fait_le": "2026-11-17T09:20:00+01:00",
+            "clos_par_erp": "",
             "lock_version": 5
           }
         ],
@@ -226,6 +229,7 @@
         "peut_cloturer": true,
         "a_notes": false,
         "fait_le": null,
+        "clos_par_erp": "",
         "lock_version": 6
       }
     ],
@@ -284,6 +288,7 @@
             "peut_cloturer": true,
             "a_notes": false,
             "fait_le": null,
+            "clos_par_erp": "",
             "lock_version": 2
           }
         ]

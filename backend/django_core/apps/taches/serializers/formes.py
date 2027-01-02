@@ -249,6 +249,7 @@ class ItemSerializer(_FormeSerializer):
     peut_cloturer = serializers.SerializerMethodField()
     a_notes = serializers.SerializerMethodField()
     fait_le = serializers.DateTimeField(allow_null=True)
+    clos_par_erp = serializers.CharField(allow_blank=True)
     lock_version = serializers.IntegerField(allow_null=True)
 
     def to_representation(self, instance):
@@ -391,7 +392,7 @@ class ItemSerializer(_FormeSerializer):
             'confidentiel': False, 'confidentielle': False, 'source': None,
             'peut_cloturer': bool(calcul.get('peut_cloturer', False)), 'a_notes': False,
             'fait_le': self.fields['fait_le'].to_representation(activite.done_at) if activite.done_at else None,
-            'lock_version': None,
+            'clos_par_erp': '', 'lock_version': None,
         }
 
 
@@ -411,7 +412,6 @@ class TacheSerializer(ItemSerializer):
     reports_tranches = serializers.IntegerField()
     duree_reelle_minutes = serializers.IntegerField(allow_null=True)
     annule_le = serializers.DateTimeField(allow_null=True)
-    clos_par_erp = serializers.CharField(allow_blank=True)
     occurrence_du = serializers.DateField(allow_null=True)
     activite_origine_id = serializers.IntegerField(allow_null=True)
     lien_verifie_le = serializers.DateTimeField(allow_null=True)

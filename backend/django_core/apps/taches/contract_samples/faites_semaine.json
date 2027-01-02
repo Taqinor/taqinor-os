@@ -49,6 +49,7 @@
         "peut_cloturer": true,
         "a_notes": true,
         "fait_le": "2026-11-17T11:05:00+01:00",
+        "clos_par_erp": "",
         "lock_version": 5
       }
     ],

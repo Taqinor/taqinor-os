@@ -1215,7 +1215,10 @@ l'explication d'une confidentielle omet le fait « en attente de : {qui} », et 
   7 jours dans Derniers gestes, « Rouvrir » sur la fiche) ; une tâche écrite à la main ne bouge jamais.
   Devis refusé ou expiré → « Préparer le chantier » de ce devis ; devis accepté (hors avenant), refusé ou expiré, né APRÈS la
   suggestion → « Préparer le devis : visite validée » du même lead ; chantier annulé → « Préparer le chantier » de son
-  devis et « Demander un avis » de ce chantier. Ses sous-tâches et la série ne bougent pas.
+  devis et « Demander un avis » de ce chantier. Acceptation du devis annulée, ou chantier réceptionné →
+  « Préparer le chantier » de ce devis (décision du 02/01/2027). Devis accepté de nouveau après que l'ERP a fermé la
+  tâche (acceptation annulée, devis refusé ou expiré, chantier annulé) → la suggestion revient, comme neuve ; jamais si la
+  tâche est ouverte, faite ou abandonnée par la personne. Ses sous-tâches et la série ne bougent pas.
 - **Société** (D-PP-31) : un compte rattaché à une autre société reçoit les suggestions de celle où il travaille, avec le
   rôle qu'il y a (`_poser_societe`).
 - **Vie** : visible 7 jours (`suggestions/` ≤ 20, les plus récentes), purgée à 30 sauf si la tâche qui en est née est ouverte ; aucun push, hors plafond. Accepter
