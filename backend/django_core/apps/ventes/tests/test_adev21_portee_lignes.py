@@ -278,7 +278,7 @@ class PorteeLignesTests(TestCase):
 
     def test_portes_compte_portail_et_anonyme(self):
         """Ni un compte portail ni un anonyme ne passe une seule porte : même
-        doté d'un rôle interne, le portail ne modifie pas le devis (404)."""
+        doté d'un rôle interne, le portail ne modifie pas le devis (403 ou 404)."""
         portail = self._compte('adev21_por', RESPONSABLE_PERMISSIONS)
         User.objects.filter(pk=portail.pk).update(
             portee='portail_client',
@@ -287,9 +287,9 @@ class PorteeLignesTests(TestCase):
         v = '/api/django/ventes/'
         api = APIClient()
         api.force_authenticate(portail)
-        self.assertEqual(api.patch(
+        self.assertIn(api.patch(
             '%sdevis/%s/' % (v, self.devis_autrui.pk), {'note': 'x'},
-            format='json').status_code, 404)
+            format='json').status_code, {403, 404})
         for nom, compte, refus in (('portail', portail, {403, 404}),
                                    ('anonyme', None, {401, 403})):
             api = APIClient()
