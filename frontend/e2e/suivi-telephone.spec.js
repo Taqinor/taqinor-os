@@ -395,6 +395,22 @@ base.describe('suivi : les mesures au téléphone', () => {
     }
   }
 
+  // F7 — toucher « Appeler » sur la ligne compose le numéro ET ouvre la ligne sur son script.
+  for (const chemin of ECRANS) {
+    base(`F7 ${chemin} : « Appeler » sur la ligne compose et ouvre le script d’appel`, async ({ page }) => {
+      await monter(page, chemin)
+      await poser(page)
+      await page.evaluate(() => window.addEventListener('click', (e) => {
+        const lien = e.target.closest?.('a[href^="tel:"]')
+        if (lien) window.__appel = { compose: !e.defaultPrevented && lien.isConnected }
+      }))
+      await lignes(page).nth(1).locator('a.cs-geste[data-code="appeler"]').click()
+      await expect(lignes(page).nth(1).getByTestId('issues-appel')).toBeVisible()
+      await expect(lignes(page).nth(1).locator('.cs-appel__zone')).toBeInViewport()
+      expect(await page.evaluate(() => window.__appel), 'le lien d’appel est suivi').toEqual({ compose: true })
+    })
+  }
+
   base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)

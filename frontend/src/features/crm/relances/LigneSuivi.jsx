@@ -340,7 +340,7 @@ export default function LigneSuivi(props) {
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 
-  // L5S-178 — au téléphone, « Appeler » est le vrai lien d'appel ; le script reste sous la ligne ouverte. La fiche
+  // L5S-178 — au téléphone, « Appeler » est le vrai lien d'appel, et la ligne s'ouvre sur son script (F7). La fiche
   // d'exemple garde son panneau : on ne compose pas pour s'exercer. « Par écrit uniquement » aussi : la ligne
   // ouverte le dit avant tout appel.
   const lienAppel = telephone && !etape.exemple && etape.lead_contact_preference !== 'whatsapp_only' && !etape.lead_pii_masquee && !etape.lead_ne_plus_contacter && busyId !== etape.id
@@ -444,7 +444,8 @@ export default function LigneSuivi(props) {
                   data-aide={porteAncres ? ANCRES[code] : undefined}
                   title={offre[code].directe && !offre[code].panneau ? offre[code].suite || undefined : undefined}
                   aria-label={offre[code].nom && offre[code].nom !== offre[code].libelle ? offre[code].nom : undefined}
-                  onClick={(e) => (lien ? enregistrerAppel(etape.id) : faire(code, e.detail === 0))}
+                  // F7 — le lien compose ; la ligne ne s'ouvre qu'après, pour que le lien touché reste en place.
+                  onClick={(e) => { if (!lien) { faire(code, e.detail === 0); return } enregistrerAppel(etape.id); setTimeout(() => faire(code), 0) }}
                 >
                   {Icone && <Icone className="size-4" aria-hidden="true" />}
                   {/* L5S-176 — au téléphone, « Il a répondu » s'écrit « Répondu » ; le nom lu reste entier. */}
