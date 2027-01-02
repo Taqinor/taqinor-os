@@ -166,6 +166,7 @@ def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', mots=(), 
     from django.db.models import Q
 
     from authentication.permissions import peut_lire_module
+    from core.recherche_fts import contient
 
     if getattr(user, 'company_id', None) is None or not peut_lire_module(user, 'ventes'):
         return []
@@ -175,8 +176,8 @@ def fiches_a_pieces(user, *, client=None, lead=None, devis=None, q='', mots=(), 
     elif q or mots:
         du_devis = Q(pk__in=[])
         for mot in mots or [q]:
-            du_devis |= (Q(client__nom__icontains=mot) | Q(client__prenom__icontains=mot)
-                         | Q(reference__icontains=mot))
+            du_devis |= (contient('client__nom', mot) | contient('client__prenom', mot)
+                         | contient('reference', mot))
         de_la_facture = du_devis
     elif client:
         du_devis = de_la_facture = Q(client_id=client)

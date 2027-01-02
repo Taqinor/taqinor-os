@@ -86,6 +86,7 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None,
 
     from authentication.scoping import scope_client_queryset
     from core.permissions import _user_has_or_legacy
+    from core.recherche_fts import contient
 
     from .clients_selectors import client_base_qs
     from .portee_selectors import leads_visibles
@@ -101,7 +102,7 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None,
     elif q or mots:
         nom = Q(pk__in=[])
         for mot in mots or [q]:
-            nom |= Q(nom__icontains=mot) | Q(prenom__icontains=mot)
+            nom |= contient('nom', mot) | contient('prenom', mot)
         leads, clients = leads.filter(nom), clients.filter(nom)
     elif client:
         leads, clients = leads.filter(client_id=client), clients.none()

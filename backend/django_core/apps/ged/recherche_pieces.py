@@ -8,25 +8,25 @@ from core.scoping import portee_memorisee
 
 from . import selectors
 from .models import DocumentVersion
+from .mots_recherche import document_dit, piece_dit, termes
 from .pieces_fiche import (
     avec_details, cibles, fiches_de, fiches_liees, ligne_de_document, ligne_de_piece, pieces_lisibles, tient_a,
 )
 from .routage_source import CLE_CLIENT
 
 LIMITE = 200
-MOTS_MAX = 6
 
 
 def _par_mot(user, q):
-    """(critère des pièces jointes, critère des documents) : chaque mot est dans
-    le nom du fichier ou dans celui de la fiche (client, référence)."""
+    """(critère des pièces jointes, critère des documents) : chaque mot se lit sur
+    le fichier (nom, date, nature) ou dans le nom de sa fiche (client, référence)."""
     des_pieces, des_documents = Q(), Q()
-    for mot in q.split()[:MOTS_MAX]:
-        fiches = fiches_liees(user, q=mot)
+    for terme in termes(q):
+        fiches = [] if terme.jours else fiches_liees(user, q=terme.ecritures[0])
         critere, _index = cibles(fiches)
-        des_pieces &= Q(filename__icontains=mot) | critere
-        des_documents &= selectors.porte_dans_son_nom(mot) | tient_a(fiches, critere)
-    return des_pieces, des_documents
+        des_pieces &= piece_dit(terme) | critere
+        des_documents &= document_dit(terme) | tient_a(fiches, critere)
+    return des_pieces or Q(pk__in=[]), des_documents or Q(pk__in=[])  # « , » seule ne dit rien
 
 
 def _cle_du_document(document):

@@ -312,13 +312,13 @@ def porte_dans_son_nom(query):
     """DT-22 — chaque mot tapé se trouve dans le nom du document ou du fichier,
     même au milieu (« fact » trouve « 2027_facture_Benzorgati.pdf ») : la
     recherche plein-texte ne lit que des mots entiers."""
-    from django.db.models import Exists, OuterRef, Q
+    from django.db.models import Q
+
+    from .mots_recherche import dans_le_nom, termes
     critere = Q()
-    for mot in str(query).split():
-        critere &= Q(nom__icontains=mot) | Exists(
-            DocumentVersion.objects.filter(
-                document=OuterRef('pk'), filename__icontains=mot))
-    return critere
+    for terme in termes(query):
+        critere &= dans_le_nom(terme)
+    return critere or Q(pk__in=[])
 
 
 def search_documents(user, query):

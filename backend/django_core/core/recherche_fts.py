@@ -30,7 +30,8 @@ import re
 import unicodedata
 
 from django.db import transaction
-from django.db.models import F, Func, TextField, Value
+from django.db.models import F, Func, Q, TextField, Value
+from django.db.models.lookups import IContains
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,8 @@ ACCENTS = _LETTRES_ACCENTUEES
 SANS_ACCENTS = ''.join(
     unicodedata.normalize('NFD', c)[0] for c in _LETTRES_ACCENTUEES)
 _TABLE = str.maketrans(ACCENTS, SANS_ACCENTS)
+# Grave, aigu, circonflexe, tilde, tréma, rond, cédille, écrits à part.
+_ACCENTS_SEULS = '\u0300\u0301\u0302\u0303\u0308\u030a\u0327'
 
 
 def sans_accents(texte):
@@ -67,6 +70,14 @@ def sans_accents(texte):
 def _texte_normalise(champ):
     return Func(F(champ), Value(ACCENTS), Value(SANS_ACCENTS),
                 function='translate', output_field=TextField())
+
+
+def contient(champ, mot):
+    """Q : ``champ`` contient ``mot``, accents et majuscules mis à part. Un nom
+    venu d'un Mac ou d'un iPhone écrit « é » en deux signes : l'accent seul est ôté."""
+    lu = Func(F(champ), Value(ACCENTS + _ACCENTS_SEULS), Value(SANS_ACCENTS),
+              function='translate', output_field=TextField())
+    return Q(IContains(lu, sans_accents(unicodedata.normalize('NFC', mot))))
 
 
 def expression_vecteur(champs):

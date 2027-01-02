@@ -69,6 +69,7 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None,
     from django.db.models import Q
 
     from authentication.permissions import peut_lire_module
+    from core.recherche_fts import contient
 
     from .selectors import chantiers_visibles
 
@@ -80,8 +81,8 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None,
     elif q or mots:
         critere = Q(pk__in=[])
         for mot in mots or [q]:
-            critere |= (Q(client__nom__icontains=mot) | Q(client__prenom__icontains=mot)
-                        | Q(reference__icontains=mot))
+            critere |= (contient('client__nom', mot) | contient('client__prenom', mot)
+                        | contient('reference', mot))
     elif client:
         critere = Q(client_id=client)
     elif lead:
