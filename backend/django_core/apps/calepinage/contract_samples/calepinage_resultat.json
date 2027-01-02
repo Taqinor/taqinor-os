@@ -201,6 +201,18 @@
           "temperature_mention": ""
         },
         {
+          "code": "vmp_hot_over_demarrage",
+          "libelle": "Vmp à chaud au-dessus de la tension de démarrage de l'onduleur",
+          "conforme": true,
+          "raison": null,
+          "bloquant": false,
+          "source": "fiche",
+          "detail": "",
+          "temperature_c": 70.0,
+          "temperature_source": "saisie",
+          "temperature_mention": ""
+        },
+        {
           "code": "courant_par_entree_mppt",
           "libelle": "Courant par entrée MPPT sous le courant admissible",
           "conforme": true,
@@ -1413,6 +1425,18 @@
           "temperature_mention": ""
         },
         {
+          "code": "vmp_hot_over_demarrage",
+          "libelle": "Vmp à chaud au-dessus de la tension de démarrage de l'onduleur",
+          "conforme": true,
+          "raison": null,
+          "bloquant": false,
+          "source": "fiche",
+          "detail": "",
+          "temperature_c": 70.0,
+          "temperature_source": "saisie",
+          "temperature_mention": ""
+        },
+        {
           "code": "courant_par_entree_mppt",
           "libelle": "Courant par entrée MPPT sous le courant admissible",
           "conforme": true,
@@ -1863,6 +1887,18 @@
           "conforme": true,
           "raison": null,
           "bloquant": true,
+          "source": "fiche",
+          "detail": "",
+          "temperature_c": 70.0,
+          "temperature_source": "saisie",
+          "temperature_mention": ""
+        },
+        {
+          "code": "vmp_hot_over_demarrage",
+          "libelle": "Vmp à chaud au-dessus de la tension de démarrage de l'onduleur",
+          "conforme": true,
+          "raison": null,
+          "bloquant": false,
           "source": "fiche",
           "detail": "",
           "temperature_c": 70.0,
