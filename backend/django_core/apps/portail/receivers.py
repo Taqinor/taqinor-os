@@ -37,7 +37,7 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 import logging
 
-from core.events import ticket_resolu
+from core.events import abonne_best_effort, facture_payee, ticket_resolu
 
 logger = logging.getLogger(__name__)
 
@@ -179,3 +179,11 @@ def resoudre_demande_sur_ticket_resolu(sender, ticket, company, **kwargs):
     except Exception:  # noqa: BLE001 — best-effort, ne casse jamais (D-ENF22-BLE001)
         logger.warning('ASOC44 : demande portail non résolue pour ticket #%s',
                        getattr(ticket, 'pk', '?'), exc_info=True)
+
+
+@receiver(facture_payee, dispatch_uid='portail_facture_payee_ferme_tache_virement')
+@abonne_best_effort
+def fermer_tache_du_virement(sender, instance, company, user=None, **kwargs):
+    """VIR-1 — la facture est réglée : « virement annoncé, à vérifier en banque » n'attend plus."""
+    from .avis_virement import fermer_taches
+    fermer_taches(company, instance.pk, user)

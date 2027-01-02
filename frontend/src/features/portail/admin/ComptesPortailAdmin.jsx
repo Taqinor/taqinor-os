@@ -309,7 +309,7 @@ export default function ComptesPortailAdmin() {
 
       <Card className="p-4">
         <Form onSubmit={(e) => { e.preventDefault(); creer() }}
-              className="grid items-end gap-3 sm:grid-cols-[2fr_auto]">
+              className="grid items-end gap-3 pb-0 sm:grid-cols-[2fr_auto]">
           <FormField label="Client">
             <Select value={clientChoisi ? String(clientChoisi) : '__none'}
                     onValueChange={(v) => setClientChoisi(v === '__none' ? '' : v)}>

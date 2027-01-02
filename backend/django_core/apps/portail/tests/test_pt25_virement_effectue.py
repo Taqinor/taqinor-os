@@ -88,6 +88,22 @@ class VirementEffectueTests(TestCase):
         ligne = self._ligne()
         self.assertEqual((ligne['montant_du'], ligne['virement_annonce']), ('700.00', None))
 
+    def test_vir1_la_facture_reglee_ferme_la_tache_et_elle_seule(self):
+        from apps.ventes.services import enregistrer_paiement, marquer_facture_soldee
+        self.assertEqual(self._annoncer().status_code, 201)
+        tache = Activity.objects.get(summary=RESUME_TACHE)
+        autre = Activity.objects.create(
+            company=self.company, content_type=tache.content_type, object_id=self.facture.pk, summary='Rappeler')
+        for montant, faite in ((Decimal('200'), False), (Decimal('1000'), True)):
+            enregistrer_paiement(facture=self.facture, montant=montant, date_paiement=date.today(),
+                                 mode='virement', user=self.bureau)
+            self.facture.refresh_from_db()
+            marquer_facture_soldee(self.facture, user=self.bureau)
+            tache.refresh_from_db()
+            self.assertEqual(tache.done, faite)
+        autre.refresh_from_db()
+        self.assertEqual((tache.done_by, autre.done), (self.bureau, False))
+
     def test_refus_en_clair_rien_n_est_ecrit(self):
         demain = (date.today() + timedelta(days=1)).isoformat()
         for corps, champ in (({'date': demain}, 'date'), ({'montant': '0'}, 'montant')):
