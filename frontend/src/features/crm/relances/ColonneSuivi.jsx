@@ -258,7 +258,12 @@ export default function DispositionSuivi({
 
   // La ligne suivie est marquée à sa place, dans les deux dispositions.
   useEffect(() => {
-    if (cadre.current) lignesDuCadre(cadre.current).forEach((ligne, i) => {
+    if (!cadre.current) return
+    const dessinees = lignesDuCadre(cadre.current)
+    // L5S-142 — la première ligne qui a une suite à dire la dit pour toute la file (`LigneSuivi.jsx`).
+    const diseuse = dessinees.find((ligne) => ligne.querySelector(':scope > .cs-ligne__effet'))
+    dessinees.forEach((ligne, i) => {
+      ligne.toggleAttribute('data-dit-suite', ligne === diseuse)
       if (i === rang) {
         ligne.setAttribute('data-marquee', 'oui')
         ligne.setAttribute('aria-current', 'true')

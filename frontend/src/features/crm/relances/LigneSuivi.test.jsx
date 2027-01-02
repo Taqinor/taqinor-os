@@ -623,14 +623,34 @@ describe('L5S-142 « Pas joint » depuis la ligne', () => {
     expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull()
   })
 
-  it('L5S-286 la suite se lit avant le clic : au survol, sur la ligne ouverte, et dans « Prochaine action » ; jamais sous chaque ligne pliée', () => {
-    const etape = { ...ETAPE, suites: { non_joint: ['touche_suivante'] } }
-    monter(etape)
-    expect(ligne().querySelector('.cs-ligne__effet')).toBeNull()
-    fireEvent.click(phrase(ETAPE.id))
-    const suite = ligne().querySelector('.cs-ligne__effet').textContent
+  it('L5S-142 L5S-286 la suite se lit avant le clic, ligne pliée : une fois dans la file, là où elle reste quand on marque une autre ligne ; et dans « Prochaine action »', () => {
+    const suites = { non_joint: ['touche_suivante'] }
+    const etape = { ...ETAPE, suites }
+    const message = { ...ETAPE, id: 3, lead: 12, canal: 'whatsapp' }
+    const file = [message, etape, { ...etape, id: 2, lead: 11 }]
+    const vue = (lignes) => (
+      <MemoryRouter>
+        <DispositionSuivi lignes={lignes} onOuvrirMessage={vi.fn()} file={<ul>{lignes.map((e) => <LigneSuivi key={e.id} etape={e} {...gestes} />)}</ul>} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(vue(file))
+    const disent = () => [...document.querySelectorAll('li[data-dit-suite]')].map((l) => l.dataset.ligne)
+    expect(disent()).toEqual(['1'])
+    const effet = document.querySelector('li[data-dit-suite] > .cs-ligne__effet')
+    const suite = effet.textContent
     expect(suite).toMatch(/^Pas joint : .{10,}/)
-    expect(jouer('Pas joint')).toHaveAttribute('title', suite.replace('Pas joint : ', ''))
+    expect(phrase(1)).toHaveAttribute('aria-expanded', 'false')
+    expect(effet.previousElementSibling).toHaveClass('cs-ligne__rang')
+    fireEvent.focus(phrase(2))
+    expect(marquees().map((l) => l.dataset.ligne)).toEqual(['2'])
+    expect(disent()).toEqual(['1'])
+    // Cette ligne partie, la suivante qui l'offre prend le relais.
+    rerender(vue([file[0], file[2]]))
+    expect(disent()).toEqual(['2'])
+    // La feuille ne la montre, étroite, que là et sous une ligne ouverte.
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect([...css.matchAll(/([^{}]*\.cs-ligne__effet) \{[^}]*display: block/g)].map((m) => m[1].trim()))
+      .toEqual([".cs-suivi[data-disposition='etroite'] :is(li[data-dit-suite], li[data-ouverte]) > .cs-ligne__effet"])
     cleanup()
     window.localStorage.clear()
     mockMatchMedia(true)

@@ -815,7 +815,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 @media (hover: hover) { :is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
 .cs-ligne__motif { margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
 .cs-ligne__effet { display: none; margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-12); line-height: 16px; }
-.cs-suivi[data-disposition='etroite'] .cs-ligne__effet { display: block; }
+.cs-suivi[data-disposition='etroite'] :is(li[data-dit-suite], li[data-ouverte]) > .cs-ligne__effet { display: block; }
 .cs-ligne__echec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 8px; color: var(--retard-texte); font-size: var(--t-13); line-height: 18px; }
 .cs-ligne__echec p { margin: 0; }
 .cs-refus { color: var(--retard-texte); }

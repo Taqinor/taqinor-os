@@ -452,10 +452,10 @@ export default function LigneSuivi(props) {
       </div>
       {/* F1 — pourquoi « Annuler » n'est pas offert : une phrase entière, SOUS le rang, comme « Fait aujourd'hui ». */}
       {motifFerme && <p className="cs-ligne__motif">{motifFerme}</p>}
-      {/* L5S-286 — sur la ligne OUVERTE seulement : répétée sous chaque appel, elle repoussait la file ; sous la ligne
-          marquée, elle en changerait la hauteur (L5S-212). Pliée, le bouton la dit au survol ; large, « Prochaine
-          action » la montre (46-suivi.css). */}
-      {ouvert && gestesVisibles && ligne.filter((code) => offre[code]?.directe && !offre[code].panneau && offre[code].suite).map((code) => (
+      {/* L5S-142 — la suite se lit AVANT le clic. Étroite (46-suivi.css) : une seule fois dans la file pliée, sous la
+          première ligne qui l'offre (`data-dit-suite`), et sous une ligne ouverte. Jamais liée à la marque : toucher
+          une autre ligne ferait glisser la file sous le doigt (L5S-212). Large : « Prochaine action » la montre. */}
+      {gestesVisibles && ligne.filter((code) => offre[code]?.directe && !offre[code].panneau && offre[code].suite).map((code) => (
         <p key={code} className="cs-ligne__effet" aria-hidden="true">{offre[code].libelle} : {offre[code].suite}</p>
       ))}
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
