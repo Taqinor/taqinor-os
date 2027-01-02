@@ -78,7 +78,8 @@ test('DevisGenerator.jsx monte <DevisOffresTailles> UNE fois, avec editId/modeIn
   const secondIdx = GENERATEUR.indexOf('<DevisOffresTailles', idx + 1)
   assert.equal(secondIdx, -1, 'DevisOffresTailles ne doit être monté qu\'UNE seule fois')
   const ligne = GENERATEUR.slice(idx, GENERATEUR.indexOf('/>', idx))
-  assert.match(ligne, /devisId=\{editId\}/)
+  // L'id reste celui de l'URL, donné une fois le devis chargé (ACAL2148).
+  assert.match(ligne, /devisId=\{editDevis \? editId : null\}/)
   assert.match(ligne, /modeInstallation=\{modeInstallation\}/)
   assert.match(ligne, /produits=\{produits\}/)
 })

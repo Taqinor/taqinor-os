@@ -97,6 +97,7 @@ export default function CarteMetrique({
   label, value, unit, recommended, accent, badge,
   valeur = null, formatValeur = (v) => v,
   figure = null, figureOption = null, motifAbsent = null,
+  precision = null,
 }) {
   let contenu = value
   let puce = badge
@@ -120,7 +121,7 @@ export default function CarteMetrique({
   return (
     <div className={`gen-metric${accent ? ' gen-metric-accent' : ''}${recommended ? ' gen-metric-rec' : ''}`}>
       <div className="gen-metric-label">
-        {label}
+        {precision ? `${label} ${precision}` : label}
         {recommended && <span className="gen-rec-badge">★ Recommandé</span>}
       </div>
       {motif ? (

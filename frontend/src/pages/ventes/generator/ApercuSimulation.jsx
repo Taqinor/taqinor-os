@@ -482,9 +482,10 @@ export default function ApercuSimulation({
                   PDF / page publique / API est vérifiée par
                   e2e/figures-parite.spec.js. */}
               {!productionParOption && (
-                <CarteMetrique label={apercuAvecIndisponible ? 'Production annuelle (sans batterie)' : 'Production annuelle'}
+                <CarteMetrique label="Production annuelle"
                                valeur={moteur(fmtNum(Math.round(apercuProductionKwh)))}
                                unit="kWh / an" accent
+                               precision={apercuAvecIndisponible ? '(sans batterie)' : null}
                                motifAbsent={motifSiAbsent(apercuProductionKwh)}
                                figure="production_annuelle_kwh" />
               )}
