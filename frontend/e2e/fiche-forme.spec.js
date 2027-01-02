@@ -1101,46 +1101,103 @@ test.describe('les groupes ouverts au toucher', () => {
   }
 })
 
-// Les étapes de suivi se lisent après la fiche : le haut d'un lead signé a déjà leur hauteur.
-test.describe('le haut d’un lead signé à 1440×900', () => {
+// Les étapes de suivi se lisent après la fiche : le haut a déjà leur hauteur, signé ou non (L5F-245).
+test.describe('le haut de la fiche à 1440×900', () => {
   test.use({ viewport: BUREAUX[0] })
 
-  test('ne change pas de hauteur après le premier affichage', async ({ page }) => {
-    const api = page.request
-    const lead = await lireJson(await api.post(`${API_DJANGO}/crm/leads/`, {
-      data: { nom: uniq('Signé E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca' },
-    }), 'création du lead')
-    const devis = await lireJson(await api.post(`${API_DJANGO}/ventes/devis/`, {
-      data: { lead: lead.id, taux_tva: '20.00' },
-    }), 'création du devis')
-    await lireJson(await api.post(`${API_DJANGO}/ventes/devis/${devis.id}/accepter/`, {
-      data: { nom: 'Client E2E' },
-    }), 'acceptation du devis')
-    // La réponse est la vraie, seulement retenue : elle part quand la mesure a commencé.
-    let liberer
-    const mesureCommencee = new Promise((fin) => { liberer = fin })
-    await page.route(/\/crm\/relance-etapes\/\?/, async (route) => {
-      await mesureCommencee
-      await route.continue()
-    })
-    await page.goto(`/crm/leads/${lead.id}`)
-    await expect(page.locator(`${CORPS} .lw-haut .cs-action`)).toBeVisible()
-    await page.evaluate((corps) => {
-      const mesure = { vues: new Set(), images: 0 }
-      window.__mesureHaut = mesure
-      const relever = () => {
-        mesure.vues.add(Math.round(document.querySelector(`${corps} .lw-haut`).getBoundingClientRect().height))
-        mesure.images += 1
-        requestAnimationFrame(relever)
+  for (const signe of [true, false]) {
+    test(`lead ${signe ? 'signé' : 'avec un devis en cours'} : rien ne descend après le premier affichage`, async ({ page }) => {
+      const api = page.request
+      const lead = await lireJson(await api.post(`${API_DJANGO}/crm/leads/`, {
+        data: { nom: uniq('Haut E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca' },
+      }), 'création du lead')
+      const devis = await lireJson(await api.post(`${API_DJANGO}/ventes/devis/`, {
+        data: { lead: lead.id, taux_tva: '20.00' },
+      }), 'création du devis')
+      if (signe) {
+        await lireJson(await api.post(`${API_DJANGO}/ventes/devis/${devis.id}/accepter/`, {
+          data: { nom: 'Client E2E' },
+        }), 'acceptation du devis')
       }
-      relever()
-    }, CORPS)
-    const images = () => page.evaluate(() => window.__mesureHaut.images)
-    liberer()
-    await expect(page.locator(`${CORPS} .lw-haut h2.cs-action__titre`)).toBeVisible()
-    const aLArrivee = await images()
-    await expect.poll(images).toBeGreaterThan(aLArrivee + 60)
-    expect(await page.evaluate(() => [...window.__mesureHaut.vues])).toHaveLength(1)
+      // La réponse est la vraie, seulement retenue : elle part quand la mesure a commencé.
+      let liberer
+      const mesureCommencee = new Promise((fin) => { liberer = fin })
+      await page.route(/\/crm\/relance-etapes\/\?/, async (route) => {
+        await mesureCommencee
+        await route.continue()
+      })
+      await page.goto(`/crm/leads/${lead.id}`)
+      await expect(page.locator(`${CORPS} .lw-haut .cs-action`)).toBeVisible()
+      await page.evaluate((corps) => {
+        const mesure = { vues: new Set(), images: 0 }
+        window.__mesureHaut = mesure
+        const relever = () => {
+          const boite = (s) => document.querySelector(`${corps} ${s}`).getBoundingClientRect()
+          const y = (s) => Math.round(boite(s).top)
+          mesure.vues.add(`haut ${Math.round(boite('.lw-haut').height)} fil ${y('.lw-bas-gauche')} énergie ${y('.lw-energie-place')} reste ${y('.lw-table')}`)
+          mesure.images += 1
+          requestAnimationFrame(relever)
+        }
+        relever()
+      }, CORPS)
+      const images = () => page.evaluate(() => window.__mesureHaut.images)
+      liberer()
+      await expect(page.locator(`${CORPS} .lw-haut h2.cs-action__titre`)).toBeVisible()
+      const aLArrivee = await images()
+      await expect.poll(images).toBeGreaterThan(aLArrivee + 60)
+      expect(await page.evaluate(() => [...window.__mesureHaut.vues])).toHaveLength(1)
+    })
+  }
+})
+
+// Essai 4, reste de D1 — lead signé puis brouillon plus grand : la carte « Conception » dit le devis signé, rien d'autre.
+test.describe('la carte « Conception » d’un lead signé', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('dit le devis accepté et sa puissance, comme les chiffres du dossier', async ({ page }) => {
+    const api = page.request
+    const creer = async (chemin, data, quoi) => lireJson(await api.post(`${API_DJANGO}/${chemin}`, { data }), quoi)
+    const lead = await creer('crm/leads/', {
+      nom: uniq('Conçu signé E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca', facture_hiver: '900',
+    }, 'création du lead')
+    const signe = await creer('ventes/devis/auto/', { lead: lead.id }, 'devis à signer')
+    await creer(`ventes/devis/${signe.devis_id}/accepter/`, { nom: 'Client E2E', option: 'sans_batterie' }, 'signature')
+    await lireJson(await api.patch(`${API_DJANGO}/crm/leads/${lead.id}/`, { data: { facture_hiver: '3000' } }), 'facture')
+    await creer('ventes/devis/auto/', { lead: lead.id }, 'brouillon plus récent')
+    const { conception } = await lireJson(await api.get(`${API_DJANGO}/crm/leads/${lead.id}/`), 'lecture du lead')
+    expect(conception.devis).toMatchObject({ id: signe.devis_id, statut: 'accepte' })
+    const puissance = String(Number(conception.devis.kwc.toFixed(2))).replace('.', ',')
+
+    await page.goto(`/crm/leads/${lead.id}`)
+    await page.locator(`${CORPS} .lw-table-ligne`).filter({ hasText: 'Devis et conception' }).first().click()
+    const carte = page.locator(`${CORPS} [data-testid="carte-conception-signee"]`)
+    await expect(carte).toContainText(signe.reference)
+    await expect(carte).toContainText(new RegExp(`${puissance}0?\\s*kWc`))
+    await expect(carte).not.toContainText(/retenue|batterie|MAD/)
+    await expect(page.locator(`${CORPS} [data-testid="carte-conception"]`)).toHaveCount(0)
+    await expect(page.locator(`${CORPS} [data-testid="chiffre-puissance"]`)).toContainText(new RegExp(`${puissance}0?\\s*kWc`))
+  })
+})
+
+// L5F-244 — le refus de conception d'un lead professionnel est un texte ambre : il se lit dans les deux thèmes.
+test.describe('le refus de conception d’un lead professionnel', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('se lit à 4,5:1 au moins, en clair comme en sombre', async ({ page }) => {
+    const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Refus E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca', type_installation: 'commercial', facture_hiver: '18500' },
+    }), 'création du lead')
+    // Le moteur refuse (jours d'ouverture inconnus) : la tentative fait calculer la conception, refus compris.
+    expect((await page.request.post(`${API_DJANGO}/ventes/devis/auto/`, { data: { lead: lead.id } })).status()).toBe(409)
+    await page.goto(`/crm/leads/${lead.id}`)
+    await page.locator(`${CORPS} .lw-table-ligne`).filter({ hasText: 'Devis et conception' }).first().click()
+    const refus = page.locator(`${CORPS} [data-testid="carte-conception-refus"]`)
+    await expect(refus).toBeVisible({ timeout: 20000 })
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+    const faibles = async () => (await releverSombre(page)).faibles
+    expect(await faibles()).toEqual([])
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    expect(await faibles()).toEqual([])
   })
 })
 

@@ -47,6 +47,13 @@ describe('L5F-258 le panneau', () => {
     expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledWith(7)
   })
 
+  it('lead signé : le titre est le libellé du plan servi, pas « Rappeler <prénom> »', async () => {
+    servir(etape({ libelle: 'Confirmer la signature et la suite' }))
+    rendre({ signe: true })
+    await screen.findByRole('heading', { level: 2, name: 'Confirmer la signature et la suite' })
+    expect(screen.queryByText(/Rappeler/)).toBeNull()
+  })
+
   it('un seul élément or plein : « Appeler », qui ouvre la fenêtre d’appel de la fiche', async () => {
     const ecoute = vi.fn()
     window.addEventListener('lw:open-appel', ecoute)
