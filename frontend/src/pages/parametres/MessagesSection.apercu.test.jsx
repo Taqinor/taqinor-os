@@ -124,3 +124,11 @@ describe('C13 — mots simples et vrai nom de la société', () => {
     expect(screen.queryByText(/placeholder/i)).toBeNull()
   })
 })
+
+describe('D-PP-45 — la relance réglée à deux endroits', () => {
+  afterEach(cleanup)
+  it('dit près des niveaux que le niveau passe avant le modèle', () => {
+    afficher(<MessagesSection niveaux={[]} messages={[]} />)
+    expect(screen.getByText(/passe avant le modèle « Rappel de paiement »/)).toBeInTheDocument()
+  })
+})

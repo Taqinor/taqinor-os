@@ -224,6 +224,12 @@ export default function EmailSection() {
                   </span>
                 )}
               </div>
+              {t.cle === 'relance' && (
+                <p className="mb-2 text-[11.5px] text-muted-foreground">
+                  Le nom et le message d&apos;un niveau de relance (onglet Messages) passent
+                  avant ce modèle : il sert quand le niveau n&apos;a pas de message.
+                </p>
+              )}
               <Field label="Sujet" htmlFor={`pe-email-sujet-${t.cle}`}>
                 <Input id={`pe-email-sujet-${t.cle}`} value={t.sujet}
                        onChange={e => setTemplateField(t.cle, 'sujet', e.target.value)} />

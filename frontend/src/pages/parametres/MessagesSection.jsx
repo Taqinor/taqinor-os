@@ -60,6 +60,10 @@ export default function MessagesSection({
             est rempli. Un niveau par WhatsApp, courrier ou appel donne une tâche
             à votre équipe.
           </p>
+          <p className="mb-3.5 text-[11.5px] text-muted-foreground">
+            Le nom du niveau sert d&apos;objet et son message, s&apos;il est rempli,
+            passe avant le modèle « Rappel de paiement » de l&apos;onglet E-mails.
+          </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
             <div key={n.id} className="mb-3 rounded-lg border border-border p-3">
