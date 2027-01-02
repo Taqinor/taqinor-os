@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 // VX154 — mot-symbole soleil-éclair de la marque (remplace le <Zap> générique).
 import TaqinorMark from '../../ui/TaqinorMark'
 import {
-  Menu, Search, LogOut, User as UserIcon, Settings, Bot, LayoutGrid,
+  Menu, Search, KeyRound, LogOut, User as UserIcon, Settings, Bot, LayoutGrid,
   SlidersHorizontal, Sun, Moon, Monitor,
 } from 'lucide-react'
 // VX185 — imports DIRECTS (jamais le barrel `../../ui`) : Header est statique
@@ -317,6 +317,10 @@ export default function Header({ onMenu, priseEnMain }) {
               {/* VX46 — « Mes préférences » : thème/densité/atterrissage/mouvement. */}
               <DropdownMenuItem onSelect={() => setPrefsOpen(true)}>
                 <SlidersHorizontal aria-hidden="true" /> Mes préférences
+              </DropdownMenuItem>
+              {/* TR-19 — la page s'ouvre à tout compte connecté. */}
+              <DropdownMenuItem onSelect={() => navigate('/mot-de-passe')}>
+                <KeyRound aria-hidden="true" /> Changer mon mot de passe
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate('/parametres')}>
                 <Settings aria-hidden="true" /> Paramètres

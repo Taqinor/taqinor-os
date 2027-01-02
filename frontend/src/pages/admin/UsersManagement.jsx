@@ -416,8 +416,8 @@ export default function UsersManagement() {
     return askConfirm({
       title: seul ? `Désactiver le compte ${de(nomDe(comptes[0]))} ?` : `Désactiver ${comptes.length} comptes ?`,
       description: seul
-        ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Ce qu\'elle a enregistré reste en place.'
-        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Ce qu'elles ont enregistré reste en place.`,
+        ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place.'
+        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place.`,
       confirmLabel: 'Désactiver',
       cancelLabel: 'Annuler',
       destructive: true,

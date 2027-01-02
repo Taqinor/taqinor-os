@@ -1,9 +1,15 @@
 ---
 name: deploy-manuel-1711
-description: 17/11/2026 — l'auto-deploy de l'ERP est ARRÊTÉ sur le serveur à la demande de Reda ; l'ERP ne se déploie plus que quand il lance scripts/deploy-prod.ps1
+description: 01/01/2027 — Claude déploie lui-même après chaque merge (scripts/deploy-prod.ps1) ; la minuterie automatique du serveur reste arrêtée depuis le 17/11/2026
 metadata:
   type: project
 ---
+
+**Décision du fondateur (01/01/2027) : « deploy yourself and keep this in memory and supress the old i deploy ».**
+Depuis ce jour, c'est Claude qui lance `scripts/deploy-prod.ps1` après chaque merge sur `main` (séquence d'`origin/main`,
+un deploy par merge, jamais pendant qu'un autre tourne), puis qui vérifie de l'extérieur, en lecture seule, que le
+BACKEND sert le commit mergé avant d'écrire « en ligne ». L'ancienne consigne « s'arrêter au merge, à déployer par toi »
+(08/09/2026) est retirée. La minuterie automatique du serveur reste ÉTEINTE : Reda n'a pas demandé de la rallumer.
 
 **Décision du fondateur (17/11/2026) : « stop the automatic deploy and only let me do it manually ».**
 
@@ -17,8 +23,7 @@ metadata:
 - Le site public (`apps/web`) reste déployé automatiquement par Cloudflare à chaque merge : rien n'a changé là.
 
 **Why:** les redémarrages en pleine journée coupent le travail des commerciales.
-**How to apply:** après un merge, s'arrêter et dire à Reda ce qui attend son deploy ; ne pas lire le journal de deploy du
-serveur en s'attendant à y voir le merge.
+**How to apply:** après un merge, lancer le deploy, le vérifier de l'extérieur, puis dire à Reda ce qui est en ligne.
 
 **Incident du 18/11/2026 — premier deploy manuel après l'arrêt de la minuterie : Django n'a pas été redémarré.**
 CLOS le 18/11 à 16 h 35 UTC : séquence courante relancée par Reda (`DEPLOY a0e492a1f8 — OK`), puis relu de l'extérieur :

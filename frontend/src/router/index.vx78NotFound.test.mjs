@@ -19,9 +19,8 @@ test("index.jsx importe NotFound en lazy depuis '../ui/NotFound'", () => {
   assert.match(routerSrc, /const NotFound = lazy\(\(\)\s*=>\s*import\('\.\.\/ui\/NotFound'\)\)/)
 })
 
-// NTPRT8 — le catch-all porte désormais `notFoundLoader`, qui ne fait QU'UNE
-// chose : renvoyer un compte PORTAIL externe connecté vers son shell (un
-// visiteur anonyme voit toujours le 404, cf. index.ntprt8Portail.test.mjs).
+// TR-21 — le catch-all porte `authLoader` : un compte PORTAIL rejoint son
+// espace, un visiteur sans session la connexion (cf. index.ntprt8Portail).
 // L'invariant VX78 est inchangé : l'élément rendu reste NotFound dans
 // WithLayout, jamais une redirection silencieuse vers /dashboard.
 test('le catch-all "*" rend NotFound (dans WithLayout), plus de redirection silencieuse', () => {
