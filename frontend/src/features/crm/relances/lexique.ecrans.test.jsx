@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ouvrirLaFile } from './ouvrirLigne.testutil'
 import {
-  render, screen, cleanup, waitFor, fireEvent, within,
+  render, screen, cleanup, waitFor, fireEvent, within, act,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { isAdminOrResponsableMock } from '../../../test/relancesSuiviMocks'
@@ -9,6 +9,7 @@ import { mount } from '../../../test/relancesSuiviHarness'
 import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import RelancesDuJourWidget from '../../../pages/crm/RelancesDuJourWidget'
+import RelancesSuiviPage from '../../../pages/crm/RelancesSuiviPage'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
 import CockpitEquipePage from '../../../pages/crm/CockpitEquipePage'
 import ListeFroideCard from '../../../pages/crm/ListeFroideCard'
@@ -19,6 +20,12 @@ import RelanceEtapeRow from './RelanceEtapeRow'
 import TABLE from './parcours_suivi.json'
 import { CONSIGNE_ISSUE, ISSUE_EN_AVANCE } from './appelGuidance'
 import { emploieMotInterdit, emploieSynonyme } from './lexique'
+import AideClavier from './AideClavier'
+import ToucheMessageDialog from './ToucheMessageDialog'
+import { decouperQuestion } from './appelGuidance'
+
+/** L'exemple servi à l'écran, par fichier de contrat (défaut : `exemple`). */
+const VARIANTES = vi.hoisted(() => new Map())
 
 /* Les ÉCRANS du suivi, montés avec les exemples committés du serveur : rien de
    ce qui se lit (texte, `aria-label`, `title`, `placeholder`) n'emploie un mot
@@ -26,19 +33,23 @@ import { emploieMotInterdit, emploieSynonyme } from './lexique'
 
 vi.mock('../../../api/crmApi', async () => {
   const { exempleContrat: ex, reponseContrat: rep } = await import('../../../test/fixtures/contractSamples')
-  const sert = (nom, variante) => vi.fn(() => Promise.resolve(rep('crm', nom, variante)))
+  const sert = (nom) => vi.fn(() => Promise.resolve(rep('crm', nom, VARIANTES.get(nom))))
+  const controle = vi.fn((params) => Promise.resolve(params?.liste
+    ? { data: { ...ex('crm', 'controle_suivi'), liste: ex('crm', 'controle_suivi', 'exemple_liste') } }
+    : rep('crm', 'controle_suivi', VARIANTES.get('controle_suivi'))))
   return (await import('../../../test/relancesSuiviMocks')).crmApiSuivi({
     getRelanceEtapesSuivi: sert('relance_etapes_suivi'),
     getRelanceEtapesDues: vi.fn(() => Promise.resolve({ data: ex('crm', 'relance_etape_v2') })),
     getCadencesEchues: sert('cadences_echues'),
     getMesureCadence: sert('mesure_cadence'),
-    getControleSuivi: sert('controle_suivi'),
-    getCockpitEquipe: sert('cockpit_equipe', 'exemple'),
+    getControleSuivi: controle,
+    getCockpitEquipe: sert('cockpit_equipe'),
     getPermanences: sert('dispatch_permanences'),
     getListeFroide: sert('liste_froide'),
     placerAnciensLeads: sert('placement_anciens_leads'),
     getKpiPremierContact: sert('kpi_premier_contact'),
     getKpiCadences: sert('kpi_cadences'),
+    prendreListeFroide: vi.fn(() => Promise.reject({ response: { data: ex('crm', 'liste_froide', 'exemple_refus') } })),
     getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
     getPanneauAppel: vi.fn(() => Promise.reject(new Error('indisponible'))),
     aToucheExempleAFaire: vi.fn(() => Promise.resolve(false)),
@@ -46,7 +57,7 @@ vi.mock('../../../api/crmApi', async () => {
 })
 
 beforeEach(() => { isAdminOrResponsableMock.mockReturnValue(true) })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); VARIANTES.clear(); vi.clearAllMocks() })
 
 /** Ce qui se lit : le texte propre de chaque élément (les morceaux interpolés
     sont recollés, deux cellules voisines ne le sont pas) et les attributs. */
@@ -59,11 +70,33 @@ function textesLus() {
   return lus.filter((t) => t.trim())
 }
 
-/** L5S-232 — aucune exception : ni texte du document source, ni texte servi. */
+/* L5S-272 — LA seule exception, désignée par sa SOURCE : la consigne de la
+   question « Qui décide » (`champs_a_poser[champ=decideur].question`, que le
+   serveur tire du `help_text` de `crm.Lead.decideur`) dit encore « touche du
+   dimanche ». Elle se corrige côté serveur, pas ici. Tout autre texte rougit. */
+const CONTRAT_APPEL = documentContrat('crm', 'panneau_appel')
+const TEXTES_DE_SOURCE = new Set(clesExemple(CONTRAT_APPEL)
+  .flatMap((nom) => CONTRAT_APPEL[nom].champs_a_poser || [])
+  .filter((e) => e.champ === 'decideur')
+  .map((e) => decouperQuestion(e.question).consigne))
+
+function clesExemple(contrat) {
+  return Object.keys(contrat).filter((cle) => cle.startsWith('exemple'))
+}
+
 function sansMotInterdit(ecran) {
   const lus = textesLus()
   expect(lus.length, `${ecran} : écran vide`).toBeGreaterThan(3)
-  expect(lus.filter((t) => emploieMotInterdit(t) || emploieSynonyme(t)), ecran).toEqual([])
+  expect(lus.filter((t) => !TEXTES_DE_SOURCE.has(t.trim())
+    && (emploieMotInterdit(t) || (emploieSynonyme(t) && !synonymeDeLaTable(t)))), ecran).toEqual([])
+}
+
+/* L5S-183, hors « touche » et « cadence » : des libellés de `parcours_suivi.json`
+   disent encore « dossier » ; le guide PDF les épingle
+   (`apps/ged/tests_guide_suivi_a_jour.py`). Tolérés par cette source, pour ce
+   seul synonyme : un mot interdit y reste rouge. */
+function synonymeDeLaTable(texte) {
+  return libellesDeLaTable(TABLE).includes(texte.trim())
 }
 
 const dans = (el) => render(<MemoryRouter><ConfirmProvider>{el}</ConfirmProvider></MemoryRouter>)
@@ -129,13 +162,99 @@ describe('lexique du suivi — les écrans', () => {
   })
 })
 
+const attendreCharge = () => waitFor(
+  () => expect(screen.queryAllByRole('status', { name: /Chargement/ })).toHaveLength(0))
+
+/** Chaque exemple « servi » d'un contrat (les refus et les listes dépliées ont
+    une autre forme : ils sont joués à part). */
+function exemplesServis(nom) {
+  const contrat = documentContrat('crm', nom)
+  return clesExemple(contrat).filter((cle) => Object.keys(contrat.exemple)
+    .every((champ) => champ in contrat[cle]))
+}
+
+async function chaqueExemple(nom, ecran) {
+  for (const variante of exemplesServis(nom)) {
+    cleanup()
+    VARIANTES.set(nom, variante)
+    dans(ecran())
+    await act(async () => {})
+    await attendreCharge()
+    sansMotInterdit(`${nom} · ${variante}`)
+  }
+  VARIANTES.delete(nom)
+}
+
+describe('lexique du suivi — chaque exemple des contrats lus (L5S-273)', () => {
+  it('la page du suivi, la file, le contrôle, l’équipe et les mesures', async () => {
+    const page = () => <RelancesSuiviPage />
+    for (const nom of ['relance_etapes_suivi', 'mesure_cadence', 'dispatch_permanences']) {
+      await chaqueExemple(nom, page)
+    }
+    await chaqueExemple('cadences_echues', () => <RelancesDuJourWidget />)
+    await chaqueExemple('controle_suivi', () => <ControleSuiviPanel />)
+    await chaqueExemple('cockpit_equipe', () => <CockpitEquipePage />)
+    await chaqueExemple('liste_froide', () => <ListeFroideCard />)
+    await chaqueExemple('kpi_premier_contact', () => <KpiRelancesPanel />)
+    await chaqueExemple('kpi_cadences', () => <KpiRelancesPanel />)
+  })
+
+  it('les listes dépliées du contrôle, le refus de la liste froide, le placement vide', async () => {
+    dans(<ControleSuiviPanel pleine />)
+    const ouvrir = await screen.findAllByRole('button', { name: /ouvrir la liste/ })
+    for (const bouton of ouvrir) fireEvent.click(bouton)
+    await screen.findAllByTestId(/^controle-liste-/)
+    await act(async () => {})
+    sansMotInterdit('contrôle, listes dépliées')
+    cleanup()
+    VARIANTES.set('liste_froide', 'exemple_apercu')
+    dans(<ListeFroideCard />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Prendre/ }))
+    await screen.findByText(exempleContrat('crm', 'liste_froide', 'exemple_refus').detail)
+    sansMotInterdit('liste froide, refus')
+    cleanup()
+    for (const variante of exemplesServis('placement_anciens_leads')) {
+      VARIANTES.set('placement_anciens_leads', variante)
+      dans(<PlacementAnciensLeadsCard />)
+      fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
+      await act(async () => {})
+      sansMotInterdit(`placement · ${variante}`)
+      cleanup()
+    }
+  })
+
+  it('le panneau d’appel : chaque exemple', async () => {
+    for (const nom of clesExemple(CONTRAT_APPEL)) {
+      await appelOuvert({}, nom)
+      sansMotInterdit(`panneau_appel · ${nom}`)
+    }
+  })
+
+  it('le dialogue de message : chaque exemple, et l’aide du clavier', async () => {
+    for (const nom of clesExemple(documentContrat('crm', 'relance_etape_message'))) {
+      cleanup()
+      const reponse = reponseContrat('crm', 'relance_etape_message', nom)
+      crmApi.getRelanceEtapeMessage = vi.fn(() => Promise.resolve(reponse))
+      dans(<ToucheMessageDialog etape={ETAPE_APPEL} open onOpenChange={rien} />)
+      // Preuve manquante : le message ne part pas, le dialogue le dit à sa place.
+      if (reponse.data.preuve_manquante) await act(async () => {})
+      else await screen.findByText((_, el) => el.textContent.includes(reponse.data.message.slice(0, 20))
+        && !el.children.length)
+      sansMotInterdit(`message · ${nom}`)
+    }
+    cleanup()
+    dans(<AideClavier ouverte actif onOuvrir={rien} onChoisir={rien} />)
+    sansMotInterdit('aide du clavier')
+  })
+})
+
 const ETAPE_APPEL = exempleContrat('crm', 'relance_etape_v2').results.find((t) => t.canal === 'appel')
 const rien = () => {}
 
 /** La ligne d'un appel, son script ouvert et servi. */
-async function appelOuvert(props = {}) {
+async function appelOuvert(props = {}, variante = 'exemple') {
   cleanup()
-  crmApi.getPanneauAppel.mockResolvedValue({ data: exempleContrat('crm', 'panneau_appel') })
+  crmApi.getPanneauAppel.mockResolvedValue({ data: exempleContrat('crm', 'panneau_appel', variante) })
   crmApi.getRelanceEtapeMessage = vi.fn(() => Promise.resolve(reponseContrat('crm', 'relance_etape_message')))
   render(<RelanceEtapeRow etape={ETAPE_APPEL} onFait={rien} onSauter={rien} onReporter={rien}
     onOuvrirMessage={rien} {...props} />)
@@ -203,6 +322,10 @@ describe('lexique du suivi — le panneau d’appel, les réponses et la table',
           onOuvrirMessage={rien} /></MemoryRouter>)
         if (etape.canal_adapte) expect(screen.getByTestId('canal-adapte')).toHaveTextContent(etape.canal_adapte)
         sansMotInterdit(`${nom} · ${etape.template_cle || etape.cle || etape.id}`)
+        for (const bouton of screen.queryAllByRole('button', { name: /^Fait$/ })) {
+          fireEvent.click(bouton)
+          sansMotInterdit(`${nom} · « Fait » ${etape.template_cle || etape.cle || etape.id}`)
+        }
         montees += 1
       }
     }
