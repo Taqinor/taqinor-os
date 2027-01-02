@@ -43,7 +43,7 @@ export default function Objectif({ objectif, personne, periode, className }) {
     <Bloc titre={titre} className={className}>
       <p className="text-xs text-muted-foreground">
         {`Devis signés en ${base}, ${intervalle(objectif)} : les mêmes que la carte « Devis signés ». La cible vient du CRM.`}
-        {aRessaisir && ` Elle a été saisie en ${cibleBase} : ressaisissez-la en ${base} pour la comparer au réalisé.`}
+        {aRessaisir && ` Elle a été saisie en ${cibleBase} : elle ne se compare pas au réalisé tant qu'elle n'est pas ressaisie en ${base}.`}
       </p>
       <VoirEnTableau titre="Objectif" rows={lignes} columns={[
         { key: 'nom', header: '' },

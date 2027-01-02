@@ -90,6 +90,11 @@ perdus) garde son nom et sa définition : il ne s'appelle pas « taux de signatu
 | C. Escompte | « Seulement l'argent reçu », anciens paiements compris | Regard du matin, tableau de bord, assistant, paquet du comptable (colonne à part, hors total), métrique `encaisse_ht` | `test_argent_recu_sans_escompte_rejet_et_avance`, `test_encaisse_est_celui_du_tableau_de_bord`, deux tests du paquet |
 | D. Envois | « Oui, comptes internes seulement » | Branche 7e : e-mail et WhatsApp, même règle | quatre tests `test_whatsapp_*` de `tests_envois_periodes.py`, rouges sur `d788abc60e` |
 
+Preuves du 02/01/2027 après ces réponses, EN LOCAL, sur la tête de 7e (campagne comprise) : 2 102 tests serveur, 1 échec (`adsengine
+test_backlog_drop_asset`, exige MinIO, absent ici) ; 202 tests d'écran Reporting et Rapports verts ; 23 contrats de couches ; gardes : aucun rouge de plus que
+`main` ; construction réussie. Vu dans le navigateur sur la base de démonstration : cible « saisi TTC, à ressaisir », réalisé 20 000 HT égal à la carte ; l'avoir en ligne
+négative. NON vérifié : CI GitHub, `e2e/acceptation`, WhatsApp et courrier réels, données réelles, combien d'anciens paiements portent un escompte.
+
 La question de la fusion des envois programmés (migration `0030`) attend encore sa réponse ICI.
 
 **Écarts à connaître.**
