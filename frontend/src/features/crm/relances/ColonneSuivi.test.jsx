@@ -10,6 +10,7 @@ import LigneSuivi from './LigneSuivi'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import crmApi from '../../../api/crmApi'
 import suiviApi from './suiviApi'
+import GestesControle from './controle/GestesControle'
 import { usePointsControle } from './controle/pointsControle'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
 import { toastSuccess } from '../../../lib/toast'
@@ -18,7 +19,7 @@ import { aujourdhuiCasa, decalerJour } from './datesSuivi'
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getControleSuivi: vi.fn(), getRelanceEtapesSuivi: vi.fn(), recontacterLead: vi.fn(),
-    updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getRelanceEtapesDues: vi.fn(), getAssignableUsers: vi.fn(),
+    updateLead: vi.fn(), noterLead: vi.fn(), reporterRelanceEtape: vi.fn(), getRelanceEtapesDues: vi.fn(), getAssignableUsers: vi.fn(),
   },
 }))
 vi.mock('../../../hooks/useHasPermission', async (original) => ({ ...(await original()), useIsAdminOrResponsable: () => true }))
@@ -265,6 +266,22 @@ describe('FiltresFile — l’indice de défilement', () => {
   })
 })
 
+describe('FiltresFile — L5S-135 la pastille choisie', () => {
+  it('L5S-135 hors du bord, la rangée glisse juste ce qu’il faut pour la montrer entière', () => {
+    const boites = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function boite() {
+      if (this.getAttribute('role') === 'group') return { left: 0, right: 340 }
+      return /^E-mails/.test(this.textContent) ? { left: 300, right: 410 } : { left: 0, right: 60 }
+    })
+    const { rerender } = render(<FiltresFile lignes={LIGNES} actif="tout" onChoisir={() => {}} />)
+    const rangee = screen.getByRole('group', { name: 'Filtrer par type' })
+    rangee.scrollBy = vi.fn()
+    rerender(<FiltresFile lignes={LIGNES} actif="emails" onChoisir={() => {}} />)
+    expect(screen.getByRole('button', { name: /^E-mails/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(rangee.scrollBy.mock.calls).toEqual([[{ left: 70 }]])
+    boites.mockRestore()
+  })
+})
+
 // L5S-134 — la bascule à 1280 px se joue écran ouvert : la largeur change, les écouteurs sont prévenus.
 function fenetreQuiChange(largeur) {
   const ecouteurs = new Set()
@@ -376,6 +393,35 @@ describe('La pièce Contrôle en page entière', () => {
       await user.keyboard('{Escape}')
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(screen.getByRole('button', { name: 'Ouvrir le contrôle' })).toHaveFocus()
+    })
+
+    it('L5S-161 la ligne marquée et le défilement de la file sont les mêmes après fermeture', async () => {
+      mockMatchMedia(true)
+      const user = userEvent.setup()
+      const rien = vi.fn()
+      render(
+        <MemoryRouter>
+          <div data-testid="defile" style={{ overflow: 'auto' }}>
+            <DispositionSuivi
+              lignes={LIGNES} onOuvrirMessage={rien} controle={<ControleSuiviPanel />}
+              file={<ul>{LIGNES.map((e) => <LigneSuivi key={e.id} etape={e} onFait={rien} onSauter={rien} onReporter={rien} onOuvrirMessage={rien} />)}</ul>}
+            />
+          </div>
+        </MemoryRouter>,
+      )
+      await screen.findByTestId('controle-chiffre-retard')
+      fireEvent.focus(document.querySelector('[data-ligne="2"] button'))
+      const marquee = () => document.querySelector('[data-ligne][aria-current="true"]')
+      await waitFor(() => expect(marquee()?.dataset.ligne).toBe('2'))
+      const [ligne, zone] = [marquee(), screen.getByTestId('defile')]
+      zone.scrollTop = 260
+      await user.click(screen.getByRole('button', { name: 'Ouvrir le contrôle' }))
+      await screen.findByTestId('controle-page')
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(marquee()).toBe(ligne)
+      expect(screen.getByTestId('defile')).toBe(zone)
+      expect(zone.scrollTop).toBe(260)
     })
 
     it('L5S-161 la page dessous n’est relue qu’à la fermeture, et seulement si un geste a écrit', async () => {
@@ -555,10 +601,15 @@ describe('La pièce Contrôle en page entière', () => {
       const zone = screen.getByTestId('controle-sans-suite')
       fireEvent.click(bouton(zone, 'Confier'))
       const envoyer = within(zone).getByRole('button', { name: 'Confier la fiche' })
-      // Personne choisie : le geste reste fermé, rien n'est envoyé.
-      expect(envoyer).toBeDisabled()
       await within(zone).findByRole('option', { name: 'Collègue Deux' })
       const champ = within(zone).getByLabelText('À qui confier cette fiche ?')
+      // Personne choisie : ce qui manque est écrit sous le champ, rien n'est envoyé.
+      fireEvent.click(envoyer)
+      const manque = within(zone).getByRole('alert')
+      expect(manque).toHaveTextContent('Choisissez à qui confier la fiche.')
+      expect(champ).toHaveAttribute('aria-describedby', manque.id)
+      expect(champ).toHaveFocus()
+      expect(crmApi.updateLead).not.toHaveBeenCalled()
       fireEvent.change(champ, { target: { value: '13' } })
       fireEvent.click(envoyer)
       // Le refus du serveur se lit sous son champ, et la fiche reste.
@@ -572,6 +623,55 @@ describe('La pièce Contrôle en page entière', () => {
       // Confiée, elle n'a toujours pas de suite : elle reste dans « Sans suite », le panneau se referme.
       await waitFor(() => expect(within(zone).queryByTestId('panneau-confier')).toBeNull())
       expect(within(zone).getByText('Compte A')).toBeInTheDocument()
+    })
+
+    // L5S-163 — chaque liste, chaque geste qu'elle offre : joué jusqu'à l'appel qui part au serveur.
+    const LIGNE_163 = { lead: 71, lead_nom: 'Compte A', etape: 901, lead_stage: 'CONTACTED', canal: 'appel' }
+    const JOUER = {
+      Classer: (u) => { fireEvent.click(u.getByRole('button', { name: 'Trop cher pour lui' })); return [crmApi.updateLead, [71, { stage: 'COLD', parc_raison: 'trop_cher' }]] },
+      Confier: async (u) => {
+        await u.findByRole('option', { name: 'Collègue Un' })
+        fireEvent.change(u.getByLabelText('À qui confier cette fiche ?'), { target: { value: '12' } })
+        fireEvent.click(u.getByRole('button', { name: 'Confier la fiche' }))
+        return [crmApi.updateLead, [71, { owner: 12 }]]
+      },
+      Noter: (u) => {
+        fireEvent.change(u.getByLabelText('Note pour la fiche'), { target: { value: 'Rappelle lundi' } })
+        fireEvent.click(u.getByRole('button', { name: 'Écrire la note' }))
+        return [crmApi.noterLead, [71, 'Rappelle lundi']]
+      },
+      Reporter: (u) => { fireEvent.click(within(u.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0]); return [crmApi.reporterRelanceEtape, [901, expect.objectContaining({ rappel_le: expect.any(String) })]] },
+      'Poser une suite': (u, poser) => { fireEvent.click(within(u.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0]); return [poser, [71, expect.objectContaining({ type: 'appel' })]] },
+      Reprendre: () => [crmApi.recontacterLead, [71, { canal: 'reprise' }, expect.anything()]],
+    }
+    const OUVERTE_163 = ['Reporter', 'Classer', 'Confier']
+    const CLOSE_163 = ['Confier', 'Noter']
+    it.each([
+      ['sans_prochaine_etape', ['Poser une suite', 'Classer', 'Confier']],
+      ['mises_au_froid', ['Reprendre', 'Noter']],
+      ['standby_echus', ['Classer', 'Confier', 'Noter']],
+      ['premier_contact_hors_delai', ['Classer', 'Confier', 'Noter']],
+      ...['en_retard', 'taches_en_attente', 'reports', 'ouvertes'].map((cle) => [cle, OUVERTE_163]),
+      ...['faites', 'tentees_sans_joindre', 'reportees', 'sautees', 'retirees'].map((cle) => [cle, CLOSE_163]),
+    ])('L5S-163 « %s » : chacun de ses gestes part au serveur', async (cle, gestes) => {
+      crmApi.getAssignableUsers.mockResolvedValue({ data: [{ id: 12, nom: 'Collègue Un' }] })
+      const poser = vi.spyOn(suiviApi, 'poserSuite').mockResolvedValue({ data: { libelle: 'Appeler le client', due_at: '2099-01-06T09:30:00Z' } })
+      crmApi.updateLead.mockResolvedValue({ data: {} })
+      crmApi.noterLead.mockResolvedValue({ data: {} })
+      crmApi.recontacterLead.mockResolvedValue({ data: {} })
+      crmApi.reporterRelanceEtape.mockResolvedValue({ data: { due_at: '2099-01-06T09:30:00Z' } })
+      const plage = { debut: '09:00', fin: '18:00', pause: null }
+      const jours = [{ date: decalerJour(aujourdhuiCasa(), 1), appel: plage, message: plage }]
+      const rang = () => within(screen.getByRole('group', { name: 'Gestes : Compte A' }))
+      for (const [i, geste] of gestes.entries()) {
+        const { unmount, container } = render(<MemoryRouter><GestesControle cle={cle} ligne={LIGNE_163} joursOuvres={jours} onSortie={() => {}} onEcrit={() => {}} /></MemoryRouter>)
+        if (i === 0) expect(rang().getAllByRole('button').map((b) => b.textContent)).toEqual(gestes)
+        fireEvent.click(rang().getByRole('button', { name: geste }))
+        const [appel, avec] = await JOUER[geste](within(container), poser)
+        await waitFor(() => expect(appel).toHaveBeenLastCalledWith(...avec))
+        unmount()
+      }
+      poser.mockRestore()
     })
 
     it('L5S-164 chaque nombre porte sa période d’avant, quand le serveur la sert', async () => {

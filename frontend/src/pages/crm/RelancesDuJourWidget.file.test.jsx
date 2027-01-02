@@ -1211,6 +1211,24 @@ describe('L5S-135 la file en groupes, dans l’ordre servi', () => {
     expect(screen.getByText(ordre_phrase)).toBeInTheDocument()
   })
 
+  it('L5S-135 une relecture garde l’ordre servi, et la pastille choisie reste choisie', async () => {
+    vi.spyOn(suiviApi, 'depuisLaLecture').mockResolvedValue({ data: { nouvelles: 1, promis_dus: 0 } })
+    servir(rangees)
+    monterDisposee()
+    await attendreListe()
+    await act(async () => {})
+    const avant = nomsDeLaFile()
+    const lues = crmApi.getRelanceEtapesDues.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: /^Appels/ }))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Afficher' }))
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues.mock.calls.length).toBeGreaterThan(lues))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Afficher' })).toBeNull())
+    expect(screen.getByRole('button', { name: /^Appels/ })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: /^Tout/ }))
+    expect(nomsDeLaFile()).toEqual(avant)
+  })
+
   it('« En retard » seul se replie : son nombre reste, ses lignes partent, les autres groupes restent', async () => {
     servir(rangees)
     monterDisposee()
@@ -1373,6 +1391,16 @@ describe('L5S-187 le passage d’étape causé par un geste est dit', () => {
     cleanup()
     await passer('CONTACTED', { passage: null })
     expect(bandeau()).not.toHaveTextContent('fait passer la fiche')
+  })
+  it('L5S-187 « Annuler » du bandeau : la fiche est relue à son étape d’avant, et la phrase part', async () => {
+    await passer('CONTACTED')
+    crmApi.annulerRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], statut: 'a_faire', lead_stage: 'NEW' } })
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(crmApi.annulerRelanceEtape.mock.calls[0][0]).toBe(700))
+    await waitFor(() => expect(bandeau()).toBeNull())
+    fireEvent.click(ligneDe('Client Un').querySelector('.cs-ligne__phrase'))
+    expect(ligneDe('Client Un')).toHaveTextContent(STAGE_LABELS.NEW)
+    expect(ligneDe('Client Un')).not.toHaveTextContent(STAGE_LABELS.CONTACTED)
   })
   it('la même étape : aucune phrase', async () => {
     await passer('NEW')

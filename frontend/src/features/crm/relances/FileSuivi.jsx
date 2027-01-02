@@ -1,5 +1,5 @@
 import { LIGNE, lignesDuCadre } from './marqueSuivi'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../../../ui'
 import Piece from './coque/Piece'
 import PastilleFiltre from './PastilleFiltre'
@@ -67,6 +67,14 @@ export function FiltresFile({ lignes, actif, onChoisir, attente = false }) {
   // L5S-285 — au téléphone la rangée défile de côté : elle DIT qu'il reste des pastilles (fondu du bord où
   // il en reste, `data-suite` à droite, `data-avant` à gauche). Mesuré, jamais supposé : rien si tout tient.
   const [rangee, bords] = useBordsDefilement(vraies.length)
+  // L5S-135 — la pastille choisie est toujours entière sous les yeux : la rangée glisse, la page ne bouge pas.
+  useEffect(() => {
+    const zone = rangee.current?.getBoundingClientRect()
+    const choisie = rangee.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
+    if (!zone || !choisie) return
+    const ecart = Math.max(0, choisie.right - zone.right) || Math.min(0, choisie.left - zone.left)
+    if (ecart) rangee.current.scrollBy?.({ left: ecart })
+  }, [actif, rangee])
   return (
     <div
       className="crm-jetons cs-filtres mb-3" role="group" aria-label="Filtrer par type" ref={rangee}
