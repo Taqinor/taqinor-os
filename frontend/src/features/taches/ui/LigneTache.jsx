@@ -10,6 +10,7 @@ import CaseRonde from './CaseRonde'
 import Etoile from './Etoile'
 import FeuilleACrans from './FeuilleACrans'
 import { retenirApercu } from '../lib/fiche'
+import { DUREE_APPUI_LONG_MS, avalerProchainClic, surCtrlClic } from '../lib/portesSelection'
 import { aujourdhuiIso, duree, echeanceTexte, heure, jourCourt } from '../lib/textes'
 
 /* ============================================================================
@@ -32,23 +33,9 @@ import { aujourdhuiIso, duree, echeanceTexte, heure, jourCourt } from '../lib/te
    R2-018 — `groupeTitre` : le nom du projet qui TITRE le groupe où la ligne est rendue (omis de sa méta).
    ========================================================================== */
 
-const DUREE_APPUI_LONG_MS = 500
 const SEUIL_OUVERT = 64
 const LARGEUR_GAUCHE = 192
 const LARGEUR_DROITE = 132
-
-/** R2-032 — le toucher qui referme une ligne ouverte n'ouvre rien d'autre : son `click` est avalé, une fois. S'il n'y a
- *  pas de clic (c'était un défilement), le toucher suivant retire l'avaleur. Hors de React : la ligne, une fois fermée,
- *  démonte son effet, et l'avaleur doit lui survivre jusqu'au clic. */
-function avalerProchainClic() {
-  const retirer = () => {
-    document.removeEventListener('click', avaler, true)
-    document.removeEventListener('pointerdown', retirer, true)
-  }
-  const avaler = (c) => { c.stopPropagation(); c.preventDefault(); retirer() }
-  document.addEventListener('click', avaler, true)
-  document.addEventListener('pointerdown', retirer, true)
-}
 
 /** R2-032 — pendant le glissement, les actions se partagent exactement la largeur que le doigt a découverte (au repos,
  *  la feuille de style leur donne leur largeur pleine) : jamais une bande vide ou grise à côté de la ligne. */
@@ -289,6 +276,7 @@ export default function LigneTache({
   onGarder,
   onAction,
   onAnnonce,
+  onSelectionner = null, // TT-103 : « Sélectionner » (menu, appui long) et Ctrl/⌘+clic
   glissable = null,
   surligne = '',
   groupeTitre = '',
@@ -340,6 +328,7 @@ export default function LigneTache({
   const actions = activite
     ? [{ cle: 'lier', libelle: 'Lier une tâche', faire: action('lier') }]
     : [
+      ...(onSelectionner ? [{ cle: 'selectionner', libelle: 'Sélectionner', faire: () => onSelectionner(item) }] : []),
       ...(reporterLibelle && !fait ? [{ cle: 'reporter', libelle: `Reporter à ${reporterLibelle}`, faire: reporter }] : []),
       { cle: 'choisir_jour', libelle: 'Choisir un jour', faire: action('choisir_jour') },
       ...(item.quelque_jour ? [] : [{ cle: 'reserve', libelle: 'Plus tard', faire: action('reserve') }]),
@@ -411,6 +400,7 @@ export default function LigneTache({
         // au doigt, Android envoie aussi `contextmenu` à l'appui long : la feuille suffit, jamais le menu en plus
         onContextMenu={(e) => { e.preventDefault(); if (!dernierToucher.current) setMenuOuvert(true) }}
         {...balayage.gestes}
+        onClickCapture={surCtrlClic(onSelectionner && !activite ? () => onSelectionner(item) : null)}
         onPointerDown={(e) => { dernierToucher.current = e.pointerType === 'touch'; balayage.gestes.onPointerDown(e) }}
       >
         {selection?.actif ? (

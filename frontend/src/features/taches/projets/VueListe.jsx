@@ -51,6 +51,8 @@ function Rang({ item, etape, rang, total, aujourdhui, poignees, reorganiser, ava
       onOuvrir={poignees.onOuvrir}
       onAction={poignees.onAction}
       onAnnonce={poignees.onAnnonce}
+      selection={poignees.choix?.(item) ?? null}
+      onSelectionner={poignees.onSelectionner}
     />
   )
   if (!enRang) return ligne
@@ -152,9 +154,9 @@ const INSTRUCTIONS = {
 
 export default function VueListe({
   vue, aujourdhui, onTerminer, onOuvrir, onAction, onAjouter, onAnnonce, onReordonner = null, onEtape = null, reorganiser = false,
-  racine = null, chargerFaites = null,
+  racine = null, chargerFaites = null, choix = null, onSelectionner = null,
 }) {
-  const poignees = { onTerminer, onOuvrir, onAction, onAjouter, onAnnonce, onReordonner, onEtape }
+  const poignees = { onTerminer, onOuvrir, onAction, onAjouter, onAnnonce, onReordonner, onEtape, choix, onSelectionner }
   const sections = vue.sections ?? []
   const sansSection = vue.sans_section ?? []
   const etapes = [...sections, ...(sansSection.length > 0 ? [{ id: null, nom: 'Sans étape' }] : [])] // dans l'ordre de l'écran

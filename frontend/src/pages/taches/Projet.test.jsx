@@ -1107,3 +1107,32 @@ describe('TT-58 — cocher quand le réseau manque, depuis un projet', () => {
     expect(within(etape).getByRole('checkbox', { name: /Marquer « Devis Settat »/ })).toHaveAttribute('aria-checked', 'true')
   })
 })
+
+describe('TT-103 — choisir plusieurs tâches dans un projet', () => {
+  const vue = () => reponseContrat('taches', 'projet_vue').data
+  const ouvertes = () => [...vue().sections.flatMap((s) => s.taches), ...vue().sans_section]
+
+  it('Ctrl+clic et le menu « Actions » choisissent ; Tout choisir, Déplacer : un lot, un seul « Annuler »', async () => {
+    const user = userEvent.setup()
+    api.listerTousLesProjets.mockResolvedValue([{ id: 7, nom: 'Salon', couleur: 'vert', priorite: 2 }])
+    api.traiterLot.mockImplementation((corps) => Promise.resolve({ data: { appliquees: corps.ids, refusees: [], geste_id: 5 } }))
+    api.annulerGeste.mockResolvedValue({ data: {} })
+    monter()
+    await screen.findByText('12 sur 20')
+    const [premiere, seconde] = ouvertes()
+    fireEvent.pointerDown(screen.getByText(premiere.titre), { ctrlKey: true })
+    fireEvent.click(screen.getByText(premiere.titre), { ctrlKey: true })
+    expect(screen.getAllByRole('checkbox', { name: /^Sélectionnée/ })).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: `Actions pour « ${seconde.titre} »` }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sélectionner' }))
+    expect(screen.getAllByRole('checkbox', { name: /^Sélectionnée/ })).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Tout choisir' }))
+    await user.click(screen.getByRole('button', { name: 'Déplacer' }))
+    await user.click(await screen.findByRole('option', { name: 'Salon' }))
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: ouvertes().map((t) => t.id), action: 'deplacer', valeurs: { projet_id: 7 } })
+    const lectures = api.lireVueProjet.mock.calls.length
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(api.lireVueProjet.mock.calls.length).toBeGreaterThan(lectures))
+  })
+})

@@ -71,7 +71,7 @@ const TOUCHES = [
   ['c t', 'Créer une tâche'], ['g j', "Aujourd'hui"], ['n', 'Ajouter ici'], ['/', 'Chercher'],
   ['Espace', 'Fait', [...LISTES, 'recherche']],
   ['e', 'Renommer', [...LISTES, 'a-trier', 'recherche']], ['d', 'Quand', [...LISTES, 'a-trier']],
-  ['m', 'Changer de projet', [...LISTES, 'a-trier']], ['x', 'Sélectionner', ['aujourdhui']],
+  ['m', 'Changer de projet', [...LISTES, 'a-trier']], ['x', 'Sélectionner', [...LISTES, 'a-trier']],
   ['h', 'Heure', [...LISTES, 'a-trier', 'recherche']], ['*', 'Essentiel', LISTES],
   ['Alt+↑/↓', 'Réorganiser', LISTES],
   ['Maj+↓', '+15 min (tâche posée)', ['agenda']],

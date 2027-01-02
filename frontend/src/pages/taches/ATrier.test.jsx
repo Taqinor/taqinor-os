@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -476,5 +476,46 @@ describe('TT-95 — À trier, raccourcis à une lettre coupés', () => {
     expect(document.querySelector('.saisie-bureau kbd')).toBeNull()
     await user.keyboard('{Enter}')
     expect(screen.getByTestId('position')).toHaveTextContent('?tache=41')
+  })
+})
+
+describe('TT-103 — choisir plusieurs tâches dans À trier', () => {
+  const DIX = Array.from({ length: 10 }, (_, i) => ligne(60 + i, `Tâche ${i + 1}`))
+  const choisies = () => screen.queryAllByRole('checkbox', { name: /^Sélectionnée/ })
+
+  it('« x », Ctrl+clic, le menu de la ligne et l’appui long choisissent la ligne', async () => {
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Appeler Karim')
+    screen.getByRole('button', { name: 'Appeler Karim' }).focus()
+    await user.keyboard('x')
+    expect(choisies()).toHaveLength(1)
+    fireEvent.click(screen.getByText('Timbres'), { ctrlKey: true })
+    expect(choisies()).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Autres gestes pour « Ranger le bureau »' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sélectionner' }))
+    expect(choisies()).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+    expect(choisies()).toHaveLength(0)
+    fireEvent.pointerDown(screen.getByText('Timbres'), { pointerType: 'touch', clientX: 5, clientY: 5 })
+    await waitFor(() => expect(choisies()).toHaveLength(1))
+  })
+
+  it('10 tâches déplacées : Tout choisir, Déplacer, le projet ; un seul « Annuler » les rend toutes', async () => {
+    const user = userEvent.setup()
+    api.listerToutesLesTaches.mockImplementation(({ vue }) => Promise.resolve(vue === 'quelque_jour' ? [] : DIX))
+    monter()
+    await screen.findByText('Tâche 10')
+    await user.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sélectionner' }))
+    await user.click(screen.getByRole('button', { name: 'Tout choisir' }))
+    await user.click(screen.getByRole('button', { name: 'Déplacer' }))
+    await user.click(await screen.findByRole('option', { name: 'Ventes' }))
+    expect(api.traiterLot).toHaveBeenCalledTimes(1)
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: DIX.map((t) => t.id), action: 'deplacer', valeurs: { projet_id: projet.id } })
+    expect(screen.queryByText('Tâche 1')).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText('Tâche 1')).toBeInTheDocument()
   })
 })
