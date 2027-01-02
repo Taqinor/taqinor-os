@@ -88,9 +88,9 @@ def _chantiers_des_tickets(user, ids):
 
 
 def contrats_lisibles(qs, user):
-    """D8 (Reda, 02/01/2027) — hors bureau, les contrats des chantiers
-    de son équipe seulement ; un contrat sans chantier suit ceux de son client. Une portée
-    « toute la société » lit tout."""
+    """D8 (Reda, 02/01/2027) — hors bureau, les contrats des chantiers de
+    son équipe seulement ; un contrat sans chantier suit son client. Une
+    portée « toute la société » lit tout."""
     from apps.installations.selectors import chantiers_visibles
 
     ids = visible_user_ids(user)

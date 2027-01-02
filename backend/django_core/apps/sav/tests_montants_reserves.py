@@ -21,12 +21,13 @@ from apps.crm.models import Client
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_TEAM
 from apps.stock.models import Produit
-from core import texte_libre
+from core import data_explorer, texte_libre
 
 from . import (
     activity, auteurs_textes, dsr_provider, pdf, selectors_assistant, serializers, serializers_maintenance,
     textes_reserves, views,
 )
+from .bi_datasets import CONTRATS_DATASET_NAME
 from .couverture import COUVERT
 from .couverture_journal import ajouter_decision
 from .models import (
@@ -692,6 +693,10 @@ class ContratsEtRetoursParRoleTest(TestCase):
                 (f'warranty-claims/{rma_b.pk}', 404)):
             reponse = auth(equipe).get(f'/api/django/sav/{url}/')
             self.assertEqual(reponse.status_code, attendu, url)
+        lus = data_explorer.run_query(
+            CONTRATS_DATASET_NAME, self.company, equipe, {'select': ['id']})
+        self.assertEqual({ligne['id'] for ligne in lus},
+                         {self.contrat.pk, sans_chantier.pk})
         # Portée « toute la société », ou bureau : rien ne change.
         for user in (self.tech, chef, self.resp):
             self.assertEqual(

@@ -127,6 +127,7 @@ def sav_contrats_queryset(company, user):
     )
     from django.db.models.functions import TruncMonth
     from .models import ContratMaintenance
+    from .regles_vues import contrats_lisibles
 
     valeur_field = DecimalField(max_digits=14, decimal_places=2)
     # Multiplicateur annuel par périodicité, DÉRIVÉ de la table du modèle.
@@ -138,7 +139,10 @@ def sav_contrats_queryset(company, user):
         default=Value(None, output_field=valeur_field),
         output_field=valeur_field,
     )
-    return ContratMaintenance.objects.filter(company=company).annotate(
+    contrats = ContratMaintenance.objects.filter(company=company)
+    if user is not None:  # D8 (02/01/2027) — même portée que l'écran.
+        contrats = contrats_lisibles(contrats, user)
+    return contrats.annotate(
         frequence=F('periodicite'),
         mois_renouvellement=TruncMonth('date_renouvellement'),
         statut=Case(
