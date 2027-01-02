@@ -196,6 +196,11 @@ class TestNotificationProducers(TestCase):
             recipient=self.actor, event_type=EventType.SAV_TICKET_OPENED)
         self.assertEqual(notifs.count(), 1)
         self.assertIn('SAV-NOTIF-1', notifs.first().body)
+        # SEM-08 — le client en titre, et « vous confie » plutôt que « ouvert ».
+        self.assertEqual(notifs.first().objet, 'SAV Client')
+        self.assertEqual(
+            notifs.first().phrase,
+            'On vous confie le ticket SAV-NOTIF-1 (priorité : Normale).')
 
     def test_sav_ticket_creation_without_technicien_falls_back_to_managers(self):
         from apps.sav.models import Ticket

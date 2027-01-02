@@ -45,7 +45,9 @@ from . import traitees
 from .gabarit import OBJET_MAX, confie, objet_de, prenom_de
 from .regroupement import TITRE_LEAD_ASSIGNE
 from .types_evenements import EventType
-from .services import notify, resolve_recipients_reason
+from .services import (
+    destinataire_actif, notify, resolve_recipients_reason,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -396,8 +398,15 @@ def sav_ticket_post_save(sender, instance, created, **kwargs):
         link = f'/sav?id={instance.pk}'
         # `_notify_user_or_managers` retombe déjà sur les managers si
         # `technicien` est None — un seul appel couvre les deux cas.
+        # SEM-08 — la ligne nomme le client et dit que le ticket est à lui.
+        priorite = f'(priorité : {instance.get_priorite_display()})'
+        ticket = f'icket {instance.reference} {priorite}'
         _notify_user_or_managers(
-            technicien, company, EventType.SAV_TICKET_OPENED, title, body, link)
+            technicien, company, EventType.SAV_TICKET_OPENED, title, body, link,
+            objet=objet_de(instance.client, f'Ticket {instance.reference}'),
+            phrase=confie(f'le t{ticket}', current_user())
+            if destinataire_actif(technicien) else
+            f'T{ticket} ouvert, à confier à un technicien.')
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception(
             'notify SAV_TICKET_OPENED failed (ticket %s)', instance.pk)
