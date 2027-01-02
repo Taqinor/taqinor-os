@@ -10,7 +10,7 @@
    code réel, comptent les rendus d'une carte (`useCallEndedNudge`) et d'une
    ligne (`useConfirmerRecul`) ; un troisième compte ceux de l'enveloppe
    déplaçable (`useDraggable`). */
-import { createElement } from 'react'
+import { Suspense, createElement, use } from 'react'
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, cleanup, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -121,7 +121,7 @@ afterEach(() => {
 })
 
 let role = 'responsable'
-function ouvrir(recherche = '') {
+function ouvrir(recherche = '', ecran = <LeadsPage />) {
   const permissions = ['crm_voir', 'crm_creer', 'crm_modifier', 'crm_export', 'crm_reassign']
   const session = { role, permissions, user: { id: 5, username: 'moi' } }
   const enveloppes = [
@@ -132,7 +132,7 @@ function ouvrir(recherche = '') {
   ]
   const arbre = enveloppes.reduceRight(
     (dedans, [enveloppe, props]) => createElement(enveloppe, props, dedans),
-    <><LeadsPage /><Toaster /></>,
+    <>{ecran}<Toaster /></>,
   )
   return render(arbre)
 }
@@ -148,6 +148,23 @@ const blocVide = async (phrase) => within((await voir(phrase)).parentElement)
 const ligne = (nom) => screen.getByRole('link', { name: nom }).closest('tr')
 const COACH = 'Créez votre premier lead ou importez votre liste pour démarrer le pipeline.'
 const FILTRE_A_ZERO = 'Aucun lead ne correspond à ces filtres.'
+
+describe('LeadsPage — première lecture (L5F-247)', () => {
+  it('part au calcul de l’écran, avant son affichage, avec ses paramètres, et ne se refait pas', async () => {
+    let montrer
+    const attente = new Promise((r) => { montrer = r })
+    const Voisin = () => use(attente) // tient l'affichage, comme React après un écran d'attente
+    await act(async () => {
+      ouvrir('?view=liste&tri=urgence&archived=tous', <Suspense fallback={<p>attente</p>}><LeadsPage /><Voisin /></Suspense>)
+    })
+    expect(screen.getByText('attente')).toBeInTheDocument()
+    expect(crmApi.getLeads.mock.calls.map(([p]) => p))
+      .toEqual([{ archived: 'all', ordering: 'urgence', page: 1, page_size: 50 }])
+    await act(async () => { montrer(null) })
+    await voir('Alpha')
+    expect(lectures()).toBe(1)
+  })
+})
 
 describe('LeadsPage — états vides', () => {
   it('kanban sans aucun lead : « + Nouveau lead » ouvre la saisie courte, « Importer » l\'import', async () => {

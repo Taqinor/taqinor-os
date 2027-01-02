@@ -644,6 +644,9 @@
   border-radius: var(--r-panneau) var(--r-panneau) 0 0;
   padding: 14px 16px 6px;
 }
+@media (min-width: 769px) and (max-height: 1000px) {
+  .lp-page.crm-jetons[data-view] .kb-col-header { padding-block: 7px 3px; }
+}
 .lp-page.crm-jetons[data-view] .kb-col-title {
   font-family: var(--police-titre);
   font-size: var(--t-16);
