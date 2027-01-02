@@ -69,8 +69,11 @@ def retirer(piece, user):
     return True
 
 
-def remettre(piece):
+def remettre(piece, user):
     """Rend la pièce à sa fiche ; 409 si son fichier est déjà effacé."""
+    if piece.content_type.app_label == 'installations':
+        from apps.installations.pieces_retirees import remettre as au_chantier
+        return au_chantier(piece, user)
     with transaction.atomic():
         piece = Attachment.all_objects.select_for_update().get(pk=piece.pk)
         if not piece.is_deleted:
@@ -96,4 +99,4 @@ class RestaurationPieceMixin:
             company_id=request.user.company_id, company__isnull=False), pk=pk)
         exiger_retrait(piece, request.user)
         return Response(AttachmentSerializer(
-            remettre(piece), context={'request': request}).data)
+            remettre(piece, request.user), context={'request': request}).data)

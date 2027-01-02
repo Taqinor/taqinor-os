@@ -414,7 +414,10 @@ class CorbeilleDesPiecesTests(TestCase):
             self.assertEqual(api.delete(f'{base}{sienne.pk}/').status_code, 204)
             restantes = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
             self.assertEqual([p['id'] for p in restantes], [autre.pk])
-        self.assertEqual(api.post(f'{base}{sienne.pk}/restaurer/').status_code, 200)
+            # « Annuler » dit vrai : la pièce est de nouveau sur la fiche.
+            self.assertEqual(api.post(f'{base}{sienne.pk}/restaurer/').status_code, 200)
+            revenues = api.get(f'{base}?model={cle}&id={cible.pk}').data['results']
+            self.assertEqual({p['id'] for p in revenues}, {autre.pk, sienne.pk})
         self._api(self.admin).delete(f'{base}{autre.pk}/')
         self.assertEqual(api.post(f'{base}{autre.pk}/restaurer/').status_code, 403)
 
