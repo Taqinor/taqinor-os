@@ -67,3 +67,9 @@ Source sans nouveau modèle : les questions de prix en attente depuis deux jours
 
 ### L5S-262, budget de requêtes (02/01)
 Le « Fini quand » demande deux requêtes ; il en faut quatre (échéances, horaires, jours fériés, congés), constantes de 2 à 50 fiches. Deux lectures vivent dans `apps/notifications/calendar_utils.py`, hors du suivi. Le budget du texte est corrigé à « nombre constant, quatre au plus ».
+
+### D-SUIVI-34 (02/01, prise sans question, réversible) — « Reporter » n'est pas une promesse au client
+Vu sur l'ERP d'essai : un simple « Reporter » écrivait « promis au client, 11:00 » et rangeait la fiche dans « Le client nous attend », devant les vrais retards. Règle retenue : seuls « À rappeler le… », le rappel demandé par le client et la date saisie sur la fiche sont des promesses. Le bouton « Reporter » n'écrit plus de date convenue et efface celle d'avant ; sa note se lit « Note du report : … ». Cela renverse la règle CADV11 (test `tests_cad26` retourné, commits 414bcb488 et b8f8f37f9). Les étapes reportées AVANT le correctif gardent leur date convenue : aucune donnée n'est réécrite. À relire par le fondateur.
+
+### L5S-227, charge utile (02/01)
+Une ligne de la file porte 54 clés dont 53 lues par l'écran : rien à retirer. Atteindre 150 ko demande de paginer la file (50 lignes, total servi à part). Ce sera un lot serveur + écran après la PR du groupe 10.
