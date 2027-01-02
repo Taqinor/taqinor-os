@@ -235,8 +235,9 @@ describe('QJR593 — SECTION_FIELDS ⊆ TRACKED_KEYS ∩ fieldLabels', () => {
 describe('L5F-211 — les listes de repères de section disent les mêmes sections', async () => {
   const { default: registreSections } = await import('./registreSections')
   const { libelleSection } = await import('./fieldLabels')
-  const { readFileSync } = await import('node:fs')
-  const source = (nom) => readFileSync(`${process.cwd()}/src/features/crm/workspace/${nom}`, 'utf-8')
+  // Le texte des deux fichiers qui gardent leur liste pour eux (non exportée).
+  const { default: texteGroupes } = await import('./SectionsFiche.jsx?raw')
+  const { default: textePalette } = await import('./LeadWorkspace.jsx?raw')
   const entreQuotes = (texte) => [...texte.matchAll(/'([a-z_]+)'/g)].map((m) => m[1])
 
   const ids = (server) => registreSections(initState({ lead: { id: 1, ...server }, mode: 'edit' })).map((s) => s.id)
@@ -245,8 +246,8 @@ describe('L5F-211 — les listes de repères de section disent les mêmes sectio
     ...ids({ type_installation: 'commercial' }),
     ...ids({ type_installation: 'agricole' }),
   ])].sort()
-  const GROUPES = entreQuotes(source('SectionsFiche.jsx').match(/const SECTIONS = \{([\s\S]*?)\n\}/)[1].replace(/^\s*[a-z]+:/gm, ''))
-  const PALETTE = entreQuotes(source('LeadWorkspace.jsx').match(/const SECTION_JUMP_TARGETS = (\[[^\]]*\])/)[1])
+  const GROUPES = entreQuotes(texteGroupes.match(/const SECTIONS = \{([\s\S]*?)\n\}/)[1].replace(/^\s*[a-z]+:/gm, ''))
+  const PALETTE = entreQuotes(textePalette.match(/const SECTION_JUMP_TARGETS = (\[[^\]]*\])/)[1])
 
   it('le registre compte onze sections, chacune avec son libellé', () => {
     expect(REGISTRE).toHaveLength(11)
