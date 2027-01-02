@@ -21,6 +21,7 @@ Format : numéro | gravité | rôle | taille | geste | vu | capture | suite.
 | SEM-12 | moyenne | tous | les deux | recevoir le rappel d'une lecture obligatoire | l'annonce reste ouverte à côté de son rappel : deux lignes pour un geste | `apres-mag-bureau.png` | c2ff02da9ac `test_un_rappel_par_jour…` |
 | SEM-13 | faible | commercial | les deux | comparer « À faire · 18 » et la liste | 17 lignes : deux notifications de la même fiche font une ligne mais comptaient pour deux | `geste-com-bureau-reporter.png` | 1b5ee1fbe2a `test_les_deux_vues_et_leurs_nombres` |
 | SEM-14 | moyenne | tous | bureau | presser E, H ou U dès que la liste s'affiche | erreur de l'écran, rien ne se passe : la touche visait la liste d'avant | vu par un test | c8d133be533 `NotificationBell.test.jsx` (rouge sur l'ancien code) |
+| SEM-15 | moyenne | Directeur | les deux | ouvrir les réglages par rôle quand le serveur répond sans rôle | toute la page Paramètres tombe (erreur laissée par les tests de Paramètres) | vu par un test | « NT-45 : une réponse sans rôle… », rouge sur l'ancien code |
 
 ## La même semaine, avant et après
 | | Lignes reçues | Envois au téléphone | Encore « À faire » le mardi, avant les corrections → après |

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { fireEvent, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* APAR21 — l'écran des règles de routage ne propose QUE les événements
@@ -100,6 +100,14 @@ describe('Chiffres et réglages par rôle', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
     expect(apiMock.reglerDefautsRole).toHaveBeenLastCalledWith(
       7, [{ event_type: 'stock_low', defaut: true }])
+  })
+
+  it('NT-45 : une réponse sans rôle laisse l’écran debout', async () => {
+    apiMock.defautsRole.mockResolvedValueOnce({ data: [] })
+    afficher(<NotificationsAdminSection />)
+    await waitFor(() => expect(apiMock.defautsRole).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.getByRole('region', { name: 'Réglages de départ par rôle' })).toBeInTheDocument()
   })
 
   it('NT-45 : un responsable lit les chiffres, pas les réglages des rôles', async () => {

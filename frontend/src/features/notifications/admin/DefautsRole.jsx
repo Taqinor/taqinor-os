@@ -19,7 +19,7 @@ export default function DefautsRole() {
     const numero = ++dernier.current
     return requete.then((r) => {
       if (numero !== dernier.current) return
-      setRoles(r.data.roles)
+      setRoles(r.data.roles ?? [])
       setTypes(r.data.types)
       if (texte) setMessage({ texte: `Enregistré : ${texte}`, annuler })
     }).catch((err) => {
