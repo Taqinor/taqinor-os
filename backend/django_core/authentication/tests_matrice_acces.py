@@ -415,6 +415,9 @@ class CompteSansRoleTests(_Societe):
                 resp = gerant.patch(fiche, {'email': 'pris@x.ma'}, format='json')
                 self.assertEqual((resp.status_code, resp.data['code']), (403, 'role_directeur'))
                 lien.delete()
+                # Chez lui, l'appartenance garde son rôle du premier jour : le compte fait foi.
+                AppartenanceSociete.objects.update_or_create(
+                    user=compte, company=self.co, defaults={'role': self.patron.role})
                 self.assertEqual(gerant.patch(
                     fiche, {'email': 'pris@x.ma'}, format='json').status_code, 200)
 

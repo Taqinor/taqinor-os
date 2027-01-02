@@ -3,6 +3,7 @@
 Reda, 25/12/2026 : un Administrateur ne donne ce rôle ni à un collègue ni à
 lui-même, par aucun chemin (compte, inscription, fonction, annuaire externe)."""
 from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -12,6 +13,7 @@ from rest_framework.test import APIClient
 from apps.roles.models import Poste, Role
 from apps.roles.permissions_registre import (
     ADMIN_PERMISSIONS, COMMERCIAL_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+from apps.roles.serializers import RoleSerializer
 from authentication.models import Company
 from core import passe_outre
 
@@ -189,7 +191,17 @@ class RoutesTests(TestCase):
         self.assertEqual(r.json()['code'], 'dernier_directeur')
         perso.refresh_from_db()
         self.assertIn(passe_outre.CODE_DROIT, perso.permissions)
-        self._compte('attr_dir2', self.r_dir, 'admin')
+        autre = self._compte('attr_dir2', self.r_dir, 'admin')
+        # L'autre Directeur perd son rôle entre la garde et l'écriture : 409 aussi.
+        garde = RoleSerializer._garder_un_directeur
+
+        def entre_deux(serializer, codes):
+            garde(serializer, codes)
+            User.objects.filter(pk=autre.pk).update(role=None, role_legacy='normal')
+        with mock.patch.object(RoleSerializer, '_garder_un_directeur', entre_deux):
+            r = self._droits(self.directeur, perso, list(ADMIN_PERMISSIONS))
+        self.assertEqual(r.status_code, 409, r.content)
+        User.objects.filter(pk=autre.pk).update(role=self.r_dir)
         r = self._droits(self.directeur, perso, list(ADMIN_PERMISSIONS))
         self.assertEqual(r.status_code, 200, r.content)
 

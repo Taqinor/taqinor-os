@@ -10,7 +10,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
-from authentication.role_tiers import exiger_role_pas_plus_large
+from authentication.role_tiers import enregistrer_en_gardant_un_directeur, exiger_role_pas_plus_large
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole)
 from apps.parametres.models import SettingsAuditLog
@@ -213,8 +213,8 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
         perimetre = self._perimetre_acteur()
         if perimetre:
             extra['perimetre'] = perimetre
-        instance = serializer.save(
-            company=self.request.user.company, **extra)
+        instance = enregistrer_en_gardant_un_directeur(
+            serializer, company=self.request.user.company, **extra)
         new_perms = sorted(instance.permissions or [])
         if old_perms != new_perms or old_nom != instance.nom:
             ajoutees, retirees = _perms_diff(old_perms, new_perms)
