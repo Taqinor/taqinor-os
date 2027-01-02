@@ -55,6 +55,7 @@ LONGUEUR_TITRE = 280
 PLAFOND_SUGGESTIONS = 20
 #: Texte du geste « Pas utile » (le libellé du bouton, textes.md §2.5 ; aucun toast dédié).
 MESSAGE_PAS_UTILE = 'Pas utile'
+MESSAGE_ROUVERTE_PAR_ERP = "Rouverte par l'ERP : devis accepté de nouveau"
 
 
 # --- Lier une tâche à une activité ------------------------------------------------------------
@@ -282,24 +283,25 @@ RAISONS_DEFAITES = (RaisonClotureErp.ACCEPTATION_ANNULEE, RaisonClotureErp.DEVIS
                     RaisonClotureErp.CHANTIER_ANNULE)
 
 
-def _reproposer_si_defaite(suggestion):
-    """Vrai si la tâche née de `suggestion`, que l'ERP a FERMÉE parce que son événement a été défait, redevient une
-    suggestion neuve quand il se reproduit (devis accepté de nouveau). Une tâche encore ouverte, rouverte, faite ou
-    abandonnée par la personne n'est jamais reproposée."""
-    maintenant = timezone.now()
-    return bool(SuggestionTache.objects.filter(
-        pk=suggestion.pk, statut=StatutSuggestion.ACCEPTEE, tache__statut=StatutTache.ANNULE,
-        tache__clos_par_erp__in=RAISONS_DEFAITES).update(
-        statut=StatutSuggestion.PROPOSEE, decidee_le=None, tache=None, created_at=maintenant, updated_at=maintenant))
+def _rouvrir_si_defaite(user, suggestion):
+    """L'événement défait se reproduit (devis accepté de nouveau) : la tâche que l'ERP avait FERMÉE pour cela se
+    rouvre, la même, jamais une seconde → vrai si elle l'a été. Une tâche faite, rouverte, abandonnée ou supprimée par
+    la personne ne bouge pas."""
+    from apps.taches.services.taches import rouvrir_tache
+
+    if suggestion.statut != StatutSuggestion.ACCEPTEE or not taches_de(user).filter(
+            pk=suggestion.tache_id, statut=StatutTache.ANNULE, clos_par_erp__in=RAISONS_DEFAITES).exists():
+        return False
+    return rouvrir_tache(user, suggestion.tache_id, message=MESSAGE_ROUVERTE_PAR_ERP).geste is not None
 
 
 def proposer_suggestion(company_id, *, famille, cle, titre, lead_id, cible, cible_id):
-    """Propose la suggestion `cle` à chaque destinataire admis → nombre de suggestions créées ou reproposées.
+    """Propose la suggestion `cle` à chaque destinataire admis → nombre de suggestions créées, reproposées ou rouvertes.
 
     Anti-doublon : `get_or_create` sur (`company`, `proprietaire`, `cle`) — contrainte
     `taches_sugg_cle_uniq`. Une suggestion existante n'est reproposée que si le SYSTÈME l'avait retirée
-    (`retiree`) ou avait fermé sa tâche parce que l'événement était défait, et qu'il se reproduit ; refusée par
-    l'utilisateur (« Pas utile »), encore proposée, ou ajoutée et sa tâche non fermée par l'ERP : jamais reproposée,
+    (`retiree` : l'événement avait été annulé et se reproduit) ; déjà ajoutée, sa tâche se rouvre si l'ERP l'avait
+    fermée pour cela ; refusée par l'utilisateur (« Pas utile »), encore proposée ou ajoutée : jamais reproposée,
     jamais en double (regles.md §9)."""
     app_label, modele = cible.split('.', 1)
     content_type = ContentType.objects.get_by_natural_key(app_label, modele)
@@ -309,20 +311,25 @@ def proposer_suggestion(company_id, *, famille, cle, titre, lead_id, cible, cibl
             company_id=company_id, proprietaire=user, cle=cle,
             defaults={'famille': famille, 'titre_propose': titre, 'content_type': content_type,
                       'object_id': cible_id, 'lead_ref': lead_id})
-        creees += int(creee or _reproposer_si_retiree(suggestion) or _reproposer_si_defaite(suggestion))
+        creees += int(creee or _reproposer_si_retiree(suggestion) or _rouvrir_si_defaite(user, suggestion))
     return creees
+
+
+def _retirer(suggestions):
+    maintenant = timezone.now()
+    return (suggestions.filter(statut=StatutSuggestion.PROPOSEE)
+            .update(statut=StatutSuggestion.RETIREE, decidee_le=maintenant, updated_at=maintenant))
 
 
 def retirer_suggestion(company_id, cle):
     """Les suggestions ENCORE proposées de la clé `cle` passent `retiree` → nombre retiré."""
-    maintenant = timezone.now()
-    return (SuggestionTache.objects.filter(company_id=company_id, cle=cle, statut=StatutSuggestion.PROPOSEE)
-            .update(statut=StatutSuggestion.RETIREE, decidee_le=maintenant, updated_at=maintenant))
+    return _retirer(SuggestionTache.objects.filter(company_id=company_id, cle=cle))
 
 
 def fermer_taches(company_id, raison, filtre):
     """TT-74 (regles.md §9 « Close par l'ERP ») : ferme les tâches OUVERTES nées des suggestions que `filtre` retient
-    → nombre fermé. Une tâche écrite à la main n'a pas de suggestion : elle ne bouge jamais."""
+    → nombre fermé ; celles que personne n'a encore ajoutées sont retirées. Une tâche écrite à la main n'a pas de
+    suggestion : elle ne bouge jamais."""
     from apps.taches.auth_jeton import _poser_societe
     from apps.taches.services.taches import fermer_par_erp
 
@@ -330,6 +337,7 @@ def fermer_taches(company_id, raison, filtre):
             .values('tache_id'))
     fermees = 0
     with transaction.atomic():
+        _retirer(SuggestionTache.objects.filter(filtre, company_id=company_id))
         for tache in (Tache.objects.select_for_update(of=('self',))
                       .filter(pk__in=nees, company_id=company_id, source=Source.SUGGESTION)
                       .exclude(statut__in=(StatutTache.FAIT, StatutTache.ANNULE))

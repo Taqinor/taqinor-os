@@ -727,7 +727,7 @@ def _supprimer_la_suivante(user, t, ops):
         ops.append(op_suppression_douce('tache', suivante))
 
 
-def rouvrir_tache(user, pk, *, maintenant=None):
+def rouvrir_tache(user, pk, *, maintenant=None, message='Rouverte'):
     """Décoche : `fait_le` et `annule_le` repartent à nul ; l'occurrence suivante intacte disparaît."""
     maintenant = maintenant or timezone.now()
     with transaction.atomic():
@@ -737,7 +737,7 @@ def rouvrir_tache(user, pk, *, maintenant=None):
         ops = []
         _poser_statut(t, StatutTache.A_FAIRE, maintenant, ops)
         _supprimer_la_suivante(user, t, ops)
-        geste = enregistrer_geste(user, 'reouverture', 'Rouverte', ops)
+        geste = enregistrer_geste(user, 'reouverture', message, ops)
     return ResultatEcriture(t, geste)
 
 

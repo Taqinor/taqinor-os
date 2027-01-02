@@ -122,26 +122,43 @@ class CloseParLErpTests(_Avec):
         annuler_geste(self.commercial, geste.pk)
         self.assertOuverte(tache)
 
-    def test_devis_accepte_de_nouveau_repropose_la_tache_que_l_erp_avait_fermee(self):
-        self._accepter()
-        self._ajoutee()
-        self._annuler_acceptation()
-        self._accepter()
-        nouvelle = self._ajoutee()
-        self.assertOuverte(nouvelle)
-        self.assertEqual(Tache.objects.filter(proprietaire=self.commercial).count(), 2)
-
-    def test_devis_accepte_de_nouveau_ne_repropose_ni_une_tache_rouverte_ni_une_tache_abandonnee(self):
+    def test_devis_accepte_de_nouveau_rouvre_la_meme_tache_jamais_une_seconde(self):
+        """Annulé, accepté, annulé de nouveau : une seule tâche, toujours suivie par l'ERP."""
         self._accepter()
         tache = self._ajoutee()
         self._annuler_acceptation()
-        rouvrir_tache(self.commercial, tache.pk)
         self._accepter()
+        self.assertOuverte(tache)
+        geste = GesteAnnulable.objects.filter(proprietaire=self.commercial).latest('pk')
+        self.assertEqual(geste.message, "Rouverte par l'ERP : devis accepté de nouveau")
         self.assertEqual(self._de(self.commercial).get().statut, StatutSuggestion.ACCEPTEE)
-        Tache.objects.filter(pk=tache.pk).update(statut=StatutTache.ANNULE, annule_le=timezone.now())
         self._annuler_acceptation()
+        self.assertClose(tache, RaisonClotureErp.ACCEPTATION_ANNULEE)
+        self.assertEqual(Tache.objects.filter(proprietaire=self.commercial).count(), 1)
+
+    def test_devis_accepte_de_nouveau_laisse_la_tache_faite_abandonnee_ou_supprimee(self):
         self._accepter()
-        self.assertEqual(self._de(self.commercial).get().statut, StatutSuggestion.ACCEPTEE)
+        tache = self._ajoutee()
+        for champs in ({'statut': StatutTache.FAIT, 'fait_le': timezone.now()},
+                       {'statut': StatutTache.ANNULE, 'annule_le': timezone.now(), 'fait_le': None},
+                       {'is_deleted': True, 'clos_par_erp': RaisonClotureErp.ACCEPTATION_ANNULEE}):
+            with self.subTest(champs=list(champs)):
+                Tache.all_objects.filter(pk=tache.pk).update(**champs)
+                avant = Tache.all_objects.filter(pk=tache.pk).values('statut', 'is_deleted', 'clos_par_erp').get()
+                self._annuler_acceptation()
+                self._accepter()
+                self.assertEqual(
+                    Tache.all_objects.filter(pk=tache.pk).values('statut', 'is_deleted', 'clos_par_erp').get(), avant)
+                self.assertEqual(self._de(self.commercial).get().statut, StatutSuggestion.ACCEPTEE)
+
+    def test_une_suggestion_pas_encore_ajoutee_est_retiree_par_la_meme_avancee(self):
+        for avance in (self._receptionner, self._annuler_chantier, self._refuser):
+            with self.subTest(avance=avance.__name__):
+                SuggestionTache.objects.all().delete()
+                self._accepter()
+                avance()
+                self.assertEqual(self._de(self.commercial).get(famille='devis_accepte').statut,
+                                 StatutSuggestion.RETIREE)
 
     def test_chantier_receptionne_ferme_preparer_le_chantier_et_laisse_l_avis(self):
         self._accepter()

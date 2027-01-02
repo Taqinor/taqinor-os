@@ -1204,7 +1204,7 @@ l'explication d'une confidentielle omet le fait « en attente de : {qui} », et 
 
 ### 8 bis Le calendrier de l'ERP (décision du 02/01/2027, `selectors/calendrier.py`)
 
-`/calendrier` (app Reporting) montre à chacun SES tâches datées ouvertes, à leur jour prévu, sinon à leur échéance
+`/calendrier` (app Reporting) montre à chacun SES tâches datées ouvertes, les mêmes que l'Agenda de Tâches (§4.2, pause comprise), à leur jour prévu, sinon à leur échéance
 (« {titre} (à rendre) »), et les jours fériés de sa société (datés et annuels). Jamais celles d'un autre, Administrateur et
 Directeur compris ; jamais dans le lien `.ics` de ce calendrier. Module éteint, sans `taches_voir`, ou session d'assistance :
 aucune tâche. Sous l'en-tête assistant : « Tâche confidentielle ».
@@ -1230,9 +1230,10 @@ aucune tâche. Sous l'en-tête assistant : « Tâche confidentielle ».
   Devis refusé ou expiré → « Préparer le chantier » de ce devis ; devis accepté (hors avenant), refusé ou expiré, né APRÈS la
   suggestion → « Préparer le devis : visite validée » du même lead ; chantier annulé → « Préparer le chantier » de son
   devis et « Demander un avis » de ce chantier. Acceptation du devis annulée, ou chantier réceptionné →
-  « Préparer le chantier » de ce devis (décision du 02/01/2027). Devis accepté de nouveau après que l'ERP a fermé la
-  tâche (acceptation annulée, devis refusé ou expiré, chantier annulé) → la suggestion revient, comme neuve ; jamais si la
-  tâche est ouverte, faite ou abandonnée par la personne. Ses sous-tâches et la série ne bougent pas.
+  « Préparer le chantier » de ce devis (décision du 02/01/2027). Une suggestion pas
+  encore ajoutée que la même avancée rend inutile est retirée. Devis accepté de nouveau après que l'ERP a fermé la tâche
+  (acceptation annulée, devis refusé ou expiré, chantier annulé) → la MÊME tâche se rouvre (« Rouverte par l'ERP : devis
+  accepté de nouveau », annulable) ; jamais si la personne l'a faite, abandonnée ou supprimée. Ses sous-tâches et la série ne bougent pas.
 - **Société** (D-PP-31) : un compte rattaché à une autre société reçoit les suggestions de celle où il travaille, avec le
   rôle qu'il y a (`_poser_societe`).
 - **Vie** : visible 7 jours (`suggestions/` ≤ 20, les plus récentes), purgée à 30 sauf si la tâche qui en est née est ouverte ; aucun push, hors plafond. Accepter

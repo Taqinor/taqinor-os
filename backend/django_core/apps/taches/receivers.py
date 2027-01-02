@@ -166,8 +166,8 @@ def _fermer_preparer_le_chantier(company_id, devis_id, raison):
 @receiver(devis_acceptation_annulee, dispatch_uid='taches.fermer_sur_acceptation_annulee')
 @abonne_best_effort
 def fermer_sur_acceptation_annulee(sender, devis=None, **kwargs):
-    """Acceptation annulée : il n'y a plus de chantier à préparer. Le devis accepté de nouveau la repropose
-    (`services/erp.py`, `_reproposer_si_defaite`)."""
+    """Acceptation annulée : il n'y a plus de chantier à préparer. Le devis accepté de nouveau la rouvre
+    (`services/erp.py`, `_rouvrir_si_defaite`)."""
     return _fermer_preparer_le_chantier(getattr(devis, 'company_id', None), getattr(devis, 'pk', None),
                                         RaisonClotureErp.ACCEPTATION_ANNULEE)
 
