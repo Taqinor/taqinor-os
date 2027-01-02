@@ -4,6 +4,8 @@ import NoIndex from '../../../components/NoIndex'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { formatDate } from '../../../lib/format'
 import { usePagePublique } from '../../../pages/installations/usePagePublique'
+import PageBilingue from '../../lien/PageBilingue'
+import { useT } from '../../lien/langueLien'
 import { Button } from '../../../ui'
 import AFaire from './AFaire'
 import DevisDossier from './DevisDossier'
@@ -15,6 +17,11 @@ import FacturesDossier from './FacturesDossier'
 const lire = (token) => portailApi.dossier.lire(token)
 
 export default function DossierClientPage() {
+  return <PageBilingue><PageDuLien /></PageBilingue>
+}
+
+function PageDuLien() {
+  const t = useT()
   const { token } = useParams()
   const { etat, data, panne } = usePagePublique(lire, token)
   useDocumentTitle(['Votre dossier', data?.societe?.nom].filter(Boolean).join(' · '))
@@ -23,22 +30,22 @@ export default function DossierClientPage() {
     <div className="ui-root min-h-dvh w-full bg-background text-foreground">
       <NoIndex />
       <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6">
-        {etat === 'loading' && <p role="status">Chargement…</p>}
+        {etat === 'loading' && <p role="status">{t('Chargement…')}</p>}
         {etat === 'invalide' && (
           <div role="alert" className="flex flex-col items-start gap-3">
-            <h1 className="text-xl font-semibold">{panne ? 'Un souci de notre côté' : 'Ce lien n’est plus valide'}</h1>
+            <h1 className="text-xl font-semibold">{t(panne ? 'Un souci de notre côté' : 'Ce lien n’est plus valide')}</h1>
             <p className="text-sm">
-              {panne ? 'Votre lien reste valable. Réessayez dans un instant.'
-                : 'Répondez au message qui vous l’a apporté : nous vous en renvoyons un.'}
+              {t(panne ? 'Votre lien reste valable. Réessayez dans un instant.'
+                : 'Répondez au message qui vous l’a apporté : nous vous en renvoyons un.')}
             </p>
-            {panne && <Button onClick={() => window.location.reload()}>Réessayer</Button>}
+            {panne && <Button onClick={() => window.location.reload()}>{t('Réessayer')}</Button>}
           </div>
         )}
         {etat === 'ok' && (
           <>
             <header>
               <p className="text-sm text-muted-foreground">{data.societe?.nom}</p>
-              <h1 className="text-xl font-semibold">Votre dossier</h1>
+              <h1 className="text-xl font-semibold">{t('Votre dossier')}</h1>
               {data.client_nom && <p className="text-sm">{data.client_nom}</p>}
             </header>
             <AFaire taches={data.a_faire ?? []} />
@@ -46,9 +53,10 @@ export default function DossierClientPage() {
             <FacturesDossier token={token} factures={data.factures ?? []} />
             <DocumentsDossier token={token} documents={data.documents ?? []} garanties={data.garanties ?? []} />
             <footer className="border-t border-border pt-4 text-xs text-muted-foreground">
-              Ce lien vous est réservé : ne le transmettez pas. Il reste ouvert jusqu’au {formatDate(data.expire_le)}.
+              {t('Ce lien vous est réservé : ne le transmettez pas.')}{' '}
+              {t(`Il reste ouvert jusqu’au ${formatDate(data.expire_le)}.`)}
               {data.societe?.telephone && (
-                <span className="block">Une question ? <a className="inline-flex min-h-11 items-center underline sm:min-h-0" href={`tel:${data.societe.telephone}`}>{data.societe.telephone}</a></span>
+                <span className="block">{t('Une question ?')} <a dir="ltr" className="inline-flex min-h-11 items-center underline sm:min-h-0" href={`tel:${data.societe.telephone}`}>{data.societe.telephone}</a></span>
               )}
             </footer>
           </>

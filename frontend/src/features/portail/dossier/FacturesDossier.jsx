@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import portailApi from '../../../api/portailApi'
 import { formatDate, formatMAD } from '../../../lib/format'
+import { useT } from '../../lien/langueLien'
 import { Badge, Button } from '../../../ui'
 import CommentPayer from '../client/CommentPayer'
 import VirementEffectue, { VirementAnnonce } from '../client/VirementEffectue'
@@ -8,15 +9,17 @@ import VirementEffectue, { VirementAnnonce } from '../client/VirementEffectue'
 /* PT-24 — la facture se lit dans la page (total, déjà reçu, reste), puis en PDF. Les
    montants sont ceux du serveur : la page n'en calcule aucun. */
 function Ligne({ nom, montant, fort = false }) {
+  const t = useT()
   return (
     <div className={`flex justify-between gap-3 ${fort ? 'font-semibold' : ''}`}>
-      <dt>{nom}</dt>
-      <dd className="whitespace-nowrap tabular-nums">{formatMAD(montant)}</dd>
+      <dt>{t(nom)}</dt>
+      <dd className="whitespace-nowrap tabular-nums"><bdi>{formatMAD(montant)}</bdi></dd>
     </div>
   )
 }
 
 function FactureDossier({ token, facture: f }) {
+  const t = useT()
   const [annonce, setAnnonce] = useState(f.virement_annonce)
   const [payer, setPayer] = useState(false)
   return (
@@ -25,11 +28,11 @@ function FactureDossier({ token, facture: f }) {
         <div>
           <p className="font-medium">{f.reference}</p>
           <p className="text-xs text-muted-foreground">
-            Du {formatDate(f.date_emission)}
-            {f.payable && f.date_echeance ? `, à régler avant le ${formatDate(f.date_echeance)}` : ''}
+            {t(`Du ${formatDate(f.date_emission)}${f.payable && f.date_echeance
+              ? `, à régler avant le ${formatDate(f.date_echeance)}` : ''}`)}
           </p>
         </div>
-        <Badge tone={f.statut === 'payee' ? 'success' : f.statut === 'en_retard' ? 'danger' : 'neutral'}>{f.statut_display}</Badge>
+        <Badge tone={f.statut === 'payee' ? 'success' : f.statut === 'en_retard' ? 'danger' : 'neutral'}>{t(f.statut_display)}</Badge>
       </div>
       {f.statut !== 'annulee' && (
         <dl className="flex flex-col gap-1 text-sm">
@@ -45,11 +48,11 @@ function FactureDossier({ token, facture: f }) {
       )}
       {annonce && <VirementAnnonce annonce={annonce} />}
       <div className="flex flex-wrap gap-2">
-        {f.payable && !payer && <Button size="sm" onClick={() => setPayer(true)}>Payer par virement</Button>}
+        {f.payable && !payer && <Button size="sm" onClick={() => setPayer(true)}>{t('Payer par virement')}</Button>}
         {f.statut !== 'annulee' && (
           <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-0">
             <a href={portailApi.dossier.facturePdfUrl(token, f.id)} target="_blank" rel="noopener noreferrer">
-              Ouvrir le PDF<span className="sr-only"> de la facture {f.reference}</span>
+              {t('Ouvrir le PDF')}<span className="sr-only"> {t(`de la facture ${f.reference}`)}</span>
             </a>
           </Button>
         )}
@@ -63,11 +66,12 @@ function FactureDossier({ token, facture: f }) {
 }
 
 export default function FacturesDossier({ token, factures }) {
+  const t = useT()
   return (
-    <section id="factures" aria-label="Vos factures" className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Vos factures</h2>
+    <section id="factures" aria-label={t('Vos factures')} className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{t('Vos factures')}</h2>
       {factures.length === 0
-        ? <p className="text-sm text-muted-foreground">Aucune facture pour le moment.</p>
+        ? <p className="text-sm text-muted-foreground">{t('Aucune facture pour le moment.')}</p>
         : <ul className="flex flex-col gap-3">{factures.map((f) => <FactureDossier key={f.id} token={token} facture={f} />)}</ul>}
     </section>
   )

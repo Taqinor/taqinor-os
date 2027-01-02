@@ -513,3 +513,14 @@
 }
 .chantiers-v2 .ch-suivi__proposer-champ > input[type='file'] { height: auto; padding: 12px; font-size: 14px; }
 .chantiers-v2 .ch-suivi__panne { display: flex; flex-direction: column; gap: 10px; }
+
+/* PT-41 (D-PP-28) — la page par lien en arabe : de droite à gauche, lettres liées (un
+   interlettrage les détacherait) ; les repères posés à gauche passent à droite. */
+.lien-bilingue { width: 100%; }
+.lien-bilingue__barre { display: flex; justify-content: flex-end; max-width: 576px; margin: 0 auto; padding: 4px 16px 0; }
+.lien-bilingue__barre button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: 600 14px/1 system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
+.lien-bilingue[dir='rtl'] * { letter-spacing: normal; }
+.lien-bilingue[dir='rtl'] .ch-suivi__etape:not(:last-child)::before { left: auto; right: 7px; }
+.lien-bilingue[dir='rtl'] .ch-suivi__ici { margin-left: 0; margin-right: auto; }
+.lien-bilingue[dir='rtl'] .ch-suivi__point { right: auto; left: 100%; }
+.lien-bilingue[dir='rtl'] .ch-suivi__lueur { right: auto; left: 0; scale: -1 1; }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import portailApi from '../../../api/portailApi'
 import { formatDate } from '../../../lib/format'
+import { useT } from '../../lien/langueLien'
 import { Button, Textarea } from '../../../ui'
 
 /* PT-33 — un devis encore ouvert : le lire, demander une modification, ou le refuser avec
@@ -19,6 +20,7 @@ const DIT = {
 const message = (erreurs, champ) => [erreurs?.[champ]].flat()[0] || null
 
 function Reponse({ devis, type, envoyer, onFermer }) {
+  const t = useT()
   const [motif, setMotif] = useState('')
   const [texte, setTexte] = useState('')
   const [erreurs, setErreurs] = useState(null)
@@ -40,7 +42,7 @@ function Reponse({ devis, type, envoyer, onFermer }) {
     }
   }
   const sous = (champ) => message(erreurs, champ) && (
-    <p id={`devis-${devis.id}-${champ}`} role="alert" className="text-destructive">{message(erreurs, champ)}</p>
+    <p id={`devis-${devis.id}-${champ}`} role="alert" className="text-destructive">{t(message(erreurs, champ))}</p>
   )
   const lie = (champ) => (message(erreurs, champ)
     ? { 'aria-invalid': true, 'aria-describedby': `devis-${devis.id}-${champ}` } : {})
@@ -48,32 +50,33 @@ function Reponse({ devis, type, envoyer, onFermer }) {
     <form noValidate onSubmit={valider} className="flex flex-col gap-3 text-sm">
       {refus && (
         <fieldset className="flex flex-col" {...lie('motif')}>
-          <legend className="mb-1">Pourquoi refusez-vous ce devis ?</legend>
+          <legend className="mb-1">{t('Pourquoi refusez-vous ce devis ?')}</legend>
           {MOTIFS.map(([cle, libelle]) => (
             <label key={cle} className="flex min-h-11 items-center gap-2 sm:min-h-8">
               <input type="radio" name={`motif-${devis.id}`} value={cle} checked={motif === cle}
                 onChange={() => setMotif(cle)} />
-              {libelle}
+              {t(libelle)}
             </label>
           ))}
           {sous('motif')}
         </fieldset>
       )}
       <label className="flex flex-col gap-1">
-        {!refus ? 'Que voulez-vous changer ?' : motif === 'autre' ? 'Dites-nous pourquoi' : 'Un mot de plus (facultatif)'}
+        {t(!refus ? 'Que voulez-vous changer ?' : motif === 'autre' ? 'Dites-nous pourquoi' : 'Un mot de plus (facultatif)')}
         <Textarea rows={3} maxLength={2000} value={texte} onChange={(e) => setTexte(e.target.value)} {...lie('texte')} />
       </label>
       {sous('texte')}
       {sous('detail')}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={envoi}>{refus ? 'Refuser ce devis' : 'Envoyer ma demande'}</Button>
-        <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={onFermer}>Annuler</Button>
+        <Button type="submit" size="sm" loading={envoi}>{t(refus ? 'Refuser ce devis' : 'Envoyer ma demande')}</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={onFermer}>{t('Annuler')}</Button>
       </div>
     </form>
   )
 }
 
 function UnDevis({ token, devis: d }) {
+  const t = useT()
   const [reponse, setReponse] = useState(d.reponse)
   const [type, setType] = useState(null)
   const envoyer = async (corps) => {
@@ -84,10 +87,10 @@ function UnDevis({ token, devis: d }) {
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       <p className="font-medium">{d.reference}</p>
-      {d.statut === 'expire' && <p className="text-sm">Ce devis a expiré. Demandez une modification pour en recevoir un à jour.</p>}
+      {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
       {reponse && (
         <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
-          {DIT[reponse.type]} le {formatDate(reponse.le)}. Notre équipe l’a reçu.
+          {t(`${DIT[reponse.type]} le ${formatDate(reponse.le)}. Notre équipe l’a reçu.`)}
         </p>
       )}
       {type
@@ -96,14 +99,14 @@ function UnDevis({ token, devis: d }) {
           <div className="flex flex-wrap gap-2">
             {d.url && (
               <Button asChild size="sm" className="min-h-11 sm:min-h-0">
-                <a href={d.url}>{d.a_signer ? 'Lire et signer' : 'Lire le devis'}</a>
+                <a href={d.url}>{t(d.a_signer ? 'Lire et signer' : 'Lire le devis')}</a>
               </Button>
             )}
             {d.repondable && reponse?.type !== 'modifier' && (
-              <Button size="sm" variant="outline" onClick={() => setType('modifier')}>Demander une modification</Button>
+              <Button size="sm" variant="outline" onClick={() => setType('modifier')}>{t('Demander une modification')}</Button>
             )}
             {d.repondable && d.statut !== 'expire' && reponse?.type !== 'refuser' && (
-              <Button size="sm" variant="ghost" onClick={() => setType('refuser')}>Refuser</Button>
+              <Button size="sm" variant="ghost" onClick={() => setType('refuser')}>{t('Refuser')}</Button>
             )}
           </div>
         )}
@@ -112,10 +115,11 @@ function UnDevis({ token, devis: d }) {
 }
 
 export default function DevisDossier({ token, devis }) {
+  const t = useT()
   if (devis.length === 0) return null
   return (
-    <section aria-label="Votre devis" className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{devis.length > 1 ? 'Vos devis' : 'Votre devis'}</h2>
+    <section aria-label={t('Votre devis')} className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{t(devis.length > 1 ? 'Vos devis' : 'Votre devis')}</h2>
       <ul className="flex flex-col gap-3">{devis.map((d) => <UnDevis key={d.id} token={token} devis={d} />)}</ul>
     </section>
   )
