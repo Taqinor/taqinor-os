@@ -64,8 +64,11 @@ const CANAL_DEVIS = {
 // Clé absente = on ne sait pas : traitée comme une note écrite par une personne.
 // La création du lien questionnaire est écrite au nom de qui a cliqué, mais c'est le texte du serveur.
 const LIEN_QUESTIONNAIRE_RE = /^Lien questionnaire (créé|mis à jour) \(sections : /
+// De même la trace d'un point de contact ajouté (`leads_views.py`, `perform_create`).
+const POINT_CONTACT_RE = /^Point de contact ajouté : /
 export function estNoteSysteme(entree) {
   return entree?.kind === 'note' && (Boolean(entree.field) || LIEN_QUESTIONNAIRE_RE.test(entree.body ?? '')
+    || POINT_CONTACT_RE.test(entree.body ?? '')
     || ('user_nom' in entree && !entree.user_nom))
 }
 

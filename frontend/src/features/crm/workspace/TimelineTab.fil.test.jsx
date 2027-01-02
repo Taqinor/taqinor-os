@@ -6,6 +6,7 @@ import {
 } from '@testing-library/react'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
+import crmApi from '../../../api/crmApi'
 import ApercuFil from './ApercuFil'
 
 /* L5 CRM fiche — le dessin du fil du lead (L5F-262). Sa forme (colonnes, tailles, couleurs, sens
@@ -223,6 +224,29 @@ describe('L5F-223 — la note épinglée, sinon la dernière note, en haut du fi
     expect(haut).toContain('Appel épinglé')
     expect(haut).toContain('Dernière note')
     expect(haut).toContain('rappeler après la paie')
+  })
+
+  // Essai 6, NF6-2 — la ligne que le serveur écrit à l'ajout d'un point de contact (au nom de qui a cliqué) passait
+  // pour la « Dernière note » et comptait dans « Notes ».
+  it('« Point de contact ajouté » est une ligne automatique : ni « Dernière note », ni comptée dans Notes', () => {
+    monter([a(6, { kind: 'note', body: 'Point de contact ajouté : WhatsApp (CTWA).' }), a(4, { kind: 'note', body: 'vraie note' })])
+    const haut = document.querySelector('.lw-fil__epingles').textContent
+    expect(haut).toContain('vraie note')
+    expect(haut).not.toContain('Point de contact ajouté')
+    expect(puce('Notes').textContent).toBe('Notes 1')
+  })
+
+  // Essai 6, NF6-3 — le texte tapé dans « Détail du point de contact » n'était affiché nulle part.
+  it('le détail d’un point de contact se lit sous le compte des contacts', async () => {
+    crmApi.getLeadPointsContact.mockResolvedValueOnce({ data: { count: 2, timeline: [
+      { id: 1, canal: 'site_web', source: '', detail: '', date_contact: '2026-12-01T09:00:00Z' },
+      { id: 2, canal: 'whatsapp', source: 'CTWA', detail: 'a vu la publicité du salon', date_contact: '2026-12-03T09:00:00Z' },
+    ] } })
+    monter([a(4, { kind: 'note', body: 'vraie note' })])
+    const liste = await screen.findByTestId('points-contact-liste')
+    expect(liste.textContent).toContain('a vu la publicité du salon')
+    expect(liste.textContent).toContain('CTWA')
+    expect(within(liste).getAllByRole('listitem')).toHaveLength(2)
   })
 
   it('une note épinglée suffit : la dernière note ne s’ajoute pas', () => {

@@ -281,7 +281,7 @@ export default function TimelineTab({
   const [pcForm, setPcForm] = useState({ canal: 'site_web', source: '', detail: '' })
   // L5F-210 — la liste vient des Paramètres ; le journal n'ENREGISTRE que les canaux du modèle
   // (`PointContact.canal`, mêmes clés que CANAL_LABELS) : un canal ajouté se lit, il ne se choisit pas.
-  const { proposables: canaux = [] } = useCanaux()
+  const { proposables: canaux = [], labels: libellesCanaux = {} } = useCanaux()
   const acceptes = canaux.filter((c) => c.value in CANAL_LABELS)
   const canalChoisi = acceptes.length === 0 || acceptes.some((c) => c.value === pcForm.canal)
     ? pcForm.canal : acceptes[0].value
@@ -419,7 +419,19 @@ export default function TimelineTab({
             Dernier contact&nbsp;:
             {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
           </span>
-          <span>{touch.count} contact{touch.count > 1 ? 's' : ''}</span>
+          {/* Essai 6 — le détail tapé à l'ajout d'un point de contact se lit ici : chaque contact, avec son canal,
+              sa source et son détail. Fermé à l'arrivée : la ligne garde sa hauteur. */}
+          <details data-testid="points-contact-liste">
+            <summary>{touch.count} contact{touch.count > 1 ? 's' : ''}</summary>
+            <ul>
+              {(touch.timeline ?? []).map((p) => (
+                <li key={p.id}>
+                  {[formatDate(p.date_contact), libellesCanaux[p.canal] ?? p.canal, p.source].filter(Boolean).join(' · ')}
+                  {p.detail && <> — <span dir="auto">{p.detail}</span></>}
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
       )}
 
