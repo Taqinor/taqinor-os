@@ -138,8 +138,8 @@ class EtapesVisiteEtDevisTests(_Base):
         # Les quatre entrent dans le TOTAL…
         self.assertEqual(digest.title, "4 relance(s) à faire aujourd'hui")
         # …et visite / devis sont ventilés à part.
-        self.assertIn('2 étapes de visite', digest.body)
-        self.assertIn('1 étape de devis', digest.body)
+        self.assertIn('2 étape(s) de visite', digest.body)
+        self.assertIn('1 étape(s) de devis', digest.body)
 
     def test_sans_etape_de_visite_ni_de_devis_pas_de_ventilation(self):
         self._touche(self._lead('Suivi'))
