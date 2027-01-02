@@ -138,6 +138,22 @@ describe('LW20 — filtre par type', () => {
     { id: 2, kind: 'appel', outcome: 'joint', user_nom: 'Sami', created_at: new Date().toISOString() },
   ]
 
+  // Essai 5 — l'historique déplié disait encore « Cadence … arrêtée (1 touche(s)) ».
+  it('une phrase écrite par le serveur se lit avec les mots de l’écran ; la note d’une personne reste telle quelle', async () => {
+    const user = userEvent.setup()
+    const maintenant = new Date().toISOString()
+    renderTab({ historique: [
+      { id: 1, kind: 'note', body: 'Cadence toutes cadences arrêtée (1 touche(s)) : lead signé.', user_nom: null, created_at: maintenant },
+      { id: 2, kind: 'note', body: 'Le client touche sa retraite en mars.', user_nom: 'Sami', created_at: maintenant },
+    ] })
+    await user.click(screen.getAllByRole('button', { name: /^Tout/ })[0])
+    for (const bouton of screen.queryAllByRole('button', { name: /automatique/i })) await user.click(bouton)
+    expect(document.body.textContent).toContain('Tout le suivi arrêté (1 étape) : lead signé.')
+    expect(document.body.textContent).not.toContain('touche(s)')
+    expect(document.body.textContent).not.toContain('Cadence')
+    expect(document.body.textContent).toContain('Le client touche sa retraite en mars.')
+  })
+
   it('filtre « Appels » ne montre que les entrées kind=appel (exclut les notes)', async () => {
     const user = userEvent.setup()
     renderTab({ historique: entries })

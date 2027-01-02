@@ -2,6 +2,7 @@
 // chronologique où chaque ligne dit sa CAUSE, et l'état courant en une phrase.
 // Charge utile = l'exemple COMMITTÉ `apps/crm/contract_samples/journal_relance.json`
 // (PACT10), jamais un objet retapé à la main.
+import texteDuSuivi from '../texteDuSuivi'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import {
@@ -47,10 +48,26 @@ describe('RLC2 JournalRelance', () => {
     for (const ligne of avecCause) {
       const rendue = screen.getAllByTestId('journal-ligne')
         .find((li) => li.dataset.type === ligne.type
-          && li.textContent.includes(ligne.titre))
+          && li.textContent.includes(texteDuSuivi(ligne.titre)))
       expect(rendue).toBeTruthy()
-      expect(rendue.textContent).toContain(ligne.cause)
+      expect(rendue.textContent).toContain(texteDuSuivi(ligne.cause))
     }
+  })
+
+  // Essai 5 — le journal déplié servait « Cadence … arrêtée (1 touche(s)) » tel quel.
+  it('titre et cause écrits par le serveur se lisent avec les mots de l’écran', async () => {
+    crmApi.getJournalRelance.mockResolvedValueOnce({ data: { etat: 'Suivi arrêté.', lignes: [
+      { type: 'cadence_demarree', quand: '2027-01-02T09:00:00Z', par: '',
+        titre: 'Plan de relance initialisé — cadence « contact » (8 touche(s) prévue(s), première le 02/01/2027).', cause: '' },
+      { type: 'cadence_arretee', quand: '2027-01-02T10:00:00Z', par: '',
+        titre: 'Cadence contact arrêtée (1 touche(s)) : joint.', cause: 'joint' },
+    ] } })
+    render(<JournalRelance leadId={1490} />)
+    const lignes = await screen.findAllByTestId('journal-ligne')
+    const texte = lignes.map((li) => li.textContent).join(' | ')
+    expect(texte).toContain('suivi « contact » (8 étapes prévues')
+    expect(texte).toContain('Suivi arrêté (1 étape) : joint.')
+    expect(texte).not.toMatch(/touche\(s\)|cadence «|Cadence contact/)
   })
 
   it('un geste du MOTEUR n\'affiche aucun nom d\'humain (CKP1)', async () => {

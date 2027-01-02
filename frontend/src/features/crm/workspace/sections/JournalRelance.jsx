@@ -21,6 +21,7 @@
 // ligne `touche_faite` — le rendu générique ci-dessous (`{ligne.cause}`)
 // suffit, AUCUN code n'a été ajouté ici. Preuve :
 // `JournalRelance.cad142.test.jsx`.
+import texteDuSuivi from '../texteDuSuivi'
 import { useEffect, useState } from 'react'
 import {
   Check, SkipForward, Ban, Clock3, MessageCircle, TrendingUp, Send,
@@ -139,11 +140,11 @@ export default function JournalRelance({ leadId, reloadToken = 0 }) {
                   {rendu?.label ?? ligne.type}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{ligne.titre}</span>
+                <span>{texteDuSuivi(ligne.titre)}</span>
                 {/* La CAUSE : pourquoi cette ligne existe. Omise — jamais
                     remplacée par un tiret — quand le serveur ne la connaît
                     pas. */}
-                {ligne.cause && <span>— {ligne.cause}</span>}
+                {ligne.cause && <span>— {texteDuSuivi(ligne.cause)}</span>}
                 {/* `par` vide = geste du MOTEUR (CKP1) : aucun nom d'humain
                     n'est alors affiché, et surtout pas inventé. */}
                 {ligne.par && <span>· {ligne.par}</span>}

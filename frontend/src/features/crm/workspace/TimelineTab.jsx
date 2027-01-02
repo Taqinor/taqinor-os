@@ -1,6 +1,7 @@
 import {
   useMemo, useState, useEffect, useCallback, Fragment,
 } from 'react'
+import texteDuSuivi from './texteDuSuivi'
 import { ChevronDown, ChevronRight, Megaphone, Paperclip, Pin, PinOff } from 'lucide-react'
 import { Button } from '../../../ui'
 import crmApi from '../../../api/crmApi'
@@ -60,7 +61,9 @@ const datesEnClair = (valeur) => (typeof valeur === 'string'
   ? valeur.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (jour) => jourTitre(jour))
   : valeur)
 
-function lireEntree(a) {
+function lireEntree(entree) {
+  // Les phrases du serveur se lisent avec les mots de l'écran (« suivi », « étape ») ; une note tapée reste telle quelle.
+  const a = { ...entree, body: texteDuSuivi(entree.body) }
   const resultat = OUTCOME_LABELS[a.outcome]
   const avec = (mot) => (a.body ? <>{mot} : {dansLaLigne(a.body)}</> : mot)
   switch (a.kind) {
@@ -125,7 +128,7 @@ export function EnHaut({ entrees, fuseau, onTogglePin }) {
             <div>
               <strong>{nom} · {dateEnColonne(a.created_at, fuseau).court}</strong>
               <div className="lw-fil__texte" dir="auto">
-                {nombresIsoles(a.body) || a.attachment_filename || lireEntree(a).titre}
+                {nombresIsoles(texteDuSuivi(a.body)) || a.attachment_filename || lireEntree(a).titre}
               </div>
             </div>
             {a.pinned && <BoutonEpingle a={a} onTogglePin={onTogglePin} />}
