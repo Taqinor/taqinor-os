@@ -27,13 +27,6 @@ export const PORTAL_HOME = {
   [PORTEE_PARTENAIRE]: '/portail/partenaire',
 }
 
-/** Portée → champ d'id de rattachement servi par /auth/me/ (NTPRT1). */
-export const PORTAL_SCOPE_FIELD = {
-  [PORTEE_CLIENT]: 'portail_client_id',
-  [PORTEE_FOURNISSEUR]: 'portail_fournisseur_id',
-  [PORTEE_PARTENAIRE]: 'portail_partenaire_id',
-}
-
 /** Portée d'un utilisateur, `interne` par défaut (valeur inconnue incluse). */
 export function porteeDe(user) {
   const p = user && typeof user === 'object' ? user.portee : null
@@ -50,20 +43,6 @@ export function isPortalUser(user) {
 /** Racine du shell portail de cet utilisateur, ou `null` s'il est interne. */
 export function portalHomePath(user) {
   return PORTAL_HOME[porteeDe(user)] || null
-}
-
-/** Id de l'entité (client/fournisseur/partenaire) rattachée, ou `null`. */
-export function portalScopeId(user) {
-  const field = PORTAL_SCOPE_FIELD[porteeDe(user)]
-  if (!field || !user) return null
-  const value = user[field]
-  return value === undefined || value === null ? null : value
-}
-
-/** Vrai si `pathname` appartient à l'espace portail (quel que soit le scope). */
-export function isPortalPath(pathname) {
-  return typeof pathname === 'string'
-    && (pathname === '/portail' || pathname.startsWith('/portail/'))
 }
 
 /**

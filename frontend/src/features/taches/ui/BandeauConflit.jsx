@@ -13,13 +13,13 @@ import { annoncer } from '../lib/gestes'
 
 export const PHRASE_CONFLIT = "Modifiée sur ton autre appareil : choisis Garder la mienne ou Prendre l'autre"
 
-export default function BandeauConflit({ heure = '', onGarder, onPrendre }) {
+export default function BandeauConflit({ heure = '', titre = '', onGarder, onPrendre }) {
   useEffect(() => { annoncer(PHRASE_CONFLIT) }, [])
   return (
     <div className="conflit" role="group" aria-label="Conflit entre appareils">
       <p>
         <Smartphone className="i i-16" aria-hidden="true" />
-        <span className="chiffres">{heure ? `Modifiée sur ton autre appareil à ${heure}` : 'Modifiée sur ton autre appareil'}</span>
+        <span className="chiffres">{titre ? <b className="conflit-titre">{titre}</b> : null}{heure ? `Modifiée sur ton autre appareil à ${heure}` : 'Modifiée sur ton autre appareil'}</span>
       </p>
       <div className="carte-actions">
         <button type="button" className="bouton plein-accent" onClick={onGarder}>Garder la mienne</button>

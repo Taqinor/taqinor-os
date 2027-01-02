@@ -77,15 +77,17 @@ def libelles_crm(user, *, lead=None, touche=None, client=None):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None, **_autres):
+def fiches_a_pieces(user, *, client=None, lead=None, q='', telephone='', mots=(), fiches=None, **_autres):
     """DT-35 — leads (et clients, pour une recherche) dont les pièces se lisent
     depuis la fiche ``client`` ou ``lead``, ou dont le nom contient ``q`` (ou l'un des ``mots``) :
     ``[{'model', 'id', 'libelle', 'client', 'client_nom'}]``, dans la portée de
-    ``user``. ``fiches`` : ``{modèle: [ids]}``, celles-là seulement."""
+    ``user``. ``telephone`` : ses chiffres, lus avec ``client_pii_voir`` seulement.
+    ``fiches`` : ``{modèle: [ids]}``, celles-là seulement."""
     from django.db.models import Q
 
     from authentication.scoping import scope_client_queryset
     from core.permissions import _user_has_or_legacy
+    from core.recherche_fts import contient
 
     from .clients_selectors import client_base_qs
     from .portee_selectors import leads_visibles
@@ -101,8 +103,15 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', mots=(), fiches=None,
     elif q or mots:
         nom = Q(pk__in=[])
         for mot in mots or [q]:
-            nom |= Q(nom__icontains=mot) | Q(prenom__icontains=mot)
+            nom |= contient('nom', mot) | contient('prenom', mot)
         leads, clients = leads.filter(nom), clients.filter(nom)
+    elif telephone:
+        if not user.can_view_client_pii:
+            return []
+        du_client = contient('telephone', telephone)
+        leads = leads.filter(du_client | contient('whatsapp', telephone)
+                             | contient('contact_secondaire_telephone', telephone))
+        clients = clients.filter(du_client)
     elif client:
         leads, clients = leads.filter(client_id=client), clients.none()
     elif lead:

@@ -5,7 +5,7 @@ import { EVENEMENT_ENVOI, lireBrouillon } from '../../features/taches/saisie/Feu
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import Sections, {
-  BandeauPasAJour, EtatVide, PHRASE_HORS_LIGNE, Squelette,
+  AfficheAuRetour, BandeauPasAJour, EtatVide, PHRASE_HORS_LIGNE, Squelette,
 } from '../../features/taches/aujourdhui/Sections'
 import { FeuilleLier, useLierActivite } from '../../features/taches/aujourdhui/LignesErp'
 import Replies, { useARevoir } from '../../features/taches/aujourdhui/Replies'
@@ -20,7 +20,7 @@ import SelecteurQuand, { QUAND_VIDE } from '../../features/taches/ui/SelecteurQu
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
 import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } from '../../features/taches/lib/gestes'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
-import { useCompteTaches, useEnLigne } from '../../features/taches/lib/enLigne'
+import { useCompteTaches, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
@@ -177,6 +177,9 @@ function useAujourdhui(tout, userId, societe) {
       document.removeEventListener('visibilitychange', relire)
     }
   }, [charger])
+
+  // au retour du réseau : ce qui attend dans la file part d'abord (son rejeu relit l'écran) ; sans file, on relit ici
+  useRetourReseau(() => { fileTaches().pending().then((ops) => { if (!ops?.length) charger() }, charger) })
 
   return { donnees, setDonnees, erreur, derniere, squelette: squelette && !donnees, enLigne, charger }
 }
@@ -402,22 +405,53 @@ function titresEnFile(op) {
 
 /**
  * R2-008b — les tâches ajoutées HORS LIGNE (file `captureQueue`, op « ajouter » de CE compte) : l'écran les montre tout
- * de suite, grisées « En attente d'envoi », jusqu'au rejeu (la journée se relit alors et elles y prennent leur place).
+ * de suite, grisées « En attente d'envoi », jusqu'au rejeu (la journée se relit alors et elles y prennent leur place) ;
+ * et les reports en attente (`reports` : clé de la ligne → jour), et les coches.
  */
-function useAjoutsEnFile() {
+function useFileDuJour(surRefus) {
   const version = useVersionFile()
-  const [ajouts, setAjouts] = useState([])
+  const [file, setFile] = useState({ ajouts: [], reports: {}, coches: [] })
   useEffect(() => {
     let courant = true
     const moi = compteFile()?.userId
     fileTaches().pending().then((ops) => {
       if (!courant) return
-      const miens = (ops ?? []).filter((op) => op.op_type === OPS_FILE.AJOUTER && !op.serverError && op.payload?.userId === moi)
-      setAjouts(miens.flatMap((op) => titresEnFile(op).map((titre, rang) => ({ cle: `${op.client_op_id}:${rang}`, titre }))))
+      const toutes = (ops ?? []).filter((op) => op.payload?.userId === moi)
+      const miens = toutes.filter((op) => !op.serverError)
+      // un report refusé (conflit entre appareils) : la ligne revient telle que le serveur l'a, sans « → lun. 4 »
+      const refuses = toutes.filter((op) => op.serverError && op.op_type === OPS_FILE.REPORTER).map((op) => `tache:${op.target}`)
+      if (refuses.length > 0) surRefus(refuses)
+      setFile({
+        ajouts: miens.filter((op) => op.op_type === OPS_FILE.AJOUTER)
+          .flatMap((op) => titresEnFile(op).map((titre, rang) => ({ cle: `${op.client_op_id}:${rang}`, titre }))),
+        coches: miens.filter((op) => op.op_type === OPS_FILE.COCHER).map((op) => `tache:${op.target}`),
+        reports: Object.fromEntries(miens.filter((op) => op.op_type === OPS_FILE.REPORTER)
+          .map((op) => [`tache:${op.target}`, op.payload.corps?.jour_prevu ?? null])),
+      })
     }, (err) => { if (courant) annoncer(frenchError(err)) })
     return () => { courant = false }
-  }, [version])
-  return ajouts
+  }, [version, surRefus])
+  return file
+}
+
+/** Une coche en attente d'envoi : la ligne est faite et comptée, UNE fois (d'où que soit venue la coche, fiche comprise). */
+function faiteHorsLigne(donnees, cle) {
+  const item = donnees ? chercher(donnees, cle) : null
+  if (!item || item.statut === 'fait') return donnees
+  return {
+    ...mapItems(donnees, (it) => (cleDe(it) === cle ? { ...it, statut: 'fait' } : it)),
+    progression: progressionApres(donnees.progression, item, { fait: true }),
+  }
+}
+
+/** Les lignes reportées hors ligne gardent « → lun. 4 » quand l'app est rouverte avant le retour du réseau : sans cela,
+ *  la journée gardée les remontrait comme si rien n'avait été fait. Une ligne que son échéance garde ici n'en a pas. */
+function estampillesDeLaFile(reports, donnees) {
+  return Object.fromEntries(Object.entries(reports).flatMap(([cle, jour]) => {
+    const item = donnees ? chercher(donnees, cle) : null
+    if (!item || jour === donnees.jour || item.echeance === donnees.jour) return []
+    return [[cle, jour ? `→ ${jourNomme(jour, donnees.jour)}` : '→ Sans jour']]
+  }))
 }
 
 /**
@@ -518,7 +552,12 @@ export default function Aujourdhui() {
   const [focusPrevu, setFocusPrevu] = useState(0)
   const [deplierARevoir, setDeplierARevoir] = useState(0)
   const bureau = useBureau()
-  const ajoutsEnFile = useAjoutsEnFile()
+  const fileDuJour = useFileDuJour(useCallback((cles) => {
+    setEstampilles((e) => Object.fromEntries(Object.entries(e).filter(([cle]) => !cles.includes(cle))))
+  }, []))
+  useEffect(() => {
+    if (fileDuJour.coches.length > 0) setDonnees((d) => fileDuJour.coches.reduce(faiteHorsLigne, d))
+  }, [fileDuJour.coches, setDonnees])
   const enEnvoi = useEnvois(donnees?.jour ?? null, setDonnees)
   const [glisse, setGlisse] = useState(null) // la ligne qu'on glisse vers une heure de l'Agenda (bureau seulement)
 
@@ -560,7 +599,7 @@ export default function Aujourdhui() {
         annoncer(frenchError(err)) // sans compte connecté, la file refuse : la case revient en arrière
         throw err
       }
-      patcher(cle, (it) => ({ ...it, statut: 'fait' }))
+      setDonnees((d) => faiteHorsLigne(d, cle))
       return
     }
     // R2-008b — décocher hors ligne : le refus se VOIT (un toast), pas seulement au lecteur d'écran ; la case revient
@@ -671,7 +710,7 @@ export default function Aujourdhui() {
     if (!enLigne) {
       // hors ligne (TCH100) : reporter / choisir un jour part dans la file, avec le `lock_version` du cache
       try {
-        await enfilerReport(item.id, { ...corpsQuand(champs), lock_version: lockVersion })
+        await enfilerReport(item, { ...corpsQuand(champs), lock_version: lockVersion })
       } catch (err) {
         annoncer(frenchError(err))
         return
@@ -981,7 +1020,7 @@ export default function Aujourdhui() {
 
   const contexte = useMemo(() => ({
     donnees,
-    estampilles,
+    estampilles: { ...estampillesDeLaFile(fileDuJour.reports, donnees), ...estampilles },
     restes,
     nbEssentielles: donnees?.essentiel?.length ?? 0,
     gardee: Boolean(donnees?.plan?.planifie_le),
@@ -990,7 +1029,7 @@ export default function Aujourdhui() {
     reorganiser: modes.reorganiser,
     selection: modes.selection,
     glissable,
-  }), [donnees, estampilles, restes, invite, focusPrevu, modes.reorganiser, modes.selection, glissable])
+  }), [donnees, estampilles, fileDuJour.reports, restes, invite, focusPrevu, modes.reorganiser, modes.selection, glissable])
 
   // Clavier (spec-7 §5) : j/k, Espace, * … ; jamais une touche seule qui fait disparaître une ligne
   const racine = useClavierListe((action, { cle }) => {
@@ -1141,7 +1180,8 @@ export default function Aujourdhui() {
   const barreSelection = barreJournee(modes, donnees, () => setFeuille({ type: 'jour_lot' }))
   // R4-09 — hors ligne, la coquille dit déjà « Hors ligne · dernière synchro à … » : un seul message, jamais aussi
   // « Pas à jour · Réessayer » (réessayer sans réseau ne peut rien) ; le bandeau revient pour un échec EN ligne
-  const bandeau = erreur && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={charger} /> : null
+  const bandeau = erreur && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={charger} />
+    : erreur && !donnees ? <AfficheAuRetour /> : null // rien de gardé pour ce jour sur cet appareil
 
   const contenu = (
     <>
@@ -1158,7 +1198,7 @@ export default function Aujourdhui() {
           bouton flottant dans ces états-là aussi) — on ne retire jamais le moyen d'ajouter une tâche. */}
       <SaisieBureau onClick={() => ouvrirSaisie({})} />
       {bandeau}
-      <AjoutsEnFile ajouts={ajoutsEnFile} />
+      <AjoutsEnFile ajouts={fileDuJour.ajouts} />
       <AjoutsEnFile ajouts={enEnvoi} titre="Envoi en cours" meta="envoi…" attribut="data-envoi" />
       {donnees && !journeeVide(donnees) ? (
         <CarteDuMoment
@@ -1167,6 +1207,7 @@ export default function Aujourdhui() {
           maintenant={donnees.maintenant}
           objectif={donnees.objectif?.nb}
           faites={donnees.progression?.faites}
+          prevues={donnees.progression?.prevues}
           charge={donnees.progression?.charge}
           compte={userId}
           conseilDonne={Boolean(donnees.conseil_donne)}

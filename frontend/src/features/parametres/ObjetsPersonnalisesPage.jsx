@@ -24,6 +24,11 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import toutesLesPages from '../../pages/parametres/toutesLesPages'
+import useBrouillonGarde from '../../pages/parametres/useBrouillonGarde'
+import useRefusCreation from '../../pages/parametres/useRefusCreation'
+import { RefusSousChamp } from '../../pages/parametres/ChampLigne'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { isAnyFormDirty } from '../../ui/useDirtyGuard'
 import { slugifyCode, erreurServeurLisible } from '../../lib/champsPerso'
 import { ChargementPageCentree } from '../../ui/ChargementPage'
 
@@ -49,6 +54,13 @@ export default function ObjetsPersonnalisesPage() {
   const [draftChamp, setDraftChamp] = useState({
     libelle: '', type: 'text', options: '', obligatoire: false, visible_liste: true,
   })
+
+  useBrouillonGarde(draftObjet, { depuisLeDepart: true })
+  useBrouillonGarde(draftChamp, { depuisLeDepart: true })
+  // Cet écran se quitte par une route : la saisie serait perdue sans question.
+  useNavigationGuard(isAnyFormDirty)
+  const refusObjet = useRefusCreation()
+  const refusChamp = useRefusCreation()
 
   const charger = useCallback(() => toutesLesPages((params) => api.get('/custom-fields/objects/', { params }))
     .then((rows) => setObjets(rows))
@@ -80,10 +92,13 @@ export default function ObjetsPersonnalisesPage() {
         code, libelle, icone: draftObjet.icone.trim(), actif: true,
       })
       setDraftObjet({ libelle: '', code: '', icone: '' })
+      refusObjet.effacer()
       await charger()
       if (res.data?.id) choisir(res.data)
     } catch (e) {
-      toast.error(erreurServeurLisible(e, "Création de l'objet impossible."))
+      if (!refusObjet.noter(e, ['libelle', 'code', 'icone'])) {
+        toast.error(erreurServeurLisible(e, "Création de l'objet impossible."))
+      }
     } finally { setBusy(false) }
   }
 
@@ -123,8 +138,14 @@ export default function ObjetsPersonnalisesPage() {
         libelle: '', type: 'text', options: '', obligatoire: false,
         visible_liste: true,
       })
+      refusChamp.effacer()
       chargerChamps(selection)
-    } catch (e) { toast.error(erreurServeurLisible(e, 'Ajout du champ impossible.')) }
+    } catch (e) {
+      // Le code du champ vient de son libellé : son refus se lit dessous aussi.
+      if (!refusChamp.noter(e, ['libelle', 'code', 'options'])) {
+        toast.error(erreurServeurLisible(e, 'Ajout du champ impossible.'))
+      }
+    }
     finally { setBusy(false) }
   }
 
@@ -211,6 +232,9 @@ export default function ObjetsPersonnalisesPage() {
                 <Plus className="size-4" aria-hidden="true" /> Créer l'objet
               </Button>
             </div>
+            {['libelle', 'code', 'icone'].map((c) => (
+              <RefusSousChamp key={c} champ={c} phrase={refusObjet.refus[c]} />
+            ))}
           </div>
         </CardContent>
       </Card>
@@ -297,6 +321,9 @@ export default function ObjetsPersonnalisesPage() {
                   <Plus className="size-4" aria-hidden="true" /> Ajouter le champ
                 </Button>
               </div>
+              {['libelle', 'code', 'options'].map((c) => (
+                <RefusSousChamp key={c} champ={c} phrase={refusChamp.refus[c]} />
+              ))}
             </div>
           </CardContent>
         </Card>

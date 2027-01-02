@@ -4,7 +4,8 @@ import { useT } from '../../lien/langueLien'
 import { messageDe as message, photoReduite, refusDe } from '../../lien/envoi'
 import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import { useBrouillon } from '../../lien/useBrouillon'
-import { Button, Input } from '../../../ui'
+import { Button } from '../../../ui/Button'
+import { Input } from '../../../ui/Input'
 import { formatDate, formatMAD, todayLocalIso } from '../../../lib/format'
 
 /* PT-25 (D-PP-26) — « J'ai effectué le virement » : date, montant, photo du reçu
@@ -24,10 +25,10 @@ export function VirementAnnonce({ annonce }) {
   )
 }
 
-export default function VirementEffectue({ facture, onAnnonce, annoncer = portailApi.factures.annoncerVirement }) {
+export default function VirementEffectue({ facture, principal = false, onAnnonce, annoncer = portailApi.factures.annoncerVirement }) {
   const t = useT()
   const [{ date, montant }, changer, vider, repris] = useBrouillon(`virement:${facture.reference}`, {
-    date: todayLocalIso(), montant: facture.montant_exigible ?? facture.montant_du })
+    date: todayLocalIso(), montant: String(facture.montant_exigible ?? facture.montant_du).replace('.', ',') })
   const [ouvert, setOuvert] = useState(repris)
   const zone = useSuivreFocus(ouvert)
   const [recu, setRecu] = useState(null)
@@ -54,7 +55,7 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
   if (!ouvert) {
     return (
       <div ref={zone}>
-        <Button size="sm" variant="outline" onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
+        <Button size="sm" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" variant={principal ? 'default' : 'outline'} onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
       </div>
     )
   }
@@ -83,7 +84,7 @@ export default function VirementEffectue({ facture, onAnnonce, annoncer = portai
       </label>
       {message(erreurs, 'detail') && <p role="alert" className="text-destructive">{t(message(erreurs, 'detail'))}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : 'Prévenir le bureau')}</Button>
+        <Button type="submit" size="sm" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" loading={envoi}>{t(erreurs?.echec ? 'Réessayer' : 'Prévenir le bureau')}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={envoi} onClick={() => { vider(); setOuvert(false) }}>{t('Annuler')}</Button>
       </div>
     </form>

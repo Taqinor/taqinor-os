@@ -138,10 +138,10 @@ class CookieJWTAuthentication(BaseAuthentication):
         except User.DoesNotExist:
             raise AuthenticationFailed('Utilisateur introuvable.')
 
-        if not user.is_active:
-            raise AuthenticationFailed('Compte desactive.')
-        if user.acces_termine:
-            raise AuthenticationFailed("L'accès de ce compte est terminé.")
+        from .selectors import peut_se_connecter
+        if not peut_se_connecter(user):
+            raise AuthenticationFailed("L'accès de ce compte est terminé."
+                                       if user.is_active else 'Compte desactive.')
 
         # AUD408 — révocation EFFECTIVE du jeton d'accès. Jusqu'ici logout,
         # révocation d'une session distante, éviction concurrente et changement

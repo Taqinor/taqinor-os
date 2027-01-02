@@ -19,6 +19,7 @@ from rest_framework import filters, mixins, serializers as drf_serializers, stat
 from rest_framework.decorators import (
     authentication_classes, action, api_view, parser_classes, permission_classes, throttle_classes,
 )
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.renderers import JSONRenderer
@@ -47,11 +48,12 @@ from apps.records.openapi import (
 )
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
-from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
+from . import liste_documents, openapi as oa, pieces_comptables, selectors, services, signature_terminee
+from .signature_verrou import une_reponse_a_la_fois
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
     ACTIONS_ECRITURE_ASEC59, FinDeLienMixin, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
-    gardes_d_un_lien_client)
+    document_lu, dossier_cible, exiger_dossier, exiger_ecriture, gardes_d_un_lien_client)
 from .recherche_pieces import ClientDesDocumentsMixin
 from .corps_requete import (
     GedArchiverLegalementCorps,
@@ -76,7 +78,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
-from .infos_publiques import infos_depot
+from .infos_publiques import de_qui, infos_depot
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
@@ -262,8 +264,9 @@ class FolderViewSet(DroitsDossierMixin, CorpsObjetMixin, TenantMixin, viewsets.M
         une autre société renvoie None (jamais de fuite cross-société)."""
         if folder_id in (None, '', 'null'):
             return None
-        return (Folder.objects.filter(company=self.request.user.company)
-                .filter(pk=_pk(folder_id, 'folder')).first())
+        return selectors.folders_visibles(
+            Folder.objects.filter(company=self.request.user.company, pk=_pk(folder_id, 'folder')),
+            self.request.user).first()
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -317,6 +320,7 @@ class FolderViewSet(DroitsDossierMixin, CorpsObjetMixin, TenantMixin, viewsets.M
                 return Response(
                     {'parent': 'Dossier parent inconnu.'},
                     status=status.HTTP_404_NOT_FOUND)
+            exiger_ecriture(new_parent, request.user)
         try:
             services.move_folder(folder, new_parent)
         except ValueError as exc:
@@ -499,7 +503,6 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
     def check_object_permissions(self, request, obj):
         super().check_object_permissions(request, obj)
         if self.action in self.ACTIONS_ECRITURE_ACL:
-            from rest_framework.exceptions import PermissionDenied
             try:
                 selectors.assert_acl_niveau(obj, request.user, 'ecriture')
             except PermissionError as exc:
@@ -507,40 +510,9 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
 
     def get_queryset(self):
         # GED8 — base : documents visibles selon l'ACL coffre-fort.
-        # ADOC35 — `favori_utilisateur` annoté (Exists, sans N+1).
-        from django.db.models import (
-            Count, Exists, IntegerField, OuterRef, Subquery, Value,
-        )
-        from django.db.models.functions import Coalesce
-        from .models import DocumentVersion
-        # APRF36 — dernière version / nombre de versions par sous-requête
-        # (plus de lecture par ligne) ; tags préchargés ; FK utilisateur jointes.
-        versions = DocumentVersion.objects.filter(
-            document_id=OuterRef('pk')).order_by('-version')
-        nb_versions = (DocumentVersion.objects
-                       .filter(document_id=OuterRef('pk'))
-                       .order_by().values('document_id')
-                       .annotate(n=Count('pk')).values('n'))
-        qs = (selectors.documents_visible_to_user(self.request.user)
-              .select_related('folder', 'coffre', 'created_by', 'locked_by',
-                              'supprime_par', 'proprietaire',
-                              'verrou_avertissement_par')
-              .annotate(favori_utilisateur=Exists(FavoriGed.objects.filter(
-                  utilisateur_id=self.request.user.pk,
-                  document_id=OuterRef('pk')))))
-        if self.action == 'list':
-            # APRF36 — précharge/annotations réservées à la LISTE : une action
-            # de détail qui modifie le document puis le sérialise (tagger,
-            # nouvelle version…) relirait sinon un cache périmé.
-            qs = (qs.prefetch_related('tag_assignments__tag')
-                  .annotate(
-                      nb_versions_annote=Coalesce(
-                          Subquery(nb_versions, output_field=IntegerField()),
-                          Value(0)),
-                      derniere_version_annotee=Subquery(
-                          versions.values('version')[:1]),
-                      derniere_mime_annotee=Subquery(
-                          versions.values('mime')[:1])))
+        # APRF36 — lectures groupées réservées à la LISTE (`liste_documents`).
+        lire = liste_documents.des_documents if self.action == 'list' else liste_documents.un_document
+        qs = lire(selectors.documents_visible_to_user(self.request.user), self.request.user)
         params = self.request.query_params
         folder = _id_filtre(params, 'folder')
         if folder is not None:
@@ -688,6 +660,7 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         return Response({'favori': True})
 
     def perform_create(self, serializer):
+        exiger_dossier(serializer.validated_data['folder'], self.request.user)
         # company + created_by posés côté serveur.
         document = serializer.save(
             company=self.request.user.company, created_by=self.request.user)
@@ -702,12 +675,13 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         # GED23 — write-once : un document archivé légalement est immuable (403).
         instance = getattr(serializer, 'instance', None)
         if instance is not None and instance.est_archive_legalement:
-            from rest_framework.exceptions import PermissionDenied
             from .models import ARCHIVE_LEGALE_MESSAGE
             raise PermissionDenied(ARCHIVE_LEGALE_MESSAGE)
         # ADOC19 — état AVANT pour le chatter old→new.
         avant = {'nom': instance.nom, 'description': instance.description} \
             if instance is not None else {}
+        if 'folder' in serializer.validated_data:
+            exiger_dossier(serializer.validated_data['folder'], self.request.user)
         document = serializer.save()
         services.journaliser_modifications(
             document, avant,
@@ -753,21 +727,7 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         nom_saisi = _txt(request.data.get('nom'), 'nom', 255)
         description = _txt(request.data.get('description'), 'description')
         # 1) dossier cible : borné à la société (jamais un dossier d'autrui).
-        folder_id = request.data.get('folder')
-        if not folder_id:
-            return Response({'folder': 'Le dossier cible est requis.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        folder = (Folder.objects.filter(company=company)
-                  .filter(pk=_pk(folder_id, 'folder')).first())
-        if folder is None or not selectors.folder_lisible(folder, request.user):
-            return Response({'folder': 'Dossier inconnu.'},
-                            status=status.HTTP_404_NOT_FOUND)
-        # ADOC5 — déposer dans un dossier exige l'écriture ACL sur lui.
-        try:
-            selectors.assert_acl_niveau(folder, request.user, 'ecriture')
-        except PermissionError as exc:
-            return Response({'detail': str(exc)},
-                            status=status.HTTP_403_FORBIDDEN)
+        folder = dossier_cible(request)
         # 2) fichier : obligatoire, validé + stocké par records.storage.
         file = request.FILES.get('file')
         if not file:
@@ -848,15 +808,7 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         Renvoie `{documents: [...], erreurs: [...]}` — un fichier au format refusé
         est listé dans `erreurs` sans bloquer le reste du lot."""
         company = request.user.company
-        folder_id = request.data.get('folder')
-        if not folder_id:
-            return Response({'folder': 'Le dossier cible est requis.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        folder = (Folder.objects.filter(company=company)
-                  .filter(pk=_pk(folder_id, 'folder')).first())
-        if folder is None:
-            return Response({'folder': 'Dossier inconnu.'},
-                            status=status.HTTP_404_NOT_FOUND)
+        folder = dossier_cible(request)
         files = request.FILES.getlist('files') or request.FILES.getlist('file')
         if not files:
             return Response({'files': 'Aucun fichier fourni.'},
@@ -915,15 +867,7 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         et créateur posés CÔTÉ SERVEUR (jamais lus du corps). Écriture :
         responsable/admin."""
         company = request.user.company
-        folder_id = request.data.get('folder')
-        if not folder_id:
-            return Response({'folder': 'Le dossier cible est requis.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        folder = (Folder.objects.filter(company=company)
-                  .filter(pk=_pk(folder_id, 'folder')).first())
-        if folder is None:
-            return Response({'folder': 'Dossier inconnu.'},
-                            status=status.HTTP_404_NOT_FOUND)
+        folder = dossier_cible(request)
         photos = request.FILES.getlist('photos') or request.FILES.getlist('photo')
         if not photos:
             return Response({'photos': 'Au moins une photo est requise.'},
@@ -973,15 +917,7 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         from PIL import Image
 
         company = request.user.company
-        folder_id = request.data.get('folder')
-        if not folder_id:
-            return Response({'folder': 'Le dossier cible est requis.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        folder = (Folder.objects.filter(company=company)
-                  .filter(pk=_pk(folder_id, 'folder')).first())
-        if folder is None:
-            return Response({'folder': 'Dossier inconnu.'},
-                            status=status.HTTP_404_NOT_FOUND)
+        folder = dossier_cible(request)
         files = request.FILES.getlist('files') or request.FILES.getlist('file')
         if not files:
             return Response({'files': 'Aucun fichier fourni.'},
@@ -1031,15 +967,7 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         Renvoie `{crees, documents: [...], erreurs: [...]}` — une ligne en erreur
         n'interrompt pas l'import."""
         company = request.user.company
-        folder_id = request.data.get('folder')
-        if not folder_id:
-            return Response({'folder': 'Le dossier cible est requis.'},
-                            status=status.HTTP_400_BAD_REQUEST)
-        folder = (Folder.objects.filter(company=company)
-                  .filter(pk=_pk(folder_id, 'folder')).first())
-        if folder is None:
-            return Response({'folder': 'Dossier inconnu.'},
-                            status=status.HTTP_404_NOT_FOUND)
+        folder = dossier_cible(request)
         csv_file = request.FILES.get('csv')
         if not csv_file:
             return Response({'csv': 'Un fichier CSV de métadonnées est requis.'},
@@ -1112,8 +1040,8 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         (ACL coffre-fort + société) dont le tsvector matche la requête, classés
         par pertinence. Réutilise `selectors.search_documents`."""
         query = request.query_params.get('q', '')
-        qs = selectors.search_documents(request.user, query).select_related(
-            'folder', 'coffre', 'created_by')
+        qs = liste_documents.des_documents(
+            selectors.search_documents(request.user, query), request.user)
         page = self.paginate_queryset(qs)
         if page is not None:
             data = DocumentSerializer(
@@ -1437,9 +1365,8 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
         `GET …/documents/corbeille/`. Renvoie uniquement les documents mis en
         corbeille (`supprime_le` renseigné), bornés à la société et à l'ACL
         coffre-fort (GED8) de l'utilisateur. Paginé comme la liste standard."""
-        qs = (selectors.documents_corbeille(request.user)
-              .select_related('folder', 'coffre', 'created_by', 'supprime_par')
-              .order_by('-supprime_le', 'nom'))
+        qs = liste_documents.des_documents(
+            selectors.documents_corbeille(request.user), request.user).order_by('-supprime_le', 'nom')
         page = self.paginate_queryset(qs)
         if page is not None:
             ser = DocumentSerializer(
@@ -2292,7 +2219,6 @@ class DocumentVersionViewSet(CorpsObjetMixin, ParsersParActionMixin, TenantMixin
         try:
             services.assert_not_archive_legalement(document)
         except ArchivageLegalError as exc:
-            from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied(str(exc))
         # ADOC5 — document visible ET écriture ACL requise.
         from rest_framework.exceptions import NotFound, PermissionDenied
@@ -2587,6 +2513,7 @@ class DocumentTagAssignmentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelV
         return qs
 
     def perform_create(self, serializer):
+        exiger_ecriture(serializer.validated_data['document'], self.request.user)
         assignment = serializer.save(
             company=self.request.user.company, created_by=self.request.user)
         # ADOC19 — chatter : tag posé (old→new).
@@ -2595,6 +2522,7 @@ class DocumentTagAssignmentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelV
             {f'tag {assignment.tag.nom}': 'posé'}, self.request.user)
 
     def perform_destroy(self, instance):
+        exiger_ecriture(instance.document, self.request.user)
         # ADOC19 — chatter : tag retiré (old→new).
         services.retirer_tag(
             instance.document, instance.tag_id, user=self.request.user)
@@ -2813,6 +2741,7 @@ class PolitiqueRetentionViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelView
         ceux dont l'âge dépasse la durée de conservation. Purement CONSULTATIF :
         ne supprime ni ne modifie aucun document. Borné à la société."""
         echus = selectors.documents_echus(request.user.company)
+        lisibles = selectors.ids_documents_lus([doc.pk for doc, _pol, _jours in echus], request.user)
         data = [
             {
                 'document': doc.id,
@@ -2823,7 +2752,7 @@ class PolitiqueRetentionViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelView
                 'duree_conservation_jours': pol.duree_conservation_jours,
                 'jours_depasses': depasses,
             }
-            for doc, pol, depasses in echus
+            for doc, pol, depasses in echus if doc.pk in lisibles
         ]
         return Response(data)
 
@@ -2884,8 +2813,7 @@ class ArchivageLegalViewSet(CorpsObjetMixin, TenantMixin,
         corps = type(oa.ARCHIVAGE_CORPS)(data=request.data)
         corps.is_valid(raise_exception=True)
         # Borne à la société courante (jamais un document d'autrui).
-        document = (Document.objects.filter(company=request.user.company)
-                    .filter(pk=corps.validated_data['document']).first())
+        document = document_lu(request.user, corps.validated_data['document'])
         if document is None:
             return Response(
                 {'document': 'Document inconnu.'},
@@ -2992,8 +2920,7 @@ class LegalHoldViewSet(CorpsObjetMixin, TenantMixin,
         serveur (jamais lus du corps). Pose IDEMPOTENTE (hold actif existant
         renvoyé tel quel)."""
         corps = corps_valide(GedLegalHoldCorps, request)
-        document = (Document.objects.filter(company=request.user.company)
-                    .filter(pk=corps['document']).first())
+        document = document_lu(request.user, corps['document'])
         if document is None:
             return Response(
                 {'document': 'Document inconnu.'},
@@ -3200,6 +3127,8 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
         # ADOC37 — demandes des seuls documents visibles de l'appelant.
         qs = qs.filter(
             document_id__in=selectors.document_ids_visibles(self.request.user))
+        if self.action == 'list':
+            qs = qs.prefetch_related('signataires__role_signataire')
         document = self.request.query_params.get('document')
         if document:
             qs = qs.filter(document_id=document)
@@ -3420,7 +3349,7 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
         data = selectors.tableau_bord_signatures(
             request.user.company,
             emetteur=int(emetteur) if emetteur else None,
-            date_debut=date_debut, date_fin=date_fin)
+            date_debut=date_debut, date_fin=date_fin, user=request.user)
         return Response(data)
 
 
@@ -3631,7 +3560,6 @@ class VueGedEnregistreeViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewS
         is_owner = instance.utilisateur_id == self.request.user.id
         is_manager = IsResponsableOrAdmin().has_permission(self.request, self)
         if not (is_owner or is_manager):
-            from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied(
                 "Seul le créateur ou un gestionnaire peut modifier cette vue.")
         serializer.save()
@@ -3640,7 +3568,6 @@ class VueGedEnregistreeViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewS
         is_owner = instance.utilisateur_id == self.request.user.id
         is_manager = IsResponsableOrAdmin().has_permission(self.request, self)
         if not (is_owner or is_manager):
-            from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied(
                 "Seul le créateur ou un gestionnaire peut supprimer cette vue.")
         instance.delete()
@@ -3672,6 +3599,7 @@ class JournalAccesViewSet(CorpsObjetMixin, TenantMixin, mixins.ListModelMixin,
             company,
             document=None,
             type_acces=self.request.query_params.get('type_acces') or None)
+        qs = selectors.sur_documents_lus(qs, self.request.user)
         document = self.request.query_params.get('document')
         if document:
             qs = qs.filter(document_id=document)
@@ -3834,6 +3762,7 @@ class DemandeDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet
             models.Q(document__isnull=True)
             | models.Q(document_id__in=selectors.document_ids_visibles(
                 self.request.user)))
+        qs = selectors.sur_dossiers_lus(qs, self.request.user)
         folder = self.request.query_params.get('folder')
         if folder:
             qs = qs.filter(folder_id=folder)
@@ -4073,7 +4002,8 @@ class RegleDossierViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
-        qs = super().get_queryset().filter(company=self.request.user.company)
+        qs = selectors.sur_dossiers_lus(
+            super().get_queryset().filter(company=self.request.user.company), self.request.user)
         folder = self.request.query_params.get('folder')
         if folder:
             qs = qs.filter(folder_id=folder)
@@ -4096,7 +4026,7 @@ class RegleDossierViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
         seule). `GET …/regles-dossier/<id>/executions/` — les 20 plus
         récentes, les plus récentes d'abord."""
         regle = self.get_object()
-        qs = (regle.executions.select_related('document')
+        qs = (selectors.sur_documents_lus(regle.executions.select_related('document'), request.user)
               .order_by('-created_at', '-id')[:20])
         return Response(
             ExecutionRegleDossierSerializer(qs, many=True).data)
@@ -4309,7 +4239,7 @@ class DemandeDispositionViewSet(CorpsObjetMixin, TenantMixin,
                 return Response(
                     {'detail': "Droit de gouvernance documentaire requis."},
                     status=status.HTTP_403_FORBIDDEN)
-        document_ids = corps['documents']
+        document_ids = list(selectors.ids_documents_lus(corps['documents'], request.user))
         try:
             demande = services.creer_demande_disposition(
                 request.user.company, libelle=libelle,
@@ -4416,7 +4346,8 @@ class LotEnvoiViewSet(CorpsObjetMixin, TenantMixin,
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
-        return super().get_queryset().filter(company=self.request.user.company)
+        return selectors.lots_envoi_lus(
+            super().get_queryset().filter(company=self.request.user.company), self.request.user)
 
     @extend_schema(
         request={'multipart/form-data': oa.ENVOI_MASSE_CORPS,
@@ -4462,8 +4393,10 @@ class LotEnvoiViewSet(CorpsObjetMixin, TenantMixin,
             client_ids = (request.data.getlist('clients')
                           if hasattr(request.data, 'getlist')
                           else request.data.get('clients')) or []
+            if not request.user.can_view_client_pii:
+                raise PermissionDenied('Vos droits ne donnent pas accès aux adresses des clients.')
             destinataires, inconnus = selectors.destinataires_depuis_clients(
-                request.user.company, client_ids)
+                request.user, client_ids)
             if inconnus:
                 return Response(
                     {'clients': [f'Clients inconnus : {inconnus}.']},
@@ -4913,10 +4846,8 @@ def _signature_echec(request, token, reponse, *, document=None):
 
 def _signature_publique_payload(demande):
     """XGED1/XGED3 — Représentation JSON publique d'une demande (jamais de
-    données d'une autre société ; aucun prix d'achat/marge — cette demande ne
-    porte aucune donnée commerciale de toute façon). Inclut les champs
-    positionnés (XGED3) — liste vide pour une demande sans champ (mono-champ
-    rétrocompatible XGED1)."""
+    données d'une autre société, aucune donnée commerciale). `champs` est vide
+    pour une demande sans champ positionné."""
     document = demande.document
     version = services.version_a_signer(demande)
     return {
@@ -4924,7 +4855,7 @@ def _signature_publique_payload(demande):
         'document_id': document.id,
         'signataire_nom': demande.signataire_nom,
         'statut': demande.statut,
-        'expires_at': demande.expires_at,
+        **de_qui(demande),
         'champs': ChampSignatureSerializer(demande.champs.all(), many=True).data,
         # ADOC67 — aperçu du document PAR LE JETON (lisible sans login).
         'apercu_url': f'/api/django/ged/signature/{demande.token}/document/',
@@ -4941,6 +4872,7 @@ def _signature_publique_payload(demande):
 @permission_classes([AllowAny])
 @throttle_classes([PublicSignatureRateThrottle, PublicSignatureTokenThrottle])
 @parser_classes([JSONParser])
+@une_reponse_a_la_fois('token')
 def public_signature(request, token):
     """XGED1 — Cérémonie de signature PUBLIQUE (sans login), loi 53-05.
 
@@ -5106,9 +5038,9 @@ def _signataire_publique_payload(signataire):
     demande = signataire.demande
     version = services.version_a_signer(demande)
     return {
+        **de_qui(demande),
         'document_nom': demande.document.nom,
         'document_id': demande.document_id,
-        # ADOC67 — aperçu du document PAR LE JETON du destinataire.
         'apercu_url': (None if signataire.otp_requis_et_non_valide  # APUB40
                        else f'/api/django/ged/signataire/{signataire.token}/document/'),
         'apercu_mime': getattr(version, 'mime', '') or '',
@@ -5139,6 +5071,7 @@ def _signataire_publique_payload(signataire):
 @permission_classes([AllowAny])
 @throttle_classes([PublicSignataireRateThrottle, PublicSignataireTokenThrottle])
 @parser_classes([JSONParser])
+@une_reponse_a_la_fois('signataires__token')
 def public_signataire(request, token):
     """XGED2 — Cérémonie de signature PUBLIQUE d'UN destinataire du circuit
     multi-signataires (`SignataireDemande.token`), distincte du jeton de la
@@ -5147,18 +5080,15 @@ def public_signataire(request, token):
 
     `GET /api/django/ged/signataire/<token>/` consulte ; `POST` avec
     `{"action": "signer"|"refuser", …}` (mêmes champs que `public_signature`).
-    Un signataire qui n'est PAS encore `notifie` (séquentiel, pas son tour) ne
-    peut ni signer ni refuser (403 explicite, jamais un blocage silencieux).
-
-    NTDOC9 — mêmes protections anti-abus que `public_signature` : débit par
-    jeton, verrou temporaire après échecs consécutifs, trace `JournalAcces`."""
+    Pas encore son tour (séquentiel) : ni signer ni refuser (403 explicite).
+    NTDOC9 — mêmes protections anti-abus que `public_signature`."""
     if services.signature_publique_verrouillee(token):
         return _signature_verrouillee_reponse()
 
     signataire = (SignataireDemande.objects
                   .select_related(
                       'demande', 'demande__document', 'demande__document__company')
-                  .filter(token=token)
+                  .filter(token=token, demande__document__supprime_le__isnull=True)
                   .first())
     if signataire is None:
         return _ged_noindex(Response(
@@ -5292,7 +5222,7 @@ def _demande_lisible_par_jeton(demande):
     (même 404 que la page) ; en attente ou déjà traitée, elle le sert."""
     from .models import SIGNATURE_ANNULE
     return demande is not None and demande.statut != SIGNATURE_ANNULE \
-        and not demande.is_expired
+        and not demande.is_expired and demande.document.supprime_le is None
 
 
 @extend_schema(responses={(200, '*/*'): OpenApiTypes.BINARY})

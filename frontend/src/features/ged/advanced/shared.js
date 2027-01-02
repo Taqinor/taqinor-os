@@ -122,6 +122,7 @@ export const StatutApprobation = statusPill({
 export const StatutSignature = statusPill({
   en_attente: { label: 'En attente', tone: 'warning' },
   signe: { label: 'Signée', tone: 'success' },
+  refuse: { label: 'Refusée', tone: 'danger' },
   annule: { label: 'Annulée', tone: 'neutral' },
   expire: { label: 'Expirée', tone: 'danger' },
 })

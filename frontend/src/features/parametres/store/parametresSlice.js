@@ -12,7 +12,8 @@ export const fetchProfile = createAsyncThunk('parametres/fetchProfile', async (_
   } catch (err) {
     return rejectWithValue({ response: { status: err.response?.status ?? null } })
   }
-})
+  // La coquille et la page le demandent ensemble à l'ouverture : une seule lecture.
+}, { condition: (_, { getState }) => !getState().parametres?.loading })
 
 export const saveProfile = createAsyncThunk('parametres/saveProfile', async (data, { rejectWithValue }) => {
   try {

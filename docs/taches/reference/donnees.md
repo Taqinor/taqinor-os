@@ -69,7 +69,7 @@ Règles transverses (chaque modèle) :
 | `CarteDuMoment` (ordre de priorité) | `retour` · `bilan_hier` · `garder` · `alleger` · `faire_bilan` · `rythme` · `pause` (sollicitation mise en pause) · `revelation` (le brouillon et l'astuce de geste sont posés par le navigateur, spec-7 r3 §4) | spec-7 r3 §4, A17-M1 |
 | `CodeSante` | `sans_prochaine_action` · `a_l_arret` · `echeance_menacee` · `neglige` · `tout_fait` | s4 §E-F |
 | `AlerteSaisie` | `deux_<type>` · `date_passee` · `heure_passee` · `plusieurs_projets` · `projet_archive` · `date_invalide` · `duree_hors_bornes` | s2, regles manque 12 |
-| `TypeJeton` (saisie) | `jour` · `heure` · `moment` · `echeance` · `quelque_jour` · `projet` · `section` · `priorite` · `etiquette` · `duree` · `recurrence` · `rappel` | s2 §3.1 |
+| `TypeJeton` (saisie) | `jour` · `heure` · `moment` · `echeance` · `quelque_jour` · `projet` · `section` · `priorite` · `etiquette` · `duree` · `recurrence` · `fin_serie` · `rappel` | s2 §3.1 |
 | `StatutRappel` / `SourceRappel` / `AncreRappel` | `en_attente` · `envoye` · `manque` · `annule` / `manuel` · `repetition` · `bloc` / `''` · `jour_prevu` · `echeance` | s3 §3.9 |
 | `UsageJeton` | `capture` (`tqc_`) · `flux` (`tqf_`) · `tuile` (`tqt_`) | socle §2.5 |
 | `TypeIncitation` canal `push` | `plan_matin` « Aujourd'hui » · `bilan_soir` · `revue_semaine` · `relance` « Message de {heure} » | C14, textes IT13 |
@@ -592,7 +592,8 @@ Contrainte `taches_regsoc_uniq` (company). Écrit par un administrateur seulemen
 29. `ReglagesRythme` n'existe que pour un compte qui a créé au moins une tâche ; sans elle : aucune sollicitation,
     aucune suggestion (IR14), `vu/` n'écrit rien.
 30. Une activité ERP liée garde `activite_origine` et n'est PAS close ; seule la conversion d'un à-faire personnel
-    clôt sa source (`records.services.cloturer_a_faire_personnel`).
+    clôt sa source (`records.services.cloturer_a_faire_personnel`). Une tâche restaurée dont
+    l'activité a reçu une autre tâche entre-temps revient sans ce lien.
 31. Hors ligne : toute op envoyée porte `proprietaire_attendu` ; une op d'un autre compte est refusée (409
     `autre_compte`) et jetée.
 32. **Ordre d'affichage d'une section** (M13) : `rang_jour` s'il est posé, sinon `cle_tri` ; `reordonner` numérote
@@ -670,7 +671,7 @@ Jamais : `proprietaire`, `company`, `parent`, `content_type`/`object_id` bruts, 
 | `obligations_du_jour(user, jour)` | `selectors/journee.py` | `visite` = `visites.selectors.ma_journee_du_commercial(company, user, aujourdhui=J)` (si `visites_voir`) ; `pose` = `reporting.calendar.evenements_assignes(user, J, J)` (poses et mises en service) ; `intervention` = `installations.selectors.affectations_pour(user)` de `kind='intervention_du_jour'` ; `touches` = `crm.selectors.relance_etapes_dues(company, user, scope='today', owner=user)` (+ `scope='overdue'`) ; famille en échec = absente |
 | `filtrer_q(qs, q, *, assistant=False)` | `selectors/base.py` | mots ET, sans accents (patron `unaccent` de `stock/selectors.py`) sur titre, notes, projet, étiquettes ; `assistant=True` : ni notes, ni tâches confidentielles |
 | `url_de_cible()` · `libelle_de_cible()` · `cible_visible(user, cible, id)` | `selectors/liens.py` | `liens_cibles.json` ; visibilité et libellé par les SEULES portes publiques `libelles_crm(user, lead=, client=)` et `libelles_ventes(user, devis=)` (patron `agent/views.py:731-732`) ; refus = introuvable |
-| effacement 09-08 (deux portes) | `receivers.py` + `dsr.py` | (1) récepteur `lead_erased` (`company`, `crm_lead_id`) ; (2) `register_dsr_provider('taches', export=None, erase=effacer_sujet)` dans `apps.py` : `effacer_sujet(company, subject_identifier)` résout le sujet par `crm.selectors.cibles_du_sujet(company, subject_identifier) -> {"leads":[ids],"clients":[ids]}` (à créer chez `crm`, tâche étrangère) ; les deux vident `lien_libelle`, posent `efface` sur les tâches liées et suppriment les `SuggestionTache` du `lead_ref` ; `taches` ne détient aucune donnée du sujet à exporter |
+| effacement 09-08 (deux portes) | `receivers.py` + `dsr.py` | (1) récepteur `lead_erased` (`company`, `crm_lead_id`) ; (2) `register_dsr_provider('taches', export=None, erase=effacer_sujet)` dans `apps.py` : `effacer_sujet(company, subject_identifier)` résout le sujet par `crm.selectors.cibles_du_sujet(company, subject_identifier) -> {"leads":[ids],"clients":[ids]}` (à créer chez `crm`, tâche étrangère) ; les deux vident `lien_libelle`, posent `efface` sur les tâches liées et suppriment les `SuggestionTache` du `lead_ref` ; `taches` ne détient aucune donnée du sujet à exporter, et ses liens n'en gardent aucun nom après l'effacement, devis compris (`ventes.selectors_libelles.devis_ids_des_sujets`) |
 | `neglige(projets, faites_14j)` · `tout_fait(projet)` | `moteur/sante.py` | C18 ; `tout_fait` ⇔ 0 ouverte ∧ ≥ 1 faite |
 
 **Signatures fixées** (verif-plan M7, M8) :

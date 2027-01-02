@@ -27,7 +27,7 @@ import { choixDe, useLotDeListe } from '../../features/taches/lib/selectionLot'
 import ModeSelection from '../../features/taches/ui/ModeSelection'
 import { annoncer, annulerToast, proposerAnnuler } from '../../features/taches/lib/gestes'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
-import { estEnLigne, useCompteTaches } from '../../features/taches/lib/enLigne'
+import { estEnLigne, useCompteTaches, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../../features/taches/horsligne/cacheProjets'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
@@ -158,9 +158,11 @@ function Objectif({ objectif, onEnregistrer }) {
     else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); valider() }
   }
   if (!edition) {
+    const vu = objectif ? (/^fini quand/i.test(objectif) ? objectif : `Fini quand : ${objectif}`) : 'Ce sera fini quand…'
     return (
-      <button type="button" className={`ep-objectif${objectif ? '' : ' vide'}`} aria-label="Modifier « Fini quand… »" onClick={commencer}>
-        {objectif ? (/^fini quand/i.test(objectif) ? objectif : `Fini quand : ${objectif}`) : 'Ce sera fini quand…'}
+      // le nom lu COMMENCE par ce qui est écrit : la phrase s'entend, et la commande vocale « toucher Fini quand… » la trouve
+      <button type="button" className={`ep-objectif${objectif ? '' : ' vide'}`} aria-label={`${vu} (modifier)`} onClick={commencer}>
+        {vu}
       </button>
     )
   }
@@ -358,6 +360,7 @@ export default function Projet() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de l'écran (D-ENF22)
   useEffect(() => { charger() }, [charger])
+  useRetourReseau(charger) // « Ses tâches s'afficheront au retour du réseau » : tenu, sans geste
   useEffect(() => viderCacheProjetsALaDeconnexion(), [])
 
   // Le dernier projet lu (verrou de version) : les écritures de vue en file le relisent ici.

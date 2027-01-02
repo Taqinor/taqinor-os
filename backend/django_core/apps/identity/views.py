@@ -367,7 +367,8 @@ class BreakGlassView(APIView):
         # Exige une MFA active côté Directeur agissant (proxy NTSEC9).
         if not acting_user_has_mfa(request.user):
             return Response(
-                {'detail': 'MFA requise pour un accès break-glass.'},
+                {'detail': "Activez d'abord votre double vérification, dans « Mon compte » : elle "
+                           "est demandée pour donner un accès d'urgence."},
                 status=403)
         duree = entree.validated_data['duree_minutes']
         # Cible STRICTEMENT dans la société de l'appelant (jamais cross-tenant).

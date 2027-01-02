@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Flag, X } from 'lucide-react'
 
 /* ============================================================================
    TCH82 — Champ de saisie d'une tâche : UNE phrase, jamais corrigée ni refusée (le texte tapé
@@ -26,7 +26,8 @@ export const PRIORITES_PROJET = [['Haute', 3], ['Moyenne', 2], ['Basse', 1]]
 const TYPES_LUS = {
   jour: ['jours'], heure: ['heures', 'f'], moment: ['moments'], echeance: ['échéances', 'f'],
   quelque_jour: ['« un jour »'], projet: ['projets'], section: ['étapes', 'f'], priorite: ['priorités', 'f'],
-  etiquette: ['étiquettes', 'f'], duree: ['durées', 'f'], recurrence: ['répétitions', 'f'], rappel: ['rappels'],
+  etiquette: ['étiquettes', 'f'], duree: ['durées', 'f'], recurrence: ['répétitions', 'f'],
+  fin_serie: ['fins de répétition', 'f'], rappel: ['rappels'],
 }
 
 /** Phrase d'une alerte (textes.md §2.3) ; `alerte` = `{ code, ...variables }` ou le code seul. */
@@ -114,6 +115,7 @@ function PuceJeton({ jeton, couleur, onIgnorer }) {
   return (
     <span className={classe} data-jeton={jeton.type} data-p={couleur || undefined}>
       {existant && couleur ? <i className="point" aria-hidden="true" /> : null}
+      {jeton.type === 'priorite' ? <Flag className="i i-16" aria-hidden="true" /> : null}
       <span className="chiffres">{texte}</span>
       <button
         type="button"

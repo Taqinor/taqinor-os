@@ -14,3 +14,10 @@ export const useT = () => useContext(LangueContexte)
 
 /** Un lien interne garde la langue lue dans l'adresse. */
 export const avecLangue = (chemin, t) => (t === francais ? chemin : `${chemin}?langue=ar`)
+
+let phrases = null // la promesse, puis
+let traduire = null // la fonction, une fois les phrases arrivées
+export const arabeCharge = () => traduire
+/** POI-1 — télécharge les phrases arabes une seule fois ; un échec se retente. */
+export const chargerArabe = () => (phrases ??= import('./arabe').then(
+  (m) => (traduire = m.traduire), (err) => { phrases = null; throw err }))

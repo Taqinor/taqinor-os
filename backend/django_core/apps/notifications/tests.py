@@ -5,8 +5,11 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.db import connection
 from django.test import TestCase, override_settings, SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from psycopg2 import sql
 from rest_framework.test import APIClient
 from rest_framework.parsers import JSONParser
 from rest_framework_simplejwt.tokens import AccessToken
@@ -616,9 +619,9 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         PushSubscription.objects.create(
             company=self.company, user=self.user, p256dh='x', auth='y',
-            endpoint='https://push.example/connu')
-        for endpoint, connu in (('https://push.example/connu', True),
-                                ('https://push.example/perdu', False),
+            endpoint='https://fcm.googleapis.com/connu')
+        for endpoint, connu in (('https://fcm.googleapis.com/connu', True),
+                                ('https://fcm.googleapis.com/perdu', False),
                                 ('', False)):
             rep = self.client.post(
                 '/api/django/notifications/etat-canaux/',
@@ -631,11 +634,11 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         res = self.client.post(
             '/api/django/notifications/push/subscribe/',
-            {'endpoint': 'https://push.example/abc',
+            {'endpoint': 'https://fcm.googleapis.com/abc',
              'keys': {'p256dh': 'KEYp256', 'auth': 'KEYauth'}},
             format='json')
         self.assertEqual(res.status_code, 201, res.data)
-        sub = PushSubscription.objects.get(endpoint='https://push.example/abc')
+        sub = PushSubscription.objects.get(endpoint='https://fcm.googleapis.com/abc')
         # company + user posés CÔTÉ SERVEUR (jamais lus du corps).
         self.assertEqual(sub.company, self.company)
         self.assertEqual(sub.user, self.user)
@@ -644,21 +647,60 @@ class WebPushTests(TestCase):
 
     def test_subscribe_is_idempotent_by_endpoint(self):
         from .models import PushSubscription
-        body = {'endpoint': 'https://push.example/dup',
+        body = {'endpoint': 'https://fcm.googleapis.com/dup',
                 'keys': {'p256dh': 'A', 'auth': 'B'}}
         self.client.post(
             '/api/django/notifications/push/subscribe/', body, format='json')
         body['keys'] = {'p256dh': 'A2', 'auth': 'B2'}
         self.client.post(
             '/api/django/notifications/push/subscribe/', body, format='json')
-        subs = PushSubscription.objects.filter(endpoint='https://push.example/dup')
+        subs = PushSubscription.objects.filter(endpoint='https://fcm.googleapis.com/dup')
         self.assertEqual(subs.count(), 1)
         self.assertEqual(subs.first().p256dh, 'A2')
+
+    def test_le_serveur_n_appelle_que_les_services_push_connus(self):
+        """L'adresse vient de la personne : sans ce filtre, un essai faisait
+        appeler au serveur une adresse de son réseau interne."""
+        from .models import PushSubscription
+        from .services import _dispatch_webpush
+        refusees = (
+            'http://fcm.googleapis.com/x', 'http://127.0.0.1:8000/x',
+            'https://127.0.0.1/x', 'https://169.254.169.254/latest',
+            'https://localhost/x', 'file:///etc/passwd',
+            'https://moi@fcm.googleapis.com/x',
+            'https://fcm.googleapis.com:8443/x',
+            'https://interne.local\\@fcm.googleapis.com/x',
+            'https://interne.local#.push.apple.com/x',
+            'https://interne.local?.push.apple.com/x')
+        for adresse in refusees:
+            rep = self.client.post(
+                '/api/django/notifications/push/subscribe/', {
+                    'endpoint': adresse,
+                    'keys': {'p256dh': 'k', 'auth': 'a'}}, format='json')
+            self.assertEqual(rep.status_code, 400, adresse)
+        connues = (
+            'https://fcm.googleapis.com/fcm/send/a:b',
+            'https://updates.push.services.mozilla.com/wpush/v2/g',
+            'https://web.push.apple.com/Q',
+            'https://wns2-par02p.notify.windows.com/w/?token=BQ%3d')
+        # Une ligne déjà enregistrée, ou un hôte inconnu, n'est pas appelé.
+        for adresse in (*refusees, 'https://interne.exemple.ma/x',
+                        'https://fcm.googleapis.com.exemple.ma/x', *connues):
+            PushSubscription.objects.create(
+                company=self.company, user=self.user, endpoint=adresse,
+                p256dh='k', auth='a')
+        with override_settings(VAPID_PUBLIC_KEY='p', VAPID_PRIVATE_KEY='k'), \
+                mock.patch('pywebpush.webpush') as envoi:
+            self.assertEqual(
+                _dispatch_webpush(self.user, 'T', ''), len(connues))
+        self.assertCountEqual([
+            appel.kwargs['subscription_info']['endpoint']
+            for appel in envoi.call_args_list], connues)
 
     def test_subscribe_rejects_incomplete(self):
         res = self.client.post(
             '/api/django/notifications/push/subscribe/',
-            {'endpoint': 'https://push.example/x'}, format='json')
+            {'endpoint': 'https://fcm.googleapis.com/x'}, format='json')
         self.assertEqual(res.status_code, 400)
 
     def test_unsubscribe_only_own_subscription(self):
@@ -666,14 +708,14 @@ class WebPushTests(TestCase):
         other = _make_user(self.company, username='other')
         PushSubscription.objects.create(
             company=self.company, user=other,
-            endpoint='https://push.example/other', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/other', p256dh='p', auth='a')
         res = self.client.post(
             '/api/django/notifications/push/unsubscribe/',
-            {'endpoint': 'https://push.example/other'}, format='json')
+            {'endpoint': 'https://fcm.googleapis.com/other'}, format='json')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data['deleted'], 0)  # pas le mien → rien supprimé
         self.assertTrue(PushSubscription.objects.filter(
-            endpoint='https://push.example/other').exists())
+            endpoint='https://fcm.googleapis.com/other').exists())
 
     @override_settings(VAPID_PUBLIC_KEY='', VAPID_PRIVATE_KEY='')
     def test_vapid_public_key_empty_when_unconfigured(self):
@@ -692,7 +734,7 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/off', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/off', p256dh='p', auth='a')
         NotificationPreference.objects.create(
             company=self.company, user=self.user,
             event_type=EventType.SAV_TICKET_OPENED, push=False)
@@ -711,7 +753,7 @@ class WebPushTests(TestCase):
         from .models import PushSubscription
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/on', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/on', p256dh='p', auth='a')
         with mock.patch(
                 'apps.notifications.services._dispatch_webpush') as disp:
             with self.captureOnCommitCallbacks(execute=True):  # APAR18
@@ -740,7 +782,7 @@ class WebPushTests(TestCase):
         # total : notify() ne lève jamais et l'in-app est créée normalement.
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/me', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/me', p256dh='p', auth='a')
         n = notify(self.user, EventType.LEAD_ASSIGNED, 'Test push')
         self.assertIsNotNone(n)
         self.assertEqual(Notification.objects.count(), 1)
@@ -883,7 +925,7 @@ class SweepTaskTests(TestCase):
             company=self.company, nom='Onduleur SW', prix_vente=0)
         Equipement.objects.create(
             company=self.company, produit=produit, installation=chantier,
-            statut=Equipement.Statut.EN_SERVICE,
+            statut=Equipement.Statut.EN_SERVICE, numero_serie='1999-05-17',
             date_fin_garantie=date.today() + timedelta(days=30))
 
         count = _sweep_warranty_expiring(self.company)
@@ -892,6 +934,8 @@ class SweepTaskTests(TestCase):
             recipient=self.manager, event_type=EventType.WARRANTY_EXPIRING).first()
         self.assertIsNotNone(n)
         self.assertIn('30 jours', n.body)
+        # D2 — un numéro de série en forme de date reste un numéro.
+        self.assertIn('(n° série : 1999-05-17)', n.body)
 
     def test_sweep_warranty_ignores_expired_or_far_equipment(self):
         """Équipement dont la garantie est déjà expirée → pas de notification."""
@@ -1154,6 +1198,23 @@ class RoutingRuleTests(TestCase):
         res = api.delete(f'/api/django/notifications/routing-rules/{rule_id}/')
         self.assertEqual(res.status_code, 204)
 
+    def test_une_regle_deja_posee_est_refusee(self):
+        api = APIClient()
+        api.force_authenticate(self.admin)
+
+        def poser(role):
+            return api.post('/api/django/notifications/routing-rules/', {
+                'event_type': EventType.FACTURE_OVERDUE,
+                'target_role': role}, format='json')
+        regle = poser('admin')
+        self.assertEqual(regle.status_code, 201)
+        self.assertEqual(poser('admin').status_code, 409)
+        self.assertEqual(poser('responsable').status_code, 201)
+        # Enregistrer de nouveau la même règle n'est pas un double.
+        self.assertEqual(api.patch(
+            f"/api/django/notifications/routing-rules/{regle.data['id']}/",
+            {'enabled': False}, format='json').status_code, 200)
+
     def test_routing_rule_sur_utilisateur_libelle_de_role_null(self):
         """CI #997 fuzz : une règle qui vise une personne n'a pas de rôle —
         ``target_role_label`` est ``null`` (et publié nullable)."""
@@ -1337,15 +1398,15 @@ class Enf11Notifications2eTourTests(TestCase):
     def test_push_cles_trop_longues_400_pas_500(self):
         url = f'{self.base}push/subscribe/'
         r = self.client.post(url, {
-            'endpoint': 'https://push.example/x',
+            'endpoint': 'https://fcm.googleapis.com/x',
             'keys': {'p256dh': 'k' * 256, 'auth': 'a'}}, format='json')
         self.assertEqual(r.status_code, 400, r.content)
         r = self.client.post(url, {
-            'endpoint': 'https://push.example/' + 'e' * 1000,
+            'endpoint': 'https://fcm.googleapis.com/' + 'e' * 1000,
             'keys': {'p256dh': 'k', 'auth': 'a'}}, format='json')
         self.assertEqual(r.status_code, 400, r.content)
         r = self.client.post(f'{self.base}push/unsubscribe/', {
-            'endpoint': 'https://push.example/' + 'e' * 1000}, format='json')
+            'endpoint': 'https://fcm.googleapis.com/' + 'e' * 1000}, format='json')
         self.assertEqual(r.status_code, 400, r.content)
 
     def test_longueur_brute_et_decimal_litteral(self):
@@ -1509,7 +1570,7 @@ class BadgePushTests(TestCase):
         self.user = _make_user(self.company, username='tch21')
         PushSubscription.objects.create(
             company=self.company, user=self.user,
-            endpoint='https://push.example/tch21', p256dh='p', auth='a')
+            endpoint='https://fcm.googleapis.com/tch21', p256dh='p', auth='a')
 
     def _charge(self, **kwargs):
         import json as json_module
@@ -1550,7 +1611,7 @@ class VolumeEtDeuxSocietesTests(TestCase):
             role=self.role)
         PushSubscription.objects.create(
             company=self.company, user=self.user, p256dh='p', auth='a',
-            endpoint='https://push.example/volume')
+            endpoint='https://fcm.googleapis.com/volume')
         envoi = mock.patch('pywebpush.webpush')
         self.push = envoi.start()
         self.addCleanup(envoi.stop)
@@ -1565,7 +1626,7 @@ class VolumeEtDeuxSocietesTests(TestCase):
         with self.assertNumQueries(requetes):
             return api.get(self.URL + suite).data
 
-    def _lignes(self, nombre):
+    def _lignes(self, nombre, etat=lambda i: {}):
         types = [
             (EventType.LEAD_ASSIGNED, '/crm/leads?lead={}'),
             (EventType.SAV_TICKET_OPENED, '/sav?ticket={}'),
@@ -1577,7 +1638,8 @@ class VolumeEtDeuxSocietesTests(TestCase):
             Notification(
                 company=self.company, recipient=self.user, auteur=self.user,
                 event_type=types[i % 5][0], title=f'Ligne {i}',
-                link=types[i % 5][1].format(i)) for i in range(nombre)])
+                link=types[i % 5][1].format(i), **etat(i))
+            for i in range(nombre)])
 
     def test_le_nombre_de_requetes_ne_depend_pas_du_nombre_de_lignes(self):
         for nombre in (5, 500):
@@ -1589,6 +1651,44 @@ class VolumeEtDeuxSocietesTests(TestCase):
             self.assertEqual(compte['unread'], nombre)
             self.assertEqual(
                 compte['actions'] + compte['infos'], nombre)
+
+    def test_cinq_mille_lignes_et_un_long_historique(self):
+        """5 000 lignes dont 300 non lues, et des années d'archives : autant
+        de requêtes, et le compteur ne lit que les 300."""
+        self._lignes(5000, lambda i: {
+            'read': i < 4700,
+            'terminee_le': timezone.now() if i < 2000 else None})
+        Notification.objects.bulk_create([Notification(
+            company=self.company, recipient=self.user, archived=True,
+            event_type=EventType.STOCK_LOW, title='Ancienne')
+            for _ in range(5000)])
+        with connection.cursor() as curseur:
+            curseur.execute('ANALYZE notifications_notification')
+        for suite in ('', '?vue=a_faire', '?vue=info', '?vue=terminees'):
+            self.lire(suite, requetes=4)
+        with CaptureQueriesContext(connection) as requetes:
+            compte = self.lire('unread-count/', requetes=4)
+        self.assertEqual(compte['unread'], 300)
+        du_compteur = next(r['sql'] for r in requetes
+                           if 'COUNT(*)' in r['sql'])
+        with connection.cursor() as curseur:
+            # Sur une si petite table, tous les chemins coûtent pareil : on
+            # demande si l'index SAIT répondre, sans rien relire en trop.
+            curseur.execute('SET LOCAL enable_seqscan = off')
+            curseur.execute('SET LOCAL enable_bitmapscan = off')
+            curseur.execute(
+                'SELECT indexname FROM pg_indexes WHERE tablename = %s '
+                "AND indexname NOT IN ('notif_cloche_idx', "
+                "'notifications_notification_pkey')",
+                ['notifications_notification'])
+            for (autre,) in curseur.fetchall():
+                curseur.execute(sql.SQL('DROP INDEX {}').format(sql.Identifier(autre)))
+            # ``du_compteur`` est la requête de l'ORM capturée ci-dessus.
+            curseur.execute(sql.Composed([
+                sql.SQL('EXPLAIN (ANALYZE, FORMAT JSON) '), sql.SQL(du_compteur)]))
+            plan = str(curseur.fetchone()[0])
+        self.assertIn('notif_cloche_idx', plan)
+        self.assertIn("'Rows Removed by Filter': 0", plan)
 
     def _rafale(self, event_type, dossier, lien):
         with self.captureOnCommitCallbacks(execute=True):

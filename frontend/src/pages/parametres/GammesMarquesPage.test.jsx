@@ -77,14 +77,13 @@ describe('GammesMarquesPage (PVMRQ — Paramètres → Gammes & marques)', () =>
     await userEvent.click(screen.getByRole('button', { name: /Enregistrer/i }))
 
     await waitFor(() => expect(ventesApi.updateParametresGammes).toHaveBeenCalledWith(
-      expect.objectContaining({
-        deux_gammes: false,
+      {
         marques: expect.objectContaining({
           Essentielle: expect.objectContaining({
             panneau: 'Jinko', onduleur_reseau: 'Huawei',
           }),
         }),
-      }),
+      },
     ))
   })
 
@@ -100,19 +99,19 @@ describe('GammesMarquesPage (PVMRQ — Paramètres → Gammes & marques)', () =>
     expect(await screen.findByLabelText(/Marque Luxe — Panneaux/i)).toBeInTheDocument()
   })
 
-  it('champ vide = aucune préférence : la valeur envoyée reste une chaîne vide, jamais omise silencieusement', async () => {
+  it('champ effacé = aucune préférence ; revenir au départ retire le bouton', async () => {
+    ventesApi.updateParametresGammes.mockClear()
     renderPage(<GammesMarquesPage />)
-    await screen.findByText('Gammes & marques')
+    const onduleur = await screen.findByLabelText(/Marque Essentielle — Onduleur Injection/i)
+    await userEvent.type(onduleur, 'X')
+    await userEvent.clear(onduleur)
+    expect(screen.queryByRole('button', { name: /Enregistrer/i })).toBeNull()
 
+    await userEvent.clear(screen.getByLabelText(/Marque Essentielle — Panneaux/i))
     await userEvent.click(screen.getByRole('button', { name: /Enregistrer/i }))
 
     await waitFor(() => expect(ventesApi.updateParametresGammes).toHaveBeenCalledWith(
-      expect.objectContaining({
-        marques: expect.objectContaining({
-          Essentielle: expect.objectContaining({ panneau: 'Jinko' }),
-        }),
-      }),
-    ))
+      { marques: { Essentielle: {}, Premium: {} } }))
   })
 })
 
@@ -122,13 +121,12 @@ describe('AERR124 — lecture ratée : enregistrement bloqué', () => {
     ventesApi.updateParametresGammes.mockClear()
     renderPage(<GammesMarquesPage />)
     expect(await screen.findByText(/Réglages illisibles/)).toBeInTheDocument()
-    const enregistrer = screen.getByRole('button', { name: 'Enregistrer' })
-    expect(enregistrer).toBeDisabled()
-    await userEvent.click(enregistrer)
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
     expect(ventesApi.updateParametresGammes).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled())
-    expect(screen.queryByText(/Réglages illisibles/)).toBeNull()
+    await waitFor(() => expect(screen.queryByText(/Réglages illisibles/)).toBeNull())
+    await userEvent.click(await screen.findByRole('switch', { name: /deux gammes/i }))
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
   })
 })
 
@@ -143,6 +141,7 @@ describe('ADRG13 — sans parametres_modifier : lecture seule', () => {
     droit.peut = true
     renderPage(<GammesMarquesPage />)
     expect(await screen.findByLabelText(/Marque Essentielle — Panneaux/i)).toBeEnabled()
+    await userEvent.click(screen.getByRole('switch', { name: /deux gammes/i }))
     expect(screen.getByRole('button', { name: /Enregistrer/i })).toBeEnabled()
   })
 })

@@ -219,6 +219,22 @@ describe('TCH46 — clavier des listes', () => {
   }
   const touche = (key, extra = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...extra })
 
+  it('Espace : « Fait » sur le titre et le rond ; sur un autre bouton de la ligne (★, Demain, ⋯, rond de sélection), c\'est ce bouton', () => {
+    const surAction = vi.fn()
+    function Ligne() {
+      const racine = useClavierListe(surAction)
+      const bouton = (nom, className) => h('button', { type: 'button', className }, nom)
+      return h('div', { ref: racine }, h('div', { 'data-ligne': 'tache:a' },
+        bouton('rond', 'case'), bouton('titre', 'ligne-corps-bouton'), bouton('étoile', 'etoile-bouton'), bouton('Demain'), bouton('choisir', 'case selection')))
+    }
+    render(h(Ligne))
+    for (const [nom, appels] of [['titre', 1], ['rond', 2], ['étoile', 2], ['Demain', 2], ['choisir', 2]]) {
+      screen.getByText(nom).focus()
+      const laissee = touche(' ') // faux : la liste a pris la touche, le bouton ne la reçoit pas
+      expect([nom, surAction.mock.calls.length, laissee]).toEqual([nom, appels, appels === 2 && nom !== 'rond'])
+    }
+  })
+
   it('j et k parcourent les lignes, la première au premier j', () => {
     render(h(Liste, { surAction: vi.fn() }))
     touche('j')

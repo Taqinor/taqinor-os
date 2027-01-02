@@ -44,8 +44,8 @@ describe('APAR39 — valeurs tapées telles quelles', () => {
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
     expect(updateProfile.mock.calls[0][0]).toEqual({ lead_sla_hours: '', updated_at: PROFIL.updated_at })
-    // Le refus serveur s'affiche (bandeau qui nomme l'erreur).
-    expect(await screen.findByText(/nombre entier valide/)).toBeInTheDocument()
+    // Le refus serveur se lit sous son champ.
+    expect(await screen.findByTestId('erreur-lead_sla_hours')).toHaveTextContent('Un nombre entier valide est requis.')
   })
 
   it('SLA 1.5 : part 1.5 (le serveur juge), jamais tronqué', async () => {

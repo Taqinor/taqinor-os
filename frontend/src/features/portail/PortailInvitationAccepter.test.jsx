@@ -25,7 +25,7 @@ beforeEach(() => {
   portailApi.themePublic.mockResolvedValue({ data: {} })
 })
 
-function renderPage(url = '/portail/invitation/accepter?token=abc') {
+function renderPage(url = '/portail/invitation/accepter#token=abc') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <ThemeProvider>
@@ -62,6 +62,7 @@ describe('PortailInvitationAccepter — ADOC117', () => {
     })
     saisir(contrat.exemple_corps.mot_de_passe)
     expect(await screen.findByText(contrat.exemple.detail)).toBeTruthy()
+    expect(screen.getByText(contrat.exemple.identifiant)).toBeTruthy() // SEC-9
     expect(portailApi.invitation.accepter).toHaveBeenLastCalledWith({
       token: 'abc', mot_de_passe: contrat.exemple_corps.mot_de_passe,
     })
@@ -107,6 +108,12 @@ describe('PortailInvitationAccepter — ADOC117', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByLabelText('Mot de passe')).toBeTruthy()
+  })
+
+  it('SEC-2 — un lien déjà envoyé, avec « ?token= », s’ouvre encore', async () => {
+    renderPage('/portail/invitation/accepter?token=ancien')
+    await screen.findByLabelText('Mot de passe')
+    expect(portailApi.invitation.verifier).toHaveBeenCalledWith('ancien')
   })
 
   it('sans jeton dans le lien, rien n’est envoyé', async () => {

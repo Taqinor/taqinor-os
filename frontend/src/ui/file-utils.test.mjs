@@ -71,7 +71,8 @@ test('validateFile : type refusé, taille dépassée, OK', () => {
   const tooBig = validateFile({ name: 'f.pdf', type: 'application/pdf', size: 12 * MB }, { accept, maxSize: 10 * MB })
   assert.equal(tooBig.ok, false)
   assert.equal(tooBig.code, 'size')
-  assert.match(tooBig.message, /max 10,0 Mo/)
+  assert.match(tooBig.message, /f\.pdf.*max 10,0 Mo/) // parmi trente fichiers, on dit lequel
+  assert.equal(validateFile({ name: 'scan.pdf', type: 'application/pdf', size: 0 }, { accept }).message, 'Fichier vide (scan.pdf).')
 
   assert.equal(validateFile(null).ok, false)
   assert.equal(validateFile(null).code, 'missing')

@@ -85,6 +85,39 @@ class MessagesAuClientTests(TestCase):
         self.assertRegex(corps, r'expire le \d{2}/\d{2}/20\d{2} à \d{2}:\d{2}\.')
         self.assertIn(invitation.token_invitation, corps)
 
+    def test_msg3_l_invitation_ne_demande_qu_un_geste(self):
+        self._acces()
+        mail.outbox = []
+        inviter_membre_portail(
+            self.co, self.cl.pk, 'collegue@example.invalid', 'lecture', base_url='https://erp.exemple.test/')
+        avant, apres = mail.outbox[0].body.split('Pour revenir plus tard')
+        self.assertEqual(len(re.findall(r'https?://', avant)), 1, avant)
+        self.assertIn('/portail/invitation/accepter', avant)
+        self.assertIn('https://erp.exemple.test/portail/client\n', apres)
+
+    def test_msg2_le_client_lit_espace_client_jamais_portail(self):
+        self._acces()
+        inviter_membre_portail(
+            self.co, self.cl.pk, 'collegue@example.invalid', 'lecture', base_url='https://erp.exemple.test/')
+        self.assertEqual(len(mail.outbox), 2)
+        for message in mail.outbox:
+            dit = re.sub(r'https?://\S+', '', f'{message.subject} {message.body}')
+            self.assertNotIn('portail', dit.lower())
+            self.assertIn('espace client', dit)
+
+    def test_msg1_le_lien_votre_dossier_part_avec_son_message(self):
+        from rest_framework.test import APIClient
+        from authentication.models import CustomUser
+        bureau = APIClient()
+        bureau.force_authenticate(CustomUser.objects.create_user(
+            username='patron', password='x', company=self.co, is_superuser=True, role_legacy='admin'))
+        adresse = f'/api/django/portail/clients/{self.cl.pk}/lien-dossier/'
+        self.assertEqual(bureau.get(adresse).data, {'url': None, 'message': None, 'expire_le': None})
+        lien = bureau.post(adresse).data
+        self.assertTrue(lien['message'].startswith('Bonjour Nadia Alaoui, voici votre dossier'), lien['message'])
+        self.assertTrue(lien['message'].endswith(f": {lien['url']}"), lien['message'])
+        self.assertIn('https://erp.exemple.test/dossier/', lien['url'])
+
     def test_aucun_message_ne_laisse_un_champ_vide_ou_brut(self):
         """Français et arabe (le texte arabe saisi par la société prime, sinon
         le français) : ni accolade, ni double espace, ni « None »."""

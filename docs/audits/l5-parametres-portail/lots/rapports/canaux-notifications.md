@@ -74,3 +74,41 @@ société d'attache.
 Noms corrigés : « Couper / Activer » dit quoi et où, « Annuler » dit quel geste, « Remettre dans la cloche » dit quel type,
 « Fermer » dit quoi, la seconde heure s'appelle « Me prévenir jusqu'à ». Tests : `NotificationsPreferences.whatsapp.test.jsx`,
 « Lu par un lecteur d'écran ». Les colonnes « par e-mail » sont prouvées par ce test : la base d'essai n'a pas d'e-mail branché.
+
+## Preuve de remise : où le bureau regarde
+
+Un seul endroit : Paramètres, Notifications, carte « Suivi des envois » (Directeur et administrateur). Filtres « Toutes »,
+« Ratées », « En attente ». Chaque ligne dit le type, la personne et l'heure, **jamais le texte** : il peut citer un client ou
+un message privé. Tests : `tests_apar19_canaux_honnetes.SuiviDesEnvoisTests`, et « Suivi des envois » dans
+`NotificationsAdminSection.test.jsx`.
+
+| État | Cloche | Téléphone | E-mail | Test |
+|---|---|---|---|---|
+| En attente | heures calmes ou report, avec l'heure de retour | pareil | pareil | `test_en_attente_la_nuit` |
+| Dans le résumé | « Attend le résumé », puis « Comptée dans le résumé » | « Non envoyée, compté dans le résumé » | pareil | `test_comptee_dans_le_resume_du_directeur` |
+| Envoyée | « Reçue, pas encore vue », puis « Vue » dès que la cloche est ouverte | acceptée par le service d'envoi | acceptée par le service d'envoi | `test_partie_puis_vue_puis_ouverte_dans_la_cloche` |
+| Ouverte | ligne touchée | l'alerte du téléphone a été touchée | le bouton de l'e-mail a été suivi | `test_ouverte_depuis_le_telephone_ou_l_e_mail` |
+| Ratée | sans objet | refusée, avec l'heure du prochain essai | pareil | `test_ratee_dit_sa_reprise_puis_son_abandon` |
+| Non envoyée | sans objet | « aucun appareil activé », « coupé dans les réglages » | « aucune adresse », « coupé » | `test_non_envoyee_dit_pourquoi` |
+| Terminée | oui | | | `test_partie_puis_vue…` |
+| Non suivie | | envoyée avant ce suivi | pareil | `test_d_avant_le_suivi` |
+
+**Ce qui est retenté.** Un envoi raté, ou un « à faire » pas encore vu : 15 min après, puis 1 h, puis 4 h, trois essais au
+plus, aux heures de la personne ; sur le téléphone, sinon par e-mail. Plus rien dès qu'elle l'a vu. WhatsApp ne part jamais
+tout seul.
+
+**Comment « Ouverte » est su.** Le lien du push et le bouton de l'e-mail portent le numéro de la notification
+(`?notif=12.email`). L'application la marque lue, note le canal et nettoie l'adresse. Avant, ouvrir depuis le téléphone ou un
+e-mail laissait la ligne « non lue ». Un push qui réunit plusieurs dossiers ouvre la liste et ne marque rien.
+
+**Ce que personne ne peut affirmer.** « Envoyée » ne prouve pas que le téléphone l'a montrée, ni que l'e-mail n'est pas dans
+les indésirables. Un e-mail lu sans toucher le bouton reste « Envoyée » : aucune image espion n'est ajoutée.
+
+Captures : `captures-suivi/suivi-1440.jpg`, `suivi-390.jpg`.
+
+## Le texte dans la cloche
+
+La ligne montre le nom du dossier, puis la phrase ; sans phrase, le titre et le texte de l'e-mail. Trois lignes au plus dans la
+cloche, six dans la liste « Confort », une dans « Compact » ; au-delà, des points de suspension. Avant, une ligne avec un nom
+de dossier mais sans phrase perdait son texte. Test : « la ligne montre aussi le texte servi, jamais le titre seul »
+(`NotificationBell.test.jsx`). Captures : `captures-suivi/cloche-1440.jpg`, `cloche-390.jpg`.
