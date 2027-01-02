@@ -783,3 +783,37 @@ class UserSession(models.Model):
 
     def __str__(self):
         return f"{self.user_id} — {self.user_agent[:40]}"
+
+
+class LienMotDePasse(models.Model):
+    """TR-15 — lien reçu par courriel pour choisir un nouveau mot de passe.
+
+    Seule l'EMPREINTE du jeton est gardée : lire cette table n'ouvre aucun
+    compte. Un lien sert une seule fois (``utilise_le``) et expire
+    (``expire_le``). Une seule construction pour tout lien à usage unique
+    d'un compte (oubli, lien envoyé par un gérant, invitation)."""
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,  # on_delete: purge tenant
+        related_name='liens_mot_de_passe',
+        null=True,
+        blank=True,
+    )
+    user = models.ForeignKey(
+        'authentication.CustomUser',
+        on_delete=models.CASCADE,  # on_delete: lié à l'utilisateur
+        related_name='liens_mot_de_passe',
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    expire_le = models.DateTimeField()
+    utilise_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Lien de mot de passe"
+        verbose_name_plural = "Liens de mot de passe"
+        ordering = ('-cree_le',)
+
+    def __str__(self):
+        return f"{self.user_id} — {self.cree_le:%d/%m/%Y %H:%M}"

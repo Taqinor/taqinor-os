@@ -93,7 +93,7 @@ describe('DT-42 — trois puces qui se cumulent', () => {
     expect(screen.queryByText('dossier choisi')).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Enlever le filtre Type : Photos' }))
-    await waitFor(() => expect(demandees()).toHaveProperty('type', undefined))
+    await waitFor(() => expect(demandees()).not.toHaveProperty('type'))
     await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
     expect(screen.getByText('dossier choisi')).toBeInTheDocument()
     expect(screen.getByLabelText('Rechercher une pièce')).toHaveValue('')

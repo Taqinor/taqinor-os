@@ -758,8 +758,8 @@ def devis_a_facturer_reminder(jours=7):
     ``Facture`` liée depuis > ``jours`` jours (défaut 7, réglable), pose une
     entrée SYSTÈME dans son chatter (``DevisActivity``) — NO-OP d'envoi,
     comme les autres rappels (aucun email/SMS). Un devis déjà facturé est
-    ignoré. Idempotent : une seule entrée par devis et par jour calendaire
-    même si le job tourne plusieurs fois. Renvoie le nombre de rappels posés."""
+    ignoré. Idempotent : une seule entrée par devis et par acceptation, quel
+    que soit le nombre de passages du job. Renvoie le nombre de rappels posés."""
     from . import activity
     from .selectors import devis_a_facturer
     from authentication.selectors import active_companies

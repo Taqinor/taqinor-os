@@ -7,11 +7,10 @@ export const AUCUN = { q: '', client: null, type: '', depuis: '', jusqua: '', ta
 
 /** Ce que le serveur reçoit ; `null` si rien n'est demandé. */
 export function demande({ q, client, type, depuis, jusqua, tag }) {
-  const voulu = {
-    q: normalizeQuery(q) || undefined, client: client?.id, type: type || undefined,
-    depuis: depuis || undefined, jusqua: jusqua || undefined, tag: tag?.id,
-  }
-  return Object.values(voulu).some(Boolean) ? voulu : null
+  const posees = Object.entries({
+    q: normalizeQuery(q), client: client?.id, type, depuis, jusqua, tag: tag?.id,
+  }).filter(([, valeur]) => valeur)
+  return posees.length ? Object.fromEntries(posees) : null
 }
 
 const RIEN = { cle: null, pieces: [], total: 0, echec: false }
@@ -22,21 +21,21 @@ export default function useRecherche() {
   const [criteres, setCriteres] = useState(AUCUN)
   const [lu, setLu] = useState(RIEN)
   const [tour, setTour] = useState(0)
-  const active = !!demande(criteres)
-  const cle = active ? JSON.stringify([criteres, tour]) : null
+  const params = demande(criteres)
+  const cle = params && JSON.stringify([params, tour])
   useEffect(() => {
-    const params = demande(criteres)
-    if (!params) return undefined
+    if (!cle) return undefined
     let vivant = true
     const attente = setTimeout(() => {
-      gedApi.rechercherPieces(params)
+      // parametres-requete: client, depuis, jusqua, q, tag, type
+      gedApi.rechercherPieces(JSON.parse(cle)[0])
         .then((r) => { if (vivant) setLu({ cle, ...r.data, echec: false }) })
         .catch(() => { if (vivant) setLu({ ...RIEN, cle, echec: true }) })
     }, 250)
     return () => { vivant = false; clearTimeout(attente) }
-  }, [cle, criteres])
+  }, [cle])
   return {
-    criteres, active, lecture: !!cle && lu.cle !== cle, lu,
+    criteres, active: !!params, lecture: !!cle && lu.cle !== cle, lu,
     changer: useCallback((partie) => setCriteres((c) => ({ ...c, ...partie })), []),
     effacer: useCallback(() => setCriteres(AUCUN), []),
     relire: () => setTour((t) => t + 1),

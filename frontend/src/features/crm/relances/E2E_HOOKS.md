@@ -153,7 +153,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
 | `cockpit-periode` | `pages/crm/CockpitEquipePage.jsx` | 1 | `e2e/acceptation/aerr2.spec.js` |
-| `cockpit-total-objectifs` | `pages/crm/CockpitEquipePage.jsx` | 1 | `pages/parametres/EquipeTerrainSection.test.jsx` |
+| `cockpit-total-objectifs` | `features/crm/relances/equipe/TableauxEquipe.jsx` | 1 | `pages/parametres/EquipeTerrainSection.test.jsx` |
 
 ## ControleSuiviPanel.jsx
 
@@ -233,7 +233,10 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
-| `cad50-annuler-liste` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad50.test.jsx`, `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesDuJourWidget.suivi_blocage.test.jsx` |
+| `ordre-file` | `features/crm/relances/BandeauNouveautes.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |
+| `rappels-manuels` | `features/crm/relances/RappelsManuels.jsx` | 1 | aucun (zone nommée) |
+| `bandeau-geste` | `features/crm/relances/BandeauAnnuler.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |
+| `echec-ligne` | `features/crm/relances/LigneSuivi.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesDuJourWidget.test.jsx`, `pages/RelancesDuJourWidget.suivi_blocage.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
 | `cad50-arreter-motif` | `features/crm/relances/ArretCadenceChamps.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
 | `cad99-cadences-echues` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad99.test.jsx`, `pages/RelancesDuJourWidget.file.test.jsx` |
 | `file-filtre-vide` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |
@@ -301,7 +304,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
-| `opacity-50` | `'opacity-50'` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `border-dashed` | `'border-dashed'` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `ring-2` | `'ring-2 ` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `is-invalid` | `is-invalid` | `features/crm/relances/PanneauFait.jsx` | 5 | `relances/RelanceEtapeRow.test.jsx` |
 | `overflow-x-auto` | `"overflow-x-auto"` | `features/crm/relances/MesureCadence.jsx` | 2 | `pages/RelancesSuiviPage.test.jsx` |
@@ -311,6 +314,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
+| `taqinor.relance.appel` | `taqinor.relance.appel` | `features/crm/relances/appelPasse.js` | 1 | `relances/LigneSuivi.test.jsx` |
 | `taqinor.relance.brouillon.<id> (session)` | `` `taqinor.relance.brouillon.${id}` `` | `features/crm/relances/brouillonTouche.js` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `crm.cockpit.controle.detail (local)` | `'crm.cockpit.controle.detail'` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `crm.priseEnMainFermee.<compte> (session)` | `` `crm.priseEnMainFermee.${compte}` `` | `pages/crm/RelancesSuiviPage.jsx` | 1 | aucun test (clé de stockage du code) |
@@ -340,3 +344,38 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `/ventes/devis?devis=` | `` `/ventes/devis?devis=${etape.devis}` `` | `features/crm/relances/PanneauFait.jsx` | 2 | `relances/RelanceEtapeRow.test.jsx` |
 | `/visites/<id>` | `` `/visites/${etape.visite_id}` `` | `features/crm/relances/EnteteEtape.jsx` | 2 | `relances/RelanceEtapeRow.visite_infos.test.jsx` |
 | `/parametres` | `LIEN_CATALOGUE_REALISATIONS = '/parametres'` | `features/crm/relances/ToucheMessageDialog.jsx` | 1 | `relances/ToucheMessageDialog.test.jsx` |
+
+## Où sont passés les gestes de l'ancienne file (L5S-185)
+
+Comparé au code d'avant la refonte (`f32fa7305d`, `RelancesDuJourWidget.jsx` et `RelanceEtapeRow.jsx`), relu par un
+agent neuf le 01/01/2027. « Ouverte » : visible après avoir déplié la ligne. « … » : texte à l'écran.
+
+| Ancien geste, filtre ou lien | Où il est maintenant | État |
+|---|---|---|
+| « Maintenant », « Demain », « 7 jours » | les mêmes | là |
+| Phrase d'aide de la période | nulle part dans le cockpit ; aucun geste perdu | retirée, décidé : aucune exigence ne la cite |
+| « Voir le suivi », « Déléguer mes fiches » | tête de file ; sous la file au téléphone | là |
+| « n traitées aujourd'hui », jauge | « Fait aujourd'hui », bandeau | déplacé (L5S-147) |
+| « n cadences échues à clore », seuil en jours | « n suivis en retard à clore », même seuil | renommé (L5S-239) |
+| Liste « Faite / Sautée » avec « Annuler » | « Dernier geste » et « Fait aujourd'hui » | déplacé (L5S-146, L5S-147) |
+| « Pas à jour », « Réessayer », « Voir demain » | les mêmes | là |
+| Filtres « Tout », « Appels », « Messages », « Tâches » | les mêmes, plus « E-mails » | là (L5S-135) |
+| « Arrêter la cadence », motif obligatoire | « ⋯ », « Arrêter le suivi » | renommé (L5S-139, L5S-239) |
+| Aperçu WhatsApp, langue, envoi | le même | là |
+| Nom du lead, qui ouvre la fiche | « Ouvrir la fiche », ouverte | déplacé (L5S-140) |
+| Responsable, canal, priorité, langue, famille, « Junk », score | ouverte | déplacé (L5S-140) |
+| « Reportée n fois » | ouverte | déplacé (L5S-140) |
+| « En retard · heure » | « n j », ou « En retard, prévue … » | remplacé (L5S-138, L5S-292) |
+| « Visite prévue le … », « Ouvrir le retour » | ouverte | déplacé |
+| « Joint par écrit uniquement » | ouverte ; au téléphone « Appeler » ouvre alors la ligne au lieu de composer | rétabli (L5S-185) |
+| « Proposer la visite », « Planifier la visite » | ouverte | déplacé |
+| « Script d'appel », « Composer le numéro », « Saisir l'issue de l'appel » | ouverte ; « Appeler » y mène | déplacé |
+| Texte de l'e-mail, « Copier » | ouverte | déplacé |
+| « Appeler », « WhatsApp », « E-mail » | la ligne montre celui de l'étape, les autres ouverte | là (L5S-139) |
+| « Reporter », « Décaler », « Mettre en veille » | les mêmes, avec des jours à toucher | là (L5S-150, L5S-151) |
+| Veille de plus d'un mois : « le suivi est arrêté et un réveil est daté » | « Dernier geste » | rétabli (L5S-185) |
+| « Pièce reçue », « Créer le devis » | ouverte | déplacé |
+| « Sauter », avec sa note | « ⋯ » ou ouverte | là |
+| « Fait » et toutes ses réponses | « Pas joint », « Sans réponse », « Il a répondu » sur la ligne ; « Fait » ouverte | déplacé (L5S-139 à 144) |
+| « Marquer le devis accepté », motifs, note, « Rappeler le » | panneau « Fait » | là |
+| Panneau « Pièce » : facture, adresse, localisation, fichier | le même | là |

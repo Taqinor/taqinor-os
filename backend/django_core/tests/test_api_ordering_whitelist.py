@@ -198,7 +198,6 @@ ORDERING_WHITELIST_EXEMPT: set[str] = {
     "notifications.MessageAccueilViewSet",
     "notifications.NotificationPreferenceViewSet",
     "notifications.NotificationRoutingRuleViewSet",
-    "notifications.NotificationViewSet",
     "notifications.WhatsAppTemplateViewSet",
     "notifications.WorkingHoursConfigViewSet",
     "offlinesync.OfflineOperationViewSet",

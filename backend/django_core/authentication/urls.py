@@ -2,6 +2,7 @@ from django.urls import path, include
 from drf_spectacular.utils import extend_schema_view
 from rest_framework.routers import DefaultRouter
 from .corps_requetes import SCHEMA_LOGOUT, exiger_corps
+from .appareils import MesAppareilsView
 from .views import (
     RegisterView,
     RegisterCompanyView,
@@ -23,6 +24,9 @@ from .views import (
     SwitchCompanyView,
 )
 from .views_console_create import TenantConsoleCreateView
+from .views_mot_de_passe_oublie import (
+    ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
+)
 from .views_telephone import MonTelephoneView
 from .views_console import (
     TenantConsoleListView,
@@ -73,11 +77,21 @@ urlpatterns = [
     path('auth/2fa/enable/', TwoFactorEnableView.as_view(), name='auth_2fa_enable'),
     path('auth/2fa/disable/', TwoFactorDisableView.as_view(), name='auth_2fa_disable'),
     # Sessions actives & révocation + rotation du mot de passe (N96).
+    # D-PP-18 — « Mes appareils » : les séances ouvertes, en clair.
+    path('auth/mes-appareils/', MesAppareilsView.as_view(),
+         name='auth_mes_appareils'),
     path('auth/sessions/', SessionListView.as_view(), name='auth_sessions'),
     path('auth/sessions/<int:pk>/revoke/', SessionRevokeView.as_view(),
          name='auth_session_revoke'),
     path('auth/change-password/', ChangePasswordView.as_view(),
          name='auth_change_password'),
+    # TR-15 — mot de passe oublié : lien à usage unique reçu par courriel.
+    path('auth/mot-de-passe-oublie/', DemanderLienView.as_view(),
+         name='auth_mot_de_passe_oublie'),
+    path('auth/mot-de-passe-oublie/lien/', EtatDuLienView.as_view(),
+         name='auth_mot_de_passe_oublie_lien'),
+    path('auth/mot-de-passe-oublie/choisir/', ChoisirMotDePasseView.as_view(),
+         name='auth_mot_de_passe_oublie_choisir'),
     # SCA22 — console fondateur des tenants (staff-only, sans billing).
     path('auth/console/tenants/', TenantConsoleListView.as_view(),
          name='auth_console_tenants'),

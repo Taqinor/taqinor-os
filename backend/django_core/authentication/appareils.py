@@ -1,0 +1,63 @@
+"""« Mes appareils » (D-PP-18) : où la personne connectée est-elle encore
+ouverte, dans des mots qu'elle reconnaît. La fermeture passe par la route
+existante ``/auth/sessions/<id>/revoke/`` ; rien ici ne change une session."""
+from django.db.models import Q
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+from rest_framework_simplejwt.settings import api_settings
+
+from .permissions import IsAuthenticatedInterne
+from .serializers import UserSessionSerializer
+from .views import SessionListView
+
+#: L'ordre compte : Edge et Opera se disent aussi « Chrome », Chrome se dit
+#: aussi « Safari ».
+_NAVIGATEURS = (
+    ('Edg', 'Edge'), ('OPR/', 'Opera'), ('SamsungBrowser', 'Samsung Internet'),
+    ('Firefox', 'Firefox'), ('FxiOS', 'Firefox'), ('CriOS', 'Chrome'),
+    ('Chrome', 'Chrome'), ('Safari', 'Safari'),
+)
+_SYSTEMES = (
+    ('iPhone', 'iPhone'), ('iPad', 'iPad'), ('Android', 'Android'),
+    ('Windows', 'Windows'), ('Macintosh', 'Mac'), ('Mac OS', 'Mac'),
+    ('CrOS', 'Chromebook'), ('Linux', 'Linux'),
+)
+
+
+def nom_appareil(user_agent):
+    """« Chrome sur Windows » ; ce qu'on sait, sinon « Appareil inconnu »."""
+    texte = str(user_agent or '')
+    navigateur = next((nom for cle, nom in _NAVIGATEURS if cle in texte), '')
+    systeme = next((nom for cle, nom in _SYSTEMES if cle in texte), '')
+    return ' sur '.join(filter(None, (navigateur, systeme))) or 'Appareil inconnu'
+
+
+class MonAppareilSerializer(UserSessionSerializer):
+    appareil = serializers.SerializerMethodField()
+
+    class Meta(UserSessionSerializer.Meta):
+        fields = ('id', 'appareil', 'ip_address', 'created_at',
+                  'last_seen_at', 'is_current')
+        read_only_fields = fields
+
+    @extend_schema_field(serializers.CharField())
+    def get_appareil(self, obj):
+        return nom_appareil(obj.user_agent)
+
+
+class MesAppareilsView(SessionListView):
+    """GET /auth/mes-appareils/ — les séances ENCORE ouvertes de l'appelant.
+
+    Un jeton vit ``REFRESH_TOKEN_LIFETIME`` après la connexion, sans
+    prolongation : une séance plus ancienne est déjà fermée, même si personne
+    ne l'a révoquée. Celle de l'appareil courant est toujours montrée."""
+    serializer_class = MonAppareilSerializer
+    #: Écran de l'application interne seulement : fermé au compte portail.
+    permission_classes = [IsAuthenticatedInterne]
+
+    def get_queryset(self):
+        debut = timezone.now() - api_settings.REFRESH_TOKEN_LIFETIME
+        courante = self.get_serializer_context()['current_jti']
+        return super().get_queryset().filter(
+            Q(created_at__gte=debut) | Q(jti=courante or ''))

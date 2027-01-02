@@ -109,6 +109,16 @@ describe('Header — I136 polissage en-tête', () => {
   })
 })
 
+describe('Header — menu du compte', () => {
+  it('TR-19 — « Changer mon mot de passe » ouvre la page', async () => {
+    navigateMock.mockClear()
+    renderHeader()
+    await userEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Changer mon mot de passe' }))
+    expect(navigateMock).toHaveBeenCalledWith('/mot-de-passe')
+  })
+})
+
 /* ── ODY5 — identité d'app + sortie canonique ──────────────────────────── */
 describe('Header — ODY5 : la topbar dit dans quelle app on est, et comment en sortir', () => {
   beforeEach(() => navigateMock.mockClear())
@@ -555,5 +565,45 @@ describe('en-tête du téléphone : l’entrée du référent laisse sa place au
         expect(screen.getByRole('button', { name: '? Aide' })).toBeInTheDocument()
       }
     } finally { style.remove(); cleanup() }
+  })
+})
+
+describe('Header — menu du compte', () => {
+  beforeEach(() => navigateMock.mockClear())
+
+  it('TP-01 — « Mon compte » est proposé à tout compte et ouvre /mon-compte', async () => {
+    const user = userEvent.setup()
+    renderHeader()
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Mon compte' }))
+    expect(navigateMock).toHaveBeenCalledWith('/mon-compte')
+  })
+})
+
+describe('Header — entrées refusées du menu du compte (TP-03)', () => {
+  const ouvrir = async (auth) => {
+    const user = userEvent.setup()
+    render(
+      <Provider store={configureStore({ reducer: {
+        auth: (s = { user: { username: 'reda' }, permissions: [], ...auth }) => s,
+      } })}>
+        <MemoryRouter><Header onMenu={() => {}} /></MemoryRouter>
+      </Provider>,
+    )
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
+    await screen.findByRole('menuitem', { name: 'Mon compte' })
+  }
+  const entree = (nom) => screen.queryByRole('menuitem', { name: nom })
+
+  it.each(['Commercial', 'Technicien'])('%s ne voit ni Paramètres ni Utilisateurs', async (nom) => {
+    await ouvrir({ role: 'normal', role_nom: nom })
+    expect(entree('Paramètres')).toBeNull()
+    expect(entree('Utilisateurs')).toBeNull()
+  })
+
+  it.each(['responsable', 'admin'])('le palier %s garde les deux entrées', async (role) => {
+    await ouvrir({ role })
+    expect(entree('Paramètres')).not.toBeNull()
+    expect(entree('Utilisateurs')).not.toBeNull()
   })
 })

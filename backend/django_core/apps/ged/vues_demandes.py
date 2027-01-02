@@ -8,7 +8,6 @@ from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.records.openapi import CibleQuerySerializer
 from authentication.permissions import IsAdminOrResponsableTier, IsAnyRole
 from core.conflit_etat import ConflitEtat
 
@@ -46,7 +45,7 @@ class DemandesDePieces(APIView):
             return [IsAnyRole()]
         return gardes_d_un_lien_client('create')
 
-    @extend_schema(parameters=[CibleQuerySerializer], responses=oa.DemandeDePiece(many=True))
+    @extend_schema(parameters=[oa.CibleObligatoire], responses=oa.DemandeDePiece(many=True))
     def get(self, request):
         _model, cible = fiche_demandee(request)
         return Response([_ligne(request, d) for d in demandes_de_la_fiche(request.user.company, *cible)])

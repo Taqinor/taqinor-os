@@ -18,8 +18,8 @@ import { cheminMotDePassePortail } from './portalScope'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-function renderPour(portee) {
-  const user = { id: 1, portee, must_change_password: true }
+function renderPour(portee, doitChanger = true) {
+  const user = { id: 1, portee, must_change_password: doitChanger }
   const store = configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
@@ -45,8 +45,8 @@ function renderPour(portee) {
   return home
 }
 
-function soumettre() {
-  fireEvent.change(screen.getByLabelText('Mot de passe temporaire'), { target: { value: 'tmp-123' } })
+function soumettre(libelle = 'Mot de passe temporaire') {
+  fireEvent.change(screen.getByLabelText(libelle), { target: { value: 'tmp-123' } })
   fireEvent.change(screen.getByLabelText('Nouveau mot de passe'), { target: { value: 'Solide-2026-xyz' } })
   fireEvent.change(screen.getByLabelText('Confirmez le nouveau mot de passe'), { target: { value: 'Solide-2026-xyz' } })
   fireEvent.click(screen.getByRole('button', { name: /Valider mon mot de passe/ }))
@@ -65,6 +65,12 @@ describe('PortailMotDePasse — ADOC119', () => {
       expect(await screen.findByText(`ACCUEIL ${home}`)).toBeTruthy()
     },
   )
+
+  it('PT-08 — hors première connexion, demande le mot de passe ACTUEL', () => {
+    renderPour('portail_client', false)
+    expect(screen.getByLabelText('Mot de passe actuel')).toBeTruthy()
+    expect(screen.queryByLabelText('Mot de passe temporaire')).toBeNull()
+  })
 
   it('un compte interne revient sur son accueil ERP après le changement', async () => {
     // APFS102 — jamais `/portail/client` pour un interne.
@@ -92,9 +98,40 @@ describe('PortailMotDePasse — ADOC119', () => {
       </Provider>,
     )
     expect(screen.getByText(/expiré ou a été réinitialisé/)).toBeTruthy()
-    soumettre()
+    // TR-19 — un mot de passe expiré n'est pas « temporaire ».
+    expect(screen.queryByText(/temporaire/i)).toBeNull()
+    soumettre('Mot de passe actuel')
     expect(await screen.findByText('ACCUEIL ERP')).toBeTruthy()
     expect(screen.queryByText('PORTAIL CLIENT')).toBeNull()
+  })
+
+  it('ouverte de soi-même : ni « temporaire » ni impasse, et le compte est nommé', async () => {
+    const store = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: {
+        auth: {
+          user: { id: 3, username: 'salma', portee: 'interne', must_change_password: false },
+          role: 'normal', role_nom: null, permissions: [],
+          modulesDesactives: [], isAuthenticated: true, loading: false,
+        },
+      },
+    })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/mot-de-passe']}>
+          <Routes>
+            <Route path="/mot-de-passe" element={<PortailMotDePasse />} />
+            <Route path="/apps" element={<div>MES APPLICATIONS</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    expect(screen.getByLabelText('Mot de passe actuel')).toBeTruthy()
+    expect(screen.queryByText(/temporaire/i)).toBeNull()
+    expect(screen.getByText('salma')).toBeTruthy()
+    expect(screen.getByText('Vos autres appareils seront déconnectés.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'Retour' }))
+    expect(await screen.findByText('MES APPLICATIONS')).toBeTruthy()
   })
 
   it('l’ancien écran client est le MÊME composant (ré-export)', () => {

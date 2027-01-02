@@ -37,6 +37,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
+    refus_de_rafraichir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -527,6 +528,7 @@ def _rafraichir(refresh_raw):
 
     Renvoie ``(access, nouveau_refresh, None)`` ou ``(None, None, réponse de
     refus)``. Contrôles, dans l'ordre : jeton valide et non blacklisté ;
+    compte désactivé (TR-02, 401) ;
     société suspendue (SCA18, 403) ; politique de session société (NTSEC10 :
     durée absolue / inactivité, session révoquée → 401). Puis ROTATION
     (``ROTATE_REFRESH_TOKENS``) : l'ancien refresh est mis en liste noire, un
@@ -552,13 +554,12 @@ def _rafraichir(refresh_raw):
         uid = token.get('user_id')
         u = CustomUser.objects.select_related('company').filter(
             pk=uid).first() if uid else None
-        if (u is not None and not u.is_superuser
-                and u.company is not None
-                and not u.company.est_operationnel):
+        # TR-02 puis SCA18 : les deux refus sont décidés par
+        # ``services.refus_de_rafraichir`` (compte désactivé 401, société
+        # suspendue 403).
+        if (refus := refus_de_rafraichir(u)) is not None:
             return None, None, Response(
-                {'detail': 'Ce compte société est suspendu.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+                {'detail': refus[0]}, status=refus[1])
     except Exception:
         pass
     # NTSEC10 — politique de session : refuser le refresh au-delà de la
@@ -1298,10 +1299,14 @@ class UserViewSet(viewsets.ModelViewSet):
 
         Authentifié par le cookie ; la clé est bornée au préfixe ``avatars/``
         (``is_avatar_key``) pour ne jamais relayer un objet arbitraire du
-        bucket. Servi en ligne (inline) pour s'afficher dans un ``<img>``."""
+        bucket. TR-09 — et à la photo d'un compte que l'appelant peut lire
+        (``get_queryset`` : sa société) : celle d'une autre société répond 404,
+        comme une photo absente. Servi en ligne (inline) pour s'afficher dans
+        un ``<img>``."""
         from .avatars import avatar_mime_for_key, fetch_avatar, is_avatar_key
         key = request.query_params.get('key', '')
-        if not is_avatar_key(key):
+        if not is_avatar_key(key) \
+                or not self.get_queryset().filter(avatar_key=key).exists():
             return Response({'detail': 'Photo introuvable.'},
                             status=status.HTTP_404_NOT_FOUND)
         data = fetch_avatar(key)
@@ -2036,19 +2041,20 @@ class TwoFactorStatusView(APIView):
 # ── Sessions actives & révocation (N96) ────────────────────────────────────
 class SessionListView(generics.ListAPIView):
     """GET — liste les sessions actives (non révoquées) de l'utilisateur
-    connecté, scopées à sa société. La session courante (déduite du cookie
+    connecté dans TOUTES ses sociétés, pas seulement l'active : un appareil
+    perdu doit rester visible. La session courante (déduite du cookie
     refresh) est marquée ``is_current`` pour l'affichage « cet appareil »."""
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = UserSessionSerializer
     pagination_class = None
 
     def get_queryset(self):
+        from django.db.models import Q
+
+        from .active_company import companies_for_user
         user = self.request.user
-        qs = UserSession.objects.filter(user=user, revoked=False)
-        # Garde multi-tenant : ne jamais sortir de la société de l'utilisateur.
-        if user.company_id:
-            qs = qs.filter(company=user.company)
-        return qs
+        return UserSession.objects.filter(user=user, revoked=False).filter(
+            Q(company__in=companies_for_user(user)) | Q(company__isnull=True))
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
@@ -2067,10 +2073,6 @@ class SessionRevokeView(APIView):
         user = request.user
         session = UserSession.objects.filter(
             pk=pk, user=user, revoked=False).first()
-        # Scope multi-tenant supplémentaire.
-        if session is not None and user.company_id \
-                and session.company_id != user.company_id:
-            session = None
         if session is None:
             return Response(
                 {'detail': 'Session introuvable.'},

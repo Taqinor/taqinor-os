@@ -375,12 +375,13 @@ def _poser_lien(user, tache, lien):
     if not isinstance(lien, dict) or lien.get('cible') not in CibleLiable.values:
         raise _Refus()
     objet_id = identifiant(lien.get('id'))
-    if objet_id is None or not cible_visible(user, lien['cible'], objet_id):
+    efface = lien.get('etat') == 'efface'  # aucun nom à relire : pas de porte
+    if objet_id is None or not (efface or cible_visible(user, lien['cible'], objet_id)):
         raise _Refus()
     app_label, modele = lien['cible'].split('.', 1)
     ct = ContentType.objects.get_by_natural_key(app_label, modele)
     tache.content_type, tache.object_id = ct, objet_id
-    tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = 'ok', '', timezone.now()
+    tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = 'efface' if efface else 'ok', '', timezone.now()
     return ['content_type', 'object_id', 'lien_etat', 'lien_libelle', 'lien_verifie_le']
 
 
@@ -462,6 +463,9 @@ def _defaire_creation(user, op, bilan):
         return bilan.conflit(objet, pk, CONFLIT_INTROUVABLE)
     if _encore_utilise(objet, instance):
         return bilan.conflit(objet, pk, CONFLIT_MODIFIEE)
+    if objet == 'tache':
+        from apps.taches.services.rappels import annuler_rappels  # local : `rappels` importe `gestes`
+        annuler_rappels(instance)
     if hasattr(instance, 'soft_delete'):
         instance.soft_delete(user, record=False)
     else:

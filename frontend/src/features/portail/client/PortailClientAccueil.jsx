@@ -24,7 +24,9 @@ const SECTIONS = [
     to: '/portail/client/devis',
     icone: FileText,
     titre: 'Mes devis',
-    texte: 'Consulter vos propositions et les accepter en ligne.',
+    // PT-32 — jamais « les accepter en ligne » : « Mes devis » ne propose « Accepter » que
+    // sur le devis final, après la visite, et dit pourquoi sur les autres.
+    texte: 'Lire vos devis, et signer le devis final après la visite technique.',
   },
   {
     to: '/portail/client/factures',
@@ -47,14 +49,17 @@ const SECTIONS = [
   },
 ]
 
-function CarteResume({ titre, valeur, detail }) {
+// PT-28 (PP-E0-16) — la carte entière mène à l'écran qu'elle résume.
+function CarteResume({ to, titre, valeur, detail }) {
   return (
-    <Card className="flex flex-col gap-1 p-4">
-      <span className="text-sm text-muted-foreground">{titre}</span>
-      <span className="font-display text-2xl font-semibold">{valeur}</span>
-      {detail && (
-        <span className="text-sm text-muted-foreground">{detail}</span>
-      )}
+    <Card>
+      <Link to={to} className="focus-ring flex h-full flex-col gap-1 rounded-[inherit] p-4">
+        <span className="text-sm text-muted-foreground">{titre}</span>
+        <span className="font-display text-2xl font-semibold">{valeur}</span>
+        {detail && (
+          <span className="text-sm text-muted-foreground">{detail}</span>
+        )}
+      </Link>
     </Card>
   )
 }
@@ -75,16 +80,16 @@ export default function PortailClientAccueil() {
   }, [])
 
   const cartes = resume ? [
-    { cle: 'devis_en_attente', titre: 'Devis en attente',
+    { cle: 'devis_en_attente', to: '/portail/client/devis', titre: 'Devis en attente',
       valeur: resume.devis_en_attente },
-    { cle: 'factures_impayees', titre: 'Factures impayées',
+    { cle: 'factures_impayees', to: '/portail/client/factures', titre: 'Factures impayées',
       valeur: resume.factures_impayees,
       detail: resume.prochaine_echeance
         ? `Échéance la plus proche : ${formatDate(resume.prochaine_echeance)}`
         : null },
-    { cle: 'tickets_ouverts', titre: 'Tickets SAV ouverts',
+    { cle: 'tickets_ouverts', to: '/portail/client/sav', titre: 'Tickets SAV ouverts',
       valeur: resume.tickets_ouverts },
-    { cle: 'prochain_jalon', titre: 'Prochain jalon chantier',
+    { cle: 'prochain_jalon', to: '/portail/client/chantiers', titre: 'Prochain jalon chantier',
       valeur: resume.prochain_jalon
         ? resume.prochain_jalon.libelle
         : 'Aucun jalon à venir',
@@ -118,7 +123,7 @@ export default function PortailClientAccueil() {
       {!loading && !erreur && resume && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {cartes.map((c) => (
-            <CarteResume key={c.cle} titre={c.titre} valeur={c.valeur}
+            <CarteResume key={c.cle} to={c.to} titre={c.titre} valeur={c.valeur}
                          detail={c.detail} />
           ))}
         </div>

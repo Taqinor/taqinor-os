@@ -1,9 +1,10 @@
-/* Les fenêtres des documents : titre, une phrase, contenu ; un nom long y passe à la ligne. */
+/* L'enveloppe commune des fenêtres de la bibliothèque : l'en-tête, et le pied
+   « Fermer » des fenêtres de consultation. */
 import {
   Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '../../ui'
 
-export default function Fenetre({ titre, description, onClose, children }) {
+export function Fenetre({ titre, description, onClose, children }) {
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
       <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">

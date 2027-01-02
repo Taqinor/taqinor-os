@@ -2,6 +2,7 @@
 // l'appel ou composer le numéro. Aucun état ici.
 import { PhoneCall } from 'lucide-react'
 import { Button } from '../../../ui'
+import BoutonDore from './BoutonDore'
 import { CONSIGNE_ISSUE, ISSUE_EN_AVANCE } from './appelGuidance'
 
 export default function IssuesAppel({
@@ -19,9 +20,9 @@ export default function IssuesAppel({
           </Button>
         )}
         {onComposer && telephone && (
-          <Button type="button" size="sm" onClick={onComposer}>
+          <BoutonDore type="button" size="sm" onClick={onComposer}>
             <PhoneCall className="size-3.5" /> Composer le numéro
-          </Button>
+          </BoutonDore>
         )}
       </div>
       {onSaisirIssue && (

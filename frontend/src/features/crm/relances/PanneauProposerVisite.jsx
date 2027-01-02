@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { MapPin, ChevronDown, ChevronRight, MessageCircle } from 'lucide-react'
 import { Button, Badge } from '../../../ui'
+import BoutonDore from './BoutonDore'
 import { phaseVisite, guidanceVisite, guidanceDemandeClient } from './visiteGuidance'
 import MessageVisiteDialog from './MessageVisiteDialog'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
@@ -71,9 +72,9 @@ export default function PanneauProposerVisite({ etape, onPlanifier }) {
                 <MessageCircle className="size-3.5" /> Message visite prêt
               </Button>
             )}
-            <Button type="button" size="sm" onClick={() => onPlanifier?.()}>
+            <BoutonDore type="button" size="sm" onClick={() => onPlanifier?.()}>
               Client d&apos;accord → Planifier la visite
-            </Button>
+            </BoutonDore>
           </div>
         </div>
       )}

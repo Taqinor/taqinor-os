@@ -6,6 +6,8 @@ destinataire/utilisateur sont posés côté serveur, jamais lus du corps.
 """
 import re as _re
 
+from django.db.models import Func, Q, TextField, Value
+from django.db.models.functions import Concat
 from django.utils import timezone
 
 from drf_spectacular.extensions import OpenApiSerializerExtension
@@ -19,6 +21,7 @@ from rest_framework.decorators import (
     authentication_classes, action, api_view, parser_classes,
     permission_classes,
 )
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -27,6 +30,7 @@ from authentication.mixins import TenantMixin
 from core.conflit_etat import ConflitEtat
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, BooleenStrict, ChaineStricte, entier_ou_400
 from core.parametres_requete import choix_ou_400
+from core.recherche_fts import ACCENTS, SANS_ACCENTS, sans_accents
 from core.viewsets import CompanyScopedModelViewSet
 from apps.parametres.views_common import SettingsAuditedMixin  # ASOC82
 from authentication.permissions import (
@@ -44,15 +48,20 @@ from .models import (
     WhatsAppTemplate,
     WorkingHoursConfig,
 )
+from .gestes import CHOIX_REPORT, choix_de_report, reporter, rouvrir, terminer
+from .severity import ACTION_EVENT_TYPES
 from .types_evenements import EventType
 from .serializers import (
-    AnnonceSerializer, HolidaySerializer, MessageAccueilSerializer,
+    AnnonceSerializer, EncoreDuesSerializer, HolidaySerializer,
+    MessageAccueilSerializer,
     NotificationPreferenceSerializer, NotificationRoutingRuleSerializer,
     NotificationSerializer, WhatsAppTemplateSerializer,
     WorkingHoursConfigSerializer,
 )
+from .reglages import regler
 from .services import (
-    acknowledge_annonce, annonce_compliance_report, merged_preferences,
+    acknowledge_annonce, annonce_compliance_report, appareil_connu, default_prefs_for,
+    _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
 )
@@ -80,6 +89,8 @@ _UNREAD_COUNT = inline_serializer('NotificationsNonLues', {
     'unread': serializers.IntegerField(),
     'actions': serializers.IntegerField(),
     'infos': serializers.IntegerField(),
+    'non_vues': serializers.IntegerField(),
+    'a_faire': serializers.IntegerField(),
 })
 _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'event_type': serializers.CharField(),
@@ -89,6 +100,11 @@ _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'email': serializers.BooleanField(),
     'push': serializers.BooleanField(),
     'routable': serializers.BooleanField(),
+    'famille': serializers.CharField(),
+    'push_conseille': serializers.BooleanField(),
+    'email_conseille': serializers.BooleanField(),
+    'obligatoire': serializers.BooleanField(),
+    'personnel': serializers.BooleanField(),
 })
 _PREFERENCE_REQUEST = inline_serializer('PreferenceEcriture', {
     'in_app': BooleenStrict(required=False),
@@ -96,6 +112,20 @@ _PREFERENCE_REQUEST = inline_serializer('PreferenceEcriture', {
     'email': BooleenStrict(required=False),
     'push': BooleenStrict(required=False),
 })
+
+
+class _ReglageSerializer(serializers.Serializer):
+    event_type = serializers.ChoiceField(choices=EventType.values)
+    in_app = BooleenStrict(required=False)
+    email = BooleenStrict(required=False)
+    push = BooleenStrict(required=False)
+    defaut = BooleenStrict(required=False)
+
+
+class _ReglagesSerializer(serializers.Serializer):
+    reglages = _ReglageSerializer(many=True, max_length=200)
+
+
 _PREFERENCE_ID = OpenApiParameter(
     'id', OpenApiTypes.STR, OpenApiParameter.PATH,
     enum=list(EventType.values), description="Clé du type d'événement.")
@@ -144,21 +174,53 @@ _UNREAD_VALEURS = ['1', 'true', 'True']
 # Le cloche de l'écran envoie ``unread=0`` pour « toutes » : valeurs « non »
 # publiées au schéma, sans filtre (au lieu d'un 400 qui casserait l'écran).
 _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
+# NT-19 — les deux vues de la cloche.
+_VUES = ['a_faire', 'info', 'terminees']  # NT-34 — la dernière : la page complète.
+_REPORT = inline_serializer('NotificationReport', {
+    'report': serializers.ChoiceField(choices=CHOIX_REPORT)})
+_REPORTEE = inline_serializer('NotificationReportee', {
+    'retour': serializers.DateTimeField()})
+_CHOIX_REPORT = inline_serializer('NotificationChoixReport', many=True, fields={
+    'report': serializers.ChoiceField(choices=CHOIX_REPORT),
+    'libelle': serializers.CharField(),
+    'quand': serializers.DateTimeField()})
+
+
+class _RechercheSansAccents(SearchFilter):
+    """NT-34 — « fes » trouve « Fès » : un client ou un numéro."""
+
+    def get_search_terms(self, request):
+        return [sans_accents(t) for t in super().get_search_terms(request)]
+
+
+_TEXTE_CHERCHE = Func(
+    Concat('objet', Value(' '), 'phrase', Value(' '), 'title', Value(' '),
+           'body', output_field=TextField()),
+    Value(ACCENTS), Value(SANS_ACCENTS), function='translate',
+    output_field=TextField())
 
 
 @extend_schema_view(
     list=extend_schema(parameters=[_q(
         'unread', OpenApiTypes.STR, 'Ne garder que les non lues '
-        '(``0`` / ``false`` : toutes).', enum=_UNREAD_ENUM)]),
+        '(``0`` / ``false`` : toutes).', enum=_UNREAD_ENUM),
+        _q('vue', OpenApiTypes.STR, 'Une seule vue de la cloche : ce qui '
+           'attend un geste, les informations, ou ce qui est terminé.',
+           enum=_VUES),
+        _q('avant', OpenApiTypes.INT, 'La suite de la liste : les lignes plus '
+           'anciennes que cette notification.')]),
 )
 class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     """Mes notifications in-app : liste (filtre `unread`), détail, comptage,
     marquage lu / tout lu. Aucune création via l'API (les notifications naissent
     du moteur côté serveur). Lecture/gestion : tout rôle, ses notifications."""
-    queryset = Notification.objects.all()
+    queryset = Notification.objects.select_related('auteur')
     serializer_class = NotificationSerializer
     permission_classes = [IsAnyRole]
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
+    filter_backends = [_RechercheSansAccents, OrderingFilter]
+    search_fields = ['cherche']
+    ordering_fields = ['created_at']
 
     def get_queryset(self):
         # Scope société (TenantMixin) PUIS destinataire courant : un utilisateur
@@ -168,14 +230,22 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         # de la société) n'existe pas encore pour son destinataire : ni liste,
         # ni compteur, ni « tout marquer comme lu ». Elle apparaît quand le
         # balayage `notifications.livrer_differees` remet ce champ à NULL.
-        qs = qs.filter(programmee_pour__isnull=True)
+        retenue = Q(programmee_pour__isnull=False)
+        if self.action == 'rouvrir':
+            retenue &= Q(reportee_le__isnull=True)  # NT-20 : la sienne
+        qs = qs.exclude(retenue)
         # Énumération publiée : toute autre valeur -> 400 (lue comme « non »).
         unread = choix_ou_400(self.request, 'unread', _UNREAD_ENUM)
         if unread in ('1', 'true', 'True'):
             qs = qs.filter(read=False)
+        vue = choix_ou_400(self.request, 'vue', _VUES)
+        if vue in ('a_faire', 'info'):
+            a_faire = Q(event_type__in=ACTION_EVENT_TYPES)
+            qs = qs.filter(a_faire if vue == 'a_faire' else ~a_faire)
         # ASUP43 — le badge (`unread_count`) et « tout marquer lu » portent sur ce
         # que la LISTE montre : jamais les non-lues archivées par la purge.
-        if self.action in ('list', 'unread_count', 'mark_all_read'):
+        if self.action in (
+                'list', 'unread_count', 'mark_all_read', 'marquer_vues'):
             # VX209(c) — `list()` renvoyait TOUT sans borne (croissance sans
             # fin). Bornée à 90 j + non archivées (la purge quotidienne
             # supprime les lues > 60 j et archive les non-lues > 60 j — cette
@@ -185,25 +255,73 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             # notification plus ancienne doit continuer de fonctionner.
             from datetime import timedelta as _timedelta
             horizon = timezone.now() - _timedelta(days=90)
-            qs = qs.filter(archived=False, created_at__gte=horizon)
+            qs = qs.filter(
+                archived=False, created_at__gte=horizon,
+                terminee_le__isnull=vue != 'terminees')  # NT-20
+        if self.action == 'list':
+            qs = self._suite(qs).alias(cherche=_TEXTE_CHERCHE)
         return qs
+
+    def _suite(self, qs):
+        """NT-34 — la suite se demande depuis la dernière ligne lue : terminer
+        des lignes entre-temps n'en saute aucune (un numéro de page, si)."""
+        avant = entier_ou_400(
+            self.request.query_params.get('avant'), 'avant', maxi=2147483647)
+        if avant is None:
+            return qs
+        repere = Notification.objects.filter(
+            pk=avant, recipient=self.request.user).first()
+        if repere is None:
+            return qs.none()
+        return qs.filter(Q(created_at__lt=repere.created_at) | Q(
+            created_at=repere.created_at, pk__lt=repere.pk))
 
     @extend_schema(responses=_UNREAD_COUNT)
     @action(detail=False, methods=['get'], url_path='unread-count')
     def unread_count(self, request):
         from . import severity as severity_module
-        qs = self.get_queryset().filter(read=False)
+        ouvertes = self.get_queryset()
+        qs = ouvertes.filter(read=False)
         count = qs.count()
         # VX208(b) — deux compteurs distincts : ACTIONS (rouge, badge cloche)
         # vs INFOS (point gris) — un `DIGEST` (ou tout event non-action) ne
         # doit JAMAIS gonfler le badge d'actions. Additif : `unread` reste le
         # total inchangé pour les consommateurs existants.
-        actions = sum(
-            1 for et in qs.values_list('event_type', flat=True)
-            if severity_module.is_action(et))
+        vues = [vue for et, vue in qs.values_list('event_type', 'vue_le')
+                if severity_module.is_action(et)]
+        actions = len(vues)
         return Response({
             'unread': count, 'actions': actions, 'infos': count - actions,
+            # NT-13 — la pastille : les « à faire » non lus et jamais vus.
+            'non_vues': vues.count(None),
+            # NT-19 — toute la vue « À faire », lues comprises : une ligne lue
+            # attend toujours son geste.
+            'a_faire': ouvertes.filter(
+                event_type__in=ACTION_EVENT_TYPES).count(),
         })
+
+    @extend_schema(request=EncoreDuesSerializer, responses=EncoreDuesSerializer)
+    @action(detail=False, methods=['post'], url_path='encore-dues',
+            permission_classes=[IsAnyRole])
+    def encore_dues(self, request):
+        """NT-22 — parmi les notifications affichées par CET appareil, celles
+        qui attendent encore : l'appareil retire les autres."""
+        entree = EncoreDuesSerializer(data=request.data)
+        entree.is_valid(raise_exception=True)
+        return Response({'ids': list(self.get_queryset().filter(
+            pk__in=entree.validated_data['ids'], read=False,
+            terminee_le__isnull=True).values_list('pk', flat=True))})
+
+    @extend_schema(request=None, responses=_OK_UPDATED)
+    @action(detail=False, methods=['post'], url_path='vues',
+            permission_classes=[IsAnyRole])
+    def marquer_vues(self, request):
+        """NT-13 — la cloche vient d'être ouverte : la pastille se vide."""
+        ids = list(self.get_queryset().filter(
+            vue_le__isnull=True).values_list('id', flat=True))
+        updated = Notification.objects.filter(
+            id__in=ids, recipient=request.user).update(vue_le=timezone.now())
+        return Response({'updated': updated, 'ids': ids})
 
     @extend_schema(request=None, responses=NotificationSerializer)
     @action(detail=True, methods=['post'], url_path='read')
@@ -224,6 +342,50 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             notif.read_at = None
             notif.save(update_fields=['read', 'read_at'])
         return Response(self.get_serializer(notif).data)
+
+    @extend_schema(request=None, responses=NotificationSerializer)
+    @action(detail=True, methods=['post'], url_path='terminer',
+            permission_classes=[IsAnyRole])
+    def terminer(self, request, pk=None):
+        """NT-20 — fait : la ligne quitte la cloche (sans être supprimée)."""
+        notif = self.get_object()
+        terminer(self.get_queryset().filter(pk=notif.pk))
+        notif.refresh_from_db()
+        return Response(self.get_serializer(notif).data)
+
+    @extend_schema(request=None, responses=NotificationSerializer)
+    @action(detail=True, methods=['post'], url_path='rouvrir',
+            permission_classes=[IsAnyRole])
+    def rouvrir(self, request, pk=None):
+        """NT-20 — annule « Terminé » ou « Reporter »."""
+        notif = self.get_object()
+        rouvrir(notif)
+        return Response(self.get_serializer(notif).data)
+
+    @extend_schema(request=None, responses=_CHOIX_REPORT)
+    @action(detail=False, methods=['get'], url_path='choix-de-report',
+            pagination_class=None, filter_backends=[],
+            permission_classes=[IsAnyRole])
+    def choix_de_report(self, request):
+        """NT-20 — les reports offerts maintenant, avec leur heure."""
+        return Response([
+            {'report': c, 'libelle': libelle, 'quand': quand}
+            for c, libelle, quand in choix_de_report(request.user.company)])
+
+    @extend_schema(request=_REPORT, responses=_REPORTEE)
+    @action(detail=True, methods=['post'], url_path='reporter',
+            permission_classes=[IsAnyRole])
+    def reporter(self, request, pk=None):
+        """NT-20 — la ligne disparaît et revient, comme neuve, à l'heure dite."""
+        notif = self.get_object()
+        corps = type(_REPORT)(data=request.data)
+        corps.is_valid(raise_exception=True)
+        retour = reporter(notif, corps.validated_data['report'])
+        if retour is None:
+            # L'heure qu'il est s'y oppose, pas le corps : 409.
+            raise ConflitEtat(
+                {'report': ["Ce report n'est plus possible aujourd'hui."]})
+        return Response({'retour': retour})
 
     @extend_schema(request=None, responses=_OK_UPDATED)
     @action(detail=False, methods=['post'], url_path='read-all')
@@ -280,7 +442,9 @@ class NotificationPreferenceViewSet(TenantMixin, viewsets.ViewSet):
         corps.is_valid(raise_exception=True)
         pref, _ = NotificationPreference.objects.get_or_create(
             user=request.user, event_type=event_type,
-            defaults={'company': request.user.company})
+            # Les canaux que la personne n'a pas touchés gardent leur défaut.
+            defaults={'company': request.user.company,
+                      **default_prefs_for(event_type)})
         # Société toujours alignée côté serveur sur celle de l'utilisateur.
         if pref.company_id != request.user.company_id:
             pref.company = request.user.company
@@ -288,6 +452,16 @@ class NotificationPreferenceViewSet(TenantMixin, viewsets.ViewSet):
             pref.__dict__[field] = valeur
         pref.save()
         return Response(NotificationPreferenceSerializer(pref).data)
+
+    @extend_schema(request=_ReglagesSerializer, responses=_PREFERENCE_LIGNE)
+    @action(detail=False, methods=['post'],
+            permission_classes=[IsAnyRole])
+    def lot(self, request):
+        """NT-30 — plusieurs réglages en un geste ; rend la liste à jour."""
+        corps = _ReglagesSerializer(data=request.data)
+        corps.is_valid(raise_exception=True)
+        regler(request.user, corps.validated_data['reglages'])
+        return Response(merged_preferences(request.user))
 
 
 @extend_schema_view(list=extend_schema(parameters=[
@@ -815,6 +989,11 @@ class _PushSubscribeSerializer(serializers.Serializer):
         return {'endpoint': attrs['endpoint'], 'p256dh': p256dh, 'auth': auth}
 
 
+class _EtatCanauxSerializer(serializers.Serializer):
+    endpoint = serializers.CharField(
+        required=False, allow_blank=True, max_length=1000)
+
+
 class _PushUnsubscribeSerializer(serializers.Serializer):
     endpoint = RegexField(_NON_VIDE, max_length=1000)
 
@@ -868,20 +1047,66 @@ def push_subscribe(request):
 def attention_summary(request):
     """VX207 — décompte canonique UNIQUE des approbations décidables pour l'utilisateur courant.
 
-    Lu par ``useApprobationsCount`` (badge de la barre, en-tête « Ma file », cloche) : l'agrégateur
-    ``reporting.approbations`` (mêmes ``_SOURCE_LOADERS``, jamais forké). ASUP64 (D-ASUP-7 = retirer) —
-    ``actions_dues``/``en_retard``/``aujourdhui``/``mentions_non_lues`` retirés : aucun lecteur ; « Ma file »
-    (``records.views.ActivityViewSet.ma_file``) compte déjà les paniers d'à-faire à l'écran."""
+    Lu par ``useApprobationsCount`` (badge de la barre, en-tête « Ma file », cloche) : NT-07, celles que
+    CET utilisateur peut décider (``droits.approbations_a_decider``), pas celles de la société.
+    ASUP64 (D-ASUP-7 = retirer) — ``actions_dues``/``en_retard``/``aujourdhui``/``mentions_non_lues``
+    retirés : aucun lecteur ; « Ma file » (``records.views.ActivityViewSet.ma_file``) compte déjà les
+    paniers d'à-faire à l'écran."""
     nb_approbations = 0
     company = request.user.company if request.user.company_id else None
     if company is not None:
         try:
-            from apps.reporting import approbations as appro
-            for source in appro._SOURCE_LOADERS:
-                nb_approbations += len(appro._SOURCE_LOADERS[source](company))
+            from .droits import approbations_a_decider
+            nb_approbations = approbations_a_decider(request.user, company)
         except Exception:  # pragma: no cover - défensif, jamais de 500
             logger.warning("attention summary : échec ignoré, comportement dégradé", exc_info=True)
     return Response({'approbations': nb_approbations})
+
+
+@extend_schema(responses=inline_serializer(
+    'ApprobationADecider', many=True, fields={
+        'source': serializers.CharField(),
+        'id': serializers.IntegerField(),
+        'libelle': serializers.CharField(),
+        'demandeur': serializers.CharField(),
+        'montant': serializers.DecimalField(
+            max_digits=14, decimal_places=2, allow_null=True)}))
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+def approbations_a_moi(request):
+    """NT-21 — les approbations que l'utilisateur courant peut décider, avec
+    de quoi les décider depuis la cloche."""
+    from .droits import mes_approbations
+    company = request.user.company if request.user.company_id else None
+    return Response(
+        mes_approbations(request.user, company) if company else [])
+
+
+@extend_schema(
+    request=_EtatCanauxSerializer,
+    responses=inline_serializer('EtatCanaux', {
+        'push_configure': serializers.BooleanField(),
+        'appareil_connu': serializers.BooleanField(),
+        'email_configure': serializers.BooleanField(),
+        'adresse': serializers.CharField(allow_blank=True),
+    }))
+@api_view(['POST'])
+@permission_classes([IsAnyRole])
+@parser_classes([JSONParser])
+def etat_canaux(request):
+    """NT-29 — ce que le serveur sait de chaque canal : un appareil que le
+    service de push a rejeté a été oublié ici, sans que le navigateur le sache.
+
+    En POST : l'adresse de l'appareil ne doit pas finir dans un journal."""
+    corps = _EtatCanauxSerializer(data=request.data)
+    corps.is_valid(raise_exception=True)
+    endpoint = (corps.validated_data.get('endpoint') or '').strip()
+    return Response({
+        'push_configure': bool(resolve_vapid_keys()[0]),
+        'appareil_connu': appareil_connu(request.user, endpoint),
+        'email_configure': _is_email_configured(),
+        'adresse': request.user.email or '',
+    })
 
 
 @extend_schema(

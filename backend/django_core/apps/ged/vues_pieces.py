@@ -5,7 +5,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
-from apps.records.openapi import CibleQuerySerializer, cible_requete_ou_400
+from apps.records.openapi import cible_requete_ou_400
 from apps.records.serializers import resolve_target
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 
@@ -32,7 +32,7 @@ def fiche_demandee(request):
     return model, fiche_lisible(request.user, model, oid)
 
 
-@extend_schema(parameters=[CibleQuerySerializer], responses=oa.PIECES)
+@extend_schema(parameters=[oa.CibleObligatoire], responses=oa.PIECES)
 @api_view(['GET'])
 @permission_classes([IsAnyRole])
 def pieces_fiche(request):

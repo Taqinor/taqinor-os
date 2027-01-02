@@ -165,7 +165,7 @@ describe('TCH166 — vues enregistrées dans la Recherche', () => {
     expect(screen.getByRole('checkbox', { name: 'Priorité haute' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('checkbox', { name: 'Faites aussi' })).toHaveAttribute('aria-checked', 'false')
     expect(await screen.findByRole('button', { name: 'Projet : Ventes ×' })).toBeInTheDocument()
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ projet: 3, priorite_min: 3 })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ projet: 3, priorite_min: 3 }), { suppressErrorToast: true }))
 
     await user.type(screen.getByRole('textbox', { name: 'Nom de la vue' }), 'Copie')
     await user.click(screen.getByRole('button', { name: 'Enregistrer cette vue' }))
@@ -219,6 +219,6 @@ describe('TCH166 — vues enregistrées dans la Recherche', () => {
     monter()
     await plusDeFiltres(user)
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Étiquette' }), '2')
-    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ etiquette: 2 })))
+    await waitFor(() => expect(api.listerTaches).toHaveBeenLastCalledWith(expect.objectContaining({ etiquette: 2 }), { suppressErrorToast: true }))
   })
 })

@@ -74,7 +74,7 @@ def _alerter_administrateurs(company, utilises, max_sieges):
         notify_many(
             admins, EventType.DIGEST, 'Quota de sièges atteint',
             body=(f'Vous avez atteint votre quota de {max_sieges} sièges — '
-                  'contactez-nous pour l\'augmenter.'),
+                  'contactez-nous pour l\'augmenter.'), link='/admin/users',
             company=company)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.warning("receivers._alerter_administrateurs : erreur ignorée (mode dégradé)", exc_info=True)
