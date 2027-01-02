@@ -512,7 +512,7 @@ def journaliser_message_visite_ouvert(lead, user, *, cle, langue, etape=None):
     if etape is not None:
         corps = (f'{prefixe_activite_message_ouvert(etape)} (cadence '
                  f'{etape.cadence}) : message de visite « {quoi} » ouvert en '
-                 f'{langue_txt} ; la touche reste à faire jusqu’à la réponse '
+                 f'{langue_txt} ; l’étape reste à faire jusqu’à la réponse '
                  'du client.')
     else:
         corps = (f'WhatsApp ouvert — message de visite « {quoi} » en '
@@ -1099,7 +1099,7 @@ def _mailto_url(lead, objet, corps, user):
 REFUS_PREUVE_MANQUANTE = (
     '« Preuve — installation comparable » : aucune réalisation publiée. '
     'Ajoutez-en une au catalogue (Paramètres → Réalisations) ou passez cette '
-    'touche — ce message ne part pas sans preuve réelle.')
+    'étape — ce message ne part pas sans preuve réelle.')
 
 
 # ── CAD-F ── CAD71 (21/09/2026) ──────────────────────────────────────────

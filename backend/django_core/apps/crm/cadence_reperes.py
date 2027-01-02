@@ -666,7 +666,7 @@ def journaliser_whatsapp_ouvert(etape, user, rendu=None):
         kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT,
         new_value=OUVERTURE_SANS_TEXTE if vide else None,
         body=(f'{prefixe_activite_message_ouvert(etape)} (cadence '
-              f'{etape.cadence}) : {prepare} ; la touche reste à faire '
+              f'{etape.cadence}) : {prepare} ; l’étape reste à faire '
               "jusqu'à la réponse du client."))
 
 
