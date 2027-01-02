@@ -139,11 +139,13 @@ export default function UsersManagement() {
   const ficheId = Number(params.get('compte'))
   const setFicheId = (id) => setParams(id ? { compte: id } : {}, { replace: true })
   const fiche = users.find((u) => u.id === ficheId)
-  const ficheEnregistree = async ({ coupe, rouvert }) => {
+  const ficheEnregistree = async ({ coupe, rouvert, motDePasse }) => {
     setFicheId(null)
     if (coupe) direEtat(phraseDesactive(fiche))
     else if (rouvert) direReactives([fiche])
-    else toast.success('Utilisateur enregistré.')
+    else if (!motDePasse) toast.success('Utilisateur enregistré.')
+    // F4 — posé à la main : l'application ne l'envoie à personne.
+    if (motDePasse) toast.success('Mot de passe changé. Il n\'a pas été envoyé : donnez-le vous-même à la personne.', { duration: 10000 })
     await load()
   }
 

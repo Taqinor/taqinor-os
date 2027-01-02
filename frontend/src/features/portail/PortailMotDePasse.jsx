@@ -37,7 +37,7 @@ export default function PortailMotDePasse() {
   const user = useSelector((s) => s.auth.user)
   const doitChanger = useSelector((s) => !!s.auth.user?.must_change_password)
   const accueilPortail = portalHomePath(user)
-  // TR-19 — « temporaire » seulement pour le mot de passe reçu par courriel.
+  // TR-19 — « temporaire » seulement pour le mot de passe remis par la société.
   const libelleActuel = doitChanger && accueilPortail
     ? 'Mot de passe temporaire' : 'Mot de passe actuel'
   const [actuel, setActuel] = useState('')
@@ -94,7 +94,8 @@ export default function PortailMotDePasse() {
         {!doitChanger
           ? 'Vos autres appareils seront déconnectés.'
           : accueilPortail
-            ? 'Votre mot de passe a été transmis par email : il est temporaire. '
+            // F4 — reçu par e-mail ou donné de vive voix : l'écran ne le sait pas, il ne le prétend pas.
+            ? 'Le mot de passe que vous avez reçu est temporaire. '
               + 'Définissez le vôtre pour accéder à votre espace.'
             : 'Votre mot de passe a expiré ou a été réinitialisé : '
               + 'choisissez-en un nouveau.'}
