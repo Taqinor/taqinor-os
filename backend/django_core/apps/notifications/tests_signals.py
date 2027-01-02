@@ -1153,6 +1153,17 @@ class RappelDuJourTests(SocleRoles):
             terminee_le__isnull=True,
             event_type=EventType.PREMIER_CONTACT_DEPASSE).exists())
 
+    def test_un_devis_a_relancer_n_a_que_sa_derniere_relance(self):
+        """SEM-23 — « non ouverte » puis « ouverte mais non signée »."""
+        for titre, devis in (('Non ouverte', 7), ('Non ouverte', 8),
+                             ('Ouverte, appelez', 7)):
+            notify(self.commercial, EventType.DEVIS_NUDGE_DUE, titre,
+                   company=self.company, link=f'/ventes/devis?devis={devis}')
+        self.assertEqual(
+            sorted(self.recues(self.commercial).filter(
+                terminee_le__isnull=True).values_list('title', 'dossier')),
+            [('Non ouverte', 'devis:8'), ('Ouverte, appelez', 'devis:7')])
+
 
 class RegroupementTests(SocleRoles):
     def setUp(self):

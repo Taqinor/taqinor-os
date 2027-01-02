@@ -17,6 +17,7 @@
 | A-13 | faible | la ligne d'audit montre un code interne (`SEC_COMPTE_DEMO_ACTIF`) et n'a pas de lien | la phrase de la règle et un lien |
 | VEN-1 | moyenne | `coherence/notification.py:107` : « règles sans verdict » part sous le type « Récapitulatif » : le couper coupe aussi le vrai récapitulatif | l’envoyer sous `COHERENCE_VIOLATION` |
 | VEN-2 | faible | test `test_qj1bis_reouvertures…note_et_notifie` : il compte des lignes alors que les ouvertures répétées tiennent en une seule | compter `Sum("occurrences")` |
+| VEN-3 | moyenne | `scheduled.py:943` : « Proposition non ouverte depuis 24 h » reste dans « À faire » du commercial après que le client l’a ouverte : elle dit alors le contraire de la vérité (la relance suivante du même devis, elle, la remplace) | à l’ouverture du devis, appeler `apps.notifications.traitees.classer(company, ["devis:<id>"], {"devis_nudge_due"})` |
 
 ## Pour tous les envois du module
 Passer à `notify` un `objet` (`apps.notifications.gabarit.objet_de(fiche)` : client, référence) et une `phrase` courte. Sans eux, la cloche montre le titre et le début du texte de l’e-mail.

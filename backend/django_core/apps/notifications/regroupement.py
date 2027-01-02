@@ -50,6 +50,9 @@ RAPPELS_DU_JOUR = frozenset({
 SANS_CONTACT = frozenset({
     EventType.PREMIER_CONTACT_DEPASSE, EventType.LEAD_NON_CONTACTE,
 })
+#: SEM-23 — « Non ouverte depuis 24 h » puis « Ouverte mais non signée,
+#: appelez » sur le même devis : la dernière dit où il en est.
+SE_REMPLACENT = (SANS_CONTACT, frozenset({EventType.DEVIS_NUDGE_DUE}))
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
 TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
@@ -192,10 +195,11 @@ def regrouper(ligne, maintenant=None):
         classer_lien(ligne['recipient'], {
             ligne['event_type'], EventType.ANNONCE_PUBLISHED}, ligne['link'])
         return None
-    if ligne['event_type'] in SANS_CONTACT and ligne['dossier']:
-        classer(ligne['company'], [ligne['dossier']], SANS_CONTACT,
-                ligne['recipient'].pk)
-        return None
+    for types in SE_REMPLACENT:
+        if ligne['event_type'] in types and ligne['dossier']:
+            classer(ligne['company'], [ligne['dossier']], types,
+                    ligne['recipient'].pk)
+            return None
     deja_recue = _deja_confie(ligne)
     if deja_recue is not None:
         return deja_recue
