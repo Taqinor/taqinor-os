@@ -218,7 +218,9 @@ class TextesLusParUnePersonneTests(TestCase):
             body='2 chantier(s) livré(s) le 2026-07-10, 0 unité(s). Coût : 12 390 MAD. '
                  'Nouvelle date : None. Note : « le 2026-07-10, 3 devis(s) ».',
             phrase='Prévue le 2026-07-10, FAC-2026-07-10.')
-        self.assertEqual(n.title, '1 relance à faire')
+        # Le module émetteur retrouve son propre texte en base…
+        self.assertEqual(n.title, '1 relance(s) à faire')
+        # … et la personne lit un pluriel juste.
         lue = NotificationSerializer(n).data
         self.assertEqual(lue['title'], '1 relance à faire')
         self.assertEqual(
