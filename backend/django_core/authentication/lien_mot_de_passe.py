@@ -109,13 +109,6 @@ def creer_lien(user, nature=LienMotDePasse.OUBLI, duree=DUREE):
     return jeton
 
 
-def fermer_liens(user):
-    """Les liens encore ouverts de ``user`` ne servent plus."""
-    maintenant = timezone.now()
-    user.liens_mot_de_passe.filter(
-        utilise_le=None, expire_le__gt=maintenant).update(expire_le=maintenant)
-
-
 def courriel_possible():
     """Un envoi réel, ou un poste de développement (le courriel s'affiche dans
     la console). En production sans envoi configuré, on n'écrit pas un lien

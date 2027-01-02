@@ -9,8 +9,9 @@ un essai = une colonne du tableau
 from datetime import timedelta
 from unittest import mock
 
+import pyotp
 from django.contrib.auth import get_user_model
-from django.contrib.auth.hashers import get_hasher
+from django.contrib.auth.hashers import get_hasher, make_password
 from django.core.cache import cache
 from django.db import transaction
 from django.test import TestCase, override_settings
@@ -19,7 +20,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.identity.models import TrustedDevice
-from apps.parametres.models import SettingsAuditLog
+from apps.parametres.models import CompanyProfile, SettingsAuditLog
 from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication import invitations, lien_mot_de_passe as liens
@@ -75,6 +76,7 @@ MATRICE = [
     ('supprimer un rôle', 'delete', 'roles/{jetable}/', None, (204, 404, 403, 403, 403)),
     ('constats : lire', 'get', 'accessreview/constats/', None, (200, 200, 403, 403, 403)),
     ('constats : revus', 'post', 'accessreview/constats/', None, (200, 200, 403, 403, 403)),
+    ('accès d\'urgence donnés', 'get', 'identity/break-glass/', None, (200, 200, 403, 403, 403)),
 ]
 DIRECTEUR, AUTRE_SOCIETE, PORTAIL, SUSPENDUE, REDUIT = range(5)
 
@@ -368,21 +370,28 @@ class JetonsEtLiensTests(_Societe):
         def societe_suspendue():
             self.co.statut = Company.STATUT_SUSPENDU
             self.co.save()
-        for geste, etat in (
-                (change_par_la_personne, 'expire'), (reinitialise_par_un_gerant, 'expire'),
-                (autre_lien_utilise, 'expire'), (adresse_changee, 'expire'),
-                (desactive, 'inconnu'), (desactive_puis_rouvert, 'expire'),
-                (ferme_hors_de_l_ecran, 'expire'), (acces_termine, 'inconnu'),
-                (devenu_directeur, 'inconnu'), (societe_suspendue, 'inconnu')):
-            with self.subTest(geste=geste.__name__):
-                cache.clear()  # la limite par adresse a son propre essai
-                repere = transaction.savepoint()
-                jeton = self._lien(self.cible)
-                self.assertEqual(self._etat(jeton), 'valide')
-                geste()
-                self.assertEqual((self._etat(jeton), self._choisir(jeton)), (etat, 404))
-                transaction.savepoint_rollback(repere)
-                self.co.refresh_from_db()
+        for geste, oubli, invitation in (
+                (change_par_la_personne, 'expire', 'expire'),
+                (reinitialise_par_un_gerant, 'expire', 'expire'),
+                (autre_lien_utilise, 'expire', 'expire'), (adresse_changee, 'expire', 'expire'),
+                (desactive, 'inconnu', 'inconnu'), (desactive_puis_rouvert, 'expire', 'expire'),
+                (ferme_hors_de_l_ecran, 'expire', 'expire'),
+                (acces_termine, 'inconnu', 'inconnu'),
+                # Le rôle a changé : l'invitation est finie pour tout nouveau rôle.
+                (devenu_directeur, 'inconnu', 'expire'),
+                (societe_suspendue, 'inconnu', 'inconnu')):
+            for nature, etat in ((LienMotDePasse.OUBLI, oubli),
+                                 (LienMotDePasse.INVITATION, invitation)):
+                with self.subTest(geste=geste.__name__, nature=nature):
+                    cache.clear()  # la limite par adresse a son propre essai
+                    repere = transaction.savepoint()
+                    self.cible.refresh_from_db()
+                    jeton = self._lien(self.cible, nature)
+                    self.assertEqual(self._etat(jeton), 'valide')
+                    geste()
+                    self.assertEqual((self._etat(jeton), self._choisir(jeton)), (etat, 404))
+                    transaction.savepoint_rollback(repere)
+                    self.co.refresh_from_db()
 
     def test_un_appareil_retenu_dure_trente_jours_et_finit_avec_le_mot_de_passe(self):
         """L'appareil en main reste retenu quand la personne change le sien."""
@@ -428,6 +437,32 @@ class JetonsEtLiensTests(_Societe):
                 geste()
                 self.assertEqual(retenus(), restants)
                 transaction.savepoint_rollback(repere)
+
+    def test_codes_de_secours_et_appareil_retenu_suivent_la_personne(self):
+        """Ni un rôle ni un mot de passe ne les change ; ils n'ouvrent rien
+        seuls, et rien du tout sur un compte fermé."""
+        secret, codes = pyotp.random_base32(), ['SECOURS-1', 'SECOURS-2']
+        CompanyProfile.objects.update_or_create(
+            company=self.co, defaults={'allow_device_trust': True})
+        User.objects.filter(pk=self.cible.pk).update(
+            totp_enabled=True, totp_secret=secret,
+            totp_recovery_codes=[make_password(c) for c in codes])
+
+        def entrer(mdp, code=None, cookie=None):
+            api = APIClient()
+            if cookie:
+                api.cookies['device_trust_id'] = cookie
+            corps = {'username': 'cible', 'password': mdp, **({'otp': code} if code else {})}
+            return api.post(f'{A}token/', corps, format='json').status_code
+        self._modifier(self.cible, role=self.libre.pk)
+        self.assertEqual(entrer(MDP, cookie='cible-retenu'), 200)
+        self.assertEqual((entrer(MDP), entrer('faux', codes[0])), (401, 401))
+        self.cible.refresh_from_db()
+        self.cible.set_password(self.NEUF)
+        self.cible.save()
+        self.assertEqual(entrer(self.NEUF, codes[0]), 200)
+        User.objects.filter(pk=self.cible.pk).update(is_active=False)
+        self.assertEqual(entrer(self.NEUF, codes[1]), 401)
 
 
 class EntreeSelonLEtatTests(_Societe):

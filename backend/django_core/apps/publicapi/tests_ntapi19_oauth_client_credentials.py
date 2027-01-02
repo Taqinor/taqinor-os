@@ -57,7 +57,7 @@ class Ntapi19TokenEndpointTests(TestCase):
         corps = resp.json()
         self.assertTrue(corps['access_token'])
         self.assertEqual(corps['token_type'], 'Bearer')
-        self.assertGreater(corps['expires_in'], 0)
+        self.assertEqual(corps['expires_in'], 3600)
         self.assertIn(SCOPE_READ_LEADS, corps['scope'].split())
 
     def test_secret_errone_renvoie_401(self):

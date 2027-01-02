@@ -239,8 +239,9 @@ def retirer_double_verification(acteur, cible):
         return False
     cible.totp_enabled, cible.totp_secret, cible.totp_recovery_codes = False, None, []
     cible.save(update_fields=['totp_enabled', 'totp_secret', 'totp_recovery_codes'])
-    from apps.identity.services import oublier_appareils_retenus
     from apps.notifications.services import notify_security_change
+
+    from .selectors import oublier_appareils_retenus
     oublier_appareils_retenus(cible)
     notify_security_change(
         cible, 'Votre double vérification a été retirée',

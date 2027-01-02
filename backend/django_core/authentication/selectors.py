@@ -84,6 +84,24 @@ def peut_se_connecter(user):
     return user is not None and user.is_active and not user.acces_termine
 
 
+def oublier_appareils_retenus(user, sauf=''):
+    """TR-65, TR-68 — le code à 6 chiffres est redemandé partout, sauf sur
+    l'appareil qui présente le jeton ``sauf``. Rend le nombre d'appareils."""
+    from django.utils import timezone
+    retenus = user.trusted_devices.filter(revoque_le__isnull=True)
+    if sauf:
+        retenus = retenus.exclude(device_fingerprint=sauf)
+    return retenus.update(revoque_le=timezone.now())
+
+
+def fermer_liens(user):
+    """Les liens de mot de passe encore ouverts de ``user`` ne servent plus."""
+    from django.utils import timezone
+    maintenant = timezone.now()
+    user.liens_mot_de_passe.filter(
+        utilise_le=None, expire_le__gt=maintenant).update(expire_le=maintenant)
+
+
 def revoke_user_sessions(user, sauf_jti=None, sauf_appareil=''):
     """Révoque TOUTES les sessions actives d'un utilisateur (NTSEC5/10/25).
 
@@ -100,9 +118,6 @@ def revoke_user_sessions(user, sauf_jti=None, sauf_appareil=''):
     """
     if user is None or not getattr(user, 'pk', None):
         return 0
-    from apps.identity.services import oublier_appareils_retenus
-
-    from authentication.lien_mot_de_passe import fermer_liens
     from authentication.models import UserSession
     oublier_appareils_retenus(user, sauf=sauf_appareil)
     if not user.is_active:
