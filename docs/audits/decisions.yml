@@ -10972,3 +10972,27 @@ decisions:
     date: "2026-12-28"
     source: "fondateur, réponse du 28/12/2026 (« Aligner l'automatique », outil de question)"
     taches: []
+  - id: D-ACAL-422
+    question: "Câblage fait à la main (D-ACAL-420) : sur l'exemple mesuré (2 chaînes de 4, 140,8 V par forte chaleur, démarrage de l'onduleur à 200 V, plage de travail à partir de 140 V), les cinq contrôles servis diraient encore « conforme » même lus sur le câblage dessiné, aucun ne regardant la tension de démarrage. Comment le signaler ?"
+    options:
+      - cle: sixieme_controle
+        texte: "Sixième contrôle : un contrôle nouveau « tension de démarrage de l'onduleur », affiché à l'écran et dans le rapport d'étude ; sous le démarrage = alerte, et le devis n'est plus « prêt à envoyer » tant qu'elle n'est pas levée"
+      - cle: durcir_existant
+        texte: "Durcir le contrôle existant"
+      - cle: alerte_sans_blocage
+        texte: "Alerte sans blocage"
+    reponse: sixieme_controle
+    date: "2027-01-02"
+    source: "fondateur, réponse du 02/01/2027 (« Sixième contrôle », outil de question)"
+    taches: []
+  - id: D-ACAL-423
+    question: "Dans la simulation de production, une chaîne sous la tension de démarrage ne retire aucune énergie (les heures sont seulement comptées) : l'exemple de D-ACAL-420 afficherait toujours environ 11 000 kWh/an. Que fait-on ?"
+    options:
+      - cle: garder_calcul_alerter
+        texte: "Garder le calcul, alerter : la production affichée ne change pas ; le contrôle de démarrage (D-ACAL-422) dit que ce câblage risque de ne pas démarrer et bloque le devis ; aucune simulation rangée n'est périmée"
+      - cle: retirer_energie
+        texte: "Retirer l'énergie"
+    reponse: garder_calcul_alerter
+    date: "2027-01-02"
+    source: "fondateur, réponse du 02/01/2027 (« Garder le calcul, alerter », outil de question)"
+    taches: []
