@@ -6,6 +6,7 @@ import { jourMoisCasablanca } from './brouillonTouche'
 import { numeroLisible } from './marqueSuivi'
 import { typeEtape } from './parcours'
 import { STAGE_LABELS } from '../stages'
+import SignauxFiche from './SignauxFiche'
 import { compteOuverts, phraseOuverts, useSignauxCrees } from './signauxLigne'
 
 /* L5S-140 — ce que la ligne ouverte dit avant les gestes : le numéro et pourquoi elle est là. Seuls les
@@ -47,6 +48,7 @@ export default function LigneDepliee({ etape, ouvert = true }) {
     <>
       {annonce && <p className="cs-ligne__motif" data-testid="signaux-ouverts">{annonce}</p>}
       {ouvert && <Detail etape={etape} />}
+      {ouvert && etape.lead && compteOuverts(etape, neufs).nombre > 0 && <SignauxFiche lead={etape.lead} crees={neufs} />}
     </>
   )
 }

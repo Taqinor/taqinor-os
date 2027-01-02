@@ -19,7 +19,7 @@ const MODES = {
 }
 
 /** Le refus du serveur : le message du champ quand il en sert un, sinon la phrase commune. */
-export function refusDuSignal(err, champ) {
+function refusDuSignal(err, champ) {
   const donnees = err?.response?.data
   const dit = [donnees?.[champ] ?? donnees?.erreurs?.[champ]].flat()[0]
   return typeof dit === 'string' && dit ? dit : messageRefus(err)

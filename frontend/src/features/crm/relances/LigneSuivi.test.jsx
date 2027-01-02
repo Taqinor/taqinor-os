@@ -1003,3 +1003,40 @@ describe('LigneSuivi — L5S-188 une remarque, une demande de décision', () => 
     expect(screen.queryByTestId('signaux-ouverts')).not.toBeInTheDocument()
   })
 })
+
+describe('LigneSuivi — L5S-188 la réponse se lit sur la ligne', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const SIGNAL = { id: 4, lead: 10, type: 'decision', texte: 'Remise ?', auteur: { id: 1, nom: 'Compte A' }, statut: 'traite', reponse: 'Non, parlez de la visite.', traite_par: { id: 2, nom: 'Compte B' } }
+  const deplier = () => fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+
+  it('rien d’ouvert : aucune lecture', () => {
+    const lire = vi.spyOn(suiviApi, 'signaux')
+    monter({ signaux_ouverts: { nombre: 0, types: [] } })
+    deplier()
+    expect(lire).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('signaux-ligne')).not.toBeInTheDocument()
+  })
+
+  it('ligne ouverte : type, texte, auteur, réponse et qui a traité', async () => {
+    const lire = vi.spyOn(suiviApi, 'signaux').mockResolvedValue({ data: { results: [SIGNAL] } })
+    monter({ signaux_ouverts: { nombre: 1, types: ['decision'] } })
+    expect(lire).not.toHaveBeenCalled()
+    deplier()
+    const zone = await screen.findByTestId('signaux-ligne')
+    await waitFor(() => expect(zone).toHaveTextContent('Demande de décision de Compte A : Remise ?'))
+    expect(zone).toHaveTextContent('Réponse : Non, parlez de la visite. (traité par Compte B)')
+    expect(lire.mock.calls[0][0]).toEqual({ lead: 10 })
+  })
+
+  it('panne de lecture : le message et « Réessayer », qui relit', async () => {
+    vi.spyOn(suiviApi, 'signaux')
+      .mockRejectedValueOnce(new Error('panne'))
+      .mockResolvedValue({ data: [SIGNAL] })
+    monter({ signaux_ouverts: { nombre: 1, types: ['decision'] } })
+    deplier()
+    expect(await screen.findByRole('alert')).toHaveTextContent('la lecture n’est pas arrivée')
+    fireEvent.click(within(screen.getByTestId('signaux-ligne')).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Remise ?')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
