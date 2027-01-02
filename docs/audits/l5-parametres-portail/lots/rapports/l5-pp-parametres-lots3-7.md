@@ -10,6 +10,20 @@ Branche `l5-pp/parametres-lot1`, avec `origin/main` f719622d et `origin/l5-pp/pr
 | TP-08 : Fiabilité, Réglages UX, règles d'attribution | f8b52444 | `fermeture.test.jsx` (3 cas) |
 | TP-39 : niveau de relance refusé, saisie gardée | 064424a4 | `fermeture.test.jsx` |
 
+## Les cinq points de la revue en direct (02/01/2027)
+
+Rejoués dans le navigateur à 1440 et 390 px (Directeur), chacun avec son test.
+
+| point | résultat | commit |
+|---|---|---|
+| C1 | « Sécurité du compte » renvoie à « Mes appareils » ; « Mon compte » le faisait déjà | f80f46c4 |
+| C7 | profil illisible : « Chargement impossible » et « Réessayer » ; l'échec de lecture n'emprunte plus l'erreur d'enregistrement | de2e47bc |
+| C9 | bouton « Copier la clé » | c26f4703 |
+| C12 | un même message ne s'empile plus : une panne en montrait 30 à 40, elle en montre un. Corrigé dans `api/axios.js`, donc sur tous les écrans | ed431bbf et suivant |
+| C13 | « Mots remplacés automatiquement à l'envoi » ; l'aperçu porte le nom du profil de la société | « C13 » |
+
+Reste hors lot : « Placeholders » est aussi écrit dans `SavParametresPage.jsx:81` (SAV).
+
 ## Tâches faites
 
 | tâche | commit |
