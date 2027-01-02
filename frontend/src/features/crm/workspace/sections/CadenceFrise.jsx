@@ -365,7 +365,7 @@ export default function CadenceFrise({
                         Visites (`/visites/:id`, `VisiteWizardPage` — même
                         route que `VisiteTab.jsx` dans cette même fiche lead),
                         jamais un second écran à inventer ici. */}
-                    <Link to={`/visites/${visite.id}`} className="font-medium text-primary underline">
+                    <Link to={`/visites/${visite.id}`} className="font-semibold text-primary underline">
                       Ouvrir le retour
                     </Link>
                   </span>

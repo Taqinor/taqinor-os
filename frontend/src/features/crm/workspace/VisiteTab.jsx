@@ -71,7 +71,7 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, repere, children
   return (
     <Card className="space-y-2 p-3 text-sm" data-testid="visite-carte-riche">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-medium">{statut}</span>
+        <span className="font-semibold">{statut}</span>
         <Badge tone={TONE_STATUT[visite.statut] ?? 'neutral'}>{statut}</Badge>
       </div>
       {visite.date_prevue && (
@@ -96,7 +96,7 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, repere, children
         Ouvrir la visite
       </Button>
       <div role="group" aria-label="Messages au client" className="space-y-1">
-        <p className="text-xs font-medium text-muted-foreground">Messages au client</p>
+        <p className="text-xs font-semibold text-muted-foreground">Messages au client</p>
         <div className="grid grid-cols-2 gap-2">
           {MESSAGES_VISITE.map(([type, nom]) => (
             <Button key={type} type="button" variant="outline" className="min-h-12" onClick={() => onMessage(type)}>
@@ -186,7 +186,7 @@ export default function VisiteTab({ leadId, exemple, datePrevue, onConstat }) {
   return (
     <div className="space-y-3" data-testid="visite-tab">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">Visite technique</h3>
+        <h3 className="text-sm font-semibold">Visite technique</h3>
         <Button type="button" size="sm" disabled={creating}
           onClick={exemple ? montrerDateDeVisite : creerVisite}
           data-aide={visites.length === 0 ? repere : undefined}>

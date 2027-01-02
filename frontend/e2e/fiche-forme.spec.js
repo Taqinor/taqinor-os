@@ -671,3 +671,80 @@ for (const taille of BUREAUX) {
     })
   })
 }
+
+// L5F-243 — la liste permise de la maquette approuvée : 12, 13, 14, 16, 18, 20 et 24 px ;
+// 400 et 600, 700 dans les ronds à initiales seulement. Relevé sur tout texte dessiné (dont
+// les saisies, les invites et les portails : menus, dialogues, journal d'appel).
+const releverTypo = (page) => page.evaluate(() => {
+  const TAILLES_PERMISES = ['12px', '13px', '14px', '16px', '18px', '20px', '24px']
+  const nom = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().split(/\s+/).slice(0, 3).join('.')}`
+  const fautes = new Set()
+  let vus = 0
+  const juger = (e, s, suffixe = '') => {
+    vus += 1
+    const rond = e.closest('.sg-rond, .chatter-item > span[title]')
+    const graisses = rond ? ['400', '600', '700'] : ['400', '600']
+    if (TAILLES_PERMISES.includes(s.fontSize) && graisses.includes(s.fontWeight)) return
+    const parent = e.parentElement ? ` < ${nom(e.parentElement)}` : ''
+    fautes.add(`${nom(e)}${suffixe}${parent} ${s.fontSize}/${s.fontWeight}`)
+  }
+  const racines = '.lw-page, .lw-page *, [role="menu"], [role="menu"] *, [role="dialog"], [role="dialog"] *, .clp-popover *'
+  for (const e of document.querySelectorAll(racines)) {
+    if (e.closest('svg, [aria-hidden="true"]') || e.checkVisibility?.() === false) continue
+    const r = e.getBoundingClientRect()
+    if (r.width <= 1 || r.height <= 1) continue
+    const saisie = e.matches('input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select, textarea')
+    if (saisie || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) juger(e, getComputedStyle(e))
+    if (saisie && e.placeholder) juger(e, getComputedStyle(e, '::placeholder'), '::placeholder')
+    for (const pseudo of ['::before', '::after']) {
+      const s = getComputedStyle(e, pseudo)
+      if (/^"[^"]*\S[^"]*"/.test(s.content) && s.display !== 'none') juger(e, s, pseudo)
+    }
+  }
+  return { fautes: [...fautes].sort(), vus }
+})
+
+for (const taille of TAILLES) {
+  test.describe(`tailles et graisses à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+    const telephone = taille.width < 768
+
+    test('rien hors de la liste permise : fiche, groupes, menus, journal d’appel', async ({ page }) => {
+      await ouvrirFiche(page)
+      const fautes = new Set()
+      const relever = async (etat, minimum = 20) => {
+        const releve = await releverTypo(page)
+        expect(releve.vus, etat).toBeGreaterThan(minimum)
+        for (const f of releve.fautes) fautes.add(`${f}  [${etat}]`)
+      }
+      await relever('à l’arrivée')
+      if (telephone) {
+        // Chaque ligne de « La fiche » s'ouvre à son tour.
+        await page.goto(`/crm/leads/${leadId}`)
+        const lignes = page.locator(`${CORPS} .lw-fiche-ligne, ${CORPS} .lw-table-ligne`)
+        await expect(lignes.first()).toBeVisible()
+        await relever('téléphone')
+        for (let i = 0; i < await lignes.count(); i += 1) {
+          if (!await lignes.nth(i).isVisible()) continue
+          await lignes.nth(i).click()
+          await relever(`ligne ${i}`)
+          await page.goto(`/crm/leads/${leadId}`)
+          await expect(lignes.first()).toBeVisible()
+        }
+      } else {
+        await page.locator('.lw-fil__puce', { hasText: 'Tout le détail' }).click()
+        await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+        await expect(page.locator(`${CORPS} .act-head`)).toBeVisible()
+        await relever('groupes ouverts')
+        await page.locator(`${CORPS} .lw-etapes__changer`).click()
+        await expect(page.getByRole('menu')).toBeVisible()
+        await relever('menu des étapes', 5)
+        await page.keyboard.press('Escape')
+        await page.locator(`${CORPS} [data-call-log-trigger]`).first().click()
+        await expect(page.locator('.clp-popover')).toBeVisible()
+        await relever('journal d’appel', 5)
+      }
+      expect([...fautes]).toEqual([])
+    })
+  })
+}

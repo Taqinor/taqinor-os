@@ -42,7 +42,7 @@ export default function PlaybookChecklistPanel({ leadId }) {
 
   return (
     <Card className="p-4 space-y-2" data-testid="playbook-checklist-panel">
-      <h3 className="font-medium text-sm">Tâches du playbook</h3>
+      <h3 className="font-semibold text-sm">Tâches du playbook</h3>
       <ul className="space-y-1">
         {progress.map((p) => (
           <li key={p.id} className="flex items-center gap-2 text-sm">

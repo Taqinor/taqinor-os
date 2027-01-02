@@ -122,7 +122,7 @@ export default function BlocCadence({ state, refData, reloadToken, onCadenceChan
       />
       {/* ERR-CADV-STANDBY-FICHE (CADV77) — le parcage daté se lit sur la fiche : lecture seule. */}
       {state.server?.parc_etat === 'standby' && state.server?.parc_jusqu_au && (
-        <p className="mt-1.5 text-xs font-medium text-warning" data-testid="parc-standby">
+        <p className="mt-1.5 text-xs font-semibold text-warning" data-testid="parc-standby">
           Standby jusqu’au {formatDate(state.server.parc_jusqu_au)}
         </p>
       )}

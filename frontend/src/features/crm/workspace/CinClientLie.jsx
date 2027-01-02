@@ -69,7 +69,7 @@ export default function CinClientLie({ clientId, peutModifier = true }) {
   const inhabituel = cin.trim() && !FORMAT_CIN.test(cin.trim())
   return (
     <div className="w-full space-y-1" data-testid="lw-cin-panneau">
-      <label htmlFor="lw-cin" className="text-xs font-medium">CIN du client</label>
+      <label htmlFor="lw-cin" className="text-xs font-semibold">CIN du client</label>
       <div className="flex flex-wrap items-center gap-2">
         <Input id="lw-cin" className="max-w-[12rem]" value={cin} placeholder="ex : BK123456"
           aria-invalid={erreur ? 'true' : undefined} aria-describedby={erreur ? 'lw-cin-erreur' : undefined}

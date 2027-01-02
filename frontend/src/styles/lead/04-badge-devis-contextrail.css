@@ -10,8 +10,8 @@
   color: var(--cat-navy);
   border-radius: 999px;
   padding: 5px 12px;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--t-13, 13px);
+  font-weight: var(--graisse-forte, 600);
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--motion-base), color var(--motion-base);
@@ -27,7 +27,7 @@
 .lead-devis-badge.is-zero {
   border-color: var(--border);
   color: var(--muted-foreground);
-  font-weight: 600;
+  font-weight: var(--graisse-forte, 600);
 }
 @media (hover: hover) {
   .lead-devis-badge.is-zero:hover {
@@ -36,7 +36,7 @@
   }
 }
 /* Astérisque doré : champ requis pour le devis automatique */
-.req-auto { color: var(--cat-gold); font-weight: 700; }
+.req-auto { color: var(--cat-gold); font-weight: var(--graisse-forte, 600); }
 
 .modal-footer {
   display: flex;
