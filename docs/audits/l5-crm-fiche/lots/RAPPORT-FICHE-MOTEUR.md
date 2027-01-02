@@ -11,7 +11,23 @@
 - **Joué** : `npx vitest run src/features/crm src/pages/crm` : 219 fichiers, 4 169 tests, 0 rouge ; eslint sur `src/features/crm` propre ; gardes étapes et forme du code à 0. Suite complète, build, Playwright et ERP d'essai : **pas rejoués pour ce commit**.
 - **Demande au serveur (la vraie réparation)** : dans `perform_update`, vérifier la version sous verrou AVANT la dés-acceptation, puis ne pas la revérifier dans `save()` pour cette requête ; le refus ne doit pas sérialiser `actuel` au milieu d'une transaction qui sera défaite. Ensuite la fiche pourra renvoyer la version sur ce geste (retirer `sansVersion` de `patcher`).
 - Branche refusionnée sur `origin/l5-crm-fiche/fiche` à `28ca8dda45` (un conflit, dans `W/LeadWorkspace.prefetch.test.jsx`, résolu avec la version de l'assemblage).
-- Reste de la demande : la vitesse d'ouverture (44 requêtes), en cours.
+
+### Vitesse d'ouverture de la fiche par son adresse, 02/01/2027
+
+**prêt pour refusion : 9abc9251ba** (le commit qui porte cette ligne ne change que ce rapport).
+
+- **Fait** : la lecture de la fiche part au démarrage de l'appli, en même temps que celle du compte, au lieu d'attendre le compte puis le code de la page (`frontend/src/features/crm/lectureAmorcee.js`, lancée par `features/crm/module.config.jsx`, prise par `pages/crm/leads/LeadDetailPage.jsx`). Toujours UNE lecture de la fiche ; si la lecture anticipée échoue (session, droit, réseau), la page lit comme avant. Tests : `pages/crm/leads/LeadDetailPage.test.jsx` (« lecture partie au démarrage de l'appli », 5 cas).
+- **Mesure** (version de production, Chromium, API simulée, scripts dans `docs/audits/l5-crm-fiche/essais/ouverture-fiche-serveur-4.js` et `ouverture-fiche-verrou.js`). **Ce n'est pas l'ERP d'essai : les 5,4 s réels ne sont pas remesurés.** Serveur simulé à 4 requêtes traitées à la fois, 300 ms chacune, 3 essais :
+  - avant : fiche demandée à 630 ms, réponse des étapes 1 590 ms plus tard, soit **2,22 s** après le démarrage ;
+  - après : fiche demandée à 0 ms, réponse des étapes à **1,82 s** après le démarrage. Gain : 0,4 s, 18 %.
+- **Nombre de requêtes : 39 avant, 39 après** sur mon banc (44 sur l'ERP d'essai). Je n'en ai retiré aucune : aucune n'est doublée, et les 18 lectures de la fiche partent déjà ensemble.
+- **Essayé puis retiré** : faire passer les lectures sous le pli (pièces, doublons, listes de choix) après celle des étapes. Mesuré sur le même banc : 1 590 ms avant, 1 590 ms après. Les étapes partent déjà en tête ; ce qui les retarde, ce sont les 13 requêtes de la coque (notifications, thème, paramètres, entités, prise en main…) parties avant elles. Changement retiré, rien n'en reste.
+- **Correction de ma sixième poussée** : la « double lecture du compte » venait de mon serveur simulé (profil sans `portee`, d'où la relecture de `router/index.jsx::ensurePortalScope`). Avec un profil complet, le compte est lu une fois. La demande « une seule lecture du compte » est à oublier.
+- **Ce qui reste pour atteindre 3 s, hors de mes fichiers** :
+  1. Coque (`components/layout/`, 13 requêtes au démarrage) : les faire partir après la première lecture de la page, ou les regrouper en une réponse. C'est le levier principal d'après la mesure.
+  2. Serveur : une réponse d'ouverture qui porte la fiche ET ses étapes (une requête au lieu de deux en série), et la durée du recalcul (27 à 57 s), qui n'est pas une affaire d'écran.
+  3. `stock/produits` lu à chaque ouverture : l'appelant n'est pas dans la fiche (`useEnvoiDevis.js` ne le lit qu'à l'ouverture de l'éditeur) ; à chercher dans la coque.
+- **Contrôles sur cette tête** : `npm run lint` propre ; `npx vitest run` : 1 300 fichiers, 21 193 tests, **0 rouge** ; `node --test` : 4 676 réussis, 0 échec ; `npm run build` réussi ; gardes à 0 : forme du code, placement des tests, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête, étapes. Non joué : Playwright, ERP d'essai, serveur.
 
 Branche `l5-crm-fiche/fiche-moteur`, partie de `origin/main` (`6376250d`), sans PR. Rien n'est déployé, la production n'a pas été touchée.
 Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspace/useLeadDraft.conflitVersion.test.jsx`,
