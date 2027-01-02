@@ -51,6 +51,11 @@ Les tâches suivies sont dans les plans des propriétaires ; la liste est dans `
 Question : « An overdue invoice of a person marked 'Ne plus contacter' can be reminded by WhatsApp from 'À faire', while a quote to the same person cannot. Should a payment reminder for an unpaid invoice be allowed to such a person? »
 Réponse de Reda : « Yes, with a notice ». Un paiement dû n'est pas de la prospection : le rappel reste possible et la ligne dit que la personne a demandé à ne plus être contactée.
 
+### Deux décisions du fondateur (02/01/2027, transmises par le bureau Ventes L5)
+
+- ADEV622. Question : « Should it appear? » (vente en cours de révision, rien de facturé, chantier non terminé). Réponse de Reda : « No, keep it hidden (Recommended) ». Rien ne peut être facturé avant l'accord sur la nouvelle version ; la vente revient d'elle-même quand le client accepte. Rien à construire.
+- ADEV624. Question : « Should the old ones be corrected too? » (anciennes révisions au nom du réviseur). Réponse de Reda : « Count them first (Recommended) ». Le bureau lance `compter_revisions_auteur.py` (lecture seule) et montre le compte ; aucune correction n'est construite avant.
+
 ### Fichiers hors du dossier de ce lot
 
 `domain/creation_clone.py`, `domain/facturation_vente.py`, `domain/encaissements.py`, `views/bon_commande.py`, `vente/FacturerVenteDialog.jsx` : corrigés ici, car aucune autre branche `l5-ventes/*` ne les modifie (vérifié le 02/01/2027).

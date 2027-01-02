@@ -26,9 +26,9 @@ Numérotation : le numéro privé L5V-6xx donne ADEV/ADEP/AFAC 6xx. Ces numéros
 | ADEV619 | `PLAN_AUDIT_DEVIS.md` | Rappel d'impayé à une personne opposée, avec un avis | L5V-619 | construit, rejeu à l’écran dû | `test_a_faire.py` : test_personne_opposee_sa_facture_se_relance_avec_un_avis_son_devis_non (+1) |
 | ADEV620 | `PLAN_AUDIT_DEVIS.md` | « Voir la liste » : un groupe seul, toutes ses lignes | sans numéro privé | construit, rejeu à l’écran dû | `test_a_faire.py` : test_la_liste_d_un_groupe_rend_toutes_ses_lignes (+1) |
 | ADEV621 | `PLAN_AUDIT_TRANSVERSE.md` | Cockpit et « Action requise » retirés, adresses gardées | sans numéro privé | construit, rejeu à l’écran dû | `module.config.test.jsx` : « À faire » ouvre l’app, puis les écrans de tous les jours, puis « Plus » (+1) |
-| ADEV622 | `PLAN_AUDIT_DEVIS.md` | Vente en révision, rien de facturé, chantier non terminé | sans numéro privé, reste du lot 6 | non construit | à écrire |
+| ADEV622 | `PLAN_AUDIT_DEVIS.md` | Vente en révision, rien de facturé, chantier non terminé | sans numéro privé, reste du lot 6 | décidé : ne pas construire (Reda, 02/01/2027) | sans objet |
 | ADEV623 | `PLAN_AUDIT_DEVIS.md` | Révision envoyée : la vente apparaît deux fois | sans numéro privé, reste du lot 6 | non construit | à écrire |
-| ADEV624 | `PLAN_AUDIT_DEVIS.md` | Devis déjà révisés par un autre : auteur d'origine | sans numéro privé, reste du lot 6 | non construit | à écrire |
+| ADEV624 | `PLAN_AUDIT_DEVIS.md` | Devis déjà révisés par un autre : auteur d'origine | sans numéro privé, reste du lot 6 | non construit, compte d’abord (Reda, 02/01/2027) | `compter_revisions_auteur.py` |
 | AFAC625 | `PLAN_AUDIT_FACTURATION.md` | Facturer ligne par ligne sans produit | sans numéro privé, reste du lot 6 | non construit | à écrire |
 | ADEV626 | `PLAN_AUDIT_TRANSVERSE.md` | Rappel et onglet « à facturer » alignés sur les factures émises | sans numéro privé, reste du lot 6 | non construit | à écrire |
 | AFAC627 | `PLAN_AUDIT_FACTURATION.md` | « Reste à facturer » : même définition que la page | sans numéro privé, reste du lot 6 | non construit | à écrire |
