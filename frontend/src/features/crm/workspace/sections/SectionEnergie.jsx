@@ -5,6 +5,7 @@ import fieldLabels, { libelleChamp, libelleFacture } from '../fieldLabels'
 // CAD157 — les mentions « ce que le chiffre ne compte pas » : UNE source de
 // texte (le script d'appel guidé), partagée par la fiche et le panneau.
 import { NON_COMPTE_TRANCHE_ONEE } from '../../relances/appelGuidance'
+import { SEGMENTS_PRO } from '../reglesSections'
 import { ChampSite } from './SectionDivers'
 import { enumOptions } from './enumOptions'
 import SelectEnum from './SelectEnum'
@@ -52,7 +53,7 @@ export default function SectionEnergie({ state, setField, errors = {}, sansBloc 
   const eteDifferente = !!getField(state, 'ete_differente')
   const regularisation = !!getField(state, 'regularisation_8221')
   // ALEA53 — lead commercial / industriel : pas de blocs résidentiels ici.
-  const pro = ['commercial', 'industriel'].includes(getField(state, 'type_installation'))
+  const pro = SEGMENTS_PRO.includes(getField(state, 'type_installation'))
   // T4-U3-001 — l'étoile « requis devis auto » du Raccordement : la règle
   // SERVIE (`devis_auto.requis`), jamais une liste recopiée ici.
   const requisAuto = new Set((state?.server?.devis_auto?.requis ?? []).flat())

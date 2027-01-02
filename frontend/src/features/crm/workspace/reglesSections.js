@@ -2,6 +2,8 @@
 // sélecteurs, la charge envoyée et le réducteur). Module PUR (zéro React, zéro navigateur), testable en `node --test`.
 import { getField, isEmpty, isNumericLike } from './draftCore.js'
 import { CHAMPS_EAU_ET_POMPE, CHAMPS_PRO } from './champsLead.js'
+// L5F-211 — UNE seule liste des segments professionnels, celle du guide d'appel (module pur, sans import).
+import { SEGMENTS_PRO } from '../relances/appelGuidance.js'
 
 const has = (obj, k) => obj != null && Object.prototype.hasOwnProperty.call(obj, k)
 
@@ -24,7 +26,7 @@ const has = (obj, k) => obj != null && Object.prototype.hasOwnProperty.call(obj,
 // serveur, jamais un champ — et elle est déjà repliée par défaut.
 // Segments professionnels : leur fiche porte la section « Professionnel »
 // (donc l'ICE dans cette section) ; les autres types l'ont sous « Société ».
-export const SEGMENTS_PRO = ['commercial', 'industriel']
+export { SEGMENTS_PRO }
 
 export const SECTION_FIELDS = {
   contact: ['nom', 'prenom', 'societe', 'email', 'telephone', 'whatsapp',

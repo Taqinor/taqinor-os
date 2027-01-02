@@ -93,3 +93,9 @@ test('les composants importent les règles par section depuis reglesSections.js'
   }
   assert.deepEqual(fautes, [])
 })
+
+test('L5F-211 : les segments professionnels sont UNE seule liste, celle du guide d’appel', async () => {
+  const guide = await import('../relances/appelGuidance.js')
+  assert.equal(regles.SEGMENTS_PRO, guide.SEGMENTS_PRO)
+  assert.equal(coeur.SEGMENTS_PRO, guide.SEGMENTS_PRO)
+})
