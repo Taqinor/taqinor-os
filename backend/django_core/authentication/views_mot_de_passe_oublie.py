@@ -35,7 +35,8 @@ MESSAGE_LIEN = {
 
 
 class DemandeLienRequete(serializers.Serializer):
-    identifiant = ChaineStricte(max_length=150, validators=[_NON_BLANC])
+    # 254 : une adresse e-mail entière.
+    identifiant = ChaineStricte(max_length=254, validators=[_NON_BLANC])
 
 
 class LienRequete(serializers.Serializer):

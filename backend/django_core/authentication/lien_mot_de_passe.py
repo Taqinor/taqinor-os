@@ -119,15 +119,16 @@ def courriel_possible():
     return settings.DEBUG or is_email_configured()
 
 
-def _compte_de(identifiant):
-    """Le compte de cet identifiant ; une différence de majuscules est admise
-    quand elle ne désigne qu'un seul compte."""
-    proches = CustomUser.objects.select_related('company', 'role').filter(
-        username__iexact=identifiant)
-    exact = proches.filter(username=identifiant).first()
-    if exact is not None:
-        return exact
-    proches = list(proches[:2])
+def _compte_de(saisi):
+    """Le compte de cet identifiant, sinon celui de cette adresse e-mail. Une
+    différence de majuscules est admise ; une saisie qui désigne plusieurs
+    comptes n'en désigne aucun (décidé le 02/01/2027 pour l'adresse)."""
+    comptes = CustomUser.objects.select_related('company', 'role')
+    proches = list(comptes.filter(username__iexact=saisi))
+    exact = [u for u in proches if u.username == saisi]
+    if not proches and '@' in saisi:
+        proches = list(comptes.filter(email__iexact=saisi)[:2])
+    proches = exact or proches
     return proches[0] if len(proches) == 1 else None
 
 

@@ -365,12 +365,31 @@ class MotDePasseOublieTests(TestCase):
         self.assertEqual([m.to for m in mail.outbox], [['salma@taqinor.ma']])
         self.assertIn('Votre identifiant : salma', mail.outbox[0].body)
 
+    def test_l_adresse_d_un_seul_compte_suffit(self):
+        """Décision du 02/01/2027 — l'adresse vaut l'identifiant quand un seul
+        compte la porte ; la réponse ne dit jamais ce qu'il en est."""
+        User.objects.create_user(username='a1', email='deux@taqinor.ma', password='x', company=self.co)
+        # Le second compte de l'adresse : désactivé et d'une autre société, il compte aussi.
+        User.objects.create_user(username='a2', email='Deux@taqinor.ma', password='x', is_active=False,
+                                 company=Company.objects.create(slug='tr15-b', nom='B'))
+        reponses = [self._demander(saisi).data for saisi in (
+            'Salma@Taqinor.ma', 'deux@taqinor.ma', 'personne@taqinor.ma')]
+        self.assertEqual(reponses, [reponses[0]] * 3)
+        self.assertEqual([m.to for m in mail.outbox], [['salma@taqinor.ma']])
+        self.assertIn('Votre identifiant : salma', mail.outbox[0].body)
+
+    def test_un_identifiant_passe_avant_une_adresse(self):
+        User.objects.create_user(username='salma@taqinor.ma', email='autre@taqinor.ma',
+                                 password='x', company=self.co)
+        self._demander('salma@taqinor.ma')
+        self.assertEqual([m.to for m in mail.outbox], [['autre@taqinor.ma']])
+
     def test_rien_du_compte_n_est_lu_dans_la_requete_publique(self):
         # Le temps de réponse ne doit pas distinguer un compte réel.
-        with mock.patch(_TACHE) as file, \
-                self.assertNumQueries(0):
-            self._demander()
-        file.assert_called_once_with('salma', 'https://erp.exemple.ma')
+        for saisi in ('salma', 'salma@taqinor.ma', 'personne@taqinor.ma'):
+            with mock.patch(_TACHE) as file, self.assertNumQueries(0):
+                self._demander(saisi)
+            file.assert_called_once_with(saisi, 'https://erp.exemple.ma')
 
     def test_le_compte_d_un_directeur_ne_recoit_pas_de_lien(self):
         # D-CHL5-73 ; la décision 7 du tri reste à prendre.

@@ -378,7 +378,7 @@ describe('Mot de passe oublié', () => {
     ouvrir('/login')
     taper('Identifiant', 'salma')
     fireEvent.click(screen.getByRole('link', { name: /Mot de passe oublié/ }))
-    expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+    expect(screen.getByLabelText('Identifiant ou adresse e-mail')).toHaveValue('salma')
     api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
     appuyer('Envoyer le lien')
     expect(await screen.findByRole('heading', { name: 'Regardez vos courriels' })).toBeInTheDocument()
@@ -389,10 +389,21 @@ describe('Mot de passe oublié', () => {
     expect(screen.getByLabelText('Mot de passe')).toHaveFocus()
   })
 
+  it('l’adresse e-mail suffit ; elle ne se recopie pas dans l’identifiant de connexion', async () => {
+    ouvrir('/mot-de-passe-oublie')
+    taper('Identifiant ou adresse e-mail', ' salma@taqinor.ma ')
+    api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
+    appuyer('Envoyer le lien')
+    await screen.findByRole('heading', { name: 'Regardez vos courriels' })
+    expect(api.post.mock.calls.at(-1)[1]).toEqual({ identifiant: 'salma@taqinor.ma' })
+    appuyer('Revenir à la connexion')
+    expect(screen.getByLabelText('Identifiant')).toHaveValue('')
+  })
+
   // TR-16 — la limite est dite sur place, et ne dépend pas du compte.
   it('« Renvoyer le lien » trop tôt dit combien attendre', async () => {
     ouvrir('/mot-de-passe-oublie')
-    taper('Identifiant', 'salma')
+    taper('Identifiant ou adresse e-mail', 'salma')
     api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
     appuyer('Envoyer le lien')
     await screen.findByRole('heading', { name: 'Regardez vos courriels' })
@@ -418,7 +429,7 @@ describe('Mot de passe oublié', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       ouvrir('/mot-de-passe-oublie')
-      taper('Identifiant', 'salma')
+      taper('Identifiant ou adresse e-mail', 'salma')
       api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
       appuyer('Envoyer le lien')
       // Dite une fois à voix haute ; le compte à rebours, lui, ne parle pas à chaque seconde.
@@ -437,7 +448,7 @@ describe('Mot de passe oublié', () => {
 
   it('une première demande trop proche d’une autre le dit tout de suite', async () => {
     ouvrir('/mot-de-passe-oublie')
-    taper('Identifiant', 'salma')
+    taper('Identifiant ou adresse e-mail', 'salma')
     api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
     appuyer('Envoyer le lien')
     expect(await screen.findByRole('timer')).toHaveTextContent('dans 30 secondes')
