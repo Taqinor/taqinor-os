@@ -49,6 +49,7 @@ describe('ClientDetailPanel — WIR17(b) : dossier documentaire', () => {
 
   it('SEM-04 — ouvrir un client montre ses pièces, sans passer par « Éditer »', async () => {
     renderPanel(client)
+    await userEvent.click(screen.getByRole('tab', { name: 'Pièces' }))
     expect(await screen.findByTestId('volet-pieces')).toHaveTextContent('crm.client 21')
   })
 

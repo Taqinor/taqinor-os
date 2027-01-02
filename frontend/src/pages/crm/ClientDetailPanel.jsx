@@ -180,6 +180,7 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
           <Tabs defaultValue="documents">
             <TabsList>
               <TabsTrigger value="documents">Documents</TabsTrigger>
+              <TabsTrigger value="pieces">Pièces</TabsTrigger>
               <TabsTrigger value="plan-compte">Plan de compte</TabsTrigger>
             </TabsList>
             <TabsContent value="documents">
@@ -260,7 +261,9 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
               )}
               {/* AVIS14 — visites techniques du client (lecture, lien « Ouvrir »). */}
               <VisitesResumeBloc className="mt-4" filtre={{ client: client.id }} />
-              {/* SEM-04 — les fichiers du client, de son lead et de ses chantiers, sans passer par « Éditer ». */}
+            </TabsContent>
+            {/* SEM-04, D-PP-19 — les fichiers du client, de son lead et de ses chantiers, à un clic. */}
+            <TabsContent value="pieces">
               <VoletPieces model="crm.client" id={client.id} />
             </TabsContent>
             <TabsContent value="plan-compte">

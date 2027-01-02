@@ -12,7 +12,7 @@
 // traduit par un toast d'erreur, comme partout dans l'ERP.
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Folder, FolderOpen, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
+  Folder, FolderOpen, FolderPlus, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
   Trash2, Link2, Share2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -26,7 +26,7 @@ import { PiedFermer } from './Fenetre'
 
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
 import {
-  Button, EmptyState, Skeleton, Badge, Select, SelectTrigger, SelectValue, SelectContent,
+  Button, EmptyState, IconButton, Skeleton, Badge, Select, SelectTrigger, SelectValue, SelectContent,
   SelectItem, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast, CarteContenu,
 } from '../../ui'
@@ -366,8 +366,8 @@ export default function GedNavigator() {
     <div className="page">
       <EnteteGed
         icon={Folder}
-        title="Documents (GED)"
-        subtitle="Arborescence documentaire — créez une armoire et un dossier, puis téléversez vos documents."
+        title="Documents"
+        subtitle="Cherchez un fichier par un bout de son nom, ou ouvrez un dossier."
         actions={(
           <>
         {cabinets.length > 1 && (
@@ -386,12 +386,14 @@ export default function GedNavigator() {
         {peutGerer && <Button variant="secondary" asChild>
           <Link to="/ged/a-classer"><Inbox className="size-4" aria-hidden="true" /> À classer</Link>
         </Button>}
-        {peutGerer && <Button variant="secondary" onClick={() => setCabinetDlg(true)}>
-          <Plus className="size-4" aria-hidden="true" /> Nouvelle armoire
+        {peutGerer && <IconButton variant="secondary" label="Nouvelle armoire" onClick={() => setCabinetDlg(true)}>
+          <FolderPlus />
+        </IconButton>}
+        <IconButton variant="secondary" label="Actualiser" onClick={recharger}><RefreshCw /></IconButton>
+        {/* Un dossier ouvert a son propre bouton « Téléverser ». */}
+        {peutGerer && !selected && folders.length > 0 && <Button onClick={() => setUploadDlg(true)}>
+          <Upload className="size-4" aria-hidden="true" /> Ajouter un document
         </Button>}
-        <Button variant="secondary" onClick={recharger}>
-          <RefreshCw className="size-4" aria-hidden="true" /> Actualiser
-        </Button>
           </>
         )}
       />
@@ -569,7 +571,7 @@ export default function GedNavigator() {
       <FolderDialog state={folderDlg} onClose={() => setFolderDlg(null)}
         cabinetId={cabinetId} folders={folders} onChanged={onFolderChanged} />
       <TeleverserDialog open={uploadDlg} onOpenChange={setUploadDlg}
-        folder={selected} onUploaded={onDocumentUploaded} onRelier={setLierDoc} />
+        folder={selected} folders={folders} onUploaded={onDocumentUploaded} onRelier={setLierDoc} />
       {deplacerDoc && (
         <DeplacerDialog document={deplacerDoc} folders={folders} onClose={() => setDeplacerDoc(null)}
           onDone={() => { quitteLaListe(deplacerDoc.id); reloadDocuments() }} />

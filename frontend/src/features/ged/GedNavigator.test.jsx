@@ -720,6 +720,21 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 
+  it('MQ-1 — « Ajouter un document » depuis l’accueil : on choisit le dossier, puis le fichier part', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.uploadDocument.mockResolvedValue(ok({ id: 9 }))
+    renderGed()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un document' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.upload(dialog.querySelector('input[type="file"]'), new File(['x'], 'a.pdf', { type: 'application/pdf' }))
+    const envoyer = within(dialog).getByRole('button', { name: 'Téléverser' })
+    expect(envoyer).toBeDisabled()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Dossier'), 'Contrats')
+    await userEvent.click(envoyer)
+    await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalledWith(expect.objectContaining({ folder: 5 })))
+  })
+
   it('DT-21 — « Réessayer » relit aussi les armoires : un clic suffit', async () => {
     gedApi.getCabinets.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
     gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
