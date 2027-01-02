@@ -22,6 +22,7 @@ import PlanComptePage from './comptes/PlanComptePage'
 import { formatDate, formatMAD } from '../../lib/format'
 import { telHref, waHref } from '../../lib/contactLinks'
 import { estOppose } from '../../features/crm/stages'
+import { libelleStatutDevis } from '../../features/ventes/devisStatuts'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 
 // Panneau détail client (L4) — lecture seule : devis, factures et chantiers
@@ -30,6 +31,20 @@ import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 // société GET /crm/clients/<id>/documents/.
 
 
+// L5F-115 — un devis à deux options montre ses deux prix, comme au client ; accepté,
+// `total_ttc` est celui de l'option choisie. `statut` est servi en clair.
+function TotalDocument({ doc }) {
+  const deux = doc.nb_options === 2 && doc.statut !== libelleStatutDevis('accepte')
+    && doc.options?.every((o) => o.total_ttc != null)
+  if (!deux) return formatMAD(doc.total_ttc)
+  return doc.options.map((o) => (
+    <span key={o.cle} className="block">
+      {formatMAD(o.total_ttc)}
+      <span className="block text-xs text-muted-foreground">{o.libelle}</span>
+    </span>
+  ))
+}
+
 function DocTable({ titre, rows, withTotal, withDate, emptyLabel, renderActions }) {
   // VX152 — un seul moteur de table : la fiche client rejoint le primitif `Table`
   // partagé (reporting) au lieu d'un troisième moteur `DocTable` maison.
@@ -37,7 +52,7 @@ function DocTable({ titre, rows, withTotal, withDate, emptyLabel, renderActions 
     { key: 'reference', header: 'Référence', cellClassName: 'font-medium', cell: (r) => r.reference || '—' },
     { key: 'statut', header: 'Statut', cell: (r) => <Badge tone="neutral">{r.statut || '—'}</Badge> },
     ...(withDate ? [{ key: 'date', header: 'Date', cell: (r) => formatDate(r.date) }] : []),
-    ...(withTotal ? [{ key: 'total', header: 'Total TTC', align: 'right', cell: (r) => formatMAD(r.total_ttc) }] : []),
+    ...(withTotal ? [{ key: 'total', header: 'Total TTC', align: 'right', cell: (r) => <TotalDocument doc={r} /> }] : []),
     // VX245(c) — colonne actions OPTIONNELLE (factures uniquement, pour
     // « Relancer par WhatsApp ») — jamais sur devis/chantiers.
     ...(renderActions ? [{ key: 'actions', header: '', align: 'right', cell: renderActions }] : []),

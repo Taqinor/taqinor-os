@@ -118,3 +118,25 @@ describe('ClientDetailPanel — client opposé au contact (D-CHL5-69)', () => {
     expect(screen.queryByText(/Contact refusé/)).toBeNull()
   })
 })
+
+// L5F-115 — le montant montré au client : les deux prix tant qu'aucune option n'est choisie.
+describe('ClientDetailPanel — total d’un devis à deux options', () => {
+  const options = [
+    { cle: 'sans_batterie', libelle: 'Sans batterie', total_ttc: '36300.00' },
+    { cle: 'avec_batterie', libelle: 'Avec batterie', total_ttc: '54300.00' },
+  ]
+  it.each([
+    ['envoyé : les deux totaux', { statut: 'Envoyé', nb_options: 2, options }, /36\D?300.*Sans batterie.*54\D?300.*Avec batterie/],
+    ['accepté : celui de l’option choisie', { statut: 'Accepté', nb_options: 2, options }, /^36\D?300[^0-9]*(00)?\D*$/],
+    ['une seule option : son total', { statut: 'Envoyé', nb_options: 1, options: null }, /^36\D?300[^0-9]*(00)?\D*$/],
+  ])('%s', async (_cas, devis, attendu) => {
+    api.get.mockImplementation((url) => Promise.resolve({
+      data: url.includes('/documents/')
+        ? { devis: [{ id: 1, reference: 'DEV-001', date: '2026-12-01', total_ttc: '36300.00', ...devis }], factures: [], chantiers: [] }
+        : { filiales: [] },
+    }))
+    renderAvecAuth(<ClientDetailPanel client={client} onClose={() => {}} onNewDevis={() => {}} onChanged={() => {}} />, { role: 'admin' })
+    const ligne = (await screen.findByRole('cell', { name: 'DEV-001' })).closest('tr')
+    expect(ligne.lastElementChild.textContent).toMatch(attendu)
+  })
+})
