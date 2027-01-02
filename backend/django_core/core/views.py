@@ -1096,7 +1096,10 @@ class ScheduledExportViewSet(TenantMixin, viewsets.ModelViewSet):
     queryset = ScheduledExport.objects.all()
     pagination_class = None
 
-    permission_classes = [IsAdminOrResponsableTier]
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve'):
+            return [IsAuthenticatedInterne(), IsAdminOrResponsableTier()]
+        return [IsAdminOrResponsableTier()]
 
     @extend_schema(request=None, responses=ScheduledExportSerializer)
     @action(detail=True, methods=['post'])
