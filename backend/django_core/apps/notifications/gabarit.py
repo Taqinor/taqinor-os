@@ -36,6 +36,17 @@ def confie(quoi, auteur=None):
         else f'On vous confie {quoi}.'
 
 
+def jours(nombre):
+    """« 1 jour », « 3 jours »."""
+    return f"{nombre} jour{'s' if nombre > 1 else ''}"
+
+
+def le_jour(date, aujourdhui):
+    """« aujourd'hui », « demain » ou « dans 6 jours (06/01/2027) »."""
+    proche = {0: "aujourd'hui", 1: 'demain'}.get((date - aujourdhui).days)
+    return proche or f'dans {jours((date - aujourdhui).days)} ({date:%d/%m/%Y})'
+
+
 def sous_le_seuil(besoins):
     """(objet, phrase) des articles sous leur seuil, valeurs dites."""
     def compte(ligne):

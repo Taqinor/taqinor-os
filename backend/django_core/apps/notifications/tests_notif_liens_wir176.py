@@ -350,16 +350,15 @@ class DaDecideeLinkTests(TestCase):
             objet='Câbles WIR176', statut=DemandeAchat.Statut.SOUMISE,
             created_by=self.demandeur)
 
-    def test_approuver_link_lands_on_chantiers_demandes_achat_sans_param(self):
+    def test_approuver_link_ouvre_la_demande(self):
+        """SEM-03 — l'écran des demandes lit `?da=` depuis NT-08."""
         da = self._demande()
         r = self.api.post(
             f'/api/django/installations/demandes-achat/{da.id}/approuver/')
         self.assertEqual(r.status_code, 200, r.data)
         notif = Notification.objects.get(
             recipient=self.demandeur, event_type=EventType.DA_DECIDEE)
-        self.assertEqual(notif.link, '/chantiers/demandes-achat')
-        self.assertNotIn('/installations/demandes-achat', notif.link)
-        self.assertNotIn('?', notif.link)
+        self.assertEqual(notif.link, f'/chantiers/demandes-achat?da={da.id}')
 
 
 # ── CHT9 — INTERVENTION_REPLANIFIEE / _ANNULEE / TRANCHE_A_FACTURER ───────

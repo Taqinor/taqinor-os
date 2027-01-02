@@ -79,7 +79,8 @@ class _Base(TestCase):
             email='meryem@example.com', role_legacy='responsable',
             company=self.company)
 
-    def _notifier(self, moment, event_type=EventType.RELANCE_DUE, **kw):
+    def _notifier(self, moment, event_type=EventType.RELANCE_DUE,
+                  link='/crm/cockpit', **kw):
         """Émet à `moment` (horloge gelée) ; renvoie (notification, mock
         e-mail). `relance_due` a l'e-mail activé par défaut (MRY17)."""
         with frozen(moment):
@@ -88,7 +89,7 @@ class _Base(TestCase):
                 with self.captureOnCommitCallbacks(execute=True):  # APAR18
                     n = services.notify(
                         self.meryem, event_type, 'Relances du jour',
-                        body='3 relances', link='/crm/cockpit',
+                        body='3 relances', link=link,
                         company=self.company, **kw)
         return n, email
 
@@ -221,7 +222,8 @@ class LivraisonDiffereeTests(_Base):
 
     def test_le_balayage_livre_exactement_ce_qui_est_echu(self):
         echue, _ = self._notifier(MARDI_23H10)         # → mercredi 08:30
-        plus_tard, _ = self._notifier(_t(2026, 9, 30, 21, 0))  # → jeudi
+        plus_tard, _ = self._notifier(  # → jeudi
+            _t(2026, 9, 30, 21, 0), link='/crm/leads?lead=1')
         with mock.patch.object(
                 services, '_dispatch_email', return_value=True) as email:
             livrees = services.livrer_notifications_differees(

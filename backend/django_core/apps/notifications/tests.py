@@ -980,7 +980,10 @@ class SweepTaskTests(TestCase):
             recipient=self.manager,
             event_type=EventType.CHANTIER_DUE).first()
         self.assertIsNotNone(n)
-        self.assertIn('5 jours', n.body)
+        pose = f'{date.today() + timedelta(days=5):%d/%m/%Y}'  # SEM-07
+        self.assertIn(f'dans 5 jours ({pose})', n.body)
+        self.assertEqual(n.objet, 'ClientCH')
+        self.assertIn(f'Pose le {pose}', n.phrase)
 
     def test_sweep_chantier_due_suit_la_date_de_pose(self):
         """Échouerait sans la correction : le rappel disait la colonne
