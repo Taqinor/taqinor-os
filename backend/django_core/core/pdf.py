@@ -53,15 +53,6 @@ __all__ = ['render_pdf', 'compter_pages_html', 'branded_header_html',
 
 # ── Plomberie WeasyPrint (import paresseux — lib lourde) ─────────────────────
 
-def _page(weasyprint, html_string):
-    """La page à rendre. Seules les images incluses dans le HTML (``data:``) se
-    chargent : un modèle de document est écrit par un utilisateur, le moteur ne
-    doit ouvrir ni fichier du serveur ni adresse du réseau en son nom."""
-    from weasyprint.urls import URLFetcher
-    return weasyprint.HTML(string=html_string, url_fetcher=URLFetcher(
-        allowed_protocols=('data',), allow_redirects=False))
-
-
 def _html_to_pdf_bytes(html_string):
     """HTML → octets PDF via WeasyPrint (import FONCTION-LOCAL).
 
@@ -78,7 +69,7 @@ def _html_to_pdf_bytes(html_string):
     # WeasyPrint documentée) — même convention d'appel que les renderers
     # RH/compta/qhse d'origine, donc les tests existants qui mockent
     # ``HTML(...).write_pdf()`` (lambda sans argument) restent compatibles.
-    return _page(weasyprint, html_string).write_pdf()
+    return weasyprint.HTML(string=html_string).write_pdf()
 
 
 def compter_pages_html(html_string):
@@ -86,8 +77,8 @@ def compter_pages_html(html_string):
     le PDF.
 
     Sœur de ``_html_to_pdf_bytes`` : MÊME moteur (``weasyprint.HTML(string=)``),
-    MÊMES feuilles de style (celles de l'HTML), même
-    ``_page``, donc exactement la mise en page de ``write_pdf()``
+    MÊMES feuilles de style (celles de l'HTML), aucun ``base_url`` ni
+    ``url_fetcher`` propre, donc exactement la mise en page de ``write_pdf()``
     (qui n'est que ``render()`` suivi de l'écriture) ; le compte est celui de
     ``len(document.pages)``, que ``write_pdf`` écrirait une page chacune."""
     try:
@@ -96,7 +87,7 @@ def compter_pages_html(html_string):
         raise RuntimeError(
             "WeasyPrint n'est pas installé : génération PDF indisponible."
         ) from exc
-    return len(_page(weasyprint, html_string).render().pages)
+    return len(weasyprint.HTML(string=html_string).render().pages)
 
 
 def composer_html(html_string):
@@ -108,7 +99,7 @@ def composer_html(html_string):
         raise RuntimeError(
             "WeasyPrint n'est pas installé : génération PDF indisponible."
         ) from exc
-    return _page(weasyprint, html_string).render()
+    return weasyprint.HTML(string=html_string).render()
 
 
 # ── Branding OPT-IN depuis CompanyProfile (résolution paresseuse) ────────────
