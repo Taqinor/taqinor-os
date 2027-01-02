@@ -998,6 +998,24 @@ def stats_recrutement(company, debut=None, fin=None):
 """)
         return self._lecteur()
 
+    def test_l5s172_une_action_a_deux_verbes_rend_la_forme_du_verbe_demande(self):
+        lecteur = self._viewset(
+            "    @action(detail=False, methods=['get', 'post'], url_path='absences')\n"
+            "    def absences(self, request):\n"
+            "        if request.method == 'GET':\n"
+            "            return Response({'absences': []})\n"
+            "        return Response({'absence': {}, 'reportees': 0}, status=201)\n\n"
+            "    @action(detail=False, methods=['get', 'post'], url_path='melange')\n"
+            "    def melange(self, request):\n"
+            "        if request.method == 'GET' and request.user:\n"
+            "            return Response({'a': 1})\n"
+            "        return Response({'b': 1})\n")
+        base = ("api", "django", "rh", "recrutement", "statistiques")
+        self.assertEqual(set(lecteur.shape_of_route(base + ("absences",), "get")), {"absences"})
+        self.assertEqual(set(lecteur.shape_of_route(base + ("absences",), "post")), {"absence", "reportees"})
+        # Une condition composee n'est pas un tri par verbe : l'union reste (jamais un faux rouge).
+        self.assertEqual(set(lecteur.shape_of_route(base + ("melange",), "get")), {"a", "b"})
+
     def test_a_viewset_d_agregation_servant_depuis_list(self):
         # L'endpoint du defaut FONDATEUR : `_expand_router` ne remplissait
         # `views` que pour les `@action`, donc AUCUNE vue n'etait associee a la
