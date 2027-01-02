@@ -4,7 +4,7 @@ import { PARCOURS, reponsesDeLEtape } from '../../features/crm/relances/parcours
 import {
   LIBELLES_ISSUE, MOTS_NIVEAU, comparaisonPrecedent, decimal, duree, dureeAttente, heureCasa,
   jjmm, jourCourt, jourLong, joursOuvres, libelleJour, libelleReponse, lignesLecture, momentTraitement,
-  nomType,
+  nomType, partOuCompte,
   noteJoursOuvres, numeroJour, phraseAnnulees, phraseExceptions, phrasePeriode, phrasePremierContact,
   phraseReportee, phraseResultats, pl, seuil,
 } from './controleSuiviTexte'
@@ -125,7 +125,7 @@ describe('phraseExceptions', () => {
     }
     expect(phraseExceptions(exceptions, 'alerte')).toBe(
       '1 étape en retard, 3 tâches en attente (la plus ancienne depuis 6 jours ouvrés), '
-      + '2 dossiers sans prochaine étape, 4 premiers contacts hors délai.')
+      + '2 fiches sans prochaine étape, 4 premiers contacts hors délai.')
   })
 
   it('étapes reportées : deux comptes — « plusieurs fois » (servi) et « une fois » (total − plusieurs fois)', () => {
@@ -152,7 +152,7 @@ describe('phraseExceptions', () => {
     expect(phraseExceptions(null, 'vide')).toBe('Contrôle indisponible.')
   })
 
-  it('la somme de la phrase égale celle des sections, standby échus compris', () => {
+  it('la somme de la phrase égale celle des sections, standby en retard compris', () => {
     const { exceptions } = exempleContrat('crm', 'controle_suivi', 'exemple_alerte')
     const totaux = Object.values(exceptions).map((section) => section.total)
     totaux.forEach((total) => expect(total).toBeGreaterThan(0))
@@ -160,7 +160,7 @@ describe('phraseExceptions', () => {
       .map((morceau) => Number(morceau.match(/^\d+/)[0]))
     const somme = (liste) => liste.reduce((a, b) => a + b, 0)
     expect(somme(dits)).toBe(somme(totaux))
-    expect(phraseExceptions(exceptions, 'alerte')).toContain('1 standby échu')
+    expect(phraseExceptions(exceptions, 'alerte')).toContain('1 standby en retard')
   })
 
   it('dit les fiches passées au Froid, au singulier et au pluriel (L5S-056)', () => {
@@ -171,9 +171,9 @@ describe('phraseExceptions', () => {
     expect(froid(0)).toBe('')
   })
 
-  it('accorde les standby échus au pluriel', () => {
+  it('accorde les standby en retard au pluriel', () => {
     expect(phraseExceptions({ ...VIDE.exceptions, standby_echus: { total: 2, lignes: [] } }, 'attention'))
-      .toBe('2 standby échus.')
+      .toBe('2 standby en retard.')
   })
 })
 
@@ -200,7 +200,7 @@ describe('phrasePeriode et comparaisonPrecedent', () => {
     expect(phrasePeriode({ ...base, reportees: 0 }, 14)).not.toContain('reportée')
     expect(phrasePeriode(base, 14)).not.toContain('reportée')
     expect(phrasePeriode({ ...base, reportees: 1 }, 14)).toBe(
-      'Sur 14 jours : 5 étapes sur 8 traitées à temps (63 %), 1 traitée en retard, 0 sautée, '
+      'Sur 14 jours : 5 étapes sur 8 traitées à temps, 1 traitée en retard, 0 sautée, '
       + '2 toujours en retard — dont 1 reportée au moins une fois.')
     expect(phrasePeriode({ ...base, reportees: 6 }, 14)).toMatch(/ — dont 6 reportées au moins une fois\.$/)
   })
@@ -219,17 +219,28 @@ describe('phrasePeriode et comparaisonPrecedent', () => {
       sens: 'hausse', fleche: '↑',
       texte: '↑ 8 points par rapport à la période précédente (78 %)',
     })
-    expect(comparaisonPrecedent({ a_temps_pct: 85.4, precedent_a_temps_pct: 78.6 }).texte)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 85.4, precedent_a_temps_pct: 78.6 }).texte)
       .toBe('↑ 6 points par rapport à la période précédente (79 %)')
-    expect(comparaisonPrecedent({ a_temps_pct: 80, precedent_a_temps_pct: 81 }).texte)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 80, precedent_a_temps_pct: 81 }).texte)
       .toBe('↓ 1 point par rapport à la période précédente (81 %)')
-    expect(comparaisonPrecedent({ a_temps_pct: 80, precedent_a_temps_pct: 80 }))
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 80, precedent_a_temps_pct: 80 }))
       .toEqual({ sens: 'stable', fleche: '→', texte: '→ Stable par rapport à la période précédente (80 %)' })
   })
 
+  it('L5S-164 19 cas : le compte, sans pourcentage ni comparaison ; 20 cas : le pourcentage et son repère', () => {
+    const v = (du) => ({ ...CONTROLE.verdict, du, a_temps: 12, a_temps_pct: 63.2, precedent_a_temps_pct: 50 })
+    expect(phrasePeriode(v(19), 14)).toContain('12 étapes sur 19 traitées à temps, 3 traitées')
+    expect(phrasePeriode(v(20), 14)).toContain('12 étapes sur 20 traitées à temps (63 %), 3 traitées')
+    expect(comparaisonPrecedent(v(19))).toBe(null)
+    expect(comparaisonPrecedent(v(20)).texte).toContain('(50 %)')
+    expect(partOuCompte(12, 19, 63.2)).toBe('12 sur 19')
+    expect(partOuCompte(12, 20, 60)).toMatch(/^60,0\s%$/)
+    expect([partOuCompte(null, 0, null), partOuCompte(0, 0, 0)]).toEqual(['—', '—'])
+  })
+
   it('rien à comparer si l\'un des deux pourcentages est null', () => {
-    expect(comparaisonPrecedent({ a_temps_pct: null, precedent_a_temps_pct: 80 })).toBe(null)
-    expect(comparaisonPrecedent({ a_temps_pct: 80, precedent_a_temps_pct: null })).toBe(null)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: null, precedent_a_temps_pct: 80 })).toBe(null)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 80, precedent_a_temps_pct: null })).toBe(null)
     expect(comparaisonPrecedent(VIDE.verdict)).toBe(null)
   })
 })
@@ -289,11 +300,11 @@ describe('lignesLecture (« Comment lire ce bloc »)', () => {
   it('la dernière ligne cite les seuils SERVIS, avec l\'accord de « jour ouvré »', () => {
     const niveaux = (seuils) => lignesLecture(seuils).find((l) => l.cle === 'niveaux').texte
     expect(niveaux(CONTROLE.seuils)).toBe(
-      '« Action requise » : un retard de 2 jours ouvrés ou plus, un dossier sans prochaine étape '
+      '« Action requise » : un retard de 2 jours ouvrés ou plus, une fiche sans prochaine étape '
       + 'ou un premier contact hors délai. « À surveiller » : un retard, une tâche en attente '
       + 'depuis 2 jours ouvrés, ou une étape reportée 2 fois.')
     expect(niveaux({ retard_alerte_jours: 1, tache_attente_jours: 5, reports_min: 3 })).toBe(
-      '« Action requise » : un retard de 1 jour ouvré ou plus, un dossier sans prochaine étape '
+      '« Action requise » : un retard de 1 jour ouvré ou plus, une fiche sans prochaine étape '
       + 'ou un premier contact hors délai. « À surveiller » : un retard, une tâche en attente '
       + 'depuis 5 jours ouvrés, ou une étape reportée 3 fois.')
   })
