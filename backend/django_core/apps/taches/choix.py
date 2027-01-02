@@ -149,8 +149,8 @@ class MotifRevoir(models.TextChoices):
 
 class RaisonPropose(models.TextChoices):
     """Raison de chaque ligne de « Proposé », dans cet ordre."""
-    RETARD = 'retard', 'Prévue hier'
     ECHEANCE_PASSEE = 'echeance_passee', 'Échéance passée'
+    RETARD = 'retard', 'Prévue hier'
     ECHEANCE_PROCHE = 'echeance_proche', 'Échéance proche'
     PROCHAINE_ACTION = 'prochaine_action', 'Prochaine action du projet'
     ACTION_SUIVANTE = 'action_suivante', 'Action suivante du projet'

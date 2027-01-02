@@ -63,7 +63,7 @@ Règles transverses (chaque modèle) :
 | `StatutJour` | `conge` · `non_ouvre` · `sans_donnees` · `evalue` | s5a §3.2 |
 | Sections de la journée | `essentiel` « Essentiel » · `journee` « Prévu » · `ce_soir` · `propose` « Proposé pour aujourd'hui » · `a_decider` « À revoir » · `en_attente` · `faites` | spec-7 r3 §4 |
 | `MotifRevoir` (« À revoir » ne garde que ce qui demande une vraie décision) | `reportee_3_fois` · `retard_ancien` (jour prévu ou échéance passés depuis plus de 7 jours) · `activite_passee` (activité ERP due avant J) | A18-M2, A17 |
-| `RaisonPropose` (raison de chaque ligne de Proposé, dans cet ordre) | `retard` (jour prévu passé depuis 7 jours au plus : « prévue hier ») · `echeance_passee` (7 jours au plus) · `echeance_proche` (dans les 2 jours travaillés : « échéance jeudi ») · `prochaine_action` (« prochaine action de {projet} ») · `action_suivante` (2e, 3e… action d'un projet) | A18-M1, M2 |
+| `RaisonPropose` (raison de chaque ligne de Proposé, dans cet ordre) | `echeance_passee` (7 jours au plus ; la première : c'est la seule qui peut faire rater quelque chose, accord du 02/01/2027) · `retard` (jour prévu passé depuis 7 jours au plus : « prévue hier ») · `echeance_proche` (dans les 2 jours travaillés : « échéance jeudi ») · `prochaine_action` (« prochaine action de {projet} ») · `action_suivante` (2e, 3e… action d'un projet) | A18-M1, M2 |
 | `Decision` (sous-ensembles par route, api.md) | `aujourdhui` · `garder` (sa date si ≥ J, sinon J) · `prochain_jour_ouvre` « Reporter à lun. 23 » · `jour` (+ date) · `un_jour` « Plus tard » · `abandonner` | s3, A17 (MAJ-5), spec-7 r3 |
 | `FamilleObligation` | `visite` · `pose` · `intervention` (date seule, bande « Toute la journée », N4) · `touches` (« Suivi des relances ») | s6a, A16-N4, min-21 |
 | `CarteDuMoment` (ordre de priorité) | `retour` · `bilan_hier` · `garder` · `alleger` · `faire_bilan` · `rythme` · `pause` (sollicitation mise en pause) · `revelation` (le brouillon et l'astuce de geste sont posés par le navigateur, spec-7 r3 §4) | spec-7 r3 §4, A17-M1 |
@@ -605,7 +605,7 @@ Contrainte `taches_regsoc_uniq` (company). Écrit par un administrateur seulemen
     l'adresse vérifiée ; aucune redirection suivie vers une adresse non publique (chaque saut revérifié) ; corps ≤ 2 Mo et
     délai ≤ 10 s ; résultat mis en cache 15 minutes ; tout échec → `dernier_etat` (texte lisible), jamais d'exception à l'écran ;
     lecture côté serveur seulement, jamais par le navigateur.
-34. **Proposé** (A18-M1/M2, règle exacte `regles.md` §3.4) : d'abord ce qui presse (`retard`, `echeance_passee`,
+34. **Proposé** (A18-M1/M2, règle exacte `regles.md` §3.4) : d'abord ce qui presse (`echeance_passee`, `retard`,
     `echeance_proche`), puis la PROCHAINE ACTION de chaque projet actif (sa première tâche `a_faire`, non bloquée,
     hors Plus tard, `parent` nul, dans l'ordre `rang_projet`, `id`), projets pris par priorité décroissante puis
     `rang`, puis la 2e action de chaque projet, et ainsi de suite, jusqu'à N = objectif − faites − gardées ouvertes ; ce qui presse s'affiche EN ENTIER, même au-delà de N ; le temps
