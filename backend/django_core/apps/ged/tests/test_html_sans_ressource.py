@@ -1,6 +1,7 @@
 """Le PDF d'un modèle écrit par un utilisateur n'ouvre ni fichier du serveur ni
 adresse du réseau ; la mise en forme, les liens et les images incluses restent."""
 import base64
+import multiprocessing
 import os
 import tempfile
 import threading
@@ -118,6 +119,35 @@ class RessourcesDUnModeleTests(SimpleTestCase):
             with self.subTest(contenu=contenu):
                 self.assertEqual(html_sans_ressource(f'<img src="{code}">'), '<img>')
                 self.assertEqual(css_sans_ressource(f'p{{background:url({code})}}'), 'p{background:none()}')
+
+    def test_le_texte_du_client_s_imprime_tel_quel(self):
+        pdf = self.rendu(
+            '<style>p.a::before{content:"R&D "}</style><p class="a">un</p>'
+            '<p>Dupont&Fils ?a=1&b=2 &#A &#B; &nbsp;fin</p>'
+            '<p><![bad[x]]>section</p>')
+        texte = pdf[0].get_text()
+        for attendu in ('R&D un', 'Dupont&Fils ?a=1&b=2 &#A &#B;', 'section'):
+            self.assertIn(attendu, texte)
+        alt = '<img alt="C:\\temp (plan) /* a */ fin">'
+        self.assertEqual(html_sans_ressource(alt), alt)
+        self.assertEqual(html_sans_ressource('<a href="https://e.com/?a=1&b=2">x</a>'),
+                         '<a href="https://e.com/?a=1&amp;b=2">x</a>')
+
+    def test_une_police_du_serveur_ne_s_ouvre_pas(self):
+        self.assertNotIn('local', css_sans_ressource('@font-face{font-family:f;src:local("DejaVu Sans")}'))
+
+    def test_le_temps_de_lecture_suit_la_longueur(self):
+        """Une longue suite de blancs ou d'ouvertures jamais fermées se lit d'un trait."""
+        blancs = ' ' * 60_000
+        for css in (f'url({blancs}data:{blancs}x', f'url({blancs}x', 'url(' * 30_000, 'url("' * 30_000,
+                    f'src{blancs}x', 'attr(' + blancs, '\\75 ' * 30_000, '/*' * 30_000):
+            with self.subTest(css=css[:12]):
+                lecture = multiprocessing.get_context('fork').Process(target=css_sans_ressource, args=(css,))
+                lecture.start()
+                lecture.join(20)
+                fini = lecture.exitcode == 0
+                lecture.kill()
+                self.assertTrue(fini)
 
     def test_un_modele_ordinaire_ne_change_pas(self):
         html = ('<!DOCTYPE html><html lang="fr"><body><h1>Titre</h1>'

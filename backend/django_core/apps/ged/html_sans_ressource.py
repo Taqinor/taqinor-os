@@ -8,6 +8,7 @@ import base64
 import binascii
 import re
 from html import escape
+from html.entities import html5
 from html.parser import HTMLParser
 from io import BytesIO
 
@@ -29,12 +30,26 @@ _PIXELS_MAX = 50_000_000
 _LIEN = re.compile(r'(?:https?:|mailto:|tel:|#)', re.I)
 
 _ECHAPPEMENT = re.compile(r'\\(?:([0-9a-f]{1,6})\s?|([^0-9a-f\n]))', re.I)
-#: ``url(…)`` en entier quand c'est une image incluse ; sinon son ouverture, hors repère
-#: interne ; et les autres fonctions qui chargent.
+#: Ce qui charge, dans une feuille de style : ``url(…)`` en entier, et l'ouverture des autres
+#: fonctions. Aucune suite de blancs n'est lue deux fois : le temps reste proportionnel au texte.
 _CSS_CHARGE = re.compile(
-    r'url\s*\(\s*(?P<g>["\']?)\s*(?P<image>data:[a-z0-9+/=:;,\s]*)(?P=g)\s*\)'
-    r'|url\s*\((?!\s*["\']?\s*#)'
-    r'|@import|image-set\s*\(|\bsrc\s*\(|\bimage\s*\(|attr\s*\((?!\s*[\w-]+\s*\))', re.I)
+    r'url\((?P<dans>(?:\s*"[^"]*"\s*|\s*\'[^\']*\'\s*|[^"\'()]*)\))?'
+    r'|@import|image-set\s*\(|\b(?:src|image|local)\s*\(|attr\s*\((?!\s*[\w-]+\s*\))', re.I)
+_REPERE = re.compile(r'#[\w:.-]*')
+#: Attributs que personne n'imprime comme un style : leur texte reste tel qu'il est écrit.
+_TEXTES = frozenset({'abbr', 'alt', 'aria-label', 'summary', 'title'})
+
+#: « & » qui n'ouvre pas une référence (« R&D ») : gardé à part le temps de la lecture, qui la
+#: prendrait pour une. Les noms anciens (« &nbsp ») se lisent aussi sans point-virgule.
+_ESPERLUETTE = '\ufdd0'
+_SEULE = re.compile(r'&(?!(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);)([a-z][a-z0-9]*)?', re.I)
+#: Sections « <![…]> » : sans effet en HTML, et la lecture échoue sur certaines.
+_SECTION = re.compile(r'<!\[[^>]*>?')
+
+
+def _esperluette(trouve):
+    nom = trouve[1] or ''
+    return f'&{nom};' if nom in html5 else _ESPERLUETTE + nom
 
 
 def _image_incluse(adresse):
@@ -55,8 +70,11 @@ def _image_incluse(adresse):
 
 
 def _sans_charge(trouve):
-    image = trouve['image'] and _image_incluse(trouve['image'])
-    return f'url({image})' if image else 'none(' + (')' if trouve['image'] is not None else '')
+    if trouve['dans'] is None:
+        return 'none('
+    adresse = trouve['dans'][:-1].strip().strip('"\'').strip()
+    garde = adresse if _REPERE.fullmatch(adresse) else _image_incluse(adresse)
+    return f'url({garde})' if garde else 'none()'
 
 
 def _clair(trouve):
@@ -82,20 +100,20 @@ def css_sans_ressource(css):
 class _Reecriture(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=False)
-        self.sortie, self.dans = [], ''
+        self.sortie, self.dans, self.style = [], '', []
 
     def _attributs(self, balise, attributs):
         for nom, valeur in attributs:
-            valeur = valeur or ''
+            valeur = (valeur or '').replace(_ESPERLUETTE, '&')
             if not _NOM.fullmatch(nom) or nom in _ATTRIBUTS_RETIRES:
                 continue
             if nom in _ADRESSES:
                 propre = valeur.strip()
-                interne = _LIEN.match(propre) if balise == 'a' else propre.startswith('#')
-                valeur = valeur if interne else balise != 'a' and _image_incluse(propre)
+                interne = _LIEN.match(propre) if balise == 'a' else _REPERE.fullmatch(propre)
+                valeur = propre if interne else balise != 'a' and _image_incluse(propre)
                 if not valeur:
                     continue
-            else:
+            elif nom not in _TEXTES:
                 valeur = css_sans_ressource(valeur)
             yield f' {nom}="{escape(valeur)}"'
 
@@ -111,19 +129,29 @@ class _Reecriture(HTMLParser):
 
     def handle_endtag(self, balise):
         if balise == self.dans:
+            self.fin_du_style()
             self.dans = ''
         if balise not in _RETIREES and _NOM.fullmatch(balise):
             self.sortie.append(f'</{balise}>')
 
     def handle_data(self, texte):
+        texte = texte.replace(_ESPERLUETTE, '&')
         if self.dans == 'style':
-            # « & » et « < » n'ont pas de sens en CSS ; ils y cacheraient du HTML.
-            self.sortie.append(css_sans_ressource(re.sub('[&<]', '', texte)))
+            self.style.append(texte)
         elif self.dans not in _MUETTES:
             self.sortie.append(escape(texte, quote=False))
 
+    def fin_du_style(self):
+        """La feuille se relit en entier. « & » et « < » s'y écrivent ensuite en échappement CSS :
+        dans un dessin SVG, ils cacheraient du HTML."""
+        css = css_sans_ressource(''.join(self.style))
+        self.sortie.append(css.replace('&', '\\26 ').replace('<', '\\3c '))
+        self.style = []
+
     def _reference(self, texte):
-        if not self.dans:
+        if self.dans == 'style':
+            self.style.append(texte)
+        elif not self.dans:
             self.sortie.append(texte)
 
     def handle_entityref(self, nom):
@@ -139,6 +167,8 @@ class _Reecriture(HTMLParser):
 
 def html_sans_ressource(html):
     lecture = _Reecriture()
-    lecture.feed(html)
+    html = _SECTION.sub('', html.replace(_ESPERLUETTE, ''))
+    lecture.feed(_SEULE.sub(_esperluette, html))
     lecture.close()
+    lecture.fin_du_style()
     return ''.join(lecture.sortie)
