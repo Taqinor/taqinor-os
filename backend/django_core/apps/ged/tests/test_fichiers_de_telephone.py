@@ -102,7 +102,8 @@ class FichiersDeTelephoneTests(TestCase):
             lien = services.create_partage(document=doc, company=self.co, created_by=self.chef)
             recu = APIClient().get(f'/api/django/ged/public/{lien.token}/')
             self.assertIn(quote(ARABE), recu['Content-Disposition'])
-            self.assertEqual(APIClient().get(f'/api/django/ged/public/{lien.token}/infos/').data['document_nom'], doc.nom)
+            page = APIClient().get(f'/api/django/ged/public/{lien.token}/infos/')
+            self.assertEqual(page.data['document_nom'], doc.nom)
 
     def test_envoi_coupe_en_route_rien_n_est_range(self):
         """La connexion tombe au milieu : le serveur a reçu moins que promis."""

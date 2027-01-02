@@ -372,7 +372,8 @@ class PiecesJointesDesFichesTests(SocieteAvecTousLesRoles):
         self.assertEqual(api.get(f'{GED}vignettes/piece/{piece.pk}/').status_code, ABSENT)
         self.assertEqual(api.get('/api/django/records/attachments-count/', {
             'model': 'ventes.devis', 'id': fiche.pk}).data['count'], 0)
-        self.assertIn(api.patch(f'{PIECES}{piece.pk}/phase/', {'phase': 'avant'}, format='json').status_code, (403, 404))
+        phase = api.patch(f'{PIECES}{piece.pk}/phase/', {'phase': 'avant'}, format='json')
+        self.assertIn(phase.status_code, (403, 404))
         self.assertEqual(api.get(f'{GED}pieces/', {'model': 'ventes.devis', 'id': fiche.pk}).status_code, ABSENT)
 
 
