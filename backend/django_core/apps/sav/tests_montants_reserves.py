@@ -686,6 +686,15 @@ class ContratsEtRetoursParRoleTest(TestCase):
         self.assertEqual(self._lus(equipe, 'contrats-maintenance'),
                          {self.contrat.pk, sans_chantier.pk})
         self.assertEqual(self._lus(equipe, 'warranty-claims'), {self.rma.pk})
+        # L'assistant : même client, contrat du chantier d'une autre équipe.
+        ContratMaintenance.objects.filter(
+            pk__in=[self.contrat.pk, sans_chantier.pk]).update(actif=False)
+        ContratMaintenance.objects.filter(pk=contrat_b.pk).update(
+            client=self.client_obj)
+        for user, attendu in ((equipe, {}), (chef, {self.client_obj.pk})):
+            vus = selectors_assistant._contrats_actifs_par_client(
+                user, [self.client_obj.pk], date(2026, 6, 1))
+            self.assertEqual(set(vus), set(attendu), user.username)
         for url, attendu in (
                 (f'contrats-maintenance/{self.contrat.pk}', 200),
                 (f'contrats-maintenance/{contrat_b.pk}', 404),

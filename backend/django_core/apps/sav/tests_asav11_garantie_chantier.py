@@ -5,6 +5,7 @@ plus « facturable » d'office : couverture « à déterminer », ``facturer`` 4
 Run :
     python manage.py test apps.sav.tests_asav11_garantie_chantier -v2
 """
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -175,6 +176,13 @@ class GarantieChantierTests(TestCase):
         r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
         self.assertEqual(r.data['sous_garantie_effectif_display'],
                          'Décidé, voir « Qui paie ? »')
+        # Décision de l'appareil terminée : de nouveau « à confirmer ».
+        fin = (self.today - timedelta(days=60)).isoformat()
+        Equipement.objects.filter(pk=appareil.pk).update(couverture_decisions=[
+            {**d, 'verdict': 'couvert', 'fin': fin} for d in decisions])
+        r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
+        self.assertEqual(r.data['sous_garantie_effectif_display'],
+                         'À confirmer (garantie de chantier)')
         Ticket.objects.filter(pk=recent.pk).update(couverture_decisions=[])
         r = self.api.post(f'/api/django/sav/tickets/{recent.pk}/facturer/',
                           {}, format='json')

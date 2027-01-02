@@ -280,6 +280,15 @@ class DecisionFacturationTests(TestCase):
         r = self.api.post(f'{BASE}/{seul.pk}/facturer/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)
         self.assertIn('La facture serait vide', r.data['detail'])
+        # Rien de relevé et déplacement offert : toujours pas de facture vide.
+        for verdict in ('payant', 'couvert'):
+            self._decider(seul, materiel=verdict, main_oeuvre=verdict,
+                          deplacement='couvert')
+            r = self.api.post(f'{BASE}/{seul.pk}/facturer/', {}, format='json')
+            self.assertEqual(r.status_code, 409, r.content)
+            self.assertIn('Aucune pièce ni heure', r.data['detail'])
+        self._decider(seul, materiel='payant', main_oeuvre='payant',
+                      deplacement='payant')
         # Des heures, mais aucun taux horaire : rien à écrire non plus.
         seul.heures_main_oeuvre = Decimal('2')
         seul.save(update_fields=['heures_main_oeuvre'])

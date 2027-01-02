@@ -18,14 +18,13 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule
-from authentication.scoping import visible_user_ids
 from core.parseurs import PARSEURS_JSON
 
 from . import activity
 from .droits_sav import EcritureBureauSav
 from .models import Equipement, SavSlaSettings, Ticket, WarrantyClaim
 from .query_params import ENTIER_ID, entier_param
-from .regles_vues import retours_dans_la_portee
+from .regles_vues import retours_lisibles
 from .validations_releve import exiger_objet
 
 RAPPEL = 'Accord du fabricant avant de remplacer.'
@@ -195,13 +194,10 @@ def tickets_dossiers_a_traiter(qs, company):
 # ── Routes ────────────────────────────────────────────────────────────────
 
 def _claims_visibles(user):
-    """Société, puis même portée que les tickets et le parc."""
+    """Société, puis la portée de la liste des retours."""
     qs = WarrantyClaim.objects.filter(company=user.company).select_related(
         'equipement__produit', 'ticket')
-    ids = visible_user_ids(user)
-    if ids is None:
-        return qs
-    return retours_dans_la_portee(qs, user, ids)
+    return retours_lisibles(qs, user)
 
 
 def _claim_ou_404(request, pk):

@@ -32,6 +32,7 @@ SANS_TAUX = ("La main-d'œuvre relevée n'est pas sur la facture : aucun taux "
              'horaire SAV dans les paramètres.')
 SANS_DEPLACEMENT = ('La facture automatique ne porte pas le déplacement : '
                     'ajoutez-le dans Ventes.')
+RIEN_RELEVE = "Aucune pièce ni heure n'est relevée sur ce ticket."
 COUVERT, PAYANT, A_CONFIRMER = 'couvert', 'payant', 'a_confirmer'
 
 _RIEN_ECRIT = "Rien d'écrit au dossier"
@@ -116,6 +117,21 @@ def trois_lignes(date_reference, *, equipement=None, contrat=None,
                 break
         lignes.append({'ligne': cle, **retenue})
     return lignes
+
+
+def travail_tranche(ticket):
+    """Matériel ET main-d'œuvre décidés, sur le ticket ou l'appareil, par une
+    décision encore valable. Aucune requête : sert la liste."""
+    journaux = [porteur.couverture_decisions
+                for porteur in (ticket, ticket.equipement) if porteur]
+    for cle in ('materiel', 'main_oeuvre'):
+        entrees = [derniere_decision(journal, cle) for journal in journaux]
+        retenue = next((e for e in entrees if e is not None), None)
+        if retenue is None or _decidee(
+                retenue, '', ticket.date_reference_couverture,
+        )['verdict'] == A_CONFIRMER:
+            return False
+    return True
 
 
 def _droits_du_contrat(ticket, contrat):
@@ -267,10 +283,11 @@ def _sans_ligne_oubliee(ticket, decision, verdicts):
         oublis.append(SANS_TAUX)
     if verdicts.get('deplacement') == PAYANT:
         oublis.append(SANS_DEPLACEMENT)
-    if not oublis:
-        return decision
     if (heures and taux > 0) or _facturable(ticket, 'materiel', 'facture'):
-        return {**decision, 'avertissement': ' '.join(oublis)}
+        return ({**decision, 'avertissement': ' '.join(oublis)}
+                if oublis else decision)
+    if not oublis:
+        oublis.append(SANS_TAUX if heures else RIEN_RELEVE)
     return {**decision, 'refuse': True, 'http': 409, 'detail': (
         f"{' '.join(oublis)} La facture serait vide : préparez-la dans "
         'Ventes.')}

@@ -111,15 +111,11 @@ def contrats_lisibles(qs, user):
 def retours_lisibles(qs, user):
     """D8 (Reda, 02/01/2027) — même portée pour les retours fabricant :
     l'appareil d'un de ses chantiers, ou un de ses tickets."""
+    from apps.installations.selectors import chantiers_visibles
+
     ids = visible_user_ids(user)
     if ids is None or est_bureau(user):
         return qs
-    return retours_dans_la_portee(qs, user, ids)
-
-
-def retours_dans_la_portee(qs, user, ids):
-    from apps.installations.selectors import chantiers_visibles
-
     return qs.filter(
         Q(created_by__in=ids) | Q(equipement__created_by__in=ids)
         | Q(equipement__installation__in=chantiers_visibles(user))
