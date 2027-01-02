@@ -2,6 +2,15 @@
 
 **correction option poussée : 4a1cb3744b**
 
+**Une capture HTTP touchée** : `GET_leads_panneau-appel.json`, une seule phrase, changée à la main (« l’étape du dimanche » au lieu de « la touche »).
+
+## Deux demandes du suivi (02/01/2027)
+
+- **Texte d'aide de `Lead.decideur`** : « … qui pilote l’étape du dimanche en famille ». Migration `0170_libelle_question_decideur`, de libellé seulement ; la prochaine est
+  donc **0171**. Un test vérifie qu'aucune question servie au panneau d'appel ne dit « touche » (`tests_cad152_panneau_saisie.py`). Empreinte déplacée : `Lead`.
+- **`leads/deleguer/` et `lead_ids` (L5S-096)** : déjà fait, rien à changer. L'aperçu et l'écriture lisent `lead_ids`, et il n'existe pas d'ancien nom à garder : avant L5S-096
+  la route ne choisissait pas de fiches. Preuve : `tests_cad54_reattribution.py::test_la_route_ne_confie_que_les_fiches_cochees`, vert.
+
 ## Puissance du devis accepté, devis retenu, import Odoo (02/01/2027)
 
 | Point | État | Preuve |

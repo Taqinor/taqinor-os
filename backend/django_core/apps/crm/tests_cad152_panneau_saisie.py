@@ -70,6 +70,12 @@ class LaNatureEstLueSurLeChamp(SimpleTestCase):
             else:
                 self.assertIsNone(question['choix'], champ)
 
+    def test_aucune_question_ne_dit_touche(self):
+        """Mot interdit à l'écran : la personne lit « étape »."""
+        for champ, question in _questions().items():
+            self.assertNotRegex(
+                question['question'].lower(), r'\btouches?\b', champ)
+
 
 class LaFormeResteCelleDuContrat(SimpleTestCase):
     def test_chaque_question_a_exactement_les_cles_de_l_exemple_committe(self):
