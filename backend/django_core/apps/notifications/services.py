@@ -984,12 +984,13 @@ def merged_preferences(user, choix=None):
     except Exception:  # pragma: no cover - jamais priver d'un réglage
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
         masques = frozenset()
-    from .chiffres import recues_par_type
+    from .chiffres import jamais_ouvertes, recues_par_type
     from .defauts_role import du_role
     from .reglages import FAMILLE_DE, OBLIGATOIRES, types_reglables
     out = []
     poses = du_role(getattr(user, 'role_id', None))
     recues = recues_par_type(user) if user.pk else {}
+    ignores = jamais_ouvertes(user) if user.pk else ()
     for type_ in types_reglables(user):
         value = type_.value
         if value in masques:
@@ -1010,6 +1011,11 @@ def merged_preferences(user, choix=None):
             'du_role': value in poses and value not in stored,
             # NT-47
             'recues_7_jours': recues.get(value, 0),
+            # NT-55 — proposé une fois : garder est aussi un choix personnel.
+            'jamais_ouverte': (
+                value in ignores and value not in stored
+                and value not in OBLIGATOIRES
+                and (canaux['push'] or canaux['email'])),
         })
     return out
 

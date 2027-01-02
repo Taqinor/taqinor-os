@@ -113,6 +113,24 @@ describe('Mes notifications — par famille (NT-30)', () => {
 })
 
 describe('Reçu ces 7 derniers jours (NT-47)', () => {
+  it('trente jours sans ouverture : une proposition, qui se refuse (NT-55)', async () => {
+    const ignorer = (data) => data.map((t) => ({
+      ...t, jamais_ouverte: t.event_type === 'bcf_late' && !t.personnel }))
+    notificationsApi.getPreferences.mockResolvedValue({ data: ignorer(LISTE) })
+    notificationsApi.regler.mockImplementation((reglages) => Promise.resolve({
+      data: ignorer(LISTE.map((t) => (reglages[0].event_type === t.event_type && !reglages[0].defaut
+        ? { ...t, ...reglages[0], personnel: true } : t))) }))
+    ouvrir()
+    const bloc = await screen.findByRole('region', { name: 'Jamais ouvertes depuis 30 jours' })
+    expect(notificationsApi.regler).not.toHaveBeenCalled()
+    fireEvent.click(within(bloc).getByRole('button', { name: /^Garder/ }))
+    expect(notificationsApi.regler).toHaveBeenCalledWith([{ event_type: 'bcf_late', push: true, email: false }])
+    await waitFor(() => expect(bloc).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Cloche seulement/ }))
+    expect(notificationsApi.regler).toHaveBeenLastCalledWith([{ event_type: 'bcf_late', push: false, email: false }])
+  })
+
   it('range par nombre reçu et coupe sur place, avec retour en arrière', async () => {
     const recues = { stock_low: 2, devis_accepted: 6, devis_opened: 4, chat_mention: 1 }
     const avec = (data) => data.map((t) => ({ ...t, recues_7_jours: recues[t.event_type] || 0 }))

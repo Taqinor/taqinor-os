@@ -109,6 +109,7 @@ _PREFERENCE_LIGNE = inline_serializer('PreferenceEffective', many=True, fields={
     'personnel': serializers.BooleanField(),
     'du_role': serializers.BooleanField(),
     'recues_7_jours': serializers.IntegerField(),
+    'jamais_ouverte': serializers.BooleanField(),
 })
 _PREFERENCE_REQUEST = inline_serializer('PreferenceEcriture', {
     'in_app': BooleenStrict(required=False),

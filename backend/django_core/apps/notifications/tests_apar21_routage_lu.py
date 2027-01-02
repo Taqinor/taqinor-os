@@ -7,6 +7,7 @@ refusée (400).
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db.models import F
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -122,6 +123,39 @@ class RoutageLuTests(TestCase):
         self.assertEqual((sonne(neuf), sonne(choisi)), (True, True))
         self.assertEqual(api.post(
             url, {**regle, 'role': ailleurs.pk}, format='json').status_code, 404)
+
+    def test_trente_jours_sans_ouverture_une_proposition(self):
+        """NT-55 — proposée, jamais imposée ; « garder » la fait taire."""
+        def recevoir(type_, jours, **champs):
+            ligne = Notification.objects.create(
+                company=self.company, recipient=self.commercial,
+                event_type=type_, title='T')
+            quand = timezone.now() - timedelta(days=jours)
+            Notification.objects.filter(pk=ligne.pk).update(
+                created_at=quand, **{
+                    c: quand if v else None for c, v in champs.items()})
+        for type_ in ('stock_low', 'bcf_late', 'relance_due'):
+            for jours in (40, 9, 8, 7, 6, 5):
+                recevoir(type_, jours)
+        recevoir('bcf_late', 4, read_at=True)  # une seule ouverte suffit
+        Notification.objects.filter(  # classée d'office : ne compte pas
+            event_type='relance_due').update(terminee_le=F('created_at'))
+        api = APIClient()
+        api.force_authenticate(self.commercial)
+        url = '/api/django/notifications/preferences/'
+
+        def proposees():
+            return [p['event_type'] for p in api.get(url).data
+                    if p['jamais_ouverte']]
+        avant = {p['event_type']: p for p in api.get(url).data}['stock_low']
+        self.assertTrue(avant['push'])
+        self.assertEqual(proposees(), ['stock_low'])
+        api.post(f'{url}lot/', {'reglages': [{
+            'event_type': 'stock_low', 'push': avant['push'],
+            'email': avant['email']}]}, format='json')
+        apres = {p['event_type']: p for p in api.get(url).data}['stock_low']
+        self.assertEqual(
+            (apres['push'], apres['jamais_ouverte']), (True, False))
 
     def test_chiffres_par_type(self):
         """NT-44 — volume, suite donnée et coupures, réels et par société."""

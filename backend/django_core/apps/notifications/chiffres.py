@@ -1,7 +1,7 @@
 """Ce que les notifications font vraiment : reçues, traitées, coupées."""
 import datetime
 
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, F, Min, Q, Sum
 from django.utils import timezone
 
 from .models import Notification, NotificationPreference
@@ -21,6 +21,28 @@ def recues_par_type(user, jours=7):
             recipient=user, created_at__gte=_depuis(jours),
             programmee_pour__isnull=True)
         .order_by().values_list('event_type').annotate(Sum('occurrences')))
+
+
+#: NT-55 — en dessous, trop peu reçues pour conclure qu'elles ne servent pas.
+ASSEZ_RECUES = 5
+
+
+def jamais_ouvertes(user, jours=30):
+    """NT-55 — les types que ``user`` reçoit depuis plus de ``jours`` jours
+    sans en avoir ouvert un seul dans ce délai. Une ligne classée d'office à
+    la mise en ligne ne dit rien de lui."""
+    depuis = Q(created_at__gte=_depuis(jours))
+    types = (
+        Notification.objects.filter(
+            Q(terminee_le__isnull=True) | ~Q(terminee_le=F('created_at')),
+            recipient=user, programmee_pour__isnull=True)
+        .order_by().values('event_type').annotate(
+            premiere=Min('created_at'),
+            recues=Sum('occurrences', filter=depuis),
+            ouvertes=Count('pk', filter=Q(read_at__gte=_depuis(jours)))))
+    return {t['event_type'] for t in types
+            if t['premiere'] < _depuis(jours) and not t['ouvertes']
+            and (t['recues'] or 0) >= ASSEZ_RECUES}
 
 
 def par_type(company, jours=30):
