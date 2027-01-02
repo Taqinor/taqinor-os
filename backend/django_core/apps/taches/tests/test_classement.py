@@ -479,7 +479,7 @@ class PrioritesTests(unittest.TestCase):
         self.assertEqual([NOMS[i.id] for i, _ in self.classer().lignes], self.TETE + ['R4', 'R3'])
 
     def test_une_echeance_depassee_passe_avant_ce_qui_a_glisse(self):
-        """Mardi 12 du premier essai : priorité haute, échéance la veille, lue 8e sur 8 (accord du fondateur, point 1)."""
+        """Mardi 12 du premier essai : priorité haute, échéance la veille, lue 8e sur 8 (point 1)."""
         hier, avant_hier = J - timedelta(days=1), J - timedelta(days=2)
         depot = [tache(k, priorite=3, jour_prevu=avant_hier) for k in range(1, 8)]
         echafaudage = tache(8, priorite=3, jour_prevu=hier, echeance=hier)

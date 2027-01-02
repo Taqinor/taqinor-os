@@ -825,7 +825,7 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
 | `sans_prochaine_action` | ≥ 1 ouverte ∧ 0 actionnable ; phrase selon la cause (tout pour plus tard / tout attend / tout bloqué) |
 | `tout_fait` | 0 ouverte ∧ F ≥ 1 → « Tout est fait : terminer le projet ? » |
 | `a_l_arret` | ≥ 1 ouverte ∧ jours travaillés dans ]réf, J] ≥ N ; réf = max(dernier `fait_le` du projet, tous niveaux ; date de `statut_depuis`) ; N = `projet_arret_jours` (10, 5-30) |
-| `echeance_menacee` | `echeance` ∧ ≥ 1 ouverte ∧ un signal : (a) `echeance < J` ; (b) k ouvertes datées (`jour_prevu` ou `echeance`) après elle ; (c) une étape finit après elle ; (d) si « comprendre mon rythme » allumé ET F28 ≥ 5 : besoin = ⌈O × J28 / F28⌉ > reste |
+| `echeance_menacee` | `echeance` ∧ ≥ 1 ouverte ∧ un signal : (a) `echeance < J` ; (b) k ouvertes datées (`jour_prevu` ou `echeance`) après elle ; (c) une étape finit après elle ; (d) si « comprendre mon rythme » allumé ET F28 ≥ 5 : besoin = ⌈O × J28 / F28⌉ > reste ; (e) F28 < 5 et plus d'une ouverte par jour travaillé, aujourd'hui compris (fondateur, 02/01/2027 ; ne lit pas le rythme, donc vrai aussi rythme éteint) |
 | `neglige(projets, faites_14j)` | P actif, ≥ 1 actionnable, `statut_depuis` ≤ J − 14 : négligé ⇔ d(P) = 0 ∧ ∃ Q actif de priorité strictement inférieure avec d(Q) ≥ 1 ; d = tâches du projet faites (tous niveaux) sur 14 jours calendaires ; Q nommé = le plus avancé (d max), égalité → priorité plus haute, puis `rang` |
 | `constat_projets` | « {actifs} projets actifs, {k} ont avancé ces 7 jours » (≥ 1 faite tous niveaux en 7 jours calendaires) ; seuls les projets actifs nés il y a 7 jours ou plus comptent, aucun → constat omis (R3-010) |
 
@@ -840,10 +840,10 @@ m10). Ordre des signaux affichés : `echeance_menacee`, `a_l_arret`, `neglige`, 
 | Projet neuf | créé aujourd'hui, 0 tâche | aucun ; « À planifier » (actif ∧ `planification_le` nul ∧ 0 ouverte) |
 | Neuf resté vide 10 jours | créé 03/11, 0 tâche | aucun (0 ouverte : ni arrêt, ni prochaine action) ; « À planifier » |
 | Neuf avec tâches, rien fait | créé 03/11, 3 ouvertes | `a_l_arret` (10 jours travaillés depuis `statut_depuis`) |
-| 2 tâches | 1 faite le 03/11, 1 ouverte ; F28 = 1 | « 1 sur 2 » ; `a_l_arret` (10) ; signal (d) muet (F28 < 5) |
+| 2 tâches | 1 faite le 03/11, 1 ouverte ; F28 = 1 | « 1 sur 2 » ; `a_l_arret` (10) ; signal (d) muet (F28 < 5), (e) seulement s'il y a une échéance |
 | 2 tâches, férié | idem, 06/11 férié | 9 jours travaillés → pas à l'arrêt |
 | Sans échéance | — | jamais `echeance_menacee` |
-| Échéance tenable ? | F28 8, J28 20, O 12, reste 15 | (d) : besoin 30 > 15 → `echeance_menacee` ; F28 = 4 → (d) absent |
+| Échéance tenable ? | F28 8, J28 20, O 12, reste 15 | (d) : besoin 30 > 15 → `echeance_menacee` ; F28 = 4 → (d) absent, (e) absent (12 ≤ 16) |
 | Retour de congé | dernière faite 30/10, congé 02-13/11, 06/11 férié | 2 jours travaillés (16, 17/11) → pas à l'arrêt |
 | Tout pour plus tard | 2 ouvertes `quelque_jour` | `sans_prochaine_action` (« tout est pour plus tard ») |
 | Tout fait | 5 faites, 0 ouverte | `tout_fait` |
