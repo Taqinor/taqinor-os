@@ -1,5 +1,13 @@
 # Rapport — moteur d'enregistrement de la fiche du lead
 
+**félicitations : le montant DÉFILE de 0 jusqu'au total TTC pendant 3,2 s, et les deux valeurs ont été lues en cours de défilement ; pas un défaut parce que la valeur finale est exactement le total du devis.**
+
+- Source du montant : `frontend/src/pages/crm/leads/SigneDialog.jsx:203-211` passe à la fête le TTC de l'option choisie (`chosenDetail.ttc`), sinon `total_affiche` / `total_ttc` du devis. Aucune autre source, aucune remise, aucun arrondi.
+- Affichage : `frontend/src/ui/DealSignedCelebration.jsx:58-71` (`useCountUp`) affiche `cible × (1 − (1 − p)⁴)`, p allant de 0 à 1 en 3,2 s. Calcul rejoué le 02/01/2027 : 42 450,12 sur 42 500 correspond à p = 0,815 (2,61 s) ; 75 390,97 sur 75 500 à p = 0,805 (2,58 s). Les deux lectures tombent au même instant du défilement, ce qui confirme la cause.
+- À p = 1 la formule rend la cible exacte ; avec « réduire les animations », le total s'affiche directement (`DealSignedCelebration.jsx:153`).
+- Rien poussé pour ce point. Non vérifié à l'écran : je n'ai pas rejoué la fête dans un navigateur. Pour un prochain essai : lire le montant au moins 4 s après le clic.
+- Les mineurs de l'essai 5 sont notés pour le lot d'après ; rien n'est poussé sur la branche pour eux avant « PR ouverte ».
+
 **correction sortie de Signé poussée : 1e30dbc47a**
 
 ### Sortie de « Signé » depuis la fiche (bloquant de l'essai 4), 02/01/2027
