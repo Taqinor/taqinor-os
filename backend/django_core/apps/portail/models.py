@@ -308,7 +308,7 @@ class PaiementFacturePortail(models.Model):
         return f'Paiement facture #{self.facture_id} ({self.statut})'
 
 
-class AvisVirementPortail(models.Model):
+class AvisVirementPortail(TenantModel):
     """PT-25 — le client dit avoir viré le règlement d'une facture.
 
     Un AVIS, jamais un paiement : la facture reste due tant que le bureau n'a
@@ -344,7 +344,7 @@ class AvisVirementPortail(models.Model):
         return f'Virement annoncé {self.montant} ({self.date_virement})'
 
 
-class LienDossierClient(models.Model):
+class LienDossierClient(TenantModel):
     """PT-24 (D-PP-24) — le lien « Votre dossier » d'un client, sans compte.
 
     Le jeton EST l'autorisation : long, imprévisible, 30 jours, refermé par le
