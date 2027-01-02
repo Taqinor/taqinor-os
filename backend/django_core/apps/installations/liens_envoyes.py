@@ -1,6 +1,7 @@
 """PT-44, PT-45 — les liens de suivi remis aux clients : ouverts ou non, lus ou non,
 à refaire. Lus par l'écran « Liens envoyés » du portail. Un lien fermé n'y figure
 que si son client en demande un nouveau."""
+import hashlib
 import logging
 from collections import defaultdict
 
@@ -13,8 +14,22 @@ from .models import Installation, InstallationActivity, Intervention, OuvertureL
 
 logger = logging.getLogger(__name__)
 
-#: Question V — marque, dans le fil du chantier, la coupure du lien de CETTE intervention.
+#: Question V — marque, dans le fil du chantier, la coupure du lien de CETTE intervention :
+#: ``…:<intervention>:<empreinte du lien coupé>``. Le lien lui-même n'y est jamais écrit.
 MARQUE_COUPURE = 'lien_suivi_coupe:'
+
+
+def _empreinte(jeton):
+    return hashlib.sha256(jeton.encode()).hexdigest()[:32]
+
+
+def intervention_du_lien_coupe(jeton):
+    """L'intervention dont ``jeton`` était le lien quand le bureau l'a coupé, tant qu'elle n'en a pas
+    de neuf : le client qui le rouvre peut en demander un. ``None`` sinon."""
+    coupure = InstallationActivity.objects.filter(
+        field__startswith=MARQUE_COUPURE, field__endswith=f':{_empreinte(jeton)}').first()
+    return coupure and Intervention.objects.select_related('installation').filter(
+        pk=coupure.field.split(':')[1], company=coupure.company_id, lien_client_token__isnull=True).first()
 
 
 def noter_ouverture(intervention):
@@ -60,7 +75,7 @@ def _lire_jours_de_pose(company, interventions):
 
 def _coupures(company, **filtre):
     """``{intervention: {id, par, le}}`` : la dernière coupure de chaque lien, lue dans le fil du chantier."""
-    return {int(a.field.removeprefix(MARQUE_COUPURE)): {
+    return {int(a.field.split(':')[1]): {
         'id': a.pk, 'le': a.created_at,
         'par': (a.user.get_full_name() or a.user.username) if a.user else None,
     } for a in InstallationActivity.objects.filter(
@@ -116,10 +131,10 @@ def couper(company, clients, intervention_id, user):
                           installation__client__in=clients).first())
         if interv is None:
             return None
-        interv.lien_client_token = None
+        empreinte, interv.lien_client_token = _empreinte(interv.lien_client_token), None
         interv.save(update_fields=['lien_client_token'])
         log_note(interv.installation, user, "Lien de suivi du client coupé : l'ancien lien ne s'ouvre plus.",
-                 cite=f'{MARQUE_COUPURE}{interv.pk}')
+                 cite=f'{MARQUE_COUPURE}{interv.pk}:{empreinte}')
     return interv
 
 
