@@ -45,6 +45,7 @@ vi.mock('../../api/adminopsApi', () => ({
 import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
 import crmApi from '../../api/crmApi'
+import { choisirSon } from '../../features/notifications/son'
 import NotificationBell from './NotificationBell'
 import NotificationsPage from '../../features/notifications/NotificationsPage'
 import { signalerNotificationsRecues } from '../../lib/evenementsNotification'
@@ -324,6 +325,28 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     expect(screen.getByText('Ticket confié')).toBeInTheDocument()
   })
 
+  it('une information n’émet pas de son, l’urgent oui, sauf si la personne l’a coupé (NT-54)', async () => {
+    const jouer = vi.fn()
+    const noeud = () => ({ connect: vi.fn(), start: jouer, stop: vi.fn(), frequency: {},
+      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() } })
+    vi.stubGlobal('AudioContext', class { createOscillator = noeud; createGain = noeud })
+    const arriver = async (id, severity) => {
+      servir([{ id, title: `L${id}`, read: false, severity, created_at: '2027-01-02T09:00:00Z' }, ...deux])
+      notificationsApi.unreadCount.mockResolvedValue({ data: { unread: id, a_faire: id } })
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+      await attendre()
+    }
+    await arriver(10, 'info')
+    expect(jouer).not.toHaveBeenCalled()
+    await arriver(11, 'critique')
+    expect(jouer).toHaveBeenCalledTimes(1)
+    choisirSon(false)
+    await arriver(12, 'critique')
+    expect(jouer).toHaveBeenCalledTimes(1)
+    choisirSon(true)
+    vi.unstubAllGlobals()
+  })
+
   it('Échap ferme la cloche et rend le focus à son bouton (NT-37)', () => {
     expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'Escape' })
@@ -512,6 +535,16 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     expect(notificationsApi.terminer).not.toHaveBeenCalled()
   })
 
+  it('la densité choisie tient après rechargement (NT-56)', async () => {
+    await ouvrir()
+    fireEvent.click(screen.getByRole('radio', { name: 'Compact' }))
+    cleanup()
+    await ouvrir()
+    expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked()
+    expect(screen.getByText('Visite à valider').closest('.nl-compact')).not.toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Confort' }))
+  })
+
   it('une arrivée n’entre qu’à la demande', async () => {
     await ouvrir()
     notificationsApi.list.mockResolvedValue({ data: { results: [
@@ -523,13 +556,3 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     expect(screen.getByText('Arrivée à l’instant')).toBeInTheDocument()
   })
 })
-  it('la densité choisie tient après rechargement (NT-56)', async () => {
-    await ouvrir()
-    fireEvent.click(screen.getByRole('radio', { name: 'Compact' }))
-    cleanup()
-    await ouvrir()
-    expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked()
-    expect(screen.getByText('Visite à valider').closest('.nl-compact')).not.toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: 'Confort' }))
-  })
-
