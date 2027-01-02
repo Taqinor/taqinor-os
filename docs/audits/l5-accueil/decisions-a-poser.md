@@ -106,11 +106,29 @@ Les chiffres de relance CRM de l'accueil suivent ce que le rôle voit dans le CR
 leads, donc reçoit les relances de toute la société, alors que H3 dit « ceux de la personne » hors Directeur et
 Administrateur. Deux choix : garder (il dirige l'équipe), ou ne lui montrer que les siennes.
 
-## E. OUVERTE, posée à Reda par le poste (02/01/2027) : ces rôles décident-ils leur propre étape ?
+## E. RÉPONDUE par Reda le 02/01/2027, transmise par le poste (session Ventes) : qui décide une étape réservée à un rôle ?
 
-Depuis `c0d681fc08`, une étape n'est décidée que par le rôle qu'elle demande, et approuver exige toujours le niveau responsable. Une
-étape réservée à un rôle sous ce niveau n'est donc décidable que par le Directeur. **Rien n'est construit avant la réponse.**
-Liste obtenue en appliquant la règle réelle aux six modèles livrés (20 étapes) et aux rôles livrés avec l'ERP.
+**Ses mots : « Named role + Director ».** La question posée recommandait : le rôle que nomme l'étape (plus le Directeur), et un
+modèle qui nomme un rôle inexistant ne s'installe pas tant qu'un rôle n'est pas choisi. Aucun circuit n'est installé en production
+(selon le poste). Sa réponse porte sur qui décide ; l'installation est la **recommandation du poste jointe à sa réponse**.
+
+**Construit, en correctif à appliquer par le poste : `etape-role-seul.patch`** (le moteur est dans `core`, hors de nos dossiers) :
+- une étape réservée à un rôle est vue et décidée par un compte qui porte CE rôle, même sous le niveau responsable, et par le
+  Directeur ; par les quatre portes (boîte, route directe, lot de la boîte, lot du moteur). Le demandeur ne décide jamais la sienne ;
+- installer un modèle dont une étape nomme un rôle absent de la société est refusé (409), en nommant l'étape et le rôle ; l'appel
+  accepte un rôle choisi par étape (`roles`). Aucun écran n'installe ces modèles aujourd'hui : rien à dessiner.
+
+**Ce que je n'ai pas changé, à savoir :**
+- « Administrateur » et « Responsable » restent des NIVEAUX, pas des noms de rôle : une étape « Responsable » se décide par tout
+  compte de niveau responsable ou administrateur. Les règles d'approbation existantes les écrivent ainsi ;
+- le suppléant nommé d'un absent décide à sa place (décision H5), y compris pour un Commercial absent ; l'Administrateur garde
+  sa propre demande quand il a le droit de décider l'étape ;
+- « Directeur » se reconnaît à son droit, pas à son nom : un rôle créé sous ce nom sans ce droit ne décide rien.
+
+**Reste ouvert, hors de nos dossiers** : l'avis « Approbation demandée » part aux seuls responsables
+(`apps/notifications/signals.py`). Un Commercial voit son étape dans la boîte et au nombre du menu, mais ne reçoit pas d'avis.
+
+État d'avant la réponse : la règle d'alors appliquée aux six modèles livrés (20 étapes) et aux rôles livrés avec l'ERP.
 
 **Rôle existant, sous le niveau responsable : 6 étapes**
 | Modèle de circuit | Étape | Rôle demandé |
@@ -122,8 +140,7 @@ Liste obtenue en appliquant la règle réelle aux six modèles livrés (20 étap
 | Onboarding chantier (lancement installation) | 3. Validation du matériel et du stock | Magasinier |
 | Réclamation SAV complexe | 2. Diagnostic technique sur site | Technicien |
 
-**Rôle qui n'existe pas parmi les rôles livrés : 8 étapes**, elles aussi au Directeur seul, sauf si la société a créé un rôle de ce
-nom ayant le niveau responsable. Répondre « oui » à la question ne les débloque pas : il faut aussi dire à quel rôle chacune revient.
+**Rôle qui n'existe pas parmi les rôles livrés : 8 étapes**, sur quatre modèles, qui ne s'installeront donc plus sans choisir un rôle.
 | Modèle de circuit | Étape | Rôle demandé |
 |---|---|---|
 | Onboarding chantier (lancement installation) | 1. Préparation du dossier technique | Bureau d’études |
@@ -136,7 +153,7 @@ nom ayant le niveau responsable. Répondre « oui » à la question ne les débl
 | Réclamation SAV complexe | 3. Arbitrage de la prise en charge | Responsable SAV |
 
 Les six autres étapes : deux demandent le Directeur, deux « Responsable commercial », une « Responsable », une est automatique.
-Non vérifié : si la production a installé un de ces modèles, et quels rôles elle a créés (lecture de la production, au poste).
+Non vérifié ici : quels rôles la production a créés.
 
 ## À dire en montrant les maquettes
 - « Approuver et envoyer » est une proposition : aujourd'hui, approuver une remise débloque l'envoi sans envoyer.

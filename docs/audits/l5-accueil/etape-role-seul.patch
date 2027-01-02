@@ -1,0 +1,508 @@
+diff --git a/backend/django_core/apps/reporting/approbations.py b/backend/django_core/apps/reporting/approbations.py
+index 3cd5372a2b..94d8fa51d6 100644
+--- a/backend/django_core/apps/reporting/approbations.py
++++ b/backend/django_core/apps/reporting/approbations.py
+@@ -788,7 +788,7 @@ MOTIF_FORMULAIRE_SEUL = 'Cette étape porte un formulaire : décidez-la seule.'
+ 
+ 
+ def _approuver_en_masse_suppleant(company, user, steps, motif):
+-    """L5 (H5) — le lot d'un suppléant sans palier propre, que
++    """L5 (H5) — le lot d'un suppléant sans droit propre, que
+     ``core.workflow.approuver_en_masse`` refuse en entier : mêmes bornes (une
+     seule nature de demande), chaque étape décidée « au nom de » par le chemin
+     d'une décision seule."""
+@@ -860,8 +860,7 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
+         return resultats
+ 
+     # Une étape tenue d'un absent se décide « au nom de » : par l'autre chemin.
+-    if (not core_workflow.a_palier_approbateur(user)
+-            or any(droits[s.id].au_nom_de for s in steps)):
++    if any(droits[s.id].au_nom_de for s in steps):
+         return resultats + _approuver_en_masse_suppleant(
+             company, user, steps, motif)
+ 
+diff --git a/backend/django_core/apps/reporting/approbations_droits.py b/backend/django_core/apps/reporting/approbations_droits.py
+index b544e195e8..6545fa2c03 100644
+--- a/backend/django_core/apps/reporting/approbations_droits.py
++++ b/backend/django_core/apps/reporting/approbations_droits.py
+@@ -173,8 +173,13 @@ def _droit_palier(demandeur_id, decideur):
+     ``automation.services.verifier_decideur_approval`` et
+     ``core.workflow.verifier_decideur``. H7 — celle du Directeur lui revient,
+     en passe-outre ; l'Administrateur garde sa décision journalisée."""
+-    if not decideur.approbateur:
+-        return Droit(False, MOTIF_PALIER)
++    return _droit_hors_sa_demande(
++        demandeur_id, decideur, decideur.approbateur, MOTIF_PALIER)
++
++
++def _droit_hors_sa_demande(demandeur_id, decideur, peut, refus):
++    if not peut:
++        return Droit(False, refus)
+     if decideur.est(demandeur_id):
+         if not decideur.admin:
+             return Droit(False, MOTIF_PROPRE_DEMANDE)
+@@ -184,8 +189,8 @@ def _droit_palier(demandeur_id, decideur):
+ 
+ def _droit_palier_ou_suppleant(objet, demandeur_id, decideur, etape=None):
+     """``_droit_palier``, sinon celui d'un absent qu'il remplace (H5). G1 —
+-    avec ``etape``, le rôle qu'elle demande s'y ajoute, pour l'un comme pour
+-    l'autre."""
++    avec ``etape``, ``core.workflow.peut_decider_etape`` remplace le palier,
++    pour l'un comme pour l'autre."""
+     from apps.automation.services import delegant_pour
+     from core import workflow as core_workflow
+ 
+@@ -193,12 +198,14 @@ def _droit_palier_ou_suppleant(objet, demandeur_id, decideur, etape=None):
+         return (core_workflow.a_palier_approbateur(compte) if etape is None
+                 else core_workflow.peut_decider_etape(compte, etape))
+ 
+-    droit = _droit_palier(demandeur_id, decideur)
++    if etape is None or not etape.step_def.role_requis.strip():
++        refus = MOTIF_PALIER
++    else:
++        refus = core_workflow.motif_refus_etape(etape)
++    droit = _droit_hors_sa_demande(
++        demandeur_id, decideur, peut(decideur.user), refus)
+     if droit.peut:
+-        if peut(decideur.user):
+-            return droit
+-        droit = Droit(False, core_workflow.MOTIF_ROLE.format(
+-            etape.step_def.role_requis))
++        return droit
+     absent = delegant_pour(
+         decideur.user, company_id=objet.company_id, demandeur_id=demandeur_id,
+         peut=peut, delegants=decideur.delegants())
+diff --git a/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py b/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py
+index a34c971855..1d7f63befa 100644
+--- a/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py
++++ b/backend/django_core/apps/reporting/tests_wfl16_inbox_masse.py
+@@ -180,9 +180,12 @@ class EtapeAuRoleRequisTests(TestCase):
+                 ('Directeur', ['roles_gerer', 'passe_outre_directeur']),
+                 ('Administrateur', ['roles_gerer']),
+                 ('Commercial responsable', ['users_voir']),
+-                ('Technicien responsable', ['users_voir']))}
++                ('Technicien responsable', ['users_voir']),
++                ('Commercial', ['crm_voir']),
++                ('Technicien', ['installations_voir']),
++                ('Magasinier', ['stock_voir']))}
+ 
+-    def _etape(self, role):
++    def _etape(self, role, demandeur=None):
+         wf = WorkflowDefinition.objects.create(
+             company=self.company, code=f'g1-{role}', nom=role)
+         WorkflowStepDefinition.objects.create(
+@@ -190,7 +193,7 @@ class EtapeAuRoleRequisTests(TestCase):
+             type_approbation=WorkflowStepDefinition.APPROBATION_ROLE)
+         return core_workflow.etape_courante_de(
+             core_workflow.demarrer_workflow(
+-                wf, self.company, self.company, now=NOW))
++                wf, self.company, self.company, user=demandeur, now=NOW))
+ 
+     def _accepte_par(self, compte, step):
+         """Les quatre réponses, chaque décision annulée après lecture."""
+@@ -229,7 +232,10 @@ class EtapeAuRoleRequisTests(TestCase):
+                 ('Responsable', {'Administrateur', *responsables}),
+                 ('Responsable commercial', {'Commercial responsable'}),
+                 ('Directeur', set()),
+-                ('Magasinier', set()),
++                ('Commercial', {'Commercial'}),
++                ('Technicien', {'Technicien'}),
++                ('Magasinier', {'Magasinier'}),
++                ('Chef de chantier', set()),
+                 ('', {'Administrateur', *responsables})):
+             step = self._etape(role)
+             for nom, compte in self.comptes.items():
+@@ -255,3 +261,37 @@ class EtapeAuRoleRequisTests(TestCase):
+         self.assertEqual(
+             (reponses['boite'], reponses['directe'], reponses['lot']),
+             (True, True, True))
++
++    def test_un_commercial_absent_se_fait_remplacer_pour_son_etape(self):
++        from apps.automation.models import ApprovalDelegation
++        now = timezone.now()
++        suppleant = self.comptes['Technicien']
++        step = self._etape('Commercial')
++        ApprovalDelegation.objects.create(
++            company=self.company, suppleant=suppleant,
++            delegant=self.comptes['Commercial'],
++            date_debut=now - datetime.timedelta(days=1),
++            date_fin=now + datetime.timedelta(days=1))
++        reponses = self._accepte_par(suppleant, step)
++        self.assertEqual(
++            (reponses['boite'], reponses['directe'], reponses['lot']),
++            (True, True, True))
++
++    def test_le_demandeur_ne_decide_jamais_sa_propre_etape(self):
++        compte = self.comptes['Commercial']
++        self.assertEqual(
++            self._accepte_par(compte, self._etape('Commercial', compte)),
++            dict.fromkeys(
++                ('boite', 'directe', 'lot', 'lot du moteur'), False))
++
++    def test_un_role_nomme_directeur_sans_son_droit_ne_decide_pas(self):
++        from apps.roles.models import Role
++        faux = User.objects.create_user(
++            username='g1 faux', password='x', company=self.company,
++            role=Role.objects.create(
++                company=self.company, nom='directeur',
++                permissions=['crm_voir']))
++        self.assertEqual(
++            self._accepte_par(faux, self._etape('Directeur')),
++            dict.fromkeys(
++                ('boite', 'directe', 'lot', 'lot du moteur'), False))
+diff --git a/backend/django_core/core/tests/test_ntwfl31_modeles_verticaux_solaire.py b/backend/django_core/core/tests/test_ntwfl31_modeles_verticaux_solaire.py
+index e1a2634658..80d441aec4 100644
+--- a/backend/django_core/core/tests/test_ntwfl31_modeles_verticaux_solaire.py
++++ b/backend/django_core/core/tests/test_ntwfl31_modeles_verticaux_solaire.py
+@@ -11,6 +11,7 @@ from core import workflow_templates
+ from core.models import (
+     FormulaireDefinition, WorkflowDefinition, WorkflowStepDefinition,
+ )
++from core.tests.test_workflow_templates import roles_des_modeles
+ 
+ CODES_VERTICAUX = (
+     'validation_devis_forte_remise',
+@@ -91,6 +92,8 @@ class InstallationModelesVerticauxTests(TestCase):
+     def setUpTestData(cls):
+         cls.company = make_company('ntwfl31', 'NTWFL31')
+         cls.autre = make_company('ntwfl31-autre', 'NTWFL31 Autre')
++        for company in (cls.company, cls.autre):
++            roles_des_modeles(company)
+ 
+     def test_reclamation_sav_complexe_trois_etapes_avec_formulaire(self):
+         definition, created = workflow_templates.installer_modele_workflow(
+diff --git a/backend/django_core/core/tests/test_workflow_templates.py b/backend/django_core/core/tests/test_workflow_templates.py
+index b870a66df1..daa997e3b3 100644
+--- a/backend/django_core/core/tests/test_workflow_templates.py
++++ b/backend/django_core/core/tests/test_workflow_templates.py
+@@ -85,11 +85,21 @@ class CatalogueShapeTests(TestCase):
+             workflow_templates.get_modele_workflow('inexistant')
+ 
+ 
++def roles_des_modeles(company):
++    """Les rôles que demandent les modèles livrés, créés dans ``company``."""
++    for tpl in workflow_templates.WORKFLOW_TEMPLATES:
++        for step in tpl['steps']:
++            if step['role_requis']:
++                company.roles.get_or_create(nom=step['role_requis'])
++
++
+ class InstallServiceTests(TestCase):
+     @classmethod
+     def setUpTestData(cls):
+         cls.company = Company.objects.create(nom='Install Co')
+         cls.other = Company.objects.create(nom='Autre Co')
++        for company in (cls.company, cls.other):
++            roles_des_modeles(company)
+ 
+     def test_install_creates_definition_and_steps(self):
+         definition, created = workflow_templates.installer_modele_workflow(
+@@ -214,12 +224,46 @@ class WorkflowTemplateEndpointTests(TestCase):
+         resp = self._install(self.admin, {'code': 'nope'})
+         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+ 
++    def test_un_role_inconnu_refuse_l_installation_puis_un_role_choisi_passe(
++            self):
++        corps = {'code': 'onboarding_chantier'}
++        self.company.roles.create(nom='Magasinier')
++        resp = self._install(self.admin, corps)
++        self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
++        self.assertIn(
++            'l’étape « Préparation du dossier technique » est réservée au '
++            'rôle « Bureau d’études »', resp.data['detail'])
++        self.assertNotIn('« Magasinier »', resp.data['detail'])
++        self.assertFalse(WorkflowDefinition.objects.exists())
++
++        self.company.roles.create(nom='Technicien responsable')
++        # Un rôle choisi qui n'existe pas non plus reste refusé.
++        resp = self._install(
++            self.admin, {**corps, 'roles': {'1': 'Inventé'}})
++        self.assertIn('« Inventé »', resp.data['detail'])
++
++        choisi = 'Technicien responsable'
++        resp = self._install(self.admin, {
++            **corps, 'roles': {'1': choisi, '2': choisi, '4': choisi}})
++        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
++        self.assertEqual(
++            list(WorkflowDefinition.objects.get().steps.order_by('ordre')
++                 .values_list('role_requis', flat=True)),
++            [choisi, choisi, 'Magasinier', choisi])
++
++    def test_les_roles_d_une_autre_societe_ne_comptent_pas(self):
++        roles_des_modeles(Company.objects.create(nom='Voisine'))
++        resp = self._install(self.admin, {'code': 'relance_devis'})
++        self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
++        self.assertIn('« Commercial »', resp.data['detail'])
++
+     def test_install_corps_non_objet_400_jamais_500(self):
+         # ERR-ENF11-FUZZ-CORE — `[null, null]` levait AttributeError (500).
+         resp = self._install(self.admin, [None, None])
+         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+ 
+     def test_install_creates_then_idempotent(self):
++        roles_des_modeles(self.company)
+         resp = self._install(self.resp, {'code': 'relance_devis'})
+         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+         self.assertTrue(resp.data['created'])
+@@ -239,6 +283,7 @@ class WorkflowTemplateEndpointTests(TestCase):
+         # Même si le corps tente d'injecter une autre société, c'est celle de
+         # l'utilisateur qui est utilisée (jamais lue du corps).
+         other = Company.objects.create(nom='Pirate Co')
++        roles_des_modeles(self.company)
+         resp = self._install(
+             self.admin,
+             {'code': 'rappel_garantie', 'company': other.pk},
+diff --git a/backend/django_core/core/views.py b/backend/django_core/core/views.py
+index 843d14eed7..ce7a218f12 100644
+--- a/backend/django_core/core/views.py
++++ b/backend/django_core/core/views.py
+@@ -210,6 +210,9 @@ _WORKFLOW_INSTALLE = inline_serializer('WorkflowInstalle', {
+ _INSTALLER_WORKFLOW = inline_serializer('WorkflowInstallerRequest', {
+     'code': ChoixDocumente(
+         [m['code'] for m in workflow_templates.liste_modeles_workflow()]),
++    'roles': drf_serializers.DictField(
++        child=ChaineStricte(max_length=80), required=False,
++        help_text='Rôle choisi par étape : {"1": "Commercial"}.'),
+ })
+ 
+ 
+@@ -257,9 +260,11 @@ class WorkflowTemplateViewSet(viewsets.ViewSet):
+         Corps : ``{"code": "<code-du-modele>"}``. ``company`` est TOUJOURS
+         imposée côté serveur (``request.user.company``) — jamais lue du corps.
+         Idempotent : réinstaller un modèle déjà présent ne crée aucun doublon
+-        et renvoie 200 (au lieu de 201).
++        et renvoie 200 (au lieu de 201). ``roles`` (``{"<ordre>": "<rôle>"}``)
++        choisit le rôle d'une étape ; 409 tant qu'une étape en demande un que
++        la société n'a pas.
+         """
+-        code = corps_valide(request, _INSTALLER_WORKFLOW)['code']
++        corps = corps_valide(request, _INSTALLER_WORKFLOW)
+         company = getattr(request.user, 'company', None)
+         if company is None:
+             return Response(
+@@ -268,7 +273,7 @@ class WorkflowTemplateViewSet(viewsets.ViewSet):
+             )
+         try:
+             definition, created = workflow_templates.installer_modele_workflow(
+-                company, code)
++                company, corps['code'], corps.get('roles'))
+         except workflow_templates.ModeleWorkflowInconnu as exc:
+             return Response(
+                 {'detail': str(exc)},
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index 1638f127bc..ba62ceb6d7 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -753,28 +753,48 @@ def _mots_du_role(libelle):
+     return frozenset(sans_accent.casefold().split())
+ 
+ 
+-def porte_le_role(user, step):
+-    """L5 G1 — ``user`` porte-t-il le rôle que demande l'étape ? S'AJOUTE au
+-    palier approbateur, ne le remplace jamais. Sans rôle demandé, tout
+-    approbateur ; ``None`` (système) et le Directeur toujours.
++#: Ce que ``role_requis`` nomme sans être le nom d'un rôle de la société :
++#: les matrices écrivent le palier, et le Directeur se reconnaît à son droit.
++_PALIERS_NOMMES = (
++    {'admin'}, {'administrateur'}, {'responsable'}, {'directeur'})
++
++
++def role_existe(company, libelle):
++    """``libelle`` désigne-t-il un palier, ou un rôle de ``company`` ?"""
++    mots = _mots_du_role(libelle)
++    return mots in _PALIERS_NOMMES or any(
++        _mots_du_role(nom) == mots
++        for nom in company.roles.values_list('nom', flat=True))
++
++
++def peut_decider_etape(user, step):
++    """Décision du fondateur du 02/01/2027 (« Named role + Director ») : une
++    étape réservée à un rôle se décide par un compte qui porte CE rôle, quel
++    que soit son palier, et par le Directeur ; personne d'autre. Sans rôle
++    demandé, tout approbateur.
+ 
+     ``role_requis`` est un texte libre : « Administrateur »/``admin`` et
+-    « Responsable » désignent un palier (les matrices les écrivent ainsi),
+-    tout autre libellé est le nom d'un rôle."""
+-    demande = _mots_du_role(step.step_def.role_requis)
+-    if user is None or not demande or passe_outre.est_directeur(user):
++    « Responsable » désignent un palier, tout autre libellé est le nom d'un
++    rôle."""
++    if user is None:
++        return False
++    if passe_outre.est_directeur(user):
+         return True
+-    if demande in ({'admin'}, {'administrateur'}):
+-        return bool(getattr(user, 'is_admin_role', False))
+-    if demande == {'responsable'}:
++    demande = _mots_du_role(step.step_def.role_requis)
++    if not demande or demande == {'responsable'}:
+         return a_palier_approbateur(user)
++    if demande in ({'admin'}, {'administrateur'}):
++        return (a_palier_approbateur(user)
++                and bool(getattr(user, 'is_admin_role', False)))
+     role = getattr(user, 'role', None)
+-    return role is not None and _mots_du_role(role.nom) == demande
++    return (demande != {'directeur'} and role is not None
++            and _mots_du_role(role.nom) == demande)
+ 
+ 
+-def peut_decider_etape(user, step):
+-    """Le palier approbateur ET le rôle que demande l'étape."""
+-    return a_palier_approbateur(user) and porte_le_role(user, step)
++def motif_refus_etape(step):
++    """Pourquoi un compte ne peut pas décider cette étape."""
++    role = step.step_def.role_requis
++    return MOTIF_ROLE.format(role) if role.strip() else MOTIF_PALIER
+ 
+ 
+ def verifier_decideur(
+@@ -783,20 +803,19 @@ def verifier_decideur(
+     approbateur. Une décision prise AU NOM d'un délégant (NTWFL3) vaut le
+     palier du délégant. ``user=None`` (système) passe toujours. APAR76 —
+     refuse aussi le ``demandeur`` qui déciderait sa propre étape. L5 G1 —
+-    avec ``step``, exige aussi le rôle que l'étape demande."""
++    avec ``step``, c'est ``peut_decider_etape`` qui répond."""
+     from django.core.exceptions import PermissionDenied
+ 
+     if user is None:
+         return
+     if decide_sa_propre_demande(user, demandeur):
+         raise PermissionDenied(MOTIF_PROPRE_DEMANDE)
+-    approbateurs = [
+-        u for u in (user, on_behalf_of) if a_palier_approbateur(u)]
+-    if not approbateurs:
+-        raise PermissionDenied(MOTIF_PALIER)
+-    if step is not None and not any(
+-            porte_le_role(u, step) for u in approbateurs):
+-        raise PermissionDenied(MOTIF_ROLE.format(step.step_def.role_requis))
++    comptes = (user, on_behalf_of)
++    if step is None:
++        if not any(a_palier_approbateur(u) for u in comptes):
++            raise PermissionDenied(MOTIF_PALIER)
++    elif not any(peut_decider_etape(u, step) for u in comptes):
++        raise PermissionDenied(motif_refus_etape(step))
+ 
+ 
+ def decide_step(
+@@ -901,9 +920,11 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
+     Lève ``ValueError`` si la sélection est vide ou mélange plusieurs
+     cohortes (types d'objet ou paliers différents) — aucune approbation
+     « à peu près identique » n'est acceptée."""
+-    verifier_decideur(user)  # APAR46 — avant tout : jamais un lot partiel
+     moment = _resolve_now(now)
+     selection = list(steps)
++    # APAR46 — avant tout : qui ne peut en décider aucune est refusé.
++    if not any(peut_decider_etape(user, s) for s in selection):
++        verifier_decideur(user)
+     if not selection:
+         raise ValueError("Aucune étape sélectionnée.")
+ 
+@@ -933,10 +954,9 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
+         if not est_son_tour(step):
+             exclusions.append({'step_id': step.pk, 'motif': MOTIF_PAS_SON_TOUR})
+             continue
+-        if not porte_le_role(user, step):  # L5 G1
++        if user is not None and not peut_decider_etape(user, step):  # L5 G1
+             exclusions.append({
+-                'step_id': step.pk,
+-                'motif': MOTIF_ROLE.format(step.step_def.role_requis)})
++                'step_id': step.pk, 'motif': motif_refus_etape(step)})
+             continue
+         # H7 — la sienne se décide seule, avec un motif écrit.
+         if (user is not None and step.instance.demandeur_id == user.pk
+diff --git a/backend/django_core/core/workflow_templates.py b/backend/django_core/core/workflow_templates.py
+index 62af32c58a..932a4c6d9d 100644
+--- a/backend/django_core/core/workflow_templates.py
++++ b/backend/django_core/core/workflow_templates.py
+@@ -27,10 +27,12 @@ import copy as _copy
+ 
+ from django.db import transaction
+ 
++from core.conflit_etat import ConflitEtat
+ from core.models import (
+     WorkflowDefinition,
+     WorkflowStepDefinition,
+ )
++from core.workflow import role_existe
+ 
+ __all__ = [
+     'WORKFLOW_TEMPLATES',
+@@ -39,6 +41,7 @@ __all__ = [
+     'installer_modele_workflow',
+     'dupliquer_definition_workflow',
+     'ModeleWorkflowInconnu',
++    'RoleDeModeleInconnu',
+ ]
+ 
+ 
+@@ -372,6 +375,10 @@ WORKFLOW_TEMPLATES = [
+ ]
+ 
+ 
++class RoleDeModeleInconnu(ConflitEtat):
++    """Une étape du modèle demande un rôle que la société n'a pas."""
++
++
+ class ModeleWorkflowInconnu(ValueError):
+     """Levée quand un ``code`` ne correspond à aucun modèle du catalogue."""
+ 
+@@ -412,7 +419,7 @@ def get_modele_workflow(code):
+ 
+ 
+ @transaction.atomic
+-def installer_modele_workflow(company, code):
++def installer_modele_workflow(company, code, roles=None):
+     """Installe (idempotemment) le modèle ``code`` pour ``company``.
+ 
+     Crée un ``WorkflowDefinition`` (FG366) + ses ``WorkflowStepDefinition`` à
+@@ -424,9 +431,16 @@ def installer_modele_workflow(company, code):
+     Retourne ``(definition, created)`` où ``created`` indique si l'installation
+     a effectivement matérialisé une nouvelle définition.
+ 
+-    Lève ``ModeleWorkflowInconnu`` si ``code`` n'est pas au catalogue.
++    ``roles`` (``{ordre: rôle}``, optionnel) : le rôle choisi pour une étape,
++    à la place de celui du modèle.
++
++    Lève ``ModeleWorkflowInconnu`` si ``code`` n'est pas au catalogue, et
++    ``RoleDeModeleInconnu`` si une étape demande un rôle que la société n'a
++    pas (fondateur, 02/01/2027) : personne, hors le Directeur, ne pourrait la
++    décider.
+     """
+     tpl = get_modele_workflow(code)
++    roles = roles or {}
+ 
+     # NTWFL25 — un ``code`` désigne une LIGNÉE de versions : on réutilise la
+     # dernière version active, à défaut la plus récente (sans ce repli, une
+@@ -439,6 +453,22 @@ def installer_modele_workflow(company, code):
+     if existing is not None:
+         return existing, False
+ 
++    role_de = {
++        step['ordre']: (roles.get(str(step['ordre']))
++                        or step.get('role_requis', ''))
++        for step in tpl['steps']}
++    manquants = [
++        f"l’étape « {step['nom']} » est réservée au rôle "
++        f"« {role_de[step['ordre']]} »"
++        for step in tpl['steps']
++        if role_de[step['ordre']]
++        and not role_existe(company, role_de[step['ordre']])]
++    if manquants:
++        raise RoleDeModeleInconnu(
++            'Ce modèle ne peut pas être installé : ' + ' ; '.join(manquants)
++            + '. Votre société n’a pas ce rôle : choisissez un rôle existant '
++              'pour chaque étape citée.')
++
+     definition = WorkflowDefinition.objects.create(
+         company=company,
+         code=tpl['code'],
+@@ -453,7 +483,7 @@ def installer_modele_workflow(company, code):
+             nom=step['nom'],
+             type_approbation=step['type_approbation'],
+             sla_heures=step['sla_heures'],
+-            role_requis=step.get('role_requis', ''),
++            role_requis=role_de[step['ordre']],
+             escalade_vers=step.get('escalade_vers', ''),
+             formulaire=_materialiser_formulaire(company, step.get('formulaire')),
+         )

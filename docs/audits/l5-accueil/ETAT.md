@@ -8,7 +8,7 @@ seule PR ouverte de la campagne L5. **Rien n'est fusionné, rien n'est en ligne.
 
 **Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Les deux correctifs
 (rôle exigé par une étape, **défaut présent aussi sur `main`** ; « Ma file ») sont APPLIQUÉS par le poste : `c0d681fc08`, ne pas les
-réappliquer. Question ouverte chez Reda, rien à construire avant sa réponse : `decisions-a-poser.md` § E.
+réappliquer. **§ E RÉPONDUE (« Named role + Director », 02/01) : correctif À APPLIQUER PAR LE POSTE, `etape-role-seul.patch`**, puis rejouer sur cette tête.
 **Rejeu du poste sur `325fbf18f`, trois points (détail : fin de `revue-ecran-0201.md`)** : total d'un lot, corrigé ; « Ma file », correctif
 appliqué par le poste (`ma-file-retards-nommes.patch`) ; ≡ couvert au téléphone : **`main` fait pareil, pas corrigé ici**.
 
@@ -44,7 +44,7 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
 11. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 12. La revue d'écran du 02/01, à rejouer : liste dans `revue-ecran-0201.md`.
 
-**CI sur `b5ddd26776`** : tests serveur et parcours navigateur (e2e) verts ; rouge sur deux contrôles, tout vient d'ici et est corrigé ensuite. `frontend-static` : survol de la bande « À traiter » non limité aux appareils à souris (`frontend-lint` ne fait que le répéter). `stage-names`, 5 gardes : réponse 404 de la fiche sans forme (garde et son test), `api-contracts.md` pas régénéré, 6 lignes de test copiées, tâches à plusieurs propriétaires dans un plan à un seul. CI des corrections : à lire sur la PR.
+**CI sur `e52713a122`** : 37 contrôles verts, aucun rouge, 6 non joués. `etape-role-seul.patch` n'y est PAS encore passé. Joué ici, branche + correctif : 6 044 tests serveur, seuls les 5 échecs d'environnement connus ; avant le correctif, 6 des nouveaux contrôles échouent ; gardes sans nouvel échec.
 
 ### 1. Fait
 | Étape | Fichier | État |
@@ -102,7 +102,7 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Contrôle du schéma d'API en mode strict, migrations manquantes, toutes les gardes | sans erreur |
 
 ### 3. Attend le poste
-1. Lire la CI de la PR 1822, prouver la file à l'écran (ordinateur, téléphone, WebKit).
+1. Appliquer `etape-role-seul.patch`, lire la CI de la PR 1822, prouver la file à l'écran (ordinateur, téléphone, WebKit).
 2. Ligne de base de K6 (clics, écrans) et K7 (tailles, cibles) sur l'ERP d'essai, avec chaque rôle.
 3. Production, lecture seule : approbations par semaine et par source, délai de décision, part au téléphone et en lot,
    demandes bloquées par une absence, avis envoyés par personne et par jour, premier écran ouvert après connexion.
@@ -114,7 +114,7 @@ Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par 
    précédente ? (défaut du § 2)
 
 ### 4. Attend le fondateur
-- Une question de fond : § E de `decisions-a-poser.md`. Restent ses références visuelles et ses mots d'ambiance (`decisions-a-poser.md` § C).
+- § E est répondue. Restent ses références visuelles et ses mots d'ambiance (`decisions-a-poser.md` § C).
 
 ### 5. Choix pris seul (réversibles ; jamais des décisions de Reda)
 - Délégation : la posent, la changent et la retirent l'absent lui-même ou un administrateur. Un responsable ne le fait plus pour
