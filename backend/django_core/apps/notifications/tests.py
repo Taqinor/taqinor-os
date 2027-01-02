@@ -1616,10 +1616,11 @@ class VolumeEtDeuxSocietesTests(TestCase):
             # Ici toute la table est à cette personne : seul cas où la relire
             # en entier serait juste.
             curseur.execute('SET LOCAL enable_seqscan = off')
+            curseur.execute('SET LOCAL enable_bitmapscan = off')
             curseur.execute(f'EXPLAIN (ANALYZE, FORMAT JSON) {du_compteur}')
             plan = str(curseur.fetchone()[0])
         self.assertIn('notif_cloche_idx', plan)
-        self.assertNotIn("'Rows Removed by Filter'", plan)
+        self.assertIn("'Rows Removed by Filter': 0", plan)
 
     def _rafale(self, event_type, dossier, lien):
         with self.captureOnCommitCallbacks(execute=True):
