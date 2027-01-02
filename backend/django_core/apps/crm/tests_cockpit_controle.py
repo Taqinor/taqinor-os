@@ -572,7 +572,8 @@ class _Base(TestCase):
         return self._etape(lead, _jour(5))
 
     def _controle(self, **kw):
-        return cs.controle_suivi(self.company, self.acteur, **kw)
+        return cl.avec_regle_premier_contact(
+            cs.controle_suivi(self.company, self.acteur, **kw))
 
 
 # ═══════════════════════════════════════════════════════════════════════════

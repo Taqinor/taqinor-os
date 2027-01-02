@@ -1452,3 +1452,28 @@ class PremierContactDeuxChiffresTests(_Base):
         carte, controle = self._deux_listes(lundi)
         self.assertEqual(carte, {vendredi, samedi})
         self.assertEqual(controle, {vendredi})
+
+    def test_la_regle_du_controle_est_servie_en_clair(self):
+        """La phrase dit les deux écarts avec la carte : les jours fermés et
+        les fiches reprises de l'ancien CRM ; sans délai, aucune phrase."""
+        reprise = self._nouveau(GEL - datetime.timedelta(hours=30),
+                                source=Lead.Source.ODOO_IMPORT_TEST)
+        self.assertEqual(self._deux_listes(GEL), ({reprise}, set()))
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+
+        def regle():
+            with frozen(GEL):
+                return api.get(f'{URL}controle/').data['exceptions'][
+                    'premier_contact_hors_delai']['regle']
+
+        CompanyProfile.objects.filter(company=self.company).update(
+            lead_sla_hours=24)
+        self.assertEqual(regle(), CONTRAT_CONTROLE['exemple']['exceptions'][
+            'premier_contact_hors_delai']['regle'])
+        CompanyProfile.objects.filter(company=self.company).update(
+            lead_sla_hours=48)
+        self.assertIn('depuis 48 h ou plus', regle())
+        CompanyProfile.objects.filter(company=self.company).update(
+            lead_sla_hours=0)
+        self.assertIsNone(regle())
