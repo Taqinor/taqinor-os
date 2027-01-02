@@ -3,8 +3,8 @@
 ## Reprendre ici (mis à jour le 02/01/2027, session cloud)
 
 **Régime : EXISTANT · L5.** Plan `PLAN_AUDIT_SAV.md` : 252 cochées, 0 ouverte. Aucune case cochée par cette session.
-Branche : `l5-sav/campagne`, `main` du 02/01/2027 (après Ventes lot 2) fusionné dedans. **PR 1823 ouverte**, CI à suivre jusqu'au vert par
-cette session. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
+Branche : `l5-sav/campagne`, `main` du 02/01/2027 (après Ventes lot 2) fusionné dedans. **PR 1823 fermée le 02/01 par le poste**, le temps que
+Reporting passe ; les correctifs sont poussés, le poste la rouvre à son tour. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
 
 ### Revue d'écran du poste (commit `f12c4cb25`) : corrigée, à rejouer
 Chaque point a un essai qui échouait avant. « Vu ici » = rejoué dans un vrai navigateur, dans le conteneur, le 02/01.
@@ -70,7 +70,7 @@ déjà ouverts, décision en tête de fiche, clôture sur un écran, historique 
 Relu dans la base. Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
 
 ### Tests joués ici le 02/01/2027, dans le conteneur (pas la CI GitHub)
-- Code avec `main` du 02/01 (après Ventes lot 2) : serveur, module SAV entier, 1 501 essais verts ; écrans, 4 595 essais node verts, lint
+- Code avec `main` du 02/01 (après Ventes lot 2) : serveur, module SAV entier, 1 501 essais verts ; écrans, 4 595 essais node et 20 810 essais de composants verts, lint
   sans erreur. Gardes de la CI : toutes vertes sauf deux auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
 - Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
   migrations des autres modules sont passées aussi, aucune en attente.
