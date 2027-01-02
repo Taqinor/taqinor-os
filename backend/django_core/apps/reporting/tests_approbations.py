@@ -795,7 +795,7 @@ class TestSlaJoursServi(ApprobationsBase):
         resp = api.get(self._url())
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data, {
-            'items': [], 'total': 0,
+            'items': [], 'total': 0, 'a_decider': 0,
             'sla_jours': ApprobationSlaConfig.DEFAULT_SLA_JOURS,
             'vue': 'a_decider', 'voit_tout': False})
 
@@ -1381,6 +1381,106 @@ class TestDroitEgalDecision(RolesBase):
                     self.assertEqual(
                         (ligne.user, ligne.company, ligne.object_id),
                         (directeur, self.company, str(it['id'])))
+
+    def test_directeur_par_les_routes_directes(self):
+        """H7, H11 — Paramètres appelle les routes des automatisations : même
+        garde que la boîte, même ligne au journal, motif gardé."""
+        directeur = self.comptes['Directeur']
+        api = self._api(directeur)
+        routes = {'automation': 'approvals',
+                  'demande_libre': 'approval-requests'}
+        for geste in ('approve', 'reject'):
+            self._demandes(directeur, self.tiers)
+            for it in self._siennes(directeur, tuple(routes)):
+                with self.subTest(source=it['source'], geste=geste):
+                    url = (f"/api/django/automation/{routes[it['source']]}/"
+                           f"{it['id']}/{geste}/")
+                    entetes = {'X-Taqinor-Passe-Outre': 'directeur'}
+                    avant = self._passe_outre_au_journal().count()
+                    resp = api.post(url, {}, format='json')
+                    self.assertEqual(resp.status_code, 409, resp.data)
+                    self.assertEqual(resp.data['passe_outre'], 'directeur')
+                    resp = api.post(url, {}, format='json', headers=entetes)
+                    self.assertEqual(resp.status_code, 400, resp.data)
+                    self.assertEqual(
+                        self._passe_outre_au_journal().count(), avant)
+                    resp = api.post(
+                        url, {'motif_passe_outre': 'Urgence'}, format='json',
+                        headers=entetes)
+                    self.assertEqual(resp.status_code, 200, resp.data)
+                    self.assertEqual(
+                        self._passe_outre_au_journal().count(), avant + 1)
+                    modele = (AutomationApproval
+                              if it['source'] == 'automation'
+                              else ApprovalRequest)
+                    self.assertEqual(modele.objects.get(
+                        pk=it['id']).decision_note, 'Urgence')
+
+    def test_le_motif_de_la_route_directe_est_garde(self):
+        """H11 — et l'administrateur y décide comme avant, sans accord."""
+        admin = self.comptes['Administrateur']
+        for demandeur in (self.tiers, admin):
+            attente = AutomationApproval.objects.create(
+                company=self.company, requested_by=demandeur,
+                status=AutomationApproval.Status.PENDING)
+            resp = self._api(admin).post(
+                f'/api/django/automation/approvals/{attente.pk}/reject/',
+                {'motif': 'Trop cher'}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            attente.refresh_from_db()
+            self.assertEqual(attente.decision_note, 'Trop cher')
+
+    def test_nombre_du_directeur_et_passe_outre_servis(self):
+        """Le nombre de l'onglet est celui de la pastille, pas la longueur de
+        la liste ; « Mes demandes » et la fiche disent aussi le passe-outre."""
+        from apps.reporting.approbations_droits import compter_a_decider
+        directeur = self.comptes['Directeur']
+        self._demandes(directeur, self.tiers)
+        api = self._api(directeur)
+        data = api.get(self._url()).data
+        self.assertEqual(data['a_decider'], compter_a_decider(directeur))
+        self.assertLess(data['a_decider'], data['total'])
+        (sienne,) = self._siennes(directeur, ('automation',))
+        self.assertTrue(sienne['passe_outre'])
+        suivies = api.get(self._url(), {'vue': 'mes_demandes'}).data
+        self.assertIsNone(suivies['a_decider'])
+        self.assertTrue(next(
+            it for it in suivies['items'] if it['source'] == 'automation')[
+                'passe_outre'])
+
+    def test_noms_et_detail_d_une_demande(self):
+        """Un nom, pas un identifiant ; deux demandes du même type se
+        distinguent par ce que leur auteur a écrit."""
+        self.tiers.first_name, self.tiers.last_name = 'Salma', 'Chraibi'
+        self.tiers.save()
+        ApprovalRequest.objects.create(
+            company=self.company, demandeur=self.tiers,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Note de frais',
+                palier_approbateur='responsable'),
+            payload={'montant': '450', 'tiers': 'Hôtel Atlas',
+                     'reference': 'F-12'})
+        (it,) = [it for it in self._api(self.comptes['Responsable']).get(
+            self._url()).data['items'] if it['source'] == 'demande_libre']
+        self.assertEqual(it['demandeur'], 'Salma Chraibi')
+        self.assertEqual(it['detail'], 'Hôtel Atlas · Référence : F-12')
+
+    def test_formulaire_incomplet_se_dit_sans_cacher_l_etape(self):
+        from core.models import FormulaireDefinition
+        WorkflowStepDefinition.objects.update(
+            formulaire=FormulaireDefinition.objects.create(
+                company=self.company, nom='L5', schema=[
+                    {'nom': 'km', 'type': 'nombre', 'requis': True}]))
+        core_workflow.demarrer_workflow(
+            self.circuit, self.company, self.company, user=self.tiers)
+        responsable = self.comptes['Responsable']
+        (it,) = self._api(responsable).get(self._url()).data['items']
+        self.assertTrue(it['peut_decider'])
+        self.assertIn('formulaire', it['detail'])
+        self.assertEqual(self._decider_seule(
+            responsable, 'workflow', it['id']).status_code, 400)
+        self.assertEqual(self._decider_seule(
+            responsable, 'workflow', it['id'], 'refuser').status_code, 200)
 
     def test_passe_outre_du_seul_directeur(self):
         """L'en-tête n'ouvre rien aux autres ; l'Administrateur garde sa

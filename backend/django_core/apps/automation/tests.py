@@ -1539,14 +1539,13 @@ class SodGuardTests(TestCase):
             company=self.co, request_type=req_type,
             demandeur=self.admin, payload={})
         api = auth(self.admin)  # demandeur == approbateur, MÊME s'il est admin
-        # Un admin qui tente d'approuver SA PROPRE demande n'est PAS un
-        # override légitime (l'override sert à débloquer une demande d'un
-        # AUTRE utilisateur, pas à contourner sa propre auto-approbation) —
-        # mais notre garde traite tout admin comme override explicite : on
-        # vérifie ici que l'override est bien audité plutôt que silencieux.
+        # L5 (H7) — un admin sans rôle fin est Directeur : sur SA demande, il
+        # doit l'accord écrit, ici comme dans la boîte d'approbations.
+        url = f'/api/django/automation/approval-requests/{req.pk}/approve/'
+        self.assertEqual(api.post(url, {}, format='json').status_code, 409)
         resp = api.post(
-            f'/api/django/automation/approval-requests/{req.pk}/approve/',
-            {}, format='json')
+            url, {'motif_passe_outre': 'Urgence'}, format='json',
+            headers={'X-Taqinor-Passe-Outre': 'directeur'})
         # L'admin PEUT (override) mais l'action est journalisée distinctement.
         self.assertEqual(resp.status_code, 200, resp.data)
         from apps.audit.models import AuditLog

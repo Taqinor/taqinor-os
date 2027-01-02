@@ -409,10 +409,8 @@ class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMix
                                    serializers.ModelSerializer):
     # ASEC30 — délégant et suppléant d'une autre société = id absent (400).
     same_company_fields = ('delegant', 'suppleant')
-    delegant_nom = serializers.CharField(
-        source='delegant.username', read_only=True, default=None)
-    suppleant_nom = serializers.CharField(
-        source='suppleant.username', read_only=True, default=None)
+    delegant_nom = serializers.SerializerMethodField()
+    suppleant_nom = serializers.SerializerMethodField()
     # ENF11 — dates rendues en UTC (``…Z``) : le fuseau local rendait un
     # décalage historique (-00:30:20) invalide en RFC 3339 pour les dates
     # anciennes que le schéma accepte.
@@ -420,6 +418,16 @@ class ApprovalDelegationSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMix
         default_timezone=datetime.timezone.utc)
     date_fin = serializers.DateTimeField(
         default_timezone=datetime.timezone.utc)
+
+    def _nom(self, compte) -> str:
+        """Le nom d'une personne, son identifiant seulement à défaut."""
+        return compte.get_full_name() or compte.username
+
+    def get_delegant_nom(self, ligne) -> str:
+        return self._nom(ligne.delegant)
+
+    def get_suppleant_nom(self, ligne) -> str:
+        return self._nom(ligne.suppleant)
 
     class Meta:
         model = ApprovalDelegation

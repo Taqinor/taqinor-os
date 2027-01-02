@@ -300,6 +300,7 @@ _FICHE_REPONSE = inline_serializer('ApprobationsFicheReponse', {
     'etat': drf_serializers.CharField(),
     'peut_decider': drf_serializers.BooleanField(),
     'motif_blocage': drf_serializers.CharField(allow_null=True),
+    'passe_outre': drf_serializers.BooleanField(),
     'ma_demande': drf_serializers.BooleanField(),
     'complement_possible': drf_serializers.BooleanField(),
     'montant': drf_serializers.JSONField(allow_null=True),

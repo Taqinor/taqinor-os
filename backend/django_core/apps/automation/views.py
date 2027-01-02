@@ -24,11 +24,12 @@ from authentication.mixins import TenantMixin
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole,
 )
+from core import passe_outre
 from core.champs_stricts import ChaineStricte, EntierStrict, entier_ou_400
 from core.conflit_etat import ConflitEtat
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 
-from . import engine, services
+from . import engine, sa_demande, services
 from .actions import ACTIONS_INDISPONIBLES, set_field_champs_autorises
 from .models import (
     ActionType, ApprovalDelegation, ApprovalRequest, ApprovalRequestType,
@@ -69,6 +70,31 @@ def _rule_ou_400(params):
 
 _STATUS = OpenApiParameter('status', OpenApiTypes.STR, required=False)
 _SANS_CORPS = extend_schema(request=None)
+
+
+def _reponse_de_decision(vue, demande, demandeur_id, approuvee, decider):
+    """Décide par les routes directes, sous la garde de la boîte : sur SA
+    demande, le Directeur écrit pourquoi (H7)."""
+    user = vue.request.user
+    la_sienne = (demande.status == demande.Status.PENDING
+                 and demandeur_id == user.pk
+                 and passe_outre.est_directeur(user))
+    try:
+        if la_sienne:
+            sa_demande.exiger_accord(vue.request, user)
+        decider()
+    except (services.DecisionInterdite, engine.SodViolation) as exc:
+        return Response({'detail': str(exc)}, status=403)
+    except (services.DecisionError, services.ApprovalError,
+            sa_demande.MotifRequis) as exc:
+        return Response({'detail': str(exc)}, status=400)
+    if la_sienne:
+        sa_demande.tracer_decision(demande, approuvee, vue.request, user)
+    return Response(vue.get_serializer(demande).data)
+
+
+class MotifDecisionSerializer(drf_serializers.Serializer):
+    motif = drf_serializers.CharField(required=False, allow_blank=True)
 
 
 class NoteDecisionSerializer(drf_serializers.Serializer):
@@ -461,7 +487,8 @@ class AutomationApprovalViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(status=status)
         return qs
 
-    @extend_schema(request=None, responses=AutomationApprovalSerializer)
+    @extend_schema(request=MotifDecisionSerializer,
+                   responses=AutomationApprovalSerializer)
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
         """Approuve une approbation en attente et relance l'action différée."""
@@ -470,18 +497,18 @@ class AutomationApprovalViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     def _decider(self, *, approve):
         """APAR17 — approve/reject passent par LE service de décision
         (verrou ``select_for_update``, palier + SOD YEVNT11/APAR46,
-        ``run_approved`` après commit) : plus de copie divergente ici."""
+        ``run_approved`` après commit) : plus de copie divergente ici. H11 :
+        le motif reçu est gardé avec la décision."""
         approval = self.get_object()
-        try:
-            services.decider_approval(
-                approval, approve=approve, user=self.request.user)
-        except services.DecisionError as exc:
-            return Response({'detail': str(exc)}, status=400)
-        except services.DecisionInterdite as exc:
-            return Response({'detail': str(exc)}, status=403)
-        return Response(self.get_serializer(approval).data)
+        motif = str(self.request.data.get('motif') or '')
+        return _reponse_de_decision(
+            self, approval, approval.requested_by_id, approve,
+            lambda: services.decider_approval(
+                approval, approve=approve, user=self.request.user,
+                motif=motif or passe_outre.motif_ecrit(self.request)))
 
-    @extend_schema(request=None, responses=AutomationApprovalSerializer)
+    @extend_schema(request=MotifDecisionSerializer,
+                   responses=AutomationApprovalSerializer)
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
         """Rejette une approbation en attente : l'action n'est jamais lancée."""
@@ -638,35 +665,26 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
         return Response(
             self.get_serializer(req).data, status=status.HTTP_201_CREATED)
 
+    def _decider(self, *, approve):
+        req = self.get_object()
+        note = self.request.data.get('note', '') or ''
+        return _reponse_de_decision(
+            self, req, req.demandeur_id, approve,
+            lambda: services.decide_request(
+                req, decider=self.request.user, approve=approve,
+                note=note or passe_outre.motif_ecrit(self.request)))
+
     @extend_schema(request=NoteDecisionSerializer,
                    responses=ApprovalRequestSerializer)
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
-        req = self.get_object()
-        try:
-            services.decide_request(
-                req, decider=request.user, approve=True,
-                note=request.data.get('note', '') or '')
-        except engine.SodViolation as exc:
-            return Response({'detail': str(exc)}, status=403)
-        except services.ApprovalError as exc:
-            return Response({'detail': str(exc)}, status=400)
-        return Response(self.get_serializer(req).data)
+        return self._decider(approve=True)
 
     @extend_schema(request=NoteDecisionSerializer,
                    responses=ApprovalRequestSerializer)
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
-        req = self.get_object()
-        try:
-            services.decide_request(
-                req, decider=request.user, approve=False,
-                note=request.data.get('note', '') or '')
-        except engine.SodViolation as exc:
-            return Response({'detail': str(exc)}, status=403)
-        except services.ApprovalError as exc:
-            return Response({'detail': str(exc)}, status=400)
-        return Response(self.get_serializer(req).data)
+        return self._decider(approve=False)
 
     @extend_schema(request=DemandeInfoSerializer,
                    responses=ApprovalRequestSerializer)

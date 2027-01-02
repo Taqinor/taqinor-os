@@ -13,7 +13,7 @@ from django.utils import timezone
 from . import approbations
 from .approbations import ETAT_EN_ATTENTE
 from .approbations_droits import (
-    Decideur, demandeur_de, droit_sur, objets_en_attente)
+    Decideur, Droit, demandeur_de, droit_sur, objets_en_attente)
 
 ETAT_APPROUVEE = 'approuvee'
 ETAT_REFUSEE = 'refusee'
@@ -203,20 +203,18 @@ class Suivi:
         return objet.decided_by, objet.decided_at, objet.decision_note, absent
 
     def _decidable(self, source, objet):
-        """``(peut_decider, motif_blocage, attend, au nom de)`` d'une
-        demande qui attend."""
+        """``(droit, attend)`` d'une demande qui attend."""
         if self._sous_plan(source, objet):
-            return False, MOTIF_PLAN_ACHAT, [], None
-        droit = droit_sur(source, objet, self.decideur)
-        return (droit.peut, droit.motif, self.attendus.noms(source, objet),
-                droit.au_nom_de)
+            return Droit(False, MOTIF_PLAN_ACHAT), []
+        return (droit_sur(source, objet, self.decideur),
+                self.attendus.noms(source, objet))
 
     def ligne(self, source, objet):
         etat = etat_de(source, objet)
         par, le, motif, absent = self._decision(source, objet, etat)
-        peut, blocage, attend, remplace = (
+        droit, attend = (
             self._decidable(source, objet)
-            if etat == ETAT_EN_ATTENTE else (False, None, [], None))
+            if etat == ETAT_EN_ATTENTE else (Droit(False), []))
         demandeur = demandeur_de(source, objet)
         ma_demande = self.decideur.est(getattr(demandeur, 'pk', None))
         return {
@@ -225,12 +223,14 @@ class Suivi:
             'decide_par': approbations.nom_de(par),
             'decide_le': le,
             'motif': motif or None,
-            'au_nom_de': approbations._au_nom_de(absent or remplace),
-            'peut_decider': peut, 'motif_blocage': blocage,
+            'au_nom_de': approbations._au_nom_de(absent or droit.au_nom_de),
+            'peut_decider': droit.peut, 'motif_blocage': droit.motif,
+            'passe_outre': droit.passe_outre,
             'ma_demande': ma_demande, 'attend': attend,
             # On ne se demande pas un complément à soi-même.
             'complement_possible': (
-                source == 'demande_libre' and peut and not ma_demande),
+                source == 'demande_libre' and droit.peut
+                and not ma_demande),
         }
 
 

@@ -313,6 +313,17 @@ class AutomationFkTests(TestCase):
                 api.patch(sienne, corps, format='json').status_code, 403)
         self.assertEqual(api.delete(sienne).status_code, 403)
 
+    def test_la_suppleance_dit_des_noms(self):
+        self.collegue_a.first_name = 'Youssef'
+        self.collegue_a.save()
+        ligne = ApprovalDelegation.objects.create(
+            company=self.a, delegant=self.admin_a, suppleant=self.collegue_a,
+            date_debut=self.debut, date_fin=self.fin)
+        data = _api(self.admin_a).get(
+            f'{BASE}/approval-delegations/{ligne.pk}/').data
+        self.assertEqual((data['delegant_nom'], data['suppleant_nom']),
+                         ('asec30_admin_a', 'Youssef'))
+
     def test_seul_le_delegant_ou_un_admin_modifie_la_delegation(self):
         """L5 accueil S3 — le suppléant lit la délégation reçue sans la
         changer ; le délégant et un admin de la société la modifient."""

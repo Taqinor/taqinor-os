@@ -35,6 +35,7 @@ from functools import partial
 
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
+from django.utils.text import Truncator
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes, throttle_classes)
 from rest_framework.parsers import JSONParser
@@ -43,9 +44,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
 from authentication.permissions import IsAnyRole
+from apps.automation import sa_demande
 from core import passe_outre
 from core.champs_stricts import ChaineStricte
-from core.conflit_etat import ConflitEtat
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -98,12 +99,28 @@ def _montant_demande(payload):
     return montant if montant.is_finite() else None
 
 
+def _detail_demande(req):
+    """Ce que le demandeur a écrit hors montant, en une ligne : deux « Note de
+    frais » se distinguent sans ouvrir la fiche."""
+    from apps.automation.selectors import champs_de_la_demande
+
+    from .approbations_fiche import _valeur_du_formulaire
+
+    textes = [
+        str(valeur) if cle == 'tiers'
+        else f'{libelle} : {_valeur_du_formulaire(cle, valeur)}'
+        for cle, libelle, valeur in champs_de_la_demande(req)
+        if cle != 'montant']
+    return Truncator(' · '.join(textes)).chars(120) or None
+
+
 def _ligne_demande_libre(req):
     return {
         'id': req.id,
         'libelle': req.request_type.nom,
         'cree_le': req.date_creation,
         'montant': _montant_demande(req.payload),
+        'detail': _detail_demande(req),
     }
 
 
@@ -133,12 +150,22 @@ def _ligne_installations(da):
     }
 
 
+MOTIF_FORMULAIRE = (
+    "Le formulaire de cette étape est à compléter avant de l'approuver.")
+
+
 def _ligne_workflow(step):
+    from core.workflow import (
+        _formulaire_incomplet as etape_au_formulaire_incomplet)
+
     return {
         'id': step.id,
         'libelle': step.step_def.nom if step.step_def_id else 'Étape workflow',
         # ZCTR9 — WorkflowStepInstance hérite de TimestampedModel.
         'cree_le': step.created_at,
+        # Reste décidable (un refus n'exige rien) : la masquer la perdrait.
+        'detail': (MOTIF_FORMULAIRE if etape_au_formulaire_incomplet(step)
+                   else None),
     }
 
 
@@ -164,10 +191,10 @@ def _ligne(source, objet):
     demandeur = approbations_droits.demandeur_de(source, objet)
     return {
         'source': source,
-        'demandeur': getattr(demandeur, 'username', None),
+        'demandeur': nom_de(demandeur),
         'priorite': None, 'montant': None, 'lien': None,
         'niveau_escalade': None, 'derniere_relance_le': None,
-        'irreversible': False, 'effet': None,
+        'irreversible': False, 'effet': None, 'detail': None,
         'complement_possible': False,
         **_LIGNES[source](objet),
     }
@@ -388,6 +415,7 @@ def _trier_items(items, trier):
 _APPROBATIONS_APPROBATIONS_EN_ATTENTE_REPONSE = inline_serializer('ApprobationsApprobationsEnAttenteReponse', {
     'items': drf_serializers.JSONField(allow_null=True),
     'total': drf_serializers.JSONField(allow_null=True),
+    'a_decider': drf_serializers.IntegerField(allow_null=True),
     'sla_jours': drf_serializers.IntegerField(),
     'vue': drf_serializers.CharField(),
     'voit_tout': drf_serializers.BooleanField(),
@@ -480,7 +508,7 @@ def approbations_en_attente(request):
     company = _co(request.user)
     if company is None:
         return Response({
-            'items': [], 'total': 0,
+            'items': [], 'total': 0, 'a_decider': 0,
             'sla_jours': ApprobationSlaConfig.sla_jours_pour(None),
             'vue': vue, 'voit_tout': voit_tout})
 
@@ -505,21 +533,15 @@ def approbations_en_attente(request):
 
     return Response({
         'items': items, 'total': len(items),
+        # Le nombre de la pastille et de la bande : le Directeur voit aussi
+        # des demandes qu'il ne décide pas.
+        'a_decider': (sum(it['peut_decider'] for it in items)
+                      if vue == VUE_A_DECIDER else None),
         'sla_jours': ApprobationSlaConfig.sla_jours_pour(company),
         'vue': vue, 'voit_tout': voit_tout})
 
 
-MOTIF_SA_DEMANDE = (
-    "C'est votre propre demande : une autre personne la décide d'habitude.")
-# Le dialogue commun présente le motif comme facultatif : ici il ne l'est pas.
-EFFET_SA_DEMANDE = 'Le motif est obligatoire : sans lui, rien ne se décide.'
 MOTIF_SA_DEMANDE_SEULE = 'À décider seule, avec un motif.'
-MOTIF_PASSE_OUTRE_REQUIS = (
-    'Écrivez pourquoi vous décidez votre propre demande.')
-
-
-class _AccordRequis(ConflitEtat):
-    """H7 — le 409 marqué que le Directeur reçoit sur sa propre demande."""
 
 
 def _droit_avec_accord(source, objet, user, request):
@@ -533,13 +555,7 @@ def _droit_avec_accord(source, objet, user, request):
         return droit
     if request is None:
         raise PermissionDenied(MOTIF_SA_DEMANDE_SEULE)
-    if not passe_outre.accorde(request, user):
-        raise _AccordRequis(
-            passe_outre.marquer(
-                {'detail': MOTIF_SA_DEMANDE}, request, user,
-                effet=EFFET_SA_DEMANDE))
-    if not passe_outre.motif_ecrit(request):
-        raise ValueError(MOTIF_PASSE_OUTRE_REQUIS)
+    sa_demande.exiger_accord(request, user)
     return droit
 
 
@@ -633,7 +649,7 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
             core_workflow.decide_step(
                 step, approve=approve, user=user, commentaire=motif,
                 on_behalf_of=droit.au_nom_de)
-    except _AccordRequis:
+    except sa_demande.AccordRequis:
         raise
     except (PermissionDenied, PermissionError) as exc:
         # APAR46 — « qui peut décider » est porté par le SERVICE source
@@ -646,10 +662,7 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
         return 400, {'detail': str(exc)}
 
     if droit is not None and droit.passe_outre:
-        passe_outre.tracer(
-            objet, 'décision de sa propre demande '
-            f"({'approuvée' if approve else 'refusée'})",
-            request=request, user=user)
+        sa_demande.tracer_decision(objet, approve, request, user)
     return 200, {'detail': 'Décision enregistrée.'}
 
 

@@ -90,7 +90,8 @@ def etapes_actives(company):
         if s.ordre == s.instance.etape_courante
         or (groupes.get(s.instance_id)
             and s.step_def.groupe_parallele == groupes[s.instance_id])]
-    prefetch_related_objects(actives, 'instance__demandeur')
+    prefetch_related_objects(
+        actives, 'instance__demandeur', 'step_def__formulaire')
     return actives
 
 
