@@ -158,6 +158,18 @@ const URGENCY_DOT = {
   overdue: 'bg-destructive', today: 'bg-warning', upcoming: 'bg-success',
 }
 
+const accorder = (n, mot, pluriel = `${mot}s`) => `${n} ${n > 1 ? pluriel : mot}`
+
+// Chaque retard hors activités et approbations porte le nom de ce qui est compté : l'accueil, lui, compte des
+// ÉTAPES de relance ; ici une ligne est un LEAD dont la date de relance est passée.
+const RETARDS_NOMMES = [
+  ['relance', 'lead dont la date de relance est passée', 'leads dont la date de relance est passée'],
+  ['devis_expire', 'devis expiré', 'devis expirés'],
+  ['chantier_assigne', 'chantier à la pose en retard', 'chantiers à la pose en retard'],
+  ['intervention_du_jour', 'intervention en retard', 'interventions en retard'],
+  ['ticket_transfere', 'ticket SAV ouvert avant aujourd’hui', 'tickets SAV ouverts avant aujourd’hui'],
+]
+
 // C19 — une activité n'est écrite qu'une fois : « Mes activités » la garde (c'est là qu'on agit), la file ne la répète
 // pas, ni la relance d'un lead que son activité automatique porte déjà à la même échéance (TT-73).
 function lignesDeLaFile(items, data) {
@@ -168,15 +180,27 @@ function lignesDeLaFile(items, data) {
     && !(it.kind === 'relance' && relances.has(`${it.link} ${it.due}`)))
 }
 
-// L'en-tête compte les lignes écrites à l'écran : celles de la file et celles de « Mes activités ».
+// L'en-tête compte les lignes écrites à l'écran : celles de la file et celles de « Mes activités ». Chaque nombre dit ce
+// qu'il compte ; une approbation ne se compte qu'avec les approbations.
 function resumeEcran(file, data) {
-  const retard = data.en_retard.length + file.filter((it) => it.urgency === 'overdue' && it.kind !== 'approbation').length
-  const jour = data.aujourdhui.length + file.filter((it) => it.urgency === 'today' && it.kind !== 'approbation').length
-  const approbations = file.filter((it) => it.kind === 'approbation').length
+  const nombre = (kind, urgence) => file.filter((it) => it.kind === kind && (!urgence || it.urgency === urgence)).length
+  const retard = data.en_retard.length + nombre('activite', 'overdue')
+  const jour = data.aujourdhui.length
+    + file.filter((it) => it.urgency === 'today' && it.kind !== 'approbation').length
+  const autres = file.filter((it) => it.urgency === 'overdue' && !['activite', 'approbation'].includes(it.kind)
+    && !RETARDS_NOMMES.some(([kind]) => kind === it.kind)).length
+  const approbations = nombre('approbation')
+  const approbationsEnRetard = nombre('approbation', 'overdue')
   return [
-    retard ? `${retard} en retard` : null,
+    retard ? `${accorder(retard, 'activité')} en retard` : null,
     jour ? `${jour} aujourd'hui` : null,
-    approbations ? `${approbations} approbation${approbations > 1 ? 's' : ''}` : null,
+    approbations ? accorder(approbations, 'approbation')
+      + (approbationsEnRetard ? ` dont ${approbationsEnRetard} en retard` : '') : null,
+    ...RETARDS_NOMMES.map(([kind, un, plusieurs]) => {
+      const n = nombre(kind, 'overdue')
+      return n ? accorder(n, un, plusieurs) : null
+    }),
+    autres ? `${accorder(autres, 'autre')} en retard` : null,
   ].filter(Boolean).join(' · ')
 }
 
@@ -202,7 +226,14 @@ const colonnesFile = ({ navigate, peutOuvrir, reporterApprobation, tactile }) =>
         <AttentionPeek item={it} onOpen={(x) => x.link && peutOuvrir(x.link) && navigate(x.link)}>
           <span className="inline-flex items-center gap-2">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{it.title}</span>
+            <span className="flex flex-col">
+              <span>{it.title}</span>
+              {it.demandeur && (
+                <span className="text-xs text-muted-foreground">
+                  {['Demandé par ' + it.demandeur, it.detail].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </span>
           </span>
         </AttentionPeek>
       )

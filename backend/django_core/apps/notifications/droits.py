@@ -77,104 +77,37 @@ def peut_voir(user, event_type, link=None):
     return autre is not None and a_le_droit(user, autre)
 
 
-def _achats_a_decider(user, company):
-    from apps.installations.selectors import demandes_achat_en_attente
-    from apps.stock.selectors import sod_stricte_active
-    from core.permissions import _user_has_or_legacy
-    if not (user.is_responsable
-            and _user_has_or_legacy(user, 'approuver_demande_achat')):
-        return []
-    attente = demandes_achat_en_attente(company)
-    if sod_stricte_active(company):
-        attente = attente.exclude(created_by=user)
-    return list(attente)
-
-
-def _documents_a_decider(user, company):
-    from apps.ged.selectors import demandes_approbation_en_attente
-    admin = user.is_admin_role or user.is_superuser
-    return [
-        d for d in demandes_approbation_en_attente(company)
-        if d.demandeur_id != user.pk
-        and (admin or d.approbateur_id == user.pk
-             or (d.approbateur_id is None and user.is_responsable))]
-
-
-def _automatisations_a_decider(user, company):
-    from apps.automation.selectors import approvals_en_attente
-    from core.workflow import a_palier_approbateur
-    if not a_palier_approbateur(user):
-        return []
-    attente = approvals_en_attente(company)
-    if not (user.is_admin_role or user.is_superuser):
-        attente = attente.exclude(requested_by=user)
-    return list(attente)
-
-
-def _etapes_a_decider(user, company):
-    from core.workflow import (
-        a_palier_approbateur, decide_sa_propre_demande,
-        pending_steps_for_company)
-    if not a_palier_approbateur(user):
-        return []
-    return [etape for etape in pending_steps_for_company(company)
-            if not decide_sa_propre_demande(user, etape.instance.demandeur)]
-
-
-#: Une clé par source de la boîte d'approbations ; un test vérifie qu'aucune
-#: source de ``reporting.approbations`` n'est oubliée ici.
-A_DECIDER = {
-    'automation': _automatisations_a_decider,
-    'ged': _documents_a_decider,
-    'installations': _achats_a_decider,
-    'workflow': _etapes_a_decider,
-}
-
-
 def a_prevenir(source, objet, company,
                event_type=EventType.APPROVAL_REQUESTED):
     """À qui annoncer une demande à décider : les responsables (ou la règle de
-    routage) qui PEUVENT la décider ; tous si aucun ne le peut, pour qu'une
-    demande ne se perde pas."""
+    routage) qui PEUVENT la décider eux-mêmes, par la règle de la boîte ; tous
+    si aucun ne le peut, pour qu'une demande ne se perde pas.
+
+    Une étape réservée à un rôle (fondateur, 02/01/2027) se cherche dans toute
+    la société : ses porteurs et le Directeur ne sont pas tous responsables."""
+    from apps.reporting.approbations_droits import Decideur, droit_sur
+    from .selectors import utilisateurs_internes_actifs
     from .sweeps import _managers
     vises = list(_managers(company, event_type))
-    lire = A_DECIDER[source]
-    return [u for u in vises if any(
-        o.pk == objet.pk for o in lire(u, company))] or vises
+    candidats = vises
+    if source == 'workflow' and objet.step_def.role_requis.strip():
+        candidats = utilisateurs_internes_actifs(company)
+
+    def decide(user):
+        droit = droit_sur(source, objet, Decideur(user))
+        return droit.peut and droit.au_nom_de is None
+
+    return [u for u in candidats if decide(u)] or vises
 
 
-def approbations_a_decider(user, company):
-    """Le nombre d'approbations en attente que ``user`` peut décider lui-même."""
-    return sum(len(lire(user, company)) for lire in A_DECIDER.values())
-
-
-#: NT-21 — ce que la cloche montre de chaque demande : (ce qu'on demande, qui
-#: le demande). Mêmes mots que la page Approbations.
-_LIBELLES = {
-    'automation': lambda a: (
-        a.description or (a.rule.nom if a.rule_id else 'Automatisation'),
-        a.requested_by),
-    'ged': lambda d: (f'Document {d.document.nom}', d.demandeur),
-    'installations': lambda da: (
-        f'Réquisition {da.reference}', da.created_by),
-    'workflow': lambda e: (
-        e.step_def.nom if e.step_def_id else 'Étape', e.instance.demandeur),
-}
-
-
-def mes_approbations(user, company):
+def mes_approbations(user):
     """NT-21 — les approbations que ``user`` peut décider, prêtes à l'être
-    depuis la cloche."""
-    lignes = []
-    for source, lire in A_DECIDER.items():
-        for objet in lire(user, company):
-            libelle, demandeur = _LIBELLES[source](objet)
-            # Le montant d'une réquisition est une estimation d'ACHAT.
-            montant = (objet.montant_estime if source == 'installations'
-                       and user.can_view_buy_prices else None)
-            lignes.append({
-                'source': source, 'id': objet.pk, 'libelle': libelle,
-                'demandeur': (demandeur.get_full_name() or demandeur.username
-                              if demandeur else ''),
-                'montant': montant})
-    return lignes
+    depuis la cloche : celles de la boîte, par ses règles et avec ses mots."""
+    from apps.reporting import approbations, approbations_droits
+    lignes = approbations.masquer_achats([
+        approbations._ligne(source, objet) for source, objet, droit
+        in approbations_droits.examiner(approbations_droits.Decideur(user))
+        if droit.peut], user)
+    return [{'source': ligne['source'], 'id': ligne['id'],
+             'libelle': ligne['libelle'], 'montant': ligne['montant'],
+             'demandeur': ligne['demandeur'] or ''} for ligne in lignes]
