@@ -58,3 +58,12 @@ Source : `LECTURES-PROD-192-195-2027-01-01.md` (lecture seule, nombres seulement
 
 ### D-SUIVI-28, précision du 02/01 (réversible)
 Le texte citait « devis modifié ». Les 37 appels fermés sans issue mesurés en production sont 35 « Proposition rouverte — appeler » et 2 « Questionnaire complété — appeler ». L'issue est donc exigée sur ces deux signaux ; « devis modifié » reste libre (c'est une tâche d'envoi, son seul bouton est « envoyé », décision E13 du 30/09). À relire par le fondateur.
+
+### D-SUIVI-32 (02/01, prise sans question, réversible) — lignes d'historique déjà écrites
+Vingt-trois débuts de lignes d'historique disent encore « Touche « … » » ou « (cadence contact) ». Le journal les relit pour reconnaître les lignes déjà stockées. On ne les change pas : réécrire l'historique des fiches pour un mot n'en vaut pas le risque. Le test du lexique serveur les nomme une à une et refuse toute phrase neuve.
+
+### D-SUIVI-33 (02/01, prise sans question, réversible) — « décisions attendues »
+Source sans nouveau modèle : les questions de prix en attente depuis deux jours ouvrés ou plus. Affichées comme un « dont » des tâches en attente, jamais additionnées aux retards (une même fiche peut être dans les deux). Le vrai circuit « remarque / décision sur une ligne » (L5S-091, 092) reste ouvert : il demande un modèle, donc la session fiche.
+
+### L5S-262, budget de requêtes (02/01)
+Le « Fini quand » demande deux requêtes ; il en faut quatre (échéances, horaires, jours fériés, congés), constantes de 2 à 50 fiches. Deux lectures vivent dans `apps/notifications/calendar_utils.py`, hors du suivi. Le budget du texte est corrigé à « nombre constant, quatre au plus ».
