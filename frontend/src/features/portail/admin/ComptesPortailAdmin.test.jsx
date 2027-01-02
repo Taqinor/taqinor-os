@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
-import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
 /* PACT96 — Comptes portail (accès client) : liste + création + bascule Actif
    (révocation) + provisionnement d'accès. portailApi/crmApi mockés. */
@@ -34,22 +31,9 @@ import crmApi from '../../../api/crmApi'
 import ComptesPortailAdmin from './ComptesPortailAdmin'
 import { toast } from '../../../ui'
 import { enveloppe, pagine } from './paginationTest'
-
+import { confirmer, renderPage } from './gestes.testHelpers'
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); etatAdmin.admin = true })
-
-// DataTable lit la densité via useDensity → <ThemeProvider> et persiste ses
-// filtres via useSearchParams → <Router> (même patron que WarrantyClaimsPage.test.jsx).
-function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider><ConfirmProvider>{ui}</ConfirmProvider></ThemeProvider></MemoryRouter>)
-}
-
-// PT-20 — la révocation se confirme ; le bouton maison ignore un 2e appui pendant 400 ms.
-async function confirmer(nom) {
-  const dialogue = await screen.findByRole('alertdialog')
-  fireEvent.click(within(dialogue).getByRole('button', { name: nom }))
-  return dialogue
-}
 
 describe('ComptesPortailAdmin — PACT96', () => {
   // AUD141 — l'API ne sert PLUS le jeton en clair : la liste ne porte qu'un

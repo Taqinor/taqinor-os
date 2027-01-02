@@ -18,6 +18,24 @@ const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 const ecrire = (d, options) => d.toLocaleDateString('fr-FR', options)
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
+function Evenement({ ev, heure, couleur, onOpen }) {
+  return (
+    <li>
+      <button type="button" onClick={() => onOpen(ev)}
+        className="flex min-h-11 w-full items-start gap-3 rounded-md border border-l-4 border-border bg-card px-3 py-2 text-left text-sm"
+        style={{ borderLeftColor: couleur || 'var(--muted-foreground)' }}>
+        {heure && <b className="shrink-0 tabular-nums">{heure}</b>}
+        <span className="min-w-0 break-words">
+          {ev.title}
+          <span className="block text-xs text-muted-foreground">
+            {[ev.type_label, ev.assignee_nom].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
 export default function CalendrierJours({ vue, jour, onJour, jours, byDay, cle, heure, couleurs, onOpen, sansVide }) {
   const pas = vue === 'jour' ? 1 : 7
   const titre = vue === 'jour'
@@ -60,19 +78,8 @@ export default function CalendrierJours({ vue, jour, onJour, jours, byDay, cle, 
           ) : (
             <ul className="flex flex-col gap-1.5">
               {duJour(d).map((ev) => (
-                <li key={ev.id}>
-                  <button type="button" onClick={() => onOpen(ev)}
-                    className="flex min-h-11 w-full items-start gap-3 rounded-md border border-l-4 border-border bg-card px-3 py-2 text-left text-sm"
-                    style={{ borderLeftColor: couleurs[ev.type] || 'var(--muted-foreground)' }}>
-                    {heure(ev) && <b className="shrink-0 tabular-nums">{heure(ev)}</b>}
-                    <span className="min-w-0 break-words">
-                      {ev.title}
-                      <span className="block text-xs text-muted-foreground">
-                        {[ev.type_label, ev.assignee_nom].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                  </button>
-                </li>
+                <Evenement key={ev.id} ev={ev} heure={heure(ev)}
+                  couleur={couleurs[ev.type]} onOpen={onOpen} />
               ))}
             </ul>
           )}

@@ -1,8 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
-import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 /* PACT100 — Jalons de chantier (portail) : marquer_atteint (aucune date
    inventée : « à renseigner » tant qu'elle manque). ADOC129 — plus de création manuelle :
@@ -23,20 +20,9 @@ vi.mock('../../../api/portailApi', () => ({
 import portailApi from '../../../api/portailApi'
 import JalonsChantierPortailAdmin from './JalonsChantierPortailAdmin'
 import { enveloppe, pagine } from './paginationTest'
-
+import { confirmer, renderPage } from './gestes.testHelpers'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
-
-function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider><ConfirmProvider>{ui}</ConfirmProvider></ThemeProvider></MemoryRouter>)
-}
-
-// Un geste se confirme : premier appui, rien ne part ; la confirmation le fait partir.
-async function confirmer(nom) {
-  const dialogue = await screen.findByRole('alertdialog')
-  fireEvent.click(within(dialogue).getByRole('button', { name: nom }))
-  return dialogue
-}
 
 describe('JalonsChantierPortailAdmin — PACT100', () => {
   it('affiche la timeline avec statut atteint/non atteint', async () => {
