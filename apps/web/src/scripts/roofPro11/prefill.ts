@@ -900,9 +900,7 @@ export interface SerializedLayout {
   consumption?: SerializedConsumption;
   /** Suite ACAL1720 — par pan, le plus haut numéro de module JAMAIS attribué, quand il dépasse le plus haut `n`
    *  encore posé (`numerotation.ts::ecrirePlafonds`). Absente = le plafond est le plus haut `n` posé. */
-  plafondsNumerotation?: Record<string, number>;
-  /** D-ACAL-427 — par pan, emplacement → numéro des places quittées (`numerotation.ts::CLE_MEMOIRE`). */
-  memoireNumerotation?: Record<string, Record<string, number>>;
+  plafondsNumerotation?: Record<string, number>; memoireNumerotation?: Record<string, Record<string, number>>; // D-ACAL-427 : places quittées
 }
 
 /** Centroïde {lat,lng} d'un contour lng/lat, ou null si < 1 sommet. */
