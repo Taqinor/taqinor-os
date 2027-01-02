@@ -10,11 +10,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 from . import envois
-from .models import Notification
+from .models import Notification, NotificationPreference
 from .serializers import nom_de
 
 PAR_PAGE = 30
 EN_SECOURS = 'gardé en secours'
+PAS_PREVU = 'pas prévu pour ce type'
 AU_RESUME = 'compté dans le résumé du jour'
 TOUT, ECHECS, ATTENTE = 'tout', 'echecs', 'attente'
 FILTRES = {
@@ -65,17 +66,29 @@ def _envoi(ligne, canal):
     return {'etat': envoi['etat'], 'le': envoi['le'], 'motif': envoi['motif']}
 
 
-def decrire(ligne):
+def _coupes_par(lignes):
+    """``(personne, type, canal)`` éteints par la personne elle-même. Un canal
+    éteint au départ n'est pas « coupé » : personne n'a rien réglé, et il sert
+    de secours à un « à faire » que rien d'autre n'a porté."""
+    return {(qui, type_, canal) for qui, type_, push, email in
+            NotificationPreference.objects.filter(
+                user_id__in={ligne.recipient_id for ligne in lignes}).values_list(
+                    'user_id', 'event_type', 'push', 'email')
+            for canal, allume in (('push', push), ('email', email))
+            if not allume}
+
+
+def decrire(ligne, coupes):
     """Une ligne du suivi. Ni titre ni texte : ils peuvent citer un client ou
     un message adressé à cette seule personne."""
     etat, le = _cloche(ligne)
     push, email = _envoi(ligne, 'push'), _envoi(ligne, 'email')
     reprise = envois.prochaine_reprise(ligne)
-    # Un canal éteint au départ sert de secours à un « à faire » que rien n'a
-    # porté : le dire « coupé » démentirait l'essai annoncé juste dessous.
     for canal, envoi in (('push', push), ('email', email)):
-        if reprise and canal in reprise['canaux'] and envoi['motif'] == envois.COUPE:
-            envoi['motif'] = EN_SECOURS
+        if envoi['motif'] == envois.COUPE and (
+                ligne.recipient_id, ligne.event_type, canal) not in coupes:
+            envoi['motif'] = EN_SECOURS if (
+                reprise and canal in reprise['canaux']) else PAS_PREVU
     return {
         'id': ligne.pk, 'event_label': ligne.get_event_type_display(),
         'personne': nom_de(ligne.recipient), 'creee_le': ligne.created_at,
@@ -92,5 +105,6 @@ def lire(company, filtre=TOUT, avant=None):
     if avant:
         lignes = lignes.filter(pk__lt=avant)
     page = list(lignes[:PAR_PAGE + 1])
-    return {'lignes': [decrire(ligne) for ligne in page[:PAR_PAGE]],
+    coupes = _coupes_par(page)
+    return {'lignes': [decrire(ligne, coupes) for ligne in page[:PAR_PAGE]],
             'suite': len(page) > PAR_PAGE}

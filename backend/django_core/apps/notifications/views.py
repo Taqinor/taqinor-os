@@ -64,7 +64,7 @@ from .serializers import (
 from .reglages import regler
 from .services import (
     acknowledge_annonce, annonce_compliance_report, annonce_recipients,
-    annonces_adressees, appareil_connu, cibles_d_annonce,
+    annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -793,6 +793,10 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(company=self.request.user.company, auteur=self.request.user)
+
+    def perform_destroy(self, instance):
+        classer_annonce(instance)
+        super().perform_destroy(instance)
 
     @extend_schema(request=None, responses=AnnonceSerializer)
     @action(detail=True, methods=['post'], url_path='publier')

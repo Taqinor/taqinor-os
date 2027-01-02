@@ -540,6 +540,9 @@ class SuiviDesEnvoisTests(TestCase):
         ligne = self.suivi()[0]
         self.assertEqual(ligne['reprise']['canaux'], ['email'])
         self.assertEqual(ligne['email']['motif'], 'gardé en secours')
+        Notification.objects.update(vue_le=timezone.now())
+        self.assertEqual(
+            self.suivi()[0]['email']['motif'], 'pas prévu pour ce type')
         NotificationPreference.objects.create(
             user=self.user, company=self.company, push=True, email=False,
             event_type=EventType.CHAT_MENTION)

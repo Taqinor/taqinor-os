@@ -1387,6 +1387,15 @@ def lien_annonce(annonce):
     return f'/annonces?annonce={annonce.pk}'
 
 
+def classer_annonce(annonce):
+    """Une annonce supprimée ne laisse dans la cloche ni ligne qui n'ouvrirait
+    plus rien, ni envoi encore à venir."""
+    from .traitees import terminer
+    terminer(Notification.objects.filter(
+        company=annonce.company, link=lien_annonce(annonce),
+        terminee_le__isnull=True))
+
+
 def lecteurs_attendus(annonce):
     """Ceux dont on attend la lecture : les destinataires, sans l'auteur."""
     return [u for u in annonce_recipients(annonce) if u.pk != annonce.auteur_id]
