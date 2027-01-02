@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -391,6 +391,20 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     expect(screen.getByText('Ticket confié')).toBeInTheDocument()
   })
 
+  it('un client à rappeler, même lu, reste au-dessus de ce qui arrive (L1)', async () => {
+    const rappel = { id: 1, title: 'Rappel demandé', read: true, en_tete: true, is_action: true,
+      link: '/crm/leads?lead=1', created_at: '2026-12-20T09:00:00Z' }
+    const neuve = { id: 30, title: 'Lead confié', read: false, is_action: true, link: '/crm/leads?lead=3', created_at: '2027-01-02T09:00:00Z' }
+    servir([rappel, neuve, ...deux])
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 4, actions: 4, non_vues: 1, a_faire: 4 } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: '2 nouvelles · Afficher' }))
+    expect(within(screen.getByRole('region', { name: 'À rappeler' })).getByText('Rappel demandé')).toBeInTheDocument()
+    const titres = [...document.querySelectorAll('.nb-section')].map((t) => t.textContent)
+    expect(titres.slice(0, 2)).toEqual(['À rappeler', 'Nouveau'])
+  })
+
   it('une information n’émet pas de son, l’urgent oui, sauf si la personne l’a coupé (NT-54)', async () => {
     const jouer = vi.fn()
     const noeud = () => ({ connect: vi.fn(), start: jouer, stop: vi.fn(), frequency: {},
@@ -684,5 +698,15 @@ describe('La page « Toutes les notifications » (NT-34 à NT-36)', () => {
     expect(screen.queryByText('Arrivée à l’instant')).toBeNull()
     fireEvent.click(afficher)
     expect(screen.getByText('Arrivée à l’instant')).toBeInTheDocument()
+  })
+
+  it('un client à rappeler reste en tête, arrivées et suite comprises (L1)', async () => {
+    const rappel = { id: 2, title: 'Rappel demandé', read: true, en_tete: true, is_action: true, created_at: '2026-11-02T09:00:00Z' }
+    await ouvrir()
+    notificationsApi.list.mockResolvedValue({ data: { results: [rappel], next: null } })
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les plus anciennes' }))
+    await screen.findByText('Rappel demandé')
+    expect([...document.querySelectorAll('.nb-section')].map((t) => t.textContent)[0]).toBe('À rappeler')
+    expect(document.querySelector('[data-ligne]').textContent).toContain('Rappel demandé')
   })
 })

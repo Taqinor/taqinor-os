@@ -66,12 +66,23 @@ export function regrouperParFiche(items) {
 
 const instant = (n) => Date.parse(n.created_at) || 0
 
-/** `autres` remplacent ou rejoignent `lignes`, la plus récente d'abord. */
+/** `autres` remplacent ou rejoignent `lignes` : les clients à rappeler (L1),
+ *  puis la plus récente d'abord. */
 export function fusionner(lignes, autres) {
   const ids = new Set(autres.map((n) => n.id))
   return [...lignes.filter((n) => !ids.has(n.id)), ...autres]
-    .sort((a, b) => instant(b) - instant(a) || b.id - a.id)
+    .sort((a, b) => Boolean(b.en_tete) - Boolean(a.en_tete) || instant(b) - instant(a) || b.id - a.id)
 }
+
+/** Les sections d'une vue. L1 — un client à rappeler reste en tête, même lu. */
+export const sectionsDe = (lignes) => [
+  ['À rappeler', lignes.filter((n) => n.en_tete)],
+  ['Nouveau', lignes.filter((n) => !n.en_tete && !n.read)],
+  ['Précédent', lignes.filter((n) => !n.en_tete && n.read)],
+]
+
+/** La ligne dont le geste est mis en avant. */
+export const premiereNonLue = (sections) => sections.flatMap(([, l]) => l).find((n) => !n.read)
 
 /** NT-35 — pendant la lecture : les lignes connues se mettent à jour sur place,
  *  les nouvelles et les répétitions attendent qu'on les demande. */

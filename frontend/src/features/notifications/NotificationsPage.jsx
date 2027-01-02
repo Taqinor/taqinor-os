@@ -10,7 +10,7 @@ import GestesNotification from '../../components/layout/GestesNotification'
 import LigneNotification from '../../components/layout/LigneNotification'
 import VuesNotification from '../../components/layout/VuesNotification'
 import {
-  BULLE, avecNom, messageReporte, messageTermine, regrouperParFiche, uneTapeUneCarte,
+  BULLE, avecNom, messageReporte, messageTermine, premiereNonLue, regrouperParFiche, sectionsDe, uneTapeUneCarte,
 } from '../../components/layout/clocheVues'
 import { contenuDeVue } from '../../components/layout/vuesAria'
 import { compterEcheances } from '../../components/layout/echeances'
@@ -73,7 +73,8 @@ export default function NotificationsPage() {
   const groupes = regrouperParFiche(lignes)
   const sections = rangee
     ? [[vue === 'reportees' ? 'Reportées' : 'Terminées', groupes]]
-    : [['Nouveau', groupes.filter((n) => !n.read)], ['Précédent', groupes.filter((n) => n.read)]]
+    : sectionsDe(groupes)
+  const premiere = premiereNonLue(sections)
 
   const aller = (chemin) => (chemin.startsWith('/api/')
     ? window.location.assign(chemin) : naviguer(chemin))
@@ -155,14 +156,14 @@ export default function NotificationsPage() {
         {sections.filter(([, l]) => l.length > 0).map(([titre, liste]) => (
           <section key={titre} aria-label={titre}>
             {!rangee && <h3 className="nb-section">{titre}</h3>}
-            {liste.map((n, i) => (
+            {liste.map((n) => (
                 <LigneNotification key={n.id} n={n}
                   onOuvrir={(it) => { if (!it.read && !rangee) lire(it, true); if (it.link) aller(it.link) }}
                   onRegler={(it) => naviguer(`/parametres/notifications#${it.event_type}`)}
                   onLu={rangee ? null : (it) => lire(it, true)}
                   onNonLu={rangee ? null : (it) => lire(it, false)}>
                   {vue === 'a_faire' && (
-                    <GestesNotification n={n} principale={i === 0 && !n.read} onTerminer={terminer}
+                    <GestesNotification n={n} principale={n === premiere} onTerminer={terminer}
                                         onReporter={reporter} onRepondre={repondre} />
                   )}
                   {rangee && (

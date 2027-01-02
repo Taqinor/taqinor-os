@@ -38,8 +38,8 @@ import { contenuDeVue } from './vuesAria'
 import Arrivees from './Arrivees'
 import useTitreCompte from './useTitreCompte'
 import {
-  BULLE, annonceArrivee, fusionner, lireVues, messageReporte, messageTermine, nonVues, pourChacune, regrouperParFiche,
-  retenirVues, tenirAPart, uneTapeUneCarte,
+  BULLE, annonceArrivee, fusionner, lireVues, messageReporte, messageTermine, nonVues, pourChacune, premiereNonLue,
+  regrouperParFiche, retenirVues, sectionsDe, tenirAPart, uneTapeUneCarte,
 } from './clocheVues'
 
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
@@ -374,10 +374,9 @@ export default function NotificationBell() {
 
   // Un type que le serveur ne dit pas « à faire » est une information (NT-12).
   const lignes = regrouperParFiche(feed.filter((n) => Boolean(n.is_action) === (vue === 'a_faire')))
-  const sections = [
-    ['Nouveau', lignes.filter((n) => !n.read)],
-    ['Précédent', nonLuesSeules ? [] : lignes.filter((n) => n.read)],
-  ].filter(([, l]) => l.length > 0)
+  const sections = sectionsDe(nonLuesSeules ? lignes.filter((n) => !n.read) : lignes)
+    .filter(([, l]) => l.length > 0)
+  const premiere = premiereNonLue(sections)
   const echeances = compterEcheances(data, approbations, isPathVisible)
   const onglets = [
     ['a_faire', 'À faire', compte.a_faire + echeances],
@@ -456,7 +455,7 @@ export default function NotificationBell() {
           {sections.map(([titre, liste]) => (
             <section key={titre} aria-label={titre}>
               <div className="nb-section">{titre}</div>
-              {liste.map((n, i) => (
+              {liste.map((n) => (
                 <LigneNotification
                   key={n.id}
                   n={n}
@@ -466,7 +465,7 @@ export default function NotificationBell() {
                   onNonLu={(it) => marquer(it, false)}
                 >
                   {vue === 'a_faire' && (
-                    <GestesNotification n={n} principale={i === 0 && !n.read}
+                    <GestesNotification n={n} principale={n === premiere}
                                         onTerminer={terminer} onReporter={reporter}
                                         onRepondre={repondre} />
                   )}

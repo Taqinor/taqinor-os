@@ -49,6 +49,7 @@ class NotificationSerializer(serializers.ModelSerializer):
     severity = serializers.SerializerMethodField()
     category = serializers.SerializerMethodField()
     is_action = serializers.SerializerMethodField()
+    en_tete = serializers.SerializerMethodField()
     # VX212(a) — « pourquoi je reçois ça » : raison courte + libellé FR,
     # vide si non classée (comportement historique).
     reason_label = serializers.SerializerMethodField()
@@ -71,13 +72,15 @@ class NotificationSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read', 'read_at', 'created_at',
-            'severity', 'category', 'is_action', 'reason', 'reason_label',
+            'severity', 'category', 'is_action', 'en_tete', 'reason',
+            'reason_label',
             'objet', 'phrase', 'auteur_nom', 'auteur_compte',
             'occurrences', 'retenue_le', 'rappels', 'programmee_pour',
         ]
         read_only_fields = [
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read_at', 'created_at', 'severity', 'category', 'is_action',
+            'en_tete',
             'reason', 'reason_label', 'objet', 'phrase', 'auteur_nom', 'auteur_compte',
             'occurrences', 'retenue_le', 'rappels', 'programmee_pour',
         ]
@@ -129,6 +132,11 @@ class NotificationSerializer(serializers.ModelSerializer):
     def get_is_action(self, obj):
         from . import severity as severity_module
         return severity_module.is_action(obj.event_type)
+
+    def get_en_tete(self, obj) -> bool:
+        from .severity import EN_TETE
+        return obj.event_type in EN_TETE and obj.terminee_le is None \
+            and obj.programmee_pour is None
 
 
 class LectureSerializer(serializers.Serializer):

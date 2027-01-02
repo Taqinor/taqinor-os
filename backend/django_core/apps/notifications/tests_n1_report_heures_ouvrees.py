@@ -343,6 +343,90 @@ class ReportHorsFenetreTests(_Base):
             event_type=EventType.LEAD_NON_CONTACTE,
             terminee_le__isnull=True).count(), 2)
 
+    def _prospects(self, *arrivees):
+        """Des prospects confiés à Meryem : (instant, nom, du site ?)."""
+        from apps.crm.leads_notifications import notify_new_lead
+        from apps.crm.models import Lead
+        for instant, nom, du_site in arrivees:
+            with frozen(instant), mock.patch.object(
+                    services, '_dispatch_email', return_value=True) as email, \
+                    self.captureOnCommitCallbacks(execute=True):
+                lead = Lead.objects.create(
+                    company=self.company, nom=nom, owner=self.meryem)
+                if du_site:
+                    notify_new_lead(lead)
+            email.assert_not_called()
+
+    def _lundi(self, moment=LUNDI_08H30):
+        """Les envois du passage de cinq minutes : (titre, texte)."""
+        from apps.notifications.sweeps import livrer_differees
+        with frozen(moment), mock.patch(
+                'apps.notifications.envois.empechement',
+                return_value=''), mock.patch.object(
+                    services, '_dispatch_webpush', return_value=1) as push, \
+                mock.patch.object(
+                    services, '_dispatch_email', return_value=True) as email:
+            livrer_differees()
+        return [[a.args[1:3] for a in m.call_args_list] for m in (push, email)]
+
+    def test_les_prospects_du_week_end_font_un_seul_envoi(self):
+        """L2 — deux confiés à la main, deux du site (deux lignes chacun) :
+        « 4 prospects confiés », chaque prospect garde sa ligne."""
+        NotificationPreference.objects.create(
+            company=self.company, user=self.meryem, email=True, push=True,
+            event_type=EventType.LEAD_ASSIGNED)
+        self._prospects(
+            (_t(2026, 10, 2, 21), 'Slaoui', False),
+            (DIMANCHE_11H, 'Kettani', True), (DIMANCHE_11H, 'Tazi', False),
+            (_t(2026, 10, 5, 7), 'Chraibi', True))
+        push, email = self._lundi()
+        self.assertEqual(push, [(
+            '4 prospects confiés',
+            'Ouvrez la notification pour voir le dossier.')])
+        ((titre, texte),) = email
+        self.assertEqual(titre, '4 prospects confiés')
+        self.assertEqual(len(texte.splitlines()), 4)
+        self.assertEqual(Notification.objects.filter(
+            event_type=EventType.LEAD_ASSIGNED, terminee_le__isnull=True,
+            read=False).count(), 4)
+        self.assertEqual(self._lundi(_t(2026, 10, 5, 9)), [[], []])
+
+    def test_un_seul_prospect_du_week_end_garde_son_message(self):
+        """L2 — même du site, avec ses deux lignes ; et un prospect supprimé
+        pendant le week-end ne compte pas."""
+        from apps.crm.models import Lead
+        self._prospects((DIMANCHE_11H, 'Kettani', True),
+                        (DIMANCHE_11H, 'Parti', False))
+        Lead.objects.filter(nom='Parti').delete()
+        push, _email = self._lundi()
+        self.assertEqual(len(push), 1)
+        self.assertNotIn('prospects confiés', push[0][0])
+
+    def test_en_journee_chaque_prospect_sonne_a_son_arrivee(self):
+        """L2 ne vaut que pour ce qui attendait l'ouverture."""
+        from apps.notifications import groupe
+        self._prospects((_t(2026, 10, 5, 7), 'De la nuit', False))
+        with frozen(_t(2026, 10, 5, 10)):
+            jour = services.notify(
+                self.meryem, EventType.LEAD_ASSIGNED, 'Nouveau lead assigné',
+                body='Du jour', link='/crm/leads?lead=99', company=self.company)
+        self.assertIsNone(groupe.cle(jour))
+        nuit = Notification.objects.get(body__contains='De la nuit')
+        self.assertEqual(groupe.cle(nuit), groupe.A_L_OUVERTURE)
+
+    def test_une_ligne_en_masse_compte_ses_prospects(self):
+        """NT-49 et L2 — « 3 prospects » confiés d'un geste, puis un seul."""
+        from apps.notifications import groupe
+        lignes = [Notification.objects.create(
+            company=self.company, recipient=self.meryem, objet=objet,
+            title='Nouveau lead assigné', event_type=EventType.LEAD_ASSIGNED,
+            dossier=dossier, envois={})
+            for objet, dossier in (('3 prospects', ''), ('Tazi', 'lead:4'))]
+        Notification.objects.update(created_at=DIMANCHE_11H)
+        for ligne in lignes:
+            ligne.refresh_from_db()
+        self.assertEqual(groupe.message(lignes)[0], '4 prospects confiés')
+
     def test_lead_non_contacte_sonne_si_l_arrivee_ne_sonnera_pas(self):
         """Arrivée reportée à la semaine prochaine, ou sans aucun canal qui
         joigne la personne ; cloche coupée pour l'arrivée, un seul envoi."""

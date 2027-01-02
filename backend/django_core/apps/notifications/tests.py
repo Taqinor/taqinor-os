@@ -261,6 +261,35 @@ class NotificationApiTests(TestCase):
         self.assertEqual(
             self.client.get(url, {'avant': 'x'}).status_code, 400)
 
+    def test_un_client_a_rappeler_reste_en_tete(self):
+        """L1 — devant les plus récentes, même lu, jusqu'à ce que sa ligne
+        soit terminée ; la suite de la liste ne le répète ni ne le saute."""
+        url = '/api/django/notifications/notifications/'
+        rappels = [notify(self.alice, t, 'R', link=f'/crm/leads?lead={n}')
+                   for n, t in enumerate((EventType.LEAD_CALLBACK_REQUESTED,
+                                          EventType.CLIENT_CONTACT_REQUEST))]
+        autres = [self._notify_alice(title=f'Villa {n}') for n in range(3)]
+        attendu = [n.id for n in rappels[::-1] + autres[::-1]]
+        self.client.post(f'{url}{rappels[0].id}/read/')
+
+        def page(**params):
+            res = self.client.get(url, {'vue': 'a_faire', **params}).data
+            return [(r['id'], r['en_tete']) for r in res['results']]
+
+        self.assertEqual(page(), [
+            (pk, pk in attendu[:2]) for pk in attendu])
+        lues, avant = [], {}
+        while suite := page(page_size=1, **avant):
+            lues += [pk for pk, _ in suite]
+            avant = {'avant': lues[-1]}
+        self.assertEqual(lues, attendu)
+        for rappel in rappels:
+            self.client.post(f'{url}{rappel.id}/terminer/')
+        self.assertEqual(page(), [(pk, False) for pk in attendu[2:]])
+        # Terminées : l'ordre des dates, sans place à part.
+        self.assertEqual(
+            page(vue='terminees', avant=attendu[0]), [(attendu[1], False)])
+
     def test_classer_les_anciennes_une_seule_fois(self):
         """D-PP-33 — « À faire » repart vide, rien n'est perdu."""
         from io import StringIO

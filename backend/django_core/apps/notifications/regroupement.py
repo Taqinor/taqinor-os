@@ -198,12 +198,15 @@ def deja_sonne(ligne, canal='push'):
             or ligne.title != TITRE_LEAD_ASSIGNE or not ligne.dossier:
         return False
     return Notification.objects.filter(
+        # Pas encore envoyée, la demande n'a pas de motif : elle sonnera.
+        Q(envois__push__motif__isnull=True)
+        | ~Q(envois__push__motif=DEJA_SONNE),
         recipient=ligne.recipient_id, dossier=ligne.dossier,
         event_type=EventType.LEAD_NEW, au_resume=False,
         terminee_le__isnull=True,
         created_at__range=(ligne.created_at - ATTENTE,
                            ligne.created_at + ATTENTE),
-    ).exclude(envois__push__motif=DEJA_SONNE).exists() and resolve_prefs(
+    ).exists() and resolve_prefs(
         ligne.recipient, EventType.LEAD_NEW)['push']
 
 
@@ -434,8 +437,10 @@ def envoyer(pk, touchee):
     if not peut_voir(user, ligne.event_type, ligne.link):
         return False
     prefs = resolve_prefs(user, ligne.event_type)
-    ensemble = groupe.du_groupe(ligne, user) if groupe.cle(ligne) else []
-    if len(ensemble) > 1:
+    ensemble = [
+        autre for autre in groupe.du_groupe(ligne, user)
+        if autre.pk == ligne.pk or _relire(autre)] if groupe.cle(ligne) else []
+    if len(groupe.par_dossier(ensemble)) > 1:
         # La dernière arrivée envoie pour toutes.
         return ensemble[-1].pk == ligne.pk and groupe.envoyer(
             ensemble, user, prefs)

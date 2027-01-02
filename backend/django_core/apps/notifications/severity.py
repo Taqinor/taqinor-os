@@ -188,6 +188,11 @@ def category_of(event_type: str) -> str:
 # fix, un digest gonflait le même badge qu'une vraie action.
 # ─────────────────────────────────────────────────────────────────────────────
 
+#: L1 (fondateur, 02/01/2027) — un client qui demande qu'on le rappelle reste
+#: en tête de « À faire » tant que sa ligne est ouverte.
+EN_TETE = frozenset({
+    EventType.LEAD_CALLBACK_REQUESTED, EventType.CLIENT_CONTACT_REQUEST})
+
 ACTION_EVENT_TYPES = frozenset({
     EventType.LEAD_ASSIGNED,
     EventType.SAV_TICKET_ASSIGNE,  # NT-01 — une passation se traite

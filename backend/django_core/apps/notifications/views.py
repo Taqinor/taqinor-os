@@ -7,7 +7,7 @@ destinataire/utilisateur sont posés côté serveur, jamais lus du corps.
 import re as _re
 
 from django.db import transaction
-from django.db.models import Func, Q, TextField, Value
+from django.db.models import Case, Func, Q, TextField, Value, When
 from django.db.models.functions import Concat
 from django.utils import timezone
 
@@ -52,7 +52,7 @@ from .models import (
     WorkingHoursConfig,
 )
 from .gestes import CHOIX_REPORT, choix_de_report, reporter, rouvrir, terminer
-from .severity import ACTION_EVENT_TYPES
+from .severity import ACTION_EVENT_TYPES, EN_TETE
 from .suivi import noter_ouverture
 from .types_evenements import EventType
 from .serializers import (
@@ -304,12 +304,17 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
                     | Q(event_type__in=ACTION_EVENT_TYPES))
             qs = qs.filter(gardees, archived=False)
         if self.action == 'list':
-            qs = self._suite(qs).alias(cherche=_TEXTE_CHERCHE)
+            qs = self._suite(qs, vue).alias(cherche=_TEXTE_CHERCHE)
         return qs
 
-    def _suite(self, qs):
+    def _suite(self, qs, vue):
         """NT-34 — la suite se demande depuis la dernière ligne lue : terminer
-        des lignes entre-temps n'en saute aucune (un numéro de page, si)."""
+        des lignes entre-temps n'en saute aucune (un numéro de page, si).
+        L1 — dans « À faire », les clients à rappeler passent d'abord."""
+        en_tete = Q(event_type__in=EN_TETE)
+        if vue == 'a_faire':
+            qs = qs.order_by(Case(When(en_tete, then=0), default=1),
+                             '-created_at', '-id')
         avant = entier_ou_400(
             self.request.query_params.get('avant'), 'avant', maxi=2147483647)
         if avant is None:
@@ -318,8 +323,13 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             pk=avant, recipient=self.request.user).first()
         if repere is None:
             return qs.none()
-        return qs.filter(Q(created_at__lt=repere.created_at) | Q(
-            created_at=repere.created_at, pk__lt=repere.pk))
+        apres = Q(created_at__lt=repere.created_at) | Q(
+            created_at=repere.created_at, pk__lt=repere.pk)
+        if vue != 'a_faire':
+            return qs.filter(apres)
+        if repere.event_type in EN_TETE:
+            return qs.filter(~en_tete | apres)
+        return qs.filter(~en_tete, apres)
 
     @extend_schema(responses=_UNREAD_COUNT)
     @action(detail=False, methods=['get'], url_path='unread-count',
