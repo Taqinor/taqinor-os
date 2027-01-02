@@ -16,7 +16,7 @@ import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '..
 import { SectionTitle } from './peComponents'
 import { BoutonEnregistrer } from './SectionEnregistrement'
 import { useResultatEnregistrement } from './enregistrement'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 
@@ -54,7 +54,7 @@ function DomaineList({ domaine, label, hint, icon }) {
   const [saving, setSaving] = useState(false)
   const peutModifier = useCanModifierParametres() // TP-42
   const { resultat, reussir, echouer } = useResultatEnregistrement(rows)
-  const recaler = useBrouillonGarde(rows)
+  const { recaler, modifie } = useBrouillon(rows)
 
   const charger = useCallback(() => suivre('liste',
     parametresApi.getStatutsEffective(domaine)
@@ -156,7 +156,7 @@ function DomaineList({ domaine, label, hint, icon }) {
               ))}
             </div>
 
-            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
+            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
               portee={domaine === 'bon_commande' ? undefined : 'statuts'} />}
           </>
         )}

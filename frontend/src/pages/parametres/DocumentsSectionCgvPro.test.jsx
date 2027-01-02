@@ -83,13 +83,15 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
     expect(updateDocumentTemplates.mock.calls[0][0].cgv_par_mode).toEqual({})
   })
 
-  it('enregistrer → rouvrir → enregistrer sans rien toucher = objet serveur identique', async () => {
+  it('enregistrer → rouvrir → enregistrer sans toucher aux variantes = objet serveur identique', async () => {
     const user = userEvent.setup()
     updateDocumentTemplates.mockResolvedValue({ data: { version: 4, cgv_par_mode: CGV_SERVEUR } })
     await rendre(CGV_SERVEUR)
     expect(screen.getByLabelText('Puce 1 — CGV commerciales')).toHaveValue('Réserve de propriété.')
     expect(screen.getByLabelText('Titre — CGV commerciales')).toHaveValue('Conditions commerciales')
     expect(screen.queryByTestId('cgv-pro-commercial-vide')).toBeNull()
+    // TP-38 — le bouton n'existe qu'après un changement, ici hors des variantes.
+    await user.click(screen.getByRole('button', { name: 'Ajouter une puce' }))
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateDocumentTemplates).toHaveBeenCalledTimes(1))
     expect(updateDocumentTemplates.mock.calls[0][0].cgv_par_mode).toEqual(CGV_SERVEUR)
