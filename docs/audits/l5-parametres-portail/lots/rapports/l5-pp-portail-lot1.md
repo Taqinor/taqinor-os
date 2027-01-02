@@ -722,6 +722,10 @@ const sansFenetre = { ...suivi(null), prochain_passage: { ...CONTRAT.exemple.pro
 - **CRM** : `/rdv`, mêmes défauts que `/e`. **Facturation** : `/payer`, ancien style. **Visites** : `/pre-visite`, ancien style.
 - Toujours ouvertes, sections précédentes : jeton du dossier masqué dans les journaux de Caddy et nginx ; formule de l'e-mail de nouveau mot de passe ; libellés du SAV.
 
+### Sortie réelle
+- Django : `apps.portail` 626 verts ; `apps.installations` 3 613 tests, 10 rouges, **les mêmes 10 avant mes changements** (9 sans stockage de documents, 1 sans migrations, sur ma machine) ; effacement légal, 183 tests d'autres modules, verts.
+- Front : `features/portail` 175 verts. Schéma de l'API à jour, 23 frontières entre modules tenues.
+
 ### Questions nouvelles
 | | Question | Options | Conseillé |
 |---|---|---|---|
