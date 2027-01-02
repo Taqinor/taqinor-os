@@ -690,6 +690,8 @@ describe('L5S-189 — « Numéro à corriger »', () => {
     fireEvent.click(document.querySelector('.cs-ligne__phrase'))
     expect(screen.queryByRole('button', { name: /Script d’appel|Appeler/ })).toBeNull()
     expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+    // Le numéro à corriger n'est pas une fiche « Ne plus contacter ».
+    expect(screen.getByTestId('ligne-depliee')).not.toHaveTextContent('Ne plus contacter')
     rerender(appel(false))
     expect(screen.getByRole('button', { name: 'Appeler' })).toBeInTheDocument()
     expect(screen.queryByText('Numéro à corriger')).toBeNull()

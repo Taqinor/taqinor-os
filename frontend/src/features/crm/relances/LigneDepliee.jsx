@@ -41,7 +41,7 @@ function Numero({ numero, sansContact }) {
 const noteDuReport = (etape) => etape.note && <span dir="auto">Note du report : « {etape.note} »</span>
 
 /* L5S-188 — la ligne dit ce qui est ouvert sur elle, fermée ou non ; ouverte, elle dit le reste. */
-export default function LigneDepliee({ etape, ouvert = true }) {
+export default function LigneDepliee({ etape, ouvert = true, sansAppel = false }) {
   const neufs = useSignauxCrees(etape)
   const annonce = phraseOuverts(compteOuverts(etape, neufs))
   return (
@@ -72,7 +72,7 @@ function Detail({ etape }) {
   if (!numero && !raisons.length) return null
   return (
     <div className="cs-depliee" data-testid="ligne-depliee">
-      {numero && <Numero numero={numero} sansContact={Boolean(etape.lead_ne_plus_contacter)} />}
+      {numero && <Numero numero={numero} sansContact={Boolean(etape.lead_ne_plus_contacter) || sansAppel} />}
       {raisons.length > 0 && (
         <ul className="cs-depliee__raisons">{raisons.map((r, i) => <li key={i}>{r}</li>)}</ul>
       )}

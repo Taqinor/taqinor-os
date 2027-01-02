@@ -546,7 +546,7 @@ export default function LigneSuivi(props) {
         />
       )}
       {/* L5S-189 — le numéro reste lisible, sans lien d'appel. */}
-      <LigneDepliee etape={aCorriger ? { ...etape, lead_ne_plus_contacter: true } : etape} ouvert={ouvert} />
+      <LigneDepliee etape={etape} ouvert={ouvert} sansAppel={aCorriger} />
       {ouvert && (
         <ul
           className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}
