@@ -99,7 +99,7 @@ export default {
     { path: '/ged/liens', component: LiensOuvertsPage, roles: TOUS },
     { path: '/ged/numeriser', component: NumeriserPage, roles: ROLES },
     { path: '/ged/checklist', component: ChecklistPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
-    { path: '/ged/approbation', component: ApprobationPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/approbation', component: ApprobationPage, roles: ROLES }, // contextuelle: bouton « Signatures » de la page Documents
     { path: '/ged/retention', component: RetentionPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
     { path: '/ged/tags', component: TagsPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
     { path: '/ged/a-classer', component: AClasserPage, roles: TOUS }, // contextuelle: bouton « À classer » de la page Documents
