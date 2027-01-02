@@ -3,13 +3,16 @@ import { Eye } from 'lucide-react'
 import { useSelector } from 'react-redux'
 import rolesApi from '../../api/rolesApi'
 import { Badge, Button, Card, CardTitle, Form, FormActions, Input, Label } from '../../ui'
+import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { isAppVisibilityPermission } from '../../lib/apps/useInstalledApps'
 import { selectModulesDesactives } from '../../router/moduleGating'
 // SOL12 — ne proposer que les permissions des modules que la société a réellement.
 import { filtrerCodesAffichables } from '../../features/admin/permissionModules'
 import ApplicationsDuRole from './ApplicationsDuRole'
+import { droitsManquants } from './comparerDroits'
 import DroitsDuRole from './DroitsDuRole'
-import { PERMISSION_GROUPS, nomDuDroit } from './droitsParDomaine'
+import EcartDeDroits from './EcartDeDroits'
+import { PERMISSION_GROUPS, enListe, nomDuDroit } from './droitsParDomaine'
 import { rolePresqueIdentique } from './lectureRole'
 
 const memes = (a, b) => a.length === b.length && a.every((c) => b.includes(c))
@@ -39,8 +42,44 @@ function RoleVoisin({ voisin }) {
   )
 }
 
+/** TR-52 — un droit coché qui ne sert à rien sans un autre : dit, jamais refusé. */
+function DroitsQuiManquent({ manques, onAjouter }) {
+  if (manques.size === 0) return null
+  const codes = [...new Set([...manques.values()].flat())]
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
+      <span className="min-w-[14rem] flex-1">
+        {[...manques].map(([code, absents]) => (
+          <span key={code} className="block">« {nomDuDroit(code)} » demande aussi : {enListe(absents.map(nomDuDroit))}.</span>
+        ))}
+      </span>
+      <Button type="button" size="sm" variant="outline" onClick={() => onAjouter(codes)}>
+        {codes.length > 1 ? 'Ajouter ces droits' : 'Ajouter ce droit'}
+      </Button>
+    </div>
+  )
+}
+
+/** TR-50 — qui est touché, et ce qui change pour eux, avant d'écrire. */
+function PersonnesTouchees({ personnes, avant, apres, onConfirmer, onFermer }) {
+  const n = personnes.length
+  return (
+    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFermer() }} className="max-w-lg"
+      title={n > 1 ? `Ce changement touche ${n} personnes` : 'Ce changement touche 1 personne'}>
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-foreground">{enListe(personnes.map((u) => u.nom ?? u.username))}</p>
+        <EcartDeDroits avant={avant} apres={apres} />
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="ghost" onClick={onFermer}>Annuler</Button>
+          <Button type="button" onClick={onConfirmer}>{n > 1 ? `Enregistrer pour ${n} personnes` : 'Enregistrer pour 1 personne'}</Button>
+        </div>
+      </div>
+    </ResponsiveDialog>
+  )
+}
+
 /** Créer un rôle (vide, ou à partir de `modele`), ou modifier `role`. */
-export default function EditeurRole({ role, modele, roles, codesServeur, modulesParCode, onFermer, onEnregistre }) {
+export default function EditeurRole({ role, modele, roles, codesServeur, modulesParCode, demandes, onFermer, onEnregistre }) {
   const depart = useMemo(() => role?.permissions ?? (modele?.permissions ?? []).filter(
     // Un droit que le serveur refuse à l'écriture (portail) ne se copie pas.
     (c) => nomDuDroit(c) || isAppVisibilityPermission(c) || c.startsWith('custom_object.')), [role, modele])
@@ -48,6 +87,7 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
   const [permissions, setPermissions] = useState(depart)
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [aConfirmer, setAConfirmer] = useState(false)
   const modulesDesactives = useSelector(selectModulesDesactives)
 
   // SOL12 — un droit déjà porté reste affiché, sinon l'enregistrer le supprimerait en silence.
@@ -70,6 +110,8 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
 
   const voisin = useMemo(() => (role && memes(depart, permissions)
     ? null : rolePresqueIdentique(roles, permissions, role?.id)), [roles, permissions, role, depart])
+  const manques = useMemo(() => droitsManquants(permissions, demandes), [permissions, demandes])
+  const touchees = memes(depart, permissions) ? [] : (role?.users ?? [])
   const modifie = nom.trim() !== (role?.nom ?? '') || !memes(depart, permissions)
 
   const refus = () => {
@@ -79,11 +121,17 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
     return pris ? 'Un rôle portant ce nom existe déjà.' : null
   }
 
-  const enregistrer = async (e) => {
+  const soumettre = (e) => {
     e.preventDefault()
     const raison = refus()
     setErreur(raison)
     if (raison) return
+    if (touchees.length > 0) setAConfirmer(true)
+    else enregistrer()
+  }
+
+  const enregistrer = async () => {
+    setAConfirmer(false)
     setSaving(true)
     try {
       const corps = { nom: nom.trim(), permissions }
@@ -104,7 +152,7 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
         <CardTitle>{modele ? `${titre}, à partir de « ${modele.nom} »` : titre}</CardTitle>
         {modifie && <Badge tone="warning">Modifié</Badge>}
       </div>
-      <Form onSubmit={enregistrer} className="gap-5">
+      <Form onSubmit={soumettre} className="gap-5">
         <div className="flex flex-col gap-1.5 sm:max-w-xs">
           <Label htmlFor="role-nom" required>Nom du rôle</Label>
           <Input id="role-nom" autoFocus value={nom} placeholder="ex: Comptable, Magasinier…"
@@ -113,15 +161,20 @@ export default function EditeurRole({ role, modele, roles, codesServeur, modules
         <Button type="button" variant="outline" size="sm" className="self-start" onClick={lectureSeule}>
           <Eye /> Lecture seule
         </Button>
-        <DroitsDuRole groupes={groupes} permissions={permissions} onChange={basculer} onTout={toutDuDomaine} />
+        <DroitsDuRole groupes={groupes} permissions={permissions} onChange={basculer} onTout={toutDuDomaine} manques={manques} />
+        <DroitsQuiManquent manques={manques} onAjouter={(codes) => toutDuDomaine(codes, true)} />
         <ApplicationsDuRole permissions={permissions} setPermissions={setPermissions} />
         <RoleVoisin voisin={voisin} />
         {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
         <FormActions>
           <Button type="button" variant="ghost" onClick={onFermer}>Annuler</Button>
-          <Button type="submit" loading={saving}>{role ? 'Mettre à jour' : 'Créer le rôle'}</Button>
+          <Button type="submit" loading={saving}>{role ? 'Enregistrer' : 'Créer le rôle'}</Button>
         </FormActions>
       </Form>
+      {aConfirmer && (
+        <PersonnesTouchees personnes={touchees} avant={depart} apres={permissions}
+          onConfirmer={enregistrer} onFermer={() => setAConfirmer(false)} />
+      )}
     </Card>
   )
 }

@@ -8,6 +8,7 @@ import {
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { frenchError } from '../../lib/frenchError'
+import EcartDeDroits from './EcartDeDroits'
 import { derniereConnexion, heureDuBlocage } from './etatCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import {
@@ -64,6 +65,11 @@ export default function FichePersonne({
   const raisonActif = compte.is_active
     ? (compte.username === soi ? RAISON_PROPRE_COMPTE : raisonCompteGarde(compte, estDirecteur, comptes)) : null // TR-05, D-CHL5-95
   const reserve = compte.username !== soi && motDePasseReserve(compte, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
+
+  // TR-49 — un rôle qui change dit ce que la personne gagne et perd, avant d'écrire.
+  const roleAvant = roles.find((r) => String(r.id) === String(compte.role || ''))
+  const roleApres = roles.find((r) => String(r.id) === String(form.role || ''))
+  const roleChange = roleAvant?.id !== roleApres?.id
 
   const enregistrer = async (e) => {
     e.preventDefault()
@@ -221,6 +227,16 @@ export default function FichePersonne({
             onChange={(v) => poser({ supervisor: v })} />
         </FormSection>
 
+        {roleChange && (
+          <div role="status" className="flex flex-col gap-2 rounded-lg border border-border bg-muted/50 p-3">
+            <p className="text-sm font-semibold text-foreground">
+              {roleApres ? `${nomDe(compte)} devient ${roleApres.nom}` : `${nomDe(compte)} n'a plus de rôle`}
+            </p>
+            {roleAvant && roleApres && <EcartDeDroits avant={roleAvant.permissions} apres={roleApres.permissions} />}
+            <p className="text-sm text-muted-foreground">Un message prévient {nomDe(compte)}.</p>
+          </div>
+        )}
+
         {autrePersonne(compte, form) && (
           <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
             <span className="min-w-[14rem] flex-1">
@@ -285,7 +301,7 @@ export default function FichePersonne({
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="ghost" onClick={onFermer}>Annuler</Button>
-          <Button type="submit" loading={envoi}>Enregistrer</Button>
+          <Button type="submit" loading={envoi}>{roleChange && roleApres ? 'Enregistrer et donner ce rôle' : 'Enregistrer'}</Button>
         </div>
       </Form>
     </ResponsiveDialog>

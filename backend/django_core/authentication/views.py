@@ -37,7 +37,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
-    refus_de_rafraichir,
+    prevenir_changement_de_role, refus_de_rafraichir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -1212,10 +1212,9 @@ class UserViewSet(viewsets.ModelViewSet):
         instance = serializer.save()
         uname = instance.username
         if instance.role_id != old_role_id:
-            self._audit_user(
-                field=f'user:{uname}:role', label='Rôle de l\'utilisateur',
-                old=self._role_label(old_role_id),
-                new=self._role_label(instance.role_id))
+            roles = self._role_label(old_role_id), self._role_label(instance.role_id)
+            self._audit_user(f'user:{uname}:role', 'Rôle de l\'utilisateur', *roles)
+            prevenir_changement_de_role(instance, *roles)
         if instance.is_active != old_active:
             self._audit_user(
                 field=f'user:{uname}:actif', label='Compte actif',

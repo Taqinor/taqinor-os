@@ -5,13 +5,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
-/* VX234 — le dialogue de réassignation (avant suppression d'un rôle assigné)
-   listait TOUS les rôles sans tri ni annotation : un clic hâtif pouvait
-   réassigner des commerciaux vers « Administrateur » sans avertissement. On
-   verrouille : (1) le <Select> trie les rôles par nombre de permissions
-   CROISSANT (le moins large en premier) ; (2) un badge « plus large »
-   apparaît une fois une cible plus permissive que l'original sélectionnée. */
-
 const { apiMock, rolesApiMock } = vi.hoisted(() => ({
   apiMock: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   rolesApiMock: {
@@ -19,6 +12,7 @@ const { apiMock, rolesApiMock } = vi.hoisted(() => ({
     getPermissionsDisponibles: vi.fn(() => Promise.resolve({ data: { permissions: [] } })),
     deleteRole: vi.fn(),
     createRole: vi.fn(),
+    patchRole: vi.fn(),
   },
 }))
 vi.mock('../../api/axios', () => ({ default: apiMock }))
@@ -94,61 +88,93 @@ function renderPage({ role = 'admin', permissions = [], modulesDesactives = [] }
   )
 }
 
-describe('RolesManagement (VX234 — dialogue de réassignation)', () => {
-  it('trie les rôles cibles par nombre de permissions croissant', async () => {
+describe('RolesManagement — supprimer un rôle porté (TR-51, VX234)', () => {
+  const ouvrirSuppression = async () => {
     rolesApiMock.getRoles.mockResolvedValue({ data: ROLES })
-    // deleteRole rejette (rôle assigné) pour ouvrir le dialogue de réassignation.
-    rolesApiMock.deleteRole.mockRejectedValue({
-      response: { data: { detail: 'Ce rôle est assigné à des utilisateurs.' } },
-    })
     const user = userEvent.setup()
     renderPage()
-
     await ouvrir(user, 'Commercial')
     await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    const boite = await screen.findByRole('dialog', { name: 'Supprimer le rôle « Commercial »' })
+    const choisir = async (nom) => {
+      await user.click(within(boite).getByRole('combobox'))
+      await user.click(await screen.findByRole('option', { name: nom }))
+    }
+    return { user, boite, choisir }
+  }
+  const confirmer = 'Donner ce rôle et supprimer'
 
-    // Confirmation maison (AlertDialog du ConfirmProvider), JAMAIS window.confirm.
-    // On clique « Supprimer » DANS la boîte de dialogue (portée dans le body).
-    await confirmerSuppression(user)
-
-    await waitFor(() => screen.getByText('Réassigner avant de supprimer'))
-    const combo = screen.getByRole('combobox')
-    await user.click(combo)
-
-    const options = await screen.findAllByRole('option')
-    const texts = options.map(o => o.textContent)
-    // Lecteur (1 permission) doit précéder Administrateur (5 permissions).
-    const idxLecteur = texts.findIndex(t => t.includes('Lecteur'))
-    const idxAdmin = texts.findIndex(t => t.includes('Administrateur'))
-    expect(idxLecteur).toBeGreaterThanOrEqual(0)
-    expect(idxAdmin).toBeGreaterThanOrEqual(0)
-    expect(idxLecteur).toBeLessThan(idxAdmin)
-    // Administrateur porte l'annotation "plus large" (5 > 2 permissions du rôle original).
-    expect(texts[idxAdmin]).toMatch(/plus large/)
-    // Lecteur (1 < 2) n'est pas annoté plus large.
-    expect(texts[idxLecteur]).not.toMatch(/plus large/)
+  it('nomme les personnes et range les rôles du moins large au plus large', async () => {
+    const { user, boite, choisir } = await ouvrirSuppression()
+    expect(within(boite).getByText(/^sam porte ce rôle/)).toBeInTheDocument()
+    expect(within(boite).getByRole('button', { name: confirmer })).toBeDisabled()
+    await user.click(within(boite).getByRole('combobox'))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Lecteur', 'Administrateur (plus large)'])
+    await user.keyboard('{Escape}')
+    await choisir(/Administrateur/)
+    expect(within(boite).getByText('Gagne 3 droits')).toBeInTheDocument()
+    expect(rolesApiMock.deleteRole).not.toHaveBeenCalled()
   })
 
-  it('affiche un badge d\'avertissement quand la cible choisie est plus large', async () => {
+  it('le rôle reste tant que quelqu’un n’a pas changé ; la reprise finit le travail', async () => {
+    apiMock.patch.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Refus du serveur.' } } })
+      .mockResolvedValue({ data: {} })
+    rolesApiMock.deleteRole.mockResolvedValue({})
+    const { user, boite, choisir } = await ouvrirSuppression()
+    await choisir('Lecteur')
+    await user.click(within(boite).getByRole('button', { name: confirmer }))
+    expect(await within(boite).findByRole('alert')).toHaveTextContent(/N'ont pas changé de rôle : sam\. Refus du serveur\./)
+    expect(rolesApiMock.deleteRole).not.toHaveBeenCalled()
+    await new Promise((r) => { setTimeout(r, 450) })
+    await user.click(within(boite).getByRole('button', { name: confirmer }))
+    await waitFor(() => expect(rolesApiMock.deleteRole).toHaveBeenCalledWith(1))
+    expect(apiMock.patch.mock.calls.map(([url, corps]) => [url, corps])).toEqual([['/users/10/', { role: 3 }], ['/users/10/', { role: 3 }]])
+  })
+})
+
+describe('RolesManagement — comparer et prévenir (lot 6)', () => {
+  const montrer = async () => {
     rolesApiMock.getRoles.mockResolvedValue({ data: ROLES })
-    rolesApiMock.deleteRole.mockRejectedValue({
-      response: { data: { detail: 'Ce rôle est assigné à des utilisateurs.' } },
-    })
+    rolesApiMock.getPermissionsDisponibles.mockResolvedValue({ data: {
+      permissions: ['crm_voir', 'crm_creer', 'crm_supprimer', 'ventes_voir', 'ventes_creer', 'prix_vente_voir'],
+      demandes: { ventes_creer: ['ventes_voir', 'prix_vente_voir'] },
+    } })
     const user = userEvent.setup()
     renderPage()
-
     await ouvrir(user, 'Commercial')
-    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    return user
+  }
 
-    await confirmerSuppression(user)
+  it('TR-48 : deux rôles ne montrent que leurs différences', async () => {
+    const user = await montrer()
+    await user.click(screen.getByRole('button', { name: 'Comparer' }))
+    expect(screen.queryByRole('table')).toBeNull()
+    await user.click(screen.getByLabelText('Avec'))
+    await user.click(await screen.findByRole('option', { name: 'Administrateur' }))
+    const lignes = within(screen.getByRole('table')).getAllByRole('rowheader').map((c) => c.textContent)
+    expect(lignes).toEqual(['Clients', 'Stock', 'Personnes et rôles'])
+    expect(screen.getByText('En plus : Supprimer un client')).toBeInTheDocument()
+    expect(screen.getByText('2 droits sont identiques et cachés ici.')).toBeInTheDocument()
+  })
 
-    await waitFor(() => screen.getByText('Réassigner avant de supprimer'))
-    const combo = screen.getByRole('combobox')
-    await user.click(combo)
-    const adminOption = await screen.findByRole('option', { name: /Administrateur/ })
-    await user.click(adminOption)
-
-    expect(await screen.findByText(/plus large que « Commercial »/)).toBeInTheDocument()
+  it('TR-50, TR-52 : un droit qui en demande un autre le dit ; enregistrer nomme d’abord les personnes', async () => {
+    rolesApiMock.patchRole.mockResolvedValue({ data: { id: 1 } })
+    const user = await montrer()
+    await user.click(screen.getByRole('button', { name: 'Modifier' }))
+    await user.click(screen.getByRole('button', { name: /^Devis et factures/ }))
+    await user.click(screen.getByRole('checkbox', { name: /^Créer un devis/ }))
+    expect(screen.getByText(/« Créer un devis[^»]*» demande aussi : .* et Voir les prix de vente\./)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ajouter ces droits' }))
+    expect(screen.queryByText(/demande aussi/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    const boite = await screen.findByRole('dialog', { name: 'Ce changement touche 1 personne' })
+    expect(within(boite).getByText('sam')).toBeInTheDocument()
+    expect(within(boite).getByText('Gagne 3 droits')).toBeInTheDocument()
+    expect(rolesApiMock.patchRole).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: 'Enregistrer pour 1 personne' }))
+    await waitFor(() => expect(rolesApiMock.patchRole).toHaveBeenCalledWith(1, {
+      nom: 'Commercial', permissions: ['crm_voir', 'crm_creer', 'ventes_creer', 'ventes_voir', 'prix_vente_voir'],
+    }))
   })
 })
 

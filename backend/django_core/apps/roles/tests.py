@@ -138,6 +138,7 @@ class RolesRbacTest(TestCase):
             username='ria', password='x', role=role, company=self.company)
         resp = self.api.delete(f'/api/django/roles/{role.id}/')
         self.assertEqual(resp.status_code, 403)
+        self.assertIn('porté par : ria.', str(resp.data))
         self.assertTrue(Role.objects.filter(id=role.id).exists())
 
     # ── VX234 : diff structuré (échange net-neutre reste lisible) ────────

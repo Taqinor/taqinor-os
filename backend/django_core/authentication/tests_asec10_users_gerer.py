@@ -421,6 +421,18 @@ class GestesUrgentsTests(TestCase):
         self.assertEqual(self._connexion(self.MDP), 200)  # le compte reste ouvert
         self.assertEqual(self._journal('appareils'), 1)
 
+    def test_changer_de_role_previent_la_personne(self):
+        from apps.notifications.models import Notification
+        role = Role.objects.create(company=self.company, nom='Magasin', permissions=['stock_voir'])
+        ancien = self.cible.role.nom
+        for _ in range(2):  # le même rôle renvoyé ne prévient pas deux fois
+            resp = self._api(self.directeur).patch(
+                f'/api/django/users/{self.cible.pk}/', {'role': role.pk}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        recu = Notification.objects.get(recipient=self.cible, title='Votre rôle a changé')
+        self.assertIn(f'« Magasin » (avant : « {ancien} »)', recu.body)
+        self.assertEqual(recu.link, '/mon-compte')
+
     def test_gardes_des_gestes_urgents(self):
         autre = Company.objects.create(nom='TR36 B', slug='tr36-b')
         dehors = self._compte('tr36_dehors', ['crm_voir'], company=autre)

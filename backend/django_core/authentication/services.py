@@ -314,6 +314,22 @@ def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     return []
 
 
+def prevenir_changement_de_role(cible, ancien, nouveau):
+    """TR-49 — la personne dont le rôle change est prévenue (best-effort)."""
+    try:
+        from apps.notifications.services import notify_security_change
+        notify_security_change(
+            cible, 'Votre rôle a changé',
+            (f'Votre compte n\'a plus de rôle (avant : « {ancien} »). ' if nouveau == '—'
+             else f'Votre nouveau rôle est « {nouveau} » (avant : « {ancien} »). ')
+            +
+            'Ce que vous voyez et faites dans l\'application a changé. '
+            'Une question ? Parlez-en à votre Directeur.',
+            link='/mon-compte')
+    except Exception:
+        logger.exception('TR-49 : avertissement de changement de rôle non émis')
+
+
 def refus_de_rafraichir(user):
     """Dit si le rafraîchissement du jeton de ``user`` est refusé.
 

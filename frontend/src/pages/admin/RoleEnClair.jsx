@@ -26,7 +26,7 @@ const raisonLecture = (role) => role.refus_gestion
   || (role.est_systeme ? "Rôle livré avec l'application : il se lit et se copie, il ne se modifie pas." : null)
 
 /** TR-42, TR-44 — un rôle en une page : ce qu'il voit, fait, ne fait jamais, puis le détail. */
-export default function RoleEnClair({ role, groupes, onRetour, onPorteurs, onCopier, onModifier, onSupprimer }) {
+export default function RoleEnClair({ role, groupes, onRetour, onPorteurs, onCopier, onComparer, onModifier, onSupprimer }) {
   const { voit, fait, jamais } = roleEnClair(role)
   const lecture = raisonLecture(role)
   return (
@@ -52,6 +52,7 @@ export default function RoleEnClair({ role, groupes, onRetour, onPorteurs, onCop
           {!role.refus_gestion && (
             <Button variant={lecture ? undefined : 'outline'} onClick={onCopier}>Créer un rôle semblable</Button>
           )}
+          <Button variant="outline" onClick={onComparer}>Comparer</Button>
           {!lecture && (
             <Button variant="ghost" className="text-destructive" onClick={onSupprimer}><Trash2 /> Supprimer</Button>
           )}

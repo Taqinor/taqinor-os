@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
 import { Button, Checkbox, Input } from '../../ui'
 import { cn } from '../../lib/cn'
+import { nomDuDroit } from './droitsParDomaine'
 import { chercherDroits, niveauDuDomaine } from './lectureRole'
 
 const MONTRES = 10
@@ -16,12 +17,15 @@ function Jauge({ niveau }) {
   )
 }
 
-function Droit({ droit, tenu, onChange }) {
+function Droit({ droit, tenu, onChange, manque }) {
   if (onChange) {
     return (
       <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-foreground sm:min-h-9">
         <Checkbox checked={tenu} onCheckedChange={() => onChange(droit.code)} />
-        {droit.label}
+        <span>
+          {droit.label}
+          {manque && <span className="block text-xs text-muted-foreground">Demande aussi : {manque.map(nomDuDroit).join(', ')}</span>}
+        </span>
       </label>
     )
   }
@@ -34,7 +38,7 @@ function Droit({ droit, tenu, onChange }) {
   )
 }
 
-function Domaine({ groupe, complet, droits, ouvert, onOuvrir, onChange, onTout }) {
+function Domaine({ groupe, complet, droits, ouvert, onOuvrir, onChange, onTout, manques }) {
   const { ouverts, niveau, mot } = niveauDuDomaine(complet, droits)
   const toutPris = groupe.codes.every((c) => droits.has(c.code))
   return (
@@ -49,7 +53,7 @@ function Domaine({ groupe, complet, droits, ouvert, onOuvrir, onChange, onTout }
       </button>
       {ouvert && (
         <div className="px-1 pb-3">
-          {groupe.codes.map((d) => <Droit key={d.code} droit={d} tenu={droits.has(d.code)} onChange={onChange} />)}
+          {groupe.codes.map((d) => <Droit key={d.code} droit={d} tenu={droits.has(d.code)} onChange={onChange} manque={manques?.get(d.code)} />)}
           {onTout && groupe.codes.length > 1 && (
             <Button type="button" size="sm" variant="ghost" className="mt-1"
               onClick={() => onTout(groupe.codes.map((c) => c.code), !toutPris)}>
@@ -64,7 +68,7 @@ function Domaine({ groupe, complet, droits, ouvert, onOuvrir, onChange, onTout }
 
 /** TR-43 — les droits rangés par domaine, repliés, avec « 4 sur 6 » et une recherche.
  *  Sans `onChange`, l'écran se lit : aucune case. */
-export default function DroitsDuRole({ groupes, permissions, onChange, onTout }) {
+export default function DroitsDuRole({ groupes, permissions, onChange, onTout, manques }) {
   const [texte, setTexte] = useState('')
   const [ouverts, setOuverts] = useState(() => new Set())
   const [tous, setTous] = useState(false)
@@ -98,7 +102,7 @@ export default function DroitsDuRole({ groupes, permissions, onChange, onTout })
         {montres.map((g) => (
           <Domaine key={g.label} groupe={g} complet={groupes.find((x) => x.label === g.label)} droits={droits}
             ouvert={cherche || ouverts.has(g.label)} onOuvrir={() => basculer(g.label)}
-            onChange={onChange} onTout={onTout} />
+            onChange={onChange} onTout={onTout} manques={manques} />
         ))}
       </div>
       {(caches > 0 || (tous && !cherche)) && (

@@ -1,189 +1,130 @@
 import { useRef, useState } from 'react'
-import { Lock } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
+import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { frenchError } from '../../lib/frenchError'
 import { resilientMutation } from '../../lib/resilientMutation'
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader,
   AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
-  Badge, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
+  Button, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
+import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { toast } from '../../ui/confirm'
+import { enListe } from './droitsParDomaine'
+import EcartDeDroits from './EcartDeDroits'
+import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 
-// Le message global (api/axios) dit déjà le refus servi ; seul le 404, qu'il
-// tait, est dit ici : jamais deux messages pour une erreur, et la liste reste.
-const signaler404 = (e) => {
-  if (e?.response?.status === 404) toast.error('Impossible de supprimer ce rôle.')
-}
+const nomDe = (u) => u.nom ?? u.username
+const nombre = (r) => r.permissions?.length ?? 0
 
-/** Supprimer `role` : la question, puis le rôle de remplacement si des personnes le portent. */
-export default function SupprimerRole({ role: aSupprimer, roles, onFermer, onSupprime }) {
-  const [pendingDelete, setPendingDelete] = useState(aSupprimer)
-  const [reassign, setReassign] = useState(null) // { role, target }
-  const [reassignError, setReassignError] = useState(null)
+/** Un rôle que personne ne porte : une question, puis la suppression. */
+function SansPersonne({ role, onFermer, onSupprime }) {
+  const [ouvert, setOuvert] = useState(true)
   // Confirmer ferme aussi la boîte : tant que le serveur n'a pas répondu, ce n'est pas un abandon.
   const enCours = useRef(false)
-  const fermeture = (fermer) => (o) => {
-    if (o) return
-    if (enCours.current) fermer(null)
-    else onFermer()
-  }
-
-  const handleDelete = async (role) => {
+  const supprimer = async () => {
     enCours.current = true
     try {
       await rolesApi.deleteRole(role.id)
       await onSupprime()
     } catch (err) {
-      // Suppression bloquée car des utilisateurs y sont assignés → proposer la
-      // réassignation dans le même dialogue (perform_destroy → PermissionDenied).
-      // ERR101 — On se base sur users_count seul : le sérialiseur de liste peut
-      // omettre le tableau `users` imbriqué, mais le dialogue doit quand même
-      // s'ouvrir dès qu'il y a au moins un utilisateur.
-      enCours.current = false
-      if (role.users_count > 0 && err.response?.data?.code !== 'role_plus_large') {
-        setReassignError(null)
-        setReassign({ role, target: '' })
-      } else {
-        signaler404(err)
-        onFermer()
-      }
+      // Le message global (api/axios) dit déjà le refus servi ; seul le 404, qu'il tait, est dit ici.
+      if (err?.response?.status === 404) toast.error('Impossible de supprimer ce rôle.')
+      onFermer()
     }
   }
+  return (
+    <AlertDialog open={ouvert} onOpenChange={(o) => { if (!o) { setOuvert(false); if (!enCours.current) onFermer() } }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Supprimer ce rôle ?</AlertDialogTitle>
+          <AlertDialogDescription>Le rôle « {role.nom} » sera définitivement supprimé.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Annuler</AlertDialogCancel>
+          <AlertDialogAction onClick={supprimer}>Supprimer</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
 
-  // Réassigne tous les utilisateurs du rôle bloqué vers `target`, puis supprime.
-  // VX117 — allSettled + rapport nominatif : le rôle n'est JAMAIS supprimé
-  // tant qu'un utilisateur n'est pas migré, et une relance ne retente QUE les
-  // utilisateurs en échec (jamais un re-PATCH des déjà-migrés).
-  const handleReassignAndDelete = async () => {
-    const { role, target } = reassign
-    if (!target) return
-    enCours.current = true
-    setReassignError(null)
-    const { succeeded, failed } = await resilientMutation(role.users || [], (u) =>
-      api.patch(`/users/${u.id}/`, { role: Number(target) }))
+/** TR-51 — un rôle porté : les noms, le rôle qui le remplace, ce qu'ils y gagnent et perdent. */
+function AvecPersonnes({ role, roles, onFermer, onSupprime }) {
+  const estDirecteur = useEstDirecteur()
+  const [restants, setRestants] = useState(role.users)
+  const [cible, setCible] = useState(null)
+  const [erreur, setErreur] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
+  const remplacant = roles.find((r) => r.id === cible)
+  // VX234 — du rôle le moins large au plus large : un clic hâtif ne donne pas tous les droits.
+  const choix = roles.filter((r) => r.id !== role.id && !r.nom.startsWith('Portail'))
+    .sort((a, b) => nombre(a) - nombre(b))
+
+  // VX117 — le rôle n'est supprimé que si tout le monde a changé ; une relance ne reprend que les échecs.
+  const remplacer = async () => {
+    setEnvoi(true)
+    setErreur(null)
+    const { failed } = await resilientMutation(restants, (u) =>
+      api.patch(`/users/${u.id}/`, { role: cible }, { suppressErrorToast: true }))
+    setRestants(failed.map((f) => f.item))
     if (failed.length > 0) {
-      enCours.current = false
-      const noms = failed.map(f => f.item.username || `#${f.item.id}`).join(', ')
-      setReassign({
-        role: { ...role, users: failed.map(f => f.item), users_count: failed.length },
-        target,
-      })
-      setReassignError(
-        `${succeeded.length} utilisateur(s) réassigné(s). Échec pour : ${noms}. `
-        + 'Rôle non supprimé — corrigez puis réessayez (seuls les échecs seront retentés).')
+      setErreur(`N'ont pas changé de rôle : ${enListe(failed.map((f) => nomDe(f.item)))}. `
+        + `${frenchError(failed[0].error, 'Réessayez.')} Le rôle « ${role.nom} » reste en place.`)
+      setEnvoi(false)
       return
     }
     try {
       await rolesApi.deleteRole(role.id)
       await onSupprime()
     } catch (err) {
-      enCours.current = false
-      setReassign({ role, target })
-      setReassignError(err.response?.data?.detail
-        || 'Utilisateurs réassignés, mais suppression du rôle impossible.')
+      setErreur(frenchError(err, `Ces personnes ont changé de rôle, mais « ${role.nom} » n'a pas pu être supprimé.`))
+      setEnvoi(false)
     }
   }
 
   return (
-    <>
-      {/* ── Dialogue de suppression (contrôlé par état — VX152, déclenché
-          depuis rowActions du DataTable) ── */}
-      <AlertDialog open={!!pendingDelete} onOpenChange={fermeture(setPendingDelete)}>
-        {pendingDelete && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Supprimer ce rôle ?</AlertDialogTitle>
-              <AlertDialogDescription>
-                {pendingDelete.users_count > 0
-                  ? `Le rôle « ${pendingDelete.nom} » est porté par ${pendingDelete.users_count} utilisateur(s). `
-                    + 'Vous devrez les réassigner avant la suppression.'
-                  : `Le rôle « ${pendingDelete.nom} » sera définitivement supprimé.`}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Annuler</AlertDialogCancel>
-              <AlertDialogAction onClick={() => handleDelete(pendingDelete)}>
-                Supprimer
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
+    <ResponsiveDialog open onOpenChange={(o) => { if (!o && !envoi) onFermer() }}
+      title={`Supprimer le rôle « ${role.nom} »`} className="max-w-lg">
+      <div className="flex flex-col gap-4">
+        {restants.length > 0 && (
+          <p className="text-sm text-foreground">
+            {enListe(restants.map(nomDe))} {restants.length > 1 ? 'portent' : 'porte'} ce rôle. Choisissez celui qui le remplace.
+          </p>
         )}
-      </AlertDialog>
-
-      {/* ── Dialogue de réassignation (suppression bloquée) ── */}
-      <AlertDialog open={!!reassign} onOpenChange={fermeture(setReassign)}>
-        {reassign && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Réassigner avant de supprimer</AlertDialogTitle>
-              <AlertDialogDescription>
-                Le rôle « {reassign.role.nom} » est assigné à {reassign.role.users_count} utilisateur(s).
-                Choisissez un rôle de remplacement pour les réassigner, puis le rôle sera supprimé.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="reassign-target" className="flex items-center gap-1.5">
-                <Lock className="size-3.5" aria-hidden="true" /> Nouveau rôle
-              </Label>
-              <Select
-                value={reassign.target ? String(reassign.target) : undefined}
-                onValueChange={v => setReassign(s => ({ ...s, target: Number(v) }))}
-              >
-                <SelectTrigger id="reassign-target">
-                  <SelectValue placeholder="Choisir un rôle…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {/* VX234 — trié par nombre de permissions CROISSANT : un clic
-                      hâtif tombe d'abord sur les rôles les moins larges plutôt
-                      que sur « Administrateur » en tête de liste alphabétique. */}
-                  {roles
-                    .filter(r => r.id !== reassign.role.id)
-                    .slice()
-                    .sort((a, b) => (a.permissions?.length ?? 0) - (b.permissions?.length ?? 0))
-                    .map(r => {
-                      const wider = (r.permissions?.length ?? 0) > (reassign.role.permissions?.length ?? 0)
-                      return (
-                        <SelectItem key={r.id} value={String(r.id)}>
-                          {r.nom} {r.est_systeme ? '(Système)' : '(Personnalisé)'}
-                          {' '}({r.permissions?.length ?? 0} permission{(r.permissions?.length ?? 0) !== 1 ? 's' : ''})
-                          {wider ? ' ⚠ plus large' : ''}
-                        </SelectItem>
-                      )
-                    })}
-                </SelectContent>
-              </Select>
-              {reassign.target && (() => {
-                const targetRole = roles.find(r => r.id === reassign.target)
-                const wider = targetRole
-                  && (targetRole.permissions?.length ?? 0) > (reassign.role.permissions?.length ?? 0)
-                return wider ? (
-                  <Badge tone="warning">⚠ plus large que « {reassign.role.nom} »</Badge>
-                ) : null
-              })()}
-              <p className="text-xs text-muted-foreground">
-                Utilisateurs concernés :{' '}
-                {(reassign.role.users || []).map(u => u.username).join(', ') || '—'}
-              </p>
-              {/* VX117 — rapport nominatif, DANS le dialogue. */}
-              {reassignError && (
-                <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
-                  {reassignError}
-                </p>
-              )}
-            </div>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Annuler</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={!reassign.target}
-                onClick={handleReassignAndDelete}
-              >
-                Réassigner et supprimer
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="role-remplacant">Rôle de remplacement</Label>
+          <Select value={cible ? String(cible) : undefined} onValueChange={(v) => setCible(Number(v))}>
+            <SelectTrigger id="role-remplacant"><SelectValue placeholder="Choisir un rôle" /></SelectTrigger>
+            <SelectContent>
+              {choix.map((r) => (
+                <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur)}>
+                  {r.nom}{nombre(r) > nombre(role) && ' (plus large)'}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {remplacant && (
+          <div role="status" className="rounded-lg border border-border bg-muted/50 p-3">
+            <EcartDeDroits avant={role.permissions} apres={remplacant.permissions} />
+          </div>
         )}
-      </AlertDialog>
-    </>
+        {erreur && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{erreur}</p>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="ghost" disabled={envoi} onClick={onFermer}>Annuler</Button>
+          <Button type="button" variant="destructive" loading={envoi} disabled={!cible} onClick={remplacer}>
+            Donner ce rôle et supprimer
+          </Button>
+        </div>
+      </div>
+    </ResponsiveDialog>
   )
+}
+
+export default function SupprimerRole({ role, ...suite }) {
+  return role.users?.length > 0 ? <AvecPersonnes role={role} {...suite} /> : <SansPersonne role={role} {...suite} />
 }

@@ -1212,6 +1212,23 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('TR-49 : changer le rôle dit ce que la personne gagne et perd, et le bouton nomme le geste', async () => {
+    rolesApiMock.getRoles.mockResolvedValue({ data: [
+      { id: 2, nom: 'Vendeur', est_systeme: false, permissions: ['crm_voir', 'crm_creer', 'records_scope_soi'] },
+      { id: 3, nom: 'Magasin', est_systeme: false, permissions: ['crm_voir', 'stock_voir'] },
+    ] })
+    const { user, fiche } = await ouvrirFiche([USERS[0], { ...NOUR, role: 2 }])
+    expect(within(fiche).queryByText(/devient/)).toBeNull()
+    await user.click(within(fiche).getByRole('combobox', { name: /^Rôle/ }))
+    await user.click(await screen.findByRole('option', { name: /^Magasin/ }))
+    expect(within(fiche).getByText(/devient Magasin$/)).toBeInTheDocument()
+    expect(within(fiche).getByText('Gagne 1 droit')).toBeInTheDocument()
+    expect(within(fiche).getByText('Perd 1 droit')).toBeInTheDocument()
+    expect(within(fiche).getByText(/Tous les dossiers de la société\. Avant : Ses dossiers/)).toBeInTheDocument()
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer et donner ce rôle' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({ role: 3 })))
+  })
+
   it('TR-36 : « Bloqué jusqu’à », puis Débloquer depuis la ligne', async () => {
     const fin = new Date(Date.now() + 60 * 1000)
     const heure = fin.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
