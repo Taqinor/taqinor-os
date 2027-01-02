@@ -320,6 +320,31 @@ class TestCalendar(TestCase):
         self.assertGreaterEqual(len(visites), 1)
         self.assertIsNone(visites[0]['assignee_id'])
 
+    def test_visites_de_maintenance_reservees_a_qui_lit_le_sav(self):
+        """L5 A3 — un rôle sans lecture du SAV ne lit ni visite ni nom de client
+        dans l'agenda (la liste des contrats lui répond 403) ; avec
+        ``sav_voir`` : inchangé."""
+        from apps.roles.models import Role
+        from apps.sav.models import ContratMaintenance
+        ContratMaintenance.objects.create(
+            company=self.company, client=self.client_obj, periodicite='mensuel',
+            date_debut=date.today() - timedelta(days=20),
+            derniere_visite=date.today() - timedelta(days=20), actif=True)
+        for nom, permissions, contrats, nombre in (
+                ('sans-sav', ['installation_voir'], 403, 0),
+                ('avec-sav', ['installation_voir', 'sav_voir'], 200, 1)):
+            role = Role.objects.create(
+                company=self.company, nom=nom, permissions=permissions)
+            api = self._api_de(User.objects.create_user(
+                username=f'a3-{nom}', password='x', company=self.company, role=role))
+            with self.subTest(role=nom):
+                self.assertEqual(
+                    api.get('/api/django/sav/contrats-maintenance/').status_code, contrats)
+                resp = api.get('/api/django/reporting/calendar/')
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(len([e for e in resp.data['events']
+                                      if e['type'] == 'visite_maintenance']), nombre)
+
     def test_reschedule_intervention_comme_un_report(self):
         """ACHT135 (C-ACHT-VER4-030) — glisser une intervention confirmée dans
         l'Agenda la déconfirme, compte un report et le trace (comme le PATCH) ;

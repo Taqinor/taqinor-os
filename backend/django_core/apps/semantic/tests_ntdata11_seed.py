@@ -161,8 +161,9 @@ class SeedMetriquesTests(TestCase):
 
     def test_ca_net_d_avoirs(self):
         """ASOC73 (C-ASOC-065, D-ASOC-5) — F1 10 000 HT + avoir 2 000 HT, F2
-        1 000 HT soldée par avoir total : ca_ht 8 000 (= ca_attente du tableau
-        de bord), ca_ttc 9 600, panier 4 800 ; « facturé » du job costing net."""
+        1 000 HT soldée par avoir total : ca_ht 8 000, ca_ttc 9 600 (= ca_attente
+        du tableau de bord : l'encours TTC de la balance âgée, D3), panier
+        4 800 ; « facturé » du job costing net."""
         from decimal import Decimal
         from unittest import mock
 
@@ -193,8 +194,9 @@ class SeedMetriquesTests(TestCase):
             company=self.company))
         reponse = api.get('/api/django/reporting/dashboard/')
         self.assertEqual(reponse.status_code, 200)
-        self.assertAlmostEqual(reponse.data['kpis']['ca_attente'], 8000.0,
+        self.assertAlmostEqual(reponse.data['kpis']['ca_attente'], 9600.0,
                                places=2)
+        self.assertEqual(reponse.data['kpis']['ca_attente_base'], 'TTC')
         with mock.patch('apps.ventes.selectors.factures_de_la_vente',
                         return_value=[Facture.objects.get(pk=f1.pk)]):
             self.assertEqual(_facture_ht_vente(object()), Decimal('8000'))

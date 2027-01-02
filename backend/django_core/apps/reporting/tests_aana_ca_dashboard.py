@@ -8,7 +8,7 @@ Avant le correctif : ``total_ht=500`` mais ``ca_attente=1000`` et créance
 Données RÉELLES en base, propriétés RÉELLES du modèle (aucun mock).
 Rétablir l'ancien ``_ca_factures`` (somme de lignes) rougit ces tests.
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -61,8 +61,9 @@ class TestCaDashboard(TestCase):
 
         resp = self.api.get(URL)
         self.assertEqual(resp.status_code, 200)
-        # CA en attente = total_ht (remise globale honorée), pas 1000.
-        self.assertEqual(resp.data['kpis']['ca_attente'], 500.0)
+        # En attente = total dû de la balance âgée, TTC (remise globale
+        # honorée : 600 et non 1200).
+        self.assertEqual(resp.data['kpis']['ca_attente'], 600.0)
         # Créance = montant_du (TTC restant dû), pas une somme HT de lignes.
         self.assertEqual(len(resp.data['creances']), 1)
         self.assertEqual(resp.data['creances'][0]['montant_total'],
@@ -101,13 +102,12 @@ class TestCaDashboard(TestCase):
         resp = self.api.get(URL)
         self.assertEqual(resp.status_code, 200)
         kpis = resp.data['kpis']
-        # Seule la moitié du HT est encaissée ; l'autre moitié reste en attente.
-        self.assertAlmostEqual(kpis['ca_paye'], 500.0, places=1)
-        self.assertAlmostEqual(kpis['ca_attente'], 500.0, places=1)
-        self.assertAlmostEqual(kpis['ca_paye'] + kpis['ca_attente'],
-                               float(facture.total_ht), places=2)
-        # Le CA mensuel lit la même base (encaissé HT).
-        self.assertAlmostEqual(resp.data['ca_mensuel'][-1]['ca'], 500.0,
+        # Seul l'argent reçu est encaissé (TTC) ; une facture « payée » n'est
+        # pas dans la balance âgée, donc rien en attente.
+        self.assertAlmostEqual(kpis['ca_paye'], 600.0, places=1)
+        self.assertEqual(kpis['ca_attente'], 0.0)
+        # La série mensuelle lit la même base (encaissé TTC).
+        self.assertAlmostEqual(resp.data['ca_mensuel'][-1]['ca'], 600.0,
                                places=1)
 
     # ── AANA55 (C-AANA-VER-002) — encaissé = paiements reçus, attente =
@@ -146,7 +146,7 @@ class TestCaDashboard(TestCase):
         self._avoir(facture, '250', 'AV-AANA55-B')  # 300 TTC
         resp = self.api.get(URL)
         self.assertEqual(resp.status_code, 200)
-        self.assertAlmostEqual(resp.data['kpis']['ca_attente'], 750.0,
+        self.assertAlmostEqual(resp.data['kpis']['ca_attente'], 900.0,
                                places=2)
         self.assertEqual(resp.data['kpis']['ca_paye'], 0.0)
 
@@ -164,17 +164,63 @@ class TestCaDashboard(TestCase):
         self._force(d, Facture.Statut.PAYEE)
         resp = self.api.get(URL)
         self.assertEqual(resp.status_code, 200)
-        self.assertAlmostEqual(resp.data['kpis']['ca_paye'], 1500.0, places=2)
-        self.assertAlmostEqual(resp.data['kpis']['ca_attente'], 1250.0,
+        # a soldée par avoir, b doit 900 TTC, c et d ont reçu 1 200 + 600.
+        self.assertAlmostEqual(resp.data['kpis']['ca_paye'], 1800.0, places=2)
+        self.assertAlmostEqual(resp.data['kpis']['ca_attente'], 900.0,
                                places=2)
-        self.assertAlmostEqual(resp.data['ca_mensuel'][-1]['ca'], 1500.0,
+        self.assertAlmostEqual(resp.data['ca_mensuel'][-1]['ca'], 1800.0,
                                places=2)
-        # Par facture : encaissé + attente + part HT des avoirs = total_ht.
-        from apps.reporting.views import _ht_encaisse, _part_ht
-        for f in Facture.objects.filter(pk__in=[a.pk, b.pk, c.pk, d.pk]):
-            somme = (_ht_encaisse(f) + _part_ht(f, f.montant_du)
-                     + _part_ht(f, f.avoirs_total))
-            self.assertAlmostEqual(float(somme), float(f.total_ht), places=2)
+
+    # ── F5 / D1 / D3 — encaissé à la date du paiement, créances = balance ───
+
+    def test_encaisse_a_la_date_du_paiement_ttc(self):
+        debut_mois = date.today().replace(day=1)
+        avant = debut_mois - timedelta(days=1)
+        ancienne = self._facture('FAC-F5-1', Facture.Statut.EMISE)
+        Facture.objects.filter(pk=ancienne.pk).update(
+            date_emission=avant - timedelta(days=40))
+        self._paye(ancienne, '700')  # reçu ce mois, facture ancienne
+        recente = self._facture('FAC-F5-2', Facture.Statut.EMISE)
+        Paiement.objects.create(
+            company=self.company, facture=recente, client=self.client_obj,
+            montant=Decimal('300'), date_paiement=avant,
+            mode=Paiement.Mode.VIREMENT)  # reçu le mois précédent
+        Paiement.objects.create(
+            company=self.company, facture=recente, client=self.client_obj,
+            montant=Decimal('99'), date_paiement=date.today(),
+            mode=Paiement.Mode.VIREMENT,
+            statut=Paiement.Statut.REJETE)
+        resp = self.api.get(URL)
+        self.assertEqual(resp.status_code, 200)
+        kpis = resp.data['kpis']
+        self.assertEqual(kpis['ca_paye'], 700.0)
+        self.assertEqual(kpis['ca_paye_base'], 'TTC')
+        self.assertEqual(
+            (kpis['ca_paye_du'], kpis['ca_paye_au']),
+            (debut_mois.isoformat(), date.today().isoformat()))
+        self.assertEqual([m['ca'] for m in resp.data['ca_mensuel'][-2:]],
+                         [300.0, 700.0])
+
+    def test_en_attente_egale_la_balance_agee(self):
+        contestee = self._facture('FAC-D3-1', Facture.Statut.EMISE)
+        Facture.objects.filter(pk=contestee.pk).update(
+            contestee_le=date.today())
+        vieille = self._facture('FAC-D3-2', Facture.Statut.EMISE)
+        Facture.objects.filter(pk=vieille.pk).update(
+            date_emission=date.today() - timedelta(days=75),
+            date_echeance=None)
+        self._paye(self._facture('FAC-D3-3', Facture.Statut.EMISE), '200')
+        resp = self.api.get(URL)
+        balance = self.api.get('/api/django/ventes/balance-agee/')
+        self.assertEqual(balance.status_code, 200, balance.data)
+        self.assertEqual(resp.data['kpis']['ca_attente'], 2200.0)
+        self.assertEqual(
+            resp.data['kpis']['ca_attente'],
+            float(sum(Decimal(str(r['total'])) for r in balance.data)))
+        self.assertEqual(resp.data['kpis']['ca_attente_base'], 'TTC')
+        # Sans échéance : repli 30 jours (75 jours d'âge → 45 de retard).
+        self.assertEqual(resp.data['creances'][0]['jours_retard_max'], 45)
+        self.assertEqual(resp.data['creances'][0]['montant_total'], 2200.0)
 
 
 class TestUtilisateurDeCalculKpi(TestCase):
@@ -232,10 +278,10 @@ class TestTroisChiffresCa(TestCase):
             quantite=Decimal('1'), prix_unitaire=Decimal(ht))
         return facture
 
-    def _paye(self, facture, montant, statut):
+    def _paye(self, facture, montant, statut, le=None):
         Paiement.objects.create(
             company=self.company, facture=facture, client=self.client_obj,
-            montant=Decimal(montant), date_paiement=date.today(),
+            montant=Decimal(montant), date_paiement=le or date.today(),
             mode=Paiement.Mode.VIREMENT)
         Facture.objects.filter(pk=facture.pk).update(statut=statut)
 
@@ -260,7 +306,7 @@ class TestTroisChiffresCa(TestCase):
             username=nom, password='x', company=self.company, role=role)
 
     def test_encaisse_est_celui_du_tableau_de_bord(self):
-        from apps.reporting.metriques_ca import encaisse_ht
+        from apps.reporting.metriques_ca import encaisse_ht, encaisse_ttc
         dedans = self._facture('FAC-RPT1-E1', self.dedans)
         self._paye(dedans, '600', Facture.Statut.EMISE)  # 600 TTC = 500 HT
         dehors = self._facture('FAC-RPT1-E2', self.dehors)
@@ -269,10 +315,17 @@ class TestTroisChiffresCa(TestCase):
                          Decimal('500'))
         tout = encaisse_ht(self.company)
         self.assertEqual(tout, Decimal('1500'))
+        # L'escompte d'un ancien paiement solde la facture, il n'encaisse rien.
+        Paiement.objects.filter(facture=dedans).update(escompte_montant=Decimal('120'))
+        self.assertEqual(encaisse_ht(self.company), Decimal('1500'))
         resp = self.api.get(URL)
         self.assertEqual(resp.status_code, 200)
-        self.assertAlmostEqual(resp.data['kpis']['ca_paye'], float(tout),
-                               places=2)
+        # Le mot « encaissé » de l'écran : TTC, à la date du paiement (les
+        # deux paiements sont du jour, hors de mars 2026).
+        self.assertEqual(
+            encaisse_ttc(self.company, period=(self.du, self.au)), 0)
+        self.assertEqual(encaisse_ttc(self.company), Decimal('1800'))
+        self.assertEqual(resp.data['kpis']['ca_paye'], 1800.0)
 
     def test_facture_net_d_avoirs_hors_brouillon_dans_la_fenetre(self):
         from apps.reporting.metriques_ca import (
@@ -284,6 +337,10 @@ class TestTroisChiffresCa(TestCase):
         LigneAvoir.objects.create(
             avoir=avoir, designation='Avoir', quantite=Decimal('1'),
             prix_unitaire=Decimal('250'))
+        # L'avoir compte à SA date : hors de la fenêtre, il ne la touche pas.
+        self.assertEqual(ca_facture_ht_periode(
+            self.company, self.du, self.au), Decimal('1000'))
+        Avoir.objects.filter(pk=avoir.pk).update(date_emission=self.au)
         self._facture('FAC-RPT1-F2', self.dehors)
         self._facture('FAC-RPT1-F3', self.dedans,
                       statut=Facture.Statut.BROUILLON)
@@ -368,7 +425,7 @@ class TestTroisChiffresCa(TestCase):
 
     def test_route_rend_les_trois_chiffres_etiquetes(self):
         facture = self._facture('FAC-RPT3-1', self.dedans)
-        self._paye(facture, '600', Facture.Statut.EMISE)
+        self._paye(facture, '600', Facture.Statut.EMISE, self.dedans)
         self._devis('DEV-RPT3-1', self.dedans)
         resp = self._ca(du='2026-03-01', au='2026-03-31')
         self.assertEqual(resp.status_code, 200, resp.data)
@@ -376,15 +433,16 @@ class TestTroisChiffresCa(TestCase):
         self.assertEqual(set(resp.data), set(exemple))
         chiffres = resp.data['chiffres']
         self.assertEqual([c['cle'] for c in chiffres],
-                         ['signe_ht', 'facture_ht', 'encaisse_ht'])
+                         ['signe_ht', 'facture_ht', 'encaisse_ttc'])
         self.assertEqual([c['libelle'] for c in chiffres],
-                         ['Signé HT', 'Facturé HT', 'Encaissé HT'])
+                         ['Signé HT', 'Facturé HT', 'Encaissé TTC'])
+        self.assertEqual([c['base'] for c in chiffres], ['HT', 'HT', 'TTC'])
         for chiffre in chiffres:
             self.assertEqual(set(chiffre), set(exemple['chiffres'][0]))
             self.assertTrue(chiffre['definition'])
         self.assertEqual({c['cle']: c['montant_ht'] for c in chiffres}, {
             'signe_ht': '1000.00', 'facture_ht': '1000.00',
-            'encaisse_ht': '500.00'})
+            'encaisse_ttc': '600.00'})
         self.assertEqual((resp.data['du'], resp.data['au']),
                          ('2026-03-01', '2026-03-31'))
         self.assertEqual(resp.data['devise'], 'MAD')
@@ -392,13 +450,13 @@ class TestTroisChiffresCa(TestCase):
         self.assertEqual(resp.data['lien'], exemple['lien'])
         self.assertNotIn('marge', str(resp.data).lower())
         # L'encaissé est LE chiffre du tableau de bord.
+        bord = self.api.get(URL, {'from': '2026-03-01', 'to': '2026-03-31'})
         self.assertAlmostEqual(float(chiffres[2]['montant_ht']),
-                               self.api.get(URL).data['kpis']['ca_paye'],
-                               places=2)
+                               bord.data['kpis']['ca_paye'], places=2)
 
     def test_route_rien_a_faire_quand_tout_est_encaisse(self):
         facture = self._facture('FAC-RPT3-2', self.dedans)
-        self._paye(facture, '1200', Facture.Statut.PAYEE)
+        self._paye(facture, '1200', Facture.Statut.PAYEE, self.dedans)
         resp = self._ca(du='2026-03-01', au='2026-03-31')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['a_faire'], 'rien')
@@ -568,4 +626,4 @@ class TestTroisChiffresCa(TestCase):
         for mot in ('marge', 'prix_achat', 'cout', 'classement'):
             self.assertNotIn(mot, texte)
         self.assertEqual(set(resp.data['chiffres'][0]),
-                         {'cle', 'libelle', 'montant_ht', 'definition'})
+                         {'cle', 'libelle', 'base', 'montant_ht', 'definition'})

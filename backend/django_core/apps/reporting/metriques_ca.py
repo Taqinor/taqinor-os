@@ -21,11 +21,15 @@ TROIS CHIFFRES D'AFFAIRES, JAMAIS CONFONDUS (copilote vague 2, RPT1) — le
 « CA » de l'ERP a trois sens, chacun calculé ICI, par le calcul que son écran
 utilise déjà :
 
-* FACTURÉ HT (``ca_ht``) — HT net d'avoirs des factures émises, payées ou en
-  retard, à la date d'ÉMISSION ;
-* ENCAISSÉ HT (``encaisse_ht``) — part HT des paiements reçus sur ces mêmes
-  factures (``ca_encaisse_ht``, le calcul du tableau de bord), à la date
-  d'ÉMISSION de la facture ;
+* FACTURÉ HT (``ca_ht``) — HT des factures, moins HT des avoirs, CHACUN à sa
+  propre date d'émission (décision du 02/01/2027) : un avoir baisse le mois où
+  il est émis, jamais celui de sa facture ; un mois clos ne change plus
+  (``documents_ca``) ;
+* ENCAISSÉ TTC (``encaisse_ttc``, F5 / D1) — argent reçu, à la date du
+  PAIEMENT : ``chiffres_periode.Lecture.encaisse``. Le mot
+  « encaissé » de Reporting ne désigne que ce chiffre. L'ancien
+  ``encaisse_ht`` (part HT, à la date d'émission des factures) reste enregistré
+  pour la métrique semée par ``apps/semantic`` ; Reporting ne l'affiche plus ;
 * SIGNÉ HT (``ca_signe_ht``) — HT remisé de l'option acceptée des devis
   signés en vigueur, à la date de SIGNATURE (``devis_signes_de_la_fenetre``,
   le calcul du classement commercial).
@@ -34,7 +38,10 @@ Un adaptateur reçoit ``user`` : renseigné, il borne les documents à la porté
 de son rôle (``borner_portee``, comme le tableau de bord) ; ``None`` = toute
 la société (alertes, système).
 """
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 #: AANA55 — population du CA facturé / encaissé / en attente : brouillons et
 #: annulées exclues (une seule liste, lue par le tableau de bord).
@@ -50,12 +57,9 @@ _FILTRES = {
 }
 
 
-def _factures_qs(company, period, filters, user=None):
-    """Factures de la société filtrées (liste blanche), bornées à ``period``
-    sur ``date_emission`` ; ``user`` renseigné → portée de son rôle."""
+def _criteres(filters):
+    """Les filtres en lookups ORM ; hors liste blanche → refus en français."""
     from apps.semantic.services import MetriqueNonResolvable
-    from apps.ventes.models import Facture
-
     criteres = {}
     for cle, valeur in (filters or {}).items():
         if cle not in _FILTRES:
@@ -63,10 +67,25 @@ def _factures_qs(company, period, filters, user=None):
                 'Filtre « %s » non pris en charge pour le CA facturé '
                 '(admis : %s).' % (cle, ', '.join(sorted(_FILTRES))))
         criteres[_FILTRES[cle]] = valeur
-    qs = Facture.objects.filter(company=company, **criteres)
-    if user is not None:
-        from apps.reporting.services import borner_portee
-        qs = borner_portee(qs, user, 'factures')  # ALEC22
+    return criteres
+
+
+def _dans_la_portee(qs, user):
+    if user is None:
+        return qs
+    from apps.reporting.services import borner_portee
+    return borner_portee(qs, user, 'factures')  # ALEC22
+
+
+def _factures_qs(company, period, filters, user=None):
+    """Factures de la société filtrées (liste blanche), bornées à ``period``
+    sur ``date_emission`` ; ``user`` renseigné → portée de son rôle."""
+    from apps.ventes.models import Facture
+    qs = Facture.objects.filter(company=company, **_criteres(filters))
+    return _emis_dans(_dans_la_portee(qs, user), period)
+
+
+def _emis_dans(qs, period):
     debut, fin = _bornes(period)
     if debut is not None:
         qs = qs.filter(date_emission__gte=debut)
@@ -116,8 +135,14 @@ def avec_du(factures):
 def ht_encaisse(facture):
     """AANA55 — HT réellement encaissé : la part HT des paiements reçus
     (``montant_paye``), jamais ``total_ht`` d'une facture « payée » (un avoir
-    qui solde une facture n'encaisse rien)."""
-    return _part_ht(facture, facture.montant_paye)
+    qui solde une facture n'encaisse rien). L'escompte accordé, que
+    ``montant_paye`` compte pour solder la facture, n'est pas de l'argent reçu :
+    il sort (décision du 02/01/2027)."""
+    from apps.ventes.models import Paiement
+    escomptes = sum(
+        (p.escompte_montant or Decimal('0') for p in facture.paiements.all()
+         if p.statut not in Paiement.STATUTS_NON_COMPTES), Decimal('0'))
+    return _part_ht(facture, Decimal(facture.montant_paye or 0) - escomptes)
 
 
 def ca_encaisse_ht(factures):
@@ -138,8 +163,54 @@ def ttc_net(facture):
 
 
 def ht_net(facture):
-    """ASOC73 — HT net d'avoirs, au prorata HT/TTC (``_part_ht``)."""
+    """ASOC73 — HT net d'avoirs, au prorata HT/TTC (``_part_ht``) : le
+    revenu d'UNE vente (marge par affaire), jamais le CA d'une période."""
     return _part_ht(facture, ttc_net(facture))
+
+
+@dataclass
+class DocumentCA:
+    """Une facture (+) ou un avoir (−) du chiffre d'affaires, signé."""
+    type: str
+    document: object
+    ht: Decimal
+    ttc: Decimal
+
+
+def documents_ca(company, period, filters=None, user=None):
+    """Le CA d'une période, document par document (décision du 02/01/2027) :
+    les factures émises dans ``period``, en positif, et les avoirs émis dans
+    ``period``, en négatif, quelle que soit la date de leur facture.
+
+    Une facture annulée par un avoir reste dans SON mois : l'avoir la reprend
+    dans le sien (sinon un mois clos baisserait et l'avoir compterait seul).
+    L'avoir qui annule une note de débit est hors du CA, comme cette note."""
+    from django.db.models import Exists, OuterRef, Q
+    from apps.facturation.selectors import factures_avec_montant_du
+    from apps.ventes.models import Avoir, Facture
+
+    criteres = _criteres(filters)
+    statuts = criteres.pop('statut__in', None)
+    avoirs = Avoir.objects.filter(
+        company=company, statut=Avoir.Statut.EMISE, note_debit__isnull=True)
+    factures = _dans_la_portee(
+        Facture.objects.filter(company=company, **criteres), user)
+    if statuts is not None:
+        retenues = Q(statut__in=statuts)
+        if set(STATUTS_CA) <= set(statuts):
+            retenues |= Q(statut=Facture.Statut.ANNULEE) & Q(
+                Exists(avoirs.filter(facture=OuterRef('pk'))))
+        factures = factures.filter(retenues)
+    avoirs = avoirs.filter(facture__in=factures.order_by().values('pk'))
+    return [
+        DocumentCA('facture', f, Decimal(f.total_ht or 0),
+                   Decimal(f.total_ttc or 0))
+        for f in factures_avec_montant_du(_emis_dans(factures, period))
+    ] + [
+        DocumentCA('avoir', a, -Decimal(a.total_ht or 0),
+                   -Decimal(a.total_ttc or 0))
+        for a in _emis_dans(avoirs, period).select_related('client')
+        .prefetch_related('lignes')]
 
 
 def _somme(factures, valeur):
@@ -147,18 +218,19 @@ def _somme(factures, valeur):
 
 
 def ca_ht(company, user=None, *, period=None, filters=None):
-    """Somme des HT nets d'avoirs (ASOC73) de la population — bornée à la
-    portée du rôle de ``user`` quand il est fourni (comme signé et encaissé)."""
-    return _somme(_factures(company, period, filters, user), ht_net)
+    """HT des factures moins HT des avoirs de la période (``documents_ca``),
+    bornés à la portée du rôle de ``user`` quand il est fourni."""
+    return _somme(documents_ca(company, period, filters, user), lambda d: d.ht)
 
 
 def ca_ttc(company, user=None, *, period=None, filters=None):
-    """Somme des TTC nets d'avoirs (ASOC73) de la population (même portée)."""
-    return _somme(_factures(company, period, filters, user), ttc_net)
+    """La même population que ``ca_ht``, en TTC."""
+    return _somme(documents_ca(company, period, filters, user), lambda d: d.ttc)
 
 
 def panier_moyen(company, user=None, *, period=None, filters=None):
-    """CA TTC ÷ nombre de factures ; ``None`` sur une population vide."""
+    """Montant moyen d'une facture de la période, chacune nette de SES avoirs ;
+    ``None`` sur une population vide. Une moyenne par facture, pas un CA."""
     factures = _factures(company, period, filters, user)
     if not factures:
         return None
@@ -168,8 +240,8 @@ def panier_moyen(company, user=None, *, period=None, filters=None):
 def ca_facture_ht_periode(company, debut, fin, *, user=None):
     """FACTURÉ HT de ``[debut, fin]`` (date d'émission) : l'adaptateur ``ca_ht``
     sur les statuts du CA, borné à la portée du rôle de ``user``."""
-    return _somme(_factures(company, (debut, fin),
-                            {'statut__in': list(STATUTS_CA)}, user), ht_net)
+    return ca_ht(company, user, period=(debut, fin),
+                 filters={'statut__in': list(STATUTS_CA)})
 
 
 def _sans_filtre(nom, filters):
@@ -187,6 +259,27 @@ def encaisse_ht(company, user=None, *, period=None, filters=None):
     _sans_filtre('encaissé HT', filters)
     return ca_encaisse_ht(_factures_qs(
         company, period, {'statut__in': list(STATUTS_CA)}, user))
+
+
+def encaissements(company, debut, fin, *, user=None):
+    """L'encaissé de ``[debut, fin]`` (``chiffres_periode.Lecture.encaisse`` :
+    TTC, date du paiement, ses lignes et leur somme), borné à la portée du rôle
+    de ``user`` ; sans ``user`` : la société entière."""
+    from apps.reporting.chiffres_periode import Lecture
+    if user is not None:
+        return Lecture(user).encaisse(debut, fin)
+    lecture = Lecture(SimpleNamespace(company=company))
+    lecture.visibles = None
+    return lecture.encaisse(debut, fin)
+
+
+def encaisse_ttc(company, user=None, *, period=None, filters=None):
+    """ENCAISSÉ TTC : argent reçu dans ``period`` (date du paiement), paiements
+    rejetés exclus, sans l'escompte ; sans borne = tout l'historique."""
+    _sans_filtre('encaissé TTC', filters)
+    debut, fin = _bornes(period)
+    return encaissements(company, debut or date.min, fin or date.max,
+                         user=user).montant
 
 
 def ca_signe_ht(company, user=None, *, period=None, filters=None):
@@ -226,3 +319,4 @@ def register_metric_adapters():
     register_adapter('reporting.taux_gain', taux_conversion)
     register_adapter('reporting.ca_signe_ht', ca_signe_ht)
     register_adapter('reporting.encaisse_ht', encaisse_ht)
+    register_adapter('reporting.encaisse_ttc', encaisse_ttc)
