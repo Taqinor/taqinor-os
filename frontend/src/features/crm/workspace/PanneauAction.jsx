@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { normalizePhoneE164 } from '../../../lib/format'
@@ -10,6 +11,7 @@ import ToucheMessageDialog from '../relances/ToucheMessageDialog'
 import { effacerBrouillon, ecrireBrouillon, lireBrouillon } from '../relances/brouillonTouche'
 import { traiterGesteTouche } from '../relances/refusGeste'
 import MessagePrepare from './MessagePrepare'
+import { etapeDuLien, lireLienSuivi } from '../lienSuivi'
 import { etapePrincipale, raisonVerrous, retardAction, verrousEtape } from './prochaineActionFiche'
 
 // L5F-258 — le panneau « Prochaine action » de la fiche. Il pose le composant du
@@ -120,8 +122,8 @@ function Anneaux() {
  * @param {(action?: string) => void} [onChanged]  après un geste enregistré : le parent relit la fiche.
  * @param {(leadId: number|string, ouverte: boolean) => void} [onEtape]  une étape de suivi est-elle ouverte.
  */
-export default function PanneauAction({
-  leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false, refus = null,
+function Panneau({
+  lien = null, leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false, refus = null,
   reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged, onEtape,
 }) {
   const [relecture, setRelecture] = useState(0)
@@ -129,7 +131,13 @@ export default function PanneauAction({
   const [messageEtape, setMessageEtape] = useState(null)
   const [prepare, setPrepare] = useState(false)
   const { chargement, etapes, erreur, reessayer } = useEtapes(leadId, `${reloadToken}/${relecture}`)
-  const etape = etapePrincipale(etapes)
+  // L5F-268 — ouverte depuis le suivi, la fiche montre l'étape nommée par l'adresse tant qu'elle est à faire.
+  const duLien = etapeDuLien(lien, leadId, etapes)
+  const etape = duLien && !duLien.traitee ? duLien.etape : etapePrincipale(etapes)
+  // « Déjà traitée » se dit de l'étape trouvée close, pas de celle qu'on vient de traiter sous ses yeux.
+  const [vueOuverte, setVueOuverte] = useState(null)
+  if (duLien && !duLien.traitee && vueOuverte !== duLien.etape.id) setVueOuverte(duLien.etape.id)
+  const dejaTraitee = Boolean(duLien?.traitee) && vueOuverte !== duLien.etape.id
   const pourquoi = raisonVerrous(etape)
   const idPourquoi = useId()
   const cadre = useRef(null)
@@ -182,6 +190,7 @@ export default function PanneauAction({
   let raison = null
   if (etape?.rappel_convenu_le) raison = 'Promis au client'
   if (!appelable && !interdit) raison = 'Aucun numéro sur cette fiche'
+  if (dejaTraitee) raison = <>L’étape ouverte depuis le suivi est déjà traitée.{raison && <br />}{raison}</>
   if (pourquoi) raison = <>{raison}{raison && <br />}<span id={idPourquoi}>{pourquoi}</span></>
 
   const relire = (action) => {
@@ -284,4 +293,14 @@ export default function PanneauAction({
       )}
     </div>
   )
+}
+
+// L'adresse ne se lit que sous un routeur (la fiche est aussi montée sans, dans des tests).
+function PanneauDuSuivi(props) {
+  const [params] = useSearchParams()
+  return <Panneau {...props} lien={lireLienSuivi(params)} />
+}
+
+export default function PanneauAction(props) {
+  return useInRouterContext() ? <PanneauDuSuivi {...props} /> : <Panneau {...props} />
 }
