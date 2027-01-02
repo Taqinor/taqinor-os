@@ -236,10 +236,9 @@ def _composition(devis, avec, lignes):
         ancienne = prix.get(ligne['produit_id'])
         if ancienne is None:
             return {}
-        repris = {champ: getattr(ancienne, champ) for champ in ('remise', 'taux_tva', 'tva_base_legale')}
-        if ancienne.prix_manuel or not _prix_de_la_taille(ancienne.produit):
-            repris.update(prix_unitaire=ancienne.prix_unitaire, prix_manuel=ancienne.prix_manuel)
-        return repris
+        prix_garde = ancienne.prix_manuel or not _prix_de_la_taille(ancienne.produit)
+        return {champ: getattr(ancienne, champ) for champ in (
+            'remise', 'taux_tva', 'tva_base_legale', *(('prix_unitaire', 'prix_manuel') if prix_garde else ()))}
 
     nouvelles = [dict(ligne, **reprise(ligne)) for ligne in lignes_du_devis_ci(avec.get('composition'))]
     etude = {ligne['produit_id'] for ligne in lignes}

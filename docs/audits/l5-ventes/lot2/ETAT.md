@@ -75,6 +75,8 @@ Seul écart entre les deux arbres, partout : `option_avec.batterie.capacite_nomi
 
 **Ce qui fait bouger l'économie** est donc antérieur au lot : quand l'empreinte rangée ne correspond plus, l'enregistrement recalcule l'étude avec le catalogue DU JOUR. L'empreinte ne contient pas la capacité, ni utile ni nominale.
 
+**Cause probable** : la fiche de la batterie. `REJEU-ECRAN.md` relève une capacité utile rangée à 15,27 et une fiche à 15,28 aujourd'hui (valeur de `seed_catalogue.py`). Ce seul changement, joué sur `origin/main` e9e648d0, étude recalculée : 68 508,06 → 68 518,24, même ordre de grandeur que les 7 MAD vus.
+
 **Non vérifié** : la cause exacte sur DEV-202611-0087 (la copie de revue n'est pas accessible d'ici). Pour conclure sur ce devis : depuis la même copie, le ré-enregistrer avec le code de `main` ; 66 144 attendu. Et comparer `etude_params.etude_ci.empreinte` avant et après : différente, l'étude a été recalculée.
 
 Deux constats optionnels, NON traités : « 3 × PowerBrick SC 16 kWh » (`CarteResultatCi.jsx:195` écrit le nombre total à côté du nom du seul modèle majoritaire ; fichier que le lot ne modifie pas) et « 1 · — × Disjoncteur » en page 2 du PDF (cause non cherchée ; présent avant et après le ré-enregistrement selon le poste).
