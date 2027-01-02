@@ -213,6 +213,25 @@ describe('L5F-223 — la note épinglée, sinon la dernière note, en haut du fi
     expect(bloc().textContent).not.toContain('Note')
     expect(within(bloc()).getByRole('button', { name: 'Désépingler cette note' })).toBeInTheDocument()
   })
+
+  it('un appel épinglé ne prend pas la place de la note : la dernière note reste en haut, à côté de lui', () => {
+    monter([
+      a(5, { kind: 'note', body: 'rappeler après la paie' }),
+      a(3, { kind: 'appel', outcome: 'joint', body: 'accord verbal', pinned: true }),
+    ])
+    const haut = document.querySelector('.lw-fil__epingles').textContent
+    expect(haut).toContain('Appel épinglé')
+    expect(haut).toContain('Dernière note')
+    expect(haut).toContain('rappeler après la paie')
+  })
+
+  it('une note épinglée suffit : la dernière note ne s’ajoute pas', () => {
+    monter([a(5, { kind: 'note', body: 'plus récente' }), a(3, { kind: 'note', body: 'à garder', pinned: true })])
+    const haut = document.querySelector('.lw-fil__epingles').textContent
+    expect(haut).toContain('à garder')
+    expect(haut).not.toContain('Dernière note')
+    expect(haut).not.toContain('plus récente')
+  })
 })
 
 describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {

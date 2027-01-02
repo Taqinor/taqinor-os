@@ -113,10 +113,10 @@ const NOMS_EPINGLE = { note: 'Note épinglée', appel: 'Appel épinglé' }
 // du défilement. `entrees` est triée de la plus récente à la plus ancienne.
 export function EnHaut({ entrees, fuseau, onTogglePin }) {
   const epinglees = entrees.filter((a) => a.pinned)
-  const derniere = epinglees.length === 0
-    ? entrees.find((a) => matchesTimelineFilter(a, 'notes') && a.body)
-    : null
-  const montrees = derniere ? [derniere] : epinglees
+  // La note épinglée, sinon la dernière note : un appel ou un message épinglé ne prend pas la place de la note.
+  const noteEpinglee = epinglees.some((a) => matchesTimelineFilter(a, 'notes'))
+  const derniere = noteEpinglee ? null : entrees.find((a) => !a.pinned && matchesTimelineFilter(a, 'notes') && a.body)
+  const montrees = derniere ? [...epinglees, derniere] : epinglees
   if (montrees.length === 0) return null
   return (
     <div className="lw-fil__epingles">
