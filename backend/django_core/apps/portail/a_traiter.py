@@ -49,15 +49,16 @@ def _pannes_de_ses_clients(clients):
             tickets_sav__statut__in=ticket.OPEN_STATUTS,
     ).values_list('tickets_sav__pk', 'prenom', 'nom', 'tickets_sav__reference', 'tickets_sav__description',
                   'tickets_sav__statut', 'tickets_sav__date_creation'):
-        lignes[f'ticket-{pk}'] = (prenom, nom, objet, texte, ticket.Statut(statut).label, depuis)
+        lignes[f'ticket-{pk}'] = (prenom, nom, objet, texte, depuis, ticket.Statut(statut).label)
     for d in DemandeTicketPortail.objects.filter(client__in=clients, statut__in=(
             DemandeTicketPortail.Statut.SOUMISE, DemandeTicketPortail.Statut.PRISE_EN_CHARGE)).select_related('client'):
         lignes[f'demande-{d.pk}'] = (
-            d.client.prenom, d.client.nom, d.sujet, d.description, d.get_statut_display(), d.date_creation)
+            d.client.prenom, d.client.nom, d.sujet, d.description, d.date_creation,
+            'Pas encore prise en charge' if d.statut == DemandeTicketPortail.Statut.SOUMISE else d.get_statut_display())
     return sorted(({
         'client_nom': nom_affiche_client(prenom, nom), 'objet': objet, 'texte': texte or '', 'etat': etat,
         'confie_a': None, 'depuis': depuis, 'lien': None,
-    } for prenom, nom, objet, texte, etat, depuis in lignes.values()), key=lambda x: x['depuis'])
+    } for prenom, nom, objet, texte, depuis, etat in lignes.values()), key=lambda x: x['depuis'])
 
 
 def _invites(company, clients):

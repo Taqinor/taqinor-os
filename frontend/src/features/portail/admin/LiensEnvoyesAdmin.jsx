@@ -14,7 +14,7 @@ import { nomDuLien } from './liens'
    Le lien « Votre dossier » montre des montants : il se copie, sans être proposé au numéro du
    chantier, qui peut être celui d'un contact sur place. */
 const etat = (r) => {
-  if (r.coupe) return { tone: 'neutral', label: 'Lien coupé' }
+  if (r.coupe) return r.demande_le ? { tone: 'warning', label: 'Lien coupé, le client en demande un nouveau' } : { tone: 'neutral', label: 'Lien coupé' }
   if (r.demande_le) return { tone: 'warning', label: r.annule ? 'Client à rappeler' : r.ouvert ? 'Nouveau lien prêt, à envoyer' : 'Nouveau lien demandé' }
   return { tone: 'success', label: r.expire_le ? `Ouvert jusqu'au ${formatDate(r.expire_le)}` : 'Ouvert' }
 }
@@ -115,8 +115,9 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
     },
     {
       id: 'ouverture', header: 'Ouvert par le client', width: 200, sortable: false,
-      exportValue: (r) => (r.derniere_ouverture ? formatDateTime(r.derniere_ouverture) : 'Pas encore'),
-      cell: (_v, r) => (r.premiere_ouverture ? (
+      exportValue: (r) => r.coupe ? '—' : (r.derniere_ouverture ? formatDateTime(r.derniere_ouverture) : 'Pas encore'),
+      // Coupé : les ouvertures étaient celles de l'ancien lien, « Pas encore » serait faux.
+      cell: (_v, r) => r.coupe ? '—' : (r.premiere_ouverture ? (
         <span className="flex flex-col text-sm">
           <span>{`Dernière fois : ${formatDateTime(r.derniere_ouverture)}`}</span>
           <span className="text-muted-foreground">{`Première fois : ${formatDateTime(r.premiere_ouverture)}`}</span>
