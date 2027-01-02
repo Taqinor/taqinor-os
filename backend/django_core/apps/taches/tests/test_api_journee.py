@@ -529,6 +529,18 @@ class AujourdhuiTests(_Base):
         self.assertNotIn('Rachat Dupont', corps)
         self.assertNotIn('Signer la promesse', corps)
 
+    def test_activite_en_retard_dit_son_jour_et_sa_fiche(self):
+        """C17 / T2 : la ligne d'À revoir d'une activité ERP dit « prévue hier » et pour qui."""
+        from django.contrib.contenttypes.models import ContentType
+        self.u.role.permissions = ['taches_voir', 'crm_voir']
+        self.u.role.save(update_fields=['permissions'])
+        fiche = lead(self.u.company, self.u)
+        act = fabriques.activite(self.u, due_date=jours(-1), content_type=ContentType.objects.get_for_model(fiche),
+                                 object_id=fiche.pk)
+        item = next(i for i in self.get()['a_decider'] if (i['type'], i['id']) == ('activite', act.pk))
+        self.assertEqual(item['explication'], 'prévue hier')
+        self.assertIn('Benali', item['lien']['libelle'])
+
 
 class CarteDuMomentTests(_Base):
     """regles.md « La carte du moment » : une carte, la première vraie dans l'ordre."""

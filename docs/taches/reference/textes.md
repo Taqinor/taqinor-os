@@ -157,7 +157,7 @@ référence données/API.
 | Copiée ailleurs, relue | rien (la ligne se met à jour au retour sur l'écran) |
 
 Explications des lignes HORS Proposé (au toucher ; Proposé dit sa raison, ci-dessus), faits joints par « · » : « échéance aujourd'hui », «
-échéance dépassée le {jj/mm} », « activité ERP du jour », « échéance {jour} ({n} jour(s) travaillé(s)) », « échéance
+échéance dépassée le {jj/mm} », « activité ERP du jour », « prévue hier » / « prévue {jour passé} » (activité ERP en retard), « échéance {jour} ({n} jour(s) travaillé(s)) », « échéance
 {jj/mm/aaaa} », « projet de la semaine {projet} », « projet prioritaire {projet} », « priorité haute », « priorité
 moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour passé} », « reportée 3 fois », « en attente de :
 {texte} », « dans {projet} », « sans projet ».
