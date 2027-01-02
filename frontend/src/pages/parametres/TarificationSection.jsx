@@ -29,27 +29,11 @@ import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionE
 import { toast } from '../../ui/confirm'
 // VX233 — feed d'audit extrait, verrouillé sur la section « tarification ».
 import SettingsAuditFeed from './SettingsAuditFeed'
+import { LIMITES_TARIF } from './limites'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { useBrouillon } from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
 import { listerChangements, useEcritureSure } from './ecrituresConcurrentes'
-
-// Champ numérique étiqueté + indice. step="any" : la frappe reste souveraine.
-function NumField({ label, value, onChange, hint, suffix }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-[12.5px] font-medium text-foreground">{label}</span>
-      <div className="flex items-center gap-2">
-        <Input type="number" step="any" value={value}
-          onChange={e => onChange(e.target.value)} />
-        {suffix && <span className="text-[12px] text-muted-foreground">{suffix}</span>}
-      </div>
-      {hint && (
-        <span className="mt-1 block text-[11px] text-muted-foreground">{hint}</span>
-      )}
-    </label>
-  )
-}
 
 export default function TarificationSection() {
   const [form, setForm] = useState(null) // null = chargement
@@ -96,7 +80,10 @@ export default function TarificationSection() {
   // AERR56 — lecture rejetée : jamais de formulaire de repli enregistrable.
   const { lectureEchouee, charger } = useLectureReglage(parametresApi.getTariffSettings, recevoir)
 
-  const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
+  const set = (key, val) => {
+    setForm(f => ({ ...f, [key]: val }))
+    setErreurs(({ [key]: _corrige, ...reste }) => reste)
+  }
   const setTier = (i, key, val) =>
     setTiers(ts => ts.map((t, j) => (j === i ? { ...t, [key]: val } : t)))
   const addTier = () => setTiers(ts => [...ts, { max_kwh: '', prix_kwh_ttc: '' }])
@@ -297,25 +284,18 @@ export default function TarificationSection() {
           <SectionTitle label="Modèle de facturation"
             icon={<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18" /></>} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <NumField label="Seuil progressif → sélectif"
+            <ChampLot5 champ="selective_threshold_kwh" erreurs={erreurs} label="Seuil progressif → sélectif"
               value={form.selective_threshold_kwh}
               onChange={v => set('selective_threshold_kwh', v)} suffix="kWh/mois"
               hint="≤ seuil : progressif (chaque tranche à son prix). > seuil : sélectif." />
-            <NumField label="Tolérance" value={form.tolerance_kwh}
+            <ChampLot5 champ="tolerance_kwh" erreurs={erreurs} label="Tolérance" value={form.tolerance_kwh}
               onChange={v => set('tolerance_kwh', v)} suffix="kWh"
               hint="Décale les bornes opératoires (200/300/500 → 210/310/510)." />
             <ChampLot5 champ="redevance_compteur_mad_mois"
               label="Redevance compteur (MAD/mois)" suffix="MAD TTC/mois"
               erreurs={erreurs} min="0"
               value={form.redevance_compteur_mad_mois}
-              onChange={v => {
-                set('redevance_compteur_mad_mois', v)
-                setErreurs(e => {
-                  const reste = { ...e }
-                  delete reste.redevance_compteur_mad_mois
-                  return reste
-                })
-              }}
+              onChange={v => set('redevance_compteur_mad_mois', v)}
               hint="Charges fixes TTC de la facture (location du compteur + entretien du branchement), retirées avant de convertir un montant en kWh. Vide = conversion refusée ; saisir 0 si votre facture n'en porte pas." />
           </div>
         </CardContent>
@@ -326,7 +306,7 @@ export default function TarificationSection() {
         <CardContent className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Force motrice / agricole"
             icon={<><path d="M12 2v20" /><path d="M2 12h20" /></>} />
-          <NumField label="Tarif unique force motrice / agricole"
+          <ChampLot5 champ="force_motrice_prix_kwh_ttc" erreurs={erreurs} label="Tarif unique force motrice / agricole"
             value={form.force_motrice_prix_kwh_ttc}
             onChange={v => set('force_motrice_prix_kwh_ttc', v)} suffix="MAD/kWh TTC"
             hint="Classe séparée, moins chère que le haut barème résidentiel (~0,90–0,95)." />
@@ -348,7 +328,7 @@ export default function TarificationSection() {
             zéro et on dimensionne sur l’autoconsommation.
           </p>
           {form.surplus_injecte_compense && (
-            <NumField label="Tarif de rachat du surplus"
+            <ChampLot5 champ="surplus_prix_kwh_ttc" erreurs={erreurs} label="Tarif de rachat du surplus"
               value={form.surplus_prix_kwh_ttc}
               onChange={v => set('surplus_prix_kwh_ttc', v)} suffix="MAD/kWh TTC" />
           )}
@@ -361,11 +341,11 @@ export default function TarificationSection() {
           <SectionTitle label="Hypothèses de rentabilité"
             icon={<><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <NumField label="Autoconsommation par défaut"
+            <ChampLot5 champ="autoconsommation_pct_defaut" erreurs={erreurs} label="Autoconsommation par défaut"
               value={form.autoconsommation_pct_defaut}
               onChange={v => set('autoconsommation_pct_defaut', v)} suffix="%"
               hint="Part de la production réellement consommée sur site (conservateur)." />
-            <NumField label="Pertes système" value={form.pertes_systeme_pct}
+            <ChampLot5 champ="pertes_systeme_pct" erreurs={erreurs} label="Pertes système" value={form.pertes_systeme_pct}
               onChange={v => set('pertes_systeme_pct', v)} suffix="%"
               hint="Onduleur, câblage, salissure, température." />
           </div>
@@ -387,14 +367,14 @@ export default function TarificationSection() {
             sur le productible manuel conservateur ci-dessous.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
-            <NumField label="Productible manuel (repli)"
+            <ChampLot5 champ="productible_manuel_kwh_kwc" erreurs={erreurs} label="Productible manuel (repli)"
               value={form.productible_manuel_kwh_kwc}
               onChange={v => set('productible_manuel_kwh_kwc', v)}
               suffix="kWh/kWc/an" />
-            <NumField label="Inclinaison par défaut"
+            <ChampLot5 champ="inclinaison_defaut_deg" erreurs={erreurs} label="Inclinaison par défaut"
               value={form.inclinaison_defaut_deg}
               onChange={v => set('inclinaison_defaut_deg', v)} suffix="°" />
-            <NumField label="Azimut par défaut" value={form.azimut_defaut_deg}
+            <ChampLot5 champ="azimut_defaut_deg" erreurs={erreurs} label="Azimut par défaut" value={form.azimut_defaut_deg}
               onChange={v => set('azimut_defaut_deg', v)} suffix="°"
               hint="Sud 0 · Est −90 · Ouest +90 · Nord +180." />
           </div>
@@ -799,6 +779,16 @@ function erreursRedevance(valeur) {
   return {}
 }
 
+/** Le refus tel qu'une personne le lit : sans le nom technique du champ
+ *  (« taxes[0].taux_pct : … » devient « Ligne 1 : … »). */
+function refusLisible(champ, message) {
+  const reste = message.startsWith(champ) ? message.slice(champ.length) : null
+  const coupe = reste?.match(/^(?:\[(\d+)\])?(?:\.\w+)? : ([\s\S]+)$/)
+  if (!coupe) return message
+  const phrase = coupe[2].charAt(0).toUpperCase() + coupe[2].slice(1)
+  return coupe[1] === undefined ? phrase : `Ligne ${Number(coupe[1]) + 1} : ${coupe[2]}`
+}
+
 /** 400 DRF `{champ: [message]}` → `{champ: message}` (clé = nom du champ). */
 function erreursDuServeur(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return {}
@@ -818,28 +808,30 @@ function ErreurChamp({ champ, erreurs }) {
   return (
     <span id={`tarif-${champ}-erreur`} role="alert" data-testid={`erreur-${champ}`}
       className="mt-1 block text-[11.5px] font-medium text-destructive">
-      {erreurs[champ]}
+      {refusLisible(champ, erreurs[champ])}
     </span>
   )
 }
 
-// Champ étiqueté du lot 5 : vide tant que rien n'est saisi, erreur SOUS lui.
+// Un champ de la tarification : sa limite et son aide se lisent avant tout refus.
 function ChampLot5({ champ, label, hint, suffix, erreurs, value, onChange, type = 'number', ...rest }) {
   const invalide = Boolean(erreurs[champ])
+  const aide = [LIMITES_TARIF[champ], hint].filter(Boolean).join(' ')
+  const decrit = [invalide && `tarif-${champ}-erreur`, aide && `tarif-${champ}-aide`].filter(Boolean).join(' ')
   return (
-    <label className="block" htmlFor={`tarif-${champ}`}>
-      <span className="mb-1 block text-[12.5px] font-medium text-foreground">{label}</span>
+    <div>
+      <label className="mb-1 block text-[12.5px] font-medium text-foreground" htmlFor={`tarif-${champ}`}>{label}</label>
       <div className="flex items-center gap-2">
         <Input id={`tarif-${champ}`} type={type}
           step={type === 'number' ? 'any' : undefined}
           value={value} invalid={invalide}
-          aria-describedby={invalide ? `tarif-${champ}-erreur` : undefined}
+          aria-describedby={decrit || undefined}
           onChange={e => onChange(e.target.value)} {...rest} />
         {suffix && <span className="shrink-0 text-[12px] text-muted-foreground">{suffix}</span>}
       </div>
-      {hint && <span className="mt-1 block text-[11px] text-muted-foreground">{hint}</span>}
       <ErreurChamp champ={champ} erreurs={erreurs} />
-    </label>
+      {aide && <span id={`tarif-${champ}-aide`} className="mt-1 block text-[11px] text-muted-foreground">{aide}</span>}
+    </div>
   )
 }
 
@@ -960,7 +952,7 @@ function ReglagesLot5({
             {champ('report_periode', { suffix: 'mois' })}
             {champ('plafond_annuel_kwh', { suffix: 'kWh/an' })}
             {champ('ratio_compensation', {
-              hint: 'Entre 0 et 1 : 1 = un kWh injecté compense un kWh soutiré.',
+              hint: '1 : un kWh injecté compense un kWh soutiré.',
             })}
           </div>
         </CardContent>

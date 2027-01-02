@@ -214,7 +214,7 @@ export default function DevisSection({
           {/* WIR225/QG9 — % de variation par défaut des variantes de devis. */}
           <div className="pe-grid-2 mt-2.5">
             <ChampMontant label="% de variation par défaut des variantes"
-                   htmlFor="pe-variante-pct">
+                   champ="variante_pct" htmlFor="pe-variante-pct">
               <div className="flex items-center gap-2">
                 <Input id="pe-variante-pct" type="number" step="any" min="0" max="100"
                        value={variantePct}
@@ -397,13 +397,13 @@ export default function DevisSection({
               <div className="mb-1 text-[11px] font-semibold text-muted-foreground">{lbl}</div>
               <div className="pe-grid-3">
                 <div className="flex flex-col gap-1">
-                  <Label className="text-[10.5px] font-normal text-muted-foreground">Préfixe</Label>
-                  <Input value={form.doc_prefixes?.[k] ?? ''}
+                  <Label htmlFor={`pe-prefixe-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Préfixe</Label>
+                  <Input id={`pe-prefixe-${k}`} aria-label={`Préfixe, ${lbl}`} value={form.doc_prefixes?.[k] ?? ''}
                          onChange={e => setPrefix(k, e.target.value)} />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Label className="text-[10.5px] font-normal text-muted-foreground">Largeur (chiffres)</Label>
-                  <Input type="number" step="any"
+                  <Label htmlFor={`pe-largeur-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Largeur (1 à 12 chiffres)</Label>
+                  <Input id={`pe-largeur-${k}`} aria-label={`Largeur (1 à 12 chiffres), ${lbl}`} type="number" step="any"
                          value={form.doc_numbering?.[k]?.padding ?? 4}
                          onChange={e => setNumbering(k, 'padding', e.target.value)} />
                 </div>
@@ -425,6 +425,8 @@ export default function DevisSection({
               </div>
             </div>
           ))}
+          <ErreurChamp champ="doc_prefixes" />
+          <ErreurChamp champ="doc_numbering" />
           <p className="mt-2.5 text-[11px] text-muted-foreground">
             Les numéros déjà émis ne changent pas ; seuls les nouveaux suivent ces
             réglages. « Mensuelle » repart à 1 chaque mois (comportement actuel),

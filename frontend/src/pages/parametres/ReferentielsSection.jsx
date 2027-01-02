@@ -17,6 +17,7 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import useBrouillonGarde from './useBrouillonGarde'
+import { LIMITES_CONDITION_PAIEMENT, LIMITES_TAUX_TVA } from './limites'
 import useRefusCreation from './useRefusCreation'
 import { ErreursChamps } from './valeursAvant'
 import useDroitsReglages from './useDroitsReglages'
@@ -94,7 +95,7 @@ function TauxTvaList() {
       ))}
       {reglages && (
         <ErreursChamps.Provider value={refus.refus}>
-        <div className="flex flex-wrap items-end gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
+        <div className="flex flex-wrap items-start gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
           <Field champ="code">
             <Input placeholder="Code" value={draft.code}
               onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
@@ -103,7 +104,7 @@ function TauxTvaList() {
             <Input placeholder="Libellé" value={draft.libelle}
               onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
           </Field>
-          <Field champ="taux">
+          <Field champ="taux" limite={LIMITES_TAUX_TVA.taux}>
             <Input placeholder="Taux %" value={draft.taux}
               onChange={e => setDraft(d => ({ ...d, taux: e.target.value }))} />
           </Field>
@@ -137,7 +138,8 @@ function ConditionsList() {
     try {
       await parametresApi.createConditionPaiement({
         libelle: draft.libelle.trim(),
-        delai_jours: Number(draft.delai_jours) || 0,
+        // Un texte illisible part tel quel : le refus se lit sous le champ.
+        delai_jours: Number.isNaN(Number(draft.delai_jours)) ? draft.delai_jours : Number(draft.delai_jours),
         ...(accesEscompte === 'visible' && { escompte_pct: draft.escompte_pct || '0' }),
       })
       setDraft({ libelle: '', delai_jours: '', escompte_pct: '' })
@@ -183,17 +185,17 @@ function ConditionsList() {
       ))}
       {reglages && (
         <ErreursChamps.Provider value={refus.refus}>
-        <div className="flex flex-wrap items-end gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
+        <div className="flex flex-wrap items-start gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
           <Field champ="libelle">
             <Input placeholder="Libellé" value={draft.libelle}
               onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
           </Field>
-          <Field champ="delai_jours">
+          <Field champ="delai_jours" limite={LIMITES_CONDITION_PAIEMENT.delai_jours}>
             <Input placeholder="Délai (j)" value={draft.delai_jours}
               onChange={e => setDraft(d => ({ ...d, delai_jours: e.target.value }))} />
           </Field>
           {accesEscompte === 'visible' && (
-            <Field champ="escompte_pct">
+            <Field champ="escompte_pct" limite={LIMITES_CONDITION_PAIEMENT.escompte_pct}>
               <Input placeholder="Escompte %" value={draft.escompte_pct}
                 onChange={e => setDraft(d => ({ ...d, escompte_pct: e.target.value }))} />
             </Field>
@@ -267,7 +269,7 @@ function UnitesList() {
       ))}
       {reglages && (
         <ErreursChamps.Provider value={refus.refus}>
-        <div className="flex flex-wrap items-end gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
+        <div className="flex flex-wrap items-start gap-2 pt-2 [&>div]:min-w-[8rem] [&>div]:flex-1">
           <Field champ="code">
             <Input placeholder="Code" value={draft.code}
               onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />

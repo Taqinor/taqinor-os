@@ -34,6 +34,7 @@ vi.mock('../../ui/confirm', () => ({
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import TarificationSection from './TarificationSection'
+import { LIMITES_TARIF } from './limites'
 import { documentContrat } from '../../test/fixtures/contractSamples'
 
 function racineDepot() {
@@ -152,6 +153,26 @@ describe('CALX72 — société vierge : chaque bloc rend ses champs vides', () =
   })
 })
 
+describe('La limite de chaque réglage chiffré', () => {
+  it('se lit sous le champ avant tout refus, et le refus se lit au même endroit', async () => {
+    const user = userEvent.setup()
+    updateTariffSettings.mockRejectedValue({ response: { status: 400, data:
+      Object.fromEntries(Object.entries(LIMITES_TARIF).map(([c, l]) => [c, [`Valeur refusée. ${l}`]])) } })
+    getTariffSettings.mockResolvedValue({ data: { ...VIERGE, surplus_injecte_compense: true } })
+    rendreEcran()
+    await waitFor(() => expect(champ('tou_source')).not.toBeNull())
+    for (const [cle, limite] of Object.entries(LIMITES_TARIF)) {
+      expect(champ(cle), cle).toHaveAccessibleDescription(expect.stringContaining(limite))
+    }
+    toucher()
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    await screen.findByTestId('erreur-tolerance_kwh')
+    for (const cle of Object.keys(LIMITES_TARIF)) {
+      expect(champ(cle), cle).toHaveAccessibleDescription(expect.stringContaining('Valeur refusée.'))
+    }
+  })
+})
+
 describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', () => {
   it('un tarif horaire saisi sans tou_source est refusé AVANT envoi', async () => {
     const user = userEvent.setup()
@@ -163,10 +184,10 @@ describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', (
 
     expect(updateTariffSettings).not.toHaveBeenCalled()
     const refus = screen.getByTestId('erreur-tou_source')
-    expect(refus).toHaveTextContent('tou_source')
+    expect(refus).toHaveTextContent(/^La source des tarifs horaires est obligatoire/)
     expect(champ('tou_source')).toHaveAttribute('aria-invalid', 'true')
     expect(champ('tou_source')).toHaveAttribute(
-      'aria-describedby', 'tarif-tou_source-erreur')
+      'aria-describedby', 'tarif-tou_source-erreur tarif-tou_source-aide')
     expect(screen.getByTestId('tarif-erreurs'))
       .toHaveTextContent('Source des tarifs horaires')
   })
@@ -192,7 +213,8 @@ describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', (
     expect(envoye).not.toHaveProperty('amortissement_coefficient')
 
     const refus = await screen.findByTestId('erreur-amortissement_coefficient')
-    expect(refus).toHaveTextContent(message)
+    // Le nom technique du champ n'est pas montré.
+    expect(refus).toHaveTextContent(/^Obligatoire pour l’amortissement dégressif/)
     expect(champ('amortissement_coefficient'))
       .toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByTestId('tarif-erreurs'))
@@ -304,7 +326,7 @@ describe('AGR210 — Pompage agricole (charges + règle FDA, usage interne)', ()
     toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     expect(await screen.findByTestId('erreur-charges_pompage_solaire'))
-      .toHaveTextContent(message)
+      .toHaveTextContent(/^Ligne 1, la source est obligatoire\.$/)
   })
 
   it('enregistrer → rouvrir → enregistrer sans toucher aux charges = objet serveur identique', async () => {
@@ -389,7 +411,8 @@ describe('CIQ227 — Études commerciales et industrielles', () => {
     await rendreCi(SCENARIOS_CI)
     toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
-    expect(await screen.findByTestId('erreur-sensibilites_ci')).toHaveTextContent(message)
+    expect(await screen.findByTestId('erreur-sensibilites_ci'))
+      .toHaveTextContent(/^Ligne 1 : la source du scénario est obligatoire\.$/)
   })
 
   it('enregistrer → rouvrir → enregistrer sans toucher aux scénarios = valeurs identiques', async () => {

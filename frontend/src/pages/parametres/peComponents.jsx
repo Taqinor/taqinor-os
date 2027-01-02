@@ -10,6 +10,7 @@ import {
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { ancre } from './ancres'
+import { LIMITES } from './limites'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
 import { PhraseLectureSeule } from './SectionEnregistrement'
@@ -121,21 +122,33 @@ export function ErreurChamp({ champ, id }) {
 
 // TP-26 — `aide` : l'explication SOUS le champ, pour garder un libellé court.
 // `champ` : le nom du réglage côté serveur ; à défaut, le `name` du contrôle.
-export function Field({ label, required, htmlFor, aide, champ, children }) {
+// La limite du réglage, s'il en a une, se lit sous le champ avant tout refus.
+export function Field({ label, required, htmlFor, aide, champ, limite, children }) {
   const erreurs = useContext(ErreursChamps)
-  const idErreur = useId()
+  const idBase = useId()
+  const idErreur = `${idBase}-erreur`
+  const idAide = `${idBase}-aide`
   const nom = champ ?? Children.toArray(children).find(c => c?.props?.name)?.props.name
   const refuse = Boolean(nom && erreurs?.[nom])
-  // Le contrôle refusé le dit aussi à un lecteur d'écran.
-  const relie = refuse && isValidElement(children)
-    ? cloneElement(children, { 'aria-invalid': true, 'aria-describedby': idErreur }) : children
+  const phrase = [limite ?? LIMITES[nom], aide].filter(Boolean).join(' ')
+  const seul = isValidElement(children) && typeof children.type !== 'string' ? children : null
+  // Le contrôle a toujours un nom, et dit sa limite et son refus à un lecteur d'écran.
+  const id = htmlFor ?? seul?.props.id ?? (seul ? idBase : undefined)
+  const decrit = [refuse && idErreur, phrase && idAide, seul?.props['aria-describedby']].filter(Boolean).join(' ')
+  const relie = seul ? cloneElement(seul, {
+    id: seul.props.id ?? id,
+    ...(!label && !seul.props['aria-label'] && seul.props.placeholder
+      && { 'aria-label': seul.props.placeholder }),
+    ...(refuse && { 'aria-invalid': true }),
+    ...(decrit && { 'aria-describedby': decrit }),
+  }) : children
   return (
     <div className="flex flex-col gap-1.5">
-      {label && <Label htmlFor={htmlFor} required={required}>{label}</Label>}
+      {label && <Label htmlFor={id} required={required}>{label}</Label>}
       {relie}
       {refuse && <ErreurChamp champ={nom} id={idErreur} />}
       <ModifieAvant champ={nom} />
-      {aide && <p className="text-[11px] text-muted-foreground">{aide}</p>}
+      {phrase && <p id={idAide} className="text-[11px] text-muted-foreground">{phrase}</p>}
     </div>
   )
 }
