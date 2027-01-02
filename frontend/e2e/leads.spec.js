@@ -278,3 +278,16 @@ test('« Autres listes » > « Sans responsable » : ses leads, les vues gardent
   }
   expect(erreurs).toEqual([])
 })
+
+// L5F-163 — le serveur refuse (400) un responsable illisible : l'écran restait vide, avec le message brut.
+test('un filtre Responsable refusé par le serveur est retiré et dit en clair', async ({ page }) => {
+  await page.goto('/crm/leads?view=liste')
+  await expect(page.locator('tr.lv-row').first()).toBeVisible()
+  const refus = page.waitForResponse((r) => /\/leads\/compteurs\//.test(r.url()) && r.status() === 400)
+  await page.goto('/crm/leads?view=liste&owner=99999999999999999999')
+  await refus
+  await expect(page.getByRole('listitem').filter({ hasText: 'Filtre « Responsable » non reconnu : il a été retiré.' })).toBeVisible()
+  await expect(page).not.toHaveURL(/owner=/)
+  await expect(page.locator('tr.lv-row').first()).toBeVisible()
+  await expect(page.getByText(/nombre entier/i)).toHaveCount(0)
+})

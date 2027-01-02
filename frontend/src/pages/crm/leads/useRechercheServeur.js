@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { chercherLeadsServeur } from '../../../features/crm/store/crmSlice'
 
-// Le champ a déjà attendu la fin de la frappe (250 ms, FilterBar) : en rattendre 300 doublait le
+// Le champ a déjà attendu la fin de la frappe (150 ms, FilterBar) : en rattendre 300 doublait le
 // délai. Ce court répit évite une demande de trop quand la liste finit aussitôt.
 const ATTENTE_MS = 50
 const MIN_CARACTERES = 2

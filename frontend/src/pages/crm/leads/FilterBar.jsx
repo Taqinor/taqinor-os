@@ -72,7 +72,7 @@ export function TriLeads({ filters, setFilters, colonne, onChoisir }) {
 export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, panelPlus = null, volet = null, rechercheHote, sansTri, archivesHors }) {
   // LB23 — recherche débouncée (blueprint D5/I7) : l'input reste un état
   // LOCAL (frappe instantanée, jamais bloquée) qui ne pousse `setFilters`
-  // qu'après 250ms de pause — combiné à LB6 (viewProps mémoïsé), une frappe
+  // qu'après 150 ms de pause (L5F-064, 250 avant) — combiné à LB6 (viewProps mémoïsé), une frappe
   // ne recalcule/re-rend plus aucune carte tant que l'utilisatrice tape.
   // `useDeferredValue` (LeadsPage.jsx, VX187) reste un second étage : lui
   // absorbe le coût du RECALCUL une fois `filters.q` mis à jour.
@@ -107,7 +107,7 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   }
   useEffect(() => {
     if (searchLocal === filters.q) return undefined
-    const t = setTimeout(() => setFilters((f) => ({ ...f, q: searchLocal })), 250)
+    const t = setTimeout(() => setFilters((f) => ({ ...f, q: searchLocal })), 150)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ne réagit qu'à la frappe locale, `filters`/`setFilters` lus au déclenchement (D-ENF22)
   }, [searchLocal])

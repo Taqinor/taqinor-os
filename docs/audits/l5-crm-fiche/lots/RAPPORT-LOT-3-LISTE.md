@@ -1,4 +1,42 @@
-**leads-density tout vert : 22fe6c03f3 (34 passés, 0 rouge, 1 ignoré)**
+**lot suivant liste prêt : d9c6fb9f52**
+
+Quatre points restent ouverts : L5F-064, 115 et 188 attendent le serveur, et L5F-178 ne tient pas quand plusieurs noms prennent deux lignes. Toutes les mesures sont locales, avec des leads inventés ; l'ERP d'essai n'a pas été joué.
+
+| Tâche | Preuve | sha | État |
+|---|---|---|---|
+| L5F-064 | pause avant la recherche 250 → 150 ms. Dernière frappe → lead à l'écran : 459, 476, 518, 522 et 1 005 ms, pendant la lecture, sans réseau ajouté | d9c6fb9f52 | côté écran fait ; **cible 0,3 s non tenue**, index attendu du serveur |
+| L5F-115 | rien de changé à l'écran : le serveur n'envoie pas les deux totaux | | **attend le serveur** |
+| L5F-156 | `StageMover` : plus qu'un test, qui garde sa suppression, et deux commentaires d'autres modules (`pages/installations`, `pages/interventions`) | d9c6fb9f52 | fait dans la liste |
+| L5F-158 | tableau ci-dessous, trois rôles, trois passages | mesuré sur le code de la liste à 22fe6c03f3 | fait |
+| L5F-163 | `e2e/leads.spec.js`, « un filtre Responsable refusé par le serveur… » : vrai 400 du serveur, une bulle, filtre retiré, lignes revenues | d9c6fb9f52 | fait |
+| L5F-167 | par étape → liste, 1 800 leads : 965, 719, 676, 657, 676 ms avant ; 373, 366, 303, 357, 192 ms après | 768fb35c20 | fait |
+| L5F-170 | retard, aujourd'hui, rien de prévu, plus tard : lisibles sans survol, 0 coupé à 1440 et 1366 ; tri en un clic, toujours là après retour | d9c6fb9f52 | fait |
+| L5F-176 | `leads-density`, « Carte… rien de coupé » et « Colonne de retards » | d9c6fb9f52 | fait |
+| L5F-178 | cartes entières : 5 à 1440 et 4 à 1366, noms d'une ligne ; **4 à 1440** quand un nom sur deux prend deux lignes | d9c6fb9f52 | **en partie** |
+| L5F-188 | serveur ralenti de 1,5 s : décalage 0 (1440, 1366, 390, liste et par étape) ; aucune animation si l'appareil le demande | 22fe6c03f3 | côté écran fait ; ordre des retards **attend le serveur** |
+| L5F-247, première ligne | 3,0 s → 1,6 à 1,8 s (170 ms de réseau) ; 2,9 à 3,0 s → 2,4 à 2,7 s si chaque réponse prend 0,8 s de plus | 22fe6c03f3 | à rejouer sur l'ERP d'essai |
+
+### Requêtes de données parties avant la première ligne (L5F-158)
+
+| Compte | Liste | Par étape | Doublées |
+|---|---|---|---|
+| Directeur | 18 · 17 · 17 | 16 · 17 · 17 | 0 |
+| Responsable | 18 · 16 · 17 | 16 · 15 · 15 | 0 |
+| Commercial | 17 · 17 · 16 | 17 · 17 · 21 | 0 |
+
+Une seule est celle de la liste : sa première page. `users/` part aussi pour le directeur et le responsable. Le reste est commun à tout l'ERP : session, traductions, cloche (6), entités, thème, maintenance, paramètres, tâches en cours… Ces demandes partent après celle de la liste et ne la retiennent pas ; les réduire revient à leur propriétaire.
+
+**Option chiffrée, non gardée.** Faire partir la première page et `auth/me/` avant le chargement de React gagne encore 0,1 à 0,35 s. Cela change l'ouverture de session de tout l'ERP : à décider, pas à glisser dans ce lot.
+
+### Contrôles à d9c6fb9f52
+
+| Contrôle | Résultat |
+|---|---|
+| Playwright `leads-density`, `leads-board`, `leads`, `mobile` | 60 passés, 1 ignoré, 0 rouge |
+| vitest `pages/crm`, `features/crm`, `api` | 4 299 passés, 0 rouge ; les autres dossiers ne sont pas rejoués |
+| `node --test` | 4 674 passés, 0 rouge |
+| ESLint, build, budget de taille, CODEMAP, `backend-lint-fast` | 0 erreur |
+| `stage-names` | les deux mêmes rouges que plus bas, aucun nouveau |
 
 # Lot 3 de la liste des leads — rapport de la session « écran »
 
@@ -6,7 +44,7 @@
 
 **Sans responsable corrigé : dd09abc410**
 
-**prêt pour refusion : 22fe6c03f3** (code jugé ; seul ce rapport le suit). Aucune fusion depuis 4834c8be8c.
+**prêt pour refusion : d9c6fb9f52** (code jugé ; seul ce rapport le suit). `leads-density` tout vert à 22fe6c03f3 puis à d9c6fb9f52. Aucune fusion depuis 4834c8be8c.
 
 ## Les rouges `:838` et `:916` vus par la session fiche
 

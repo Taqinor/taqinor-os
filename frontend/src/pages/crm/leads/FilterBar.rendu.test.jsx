@@ -72,12 +72,12 @@ describe('FilterBar — recherche débouncée', () => {
     expect(p.filtres.q).toBe('ancien')
   })
 
-  it('n’écrit le filtre qu’après 250 ms de pause, une frappe relançant le délai', () => {
+  it('n’écrit le filtre qu’après 150 ms de pause, une frappe relançant le délai', () => {
     const p = monter()
     taper('ab')
-    attendre(200)
+    attendre(100)
     taper('abc')
-    attendre(249)
+    attendre(149)
     expect(p.ecrits).toHaveLength(0)
     attendre(1)
     expect(p.ecrits).toHaveLength(1)
