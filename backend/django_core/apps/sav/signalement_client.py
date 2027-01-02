@@ -173,3 +173,22 @@ def fil_public(ticket):
     return [{'texte': e.body or '', 'le': e.created_at, 'du_client': e.field == CHAMP_CLIENT,
              'auteur': None if e.field == CHAMP_CLIENT else nom_intervenant(e.user, ticket.company)}
             for e in entrees]
+
+
+def noter_demande_contrat(contrat, libelle, texte, demandeur):
+    """NTPRT16 — la note d'une demande portail sur un contrat de maintenance.
+    Rend ``(activité, nouvelle)`` ; RES-6 : la même demande renvoyée dans
+    l'heure (réponse perdue) ne compte qu'une fois."""
+    from apps.records.models import Activity
+
+    champs = {
+        'company': contrat.company, 'content_type': ContentType.objects.get_for_model(type(contrat)),
+        'object_id': contrat.id, 'kind': Activity.Kind.NOTE, 'summary': libelle[:255],
+        'body': f'[Portail client] {texte}', 'created_by': demandeur,
+    }
+    with transaction.atomic():
+        type(contrat).objects.select_for_update().filter(pk=contrat.pk).values('pk').first()
+        deja = Activity.objects.filter(**champs, created_at__gte=timezone.now() - RENVOI).first()
+        if deja is not None:
+            return deja, False
+        return Activity.objects.create(**champs), True
