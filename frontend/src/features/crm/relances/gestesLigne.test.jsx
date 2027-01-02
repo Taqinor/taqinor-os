@@ -88,7 +88,7 @@ const AVEC_CLIENT = [
   ['message_creneau', TOUS_CANAUX, { appel: [null, 'Il a répondu'], message: [null, 'Il a répondu'] }],
   ['dernier_appel', TOUS_CANAUX, APPEL_CLIENT],
   ['rappel_convenu', TOUS_CANAUX, APPEL_CLIENT],
-  // Table 2.0 (L5S-077) : le client peut aussi répondre sur les pièces ; le bouton garde le mot du geste.
+  // Table 2.0 (L5S-077) : les pièces ont aussi leur réponse du client, sous le même libellé que partout.
   ['pieces_recues', TOUS_CANAUX, { appel: [null, 'Il a répondu'], message: [null, 'Il a répondu'] }],
   ['infos_devis', TOUS_CANAUX, APPEL_CLIENT],
   ['suivi_appel', ['appel'], APPEL_CLIENT],
