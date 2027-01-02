@@ -66,6 +66,7 @@ export default function PartageDialog({ document: doc, autres = AUCUN, onClose }
   const ensemble = autres.length > 0
   const [motDePasse, setMotDePasse] = useState('')
   const [liens, setLiens] = useState([])
+  const [neuf, setNeuf] = useState(null) // le lien que cette fenêtre vient de créer
   const [aDater, setADater] = useState(null)
   const { confirm } = useConfirmDialog()
 
@@ -82,6 +83,8 @@ export default function PartageDialog({ document: doc, autres = AUCUN, onClose }
     const { data } = await gedApi.createPartage({
       document: doc.id, ...(ensemble && { autres_documents: autres.map((d) => d.id) }), expires_at: fin, password: motDePasse.trim() || undefined,
     })
+    // Un lien parti sur le mauvais fichier se coupe aussitôt, d'ici.
+    if (!ensemble) { setLiens((avant) => [data, ...avant]); setNeuf(data.id) }
     return `${window.location.origin}${data.public_url}`
   }
   const couper = async (lien) => {
@@ -96,6 +99,7 @@ export default function PartageDialog({ document: doc, autres = AUCUN, onClose }
       await gedApi.revoquerPartage(lien.id)
       setLiens((avant) => avant.filter((l) => l.id !== lien.id))
       toast.success('Lien coupé.')
+      if (lien.id === neuf) onClose() // son adresse est encore affichée, et ne marche plus
     } catch (err) { toastSiMuet(err, 'Le lien n’a pas pu être coupé.') }
   }
 
