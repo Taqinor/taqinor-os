@@ -83,3 +83,8 @@ export function tenirAPart(connues, recues) {
     arrivees: recues.filter(arrivee),
   }
 }
+
+/** Envoie `geste(id)` pour chaque notification d'une ligne, la première d'abord :
+ *  un refus se dit une seule fois, et rien n'est fait à moitié. */
+export const pourChacune = (ids, geste) => geste(ids[0])
+  .then(() => Promise.all(ids.slice(1).map((id) => geste(id))))

@@ -4,6 +4,7 @@ import { Megaphone, CheckCircle2, Pin } from 'lucide-react'
 import {
   Badge, Button, Card, CardContent, EmptyState, Spinner, toast,
 } from '../../ui'
+import { toastErreurNonAffichee } from '../../lib/toast'
 import { PageHeader } from '../../ui/PageHeader'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import notificationsApi from '../../api/notificationsApi'
@@ -104,8 +105,8 @@ export default function AnnoncesPage() {
       setAnnonces((rows) => rows.map((a) => (
         a.id === annonce.id ? { ...a, lu_par_moi: true } : a)))
       toast.success('Lecture confirmée.')
-    } catch {
-      toast.error('Confirmation impossible.')
+    } catch (err) {
+      toastErreurNonAffichee(err, 'Confirmation impossible.')
     } finally {
       setEnCours(null)
     }

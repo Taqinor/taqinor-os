@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ShieldCheck } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
-import { Button, CarteContenu, EmptyState, Input, Spinner, toast } from '../../ui'
+import { Button, CarteContenu, EmptyState, Input, Spinner } from '../../ui'
+import { toastErreurNonAffichee } from '../../lib/toast'
 import notificationsApi from '../../api/notificationsApi'
 import Canaux from '../../features/notifications/reglages/Canaux'
 import Heures from '../../features/notifications/reglages/Heures'
@@ -62,7 +63,7 @@ export default function NotificationsPreferences() {
       })
       .catch((err) => {
         console.warn('NotificationsPreferences.regler : échec', err)
-        toast.error('Ce réglage n’a pas été enregistré.')
+        toastErreurNonAffichee(err, 'Ce réglage n’a pas été enregistré.')
         lire()
       })
   }
@@ -98,7 +99,7 @@ export default function NotificationsPreferences() {
       </div>
       <Canaux canaux={canaux} setCanaux={setCanaux}
               emailActif={emailActif} basculerEmail={basculerEmail} />
-      <Heures noter={(texte, annuler) => setEnregistre({ texte, annuler })} />
+      <Heures noter={(texte, annuler) => setEnregistre(texte && { texte, annuler })} />
       <JamaisOuvertes types={types} regler={regler} />
       <div className="flex flex-col gap-4 xl:flex-row-reverse xl:items-start [&>:first-child:not(:only-child)]:xl:w-96">
       <RecuSemaine types={types} regler={regler} />

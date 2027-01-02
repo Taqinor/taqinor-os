@@ -119,7 +119,6 @@
   background: var(--card); color: inherit; font: inherit; font-size: 1rem; resize: vertical;
 }
 .nb-saisie-pied { display: flex; gap: 8px; }
-.nb-saisie-erreur { margin: 0; color: var(--destructive); }
 .nb-geste:disabled { opacity: 0.55; cursor: default; }
 
 /* NT-23 — à jour, ou en panne. */

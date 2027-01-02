@@ -14,7 +14,7 @@ import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppC
 import reportingApi from '../../api/reportingApi'
 import { retirerTraitees } from '../../features/pwa/retirerTraitees'
 import notificationsApi from '../../api/notificationsApi'
-import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
+import { toastErreurNonAffichee, toastInfo, toastWithUndo } from '../../lib/toast'
 import { retourCourt } from '../../lib/format'
 // VX86 — compteur partagé des approbations en attente (même source que le
 // badge nav Sidebar et la carte Dashboard) : rangée « N approbations » en
@@ -39,7 +39,7 @@ import { compterEcheances, visibles } from './echeances'
 import VuesNotification from './VuesNotification'
 import Arrivees from './Arrivees'
 import {
-  fusionner, lireVues, nonVues, regrouperParFiche, retenirVues, tenirAPart,
+  fusionner, lireVues, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
 } from './clocheVues'
 
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
@@ -310,13 +310,13 @@ export default function NotificationBell() {
     basculer(ids, true)
     setFeed((prev) => prev.filter((f) => !ids.includes(f.id)))
     setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - 1) }))  // SEM-13 : une ligne, quel que soit son ×N
-    Promise.all(ids.map(geste)).then(() => toastWithUndo({
+    pourChacune(ids, geste).then(() => toastWithUndo({
       message,
-      onUndo: () => Promise.all(ids.map((id) => notificationsApi.rouvrir(id)))
-        .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch(() => toastError('La ligne n’a pas pu être rouverte.')),
-    })).catch(() => {
+      onUndo: () => pourChacune(ids, (id) => notificationsApi.rouvrir(id))
+        .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch((err) => toastErreurNonAffichee(err, 'La ligne n’a pas pu être rouverte.')),
+    })).catch((err) => {
       remettre()
-      toastError('Le geste n’a pas été enregistré. Réessayez.')
+      toastErreurNonAffichee(err, 'Le geste n’a pas été enregistré. Réessayez.')
     })
   }
   const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), 'Terminé.')

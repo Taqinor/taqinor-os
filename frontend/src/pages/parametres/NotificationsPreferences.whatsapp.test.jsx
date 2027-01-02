@@ -23,6 +23,7 @@ vi.mock('../../features/pwa/pushSubscribe', () => ({
 
 import notificationsApi from '../../api/notificationsApi'
 import { lireCanaux, noterChoixPush, subscribeToPush } from '../../features/pwa/pushSubscribe'
+import { nombreErreursEmises } from '../../lib/toast'
 import NotificationsPreferences from './NotificationsPreferences'
 
 const type = (event_type, event_label, famille, push, plus = {}) => ({
@@ -192,6 +193,20 @@ describe('Mes heures calmes (NT-40)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(await screen.findByText(/Heures calmes : de 19 h à 8 h 30/)).toBeInTheDocument()
     expect(notificationsApi.reglerMesHeures).toHaveBeenLastCalledWith({})
+  })
+
+  it('refusées par le serveur : aucune seconde bulle, et « Enregistré » s’efface', async () => {
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: 'Changer mes heures' }))
+    const debut = screen.getByRole('combobox', { name: 'Me prévenir de' })
+    fireEvent.change(debut, { target: { value: '10:00' } })
+    expect(await screen.findByText('Enregistré : prévenu de 10 h à 19 h')).toBeInTheDocument()
+    const avant = nombreErreursEmises()
+    notificationsApi.reglerMesHeures.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Non.' } } })
+    fireEvent.change(debut, { target: { value: '11:00' } })
+    await waitFor(() => expect(screen.queryByText(/Enregistré :/)).not.toBeInTheDocument())
+    expect(nombreErreursEmises()).toBe(avant)
+    expect(screen.getByText(/Heures calmes : de 19 h à 10 h/)).toBeInTheDocument()
   })
 })
 

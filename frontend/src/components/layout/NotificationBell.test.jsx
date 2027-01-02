@@ -52,6 +52,7 @@ import { signalerNotificationsRecues } from '../../lib/evenementsNotification'
 import * as push from '../../features/pwa/pushSubscribe'
 import InvitePush from '../../features/notifications/InvitePush'
 import api from '../../api/axios'
+import { nombreErreursEmises } from '../../lib/toast'
 import MesAppareilsPage from '../../features/auth/MesAppareilsPage'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
@@ -385,7 +386,7 @@ describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
     notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 1 } })
     notificationsApi.approbationsAMoi.mockResolvedValue({ data: [
       { source: 'installations', id: 7, libelle: 'Réquisition DA-7', demandeur: 'Hamza', montant: null }] })
-    reportingApi.deciderApprobation.mockRejectedValueOnce({ response: { data: { detail: 'Accès refusé.' } } })
+    reportingApi.deciderApprobation.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Accès refusé.' } } })
     await ouvrir()
     fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
     const motif = screen.getByLabelText('Motif du refus')
@@ -393,7 +394,6 @@ describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
     fireEvent.change(motif, { target: { value: 'Doublon' } })
     fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
     await attendre()
-    expect(screen.getByRole('alert')).toHaveTextContent('Accès refusé.')
     expect(motif).toHaveValue('Doublon')
 
     reportingApi.deciderApprobation.mockResolvedValueOnce({ data: {} })
@@ -402,6 +402,29 @@ describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
     expect(reportingApi.deciderApprobation).toHaveBeenLastCalledWith('installations', 7, 'refuser', 'Doublon')
     expect(screen.queryByText('Réquisition DA-7')).not.toBeInTheDocument()
     notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 0 } })
+  })
+
+  it('un refus que le serveur explique ne se redit pas ; un échec muet se dit une fois', async () => {
+    const reporterLeTicket = async (statut) => {
+      // Deux notifications de la même fiche : un seul refus, aucune à moitié reportée.
+      servir([1, 2].map((id) => ({ id, title: `Ticket ${id}`, read: false, is_action: true, link: '/sav?id=9' })))
+      notificationsApi.choixDeReport.mockResolvedValue({ data: [
+        { report: 'semaine', libelle: 'La semaine prochaine', quand: '2027-01-11T08:30:00+01:00' }] })
+      notificationsApi.reporter.mockClear()
+      notificationsApi.reporter.mockRejectedValueOnce({ response: { status: statut, data: {} } })
+      const avant = nombreErreursEmises()
+      await ouvrir()
+      fireEvent.click(screen.getByRole('button', { name: 'Reporter' }))
+      await attendre()
+      fireEvent.click(screen.getByRole('button', { name: /La semaine prochaine/ }))
+      await attendre()
+      expect(notificationsApi.reporter).toHaveBeenCalledTimes(1)
+      expect(screen.getByText('Ticket 1')).toBeInTheDocument()
+      cleanup()
+      return nombreErreursEmises() - avant
+    }
+    expect(await reporterLeTicket(409)).toBe(0) // `api/axios.js` a montré la phrase du serveur
+    expect(await reporterLeTicket(404)).toBe(1)
   })
 
   it('on répond à une citation sur la fiche du prospect, sans quitter la page', async () => {
