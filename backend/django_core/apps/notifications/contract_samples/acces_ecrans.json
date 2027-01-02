@@ -31,6 +31,7 @@
     {"chemin": "/portail/administration", "paliers": ["responsable", "admin"], "module": "crm", "api": "portail/documents-client-portail/"},
     {"chemin": "/portail/administration?onglet=demandes-ticket", "paliers": ["responsable", "admin"], "module": "sav", "api": "portail/demandes-ticket-portail/"},
     {"chemin": "/prises-en-main", "droits": ["users_gerer"]},
+    {"chemin": "/reporting/envois-programmes", "paliers": ["responsable", "admin"]},
     {"chemin": "/production", "module": "installations", "octroi": ["ventes_voir"], "api": "installations/chantiers/"},
     {"chemin": "/publicite", "paliers": ["responsable", "admin"], "droits": ["adsengine_view"], "api": "adsengine/alertes/"},
     {"chemin": "/sav", "droits": ["sav_voir"], "api": "sav/tickets/"},
