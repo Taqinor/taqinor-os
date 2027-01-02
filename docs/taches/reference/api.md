@@ -1387,7 +1387,7 @@ Auth : S / J:x · 409 : oui = `lock_version` requis · Idem. : C `client_id`, K 
 | PATCH | `/api/django/taches/taches/{id}/` | éditer | S | oui | — | Fiche, Renommer | s2, s4 |
 | DELETE | `/api/django/taches/taches/{id}/` | supprimer (+ sous-tâches) | S | — | N | Fiche, menu | socle §2.2, min-20 |
 | POST | `/api/django/taches/taches/{id}/planifier/` | seul chemin du jour, de l'heure, du moment ; pose sur un jour | S | oui | K | Reporter, Quand, Agenda, Planifier ma semaine, file hors ligne | socle §4, A16-N3 |
-| POST | `/api/django/taches/taches/{id}/terminer/` | cocher | S | — | N | case, file hors ligne | s3, A16-N11 |
+| POST | `/api/django/taches/taches/{id}/terminer/` | cocher ; `il_y_a` (secondes, facultatif) : âge d'une coche faite sans réseau (PT-21) | S | — | N | case, file hors ligne | s3, A16-N11 |
 | POST | `/api/django/taches/taches/{id}/rouvrir/` | décocher | S | — | N | case | s3 |
 | POST | `/api/django/taches/taches/{id}/trancher/` | `aujourdhui`/`garder`/`jour`/`un_jour`/`abandonner` | S | — | N | À revoir, Abandonner | s3, MAJ-5 |
 | POST | `/api/django/taches/taches/{id}/sauter/` | sauter une occurrence | S | — | N | fiche récurrente | s2 |

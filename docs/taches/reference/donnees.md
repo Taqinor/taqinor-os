@@ -594,7 +594,8 @@ Contrainte `taches_regsoc_uniq` (company). Écrit par un administrateur seulemen
     aucune suggestion (IR14), `vu/` n'écrit rien.
 30. Une activité ERP liée garde `activite_origine` et n'est PAS close ; seule la conversion d'un à-faire personnel
     clôt sa source (`records.services.cloturer_a_faire_personnel`). Une tâche restaurée dont
-    l'activité a reçu une autre tâche entre-temps revient sans ce lien.
+    l'activité a reçu une autre tâche entre-temps revient sans ce lien. Passée à un collègue, l'activité se lie chez lui
+    et la tâche du premier perd seulement ce lien (PT-22).
 31. Hors ligne : toute op envoyée porte `proprietaire_attendu` ; une op d'un autre compte est refusée (409
     `autre_compte`) et jetée.
 32. **Ordre d'affichage d'une section** (M13) : `rang_jour` s'il est posé, sinon `cle_tri` ; `reordonner` numérote

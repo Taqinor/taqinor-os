@@ -168,7 +168,7 @@ async function envoyer(op) {
     if (!lignes?.length) throw Object.assign(new Error('Aucune ligne lisible.'), { response: { status: 400, data: { detail: 'Aucune ligne lisible.' } } })
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
   }
-  if (op.op_type === TYPES.COCHER) return terminerTache(tacheId, {}, options)
+  if (op.op_type === TYPES.COCHER) return terminerTache(tacheId, ageDe(op), options) // PT-21 : compte pour son jour
   return planifierTache(tacheId, corps, { ...options, cle: op.client_op_id })
 }
 

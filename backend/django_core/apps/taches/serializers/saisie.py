@@ -594,6 +594,13 @@ class ProprietaireEntreeSerializer(CorpsTaches):
     proprietaire_attendu = EntierStrict(required=False)
 
 
+@extend_schema_serializer(component_name='TachesCorpsTerminer')
+class TerminerEntreeSerializer(ProprietaireEntreeSerializer):
+    """Corps facultatif de `terminer/` : `il_y_a`, l'âge en secondes d'une coche faite sans réseau (PT-21)."""
+
+    il_y_a = EntierStrict(required=False, min_value=0, max_value=AGE_MAX)
+
+
 @extend_schema_serializer(component_name='TachesCorpsPlanifier')
 class PlanifierEntreeSerializer(ProprietaireEntreeSerializer):
     """Corps de `planifier/` : le jour, l'heure, le moment ou « Plus tard » ; `lock_version` requis. Une heure

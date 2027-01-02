@@ -19,7 +19,8 @@ from django.utils import timezone
 
 from apps.taches.choix import (
     CanalIncitation, CarteDuMoment, ClePreference, Decision, MotifRevoir, SectionJournee, SourceObjectif,
-    StatutSuggestion, StatutTache, TypeIncitationEcran)
+    StatutJour, StatutSuggestion, StatutTache, TypeIncitationEcran,
+)
 from apps.taches.models.erp import SuggestionTache
 from apps.taches.models.journee import PlanJour
 from apps.taches.models.rythme import IncitationCoach, ReglagesRythme
@@ -1005,6 +1006,26 @@ def _clore_pour(user, hier):
     plan.plan_prevues, plan.plan_faites = prog['plan_lignes'], prog['plan_tenues']
     plan.minutes_prevues, plan.minutes_faites = sel.minutes_prevues_du_jour(journee), _minutes_faites(user, hier)
     plan.capacite_minutes, plan.capacite_source = capacite
+    plan.save()
+
+
+def recompter_la_veille(user, hier):
+    """PT-21 : une coche d'hier arrive ce matin. Si la nuit a déjà clos hier, ses comptes de FAITES sont refaits avec
+    les mêmes lectures ; le prévu, l'objectif et la capacité ne bougent plus. Nuit pas encore passée : rien à faire."""
+    plan = PlanJour.objects.filter(company_id=user.company_id, proprietaire=user, jour=hier).first()
+    if plan is None or not plan.capacite_source:
+        return
+    journee = sel.lire_journee(user, hier)
+    closes = sel.activites_closes_du_jour(user, hier)
+    compte, detail = sel.compte_faites(user, hier, closes)
+    prog = sel.progression_du_jour(journee, faites=compte, detail=detail, closes=closes,
+                                   capacite=(plan.capacite_minutes, plan.capacite_source))
+    if plan.statut_jour:  # vide : « Comprendre mon rythme » est coupé, rien n'en est gardé
+        plan.compte_rythme = compte
+        if plan.statut_jour == StatutJour.SANS_DONNEES and compte:
+            plan.statut_jour = StatutJour.EVALUE
+    plan.essentiels_faits, plan.plan_faites = prog['essentiel_faites'], prog['plan_tenues']
+    plan.minutes_faites = _minutes_faites(user, hier)
     plan.save()
 
 

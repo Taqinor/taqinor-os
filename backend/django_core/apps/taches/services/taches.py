@@ -651,7 +651,15 @@ def _deja_close(t):
     return ResultatEcriture(t, avertissements=({'code': CODE_DEJA_CLOSE, 'message': phrase_close(t)},))
 
 
-def terminer_tache(user, pk, *, maintenant=None, aujourdhui=None):
+def _instant_de_la_coche(maintenant, il_y_a):
+    """PT-21 : une coche faite sans réseau compte pour SON jour, la veille au plus ; plus ancienne, pour celui où elle
+    arrive (on ne réécrit pas une semaine passée). L'âge est une durée : l'horloge du téléphone n'y change rien."""
+    faite = maintenant - datetime.timedelta(seconds=il_y_a)
+    veille = timezone.localtime(maintenant).date() - datetime.timedelta(days=1)
+    return faite if timezone.localtime(faite).date() >= veille else maintenant
+
+
+def terminer_tache(user, pk, *, maintenant=None, aujourdhui=None, il_y_a=0):
     """Coche `pk` : fait, sous-tâches ouvertes faites, rappels annulés, occurrence suivante née (série) —
     en UN geste annulable. Déjà faite : rien ne bouge (idempotent) ; abandonnée ailleurs : 409."""
     maintenant, aujourdhui = maintenant or timezone.now(), aujourdhui or timezone.localdate()
@@ -662,7 +670,11 @@ def terminer_tache(user, pk, *, maintenant=None, aujourdhui=None):
         if t.statut == StatutTache.ANNULE:
             raise refus_close(t)
         ops = []
-        suivante = _terminer_dans(user, t, maintenant, aujourdhui, ops)
+        faite = _instant_de_la_coche(maintenant, il_y_a)
+        suivante = _terminer_dans(user, t, faite, aujourdhui, ops)
+        if timezone.localtime(faite).date() < timezone.localtime(maintenant).date():
+            from apps.taches.services.journee import recompter_la_veille  # import local : journee importe d'ici
+            recompter_la_veille(user, timezone.localtime(faite).date())
         message = 'Faite'
         if suivante is not None:
             message += f' · prochaine {format_jour(suivante.jour_prevu, aujourdhui)}'

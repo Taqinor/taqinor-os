@@ -210,7 +210,7 @@ def _parent_verifie(user, parent):
 
 def _activite_verifiee(user, activite, nombre):
     """L'activité ERP à convertir ou à lier : de la société, assignée au compte (ou à-faire personnel
-    sans assigné qu'il a créé), pas encore liée à une tâche vivante (409 `deja_lie`). L'à-faire
+    sans assigné qu'il a créé), pas encore liée à une tâche vivante DE CE COMPTE (409 `deja_lie`). L'à-faire
     personnel d'un collègue (XKB4 : invisible au compte, même assigné) est introuvable."""
     if activite is None:
         return None
@@ -221,7 +221,11 @@ def _activite_verifiee(user, activite, nombre):
     prive_d_autrui = activite.personnelle and activite.created_by_id != user.pk
     if activite.company_id != user.company_id or not a_lui or prive_d_autrui:
         raise Http404('Introuvable.')
-    if Tache.objects.filter(company_id=user.company_id, activite_origine_id=activite.pk).exists():
+    # PT-22 : passée à `user`, l'activité quitte la tâche de celui qui l'avait : il garde sa tâche (rien d'autre n'y
+    # bouge, ni version ni date), et rien ne dit à `user` qu'elle existait. Défait avec le reste si l'envoi échoue.
+    liees = Tache.objects.filter(company_id=user.company_id, activite_origine_id=activite.pk)
+    liees.exclude(proprietaire=user).update(activite_origine=None)
+    if liees.exists():
         raise ConflitEtat({'detail': MESSAGE_DEJA_LIE, 'code': 'deja_lie'})
     return activite
 

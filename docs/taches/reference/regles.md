@@ -645,6 +645,8 @@ famille en échec absente. TT-73 : l'activité AUTOMATIQUE (`auto_relance`) d'un
 n'est pas montrée en plus (`activites_de_la_journee`), sauf si elle est au plan ou si le suivi est illisible. Cocher une activité = `POST records/activities/{id}/done/` (close dans l'ERP, sans
 `geste_id`). « Lier une tâche » (`taches/lier-activite/`) crée une tâche à `activite_origine` et laisse l'activité ouverte
 (invariant 30).
+**Activité passée à un collègue (PT-22, fondateur 02/01/2027, change D-ATCH-8)** : le nouveau titulaire peut la lier ; celui
+qui l'avait garde sa tâche, sans le lien, et rien n'est dit à l'un de l'autre. 409 `deja_lie` : seulement pour SA tâche.
 
 ### 4.3 Ce qui compte comme un report (invariant 4)
 
@@ -811,8 +813,9 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
   lues. Elles se LISENT (aucun champ, aucune case), avec l'heure de lecture ; par compte et société, vidées à la
   déconnexion ; une tâche confidentielle n'est pas servie à une session d'assistance.
 - **Phrase tapée sans réseau** : « demain », « ce soir », « à 15 h » se lisent au moment où elle a été ÉCRITE, pas à
-  celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche compte
-  le jour où le serveur la reçoit.
+  celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche faite
+  sans réseau compte pour SON jour, la veille au plus (PT-21) : hier, même clos, est recompté (faites, essentiels et
+  lignes tenues ; ni l'objectif ni le prévu) ; plus ancienne, elle compte le jour où elle arrive.
 - **Horloge de l'appareil** : `badge/` et `aujourdhui/` rendent `maintenant` ; « aujourd'hui », « demain » et l'heure
   proposée suivent l'heure du serveur, même sur un téléphone mal réglé, en voyage, ou aux fuseaux périmés. Tout est à
   l'heure du Maroc : un rappel de 9 h sonne à 9 h au Maroc, où que soit la personne.

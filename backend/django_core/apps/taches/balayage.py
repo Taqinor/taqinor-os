@@ -22,7 +22,8 @@ qui n'opère plus dans cette société est sauté (ATCH70).
 
 Rejouer le balayage n'envoie rien de plus. Le corps d'une notification ne porte un titre que si
 `titres_notifications` ET l'objet n'est pas confidentiel (`confidentialite.nom_pour`, usage
-`notification`) ; par défaut, aucun titre (textes.md §3). La cloche, elle, nomme la tâche (`phrase`, PT-10). Un compte (ou un groupe de rappels) en échec
+`notification`) ; par défaut, aucun titre (textes.md §3).
+La cloche, elle, nomme la tâche (`phrase`, PT-10). Un compte (ou un groupe de rappels) en échec
 est journalisé — id du compte et classe de l'erreur, jamais un titre — et n'arrête ni les comptes
 suivants ni les sociétés suivantes (`comptes_en_echec` du bilan) ; une société en échec non plus.
 """
