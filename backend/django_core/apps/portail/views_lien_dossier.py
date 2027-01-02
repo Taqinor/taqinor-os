@@ -16,16 +16,35 @@ _LIEN = inline_serializer('LienDossierClient', {
     'expire_le': serializers.DateTimeField(allow_null=True)})
 
 
+_LIEN_ENVOYE = inline_serializer('LienEnvoye', {
+    'type': serializers.ChoiceField(choices=('suivi', 'dossier')),
+    'id': serializers.IntegerField(),
+    'client': serializers.IntegerField(),
+    'client_nom': serializers.CharField(),
+    'chantier': serializers.IntegerField(allow_null=True),
+    'objet': serializers.CharField(allow_null=True),
+    'lieu': serializers.CharField(allow_null=True),
+    'ouvert': serializers.BooleanField(),
+    'annule': serializers.BooleanField(),
+    'expire_le': serializers.DateTimeField(allow_null=True),
+    'premiere_ouverture': serializers.DateTimeField(allow_null=True),
+    'derniere_ouverture': serializers.DateTimeField(allow_null=True),
+    'demande_le': serializers.DateField(allow_null=True)}, many=True)
+
+
+def _clients_visibles(user):
+    from apps.crm.selectors import client_base_qs
+    from core.scoping import scope_client_queryset
+    return scope_client_queryset(client_base_qs(user.company), user)
+
+
 class LienDossierClientView(APIView):
     permission_classes = [IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
     permission_module = 'ventes'
 
     @staticmethod
     def _client(request, client_id):
-        from apps.crm.selectors import client_base_qs
-        from core.scoping import scope_client_queryset
-        client = scope_client_queryset(
-            client_base_qs(request.user.company), request.user).filter(pk=client_id).first()
+        client = _clients_visibles(request.user).filter(pk=client_id).first()
         if client is None:
             raise NotFound('Client introuvable.')
         return client
@@ -56,4 +75,37 @@ class LienDossierClientView(APIView):
     def delete(self, request, client_id):
         client = self._client(request, client_id)
         lien_dossier.fermer(client.company, client.pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class LiensEnvoyesView(APIView):
+    """PT-44 — ``GET portail/liens-envoyes/`` : par client, les liens qu'il a reçus,
+    ouverts par lui ou non, et ceux dont il demande un nouveau (contrat
+    ``contract_samples/liens_envoyes.json``). L'adresse n'y figure jamais (AUD141) :
+    elle se copie par le geste de chaque lien."""
+    permission_classes = LienDossierClientView.permission_classes
+    permission_module = 'ventes'
+
+    @extend_schema(responses=_LIEN_ENVOYE)
+    def get(self, request):
+        from apps.installations.liens_envoyes import liens_de_suivi
+        clients = _clients_visibles(request.user)
+        lignes = (liens_de_suivi(request.user.company, clients)
+                  + lien_dossier.liens_de_dossier(request.user.company, clients))
+        # Ce qui attend un geste d'abord, puis par client.
+        return Response(sorted(lignes, key=lambda x: (
+            x['demande_le'] is None, x['client_nom'].casefold(), x['client'], x['type'])))
+
+
+class CouperLienSuiviView(APIView):
+    """PT-44 — ``DELETE portail/liens-envoyes/suivi/<intervention>/``."""
+    permission_classes = LienDossierClientView.permission_classes
+    permission_module = 'ventes'
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, intervention_id):
+        from apps.installations.liens_envoyes import couper
+        if couper(request.user.company, _clients_visibles(request.user),
+                  intervention_id, request.user) is None:
+            raise NotFound('Aucun lien de suivi à couper.')
         return Response(status=status.HTTP_204_NO_CONTENT)

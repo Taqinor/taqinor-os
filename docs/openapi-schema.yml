@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5636, operations: 8532, components: 4420}
+counts: {paths: 5640, operations: 8536, components: 4422}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2713,6 +2713,8 @@ operations:
 - patch /api/django/portail/jalons-chantier-portail/{id}/ -> django_portail_jalons_chantier_portail_partial_update
 - post /api/django/portail/jalons-chantier-portail/{id}/marquer_atteint/ -> django_portail_jalons_chantier_portail_marquer_atteint_create
 - post /api/django/portail/jalons-chantier-portail/{id}/marquer_non_atteint/ -> django_portail_jalons_chantier_portail_marquer_non_atteint_create
+- get /api/django/portail/liens-envoyes/ -> django_portail_liens_envoyes_list
+- delete /api/django/portail/liens-envoyes/suivi/{intervention_id}/ -> django_portail_liens_envoyes_suivi_destroy
 - get /api/django/portail/ma-preference/ -> django_portail_ma_preference_retrieve
 - put /api/django/portail/ma-preference/ -> django_portail_ma_preference_update
 - get /api/django/portail/mes-bons-commande/ -> django_portail_mes_bons_commande_list
@@ -7030,6 +7032,8 @@ operations:
 - patch /api/v1/portail/jalons-chantier-portail/{id}/ -> v1_portail_jalons_chantier_portail_partial_update
 - post /api/v1/portail/jalons-chantier-portail/{id}/marquer_atteint/ -> v1_portail_jalons_chantier_portail_marquer_atteint_create
 - post /api/v1/portail/jalons-chantier-portail/{id}/marquer_non_atteint/ -> v1_portail_jalons_chantier_portail_marquer_non_atteint_create
+- get /api/v1/portail/liens-envoyes/ -> v1_portail_liens_envoyes_list
+- delete /api/v1/portail/liens-envoyes/suivi/{intervention_id}/ -> v1_portail_liens_envoyes_suivi_destroy
 - get /api/v1/portail/ma-preference/ -> v1_portail_ma_preference_retrieve
 - put /api/v1/portail/ma-preference/ -> v1_portail_ma_preference_update
 - get /api/v1/portail/mes-bons-commande/ -> v1_portail_mes_bons_commande_list
@@ -12110,6 +12114,8 @@ components:
 - LicenceStatut
 - LicenceStatutPublic
 - LienDossierClient
+- LienEnvoye
+- LienEnvoyeTypeEnum
 - LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest

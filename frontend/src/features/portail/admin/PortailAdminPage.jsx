@@ -18,8 +18,9 @@ import PaiementsFacturePortailAdmin from './PaiementsFacturePortailAdmin'
 import DocumentsClientPortailAdmin from './DocumentsClientPortailAdmin'
 import JalonsChantierPortailAdmin from './JalonsChantierPortailAdmin'
 import DemandesTicketPortailAdmin from './DemandesTicketPortailAdmin'
+import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
 
-const ONGLETS = ['comptes', 'acceptations-devis', 'paiements-facture', 'documents-client', 'jalons-chantier', 'demandes-ticket']
+const ONGLETS = ['comptes', 'liens-envoyes', 'acceptations-devis', 'paiements-facture', 'documents-client', 'jalons-chantier', 'demandes-ticket']
 
 export default function PortailAdminPage() {
   // NT-10 — `?onglet=` : la notification « demande d'un client » ouvre SON onglet, y compris
@@ -49,6 +50,7 @@ export default function PortailAdminPage() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="flex w-full flex-wrap justify-start">
             <TabsTrigger value="comptes">Comptes d'accès</TabsTrigger>
+            <TabsTrigger value="liens-envoyes">Liens envoyés</TabsTrigger>
             <TabsTrigger value="acceptations-devis">Acceptations de devis</TabsTrigger>
             <TabsTrigger value="paiements-facture">Paiements de facture</TabsTrigger>
             <TabsTrigger value="documents-client">Documents client</TabsTrigger>
@@ -58,6 +60,9 @@ export default function PortailAdminPage() {
 
           <TabsContent value="comptes">
             <ComptesPortailAdmin />
+          </TabsContent>
+          <TabsContent value="liens-envoyes">
+            <LiensEnvoyesAdmin />
           </TabsContent>
           <TabsContent value="acceptations-devis">
             <AcceptationsDevisPortailAdmin />

@@ -111,6 +111,7 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
+        from .liens_envoyes import noter_ouverture
         from .selectors import intervention_public_payload
         from .suivi_client import arrivee_a_venir, nom_public, suivi_client
         payload = intervention_public_payload(interv)
@@ -125,6 +126,7 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
             payload['distance_km'] = None
             payload['eta_minutes'] = None
         payload['suivi_client'] = suivi_client(interv.installation)
+        noter_ouverture(interv)  # PT-45
         return Response(payload)
 
 

@@ -1,6 +1,6 @@
 """Suivi partagé avec le client (lot 3 des écrans Chantiers).
 
-Deux tables neuves, additives, bornées à la société (socle ``core.models.TenantModel`` : ``company``,
+Trois tables neuves, additives, bornées à la société (socle ``core.models.TenantModel`` : ``company``,
 ``created_at`` = quand la ligne est née, ``updated_at``) :
 
 ``ReponseDatePose`` (ACHT1902, D-CHL5-16) — la réponse du client à la date de
@@ -14,6 +14,9 @@ Elle ne change JAMAIS le planning.
 propose pour le client (au plus 3 par intervention), relue par le bureau
 (acceptée ou retirée). Seule une photo acceptée paraît sur la page publique,
 servie par son propre jeton. Aucun envoi automatique vers l'extérieur.
+
+``OuvertureLienSuivi`` (PT-45) — quand le client a ouvert son lien de suivi : la
+première et la dernière fois, rien d'autre (ni adresse, ni appareil).
 """
 from django.conf import settings
 from django.db import models
@@ -114,3 +117,22 @@ class PhotoClient(TenantModel):
 
     def __str__(self):
         return f'Photo client · intervention {self.intervention_id} ({self.etat})'
+
+
+class OuvertureLienSuivi(TenantModel):
+    """PT-45 — une ligne par LIEN (le jeton), pas par intervention : un lien refait
+    repart sans ouverture. Le bureau sait ainsi si le client a vu sa page."""
+    intervention = models.ForeignKey(
+        'installations.Intervention',
+        on_delete=models.CASCADE,  # on_delete: ouverture du lien de CETTE intervention — sans objet sans elle
+        related_name='ouvertures_lien')
+    token = models.CharField(max_length=64, unique=True, editable=False)
+    premiere = models.DateTimeField()
+    derniere = models.DateTimeField()
+
+    class Meta:
+        verbose_name = 'Ouverture du lien de suivi'
+        verbose_name_plural = 'Ouvertures du lien de suivi'
+
+    def __str__(self):
+        return f'Lien de suivi ouvert · intervention {self.intervention_id}'

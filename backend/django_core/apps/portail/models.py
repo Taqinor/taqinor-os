@@ -360,6 +360,9 @@ class LienDossierClient(models.Model):
     token = models.CharField(max_length=64, unique=True, editable=False, verbose_name='Jeton')
     expire_le = models.DateTimeField(verbose_name='Expire le')
     revoque_le = models.DateTimeField(null=True, blank=True, verbose_name='Fermé le')
+    # PT-45 — le client a-t-il vu sa page ? L'heure seulement.
+    premiere_ouverture = models.DateTimeField(null=True, blank=True, verbose_name='Première ouverture')
+    derniere_ouverture = models.DateTimeField(null=True, blank=True, verbose_name='Dernière ouverture')
     cree_par = models.ForeignKey(
         'authentication.CustomUser', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='+', verbose_name='Créé par')

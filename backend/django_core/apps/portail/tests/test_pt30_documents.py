@@ -57,7 +57,7 @@ class DocumentsDossierTests(TestCase):
         self.assertEqual([d['nom'] for d in corps['documents']][::2],
                          ['Devis signé DEV-Alpha', 'Attestation Alpha'])
         self.assertEqual(corps['garanties'], [
-            {'chantier': 'CHT-Alpha', 'garanties': CONTRAT['garanties'][0]['garanties']}])
+            {'chantier': 'CHT-Alpha', 'lieu': None, 'garanties': CONTRAT['garanties'][0]['garanties']}])
 
     def test_chaque_fichier_s_ouvre_et_jamais_celui_d_un_autre_client(self):
         with patch('apps.ventes.public_views._octets_pdf_signe', return_value=b'%PDF-signe'), \

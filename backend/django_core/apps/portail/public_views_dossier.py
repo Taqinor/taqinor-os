@@ -92,7 +92,9 @@ class _PageDuLien(APIView):
 class DossierPublicView(_PageDuLien):
     @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request, token):
-        return Response(lien_dossier.dossier(self.lien))
+        reponse = Response(lien_dossier.dossier(self.lien))
+        lien_dossier.noter_ouverture(self.lien)  # PT-45
+        return reponse
 
 
 class DossierFacturePdfView(_PageDuLien):

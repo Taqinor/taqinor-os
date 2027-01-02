@@ -50,6 +50,28 @@ def resoudre(token):
                     company__actif=True, client__is_anonymized=False).first())
 
 
+def noter_ouverture(lien):
+    """PT-45 — première et dernière ouverture, l'heure seulement."""
+    maintenant = timezone.now()
+    lignes = LienDossierClient.objects.filter(pk=lien.pk)
+    lignes.filter(premiere_ouverture__isnull=True).update(premiere_ouverture=maintenant)
+    lignes.update(derniere_ouverture=maintenant)
+
+
+def liens_de_dossier(company, clients):
+    """PT-44 — les liens « Votre dossier » ouverts, même forme que les liens de suivi."""
+    from apps.installations.nom_client import nom_affiche_client
+    return [{
+        'type': 'dossier', 'id': lien.pk, 'client': lien.client_id,
+        'client_nom': nom_affiche_client(lien.client.prenom, lien.client.nom),
+        'chantier': None, 'objet': None, 'lieu': None, 'ouvert': True, 'annule': False,
+        'expire_le': lien.expire_le, 'premiere_ouverture': lien.premiere_ouverture,
+        'derniere_ouverture': lien.derniere_ouverture, 'demande_le': None,
+    } for lien in LienDossierClient.objects.select_related('client').filter(
+        company=company, client__in=clients, client__is_anonymized=False,
+        revoque_le__isnull=True, expire_le__gt=timezone.now())]
+
+
 def factures(lien):
     """Les factures du client : total, règlements reçus, reste, virement annoncé."""
     from apps.ventes.selectors import facture_du_client_portail, factures_du_client_portail

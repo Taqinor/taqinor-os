@@ -194,6 +194,11 @@ const portailApi = {
   // `IsResponsableOrAdmin` côté serveur (`IsAdminRole` en plus pour
   // `provisionner-acces`) — voir apps/portail/views.py.
   admin: {
+    // PT-44 — les liens remis aux clients ; l'adresse n'y est jamais (AUD141).
+    liensEnvoyes: {
+      liste: () => api.get('/portail/liens-envoyes/'),
+      couperSuivi: (interventionId) => api.delete(`/portail/liens-envoyes/suivi/${interventionId}/`),
+    },
     comptes: {
       liste: (params) => api.get('/portail/comptes-portail/', { params }),
       creer: (payload) => api.post('/portail/comptes-portail/', payload),
