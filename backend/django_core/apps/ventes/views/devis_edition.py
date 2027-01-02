@@ -139,6 +139,20 @@ def _lire_corps_replace_lines(devis, request):
     return (lignes_in, entete_ser, etude_in), None
 
 
+def _garde_devis_final(devis, etude_in, deja_rangee=False):
+    """ADNV33 — « Devis final » NOUVELLEMENT posé par ``replace-lines`` ou
+    ``/atomic`` suit le refus du PATCH ``etude-params`` (``refus_devis_final``,
+    409 ``{detail, field}``). Une case déjà rangée renvoyée telle quelle
+    (restauration d'une version) n'est pas refusée."""
+    if (etude_in or {}).get('devis_final') is not True or deja_rangee:
+        return
+    from core.conflit_etat import ConflitEtat
+    from .devis_pdf import refus_devis_final
+    motif = refus_devis_final(devis)
+    if motif:
+        raise ConflitEtat({'detail': motif, 'field': 'devis_final'})
+
+
 def _cle_reprise_verrou(request, pk):
     """ERR-AGNR-VERROU-DEVIS-NEUF — clé d'idempotence DÉRIVÉE d'un
     ``replace-lines`` porteur du jeton QJR545 : même utilisateur, même devis,
@@ -552,6 +566,7 @@ class DevisEditionActionsMixin:
                         **devise_kwargs)
                     if etude_in:
                         ecrire(devis, proprietaire=ECRAN, **etude_in)
+                    _garde_devis_final(devis, etude_in)  # ADNV33
                     # ERR-QAC-KWH-SAISI-INCOHERENT-FACTURES — refus sous la
                     # transaction : un kWh déclaré contredit ne crée RIEN.
                     _garde_kwh_declare(devis)
@@ -694,6 +709,8 @@ class DevisEditionActionsMixin:
             noter_contenu_identique, photo_du_contenu,
             rebaser_echeancier_ou_409, ttc_du_devis)
         ttc_avant = ttc_du_devis(devis)
+        # ADNV33 — lu AVANT que ``ecrire`` ne fusionne les choix entrants.
+        final_range = (devis.etude_params or {}).get('devis_final') is True
         champs_entete = (tuple(entete_ser.validated_data)
                          if entete_ser is not None else ())
         try:
@@ -724,6 +741,8 @@ class DevisEditionActionsMixin:
                     ecrire(devis, proprietaire=ECRAN, **etude_in)
                 choix_changes = _choix_etude_changes(
                     etude_avant, devis.etude_params)
+                # ADNV33 — jugé sur le lead d'APRÈS l'en-tête entrant.
+                _garde_devis_final(devis, etude_in, final_range)
                 # ERR-QAC-KWH-SAISI-INCOHERENT-FACTURES / ADEV27 — jugée sur
                 # la saisie ENTRANTE, sous la transaction : un kWh déclaré
                 # contredit n'écrit RIEN (rollback de l'en-tête et de l'étude).
