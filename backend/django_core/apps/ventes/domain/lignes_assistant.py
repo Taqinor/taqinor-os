@@ -17,7 +17,8 @@ texte, et l'option est explicite :
   options (une ligne par option si le devis porte déjà des lignes d'option,
   sinon une ligne commune, la convention de ce devis) ; ``sans`` / ``avec`` :
   cette option seulement (une ligne commune est d'abord SÉPARÉE en deux
-  lignes d'option, l'autre option garde la sienne intacte) ;
+  lignes d'option, l'autre option garde la sienne intacte) ; une batterie (ou
+  une pièce de l'option batterie) ne va jamais que dans « avec » (ADNV31) ;
 * devis à UNE option — la ligne est commune (``variante=''``), comme toutes
   les autres ; une option demandée est dite dans ``alertes``.
 
@@ -156,11 +157,35 @@ def variantes_a_poser(devis, variante, deux):
     return ['']
 
 
+def option_de_la_ligne(ligne, devis):
+    """La SEULE option qui compte ``ligne`` : sa ``variante`` écrite, sinon
+    celle où la range la règle des paniers (une batterie sans option écrite
+    n'est que dans « avec ») ; ``''`` pour une ligne commune."""
+    from ..utils.options import _panier_de, panier_unique
+
+    return ligne.variante or _seule_option(_panier_de(ligne, panier_unique(devis)))
+
+
+def _seule_option(panier):
+    return {(True, False): SANS, (False, True): AVEC}.get(tuple(panier), '')
+
+
+def _panier_du_produit(produit, devis):
+    """``(sans, avec)`` d'un produit du catalogue posé sans option écrite."""
+    from ..utils.options import panier_de_ligne, texte_classement
+    from .lignes import _role_a_la_creation
+
+    role = _role_a_la_creation({'produit': produit, 'designation': produit.nom}, devis)
+    return panier_de_ligne('', role, texte_classement(produit.nom, produit.nom))
+
+
 def lignes_visees(devis, ligne_id, variante, deux):
     """``[(ligne, option_a_separer)]`` : la ligne désignée et, sur un devis à
     deux options sans option précise, sa jumelle de l'autre option (même
     produit) ; avec une option précise, la ligne de CETTE option — une ligne
-    commune est rendue avec l'option à séparer."""
+    commune est rendue avec l'option à séparer. Une ligne sans option écrite
+    que la règle des paniers range dans une seule option n'est PAS commune :
+    jamais séparée (:func:`option_de_la_ligne`)."""
     ligne = _lignes_produit(devis).filter(pk=ligne_id).first()
     if ligne is None:
         raise LignesRefusees(
@@ -176,6 +201,7 @@ def lignes_visees(devis, ligne_id, variante, deux):
             if jumelle is not None:
                 visees.append((jumelle, None))
         return visees
+    propre = option_de_la_ligne(ligne, devis)
     if propre == variante:
         return [(ligne, None)]
     if not propre:
@@ -306,6 +332,12 @@ def remplacer(devis, *, ligne_id, produit, quantite, variante, deux):
             'optionnelle': ancienne.optionnelle, 'lot_id': ancienne.lot_id,
             'quantite_manuelle': bool(quantite) or ancienne.quantite_manuelle}
         option, qte = ancienne.variante or '', quantite or ancienne.quantite
+        if deux and not option:
+            # Une batterie sans option écrite remplacée par un article commun :
+            # « sans » ne gagne pas une ligne, l'option est alors écrite.
+            seule = option_de_la_ligne(ancienne, devis)
+            if seule and seule != _seule_option(_panier_du_produit(produit, devis)):
+                option = seule
         touchees.append(_touchee('retiree', ancienne))
         supprimer_ligne(ancienne)
         touchees.append(_touchee('ajoutee', _nouvelle_ligne(
@@ -378,17 +410,25 @@ def _apres_ecriture(devis, utilisateur, avant_geste):
     fin_de_geste_devis(devis, utilisateur, avant=avant_geste, objet='ligne')
 
 
-def _lignes_rendues(touchees, avant, apres):
+def _lignes_rendues(touchees, avant, apres, ligne_id, alertes):
     """``lignes_touchees`` : la ligne relue (ou, retirée, telle qu'elle était),
     prix de VENTE TTC seulement."""
     rendu = []
     for etat, pk, ligne in touchees:
         lue = (avant if etat == 'retiree' else apres).get(pk) or {}
+        variante = lue.get('variante', ligne.variante or '')
+        if etat == 'retiree' and pk not in avant and ligne_id in avant:
+            # ADNV35 — la copie de séparation n'a jamais été montrée : on rend
+            # la ligne d'origine, retirée de la seule option demandée.
+            pk, variante, lue = ligne_id, ligne.variante, avant[ligne_id]
+            alertes.append({'code': 'ligne_separee', 'message': (
+                f'La ligne « {ligne.designation} » reste dans l\'option '
+                f'{_LIBELLES_OPTION[_autre(variante)]}.')})
         rendu.append({
             'ligne_id': pk, 'etat': etat,
             'designation': lue.get('designation', ligne.designation),
             'quantite': lue.get('quantite', 0),
-            'variante': lue.get('variante', ligne.variante or ''),
+            'variante': variante,
             'total_ttc': lue.get('total_ttc', '0.00'),
         })
     return rendu
@@ -422,6 +462,8 @@ def appliquer_operation(devis, operation, corps, *, utilisateur=None):
             f'« {entrees["produit"].nom} » est un accessoire de l’onduleur Huawei : il ne '
             'compte que dans l’option à onduleur Huawei. Ajoutez-le (geste « ajouter ») '
             'au lieu de remplacer une ligne.', field='produit', code='accessoire_huawei')
+    if deux and operation in (AJOUTER, REMPLACER):
+        _batterie_dans_avec_seulement(devis, entrees, alertes)
     options_avant = options_du_devis(devis)
     avant = {li['ligne_id']: li for li in lignes_ttc(devis, avec_ids=True)}
     avant_geste = debut_de_geste_devis(devis, utilisateur)
@@ -440,7 +482,8 @@ def appliquer_operation(devis, operation, corps, *, utilisateur=None):
         'ancien_total_ttc': _texte(ttc_avant),
         'nouveau_total_ttc': _texte(ttc_du_devis(devis)),
         'options': _options_avec_ancien(options_avant, options_apres),
-        'lignes_touchees': _lignes_rendues(touchees, avant, apres),
+        'lignes_touchees': _lignes_rendues(
+            touchees, avant, apres, entrees.get('ligne_id'), alertes),
         'alertes': alertes,
     }
 
@@ -467,6 +510,32 @@ def _exclure_options_hors_huawei(devis, entrees, deux, alertes):
             f'« {nom} » n’est pas ajouté à l’option '
             f'{_LIBELLES_OPTION[variante]} : son onduleur n’est pas Huawei '
             '(il n’y serait ni compté ni imprimé).')})
+
+
+def _batterie_dans_avec_seulement(devis, entrees, alertes):
+    """ADNV31 — un produit que la règle des paniers sort de l'option « sans »
+    (batterie, sa pièce, onduleur hybride) n'y entre pas : ajouté sans option
+    nommée, il va dans « avec » et l'alerte le dit ; demandé pour « sans », ou
+    remplaçant une ligne que « sans » compte (jumelle comprise, ligne COMMUNE
+    sans ``variante=avec`` comprise : « sans » la perdrait), 409."""
+    produit, variante = entrees['produit'], entrees['variante']
+    if _panier_du_produit(produit, devis)[0]:
+        return
+    exclues = set(entrees.get('exclues') or ())
+    if 'ligne_id' in entrees:
+        refuse = any((option or option_de_la_ligne(ligne, devis)) != AVEC for ligne, option in
+                     lignes_visees(devis, entrees['ligne_id'], variante, True))
+    else:
+        refuse = variante == SANS or AVEC in exclues
+    if refuse:
+        raise LignesRefusees(
+            f'« {produit.nom} » ne va que dans l’option avec batterie : rien n’est '
+            'changé. Refaites le geste avec variante=avec.',
+            field='variante', code='produit_hors_option')
+    if 'ligne_id' not in entrees and variante != AVEC:
+        entrees['exclues'] = exclues | {SANS}
+        alertes.append({'code': 'option_batterie', 'message': (
+            f'« {produit.nom} » est ajouté à l’option avec batterie seulement.')})
 
 
 def _entrees(devis, operation, corps):
