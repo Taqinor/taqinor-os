@@ -32,7 +32,7 @@ from apps.taches.moteur.gabarits import format_heure, format_jour
 from apps.taches.saisie.grammaire import moment_de
 from apps.taches.selectors.base import jours_travailles_de, taches_de
 from apps.taches.services.gestes import enregistrer_geste, op_champ, op_creation, op_suppression_dure
-from apps.taches.services.rappels import recalculer_ancres
+from apps.taches.services.rappels import recalculer_ancres, taire_insistances
 from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
 
 MESSAGE_CONFLIT = "Cet enregistrement a été modifié par quelqu'un d'autre depuis son ouverture."
@@ -275,7 +275,7 @@ def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=NON_DONNEE, q
         ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
                if getattr(t, champ) != valeur]
         ops_rappels = recalculer_ancres(t)  # rappels ancrés sur le jour prévu (TCH35)
-        ops += ops_rappels
+        ops += ops_rappels + taire_insistances(t, avant['jour_prevu'])
         _suivre_les_lignes_du_plan(t, avant['jour_prevu'], ops)
         geste = None
         if collecte is not None:

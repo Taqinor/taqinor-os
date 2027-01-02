@@ -247,7 +247,9 @@ export const traiterLot = (corps, options) => api.post('/taches/taches/lot/', co
 export const lierActivite = (corps, options) => api.post('/taches/taches/lier-activite/', corps, avecCle(options))
 export const convertirActivites = (corps) => api.post('/taches/convertir-activite/', corps)
 export const retirerRappel = (id) => api.delete(`/taches/rappels/${id}/`)
-export const repeterRappel = (id, corps) => api.post(`/taches/rappels/${id}/repeter/`, corps)
+export const repeterRappel = (id, corps, options) =>
+  // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
+  api.post(`/taches/rappels/${id}/repeter/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const modifierRecurrence = (id, corps) => api.patch(`/taches/recurrences/${id}/`, corps)
 export const ajouterPoint = (corps) => api.post('/taches/checklist/', corps)
 export const modifierPoint = (id, corps) => api.patch(`/taches/checklist/${id}/`, corps)

@@ -19,6 +19,7 @@ from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.taches import ElementChecklist, Etiquette, EtiquetteTache, Rappel, RegleRecurrence, Tache
 from apps.taches.moteur.recurrence import prochaine_occurrence
 from apps.taches.services.gestes import annuler_geste
+from apps.taches.services.planification import planifier
 from apps.taches.services.taches import VERSION_OCCURRENCE_NEUVE
 from apps.taches.tests import fabriques
 from apps.taches.tests.test_api_saisie import ASSISTANT, CARTE, URL, BaseApi, champs, exemple
@@ -1485,6 +1486,82 @@ class RappelRetirerEtRepeterTests(BaseApi):
         rappel = self._rappel()
         reponse = self._post(f'rappels/{rappel.pk}/repeter/', {})
         self.assertEqual((reponse.status_code, champs(reponse.json())), (400, {'dans_minutes': ['Requis.']}))
+
+    # --- TT-71 : un rappel « insistant » --------------------------------------------------------
+
+    def _insister(self, rappel, valeur=True):
+        return self._post(f'rappels/{rappel.pk}/repeter/', {'insister': valeur})
+
+    def _attente(self, tache):
+        lignes = Rappel.objects.filter(tache=tache, statut=StatutRappel.EN_ATTENTE).order_by('jour', 'heure')
+        return [(r.jour, r.heure.strftime('%H:%M'), r.ancre, r.decalage_jours) for r in lignes]
+
+    def test_insister_pose_deux_rappels_a_dix_et_vingt_minutes(self):
+        rappel = self._rappel(ancre='jour_prevu')
+        reponse = self._insister(rappel)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.json()['rappel']['id'], rappel.pk)
+        attendu = [(_j(1), h, 'jour_prevu', 0) for h in ('15:00', '15:10', '15:20')]
+        self.assertEqual(self._attente(rappel.tache), attendu)
+        again = self._insister(rappel)
+        self.assertEqual((again.status_code, again.json()['geste_id']), (200, None))
+        self.assertEqual(self._attente(rappel.tache), attendu)
+        annuler_geste(self.u1, reponse.json()['geste_id'])
+        self.assertEqual(self._attente(rappel.tache), attendu[:1])
+
+    def test_insister_passe_minuit(self):
+        rappel = self._rappel(heure=datetime.time(23, 45), ancre='jour_prevu')
+        self.assertEqual(self._insister(rappel).status_code, 200)
+        self.assertEqual(self._attente(rappel.tache)[1:], [
+            (_j(1), '23:55', 'jour_prevu', 0), (_j(2), '00:05', 'jour_prevu', 1)])
+
+    def test_ne_plus_insister_retire_les_deux_suivants(self):
+        rappel = self._rappel()
+        self._insister(rappel)
+        reponse = self._insister(rappel, False)
+        self.assertIsNotNone(reponse.json()['geste_id'])
+        self.assertEqual(self._attente(rappel.tache), [(_j(1), '15:00', '', 0)])
+
+    def test_retirer_un_rappel_insistant_retire_les_suivants(self):
+        rappel = self._rappel()
+        self._insister(rappel)
+        geste = self._api().delete(f'{URL}rappels/{rappel.pk}/').json()['geste_id']
+        self.assertEqual(self._attente(rappel.tache), [])
+        annuler_geste(self.u1, geste)
+        self.assertEqual(len(self._attente(rappel.tache)), 3)
+
+    def test_insister_respecte_le_plafond_par_tache(self):
+        rappel = self._rappel()
+        for h in (9, 10, 11):
+            Rappel.objects.create(company=self.u1.company, proprietaire=self.u1, tache=rappel.tache,
+                                  jour=_j(1), heure=datetime.time(h, 0))
+        reponse = self._insister(rappel)
+        self.assertEqual((reponse.status_code, champs(reponse.json())['rappel']),
+                         (409, ['5 rappels au plus par tâche.']))
+        self.assertEqual(len(self._attente(rappel.tache)), 4)
+
+    def test_insister_respecte_le_plafond_par_compte(self):
+        rappel = self._rappel()
+        with mock.patch('apps.taches.services.rappels.MAX_PAR_COMPTE', 2):
+            reponse = self._insister(rappel)
+        self.assertEqual((reponse.status_code, champs(reponse.json())['rappel']),
+                         (409, ['2 rappels en attente au plus.']))
+        self.assertEqual(len(self._attente(rappel.tache)), 1)
+
+    def test_une_tache_reportee_n_insiste_plus(self):
+        rappel = self._rappel()
+        self._insister(rappel)
+        resultat = planifier(rappel.tache, acteur=self.u1, jour_prevu=_j(3))
+        self.assertEqual(self._attente(rappel.tache), [(_j(1), '15:00', '', 0)])
+        annuler_geste(self.u1, resultat.geste.pk)
+        self.assertEqual(len(self._attente(rappel.tache)), 3)
+
+    def test_un_rappel_ancre_reporte_deplace_les_trois(self):
+        rappel = self._rappel(ancre='jour_prevu')
+        self._insister(rappel)
+        planifier(rappel.tache, acteur=self.u1, jour_prevu=_j(3))
+        self.assertEqual(self._attente(rappel.tache), [
+            (_j(3), h, 'jour_prevu', 0) for h in ('15:00', '15:10', '15:20')])
 
 
 class RegleDeRecurrenceTests(BaseApi):

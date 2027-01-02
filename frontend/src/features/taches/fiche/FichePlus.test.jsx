@@ -10,7 +10,7 @@ import Fiche from './Fiche'
 const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), poserRappel: vi.fn(), modifierReglages: vi.fn(), annulerGeste: vi.fn(),
   supprimerTache: vi.fn(), restaurerTache: vi.fn(), trancherTache: vi.fn(), attendreTache: vi.fn(), creerTache: vi.fn(),
-  modifierRecurrence: vi.fn(), sauterTache: vi.fn(), retirerRappel: vi.fn(), rechercher: vi.fn(), recevoirTache: vi.fn(),
+  modifierRecurrence: vi.fn(), sauterTache: vi.fn(), retirerRappel: vi.fn(), repeterRappel: vi.fn(), rechercher: vi.fn(), recevoirTache: vi.fn(),
 }))
 vi.mock('../../../api/tachesApi', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -425,5 +425,37 @@ describe('TCH85 — fiche → Plus', () => {
     await user.click(within(toast).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(77))
     expect(api.restaurerTache).not.toHaveBeenCalled()
+  })
+})
+
+describe('TT-71 — « Insister » sur un rappel posé', () => {
+  const r = (id, h, jour = '2026-11-19') => ({ id, jour, heure: h, ancre: '', decalage_jours: 0, statut: 'en_attente' })
+  const ouvrir = async (rappels) => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels } })
+    api.repeterRappel.mockResolvedValue({ data: { rappel: rappels[0], geste_id: 7 } })
+    monter()
+    await ouvrirPlus(user)
+    return user
+  }
+
+  it('cocher la case demande au serveur de faire insister le rappel', async () => {
+    const user = await ouvrir([r(1, '16:30')])
+    expect(screen.getByText('toutes les 10 min, 3 fois au plus')).toBeInTheDocument()
+    const boite = screen.getByRole('checkbox', { name: /Insister/ })
+    expect(boite).not.toBeChecked()
+    await user.click(boite)
+    await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(1, { insister: true }, { erreurSousLeChamp: true }))
+  })
+
+  it('trois rappels à dix minutes font UNE ligne ; décocher arrête d\'insister', async () => {
+    const user = await ouvrir([r(1, '16:30'), r(2, '16:40'), r(3, '16:50')])
+    const lignes = [...document.querySelectorAll('.fiche-rappel-ligne')].map((p) => p.firstChild.textContent)
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0]).toMatch(/16:30, insiste jusqu'à 16:50$/)
+    const boite = screen.getByRole('checkbox', { name: /Insister/ })
+    expect(boite).toBeChecked()
+    await user.click(boite)
+    await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(1, { insister: false }, { erreurSousLeChamp: true }))
   })
 })

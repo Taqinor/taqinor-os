@@ -1389,7 +1389,7 @@ Auth : S / J:x · 409 : oui = `lock_version` requis · Idem. : C `client_id`, K 
 | POST | `/api/django/taches/taches/lier-activite/` | lier une tâche à une activité ERP (non close) | S | — | K | appui long sur l'activité | A17 |
 | POST | `/api/django/taches/convertir-activite/` | convertir `{activite_ids}` ou `{toutes}` (200 partiel) | S | — | N | bandeau d'À trier | s2, s6a, C20 |
 | DELETE | `/api/django/taches/rappels/{id}/` | retirer | S | — | N | fiche | s3 |
-| POST | `/api/django/taches/rappels/{id}/repeter/` | « Encore 10 min · 1 h · Demain 9 h » | S | — | — | fiche ouverte par le rappel | s3, A17 |
+| POST | `/api/django/taches/rappels/{id}/repeter/` | « Encore 10 min · 1 h · Demain 9 h » · « Insister » | S | — | — | fiche ouverte par le rappel | s3, A17 |
 | PATCH | `/api/django/taches/recurrences/{id}/` | modifier (+ `appliquer_a_l_ouverte`), arrêter (`actif:false`) | S | — | — | fiche → Répéter | s2 |
 | POST | `/api/django/taches/checklist/` | ajouter un point `{"tache_id","libelle"}` | S | — | — | Fiche | T10 |
 | PATCH | `/api/django/taches/checklist/{id}/` | `{"libelle"?,"fait"?}` | S | — | — | Fiche | T10 |
@@ -1511,7 +1511,11 @@ venir est gardé, sinon 400 `{"relancer_le":["Dis quand relancer : choisis une d
 `{"relancer_le":["Choisis aujourd'hui ou un jour à venir."]}`). L'attente d'une tâche passe
 par `PATCH` `{"bloquee_par_id":43}` (statut `a_faire` gardé). **`rappels/`** `{"jour":"2026-11-17","heure":"15:00"}` ou
 `{"ancre":"echeance","decalage_jours":-1,"heure":"18:00"}` → `tache_ecrite.json` avec `rappel`. **`rappels/{id}/repeter/`**
-`{"dans_minutes":60}` ou `{"jour":"2026-11-18","heure":"09:00"}` → `rappel_repeter.json`. **`changement/apercu/`**
+`{"dans_minutes":60}` ou `{"jour":"2026-11-18","heure":"09:00"}` → `rappel_repeter.json`.
+`{"insister":true}` (TT-71) pose après ce rappel les deux qui manquent, à +10 et +20 min (même ancre ; passé minuit, le
+jour et le décalage avancent) ; `{"insister":false}` retire la suite. La réponse garde `rappel_repeter.json` : `rappel` =
+celui de l'URL, `geste_id` = `null` quand rien n'a changé ; 409 sous `rappel` (plafonds, tâche close, rappel parti). Retirer
+ce rappel retire aussi sa suite ; une tâche reportée ne garde que le premier (ancrés sur le jour prévu : les trois suivent). **`changement/apercu/`**
 `{"geste":"renommer","titre":"Devis Settat — relance"}` → `tache_changement.json`. **`lot/`**
 `{"ids":[41,42],"action":"planifier","valeurs":{"jour_prevu":"2026-11-19"}}` (`deplacer` `{"projet_id":3,"section_id":null}`
 ou `{"par_tache":{"41":{"projet_id":3}}}` ; `planifier` `{"quelque_jour":true}` ; `prioriser` `{"priorite":3}` ;

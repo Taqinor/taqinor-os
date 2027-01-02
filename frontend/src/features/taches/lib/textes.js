@@ -171,12 +171,36 @@ export const FAMILLES_SUGGESTIONS = [
   ['visite_validee', 'Visite validée : préparer le devis'],
 ]
 
+const minutesDe = (r) => Date.parse(`${r.jour}T${String(r.heure).slice(0, 5)}:00Z`) / 60000
+
+/** TT-71 — les rappels en attente, groupés dans l'ordre : `{ premier, suite }`. La suite à +10 puis
+ *  +20 min (même ancre) est ce qui fait insister le premier (services/rappels.py). */
+export function grouperRappels(rappels) {
+  const poses = (rappels ?? []).filter((r) => r.statut === 'en_attente')
+    .sort((a, b) => minutesDe(a) - minutesDe(b))
+  const pris = new Set()
+  const groupes = []
+  for (const premier of poses) {
+    if (pris.has(premier)) continue
+    pris.add(premier)
+    const suite = []
+    for (const rang of [1, 2]) {
+      const suivant = poses.find((r) => !pris.has(r) && (r.ancre ?? '') === (premier.ancre ?? '')
+        && minutesDe(r) === minutesDe(premier) + 10 * rang)
+      if (!suivant) break
+      pris.add(suivant)
+      suite.push(suivant)
+    }
+    groupes.push({ premier, suite })
+  }
+  return groupes
+}
+
 /** F5 — le prochain rappel en attente, pour la ligne « Plus » : « Rappel 14:15 », « Rappel ven. 20 08:00 » (+n). */
 export function phraseRappel(rappels, aujourdhui) {
-  const poses = (rappels ?? []).filter((r) => r.statut === 'en_attente')
-    .sort((a, b) => `${a.jour} ${a.heure}`.localeCompare(`${b.jour} ${b.heure}`))
+  const poses = grouperRappels(rappels)
   if (!poses.length) return ''
-  const [r] = poses
+  const r = poses[0].premier
   const jour = r.jour === aujourdhui ? '' : `${jourCourt(r.jour, aujourdhui)} `
   return `Rappel ${jour}${heure(r.heure)}${poses.length > 1 ? ` (+${poses.length - 1})` : ''}`
 }

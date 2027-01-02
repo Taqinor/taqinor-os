@@ -25,6 +25,7 @@ from apps.taches.models.presence import ReglagesSociete
 from apps.taches.models.rythme import IncitationCoach, Preference
 from apps.taches.models.taches import Rappel
 from apps.taches.moteur import sollicitations as regles
+from apps.taches.services.taches import terminer_tache
 from apps.taches.tests import fabriques
 from authentication.models import AppartenanceSociete
 
@@ -80,6 +81,27 @@ class BalayageTests(TestCase):
         notification = self.notifications(EventType.TACHES_RAPPEL).get()
         self.assertEqual(notification.title, 'Rappel')
         self.assertEqual(notification.link, f'/taches/aujourdhui?tache={rappel.tache_id}')
+
+    def insister(self, rappel):
+        client = APIClient()
+        client.force_authenticate(self.u1)
+        reponse = client.post(f'/api/django/taches/rappels/{rappel.pk}/repeter/', {'insister': True},
+                              format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+
+    def test_un_rappel_insistant_sonne_trois_fois_au_plus(self):
+        self.insister(self.rappel(16, 30))
+        for minute in range(30, 75):
+            balayage.executer(a(16 + minute // 60, minute % 60))
+        self.assertEqual(self.notifications(EventType.TACHES_RAPPEL).count(), 3)
+
+    def test_un_rappel_insistant_se_tait_une_fois_la_tache_faite(self):
+        rappel = self.rappel(16, 30)
+        self.insister(rappel)
+        terminer_tache(self.u1, rappel.tache_id, maintenant=a(16, 0), aujourdhui=J)
+        for minute in range(30, 60):
+            balayage.executer(a(16, minute))
+        self.assertFalse(self.notifications(EventType.TACHES_RAPPEL).exists())
 
     def test_rappels_de_la_meme_minute_groupes(self):
         premier, second = self.rappel(15, 0), self.rappel(15, 0)

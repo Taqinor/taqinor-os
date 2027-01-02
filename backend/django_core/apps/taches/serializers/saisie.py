@@ -655,16 +655,19 @@ class RappelEntreeSerializer(CorpsTaches):
 
 @extend_schema_serializer(component_name='TachesCorpsRepeter')
 class RepeterEntreeSerializer(CorpsTaches):
-    """Corps de `repeter/` : `{dans_minutes}` ou `{jour, heure}`."""
+    """Corps de `repeter/` : `{dans_minutes}`, `{jour, heure}` ou `{insister}`."""
 
     dans_minutes = EntierStrict(required=False, min_value=1, max_value=DANS_MINUTES_MAX)
     jour = DateBornee(required=False)
     heure = champ_heure(required=False)
+    insister = BooleenStrict(required=False)
 
-    regles_croisees = ((present('dans_minutes', ENTIER), {'required': ['jour', 'heure']}),)
+    regles_croisees = ((present('dans_minutes', ENTIER), {'required': ['jour', 'heure']},
+                        present('insister', {'type': 'boolean'})),)
 
     def validate(self, donnees):
-        if 'dans_minutes' not in donnees and not ('jour' in donnees and 'heure' in donnees):
+        if 'dans_minutes' not in donnees and 'insister' not in donnees and not (
+                'jour' in donnees and 'heure' in donnees):
             raise serializers.ValidationError({'dans_minutes': [MESSAGE_REQUIS]})
         return donnees
 

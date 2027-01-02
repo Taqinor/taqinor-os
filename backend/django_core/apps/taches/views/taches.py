@@ -41,7 +41,8 @@ from apps.taches.services.etiquettes import (
 from apps.taches.services.gestes import annuler_geste, titres_des_gestes
 from apps.taches.services import rythme
 from apps.taches.services.planification import NON_DONNEE, planifier
-from apps.taches.services.rappels import poser_rappel, repeter_rappel, retirer_rappel
+from apps.taches.services.rappels import (
+    insister_rappel, poser_rappel, repeter_rappel, retirer_rappel)
 from apps.taches.services.taches import (
     ajouter_element, apercu_changement, attendre_tache, avertissement_hors_fenetre, avertissements_du_jour,
     LIMITE_RECHERCHE_MAX, derniers_gestes, entete_de_liste, gestes_confidentiels, liste_taches, lot_taches,
@@ -441,7 +442,7 @@ class RappelVue(APIView):
 
 
 class RappelRepeterVue(APIView):
-    """POST rappels/{id}/repeter/ — « Encore 10 min · 1 h · Demain 9 h »."""
+    """POST rappels/{id}/repeter/ — « Encore 10 min · 1 h · Demain 9 h », ou « Insister »."""
 
     permission_classes = PERMISSIONS
     parser_classes = PARSEURS
@@ -450,8 +451,11 @@ class RappelRepeterVue(APIView):
                    responses=reponses(forme_echantillon('rappel_repeter'), erreurs=(400, 404, 409)))
     def post(self, request, id):
         donnees = lire_corps(RepeterEntreeSerializer, request.data)
-        resultat = repeter_rappel(request.user, id, dans_minutes=donnees.get('dans_minutes'),
-                                  jour=donnees.get('jour'), heure=donnees.get('heure'))
+        if 'insister' in donnees:
+            resultat = insister_rappel(request.user, id, donnees['insister'])
+        else:
+            resultat = repeter_rappel(request.user, id, dans_minutes=donnees.get('dans_minutes'),
+                                      jour=donnees.get('jour'), heure=donnees.get('heure'))
         resultat.rappel.hors_fenetre = resultat.hors_fenetre
         return Response({'rappel': RappelEcritSerializer(resultat.rappel).data,
                          'geste_id': resultat.geste.pk if resultat.geste is not None else None})

@@ -4,11 +4,11 @@ import { X } from 'lucide-react'
 import { frenchError } from '../../../lib/frenchError'
 import {
   annulerGeste, attendreTache, classerErreur, creerEtiquette, creerTache, listerToutesLesEtiquettes, modifierEtiquette, modifierRecurrence,
-  nouvelleCle, poserRappel, recevoirTache, restaurerTache, retirerRappel, sauterTache, supprimerEtiquette, supprimerTache, trancherTache,
+  nouvelleCle, poserRappel, recevoirTache, repeterRappel, restaurerTache, retirerRappel, sauterTache, supprimerEtiquette, supprimerTache, trancherTache,
   rechercher } from '../../../api/tachesApi'
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { accord, duree, heure, jourCourt } from '../lib/textes'
+import { accord, duree, grouperRappels, heure, jourCourt } from '../lib/textes'
 import { ChampRelance, useRelance } from '../ui/ActionsLigne'
 import CaseRonde from '../ui/CaseRonde'
 import NomModifiable from '../ui/NomModifiable'
@@ -99,18 +99,33 @@ function Rappel({ tache, aujourdhui, ecrire, annulable, onPoserJour, refus }) {
     }
   }
   const retirer = (rappel) => ecrire(() => retirerRappel(rappel.id), 'rappel', undefined, true)
-  const actifs = (tache.rappels ?? []).filter((r) => r.statut === 'en_attente')
+  const insister = async (rappel, oui) => {
+    const r = await ecrire(() => repeterRappel(rappel.id, { insister: oui }, { erreurSousLeChamp: true }), 'rappel', undefined, true)
+    if (r) annulable(oui ? 'Le rappel insiste' : "Le rappel n'insiste plus", r.geste)
+  }
+  const rang = (g) => tache.rappels.indexOf(g.premier) // l'ordre servi est gardé
+  const groupes = grouperRappels(tache.rappels).sort((a, b) => rang(a) - rang(b))
+  // Un décalage positif n'existe que pour une relance passée minuit : elle se lit comme un jour et une heure
+  const quandSonne = (r) => (r.ancre && !(r.decalage_jours > 0) ? texteRappelAncre(r) : `${jourCourt(r.jour, aujourdhui)} ${heure(r.heure)}`)
 
   return (
     <section className="fiche-bloc" aria-label="Rappel">
       <h3 className="fiche-bloc-titre">Rappel</h3>
-      {actifs.map((r) => (
-        <p key={r.id} className="fiche-rappel-ligne chiffres">
-          {r.ancre ? texteRappelAncre(r) : `${jourCourt(r.jour, aujourdhui)} ${heure(r.heure)}`}
-          <button type="button" className="bouton-icone" aria-label={`Retirer le rappel de ${heure(r.heure)}`} onClick={() => retirer(r)}>
-            <X className="i i-16" aria-hidden="true" />
-          </button>
-        </p>
+      {groupes.map(({ premier: r, suite }) => (
+        <div key={r.id}>
+          <p className="fiche-rappel-ligne chiffres">
+            {suite.length ? `${quandSonne(r)}, insiste jusqu'à ${heure(suite.at(-1).heure)}` : quandSonne(r)}
+            <button type="button" className="bouton-icone" aria-label={`Retirer le rappel de ${heure(r.heure)}`} onClick={() => retirer(r)}>
+              <X className="i i-16" aria-hidden="true" />
+            </button>
+          </p>
+          <label className="fiche-ajout">
+            <input type="checkbox" checked={suite.length > 0} aria-label={`Insister sur le rappel de ${heure(r.heure)}`}
+              onChange={(e) => insister(r, e.target.checked)} />
+            <span>Insister</span>
+            <span className="aide-champ">toutes les 10 min, 3 fois au plus</span>
+          </label>
+        </div>
       ))}
       {sansJour ? (
         <p className="aide-champ">
