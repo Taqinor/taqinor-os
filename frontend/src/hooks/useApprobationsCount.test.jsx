@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 
 /* VX86 — Hook partagé de comptage des approbations en attente (source unique
    pour le badge nav Sidebar, la carte Dashboard « Attend votre décision » et
@@ -13,7 +13,7 @@ vi.mock('../api/notificationsApi', () => ({
   default: { attentionSummary: (...args) => attentionSummaryMock(...args) },
 }))
 
-import { useApprobationsCount } from './useApprobationsCount'
+import { signalerDecision, useApprobationsCount } from './useApprobationsCount'
 
 describe('useApprobationsCount (VX86/VX207)', () => {
   beforeEach(() => {
@@ -53,6 +53,23 @@ describe('useApprobationsCount (VX86/VX207)', () => {
     const { result } = renderHook(() => useApprobationsCount())
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.total).toBe(0)
+  })
+
+  it('une décision fait relire chaque compteur monté ; une réponse plus ancienne ne l’écrase pas', async () => {
+    attentionSummaryMock.mockResolvedValue({ data: { approbations: 2 } })
+    const menu = renderHook(() => useApprobationsCount())
+    const cloche = renderHook(() => useApprobationsCount())
+    await waitFor(() => expect(cloche.result.current.total).toBe(2))
+    let ancienne
+    attentionSummaryMock
+      .mockReturnValueOnce(new Promise((ok) => { ancienne = ok }))
+      .mockResolvedValue({ data: { approbations: 1 } })
+    act(() => signalerDecision())
+    act(() => cloche.result.current.relire())
+    await waitFor(() => expect(menu.result.current.total).toBe(1))
+    expect(cloche.result.current.total).toBe(1)
+    await act(async () => ancienne({ data: { approbations: 2 } }))
+    expect(menu.result.current.total).toBe(1)
   })
 
   it('bascule error=true sur échec réseau, sans casser le total à une valeur inventée', async () => {

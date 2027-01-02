@@ -105,6 +105,12 @@
   color: var(--portal-fg);
 }
 
+/* L'anneau est porté par le champ entier (`:focus-within`), une seule fois. */
+.home-menu-search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .home-menu-search-input::placeholder {
   color: var(--portal-fg-faint);
 }
@@ -127,7 +133,7 @@
 .home-menu-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-  gap: 2rem 1.5rem;
+  gap: 1rem 1.5rem; /* la ligne du chiffre, réservée, tient lieu d'espace */
   justify-items: center;
 }
 
@@ -227,7 +233,7 @@
   }
   .home-menu-grid {
     grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
-    gap: 1.35rem 0.75rem;
+    gap: 0.5rem 0.75rem;
   }
   .home-menu-cell {
     max-width: 6.5rem;
@@ -452,40 +458,11 @@
 }
 
 /* ==========================================================================
-   ODY10 — Badges vivants sur la grille. Bloc APPEND-ONLY.
-   Le badge est POSITIONNE sur la pastille (conteneur dedie) : il arrive apres
-   la grille (reponse federee asynchrone) et ne doit donc RIEN decaler quand
-   il apparait — d'ou un positionnement absolu, hors flux.
+   Conteneur de l'icone d'une tuile.
    ========================================================================== */
 .home-menu-tile-iconwrap {
   position: relative;
   display: inline-flex;
-}
-
-.home-menu-tile-badge {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.35rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.15rem;
-  height: 1.15rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--destructive);
-  color: var(--destructive-foreground);
-  font-size: 0.68rem;
-  font-weight: 650;
-  line-height: 1;
-  /* Detache le badge de la pastille quel que soit le fond (clair/sombre).
-     ODY33 — sur le portail, ce fond est la NUIT dans les deux themes : un
-     liseré `--card` (blanc en clair) y ferait une auréole. */
-  box-shadow: 0 0 0 2px var(--card);
-}
-
-.home-menu .home-menu-tile-badge {
-  box-shadow: 0 0 0 2px var(--color-nuit);
 }
 
 /* ── ODY4 — Coquille d'APP (mode immersion) ────────────────────────────────
@@ -625,3 +602,87 @@
   border-left: 3px solid var(--module-accent, var(--border));
 }
 
+
+/* ── L5 H1 — la bande « À traiter », au-dessus de la grille (portail nuit). ── */
+.home-menu-bande {
+  margin-bottom: 16px;
+  border: 1px solid var(--portal-line);
+  border-radius: 16px;
+  background: var(--portal-field);
+  color: var(--portal-fg);
+}
+.home-menu-bande-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.home-menu-bande-titre { font-size: 1rem; font-weight: 600; }
+.home-menu-bande-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--portal-line);
+}
+.home-menu-bande-ouvre {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 44px;
+  color: inherit;
+}
+.home-menu-bande-nombre {
+  min-width: 2ch;
+  text-align: right;
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.home-menu-bande-texte { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.home-menu-bande-quoi { font-weight: 600; }
+.home-menu-bande-detail { font-size: 0.875rem; color: var(--portal-fg-soft); }
+.home-menu-bande-retard { color: #ff8a7a; }
+.home-menu-bande-action { min-height: 44px; min-width: 10rem; }
+.home-menu--tactile .home-menu-bande-ligne { flex-wrap: nowrap; }
+.home-menu--tactile .home-menu-bande-ouvre { flex-basis: 0; }
+/* Au téléphone, une ligne par précision : la bande laisse voir les tuiles. */
+.home-menu--tactile .home-menu-bande-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-menu--tactile .home-menu-bande-tete { padding-block: 0; }
+.home-menu--tactile .home-menu-bande-ligne { padding-block: 4px; }
+.home-menu--tactile .home-menu-bande-action { min-width: 5.5rem; }
+.home-menu-bande-tout { width: 100%; min-height: 44px; color: var(--portal-fg); }
+
+/* L5 H2 — le chiffre d'une tuile, en mots, sous son nom. Il arrive après la
+   grille : sa place est réservée, il ne décale rien en apparaissant. */
+.home-menu-tile-compte {
+  min-height: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1rem;
+  color: var(--portal-fg-soft);
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  /* « 388 en retard (équipe) » passe sur deux lignes au lieu d'être coupé ; la
+     place est réservée sur la seule tuile qui peut les porter. */
+  .home-menu-tile-compte { white-space: normal; }
+  .home-menu-cell[data-app="crm"] .home-menu-tile-compte { min-height: 2rem; }
+  /* L'étoile et la poignée : zone de toucher élargie vers l'extérieur, sans
+     prendre l'icône, qui ouvre l'application. */
+  .home-menu-tile-pin::after,
+  .home-menu-tile-grip::after { content: ''; position: absolute; inset-block: 0; inset-inline: -0.4rem; }
+}
+
+/* L5 E10 — masquer / remettre la bande. */
+.home-menu-bande-masquer { min-height: 44px; color: var(--portal-fg-soft); }
+.home-menu-bande-remettre { min-height: 44px; margin-top: 4px; color: var(--portal-fg-soft); }
+@media (hover: hover) {
+  .home-menu-bande-masquer:hover,
+  .home-menu-bande-remettre:hover { background: var(--portal-field); color: var(--portal-fg); }
+}

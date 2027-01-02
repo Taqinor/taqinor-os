@@ -175,3 +175,39 @@ class DecisionPalierTests(TestCase):
             'source': 'automation', 'id': self._approval().pk,
             'decision': 'approuver'}, format='json')
         self.assertIn('palier approbateur', r.data['detail'])
+
+
+class MotifDeDecisionTests(TestCase):
+    """H11 (L5 accueil) — le motif d'un refus d'automatisation est gardé et
+    transmis au demandeur (il se perdait : aucun champ ne le portait)."""
+
+    setUp = DecisionPalierTests.setUp
+    _approval = DecisionPalierTests._approval
+
+    def _decider(self, approval, decision, **corps):
+        return _api(self.resp).post(
+            f'{BASE}decider/', {
+                'source': 'automation', 'id': approval.pk,
+                'decision': decision, **corps}, format='json')
+
+    def _avis(self):
+        from apps.notifications.models import Notification
+        return Notification.objects.filter(
+            recipient=self.commercial,
+            event_type='approval_decided').latest('id')
+
+    def test_motif_de_refus_garde_et_transmis(self):
+        approval = self._approval()
+        rep = self._decider(approval, 'refuser', motif='  Client déjà relancé  ')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        approval.refresh_from_db()
+        self.assertEqual(approval.decision_note, 'Client déjà relancé')
+        self.assertIn('Motif : Client déjà relancé', self._avis().body)
+
+    def test_approbation_sans_motif_n_annonce_aucun_motif(self):
+        approval = self._approval()
+        self.assertEqual(
+            self._decider(approval, 'approuver').status_code, 200)
+        approval.refresh_from_db()
+        self.assertEqual(approval.decision_note, '')
+        self.assertNotIn('Motif', self._avis().body)
