@@ -198,8 +198,9 @@ class CanauxTests(_Canaux):
 
     def test_une_session_d_assistance_n_ouvre_pas_les_taches(self):
         """Le support agit sous le nom de Karim avec l'accord de l'Administrateur, pas le sien : rien de Tâches."""
+        support = CustomUser.objects.create_user(username='support', password=None, is_taqinor_support=True)
         demande = SessionImpersonation.objects.create(
-            company=self.societe, utilisateur_cible=self.karim, initiee_par=self.chefs['Administrateur'],
+            company=self.societe, utilisateur_cible=self.karim, initiee_par=support,
             motif='Dépannage', consentement_donne=True, expire_le=timezone.now() + datetime.timedelta(minutes=30))
         for assistance, attendu in ((False, 200), (True, 403)):
             jeton = (impersonation_service.emettre_jeton_impersonation(demande) if assistance
