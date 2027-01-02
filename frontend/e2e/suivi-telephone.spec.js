@@ -217,6 +217,20 @@ base.describe('suivi : les mesures au téléphone', () => {
     })
   }
 
+  // L5S-176 — un nom démesuré ne repousse pas la première ligne : pliée, elle en montre deux lignes ; touchée, tout.
+  for (const chemin of ECRANS) {
+    base(`L5S-176 ${chemin} : un nom très long laisse la première ligne sous 420 px, et se lit entier une fois la ligne touchée`, async ({ page }) => {
+      await monter(page, chemin)
+      const nom = lignes(page).first().locator('.cs-ligne__nom')
+      await nom.evaluate((e) => { e.textContent = 'Société Anonyme des Établissements Industriels et Agricoles du Grand Sud, Agence de la Côte' })
+      await poser(page)
+      expect((await boites(page))[0].bas, 'bas de la première ligne').toBeLessThanOrEqual(420)
+      expect(await nom.evaluate((e) => e.scrollHeight > e.clientHeight), 'nom plié sur deux lignes').toBe(true)
+      await lignes(page).first().locator('.cs-ligne__phrase').click()
+      expect(await nom.evaluate((e) => e.scrollHeight > e.clientHeight), 'nom entier une fois la ligne touchée').toBe(false)
+    })
+  }
+
   base('L5S-135 la pastille choisie est entière à l’écran', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)
