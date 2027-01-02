@@ -226,10 +226,15 @@ describe('Ma file — identité CRM', () => {
       source: 'demande_libre', source_id: 4, demandeur: 'omar', montant: '1250.00' },
     { kind: 'approbation', title: 'Câble', urgency: 'today', source: 'demande_libre', source_id: 5,
       demandeur: 'lina', montant: null, detail: 'Montant (MAD) : 1.250' },
-    { kind: 'chantier_assigne', title: 'Chantier Tazi', urgency: 'overdue' }]
+    { kind: 'chantier_assigne', title: 'Chantier Tazi', urgency: 'overdue' },
+    { kind: 'relance', title: 'Relancer Alaoui', urgency: 'overdue', link: '/a' },
+    { kind: 'relance', title: 'Relancer Bennis', urgency: 'overdue', link: '/b' },
+    { kind: 'ticket_transfere', title: 'Ticket T1', urgency: 'overdue' },
+    { kind: 'rappel', title: 'Rappeler Idrissi', urgency: 'high' }]
     rendre()
     expect(await screen.findByText(
-      '1 activité en retard · 2 approbations dont 1 en retard · 1 autre ligne en retard')).toBeInTheDocument()
+      '1 activité en retard · 2 approbations dont 1 en retard · 2 leads dont la date de relance est passée'
+      + ' · 1 chantier à la pose en retard · 1 ticket SAV ouvert avant aujourd’hui')).toBeInTheDocument()
     expect(screen.getByText('Demandé par omar')).toBeInTheDocument()
     expect(screen.getByText('Demandé par lina · Montant (MAD) : 1.250')).toBeInTheDocument()
     expect(screen.getByText('1250.00 DH')).toBeInTheDocument()

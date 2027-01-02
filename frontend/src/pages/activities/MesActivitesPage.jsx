@@ -144,6 +144,16 @@ const URGENCY_DOT = {
 
 const accorder = (n, mot, pluriel = `${mot}s`) => `${n} ${n > 1 ? pluriel : mot}`
 
+// Chaque retard hors activités et approbations porte le nom de ce qui est compté : l'accueil, lui, compte des
+// ÉTAPES de relance ; ici une ligne est un LEAD dont la date de relance est passée.
+const RETARDS_NOMMES = [
+  ['relance', 'lead dont la date de relance est passée', 'leads dont la date de relance est passée'],
+  ['devis_expire', 'devis expiré', 'devis expirés'],
+  ['chantier_assigne', 'chantier à la pose en retard', 'chantiers à la pose en retard'],
+  ['intervention_du_jour', 'intervention en retard', 'interventions en retard'],
+  ['ticket_transfere', 'ticket SAV ouvert avant aujourd’hui', 'tickets SAV ouverts avant aujourd’hui'],
+]
+
 export default function MesActivitesPage() {
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
@@ -340,8 +350,10 @@ export default function MesActivitesPage() {
 
   // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
   const resume = maFile.resume || {}
-  const autresEnRetard = maFile.items.filter(
-    (it) => it.urgency === 'overdue' && !['activite', 'approbation'].includes(it.kind)).length
+  const autresEnRetard = RETARDS_NOMMES.map(([kind, un, plusieurs]) => {
+    const n = maFile.items.filter((it) => it.urgency === 'overdue' && it.kind === kind).length
+    return n ? accorder(n, un, plusieurs) : null
+  })
 
   // VX211 — ordre par persona (rôle) + départage optionnel « Victoires
   // rapides d'abord ». JAMAIS un filtre : tous les items de `maFile.items`
@@ -368,7 +380,7 @@ export default function MesActivitesPage() {
             accorder(resume.approbations, 'approbation'),
             resume.approbations_en_retard ? `dont ${resume.approbations_en_retard} en retard` : null,
           ].filter(Boolean).join(' ') : null,
-          autresEnRetard ? `${accorder(autresEnRetard, 'autre ligne', 'autres lignes')} en retard` : null,
+          ...autresEnRetard,
         ].filter(Boolean).join(' · ')
           || 'Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent.'}
         accent="var(--module-accent-azur)"
