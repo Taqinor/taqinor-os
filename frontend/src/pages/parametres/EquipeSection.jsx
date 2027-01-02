@@ -139,7 +139,8 @@ function EquipeContenu({ eq, h }) {
           : <span className="text-muted-foreground">non défini</span>}
       </div>
       {eq.membres.length === 0
-        ? <p className="text-xs text-muted-foreground">Aucun membre.</p>
+        // M-7 — l'organigramme sort le chef de cette liste, même coché membre.
+        ? <p className="text-xs text-muted-foreground">{eq.chef ? 'Aucun autre membre.' : 'Aucun membre.'}</p>
         : <Personnes liste={eq.membres} h={h} />}
     </>
   )

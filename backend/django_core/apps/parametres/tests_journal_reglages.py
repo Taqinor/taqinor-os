@@ -173,6 +173,32 @@ class JournalDesReglagesTests(TestCase):
         self.assertTrue(ligne['avant'].startswith(lus[1]['libelle']))
         self.assertTrue(ligne['apres'].startswith('Mon nom'))
 
+    def test_aucune_valeur_ne_montre_de_code(self):
+        self._ecrire('profil', 'payment_terms', 'x', None, {
+            'residentiel': [{'jalon': 'acompte', 'libelle': 'Acompte', 'pct': 40},
+                            {'jalon': 'solde', 'libelle': 'Solde', 'pct': 60}]})
+        self._ecrire('profil', 'doc_prefixes', 'x', None,
+                     {'devis': 'ATL', 'bon_commande': 'BC'})
+        self._ecrire('documents', 'cgv_bullets', 'x', "{date} {nom}",
+                     ['Acompte : {acompte}%', "L'offre"])
+        self._ecrire('notifications', 'notifications:1', 'Règle de routage créé', '',
+                     'event_type=lead_assigned; target_role=normal; '
+                     'target_user=None; enabled=True')
+        self._ecrire('notifications', 'notifications:2', 'Jours ouvrés modifié',
+                     'working_days=31', 'working_days=63')
+        jours, regle, puces, prefixes, jalons = self._lire()
+        self.assertEqual(jalons['apres'], 'Résidentiel : Acompte 40 % ; Solde 60 %')
+        self.assertEqual(prefixes['apres'], 'Devis : ATL, Bon de commande : BC')
+        self.assertEqual(puces['avant'], '{date} {nom}')
+        self.assertEqual(puces['apres'], "Acompte : {acompte}% ; L'offre")
+        self.assertEqual(
+            regle['apres'],
+            'Événement : Nouveau lead assigné, Rôle prévenu : Utilisateur '
+            'normal, Personne prévenue : vide, En service : oui')
+        self.assertEqual(jours['avant'],
+                         'Jours ouvrés : lun., mar., mer., jeu., ven.')
+        self.assertTrue(jours['apres'].endswith('ven., sam.'))
+
     def test_logo_et_signature_dans_l_historique_de_societe(self):
         for champ, nom in (('logo_key', 'Logo'), ('signature_key', 'Signature')):
             self._ecrire('profil', champ, nom, '', '(image téléversée)')

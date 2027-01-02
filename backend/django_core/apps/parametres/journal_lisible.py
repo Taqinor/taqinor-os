@@ -4,6 +4,7 @@ Le journal garde ses lignes brutes ; ce module les traduit à la lecture :
 section et famille en français, réglage, avant puis après. Un secret ne montre
 jamais de valeur. ``onglet`` désigne l'écran des Paramètres où corriger ; il
 vaut ``''`` quand il n'est pas sûr (jamais un mauvais écran)."""
+import ast
 import json
 import re
 
@@ -84,7 +85,47 @@ _NOMS = {
     'ville': 'Ville', 'couleur': 'Couleur', 'domaine': 'Domaine',
     'is_default': 'Par défaut', 'defaut': 'Par défaut',
     'heure_cible': 'Heure visée', 'url_page': 'Adresse de la page',
+    # Notifications et jours ouvrés.
+    'event_type': 'Événement', 'target_role': 'Rôle prévenu',
+    'target_user': 'Personne prévenue', 'enabled': 'En service',
+    'working_days': 'Jours ouvrés', 'hours_per_day': 'Heures par jour',
+    # Référentiels, réalisations, supervision, e-mails.
+    'fin_de_mois': 'Fin de mois', 'escompte_pct': 'Escompte (%)',
+    'cadence': 'Cadence', 'template_cle': 'Message',
+    'dimanche_ok': 'Permis le dimanche', 'samedi_ok': 'Permis le samedi',
+    'puissance_kwc': 'Puissance (kWc)', 'mise_en_service': 'Mise en service',
+    'lien_suivi': 'Lien de suivi', 'lien_video': 'Lien de la vidéo',
+    'segment': 'Type de client', 'sujet_en': 'Objet anglais',
+    'sujet_ar': 'Objet arabe',
+    'underperf_threshold_pct': 'Seuil de sous-production (%)',
+    'auto_create_ticket': "Ouverture automatique d'un ticket",
+    # Service après-vente.
+    'sla_response_days': 'Délai de réponse (jours)',
+    'sla_resolution_days': 'Délai de résolution (jours)',
+    'sla_par_priorite': 'Délais par priorité',
+    'sla_breach_enabled': 'Alerte de délai dépassé',
+    'notifications_client_sav': 'Messages au client',
+    'sla_jours_ouvres': 'Délais en jours ouvrés',
+    'horaires_ouvres': 'Heures ouvrées',
+    'sla_heures_ouvrees_actif': 'Délais en heures ouvrées',
+    'sla_warning_days': 'Alerte avant la fin du délai (jours)',
+    'escalade_activee': 'Alerte au responsable',
+    'affectation_auto_sav': 'Affectation automatique',
+    'auto_cloture_jours': 'Clôture automatique (jours)',
+    'recidive_fenetre_jours': 'Panne répétée, période (jours)',
+    'generation_auto_visites': 'Visites créées automatiquement',
+    'visites_avance_jours': 'Visites créées en avance (jours)',
+    'worksheets_maintenance_actifs': "Fiches d'entretien",
+    'csat_detaille_actif': 'Enquête de satisfaction détaillée',
+    # Valeurs rangées ensemble (échéancier, numérotation, textes).
+    'residentiel': 'Résidentiel', 'agricole': 'Agricole',
+    'industriel': 'Industriel / Commercial', 'commercial': 'Commercial',
+    'bon_commande': 'Bon de commande', 'bullets': 'Puces',
+    'padding': 'Chiffres', 'reset': 'Remise à zéro',
+    'releve_le': 'Relevé le', 'monthly': 'chaque mois',
+    'yearly': 'chaque année', 'none': 'jamais',
 }
+_JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.')
 
 #: Noms de champ d'un import, dans l'aperçu comme dans le journal, et dans le
 #: refus d'un texte d'e-mail.
@@ -153,8 +194,47 @@ def filtre_onglet(onglet):
             | Q(section='profil', field__in=champs))
 
 
+def _nom(cle):
+    return _NOMS.get(cle, str(cle).replace('_', ' ').capitalize())
+
+
+def _structure(valeur):
+    """Une liste ou un objet, dit en mots."""
+    if isinstance(valeur, dict):
+        if 'jalon' in valeur:
+            nom = valeur.get('libelle') or _nom(valeur['jalon'])
+            return f"{nom} {valeur.get('pct')} %"
+        return ', '.join(
+            f'{_nom(c)} : ({_structure(v)})' if isinstance(v, dict) and v
+            else f'{_nom(c)} : {_structure(v)}' for c, v in valeur.items())
+    if isinstance(valeur, (list, tuple)):
+        return ' ; '.join(_structure(v) for v in valeur) or 'vide'
+    return _valeur(_NOMS.get(valeur, valeur) if valeur in (
+        'monthly', 'yearly', 'none') else valeur)
+
+
+def _choix(texte, champ):
+    """Le nom d'une valeur rangée sous un code, sinon ``None``."""
+    if champ == 'working_days' and texte.isdigit():
+        jours = [j for i, j in enumerate(_JOURS) if int(texte) & (1 << i)]
+        return ', '.join(jours) or 'aucun'
+    if champ in ('event_type', 'target_role'):
+        from apps.notifications.models import NotificationRoutingRule
+        choix = NotificationRoutingRule._meta.get_field(champ).flatchoices
+        return dict(choix).get(texte)
+    return None
+
+
 def _valeur(brut, champ=''):
     texte = '' if brut is None else str(brut)
+    nom = _choix(texte, champ)
+    if nom:
+        return nom
+    if len(texte) > 2 and texte[0] + texte[-1] in ('{}', '[]'):
+        try:
+            return _structure(ast.literal_eval(texte))
+        except (ValueError, SyntaxError):
+            pass  # un texte qui commence par une accolade reste tel quel
     if texte in ('True', 'False'):
         oui = texte == 'True'
         if champ.endswith(('_actif', '_enabled')):
@@ -175,7 +255,7 @@ def _paires(texte):
 
 def _en_mots(paires):
     return ', '.join(
-        f"{_NOMS.get(c, c.replace('_', ' ').capitalize())} : {_valeur(v, c)}"
+        f'{_nom(c)} : {_valeur(v, c)}'
         for c, v in paires.items())
 
 
