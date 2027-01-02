@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5710, operations: 8618, components: 4518}
+counts: {paths: 5714, operations: 8622, components: 4530}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -4013,7 +4013,9 @@ operations:
 - post /api/django/ventes/devis/auto/ -> django_ventes_devis_auto_create
 - post /api/django/ventes/devis/composition/ -> django_ventes_devis_composition_create
 - post /api/django/ventes/devis/from-layout/ -> django_ventes_devis_from_layout_create
+- get /api/django/ventes/devis/onglets/ -> django_ventes_devis_onglets_retrieve
 - get /api/django/ventes/devis/prefill-site/ -> django_ventes_devis_prefill_site_retrieve
+- post /api/django/ventes/devis/ranger-brouillons/ -> django_ventes_devis_ranger_brouillons_create
 - get /api/django/ventes/devis/synthese/ -> django_ventes_devis_synthese_retrieve
 - get /api/django/ventes/devis/variante-config/ -> django_ventes_devis_variante_config_retrieve
 - put /api/django/ventes/devis/variante-config/ -> django_ventes_devis_variante_config_update
@@ -8316,7 +8318,9 @@ operations:
 - post /api/v1/ventes/devis/auto/ -> v1_ventes_devis_auto_create
 - post /api/v1/ventes/devis/composition/ -> v1_ventes_devis_composition_create
 - post /api/v1/ventes/devis/from-layout/ -> v1_ventes_devis_from_layout_create
+- get /api/v1/ventes/devis/onglets/ -> v1_ventes_devis_onglets_retrieve
 - get /api/v1/ventes/devis/prefill-site/ -> v1_ventes_devis_prefill_site_retrieve
+- post /api/v1/ventes/devis/ranger-brouillons/ -> v1_ventes_devis_ranger_brouillons_create
 - get /api/v1/ventes/devis/synthese/ -> v1_ventes_devis_synthese_retrieve
 - get /api/v1/ventes/devis/variante-config/ -> v1_ventes_devis_variante_config_retrieve
 - put /api/v1/ventes/devis/variante-config/ -> v1_ventes_devis_variante_config_update
@@ -9467,8 +9471,9 @@ query_params:
   get /api/django/ventes/courbes-iv/: defaut ordering page page_size recette search
   get /api/django/ventes/dashboard/: end mine month start
   get /api/django/ventes/devis-lignes/: ordering page page_size search
-  get /api/django/ventes/devis/: actifs auteurs avec_exemple concevable entite forme lead ordering page page_size q search statut statut_effectif
+  get /api/django/ventes/devis/: actifs auteurs avec_exemple brouillons client concevable corriges_non_relus entite forme lead onglet ordering page page_size q search statut statut_effectif tri
   get /api/django/ventes/devis/assistant-liste/: depuis jusqu_a limite q statut
+  get /api/django/ventes/devis/onglets/: actifs auteurs brouillons client concevable corriges_non_relus entite lead onglet q statut statut_effectif tri
   get /api/django/ventes/devis/prefill-site/: client
   get /api/django/ventes/devis/{id}/assistant-taille/apercu/: batterie_nb_modules nb_panneaux
   get /api/django/ventes/devis/{id}/declaration-raccordement/: format regime
@@ -10366,8 +10371,9 @@ query_params:
   get /api/v1/ventes/courbes-iv/: defaut ordering page page_size recette search
   get /api/v1/ventes/dashboard/: end mine month start
   get /api/v1/ventes/devis-lignes/: ordering page page_size search
-  get /api/v1/ventes/devis/: actifs auteurs avec_exemple concevable entite forme lead ordering page page_size q search statut statut_effectif
+  get /api/v1/ventes/devis/: actifs auteurs avec_exemple brouillons client concevable corriges_non_relus entite forme lead onglet ordering page page_size q search statut statut_effectif tri
   get /api/v1/ventes/devis/assistant-liste/: depuis jusqu_a limite q statut
+  get /api/v1/ventes/devis/onglets/: actifs auteurs brouillons client concevable corriges_non_relus entite lead onglet q statut statut_effectif tri
   get /api/v1/ventes/devis/prefill-site/: client
   get /api/v1/ventes/devis/{id}/assistant-taille/apercu/: batterie_nb_modules nb_panneaux
   get /api/v1/ventes/devis/{id}/declaration-raccordement/: format regime
@@ -11121,6 +11127,7 @@ components:
 - ChampSignature
 - ChampSignatureRequest
 - ChampSignatureTypeChampEnum
+- ChampsOngletsMixin
 - ChangePasswordReponse
 - ChangePasswordRequeteRequest
 - ChangelogEntry
@@ -11224,6 +11231,7 @@ components:
 - ComponentSerial
 - ComponentStatusLog
 - ComponentStatusPublic
+- CompositionPanneaux
 - ComptageLigne
 - ComptageLigneRaisonEnum
 - ComptageLigneRequest
@@ -11601,6 +11609,11 @@ components:
 - DevisOffreTailleCleRequestCleEnum
 - DevisOffreTailleCleRequestRequest
 - DevisOffresTailles
+- DevisOnglet
+- DevisOngletCleEnum
+- DevisOnglets
+- DevisOngletsClient
+- DevisOngletsVue
 - DevisOptionAssistant
 - DevisOptionAssistantAvant
 - DevisOverridesResponse
@@ -11611,6 +11624,9 @@ components:
 - DevisPrixNegocieReponse
 - DevisProlongerValiditeCorpsRequest
 - DevisProlongerValiditeReponse
+- DevisRangementIgnore
+- DevisRangerBrouillons
+- DevisRangerBrouillonsCorpsRequest
 - DevisRecomposerBatteriesIntrouvable
 - DevisRecomposerBatteriesRefus
 - DevisRecomposerBatteriesRequestRequest
@@ -12117,6 +12133,7 @@ components:
 - GraviteInfoWarningCritiqueEnum
 - GraviteMineureMajeureCritiqueEnum
 - GroupeClientEnum
+- GroupePanneaux
 - GuardrailConfig
 - GuardrailConfigRequest
 - HandoverPack
@@ -14312,6 +14329,7 @@ components:
 - SubventionDossierStatutEnum
 - SuggererCreneauRequeteRequest
 - SuiteAbimeEnum
+- SuitePrevue
 - SupprimerLigneConsommationRequeteRequest
 - SupprimerMemoRequeteRequest
 - SupprimerPhotoRequeteRequest
