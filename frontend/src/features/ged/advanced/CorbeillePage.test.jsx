@@ -219,14 +219,14 @@ describe('DT-04 LiensOuvertsPage', () => {
 })
 
 describe('DT-41 — menu Documents (D-PP-13)', () => {
-  it('trois entrées ; les écrans cachés gardent leur adresse et leurs droits', async () => {
+  it('quatre entrées, « Numériser » comprise ; les écrans cachés gardent leur adresse et leurs droits', async () => {
     const { default: config } = await import('../module.config.jsx')
     expect(config.nav.items.map((i) => [i.to, i.label])).toEqual([
-      ['/ged', 'Documents'], ['/ged/liens', 'Liens ouverts'], ['/ged/corbeille', 'Corbeille'],
+      ['/ged', 'Documents'], ['/ged/numeriser', 'Numériser'], ['/ged/liens', 'Liens ouverts'], ['/ged/corbeille', 'Corbeille'],
     ])
     const caches = config.routes.filter((r) => !config.nav.items.some((i) => i.to === r.path))
     expect(caches.map((r) => r.path)).toEqual([
-      '/ged/numeriser', '/ged/checklist', '/ged/approbation', '/ged/retention', '/ged/tags', '/ged/coffres',
+      '/ged/checklist', '/ged/approbation', '/ged/retention', '/ged/tags', '/ged/coffres',
       '/ged/regles-dossier', '/ged/regles-acl', '/ged/routages', '/ged/planifications',
     ])
     for (const r of caches) expect(r.roles).toEqual(['responsable', 'admin'])

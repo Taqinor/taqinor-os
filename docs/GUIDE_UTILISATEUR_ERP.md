@@ -2626,7 +2626,7 @@ disparaît des listes mais reste récupérable.
 
 **Comment l'utiliser.**
 1. Pour récupérer un document supprimé par erreur, cliquez sur **Restaurer**.
-2. Pour l'effacer définitivement, cliquez sur **Purger** (irréversible — un
+2. Pour l'effacer définitivement, cliquez sur **Supprimer définitivement** (irréversible — un
    document sous archivage légal ou rétention légale ne peut pas être purgé).
 
 ### Numériser (scan mobile vers PDF)
@@ -2637,7 +2637,7 @@ disparaît des listes mais reste récupérable.
 tablette (plusieurs pages) et de les assembler automatiquement en un seul PDF,
 classé directement dans la GED.
 
-**Où la trouver.** Écran caché du menu, gardé à son adresse : `/ged/numeriser`.
+**Où la trouver.** Menu **Documents › Numériser**.
 
 **Comment l'utiliser.**
 1. Prenez une photo par page du document papier.
