@@ -648,7 +648,7 @@ Sept défauts, chacun rejoué par une requête ; aucun ne donnait les données d
 | SEC-11 | nombre, liste, caractère nul, e-mail faux, date `2026-02-30`, client `²` | erreur 500, ou « pas un email » accepté | 400 qui nomme le champ | `SaisiesDuClientTests` |
 | FIC-1 | télécharger un document au nom arabe | nom illisible, sans extension | nom et extension gardés (fonction de la GED) | `test_un_nom_arabe_…` |
 
-Tests dans `portail/tests/test_securite_liens.py`, sauf FIC-1 (`test_adoc_mes_documents_version.py`). Ceux de SEC-8 à SEC-11 ont été joués rouges sur l'ancien code.
+Tests dans `portail/tests/test_securite_liens.py`, sauf FIC-1 (`test_adoc_mes_documents_version.py`). Chacun a été joué rouge sur l'ancien code.
 
 **Ce qui a tenu**
 - Client 1 contre client 2, société A contre société B : numéros dans l'adresse, la requête ou le corps.
