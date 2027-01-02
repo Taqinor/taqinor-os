@@ -62,7 +62,6 @@ describe('Ce que vos clients reçoivent', () => {
     await screen.findByTestId('envoi-livraison')
     expect(screen.getAllByTestId(/^envoi-/)).toHaveLength(EXEMPLE.envois.length)
     expect((await ligne('rappel_rendez_vous')).getByRole('switch')).toBeChecked()
-    expect((await ligne('releve_mensuel')).getByText('Coupé')).toBeInTheDocument()
     expect((await ligne('accuse_whatsapp')).getByText('Rien ne part')).toBeInTheDocument()
   })
 
@@ -148,6 +147,14 @@ describe('Ce que vos clients reçoivent', () => {
 describe('Délai du rappel avant la date limite', () => {
   const champ = () => screen.findByLabelText('Jours avant la date limite')
   const bouton = () => screen.getByRole('button', { name: 'Enregistrer le délai' })
+
+  it('interrupteur allumé sans destinataire : « Rien ne part », jamais « Coupé »', async () => {
+    monter()
+    const releve = await ligne('releve_mensuel')
+    expect(releve.getByRole('switch')).toBeChecked()
+    expect(releve.getByText('Rien ne part')).toBeInTheDocument()
+    expect(releve.queryByText('Coupé')).toBeNull()
+  })
 
   it('0 se règle ici et la ligne passe à Coupé', async () => {
     parametresApi.updateProfile.mockResolvedValue({ data: { updated_at: '2026-10-01T10:00:00Z' } })

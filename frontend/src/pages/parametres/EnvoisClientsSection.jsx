@@ -151,7 +151,9 @@ function DetailEnvoi({ envoi, modeles, children }) {
 }
 
 function LigneEnvoi({ envoi, emailBranche, choisi, onChoisir, onRegle, children }) {
-  const etat = ETATS[envoi.etat] ?? { libelle: 'État inconnu', tone: 'neutral' }
+  // Interrupteur allumé mais sans destinataire ou coupé ailleurs : jamais « Coupé » à côté de lui.
+  const cle = envoi.etat === 'coupe' && envoi.interrupteur && envoi.actif !== false ? 'impossible' : envoi.etat
+  const etat = ETATS[cle] ?? { libelle: 'État inconnu', tone: 'neutral' }
   return (
     <li data-testid={`envoi-${envoi.cle}`}
         className={`border-t border-border px-2 py-2.5 ${choisi ? 'rounded-md bg-muted/60' : ''}`}>
