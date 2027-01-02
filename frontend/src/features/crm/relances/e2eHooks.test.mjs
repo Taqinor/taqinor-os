@@ -286,3 +286,37 @@ test('chaque accroche du relevé existe encore dans le fichier qu’il nomme', (
   }
   assert.deepEqual(perdues, [], `accroches introuvables : ${perdues.join(' ; ')}`)
 })
+
+// L5S-185 / L5S-168 — ce que le relevé dit « là » ou « déplacé » est encore écrit dans le fichier qui le porte.
+function titresDuTableau(titre) {
+  const section = readFileSync(DOC_PATH, 'utf8').split(titre)[1].split(/\n#{2,3} /)[0]
+  return section.split(/\r?\n/).filter((l) => l.startsWith('| ') && !l.startsWith('| Ancien')).map((l) => l.slice(1, -1).split('|').map((c) => c.trim()))
+}
+// Guillemets français ; l'apostrophe se lit dans ses trois écritures.
+const cites = (texte) => [...texte.matchAll(/« ([^»]+) »/g)].map((m) => m[1])
+const plat = (t) => t.replace(/&apos;|’/g, "'")
+
+test('L5S-185 chaque filtre de l’ancienne page de suivi a sa place, et son libellé existe', () => {
+  const page = plat(readFileSync(join(SRC_ROOT, 'pages/crm/RelancesSuiviPage.jsx'), 'utf8'))
+  const lignes = titresDuTableau("### Les filtres de l'ancienne page `/crm/relances`\n")
+  assert.equal(lignes.length, 7)
+  for (const [ancien, ou, etat] of lignes) {
+    assert.ok(ou && etat, `sans réponse : ${ancien}`)
+    const libelles = cites(/^renommé/.test(etat) ? ou : ancien).filter((l) => l !== 'Afficher' && l !== 'Déléguer')
+    for (const l of libelles) assert.ok(page.includes(l), `« ${l} » n'est plus sur la page`)
+  }
+  assert.ok(page.includes('<MenuAfficher') && page.includes('<BoutonDeleguerDossiers'))
+})
+
+test('L5S-168 chaque nombre de l’ancien bloc d’équipe est sur la page Équipe, et l’ancienne adresse y mène', () => {
+  const lire = (f) => plat(readFileSync(join(SRC_ROOT, f), 'utf8'))
+  const bloc = lire('pages/crm/RelancesEquipePanel.jsx') + lire('features/crm/relances/libellesSuivi.js')
+  const lignes = titresDuTableau("## Où est passé l'ancien bloc d'équipe (L5S-168)\n")
+  assert.equal(lignes.length, 8)
+  for (const [ancien, ou, etat] of lignes) {
+    assert.ok(ou && etat, `sans réponse : ${ancien}`)
+    for (const l of cites(ancien)) assert.ok(bloc.includes(l), `« ${l} » n'est plus dans la « Vue d'équipe »`)
+  }
+  assert.match(lire('pages/crm/CockpitEquipePage.jsx'), /<RelancesEquipePanel /)
+  assert.match(lire('features/crm/relances/ColonneSuivi.jsx'), /<Link to="\/crm\/cockpit-equipe"/)
+})

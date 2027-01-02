@@ -379,3 +379,33 @@ agent neuf le 01/01/2027. « Ouverte » : visible après avoir déplié la ligne
 | « Fait » et toutes ses réponses | « Pas joint », « Sans réponse », « Il a répondu » sur la ligne ; « Fait » ouverte | déplacé (L5S-139 à 144) |
 | « Marquer le devis accepté », motifs, note, « Rappeler le » | panneau « Fait » | là |
 | Panneau « Pièce » : facture, adresse, localisation, fichier | le même | là |
+
+### Les filtres de l'ancienne page `/crm/relances`
+
+Comparé à `RelancesSuiviPage.jsx` au même code d'avant (`f32fa7305d`). L'adresse `?statut=` garde son effet.
+
+| Ancien filtre | Où il est maintenant | État |
+|---|---|---|
+| « Aujourd'hui + retard », « Demain », « 7 prochains jours » | les mêmes onglets, en tête de file | là |
+| « 7 derniers jours » | le même onglet | là |
+| Cases « À faire », « En retard », « Faites », « Sautées », avec leurs comptes | menu « Afficher » | déplacé |
+| « Annulées (moteur) » | « Annulées automatiquement », menu « Afficher » | renommé (L5S-239) |
+| « Tout afficher » | bas du menu « Afficher », dès qu'une case est cochée | déplacé |
+| « Responsable » : « Moi », « Toute l'équipe », une personne | la même liste, en tête de file ; sous la file au téléphone | là |
+| « Déléguer » | à côté de « Responsable » | là |
+
+## Où est passé l'ancien bloc d'équipe (L5S-168)
+
+L'ancien bloc « Vue d'équipe » (`RelancesEquipePanel.jsx`, même code d'avant) était sur `/crm/relances`. Il est maintenant sur
+`/crm/cockpit-equipe` ; depuis l'ancienne adresse, la pièce « Équipe » y mène par « Ouvrir ».
+
+| Ancien geste ou nombre | Où il est sur `/crm/cockpit-equipe` | État |
+|---|---|---|
+| Choix « 7 jours », « 14 jours », « 30 jours » | tête de la « Vue d'équipe » | là |
+| « En retard maintenant » | tuile de la « Vue d'équipe », et colonne « En retard » d'« Aujourd'hui » | là |
+| « À temps », et la période précédente | tuile de la « Vue d'équipe » ; sous le seuil de cas, le compte au lieu du pourcentage | là (L5S-164) |
+| « Reportées », sur les étapes jugées | tuile de la « Vue d'équipe » | là |
+| « Tâches en attente » | tuile de la « Vue d'équipe » | là |
+| « Par commercial » : une barre par personne, à temps, en retard, aujourd'hui | la même barre, même ordre servi | là |
+| Toucher un nom : la file de cette personne seule | le même nom ouvre ses retards sur la page ; la file d'une personne se choisit par « Responsable » sur `/crm/relances` | remplacé (L5S-170) |
+| « Jour par jour » et son tableau équivalent | bas de la « Vue d'équipe » | là |
