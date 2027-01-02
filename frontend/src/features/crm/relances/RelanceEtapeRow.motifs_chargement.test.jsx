@@ -3,7 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 /* Vérification réelle du 30/09/2026 (fenêtre « Appeler » de la fiche, mobile) :
-   sur « Perdu — clore le dossier », l'écran disait « Aucun motif de perte n’est
+   sur « Perdu — clore la fiche », l'écran disait « Aucun motif de perte n’est
    paramétré » PENDANT la lecture des motifs — la société en avait douze. Le
    message ne doit apparaître qu'après la réponse du serveur, et seulement si
    elle est vide. */
@@ -37,7 +37,7 @@ async function ouvrirPerdu() {
       onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Perdu — clore le dossier' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Perdu — clore la fiche' }))
   // La lecture part dans une micro-tâche : on attend que le serveur (mocké)
   // ait été appelé — sa réponse, elle, reste en attente.
   await waitFor(() => expect(crmApi.getMotifsPerte).toHaveBeenCalled())

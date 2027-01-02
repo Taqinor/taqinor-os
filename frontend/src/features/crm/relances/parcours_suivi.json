@@ -119,7 +119,7 @@
       "precision": "Le panneau « Pièce reçue » s’ouvre : choisissez ce que le client a envoyé. Rien n’est enregistré avant votre confirmation."
     },
     "perdu": {
-      "label": "Perdu — clore le dossier", "reponse": "perdu", "motif_perte": true,
+      "label": "Perdu — clore la fiche", "reponse": "perdu", "motif_perte": true,
       "precision": "Choisissez le motif : le lead passe Perdu et toutes ses relances s’arrêtent."
     },
     "visite_abandonnee": { "label": "Ne veut plus de visite", "reponse": "visite_abandonnee" },
@@ -463,7 +463,7 @@
       "nom": "Décider la suite",
       "tache": true,
       "reconnaissance": { "cles": ["decider_suite"], "libelles": ["Décider la suite — perdu (motif) ou relance ultérieure"] },
-      "question": "Que décidez-vous pour ce dossier ?",
+      "question": "Que décidez-vous pour cette fiche ?",
       "reponses": [
         { "modele": "perdu", "effet": "Le lead passe Perdu avec le motif choisi : toutes ses relances s’arrêtent, il sort des files. Il reste rouvrable depuis sa fiche.", "suite": { "type": "fin", "etat": "perdu" } },
         { "modele": "rappel", "label": "Relancer plus tard — le…", "effet": "L’étape reste ouverte, déplacée à la date choisie : la décision se reprend ce jour-là.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
@@ -477,7 +477,7 @@
       "exemples": ["Appel de suivi (J+2, J+7)", "Appel de décision (J+14)", "Appel de validité (J+28)", "Dernier appel à 3 mois"],
       "reconnaissance": { "cadences": ["apres_devis"], "canaux": ["appel"] },
       "question": "Avez-vous eu le client ?",
-      "aide": "Le client accepte ? Marquez le devis accepté dans Ventes → Devis : le dossier passe en Signé et les relances s’arrêtent.",
+      "aide": "Le client accepte ? Marquez le devis accepté dans Ventes → Devis : la fiche passe en Signé et les relances s’arrêtent.",
       "reponses": [
         {
           "modele": "joint",
@@ -518,7 +518,7 @@
       "exemples": ["Le PDF s’ouvre bien ?", "WhatsApp — décision en famille", "Garanties fabricants", "WhatsApp à 2 mois"],
       "reconnaissance": { "cadences": ["apres_devis"], "canaux": ["whatsapp", "email"] },
       "question": "Le message est parti — le client a-t-il répondu ?",
-      "aide": "Le client accepte ? Marquez le devis accepté dans Ventes → Devis : le dossier passe en Signé et les relances s’arrêtent.",
+      "aide": "Le client accepte ? Marquez le devis accepté dans Ventes → Devis : la fiche passe en Signé et les relances s’arrêtent.",
       "reponses": [
         { "modele": "a_repondu", "effet": "Le dossier passe « Relance ». Le suivi continue : sa touche suivante est programmée. Sur la dernière touche du suivi : « Décider la suite » est posée pour demain (le devis est déjà parti : aucune étape devis).", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "derniere_touche", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } }] },
         { "modele": "joint_telephone", "effet": "Client eu au téléphone : même suite, l’historique garde un appel abouti. Sur la dernière touche du suivi : « Décider la suite » est posée pour demain.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "derniere_touche", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } }] },
@@ -623,7 +623,7 @@
     },
     {
       "id": "reveil_appel",
-      "famille": "Réveil (dossier au Froid)",
+      "famille": "Réveil (fiche au Froid)",
       "nom": "Appel de réveil",
       "exemples": ["Appel de réveil à 1 mois"],
       "reconnaissance": { "cadences": ["reveil"], "canaux": ["appel"] },
@@ -645,7 +645,7 @@
     },
     {
       "id": "reveil_message",
-      "famille": "Réveil (dossier au Froid)",
+      "famille": "Réveil (fiche au Froid)",
       "nom": "Message de réveil",
       "exemples": ["WhatsApp de réveil à 2 mois"],
       "reconnaissance": { "cadences": ["reveil"], "canaux": ["whatsapp", "email"] },
@@ -671,7 +671,7 @@
       "nom": "Étape générique (ancien plan J+2…J+35, passation, rappel demandé, signal, après acceptation)",
       "exemples": ["Passation — prévenir le client du changement de conseiller", "Rappeler le client (il l’a demandé)", "Premier rappel", "Relance WhatsApp", "Confirmer la signature et la suite", "Acompte : relancer le client"],
       "reconnaissance": { "cadences": ["generique"] },
-      "question": "Où en est ce dossier ?",
+      "question": "Où en est cette fiche ?",
       "reponses": [
         { "modele": "fait", "effet": "Sur un barreau de l’ancien plan : la touche suivante est programmée à son délai. Sur une étape posée par l’ERP : un suivi de proposition pendant reprend, sinon « Préparer et envoyer le devis » est posée pour demain. Sur un dossier Signé : rien d’autre n’est posé.", "suite": { "type": "reprise" } },
         { "modele": "visite", "effet": "Planification, ou étape « Planifier la visite » si la date n’est pas fixée.", "suite": { "type": "visite_planifiee" }, "suite_sans_date": { "type": "etape", "cle": "planifier", "jour": "aujourdhui" } },

@@ -111,7 +111,7 @@ const AVEC_CLIENT = [
 // Les tâches : leur premier geste, à tout canal.
 const TACHES = [
   ['devis', 'Devis envoyé — passer à la suite'],
-  ['decider_suite', 'Perdu — clore le dossier'],
+  ['decider_suite', 'Perdu — clore la fiche'],
   ['question_prix', 'Décision prise — reprendre le suivi'],
   ['planifier', 'Oui, la date est calée'],
   ['devis_modifie', 'Devis modifié envoyé — passer à la suite'],
