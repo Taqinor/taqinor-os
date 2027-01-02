@@ -634,6 +634,8 @@ test.describe('L5S-177', () => {
     await expect(page.getByTestId('bandeau-geste').getByRole('button', { name: 'Annuler', exact: true })).toBeVisible()
     await propre('.cs-coque', 'bandeau')
     // Les fenêtres : le message, « Déléguer » et « Arrêter le suivi ».
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await simulerSuivi(page)
     await ouvrir('/crm/relances')
     await page.locator('.cs-file .cs-geste--wa').first().click()
     await expect(page.getByRole('dialog').getByRole('group', { name: 'Langue du message' })).toBeVisible()
