@@ -325,6 +325,23 @@ def _controler_jour_publication(instant, stocke):
         else 'Choisissez un jour à venir.')})
 
 
+def _controler_jour_fin(fin, depart, stocke):
+    """Le dernier jour suit le départ ; sans départ prévu, jamais un jour
+    passé."""
+    if fin is None:
+        return
+    if depart is not None:
+        if _jour(fin) > _jour(depart):
+            return
+        message = 'Le dernier jour doit suivre le jour de publication.'
+    elif (stocke and _jour(stocke) == _jour(fin)) or (
+            _jour(fin) >= _jour(timezone.now())):
+        return
+    else:
+        message = 'Choisissez un jour à venir.'
+    raise serializers.ValidationError({'jour_fin': message})
+
+
 class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                         ChampsStrictsBornesMixin,
                         serializers.ModelSerializer):
@@ -353,6 +370,8 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     # L'écran choisit des jours : départ à 8 h.
     jour_publication = JourCasablanca(
         datetime.time(8), source='date_publication')
+    jour_fin = JourCasablanca(
+        datetime.time(23, 59, 59), source='date_expiration')
 
     class Meta:
         model = Annonce
@@ -362,7 +381,7 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'cible_type', 'cible_type_label', 'cible_role',
             'cible_roles', 'cible_personnes', 'cible_noms', 'lu_par_moi',
             'cible_departement_nom', 'date_publication', 'date_expiration',
-            'jour_publication',
+            'jour_publication', 'jour_fin',
             'publiee', 'date_publication_effective', 'epinglee',
             'lecture_obligatoire', 'is_expiree', 'lus_count',
             'created_at', 'updated_at',
@@ -379,6 +398,13 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             _controler_jour_publication(
                 attrs.get('date_publication'),
                 getattr(self.instance, 'date_publication', None))
+        if {'jour_publication', 'jour_fin'} & set(self.initial_data):
+            stocke = getattr(self.instance, 'date_expiration', None)
+            _controler_jour_fin(
+                attrs.get('date_expiration', stocke),
+                attrs.get('date_publication', getattr(
+                    self.instance, 'date_publication', None)),
+                stocke)
         return attrs
 
     @extend_schema_field(OpenApiTypes.STR)

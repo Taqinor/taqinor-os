@@ -28,6 +28,11 @@ export default function LigneAnnonce({ annonce: a, estAdmin, onPublier, onSuppri
         {!a.publiee && a.jour_publication && (
           <span className="text-muted-foreground">{`Partira le ${formatDate(a.jour_publication)} à 8 h`}</span>
         )}
+        {a.jour_fin && (
+          <span className="text-muted-foreground">
+            {a.is_expiree ? 'Terminée le ' : 'Jusqu’au '}{formatDate(a.jour_fin)}
+          </span>
+        )}
         {a.corps && <span className="w-full whitespace-pre-line text-muted-foreground">{a.corps}</span>}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">

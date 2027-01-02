@@ -342,7 +342,7 @@ describe('Annonces internes : les décisions du Directeur', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(7, {
       titre: 'Consignes en toiture', corps: 'Harnais.', lecture_obligatoire: false,
-      jour_publication: null,
+      jour_publication: null, jour_fin: null,
     }))
   })
 
@@ -401,5 +401,22 @@ describe('Annonces internes : les décisions du Directeur', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(
       7, expect.objectContaining({ jour_publication: null })))
+  })
+
+  it('D5 — un dernier jour facultatif, montré dans la liste, sans épingle', async () => {
+    const user = userEvent.setup()
+    const finie = annonce({ id: 8, titre: 'Ancienne', publiee: true, jour_fin: '2026-12-01', is_expiree: true })
+    servir(annonce({ jour_fin: '2099-01-20' }), finie)
+    servir()
+    afficher(<NotificationsAdminSection />)
+    expect(await screen.findByText('Jusqu’au 20/01/2099')).toBeInTheDocument()
+    expect(screen.getByText('Terminée le 01/12/2026')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/pingl/i)).toBeNull()
+    await user.type(screen.getByLabelText('Titre'), 'Réunion')
+    await user.type(screen.getByLabelText('Dernier jour (facultatif)'), '2099-02-03')
+    const carte = screen.getByRole('group', { name: 'Annonces internes' })
+    await user.click(within(carte).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(apiMock.createAnnonce).toHaveBeenCalledWith(
+      expect.objectContaining({ jour_fin: '2099-02-03', jour_publication: null })))
   })
 })

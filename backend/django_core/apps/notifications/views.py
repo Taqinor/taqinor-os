@@ -822,6 +822,9 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def publier(self, request, pk=None):
         """Publie immédiatement l'annonce (idempotent si déjà publiée)."""
         annonce = self.get_object()
+        if not annonce.publiee and annonce.is_expiree():
+            raise ConflitEtat(
+                'Le dernier jour est passé : corrigez-le avant de publier.')
         if not annonce.publiee and not annonce_recipients(annonce).exists():
             return Response({'detail': (
                 'Personne ne correspond à cette cible : rien n’a été publié.')},

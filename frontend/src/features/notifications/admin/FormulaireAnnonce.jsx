@@ -16,6 +16,7 @@ const saisieDe = (a) => ({
   corps: a?.corps ?? '',
   lecture_obligatoire: a?.lecture_obligatoire ?? false,
   jour_publication: a?.jour_publication ?? '',
+  jour_fin: a?.jour_fin ?? '',
 })
 
 /* Nouvelle annonce, ou correction du brouillon `annonce`. */
@@ -38,6 +39,7 @@ export default function FormulaireAnnonce({ annonce, estAdmin, onEnregistree, on
     const corps = {
       ...form, titre: form.titre.trim(),
       jour_publication: form.jour_publication || null,
+      jour_fin: form.jour_fin || null,
       ...(cibleInchangee ? {} : cibleEnvoyee(cible)),
     }
     try {
@@ -77,6 +79,10 @@ export default function FormulaireAnnonce({ annonce, estAdmin, onEnregistree, on
                    libelle="Jour de publication (facultatif)" retirer="Retirer le jour"
                    aide="L’annonce partira à 8 h ce jour-là."
                    valeur={form.jour_publication} onChange={(v) => changer('jour_publication', v)} />
+        <ChampJour id={`${prefixe}-fin`} champ="jour_fin"
+                   libelle="Dernier jour (facultatif)" retirer="Retirer la fin"
+                   aide="Après ce jour, les destinataires ne la voient plus."
+                   valeur={form.jour_fin} onChange={(v) => changer('jour_fin', v)} />
         {estAdmin && (
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={enregistrer}>

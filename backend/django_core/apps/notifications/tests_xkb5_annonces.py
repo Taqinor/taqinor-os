@@ -442,6 +442,33 @@ class JoursDAnnonceTests(TestCase):
             self.assertEqual(rep.status_code, 200, rep.data)
             self.assertIsNone(rep.data['date_publication'])
 
+    def test_le_dernier_jour_suit_la_publication(self):
+        """D5 — fin de journée à Casablanca, après le jour de départ."""
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        with self.a(12, 9):
+            for corps in ({'jour_publication': '2099-01-20',
+                           'jour_fin': '2099-01-20'},
+                          {'jour_fin': '2099-01-11'}):
+                rep = self.creer(**corps)
+                self.assertEqual(rep.status_code, 400, rep.data)
+                self.assertIn('jour_fin', rep.data)
+            rep = self.creer(
+                jour_publication='2099-01-20', jour_fin='2099-01-21')
+        self.assertEqual(rep.status_code, 201, rep.data)
+        self.assertEqual(rep.data['jour_fin'], '2099-01-21')
+        annonce = Annonce.objects.get(pk=rep.data['id'])
+        self.assertEqual(annonce.date_expiration, datetime(
+            2099, 1, 21, 23, 59, 59, tzinfo=ZoneInfo('Africa/Casablanca')))
+        url = f'{self.URL}{annonce.pk}/'
+        rep = self.api.patch(
+            url, {'jour_publication': '2099-01-22'}, format='json')
+        self.assertEqual(rep.status_code, 400, rep.data)
+        with self.a(22, 9):
+            self.assertEqual(
+                self.api.post(f'{url}publier/').status_code, 409)
+        self.assertEqual(Notification.objects.count(), 0)
+
 
 class AnnonceDatesAncienneRfc3339Tests(TestCase):
     """api-fuzz-full : une date ancienne était rendue avec le décalage
