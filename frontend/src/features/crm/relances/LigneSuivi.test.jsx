@@ -672,6 +672,21 @@ describe('L5S-144 « Il a répondu » : les réponses et leur suite', () => {
   const toucher = (p, label) => fireEvent.click(p.getByText(label, { selector: 'b' }).closest('button'))
   afterEach(() => vi.useRealTimers())
 
+  it('L5S-189 « Pas sur WhatsApp » passe par « Autre réponse », et ne propose jamais Perdu', async () => {
+    const { onFait, panneau } = ouvrir({ canal: 'whatsapp', message_ouvert_le: '2030-01-07T08:00:00Z' })
+    expect(panneau().queryByText('Pas sur WhatsApp')).toBeNull()
+    fireEvent.click(panneau().getByRole('button', { name: 'Autre réponse' }))
+    const l = within(ligne())
+    fireEvent.click(await l.findByRole('button', { name: 'Autre réponse' }))
+    fireEvent.click(l.getByRole('button', { name: 'Pas sur WhatsApp' }))
+    expect(screen.queryByTestId('panneau-repondu')).toBeNull()
+    expect(l.queryByRole('checkbox', { name: /perdu/i })).toBeNull()
+    expect(l.queryByTestId('motif-perte')).toBeNull()
+    expect(l.queryAllByRole('button', { name: /perdu|classer la fiche/i })).toEqual([])
+    fireEvent.click(l.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait.mock.calls).toEqual([[ETAPE.id, { outcome: 'non_joint', note: 'Pas sur WhatsApp' }]]))
+  })
+
   it.each([['joint', { outcome: 'joint' }], ['question_prix', { reponse: 'question_prix' }], ['refus', { outcome: 'refuse' }]])(
     '%s : deux gestes, le corps attendu', (id, corps) => {
       const { onFait, panneau } = ouvrir()

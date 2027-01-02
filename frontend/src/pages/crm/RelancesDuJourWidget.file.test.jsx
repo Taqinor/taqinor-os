@@ -1628,3 +1628,24 @@ describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
     await waitFor(() => expect(nomsDeLaFile()).toContain('Client Un'))
   })
 })
+
+describe('L5S-189 — « Pas sur WhatsApp » dans la file du cockpit', () => {
+  it('ni case « perdu » ni bouton Perdu, et le corps envoyé n’en porte pas', async () => {
+    const message = { ...MESSAGE_JOIGNABLE, message_ouvert_le: '2026-11-17T09:00:00Z' }
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([message]))
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {} })
+    mount()
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row').length).toBeGreaterThan(0))
+    cliquer(message, 'Fait')
+    choisir('Autre réponse')
+    choisir('Pas sur WhatsApp')
+    const l = within(ligne(message))
+    expect(l.queryByRole('checkbox', { name: /perdu/i })).toBeNull()
+    expect(l.queryByTestId('proposition-perdu-junk')).toBeNull()
+    expect(l.queryByTestId('motif-perte')).toBeNull()
+    expect(l.queryAllByRole('button', { name: /perdu|classer la fiche/i })).toEqual([])
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeFait.mock.calls)
+      .toEqual([[message.id, { outcome: 'non_joint', note: 'Pas sur WhatsApp' }]]))
+  })
+})
