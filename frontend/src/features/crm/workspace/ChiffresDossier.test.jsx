@@ -65,6 +65,25 @@ describe('ChiffresDossier — sources', () => {
       .toBe(norm(`${formatNumber(4.56, { maxDecimals: 2 })} ou ${formatNumber(5.7, { maxDecimals: 2 })} kWc`))
   })
 
+  // Essai 5 — lead sorti de « Signé » après un changement de facture : le haut disait « 12,15 ou 14,3 kWc », le seul
+  // devis, envoyé, portait 7,87 kWc ; l'explication n'était que plus bas, dans « Conception ».
+  it('devis retenu non accepté d’une autre puissance : elle est dite à côté du chiffre, avec son statut', () => {
+    const devis = [{ id: 31, statut: 'envoye', retenu: true }]
+    render(<ChiffresDossier state={etat({ devis, conception: { devis: { id: 31, statut: 'envoye', kwc: 7.87 } } })} />)
+    expect(norm(screen.getByTestId('chiffre-puissance-devis').textContent))
+      .toBe(norm(`devis envoyé : ${formatNumber(7.87, { maxDecimals: 2 })} kWc`))
+  })
+
+  it.each([
+    ['même puissance que l’une des deux montrées', { devis: [{ id: 31, statut: 'envoye', retenu: true }], conception: { devis: { id: 31, statut: 'envoye', kwc: 5.7 } } }],
+    ['puissance du devis non servie', { devis: [{ id: 31, statut: 'envoye', retenu: true }], conception: { devis: { id: 31, statut: 'envoye', kwc: null } } }],
+    ['la conception sert un autre devis que le retenu', { devis: [{ id: 31, statut: 'envoye', retenu: true }], conception: { devis: { id: 40, statut: 'brouillon', kwc: 7.87 } } }],
+    ['aucun devis', {}],
+  ])('%s : rien n’est ajouté', (_cas, server) => {
+    render(<ChiffresDossier state={etat(server)} />)
+    expect(screen.queryByTestId('chiffre-puissance-devis')).toBeNull()
+  })
+
   // D1 — lead signé : la puissance est celle du devis accepté servi par la fiche (`conception.devis`), jamais celle de
   // la conception recalculée depuis (les panneaux de celle-ci ne sont pas ceux du devis : omis).
   it('L5F-260 : devis accepté servi avec sa puissance — c’est elle qui s’affiche, même pendant un calcul', () => {

@@ -67,7 +67,21 @@ function puissanceDe({ statut, donnees }, server) {
     if (sans !== avec) { texteKwc = `${format(sans)} ou ${format(avec)}`; panneaux = null }
   }
   // `perimee` : les entrées enregistrées ne sont plus celles de ce chiffre, le serveur sert l'ancien le temps du recalcul.
-  return { kwc, texteKwc, panneaux, quelle, perimee: Boolean(donnees?.perimee) }
+  const montrees = texteKwc.includes(' ou ') ? [sans, avec] : [kwc]
+  return { kwc, texteKwc, panneaux, quelle, perimee: Boolean(donnees?.perimee), devisAutre: devisAutre(server, montrees) }
+}
+
+// Essai 5 — lead sorti de « Signé » après un changement de facture : le haut disait la puissance recalculée, le devis
+// envoyé en portait une autre. Le devis retenu, pas encore accepté, dont la puissance servie (`conception.devis.kwc`)
+// n'est aucune de celles montrées : elle est dite à côté, avec son statut.
+function devisAutre(server, montrees) {
+  const retenu = devisRetenu(server)
+  const servi = server.conception?.devis
+  const kwc = positif(servi?.kwc)
+  if (!retenu || retenu.statut === 'accepte' || servi?.id !== retenu.id || kwc === null) return null
+  if (montrees.some((m) => format(m) === format(kwc))) return null
+  const mot = retenu.statut === 'brouillon' ? 'en brouillon' : libelleStatutDevis(retenu.statut).toLowerCase()
+  return `devis ${mot} : ${format(kwc)}\u00a0kWc`
 }
 
 // Combien de devis actifs (le même nombre que le groupe « Devis et conception »), et le statut du devis retenu :
@@ -131,6 +145,9 @@ export default function ChiffresDossier({
         ) : <b className="lw-chiffre-vide">{puissance.texte}</b>}
         {puissance.perimee && (
           <span className="lw-chiffre-perime" role="status">ancien chiffre, recalcul en cours…</span>
+        )}
+        {puissance.devisAutre && (
+          <span className="lw-chiffre-perime" data-testid="chiffre-puissance-devis">{puissance.devisAutre}</span>
         )}
       </div>
       <div className="lw-chiffre" data-testid="chiffre-devis">
