@@ -1101,47 +1101,53 @@ test.describe('les groupes ouverts au toucher', () => {
   }
 })
 
-// Les étapes de suivi se lisent après la fiche : le haut d'un lead signé a déjà leur hauteur.
-test.describe('le haut d’un lead signé à 1440×900', () => {
+// Les étapes de suivi se lisent après la fiche : le haut a déjà leur hauteur, signé ou non (L5F-245).
+test.describe('le haut de la fiche à 1440×900', () => {
   test.use({ viewport: BUREAUX[0] })
 
-  test('ne change pas de hauteur après le premier affichage', async ({ page }) => {
-    const api = page.request
-    const lead = await lireJson(await api.post(`${API_DJANGO}/crm/leads/`, {
-      data: { nom: uniq('Signé E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca' },
-    }), 'création du lead')
-    const devis = await lireJson(await api.post(`${API_DJANGO}/ventes/devis/`, {
-      data: { lead: lead.id, taux_tva: '20.00' },
-    }), 'création du devis')
-    await lireJson(await api.post(`${API_DJANGO}/ventes/devis/${devis.id}/accepter/`, {
-      data: { nom: 'Client E2E' },
-    }), 'acceptation du devis')
-    // La réponse est la vraie, seulement retenue : elle part quand la mesure a commencé.
-    let liberer
-    const mesureCommencee = new Promise((fin) => { liberer = fin })
-    await page.route(/\/crm\/relance-etapes\/\?/, async (route) => {
-      await mesureCommencee
-      await route.continue()
-    })
-    await page.goto(`/crm/leads/${lead.id}`)
-    await expect(page.locator(`${CORPS} .lw-haut .cs-action`)).toBeVisible()
-    await page.evaluate((corps) => {
-      const mesure = { vues: new Set(), images: 0 }
-      window.__mesureHaut = mesure
-      const relever = () => {
-        mesure.vues.add(Math.round(document.querySelector(`${corps} .lw-haut`).getBoundingClientRect().height))
-        mesure.images += 1
-        requestAnimationFrame(relever)
+  for (const signe of [true, false]) {
+    test(`lead ${signe ? 'signé' : 'avec un devis en cours'} : rien ne descend après le premier affichage`, async ({ page }) => {
+      const api = page.request
+      const lead = await lireJson(await api.post(`${API_DJANGO}/crm/leads/`, {
+        data: { nom: uniq('Haut E2E'), telephone: telephoneMobileUnique(), ville: 'Casablanca' },
+      }), 'création du lead')
+      const devis = await lireJson(await api.post(`${API_DJANGO}/ventes/devis/`, {
+        data: { lead: lead.id, taux_tva: '20.00' },
+      }), 'création du devis')
+      if (signe) {
+        await lireJson(await api.post(`${API_DJANGO}/ventes/devis/${devis.id}/accepter/`, {
+          data: { nom: 'Client E2E' },
+        }), 'acceptation du devis')
       }
-      relever()
-    }, CORPS)
-    const images = () => page.evaluate(() => window.__mesureHaut.images)
-    liberer()
-    await expect(page.locator(`${CORPS} .lw-haut h2.cs-action__titre`)).toBeVisible()
-    const aLArrivee = await images()
-    await expect.poll(images).toBeGreaterThan(aLArrivee + 60)
-    expect(await page.evaluate(() => [...window.__mesureHaut.vues])).toHaveLength(1)
-  })
+      // La réponse est la vraie, seulement retenue : elle part quand la mesure a commencé.
+      let liberer
+      const mesureCommencee = new Promise((fin) => { liberer = fin })
+      await page.route(/\/crm\/relance-etapes\/\?/, async (route) => {
+        await mesureCommencee
+        await route.continue()
+      })
+      await page.goto(`/crm/leads/${lead.id}`)
+      await expect(page.locator(`${CORPS} .lw-haut .cs-action`)).toBeVisible()
+      await page.evaluate((corps) => {
+        const mesure = { vues: new Set(), images: 0 }
+        window.__mesureHaut = mesure
+        const relever = () => {
+          const boite = (s) => document.querySelector(`${corps} ${s}`).getBoundingClientRect()
+          const y = (s) => Math.round(boite(s).top)
+          mesure.vues.add(`haut ${Math.round(boite('.lw-haut').height)} fil ${y('.lw-bas-gauche')} énergie ${y('.lw-energie-place')} reste ${y('.lw-table')}`)
+          mesure.images += 1
+          requestAnimationFrame(relever)
+        }
+        relever()
+      }, CORPS)
+      const images = () => page.evaluate(() => window.__mesureHaut.images)
+      liberer()
+      await expect(page.locator(`${CORPS} .lw-haut h2.cs-action__titre`)).toBeVisible()
+      const aLArrivee = await images()
+      await expect.poll(images).toBeGreaterThan(aLArrivee + 60)
+      expect(await page.evaluate(() => [...window.__mesureHaut.vues])).toHaveLength(1)
+    })
+  }
 })
 
 // Essai 4, reste de D1 — lead signé puis brouillon plus grand : la carte « Conception » dit le devis signé, rien d'autre.

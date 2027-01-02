@@ -115,7 +115,6 @@ function Anneaux() {
  * @param {string} [prenom] @param {string} [nom]  le titre nomme le prénom, à défaut le nom.
  * @param {string} [telephone] @param {string} [whatsapp]
  * @param {boolean} [nePlusContacter]
- * @param {boolean} [signe]  devis accepté : la hauteur du panneau est réservée (feuille 103).
  * @param {string|null} [refus]  lead perdu ou archivé (`refusWhatsApp`) : ni WhatsApp ni Message préparé.
  * @param {number|string} [reloadToken]  changé par le parent après tout geste de suivi.
  * @param {boolean} [compact]  téléphone : « Appeler » et « WhatsApp » sont dans la barre du pouce.
@@ -126,7 +125,6 @@ function Anneaux() {
  */
 function Panneau({
   lien = null, leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false, refus = null,
-  signe = false,
   reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged, onEtape,
 }) {
   const [relecture, setRelecture] = useState(0)
@@ -252,10 +250,10 @@ function Panneau({
     // L5F-216 — étape ouverte (ou fiche d'exemple) : « Relance le » n'est pas rendu, le panneau en tient lieu de cible.
     <div
       ref={cadre}
-      // Les étapes arrivent après la fiche : sur un lead signé, leur hauteur est réservée d'avance.
+      // Les étapes arrivent après la fiche : leur hauteur est réservée d'avance (feuille 103).
       className={[
-        'lw-action', compact && 'lw-action--compact', signe && 'lw-action--signe',
-        signe && nePlusContacter && 'lw-action--oppose', signe && !appelable && 'lw-action--sans-numero',
+        'lw-action', compact && 'lw-action--compact',
+        nePlusContacter && 'lw-action--oppose', !appelable && 'lw-action--sans-numero',
       ].filter(Boolean).join(' ')}
       {...((aUneEtape || exemple) && { 'data-field-anchor': 'lf-relance-date', tabIndex: -1 })}
     >

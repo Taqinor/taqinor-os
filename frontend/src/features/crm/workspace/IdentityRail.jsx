@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import useDroitMetier from '../../sav/useDroitMetier' // code fin, sinon palier (HasPermissionOrLegacy)
-import { devisRetenu, RAISON_WHATSAPP_OPPOSE } from '../stages'
+import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import StageControl from './StageControl'
 import ChiffresDossier from './ChiffresDossier'
 import { constatCatalogueCi } from './devisTabLogique'
@@ -123,7 +123,6 @@ export default function IdentityRail({
             telephone={telephone} whatsapp={whatsapp} ville={getField(state, 'ville') || ''}
             nePlusContacter={oppose} refus={refusWhatsApp(state)} exemple={exemple} compact={compact}
             reloadToken={reloadToken} onEtape={onEtape}
-            signe={devisRetenu(state.server)?.statut === 'accepte'}
             onChanged={(action) => (onRelanceChanged ?? (() => onAction('refresh')))(action)}
             aides={exemple ? { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp' } : undefined}
           />

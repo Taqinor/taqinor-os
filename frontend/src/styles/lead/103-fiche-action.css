@@ -2,13 +2,13 @@
    Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
 .lw-action { position: relative; overflow: hidden; border-radius: var(--r-carte); }
 .lw-action .cs-action { padding: 16px 24px; }
-/* Lead signé, deux colonnes : la hauteur du panneau une fois ses étapes lues, réservée
-   dès le premier affichage (« attendent le jour prévu » tient sur deux lignes). */
+/* Deux colonnes : la hauteur du panneau une fois ses étapes lues, réservée dès le premier
+   affichage, sinon tout le bas de la fiche descend (« attendent le jour prévu » : deux lignes). */
 @media (min-width: 1024px) {
-  .lw-action--signe { --lw-action-reserve: 264px; }
+  .lw-action { --lw-action-reserve: 264px; }
   .lw-action--oppose { --lw-action-reserve: 294px; }
   .lw-action--sans-numero { --lw-action-reserve: 228px; }
-  .lw-haut-droite > .lw-action--signe { min-height: var(--lw-action-reserve); }
+  .lw-haut-droite > .lw-action { min-height: var(--lw-action-reserve); }
 }
 .lw-action .cs-action__titre { margin: 6px 0; font-size: var(--t-18); line-height: 24px; }
 .lw-action .cs-action__raison,
