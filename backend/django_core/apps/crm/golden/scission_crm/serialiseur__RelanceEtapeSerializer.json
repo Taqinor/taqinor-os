@@ -323,6 +323,12 @@
    "nom": "lead_stage",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "devis_montant",
+   "read_only": true,
+   "required": false
   }
  ]
 }

@@ -29,8 +29,9 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import InternalError, transaction
+from django.db import InternalError, connection, transaction
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -865,6 +866,86 @@ def _routes_a_liste_ou_compteur():
     return [(action, methode, chemin, corps)
             for action, methode, chemin, corps, *_ in TABLE
             if methode == 'get' or action in ECRITURES_A_COMPTEUR]
+
+
+class MontantDuDevisTests(_Base):
+    """L5S-072 — ``devis_montant`` sur la ligne de la file : le TTC du devis de
+    l'étape, pour qui lit les ventes ; absent sinon ; jamais un prix d'achat
+    ni une marge ; aucune requête par ligne ; rien d'une autre société."""
+
+    _compte = TableRolesRoutesTests._compte
+    _fiche = TableRolesRoutesTests._fiche
+    _touche = TableRolesRoutesTests._touche
+
+    def _devis(self, company, owner, rang, prix):
+        from decimal import Decimal
+
+        from apps.crm.services import resolve_client_for_lead
+        from apps.ventes.models import Devis, LigneDevis
+        lead = self._fiche(company, owner, rang, stage=stages.QUOTE_SENT)
+        devis = Devis.objects.create(
+            company=company, reference=f'DEV-MONTANT-{company.pk}-{rang}',
+            client=resolve_client_for_lead(lead), lead=lead, statut='envoye',
+            taux_tva=20, date_envoi=GEL)
+        LigneDevis.objects.create(
+            devis=devis, designation='Panneaux', quantite=2,
+            prix_unitaire=Decimal(prix))
+        etape = self._touche(lead, heures=-30, cadence='apres_devis',
+                             devis=devis)
+        return etape, devis
+
+    def _lire(self, compte):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+        with CaptureQueriesContext(connection) as requetes:
+            resp = api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return ({li['id']: li for li in resp.data['results']},
+                len(requetes.captured_queries), resp.content.decode())
+
+    def test_le_montant_pour_qui_lit_les_ventes_absent_sinon(self):
+        directeur = self._compte(self.company, 'Directeur')
+        sans_ventes = User.objects.create_user(
+            username=f'montant-sans-ventes-{self.n}', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom='Suivi sans ventes',
+                permissions=['crm_voir', 'crm_modifier', 'client_pii_voir']))
+        autre = Company.objects.create(
+            nom=f'Montant autre {self.n}', slug=f'montant-autre-{self.n}')
+        CompanyProfile.objects.get_or_create(company=autre)
+        ailleurs = self._compte(autre, 'Directeur')
+        etape, devis = self._devis(self.company, directeur, 1, '10000.00')
+        etape_sans, _d = self._devis(self.company, sans_ventes, 2, '5000.00')
+        etape_ailleurs, _d = self._devis(autre, ailleurs, 3, '7000.00')
+        sans_devis = self._touche(self._fiche(self.company, directeur, 4),
+                                  heures=-30)
+
+        lignes, une, corps = self._lire(directeur)
+        self.assertNotIn(etape_ailleurs.pk, lignes)
+        self.assertEqual(lignes[etape.pk]['devis_montant'], {
+            'ttc': str(devis.total_ttc), 'options': None})
+        self.assertEqual(lignes[etape.pk]['devis_montant']['ttc'], '24000.00')
+        self.assertEqual(lignes[etape_sans.pk]['devis_montant']['ttc'],
+                         '12000.00')
+        self.assertIsNone(lignes[sans_devis.pk]['devis_montant'])
+        for interdit in ('prix_achat', 'marge'):
+            self.assertNotIn(interdit, corps)
+        # Aucune requête par ligne : dix devis de plus, le même nombre.
+        for rang in range(10, 20):
+            self._devis(self.company, directeur, rang, '1000.00')
+        self.assertEqual(self._lire(directeur)[1], une)
+
+        lignes, _n, corps = self._lire(sans_ventes)
+        self.assertIn(etape_sans.pk, lignes)
+        for ligne in lignes.values():
+            self.assertNotIn('devis_montant', ligne)
+        self.assertNotIn('devis_montant', corps)
+
+        lignes, _n, _c = self._lire(ailleurs)
+        self.assertEqual(list(lignes), [etape_ailleurs.pk])
+        self.assertEqual(lignes[etape_ailleurs.pk]['devis_montant']['ttc'],
+                         '16800.00')
 
 
 class AncienneteDuRetardTests(_BaseControle):

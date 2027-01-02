@@ -9,6 +9,7 @@ Remettre ``cycles_standby`` par touche (``raison_fin_de_cadence`` sans lecteur)
 ⇒ test_file_derniere_touche_pro_plate échoue.
 """
 import datetime
+import re
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -26,6 +27,13 @@ from apps.crm.cadence_reperes import prefixe_activite_message_ouvert
 
 User = get_user_model()
 URL = '/api/django/crm/relance-etapes/'
+
+
+def _charge_etude(sql):
+    """La requête charge-t-elle la COLONNE ``etude_params`` entière ? Un
+    extrait (``etude_params -> 'clé'`` ou ``#>``, lu par ``montants_devis`` pour le
+    total du devis, L5S-072) ne ramène pas le JSON d'étude."""
+    return bool(re.search(r'"etude_params"(?!\s*(?:->|#>))', sql))
 
 
 class RelanceEtapesRequetesTests(AssertQueryBudgetMixin, TestCase):
@@ -320,7 +328,7 @@ class SuiviEtudeParamsNonChargeeTests(TestCase):
         self._fenetre()  # échauffement
         requetes, lignes = self._fenetre()
         self.assertEqual(len(lignes), 12)
-        fautives = [q['sql'] for q in requetes if 'etude_params' in q['sql']]
+        fautives = [q['sql'] for q in requetes if _charge_etude(q['sql'])]
         self.assertEqual(
             fautives, [],
             f'le suivi charge etude_params : {fautives[:1]}')
@@ -344,12 +352,12 @@ class SuiviEtudeParamsNonChargeeTests(TestCase):
                                 for ligne in lignes))
             self.assertEqual(
                 [q['sql'] for q in ctx.captured_queries
-                 if 'etude_params' in q['sql']], [], params)
+                 if _charge_etude(q['sql'])], [], params)
         with CaptureQueriesContext(connection) as ctx:
             notifier_relances_dues()
         self.assertEqual(
             [q['sql'] for q in ctx.captured_queries
-             if 'etude_params' in q['sql']], [])
+             if _charge_etude(q['sql'])], [])
 
     def test_la_file_ne_charge_pas_les_champs_longs_de_la_fiche(self):
         """L5S-227 — ``?scope=all`` : 23 requêtes au plus (devis compris), et
@@ -364,7 +372,9 @@ class SuiviEtudeParamsNonChargeeTests(TestCase):
             resp = self.api.get(base, {'scope': 'all'})
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['count'], 12)
-        self.assertLessEqual(len(ctx.captured_queries), 23)
+        # L5S-072 — deux lectures de plus, pour toute la file : les devis et
+        # leurs lignes (le total TTC), jamais une par ligne.
+        self.assertLessEqual(len(ctx.captured_queries), 25)
         self.assertEqual(len(FICHE_HORS_FILE), 16)
         for champ in FICHE_HORS_FILE:
             colonne = f'"crm_lead"."{champ.removeprefix("lead__")}"'
