@@ -177,6 +177,42 @@ describe('Fondateur, 02/01/2027 — un point de check-list se coche sans réseau
     expect(await dernier()).toEqual([false, 0])
   })
 
+  it('deux rejeux à la fois, ou un rejeu lancé pendant une coche : le dernier état gagne quand même', async () => {
+    for (const ordre of ['rejeux', 'coche']) {
+      const ecrits = []
+      const portes = []
+      enLigne(false)
+      await cocherPoint(tache, point, true)
+      enLigne(true)
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockImplementation((_id, { fait }) => new Promise((ok) => { portes.push(() => { ecrits.push(fait); ok({ data: {} }) }) }))
+      const travaux = ordre === 'rejeux'
+        ? [rejouerFile(file), rejouerFile(file), cocherPoint(tache, { ...point, fait: true }, false)]
+        : [cocherPoint(tache, { ...point, fait: true }, false), rejouerFile(file)]
+      let fini = false
+      Promise.all(travaux).then(() => { fini = true })
+      // les réponses arrivent dans le pire ordre : la dernière demande partie répond la première
+      await vi.waitFor(() => { portes.pop()?.(); expect(fini).toBe(true) })
+      expect([ordre, ecrits.at(-1), await file.count()]).toEqual([ordre, false, 0])
+    }
+  })
+
+  it('gardée sur l\'appareil dès l\'appui, même quand la précédente n\'a pas répondu ; jamais envoyée sous un autre compte', async () => {
+    let repondre
+    api.modifierPoint.mockImplementationOnce(() => new Promise((ok) => { repondre = () => ok({ data: {} }) }))
+    const un = cocherPoint(tache, point, true)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    enLigne(false)
+    await cocherPoint(tache, { ...point, fait: true }, false)
+    expect((await file.pending()).at(-1).payload.corps).toEqual({ fait: false })
+    enLigne(true)
+    const trois = cocherPoint(tache, point, true)
+    definirCompteFile(99)
+    repondre()
+    await Promise.all([un, trois])
+    expect(api.modifierPoint).toHaveBeenCalledTimes(1)
+  })
+
   it('un refus en ligne garde la coche qui attendait', async () => {
     enLigne(false)
     await cocherPoint(tache, point, true)

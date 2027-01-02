@@ -218,6 +218,7 @@ function PuceChamp({ nom, valeur, vide = false, ouvert, onBasculer, idErreur, er
 function CheckList({ tache, onChange, onErreur }) {
   const [nouveau, setNouveau] = useState('')
   const points = tache.elements_checklist ?? []
+  const connus = useRef(new Map())
   const coupure = useRef(false) // T5 : le message affiché vient d'une coupure, le retour du réseau l'efface
   const reussi = () => { coupure.current = false; signalerEcrite(); onErreur('checklist', '') }
   const refuse = (err, message) => { coupure.current = !err?.response; onErreur('checklist', message) }
@@ -241,15 +242,24 @@ function CheckList({ tache, onChange, onErreur }) {
     }
   }
   const basculer = async (point, fait) => {
-    onChange(points.map((p) => (p.id === point.id ? { ...p, fait } : p)))
+    const poser = (valeur) => onChange((liste) => liste.map((p) => (p.id === point.id ? { ...p, fait: valeur } : p)))
+    // l'état connu du serveur avant les gestes en cours sur ce point : c'est lui qu'un refus remet, jamais un geste refusé
+    const suivi = connus.current.get(point.id) ?? { fait: Boolean(point.fait), enCours: 0 }
+    suivi.enCours += 1
+    connus.current.set(point.id, suivi)
+    poser(fait)
     try {
       const { data } = await cocherPoint(tache, point, fait, points)
+      suivi.fait = fait
       if (data?.enFile) onErreur('checklist', '')
       else reussi()
     } catch (err) {
-      onChange(points)
+      if (suivi.enCours === 1) poser(suivi.fait) // un geste plus récent attend encore : c'est lui que l'écran montre
       refuse(err, frenchError(err))
       throw err
+    } finally {
+      suivi.enCours -= 1
+      if (suivi.enCours === 0) connus.current.delete(point.id)
     }
   }
   const retirer = async (point) => {
@@ -913,7 +923,8 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                 <CheckList
                   key={tache.id}
                   tache={tache}
-                  onChange={(liste) => (liste ? setTache((t) => ({ ...t, elements_checklist: liste })) : charger())}
+                  onChange={(liste) => (liste
+                    ? setTache((t) => ({ ...t, elements_checklist: typeof liste === 'function' ? liste(t.elements_checklist ?? []) : liste })) : charger())}
                   onErreur={erreur}
                 />
               ) : garde ? <PointsGardes points={points} onBasculer={basculerGarde} /> : <Squelette nom="checklist" lignes={(tache.checklist?.total ?? 0) + 1} />}
