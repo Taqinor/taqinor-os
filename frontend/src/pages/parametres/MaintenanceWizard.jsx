@@ -35,13 +35,19 @@ const IMPACTS = [
   { value: 'interruption', label: 'Interruption' },
 ]
 
-// Même formule que `MaintenanceBanner.jsx` (NTOBS9/NTOBS32) — dupliquée à
-// dessein (fichier UI générique, jamais couplé à un écran Paramètres).
+// Jusqu'à 72 h (horizon de la bannière), même formule que
+// `MaintenanceBanner.jsx`, dupliquée à dessein (fichier UI générique, jamais
+// couplé à un écran Paramètres). Au-delà, la bannière n'est pas encore
+// affichée : l'aperçu parle en jours puis en mois.
 function formatCountdown(debuteLeIso) {
   const ms = new Date(debuteLeIso).getTime() - Date.now()
   if (!Number.isFinite(ms) || ms <= 0) return null
   const heures = Math.floor(ms / (1000 * 60 * 60))
   const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60))
+  if (heures > 72) {
+    const jours = Math.floor(heures / 24)
+    return jours >= 60 ? `dans ${Math.floor(jours / 30)} mois` : `dans ${jours} jours`
+  }
   if (heures >= 1) return `dans ${heures} h`
   return `dans ${Math.max(1, minutes)} min`
 }
@@ -67,6 +73,7 @@ export default function MaintenanceWizard() {
   const etape1Valide = true // portée/région optionnelles, jamais bloquant.
   const etape2Valide = !!form.debute_le && !!form.termine_le
     && new Date(form.termine_le) > new Date(form.debute_le)
+  const finAvantDebut = !!form.debute_le && !!form.termine_le && !etape2Valide
 
   const suivant = () => {
     if (etape === 1 && !etape1Valide) return
@@ -156,7 +163,14 @@ export default function MaintenanceWizard() {
             <div>
               <Label htmlFor="maintenance-fin">Termine le</Label>
               <Input id="maintenance-fin" type="datetime-local" value={form.termine_le}
+                aria-invalid={finAvantDebut || undefined}
+                aria-describedby={finAvantDebut ? 'maintenance-fin-erreur' : undefined}
                 onChange={(e) => setField('termine_le', e.target.value)} />
+              {finAvantDebut && (
+                <p id="maintenance-fin-erreur" role="alert" className="mt-1 text-sm text-destructive">
+                  La fin doit être après le début.
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="maintenance-impact">Impact attendu</Label>
@@ -183,11 +197,10 @@ export default function MaintenanceWizard() {
         <div className="flex flex-col gap-4">
           <Card>
             <CardContent className="flex flex-col gap-2 pt-4 text-sm sm:pt-5">
-              <h2 className="text-sm font-semibold">Aperçu — bannière in-app</h2>
+              <h2 className="text-sm font-semibold">Aperçu de la bannière</h2>
               <p className="text-xs text-muted-foreground">
-                Texte exact affiché à tous les utilisateurs concernés dès que
-                la fenêtre entre dans l'horizon de 72h (identique à
-                l'écran réel — NTOBS9/NTOBS32).
+                Les utilisateurs concernés voient cette bannière à partir de
+                72 h avant le début.
               </p>
               <div
                 data-testid="maintenance-wizard-banner-preview"
@@ -206,7 +219,7 @@ export default function MaintenanceWizard() {
             <CardContent className="flex flex-col gap-2 pt-4 text-sm sm:pt-5">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold">
                 <Send className="size-4 text-muted-foreground" aria-hidden="true" />
-                Aperçu — e-mail envoyé aux administrateurs
+                Aperçu de l’e-mail envoyé aux administrateurs
               </h2>
               <p className="text-xs text-muted-foreground">
                 Envoyé 24h avant le début, puis 1h avant (jamais deux fois

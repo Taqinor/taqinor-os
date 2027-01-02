@@ -108,3 +108,28 @@ describe('MaintenanceWizard (NTOBS19)', () => {
     expect(navigate).toHaveBeenCalledWith('/parametres')
   })
 })
+
+describe('MaintenanceWizard : dates', () => {
+  const local = (h) => new Date(Date.now() + h * 60 * 60 * 1000).toISOString().slice(0, 16)
+
+  it('fin avant le début : la phrase sous le champ, Suivant fermé', async () => {
+    const user = userEvent.setup()
+    renderAvec()
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    await user.type(screen.getByLabelText('Débute le'), local(48))
+    await user.type(screen.getByLabelText('Termine le'), local(24))
+    expect(screen.getByRole('alert')).toHaveTextContent('La fin doit être après le début.')
+    expect(screen.getByRole('button', { name: 'Suivant' })).toBeDisabled()
+  })
+
+  it('une date lointaine se dit en mois, sans code interne', async () => {
+    const user = userEvent.setup()
+    const { container } = renderAvec()
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    await user.type(screen.getByLabelText('Débute le'), local(1602))
+    await user.type(screen.getByLabelText('Termine le'), local(1604))
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    expect(screen.getByTestId('maintenance-wizard-banner-preview')).toHaveTextContent('dans 2 mois')
+    expect(container.textContent).not.toMatch(/NTOBS/)
+  })
+})
