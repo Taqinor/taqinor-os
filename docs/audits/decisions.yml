@@ -8760,7 +8760,7 @@ decisions:
         texte: "Toujours 1…N après tout repavage complet, comme l'écrivait le texte d'origine de la tâche ; l'affectation manuelle des chaînes est alors purgée ou signalée"
     reponse: invariant_si_cable
     date: "2026-12-23"
-    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; recommandation de la note du 21/12 dans la tâche ; S'ÉCARTE du « choix tranché » du texte d'origine d'ACAL1720 : un plan de pose câblé peut donc encore commencer après 1 ; aucun code changé"
+    source: "CONFIRMÉE par le fondateur le 02/01/2027 (« Garder si câblé », outil de question) ; à l'origine : prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; recommandation de la note du 21/12 dans la tâche ; S'ÉCARTE du « choix tranché » du texte d'origine d'ACAL1720 : un plan de pose câblé peut donc encore commencer après 1 ; aucun code changé"
     taches: [ACAL1720]
   - id: D-ACAL-362
     question: "ACAL2025 et ACAL2013 disent que le devis n'est « jamais une source » : le devis lié peut-il encore donner l'onduleur quand la conception n'en désigne aucun ?"
@@ -10996,3 +10996,16 @@ decisions:
     date: "2027-01-02"
     source: "fondateur, réponse du 02/01/2027 (« Garder le calcul, alerter », outil de question)"
     taches: []
+  - id: D-ACAL-424
+    question: "ACAL487 — soleil animé (heure et mois) sur la vue 3D publique : autorisé le 21/11 (D-ACAL-38), mais la page hôte appartient au site web et n'est pas routée. Qu'en fait-on ?"
+    options:
+      - cle: plan_du_site
+        texte: "Passer au plan du site : la tâche quitte le compte du calepinage et rejoint le plan du site web avec sa moitié ACAL1026 ; la campagne calepinage finit sans elle"
+      - cle: construire_ici
+        texte: "La construire dans cette campagne"
+      - cle: abandonner
+        texte: "L'abandonner"
+    reponse: plan_du_site
+    date: "2027-01-02"
+    source: "fondateur, réponse du 02/01/2027 (« Passer au plan du site », outil de question)"
+    taches: [ACAL487, ACAL1026]

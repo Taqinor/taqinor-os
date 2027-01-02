@@ -290,3 +290,6 @@ Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
 - Chaînes automatiques (D-ACAL-421) : la composition et le refus « chaîne trop courte » utilisent la même température que le contrôle ; les dossiers enregistrés gardent leurs chaînes tant qu'on ne les recompose pas ; même liste montrée avant la mise en ligne.
 - Tension de démarrage (D-ACAL-422, 02/01/2027) : un SIXIÈME contrôle « tension de démarrage de l'onduleur », à l'écran et au rapport d'étude ; sous le démarrage = alerte, et le devis n'est plus « prêt à envoyer » tant qu'elle n'est pas levée.
 - Production sous le démarrage (D-ACAL-423, 02/01/2027) : la simulation garde son calcul, la production affichée ne change pas ; c'est le contrôle de démarrage qui alerte et bloque. Aucune simulation rangée n'est périmée.
+- Numéros des panneaux après une pose refaite (D-ACAL-361, ACAL1720) : CONFIRMÉ par le fondateur le 02/01/2027 — un pan câblé garde ses numéros, les autres repartent de 1 ; aucun code neuf.
+- Soleil animé de la vue 3D publique (D-ACAL-424, ACAL487) : passe au plan du site web avec ACAL1026 ; hors du compte du calepinage.
+- Liste des devis touchés (ACAL2147, ACAL2148) : tirée du vrai ERP en lecture seule et montrée au fondateur le 02/01/2027 — 6 devis, tous sur l'option « avec batterie » (3 brouillons, 3 envoyés), aucun sur les deux productions.
