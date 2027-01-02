@@ -94,11 +94,17 @@ Une règle écrite y répond déjà, ou aucune autre option sérieuse n'existe. 
   Dynamics au téléphone. Adresses : `recherche/SYNTHESE-RECHERCHE.md` § 3.3.
 - **Mots d'ambiance** : calme, net, rangé, franc, lumineux sur nuit.
 
-## D. Apparue en construisant (pas tranchée, rien n'a été changé)
+## D. Apparue en construisant : RÉPONDUE par Reda le 02/01/2027, transmise par le poste (session Ventes)
+
+**« Whole team »** : « Commercial responsable » voit les relances de toute l'équipe sur l'accueil, et l'écran le dit
+(« relances de l'équipe », « (équipe) » sous la tuile CRM). Les autres rôles hors Directeur et Administrateur : les leurs.
+**Écart constaté dans le registre des rôles, rien changé** : « Responsable », « Utilisateur » et « Admin Ventes » voient eux
+aussi tous les leads du CRM, donc les relances de tous ; « Viewer » voit celles de son équipe. L'écran leur écrit « équipe ».
+Les limiter demande de changer leur portée, ou que l'accueil filtre par propriétaire : à confirmer. Question d'origine :
 
 Les chiffres de relance CRM de l'accueil suivent ce que le rôle voit dans le CRM. « Commercial responsable » voit tous les
 leads, donc reçoit les relances de toute la société, alors que H3 dit « ceux de la personne » hors Directeur et
-Administrateur. Deux choix : garder (il dirige l'équipe), ou ne lui montrer que les siennes. Gardé tel quel en attendant.
+Administrateur. Deux choix : garder (il dirige l'équipe), ou ne lui montrer que les siennes.
 
 ## À dire en montrant les maquettes
 - « Approuver et envoyer » est une proposition : aujourd'hui, approuver une remise débloque l'envoi sans envoyer.

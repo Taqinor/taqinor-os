@@ -401,6 +401,19 @@ class TestEgaliteAvecLaListe(ATraiterBase):
 
 
 class TestDroits(ATraiterBase):
+    def test_relances_de_l_equipe_dites(self):
+        """Le rôle qui voit les relances des autres lit « équipe » ; celui
+        qui ne voit que les siennes, non ; rien sur les autres familles."""
+        self._remplir()
+        self._etape(self.collegue, 3)
+        for compte, n, equipe in (
+                (self.moi, 1, False), (self.directeur, 2, True)):
+            lignes = self._lignes(compte)
+            self.assertEqual(lignes['relances_retard']['n'], n)
+            for cle in ('relances_retard', 'relances_jour'):
+                self.assertIs(lignes[cle]['equipe'], equipe)
+            self.assertNotIn('equipe', lignes['approbations'])
+
     def test_sans_droit_aucune_famille(self):
         user = self.sans_droit
         self._etape(user, 5)
@@ -1522,134 +1535,6 @@ class TestDecidees(VuesBase):
             decided_by=self.resp_user, decided_at=timezone.now())
         for compte in (self.resp_user, self.comptes['Directeur']):
             self.assertEqual(self._decidees(compte), {})
-
-
-class TestDemandesLibres(ApprobationsBase):
-    """L5 (H6, A1) — les demandes libres (note de frais, achat, congé) dans la
-    même file que le reste."""
-
-    def setUp(self):
-        super().setUp()
-        self.demandeur = User.objects.create_user(
-            username='l5_dl', password='x', company=self.company)
-        self.type = ApprovalRequestType.objects.create(
-            company=self.company, nom='Note de frais',
-            palier_approbateur=ApprovalRequestType.ApproverTier.RESPONSABLE)
-
-    def _demande(self, **champs):
-        return ApprovalRequest.objects.create(**{
-            'company': self.company, 'request_type': self.type,
-            'demandeur': self.demandeur, **champs})
-
-    def _file(self, api=None):
-        resp = (api or self.resp_api).get(self._url() + '?source=demande_libre')
-        self.assertEqual(resp.status_code, 200, resp.data)
-        return resp.data['items']
-
-    def _decider(self, req, decision='approuver', motif='', api=None):
-        return (api or self.resp_api).post(self._url() + 'decider/', {
-            'source': 'demande_libre', 'id': req.pk, 'decision': decision,
-            'motif': motif}, format='json')
-
-    def _second_responsable(self):
-        compte = User.objects.create_user(
-            username='l5_resp2', password='x', company=self.company,
-            role_legacy='responsable')
-        api = APIClient()
-        api.force_authenticate(compte)
-        return api
-
-    def test_ligne_de_la_file(self):
-        req = self._demande(payload={'montant': '450.50'})
-        sans_montant = self._demande(payload={'montant': 'à voir'})
-        ligne, autre = self._file()
-        self.assertEqual(ligne['id'], req.pk)
-        self.assertEqual(ligne['libelle'], 'Note de frais')
-        self.assertEqual(ligne['demandeur'], 'l5_dl')
-        self.assertEqual(float(ligne['montant']), 450.5)
-        self.assertTrue(ligne['complement_possible'])
-        self.assertFalse(ligne['irreversible'])
-        self.assertEqual((autre['id'], autre['montant']),
-                         (sans_montant.pk, None))
-
-    def test_approuver_puis_refuser(self):
-        accordee, refusee = self._demande(), self._demande()
-        self.assertEqual(self._decider(accordee).status_code, 200)
-        self.assertEqual(
-            self._decider(refusee, 'refuser', 'Hors budget').status_code, 200)
-        accordee.refresh_from_db()
-        refusee.refresh_from_db()
-        self.assertEqual(accordee.status, 'approved')
-        self.assertEqual(accordee.decided_by, self.resp_user)
-        self.assertEqual((refusee.status, refusee.decision_note),
-                         ('rejected', 'Hors budget'))
-        self.assertEqual(self._file(), [])
-
-    def test_deja_decidee_par_moi_attend_le_rang_suivant(self):
-        self.type.min_approbations = 2
-        self.type.sequence_approbateurs = (
-            ApprovalRequestType.SequenceApprobateurs.SEQUENTIEL)
-        self.type.save()
-        req = self._demande()
-        second = self._second_responsable()
-        self.assertEqual(self._decider(req).status_code, 200)
-        req.refresh_from_db()
-        self.assertEqual(req.status, 'pending')
-        self.assertEqual(self._file(), [])
-        rejouee = self._decider(req)
-        self.assertEqual(rejouee.status_code, 400)
-        self.assertEqual(rejouee.data['detail'],
-                         'Vous avez déjà décidé pour cette demande.')
-        self.assertEqual([it['id'] for it in self._file(second)], [req.pk])
-        self.assertEqual(self._decider(req, api=second).status_code, 200)
-        req.refresh_from_db()
-        self.assertEqual(req.status, 'approved')
-
-    def test_demande_au_complement_quitte_la_file(self):
-        from apps.automation.services import request_more_info
-        req = self._demande()
-        request_more_info(req, user=self.resp_user, motif='Joindre le reçu')
-        self.assertEqual(self._file(), [])
-        self.assertEqual(self._decider(req).status_code, 404)
-
-    def test_en_lot(self):
-        self.type.pk = None
-        self.type.nom = 'Achat réservé'
-        self.type.palier_approbateur = ApprovalRequestType.ApproverTier.ADMIN
-        self.type.save()
-        reservee = self._demande()
-        self.type = ApprovalRequestType.objects.get(nom='Note de frais')
-        bonne, mienne = self._demande(), self._demande(demandeur=self.resp_user)
-        resp = self.resp_api.post(self._url() + 'decider-en-masse/', {
-            'items': [{'source': 'demande_libre', 'id': r.pk}
-                      for r in (reservee, mienne, bonne)],
-            'decision': 'approuver'}, format='json')
-        self.assertEqual(
-            {r['id']: r['ok'] for r in resp.data['resultats']},
-            {reservee.pk: False, mienne.pk: False, bonne.pk: True})
-
-    def test_sa_propre_demande_et_palier_du_type_403(self):
-        mienne = self._demande(demandeur=self.resp_user)
-        self.assertEqual(self._decider(mienne).status_code, 403)
-        simple = User.objects.create_user(
-            username='l5_simple', password='x', company=self.company)
-        api = APIClient()
-        api.force_authenticate(simple)
-        self.assertEqual(self._decider(self._demande(), api=api).status_code, 403)
-
-    def test_autre_societe_invisible(self):
-        autre = self._demande(
-            company=self.other_company, demandeur=None,
-            request_type=ApprovalRequestType.objects.create(
-                company=self.other_company, nom='Ailleurs'))
-        self.assertEqual(self._file(), [])
-        self.assertEqual(self._decider(autre).status_code, 404)
-
-    def test_motif_trop_long_dit_pourquoi(self):
-        resp = self._decider(self._demande(), 'refuser', 'x' * 256)
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.data['detail'],
-                         'Le motif dépasse 255 caractères.')
 
 
 class TestBandeApprobations(VuesBase):

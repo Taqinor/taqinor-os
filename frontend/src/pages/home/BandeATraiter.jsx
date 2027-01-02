@@ -11,6 +11,7 @@ const VISIBLES_AU_TELEPHONE = 4
 
 const plur = (n, un, plusieurs) => (n > 1 ? plusieurs : un)
 const enRetard = <span className="home-menu-bande-retard">en retard</span>
+const deLEquipe = (l) => (l.equipe ? ' de l’équipe' : '')
 const dontRetard = (l) => (l.en_retard > 0
   ? <>{`, dont ${l.en_retard} `}{enRetard}</> : null)
 
@@ -23,12 +24,12 @@ const FAMILLES = {
   relances_retard: {
     nom: 'Relances en retard',
     action: 'Commencer',
-    mots: (l) => <>{`${plur(l.n, 'relance', 'relances')} `}{enRetard}</>,
+    mots: (l) => <>{`${plur(l.n, 'relance', 'relances')}${deLEquipe(l)} `}{enRetard}</>,
   },
   relances_jour: {
     nom: 'Relances du jour',
     action: 'Commencer',
-    mots: (l) => `${plur(l.n, 'relance', 'relances')} aujourd’hui`,
+    mots: (l) => `${plur(l.n, 'relance', 'relances')}${deLEquipe(l)} aujourd’hui`,
   },
   visites: {
     nom: 'Visites',

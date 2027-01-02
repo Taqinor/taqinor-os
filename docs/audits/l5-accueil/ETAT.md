@@ -41,6 +41,7 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
 10. À jouer, ajoutés le 02/01 : un technicien et un compte « Utilisateur » devant un document sans approbateur ; une note de frais
     avec photo envoyée du téléphone, puis ouverte par le responsable avant de décider (le stockage de fichiers manque ici :
     jamais vu en vrai) ; « 1.250 » en montant ; le Directeur sur sa propre demande d'achat ; demande complétée ⇒ avis.
+    « Commercial responsable » : bande « relances de l'équipe », tuile CRM « (équipe) » ; un « Commercial » : ni l'un ni l'autre.
 11. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 
 **CI** : verte sur `201f416954` (lots 1 et 2). Les lots 3 et 4 n'ont PAS passé la CI (PR fermée).
@@ -90,9 +91,9 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Pièce jointe fermée à celui qui décide | corrigé, et « Nouvelle demande » permet d'en joindre une |
 | Achats et circuits décidés absents des onglets de suivi | l'écran le dit ; les servir : ACHT2038, ASEC102 |
 | L'achat du Directeur lui-même passait sans motif | corrigé dans la boîte ; route directe et séparation stricte : ACHT2037 |
-| Lot du moteur de circuits : ordre des étapes, propre demande du Directeur | PAS corrigé sur la branche (fichiers de `securite`, hors périmètre) : `circuits-et-ma-file.patch`, prêt et testé, règle ASEC98, ASEC100, ASEC101 |
+| Lot du moteur de circuits : ordre des étapes, propre demande du Directeur | PAS corrigé sur la branche (fichiers de `securite`, hors périmètre) : `circuits-et-ma-file.patch`, prêt, règle ASEC98, ASEC100, ASEC101. Le poste Ventes propose d'élargir le périmètre : cette session a reçu l'interdit dans le brief de Reda et attend son mot à lui ; **le poste l'applique**. Essayé sur une copie jetable : `core` + `records` 3 985 tests, 3 échecs d'environnement connus ; `lint-imports` 23 gardés, 0 cassé |
 | Le suppléant et la demande de l'absent | le texte était faux, pas le code (§ 5) |
-| Chiffres de relance de « Commercial responsable » | à Reda : `decisions-a-poser.md` § D |
+| Chiffres de relance de « Commercial responsable » | répondu « Whole team » (02/01, par le poste) ; l'écran écrit « équipe ». Écart sur trois autres rôles : `decisions-a-poser.md` § D |
 
 | Contrôle joué ici le 02/01, lot 5 entier | Résultat |
 |---|---|

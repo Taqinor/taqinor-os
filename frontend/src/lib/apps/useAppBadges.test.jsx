@@ -24,6 +24,8 @@ describe('L5 H2 — badgesDepuisLignes', () => {
     })
     expect(badgesDepuisLignes([ligne('visites', 3), ligne('taches', 1)]))
       .toEqual({ visites: '3 visites', taches: '1 tâche' })
+    expect(badgesDepuisLignes([{ ...ligne('relances_retard', 7), equipe: true }]))
+      .toEqual({ crm: '7 en retard (équipe)' })
     expect(badgesDepuisLignes([])).toEqual({})
   })
 })

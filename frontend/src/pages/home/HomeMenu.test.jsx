@@ -793,6 +793,18 @@ describe('L5 H1 — la bande « À traiter »', () => {
   })
   const bande = () => screen.getByTestId('bande-a-traiter')
 
+  it('le chiffre de l’équipe se dit : bande et tuile CRM', async () => {
+    aTraiterMock.mockImplementation(() => servir([
+      ligne('relances_retard', 7, { en_retard: 7, equipe: true }),
+      ligne('relances_jour', 1, { equipe: true }),
+    ]))
+    renderHome()
+    await screen.findByTestId('bande-a-traiter')
+    expect(bande()).toHaveTextContent('7relances de l’équipe en retard')
+    expect(bande()).toHaveTextContent('1relance de l’équipe aujourd’hui')
+    expect(celluleDe('CRM')).toHaveTextContent('7 en retard (équipe)')
+  })
+
   it('une ligne par famille, accordée, précision telle quelle, au-dessus de la grille', async () => {
     aTraiterMock.mockImplementation(() => servir([
       ligne('approbations', 6, { en_retard: 2, precision: 'La plus ancienne : 5 jours' }),

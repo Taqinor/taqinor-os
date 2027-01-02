@@ -34,6 +34,13 @@ def _famille(n, en_retard, precision):
     return {'n': n, 'en_retard': en_retard, 'precision': precision}
 
 
+def _de_l_equipe(ligne, user):
+    """``equipe`` : les relances suivent la portée du rôle dans le CRM ; qui
+    voit plus que les siennes lit le chiffre de l'équipe, et l'écran le dit
+    (réponse de Reda du 02/01/2027)."""
+    return ligne and {**ligne, 'equipe': user.record_scope() != 'self'}
+
+
 def _nom(prenom, nom):
     return ' '.join(p.strip() for p in (prenom, nom) if p and p.strip())
 
@@ -62,9 +69,9 @@ def _relances_retard(request):
         return None
     premiere = etapes.first()
     nom = _nom(premiere.lead.prenom, premiere.lead.nom)
-    return _famille(n, n, (
+    return _de_l_equipe(_famille(n, n, (
         f'La plus ancienne : {nom}, prévue le {premiere.due_date:%d/%m}.'
-        if nom else None))
+        if nom else None)), user)
 
 
 def _relances_jour(request):
@@ -80,7 +87,8 @@ def _relances_jour(request):
         return None
     premier = leads.values('prenom', 'nom').first()
     nom = _nom(premier['prenom'], premier['nom'])
-    return _famille(n, 0, f'Dont {nom}.' if nom else None)
+    return _de_l_equipe(
+        _famille(n, 0, f'Dont {nom}.' if nom else None), user)
 
 
 def _visites(request):
@@ -153,6 +161,7 @@ _LIGNE = inline_serializer('ReportingATraiterLigne', {
     'n': drf_serializers.IntegerField(),
     'en_retard': drf_serializers.IntegerField(allow_null=True),
     'precision': drf_serializers.CharField(allow_null=True),
+    'equipe': drf_serializers.BooleanField(required=False),
     'lien': drf_serializers.CharField(),
 }, many=True)
 

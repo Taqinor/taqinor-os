@@ -8,6 +8,8 @@ cloud le 01/01/2027. Questions complètes : `docs/audits/l5-accueil/decisions-a-
 - **H2, chiffre d'une tuile.** Le nombre de choses qui attendent la personne dans l'application, sinon aucun chiffre.
   Jamais de kWc, de dirhams ni de note sur une tuile.
 - **H3.** Hors Directeur et Administrateur, l'accueil ne montre que les chiffres de la personne (suit D-ALEC-2).
+  Précisé par Reda le 02/01/2027 (« Whole team », transmis par le poste) : « Commercial responsable » voit les relances de
+  toute l'équipe, et l'écran écrit que c'est le chiffre de l'équipe.
 - **H4, qui voit quoi.** Chacun voit ce qu'il peut décider, plus « Mes demandes ». Le Directeur voit tout.
 - **H5, suppléance.** Pendant les dates choisies, le suppléant est averti, voit et décide ; chaque décision est notée « au
   nom de ». Date de fin obligatoire.

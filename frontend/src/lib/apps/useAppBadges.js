@@ -13,7 +13,7 @@ const plur = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 /* H2 — le chiffre d'une tuile : les choses qui attendent la personne dans
    l'application, dites avec leur mot ; les autres familles n'en posent aucun. */
 const TUILES = {
-  relances_retard: ['crm', (n) => `${n} en retard`],
+  relances_retard: ['crm', (n, l) => `${n} en retard${l.equipe ? ' (équipe)' : ''}`],
   visites: ['visites', (n) => plur(n, 'visite')],
   taches: ['taches', (n) => plur(n, 'tâche')],
   approbations: ['approbations', (n) => `${n} à approuver`],
@@ -21,9 +21,9 @@ const TUILES = {
 
 /** `{ [cleApp]: « 7 en retard » }` depuis les lignes de `a-traiter`. */
 export function badgesDepuisLignes(lignes) {
-  return Object.fromEntries(lignes.flatMap(({ cle, n }) => {
-    const tuile = TUILES[cle]
-    return tuile ? [[tuile[0], tuile[1](n)]] : []
+  return Object.fromEntries(lignes.flatMap((l) => {
+    const tuile = TUILES[l.cle]
+    return tuile ? [[tuile[0], tuile[1](l.n, l)]] : []
   }))
 }
 
