@@ -61,5 +61,7 @@ export function oublierDevis(devis, utilisateur, magasin) {
         || String(brouillon?.creation?.devis ?? '') === String(devis)
       if (concerne && deCeCompte(brouillon, utilisateur)) magasin.removeItem(nom)
     })
-  } catch { /* stockage indisponible : rien n'y était gardé */ }
+  } catch (e) {
+    console.warn('Saisie gardée non effacée : stockage de cet appareil indisponible.', e)
+  }
 }

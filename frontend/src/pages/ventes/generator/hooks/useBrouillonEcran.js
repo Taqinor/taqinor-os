@@ -243,7 +243,9 @@ export function useBrouillonEcran(ctx) {
           ...(auteur == null ? {} : { auteur }), data: draftSnapshot,
         }))
         magasin.setItem(`taqinor:draft:${cle}`, JSON.stringify(valeur))
-      } catch { /* stockage indisponible : aucun brouillon ne reviendra non plus */ }
+      } catch (e) {
+        console.warn('Saisie non gardée : stockage de cet appareil indisponible.', e)
+      }
     },
   }
   // QJR581 — un brouillon local d'édition n'est repris que s'il porte la
