@@ -35,7 +35,7 @@ Bonjour, notre visite prévue le {ancienne_date} est déplacée au {date}. Votre
 ```
 
 ### 4. Rendez-vous annulé
-Proposé aux mêmes endroits, quand on retire la date ou qu'on annule un ticket qui avait une visite à venir. Il ne promet pas de nouvelle date.
+Proposé quand on annule depuis sa fiche un ticket qui avait une visite à venir, ou quand on retire la date depuis la liste. Il ne promet pas de nouvelle date.
 
 ```text
 Bonjour, notre visite prévue le {ancienne_date} est annulée. Votre numéro de suivi : {reference}. Pour toute question, répondez à ce message. {societe}
