@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -7,6 +7,9 @@ import gedApi from '../../api/gedApi'
 import PublicDepotPage from './PublicDepotPage.jsx'
 import PublicPartagePage from './PublicPartagePage.jsx'
 
+// D-PP-28 — l'arabe ne se montre qu'une fois relu : chaque test dit où l'on en est.
+const relecture = vi.hoisted(() => ({ faite: false }))
+vi.mock('../../features/ged/public/relecture', () => ({ get ARABE_RELU() { return relecture.faite } }))
 const livrer = vi.hoisted(() => vi.fn())
 // jsdom ne décode aucune image : chaque test dit ce que le téléphone en fait.
 const decoder = vi.hoisted(() => vi.fn(async (f) => f))
@@ -187,6 +190,32 @@ beforeEach(() => {
 })
 
 describe('DT-57 — pages publiques en arabe', () => {
+  beforeEach(() => { relecture.faite = true })
+  afterEach(() => { relecture.faite = false })
+
+  it('D-PP-28 — avant la relecture : ni bouton ni arabe, même pour un client arabophone', async () => {
+    relecture.faite = false
+    gedApi.getDepotPublic.mockResolvedValue({ data: { societe: 'Taqinor', formats: [], langue: 'ar' } })
+    renderAt('/ged/depot/dep-1')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Taqinor vous demande un document')
+    expect(screen.getByRole('main')).toHaveAttribute('dir', 'ltr')
+    expect(screen.queryByRole('button', { name: 'العربية' })).toBeNull()
+  })
+
+  it('FR-7 — relu : le client arabophone arrive en arabe, et garde le français s’il le choisit', async () => {
+    gedApi.getDepotPublic.mockResolvedValue({ data: { societe: 'Taqinor', formats: [], langue: 'ar' } })
+    const { unmount } = renderAt('/ged/depot/dep-1')
+    await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('dir', 'rtl'))
+    await userEvent.click(screen.getByRole('button', { name: 'Français' }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Taqinor vous demande un document')
+    expect(screen.getByRole('main')).toHaveAttribute('dir', 'ltr')
+    unmount()
+    gedApi.getDepotPublic.mockResolvedValue({ data: { societe: 'Taqinor', formats: [], langue: 'fr' } })
+    renderAt('/ged/depot/dep-1')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Taqinor vous demande un document')
+    expect(screen.getByRole('button', { name: 'العربية' })).toBeInTheDocument()
+  })
+
   it('« العربية » passe la page de droite à gauche ; « facture-12.pdf » et les nombres gardent leur ordre', async () => {
     gedApi.getDepotPublic.mockResolvedValue({ data: {
       societe: 'Taqinor', message: 'Votre facture, SVP', formats: ['application/pdf'], taille_max_octets: 10485760, quota_fichiers_restant: 2 } })

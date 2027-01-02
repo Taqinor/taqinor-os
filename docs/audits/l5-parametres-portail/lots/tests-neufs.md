@@ -128,3 +128,4 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] FR-5 — effacer une personne coupe ses liens de documents. Nouveau fichier car : nouveau module `effacement.py` : `backend/django_core/apps/ged/tests/test_effacement_liens.py`.
 - [x] FR-4 — ce que Documents écrit dans la cloche, et où mène chaque ligne. Nouveau fichier car : nouveau module `avis.py` : `backend/django_core/apps/ged/tests/test_avis.py`.
 - [x] FR-6 — « Ne concerne aucune fiche ». Nouveau fichier car : `test_droits_des_documents.py` joue le tableau « geste × fiche » et rien d'autre : `backend/django_core/apps/ged/tests/test_aucune_fiche.py`.
+- [x] FR-7 — la langue du client sur un lien public. Nouveau fichier car : nouveau module `langue_client.py` : `backend/django_core/apps/ged/tests/test_langue_client.py`.

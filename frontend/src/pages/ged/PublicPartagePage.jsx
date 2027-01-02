@@ -57,11 +57,11 @@ function LesDocuments({ documents, occupe, onTelecharger }) {
 
 export default function PublicPartagePage() {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   // loading | panne | invalid | pret
   const [status, setStatus] = useState('loading')
   const [infos, setInfos] = useState(null)
+  const langue = useLanguePublique(infos?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
   const [password, setPassword] = useState('')
   // repos | envoi | panne | fini

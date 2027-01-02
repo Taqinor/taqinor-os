@@ -44,13 +44,13 @@ const CHAMP_SAISIE = new Set(['texte', 'date', 'case'])
 
 export default function PublicSignaturePage({ mode = 'signature' }) {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   const signataireMode = mode === 'signataire'
 
   // loading | panne | valid | invalid | done (« merci » : signé ou refusé, et seulement cela)
   const [status, setStatus] = useState('loading')
   const [demande, setDemande] = useState(null)
+  const langue = useLanguePublique(demande?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
 
   // Consentement + saisies.

@@ -130,10 +130,10 @@ function Formulaire({ token, info, langue }) {
 
 export default function PublicDepotPage() {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   const [status, setStatus] = useState('loading') // loading | panne | valid | invalid
   const [info, setInfo] = useState(null)
+  const langue = useLanguePublique(info?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
 
   const lire = useCallback(() => gedApi.getDepotPublic(token)

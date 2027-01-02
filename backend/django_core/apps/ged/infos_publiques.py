@@ -7,6 +7,7 @@ from apps.parametres.selectors import company_identity, nom_intervenant
 from apps.records.storage import regles_de_fichier
 
 from . import selectors
+from .langue_client import langue_du_lien
 from .partage_plusieurs import documents_du_partage
 
 
@@ -17,11 +18,13 @@ def de_qui(lien):
         'telephone': societe['telephone'],
         'envoye_par': nom_intervenant(lien.created_by, lien.company),
         'expires_at': lien.expires_at,
+        'langue': langue_du_lien(lien),
     }
 
 
 def infos_partage(partage):
-    """DT-16 — le nom du document reste caché tant qu'un mot de passe le garde."""
+    """DT-16 — le nom du document, et la langue de la personne (D-PP-34), restent
+    cachés tant qu'un mot de passe les garde."""
     protege = partage.has_password
     documents = documents_du_partage(partage)
     lisibles = [] if protege else [
@@ -29,6 +32,7 @@ def infos_partage(partage):
         for d in documents]
     return {
         **de_qui(partage),
+        **({'langue': ''} if protege else {}),
         'mot_de_passe_requis': protege,
         'document_nom': '' if protege else partage.document.nom,
         'mime': lisibles[0]['mime'] if lisibles else '',
