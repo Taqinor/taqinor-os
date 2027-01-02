@@ -788,7 +788,7 @@ MOTIF_FORMULAIRE_SEUL = 'Cette étape porte un formulaire : décidez-la seule.'
 
 
 def _approuver_en_masse_suppleant(company, user, steps, motif):
-    """L5 (H5) — le lot d'un suppléant sans palier propre, que
+    """L5 (H5) — le lot d'un suppléant sans droit propre, que
     ``core.workflow.approuver_en_masse`` refuse en entier : mêmes bornes (une
     seule nature de demande), chaque étape décidée « au nom de » par le chemin
     d'une décision seule."""
@@ -860,8 +860,7 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
         return resultats
 
     # Une étape tenue d'un absent se décide « au nom de » : par l'autre chemin.
-    if (not core_workflow.a_palier_approbateur(user)
-            or any(droits[s.id].au_nom_de for s in steps)):
+    if any(droits[s.id].au_nom_de for s in steps):
         return resultats + _approuver_en_masse_suppleant(
             company, user, steps, motif)
 

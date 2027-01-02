@@ -173,8 +173,13 @@ def _droit_palier(demandeur_id, decideur):
     ``automation.services.verifier_decideur_approval`` et
     ``core.workflow.verifier_decideur``. H7 — celle du Directeur lui revient,
     en passe-outre ; l'Administrateur garde sa décision journalisée."""
-    if not decideur.approbateur:
-        return Droit(False, MOTIF_PALIER)
+    return _droit_hors_sa_demande(
+        demandeur_id, decideur, decideur.approbateur, MOTIF_PALIER)
+
+
+def _droit_hors_sa_demande(demandeur_id, decideur, peut, refus):
+    if not peut:
+        return Droit(False, refus)
     if decideur.est(demandeur_id):
         if not decideur.admin:
             return Droit(False, MOTIF_PROPRE_DEMANDE)
@@ -184,8 +189,8 @@ def _droit_palier(demandeur_id, decideur):
 
 def _droit_palier_ou_suppleant(objet, demandeur_id, decideur, etape=None):
     """``_droit_palier``, sinon celui d'un absent qu'il remplace (H5). G1 —
-    avec ``etape``, le rôle qu'elle demande s'y ajoute, pour l'un comme pour
-    l'autre."""
+    avec ``etape``, ``core.workflow.peut_decider_etape`` remplace le palier,
+    pour l'un comme pour l'autre."""
     from apps.automation.services import delegant_pour
     from core import workflow as core_workflow
 
@@ -193,12 +198,14 @@ def _droit_palier_ou_suppleant(objet, demandeur_id, decideur, etape=None):
         return (core_workflow.a_palier_approbateur(compte) if etape is None
                 else core_workflow.peut_decider_etape(compte, etape))
 
-    droit = _droit_palier(demandeur_id, decideur)
+    if etape is None or not etape.step_def.role_requis.strip():
+        refus = MOTIF_PALIER
+    else:
+        refus = core_workflow.motif_refus_etape(etape)
+    droit = _droit_hors_sa_demande(
+        demandeur_id, decideur, peut(decideur.user), refus)
     if droit.peut:
-        if peut(decideur.user):
-            return droit
-        droit = Droit(False, core_workflow.MOTIF_ROLE.format(
-            etape.step_def.role_requis))
+        return droit
     absent = delegant_pour(
         decideur.user, company_id=objet.company_id, demandeur_id=demandeur_id,
         peut=peut, delegants=decideur.delegants())

@@ -180,9 +180,12 @@ class EtapeAuRoleRequisTests(TestCase):
                 ('Directeur', ['roles_gerer', 'passe_outre_directeur']),
                 ('Administrateur', ['roles_gerer']),
                 ('Commercial responsable', ['users_voir']),
-                ('Technicien responsable', ['users_voir']))}
+                ('Technicien responsable', ['users_voir']),
+                ('Commercial', ['crm_voir']),
+                ('Technicien', ['installations_voir']),
+                ('Magasinier', ['stock_voir']))}
 
-    def _etape(self, role):
+    def _etape(self, role, demandeur=None):
         wf = WorkflowDefinition.objects.create(
             company=self.company, code=f'g1-{role}', nom=role)
         WorkflowStepDefinition.objects.create(
@@ -190,7 +193,7 @@ class EtapeAuRoleRequisTests(TestCase):
             type_approbation=WorkflowStepDefinition.APPROBATION_ROLE)
         return core_workflow.etape_courante_de(
             core_workflow.demarrer_workflow(
-                wf, self.company, self.company, now=NOW))
+                wf, self.company, self.company, user=demandeur, now=NOW))
 
     def _accepte_par(self, compte, step):
         """Les quatre réponses, chaque décision annulée après lecture."""
@@ -229,7 +232,10 @@ class EtapeAuRoleRequisTests(TestCase):
                 ('Responsable', {'Administrateur', *responsables}),
                 ('Responsable commercial', {'Commercial responsable'}),
                 ('Directeur', set()),
-                ('Magasinier', set()),
+                ('Commercial', {'Commercial'}),
+                ('Technicien', {'Technicien'}),
+                ('Magasinier', {'Magasinier'}),
+                ('Chef de chantier', set()),
                 ('', {'Administrateur', *responsables})):
             step = self._etape(role)
             for nom, compte in self.comptes.items():
@@ -255,3 +261,37 @@ class EtapeAuRoleRequisTests(TestCase):
         self.assertEqual(
             (reponses['boite'], reponses['directe'], reponses['lot']),
             (True, True, True))
+
+    def test_un_commercial_absent_se_fait_remplacer_pour_son_etape(self):
+        from apps.automation.models import ApprovalDelegation
+        now = timezone.now()
+        suppleant = self.comptes['Technicien']
+        step = self._etape('Commercial')
+        ApprovalDelegation.objects.create(
+            company=self.company, suppleant=suppleant,
+            delegant=self.comptes['Commercial'],
+            date_debut=now - datetime.timedelta(days=1),
+            date_fin=now + datetime.timedelta(days=1))
+        reponses = self._accepte_par(suppleant, step)
+        self.assertEqual(
+            (reponses['boite'], reponses['directe'], reponses['lot']),
+            (True, True, True))
+
+    def test_le_demandeur_ne_decide_jamais_sa_propre_etape(self):
+        compte = self.comptes['Commercial']
+        self.assertEqual(
+            self._accepte_par(compte, self._etape('Commercial', compte)),
+            dict.fromkeys(
+                ('boite', 'directe', 'lot', 'lot du moteur'), False))
+
+    def test_un_role_nomme_directeur_sans_son_droit_ne_decide_pas(self):
+        from apps.roles.models import Role
+        faux = User.objects.create_user(
+            username='g1 faux', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='directeur',
+                permissions=['crm_voir']))
+        self.assertEqual(
+            self._accepte_par(faux, self._etape('Directeur')),
+            dict.fromkeys(
+                ('boite', 'directe', 'lot', 'lot du moteur'), False))

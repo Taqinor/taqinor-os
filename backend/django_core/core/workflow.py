@@ -753,28 +753,48 @@ def _mots_du_role(libelle):
     return frozenset(sans_accent.casefold().split())
 
 
-def porte_le_role(user, step):
-    """L5 G1 — ``user`` porte-t-il le rôle que demande l'étape ? S'AJOUTE au
-    palier approbateur, ne le remplace jamais. Sans rôle demandé, tout
-    approbateur ; ``None`` (système) et le Directeur toujours.
+#: Ce que ``role_requis`` nomme sans être le nom d'un rôle de la société :
+#: les matrices écrivent le palier, et le Directeur se reconnaît à son droit.
+_PALIERS_NOMMES = (
+    {'admin'}, {'administrateur'}, {'responsable'}, {'directeur'})
 
-    ``role_requis`` est un texte libre : « Administrateur »/``admin`` et
-    « Responsable » désignent un palier (les matrices les écrivent ainsi),
-    tout autre libellé est le nom d'un rôle."""
-    demande = _mots_du_role(step.step_def.role_requis)
-    if user is None or not demande or passe_outre.est_directeur(user):
-        return True
-    if demande in ({'admin'}, {'administrateur'}):
-        return bool(getattr(user, 'is_admin_role', False))
-    if demande == {'responsable'}:
-        return a_palier_approbateur(user)
-    role = getattr(user, 'role', None)
-    return role is not None and _mots_du_role(role.nom) == demande
+
+def role_existe(company, libelle):
+    """``libelle`` désigne-t-il un palier, ou un rôle de ``company`` ?"""
+    mots = _mots_du_role(libelle)
+    return mots in _PALIERS_NOMMES or any(
+        _mots_du_role(nom) == mots
+        for nom in company.roles.values_list('nom', flat=True))
 
 
 def peut_decider_etape(user, step):
-    """Le palier approbateur ET le rôle que demande l'étape."""
-    return a_palier_approbateur(user) and porte_le_role(user, step)
+    """Décision du fondateur du 02/01/2027 (« Named role + Director ») : une
+    étape réservée à un rôle se décide par un compte qui porte CE rôle, quel
+    que soit son palier, et par le Directeur ; personne d'autre. Sans rôle
+    demandé, tout approbateur.
+
+    ``role_requis`` est un texte libre : « Administrateur »/``admin`` et
+    « Responsable » désignent un palier, tout autre libellé est le nom d'un
+    rôle."""
+    if user is None:
+        return False
+    if passe_outre.est_directeur(user):
+        return True
+    demande = _mots_du_role(step.step_def.role_requis)
+    if not demande or demande == {'responsable'}:
+        return a_palier_approbateur(user)
+    if demande in ({'admin'}, {'administrateur'}):
+        return (a_palier_approbateur(user)
+                and bool(getattr(user, 'is_admin_role', False)))
+    role = getattr(user, 'role', None)
+    return (demande != {'directeur'} and role is not None
+            and _mots_du_role(role.nom) == demande)
+
+
+def motif_refus_etape(step):
+    """Pourquoi un compte ne peut pas décider cette étape."""
+    role = step.step_def.role_requis
+    return MOTIF_ROLE.format(role) if role.strip() else MOTIF_PALIER
 
 
 def verifier_decideur(
@@ -783,20 +803,19 @@ def verifier_decideur(
     approbateur. Une décision prise AU NOM d'un délégant (NTWFL3) vaut le
     palier du délégant. ``user=None`` (système) passe toujours. APAR76 —
     refuse aussi le ``demandeur`` qui déciderait sa propre étape. L5 G1 —
-    avec ``step``, exige aussi le rôle que l'étape demande."""
+    avec ``step``, c'est ``peut_decider_etape`` qui répond."""
     from django.core.exceptions import PermissionDenied
 
     if user is None:
         return
     if decide_sa_propre_demande(user, demandeur):
         raise PermissionDenied(MOTIF_PROPRE_DEMANDE)
-    approbateurs = [
-        u for u in (user, on_behalf_of) if a_palier_approbateur(u)]
-    if not approbateurs:
-        raise PermissionDenied(MOTIF_PALIER)
-    if step is not None and not any(
-            porte_le_role(u, step) for u in approbateurs):
-        raise PermissionDenied(MOTIF_ROLE.format(step.step_def.role_requis))
+    comptes = (user, on_behalf_of)
+    if step is None:
+        if not any(a_palier_approbateur(u) for u in comptes):
+            raise PermissionDenied(MOTIF_PALIER)
+    elif not any(peut_decider_etape(u, step) for u in comptes):
+        raise PermissionDenied(motif_refus_etape(step))
 
 
 def decide_step(
@@ -901,9 +920,11 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
     Lève ``ValueError`` si la sélection est vide ou mélange plusieurs
     cohortes (types d'objet ou paliers différents) — aucune approbation
     « à peu près identique » n'est acceptée."""
-    verifier_decideur(user)  # APAR46 — avant tout : jamais un lot partiel
     moment = _resolve_now(now)
     selection = list(steps)
+    # APAR46 — avant tout : qui ne peut en décider aucune est refusé.
+    if not any(peut_decider_etape(user, s) for s in selection):
+        verifier_decideur(user)
     if not selection:
         raise ValueError("Aucune étape sélectionnée.")
 
@@ -933,10 +954,9 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
         if not est_son_tour(step):
             exclusions.append({'step_id': step.pk, 'motif': MOTIF_PAS_SON_TOUR})
             continue
-        if not porte_le_role(user, step):  # L5 G1
+        if user is not None and not peut_decider_etape(user, step):  # L5 G1
             exclusions.append({
-                'step_id': step.pk,
-                'motif': MOTIF_ROLE.format(step.step_def.role_requis)})
+                'step_id': step.pk, 'motif': motif_refus_etape(step)})
             continue
         # H7 — la sienne se décide seule, avec un motif écrit.
         if (user is not None and step.instance.demandeur_id == user.pk
