@@ -32,6 +32,10 @@ function motsInconnus({ corps_fr, corps_darija, placeholders }) {
   return [...new Set(mots)].filter(mot => !placeholders?.includes(mot))
 }
 
+// D-PP-47 — même règle que le serveur : une accolade hors d'un {mot} est refusée.
+const accoladeSeule = (texte) => /[{}]/.test((texte || '').replace(/\{[^{}]*\}/g, ''))
+const ALERTE_ACCOLADE = 'Une accolade est seule ou mal fermée. Ce message ne pourra pas être enregistré.'
+
 // TP-58 — « Modifié » : le texte diffère de l'origine. Un champ vide n'est pas
 // une modification, le texte d'origine part alors à sa place.
 const estModifie = (m) => Boolean((m.corps_fr && m.corps_fr !== m.default_fr)
@@ -55,6 +59,10 @@ export default function MessagesSection({
             Un niveau par e-mail part tout seul au client, avec ce message s&apos;il
             est rempli. Un niveau par WhatsApp, courrier ou appel donne une tâche
             à votre équipe.
+          </p>
+          <p className="mb-3.5 text-[11.5px] text-muted-foreground">
+            Le nom du niveau sert d&apos;objet et son message, s&apos;il est rempli,
+            passe avant le modèle « Rappel de paiement » de l&apos;onglet E-mails.
           </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
@@ -154,11 +162,17 @@ export default function MessagesSection({
                           value={m.corps_fr}
                           onChange={e => setMsgField(m.cle, 'corps_fr', e.target.value)} />
               </Field>
+              {accoladeSeule(m.corps_fr) && (
+                <p className="mb-1 text-[11.5px] text-destructive">{ALERTE_ACCOLADE}</p>
+              )}
               <Field label="Darija (laisser vide = utiliser le Français)" htmlFor={`pe-msg-dr-${m.cle}`}>
                 <Textarea id={`pe-msg-dr-${m.cle}`} className="min-h-[54px] resize-y"
                           value={m.corps_darija}
                           onChange={e => setMsgField(m.cle, 'corps_darija', e.target.value)} />
               </Field>
+              {accoladeSeule(m.corps_darija) && (
+                <p className="mb-1 text-[11.5px] text-destructive">{ALERTE_ACCOLADE}</p>
+              )}
               {/* L774 — aperçu rendu avec valeurs d'exemple substituées. */}
               <div className="mt-1 rounded-md border border-dashed border-border bg-muted/40 p-2">
                 <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">

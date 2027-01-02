@@ -1,4 +1,5 @@
 from django.apps import apps as django_apps
+from django.db import transaction
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
@@ -58,3 +59,12 @@ def invalidate_pdf_cache(sender, instance, created=False, **kwargs):
          .filter(company_id=company_id, statut=STATUT_BROUILLON)
          .exclude(fichier_pdf='').exclude(fichier_pdf__isnull=True)
          .update(fichier_pdf=''))
+
+
+@receiver(post_save, sender='parametres.SettingsAuditLog')
+def alerter_changement_sensible(sender, instance, created=False, **kwargs):
+    """D-PP-43 — après validation seulement : un enregistrement annulé
+    n'alerte personne."""
+    if created:
+        from .alertes import alerter_directeurs
+        transaction.on_commit(lambda: alerter_directeurs(instance))
