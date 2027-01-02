@@ -517,6 +517,11 @@ span.cs-action__forme::before { content: none; }
 .cs-groupe__tete { display: flex; min-height: 32px; align-items: center; }
 .cs-groupe__plier { display: inline-flex; min-height: 32px; align-items: center; gap: 10px; border-radius: var(--r-bouton); color: var(--texte-1); }
 .cs-groupe__plier[aria-expanded='false'] > svg { transform: rotate(-90deg); }
+/* L5S-286 — le filet sous le titre (maquette, au large), celui des lignes ; effacé contre la ligne marquée.
+   Posé hors flux : aucune ligne ne bouge. */
+.cs-coque[data-cadre='plein'] .cs-groupe__tete { position: relative; }
+.cs-coque[data-cadre='plein'] .cs-groupe__tete:not(:last-child)::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; border-bottom: 1px solid var(--filet-fort); }
+.cs-coque[data-cadre='plein'] .cs-groupe__tete:has(+ ul > li[data-marquee]:first-child)::after { border-bottom-color: transparent; }
 .cs-groupe__titre { margin: 0; color: var(--texte-1); font-size: var(--t-18); font-weight: 700; line-height: 24px; }
 .cs-groupe__compte { color: var(--texte-2); font-size: var(--t-13); font-weight: 400; }
 /* Première ligne entière sous 320 px : au large, l'ordre ou l'avis tient sur la rangée du premier titre, à sa droite. */
