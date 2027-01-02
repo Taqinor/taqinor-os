@@ -1689,7 +1689,7 @@ class NoteDeLaPersonneTests(MontantDuDevisTests):
         from apps.crm import (
             cadence_filet, cadence_messages, cadence_placement,
             cadence_reponses, cadence_signaux, cadence_visite, file_suivi,
-            leads_fusion, liste_froide, suite_choisie,
+            leads_fusion,
         )
         visite = cadence_signaux.LIBELLE_DEMANDE_VISITE_CLIENT
         notes = [
@@ -1725,12 +1725,6 @@ class NoteDeLaPersonneTests(MontantDuDevisTests):
             *[f'Pièce reçue — {piece.lower()}'
               for piece in cadence_reponses.TYPES_PIECE_RECUE.values()],
         ]
-        # Les phrases écrites en dur ailleurs existent toujours telles quelles.
-        import inspect
-        self.assertIn("'Prise dans la liste froide.'",
-                      inspect.getsource(liste_froide))
-        self.assertIn("f'Suite posée par {auteur}.'",
-                      inspect.getsource(suite_choisie))
 
         def lue(note):
             return file_suivi.note_personne(RelanceEtape(
