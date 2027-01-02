@@ -1509,17 +1509,15 @@ def annonce_compliance_report(annonce):
     manquants = []
     for user in destinataires:
         lecture = lectures.get(user.pk)
+        ligne = {
+            'user_id': user.pk,
+            'username': user.username,
+            'nom': user.get_full_name() or user.username,
+        }
         if lecture is not None:
-            lus.append({
-                'user_id': user.pk,
-                'username': getattr(user, 'username', ''),
-                'date_lecture': lecture.date_lecture,
-            })
+            lus.append({**ligne, 'date_lecture': lecture.date_lecture})
         else:
-            manquants.append({
-                'user_id': user.pk,
-                'username': getattr(user, 'username', ''),
-            })
+            manquants.append(ligne)
     return {
         'lus': lus, 'manquants': manquants,
         'total_cibles': len(destinataires),

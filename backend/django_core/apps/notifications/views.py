@@ -734,6 +734,7 @@ class WhatsAppTemplateViewSet(SettingsAuditedMixin, TenantMixin,
 _LIGNE_LECTURE = {
     'user_id': serializers.IntegerField(),
     'username': serializers.CharField(),
+    'nom': serializers.CharField(),
 }
 _CONFORMITE = inline_serializer('AnnonceConformite', {
     'lus': inline_serializer('AnnonceConformiteLu', {

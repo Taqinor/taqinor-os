@@ -86,6 +86,7 @@ const notificationsApi = {
   updateAnnonce: (id, data) => api.patch(`/notifications/annonces/${id}/`, data),
   deleteAnnonce: (id) => api.delete(`/notifications/annonces/${id}/`),
   publierAnnonce: (id) => api.post(`/notifications/annonces/${id}/publier/`),
+  conformiteAnnonce: (id) => api.get(`/notifications/annonces/${id}/conformite/`),
   accuserLectureAnnonce: (id) =>
     api.post(`/notifications/annonces/${id}/accuser-lecture/`),
   // XMKT25 — registre des gabarits WhatsApp (créer/soumettre/décider).

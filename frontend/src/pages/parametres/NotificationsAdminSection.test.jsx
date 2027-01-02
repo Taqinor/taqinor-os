@@ -30,6 +30,7 @@ const { apiMock } = vi.hoisted(() => ({
     ciblesAnnonce: vi.fn(() => Promise.resolve({ data: { roles: [], personnes: [] } })),
     createAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     updateAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
+    conformiteAnnonce: vi.fn(),
     publierAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     deleteAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     getWhatsAppTemplates: vi.fn(() => Promise.resolve({ data: [] })),
@@ -341,5 +342,23 @@ describe('Annonces internes : les décisions du Directeur', () => {
     await waitFor(() => expect(apiMock.updateAnnonce).toHaveBeenCalledWith(7, {
       titre: 'Consignes en toiture', corps: 'Harnais.', lecture_obligatoire: false,
     }))
+  })
+
+  it('D2 — dit qui a lu et qui manque, sur demande, pour une lecture obligatoire', async () => {
+    const user = userEvent.setup()
+    apiMock.conformiteAnnonce.mockResolvedValueOnce({ data: {
+      lus: [{ user_id: 1, nom: 'Salma Idrissi', date_lecture: '2027-01-02T10:00:00Z' }],
+      manquants: [{ user_id: 2, nom: 'Karim Bennani' }], total_cibles: 2,
+    } })
+    servir(annonce({ publiee: true, lecture_obligatoire: true }),
+           annonce({ id: 8, titre: 'Simple note', publiee: true }))
+    afficher(<NotificationsAdminSection />)
+    await screen.findByText('Simple note')
+    expect(screen.queryByRole('button', { name: 'Qui a lu : Simple note' })).toBeNull()
+    expect(apiMock.conformiteAnnonce).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Qui a lu : Consignes toiture' }))
+    expect(await screen.findByText('Salma Idrissi, le 02/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('Karim Bennani')).toBeInTheDocument()
+    expect(apiMock.conformiteAnnonce).toHaveBeenCalledWith(7)
   })
 })

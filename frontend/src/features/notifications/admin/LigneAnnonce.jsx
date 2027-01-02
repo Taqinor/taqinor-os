@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Pencil, Send, Trash2 } from 'lucide-react'
 import { Badge, Button, IconButton } from '../../../ui'
 import FormulaireAnnonce from './FormulaireAnnonce'
+import QuiALu from './QuiALu'
 
 /* Une annonce de la liste ; un brouillon se corrige sur place. */
 export default function LigneAnnonce({ annonce: a, estAdmin, onPublier, onSupprimer, onChangee }) {
@@ -45,6 +46,7 @@ export default function LigneAnnonce({ annonce: a, estAdmin, onPublier, onSuppri
           </IconButton>
         )}
       </span>
+      {estAdmin && a.publiee && a.lecture_obligatoire && <QuiALu annonce={a} />}
     </li>
   )
 }
