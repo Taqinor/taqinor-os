@@ -49,3 +49,10 @@ Sur l'arbre des dix correctifs : `core`, `reporting`, `automation`, `records`, `
 91 dans `ged` et 10 dans `installations` (pas de stockage de fichiers ici), noms identiques sur `main` intact ; 4 échecs
 d'environnement déjà connus. Écran (approbations, accueil, menu, activités, SAV) : 607 sur 607. Contrats d'import : 23 sur 23.
 Gardes `backend-lint-fast` : une seule en échec (une ligne trop longue), corrigée depuis.
+
+Rejoué sur le `main` du 02/01 (`6534524df2`) avec les dix correctifs : 3 993 tests. Échecs : les 109 de `ged`, mêmes noms que sur ce
+`main` intact (pas de stockage de fichiers ici), et 2 échecs d'environnement déjà connus.
+
+Mutants : douze règles des correctifs 05 à 08 et 10 retirées une par une, douze fois un test échoue. Au premier passage, une
+survivait : le passe-outre d'achat réservé au Directeur (ACHT2037). Le code était juste, aucun test ne le gardait ; le test est
+ajouté au correctif 08 (module rejoué : 89 sur 89). **Le 08 a donc changé depuis `3fd82599a9` : prendre celui-ci.**
