@@ -20,8 +20,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { FileText } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { Button } from '../../ui'
-import { errMessage } from '../../features/ged/advanced/shared.js'
+import { Button } from '../../ui/Button'
+import { errMessage } from '../../features/ged/messageErreur'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
@@ -44,13 +44,13 @@ const CHAMP_SAISIE = new Set(['texte', 'date', 'case'])
 
 export default function PublicSignaturePage({ mode = 'signature' }) {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   const signataireMode = mode === 'signataire'
 
   // loading | panne | valid | invalid | done (« merci » : signé ou refusé, et seulement cela)
   const [status, setStatus] = useState('loading')
   const [demande, setDemande] = useState(null)
+  const langue = useLanguePublique(demande?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
 
   // Consentement + saisies.

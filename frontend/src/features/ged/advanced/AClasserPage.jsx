@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Link2, Search } from 'lucide-react'
+import { Ban, Link2, Search } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import { Button } from '../../../ui'
 import ExternalLink from '../../../ui/ExternalLink'
 import NomDeFichier from '../../../ui/NomDeFichier'
-import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
+import { annonceAnnulable, CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 import { formatDate } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { useDroitGed } from '../droits'
+import { toastSiMuet } from '../listesGed'
 import LierDialog from '../LierDialog'
 import useLier from '../useLier'
 import { useChargementGed } from './shared.js'
@@ -28,7 +29,7 @@ function Fichier({ doc }) {
   )
 }
 
-function Propositions({ doc, occupe, onRelier, onChercher }) {
+function Propositions({ doc, occupe, onRelier, onChercher, onAucune }) {
   const autre = doc.propositions.length ? 'Une autre fiche' : 'Chercher la fiche'
   return (
     <span className="flex flex-wrap gap-2">
@@ -43,6 +44,10 @@ function Propositions({ doc, occupe, onRelier, onChercher }) {
         onClick={() => onChercher(doc)}>
         <Search className="size-4" aria-hidden="true" /> {autre}
       </Button>
+      <Button size="sm" variant="ghost" disabled={occupe} aria-label={`${doc.nom} ne concerne aucune fiche`}
+        onClick={() => onAucune(doc)}>
+        <Ban className="size-4" aria-hidden="true" /> Ne concerne aucune fiche
+      </Button>
     </span>
   )
 }
@@ -54,31 +59,46 @@ export default function AClasserPage() {
   const { loading, error, load } = useChargementGed(
     async () => setLu((await gedApi.getDocumentsAClasser()).data), 'Impossible de charger les documents à classer.')
   const [relier, envoi] = useLier(load)
+  const [classe, setClasse] = useState(false)
   const { total, documents } = lu
+
+  const remettre = (doc) => gedApi.remettreAClasser(doc.id).then(load)
+    .catch((err) => toastSiMuet(err, 'Le document n’a pas pu être remis dans la liste.'))
+  const aucune = async (doc) => {
+    setClasse(true)
+    try {
+      await gedApi.neConcerneAucuneFiche(doc.id)
+      annonceAnnulable(`« ${doc.nom} » ne concerne aucune fiche. Il reste à sa place.`, () => remettre(doc))
+      await load()
+    } catch (err) {
+      toastSiMuet(err, 'Le document n’a pas pu être classé.')
+    } finally { setClasse(false) }
+  }
 
   const colonnes = [
     { id: 'nom', header: 'Document', accessor: (d) => d.nom, cell: (_, d) => <Fichier doc={d} /> },
     ...(peutRelier ? [{
       id: 'fiches', header: 'À quelle fiche le relier ?', accessor: () => '', sortable: false,
-      cell: (_, d) => <Propositions doc={d} occupe={envoi} onRelier={relier} onChercher={setAChercher} />,
+      cell: (_, d) => <Propositions doc={d} occupe={envoi || classe} onRelier={relier}
+        onChercher={setAChercher} onAucune={aucune} />,
     }] : []),
   ]
   return (
     <ListShell
       className={CARTES_AU_DOIGT}
       title={loading || error ? 'À classer' : `À classer · ${total}`}
-      subtitle="Les documents qui ne sont reliés à aucune fiche. Un clic relie ; le document reste à sa place."
+      subtitle="Les documents qui ne sont reliés à aucune fiche. Un clic relie, ou dit qu’il n’en concerne aucune ; le document reste à sa place."
       columns={colonnes}
       rows={documents}
       loading={loading}
       error={error}
       onRetry={load}
       emptyTitle="Rien à classer"
-      emptyDescription="Chaque document de la bibliothèque est relié à une fiche."
+      emptyDescription="Chaque document de la bibliothèque est relié à une fiche, ou n’en concerne aucune."
     >
       {total > documents.length && (
         <p className="text-sm text-muted-foreground">
-          Les plus récents sont montrés ({documents.length} sur {total}) ; les suivants arrivent à mesure que vous reliez.
+          Les plus récents sont montrés ({documents.length} sur {total}) ; les suivants arrivent à mesure que vous classez.
         </p>
       )}
       {aChercher && <LierDialog document={aChercher} onClose={() => { setAChercher(null); load() }} />}

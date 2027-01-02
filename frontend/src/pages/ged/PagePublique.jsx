@@ -4,7 +4,7 @@ import { Languages, MessageSquare, TriangleAlert } from 'lucide-react'
 import NoIndex from '../../components/NoIndex'
 import { FRANCAIS, LanguePubliqueContext, useTextes } from '../../features/ged/public/langue'
 import { waHref } from '../../lib/contactLinks'
-import { Button } from '../../ui'
+import { Button } from '../../ui/Button'
 
 export function PanneReseau({ onReessayer, occupe = false, children }) {
   const t = useTextes()

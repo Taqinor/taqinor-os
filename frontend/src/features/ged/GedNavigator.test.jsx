@@ -105,7 +105,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
 // Le moteur DataTable appelle TOUJOURS useSearchParams (hook, même sans
 // persistToUrl) → il lui faut aussi un <Router>, en plus du <ThemeProvider>.
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -128,12 +128,13 @@ const AUTH_TECHNICIEN = { role: 'normal', role_nom: 'Technicien', permissions: [
 const AUTH_VIEWER = { role: 'normal', role_nom: 'Viewer', permissions: ['ged_voir'] }
 // ADRG89 — « Caviarder… » suit `ged_gouvernance` (Directeur).
 const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ged_voir', 'ged_gerer', 'ged_gouvernance'] }
-const renderGed = (auth = AUTH_RESPONSABLE, adresse = '/ged') =>
+const renderGed = (auth = AUTH_RESPONSABLE, adresse = '/ged', aCote = null) =>
   render(
     <Provider store={configureStore({ reducer: { auth: (state = auth) => state } })}>
       <ThemeProvider>
         <MemoryRouter initialEntries={[adresse]}>
           <ConfirmProvider><GedNavigator /></ConfirmProvider>
+          {aCote}
         </MemoryRouter>
       </ThemeProvider>
     </Provider>,
@@ -264,6 +265,62 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(await within(dialog).findByText('Envoi terminé : 4 sur 5')).toBeInTheDocument()
     expect(within(dialog).getByText('Contenu non reconnu.')).toBeInTheDocument()
     expect(gedApi.uploadDocument).toHaveBeenCalledTimes(5)
+  })
+
+  it('FR-2 — plusieurs fichiers : les noms qui ne disent rien reçoivent celui du dossier', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    gedApi.uploadDocument.mockResolvedValue(ok({ id: 3 }))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: /Téléverser un document/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Glissez vos fichiers ici/)).toBeInTheDocument()
+    await userEvent.upload(dialog.querySelector('input[type="file"]'),
+      ['Scan_0042', 'Contrat Benali', 'IMG_0007'].map((n) => new File(['%PDF-1.4'], `${n}.pdf`, { type: 'application/pdf' })))
+    const noms = within(within(dialog).getByRole('list', { name: 'Noms proposés' })).getAllByRole('listitem').map((l) => l.textContent)
+    expect(noms).toHaveLength(2)
+    expect(noms[0]).toMatch(/^Document - Docs - [\d-]{10} \(Scan_0042\)\.pdf$/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Téléverser' }))
+    await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalledTimes(3))
+    expect(gedApi.uploadDocument.mock.calls.map(([c]) => c.nom)).toEqual([noms[0], '', noms[1]])
+  })
+
+  it('FR-2 — « Garder les noms d’origine » n’en change aucun', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    gedApi.uploadDocument.mockResolvedValue(ok({ id: 3 }))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: /Téléverser un document/i }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.upload(dialog.querySelector('input[type="file"]'),
+      ['Scan_0042', 'Scan_0043'].map((n) => new File(['%PDF-1.4'], `${n}.pdf`, { type: 'application/pdf' })))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Garder les noms d’origine' }))
+    expect(within(dialog).queryByRole('list', { name: 'Noms proposés' })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Téléverser' }))
+    await waitFor(() => expect(gedApi.uploadDocument).toHaveBeenCalledTimes(2))
+    expect(gedApi.uploadDocument.mock.calls.map(([c]) => c.nom)).toEqual(['', ''])
+  })
+
+  it('FR-3 — « Signatures » et « Faire signer » mènent à l’écran des signatures, pour qui peut envoyer', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'contrat.pdf', version_count: 1 }]))
+    const { unmount } = renderGed()
+    expect(await screen.findByRole('link', { name: 'Signatures' })).toHaveAttribute('href', '/ged/approbation?onglet=signatures')
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Plus d\'actions pour contrat.pdf' }))
+    expect(await screen.findByRole('menuitem', { name: 'Faire signer…' })).toBeInTheDocument()
+    unmount()
+
+    renderGed(AUTH_TECHNICIEN)
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Plus d\'actions pour contrat.pdf' }))
+    expect(screen.queryByRole('menuitem', { name: 'Faire signer…' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Signatures' })).toBeNull()
   })
 
   it('GED14 — clic sur un document ouvre l’aperçu inline', async () => {
@@ -829,6 +886,25 @@ describe('GedNavigator — écriture (U14)', () => {
     gedApi.getDocument.mockRejectedValue({ response: { status: 404 } })
     renderGed(undefined, '/ged?document=99')
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("n'existe plus")))
+  })
+
+  it('FR-4 — /ged?dossier=<id> ouvre le dossier seul, même si un document du même numéro vient d’être ouvert', async () => {
+    const DEPOT = { id: 8, nom: 'Reçus', cabinet: 1, parent: null, path: '/8/' }
+    const AUTRE = { id: 6, nom: 'Plans', cabinet: 1, parent: null, path: '/6/' }
+    const DOC = { id: 8, nom: 'plan.pdf', folder: 6, updated_at: '2026-06-01T10:00:00Z' }
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([DEPOT, AUTRE]))
+    gedApi.getDocument.mockResolvedValue({ data: DOC })
+    gedApi.getDossier.mockImplementation((id) => Promise.resolve({ data: Number(id) === 8 ? DEPOT : AUTRE }))
+    gedApi.getDocuments.mockResolvedValue(ok([DOC]))
+    gedApi.getVersions.mockResolvedValue(ok([{ id: 21, version: 1, mime: 'application/pdf' }]))
+    renderGed(undefined, '/ged?document=8', <Link to="/ged?dossier=8">avis de la cloche</Link>)
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    expect(await screen.findByRole('treeitem', { name: 'Plans' })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(screen.getByText('avis de la cloche'))
+    await waitFor(() => expect(screen.getByRole('treeitem', { name: 'Reçus' })).toHaveAttribute('aria-selected', 'true'))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('DT-14 — ligne : Partager et Télécharger, le reste sous « … » ; lier par le nom', async () => {

@@ -25,7 +25,7 @@ from .views import (  # ADOC67 — aperçu du document à signer par jeton.
 )
 from .vues_demandes import DemandesDePieces, annuler_demande_de_piece
 from .vues_pieces import (
-    document_deja_la, documents_a_classer, pieces_attendues_de_la_fiche, pieces_fiche, recherche_pieces,
+    aucune_fiche, document_deja_la, documents_a_classer, pieces_attendues_de_la_fiche, pieces_fiche, recherche_pieces,
 )
 from .vignettes import vignette
 from .vues_publiques import public_partage_infos
@@ -77,6 +77,7 @@ urlpatterns = [
     path('pieces/demandes/', DemandesDePieces.as_view(), name='ged-pieces-demandes'),
     path('pieces/demandes/<int:pk>/annuler/', annuler_demande_de_piece, name='ged-pieces-demande-annuler'),
     path('pieces/a-classer/', documents_a_classer, name='ged-pieces-a-classer'),
+    path('pieces/a-classer/<int:pk>/aucune-fiche/', aucune_fiche, name='ged-pieces-aucune-fiche'),
     path('pieces/deja-la/', document_deja_la, name='ged-pieces-deja-la'),
     path('pieces/recherche/', recherche_pieces, name='ged-pieces-recherche'),
     path('demandes-signature/<int:pk>/preuve/', preuve_de_signature, name='ged-preuve-de-signature'),

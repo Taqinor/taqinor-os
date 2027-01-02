@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import gedApi from '../../../api/gedApi'
 import { renderAvecAuth } from '../../../test/renderAvecAuth.jsx'
@@ -41,6 +41,8 @@ vi.mock('../../../api/gedApi', () => ({
     getTags: vi.fn(() => Promise.resolve({ data: [] })),
     getTagAssignments: vi.fn(() => Promise.resolve({ data: [] })),
     getDocumentsAClasser: vi.fn(),
+    neConcerneAucuneFiche: vi.fn(() => Promise.resolve({})),
+    remettreAClasser: vi.fn(() => Promise.resolve({})),
     createLien: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     getLiens: vi.fn(() => Promise.resolve({ data: [] })),
     leverLegalHold: vi.fn(),
@@ -289,6 +291,30 @@ describe('AClasserPage (DT-54)', () => {
     expect(gedApi.createLien).toHaveBeenCalledWith({ document: 12, model: 'crm.client', id: 4 })
     expect(await screen.findAllByText('Rien à classer')).not.toHaveLength(0)
     expect(screen.queryByRole('button', { name: /Relier/ })).toBeNull()
+  })
+
+  it('« Ne concerne aucune fiche » sort le document de la liste, et « Annuler » l’y remet', async () => {
+    servir(1, [DOC])
+    servir(0, [])
+    servir(1, [DOC])
+    renderPage(<AClasserPage />)
+    await userEvent.click((await screen.findAllByRole('button', { name: 'CIN_Benzorgati.pdf ne concerne aucune fiche' }))[0])
+    expect(gedApi.neConcerneAucuneFiche).toHaveBeenCalledWith(12)
+    expect(await screen.findAllByText('Rien à classer')).not.toHaveLength(0)
+    const [message, options] = toast.success.mock.lastCall
+    expect(message).toBe('« CIN_Benzorgati.pdf » ne concerne aucune fiche. Il reste à sa place.')
+    await act(async () => { await options.action.onClick() })
+    expect(gedApi.remettreAClasser).toHaveBeenCalledWith(12)
+    expect(await screen.findByText('À classer · 1')).toBeInTheDocument()
+  })
+
+  it('un refus laisse le document dans la liste', async () => {
+    servir(1, [DOC])
+    gedApi.neConcerneAucuneFiche.mockRejectedValueOnce(new Error('réseau'))
+    renderPage(<AClasserPage />)
+    await userEvent.click((await screen.findAllByRole('button', { name: 'CIN_Benzorgati.pdf ne concerne aucune fiche' }))[0])
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Le document n’a pas pu être classé.'))
+    expect(screen.getByText('À classer · 1')).toBeInTheDocument()
   })
 
   it('sans proposition, la fiche se cherche ; au-delà de la page, le reste est annoncé', async () => {

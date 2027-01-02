@@ -337,11 +337,13 @@ def search_documents(user, query):
     """
     from django.contrib.postgres.search import SearchQuery, SearchRank
     from django.db.models import Q
+
+    from .texte_pdf import critere_du_texte
     base = documents_visible_to_user(user)
     if not query or not str(query).strip():
         return base.none()
     sq = SearchQuery(str(query), config='french', search_type='websearch')
-    return (base.filter(Q(search_vector=sq) | porte_dans_son_nom(query))
+    return (base.filter(Q(search_vector=sq) | critere_du_texte(query) | porte_dans_son_nom(query))
             .annotate(rank=SearchRank('search_vector', sq))
             .order_by('-rank', 'nom'))
 

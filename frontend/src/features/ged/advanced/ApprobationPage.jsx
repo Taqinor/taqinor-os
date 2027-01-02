@@ -22,6 +22,7 @@ import DecisionDialogue from './DecisionDialogue.jsx'
 import { SuiviSignature } from './SuiviSignature.jsx'
 import LiensASigner, { LiensASignerDialog } from './LiensASigner.jsx'
 import { bilanDuLot, liensDe } from './liensSignature'
+import useArriveeSignature from './useArriveeSignature'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
 import ContenuFenetre from '../ContenuFenetre'
@@ -41,6 +42,7 @@ import ContenuFenetre from '../ContenuFenetre'
    ========================================================================== */
 
 export default function ApprobationPage() {
+  const arrivee = useArriveeSignature()
   const [demandes, setDemandes] = useState([])
   const [signatures, setSignatures] = useState([])
   const [modeles, setModeles] = useState([])
@@ -52,7 +54,7 @@ export default function ApprobationPage() {
   // Boîtes de dialogue.
   const [reviewDoc, setReviewDoc] = useState(null)   // demander une revue
   const [decision, setDecision] = useState(null)     // { demande, type:'approuver'|'rejeter' }
-  const [signFor, setSignFor] = useState(null)       // demander une signature (document)
+  const [signFor, setSignFor] = useState(arrivee.signer)       // demander une signature (document)
   const [genModele, setGenModele] = useState(null)   // générer depuis un modèle
   const [multiFor, setMultiFor] = useState(null)     // XGED2 — circuit multi-signataires
   const [roles, setRoles] = useState([])             // ZGED1 — rôles réutilisables
@@ -235,7 +237,7 @@ export default function ApprobationPage() {
 
   return (
     <>
-      <Tabs defaultValue="approbations">
+      <Tabs defaultValue={arrivee.onglet}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="approbations">Approbations</TabsTrigger>
           <TabsTrigger value="signatures">Signatures</TabsTrigger>
@@ -271,7 +273,7 @@ export default function ApprobationPage() {
                 <Button variant="outline" onClick={() => setMultiFor({})}>
                   <Users /> Circuit multi-signataires
                 </Button>
-                <Button onClick={() => setSignFor({})}><FileSignature /> Nouvelle demande</Button>
+                <Button onClick={() => setSignFor({})}><FileSignature /> Faire signer un document</Button>
               </div>
             )}
             columns={signatureColumns}
@@ -282,7 +284,7 @@ export default function ApprobationPage() {
             searchable
             exportName="demandes-signature"
             emptyTitle="Aucune demande de signature"
-            emptyDescription="Créez une demande de signature sur un document."
+            emptyDescription="« Faire signer un document » prépare le lien à envoyer à la personne."
           />
         </TabsContent>
 
@@ -594,9 +596,9 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <ContenuFenetre>
-        <DialogHeader><DialogTitle>Demander une signature</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Faire signer</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
-          <ChampDocument documents={preselect ? [{ id: preselect.id, nom: preselect.nom }] : documents} documentId={documentId} setDocumentId={setDocumentId} disabled={!!preselect} />
+          <ChampDocument documents={preselect?.nom ? [preselect] : documents} documentId={documentId} setDocumentId={setDocumentId} disabled={!!preselect} />
           <div>
             <Label>Nom du signataire</Label>
             <Input value={nom} onChange={(e) => setNom(e.target.value)} />

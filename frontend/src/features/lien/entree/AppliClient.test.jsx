@@ -17,6 +17,9 @@ vi.mock('../../../pages/ventes/factureList/PagePaiementPublic', () => ({ default
 vi.mock('../../../pages/installations/contrats/ActePublicPage', () => ({ default: () => 'pages/installations/contrats/ActePublicPage.jsx' }))
 vi.mock('../../../pages/visites/PreVisitePublicPage', () => ({ default: () => 'pages/visites/PreVisitePublicPage.jsx' }))
 vi.mock('../../../pages/crm/PublicBookingPage', () => ({ default: () => 'pages/crm/PublicBookingPage.jsx' }))
+vi.mock('../../../pages/ged/PublicSignaturePage', () => ({ default: ({ mode }) => <><p>pages/ged/PublicSignaturePage.jsx</p><p>{`mode ${mode}`}</p></> }))
+vi.mock('../../../pages/ged/PublicPartagePage', () => ({ default: () => 'pages/ged/PublicPartagePage.jsx' }))
+vi.mock('../../../pages/ged/PublicDepotPage', () => ({ default: () => 'pages/ged/PublicDepotPage.jsx' }))
 vi.mock('../../portail/PortailInvitationAccepter', () => ({ default: () => 'features/portail/PortailInvitationAccepter.jsx' }))
 
 const src = (f) => join(cwd(), 'src', f)
@@ -29,6 +32,7 @@ describe('POI-2 — entrée des liens client', () => {
     const { default: AppliClient } = await import('./AppliClient')
     render(<AppliClient />)
     expect(await screen.findByText(page)).toBeInTheDocument()
+    if (adresse.startsWith('/ged/sign')) expect(screen.getByText(adresse.includes('signataire') ? 'mode signataire' : /^mode undefined$/)).toBeInTheDocument()
   })
 
   it('chaque page est dans la feuille de styles du client', () => {
@@ -63,7 +67,7 @@ describe('POI-2 — entrée des liens client', () => {
       if (lien !== adresse) expect(estAdresseClient(`${lien}/abc`), lien).toBe(true)
     }
     for (const bureau of ['/', '/login', '/dashboard', '/interventions', '/interventions/12', '/dossiers/4', '/equipements/4',
-      '/portail/client', '/portail/client/devis', '/ged/partage/abc', '/ged', '/ged/signatures', '/ged/signature', '/dossier', '/portail/invitation/accepter/abc', '/assets/client-abc.js', '/client.html']) {
+      '/portail/client', '/portail/client/devis', '/ged/partage', '/ged/depot', '/ged', '/ged/signatures', '/ged/signature', '/dossier', '/portail/invitation/accepter/abc', '/assets/client-abc.js', '/client.html']) {
       expect(estAdresseClient(bureau), bureau).toBe(false)
     }
   })

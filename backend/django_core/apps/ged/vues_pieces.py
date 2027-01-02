@@ -10,8 +10,10 @@ from apps.records.serializers import resolve_target
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 
 from . import openapi as oa
-from .a_classer import a_classer
+from .a_classer import a_classer, ne_concerne_aucune_fiche
 from .deja_la import document_identique
+from .garde_ecriture import exiger_ecriture
+from .models import Document
 from .pieces_attendues import pieces_attendues
 from .pieces_fiche import pieces_de_la_fiche
 from .recherche_pieces import rechercher
@@ -72,6 +74,19 @@ def documents_a_classer(request):
     """DT-54 — les documents sans fiche, pour ceux qui peuvent les relier."""
     total, lignes = a_classer(request.user)
     return Response({'total': total, 'documents': oa.DocumentAClasser(lignes, many=True).data})
+
+
+@extend_schema(methods=['POST', 'DELETE'], request=None, responses={204: None})
+@api_view(['POST', 'DELETE'])
+@permission_classes([IsResponsableOrAdmin])
+def aucune_fiche(request, pk):
+    """« Ne concerne aucune fiche » : POST le dit, DELETE l'annule."""
+    document = Document.objects.filter(pk=pk).first()
+    if document is None:
+        raise NotFound('Document inconnu.')
+    exiger_ecriture(document, request.user, visible=True)
+    ne_concerne_aucune_fiche(document, request.user, oui=request.method == 'POST')
+    return Response(status=204)
 
 
 @extend_schema(parameters=[oa.EmpreinteDeFichier], responses=oa.DOCUMENT_IDENTIQUE)

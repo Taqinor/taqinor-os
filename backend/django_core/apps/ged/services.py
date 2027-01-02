@@ -51,6 +51,7 @@ def update_search_vector(document):
     `SearchVector` (config 'french'). Idempotent — à rappeler après toute
     écriture qui change le contenu indexable.
     """
+    from .texte_pdf import vecteur_du_texte
     meta = ''
     if isinstance(document.custom_data, dict):
         meta = ' '.join(str(v) for v in document.custom_data.values() if v)
@@ -59,8 +60,7 @@ def update_search_vector(document):
             SearchVector('nom', weight='A', config='french')
             + SearchVector(Value(document.description or ''),
                            weight='B', config='french')
-            + SearchVector(Value(meta), weight='B', config='french')
-            + SearchVector('texte_ocr', weight='C', config='french')
+            + SearchVector(Value(meta), weight='B', config='french') + vecteur_du_texte()
         )
     )
 
@@ -2859,14 +2859,13 @@ def rendre_modele(modele, contexte):
     (rule #4). On n'importe ni ne route jamais par le moteur premium.
 
     ARC12 — la plomberie WeasyPrint (import paresseux + ``write_pdf()``) est
-    déléguée au service partagé ``core.pdf.render_pdf`` ; le GABARIT HTML de
-    `_modele_html_document` reste STRICTEMENT identique, donc le rendu est
-    inchangé à l'octet près.
+    déléguée au service partagé ``core.pdf.render_pdf``. Le modèle est écrit par
+    un utilisateur : ce qui chargerait un fichier ou une adresse en est retiré.
 
     Renvoie les octets du PDF (commençant par ``%PDF``).
     """
-    html_str = _modele_html_document(modele, contexte)
-    return render_pdf(html=html_str)
+    from .html_sans_ressource import html_sans_ressource
+    return render_pdf(html=html_sans_ressource(_modele_html_document(modele, contexte)))
 
 
 def resoudre_classement(modele, contexte, *, cabinet_defaut='Modèles',
@@ -4003,6 +4002,7 @@ def notifier_emetteur_expiration_proche(company, *, seuil_jours=3, now=None):
 
     from django.utils import timezone
 
+    from .avis import combien_ont_signe, jours_restants, prevenir
     from .models import DemandeSignatureDocument, SIGNATURE_EN_ATTENTE
 
     now = now or timezone.now()
@@ -4016,24 +4016,13 @@ def notifier_emetteur_expiration_proche(company, *, seuil_jours=3, now=None):
                  .select_related('created_by', 'document'))
     count = 0
     for demande in candidats:
-        jours_restants = max((demande.expires_at - now).days, 0)
-        total = demande.signataires.count()
+        jours = (timezone.localdate(demande.expires_at) - timezone.localdate(now)).days
+        total = demande.signataires.count() or 1
         signes = demande.signataires.filter(statut='signe').count()
-        try:
-            from apps.notifications.services import notify
-
-            notify(
-                demande.created_by, 'ged_signature_expiration_proche',
-                title=(
-                    f'Demande de signature « {demande.document.nom} » '
-                    f'expire dans {jours_restants} jour(s)'),
-                body=f'{signes}/{total} signataire(s) ont signé.',
-                company=company,
-            )
-        except Exception:  # pragma: no cover - défensif, best-effort.
-            logger.warning(
-                'ZGED14 — échec notification émetteur demande #%s',
-                demande.pk, exc_info=True)
+        prevenir(
+            demande.created_by, 'ged_signature_expiration_proche',
+            f'Demande de signature « {demande.document.nom} » {jours_restants(jours)}',
+            document=demande.document, phrase=combien_ont_signe(signes, total), objet=demande.signataire_nom)
         demande.emetteur_notifie_expiration_le = now
         demande.save(update_fields=[
             'emetteur_notifie_expiration_le', 'updated_at'])
@@ -5060,9 +5049,9 @@ def deposer_via_lien_public(depot, *, file_key, filename='', size=0, mime='',
     atomiquement les compteurs de quota du lien. Ne fait AUCUNE lecture du
     contenu existant du dossier (isolation : le tiers ne voit jamais autre
     chose que le formulaire de dépôt)."""
-    from django.db import transaction as _tx
+    from .avis import fichier_recu_par_lien
 
-    with _tx.atomic():
+    with transaction.atomic():
         d = DepotPublic.objects.select_for_update().get(pk=depot.pk)
         if not d.is_accessible or d.folder.company_id != d.company_id:
             raise ValueError("Ce lien de dépôt n'accepte plus de fichiers.")
@@ -5081,8 +5070,8 @@ def deposer_via_lien_public(depot, *, file_key, filename='', size=0, mime='',
         d.octets_deposes += max(0, int(size or 0))
         d.save(update_fields=['depots_effectues', 'octets_deposes', 'updated_at'])
     update_search_vector(document)
-    # XGED8/XGED19/ADOC25 — post-dépôt commun (demandes de pièces + règles).
     apres_depot(document)
+    fichier_recu_par_lien(d, document)
     return document
 
 
@@ -5130,17 +5119,11 @@ def relancer_demande_document(demande, *, now=None):
     # ADOC1 — jamais de notification vers un utilisateur d'une autre société.
     if (demande.utilisateur_id
             and demande.utilisateur.company_id == demande.company_id):
-        try:
-            from apps.notifications.types_evenements import EventType as ET
-            from apps.notifications.services import notify
-            notify(
-                demande.utilisateur, ET.APPROVAL_REMINDER,
-                f'Pièce manquante : {demande.libelle}',
-                body=f'Merci de déposer « {demande.libelle} » dans le dossier '
-                     f'« {demande.folder.nom} ».',
-                company=demande.company)
-        except Exception:  # pragma: no cover - défensif.
-            logger.warning('%s : échec ignoré (dégradé)', 'relancer_demande_document', exc_info=True)
+        from .avis import prevenir
+        prevenir(
+            demande.utilisateur, 'approval_reminder', f'Pièce manquante : {demande.libelle}',
+            dossier=demande.folder, objet=demande.libelle, company=demande.company,
+            phrase=f'À déposer dans le dossier « {demande.folder.nom} ».')
     demande.nombre_relances = F('nombre_relances') + 1  # ENF28 : incrément atomique
     demande.derniere_relance_le = now or _tz.now()
     demande.save(update_fields=['nombre_relances', 'derniere_relance_le', 'updated_at'])
@@ -5788,16 +5771,10 @@ def notifier_planifications_echues(company, *, today=None):
     for planif in qs:
         if (planif.assigne_a_id
                 and planif.assigne_a.company_id == planif.company_id):
-            try:
-                from apps.notifications.types_evenements import EventType as ET
-                from apps.notifications.services import notify
-                notify(
-                    planif.assigne_a, ET.APPROVAL_REMINDER,
-                    f'Relance planifiée : {planif.libelle}',
-                    body=f'Document « {planif.document.nom} ».',
-                    company=company)
-            except Exception:  # pragma: no cover - défensif.
-                logger.warning('%s : échec ignoré (dégradé)', 'notifier_planifications_echues', exc_info=True)
+            from .avis import prevenir
+            prevenir(
+                planif.assigne_a, 'approval_reminder', f'Relance planifiée : {planif.libelle}', company=company,
+                document=planif.document, objet=planif.document.nom, phrase=planif.libelle)
         planif.notifiee = True
         planif.save(update_fields=['notifiee'])
         notifiees.append(planif)
@@ -6801,10 +6778,7 @@ def _administrateurs_societe(company):
     dépendance vers une app métier."""
     from authentication.models import CustomUser
     try:
-        return CustomUser.objects.filter(
-            company=company, is_active=True).filter(
-                models.Q(role_legacy='admin') | models.Q(is_superuser=True)
-        ).distinct()
+        return CustomUser.admins_actifs_qs(company)
     except Exception:  # pragma: no cover - défensif, jamais bloquant.
         logger.warning("ged._administrateurs_societe : exception ignorée", exc_info=True)
         return CustomUser.objects.none()

@@ -12,8 +12,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Download, FileText } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { Button, Input } from '../../ui'
-import { errMessage } from '../../features/ged/advanced/shared.js'
+import { Button } from '../../ui/Button'
+import { Input } from '../../ui/Input'
+import { errMessage } from '../../features/ged/messageErreur'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
@@ -57,11 +58,11 @@ function LesDocuments({ documents, occupe, onTelecharger }) {
 
 export default function PublicPartagePage() {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   // loading | panne | invalid | pret
   const [status, setStatus] = useState('loading')
   const [infos, setInfos] = useState(null)
+  const langue = useLanguePublique(infos?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
   const [password, setPassword] = useState('')
   // repos | envoi | panne | fini

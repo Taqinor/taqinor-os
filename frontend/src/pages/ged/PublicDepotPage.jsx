@@ -15,9 +15,10 @@ import SuiviEnvois from '../../components/SuiviEnvois'
 import { useLanguePublique } from '../../features/ged/public/langue'
 import useEnvois from '../../hooks/useEnvois'
 import { photoAEnvoyer } from '../../lib/photoAEnvoyer'
-import { Button, Input } from '../../ui'
+import { Button } from '../../ui/Button'
+import { Input } from '../../ui/Input'
 import { estHeic, estPhoto } from '../../ui/file-utils'
-import { errMessage } from '../../features/ged/advanced/shared.js'
+import { errMessage } from '../../features/ged/messageErreur'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
 
@@ -130,10 +131,10 @@ function Formulaire({ token, info, langue }) {
 
 export default function PublicDepotPage() {
   const { token } = useParams()
-  const langue = useLanguePublique()
-  const { t } = langue
   const [status, setStatus] = useState('loading') // loading | panne | valid | invalid
   const [info, setInfo] = useState(null)
+  const langue = useLanguePublique(info?.langue)
+  const { t } = langue
   const [error, setError] = useState(null)
 
   const lire = useCallback(() => gedApi.getDepotPublic(token)

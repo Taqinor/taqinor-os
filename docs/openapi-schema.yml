@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5719, operations: 8627, components: 4526}
+counts: {paths: 5721, operations: 8631, components: 4526}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1601,6 +1601,8 @@ operations:
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
 - get /api/django/ged/pieces/ -> django_ged_pieces_list
 - get /api/django/ged/pieces/a-classer/ -> django_ged_pieces_a_classer_retrieve
+- delete /api/django/ged/pieces/a-classer/{id}/aucune-fiche/ -> django_ged_pieces_a_classer_aucune_fiche_destroy
+- post /api/django/ged/pieces/a-classer/{id}/aucune-fiche/ -> django_ged_pieces_a_classer_aucune_fiche_create
 - get /api/django/ged/pieces/attendues/ -> django_ged_pieces_attendues_list
 - get /api/django/ged/pieces/deja-la/ -> django_ged_pieces_deja_la_retrieve
 - get /api/django/ged/pieces/demandes/ -> django_ged_pieces_demandes_list
@@ -5966,6 +5968,8 @@ operations:
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
 - get /api/v1/ged/pieces/ -> v1_ged_pieces_list
 - get /api/v1/ged/pieces/a-classer/ -> v1_ged_pieces_a_classer_retrieve
+- delete /api/v1/ged/pieces/a-classer/{id}/aucune-fiche/ -> v1_ged_pieces_a_classer_aucune_fiche_destroy
+- post /api/v1/ged/pieces/a-classer/{id}/aucune-fiche/ -> v1_ged_pieces_a_classer_aucune_fiche_create
 - get /api/v1/ged/pieces/attendues/ -> v1_ged_pieces_attendues_list
 - get /api/v1/ged/pieces/deja-la/ -> v1_ged_pieces_deja_la_retrieve
 - get /api/v1/ged/pieces/demandes/ -> v1_ged_pieces_demandes_list

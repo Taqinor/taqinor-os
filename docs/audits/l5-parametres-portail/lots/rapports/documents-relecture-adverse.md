@@ -7,7 +7,7 @@ Ce fichier dit ce qui a été resserré, sans détailler les cas : le dépôt es
 
 | Repère | Règle tenue maintenant partout |
 |---|---|
-| DR-1 | Un PDF produit par l'ERP ne charge que les images incluses dans le document. **Fichier partagé** : `core/pdf.py` sert aussi les autres modules ; leurs images sont déjà incluses, rien ne change pour eux. |
+| DR-7 | Le PDF d'un modèle écrit par un utilisateur ne charge que les images incluses dans le document. Remplace DR-1, qui posait la règle dans `core/pdf.py` pour tous les PDF de l'ERP et a été retiré : voir `demande-core-pdf-ressources.md`. |
 | DR-2 | Un document, une version ou un dossier que la personne ne lit pas reçoit, dans tout corps de requête de la GED, la même réponse qu'un numéro inventé. |
 | DR-2 | Un dossier en lecture seule ne se renomme, ne se déplace, ne se supprime pas et ne reçoit rien, par aucun des dépôts. |
 | DR-2 | Les listes de suivi (échéances de conservation, tableau des signatures, journal d'accès, demandes de document, règles de dossier, lots d'envoi, corbeille) ne nomment que ce que la personne lit. |
@@ -17,7 +17,7 @@ Ce fichier dit ce qui a été resserré, sans détailler les cas : le dépôt es
 | DR-5 | Un ZIP importé est lu fichier par fichier (10 Mo chacun, 500 Mo en tout) ; une photo trop grande est refusée par un message ; les noms rangés dans un ZIP téléchargé sont nettoyés. |
 | DR-6 | Étiquettes et suivis d'une fiche fermée ne se lisent ni ne se retirent ; chacun garde ses propres suivis. |
 
-Tests : `apps/ged/tests/test_limites_de_lecture.py`, `core/tests/test_pdf_ressources.py`.
+Tests : `apps/ged/tests/test_limites_de_lecture.py`, `apps/ged/tests/test_html_sans_ressource.py`.
 
 ## Relu sans rien trouver
 

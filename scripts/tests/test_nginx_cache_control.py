@@ -354,7 +354,7 @@ class FrontPagesClientTests(unittest.TestCase):
     HTML brut un titre neutre et un « Chargement », jamais le titre de l'ERP."""
 
     MOTIF = "^/intervention(-rapport)?/"
-    LIENS = "^/(dossier|suivi|e|payer|acte|pre-visite|rdv)/[^/]|^/portail/invitation/accepter/?$"
+    LIENS = "^/(dossier|suivi|e|payer|acte|pre-visite|rdv|ged/(signature|signataire|partage|depot))/[^/]|^/portail/invitation/accepter/?$"
     AUTRES = ("^/(acte|pre-visite|rdv|payer|depot-tiers|salle-vente|e|suivi"
               "|fournisseur/lien|ged/(signature|signataire|depot|partage)|portail)/")
 
@@ -420,7 +420,7 @@ class FrontPagesClientTests(unittest.TestCase):
                 if uri != adresse:  # lien abîmé : même page, qui le dit (comme `vite preview`)
                     premier = next(m for m in motifs if re.search(m, uri + "/abc"))
                     self.assertEqual(self._html_servi(premier)[0], "/client.html")
-        for uri in ("/portail/client/devis", "/portail/client", "/ged/partage/abc", "/ged/signatures",
+        for uri in ("/portail/client/devis", "/portail/client", "/ged/partage", "/ged/depot", "/ged/signatures",
                     "/dossiers/4", "/equipements/4"):
             self.assertNotRegex(uri, self.LIENS)
 
