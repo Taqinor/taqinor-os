@@ -184,22 +184,6 @@ class _DevisDepuisLead:
         self.lead = lead
 
 
-def _lead_de_la_societe(request, lead_id):
-    """Lead demandé, SCOPÉ à la société de l'appelant, ou ``None``.
-
-    Un identifiant fourni dans
-    le corps ne doit jamais permettre de lire le profil d'un lead d'une autre
-    société."""
-    if not lead_id:
-        return None
-    company = getattr(request.user, 'company', None)
-    if company is None:
-        return None
-    from apps.crm.selectors import get_company_lead
-    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
-    return get_company_lead(company, lead_id) or lead_ouvrable(request.user, lead_id)
-
-
 def _profil_depuis_corps(corps):
     """Profil de consommation depuis le corps brut de la requête.
 
@@ -547,7 +531,8 @@ def etude_horaire_preview(request):
     # chaîne que ``devis_ouvert_par`` ci-dessus).
     lead = None
     if devis is None:
-        lead = _lead_de_la_societe(request, corps.get('lead'))
+        from apps.crm.selectors import lead_ouvert_par
+        lead = lead_ouvert_par(request.user, corps.get('lead'))
         if corps.get('lead') and lead is None:
             avertissements.append(
                 'Lead introuvable dans votre société — profil lu depuis le '

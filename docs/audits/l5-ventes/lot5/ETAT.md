@@ -35,6 +35,20 @@ Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit 
   Trouvé fermé à tort : le responsable du lead, aux six portes. Trouvé ouvert à tort : un compte sans droit Ventes lisait
   l'étude horaire, le niveau d'économie et le schéma ; un compte qui lit sans pouvoir modifier passait « réviser après visite ».
   `etude-horaire` et `economie-ci` n'ont pas de refus : sans devis lisible, ils calculent sans lui, comme avant.
+- **Le lead et le client nommés dans un aperçu (corrigés, à la demande du poste ; le défaut existe aussi sur `main`).**
+  `etude-ci` et `etude-horaire` lisaient tout lead de la société, `etude-pompage` tout client (ville et GPS), et aucun des
+  trois ne demandait le droit de lire le CRM. Une seule règle maintenant, côté CRM (`lead_ouvert_par`, `client_ouvert_par`) :
+  l'aperçu lit la fiche exactement quand elle répond 200 au même compte ; sinon il répond ce qu'il répond à un
+  identifiant absent. Un client s'ouvre aussi par le droit SAV ou chantiers, comme sa fiche.
+  Conséquence : sur un devis commercial ou industriel qu'on peut ouvrir mais dont le lead est à un collègue hors de sa
+  portée, l'aperçu ne complète plus les données avec ce lead ; celles rangées dans le devis restent lues.
+- **Portail (trouvé par les nouveaux essais, corrigé).** Un compte portail doté d'un rôle interne passait les deux portes
+  d'écriture alors que la modification du devis lui répond 404 : elles lisent maintenant la portée de `DevisViewSet` même.
+- **Identifiant `1e999`** : 400 pour un devis, comme un identifiant absent pour un lead ou un client (erreur 500 avant).
+- **Laissé** : `_devis_visibles` et `lit_les_devis` restent des copies de la règle du viewset, tenues égales par les essais.
+  Les réunir demande de toucher la requête de la liste des devis, tenue par d'autres sessions.
+- **À faire, hors de ce lot** : `mettre_a_jour_conception` (`views/devis_etudes.py`) et `reviser`
+  (`views/devis_cycle.py`) n'exigent pas `ventes_modifier`, alors que modifier le devis l'exige. Défaut ancien.
 - **Statuts, laissés tels quels.** « Recomposer les batteries » reste au brouillon seul (D-HYB-4), plus étroit que la
   modification du devis (brouillon et envoyé, passe-outre du Directeur) : l'élargir serait une décision métier. « Réviser
   après visite » ne modifie sur place qu'un brouillon ; sinon il crée une nouvelle version, comme « Réviser ».

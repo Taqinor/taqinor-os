@@ -61,13 +61,14 @@ def _devis_a_modifier(request, devis_id):
     (``partial_update``), évaluées telles quelles (403), puis sa portée (404)."""
     from rest_framework.exceptions import NotFound
 
-    from .selectors_libelles import _devis_visibles
+    from .models import Devis
+    from .selectors_assistant import identifiant_de_devis
     from .views.devis import DevisViewSet
-    DevisViewSet(action='partial_update').check_permissions(request)
-    try:
-        devis = _devis_visibles(request.user).filter(pk=int(devis_id or 0)).first()
-    except (TypeError, ValueError):
-        devis = None
+    vue = DevisViewSet(action='partial_update', request=request)
+    vue.check_permissions(request)
+    # Relu nu : le devis de la vue porte des lignes préchargées, périmées dès la recomposition.
+    devis = Devis.objects.filter(pk__in=vue.get_queryset().filter(
+        pk=identifiant_de_devis(devis_id)).values('pk')).first()
     if devis is None:
         raise NotFound('Devis introuvable.')
     return devis
@@ -96,16 +97,6 @@ def _devis_a_la_saisie(devis, corps):
     if devis is None or not isinstance(consommation, dict):
         return devis
     return _DevisALaSaisie(devis, consommation)
-
-
-def _lead_de_la_societe(company, lead_id):
-    if not lead_id or company is None:
-        return None
-    from apps.crm.selectors import get_company_lead
-    try:
-        return get_company_lead(company, int(lead_id))
-    except (TypeError, ValueError):
-        return None
 
 
 @extend_schema(
@@ -137,8 +128,8 @@ def etude_ci_preview(request):
         # (exception, pas un dict : la forme 200 du contrat reste seule.)
         from rest_framework.exceptions import NotFound
         raise NotFound('Devis introuvable.')
-    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
-    lead = _lead_de_la_societe(company, corps.get('lead')) or lead_ouvrable(request.user, corps.get('lead'))
+    from apps.crm.selectors import lead_ouvert_par
+    lead = lead_ouvert_par(request.user, corps.get('lead'))
     entrees = {k: v for k, v in corps.items() if k not in CLES_CONTEXTE}
     vu = _devis_a_la_saisie(devis, corps)
     etude = None

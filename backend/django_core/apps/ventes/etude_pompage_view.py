@@ -55,31 +55,6 @@ EtudePompagePreviewResponse = inline_serializer('EtudePompagePreviewResponse', {
 CLES_CONTEXTE = ('devis', 'lead', 'client')
 
 
-def _lead_de_la_societe(company, lead_id, user=None):
-    """Le lead ``lead_id`` de la société, borné à la portée de ``user``
-    (AGM11 : ``leads_visibles`` = société + portée équipe + entités, comme le
-    devis voisin ADEV21) ; un lead hors société OU hors portée est ignoré."""
-    if not lead_id or company is None or user is None:
-        return None
-    from apps.crm.selectors import leads_visibles
-    try:
-        return leads_visibles(user, company).filter(pk=int(lead_id)).first()
-    except (TypeError, ValueError):
-        return None
-
-
-def _client_de_la_societe(company, client_id):
-    """AGRI-SITE — le client ``client_id`` de la société (façade crm), ou
-    ``None`` (absent, invalide ou d'une autre société)."""
-    if not client_id or company is None:
-        return None
-    from apps.crm.selectors import get_company_client
-    try:
-        return get_company_client(company, int(client_id))
-    except (TypeError, ValueError):
-        return None
-
-
 @extend_schema(
     summary="Aperçu serveur du pompage solaire (AGR121, aucune écriture)",
     description=("Dimensionnement agricole complet (HMT, besoin, pompe, "
@@ -110,12 +85,11 @@ def etude_pompage_preview(request):
         # (exception, pas un dict : la forme 200 du contrat reste seule.)
         from rest_framework.exceptions import NotFound
         raise NotFound('Devis introuvable.')
-    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
-    lead = (_lead_de_la_societe(company, corps.get('lead'), request.user)
-            or lead_ouvrable(request.user, corps.get('lead')))
+    from apps.crm.selectors import client_ouvert_par, lead_ouvert_par
+    lead = lead_ouvert_par(request.user, corps.get('lead'))
     # AGRI-SITE (28/10/2026) — le client du devis en cours (sans lead) :
-    # repli du SITE sur sa fiche, borné société (un id étranger est ignoré).
-    client = _client_de_la_societe(company, corps.get('client'))
+    # repli du SITE sur sa fiche, si l'appelant peut l'ouvrir.
+    client = client_ouvert_par(request.user, corps.get('client'))
     entrees = {k: v for k, v in corps.items() if k not in CLES_CONTEXTE}
     from .domain.inclinaison_etudes import plan_de_l_etude_pompage
     with plan_de_l_etude_pompage(devis):  # 03/12/2026 : l'angle de l'étude de pompage rangée

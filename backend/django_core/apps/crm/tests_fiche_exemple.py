@@ -908,6 +908,20 @@ class DevisAutoExempleTests(SocleDevisExemple):
         self.assertEqual(rep.status_code, 200, rep.content)
         self.assertNotIn('Lead introuvable', rep.content.decode())
 
+    def test_apercus_du_generateur_suivent_la_fiche(self):
+        """L'aperçu lit l'exemple exactement quand sa fiche répond 200."""
+        collegue = self.compte('collegue', 'Commercial responsable')
+        for user, code in ((self.employe, 200), (self.referent, 200),
+                           (collegue, 404)):
+            with self.subTest(compte=user.username):
+                api = self.api_de(user)
+                fiche = api.get(f'/api/django/crm/leads/{self.lead.pk}/')
+                self.assertEqual(fiche.status_code, code)
+                rep = api.post('/api/django/ventes/etude-horaire/preview/',
+                               {'lead': self.lead.pk, 'kwc': 3}, format='json')
+                self.assertEqual('Lead introuvable' in rep.content.decode(),
+                                 code != 200)
+
 
 class AppelSurExempleTests(SocleExemple):
     def test_fait_sur_la_touche_d_appel_coche_le_geste(self):
