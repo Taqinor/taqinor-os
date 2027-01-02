@@ -1,14 +1,17 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
-État au 02/01/2027. Aucune PR, rien écrit dans `frontend/`. Dedans : `main` e9e648d01f et l'assemblage de la fiche (`l5-crm-fiche/fiche`).
+État au 02/01/2027. Aucune PR, rien écrit dans `frontend/`. Dedans : `main` e119d09cf1 et l'assemblage de la fiche (`l5-crm-fiche/fiche`).
 
 ## Contrôles de la tête poussée
 
-Commandes jouées sur `25305752e4` (tout le code de cette poussée ; seul ce rapport a changé depuis) :
+Commandes jouées sur `571b704cdd`, `main` e119d09cf1 fusionné ; le fuzz et `apps.ventes` sur `25305752e4`, dont le code serveur est le même à un
+fichier de test du stock près. **Assemblage avec la liste** : `git merge-tree` de cette tête avec `claude/focused-ramanujan-syzdet`
+(f1fef96ecc) ne donne aucun conflit, et son contenu sous `backend/` et `scripts/` est identique à celui-ci : ces résultats valent pour lui tant que
+la session liste n'y ajoute pas de code serveur. À rejouer sur sa vraie tête.
 
 | Commande | Résultat |
 |---|---|
-| `manage.py test apps.crm apps.reporting apps.installations apps.publicapi apps.roles --parallel 4`, base neuve | **12 049 tests, 16 rouges, 2 sautés** : les 15 de ce poste (pas de stockage de fichiers) et `tests_ntadm42_licence_statut`, rouge aussi sur `main` |
+| `manage.py test apps.crm apps.reporting apps.installations apps.publicapi apps.roles --parallel 4`, base neuve (joué deux fois, avant et après la fusion de `main` : même résultat) | **12 049 tests, 16 rouges, 2 sautés** : les 15 de ce poste (pas de stockage de fichiers) et `tests_ntadm42_licence_statut`, rouge aussi sur `main` |
 | `manage.py test apps.ventes` | en cours au moment de la poussée ; résultat ajouté ici dès la fin |
 | fuzz de 10 adresses (`leads/`, `<id>/`, `deleguer`, `bulk`, `compteurs`, `doublons`, `appliquer-plan`, `resume-associe`, `log-interaction`, `kpi-premier-contact`) | **11 325 cas, 0 constat**. `deleguer` : 1 constat avant la correction du schéma, 0 après |
 | `lint-imports` | 24 contrats tenus, 0 rompu |
@@ -286,4 +289,4 @@ Texte à recopier tel quel :
 - `lint-imports` : 24 contrats tenus. `check_forme_code` : conforme. `makemigrations --check` : aucun changement. Schéma, contrats, CODEMAP et carte de l'assistant régénérés par les scripts.
 - Pas vérifié : rien n'a été joué sur l'ERP d'essai ni dans un navigateur.
 
-prêt pour refusion : 25305752e4
+prêt pour refusion : 571b704cdd

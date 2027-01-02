@@ -85,6 +85,10 @@ import api from '../../api/axios'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ouvrirFiche } from './ouvrirFiche.aide'
+import { oublier } from '../../features/onboarding/priseEnMain/viser'
+
+// Le repère encore attendu d'un écran démonté ne survit pas à son essai.
+afterEach(oublier)
 
 // La disponibilité de chaque article vient de l'écran Matériel (`lignes[].etat`) : tout en stock ici.
 const toutEnStock = (demain, lignes = demain.a_charger) => installationsApi.getChantiersMateriel.mockResolvedValue({
