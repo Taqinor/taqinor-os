@@ -106,7 +106,7 @@ function RoutingRulesPanel() {
         Le groupe prévenu quand une notification n’a pas de destinataire désigné.
       </p>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Notification</Label>
           <Select value={form.event_type || undefined}
                   onValueChange={(v) => setForm((f) => ({ ...f, event_type: v }))}>
@@ -118,7 +118,7 @@ function RoutingRulesPanel() {
             </SelectContent>
           </Select>
         </div>
-        <div>
+        <div className="max-sm:w-full">
           <Label>Destinataires</Label>
           <Select value={form.target_role}
                   onValueChange={(v) => setForm((f) => ({ ...f, target_role: v }))}>
@@ -226,7 +226,7 @@ function CalendrierPanel() {
         ))}
       </div>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Heures par jour</Label>
           <Input type="number" step="any" aria-label="Heures par jour" value={wh.hours_per_day ?? ''}
                  onChange={(e) => setWh((w) => ({ ...w, hours_per_day: e.target.value }))} />
@@ -237,12 +237,12 @@ function CalendrierPanel() {
 
       <h4 className="mb-1 mt-3 text-sm font-semibold">Jours fériés</h4>
       <div className="mb-2 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Date</Label>
           <Input type="date" value={holForm.date} aria-label="Date du jour férié"
                  onChange={(e) => setHolForm((f) => ({ ...f, date: e.target.value }))} />
         </div>
-        <div>
+        <div className="max-sm:w-full">
           <Label>Nom</Label>
           <Input value={holForm.nom} placeholder="Fête du Travail" aria-label="Nom du jour férié"
                  onChange={(e) => setHolForm((f) => ({ ...f, nom: e.target.value }))} />
@@ -250,11 +250,11 @@ function CalendrierPanel() {
         <label className="flex items-center gap-1.5 text-sm">
           <Switch checked={holForm.recurrent_annuel} aria-label="Récurrent chaque année"
                   onCheckedChange={(v) => setHolForm((f) => ({ ...f, recurrent_annuel: !!v }))} />
-          Récurrent
+          Chaque année
         </label>
         {estAdmin && <Button type="button" onClick={ajouterFerie}><Plus className="size-4" /> Ajouter</Button>}
       </div>
-      {/* CAD42 — « Récurrent » figerait une fête lunaire sur la même date
+      {/* CAD42 — « Chaque année » figerait une fête lunaire sur la même date
           grégorienne, pour toujours. On avertit à la SAISIE plutôt que de
           refuser : la case reste utilisable, l'utilisateur décide. */}
       {holForm.recurrent_annuel && holForm.date
@@ -265,9 +265,9 @@ function CalendrierPanel() {
                       dark:bg-amber-950/40 dark:text-amber-100">
           Cette date ne fait pas partie des 9 jours fériés fixes du Maroc :
           c'est probablement une fête religieuse, dont la date change chaque
-          année. Laissée « Récurrent », elle bloquerait le même jour du
+          année. Laissée « Chaque année », elle bloquerait le même jour du
           calendrier en {Number(String(holForm.date).slice(0, 4)) + 1} et
-          au-delà. Décochez « Récurrent » et saisissez la fête chaque année.
+          au-delà. Décochez « Chaque année » et saisissez la fête chaque année.
         </p>
       )}
       {holidays.length > 0 && (
@@ -434,7 +434,7 @@ function WhatsAppTemplatesPanel() {
     <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
       <h3 className="mb-3 text-lg font-semibold">Modèles de messages WhatsApp</h3>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div>
+        <div className="max-sm:w-full">
           <Label>Nom</Label>
           <Input aria-label="Nom du modèle" value={form.name}
                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
