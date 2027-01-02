@@ -429,6 +429,31 @@ describe('Annonces internes : les décisions du Directeur', () => {
     expect(confirmer.mock.calls[1][0]).toContain('Publier à 6 personnes ?')
   })
 
+  it('« Publier » se voit tout de suite et ne part qu’une fois', async () => {
+    const user = userEvent.setup()
+    servir(annonce())
+    let compter, envoyer
+    apiMock.nombreDestinatairesAnnonce.mockReturnValueOnce(new Promise((ok) => { compter = ok }))
+    apiMock.publierAnnonce.mockReturnValueOnce(new Promise((ok) => { envoyer = ok }))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    afficher(<NotificationsAdminSection />)
+    const bouton = await screen.findByRole('button', { name: 'Publier : Consignes toiture' })
+    await user.click(bouton)
+    expect(screen.getByText('Un instant…')).toBeInTheDocument()
+    expect(bouton).toBeDisabled()
+    compter({ data: { nombre: 6 } })
+    expect(await screen.findByText('Publication en cours…')).toBeInTheDocument()
+    await user.click(bouton)
+    expect(screen.getByRole('button', { name: 'Modifier : Consignes toiture' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Supprimer : Consignes toiture' })).toBeDisabled()
+    servir(annonce({ publiee: true }))
+    envoyer({ data: {} })
+    expect(await screen.findByText('Publiée')).toBeInTheDocument()
+    expect(screen.queryByText('Publication en cours…')).toBeNull()
+    expect(apiMock.publierAnnonce).toHaveBeenCalledTimes(1)
+    expect(apiMock.nombreDestinatairesAnnonce).toHaveBeenCalledTimes(1)
+  })
+
   it('D4 — choisit un jour, le dit dans la liste, et sait le retirer', async () => {
     const user = userEvent.setup()
     servir(annonce({ jour_publication: '2099-01-12' }))

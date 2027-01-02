@@ -22,7 +22,8 @@ export default function AnnoncesPanel({ idTitre }) {
   // Lecture au montage.
   useEffect(() => { lire() }, [])
 
-  const publier = async (a) => {
+  const publier = async (a, dire) => {
+    dire('Un instant…')
     try {
       const { nombre } = (await notificationsApi.nombreDestinatairesAnnonce(a.id)).data
       if (!nombre) { toast.error('Personne ne correspond à cette cible : rien à publier.'); return }
@@ -32,7 +33,8 @@ export default function AnnoncesPanel({ idTitre }) {
       })
       if (!oui) return
     } catch (e) { toastErreurNonAffichee(e, 'Publication impossible.'); return }
-    try { await notificationsApi.publierAnnonce(a.id); toast.success('Annonce publiée.'); lire() }
+    dire('Publication en cours…')
+    try { await notificationsApi.publierAnnonce(a.id); toast.success('Annonce publiée.'); await lire() }
     catch (e) { toastErreurNonAffichee(e, 'Publication impossible.') }
   }
   const supprimer = async (a) => {

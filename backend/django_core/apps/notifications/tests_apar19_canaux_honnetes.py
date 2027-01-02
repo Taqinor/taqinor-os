@@ -843,6 +843,18 @@ class DeuxCentsPersonnesTests(TestCase):
             self.recapituler(weekly_digest)
         self.assertEqual(self.courrier.call_count, 1)
 
+    def test_publier_repond_sans_attendre_les_envois(self):
+        """Le Directeur attend la réponse à l'écran : aucun e-mail n'est envoyé
+        pendant son clic, tous partent ensuite par la file."""
+        annonce = Annonce.objects.create(company=self.company, titre='Pont')
+        with frozen(_MERCREDI_14H), \
+                self.captureOnCommitCallbacks(execute=True):
+            publish_annonce(annonce)
+        self.assertEqual(
+            (self.courrier.call_count, self.file.call_count), (0, 200))
+        self.vider_la_file()
+        self.assertEqual(self.courrier.call_count, 200)
+
     def test_une_annonce_se_publie_une_seule_fois(self):
         annonce = Annonce.objects.create(company=self.company, titre='Fermeture')
         double_clic = Annonce.objects.get(pk=annonce.pk)

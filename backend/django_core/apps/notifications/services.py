@@ -1449,10 +1449,11 @@ def publish_annonce(annonce, *, now=None):
     Sans effet si déjà publiée. Best-effort : notifier chaque destinataire est
     isolé (une erreur n'empêche pas les suivants ni la publication elle-même).
     Un double clic ne prévient qu'une fois ; une coupure en route annule tout,
-    donc republier ne prévient personne deux fois."""
+    donc republier ne prévient personne deux fois. Aucun push ni e-mail n'est
+    envoyé ici : ils passent par la file, et l'écran répond tout de suite."""
     from .silence import en_nombre
     now = now or timezone.now()
-    with transaction.atomic(), en_nombre():
+    with transaction.atomic(), en_nombre(0):
         if not type(annonce).objects.filter(
                 pk=annonce.pk, publiee=False).update(
                 publiee=True, date_publication_effective=now):

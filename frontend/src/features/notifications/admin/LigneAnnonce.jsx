@@ -8,6 +8,10 @@ import QuiALu from './QuiALu'
 /* Une annonce de la liste ; un brouillon se corrige sur place. */
 export default function LigneAnnonce({ annonce: a, estAdmin, onPublier, onSupprimer, onChangee }) {
   const [correction, setCorrection] = useState(false)
+  const [etape, setEtape] = useState('')
+  const publier = async () => {
+    try { await onPublier(a, setEtape) } finally { setEtape('') }
+  }
   const classe = 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm'
 
   if (correction && !a.publiee) {
@@ -35,23 +39,24 @@ export default function LigneAnnonce({ annonce: a, estAdmin, onPublier, onSuppri
         )}
         {a.corps && <span className="w-full whitespace-pre-line text-muted-foreground">{a.corps}</span>}
       </span>
-      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        <span role="status" className="text-muted-foreground">{etape}</span>
         {estAdmin && !a.publiee && (
           <>
-            <Button type="button" variant="outline" size="sm" onClick={() => setCorrection(true)}
+            <Button type="button" variant="outline" size="sm" onClick={() => setCorrection(true)} disabled={!!etape}
                     aria-label={`Modifier : ${a.titre}`}>
               <Pencil className="size-3.5" /> Modifier
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => onPublier(a)}
+            <Button type="button" variant="outline" size="sm" onClick={publier} loading={!!etape}
                     aria-label={`Publier : ${a.titre}`}>
-              <Send className="size-3.5" /> Publier
+              {!etape && <Send className="size-3.5" />} Publier
             </Button>
           </>
         )}
         {estAdmin && (
           <IconButton size="md" variant="ghost" label={`Supprimer : ${a.titre}`}
                       className="text-destructive hover:text-destructive"
-                      onClick={() => onSupprimer(a)}>
+                      onClick={() => onSupprimer(a)} disabled={!!etape}>
             <Trash2 className="size-4" />
           </IconButton>
         )}
