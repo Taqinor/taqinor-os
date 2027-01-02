@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5636, operations: 8532, components: 4419}
+counts: {paths: 5636, operations: 8532, components: 4420}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -12220,6 +12220,7 @@ components:
 - MesFacturesPortailLigne
 - MesFacturesPortailListe
 - MesHeures
+- MesHeuresImpossibles
 - MesHeuresRefusees
 - MesHeuresRequest
 - MesLivraisonsPortail
