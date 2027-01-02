@@ -16,8 +16,10 @@ l'« éditeur de schéma » n'est qu'un enregistreur de SQL.
 from unittest import mock
 
 from django.contrib.postgres.operations import AddIndexConcurrently
+from django.db import OperationalError
 from django.test import SimpleTestCase
 
+from core import migrations_utils
 from core.migrations_utils import (
     LOCK_TIMEOUT_INDEX,
     concurrent_index_migration,
@@ -112,6 +114,13 @@ class ConcurrentIndexMigrationTests(SimpleTestCase):
 class LockTimeoutRemisTests(SimpleTestCase):
     """Finding #11 — le réglage ne fuit plus sur la suite du plan."""
 
+    def setUp(self):
+        # Pas de base derrière l'éditeur factice : aucun reste d'index.
+        sonde = mock.patch.object(
+            migrations_utils, '_index_invalide', return_value=False)
+        sonde.start()
+        self.addCleanup(sonde.stop)
+
     def _operation(self):
         return concurrent_index_migration(
             app_label='crm', dependencies=[('crm', '0030_pointcontact')],
@@ -156,6 +165,82 @@ class LockTimeoutRemisTests(SimpleTestCase):
             with self.assertRaises(ValueError):
                 self._operation().database_forwards(
                     'crm', _EditeurCasse(), None, None)
+
+
+class IndexReprisTests(SimpleTestCase):
+    """Incident du 02/01/2027 — un index concurrent interrompu se reprend."""
+
+    class _Editeur(_FauxSchemaEditor):
+        def __init__(self):
+            super().__init__()
+            self.retires = []
+
+        def remove_index(self, model, index, concurrently=False):
+            self.retires.append((model, index.name, concurrently))
+
+    def setUp(self):
+        pause = mock.patch.object(migrations_utils.time, 'sleep')
+        self.pause = pause.start()
+        self.addCleanup(pause.stop)
+        self.etat = mock.Mock()
+        self.etat.apps.get_model.return_value = 'Lead'
+
+    def _jouer(self, editeur, invalide, construction):
+        operation = concurrent_index_migration(
+            app_label='crm', dependencies=[('crm', '0030_pointcontact')],
+            model_name='lead', fields=['statut'],
+            index_name='crm_lead_statut_idx').operations[0]
+        with mock.patch.object(migrations_utils, '_index_invalide',
+                               side_effect=invalide), \
+                mock.patch.object(AddIndexConcurrently, 'database_forwards',
+                                  side_effect=construction) as construire:
+            try:
+                operation.database_forwards('crm', editeur, self.etat, None)
+            finally:
+                self.essais = construire.call_count
+
+    def test_un_reste_invalide_est_retire_avant_de_construire(self):
+        editeur = self._Editeur()
+        self._jouer(editeur, invalide=[True], construction=[None])
+        self.assertEqual(
+            editeur.retires, [('Lead', 'crm_lead_statut_idx', True)])
+        self.assertEqual(self.essais, 1)
+        self.etat.apps.get_model.assert_called_once_with('crm', 'lead')
+
+    def test_sans_reste_rien_n_est_retire(self):
+        editeur = self._Editeur()
+        self._jouer(editeur, invalide=[False], construction=[None])
+        self.assertEqual(editeur.retires, [])
+        self.etat.apps.get_model.assert_not_called()
+
+    def test_un_delai_de_verrou_depasse_est_retente_apres_nettoyage(self):
+        editeur = self._Editeur()
+        delai = OperationalError('canceling statement due to lock timeout')
+        self._jouer(editeur, invalide=[False, True],
+                    construction=[delai, None])
+        self.assertEqual(self.essais, 2)
+        self.assertEqual(len(editeur.retires), 1)
+        self.pause.assert_called_once_with(
+            migrations_utils.PAUSE_ENTRE_ESSAIS_S)
+        self.assertEqual(editeur.sql[-1], 'RESET lock_timeout;')
+
+    def test_le_delai_remonte_apres_le_dernier_essai(self):
+        editeur = self._Editeur()
+        delai = OperationalError('canceling statement due to lock timeout')
+        n = migrations_utils.ESSAIS_INDEX
+        with self.assertRaises(OperationalError):
+            self._jouer(editeur, invalide=[False] + [True] * (n - 1),
+                        construction=[delai] * n)
+        self.assertEqual(self.essais, n)
+        self.assertEqual(editeur.sql[-1], 'RESET lock_timeout;')
+
+    def test_une_autre_erreur_n_est_jamais_retentee(self):
+        editeur = self._Editeur()
+        with self.assertRaises(OperationalError):
+            self._jouer(editeur, invalide=[False],
+                        construction=[OperationalError('disk full')])
+        self.assertEqual(self.essais, 1)
+        self.pause.assert_not_called()
 
 
 class TrigramIndexMigrationTests(SimpleTestCase):
