@@ -17,7 +17,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
 from .services import borner_portee, lit_la_valeur_du_stock  # ALEC22 — portée du rôle
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import PARAM_SORTIE, export_xlsx, valider_sortie
 from apps.crm import stages as stage_mod
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -37,11 +37,12 @@ def _co(user):
     return None
 
 
-def _maybe_xlsx(request, filename, headers, rows, title):
+def _maybe_xlsx(request, filename, headers, rows, title, **filtrage):
     # NB: on n'utilise PAS le paramètre `format` (réservé par DRF pour la
     # négociation de contenu) — d'où `export=xlsx`.
     if request.query_params.get('export') == 'xlsx':
-        return build_xlsx_response(filename, headers, rows, sheet_title=title)
+        return export_xlsx(filename, headers, rows, title, request=request,
+                           **filtrage)
     return None
 
 
@@ -129,6 +130,7 @@ _REPORTS_SALES_REPORT_REPONSE = inline_serializer('ReportsSalesReportReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('compare', OpenApiTypes.STR, required=False),
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
@@ -140,6 +142,7 @@ _REPORTS_SALES_REPORT_REPONSE = inline_serializer('ReportsSalesReportReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx', 'pdf'))])
+@valider_sortie
 def sales_report(request):
     """T13 — ventes/pipeline : funnel par étape, par responsable, par canal,
     par mois, gains/pertes par motif."""
@@ -199,7 +202,8 @@ def sales_report(request):
 
     rows = [[f['label'], f['count']] for f in funnel]
     x = _maybe_xlsx(request, 'rapport-ventes.xlsx',
-                    ['Étape', 'Leads'], rows, 'Ventes')
+                    ['Étape', 'Leads'], rows, 'Ventes',
+                    debut=start, fin=end)
     if x:
         return x
 
@@ -231,9 +235,11 @@ def sales_report(request):
         return p
 
     # FG92 — comparaison périodique (?compare=prev|yoy)
+    # Sans ``from``, la valeur courante porte sur tout l'historique : pas de
+    # fenêtre comparable, donc pas de comparaison.
     comparison = None
     compare = request.query_params.get('compare')
-    if compare in ('prev', 'yoy'):
+    if compare in ('prev', 'yoy') and start:
         if compare == 'prev':
             p_start, p_end = _prior_window(start, end)
         else:
@@ -274,6 +280,7 @@ _REPORTS_STOCK_REPORT_REPONSE = inline_serializer('ReportsStockReportReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
         OpenApiParameter('export', OpenApiTypes.STR, required=False),
@@ -285,6 +292,7 @@ _REPORTS_STOCK_REPORT_REPONSE = inline_serializer('ReportsStockReportReponse', {
 @permission_classes([IsResponsableOrAdmin, lecture_source('stock'),
                      DroitDeLaGrille('reporting_export', export=('xlsx', 'pdf')),
                      DroitDeLaGrille('stock_export', export=('xlsx', 'pdf'))])  # ADRG158
+@valider_sortie
 def stock_report(request):
     """T14 — stock : valorisation (vente + achat interne), bas stock, par
     catégorie. Le prix d'achat reste un repère INTERNE."""
@@ -347,7 +355,10 @@ def stock_report(request):
     rows = [[c['categorie__nom'] or '—', c['nb'], str(c['valeur_vente'])][:3 if voit_vente else 2]
             for c in par_categorie]
     x = _maybe_xlsx(request, 'rapport-stock.xlsx',
-                    ['Catégorie', 'Articles', 'Valeur vente HT'][:3 if voit_vente else 2], rows, 'Stock')
+                    ['Catégorie', 'Articles', 'Valeur vente HT'][:3 if voit_vente else 2],
+                    # Le .xlsx reçoit le montant en nombre, pas le texte du PDF.
+                    [[c['categorie__nom'] or '—', c['nb'], c['valeur_vente']][:3 if voit_vente else 2]
+                     for c in par_categorie], 'Stock')
     if x:
         return x
 
@@ -407,6 +418,7 @@ _REPORTS_SERVICE_REPORT_REPONSE = inline_serializer('ReportsServiceReportReponse
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
         OpenApiParameter('export', OpenApiTypes.STR, required=False),
@@ -417,6 +429,7 @@ _REPORTS_SERVICE_REPORT_REPONSE = inline_serializer('ReportsServiceReportReponse
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('installations'),
                      DroitDeLaGrille('reporting_export', export=('xlsx', 'pdf'))])
+@valider_sortie
 def service_report(request):
     """T15 — service : chantiers par statut, activité technicien, SAV ouverts
     vs résolus, garanties expirant ≤90 j."""
@@ -470,9 +483,14 @@ def service_report(request):
             request.user.company, date_debut=start, date_fin=end,
             group_by_technicien=True)
 
-    rows = [[c['statut'], c['count']] for c in chantiers_statut]
+    # Exports : libellés des `choices` des modèles ; le JSON garde les codes.
+    libelles_chantier = dict(Installation._meta.get_field('statut').choices)
+    libelles_ticket = dict(Ticket.Statut.choices)
+    rows = [[libelles_chantier.get(c['statut'], c['statut']), c['count']]
+            for c in chantiers_statut]
     x = _maybe_xlsx(request, 'rapport-service.xlsx',
-                    ['Statut chantier', 'Nombre'], rows, 'Service')
+                    ['Statut chantier', 'Nombre'], rows, 'Service',
+                    debut=start, fin=end)
     if x:
         return x
 
@@ -494,7 +512,8 @@ def service_report(request):
                     {'label': 'Garanties expirant ≤90 j',
                      'value': str(garanties)}],
              'table': {'headers': ['Statut ticket', 'Nombre'],
-                       'rows': [[t['statut'], t['count']] for t in tickets_statut]}},
+                       'rows': [[libelles_ticket.get(t['statut'], t['statut']),
+                                 t['count']] for t in tickets_statut]}},
         ],
         pdf_filename='rapport-service.pdf',
     )

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rapports et paquet comptable · Maquette Reporting</title>
+<style>
+/* ===== SOCLE COMMUN (à recopier tel quel dans les maquettes 02 à 05) ===== */
+/* Jetons : valeurs de frontend/src/design/tokens.css, clair puis sombre. */
+:root{
+  --background:#f6f8fc; --foreground:#0c1335; --card:#ffffff; --muted:#eef1f8; --muted-foreground:#5a6488;
+  --border:#dde3f0; --input:#d2d9ea; --ring:#2342b5;
+  --accent-text:#8f6a0e;            /* --primary-text : or laiton lisible */
+  --success-text:#256b34; --destructive:#b3402a; --warning-text:#855a0a;
+  --shadow-md:0 4px 12px -2px rgb(12 19 53 / .12),0 2px 6px -2px rgb(12 19 53 / .08);
+  --voile:rgb(12 19 53 / .32);
+  --t1:24px; --t2:14px; --t3:12px;  /* les trois seules tailles de texte */
+  --radius:10px; color-scheme:light;
+}
+:root[data-theme=dark]{
+  --background:oklch(15.7% .028 270); --foreground:#e7ecf6; --card:oklch(19.3% .028 270); --muted:oklch(24% .03 269);
+  --muted-foreground:#adb5cd; --border:oklch(33% .03 270); --input:oklch(37% .03 270); --ring:oklch(85.9% .0961 89);
+  --accent-text:oklch(85.9% .0961 89);
+  --success-text:#4caf6a; --destructive:#e06a52; --warning-text:oklch(85.9% .0961 89);
+  --shadow-md:0 4px 12px -2px rgb(3 5 12 / .6),0 2px 6px -2px rgb(3 5 12 / .5);
+  --voile:rgb(3 5 12 / .6); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--background);color:var(--foreground);
+  font:400 var(--t2)/1.45 'Hanken Grotesk',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0} ul{list-style:none}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
+.rg-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.rg-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 24px;min-height:32px;
+  background:var(--muted);border-bottom:1px solid var(--border);color:var(--muted-foreground);font-size:var(--t3)}
+
+.rg-app{display:grid;grid-template-columns:208px minmax(0,1fr)}
+.rg-nav{border-right:1px solid var(--border);padding:20px 12px;font-size:var(--t2)}
+.rg-nav p{padding:0 12px 8px;color:var(--muted-foreground);font-size:var(--t3)}
+.rg-nav a{display:block;padding:7px 12px;color:var(--muted-foreground);text-decoration:none;border-radius:6px}
+.rg-nav a:hover{background:var(--muted);color:var(--foreground)}
+.rg-nav a[aria-current]{color:var(--foreground);font-weight:600;box-shadow:inset 2px 0 var(--accent-text);border-radius:0}
+.rg-page{max-width:1280px;padding:20px 24px 40px;min-width:0}
+
+/* En-tête de page : titre, période unique, dates écrites, fraîcheur */
+.rg-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:16px}
+.rg-head h1{font-size:var(--t1);font-weight:600;line-height:1.2;letter-spacing:-.01em;margin-right:auto}
+.rg-dates{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 24px;align-items:center;color:var(--muted-foreground)}
+.rg-dates strong{color:var(--foreground);font-weight:600}
+.rg-dates .rg-meta{display:flex;gap:16px;align-items:center;font-size:var(--t3)}
+.rg-seg{display:inline-flex;padding:2px;background:var(--muted);border:1px solid var(--border);border-radius:8px}
+.rg-seg button{border:0;background:none;padding:0 12px;height:30px;border-radius:6px;color:var(--muted-foreground);cursor:pointer}
+.rg-seg button:hover{color:var(--foreground)}
+.rg-seg button[aria-pressed=true]{background:var(--card);color:var(--foreground);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.rg-field{height:36px;padding:0 10px;background:var(--card);border:1px solid var(--input);border-radius:8px}
+.rg-free{display:none;align-items:center;gap:8px;color:var(--muted-foreground)} .rg-free.on{display:flex}
+.rg-free input{color:var(--foreground)}
+.rg-period-sel{display:none}
+
+/* Liens et boutons */
+.rg-link{display:inline-flex;align-items:center;min-height:24px;padding:0;border:0;background:none;color:var(--foreground);cursor:pointer;
+  text-decoration:underline;text-decoration-color:var(--muted-foreground);text-decoration-thickness:1px;text-underline-offset:3px;text-align:left}
+.rg-link:hover{text-decoration-color:var(--accent-text);text-decoration-thickness:2px}
+.rg-btn{height:32px;padding:0 12px;border:1px solid var(--input);border-radius:8px;background:var(--card);cursor:pointer}
+.rg-btn:hover{background:var(--muted)}
+.rg-info{flex:none;width:24px;height:24px;margin:-3px -5px -3px 0;padding:0;border:0;background:none;color:var(--muted-foreground);cursor:help;display:grid;place-items:center}
+.rg-info:hover{color:var(--foreground)}
+
+/* Carte de chiffre */
+.rg-stats{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.rg-stats>*{grid-column:span 3} .rg-stats>.rg-w4{grid-column:span 4}
+.rg-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
+.rg-stat{padding:12px 16px 8px;display:flex;flex-direction:column;min-width:0}
+.rg-stat-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rg-stat-label{font-weight:500}
+.rg-stat-value{font-size:var(--t1);font-weight:600;line-height:1.25;letter-spacing:-.01em;margin-top:2px}
+.rg-stat-unit{color:var(--muted-foreground);font-size:var(--t3);min-height:18px} .rg-stat-unit .rg-link{margin:-3px 0}
+.rg-stat-delta{margin-top:4px;font-size:var(--t3);display:flex;flex-wrap:wrap;gap:0 6px;align-items:center;min-height:18px}
+.rg-stat-links{display:flex;flex-wrap:wrap;gap:0 16px;font-size:var(--t3);margin-top:2px}
+
+/* Couleurs de sens : la flèche et le mot les portent, le nombre reste à l'encre */
+.rg-stat-delta{color:var(--muted-foreground)} .rg-stat-delta .rg-delta-num{color:var(--foreground)}
+.rg-bon{color:var(--success-text)} .rg-mauvais{color:var(--destructive)} .rg-neutre{color:var(--muted-foreground)} .rg-attention{color:var(--warning-text)}
+.rg-delta-num{display:inline-flex;align-items:center;gap:3px;font-weight:600}
+
+/* Blocs */
+.rg-cols{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:12px;align-items:start}
+.rg-stack{display:grid;gap:12px}
+.rg-block{padding:14px 16px}
+.rg-block-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.rg-block-head>.rg-link{flex:none}
+.rg-block-head h2,.rg-h2{font-size:var(--t2);font-weight:600}
+.rg-sub{color:var(--muted-foreground);font-size:var(--t3)}
+
+/* Tableau */
+.rg-table{width:100%;border-collapse:collapse}
+.rg-table th{font-size:var(--t3);font-weight:500;color:var(--muted-foreground);text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--border)}
+.rg-table td{padding:5px 12px 5px 0;border-bottom:1px solid var(--border);vertical-align:baseline}
+.rg-table .rg-link{min-height:24px}
+.rg-table .rg-r{text-align:right;padding-right:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-table tbody tr:hover td{background:var(--muted)}
+.rg-table tbody:last-of-type tr:last-child td{border-bottom:0}
+.rg-table tfoot td{font-weight:600;border-top:1px solid var(--muted-foreground);border-bottom:0}
+.rg-table .rg-group th{padding:12px 12px 5px 0;vertical-align:baseline;color:var(--foreground);font-size:var(--t2);font-weight:600}
+.rg-table .rg-group .rg-r{padding-top:12px;padding-right:0;font-weight:600}
+.rg-table .rg-group:hover td{background:none}
+.rg-ref{display:block;color:var(--muted-foreground);font-size:var(--t3)}
+
+/* Pastille de statut : point + mot */
+.rg-pill{display:inline-flex;align-items:center;gap:6px;font-size:var(--t3);white-space:nowrap}
+.rg-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* Graphiques */
+.rg-legend{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:var(--t3);color:var(--muted-foreground);margin:6px 0 2px}
+.rg-key{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle;border-radius:1px}
+.rg-plot{position:relative} .rg-plot svg{display:block;width:100%;overflow:visible}
+.rg-plot text{font-size:var(--t3);fill:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.rg-plot .rg-strong{fill:var(--foreground);font-weight:600}
+.rg-bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px;align-items:center;font-size:var(--t3)}
+.rg-bars .l,.rg-bars .v{line-height:26px;text-align:left} .rg-bars .v{text-align:right;font-weight:600}
+.rg-track{height:26px;display:flex;align-items:center;border-left:1px solid var(--muted-foreground)}
+.rg-track i{display:block;height:12px;background:var(--accent-text);border-radius:0 4px 4px 0}
+.rg-tip{position:fixed;z-index:1400;max-width:300px;padding:8px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;
+  box-shadow:var(--shadow-md);font-size:var(--t3);pointer-events:none;visibility:hidden}
+.rg-tip b{display:block;font-weight:600}
+
+/* Volet « les dossiers derrière le chiffre » */
+.rg-sheet{margin:0 0 0 auto;height:100dvh;max-height:none;width:min(560px,100vw);max-width:none;border:0;border-left:1px solid var(--border);
+  padding:0;background:var(--card);color:var(--foreground)}
+.rg-sheet::backdrop{background:var(--voile)}
+.rg-sheet-head{position:sticky;top:0;background:var(--card);padding:16px 20px 12px;display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border)}
+.rg-sheet-body{padding:4px 20px 24px}
+
+/* États d'un bloc */
+.rg-skel{display:block;background:var(--muted);border-radius:4px;animation:rg-p 1.4s ease-in-out infinite alternate}
+@keyframes rg-p{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.rg-skel{animation:none}}
+.rg-state-msg{margin:4px 0 8px;color:var(--muted-foreground)}
+
+@media (max-width:1100px){
+  .rg-app{grid-template-columns:minmax(0,1fr);align-content:start}
+  .rg-nav{display:flex;flex-wrap:wrap;gap:0 4px;padding:4px 10px;border-right:0;border-bottom:1px solid var(--border)} .rg-nav p{display:none}
+  .rg-nav a{display:flex;align-items:center;min-height:32px;padding:0 8px;white-space:nowrap}
+  .rg-nav a[aria-current]{box-shadow:inset 0 -2px var(--accent-text)}
+  .rg-stats>*,.rg-stats>.rg-w4{grid-column:span 6} .rg-cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  .rg-banner{padding:4px 16px} .rg-page{padding:16px 16px 32px}
+  .rg-head h1{flex-basis:100%} .rg-seg{display:none} .rg-period-sel{display:block;flex:1}
+  .rg-free.on{flex-basis:100%} .rg-free input{flex:1;min-width:0}
+  .rg-stats>*,.rg-stats>.rg-w4{grid-column:1/-1} .rg-stats{gap:8px}
+  .rg-field{height:40px;min-width:0}
+  .rg-todo thead{display:none} .rg-todo,.rg-todo tbody{display:block}
+  .rg-todo tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;border-bottom:1px solid var(--border);padding:8px 0}
+  .rg-todo tr td,.rg-todo tr.rg-group th{padding:0;border:0}
+  .rg-todo tr.rg-group{padding-top:14px} .rg-todo td:nth-child(2){grid-row:2} .rg-todo td:nth-child(3){grid-column:2;grid-row:1}
+  .rg-todo tr.rg-more td{grid-column:1/-1;grid-row:auto}
+  .rg-todo tr.rg-group td:nth-child(2){grid-column:2;grid-row:1;padding:0} .rg-todo tbody:last-of-type tr:last-child{border-bottom:0}
+  .rg-block-head{flex-wrap:wrap;gap:0 12px}
+  .rg-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-bottom:10px} .rg-stat>*{grid-column:1/-1}
+  .rg-stat>.rg-stat-value{grid-column:1;grid-row:2} .rg-stat-value~.rg-stat-links{grid-column:2;grid-row:2;align-self:center;margin:0}
+}
+/* ===== FIN DU SOCLE COMMUN ===== */
+/* ===== Propre à l'écran Rapports ===== */
+.rg-page{width:100%}
+.rg-page>.rg-card{margin-bottom:12px}
+.rg-btn-main{height:40px;padding:0 20px;background:var(--foreground);border-color:var(--foreground);color:var(--card);font-weight:600}
+.rg-btn-main:hover{background:var(--foreground);opacity:.9}
+.rg-btn:disabled,.rg-btn:disabled:hover{background:var(--muted);border-color:var(--input);color:var(--muted-foreground);cursor:not-allowed;opacity:1}
+.rg-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:2px 0 10px}
+.rg-go p{min-width:0;overflow-wrap:anywhere}
+.rg-checks{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+.rg-check strong{font-weight:600;display:block}
+@media (min-width:641px){#paquet th:nth-child(3),#paquet td:nth-child(3){padding-right:24px}}
+.rg-file{display:block;color:var(--muted-foreground);font-size:var(--t3);overflow-wrap:anywhere}
+.rg-acts{display:flex;justify-content:flex-end;gap:8px;white-space:nowrap}
+.rg-table .rg-acts .rg-btn{height:28px}
+.rg-seg.rg-out{display:inline-flex}
+.rg-sortie{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}
+.rg-note{margin-top:10px;color:var(--muted-foreground);font-size:var(--t3)}
+.rg-states{margin-top:32px;padding-top:20px;border-top:1px solid var(--border)}
+.rg-states .rg-stats{margin-top:12px}
+.rg-states .rg-stat>.rg-btn{align-self:flex-start;margin-bottom:6px}
+.rg-sheet.rg-wide{width:min(760px,100vw)}
+@media (max-width:640px){
+  .rg-checks{grid-template-columns:minmax(0,1fr)}
+  .rg-go .rg-btn-main{width:100%}
+  .rg-stack-m thead{display:none} .rg-stack-m,.rg-stack-m tbody,.rg-stack-m tfoot{display:block}
+  .rg-stack-m tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;border-bottom:1px solid var(--border);padding:10px 0}
+  .rg-table.rg-stack-m td{display:block;padding:0;border:0;min-width:0;grid-column:1/-1;text-align:left;white-space:normal}
+  .rg-table.rg-stack-m td[data-l]::before{content:attr(data-l) " : ";color:var(--muted-foreground);font-size:var(--t3)}
+  .rg-table.rg-stack-m td.m-a{grid-column:1;grid-row:1} .rg-table.rg-stack-m td.m-b{grid-column:2;grid-row:1;text-align:right}
+  .rg-table.rg-stack-m tfoot tr{border-bottom:0} .rg-table.rg-stack-m tbody tr:hover td{background:none}
+  .rg-acts{justify-content:flex-start;margin-top:4px} .rg-table .rg-acts .rg-btn{height:36px}
+}
+</style>
+</head>
+<body>
+<div class="rg-banner"><span>Maquette — chiffres d'exemple</span><button class="rg-link" id="theme" type="button">Thème sombre</button></div>
+<div class="rg-app">
+  <nav class="rg-nav" aria-label="Analyse">
+    <p>Analyse</p>
+    <a href="01-regard-du-matin.html">Le regard du matin</a>
+    <a href="02-mes-chiffres.html">Mes chiffres</a>
+    <a href="03-rapports-paquet-comptable.html" aria-current="page">Rapports</a>
+    <a href="04-balance-agee.html">Balance âgée</a>
+    <a href="05-envois-programmes.html">Envois programmés</a>
+  </nav>
+  <main class="rg-page">
+    <header class="rg-head">
+      <h1>Rapports</h1>
+      <select class="rg-field" id="mois" aria-label="Mois de la page">
+        <option value="2026-12">Décembre 2026 (mois clos)</option><option value="2026-11">Novembre 2026</option><option value="2026-10">Octobre 2026</option><option value="2027-01">Janvier 2027 (en cours)</option>
+      </select>
+      <div class="rg-dates"><p id="dates" aria-live="polite"></p>
+        <div class="rg-meta"><span class="rg-num">À jour au 10/01 à 08:12</span><a class="rg-link" href="#" data-noop>Ancien écran</a></div></div>
+    </header>
+
+    <section class="rg-card rg-block" aria-labelledby="t-paq">
+      <div class="rg-block-head"><h2 id="t-paq">Paquet du mois pour le comptable</h2><span class="rg-sub">4 fichiers Excel et les factures en PDF, dans un seul dossier</span></div>
+      <div class="rg-go"><button class="rg-btn rg-btn-main" id="go" type="button"></button><p class="rg-sub" id="gomsg" role="status"></p></div>
+      <div class="rg-sortie"><div class="rg-seg rg-out" role="group" aria-label="Sortie des fichiers Excel" id="sortie"><button type="button" value="lire" aria-pressed="true">À lire</button><button type="button" value="donnees" aria-pressed="false">Données</button></div>
+        <p class="rg-sub">« À lire » est présenté avec titre et totaux ; « Données » donne une ligne par pièce, sans titre ni sous-total.</p></div>
+      <table class="rg-table rg-stack-m" id="paquet"></table>
+      <div class="rg-checks" id="checks"></div>
+      <p class="rg-note">Format à confirmer avec votre fiduciaire. Montants arrondis au dirham à l'écran.</p>
+    </section>
+
+    <section class="rg-card rg-block" aria-labelledby="t-aut">
+      <div class="rg-block-head"><h2 id="t-aut">Autres rapports</h2><span class="rg-sub" id="autsub"></span></div>
+      <p class="rg-sub" id="autmsg" role="status"></p>
+      <table class="rg-table rg-stack-m" id="autres"></table>
+    </section>
+
+    <section class="rg-states" aria-labelledby="t-et">
+      <h2 class="rg-h2" id="t-et">États</h2>
+      <p class="rg-sub">Pour la relecture seulement. Un échec n'affiche jamais 0.</p>
+      <div class="rg-stats" id="etats"></div>
+    </section>
+  </main>
+</div>
+<div class="rg-tip" id="tip" role="tooltip"></div>
+<dialog class="rg-sheet rg-wide" id="sheet" aria-labelledby="sh-t"></dialog>
+
+<script>
+(()=>{'use strict';
+const $=i=>document.getElementById(i);
+const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='on')for(const[n,f]of Object.entries(v))e.addEventListener(n,f);else if(v!==null&&v!==false)e.setAttribute(x,v===true?'':v)}
+  k.flat(Infinity).forEach(c=>c!=null&&e.append(c));return e};
+const nb=n=>Math.abs(n).toLocaleString('fr-FR',{maximumFractionDigits:0}).replace(/[\u202f ]/g,'\u00a0');
+const mad=n=>(n<0?'−':'')+nb(n)+'\u00a0MAD', pl=(n,s,p)=>n+'\u00a0'+(n>1?p:s), som=(l,f)=>l.reduce((s,x)=>s+f(x),0);
+const jour=d=>d.split('-').reverse().join('/');
+const ecartJ=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+
+/* ---------- Données INVENTÉES : les quatre pièces sortent du jeu d'exemple commun ---------- */
+/* ===== JEU D'EXEMPLE COMMUN : factures et paiements (identique en 01, 03 et 04) =====
+   [numéro, émise le, échéance, TTC, {p: paiements [date, montant, mode], a: avoirs [date, montant, numéro], r: retenue, c: contestée, b10: part HT à 10 %, le reste à 20 %}] */
+const CL=[
+ ['Ferme, Berrechid','002481735000064',[
+  ['FAC-202608-0051','2026-08-18','2026-09-17',126000,{p:[['2026-10-02',42000,'Virement']],r:3780}],
+  ['FAC-202610-0067','2026-10-21','2026-11-20',86400,{}],
+  ['FAC-202612-0089','2026-12-22','2027-01-21',25200,{}]]],
+ ['Atelier, Mohammédia','001937264000018',[
+  ['FAC-202609-0058','2026-09-08','2026-10-08',94800,{p:[['2026-10-15',30000,'Chèque']],a:[['2026-10-20',4800,'AVO-202610-0001']],c:1}],
+  ['FAC-202611-0078','2026-11-24','2026-12-24',56880,{p:[['2027-01-06',20000,'Virement']]}]]],
+ ['Villa, Témara','',[
+  ['FAC-202610-0064','2026-10-12','2026-11-11',48600,{p:[['2026-11-10',19440,'Chèque']]}],
+  ['FAC-202612-0081','2026-12-01','2026-12-31',54000,{p:[['2026-12-08',54000,'Chèque']],b10:12000}],
+  ['FAC-202612-0084','2026-12-09','2027-01-08',38880,{b10:12000}],
+  ['FAC-202701-0093','2027-01-05','2027-02-04',9720,{}]]],
+ ['Ferme, Settat','002760419000035',[
+  ['FAC-202611-0071','2026-11-02','2026-12-02',72000,{p:[['2026-11-20',72000,'Virement']]}],
+  ['FAC-202611-0072','2026-11-03','2026-12-03',112800,{p:[['2026-12-14',60000,'Virement']]}],
+  ['FAC-202612-0087','2026-12-16','2027-01-15',67200,{b10:24000}]]],
+ ['Atelier, Kénitra','001584903000049',[
+  ['FAC-202609-0056','2026-09-02','2026-09-02',31200,{c:1}],
+  ['FAC-202612-0082','2026-12-02','2026-12-17',43200,{r:1296,b10:12000}],
+  ['FAC-202701-0092','2027-01-04','2027-02-03',48000,{p:[['2027-01-08',48000,'Virement']]}]]],
+ ['Villa, Bouskoura','',[
+  ['FAC-202611-0075','2026-11-16','2026-12-16',52800,{p:[['2026-12-30',26400,'Virement']]}],
+  ['FAC-202612-0090','2026-12-28','2027-01-27',21600,{}]]],
+ ['Maison, Salé','',[
+  ['FAC-202610-0061','2026-10-05','2026-11-04',28800,{p:[['2026-11-30',8800,'Chèque']]}],
+  ['FAC-202612-0085','2026-12-10','2027-01-09',96000,{p:[['2026-12-22',96000,'Virement']],b10:24000}],
+  ['FAC-202612-0086','2026-12-14','2027-01-13',12960,{}]]],
+ ['Maison, El Jadida','',[
+  ['FAC-202612-0080','2026-12-01','2026-12-08',18720,{p:[['2027-01-04',8720,'Chèque']]}]]],
+ ['Villa, Benslimane','',[
+  ['FAC-202612-0091','2026-12-29','2027-01-28',34560,{p:[['2027-01-02',10368,'Virement']],b10:9600}],
+  ['FAC-202701-0094','2027-01-07','2027-02-06',15120,{}]]]
+];
+/* ===== FIN DU JEU D'EXEMPLE ===== */
+const ICE={},F=[],P=[],DU=[];
+CL.forEach(([c,ice,l])=>{ICE[c]=ice;l.forEach(([ref,d,ech,ttc,o])=>{const b10=o.b10||0,b20=(ttc-b10*11/10)/1.2;
+  F.push({ref,d,c,b10,b20});DU.push({ref,d,c,ech,ttc,o});
+  (o.a||[]).forEach(([ad,mt,num])=>F.push({ref:num,d:ad,c,b10:0,b20:-mt/1.2,sur:ref}));
+  (o.p||[]).forEach(([pd,mt,mode],i)=>P.push({d:pd,mt,mode,ref,c,ret:i?0:o.r||0}))})});
+F.forEach(f=>{f.b20=Math.round(f.b20);f.ht=f.b10+f.b20;f.tva=f.b10/10+f.b20/5;f.ttc=f.ht+f.tva});
+F.sort((a,b)=>a.d.localeCompare(b.d));P.sort((a,b)=>a.d.localeCompare(b.d));
+const TR=['Pas encore échu','1 à 30 jours','31 à 60 jours','61 à 90 jours','Plus de 90 jours'];
+const NOMS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+function calc(m){ // m = « 2026-12 »
+  const [y,mo]=m.split('-').map(Number), cours=m==='2027-01', a=m+'-01', b=cours?'2027-01-10':new Date(Date.UTC(y,mo,0)).toISOString().slice(0,10);
+  const dans=x=>x.d>=a&&x.d<=b;
+  const docs=F.filter(dans), journal=docs;
+  const tva=[10,20].map(t=>{const l=docs.map(f=>f['b'+t]).filter(Boolean),ht=som(l,v=>v);return{taux:t,n:l.length,ht,tva:ht*t/100,ttc:ht+ht*t/100}});
+  const enc=P.filter(dans);
+  const jusque=l=>som((l||[]).filter(x=>x[0]<=b),x=>x[1]);
+  const ouvertes=DU.filter(f=>f.d<=b).map(f=>{const reste=f.ttc-jusque(f.o.p)-jusque(f.o.a)-(f.o.r||0),r=ecartJ(f.ech,b);return{...f,reste,tr:r<=0?0:r<=30?1:r<=60?2:r<=90?3:4}}).filter(f=>f.reste>0);
+  const clients=[...new Set(ouvertes.map(f=>f.c))].map(c=>{const l=ouvertes.filter(f=>f.c===c);return{c,t:TR.map((_,i)=>som(l.filter(f=>f.tr===i),f=>f.reste)),tot:som(l,f=>f.reste)}}).sort((x,z)=>z.tot-x.tot);
+  const nom=NOMS[mo-1];
+  return{m,a,b,y,nom,cours,docs,journal,tva,enc,ouvertes,clients,
+    J:{ht:som(journal,x=>x.ht),tva:som(journal,x=>x.tva),ttc:som(journal,x=>x.ttc)},
+    V:{ht:som(tva,x=>x.ht),tva:som(tva,x=>x.tva),ttc:som(tva,x=>x.ttc)},
+    E:som(enc,x=>x.mt), B:som(ouvertes,x=>x.reste),
+    ecran:som(P.filter(dans),x=>x.mt)}; /* en produit : total lu par l'écran Encaissements */
+}
+const fichier=(R,k)=>({journal:`journal-ventes_${R.m}.xlsx`,enc:`encaissements_${R.m}.xlsx`,tva:`resume-tva_${R.m}.xlsx`,bal:`balance-agee_au-${R.b}.xlsx`,pdf:`factures-pdf_${R.m}.zip`})[k];
+
+/* ---------- Définition au survol et au toucher ---------- */
+const DEF={pdf:'Le PDF de chaque facture et avoir du journal des ventes, dans un seul fichier ZIP.',journal:'Factures et avoirs émis sur le mois, une ligne par pièce.',enc:'Argent reçu sur le mois, rangé au jour du paiement. Un paiement rejeté n\u2019y est pas.',
+  tva:'TVA des lignes du journal des ventes, totalisée par taux.',bal:'Reste dû sur les factures émises et non soldées à la date d\u2019arrêté.'};
+const S=(t,a={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const x in a)e.setAttribute(x,a[x]);return e};
+const tip=$('tip'),cache=()=>{tip.style.visibility='hidden'};
+addEventListener('scroll',cache,{passive:true});addEventListener('keydown',e=>e.key==='Escape'&&cache());document.addEventListener('click',e=>{if(!e.target.closest('.rg-info'))cache()});
+function info(nom,txt){const b=h('button',{class:'rg-info',type:'button','aria-label':nom+' : '+txt,style:'display:inline-grid;vertical-align:middle;margin:0'});
+  const i=S('svg',{width:14,height:14,viewBox:'0 0 14 14','aria-hidden':'true'});i.append(S('circle',{cx:7,cy:7,r:6,fill:'none',stroke:'currentColor','stroke-width':1.2}),S('path',{d:'M7 6.4v3.4M7 4.1v.2',stroke:'currentColor','stroke-width':1.5,'stroke-linecap':'round'}));b.append(i);
+  const v=()=>{const q=b.getBoundingClientRect();tip.textContent=txt;const w=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(q.left+12-w/2,innerWidth-w-8))+'px';tip.style.top=q.bottom+8+'px';tip.style.visibility='visible'};
+  b.addEventListener('mouseenter',v);b.addEventListener('mouseleave',()=>document.activeElement!==b&&cache());b.addEventListener('focus',v);b.addEventListener('blur',cache);b.addEventListener('click',v);return b}
+
+/* ---------- Tableaux ---------- */
+const entete=(t,r)=>h('th',{class:r?'rg-r':null,scope:'col'},t);
+const table=(cols,rows,foot,cls)=>h('table',{class:'rg-table rg-stack-m '+(cls||'')},h('thead',{},h('tr',{},cols.map(([t,r])=>entete(t,r)))),h('tbody',{},rows),foot?h('tfoot',{},foot):null);
+const td=(v,o={})=>h('td',o,v);
+const num=(v,l)=>td(v,{class:'rg-r','data-l':l}), a1=(v,s)=>h('td',{class:'m-a'},v,s?h('span',{class:'rg-ref rg-num'},s):null);
+const client=c=>c, ice=c=>ICE[c]||'sans ICE (particulier)';
+
+const sheet=$('sheet'); sheet.addEventListener('click',e=>e.target===sheet&&sheet.close());
+function volet(titre,sous,...corps){sheet.replaceChildren(h('div',{class:'rg-sheet-head'},h('div',{},h('h2',{class:'rg-h2',id:'sh-t'},titre),h('p',{class:'rg-sub'},sous)),
+  h('button',{class:'rg-btn',type:'button',on:{click:()=>sheet.close()}},'Fermer')),h('div',{class:'rg-sheet-body'},corps));sheet.showModal();sheet.scrollTop=0}
+
+function pieces(R){const au=`du ${jour(R.a)} au ${jour(R.b)}`, sansIce=R.enc.filter(x=>!ICE[x.c]).length, n=R.docs.filter(f=>f.sur).length;
+  const justes=R.journal.every(x=>x.ht+x.tva===x.ttc), lie=R.enc.every(p=>F.some(f=>f.ref===p.ref)), detail=som(R.clients,c=>som(c.t,v=>v))===R.B;
+  return[
+  {k:'journal',nom:'Journal des ventes',n:R.journal.length,tot:R.J.ttc,tax:'TTC',plus:`HT ${mad(R.J.ht)} · TVA ${mad(R.J.tva)}`,ok:justes,
+   ctl:`${justes?'HT + TVA = TTC sur chaque ligne':'Des lignes ne se recoupent pas'} ; ${pl(R.docs.length-n,'facture','factures')} et ${pl(n,'avoir','avoirs')}`,
+   voir:()=>[`Journal des ventes : ${pl(R.journal.length,'ligne','lignes')}`,`Factures et avoirs émis ${au}. Une ligne par pièce.`,
+     table([['Pièce'],['Client et ICE'],['HT à 10 %',1],['HT à 20 %',1],['TVA',1],['TTC',1]],R.journal.map(x=>h('tr',{},a1(x.ref,jour(x.d)),td([client(x.c),h('span',{class:'rg-ref rg-num'},ice(x.c))]),num(x.b10?mad(x.b10):'—','HT à 10 %'),num(x.b20?mad(x.b20):'—','HT à 20 %'),num(mad(x.tva),'TVA'),num(mad(x.ttc),'TTC'))),
+     h('tr',{},h('td',{class:'m-a',colspan:2},'Total'),num(mad(som(R.docs,x=>x.b10)),'HT à 10 %'),num(mad(som(R.docs,x=>x.b20)),'HT à 20 %'),num(mad(R.J.tva),'TVA'),num(mad(R.J.ttc),'TTC')))]},
+  {k:'enc',nom:'Encaissements',n:R.enc.length,tot:R.E,tax:'TTC',plus:'Reçus sur le mois, au jour du paiement',ok:lie,
+   ctl:`${lie?'Chaque paiement est rattaché à sa facture':'Des paiements sont sans facture'} ; ${sansIce?pl(sansIce,'ligne','lignes')+' sans ICE (particuliers)':'toutes les lignes ont un ICE'}`,
+   voir:()=>[`Encaissements : ${pl(R.enc.length,'paiement','paiements')}`,`Reçus ${au}.`,
+     table([['Date'],['Client et ICE'],['Mode'],['Facture'],['Retenue',1],['Montant TTC',1]],R.enc.map(p=>h('tr',{},h('td',{class:'m-a rg-num'},jour(p.d)),td([client(p.c),h('span',{class:'rg-ref rg-num'},ice(p.c))]),td(p.mode,{'data-l':'Mode'}),td(p.ref,{class:'rg-num','data-l':'Facture'}),num(p.ret?mad(p.ret):'—','Retenue'),h('td',{class:'rg-r m-b'},mad(p.mt)))),
+     h('tr',{},h('td',{class:'m-a',colspan:4},'Total'),num(mad(som(R.enc,p=>p.ret)),'Retenue'),h('td',{class:'rg-r m-b'},mad(R.E))))]},
+  {k:'tva',nom:'Résumé de TVA',n:R.tva.filter(t=>t.n).length,tot:R.V.tva,tax:'de TVA',plus:`Base HT ${mad(R.V.ht)} · TTC ${mad(R.V.ttc)}`,ok:R.V.ht===R.J.ht,
+   ctl:R.tva.filter(t=>t.n).map(t=>`${t.taux} % : ${mad(t.tva)} de TVA`).join(' ; '),
+   voir:()=>['Résumé de TVA',`Sur les lignes du journal des ventes ${au}.`,
+     table([['Taux'],['Pièces',1],['Base HT',1],['TVA',1],['TTC',1]],R.tva.map(t=>h('tr',{},a1(t.taux+'\u00a0%'),num(''+t.n,'Pièces'),num(mad(t.ht),'Base HT'),num(mad(t.tva),'TVA'),num(mad(t.ttc),'TTC'))),
+     h('tr',{},h('td',{class:'m-a'},'Total'),num(''+R.docs.length,'Pièces'),num(mad(R.V.ht),'Base HT'),num(mad(R.V.tva),'TVA'),num(mad(R.V.ttc),'TTC')))]},
+  {k:'bal',nom:`Balance âgée au ${jour(R.b)}`,n:R.clients.length,unite:['client','clients'],tot:R.B,tax:'TTC',plus:`Reste dû, ${pl(R.ouvertes.length,'facture ouverte','factures ouvertes')} en détail`,ok:detail,
+   ctl:`${detail?'Total du détail = total par client':'Le détail ne recoupe pas le total'} ; en retard : ${mad(som(R.ouvertes.filter(f=>f.tr),f=>f.reste))} TTC`,
+   voir:()=>[`Balance âgée arrêtée au ${jour(R.b)}`,`${pl(R.clients.length,'client','clients')}. Montants TTC. Retard compté après l'échéance.`,
+     table([['Client et ICE'],...TR.map(t=>[t,1]),['Total dû TTC',1]],R.clients.map(c=>h('tr',{},a1(client(c.c),ice(c.c)),c.t.map((v,i)=>num(v?nb(v):'0',TR[i])),num(mad(c.tot),'Total dû TTC'))),
+     h('tr',{},h('td',{class:'m-a'},'Total'),TR.map((t,i)=>num(nb(som(R.clients,c=>c.t[i])),t)),num(mad(R.B),'Total dû TTC'))),
+     h('h3',{class:'rg-h2',style:'margin:20px 0 4px'},'Détail par facture'),
+     table([['Facture'],['Client'],['Échéance'],['Reste dû TTC',1]],R.ouvertes.map(f=>h('tr',{},h('td',{class:'m-a rg-num'},f.ref),td(client(f.c)),td(jour(f.ech),{class:'rg-num','data-l':'Échéance'}),h('td',{class:'rg-r m-b'},mad(f.reste)))),
+     h('tr',{},h('td',{class:'m-a',colspan:3},'Total'),h('td',{class:'rg-r m-b'},mad(R.B))))]},
+  {k:'pdf',nom:'Factures du mois en PDF (ZIP)',n:R.docs.length,unite:['PDF','PDF'],tot:R.J.ttc,tax:'TTC',plus:n?`${pl(n,'avoir compris','avoirs compris')}`:'Un PDF par facture',ok:R.docs.length===R.journal.length,
+   ctl:`${pl(R.docs.length,'PDF','PDF')} pour ${pl(R.journal.length,'ligne','lignes')} au journal`,
+   voir:()=>[`Factures en PDF : ${R.docs.length} fichiers`,`Factures et avoirs émis ${au}.`,
+     table([['Fichier'],['Client'],['Montant TTC',1]],R.docs.map(x=>h('tr',{},a1(x.ref+'.pdf',jour(x.d)),td(x.c),h('td',{class:'rg-r m-b'},mad(x.ttc)))),
+     h('tr',{},h('td',{class:'m-a',colspan:2},'Total'),h('td',{class:'rg-r m-b'},mad(R.J.ttc))))]}
+  ]}
+
+/* Contrôle entre deux sources : conforme, ou écart chiffré */
+function controle(titre,na,va,nbn,vb,lien){const d=va-vb;return h('div',{class:'rg-check','data-a':va,'data-b':vb},h('strong',{},titre),
+  h('span',{class:'rg-pill '+(d?'rg-mauvais':'rg-bon')},d?`Écart de ${mad(Math.abs(d))} TTC`:'Conforme'),
+  h('p',{class:'rg-sub'},`${na} : `,h('span',{class:'rg-num'},mad(va)),` · ${nbn} : `,h('span',{class:'rg-num'},mad(vb)),lien?['. ',lien]:null))}
+
+const AUTRES=[
+ ['Ventes','Combien a-t-on devisé, signé et facturé ?','m'],['Conversion des devis','Quels devis envoyés deviennent des signatures ?','m'],
+ ['Chiffres par commerciale','Qui a envoyé et signé quoi ? Chacune ne voit que les siens ; la direction voit tout.','m'],['Chantiers','Quels chantiers avancent, lesquels traînent ?','j'],
+ ['SAV : délais','Répond-on aux pannes dans les temps ?','m'],['Achats et paiements','Que doit-on aux fournisseurs, et pour quand ?','j'],
+ ['Stock','Qu\u2019a-t-on en dépôt et que faut-il recommander ?','j'],['Balance âgée','Qui nous doit de l\u2019argent, et depuis quand ?','b'],
+ ['Cohortes','En combien de temps un prospect d\u2019un mois donné signe-t-il ?','12']];
+
+const sortie=()=>$('sortie').querySelector('[aria-pressed=true]').textContent;
+function rendre(){const R=calc($('mois').value), pc=pieces(R), Nom=R.nom[0].toUpperCase()+R.nom.slice(1);
+  $('dates').replaceChildren(h('strong',{},`Du 1er au ${Number(R.b.slice(8))} ${R.nom} ${R.y}`),R.cours?', mois en cours : le paquet serait incomplet':', mois clos');
+  $('go').textContent=`Préparer le paquet de ${R.nom}`;$('gomsg').textContent=`Fichier : paquet-comptable_${R.m}.zip · sortie « ${sortie()} »`;
+  $('paquet').replaceChildren(...table([['Pièce'],['Lignes',1],['Total',1],['Contrôle'],['Détail',1]],pc.map(p=>h('tr',{'data-k':p.k,'data-tot':p.tot},
+    h('td',{class:'m-a'},h('strong',{},p.nom),' ',info(p.nom,DEF[p.k]),h('span',{class:'rg-file'},fichier(R,p.k))),
+    num(p.unite?pl(p.n,...p.unite):''+p.n,'Lignes'),h('td',{class:'rg-r'},h('strong',{},`${mad(p.tot)} ${p.tax}`),h('span',{class:'rg-ref rg-num'},p.plus)),
+    h('td',{},h('span',{class:'rg-pill '+(p.ok?'rg-bon':'rg-mauvais')},p.ok?'Vérifié':'À corriger'),h('span',{class:'rg-ref'},p.ctl)),
+    h('td',{},h('div',{class:'rg-acts'},h('button',{class:'rg-link',type:'button','aria-label':'Voir les lignes : '+p.nom,on:{click:()=>volet(...p.voir())}},'Voir les lignes')))))).childNodes);
+  $('checks').replaceChildren(
+    controle('Total du journal = résumé de TVA','Journal, TTC',R.J.ttc,'Résumé de TVA, TTC',R.V.ttc),
+    controle('Total des encaissements = écran Encaissements','Fichier, TTC',R.E,'Écran, TTC',R.ecran,h('a',{class:'rg-link',href:'#',on:{click:e=>{e.preventDefault();volet(...pc[1].voir())}}},'Voir les paiements')));
+  $('autsub').textContent=`Sur ${R.nom} ${R.y}, sauf mention`;$('autmsg').textContent='';
+  const per={m:`${Nom} ${R.y}`,j:'Au 10/01/2027',b:`Au ${jour(R.b)}`,'12':'12 derniers mois'};
+  $('autres').replaceChildren(...table([['Rapport'],['Répond à la question'],['Période'],['Actions',1]],AUTRES.map(([n,q,k])=>h('tr',{},h('td',{class:'m-a'},h('strong',{},n)),td(q),td(per[k],{class:'rg-num','data-l':'Période'}),
+    h('td',{},h('div',{class:'rg-acts'},h('button',{class:'rg-btn',type:'button','aria-label':'Ouvrir : '+n,on:{click:()=>{if(n==='Balance âgée')location.href='04-balance-agee.html#arrete='+R.b;else $('autmsg').textContent=`Maquette : « ${n} » s'ouvrirait ici.`}}},'Ouvrir'),
+      h('button',{class:'rg-btn',type:'button','aria-label':'Exporter : '+n,on:{click:()=>{$('autmsg').textContent=`Maquette : export « ${n} », ${per[k]}.`}}},'Exporter')))))).childNodes);
+  history.replaceState(null,'','#mois='+R.m)}
+
+/* ---------- États ---------- */
+function etats(){
+  const coq=(lib,...k)=>h('article',{class:'rg-card rg-stat rg-w4'},h('div',{class:'rg-stat-top'},h('h3',{class:'rg-h2 rg-stat-label'},lib)),k);
+  const msg=(t,role)=>h('p',{class:'rg-state-msg',role},t), btn=(t,o={})=>h('button',{class:'rg-btn',type:'button',...o},t);
+  const sk=(w,z,m)=>h('span',{class:'rg-skel',style:`width:${w};height:${z}px;margin-top:${m}px`});
+  const charge=coq('Chargement',h('span',{class:'rg-sr'},'Chargement en cours'),sk('70%',22,8),sk('90%',12,8),sk('55%',12,8),sk('80%',12,8));charge.setAttribute('aria-busy','true');
+  const vide=coq('Vide',msg('Aucune facture émise ni aucun paiement reçu sur ce mois : il n\u2019y a pas de paquet à préparer.'),h('div',{class:'rg-stat-links'},h('button',{class:'rg-link',type:'button',on:{click:()=>{$('mois').value='2026-12';rendre();scrollTo(0,0)}}},'Revenir à décembre 2026')));
+  const err=coq('Erreur de lecture',msg('Le journal des ventes n\u2019a pas pu être lu. Les autres pièces restent justes ; le paquet attend le journal.','alert'),btn('Réessayer',{on:{click:()=>{const c=charge.cloneNode(true);err.replaceWith(c);setTimeout(()=>c.replaceWith(err),900)}}}));
+  const rate=coq('Export raté',h('p',{class:'rg-state-msg rg-mauvais',role:'alert'},"L'export n'a pas pu être fait. Réessayez."),btn('Préparer le paquet de décembre'));
+  const droit=coq('Sans droit d\u2019export',btn('Préparer le paquet de décembre',{disabled:true,'aria-describedby':'pourquoi'}),h('p',{class:'rg-state-msg',id:'pourquoi'},'Votre rôle n\u2019a pas le droit d\u2019exporter. Demandez-le au directeur.'));
+  const ec=coq('Écart entre deux totaux',controle('Total des encaissements = écran Encaissements','Fichier, TTC',calc('2026-12').E,'Écran, TTC',calc('2026-12').E+12000),msg('Ne pas envoyer avant d\u2019avoir trouvé la ligne manquante.'));
+  $('etats').replaceChildren(charge,vide,err,rate,droit,ec)}
+
+$('go').onclick=()=>{const R=calc($('mois').value),b=$('go');b.disabled=true;$('gomsg').textContent='Préparation en cours…';
+  setTimeout(()=>{b.disabled=false;$('gomsg').textContent=`Maquette : paquet-comptable_${R.m}.zip serait téléchargé (${pieces(R).length} pièces, sortie « ${sortie()} »).`},700)};
+const q=new URLSearchParams(location.hash.slice(1)).get('mois');if([...$('mois').options].some(o=>o.value===q))$('mois').value=q;
+$('mois').onchange=rendre;$('sortie').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('sortie').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));rendre()};document.addEventListener('click',e=>{if(e.target.closest('[data-noop]'))e.preventDefault()});
+const mq=matchMedia('(prefers-color-scheme:dark)');let th=null;try{th=localStorage.getItem('rg-theme')}catch{}
+const theme=()=>{const s=th?th==='dark':mq.matches;document.documentElement.dataset.theme=s?'dark':'light';$('theme').textContent=s?'Thème clair':'Thème sombre'};
+$('theme').onclick=()=>{th=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('rg-theme',th)}catch{}theme()};mq.addEventListener('change',theme);
+theme();etats();rendre();
+})();
+</script>
+</body>
+</html>

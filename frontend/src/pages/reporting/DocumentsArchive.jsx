@@ -25,6 +25,7 @@ export default function DocumentsArchive({ kind, id }) {
   const [error, setError] = useState(null)
   const [exporting, setExporting] = useState(false)
   const [apercu, setApercu] = useState(null) // document ouvert dans l'aperçu
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -45,7 +46,7 @@ export default function DocumentsArchive({ kind, id }) {
     }
     if (id != null) run()
     return () => { alive = false }
-  }, [kind, id])
+  }, [kind, id, essai])
 
   // `download_url` commence par /api/ ; l'intercepteur axios ne le préfixe pas.
   const url = apercu?.download_url
@@ -87,7 +88,15 @@ export default function DocumentsArchive({ kind, id }) {
   }
 
   if (error && !data) {
-    return <EmptyState icon={AlertTriangle} title="Archive indisponible" description={error} />
+    return (
+      <EmptyState
+        icon={AlertTriangle}
+        tone="error"
+        title="Archive indisponible"
+        description={error}
+        action={<Button variant="outline" size="sm" onClick={() => setEssai((n) => n + 1)}>Réessayer</Button>}
+      />
+    )
   }
   if (!data) return null
 

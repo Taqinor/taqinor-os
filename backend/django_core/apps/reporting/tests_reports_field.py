@@ -66,7 +66,7 @@ class TestFieldServiceReport(FieldReportBase):
         """ADRG71 (C-ADRG-019) — rapports chantiers / SAV / stock : lecture du
         module SOURCE exigée. Commercial : 403 sur les 5 routes chantiers, 200
         sur SAV et stock ; Admin RH : 403 partout ; Technicien responsable :
-        200 partout."""
+        200 partout, sauf le revenu récurrent (prix de vente, D-ACAL-165)."""
         from apps.roles.models import Role
         from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
         roles = dict(CANONICAL_SYSTEM_ROLES)
@@ -102,6 +102,7 @@ class TestFieldServiceReport(FieldReportBase):
         rh = statuts('Admin RH', chantiers + autres)
         self.assertEqual(set(rh.values()), {403}, rh)
         tr = statuts('Technicien responsable', chantiers + autres)
+        self.assertEqual(tr.pop('insights/recurring-revenue/'), 403, tr)
         self.assertEqual(set(tr.values()), {200}, tr)
 
     def test_first_time_fix_rate(self):

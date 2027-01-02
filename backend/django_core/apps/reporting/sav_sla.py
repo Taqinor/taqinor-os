@@ -17,7 +17,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from .query_params import DATE_OU_VIDE, IDENTIFIANT, date_param, id_param
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import PARAM_SORTIE, export_xlsx, valider_sortie
 from core.dates import aujourd_hui_local, maintenant_local
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -33,9 +33,10 @@ def _co(user):
     return None
 
 
-def _maybe_xlsx(request, filename, headers, rows, title):
+def _maybe_xlsx(request, filename, headers, rows, title, **filtrage):
     if request.query_params.get('export') == 'xlsx':
-        return build_xlsx_response(filename, headers, rows, sheet_title=title)
+        return export_xlsx(filename, headers, rows, title, request=request,
+                           **filtrage)
     return None
 
 
@@ -67,6 +68,7 @@ _SAV_SLA_SAV_SLA_INSIGHT_REPONSE = inline_serializer('SavSlaSavSlaInsightReponse
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', DATE_OU_VIDE, required=False),
         OpenApiParameter('to', DATE_OU_VIDE, required=False),
         OpenApiParameter('technicien', IDENTIFIANT, required=False),
@@ -78,6 +80,7 @@ _SAV_SLA_SAV_SLA_INSIGHT_REPONSE = inline_serializer('SavSlaSavSlaInsightReponse
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('sav'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def sav_sla_insight(request):
     """XSAV8 — SLA compliance + KPI avancés SAV (`insights/sav-sla/`).
 
@@ -273,7 +276,8 @@ def sav_sla_insight(request):
         x = _maybe_xlsx(
             request, 'rapport-sav-sla.xlsx',
             ['Priorité', 'Total', '% 1ère réponse OK', '% résolution OK'],
-            rows, 'SLA SAV')
+            rows, 'SLA SAV', debut=start, fin=end, filtres={
+                'Technicien n°': technicien_id, 'Priorité': priorite})
         if x:
             return x
 

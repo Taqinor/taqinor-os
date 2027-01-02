@@ -1,0 +1,81 @@
+{
+ "sha": "e56ca797b19d196b97732cb595a8707f7e6d8b31",
+ "date": "2027-01-02",
+ "groupe": "L5F",
+ "verdict": "PASS",
+ "couvre": [
+  "L5F952"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "L5R-L5F952-chiffres-egaux-listes",
+   "taches": [
+    "L5F952"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/L5F/2027-01-02-e56ca797b.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "notes": "Regard du matin, « Mes chiffres », balance âgée et paquet comptable : chaque chiffre joué est égal à la somme de sa liste, au centime (directeur et commerciale, copie anonymisée de données réelles). Technicien : aucun montant, revenu récurrent et paquet refusés (403)."
+  },
+  {
+   "id": "L5R-L5F952-clair-sombre-1440-390",
+   "taches": [
+    "L5F952"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/L5F/2027-01-02-e56ca797b.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "notes": "Les trois écrans vus en clair à 1440 px (premier passage), en sombre à 1440 px et en clair à 390 px (deuxième passage), paquet en sombre à 390 px (troisième passage) : lisibles, sans défilement horizontal. Écart connu, hors Reporting : en-tête de l'application coupé à 390 px."
+  },
+  {
+   "id": "L5R-L5F952-correctifs-de-revue",
+   "taches": [
+    "L5F952"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/L5F/2027-01-02-e56ca797b.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "notes": "Contre-vérification des correctifs des trois passages : suppression d'un envoi programmé réservée au créateur et à l'administrateur ; plus aucun taux de TVA non légal dans le paquet, état « À vérifier » en tête ; journal Excel recalculable ligne à ligne (20 lignes justes sur 20) ; envois programmés visibles du seul créateur, de l'administrateur et du directeur."
+  }
+ ]
+}

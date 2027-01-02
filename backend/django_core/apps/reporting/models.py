@@ -30,10 +30,12 @@ class SavedReport(models.Model):
         # inexécutable, et l'historique d'envoi le dit).
         DASHBOARD = 'dashboard', 'Tableau de bord'
         QUERY = 'query', 'Requête sauvegardée'
+        # D16 — un rapport croisé du constructeur (``RapportDefinition``).
+        RAPPORT = 'rapport', 'Rapport croisé'
 
     #: NTDATA37 — cibles qui exigent un `cible_id` (les 3 rapports figés n'en
     #: ont pas : ils sont définis par leur seul `target_kind`).
-    KINDS_AVEC_CIBLE = ('dashboard', 'query')
+    KINDS_AVEC_CIBLE = ('dashboard', 'query', 'rapport')
 
     class Schedule(models.TextChoices):
         NONE = 'none', 'Aucune'
@@ -98,7 +100,8 @@ class SavedReport(models.Model):
     # Destinataires : une ou plusieurs adresses (séparées par virgule/point-virgule
     # ou retour à la ligne). Vide → aucun envoi (NO-OP).
     recipients = models.TextField(blank=True, default='')
-    # Numéros WhatsApp du canal `whatsapp` (même séparateurs que `recipients`).
+    # Numéros WhatsApp du canal `whatsapp` (même séparateurs que `recipients`) :
+    # ceux de comptes internes actifs de la société, contrôlés à l'envoi.
     # Séparés des emails : un numéro n'est pas une adresse, les mélanger dans
     # un seul champ enverrait n'importe quoi à n'importe qui.
     destinataires_whatsapp = models.TextField(
@@ -174,7 +177,7 @@ class SavedReport(models.Model):
                             % self.get_target_kind_display().lower()})
 
     def resoudre_cible(self):
-        """La ``core.Dashboard``/``core.SavedQuery`` visée, DANS la société.
+        """Le tableau de bord, la requête ou le rapport croisé visé, DANS la société.
 
         Renvoie ``None`` quand le rapport ne vise pas de cible, quand la cible
         a été supprimée, ou quand elle appartient à une autre société — jamais
@@ -184,7 +187,8 @@ class SavedReport(models.Model):
         """
         from core.models import Dashboard, SavedQuery
 
-        modeles = {self.TargetKind.DASHBOARD: Dashboard,
+        modeles = {self.TargetKind.RAPPORT: RapportDefinition,
+                   self.TargetKind.DASHBOARD: Dashboard,
                    self.TargetKind.QUERY: SavedQuery}
         modele = modeles.get(self.target_kind)
         if modele is None or self.cible_id is None:
@@ -256,6 +260,7 @@ class EnvoiRapport(TenantModel):
         ECHEC = 'echec', 'Échec'
         NON_CONFIGURE = 'non_configure', 'Canal non configuré'
         SANS_DESTINATAIRE = 'sans_destinataire', 'Aucun destinataire'
+        RIEN_A_ENVOYER = 'rien_a_envoyer', 'Rien à envoyer'
 
     company = models.ForeignKey(
         'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
@@ -276,6 +281,10 @@ class EnvoiRapport(TenantModel):
         'Motif', blank=True, default='',
         help_text="Motif lisible quand l'envoi n'a pas abouti.")
     envoye_le = models.DateTimeField('Horodatage', auto_now_add=True)
+    # D16 — période couverte par cet envoi. ``periode_du`` vide : le rapport
+    # est une situation « au » ``periode_au``.
+    periode_du = models.DateField('Période du', null=True, blank=True)
+    periode_au = models.DateField('Période au', null=True, blank=True)
 
     class Meta:
         verbose_name = 'Envoi de rapport'
@@ -426,7 +435,9 @@ class KpiAlerte(models.Model):
     prochain re-franchissement."""
 
     class Kpi(models.TextChoices):
-        ENCOURS_ECHU_TOTAL = 'encours_echu_total', 'Encours client échu total (MAD)'
+        ENCOURS_ECHU_TOTAL = (
+            'encours_echu_total',
+            'Encours client en retard, dès le premier jour (MAD)')
         VALEUR_STOCK_TOTALE = 'valeur_stock_totale', 'Valeur de stock totale (MAD)'
         # NTI18N52 — KPI i18n (``apps.reporting.i18n_kpi``, sélecteur dédié
         # qui n'importe aucun modèle métier). `couverture_i18n_pct` lit le
