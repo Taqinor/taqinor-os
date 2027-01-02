@@ -123,7 +123,7 @@ class _ReglageSerializer(serializers.Serializer):
 
 
 class _ReglagesSerializer(serializers.Serializer):
-    reglages = _ReglageSerializer(many=True, allow_empty=False, max_length=200)
+    reglages = _ReglageSerializer(many=True, max_length=200)
 
 
 _PREFERENCE_ID = OpenApiParameter(
