@@ -1,9 +1,10 @@
 import { Combobox } from '../../../ui'
+import PasCharge from './PasCharge'
 import useCibles from './useCibles'
 
 /* Trouver une personne de la société par son nom. */
 export default function ChoixPersonne({ valeur, onChange }) {
-  const { choix, echec } = useCibles()
+  const { choix, echec, relire } = useCibles()
   const personnes = choix?.personnes ?? []
 
   return (
@@ -14,9 +15,7 @@ export default function ChoixPersonne({ valeur, onChange }) {
                 placeholder="Toutes les personnes" searchPlaceholder="Nom de la personne"
                 emptyText="Personne de ce nom" />
       {echec && (
-        <p role="alert" className="mt-1 text-muted-foreground">
-          La liste des personnes n’a pas pu être chargée.
-        </p>
+        <PasCharge texte="La liste des personnes n’a pas pu être chargée." reessayer={relire} />
       )}
     </div>
   )

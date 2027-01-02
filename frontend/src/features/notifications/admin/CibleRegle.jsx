@@ -1,11 +1,12 @@
 import { Label } from '../../../ui'
+import PasCharge from './PasCharge'
 import useCibles from './useCibles'
 import { NIVEAUX } from './cibles'
 
 /* Les destinataires d'une règle : un niveau d'accès, un rôle de la société qui
    a des porteurs, ou une personne. */
 export default function CibleRegle({ valeur, onChange }) {
-  const { choix, echec } = useCibles()
+  const { choix, echec, relire } = useCibles()
 
   return (
     <>
@@ -28,9 +29,7 @@ export default function CibleRegle({ valeur, onChange }) {
         )}
       </select>
       {echec && (
-        <p role="alert" className="mt-1 text-sm text-muted-foreground">
-          Les rôles et les personnes n’ont pas pu être chargés.
-        </p>
+        <PasCharge texte="Les rôles et les personnes n’ont pas pu être chargés." reessayer={relire} />
       )}
     </>
   )

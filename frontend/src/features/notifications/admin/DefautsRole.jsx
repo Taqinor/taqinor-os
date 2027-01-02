@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { Button, Card, CardContent, Label, Spinner } from '../../../ui'
 import notificationsApi from '../../../api/notificationsApi'
 import Famille from '../reglages/Famille'
-import { parFamille, pourAnnuler } from '../reglages/niveaux'
+import { annulerPose, dejaRegle, parFamille, pourAnnuler } from '../reglages/niveaux'
 
 /* NT-45 — ce que reçoit une personne de ce rôle tant qu'elle n'a rien choisi. */
 export default function DefautsRole() {
@@ -21,7 +21,7 @@ export default function DefautsRole() {
       if (numero !== dernier.current) return
       setRoles(r.data.roles ?? [])
       setTypes(r.data.types)
-      if (texte) setMessage({ texte: `Enregistré : ${texte}`, annuler, famille })
+      if (texte) setMessage({ texte: `Enregistré : ${texte}`, annuler: annulerPose(annuler), famille })
     }).catch((err) => {
       console.warn('DefautsRole : échec', err)
       if (numero !== dernier.current) return
@@ -38,6 +38,7 @@ export default function DefautsRole() {
     poser(notificationsApi.defautsRole(id))
   }
   const regler = (reglages, texte, annulable = true) => {
+    if (annulable && dejaRegle(types, reglages)) return
     const retour = pourAnnuler(types, reglages)
     setMessage(null)
     const famille = types.find((t) => t.event_type === reglages[0].event_type)?.famille

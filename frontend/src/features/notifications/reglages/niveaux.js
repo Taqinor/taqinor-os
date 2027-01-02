@@ -63,3 +63,19 @@ export function chercher(familles, recherche) {
     .map((f) => ({ ...f, types: repond(f.nom) ? f.types : f.types.filter((t) => repond(t.event_label)) }))
     .filter((f) => f.types.length > 0)
 }
+
+/** Un réglage déjà choisi : retoucher le même choix n'enregistre rien, et
+ *  « Annuler » garde le réglage d'avant. */
+export function dejaRegle(types, reglages) {
+  return reglages.every(({ event_type: id, ...voulu }) => {
+    const t = types.find((un) => un.event_type === id)
+    return t?.personnel && Object.entries(voulu).every(([champ, valeur]) => t[champ] === valeur)
+  })
+}
+
+/** « Annuler » qui vient d'apparaître sous le doigt : la seconde tape du geste
+ *  d'avant ne le touche pas. Le clavier (`detail` 0) passe. */
+export function annulerPose(annuler) {
+  const ne = performance.now()
+  return annuler && ((e) => { if (!e?.detail || performance.now() - ne >= 500) annuler() })
+}

@@ -1,4 +1,5 @@
 import { Checkbox, Label } from '../../../ui'
+import PasCharge from './PasCharge'
 import useCibles from './useCibles'
 
 const LISTES = { role: 'roles', personnes: 'personnes' }
@@ -6,7 +7,7 @@ const LISTES = { role: 'roles', personnes: 'personnes' }
 /* NT-53 — à qui va l'annonce : tout le monde, des rôles ou des personnes. Le
    serveur ne propose que des cibles qui ont des destinataires. */
 export default function CiblesAnnonce({ id = 'annonce-cible', valeur, onChange }) {
-  const { choix, echec } = useCibles()
+  const { choix, echec, relire } = useCibles()
 
   const lignes = choix?.[LISTES[valeur.type]] ?? []
   const basculer = (id, coche) => onChange({
@@ -23,9 +24,7 @@ export default function CiblesAnnonce({ id = 'annonce-cible', valeur, onChange }
         <option value="personnes" disabled={!choix?.personnes?.length}>Une ou plusieurs personnes</option>
       </select>
       {echec && (
-        <p role="alert" className="mt-1 text-sm text-muted-foreground">
-          Les rôles et les personnes n’ont pas pu être chargés.
-        </p>
+        <PasCharge texte="Les rôles et les personnes n’ont pas pu être chargés." reessayer={relire} />
       )}
       {valeur.type !== 'tous' && (
         <fieldset className="mt-2 max-h-60 overflow-y-auto rounded-lg border border-border px-3">

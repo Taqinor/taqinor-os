@@ -5,13 +5,12 @@ import notificationsApi from '../../../api/notificationsApi'
 export default function useCibles() {
   const [choix, setChoix] = useState(null)
   const [echec, setEchec] = useState(false)
-  useEffect(() => {
-    notificationsApi.ciblesAnnonce()
-      .then((r) => setChoix(r.data))
-      .catch((err) => {
-        console.warn('useCibles : échec', err)
-        setEchec(true)
-      })
-  }, [])
-  return { choix, echec }
+  const lire = () => notificationsApi.ciblesAnnonce()
+    .then((r) => { setChoix(r.data); setEchec(false) })
+    .catch((err) => {
+      console.warn('useCibles : échec', err)
+      setEchec(true)
+    })
+  useEffect(() => { lire() }, [])
+  return { choix, echec, relire: lire }
 }

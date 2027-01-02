@@ -118,7 +118,15 @@ describe('Chiffres et réglages par rôle', () => {
     fireEvent.click(within(famille).getByRole('radio', { name: 'Rien' }))
     expect(apiMock.reglerDefautsRole).toHaveBeenCalledWith(
       7, [{ event_type: 'stock_low', push: false, email: false }])
-    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+    const annuler = await screen.findByRole('button', { name: 'Annuler' })
+    // Au téléphone, une double tape : ni second envoi, ni « Annuler » sous le doigt.
+    fireEvent.click(within(famille).getByRole('radio', { name: 'Rien' }), { detail: 1 })
+    fireEvent.click(annuler, { detail: 1 })
+    expect(apiMock.reglerDefautsRole).toHaveBeenCalledTimes(1)
+    await waitFor(() => {
+      fireEvent.click(annuler)
+      expect(apiMock.reglerDefautsRole).toHaveBeenCalledTimes(2)
+    }, { timeout: 3000 })
     expect(apiMock.reglerDefautsRole).toHaveBeenLastCalledWith(
       7, [{ event_type: 'stock_low', defaut: true }])
   })
@@ -181,9 +189,12 @@ describe('Administration au téléphone', () => {
       await user.click(await screen.findByRole('button', { name: bouton }))
       const dialogue = () => within(screen.getByRole('alertdialog'))
       await screen.findByRole('alertdialog')
-      maintenant += 300
-      await user.click(dialogue().getByRole('button', { name: oui }))
-      expect(appel).not.toHaveBeenCalled()
+      for (const nom of [oui, 'Annuler']) {
+        maintenant += 300
+        await user.click(dialogue().getByRole('button', { name: nom }))
+        expect(appel).not.toHaveBeenCalled()
+        await screen.findByRole('alertdialog')
+      }
       maintenant += 600
       await user.click(dialogue().getByRole('button', { name: oui }))
       await waitFor(() => expect(appel).toHaveBeenCalledTimes(1))
@@ -208,6 +219,28 @@ describe('Administration au téléphone', () => {
     }
     await waitFor(() => lectures.forEach((lire) => expect(lire).toHaveBeenCalledTimes(2)))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('les listes de personnes se relisent après une panne', async () => {
+    const avant = apiMock.ciblesAnnonce.getMockImplementation()
+    apiMock.ciblesAnnonce.mockImplementation(() => Promise.reject(new Error('panne')))
+    afficher(<NotificationsAdminSection />)
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(3))
+    apiMock.ciblesAnnonce.mockImplementation(() => Promise.resolve({ data: { roles: [], personnes: [] } }))
+    screen.getAllByRole('alert').forEach((a) => fireEvent.click(within(a).getByRole('button', { name: 'Réessayer' })))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    apiMock.ciblesAnnonce.mockImplementation(avant)
+  })
+
+  it('cinq annonces avant le bouton', async () => {
+    apiMock.getAnnonces.mockResolvedValueOnce({ data: [1, 2, 3, 4, 5, 6, 7].map((id) => (
+      { id, titre: `Annonce ${id}`, publiee: true })) })
+    afficher(<NotificationsAdminSection />)
+    const bloc = within(screen.getByRole('group', { name: 'Annonces internes' }))
+    const suite = await bloc.findByRole('button', { name: 'Voir les précédentes' })
+    expect(bloc.getAllByRole('listitem')).toHaveLength(5)
+    fireEvent.click(suite)
+    expect(bloc.getAllByRole('listitem')).toHaveLength(7)
   })
 
   it('les réglages d’abord, le journal tout en bas, cinq types avant le bouton', async () => {

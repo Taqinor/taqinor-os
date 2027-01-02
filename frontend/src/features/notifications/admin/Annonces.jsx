@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import notificationsApi from '../../../api/notificationsApi'
 import { useIsAdmin } from '../../../hooks/useHasPermission'
-import { Card, CardContent, Spinner, toast } from '../../../ui'
+import { Button, Card, CardContent, Spinner, toast } from '../../../ui'
 import useConfirmationPosee from '../useConfirmationPosee'
 import PasCharge from './PasCharge'
 import { toastErreurNonAffichee } from '../../../lib/toast'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import FormulaireAnnonce from './FormulaireAnnonce'
 import LigneAnnonce from './LigneAnnonce'
+
+// Au téléphone, vingt annonces repoussaient les réglages cinq écrans plus bas.
+const D_ABORD = 5
 
 /* XKB5 — annonces internes (Paramètres › Notifications). */
 export default function AnnoncesPanel({ idTitre }) {
@@ -16,6 +19,7 @@ export default function AnnoncesPanel({ idTitre }) {
   const [annonces, setAnnonces] = useState([])
   const [loading, setLoading] = useState(true)
   const [panne, setPanne] = useState(false)
+  const [toutes, setToutes] = useState(false)
 
   const lire = () => toutesLesPages((params) => notificationsApi.getAnnonces(params))
     .then((rows) => { setAnnonces(rows); setPanne(false) })
@@ -62,11 +66,16 @@ export default function AnnoncesPanel({ idTitre }) {
         <p className="text-sm text-muted-foreground">Aucune annonce.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
-          {annonces.map((a) => (
+          {(toutes ? annonces : annonces.slice(0, D_ABORD)).map((a) => (
             <LigneAnnonce key={a.id} annonce={a} estAdmin={estAdmin}
                           onPublier={publier} onSupprimer={supprimer} onChangee={lire} />
           ))}
         </ul>
+      )}
+      {!toutes && annonces.length > D_ABORD && (
+        <Button variant="ghost" className="mt-2 min-h-11 px-0 text-info" onClick={() => setToutes(true)}>
+          Voir les précédentes
+        </Button>
       )}
     </CardContent></Card>
   )

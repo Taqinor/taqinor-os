@@ -12,7 +12,7 @@ import RecuSemaine from '../../features/notifications/reglages/RecuSemaine'
 import useFocusGarde from '../../features/notifications/useFocusGarde'
 import Famille from '../../features/notifications/reglages/Famille'
 import {
-  chercher, parFamille, pourAnnuler,
+  annulerPose, chercher, dejaRegle, parFamille, pourAnnuler,
 } from '../../features/notifications/reglages/niveaux'
 
 /* « Mes notifications » : l’état de chaque canal, puis un niveau par famille
@@ -55,6 +55,7 @@ export default function NotificationsPreferences() {
   }, [vise])
 
   const regler = (reglages, texte, annulable = true) => {
+    if (annulable && dejaRegle(types, reglages)) return
     const numero = ++dernier.current
     const retour = pourAnnuler(types, reglages)
     const par = new Map(reglages.map((r) => [r.event_type, r]))
@@ -66,7 +67,7 @@ export default function NotificationsPreferences() {
         setTypes(r.data)
         setEnregistre({
           texte,
-          annuler: annulable ? () => regler(retour, 'réglage d’avant remis', false) : null,
+          annuler: annulerPose(annulable ? () => regler(retour, 'réglage d’avant remis', false) : null),
         })
       })
       .catch((err) => {
@@ -111,7 +112,7 @@ export default function NotificationsPreferences() {
       </div>
       <Canaux canaux={canaux} setCanaux={setCanaux}
               emailActif={emailActif} basculerEmail={basculerEmail} />
-      <Heures noter={(texte, annuler) => setEnregistre(texte && { texte, annuler })} />
+      <Heures noter={(texte, annuler) => setEnregistre(texte && { texte, annuler: annulerPose(annuler) })} />
       <JamaisOuvertes types={types} regler={regler} />
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start [&>:last-child:not(:only-child)]:xl:w-96">
       <CarteContenu classe="min-w-0 flex-1" contenu="pt-4 sm:pt-6">

@@ -99,7 +99,7 @@ export default function SuiviEnvois() {
       <CardContent className="pt-4 text-sm sm:pt-6">
         <h3 className="text-lg font-semibold">Suivi des envois</h3>
         <p className="py-2 text-muted-foreground">
-          « Envoyée » : le service d’envoi l’a acceptée. « Ouverte » : la personne l’a touchée.
+          « Envoyée » : le service d’envoi l’a acceptée. « Ouverte » : la personne l’a touchée. « Non suivie » : partie avant ce suivi.
           Un envoi raté, ou un « à faire » pas encore vu, est retenté trois fois au plus. Aucun WhatsApp ne part tout seul.
         </p>
         <ChoixPersonne valeur={personne}
