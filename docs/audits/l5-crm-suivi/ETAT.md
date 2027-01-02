@@ -337,3 +337,11 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Écran A : priorité donnée aux trois raccords (29 bloquant, 28 « Client joint », 31) sur `suivi/groupe7-ecran`, puis lot 208/209/210/186 sur `suivi/groupe9-ecran`.
 - Écran C : lot 176 cockpit, lexique, 205, 165, 286, 136. Session D : serveur 227, 167, 271/254, 255, 262, absences.json (tête 3ba8782150, suite en cours).
 - ERP d'essai : tenu par calepinage (208fc2314), créneau demandé.
+
+## 02/01 ~05:45 UTC — groupe 8 prêt hors ERP d'essai
+
+- Branche de PR `suivi/groupe8-pr` 29e92c02d9 = groupe9-ecran c682e277b1 (raccords D-SUIVI-28/29/31 + 138, 161, 184 + lot 140…288) + serveur-suite e469a54932 + main + PDF réimprimé. Poussée, SANS PR.
+- Seconde relecture opus (RELECTURE-G8-RACCORDS-2027-01-02.md) : aucun bloquant, A1 levé. Restes non bloquants : assistant_touches exempte `generique` (→ serveur A), 209 (saut de 42 px masqué par l'e2e), 161 (nombres de tailles différentes).
+- Attend : « rendu » de l'ERP d'essai (calepinage depuis 01:25, puis fiche 60 min), puis signal de l'aiguilleur (1833 d'abord).
+- Fiche a accepté les cinq demandes du 02/01 (models.py:1682, mots dans workspace, frise 09:00, note du report, module.config, deleguer lead_ids). L5S-160 « décisions attendues » : pas de source sans L5S-091, rien de prévu chez fiche.
+- Lots en cours : A = groupe10 (assemblage C + D, 167 écran, 286 a-e, 255, 226, 231) ; C = 286 autres écarts, « dossier », 189, 177, 187 ; D = 271/254, 255, 262, 160, absences, lexique serveur ; serveur A = assistant_touches, tests, 266, 226.

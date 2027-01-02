@@ -55,3 +55,6 @@ Source : `LECTURES-PROD-192-195-2027-01-01.md` (lecture seule, nombres seulement
 - **D-SUIVI-29 (L5S-193)** — Les 258 fiches passées au Froid avant le journal des raisons (28/12) sont montrées à part au contrôle (« rangées avant la règle »), sans raison inventée. Hors Froid il reste 5 fiches réellement sans suite.
 - **D-SUIVI-30 (L5S-194)** — La reconstruction est acceptée et la tâche close : 0 étape ouverte hors des heures après un report (sur 203), 1 seul cas en 90 jours, antérieur à la correction.
 - **D-SUIVI-31 (L5S-195)** — Séparer « numéro faux » de « pas sur WhatsApp » dans le bouton des messages : 12 fiches sûres, 24 au plus large, environ 3 % des fiches appelées (plancher).
+
+### D-SUIVI-28, précision du 02/01 (réversible)
+Le texte citait « devis modifié ». Les 37 appels fermés sans issue mesurés en production sont 35 « Proposition rouverte — appeler » et 2 « Questionnaire complété — appeler ». L'issue est donc exigée sur ces deux signaux ; « devis modifié » reste libre (c'est une tâche d'envoi, son seul bouton est « envoyé », décision E13 du 30/09). À relire par le fondateur.
