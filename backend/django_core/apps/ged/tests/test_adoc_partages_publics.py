@@ -464,6 +464,54 @@ class PiecesDUneFicheTests(TestCase):
             ligne = next(p for p in self.pieces(self.client_crm, 'crm.client') if p['nom'] == doc.nom)
             self.assertEqual(ligne['auteur'], attendu)
 
+    def demander(self, api, **corps):
+        return api.post(f'{BASE}pieces/demandes/', {
+            'model': 'crm.client', 'id': self.client_crm.pk, 'libelle': 'CIN', **corps}, format='json')
+
+    def demandes(self, api):
+        return api.get(f'{BASE}pieces/demandes/', {'model': 'crm.client', 'id': self.client_crm.pk}).data
+
+    def deposer_par_lien(self, adresse, nom):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with mock.patch('apps.ged.views.store_attachment', return_value=({
+                'file_key': f'attachments/{nom}', 'filename': nom, 'size': 3, 'mime': 'image/jpeg'}, None)):
+            return APIClient().post(f"{BASE}depot/{adresse.rsplit('/', 1)[-1]}/", {
+                'file': SimpleUploadedFile(nom, b'abc', 'image/jpeg')}, format='multipart').status_code
+
+    def test_dt50_la_piece_demandee_arrive_par_le_lien_et_solde_la_ligne(self):
+        api = auth(self.compte('Directeur'))
+        dans_dix_jours = (timezone.localdate() + timedelta(days=10)).isoformat()
+        cree = self.demander(api, echeance=dans_dix_jours)
+        self.assertEqual(cree.status_code, 201, cree.data)
+        self.demander(api, libelle='Facture')
+        attendues = self.demandes(api)
+        self.assertEqual([(d['libelle'], d['recue']) for d in attendues], [('CIN', False), ('Facture', False)])
+        # Le nom du fichier importe peu : c'est le lien qui dit de quelle demande il s'agit.
+        self.assertEqual(self.deposer_par_lien(attendues[0]['adresse'], 'IMG_1234.jpg'), 201)
+        self.assertEqual({d['libelle']: d['recue'] for d in self.demandes(api)}, {'CIN': True, 'Facture': False})
+        self.assertIn('IMG_1234.jpg', [p['nom'] for p in self.pieces(self.client_crm, 'crm.client')])
+        # Un fichier classé là par quelqu'un d'autre ne solde pas la demande d'un client.
+        services.matcher_depot_demandes(Document.objects.create(
+            company=self.co, folder=Document.objects.get(nom='IMG_1234.jpg').folder, nom='facture.pdf'))
+        self.assertEqual([d['recue'] for d in self.demandes(api)], [False, True])
+
+    def test_dt50_qui_demande_et_qui_annule(self):
+        directeur = auth(self.compte('Directeur'))
+        self.assertEqual(self.demander(auth(self.compte('Commercial'))).status_code, 403)
+        self.assertEqual(self.demander(auth(self.voisin)).status_code, 404)
+        self.assertEqual(self.demander(directeur, echeance='2020-01-01').status_code, 400)
+        ligne = self.demander(directeur).data
+        chemin = f"{BASE}pieces/demandes/{ligne['id']}/annuler/"
+        # Un autre responsable annule sans lire l'adresse ; un commercial, non.
+        autre = auth(self.compte('Commercial responsable'))
+        self.assertEqual([(d['adresse'], d['peut_annuler']) for d in self.demandes(autre)], [('', True)])
+        self.assertEqual(auth(self.compte('Magasinier')).post(chemin).status_code, 403)
+        self.assertEqual(auth(self.voisin).post(chemin).status_code, 404)
+        self.assertEqual(autre.post(chemin).status_code, 200)
+        self.assertEqual(self.demandes(directeur), [])
+        self.assertEqual(self.deposer_par_lien(ligne['adresse'], 'cin.jpg'), 404)
+        self.assertEqual(autre.post(chemin).status_code, 409)
+
     def test_dt37_retirer_de_la_fiche_garde_le_document(self):
         doc = self.classer('contrat.pdf', self.co)
         api = auth(self.chef)

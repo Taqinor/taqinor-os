@@ -299,6 +299,10 @@ const gedApi = {
 
   // DT-35 — toutes les pièces d'une fiche, jointes et bibliothèque : { model, id }.
   getPieces: (params) => api.get('/ged/pieces/', { params }),
+  // DT-50 — pièces attendues par une fiche : { model, id } ; créer ajoute { libelle, echeance }.
+  getPiecesDemandees: (params) => api.get('/ged/pieces/demandes/', { params }),
+  demanderPiece: (data) => api.post('/ged/pieces/demandes/', data),
+  annulerDemandePiece: (id) => api.post(`/ged/pieces/demandes/${id}/annuler/`),
   // DT-39 — bibliothèque et pièces jointes des fiches : { q }.
   rechercherPieces: (params) => api.get('/ged/pieces/recherche/', { params }),
   // GED6 — Liens polymorphes document↔objet métier. `params` : { document } OU

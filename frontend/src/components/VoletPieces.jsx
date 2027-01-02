@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Eye, Link2, Share2, Trash2, Unlink } from 'lucide-react'
 import gedApi from '../api/gedApi'
 import { useDroitGed, usePeutEnvoyerUnLien } from '../features/ged/droits'
+import PiecesDemandees from '../features/ged/PiecesDemandees'
 import { LierDocumentDialog } from '../features/ged/LierDialog'
 import { toastSiMuet } from '../features/ged/listesGed'
 import PartageDialog from '../features/ged/PartageDialog'
@@ -123,6 +124,7 @@ export default function VoletPieces({ model, id, onChange }) {
           <Link2 className="size-4" aria-hidden="true" /> Lier un document existant
         </Button>
       )}
+      <PiecesDemandees model={model} id={id} />
       {pieces.length > 0 && <Filtres pieces={pieces} filtre={filtre} onFiltre={setFiltre} />}
       {etat === 'lecture' && <p role="status" className="text-sm text-muted-foreground">Chargement des pièces…</p>}
       {etat === 'panne' && (

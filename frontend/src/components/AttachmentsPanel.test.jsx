@@ -21,6 +21,7 @@ vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ 
 
 vi.mock('../api/gedApi', () => ({ default: {
   getPieces: vi.fn(), searchDocuments: vi.fn(),
+  getPiecesDemandees: vi.fn(() => Promise.resolve({ data: [] })), demanderPiece: vi.fn(), annulerDemandePiece: vi.fn(() => Promise.resolve({})),
   createLien: vi.fn(() => Promise.resolve({})), deleteLien: vi.fn(() => Promise.resolve({})),
 } }))
 const droit = vi.hoisted(() => ({ gerer: false, envoyer: false }))
@@ -255,5 +256,40 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     render(<VoletPieces model="crm.client" id={4} />)
     await screen.findByText('contrat.pdf')
     expect(screen.getAllByRole('button', { name: /^Partager/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Partager contrat.pdf'])
+  })
+
+  const volet = () => render(<ConfirmProvider><VoletPieces model="crm.client" id={4} /></ConfirmProvider>)
+  const demande = (id, champs) => ({ id, libelle: 'CIN', echeance: null, recue: false, adresse: '', peut_annuler: false, ...champs })
+
+  it('DT-50 — demander une pièce : la ligne attendue apparaît, le lien est copié', async () => {
+    droit.envoyer = true
+    const copie = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: copie } })
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.demanderPiece.mockResolvedValue({ data: demande(5, { adresse: '/ged/depot/abc' }) })
+    volet()
+    fireEvent.click(await screen.findByRole('button', { name: 'Demander une pièce' }))
+    fireEvent.change(await screen.findByLabelText('Quelle pièce ?'), { target: { value: ' CIN ' } })
+    gedApi.getPiecesDemandees.mockResolvedValueOnce({ data: [demande(5, { adresse: '/ged/depot/abc' })] })
+    fireEvent.click(screen.getByRole('button', { name: 'Demander et copier le lien' }))
+    expect(await screen.findByText('· attendue')).toBeInTheDocument()
+    expect(gedApi.demanderPiece).toHaveBeenCalledWith({ model: 'crm.client', id: 4, libelle: 'CIN', echeance: null })
+    await waitFor(() => expect(copie).toHaveBeenCalledWith(`${window.location.origin}/ged/depot/abc`))
+    vi.unstubAllGlobals()
+  })
+
+  it('DT-50 — attendue, en retard, reçue ; annuler dit que le lien ne marchera plus', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.getPiecesDemandees.mockResolvedValueOnce({ data: [
+      demande(1, { echeance: '2020-01-05', peut_annuler: true }), demande(2, { libelle: 'Facture', recue: true })] })
+    volet()
+    expect(await screen.findByText('· en retard, attendue le 05/01/2020')).toBeInTheDocument()
+    expect(screen.getByText('· reçue')).toBeInTheDocument()
+    // Sans le droit d'envoyer un lien : on lit, on ne demande pas.
+    expect(screen.queryByRole('button', { name: 'Demander une pièce' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler la demande : CIN' }))
+    expect(await screen.findByText(/le lien envoyé ne marchera plus/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler la demande' }))
+    await waitFor(() => expect(gedApi.annulerDemandePiece).toHaveBeenCalledWith(1))
   })
 })

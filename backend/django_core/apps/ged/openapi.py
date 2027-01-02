@@ -391,6 +391,25 @@ class PieceFiche(s.Serializer):
 PIECES = PieceFiche(many=True)
 
 
+class DemandeDePieceCorps(s.Serializer):
+    """DT-50 — ce que la fiche attend, et pour quand."""
+    model = s.CharField(max_length=100)
+    id = s.IntegerField(min_value=1, max_value=2147483647)
+    libelle = s.CharField(max_length=200)
+    echeance = s.DateField(required=False, allow_null=True)
+
+
+class DemandeDePiece(s.Serializer):
+    """Une pièce attendue ou reçue. ``adresse`` : le lien de dépôt, rendu à son
+    auteur et à la direction tant qu'il accepte des fichiers."""
+    id = s.IntegerField()
+    libelle = s.CharField()
+    echeance = s.DateField(allow_null=True)
+    recue = s.BooleanField()
+    adresse = s.CharField(allow_blank=True)
+    peut_annuler = s.BooleanField()
+
+
 class CriteresDeRecherche(s.Serializer):
     """DT-42 — les filtres se cumulent ; aucun : aucun résultat."""
     q = s.CharField(required=False, allow_blank=True, max_length=200)
