@@ -118,7 +118,7 @@ function RoutingRulesPanel() {
           <Label>Rôle cible</Label>
           <Select value={form.target_role}
                   onValueChange={(v) => setForm((f) => ({ ...f, target_role: v }))}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-44" aria-label="Rôle cible"><SelectValue /></SelectTrigger>
             <SelectContent>
               {ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
             </SelectContent>
@@ -224,7 +224,7 @@ function CalendrierPanel() {
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
           <Label>Heures par jour</Label>
-          <Input type="number" step="any" value={wh.hours_per_day ?? ''}
+          <Input type="number" step="any" aria-label="Heures par jour" value={wh.hours_per_day ?? ''}
                  onChange={(e) => setWh((w) => ({ ...w, hours_per_day: e.target.value }))} />
         </div>
         {estAdmin && <Button type="button" onClick={saveWh} disabled={saving}>Enregistrer le calendrier</Button>}
@@ -432,12 +432,12 @@ function WhatsAppTemplatesPanel() {
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>
           <Label>Nom</Label>
-          <Input value={form.name}
+          <Input aria-label="Nom du gabarit" value={form.name}
                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         </div>
         <div className="min-w-[10rem] flex-1">
           <Label>Corps (FR)</Label>
-          <Input value={form.body_fr}
+          <Input aria-label="Corps (FR)" value={form.body_fr}
                  onChange={(e) => setForm((f) => ({ ...f, body_fr: e.target.value }))} />
         </div>
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
