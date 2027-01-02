@@ -284,6 +284,23 @@ class ProfilTests(_Gele):
             self.assertEqual(
                 attribution.default_responsable_for(self.company), choisi)
 
+    def test_portee_un_lead_garde_son_responsable(self):
+        profil = CompanyProfile.objects.get(company=self.company)
+        profil.responsable_defaut_leads = self.user
+        profil.save()
+        api = APIClient()
+        api.force_authenticate(self.user)
+        corps = {'nom': 'Alami', 'telephone': '+212600000012'}
+        pose = api.post('/api/django/crm/leads/', corps, format='json')
+        self.assertEqual(pose.status_code, 201, pose.data)
+        lead = _modele('crm', 'Lead').objects.get(pk=pose.data['id'])
+        self.assertEqual(lead.owner, self.user)
+        profil.responsable_defaut_leads = _user(self.company, 'eff-suivant')
+        profil.round_robin_leads_actif = True
+        profil.save()
+        lead.refresh_from_db()
+        self.assertEqual(lead.owner, self.user)
+
     def test_debut_de_la_pause_du_vendredi(self):
         horaires = _mod('apps.crm.horaires')
         vendredi = datetime.datetime(2026, 9, 25, 12, 0, tzinfo=CASA)

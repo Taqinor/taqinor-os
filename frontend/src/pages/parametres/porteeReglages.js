@@ -33,6 +33,11 @@ export const PORTEE_REGLAGES = {
       + 'la signature du jour de son émission ; seules les plus anciennes '
       + 'peuvent encore suivre vos changements.',
   ],
+  // test_portee_un_lead_garde_son_responsable
+  leads: [
+    'Responsable et rotation : valent pour les prochains leads. Un lead déjà '
+      + 'reçu garde son responsable.',
+  ],
   devis: [
     // test_portee_echeancier_et_validite
     `Échéancier et validité : ${GARDE_A_L_ENVOI}`,
