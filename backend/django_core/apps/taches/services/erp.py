@@ -157,8 +157,7 @@ def convertir_activites(user, *, ids=(), toutes=False):
     `{"converties": [{activite_id, tache_id}], "refusees": [{activite_id, raison}], "geste_id"}`
     (`convertir_activite.json`). Une transaction ; chaque à-faire réussit ou échoue seul."""
     demandes, par_id = _candidates(user, ids, toutes)
-    deja = set(Tache.objects.filter(company_id=user.company_id, proprietaire=user,
-                                    activite_origine_id__in=list(par_id))
+    deja = set(Tache.objects.filter(company_id=user.company_id, activite_origine_id__in=list(par_id))
                .values_list('activite_origine_id', flat=True))
     converties, refusees, gestes = [], [], []
     with transaction.atomic():

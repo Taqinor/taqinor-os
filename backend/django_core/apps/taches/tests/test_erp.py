@@ -195,18 +195,6 @@ class LierTests(_Base):
         activite.assigned_to = a
         activite.save(update_fields=['assigned_to'])
 
-    def test_activite_reassignee_ne_revele_pas_la_tache_du_collegue(self):
-        """D-TCH-1 : u1 lie l'activité, elle passe à u2 ; u2 la lie comme si de rien n'était, u1 garde sa tâche."""
-        activite = self._activite_erp()
-        self.assertEqual(self._api().post(LIER, {'activite_id': activite.pk}, format='json').status_code, 201)
-        avant = Tache.objects.filter(proprietaire=self.u1).values('pk', 'titre', 'lock_version', 'statut').get()
-        self._reassigner(activite, self.u2)
-        reponse = self._api(self.u2).post(LIER, {'activite_id': activite.pk}, format='json')
-        self.assertEqual(reponse.status_code, 201, reponse.content)
-        self.assertEqual(Tache.objects.get(activite_origine=activite).proprietaire, self.u2)
-        self.assertEqual(Tache.objects.filter(proprietaire=self.u1)
-                         .values('pk', 'titre', 'lock_version', 'statut').get(), avant)
-
     def test_restaurer_une_tache_dont_l_activite_a_une_autre_tache(self):
         """Supprimée, puis l'activité est liée ailleurs (par soi, ou par un collègue) : elle revient sans ce lien."""
         from apps.taches.services.gestes import annuler_geste

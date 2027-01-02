@@ -221,11 +221,8 @@ def _activite_verifiee(user, activite, nombre):
     prive_d_autrui = activite.personnelle and activite.created_by_id != user.pk
     if activite.company_id != user.company_id or not a_lui or prive_d_autrui:
         raise Http404('Introuvable.')
-    liees = Tache.objects.filter(company_id=user.company_id, activite_origine_id=activite.pk)
-    if liees.filter(proprietaire=user).exists():
+    if Tache.objects.filter(company_id=user.company_id, activite_origine_id=activite.pk).exists():
         raise ConflitEtat({'detail': MESSAGE_DEJA_LIE, 'code': 'deja_lie'})
-    # Réassignée depuis : l'ancien assigné garde sa tâche, sans ce lien ; un refus dirait qu'elle existe (D-TCH-1).
-    liees.update(activite_origine=None)
     return activite
 
 
