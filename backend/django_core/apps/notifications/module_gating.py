@@ -53,6 +53,7 @@ EVENT_MODULE = {
     # installations (chantier)
     EventType.CHANTIER_DUE: 'installations',
     EventType.CHANTIER_ASSIGNE: 'installations',
+    EventType.CHANTIER_LIEN_DEMANDE: 'installations',  # PT-18
     # sav
     EventType.WARRANTY_EXPIRING: 'sav',
     EventType.MAINTENANCE_DUE: 'sav',

@@ -507,6 +507,10 @@ class EventType(models.TextChoices):
     TACHES_BILAN_SOIR = ('taches_bilan_soir', 'Tâches : bilan du soir')
     TACHES_RELANCE = ('taches_relance', 'Tâches : relance')
     TACHES_RAPPEL = ('taches_rappel', 'Tâches : rappel')
+    # PT-18 — le client demande un nouveau lien de suivi : fait du CHANTIER,
+    # dit à qui en répond (NT-07 le juge sur le droit chantier, pas vente).
+    CHANTIER_LIEN_DEMANDE = (
+        'chantier_lien_demande', 'Nouveau lien de suivi demandé')
 
 
 #: NT-33 — gardés en base et dans le code des modules parqués, mais plus aucun
