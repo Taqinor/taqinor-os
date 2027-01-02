@@ -12,6 +12,7 @@ import { ListShell } from '../../../ui/module'
 import {
   Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, toast,
 } from '../../../ui'
+import NomDeFichier from '../../../ui/NomDeFichier'
 import { formatDateTime } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { errMessage, toutesLesPages } from './shared.js'
@@ -22,6 +23,21 @@ import { toastSiMuet } from '../listesGed'
 function unpage(data) {
   if (Array.isArray(data)) return data
   return data?.results ?? []
+}
+
+function Gestes({ onRestaurer, onPurger }) {
+  return (
+    <span className="flex flex-wrap justify-end gap-2">
+      {onRestaurer && (
+        <Button size="sm" variant="outline" onClick={onRestaurer}><RotateCcw aria-hidden="true" /> Restaurer</Button>
+      )}
+      {onPurger && (
+        <Button size="sm" variant="ghost" className="text-destructive" onClick={onPurger}>
+          <Trash2 aria-hidden="true" /> Supprimer définitivement
+        </Button>
+      )}
+    </span>
+  )
 }
 
 export default function CorbeillePage() {
@@ -54,7 +70,7 @@ export default function CorbeillePage() {
   }, [])
 
   const columns = useMemo(() => [
-    { id: 'nom', header: 'Document', accessor: (r) => r.nom },
+    { id: 'nom', header: 'Document', accessor: (r) => r.nom, cell: (v) => <NomDeFichier nom={v} /> },
     { id: 'folder', header: 'Dossier', accessor: (r) => r.folder_nom || '—', width: 160 },
     { id: 'supprime_par', header: 'Supprimé par', accessor: (r) => r.supprime_par_nom || '—', width: 150 },
     {
@@ -82,11 +98,12 @@ export default function CorbeillePage() {
     } catch (err) { toastSiMuet(err); setPurge(null) }
   }
 
-  const actions = (r) => [
-    ...(peutRestaurer ? [{ id: 'restaurer', label: 'Restaurer', icon: RotateCcw, onClick: () => restaurer(r) }] : []),
-    ...(peutGouverner ? [{ id: 'purger', label: 'Supprimer définitivement', icon: Trash2, destructive: true,
-      onClick: () => setPurge(r) }] : []),
-  ]
+  const gestes = {
+    id: 'gestes', header: '', accessor: () => '', sortable: false, width: 340,
+    cell: (_, r) => (
+      <Gestes onRestaurer={peutRestaurer && (() => restaurer(r))} onPurger={peutGouverner && (() => setPurge(r))} />
+    ),
+  }
 
   return (
     <>
@@ -96,11 +113,10 @@ export default function CorbeillePage() {
         subtitle={peutGouverner
           ? 'Documents supprimés : restaurez-les ou supprimez-les définitivement.'
           : 'Documents supprimés. Un document restauré revient dans son dossier.'}
-        columns={columns}
+        columns={peutRestaurer || peutGouverner ? [...columns, gestes] : columns}
         rows={docs}
         loading={loading}
         error={error}
-        rowActions={actions}
         searchable
         exportName="corbeille-ged"
         emptyTitle="Corbeille vide"
