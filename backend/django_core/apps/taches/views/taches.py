@@ -115,7 +115,7 @@ FILTRES_LISTE = [
     parametre('priorite_min', OpenApiTypes.INT),
     parametre('statut', OpenApiTypes.STR),
     parametre('periode', OpenApiTypes.STR, 'aujourdhui, semaine, retard, faites_semaine (depuis lundi), '
-              'faites_semaine_derniere.'),
+              'faites_semaine_derniere, faites_4_semaines (28 jours).'),
     parametre('tri', OpenApiTypes.STR),
     parametre('groupe', OpenApiTypes.STR),
     parametre('inclure_faites', OpenApiTypes.BOOL),

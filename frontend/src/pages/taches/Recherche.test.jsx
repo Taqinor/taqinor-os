@@ -263,6 +263,29 @@ describe('TCH87 — Recherche', () => {
     expect(screen.getByRole('checkbox', { name: 'Faites cette semaine' })).toHaveAttribute('aria-checked', 'true')
   })
 
+  it('TT-83 — « Faites depuis 4 semaines » (replié) : par jour avec son mois, toutes les pages lues', async () => {
+    const user = userEvent.setup()
+    const faite = (id, faitLe) => item(id, `Faite ${id}`, { statut: 'fait', fait_le: faitLe, jour_prevu: null, heure_debut: null })
+    const toutes = [faite(60, '2026-11-19T09:00:00Z'), faite(61, '2026-11-12T09:00:00Z'), faite(62, '2026-10-23T09:00:00Z')]
+    api.listerTaches.mockResolvedValue({ data: { results: toutes.slice(0, 1), count: 3, next: 'page=2', total: 3, activites_closes: [] } })
+    api.listerToutesLesTaches.mockResolvedValue(toutes)
+    const { unmount } = render(<MemoryRouter initialEntries={['/taches/recherche']}><Recherche aujourdhui="2026-11-19" /></MemoryRouter>)
+    expect(screen.queryByRole('checkbox', { name: 'Faites depuis 4 semaines' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Plus de filtres' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Faites depuis 4 semaines' }))
+    await screen.findByRole('region', { name: "Aujourd'hui (1)" })
+    expect(api.listerToutesLesTaches).toHaveBeenCalledWith(expect.objectContaining({ periode: 'faites_4_semaines' }), { suppressErrorToast: true })
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')))
+      .toEqual(["Aujourd'hui (1)", 'jeu. 12 nov. (1)', 'ven. 23 oct. (1)'])
+    expect(screen.getByText('3 faites depuis 4 semaines')).toHaveClass('es-sous')
+    unmount()
+    // relu depuis l'adresse : les filtres s'ouvrent, la puce est cochée
+    api.listerTaches.mockResolvedValue({ data: { results: [], count: 0, next: null, total: 0, activites_closes: [] } })
+    monter('/taches/recherche?periode=faites_4_semaines')
+    expect(await screen.findByText('Rien de fait depuis 4 semaines')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Faites depuis 4 semaines' })).toHaveAttribute('aria-checked', 'true')
+  })
+
   it('R2-129 — le curseur est dans le champ à l\'ouverture : on tape directement', async () => {
     monter('/taches/recherche')
     const champ = await screen.findByRole('searchbox', { name: 'Chercher dans mes tâches' })

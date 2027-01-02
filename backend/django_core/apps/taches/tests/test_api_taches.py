@@ -113,6 +113,28 @@ class ListeTests(BaseApi):
         self.assertEqual([ligne['id'] for ligne in corps.get('results', [])], [faites[15].pk, faites[9].pk])
         self.assertEqual((corps['total'], corps['activites_closes']), (2, []))
 
+    def test_faites_depuis_4_semaines_28_jours_aujourd_hui_compris(self):
+        """TT-83 — `periode=faites_4_semaines` : du 23/10 0 h (J-27) au jeudi 19/11, même enveloppe et même compte
+        que « Faites cette semaine »."""
+        from testkit.time import frozen
+
+        def a_l_heure(mois, jour, heure=10):
+            return timezone.make_aware(datetime.datetime(2026, mois, jour, heure, 0))
+        faites = [fabriques.tache(self.u1, projet=fabriques.projet(self.u1, nom=f'P{m}-{j}'),
+                                  statut=StatutTache.FAIT, fait_le=a_l_heure(m, j, h))
+                  for m, j, h in ((10, 22, 23), (10, 23, 0), (11, 5, 10), (11, 19, 9))]
+        activite = fabriques.activite(self.u1, summary='Relance ancienne', due_date=datetime.date(2026, 10, 28))
+        activite.done, activite.done_by, activite.done_at = True, self.u1, a_l_heure(10, 28)
+        activite.save(update_fields=['done', 'done_by', 'done_at'])
+        with frozen('2026-11-19 15:00:00'):
+            reponse = self._liste('periode=faites_4_semaines')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        corps = reponse.json()
+        self.assertEqual([ligne['id'] for ligne in corps['results']],
+                         [faites[3].pk, faites[2].pk, faites[1].pk])
+        self.assertEqual(corps['activites_closes'], [{'jour': '2026-10-28', 'titre': 'Relance ancienne'}])
+        self.assertEqual(corps['total'], 4)
+
     def test_faites_cette_semaine_servies_avec_fait_le(self):
         faite = fabriques.tache(self.u1, statut=StatutTache.FAIT, fait_le=timezone.now())
         fabriques.tache(self.u1)

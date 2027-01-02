@@ -62,7 +62,9 @@ VUES = ('boite', 'quelque_jour')
 FAITES_SEMAINE = 'faites_semaine'
 #: TT-55 : la semaine d'avant, du lundi au dimanche ; même forme.
 FAITES_SEMAINE_DERNIERE = 'faites_semaine_derniere'
-SEMAINES_FAITES = (FAITES_SEMAINE, FAITES_SEMAINE_DERNIERE)
+#: TT-83 : les 28 derniers jours, aujourd'hui compris ; même forme.
+FAITES_4_SEMAINES = 'faites_4_semaines'
+SEMAINES_FAITES = (FAITES_SEMAINE, FAITES_SEMAINE_DERNIERE, FAITES_4_SEMAINES)
 PERIODES = ('aujourdhui', 'semaine', 'retard', *SEMAINES_FAITES)
 #: `fait_le` : la plus récemment faite d'abord (« Faites (n) » d'un projet : `?projet=&statut=fait&tri=fait_le`).
 TRIS = ('rang', 'echeance', 'priorite', 'fait_le')
@@ -144,7 +146,9 @@ def _filtrer_vue(qs, vue):
 
 
 def _semaine_faite(periode, aujourdhui):
-    """(lundi, dernier jour) de la semaine que `periode` (`SEMAINES_FAITES`) demande."""
+    """(premier, dernier jour) de la période que `periode` (`SEMAINES_FAITES`) demande."""
+    if periode == FAITES_4_SEMAINES:
+        return aujourdhui - datetime.timedelta(days=27), aujourdhui
     lundi = lundi_de(aujourdhui)
     if periode == FAITES_SEMAINE_DERNIERE:
         return lundi - datetime.timedelta(days=7), lundi - datetime.timedelta(days=1)
@@ -176,7 +180,8 @@ def entete_de_liste(user, params, *, aujourdhui=None):
     if periode not in SEMAINES_FAITES:
         return {}
     aujourdhui = aujourdhui or timezone.localdate()
-    return faites_de_la_semaine(user, _semaine_faite(periode, aujourdhui)[1])
+    du, au = _semaine_faite(periode, aujourdhui)
+    return faites_de_la_semaine(user, au, du)
 
 
 def _filtrer_lien(qs, params):

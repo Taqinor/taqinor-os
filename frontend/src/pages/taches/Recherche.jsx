@@ -13,7 +13,7 @@ import {
 import { proposerAnnuler } from '../../features/taches/lib/gestes'
 import { parcourir, useClavierListe } from '../../features/taches/lib/clavierListe'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
-import { ABR_JOURS, accord, aujourdhuiIso, ecartJours } from '../../features/taches/lib/textes'
+import { ABR_JOURS, ABR_MOIS, accord, aujourdhuiIso, ecartJours } from '../../features/taches/lib/textes'
 import LigneTache from '../../features/taches/ui/LigneTache'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
@@ -23,7 +23,7 @@ import { ajouterJours } from '../../features/taches/ui/SelecteurQuand'
    TCH87 — Recherche (`/taches/recherche?q=`) : un champ « Chercher dans mes tâches », ses groupes
    « Ouvertes ({n}) », « Faites ({n}) » puis « Abandonnées ({n}) ». Filtres visibles : En retard · Faites la semaine dernière (TT-55) · Faites cette semaine (R2-124 : groupes par jour,
    « Aujourd'hui (n) », « Hier (n) », « mar. 17 (n) ») · Faites aussi · Projet ▾ · Priorité haute ;
-   repliés : Aujourd'hui · À revoir · 7 prochains jours · Sans date · En attente · Plus tard · Avec échéance ·
+   repliés : Aujourd'hui · À revoir · 7 prochains jours · Sans date · En attente · Plus tard · Faites depuis 4 semaines (TT-83) · Avec échéance ·
    Étiquette ▾, le tri, « Enregistrer cette vue » (« Nom de la vue ») et les vues déjà enregistrées (TCH166 : un
    appui les rouvre, mêmes filtres). Vide : « Rien pour « {q} » ».
    D'OÙ VIENNENT LES LIGNES : sans filtre côté serveur, `recherche/` (projets + tâches par mots) ; dès que
@@ -54,24 +54,28 @@ const RECENTES_MAX = 10
 const FAITES_SEMAINE = 'faites_semaine'
 /* TT-55 — la semaine d'avant, même forme (lundi à dimanche) : une seule des deux à la fois, la période de l'adresse. */
 const FAITES_SEMAINE_DERNIERE = 'faites_semaine_derniere'
+/* TT-83 — les 28 derniers jours : puce repliée (`repliee`), jours anciens datés avec leur mois. */
+const FAITES_4_SEMAINES = 'faites_4_semaines'
 const SEMAINES = {
   [FAITES_SEMAINE]: { puce: 'Faites cette semaine', fin: 'depuis lundi' },
   [FAITES_SEMAINE_DERNIERE]: { puce: 'Faites la semaine dernière', fin: 'la semaine dernière' },
+  [FAITES_4_SEMAINES]: { puce: 'Faites depuis 4 semaines', fin: 'depuis 4 semaines', repliee: true },
 }
 
 /** « Aujourd'hui » · « Hier » · « mar. 17 » : le titre du groupe d'un jour de la semaine. */
-function titreDuJourFait(jour, aujourdhui) {
+function titreDuJourFait(jour, aujourdhui, avecMois) {
   const ecart = ecartJours(jour, aujourdhui)
   if (ecart === 0) return "Aujourd'hui"
   if (ecart === -1) return 'Hier'
   const [annee, mois, quantieme] = jour.split('-').map(Number)
-  return `${ABR_JOURS[new Date(Date.UTC(annee, mois - 1, quantieme)).getUTCDay()]} ${quantieme}`
+  const court = `${ABR_JOURS[new Date(Date.UTC(annee, mois - 1, quantieme)).getUTCDay()]} ${quantieme}`
+  return avecMois && ecart < -6 ? `${court} ${ABR_MOIS[mois - 1]}` : court
 }
 
 /** Les lignes groupées par jour où elles ont été faites, le plus récent en haut (ordre du serveur gardé dans un jour).
  *  R3-093 — les activités ERP closes de la semaine (`activites_closes` : `{jour, titre}`, comptées dans `total`) prennent
  *  place dans leur jour, après les tâches : « Aujourd'hui (2) » compte ce que « 2 sur 5 » compte. */
-function parJourFait(lignes, aujourdhui, activites = []) {
+function parJourFait(lignes, aujourdhui, activites = [], avecMois = false) {
   const groupes = new Map()
   const groupe = (jour) => {
     if (!groupes.has(jour)) groupes.set(jour, { taches: [], activites: [] })
@@ -84,7 +88,7 @@ function parJourFait(lignes, aujourdhui, activites = []) {
   activites.forEach((a) => { if (a?.jour) groupe(String(a.jour).split('T')[0]).activites.push(a) })
   return [...groupes.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([jour, { taches, activites: closes }]) => ({ jour, titre: titreDuJourFait(jour, aujourdhui), taches, activites: closes }))
+    .map(([jour, { taches, activites: closes }]) => ({ jour, titre: titreDuJourFait(jour, aujourdhui, avecMois), taches, activites: closes }))
 }
 
 /** Puces servies par `GET taches/?periode=` (aujourdhui : jour prévu = J ; semaine : J à J+6) ; ET entre les deux = J. */
@@ -227,7 +231,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const [etiquetteId, setEtiquetteId] = useState(null)
   const [puces, setPuces] = useState([])
   const [tri, setTri] = useState('manuel')
-  const [replie, setReplie] = useState(false)
+  const [replie, setReplie] = useState(() => Boolean(SEMAINES[params.get('periode')]?.repliee))
   const [projets, setProjets] = useState([])
   const [etiquettes, setEtiquettes] = useState([])
   const [selecteur, setSelecteur] = useState(false)
@@ -264,7 +268,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
     return () => clearTimeout(minuteur)
   }, [saisie, q, setParams])
 
-  const semaine = SEMAINES[params.get('periode')] ? params.get('periode') : null // null, ou laquelle des deux
+  const semaine = SEMAINES[params.get('periode')] ? params.get('periode') : null // null, ou laquelle
   const poserSemaine = useCallback((laquelle) => setParams((actuels) => {
     const suite = new URLSearchParams(actuels)
     if (laquelle) suite.set('periode', laquelle)
@@ -395,7 +399,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const activitesSemaine = semaineServie && !autresFiltres
     ? semaineServie.activites.filter((a) => !motsActivite || sansAccents(a.titre).includes(motsActivite))
     : []
-  const joursFaits = semaine ? parJourFait(lignes, aujourdhui, activitesSemaine) : []
+  const joursFaits = semaine ? parJourFait(lignes, aujourdhui, activitesSemaine, semaine === FAITES_4_SEMAINES) : []
   const totalSemaine = semaineServie && !autresFiltres && !mots ? semaineServie.total : lignes.length + activitesSemaine.length
   const projetsTrouves = serveur || !actif ? [] : resultat.projets
 
@@ -441,6 +445,9 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
     else if (touche === 'renommer' || touche === 'heure') ouvrirLaFiche(item.id, { focus: touche === 'renommer' ? 'titre' : 'heure' })
   }, { actif: !actions.feuille && !actions.selecteurProjet && !selecteur })
 
+  const pucesFaites = (repliees) => Object.entries(SEMAINES).filter(([, f]) => Boolean(f.repliee) === repliees).map(([cle, { puce }]) => (
+    <button key={cle} type="button" className="puce" role="checkbox" aria-checked={semaine === cle} onClick={() => poserSemaine(semaine === cle ? null : cle)}>{puce}</button>
+  ))
   const basculerPuce = (cle) => setPuces((l) => (l.includes(cle) ? l.filter((c) => c !== cle) : [...l, cle]))
   const projetChoisi = projets.find((p) => p.id === projetId)
   const rien = actif && lu && lignes.length === 0 && activitesSemaine.length === 0 && projetsTrouves.length === 0 && !(cherchePres && proches === null)
@@ -487,9 +494,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       <div className="puces es-filtres" aria-label="Filtres">
         <button type="button" className="puce" role="checkbox" aria-checked={recentes} onClick={() => setRecentes((v) => !v)}>Ajoutées récemment</button>
         <button type="button" className="puce" role="checkbox" aria-checked={puces.includes('en_retard')} onClick={() => basculerPuce('en_retard')}>En retard</button>
-        {Object.entries(SEMAINES).map(([cle, { puce }]) => (
-          <button key={cle} type="button" className="puce" role="checkbox" aria-checked={semaine === cle} onClick={() => poserSemaine(semaine === cle ? null : cle)}>{puce}</button>
-        ))}
+        {pucesFaites(false)}
         <button type="button" className="puce" role="checkbox" aria-checked={faites} onClick={() => setFaites((v) => !v)}>Faites aussi</button>
         <button
           type="button"
@@ -511,6 +516,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
               <button key={cle} type="button" className="puce" role="checkbox" aria-checked={puces.includes(cle)} onClick={() => basculerPuce(cle)}>{libelle}</button>
             ))}
             <button type="button" className="puce" role="checkbox" aria-checked={reserve} onClick={() => setReserve((v) => !v)}>Plus tard</button>
+            {pucesFaites(true)}
           </div>
           {etiquettes.length > 0 ? (
             <label className="champ-etiquette">
