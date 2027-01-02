@@ -419,6 +419,13 @@ describe('La pièce Contrôle en page entière', () => {
     traiter.mockRestore()
   })
 
+  it('L5S-091 la demande qui retient la relance le dit ; clé absente : rien', async () => {
+    signaux.mockResolvedValue({ data: { count: 2, results: [{ ...DEMANDE, relance_attend: true }, { ...DEMANDE, id: 9 }] } })
+    const zone = await decisions()
+    expect(await within(zone).findByTestId('decision-8')).toHaveTextContent('il y a 3 jours, la relance attend')
+    expect(within(zone).getByTestId('decision-9')).not.toHaveTextContent('la relance attend')
+  })
+
   it('L5S-188 seul le responsable répond : le 403 servi se lit sous le champ ; ancien serveur : pas de bloc', async () => {
     signaux.mockResolvedValue({ data: { count: 1, results: [DEMANDE] } })
     const phrase = 'Seul le responsable de l’auteur répond.'

@@ -2,7 +2,7 @@
 // en panne se dit ; un serveur sans la route (404) n'affiche rien.
 import { useEffect, useState } from 'react'
 import suiviApi from './suiviApi'
-import { nomDuSignal } from './signauxLigne'
+import { nomDuSignal, relanceAttend } from './signauxLigne'
 
 function Signal({ signal }) {
   const { auteur_nom: auteur, traite_par_nom: traitant } = signal
@@ -10,6 +10,7 @@ function Signal({ signal }) {
     <li>
       <b>{signal.type_libelle || nomDuSignal(signal.type)}</b>
       {auteur && <> de <bdi>{auteur}</bdi></>} : <span dir="auto">{signal.texte}</span>
+      {relanceAttend(signal) && ' (la relance attend)'}
       {signal.statut === 'traite' && (
         <p className="cs-signal__reponse">
           Réponse{signal.reponse ? <> : <span dir="auto">{signal.reponse}</span></> : ' non écrite'}

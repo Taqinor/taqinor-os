@@ -12,6 +12,8 @@ export const MOT_SIGNAL = {
   numero_a_corriger: LEXIQUE.numero_a_corriger,
 }
 export const nomDuSignal = (type) => majuscule(MOT_SIGNAL[type] ?? 'signal')
+/** L5S-091 — vrai pour une demande encore ouverte qui retient la relance ; clé absente (ancien serveur) : faux. */
+export const relanceAttend = (s) => s.type === 'decision' && s.relance_attend === true && s.statut !== 'traite'
 
 const UN_SEUL = {
   remarque: 'Une remarque est ouverte',

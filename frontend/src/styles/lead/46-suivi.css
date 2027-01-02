@@ -845,6 +845,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
 .cs-ligne__hors { display: grid; gap: 8px; padding: 8px 0 12px; max-width: 520px; }
 .cs-signal__form { display: grid; gap: 8px; }
+.cs-signal__attente { display: grid; gap: 4px; }
+.cs-signal__attente p { margin: 0; }
 .cs-signal__liste { display: grid; gap: 8px; padding: 0 0 8px; font-size: var(--t-13); line-height: 18px; color: var(--texte-2); }
 :is(.cs-signal__liste, .cs-decisions) ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 :is(.cs-signal__liste, .cs-decisions) p { margin: 0; }

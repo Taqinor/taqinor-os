@@ -15,6 +15,7 @@ import { AnnulerArreterControl } from './AnnulerArreter'
 import { ecrireBrouillon } from './brouillonTouche'
 import { STAGE_LABELS } from '../stages'
 import suiviApi from './suiviApi'
+import api from '../../../api/axios'
 
 const ETAPE = {
   id: 1, lead: 10, lead_nom: 'Société Exemple du Nord et Associés Fils', libelle: 'Appel de suivi', canal: 'appel',
@@ -974,8 +975,46 @@ describe('LigneSuivi — L5S-188 une remarque, une demande de décision', () => 
     enregistrer()
     expect(await screen.findByTestId('signaux-ouverts')).toHaveTextContent(annonce)
     expect(creer).toHaveBeenCalledTimes(1)
-    expect(creer.mock.calls[0][0]).toEqual({ lead: 10, etape: 1, type, texte: 'Texte' })
+    expect(creer.mock.calls[0][0]).toStrictEqual({
+      lead: 10, etape: 1, type, texte: 'Texte', ...(type === 'decision' && { relance_attend: false }),
+    })
     expect(screen.queryByTestId(`panneau-${type}`)).not.toBeInTheDocument()
+  })
+
+  it('L5S-091 la décision : « continue » par défaut ; « attend » dit sa conséquence et part dans le corps', async () => {
+    const poste = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+    ouvrirSignal('Demander une décision')
+    const groupe = screen.getByRole('radiogroup', { name: 'La relance pendant l’attente' })
+    expect(within(groupe).getByRole('radio', { name: 'La relance continue' })).toBeChecked()
+    expect(screen.queryByText(/deux jours ouvrés/)).not.toBeInTheDocument()
+    fireEvent.click(within(groupe).getByRole('radio', { name: 'La relance attend la réponse' }))
+    expect(screen.getByText('La prochaine relance recule de deux jours ouvrés au plus et reprend dès la réponse.')).toBeInTheDocument()
+    saisir('Remise ?')
+    enregistrer()
+    await waitFor(() => expect(poste).toHaveBeenCalled())
+    expect(poste.mock.calls[0][1]).toStrictEqual({ lead: 10, etape: 1, type: 'decision', texte: 'Remise ?', relance_attend: true })
+  })
+
+  it('L5S-091 une remarque : aucun choix, et la clé ne part pas', async () => {
+    const poste = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+    ouvrirSignal('Laisser une remarque')
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+    saisir('Texte')
+    enregistrer()
+    await waitFor(() => expect(poste).toHaveBeenCalled())
+    expect(poste.mock.calls[0][1]).toStrictEqual({ lead: 10, etape: 1, type: 'remarque', texte: 'Texte' })
+  })
+
+  it('L5S-091 le refus `erreurs.relance_attend` se lit sous le choix, pas sous le champ', async () => {
+    const data = { erreurs: { relance_attend: ['Choix refusé.'] } }
+    vi.spyOn(suiviApi, 'creerSignal').mockRejectedValue({ response: { status: 409, data } })
+    ouvrirSignal('Demander une décision')
+    saisir('Remise ?')
+    enregistrer()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choix refusé.')
+    expect(screen.getByRole('radiogroup')).toHaveAccessibleDescription('Choix refusé.')
+    expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByRole('textbox')).toHaveValue('Remise ?')
   })
 
   it('vide ou trop long : l’erreur sous le champ, rien ne part', () => {
@@ -1032,6 +1071,19 @@ describe('LigneSuivi — L5S-188 la réponse se lit sur la ligne', () => {
     expect(zone).toHaveTextContent('Décision demandée de Compte A : Remise ?')
     expect(zone).toHaveTextContent('Réponse : Non, parlez de la visite. (traité par Compte B)')
     expect(lire.mock.calls).toEqual([[{ lead: 10 }]])
+  })
+
+  it('L5S-091 « la relance attend » : seulement sur une demande ouverte qui le porte', async () => {
+    const ouverte = { ...SIGNAL, statut: 'ouvert', reponse: '', traite_par_nom: null }
+    vi.spyOn(suiviApi, 'signaux').mockResolvedValue(servis(
+      { ...ouverte, id: 1, texte: 'Un', relance_attend: true }, { ...ouverte, id: 2, texte: 'Deux', relance_attend: false },
+      { ...ouverte, id: 3, texte: 'Trois' }, { ...SIGNAL, id: 4, texte: 'Quatre', relance_attend: true }))
+    monter()
+    deplier()
+    const zone = await screen.findByTestId('signaux-ligne')
+    const lignes = within(zone).getAllByRole('listitem')
+    expect(lignes[0]).toHaveTextContent('Un (la relance attend)')
+    for (const autre of lignes.slice(1)) expect(autre).not.toHaveTextContent('la relance attend')
   })
 
   it('ancien serveur (404) : rien, aucune erreur', async () => {

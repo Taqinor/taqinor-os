@@ -21,7 +21,9 @@ const suiviApi = {
   retirerAbsence: (id) => api.delete(`/crm/relance-etapes/absences/${id}/`, SILENCE),
   // L5S-188 / L5S-189 — les signaux de suivi (remarque, demande de décision, numéro à corriger). Rien ne part au client.
   signaux: ({ lead, statut, type } = {}) => api.get('/crm/signaux-suivi/', { params: { lead, statut, type }, ...SILENCE }),
-  creerSignal: ({ lead, etape = null, type, texte }) => api.post('/crm/signaux-suivi/', { lead, etape, type, texte }, SILENCE),
+  // L5S-091 — `relance_attend` ne part qu'avec une demande de décision (409 pour un autre type).
+  creerSignal: ({ lead, etape = null, type, texte, relance_attend: attend }) => api.post('/crm/signaux-suivi/',
+    { lead, etape, type, texte, ...(type === 'decision' && { relance_attend: Boolean(attend) }) }, SILENCE),
   traiterSignal: (id, reponse) => api.post(`/crm/signaux-suivi/${id}/traiter/`, { reponse }, SILENCE),
   // L5S-190 — une ouverture du script : un envoi, jamais bloquant ; les compteurs ne portent aucun nom de personne.
   noterOuvertureScript: ({ lead, script_cle }) => api.post('/crm/scripts/ouvertures/', { lead, script_cle }, SILENCE),

@@ -6,6 +6,7 @@ import { joursEntre } from '../brouillonTouche'
 import Piece from '../coque/Piece'
 import LienFiche from '../LienFiche'
 import { FormulaireSignal } from '../RemarqueLigne'
+import { relanceAttend } from '../signauxLigne'
 import suiviApi from '../suiviApi'
 
 function ageDe(creeLe) {
@@ -30,6 +31,7 @@ function Demande({ signal, onTraitee }) {
       <p dir="auto">{signal.texte}</p>
       <p className="cs-controle__nom">
         {auteur && <><bdi>{auteur}</bdi>, </>}{ageDe(signal.created_at)}
+        {relanceAttend(signal) && ', la relance attend'}
       </p>
       {repond
         ? (
