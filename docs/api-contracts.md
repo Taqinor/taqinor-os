@@ -194,6 +194,10 @@
     created:inconnu, detail:texte, document:inconnu, document_nom:inconnu
 - frontend/src/api/gedApi.js :: getChecklist -> /api/django/ged/demandes-document/checklist
     [liste] demande:inconnu, exigence:inconnu, folder:texte, statut:inconnu
+- frontend/src/api/gedApi.js :: getDocumentDejaLa -> /api/django/ged/pieces/deja-la
+    document:inconnu
+- frontend/src/api/gedApi.js :: getDocumentsAClasser -> /api/django/ged/pieces/a-classer
+    documents:inconnu, total:inconnu
 - frontend/src/api/gedApi.js :: getDocumentsEchus -> /api/django/ged/politiques-retention/echus
     [liste] action_echeance:inconnu, document:inconnu, document_nom:inconnu, duree_conservation_jours:inconnu, jours_depasses:inconnu, politique:inconnu, politique_nom:inconnu
 - frontend/src/api/gedApi.js :: getMesFavoris -> /api/django/ged/mes-favoris
@@ -214,6 +218,8 @@
     detail:texte, document_id:inconnu, editor_url:inconnu
 - frontend/src/api/gedApi.js :: purgerDocument -> /api/django/ged/documents/<>/purger
     detail:texte
+- frontend/src/api/gedApi.js :: rechercherPieces -> /api/django/ged/pieces/recherche
+    pieces:inconnu, total:inconnu
 - frontend/src/api/gedApi.js :: scanLot -> /api/django/ged/documents/scan-lot
     detail:texte, documents:inconnu, erreurs:inconnu, files:texte, folder:texte
 - frontend/src/api/gedApi.js :: semanticSearch -> /api/django/ged/documents/semantique
@@ -1053,7 +1059,7 @@
 - frontend/src/api/gedApi.js :: createModeleDocument -> /api/django/ged/modeles-document  [ModeleDocumentSerializer]
     champs: actif, cabinet_cible, categorie, corps_html, created_at, created_by, created_by_nom, description, dossier_cible, id, nom, sections, updated_at
 - frontend/src/api/gedApi.js :: createPartage -> /api/django/ged/partages  [PartageGedSerializer]
-    champs: actif, created_at, created_by, created_by_nom, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
+    champs: actif, autres_documents, created_at, created_by, created_by_nom, derniere_ouverture, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
 - frontend/src/api/gedApi.js :: createPlanificationDocument -> /api/django/ged/planifications  [PlanificationDocumentSerializer]
     champs: assigne_a, assigne_a_nom, created_at, created_by, document, document_nom, echeance, faite, id, libelle, notifiee
 - frontend/src/api/gedApi.js :: createPolitiqueRetention -> /api/django/ged/politiques-retention  [PolitiqueRetentionSerializer]
@@ -1113,11 +1119,11 @@
 - frontend/src/api/gedApi.js :: getDepotsPublics -> /api/django/ged/depots-publics  [DepotPublicSerializer]
     champs: actif, created_at, created_by, created_by_nom, depots_effectues, expires_at, folder, folder_nom, id, is_accessible, is_expired, message, octets_deposes, quota_fichiers, quota_octets, token, updated_at
 - frontend/src/api/gedApi.js :: getDocument -> /api/django/ged/documents/<>  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: getDocuments -> /api/django/ged/documents  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: getDocumentsList -> /api/django/ged/documents  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: getDossier -> /api/django/ged/dossiers/<>  [FolderSerializer]
     champs: alias_email, cabinet, cabinet_nom, created_at, id, nom, parent, parent_nom, path, updated_at
 - frontend/src/api/gedApi.js :: getDossiers -> /api/django/ged/dossiers  [FolderSerializer]
@@ -1131,7 +1137,7 @@
 - frontend/src/api/gedApi.js :: getModelesDocument -> /api/django/ged/modeles-document  [ModeleDocumentSerializer]
     champs: actif, cabinet_cible, categorie, corps_html, created_at, created_by, created_by_nom, description, dossier_cible, id, nom, sections, updated_at
 - frontend/src/api/gedApi.js :: getPartages -> /api/django/ged/partages  [PartageGedSerializer]
-    champs: actif, created_at, created_by, created_by_nom, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
+    champs: actif, autres_documents, created_at, created_by, created_by_nom, derniere_ouverture, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
 - frontend/src/api/gedApi.js :: getPlanificationsDocument -> /api/django/ged/planifications  [PlanificationDocumentSerializer]
     champs: assigne_a, assigne_a_nom, created_at, created_by, document, document_nom, echeance, faite, id, libelle, notifiee
 - frontend/src/api/gedApi.js :: getPolitiquesRetention -> /api/django/ged/politiques-retention  [PolitiqueRetentionSerializer]
@@ -1169,11 +1175,11 @@
 - frontend/src/api/gedApi.js :: updateDepotPublic -> /api/django/ged/depots-publics/<>  [DepotPublicSerializer]
     champs: actif, created_at, created_by, created_by_nom, depots_effectues, expires_at, folder, folder_nom, id, is_accessible, is_expired, message, octets_deposes, quota_fichiers, quota_octets, token, updated_at
 - frontend/src/api/gedApi.js :: updateDocument -> /api/django/ged/documents/<>  [DocumentSerializer]
-    champs: coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
+    champs: client_nom, coffre, contact_id, contact_label, created_at, created_by, created_by_nom, custom_data, derniere_mime, derniere_version, description, est_dans_corbeille, est_document_lien, est_verrouille_avertissement, favori, folder, folder_nom, id, is_locked, locked_at, locked_by, locked_by_nom, nom, proprietaire, proprietaire_nom, reference, statut, statut_display, supprime_le, supprime_par, supprime_par_nom, tags, transitions_autorisees, updated_at, url_externe, verrou_avertissement_le, verrou_avertissement_motif, verrou_avertissement_par, verrou_avertissement_par_nom, version_count, watermark_diffusion
 - frontend/src/api/gedApi.js :: updateDossier -> /api/django/ged/dossiers/<>  [FolderSerializer]
     champs: alias_email, cabinet, cabinet_nom, created_at, id, nom, parent, parent_nom, path, updated_at
 - frontend/src/api/gedApi.js :: updatePartage -> /api/django/ged/partages/<>  [PartageGedSerializer]
-    champs: actif, created_at, created_by, created_by_nom, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
+    champs: actif, autres_documents, created_at, created_by, created_by_nom, derniere_ouverture, document, document_nom, expires_at, has_password, id, is_accessible, is_expired, password, public_url, quota_exhausted, quota_max, telechargements, token, updated_at, watermark
 - frontend/src/api/gedApi.js :: updatePlanificationDocument -> /api/django/ged/planifications/<>  [PlanificationDocumentSerializer]
     champs: assigne_a, assigne_a_nom, created_at, created_by, document, document_nom, echeance, faite, id, libelle, notifiee
 - frontend/src/api/gedApi.js :: updatePolitiqueRetention -> /api/django/ged/politiques-retention/<>  [PolitiqueRetentionSerializer]

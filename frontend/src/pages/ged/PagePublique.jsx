@@ -2,7 +2,7 @@
    la société en tête, une carte, et de quoi écrire si rien ne marche. */
 import { Languages, MessageSquare, TriangleAlert } from 'lucide-react'
 import NoIndex from '../../components/NoIndex'
-import { LanguePubliqueContext, useTextes } from '../../features/ged/public/langue'
+import { FRANCAIS, LanguePubliqueContext, useTextes } from '../../features/ged/public/langue'
 import { waHref } from '../../lib/contactLinks'
 import { Button } from '../../ui'
 
@@ -25,8 +25,8 @@ export function Carte({ children }) {
   return <section className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-ui-xs">{children}</section>
 }
 
-/** `langue` : ce que rend `useLanguePublique()`. */
-export default function PagePublique({ titre, societe, telephone, langue, children }) {
+/** `langue` : ce que rend `useLanguePublique()` ; sans elle, la page reste en français. */
+export default function PagePublique({ titre, societe, telephone, langue = FRANCAIS, children }) {
   const wa = waHref(telephone)
   const { ar, t, basculer } = langue
   return (
@@ -36,9 +36,11 @@ export default function PagePublique({ titre, societe, telephone, langue, childr
       <NoIndex />
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-lg font-bold" dir="auto">{societe}</p>
-        <Button type="button" variant="ghost" size="sm" lang={ar ? 'fr' : 'ar'} onClick={basculer}>
-          <Languages aria-hidden="true" /> {ar ? 'Français' : 'العربية'}
-        </Button>
+        {basculer && (
+          <Button type="button" variant="ghost" size="sm" lang={ar ? 'fr' : 'ar'} onClick={basculer}>
+            <Languages aria-hidden="true" /> {ar ? 'Français' : 'العربية'}
+          </Button>
+        )}
       </div>
       <h1 className="text-xl font-semibold">{titre}</h1>
       {children}

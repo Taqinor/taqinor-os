@@ -15,8 +15,9 @@ function MotDePasse({ valeur, onValeur }) {
   const basculer = (v) => { setDemande(v === true); if (v !== true) onValeur('') }
   return (
     <div className="grid gap-2">
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={demande} onCheckedChange={basculer} /> Demander un mot de passe
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        {/* La cible du doigt est la ligne entière : la case, elle, reste carrée. */}
+        <Checkbox style={{ minHeight: 0 }} checked={demande} onCheckedChange={basculer} /> Demander un mot de passe
       </label>
       {demande && (
         <Input type="text" autoComplete="off" aria-label="Mot de passe du lien"

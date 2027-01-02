@@ -12,7 +12,7 @@ from django.db import models
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
-    OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
+    extend_schema, extend_schema_view, inline_serializer,
 )
 from rest_framework import filters, mixins, serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import (
@@ -4679,10 +4679,7 @@ def _partage_echec_mdp(partage):
 
 @extend_schema(
     request=oa.PUBLIC_PARTAGE_CORPS,
-    parameters=[OpenApiParameter(
-        'X-Partage-Password', OpenApiTypes.STR,
-        location=OpenApiParameter.HEADER, required=False,
-        description='Mot de passe du partage (jamais en query string).')],
+    parameters=oa.PUBLIC_PARTAGE_PARAMETRES,
     responses={(200, '*/*'): OpenApiTypes.BINARY, 403: oa.PUBLIC_ERREUR,
                410: oa.PUBLIC_ERREUR})
 @api_view(['GET', 'POST'])

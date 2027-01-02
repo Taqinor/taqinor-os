@@ -384,7 +384,7 @@ class PieceFiche(s.Serializer):
     document de la bibliothèque ; ``origine`` : la fiche d'où elle vient, vide
     si c'est celle qui est ouverte ; ``lien`` : le lien à couper pour retirer
     un document de la fiche."""
-    source = s.ChoiceField(choices=['piece', 'document'])
+    source = s.CharField(help_text='« piece » (jointe à la fiche) ou « document » (bibliothèque).')
     id = s.IntegerField()
     nom = s.CharField(allow_blank=True)
     mime = s.CharField(allow_blank=True)
@@ -499,6 +499,17 @@ PUBLIC_SIGNATAIRE_CORPS = S('SignatairePublicCorps', {
 })
 PUBLIC_PARTAGE_CORPS = S('PartagePublicCorps', {
     'password': s.CharField(required=False, allow_blank=True)})
+#: DT-52 — dans un lien à plusieurs documents : l'un d'eux, ou tous en un ZIP.
+PUBLIC_PARTAGE_PARAMETRES = [
+    OpenApiParameter(
+        'X-Partage-Password', OpenApiTypes.STR,
+        location=OpenApiParameter.HEADER, required=False,
+        description='Mot de passe du partage (jamais en query string).'),
+    OpenApiParameter('document', OpenApiTypes.STR, required=False,
+                     description='Identifiant du document voulu (le premier du lien par défaut).'),
+    OpenApiParameter('tout', OpenApiTypes.STR, required=False,
+                     description='« 1 » : tous les documents du lien, en un fichier ZIP.'),
+]
 PUBLIC_ERREUR = S('PublicDetail', {
     'detail': s.CharField(), 'code': s.CharField(required=False)})
 OTP_REPONSE = S('OtpReponse', {'detail': s.CharField(required=False)})

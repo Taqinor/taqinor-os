@@ -51,7 +51,7 @@ export default function DossierRemise({ installation: { id, reference }, pret, m
             <div className="grid gap-1">
               {pieces.map(({ cle, libelle }) => (
                 <label key={cle} className="flex min-h-11 items-center gap-2 text-sm">
-                  <Checkbox checked={!ecartees.has(cle)} onCheckedChange={() => basculer(cle)} /> {libelle}
+                  <Checkbox style={{ minHeight: 0 }} checked={!ecartees.has(cle)} onCheckedChange={() => basculer(cle)} /> {libelle}
                 </label>
               ))}
             </div>

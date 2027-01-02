@@ -31,6 +31,15 @@ Le texte `revues/pr3/portail-documents.md` n'était pas sur `origin/l5-pp/notes`
 
 | DT-42, 43, 47 | recherche en haut, filtres en puces, favoris et récents | 5b8e1381a | `GedSearch.test.jsx` |
 | DT-44, 45, 46, 48 | liste avec le client, aperçu à côté (flèches, Échap), vignettes des photos, « Déplacer vers… » | 8d1723e2a8 (mêmes lignes) | `GedNavigator.test.jsx`, `test_dt44_*` à `test_dt46_*` |
+| DT-50 (L13) | « Demander une pièce » depuis une fiche, par un lien de dépôt ; le fichier reçu referme la demande | f4081e03ba | `test_dt50_*`, `AttachmentsPanel.test.jsx` |
+| DT-51 | un lien dit combien de fois et quand il a servi, sans alerte | 08efd041e4 | `test_dt51_*` |
+| DT-52 (L14) | plusieurs documents dans un lien, un par un ou en un ZIP | 41b4ceb33b | `test_dt52_*`, `PublicDepotPage.test.jsx` |
+| DT-53 | le dossier de remise se compose ; une pièce décochée n'y est pas | 1b3d743a11 | `test_dt53_*`, `InstallationDetail.adoc.test.jsx` |
+| DT-54, 55 (L15) | « À classer », trois fiches proposées ; un fichier identique dit où il est déjà | 2adc481cdb (mêmes fichiers) | `test_dt54_*`, `test_dt55_*`, `AClasserPage.test.jsx` |
+| DT-56 | un nom court proposé pour « IMG_1234 », modifiable, l'ancien y reste | f4a25374f6 | `test_dt56_*`, `AttachmentsPanel.test.jsx`, `GedNavigator.test.jsx` |
+| DT-57 (L16) | dépôt, partage et signature en arabe, de droite à gauche ; noms et nombres dans leur ordre | 222ce4d6f1 | `PublicDepotPage.test.jsx`, vu à 390 et 1440 px |
+
+Non faits, comme demandé : DT-34, 58, 59, 60 (vrai appareil ou décision en attente).
 
 ## Revue en direct (sept points du bureau)
 Le fichier `revues/pr3/direct-portail-documents.md` n'est pas sur `origin/l5-pp/notes` : corrigé d'après le message.
@@ -57,3 +66,15 @@ Réponses du fondateur du 02/01/2027 : DT-16, nom caché avant le mot de passe, 
 - **DT-40 change un droit d'aujourd'hui** : le rôle « Commercial » (et « Technicien ») pouvait créer un partage ou un lien de dépôt ; il ne le peut plus. Il peut encore couper un lien qu'il a créé. La maquette « Partage » montre une commerciale qui partage : D-PP-20, plus récente, a été suivie à la lettre.
 - DT-35 : ne sont pas dans la liste les photos d'intervention, les PDF de devis (calculés, non rangés) et les tickets SAV du client ; 200 fiches liées au plus par module.
 - DT-39 : 200 résultats au plus, le total est dit.
+- DT-51 : chaque téléchargement compte une ouverture ; les liens d'avant le 02/01/2027 gardent leur compte, sans date.
+- DT-52 : un lien à plusieurs documents protégé par mot de passe montre seulement leur nombre et donne le ZIP. Mettre le premier document à la corbeille coupe tout le lien.
+- DT-53 : seuls entrent le PV, le bon de livraison et les attestations déjà signés ou établis ; ouvrir le dossier ne crée rien.
+- DT-55 : compare avec la bibliothèque seulement ; les pièces jointes n'ont pas d'empreinte, les vieux documents sans empreinte ne sont pas reconnus.
+- DT-57 : l'arabe se choisit par un bouton ; ce que l'équipe a écrit (message, noms) n'est pas traduit, ni la preuve de signature. Le bouton du champ « Fichier » suit la langue du téléphone.
+- Migrations ajoutées, sans rien retirer : `ged` 0059 et 0060.
+- Scénarios e2e retouchés (aerr4, adrg2, adrg12, adrg13, adrg15) : pas rejoués ici, il faut la pile complète.
+
+## Questions pour le fondateur
+1. Les documents de la société qui ne concernent aucune fiche (statuts, modèles) restent dans « À classer ». Ajouter un geste « Ne concerne aucune fiche » ?
+2. L'arabe des pages publiques (`features/ged/public/textesAr.js`) est à relire par un arabophone, surtout la phrase de consentement à signer. Qui le relit ?
+3. Une fois relu, proposer l'arabe d'office aux clients dont la langue est l'arabe, ou garder le seul bouton ?

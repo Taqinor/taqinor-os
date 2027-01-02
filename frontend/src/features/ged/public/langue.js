@@ -17,7 +17,7 @@ const dire = (ar) => (phrase, champs = {}) => {
   return arabe ? remplir(arabe, champs, isoler) : remplir(String(phrase ?? ''), champs, String)
 }
 
-const FRANCAIS = { ar: false, t: dire(false), date: (d) => formatDate(d, { long: true }) }
+export const FRANCAIS = { ar: false, t: dire(false), date: (d) => formatDate(d, { long: true }) }
 export const LanguePubliqueContext = createContext(FRANCAIS)
 
 /** Dans un composant partagé avec l'ERP : le français, sauf sur une page publique en arabe. */
