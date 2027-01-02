@@ -64,7 +64,7 @@ function Ligne({ piece: p, onPhoto, onSupprimer, onRetirer, onPartager }) {
         </Button>
       )}
       {p.peut_retirer && (
-        <IconButton variant="ghost" label={`Supprimer ${p.nom}`} onClick={onSupprimer}><Trash2 /></IconButton>
+        <IconButton type="button" variant="ghost" label={`Supprimer ${p.nom}`} onClick={onSupprimer}><Trash2 /></IconButton>
       )}
     </li>
   )
