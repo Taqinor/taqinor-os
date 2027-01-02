@@ -11,6 +11,7 @@ from drf_spectacular.utils import (
 from rest_framework import serializers as drf_serializers, viewsets, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -42,8 +43,21 @@ def _no_store(response):
     return response
 
 
+class PasDeCleEnAccesUrgence(BasePermission):
+    """Une clé ou un abonnement créé pendant un accès d'urgence lui survivrait :
+    lire, révoquer et supprimer restent possibles."""
+    message = "Pendant un accès d'urgence, ni clé ni abonnement ne se crée ou ne se change."
+
+    def has_permission(self, request, view):
+        from apps.identity.selectors import permissions_avant_urgence
+        return (request.method in (*SAFE_METHODS, 'DELETE')
+                or getattr(view, 'action', None) == 'revoke'
+                or permissions_avant_urgence(request.user) is None)
+
+
 # APFS110 (D-APFS-1) — l'écran API & webhooks exige le code dédié EN PLUS du palier.
-_GARDE_INTEGRATIONS = [IsAdminOrResponsableTier, HasPermissionOrLegacy('integrations_gerer')]
+_GARDE_INTEGRATIONS = [
+    IsAdminOrResponsableTier, HasPermissionOrLegacy('integrations_gerer'), PasDeCleEnAccesUrgence]
 
 
 def portees_non_detenues(user, scopes=(), events=()):

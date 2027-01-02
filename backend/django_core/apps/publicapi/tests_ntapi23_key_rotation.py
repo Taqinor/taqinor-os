@@ -138,3 +138,34 @@ class Ntapi23KeyRotationTests(TestCase):
         api = _session_client(admin)
         resp = api.post(f'/api/django/publicapi/keys/{self.old_key.id}/rotate/')
         self.assertEqual(resp.status_code, 404)
+
+
+class CleSansRallongeTests(TestCase):
+    """Tourner une clé ne la prolonge jamais ; une clé suit l'appartenance de son auteur."""
+
+    def test_rotation_ne_ranime_pas_une_cle_finie(self):
+        co = _company('sans-rallonge', 'Sans rallonge')
+        cle, brute = ApiKey.issue(company=co, label='v', scopes=[SCOPE_READ_LEADS])
+        passe = timezone.now() - timedelta(days=30)
+        cle.expire_le = passe
+        cle.save(update_fields=['expire_le'])
+        for jours in (0, 7):
+            cle.rotate(grace_jours=jours)
+            self.assertEqual(cle.expire_le, passe)
+            self.assertEqual(_key_client(brute).get('/api/public/v1/leads/').status_code, 401)
+        vive, brute = ApiKey.issue(company=co, label='w', scopes=[SCOPE_READ_LEADS])
+        vive.rotate(grace_jours=0)
+        self.assertEqual(_key_client(brute).get('/api/public/v1/leads/').status_code, 401)
+
+    def test_cle_d_une_societe_quittee(self):
+        from apps.roles.services import role_utilisateur
+        from authentication.models import AppartenanceSociete
+        chez_soi, ailleurs = _company('chez-soi', 'Chez soi'), _company('ailleurs-cle', 'Ailleurs')
+        auteur = User.objects.create_user(username='membre-cle', password='x', company=chez_soi)
+        lien = AppartenanceSociete.objects.create(
+            user=auteur, company=ailleurs, role=role_utilisateur(ailleurs))
+        _cle, brute = ApiKey.issue(
+            company=ailleurs, label='v', scopes=[SCOPE_READ_LEADS], created_by=auteur)
+        self.assertEqual(_key_client(brute).get('/api/public/v1/leads/').status_code, 200)
+        lien.delete()
+        self.assertEqual(_key_client(brute).get('/api/public/v1/leads/').status_code, 401)

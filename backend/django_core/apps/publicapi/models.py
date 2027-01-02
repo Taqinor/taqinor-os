@@ -169,7 +169,15 @@ class ApiKey(models.Model):
         dormant). Une clé sans auteur connu n'est pas concernée ; la rotation
         par un collègue la remplace."""
         auteur = self.created_by
-        return auteur is not None and (not auteur.is_active or auteur.acces_termine)
+        if auteur is None:
+            return False
+        if not auteur.is_active or auteur.acces_termine:
+            return True
+        if self.company_id == auteur.company_id or self.environnement == ENV_TEST:
+            return False
+        # Clé d'une autre société : elle s'arrête quand l'auteur n'en est plus membre.
+        from authentication.active_company import role_dans_societe
+        return not role_dans_societe(auteur, self.company_id)[0]
 
     @property
     def coupee(self):
@@ -195,7 +203,9 @@ class ApiKey(models.Model):
             created_by=created_by or self.created_by,
             environnement=self.environnement,
         )
-        self.expire_le = timezone.now() + datetime.timedelta(days=max(1, grace_jours))
+        fin = timezone.now() + datetime.timedelta(days=grace_jours)
+        # Une clé déjà expirée, ou qui finit plus tôt, n'est jamais prolongée.
+        self.expire_le = min(fin, self.expire_le or fin)
         self.save(update_fields=['expire_le'])
         return new_instance, raw_key
 
