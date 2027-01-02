@@ -160,7 +160,7 @@ function DomaineList({ domaine, label, hint, icon }) {
             <div className="mb-3 flex flex-col gap-1.5">
               {rows.map((r, i) => (
                 <div key={r.cle} role="group" aria-label={r.libelle}>
-                <div className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap">
+                <div className="flex items-center gap-1.5">
                   {/* Réordonnancement */}
                   <div className="flex flex-col">
                     <IconButton size="sm" variant="ghost" label="Monter"
@@ -173,17 +173,25 @@ function DomaineList({ domaine, label, hint, icon }) {
                     </IconButton>
                   </div>
                   {/* Libellé éditable */}
-                  <Input
-                    className={['min-w-[12rem] flex-1', r.actif ? '' : 'opacity-50'].join(' ')}
-                    value={r.libelle}
-                    aria-label={`Libellé du statut ${r.cle}`}
-                    onChange={e => setLibelle(r.cle, e.target.value)}
-                  />
+                  {/* Sur téléphone, « modifié » se pose sur le bord du champ :
+                      aucune ligne en plus, le nom garde toute la largeur. */}
+                  <div className="relative flex min-w-0 flex-1 items-center gap-1.5">
+                    <Input
+                      className={['w-full sm:min-w-[12rem] sm:flex-1', r.actif ? '' : 'opacity-50'].join(' ')}
+                      value={r.libelle}
+                      aria-label={`Libellé du statut ${r.cle}`}
+                      onChange={e => setLibelle(r.cle, e.target.value)}
+                    />
+                    {r.personnalise && (
+                      <span className="pointer-events-none absolute -top-2 right-2 rounded-full bg-card leading-none sm:static">
+                        <Badge tone="info">modifié</Badge>
+                      </span>
+                    )}
+                  </div>
                   {/* Clé canonique (figée) en repère discret */}
                   <span className="hidden w-[120px] shrink-0 truncate font-mono text-[10.5px] text-muted-foreground sm:inline">
                     {r.cle}
                   </span>
-                  {r.personnalise && <Badge tone="info">modifié</Badge>}
                   {/* Réinitialiser le libellé par défaut */}
                   {r.libelle !== r.libelle_defaut && (
                     <IconButton size="sm" variant="ghost" label="Rétablir le libellé par défaut"

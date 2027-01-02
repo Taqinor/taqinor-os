@@ -128,3 +128,23 @@ describe('StatutsSection : noms', () => {
       .toBeInTheDocument()
   })
 })
+
+describe('StatutsSection : à 390 px', () => {
+  it('« modifié » tient avec le champ, pas seul sur une ligne', async () => {
+    parametresApi.getStatutsEffective.mockImplementation((domaine) => Promise.resolve({
+      data: {
+        results: domaine === 'sav' ? [{
+          cle: 'nouveau', libelle: 'Reçu', libelle_defaut: 'Nouveau', actif: true, personnalise: true,
+        }] : [],
+      },
+    }))
+    afficher(<StatutsSection />)
+    const champ = await screen.findByLabelText('Libellé du statut nouveau')
+    const marque = screen.getByText('modifié')
+    // Posée sur le bord du champ (hors flux) sur téléphone : aucune ligne en plus.
+    const pose = marque.closest('.absolute')
+    expect(pose).not.toBeNull()
+    expect(pose.parentElement).toContainElement(champ)
+    expect(pose.parentElement).not.toHaveClass('flex-col')
+  })
+})

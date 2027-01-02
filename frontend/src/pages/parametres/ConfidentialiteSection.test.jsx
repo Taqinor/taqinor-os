@@ -124,7 +124,7 @@ describe('ConfidentialiteSection (XPLT23)', () => {
     // celui du bloc DSR, rendu en premier (même convention que le test
     // « ajoute un consentement… » plus bas, qui prend le dernier des deux).
     const champsSujet = screen.getAllByPlaceholderText(
-      'Email ou téléphone de la personne concernée')
+      'E-mail ou téléphone')
     await user.type(champsSujet[0], 'nouveau@x.ma')
     await user.click(screen.getByRole('button', { name: 'Soumettre' }))
 
@@ -213,7 +213,7 @@ describe('ConfidentialiteSection (XPLT23)', () => {
     // Le champ « personne concernée » existe aussi dans le bloc DSR : on prend
     // celui du formulaire de consentement (le second rendu).
     const champsSujet = screen.getAllByPlaceholderText(
-      'Email ou téléphone de la personne concernée')
+      'E-mail ou téléphone')
     await user.type(champsSujet[champsSujet.length - 1], 'nouveau@x.ma')
     await user.click(screen.getByRole('button', { name: /Enregistrer le consentement/ }))
 

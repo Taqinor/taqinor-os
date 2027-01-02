@@ -208,9 +208,9 @@ sortie(dict(client=cl.id, site=site.id, meta=meta.id, ailleurs=ailleurs.id, autr
     // Administrateur (demo_admin, `dsr_traiter`) : Paramètres › Confidentialité → nouvelle demande « Effacement ».
     await page.goto('/parametres?onglet=confidentialite')
     const carte = page.getByText('Demandes de personnes concernées').first()
-      .locator('xpath=ancestor::*[.//input[@placeholder="Email ou téléphone de la personne concernée"]][1]')
+      .locator('xpath=ancestor::*[.//input[@placeholder="E-mail ou téléphone"]][1]')
     await expect(carte, 'bloc « Demandes de personnes concernées »').toBeVisible({ timeout: 60_000 })
-    await carte.getByPlaceholder('Email ou téléphone de la personne concernée').fill(email)
+    await carte.getByPlaceholder('E-mail ou téléphone').fill(email)
     await carte.getByRole('combobox').click()
     await page.getByRole('option', { name: 'Effacement' }).click()
     await carte.getByRole('button', { name: 'Soumettre' }).click()

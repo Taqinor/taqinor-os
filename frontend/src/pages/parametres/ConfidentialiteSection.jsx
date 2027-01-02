@@ -150,14 +150,14 @@ function RegistreTraitements() {
               <ErreurChamp champ="code" />
             </div>
             <div className="min-w-[12.5rem] flex-[2_1_12.5rem]">
-              <Input placeholder="Finalité (ex. gestion des prospects)"
+              <Input placeholder="Finalité (ex. prospects)"
                 value={draft.finalite} onChange={(e) => setDraft((d) => ({ ...d, finalite: e.target.value }))} />
               <ErreurChamp champ="finalite" />
             </div>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <div className="min-w-[12.5rem] flex-1">
-              <Input placeholder="Base légale (ex. consentement, contrat)"
+              <Input placeholder="Base légale (ex. contrat)"
                 value={draft.base_legale} onChange={(e) => setDraft((d) => ({ ...d, base_legale: e.target.value }))} />
               <ErreurChamp champ="base_legale" />
             </div>
@@ -307,7 +307,8 @@ function DsrRequests() {
           <div className="flex flex-wrap gap-1.5">
             <div className="min-w-[12.5rem] flex-[2_1_12.5rem]">
               <Input
-                placeholder="Email ou téléphone de la personne concernée"
+                aria-label="E-mail ou téléphone de la personne concernée"
+                placeholder="E-mail ou téléphone"
                 value={draft.subject_identifier}
                 onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
               <ErreurChamp champ="subject_identifier" />
@@ -449,7 +450,8 @@ function ConsentRecords() {
           <div className="flex flex-wrap gap-1.5">
             <div className="min-w-[12.5rem] flex-[2_1_12.5rem]">
               <Input
-                placeholder="Email ou téléphone de la personne concernée"
+                aria-label="E-mail ou téléphone de la personne concernée"
+                placeholder="E-mail ou téléphone"
                 value={draft.subject_identifier}
                 onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
               <ErreurChamp champ="subject_identifier" />
@@ -465,7 +467,7 @@ function ConsentRecords() {
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <div className="min-w-[10rem] flex-1">
               <Input
-                placeholder="Version du texte (ex. v1-2026-07)"
+                placeholder="Version (ex. v1-2026-07)"
                 value={draft.version_texte}
                 onChange={(e) => setDraft((d) => ({ ...d, version_texte: e.target.value }))} />
               <ErreurChamp champ="version_texte" />

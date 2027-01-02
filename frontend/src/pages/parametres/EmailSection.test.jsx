@@ -93,7 +93,8 @@ describe('EmailSection — ZSAL5 modèles d\'e-mail', () => {
     parametresApi.saveEmailTemplates.mockResolvedValue({ data: { results: [TEMPLATE] } })
     afficher(<EmailSection />)
     await screen.findByText('Envoi de devis')
-    expect(screen.getByText('Anglais')).toBeInTheDocument()
+    // Un pli se voit : il porte une flèche.
+    expect(screen.getByText('Anglais').closest('summary').querySelector('svg')).toBeInTheDocument()
     expect(screen.getByText('Arabe')).toBeInTheDocument()
     const sujetAr = screen.getByLabelText('Sujet (arabe)')
     expect(sujetAr).toHaveAttribute('dir', 'rtl')
