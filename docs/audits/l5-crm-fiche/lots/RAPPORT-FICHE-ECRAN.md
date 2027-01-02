@@ -4,13 +4,21 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — tête pour essai 4 : d11f74faf6 (code de 281d1fc293), corrections du troisième vérificateur en cours
+## Message à l'orchestrateur (02/01/2027) — tête du moment : a7e7f695ad (refusion faite, contrôles complets PAS ENCORE rejoués dessus)
 
-`taches-prouvees-fiche-3.md` lu en entier. Deux lanes en cours sur tes six points : J : « Froid… » retiré du menu d'étape
-d'un lead signé (ordinateur et téléphone), nom de l'option écrit seulement si le serveur le donne, L5F-210 (source unique
-des canaux), L5F-211 (deux copies dans `relances/`), `ApercuFil` (nombres isolés), tests de L5F-269 ; K : L5F-244 au
-téléphone sans masque pour « Appeler », diagnostic des deux rouges `leads-density:206`. La tête change à chaque fusion ;
-elle est réécrite ici à chaque poussée stable.
+**Refusion faite** : liste 4834c8be8c (avec la PR 1832, en partant de sa résolution), main ef56b63f1e, serveur
+765fc562a5 (correction de l'option acceptée), moteur da71e2b1d5 (appel noté en une écriture). Conflits résolus :
+`components/AttachmentsPanel.jsx` (leur découpage en hooks + le titre accordé), `W/NoteComposer.jsx` (refus au choix d'un
+format + citations « @ »). `check_openapi_schema` et empreintes CODEMAP : OK. Joué après résolution : eslint des deux
+fichiers 0 ; tests `AttachmentsPanel`, `NoteComposer`, `TimelineTab` : 83 passés.
+
+**Barre du pouce à quatre boutons (L5F-241) : elle NE TENAIT PAS** : à 358 px « Appeler » sortait de l'écran (bord droit
+à 391 px), à 390 il touchait le bord. CORRIGÉ en a7e7f695ad (boutons qui rétrécissent ; sous 400 px texte de 13 px ; sous
+376 px seul « Appeler » garde son pictogramme) ; mesure e2e ajoutée à 390 et 358 (quatre boutons de 52 px dans l'écran,
+aucun texte coupé) : verte ; capture à 358 regardée.
+
+**En cours** : lanes J et K sur les six points du troisième vérificateur (détail plus bas). La suite complète sera
+rejouée après leur fusion ; « tête pour essai 4 : <sha> » sera écrit ici à ce moment.
 
 ### Message précédent (02/01, 06:05 UTC) — contrôles de 281d1fc293
 
