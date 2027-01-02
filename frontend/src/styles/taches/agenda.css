@@ -136,10 +136,11 @@
    encore quelle colonne est quel jour. Fond de surface pour que les blocs passent dessous sans transparaître ; rang par jeton
    (au-dessus des blocs et de l'heure courante, sous le panneau « À placer » et les bulles). */
 .tch .semaine .semaine-tete > div { position: sticky; top: 0; z-index: calc(var(--z-base) + 4); background: var(--tch-surface); }
-/* Chromium colle sous le REMBOURRAGE du scrolleur : celui de l'ERP (`.layout-content`, 2 rem, deploy/02-coquille.css) laissait
-   l'en-tête à 32 px sous le bord du cadre, la grille défilant dans l'interstice. On le rejoint (iPhone : rembourrage nul, 0). */
+/* TT-61 — au bureau la grille a SON défilement : l'ouverture près de « maintenant » ne pousse jamais le titre ni
+   « Jour / Semaine / Mois » hors de l'écran. Le remplissage du Jour garde « 07:00 » entier (libellé remonté de 0,5em). */
 @media (min-width: 769px) {
-  .tch .semaine .semaine-tete > div { top: -2rem; }
+  .tch .grille-agenda { max-height: max(320px, calc(100dvh - 18rem)); overflow-y: auto; }
+  .tch .agenda.grille-agenda { padding-top: 0.5rem; }
 }
 .tch .ag-ferie { display: block; font-size: var(--tch-taille-meta); font-weight: 400; color: var(--tch-texte-doux); }
 

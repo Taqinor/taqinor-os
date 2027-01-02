@@ -353,30 +353,24 @@ function surTouche(e) {
   suivant.focus()
 }
 
-/** Défile le cadre de `delta` px (instantané). À part : le lint des hooks refuse qu'un hook modifie un nœud lu de son argument. */
+/** Défile la grille de `delta` px (instantané). À part : le lint des hooks refuse qu'un hook modifie un nœud lu de son argument. */
 function decaler(cadre, delta) { cadre.scrollTop += delta }
 
-/** R4-40 — au bureau, la grille s'ouvre PRÈS DE MAINTENANT : la page défile (une fois, au montage) pour que la ligne
- *  « maintenant » tombe à 40 % de la hauteur visible, si elle n'était pas déjà confortablement en vue. Sur 720 px de haut
- *  la grille ne montrait que 07:00-10:00 : l'après-midi demandait de défiler à chaque ouverture. Ni sur iPhone (la page y
- *  porte sa propre barre), ni une semaine sans « aujourd'hui » (pas de ligne). Le défilement est instantané. */
+/** R4-40 / TT-61 — au bureau, la grille s'ouvre PRÈS DE MAINTENANT : ELLE défile (une fois, au montage), dans son propre
+ *  cadre (agenda.css), pour que la ligne « maintenant » tombe à 40 % de sa hauteur — la page ne bouge pas : titre et
+ *  « Jour / Semaine / Mois » restent à l'écran. Ni sur iPhone (la page défile), ni sans « aujourd'hui » (pas de ligne). */
 function useOuvrirPresDeMaintenant(racine) {
   useLayoutEffect(() => {
     const grille = racine.current
     const ligne = grille?.querySelector('.maintenant')
     if (!ligne || !window.matchMedia?.('(min-width: 769px)').matches) return
-    let defilant = grille.parentElement
-    while (defilant && !(defilant.scrollHeight > defilant.clientHeight && /auto|scroll/.test(getComputedStyle(defilant).overflowY))) {
-      defilant = defilant.parentElement
-    }
-    if (!defilant) return
-    const cadre = defilant.getBoundingClientRect()
+    const cadre = grille.getBoundingClientRect()
     const r = ligne.getBoundingClientRect()
     const enteteGrille = grille.querySelector('.semaine-tete')?.firstElementChild?.getBoundingClientRect().height ?? 0
     const haut = cadre.top + enteteGrille + 24
     const bas = cadre.bottom - 96
     if (r.top >= haut && r.top <= bas) return // déjà en vue : on ne bouge rien
-    decaler(defilant, r.top - (cadre.top + (cadre.height - enteteGrille) * 0.4 + enteteGrille))
+    decaler(grille, r.top - (cadre.top + (cadre.height - enteteGrille) * 0.4 + enteteGrille))
   }, [racine])
 }
 
