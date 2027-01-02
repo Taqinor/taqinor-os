@@ -83,7 +83,7 @@ import ExportsPlanifiesSection from './ExportsPlanifiesSection'
 // EZ16 — message d'erreur FRANÇAIS, jamais du JSON brut.
 import { frenchError } from '../../lib/frenchError'
 import { slugifyCode } from '../../lib/champsPerso'
-import { champsChanges, champsEnConflit, confirmerConflits, listerChangements } from './ecrituresConcurrentes'
+import { champsChanges, champsEnConflit, confirmerConflits, listerChangements, useEcritureSure } from './ecrituresConcurrentes'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
 // APAR38 — onglets qui ÉCRIVENT des réglages de la société (garde serveur
@@ -279,6 +279,30 @@ export default function ParametresEntreprise() {
   const [messages, setMessages] = useState([])
   const [messagesLus, setMessagesLus] = useState([])
   const [msgSavedCle, setMsgSavedCle] = useState(null)
+  // Refus du serveur pour une ligne de liste, dit sous son champ :
+  // `{ 'niveau-3-delai_jours': phrase }` ; oublié dès qu'on retouche la ligne.
+  const [refusLignes, setRefusLignes] = useState({})
+  const poserRefus = (prefixe, champs) => setRefusLignes(r => ({
+    ...Object.fromEntries(Object.entries(r).filter(([c]) => !c.startsWith(prefixe))),
+    ...Object.fromEntries(Object.entries(champs).map(([c, phrase]) => [prefixe + c, phrase])),
+  }))
+  const ecritureSure = useEcritureSure()
+  // Renommer une ligne en quittant son champ : rien n'est écrit sans changement,
+  // et un nom changé entre-temps par quelqu'un d'autre est demandé.
+  const renommer = async ({ prefixe, ligne, champ, valeur, lire, ecrire, recharger }) => {
+    poserRefus(prefixe, {})
+    try {
+      const changes = await ecritureSure({
+        lire: async () => (await lire()).find(x => x.id === ligne.id),
+        lu: ligne, saisi: { [champ]: valeur }, noms: { [champ]: 'Nom' },
+      })
+      if (changes && Object.keys(changes).length === 0) return
+      if (changes) await ecrire(changes)
+      recharger()
+    } catch (e) {
+      poserRefus(prefixe, { nom: frenchError(e, 'Renommage impossible.') })
+    }
+  }
   // Listes gérées additives (T6) : canaux, types d'intervention, marques.
   const [canaux, setCanaux] = useState([])
   const [typesItv, setTypesItv] = useState([])
@@ -340,22 +364,32 @@ export default function ParametresEntreprise() {
       loadCfDefs(cfModule)
     } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
+  const versSaisieCf = (d) => ({
+    libelle: d.libelle, type: d.type, obligatoire: !!d.obligatoire,
+    visible_liste: !!d.visible_liste,
+    options: Array.isArray(d.options) ? d.options.join(', ') : '',
+  })
   // L809/L811/L812 — ouvre/ferme l'éditeur inline d'un champ existant.
   const openCfEdit = (d) => {
     setCfEditId(d.id)
-    const depart = {
-      libelle: d.libelle, type: d.type, obligatoire: !!d.obligatoire,
-      visible_liste: !!d.visible_liste,
-      options: Array.isArray(d.options) ? d.options.join(', ') : '',
-    }
-    setCfEdit(depart)
-    setCfEditDepart(JSON.stringify(depart))
+    setCfEdit(versSaisieCf(d))
+    setCfEditDepart(versSaisieCf(d))
+    poserRefus('cf-', {})
   }
   const cancelCfEdit = () => { setCfEditId(null); setCfEdit(null) }
   const saveCfEdit = async (d) => {
     const libelle = (cfEdit?.libelle || '').trim()
     if (!libelle) return
     try {
+      const changes = await ecritureSure({
+        lire: async () => {
+          const actuel = (await toutesLesPages(p => customFieldsApi.getDefs(cfModule, p))).find(x => x.id === d.id)
+          return actuel && versSaisieCf(actuel)
+        },
+        lu: cfEditDepart, saisi: cfEdit,
+        noms: { libelle: 'Libellé', type: 'Type', options: 'Options', obligatoire: 'Obligatoire', visible_liste: 'Visible dans la liste' },
+      })
+      if (!changes) return
       // Le code (clé JSON) n'est jamais renvoyé : protégé serveur (L814).
       await customFieldsApi.saveDef(d.id, {
         libelle, type: cfEdit.type, obligatoire: cfEdit.obligatoire,
@@ -365,7 +399,7 @@ export default function ParametresEntreprise() {
       })
       cancelCfEdit()
       loadCfDefs(cfModule)
-    } catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
+    } catch (e) { poserRefus('cf-', { libelle: frenchError(e, 'Modification impossible.'), ...erreursDeReponse(e) }) }
   }
   // L810 — bascule actif/inactif sans perdre custom_data.
   const toggleCfActif = async (d) => {
@@ -438,10 +472,10 @@ export default function ParametresEntreprise() {
       setNewCanal(''); loadCanaux()
     } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  const renameCanal = async (c, libelle) => {
-    // ERR102 — recharger pour refléter une normalisation serveur du libellé.
-    try { await crmApi.saveCanal(c.id, { libelle }); loadCanaux() } catch (e) { toastErreurNonAffichee(e, 'Renommage impossible.') }
-  }
+  // ERR102 — `recharger` reflète une normalisation du nom par le serveur.
+  const renameCanal = (c, libelle) => renommer({
+    prefixe: `canal-${c.id}-`, ligne: c, champ: 'libelle', valeur: libelle, recharger: loadCanaux,
+    lire: () => toutesLesPages(p => crmApi.getCanaux(p)), ecrire: x => crmApi.saveCanal(c.id, x) })
   const delCanal = async (c) => {
     if (!(await confirmerSuppression({ title: `Supprimer le canal « ${c.libelle} » ?` }))) return
     try { await crmApi.deleteCanal(c.id); loadCanaux() }
@@ -460,10 +494,10 @@ export default function ParametresEntreprise() {
       setNewType(''); loadTypesItv()
     } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  const renameType = async (t, libelle) => {
-    // ERR102 — recharger pour refléter une normalisation serveur du libellé.
-    try { await installationsApi.saveTypeIntervention(t.id, { libelle }); loadTypesItv() } catch (e) { toastErreurNonAffichee(e, 'Renommage impossible.') }
-  }
+  const renameType = (t, libelle) => renommer({
+    prefixe: `type-${t.id}-`, ligne: t, champ: 'libelle', valeur: libelle, recharger: loadTypesItv,
+    lire: () => toutesLesPages(p => installationsApi.getTypesIntervention(p)),
+    ecrire: x => installationsApi.saveTypeIntervention(t.id, x) })
   const delType = async (t) => {
     if (!(await confirmerSuppression({ title: `Supprimer le type « ${t.libelle} » ?` }))) return
     try { await installationsApi.deleteTypeIntervention(t.id); loadTypesItv() }
@@ -481,8 +515,10 @@ export default function ParametresEntreprise() {
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
-  const setMsgField = (cle, key, val) =>
+  const setMsgField = (cle, key, val) => {
+    poserRefus(`message-${cle}-`, {})
     setMessages(ms => ms.map(m => (m.cle === cle ? { ...m, [key]: val } : m)))
+  }
   const saveMessage = async (m) => {
     try {
       const lu = messagesLus.find(x => x.cle === m.cle)
@@ -498,7 +534,7 @@ export default function ParametresEntreprise() {
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
     } catch (e) {
-      toastErreurNonAffichee(e, 'Enregistrement impossible.')
+      poserRefus(`message-${m.cle}-`, { corps_fr: frenchError(e, 'Enregistrement impossible.'), ...erreursDeReponse(e) })
     }
   }
   // L776 — réinitialiser un modèle WhatsApp au texte par défaut (endpoint reset).
@@ -526,10 +562,9 @@ export default function ParametresEntreprise() {
     if (!nom) return
     try { await crmApi.saveTag(null, { nom }); setNewTag(''); loadTags() } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  const renameTag = async (t, nom) => {
-    // ERR102 — recharger pour refléter une normalisation serveur du nom.
-    try { await crmApi.saveTag(t.id, { nom }); loadTags() } catch (e) { toastErreurNonAffichee(e, 'Renommage impossible.') }
-  }
+  const renameTag = (t, nom) => renommer({
+    prefixe: `etiquette-${t.id}-`, ligne: t, champ: 'nom', valeur: nom, recharger: loadTags,
+    lire: () => toutesLesPages(p => crmApi.getTags(p)), ecrire: x => crmApi.saveTag(t.id, x) })
   // L781 — couleur d'une étiquette (color-picker), persistée immédiatement.
   const setTagColor = async (t, couleur) => {
     setTags(ts => ts.map(x => (x.id === t.id ? { ...x, couleur } : x)))
@@ -552,10 +587,9 @@ export default function ParametresEntreprise() {
     if (!nom) return
     try { await crmApi.saveMotifPerte(null, { nom }); setNewMotif(''); loadMotifs() } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  const renameMotif = async (m, nom) => {
-    // ERR102 — recharger pour refléter une normalisation serveur du nom.
-    try { await crmApi.saveMotifPerte(m.id, { nom }); loadMotifs() } catch (e) { toastErreurNonAffichee(e, 'Renommage impossible.') }
-  }
+  const renameMotif = (m, nom) => renommer({
+    prefixe: `motif-${m.id}-`, ligne: m, champ: 'nom', valeur: nom, recharger: loadMotifs,
+    lire: () => toutesLesPages(p => crmApi.getMotifsPerte(p)), ecrire: x => crmApi.saveMotifPerte(m.id, x) })
   const delMotif = async (m) => {
     if (!(await confirmerSuppression({ title: `Supprimer le motif « ${m.nom} » ?` }))) return
     // L779 — bloqué (409) si le motif est utilisé : on remonte le message
@@ -570,8 +604,10 @@ export default function ParametresEntreprise() {
     } catch (e) { toastErreurNonAffichee(e, 'Action impossible.') }
   }
 
-  const setNiveau = (id, key, val) =>
+  const setNiveau = (id, key, val) => {
+    poserRefus(`niveau-${id}-${key}`, {})
     setNiveaux(ns => ns.map(n => (n.id === id ? { ...n, [key]: val } : n)))
+  }
 
   const saveNiveaux = async () => {
     // ERR63 — on ne « swallow » plus les échecs : chaque ligne est tentée
@@ -580,7 +616,7 @@ export default function ParametresEntreprise() {
     setNiveauxError('')
     const lu = (n) => niveauxLus.find(l => l.id === n.id)
     const changes = (n) => champsChanges(lu(n), {
-      ...n, delai_jours: Number(n.delai_jours) || 0, message: n.message || '',
+      ...n, delai_jours: n.delai_jours === '' ? '' : Number(n.delai_jours), message: n.message || '',
     }, ['nom', 'delai_jours', 'message'])
     const aEnvoyer = niveaux.filter(n => Object.keys(changes(n)).length > 0)
     let serveur
@@ -598,6 +634,7 @@ export default function ParametresEntreprise() {
       aEnvoyer.map(n => ventesApi.saveNiveauRelance(n.id, changes(n))))
     const failed = aEnvoyer.filter((n, i) => results[i].status === 'rejected')
     if (failed.length > 0) {
+      aEnvoyer.forEach((n, i) => poserRefus(`niveau-${n.id}-`, erreursDeReponse(results[i].reason)))
       // TP-39 — relire effacerait la saisie refusée : seuls les niveaux acceptés
       // deviennent la référence, les autres restent « non enregistrés ».
       setNiveauxLus(lus => lus.map(l =>
@@ -645,14 +682,15 @@ export default function ParametresEntreprise() {
   useNavigationGuard(isAnyFormDirty)
   // TP-08 — fermeture ou rechargement : le formulaire, et les saisies des
   // blocs dont l'état vit ici (messages, niveaux, champ personnalisé ouvert).
+  const messageModifie = (m) => {
+    const lu = messagesLus.find(x => x.cle === m.cle)
+    return lu != null
+      && (lu.corps_fr !== m.corps_fr || lu.corps_darija !== m.corps_darija)
+  }
+  const niveauxModifies = JSON.stringify(niveaux) !== JSON.stringify(niveauxLus)
+  const cfModifie = cfEdit != null && Object.keys(champsChanges(cfEditDepart, cfEdit)).length > 0
   useDirtyGuard(dirty
-    || messages.some(m => {
-      const lu = messagesLus.find(x => x.cle === m.cle)
-      return lu != null
-        && (lu.corps_fr !== m.corps_fr || lu.corps_darija !== m.corps_darija)
-    })
-    || JSON.stringify(niveaux) !== JSON.stringify(niveauxLus)
-    || (cfEdit != null && JSON.stringify(cfEdit) !== cfEditDepart))
+    || messages.some(messageModifie) || niveauxModifies || cfModifie)
   // APAR74 — saisie de l'utilisateur mise de côté le temps de relire le profil
   // serveur après un 409 ; la resynchro ci-dessous la ré-applique par-dessus.
   const saisieARetablir = useRef(null)
@@ -983,7 +1021,7 @@ export default function ParametresEntreprise() {
       .map(c => (SANS_VALEUR.includes(c.cle) ? { ...c, avant: null, apres: null } : c))
     : []
   // Ces deux champs disent déjà leur refus eux-mêmes, à côté de leur détail.
-  const { payment_terms: _pt, [CHAMP_ECART_RECETTE]: _er, ...erreursProfil } = erreursDeReponse(error)
+  const { payment_terms: _pt, [CHAMP_ECART_RECETTE]: _er, ...erreursProfil } = { ...erreursDeReponse(error), ...refusLignes }
   const valeursAvant = Object.fromEntries(changements.map(c => [c.cle, c.avant]))
 
   // Tout l'état + tous les handlers passés tels quels aux sections. Chaque
@@ -996,10 +1034,10 @@ export default function ParametresEntreprise() {
     profileError: error,
     categories, fournisseurs,
     assignables,
-    niveaux, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
+    niveaux, niveauxModifies, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
     tags, newTag, setNewTag, addTag, renameTag, delTag, archiveTag, setTagColor,
     motifs, newMotif, setNewMotif, addMotif, renameMotif, delMotif, archiveMotif,
-    messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
+    messages, messageModifie, setMsgField, saveMessage, resetMessage, msgSavedCle,
     canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
     refLoading,
     echecs,
@@ -1013,7 +1051,7 @@ export default function ParametresEntreprise() {
     checklistEtapes,
     marques, newMarque, setNewMarque, addMarque, delMarque,
     cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
-    cfEditId, cfEdit, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
+    cfEditId, cfEdit, cfModifie, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
     toggleCfActif, moveCf,
     setPT, setPrefix, setNumbering, numberingPreview,
   }

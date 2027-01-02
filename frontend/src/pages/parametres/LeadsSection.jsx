@@ -8,7 +8,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { proposerRamadan, datesRamadanASaisir } from '../../lib/hijriDate'
-import { SectionTitle, Field, ChampMontant } from './peComponents'
+import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
 import EquipesCommercialesSection from './EquipesCommercialesSection'
 import MessageTemplatesCrmSection from './MessageTemplatesCrmSection'
 import parametresApi from '../../api/parametresApi'
@@ -369,6 +369,7 @@ export default function LeadsSection({
                 <Input key={t.nom} className="min-w-[10rem] flex-1" defaultValue={t.nom}
                        disabled={!admin}
                        onBlur={e => renameTag(t, e.target.value)} />
+                <ErreurChamp champ={`etiquette-${t.id}-nom`} />
                 {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
                 {t.en_usage > 0 && <Badge tone="neutral">{t.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
@@ -414,6 +415,7 @@ export default function LeadsSection({
                 <Input key={m.nom} className="min-w-[10rem] flex-1" defaultValue={m.nom}
                        disabled={!admin}
                        onBlur={e => renameMotif(m, e.target.value)} />
+                <ErreurChamp champ={`motif-${m.id}-nom`} />
                 {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
                 {m.en_usage > 0 && <Badge tone="neutral">{m.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
@@ -475,6 +477,7 @@ export default function LeadsSection({
                          disabled={!admin}
                          title={c.protege ? 'protégé (webhook site)' : undefined}
                          onBlur={c.protege ? undefined : e => renameCanal(c, e.target.value)} />
+                  <ErreurChamp champ={`canal-${c.id}-nom`} />
                 </div>
                 {/* L782 — compte de leads en_usage en badge. */}
                 <Badge tone="neutral">{c.en_usage ?? 0} lead(s)</Badge>

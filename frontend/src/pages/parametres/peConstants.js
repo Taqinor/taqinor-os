@@ -138,7 +138,7 @@ const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'c
 const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'devis' }
 // Catalogue « Réalisations » (08/09/2026) — installations réelles + page
 // publique, source de la preuve envoyée par la touche J4 du suivi après devis.
-// Rangé dans « Ventes & Devis » : c'est un argument commercial, pas un réglage
+// Rangé dans « Devis et prix » : c'est un argument commercial, pas un réglage
 // technique. Ajouté localement, même logique que N96/N94/XPLT23/ODX5/WIR66.
 const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: 'devis' }
 // WIR157 — l'onglet « Rétention (Discuter) » (politique de rétention chat +

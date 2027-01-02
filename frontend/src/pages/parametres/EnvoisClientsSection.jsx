@@ -16,7 +16,9 @@ import { majVerrouProfil } from '../../features/parametres/store/parametresSlice
 import { CarteSection, ChargementCarte, Field } from './peComponents'
 import EchecLecture from './EchecLecture'
 import { ApercuEmail } from './EmailApercu'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { EtatEnregistrement } from './SectionEnregistrement'
+import { ChampsReglage } from './FormulaireReglage'
 
 const ETATS = {
   en_marche: { libelle: 'En marche', tone: 'success' },
@@ -31,48 +33,39 @@ const DELAI = 'facture_avant_echeance'
 
 // TP-49 — délai du rappel avant la date limite : 0 le coupe. Les bornes sont
 // celles du serveur, qui répond en français quand elles sont dépassées.
+const CHAMP_DELAI = 'rappel_pre_echeance_jours'
+const lireDelai = () => parametresApi.getEnvoisClients()
+  .then(r => ({ [CHAMP_DELAI]: String(r.data.rappel_avant_echeance_jours) }))
+
 function DelaiRappel({ jours, onEnregistre }) {
   const peutModifier = useCanModifierParametres()
   const dispatch = useDispatch()
-  const [valeur, setValeur] = useState(String(jours))
-  const [enCours, setEnCours] = useState(false)
-  const [erreur, setErreur] = useState('')
-  useBrouillonGarde(valeur, { depuisLeDepart: true })
+  const [saisie, setSaisie] = useState({ [CHAMP_DELAI]: String(jours) })
+  const formulaire = useFormulaireReglage(saisie, {
+    lire: lireDelai, poser: setSaisie, noms: { [CHAMP_DELAI]: 'Jours avant la date limite' }, depuisLeDepart: true,
+  })
 
-  const enregistrer = async () => {
-    if (valeur.trim() === '') { setErreur('Écrivez un nombre de jours ; 0 coupe ce rappel.'); return }
-    setEnCours(true)
-    setErreur('')
-    try {
-      const r = await parametresApi.updateProfile({ rappel_pre_echeance_jours: valeur.trim() })
-      dispatch(majVerrouProfil(r.data?.updated_at))
-      toast.success('Délai enregistré.')
-      await onEnregistre()
-    } catch (e) {
-      setErreur(frenchError(e, 'Enregistrement impossible.'))
-    } finally {
-      setEnCours(false)
-    }
-  }
+  const enregistrer = () => formulaire.enregistrer(async changes => {
+    const r = await parametresApi.updateProfile({ [CHAMP_DELAI]: changes[CHAMP_DELAI].trim() })
+    dispatch(majVerrouProfil(r.data?.updated_at))
+    toast.success('Délai enregistré.')
+    await onEnregistre()
+  })
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Jours avant la date limite" htmlFor="pe-envois-delai">
-          <Input id="pe-envois-delai" type="number" step="any" className="w-28" value={valeur}
-                 disabled={!peutModifier} aria-describedby="pe-envois-delai-erreur"
-                 onChange={e => setValeur(e.target.value)} />
-        </Field>
-        {peutModifier && (
-          <Button type="button" onClick={enregistrer}
-                  disabled={enCours || valeur === String(jours)}>
-            Enregistrer le délai
-          </Button>
-        )}
-      </div>
+    <ChampsReglage formulaire={formulaire}>
+      <Field label="Jours avant la date limite" htmlFor="pe-envois-delai" champ={CHAMP_DELAI}>
+        <Input id="pe-envois-delai" type="number" step="any" className="w-28" value={saisie[CHAMP_DELAI]}
+               disabled={!peutModifier} onChange={e => setSaisie({ [CHAMP_DELAI]: e.target.value })} />
+      </Field>
       {!peutModifier && <p className="text-xs text-muted-foreground">Votre rôle ne permet pas de changer ce délai.</p>}
-      <p id="pe-envois-delai-erreur" role="alert" className="text-xs text-destructive">{erreur}</p>
-    </div>
+      {peutModifier && formulaire.modifie && (
+        <Button type="button" size="sm" className="self-start" disabled={formulaire.enCours} onClick={enregistrer}>
+          Enregistrer le délai
+        </Button>
+      )}
+      {!formulaire.erreurs[CHAMP_DELAI] && <EtatEnregistrement resultat={formulaire.resultat} />}
+    </ChampsReglage>
   )
 }
 

@@ -12,7 +12,9 @@ import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
 import { PhraseLectureSeule } from './SectionEnregistrement'
-import { ErreursChamps, ValeursAvant } from './valeursAvant'
+import { ErreursChamps, ValeursAvant, erreursDeReponse } from './valeursAvant'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { frenchError } from '../../lib/frenchError'
 
 // ── SVG helper ────────────────────────────────────────────────────────────────
 // Conservé : les icônes de titre de section sont passées en tracés SVG bruts
@@ -236,7 +238,7 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
 // Liste éditable inline. Mêmes callbacks onCreate/onUpdate/onDelete, même
 // confirmation de suppression (dialogue maison, APAR41).
 export function ReferentielBlock({
-  title, icon, items, onCreate, onUpdate, onDelete, peutModifier = true, peutSupprimer = true,
+  title, icon, items, onRead, onCreate, onUpdate, onDelete, peutModifier = true, peutSupprimer = true,
 }) {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
@@ -244,31 +246,49 @@ export function ReferentielBlock({
   const [creating, setCreating]     = useState(false)
   const [editId, setEditId]         = useState(null)
   const [editName, setEditName]     = useState('')
+  const [editLu, setEditLu]         = useState(null)
   const [busy, setBusy]             = useState(false)
+  const [refus, setRefus]           = useState({})
+  const ecritureSure = useEcritureSure()
   const inputRef = useRef(null)
   const editRef  = useRef(null)
 
   useEffect(() => { if (creating) inputRef.current?.focus() }, [creating])
   useEffect(() => { if (editId !== null) editRef.current?.focus() }, [editId])
 
+  // Le refus du serveur se lit sous le champ qu'il concerne.
+  const refuser = (cible, e, repli) => setRefus({
+    [`nom-${cible}`]: erreursDeReponse(e).nom ?? frenchError(e?.response ? e : { response: { data: e } }, repli),
+  })
+
   const doCreate = async () => {
     const nom = newName.trim(); if (!nom) return
     setBusy(true)
-    try { await onCreate(nom); setNewName(''); setCreating(false) } catch (e) { console.warn('Erreur déjà affichée par le parent', e) } finally { setBusy(false) } // l'appelant toast déjà l'erreur
+    try { await onCreate(nom); setNewName(''); setCreating(false); setRefus({}) }
+    catch (e) { refuser('nouveau', e, 'Ajout impossible.') } finally { setBusy(false) }
   }
 
   const doUpdate = async () => {
     const nom = editName.trim(); if (!nom) return
     setBusy(true)
-    try { await onUpdate(editId, nom); setEditId(null) } catch (e) { console.warn('Erreur déjà affichée par le parent', e) } finally { setBusy(false) } // l'appelant toast déjà l'erreur
+    try {
+      const changes = await ecritureSure({
+        lire: async () => onRead && (await onRead()).find(x => x.id === editId),
+        lu: editLu, saisi: { nom }, noms: { nom: 'Nom' },
+      })
+      if (changes?.nom) await onUpdate(editId, nom)
+      setEditId(null)
+      setRefus({})
+    } catch (e) { refuser(editId, e, 'Renommage impossible.') } finally { setBusy(false) }
   }
 
   const doDelete = async (id) => {
     if (!(await confirmerSuppression({ title: 'Supprimer ?' }))) return
-    await onDelete(id)
+    try { await onDelete(id) } catch (e) { refuser(id, e, 'Suppression impossible.') }
   }
 
   return (
+    <ErreursChamps.Provider value={refus}>
     <Card>
       <CardContent className="pt-4 sm:pt-5">
         <SectionTitle label={title} icon={icon}/>
@@ -282,19 +302,23 @@ export function ReferentielBlock({
             />
           )}
           {items.map(item => (
-            <div key={item.id} className="flex items-center gap-1.5">
+            <div key={item.id}>
+            <div className="flex items-center gap-1.5">
               {editId === item.id ? (
                 <>
                   <Input
                     ref={editRef}
                     className="h-8 flex-1 text-sm"
                     value={editName}
-                    onChange={e => setEditName(e.target.value)}
+                    aria-label={`Nouveau nom de « ${item.nom} »`}
+                    onChange={e => { setEditName(e.target.value); setRefus({}) }}
                     onKeyDown={e => { if (e.key === 'Enter') doUpdate(); if (e.key === 'Escape') setEditId(null) }}
                   />
-                  <Button type="button" size="sm" disabled={busy || !editName.trim()} onClick={doUpdate}>
-                    {busy ? '…' : 'OK'}
-                  </Button>
+                  {editName.trim() !== item.nom && (
+                    <Button type="button" size="sm" disabled={busy || !editName.trim()} onClick={doUpdate}>
+                      {busy ? '…' : 'Enregistrer'}
+                    </Button>
+                  )}
                   <Button type="button" size="sm" variant="outline" onClick={() => setEditId(null)}>
                     <X className="size-3.5" aria-hidden="true" />
                   </Button>
@@ -303,7 +327,7 @@ export function ReferentielBlock({
                 <>
                   <span className="flex-1 py-1.5 text-sm text-foreground">{item.nom}</span>
                   {peutModifier && <IconButton size="sm" variant="ghost" label="Renommer"
-                    onClick={() => { setEditId(item.id); setEditName(item.nom) }}>
+                    onClick={() => { setEditId(item.id); setEditName(item.nom); setEditLu({ nom: item.nom }); setRefus({}) }}>
                     <Pencil className="size-3.5" aria-hidden="true" />
                   </IconButton>}
                   {peutSupprimer && <IconButton size="sm" variant="ghost" label="Supprimer"
@@ -314,8 +338,11 @@ export function ReferentielBlock({
                 </>
               )}
             </div>
+            <ErreurChamp champ={`nom-${item.id}`} />
+            </div>
           ))}
         </div>
+        <ErreurChamp champ="nom-nouveau" />
 
         {creating ? (
           <div className="flex gap-1.5">
@@ -323,7 +350,7 @@ export function ReferentielBlock({
               ref={inputRef}
               className="h-9 flex-1 text-sm"
               value={newName}
-              onChange={e => setNewName(e.target.value)}
+              onChange={e => { setNewName(e.target.value); setRefus({}) }}
               onKeyDown={e => { if (e.key === 'Enter') doCreate(); if (e.key === 'Escape') { setCreating(false); setNewName('') } }}
               placeholder="Nouveau nom…"
             />
@@ -342,5 +369,6 @@ export function ReferentielBlock({
         )}
       </CardContent>
     </Card>
+    </ErreursChamps.Provider>
   )
 }

@@ -17,7 +17,7 @@ import {
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
-import { SectionTitle, Field, ChampMontant, CarteSection, SelectTypeChamp } from './peComponents'
+import { SectionTitle, Field, ChampMontant, CarteSection, ErreurChamp, SelectTypeChamp } from './peComponents'
 import { BoutonActifInactif, BoutonSupprimerLigne } from './EtatsSection'
 import { CHAMP_ECART_RECETTE, erreurDuChamp } from './peConstants'
 import {
@@ -178,7 +178,7 @@ export default function AvanceSection({
   typesItv, newType, setNewType, addType, renameType, delType,
   checklistEtapes,
   cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
-  cfEditId, cfEdit, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
+  cfEditId, cfEdit, cfModifie = false, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
   toggleCfActif, moveCf,
 }) {
   // ALEC28 (D-ALEC-3) — le journal des réglages exige `journal_activite_voir`.
@@ -398,6 +398,7 @@ export default function AvanceSection({
             {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
             <Input key={t.libelle} className="flex-1" defaultValue={t.libelle}
                    onBlur={e => renameType(t, e.target.value)} />
+            <ErreurChamp champ={`type-${t.id}-nom`} />
             {t.protege
               ? <Badge tone="info">système</Badge>
               : (
@@ -502,15 +503,18 @@ export default function AvanceSection({
                          placeholder="Options (a, b, c)" value={cfEdit?.options ?? ''}
                          onChange={e => setCfEdit(c => ({ ...c, options: e.target.value }))} />
                 )}
-                <IconButton size="md" variant="outline" label="Enregistrer"
-                            onClick={() => saveCfEdit(d)}>
-                  <Check className="size-4" aria-hidden="true" />
-                </IconButton>
+                {cfModifie && (
+                  <IconButton size="md" variant="outline" label="Enregistrer"
+                              onClick={() => saveCfEdit(d)}>
+                    <Check className="size-4" aria-hidden="true" />
+                  </IconButton>
+                )}
                 <IconButton size="md" variant="outline" label="Annuler"
                             onClick={cancelCfEdit}>
                   <X className="size-4" aria-hidden="true" />
                 </IconButton>
               </div>
+              {['libelle', 'type', 'options'].map(c => <ErreurChamp key={c} champ={`cf-${c}`} />)}
               <div className="mt-2 flex flex-wrap items-center gap-3 text-[11.5px] text-muted-foreground">
                 {/* Code non modifiable : protégé serveur dès qu'une donnée existe (L814). */}
                 <span>Code : <code>{d.code}</code></span>

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import ConfirmProvider from '../../providers/ConfirmProvider'
 import { toast } from '../../ui/confirm'
 import { mockMatchMedia } from '../../test/matchMedia'
 import contrat from '../../../../backend/django_core/apps/parametres/contract_samples/envois_clients.json'
@@ -35,7 +36,7 @@ import EnvoisClientsSection from './EnvoisClientsSection'
 const EXEMPLE = contrat.exemple
 const monter = () => {
   const store = configureStore({ reducer: { parametres: parametresReducer } })
-  render(<Provider store={store}><MemoryRouter><EnvoisClientsSection /></MemoryRouter></Provider>)
+  render(<Provider store={store}><ConfirmProvider><MemoryRouter><EnvoisClientsSection /></MemoryRouter></ConfirmProvider></Provider>)
   return store
 }
 const choisir = async cle => fireEvent.click(

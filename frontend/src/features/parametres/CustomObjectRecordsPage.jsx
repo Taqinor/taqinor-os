@@ -26,6 +26,10 @@ import { Boxes, Plus, ArrowLeft } from 'lucide-react'
 import api from '../../api/axios'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { toast, useConfirmDialog } from '../../ui/confirm'
+import { useFormulaireReglage } from '../../pages/parametres/useFormulaireReglage'
+import { ChampsReglage } from '../../pages/parametres/FormulaireReglage'
+import { EtatEnregistrement } from '../../pages/parametres/SectionEnregistrement'
+import { ErreurChamp } from '../../pages/parametres/peComponents'
 import {
   Button, Input, EmptyState,
   CarteContenu,
@@ -63,17 +67,28 @@ export default function CustomObjectRecordsPage() {
   const [lignes, setLignes] = useState([])
   const [loading, setLoading] = useState(true)
   const [introuvable, setIntrouvable] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState({})
   const [editionId, setEditionId] = useState(null)
+
+  const lireLignes = useCallback(() => fetchAllPages(
+    (page) => api.get(`/custom-fields/custom-objects/${code}/records/`, { params: { page } })
+      .then((r) => r?.data), { concurrency: 3 }), [code])
+  const lireFiche = async () => {
+    const ligne = (await lireLignes()).find((l) => l.id === editionId)
+    return ligne && { ...formulaireVide(champs), ...(ligne.data || {}) }
+  }
+  const formulaire = useFormulaireReglage(draft, {
+    lire: lireFiche, poser: setDraft, depuisLeDepart: true,
+    noms: Object.fromEntries(champs.map((c) => [c.code, c.libelle])),
+  })
+  const { recaler } = formulaire
 
   // ENF15 — colonnes lues sur vue-liste, lignes lues sur TOUTES les pages de records/
   // (vue-liste n'en renvoie que la page 1).
   const charger = useCallback(() => Promise.all([
     api.get(`/custom-fields/custom-objects/${code}/vue-liste/`),
     api.get(`/custom-fields/custom-objects/${code}/vue-formulaire/`),
-    fetchAllPages((page) => api.get(`/custom-fields/custom-objects/${code}/records/`,
-      { params: { page } }).then((r) => r?.data), { concurrency: 3 }),
+    lireLignes(),
   ])
     .then(([liste, formulaire, lignes]) => {
       setColonnes(liste.data?.colonnes ?? [])
@@ -81,10 +96,11 @@ export default function CustomObjectRecordsPage() {
       const schema = formulaire.data?.champs ?? []
       setChamps(schema)
       setDraft(formulaireVide(schema))
+      recaler()
       setIntrouvable(false)
     })
     .catch(() => setIntrouvable(true))
-    .finally(() => setLoading(false)), [code])
+    .finally(() => setLoading(false)), [code, lireLignes, recaler])
 
   useEffect(() => { charger() }, [charger])
 
@@ -93,36 +109,37 @@ export default function CustomObjectRecordsPage() {
   }
 
   const enregistrer = async () => {
-    setBusy(true)
-    try {
+    const ecrire = async (changes) => {
       if (editionId) {
-        await api.patch(
-          `/custom-fields/custom-objects/${code}/records/${editionId}/`,
-          { data: draft })
+        // Le serveur remplace toute la fiche : on repart de ce qu'il a maintenant,
+        // pour garder ce qu'un collègue vient d'y changer.
+        await api.patch(`/custom-fields/custom-objects/${code}/records/${editionId}/`,
+          { data: { ...(await lireFiche()), ...changes } })
       } else {
-        await api.post(`/custom-fields/custom-objects/${code}/records/`,
-          { data: draft })
+        await api.post(`/custom-fields/custom-objects/${code}/records/`, { data: draft })
       }
-      setEditionId(null)
-      setDraft(formulaireVide(champs))
-      charger()
-    } catch (e) {
-      const d = e?.response?.data
-      const premier = d && typeof d === 'object' ? Object.values(d)[0] : null
-      toast.error(
-        (Array.isArray(premier) ? premier[0] : premier)
-        ?? d?.detail ?? 'Enregistrement impossible.')
-    } finally { setBusy(false) }
+    }
+    // Les refus par champ arrivent sous `data` : on les remonte d'un cran.
+    const ecrit = await formulaire.enregistrer((changes) => ecrire(changes).catch((e) => {
+      const parChamp = e?.response?.data?.data
+      throw parChamp && typeof parChamp === 'object' && !Array.isArray(parChamp)
+        ? { response: { ...e.response, data: parChamp } } : e
+    }))
+    if (ecrit) { setEditionId(null); charger() }
   }
 
   const editer = (ligne) => {
     setEditionId(ligne.id)
     setDraft({ ...formulaireVide(champs), ...(ligne.data || {}) })
+    recaler()
+    formulaire.effacer()
   }
 
   const annulerEdition = () => {
     setEditionId(null)
     setDraft(formulaireVide(champs))
+    recaler()
+    formulaire.effacer()
   }
 
   const supprimer = async (ligne) => {
@@ -228,6 +245,7 @@ export default function CustomObjectRecordsPage() {
             <h3 className="mb-3 text-sm font-semibold tracking-tight text-foreground">
               {editionId ? "Modifier l'enregistrement" : 'Nouvel enregistrement'}
             </h3>
+            <ChampsReglage formulaire={formulaire}>
             <div className="flex flex-col gap-2">
               {champs.map((champ) => (
                 <div key={champ.code} className="flex flex-col gap-1">
@@ -258,14 +276,19 @@ export default function CustomObjectRecordsPage() {
                       value={draft[champ.code] ?? ''}
                       onChange={(e) => majDraft(champ.code, e.target.value)} />
                   )}
+                  <ErreurChamp champ={champ.code} />
                 </div>
               ))}
             </div>
+            </ChampsReglage>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <Button type="button" onClick={enregistrer} disabled={busy}>
-                <Plus className="size-4" aria-hidden="true" />
-                {editionId ? 'Enregistrer' : "Ajouter l'enregistrement"}
-              </Button>
+              {formulaire.modifie && (
+                <Button type="button" onClick={enregistrer} disabled={formulaire.enCours}>
+                  <Plus className="size-4" aria-hidden="true" />
+                  {editionId ? 'Enregistrer' : "Ajouter l'enregistrement"}
+                </Button>
+              )}
+              <EtatEnregistrement resultat={formulaire.resultat} />
               {editionId && (
                 <Button type="button" variant="outline" onClick={annulerEdition}>
                   Annuler
