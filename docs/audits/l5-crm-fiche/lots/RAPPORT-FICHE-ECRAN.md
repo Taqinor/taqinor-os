@@ -4,7 +4,28 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — tête du moment : a7e7f695ad (refusion faite, contrôles complets PAS ENCORE rejoués dessus)
+## Message à l'orchestrateur (02/01/2027) — tête pour essai 4 : d5f3337864 (code ; les commits suivants ne touchent que ce rapport)
+
+**Contrôles.** Suite complète jouée sur 8d780bf886 (toutes les lanes et la refusion dedans), puis ses rouges corrigés en
+d5f3337864 et rejoués par morceaux :
+- `npx vitest run` entier sur 8d780bf886 : 1300 fichiers, 21 144 passés, 1 test rouge + 1 fichier illisible, tous deux à
+  moi et CORRIGÉS en d5f3337864 : import en double dans `W/LeadWorkspace.test.jsx` (fusion) ; `W/LeadWorkspace.prefetch.test.jsx`
+  attendait encore deux écritures pour un appel avec relance (le moteur a livré L5F-234 : un envoi). Rejoué sur d5f3337864 :
+  `src/features/crm/workspace` + `CallLogPopover` : 108 fichiers, 1525 passés, 0 échec. La suite ENTIÈRE n'a pas été
+  rejouée après ces deux corrections de tests et la règle CSS ci-dessous.
+- `npm run lint` sur d5f3337864 : 0. `node --test` (8d780bf886) : 4676 passés, 0 échec. Build : 0.
+- Playwright, 6 specs (8d780bf886) : 97 passés, 6 rouges, 2 sautés. 4 étaient dans `fiche-forme` : l'aide « @ pour
+  prévenir un collègue » arrivée avec la liste (12,48 px, une ligne de plus sous la zone de note) cassait la liste des
+  tailles et la place fixe de la note. CORRIGÉ en d5f3337864 : dans la fiche cette aide reste lue par les lecteurs d'écran mais
+  ne prend plus de ligne (décision prise seule : la maquette garde la zone de note sur une ligne). `fiche-forme` entier
+  rejoué sur d5f3337864 : **72 passés, 1 sauté, 0 rouge**. Les 2 autres : `leads-density:206` kanban (à la liste, voir point 6).
+- Gardes sur 8d780bf886, toutes rc 0 : `check_liste_page1`, `check_fetchallpages_taille_page`,
+  `check_frontend_query_params`, `check_api_shapes`, `check_routes_appelees`, `check_frontend_errors`,
+  `check_test_determinism`, `check_tests_source_regex`, `check_garde_contact`, `check_palier_seul`, `check_ancres_taches`,
+  `check_duplicats_litteraux`, `check_test_placement`, `check_forme_code`, `check_money_monodevise` ; empreinte CODEMAP
+  régénérée et verte sur d5f3337864 ; `check_openapi_schema` OK après la refusion.
+- Non joué ici : `ci_guards.py stage-names` en un passage (`check_stages.py` ne finit pas sur cette machine, ADEP21 et
+  QAH11 exigent `pwsh`) ; la suite serveur CRM.
 
 **Refusion faite** : liste 4834c8be8c (avec la PR 1832, en partant de sa résolution), main ef56b63f1e, serveur
 765fc562a5 (correction de l'option acceptée), moteur da71e2b1d5 (appel noté en une écriture). Conflits résolus :
