@@ -22,7 +22,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.reporting import scheduled_reports
-from apps.reporting.diffusion_views import lien_rapport
+from apps.reporting.tests_aud803_partage_revocation import URL, api_de
 from apps.reporting.models import RapportDefinition, SavedReport
 from apps.reporting.rapport_builder import champs_gated
 from apps.roles.models import Role
@@ -70,8 +70,8 @@ class TestColonnesAchat(TestCase):
         self.assertTrue(nom.endswith('.xlsx'))
         self.assertEqual(_entetes_xlsx(contenu), ['nom'])
 
-        # Lien PUBLIC partagé : même rendu, même filtre.
-        reponse = APIClient().get(lien_rapport(rapport, [self.admin]))
+        # Lien du message, compte connecté : même rendu, même filtre.
+        reponse = api_de(self.admin).get(URL.format(rapport.pk))
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(_entetes_xlsx(reponse.content), ['nom'])
 

@@ -60,6 +60,8 @@ const MesRapportsPage = lazy(() => import('./MesRapportsPage'))
 // AANA45 / D-AANA-036-BRANCHER — rapports envoyés automatiquement + historique
 // de diffusion (`reporting/saved-reports/` + `reporting/envois-rapports/`).
 const EnvoisProgrammesPage = lazy(() => import('./EnvoisProgrammesPage'))
+// Décision du 02/01/2027 — l'écran du lien WhatsApp, derrière la connexion.
+const RapportRecuPage = lazy(() => import('./RapportRecuPage'))
 const ArchiveClientPage = lazy(() => import('../../pages/reporting/ArchiveClientPage'))
 const ArchiveChantierPage = lazy(() => import('../../pages/reporting/ArchiveChantierPage'))
 // XKB1/ZCTR7-9 — boîte d'approbations centralisée cross-app (4 sources).
@@ -151,6 +153,7 @@ const config = {
     ['/reporting/rapport-builder', 'Mes rapports'],
     ['/reporting/pilotage-chantiers', 'Pilotage chantiers'],
     ['/reporting/envois-programmes', 'Envois programmés'],
+    ['/reporting/rapport-recu', 'Rapport reçu'],
   ],
   routes: [
     { path: '/reporting/matin', component: RegardMatinPage, roles: TOUS_PALIERS },
@@ -167,6 +170,7 @@ const config = {
     { path: '/reporting/dashboards/partage', component: DashboardSharePage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/rapport-builder', component: MesRapportsPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/envois-programmes', component: EnvoisProgrammesPage, roles: RESPONSABLE_ADMIN },
+    { path: '/reporting/rapport-recu/:id', component: RapportRecuPage }, // contextuelle: ouverte depuis le message WhatsApp, droits vérifiés par le serveur
     { path: '/reporting/archive/client/:id', component: ArchiveClientPage },
     { path: '/reporting/archive/chantier/:id', component: ArchiveChantierPage },
     { path: '/approbations', component: ApprobationsPage },

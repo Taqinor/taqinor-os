@@ -63,7 +63,9 @@ const reportingApi = {
   updateSavedReport: (id, data) =>
     api.patch(`/reporting/saved-reports/${id}/`, data),
   deleteSavedReport: (id) => api.delete(`/reporting/saved-reports/${id}/`),
-  // APUB41 — coupe le lien public du rapport (idempotent, sans retour).
+  // Le fichier d'un rapport reçu par WhatsApp (compte connecté et autorisé).
+  rapportRecu: (id) => api.get(`/reporting/rapports-recus/${id}/`, { responseType: 'blob' }),
+  // APUB41 — coupe le lien du rapport (idempotent, sans retour).
   couperPartageSavedReport: (id) => api.post(`/reporting/saved-reports/${id}/couper-partage/`),
   // D16 — envoi à la demande, aperçu avant enregistrement, collègues
   // destinataires, anciens abonnements (lecture seule) et cibles par leur nom.

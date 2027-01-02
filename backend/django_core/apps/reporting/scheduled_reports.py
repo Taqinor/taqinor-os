@@ -845,7 +845,7 @@ def _envoyer_un_lot(report, adresses, lecteurs):
         elif not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
             erreur = MOTIF_SANS_EXPORT
         elif whatsapp:  # le lien, jamais la pièce jointe
-            if not envoyer_lien(report, adresses[0], lecteurs):
+            if not envoyer_lien(report, adresses[0]):
                 erreur = MOTIF_WHATSAPP
         else:
             # Toute la liste : l'appel historique, inchangé.

@@ -319,7 +319,8 @@ class PaquetTests(PaquetBase):
             brut = (qte * pu).quantize(Decimal('0.01'))
             self.assertEqual(brut - remise - arrondi, total)
         # 3 × 3 333,33 à −7,5 % puis −15 % ; la facture sans remise n'en porte aucune.
-        self.assertEqual(dec[0][2], Decimal('2137.50'))
+        # (l'ordre des lignes d'une même facture n'est pas fixé : cherchée par sa quantité)
+        self.assertEqual([li[2] for li in dec if li[0] == 3], [Decimal('2137.50')])
         self.assertEqual(dec[4][2:4], [0, 0])
         self.assertEqual(sum(li[4] for li in dec[:4]), Facture.objects.get(pk=remisee.pk).total_ht)
         self.assertIn('Qté × P.U. HT − Remise HT', archive.read('LISEZ-MOI.txt').decode('utf-8'))

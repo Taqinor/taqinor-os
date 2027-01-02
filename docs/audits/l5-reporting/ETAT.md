@@ -154,9 +154,10 @@ La question de la fusion des envois programmés (migration `0030`) attend encore
 
 **Écarts à connaître.**
 - WhatsApp d'un envoi programmé : seul le numéro d'un compte interne actif de la société reçoit un lien (cases à cocher ; numéro inconnu
-  refusé à l'enregistrement et de nouveau à l'envoi, motif à l'historique). Le lien nomme son lecteur et s'ouvre avec SES droits, relus à chaque
-  ouverture, jamais ceux du propriétaire ; les liens d'avant ne servent plus. Il s'ouvre toujours sans connexion, 7 jours : transféré, il montre ce que
-  son lecteur a le droit de voir.
+  refusé à l'enregistrement et de nouveau à l'envoi, motif à l'historique). Depuis le 02/01/2027 (D26, « Require login »), le lien ne porte
+  plus de jeton : il ouvre `/reporting/rapport-recu/<id>`, donc la page de connexion puis le rapport, rendu avec les droits du compte connecté. Seuls
+  l'ouvrent ses destinataires actuels, la personne qui l'a créé et un administrateur ; tout autre compte reçoit le même 404 qu'un rapport inconnu, sans
+  le droit d'exporter c'est un refus 403, sans connexion un 401. Un ancien lien répond 404. Le délai de 7 jours n'a plus d'objet ; « Couper le lien » reste.
 - « Encaissé » n'est PAS lu dans un sélecteur de Ventes (point 9) : tâche L5F956. En attendant, la parité est gardée par
   `apps.reporting.tests_regard_matin.EncaisseTests.test_argent_recu_sans_escompte_rejet_et_avance` : pour deux comptes, il lit `/ventes/dashboard/` et
   le regard du matin sur le même mois (paiement rejeté, avance sans facture, escompte) et n'admet qu'un écart, l'escompte. Un paiement compté d'un seul côté le rougit.

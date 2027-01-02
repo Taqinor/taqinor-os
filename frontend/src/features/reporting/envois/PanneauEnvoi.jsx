@@ -109,7 +109,7 @@ function ChampsDestinataires({ form, maj, erreurs, collegues }) {
       <legend className="text-sm font-medium">Destinataires</legend>
       <p className="text-xs text-muted-foreground">
         {whatsapp
-          ? 'Les collègues qui ont un compte actif avec un numéro. Chacun reçoit son propre lien, qui montre ce que son rôle peut voir.'
+          ? 'Les collègues qui ont un compte actif avec un numéro. Le lien demande de se connecter et montre à chacun ce que son rôle peut voir.'
           : 'Les collègues qui ont un compte actif avec une adresse. Chacun ne reçoit que ce que son rôle peut voir.'}
       </p>
       <div className="max-h-40 overflow-y-auto">
@@ -220,7 +220,7 @@ export default function PanneauEnvoi({ rapport, collegues, onFerme, onEnregistre
         <Apercu apercu={apercu} canal={form.canal} />
         <p className="text-xs text-muted-foreground sm:col-span-2">
           {form.canal === 'whatsapp'
-            ? 'Le message WhatsApp porte un lien vers le rapport, valable 7 jours.'
+            ? 'Le message WhatsApp porte un lien vers le rapport, à ouvrir une fois connecté à l’ERP.'
             : "L'e-mail écrit la période et l'heure du calcul."}
           {" Un rapport vide ne part pas. Si l'envoi échoue, vous êtes prévenu."}
         </p>

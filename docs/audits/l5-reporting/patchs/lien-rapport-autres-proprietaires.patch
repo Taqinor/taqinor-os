@@ -1,0 +1,133 @@
+diff --git a/backend/django_core/core/rbac_inventory.py b/backend/django_core/core/rbac_inventory.py
+index 745c486b410..8cc442a7884 100644
+--- a/backend/django_core/core/rbac_inventory.py
++++ b/backend/django_core/core/rbac_inventory.py
+@@ -54,9 +54,6 @@ PUBLIC_ALLOWLIST_PREFIXES = (
+     # ne crée JAMAIS de compte (approbation fondateur en console)
+     "api/django/auth/signup-demande",
+     "api/django/reporting/calendar",          # flux ICS calendrier tokenisé
+-    # NTDATA39 — rendu public d'un rapport via LIEN SIGNÉ expirant (7 j), throttlé, token opaque non énumérable ; jamais
+-    # la pièce jointe
+-    "api/django/reporting/rapports-partages",
+     "api/django/rh/pointages/kiosque",        # guichet kiosque device-PIN throttlé
+     "api/django/rh/promesses-embauche",       # promesse d'embauche tokenisée
+     "api/django/gestion-projet/portail",      # portail avancement/CSAT tokenisé
+diff --git a/frontend/e2e/acceptation/adrg15.spec.js b/frontend/e2e/acceptation/adrg15.spec.js
+index e115f0e5378..fa7b0dfccd8 100644
+--- a/frontend/e2e/acceptation/adrg15.spec.js
++++ b/frontend/e2e/acceptation/adrg15.spec.js
+@@ -617,8 +617,12 @@ sortie(1)`).catch(() => null)
+ etape('PF4-ADRG156-proprietaire-desactive', ['ADRG156'], async ({ testInfo }) => {
+   const m = marque()
+   const pro = await compteDe('Directeur', 'adrg156di')
+-  const anonyme = await pwRequest.newContext({ baseURL: testInfo.project.use.baseURL })
++  const anonyme = await pwRequest.newContext({ baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] } })
+   OUVERTS.push(() => anonyme.dispose())
++  // Lien du message : compte connecté seulement (décision du 02/01/2027).
++  const admin = await pwRequest.newContext({ baseURL: testInfo.project.use.baseURL })
++  OUVERTS.push(() => admin.dispose())
++  await connexionApi(admin)
+   let rapportId = 0
+   /** Passage hebdomadaire RÉEL (`email_saved_reports`), lundi 06 h Casablanca, courrier doublé ; limité à CE rapport. */
+   const passage = async () => py(`from apps.reporting import scheduled_reports as sr
+@@ -638,11 +642,14 @@ sortie(dict(n=n, appels=envoyer.call_count, last=str(r.last_sent_at),
+   try {
+     const cree = await py(`from apps.reporting.models import SavedReport
+ r = SavedReport.objects.create(company_id=${SOC}, owner_id=${pro.id}, name=${J(`Hebdo ADRG156 ${m}`)}, target_kind='sales',
+-    schedule='weekly', recipients='direction@exemple.ma')
+-from apps.reporting.diffusion_views import make_report_token
+-sortie(dict(id=r.pk, jeton=make_report_token(r)))`)
++    schedule='weekly', recipients=${J(`${pro.username}@accept.test`)})
++# Un destinataire est un compte interne (F25) ; un rapport vide ne part pas (D16) : une piste dans la semaine couverte.
++from apps.crm.models import Lead
++l = Lead.objects.create(company_id=${SOC}, nom=${J(`ADRG156 ${m}`)})
++Lead.objects.filter(pk=l.pk).update(date_creation=datetime.datetime(2026, 4, 8, 12, tzinfo=datetime.timezone.utc))
++sortie(dict(id=r.pk))`)
+     rapportId = cree.id
+-    const lien = `${API}/reporting/rapports-partages/${cree.jeton}/`
++    const lien = `${API}/reporting/rapports-recus/${cree.id}/`
+     const desactive = async (actif) => py(`U.objects.filter(pk=${pro.id}).update(is_active=${actif ? 'True' : 'False'})
+ sortie(1)`)
+     // Propriétaire désactivé : aucun envoi, une ligne echec motivée, last_sent_at nul, lien 404.
+@@ -651,8 +658,9 @@ sortie(1)`)
+     expect(a.appels, `propriétaire désactivé : _send_report_email jamais appelé (${J(a)})`).toBe(0)
+     expect(a.envois, `propriétaire désactivé : une seule ligne echec motivée (${J(a)})`).toEqual([['echec', 'Propriétaire du rapport désactivé : envoi suspendu.']])
+     expect(a.last, 'propriétaire désactivé : last_sent_at nul').toBe('None')
+-    const l404 = await anonyme.get(lien, T)
+-    expect(l404.status(), 'propriétaire désactivé : lien public 404').toBe(404)
++    expect((await anonyme.get(lien, T)).status(), 'sans connexion : rien').toBe(401)
++    const l404 = await admin.get(lien, T)
++    expect(l404.status(), 'propriétaire désactivé : lien 404').toBe(404)
+     expect((await l404.json()).detail, 'propriétaire désactivé : message du lien').toBe('Rapport indisponible.')
+     const relu = await py(`from apps.reporting.models import EnvoiRapport
+ sortie(list(EnvoiRapport.objects.filter(saved_report_id=${rapportId}).values_list('statut', flat=True)))`)
+@@ -663,11 +671,13 @@ sortie(list(EnvoiRapport.objects.filter(saved_report_id=${rapportId}).values_lis
+     expect(b.appels, `propriétaire réactivé : le rapport est envoyé (${J(b)})`).toBe(1)
+     expect(b.n, 'propriétaire réactivé : un envoi compté').toBe(1)
+     expect(b.envois.map((x) => x[0]), 'propriétaire réactivé : journal echec puis envoye').toEqual(['echec', 'envoye'])
+-    const l200 = await anonyme.get(lien, T)
+-    expect(l200.status(), 'propriétaire réactivé : lien public 200').toBe(200)
++    const l200 = await admin.get(lien, T)
++    expect(l200.status(), 'propriétaire réactivé : lien 200').toBe(200)
+   } finally {
+     await py(`from apps.reporting.models import SavedReport
+ SavedReport.objects.filter(pk=${rapportId}).delete()
++from apps.crm.models import Lead
++Lead.objects.filter(nom=${J(`ADRG156 ${m}`)}).delete()
+ sortie(1)`).catch(() => null)
+   }
+ })
+diff --git a/frontend/e2e/acceptation/apub.spec.js b/frontend/e2e/acceptation/apub.spec.js
+index 67ac654b63f..508dbb81c69 100644
+--- a/frontend/e2e/acceptation/apub.spec.js
++++ b/frontend/e2e/acceptation/apub.spec.js
+@@ -152,21 +152,23 @@ sortie(dict(plans=FlightPlan.objects.filter(company_id=${SOC}, name__startswith=
+ FlightPlan.objects.filter(pk=${p.id}).delete(); sortie(1)`)
+ })
+ 
+-// ── PF5.2 — APUB41 : « Couper le lien public » d'un rapport programmé ─────────────────────────────────
++// ── PF5.2 — APUB41 : « Couper le lien » d'un rapport programmé ─────────────────────────────────
+ etape('PF5.2-APUB41', ['APUB41'], async ({ page, testInfo }) => {
+   const m = marque()
+   const rap = await py(`from apps.reporting.models import SavedReport
+-from apps.reporting.diffusion_views import make_report_token
+ a = U.objects.get(username='demo_admin')
+ r = SavedReport.objects.create(company_id=a.company_id, owner=a, name='APUB41 ${m}', target_kind='stock', schedule='weekly', canal='whatsapp', destinataires_whatsapp='+212600000041')
+-sortie(dict(id=r.pk, jeton=make_report_token(r)))`)
++sortie(dict(id=r.pk))`)
+   const traces = () => py(`from apps.reporting.models import AccesRapportPartage
+ sortie(AccesRapportPartage.objects.filter(saved_report_id=${rap.id}).count())`)
+   const revoque = () => py(`from apps.reporting.models import SavedReport
+ sortie(str(SavedReport.objects.get(pk=${rap.id}).partage_revoque_le))`)
+-  const visiteur = await pwRequest.newContext({ baseURL: testInfo.project.use.baseURL })
+-  const lien = `${API}/reporting/rapports-partages/${rap.jeton}/`
+-  expect((await visiteur.get(lien, T)).status(), 'lien public servi avant la coupure').toBe(200)
++  const visiteur = await pwRequest.newContext({ baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] } })
++  const lien = `${API}/reporting/rapports-recus/${rap.id}/`
++  // Décision du 02/01/2027 : le lien exige une connexion.
++  expect((await visiteur.get(lien, T)).status(), 'sans connexion : rien').toBe(401)
++  await connexionApi(visiteur)
++  expect((await visiteur.get(lien, T)).status(), 'lien servi avant la coupure').toBe(200)
+   expect(await traces(), 'la lecture laisse une trace').toBe(1)
+   // Responsable de B : 404 sur le rapport de A, rien d'écrit.
+   const b = await py(`from authentication.models import Company
+@@ -184,16 +186,16 @@ sortie(u.username)`)
+   await page.goto('/reporting/envois-programmes')
+   const ligne = page.getByTestId(`envoi-programme-${rap.id}`)
+   await expect(ligne).toBeVisible({ timeout: 60_000 })
+-  await ligne.getByRole('button', { name: `Couper le lien public de APUB41 ${m}` }).click()
++  await ligne.getByRole('button', { name: `Couper le lien de APUB41 ${m}` }).click()
+   await page.getByRole('button', { name: 'Couper le lien', exact: true }).click()
+-  await expect(page.getByText('Lien public coupé.')).toBeVisible({ timeout: 30_000 })
++  await expect(page.getByText('Lien coupé.')).toBeVisible({ timeout: 30_000 })
+   const date = await revoque()
+   expect(date, 'partage_revoque_le posé').not.toBe('None')
+   await page.reload()
+   await expect(page.getByTestId(`envoi-programme-${rap.id}`), 'rapport relu après rechargement').toBeVisible({ timeout: 60_000 })
+   // Visiteur : l'ancien lien rend 404 neutre, sans nouvelle trace.
+   const apres = await visiteur.get(lien, T)
+-  expect([apres.status(), (await apres.json()).detail], 'ancien lien : 404 neutre').toEqual([404, 'Lien invalide ou expiré.'])
++  expect([apres.status(), (await apres.json()).detail], 'lien coupé : 404 neutre').toEqual([404, "Ce rapport n'est pas disponible pour votre compte."])
+   expect(await traces(), 'aucune trace sur le lien coupé').toBe(1)
+   // Second POST idempotent : date inchangée.
+   const second = await lireJson(await page.request.post(`${API}/reporting/saved-reports/${rap.id}/couper-partage/`, { ...T, data: {} }), 'second couper-partage')

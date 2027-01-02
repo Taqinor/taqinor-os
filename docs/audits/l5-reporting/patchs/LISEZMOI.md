@@ -20,3 +20,14 @@ Sur la branche de Ventes `l5-ventes/lot7-liste-devis`, seuls manquent les fichie
 Essais du 02/01/2027, en local : 10 tests neufs (8 rouges sur `main`), toute l'app Reporting, le tableau de bord et les révisions de Ventes, le
 contrôle du suivi, les objectifs et la mesure du CRM : verts. Écrans Reporting, relances et accueil : verts. 23 contrats de couches tenus.
 NON vérifié : CI GitHub, données réelles (le nombre de novembre attendu n'est pas connu d'ici), écran dans un navigateur.
+
+## lien-rapport-autres-proprietaires.patch (L5F963)
+
+À appliquer APRÈS la partie Reporting (déjà dans la branche) : `reporting/rapports-partages/<jeton>/` n'existe plus.
+- `core/rbac_inventory.py` (sécurité) : retire ce préfixe de la liste des routes publiques admises. Sans ce retrait rien ne casse, mais une route
+  publique y repasserait sans être signalée.
+- `e2e/acceptation/apub.spec.js` et `adrg15.spec.js` (deploy) : étapes APUB41 et ADRG156 sur le nouveau lien. Sans elles, ces deux étapes échouent
+  (elles importent une fonction retirée). ADRG156 échouait déjà sur `main` : son destinataire n'est pas un compte interne.
+  Leur visiteur « sans connexion » héritait en fait de la session administrateur : il part maintenant d'une session vide.
+
+Joué le 02/01/2027 sur la pile locale avec le correctif : les deux étapes passent.

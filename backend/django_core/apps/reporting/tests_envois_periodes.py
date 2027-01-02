@@ -14,7 +14,6 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Lead
 from apps.notifications.models import Notification
 from apps.reporting import scheduled_reports as sr
-from apps.reporting.diffusion_views import CHEMIN_PARTAGE, make_report_token
 from apps.reporting.envois_periodes import (
     Periode, periode_de_cadence, prochain_envoi, rythme_du_cron,
 )
@@ -26,6 +25,7 @@ from apps.roles.models import Role
 from authentication.models import Company
 from core.models import SavedQuery
 from testkit.time import frozen
+from apps.reporting.tests_aud803_partage_revocation import URL as URL_RECU, api_de
 from apps.reporting.tests_f25_droits_destinataire import (
     comptes_internes, texte_xlsx,
 )
@@ -262,10 +262,10 @@ class EnvoisTests(TestCase):
             statut='envoye', periode_du=date(2026, 12, 28),
             periode_au=date(2027, 1, 3))
         self._piste(date(2026, 11, 2))
-        url = CHEMIN_PARTAGE.format(token=make_report_token(rapport, [self.patron]))
-        self.assertEqual(APIClient().get(url).status_code, 404)
+        url = URL_RECU.format(rapport.pk)
+        self.assertEqual(api_de(self.patron).get(url).status_code, 404)
         self._piste(date(2026, 12, 30))
-        reponse = APIClient().get(url)
+        reponse = api_de(self.patron).get(url)
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse['X-Rapport'], 'Ventes')
 
@@ -307,21 +307,27 @@ class EnvoisTests(TestCase):
         self.assertEqual(envois, 1)
         self.assertEqual(self._historique(rapport), {
             '+212 6 12 34 56 78': ('envoye', ''), '0611111111': ('envoye', '')})
-        ouvre = {n: APIClient().get(lien) for n, lien in liens.items()}
-        sien = texte_xlsx(ouvre['+212 6 12 34 56 78'].content)
+        # Le MÊME lien pour tous : c'est le compte connecté qui borne le contenu.
+        self.assertEqual(
+            {lien.split('/reporting/')[1] for lien in liens.values()},
+            {f'rapport-recu/{rapport.pk}'})
+        url = URL_RECU.format(rapport.pk)
+        self.assertEqual(APIClient().get(url).status_code, 401)
+        sien = texte_xlsx(api_de(borne).get(url).content)
         self.assertIn('A lui', sien)
         self.assertNotIn('A autrui', sien)
-        self.assertIn('A autrui', texte_xlsx(ouvre['0611111111'].content))
+        self.assertIn('A autrui', texte_xlsx(api_de(self.patron).get(url).content))
+        self.assertEqual(api_de(autre).get(url).status_code, 404)  # pas destinataire
         # Droits relus à l'OUVERTURE : export retiré, puis compte désactivé.
-        lien = liens['+212 6 12 34 56 78']
         borne.role.permissions = ['crm_voir', 'reporting_voir']
         borne.role.save()
-        self.assertEqual(APIClient().get(lien).status_code, 404)
+        self.assertEqual(api_de(borne).get(url).status_code, 403)
         borne.role.permissions = droits
         borne.role.save()
-        self.assertEqual(APIClient().get(lien).status_code, 200)
+        self.assertEqual(api_de(borne).get(url).status_code, 200)
+        api = api_de(borne)
         User.objects.filter(pk=borne.pk).update(is_active=False)
-        self.assertEqual(APIClient().get(lien).status_code, 404)
+        self.assertEqual(api.get(url).status_code, 401)
 
     def test_whatsapp_numero_sans_compte_ne_recoit_rien(self):
         self._piste(date(2026, 12, 30))

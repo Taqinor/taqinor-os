@@ -1,18 +1,17 @@
-"""Tests NTDATA39 — diffusion WhatsApp d'un LIEN tokenisé (GATED fondateur).
+"""Tests NTDATA39 — diffusion WhatsApp d'un LIEN (GATED fondateur).
 
 Couvre :
   * SANS clé WhatsApp : aucun envoi, aucun log de message, ``last_sent_at``
     intact — no-op total ;
   * AVEC le canal armé : un message part, et il contient le LIEN (jamais la
     pièce jointe) ;
-  * le lien est signé, expirant, et résout le bon rapport ;
-  * le rendu public refuse un jeton invalide/expiré (404 générique) ;
+  * le lien mène à l'écran du rapport, sans jeton (``tests_aud803_…`` dit qui
+    l'ouvre) ;
   * le canal email reste STRICTEMENT inchangé.
 """
 from datetime import date, datetime
 from unittest import mock
 
-from django.core import signing
 from django.test import TestCase, override_settings
 
 from apps.stock.models import Produit
@@ -31,64 +30,16 @@ except Exception:  # pragma: no cover
     TZ = None
 
 
-class LienTokeniseTests(TestCase):
-    def setUp(self):
-        self.company = Company.objects.create(nom='LienCo')
-        self.report = SavedReport.objects.create(
-            company=self.company, name='Ventes', target_kind='sales')
-        self.lecteurs = comptes_internes(self.company, 'lecteur@lien.ma')
-
-    def test_lien_sans_compte_ne_sert_plus(self):
-        """Un ancien lien (droits du propriétaire), ou un compte d'ailleurs."""
-        ancien = signing.dumps(self.report.pk, salt='reporting.rapport_partage')
-        self.assertIsNone(diffusion_views.resolve_report_token(ancien))
-        voisin = comptes_internes(
-            Company.objects.create(nom='VoisineCo'), 'voisin@lien.ma')
-        self.assertIsNone(diffusion_views.resolve_report_token(
-            diffusion_views.make_report_token(self.report, voisin)))
-        self.assertIsNone(diffusion_views.resolve_report_token(
-            diffusion_views.make_report_token(self.report)))
-
-    def test_jeton_resout_le_bon_rapport(self):
-        token = diffusion_views.make_report_token(
-            self.report, self.lecteurs)
-        self.assertEqual(diffusion_views.resolve_report_token(token),
-                         self.report)
-
-    def test_jeton_invalide_ne_resout_rien(self):
-        self.assertIsNone(diffusion_views.resolve_report_token('n-importe-quoi'))
-        self.assertIsNone(diffusion_views.resolve_report_token(''))
-
-    def test_jeton_expire_ne_resout_plus(self):
-        token = diffusion_views.make_report_token(
-            self.report, self.lecteurs)
-        self.assertIsNone(
-            diffusion_views.resolve_report_token(token, max_age=-1))
-
-    def test_jeton_signe_non_forgeable(self):
-        faux = signing.dumps(self.report.pk, salt='mauvais-sel')
-        self.assertIsNone(diffusion_views.resolve_report_token(faux))
-
-    def test_lien_porte_le_jeton(self):
-        lien = diffusion_views.lien_rapport(self.report, self.lecteurs)
-        self.assertTrue(lien.startswith('/api/django/reporting/'
-                                        'rapports-partages/'))
-        token = lien.rstrip('/').rsplit('/', 1)[-1]
-        self.assertEqual(diffusion_views.resolve_report_token(token),
-                         self.report)
-
-    def test_rendu_public_refuse_un_jeton_invalide(self):
-        res = self.client.get(
-            '/api/django/reporting/rapports-partages/pas-un-jeton/')
-        self.assertEqual(res.status_code, 404)
-
-    def test_rendu_public_sert_le_xlsx_avec_un_jeton_valide(self):
-        token = diffusion_views.make_report_token(
-            self.report, self.lecteurs)
-        res = self.client.get(
-            f'/api/django/reporting/rapports-partages/{token}/')
-        self.assertEqual(res.status_code, 200)
-        self.assertIn('spreadsheetml', res['Content-Type'])
+class LienDuMessageTests(TestCase):
+    def test_le_lien_mene_a_l_ecran_sans_aucun_jeton(self):
+        rapport = SavedReport.objects.create(
+            company=Company.objects.create(nom='LienCo'), name='Ventes',
+            target_kind='sales')
+        lien = diffusion_views.lien_rapport(rapport)
+        self.assertTrue(lien.endswith(f'/reporting/rapport-recu/{rapport.pk}'), lien)
+        corps = diffusion_views.corps_message(rapport, lien)
+        self.assertIn('après connexion', corps)
+        self.assertNotIn('7 jours', corps)
 
 
 class DiffusionWhatsAppGateTests(TestCase):
@@ -135,7 +86,7 @@ class DiffusionWhatsAppGateTests(TestCase):
         self.assertEqual(self._lancer(True, envoi), 1)
         recu = envoi.call_args.kwargs
         self.assertEqual(recu['recipient'], '+212600000000')
-        self.assertIn('rapports-partages/', recu['body'])
+        self.assertIn(f'/reporting/rapport-recu/{self.report.pk}', recu['body'])
         # Le message porte un LIEN, jamais la pièce jointe.
         self.assertNotIn('.xlsx', recu['body'])
 

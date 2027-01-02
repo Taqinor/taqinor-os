@@ -361,9 +361,9 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='couper-partage',
             permission_classes=[IsResponsableOrAdmin, HasPermissionOrLegacy('reporting_export')])  # ADRG79
     def couper_partage(self, request, pk=None):
-        """APUB41 — coupe le lien public du rapport (``resolve_report_token`` rend
-        alors 404). Idempotent : la première date reste ; aucune route ne la
-        remet à nul, un ancien jeton ne revit donc jamais."""
+        """APUB41 — coupe le lien du rapport (``rapport_recu`` rend alors 404 à
+        tous). Idempotent : la première date reste, aucune route ne la remet à
+        nul."""
         rapport = self.get_object()
         if rapport.partage_revoque_le is None:
             rapport.partage_revoque_le = timezone.now()

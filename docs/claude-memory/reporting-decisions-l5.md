@@ -34,3 +34,7 @@ et choix écartés : `docs/audits/l5-reporting/decisions-a-poser.md`. Les numér
 - Un dossier (toutes ses versions et ses renvois) compte UNE fois, au mois de son PREMIER envoi, avec le montant de cette version.
   Source unique : `ventes.selectors.devis_envoyes_periode` ; jamais un autre comptage sur `date_envoi`.
 - Dossier = chaîne de révision (`superseded_by`). Deux variantes ou gammes restent deux devis : non tranché par Reda.
+
+**Rapport envoyé par WhatsApp (décision du 02/01/2027, rapportée par le bureau Ventes)**
+- Le lien ouvrait le rapport sans connexion, 7 jours. Réponse de Reda : « Require login ». Un lien de rapport mène à la connexion, puis au rapport
+  pour un compte qui a le droit de le lire. Jamais de route publique à jeton pour un rapport envoyé.

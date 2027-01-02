@@ -113,7 +113,7 @@ function Actions({ rapport, occupe, ouvert, actions }) {
         && bouton(History, 'Historique de', () => actions.historique(rapport), { 'aria-expanded': ouvert })}
       {rapport.peut_modifier && bouton(Pencil, 'Modifier', () => actions.modifier(rapport))}
       {rapport.canal === 'whatsapp'
-        && bouton(Link2Off, 'Couper le lien public de', () => actions.couperLien(rapport))}
+        && bouton(Link2Off, 'Couper le lien de', () => actions.couperLien(rapport))}
       {rapport.peut_modifier && bouton(Trash2, 'Supprimer', () => actions.supprimer(rapport))}
     </div>
   )

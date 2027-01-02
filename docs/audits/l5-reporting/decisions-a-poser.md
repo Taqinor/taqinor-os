@@ -178,3 +178,8 @@ au bouton d'export, et reçoit pourtant le même fichier si on l'inscrit à un e
 **D24 — Compter « devis envoyés » dans un mois.** Novembre montrait 74 sur un écran et 86 sur un autre.
 > **Répondu par Reda via le bureau, 02/01/2027 : « Once per file, in the month first sent ».** Un dossier (versions et renvois)
 > compte une fois, au mois de son premier envoi, avec la même règle sur tous les écrans. Construit : `patchs/devis-envoyes.patch`, tâche L5F962.
+
+**D26 — Lien d'un rapport envoyé par WhatsApp.** Question posée : « A scheduled report sent by WhatsApp carries a link that opens the report
+without logging in, for 7 days. Is that acceptable? »
+> **Répondu par Reda via le bureau, 02/01/2027 : « Require login ».** Le lien ouvre le rapport seulement après connexion à l'ERP ; un message transféré
+> ne montre rien. Construit dans cette branche : plus aucune route à jeton pour ces rapports, un ancien lien répond 404. Hors périmètre : L5F963.

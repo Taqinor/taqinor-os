@@ -111,13 +111,9 @@ class SavedReport(models.Model):
     # FG91 — épingle le rapport comme carte sur le tableau de bord. ADDITIF,
     # default False = aucun changement de comportement pour les rapports existants.
     pinned = models.BooleanField(default=False)
-    # AUD803 — RÉVOCATION du lien public tokenisé. L'en-tête de
-    # ``diffusion_views`` fonde tout le dispositif sur « un .xlsx qui circule ne
-    # se révoque pas »… alors que le LIEN ne se révoquait pas davantage :
-    # ``resolve_report_token`` ne faisait qu'un ``filter(pk=…).first()``, sans
-    # aucun état révocable — seule l'expiration à 7 jours bornait l'exposition
-    # d'un lien transféré (catalogue + stocks + funnel leads, en AllowAny).
-    # ADDITIF, NULL = jamais révoqué : aucun lien existant ne change.
+    # AUD803 — coupure du lien envoyé par WhatsApp. Depuis le 02/01/2027, ce lien
+    # exige une connexion (``diffusion_views.rapport_recu``) ; coupé, il rend 404
+    # à tous. ADDITIF, NULL = jamais coupé.
     partage_revoque_le = models.DateTimeField(
         'Partage révoqué le', null=True, blank=True,
         help_text='Renseigné, tout lien public de ce rapport cesse '
@@ -156,8 +152,8 @@ class SavedReport(models.Model):
 
     @property
     def partage_actif(self):
-        """AUD803 — vrai tant que le lien public de ce rapport n'est pas
-        révoqué. Consulté par ``diffusion_views.resolve_report_token``."""
+        """AUD803 — vrai tant que le lien de ce rapport n'est pas coupé.
+        Consulté par ``diffusion_views.rapport_recu``."""
         return self.partage_revoque_le is None
 
     # ── NTDATA37 — cible construite par l'utilisateur (dashboard / requête) ──
@@ -198,14 +194,11 @@ class SavedReport(models.Model):
 
 
 class AccesRapportPartage(TenantModel):
-    """AUD803 — trace d'accès au LIEN PUBLIC d'un rapport partagé.
+    """AUD803 — trace d'accès au lien d'un rapport envoyé.
 
-    Une ligne par résolution RÉUSSIE d'un jeton de partage
-    (``/api/django/reporting/rapports-partages/<token>/``, ``AllowAny``). Sans
-    elle, un lien transféré dans un groupe WhatsApp exposait catalogue, stocks
-    et funnel leads pendant sept jours SANS AUCUNE trace côté serveur au-delà
-    du throttle par IP : impossible de savoir qu'il fallait révoquer, ni depuis
-    quand.
+    Une ligne par lecture RÉUSSIE de
+    ``/api/django/reporting/rapports-recus/<id>/`` (compte connecté, décision du
+    02/01/2027 ; les lignes plus anciennes viennent des liens publics à jeton).
 
     Journal en LECTURE SEULE (aucun endpoint d'écriture) ; ``company`` est
     posée côté serveur depuis le rapport, jamais d'un corps de requête.

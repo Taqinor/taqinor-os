@@ -89,17 +89,17 @@ function useGestes(recharger) {
     }
   }
 
-  // APUB41 — coupe le lien public déjà transféré (l'ancien lien rend 404).
+  // APUB41 — coupe le lien déjà envoyé (il rend 404 à tous).
   const couperLien = async (rapport) => {
     const ok = await confirm({
-      title: 'Couper le lien public ?',
-      description: `Le lien partagé du rapport « ${rapport.name} » ne s'ouvrira plus.`,
+      title: 'Couper le lien ?',
+      description: `Le lien envoyé du rapport « ${rapport.name} » ne s'ouvrira plus.`,
       confirmLabel: 'Couper le lien',
     })
     if (!ok) return
     try {
       await reportingApi.couperPartageSavedReport(rapport.id)
-      toast.success('Lien public coupé.')
+      toast.success('Lien coupé.')
     } catch (err) {
       toast.error(getApiError(err, 'Impossible de couper le lien.').message)
     }
