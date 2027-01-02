@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTE } from '../../../lib/search/entityRoutes'
+import { Sheet, SheetContent, SheetTitle } from '../../../ui/Sheet'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { EVENEMENT_SAISIR as EVENEMENT_COQUILLE } from '../coquille/CoquilleTaches'
 import { reinitialiserGestes } from '../lib/gestes'
@@ -55,6 +56,37 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks()
   reinitialiserGestes()
+})
+
+describe('TT-75 — dans une fiche ouverte en fenêtre modale (le chantier)', () => {
+  const fiche = <><TachesPresence />
+    <Sheet open onOpenChange={(o) => { if (!o) fermee() }}>
+      <SheetContent><SheetTitle>Chantier</SheetTitle><TachesPresence dansFenetre /></SheetContent>
+    </Sheet></>
+  const fermee = vi.fn()
+
+  it('une seule feuille, DANS la fenêtre ; on y clique, puis Échap ne ferme que la feuille', async () => {
+    monter('/chantiers?id=1', { enfants: fiche })
+    saisir()
+    const champ = await screen.findByRole('textbox', { name: 'Ajouter une tâche' })
+    const fenetre = screen.getByRole('dialog', { name: 'Chantier' })
+    expect(fenetre).toContainElement(champ)
+    expect(document.querySelectorAll('[data-presence="taches"]')).toHaveLength(1)
+    await userEvent.click(champ)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Ajouter une tâche' })).toBeNull())
+    expect(fermee).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(fermee).toHaveBeenCalled()
+  })
+
+  it('la fenêtre fermée, l’hôte de l’écran reprend', async () => {
+    const vue = monter('/chantiers', { enfants: fiche })
+    vue.unmount()
+    monter('/chantiers')
+    saisir()
+    expect(await screen.findByRole('textbox', { name: 'Ajouter une tâche' })).toBeInTheDocument()
+  })
 })
 
 describe('TCH102 — les trois sources des URL de cibles disent la même chose', () => {
