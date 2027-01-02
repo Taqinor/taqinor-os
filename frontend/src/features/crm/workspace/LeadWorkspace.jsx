@@ -824,10 +824,10 @@ function Fiche({
 }
 
 /* L5F-268/269 — ouverte depuis le suivi (`?file=suivi`), la fiche ne suit pas l'ordre d'une autre liste : le suivi ne
-   sert pas encore le sien, donc ni flèches ni J/K. */
+   sert pas encore le sien, donc ni flèches ni J/K. Sauf quand le suivi passe SA file (`fileSuivi`, L5F-269). */
 function FicheAdressee(props) {
   const [params] = useSearchParams()
-  return <Fiche {...props} {...(lireLienSuivi(params) && { leadsQueue: null })} />
+  return <Fiche {...props} {...(lireLienSuivi(params) && !props.fileSuivi && { leadsQueue: null })} />
 }
 
 export default function LeadWorkspace(props) {

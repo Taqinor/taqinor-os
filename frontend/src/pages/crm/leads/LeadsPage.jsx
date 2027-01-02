@@ -40,6 +40,7 @@ import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteListe,
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
 import { estFicheLue, marquerFicheLue } from './useDeepLinkedLead'
+import { memoriserFileLeads } from '../../../features/crm/fileLeads'
 // VX186 — KanbanView reste STATIQUE (vue par défaut la plus fréquente, zéro
 // flash de chargement au premier rendu). Les 4 autres vues + Prévision sont
 // désormais `lazy` : LeadsPage était le PLUS GROS chunk de route du repo
@@ -369,6 +370,7 @@ export default function LeadsPage() {
   // Un lead touché n'a pas pu être relu : sa ligne reste, la liste est dite « pas à jour ».
   const [nonRelu] = Object.values(leadsNonRelus)
   const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
+  useEffect(() => { memoriserFileLeads(filtered, complet) }, [filtered, complet]) // L5F-218 : flèches de la pleine page
   // Aucune page lue : l'écran n'affirme encore rien sur le contenu de la liste.
   const pasEncoreLu = leads.length === 0 && leadsParams == null && !leadsError
   // Rien à effacer : l'état vide n'offre pas un bouton sans effet.

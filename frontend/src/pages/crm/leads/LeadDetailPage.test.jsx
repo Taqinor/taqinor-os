@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
+import { memoriserFileLeads } from '../../../features/crm/fileLeads'
 
 const etat = vi.hoisted(() => ({
   props: null,
@@ -131,6 +132,43 @@ describe('LeadDetailPage — L5F-268 fiche ouverte depuis le suivi', () => {
     expect(await screen.findByText('Lead introuvable')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retour au suivi' }))
     expect(screen.getByTestId('chemin')).toHaveTextContent('/crm/relances')
+  })
+})
+
+describe('LeadDetailPage — L5F-218 flèches en pleine page, L5F-245 squelette', () => {
+  const monter = (adresse = '/crm/leads/12') => render(
+    <MemoryRouter initialEntries={[adresse]}>
+      <Routes><Route path="/crm/leads/:id" element={<LeadDetailPage />} /></Routes>
+      <Chemin />
+    </MemoryRouter>,
+  )
+  const servir = () => crmApi.getLead.mockImplementationOnce((id) => Promise.resolve({ data: { id: Number(id), nom: 'Test' } }))
+  it('la file de la liste donne les flèches, dans son ordre ; « suivant » change de page', async () => {
+    memoriserFileLeads([{ id: 7 }, { id: 12 }, { id: 30 }], false)
+    servir()
+    monter()
+    await screen.findByTestId('lead-workspace')
+    expect(etat.props.leadsQueue).toEqual([{ id: 7 }, { id: 12 }, { id: 30 }])
+    expect(etat.props.leadsQueueComplete).toBe(false)
+    act(() => { etat.props.onNavigateLead({ id: 30 }) })
+    await waitFor(() => expect(screen.getByTestId('chemin')).toHaveTextContent('/crm/leads/30'))
+  })
+  it.each([
+    ['fiche absente de la file (ouverte par un lien)', '/crm/leads/12', () => memoriserFileLeads([{ id: 7 }], true)],
+    ['aucune file gardée', '/crm/leads/12', () => sessionStorage.clear()],
+    ['fiche ouverte depuis le suivi', '/crm/leads/12?lead=12&file=suivi&etape=7', () => memoriserFileLeads([{ id: 12 }, { id: 30 }], true)],
+  ])('%s : pas de flèches', async (_cas, adresse, preparer) => {
+    preparer()
+    servir()
+    monter(adresse)
+    await screen.findByTestId('lead-workspace')
+    expect([etat.props.leadsQueue, etat.props.onNavigateLead]).toEqual([null, null])
+  })
+  it('pendant la lecture : le squelette de la route, pas une ligne de texte', async () => {
+    crmApi.getLead.mockImplementationOnce(() => new Promise(() => {}))
+    monter()
+    expect(screen.getByRole('status', { name: 'Chargement de la page' })).toBeInTheDocument()
+    expect(screen.queryByText(/Chargement du lead/)).toBeNull()
   })
 })
 

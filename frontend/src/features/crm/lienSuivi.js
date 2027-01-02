@@ -21,3 +21,11 @@ export function etapeDuLien(lien, leadId, etapes) {
 /** La page du suivi : où revient une fiche ouverte depuis sa file quand on la ferme. */
 export const CHEMIN_SUIVI = '/crm/relances'
 export const vientDuSuivi = (params) => params?.get?.('file') === 'suivi'
+
+/** L5F-269 — la file du suivi pour les flèches de la fiche : les leads des étapes SERVIES, dans leur ordre, une fois
+ *  chacun (sa première étape). L'ordre n'est jamais recalculé. */
+export function fileDuSuivi(etapes) {
+  const vus = new Set()
+  return (etapes ?? []).filter((e) => e?.lead != null && !vus.has(e.lead) && vus.add(e.lead))
+    .map((e) => ({ id: e.lead, etape: e.id }))
+}

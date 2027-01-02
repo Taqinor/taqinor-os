@@ -46,8 +46,9 @@ vi.mock('../../api/crmApi', () => ({
 }))
 // La vraie fiche a ses propres suites : ici, sa croix et un geste qui vient d'écrire.
 vi.mock('../../features/crm/workspace/LeadWorkspace', () => ({
-  default: ({ lead, variant, onClose, onSaved }) => (
-    <div data-testid="vraie-fiche" data-lead={lead.id} data-variant={variant}>
+  default: ({ lead, variant, onClose, onSaved, leadsQueue, onNavigateLead, fileSuivi }) => (
+    <div data-testid="vraie-fiche" data-lead={lead.id} data-variant={variant} data-file={fileSuivi ? (leadsQueue ?? []).map((l) => l.id).join() : ''}>
+      <button type="button" onClick={() => onNavigateLead(leadsQueue[leadsQueue.findIndex((l) => l.id === lead.id) + 1])}>Fiche suivante de la file</button>
       <button type="button" onClick={onClose}>Fermer la vraie fiche</button>
       <button type="button" onClick={() => onSaved(undefined, lead.id)}>Écrire dans la fiche</button>
     </div>
@@ -1294,6 +1295,21 @@ describe('L5S-158/159 — la fiche à côté de la file', () => {
       expect(filtreRadio('Messages (1)')).toHaveAttribute('aria-pressed', 'true')
       expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(lectures)
     })
+
+  it('L5F-269 les flèches de la fiche suivent la file du suivi, dans l’ordre servi', async () => {
+    await monterAvecFiche()
+    const servies = [...document.querySelectorAll('[data-ligne]')].map((ligne) => Number(ligne.dataset.ligne))
+    const etapes = servies.map((id) => [APPEL, MESSAGE].find((e) => e.id === id)).filter(Boolean)
+    expect(etapes.length).toBeGreaterThan(1)
+    fireEvent.click(lien(etapes[0]))
+    const fiche = await screen.findByTestId('vraie-fiche')
+    const leadsDansLOrdre = [...new Set(servies.map((id) => [APPEL, MESSAGE].find((e) => e.id === id)?.lead).filter((l) => l != null))]
+    expect(fiche.dataset.file.split(',').map(Number).filter((l) => leadsDansLOrdre.includes(l))).toEqual(leadsDansLOrdre)
+    fireEvent.click(screen.getByRole('button', { name: 'Fiche suivante de la file' }))
+    const suivant = fiche.dataset.file.split(',').map(Number)[fiche.dataset.file.split(',').map(Number).indexOf(etapes[0].lead) + 1]
+    await waitFor(() => expect(adresse()).toContain(`lead=${suivant}&file=suivi&etape=`))
+    await waitFor(() => expect(screen.getByTestId('vraie-fiche')).toHaveAttribute('data-lead', String(suivant)))
+  })
 
   it('L5S-158 un lien direct ouvre la fiche ; la fermer retire l’adresse sans quitter l’écran', async () => {
     await monterAvecFiche([`/crm/cockpit?lead=${APPEL.lead}&file=suivi&etape=${APPEL.id}`])

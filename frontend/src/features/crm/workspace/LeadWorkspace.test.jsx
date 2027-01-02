@@ -340,13 +340,14 @@ describe('LW37 — rafale J/K + suggestions + icônes (migré VX224/VX249/VX45)'
   it.each([
     ['sans paramètres du suivi : les flèches de la liste', '/crm/leads?lead=1', 1],
     ['L5F-269 — ouverte depuis le suivi, ordre non servi : ni flèches ni J', '/crm/leads?lead=1&file=suivi&etape=12', 0],
-  ])('%s', async (_cas, adresse, fois) => {
+    ['L5F-269 — le suivi passe SA file : flèches et J dans son ordre', '/crm/relances?lead=1&file=suivi&etape=12', 1, true],
+  ])('%s', async (_cas, adresse, fois, fileSuivi = false) => {
     const onNavigateLead = vi.fn()
     const queue = [LEAD_A, { id: 2, nom: 'Sara', prenom: '', stage: 'NEW' }]
     render(
       <Provider store={makeStore(42, {})}>
         <MemoryRouter initialEntries={[adresse]}>
-          <LeadWorkspace lead={LEAD_A} leadsQueue={queue} onNavigateLead={onNavigateLead} onClose={vi.fn()} />
+          <LeadWorkspace lead={LEAD_A} leadsQueue={queue} onNavigateLead={onNavigateLead} onClose={vi.fn()} fileSuivi={fileSuivi} />
         </MemoryRouter>
       </Provider>,
     )

@@ -11,7 +11,7 @@ const SigneDialog = lazy(() => import('../../../pages/crm/leads/SigneDialog'))
 
 const PHRASES = { 403: 'Votre compte n’a pas le droit de voir cette fiche.', 404: 'Cette fiche n’existe plus.' }
 
-export default function FicheACote({ lead, large, onModifiee, onFermer }) {
+export default function FicheACote({ lead, large, onModifiee, onFermer, file = null, onAller = null }) {
   const [fiche, setFiche] = useState(null)
   const [panne, setPanne] = useState('')
   const [essai, setEssai] = useState(0)
@@ -53,6 +53,8 @@ export default function FicheACote({ lead, large, onModifiee, onFermer }) {
       <LeadWorkspace
         key={lead} variant={large ? 'page' : 'dialog'} lead={fiche}
         onClose={onFermer} onSaved={relire} onSigneRefuse={rouvrirSigne}
+        // L5F-269 — les flèches suivent la file du suivi, dans l'ordre servi.
+        fileSuivi={!!file} leadsQueue={file} onNavigateLead={onAller}
       />
       {signe && (
         <SigneDialog

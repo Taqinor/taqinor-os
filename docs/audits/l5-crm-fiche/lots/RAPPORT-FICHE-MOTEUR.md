@@ -4,6 +4,31 @@ Branche `l5-crm-fiche/fiche-moteur`, partie de `origin/main` (`6376250d`), sans 
 Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspace/useLeadDraft.conflitVersion.test.jsx`,
 « E4 » = `…/useLeadDraft.erreur400.test.jsx`, « EN » = `…/useLeadDraft.enregistrement.test.jsx`, « DC » = `…/draftCore.test.mjs`.
 
+## Message à l'orchestrateur
+
+<!-- MARQUEUR -->
+
+Sixième poussée (02/01/2027), sur l'assemblage `origin/l5-crm-fiche/fiche` à `2a86087df1` (avance rapide, aucun conflit). Chemins sous `frontend/src/` ; W = `features/crm/workspace`, P = `pages/crm/leads`.
+
+| Point | État | Preuve ou reste |
+|---|---|---|
+| 1. L5F-245 | fait | `P/LeadDetailPage.jsx` rend `RouteFallback` pendant la lecture : `P/LeadDetailPage.test.jsx` (« pendant la lecture : le squelette de la route… »). Le trou n'a pas été remesuré à l'écran |
+| 2. L5F-218, flèches en pleine page | fait | la liste garde son ordre en session (`features/crm/fileLeads.js`, écrit par `P/LeadsPage.jsx`), la page le relit : `P/LeadDetailPage.test.jsx` (« la file de la liste donne les flèches… », et 3 cas « pas de flèches »), `P/LeadsPage.parcours.test.jsx` (« L5F-218 »). Fiche ouverte par un lien direct, sans passer par la liste : pas de flèches |
+| 2. L5F-269, flèches dans la file du suivi | fait | `relances/ColonneSuivi.jsx` passe sa file (étapes à faire, ordre servi, un lead une fois : `lienSuivi.js::fileDuSuivi`) à `relances/FicheACote.jsx`, qui la donne à la fiche ; `W/LeadWorkspace.jsx` garde les flèches quand le suivi passe sa file (`fileSuivi`). Tests : `pages/crm/RelancesDuJourWidget.file.test.jsx` (« L5F-269 les flèches de la fiche suivent la file du suivi… »), `W/LeadWorkspace.test.jsx` (« L5F-269 — le suivi passe SA file »), `features/crm/lienSuivi.test.mjs`. Trois fichiers d'autres sessions touchés : `ColonneSuivi.jsx`, `FicheACote.jsx` (suivi), `LeadWorkspace.jsx` (une condition). Non joué à l'écran |
+| 3. Gardes signalées par la liste | vertes sur cette tête, sans rien changer | `check_api_shapes`, `check_liste_page1`, `check_frontend_query_params`, `check_routes_appelees` : code de sortie 0 chacune (jouées le 02/01). `e2e/activities.spec.js` : l'étape « onglet Activités » remplacée par l'ouverture du groupe « Origine et suivi » ; **non jouée** (Playwright pas lançable ici) |
+| 4. Écritures sans `lock_version` | déjà corrigées | `features/crm/CallLogPopover.jsx:170`, `features/crm/relances/PanneauScriptAppel.jsx:245` |
+| 5. Vitesse d'ouverture | mesuré ; rien à corriger dans la fiche ; le retard est dans la coque | voir ci-dessous |
+
+**Vitesse d'ouverture (point 5).** Mesure : version de production (`vite preview`), Chromium, fiche en pleine page `/crm/leads/1`, API simulée, chaque réponse retardée de 300 ms pour voir les attentes en série (`docs/audits/l5-crm-fiche/essais/ouverture-fiche-requetes.js`). Pas l'ERP d'essai : les durées réelles ne sont pas mesurées.
+- Fiche : `GET crm/leads/1/` part UNE fois. Dès sa réponse, 18 requêtes partent ENSEMBLE (15 `crm`/`ventes`/`records`, plus `custom-fields/definitions`, `uxviews/favoris`, `stock/produits`). Ensuite trois requêtes différées : `crm/motifs-perte` (une vague plus tard), `check-duplicates` (délai de frappe de 400 ms), `ville-statut` (700 ms). Total métier : 20 ; doublées : 0.
+- Avant / après : 20 et 20. Je n'ai rien changé : aucune requête de la fiche n'est doublée ni en série évitable. (En mode développement tout paraît doublé : c'est le double montage de React, absent en production.)
+- Le retard est AVANT la fiche : sa lecture ne part qu'après quatre allers-retours en série de la coque : `auth/me`, puis `auth/me` une seconde fois avec `messages-accueil/a-lire`, puis la vague de la coque (13 requêtes), puis seulement la fiche. Avec un serveur à 1 s par réponse, cela fait environ 4 s avant même de demander la fiche. Fichiers : `providers/SessionProvider.jsx:92` et `components/layout/Layout.jsx:134` (deux `fetchMe`). **Demande au propriétaire de la coque** : une seule lecture du compte, et monter la route sans attendre la vague de la coque. Le double `auth/me` vient peut-être de ma session simulée (pas de vraie connexion) : à confirmer sur l'ERP d'essai.
+- `stock/produits` (catalogue entier) est lu à chaque ouverture de fiche : à différer à l'ouverture du devis (session écran, `W/DevisTab.jsx` ou son parent), non fait.
+
+L5F-157 : inchangée, j'attends le signal de la session serveur (route `devis-auto` parquée) pour retirer `checkDevisAuto`.
+
+- [x] L5F-218 flèches en pleine page. Nouveau fichier car : aucun fichier de test neuf (tests ajoutés à `LeadDetailPage.test.jsx` et `LeadsPage.parcours.test.jsx`).
+
 ## Cinquième poussée (02/01/2027) — réponse aux huit points de l'orchestrateur
 
 Branche : tête de l'assemblage `origin/l5-crm-fiche/fiche` (`47eadd1b17`, qui contient `origin/main` et ma tête précédente) plus mes commits. Chemins sous `frontend/src/` ; W = `features/crm/workspace`, P = `pages/crm/leads`.
