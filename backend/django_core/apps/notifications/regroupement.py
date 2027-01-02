@@ -20,6 +20,7 @@ from django.utils import timezone
 from authentication.selectors import peut_se_connecter
 from core.audit_registry import current_request
 
+from .envois import DEJA_SONNE
 from .gabarit import PHRASE_MAX, confie
 from .models import Notification
 from .traitees import classer, classer_lien
@@ -80,17 +81,17 @@ def _meme_arrivee(ligne, event_type):
 
 def _deja_confie(ligne):
     """SEM-18 — chez le Directeur, la demande d'un prospect qu'on vient de lui
-    confier a déjà sonné : le résumé du lendemain ne la compte pas."""
+    confier se lit tout de suite dans la cloche, en entier ; la passation a
+    sonné, et le résumé du lendemain ne la compte pas."""
     from .resume_directeur import a_un_resume
+    from .services import ecrire_sans_sonner
     if ligne['event_type'] != EventType.LEAD_NEW or not ligne['dossier'] \
             or not a_un_resume(ligne['recipient']):
         return None
-    garde = _meme_arrivee(ligne, EventType.LEAD_ASSIGNED).filter(
-        title=TITRE_LEAD_ASSIGNE).first()
-    if garde is not None:
-        garde.phrase = f"{garde.phrase} {ligne['phrase']}".strip()[:PHRASE_MAX]
-        garde.save(update_fields=['phrase'])
-    return garde
+    if not _meme_arrivee(ligne, EventType.LEAD_ASSIGNED).filter(
+            title=TITRE_LEAD_ASSIGNE).exists():
+        return None
+    return ecrire_sans_sonner(ligne)
 
 
 def deja_sonne(ligne):
@@ -106,7 +107,7 @@ def deja_sonne(ligne):
         terminee_le__isnull=True,
         created_at__range=(ligne.created_at - ATTENTE,
                            ligne.created_at + ATTENTE),
-    ).exists() and resolve_prefs(
+    ).exclude(envois__push__motif=DEJA_SONNE).exists() and resolve_prefs(
         ligne.recipient, EventType.LEAD_NEW)['push']
 
 

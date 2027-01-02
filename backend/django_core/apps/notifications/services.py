@@ -674,6 +674,18 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     return resultats
 
 
+def ecrire_sans_sonner(ligne):
+    """Une ligne visible tout de suite dans la cloche, dont une autre ligne du
+    même dossier vient déjà de prévenir la personne."""
+    from . import envois
+    ecrite = Notification.objects.create(**ligne, envois={})
+    envois.noter(ecrite, push=(envois.PARTI, envois.DEJA_SONNE),
+                 email=(envois.PARTI, envois.DEJA_SONNE))
+    _audit_notify(ligne['recipient'], ligne['company'], ligne['event_type'],
+                  channel='in_app', ok=True, instance=ecrite)
+    return ecrite
+
+
 def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
     """La personne a coupé la cloche pour ce type : rien ne s'affiche, et un
     envoi raté est repris plus tard depuis une ligne masquée."""

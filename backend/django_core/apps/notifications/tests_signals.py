@@ -1186,9 +1186,11 @@ class RetouchesTests(SocleRoles):
 
     def test_le_resume_du_directeur_ne_recompte_pas_ce_qui_a_sonne(self):
         siens, push, _email = self.arrivee(self.directeur)
-        ligne = siens.get()
-        self.assertEqual(ligne.event_type, EventType.LEAD_ASSIGNED)
-        self.assertIn('Nouvelle demande', ligne.phrase)
+        # La demande garde sa ligne et son texte (visites du site comprises).
+        demande = siens.get(event_type=EventType.LEAD_NEW)
+        self.assertIn('Nouvelle demande', demande.phrase)
+        self.assertIn('Du site', demande.body)
+        self.assertIsNone(demande.programmee_pour)
         self.assertEqual(push, [EventType.LEAD_ASSIGNED])
         self.assertEqual(
             resume_directeur.en_attente(self.directeur, self.company).count(),

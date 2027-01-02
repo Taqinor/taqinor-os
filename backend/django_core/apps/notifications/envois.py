@@ -36,7 +36,7 @@ PARTI, ECHEC, NON_ENVOYE = 'parti', 'echec', 'non_envoye'
 COUPE = 'coupé dans les réglages'
 PAR_L_EMETTEUR = 'e-mail envoyé par ailleurs'
 EN_RAFALE = 'le téléphone a sonné, et un e-mail pareil vient de partir'
-DEJA_SONNE = 'déjà annoncé par la demande elle-même'
+DEJA_SONNE = 'déjà annoncé par une autre ligne du même prospect'
 #: Le message a pu partir : ce canal-là n'est pas retenté.
 INTERROMPU = 'envoi interrompu, résultat inconnu'
 

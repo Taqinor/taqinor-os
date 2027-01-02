@@ -37,5 +37,4 @@ Branche `l5-pp/notifications-lot1`. Aucune pull request, rien sur un serveur. `o
 ## Hors du lot, à transmettre
 - Tout est dans les pages `demandes-notifications-<propriétaire>.md` : textes, comportements, destinataires choisis par l'ancien champ `role_legacy`, accès à date de fin. **Le plus grave** : CRM-2 (envoyer un devis ne compte pas comme premier contact, fausse alerte 5 minutes après), CRM-4 (le signal d'un client n'arrive qu'à un commercial parti), STO-1.
 - **Serveur** : sans `PUBLIC_BASE_URL`, l'e-mail part sans bouton ni lien de réglage. **Ventes** : `test_qj1bis_reouvertures…` doit compter `Sum('occurrences')`, pas les lignes (NT-24).
-## Questions au fondateur
-1. Le lundi, le Directeur reçoit le récapitulatif du jour et celui de la semaine, avec les mêmes chiffres : n'en garder qu'un ? (recommandé : celui de la semaine)
+**Question au fondateur.** Le lundi, le Directeur reçoit le récapitulatif du jour et celui de la semaine, avec les mêmes chiffres : n'en garder qu'un ? (recommandé : celui de la semaine)
