@@ -24,6 +24,8 @@ import logging
 
 from django.db import models
 
+from .sens_lecture import garder_le_sens
+
 logger = logging.getLogger(__name__)
 
 
@@ -148,6 +150,10 @@ EMAIL_TEMPLATE_DEFAULTS = {
 # l'écran Paramètres › E-mails n'y propose aucun corps modifiable.
 CLES_EMAIL_SUJET_SEUL = ('rappel_rdv',)
 
+# APAR83 — clés dont l'envoi joint un document et ne fournit jamais de lien : un
+# texte qui contient {lien} y est remplacé par le texte standard.
+CLES_EMAIL_SANS_LIEN = ('devis', 'facture', 'relance')
+
 
 # Placeholders autorisés par clé (parité avec ``MessageTemplate``). On valide au
 # sérialiseur qu'un sujet/corps ne référence QUE ces tokens-là.
@@ -258,10 +264,16 @@ class EmailTemplate(models.Model):
         défaut FR de la clé — jamais un échec silencieux visible côté client.
         L'appelant résout ``langue`` via la même priorité que NTI18N4.
         """
-        default = EMAIL_TEMPLATE_DEFAULTS.get(cle, {'sujet': '', 'corps': ''})
         row = None
         if company is not None:
             row = cls.objects.filter(company=company, cle=cle).first()
+        return cls.textes_de(row, cle, langue)
+
+    @staticmethod
+    def textes_de(row, cle, langue='fr'):
+        """Textes de ``row`` (enregistrée ou non) pour ``langue``, replis
+        compris : partagé par l'envoi et par l'aperçu avant enregistrement."""
+        default = EMAIL_TEMPLATE_DEFAULTS.get(cle, {'sujet': '', 'corps': ''})
         if row is None:
             return {'sujet': default['sujet'], 'corps': default['corps']}
         sujet_fr = row.sujet.strip() or default['sujet']
@@ -290,7 +302,13 @@ class EmailTemplate(models.Model):
         NTI18N26 — ``langue`` par défaut ``'fr'`` (backward-compatible : tout
         appelant existant qui ne le passe pas garde un rendu identique).
         """
-        tpl = cls.get_template(company, cle, langue)
+        return cls.rendre(
+            company, cle, cls.get_template(company, cle, langue), **context)
+
+    @staticmethod
+    def rendre(company, cle, tpl, **context):
+        """Substitution de ``tpl`` (``{'sujet', 'corps'}``), ``{entreprise}``
+        comprise : partagée par l'envoi et par l'aperçu."""
         if 'entreprise' not in context:
             nom = ''
             try:
@@ -304,8 +322,8 @@ class EmailTemplate(models.Model):
             context['entreprise'] = nom or _ENTREPRISE_FALLBACKS.get(
                 cle, _ENTREPRISE_FALLBACK_DEFAULT)
         return {
-            'sujet': _safe_format(tpl['sujet'], context),
-            'corps': _safe_format(tpl['corps'], context),
+            'sujet': garder_le_sens(_safe_format(tpl['sujet'], context)),
+            'corps': garder_le_sens(_safe_format(tpl['corps'], context)),
         }
 
 

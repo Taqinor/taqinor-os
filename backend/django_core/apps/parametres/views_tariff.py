@@ -32,7 +32,7 @@ from .erreurs_metier import valider_ou_conflit
 from .models import SettingsAuditLog
 from .models_tariff import TariffSettings
 from .serializers_tariff import (
-    CHAMPS_LOT5, CHAMPS_POMPAGE, TariffSettingsSerializer)
+    CHAMPS_CI, CHAMPS_LOT5, CHAMPS_POMPAGE, TariffSettingsSerializer)
 from .requetes_strictes import FlottantStrict, valider_corps
 from .views_common import _audit_company
 from . import tariff as tariff_service
@@ -62,7 +62,7 @@ _TARIFF_AUDIT_FIELDS = {
 # modèle, une seule source.
 _TARIFF_AUDIT_FIELDS.update({
     champ: str(TariffSettings._meta.get_field(champ).verbose_name)
-    for champ in CHAMPS_LOT5 + CHAMPS_POMPAGE
+    for champ in CHAMPS_LOT5 + CHAMPS_POMPAGE + CHAMPS_CI
     if champ not in _TARIFF_AUDIT_FIELDS
 })
 

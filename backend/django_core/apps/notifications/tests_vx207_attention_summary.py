@@ -78,7 +78,7 @@ class Vx207AttentionSummaryTests(TestCase):
     def test_seules_les_cles_lues_sont_servies(self):
         """ASUP64 — un Commercial avec un à-faire en retard, un du jour et une
         approbation en attente : la réponse ne porte plus que `approbations`
-        (= 1, le chiffre du badge et de la cloche) ; « Ma file » garde ses
+        (= 0 : NT-07, il ne peut pas la décider) ; « Ma file » garde ses
         paniers d'à-faire (le survivant)."""
         import datetime
 
@@ -102,6 +102,6 @@ class Vx207AttentionSummaryTests(TestCase):
 
         resp = api.get('/api/django/notifications/attention-summary/')
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(resp.data, {'approbations': 1})
+        self.assertEqual(resp.data, {'approbations': 0})
         file = api.get('/api/django/records/activities/ma-file/').data['resume']
         self.assertEqual((file['en_retard'], file['aujourdhui']), (1, 1))

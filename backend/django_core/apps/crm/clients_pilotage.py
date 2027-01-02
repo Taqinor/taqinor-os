@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from . import stages
 from .leads_doublons import normalize_email, normalize_phone
-from .leads_socle import _company_fallback_managers
+from .leads_socle import personnes_liees_au_lead
 from .models import Client, LeadActivity
 from .activity import creer_activite, journal_systeme
 
@@ -167,7 +167,7 @@ def handle_parrainage_signup(lead) -> None:
     ``'parrainage'``, si le code de parrain est absent/inconnu, ou en cas
     d'auto-parrainage (le filleul est déjà le même téléphone/email que le
     parrain — anti-abus minimal). Notifie les managers de la société (repli
-    ``_company_fallback_managers``, pas de owner dédié à ce stade).
+    ``personnes_liees_au_lead``).
     Best-effort — jamais d'exception propagée."""
     try:
         if (getattr(lead, 'utm_source', None) or '').strip().lower() != 'parrainage':
@@ -258,7 +258,7 @@ def handle_parrainage_signup(lead) -> None:
             body=f'{PARRAINAGE_SIGNUP_MARKER} — parrain : {parrain.nom}.',
         )
 
-        managers = _company_fallback_managers(lead.company)
+        managers = personnes_liees_au_lead(lead)
         if managers:
             from apps.notifications.services import notify_many
             nom = (lead.nom or '').strip() or 'Un prospect'

@@ -96,9 +96,15 @@ class TranslationOverrideViewSet(TenantMixin, viewsets.ModelViewSet):
         self._audit(obj.locale, obj.key, '', obj.value)
 
     def perform_update(self, serializer):
-        old = serializer.instance.value
+        avant = serializer.instance
+        locale, key, old = avant.locale, avant.key, avant.value
         super().perform_update(serializer)
         obj = serializer.instance
+        if (locale, key) != (obj.locale, obj.key):
+            # TP-07 — texte déplacé : il quitte l'ancienne clé, et il est posé
+            # sur la nouvelle.
+            self._audit(locale, key, old, '')
+            old = ''
         self._audit(obj.locale, obj.key, old, obj.value)
 
     def perform_destroy(self, instance):

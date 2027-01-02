@@ -757,21 +757,22 @@ class MesFacturesPortailViewSet(viewsets.ViewSet):
     @action(detail=True, methods=['post'], url_path='payer',
             permission_classes=[IsPortalClientUser])
     def payer(self, request, pk=None):
-        """Crée (ou réutilise) une intention de paiement locale — JAMAIS
-        d'appel payant.
+        """Dit comment payer : les coordonnées bancaires figées sur la facture.
 
-        Critère NTPRT11 : sans clé CMI, le bouton « Payer » crée une intention
-        ``initie`` ET renvoie les coordonnées bancaires (RIB de
-        ``CompanyProfile``) comme repli — jamais une erreur. Avec CMI actif, la
-        même intention est créée et l'intégration (future) prend le relais dans
-        ``services.initier_paiement_facture`` : rien n'est décidé ici.
+        PT-26 (PP-E0-13) — sans clé CMI, regarder comment payer n'est PAS payer :
+        aucune ligne n'est créée (elle se lisait « Virement, Initié » au bureau
+        et bloquait la suppression de la facture), rien n'est journalisé ;
+        ``paiement_id`` et ``statut`` valent ``None`` et ``reference`` est celle
+        de la FACTURE, à écrire sur le virement. Avec CMI actif seulement, une
+        intention ``initie`` est créée et ``services.initier_paiement_facture``
+        prend le relais — JAMAIS d'appel payant ici.
 
         AUD137 — deux garde-fous ajoutés ici :
         1. une facture ANNULÉE ou déjà PAYÉE est REFUSÉE (400) — le sélecteur
            la rend déjà non ``payable`` (``factures_du_client_portail``), mais
            le serveur ne fait jamais confiance à un écran qui afficherait
            quand même le bouton.
-        2. IDEMPOTENT : réutilise l'intention ``initie`` existante
+        2. IDEMPOTENT (CMI actif) : réutilise l'intention ``initie`` existante
            (``get_or_create`` + contrainte partielle
            ``uniq_paiement_portail_facture_initie``) au lieu d'en créer une
            nouvelle à chaque clic, et rafraîchit son montant/méthode depuis
@@ -815,9 +816,15 @@ class MesFacturesPortailViewSet(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST)
 
         from .models import PaiementFacturePortail
-        actif = services.cmi_actif()
-        methode = (PaiementFacturePortail.Methode.CARTE if actif
-                   else PaiementFacturePortail.Methode.VIREMENT)
+        # UNIQUEMENT bénéficiaire, banque et RIB — ASOC97 : ceux FIGÉS sur la
+        # facture (son PDF), jamais le reste de l'identité légale.
+        virement = virement_facture_portail(facture)
+        if not services.cmi_actif():
+            return Response({
+                'paiement_id': None, 'reference': facture.reference,
+                'statut': None, 'montant': str(montant_exigible),
+                'paiement_en_ligne_actif': False, 'virement': virement})
+        methode = PaiementFacturePortail.Methode.CARTE
         try:
             with transaction.atomic():
                 # ``statut='initie'`` = ``Statut.INITIE``, écrit en littéral : c'est le terme de
@@ -845,15 +852,13 @@ class MesFacturesPortailViewSet(viewsets.ViewSet):
             detail=f'Intention de paiement facture #{facture.id} '
                    'initiée depuis le portail client')
 
-        # Repli virement : UNIQUEMENT bénéficiaire, banque et RIB — ASOC97 : ceux
-        # FIGÉS sur la facture (son PDF), jamais le reste de l'identité légale.
         return Response({
             'paiement_id': paiement.id,
             'reference': paiement.reference,
             'statut': paiement.statut,
             'montant': str(paiement.montant),
-            'paiement_en_ligne_actif': actif,
-            'virement': virement_facture_portail(facture),
+            'paiement_en_ligne_actif': True,
+            'virement': virement,
         })
 
 
@@ -1171,7 +1176,8 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
             AuditLog.Action.CREATE, request, instance=demande,
             detail='Ticket SAV ouvert depuis le portail client')
         services.notifier_demande_client(
-            company, client_id, 'nouvelle demande SAV', sujet)
+            company, client_id, 'nouvelle demande SAV', sujet,
+            'demandes-ticket')
         return Response(self._ligne(demande),
                         status=status.HTTP_201_CREATED)
 
@@ -1816,7 +1822,8 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
             AuditLog.Action.CREATE, request, instance=document,
             detail='Justificatif déposé depuis le portail client')
         services.notifier_demande_client(
-            company, client_id, 'justificatif déposé', document.libelle or '')
+            company, client_id, 'justificatif déposé', document.libelle or '',
+            'documents-client')
         return Response(
             DocumentClientPortailSerializer(document).data,
             status=status.HTTP_201_CREATED)

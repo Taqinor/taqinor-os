@@ -176,3 +176,10 @@ describe('ZB-1 — un doublon de clé se dit une seule fois, sous « Clé »', (
     }
   })
 })
+
+describe('Étapes chantier au téléphone', () => {
+  it('la ligne d’une étape passe à la ligne au lieu d’écraser son nom', async () => {
+    await renderSection()
+    expect(screen.getByDisplayValue(ETAPES[0].libelle).parentElement).toHaveClass('flex-wrap')
+  })
+})

@@ -75,6 +75,18 @@ beforeEach(() => Object.values(H).forEach((f) => f.mockClear()))
 afterEach(() => cleanup())
 
 describe('WIR70 GedDocumentInsights', () => {
+  it('DT-25 — « Détails » en français : ni code technique, ni mot anglais', async () => {
+    H.getTimeline.mockResolvedValueOnce({ data: [
+      { evenement: 'nouvelle_version', message: 'Version 2', created_at: '2026-07-18T09:00:00Z' },
+      { evenement: 'verrou_avertissement_pose', message: '', created_at: '2026-07-18T09:00:00Z' },
+    ] })
+    renderPanel()
+    expect(await screen.findByText('Nouvelle version')).toBeInTheDocument()
+    expect(screen.getByText('Avertissement posé')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Historique' })).toBeInTheDocument()
+    expect(screen.queryByText(/timeline|[a-z]_[a-z]/i)).not.toBeInTheDocument()
+  })
+
   it('étoile pleine pour un favori à la réouverture', async () => {
     H.toggleFavori.mockResolvedValueOnce({ data: { favori: false } })
     const store = configureStore({ reducer: { auth: () => ({ user: { username: 'reda', role: 'admin' } }) } })
@@ -106,7 +118,7 @@ describe('WIR70 GedDocumentInsights', () => {
     await waitFor(() => expect(H.getPermissionsEffectives).toHaveBeenCalledWith(42))
     await user.click(screen.getByRole('tab', { name: /Accès/ }))
     expect(await screen.findByText('Sami')).toBeInTheDocument()
-    expect(screen.getByText('heritage_dossier')).toBeInTheDocument()
+    expect(screen.getByText('Hérité du dossier')).toBeInTheDocument()
     fireEvent.click(screen.getByText('CSV'))
     await waitFor(() => expect(H.exportCsv).toHaveBeenCalledWith(42))
   })
@@ -187,7 +199,7 @@ describe('WIR70 GedDocumentInsights', () => {
     await user.click(screen.getByRole('tab', { name: /Accès/ }))
     // Rendu correct des lignes ACL issues de `{lignes:[…]}`, pas de crash.
     expect(await screen.findByText('Sami')).toBeInTheDocument()
-    expect(within(screen.getByTestId('ged-acl')).getByText('lecture')).toBeInTheDocument()
+    expect(within(screen.getByTestId('ged-acl')).getByText('Lecture')).toBeInTheDocument()
     expect(screen.queryByText(/Une erreur est survenue/)).not.toBeInTheDocument()
   })
 

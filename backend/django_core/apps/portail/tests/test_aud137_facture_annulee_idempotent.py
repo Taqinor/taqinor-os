@@ -30,7 +30,7 @@ import json
 import pathlib
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -152,6 +152,7 @@ class FactureAnnuleeNonPayableTests(TestCase):
             CONTRAT['endpoint'], 'GET /api/django/portail/mes-factures/')
 
 
+@override_settings(CMI_ENABLED=True, CMI_MERCHANT_KEY='cle')  # PT-26 : une intention
 class PayerIdempotentTests(TestCase):
     def setUp(self):
         self.company = make_company('aud137-pay-co', 'AUD137 Paiement')
