@@ -28,6 +28,32 @@ const typeLisible = (mime) => {
   return mime?.startsWith('image/') ? 'Image' : 'Fichier'
 }
 
+const titreDuContenu = (infos, nombre) => {
+  if (!infos.mot_de_passe_requis) return nombre > 1 ? `${nombre} documents` : infos.document_nom
+  return nombre > 1 ? `${nombre} documents protégés par un mot de passe` : 'Document protégé par un mot de passe'
+}
+
+/* DT-52 — chaque document du lien, avec son propre téléchargement. */
+function LesDocuments({ documents, occupe, onTelecharger }) {
+  if (!documents.length) return null
+  return (
+    <ul className="grid gap-2" aria-label="Documents du lien">
+      {documents.map((d) => (
+        <li key={d.id} className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium [overflow-wrap:anywhere]">{d.nom}</span>
+            <span className="text-muted-foreground">{typeLisible(d.mime)}</span>
+          </span>
+          <Button type="button" variant="outline" aria-label={`Télécharger ${d.nom}`} disabled={occupe}
+            onClick={() => onTelecharger(d)}>
+            <Download aria-hidden="true" />
+          </Button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function PublicPartagePage() {
   const { token } = useParams()
   // loading | panne | invalid | pret
@@ -56,7 +82,9 @@ export default function PublicPartagePage() {
   useEffect(() => { lire() }, [lire])
 
   const protege = infos?.mot_de_passe_requis
-  const telecharger = async (e) => {
+  const nombre = infos?.nombre ?? 1
+  const plusieurs = nombre > 1
+  const telecharger = async (e, un = null) => {
     e?.preventDefault?.()
     if (throttled || fichier === 'envoi') return
     const sortie = downloadBlobInGesture()
@@ -67,8 +95,10 @@ export default function PublicPartagePage() {
       setTimeout(() => setThrottled(false), THROTTLE_MS)
     }
     try {
-      const res = await gedApi.ouvrirPartagePublic(token, protege ? password : undefined)
-      sortie.deliver(res.data, filenameFromResponse(res, infos.document_nom || 'document'))
+      const voulu = un ? { document: un.id } : { tout: 1 }
+      const res = await gedApi.ouvrirPartagePublic(
+        token, protege ? password : undefined, ...(plusieurs ? [voulu] : []))
+      sortie.deliver(res.data, filenameFromResponse(res, un?.nom || (plusieurs ? 'documents.zip' : infos.document_nom) || 'document'))
       setFichier('fini')
     } catch (err) {
       sortie.win?.close()
@@ -79,7 +109,7 @@ export default function PublicPartagePage() {
   }
 
   const titre = infos?.envoye_par && status === 'pret'
-    ? `Un document envoyé par ${infos.envoye_par}` : 'Document partagé'
+    ? `${plusieurs ? `${nombre} documents envoyés` : 'Un document envoyé'} par ${infos.envoye_par}` : 'Document partagé'
   return (
     <PagePublique titre={titre} societe={infos?.societe} telephone={infos?.telephone}>
       {status === 'loading' && <p role="status">Chargement…</p>}
@@ -91,10 +121,11 @@ export default function PublicPartagePage() {
           <div className="flex items-start gap-3">
             <FileText className="mt-1 size-6 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="break-words font-semibold">{protege ? 'Document protégé par un mot de passe' : infos.document_nom}</p>
-              {!protege && <p className="text-sm text-muted-foreground">{typeLisible(infos.mime)}</p>}
+              <p className="break-words font-semibold">{titreDuContenu(infos, nombre)}</p>
+              {!protege && !plusieurs && <p className="text-sm text-muted-foreground">{typeLisible(infos.mime)}</p>}
             </div>
           </div>
+          {plusieurs && <LesDocuments documents={infos.documents} occupe={fichier === 'envoi'} onTelecharger={(d) => telecharger(null, d)} />}
           {infos.expires_at && (
             <p className="text-sm text-muted-foreground">Ce lien marche jusqu'au {formatDate(infos.expires_at, { long: true })}.</p>
           )}
@@ -109,17 +140,18 @@ export default function PublicPartagePage() {
             {error && <p role="alert" className="page-error">{error}</p>}
             {fichier !== 'panne' && (
               <Button type="submit" size="lg" disabled={fichier === 'envoi' || throttled || (protege && !password)}>
-                <Download aria-hidden="true" /> {fichier === 'envoi' ? 'Téléchargement…' : 'Télécharger'}
+                <Download aria-hidden="true" /> {fichier === 'envoi' ? 'Téléchargement…' : plusieurs ? 'Tout télécharger' : 'Télécharger'}
               </Button>
             )}
+            {plusieurs && <p className="text-sm text-muted-foreground">« Tout télécharger » donne un seul fichier ZIP.</p>}
             {throttled && fichier === 'repos' && (
               <p className="text-sm text-muted-foreground">Patientez quelques secondes avant de réessayer.</p>
             )}
-            {fichier === 'fini' && <p role="status" className="text-sm">Le document est téléchargé.</p>}
+            {fichier === 'fini' && <p role="status" className="text-sm">{plusieurs ? 'C’est téléchargé.' : 'Le document est téléchargé.'}</p>}
           </form>
         </Carte>
       )}
-      {status === 'pret' && fichier === 'panne' && <PanneReseau onReessayer={telecharger} occupe={throttled} />}
+      {status === 'pret' && fichier === 'panne' && <PanneReseau onReessayer={() => telecharger()} occupe={throttled} />}
     </PagePublique>
   )
 }

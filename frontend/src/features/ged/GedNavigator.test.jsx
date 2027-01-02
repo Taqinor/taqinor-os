@@ -520,6 +520,22 @@ describe('GedNavigator — écriture (U14)', () => {
     }))
   })
 
+  it('DT-52 — les documents cochés partent dans un seul lien', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'a.pdf' }, { id: 9, nom: 'b.png' }, { id: 10, nom: 'c.pdf' }]))
+    gedApi.createPartage.mockResolvedValueOnce({ data: { public_url: '/ged/partage/jeton-5' } })
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Sélectionner a.pdf' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner c.pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Partager' }))
+    const fenetre = await screen.findByRole('dialog', { name: 'Partager 2 documents' })
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
+    await waitFor(() => expect(gedApi.createPartage).toHaveBeenCalledWith(
+      expect.objectContaining({ document: 8, autres_documents: [10] })))
+  })
+
   it('ADOC22 — « Fusionner » absent pour une sélection non PDF', async () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
     gedApi.getDossiers.mockResolvedValue(ok([

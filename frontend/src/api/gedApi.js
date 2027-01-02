@@ -351,11 +351,12 @@ const gedApi = {
   // sans mot de passe, POST `{password}` sinon (jamais en query string —
   // ASEC39). Réponse en blob ; un corps d'erreur JSON est relu pour que
   // `errMessage` affiche le message du serveur (dont « Trop d'essais »).
-  ouvrirPartagePublic: (token, password) => {
+  // DT-52 — `voulu` : { document } en choisit un, { tout: 1 } les rend en ZIP.
+  ouvrirPartagePublic: (token, password, voulu) => {
     const url = `/ged/public/${token}/`
     const req = password
-      ? api.post(url, { password }, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
-      : api.get(url, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
+      ? api.post(url, { password }, { ...SANS_TOAST, params: voulu, responseType: 'blob', timeout: DELAI_FICHIER_MS })
+      : api.get(url, { ...SANS_TOAST, params: voulu, responseType: 'blob', timeout: DELAI_FICHIER_MS })
     return req.catch(async (err) => {
       const data = err?.response?.data
       if (data && typeof data.text === 'function') {

@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Folder, FolderOpen, FileText, Loader2, Inbox, RefreshCw, Plus, Pencil, Upload, MoveRight,
-  Trash2, Link2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
+  Trash2, Link2, Share2, X, Download, Tag as TagIcon, FileUp, MessageCircleQuestion,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import {
@@ -205,6 +205,10 @@ export default function GedNavigator() {
     else next.add(id)
     return next
   })
+  const partagerLaSelection = () => {
+    const [document, ...autres] = documents.filter((d) => selectedIds.has(d.id))
+    setPartageDoc({ document, autres })
+  }
   const toggleSelectAll = () => setSelectedIds((prev) => (
     prev.size === documents.length && documents.length > 0
       ? new Set()
@@ -345,7 +349,7 @@ export default function GedNavigator() {
   const [modifierDoc, setModifierDoc] = useState(null)
 
   const gestes = {
-    partager: setPartageDoc, lier: setLierDoc, apercu: (doc) => setApercu({ doc }), deplacer: setDeplacerDoc, details: setInsightsDoc,
+    partager: (doc) => setPartageDoc({ document: doc }), lier: setLierDoc, apercu: (doc) => setApercu({ doc }), deplacer: setDeplacerDoc, details: setInsightsDoc,
     modifier: setModifierDoc, nouvelleVersion: setNouvelleVersionDoc, office: officeOuvrirAction,
     ocr: ocrPieceAction, cycleVie: setCycleVieDoc, reserver: checkOut, liberer: checkIn,
     prevenir: toggleVerrouAvertissement, corbeille: mettreEnCorbeille,
@@ -474,6 +478,12 @@ export default function GedNavigator() {
                           <FileText className="size-4" aria-hidden="true" /> Fusionner
                         </Button>
                       )}
+                      {/* DT-52 — les documents cochés partent dans UN lien. */}
+                      {peutEnvoyer && (
+                        <Button size="sm" variant="outline" onClick={partagerLaSelection}>
+                          <Share2 className="size-4" aria-hidden="true" /> Partager
+                        </Button>
+                      )}
                       {/* XGED14 — ZIP de la sélection (wrapper dédié, jamais operationsLot). */}
                       <Button size="sm" variant="outline"
                         onClick={bulkZip} disabled={bulkBusy}>
@@ -582,7 +592,7 @@ export default function GedNavigator() {
           onDone={() => { setImportMasseDlg(false); reloadDocuments() }}
         />
       )}
-      {partageDoc && <PartageDialog document={partageDoc} onClose={() => setPartageDoc(null)} />}
+      {partageDoc && <PartageDialog {...partageDoc} onClose={() => setPartageDoc(null)} />}
       {lierDoc && <LierDialog document={lierDoc} onClose={() => setLierDoc(null)} />}
       {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}

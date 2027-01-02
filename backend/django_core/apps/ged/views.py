@@ -76,7 +76,8 @@ from .models import (
     ValidationOcrDocument, VueGedEnregistree,
 )
 from .infos_publiques import infos_depot
-from .reponses import reponse_fichier
+from .partage_plusieurs import partages_d_un_document, servir_partage
+from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
     AclGedSerializer,
     AnnotationDocumentSerializer, ArchivageLegalSerializer, CabinetSerializer,
@@ -129,17 +130,6 @@ GED_GOUVERNANCE = 'ged_gouvernance'
 GOUVERNANCE_ACTIONS = (
     'placer_legal_hold', 'lever_legal_hold', 'caviarder', 'purger',
 )
-
-# GED20 — Formats affichables inline (PDF, images, texte). Tout le reste →
-# téléchargement forcé (attachment). Partagé entre l'aperçu authentifié (GED14)
-# et le partage public tokenisé (GED20).
-# ADOC8 — `text/html` n'est JAMAIS servi inline (script exécuté sur l'origine
-# ERP) ; toute réponse binaire GED porte en plus une CSP « sandbox ».
-_INLINE_MIMES = {
-    'application/pdf',
-    'image/png', 'image/jpeg', 'image/webp', 'image/gif',
-    'text/plain', 'text/csv',
-}
 
 
 class _CsvOrJSONRenderer(JSONRenderer):
@@ -2741,7 +2731,7 @@ class PartageGedViewSet(PartageEcritureMixin, CorpsObjetMixin, TenantMixin, view
             document_id__in=selectors.document_ids_visibles(self.request.user))
         document = self.request.query_params.get('document')
         if document:
-            qs = qs.filter(document_id=document)
+            qs = partages_d_un_document(qs, document)
         actif = choix_ou_400(self.request, 'actif', oa.FLAG)
         if actif in ('1', 'true'):
             qs = qs.filter(actif=True)
@@ -4761,53 +4751,9 @@ def public_partage(request, token):
             {'detail': "Mot de passe requis ou incorrect pour ce document."},
             status=status.HTTP_403_FORBIDDEN))
 
-    # statut == PARTAGE_OK — on sert le contenu de la version courante.
-    version = selectors.latest_version(partage.document)
-    if version is None:
-        return _ged_noindex(Response(
-            {'detail': "Aucun fichier disponible pour ce document."},
-            status=status.HTTP_404_NOT_FOUND))
-
-    # Consomme le quota AVANT de servir : un GET concurrent ne peut pas dépasser
-    # `quota_max` (incrément atomique conditionnel). Si le quota vient d'être
-    # épuisé par un autre accès, on renvoie 410 sans servir.
-    if not services.consume_partage_download(partage):
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de partage a expiré ou n'est plus disponible."},
-            status=status.HTTP_410_GONE))
-
-    data, err = _lire_version(version)  # ASEC37
-    if err:
-        return _ged_noindex(Response(
-            {'detail': "Document indisponible pour le moment."},
-            status=status.HTTP_404_NOT_FOUND))
-
-    mime = version.mime or 'application/octet-stream'
-    safe_name = nom_fichier_sur(version.filename or partage.document.nom
-                                or 'document')
-
-    # GED21 — Contrôle de diffusion sur le lien PUBLIC : on filigrane le contenu
-    # servi si CE partage est marqué (`partage.watermark`) OU si le document est
-    # globalement marqué (`document.watermark_diffusion`). La société vient du
-    # document (jamais de la requête publique). Best-effort : dégrade à
-    # l'original si la lib manque ; flux byte-identique quand aucun drapeau n'est
-    # posé. Aucun statut ni binaire stocké n'est modifié.
-    if (getattr(partage, 'watermark', False)
-            or getattr(partage.document, 'watermark_diffusion', False)):
-        label = services.watermark_label(company=partage.document.company)
-        data, marked = services.apply_watermark(data, mime, label)
-        if marked and mime in services._WATERMARK_IMAGE_MIMES:
-            mime = 'image/png'
-
-    disposition = 'inline' if mime in _INLINE_MIMES else 'attachment'
-
-    # GED35 — journalise l'accès PUBLIC (utilisateur anonyme, best-effort).
-    from .models import ACCES_PUBLIC
-    services.journaliser_acces(
-        partage.document, utilisateur=None, type_acces=ACCES_PUBLIC,
-        adresse_ip=_ip_client(request), source_ref=selectors.source_du_partage(partage.pk))
-
-    return _ged_noindex(reponse_fichier(data, mime, disposition, safe_name))
+    # statut == PARTAGE_OK — DT-52 : un fichier du lien, ou tous à la fois.
+    return _ged_noindex(servir_partage(
+        partage, request.query_params, lire=_lire_version, ip=_ip_client(request)))
 
 
 # ── XGED7 — Endpoint PUBLIC (sans login) de DÉPÔT par jeton ──────────────────

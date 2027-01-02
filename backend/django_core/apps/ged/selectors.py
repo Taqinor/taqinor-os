@@ -591,7 +591,7 @@ def partages_for_company(company):
         document=OuterRef('document'),
         source_ref=Concat(Value(source_du_partage('')), Cast(OuterRef('pk'), CharField())),
     ).order_by('-created_at')
-    return PartageGed.objects.filter(company=company).annotate(
+    return PartageGed.objects.filter(company=company).prefetch_related('autres_documents').annotate(
         derniere_ouverture=Subquery(ouvertures.values('created_at')[:1]))
 
 

@@ -36,7 +36,7 @@ from pgvector.django import VectorField
 
 from core.models import TenantModel  # SCA4 — socle multi-tenant
 
-from .modeles_liens import DemandeSurFiche
+from .modeles_liens import DemandeSurFiche, PartageDePlusieurs
 
 # GED12 — dimension du vecteur d'embedding documentaire (clé-gated). Aligné sur
 # les embeddings Zhipu/OpenAI-compatibles (1024). Fixe : changer la dimension
@@ -1214,7 +1214,7 @@ def _default_partage_token():
     return secrets.token_urlsafe(32)
 
 
-class PartageGed(models.Model):
+class PartageGed(PartageDePlusieurs):
     """GED20 — Partage public d'un document par lien tokenisé.
 
     Génère un lien PUBLIC (sans login) vers un document GED, authentifié par un

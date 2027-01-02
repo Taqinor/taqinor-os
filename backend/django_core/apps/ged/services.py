@@ -18,7 +18,7 @@ from core.parseurs import sans_nul
 from core.pdf import render_pdf
 
 from .demandes_pieces import matcher_depot_demandes
-from .liens import fin_de_lien
+from .liens import fin_de_lien, nom_libre
 from .models import (
     LIFECYCLE_OBSOLETE, Cabinet, DepotPublic, Document, DocumentVersion, Folder, RoutageDocumentaire,
 )
@@ -5675,14 +5675,7 @@ def zipper_documents(documents):
             if err:
                 erreurs.append({'document': document.pk, 'erreur': err})
                 continue
-            name = version.filename or f'{document.nom}'
-            base_name = name
-            i = 1
-            while name in used_names:
-                stem, _, ext = base_name.rpartition('.')
-                name = f'{stem or base_name}-{i}.{ext}' if ext else f'{base_name}-{i}'
-                i += 1
-            used_names.add(name)
+            name = nom_libre(version.filename or f'{document.nom}', used_names)
             zf.writestr(name, data)
     return buf.getvalue(), erreurs
 

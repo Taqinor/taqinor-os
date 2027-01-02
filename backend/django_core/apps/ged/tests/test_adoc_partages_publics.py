@@ -259,8 +259,8 @@ class PiecesDUneFicheTests(TestCase):
             uploaded_by=qui or self.chef)
 
     def classer(self, nom, co, **donnees):
-        cab = Cabinet.objects.create(company=co, nom=f'Cab {nom}')
-        dossier = Folder.objects.create(company=co, cabinet=cab, nom='Factures')
+        cab, _ = Cabinet.objects.get_or_create(company=co, nom=f'Cab {nom}')
+        dossier, _ = Folder.objects.get_or_create(company=co, cabinet=cab, nom='Factures')
         doc = Document.objects.create(company=co, folder=dossier, nom=nom, custom_data=donnees)
         DocumentVersion.objects.create(
             company=co, document=doc, version=1, file_key=f'attachments/{nom}', filename=nom,
@@ -461,6 +461,45 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(lus[ouvert.pk][:10], timezone.localdate().isoformat())
         self.assertIsNone(lus[jamais.pk])
         self.assertEqual(Notification.objects.count(), avant)
+
+    def envoyer_ensemble(self, noms, **champs):
+        docs = [self.classer(nom, self.co) for nom in noms]
+        return docs, auth(self.chef).post(f'{BASE}partages/', {
+            'document': docs[0].pk, 'autres_documents': [d.pk for d in docs[1:]], **champs}, format='json')
+
+    def test_dt52_quatre_pieces_dans_un_lien_et_tout_telecharger(self):
+        import io
+        import zipfile
+        docs, cree = self.envoyer_ensemble(['plan.pdf', 'plan.pdf', 'devis.pdf', 'cin.pdf'])
+        self.assertEqual(cree.status_code, 201, cree.data)
+        adresse = f"{BASE}public/{cree.data['token']}/"
+        annonces = APIClient().get(f'{adresse}infos/').data['documents']
+        self.assertEqual([d['id'] for d in annonces], [d.pk for d in docs])
+        self.assertEqual([d['nom'] for d in annonces], ['plan.pdf', 'plan.pdf', 'devis.pdf', 'cin.pdf'])
+        with mock.patch('apps.ged.views.fetch_attachment', side_effect=lambda cle: (cle.encode(), None)):
+            tout = APIClient().get(adresse, {'tout': '1'})
+            seul = APIClient().get(adresse, {'document': docs[2].pk})
+            self.assertEqual(APIClient().get(adresse, {'document': self.classer('x.pdf', self.co).pk}).status_code, 404)
+        self.assertEqual(tout['Content-Type'], 'application/zip')
+        recus = zipfile.ZipFile(io.BytesIO(tout.content))
+        self.assertEqual(recus.namelist(), ['plan.pdf', 'plan-1.pdf', 'devis.pdf', 'cin.pdf'])
+        self.assertIn('devis.pdf', seul['Content-Disposition'])
+        # Chaque pièce sait qu'elle est partie, avec combien d'autres ; une pièce jetée n'est plus servie.
+        du_dernier = auth(self.chef).get(f'{BASE}partages/', {'document': docs[3].pk}).data['results']
+        self.assertEqual([len(p['autres_documents']) for p in du_dernier], [3])
+        services.mettre_en_corbeille(docs[2], self.chef)
+        self.assertEqual(len(APIClient().get(f'{adresse}infos/').data['documents']), 3)
+
+    def test_dt52_jamais_une_piece_d_une_autre_societe_ni_un_nom_avant_le_mot_de_passe(self):
+        ailleurs = self.classer('secret.pdf', self.autre)
+        refus = auth(self.chef).post(f'{BASE}partages/', {
+            'document': self.classer('a.pdf', self.co).pk, 'autres_documents': [ailleurs.pk]}, format='json')
+        self.assertEqual(refus.status_code, 404)
+        _docs, garde = self.envoyer_ensemble(['un.pdf', 'deux.pdf'], password='s3cret')
+        lu = APIClient().get(f"{BASE}public/{garde.data['token']}/infos/")
+        self.assertEqual((lu.data['documents'], lu.data['nombre']), ([], 2))
+        self.assertNotIn('deux.pdf', lu.content.decode())
+        self.assertEqual(APIClient().get(f"{BASE}public/{garde.data['token']}/", {'tout': '1'}).status_code, 403)
 
     def test_dt31_un_fichier_recu_par_lien_dit_d_ou_il_vient(self):
         dossier = self.classer('plan.pdf', self.co).folder

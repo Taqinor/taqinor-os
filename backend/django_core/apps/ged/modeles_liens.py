@@ -17,3 +17,12 @@ class DemandeSurFiche(models.Model):
 
     class Meta:
         abstract = True
+
+
+class PartageDePlusieurs(models.Model):
+    """DT-52 — les autres documents du même lien, après le premier."""
+    autres_documents = models.ManyToManyField(
+        'ged.Document', blank=True, related_name='partages_a_plusieurs')
+
+    class Meta:
+        abstract = True

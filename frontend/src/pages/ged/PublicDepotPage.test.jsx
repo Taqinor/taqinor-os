@@ -166,6 +166,20 @@ describe('ASEC77 PublicPartagePage', () => {
     await waitFor(() => expect(livrer).toHaveBeenCalledWith(pdf, 'Devis villa.pdf'))
   })
 
+  it('DT-52 — plusieurs documents : un seul, ou tous en un fichier', async () => {
+    gedApi.getPartagePublic.mockResolvedValue({ data: { ...INFOS, nombre: 2, documents: [
+      { id: 1, nom: 'plan.pdf', mime: 'application/pdf' }, { id: 2, nom: 'toit.jpg', mime: 'image/jpeg' }] } })
+    gedApi.ouvrirPartagePublic.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    renderPartage('/ged/partage/tok-9')
+    expect(await screen.findByRole('heading', { name: '2 documents envoyés par Salma' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Télécharger toit.jpg' }))
+    await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenLastCalledWith('tok-9', undefined, { document: 2 }))
+    await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'toit.jpg'))
+    await userEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }))
+    await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenLastCalledWith('tok-9', undefined, { tout: 1 }))
+    await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'documents.zip'))
+  })
+
   it('demande le mot de passe, envoyé hors de l’adresse, sans dire le nom du document', async () => {
     gedApi.getPartagePublic.mockResolvedValue({ data: GARDE })
     gedApi.ouvrirPartagePublic.mockResolvedValueOnce({ data: new Blob(['x']), headers: {} })

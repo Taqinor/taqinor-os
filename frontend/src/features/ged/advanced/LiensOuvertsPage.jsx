@@ -15,7 +15,7 @@ import { formatDate } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { toutesLesPages, useChargementGed } from './shared.js'
 import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
-import { libelleOuvertures } from '../libellesDetails'
+import { avecLesAutres, libelleOuvertures } from '../libellesDetails'
 import { toastSiMuet } from '../listesGed'
 import { usePeutCouperUnLien, usePeutEnvoyerUnLien } from '../droits'
 import { copierAdresse } from '../dureeLien'
@@ -26,7 +26,7 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 function depuisPartage(p) {
   return {
-    id: `partage-${p.id}`, cle: p.id, type: 'partage', titre: p.document_nom || 'Document',
+    id: `partage-${p.id}`, cle: p.id, type: 'partage', titre: [p.document_nom || 'Document', avecLesAutres(p)].filter(Boolean).join(' '),
     nature: "Partage d'un fichier", auteur: p.created_by_nom, auteurId: p.created_by, fin: p.expires_at, creeLe: p.created_at,
     passe: libelleOuvertures(p),
     adresse: p.token ? `/ged/partage/${p.token}` : null,

@@ -46,6 +46,12 @@ export const libelleAcces = (code) => ACCES[code] ?? lisible(code)
 export const libelleOrigine = (code) => ORIGINES[code] ?? lisible(code)
 export const libelleNiveau = (code) => NIVEAUX[code || 'aucune'] ?? lisible(code)
 
+/** DT-52 — « avec 3 autres documents », pour un lien qui en porte plusieurs. */
+export function avecLesAutres({ autres_documents: autres }, suite = '') {
+  const n = autres?.length ?? 0
+  return n ? `avec ${n} autre${n > 1 ? 's' : ''} document${n > 1 ? 's' : ''}${suite}` : ''
+}
+
 /** DT-51 — quand et combien de fois un lien a été ouvert ; les ouvertures
     d'avant le 02/01/2027 ont un nombre, pas de date. */
 export function libelleOuvertures({ telechargements: fois, derniere_ouverture: derniere }) {

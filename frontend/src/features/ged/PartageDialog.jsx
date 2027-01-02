@@ -6,7 +6,7 @@ import gedApi from '../../api/gedApi'
 import { Button, Checkbox, Input, toast } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
 import { formatDate } from '../../lib/format'
-import { libelleOuvertures } from './libellesDetails'
+import { avecLesAutres, libelleOuvertures } from './libellesDetails'
 import { toastSiMuet, toutesLesPages } from './listesGed'
 import { FenetreDateDeFin, FenetreLien } from './LienPublic'
 
@@ -27,6 +27,8 @@ function MotDePasse({ valeur, onValeur }) {
   )
 }
 
+const AUCUN = []
+
 function DejaEnvoyes({ liens, onCouper, onDate }) {
   if (!liens.length) return null
   return (
@@ -39,7 +41,7 @@ function DejaEnvoyes({ liens, onCouper, onDate }) {
             <span className="min-w-0 flex-1">
               <span className="block">Créé le {formatDate(l.created_at)}{l.created_by_nom ? ` par ${l.created_by_nom}` : ''}</span>
               <span className="block text-xs text-muted-foreground">
-                {libelleOuvertures(l)}
+                {avecLesAutres(l, ' · ')}{libelleOuvertures(l)}
                 {l.expires_at ? ` · se termine le ${formatDate(l.expires_at)}` : ' · sans date de fin'}
               </span>
             </span>
@@ -58,30 +60,33 @@ function DejaEnvoyes({ liens, onCouper, onDate }) {
   )
 }
 
-export default function PartageDialog({ document: doc, onClose }) {
+/** `autres` : les documents envoyés dans le même lien que `document` (DT-52). */
+export default function PartageDialog({ document: doc, autres = AUCUN, onClose }) {
+  const ensemble = autres.length > 0
   const [motDePasse, setMotDePasse] = useState('')
   const [liens, setLiens] = useState([])
   const [aDater, setADater] = useState(null)
   const { confirm } = useConfirmDialog()
 
   useEffect(() => {
+    if (ensemble) return undefined
     let alive = true
     toutesLesPages(gedApi.getPartages, { document: doc.id, actif: 1 })
       .then((liste) => { if (alive) setLiens(liste.filter((l) => l.is_accessible)) })
       .catch((err) => toastSiMuet(err, 'Les liens déjà envoyés n’ont pas pu être lus.'))
     return () => { alive = false }
-  }, [doc.id])
+  }, [doc.id, ensemble])
 
   const creer = async (fin) => {
     const { data } = await gedApi.createPartage({
-      document: doc.id, expires_at: fin, password: motDePasse.trim() || undefined,
+      document: doc.id, ...(ensemble && { autres_documents: autres.map((d) => d.id) }), expires_at: fin, password: motDePasse.trim() || undefined,
     })
     return `${window.location.origin}${data.public_url}`
   }
   const couper = async (lien) => {
     const ok = await confirm({
       title: 'Couper ce lien ?',
-      description: "La personne qui a l'adresse verra que le lien n'est plus valable.",
+      description: `La personne qui a l'adresse verra que le lien n'est plus valable.${lien.autres_documents?.length ? ' Il portait aussi d’autres documents, coupés avec lui.' : ''}`,
       confirmLabel: 'Couper le lien',
       destructive: true,
     })
@@ -106,8 +111,8 @@ export default function PartageDialog({ document: doc, onClose }) {
   }
   return (
     <FenetreLien
-      titre={`Partager « ${doc.nom} »`}
-      description="Toute personne qui a ce lien peut ouvrir ce fichier. Elle ne voit rien d'autre."
+      titre={ensemble ? `Partager ${autres.length + 1} documents` : `Partager « ${doc.nom} »`}
+      description={`Toute personne qui a ce lien peut ouvrir ${ensemble ? 'ces documents' : 'ce fichier'}. Elle ne voit rien d'autre.`}
       creer={creer}
       onClose={onClose}
       reglages={<MotDePasse valeur={motDePasse} onValeur={setMotDePasse} />}

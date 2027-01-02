@@ -24,6 +24,7 @@ from .models import (
     TypeChampSignature, ValidationOcrDocument, VueGedEnregistree,
 )
 from .auteur_document import AuteurDuDocument
+from .partage_plusieurs import AutresDocumentsMixin
 from . import services
 from .corps_requete import (
     EmailSignataire, GroupeConditionsField, SectionsModeleField, arbre_canonique,
@@ -702,7 +703,7 @@ def voit_les_coordonnees(context):
     return bool(user and user.is_authenticated and user.can_view_client_pii)
 
 
-class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
+class PartageGedSerializer(AutresDocumentsMixin, IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
                            serializers.ModelSerializer):
     """GED20 — Partage public d'un document par lien tokenisé.
 
@@ -736,7 +737,7 @@ class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     class Meta:
         model = PartageGed
         fields = [
-            'id', 'document', 'document_nom', 'token', 'public_url',
+            'id', 'document', 'document_nom', 'autres_documents', 'token', 'public_url',
             'expires_at', 'password', 'has_password', 'quota_max',
             'telechargements', 'derniere_ouverture', 'quota_exhausted', 'is_expired', 'is_accessible',
             # GED21 — filigrane ce lien public (contrôle de diffusion).
@@ -810,10 +811,12 @@ class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
 
     def create(self, validated_data):
         raw_password = validated_data.pop('password', None)
+        autres = validated_data.pop('autres_documents', [])
         instance = PartageGed(**validated_data)
         if raw_password is not None:
             instance.set_password(raw_password)
         instance.save()
+        instance.autres_documents.set(autres)
         return instance
 
     def update(self, instance, validated_data):
