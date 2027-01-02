@@ -269,10 +269,11 @@ def register_failed_login(user, ip=None):
         from .journal_comptes import tracer
         tracer(None, user, 'Connexion bloquée', detail, champ='verrou')
         try:
-            from apps.audit.recorder import record
-            from apps.audit.models import AuditLog
+            # Registre de ``core`` : ce module est atteint depuis ``ventes``,
+            # qui n'importe jamais ``apps.audit``.
+            from core.audit_registry import record
             record(
-                AuditLog.Action.SECURITY_ALERT, user=user,
+                'security_alert', user=user,
                 actor_username=user.username,
                 company=getattr(user, 'company', None), detail=detail)
         except Exception:

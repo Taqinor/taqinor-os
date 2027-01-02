@@ -11,6 +11,7 @@ from rest_framework.permissions import BasePermission
 from authentication.permissions import IsAuthenticatedInterne
 
 from . import data_explorer
+from .conflit_etat import ConflitEtat
 from .passe_outre import est_directeur
 from .scheduled_export import planification_lisible
 
@@ -54,7 +55,9 @@ def _exiger_jeu_connu(jeu):
     try:
         data_explorer.get_dataset(jeu)
     except data_explorer.DatasetInconnu:
-        raise ValidationError({'dataset': ["Ce jeu de données n'existe pas."]}) from None
+        # ENF11 — le registre des jeux est un état du serveur, que le schéma
+        # n'énumère pas : corps conforme, 409.
+        raise ConflitEtat({'dataset': ["Ce jeu de données n'existe pas."]}) from None
 
 
 def exiger_directeur_pour_les_exports(user, tache):

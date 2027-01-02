@@ -1504,7 +1504,7 @@ class DepotPublicSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
 class ExigenceDossierSerializer(ChampsStrictsSansDecimalMixin,
                                 SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     """XGED8 — Modèle de checklist de pièces requises."""
-    folder_nom = serializers.CharField(source='folder.nom', read_only=True, default=None)
+    folder_nom = serializers.CharField(source='folder.nom', read_only=True, allow_null=True)
     same_company_fields = ('cabinet', 'folder')
 
     class Meta:

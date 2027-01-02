@@ -9,6 +9,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from core.conflit_etat import ConflitEtat
+from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 
 from . import invitations
 from .corps_requetes import ID_COMPTE
@@ -62,6 +63,16 @@ _ENVOI = inline_serializer('InvitationReponse', {
 })
 
 
+#: ENF11 — règle de ``_exiger_mot_de_passe`` publiée au schéma : un rôle, et une
+#: adresse ou un identifiant non vide.
+_INVITER_CORPS = {EXTENSION_CORPS_RESSERRE: {
+    'required': ['role'],
+    'properties': {'role': {'type': 'integer'}},
+    'anyOf': [
+        {'required': [champ], 'properties': {champ: {'type': 'string', 'minLength': 1}}}
+        for champ in ('email', 'username')]}}
+
+
 class InvitationViewSet(GesteCompteViewSet):
     def _invite(self):
         """Le compte invité que l'acteur peut gérer ; 409 s'il a déjà servi."""
@@ -84,7 +95,8 @@ class InvitationViewSet(GesteCompteViewSet):
         return Response({'compte': compte, 'courriel_parti': parti},
                         status=statut)
 
-    @extend_schema(request=InvitationSerializer, responses={201: _ENVOI})
+    @extend_schema(request=InvitationSerializer, responses={201: _ENVOI},
+                   extensions=_INVITER_CORPS)
     def inviter(self, request):
         from apps.identity.selectors import local_password_login_blocked
         demande = InvitationSerializer(

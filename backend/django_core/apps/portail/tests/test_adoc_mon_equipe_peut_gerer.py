@@ -62,6 +62,7 @@ class MonEquipePeutGererTests(TestCase):
     def test_renvoyer_une_invitation_en_attente(self):
         attente = InvitationPortail.objects.get(company=self.co, statut='en_attente')
         InvitationPortail.objects.filter(pk=attente.pk).update(expire_le=timezone.now())
+        avant_renvoi = timezone.now()
         api = APIClient()
         url = f'{URL}{attente.pk}/renvoyer/'
         api.force_authenticate(user=self.membre)
@@ -71,7 +72,7 @@ class MonEquipePeutGererTests(TestCase):
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(set(res.json()), set(CONTRAT['renvoi']['reponses']['200']))
         attente.refresh_from_db()
-        self.assertGreater(attente.expire_le, timezone.now() + timedelta(days=6))
+        self.assertGreater(attente.expire_le, avant_renvoi + timedelta(days=6))
         acceptee = InvitationPortail.objects.get(company=self.co, statut='acceptee')
         self.assertEqual(api.post(f'{URL}{acceptee.pk}/renvoyer/').status_code, 404)
 

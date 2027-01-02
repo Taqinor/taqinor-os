@@ -20,7 +20,6 @@ backend/django_core/apps/crm/public_chat_views.py::_append_transcript  # tâche 
 backend/django_core/apps/facturation/views/remise_encaissement.py::perform_destroy  # tâche ACNC du plan facturation
 backend/django_core/apps/ged/services.py::classer_signature_completee  # tâche ACNC à trier, propriétaire ged
 backend/django_core/apps/ged/services.py::marquer_signe  # tâche ACNC à trier, propriétaire ged
-backend/django_core/apps/ged/services.py::relancer_demande_document  # tâche ACNC à trier, propriétaire ged
 backend/django_core/apps/installations/services.py::appliquer_statut_document  # tâche ACNC du plan chantiers
 backend/django_core/apps/installations/services.py::contre_transferer_stock_livraison  # tâche ACNC du plan chantiers
 backend/django_core/apps/installations/services.py::snapshot_revision_kit  # tâche ACNC du plan chantiers

@@ -163,7 +163,7 @@ class _RegleRoutageCiblePubliee(OpenApiSerializerExtension):
     """ERR-ENF11-FUZZ-NOTIFICATIONS — « cibler soit un rôle, soit un
     utilisateur » (``NotificationRoutingRuleSerializer.validate``) PUBLIÉ au
     corps de création / remplacement : ``{event_type}`` seul passait pour
-    conforme et répondait 400. Le PATCH (partiel) garde le schéma brut.
+    conforme et répondait 400. Le PATCH (partiel) n'exige aucune cible.
     Aucune énumération dans les branches (le post-traitement des enums ne
     renomme rien)."""
     target_class = RegleRoutageEcritureSerializer
@@ -171,7 +171,20 @@ class _RegleRoutageCiblePubliee(OpenApiSerializerExtension):
     def map_serializer(self, auto_schema, direction):
         schema = auto_schema._map_serializer(
             self.target, direction, bypass_extensions=True)
-        if direction != 'request' or auto_schema.method == 'PATCH':
+        if direction != 'request':
+            return schema
+        # Un rôle de la société exclut niveau d'accès et personne (« un seul
+        # destinataire ») — création, remplacement et PATCH.
+        schema = {**schema, 'not': {
+            'required': ['target_company_role'],
+            'properties': {'target_company_role': {'type': 'integer'}},
+            'anyOf': [
+                {'required': ['target_role'],
+                 'properties': {'target_role': {'type': 'string', 'minLength': 1}}},
+                {'required': ['target_user'],
+                 'properties': {'target_user': {'type': 'integer'}}},
+            ]}}
+        if auto_schema.method == 'PATCH':
             return schema
         return {**schema, 'anyOf': [
             {'properties': {'target_role': {'type': 'string'}},

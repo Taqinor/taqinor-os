@@ -177,13 +177,13 @@ class ScheduledExportViewSetTests(TestCase):
         api, base = APIClient(), '/api/django/core/scheduled-exports/'
         api.force_authenticate(self.admin)
         resp = api.post(base, {'titre': 'E', 'dataset': 'nimporte'}, format='json')
-        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.status_code, 409, resp.data)
         self.assertIn('dataset', resp.data)
         self.assertFalse(ScheduledExport.objects.filter(dataset='nimporte').exists())
         # Un ancien export dont le jeu n'existe plus se met encore en pause.
         vieux = ScheduledExport.objects.create(company=self.company, titre='V', dataset='parti')
         self.assertEqual(api.patch(f'{base}{vieux.pk}/', {'actif': False}, format='json').status_code, 200)
-        self.assertEqual(api.patch(f'{base}{vieux.pk}/', {'dataset': 'autre'}, format='json').status_code, 400)
+        self.assertEqual(api.patch(f'{base}{vieux.pk}/', {'dataset': 'autre'}, format='json').status_code, 409)
 
     def test_company_isolation_on_list(self):
         ScheduledExport.objects.create(

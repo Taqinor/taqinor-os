@@ -29,6 +29,7 @@ test('la section couvre les 4 panneaux', () => {
   assert.match(SECTION, /function RoutingRulesPanel/)
   assert.match(SECTION, /function CalendrierPanel/)
   assert.match(SECTION, /<AnnoncesPanel/)
+  assert.match(ANNONCES, /export default function AnnoncesPanel/)
   assert.match(SECTION, /function WhatsAppTemplatesPanel/)
   // Actions clés câblées.
   assert.match(SECTION, /notificationsApi\.saveRoutingRule\(null,/)

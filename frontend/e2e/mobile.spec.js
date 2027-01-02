@@ -167,12 +167,16 @@ test('E16+: an edit modal fits the iPhone viewport (no off-screen crop)', async 
   })
   await createForm.locator('input:not([type])').first().fill(username)
   await createForm.locator('input[type="email"]').fill(`${username}@e2e.local`)
-  await createForm.locator('input[type="password"]').fill('Az9ployxQ!')
+  await expect(createForm.locator('input[type="password"]')).toHaveCount(0) // DEC-7 : un lien, jamais un mot de passe tapé
   // Le rôle par défaut est renseigné de façon ASYNCHRONE (après le chargement de
   // /roles/). Soumettre avant qu'il n'arrive POSTe un rôle vide → 400. On attend
   // donc que le sélecteur quitte son texte de remplacement avant de créer.
   await expect(page.locator('#new-role')).not.toContainText('Choisir un rôle')
   await createForm.getByRole('button', { name: 'Créer', exact: true }).click()
+  // Sans envoi de courriels réglé (CI), la fenêtre du lien s'ouvre d'elle-même.
+  const lien = page.getByRole('dialog', { name: `Inviter ${username}@e2e.local` })
+  await lien.waitFor({ timeout: 5000 }).then(() => page.keyboard.press('Escape'), () => {})
+  await expect(lien).toHaveCount(0)
 
   // M154 — Au format iPhone (< 640px), le DataTable des utilisateurs replie ses
   // lignes en CARTES (`[data-dt-cards]`) ; la table desktop passe en

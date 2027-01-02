@@ -141,10 +141,10 @@ def purger_tenant(company, user=None, now=None):
 def _journaliser(company, user, message):
     """Journal d'audit best-effort (ne bloque jamais l'opération)."""
     try:
-        from apps.audit.recorder import record
-        from apps.audit.models import AuditLog
-        record(AuditLog.Action.STATUS, user=user, company=company,
-               detail=message)
+        # Registre du socle : ``authentication`` est importé par les services
+        # métier, il ne doit pas tirer le satellite audit (contrat import-linter).
+        from core.audit_registry import record
+        record('status', user=user, company=company, detail=message)
     except Exception:
         pass
 

@@ -78,7 +78,8 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
-from .infos_publiques import de_qui, deja_recu_par_le_lien, infos_depot, recu_par_le_lien, reponse_lien_ferme
+from .infos_publiques import (
+    de_qui, deja_recu_par_le_lien, infos_depot, recu_par_le_lien, refus_quota, reponse_lien_ferme)
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
@@ -4737,20 +4738,9 @@ def public_depot(request, token):
     deja, empreinte = deja_recu_par_le_lien(depot, file)
     if deja:  # « Réessayer » après une réponse perdue.
         return _ged_noindex(Response(recu_par_le_lien(depot, deja)))
-    # ADOC23 — quota du LIEN puis de la SOCIÉTÉ, AVANT tout stockage.
-    taille = int(getattr(file, 'size', 0) or 0)
-    if depot.quota_octets is not None and \
-            depot.octets_deposes + taille > depot.quota_octets:
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de dépôt a atteint son quota d'octets."},
-            status=status.HTTP_410_GONE))
-    try:
-        services.assert_quota_disponible(
-            depot.company, octets_supplementaires=taille)
-    except QuotaDepasseError:
-        return _ged_noindex(Response(
-            {'detail': 'Quota de stockage atteint : dépôt impossible.'},
-            status=status.HTTP_403_FORBIDDEN))
+    refus = refus_quota(depot, file)
+    if refus:
+        return _ged_noindex(Response(refus[0], status=refus[1]))
     meta, err = store_attachment(file)
     if err:
         return _ged_noindex(Response(

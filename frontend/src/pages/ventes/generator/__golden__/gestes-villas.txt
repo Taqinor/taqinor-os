@@ -206,8 +206,8 @@ Lots / multi-sites
 Afficher
 Pièces jointes
 0 pièce(s) jointe(s)
-Glissez un fichier ici ou cliquez pour choisir
-PDF · PNG · JPEG · WEBP — max 10,0 Mo
+Glissez vos fichiers ici ou cliquez pour choisir
+PDF ou photos, 10 Mo au plus par fichier
 Aucune pièce jointe.
 Échéancier de paiement
 Ce devis suit l'échéancier de la société (Paramètres → Devis).

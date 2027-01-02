@@ -11,6 +11,7 @@ import {
   toutesLesPages, resumeCondition, useChargementGed, actionAvecToast, actionsActivation,
 } from './shared.js'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
+import { ValeurCondition } from './ConditionOperateurValeur.jsx'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
 import useDroitMetier from '../../sav/useDroitMetier'
@@ -201,12 +202,7 @@ function CreateRegleAclDialog({ roles, onClose, onDone }) {
             </SelectContent>
           </Select>
         </div>
-        {operateur !== 'exists' && (
-          <div>
-            <Label>Valeur</Label>
-            <Input aria-label="Valeur de la condition" value={valeur} onChange={(e) => setValeur(e.target.value)} className="w-40" />
-          </div>
-        )}
+        <ValeurCondition operateur={operateur} valeur={valeur} setValeur={setValeur} />
       </div>
       {sujet === 'tags' && (
         <p className="text-xs text-muted-foreground">
