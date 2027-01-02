@@ -34,6 +34,10 @@ aucun marqueur).
   abandonnée… » ; `actuel`, `lock_version`). Le même geste rejoué (`terminer/`, `sauter/`, `recu/`, abandonner une
   abandonnée) : 200 sans effet, avertissement `{"code":"deja_close","message":…}`. Abandonner une tâche FAITE demande
   sa `lock_version` courante.
+- **Activités ERP** (`records/activities/`, deux personnes) : écriture sous verrou de ligne. `PATCH` et `snooze/` sur une
+  activité faite : 409 `{detail:"Déjà faite par Karim à 10:42.", code:"deja_faite"}`. `done/` rejoué : 200 + `message`
+  (même phrase) ; avec `next` : 409, aucune seconde suite. `PATCH` accepte `echeance_attendue` (date affichée,
+  facultative) : changée ailleurs → 409 `deja_modifiee`. `snooze/` remplaçant un report encore à venir : 200 + `message`.
 - **Autres 409** (toujours un `code`) : `nom_pris`, `proposition_expiree`, `autre_compte`, `deja_lie`,
   `effacement_occupe` (`tout-effacer/` : une ligne du compte était verrouillée par une autre écriture plus de
   5 s — `lock_timeout` posé dans la transaction —, ou la suppression a dépassé le `statement_timeout` : la

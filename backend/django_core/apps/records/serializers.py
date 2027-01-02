@@ -164,6 +164,9 @@ class ActivitySerializer(SansMontantMixin, IdInconnu404Mixin,
     # ACTIONNABLE (tel:/wa.me sur chaque ligne). Résolu via un sélecteur crm,
     # jamais un import de ``apps.crm.models`` ici. None si indisponible.
     target_phone = serializers.SerializerMethodField()
+    # CONC — échéance affichée par l'écran qui modifie (facultatif).
+    echeance_attendue = serializers.DateField(
+        write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = Activity
@@ -172,10 +175,14 @@ class ActivitySerializer(SansMontantMixin, IdInconnu404Mixin,
             'summary', 'note', 'due_date', 'assigned_to', 'assigned_to_nom',
             'done', 'done_at', 'done_by', 'auto_relance', 'state',
             'personnelle', 'object_id', 'target_model', 'target_label',
-            'target_phone', 'created_at',
+            'target_phone', 'created_at', 'echeance_attendue',
         ]
         read_only_fields = ['done', 'done_at', 'done_by', 'auto_relance',
                             'object_id', 'created_at']
+
+    def create(self, validated_data):
+        validated_data.pop('echeance_attendue', None)
+        return super().create(validated_data)
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_state(self, obj):
