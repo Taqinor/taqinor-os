@@ -9,6 +9,7 @@ import api from '../../api/axios'
 import SuiviClient from '../installations/client/SuiviClient'
 import DossierClientPage from '../portail/dossier/DossierClientPage'
 import { traduire } from './arabe'
+import { arabeCharge } from './langueLien'
 import PageBilingue from './PageBilingue'
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
@@ -22,11 +23,14 @@ const motsFrancais = (texte, permis) => (texte.replace(/^Français/, '').replace
   .filter((mot) => !permis.includes(mot))
 
 describe('PT-41, PT-42 — l’arabe des pages par lien', () => {
-  it('avant la relecture : ni bouton ni arabe, sauf pour qui relit avec ?langue=ar', () => {
+  it('avant la relecture : ni bouton ni arabe, sauf pour qui relit avec ?langue=ar', async () => {
     ouvrir('/lien/x', <PageBilingue><p>Bonjour</p></PageBilingue>)
     expect(screen.queryByRole('button')).toBeNull()
+    expect(arabeCharge()).toBeNull() // POI-1 : en français, les phrases arabes ne se téléchargent pas
     cleanup()
     const { container } = ouvrir('/lien/x?langue=ar', <PageBilingue><p>Bonjour</p></PageBilingue>)
+    expect(container.firstChild).toHaveAttribute('dir', 'ltr') // lisible en attendant
+    await screen.findByRole('button', { name: 'Français' })
     expect(container.firstChild).toHaveAttribute('dir', 'rtl')
     fireEvent.click(screen.getByRole('button', { name: 'Français' }))
     expect(container.firstChild).toHaveAttribute('dir', 'ltr')
