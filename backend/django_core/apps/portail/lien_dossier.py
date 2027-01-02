@@ -221,7 +221,7 @@ def dossier(lien):
     from apps.ventes.selectors_portail import devis_du_dossier_client
     lieux_devis, lieux_factures = lieux_des_ventes(lien)
     lignes_factures = factures(lien, lieux_factures)
-    lignes_devis = [{**d, 'visite': visite_du_devis(lien, d)}
+    lignes_devis = [{**d, 'pdf': bool(d.get('pdf')), 'visite': visite_du_devis(lien, d)}
                     for d in devis_du_dossier_client(lien.company, lien.client_id)]
     return {
         'societe': coordonnees_client(lien.company),

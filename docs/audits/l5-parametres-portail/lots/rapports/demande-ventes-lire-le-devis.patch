@@ -1,0 +1,178 @@
+diff --git a/backend/django_core/apps/ventes/selectors_portail.py b/backend/django_core/apps/ventes/selectors_portail.py
+index 19cbac6b7e..ff6d4e2ce1 100644
+--- a/backend/django_core/apps/ventes/selectors_portail.py
++++ b/backend/django_core/apps/ventes/selectors_portail.py
+@@ -444,25 +444,52 @@ def pdf_devis_signe(devis_id, company):
+     from .public_views import _octets_pdf_signe
+     octets = _octets_pdf_signe(devis)
+     if octets is None:
+-        from .domain.pdf_signe import (
+-            FORMAT_POSSIBLE_SANS_ONDULEUR, FRAGMENT_REFUS_SANS_ONDULEUR, options_du_dernier_rendu,
+-        )
+-        from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
+-        from .utils.pdf import download_pdf
+-        options = clean_pdf_options(options_du_dernier_rendu(devis))
+-        try:
+-            cle = generate_premium_devis_pdf(devis.pk, options, persist=False)
+-        except ValueError as refus:
+-            # Devis sans onduleur (pompage…) : le document à options est refusé,
+-            # le format une page reste possible. Jamais un lien mort au client.
+-            if FRAGMENT_REFUS_SANS_ONDULEUR not in str(refus):
+-                raise
+-            cle = generate_premium_devis_pdf(
+-                devis.pk, {**options, 'pdf_mode': FORMAT_POSSIBLE_SANS_ONDULEUR}, persist=False)
+-        octets = download_pdf(cle)
++        octets = _rendre_devis(devis)
++    return octets, f'Devis_{devis.reference}.pdf'
++
++
++def pdf_devis_du_client(company, client_id, devis_id):
++    """D-PP-24 (W) — ``(octets, nom de fichier)`` du devis ENVOYÉ à ce client, ou
++    ``None`` (autre client, brouillon, version remplacée, PDF protégé). Le moteur
++    ``/proposal`` et lui seul, avec les options de son dernier lien (filigrane,
++    sections retirées) ; l'exemplaire signé s'il est accepté. Aucun statut écrit."""
++    from .models import ShareLink
++    devis = devis_du_client_portail_obj(company, client_id, devis_id)
++    if devis is None:
++        return None
++    liens = list(ShareLink.objects.filter(company=company, devis=devis).order_by('-expires_at', '-created_at'))
++    lien = next((x for x in liens if x.is_valid), liens[0] if liens else None)
++    if not _pdf_lisible(lien):
++        return None
++    from .public_views import _octets_pdf_signe, _opts_pdf_public
++    octets = _octets_pdf_signe(devis)
++    if octets is None:
++        octets = _rendre_devis(devis, _opts_pdf_public(lien) if lien else None)
+     return octets, f'Devis_{devis.reference}.pdf'
+ 
+ 
++def _rendre_devis(devis, options=None):
++    """Les octets du devis par le moteur ``/proposal``, sans rien enregistrer ;
++    ``options`` : par défaut celles du dernier rendu."""
++    from .domain.pdf_signe import (
++        FORMAT_POSSIBLE_SANS_ONDULEUR, FRAGMENT_REFUS_SANS_ONDULEUR, options_du_dernier_rendu,
++    )
++    from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
++    from .utils.pdf import download_pdf
++    if options is None:
++        options = clean_pdf_options(options_du_dernier_rendu(devis))
++    try:
++        cle = generate_premium_devis_pdf(devis.pk, options, persist=False)
++    except ValueError as refus:
++        # Devis sans onduleur (pompage…) : le document à options est refusé,
++        # le format une page reste possible. Jamais un lien mort au client.
++        if FRAGMENT_REFUS_SANS_ONDULEUR not in str(refus):
++            raise
++        cle = generate_premium_devis_pdf(
++            devis.pk, {**options, 'pdf_mode': FORMAT_POSSIBLE_SANS_ONDULEUR}, persist=False)
++    return download_pdf(cle)
++
++
+ def pdf_recu_acompte(devis_id, company):
+     """``(octets, nom de fichier)`` du reçu existant (``generate_recu_pdf``)
+     du premier acompte de la vente, ou ``None`` sans acompte encaissé."""
+@@ -520,6 +547,13 @@ def reglements_du_client_portail(company, client_id):
+     return {cle: sorted(v, key=lambda r: r['date']) for cle, v in lignes.items()}
+ 
+ 
++def _pdf_lisible(lien):
++    """Les protections du dernier lien du devis valent aussi hors de lui : code de
++    lecture, PDF retiré, lien coupé par le bureau. Sans lien, rien à protéger."""
++    return lien is None or (
++        lien.revoque_le is None and not lien.otp_lecture and lien.section_servie('pdf'))
++
++
+ def devis_du_dossier_client(company, client_id):
+     """PT-28 (D-PP-24) — les devis du client pour « Votre dossier », SANS aucun
+     montant : ``a_signer`` est le verdict d'acceptation du portail, ``url`` la
+@@ -532,9 +566,10 @@ def devis_du_dossier_client(company, client_id):
+         return []
+     devis = list(Devis.objects.filter(company=company, client_id=client_id, is_active=True)
+                  .exclude(statut=Devis.Statut.BROUILLON).order_by('-date_creation')[:50])
+-    liens = {}
++    liens, derniers = {}, {}
+     for lien in (ShareLink.objects.filter(company=company, devis__in=devis)
+                  .order_by('expires_at', 'created_at')):
++        derniers[lien.devis_id] = lien
+         if lien.is_valid:
+             liens[lien.devis_id] = lien
+     reponses = {}
+@@ -559,6 +594,8 @@ def devis_du_dossier_client(company, client_id):
+         'statut_display': d.get_statut_display(),
+         'a_signer': _acceptable_portail(d),
+         'url': proposition_url(liens[d.pk].token) if d.pk in liens else None,
++        # D-PP-24 (W) — le document officiel se lit-il depuis « Votre dossier » ?
++        'pdf': _pdf_lisible(liens.get(d.pk) or derniers.get(d.pk)),
+         # PT-33 — modifier / refuser : permis, et la réponse déjà donnée.
+         'repondable': ouvert(d), 'reponse': reponse(d),
+     } for d in devis]
+diff --git a/backend/django_core/apps/ventes/tests/test_pdf_devis_du_client.py b/backend/django_core/apps/ventes/tests/test_pdf_devis_du_client.py
+new file mode 100644
+index 0000000000..af4b94178d
+--- /dev/null
++++ b/backend/django_core/apps/ventes/tests/test_pdf_devis_du_client.py
+@@ -0,0 +1,64 @@
++"""D-PP-24 (W) — le PDF d'un devis envoyé, lu par son client hors du lien de proposition."""
++from unittest.mock import patch
++
++from django.test import TestCase
++
++from apps.crm.models import Client
++from apps.ventes import selectors_portail as sel
++from apps.ventes.models import Devis, ShareLink
++from authentication.models import Company
++
++
++class PdfDevisDuClientTests(TestCase):
++    def setUp(self):
++        self.company = Company.objects.create(nom='W', slug='w-pdf')
++        self.client_ = Client.objects.create(company=self.company, nom='Alpha')
++        self.devis = Devis.objects.create(
++            company=self.company, client=self.client_, reference='DEV-W-9', statut='envoye')
++        for cible, valeur in (('apps.ventes.quote_engine.generate_premium_devis_pdf', 'cle'),
++                              ('apps.ventes.utils.pdf.download_pdf', b'%PDF-officiel')):
++            double = patch(cible, return_value=valeur)
++            faux = double.start()
++            self.addCleanup(double.stop)
++            self.moteur = self.moteur if hasattr(self, 'moteur') else faux
++
++    def _pdf(self, client_id=None):
++        return sel.pdf_devis_du_client(self.company, client_id or self.client_.pk, self.devis.pk)
++
++    def _dit_lisible(self):
++        return sel.devis_du_dossier_client(self.company, self.client_.pk)[0]['pdf']
++
++    def test_rendu_officiel_sans_rien_enregistrer(self):
++        self.assertTrue(self._dit_lisible())
++        self.assertEqual(self._pdf(), (b'%PDF-officiel', 'Devis_DEV-W-9.pdf'))
++        self.assertIs(self.moteur.call_args.kwargs['persist'], False)
++        self.devis.refresh_from_db()
++        self.assertEqual(self.devis.statut, 'envoye')
++        self.assertFalse(ShareLink.objects.exists())
++
++    def test_ni_un_autre_client_ni_un_brouillon(self):
++        autre = Client.objects.create(company=self.company, nom='Beta')
++        self.assertIsNone(self._pdf(autre.pk))
++        Devis.objects.filter(pk=self.devis.pk).update(statut='brouillon')
++        self.assertIsNone(self._pdf())
++        self.moteur.assert_not_called()
++
++    def test_les_protections_du_lien_valent_ici_ouvert_ou_expire(self):
++        lien = ShareLink.for_devis(self.devis)
++        for expire in ('2099-01-01T00:00:00Z', '2026-01-01T00:00:00Z'):
++            for champs in ({'otp_lecture': True}, {'sections': {'pdf': False}},
++                           {'revoque_le': '2026-12-01T00:00:00Z'}):
++                with self.subTest(expire=expire, **champs):
++                    ShareLink.objects.filter(pk=lien.pk).update(**{
++                        'otp_lecture': False, 'sections': {}, 'revoque_le': None, 'expires_at': expire, **champs})
++                    self.assertFalse(self._dit_lisible())
++                    self.assertIsNone(self._pdf())
++        self.moteur.assert_not_called()
++
++    def test_le_filigrane_du_lien_suit_le_document(self):
++        lien = ShareLink.for_devis(self.devis)
++        ShareLink.objects.filter(pk=lien.pk).update(
++            niveau=ShareLink.NIVEAU_STANDARD, expires_at='2026-01-01T00:00:00Z')
++        self._pdf()
++        options = self.moteur.call_args.args[1]
++        self.assertTrue(options['watermark'] and options['kit_agrege'])

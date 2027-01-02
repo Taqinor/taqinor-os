@@ -141,7 +141,7 @@ class DossierFacturePdfView(_PageDuLien):
 
 
 class DossierDocumentView(_PageDuLien):
-    """PT-30 — les trois types que nomme ``documents``, rien d'autre."""
+    """PT-30 — les trois types que nomme ``documents``, et le devis que sa ligne dit lisible (``pdf``)."""
     throttle_classes = [DossierDocumentThrottle]
 
     @extend_schema(responses={(200, 'application/octet-stream'): OpenApiTypes.BINARY})
@@ -153,6 +153,13 @@ class DossierDocumentView(_PageDuLien):
             if document_id in signes:
                 return self._note(_pdf(lambda: ventes.pdf_devis_signe(document_id, company)),
                                   f"Devis signé {signes[document_id]['reference']}")
+        elif type_document == 'devis':
+            # D-PP-24 (W) — envoyé à CE client, jamais un brouillon ; les protections de son lien
+            # (code de lecture, PDF retiré) sont jugées par Ventes. Lire ne change aucun statut.
+            lisibles = {d['id']: d for d in ventes.devis_du_dossier_client(company, client_id) if d.get('pdf')}
+            if document_id in lisibles:
+                return self._note(_pdf(lambda: ventes.pdf_devis_du_client(company, client_id, document_id)),
+                                  f"Devis {lisibles[document_id]['reference']}")
         elif type_document == 'recu':
             return self._note(_pdf(lambda: ventes.pdf_recu_du_client(company, client_id, document_id)),
                               'Reçu de paiement')

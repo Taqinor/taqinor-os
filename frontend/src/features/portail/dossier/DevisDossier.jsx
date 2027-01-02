@@ -23,11 +23,17 @@ function UnDevis({ token, devis: d, onRepondu }) {
     <li className="ch-suivi__carte flex flex-col gap-3">
       <p id={`devis-${d.id}-ref`} className="font-medium">{d.reference}</p>
       {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
-      {!d.url && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
+      {!d.url && !d.pdf && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
       <RepondreDevis devis={d} envoyer={envoyer} avant={d.visite && <p className="text-sm">{t(phraseVisite(d.visite))}</p>}>
         {d.url && (
           <Button asChild size="sm" variant="outline">
             <a href={d.url} aria-describedby={`devis-${d.id}-ref`}>{t(d.a_signer ? 'Lire et signer' : 'Lire le devis')}</a>
+          </Button>
+        )}
+        {!d.url && d.pdf && (
+          <Button asChild size="sm" variant="outline">
+            <a href={portailApi.dossier.documentUrl(token, 'devis', d.id)} target="_blank" rel="noopener noreferrer"
+              aria-describedby={`devis-${d.id}-ref`}>{t('Lire le devis')}</a>
           </Button>
         )}
       </RepondreDevis>

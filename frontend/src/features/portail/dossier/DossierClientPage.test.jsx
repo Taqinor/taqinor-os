@@ -137,9 +137,19 @@ describe('PT-24 — « Votre dossier »', () => {
 
   it('un devis sans lien ouvert dit comment le lire', async () => {
     const dossier = exempleContrat('portail', 'dossier_client')
-    api.get.mockResolvedValueOnce({ data: { ...dossier, devis: dossier.devis.map((d) => ({ ...d, url: null })) } })
+    api.get.mockResolvedValueOnce({ data: { ...dossier, devis: dossier.devis.map((d) => ({ ...d, url: null, pdf: false })) } })
     ouvrir()
     expect(await screen.findByText('Pour le lire, demandez-nous son lien.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Lire le devis' })).toBeNull()
+  })
+
+  it('D-PP-24 (W) : sans lien ouvert, le client lit le devis officiel tout de suite', async () => {
+    const dossier = exempleContrat('portail', 'dossier_client')
+    api.get.mockResolvedValueOnce({ data: { ...dossier, devis: dossier.devis.map((d) => ({ ...d, url: null })) } })
+    ouvrir()
+    expect((await screen.findByRole('link', { name: 'Lire le devis' })).getAttribute('href'))
+      .toMatch(new RegExp(`/documents/devis/${dossier.devis[0].id}/$`))
+    expect(screen.queryByText('Pour le lire, demandez-nous son lien.')).toBeNull()
   })
 
   it('PT-38 : réseau coupé, rien n’est perdu et « Réessayer » renvoie ; trop de visites ne tue pas le lien', async () => {
