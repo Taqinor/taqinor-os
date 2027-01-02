@@ -209,9 +209,14 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
         # PATCH ``{}`` d'une règle valide était refusé) ; une règle qui perdrait
         # toute cible est un refus d'état (409).
         instance = self.instance
+        champs = ('target_role', 'target_user', 'target_company_role')
+        # Nommer un destinataire REMPLACE celui en place : sans cela, passer
+        # d'un niveau d'accès à un rôle de la société répondait 400.
+        if instance is not None and any(data.get(c) for c in champs):
+            for champ in champs:
+                data.setdefault(champ, None)
         role, cible, metier = (
-            data.get(champ, getattr(instance, champ, None)) for champ in
-            ('target_role', 'target_user', 'target_company_role'))
+            data.get(champ, getattr(instance, champ, None)) for champ in champs)
         if metier and (role or cible):
             raise serializers.ValidationError(
                 'Choisissez un seul destinataire pour la règle.')
