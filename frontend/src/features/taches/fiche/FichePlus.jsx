@@ -304,8 +304,11 @@ function Etiquettes({ tache, patcher, erreur, annulable, charger }) {
   )
 }
 
-function Attente({ tache, aujourdhui, ecrire, patcher, erreur }) {
-  const [qui, setQui] = useState(tache.en_attente_de ?? '')
+function Attente({ tache, aujourdhui, ecrire, annulable, patcher, erreur }) {
+  const servi = tache.en_attente_de ?? ''
+  const [qui, setQui] = useState(servi)
+  const [vu, setVu] = useState(servi)
+  if (vu !== servi) { setVu(servi); setQui(servi) } // reçu, ou annulé : le champ suit ce que le serveur garde
   const [mode, setMode] = useState(tache.bloquee_par ? 'tache' : 'quelquun')
   const [q, setQ] = useState('')
   const [resultats, setResultats] = useState([])
@@ -327,6 +330,10 @@ function Attente({ tache, aujourdhui, ecrire, patcher, erreur }) {
   }
   const attendreQui = (le) => ecrire(() => attendreTache(tache.id, { en_attente_de: qui, relancer_le: le }),
     'attente', undefined, true)
+  const recevoir = async () => {
+    const r = await ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)
+    if (r) annulable(tache.jour_prevu > aujourdhui ? "Reçue · à faire aujourd'hui" : 'Reçue', r.geste)
+  }
   // TT-78 — la date changée après la personne s'enregistre ; une date vide ou passée ne part pas
   const dater = (le) => { if (qui.trim() && le >= aujourdhui && le !== tache.jour_prevu) attendreQui(le) }
   const attendreTache2 = async (autre) => {
@@ -347,7 +354,7 @@ function Attente({ tache, aujourdhui, ecrire, patcher, erreur }) {
             onChange={(e) => setQui(e.target.value)} onBlur={() => { if (qui !== (tache.en_attente_de ?? '')) attendreQui(relance.valeur) }} />
           {datable ? <ChampRelance id={`attente-quand-${tache.id}`} relance={relance} aujourdhui={aujourdhui} onFin={dater} /> : null}
           {tache.en_attente_de ? (
-            <button type="button" className="bouton second" onClick={() => ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)}>Reçu</button>
+            <button type="button" className="bouton second" onClick={recevoir}>Reçu</button>
           ) : null}
         </>
       ) : (
@@ -483,7 +490,7 @@ export default function FichePlus({
         {erreurs.duree ? <p className="erreur-champ" role="alert">{erreurs.duree}</p> : null}
       </div>
 
-      <Attente tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} patcher={patcher} erreur={erreur} />
+      <Attente tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} annulable={annulable} patcher={patcher} erreur={erreur} />
       {erreurs.attente ? <p className="erreur-champ" role="alert">{erreurs.attente}</p> : null}
 
       <div className="fiche-champ">

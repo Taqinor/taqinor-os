@@ -301,6 +301,22 @@ describe('TCH85 — fiche → Plus', () => {
     await waitFor(() => expect(api.attendreTache).toHaveBeenLastCalledWith(20, { en_attente_de: 'Lydec', relancer_le: '2026-11-25' }))
   })
 
+  it('« Reçu » avant la relance : le nom quitte le champ, le message dit le jour et propose d\'annuler', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'en_attente', en_attente_de: 'Lydec', jour_prevu: '2026-11-20' } })
+    api.recevoirTache.mockResolvedValue({ data: { tache: { ...tache, statut: 'a_faire', en_attente_de: '' }, geste_id: 9 } })
+    monter()
+    await ouvrirPlus(user)
+    expect(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' })).toHaveValue('Lydec')
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'a_faire', en_attente_de: '', jour_prevu: '2026-11-17' } })
+    await user.click(screen.getByRole('button', { name: 'Reçu' }))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' })).toHaveValue(''))
+    const message = await screen.findByRole('group', { name: 'Geste effectué' })
+    expect(message).toHaveTextContent("Reçue · à faire aujourd'hui")
+    expect(within(message).getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Quand relancer ?')).not.toBeInTheDocument()
+  })
+
   it('recherche en échec : dite une fois, sous le champ, sans le toast commun', async () => {
     const user = userEvent.setup()
     api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
