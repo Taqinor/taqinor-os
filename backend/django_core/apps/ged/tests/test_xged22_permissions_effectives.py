@@ -7,6 +7,8 @@ Couvre :
   * un non-gestionnaire → 403 ;
   * idem au niveau dossier.
 """
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -82,7 +84,11 @@ class SelectorTests(XGed22Base):
         # Une règle posée ferme le document aux autres.
         AclGed.objects.create(company=self.co_a, document=self.doc, role=self.role_rh, niveau='lecture', herite=False)
         self.assertNotIn(self.user_autre.pk, voient(self.doc))
-        # Un compte fermé ne voit plus rien.
+        # Un compte dont l'accès est terminé, ou fermé, ne voit plus rien.
+        User.objects.filter(pk=self.user_autre.pk).update(acces_jusquau=date(2020, 1, 1))
+        self.assertNotIn(self.user_autre.pk, voient(self.folder_a))
+        User.objects.filter(pk=self.user_autre.pk).update(acces_jusquau=None)
+        self.assertIn(self.user_autre.pk, voient(self.folder_a))
         User.objects.filter(pk=self.user_autre.pk).update(is_active=False)
         self.assertNotIn(self.user_autre.pk, voient(self.folder_a))
 

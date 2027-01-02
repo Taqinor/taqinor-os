@@ -225,10 +225,10 @@ describe('AttachmentsPanel — plusieurs fichiers et réseau coupé', () => {
 describe('VoletPieces — toutes les pièces d’une fiche', () => {
   const ligne = (id, champs) => ({
     source: 'piece', id, taille: 10, date: '2027-01-02T09:00:00Z', auteur: 'Hamza', origine: null,
-    url: `/piece/${id}`, lien: null, peut_retirer: false, mime: 'application/pdf', ...champs,
+    url: `/piece/${id}`, lien: null, peut_retirer: false, peut_renommer: false, mime: 'application/pdf', ...champs,
   })
   const PIECES = [
-    ligne(1, { nom: 'toit.jpg', mime: 'image/jpeg', peut_retirer: true,
+    ligne(1, { nom: 'toit.jpg', mime: 'image/jpeg', peut_retirer: true, peut_renommer: true,
       origine: { model: 'installations.installation', id: 3, libelle: 'chantier CHT-202701-0003' } }),
     ligne(2, { nom: 'cin.pdf' }),
     ligne(9, { source: 'document', nom: 'FAC-7.pdf',
@@ -398,7 +398,7 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
   })
 
   it('« Renommer » : un échec garde la saisie ; le créneau d’une photo de terrain n’est pas montré', async () => {
-    gedApi.getPieces.mockResolvedValue({ data: [ligne(5, { nom: 'slot:toiture|IMG_9.jpg', peut_retirer: true })] })
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(5, { nom: 'slot:toiture|IMG_9.jpg', peut_retirer: true, peut_renommer: true })] })
     recordsApi.renommerAttachment.mockRejectedValueOnce(new Error('panne'))
     render(<VoletPieces model="installations.installation" id={4} />)
     fireEvent.click(await screen.findByRole('button', { name: /^Renommer/ }))

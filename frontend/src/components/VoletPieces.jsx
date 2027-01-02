@@ -221,7 +221,7 @@ export default function VoletPieces({ model, id, onChange }) {
             coche={choix.estCoche(p.id)}
             onCocher={choix.cochable && p.source === 'document' ? () => choix.basculer(p.id) : null}
             onPartager={peutPartager && p.source === 'document' ? () => setPartage({ document: p }) : null}
-            onRenommer={p.source === 'piece' && p.peut_retirer ? () => setARenommer(p) : null}
+            onRenommer={p.peut_renommer ? () => setARenommer(p) : null}
             onRetirer={peutLier && p.lien ? () => retirer(p, { model, id, apres }) : null}
             onSupprimer={() => supprimer({ id: p.id, nom: p.nom, model: p.origine?.model ?? model })} />
         ))}

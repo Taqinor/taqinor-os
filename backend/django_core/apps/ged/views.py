@@ -824,12 +824,11 @@ class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, vie
                             status=status.HTTP_403_FORBIDDEN)
         a_deposer = []
         erreurs = []
-        for f in files:
+        for rang, f in enumerate(files):
             # ASEC37 — clé serveur sous le préfixe de la société.
             meta, err = store_attachment(f, company=company)
             if err:
-                erreurs.append({'filename': getattr(f, 'name', ''),
-                                'detail': err})
+                erreurs.append({'rang': rang, 'filename': getattr(f, 'name', ''), 'detail': err})
                 continue
             a_deposer.append({
                 'file_key': meta['file_key'], 'filename': meta['filename'],
@@ -3732,7 +3731,7 @@ class ExigenceDossierViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
-        return super().get_queryset().filter(company=self.request.user.company)
+        return selectors.sur_dossiers_lus(super().get_queryset(), self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(
@@ -4612,8 +4611,8 @@ def _partage_echec_mdp(partage):
 @extend_schema(
     request=oa.PUBLIC_PARTAGE_CORPS,
     parameters=oa.PUBLIC_PARTAGE_PARAMETRES,
-    responses={(200, '*/*'): OpenApiTypes.BINARY, 403: oa.PUBLIC_ERREUR,
-               410: oa.PUBLIC_ERREUR, 503: oa.PUBLIC_ERREUR})
+    responses={(200, '*/*'): OpenApiTypes.BINARY, (200, 'application/json'): oa.PUBLIC_PARTAGE_LISTE,
+               403: oa.PUBLIC_ERREUR, 410: oa.PUBLIC_ERREUR, 503: oa.PUBLIC_ERREUR})
 @api_view(['GET', 'POST'])
 @authentication_classes([])
 @permission_classes([AllowAny])
@@ -4701,11 +4700,11 @@ class PublicDepotRateThrottle(SimpleRateThrottle):
 
 
 @extend_schema(methods=['GET'], responses={
-    200: oa.PUBLIC_DEPOT_INFO, 403: oa.PUBLIC_ERREUR, 410: oa.PUBLIC_ERREUR})
+    200: oa.PUBLIC_DEPOT_INFO, 403: oa.PUBLIC_ERREUR, 410: oa.PUBLIC_DEPOT_FERME})
 @extend_schema(methods=['POST'],
                request={'multipart/form-data': oa.PUBLIC_DEPOT_CORPS},
-               responses={201: oa.PUBLIC_DEPOT_OK, 403: oa.PUBLIC_ERREUR,
-                          410: oa.PUBLIC_ERREUR})
+               responses={200: oa.PUBLIC_DEPOT_OK, 201: oa.PUBLIC_DEPOT_OK,
+                          403: oa.PUBLIC_ERREUR, 410: oa.PUBLIC_DEPOT_FERME})
 @api_view(['GET', 'POST'])
 @authentication_classes([])
 @permission_classes([AllowAny])

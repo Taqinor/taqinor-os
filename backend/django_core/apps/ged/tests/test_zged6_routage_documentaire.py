@@ -126,6 +126,12 @@ class ServiceTests(ZGed6Base):
         tags = {a.tag.slug for a in document.tag_assignments.select_related('tag')}
         self.assertEqual(tags, {'bulletin'})
 
+    def test_un_jeton_sans_valeur_ne_cree_pas_de_dossier_sans_nom(self):
+        for chemin, attendu in (('Remises/{{ client }}', ['Remises']), ('{{ client }}', ['À classer'])):
+            routage = RoutageDocumentaire(company=self.co_a, cabinet_cible=self.cab_a, dossier_cible=chemin)
+            folder = services._resoudre_dossier_cible(routage, {})
+            self.assertEqual(([folder.nom], folder.parent), (attendu, None))
+
     def test_idempotent_par_source_reference(self):
         RoutageDocumentaire.objects.create(
             company=self.co_a, source='paie_bulletin',

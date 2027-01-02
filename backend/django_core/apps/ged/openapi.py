@@ -365,6 +365,7 @@ class DocumentDuLien(s.Serializer):
     mime = s.CharField(allow_blank=True)
 
 
+PUBLIC_PARTAGE_LISTE = S('PartagePublicListe', {'documents': DocumentDuLien(many=True)})
 PUBLIC_PARTAGE_INFO = S('PartagePublicInfo', {
     **_DE_QUI,
     'mot_de_passe_requis': s.BooleanField(),
@@ -398,6 +399,7 @@ class PieceFiche(s.Serializer):
     url = s.CharField()
     lien = s.IntegerField(allow_null=True)
     peut_retirer = s.BooleanField()
+    peut_renommer = s.BooleanField()
 
 
 PIECES = PieceFiche(many=True)
@@ -477,6 +479,8 @@ PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
 PUBLIC_DEPOT_OK = S('DepotPublicReponse', {
     'detail': s.CharField(), 'document': s.IntegerField(), 'quota_fichiers_restant': s.IntegerField(allow_null=True),
     'deja_recus': s.IntegerField()})
+PUBLIC_DEPOT_FERME = S('DepotPublicFerme', {
+    'detail': s.CharField(), 'code': s.CharField(required=False), 'deja_recus': s.IntegerField(required=False)})
 PUBLIC_SIGNATURE = S('SignaturePublique', {
     **_DE_QUI,
     'document_nom': s.CharField(),

@@ -79,14 +79,18 @@ def _fichiers_restants(depot):
 
 def deja_recu_par_le_lien(depot, file):
     """``(document ou None, empreinte)`` : le même contenu, déjà arrivé par ce lien."""
-    from .models import DocumentVersion
     from .services import compute_checksum
     empreinte = compute_checksum(file.read())
     file.seek(0)
+    return recu_sous_cette_empreinte(depot, empreinte), empreinte
+
+
+def recu_sous_cette_empreinte(depot, empreinte):
+    from .models import DocumentVersion
     version = DocumentVersion.objects.filter(
         company_id=depot.company_id, checksum=empreinte, document__custom_data__depot_public_id=depot.pk,
         document__supprime_le__isnull=True).select_related('document').first()
-    return version and version.document, empreinte
+    return version and version.document
 
 
 def recu_par_le_lien(depot, document):

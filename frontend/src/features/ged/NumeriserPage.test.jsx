@@ -252,7 +252,7 @@ describe('NumeriserPage (XGED12)', () => {
     const user = userEvent.setup()
     const data = {
       documents: recus ? [{ id: 1, nom: 'a.pdf' }] : [],
-      erreurs: [{ filename: 'tableau.xlsx', detail: 'Format non supporté (PDF, PNG, JPEG ou WebP uniquement).' }],
+      erreurs: [{ rang: recus, filename: 'tableau.xlsx', detail: 'Format non supporté (PDF, PNG, JPEG ou WebP uniquement).' }],
     }
     if (recus) gedApi.scanLot.mockResolvedValue(ok(data))
     else gedApi.scanLot.mockRejectedValue({ response: { status: 400, data } })
@@ -261,17 +261,17 @@ describe('NumeriserPage (XGED12)', () => {
     await user.click(screen.getByLabelText(/choisir le dossier/i))
     await user.click(await screen.findByText('Numérisations'))
     const fichiers = [new File(['x'], 'tableau.xlsx')]
-    if (recus) fichiers.unshift(new File(['%PDF'], 'a.pdf'))
+    // Deux fichiers du même nom : seul le refusé reste.
+    if (recus) fichiers.unshift(new File(['%PDF'], 'tableau.xlsx'))
     await user.upload(screen.getByLabelText('Fichiers à numériser'), fichiers)
     await user.click(screen.getByRole('button', { name: /^Importer \(\d\)$/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(bilan)
     expect(screen.getByText(/tableau\.xlsx/).closest('li'))
       .toHaveTextContent('Format non supporté')
-    expect(screen.queryByText('a.pdf')).toBeNull()
     // Le geste pour réessayer est toujours là, sur le seul fichier refusé.
     await user.click(screen.getByRole('button', { name: /^Importer \(1\)$/ }))
     await waitFor(() => expect(gedApi.scanLot).toHaveBeenCalledTimes(2))
-    expect(gedApi.scanLot.mock.calls[1][0].files.map((f) => f.name)).toEqual(['tableau.xlsx'])
+    expect(gedApi.scanLot.mock.calls[1][0].files).toEqual([fichiers.at(-1)])
   })
 })

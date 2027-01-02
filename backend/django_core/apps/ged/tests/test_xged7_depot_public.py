@@ -8,6 +8,7 @@ Couvre :
   * scoping société de la gestion (DepotPublicViewSet).
 """
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -130,6 +131,24 @@ class MemeFichierTests(XGed7Base):
         # Échu, il ne dit plus combien il a reçu.
         DepotPublic.objects.filter(pk=depot.pk).update(expires_at=timezone.now() - timedelta(days=1))
         self.assertNotIn('code', APIClient().get(f'/api/django/ged/depot/{depot.token}/').data)
+
+    def test_le_meme_fichier_envoye_deux_fois_a_la_fois_arrive_une_fois(self):
+        from apps.ged import views
+        vrai = views.store_attachment
+        for quota in (3, 1):
+            pendant = []
+            depot = services.create_depot_public(
+                folder=self.folder_a, company=self.co_a, created_by=self.admin_a, quota_fichiers=quota)
+
+            def rangement(file, **options):
+                if not pendant:  # le second envoi passe pendant que le premier se range
+                    pendant.append(None)
+                    pendant[0] = self.envoyer(depot)
+                return vrai(file, **options)
+            with self.subTest(quota=quota), mock.patch.object(views, 'store_attachment', rangement):
+                premier = self.envoyer(depot)
+                self.assertEqual(premier.data['document'], pendant[0].data['document'])
+                self.assertEqual((premier.data['deja_recus'], premier.data['quota_fichiers_restant']), (1, quota - 1))
 
 
 class LiensOuvertsTests(XGed7Base):

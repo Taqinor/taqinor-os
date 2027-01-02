@@ -994,8 +994,9 @@ def _ouvre(cible, user):
     from types import SimpleNamespace
 
     from authentication.permissions import LectureDuModule
+    from authentication.selectors import peut_se_connecter
     from .views import DocumentViewSet
-    if not user.is_active or not LectureDuModule().has_permission(
+    if not peut_se_connecter(user) or not LectureDuModule().has_permission(
             SimpleNamespace(method='GET', user=user), DocumentViewSet()):
         return False
     if isinstance(cible, Document):

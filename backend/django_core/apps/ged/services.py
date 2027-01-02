@@ -5045,14 +5045,15 @@ def deposer_via_lien_public(depot, *, file_key, filename='', size=0, mime='',
     """XGED7 — Crée un Document (+ version 1) depuis un dépôt public anonyme.
 
     L'uploader anonyme est tracé par nom/email saisis dans `custom_data`
-    (jamais un `created_by` — pas d'utilisateur authentifié). Incrémente
-    atomiquement les compteurs de quota du lien. Ne fait AUCUNE lecture du
-    contenu existant du dossier (isolation : le tiers ne voit jamais autre
-    chose que le formulaire de dépôt)."""
+    (jamais un `created_by`). Compteurs de quota du lien incrémentés atomiquement ;
+    le même contenu envoyé deux fois à la fois n'arrive qu'une fois."""
     from .avis import fichier_recu_par_lien
+    from .infos_publiques import recu_sous_cette_empreinte
 
     with transaction.atomic():
         d = DepotPublic.objects.select_for_update().get(pk=depot.pk)
+        if deja := checksum and recu_sous_cette_empreinte(d, checksum):
+            return deja
         if not d.is_accessible or d.folder.company_id != d.company_id:
             raise ValueError("Ce lien de dépôt n'accepte plus de fichiers.")
         nom = (filename or 'Document déposé').strip()
@@ -6537,10 +6538,9 @@ def _resoudre_dossier_cible(routage, contexte):
     """ZGED6 — Résout/crée (idempotent, get_or_create par segment) le dossier
     cible d'un `RoutageDocumentaire`, à partir de son `dossier_cible`
     (segments séparés par '/', jetons résolus). Renvoie le `Folder` final."""
-    segments = [
-        _resoudre_jetons(seg.strip(), contexte)
-        for seg in routage.dossier_cible.split('/') if seg.strip()
-    ]
+    # Un jeton sans valeur (une remise n'a pas de client) ne crée pas de dossier sans nom.
+    segments = [nom for seg in routage.dossier_cible.split('/')
+                if (nom := _resoudre_jetons(seg, contexte).strip())] or ['À classer']
     parent = None
     folder = None
     for segment in segments:  # ENF28 : un homonyme manuel → le plus ancien

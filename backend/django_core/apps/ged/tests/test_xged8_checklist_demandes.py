@@ -15,7 +15,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.ged import services
 from apps.ged.models import (
-    Cabinet, DEMANDE_DOC_SOLDEE, DemandeDocument, Document, ExigenceDossier,
+    AclGed, Cabinet, DEMANDE_DOC_SOLDEE, DemandeDocument, Document, ExigenceDossier,
     Folder,
 )
 
@@ -58,6 +58,18 @@ class ChecklistTests(XGed8Base):
         resultat = services.checklist_dossier(self.folder_a)
         self.assertEqual(len(resultat), 1)
         self.assertEqual(resultat[0]['statut'], 'manquant')
+
+    def test_exigence_d_un_dossier_ferme_reste_invisible(self):
+        commun = ExigenceDossier.objects.create(company=self.co_a, cabinet=self.cab_a, libelle='RIB')
+        ExigenceDossier.objects.create(company=self.co_a, folder=self.folder_a, libelle='CIN')
+        AclGed.objects.create(company=self.co_a, folder=self.folder_a, utilisateur=self.admin_a, niveau='gestion')
+        lecteur = make_user(self.co_a, 'xged8-lecteur', 'responsable')
+
+        def lues(user):
+            lu = auth(user).get('/api/django/ged/exigences-dossier/').data
+            return {x['libelle'] for x in (lu['results'] if isinstance(lu, dict) else lu)}
+        self.assertEqual(lues(lecteur), {commun.libelle})
+        self.assertEqual(lues(self.admin_a), {'RIB', 'CIN'})
 
     def test_checklist_present_without_pending_demande(self):
         # ADOC12 — sans demande ni document, une exigence est MANQUANTE.

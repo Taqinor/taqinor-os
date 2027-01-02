@@ -409,6 +409,9 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(pieces['toit.jpg']['origine'], {
             'model': 'installations.installation', 'id': self.chantier.pk, 'libelle': 'chantier CHT-202701-0003'})
         self.assertEqual(pieces['facade.jpg']['origine']['model'], 'crm.lead')
+        # Renommer : un administrateur, ou qui a ajouté la pièce ; un document de la bibliothèque, non.
+        self.assertEqual({p['nom']: p['peut_renommer'] for p in pieces.values()},
+                         {'toit.jpg': True, 'facade.jpg': True, 'FAC-202701-0007.pdf': False})
         facture = pieces['FAC-202701-0007.pdf']
         self.assertEqual(facture['origine']['libelle'], 'facture FAC-202701-0007')
         self.assertEqual((facture['source'], facture['mime']), ('document', 'application/pdf'))

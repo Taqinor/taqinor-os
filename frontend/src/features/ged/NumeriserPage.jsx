@@ -57,8 +57,8 @@ export default function NumeriserPage() {
   // ADOC27 — « un document par séparateur » (page blanche / QR) au lieu
   // d'un document par fichier.
   const [separerLot, setSeparerLot] = useState(false)
-  // Ce que le dernier import a refusé : son bilan et la raison par nom de fichier.
-  const [refus, setRefus] = useState(null) // { bilan, motifs }
+  // Ce que le dernier import a refusé : son bilan et la raison de chaque fichier.
+  const [refus, setRefus] = useState(null) // { bilan, motifs: Map(fichier → raison) }
   const choisirScans = (files) => { setScanFiles(files); setRefus(null) }
 
   // Des photos pas encore classées : on demande avant de quitter ou de fermer.
@@ -142,8 +142,9 @@ export default function NumeriserPage() {
       ? `${compte(documents.length, 'document')} importé${documents.length > 1 ? 's' : ''}`
       : 'Aucun document importé'
     const bilan = `${recus}, ${compte(erreurs.length, 'fichier')} refusé${erreurs.length > 1 ? 's' : ''}.`
-    const motifs = Object.fromEntries(erreurs.map((e) => [e.filename, e.detail]))
-    setScanFiles((choisis) => choisis.filter((f) => motifs[f.name]))
+    // Par rang dans le lot : deux photos peuvent porter le même nom.
+    const motifs = new Map(erreurs.map((e) => [scanFiles[e.rang], e.detail]))
+    setScanFiles(scanFiles.filter((f) => motifs.has(f)))
     setRefus({ bilan, motifs })
     toast.error(bilan)
   }
@@ -337,7 +338,7 @@ export default function NumeriserPage() {
                 {scanFiles.map((f, i) => (
                   <li key={`${f.name}-${i}`}>
                     {f.name}
-                    {refus?.motifs[f.name] && <span className="block text-destructive">{refus.motifs[f.name]}</span>}
+                    {refus?.motifs.get(f) && <span className="block text-destructive">{refus.motifs.get(f)}</span>}
                   </li>
                 ))}
               </ul>

@@ -82,12 +82,14 @@ def ligne_de_piece(piece, user, fiche):
     from apps.records.selectors import creneau_du_nom, nom_lu
 
     nom = nom_lu(piece, user)
+    # La règle de ``records.renommer_pieces`` : un administrateur, ou qui a ajouté la pièce.
+    peut_renommer = bool(user.is_admin_role or piece.uploaded_by_id == user.pk)
     return {
         'source': 'piece', 'id': piece.pk, 'nom': type(nom)(nom[len(creneau_du_nom(piece)):]), 'mime': piece.mime,
         'taille': piece.size, 'date': piece.created_at, 'auteur': _nom_de(piece.uploaded_by),
         'origine': _origine(fiche), 'client_nom': (fiche or {}).get('client_nom', ''),
         'url': f'/api/django/records/attachments/{piece.pk}/download/',
-        'lien': None, 'peut_retirer': peut_retirer(piece, user),
+        'lien': None, 'peut_retirer': peut_retirer(piece, user), 'peut_renommer': peut_renommer,
     }
 
 
@@ -105,7 +107,7 @@ def ligne_de_document(document, fiche, lien=None):
         'auteur': _nom_de(document.created_by) or depose_par_lien(document) or '',
         'origine': _origine(fiche), 'client_nom': (fiche or {}).get('client_nom', ''),
         'url': (f'/api/django/ged/versions/{version.pk}/apercu/' if version else document.url_externe),
-        'lien': lien, 'peut_retirer': False,
+        'lien': lien, 'peut_retirer': False, 'peut_renommer': False,
     }
 
 
