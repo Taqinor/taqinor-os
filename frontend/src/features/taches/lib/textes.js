@@ -11,6 +11,7 @@
    Durées : « 45 min », « 1 h », « 3 h 10 ». Accord : 0 et 1 au singulier, ≥ 2 au pluriel.
    ========================================================================== */
 
+import { heureMaroc } from '../../../lib/dateLocale'
 import { useEffect, useState } from 'react'
 
 export const ABR_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
@@ -199,7 +200,7 @@ export const corpsQuand = (quand) => ({ jour_prevu: null, moment: '', quelque_jo
 /** L'heure qui suit la tâche sur un autre jour (même règle que le serveur) : déjà passée aujourd'hui, elle part. */
 export function heureSurJour(heure, jour, ancienJour, aujourdhui) {
   if (!heure || !jour) return null
-  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= new Date().toTimeString().slice(0, 5)
+  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= heureMaroc(new Date())
   return passee ? null : heure
 }
 
