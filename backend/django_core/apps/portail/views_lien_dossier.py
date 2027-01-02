@@ -32,7 +32,11 @@ _LIEN_ENVOYE = inline_serializer('LienEnvoye', {
     'expire_le': serializers.DateTimeField(allow_null=True),
     'premiere_ouverture': serializers.DateTimeField(allow_null=True),
     'derniere_ouverture': serializers.DateTimeField(allow_null=True),
-    'demande_le': serializers.DateField(allow_null=True)}, many=True)
+    'demande_le': serializers.DateField(allow_null=True),
+    'coupe': inline_serializer('LienCoupe', {
+        'id': serializers.IntegerField(),
+        'par': serializers.CharField(allow_null=True),
+        'le': serializers.DateTimeField()}, allow_null=True)}, many=True)
 
 
 def _clients_visibles(user):
@@ -133,6 +137,8 @@ _REFUS_LIEN = inline_serializer('LienSuiviRefuse', {'detail': serializers.CharFi
 class RemiseLienRequete(serializers.Serializer):
     #: Vrai : la personne copie le lien ou part l'envoyer, la demande du client est close.
     remis = serializers.BooleanField(required=False, default=False)
+    #: Question V — le numéro de la coupure que la personne a lue (``coupe.id`` de la liste).
+    coupure = serializers.IntegerField(required=False, allow_null=True, default=None)
 
 
 class CouperLienSuiviView(APIView):
@@ -150,7 +156,7 @@ class CouperLienSuiviView(APIView):
         corps = RemiseLienRequete(data=request.data)
         corps.is_valid(raise_exception=True)
         lien = a_remettre(request.user.company, _clients_joignables(request.user),
-                          intervention_id, request.user, request, corps.validated_data['remis'])
+                          intervention_id, request.user, request, **corps.validated_data)
         if lien is None:
             raise NotFound('Lien de suivi introuvable.')
         return Response(lien)
@@ -226,8 +232,8 @@ _A_TRAITER = inline_serializer('PortailATraiter', {
 class ATraiterView(APIView):
     """MATIN-1 — ``GET portail/a-traiter/`` : ce qui attend le bureau (contrat ``a_traiter.json``).
     Chaque partie suit le droit de l'écran où elle vit ; lecture seule. La commerciale y lit les
-    demandes de lien de suivi de SES clients, et elles seules : virements, invitations et pannes
-    signalées vivent sur des écrans qui lui sont fermés (BUR-1, BUR-6)."""
+    demandes de lien de suivi de SES clients et, sans pouvoir les traiter, leurs problèmes signalés
+    (question U, fondateur, 02/01/2027) : jamais un virement, ni une invitation (BUR-1, BUR-6)."""
     permission_classes = [IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier')]
 
     @extend_schema(responses=_A_TRAITER)
@@ -239,8 +245,9 @@ class ATraiterView(APIView):
             vue = ecran()
             return all(p().has_permission(request, vue) for p in ecran.permission_classes)
         responsable = IsAdminOrResponsableTier().has_permission(request, self)
+        liens = ouvre(LiensEnvoyesView)
         return Response(du_bureau(
             request.user, _clients_visibles(request.user), dossier=responsable,
-            virements=ouvre(VirementsAnnoncesView), liens=ouvre(LiensEnvoyesView),
+            virements=ouvre(VirementsAnnoncesView), liens=liens, pannes_lues=liens and not responsable,
             tickets=responsable and HasPermissionOrLegacy('sav_voir')().has_permission(request, self),
             demandes=ouvre(DemandeTicketPortailViewSet), invites=ouvre(ComptePortailClientViewSet)))

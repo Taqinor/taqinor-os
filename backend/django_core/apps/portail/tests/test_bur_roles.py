@@ -279,7 +279,44 @@ class BureauPortailTests(TestCase):
         avis_virement.annoncer(make_facture(self.co, a_elle), date.today(), Decimal('100'))
         lu = api.get(f'{P}a-traiter/').json()
         self.assertEqual([(x['type'], x['id']) for x in lu.pop('liens')], [('suivi', pose.pk)])
-        self.assertEqual(lu, {'virements': None, 'pannes': None, 'invites': None})
+        # Question U : le problème de SON client et où il en est ; rien à ouvrir, aucun nom, aucun montant.
+        contrat = _contrat('a_traiter.json')['exemple_commerciale']
+        demande = DemandeTicketPortail.objects.create(
+            company=self.co, client=a_elle, sujet='Bruit', statut=DemandeTicketPortail.Statut.PRISE_EN_CHARGE)
+        ticket = chantier.tickets.get()
+        type(ticket).objects.filter(pk=ticket.pk).update(statut=ticket.Statut.EN_COURS)
+        pannes = api.get(f'{P}a-traiter/').json()['pannes']
+        self.assertEqual(lu.pop('pannes')[0]['etat'], 'Nouveau')
+        self.assertEqual([(p['objet'], p['etat'], p['lien'], p['confie_a']) for p in pannes],
+                         [(ticket.reference, 'En cours', None, None), ('Bruit', 'Prise en charge', None, None)])
+        self.assertEqual(set(pannes[0]), set(contrat))
+        self.assertEqual(lu, {'virements': None, 'invites': None})
+        # Réglé : la ligne part.
+        type(ticket).objects.filter(pk=ticket.pk).update(statut=ticket.Statut.RESOLU)
+        DemandeTicketPortail.objects.filter(pk=demande.pk).update(statut=DemandeTicketPortail.Statut.RESOLUE)
+        self.assertEqual(api.get(f'{P}a-traiter/').json()['pannes'], [])
+
+    def test_v_un_lien_coupe_dit_par_qui_avant_d_en_rendre_un_neuf(self):
+        api = self._api('Commercial')
+        type(self.client_a).objects.filter(pk=self.client_a.pk).update(
+            created_by=CustomUser.objects.get(username='bur-commercial'))
+        adresse, ancien = f'{P}liens-envoyes/suivi/{self.pose.pk}/', self.pose.lien_client_token
+        directeur = self._api('Directeur')
+        CustomUser.objects.filter(username='bur-directeur').update(first_name='Salma', last_name='Idrissi')
+        for _ in range(2):  # coupé, refait, coupé encore : la première lecture ne vaut plus
+            self.assertEqual(directeur.delete(adresse).status_code, 204)
+            ligne, = api.get(P + 'liens-envoyes/').json()
+            self.assertEqual(set(ligne['coupe']), set(_contrat('liens_envoyes.json')['exemple_coupe']['coupe']))
+            self.assertEqual((ligne['ouvert'], ligne['coupe']['par']), (False, 'Salma Idrissi'))
+            for corps in ({}, {'remis': True}, {'coupure': ligne['coupe']['id'] - 1}):
+                refus = api.post(adresse, corps, format='json')
+                self.assertEqual(refus.status_code, 409)
+                self.assertIn('coupé par Salma Idrissi le', refus.json()['detail'])
+            self.assertEqual(api.post(adresse, {'coupure': ligne['coupe']['id']}, format='json').status_code, 200)
+            ligne, = api.get(P + 'liens-envoyes/').json()
+            self.assertEqual((ligne['ouvert'], ligne['coupe']), (True, None))
+        self.pose.refresh_from_db()
+        self.assertNotEqual(self.pose.lien_client_token, ancien)
 
     def test_bur6_la_panne_signalee_par_le_lien_selon_le_role(self):
         """La panne que le client signale par son lien : les responsables la

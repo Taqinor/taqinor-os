@@ -43,10 +43,14 @@ it('MATIN-1 — une partie interdite est tue, une partie vide le dit ; au-delà 
 
 it('MATIN-2 — la commerciale : ses demandes, et un clic jusqu\'à sa liste, jamais vers un écran fermé', async () => {
   portailApi.admin.aTraiter.lire.mockResolvedValue({ data: {
-    virements: null, pannes: null, invites: null, liens: [liens.exemple, { ...liens.exemple, id: 99, annule: true }] } })
+    virements: null, pannes: [contrat.exemple_commerciale], invites: null, liens: [liens.exemple, { ...liens.exemple, id: 99, annule: true }] } })
   render(<MemoryRouter><LiensDeMesClients /></MemoryRouter>)
   const l = within(await partie(/Nouveaux liens/))
   l.getAllByRole('link').forEach((a) => expect(a).toHaveAttribute('href', '/portail/liens-envoyes?onglet=liens-envoyes'))
+  // Question U — le problème et où il en est, sans aucun geste.
+  const p = within(await partie(/Problèmes/))
+  expect(p.getByText('En cours')).toBeInTheDocument()
+  expect(p.queryByRole('link')).toBeNull()
   fireEvent.click(l.getByRole('link', { name: /^Envoyer le lien/ }))
   expect(screen.getByText('sa liste de liens')).toBeInTheDocument()
 })

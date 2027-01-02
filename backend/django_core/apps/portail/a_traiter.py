@@ -36,6 +36,30 @@ def _pannes(user, tickets, demandes):
     return sorted(lignes, key=lambda x: (x['confie_a'] is not None, x['depuis']))
 
 
+def _pannes_de_ses_clients(clients):
+    """Question U (fondateur, 02/01/2027) — la commerciale lit qu'un de SES clients a signalé un
+    problème, et où il en est. Ni adresse à ouvrir, ni nom à qui c'est confié, ni geste."""
+    from apps.installations.nom_client import nom_affiche_client
+    from apps.sav.signalement_client import CHAMP_CLIENT
+    ticket = clients.model._meta.get_field('tickets_sav').related_model
+    lignes = {}
+    for pk, prenom, nom, objet, texte, statut, depuis in clients.filter(
+            tickets_sav__activites__field=CHAMP_CLIENT, tickets_sav__created_by__isnull=True,
+            tickets_sav__annule=False, tickets_sav__type=ticket.Type.CORRECTIF,
+            tickets_sav__statut__in=ticket.OPEN_STATUTS,
+    ).values_list('tickets_sav__pk', 'prenom', 'nom', 'tickets_sav__reference', 'tickets_sav__description',
+                  'tickets_sav__statut', 'tickets_sav__date_creation'):
+        lignes[f'ticket-{pk}'] = (prenom, nom, objet, texte, ticket.Statut(statut).label, depuis)
+    for d in DemandeTicketPortail.objects.filter(client__in=clients, statut__in=(
+            DemandeTicketPortail.Statut.SOUMISE, DemandeTicketPortail.Statut.PRISE_EN_CHARGE)).select_related('client'):
+        lignes[f'demande-{d.pk}'] = (
+            d.client.prenom, d.client.nom, d.sujet, d.description, d.get_statut_display(), d.date_creation)
+    return sorted(({
+        'client_nom': nom_affiche_client(prenom, nom), 'objet': objet, 'texte': texte or '', 'etat': etat,
+        'confie_a': None, 'depuis': depuis, 'lien': None,
+    } for prenom, nom, objet, texte, etat, depuis in lignes.values()), key=lambda x: x['depuis'])
+
+
 def _invites(company, clients):
     """Les collègues que les clients ont invités : ils lisent les mêmes montants que lui."""
     from apps.installations.nom_client import nom_affiche_client
@@ -54,12 +78,14 @@ def _invites(company, clients):
     return lignes
 
 
-def du_bureau(user, clients, *, dossier, virements, liens, tickets, demandes, invites):
-    """Chaque partie, ou ``None`` si l'écran où elle vit est fermé à la personne."""
+def du_bureau(user, clients, *, dossier, virements, liens, tickets, demandes, invites, pannes_lues=False):
+    """Chaque partie, ou ``None`` si l'écran où elle vit est fermé à la personne. ``pannes_lues`` :
+    elle lit les problèmes de ses clients sans les traiter."""
     from .avis_virement import pour_le_bureau
     company, joignables = user.company, clients.filter(is_anonymized=False)
     return {
         'virements': [v for v in pour_le_bureau(company, clients) if v['a_verifier']] if virements else None,
         'liens': _liens(company, joignables, dossier) if liens else None,
-        'pannes': _pannes(user, tickets, demandes) if tickets or demandes else None,
+        'pannes': (_pannes_de_ses_clients(joignables) if pannes_lues
+                   else _pannes(user, tickets, demandes) if tickets or demandes else None),
         'invites': _invites(company, joignables) if invites else None}

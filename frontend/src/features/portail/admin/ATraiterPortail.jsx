@@ -41,7 +41,7 @@ const PARTIES = [
     cle: 'pannes', titre: 'Problèmes signalés', Icone: Wrench, rien: 'Aucun problème en cours.', tout: `${ADMIN}activite`,
     ligne: (p) => ({
       id: `${p.lien}-${p.objet}-${p.depuis}`, qui: p.client_nom, quoi: p.objet, plus: [p.texte, `Signalé le ${formatDate(p.depuis)}`],
-      pastille: p.confie_a ? { tone: 'info', label: `${p.etat}, confié à ${p.confie_a}` } : { tone: 'warning', label: 'À confier' },
+      pastille: !p.lien ? { tone: 'info', label: p.etat } : p.confie_a ? { tone: 'info', label: `${p.etat}, confié à ${p.confie_a}` } : { tone: 'warning', label: 'À confier' },
       vers: p.lien, geste: 'Ouvrir',
     }),
   },
@@ -57,12 +57,13 @@ const PARTIES = [
 ]
 const MONTREES = 5
 
-const pourElle = (partie) => ({
+// Question U — elle lit les problèmes de ses clients ; l'équipe après-vente les traite.
+const pourElle = (partie) => (partie.cle === 'pannes' ? { ...partie, tout: null, aide: "L'équipe après-vente s'en occupe. Cette liste vous prévient avant que votre client vous en parle." } : {
   ...partie, tout: SES_LIENS, ligne: (l) => ({ ...partie.ligne(l), vers: SES_LIENS, geste: l.annule ? 'Voir dans la liste' : 'Envoyer le lien' }),
 })
 
 function Partie({ partie, lignes }) {
-  const { titre, Icone, rien, tout, ligne, information } = partie
+  const { titre, Icone, rien, tout, ligne, information, aide } = partie
   const [ouverte, setOuverte] = useState(false)
   return (
     <Card className="flex min-w-0 flex-col gap-3 p-4" role="region" aria-label={titre}>
@@ -71,9 +72,12 @@ function Partie({ partie, lignes }) {
           <Icone size={17} aria-hidden="true" className="shrink-0" />
           {information ? titre : `${titre}\u00a0· ${lignes.length}`}
         </h2>
-        <Link to={tout} aria-label={`Tout voir : ${titre}`}
-              className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium underline sm:min-h-0">Tout voir</Link>
+        {tout && (
+          <Link to={tout} aria-label={`Tout voir : ${titre}`}
+                className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium underline sm:min-h-0">Tout voir</Link>
+        )}
       </div>
+      {aide && lignes.length > 0 && <p className="text-sm text-muted-foreground">{aide}</p>}
       {lignes.length === 0 ? <p className="text-sm text-muted-foreground">{rien}</p> : (
         <ul className="flex flex-col divide-y divide-border">
           {lignes.slice(0, ouverte ? undefined : MONTREES).map(ligne).map((l) => (

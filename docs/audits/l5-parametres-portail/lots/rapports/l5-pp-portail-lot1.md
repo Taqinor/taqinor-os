@@ -936,3 +936,17 @@ Est-ce voulu ? Recommandation : oui, et l'écran lui dit d'abord qui l'a coupé.
 
 ### Pas vérifié
 Les journaux du serveur : tant que Déploiement n'a pas appliqué son patch, seul le conteneur du front est couvert.
+
+## Tour D (02/01/2027)
+
+**U, construite.** « À traiter » de la commerciale montre les problèmes signalés par SES clients et où ils en sont. Ni montant, ni nom de
+la personne à qui c'est confié, ni lien à ouvrir, ni geste.
+**V, construite.** Un lien coupé reste dans « Liens envoyés » avec qui et quand. « Envoyer » et « Copier » le disent et demandent de confirmer ;
+le serveur refuse aussi tant que la dernière coupure n'a pas été lue. La règle vaut pour tous, responsables compris. Les liens coupés avant ce lot
+n'étaient pas marqués : ils ne reviennent pas dans la liste.
+
+### Ce que j'ai changé dans le SAV, et pourquoi ce n'était pas une demande
+Une seule fonction, `pannes_ouvertes_du_bureau` de `sav/signalement_client.py`, écrite par ce lot (MATIN-1) et lue par « À traiter » seulement. Elle
+prenait une société et des clients ; elle prend la personne, et applique la règle de lecture de l'écran SAV (`scope_queryset` sur le technicien et le
+créateur). Aucun modèle, aucune route, aucun écran SAV touché. **Cela pouvait être une demande** : je l'ai corrigée moi-même parce que la fonction
+venait de ce lot. Je n'y touche plus ; la question U est construite sans elle.
