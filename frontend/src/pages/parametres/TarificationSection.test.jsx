@@ -506,3 +506,31 @@ describe('TP-40 — portée de la tarification', () => {
     expect(screen.queryByText(phrase)).toBeNull()
   })
 })
+
+describe('blocs repliés : la ligne fermée dit vrai, saisie et refus se voient', () => {
+  const pli = (nom) => champ(nom).closest('details')
+  const ligne = (nom) => pli(nom).querySelector('[data-testid="pli-valeurs"]').textContent
+
+  it('société vierge : fermés, valeurs en cours ou « Rien de réglé »', async () => {
+    await rendreVierge()
+    expect(pli('tou_source').open).toBe(false)
+    expect(ligne('force_motrice_prix_kwh_ttc')).toBe('0,95 MAD/kWh TTC')
+    expect(ligne('tou_source')).toBe('Rien de réglé')
+    expect(champ('tolerance_kwh').closest('details')).toBeNull()
+  })
+
+  it('saisie non envoyée : « À enregistrer » ; refus : le bloc s’ouvre', async () => {
+    const user = userEvent.setup()
+    updateTariffSettings.mockRejectedValue({
+      response: { status: 400, data: { pays_tarif: ['Refusé.'] } },
+    })
+    await rendreVierge()
+    toucher()
+    expect(pli('pays_tarif').querySelector('summary').textContent).toContain('À enregistrer')
+    expect(pli('tou_source').querySelector('summary').textContent).not.toContain('À enregistrer')
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    await screen.findByTestId('tarif-erreurs')
+    expect(pli('pays_tarif').open).toBe(true)
+    expect(pli('tou_source').open).toBe(false)
+  })
+})

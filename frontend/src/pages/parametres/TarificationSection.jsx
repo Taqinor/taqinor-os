@@ -25,6 +25,8 @@ import {
   Card, CardContent, Input, Button, IconButton, Spinner, Switch,
 } from '../../ui'
 import { SectionTitle } from './peComponents'
+import Pli from './Pli'
+import { ancre } from './ancres'
 import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionEnregistrement'
 import { toast } from '../../ui/confirm'
 // VX233 — feed d'audit extrait, verrouillé sur la section « tarification ».
@@ -63,6 +65,21 @@ export default function TarificationSection() {
   const changements = modifie && lu && form
     ? listerChangements(corpsEnvoye(lu), corpsEnvoye([form, tiers, lot5, pompage, ci]), LIBELLES_CHAMPS)
     : []
+
+  const modifies = new Set()
+  if (changements.length) {
+    const avant = corpsEnvoye(lu)
+    const apres = corpsEnvoye([form, tiers, lot5, pompage, ci])
+    for (const champ of Object.keys(apres)) {
+      if (JSON.stringify(apres[champ]) !== JSON.stringify(avant[champ])) modifies.add(champ)
+    }
+  }
+  // Un bloc replié s'ouvre sur un champ refusé et signale une saisie à envoyer.
+  const etatPli = (...champs) => ({
+    ouvre: champs.some(c => erreurs[c]),
+    signal: erreurs,
+    aEnregistrer: champs.some(c => modifies.has(c)),
+  })
 
   const poser = useCallback(([f, t, l, p, c]) => {
     setForm(f)
@@ -171,6 +188,8 @@ export default function TarificationSection() {
   }
   const allerAuChamp = (champ) => {
     const cible = document.getElementById(`tarif-${champ}`)
+    const pli = cible?.closest('details')
+    if (pli) pli.open = true
     cible?.scrollIntoView?.({ block: 'center' })
     cible?.focus?.()
   }
@@ -303,35 +322,43 @@ export default function TarificationSection() {
 
       {/* Force motrice / agricole */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Force motrice / agricole"
-            icon={<><path d="M12 2v20" /><path d="M2 12h20" /></>} />
-          <ChampLot5 champ="force_motrice_prix_kwh_ttc" erreurs={erreurs} label="Tarif unique force motrice / agricole"
-            value={form.force_motrice_prix_kwh_ttc}
-            onChange={v => set('force_motrice_prix_kwh_ttc', v)} suffix="MAD/kWh TTC"
-            hint="Classe séparée, moins chère que le haut barème résidentiel (~0,90–0,95)." />
+        <CardContent className="py-2">
+          <Pli titre="Force motrice / agricole" ancrage={ancre('Force motrice / agricole')}
+               {...etatPli('force_motrice_prix_kwh_ttc')}
+               valeurs={resumeForceMotrice(form)}>
+          <div className="space-y-3">
+            <ChampLot5 champ="force_motrice_prix_kwh_ttc" erreurs={erreurs} label="Tarif unique force motrice / agricole"
+              value={form.force_motrice_prix_kwh_ttc}
+              onChange={v => set('force_motrice_prix_kwh_ttc', v)} suffix="MAD/kWh TTC"
+              hint="Classe séparée, moins chère que le haut barème résidentiel (~0,90–0,95)." />
+          </div>
+          </Pli>
         </CardContent>
       </Card>
 
       {/* Surplus injecté */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Surplus injecté"
-            icon={<><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>} />
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <Switch checked={!!form.surplus_injecte_compense}
-              onCheckedChange={v => set('surplus_injecte_compense', v)} />
-            Compenser / valoriser le surplus injecté
-          </label>
-          <p className="text-[11px] text-muted-foreground">
-            Par défaut désactivé : pas de net-metering au Maroc, le surplus vaut
-            zéro et on dimensionne sur l’autoconsommation.
-          </p>
-          {form.surplus_injecte_compense && (
-            <ChampLot5 champ="surplus_prix_kwh_ttc" erreurs={erreurs} label="Tarif de rachat du surplus"
-              value={form.surplus_prix_kwh_ttc}
-              onChange={v => set('surplus_prix_kwh_ttc', v)} suffix="MAD/kWh TTC" />
-          )}
+        <CardContent className="py-2">
+          <Pli titre="Surplus injecté" ancrage={ancre('Surplus injecté')}
+               {...etatPli('surplus_injecte_compense', 'surplus_prix_kwh_ttc')}
+               valeurs={resumeSurplus(form)}>
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <Switch checked={!!form.surplus_injecte_compense}
+                onCheckedChange={v => set('surplus_injecte_compense', v)} />
+              Compenser / valoriser le surplus injecté
+            </label>
+            <p className="text-[11px] text-muted-foreground">
+              Par défaut désactivé : pas de net-metering au Maroc, le surplus vaut
+              zéro et on dimensionne sur l’autoconsommation.
+            </p>
+            {form.surplus_injecte_compense && (
+              <ChampLot5 champ="surplus_prix_kwh_ttc" erreurs={erreurs} label="Tarif de rachat du surplus"
+                value={form.surplus_prix_kwh_ttc}
+                onChange={v => set('surplus_prix_kwh_ttc', v)} suffix="MAD/kWh TTC" />
+            )}
+          </div>
+          </Pli>
         </CardContent>
       </Card>
 
@@ -354,35 +381,39 @@ export default function TarificationSection() {
 
       {/* Productible / PVGIS */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Productible & irradiation (PVGIS)"
-            icon={<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4 12H2M22 12h-2" /></>} />
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <Switch checked={!!form.pvgis_actif}
-              onCheckedChange={v => set('pvgis_actif', v)} />
-            Interroger PVGIS au point GPS exact du site
-          </label>
-          <p className="text-[11px] text-muted-foreground">
-            Si PVGIS est indisponible (réseau bloqué), on retombe automatiquement
-            sur le productible manuel conservateur ci-dessous.
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <ChampLot5 champ="productible_manuel_kwh_kwc" erreurs={erreurs} label="Productible manuel (repli)"
-              value={form.productible_manuel_kwh_kwc}
-              onChange={v => set('productible_manuel_kwh_kwc', v)}
-              suffix="kWh/kWc/an" />
-            <ChampLot5 champ="inclinaison_defaut_deg" erreurs={erreurs} label="Inclinaison par défaut"
-              value={form.inclinaison_defaut_deg}
-              onChange={v => set('inclinaison_defaut_deg', v)} suffix="°" />
-            <ChampLot5 champ="azimut_defaut_deg" erreurs={erreurs} label="Azimut par défaut" value={form.azimut_defaut_deg}
-              onChange={v => set('azimut_defaut_deg', v)} suffix="°"
-              hint="Sud 0 · Est −90 · Ouest +90 · Nord +180." />
+        <CardContent className="py-2">
+          <Pli titre="Productible & irradiation (PVGIS)" ancrage={ancre('Productible & irradiation (PVGIS)')}
+               {...etatPli('pvgis_actif', 'productible_manuel_kwh_kwc', 'inclinaison_defaut_deg', 'azimut_defaut_deg')}
+               valeurs={resumeProductible(form)}>
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <Switch checked={!!form.pvgis_actif}
+                onCheckedChange={v => set('pvgis_actif', v)} />
+              Interroger PVGIS au point GPS exact du site
+            </label>
+            <p className="text-[11px] text-muted-foreground">
+              Si PVGIS est indisponible (réseau bloqué), on retombe automatiquement
+              sur le productible manuel conservateur ci-dessous.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <ChampLot5 champ="productible_manuel_kwh_kwc" erreurs={erreurs} label="Productible manuel (repli)"
+                value={form.productible_manuel_kwh_kwc}
+                onChange={v => set('productible_manuel_kwh_kwc', v)}
+                suffix="kWh/kWc/an" />
+              <ChampLot5 champ="inclinaison_defaut_deg" erreurs={erreurs} label="Inclinaison par défaut"
+                value={form.inclinaison_defaut_deg}
+                onChange={v => set('inclinaison_defaut_deg', v)} suffix="°" />
+              <ChampLot5 champ="azimut_defaut_deg" erreurs={erreurs} label="Azimut par défaut" value={form.azimut_defaut_deg}
+                onChange={v => set('azimut_defaut_deg', v)} suffix="°"
+                hint="Sud 0 · Est −90 · Ouest +90 · Nord +180." />
+            </div>
           </div>
+          </Pli>
         </CardContent>
       </Card>
 
       {lot5 ? (
-        <ReglagesLot5 lot5={lot5} erreurs={erreurs} setL5={setL5}
+        <ReglagesLot5 lot5={lot5} erreurs={erreurs} setL5={setL5} etatPli={etatPli}
           setCellule={setCellule} setTarifTranche={setTarifTranche}
           setTaxe={setTaxe} addTaxe={addTaxe} removeTaxe={removeTaxe} />
       ) : (
@@ -394,13 +425,13 @@ export default function TarificationSection() {
       )}
 
       {pompage && (
-        <ReglagesPompage pompage={pompage} erreurs={erreurs}
+        <ReglagesPompage pompage={pompage} erreurs={erreurs} etatPli={etatPli}
           setCharge={setCharge} addCharge={addCharge} removeCharge={removeCharge}
           setFda={setFda} preremplirFda={preremplirFda} />
       )}
 
       {ci && (
-        <ReglagesCi ci={ci} erreurs={erreurs} setScenario={setScenario}
+        <ReglagesCi ci={ci} erreurs={erreurs} etatPli={etatPli} setScenario={setScenario}
           addScenario={addScenario} removeScenario={removeScenario}
           setCreditBail={setCreditBail} />
       )}
@@ -556,6 +587,70 @@ const LIBELLES_CHAMPS = {
   azimut_defaut_deg: 'Azimut par défaut',
   redevance_compteur_mad_mois: 'Redevance compteur',
 }
+
+// La ligne grise d'un bloc fermé : seulement les valeurs réellement posées
+// (« 0.9500 » servi par le serveur se lit « 0,95 »).
+const nb = (v) => String(v ?? '').trim()
+  .replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',')
+const dire = (v, phrase) => (rempli(v) ? phrase(nb(v)) : '')
+const enLigne = (parties) => {
+  const t = parties.filter(Boolean).join(' · ')
+  return t && t[0].toUpperCase() + t.slice(1)
+}
+const libelleDe = (liste, valeur) => liste.find(x => x.value === valeur)?.label ?? ''
+const compte = (n, mot) => (n ? `${n} ${mot}${n > 1 ? 's' : ''}` : '')
+
+const resumeForceMotrice = (f) => dire(f.force_motrice_prix_kwh_ttc, v => `${v} MAD/kWh TTC`)
+const resumeSurplus = (f) => (f.surplus_injecte_compense
+  ? enLigne(['valorisé', dire(f.surplus_prix_kwh_ttc, v => `racheté ${v} MAD/kWh TTC`)])
+  : 'Non valorisé')
+const resumeProductible = (f) => enLigne([
+  f.pvgis_actif ? 'PVGIS interrogé' : 'PVGIS éteint',
+  dire(f.productible_manuel_kwh_kwc, v => `repli ${v} kWh/kWc/an`),
+  dire(f.inclinaison_defaut_deg, v => `inclinaison ${v}°`),
+  dire(f.azimut_defaut_deg, v => `azimut ${v}°`),
+])
+const resumeHoraire = (l) => enLigne([
+  ...tranchesNommees(l).map(t => (rempli(l.tou_tarifs[t])
+    ? `${t} ${nb(l.tou_tarifs[t])} MAD/kWh` : `${t} sans tarif`)),
+  dire(l.tou_source, () => `source : ${l.tou_source.trim()}`),
+])
+const resumeCompensation = (l) => enLigne([
+  libelleDe(MECANISMES, l.mecanisme_compensation),
+  dire(l.report_periode, v => `report ${v} mois`),
+  dire(l.plafond_annuel_kwh, v => `plafond ${v} kWh/an`),
+  dire(l.ratio_compensation, v => `ratio ${v}`),
+])
+const resumeStructure = (l) => enLigne([
+  libelleDe(STRUCTURES, l.structure_tarif),
+  dire(l.pays_tarif, () => `pays ${l.pays_tarif}`),
+  dire(l.prix_unique_kwh, v => `prix unique ${v} MAD/kWh`),
+  dire(l.poste_haut, v => `heures hautes ${v} MAD/kWh`),
+  dire(l.poste_bas, v => `heures basses ${v} MAD/kWh`),
+])
+const resumeTaxes = (l) => enLigne([
+  typeof l.prix_incluent_taxes === 'boolean'
+    && (l.prix_incluent_taxes ? 'prix TTC' : 'prix hors taxes'),
+  compte(l.taxes.length, 'taxe'),
+  dire(l.charge_minimale_mad_jour, v => `charge minimale ${v} MAD/jour`),
+])
+const resumeIndexation = (l) => enLigne([
+  dire(l.indexation_tarif_pct_an, v => `${v} % par an`),
+  dire(l.indexation_source, () => `source : ${l.indexation_source.trim()}`),
+])
+const resumeFiscalite = (l) => enLigne([
+  dire(l.taux_imposition_pct, v => `impôt ${v} %`),
+  libelleDe(MODES_AMORTISSEMENT, l.amortissement_mode),
+  dire(l.amortissement_duree_ans, v => `sur ${v} ans`),
+])
+const resumePompage = (p) => enLigne([
+  compte(p.charges.length, 'charge'),
+  dire(p.fda.taux_pct, v => `aide FDA ${v} %`),
+])
+const resumeCi = (c) => enLigne([
+  compte(c.scenarios.length, 'scénario'),
+  c.autorisee && 'crédit-bail nommé au client',
+])
 
 /** L'écran tel que le serveur l'a servi : [form, tiers, lot5, pompage, ci]. */
 function etatDepuisServeur(d) {
@@ -877,7 +972,7 @@ function GrilleHoraire({ saison, onChange }) {
 }
 
 function ReglagesLot5({
-  lot5, erreurs, setL5, setCellule, setTarifTranche, setTaxe, addTaxe, removeTaxe,
+  lot5, erreurs, etatPli, setL5, setCellule, setTarifTranche, setTaxe, addTaxe, removeTaxe,
 }) {
   const tranches = tranchesNommees(lot5)
   const champ = (nom, props) => (
@@ -888,200 +983,225 @@ function ReglagesLot5({
     <>
       {/* CALX274/275 — tranches horaires (par saison) et leurs tarifs */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Tranches horaires et leurs tarifs"
-            icon={<><circle cx="12" cy="12" r="10" /><path d="M12 7v5l3 2" /></>} />
-          <p className="text-[11px] text-muted-foreground">
-            Nommez la tranche de chaque heure telle que votre facture ou votre
-            contrat la nomme : un champ de tarif apparaît pour chaque tranche
-            nommée. Laissez tout vide si votre tarif n’est pas horaire — l’économie
-            horaire sera alors omise, jamais estimée.
-          </p>
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <Switch id="tarif-tou_par_saison" checked={!!lot5.tou_par_saison}
-              onCheckedChange={v => setL5('tou_par_saison', v)} />
-            Découpage différent selon la saison
-          </label>
-          <div id="tarif-tou_heures" tabIndex={-1} className="space-y-3">
-            {saisonsEnUsage(lot5).map(s => (
-              <GrilleHoraire key={s.value}
-                saison={{ ...s, cellules: lot5.tou_grilles[s.value] }}
-                onChange={(h, v) => setCellule(s.value, h, v)} />
-            ))}
+        <CardContent className="py-2">
+          <Pli titre="Tranches horaires et leurs tarifs" ancrage={ancre('Tranches horaires et leurs tarifs')}
+               {...etatPli('tou_heures', 'tou_tarifs', 'tou_source', 'tou_date_source')}
+               valeurs={resumeHoraire(lot5)}>
+          <div className="space-y-3">
+            <p className="text-[11px] text-muted-foreground">
+              Nommez la tranche de chaque heure telle que votre facture ou votre
+              contrat la nomme : un champ de tarif apparaît pour chaque tranche
+              nommée. Laissez tout vide si votre tarif n’est pas horaire — l’économie
+              horaire sera alors omise, jamais estimée.
+            </p>
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <Switch id="tarif-tou_par_saison" checked={!!lot5.tou_par_saison}
+                onCheckedChange={v => setL5('tou_par_saison', v)} />
+              Découpage différent selon la saison
+            </label>
+            <div id="tarif-tou_heures" tabIndex={-1} className="space-y-3">
+              {saisonsEnUsage(lot5).map(s => (
+                <GrilleHoraire key={s.value}
+                  saison={{ ...s, cellules: lot5.tou_grilles[s.value] }}
+                  onChange={(h, v) => setCellule(s.value, h, v)} />
+              ))}
+            </div>
+            <ErreurChamp champ="tou_heures" erreurs={erreurs} />
+            <div id="tarif-tou_tarifs" tabIndex={-1} className="space-y-1.5">
+              <span className="block text-[12.5px] font-medium text-foreground">
+                {LIBELLES_CHAMPS.tou_tarifs}
+              </span>
+              {tranches.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Aucune tranche nommée dans le découpage horaire.
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {tranches.map(t => (
+                    <ChampLot5 key={t} champ={`tou_tarifs-${t}`} erreurs={erreurs}
+                      label={`« ${t} »`} suffix="MAD/kWh"
+                      aria-label={`Tarif de la tranche ${t}`}
+                      value={texte(lot5.tou_tarifs[t])}
+                      onChange={v => setTarifTranche(t, v)} />
+                  ))}
+                </div>
+              )}
+            </div>
+            <ErreurChamp champ="tou_tarifs" erreurs={erreurs} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              {champ('tou_source', {
+                type: 'text',
+                hint: 'Facture, contrat ou barème officiel d’où viennent ces valeurs.',
+              })}
+              {champ('tou_date_source', { type: 'date' })}
+            </div>
           </div>
-          <ErreurChamp champ="tou_heures" erreurs={erreurs} />
-          <div id="tarif-tou_tarifs" tabIndex={-1} className="space-y-1.5">
-            <span className="block text-[12.5px] font-medium text-foreground">
-              {LIBELLES_CHAMPS.tou_tarifs}
-            </span>
-            {tranches.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">
-                Aucune tranche nommée dans le découpage horaire.
-              </p>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-3">
-                {tranches.map(t => (
-                  <ChampLot5 key={t} champ={`tou_tarifs-${t}`} erreurs={erreurs}
-                    label={`« ${t} »`} suffix="MAD/kWh"
-                    aria-label={`Tarif de la tranche ${t}`}
-                    value={texte(lot5.tou_tarifs[t])}
-                    onChange={v => setTarifTranche(t, v)} />
-                ))}
-              </div>
-            )}
-          </div>
-          <ErreurChamp champ="tou_tarifs" erreurs={erreurs} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            {champ('tou_source', {
-              type: 'text',
-              hint: 'Facture, contrat ou barème officiel d’où viennent ces valeurs.',
-            })}
-            {champ('tou_date_source', { type: 'date' })}
-          </div>
+          </Pli>
         </CardContent>
       </Card>
 
       {/* CALX276 — mécanisme de compensation du surplus */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Mécanisme de compensation du surplus"
-            icon={<><path d="M4 12h16" /><path d="m8 8-4 4 4 4" /><path d="m16 8 4 4-4 4" /></>} />
-          <ChoixLot5 champ="mecanisme_compensation" erreurs={erreurs}
-            label={LIBELLES_CHAMPS.mecanisme_compensation}
-            value={lot5.mecanisme_compensation}
-            onChange={v => setL5('mecanisme_compensation', v)}
-            hint="À choisir selon votre contrat de raccordement. Le tarif de rachat est celui du bloc « Surplus injecté ».">
-            <option value="">Aucun — le surplus n’est pas valorisé</option>
-            {MECANISMES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-          </ChoixLot5>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {champ('report_periode', { suffix: 'mois' })}
-            {champ('plafond_annuel_kwh', { suffix: 'kWh/an' })}
-            {champ('ratio_compensation', {
-              hint: '1 : un kWh injecté compense un kWh soutiré.',
-            })}
+        <CardContent className="py-2">
+          <Pli titre="Mécanisme de compensation du surplus" ancrage={ancre('Mécanisme de compensation du surplus')}
+               {...etatPli('mecanisme_compensation', 'report_periode', 'plafond_annuel_kwh', 'ratio_compensation')}
+               valeurs={resumeCompensation(lot5)}>
+          <div className="space-y-3">
+            <ChoixLot5 champ="mecanisme_compensation" erreurs={erreurs}
+              label={LIBELLES_CHAMPS.mecanisme_compensation}
+              value={lot5.mecanisme_compensation}
+              onChange={v => setL5('mecanisme_compensation', v)}
+              hint="À choisir selon votre contrat de raccordement. Le tarif de rachat est celui du bloc « Surplus injecté ».">
+              <option value="">Aucun — le surplus n’est pas valorisé</option>
+              {MECANISMES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </ChoixLot5>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {champ('report_periode', { suffix: 'mois' })}
+              {champ('plafond_annuel_kwh', { suffix: 'kWh/an' })}
+              {champ('ratio_compensation', {
+                hint: '1 : un kWh injecté compense un kWh soutiré.',
+              })}
+            </div>
           </div>
+          </Pli>
         </CardContent>
       </Card>
 
       {/* CALX277 — structure de la grille */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Structure du tarif"
-            icon={<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 21V9" /></>} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ChoixLot5 champ="structure_tarif" erreurs={erreurs}
-              label={LIBELLES_CHAMPS.structure_tarif} value={lot5.structure_tarif}
-              onChange={v => setL5('structure_tarif', v)}
-              hint="« Tranches » = le barème résidentiel ci-dessus.">
-              {!lot5.structure_tarif && <option value="" disabled>—</option>}
-              {STRUCTURES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </ChoixLot5>
-            {champ('pays_tarif', {
-              type: 'text', sanitize: 'code', maxLength: 2,
-              hint: 'Code ISO à deux lettres.',
-            })}
+        <CardContent className="py-2">
+          <Pli titre="Structure du tarif" ancrage={ancre('Structure du tarif')}
+               {...etatPli('structure_tarif', 'pays_tarif', 'prix_unique_kwh', 'poste_haut', 'poste_bas')}
+               valeurs={resumeStructure(lot5)}>
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ChoixLot5 champ="structure_tarif" erreurs={erreurs}
+                label={LIBELLES_CHAMPS.structure_tarif} value={lot5.structure_tarif}
+                onChange={v => setL5('structure_tarif', v)}
+                hint="« Tranches » = le barème résidentiel ci-dessus.">
+                {!lot5.structure_tarif && <option value="" disabled>—</option>}
+                {STRUCTURES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </ChoixLot5>
+              {champ('pays_tarif', {
+                type: 'text', sanitize: 'code', maxLength: 2,
+                hint: 'Code ISO à deux lettres.',
+              })}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {champ('prix_unique_kwh', { suffix: 'MAD/kWh', hint: 'Structure « prix unique ».' })}
+              {champ('poste_haut', { suffix: 'MAD/kWh', hint: 'Structure « deux postes ».' })}
+              {champ('poste_bas', { suffix: 'MAD/kWh', hint: 'Structure « deux postes ».' })}
+            </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {champ('prix_unique_kwh', { suffix: 'MAD/kWh', hint: 'Structure « prix unique ».' })}
-            {champ('poste_haut', { suffix: 'MAD/kWh', hint: 'Structure « deux postes ».' })}
-            {champ('poste_bas', { suffix: 'MAD/kWh', hint: 'Structure « deux postes ».' })}
-          </div>
+          </Pli>
         </CardContent>
       </Card>
 
       {/* CALX278 — taxes et charge minimale */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Taxes et charge minimale"
-            icon={<><path d="M19 5 5 19" /><circle cx="7" cy="7" r="2" /><circle cx="17" cy="17" r="2" /></>} />
-          {typeof lot5.prix_incluent_taxes === 'boolean' && (
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch id="tarif-prix_incluent_taxes" checked={lot5.prix_incluent_taxes}
-                onCheckedChange={v => setL5('prix_incluent_taxes', v)} />
-              Les prix saisis incluent les taxes (TTC)
-            </label>
-          )}
-          <ErreurChamp champ="prix_incluent_taxes" erreurs={erreurs} />
-          <p className="text-[11px] text-muted-foreground">
-            Prix hors taxes : les taxes ci-dessous s’appliquent, chacune avec sa
-            source.
-          </p>
-          <div id="tarif-taxes" tabIndex={-1} className="flex flex-col gap-2">
-            {lot5.taxes.map((t, i) => (
-              <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1fr_7rem_10rem_1.5fr_auto]">
-                <Input sanitize="off" aria-label={`Libellé de la taxe ${i + 1}`}
-                  value={t.libelle} onChange={e => setTaxe(i, 'libelle', e.target.value)} />
-                <Input type="number" step="any" aria-label={`Taux de la taxe ${i + 1} (%)`}
-                  value={t.taux_pct} onChange={e => setTaxe(i, 'taux_pct', e.target.value)} />
-                <select className={selectCls} aria-label={`Assiette de la taxe ${i + 1}`}
-                  value={t.assiette} onChange={e => setTaxe(i, 'assiette', e.target.value)}>
-                  <option value="">Assiette…</option>
-                  {ASSIETTES.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
-                </select>
-                <Input sanitize="off" aria-label={`Source de la taxe ${i + 1}`}
-                  value={t.source} onChange={e => setTaxe(i, 'source', e.target.value)} />
-                <IconButton size="sm" variant="ghost" label={`Supprimer la taxe ${i + 1}`}
-                  onClick={() => removeTaxe(i)}>
-                  <Trash2 className="size-3.5" aria-hidden="true" />
-                </IconButton>
-              </div>
-            ))}
+        <CardContent className="py-2">
+          <Pli titre="Taxes et charge minimale" ancrage={ancre('Taxes et charge minimale')}
+               {...etatPli('prix_incluent_taxes', 'taxes', 'charge_minimale_mad_jour')}
+               valeurs={resumeTaxes(lot5)}>
+          <div className="space-y-3">
+            {typeof lot5.prix_incluent_taxes === 'boolean' && (
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch id="tarif-prix_incluent_taxes" checked={lot5.prix_incluent_taxes}
+                  onCheckedChange={v => setL5('prix_incluent_taxes', v)} />
+                Les prix saisis incluent les taxes (TTC)
+              </label>
+            )}
+            <ErreurChamp champ="prix_incluent_taxes" erreurs={erreurs} />
+            <p className="text-[11px] text-muted-foreground">
+              Prix hors taxes : les taxes ci-dessous s’appliquent, chacune avec sa
+              source.
+            </p>
+            <div id="tarif-taxes" tabIndex={-1} className="flex flex-col gap-2">
+              {lot5.taxes.map((t, i) => (
+                <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1fr_7rem_10rem_1.5fr_auto]">
+                  <Input sanitize="off" aria-label={`Libellé de la taxe ${i + 1}`}
+                    value={t.libelle} onChange={e => setTaxe(i, 'libelle', e.target.value)} />
+                  <Input type="number" step="any" aria-label={`Taux de la taxe ${i + 1} (%)`}
+                    value={t.taux_pct} onChange={e => setTaxe(i, 'taux_pct', e.target.value)} />
+                  <select className={selectCls} aria-label={`Assiette de la taxe ${i + 1}`}
+                    value={t.assiette} onChange={e => setTaxe(i, 'assiette', e.target.value)}>
+                    <option value="">Assiette…</option>
+                    {ASSIETTES.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
+                  </select>
+                  <Input sanitize="off" aria-label={`Source de la taxe ${i + 1}`}
+                    value={t.source} onChange={e => setTaxe(i, 'source', e.target.value)} />
+                  <IconButton size="sm" variant="ghost" label={`Supprimer la taxe ${i + 1}`}
+                    onClick={() => removeTaxe(i)}>
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                  </IconButton>
+                </div>
+              ))}
+            </div>
+            <ErreurChamp champ="taxes" erreurs={erreurs} />
+            <Button type="button" size="sm" variant="outline" onClick={addTaxe}>
+              <Plus className="size-4" aria-hidden="true" /> Ajouter une taxe
+            </Button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {champ('charge_minimale_mad_jour', {
+                suffix: 'MAD/jour', hint: 'Même base que les prix (TTC ou HT).',
+              })}
+            </div>
           </div>
-          <ErreurChamp champ="taxes" erreurs={erreurs} />
-          <Button type="button" size="sm" variant="outline" onClick={addTaxe}>
-            <Plus className="size-4" aria-hidden="true" /> Ajouter une taxe
-          </Button>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {champ('charge_minimale_mad_jour', {
-              suffix: 'MAD/jour', hint: 'Même base que les prix (TTC ou HT).',
-            })}
-          </div>
+          </Pli>
         </CardContent>
       </Card>
 
       {/* CALX279 — indexation annuelle */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Indexation annuelle du tarif"
-            icon={<><path d="M3 17 9 11l4 4 8-8" /><path d="M15 7h6v6" /></>} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            {champ('indexation_tarif_pct_an', {
-              suffix: '%/an',
-              hint: 'Vide = projection à tarif constant, avec la mention « aucune indexation saisie ».',
-            })}
-            {champ('indexation_source', {
-              type: 'text', hint: 'Historique des tarifs publiés, contrat, étude.',
-            })}
+        <CardContent className="py-2">
+          <Pli titre="Indexation annuelle du tarif" ancrage={ancre('Indexation annuelle du tarif')}
+               {...etatPli('indexation_tarif_pct_an', 'indexation_source')}
+               valeurs={resumeIndexation(lot5)}>
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {champ('indexation_tarif_pct_an', {
+                suffix: '%/an',
+                hint: 'Vide = projection à tarif constant, avec la mention « aucune indexation saisie ».',
+              })}
+              {champ('indexation_source', {
+                type: 'text', hint: 'Historique des tarifs publiés, contrat, étude.',
+              })}
+            </div>
           </div>
+          </Pli>
         </CardContent>
       </Card>
 
       {/* CALX284 — fiscalité et amortissement */}
       <Card>
-        <CardContent className="space-y-3 pt-4 sm:pt-5">
-          <SectionTitle label="Fiscalité et amortissement"
-            icon={<><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 7h8M8 11h8M8 15h5" /></>} />
-          <p className="text-[11px] text-muted-foreground">
-            Vide = aucun impôt porté : le flux après impôt reprend le flux avant
-            impôt et ses indicateurs ne sont pas publiés.
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {champ('taux_imposition_pct', { suffix: '%' })}
-            <ChoixLot5 champ="amortissement_mode" erreurs={erreurs}
-              label={LIBELLES_CHAMPS.amortissement_mode} value={lot5.amortissement_mode}
-              onChange={v => setL5('amortissement_mode', v)}>
-              {!lot5.amortissement_mode && <option value="" disabled>—</option>}
-              {MODES_AMORTISSEMENT.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </ChoixLot5>
-            {champ('amortissement_duree_ans', { suffix: 'ans' })}
-            {champ('amortissement_coefficient', {
-              hint: 'Mode dégressif : taux dégressif = coefficient ÷ durée.',
+        <CardContent className="py-2">
+          <Pli titre="Fiscalité et amortissement" ancrage={ancre('Fiscalité et amortissement')}
+               {...etatPli('taux_imposition_pct', 'amortissement_mode', 'amortissement_duree_ans',
+             'amortissement_coefficient', 'fiscalite_source')}
+               valeurs={resumeFiscalite(lot5)}>
+          <div className="space-y-3">
+            <p className="text-[11px] text-muted-foreground">
+              Vide = aucun impôt porté : le flux après impôt reprend le flux avant
+              impôt et ses indicateurs ne sont pas publiés.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {champ('taux_imposition_pct', { suffix: '%' })}
+              <ChoixLot5 champ="amortissement_mode" erreurs={erreurs}
+                label={LIBELLES_CHAMPS.amortissement_mode} value={lot5.amortissement_mode}
+                onChange={v => setL5('amortissement_mode', v)}>
+                {!lot5.amortissement_mode && <option value="" disabled>—</option>}
+                {MODES_AMORTISSEMENT.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </ChoixLot5>
+              {champ('amortissement_duree_ans', { suffix: 'ans' })}
+              {champ('amortissement_coefficient', {
+                hint: 'Mode dégressif : taux dégressif = coefficient ÷ durée.',
+              })}
+            </div>
+            {champ('fiscalite_source', {
+              type: 'text', hint: 'Texte de loi ou avis fiscal d’où viennent ces valeurs.',
             })}
           </div>
-          {champ('fiscalite_source', {
-            type: 'text', hint: 'Texte de loi ou avis fiscal d’où viennent ces valeurs.',
-          })}
+          </Pli>
         </CardContent>
       </Card>
     </>
@@ -1190,7 +1310,7 @@ function erreursPompageAvantEnvoi(p) {
 }
 
 function ReglagesPompage({
-  pompage, erreurs, setCharge, addCharge, removeCharge, setFda, preremplirFda,
+  pompage, erreurs, etatPli, setCharge, addCharge, removeCharge, setFda, preremplirFda,
 }) {
   const fda = pompage.fda
   const num = (cle, label, suffix) => (
@@ -1205,73 +1325,77 @@ function ReglagesPompage({
   )
   return (
     <Card>
-      <CardContent className="space-y-3 pt-4 sm:pt-5" data-testid="tarif-pompage">
-        <SectionTitle label="Pompage agricole"
-          icon={<><path d="M12 2v6" /><path d="M8 8h8l-1 6H9z" /><path d="M6 22h12" /><path d="M12 14v8" /></>} />
-        <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-[12px] text-muted-foreground">
-          Usage interne : aucun montant d’aide n’est imprimé pour un client.
-        </p>
+      <CardContent className="py-2" data-testid="tarif-pompage">
+        <Pli titre="Pompage agricole" ancrage={ancre('Pompage agricole')}
+             {...etatPli('charges_pompage_solaire', 'regle_fda_pompage')}
+             valeurs={resumePompage(pompage)}>
+        <div className="space-y-3">
+          <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-[12px] text-muted-foreground">
+            Usage interne : aucun montant d’aide n’est imprimé pour un client.
+          </p>
 
-        <p className="text-[12.5px] font-medium text-foreground">
-          Charges solaires de pompage (barème de la société)
-        </p>
-        <div id="tarif-charges_pompage_solaire" tabIndex={-1} className="flex flex-col gap-2">
-          {pompage.charges.map((c, i) => (
-            <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1.5fr_8rem_1.5fr_auto]">
-              <Input sanitize="off" aria-label={`Libellé de la charge ${i + 1}`}
-                value={c.libelle} onChange={e => setCharge(i, 'libelle', e.target.value)} />
-              <Input type="number" step="any" aria-label={`Montant de la charge ${i + 1} (MAD/an)`}
-                value={c.montant_mad_an}
-                onChange={e => setCharge(i, 'montant_mad_an', e.target.value)} />
-              <Input sanitize="off" aria-label={`Source de la charge ${i + 1}`}
-                value={c.source} onChange={e => setCharge(i, 'source', e.target.value)} />
-              <IconButton size="sm" variant="ghost" label={`Supprimer la charge ${i + 1}`}
-                onClick={() => removeCharge(i)}>
-                <Trash2 className="size-3.5" aria-hidden="true" />
-              </IconButton>
-            </div>
-          ))}
-        </div>
-        <ErreurChamp champ="charges_pompage_solaire" erreurs={erreurs} />
-        <Button type="button" size="sm" variant="outline" onClick={addCharge}>
-          <Plus className="size-4" aria-hidden="true" /> Ajouter une charge
-        </Button>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <p className="text-[12.5px] font-medium text-foreground">Règle FDA (datée)</p>
-          <Button type="button" size="sm" variant="outline" onClick={preremplirFda}>
-            Pré-remplir depuis le Guide FDA 2024 (p.20-23)
+          <p className="text-[12.5px] font-medium text-foreground">
+            Charges solaires de pompage (barème de la société)
+          </p>
+          <div id="tarif-charges_pompage_solaire" tabIndex={-1} className="flex flex-col gap-2">
+            {pompage.charges.map((c, i) => (
+              <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1.5fr_8rem_1.5fr_auto]">
+                <Input sanitize="off" aria-label={`Libellé de la charge ${i + 1}`}
+                  value={c.libelle} onChange={e => setCharge(i, 'libelle', e.target.value)} />
+                <Input type="number" step="any" aria-label={`Montant de la charge ${i + 1} (MAD/an)`}
+                  value={c.montant_mad_an}
+                  onChange={e => setCharge(i, 'montant_mad_an', e.target.value)} />
+                <Input sanitize="off" aria-label={`Source de la charge ${i + 1}`}
+                  value={c.source} onChange={e => setCharge(i, 'source', e.target.value)} />
+                <IconButton size="sm" variant="ghost" label={`Supprimer la charge ${i + 1}`}
+                  onClick={() => removeCharge(i)}>
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </IconButton>
+              </div>
+            ))}
+          </div>
+          <ErreurChamp champ="charges_pompage_solaire" erreurs={erreurs} />
+          <Button type="button" size="sm" variant="outline" onClick={addCharge}>
+            <Plus className="size-4" aria-hidden="true" /> Ajouter une charge
           </Button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {num('taux_pct', 'Taux de l’aide', '%')}
-          {num('plafond_mad_par_ha', 'Plafond par hectare', 'MAD/ha')}
-          {num('plafond_mad_par_kwc', 'Plafond par kWc', 'MAD/kWc')}
-          {num('plafond_mad_par_projet', 'Plafond par projet', 'MAD')}
-          <label className="block" htmlFor="tarif-fda-base">
-            <span className="mb-1 block text-[12.5px] font-medium text-foreground">Base</span>
-            <select id="tarif-fda-base" className={selectCls} value={fda.base}
-              onChange={e => setFda('base', e.target.value)}>
-              <option value="">—</option>
-              {BASES_FDA.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
-            </select>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <p className="text-[12.5px] font-medium text-foreground">Règle FDA (datée)</p>
+            <Button type="button" size="sm" variant="outline" onClick={preremplirFda}>
+              Pré-remplir depuis le Guide FDA 2024 (p.20-23)
+            </Button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {num('taux_pct', 'Taux de l’aide', '%')}
+            {num('plafond_mad_par_ha', 'Plafond par hectare', 'MAD/ha')}
+            {num('plafond_mad_par_kwc', 'Plafond par kWc', 'MAD/kWc')}
+            {num('plafond_mad_par_projet', 'Plafond par projet', 'MAD')}
+            <label className="block" htmlFor="tarif-fda-base">
+              <span className="mb-1 block text-[12.5px] font-medium text-foreground">Base</span>
+              <select id="tarif-fda-base" className={selectCls} value={fda.base}
+                onChange={e => setFda('base', e.target.value)}>
+                <option value="">—</option>
+                {BASES_FDA.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
+              </select>
+            </label>
+            <label className="block" htmlFor="tarif-fda-releve_le">
+              <span className="mb-1 block text-[12.5px] font-medium text-foreground">Relevé le</span>
+              <Input id="tarif-fda-releve_le" type="date" value={fda.releve_le}
+                onChange={e => setFda('releve_le', e.target.value)} />
+            </label>
+          </div>
+          <label className="block" htmlFor="tarif-regle_fda_pompage">
+            <span className="mb-1 block text-[12.5px] font-medium text-foreground">
+              Source de la règle FDA
+            </span>
+            <Input id="tarif-regle_fda_pompage" sanitize="off" value={fda.source}
+              invalid={Boolean(erreurs.regle_fda_pompage)}
+              aria-describedby={erreurs.regle_fda_pompage ? 'tarif-regle_fda_pompage-erreur' : undefined}
+              onChange={e => setFda('source', e.target.value)} />
+            <ErreurChamp champ="regle_fda_pompage" erreurs={erreurs} />
           </label>
-          <label className="block" htmlFor="tarif-fda-releve_le">
-            <span className="mb-1 block text-[12.5px] font-medium text-foreground">Relevé le</span>
-            <Input id="tarif-fda-releve_le" type="date" value={fda.releve_le}
-              onChange={e => setFda('releve_le', e.target.value)} />
-          </label>
         </div>
-        <label className="block" htmlFor="tarif-regle_fda_pompage">
-          <span className="mb-1 block text-[12.5px] font-medium text-foreground">
-            Source de la règle FDA
-          </span>
-          <Input id="tarif-regle_fda_pompage" sanitize="off" value={fda.source}
-            invalid={Boolean(erreurs.regle_fda_pompage)}
-            aria-describedby={erreurs.regle_fda_pompage ? 'tarif-regle_fda_pompage-erreur' : undefined}
-            onChange={e => setFda('source', e.target.value)} />
-          <ErreurChamp champ="regle_fda_pompage" erreurs={erreurs} />
-        </label>
+        </Pli>
       </CardContent>
     </Card>
   )
@@ -1339,63 +1463,69 @@ function erreursCiAvantEnvoi(c) {
   return refus
 }
 
-function ReglagesCi({ ci, erreurs, setScenario, addScenario, removeScenario, setCreditBail }) {
+function ReglagesCi({
+  ci, erreurs, etatPli, setScenario, addScenario, removeScenario, setCreditBail,
+}) {
   return (
     <Card>
-      <CardContent className="space-y-3 pt-4 sm:pt-5" data-testid="tarif-ci">
-        <SectionTitle label="Études commerciales et industrielles"
-          icon={<><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></>} />
-        <p className="text-[12.5px] font-medium text-foreground">
-          Scénarios de sensibilité (au plus {SENSIBILITES_CI_MAX})
-        </p>
-        {ci.scenarios.length === 0 && (
-          <p className="text-[12px] text-muted-foreground" data-testid="tarif-ci-vide">
-            Aucun scénario : le document n’affiche aucune sensibilité.
+      <CardContent className="py-2" data-testid="tarif-ci">
+        <Pli titre="Études commerciales et industrielles" ancrage={ancre('Études commerciales et industrielles')}
+             {...etatPli('sensibilites_ci', 'mention_credit_bail_source', 'mention_credit_bail_autorisee')}
+             valeurs={resumeCi(ci)}>
+        <div className="space-y-3">
+          <p className="text-[12.5px] font-medium text-foreground">
+            Scénarios de sensibilité (au plus {SENSIBILITES_CI_MAX})
           </p>
-        )}
-        <div id="tarif-sensibilites_ci" tabIndex={-1} className="flex flex-col gap-2">
-          {ci.scenarios.map((x, i) => (
-            <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1.2fr_8rem_1.5fr_auto]">
-              <select aria-label={`Paramètre du scénario ${i + 1}`} className={selectCls}
-                value={x.cle} onChange={e => setScenario(i, 'cle', e.target.value)}>
-                {SENSIBILITES_CI_CLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
-              <Input type="number" step="any" aria-label={`Variation du scénario ${i + 1} (%)`}
-                value={x.variation_pct}
-                onChange={e => setScenario(i, 'variation_pct', e.target.value)} />
-              <Input sanitize="off" aria-label={`Source du scénario ${i + 1}`}
-                value={x.source} onChange={e => setScenario(i, 'source', e.target.value)} />
-              <IconButton size="sm" variant="ghost" label={`Supprimer le scénario ${i + 1}`}
-                onClick={() => removeScenario(i)}>
-                <Trash2 className="size-3.5" aria-hidden="true" />
-              </IconButton>
-            </div>
-          ))}
-        </div>
-        <ErreurChamp champ="sensibilites_ci" erreurs={erreurs} />
-        <Button type="button" size="sm" variant="outline" onClick={addScenario}
-          disabled={ci.scenarios.length >= SENSIBILITES_CI_MAX}>
-          <Plus className="size-4" aria-hidden="true" /> Ajouter un scénario
-        </Button>
+          {ci.scenarios.length === 0 && (
+            <p className="text-[12px] text-muted-foreground" data-testid="tarif-ci-vide">
+              Aucun scénario : le document n’affiche aucune sensibilité.
+            </p>
+          )}
+          <div id="tarif-sensibilites_ci" tabIndex={-1} className="flex flex-col gap-2">
+            {ci.scenarios.map((x, i) => (
+              <div key={i} role="group" aria-label={`Ligne ${i + 1}`} className="grid items-center gap-2 sm:grid-cols-[1.2fr_8rem_1.5fr_auto]">
+                <select aria-label={`Paramètre du scénario ${i + 1}`} className={selectCls}
+                  value={x.cle} onChange={e => setScenario(i, 'cle', e.target.value)}>
+                  {SENSIBILITES_CI_CLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+                <Input type="number" step="any" aria-label={`Variation du scénario ${i + 1} (%)`}
+                  value={x.variation_pct}
+                  onChange={e => setScenario(i, 'variation_pct', e.target.value)} />
+                <Input sanitize="off" aria-label={`Source du scénario ${i + 1}`}
+                  value={x.source} onChange={e => setScenario(i, 'source', e.target.value)} />
+                <IconButton size="sm" variant="ghost" label={`Supprimer le scénario ${i + 1}`}
+                  onClick={() => removeScenario(i)}>
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </IconButton>
+              </div>
+            ))}
+          </div>
+          <ErreurChamp champ="sensibilites_ci" erreurs={erreurs} />
+          <Button type="button" size="sm" variant="outline" onClick={addScenario}
+            disabled={ci.scenarios.length >= SENSIBILITES_CI_MAX}>
+            <Plus className="size-4" aria-hidden="true" /> Ajouter un scénario
+          </Button>
 
-        <p className="pt-2 text-[12.5px] font-medium text-foreground">Crédit-bail</p>
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <Switch id="tarif-mention_credit_bail_autorisee" checked={ci.autorisee}
-            aria-label="Nommer le crédit-bail au client"
-            onCheckedChange={v => setCreditBail('autorisee', Boolean(v))} />
-          Nommer le crédit-bail au client
-        </label>
-        <label className="block" htmlFor="tarif-mention_credit_bail_source">
-          <span className="mb-1 block text-[12.5px] font-medium text-foreground">
-            Avis juridique (référence)
-          </span>
-          <Input id="tarif-mention_credit_bail_source" sanitize="off" value={ci.avis}
-            invalid={Boolean(erreurs.mention_credit_bail_source)}
-            aria-describedby={erreurs.mention_credit_bail_source
-              ? 'tarif-mention_credit_bail_source-erreur' : undefined}
-            onChange={e => setCreditBail('avis', e.target.value)} />
-          <ErreurChamp champ="mention_credit_bail_source" erreurs={erreurs} />
-        </label>
+          <p className="pt-2 text-[12.5px] font-medium text-foreground">Crédit-bail</p>
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <Switch id="tarif-mention_credit_bail_autorisee" checked={ci.autorisee}
+              aria-label="Nommer le crédit-bail au client"
+              onCheckedChange={v => setCreditBail('autorisee', Boolean(v))} />
+            Nommer le crédit-bail au client
+          </label>
+          <label className="block" htmlFor="tarif-mention_credit_bail_source">
+            <span className="mb-1 block text-[12.5px] font-medium text-foreground">
+              Avis juridique (référence)
+            </span>
+            <Input id="tarif-mention_credit_bail_source" sanitize="off" value={ci.avis}
+              invalid={Boolean(erreurs.mention_credit_bail_source)}
+              aria-describedby={erreurs.mention_credit_bail_source
+                ? 'tarif-mention_credit_bail_source-erreur' : undefined}
+              onChange={e => setCreditBail('avis', e.target.value)} />
+            <ErreurChamp champ="mention_credit_bail_source" erreurs={erreurs} />
+          </label>
+        </div>
+        </Pli>
       </CardContent>
     </Card>
   )
