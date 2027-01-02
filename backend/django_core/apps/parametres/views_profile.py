@@ -287,7 +287,7 @@ def get_reste_a_regler(request):
         'etapes': serializers.ListField(child=serializers.DictField())}))
 @api_view(['GET', 'POST'])
 @parser_classes([JSONParser])
-@permission_classes([IsAdminRole])
+@permission_classes([IsAdminRole, HasPermissionOrLegacy('parametres_modifier')])
 def premiere_mise_en_route(request):
     """Les huit étapes d'une société neuve ; un POST en confirme une."""
     company = societe_exigee(request)
