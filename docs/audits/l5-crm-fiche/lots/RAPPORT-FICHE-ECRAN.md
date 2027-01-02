@@ -4,7 +4,13 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — tête finale de la PR : 031c347f4e (code ; le commit de ce rapport, docs seulement, est la tête de la branche ; plus aucune poussée ensuite)
+## Message à l'orchestrateur (02/01/2027, 13:34 UTC) — dernière refusion EN ATTENTE de la liste
+
+J'attends « leads-density tout vert : <sha> » en tête de `RAPPORT-LOT-3-LISTE.md`. Vérifié toutes les 5 à 10 minutes
+depuis 12:40 : la branche `claude/focused-ramanujan-syzdet` est immobile à bba0b4bd71 et la ligne n'y est pas. `main` est à
+1fcefd3119. Rien fusionné ni rejoué depuis la tête ci-dessous, qui reste valable en attendant.
+
+### Message précédent — tête finale de la PR : 031c347f4e (code ; le commit de ce rapport, docs seulement, est la tête de la branche ; plus aucune poussée ensuite)
 
 **Fusionné** : liste b088707034 (« Sans responsable corrigé : dd09abc410 »), serveur 26348b9d1f (« Sans responsable
 serveur : c447f64bac », main dedans, `_lead_value` : SA résolution, aucun conflit chez moi), `origin/main` 28f51e02bf
