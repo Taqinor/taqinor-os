@@ -1,10 +1,10 @@
 // Onglet « Leads » de la page Paramètres (responsable/installateur par défaut,
 // parrainage, étiquettes & motifs CRM, canaux/sources). Restylé sur le système
 // de design (@/ui) ; champs, libellés et comportement identiques.
-import { useEffect, useState } from 'react'
-import { Plus, Trash2, Archive, ArchiveRestore, Lock } from 'lucide-react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { Plus, Trash2, Archive, ArchiveRestore, Lock, ChevronRight } from 'lucide-react'
 import {
-  Card, CardContent, Input, Switch, Label, Badge, IconButton, Button, Spinner,
+  Card, CardContent, Input, Switch, Badge, IconButton, Button, Spinner,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { proposerRamadan, datesRamadanASaisir } from '../../lib/hijriDate'
@@ -17,6 +17,7 @@ import { majVerrouProfil } from '../../features/parametres/store/parametresSlice
 import EchecLecture from './EchecLecture'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
+import { ErreursChamps } from './valeursAvant'
 
 // Sentinel pour l'option « aucun » : Radix Select n'autorise pas la valeur ''.
 const NONE = '__none__'
@@ -33,6 +34,57 @@ function ListState({ loading, empty, children }) {
   )
   return children
 }
+
+// Bloc replié : la ligne fermée dit les valeurs en cours. Un refus du serveur
+// sur un champ rangé dedans l'ouvre.
+function Repli({ titre, resume, champs = [], className, children }) {
+  const erreurs = useContext(ErreursChamps)
+  const bloc = useRef(null)
+  const refuse = champs.some(c => erreurs?.[c])
+  useEffect(() => { if (refuse) bloc.current.open = true }, [refuse, erreurs])
+  return (
+    <details ref={bloc} className={['group', className].filter(Boolean).join(' ')}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+        <span className="min-w-0">
+          {titre}
+          <span className="block text-[11.5px] text-muted-foreground group-open:hidden">{resume}</span>
+        </span>
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+// « Attend la banque, Devis sans suite, Déjà équipé… » (les archivés à part).
+function resumeListe(lignes, champ, loading, echec) {
+  if (loading) return 'Chargement…'
+  if (echec && !lignes.length) return 'Liste non chargée.'
+  const actives = lignes.filter(l => !l.archived)
+  const archivees = lignes.length - actives.length
+  const noms = actives.slice(0, 3).map(l => l[champ]).join(', ')
+  return [
+    noms ? `${noms}${actives.length > 3 ? '…' : ''}` : 'Aucun élément.',
+    archivees ? `${archivees} en archive` : '',
+  ].filter(Boolean).join(' · ')
+}
+
+function TitreListe({ titre, lignes, loading, echec }) {
+  return (
+    <span className="text-sm font-medium text-foreground">
+      {titre}{!loading && !(echec && !lignes.length) && ` (${lignes.length})`}
+    </span>
+  )
+}
+
+// Au téléphone un champ coupe un nom long : on le redit en entier dessous.
+function NomEntier({ nom }) {
+  if (!nom || nom.length <= 13) return null
+  return <span aria-hidden="true" className="text-xs text-muted-foreground sm:hidden">{nom}</span>
+}
+
+const H4_REPLI = 'text-xs font-semibold text-foreground'
+const heureCourte = (v) => (v ? String(v).slice(0, 5) : '?')
 
 // CIQ417 — message d'erreur d'un refus 400 `{champ: [msg]}` (ou `{detail}`).
 function messageErreurChamp(err, champ) {
@@ -203,65 +255,37 @@ export default function LeadsSection({
           <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Premier contact</h4>
           {/* WR12/FG28 — délai SLA de première prise de contact (heures). */}
           <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
-            Délai maximum avant la première prise de contact sur un nouveau
-            lead. Au-delà, le lead est signalé « non contacté » (badge kanban +
-            filtre SLA). 0 = SLA désactivé.
+            Temps maximum pour contacter un nouveau lead. Après ce temps, le
+            lead est marqué « non contacté » sur sa carte, et un filtre permet
+            de le retrouver. 0 = pas d'alerte.
           </p>
-          <Field label="Délai SLA de premier contact (heures)" htmlFor="pe-lead-sla-hours">
+          <Field label="Délai pour le premier contact (heures)" htmlFor="pe-lead-sla-hours">
             <Input id="pe-lead-sla-hours" type="number" min="0" step="1"
                    name="lead_sla_hours" value={form.lead_sla_hours}
                    onChange={set} />
           </Field>
-          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Heures de contact</h4>
           {/* MRY28/MRY8 — fenêtres d'appel : décident quand une touche du
               moteur de relances tombe (`crm.horaires.prochain_creneau_appel`)
               et servent de base au KPI « premier contact » en minutes
               ouvrées. Les jours ouvrés/fériés restent portés par
               Paramètres → Notifications (WorkingHoursConfig/Holiday). */}
-          <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
-            Fenêtres de contact : heures pendant lesquelles le moteur de
-            relances peut poser une touche. Les messages (WhatsApp / e-mail)
-            partent à partir de « Début des messages », les appels seulement
-            à partir de « Début des appels » — la journée téléphonique
-            commence plus tard qu'un message écrit. Le vendredi, la pause de
-            prière est respectée pour les appels ; pendant le Ramadan (dates
-            laissées vides = hors Ramadan), une fenêtre plus courte
-            s'applique aux deux.
+          <Repli className="mt-5 border-t border-border pt-1"
+                 titre={<h4 className={H4_REPLI}>Heures de contact</h4>}
+                 champs={['message_heure_debut', 'appel_heure_debut', 'appel_heure_fin', 'vendredi_pause_debut', 'vendredi_pause_fin', 'ramadan_debut', 'ramadan_fin', 'ramadan_appel_debut', 'ramadan_appel_fin', 'premier_contact_objectif_min']}
+                 resume={[
+                   `Messages dès ${heureCourte(form.message_heure_debut)}`,
+                   `appels ${heureCourte(form.appel_heure_debut)} à ${heureCourte(form.appel_heure_fin)}`,
+                   `vendredi, pause ${heureCourte(form.vendredi_pause_debut)} à ${heureCourte(form.vendredi_pause_fin)}`,
+                   ramadanASaisir ? 'dates du Ramadan à saisir' : 'dates du Ramadan saisies',
+                   `objectif premier contact ${form.premier_contact_objectif_min || '?'} min`,
+                 ].join(' · ')}>
+          <p className="mb-1 mt-2 text-[12.5px] text-muted-foreground">
+            Les relances sont prévues pendant ces heures. Les messages
+            (WhatsApp, e-mail) partent à partir de « Début des messages ». Les
+            appels commencent à « Début des appels ». Le vendredi, pas d'appel
+            pendant la pause de prière. Pendant le Ramadan, les heures sont plus
+            courtes. Sans dates, le Ramadan ne s'applique pas.
           </p>
-          {/* CAD37 — rappel + proposition hégirienne. Le bandeau ne s'affiche
-              que tant qu'aucune date ne couvre l'année en cours ; il
-              disparaît dès que les deux champs sont remplis. */}
-          {ramadanASaisir && (
-            <div role="status" data-testid="cad37-rappel-ramadan"
-                 className="mb-2 mt-3.5 rounded-md border border-amber-300 bg-amber-50 p-2.5
-                            text-[12.5px] text-amber-900 dark:border-amber-700/60
-                            dark:bg-amber-950/40 dark:text-amber-100">
-              <p>
-                Les dates du Ramadan ne sont pas renseignées pour cette année :
-                la fenêtre de contact du Ramadan ne s'appliquera pas, et les
-                appels partiront aux heures normales.
-              </p>
-              {ramadanPropose ? (
-                <p className="mt-1.5">
-                  Proposition à vérifier (calendrier hégirien{' '}
-                  {ramadanPropose.anneeHegirienne}) :{' '}
-                  <strong>{ramadanPropose.debut}</strong> →{' '}
-                  <strong>{ramadanPropose.fin}</strong>. Les dates officielles
-                  sont annoncées chaque année : corrigez-les si besoin, puis
-                  enregistrez.
-                  <Button type="button" size="sm" variant="outline"
-                          className="ml-2 align-middle"
-                          onClick={appliquerRamadanPropose}>
-                    Utiliser cette proposition
-                  </Button>
-                </p>
-              ) : (
-                <p className="mt-1.5">
-                  Saisissez les deux dates ci-dessous.
-                </p>
-              )}
-            </div>
-          )}
           <div className="mb-1 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
             <Field label="Début des messages" htmlFor="pe-message-heure-debut">
               <Input id="pe-message-heure-debut" type="time"
@@ -315,25 +339,62 @@ export default function LeadsSection({
                    value={form.premier_contact_objectif_min}
                    onChange={set} />
           </Field>
-          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Répartition automatique</h4>
-          {/* XSAL11 — round-robin équilibré, OFF par défaut (comportement
-              actuel inchangé). ON : rotation entre commerciaux actifs en
-              sautant qui dépasse le plafond de leads ouverts ci-dessous. */}
-          <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
-            Répartit automatiquement les leads entrants (site + création
-            manuelle sans responsable). Si une équipe est marquée « Reçoit les
-            nouveaux leads » (Équipes commerciales ci-dessous), les nouveaux
-            leads tournent entre ses membres actifs, le moins chargé d'abord ;
-            sinon, la rotation se fait entre tous les utilisateurs au rôle
-            Commercial. Ceux qui ont déjà atteint le plafond de leads ouverts
-            sont sautés ; repli sur le responsable par défaut si tous sont au
-            plafond.
+          </Repli>
+          {/* CAD37 — rappel + proposition hégirienne. Le bandeau ne s'affiche
+              que tant qu'aucune date ne couvre l'année en cours ; il
+              disparaît dès que les deux champs sont remplis. */}
+          {ramadanASaisir && (
+            <div role="status" data-testid="cad37-rappel-ramadan"
+                 className="mb-2 mt-3.5 rounded-md border border-amber-300 bg-amber-50 p-2.5
+                            text-[12.5px] text-amber-900 dark:border-amber-700/60
+                            dark:bg-amber-950/40 dark:text-amber-100">
+              <p>
+                Les dates du Ramadan ne sont pas renseignées pour cette année :
+                la fenêtre de contact du Ramadan ne s'appliquera pas, et les
+                appels partiront aux heures normales.
+              </p>
+              {ramadanPropose ? (
+                <p className="mt-1.5">
+                  Proposition à vérifier (calendrier hégirien{' '}
+                  {ramadanPropose.anneeHegirienne}) :{' '}
+                  <strong>{ramadanPropose.debut}</strong> →{' '}
+                  <strong>{ramadanPropose.fin}</strong>. Les dates officielles
+                  sont annoncées chaque année : corrigez-les si besoin, puis
+                  enregistrez.
+                  <Button type="button" size="sm" variant="outline"
+                          className="ml-2 align-middle"
+                          onClick={appliquerRamadanPropose}>
+                    Utiliser cette proposition
+                  </Button>
+                </p>
+              ) : (
+                <p className="mt-1.5">
+                  Saisissez les deux dates ci-dessous.
+                </p>
+              )}
+            </div>
+          )}
+          {/* XSAL11 — répartition équilibrée, OFF par défaut. Une équipe cochée
+              « Reçoit les nouveaux leads » répartit même avec l'option OFF
+              (`crm.leads_attribution`). */}
+          <Repli className="mt-5 border-t border-border pt-1"
+                 titre={<h4 className={H4_REPLI}>Répartition automatique</h4>}
+                 champs={['round_robin_leads_actif', 'round_robin_plafond_leads_ouverts']}
+                 resume={`Entre tous les commerciaux : ${form.round_robin_leads_actif ? 'activée' : 'désactivée'} · plafond ${form.round_robin_plafond_leads_ouverts || '?'} leads ouverts`}>
+          <p className="mb-2 mt-2 text-[12.5px] text-muted-foreground">
+            Choisit le responsable des nouveaux leads (site web et saisie à la
+            main sans responsable). Si une équipe est marquée « Reçoit les
+            nouveaux leads » (plus bas), ses membres les reçoivent, le moins
+            chargé d'abord. Sinon, avec l'option ci-dessous, ce sont tous les
+            comptes au rôle « Commercial ». Un commercial qui a atteint le
+            plafond est sauté. Si tous l'ont atteint, le lead va au responsable
+            par défaut.
           </p>
-          <label className="mb-2 flex items-center gap-2 text-sm text-foreground">
+          <label className="mb-2 flex min-h-11 items-center gap-2 text-sm text-foreground">
             <Switch name="round_robin_leads_actif"
                     checked={!!form.round_robin_leads_actif}
                     onCheckedChange={v => setForm(f => ({ ...f, round_robin_leads_actif: v }))} />
-            Activer l'affectation round-robin équilibrée
+            Répartir entre tous les commerciaux, le moins chargé d'abord
           </label>
           <Field label="Plafond de leads ouverts par commercial" htmlFor="pe-round-robin-plafond">
             <Input id="pe-round-robin-plafond" type="number" min="1" step="1"
@@ -341,6 +402,7 @@ export default function LeadsSection({
                    value={form.round_robin_plafond_leads_ouverts}
                    onChange={set} />
           </Field>
+          </Repli>
         </CardContent>
       </Card>
 
@@ -353,22 +415,26 @@ export default function LeadsSection({
             libre reste possible ; les leads existants ne changent pas.
           </p>
           {!admin && reglages && <PhraseLectureSeule />}
-          <Label className="mb-1 block">Étiquettes</Label>
           <EchecLecture erreur={echecs.tags} onRetry={relire.tags} />
+          <Repli titre={<TitreListe titre="Étiquettes" lignes={tags} loading={refLoading.tags} echec={echecs.tags} />}
+                 resume={resumeListe(tags, 'nom', refLoading.tags, echecs.tags)}>
           <ListState loading={refLoading.tags} empty={!echecs.tags && tags.length === 0}>
             {tags.map(t => (
               <div key={t.id} role="group" aria-label={t.nom}
-                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
+                   className={['mb-1.5 flex items-start gap-1.5 sm:items-center',
                      t.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L781 — couleur de l'étiquette (color-picker persistant). */}
                 <input type="color" aria-label={`Couleur de l'étiquette ${t.nom}`}
                        disabled={!admin}
                        value={t.couleur || '#6b7280'}
                        onChange={e => setTagColor(t, e.target.value)}
-                       className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px]" />
-                <ChampLigne {...nomTag(t)} aria-label="Nom de l’étiquette" classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
-                {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
-                {t.en_usage > 0 && <Badge tone="neutral">{t.en_usage} lead(s)</Badge>}
+                       className="h-11 w-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px] sm:size-8" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
+                  <ChampLigne {...nomTag(t)} aria-label="Nom de l’étiquette" classeBoite="min-w-0 sm:flex-1" disabled={!admin} />
+                  <NomEntier nom={t.nom} />
+                  {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
+                  {t.en_usage > 0 && <Badge tone="neutral" className="self-start sm:self-center">{t.en_usage} lead(s)</Badge>}
+                </div>
                 {/* L778 — archiver/réactiver. */}
                 {admin && (
                   <>
@@ -393,6 +459,7 @@ export default function LeadsSection({
               </div>
             ))}
           </ListState>
+          </Repli>
           {admin && (
             <div className="mb-3.5 mt-1.5 flex gap-1.5">
               <Input className="flex-1" placeholder="Nouvelle étiquette" value={newTag}
@@ -401,16 +468,20 @@ export default function LeadsSection({
               <Button type="button" onClick={addTag} aria-label="Ajouter l’étiquette"><Plus className="size-4" aria-hidden="true" /></Button>
             </div>
           )}
-          <Label className="mb-1 block">Motifs de perte</Label>
           <EchecLecture erreur={echecs.motifs} onRetry={relire.motifs} />
+          <Repli titre={<TitreListe titre="Motifs de perte" lignes={motifs} loading={refLoading.motifs} echec={echecs.motifs} />}
+                 resume={resumeListe(motifs, 'nom', refLoading.motifs, echecs.motifs)}>
           <ListState loading={refLoading.motifs} empty={!echecs.motifs && motifs.length === 0}>
             {motifs.map(m => (
               <div key={m.id} role="group" aria-label={m.nom}
-                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
+                   className={['mb-1.5 flex items-start gap-1.5 sm:items-center',
                      m.archived ? 'opacity-50' : ''].join(' ')}>
-                <ChampLigne {...nomMotif(m)} aria-label="Nom du motif" classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
-                {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
-                {m.en_usage > 0 && <Badge tone="neutral">{m.en_usage} lead(s)</Badge>}
+                <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
+                  <ChampLigne {...nomMotif(m)} aria-label="Nom du motif" classeBoite="min-w-0 sm:flex-1" disabled={!admin} />
+                  <NomEntier nom={m.nom} />
+                  {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
+                  {m.en_usage > 0 && <Badge tone="neutral" className="self-start sm:self-center">{m.en_usage} lead(s)</Badge>}
+                </div>
                 {/* L778 — archiver/réactiver. */}
                 {admin && (
                   <>
@@ -435,6 +506,7 @@ export default function LeadsSection({
               </div>
             ))}
           </ListState>
+          </Repli>
           {admin && (
             <div className="mt-1.5 flex gap-1.5">
               <Input className="flex-1" placeholder="Nouveau motif" value={newMotif}
@@ -457,25 +529,29 @@ export default function LeadsSection({
           </p>
           {!admin && reglages && <PhraseLectureSeule />}
           <EchecLecture erreur={echecs.canaux} onRetry={relire.canaux} />
+          <Repli titre={<TitreListe titre="Liste des canaux" lignes={canaux} loading={refLoading.canaux} echec={echecs.canaux} />}
+                 resume={resumeListe(canaux, 'libelle', refLoading.canaux, echecs.canaux)}>
           <ListState loading={refLoading.canaux} empty={!echecs.canaux && canaux.length === 0}>
             {canaux.map(c => (
               <div key={c.id} role="group" aria-label={c.libelle}
-                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
+                   className={['mb-1.5 flex items-start gap-1.5 sm:items-center',
                      c.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L783 — un canal protégé est en lecture seule avec indice. */}
-                <div className="relative min-w-[10rem] flex-1">
-                  <ChampLigne {...nomCanal(c)} aria-label="Nom du canal" className="w-full" readOnly={c.protege} disabled={!admin}
+                <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
+                  <ChampLigne {...nomCanal(c)} aria-label="Nom du canal" className="w-full" classeBoite="min-w-0 sm:flex-1" readOnly={c.protege} disabled={!admin}
                               title={c.protege ? 'protégé (webhook site)' : undefined} />
+                  <NomEntier nom={c.libelle} />
+                  <span className="flex flex-wrap gap-1.5">
+                    {/* L782 — compte de leads en_usage en badge. */}
+                    <Badge tone="neutral">{c.en_usage ?? 0} lead(s)</Badge>
+                    {c.protege && (
+                      <Badge tone="info" title="protégé (webhook site)">
+                        <Lock className="mr-0.5 size-3" aria-hidden="true" /> protégé
+                      </Badge>
+                    )}
+                  </span>
                 </div>
-                {/* L782 — compte de leads en_usage en badge. */}
-                <Badge tone="neutral">{c.en_usage ?? 0} lead(s)</Badge>
-                {c.protege
-                  ? (
-                    <Badge tone="info" title="protégé (webhook site)">
-                      <Lock className="mr-0.5 size-3" aria-hidden="true" /> protégé
-                    </Badge>
-                  )
-                  : admin && (
+                {!c.protege && admin && (
                     <>
                       {/* L778 — archiver/réactiver. */}
                       <IconButton size="md" variant="outline"
@@ -493,10 +569,11 @@ export default function LeadsSection({
                         <Trash2 className="size-4" aria-hidden="true" />
                       </IconButton>
                     </>
-                  )}
+                )}
               </div>
             ))}
           </ListState>
+          </Repli>
           {admin && (
             <div className="mt-1.5 flex gap-1.5">
               <Input className="flex-1" placeholder="Nouveau canal" value={newCanal}

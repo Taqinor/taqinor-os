@@ -287,10 +287,25 @@ describe('TP-42 référentiels des leads en lecture seule', () => {
 
 describe('Listes des leads au téléphone', () => {
   afterEach(cleanup)
-  it('la ligne d’une étiquette passe à la ligne au lieu d’écraser son nom', () => {
+  it('la ligne d’une étiquette tient sur une ligne, le compte sous le nom', () => {
     renderSection(CHAMPS_VIDES, noop,
-      { tags: [{ id: 1, nom: 'Toiture à revoir', couleur: '#2563eb', en_usage: 2 }] })
-    expect(screen.getByDisplayValue('Toiture à revoir').closest('.flex-wrap')).not.toBeNull()
+      { tags: [{ id: 1, nom: 'Attend la banque / l’organisme', couleur: '#2563eb', en_usage: 2 }] })
+    const ligne = screen.getByRole('group', { name: 'Attend la banque / l’organisme' })
+    expect(ligne).not.toHaveClass('flex-wrap')
+    expect(screen.getByText('2 lead(s)').parentElement).toHaveClass('flex-col')
+    // le nom long est redit en entier sous le champ, au téléphone
+    expect(screen.getByText('Attend la banque / l’organisme', { selector: '[aria-hidden]' })).toHaveClass('sm:hidden')
+  })
+
+  it('une liste repliée dit combien elle contient et quelques noms', () => {
+    renderSection(CHAMPS_VIDES, noop, {
+      tags: ['Chaud', 'Froid', 'Urgent', 'Devis'].map((nom, i) => ({ id: i + 1, nom, en_usage: 0 })),
+    })
+    const titre = screen.getByText('Étiquettes (4)')
+    expect(titre.closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByText('Chaud, Froid, Urgent…')).toBeInTheDocument()
+    // l'ajout reste hors du repli
+    expect(screen.getByPlaceholderText('Nouvelle étiquette').closest('details')).toBeNull()
   })
 })
 

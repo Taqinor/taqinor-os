@@ -144,7 +144,7 @@ const leadsProps = {
 describe('WR12 — LeadsSection (SLA premier contact FG28)', () => {
   it('affiche le champ SLA lié à lead_sla_hours', () => {
     render(<LeadsSection {...leadsProps} />, { wrapper: MemoryRouter })
-    const input = screen.getByLabelText('Délai SLA de premier contact (heures)')
+    const input = screen.getByLabelText('Délai pour le premier contact (heures)')
     expect(input).toBeInTheDocument()
     expect(input).toHaveValue(24)
     expect(input).toHaveAttribute('name', 'lead_sla_hours')

@@ -83,7 +83,7 @@ export default function EquipesCommercialesSection({ assignables = [] }) {
           équipe devient le manager de ses membres et voit leurs leads ; un
           membre ne voit que les siens. Une personne = une seule équipe.
           L'équipe « Reçoit les nouveaux leads » se partage les nouveaux leads
-          en rotation.`}
+          à tour de rôle.`}
       vide="Aucune équipe configurée."
       chefLabel="Responsable d'équipe" testIdPrefix="equipe-commerciale"
       equipes={equipes} loading={loading} echec={echec} onRetry={relire}
