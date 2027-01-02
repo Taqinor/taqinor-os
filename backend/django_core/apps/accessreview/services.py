@@ -68,7 +68,11 @@ def attester(item, *, decision, reviewer, commentaire=''):
     if decision == AccessReviewItem.Decision.REVOQUE:
         from apps.roles.services import remove_role_from_user
         role_id = (item.role_snapshot or {}).get('role_id') or item.user.role_id
-        remove_role_from_user(item.user, role_id, acteur=reviewer)
+        avant = item.user.role.nom if item.user.role else '—'
+        if remove_role_from_user(item.user, role_id, acteur=reviewer):
+            from authentication.journal_comptes import tracer
+            tracer(reviewer, item.user, 'Rôle retiré à la revue des accès',
+                   item.user.role.nom, champ='role', avant=avant)
     return item
 
 

@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from . import lien_mot_de_passe as liens
 from .models import CustomUser, LienMotDePasse
+from .selectors import fermer_liens
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ def envoyer(user, base, acteur):
 
     Sans envoi configuré ou en panne, le compte reste « invité » : le gérant
     copie le lien pour l'envoyer lui-même."""
-    liens.fermer_liens(user)
+    fermer_liens(user)
     lien = nouveau_lien(user, base)
     if not base or not user.email or not liens.courriel_possible():
         return False

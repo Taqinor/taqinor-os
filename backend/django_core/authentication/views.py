@@ -23,6 +23,7 @@ from .corps_requetes import (
     ID_COMPTE, REPONSE_400_COMPTE, SCHEMA_PATCH_HEGIRIEN, SCHEMA_PATCH_LANGUE, SwitchCompanyRequete,
     TwoFactorDisableRequete, TwoFactorEnableRequete, nom_requetable, role_demande,
 )
+from .journal_comptes import tracer
 from .models import CustomUser, Company, UserSession
 from .serializers import (
     MeSerializer,
@@ -37,7 +38,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
-    corps_du_jeton_refuse, gere_les_comptes, prevenir_changement_de_role, refus_de_rafraichir,
+    corps_du_jeton_refuse, gere_les_comptes, prevenir_changement_de_role, refus_de_rafraichir, tracer_et_prevenir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -46,7 +47,7 @@ from .throttles import (
     RegisterRateThrottle,
 )
 from .traces_compte import refus_de_supprimer
-from authentication.permissions import IsAdminRole, IsAdminOrResponsableTier, est_operateur_plateforme  # noqa: E501
+from authentication.permissions import IsAdminRole, IsAdminOrResponsableTier, IsAuthenticatedInterne, est_operateur_plateforme  # noqa: E501
 from core.throttling import CookieRefreshThrottle
 
 # ── Stratégie CSRF des cookies d'authentification (ERR45) ────────────────────
@@ -1113,7 +1114,7 @@ class UserViewSet(viewsets.ModelViewSet):
         # il suffit d'être authentifié. Tout le RESTE de l'écran Utilisateurs
         # reste réservé à l'Administrateur/Responsable promu.
         if getattr(self, 'action', None) == 'avatar_image':
-            return [permissions.IsAuthenticated()]
+            return [IsAuthenticatedInterne()]
         if getattr(self, 'action', None) in _ACTIONS_ECRITURE_COMPTES:
             return [IsAdminOrResponsableTier(), PeutGererComptes()]
         return [IsAdminOrResponsableTier()]
@@ -1281,7 +1282,7 @@ class UserViewSet(viewsets.ModelViewSet):
         parameters=[OpenApiParameter('key', OpenApiTypes.STR, required=True)],
         responses={(200, 'image/*'): OpenApiTypes.BINARY})
     @action(detail=False, methods=['get'], url_path='avatar-image',
-            permission_classes=[permissions.IsAuthenticated])
+            permission_classes=[IsAuthenticatedInterne])
     def avatar_image(self, request):
         """T-U13 — relaie la photo de profil via Django (MÊME ORIGINE).
 
@@ -1925,14 +1926,11 @@ class TwoFactorEnableView(APIView):
         user.totp_recovery_codes = hashed
         user.save(update_fields=['totp_enabled', 'totp_recovery_codes'])
         # NTSEC30 — notification obligatoire de changement de sécurité.
-        try:
-            from apps.notifications.services import notify_security_change
-            notify_security_change(
-                user, 'Double authentification activée',
-                'La double authentification (2FA) a été activée sur votre '
-                'compte.')
-        except Exception:
-            pass
+        tracer_et_prevenir(
+            user, 'Double authentification activée',
+            'La double authentification (2FA) a été activée sur votre '
+            'compte.',
+            'activée', 'double_verification')
         return Response({
             'detail': 'Double authentification activée.',
             'recovery_codes': plain,
@@ -1981,14 +1979,11 @@ class TwoFactorDisableView(APIView):
         user.save(update_fields=[
             'totp_enabled', 'totp_secret', 'totp_recovery_codes'])
         # NTSEC30 — notification obligatoire de changement de sécurité.
-        try:
-            from apps.notifications.services import notify_security_change
-            notify_security_change(
-                user, 'Double authentification désactivée',
-                'La double authentification (2FA) a été désactivée sur votre '
-                'compte.')
-        except Exception:
-            pass
+        tracer_et_prevenir(
+            user, 'Double authentification désactivée',
+            'La double authentification (2FA) a été désactivée sur votre '
+            'compte.',
+            'retirée par la personne', 'double_verification')
         return Response({'detail': 'Double authentification désactivée.'})
 
 
@@ -2052,6 +2047,7 @@ class SessionRevokeView(APIView):
         _blacklist_refresh_jti(session.jti)
         session.revoked = True
         session.save(update_fields=['revoked'])
+        tracer(user, user, 'Appareil fermé', '1', champ='appareils')
         # Si l'utilisateur révoque SA session courante, on efface ses cookies
         # pour le déconnecter immédiatement de cet appareil.
         response = Response({'detail': 'Session révoquée.'})
@@ -2106,15 +2102,12 @@ class ChangePasswordView(APIView):
         user.save(update_fields=[
             'password', 'must_change_password', 'password_changed_at'])
         # NTSEC30 — notification obligatoire de changement de sécurité.
-        try:
-            from apps.notifications.services import notify_security_change
-            notify_security_change(
-                user, 'Mot de passe modifié',
-                'Le mot de passe de votre compte vient d\'être modifié. Si '
-                'vous n\'êtes pas à l\'origine de ce changement, contactez '
-                'immédiatement votre administrateur.')
-        except Exception:
-            pass
+        tracer_et_prevenir(
+            user, 'Mot de passe modifié',
+            'Le mot de passe de votre compte vient d\'être modifié. Si '
+            'vous n\'êtes pas à l\'origine de ce changement, contactez '
+            'immédiatement votre administrateur.',
+            'modifié par la personne', 'mot_de_passe')
         # VX242 — un changement de mot de passe doit révoquer toute AUTRE
         # session active (blackliste son jeton de rafraîchissement) : sans
         # cela, un attaquant qui a compromis le compte garde son refresh

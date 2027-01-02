@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
+from .journal_comptes import tracer
 from .models import CustomUser, LienMotDePasse
 
 logger = logging.getLogger(__name__)
@@ -107,13 +108,6 @@ def creer_lien(user, nature=LienMotDePasse.OUBLI, duree=DUREE):
         nature=nature, adresse=user.email, role=user.role,
         expire_le=timezone.now() + duree)
     return jeton
-
-
-def fermer_liens(user):
-    """Les liens encore ouverts de ``user`` ne servent plus."""
-    maintenant = timezone.now()
-    user.liens_mot_de_passe.filter(
-        utilise_le=None, expire_le__gt=maintenant).update(expire_le=maintenant)
 
 
 def courriel_possible():
@@ -261,15 +255,3 @@ def _avertir(user):
             "personne qui gère votre entreprise."))
     except Exception:
         logger.exception('TR-15 : avertissement de changement non émis')
-
-
-def tracer(acteur, cible, libelle, valeur, champ='invitation', avant=None):
-    """Une ligne au journal des changements de comptes ; jamais un jeton."""
-    try:
-        from apps.parametres.models import SettingsAuditLog
-        SettingsAuditLog.log_change(
-            company=cible.company, user=acteur, section='utilisateurs',
-            field=f'user:{cible.username}:{champ}', field_label=libelle,
-            old=avant, new=valeur)
-    except Exception:
-        logger.exception('TR-15 : journal du changement non écrit')

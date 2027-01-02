@@ -41,7 +41,6 @@ export default function AccesUrgence() {
   const [erreur, setErreur] = useState(null)
 
   const lire = useCallback(() => Promise.all([
-    // Le serveur sert les 100 derniers.
     fetchAllPages((page, { page_size: pageSize } = {}) =>
       identityApi.breakGlass.list({ page, page_size: pageSize }).then((r) => r.data)),
     fetchAllPages((page, o) => api.get('/users/', { params: { page, ...o } }).then((r) => r.data)),

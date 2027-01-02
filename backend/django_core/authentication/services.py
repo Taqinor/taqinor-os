@@ -239,8 +239,9 @@ def retirer_double_verification(acteur, cible):
         return False
     cible.totp_enabled, cible.totp_secret, cible.totp_recovery_codes = False, None, []
     cible.save(update_fields=['totp_enabled', 'totp_secret', 'totp_recovery_codes'])
-    from apps.identity.services import oublier_appareils_retenus
     from apps.notifications.services import notify_security_change
+
+    from .selectors import oublier_appareils_retenus
     oublier_appareils_retenus(cible)
     notify_security_change(
         cible, 'Votre double vérification a été retirée',
@@ -430,3 +431,15 @@ def refus_de_rafraichir(user):
         return {'detail': "L'accès de votre société est suspendu.",
                 'code': 'societe_suspendue'}, 403
     return None
+
+
+def tracer_et_prevenir(user, titre, message, valeur, champ):
+    """La personne a changé sa propre protection : une ligne au journal et le
+    message obligatoire (NTSEC30), qui n'empêche jamais le geste."""
+    from .journal_comptes import tracer
+    tracer(user, user, titre, valeur, champ=champ)
+    try:
+        from apps.notifications.services import notify_security_change
+        notify_security_change(user, titre, message)
+    except Exception:
+        logger.exception('NTSEC30 : message de sécurité non émis')

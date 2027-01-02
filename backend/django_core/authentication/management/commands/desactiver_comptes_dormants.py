@@ -8,6 +8,7 @@ dernier Directeur actif d'une société n'est jamais désactivé (D-CHL5-95).
 """
 from django.core.management.base import BaseCommand
 
+from authentication.journal_comptes import tracer_acces
 from authentication.role_tiers import sans_le_dernier_directeur
 from authentication.selectors import comptes_dormants, revoke_user_sessions
 
@@ -54,6 +55,7 @@ class Command(BaseCommand):
                 user.is_active = False
                 user.save(update_fields=['is_active'])
                 revoke_user_sessions(user)
+                tracer_acces(user, False, f'Compte fermé, sans connexion depuis {seuil} jours')
                 total += 1
             self.stdout.write(
                 'société %s : %d comptes désactivés (seuil %d j).'

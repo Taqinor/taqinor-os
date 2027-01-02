@@ -111,6 +111,11 @@ class AccessReviewTests(TenantAPITestCase):
         self.assertEqual(item.decision, 'revoque')
         self.assertIsNotNone(item.reviewer_id)
         self.assertIsNotNone(item.decided_at)
+        # Au journal des comptes : qui a retiré quoi, à qui.
+        from apps.parametres.models import SettingsAuditLog
+        ligne = SettingsAuditLog.objects.get(field='user:rev:role')
+        self.assertEqual((ligne.user, ligne.old_value, ligne.new_value),
+                         (item.reviewer, 'Compta', 'Utilisateur'))
 
     def test_revoquer_le_proprietaire_protege_ou_le_dernier_refuse(self):
         """APUB4 (C-APUB-002) — la révocation passe la garde de rang de

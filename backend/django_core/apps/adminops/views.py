@@ -12,10 +12,10 @@ from rest_framework import serializers as drf_serializers
 from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import JSONParser
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from authentication.permissions import IsAuthenticatedInterne
 from core.champs_stricts import ChaineStricte
 from . import config_package_service, sandbox_service, selectors
 from .health_score import calculer_health_score
@@ -90,7 +90,7 @@ class TrackerUsageSerializer(drf_serializers.Serializer):
     responses={201: inline_serializer(
         'TrackerUsageOk', {'ok': drf_serializers.BooleanField()})})
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticatedInterne])
 def tracker_usage_view(request):
     """NTADM16 — enregistre un `EvenementUsage` (debounce côté front,
     max 1/minute/écran/utilisateur — le serveur accepte tel quel)."""

@@ -173,6 +173,13 @@ class CleDUnCompteDesactiveTest(TestCase):
         """TR-76 — le dernier jour passé vaut désactivation, ici aussi."""
         _, brute = self._cle(self.parti)
         url = f'/api/public/v1/exports/leads.csv?token={brute}'
+        _, client_id, secret = OAuthClient.issue(
+            company=self.co, label='x', scopes=[SCOPE_READ_LEADS], created_by=self.parti)
+        oauth = APIClient()
+        oauth.credentials(HTTP_AUTHORIZATION='Bearer ' + APIClient().post(
+            '/api/public/v1/oauth/token/',
+            {'grant_type': 'client_credentials', 'client_id': client_id,
+             'client_secret': secret}, format='json').json()['access_token'])
         hier = timezone.localdate() - timedelta(days=1)
         for fin, attendu in ((timezone.localdate(), 200), (hier, 401)):
             User.objects.filter(pk=self.parti.pk).update(acces_jusquau=fin)
@@ -180,6 +187,8 @@ class CleDUnCompteDesactiveTest(TestCase):
                 self.assertEqual(_cle_api(brute).get(
                     '/api/public/v1/leads/').status_code, attendu)
                 self.assertEqual(APIClient().get(url).status_code, attendu)
+                self.assertEqual(oauth.get(
+                    '/api/public/v1/leads/').status_code, attendu)
 
     def test_un_role_reduit_ou_un_mot_de_passe_change_laisse_la_cle(self):
         """La clé est celle de la société : elle garde les portées de sa

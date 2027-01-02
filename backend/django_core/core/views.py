@@ -1705,7 +1705,7 @@ class SystemStatusViewSet(viewsets.ViewSet):
       * ``GET …/status/``  — santé des services + état global + incidents.
     """
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticatedInterne]
 
     # ERR-ENF11-FUZZ-CORE — UN objet (global/services/incidents) : un
     # serializer sur l'action ``list`` était publié en TABLEAU de cet objet ;
@@ -1848,7 +1848,7 @@ class ChangelogViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve', 'non_lues', 'marquer_lu',
                            'marquer_tout_lu'):
-            return [IsAuthenticated()]
+            return [IsAuthenticatedInterne()]
         # AUD813 — toute méthode NON SÛRE (create/update/partial_update/
         # destroy) : superutilisateur uniquement, jamais un admin de tenant.
         return [_IsSuperUser()]
