@@ -39,7 +39,8 @@ Changé aussi pour la CI : refus dépendant des données en 409 (dont l'appareil
 
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
 - `LOT5-essai-navigateur-cloture.patch` : **nouveau.** ACSV111 (`acsv.spec.js`) clôture un ticket sans cause ni remède ; il envoie maintenant un
-  motif. Sans lui il devrait échouer sur la nouvelle règle (non essayé). Avec lui, joué ici : vert.
+  motif. Joué ici : rouge sans lui, vert avec.
+- `LOT6-essais-navigateur.patch` : **nouveau.** P122.1, P126.1, P99.2b suivent la nouvelle fiche, la clôture et le 1er janvier ; verts. `LOT6-memoire-textes-approuves.patch`.
 Les trois lots partent ensemble dans la PR 1823. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
 ### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `LOT4-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
@@ -80,7 +81,7 @@ Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, «
 - Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
   migrations des autres modules sont passées aussi, aucune en attente.
 - Navigateur, passe entière (141 essais, code du 01/01) : 112 verts, 29 rouges : 8 dus au stockage arrêté ou essais réécrits, verts depuis ; 21 rouges sur `main` aussi.
-- Navigateur, `asav` et `acsv` rejoués sur le code de ce jour avec `LOT4` et `LOT5` : 22 essais, 19 verts ; ACSV114, ACSV115 et P114.10 rouges, comme sur `main`. Les autres n'ont pas été rejoués depuis.
+- Navigateur, `asav` à `asav5` et `acsv` avec les messages allumés, `LOT5` et `LOT6` : 34 verts, 4 rouges : ACSV114, ACSV115, P114.10 (rouges aussi sur `main`), P121.1 (devis d'essai à économie nulle, règle de Ventes, non expliqué).
 
 ### Relectures par un critique séparé
 Six passes (lots 2 et 3, poste comprise) ; tous les défauts du périmètre corrigés, deux rendus à Chantiers et Reporting (plus bas).
@@ -117,10 +118,10 @@ Comptes : responsable (R), technicien sans prix (T). Chaque geste : relire aprè
 10. T, contrats, retours et équipement du chantier de son ticket : lisibles, sans prix ; il ajoute un relevé et un arrêt.
 11. Page publique d'un ticket ouvert, en attente, résolu après visite (l'étape « Intervention » y est) ; page du QR : type d'appareil seul.
 Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 1440 : 3, 4 (couvert seulement), 5, 6, 8, 9 ; T à
-375 : lecture de 10 ; 11 : ticket en attente seulement. Jamais joués ici : 1 en journée, 7 sur ce lot, saisies de 10.
+375 : lecture de 10 ; 11 : ticket en attente seulement. 1 : les quatre nouveaux messages joués ici, heure ouvrée simulée. Jamais joués ici : 7 sur ce lot, saisies de 10.
 
 ### Ce qui attend le poste, dans l'ordre
-1. Appliquer `LOT5`, rejouer les points du deuxième rejeu et la clôture ; jamais joué : envoi WhatsApp.
+1. Appliquer `LOT5` et `LOT6`, rejouer les points du deuxième rejeu et la clôture ; jamais joué : envoi WhatsApp.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.
