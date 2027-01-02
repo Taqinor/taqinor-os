@@ -223,6 +223,9 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
     crmApi.getRelanceEtapesDues.mockImplementation((p) => Promise.resolve({ data: { count: 1, results: p?.scope === 'faites' ? [faite] : [touche()] } }))
     crmApi.annulerRelanceEtape.mockResolvedValue({ data: { ...faite, statut: 'a_faire', traite_le: null } })
     mount()
+    // Sa place est prise dès le chargement : les lignes n'arrivent pas plus bas.
+    expect(screen.getByTestId('ordre-suivi')).toBeInTheDocument()
+    expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument()
     await screen.findAllByTestId('relance-etape-row')
     expect(screen.getByTestId('ordre-suivi')).toHaveTextContent('Ordre : jour par jour, les retards les plus anciens d’abord, puis par heure.')
     const section = screen.getByTestId('fait-aujourdhui')

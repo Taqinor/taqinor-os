@@ -642,6 +642,13 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     </div>
   )
 
+  // L5S-286 — l'ordre RÉEL de cette page (le serveur trie par jour, puis par heure), pas celui du cockpit.
+  // Dit dès le chargement : sa place est prise avant que les lignes arrivent (L5S-174).
+  const ordreDeLaListe = (
+    <div className="cs-ordre" data-titree="oui" data-testid="ordre-suivi">
+      <p className="cs-ordre__phrase">{telephone || onglet !== 'aujourdhui' ? 'Ordre : par jour, puis par heure.' : 'Ordre : jour par jour, les retards les plus anciens d’abord, puis par heure.'}</p>
+    </div>
+  )
   const contenu = (
     <div className="page">
       <DispositionSuivi
@@ -698,7 +705,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             </BlocPanne>
           )}
           {loading ? (
-            <FileEnChargement titreDeJour />
+            <>{ordreDeLaListe}<FileEnChargement titreDeJour /></>
           ) : erreur ? (
             <FilePasArrivee onReessayer={() => charger()}>
               Les étapes de la période n’ont pas pu être chargées.
@@ -711,12 +718,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             <EtatFile genre={pasAJour ? 'panne' : 'fini'} role={undefined} titre={pasAJour ? 'Liste vide à la dernière lecture' : 'Rien à faire ici'}><p>Aucune étape sur cette période.</p></EtatFile>
           ) : (
             <>
-            {/* L5S-286 — l'ordre RÉEL de cette page (le serveur trie par jour, puis par heure), pas celui du cockpit. */}
-            {retenues.length > 0 && (
-              <div className="cs-ordre" data-titree="oui" data-testid="ordre-suivi">
-                <p className="cs-ordre__phrase">{telephone || onglet !== 'aujourdhui' ? 'Ordre : par jour, puis par heure.' : 'Ordre : jour par jour, les retards les plus anciens d’abord, puis par heure.'}</p>
-              </div>
-            )}
+            {retenues.length > 0 && ordreDeLaListe}
             <div className="flex flex-col gap-4" data-aide-tete>
               {retenues.length === 0 && (
                 <FiltreSansResultat reste={chargees.filter((e) => !e.exemple).length} onEnlever={() => setFiltre('tout')}>{libelleVide}</FiltreSansResultat>
