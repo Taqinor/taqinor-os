@@ -31,18 +31,28 @@ def accolade_fautive(texte):
     return seule.group() if seule else None
 
 
+#: Lettres, chiffres, « _ » et « . » : le seul « mot » qu'on propose d'écrire.
+_MOT = re.compile(r'[\w.]+')
+_USAGE = ("Un mot remplacé s'écrit entre deux accolades, par exemple "
+          "{reference}. Les accolades ne servent qu'à cela.")
+
+
+def _conseil(mot):
+    mot = mot.strip()
+    if _MOT.fullmatch(mot) and mot.strip('.'):
+        return f'Écrivez {{{mot}}}.'
+    return _USAGE
+
+
 def refus_accolade(texte):
     """La phrase qui nomme le mot fautif et dit comment l'écrire, ou ``None``."""
     fautif = accolade_fautive(texte)
     if fautif is None:
         mot = re.search(r'\{([^{}:!]*)[:!][^{}]*\}', texte or '')
         return mot and (f'Mise en forme interdite : « {mot.group()} ». '
-                        f'Écrivez {{{mot.group(1)}}}.')
-    mot = fautif.strip('{}').strip()
+                        + _conseil(mot.group(1)))
     return (f'Accolade seule ou mal fermée : « {fautif} ». '
-            + (f'Écrivez {{{mot}}}.' if mot else
-               "Un mot remplacé s'écrit entre deux accolades, par exemple "
-               '{reference}.'))
+            + _conseil(fautif.strip('{}')))
 
 
 def sur_une_ligne(sujet):
