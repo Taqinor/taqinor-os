@@ -457,7 +457,7 @@ export default function FichePlus({
         tache={tache}
         onFermer={onFermer}
         erreur={erreur}
-        avant={<button type="button" className="bouton discret" onClick={abandonner}>Abandonner</button>}
+        avant={tache.statut === 'annule' ? null : <button type="button" className="bouton discret" onClick={abandonner}>Abandonner</button>}
       />
     </div>
   )

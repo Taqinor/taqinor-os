@@ -106,6 +106,14 @@ describe('TCH87 — Recherche', () => {
     expect(within(screen.getByRole('region', { name: 'Faites (1)' })).getByText('Dossier subvention')).toBeInTheDocument()
   })
 
+  it('F9 — une tâche abandonnée est sous « Abandonnées », jamais sous « Faites »', async () => {
+    api.rechercher.mockResolvedValue({ data: { ...MIXTE, taches: [...MIXTE.taches, item(13, 'Acheter du café', { statut: 'annule' })] } })
+    monter()
+    const abandonnees = await screen.findByRole('region', { name: 'Abandonnées (1)' })
+    expect(within(abandonnees).getByText('Acheter du café')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Faites (1)' })).queryByText('Acheter du café')).toBeNull()
+  })
+
   it('passe visuelle n° 46 — la loupe est DANS le champ (recherche.html), champ et filtres dans la rangée alignée', async () => {
     monter()
     const champ = screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' })

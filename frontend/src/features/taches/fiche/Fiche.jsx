@@ -20,7 +20,7 @@ import {
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
-  phraseCloseParErp,
+  phraseAbandon, phraseCloseParErp,
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
 import FichePlus from './FichePlus'
@@ -527,6 +527,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
 
   const closeParErp = phraseCloseParErp(tache?.clos_par_erp)
   const fait = tache?.statut === 'fait' || Boolean(closeParErp) // TT-74 : fermée par l'ERP, elle se rouvre
+  const abandonnee = tache?.statut === 'annule' && !closeParErp
   const rappelEnvoye = (tache?.rappels ?? []).find((r) => r.statut === 'envoye')
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
@@ -757,6 +758,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
               </div>
             ) : null}
             {closeParErp ? <p className="apercu-note">{closeParErp}</p> : null}
+            {abandonnee ? <p className="apercu-note">{phraseAbandon(tache.annule_le, aujourdhui)}</p> : null}
             <Erreur id="fiche-err-quand" message={erreurs.quand} />
             {avertissements.map((a) => <p key={a.code} className="apercu-note">{a.message}</p>)}
 
@@ -869,7 +871,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={abandonner}>Abandonner</DropdownMenuItem>
+                  {abandonnee ? null : <DropdownMenuItem onSelect={abandonner}>Abandonner</DropdownMenuItem>}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem destructive onSelect={demanderSuppression}>Supprimer</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -879,14 +881,14 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         ) : null}
         {tache ? (
           <div className="feuille-pied">
-            {jourReport ? (
+            {jourReport && !abandonnee ? (
               <button type="button" className="bouton second accent" onClick={() => reporter(jourReport)}>
                 {`Reporter à ${jourNomme(jourReport, aujourdhui)}`}
               </button>
             ) : null}
-            <button type="button" className={fait ? 'bouton second large' : 'bouton fait large'} onClick={fait ? rouvrir : terminer}>
-              {fait ? null : <Check className="i i-16" aria-hidden="true" />}
-              {fait ? 'Rouvrir' : 'Fait'}
+            <button type="button" className={fait || abandonnee ? 'bouton second large' : 'bouton fait large'} onClick={fait || abandonnee ? rouvrir : terminer}>
+              {fait || abandonnee ? null : <Check className="i i-16" aria-hidden="true" />}
+              {abandonnee ? 'Reprendre' : fait ? 'Rouvrir' : 'Fait'}
             </button>
           </div>
         ) : null}

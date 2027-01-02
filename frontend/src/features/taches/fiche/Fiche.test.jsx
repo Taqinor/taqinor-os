@@ -204,6 +204,18 @@ describe('TCH84 — fiche d\'une tâche', () => {
     await waitFor(() => expect(screen.queryByText(/Close par l'ERP/)).toBeNull())
   })
 
+  it('F9 — abandonnée : la fiche le dit avec la date, « Reprendre » à la place de « Reporter » et « Fait »', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'annule', clos_par_erp: '', annule_le: '2026-11-12T10:00:00+01:00' } })
+    const user = userEvent.setup()
+    monter()
+    expect(await screen.findByText('Abandonnée le jeu. 12 nov.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fait' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Reporter à/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abandonner' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Reprendre' }))
+    expect(api.rouvrirTache).toHaveBeenCalledWith(20)
+  })
+
   it('Fait : la tâche est terminée, le bouton devient « Rouvrir », toast « Faite · Annuler »', async () => {
     const user = userEvent.setup()
     monter()

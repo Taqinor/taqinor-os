@@ -162,6 +162,13 @@ export const FAMILLES_SUGGESTIONS = [
   ['visite_validee', 'Visite validée : préparer le devis'],
 ]
 
+/** F9 — « Abandonnée le jeu. 12 nov. » ; sans date servie : « Abandonnée ». */
+export function phraseAbandon(annuleLe, aujourdhui) {
+  const jour = annuleLe ? jourCourt(annuleLe.slice(0, 10), aujourdhui) : ''
+  if (!jour) return 'Abandonnée'
+  return jour === "aujourd'hui" ? `Abandonnée ${jour}` : `Abandonnée le ${jour}`
+}
+
 /** TT-74 — pourquoi l'ERP a fermé la tâche (`RaisonClotureErp`) ; '' quand ce n'est pas lui. */
 const RAISONS_ERP = {
   devis_accepte: 'devis accepté', devis_refuse: 'devis refusé', devis_expire: 'devis expiré', chantier_annule: 'chantier annulé',
