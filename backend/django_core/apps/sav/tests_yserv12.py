@@ -160,6 +160,20 @@ class D21RegleADistanceTest(TestCase):
             self.assertTrue(all(a.created_at for a in lignes))
             self.assertEqual(ticket.interventions.count(), 0)
 
+    def test_page_publique_sans_etape_intervention(self):
+        ticket = self._ticket('SAV-D21-9', statut=Ticket.Statut.PLANIFIE)
+        Ticket.objects.filter(pk=ticket.pk).update(
+            date_tournee=date(2026, 12, 1))
+        auth(self.admin).post(self._url(ticket), {}, format='json')
+        ticket.refresh_from_db()
+        url = f'/api/django/public/sav/ticket/{ticket.ensure_share_token()}/'
+        resp = APIClient().get(url)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(
+            [(e['cle'], e['etat']) for e in resp.data['etapes']],
+            [('recue', 'fait'), ('prise_en_charge', 'fait'),
+             ('resolu', 'fait')])
+
     def test_second_envoi_ne_resout_pas_deux_fois(self):
         ticket = self._ticket('SAV-D21-2', statut=Ticket.Statut.NOUVEAU)
         api = auth(self.admin)
