@@ -145,14 +145,46 @@ def _a_deja_attendu(ligne):
         Q(envois__push__etat=PARTI) | Q(envois__email__etat=PARTI),
         event_type=EventType.PREMIER_CONTACT_DEPASSE).exists() or any(
         _va_sonner(arrivee) for arrivee in siennes.filter(
-            event_type__in=SONNENT_A_L_OUVERTURE, envois={}, read=False,
+            # Cloche coupée, l'arrivée n'est qu'une ligne masquée, due à
+            # l'ouverture ; reportée, elle ne prévient pas aujourd'hui.
+            Q(envois={}, programmee_pour__isnull=True) | Q(
+                envois__isnull=True, reportee_le__isnull=True, au_resume=False,
+                programmee_pour__lte=timezone.now()),
+            event_type__in=SONNENT_A_L_OUVERTURE, read=False,
             vue_le__isnull=True, terminee_le__isnull=True, archived=False))
 
 
 def _va_sonner(ligne):
+    from .envois import empechement
     from .services import resolve_prefs
     prefs = resolve_prefs(ligne.recipient, ligne.event_type)
-    return bool(prefs.get('push') or prefs.get('email'))
+    return any(prefs.get(canal) and not empechement(ligne.recipient, canal)
+               for canal in ('push', 'email')
+               if canal == 'push' or not ligne.sans_email)
+
+
+def alerte_deja_sonnee(arrivee, resultats, maintenant):
+    """F8 — cloche coupée pour les arrivées, et l'arrivée vient de sonner : le
+    « Lead non contacté » du même prospect, dû lui aussi à l'ouverture, prend
+    sa place dans la cloche sans sonner."""
+    from .envois import PARTI, noter
+    if arrivee.event_type not in SONNENT_A_L_OUVERTURE or not arrivee.dossier \
+            or PARTI not in {etat for etat, _motif in resultats.values()}:
+        return
+    from .services import resolve_prefs
+    alertes = Notification.objects.filter(
+        recipient=arrivee.recipient_id, dossier=arrivee.dossier,
+        event_type=EventType.LEAD_NON_CONTACTE, au_resume=False,
+        reportee_le__isnull=True, programmee_pour__lte=maintenant)
+    if not resolve_prefs(
+            arrivee.recipient, EventType.LEAD_NON_CONTACTE).get('in_app'):
+        alertes.delete()  # ligne masquée : elle n'existait que pour sonner
+        return
+    for alerte in alertes:
+        if Notification.objects.filter(
+                pk=alerte.pk, programmee_pour__isnull=False).update(
+                    programmee_pour=None, created_at=maintenant, envois={}):
+            noter(alerte, push=(PARTI, DEJA_SONNE), email=(PARTI, DEJA_SONNE))
 
 
 def deja_sonne(ligne, canal='push'):

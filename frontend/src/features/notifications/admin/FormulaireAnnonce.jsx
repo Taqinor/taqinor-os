@@ -31,7 +31,12 @@ export default function FormulaireAnnonce({ annonce, idTitre, estAdmin, onEnregi
   const changer = (champ, valeur) => setForm((f) => ({ ...f, [champ]: valeur }))
 
   const enregistrer = async () => {
-    if (!form.titre.trim()) { toast.error('Titre requis.'); return }
+    if (!form.titre.trim()) {
+      toast.error('Titre requis.')
+      echouer({ response: { status: 400, data: { titre: ['Titre requis.'] } } })
+      document.getElementById(champTitre)?.focus()
+      return
+    }
     // Une cible non touchée n'est pas renvoyée (anciens ciblages conservés).
     const cibleInchangee = annonce && cible === cibleLue
     if (!cibleInchangee && cibleIncomplete(cible)) {
@@ -60,7 +65,7 @@ export default function FormulaireAnnonce({ annonce, idTitre, estAdmin, onEnregi
       <div className="grid w-full justify-items-start gap-3">
         <div className="w-full">
           <Label htmlFor={champTitre}>Titre</Label>
-          <Input id={champTitre} value={form.titre}
+          <Input id={champTitre} value={form.titre} aria-invalid={Boolean(erreurs.titre)}
                  onChange={(e) => changer('titre', e.target.value)} />
           <ErreurChamp champ="titre" />
         </div>

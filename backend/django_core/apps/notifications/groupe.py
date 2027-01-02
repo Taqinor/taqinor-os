@@ -56,11 +56,12 @@ def ratees_ensemble(ligne):
     portent exactement le même état. Vide si elle est partie seule."""
     if not cle(ligne):
         return []
-    lignes = list(Notification.objects.filter(
+    lignes = [autre for autre in Notification.objects.filter(
         recipient=ligne.recipient_id, company=ligne.company_id,
         event_type=ligne.event_type, envois=ligne.envois, read=False,
         vue_le__isnull=True, terminee_le__isnull=True, archived=False,
-        programmee_pour__isnull=True).order_by('created_at', 'pk'))
+        programmee_pour__isnull=True).order_by('created_at', 'pk')
+        if cle(autre) == cle(ligne)]
     return lignes if len(lignes) > 1 else []
 
 

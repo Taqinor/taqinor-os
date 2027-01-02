@@ -8,6 +8,10 @@ const FILTRES = [['tout', 'Toutes'], ['echecs', 'Ratées'], ['attente', 'En atte
 const CANAUX = [['cloche', 'Cloche'], ['push', 'Téléphone'], ['email', 'E-mail']]
 // « 14 h 55 », « 5 min » : un nombre ne quitte pas son unité en fin de ligne.
 const uni = (texte) => texte.replace(/(\d) (h|min)\b(?: (?=\d))?/g, (m) => m.replaceAll(' ', '\u00a0'))
+// Le serveur en sert 30 ; l'écran en montre d'abord cinq : au téléphone, trente
+// repoussaient les réglages huit écrans plus bas.
+const D_ABORD = 5
+const PAS_PREVU = 'pas prévu pour ce type'
 const PAR = { push: 'sur le téléphone', email: 'par e-mail' }
 
 /* Ce qu'un état veut dire, dans les mots du bureau. « Envoyée » n'est pas
@@ -32,7 +36,7 @@ function Canal({ nom, canal }) {
   const quand = canal.etat !== 'non_envoye' && canal.le && (canal.etat === 'attente'
     ? uni(`jusqu’à ${retourCourt(canal.le)}`) : uni(quandCourt(canal.le)))
   return (
-    <div>
+    <div className="flex flex-wrap items-center gap-x-2 sm:block">
       <dt className="text-muted-foreground">{nom}</dt>
       <dd className="flex flex-wrap items-center gap-x-2">
         <Badge tone={tone}>{mot}</Badge>
@@ -45,15 +49,18 @@ function Canal({ nom, canal }) {
 }
 
 function Envoi({ e }) {
+  const prevus = CANAUX.filter(([cle]) => e[cle].motif !== PAS_PREVU)
+  const autres = CANAUX.filter((c) => !prevus.includes(c)).map(([, nom]) => nom.toLowerCase())
   return (
     <li className="border-t border-border py-3">
       <p className="flex flex-wrap justify-between gap-x-4">
         <span><span className="font-medium">{e.event_label}</span> · {e.personne}</span>
         <time dateTime={e.creee_le} className="text-muted-foreground">{quandCourt(e.creee_le)}</time>
       </p>
-      <dl className="mt-2 grid gap-3 sm:grid-cols-3">
-        {CANAUX.map(([cle, nom]) => <Canal key={cle} nom={nom} canal={e[cle]} />)}
+      <dl className="mt-2 grid gap-1.5 sm:grid-cols-3 sm:gap-3">
+        {prevus.map(([cle, nom]) => <Canal key={cle} nom={nom} canal={e[cle]} />)}
       </dl>
+      {autres.length > 0 && <p className="mt-1.5 text-muted-foreground">Pas prévu pour ce type : {autres.join(', ')}.</p>}
       {e.reprise && (
         <p className="mt-2">
           Nouvel essai {e.reprise.canaux.map((c) => PAR[c]).join(', sinon ')}{' '}
@@ -74,6 +81,8 @@ export default function SuiviEnvois() {
   const [page, setPage] = useState(null)
   const [panne, setPanne] = useState(false)
   const [personne, setPersonne] = useState(null)
+  const [montrees, setMontrees] = useState(D_ABORD)
+  const changer = (poser) => { setPage(null); setMontrees(D_ABORD); poser() }
   const lire = (voulu, deja = []) => demander(voulu, personne, deja.at(-1)?.id)
     .then((r) => { setPage({ ...r.data, lignes: [...deja, ...r.data.lignes] }); setPanne(false) })
     .catch((err) => { console.warn('SuiviEnvois.lire : échec', err); setPanne(true) })
@@ -94,12 +103,12 @@ export default function SuiviEnvois() {
           Un envoi raté, ou un « à faire » pas encore vu, est retenté trois fois au plus. Aucun WhatsApp ne part tout seul.
         </p>
         <ChoixPersonne valeur={personne}
-                       onChange={(v) => { if (v !== personne) { setPage(null); setPersonne(v) } }} />
+                       onChange={(v) => { if (v !== personne) changer(() => setPersonne(v)) }} />
         <div role="group" aria-label="Filtrer les envois" className="flex flex-wrap gap-2 pb-3">
           {FILTRES.map(([cle, nom]) => (
             <Button key={cle} variant={filtre === cle ? 'default' : 'outline'} className="min-h-11"
                     aria-pressed={filtre === cle}
-                    onClick={() => { if (cle !== filtre) { setPage(null); setFiltre(cle) } }}>{nom}</Button>
+                    onClick={() => { if (cle !== filtre) changer(() => setFiltre(cle)) }}>{nom}</Button>
           ))}
         </div>
         {panne ? (
@@ -110,10 +119,13 @@ export default function SuiviEnvois() {
         ) : !page ? <Spinner /> : (
           <>
             {page.lignes.length === 0 && <p>{filtre === 'echecs' ? 'Aucun envoi raté.' : 'Aucune notification ici.'}</p>}
-            <ul>{page.lignes.map((e) => <Envoi key={e.id} e={e} />)}</ul>
-            {page.suite && (
+            <ul>{page.lignes.slice(0, montrees).map((e) => <Envoi key={e.id} e={e} />)}</ul>
+            {(page.suite || page.lignes.length > montrees) && (
               <Button variant="ghost" className="mt-2 min-h-11 px-0 text-info"
-                      onClick={() => lire(filtre, page.lignes)}>Voir les précédentes</Button>
+                      onClick={() => {
+                        if (page.lignes.length <= montrees) lire(filtre, page.lignes)
+                        setMontrees(Infinity)
+                      }}>Voir les précédentes</Button>
             )}
           </>
         )}

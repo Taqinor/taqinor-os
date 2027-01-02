@@ -17,7 +17,8 @@ import SuiviEnvois from '../../features/notifications/admin/SuiviEnvois'
 import DefautsRole from '../../features/notifications/admin/DefautsRole'
 import { formatDate } from '../../lib/format'
 import { toastErreurNonAffichee } from '../../lib/toast'
-import { useConfirmDialog } from '../../ui/confirm'
+import useConfirmationPosee from '../../features/notifications/useConfirmationPosee'
+import PasCharge from '../../features/notifications/admin/PasCharge'
 import useBrouillonGarde, { useBrouillon } from './useBrouillonGarde'
 import { useEcritureSure } from './ecrituresConcurrentes'
 import { ErreursChamps } from './valeursAvant'
@@ -60,26 +61,30 @@ const nomDeLaCible = (r) => r.cible_nom
 
 function RoutingRulesPanel() {
   const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
+  const { confirmDelete } = useConfirmationPosee()
   const [rules, setRules] = useState([])
   const [loading, setLoading] = useState(true)
+  const [panne, setPanne] = useState(false)
   const [form, setForm] = useState({ event_type: '', cible: CIBLE_PAR_DEFAUT })
   const recaler = useBrouillonGarde(form, { depuisLeDepart: true })
   const { erreurs, echouer } = useResultatEnregistrement(form)
   // APAR21 — seuls les événements ROUTABLES (liste unique du serveur, clé
   // `routable` des préférences) sont proposés : plus de clé tapée à la main.
   const [routables, setRoutables] = useState([])
-  useEffect(() => {
-    notificationsApi.getPreferences()
-      .then((r) => setRoutables((Array.isArray(r.data) ? r.data : []).filter((p) => p.routable)))
-      .catch(() => setRoutables([]))
-  }, [])
+  const lireChoix = () => notificationsApi.getPreferences()
+    .then((r) => setRoutables((Array.isArray(r.data) ? r.data : []).filter((p) => p.routable)))
+    .catch((err) => { console.warn('RoutingRulesPanel.lireChoix : échec', err); setRoutables([]) })
+  useEffect(() => { lireChoix() }, [])
 
   const load = () => {
     setLoading(true)
     toutesLesPages((params) => notificationsApi.getRoutingRules(params))
-      .then((rows) => setRules(rows))
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement des règles impossible.'))
+      .then((rows) => { setRules(rows); setPanne(false) })
+      .catch((err) => {
+        console.warn('RoutingRulesPanel.load : échec', err)
+        setPanne(true)
+        toastErreurNonAffichee(err, 'Chargement des règles impossible.')
+      })
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -137,7 +142,9 @@ function RoutingRulesPanel() {
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Ajouter</Button>}
       </div>
       </ErreursChamps.Provider>
-      {loading ? <Spinner /> : rules.length === 0 ? (
+      {loading ? <Spinner /> : panne ? (
+        <PasCharge texte="Les règles n’ont pas pu être chargées." reessayer={() => { lireChoix(); load() }} />
+      ) : rules.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune règle définie.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
@@ -163,11 +170,12 @@ function RoutingRulesPanel() {
 
 function CalendrierPanel() {
   const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
+  const { confirmDelete } = useConfirmationPosee()
   const [wh, setWh] = useState(null)
   const [holidays, setHolidays] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [panne, setPanne] = useState(false)
   const [holForm, setHolForm] = useState({ date: '', nom: '', recurrent_annuel: false })
   const { recaler, modifie, lu } = useBrouillon(wh)
   const { resultat, erreurs, reussir, echouer } = useResultatEnregistrement(wh)
@@ -181,9 +189,14 @@ function CalendrierPanel() {
       .then(([w, jours]) => {
         setWh(versEcran(w.data))
         setHolidays(jours)
+        setPanne(false)
         recaler()
       })
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement du calendrier impossible.'))
+      .catch((err) => {
+        console.warn('CalendrierPanel.load : échec', err)
+        setPanne(true)
+        toastErreurNonAffichee(err, 'Chargement du calendrier impossible.')
+      })
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -232,11 +245,18 @@ function CalendrierPanel() {
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
 
-  if (loading || !wh) return <Card className="mb-4"><CardContent className="pt-4 sm:pt-5"><Spinner /></CardContent></Card>
+  const titre = <h3 className="mb-3 text-lg font-semibold">Calendrier ouvré &amp; jours fériés</h3>
+  if (loading || panne || !wh) return (
+    <Card role="group" aria-label="Calendrier ouvré &amp; jours fériés" className="mb-4"><CardContent className="pt-4 sm:pt-5">
+      {titre}
+      {panne && !loading
+        ? <PasCharge texte="Le calendrier n’a pas pu être chargé." reessayer={load} /> : <Spinner />}
+    </CardContent></Card>
+  )
 
   return (
     <Card role="group" aria-label="Calendrier ouvré &amp; jours fériés" className="mb-4"><CardContent className="pt-4 sm:pt-5">
-      <h3 className="mb-3 text-lg font-semibold">Calendrier ouvré &amp; jours fériés</h3>
+      {titre}
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap gap-2">
         {JOURS.map((j, idx) => (
@@ -319,9 +339,10 @@ function CalendrierPanel() {
 
 function WhatsAppTemplatesPanel() {
   const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
+  const { confirmDelete } = useConfirmationPosee()
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
+  const [panne, setPanne] = useState(false)
   const [form, setForm] = useState({ name: '', body_fr: '', language: 'fr' })
   const recaler = useBrouillonGarde(form, { depuisLeDepart: true })
   const { erreurs, echouer } = useResultatEnregistrement(form)
@@ -329,8 +350,12 @@ function WhatsAppTemplatesPanel() {
   const load = () => {
     setLoading(true)
     toutesLesPages((params) => notificationsApi.getWhatsAppTemplates(params))
-      .then((rows) => setTemplates(rows))
-      .catch((err) => toastErreurNonAffichee(err, 'Chargement des modèles impossible.'))
+      .then((rows) => { setTemplates(rows); setPanne(false) })
+      .catch((err) => {
+        console.warn('WhatsAppTemplatesPanel.load : échec', err)
+        setPanne(true)
+        toastErreurNonAffichee(err, 'Chargement des modèles impossible.')
+      })
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -386,7 +411,9 @@ function WhatsAppTemplatesPanel() {
         {estAdmin && <Button type="button" onClick={creer}><Plus className="size-4" /> Créer</Button>}
       </div>
       </ErreursChamps.Provider>
-      {loading ? <Spinner /> : templates.length === 0 ? (
+      {loading ? <Spinner /> : panne ? (
+        <PasCharge texte="Les modèles n’ont pas pu être chargés." reessayer={load} />
+      ) : templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun modèle.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
@@ -431,15 +458,16 @@ export default function NotificationsAdminSection() {
   return (
     <div>
       {!estAdmin && <PhraseLectureSeule />}
-      <Chiffres />
-      {estAdmin && <><SuiviEnvois /><DefautsRole /></>}
       <fieldset disabled={!estAdmin} className="contents">
-      <RoutingRulesPanel />
-      <CalendrierPanel />
       {/* Cet identifiant est celui que vise la recherche des réglages. */}
       <AnnoncesPanel idTitre="annonce-titre" />
+      <RoutingRulesPanel />
+      {estAdmin && <DefautsRole />}
+      <CalendrierPanel />
       <WhatsAppTemplatesPanel />
       </fieldset>
+      <Chiffres />
+      {estAdmin && <SuiviEnvois />}
     </div>
   )
 }

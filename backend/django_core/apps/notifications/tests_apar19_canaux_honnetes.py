@@ -28,6 +28,7 @@ from apps.roles.models import Role
 from authentication.models import Company
 from testkit.time import frozen
 
+from . import envois
 from .digests import daily_digest, weekly_digest
 from .envois import COUPE, INTERROMPU, relayer
 from .liens import lien_suivi
@@ -529,6 +530,14 @@ class SuiviDesEnvoisTests(TestCase):
         self.assertEqual(refus[0].data['detail'], refus[1].data['detail'])
         self.assertNotIn('lignes', refus[0].data)
 
+    def test_un_canal_reste_muet_expres_n_est_pas_dit_envoye(self):
+        ligne = self.prevenir()
+        for motif in (envois.TELEPHONE, envois.DEJA_SONNE):
+            envois.noter(ligne, email=(envois.PARTI, motif))
+            (vue,) = self.suivi()
+            self.assertEqual(vue['email'], {
+                'etat': 'non_envoye', 'le': None, 'motif': motif})
+
     def test_partie_puis_vue_puis_ouverte_dans_la_cloche(self):
         ligne = self.prevenir()
         self.assertEqual(self.etats(), ('recue', 'parti', 'parti'))
@@ -854,6 +863,32 @@ class DeuxCentsPersonnesTests(TestCase):
             (self.courrier.call_count, self.file.call_count), (0, 200))
         self.vider_la_file()
         self.assertEqual(self.courrier.call_count, 200)
+
+    def test_publier_n_attend_pas_non_plus_qui_a_coupe_la_cloche(self):
+        from .services import livrer_notifications_differees
+        NotificationPreference.objects.filter(
+            user__in=self.equipe[:3],
+            event_type=EventType.ANNONCE_PUBLISHED).update(in_app=False)
+        annonce = Annonce.objects.create(company=self.company, titre='Pont')
+        with frozen(_MERCREDI_14H), \
+                self.captureOnCommitCallbacks(execute=True):
+            publish_annonce(annonce)
+            self.assertEqual(self.courrier.call_count, 0)
+            livrer_notifications_differees(_MERCREDI_14H)
+        self.assertEqual(self.courrier.call_count, 3)
+
+    def test_une_ecriture_ratee_ne_casse_pas_le_geste_de_l_emetteur(self):
+        from .silence import en_nombre
+        NotificationPreference.objects.filter(
+            user=self.equipe[0],
+            event_type=EventType.ANNONCE_PUBLISHED).update(in_app=False)
+        with frozen(_MERCREDI_14H), en_nombre(0), mock.patch(
+                'apps.notifications.services.champs_de_ligne',
+                return_value={'objet': 'x' * 5000}):
+            self.assertIsNone(notify(
+                self.equipe[0], EventType.ANNONCE_PUBLISHED, 'Pont',
+                company=self.company))
+        self.assertTrue(Company.objects.filter(pk=self.company.pk).exists())
 
     def test_une_annonce_se_publie_une_seule_fois(self):
         annonce = Annonce.objects.create(company=self.company, titre='Fermeture')

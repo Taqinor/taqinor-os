@@ -37,13 +37,15 @@ function Essai({ canal, adresse, nom }) {
   const envoyer = () => {
     setOccupe(true)
     setTexte('Essai en cours…')
+    // La réponse peut précéder la seconde tape d'un double geste.
+    const pause = new Promise((fin) => setTimeout(fin, 1000))
     essayer(canal, adresse)
       .then(setTexte)
       .catch((err) => {
         console.warn('Essai : échec', err)
         setTexte('L’essai n’a pas abouti. Réessayez dans un instant.')
       })
-      .finally(() => setOccupe(false))
+      .finally(() => pause.then(() => setOccupe(false)))
   }
   return (
     <div className="basis-full">

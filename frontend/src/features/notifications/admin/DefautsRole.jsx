@@ -15,17 +15,17 @@ export default function DefautsRole() {
   const dernier = useRef(0)
 
   // Une réponse en retard ne remplace jamais celle du dernier geste.
-  const poser = (requete, texte, annuler) => {
+  const poser = (requete, texte, annuler, famille) => {
     const numero = ++dernier.current
     return requete.then((r) => {
       if (numero !== dernier.current) return
       setRoles(r.data.roles ?? [])
       setTypes(r.data.types)
-      if (texte) setMessage({ texte: `Enregistré : ${texte}`, annuler })
+      if (texte) setMessage({ texte: `Enregistré : ${texte}`, annuler, famille })
     }).catch((err) => {
       console.warn('DefautsRole : échec', err)
       if (numero !== dernier.current) return
-      setMessage({ erreur: true, texte: texte
+      setMessage({ erreur: true, famille, texte: texte
         ? 'Ce réglage n’a pas été enregistré.' : 'Ces réglages n’ont pas pu être chargés.' })
     })
   }
@@ -40,9 +40,31 @@ export default function DefautsRole() {
   const regler = (reglages, texte, annulable = true) => {
     const retour = pourAnnuler(types, reglages)
     setMessage(null)
+    const famille = types.find((t) => t.event_type === reglages[0].event_type)?.famille
     poser(notificationsApi.reglerDefautsRole(Number(role), reglages), texte,
-      annulable ? () => regler(retour, 'réglage d’avant remis', false) : null)
+      annulable ? () => regler(retour, 'réglage d’avant remis', false) : null, famille)
   }
+
+  // Dit à côté de la famille touchée ; sans famille (lecture), sous le rôle.
+  const retourDit = (
+    <div role={message?.erreur ? 'alert' : role ? 'status' : undefined}
+         className={`flex min-h-11 flex-wrap items-center gap-2 text-sm ${message?.famille
+           ? 'sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 bg-card md:bottom-0' : ''}`}>
+      {message && (
+        <span>
+          {!message.erreur && <Check className="mr-2 inline size-4 text-success" aria-hidden="true" />}
+          {message.texte}
+        </span>
+      )}
+      {message?.annuler && (
+        <Button variant="ghost" className="min-h-11" onClick={message.annuler}>Annuler</Button>
+      )}
+      {message?.erreur && !types && (
+        <Button variant="outline" className="min-h-11"
+                onClick={() => poser(notificationsApi.defautsRole(role))}>Réessayer</Button>
+      )}
+    </div>
+  )
 
   return (
     <Card className="mb-4" role="region" aria-label="Réglages de départ par rôle">
@@ -58,28 +80,16 @@ export default function DefautsRole() {
           <option value="" disabled>Choisir un rôle</option>
           {roles.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
         </select>
-        <div role={message?.erreur ? 'alert' : role ? 'status' : undefined} className="flex min-h-11 flex-wrap items-center gap-2 text-sm">
-          {message && (
-            <span>
-              {!message.erreur && <Check className="mr-2 inline size-4 text-success" aria-hidden="true" />}
-              {message.texte}
-            </span>
-          )}
-          {message?.annuler && (
-            <Button variant="ghost" className="min-h-11" onClick={message.annuler}>Annuler</Button>
-          )}
-          {message?.erreur && !types && (
-            <Button variant="outline" className="min-h-11"
-                    onClick={() => poser(notificationsApi.defautsRole(role))}>Réessayer</Button>
-          )}
-        </div>
+        {!message?.famille && retourDit}
         {role && !types && !message?.erreur && <Spinner />}
         {role && types && (
           <ul>
             {parFamille(types).map(({ nom, types: liste }) => (
               <Famille key={nom} nom={nom} types={liste} regler={regler} avecEmail
                        ouverte={Boolean(ouvertes[nom])}
-                       basculer={() => setOuvertes((o) => ({ ...o, [nom]: !o[nom] }))} />
+                       basculer={() => setOuvertes((o) => ({ ...o, [nom]: !o[nom] }))}>
+                {message?.famille === nom && retourDit}
+              </Famille>
             ))}
           </ul>
         )}

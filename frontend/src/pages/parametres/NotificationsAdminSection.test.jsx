@@ -1,13 +1,9 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import { toast } from '../../ui/confirm'
 import userEvent from '@testing-library/user-event'
 
-/* CAD42 — cocher « Récurrent chaque année » sur un Aïd fige cette date
-   grégorienne pour toujours, alors qu'une fête lunaire tombe un jour
-   différent chaque année. On AVERTIT à la saisie plutôt que de refuser : la
-   case reste utilisable, l'utilisateur décide (règle fondateur du 08/09 —
-   normaliser ou expliquer, jamais un refus muet). */
+// CAD42 — « Chaque année » figerait une fête lunaire : on avertit, sans refuser.
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -53,6 +49,9 @@ const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['param
 const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 const AVERTISSEMENT = 'cad42-avertissement-recurrent'
+// Chaque confirmation est répondue bien après le délai d'une seconde tape.
+let horloge = 0
+beforeEach(() => { vi.spyOn(performance, 'now').mockImplementation(() => (horloge += 1000)) })
 
 async function rendreCalendrier() {
   afficher(<NotificationsAdminSection />)
@@ -342,6 +341,19 @@ describe('Suivi des envois', () => {
     const c = await carte()
     expect(await c.findByText('Ratée')).toBeInTheDocument()
     expect(c.getByText(/Nouvel essai sur le téléphone, sinon par e-mail à partir de .*, essai 2 sur 3\./)).toBeInTheDocument()
+  })
+
+  it('montre cinq envois, puis les autres, et réunit les canaux non prévus en une phrase', async () => {
+    const muet = canal('non_envoye', 'pas prévu pour ce type')
+    servir(...[1, 2, 3, 4, 5, 6, 7].map((id) => ligne(id, { push: muet, email: muet })))
+    afficher(<NotificationsAdminSection />)
+    const c = await carte()
+    expect(await c.findAllByText('Pas prévu pour ce type : téléphone, e-mail.')).toHaveLength(5)
+    expect(c.queryByText('Non envoyée')).toBeNull()
+    await userEvent.click(c.getByRole('button', { name: 'Voir les précédentes' }))
+    expect(c.getAllByText(/Salma Idrissi/)).toHaveLength(7)
+    expect(c.queryByRole('button', { name: 'Voir les précédentes' })).toBeNull()
+    expect(apiMock.suivi).toHaveBeenCalledTimes(1)
   })
 
   it('filtre les ratées, lit la suite, et dit une panne', async () => {

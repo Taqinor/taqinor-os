@@ -30,6 +30,9 @@ vi.mock('../../api/notificationsApi', () => ({
     unreadCount: vi.fn(() => Promise.resolve({ data: { unread: 0 } })),
     markRead: vi.fn(),
     markAllRead: vi.fn(),
+    terminer: vi.fn(() => Promise.resolve({ data: {} })),
+    rouvrir: vi.fn(() => Promise.resolve({ data: {} })),
+    marquerVues: vi.fn(() => Promise.resolve({ data: {} })),
     attentionSummary: vi.fn(() => Promise.resolve({ data: { approbations: 0 } })),
   },
 }))
@@ -45,6 +48,9 @@ vi.mock('../../api/adminopsApi', () => ({
 import NotificationBell from './NotificationBell'
 import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
+import { uneTapeUneCarte } from './clocheVues'
+import NotificationsPage from '../../features/notifications/NotificationsPage'
+import { toast } from '../../lib/toast'
 
 // ODY27 — la palette/la cloche interrogent desormais la source UNIQUE des
 // apps visibles (`useInstalledApps`, ODY1), qui lit le store : un Provider
@@ -119,5 +125,86 @@ describe('NotificationBell — deux vues (NT-19)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Pour information' }))
     expect(screen.getByText('Devis ouvert')).toBeInTheDocument()
     expect(screen.queryByText('Aucune information récente.')).not.toBeInTheDocument()
+  })
+})
+
+describe('Une tape = une carte, et la bulle dit laquelle', () => {
+  const lignes = [
+    { id: 1, title: 'Lead confié', objet: 'Kettani', is_action: true, read: false, link: '/sav?id=1' },
+    { id: 2, title: 'Visite à valider', is_action: true, read: true, link: '/visites/2' },
+    { id: 3, title: 'Visite demandée', is_action: true, read: true, link: '/visites/2' },
+  ]
+  const attendre = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
+  const boutons = (nom) => screen.getAllByRole('button', { name: nom })
+  const taper = (nom) => fireEvent.click(boutons(nom)[0], { detail: 1 })
+  let bulle
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    bulle = vi.spyOn(toast, 'success')
+    reportingApi.getNotifications.mockResolvedValue({ data: {} })
+    notificationsApi.list.mockImplementation(({ vue }) => Promise.resolve(
+      { data: { results: vue === 'a_faire' || vue === 'terminees' ? lignes : [] } }))
+  })
+  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); bulle.mockRestore() })
+  const ouvrirCloche = async () => {
+    renderBell()
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await attendre()
+  }
+
+  it('la tape qui suit « Terminé » n’atteint pas la carte remontée', async () => {
+    await ouvrirCloche()
+    taper('Terminé')
+    taper('Terminé')
+    taper('Régler')
+    await attendre()
+    expect(notificationsApi.terminer.mock.calls).toEqual([[1]])
+    expect(screen.getByRole('dialog')).toHaveTextContent('Visite à valider')
+    act(() => { vi.advanceTimersByTime(500) })
+    taper('Terminé')
+    await attendre()
+    expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+  })
+
+  it('ni « Approuver », qui remonte quand la dernière carte part', () => {
+    const tape = uneTapeUneCarte()
+    const approuver = vi.fn()
+    render(<div onClickCapture={tape.filtrer}><div className="nb-approbation"><button onClick={approuver}>Approuver</button></div></div>)
+    tape.retiree()
+    fireEvent.click(screen.getByText('Approuver'), { detail: 1 })
+    expect(approuver).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(500)
+    fireEvent.click(screen.getByText('Approuver'), { detail: 1 })
+    expect(approuver).toHaveBeenCalledTimes(1)
+  })
+
+  it('la bulle nomme la carte, remplace la précédente, et « Annuler » rouvre tout le groupe', async () => {
+    await ouvrirCloche()
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(boutons('Terminé')[0])
+      await attendre()
+    }
+    expect(bulle.mock.calls.map(([m, o]) => [m, o.id])).toEqual([
+      ['Terminé : Kettani.', 'notification-geste'], ['Terminé : Visite à valider.', 'notification-geste']])
+    await act(async () => { bulle.mock.calls[1][1].action.onClick() })
+    await attendre()
+    expect(notificationsApi.rouvrir.mock.calls.map(([id]) => id)).toEqual([2, 3])
+  })
+
+  it('sur la page aussi : une tape, une carte ; « Rouvrir » nomme la sienne ; le clavier n’attend pas', async () => {
+    render(<ShellWrapper><NotificationsPage /></ShellWrapper>)
+    await attendre()
+    fireEvent.click(screen.getByRole('tab', { name: 'Terminées' }))
+    await attendre()
+    taper('Rouvrir')
+    taper('Rouvrir')
+    await attendre()
+    expect(notificationsApi.rouvrir.mock.calls).toEqual([[1]])
+    expect(bulle.mock.calls.map(([m, o]) => [m, o.id])).toEqual([
+      ['Remis dans la liste : Kettani.', 'notification-geste']])
+    fireEvent.click(boutons('Rouvrir')[0])
+    expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
   })
 })

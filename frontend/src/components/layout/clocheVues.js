@@ -3,6 +3,7 @@
 // les échéances CALCULÉES et les approbations n'ont pas de ligne en base : ce
 // navigateur retient celles que la cloche ouverte a montrées.
 import { cle } from '../../features/notifications/son'
+import { retourCourt } from '../../lib/format'
 import { safeGet, safeSet } from '../../lib/safeStorage'
 
 const cleVues = (compte) => `taqinor:cloche-vues:${compte ?? ''}`
@@ -104,7 +105,34 @@ export function texteDe(n) {
 
 /** « Terminé » range le rappel, pas la tâche : il ne faut pas laisser croire l'inverse. */
 export const messageTermine = (n) => (n.event_type === 'taches_rappel'
-  ? 'Rappel rangé. La tâche reste à faire.' : 'Terminé.')
+  ? `${avecNom('Rappel rangé', n)} La tâche reste à faire.` : avecNom('Terminé', n))
+
+export const messageReporte = (n, c) => `${avecNom('Reporté', n)} ${c.libelle}, ${retourCourt(c.quand)}.`
+
+/** La bulle d'un geste dit sur quoi il a porté. */
+export function avecNom(debut, n) {
+  const nom = String(n.objet || n.title || '').replace(/[.!?\s]+$/, '')
+  return nom ? `${debut} : ${nom}.` : `${debut}.`
+}
+
+/** Un seul identifiant : la bulle suivante remplace la précédente. */
+export const BULLE = { id: 'notification-geste' }
+
+const TAPE_MS = 500
+
+/** Une tape = une carte. `retiree()` quand une carte s'en va ; `filtrer`
+ *  (onClickCapture) ignore la tape qui suit. Le clavier (`detail` 0) passe. */
+export function uneTapeUneCarte() {
+  let quand = -Infinity
+  return {
+    retiree: () => { quand = Date.now() },
+    filtrer: (e) => {
+      if (!e.detail || Date.now() - quand >= TAPE_MS || !e.target.closest('[data-ligne] button, .nb-approbation button')) return
+      e.preventDefault()
+      e.stopPropagation()
+    },
+  }
+}
 
 /** Ce que dit l'arrivée, à l'écran et au lecteur d'écran : le dossier et la
  *  phrase s'il y en a une, leur nombre s'il y en a plusieurs. */

@@ -90,6 +90,19 @@ describe('AnnoncesPage (WIR177)', () => {
     expect(cartes[0]).toHaveAttribute('data-testid', `annonce-${OBLIGATOIRE.id}`)
   })
 
+  it('une lecture obligatoire à faire passe en tête, et ne bouge pas quand on la confirme', async () => {
+    getAnnonces.mockResolvedValue({ data: { ...exempleContrat(APP, CONTRAT), results: [
+      { ...ORDINAIRE, epinglee: true }, { ...OBLIGATOIRE, epinglee: false, lu_par_moi: false },
+    ] } })
+    renderPage()
+    await screen.findByText(ORDINAIRE.titre)
+    const premiere = () => screen.getAllByTestId(/^annonce-\d+$/)[0]
+    expect(premiere()).toHaveAttribute('data-testid', `annonce-${OBLIGATOIRE.id}`)
+    await userEvent.click(screen.getByText('J’ai lu et compris'))
+    await screen.findByTestId(`annonce-lue-${OBLIGATOIRE.id}`)
+    expect(premiere()).toHaveAttribute('data-testid', `annonce-${OBLIGATOIRE.id}`)
+  })
+
   it('`?annonce=<pk>` remonte l’annonce visée en tête', async () => {
     // On cible l'annonce NON épinglée : sans le motif `?annonce=`, elle
     // arriverait EN DERNIER — la remontée prouve donc bien le ciblage (c'est

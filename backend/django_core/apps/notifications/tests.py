@@ -508,6 +508,7 @@ class DigestTaskTests(TestCase):
         self.assertIn('Devis en attente', notif.body)
         self.assertIn('Paiements en retard : 1', notif.body)
         self.assertIn('SAV ouverts : 1', notif.body)
+        self.assertIn('maintenances dues : 1, SAV ouverts : 1', notif.phrase)
         self.assertIn('Maintenances dues : 1', notif.body)
 
     def test_recap_retard_meme_definition_que_l_alerte(self):

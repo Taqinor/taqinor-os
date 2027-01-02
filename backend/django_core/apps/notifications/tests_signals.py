@@ -1418,6 +1418,39 @@ class RetouchesTests(SocleRoles):
             ('2 devis à relancer',
              'Ouvrez la notification pour voir le dossier.')])
 
+    def test_un_prospect_neuf_rate_n_entre_pas_dans_les_rappels(self):
+        """Même envoi raté, à la même seconde : trois prospects, deux rappels."""
+        echec = {c: {'etat': 'echec', 'motif': 'refusé', 'le': 'x'}
+                 for c in ('push', 'email')}
+        neuf, *rappels = [Notification.objects.create(
+            company=self.company, recipient=self.commercial, title='P',
+            event_type=EventType.LEAD_ASSIGNED, envois=echec, rappels=r)
+            for r in (0, 1, 1)]
+        self.assertEqual(groupe.ratees_ensemble(neuf), [])
+        self.assertEqual(groupe.ratees_ensemble(rappels[0]), rappels)
+
+    def test_un_groupe_rate_garde_l_email_si_une_ligne_ne_l_a_pas_eu(self):
+        """La première avait été reportée, son e-mail était parti."""
+        le = (timezone.now() - datetime.timedelta(minutes=30)).isoformat()
+        for sans_email in (True, False):
+            ligne = Notification.objects.create(
+                company=self.company, recipient=self.commercial, title='R',
+                event_type=EventType.DEVIS_NUDGE_DUE, sans_email=sans_email,
+                envois={c: {'etat': 'echec', 'motif': 'refusé', 'le': le}
+                        for c in ('push', 'email')})
+            Notification.objects.filter(pk=ligne.pk).update(
+                created_at=timezone.now() - datetime.timedelta(minutes=30))
+        with mock.patch('apps.notifications.envois.empechement',
+                        return_value=''), mock.patch(
+                            'apps.notifications.services._dispatch_webpush',
+                            return_value=0), mock.patch(
+                                'apps.notifications.services._dispatch_email',
+                                return_value=True) as email, mock.patch(
+                                    'apps.notifications.heures.fenetre_de'):
+            relayer(timezone.now())
+        self.assertEqual([a.args[1] for a in email.call_args_list],
+                         ['2 devis à relancer'])
+
     def test_aucune_relance_due_n_est_plus_envoye(self):
         """F5 — sauf s'il signale des prospects que personne ne suit."""
         from apps.crm.management.commands.notifier_relances_dues import (

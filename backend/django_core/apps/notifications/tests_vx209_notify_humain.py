@@ -240,12 +240,19 @@ class PurgeNotificationsAnciennesTests(TestCase):
         from .sweeps import _sweep_purge_notifications
         rouverte = self._age(
             self._create_at(read=True, days_old=200), terminee_le=20)
+        la_veille = self._age(
+            self._create_at(read=True, days_old=59.9), terminee_le=20)
         reportee = self._age(
             self._create_at(read=False, days_old=61),
             reportee_le=0, programmee_pour=-1)
         api = APIClient()
         api.force_authenticate(self.user)
         url = '/api/django/notifications/notifications/'
+        api.post(f'{url}{la_veille.pk}/rouvrir/')
+        la_veille.refresh_from_db()
+        self.assertGreater(
+            la_veille.created_at, timezone.now() - datetime.timedelta(hours=1))
+        la_veille.delete()
         api.post(f'{url}{rouverte.pk}/rouvrir/')
         for _nuit in range(2):
             self.assertEqual(
