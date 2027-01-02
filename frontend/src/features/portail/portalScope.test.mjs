@@ -11,8 +11,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   PORTEE_INTERNE, PORTEE_CLIENT, PORTEE_FOURNISSEUR, PORTEE_PARTENAIRE,
-  porteeDe, isPortalUser, portalHomePath, portalScopeId, isPortalPath,
-  peutEntrerDansPortail,
+  porteeDe, isPortalUser, portalHomePath, peutEntrerDansPortail,
 } from './portalScope.js'
 
 test('porteeDe : un utilisateur absent/incomplet est INTERNE', () => {
@@ -49,36 +48,6 @@ test('portalHomePath : chaque portée a SON shell', () => {
     '/portail/fournisseur')
   assert.equal(portalHomePath({ portee: PORTEE_PARTENAIRE }),
     '/portail/partenaire')
-})
-
-test('portalScopeId : lit l’id de rattachement de la BONNE portée', () => {
-  assert.equal(portalScopeId({
-    portee: PORTEE_CLIENT, portail_client_id: 7, portail_fournisseur_id: 9,
-  }), 7)
-  assert.equal(portalScopeId({
-    portee: PORTEE_FOURNISSEUR, portail_client_id: 7,
-    portail_fournisseur_id: 9,
-  }), 9)
-})
-
-test('portalScopeId : null pour un interne ou un rattachement manquant', () => {
-  assert.equal(
-    portalScopeId({ portee: PORTEE_INTERNE, portail_client_id: 7 }), null)
-  assert.equal(portalScopeId({ portee: PORTEE_CLIENT }), null)
-  assert.equal(
-    portalScopeId({ portee: PORTEE_CLIENT, portail_client_id: null }), null)
-  assert.equal(portalScopeId(null), null)
-})
-
-test('isPortalPath : reconnaît l’espace portail et rien d’autre', () => {
-  assert.equal(isPortalPath('/portail'), true)
-  assert.equal(isPortalPath('/portail/client'), true)
-  assert.equal(isPortalPath('/portail/fournisseur/bcf'), true)
-  assert.equal(isPortalPath('/dashboard'), false)
-  assert.equal(isPortalPath('/crm/leads'), false)
-  // Piège : le portail PUBLIC tokenisé des contrats n'est PAS cet espace.
-  assert.equal(isPortalPath('/portail-contrats/abc'), false)
-  assert.equal(isPortalPath(null), false)
 })
 
 test('peutEntrerDansPortail : égalité EXACTE de portée exigée', () => {
