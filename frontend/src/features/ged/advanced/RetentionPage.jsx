@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { ListShell, statusPill } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter,
   Label, Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent,
   SelectItem, Checkbox, Tabs, TabsList, TabsTrigger, TabsContent,
   Card, Stat, StatusPill, MultiSelect, toast,
@@ -23,6 +23,7 @@ import { libelleAcces } from '../libellesDetails'
 import { useDuree } from '../dureeLien'
 import { ChoixDuree } from '../LienPublic'
 import { useConfirmDialog } from '../../../ui/confirm'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* ============================================================================
    UX46 — Rétention, archivage légal & partage.
@@ -674,7 +675,7 @@ function ExecuterDispositionDialog({ demande, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Exécuter la disposition ?</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
           « {demande.libelle} » — {demande.documents?.length ?? 0} document(s)
@@ -688,7 +689,7 @@ function ExecuterDispositionDialog({ demande, onClose, onDone }) {
             {saving ? 'Exécution…' : 'Exécuter définitivement'}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -696,7 +697,7 @@ function ExecuterDispositionDialog({ demande, onClose, onDone }) {
 function CertificatsDialog({ demande, onClose }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Certificats — {demande.libelle}</DialogTitle></DialogHeader>
         <ul className="flex flex-col gap-2">
           {(demande.certificats || []).map((c) => (
@@ -710,7 +711,7 @@ function CertificatsDialog({ demande, onClose }) {
           ))}
         </ul>
         <PiedFermer onClose={onClose} />
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

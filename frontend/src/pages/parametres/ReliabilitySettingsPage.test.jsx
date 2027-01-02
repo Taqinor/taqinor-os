@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 /* NTOBS21 — écran /parametres/fiabilite-reglages : moitié frontend du
    singleton `core.ReliabilitySettings` (GET/PATCH `/core/fiabilite/reglages/`).
    Couvre : atteignable (route + nav), pré-remplissage, bascule d'un
-   interrupteur puis PATCH du formulaire complet. */
+   interrupteur puis PATCH du seul champ changé. */
 
 const apiMock = vi.hoisted(() => ({
   getReliabilitySettings: vi.fn(),
@@ -34,12 +34,6 @@ const REGLAGES = {
   notifier_incident_region: 'Casablanca',
   afficher_badge_sla_dashboard: true,
   updated_at: '2026-11-04T10:00:00Z',
-}
-const ENVOYE = {
-  notifier_maintenance_email: true,
-  notifier_quota_email: true,
-  notifier_incident_region: 'Casablanca',
-  afficher_badge_sla_dashboard: true,
 }
 
 beforeEach(() => {
@@ -70,7 +64,7 @@ describe('ReliabilitySettingsPage — NTOBS21', () => {
     await user.click(screen.getByLabelText('Prévenir des quotas'))
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
     await waitFor(() => expect(apiMock.saveReliabilitySettings).toHaveBeenCalledWith({
-      ...ENVOYE, notifier_quota_email: false,
+      notifier_quota_email: false,
     }))
     expect(toastSuccess).toHaveBeenCalled()
   })
@@ -82,8 +76,9 @@ describe('ReliabilitySettingsPage — NTOBS21', () => {
     const user = userEvent.setup()
     afficher(<ReliabilitySettingsPage />)
     await screen.findByDisplayValue('Casablanca')
+    await user.click(screen.getByLabelText('Prévenir des quotas'))
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
-    await waitFor(() => expect(toastError).toHaveBeenCalled())
+    expect(await screen.findByText(/Permission refusée/)).toBeInTheDocument()
   })
 })
 

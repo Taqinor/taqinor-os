@@ -1,0 +1,13 @@
+{
+  "_doc": "ACT-1 — GET portail/activite-clients/ : ce que les clients ont fait par leurs liens depuis 90 jours, le plus récent d'abord, 500 lignes au plus. Un journal à lire : ce qui attend un geste sonne par les Notifications. geste : lien_ouvert (la dernière ouverture de chaque lien), document_ouvert (une ligne par document et par jour), document_depose, virement_annonce, devis_refuse, devis_a_modifier, panne_signalee, message_sav. Les gestes d'après-vente manquent à qui n'a pas sav_voir.",
+  "endpoint": "GET /api/django/portail/activite-clients/",
+  "forme_serveur": "element",
+  "exemple": {
+    "quand": "2027-01-02T08:30:00Z",
+    "geste": "virement_annonce",
+    "client": 7,
+    "client_nom": "Nadia Alaoui",
+    "objet": "Facture FAC-202701-0004",
+    "lien": "/ventes/factures?facture=12"
+  }
+}

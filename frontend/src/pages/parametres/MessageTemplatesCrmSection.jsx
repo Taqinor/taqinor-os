@@ -9,13 +9,17 @@ import {
   Card, CardContent, Input, Textarea, Select, SelectTrigger, SelectValue,
   SelectContent, SelectItem, Button, IconButton,
 } from '../../ui'
-import { SectionTitle, Field, ChargementErreur } from './peComponents'
+import { SectionTitle, Field, ChargementErreur, ErreurChamp } from './peComponents'
 import crmApi from '../../api/crmApi'
 import { useConfirmDialog } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
 import useEchecsLecture from './useEchecsLecture'
 import EchecLecture from './EchecLecture'
 import { garderLeSens } from './sensLecture'
+import useDirtyGuard from '../../ui/useDirtyGuard'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { ErreursChamps, erreursDeReponse } from './valeursAvant'
+import { phraseNonEnregistre } from './enregistrement'
 
 // Placeholders disponibles au rendu (render_template, apps/crm/views.py) :
 // {prenom}/{ville}/{lien} toujours substituables ; {lien_rdv} (XSAL17) exige
@@ -26,6 +30,8 @@ const LANGUES = [
   { value: 'fr', label: 'Français' },
   { value: 'darija', label: 'Darija' },
 ]
+const NOMS = { nom: 'Nom', corps: 'Corps du message', langue: 'Langue', archived: 'Archivé' }
+const lireModeles = () => toutesLesPages((params) => crmApi.getMessageTemplates(params))
 
 export default function MessageTemplatesCrmSection() {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
@@ -35,15 +41,29 @@ export default function MessageTemplatesCrmSection() {
   const [error, setError] = useState(null)
   const [newNom, setNewNom] = useState('')
   const [echecs, suivre] = useEchecsLecture()
+  const verifier = useEcritureSure()
+  const [saisies, setSaisies] = useState({}) // { 'id:champ': texte pas encore enregistré }
+  const [refus, setRefus] = useState({}) // { id: { champs, phrase } }
+  useDirtyGuard(newNom.trim() !== '' || Object.keys(saisies).length > 0)
 
+  // Seul un texte qui diffère de ce qui est enregistré compte comme saisie en cours.
+  const noter = (t, champ, valeur) => setSaisies((s) => {
+    const reste = { ...s }
+    delete reste[`${t.id}:${champ}`]
+    return valeur === t[champ] ? reste : { ...reste, [`${t.id}:${champ}`]: valeur }
+  })
+  const oublier = (id, champs) => setSaisies((s) => Object.fromEntries(
+    Object.entries(s).filter(([cle]) => !champs.some((c) => cle === `${id}:${c}`))))
+
+  // Les relectures d'après écriture ne démontent pas la liste : un texte refusé
+  // reste dans son champ.
   const load = () => {
-    setLoading(true)
-    suivre('modeles', toutesLesPages((params) => crmApi.getMessageTemplates(params))
+    suivre('modeles', lireModeles()
       .then((rows) => setTemplates(rows)))
       .finally(() => setLoading(false))
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial : setState dans le callback async, jamais synchrone (D-ENF22)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement initial, une fois
   useEffect(() => { load() }, [])
 
   const addTemplate = async () => {
@@ -51,15 +71,27 @@ export default function MessageTemplatesCrmSection() {
     try {
       await crmApi.saveMessageTemplate(null, { nom: newNom.trim(), corps: '' })
       setNewNom('')
+      setError(null)
       load()
-    } catch {
-      setError('La création du modèle a échoué (nom déjà utilisé ?).')
+    } catch (e) {
+      setError(erreursDeReponse(e).nom ?? 'La création du modèle a échoué (nom déjà utilisé ?).')
     }
   }
 
   const patchTemplate = async (tpl, changes) => {
-    await crmApi.saveMessageTemplate(tpl.id, changes).catch(() => {})
-    load()
+    setRefus((r) => ({ ...r, [tpl.id]: undefined }))
+    try {
+      const aEcrire = await verifier({
+        lire: () => lireModeles().then((rows) => rows.find((x) => x.id === tpl.id)),
+        lu: tpl, saisi: changes, noms: NOMS,
+      })
+      // Renoncer : le champ reprend la valeur enregistrée, relue ci-dessous.
+      if (aEcrire && Object.keys(aEcrire).length) await crmApi.saveMessageTemplate(tpl.id, aEcrire)
+      oublier(tpl.id, Object.keys(changes))
+      load()
+    } catch (e) {
+      setRefus((r) => ({ ...r, [tpl.id]: { champs: erreursDeReponse(e), phrase: phraseNonEnregistre(e) } }))
+    }
   }
 
   const archiveTemplate = (tpl) => patchTemplate(tpl, { archived: !tpl.archived })
@@ -99,24 +131,27 @@ export default function MessageTemplatesCrmSection() {
           visite propre au client (seulement si le message part de sa fiche).
         </p>
 
-        <ChargementErreur loading={loading} error={error} />
+        <ChargementErreur loading={loading} />
         <EchecLecture erreur={echecs.modeles} onRetry={load} />
         {!loading && !echecs.modeles && templates.length === 0 && (
           <p className="mb-3 text-xs text-muted-foreground">Aucun modèle configuré.</p>
         )}
 
         {!loading && templates.map((t) => (
-          <div key={t.id}
+          <ErreursChamps.Provider key={t.id} value={refus[t.id]?.champs ?? null}>
+          <div
                className={['mb-3 rounded-lg border border-border p-3', t.archived ? 'opacity-50' : ''].join(' ')}>
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
               <Input key={t.nom} className="min-w-[10rem] flex-1" defaultValue={t.nom}
+                     aria-label="Nom du modèle"
+                     onChange={(e) => noter(t, 'nom', e.target.value)}
                      onBlur={(e) => {
                        if (e.target.value.trim() && e.target.value !== t.nom) {
                          patchTemplate(t, { nom: e.target.value.trim() })
-                       }
+                       } else oublier(t.id, ['nom'])
                      }} />
               <Select value={t.langue} onValueChange={(v) => patchTemplate(t, { langue: v })}>
-                <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Langue du modèle" className="w-[130px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {LANGUES.map((l) => (
                     <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
@@ -140,15 +175,20 @@ export default function MessageTemplatesCrmSection() {
                 <Trash2 className="size-4" aria-hidden="true" />
               </IconButton>
             </div>
-            <Field label="Corps du message" htmlFor={`mtc-corps-${t.id}`}>
-              <Textarea id={`mtc-corps-${t.id}`} className="min-h-[70px] resize-y"
+            <ErreurChamp champ="nom" />
+            <Field champ="corps" label="Corps du message" htmlFor={`mtc-corps-${t.id}`}>
+              <Textarea key={t.corps} id={`mtc-corps-${t.id}`} className="min-h-[70px] resize-y"
                         defaultValue={t.corps}
+                        onChange={(e) => noter(t, 'corps', e.target.value)}
                         onBlur={(e) => {
                           if (e.target.value !== t.corps) {
                             patchTemplate(t, { corps: e.target.value })
                           }
                         }} />
             </Field>
+            {refus[t.id] && !refus[t.id].champs.nom && !refus[t.id].champs.corps && (
+              <p role="alert" className="mt-1 text-xs text-destructive">{refus[t.id].phrase}</p>
+            )}
             {apercu[t.id]?.loading && (
               <p className="mt-1.5 text-xs text-muted-foreground">Aperçu…</p>
             )}
@@ -161,14 +201,16 @@ export default function MessageTemplatesCrmSection() {
               </p>
             )}
           </div>
+          </ErreursChamps.Provider>
         ))}
 
         <div className="mt-1.5 flex gap-1.5">
           <Input className="flex-1" placeholder="Nouveau modèle" value={newNom}
-                 onChange={(e) => setNewNom(e.target.value)}
+                 onChange={(e) => { setNewNom(e.target.value); setError(null) }}
                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTemplate() } }} />
-          <Button type="button" onClick={addTemplate}><Plus className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" onClick={addTemplate} aria-label="Ajouter le modèle"><Plus className="size-4" aria-hidden="true" /></Button>
         </div>
+        {error && <p role="alert" data-testid="erreur-nouveau-nom" className="mt-1 text-xs text-destructive">{error}</p>}
       </CardContent>
     </Card>
   )

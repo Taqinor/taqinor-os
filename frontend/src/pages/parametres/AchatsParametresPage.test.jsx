@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 beforeAll(polyfillResizeObserver)
 
 function renderPage(ui, auth = ADMIN) {
-  return afficher(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>, auth)
+  return afficher(<MemoryRouter><ThemeProvider><ConfirmProvider>{ui}</ConfirmProvider></ThemeProvider></MemoryRouter>, auth)
 }
 
 /* WIR26 — Paramètres → Achats (`stock.AchatsParametres`, singleton par
@@ -42,12 +42,33 @@ vi.mock('../../api/stockApi', () => ({
 
 import stockApi from '../../api/stockApi'
 import AchatsParametresPage from './AchatsParametresPage'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
 const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
 const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
+
+describe('écran de réglages à adresse propre', () => {
+  it('le quitter avec une saisie demande une fois ; « Rester » la garde', async () => {
+    const user = userEvent.setup()
+    const router = createMemoryRouter([
+      { path: '/parametres/achats', element: <AchatsParametresPage /> },
+      { path: '/ailleurs', element: <p>Autre page</p> },
+    ], { initialEntries: ['/parametres/achats'] })
+    afficher(<ThemeProvider><ConfirmProvider><RouterProvider router={router} /></ConfirmProvider></ThemeProvider>, ADMIN)
+    const champ = await screen.findByLabelText('Écart de prix toléré (%)')
+    await user.clear(champ)
+    await user.type(champ, '3')
+    await act(() => router.navigate('/ailleurs'))
+    await user.click(await screen.findByRole('button', { name: 'Rester sur la page' }))
+    expect(champ).toHaveValue(3)
+    await act(() => router.navigate('/ailleurs'))
+    await user.click(await screen.findByRole('button', { name: 'Quitter sans enregistrer' }))
+    expect(await screen.findByText('Autre page')).toBeInTheDocument()
+  })
+})
 
 describe('AchatsParametresPage (WIR26 — Paramètres → Achats)', () => {
   it('charge le réglage existant', async () => {
@@ -85,12 +106,12 @@ describe('AchatsParametresPage (WIR26 — Paramètres → Achats)', () => {
     ))
   })
 
-  it('n\'affiche jamais un état bloqué : le bouton Enregistrer se désactive uniquement sans id', async () => {
+  it('lecture ratée : pas de bouton sans changement, et désactivé sans id', async () => {
     stockApi.getAchatsParametres.mockImplementationOnce(() => Promise.reject({ response: { status: 500 } }))
     renderPage(<AchatsParametresPage />)
 
-    await screen.findByText('Achats')
-    expect(screen.getByRole('button', { name: /Enregistrer/i })).toBeDisabled()
+    await screen.findByText(/Réglages illisibles/)
+    expect(screen.queryByRole('button', { name: /Enregistrer/i })).toBeNull()
   })
 })
 
@@ -99,10 +120,11 @@ describe('AERR124 — lecture ratée : on le dit', () => {
     stockApi.getAchatsParametres.mockRejectedValueOnce({ response: { status: 500, data: {} } })
     renderPage(<AchatsParametresPage />)
     expect(await screen.findByText(/Réglages illisibles/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled())
-    expect(screen.queryByText(/Réglages illisibles/)).toBeNull()
+    await waitFor(() => expect(screen.queryByText(/Réglages illisibles/)).toBeNull())
+    await userEvent.click(await screen.findByRole('switch', { name: /RAS-TVA/i }))
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
   })
 })
 
@@ -116,6 +138,43 @@ describe('ACEL42 — relance proposée des BCF en retard', () => {
     await waitFor(() => expect(stockApi.updateAchatsParametres).toHaveBeenCalledWith(
       9, expect.objectContaining({ relance_bcf_actif: true }),
     ))
+  })
+})
+
+describe('Achats : bouton au changement, refus sous le champ, deux personnes', () => {
+  const SERVI = {
+    id: 9, bloquer_paiement_conformite_expiree: false, ras_tva_actif: false,
+    tolerance_prix_pct: '0.00', tolerance_prix_absolu_mad: '0.00', tolerance_quantite_pct: '0.00',
+  }
+
+  it('joue les trois cas sur la tolérance de prix', async () => {
+    const user = userEvent.setup()
+    let servi = SERVI
+    stockApi.getAchatsParametres.mockImplementation(() => Promise.resolve({ data: servi }))
+    stockApi.updateAchatsParametres.mockClear()
+    stockApi.updateAchatsParametres.mockRejectedValueOnce({
+      response: { status: 400, data: { tolerance_prix_pct: ['Valeur trop grande.'] } } })
+    renderPage(<AchatsParametresPage />)
+    const champ = await screen.findByLabelText(/Écart de prix toléré \(%\)/i)
+    const bouton = () => screen.queryByRole('button', { name: 'Enregistrer' })
+    await waitFor(() => expect(champ).toHaveValue(0))
+    expect(bouton()).toBeNull()
+    await user.clear(champ)
+    await user.type(champ, '5')
+    await user.click(bouton())
+    expect(await screen.findByTestId('erreur-tolerance_prix_pct')).toHaveTextContent('Valeur trop grande.')
+    expect(champ).toHaveValue(5)
+
+    servi = { ...SERVI, tolerance_prix_pct: '3.00' }
+    await new Promise((r) => setTimeout(r, 450)) // le bouton maison ignore un 2e clic
+    await user.click(bouton())
+    await user.click(await screen.findByRole('button', { name: 'Ne pas enregistrer' }))
+    expect(stockApi.updateAchatsParametres).toHaveBeenCalledTimes(1)
+    await new Promise((r) => setTimeout(r, 450))
+    await user.click(bouton())
+    await user.click(await screen.findByRole('button', { name: 'Garder ma version' }))
+    await waitFor(() => expect(stockApi.updateAchatsParametres)
+      .toHaveBeenLastCalledWith(9, { tolerance_prix_pct: '5' }))
   })
 })
 

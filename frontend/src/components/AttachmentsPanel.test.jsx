@@ -23,7 +23,7 @@ vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ 
 
 vi.mock('../api/gedApi', () => ({ default: {
   getPieces: vi.fn(), searchDocuments: vi.fn(), getDocumentDejaLa: vi.fn(() => Promise.resolve({ data: { document: null } })),
-  getPiecesDemandees: vi.fn(() => Promise.resolve({ data: [] })), demanderPiece: vi.fn(), annulerDemandePiece: vi.fn(() => Promise.resolve({})),
+  getPiecesDemandees: vi.fn(() => Promise.resolve({ data: [] })), getPiecesAttendues: vi.fn(() => Promise.resolve({ data: [] })), demanderPiece: vi.fn(), annulerDemandePiece: vi.fn(() => Promise.resolve({})),
   createLien: vi.fn(() => Promise.resolve({})), deleteLien: vi.fn(() => Promise.resolve({})),
 } }))
 const droit = vi.hoisted(() => ({ gerer: false, envoyer: false }))
@@ -406,6 +406,20 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     fireEvent.click(await screen.findByRole('button', { name: "Fermer la liste d'envoi" }))
     fireEvent.click(screen.getByRole('button', { name: 'Annuler la demande : CIN' }))
     expect(enregistrer).not.toHaveBeenCalled()
+  })
+
+  it('DT-49 — un chantier nomme ce qui manque et le demande d’un geste', async () => {
+    droit.envoyer = true
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.getPiecesDemandees.mockResolvedValueOnce({ data: [demande(1, { libelle: 'Schéma signé' })] })
+    gedApi.getPiecesAttendues.mockResolvedValue({ data: [
+      { libelle: 'CIN', presente: true }, { libelle: 'Photos du toit', presente: false },
+      { libelle: 'Schéma signé', presente: false }] })
+    render(<ConfirmProvider><VoletPieces model="installations.installation" id={4} /></ConfirmProvider>)
+    expect(await screen.findByText('1 sur 3 pièces attendues')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Demander : Schéma signé' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Demander : Photos du toit' }))
+    expect(await screen.findByLabelText('Quelle pièce ?')).toHaveValue('Photos du toit')
   })
 
   it('DT-50 — attendue, en retard, reçue ; annuler dit que le lien ne marchera plus', async () => {

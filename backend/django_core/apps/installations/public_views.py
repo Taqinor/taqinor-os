@@ -15,9 +15,28 @@ from .partage_rapport import rapport_partageable as _rapport_publiable
 
 
 class PublicTokenThrottle(SimpleRateThrottle):
-    """Throttle des pages publiques tokenisées d'intervention (XFSM7/ZFSM2) —
-    protège le jeton contre le brute-force. Clé par (IP, token)."""
+    """Throttle des pages publiques tokenisées d'intervention (XFSM7/ZFSM2), par
+    (IP, token) ; SEC-7 — et par IP seule pour les liens qui ne s'ouvrent pas : changer de
+    jeton ne remet pas ce compteur à zéro. Les liens qui s'ouvrent n'y comptent jamais
+    (un réseau mobile partage son IP)."""
     scope = 'installations_public_token'
+    liens_morts_permis, liens_morts_duree = 120, 60  # secondes
+
+    def _liens_morts(self, request):
+        cle = self.cache_format % {'scope': 'installations_public_morts', 'ident': self.get_ident(request)}
+        return cle, [t for t in self.cache.get(cle, []) if t > self.timer() - self.liens_morts_duree]
+
+    def noter_lien_mort(self, request):
+        cle, essais = self._liens_morts(request)
+        self.cache.set(cle, [self.timer(), *essais], self.liens_morts_duree)
+
+    def allow_request(self, request, view):
+        _, essais = self._liens_morts(request)
+        if len(essais) >= self.liens_morts_permis:
+            self.now, self.history, self.num_requests = self.timer(), essais, self.liens_morts_permis
+            self.duration = self.liens_morts_duree
+            return False
+        return super().allow_request(request, view)
 
     def get_cache_key(self, request, view):
         kwargs = getattr(view, 'kwargs', None) or (
@@ -54,6 +73,8 @@ class _EntetesPublicsMixin:  # APUB36 — ``_entetes_publics`` sur toute répons
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
+        if response.status_code == status.HTTP_404_NOT_FOUND:
+            PublicTokenThrottle().noter_lien_mort(request)
         return _entetes_publics(response, self.nosniff)
 
 
@@ -164,15 +185,22 @@ class PublicReponseThrottle(PublicTokenThrottle):
         return '10/min'
 
 
+def chantier_ferme_au_public(installation):
+    """SEC-6 — société suspendue ou client effacé (loi 09-08) : plus aucun lien du chantier
+    ne sert, comme « Votre dossier » (``portail.lien_dossier.resoudre``)."""
+    client = installation.client
+    return not installation.company.est_operationnel or bool(client and client.is_anonymized)
+
+
 def _intervention_du_lien_client(token):
     """L'intervention d'un lien « technicien en route » SERVI aujourd'hui, ou
     ``None`` : jeton inconnu, coupé, expiré, intervention ou chantier annulé
     (ACHT51, ACHT1370) — une seule réponse neutre pour tous ces cas."""
     interv = (Intervention.objects
-              .select_related('installation', 'technicien')
+              .select_related('installation__company', 'installation__client', 'technicien')
               .filter(lien_client_token=token).first())
     if (interv is None or interv.annulee or interv.lien_client_expire
-            or interv.installation.annule):
+            or interv.installation.annule or chantier_ferme_au_public(interv.installation)):
         return None
     return interv
 
@@ -180,9 +208,11 @@ def _intervention_du_lien_client(token):
 def _intervention_du_rapport(token):
     """L'intervention d'un lien de compte-rendu SERVI aujourd'hui, ou ``None``
     (ACHT36 : un compte-rendu rouvert n'est plus servi)."""
-    interv = (Intervention.objects.select_related('installation')
+    interv = (Intervention.objects.select_related('installation__company', 'installation__client')
               .filter(lien_rapport_token=token).first())
-    return interv if interv is not None and _rapport_publiable(interv) else None
+    if interv is None or not _rapport_publiable(interv) or chantier_ferme_au_public(interv.installation):
+        return None
+    return interv
 
 
 class PublicApercuThrottle(PublicTokenThrottle):
@@ -333,10 +363,8 @@ class InterventionRapportPhotoPublicView(_EntetesPublicsMixin, APIView):
 
     @extend_schema(responses={(200, 'image/*'): OpenApiTypes.BINARY})
     def get(self, request, token, att_id):
-        interv = (
-            Intervention.objects
-            .filter(lien_rapport_token=token).first())
-        if interv is None or not _rapport_publiable(interv):
+        interv = _intervention_du_rapport(token)
+        if interv is None:
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
@@ -374,10 +402,8 @@ class InterventionRapportPdfPublicView(_EntetesPublicsMixin, APIView):
 
     @extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
     def get(self, request, token):
-        interv = (
-            Intervention.objects
-            .filter(lien_rapport_token=token).first())
-        if interv is None or not _rapport_publiable(interv):
+        interv = _intervention_du_rapport(token)
+        if interv is None:
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)

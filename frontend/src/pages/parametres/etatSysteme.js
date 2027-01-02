@@ -4,13 +4,18 @@
 import { useSelector } from 'react-redux'
 import configParametres from '../../features/parametres/module.config'
 import { estAutoriseEntree } from '../../router/moduleGating'
-import { PAGES_CONSULTATION } from './peConstants'
+import { PAGES_CONSULTATION, PAGES_REGLAGES } from './rechercheReglages'
 
-export function usePagesConsultation() {
+function usePagesPermises(pages) {
   const role = useSelector((s) => s.auth.role)
   const permissions = useSelector((s) => s.auth.permissions)
   const roleNom = useSelector((s) => s.auth.role_nom)
-  return PAGES_CONSULTATION.filter(({ to }) => estAutoriseEntree(
-    configParametres.routes.find((r) => r.path === to), role, permissions, roleNom,
+  const entrees = [...configParametres.routes, ...configParametres.nav.items]
+  return pages.filter(({ to, pourTous }) => pourTous || estAutoriseEntree(
+    entrees.find((e) => (e.path ?? e.to) === to), role, permissions, roleNom,
   ))
 }
+
+export const usePagesConsultation = () => usePagesPermises(PAGES_CONSULTATION)
+/** Les pages de réglages hors menu que la recherche peut proposer. */
+export const usePagesReglages = () => usePagesPermises(PAGES_REGLAGES)

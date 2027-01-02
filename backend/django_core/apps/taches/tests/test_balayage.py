@@ -103,6 +103,34 @@ class BalayageTests(TestCase):
             balayage.executer(a(16, minute))
         self.assertFalse(self.notifications(EventType.TACHES_RAPPEL).exists())
 
+    def test_jamais_par_e_mail_meme_regle_par_le_role_ou_la_personne(self):
+        """textes.md §6 : un Administrateur qui allume l'e-mail pour un rôle ne reçoit jamais les messages d'autrui."""
+        from django.core import mail
+
+        from apps.notifications.defauts_role import regler
+        from apps.notifications.models import NotificationPreference
+        fabriques.tache(self.u1, jour_prevu=J)
+        self.u1.email = 'u1@exemple.ma'
+        self.u1.save(update_fields=['email'])
+        for source in ('role', 'personne'):
+            with self.subTest(source=source), mock.patch.object(services, '_is_email_configured', return_value=True):
+                if source == 'role':
+                    regler(self.societe, self.u1.role, [{'event_type': t, 'email': True} for t in TYPES_TACHES])
+                else:
+                    for type_ in TYPES_TACHES:
+                        NotificationPreference.objects.create(
+                            company=self.societe, user=self.u1, event_type=type_, email=True)
+                self.assertTrue(services.resolve_prefs(self.u1, EventType.TACHES_RAPPEL)['email'])
+                IncitationCoach.objects.all().delete()
+                self.rappel(15, 0)
+                with self.captureOnCommitCallbacks(execute=True):
+                    balayage.executer(a(8, 30))
+                    balayage.executer(a(15, 0))
+                    balayage.envoyer_test(self.u1)
+                self.assertTrue(self.notifications(EventType.TACHES_PLAN_DU_JOUR).exists())
+                self.assertTrue(self.notifications(EventType.TACHES_RAPPEL).exists())
+                self.assertEqual(mail.outbox, [])
+
     def test_rappels_de_la_meme_minute_groupes(self):
         premier, second = self.rappel(15, 0), self.rappel(15, 0)
         self.assertEqual(balayage.executer(a(15, 0))['rappels'], 1)

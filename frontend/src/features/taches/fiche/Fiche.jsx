@@ -1,16 +1,16 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import {
-  Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
+  BellRing, Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
 } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
 import {
   ajouterPoint, annulerGeste, classerErreur, creerProjet, lireTache, listerTousLesProjets, marquerEssentiel,
-  modifierPoint, modifierReglages, modifierTache, planifierTache, repeterRappel, retirerPoint, rouvrirTache,
+  modifierPoint, modifierReglages, modifierTache, repeterRappel, retirerPoint, rouvrirTache,
   trancherTache,
 } from '../../../api/tachesApi'
-import { cocherTache } from '../horsligne/captureQueue'
+import { cocherTache, planifierOuEnfiler } from '../horsligne/captureQueue'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../../../ui/DropdownMenu'
@@ -18,6 +18,7 @@ import {
   apercu, cleBrouillonFiche, envoyerEnPartant, garderBrouillonFiche, lireBrouillonFiche, oublierBrouillonFiche, signalerEcrite,
 } from '../lib/fiche'
 import { refusPerime, versionVue } from '../lib/versions'
+import { estEnLigne, useEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
@@ -67,6 +68,9 @@ const CLES_HORS_CHAMP = new Set(['error', 'code', 'detail'])
  *  tel quel : il devient « Date incomplète. ». */
 const MESSAGE_FORMAT_DATE = /YYYY|AAAA-MM-JJ|wrong format|format de date/i
 const DATE_INCOMPLETE = 'Date incomplète.'
+/** La fiche ouverte sans réseau : ce qu'on sait déjà reste lisible, la suite vient d'elle-même au retour. */
+const SUITE_HORS_LIGNE = "Hors ligne : ses notes et sa check-list s'afficheront au retour du réseau."
+const FICHE_HORS_LIGNE = "Hors ligne : cette tâche s'affichera au retour du réseau."
 
 function erreursParChamp(champs) {
   const sortie = {}
@@ -292,12 +296,17 @@ function Lien({ lien }) {
   )
 }
 
-function RappelOuvert({ rappel, onRepeter }) {
+/** Maquette rappel-ouvert — ce qui vient de sonner, dit et daté, et ses trois réponses sur une ligne. */
+function RappelOuvert({ rappel, aujourdhui, onRepeter }) {
+  const quand = rappel.jour && rappel.jour !== aujourdhui ? `${jourCourt(rappel.jour, aujourdhui)} ` : ''
   return (
-    <div className="fiche-rappel" role="group" aria-label="Ce rappel vient de sonner">
-      <button type="button" className="bouton second" onClick={() => onRepeter(rappel, { dans_minutes: 10 }, 'Rappel dans 10 min')}>Encore 10 min</button>
-      <button type="button" className="bouton second" onClick={() => onRepeter(rappel, { dans_minutes: 60 }, 'Rappel dans 1 h')}>Encore 1 h</button>
-      <button type="button" className="bouton second" onClick={() => onRepeter(rappel, { jour: ajouterJours(aujourdhuiIso(), 1), heure: '09:00' }, 'Rappel demain à 09:00')}>Demain 9 h</button>
+    <div className="fiche-sonne" role="group" aria-label="Ce rappel vient de sonner">
+      <p className="chiffres"><BellRing className="i i-16" aria-hidden="true" />{`Rappel · ${quand}${heure(rappel.heure)}`}</p>
+      <div className="puces">
+        <button type="button" className="puce" onClick={() => onRepeter(rappel, { dans_minutes: 10 }, 'Rappel dans 10 min')}>Encore 10 min</button>
+        <button type="button" className="puce" onClick={() => onRepeter(rappel, { dans_minutes: 60 }, 'Rappel dans 1 h')}>Encore 1 h</button>
+        <button type="button" className="puce" onClick={() => onRepeter(rappel, { jour: ajouterJours(aujourdhui, 1), heure: '09:00' }, 'Rappel demain à 09:00')}>Demain 9 h</button>
+      </div>
     </div>
   )
 }
@@ -357,6 +366,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const [plusOuvert, setPlusOuvert] = useState(false)
   const [supprimerDemande, setSupprimerDemande] = useState(0)
   const courant = useRef(id)
+  const enLigne = useEnLigne()
   const montee = useRef(true) // critique serveur n° 7 : la fiche peut-elle encore dire un refus sous son champ ?
   useEffect(() => { montee.current = true; return () => { montee.current = false } }, [])
   const { societe, compte } = useCompte()
@@ -463,7 +473,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
           setErreurs((e) => ({ ...e, ...parChamp, [champ]: parChamp[champ] ?? repli ?? e[champ] }))
         } else {
           const perime = refusPerime(err) // CONC — close ou supprimée ailleurs : dit ici, et tout se relit
-          erreur(champ, perime ?? frenchError(err))
+          // sans réseau, un geste qui n'a pas de file le dit comme partout ; un texte tapé, lui, reste dans son champ
+          const grise = !estEnLigne() && !err?.response && !CHAMPS_TEXTE.includes(champ)
+          erreur(champ, perime ?? (grise ? 'Possible une fois connecté' : frenchError(err)))
           if (perime) { signalerEcrite(); if (classee.statut !== 404) await charger() }
         }
         return null
@@ -498,12 +510,13 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   }
 
   const planifier = async (quand) => {
-    const r = await ecrire((lock) => planifierTache(id, { ...quand, lock_version: lock }), 'quand')
-    if (r) annulable(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
+    const r = await ecrire((lock) => planifierOuEnfiler({ ...tache, id }, quand, lock, aujourdhui), 'quand')
+    if (r && !r.data?.enFile) annulable(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
   }
   const reporter = async (jour) => {
-    const r = await ecrire((lock) => planifierTache(id, { jour_prevu: jour, moment: '', quelque_jour: false, lock_version: lock }), 'quand')
-    if (r) annulable(`Reportée à ${jourNomme(jour, aujourdhui)}`, r.geste)
+    const quand = { jour_prevu: jour, moment: '', quelque_jour: false }
+    const r = await ecrire((lock) => planifierOuEnfiler({ ...tache, id }, quand, lock, aujourdhui), 'quand')
+    if (r && !r.data?.enFile) annulable(`Reportée à ${jourNomme(jour, aujourdhui)}`, r.geste)
   }
   const terminer = async () => {
     const r = await ecrire(() => cocherTache({ ...tache, id }), 'general')
@@ -560,12 +573,16 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const closeParErp = phraseCloseParErp(tache?.clos_par_erp)
   const fait = tache?.statut === 'fait' || Boolean(closeParErp) // TT-74 : fermée par l'ERP, elle se rouvre
   const abandonnee = tache?.statut === 'annule' && !closeParErp
-  const rappelEnvoye = (tache?.rappels ?? []).find((r) => r.statut === 'envoye')
+  // le DERNIER qui a sonné : celui de la veille ne se présente pas à la place de celui de ce matin
+  const instant = (r) => `${r.jour} ${r.heure}`
+  const rappelEnvoye = (tache?.rappels ?? []).filter((r) => r.statut === 'envoye').sort((a, b) => instant(b).localeCompare(instant(a)))[0]
   const rappelPose = phraseRappel(tache?.rappels, aujourdhui)
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
   const points = tache?.elements_checklist ?? []
   const complete = estComplete(tache)
+  // ouverte sans réseau, la fiche se lit d'elle-même à son retour
+  useEffect(() => { if (enLigne && echec && !complete) charger() }, [enLigne]) // eslint-disable-line react-hooks/exhaustive-deps -- au retour du réseau seulement
 
   /** Envoie le texte en cours d'un champ (titre, notes). La frappe reste à l'écran tant qu'elle est plus récente que
    *  ce qui est parti : on ne retire la saisie que si elle n'a pas bougé pendant l'envoi. */
@@ -698,11 +715,13 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             <div className="fiche-section"><Squelette nom="checklist" lignes={2} /></div>
           </div>
         ) : null}
-        {echec && !complete ? <p className="erreur-champ" role="alert">{echec}</p> : null}
+        {echec && !complete ? (enLigne
+          ? <p className="erreur-champ" role="alert">{echec}</p>
+          : <p className="apercu-note" role="status">{tache ? SUITE_HORS_LIGNE : FICHE_HORS_LIGNE}</p>) : null}
         {tache ? (
           <div className="fiche-corps">
             {conflit ? <BandeauConflit heure={heureDuConflit(conflit.actuel)} onGarder={garderLaMienne} onPrendre={prendreLautre} /> : null}
-            {rappelEnvoye && ['a_faire', 'en_attente'].includes(tache.statut) ? <RappelOuvert rappel={rappelEnvoye} onRepeter={repeter} /> : null}
+            {rappelEnvoye && ['a_faire', 'en_attente'].includes(tache.statut) ? <RappelOuvert rappel={rappelEnvoye} aujourdhui={aujourdhui} onRepeter={repeter} /> : null}
             {questionTitres ? (
               <div className="fiche-question" role="group" aria-label="Question sur l'écran verrouillé">
                 <p>Montrer le titre sur l'écran verrouillé ?</p>

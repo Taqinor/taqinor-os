@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Button, Dialog, DialogHeader, DialogTitle, DialogFooter,
   Label, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Checkbox, Tabs, TabsList, TabsTrigger, TabsContent, Badge, EmptyState,
   Spinner, StatusPill, toast,
@@ -18,6 +18,7 @@ import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { toastSiMuet } from '../listesGed'
 import { useConfirmDialog } from '../../../ui/confirm'
 import useDroitMetier from '../../sav/useDroitMetier'
+import ContenuFenetre from '../ContenuFenetre'
 
 /* ============================================================================
    WIR164 — GED avancée, groupe (a) : checklist de pièces (XGED8), validation
@@ -523,7 +524,7 @@ function ApposerDialog({ documents, stamps, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader><DialogTitle>Apposer un tampon</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-3">
           <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} disabled={!!annotatedVersionId} ariaLabel="Choisir un document" />
@@ -566,7 +567,7 @@ function ApposerDialog({ documents, stamps, onClose, onDone }) {
             </>
           )}
         </DialogFooter>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

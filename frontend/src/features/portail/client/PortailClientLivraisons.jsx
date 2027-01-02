@@ -5,6 +5,8 @@ import EnteteCarteStatut from '../EnteteCarteStatut'
 import {
   Button, Card, EmptyState, Spinner,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
+import { SuiteDuGeste } from './SuiteDuGeste'
 import { formatDate, formatDateTime } from '../../../lib/format'
 
 /* ============================================================================
@@ -135,10 +137,7 @@ export default function PortailClientLivraisons() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Livraisons indisponibles"
-        description="Vos livraisons n’ont pas pu être chargées. Réessayez plus tard."
-      />
+      <EchecChargement title="Livraisons indisponibles" quoi="Vos livraisons n’ont pas pu être chargées." />
     )
   }
 
@@ -159,9 +158,9 @@ export default function PortailClientLivraisons() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((l) => (
-            <Card key={l.id} className="flex flex-col gap-3 p-4">
+            <Card as="li" key={l.id} className="flex flex-col gap-3 p-4">
               <EnteteCarteStatut ton={TON_STATUT[l.statut]} libelle={l.statut_display}>
-                <p className="font-medium">{l.reference}</p>
+                <p id={`livraison-${l.id}-ref`} className="font-medium">{l.reference}</p>
                 <p className="text-xs text-muted-foreground">
                   {l.date_prevue
                     ? `Prévue le ${formatDate(l.date_prevue)}`
@@ -187,6 +186,7 @@ export default function PortailClientLivraisons() {
                       <Button
                         variant="outline"
                         size="sm"
+                        aria-describedby={`livraison-${l.id}-ref`}
                         onClick={() => voirPreuve(l.id)}
                       >
                         Voir la preuve de livraison
@@ -199,12 +199,12 @@ export default function PortailClientLivraisons() {
                     </div>
                   )}
                   {preuves[l.id]?.etat === 'erreur' && (
-                    <p className="text-sm text-muted-foreground">
+                    <SuiteDuGeste role="alert" className="text-sm text-muted-foreground">
                       La preuve de livraison n’a pas pu être affichée.
-                    </p>
+                    </SuiteDuGeste>
                   )}
                   {preuves[l.id]?.etat === 'ok' && (
-                    <PreuveLivraison preuve={preuves[l.id].data} />
+                    <SuiteDuGeste><PreuveLivraison preuve={preuves[l.id].data} /></SuiteDuGeste>
                   )}
                 </div>
               )}

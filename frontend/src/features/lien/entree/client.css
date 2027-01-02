@@ -1,0 +1,32 @@
+/* POI-2 — feuilles des pages client seules, dans l'ordre d'index.css. Une page ajoutée à
+   adresses.js ajoute ici son dossier (@source) et sa feuille, sinon elle s'affiche sans style. */
+@import "tailwindcss" source(none);
+@source "../**/*.{js,jsx}";
+@source "../../portail/**/*.{js,jsx}";
+@source "../../installations/client/**/*.{js,jsx}";
+@source "../../installations/SignaturePad.jsx";
+@source "../../../pages/installations/InterventionSuiviPublicPage.jsx";
+@source "../../../pages/installations/InterventionRapportPublicPage.jsx";
+@source "../../../pages/installations/contrats/ActePublicPage.jsx";
+@source "../../../pages/sav/TicketSuiviPage.jsx";
+@source "../../../pages/sav/EquipementSignalerPage.jsx";
+@source "../../../pages/ventes/factureList/PagePaiementPublic.jsx";
+@source "../../../pages/visites/PreVisitePublicPage.jsx";
+@source "../../../pages/crm/PublicBookingPage.jsx";
+@source "../../../components/RouteErrorBoundary.jsx";
+@source "../../../components/EcranHorsLigne.jsx";
+@source "../../../ui/*.jsx";
+@import "../../../design/tokens.css";
+@import "../../../styles/print.css";
+@import "../../../styles/deploy/variants.css";
+@import "../../../styles/deploy/01-base.css";
+@import "../../../styles/deploy/02-coquille.css";
+@import "../../../styles/deploy/03-ui-base.css";
+@import "../../../styles/deploy/05-formulaires.css";
+@import "../../../styles/deploy/07-page-actions-statuts.css";
+@import "../../../styles/deploy/12-progression-mobile.css";
+@import "../../../styles/deploy/16-p67-composants.css";
+@import "../../../styles/deploy/28-marque-loader.css";
+@import "../../../styles/chantiers/contrats.css";
+@import "../../../styles/chantiers/60-jetons-v2.css";
+@import "../../../styles/chantiers/70-suivi-client.css";

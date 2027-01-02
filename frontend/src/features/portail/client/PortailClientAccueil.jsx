@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { FileText, HardHat, LifeBuoy, Receipt } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
-import { Card, EmptyState, Spinner } from '../../../ui'
+import { Card, Spinner } from '../../../ui'
+import EchecChargement from './EchecChargement'
 import { formatDate } from '../../../lib/format'
 
 /* ============================================================================
@@ -114,10 +115,7 @@ export default function PortailClientAccueil() {
       )}
 
       {!loading && erreur && (
-        <EmptyState
-          title="Tableau de bord indisponible"
-          description="Vos données n’ont pas pu être chargées. Réessayez plus tard."
-        />
+        <EchecChargement title="Tableau de bord indisponible" quoi="Vos données n’ont pas pu être chargées." />
       )}
 
       {!loading && !erreur && resume && (

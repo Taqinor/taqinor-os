@@ -132,11 +132,11 @@ describe('WIR225 — DevisSection (% de variation des variantes)', () => {
 const leadsProps = {
   form: baseForm, set: vi.fn(), setForm: vi.fn(),
   assignables: [], tags: [], motifs: [], canaux: [],
-  newTag: '', setNewTag: vi.fn(), addTag: vi.fn(), renameTag: vi.fn(),
+  newTag: '', setNewTag: vi.fn(), addTag: vi.fn(), nomTag: (ligne) => ({ ligne, champ: 'nom' }),
   delTag: vi.fn(), archiveTag: vi.fn(), setTagColor: vi.fn(),
-  newMotif: '', setNewMotif: vi.fn(), addMotif: vi.fn(), renameMotif: vi.fn(),
+  newMotif: '', setNewMotif: vi.fn(), addMotif: vi.fn(), nomMotif: (ligne) => ({ ligne, champ: 'nom' }),
   delMotif: vi.fn(), archiveMotif: vi.fn(),
-  newCanal: '', setNewCanal: vi.fn(), addCanal: vi.fn(), renameCanal: vi.fn(),
+  newCanal: '', setNewCanal: vi.fn(), addCanal: vi.fn(), nomCanal: (ligne) => ({ ligne, champ: 'libelle' }),
   delCanal: vi.fn(), archiveCanal: vi.fn(), refLoading: {},
 }
 

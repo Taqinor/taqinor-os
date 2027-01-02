@@ -147,6 +147,7 @@
 .tch .ep-details-corps { display: flex; flex-direction: column; gap: 4px; font-size: var(--tch-taille-texte); }
 .tch .ep-details-corps p { margin: 0; }
 .tch .ep-etape { margin-top: 8px; }
+.tch .ep-faites > .replie { padding: 0; margin: 0; }
 .tch .ep-faites { display: flex; align-items: center; min-height: var(--tch-cible); padding: 0 var(--tch-gouttiere); color: var(--tch-texte-doux); font-weight: 600; }
 /* R3-127 — « + Ajouter une tâche » d'une étape est un geste DISCRET : gris et normal (il était bleu et gras sous CHAQUE étape,
    plus lourd que les tâches) ; avec la souris il n'apparaît qu'au survol de l'étape (ou au focus), sauf dans une étape vide

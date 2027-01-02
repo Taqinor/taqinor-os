@@ -12,6 +12,7 @@ from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 from . import openapi as oa
 from .a_classer import a_classer
 from .deja_la import document_identique
+from .pieces_attendues import pieces_attendues
 from .pieces_fiche import pieces_de_la_fiche
 from .recherche_pieces import rechercher
 
@@ -39,6 +40,15 @@ def pieces_fiche(request):
     """Pièces jointes et documents d'une fiche, en une liste, selon les droits."""
     model, (_type, objet) = fiche_demandee(request)
     return Response(oa.PieceFiche(pieces_de_la_fiche(request.user, model.lower(), objet), many=True).data)
+
+
+@extend_schema(parameters=[oa.CibleObligatoire], responses=oa.PieceAttendue(many=True))
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+def pieces_attendues_de_la_fiche(request):
+    """DT-49 — ce que le chantier attend (liste tenue par le bureau), présent ou non."""
+    model, (_type, objet) = fiche_demandee(request)
+    return Response(pieces_attendues(request.user, model.lower(), objet))
 
 
 @extend_schema(parameters=[oa.CriteresDeRecherche], responses=oa.RECHERCHE_PIECES)

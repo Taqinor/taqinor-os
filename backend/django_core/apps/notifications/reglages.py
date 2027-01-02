@@ -76,9 +76,11 @@ def types_reglables(user):
     """Ce que ``user`` peut recevoir un jour, dans l'ordre de l'écran (NT-07,
     NT-33) ; l'administration n'écrit qu'à l'encadrement."""
     from .droits import peut_voir
+    from .services import est_manager
+    encadre = est_manager(user)
     return [
         t for nom, types in FAMILLES.items()
-        if nom != ADMINISTRATION or user.is_responsable
+        if nom != ADMINISTRATION or encadre
         for t in types if peut_voir(user, t)]
 
 

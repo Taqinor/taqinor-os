@@ -14,7 +14,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
     <li className="border-t border-border py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" aria-expanded={ouverte} aria-controls={ouverte ? detail : undefined} onClick={basculer}
-                className="focus-ring flex min-h-11 min-w-0 flex-1 basis-56 items-center gap-3 rounded-lg text-left">
+                className="focus-ring flex min-h-11 min-w-0 flex-1 basis-[min(14rem,100%)] items-center gap-3 rounded-lg text-left">
           <ChevronDown aria-hidden="true"
                        className={`size-4 shrink-0 transition-transform ${ouverte ? '' : '-rotate-90'}`} />
           <span className="min-w-0">
@@ -26,7 +26,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
           </span>
         </button>
         <Segmented options={niveaux} value={niveau} onChange={choisir} aria-label={nom}
-                   className="max-sm:w-full [&>[aria-checked=true]]:bg-foreground [&>[aria-checked=true]]:text-background [&>button]:min-h-11 max-sm:[&>button]:flex-1 [&>button]:justify-center" />
+                   className="max-sm:w-full max-sm:flex-wrap [&>[aria-checked=true]]:bg-foreground [&>[aria-checked=true]]:text-background [&>button]:min-h-11 max-sm:[&>button]:flex-1 [&>button]:justify-center" />
       </div>
       {ouverte && (
         <ul id={detail} className="mt-2 rounded-lg bg-muted/40 px-3">
@@ -34,7 +34,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
             <li key={t.event_type} id={`np-row-${t.event_type}`}
                 className={`flex flex-wrap items-center justify-between gap-x-4 border-b border-border py-1 last:border-0 ${
                   vise === t.event_type ? 'rounded-md outline outline-2 outline-primary' : ''}`}>
-              <span className="min-w-0 flex-1 basis-48">
+              <span className="min-w-0 flex-1 basis-[min(12rem,100%)]">
                 {t.event_label}
                 {t.du_role && <span className="block text-sm text-muted-foreground">Réglé pour votre rôle</span>}
               </span>

@@ -168,7 +168,7 @@ etape('P1.1', ['APAR16', 'APAR31', 'APAR45'], async ({ page, testInfo, suivi }) 
     expect(JSON.stringify(corps), 'le refus nomme le champ ice').toMatch(/"ice"/)
     expect((await profil(a)).ice).toBe('001234567000089')
     // Écran : l'erreur s'affiche SOUS le champ ICE.
-    await page.goto('/parametres')
+    await page.goto('/parametres?onglet=societe')
     const champ = page.getByLabel(/ICE/i).first()
     await expect(champ).toBeVisible({ timeout: 60_000 })
     await champ.fill('00123456700008')
@@ -227,7 +227,7 @@ etape('P1.2', ['APAR38', 'APAR45'], async ({ page, context, testInfo, suivi }) =
   page.on('response', (r) => { if (/\/crm\/assignable-users\//.test(r.url())) assignables.push(`${r.request().method()} ${r.status()}`) })
   const erreursConsole = []
   page.on('console', (m) => { if (m.type() === 'error') erreursConsole.push(m.text()) })
-  await page.goto('/parametres')
+  await page.goto('/parametres?onglet=societe')
   await expect(page.getByText(/lecture seule/i).first()).toBeVisible({ timeout: 60_000 })
   await page.waitForLoadState('networkidle').catch(() => undefined)
   testInfo.annotations.push({ type: 'assignable-users', description: `appels ${JSON.stringify(assignables)} ; console.error ${JSON.stringify(erreursConsole)}` })
@@ -458,7 +458,7 @@ etape('P3.2', ['APAR14', 'APAR15', 'APAR45'], async ({ page }) => {
     // Journal : la correction est tracée (ancienne → nouvelle date).
     const j1 = await j(await a.get(`${API_DJANGO}/parametres/audit/?field=aid_el_adha&limit=5`, T), 'journal fêtes')
     expect(j1.results.some((x) => /2028-04-04/.test(String(x.old_value)) && /2028-04-05/.test(String(x.new_value))), 'correction journalisée').toBe(true)
-    await page.goto('/parametres')
+    await page.goto('/parametres?onglet=societe')
   } finally {
     for (const h of await lister()) await a.delete(`${API_DJANGO}/notifications/holidays/${h.id}/`, T)
     expect((await lister()).length, 'fêtes de test retirées').toBe(0)

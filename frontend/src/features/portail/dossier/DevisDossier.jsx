@@ -5,7 +5,8 @@ import { useT } from '../../lien/langueLien'
 import { messageDe as message, refusDe } from '../../lien/envoi'
 import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import { brouillonEnAttente, useBrouillon } from '../../lien/useBrouillon'
-import { Button, Textarea } from '../../../ui'
+import { Button } from '../../../ui/Button'
+import { Textarea } from '../../../ui/Textarea'
 
 /* PT-33 — un devis encore ouvert : le lire, demander une modification, ou le refuser avec
    ses mots. Rien n'est changé sur le devis : notre équipe lit la réponse et décide. */
@@ -20,6 +21,14 @@ const DIT = {
   modifier: 'Vous avez demandé une modification',
   refuser: 'Vous avez refusé ce devis',
 }
+
+/* PAR-1 — « visite d'abord, signature après » : pourquoi le devis ne se signe pas encore. */
+const phraseVisite = ({ etat, date_prevue: jour, heure_debut: heure }) => ({
+  a_demander: 'La signature se fait sur le devis final, après une visite technique gratuite.',
+  demandee: 'Visite technique demandée : nous vous contactons pour fixer le jour.',
+  planifiee: `Visite technique prévue le ${formatDate(jour)}${heure ? ` à ${heure}` : ''}.`,
+  faite: 'Visite technique faite : votre devis final est en préparation.',
+}[etat])
 
 const cleDe = (devis, type) => `devis:${devis.reference}:${type}`
 
@@ -54,7 +63,7 @@ function Reponse({ devis, type, envoyer, onFermer }) {
         <fieldset className="flex flex-col" {...lie('motif')}>
           <legend className="mb-1">{t('Pourquoi refusez-vous ce devis ?')}</legend>
           {MOTIFS.map(([cle, libelle]) => (
-            <label key={cle} className="flex min-h-11 items-center gap-2 sm:min-h-8">
+            <label key={cle} className="flex min-h-11 items-center gap-2">
               <input type="radio" name={`motif-${devis.id}`} value={cle} checked={motif === cle}
                 onChange={() => changer({ motif: cle })} />
               {t(libelle)}
@@ -90,10 +99,11 @@ function UnDevis({ token, devis: d, onRepondu }) {
     setType(null)
   }
   return (
-    <li ref={zone} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-      <p className="font-medium">{d.reference}</p>
+    <li ref={zone} className="ch-suivi__carte flex flex-col gap-3">
+      <p id={`devis-${d.id}-ref`} className="font-medium">{d.reference}</p>
       {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
       {!d.url && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
+      {d.visite && !reponse && <p className="text-sm">{t(phraseVisite(d.visite))}</p>}
       {reponse && (
         <p role="status" data-suite={type ? undefined : ''} tabIndex={-1} className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
           {t(`${DIT[reponse.type]} le ${formatDate(reponse.le)}. Notre équipe l’a reçu.`)}
@@ -104,15 +114,16 @@ function UnDevis({ token, devis: d, onRepondu }) {
         : (
           <div className="flex flex-wrap gap-2">
             {d.url && (
-              <Button asChild size="sm" className="min-h-11 sm:min-h-0">
-                <a href={d.url}>{t(d.a_signer ? 'Lire et signer' : 'Lire le devis')}</a>
+              <Button asChild size="sm" variant="outline">
+                <a href={d.url} aria-describedby={`devis-${d.id}-ref`}>{t(d.a_signer ? 'Lire et signer' : 'Lire le devis')}</a>
               </Button>
             )}
             {d.repondable && reponse?.type !== 'modifier' && (
-              <Button size="sm" variant="outline" onClick={() => setType('modifier')}>{t('Demander une modification')}</Button>
+              <Button size="sm" variant="outline" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" aria-describedby={`devis-${d.id}-ref`}
+                onClick={() => setType('modifier')}>{t('Demander une modification')}</Button>
             )}
             {d.repondable && d.statut !== 'expire' && reponse?.type !== 'refuser' && (
-              <Button size="sm" variant="ghost" onClick={() => setType('refuser')}>{t('Refuser')}</Button>
+              <Button size="sm" variant="ghost" aria-describedby={`devis-${d.id}-ref`} onClick={() => setType('refuser')}>{t('Refuser')}</Button>
             )}
           </div>
         )}
@@ -125,7 +136,7 @@ export default function DevisDossier({ token, devis, onRepondu }) {
   if (devis.length === 0) return null
   return (
     <section aria-label={t('Votre devis')} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t(devis.length > 1 ? 'Vos devis' : 'Votre devis')}</h2>
+      <h2 className="ch-suivi__h2">{t(devis.length > 1 ? 'Vos devis' : 'Votre devis')}</h2>
       <ul className="flex flex-col gap-3">{devis.map((d) => <UnDevis key={d.id} token={token} devis={d} onRepondu={onRepondu} />)}</ul>
     </section>
   )

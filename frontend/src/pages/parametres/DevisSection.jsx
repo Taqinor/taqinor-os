@@ -1,6 +1,7 @@
 // Onglet « Devis & Factures » de la page Paramètres (échéancier, validité,
 // pompage, numérotation, commission, TVA/Taxes). Restylé sur le système de
 // design (@/ui) ; champs, libellés et comportement identiques.
+import { ancre } from './ancres'
 import { useEffect, useState } from 'react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import {
@@ -9,7 +10,7 @@ import {
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
-import { SectionTitle, Field, ChampMontant } from './peComponents'
+import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
 import PrestationsCiTable from './PrestationsCiTable'
 import {
   JALONS_SOCIETE, jalonsDuMode, sommeJalons,
@@ -17,7 +18,8 @@ import {
   sourceManquante, MSG_SOURCE,
 } from './peConstants'
 import EchecLecture from './EchecLecture'
-import { useResultatEnregistrement } from './enregistrement'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { ChampsReglage } from './FormulaireReglage'
 import { EtatEnregistrement } from './SectionEnregistrement'
 
 /* WIR225/QG9 — Le « % de variation par défaut » des variantes de devis vivait
@@ -105,8 +107,17 @@ export default function DevisSection({
   const erreurEcheancier = messageServeur(profileError, 'payment_terms')
   const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
-  const [variantePctSaving, setVariantePctSaving] = useState(false)
-  const retourVariante = useResultatEnregistrement(variantePct)
+  const lireVariante = () => ventesApi.getVarianteConfig().then((r) => {
+    // Le serveur renvoie une chaîne décimale (« 17.50 ») : affichée telle
+    // quelle, sans arrondi (AERR74) — « 20.00 » reste « 20 ».
+    const n = parseFloat(r?.data?.variante_pct)
+    return { variante_pct: Number.isFinite(n) ? String(n) : '' }
+  })
+  const variante = useFormulaireReglage({ variante_pct: variantePct }, {
+    lire: lireVariante, poser: (v) => setVariantePct(v.variante_pct),
+    noms: { variante_pct: '% de variation par défaut des variantes' },
+  })
+  const { recaler: recalerVariante } = variante
 
   // CCAT101 — lien profond `#prestations-ci` (depuis le catalogue stock) :
   // amène le bloc « Prestations C&I » à l'écran au montage.
@@ -118,33 +129,18 @@ export default function DevisSection({
   useEffect(() => {
     if (accesMontant !== 'visible') return undefined
     let vivant = true
-    ventesApi.getVarianteConfig()
-      .then((r) => {
+    lireVariante()
+      .then((lu) => {
         if (!vivant) return
-        const pct = r?.data?.variante_pct
-        if (pct == null) return
-        // Le serveur renvoie une chaîne décimale (« 17.50 ») : affichée telle
-        // quelle, sans arrondi (AERR74) — « 20.00 » reste « 20 ».
-        const n = parseFloat(pct)
-        if (Number.isFinite(n)) setVariantePct(String(n))
+        setVariantePct(lu.variante_pct)
+        recalerVariante()
       })
       .catch(() => { /* silencieux : le champ reste vide, rien n'est cassé */ })
     return () => { vivant = false }
-  }, [accesMontant])
+  }, [accesMontant, recalerVariante])
 
-  const enregistrerVariantePct = async () => {
-    setVariantePctSaving(true)
-    try {
-      await ventesApi.setVarianteConfig(variantePct)
-      retourVariante.reussir()
-    } catch (err) {
-      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : elle est reprise
-      // telle quelle dans la phrase.
-      retourVariante.echouer(err)
-    } finally {
-      setVariantePctSaving(false)
-    }
-  }
+  const enregistrerVariantePct = () => variante.enregistrer(
+    () => ventesApi.setVarianteConfig(variantePct))
 
   return (
     <>
@@ -197,6 +193,7 @@ export default function DevisSection({
                 ))}
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="button" variant="outline" size="sm"
+                          aria-label={`Ajouter un jalon, ${libelleMode}`}
                           onClick={() => ajouterJalon(mode)}>
                     Ajouter un jalon
                   </Button>
@@ -218,22 +215,23 @@ export default function DevisSection({
           {/* WIR225/QG9 — % de variation par défaut des variantes de devis. */}
           <div className="pe-grid-2 mt-2.5">
             <ChampMontant label="% de variation par défaut des variantes"
-                   htmlFor="pe-variante-pct">
+                   champ="variante_pct" htmlFor="pe-variante-pct">
               <div className="flex items-center gap-2">
                 <Input id="pe-variante-pct" type="number" step="any" min="0" max="100"
                        value={variantePct}
                        readOnly={!peutReglerVariante}
                        aria-readonly={!peutReglerVariante}
                        onChange={e => setVariantePct(e.target.value)} />
-                {peutReglerVariante && (
+                {peutReglerVariante && variante.modifie && (
                   <Button type="button" size="sm" variant="outline"
-                          loading={variantePctSaving}
+                          loading={variante.enCours}
                           onClick={enregistrerVariantePct}>
                     Enregistrer
                   </Button>
                 )}
-                <EtatEnregistrement resultat={retourVariante.resultat} />
+                <EtatEnregistrement resultat={variante.resultat} />
               </div>
+              <ChampsReglage formulaire={variante}><ErreurChamp champ="variante_pct" /></ChampsReglage>
               <p className="text-[11px] text-muted-foreground">
                 Les trois variantes générées sont réduite (−p %), standard et
                 augmentée (+p %). La modale de création part de cette valeur.
@@ -281,7 +279,7 @@ export default function DevisSection({
               const r = reperes[cle] || {}
               const jours = joursDepuisReleve(r.releve_le)
               return (
-                <div key={cle} className="pe-grid-2" data-testid={`repere-${cle}`}>
+                <div key={cle} role="group" aria-label={`Repère : ${libelle}`} className="pe-grid-2" data-testid={`repere-${cle}`}>
                   <Field label={libelle} htmlFor={`pe-repere-${cle}-valeur`}>
                     <Input id={`pe-repere-${cle}-valeur`} type="number" step="any"
                            value={r.valeur ?? ''}
@@ -314,7 +312,7 @@ export default function DevisSection({
             })}
           </div>
           {accesMontant === 'reserve' && (
-            <div id="prestations-ci" className="mt-4 grid gap-2.5">
+            <div id="prestations-ci" tabIndex={-1} className="mt-4 grid gap-2.5">
               <ChampMontant label="Prestations commerce et industrie" />
               <ChampMontant label="Contrôle interne du prix au kWc (commerce et industrie)" />
             </div>
@@ -323,7 +321,7 @@ export default function DevisSection({
           {/* CIQ106 — « Prestations C&I » : une ligne par prestation (fixe,
               par kWc, par panneau, source, date). Champ vide = « prix à
               renseigner », aucune valeur suggérée ; saisie libre step="any". */}
-          <div id="prestations-ci" className="mb-1 mt-4 text-xs font-semibold text-foreground">
+          <div id="prestations-ci" tabIndex={-1} className="mb-1 mt-4 text-xs font-semibold text-foreground">
             Prestations commerce et industrie
           </div>
           <p className="mb-2 text-[11px] text-muted-foreground">
@@ -390,9 +388,9 @@ export default function DevisSection({
                      value={form.delai_installation} onChange={set} />
             </Field>
           </div>
-          <div className="mb-1 mt-3 text-xs font-semibold text-foreground">
+          <h4 {...ancre('Numérotation des pièces')} className="mb-1 mt-3 text-xs font-semibold text-foreground">
             Numérotation des pièces
-          </div>
+          </h4>
           <EchecLecture erreur={echecs.numerotation} onRetry={relire.numerotation}
                         precision="L’aperçu montre seulement le format, pas le prochain numéro réel." />
           {DOC_TYPES.map(([k, lbl]) => (
@@ -400,13 +398,13 @@ export default function DevisSection({
               <div className="mb-1 text-[11px] font-semibold text-muted-foreground">{lbl}</div>
               <div className="pe-grid-3">
                 <div className="flex flex-col gap-1">
-                  <Label className="text-[10.5px] font-normal text-muted-foreground">Préfixe</Label>
-                  <Input value={form.doc_prefixes?.[k] ?? ''}
+                  <Label htmlFor={`pe-prefixe-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Préfixe</Label>
+                  <Input id={`pe-prefixe-${k}`} aria-label={`Préfixe, ${lbl}`} value={form.doc_prefixes?.[k] ?? ''}
                          onChange={e => setPrefix(k, e.target.value)} />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Label className="text-[10.5px] font-normal text-muted-foreground">Largeur (chiffres)</Label>
-                  <Input type="number" step="any"
+                  <Label htmlFor={`pe-largeur-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Largeur (1 à 12 chiffres)</Label>
+                  <Input id={`pe-largeur-${k}`} aria-label={`Largeur (1 à 12 chiffres), ${lbl}`} type="number" step="any"
                          value={form.doc_numbering?.[k]?.padding ?? 4}
                          onChange={e => setNumbering(k, 'padding', e.target.value)} />
                 </div>
@@ -414,7 +412,7 @@ export default function DevisSection({
                   <Label className="text-[10.5px] font-normal text-muted-foreground">Réinitialisation</Label>
                   <Select value={form.doc_numbering?.[k]?.reset ?? 'monthly'}
                           onValueChange={v => setNumbering(k, 'reset', v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={`Réinitialisation, ${lbl}`}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="monthly">Mensuelle</SelectItem>
                       <SelectItem value="yearly">Annuelle</SelectItem>
@@ -428,6 +426,8 @@ export default function DevisSection({
               </div>
             </div>
           ))}
+          <ErreurChamp champ="doc_prefixes" />
+          <ErreurChamp champ="doc_numbering" />
           <p className="mt-2.5 text-[11px] text-muted-foreground">
             Les numéros déjà émis ne changent pas ; seuls les nouveaux suivent ces
             réglages. « Mensuelle » repart à 1 chaque mois (comportement actuel),

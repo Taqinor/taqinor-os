@@ -43,7 +43,7 @@ function EnregistrerVue({ criteres, onFini }) {
         <Label htmlFor="ged-vue-nom">Nom de la recherche</Label>
         <Input id="ged-vue-nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. Factures impayées" autoFocus />
       </div>
-      <label className="flex min-h-9 items-center gap-1.5 text-sm">
+      <label className="flex min-h-9 items-center gap-1.5 text-sm max-md:min-h-11">
         <Checkbox style={{ minHeight: 0 }} checked={partagee} onCheckedChange={setPartagee} /> Partagée (toute la société)
       </label>
       <Button type="submit" size="sm" variant="secondary" disabled={!nom.trim() || envoi}>Enregistrer</Button>
@@ -92,9 +92,11 @@ function Trouve({ recherche, onOpenDocument }) {
   }
   return (
     <>
-      <h2 role="status" className="text-sm font-medium">
-        {lu.total} {lu.total > 1 ? 'pièces trouvées' : 'pièce trouvée'}{criteres.q ? ` pour « ${criteres.q} »` : ''}
-      </h2>
+      <div role="status">
+        <h2 className="text-sm font-medium">
+          {lu.total} {lu.total > 1 ? 'pièces trouvées' : 'pièce trouvée'}{criteres.q ? ` pour « ${criteres.q} »` : ''}
+        </h2>
+      </div>
       {lu.total > lu.pieces.length && (
         <p className="text-sm text-muted-foreground">Les {lu.pieces.length} plus récentes sont affichées : précisez la recherche.</p>
       )}
@@ -121,7 +123,7 @@ export default function GedSearch({ onOpenDocument, accueil = true, children }) 
     <div className="grid min-w-0 content-start gap-3">
       <div className="relative">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input type="search" value={criteres.q} onChange={(e) => changer({ q: e.target.value })} className="ps-9"
+        <Input type="search" value={criteres.q} onChange={(e) => changer({ q: e.target.value })} className="ps-9 max-md:min-h-11"
           placeholder="Nom d'un fichier, d'un client, référence…" aria-label="Rechercher une pièce" />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">

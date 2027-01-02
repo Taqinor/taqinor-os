@@ -1,17 +1,21 @@
 // TP-45 — page « Journal des changements » : qui a changé quoi, et quand.
 // Les filtres partent au serveur ; la liste est `SettingsAuditFeed`.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import parametresApi from '../../api/parametresApi'
-import { dateHeureMaroc } from '../../lib/format'
+import { jourParle } from './jourParle'
 import { Button } from '../../ui'
 import SettingsAuditFeed from './SettingsAuditFeed'
+import { PhrasePortee } from './SectionEnregistrement'
+import { TOUS_LES_ONGLETS } from './peConstants'
 
 const PERIODES = [
   ['7', '7 derniers jours'], ['30', '30 derniers jours'],
   ['90', '3 derniers mois'], ['365', '12 derniers mois'],
   ['', 'Depuis le début'],
 ]
+
+const bureau = () => window.matchMedia?.('(min-width: 1024px)').matches
 
 const ilYA = (jours) => {
   const jour = new Date()
@@ -23,32 +27,40 @@ function Filtre({ nom, valeur, onChange, options }) {
   return (
     <select aria-label={nom} value={valeur}
       onChange={e => onChange(e.target.value)}
-      className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground">
+      className="h-9 max-md:h-11 max-sm:w-full rounded-md border border-border bg-background px-2 text-sm text-foreground">
       {options.map(([v, libelle]) => <option key={v} value={v}>{libelle}</option>)}
     </select>
   )
 }
+
+// « Clients et relances › Leads » : la famille, puis l'écran où corriger.
+const chemin = ({ famille_label: famille, onglet }) => [
+  famille, TOUS_LES_ONGLETS.find(t => t.key === onglet)?.label,
+].filter(Boolean).join(' › ')
 
 function Detail({ ligne }) {
   return (
     <aside className="flex flex-col gap-3 rounded-lg border border-border p-4">
       <div>
         <h2 className="text-base font-semibold text-foreground">{ligne.reglage}</h2>
-        <p className="text-xs text-muted-foreground">{ligne.famille_label}</p>
+        <p className="text-xs text-muted-foreground">{chemin(ligne)}</p>
       </div>
       <p className="text-sm text-muted-foreground">
-        {ligne.qui || '—'}, {dateHeureMaroc(ligne.timestamp)}
+        {[ligne.qui, jourParle(ligne.timestamp)].filter(Boolean).join(', ')}
       </p>
       {ligne.note ? <p className="text-sm text-foreground">{ligne.note}</p> : (
-        [['Avant', ligne.avant], ['Après', ligne.apres]].map(([titre, texte]) => (
-          <div key={titre} className="rounded-md border border-border p-2">
-            <p className="text-xs text-muted-foreground">{titre}</p>
-            <p className="whitespace-pre-wrap break-words text-sm text-foreground">
-              {texte || '—'}
-            </p>
-          </div>
-        ))
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
+          {[['Avant', ligne.avant], ['Après', ligne.apres]].map(([titre, texte]) => (
+            <div key={titre} className={`rounded-md border p-2 ${titre === 'Après' ? 'border-foreground' : 'border-border'}`}>
+              <p className="text-xs text-muted-foreground">{titre}</p>
+              <p className="whitespace-pre-wrap break-words text-sm font-medium text-foreground">
+                {texte || '—'}
+              </p>
+            </div>
+          ))}
+        </div>
       )}
+      {ligne.onglet && <PhrasePortee section={ligne.onglet} />}
       {ligne.onglet && (
         <>
           <p className="text-xs text-muted-foreground">
@@ -72,6 +84,12 @@ export default function JournalChangementsPage() {
   const [periode, setPeriode] = useState(onglet ? '' : '30')
   const [choix, setChoix] = useState({ familles: [], personnes: [] })
   const [ligne, setLigne] = useState(null)
+  const detail = useRef(null)
+  // Sous 1024 px le détail passe au-dessus de la liste : on l'amène à l'écran.
+  const choisir = (l) => {
+    setLigne(l)
+    if (!bureau()) setTimeout(() => detail.current?.scrollIntoView?.({ block: 'start' }), 0)
+  }
 
   useEffect(() => {
     // Sans ces listes les filtres restent sur « tout » ; le journal, lui, dit
@@ -94,7 +112,7 @@ export default function JournalChangementsPage() {
   const filtrer = (poser) => (valeur) => { poser(valeur); setLigne(null) }
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col gap-4 md:pl-4">
       <div>
         <h1 className="text-xl font-semibold text-foreground">Journal des changements</h1>
         <p className="text-sm text-muted-foreground">
@@ -115,9 +133,13 @@ export default function JournalChangementsPage() {
           </Button>
         )}
       </div>
-      <div className={ligne ? 'grid gap-4 lg:grid-cols-[1fr_20rem]' : ''}>
-        <SettingsAuditFeed params={params} onChoisir={setLigne} choisie={ligne?.id} />
-        {ligne && <Detail ligne={ligne} />}
+      <div className={ligne ? 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start' : ''}>
+        {/* Au bureau, le premier changement est déjà ouvert à droite ; au
+            téléphone le détail serait sous toute la liste : rien tant qu'on n'a
+            pas choisi. */}
+        <SettingsAuditFeed params={params} onChoisir={choisir} choisie={ligne?.id}
+          onLu={lignes => { if (bureau()) setLigne(lignes[0] ?? null) }} />
+        {ligne && <div ref={detail} className="max-lg:order-first lg:sticky lg:top-4"><Detail ligne={ligne} /></div>}
       </div>
     </div>
   )
