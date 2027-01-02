@@ -148,6 +148,18 @@ base.describe('suivi : les mesures au bureau', () => {
     }
   }
 
+  base('L5S-211 l’équipe et le contrôle : aucun défilement de côté de 1280 à 1920', async ({ page }) => {
+    await simulerSuivi(page)
+    for (const [chemin, repere] of [['/crm/cockpit-equipe', 'equipe-jour-total'], ['/crm/cockpit?vue=controle', 'controle-page']]) {
+      await page.goto(chemin)
+      await expect(page.getByTestId(repere)).toBeVisible()
+      for (const largeur of [1280, 1366, 1440, 1920]) {
+        await tailler(page, largeur)
+        await expect.poll(() => debord(page), { message: `${chemin} à ${largeur}` }).toBeLessThanOrEqual(0)
+      }
+    }
+  })
+
   base('L5S-161 une valeur identique a la même hauteur dans les cartes du contrôle ; fermer garde la ligne et le défilement', async ({ page }) => {
     await tailler(page, 1440)
     await monter(page, '/crm/cockpit')
