@@ -101,7 +101,7 @@ from pathlib import Path
 import check_api_contract as contract
 from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
     FormeDeListe, FormeDeVue, element_de_liste, elements_modifies,
-    _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
+    _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre, pour_ce_verbe,
     _js_kind, _nature_json, _object_body, _sans_response, echantillons_importes,
     BOOLEEN, INCONNU, LISTE, NOMBRE, OBJET, TEXTE)
 import check_choices_declares as declares
@@ -277,13 +277,13 @@ class ShapeReader:
             if reference:
                 target = reference[0]
                 if target == "fonction":
-                    found = self._find_function(module, reference[1])
+                    found = pour_ce_verbe(self._find_function(module, reference[1]), verb)
                     result = self._shape_of_node(found, 0) if found else None
                 elif target == "classe":
                     found = self._find_method(module, reference[1], verb)
                     result = self._shape_of_node(found, 0) if found else None
                 elif target == "action":
-                    found = self._find_method(module, reference[1], reference[2])
+                    found = pour_ce_verbe(self._find_method(module, reference[1], reference[2]), verb)
                     result = self._shape_of_node(found, 0) if found else None
                 elif target == "viewset":
                     # PACT175 (a) — route de liste / de detail d'un routeur DRF.
