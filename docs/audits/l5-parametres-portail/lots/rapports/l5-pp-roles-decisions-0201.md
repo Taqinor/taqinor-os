@@ -4,9 +4,11 @@ Branche `l5-pp/roles-lot2`. Décisions transmises par le bureau ; aucune n'a ét
 
 ## Questions ouvertes
 
-**Exports planifiés déjà créés par un Administrateur.** Ils continuent (décidé), mais un Administrateur ne les voit plus. Recommandé : laisser ainsi ; le Directeur les lit et peut les arrêter.
+Aucune.
 
-À vérifier avant la mise en ligne (le bureau s'en charge) : la clé d'API de production, son auteur garde-t-il « Gérer les intégrations », « Voir les coordonnées des clients » et « Voir les prix de vente » ?
+## Vérifié en production par le bureau (lecture seule, 02/01/2027)
+
+La seule clé d'API vient d'un Directeur en activité qui a tous les droits voulus, et n'a jamais servi ; aucun export planifié, aucun abonnement webhook : rien ne s'arrête à la mise en ligne.
 
 ## Questions déjà répondues
 
