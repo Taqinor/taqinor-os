@@ -319,6 +319,24 @@ base.describe('suivi : les mesures au téléphone', () => {
     })
   }
 
+  base('L5S-176 noms longs, étapes longues, motif d’une étape arrêtée : 140 px au plus par ligne pliée', async ({ page }) => {
+    const { etapes } = await simulerSuivi(page)
+    const long = { lead_nom: 'Client Essai Société De Distribution Et De Négoce Général Du Sud', libelle: 'Rappeler le client : il attendait le devis corrigé depuis lundi, avant la visite technique gratuite' }
+    for (const i of [1, 2, 4, 5, 7, 8]) Object.assign(etapes[i], long)
+    Object.assign(etapes[2], { jours_ouvres_retard: 0 })
+    Object.assign(etapes[7], { rappel_convenu_le: etapes.jour })
+    Object.assign(etapes[5], {
+      statut: 'annulee', statut_libelle: 'Annulée (moteur)', traite_le: etapes[5].due_at, traite_par_nom: 'commerciale',
+      annulation: { possible: false, motif: 'Cette étape a été arrêtée par le moteur : elle ne se rouvre pas depuis le suivi. Seule une nouvelle étape reprend le suivi de cette fiche, à la date que vous choisirez.' },
+    })
+    await page.goto('/crm/relances')
+    await expect(lignes(page).filter({ has: page.locator('.cs-ligne__motif') })).toHaveCount(1)
+    await poser(page)
+    // La seule ligne qui dit la suite de « Pas joint » pour toute la file (L5S-142) porte sa phrase en plus.
+    const hautes = await lignes(page).evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height - (e.querySelector(':scope > .cs-ligne__effet')?.offsetHeight ?? 0))))
+    expect(hautes.filter((h) => h > 140), `hauteurs : ${hautes}`).toEqual([])
+  })
+
   base('L5S-135 la pastille choisie est entière à l’écran', async ({ page }) => {
     await monter(page, '/crm/relances')
     await poser(page)
