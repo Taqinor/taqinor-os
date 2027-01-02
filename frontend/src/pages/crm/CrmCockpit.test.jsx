@@ -578,6 +578,10 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     const controle = titreDeListe('premier_contact_hors_delai', { premier_contact_heures: 24 })
     expect(controle).toBe('Premier contact hors délai (24 h, jours non ouvrés retirés)')
     expect(carte).not.toMatch(/jours non ouvrés/)
+    // La carte dit SA règle, à côté de son nombre : toutes les heures, en face du contrôle qui en retire.
+    expect(screen.getByTestId('sla-regle')).toHaveTextContent(
+      'Toutes les heures comptent ici, nuits et jours non ouvrés compris, ainsi que les fiches reprises de l’ancien CRM. '
+      + 'Le contrôle du suivi retire ces jours et ces fiches : son nombre peut être plus petit.')
     // L'écart entre les deux nombres est servi et dit ; sans clé servie, rien n'est inventé.
     expect(regleDeListe({ total: 848, regle: 'Règle servie.', delai_calendaire_seul: 100 }))
       .toBe('Règle servie. 100 autres fiches ne sont hors délai qu’en comptant les jours non ouvrés : la carte « SLA premier contact » les compte.')
