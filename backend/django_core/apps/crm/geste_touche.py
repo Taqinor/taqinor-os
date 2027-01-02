@@ -497,9 +497,11 @@ def _cas_general(g):
         # touche qui lui succède (« touche suivante à la date ») : un
         # placement, jamais un report compté (seul un geste qui GARDE
         # l'étape en est un — branche CAD3/E3 plus haut, action
-        # ``reporter``).
+        # ``reporter``). D-SUIVI-34 — « À rappeler le… » est une date
+        # donnée au client : l'étape qui la porte est un rappel promis.
         reporter_prochaine_touche(etape.lead, g.user, g.quand,
-                                  compter_report=False)
+                                  compter_report=False,
+                                  promis=g.outcome == 'rappel')
     return etape
 
 

@@ -767,7 +767,7 @@ def deplacer_echeance_etape(etape, quand, *, report_humain=False):
 def reporter_prochaine_touche(lead, user, quand, *, etape=None,
                               journaliser=True, compter_report=True,
                               note='',
-                              convenu=True):
+                              convenu=True, promis=False):
     """MRY10 — « Rappelez-moi jeudi » : décale une touche ET sa suite.
 
     Décaler la SEULE touche du jour serait faux : les suivantes se
@@ -797,7 +797,8 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
     (« À rappeler le… », rappel demandé, date de relance saisie sur la
     fiche) et devient un rappel promis (``rappel_convenu_le``). Le simple
     « Reporter » passe ``False`` : un report décidé par le commercial n'est
-    pas une promesse.
+    pas une promesse. ``promis=True`` écrit la date convenue même sans report
+    compté : « À rappeler le… », dont la date place l'étape suivante.
 
     ``journaliser=False`` supprime la SEULE note « Rappel demandé le … » :
     l'appelant en écrit une qui dit la vraie raison. C'est le cas de la
@@ -845,6 +846,11 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         cible.rappel_convenu_le = (
             nouveau.astimezone(horaires.CASABLANCA).date() if convenu
             else None)
+        cible.save(update_fields=['rappel_convenu_le'])
+    elif promis:
+        # « À rappeler le… » : la date PLACE l'étape née de la réponse (aucun
+        # report compté) et c'est une date donnée au client — promise.
+        cible.rappel_convenu_le = nouveau.astimezone(horaires.CASABLANCA).date()
         cible.save(update_fields=['rappel_convenu_le'])
     # ERR-ALEA-RELANCE-DIMANCHE — la date de relance SAISIE pour ce report
     # (AMET20 la protège de ``_recaler_file``) suit le recalage de SA touche :
