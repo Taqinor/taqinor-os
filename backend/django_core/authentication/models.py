@@ -658,6 +658,10 @@ class CustomUser(AbstractUser):
     # TR-76 — dernier jour d'accès (compris) ; vide : aucune fin.
     acces_jusquau = models.DateField(
         null=True, blank=True, verbose_name="Accès jusqu'au")
+    # REP-4 — adresse e-mail changée par une autre personne qu'un Directeur : aucun
+    # lien de mot de passe avant cette heure. Posé par ``adresse_courriel`` seul.
+    liens_a_partir_de = models.DateTimeField(
+        null=True, blank=True, verbose_name='Liens de mot de passe à partir de')
     failed_login_count = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     # Horodatage du dernier changement de mot de passe (informatif, affiché dans

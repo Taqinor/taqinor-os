@@ -269,6 +269,149 @@ _TACHE = 'authentication.tasks.envoyer_lien_mot_de_passe_task.delay'
 
 
 @override_settings(ANYMAIL=_ENVOI_REEL, PUBLIC_BASE_URL='https://erp.exemple.ma')
+class AdresseChangeeTests(TestCase):
+    """REP-4 (décidé le 02/01/2027) — une adresse changée par un autre qu'un
+    Directeur : l'ancienne est prévenue, aucun lien avant 24 heures."""
+
+    OUBLI = '/api/django/auth/mot-de-passe-oublie/'
+
+    def setUp(self):
+        cache.clear()
+        file = mock.patch(_TACHE, side_effect=envoyer_lien_mot_de_passe_task)
+        file.start()
+        self.addCleanup(file.stop)
+        self.co = Company.objects.create(nom='REP4', slug='rep4')
+
+        def compte(nom, codes, **champs):
+            role = Role.objects.create(company=self.co, nom=nom, permissions=list(codes), est_systeme=True)
+            return User.objects.create_user(username=f'rep4_{nom}', password='Ancien-mdp-123!', role=role,
+                                            company=self.co, email=f'{nom.lower()}@x.ma', **champs)
+        self.directeur = compte('Directeur', DIRECTEUR_PERMISSIONS)
+        self.admin = compte('Administrateur', ADMIN_PERMISSIONS, first_name='Nadia')
+        self.cible = compte('Commercial', COMMERCIAL_PERMISSIONS)
+
+    def _api(self, acteur):
+        api = APIClient()
+        api.force_authenticate(acteur)
+        return api
+
+    def _changer(self, acteur, adresse='neuve@y.ma', cible=None):
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self._api(acteur).patch(
+                f'/api/django/users/{(cible or self.cible).pk}/', {'email': adresse}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.cible.refresh_from_db()
+
+    def _lien(self, acteur):
+        cache.clear()  # la limite d'envois a ses propres essais
+        return self._api(acteur).post(_URL.format(self.cible.pk))
+
+    def _oubli(self, identifiant='rep4_Commercial'):
+        cache.clear()
+        mail.outbox.clear()
+        resp = APIClient().post(self.OUBLI, {'identifiant': identifiant}, format='json')
+        return resp, [m for m in mail.outbox if '/nouveau-mot-de-passe#' in m.body]
+
+    def _plus_tard(self, **duree):
+        plus_tard = timezone.now() + timedelta(**duree)
+        return mock.patch('authentication.adresse_courriel.timezone.now', return_value=plus_tard)
+
+    def _journal(self, champ):
+        return SettingsAuditLog.objects.filter(
+            field=f'user:rep4_Commercial:{champ}').order_by('pk').last()
+
+    def test_l_ancienne_adresse_est_prevenue_sans_la_nouvelle(self):
+        self._changer(self.admin)
+        a_l_ancienne = [m for m in mail.outbox if m.to == ['commercial@x.ma']]
+        self.assertEqual(len(a_l_ancienne), 1)
+        texte = a_l_ancienne[0].subject + a_l_ancienne[0].body
+        self.assertIn('Nadia', texte)
+        self.assertNotIn('neuve', texte)
+        self.assertNotIn('y.ma', texte)
+        ligne = self._journal('courriel')
+        self.assertEqual((ligne.user, ligne.old_value, ligne.new_value),
+                         (self.admin, 'commercial@x.ma', 'neuve@y.ma'))
+        self.assertEqual(self._journal('courriel_avertissement').new_value, 'prévenue')
+        avis = self.cible.notifications.latest('pk') if hasattr(self.cible, 'notifications') else None
+        if avis is not None:
+            self.assertNotIn('neuve', avis.body)
+
+    def test_un_avertissement_qui_ne_part_pas_est_ecrit(self):
+        with mock.patch('authentication.lien_mot_de_passe.courriel_possible', return_value=False):
+            self._changer(self.admin)
+        self.assertIn('non prévenue', self._journal('courriel_avertissement').new_value)
+        self.assertEqual(self._lien(self.admin).data['code'], 'adresse_recente')
+
+    def test_le_lien_attend_24_heures_par_les_deux_chemins(self):
+        self._changer(self.admin)
+        for duree, attend in (({'minutes': 1}, True), ({'hours': 23, 'minutes': 59}, True),
+                              ({'hours': 24, 'minutes': 1}, False)):
+            with self.subTest(duree=duree), self._plus_tard(**duree):
+                resp = self._lien(self.admin)
+                self.assertEqual(resp.status_code, 409 if attend else 200, resp.data)
+                if attend:
+                    self.assertEqual(resp.data['code'], 'adresse_recente')
+                for identifiant in ('rep4_Commercial', 'neuve@y.ma'):
+                    resp, liens = self._oubli(identifiant)
+                    self.assertEqual((resp.status_code, len(liens)), (200, 0 if attend else 1))
+
+    def test_la_demande_publique_ne_dit_pas_l_attente(self):
+        self._changer(self.admin)
+        pendant, _ = self._oubli()
+        inconnu, _ = self._oubli('personne-ici')
+        self.assertEqual((pendant.status_code, pendant.data), (inconnu.status_code, inconnu.data))
+
+    def test_un_second_changement_ou_un_retour_repart_pour_24_heures(self):
+        self._changer(self.admin)
+        with self._plus_tard(hours=20):
+            self._changer(self.admin, 'autre@y.ma')
+        with self._plus_tard(hours=30):
+            self.assertEqual(self._lien(self.admin).status_code, 409)
+        self._changer(self.admin, 'commercial@x.ma')
+        self.assertEqual(self._lien(self.admin).status_code, 409)
+
+    def test_un_lien_deja_parti_ne_sert_pas_pendant_l_attente(self):
+        jeton = lien_mot_de_passe.creer_lien(self.cible)
+        self._changer(self.admin)
+        self._changer(self.admin, 'commercial@x.ma')
+        self.assertEqual(lien_mot_de_passe.etat_du_lien(jeton)[0], 'expire')
+
+    def test_un_directeur_n_attend_pas(self):
+        self._changer(self.directeur)
+        self.assertEqual([m for m in mail.outbox if m.to == ['commercial@x.ma']], [])
+        self.assertEqual(self._lien(self.admin).status_code, 200)
+        # Changée par un Administrateur : le Directeur envoie sans attendre, et c'est écrit.
+        self._changer(self.admin, 'encore@y.ma')
+        self.assertEqual(self._lien(self.directeur).status_code, 200)
+        self.assertEqual(self._journal('courriel_attente').user, self.directeur)
+        jeton = re.search(r'/nouveau-mot-de-passe#(\S+)', mail.outbox[-1].body).group(1)
+        self.assertEqual(lien_mot_de_passe.etat_du_lien(jeton)[0], 'valide')
+
+    def test_une_adresse_renvoyee_telle_quelle_ne_change_rien(self):
+        self._changer(self.admin, 'commercial@x.ma')
+        self.assertIsNone(self.cible.liens_a_partir_de)
+        self.assertEqual(mail.outbox, [])
+
+    def test_une_premiere_adresse_attend_aussi(self):
+        User.objects.filter(pk=self.cible.pk).update(email='')
+        self._changer(self.admin)
+        self.assertEqual(self._lien(self.admin).status_code, 409)
+
+    def test_sa_propre_adresse_attend_aussi(self):
+        self._changer(self.admin, 'nadia@y.ma', cible=self.admin)
+        self.admin.refresh_from_db()
+        self.assertIsNotNone(self.admin.liens_a_partir_de)
+
+    def test_une_invitation_jamais_ouverte_n_attend_pas(self):
+        User.objects.filter(pk=self.cible.pk).update(password='!')
+        self.cible.refresh_from_db()
+        lien_mot_de_passe.creer_lien(self.cible, LienMotDePasse.INVITATION)
+        self._changer(self.admin)
+        self.assertIsNone(self.cible.liens_a_partir_de)
+        self.assertEqual(mail.outbox, [])
+
+
+@override_settings(ANYMAIL=_ENVOI_REEL, PUBLIC_BASE_URL='https://erp.exemple.ma')
 class MotDePasseOublieTests(TestCase):
     """TR-15 / TR-16 / TR-17 — lien à usage unique, sans jamais révéler un
     compte. La file d'envoi est jouée sur place."""

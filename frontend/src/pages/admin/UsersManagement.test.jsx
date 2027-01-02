@@ -288,6 +288,22 @@ describe('UsersManagement — DataTable (J145)', () => {
     compteMock.actuel = {}
   })
 
+  // REP-4 — ce que le serveur fera d'une adresse changée, dit avant d'enregistrer.
+  it.each([['Administrateur', ['roles_gerer'], true], ['Directeur', ['roles_gerer', 'passe_outre_directeur'], false],
+  ])('%s : changer une adresse annonce l’attente = %s', async (roleNom, permissions, annonce) => {
+    compteMock.actuel = { role: 'admin', role_nom: roleNom, permissions }
+    apiMock.get.mockResolvedValue({ data: [USERS[1]] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await waitFor(() => expect(container.querySelector('table tbody tr')).not.toBeNull())
+    await user.click(within(container.querySelector('table tbody tr')).getByRole('button', { name: 'Modifier' }))
+    const courriel = (await screen.findByRole('dialog')).querySelector('#edit-email')
+    expect(courriel).not.toHaveAccessibleDescription(/24 heures/)
+    await user.type(courriel, 'x')
+    if (annonce) expect(courriel).toHaveAccessibleDescription(/L'ancienne adresse sera prévenue.*24 heures, sauf envoyé par un Directeur/)
+    else expect(screen.queryByText(/24 heures/)).toBeNull()
+  })
+
   // D-CHL5-73 — le mot de passe d'un Directeur ne se réinitialise que par un Directeur.
   it.each([
     ['Administrateur', ['roles_gerer'], true],

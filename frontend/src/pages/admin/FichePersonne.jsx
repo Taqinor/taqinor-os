@@ -72,6 +72,8 @@ export default function FichePersonne({
   const raisonActif = compte.is_active
     ? (compte.username === soi ? RAISON_PROPRE_COMPTE : raisonCompteGarde(compte, estDirecteur, comptes)) : null // TR-05, D-CHL5-95
   const reserve = compte.username !== soi && motDePasseReserve(compte, estDirecteur) // D-CHL5-73, 89 : lien, adresse et rôle
+  // REP-4 — la règle du serveur (`adresse_courriel.py`) dite avant d'enregistrer ; une invitation jamais ouverte n'attend pas.
+  const adresseAttendra = !estDirecteur && !compte.invitation && form.email.trim() !== (compte.email || '')
 
   // TR-49 — un rôle qui change dit ce que la personne gagne et perd, avant d'écrire.
   const roleAvant = roles.find((r) => String(r.id) === String(compte.role || ''))
@@ -177,9 +179,12 @@ export default function FichePersonne({
           </FormField>
           <FormField label="Email" htmlFor="edit-email">
             <Input id="edit-email" type="email" disabled={reserve}
-              aria-describedby={reserve ? 'edit-email-reserve' : undefined}
+              aria-describedby={reserve || adresseAttendra ? 'edit-email-reserve' : undefined}
               value={form.email} onChange={(e) => poser({ email: e.target.value })} />
             {reserve && <p id="edit-email-reserve" className="text-sm text-foreground">{RAISON_COURRIEL_RESERVE}</p>}
+            {adresseAttendra && <p id="edit-email-reserve" className="text-sm text-foreground">
+              L&apos;ancienne adresse sera prévenue. Aucun lien de mot de passe ne partira vers la nouvelle avant 24 heures, sauf envoyé par un Directeur.
+            </p>}
           </FormField>
           <FormField label="Téléphone" htmlFor="edit-phone">
             <Input id="edit-phone" type="tel" value={form.phone_number} onChange={(e) => poser({ phone_number: e.target.value })} />

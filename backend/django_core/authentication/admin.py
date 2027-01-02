@@ -254,8 +254,13 @@ class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
         return formulaire
 
     def save_model(self, request, obj, form, change):
-        """TR-02 (D-PP-5) — désactiver ferme les séances, d'ici aussi."""
+        """TR-02 (D-PP-5), REP-4 — désactiver ferme les séances, changer l'adresse
+        prévient l'ancienne : d'ici aussi."""
+        ancienne = CustomUser.objects.filter(pk=obj.pk).values_list('email', flat=True).first()
         super().save_model(request, obj, form, change)
+        if change:
+            from .adresse_courriel import adresse_changee
+            adresse_changee(request.user, obj, ancienne)
         if change and not obj.is_active:
             from .selectors import revoke_user_sessions
             revoke_user_sessions(obj)

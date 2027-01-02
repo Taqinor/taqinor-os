@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import APIException, Throttled
 
+from .adresse_courriel import en_attente, lever_attente, moment
 from .journal_comptes import tracer
 from .models import CustomUser, LienMotDePasse
 
@@ -148,8 +149,25 @@ def envoyer_lien(identifiant, base):
         logger.error("TR-15 : aucun envoi de courriel configuré, lien de mot "
                      "de passe non envoyé")
         return False
+    if en_attente(user):
+        return _dire_l_attente(user)
     return _envoyer(user, base, "Si vous n'avez rien demandé, ne faites rien : "
                                 'votre mot de passe ne change pas.')
+
+
+def _dire_l_attente(user):
+    """REP-4 — pas de lien vers une adresse trop récente ; elle sait quand."""
+    from django.core.mail import send_mail
+    return bool(send_mail(
+        subject='Votre mot de passe : revenez un peu plus tard',
+        message=(
+            f'Bonjour {user.get_full_name() or user.username},\n\n'
+            "L'adresse e-mail de votre compte vient de changer. Par sécurité, vous "
+            'pourrez demander un lien de mot de passe à partir du '
+            f'{moment(user.liens_a_partir_de)}. Pour ne pas attendre, demandez à un '
+            'Directeur de vous envoyer le lien.\n'),
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
+        recipient_list=[user.email.strip()]))
 
 
 def _envoyer(user, base, fin, delai=None):
@@ -175,6 +193,7 @@ def envoyer_par_un_gerant(acteur, cible, base):
     sait s'il est parti, jamais ce qu'il contient. Le mot de passe actuel sert
     jusqu'au choix du nouveau."""
     from core.conflit_etat import ConflitEtat
+    from core.passe_outre import est_directeur
 
     from .invitations import DELAI_ENVOI_S, est_en_attente
     if est_en_attente(cible):
@@ -192,6 +211,12 @@ def envoyer_par_un_gerant(acteur, cible, base):
             'detail': 'Ce compte est fermé, ou se connecte par l\'annuaire de '
                       "l'entreprise : aucun mot de passe à choisir.",
             'code': 'lien_sans_objet'})
+    if en_attente(cible) and not est_directeur(acteur):
+        raise ConflitEtat({
+            'detail': "L'adresse de ce compte vient de changer : le lien pourra partir à "
+                      f'partir du {moment(cible.liens_a_partir_de)}. Un Directeur peut '
+                      "l'envoyer tout de suite.",
+            'code': 'adresse_recente'})
     if not base or not courriel_possible():
         raise ConflitEtat({
             'detail': "L'envoi de courriels n'est pas réglé : aucun lien n'est "
@@ -211,6 +236,7 @@ def envoyer_par_un_gerant(acteur, cible, base):
         raise EnvoiIndisponible() from exc
     if not parti:
         raise EnvoiIndisponible()
+    lever_attente(acteur, cible)
 
 
 # ── Le lien ouvert ───────────────────────────────────────────────────────────
@@ -242,6 +268,7 @@ def _etat(lien):
         return UTILISE
     change_le = lien.user.password_changed_at
     if lien.expire_le <= timezone.now() or _compte_change(lien) or (
+            lien.nature != LienMotDePasse.INVITATION and en_attente(lien.user)) or (
             change_le is not None and change_le >= lien.cree_le):
         # Un mot de passe changé depuis (par la personne ou un gérant) ferme
         # aussi les liens partis avant lui.

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -336,6 +337,7 @@ class ScimUserDetailView(APIView):
         # D-CHL5-73 — l'annuaire n'est pas un Directeur : il ne remplace ni
         # l'adresse ni l'identifiant d'un Directeur.
         from rest_framework.exceptions import PermissionDenied
+        from authentication.adresse_courriel import adresse_changee
         from authentication.selectors import identifiant_pris
         from authentication.services import exiger_courriel, exiger_identifiant
         try:
@@ -353,7 +355,7 @@ class ScimUserDetailView(APIView):
             refus = _refus_dernier_directeur(user)
             if refus is not None:
                 return refus
-        fields = []
+        fields, ancienne = [], user.email
         if 'userName' in body and username:
             user.username = username
             fields.append('username')
@@ -371,7 +373,9 @@ class ScimUserDetailView(APIView):
             if was_active and not active:
                 revoke_user_sessions(user)
         if fields:
-            user.save(update_fields=list(set(fields)))
+            with transaction.atomic():
+                user.save(update_fields=list(set(fields)))
+                adresse_changee(None, user, ancienne, par="l'annuaire de la société")
         if 'active' in body and was_active != active:
             tracer_acces(user, active, "Accès au compte, changé par l'annuaire de la société", acteur=None)
         return Response(scim_user_repr(user, request),

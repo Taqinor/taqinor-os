@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import pyotp
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -113,3 +113,20 @@ class AdminDjango2faTests(TestCase):
         seance.refresh_from_db()
         self.assertTrue(seance.revoked)
         self.assertLess(self.staff.liens_mot_de_passe.get().expire_le, finissait)
+
+    def test_une_adresse_changee_d_ici_attend_aussi(self):
+        """REP-4 — la fiche de /admin/ pose la même attente et prévient."""
+        from django.contrib.admin.sites import site
+        from django.core import mail
+        from django.test import RequestFactory
+        User.objects.filter(pk=self.staff.pk).update(email='avant@asec12.ma')
+        self.staff.refresh_from_db()
+        self.staff.email = 'apres@y.ma'
+        requete = RequestFactory().post('/')
+        requete.user = self.staff  # ni Directeur, ni superutilisateur
+        with override_settings(ANYMAIL={'SENDINBLUE_API_KEY': 'cle-de-test'}), \
+                self.captureOnCommitCallbacks(execute=True):
+            site._registry[User].save_model(requete, self.staff, None, True)
+        self.staff.refresh_from_db()
+        self.assertIsNotNone(self.staff.liens_a_partir_de)
+        self.assertIn(['avant@asec12.ma'], [m.to for m in mail.outbox])
