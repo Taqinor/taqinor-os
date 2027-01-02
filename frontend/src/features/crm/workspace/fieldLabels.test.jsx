@@ -228,3 +228,41 @@ describe('QJR593 — SECTION_FIELDS ⊆ TRACKED_KEYS ∩ fieldLabels', () => {
     expect(champs.filter((k) => !fieldLabels[k])).toEqual([])
   })
 })
+
+// L5F-211 — les repères de section vivent dans quatre listes de contenu différent (registre, champs par section,
+// groupes de la table, cibles de la palette). Elles sont comparées ici : une section ajoutée à l'une sans les autres
+// rougit ce test.
+describe('L5F-211 — les listes de repères de section disent les mêmes sections', async () => {
+  const { default: registreSections } = await import('./registreSections')
+  const { libelleSection } = await import('./fieldLabels')
+  const { readFileSync } = await import('node:fs')
+  const source = (nom) => readFileSync(`${process.cwd()}/src/features/crm/workspace/${nom}`, 'utf-8')
+  const entreQuotes = (texte) => [...texte.matchAll(/'([a-z_]+)'/g)].map((m) => m[1])
+
+  const ids = (server) => registreSections(initState({ lead: { id: 1, ...server }, mode: 'edit' })).map((s) => s.id)
+  const REGISTRE = [...new Set([
+    ...ids({ type_installation: 'residentiel', utm_source: 'meta', bill_kwh: 400 }),
+    ...ids({ type_installation: 'commercial' }),
+    ...ids({ type_installation: 'agricole' }),
+  ])].sort()
+  const GROUPES = entreQuotes(source('SectionsFiche.jsx').match(/const SECTIONS = \{([\s\S]*?)\n\}/)[1].replace(/^\s*[a-z]+:/gm, ''))
+  const PALETTE = entreQuotes(source('LeadWorkspace.jsx').match(/const SECTION_JUMP_TARGETS = (\[[^\]]*\])/)[1])
+
+  it('le registre compte onze sections, chacune avec son libellé', () => {
+    expect(REGISTRE).toHaveLength(11)
+    for (const id of REGISTRE) expect(libelleSection(id), id).toBeTruthy()
+  })
+
+  it('les groupes de la table rangent chaque section du registre une fois, et aucune autre', () => {
+    expect([...GROUPES].sort()).toEqual(REGISTRE)
+  })
+
+  it('les champs par section : toutes les sections du registre sauf les deux en lecture seule venues du site', () => {
+    expect(Object.keys(SECTION_FIELDS).sort()).toEqual(REGISTRE.filter((id) => !['origine', 'questionnaire'].includes(id)))
+  })
+
+  it('la palette ne cible que des sections toujours présentes', () => {
+    const toujours = ids({ type_installation: 'residentiel' }).filter((id) => ids({ type_installation: 'commercial' }).includes(id) && ids({ type_installation: 'agricole' }).includes(id))
+    expect(PALETTE).toEqual(toujours)
+  })
+})
