@@ -1518,3 +1518,31 @@ class ModelesTests(_Base):
         self.assertEqual(annuler_geste(self.u1, corps['geste_id'])['conflits'], [])
         self.assertFalse(Projet.objects.filter(pk=double.pk).exists())
         self.assertEqual(Tache.objects.filter(projet=double).count(), 0)
+
+
+class CleParObjetTests(_Base):
+    """La même `Idempotency-Key` envoyée pour un AUTRE objet ne rejoue pas la réponse du premier."""
+
+    def test_meme_cle_autre_objet(self):
+        api = self._api(self.u1)
+        un, deux = fabriques.projet(self.u1, nom='Un'), fabriques.projet(self.u1, nom='Deux')
+        fabriques.tache(self.u1, projet=un, titre='Tâche du un', jour_prevu=_j(1))
+        fabriques.tache(self.u1, projet=deux, titre='Tâche du deux', jour_prevu=_j(2))
+        modeles = [api.post(_url(f'projets/{p.pk}/enregistrer-modele/'), {'nom': f'M {p.nom}'},
+                            format='json').json()['id'] for p in (un, deux)]
+        cas = (
+            ('planification', 'projets/{}/planification/', (un.pk, deux.pk),
+             {'lock_version': un.lock_version, 'actions': [{'titre': 'Visite'}]}),
+            ('decaler', 'projets/{}/decaler/', (un.pk, deux.pk), {'delta_jours': 7, 'apercu': True}),
+            ('dupliquer', 'projets/{}/dupliquer/', (un.pk, deux.pk), {'nom': 'Copie', 'apercu': True}),
+            ('instancier', 'modeles/{}/instancier/', modeles, {'nom': 'Lancé', 'apercu': True}),
+            ('enregistrer', 'projets/{}/enregistrer-modele/', (un.pk, deux.pk), {'nom': 'Même nom'}),
+        )
+        for nom, chemin, (premier, second), corps in cas:
+            with self.subTest(route=nom):
+                a, b = (api.post(_url(chemin.format(pk)), corps, format='json', HTTP_IDEMPOTENCY_KEY=nom)
+                        for pk in (premier, second))
+                self.assertLess(a.status_code, 300, a.content)
+                # Un rejeu rendrait au second la réponse du premier.
+                self.assertNotEqual((b.status_code, b.json()), (a.status_code, a.json()))
+        self.assertTrue(Tache.objects.filter(projet=deux, titre='Visite').exists(), 'second plan non créé')
