@@ -511,7 +511,12 @@ def _facture_due_rows(user):
 def factures_dues_qs(user):
     """Factures ouvertes (dues) de la société, non exclues des relances, dans la
     portée de ``user`` — contestées comprises (copilote vague 2 : « qui me doit
-    de l'argent ? » les compte ; la relance, elle, les écarte).
+    de l'argent ? » les compte ; la relance, elle, les écarte)."""
+    return _factures_ouvertes_qs(user).filter(exclu_relances=False)
+
+
+def _factures_ouvertes_qs(user):
+    """Factures émises, ni payées ni annulées, dans la portée de ``user``.
 
     AUD158 — LE PRÉFETCH DIT EXACTEMENT CE QUE ``montant_du`` LIT. La propriété
     touche ``lignes``, ``paiements``, ``affectations_paiement``, ``avoirs``,
@@ -540,8 +545,7 @@ def factures_dues_qs(user):
                 to_attr='promesses_actives'),
         ),
         user
-    ).exclude(statut__in=STATUTS_NON_RELANCABLES).filter(
-        exclu_relances=False)
+    ).exclude(statut__in=STATUTS_NON_RELANCABLES)
     # Portée de visibilité (Feature F) : relances/balance restreintes aux
     # factures créées par soi / l'équipe pour un rôle restreint. 'all' → inchangé.
     return scope_queryset(qs, user, ['created_by'])
@@ -777,6 +781,34 @@ def balance_agee(request):
                     for k, v in e.items()})
     out.sort(key=lambda r: Decimal(r['total']), reverse=True)
     return Response(out)
+
+
+def ecart_balance(user):
+    """Ce qui sépare la balance âgée du « reste à payer » de la liste des factures
+    (D-VENTES-13) : ``balance = reste + retenues - exclues - contestées``, au centime.
+    La balance somme ``montant_du`` des factures relançables ; la liste somme
+    ``montant_exigible`` de toutes les factures ouvertes."""
+    reste = balance = retenues = exclues = contestees = Decimal('0')
+    for f in _factures_ouvertes_qs(user):
+        exigible, du = montant_exigible(f) or Decimal('0'), f.montant_du
+        reste += exigible
+        if f.exclu_relances:
+            exclues += exigible
+        elif f.contestee_le:
+            contestees += exigible
+        elif exigible > 0:
+            balance += du
+            retenues += du - exigible
+    return {'reste_a_payer': reste, 'balance_agee': balance, 'retenues': retenues,
+            'exclues_relances': exclues, 'contestees': contestees}
+
+
+@extend_schema(responses=SH.EcartBalanceAgeeResponse)
+@api_view(['GET'])
+@permission_classes([LectureFactures])
+def balance_agee_ecart(request):
+    """L'écart entre la balance âgée et le reste à payer, poste par poste."""
+    return Response({cle: _s(v) for cle, v in ecart_balance(request.user).items()})
 
 
 def _releve_data(client, user=None):

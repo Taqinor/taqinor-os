@@ -42,6 +42,7 @@ from apps.facturation.recouvrement import (  # ODX18 — mêmes vues sous factur
     PromessePaiementViewSet,
     relances_list,
     balance_agee,
+    balance_agee_ecart,
     client_releve,
     client_releve_pdf,
     lettre_relance_pdf,
@@ -229,6 +230,7 @@ urlpatterns = [
     # Recouvrement (vue/consigne/impression — jamais d'envoi).
     path('relances/', relances_list, name='relances-list'),
     path('balance-agee/', balance_agee, name='balance-agee'),
+    path('balance-agee/ecart/', balance_agee_ecart, name='balance-agee-ecart'),
     path('clients/<int:client_id>/releve/', client_releve, name='client-releve'),
     path('clients/<int:client_id>/releve-pdf/', client_releve_pdf,
          name='client-releve-pdf'),

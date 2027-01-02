@@ -47,6 +47,9 @@ export function adresseDeVue(configuration = {}) {
     etat: configuration.etat ?? (ETATS.includes(ancien) && !VUE_DE_STATUT[ancien] ? ancien : ''),
     type: configuration.type ?? configuration.typeFilter ?? '',
     statut: '',
+    // Une vue enregistrée avant la recherche et le tri laisse ceux de l'écran.
+    ...(configuration.q === undefined ? {} : { q: configuration.q }),
+    ...(configuration.tri === undefined ? {} : { tri: configuration.tri }),
   }
 }
 

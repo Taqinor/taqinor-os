@@ -5,6 +5,7 @@ import { decimalesDe, lireTri, triSuivant } from '../triListe.js'
 import { useEtatAdresse } from '../gabaritListe'
 import { adresseDeVue, chercherFactures, compterVues, dansVue, lireVue, totalReste, totalRetenues, trierFactures, TRIS_FACTURE } from './vueFactures.js'
 
+const REGLAGES = ['vue', 'statut', 'etat', 'type', 'q', 'tri']
 const PREMIER_SENS = { date: 'desc', total: 'desc', reste: 'desc' }
 
 export default function useVueFactures(factures) {
@@ -45,7 +46,13 @@ export default function useVueFactures(factures) {
     fermer: () => changer({ id: '', facture: '', plein: '' }),
     basculerPleine: () => changer({ plein: searchParams.get('plein') === '1' ? '' : '1' }),
     afficher: (mode) => changer({ affichage: mode === 'kanban' ? 'kanban' : '' }),
-    configuration: { vue, etat, type },
-    appliquer: (configuration) => changer(adresseDeVue(configuration)),
+    configuration: { vue, etat, type, q: search, tri: searchParams.get('tri') ?? '' },
+    // La vue par défaut, appliquée au chargement, n'efface jamais un réglage déjà à l'écran.
+    appliquer: (configuration, { initiale = false } = {}) => {
+      if (initiale && REGLAGES.some((cle) => searchParams.get(cle))) return
+      const adresse = adresseDeVue(configuration)
+      changer(adresse)
+      if (adresse.q !== undefined) setSearch(adresse.q)
+    },
   }
 }

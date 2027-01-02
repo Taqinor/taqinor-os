@@ -60,18 +60,29 @@ def _devis_rows(user, ids, company_id=None):
 
 
 def _factures_rows(user, ids, company_id=None):
+    from apps.facturation.recouvrement import STATUTS_NON_RELANCABLES
+    from apps.facturation.selectors import factures_avec_montant_du
     from apps.ventes.models import Facture
-    qs = _co_qs(Facture, user, company_id, ['created_by']).select_related('client')
+    qs = factures_avec_montant_du(
+        _co_qs(Facture, user, company_id, ['created_by']).select_related('client', 'company'))
     if ids:
         qs = qs.filter(id__in=ids)
+    factures = list(qs.order_by('-id'))
+    if ids:  # une sélection garde l'ordre demandé : celui de l'écran
+        rang = {pk: i for i, pk in enumerate(ids)}
+        factures.sort(key=lambda f: rang[f.pk])
     # ``Facture`` n'a pas de ``date_creation`` (AttributeError → 500 dès qu'une
     # facture existait) : sa date de référence est ``date_emission``.
-    headers = ['Référence', 'Client', 'Statut', 'Échéance', 'Émise le']
+    headers = ['Référence', 'Client', 'Statut', 'Échéance', 'Émise le',
+               'Total HT', 'TVA', 'Total TTC', 'Payé', 'Reste à payer']
     rows = [[
         f.reference, getattr(f.client, 'nom', '') or '', f.get_statut_display(),
         f.date_echeance.isoformat() if f.date_echeance else '',
         f.date_emission.strftime('%Y-%m-%d') if f.date_emission else '',
-    ] for f in qs.order_by('-id')]
+        f.total_ht, f.total_tva, f.total_ttc, f.montant_paye,
+        # Le même « reste à payer » que la liste : rien sur une pièce non due.
+        0 if f.statut in STATUTS_NON_RELANCABLES else f.montant_exigible,
+    ] for f in factures]
     return 'factures.xlsx', headers, rows, 'Factures'
 
 

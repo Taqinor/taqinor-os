@@ -106,6 +106,14 @@ BalanceAgeeResponse = _ser('BalanceAgeeLigne', {
     'score_comportement': s.CharField(),
 }, many=True)
 
+EcartBalanceAgeeResponse = _ser('EcartBalanceAgee', {
+    'reste_a_payer': s.CharField(),
+    'balance_agee': s.CharField(),
+    'retenues': s.CharField(),
+    'exclues_relances': s.CharField(),
+    'contestees': s.CharField(),
+})
+
 _RELEVE_PAIEMENT = _ser('ReleveClientPaiement', {
     'facture': s.CharField(),
     'date': s.CharField(allow_null=True),

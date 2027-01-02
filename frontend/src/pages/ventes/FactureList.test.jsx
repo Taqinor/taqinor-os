@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -56,6 +56,7 @@ vi.mock('../../api/ventesApi', async (importOriginal) =>
     getRelancesFacture: vi.fn(() => Promise.resolve({ data: [] })),
     relancerFacture: vi.fn(() => Promise.resolve({ data: {} })),
     libererRetenueFacture: vi.fn(),
+    getEcartBalanceAgee: vi.fn(() => Promise.resolve({ data: null })),
     patchFacture: vi.fn(() => Promise.resolve({ data: { id: 121 } })),
   }))
 
@@ -63,6 +64,7 @@ vi.mock('../../api/parametresApi', async (importOriginal) =>
   (await import('../../test/mocksVentesEcrans.js')).parametresApiProfil(await importOriginal(), { dgi_export_actif: false }))
 
 // WIR21 — vues sauvegardées côté serveur (remplace le localStorage FG11).
+vi.mock('../../api/importApi', () => ({ default: { exportList: vi.fn(() => Promise.resolve({ data: new Blob() })) } }))
 vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.factures' }))
 
@@ -76,6 +78,7 @@ import { confirmationEmission } from '../../features/ventes/confirmationEmission
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
 import uxviewsApi from '../../api/uxviewsApi'
+import importApi from '../../api/importApi'
 // ARC53 — FactureList rend son tableau via le moteur `ui/datatable` (useDensity),
 // qui EXIGE un <ThemeProvider> dans l'arbre (présent en prod via <Layout>). Ajout
 // de wrapper de HARNAIS uniquement — aucune assertion n'est modifiée.
@@ -763,9 +766,9 @@ const RETENUE = {
 
 const Adresse = () => <output data-testid="adresse">{useLocation().search}</output>
 const adresse = () => screen.getByTestId('adresse').textContent
-function ouvrir(search = '', factures = FACTURES) {
+function ouvrir(search = '', factures = FACTURES, permissions = undefined) {
   return render(
-    <Provider store={makeStore({ factures })}><MemoryRouter initialEntries={[`/ventes/factures${search}`]}>
+    <Provider store={makeStore({ factures, permissions })}><MemoryRouter initialEntries={[`/ventes/factures${search}`]}>
       <ThemeProvider><FactureList /><Adresse /></ThemeProvider>
     </MemoryRouter></Provider>,
   )
@@ -1009,5 +1012,102 @@ describe('Factures — formulaire, impression et comptes', () => {
     await user.click(screen.getByRole('button', { name: 'Voir l’annulée' }))
     expect(clients()).toEqual([4])
     expect(screen.queryByTestId('annulees-trouvees')).toBeNull()
+  })
+})
+
+/* « Fix all four now » (Reda, 02/01/2027) : gestes en masse, Excel, vues enregistrées ;
+   et « Keep both, explain » : l'écart avec la balance âgée. */
+describe('Factures — sélection, Excel, vues et balance âgée', () => {
+  beforeEach(preparerFiche)
+  const DROITS = ['encaisser', 'ventes_modifier', 'ventes_pdf', 'ventes_export']
+  const avecDroits = (search) => ouvrir(search, FACTURES, DROITS)
+  const cocher = (user, ref) => user.click(screen.getByRole('checkbox', { name: `Sélectionner la facture ${ref}` }))
+  const barre = () => screen.queryByRole('region', { name: 'Actions factures en masse' })
+
+  it.each([
+    ['onglet', async (user) => user.click(screen.getByRole('tab', { name: 'En retard 1' }))],
+    ['recherche', async (user) => user.type(screen.getByRole('searchbox'), 'bennis')],
+  ])('changer de %s décoche les factures sorties de l’écran, le dit, et le geste ne vise que les autres', async (_nom, changer) => {
+    const user = userEvent.setup()
+    avecDroits()
+    await cocher(user, 'FAC-202612-0001')
+    await cocher(user, 'FAC-202612-0002')
+    await changer(user)
+    expect(clients()).toEqual([2])
+    expect(barre()).toHaveTextContent('1 facture sélectionnée')
+    expect(barre()).toHaveTextContent('1 décochée : plus à l’écran.')
+    ventesApi.bulkFactures.mockClear()
+    await user.click(within(barre()).getByRole('button', { name: 'Générer le PDF' }))
+    expect(ventesApi.bulkFactures).toHaveBeenCalledWith('generer-pdf', [2])
+  })
+
+  it('une sélection entièrement sortie de l’écran ferme la barre, et ne revient pas avec l’onglet', async () => {
+    const user = userEvent.setup()
+    avecDroits()
+    await cocher(user, 'FAC-202612-0001')
+    await user.click(screen.getByRole('tab', { name: 'Payées 1' }))
+    expect(barre()).toBeNull()
+    expect(screen.getByText('1 décochée : plus à l’écran.')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Toutes 3' }))
+    expect(barre()).toBeNull()
+  })
+
+  it('« Exporter Excel » envoie les lignes de l’onglet, filtrées, dans l’ordre de l’écran', async () => {
+    const user = userEvent.setup()
+    avecDroits('?vue=a_payer&tri=-reste')
+    await user.click(screen.getByRole('button', { name: 'Exporter' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Exporter Excel' }))
+    expect(importApi.exportList).toHaveBeenLastCalledWith('factures', [1, 2])
+  })
+
+  it('un onglet vide n’exporte rien (le serveur lirait « toutes »)', async () => {
+    const user = userEvent.setup()
+    avecDroits('?q=introuvable')
+    await user.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(await screen.findByRole('menuitem', { name: 'Exporter Excel' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  const VUE = { id: 9, nom: 'Bennis', visibilite: 'PERSONNELLE', ecran: 'ventes.factures', est_defaut_role: false, mienne: true,
+    configuration: { vue: 'a_payer', etat: '', type: '', q: 'bennis', tri: '-reste' } }
+
+  it('une vue enregistrée garde et rend sa recherche et son tri', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'prompt').mockReturnValue('Bennis')
+    ouvrir('?vue=a_payer&tri=-reste&q=bennis')
+    await ouvrirFiltres()
+    await user.click(await screen.findByRole('button', { name: /Enregistrer cette vue/ }))
+    await waitFor(() => expect(uxviewsApi.createSavedView).toHaveBeenLastCalledWith(expect.objectContaining({ configuration: VUE.configuration })))
+    cleanup()
+
+    uxviewsApi.listSavedViews.mockResolvedValue({ data: { results: [VUE] } })
+    ouvrir()
+    await ouvrirFiltres()
+    await user.click(await screen.findByTestId('uxviews-open-btn'))
+    await user.click(await screen.findByRole('button', { name: 'Bennis' }))
+    expect(Object.fromEntries(new URLSearchParams(adresse()))).toEqual({ vue: 'a_payer', q: 'bennis', tri: '-reste' })
+    expect(clients()).toEqual([2])
+    expect(screen.getByDisplayValue('bennis')).toBeInTheDocument()
+    cleanup()
+
+    // La vue préférée, relue à l'ouverture des filtres, n'efface pas la recherche en cours.
+    ouvrir('?q=squalli')
+    await ouvrirFiltres()
+    await screen.findByTestId('uxviews-open-btn')
+    await act(async () => {})
+    expect(adresse()).toBe('?q=squalli')
+    uxviewsApi.listSavedViews.mockResolvedValue({ data: { results: [] } })
+    localStorage.clear()
+  })
+
+  it('l’en-tête dit, montant par montant, pourquoi la balance âgée diffère ; rien dans un onglet partiel', async () => {
+    ventesApi.getEcartBalanceAgee.mockResolvedValue({ data: {
+      reste_a_payer: '62950.00', balance_agee: '38200.00', retenues: '1200.00', exclues_relances: '0.00', contestees: '25950.00' } })
+    const user = userEvent.setup()
+    ouvrir()
+    expect(await screen.findByTestId('ecart-balance')).toHaveTextContent(
+      /^La balance âgée affiche 38\s200,00\sMAD : elle ajoute 1\s200,00\sMAD de retenues de garantie et laisse de côté 25\s950,00\sMAD de factures contestées, soit 24\s750,00\sMAD de moins\.$/)
+    await user.click(screen.getByRole('tab', { name: 'En retard 1' }))
+    expect(screen.queryByTestId('ecart-balance')).toBeNull()
+    ventesApi.getEcartBalanceAgee.mockResolvedValue({ data: null })
   })
 })

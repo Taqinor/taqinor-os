@@ -6,11 +6,23 @@ import ventesApi from '../../../api/ventesApi'
 import { relireApresGeste } from './useFactureGestes.js'
 import { toast } from '../../../ui'
 
-export default function useFactureLot({ factures, dispatch, relire = () => relireApresGeste(dispatch), confirm = () => Promise.resolve(true) }) {
+export default function useFactureLot({ factures, visibles = factures, dispatch, relire = () => relireApresGeste(dispatch), confirm = () => Promise.resolve(true) }) {
   // WR2b — sélection multiple pour la barre d'actions en masse (FG43).
-  const [selectedIds, setSelectedIds] = useState([])
-  const toggleSelect = (id) => setSelectedIds(prev =>
-    prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  const [cochees, setCochees] = useState([])
+  // Un geste en masse ne vise que des factures à l'écran : une ligne sortie de la liste
+  // (onglet, filtre, recherche) est décochée, et la barre le dit.
+  const [retirees, setRetirees] = useState(0)
+  const selectedIds = useMemo(() => {
+    const aLEcran = new Set(visibles.map(f => f.id))
+    return cochees.filter(id => aLEcran.has(id))
+  }, [cochees, visibles])
+  if (selectedIds.length < cochees.length) {
+    setCochees(selectedIds)
+    setRetirees(retirees + cochees.length - selectedIds.length)
+  }
+  const setSelectedIds = (ids) => { setRetirees(0); setCochees(ids) }
+  const toggleSelect = (id) => setSelectedIds(
+    selectedIds.includes(id) ? selectedIds.filter(x => x !== id) : [...selectedIds, id])
   const clearSelection = () => setSelectedIds([])
   const [bulkBusy, setBulkBusy] = useState(false)
 
@@ -78,7 +90,7 @@ export default function useFactureLot({ factures, dispatch, relire = () => relir
   }, [facturesEncaissables])
 
   return {
-    selectedIds, setSelectedIds, toggleSelect, clearSelection, bulkBusy,
+    selectedIds, setSelectedIds, retirees, toggleSelect, clearSelection, bulkBusy,
     BULK_LABELS, handleBulkAction,
     facturesSelectionnees, facturesEncaissables, facturesEcartees, clientSelectionUnique,
   }

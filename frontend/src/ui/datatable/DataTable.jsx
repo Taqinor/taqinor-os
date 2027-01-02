@@ -52,6 +52,7 @@ import {
 // ⌘K) ; réutilisée ici (jamais dupliquée) via la prop opt-in `trackRecent`.
 import { pushRecentEntity } from '../../providers/commandActions.js'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import useImpression from './useImpression'
 import { ReactReduxContext, useSelector } from 'react-redux'
 import { useHasPermission } from '../../hooks/useHasPermission'
 
@@ -762,7 +763,9 @@ export const DataTable = forwardRef(function DataTable(
      windowing). En dessous du seuil, rendu intégral comme avant. */
   const VIRTUALIZE_THRESHOLD = 100
   const effectiveRowHeight = virtualize ? rowHeight : densityRowHeight
-  const effectiveVirtualize = virtualize || rows.length > VIRTUALIZE_THRESHOLD
+  // Le papier porte toutes les lignes annoncées : la fenêtre s'ouvre le temps d'imprimer.
+  const enImpression = useImpression()
+  const effectiveVirtualize = !enImpression && (virtualize || rows.length > VIRTUALIZE_THRESHOLD)
   const win = effectiveVirtualize
     ? computeWindow({ scrollTop, viewportHeight: maxBodyHeight, rowHeight: effectiveRowHeight, rowCount: rows.length, overscan: 8 })
     : { startIndex: 0, endIndex: rows.length, paddingTop: 0, paddingBottom: 0 }

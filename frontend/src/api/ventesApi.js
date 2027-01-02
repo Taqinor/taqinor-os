@@ -614,6 +614,8 @@ const ventesApi = {
   // N87 — état du compte d'envoi des emails de facture.
   getEmailConfig: () => api.get('/ventes/email-config/'),
   getBalanceAgee: () => api.get('/ventes/balance-agee/'),
+  // L'écart entre la balance âgée et le « reste à payer » des factures, poste par poste.
+  getEcartBalanceAgee: () => api.get('/ventes/balance-agee/ecart/'),
   // WIR84 — agrégateurs Quote-to-Cash de ventes (FG45 / FG47 / ZFAC10),
   // complets côté serveur mais sans aucun consommateur jusqu'ici. Ils sont
   // désormais lus par l'écran `/reporting/quote-to-cash` (QuoteToCashPage) —

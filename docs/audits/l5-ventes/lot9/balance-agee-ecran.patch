@@ -1,0 +1,77 @@
+diff --git a/frontend/src/pages/reporting/BalanceAgeePage.jsx b/frontend/src/pages/reporting/BalanceAgeePage.jsx
+index 3dd10d9b3f..dc61e8500b 100644
+--- a/frontend/src/pages/reporting/BalanceAgeePage.jsx
++++ b/frontend/src/pages/reporting/BalanceAgeePage.jsx
+@@ -15,6 +15,7 @@ import { Table } from './Table'
+ import { StateBlock } from '../../components/StateBlock'
+ import SqueletteLignesCarte from '../../ui/SqueletteLignesCarte'
+ import BoutonExport from '../../features/reporting/socle/BoutonExport'
++import { phraseBalance } from '../../features/ventes/ecartBalance'
+ 
+ const dh = (v) => formatMAD(v, { decimals: 2 })
+ 
+@@ -40,6 +41,8 @@ export default function BalanceAgeePage() {
+   const [loadError, setLoadError] = useState(false)
+   // S2 — date d'arrêté : le jour où les montants ont été lus.
+   const [situation, setSituation] = useState(null)
++  // D-VENTES-13 — pourquoi la liste des factures affiche un autre « reste à payer ».
++  const [ecart, setEcart] = useState(null)
+   // APX35 — la tranche n'avait AUCUN paramètre d'URL : la page était un
+   // cul-de-sac non adressable. `?bucket=` la rend deep-linkable (le cockpit
+   // financier y pointe ses 4 buckets) ; le filtrage reste purement un filtre
+@@ -71,6 +74,9 @@ export default function BalanceAgeePage() {
+     .finally(() => setLoading(false))
+ 
+   useEffect(() => { load() }, [])
++  useEffect(() => {
++    ventesApi.getEcartBalanceAgee().then((r) => setEcart(r.data)).catch(() => setEcart(null))
++  }, [])
+ 
+   const releve = async (r) => {
+     try {
+@@ -96,6 +102,8 @@ export default function BalanceAgeePage() {
+ 
+   const sum = (k) => filtered.reduce((s, r) => s + Number(r[k] || 0), 0)
+ 
++  const phraseEcart = segment === 'all' ? phraseBalance(ecart, sum('total')) : null
++
+   return (
+     <div className="ui-root page">
+       <PageHeader title="Balance âgée" actions={(
+@@ -113,6 +121,7 @@ export default function BalanceAgeePage() {
+       {!loading && !loadError && situation && (
+         <p className="mb-3 text-sm text-muted-foreground">
+           Situation au {formatDate(situation)} · montants TTC
++          {phraseEcart && <span data-testid="ecart-factures" className="block">{phraseEcart}</span>}
+         </p>
+       )}
+ 
+diff --git a/frontend/src/pages/reporting/BalanceAgeePage.test.jsx b/frontend/src/pages/reporting/BalanceAgeePage.test.jsx
+index c567f999f0..f2e3056839 100644
+--- a/frontend/src/pages/reporting/BalanceAgeePage.test.jsx
++++ b/frontend/src/pages/reporting/BalanceAgeePage.test.jsx
+@@ -31,6 +31,8 @@ vi.mock('../../api/ventesApi', () => ({
+         },
+       ],
+     })),
++    getEcartBalanceAgee: vi.fn(() => Promise.resolve({ data: {
++      reste_a_payer: '1150.50', balance_agee: '1000.00', retenues: '50.00', exclues_relances: '200.50', contestees: '0.00' } })),
+     getClientRelevePdf: vi.fn(() => Promise.resolve({ data: new Blob() })),
+   },
+ }))
+@@ -136,3 +138,15 @@ describe('BalanceAgeePage — date d’arrêté et TTC (S1, S2)', () => {
+     expect(screen.getByText(/Situation au \d{2}\/\d{2}\/\d{4} · montants TTC/)).toBeInTheDocument()
+   })
+ })
++
++describe('BalanceAgeePage — l’écart avec la liste des factures (D-VENTES-13)', () => {
++  it('dit le reste à payer des factures et détaille l’écart ; rien sur une seule tranche', async () => {
++    monter()
++    expect(await screen.findByTestId('ecart-factures')).toHaveTextContent(
++      /^La liste des factures affiche 1\s150,50\sMAD de reste à payer : elle ne compte pas 50,00\sMAD de retenues de garantie et compte en plus 200,50\sMAD de factures exclues des relances, soit 150,50\sMAD de plus\.$/)
++    cleanup()
++    monter(AVEC_EXPORT, '/?bucket=0_30')
++    await screen.findByText('ACME SARL')
++    expect(screen.queryByTestId('ecart-factures')).toBeNull()
++  })
++})

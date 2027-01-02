@@ -1,11 +1,15 @@
 // En-tête de la liste des factures : combien, combien il reste à recevoir, et les
 // gestes de la page. Les réglages rares vivent sous « Filtres » et « Exporter ».
+import { useEffect, useState } from 'react'
 import { BookText, Download, Files, ListChecks, Plus, Printer } from 'lucide-react'
 import {
   Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   FormField, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, toast,
 } from '../../../ui'
 import importApi from '../../../api/importApi'
+import ventesApi from '../../../api/ventesApi'
+import { phraseListe } from '../../../features/ventes/ecartBalance.js'
+import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import { formatMAD } from '../../../lib/format'
 import { useServerSavedViews } from '../../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../../features/uxviews/ViewsManagerPopover'
@@ -28,12 +32,12 @@ const TYPES_FACTURE = [
   { value: 'solde', label: 'Solde' },
 ]
 
-function MenuExporter({ factures, compta, gestes, isAdmin }) {
+function MenuExporter({ lignes, compta, gestes, isAdmin }) {
   const { auditBusy, xlsxBusy, setXlsxBusy, setJournalOpen, setExportComptableOpen, handleAuditNumerotation } = compta
   const exporterExcel = () => {
     const pending = downloadBlobInGesture()
     setXlsxBusy(true)
-    importApi.exportList('factures', factures.map((f) => f.id))
+    importApi.exportList('factures', lignes.map((f) => f.id))
       .then((r) => pending.deliver(r.data, 'factures.xlsx'))
       .catch(() => toast.error('Export Excel impossible. Réessayez.'))
       .finally(() => setXlsxBusy(false))
@@ -45,7 +49,7 @@ function MenuExporter({ factures, compta, gestes, isAdmin }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {gestes.peutExporter && (
-          <DropdownMenuItem disabled={xlsxBusy} onSelect={exporterExcel}><Download /> Exporter Excel</DropdownMenuItem>
+          <DropdownMenuItem disabled={xlsxBusy || lignes.length === 0} onSelect={exporterExcel}><Download /> Exporter Excel</DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => setJournalOpen(true)}><BookText /> Journal comptable…</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setExportComptableOpen(true)}><Download /> Export comptable…</DropdownMenuItem>
@@ -64,6 +68,23 @@ function MenuExporter({ factures, compta, gestes, isAdmin }) {
   )
 }
 
+/* Pourquoi la balance âgée affiche un autre total : relu à chaque relecture de la liste,
+   montré seulement quand l'en-tête porte bien sur toutes les factures ouvertes. */
+function PhraseBalance({ factures, total }) {
+  const voitLaBalance = useIsAdminOrResponsable()
+  const [ecart, setEcart] = useState(null)
+  useEffect(() => {
+    if (!voitLaBalance) return undefined
+    let actif = true
+    ventesApi.getEcartBalanceAgee()
+      .then(({ data }) => { if (actif) setEcart(data) })
+      .catch(() => { if (actif) setEcart(null) })
+    return () => { actif = false }
+  }, [factures, voitLaBalance])
+  const phrase = phraseListe(ecart, total)
+  return phrase && <p data-testid="ecart-balance" className="text-sm text-muted-foreground">{phrase}</p>
+}
+
 export default function EnteteFactures({ factures, liste, compta, gestes, isAdmin, onNouvelle, ficheOuverte }) {
   const n = liste.nombre
   return (
@@ -80,11 +101,12 @@ export default function EnteteFactures({ factures, liste, compta, gestes, isAdmi
       // Une fiche ouverte porte le geste principal : l'en-tête n'en montre pas un second.
       actions={ficheOuverte ? undefined : (
         <>
-          <MenuExporter factures={factures} compta={compta} gestes={gestes} isAdmin={isAdmin} />
+          <MenuExporter lignes={liste.deLaVue} compta={compta} gestes={gestes} isAdmin={isAdmin} />
           <Button aria-label="Nouvelle facture" onClick={onNouvelle}><Plus /> <span>Nouvelle<span className="max-md:hidden"> facture</span></span></Button>
         </>
       )}
     >
+      {factures.length > 0 && <PhraseBalance factures={factures} total={liste.total} />}
       <ComptaDialogs compta={compta} />
     </EnteteVentes>
   )

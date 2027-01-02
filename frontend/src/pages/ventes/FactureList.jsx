@@ -95,12 +95,12 @@ export default function FactureList() {
   const { showSpinner, showSkeleton } = useDelayedLoading(loading)
   // AERR3 — après un geste d'argent la liste est relue, d'un seul point.
   const relire = () => relireApresGeste(dispatch)
-  const lot = useFactureLot({ factures, dispatch, relire, confirm })
+  const liste = useVueFactures(factures)
+  const lot = useFactureLot({ factures, visibles: liste.visibles, dispatch, relire, confirm })
   const docs = useFactureDocuments({ dispatch })
   const gestes = useFactureGestes({ dispatch, confirm, lot, relire })
   const compta = useFactureCompta()
   const echeance = useEcheanceFacture(relire)
-  const liste = useVueFactures(factures)
   const { ouverte, visibles } = liste
   useLigneOuverteVisible(ouverte?.id)
 

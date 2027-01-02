@@ -126,7 +126,8 @@ function ViewRow({
  * ViewsManagerPopover — `<ViewsManagerPopover ecran="crm.leads" onApply={(configuration) => …} />`
  * `onApply` reçoit `view.configuration` (filtres/tri/colonnes/groupement, NTUX1/3/4/19)
  * chaque fois qu'une vue est appliquée (clic manuel ou vue par défaut au chargement —
- * l'appelant est responsable de câbler l'effet initial via `activeView`).
+ * l'appelant est responsable de câbler l'effet initial via `activeView` ; cette
+ * application au chargement porte `{ initiale: true }` en 2e argument).
  */
 export default function ViewsManagerPopover({ ecran, onApply }) {
   const [open, setOpen] = useState(false)
@@ -158,7 +159,7 @@ export default function ViewsManagerPopover({ ecran, onApply }) {
   useEffect(() => {
     if (loading || initialeFaite.current) return
     initialeFaite.current = true
-    if (activeView) onApply?.(activeView.configuration || {})
+    if (activeView) onApply?.(activeView.configuration || {}, { initiale: true })
   }, [loading, activeView, onApply])
 
   const apply = (view) => {

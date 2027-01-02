@@ -256,12 +256,17 @@ Toutes les étapes n'ont pas été jouées : dans ces fichiers, certaines de cel
 - `visual.spec` garde deux images de l'ancienne liste (`facture-list-light`, `facture-list-dark`) : à régénérer
   (jouées par `release-verify`, pas par la CI d'une PR).
 
-## Ouvert, relevé par la relecture croisée du lot 7 (existe aussi sur `main`, NON corrigé ici)
-Rapport : `docs/audits/l5-ventes/lot7/relecture-croisee-lot9.md`.
-- **D3** : l'impression d'une liste de plus de 100 lignes n'en sort que 20.
-- **D4** : des factures cochées le restent après un changement d'onglet ou une recherche ; la barre les compte et les gestes
-  groupés les visent sans qu'elles soient visibles.
-- **D5** : « Exporter Excel » ignore l'onglet et les filtres, et le fichier n'a aucun montant.
-- **D6** : une vue enregistrée oublie la recherche et le tri.
+## Relecture croisée du lot 7 : D1 à D10 traités
+Rapport : `docs/audits/l5-ventes/lot7/relecture-croisee-lot9.md`. D3 à D6 existent aussi sur `main` tant que le lot n'y est pas.
+- **D3** : `ui/datatable` ouvre sa fenêtre le temps d'imprimer (toutes les listes de plus de 100 lignes en profitent).
+- **D4** : une facture sortie de l'écran (onglet, filtre, recherche) est décochée et la barre le dit ; un geste groupé ne vise
+  que des lignes à l'écran.
+- **D5** : l'Excel porte les lignes de l'onglet et des filtres, dans l'ordre de l'écran, avec HT, TVA, TTC, payé et reste.
+- **D6** : une vue enregistrée rend sa recherche et son tri. Une vue d'avant ne les connaît pas et laisse ceux de l'écran ; la vue
+  par défaut, appliquée au chargement, n'efface plus un réglage déjà à l'écran.
+- **D10** : chaque écran garde son chiffre et détaille l'écart (`GET /ventes/balance-agee/ecart/`, `features/ventes/ecartBalance.js`).
 
-D10 (deux « reste » différents) attend une décision : `DECISIONS-A-DEMANDER.md`.
+### À appliquer par la session Reporting : la phrase sur la balance âgée
+`BalanceAgeePage.jsx` est dans le dossier de Reporting : il n'est PAS modifié ici. Le correctif et son test sont prêts dans
+`docs/audits/l5-ventes/lot9/balance-agee-ecran.patch` (`git apply` après la fusion du lot 9, dont il utilise la route et la phrase).
+Essayé sur cette branche : 9 tests de la page passent, phrase vue à l'écran. Sans lui, seul l'écran des factures explique l'écart.
