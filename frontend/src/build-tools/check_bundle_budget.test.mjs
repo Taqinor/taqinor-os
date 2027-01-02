@@ -144,3 +144,21 @@ test('chunk count metric is reported and a runaway chunk count fails', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('L5F-247 — un morceau lourd importé par l’entrée est refusé, même sans <link>', () => {
+  const dir = makeDistDir()
+  const ecrire = (nom, code) => writeFileSync(path.join(dir, 'assets', nom), code)
+  try {
+    writeFileSync(path.join(dir, 'index.html'), '<script type="module" crossorigin src="/assets/index-a.js"></script>')
+    ecrire('index-a.js', 'import{a}from"./commun-b.js";const p=()=>import("./roof-tool-c.js");')
+    ecrire('commun-b.js', 'export const a=1;')
+    ecrire('roof-tool-c.js', 'export const t=1;')
+    assert.deepEqual(checkBundleBudget(dir).violations, [])
+    ecrire('commun-b.js', 'import"./roof-tool-c.js";export const a=1;')
+    const { violations } = checkBundleBudget(dir)
+    assert.equal(violations.length, 1)
+    assert.match(violations[0], /index-a\.js importe "roof-tool-c\.js" \(par commun-b\.js\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

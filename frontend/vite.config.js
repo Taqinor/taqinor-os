@@ -301,6 +301,9 @@ export default defineConfig({
           // le même nom FIXE `roof-tool`, indépendant de la machine — c'est
           // aussi le nom que `check_bundle_budget.mjs` cherche (VENDOR_CHUNK_
           // BUDGETS_KB['roof-tool']) pour lui donner son budget dédié.
+          // L5F-247 — l'utilitaire `__vitePreload` (chaque `import()` l'appelle) se rangeait DANS
+          // `roof-tool` : toutes les pages chargeaient les 696 Ko de l'atelier 3D au démarrage.
+          if (id.includes('vite/preload-helper')) return 'preload-helper'
           if (id.startsWith(RB_PREFIX)) return 'roof-tool'
           // AOF192 — Atelier de calepinage AO (`features/ao/studio/`, canvas/
           // géométrie/relevé) isolé dans son PROPRE chunk nommé, exactement

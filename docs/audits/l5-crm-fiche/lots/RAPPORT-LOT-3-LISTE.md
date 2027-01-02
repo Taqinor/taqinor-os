@@ -1,8 +1,61 @@
+**leads-density tout vert : 22fe6c03f3 (34 passés, 0 rouge, 1 ignoré)**
+
 # Lot 3 de la liste des leads — rapport de la session « écran »
+
+**catch corrigé : 927da6415f** (`urlFilters.js`, compris dans b088707034 ; `check_frontend_errors.py` vert)
 
 **Sans responsable corrigé : dd09abc410**
 
-**prêt pour refusion : dd09abc410** (code jugé ; seul ce rapport le suit). `leads-density` vert depuis 927da6415f. Aucune fusion depuis 4834c8be8c.
+**prêt pour refusion : 22fe6c03f3** (code jugé ; seul ce rapport le suit). Aucune fusion depuis 4834c8be8c.
+
+## Les rouges `:838` et `:916` vus par la session fiche
+
+**b088707034, construit à part, est vert ici : 34 passés, 0 rouge, 1 ignoré.** Les mêmes tests joués contre un paquet construit sur le code d'avant 36017f24d4 donnent exactement les deux rouges `:916`. Cause la plus probable : un ancien `dist` servi sur le port 4173. Playwright réutilise le serveur déjà ouvert et ne reconstruit rien. À faire avant de rejouer : arrêter ce serveur, `VITE_E2E=1 npm run build`, relancer.
+
+`:838` n'a pas été reproduit ici, ni sur b088707034, ni sur le paquet ancien. Avant 927da6415f la 8e fiche tenait à 0,2 px près ; elle a maintenant 6,2 px.
+
+| Trouvé en rejouant | Cause | Correction |
+|---|---|---|
+| `leads-density:954`, cinq gestes au clavier : rouge une fois sur bba0b4bd71, pendant qu'une autre suite tournait ; non reproduit ensuite | déduite du code : le menu déplace son focus un instant après la touche, le test appuyait sans l'attendre et dépassait « Exporter » | test : il attend chaque pas ; la vérification est la même |
+| repère d'un lead créé absent de la liste, sous forte charge (vitest, introduit par 768fb35c20) | les 2 s du repère s'écoulaient pendant la pose des lignes restantes | produit : elles ne courent qu'une fois les lignes posées |
+| « Casablanca · Résidentiel · 6,5 kWc » tenait à 1,1 px près | largeur de carte | produit : 7,5 px de marge |
+
+### Contrôles à 22fe6c03f3
+
+| Contrôle | Résultat |
+|---|---|
+| `leads-density`, chromium, un seul processus, paquet neuf | 34 passés, 1 ignoré, 0 rouge |
+| `leads-board`, `leads`, `mobile` | 24 passés, 0 rouge |
+| vitest `pages/crm` | 1 611 passés, 0 rouge |
+| `node --test` | 4 674 passés, 0 rouge |
+| ESLint, build, budget de taille, `backend-lint-fast` | 0 erreur |
+| vitest `features`, `pages/ventes`, `pages/stock` | verts, mais sur bba0b4bd71 |
+| vitest, autres dossiers ; `stage-names` | **non rejoués** |
+
+## Ce que bba0b4bd71 a changé
+
+**L5F-247, première ligne.** Toute page de l'ERP téléchargeait l'atelier 3D des toits (696 Ko) au démarrage : l'utilitaire de chargement de Vite était rangé dans ce morceau. La liste embarquait aussi la fiche, le générateur de devis, les graphiques et la carte. Ils arrivent maintenant après la première ligne. `check_bundle_budget.mjs` refuse leur retour (rouge sur l'ancien paquet, vert sur le nouveau).
+
+Mesures locales, navigateur neuf, 170 ms de réseau, HTTP/2 :
+
+| | Avant | Après |
+|---|---|---|
+| Première ligne de la liste | 3,0 s | 1,6 à 1,8 s |
+| La même, processeur quatre fois plus lent | 6,1 à 8,1 s | 3,7 à 4,0 s |
+| Première carte, « Par étape » | 2,7 à 2,9 s | 1,6 à 1,8 s |
+| Fichiers de code et de style avant la première ligne | 217 (2 238 Ko) | 146 (933 Ko) |
+
+La cible de 3 s reste à vérifier sur l'ERP d'essai : ces mesures sont locales.
+
+| Tâche | État |
+|---|---|
+| L5F-167 | par étape vers liste : 657 à 965 ms avant, 192 à 373 ms après (local, 1 800 leads inventés) |
+| L5F-176 | aucun texte coupé sur les cartes d'essai à 1440 et 1366 ; lieu sur une ligne |
+| L5F-178 | cartes 16 px moins hautes, mais **toujours 4 entières à 1440** quand les noms prennent deux lignes |
+| L5F-163 | parcours Playwright déjà dans `leads.spec.js` |
+| L5F-156 | `StageMover` ne reste plus que dans le test qui garde sa suppression, et dans deux commentaires d'autres modules |
+| L5F-064, 115, 188 | attendent le serveur, demandes plus bas |
+| L5F-158, 170 | pas encore repris |
 
 ## Essai 5 : « Sans responsable » (L5F-163)
 

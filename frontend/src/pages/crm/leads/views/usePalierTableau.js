@@ -1,6 +1,6 @@
 // Plafond de rendu du tableau des leads (« Charger plus », « Voir les N
 // autres ») et retour repéré sur la ligne de départ.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
 import { avecLesCrees, monterSections } from './sectionsUrgence'
 import { LIST_RETOUR_KEY, REPERE_MS, lireSession, ligneVisible } from './memoireTableau'
@@ -11,6 +11,9 @@ import { LIST_RETOUR_KEY, REPERE_MS, lireSession, ligneVisible } from './memoire
    d'être. 200 monte tout jusqu'à 200 leads — la très grande majorité des
    pipelines — et borne le pire cas. */
 const LIST_RENDER_CAP = 200
+// L5F-167 — les lignes posées tout de suite : celles que l'écran montre (38 px l'une). Les autres
+// suivent juste après l'affichage : les 200 d'un coup retardaient la bascule depuis « Par étape ».
+const lignesImmediates = () => Math.max(20, Math.ceil(window.innerHeight / 36))
 
 export default function usePalierTableau({
   sort, tri, listGroup, filtres, crees, sorted, ordonnes, sections,
@@ -24,7 +27,20 @@ export default function usePalierTableau({
      Palier de 200 (contre 40 pour le kanban) : une ligne de tableau coûte bien
      moins qu'une carte, et la Liste EST la vue dense — la faire cliquer tous
      les 40 leads irait contre sa raison d'être. */
-  const [limiteRendu, setLimiteRendu] = useState(LIST_RENDER_CAP)
+  const [palierChoisi, setLimiteRendu] = useState(LIST_RENDER_CAP)
+  // Un retour attend peut-être une ligne plus basse : tout est alors posé d'un coup.
+  const [pose, setPose] = useState(() => lireSession(LIST_RETOUR_KEY) != null)
+  useEffect(() => {
+    if (pose) return undefined
+    let apres
+    const image = requestAnimationFrame(() => {
+      apres = setTimeout(() => startTransition(() => setPose(true)))
+    })
+    return () => { cancelAnimationFrame(image); clearTimeout(apres) }
+  }, [pose])
+  const [premieres] = useState(lignesImmediates)
+  const entier = pose || sorted.length <= premieres
+  const limiteRendu = entier ? palierChoisi : premieres
   // Un retour commence au montage ou à la fermeture de la fiche, et ne sert qu'une fois.
   const retourAttendu = useRef(true)
   const finirRetour = () => {
@@ -88,6 +104,7 @@ export default function usePalierTableau({
       setRepereId(id)
       return
     }
+    if (!entier) return // le reste des lignes arrive : on cherchera alors
     const lead = sorted.find((l) => l.id === id)
     if (!lead) {
       if (id == null || listeComplete) finirRetour()
@@ -98,11 +115,12 @@ export default function usePalierTableau({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- palier élargi une fois, au retour
     if (palier > limiteRendu) setLimiteRendu(palier)
     else finirRetour()
-  }, [ficheOuverte, sorted, ordonnes, affichage, listGroup, limiteRendu, listeComplete, wrapRef, theadRef])
+  }, [ficheOuverte, sorted, ordonnes, affichage, listGroup, limiteRendu, entier, listeComplete, wrapRef, theadRef])
   useEffect(() => {
-    if (repereId == null) return undefined
+    // Les 2 s ne courent qu'une fois toutes les lignes posées : leur pose, lente, les épuisait.
+    if (repereId == null || !entier) return undefined
     const t = setTimeout(() => setRepereId(null), REPERE_MS)
     return () => clearTimeout(t)
-  }, [repereId])
-  return { limiteRendu, rendus, restants, montees, chargerPlus, voirPlus, repereId }
+  }, [repereId, entier])
+  return { limiteRendu, palier: palierChoisi, rendus, restants, montees, chargerPlus, voirPlus, repereId }
 }
