@@ -317,3 +317,11 @@ describe('TCH109 — Mon iPhone', () => {
     expect(screen.getByText('0 sur 6')).toBeInTheDocument()
   })
 })
+
+describe('TT-82 — partager depuis l\'iPhone', () => {
+  it('la recette dit comment mettre le raccourci dans la feuille de partage', async () => {
+    monter({ reglages: { ...contrat('reglages'), raccourci_siri_url: null } })
+    await userEvent.click(await screen.findByRole('button', { name: /Dicter à Siri/ }))
+    expect(await screen.findByText(/Afficher dans la feuille de partage/)).toHaveTextContent('Entrée du raccourci')
+  })
+})

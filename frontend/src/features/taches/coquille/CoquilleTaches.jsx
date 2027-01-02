@@ -19,7 +19,7 @@ import { derniereSynchro as lireDerniereSynchro, viderCacheALaDeconnexion } from
 import {
   MESSAGE_AUTRE_COMPTE, abandonner, brancherRejeu, definirCompteFile, etatFile, garderLaMienne, prendreLAutre, rejouerFile, useVersionFile,
 } from '../horsligne/captureQueue'
-import { heureDuConflit } from '../lib/textes'
+import { heureDuConflit, lirePartage } from '../lib/textes'
 import { MARQUE_FICHE } from '../lib/fiche'
 import { lettreCoupee, raccourcisLettre } from '../lib/clavierListe'
 
@@ -318,6 +318,21 @@ function LignesRefusees({ ops }) {
  * `largeur` (R3-082, M3) : `"pleine"` pose `data-largeur="pleine"` — le contenu prend toute la largeur utile au bureau
  * (agenda, tableau, chronologie, Planifier) ; l'en-tête reste sur sa bande de 1 320 px (base.css).
  */
+/** TT-82 — le partage du téléphone arrive dans l'adresse : la saisie s'ouvre remplie (jamais de création d'office) et
+ *  l'adresse est nettoyée, pour qu'un rechargement ne le rejoue pas. Après les écouteurs de la saisie. */
+function usePartageRecu(params, setParams, etatLieu) {
+  const recu = useRef('')
+  useEffect(() => {
+    const partage = lirePartage(params)
+    if (!partage || recu.current === params.toString()) return
+    recu.current = params.toString()
+    const suite = new URLSearchParams(params)
+    ;['partage_titre', 'partage_texte', 'partage_adresse'].forEach((cle) => suite.delete(cle))
+    setParams(suite, { replace: true, state: etatLieu })
+    window.dispatchEvent(new CustomEvent(EVENEMENT_SAISIR, { detail: { partage } }))
+  }, [params, setParams, etatLieu])
+}
+
 export default function CoquilleTaches({
   ecran, titre, sousTitre = null, actionsEcran = [], derniereSynchro = null,
   feuille = null, selecteurProjet = null, selection = null, copilote = {}, conflit = null, contexteSaisie = null,
@@ -405,6 +420,7 @@ export default function CoquilleTaches({
     window.addEventListener(EVENEMENT_SAISIR, ouvrirSaisie)
     return () => window.removeEventListener(EVENEMENT_SAISIR, ouvrirSaisie)
   }, [ouvrirSaisie])
+  usePartageRecu(params, setParams, etatLieu)
 
   // Touche `n` « Ajouter ici » (textes.md §2.1) : la saisie, avec le contexte de l'écran. Jamais dans un champ ni
   // sous une feuille MODALE ; le panneau de la fiche et la saisie en place (non modaux, la liste reste à la main) ne

@@ -182,6 +182,7 @@ moyenne », « prévue aujourd'hui », « prévue ce soir », « prévue {jour p
 | Vide | « Aucune ligne lisible. » |
 | Une phrase déjà là | sous le champ : « Déjà dans ta liste » (une tâche ouverte identique) · « Déjà faite » ; bouton « Ajouter quand même » (l'envoie) — jamais « Aucune ligne lisible. » |
 | Hors ligne | « Hors ligne : elle partira dès le retour du réseau. » (sous le champ, tant que le réseau manque ; « Ajouter » met la phrase dans la file, toast §2.15) |
+| Partage du téléphone (Android, TT-82) | « TAQINOR » dans la feuille de partage ouvre À trier, la saisie remplie (titre 280 au plus ; texte et adresse en note, 2 000 au plus) : « Note : {début} · Retirer la note » ; rien n'est créé sans « Ajouter » ; une phrase en cours est mise de côté et revient ensuite |
 | Ouverte depuis un écran | le contexte de l'écran est posé : puce « {projet} » avec un point de SA couleur (Un projet, × pour la retirer ; elle s'efface quand un `#projet` est lu dans la phrase, qui l'emporte, R3-045), « Quand » au jour de l'agenda |
 | Rangées par le Copilote | repère « Rangée par le Copilote » ; « Non rangée » pour une ligne omise |
 | Révélations de geste (une fois) | « Tape #nom pour ranger dans un projet, même un nouveau. » · « Mets un mot entre guillemets pour qu'il ne soit pas lu comme une date. » |
@@ -940,6 +941,7 @@ cochée disparaît à la mise à jour suivante. » · « Ce lien vaut une clé :
      ici) ; Corps de la requête « JSON » : un champ texte « titre » = « Texte dicté ».
   4. Ajoute l'action « Afficher le résultat ». Touche OK.
   5. Essaie : « Dis Siri, nouvelle tâche », puis « appeler le fournisseur demain 10 h ».
+  6. Pour partager une page ou un message vers Tâches : duplique ce raccourci, enlève « Dicter du texte », mets « Entrée du raccourci » à la place de « Texte dicté » (une adresse de page va dans un champ « notes »), puis « Détails » → « Afficher dans la feuille de partage ».
   Les noms des actions peuvent différer légèrement selon la version d'iOS.
 Notes : « Sans réseau, la dictée est perdue. » · « Pour ranger dans un projet, commence par « projet » et son nom :
 « projet Maison acheter du lait ». »

@@ -210,3 +210,14 @@ export function quandAffiche(corps, item, aujourdhui) {
   const jour = corps.quelque_jour ? null : corps.jour_prevu
   return { ...corps, heure_debut: heureSurJour(item.heure_debut, jour, item.jour_prevu, aujourdhui) }
 }
+
+/** TT-82 — ce que le partage du téléphone apporte (`share_target`, vite.config.js) : `{titre, note}` coupés à 280 et
+ *  2 000, ou `null`. Sans titre, la première ligne du texte (sinon l'adresse) en tient lieu. */
+export function lirePartage(params) {
+  const [titreRecu, texte, adresse] = ['partage_titre', 'partage_texte', 'partage_adresse']
+    .map((cle) => (params.get(cle) ?? '').trim())
+  const titre = (titreRecu || texte.split('\n')[0] || adresse).replace(/\s+/g, ' ').slice(0, 280).trim()
+  const note = [texte === titre ? '' : texte, texte.includes(adresse) || adresse === titre ? '' : adresse]
+    .filter(Boolean).join('\n').slice(0, 2000)
+  return titre ? { titre, note } : null
+}

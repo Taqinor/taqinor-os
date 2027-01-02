@@ -196,6 +196,8 @@ const RECETTE_SIRI = [
   'Ajoute l\'action «\u00A0Obtenir le contenu de l\'URL\u00A0» ; colle l\'adresse («\u00A0Copier l\'adresse\u00A0» ici) ; «\u00A0Afficher plus\u00A0» : Méthode «\u00A0POST\u00A0» ; En-têtes : ajoute «\u00A0Authorization\u00A0» et colle «\u00A0Bearer\u00A0» suivi de ton jeton («\u00A0Copier mon jeton\u00A0» ici) ; Corps de la requête «\u00A0JSON\u00A0» : un champ texte «\u00A0titre\u00A0» = «\u00A0Texte dicté\u00A0».',
   'Ajoute l\'action «\u00A0Afficher le résultat\u00A0». Touche OK.',
   'Essaie : «\u00A0Dis Siri, nouvelle tâche\u00A0», puis «\u00A0appeler le fournisseur demain 10 h\u00A0».',
+  // TT-82 — Safari ne reçoit pas un partage : sur iPhone, c'est une copie du raccourci qui entre dans la feuille de partage
+  'Pour partager une page ou un message vers Tâches : duplique ce raccourci, enlève «\u00A0Dicter du texte\u00A0», mets «\u00A0Entrée du raccourci\u00A0» à la place de «\u00A0Texte dicté\u00A0» (une adresse de page va dans un champ «\u00A0notes\u00A0»), puis «\u00A0Détails\u00A0» → «\u00A0Afficher dans la feuille de partage\u00A0».',
 ]
 
 function RecetteSiri({ adresse }) {

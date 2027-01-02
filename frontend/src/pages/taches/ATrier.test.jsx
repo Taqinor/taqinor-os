@@ -519,3 +519,52 @@ describe('TT-103 — choisir plusieurs tâches dans À trier', () => {
     expect(await screen.findByText('Tâche 1')).toBeInTheDocument()
   })
 })
+
+/* TT-82 — créer une tâche par le partage du téléphone (`share_target` du manifeste → À trier). */
+describe('TT-82 — partage du téléphone', () => {
+  const partager = (params) => render(
+    <MemoryRouter initialEntries={[`/taches/a-trier?${new URLSearchParams(params)}`]}>
+      <ATrier aujourdhui={AUJOURD} /><Position />
+    </MemoryRouter>,
+  )
+  const champ = () => screen.findByRole('textbox', { name: 'Ajouter une tâche' })
+  const creations = () => api.saisieRapide.mock.calls.filter(([corps]) => !corps.apercu)
+  const apercu = exempleContrat('taches', 'saisie_apercu')
+  const creation = exempleContrat('taches', 'saisie_rapide')
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    api.saisieRapide.mockImplementation((corps) => Promise.resolve({ data: corps.apercu ? apercu : creation }))
+  })
+
+  it('ouvre la saisie déjà remplie, ne crée rien sans un toucher, et nettoie l\'adresse', async () => {
+    partager({ partage_titre: 'Devis toiture', partage_texte: 'À relire avant vendredi', partage_adresse: 'https://exemple.ma/d/1' })
+    expect(await champ()).toHaveValue('Devis toiture')
+    expect(screen.getByText(/^Note : À relire avant vendredi/)).toBeInTheDocument()
+    expect(screen.getByTestId('position')).toHaveTextContent(/^$/)
+    expect(creations()).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(creations()).toHaveLength(1))
+    expect(creations()[0][0].lignes[0].notes).toContain('À relire avant vendredi\nhttps://exemple.ma/d/1')
+    expect(screen.queryByText(/^Note :/)).toBeNull()
+  })
+
+  it('coupe le titre à 280 et la note à 2 000 ; sans titre, la première ligne du texte en tient lieu', async () => {
+    partager({ partage_texte: `${'a'.repeat(300)}\n${'b'.repeat(2500)}` })
+    expect((await champ()).value).toHaveLength(280)
+    const brouillon = JSON.parse(window.localStorage.getItem('taches:brouillon:0:0'))
+    expect(brouillon.note).toHaveLength(2000)
+  })
+
+  it('ne perd pas la phrase déjà tapée : elle revient après le partage, même après un rechargement', async () => {
+    window.localStorage.setItem('taches:brouillon:0:0', JSON.stringify({ texte: 'Appeler Karim', courant: 'Appeler Karim', collages: [] }))
+    const { unmount } = partager({ partage_titre: 'Devis toiture' })
+    expect(await champ()).toHaveValue('Devis toiture')
+    unmount()
+    partager({})
+    await act(async () => { window.dispatchEvent(new CustomEvent('taqinor:taches:saisir', { detail: {} })) })
+    expect(await champ()).toHaveValue('Devis toiture')
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    expect(await champ()).toHaveValue('Appeler Karim')
+  })
+})
