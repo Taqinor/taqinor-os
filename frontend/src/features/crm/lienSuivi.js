@@ -17,3 +17,7 @@ export function etapeDuLien(lien, leadId, etapes) {
   if (!etape || (etape.lead != null && String(etape.lead) !== String(leadId))) return null
   return { etape, traitee: etape.statut !== 'a_faire' }
 }
+
+/** La page du suivi : où revient une fiche ouverte depuis sa file quand on la ferme. */
+export const CHEMIN_SUIVI = '/crm/relances'
+export const vientDuSuivi = (params) => params?.get?.('file') === 'suivi'

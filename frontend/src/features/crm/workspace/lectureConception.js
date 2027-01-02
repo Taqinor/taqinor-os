@@ -1,5 +1,6 @@
 import { formatNumber } from '../../../lib/format'
 import { devisRetenu } from '../stages'
+import { indiqueRecalcul } from './useConceptionLead'
 
 const CLE_OPTION = { sans_batterie: 'sans', avec_batterie: 'avec' }
 
@@ -32,8 +33,12 @@ export default function lireConception(server) {
   // R2-11 — « vendus » ne se dit que d'un devis ACCEPTÉ ; un devis en
   // brouillon / envoyé / refusé / expiré donne des kWc « devisés » ; sans devis
   // (clé `conception.devis` nulle ou absente) c'est la puissance « conçue ».
+  // L5F-284 — le devis qui compte est celui que le serveur marque `retenu`. Si la conception sert un AUTRE devis
+  // (le plus récent : un brouillon fait après la signature), la pastille ne parle pas de lui : elle dit la puissance conçue.
+  const retenu = devisRetenu(server)
   const conceptionDevis = (conception?.devis && typeof conception.devis === 'object'
-    && conception.devis.id != null) ? conception.devis : null
+    && conception.devis.id != null && (!retenu || String(retenu.id) === String(conception.devis.id)))
+    ? conception.devis : null
   // ACAL2021 (lot 25) — le kWc affiché est celui de la CONCEPTION. Un devis
   // accepté sert SA puissance (`devis.kwc`) : « vendus » seulement si elle est
   // celle de la conception (au centième affiché) ; sinon le kWc reste « conçus »
@@ -64,5 +69,7 @@ export default function lireConception(server) {
   return {
     conceptionImage, conceptionCalepinage, showConception,
     conceptionLibelle, besoinEstime, kwcTexte,
+    // Recalcul après un changement (facture…) : le chiffre affiché date d'avant ; à dire à côté de la pastille.
+    enRecalcul: indiqueRecalcul(conception),
   }
 }

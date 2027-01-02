@@ -5,6 +5,7 @@ import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 import jumpToField from '../../../features/crm/workspace/jumpToField'
 import { clearPrefetched } from '../../../features/crm/workspace/leadPrefetch'
+import { CHEMIN_SUIVI, vientDuSuivi } from '../../../features/crm/lienSuivi'
 import FavoriButton from '../../../features/uxviews/FavoriButton'
 import SigneDialog from './SigneDialog'
 import { Spinner, EmptyState, Button } from '../../../ui'
@@ -20,7 +21,7 @@ import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 
    Cette page est ADRESSABLE : elle charge le lead via `crmApi.getLead(id)`
    (jamais depuis le cache Redux de la liste, qui peut être vide/filtré/absent
-   au premier chargement), rend le même `LeadForm` qu'ailleurs, et `onClose`
+   au premier chargement), rend la même fiche qu'ailleurs, et `onClose`
    ramène vers `/crm/leads` (la liste). Le flux overlay rapide du Kanban reste
    inchangé (LeadsPage garde `?lead=`) — cette page est l'ADRESSE canonique,
    pas un remplacement du panneau rapide. */
@@ -81,7 +82,9 @@ export default function LeadDetailPage() {
     return () => cancelAnimationFrame(trame)
   }, [ficheLue, champ])
 
-  const backToList = () => navigate('/crm/leads')
+  // L5F-268 — ouverte depuis le suivi (`?file=suivi`), la fiche fermée rend la file, pas la liste des leads.
+  const duSuivi = vientDuSuivi(params)
+  const backToList = () => navigate(duSuivi ? CHEMIN_SUIVI : '/crm/leads')
   // Recharge la fiche depuis le serveur pour refléter la modification (ex. devis
   // créé inline) — même logique que LeadsPage.onSaved, mais ciblée sur CE lead.
   const recharger = useCallback(
@@ -121,7 +124,7 @@ export default function LeadDetailPage() {
       <EmptyState
         title="Lead introuvable"
         description="Ce lead n'existe pas ou a été supprimé."
-        action={<Button size="sm" onClick={backToList}>Retour à la liste</Button>}
+        action={<Button size="sm" onClick={backToList}>{duSuivi ? 'Retour au suivi' : 'Retour à la liste'}</Button>}
       />
     )
   }
