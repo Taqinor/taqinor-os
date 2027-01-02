@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
   Button, Label, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -56,6 +56,9 @@ const versServeur = (chemin) => chemin.trim()
   .replace(/\[\s*ann[ée]e\s*\]/gi, '{{ annee }}')
   .replace(/\[\s*(nom du )?client\s*\]/gi, '{{ client }}')
 
+const pourSaisie = (chemin) => chemin
+  .replace(/\{\{\s*annee\s*\}\}/g, '[année]').replace(/\{\{\s*client\s*\}\}/g, '[client]')
+
 function Segments({ dossierCible }) {
   const segments = (dossierCible || '').split('/').filter(Boolean)
   if (segments.length === 0) return <span className="text-muted-foreground">—</span>
@@ -76,7 +79,7 @@ export default function RoutagesPage() {
   const [routages, setRoutages] = useState([])
   const [cabinets, setCabinets] = useState([])
   const [tags, setTags] = useState([])
-  const [showCreate, setShowCreate] = useState(false)
+  const [aRegler, setARegler] = useState(null) // {} : en créer un ; un rangement : le modifier
 
   const { loading, error, load } = useChargementGed(async () => {
     const [r, c, t] = await Promise.all([
@@ -112,24 +115,29 @@ export default function RoutagesPage() {
   const supprimer = async (r) => await confirmDelete({ title: 'Supprimer ce rangement ?', description: `Le rangement « ${libelleSource(r.source)} » vers ${r.cabinet_cible_nom || 'son cabinet'} sera supprimé.` }) && actionAvecToast(
     () => gedApi.deleteRoutageDocumentaire(r.id), 'Rangement supprimé.', load)
 
-  const rowActions = (r) => actionsActivation(r, toggleActif, supprimer)
+  const rowActions = (r) => [
+    { id: 'modifier', label: 'Modifier', icon: Pencil, onClick: () => setARegler(r) },
+    ...actionsActivation(r, toggleActif, supprimer),
+  ]
+  // Une seule règle par sorte de fichiers : celles qui en ont une se modifient.
+  const libres = SOURCES.filter((s) => !routages.some((r) => r.source === s.value))
 
   return (
     <>
       <ListShell
         title="Rangement automatique"
         subtitle="Choisissez dans quel dossier ranger les fichiers créés ailleurs dans l'application. Sans réglage, rien ne change."
-        actions={<Button onClick={() => setShowCreate(true)}><Plus /> Nouveau rangement</Button>}
+        actions={!loading && !error && libres.length > 0 && <Button onClick={() => setARegler({})}><Plus /> Nouveau rangement</Button>}
         columns={columns} rows={routages} loading={loading} error={error}
         rowActions={rowActions} searchable exportName="routages-documentaires"
         emptyTitle="Aucun rangement automatique" emptyDescription="Créez-en un pour retrouver vos factures au même endroit."
       />
 
-      {showCreate && (
-        <CreateRoutageDialog
-          cabinets={cabinets} tags={tags}
-          onClose={() => setShowCreate(false)}
-          onDone={() => { setShowCreate(false); load() }}
+      {aRegler && (
+        <RoutageDialog
+          regle={aRegler} sources={libres} cabinets={cabinets} tags={tags}
+          onClose={() => setARegler(null)}
+          onDone={() => { setARegler(null); load() }}
         />
       )}
     </>
@@ -138,11 +146,11 @@ export default function RoutagesPage() {
 
 // ── Dialogue ──────────────────────────────────────────────────────────────
 
-function CreateRoutageDialog({ cabinets, tags, onClose, onDone }) {
-  const [source, setSource] = useState('')
-  const [cabinetId, setCabinetId] = useState('')
-  const [dossierCible, setDossierCible] = useState('')
-  const [tagIds, setTagIds] = useState([])
+function RoutageDialog({ regle, sources, cabinets, tags, onClose, onDone }) {
+  const [source, setSource] = useState(regle.source ?? '')
+  const [cabinetId, setCabinetId] = useState(String(regle.cabinet_cible ?? ''))
+  const [dossierCible, setDossierCible] = useState(pourSaisie(regle.dossier_cible ?? ''))
+  const [tagIds, setTagIds] = useState((regle.tags_defaut ?? []).map(String))
   const [saving, setSaving] = useState(false)
 
   const tagOptions = useMemo(
@@ -159,28 +167,27 @@ function CreateRoutageDialog({ cabinets, tags, onClose, onDone }) {
     if (!dossierCible.trim()) { toast.error('Indiquez le dossier de rangement.'); return }
     setSaving(true)
     try {
-      await gedApi.createRoutageDocumentaire({
-        source,
-        cabinet_cible: cabinetId,
-        dossier_cible: versServeur(dossierCible),
-        tags_defaut: tagIds,
-      })
-      toast.success('Rangement créé.')
+      const corps = { cabinet_cible: cabinetId, dossier_cible: versServeur(dossierCible), tags_defaut: tagIds }
+      if (regle.id) await gedApi.updateRoutageDocumentaire(regle.id, corps)
+      else await gedApi.createRoutageDocumentaire({ source, ...corps })
+      toast.success(regle.id ? 'Rangement modifié.' : 'Rangement créé.')
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
   return (
-    <DialogueFormulaire titre="Nouveau rangement automatique" onClose={onClose} submit={submit} saving={saving}>
-      <div>
+    <DialogueFormulaire titre={regle.id ? `Ranger : ${libelleSource(source)}` : 'Nouveau rangement automatique'}
+      libelle={regle.id ? 'Enregistrer' : undefined} libelleEnCours={regle.id ? 'Enregistrement…' : undefined}
+      onClose={onClose} submit={submit} saving={saving}>
+      {!regle.id && <div>
         <Label>Fichiers à ranger</Label>
         <Select value={source} onValueChange={setSource}>
           <SelectTrigger aria-label="Fichiers à ranger"><SelectValue placeholder="Choisir…" /></SelectTrigger>
           <SelectContent>
-            {SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+            {sources.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
           </SelectContent>
         </Select>
-      </div>
+      </div>}
       <ChampCabinet label="Cabinet" ariaLabel="Choisir un cabinet cible"
         cabinets={cabinets} cabinetId={cabinetId} setCabinetId={setCabinetId} />
       <div>
@@ -189,7 +196,9 @@ function CreateRoutageDialog({ cabinets, tags, onClose, onDone }) {
           value={dossierCible} onChange={(e) => setDossierCible(e.target.value)} />
         <div className="mt-2 flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => ajouter('[année]')}>Ajouter l’année</Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => ajouter('[client]')}>Ajouter le nom du client</Button>
+          {source !== 'ventes_remise' && ( // une remise réunit les chèques de plusieurs clients
+            <Button type="button" variant="outline" size="sm" onClick={() => ajouter('[client]')}>Ajouter le nom du client</Button>
+          )}
         </div>
         {dossierCible.trim() && (
           <p className="mt-1 text-xs text-muted-foreground">

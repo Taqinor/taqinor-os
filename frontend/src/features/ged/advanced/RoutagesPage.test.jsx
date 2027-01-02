@@ -80,6 +80,27 @@ describe('PACT136 RoutagesPage', () => {
     })
   })
 
+  it('une seule règle par sorte de fichiers : celles déjà réglées se modifient', async () => {
+    gedApi.getRoutagesDocumentaires.mockResolvedValue({ data: [
+      { id: 7, source: 'ventes_remise', cabinet_cible: 1, cabinet_cible_nom: 'Paie', dossier_cible: 'Remises/{{ annee }}', tags_defaut: [2], actif: true },
+      ...['ventes_facture', 'ventes_avoir', 'ventes_note_debit'].map((source, i) => (
+        { id: 10 + i, source, cabinet_cible: 1, cabinet_cible_nom: 'Paie', dossier_cible: 'X', tags_defaut: [], actif: true })),
+    ] })
+    renderPage()
+    await screen.findAllByText('Bordereaux de remise')
+    expect(screen.queryByRole('button', { name: /Nouveau rangement/i })).toBeNull()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Modifier' })[0])
+    const dialog = await screen.findByRole('dialog', { name: 'Ranger : Bordereaux de remise' })
+    const chemin = within(dialog).getByLabelText('Dossier de rangement')
+    expect(chemin).toHaveValue('Remises/[année]')
+    expect(within(dialog).queryByRole('button', { name: 'Ajouter le nom du client' })).toBeNull()
+    await userEvent.type(chemin, '/Banque')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(gedApi.updateRoutageDocumentaire).toHaveBeenCalledWith(7, {
+      cabinet_cible: '1', dossier_cible: 'Remises/{{ annee }}/Banque', tags_defaut: ['2'],
+    }))
+  })
+
   it('désactive un routage actif', async () => {
     renderPage()
     await screen.findAllByText('Bulletins de paie')

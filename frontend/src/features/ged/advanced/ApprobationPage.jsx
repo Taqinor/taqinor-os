@@ -639,13 +639,14 @@ function DemanderSignatureDialog({ documents, preselect, onClose, onDone }) {
 function corpsDepuisTexte(texte) {
   const echappe = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/\{/g, '&#123;')
-  const champ = (_m, nom) => {
+  const champ = (nom) => {
     const cle = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-    return cle ? `{{ ${cle} }}` : `[${nom}]`
+      .replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '')
+    return cle ? `{{ ${cle} }}` : echappe(`[${nom}]`)
   }
   return texte.trim().split(/\n{2,}/)
-    .map((p) => `<p>${echappe(p).replace(/\[([^\][\n]+)\]/g, champ).replace(/\n/g, '<br>')}</p>`)
+    .map((p) => p.split(/\[([^\][\n]+)\]/).map((bout, i) => (i % 2 ? champ(bout) : echappe(bout))).join(''))
+    .map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
     .join('')
 }
 
