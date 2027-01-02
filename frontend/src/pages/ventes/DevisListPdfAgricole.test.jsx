@@ -7,7 +7,7 @@
    ses libellés. Aucune case du dialogue ne pilote une aide ou un montant.
 */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, within, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, within, cleanup } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -24,6 +24,7 @@ vi.mock('../../api/crmApi', async (importOriginal) =>
 vi.mock('../../api/uxviewsApi', async () => (await import('../../test/fixtures/devisListMocks.js')).uxviewsApiMock())
 
 import DevisList from './DevisList'
+import { choisir } from './devisList.testHelpers.jsx'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 const AGRICOLE = {
@@ -59,7 +60,7 @@ async function ouvrirDialogue(devis) {
     </Provider>,
   )
   const ligne = screen.getByText(devis.reference).closest('tr')
-  fireEvent.click(within(ligne).getByTitle('Générer le PDF (choix du format)'))
+  await choisir(ligne, 'Voir le PDF')
   return screen.findByRole('dialog')
 }
 

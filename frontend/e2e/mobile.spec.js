@@ -451,7 +451,7 @@ test('VX190: le bouton Exporter aboutit par le chemin geste (jamais d\'échec si
   await expect(page.getByRole('heading', { name: 'Devis' })).toBeVisible()
   await page.waitForLoadState('networkidle').catch(() => {})
 
-  const exportBtn = page.getByRole('button', { name: /Exporter Excel/i })
+  const exportBtn = page.getByRole('button', { name: 'Exporter', exact: true })
   if (await exportBtn.count()) {
     await exportBtn.click()
     // Le bouton passe en état occupé (spinner + désactivé) le temps de

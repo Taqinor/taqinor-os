@@ -621,14 +621,20 @@ def devis_a_facturer(company, *, jours=7, today=None):
     VNT88 — seules les VENTES EN VIGUEUR (``devis_signes_en_vigueur``) : une
     version remplacée n'est jamais rappelée ; un devis dont la seule facture
     est ANNULÉE l'est (il reste à facturer)."""
+    return list(devis_a_facturer_qs(company, jours=jours, today=today))
+
+
+def devis_a_facturer_qs(company, *, jours=7, today=None):
+    """Lot 7 — :func:`devis_a_facturer` en requête composable (l'onglet « Acceptés
+    à facturer » de la liste et son nombre)."""
     from datetime import timedelta
 
     from django.utils import timezone
 
     today = today or timezone.now().date()
     seuil = today - timedelta(days=jours)
-    return list(_ventes_sans_facture_active(company).filter(
-        date_acceptation__isnull=False, date_acceptation__lte=seuil))
+    return _ventes_sans_facture_active(company).filter(
+        date_acceptation__isnull=False, date_acceptation__lte=seuil)
 
 
 def _ventes_sans_facture_active(company):

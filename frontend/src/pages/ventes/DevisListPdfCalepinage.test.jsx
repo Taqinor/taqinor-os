@@ -46,6 +46,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.devis' }))
 
 import DevisList from './DevisList'
+import { choisir } from './devisList.testHelpers.jsx'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 const DEVIS = {
@@ -77,7 +78,7 @@ function rendre(devis = DEVIS) {
 async function ouvrirDialoguePdf(devis) {
   rendre(devis)
   const ligne = screen.getByText('DEV-CAL184').closest('tr')
-  fireEvent.click(within(ligne).getByTitle('Générer le PDF (choix du format)'))
+  await choisir(ligne, 'Voir le PDF')
   return screen.findByRole('dialog')
 }
 

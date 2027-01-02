@@ -80,7 +80,7 @@ etape('PA3.renvoi_les_deux_soeur_creee_apres', ['ADVS50'], async ({ page }) => {
   for (let passe = 0; passe < 2; passe += 1) {
     if (passe === 0) await page.goto('/ventes/devis')
     else await page.reload()
-    await page.getByPlaceholder('Rechercher (référence ou client)…').fill(soeur.reference, { timeout: 60_000 })
+    await page.getByPlaceholder('Référence ou client').fill(soeur.reference, { timeout: 60_000 })
     const ligneEcran = page.locator('tr', { has: page.getByTestId(`ref-cell-${soeurId}`) }).first()
     await expect(ligneEcran).toBeVisible({ timeout: 60_000 })
     await expect(ligneEcran).toContainText(/Envoy/)

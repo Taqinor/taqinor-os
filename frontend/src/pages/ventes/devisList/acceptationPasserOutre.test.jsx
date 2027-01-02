@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { screen, within, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* ADEV15 — modale « Accepter » : sur un 403 `sale_warning` / `credit_hold` le
@@ -42,6 +42,7 @@ vi.mock('../../../lib/dateLocale.js', async (importOriginal) => {
 })
 
 import DevisList from '../DevisList'
+import { choisir } from '../devisList.testHelpers.jsx'
 import ventesApi from '../../../api/ventesApi'
 import { renderListeVentes } from '../../../test/devisListRender.jsx'
 import { annoncerAffaireSignee, effacerAffaireSignee } from '../../../ui/dealSignedBus'
@@ -55,13 +56,13 @@ const DEVIS = [{
   is_active: true, mode_installation: 'residentiel',
 }]
 
-function ouvrir(role) {
+async function ouvrir(role) {
   renderListeVentes(DevisList, {
     devis: DEVIS,
     auth: { role, role_nom: role, permissions: ['ventes_valider'] },
   })
   const row = screen.getByText('DEV-A15').closest('tr')
-  fireEvent.click(within(row).getByRole('button', { name: /Accepter/ }))
+  await choisir(row, 'Le client a dit oui')
 }
 
 const refus403 = (corps) => Object.assign(new Error('403'), {
@@ -83,7 +84,7 @@ describe('ADEV15 — « Passer outre » à l\'acceptation', () => {
         detail: 'Avertissement de vente bloquant : client litigieux.', sale_warning: true,
       }))
       .mockResolvedValueOnce({ data: { statut: 'accepte' } })
-    ouvrir('admin')
+    await ouvrir('admin')
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Sami')
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
     // Fête lancée AU CLIC, puis retirée au 403 ; la modale rouvre avec le motif.
@@ -110,7 +111,7 @@ describe('ADEV15 — « Passer outre » à l\'acceptation', () => {
     ventesApi.accepterDevis
       .mockRejectedValueOnce(refus403({ detail: 'Client en blocage crédit.', credit_hold: true }))
       .mockResolvedValueOnce({ data: {} })
-    ouvrir('admin')
+    await ouvrir('admin')
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Sami')
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
     await user.click(await screen.findByRole('button', { name: /Passer outre/ }))
@@ -123,11 +124,41 @@ describe('ADEV15 — « Passer outre » à l\'acceptation', () => {
     ventesApi.accepterDevis.mockRejectedValueOnce(refus403({
       detail: 'Avertissement de vente bloquant : client litigieux.', sale_warning: true,
     }))
-    ouvrir('commercial')
+    await ouvrir('commercial')
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Sami')
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
     expect(await screen.findByText(/client litigieux/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Passer outre/ })).toBeNull()
+  })
+})
+
+// Rejeu du lot 1 — un devis à deux options accepté « Sans batterie » fêtait le total AVEC batterie.
+describe('Le montant fêté est celui de l\'option acceptée', () => {
+  const accepter = async (extra, option) => {
+    const user = userEvent.setup()
+    ventesApi.accepterDevis.mockResolvedValueOnce({ data: { statut: 'accepte' } })
+    renderListeVentes(DevisList, {
+      devis: [{ ...DEVIS[0], nb_options: 2, total_ttc: 103700, total_affiche: 65900, ...extra }],
+      auth: { role: 'admin', role_nom: 'admin', permissions: ['ventes_valider'] },
+    })
+    await choisir(screen.getByText('DEV-A15').closest('tr'), 'Le client a dit oui')
+    await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Sami')
+    await user.click(screen.getByRole('radio', { name: new RegExp(option) }))
+    await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
+    await waitFor(() => expect(ventesApi.accepterDevis).toHaveBeenCalledTimes(1))
+  }
+  const comparaison_options = { nb_options: 2, sans: { ttc: 37800 }, avec: { ttc: 65900 } }
+
+  it.each([['Sans batterie', 37800], ['Avec batterie', 65900]])('« %s » fête %i MAD', async (option, montant) => {
+    await accepter({ comparaison_options }, option)
+    expect(annoncerAffaireSignee).toHaveBeenCalledWith(expect.objectContaining({ montantTtc: montant }))
+  })
+
+  it('totaux par option absents : aucun montant annoncé, jamais celui de l\'autre option', async () => {
+    const dit = vi.spyOn(toast, 'success')
+    await accepter({ comparaison_options: null }, 'Sans batterie')
+    expect(annoncerAffaireSignee).not.toHaveBeenCalled()
+    await waitFor(() => expect(dit).toHaveBeenCalledWith('Affaire signée — DEV-A15.'))
   })
 })
 
@@ -140,7 +171,7 @@ describe('AERR5 — refus 400 : modale rouverte, erreur sous le champ', () => {
       devis: [{ ...DEVIS[0], mode_installation: 'commercial' }],
       auth: { role: 'admin', role_nom: 'admin', permissions: ['ventes_valider'] },
     })
-    fireEvent.click(within(screen.getByText('DEV-A15').closest('tr')).getByRole('button', { name: /Accepter/ }))
+    await choisir('DEV-A15', 'Le client a dit oui')
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Karim Alaoui')
     await user.type(screen.getByLabelText('ICE'), '1234567890123456')
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
@@ -171,7 +202,7 @@ describe('AERR5 — refus 400 : modale rouverte, erreur sous le champ', () => {
 describe('AERR162 — 409 date future / panne : modale rouverte, saisie gardée', () => {
   const refus409 = (corps) => Object.assign(new Error('409'), { response: { status: 409, data: corps } })
   const ouvrirEtConfirmer = async (user) => {
-    ouvrir('admin')
+    await ouvrir('admin')
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'M. Alami')
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
   }
@@ -211,7 +242,7 @@ describe('VNT80 — acceptation refusée : vente active existante', () => {
       auth: { role: 'admin', role_nom: 'admin', permissions: ['ventes_valider'] },
     })
     const row = screen.getByText('DEV-A15').closest('tr')
-    fireEvent.click(within(row).getByRole('button', { name: /Accepter/ }))
+    await choisir(row, 'Le client a dit oui')
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Sami')
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
     const alerte = await screen.findByRole('alert')
@@ -239,11 +270,11 @@ describe("ADEV34 — date d'acceptation locale", () => {
     todayLocalIso.mockImplementation(reelle)
   })
 
-  it("à 23:30 UTC la veille : champ = date locale du jour, max = aujourd'hui", () => {
+  it("à 23:30 UTC la veille : champ = date locale du jour, max = aujourd'hui", async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-07T23:30:00Z'))
     todayLocalIso.mockImplementation(() => '2026-10-08')
-    ouvrir('admin')
+    await ouvrir('admin')
     const champ = screen.getByLabelText("Date d'acceptation")
     expect(new Date().toISOString().slice(0, 10)).toBe('2026-10-07')
     expect(champ.value).toBe('2026-10-08')
@@ -258,7 +289,7 @@ describe("ADEV34 — date d'acceptation locale", () => {
       response: { status: 400, data: { date_acceptation: [message] } },
     }))
     const user = userEvent.setup()
-    ouvrir('admin')
+    await ouvrir('admin')
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), 'Sami')
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
     await waitFor(() => expect(erreur).toHaveBeenCalledWith(message))

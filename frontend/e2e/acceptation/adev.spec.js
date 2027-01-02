@@ -613,7 +613,8 @@ etape('P6.1', ['ADEV43'], async ({ page, context, suivi, testInfo }) => {
     expect(await envoyes(), 'envoyés au tableau de bord (V1 non comptée)').toBe(n0)
     // Écran : la ligne de la V1 n'offre ni Refuser, ni Accepter, ni Relancer, ni Copier le lien, et dit « Remplacée par ».
     await voirListe(page, context, lead.nom) // le nom du client rassemble V1 et V2
-    // Les versions remplacées sont masquées par défaut (U7) : on les affiche.
+    // Les versions remplacées sont masquées par défaut (U7) : on les affiche, depuis « Filtres ».
+    await page.getByRole('button', { name: 'Filtres', exact: true }).click({ timeout: 60_000 })
     const voir = page.getByRole('button', { name: /Voir les versions remplacées/ })
     await expect(voir).toBeVisible({ timeout: 60_000 })
     await voir.click()
@@ -626,9 +627,8 @@ etape('P6.1', ['ADEV43'], async ({ page, context, suivi, testInfo }) => {
     await expect(ligne.getByText(/Copier le lien/)).toHaveCount(0)
     // PERSISTANCE : F5, même constat ; la V2 garde ses gestes (envoyée).
     await page.reload()
-    const bascule = page.getByRole('button', { name: /versions remplacées/ })
-    await expect(bascule).toBeVisible({ timeout: 60_000 })
-    if (/^Voir/.test((await bascule.innerText()).trim())) await bascule.click()
+    // Le filtre est gardé dans l'adresse : rien à rouvrir.
+    await expect(page.getByRole('button', { name: 'Retirer le filtre Versions remplacées affichées' })).toBeVisible({ timeout: 60_000 })
     await expect(page.locator(`#devis-row-${v1.id}`).getByTestId('devis-remplacee-par')).toBeVisible({ timeout: 60_000 })
     await expect(page.locator(`#devis-row-${v2.id}`).getByRole('button', { name: /Accepter/ })).toBeVisible()
     void suivi

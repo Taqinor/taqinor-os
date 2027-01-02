@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
-import { cleanup, render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, act, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -76,7 +76,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.devis' }))
 
 import DevisList from './DevisList'
-import { renderListAvecStore } from './devisList.testHelpers.jsx'
+import { choisir, contenuDuMenu, ouvrirDetails, ouvrirFiltres, ouvrirMenu, renderListAvecStore } from './devisList.testHelpers.jsx'
 import ventesApi from '../../api/ventesApi'
 import { fetchDevis } from '../../features/ventes/store/ventesSlice'
 import crmApi from '../../api/crmApi'
@@ -89,6 +89,7 @@ import { toast } from '../../ui'
 // uniquement — aucune assertion n'est modifiée.
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { formatMAD } from '../../lib/format'
+import { montantListe } from './devisList/ouEnEst.js'
 import { exempleContrat, documentContrat } from '../../test/fixtures/contractSamples'
 import { apercuNeuf } from '../../test/fixtures/apercuVenteNeuve'
 // NTI18N12 — bascule de locale réelle pour le bloc de tests « calendrier
@@ -110,13 +111,13 @@ function makeStore({
   })
 }
 
-function renderList(opts, initialEntries = ['/ventes/devis']) {
+function renderList(opts, initialEntries = ['/ventes/devis'], ficheId = null) {
   const store = makeStore(opts)
   return render(
     <Provider store={store}>
       <MemoryRouter initialEntries={initialEntries}>
         <ThemeProvider>
-          <DevisList />
+          <DevisList ficheId={ficheId} />
         </ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -185,7 +186,7 @@ describe('DevisList — raccourci « a » sous une boîte (AERR14)', () => {
       }],
       permissions: ['ventes_valider'],
     }, ['/ventes/devis?devis=77'])
-    fireEvent.click(within(screen.getByText('DEV-AERR14').closest('tr')).getByRole('button', { name: /Accepter/ }))
+    fireEvent.click(within(screen.getByRole('complementary')).getByRole('button', { name: 'Il a dit oui' }))
     await screen.findByText(/Accepter le devis — DEV-AERR14/)
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(screen.queryByText(/Générer le PDF — DEV-AERR14/)).toBeNull()
@@ -199,7 +200,6 @@ describe('DevisList — raccourci « a » sous une boîte (AERR14)', () => {
 
 describe('DevisList — approuver la remise (AERR16)', () => {
   it('Approuver la remise : confirmation nommée, Annuler ⇒ aucun POST', async () => {
-    const user = userEvent.setup()
     const approuver = vi.spyOn(ventesApi, 'approuverRemise').mockResolvedValue({ data: {} })
     const demande = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderList({
@@ -210,8 +210,7 @@ describe('DevisList — approuver la remise (AERR16)', () => {
       }],
     })
     const row = screen.getByText('DEV-2026-11-0007').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Approuver la remise/ }))
+    await choisir(row, /Approuver la remise/)
     await waitFor(() => expect(demande).toHaveBeenCalledWith(
       'Approuver la remise de 12 % du devis DEV-2026-11-0007 ?'))
     expect(approuver).not.toHaveBeenCalled()
@@ -239,7 +238,28 @@ describe('DevisList — rendu des données (J141)', () => {
 })
 
 describe('DevisList — PVAB : devis à deux options, total « sans / avec »', () => {
-  it('affiche les DEUX totaux séparés par « / » quand la comparaison est servie', () => {
+  // Revue du 02/01/2027 (G1) — signé, l'option signée est seule ; avant, le montant en grand est `total_affiche`.
+  const DEUX = {
+    id: 43, reference: 'DEV-202612-0043', client_nom: 'ACME', date_creation: '2026-12-20', nb_options: 2, version: 1,
+    comparaison_options: { nb_options: 2, sans: { ttc: 68900 }, avec: { ttc: 73900 }, roi: null },
+  }
+  it.each([
+    ['signé avec batterie', { statut: 'accepte', option_acceptee: 'avec_batterie', total_affiche: 73900 }, 73900, null],
+    ['signé sans batterie', { statut: 'accepte', option_acceptee: 'sans_batterie', total_affiche: 68900 }, 68900, null],
+    ['envoyé, l’option avec en avant', { statut: 'envoye', total_affiche: 73900 }, 73900, [68900, 'sans']],
+    ['envoyé, l’option réseau en avant', { statut: 'envoye', total_affiche: 68900 }, 68900, [73900, 'avec']],
+  ])('%s : la liste et le panneau disent le même montant en grand', (_nom, extra, grand, autre) => {
+    renderList({ loading: false, devis: [{ ...DEUX, ...extra }] })
+    const attendu = montantListe(grand) + (autre ? ` ou ${montantListe(autre[0])} ${autre[1]} batterie` : '')
+    const cellule = screen.getByText(DEUX.reference).closest('tr').querySelector('td[data-label="Total TTC"]')
+    expect(cellule.textContent).toBe(attendu)
+    const panneau = ouvrirDetails(DEUX.reference)
+    const montant = panneau.querySelector('.devis-montant')
+    expect(montant.textContent).toBe(attendu)
+    expect(within(montant.parentElement).queryByText(/ou /) === null).toBe(!autre)
+  })
+
+  it('affiche les DEUX totaux (« ou … avec batterie ») quand la comparaison est servie', () => {
     renderList({
       loading: false,
       devis: [{
@@ -257,9 +277,8 @@ describe('DevisList — PVAB : devis à deux options, total « sans / avec »', 
     const row = screen.getByText('DEV-202608-0015').closest('tr')
     const cellule = row.querySelector('td[data-label="Total TTC"]')
     // Les deux montants, dans l'ordre sans / avec — jamais la somme 77 584.
-    expect(cellule.textContent).toContain(`${formatMAD(42180)} / ${formatMAD(60250)}`)
-    expect(cellule.textContent).not.toContain(formatMAD(77584))
-    expect(within(row).getByText('2 options')).toBeVisible()
+    expect(cellule.textContent).toBe(`${montantListe(42180)} ou ${montantListe(60250)} avec batterie`)
+    expect(cellule.textContent).not.toContain(montantListe(77584))
   })
 
   it('sans comparaison servie, retombe sur total_affiche (jamais total_ttc sommé)', () => {
@@ -273,8 +292,8 @@ describe('DevisList — PVAB : devis à deux options, total « sans / avec »', 
     })
     const row = screen.getByText('DEV-202608-0016').closest('tr')
     const cellule = row.querySelector('td[data-label="Total TTC"]')
-    expect(cellule.textContent).toContain(formatMAD(42180))
-    expect(cellule.textContent).not.toContain(formatMAD(77584))
+    expect(cellule.textContent).toContain(montantListe(42180))
+    expect(cellule.textContent).not.toContain(montantListe(77584))
   })
 })
 
@@ -285,14 +304,14 @@ describe('DevisList — WIR21 : vues sauvegardées côté serveur', () => {
   }]
 
   it('affiche le bouton « Vues » (ViewsManagerPopover) au lieu des chips localStorage', async () => {
-    renderList({ loading: false, devis: oneDevis })
+    renderList({ loading: false, devis: oneDevis }); ouvrirFiltres()
     expect(await screen.findByTestId('uxviews-open-btn')).toBeInTheDocument()
     await waitFor(() => expect(uxviewsApi.listSavedViews).toHaveBeenCalledWith('ventes.devis', expect.objectContaining({ page: 1 })))
   })
 
   it('« Enregistrer cette vue » crée une SavedView serveur (ecran ventes.devis)', async () => {
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('Mes devis envoyés')
-    renderList({ loading: false, devis: oneDevis })
+    renderList({ loading: false, devis: oneDevis }); ouvrirFiltres()
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer cette vue/ }))
     await waitFor(() => expect(uxviewsApi.createSavedView).toHaveBeenCalledWith(expect.objectContaining({
       ecran: 'ventes.devis', nom: 'Mes devis envoyés', visibilite: 'PERSONNELLE',
@@ -310,14 +329,24 @@ describe('DevisList — U5 : factures + bon de commande générés', () => {
         date_creation: '2026-07-01', total_ttc: 50000, nb_options: 1, version: 1,
         factures_liees: [
           { id: 11, reference: 'FAC-2026-07-0011', statut: 'emise', statut_display: 'Émise', type_facture: 'acompte' },
+          { id: 12, reference: 'FAC-2026-07-0012', statut: 'emise', statut_display: 'Émise', statut_affiche: 'en_retard', statut_affiche_display: 'En retard' },
+          { id: 13, reference: 'FAC-2026-07-0013', statut: 'brouillon', statut_display: 'Brouillon' },
+          { id: 14, reference: 'FAC-2026-07-0014', statut: 'payee', statut_display: 'Payée' },
         ],
         bon_commande_etat: { exists: true, id: 5, reference: 'BC-2026-07-0005', statut: 'confirme', statut_display: 'Confirmé', mismatch: false },
       }],
     })
-    const row = screen.getByText('DEV-2026-07-0007').closest('tr')
+    const row = ouvrirDetails('DEV-2026-07-0007')
     // La facture liée apparaît avec sa référence et son libellé de statut.
     expect(within(row).getByText(/FAC-2026-07-0011/)).toBeVisible()
     expect(within(row).getByText(/Émise/)).toBeVisible()
+    // Mêmes couleurs et même statut que la liste des factures : « Émise » n'est plus verte, l'échue est « En retard ».
+    const ton = (ref) => within(row).getByText(new RegExp(ref)).querySelector('span[aria-hidden]').className
+    expect(within(row).getByText('FAC-2026-07-0012 · En retard')).toBeVisible()
+    expect(ton('FAC-2026-07-0011')).toMatch(/bg-info/)
+    expect(ton('FAC-2026-07-0012')).toMatch(/bg-destructive/)
+    expect(ton('FAC-2026-07-0013')).toMatch(/bg-muted-foreground/)
+    expect(ton('FAC-2026-07-0014')).toMatch(/bg-success/)
     // Le bon de commande lié apparaît aussi.
     expect(within(row).getByText('BC-2026-07-0005')).toBeVisible()
   })
@@ -360,20 +389,19 @@ describe('DevisList — U7 : révisions remplacées masquées par défaut', () =
   })
 
   it('réaffiche la révision remplacée, badgée « Remplacé », via la bascule', () => {
-    renderList({ loading: false, devis: data() })
+    renderList({ loading: false, devis: data() }); ouvrirFiltres()
     const toggle = screen.getByRole('button', { name: /Voir les versions remplacées \(1\)/ })
     fireEvent.click(toggle)
-    const row = screen.getByText('DEV-V1').closest('tr')
-    expect(within(row).getByText('Remplacé')).toBeVisible()
-    // Le lien « remplacé par DEV-V2 » est présent dans la ligne remplacée.
-    expect(within(row).getByText('DEV-V2')).toBeVisible()
+    expect(within(screen.getByText('DEV-V1').closest('tr')).getByText('Remplacé')).toBeVisible()
+    // « Remplacé par DEV-V2 » est dans les détails de la ligne remplacée.
+    expect(within(ouvrirDetails('DEV-V1')).getByText('Remplacé par').parentElement).toHaveTextContent('Remplacé parDEV-V2')
   })
 
   it('P95-04 — la recherche montre le devis ACCEPTÉ en cours de révision, jamais un autre remplacé', () => {
     const [v1, v2] = data()
     renderList({ loading: false, devis: [{ ...v1, statut: 'accepte' }, v2, { ...v1, id: 3, reference: 'DEV-V1-ENVOYE' }] })
     expect(screen.queryByText('DEV-V1')).toBeNull()
-    fireEvent.change(screen.getByPlaceholderText(/Rechercher/i), { target: { value: 'DEV-V1' } })
+    fireEvent.change(screen.getByLabelText('Rechercher un devis'), { target: { value: 'DEV-V1' } })
     expect(within(screen.getByText('DEV-V1').closest('tr')).getByText('Remplacé')).toBeVisible()
     expect(screen.queryByText('DEV-V1-ENVOYE')).toBeNull()
   })
@@ -390,7 +418,7 @@ describe('DevisList — WR1/QX26 : refus passe par l\'action dédiée refuser() 
       }],
     })
     const row = screen.getByText('DEV-REFUS').closest('tr')
-    fireEvent.click(within(row).getByRole('button', { name: /Refuser/ }))
+    await choisir(row, 'Le client a dit non')
     await waitFor(() => {
       expect(screen.getByText(/Refuser le devis — DEV-REFUS/)).toBeVisible()
     })
@@ -409,7 +437,7 @@ describe('DevisList — WR1/QX26 : refus passe par l\'action dédiée refuser() 
       }],
     })
     const row = screen.getByText('DEV-REFUS').closest('tr')
-    fireEvent.click(within(row).getByRole('button', { name: /Refuser/ }))
+    await choisir(row, 'Le client a dit non')
     await waitFor(() => expect(crmApi.getMotifsPerte).toHaveBeenCalled())
     await user.click(screen.getByRole('combobox'))
     await waitFor(() => expect(screen.getByText('Trop cher')).toBeVisible())
@@ -440,7 +468,7 @@ describe('DevisList — QG1 : ouverture automatique du PDF après « Générer �
     })
 
     const row = screen.getByText('DEV-PDF-AUTO').closest('tr')
-    fireEvent.click(within(row).getByTitle('Générer le PDF (choix du format)'))
+    await choisir(row, 'Voir le PDF')
 
     // La modale de format s'ouvre — on lance la génération.
     const dialog = await screen.findByRole('dialog')
@@ -464,7 +492,7 @@ describe('DevisList — ACAL1236 : le sondage du PDF survit à un sondage manqu�
   const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
   const lancer = async () => {
     renderList({ loading: false, devis: [{ id: 99, reference: 'DEV-PDF-502', client_nom: 'ACME', statut: 'brouillon', date_creation: '2026-07-01', total_ttc: 3000, nb_options: 1, version: 1 }] })
-    fireEvent.click(within(screen.getByText('DEV-PDF-502').closest('tr')).getByTitle('Générer le PDF (choix du format)'))
+    await choisir('DEV-PDF-502', 'Voir le PDF')
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Générer/ }))
   }
   beforeEach(() => {
@@ -499,16 +527,8 @@ describe('DevisList — ACAL1236 : le sondage du PDF survit à un sondage manqu�
 })
 
 describe('DevisList — U8 : état du bon de commande + incohérence', () => {
-  // APX17 — les signaux SECONDAIRES du statut (option acceptée, proposition
-  // signée, état du BC, incohérence, boucle « pris en charge ») ne sont plus
-  // EMPILÉS dans la cellule : ils vivent dans un Popover « Détails », ce qui
-  // rend la hauteur de ligne stable (et le scroll juste au-delà de ~100 devis,
-  // le moteur DataTable estimant une hauteur constante). L'anomalie de BC
-  // reste signalée SUR la ligne ; le détail s'ouvre au clic.
-  const ouvrirDetails = async (row) => {
-    await userEvent.click(within(row).getByRole('button', { name: /Détails du statut/ }))
-  }
-
+  // APX17 / V-B-04 — les signaux SECONDAIRES du statut sont dans le devis ouvert à côté (hauteur de ligne stable) ;
+  // l'anomalie de BC, elle, reste dite SUR la ligne.
   it('affiche le statut du BC et avertit quand un devis accepté a un BC annulé', async () => {
     renderList({
       loading: false,
@@ -519,9 +539,10 @@ describe('DevisList — U8 : état du bon de commande + incohérence', () => {
       }],
     })
     const row = screen.getByText('DEV-BC-ANN').closest('tr')
-    await ouvrirDetails(row)
-    expect(await screen.findByText(/BC : Annulé/)).toBeVisible()
-    expect(screen.getByText('Devis accepté mais BC annulé')).toBeVisible()
+    expect(within(row).getByText(/bon de commande annulé/i)).toBeVisible()
+    const panneau = within(ouvrirDetails('DEV-BC-ANN'))
+    expect(panneau.getByText(/BC : Annulé/)).toBeVisible()
+    expect(panneau.getByText('Devis accepté mais BC annulé')).toBeVisible()
   })
 
   it('avertit quand un devis accepté n\'a aucun bon de commande', async () => {
@@ -534,8 +555,8 @@ describe('DevisList — U8 : état du bon de commande + incohérence', () => {
       }],
     })
     const row = screen.getByText('DEV-BC-NONE').closest('tr')
-    await ouvrirDetails(row)
-    expect(await screen.findByText('Devis accepté sans bon de commande')).toBeVisible()
+    expect(within(row).getByText(/sans bon de commande/i)).toBeVisible()
+    expect(within(ouvrirDetails('DEV-BC-NONE')).getByText('Devis accepté sans bon de commande')).toBeVisible()
   })
 
   it('n\'avertit pas quand le BC est confirmé sur un devis accepté', async () => {
@@ -547,9 +568,7 @@ describe('DevisList — U8 : état du bon de commande + incohérence', () => {
         bon_commande_etat: { exists: true, id: 10, reference: 'BC-10', statut: 'confirme', statut_display: 'Confirmé', mismatch: false },
       }],
     })
-    const row = screen.getByText('DEV-BC-OK').closest('tr')
-    await ouvrirDetails(row)
-    expect(await screen.findByText(/BC : Confirmé/)).toBeVisible()
+    expect(within(ouvrirDetails('DEV-BC-OK')).getByText(/BC : Confirmé/)).toBeVisible()
     expect(screen.queryByText(/BC annulé|sans bon de commande/)).toBeNull()
   })
 })
@@ -561,12 +580,10 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
   }])
 
   it('ACNC13 / L92K-4 — un seul envoi tant que le premier court, l’attente est dite ; après une réponse perdue, même clé, fenêtre rouverte comprise', async () => {
-    const user = userEvent.setup()
     let perdre; ventesApi.dupliquerVariante.mockClear().mockImplementationOnce(() => new Promise((_, refuser) => { perdre = refuser }))
     renderList({ loading: false, devis: draft(), role_nom: 'Directeur' })
     const envoyer = async () => {
-      await user.click(within(screen.getByText('DEV-VAR').closest('tr')).getByRole('button', { name: /Plus d'actions/ }))
-      await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+      await choisir('DEV-VAR', /Variante/)
       await waitFor(() => expect(screen.getByLabelText(/Pourcentage de variation/).value).toBe('25'))
       fireEvent.click(screen.getByRole('button', { name: /Créer les variantes/ }))
     }
@@ -581,12 +598,10 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
   })
 
   it('ouvre une modale pré-remplie depuis la config société (variante_pct)', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: draft(), role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir', 'parametres_modifier'] })
     const row = screen.getByText('DEV-VAR').closest('tr')
     // VX20 — « Variante » vit désormais dans le menu « Plus d'actions ».
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+    await choisir(row, /Variante/)
     // La config est lue (GET variante-config) et le % pré-rempli à 25.
     await waitFor(() => {
       expect(ventesApi.getVarianteConfig).toHaveBeenCalled()
@@ -601,10 +616,8 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
     // C-AERR-VER1-165 — mutant : remettre `Math.round` ⇒ 18.
     ventesApi.getVarianteConfig.mockResolvedValueOnce({ data: { variante_pct: '17.50' } })
     ventesApi.dupliquerVariante.mockClear()
-    const user = userEvent.setup()
     renderList({ loading: false, devis: draft(), role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir', 'parametres_modifier'] })
-    await user.click(within(screen.getByText('DEV-VAR').closest('tr')).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+    await choisir('DEV-VAR', /Variante/)
     const input = await screen.findByLabelText(/Pourcentage de variation/)
     await waitFor(() => { expect(input.value).toBe('17.5') })
     fireEvent.click(screen.getByRole('button', { name: /Créer les variantes/ }))
@@ -613,11 +626,9 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
   })
 
   it('crée les variantes avec le % puis ouvre la comparaison (panneau versions)', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: draft(), role_nom: 'Commercial responsable' })
     const row = screen.getByText('DEV-VAR').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+    await choisir(row, /Variante/)
     await screen.findByLabelText(/Pourcentage de variation/)
     fireEvent.click(screen.getByRole('button', { name: /Créer les variantes/ }))
     await waitFor(() => {
@@ -633,13 +644,11 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
   })
 
   it('rend le champ % en lecture seule pour un rôle non autorisé', async () => {
-    const user = userEvent.setup()
     // ADRG19 — le Commercial porte `ventes_modifier` (le geste Variante l'exige).
     renderList({ loading: false, devis: draft(), role: 'commercial', role_nom: 'Commercial',
       permissions: ['ventes_voir', 'prix_vente_voir', 'ventes_modifier'] })
     const row = screen.getByText('DEV-VAR').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+    await choisir(row, /Variante/)
     const input = await screen.findByLabelText(/Pourcentage de variation/)
     expect(input).toHaveAttribute('readonly')
   })
@@ -651,8 +660,7 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
     renderList({ loading: false, devis: draft(), role: 'responsable', role_nom: 'Rôle sans montants',
       permissions: ['ventes_voir', 'ventes_modifier'] })
     const row = screen.getByText('DEV-VAR').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+    await choisir(row, /Variante/)
     expect(await screen.findByText('Pourcentage de variation : réservé')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Pourcentage de variation/)).toBeNull()
     await user.click(screen.getByRole('button', { name: /Créer les variantes/ }))
@@ -668,11 +676,9 @@ describe('DevisList — GAMMES : créer une variante de gamme', () => {
   }])
 
   it('ouvre une modale aux libellés LIBRES (défauts Essentielle / Premium)', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: draft(), role_nom: 'Directeur' })
     const row = screen.getByText('DEV-GAM').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Créer une variante de gamme/ }))
+    await choisir(row, /Créer une variante de gamme/)
     const nom = await screen.findByLabelText(/Nom de la nouvelle gamme/)
     const nomSource = screen.getByLabelText(/Nom de la gamme de ce devis/)
     expect(nom.value).toBe('Premium')
@@ -682,11 +688,9 @@ describe('DevisList — GAMMES : créer une variante de gamme', () => {
   })
 
   it('crée la gamme avec le libellé saisi puis ouvre la comparaison', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: draft(), role_nom: 'Commercial responsable' })
     const row = screen.getByText('DEV-GAM').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Créer une variante de gamme/ }))
+    await choisir(row, /Créer une variante de gamme/)
     const nom = await screen.findByLabelText(/Nom de la nouvelle gamme/)
     fireEvent.change(nom, { target: { value: 'Confort Atlas' } })
     fireEvent.click(screen.getByRole('button', { name: /Créer la gamme/ }))
@@ -704,11 +708,9 @@ describe('DevisList — GAMMES : créer une variante de gamme', () => {
   })
 
   it('la case « Recommander » désigne la NOUVELLE gamme', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: draft(), role_nom: 'Directeur' })
     const row = screen.getByText('DEV-GAM').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Créer une variante de gamme/ }))
+    await choisir(row, /Créer une variante de gamme/)
     await screen.findByLabelText(/Nom de la nouvelle gamme/)
     fireEvent.click(screen.getByRole('checkbox', { name: /Recommander la nouvelle gamme/ }))
     fireEvent.click(screen.getByRole('button', { name: /Créer la gamme/ }))
@@ -799,19 +801,16 @@ describe('DevisList — QG11/QG12 : design 3D (roof_layout) lecture seule', () =
   }])
 
   it('affiche l\'action « Design 3D » dans le menu « Plus » et ouvre le panneau en lecture seule', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: withRoof() })
     const row = screen.getByText('DEV-ROOF').closest('tr')
     // VX20 — « Design 3D » vit désormais dans le menu « Plus d'actions ».
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /^Design 3D$/ }))
+    await choisir(row, /^Design 3D$/)
     // Le plan SVG (RoofViewer) apparaît dans le détail.
     expect(screen.getByTestId('roofviewer-svg')).toBeTruthy()
     expect(screen.getByText(/Design 3D de la toiture — DEV-ROOF/)).toBeTruthy()
   })
 
   it('n\'affiche AUCUNE action design 3D quand le devis n\'a pas de roof_layout', async () => {
-    const user = userEvent.setup()
     renderList({
       loading: false,
       devis: [{
@@ -820,20 +819,14 @@ describe('DevisList — QG11/QG12 : design 3D (roof_layout) lecture seule', () =
       }],
     })
     const row = screen.getByText('DEV-NOROOF').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    expect(await screen.findByRole('menu')).toBeTruthy()
-    expect(screen.queryByRole('menuitem', { name: /Design 3D/ })).toBeNull()
+    expect((await contenuDuMenu(row)).toutes.join()).not.toMatch(/design 3D/i)
   })
 
   it('ouvre la fenêtre plein écran (/ventes/devis/:id/3d) via l\'affordance', async () => {
-    const user = userEvent.setup()
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     renderList({ loading: false, devis: withRoof() })
     const row = screen.getByText('DEV-ROOF').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole(
-      'menuitem', { name: /Ouvrir le design 3D de DEV-ROOF dans une fenêtre/ },
-    ))
+    await choisir(row, /Ouvrir le design 3D de DEV-ROOF dans une fenêtre/)
     expect(openSpy).toHaveBeenCalledWith('/ventes/devis/30/3d', '_blank', 'noopener')
     openSpy.mockRestore()
   })
@@ -841,7 +834,6 @@ describe('DevisList — QG11/QG12 : design 3D (roof_layout) lecture seule', () =
 
 describe('DevisList — WR2/QJR531 : copier le lien de proposition = envoi (D-QJR5-3)', () => {
   it('appelle shareLinkDevis avec envoi, copie l\'URL publique et recharge la liste', async () => {
-    const user = userEvent.setup()
     const writeText = vi.fn(() => Promise.resolve())
     // navigator.clipboard peut être un getter en lecture seule selon la version
     // de jsdom → defineProperty (configurable) au lieu d'Object.assign qui jette.
@@ -856,11 +848,8 @@ describe('DevisList — WR2/QJR531 : copier le lien de proposition = envoi (D-QJ
       }],
     })
     const row = screen.getByText('DEV-SHARE').closest('tr')
-    // VX20 — « Copier le lien de la proposition » vit désormais dans le menu
-    // « Plus d'actions ».
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
     const fetchAvant = fetchDevis.mock.calls.length
-    await user.click(await screen.findByRole('menuitem', { name: /Copier le lien de la proposition/ }))
+    await choisir(row, /Copier le lien du client/)
     await waitFor(() => {
       // QJR531 — copier le lien CLIENT = envoi (mark_devis_sent côté serveur).
       expect(ventesApi.shareLinkDevis).toHaveBeenCalledWith(40, { envoi: true })
@@ -876,7 +865,6 @@ describe('DevisList — WR2/QJR531 : copier le lien de proposition = envoi (D-QJ
   })
 
   it('« Copier l\'aperçu interne » reste SANS envoi', async () => {
-    const user = userEvent.setup()
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText }, configurable: true, writable: true,
@@ -893,8 +881,7 @@ describe('DevisList — WR2/QJR531 : copier le lien de proposition = envoi (D-QJ
       }],
     })
     const row = screen.getByText('DEV-SHARE').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Copier l.aperçu interne/ }))
+    await choisir(row, /Lien interne, sans prévenir/)
     await waitFor(() => {
       expect(ventesApi.shareLinkDevis).toHaveBeenCalledWith(40)
     })
@@ -905,7 +892,6 @@ describe('DevisList — WR2/QJR531 : copier le lien de proposition = envoi (D-QJ
   })
 
   it('AERR9 — writeText rejeté : pas de « Lien copié », l\'URL est affichée', async () => {
-    const user = userEvent.setup()
     const writeText = vi.fn(() => Promise.reject(new Error('NotAllowedError')))
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText }, configurable: true, writable: true,
@@ -920,8 +906,7 @@ describe('DevisList — WR2/QJR531 : copier le lien de proposition = envoi (D-QJ
       }],
     })
     const row = screen.getByText('DEV-SHARE').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Copier le lien de la proposition/ }))
+    await choisir(row, /Copier le lien du client/)
     await waitFor(() => { expect(avertit).toHaveBeenCalled() })
     const [message, opts] = avertit.mock.calls.at(-1)
     expect(message).toContain('Copie impossible — devis marqué envoyé')
@@ -942,10 +927,10 @@ describe('DevisList — XSAL16 : résumé d\'engagement par section', () => {
         engagement: { prix: { seconds: 120, hits: 4 }, etude: { seconds: 15, hits: 1 } },
       }],
     })
-    const row = screen.getByText('DEV-ENGAGE').closest('tr')
+    const row = ouvrirDetails('DEV-ENGAGE')
     // Section la plus engagée (prix, 120s → 2 min) en premier.
-    expect(within(row).getByText(/2 min sur prix/)).toBeVisible()
-    expect(within(row).getByText(/15 s sur étude/)).toBeVisible()
+    expect(within(row).getByText('Le prix').parentElement).toHaveTextContent('Le prix2 min')
+    expect(within(row).getByText('Les économies').parentElement).toHaveTextContent('Les économies15 s')
   })
 
   it('n\'affiche aucun résumé sans beacon (engagement vide)', () => {
@@ -957,7 +942,7 @@ describe('DevisList — XSAL16 : résumé d\'engagement par section', () => {
         engagement: {},
       }],
     })
-    const row = screen.getByText('DEV-NOENGAGE').closest('tr')
+    const row = ouvrirDetails('DEV-NOENGAGE')
     expect(within(row).queryByText(/sur prix|sur étude/)).toBeNull()
   })
 })
@@ -972,7 +957,7 @@ describe('DevisList — VX216(a) : seam devis↔chantier visible côté vendeur'
         chantier: { id: 5, reference: 'CH-2026-07-0005', statut: 'en_cours' },
       }],
     })
-    const row = screen.getByText('DEV-VX216-A').closest('tr')
+    const row = ouvrirDetails('DEV-VX216-A')
     expect(within(row).getByText('Chantier en cours (compo gelée)')).toBeVisible()
   })
 
@@ -985,12 +970,11 @@ describe('DevisList — VX216(a) : seam devis↔chantier visible côté vendeur'
         chantier: { id: 6, reference: 'CH-2026-07-0006', statut: 'cloture' },
       }],
     })
-    const row = screen.getByText('DEV-VX216-B').closest('tr')
+    const row = ouvrirDetails('DEV-VX216-B')
     expect(within(row).queryByText('Chantier en cours (compo gelée)')).toBeNull()
   })
 
   it('« Réviser (nouvelle version) » avertit (toast.warning) quand un chantier en cours est lié', async () => {
-    const user = userEvent.setup()
     const warnSpy = vi.spyOn(toast, 'warning')
     renderList({
       loading: false,
@@ -1002,14 +986,13 @@ describe('DevisList — VX216(a) : seam devis↔chantier visible côté vendeur'
       }],
     })
     const row = screen.getByText('DEV-VX216-C').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(screen.getByRole('menuitem', { name: /Réviser/ }))
+    await choisir(row, /Réviser/)
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('CH-2026-07-0007'))
   })
 })
 
-describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule Référence à 2 niveaux', () => {
-  it('un devis brouillon montre au plus 5 boutons visibles + le menu « Plus d\'actions »', () => {
+describe('DevisList — V-E-10 : UNE action visible + le menu, cellule Référence à 2 niveaux', () => {
+  it('un devis brouillon montre « Envoyer » et le menu « Plus d\'actions »', () => {
     renderList({
       loading: false,
       devis: [{
@@ -1020,12 +1003,11 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
     const row = screen.getByText('DEV-VX140-A').closest('tr')
     const actionsCell = row.cells[row.cells.length - 1]
     const buttons = within(actionsCell).getAllByRole('button')
-    // PDF, Envoyer, Générer facture (désactivé), Plus d'actions = 4 boutons visibles.
-    expect(buttons.length).toBeLessThanOrEqual(5)
-    expect(within(actionsCell).getByRole('button', { name: /Plus d'actions/ })).toBeVisible()
+    expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()))
+      .toEqual(['Envoyer', "Plus d'actions — DEV-VX140-A"])
   })
 
-  it('un devis envoyé montre au plus 5 boutons visibles + le menu « Plus d\'actions »', () => {
+  it('un devis envoyé montre « Relancer » et le menu « Plus d\'actions »', () => {
     renderList({
       loading: false,
       devis: [{
@@ -1036,11 +1018,11 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
     const row = screen.getByText('DEV-VX140-B').closest('tr')
     const actionsCell = row.cells[row.cells.length - 1]
     const buttons = within(actionsCell).getAllByRole('button')
-    // PDF, Accepter, Refuser, Générer facture (désactivé), Plus d'actions = 5 boutons visibles.
-    expect(buttons.length).toBeLessThanOrEqual(5)
+    expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()))
+      .toEqual(['Relancer', "Plus d'actions — DEV-VX140-B"])
   })
 
-  it('la cellule Référence rend la référence + badges en ligne 1, métadonnées compactes en ligne 2', () => {
+  it('la cellule Client rend le nom en ligne 1, la référence et les versions en ligne 2 ; les lectures dans le devis ouvert', async () => {
     renderList({
       loading: false,
       devis: [{
@@ -1050,20 +1032,17 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
       }],
     })
     const refCell = screen.getByTestId('ref-cell-62')
-    // Ligne 1 : référence + badge de version, en gras.
-    const line1 = refCell.firstElementChild
-    expect(line1.className).toMatch(/font-semibold/)
-    expect(within(line1).getByText('DEV-VX140-C')).toBeVisible()
-    expect(within(line1).getByText('v2')).toBeVisible()
-    // Ligne 2 : métadonnées muted, text-xs, séparées par « · ».
-    const line2 = line1.nextElementSibling
-    expect(line2.className).toMatch(/text-xs/)
-    expect(line2.className).toMatch(/text-muted-foreground/)
-    expect(within(line2).getByText(/Voir les versions/)).toBeVisible()
-    expect(within(line2).getByText(/Consulté ×3/)).toBeVisible()
+    const [line1, line2] = refCell.children
+    expect(line1.textContent).toBe('ACME')
+    // Deux lignes au plus : les rangées ont toutes la même hauteur.
+    expect(refCell.children.length).toBe(2)
+    expect(within(line2).getByText('DEV-VX140-C')).toBeVisible()
+    expect(within(line2).getByText('v2')).toBeVisible()
+    expect((await contenuDuMenu('DEV-VX140-C')).groupes['Versions et variantes']).toContain('Voir les versions')
+    expect(within(ouvrirDetails('DEV-VX140-C')).getByText('Ouvert').parentElement).toHaveTextContent('Ouvert3 fois')
   })
 
-  it('la cellule Référence ne rend pas de ligne 2 quand il n\'y a aucune métadonnée', () => {
+  it('la cellule Client n\'a que la référence en ligne 2 quand il n\'y a aucune métadonnée', () => {
     renderList({
       loading: false,
       devis: [{
@@ -1072,8 +1051,8 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
       }],
     })
     const refCell = screen.getByTestId('ref-cell-63')
-    // Seule la ligne 1 (référence) est présente — pas de deuxième div de métadonnées.
-    expect(refCell.children.length).toBe(1)
+    expect(refCell.children.length).toBe(2)
+    expect(refCell.children[1].textContent).toBe('DEV-VX140-D')
   })
 })
 
@@ -1097,7 +1076,7 @@ describe('DevisList — PUB53 : lien retour Devis → annonce Meta d\'origine', 
 
   it('affiche le badge « Vient de la pub » + lien vers /publicite/ad/:id pour un rôle admin/responsable', () => {
     renderList({ loading: false, devis: withMetaLead(), role: 'admin' })
-    const row = screen.getByText('DEV-PUB53-A').closest('tr')
+    const row = ouvrirDetails('DEV-PUB53-A')
     const link = within(row).getByRole('link', { name: /Vient de la pub/ })
     expect(link).toHaveAttribute('href', '/publicite/ad/120210000000001')
     expect(link).toHaveAttribute('target', '_blank')
@@ -1113,7 +1092,7 @@ describe('DevisList — PUB53 : lien retour Devis → annonce Meta d\'origine', 
         lead: 10, lead_nom: 'Sans Pub',
       }],
     })
-    const row = screen.getByText('DEV-PUB53-B').closest('tr')
+    const row = ouvrirDetails('DEV-PUB53-B')
     expect(within(row).queryByRole('link', { name: /Vient de la pub/ })).toBeNull()
     // Le badge « ↗ Lead » historique reste, lui, inchangé.
     expect(within(row).getByRole('button', { name: /Sans Pub/ })).toBeVisible()
@@ -1121,7 +1100,7 @@ describe('DevisList — PUB53 : lien retour Devis → annonce Meta d\'origine', 
 
   it('masque le badge pour un rôle qui ne voit pas /publicite (ex. commercial)', () => {
     renderList({ loading: false, devis: withMetaLead(), role: 'commercial' })
-    const row = screen.getByText('DEV-PUB53-A').closest('tr')
+    const row = ouvrirDetails('DEV-PUB53-A')
     expect(within(row).queryByRole('link', { name: /Vient de la pub/ })).toBeNull()
     // Le lien retour vers le lead, lui, reste visible (gate distinct).
     expect(within(row).getByRole('button', { name: /Karim B\./ })).toBeVisible()
@@ -1182,11 +1161,10 @@ describe('DevisList — WIR225 : comparaison des variantes servie par le serveur
   ]
 
   it('ouvre le panneau, interroge le serveur et rend les 4 colonnes', async () => {
-    const user = userEvent.setup()
     ventesApi.getVariantes.mockResolvedValueOnce({ data: GROUPE })
     renderList({ loading: false, devis: [SOURCE] })
     const row = screen.getByText('DEV-VAR').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Voir les versions/ }))
+    await choisir(row, 'Voir les versions')
 
     await waitFor(() => expect(ventesApi.getVariantes).toHaveBeenCalledWith(20))
     const table = await screen.findByRole('table', { name: /Comparaison des variantes/ })
@@ -1216,11 +1194,10 @@ describe('DevisList — WIR225 : comparaison des variantes servie par le serveur
     // `a_variantes` etait vrai au chargement de la page, mais le groupe a
     // disparu entre-temps (variantes desactivees) : le serveur rend [] et
     // l'ecran doit le DIRE, jamais inventer une ligne.
-    const user = userEvent.setup()
     ventesApi.getVariantes.mockResolvedValueOnce({ data: [] })
     renderList({ loading: false, devis: [SOURCE] })
     const row = screen.getByText('DEV-VAR').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Voir les versions/ }))
+    await choisir(row, 'Voir les versions')
     expect(await screen.findByText(/aucun groupe de variantes/))
       .toBeInTheDocument()
     expect(screen.queryByRole('table', { name: /Comparaison des variantes/ })).toBeNull()
@@ -1265,10 +1242,9 @@ describe('DevisList — WIR274 : composeur de note manuelle', () => {
     date_creation: '2026-07-01', total_ttc: 1000, nb_options: 1, version: 1,
   }]
 
-  const ouvrirHistorique = async (user) => {
+  const ouvrirHistorique = async () => {
     const row = screen.getByText('DEV-NOTE').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Historique des modifications/ }))
+    await choisir(row, /Historique et notes/)
   }
 
   it('publie la note puis RECHARGE le fil depuis le serveur', async () => {
@@ -1282,7 +1258,7 @@ describe('DevisList — WIR274 : composeur de note manuelle', () => {
         }],
       })
     renderList({ loading: false, devis: DEVIS })
-    await ouvrirHistorique(user)
+    await ouvrirHistorique()
     await waitFor(() => expect(ventesApi.historiqueDevis).toHaveBeenCalledWith(30))
 
     const zone = await screen.findByLabelText(/Ajouter une note/)
@@ -1300,7 +1276,7 @@ describe('DevisList — WIR274 : composeur de note manuelle', () => {
     const user = userEvent.setup()
     ventesApi.historiqueDevis.mockResolvedValue({ data: [] })
     renderList({ loading: false, devis: DEVIS })
-    await ouvrirHistorique(user)
+    await ouvrirHistorique()
     const bouton = await screen.findByRole('button', { name: 'Ajouter la note' })
     expect(bouton).toBeDisabled()
     const zone = screen.getByLabelText(/Ajouter une note/)
@@ -1310,10 +1286,9 @@ describe('DevisList — WIR274 : composeur de note manuelle', () => {
   })
 
   it('un palier « normal » ne voit AUCUN composeur', async () => {
-    const user = userEvent.setup()
     ventesApi.historiqueDevis.mockResolvedValue({ data: [] })
     renderList({ loading: false, devis: DEVIS, role: 'normal', role_nom: 'Commercial' })
-    await ouvrirHistorique(user)
+    await ouvrirHistorique()
     await waitFor(() => expect(ventesApi.historiqueDevis).toHaveBeenCalledWith(30))
     expect(screen.queryByLabelText(/Ajouter une note/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ajouter la note' })).toBeNull()
@@ -1410,28 +1385,28 @@ describe("DevisList — QJR532 : « Éditer » d'un envoyé (liste + Kanban)", (
     rendre([ligne('exemple_envoye')])
     const row = screen.getByText('DEV-202609-0012').closest('tr')
     await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    const item = screen.getByRole('menuitem', { name: /Éditer/ })
+    const item = screen.getByRole('menuitem', { name: /^Modifier$/ })
     expect(item).not.toHaveAttribute('aria-disabled', 'true')
     await user.click(item)
     expect(screen.getByTestId('sonde').textContent).toBe('/ventes/devis/nouveau?edit=413')
   })
 
-  it('accepté : « Éditer » désactivé', async () => {
+  it('accepté : « Modifier » désactivé', async () => {
     const user = userEvent.setup()
     rendre([ligne('exemple_accepte')])
     const row = screen.getByText('DEV-202609-0013').closest('tr')
     await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    expect(screen.getByRole('menuitem', { name: /Éditer/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitem', { name: /^Modifier$/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('Kanban : carte envoyé → navigation ; carte acceptée → toast de la raison, pas de navigation', async () => {
     const user = userEvent.setup()
     const errSpy = vi.spyOn(toast, 'error')
-    rendre([ligne('exemple_envoye'), ligne('exemple_accepte')])
+    rendre([ligne('exemple_envoye'), ligne('exemple_accepte')]); ouvrirFiltres()
     await user.click(screen.getByRole('button', { name: /Board/ }))
     await user.click(screen.getByText('DEV-202609-0013').closest('button'))
     expect(errSpy).toHaveBeenCalledWith('Devis accepté : révisez-le')
-    expect(screen.getByTestId('sonde').textContent).toBe('/ventes/devis')
+    expect(screen.getByTestId('sonde').textContent).toBe('/ventes/devis?vue=board')
     await user.click(screen.getByText('DEV-202609-0012').closest('button'))
     expect(screen.getByTestId('sonde').textContent).toBe('/ventes/devis/nouveau?edit=413')
   })
@@ -1460,7 +1435,7 @@ describe('DevisList — QJR624 : acompte personnalisé → échéancier du devis
       }],
     })
     const row = screen.getByText('DEV-ACPT-624').closest('tr')
-    fireEvent.click(within(row).getByTitle('Générer le PDF (choix du format)'))
+    await choisir(row, 'Voir le PDF')
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /Devis Final/ }))
     fireEvent.click(within(dialog).getByRole('radio', { name: /Acompte personnalisé/ }))
@@ -1481,9 +1456,7 @@ describe('DevisList — QJR624 : acompte personnalisé → échéancier du devis
 // l'action.
 describe('DevisList — QJR639 : pas de « Supprimer » sur un accepté', () => {
   async function menuDe(reference) {
-    const user = userEvent.setup()
-    const row = screen.getByText(reference).closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
+    await ouvrirMenu(reference)
   }
   const base = {
     client_nom: 'ACME', date_creation: '2026-07-01', total_ttc: 1000,
@@ -1552,10 +1525,8 @@ describe('DevisList — QJR659 : partager le PDF vaut envoi', () => {
   })
 
   async function partager(reference) {
-    const user = userEvent.setup()
     const row = screen.getByText(reference).closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(screen.getByRole('menuitem', { name: /Partager le PDF/ }))
+    await choisir(row, /Partager le PDF/)
   }
 
   it('feuille de partage résolue : le devis est marqué envoyé (pdf-partage)', async () => {
@@ -1598,7 +1569,7 @@ describe('DevisList — QJR659 : partager le PDF vaut envoi', () => {
 describe('DevisList — CIQ324 : acceptation C&I (identité d\'entreprise)', () => {
   const ERP = exempleContrat('ventes', 'acceptation_entreprise', 'exemple_erp').corps
 
-  function ouvrirAcceptation(mode, id) {
+  async function ouvrirAcceptation(mode, id) {
     renderList({
       loading: false,
       permissions: ['ventes_valider'],
@@ -1608,14 +1579,13 @@ describe('DevisList — CIQ324 : acceptation C&I (identité d\'entreprise)', () 
         mode_installation: mode,
       }],
     })
-    const row = screen.getByText(`DEV-CIQ324-${id}`).closest('tr')
-    fireEvent.click(within(row).getByRole('button', { name: /Accepter/ }))
+    await choisir(`DEV-CIQ324-${id}`, 'Le client a dit oui')
   }
 
   it('industriel : trois champs, corps avec le bloc `entreprise` du contrat', async () => {
     const user = userEvent.setup()
     ventesApi.accepterDevis.mockClear()
-    ouvrirAcceptation('industriel', 3241)
+    await ouvrirAcceptation('industriel', 3241)
     await user.type(await screen.findByLabelText('Nom de la personne qui accepte'), ERP.nom)
     await user.type(screen.getByLabelText('Raison sociale'), ERP.entreprise.raison_sociale)
     await user.type(screen.getByLabelText('Qualité du signataire'), 'Directeur général')
@@ -1636,7 +1606,7 @@ describe('DevisList — CIQ324 : acceptation C&I (identité d\'entreprise)', () 
   it('commercial : les trois champs sont facultatifs (corps avec valeurs vides)', async () => {
     const user = userEvent.setup()
     ventesApi.accepterDevis.mockClear()
-    ouvrirAcceptation('commercial', 3242)
+    await ouvrirAcceptation('commercial', 3242)
     await user.click(await screen.findByRole('button', { name: /Confirmer l'acceptation/ }))
     await waitFor(() => expect(ventesApi.accepterDevis).toHaveBeenCalledTimes(1))
     expect(ventesApi.accepterDevis.mock.calls[0][1].entreprise)
@@ -1646,7 +1616,7 @@ describe('DevisList — CIQ324 : acceptation C&I (identité d\'entreprise)', () 
   it('résidentiel : aucun champ d\'entreprise, corps d\'aujourd\'hui', async () => {
     const user = userEvent.setup()
     ventesApi.accepterDevis.mockClear()
-    ouvrirAcceptation('residentiel', 3243)
+    await ouvrirAcceptation('residentiel', 3243)
     await screen.findByLabelText('Nom de la personne qui accepte')
     expect(screen.queryByTestId('identite-entreprise')).toBeNull()
     await user.click(screen.getByRole('button', { name: /Confirmer l'acceptation/ }))
@@ -1659,7 +1629,7 @@ describe('DevisList — CIQ324 : acceptation C&I (identité d\'entreprise)', () 
 // T4-U1-014 — deux options : aucune présélection, sauf l'option que le DEVIS recommande (etude_params.recommended_option),
 // dite « recommandée par le devis » ; sans recommandation, « Confirmer » attend un choix.
 describe('DevisList — acceptation à deux options (T4-U1-014)', () => {
-  function ouvrir(id, etude, servi = {}) {
+  async function ouvrir(id, etude, servi = {}) {
     renderList({
       loading: false,
       permissions: ['ventes_valider'],
@@ -1669,13 +1639,13 @@ describe('DevisList — acceptation à deux options (T4-U1-014)', () => {
         mode_installation: 'residentiel', etude_params: etude,
       }],
     })
-    fireEvent.click(within(screen.getByText(`DEV-U1014-${id}`).closest('tr')).getByRole('button', { name: /Accepter/ }))
+    await choisir(`DEV-U1014-${id}`, 'Le client a dit oui')
   }
 
   it('sans recommandation : rien de coché, « Confirmer » désactivé jusqu’au choix', async () => {
     const user = userEvent.setup()
     ventesApi.accepterDevis.mockClear()
-    ouvrir(14001, {})
+    await ouvrir(14001, {})
     const confirmer = await screen.findByRole('button', { name: /Confirmer l'acceptation/ })
     expect(screen.getByRole('radio', { name: /Sans batterie/ })).not.toBeChecked()
     expect(screen.getByRole('radio', { name: /Avec batterie/ })).not.toBeChecked()
@@ -1688,7 +1658,7 @@ describe('DevisList — acceptation à deux options (T4-U1-014)', () => {
   })
 
   it('le devis recommande « Avec batterie » : elle est cochée et dite « recommandée par le devis »', async () => {
-    ouvrir(14002, { recommended_option: 'Avec batterie' })
+    await ouvrir(14002, { recommended_option: 'Avec batterie' })
     const avec = await screen.findByRole('radio', { name: /Avec batterie/ })
     expect(avec).toBeChecked()
     expect(screen.getByRole('radio', { name: /Sans batterie/ })).not.toBeChecked()
@@ -1697,7 +1667,7 @@ describe('DevisList — acceptation à deux options (T4-U1-014)', () => {
   })
 
   it('MAJEUR1j — devis resté sur « Auto » : l’option recommandée SERVIE (celle du document) est cochée', async () => {
-    ouvrir(14003, {}, { option_recommandee: 'Avec batterie', etude_resume: { recommended_option: null } })
+    await ouvrir(14003, {}, { option_recommandee: 'Avec batterie', etude_resume: { recommended_option: null } })
     expect(await screen.findByRole('radio', { name: /Avec batterie/ })).toBeChecked()
     expect(screen.getByTestId('accept-option-recommandee')).toHaveTextContent('recommandée par le devis')
   })
@@ -1717,13 +1687,12 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
     }
   }
 
-  it('acompte en brouillon : la puce ouvre la sous-ligne (BROUILLON-117) ; aucun bouton de tranche', async () => {
-    const user = userEvent.setup()
+  it('acompte en brouillon : « Paiements et reste à payer » montre la vente (BROUILLON-117) ; aucun bouton de tranche', async () => {
     renderList({ loading: false, devis: [accepte('exemple_acompte_brouillon')] })
     const row = screen.getByText('DEV-202610-0021').closest('tr')
     expect(within(row).queryByRole('button', { name: /Générer facture|Facturer par tranches|facture complète/ })).toBeNull()
-    expect(within(row).queryByRole('button', { name: 'Facturer…' })).toBeNull()
-    await user.click(within(row).getByRole('button', { name: /Vente de DEV-202610-0021/ }))
+    expect(within(row).queryByRole('button', { name: /^Facturer/ })).toBeNull()
+    await choisir(row, 'Paiements et reste à payer')
     const panneau = await screen.findByTestId('panneau-vente')
     expect(within(panneau).getByText('BROUILLON-117')).toBeInTheDocument()
     expect(within(panneau).queryByRole('button', { name: /Facturer/ })).toBeNull()
@@ -1732,15 +1701,15 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
   // ACAL1241 (D-ADEV-7) — la puce dit le RESTE À PAYER servi (prix − payé,
   // `vente.reste_a_payer_ttc`, le même que la fiche) ; l'acompte en brouillon
   // est « prévu » à part ; jamais le reste à facturer (prix − émis − brouillons).
-  it('brouillon d\'acompte ⇒ reste à payer et prévu à part (ACAL1241)', () => {
+  it('brouillon d\'acompte ⇒ reste à payer et prévu à part, sur la fiche (ACAL1241)', () => {
     const d = accepte('exemple_acompte_brouillon')
-    renderList({ loading: false, devis: [d] })
+    renderList({ loading: false, devis: [d] }, undefined, d.id)
     const puce = within(screen.getByText('DEV-202610-0021').closest('tr'))
       .getByRole('button', { name: /Vente de DEV-202610-0021/ })
     const texte = puce.textContent.replace(/\s/g, ' ')
     const norm = (s) => s.replace(/\s/g, ' ')
     expect(texte).toContain(norm(`Reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`))
-    expect(texte).toContain(norm(`Prévu (brouillon) ${formatMAD(d.vente.brouillons_ttc)}`))
+    expect(puce.getAttribute('aria-label')).toContain(`prévu (brouillon) ${formatMAD(d.vente.brouillons_ttc)}`)
     expect(texte).not.toContain('Reste à facturer')
     expect(texte).not.toContain(norm(formatMAD(d.vente.reste_a_facturer_ttc)))
     expect(puce.getAttribute('aria-label')).toContain(`reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`)
@@ -1752,21 +1721,21 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
     const base = accepte('exemple_acompte_brouillon')
     const d = { ...base, total_ttc: 52400, vente: { ...base.vente, prix_convenu_ttc: '52400.00', paye_ttc: '0.00',
       reste_a_payer_ttc: '52400.00', reste_a_facturer_ttc: '36680.00', brouillons_ttc: '15720.00' } }
-    renderList({ loading: false, devis: [d] })
-    const texte = within(screen.getByText('DEV-202610-0021').closest('tr'))
-      .getByRole('button', { name: /Vente de DEV-202610-0021/ }).textContent.replace(/\s/g, ' ')
+    renderList({ loading: false, devis: [d] }, undefined, d.id)
+    const puce = within(screen.getByText('DEV-202610-0021').closest('tr')).getByRole('button', { name: /Vente de DEV-202610-0021/ })
+    const texte = `${puce.textContent} ${puce.getAttribute('aria-label')}`.replace(/\s/g, ' ')
     expect(texte).toMatch(/Reste à payer 52 400,00 MAD/)
-    expect(texte).toMatch(/Prévu \(brouillon\) 15 720,00 MAD/)
+    expect(texte).toMatch(/prévu \(brouillon\) 15 720,00 MAD/)
     expect(texte).not.toMatch(/36 680/)
   })
 
-  it('vente neuve : UN bouton « Facturer… » qui ouvre « Facturer la vente »', async () => {
+  it('vente neuve : UN bouton « Facturer » qui ouvre « Facturer la vente »', async () => {
     vi.spyOn(ventesApi, 'apercuFacturerVente').mockResolvedValue({ data: apercuNeuf() })
     const user = userEvent.setup()
     renderList({ loading: false, devis: [accepte('exemple')] })
     const row = screen.getByText('DEV-202610-0021').closest('tr')
     expect(within(row).getAllByRole('button', { name: /^Facturer/ })).toHaveLength(1)
-    await user.click(within(row).getByRole('button', { name: 'Facturer…' }))
+    await user.click(within(row).getByRole('button', { name: 'Facturer' }))
     await waitFor(() => expect(ventesApi.apercuFacturerVente).toHaveBeenCalledWith(502))
     // APRF8 — la facture créée relit la SEULE ligne (GET devis/<id>/), jamais la liste.
     vi.spyOn(ventesApi, 'facturerVente').mockResolvedValue({ data: documentContrat('ventes', 'devis_facturer').exemple })
@@ -1786,17 +1755,15 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
   it('version remplacée affichée : jamais de « Facturer… »', async () => {
     const user = userEvent.setup()
     renderList({ loading: false, devis: [accepte('exemple_version_remplacee')] })
-    await user.click(screen.getByRole('button', { name: /versions remplacées/i }))
+    ouvrirFiltres(); await user.click(screen.getByRole('button', { name: /versions remplacées/i }))
     const row = screen.getByText('DEV-202610-0020').closest('tr')
-    expect(within(row).queryByRole('button', { name: 'Facturer…' })).toBeNull()
+    expect(within(row).queryByRole('button', { name: /^Facturer/ })).toBeNull()
   })
 
   it('« Réviser » suit `revision_possible` du serveur', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: [accepte('exemple', { revision_possible: false })] })
     const row = screen.getByText('DEV-202610-0021').closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    expect(screen.queryByRole('menuitem', { name: /Réviser/ })).toBeNull()
+    expect((await contenuDuMenu(row)).toutes.join()).not.toMatch(/Réviser/)
   })
 })
 
@@ -1812,52 +1779,41 @@ describe('DevisList — ADRG19 : gestes gardés par le code de leur route', () =
   const VIEWER = { role: 'normal', role_nom: 'Viewer', permissions: ['ventes_voir'] }
   const COMMERCIAL = { role: 'responsable', role_nom: 'Commercial', permissions: [
     'ventes_voir', 'ventes_creer', 'ventes_modifier', 'ventes_pdf', 'ventes_export'] }
-  const MENU = [/Éditer/, /Variante$/, /Proforma/, /Envoyer par email/, /Contacter mon supérieur/]
+  const MENU = [/^Modifier$/, /^Voir le PDF$/, /^Variante$/, /^Proforma$/, /Envoyer par email/, /Contacter mon supérieur/]
 
-  async function menuDe(user, reference) {
-    const row = screen.getByText(reference).closest('tr')
-    await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
-    return row
-  }
 
   it('Viewer : ni export ni Nouveau devis ni geste d\'écriture', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: DEVIS_GESTES, ...VIEWER })
-    expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Nouveau devis/ })).toBeNull()
     const row = screen.getByText('DEV-ADRG-B').closest('tr')
-    expect(within(row).queryByRole('button', { name: /^PDF$/ })).toBeNull()
     expect(within(row).queryByRole('button', { name: /Envoyer/ })).toBeNull()
-    await menuDe(user, 'DEV-ADRG-B')
-    for (const nom of MENU) expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
+    const { toutes } = await contenuDuMenu(row)
+    for (const nom of MENU) expect(toutes.filter((e) => nom.test(e))).toEqual([])
   })
 
   it('Commercial : tous les gestes présents', async () => {
-    const user = userEvent.setup()
     renderList({ loading: false, devis: DEVIS_GESTES, ...COMMERCIAL })
-    expect(screen.getByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Exporter' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Nouveau devis/ })).toBeInTheDocument()
     const row = screen.getByText('DEV-ADRG-B').closest('tr')
-    expect(within(row).getByRole('button', { name: /^PDF$/ })).toBeInTheDocument()
     expect(within(row).getByRole('button', { name: /Envoyer/ })).toBeInTheDocument()
-    await menuDe(user, 'DEV-ADRG-B')
-    for (const nom of MENU) expect(await screen.findByRole('menuitem', { name: nom })).toBeInTheDocument()
+    const { toutes } = await contenuDuMenu(row)
+    for (const nom of MENU) expect(toutes.filter((e) => nom.test(e))).toHaveLength(1)
   })
 
   it('ADRG127 — Viewer : pas de copie de lien ni de PDF de BC ; Commercial : les trois', async () => {
     // C-ADRG-VER2-204 — mutant : retirer `peutModifier` ⇒ échec.
     const ENVOYE = [{ id: 43, reference: 'DEV-ADRG-E', client_nom: 'ACME', statut: 'envoye', is_active: true,
       date_creation: '2026-07-01', total_ttc: 4000, nb_options: 1, version: 1, bon_commande_etat: { exists: true } }]
-    const TROIS = [/Copier le lien de la proposition/, /Copier l.aperçu interne/, /Bon de commande \(PDF\)/]
-    const user = userEvent.setup()
+    const TROIS = [/Copier le lien du client/, /Lien interne, sans prévenir/, /Bon de commande en PDF/]
     const { unmount } = renderList({ loading: false, devis: ENVOYE, ...VIEWER })
-    await menuDe(user, 'DEV-ADRG-E')
-    await screen.findByRole('menu')
-    for (const nom of TROIS) expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
+    const viewer = (await contenuDuMenu('DEV-ADRG-E')).toutes
+    for (const nom of TROIS) expect(viewer.filter((e) => nom.test(e))).toEqual([])
     unmount()
     renderList({ loading: false, devis: ENVOYE, ...COMMERCIAL })
-    await menuDe(user, 'DEV-ADRG-E')
-    for (const nom of TROIS) expect(await screen.findByRole('menuitem', { name: nom })).toBeInTheDocument()
+    const commercial = (await contenuDuMenu('DEV-ADRG-E')).toutes
+    for (const nom of TROIS) expect(commercial.filter((e) => nom.test(e))).toHaveLength(1)
   })
 })
 
@@ -1916,16 +1872,17 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
         auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'] }) => s,
       },
     })
-    return renderListAvecStore(store)
+    renderListAvecStore(store); ouvrirFiltres()
   }
+  // Ce que la liste demande toujours : 25 devis par page, vieux brouillons cachés, versions remplacées masquées.
+  const DEMANDE = { page: 1, page_size: 25, brouillons: 'recents', avec_exemple: 1, actifs: 1 }
 
   it('demande la page 1 de 25, versions remplacées masquées, puis le statut choisi au serveur', () => {
     fetchDevis.mockClear()
     renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, avec_exemple: 1, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith(DEMANDE)
     fireEvent.click(screen.getByRole('radio', { name: 'Envoyé' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith(
-      { page: 1, page_size: 25, avec_exemple: 1, actifs: 1, statut_effectif: 'envoye' })
+    expect(fetchDevis).toHaveBeenLastCalledWith({ ...DEMANDE, statut_effectif: 'envoye' })
   })
 
   it('en-tête lu dans la synthèse servie (toute la portée), pages servies par le serveur', () => {
@@ -1939,7 +1896,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     const pages = screen.getByTestId('devis-pagination')
     expect(pages.textContent).toContain('Page 1 sur 3 · 60 devis')
     fireEvent.click(within(pages).getByRole('button', { name: 'Page suivante' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 2, page_size: 25, avec_exemple: 1, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith({ ...DEMANDE, page: 2 })
   })
 
   it('T4-X9-015 — un seul compte de devis : l’en-tête dit le nombre de la pagination et nomme les versions remplacées', () => {
@@ -1966,17 +1923,15 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     expect(avis.textContent).toContain('Les totaux par statut n’ont pas pu être calculés')
     fetchDevis.mockClear()
     fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, avec_exemple: 1, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith(DEMANDE)
   })
 
-  it('lot 42 : totaux périmés servis tout de suite, l’écran dit combien de devis attendent leur recalcul', () => {
-    renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
-    expect(screen.queryByTestId('devis-synthese-en-attente')).toBeNull()
-    cleanup()
+  it('revue (G3, M1) : les cartes sont justes même quand le rangement attend, et disent quels devis elles comptent', () => {
     renderPage({ devis: [ligne(1)], devisCount: 1,
       devisSynthese: { ...synthese, totaux_a_jour: false, totaux_en_attente: 200 } })
     expect(screen.queryByTestId('devis-synthese-calcul')).toBeNull()
-    expect(screen.getByTestId('devis-synthese-en-attente').textContent).toContain('200 devis à recalculer')
+    expect(screen.queryByText(/à recalculer/)).toBeNull()
+    expect(screen.getByTestId('devis-synthese-portee').textContent).toContain('sans les versions remplacées, les vieux brouillons')
   })
 
   it('filtre sans résultat après une page servie : barre de filtres et message gardés', () => {
@@ -1992,7 +1947,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     } })
     renderPage({ devis: [ligne(77)], devisCount: 1, devisSynthese: synthese })
     const row = screen.getByText('DEV-X4-77').closest('tr')
-    fireEvent.click(within(row).getByTitle('Générer le PDF (choix du format)'))
+    await choisir(row, 'Voir le PDF')
     expect(await screen.findByText(/Générer le PDF — DEV-X4-77/)).toBeTruthy()
     expect(ventesApi.getDevisById).toHaveBeenCalledWith(77)
   })

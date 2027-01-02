@@ -22,6 +22,9 @@ from .models import (
     ParametresGammes,  # PVMRQ
     PlanCommission,  # WIR281/XSAL6
 )
+from .serializers_apercu import (
+    ChampsApercuMixin, ChampsEmailClientMixin, NoteSansAdresseMixin, statut_affiche_facture)
+from .serializers_onglets import ChampsOngletsMixin
 from .serializers_offres_tailles import (  # noqa: F401 — déplacés, réexportés
     OffreTailleConfigSerializer, OffreTailleEcritureSerializer,
     OffreTailleRegenerationSerializer,
@@ -521,8 +524,8 @@ def _peut_voir_marge(request):
                 and _user_may_see(user, 'marge_voir'))
 
 
-class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
-                      EcheancierValidationMixin, serializers.ModelSerializer):
+class DevisSerializer(ChampsApercuMixin, ChampsEmailClientMixin, SameCompanyFKSerializerMixin,
+                      TiersPayeurValidationMixin, EcheancierValidationMixin, serializers.ModelSerializer):
     # ENF17 — client / lead / entité / approbateur d'une AUTRE société = id
     # absent (400 « objet inexistant »).
     same_company_fields = ('client', 'lead', 'entite', 'remise_approuvee_par',
@@ -543,9 +546,6 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     total_affiche = serializers.SerializerMethodField()
     nb_options = serializers.SerializerMethodField()
     client_nom = serializers.CharField(source='client.nom', read_only=True)
-    # Adresse de la fiche client, pour préremplir « Envoyer par email ».
-    client_email = serializers.CharField(
-        source='client.email', read_only=True, allow_null=True, default=None)
     lead_nom = serializers.SerializerMethodField()
     # VX98 — auteur de la dernière modification (puce de fraîcheur). Lecture seule.
     updated_by_nom = serializers.CharField(
@@ -895,6 +895,7 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
                 'statut': f.statut,
                 'statut_display': f.get_statut_display(),
                 'type_facture': f.type_facture,
+                **statut_affiche_facture(f, obj, complet=self.parent is None),
             }
             for f in sorted(obj.factures.all(), key=lambda f: f.reference)
         ]
@@ -1165,7 +1166,9 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         # la conception d'origine est interne (aucun contrat du devis ne le porte).
         exclude = ['search_vector', 'conception_source',
                    # ADEV162 — cache rangé de la synthèse, jamais servi.
-                   'total_affiche_range', 'total_affiche_empreinte']
+                   'total_affiche_range', 'total_affiche_empreinte',
+                   # Lot 7 — servi par la seule ligne de liste (``ChampsOngletsMixin``).
+                   'range_le']
         # SCA47 — prix_par_kwc est DÉRIVÉ et gelé côté serveur (write-once au
         # save) : lecture seule sur l'API interne générateur/BI, JAMAIS accepté
         # du corps de requête (même régime interne que prix_achat, qui n'est
@@ -1188,7 +1191,7 @@ CHAMPS_RETIRES_LISTE_DEVIS = (
     'offres_tailles_config', 'overrides', 'clauses_appliquees', 'custom_data')
 
 
-class DevisListeSerializer(DevisSerializer):
+class DevisListeSerializer(ChampsOngletsMixin, DevisSerializer):
     """T4-X4-005 (S2) — la forme LÉGÈRE d'une ligne de ``GET /ventes/devis/``.
 
     Sur une copie de la production, une ligne de liste pesait 52 à 82 Ko : le
@@ -1204,6 +1207,9 @@ class DevisListeSerializer(DevisSerializer):
     lignes = None
     ecart_inclinaison_revision = None  # R28-2 : écran d'édition seulement, aucune requête par ligne
     alerte_ville_production = None  # Lot 69 : idem
+    composition_panneaux = None  # Lot 8 : le devis ouvert seulement
+    suite_prevue = None
+    ligne_de_liste = None
     etude_resume = serializers.SerializerMethodField()
     a_plan_toiture = serializers.SerializerMethodField()
     detail_partiel = serializers.SerializerMethodField()
@@ -1223,7 +1229,7 @@ class DevisListeSerializer(DevisSerializer):
         return True
 
     class Meta(DevisSerializer.Meta):
-        exclude = DevisSerializer.Meta.exclude + list(
+        exclude = [c for c in DevisSerializer.Meta.exclude if c != 'range_le'] + list(
             CHAMPS_RETIRES_LISTE_DEVIS)
 
 
@@ -1452,7 +1458,7 @@ class DevisWriteSerializer(IdInconnu404Mixin, DecimalSoupleMixin,
         return super().create(validated_data)
 
 
-class DevisActivitySerializer(SansJetonMixin, SameCompanyFKSerializerMixin,
+class DevisActivitySerializer(NoteSansAdresseMixin, SansJetonMixin, SameCompanyFKSerializerMixin,
                               serializers.ModelSerializer):
     """Chatter d'un devis (N25) — lecture seule côté API."""
     # ENF17 — FK en lecture seule (read_only_fields = fields) ; bornées

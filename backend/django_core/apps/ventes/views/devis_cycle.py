@@ -370,7 +370,7 @@ class DevisCycleActionsMixin:
             source, scales, user=request.user, version_parent=root, libelle=_label_for)
 
         return Response(
-            [DevisSerializer(v, context={'request': request}).data
+            [DevisSerializer(v, context={'request': request, 'sans_apercu': True}).data
              for v in created],
             status=status.HTTP_201_CREATED,
         )
@@ -453,7 +453,7 @@ class DevisCycleActionsMixin:
             if s.pk not in {r.pk for r in results}:
                 results.append(s)
         return Response(
-            [DevisSerializer(v, context={'request': request}).data
+            [DevisSerializer(v, context={'request': request, 'sans_apercu': True}).data
              for v in results],
         )
 
@@ -487,7 +487,9 @@ class DevisCycleActionsMixin:
         devis = self.get_object()
         # ADEV33 — la profondeur approuvée est mémorisée avec le booléen.
         from ..domain.tarification import approuver_remise_devis
+        from ..domain.verrou_devis import toucher
         approuver_remise_devis(devis, request.user)
+        toucher(devis)  # lot 7 : un geste humain ramène un vieux brouillon dans la liste
         return Response(
             DevisSerializer(devis, context={'request': request}).data)
 
@@ -752,6 +754,8 @@ class DevisCycleActionsMixin:
                     # Jamais une ligne d'un autre devis (donc d'une autre
                     # société).
                     devis.lignes.filter(id__in=ids).update(lot=lot)
+                from ..domain.verrou_devis import toucher
+                toucher(devis)  # lot 7 : rattacher des lignes est une retouche
         resultat = lots_totaux(devis)
         if resultat is None:
             resultat = {'lots': [], 'hors_lot': None,
@@ -1004,7 +1008,8 @@ class DevisCycleActionsMixin:
         """Chatter du devis (notes + acceptation)."""
         devis = self.get_object()
         return Response(
-            DevisActivitySerializer(devis.activites.all(), many=True).data)
+            DevisActivitySerializer(
+                devis.activites.all(), many=True, context={'request': request}).data)
 
     @extend_schema(request=D.NoterRequest,
                    responses={201: DevisActivitySerializer})
@@ -1021,7 +1026,7 @@ class DevisCycleActionsMixin:
             return Response({'detail': 'Note vide.'},
                             status=status.HTTP_400_BAD_REQUEST)
         act = activity.log_devis_note(devis, request.user, body)
-        return Response(DevisActivitySerializer(act).data,
+        return Response(DevisActivitySerializer(act, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
 
 

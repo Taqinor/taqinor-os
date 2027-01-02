@@ -23,6 +23,7 @@ from ..serializers import (
 from ..selectors_listes import (  # T4-X4-005 — liste paginée par le serveur
     STATUTS_EFFECTIFS, filtrer_liste_devis, synthese_liste_devis,
 )
+from ..selectors_onglets_devis import PredicatsDevis  # lot 7
 from authentication.permissions import (
     IsAnyRole,
     IsResponsableOrAdmin,
@@ -57,6 +58,7 @@ from .devis_pdf import DevisPdfActionsMixin  # SPL139
 from .devis_calepinage import DevisCalepinageActionsMixin  # SPL140
 from .devis_facturation import DevisFacturationActionsMixin  # SPL141
 from .devis_cadence import DevisCadenceActionsMixin  # SPL142
+from .devis_onglets import PARAMS_VUE, DevisOngletsActionsMixin  # lot 7
 from .assistant import DevisAssistantActionsMixin  # copilote vague 2 (VAD)
 from authentication.scoping import visible_user_ids
 import logging
@@ -232,8 +234,12 @@ def _idempotente(suffixe):
 
 @extend_schema_view(list=extend_schema(parameters=[
     qint('lead'), qstr('concevable', enum=CONCEVABLE),
-    qstr('statut', enum=Devis.Statut.values), ENTITE, *PARAMS_LISTE],
+    qstr('statut', enum=Devis.Statut.values), ENTITE, *PARAMS_LISTE, *PARAMS_VUE],
     responses=D.LignesDeListeDevis),
+    onglets=extend_schema(parameters=[  # lot 7 — les mêmes filtres que la liste
+        qint('lead'), qstr('concevable', enum=CONCEVABLE),
+        qstr('statut', enum=Devis.Statut.values), ENTITE,
+        *(p for p in PARAMS_LISTE if p.name not in ('forme', 'avec_exemple')), *PARAMS_VUE]),
     create=extend_schema(extensions=D.CORPS_LEAD_OU_CLIENT))
 class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
                    DevisCycleActionsMixin,
@@ -243,6 +249,7 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
                    DevisCalepinageActionsMixin,
                    DevisFacturationActionsMixin,
                    DevisCadenceActionsMixin,
+                   DevisOngletsActionsMixin,
                    DevisAssistantActionsMixin,
                    IdempotentCreateMixin, EntiteScopeMixin,
                    CompanyScopedModelViewSet):
@@ -423,18 +430,25 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
 
     def filter_queryset(self, queryset):
         """T4-X4-005 — recherche, statut effectif, versions remplacées et
-        auteurs appliqués par le SERVEUR, sur la LISTE seule (les autres
-        actions gardent leur portée inchangée)."""
+        auteurs appliqués par le SERVEUR, sur la LISTE et ses ONGLETS (les
+        autres actions gardent leur portée inchangée). Lot 7 — puis la vue
+        demandée (``DevisOngletsActionsMixin._vue_demandee``)."""
         queryset = super().filter_queryset(queryset)
-        if self.action != 'list':
+        if self.action not in ('list', 'onglets'):
             return queryset
+        company = getattr(self.request.user, 'company', None)
         q = (self.request.query_params.get('q') or '').strip()[:100]
-        return filtrer_liste_devis(
-            queryset, getattr(self.request.user, 'company', None), q=q,
+        queryset = filtrer_liste_devis(
+            queryset, company, q=q,
             statut_effectif=choix_requete(
                 self.request, 'statut_effectif', list(STATUTS_EFFECTIFS)),
-            actifs=bool(choix_requete(self.request, 'actifs', ACTIFS)),
-            auteurs=_auteurs_requete(self.request))
+            **self._versions_et_auteurs())
+        return self._vue_demandee(queryset, PredicatsDevis(company), q=q)
+
+    def _versions_et_auteurs(self):
+        """Les deux filtres que partagent la liste et les compteurs d'onglets."""
+        return {'actifs': bool(choix_requete(self.request, 'actifs', ACTIFS)),
+                'auteurs': _auteurs_requete(self.request)}
 
     @extend_schema(responses=D.DevisSyntheseResponse)
     @action(pagination_class=None, detail=False, methods=['get'],

@@ -60,6 +60,34 @@ class TestDevisLinksSerializer(TestCase):
         self.assertEqual(entry['statut_display'], 'Émise')
         self.assertEqual(entry['type_facture'], 'acompte')
 
+    def test_facture_liee_dit_le_meme_statut_que_la_liste_des_factures(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.facturation.serializers import FactureSerializer
+        jour = timezone.localdate()
+        attendus = {'FAC-A': ('emise', -3, 'en_retard', 'En retard'), 'FAC-B': ('emise', 30, 'emise', 'Émise'),
+                    'FAC-C': ('brouillon', -3, 'brouillon', 'Brouillon'), 'FAC-D': ('payee', -3, 'payee', 'Payée')}
+        for reference, (statut, ecart, _, _) in attendus.items():
+            Facture.objects.create(
+                company=self.co, reference=reference, client=self.cli, devis=self.devis, statut=statut,
+                montant_ttc=Decimal('1200'), date_echeance=jour + timedelta(days=ecart))
+        liees = DevisSerializer(self.devis).data['factures_liees']
+        self.assertEqual({f['reference']: (f['statut_affiche'], f['statut_affiche_display']) for f in liees},
+                         {ref: a[2:] for ref, a in attendus.items()})
+        self.assertTrue(FactureSerializer(Facture.objects.get(reference='FAC-A')).data['is_overdue'])
+
+    def test_facture_ancienne_sans_echeance_meme_statut_en_page_et_au_detail(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.ventes.serializers_apercu import statut_affiche_facture
+        f = Facture.objects.create(company=self.co, reference='FAC-E', client=self.cli, devis=self.devis,
+                                   statut='emise', montant_ttc=Decimal('1200'))
+        Facture.objects.filter(pk=f.pk).update(
+            date_echeance=None, date_emission=timezone.localdate() - timedelta(days=45))
+        f.refresh_from_db()
+        for complet in (True, False):
+            self.assertEqual(statut_affiche_facture(f, self.devis, complet=complet)['statut_affiche'], 'en_retard')
+
     def test_factures_liees_multiple_sorted(self):
         Facture.objects.create(
             company=self.co, reference='FAC-ULINK-0002', client=self.cli,

@@ -1,249 +1,219 @@
+// SPL206, lot 7 — l'en-tête de la liste des devis et son panneau « Filtres ».
+// En-tête : « N devis, X MAD TTC au total » de la vue AFFICHÉE (onglet et filtres compris), servi par
+// `GET devis/onglets/` ; Exporter ; Nouveau devis. Sans ce total servi, il dit le compte connu et n'invente aucun montant.
+// « Filtres » : tout ce que la maquette ne dessine pas et qui existait déjà — statut, versions remplacées, brouillons
+// rangés, tri au téléphone, Liste / Board, vues enregistrées, impression, totaux par statut (T6), batterie (T16),
+// devis qui expirent bientôt (T15).
+import { useRef } from 'react'
+import { AlertTriangle, Download, FileText, Plus, Printer } from 'lucide-react'
 import {
-  Download, Plus, FileText, Search, AlertTriangle, Printer, LayoutList, LayoutGrid,
-} from 'lucide-react'
-import {
-  Button, StatusPill, Spinner,
-  // APX12 — le langage UNIQUE des KPI d'argent.
-  Stat,
-  Input, Segmented,
+  Button, Segmented, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner,
+  Stat, StatusPill,
 } from '../../../ui/index.js'
-import { BasculeAffichage } from '../ElementsListeVentes'
+import importApi from '../../../api/importApi.js'
+import ViewsManagerPopover from '../../../features/uxviews/ViewsManagerPopover'
+import EnteteVentes from '../../../features/ventes/EnteteVentes'
+import { STATUT_DEVIS_FILTRES } from '../../../features/ventes/devisStatuts.js'
 import { formatMAD } from '../../../lib/format.js'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob.js'
-import ViewsManagerPopover from '../../../features/uxviews/ViewsManagerPopover'
-import importApi from '../../../api/importApi.js'
-// APX11 — l'en-tête UNIQUE de l'app (VX28) remplace l'idiome legacy.
-// APX11 — identité Ventes : accent brass posé sur l'en-tête des écrans de flux.
-import { STATUT_DEVIS_FILTRES } from '../../../features/ventes/devisStatuts.js'
-import { STATUT_DISPLAY, DL_ECRAN } from './devisListConstants.js'
-import EnteteVentes from '../../../features/ventes/EnteteVentes'
+import { BasculeAffichage } from '../ElementsListeVentes'
+import { DL_ECRAN, STATUT_DISPLAY } from './devisListConstants.js'
+import { montantListe } from './ouEnEst.js'
 
-// SPL206 — en-tête de page de la liste des devis (titre + actions, synthèse
-// KPI T6, T16, T15, filtres T5, barre de lot T7), déplacé VERBATIM de
-// DevisList.jsx (move only). L'état (statutFilter, query, showSuperseded,
-// viewMode, selectedIds) RESTE dans DevisList.jsx et arrive en props NOMMÉES.
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
-// Filtres segmentés (statut) : « Tous » + les 5 statuts visibles.
-const STATUT_FILTERS = STATUT_DEVIS_FILTRES
+function nomDeLaVue(n, brouillons) {
+  if (brouillons === 'vieux') return n > 1 ? `${n} vieux brouillons` : `${n} vieux brouillon`
+  if (brouillons === 'ranges') return `${n} brouillon${n > 1 ? 's' : ''} rangé${n > 1 ? 's' : ''}`
+  return `${n} devis`
+}
 
-export function DevisPageHeader({
-  devis,
-  // T4-X4-005 — le nombre de devis de la portée (servi par la synthèse) :
-  // l'écran ne tient plus qu'une page de `devis`.
-  nombreTotal,
-  // T4-X9-015 — UN compte de devis à l'écran : `nombreTotal` (synthèse)
-  // compte aussi les versions remplacées ; masquées, l'en-tête dit le nombre
-  // de la pagination (les devis en jeu) et NOMME le reste.
-  versionsRemplacees = 0,
-  remplaceesVisibles = false,
-  // Recherche, statut ou équipe posés : la pagination compte la page filtrée,
-  // la synthèse toute la portée — l'en-tête le DIT au lieu d'un second compte.
-  filtreActif = false,
-  expiringSoon,
-  loading,
-  error,
-  xlsxBusy,
-  setXlsxBusy,
-  openNew,
-  peutExporter = true,
-  peutCreer = true,
-}) {
-  const total = nombreTotal ?? devis.length
-  const versions = `${versionsRemplacees} version${versionsRemplacees > 1 ? 's' : ''} remplacée${versionsRemplacees > 1 ? 's' : ''}`
+// T4-X9-015 — sans le total de la vue : le compte de la synthèse, qui NOMME les versions remplacées.
+function compteSansVue({ total, versionsRemplacees, remplaceesVisibles, filtreActif }) {
+  const versions = `${pluriel(versionsRemplacees, 'version')} remplacée${versionsRemplacees > 1 ? 's' : ''}`
   const compte = versionsRemplacees <= 0
     ? `${total} devis`
-    : remplaceesVisibles
-      ? `${total} devis dont ${versions}`
-      : `${total - versionsRemplacees} devis · ${versions}`
+    : remplaceesVisibles ? `${total} devis dont ${versions}` : `${total - versionsRemplacees} devis · ${versions}`
+  return filtreActif ? `${compte}, sur l’ensemble de vos devis` : compte
+}
+
+export function DevisPageHeader({
+  devis, nombreTotal, versionsRemplacees = 0, remplaceesVisibles = false, filtreActif = false, vue = null,
+  vueEnLecture = false, brouillons = '', expiringSoon, loading, error, xlsxBusy, setXlsxBusy, openNew, peutExporter = true, peutCreer = true,
+}) {
+  const total = nombreTotal ?? devis.length
   // A4-19 — le devis d'exemple est à l'écran sans entrer dans aucun compte : on le dit.
   const exemples = devis.filter(d => d.reference?.startsWith('EXEMPLE-')).length
   const nonComptes = exemples ? ` · ${exemples} devis d’exemple, non compté${exemples > 1 ? 's' : ''}` : ''
-  const portee = `${filtreActif ? `${compte}, sur l’ensemble de vos devis` : compte}${nonComptes}`
+  let resume
+  if (vue) {
+    resume = (
+      <span data-testid="devis-total-vue">
+        {nomDeLaVue(vue.nombre, brouillons)},{' '}
+        <span className="font-medium text-foreground" data-figure="total_vue">{montantListe(vue.total_ttc)}</span>
+        {' '}TTC<span className="devis-au-total"> au total</span>
+        {nonComptes}
+        {/* La règle du total est écrite à côté de lui : la même que celle du montant en grand de chaque ligne. */}
+        {vue.nombre > 0 && (
+          <small className="devis-regle-total" title="À deux options : l’option signée, sinon celle que le document met en avant.">
+            {' '}(somme des montants écrits en grand)
+          </small>
+        )}
+      </span>
+    )
+  } else if (vueEnLecture || (loading && total === 0 && devis.length === 0)) {
+    // Une autre vue se lit (m1) : ni les nombres de la vue d'avant, ni ceux de tous les devis.
+    // Première page en cours de chargement : aucun compte connu — jamais « 0 devis ».
+    resume = 'Chargement des devis…'
+  } else {
+    const portee = `${compteSansVue({ total, versionsRemplacees, remplaceesVisibles, filtreActif })}${nonComptes}`
+    resume = expiringSoon.length > 0 ? `${portee} · ${expiringSoon.length} à relancer (validité ≤ 7 jours)` : portee
+  }
+  const exporter = () => {
+    const pending = downloadBlobInGesture()
+    setXlsxBusy(true)
+    importApi.exportList('devis', devis.map(d => d.id))
+      .then(r => pending.deliver(r.data, 'devis.xlsx'))
+      .catch(() => {})
+      .finally(() => setXlsxBusy(false))
+  }
   return (
     <EnteteVentes
       icon={FileText}
       title="Devis"
-      subtitle={
-        // Première page en cours de chargement : aucun compte connu — jamais « 0 devis ».
-        loading && total === 0 && devis.length === 0
-          ? 'Chargement des devis…'
-          : expiringSoon.length > 0
-          ? `${portee} · ${expiringSoon.length} à relancer (validité ≤ 7 jours)`
-          : portee
-      }
+      subtitle={resume}
       actions={(
         <>
-          {peutExporter && <Button size="sm" variant="outline" disabled={loading || !!error || xlsxBusy}
-                  onClick={() => {
-                    const pending = downloadBlobInGesture()
-                    setXlsxBusy(true)
-                    importApi.exportList('devis', devis.map(d => d.id))
-                      .then(r => pending.deliver(r.data, 'devis.xlsx'))
-                      .catch(() => {})
-                      .finally(() => setXlsxBusy(false))
-                  }}>
-            {xlsxBusy ? <Spinner /> : <Download />} Exporter Excel
-          </Button>}
-          {/* VX80 — impression navigateur (feuille print.css : chrome masqué,
-              noir-sur-blanc, table complète). Distinct des PDF WeasyPrint. */}
-          <Button size="sm" variant="outline" onClick={() => window.print()}>
-            <Printer /> Imprimer
-          </Button>
-          {peutCreer && <Button onClick={openNew}><Plus /> Nouveau devis</Button>}
+          {peutExporter && (
+            <Button variant="ghost" disabled={loading || !!error || xlsxBusy} onClick={exporter}
+              title="Exporter en Excel les devis affichés sur cette page">
+              {xlsxBusy ? <Spinner /> : <Download />} Exporter
+            </Button>
+          )}
+          {peutCreer && (
+            <Button variant={brouillons ? 'outline' : 'default'} onClick={openNew}><Plus /> Nouveau devis</Button>
+          )}
         </>
       )}
     />
   )
 }
 
-export default function DevisListChrome({
-  devis,
-  nombreTotal,
-  summary,
-  syntheseChargement = false,
-  totauxEnAttente = 0,
-  batteryInsight,
-  expiringSoon,
-  statutFilter,
-  setStatutFilter,
-  query,
-  setQuery,
-  saveCurrentDevisView,
-  applyDevisView,
-  supersededCount,
-  showSuperseded,
-  setShowSuperseded,
-  viewMode,
-  setViewMode,
-  selectedIds,
-  setSelectedIds,
-  openBatchPdfModal,
-}) {
-  // T4-X4-005 — une page vide (filtre sans résultat) garde la barre de filtres.
-  const aDesDevis = (nombreTotal ?? devis.length) > 0
+const TRIS = [
+  ['-date_creation', 'Créés récemment d’abord'], ['date_creation', 'Plus anciens d’abord'],
+  ['client', 'Client, de A à Z'], ['-client', 'Client, de Z à A'],
+  ['-total', 'Total, du plus grand au plus petit'], ['total', 'Total, du plus petit au plus grand'],
+  ['-modification', 'Modifiés récemment d’abord'], ['modification', 'Pas touchés depuis le plus longtemps'],
+]
+
+function Synthese({ summary, chargement, echec, relire }) {
+  if (echec) {
+    return (
+      <div className="flex flex-wrap items-center gap-2" role="status" data-testid="devis-synthese-echec">
+        <span className="text-sm text-muted-foreground">
+          Les totaux par statut n’ont pas pu être calculés — la liste reste à jour.
+        </span>
+        <Button type="button" size="sm" variant="outline" onClick={relire}>Réessayer</Button>
+      </div>
+    )
+  }
+  if (!summary && !chargement) return null
   return (
     <>
-    {/* ── T6 — Résumé par statut (nombre + total TTC des devis chargés) ──
-        APX12 — les 5 cartes étaient des `<div>` nus : elles passent au
-        langage UNIQUE des KPI d'argent (`<Stat>`, chiffres `.num`
-        tabulaires), comme le cockpit trésorerie et le rail du générateur. */}
-    {aDesDevis && !summary && syntheseChargement && (
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="devis-synthese-calcul">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+        data-testid={summary ? undefined : 'devis-synthese-calcul'}>
         {Object.keys(STATUT_DISPLAY).map(key => (
           <Stat
             key={key}
             className="p-3 sm:p-3"
+            // `normal-case` : la pastille garde sa casse d'origine dans le libellé en majuscules de Stat.
             label={<StatusPill status={key} label={STATUT_DISPLAY[key]} className="normal-case tracking-normal" />}
-            value="…"
-            hint="Calcul des totaux…"
+            value={summary ? (summary[key]?.count ?? 0) : '…'}
+            hint={summary ? formatMAD(summary[key]?.total ?? 0) : 'Calcul des totaux…'}
           />
         ))}
       </div>
-    )}
-    {aDesDevis && summary && (
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {Object.keys(STATUT_DISPLAY).map(key => (
-          <Stat
-            key={key}
-            className="p-3 sm:p-3"
-            label={(
-              // `normal-case` : le libellé de Stat est en majuscules, la
-              // pastille de statut garde sa casse d'origine (« Brouillon »).
-              <StatusPill status={key} label={STATUT_DISPLAY[key]} className="normal-case tracking-normal" />
-            )}
-            value={summary[key]?.count ?? 0}
-            hint={formatMAD(summary[key]?.total ?? 0)}
-          />
-        ))}
-      </div>
-    )}
+      {summary && (
+        <p className="text-xs text-muted-foreground" data-testid="devis-synthese-portee">
+          Tous vos devis, sans les versions remplacées, les vieux brouillons ni les brouillons rangés.
+        </p>
+      )}
+    </>
+  )
+}
 
-    {/* Lot 42 (ACAL2085) — la lecture ne recalcule plus rien : les montants rangés sont servis
-        tout de suite ; l'écran dit combien de devis attendent leur recalcul en tâche de fond. */}
-    {aDesDevis && summary && totauxEnAttente > 0 && (
-      <p className="mt-2 text-xs text-muted-foreground" data-testid="devis-synthese-en-attente">
-        Totaux en cours de mise à jour : {totauxEnAttente} devis à recalculer. Les montants affichés
-        se complètent d’eux-mêmes, rechargez la page dans quelques minutes.
-      </p>
-    )}
-
-    {/* ── T16 — Répartition batterie sur les devis acceptés ── */}
-    {(batteryInsight.avec > 0 || batteryInsight.sans > 0) && (
-      <p className="mt-2 text-xs text-muted-foreground">
-        Devis acceptés — option choisie :{' '}
-        <span className="font-medium text-success">{batteryInsight.avec} avec batterie</span>
-        {' · '}
-        <span className="font-medium text-foreground">{batteryInsight.sans} sans batterie</span>
-      </p>
-    )}
-
-    {/* ── T15 — Rappel : devis envoyés expirant dans ≤ 7 jours ── */}
-    {expiringSoon.length > 0 && (
-      <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <div>
-          <strong>{expiringSoon.length} devis expirant bientôt</strong> (validité ≤ 7 jours) :{' '}
-          {expiringSoon.map(d => d.reference).join(', ')}.
-        </div>
-      </div>
-    )}
-
-    {/* ── T5 — Filtre statut + recherche (référence / client) ── */}
-    {aDesDevis && (
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Segmented
-          options={STATUT_FILTERS}
-          value={statutFilter}
-          onChange={setStatutFilter}
-          size="sm"
-        />
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            type="search"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Rechercher (référence ou client)…"
-            className="pl-8 sm:w-64"
-            aria-label="Rechercher un devis"
-          />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="link" size="sm" onClick={saveCurrentDevisView}>
-            ⭐ Enregistrer cette vue
-          </Button>
-          <ViewsManagerPopover ecran={DL_ECRAN} onApply={applyDevisView} />
-        </div>
-        {/* U7 — bascule pour réafficher les révisions remplacées (masquées
-            par défaut). N'apparaît que s'il y en a au moins une. */}
+export default function DevisFiltres({
+  id, ouvert = true, url, compteurs, summary, syntheseChargement, syntheseEchec, batteryInsight, expiringSoon,
+  supersededCount, saveCurrentDevisView, relire,
+}) {
+  const { brouillons, showSuperseded, statutFilter, tri, viewMode, ecrire } = url
+  const entre = (n) => (n == null ? '' : ` (${n})`) // un compteur pas encore lu n'est pas zéro
+  // La vue par défaut s'applique seule au chargement ; un lien ou une adresse qui porte déjà un filtre l'emporte.
+  const geste = useRef(false)
+  const appliquerVue = (configuration) => {
+    if (geste.current || !url.filtree) url.appliquerVue(configuration)
+  }
+  return (
+    <section id={id} hidden={!ouvert} className="devis-filtres" aria-label="Filtres et affichage"
+      onClickCapture={() => { geste.current = true }}>
+      <div className="devis-filtres-ligne">
+        <Segmented options={STATUT_DEVIS_FILTRES} value={statutFilter} onChange={url.changerStatut} size="sm"
+          aria-label="Statut du devis" />
+        {/* U7 — les révisions remplacées sont masquées par défaut. */}
         {supersededCount > 0 && (
-          <Button type="button" variant="link" size="sm"
-                  onClick={() => setShowSuperseded(s => !s)}>
+          <Button type="button" variant="link" size="sm" onClick={() => ecrire({ remplacees: !showSuperseded })}>
             {showSuperseded
               ? `Masquer les versions remplacées (${supersededCount})`
               : `Voir les versions remplacées (${supersededCount})`}
           </Button>
         )}
-        {/* APX15(b) — bascule Liste/Board, parité exacte avec celle des
-            factures (ZFAC9). Le board consomme `filteredDevis`, déjà en
-            mémoire : aucune donnée nouvelle, aucun appel réseau. */}
-        <BasculeAffichage viewMode={viewMode} setViewMode={setViewMode}
+        {brouillons !== 'vieux' && (
+          <Button type="button" variant="link" size="sm" onClick={() => url.voirBrouillons('vieux')}>
+            Vieux brouillons{entre(compteurs?.vieux_brouillons)}
+          </Button>
+        )}
+        {brouillons !== 'ranges' && (
+          <Button type="button" variant="link" size="sm" onClick={() => url.voirBrouillons('ranges')}>
+            Rangés{entre(compteurs?.brouillons_ranges)}
+          </Button>
+        )}
+      </div>
+      <div className="devis-filtres-ligne">
+        <Select value={tri || (brouillons ? 'modification' : '-date_creation')} onValueChange={(v) => ecrire({ tri: v })}>
+          <SelectTrigger className="devis-filtres-tri" aria-label="Trier les devis"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {TRIS.map(([cle, libelle]) => <SelectItem key={cle} value={cle}>{libelle}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Button type="button" variant="link" size="sm" onClick={saveCurrentDevisView}>
+          ⭐ Enregistrer cette vue
+        </Button>
+        <ViewsManagerPopover ecran={DL_ECRAN} onApply={appliquerVue} />
+        {/* VX80 — impression navigateur (feuille print.css), distincte du PDF du devis. */}
+        <Button type="button" size="sm" variant="outline" onClick={() => window.print()}>
+          <Printer /> Imprimer
+        </Button>
+        <BasculeAffichage viewMode={viewMode} setViewMode={(v) => ecrire({ vue: v === 'board' ? 'board' : null })}
           autreMode="board" autreLabel="Board" />
       </div>
-    )}
-
-    {/* ── T7 — Barre d'action du lot sélectionné ── */}
-    {selectedIds.length > 0 && (
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2 text-sm">
-        <span className="font-medium">{selectedIds.length} devis sélectionné(s)</span>
-        <Button size="sm" onClick={openBatchPdfModal}>
-          <FileText /> Générer les PDF
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
-          Effacer la sélection
-        </Button>
-      </div>
-    )}
-    </>
+      <Synthese summary={summary} chargement={syntheseChargement} echec={syntheseEchec} relire={relire} />
+      {(batteryInsight.avec > 0 || batteryInsight.sans > 0) && (
+        <p className="text-xs text-muted-foreground">
+          Devis acceptés — option choisie :{' '}
+          <span className="font-medium text-success">{batteryInsight.avec} avec batterie</span>
+          {' · '}
+          <span className="font-medium text-foreground">{batteryInsight.sans} sans batterie</span>
+        </p>
+      )}
+      {expiringSoon.length > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <div>
+            <strong>{expiringSoon.length} devis expirant bientôt</strong> (validité ≤ 7 jours) :{' '}
+            {expiringSoon.map(d => d.reference).join(', ')}.
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

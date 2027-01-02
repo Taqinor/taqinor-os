@@ -592,7 +592,7 @@ def noter_contenu_identique(devis, avant, request, champs_entete=()):
 #: de versions ; jamais un changement du devis.
 _CHAMPS_DE_SUIVI = frozenset({
     'updated_at', 'updated_by_id', 'lock_version', 'total_affiche_range',
-    'total_affiche_empreinte', 'pdf_render_meta'})
+    'total_affiche_empreinte', 'pdf_render_meta', 'range_le'})
 _CLES_DE_SUIVI = frozenset({
     'captured_at', 'pose_le', 'pose_par', 'modifie_le', 'modifie_par'})
 

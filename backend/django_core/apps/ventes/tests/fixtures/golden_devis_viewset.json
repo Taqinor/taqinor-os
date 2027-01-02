@@ -439,6 +439,15 @@
       ]
     },
     {
+      "nom": "onglets",
+      "url_path": "onglets",
+      "url_name": "onglets",
+      "detail": false,
+      "methodes": [
+        "get"
+      ]
+    },
+    {
       "nom": "override_regenerer",
       "url_path": "overrides/(?P<chemin>[^/]+)",
       "url_name": "override-regenerer",
@@ -510,6 +519,15 @@
       "detail": true,
       "methodes": [
         "get"
+      ]
+    },
+    {
+      "nom": "ranger_brouillons",
+      "url_path": "ranger-brouillons",
+      "url_name": "ranger-brouillons",
+      "detail": false,
+      "methodes": [
+        "post"
       ]
     },
     {
@@ -718,6 +736,8 @@
     "_refus_derive_fige",
     "_remplacer_lignes",
     "_reponse_derive",
+    "_versions_et_auteurs",
+    "_vue_demandee",
     "accepter",
     "acquitter_derive",
     "action_requise",
@@ -817,6 +837,7 @@
     "offres_tailles_appliquer",
     "offres_tailles_config",
     "offres_tailles_regenerer",
+    "onglets",
     "options",
     "ouvrir_exemple",
     "override_regenerer",
@@ -842,6 +863,7 @@
     "proposal",
     "queryset",
     "raise_uncaught_exception",
+    "ranger_brouillons",
     "reappliquer_lead",
     "refuser",
     "renderer_classes",

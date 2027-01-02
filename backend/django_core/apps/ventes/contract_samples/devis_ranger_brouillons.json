@@ -1,0 +1,11 @@
+{
+  "endpoint": "POST /api/django/ventes/devis/ranger-brouillons/",
+  "pourquoi": "Lot 7 (V-F-04, D-VENTES-3) — ranger par lot les brouillons restés 30 jours sans modification, ou les remettre (`ranger: false`). Corps : `ids` (1 à 500 entiers) et `ranger` (booléen), tous deux obligatoires. Droit : celui qui permet de modifier un devis. RIEN n'est supprimé et aucun statut ne change : `range_le` est posé (ou vidé), `updated_at` ne bouge pas ; retoucher un brouillon rangé le ramène dans la liste. Un brouillon remis reste « vieux » tant que personne ne le retouche. `ignores` nomme chaque devis laissé de côté et pourquoi ; un devis hors de la société ou de la portée du rôle n'est ni modifié ni nommé (`reference` vide, « Devis introuvable. »). Chaque geste est tracé au journal du devis avec son auteur.",
+  "corps": {"ids": [1, 2, 9], "ranger": true},
+  "exemple": {
+    "ranges": 2,
+    "ids": [1, 2],
+    "ignores": [{"id": 9, "reference": "DEV-202611-0042", "raison": "Ce devis n'est pas un brouillon."}]
+  },
+  "exemple_vide": {"ranges": 0, "ids": [], "ignores": []}
+}

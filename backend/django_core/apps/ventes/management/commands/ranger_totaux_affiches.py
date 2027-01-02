@@ -1,11 +1,13 @@
 """ADEV162 — range tout de suite le total affiché des devis en jeu (le même
 écrivain que le balayage planifié toutes les 10 min) : à lancer après un
-déploiement pour que l'en-tête de la liste soit rapide sans attendre.
+déploiement pour que l'en-tête de la liste soit rapide sans attendre. Interrompue, elle garde
+ce qu'elle a rangé ; relancée, elle reprend la suite.
 
 Idempotent (un devis dont l'empreinte concorde n'est pas recalculé) ; n'écrit
 que les deux colonnes de cache ``total_affiche_range`` /
 ``total_affiche_empreinte`` — ni statut, ni ``updated_at``, ni rien qu'un client
-ou un PDF lit. La synthèse reste juste SANS cette commande (elle recalcule).
+ou un PDF lit. La synthèse reste juste SANS cette commande (elle relit
+le montant du noyau).
 """
 from django.core.management.base import BaseCommand
 

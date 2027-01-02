@@ -22,7 +22,7 @@ vi.mock('../../api/ventesApi', async (importOriginal) =>
   }))
 
 import ventesApi from '../../api/ventesApi'
-import { renderList, ouvrirMenu } from './devisList.testHelpers.jsx'
+import { renderList, ouvrirMenu, choisir, entreeDuMenu } from './devisList.testHelpers.jsx'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -36,10 +36,7 @@ describe('PV43 — « Conception électrique » (liste des devis)', () => {
     ventesApi.getConceptionElectrique.mockResolvedValue(
       reponseContrat('ventes', 'conception_electrique'))
     renderList([devisBase])
-    const user = await ouvrirMenu(devisBase.reference)
-
-    const entree = await screen.findByRole('menuitem', { name: 'Conception électrique' })
-    await user.click(entree)
+    await choisir(devisBase.reference, 'Conception électrique')
 
     await waitFor(() => expect(ventesApi.getConceptionElectrique)
       .toHaveBeenCalledWith(devisBase.id))
@@ -47,10 +44,7 @@ describe('PV43 — « Conception électrique » (liste des devis)', () => {
       .toBeInTheDocument()
 
     // Le menu bascule vers « Masquer » une fois le panneau ouvert.
-    await user.click(within(screen.getByText(devisBase.reference).closest('tr'))
-      .getByRole('button', { name: /Plus d'actions/ }))
-    expect(await screen.findByRole('menuitem', { name: 'Masquer la conception électrique' }))
-      .toBeInTheDocument()
+    expect(await entreeDuMenu(screen.getByRole('complementary', { name: /^Devis/ }), 'Masquer la conception électrique')).toBeInTheDocument()
   })
 
   it('deux devis distincts : chacun ouvre SON PROPRE panneau, sur SON id', async () => {
@@ -59,9 +53,7 @@ describe('PV43 — « Conception électrique » (liste des devis)', () => {
     const autre = { ...devisBase, id: 4, reference: 'DEV-2026-08-0004' }
     renderList([devisBase, autre])
 
-    const user = await ouvrirMenu(autre.reference)
-    const entree = await screen.findByRole('menuitem', { name: 'Conception électrique' })
-    await user.click(entree)
+    await choisir(autre.reference, 'Conception électrique')
 
     await waitFor(() => expect(ventesApi.getConceptionElectrique)
       .toHaveBeenCalledWith(autre.id))

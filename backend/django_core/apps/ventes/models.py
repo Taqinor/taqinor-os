@@ -9,7 +9,7 @@ from core.models import TenantModel
 # plus bas : le nom historique reste, la copie a disparu.
 from core.product_roles import ROLES_DEVIS
 # L3 lien public — champs de preuve déportés (mixins abstraits, models_preuves).
-from .models_preuves import PreuveSignatureB2B, SuiviLienPublic
+from .models_preuves import BrouillonRangeable, PreuveSignatureB2B, SuiviLienPublic
 from .exemple_devis import DevisAvecExemple, refuser_exemple
 import logging
 import secrets
@@ -35,7 +35,7 @@ __all__ = [
 # stock⇄ventes import cycles without any schema change).
 
 
-class Devis(DevisAvecExemple, VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
+class Devis(DevisAvecExemple, BrouillonRangeable, VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         BROUILLON = 'brouillon', 'Brouillon'
         ENVOYE = 'envoye', 'Envoyé'
@@ -321,11 +321,9 @@ class Devis(DevisAvecExemple, VerrouOptimisteMixin, RechercheFTSMixin, models.Mo
     marge_snapshot = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True,
         verbose_name='Marge HT figée (interne, manager-only)')
-    # ADEV162 — cache RANGÉ du total affiché (``display_totals``) et l'empreinte
-    # de ce dont il a été calculé ; lus par la SEULE synthèse de la liste
-    # (``selectors_listes``), servis seulement si l'empreinte relue concorde.
-    # Le TTC affiché en MAD, au centime (``display_totals`` le rend déjà au
-    # centime) : deux décimales, comme tout montant (check_money_fields).
+    # ADEV162 — cache RANGÉ du total affiché (``display_totals``, MAD au centime) et
+    # l'empreinte de ce dont il a été calculé ; lus par l'en-tête de la liste
+    # (``selectors_listes``), à jour si l'empreinte relue concorde.
     total_affiche_range = models.DecimalField(
         max_digits=14, decimal_places=2, null=True, blank=True, editable=False)
     total_affiche_empreinte = models.CharField(

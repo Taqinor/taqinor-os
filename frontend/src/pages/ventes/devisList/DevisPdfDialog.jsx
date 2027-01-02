@@ -6,7 +6,7 @@ import {
   RadioGroup, RadioGroupItem, Checkbox, Label, Input,
 } from '../../../ui/index.js'
 import { ResponsiveDialog } from '../../../ui/ResponsiveDialog'
-import { libelleFormatComplet } from './devisListHelpers.js'
+import { libelleFormat } from './devisListHelpers.js'
 import { CONDITION_ETUDE } from '../../../features/ventes/previewPdf.js'
 
 // ── ARC49 — Modale de génération PDF de la LISTE (formats du simulateur). ──
@@ -94,15 +94,13 @@ export default function DevisPdfDialog({
               <label className="flex items-start gap-2 text-sm">
                 <RadioGroupItem value="full" className="mt-0.5" />
                 <span>
-                  {libelleFormatComplet({ targetIsAgricole, targetMode })}
+                  {libelleFormat('full', { targetIsAgricole, targetMode })}
                 </span>
               </label>
               <label className="flex items-start gap-2 text-sm">
                 <RadioGroupItem value="onepage" className="mt-0.5" />
                 <span>
-                  {targetIsAgricole
-                    ? 'Version courte (1 page)'
-                    : 'Devis une page (liste produits uniquement, sans graphiques)'}
+                  {libelleFormat('onepage', { targetIsAgricole, targetMode })}
                 </span>
               </label>
             </RadioGroup>

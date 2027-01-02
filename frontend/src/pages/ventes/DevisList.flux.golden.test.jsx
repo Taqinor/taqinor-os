@@ -118,11 +118,12 @@ vi.mock('react-router-dom', async (importOriginal) => {
 })
 
 import DevisList from './DevisList'
+import { choisir } from './devisList.testHelpers.jsx'
 import ventesApi from '../../api/ventesApi'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 const BROUILLON = {
-  id: 101, reference: 'DEV-F-BROUILLON', client_nom: 'ACME', client_email: 'acme@exemple.ma',
+  id: 101, reference: 'DEV-F-BROUILLON', client_nom: 'ACME', client_email: 'acme@exemple.ma', client_a_email: true,
   statut: 'brouillon', date_creation: '2026-08-01', total_ttc: 42000, nb_options: 1,
   version: 1, is_active: true, fichier_pdf: '/media/devis/f1.pdf',
 }
@@ -165,10 +166,7 @@ function renderList(url = '/ventes/devis') {
 const FLUX = {}
 const repos = (ms = 120) => new Promise((r) => setTimeout(r, ms))
 const ligne = (reference) => screen.getByText(reference).closest('tr')
-async function menu(user, reference, item) {
-  await user.click(within(ligne(reference)).getByRole('button', { name: /Plus d'actions/ }))
-  await user.click(await screen.findByRole('menuitem', { name: item }))
-}
+const menu = (_user, reference, item) => choisir(reference, item)
 // Après userEvent.setup() (qui installe son propre presse-papier factice).
 function installerPressePapier() {
   Object.defineProperty(navigator, 'clipboard', {
@@ -205,7 +203,7 @@ describe('SPL192 — golden des flux de DevisList (code actuel)', () => {
   it('PDF complet (génération + sondage + ouverture auto)', async () => {
     const user = userEvent.setup()
     renderList()
-    await user.click(within(ligne('DEV-F-BROUILLON')).getByTitle('Générer le PDF (choix du format)'))
+    await menu(user, 'DEV-F-BROUILLON', 'Voir le PDF')
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('radio', { name: /Devis premium/ }))
     await user.click(within(dialog).getByRole('button', { name: /Générer/ }))
@@ -217,7 +215,7 @@ describe('SPL192 — golden des flux de DevisList (code actuel)', () => {
   it('PDF une page', async () => {
     const user = userEvent.setup()
     renderList()
-    await user.click(within(ligne('DEV-F-BROUILLON')).getByTitle('Générer le PDF (choix du format)'))
+    await menu(user, 'DEV-F-BROUILLON', 'Voir le PDF')
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('radio', { name: /Devis une page/ }))
     await user.click(within(dialog).getByRole('button', { name: /Générer/ }))
@@ -244,11 +242,11 @@ describe('SPL192 — golden des flux de DevisList (code actuel)', () => {
   it('proforma et bon de commande (PDF)', async () => {
     const user = userEvent.setup()
     renderList()
-    await menu(user, 'DEV-F-ACCEPTE', /Proforma \(PDF\)/)
+    await menu(user, 'DEV-F-ACCEPTE', /^Proforma/)
     await waitFor(() => expect(appele('ventesApi.getProformaPdf')).toBe(true))
     await repos()
     journal.push(['--- bon de commande ---'])
-    await menu(user, 'DEV-F-ACCEPTE', /Bon de commande \(PDF\)/)
+    await menu(user, 'DEV-F-ACCEPTE', /Bon de commande en PDF/)
     await waitFor(() => expect(appele('ventesApi.getBonCommandePdf')).toBe(true))
     await repos()
     FLUX.pdf_proforma_bc = [...journal]
@@ -300,15 +298,15 @@ describe('SPL192 — golden des flux de DevisList (code actuel)', () => {
     const user = userEvent.setup()
     installerPressePapier()
     renderList()
-    await menu(user, 'DEV-F-ENVOYE', /Lien interne/)
+    await menu(user, 'DEV-F-ENVOYE', /Lien pour un collègue/)
     await waitFor(() => expect(appele('toast.success')).toBe(true))
     await repos()
     journal.push(['--- lien proposition ---'])
-    await menu(user, 'DEV-F-ENVOYE', /Copier le lien de la proposition/)
+    await menu(user, 'DEV-F-ENVOYE', /Copier le lien du client/)
     await waitFor(() => expect(journal.filter(([q]) => q === 'toast.success').length).toBe(2))
     await repos()
     journal.push(['--- aperçu interne ---'])
-    await menu(user, 'DEV-F-ENVOYE', /Copier l.aperçu interne/)
+    await menu(user, 'DEV-F-ENVOYE', /Lien interne, sans prévenir/)
     await waitFor(() => expect(journal.filter(([q]) => q === 'toast.success').length).toBe(3))
     await repos()
     FLUX.copie_liens = [...journal]
@@ -346,7 +344,7 @@ describe('SPL192 — golden des flux de DevisList (code actuel)', () => {
       })
     })
     const { unmount } = renderList()
-    await user.click(within(ligne('DEV-F-BROUILLON')).getByTitle('Générer le PDF (choix du format)'))
+    await menu(user, 'DEV-F-BROUILLON', 'Voir le PDF')
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: /Générer/ }))
     await waitFor(() => expect(appele('ventesApi.etatPdfDevis')).toBe(true), { timeout: 8000 })

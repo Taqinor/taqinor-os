@@ -33,6 +33,6 @@ test('QX21 : l\'état « toujours en cours » est posé et lu par la ligne du ta
   assert.match(genererUnPdfBody, /setPdfSlowPoll\(prev => \(\{ \.\.\.prev, \[d\.id\]: true \}\)\)/)
   // Se réinitialise proprement une fois le fichier prêt.
   assert.match(genererUnPdfBody, /setPdfSlowPoll\(prev => \(\{ \.\.\.prev, \[d\.id\]: false \}\)\)/)
-  assert.match(SRC, /const isSlowPolling = !!pdfSlowPoll\[d\.id\]/)
+  assert.match(SRC, /if \(pdfSlowPoll\?\.\[d\.id\]\) return 'PDF toujours en cours…'/)
   assert.match(SRC, /PDF toujours en cours/)
 })

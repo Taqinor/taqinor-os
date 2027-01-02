@@ -77,7 +77,9 @@ JAMAIS_EXPOSES = ('reference', 'fichier_pdf',
                   'conception_source',
                   # ADEV162 — cache rangé de la synthèse de la liste : écrit par
                   # le seul ``domain.etudes.ranger_totaux_affiches``, jamais servi.
-                  'total_affiche_range', 'total_affiche_empreinte')
+                  'total_affiche_range', 'total_affiche_empreinte',
+                  # Lot 7 — posé par la seule action ``ranger-brouillons``.
+                  'range_le')
 
 
 # ═══════════════════════════════════════════════════════════════════════════

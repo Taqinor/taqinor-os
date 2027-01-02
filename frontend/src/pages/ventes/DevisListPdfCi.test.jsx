@@ -9,7 +9,7 @@
    Run : npx vitest run src/pages/ventes/DevisListPdfCi.test.jsx
 */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, within, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, within, cleanup, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -19,7 +19,12 @@ vi.mock('../../api/ventesApi', async (orig) => (await import('../../test/fixture
 vi.mock('../../api/crmApi', async (orig) => (await import('../../test/fixtures/devisListMocks.js')).crmApiMock(await orig()))
 vi.mock('../../api/uxviewsApi', async () => (await import('../../test/fixtures/devisListMocks.js')).uxviewsApiMock())
 
+// Le dessin du PDF (worker pdf.js) n'existe pas en jsdom ; ici on vérifie ce qui est DEMANDÉ et ce qui est DIT.
+vi.mock('../../features/ventes/PdfCanvas', () => ({ default: () => null }))
+
 import DevisList from './DevisList'
+import ventesApi from '../../api/ventesApi'
+import { choisir } from './devisList.testHelpers.jsx'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { libelleFormatComplet } from './devisList/devisListHelpers.js'
 
@@ -35,7 +40,7 @@ const INDUSTRIEL = base(1, 'industriel', { etude_params: { mode: 'industriel', t
 const COMMERCIAL = base(2, 'commercial', { etude_params: { mode: 'commercial' } })
 const RESIDENTIEL = base(3, 'residentiel')
 
-async function ouvrirDialogue(devis) {
+async function ouvrirDialogue(devis, entree = 'Voir le PDF') {
   const etat = { ventes: { devis: [devis], loading: false, error: null },
     auth: { role: 'admin', role_nom: 'Directeur', permissions: [] } }
   const store = configureStore({ reducer: { ventes: (s = etat.ventes) => s, auth: (s = etat.auth) => s } })
@@ -48,11 +53,40 @@ async function ouvrirDialogue(devis) {
   )
   render(arbre)
   const rangee = screen.getByText(devis.reference).closest('tr')
-  fireEvent.click(within(rangee).getByTitle('Générer le PDF (choix du format)'))
+  await choisir(rangee, entree)
   return screen.findByRole('dialog')
 }
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+describe('Aperçu du PDF — le format du dialogue, et son nom', () => {
+  const SANS_ONDULEUR = { lignes: [{ id: 9, designation: 'Structure acier', quantite: '1', prix_unitaire: '9000' }] }
+  const UNE_PAGE = 'Devis une page (liste produits uniquement, sans graphiques)'
+  it.each([
+    ['résidentiel', RESIDENTIEL, 'full', 'Devis premium — options, analyse, garanties'],
+    ['industriel', INDUSTRIEL, 'full', 'Document industriel (4 pages'],
+    ['sans onduleur', { ...RESIDENTIEL, ...SANS_ONDULEUR }, 'onepage', UNE_PAGE],
+    ['pompage (jamais d’onduleur)', { ...base(4, 'agricole'), ...SANS_ONDULEUR }, 'full', 'Document agricole complet'],
+  ])('%s : même format demandé que celui présélectionné au dialogue', async (_nom, devis, format, nom) => {
+    const dialogue = await ouvrirDialogue(devis)
+    expect(within(dialogue).getAllByRole('radio').find((r) => r.getAttribute('aria-checked') === 'true').closest('label'))
+      .toHaveTextContent(nom)
+    cleanup()
+    const proposition = vi.spyOn(ventesApi, 'getProposalPdf').mockResolvedValue({ data: new Blob(['%PDF']) })
+    await ouvrirDialogue(devis, 'Aperçu du PDF')
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent(`${nom}`))
+    await waitFor(() => expect(proposition).toHaveBeenCalled())
+    expect(proposition.mock.calls[0].slice(0, 2)).toEqual([devis.id, { pdf_mode: format, include_etude: 0 }])
+  })
+
+  it('ligne légère de la liste : le devis complet est relu avant de choisir le format', async () => {
+    vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: { ...RESIDENTIEL, ...SANS_ONDULEUR } })
+    const proposition = vi.spyOn(ventesApi, 'getProposalPdf').mockResolvedValue({ data: new Blob(['%PDF']) })
+    await ouvrirDialogue({ ...RESIDENTIEL, lignes: undefined, detail_partiel: true }, 'Aperçu du PDF')
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent(UNE_PAGE))
+    await waitFor(() => expect(proposition.mock.calls[0]?.[1].pdf_mode).toBe('onepage'))
+  })
+})
 
 describe('CIQ325 — dialogue PDF d\'un devis C&I', () => {
   it('industriel : « 4 pages », et aucune case cochée qui change de moteur', async () => {

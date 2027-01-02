@@ -915,7 +915,7 @@ etape('PF9.13-ecran', ['ACNC13'], async ({ page, suivi, testInfo }) => {
   const rx = /\/dupliquer-variante\/$/
   const ouvrir = async (d) => {
     await p.goto('/ventes/devis')
-    await p.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 60_000 })
+    await p.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 60_000 })
     const ligne = p.locator(`#devis-row-${d.id}`)
     await expect(ligne).toBeVisible({ timeout: 60_000 })
     await ligne.getByRole('button', { name: `Plus d'actions — ${d.reference}` }).click()

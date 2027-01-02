@@ -22,7 +22,7 @@ import {
   isReseauInverter, isHybridInverter, isOffgridInverter, texteClassement,
 } from '../../../features/ventes/calc/classification.js'
 import { classeParRole } from '../../../features/ventes/solar.js'
-import { estDevisExemple, frenchError } from './devisListHelpers.js'
+import { estDevisExemple, frenchError, libelleFormat } from './devisListHelpers.js'
 
 // T4-X4-005 — le devis porte-t-il des données d'étude ? La ligne LÉGÈRE de la
 // liste le dit par `etude_resume.a_etude` (sans transporter l'étude) ; un
@@ -79,9 +79,31 @@ function avecDelai(promesse, ms) {
   return Promise.race([promesse, limite]).finally(() => clearTimeout(minuterie))
 }
 
+// Incident fondateur 01/09 round 2 — un devis « Composition libre » (ou tout
+// devis dont aucune ligne ne classe onduleur réseau/hybride/hors réseau)
+// fait REFUSER pdf_mode 'full' par le moteur (règle dure builder.py,
+// ~ligne 1176) : agricole/pompage est DÉJÀ dégradé sans erreur côté serveur
+// (aucun onduleur n'y est jamais attendu), donc seul le cas non-agricole est
+// concerné ici.
+const devisSansOnduleurClasse = (d) =>
+  d?.mode_installation !== 'agricole'
+  // AGNR36 — désignation + nom du produit servi sur la ligne (`produit_nom`).
+  // Lot 11 — le rôle déclaré gagne quand le serveur classe le devis par rôle
+  // (`classe_par_role`) ; sinon (devis d'avant la coupure, envoyé compris) les
+  // mots-clés d'hier : le format proposé d'un devis envoyé ne bouge pas.
+  && !(d?.lignes ?? []).some((l) => classeParRole(
+    l, [], ['onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid'], d?.classe_par_role === true,
+    () => {
+      const t = texteClassement(l)
+      return isReseauInverter(t) || isHybridInverter(t) || isOffgridInverter(t)
+    }))
+
+// Le format qu'un devis COMPLET reçoit sans autre choix : présélectionné par le dialogue PDF, demandé par l'aperçu.
+export const formatParDefaut = (d) => (devisSansOnduleurClasse(d) ? 'onepage' : 'full')
+
 // `selectedIds` / `setSelectedIds` (sélection du lot) et `devis` restent dans
 // le composant principal : le lot les lit ici.
-export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
+export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds, avecDetail }) {
   const [pdfGenerating, setPdfGenerating] = useState({}) // id → true
   // QX21 — au-delà de 30 s, la génération n'est PAS abandonnée : elle reste
   // visible comme « toujours en cours » (le job Celery continue côté serveur)
@@ -89,6 +111,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
   // second job (un seul dispatch(genererPdfDevis) par appel de genererUnPdf).
   const [pdfSlowPoll, setPdfSlowPoll] = useState({}) // id → true
   const [pdfSuivi, setPdfSuivi] = useState({}) // id → true tant que la demande est suivie
+  const [pdfEchec, setPdfEchec] = useState({}) // id → true : la dernière génération a échoué, la rangée le dit
   // WIR217 — les minuteries de sondage PDF, et le drapeau d'annulation. Sans
   // eux, quitter l'écran pendant une génération laissait la boucle vivante :
   // elle continuait d'appeler l'API et de poser du state sur un composant
@@ -145,25 +168,6 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
   const targetMode = pdfTarget?.mode_installation
   const targetIsCi = targetMode === 'commercial' || targetMode === 'industriel'
 
-  // Incident fondateur 01/09 round 2 — un devis « Composition libre » (ou tout
-  // devis dont aucune ligne ne classe onduleur réseau/hybride/hors réseau)
-  // fait REFUSER pdf_mode 'full' par le moteur (règle dure builder.py,
-  // ~ligne 1176) : agricole/pompage est DÉJÀ dégradé sans erreur côté serveur
-  // (aucun onduleur n'y est jamais attendu), donc seul le cas non-agricole est
-  // concerné ici.
-  const devisSansOnduleurClasse = (d) =>
-    d?.mode_installation !== 'agricole'
-    // AGNR36 — désignation + nom du produit servi sur la ligne (`produit_nom`).
-    // Lot 11 — le rôle déclaré gagne quand le serveur classe le devis par rôle
-    // (`classe_par_role`) ; sinon (devis d'avant la coupure, envoyé compris) les
-    // mots-clés d'hier : le format proposé d'un devis envoyé ne bouge pas.
-    && !(d?.lignes ?? []).some((l) => classeParRole(
-      l, [], ['onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid'], d?.classe_par_role === true,
-      () => {
-        const t = texteClassement(l)
-        return isReseauInverter(t) || isHybridInverter(t) || isOffgridInverter(t)
-      }))
-
   const openPdfModal = (d) => {
     // Devis d'exemple : `generer-pdf` est refusé (409) — « PDF » l'affiche par `/proposal`.
     if (estDevisExemple(d)) { setPreviewDevis(d); return }
@@ -174,10 +178,9 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
     // d'onduleur (un kit de pompage n'en a pas). Un autre devis sans onduleur
     // classé (Composition libre) part directement sur 'onepage' — jamais le
     // refus 400 que l'utilisateur découvrirait sinon après « Générer ».
-    const sansOnduleur = d?.mode_installation !== 'agricole'
-      && devisSansOnduleurClasse(d)
-    setPdfMode(sansOnduleur ? 'onepage' : 'full')
-    setPdfModeAutoOnepage(sansOnduleur)
+    const format = formatParDefaut(d)
+    setPdfMode(format)
+    setPdfModeAutoOnepage(format === 'onepage')
     setShowMonthly(true)
     setDevisFinal(false)
     setPaymentMode('standard')
@@ -214,7 +217,14 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
   // La SOURCE reste le moteur vendorisé `/proposal` — aucun chemin PDF
   // nouveau, aucun changement de statut (règle #4). Télécharger et Ouvrir
   // dans un onglet restent offerts DANS le panneau, en repli.
-  const handlePreview = (d) => { setPreviewDevis(d) }
+  // Le format suit les LIGNES du devis : une ligne légère de la liste est relue d'abord, comme pour le dialogue PDF.
+  const handlePreview = async (d) => {
+    const complet = avecDetail ? await avecDetail(d) : d
+    if (complet) setPreviewDevis(complet)
+  }
+  const previewFormat = previewDevis ? libelleFormat(formatParDefaut(previewDevis), {
+    targetIsAgricole: previewDevis.mode_installation === 'agricole', targetMode: previewDevis.mode_installation,
+  }) : ''
 
   // Récupère les octets du PDF de proposition du devis en aperçu. Passée au
   // panneau, qui ne connaît aucune URL. Le message d'erreur reste celui,
@@ -225,7 +235,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
     try {
       // CIQ325 — jamais d'`include_etude` : l'aperçu rend le MÊME premium que
       // le lien du client (aucun détour par le moteur legacy).
-      const params = proposalParams('full', false)
+      const params = proposalParams(formatParDefaut(d), false)
       // ADEV112 — l'aperçu affiche son propre message : pas de toast global en double.
       const res = await ventesApi.getProposalPdf(d.id, params, { suppressErrorToast: true })
       return pdfBlob(res.data)
@@ -256,6 +266,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
     setPdfGenerating(prev => ({ ...prev, [d.id]: true }))
     const finGeneration = () => setPdfSuivi(prev => ({ ...prev, [d.id]: false }))
     setPdfSlowPoll(prev => ({ ...prev, [d.id]: false }))
+    setPdfEchec(prev => ({ ...prev, [d.id]: false }))
     try {
       // QJR624 (D-QJR5-10) — l'« acompte personnalisé » n'est plus une option
       // de rendu : il est ÉCRIT dans l'échéancier du devis AVANT le rendu
@@ -334,6 +345,7 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
             // ACTIONNABLE (le message du serveur nomme la cause).
             setPdfSlowPoll(prev => ({ ...prev, [d.id]: false }))
             finGeneration()
+            setPdfEchec(prev => ({ ...prev, [d.id]: true }))
             toast.error(
               `${d.reference} : la génération du PDF a échoué${res.data.erreur ? ` — ${res.data.erreur}` : '.'}`,
               { action: { label: 'Réessayer', onClick: () => genererUnPdf(d, { autoOpen }) } },
@@ -540,10 +552,12 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
     pdfGenerating,
     pdfSlowPoll,
     pdfSuivi,
+    pdfEchec,
     pdfDownloading,
     previewDevis,
     setPreviewDevis,
     previewingId,
+    previewFormat,
     batchPdf,
     setBatchPdf,
     pdfTarget,

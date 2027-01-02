@@ -59,7 +59,8 @@ const ventesApi = {
   // T4-X4-005 — la liste sert une forme LÉGÈRE par ligne (sans étude, lignes
   // ni calepinage : `detail_partiel`) ; `{ forme: 'complete' }` la demande
   // complète (dialogue « Signé » seulement). Filtres serveur : `q`,
-  // `statut_effectif`, `actifs`, `auteurs`, `lead`, `statut`, `concevable`.
+  // `statut_effectif`, `actifs`, `auteurs`, `lead`, `statut`, `concevable`,
+  // lot 7 : `onglet`, `brouillons`, `client`, `corriges_non_relus`, `tri`.
   getDevis: (params, config) => api.get('/ventes/devis/', { params, ...config }),
   // T4-X4-005 — l'en-tête de l'écran Devis sur toute la portée du rôle
   // (contrat `apps/ventes/contract_samples/devis_synthese.json`).
@@ -67,6 +68,14 @@ const ventesApi = {
   // Revue de la liste : un échec de la synthèse est DIT par l'en-tête (« Réessayer ») —
   // aucun toast, sinon « La connexion a expiré » paraît deux fois (page + synthèse).
   getDevisSynthese: (config) => api.get('/ventes/devis/synthese/', { suppressErrorToast: true, timeout: 60000, ...config }),
+  // Lot 7 — onglets de la liste avec leur nombre, total TTC de la vue demandée et nombre de vieux brouillons
+  // cachés, comptés par le serveur sur toute la société (mêmes filtres que `getDevis`). Un échec n'affiche pas
+  // de toast : la liste est à l'écran, les nombres manquent simplement.
+  getDevisOnglets: (params, config) => api.get('/ventes/devis/onglets/', {
+    params, suppressErrorToast: true, timeout: 60000, ...config,
+  }),
+  // Lot 7 — range (`ranger: true`) ou remet dans la liste (`false`) des brouillons. Rien n'est supprimé.
+  rangerBrouillons: (ids, ranger = true) => api.post('/ventes/devis/ranger-brouillons/', { ids, ranger }),
   getDevisById: (id) => api.get(`/ventes/devis/${id}/`),
   createDevis: (data) => api.post('/ventes/devis/', data),
   // QX21 — création ATOMIQUE (devis + lignes en un seul commit serveur) : plus

@@ -57,6 +57,9 @@ FIGEE = {
     'action_requise': ANY, 'etat_pdf': ANY, 'historique': LECTURE,
     # T4-X4-005 — l'en-tête de la liste paginée : même garde que la liste.
     'synthese': LECTURE,
+    # Lot 7 — les onglets se lisent comme la liste ; ranger un brouillon = modifier un devis.
+    'onglets': LECTURE,
+    'ranger_brouillons': (RESP, 'DroitDeLaGrille_ventes_modifier'),
     # CALX288 (views/economie.py, rattachée au viewset pivot) : lecture.
     'economie': ANY,
     # AGR206 (views/economie_pompage.py, même patron) : lecture du bloc

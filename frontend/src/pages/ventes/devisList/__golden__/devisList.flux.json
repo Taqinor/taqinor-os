@@ -43,6 +43,10 @@
     ],
     [
       "dispatch",
+      "ventes/synthesePerimee"
+    ],
+    [
+      "dispatch",
       "ventes/rafraichirDevis/fulfilled"
     ],
     [
@@ -98,6 +102,10 @@
     [
       "dispatch",
       "ventes/devisPatched"
+    ],
+    [
+      "dispatch",
+      "ventes/synthesePerimee"
     ],
     [
       "dispatch",
@@ -176,6 +184,10 @@
     ],
     [
       "dispatch",
+      "ventes/synthesePerimee"
+    ],
+    [
+      "dispatch",
       "ventes/rafraichirDevis/fulfilled"
     ],
     [
@@ -193,6 +205,10 @@
     [
       "dispatch",
       "ventes/devisPatched"
+    ],
+    [
+      "dispatch",
+      "ventes/synthesePerimee"
     ],
     [
       "dispatch",
@@ -287,6 +303,10 @@
     ],
     [
       "dispatch",
+      "ventes/synthesePerimee"
+    ],
+    [
+      "dispatch",
       "ventes/rafraichirDevis/fulfilled"
     ]
   ],
@@ -324,6 +344,10 @@
     ],
     [
       "dispatch",
+      "ventes/synthesePerimee"
+    ],
+    [
+      "dispatch",
       "ventes/rafraichirDevis/fulfilled"
     ]
   ],
@@ -358,6 +382,10 @@
     [
       "dispatch",
       "ventes/devisPatched"
+    ],
+    [
+      "dispatch",
+      "ventes/synthesePerimee"
     ],
     [
       "dispatch",
@@ -414,6 +442,10 @@
     ],
     [
       "dispatch",
+      "ventes/synthesePerimee"
+    ],
+    [
+      "dispatch",
       "ventes/rafraichirDevis/fulfilled"
     ]
   ],
@@ -455,6 +487,10 @@
     [
       "dispatch",
       "ventes/devisPatched"
+    ],
+    [
+      "dispatch",
+      "ventes/synthesePerimee"
     ],
     [
       "toast.success",
@@ -517,7 +553,7 @@
       "ventesApi.getProposalPdf",
       101,
       {
-        "pdf_mode": "full",
+        "pdf_mode": "onepage",
         "include_etude": 0
       },
       {

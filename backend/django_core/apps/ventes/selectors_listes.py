@@ -93,11 +93,10 @@ def prefetch_lignes_avec_produit(prefixe='devis'):
     return (Prefetch(f'{prefixe}__lignes', queryset=LigneDevis.objects.select_related('produit')),)
 
 
-def _devis_sans_etude():
-    """Les devis ``defer('etude_params')`` avec ses seuls chemins lus ANNOTÉS."""
+def _chemins_d_etude():
+    """``{nom annoté: expression}`` des seuls chemins d'``etude_params`` qu'une liste lit."""
     from django.db.models.fields.json import KeyTransform
 
-    from .models import Devis
     from .utils.annotations_devis import ANNOTATION_PAR_CLE
 
     def _extrait(chemin):
@@ -115,13 +114,19 @@ def _devis_sans_etude():
             expression = KeyTransform(cle, expression)
         return expression
 
+    return {annote: _extrait(chemin) for chemin, annote in ANNOTATION_PAR_CLE.items()}
+
+
+def _devis_sans_etude():
+    """Les devis ``defer('etude_params')`` avec ses seuls chemins lus ANNOTÉS."""
+    from .models import Devis
+
     return (Devis.objects
             # Le verdict d'un devis clos lit sa signature électronique.
             .select_related('signature')
             .defer('etude_params', 'signature__signature_image',
                    'signature__user_agent')
-            .annotate(**{annote: _extrait(chemin)
-                         for chemin, annote in ANNOTATION_PAR_CLE.items()}))
+            .annotate(**_chemins_d_etude()))
 
 
 # ---------------------------------------------------------------------------
@@ -186,7 +191,8 @@ def filtrer_liste_devis(qs, company, *, q=None, statut_effectif=None,
 # des sources de ``_SOURCES_DU_TOTAL`` — tout déploiement qui y touche
 # périme tous les totaux rangés (le balayage les recalcule).
 _HORS_EMPREINTE = frozenset({'updated_at', 'search_vector', 'lock_version',
-                             'total_affiche_range', 'total_affiche_empreinte'})
+                             'total_affiche_range', 'total_affiche_empreinte',
+                             'range_le'})  # lot 7 : ranger un brouillon ne change aucun total
 # Colonnes de ``stock.Produit`` réécrites par la vie du stock et que le calcul
 # du total ne lit pas (prouvé par ``test_aprf6_liste_sans_conception``) :
 # hors empreinte, sinon un mouvement de stock périmerait tous les devis du
@@ -382,58 +388,79 @@ def _demander_le_rangement(company):
         logger.warning('S3-4 : rangement des totaux non demandé', exc_info=True)
 
 
+def _devis_pour_le_noyau(qs):
+    """Les devis dont le total rangé n'est pas à jour, lus pour ``Devis.total_ttc`` sans requête par
+    devis : lignes et produits préchargés, gros JSON laissés en base, chemins lus ANNOTÉS. Le
+    registre ``overrides`` (scénario déclaré) et ``clauses_appliquees`` (fiches figées à l'envoi)
+    sont lus par le noyau : chargés."""
+    return (qs.order_by('pk').select_related('company').prefetch_related(None)
+            .prefetch_related('lignes', 'lignes__produit')
+            .defer('etude_params', 'roof_layout', 'electrical_design', 'offres_tailles_config',
+                   'custom_data')
+            .annotate(**_chemins_d_etude()))
+
+
+def montants_en_grand(qs, company):
+    """``(devis lus, {pk: montant}, perimes)`` — LE montant de chaque devis, celui que la colonne
+    « Total TTC » montre en grand (``total_affiche``) : l'option signée quand elle est connue, sinon
+    l'option mise en avant par le document. Total de la vue, tri « Total TTC » et cartes par statut
+    lisent TOUS cette fonction.
+
+    Un total rangé à jour est servi tel quel. Périmé ou absent, il n'est JAMAIS lu : le montant vient
+    du noyau (``Devis.total_ttc``, même règle d'option, au centime — la garde AMOT48 du moteur les
+    compare), sans rappeler le moteur du PDF ; le rangement est demandé en tâche de fond."""
+    profil = profil_pour_les_totaux(company)
+    lus = list(devis_pour_les_totaux(qs, leger=True).iterator(chunk_size=100))
+    montants = {devis.pk: total_range_valide(devis, profil) for devis in lus}
+    perimes = [pk for pk, montant in montants.items() if montant is None]
+    if perimes:
+        for devis in _devis_pour_le_noyau(qs.filter(pk__in=perimes)).iterator(chunk_size=100):
+            montants[devis.pk] = devis.total_ttc
+        _demander_le_rangement(company)
+    return lus, montants, perimes
+
+
 def _totaux_par_statut(qs, company, jour):
-    """``(par_statut, en_attente)`` — nombre et total affiché par statut effectif des devis en jeu,
-    lus des totaux RANGÉS, sans jamais rappeler le moteur (lot 42, S3-4 : 25 à 70 s mesurées quand
-    la lecture recalculait les totaux périmés). Un total rangé périmé est lu tel quel ; un devis sans
-    total rangé n'est pas additionné ; ``en_attente`` compte les deux et le rangement est demandé
-    en tâche de fond."""
+    """``(par_statut, en_attente)`` — nombre et total par statut effectif des devis de ``qs``
+    (:func:`montants_en_grand`) ; ``en_attente`` compte ceux dont le total rangé n'était pas à jour."""
     from decimal import Decimal
 
     from .utils.expiry import is_expired
-    profil = profil_pour_les_totaux(company)
     par_statut = {s: {'count': 0, 'total': Decimal('0')} for s in STATUTS_EFFECTIFS}
-    en_attente = 0
-    for devis in devis_pour_les_totaux(qs.filter(is_active=True), leger=True).iterator(chunk_size=100):
+    lus, montants, perimes = montants_en_grand(qs, company)
+    for devis in lus:
         cle = 'expire' if is_expired(devis, today=jour) else devis.statut
         cellule = par_statut.setdefault(cle, {'count': 0, 'total': Decimal('0')})
         cellule['count'] += 1
-        if total_range_valide(devis, profil) is None:
-            en_attente += 1
-        cellule['total'] += devis.total_affiche_range or Decimal('0')
-    if en_attente:
-        _demander_le_rangement(company)
-    return par_statut, en_attente
+        cellule['total'] += montants[devis.pk] or Decimal('0')
+    return par_statut, len(perimes)
 
 
 def synthese_liste_devis(qs, company):
-    """L'en-tête de la liste sur TOUTE la portée (pas sur la page) : nombre et
-    total affiché par statut effectif des devis en jeu, devis à relancer
-    (envoyés, validité ≤ 7 jours), option batterie des acceptés, versions
-    remplacées. Le total d'argent est celui que ``display_totals`` a RANGÉ sur
-    chaque devis — le MÊME que la colonne « Total TTC » (``total_affiche``) dès
-    qu'il est à jour ; la lecture ne recalcule jamais (``totaux_a_jour``)."""
-    from datetime import timedelta
-
+    """Les cartes de la liste sur TOUTE la portée (pas sur la page) : nombre et total par statut
+    effectif, option batterie des acceptés — comptés sur les devis de la liste ouverte par défaut
+    (ni version remplacée, ni vieux brouillon, ni brouillon rangé) —, devis à relancer (envoyés,
+    validité ≤ 7 jours), versions remplacées. Le total est celui de la colonne « Total TTC »
+    (:func:`montants_en_grand`)."""
     from django.utils import timezone
 
     from core.money import quantize_mad
 
-    from .utils.expiry import q_expiration
+    from .selectors_onglets_devis import PredicatsDevis
     jour = timezone.localdate()
-    par_statut, en_attente = _totaux_par_statut(qs, company, jour)
+    predicats = PredicatsDevis(company)
+    en_jeu = qs.filter(is_active=True).filter(predicats.sans_vieux_ni_ranges)
+    par_statut, en_attente = _totaux_par_statut(en_jeu, company, jour)
     for cellule in par_statut.values():  # une seule règle d'arrondi de l'argent (core.money)
         cellule['total'] = float(quantize_mad(cellule['total']))
-    a_relancer = (qs.filter(is_active=True, statut='envoye')
-                  .filter(q_expiration(company, apres=jour,
-                                       avant=jour + timedelta(days=7)))
+    a_relancer = (qs.filter(predicats.expirent_bientot)
                   .values('id', 'reference'))
-    acceptes = qs.filter(statut='accepte')
+    acceptes = en_jeu.filter(statut='accepte')
     return {
         'total': qs.count(),
         'remplaces': qs.filter(is_active=False).count(),
         'par_statut': par_statut,
-        # Lot 42 (S3-4) — faux : des totaux sont en cours de mise à jour (``totaux_en_attente`` devis).
+        # Faux : ``totaux_en_attente`` montants viennent du noyau, leur total rangé n'étant pas à jour.
         'totaux_a_jour': not en_attente, 'totaux_en_attente': en_attente,
         'a_relancer': [{'id': d['id'], 'reference': d['reference']}
                        for d in a_relancer],

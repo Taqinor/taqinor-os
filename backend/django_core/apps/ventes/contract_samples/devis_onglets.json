@@ -1,0 +1,34 @@
+{
+  "endpoint": "GET /api/django/ventes/devis/onglets/",
+  "pourquoi": "Lot 7 (V-F-03, V-E-17) — les onglets de la liste des devis, comptés par le SERVEUR. Mêmes filtres que `GET /api/django/ventes/devis/` (`q`, `client`, `statut_effectif`, `actifs`, `auteurs`, `brouillons`, `corriges_non_relus`, `lead`, `statut`, `concevable`, `entite`) ; `onglet` et `tri` acceptés ; une valeur inconnue = 400 nommée. `onglets[].nombre` = le `count` de la liste avec les mêmes paramètres et cet `onglet` (`tous` = sans `onglet`) : un même prédicat (`selectors_onglets_devis`) sert les nombres, les lignes et les drapeaux des lignes. Onglets : `a_envoyer` = brouillons non expirés ; `jamais_ouverts` / `ouverts_sans_reponse` = envoyés non expirés, sans / avec une ouverture du lien client ; `expirent_bientot` = la règle « à relancer » de `devis_synthese.json` ; `acceptes_a_facturer` = ventes en vigueur sans facture depuis 7 jours (ZFAC12). `vue` = l'onglet demandé, tous filtres : `total_ttc` = la somme, sur TOUTE la vue et pas sur la page, du `total_affiche` de chaque ligne, le montant écrit en grand : l'option signée quand elle est connue, sinon l'option que le document met en avant ; le tri `total` suit le même montant. Il est toujours juste : `totaux_a_jour` faux dit seulement que `totaux_en_attente` montants ont été relus du noyau, leur total rangé n'étant pas à jour. `vieux_brouillons` (30 jours sans modification, pas rangés), `brouillons_ranges` et `corriges_non_relus` portent sur la portée du rôle, avec `client`, `auteurs` et `actifs`, sans la recherche ni l'onglet. `client` : null sans `?client=`, ou quand aucun devis de ce client n'est dans la portée. Aucune écriture. LA LISTE reçoit en plus `onglet`, `brouillons` (`recents` : sans les vieux ni les rangés, sauf recherche ; `vieux` ; `ranges`), `client`, `corriges_non_relus=1` et `tri` (`client`, `date_creation`, `modification`, `total`, précédés de `-` pour décroissant) ; sans eux, sa réponse est celle d'hier. Sa ligne légère porte en plus `ville`, `date_modification`, `vieux_brouillon`, `range_le`, `corrige_non_relu`, `a_facturer`, `expire_bientot`.",
+  "exemple": {
+    "onglets": [
+      {"cle": "tous", "nombre": 27},
+      {"cle": "a_envoyer", "nombre": 4},
+      {"cle": "jamais_ouverts", "nombre": 5},
+      {"cle": "ouverts_sans_reponse", "nombre": 6},
+      {"cle": "expirent_bientot", "nombre": 3},
+      {"cle": "acceptes_a_facturer", "nombre": 2}
+    ],
+    "vue": {"nombre": 27, "total_ttc": 3013200.0, "totaux_a_jour": true, "totaux_en_attente": 0},
+    "vieux_brouillons": 10,
+    "brouillons_ranges": 0,
+    "corriges_non_relus": 1,
+    "client": {"id": 3, "nom": "Alaoui"}
+  },
+  "exemple_vide": {
+    "onglets": [
+      {"cle": "tous", "nombre": 0},
+      {"cle": "a_envoyer", "nombre": 0},
+      {"cle": "jamais_ouverts", "nombre": 0},
+      {"cle": "ouverts_sans_reponse", "nombre": 0},
+      {"cle": "expirent_bientot", "nombre": 0},
+      {"cle": "acceptes_a_facturer", "nombre": 0}
+    ],
+    "vue": {"nombre": 0, "total_ttc": 0.0, "totaux_a_jour": true, "totaux_en_attente": 0},
+    "vieux_brouillons": 0,
+    "brouillons_ranges": 0,
+    "corriges_non_relus": 0,
+    "client": null
+  }
+}

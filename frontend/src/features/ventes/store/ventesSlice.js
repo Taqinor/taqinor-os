@@ -39,17 +39,56 @@ const DEVIS_PAGE_CONCURRENCY = 5
 // TOUS les devis par pages de 200 (≈ 48 Mo) n'ouvrait jamais l'écran. Une
 // synthèse en échec n'empêche pas la page (`syntheseEchec`). Sans `requete`
 // (tableau de bord, cockpit Ventes) : toutes les pages, comme avant.
+// Lot 7 — les filtres de la vue, sans ce qui ne change aucun nombre (page, tri).
+const SANS_EFFET_SUR_LES_NOMBRES = new Set(['page', 'page_size', 'tri', 'avec_exemple'])
+function filtresDeLaVue(requete) {
+  // parametres-requete: onglet, statut_effectif, q, client, auteurs, actifs, brouillons, corriges_non_relus
+  return Object.fromEntries(Object.entries(requete ?? {}).filter(([cle]) => !SANS_EFFET_SUR_LES_NOMBRES.has(cle)))
+}
+
+// Lot 8 — « cette réponse répond-elle à cette demande ? » : la seule question que se posent le store et la liste.
+export const memeRequete = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+// Lot 7 — `GET devis/onglets/` : une réponse n'est posée que si elle répond aux filtres ENCORE demandés ; un
+// échec laisse les nombres absents, jamais ceux de la vue d'avant. Changer de page ou de tri ne relit rien ; un geste
+// (`relecture`) relit toujours.
+function lireOngletsDevis(requete, { dispatch, getState, signal, relecture = false } = {}) {
+  const filtres = filtresDeLaVue(requete)
+  const cle = JSON.stringify(filtres)
+  const { devisOngletsCle, devisOnglets, devisRequete } = getState?.()?.ventes ?? {}
+  const memeVue = devisOngletsCle === cle && !!devisOnglets?.vue
+  if (!relecture && memeVue && devisRequete && !memeRequete(devisRequete, requete)) return
+  dispatch(ongletsDemandes({ cle }))
+  ventesApi.getDevisOnglets(filtres, { signal }).then(
+    (r) => dispatch(ongletsPoses({ cle, donnees: r.data })),
+    (err) => { if (!isCancelledError(err)) dispatch(ongletsEchoues({ cle })) },
+  )
+}
+
+// Revue du 02/01/2027 (M3) — la synthèse porte sur TOUTE la portée : aucun filtre ne la change. Elle est lue une fois,
+// puis relue quand la même vue est redemandée (après un geste, au retour sur l'écran), après un geste sur une ligne, ou
+// au bout d'une minute ; plus à chaque clic sur un filtre, où chaque lecture annulée continuait de tourner au serveur.
+const AGE_SYNTHESE_MS = 60_000
+function syntheseALire(requete, ventes = {}) {
+  if (ventes.devisSyntheseChargement) return false
+  return !ventes.devisSynthese || ventes.devisSynthesePerimee || memeRequete(ventes.devisRequete, requete)
+    || Date.now() - (ventes.devisSyntheseLueA ?? 0) > AGE_SYNTHESE_MS
+}
+
 async function chargerPageDevis(requete, signal, { dispatch, getState } = {}) {
   // La synthèse (≈ 11 s à froid sur 583 devis) ne RETARDE PAS la page : elle est
   // lancée à part (une seule à la fois) et range son résultat quand elle arrive ;
   // l'écran dit « Calcul des totaux… » en attendant (limite propre : 60 s).
-  if (dispatch && !getState?.()?.ventes?.devisSyntheseChargement) {
-    dispatch(syntheseDemandee())
-    ventesApi.getDevisSynthese({ signal }).then(
+  // Sans le signal de la page : changer de filtre ne l'abandonne pas.
+  if (dispatch && syntheseALire(requete, getState?.()?.ventes)) {
+    dispatch(syntheseDemandee({ a: Date.now() }))
+    ventesApi.getDevisSynthese().then(
       (r) => dispatch(synthesePosee(r.data)),
       (err) => dispatch(isCancelledError(err) ? syntheseAbandonnee() : syntheseEchouee()),
     )
   }
+  // Lot 7 — les onglets et le total de la vue partent à part, comme la synthèse : ils ne retardent pas la page.
+  if (dispatch) lireOngletsDevis(requete, { dispatch, getState, signal })
   // L'écran pagine lui-même : il envoie `page` et lit `count` (le total du pager).
   const data = await ventesApi.getDevis({ ...requete, page: requete.page ?? 1 }, { signal }).then((r) => r.data)
   const results = Array.isArray(data) ? data : (data?.results ?? [])
@@ -76,16 +115,20 @@ export const fetchDevis = createCancellableThunk('ventes/fetchDevis', (requete, 
 // 2 000 devis) : UN `GET devis/<id>/` remplace la seule ligne touchée
 // (`devisPatched`). Si la lecture échoue, repli sûr sur la relecture complète.
 // T4-X4-005 — « complète » = la DERNIÈRE page demandée par l'écran Devis
-// (`devisRequete`), jamais tous les devis.
+// (`devisDemandee`), jamais tous les devis.
 export const rafraichirDevis = createAsyncThunk('ventes/rafraichirDevis', async (id, { dispatch, getState }) => {
   if (id == null) return null
   try {
     const res = await ventesApi.getDevisById(id)
     dispatch(devisPatched(res.data))
+    dispatch(synthesePerimee())
+    // Lot 7 — le geste peut avoir changé le devis d'onglet : les nombres sont relus, pas la liste.
+    const demandee = getState()?.ventes?.devisDemandee
+    if (demandee) lireOngletsDevis(demandee, { dispatch, getState, relecture: true })
     return res.data
   } catch {
-    // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple
-    dispatch(fetchDevis(getState()?.ventes?.devisRequete ?? undefined))
+    // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple, brouillons, onglet, client, corriges_non_relus, tri
+    dispatch(fetchDevis(getState()?.ventes?.devisDemandee ?? undefined))
     return null
   }
 })
@@ -353,6 +396,10 @@ export const removeLigneFacture = createAsyncThunk('ventes/removeLigneFacture', 
   }
 })
 
+// Lot 8 — le détail d'un devis porte `ligne_de_liste` (ville, à facturer, corrigé…) : posé à plat, la rangée
+// remplacée après un geste garde sa ville et ses alertes, à jour.
+const enRangee = ({ ligne_de_liste: rangee, ...d }) => ({ ...d, ...rangee })
+
 const ventesSlice = createSlice({
   name: 'ventes',
   initialState: {
@@ -362,9 +409,17 @@ const ventesSlice = createSlice({
     // qu'aucune page n'a été demandée, ou si elle a échoué : `devisSyntheseEchec`).
     devisCount: null,
     devisRequete: null,
+    // Lot 8 — la dernière requête DEMANDÉE (`devisRequete` est celle qui a été SERVIE) ; null = tous les devis.
+    devisDemandee: null,
     devisSynthese: null,
     devisSyntheseEchec: false,
     devisSyntheseChargement: false,
+    devisSyntheseLueA: null, // heure de la dernière demande
+    devisSynthesePerimee: false, // un geste sur une ligne l'a changée
+    // Lot 7 — onglets, total de la vue et vieux brouillons (`GET devis/onglets/`) ; `null` tant qu'inconnus.
+    devisOnglets: null,
+    devisOngletsCle: null,
+    devisOngletsLecture: false, // les nombres de la vue demandée ne sont pas encore là
     bonsCommande: [],
     factures: [],
     // AUD157 (FAC-13) — KPI monetaires agreges PAR LE SERVEUR (jamais sommes
@@ -390,23 +445,57 @@ const ventesSlice = createSlice({
       const d = action.payload
       if (!d || d.id == null) return
       const i = state.devis.findIndex((x) => x.id === d.id)
-      if (i !== -1) state.devis[i] = d
+      if (i !== -1) state.devis[i] = enRangee(d)
     },
     // T4-X4-005 — lien profond `?devis=<id>` vers un devis hors de la page
     // affichée : il est lu (`GET devis/<id>/`) et posé EN TÊTE de la page.
     devisInsere(state, action) {
       const d = action.payload
       if (!d || d.id == null || state.devis.some((x) => x.id === d.id)) return
-      state.devis.unshift(d)
+      state.devis.unshift(enRangee(d))
     },
     clearError(state) { state.error = null },
-    syntheseDemandee(state) { state.devisSyntheseChargement = true; state.devisSyntheseEchec = false },
+    syntheseDemandee(state, action) {
+      state.devisSyntheseChargement = true
+      state.devisSyntheseEchec = false
+      state.devisSynthesePerimee = false
+      state.devisSyntheseLueA = action.payload?.a ?? null
+    },
+    synthesePerimee(state) { state.devisSynthesePerimee = true },
     synthesePosee(state, action) {
       state.devisSynthese = action.payload
       state.devisSyntheseChargement = false
       state.devisSyntheseEchec = false
     },
     syntheseAbandonnee(state) { state.devisSyntheseChargement = false },
+    // Une AUTRE vue demandée : aucun nombre de la vue d'avant ne reste affiché (revue du 02/01/2027, m1). Seuls
+    // restent ceux que les filtres changés ne touchent pas : les onglets quand on ne change que d'onglet, les
+    // compteurs de la portée (vieux brouillons, corrigés) tant que client, équipe et versions sont les mêmes.
+    ongletsDemandes(state, action) {
+      const avant = JSON.parse(state.devisOngletsCle ?? '{}')
+      const apres = JSON.parse(action.payload.cle)
+      const change = new Set([...Object.keys(avant), ...Object.keys(apres)].filter((c) => avant[c] !== apres[c]))
+      if (change.size > 0 && state.devisOnglets) {
+        state.devisOnglets.vue = null
+        if ([...change].some((c) => c !== 'onglet')) state.devisOnglets.onglets = null
+        if (['client', 'auteurs', 'actifs'].some((c) => change.has(c))) {
+          Object.assign(state.devisOnglets, { vieux_brouillons: null, brouillons_ranges: null, corriges_non_relus: null })
+        }
+        if (change.has('client')) state.devisOnglets.client = null
+      }
+      state.devisOngletsCle = action.payload.cle
+      state.devisOngletsLecture = true
+    },
+    ongletsPoses(state, action) {
+      if (state.devisOngletsCle !== action.payload.cle) return
+      state.devisOnglets = action.payload.donnees
+      state.devisOngletsLecture = false
+    },
+    ongletsEchoues(state, action) {
+      if (state.devisOngletsCle !== action.payload.cle) return
+      state.devisOnglets = null
+      state.devisOngletsLecture = false
+    },
     syntheseEchouee(state) { state.devisSyntheseChargement = false; state.devisSyntheseEchec = true },
   },
   extraReducers: (builder) => {
@@ -414,9 +503,14 @@ const ventesSlice = createSlice({
 
     builder
       // Devis
-      .addCase(fetchDevis.pending, pending)
+      .addCase(fetchDevis.pending, (state, action) => {
+        pending(state)
+        state.devisDemandee = action.meta.arg ?? null
+      })
       .addCase(fetchDevis.fulfilled, (state, action) => {
         settleLoading(state)
+        // Une réponse tardive, d'une vue quittée depuis, ne remplace rien.
+        if (!memeRequete(action.meta.arg, state.devisDemandee)) return
         state.devis = action.payload.results ?? action.payload
         // T4-X4-005 — une page (écran Devis) porte son compte et sa synthèse ;
         // la lecture complète (tableau de bord) remet ces champs à zéro.
@@ -431,7 +525,10 @@ const ventesSlice = createSlice({
           state.devisSyntheseChargement = false
         }
       })
-      .addCase(fetchDevis.rejected, rejected)
+      .addCase(fetchDevis.rejected, (state, action) => {
+        if (memeRequete(action.meta.arg, state.devisDemandee)) rejected(state, action)
+        else settleLoading(state)
+      })
       .addCase(createDevis.fulfilled, (state, action) => { state.devis.push(action.payload) })
       .addCase(convertirDevisEnBC.fulfilled, (state, action) => {
         state.bonsCommande.push(action.payload)
@@ -528,6 +625,7 @@ const ventesSlice = createSlice({
 
 export const {
   clearError, devisPatched, devisInsere,
-  syntheseDemandee, synthesePosee, syntheseEchouee, syntheseAbandonnee,
+  syntheseDemandee, synthesePosee, syntheseEchouee, syntheseAbandonnee, synthesePerimee,
+  ongletsDemandes, ongletsPoses, ongletsEchoues,
 } = ventesSlice.actions
 export default ventesSlice.reducer

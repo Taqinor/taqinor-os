@@ -16,6 +16,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from ..exemple_devis import est_reference_exemple
 from ..models import Devis
+from ..serializers_apercu import adresse_client_lisible
 from ..domain.envoi import exiger_contact_permis
 from ..domain.modifiabilite import ENVOYER
 from apps.roles.permissions import DroitDeLaGrille
@@ -523,7 +524,9 @@ class DevisEnvoiActionsMixin:
                     "devis_envoi.DevisEnvoiActionsMixin.envoyer_email : erreur ignorée (mode dégradé)", exc_info=True)
 
         return Response({
-            'detail': f'Email envoyé à {dest}.',
+            # Sans adresse saisie, ``dest`` vient de la fiche : tue à qui ne peut pas la lire.
+            'detail': (f'Email envoyé à {dest}.' if to_email or adresse_client_lisible(request.user)
+                       else 'Email envoyé au client.'),
             'log_id': log.id,
             'email_statut': log.statut,
             'devis_statut': devis.statut,

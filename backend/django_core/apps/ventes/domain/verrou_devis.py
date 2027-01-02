@@ -98,3 +98,9 @@ def verifier_jeton(devis, donnees, utilisateur=None):
         'updated_at': courant.isoformat() if courant else '',
         'updated_by_nom': nom or (ligne['updated_by__username'] or ''),
     }
+
+
+def enregistrer_et_toucher(devis, champs):
+    """Enregistre ``champs`` puis marque le devis comme retouché."""
+    devis.save(update_fields=champs)
+    toucher(devis)
