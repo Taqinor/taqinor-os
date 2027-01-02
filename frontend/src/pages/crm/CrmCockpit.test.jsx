@@ -101,7 +101,7 @@ function mount(opts) {
     <Provider store={store}>
       <MemoryRouter initialEntries={['/crm/cockpit']}>
         <ThemeProvider>
-          <CrmCockpit configCoque={opts?.coque} />
+          <CrmCockpit configCoque={opts?.coque ?? configCrm} />
         </ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -314,12 +314,12 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     }
   })
 
-  it('la file s\'appelle « À faire aujourd\'hui » pour tous les rôles ; « Ma journée » a quitté la page', async () => {
+  it('le même titre de file pour tous les rôles ; « Ma journée » a quitté la page', async () => {
     for (const role of ['admin', 'responsable', 'normal']) {
       const { unmount } = mount({ role })
       await screen.findAllByTestId('relance-etape-row')
-      expect(within(screen.getByTestId('cockpit-file')).getByRole('heading', { name: 'À faire aujourd\'hui' }))
-        .toBeInTheDocument()
+      // L5S-186 — dans la coque, le titre est au-dessus de la file : le compte servi, ou « À faire aujourd'hui ».
+      expect(screen.getByRole('heading', { name: /^(\d+ relances? à faire|À faire aujourd'hui)$/ })).toBeInTheDocument()
       expect(screen.queryByText(/Ma journée/)).not.toBeInTheDocument()
       unmount()
     }
@@ -520,7 +520,7 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     render(
       <Provider store={store}>
         <MemoryRouter initialEntries={['/crm/cockpit']}>
-          <ThemeProvider><CrmCockpit /></ThemeProvider>
+          <ThemeProvider><CrmCockpit configCoque={configCrm} /></ThemeProvider>
         </MemoryRouter>
       </Provider>,
     )

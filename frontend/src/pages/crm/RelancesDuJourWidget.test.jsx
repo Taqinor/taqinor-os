@@ -33,6 +33,8 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/cadenceFriseMo
   getAssignableUsers: vi.fn(),
   apercuDelegation: vi.fn(),
   deleguerDossiers: vi.fn(),
+  // L5S-186 — dans la coque, le nom ouvre la fiche à côté : sa lecture reste en attente ici.
+  getLead: vi.fn(() => new Promise(() => {})),
 }))
 // F2 — le helper toast (lib/toast) est mocké pour PROUVER qu'un échec réseau
 // prévient l'agent (jamais le catch muet d'avant), sans dépendre du rendu
@@ -317,7 +319,7 @@ describe('Déléguer mes fiches (17/11/2026)', () => {
     droit.mockReturnValue(false)
     mount()
     expect(droit).toHaveBeenCalledWith('crm_reassign')
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByTestId('bouton-deleguer-dossiers')).toBeNull()
   })
 
   it("annonce l'aperçu du serveur puis délègue, passation décochée par défaut", async () => {

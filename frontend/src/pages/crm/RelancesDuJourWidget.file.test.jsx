@@ -56,7 +56,7 @@ vi.mock('../../features/crm/workspace/LeadWorkspace', () => ({
 }))
 
 import crmApi from '../../api/crmApi'
-import RelancesDuJourWidget from './RelancesDuJourWidget'
+import WidgetEnCoque from '../../test/WidgetEnCoque'
 import { TOUCHES_FILE } from '../../features/crm/relances/clavierFile'
 import suiviApi from '../../features/crm/relances/suiviApi'
 import { STAGE_LABELS } from '../../features/crm/stages'
@@ -74,7 +74,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 function mount(props = {}) {
   return render(
     <MemoryRouter>
-      <RelancesDuJourWidget {...props} />
+      <WidgetEnCoque {...props} />
     </MemoryRouter>,
   )
 }
@@ -89,11 +89,12 @@ const filtreRadio = (nom) => within(screen.getByRole('group', { name: 'Filtrer p
   .getByRole('button', { name: new RegExp(`^${nom.replace(/ \((\d+)\)$/, '\\s*$1')}$`) })
 
 describe('« À faire aujourd\'hui » — sélecteur et compteurs du serveur', () => {
-  it('le bloc porte le titre « À faire aujourd\'hui » (plus « Ma journée ») et garde son hook de test', async () => {
+  it('le titre dit le compte servi de la période (plus « Ma journée ») et le bloc garde son hook de test', async () => {
     mount()
     await attendreListe()
-    const widget = screen.getByTestId('relances-du-jour-widget')
-    expect(within(widget).getByRole('heading', { name: 'À faire aujourd\'hui' })).toBeInTheDocument()
+    // L5S-186 — dans la coque, le titre est au-dessus de la pièce : « N relances à faire ».
+    expect(screen.getByTestId('relances-du-jour-widget')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: new RegExp(`^${FILE.maintenant} relances? à faire$`) })).toBeInTheDocument()
     expect(screen.queryByText(/Ma journée/)).not.toBeInTheDocument()
   })
 
@@ -144,16 +145,16 @@ describe('« À faire aujourd\'hui » — sélecteur et compteurs du serveur', (
     await screen.findByText('Rien de prévu dans les 7 prochains jours.')
   })
 
-  it('l\'aide dit ce que montre le segment choisi (plus « dues aujourd\'hui ou en retard » pour les trois)', async () => {
+  it('le titre dit la période choisie (jamais « aujourd\'hui » pour les trois)', async () => {
+    // L5S-186 — dans la coque, la période se lit dans le titre : « à faire demain », « à faire sous 7 jours ».
     mount()
     await attendreListe()
-    expect(screen.getByText(/tâches à traiter dès maintenant/)).toBeInTheDocument()
+    const titre = (fin) => screen.findByRole('heading', { name: new RegExp(`relances? à faire${fin}$`) })
+    await titre('')
     fireEvent.click(scopeRadio(`Demain (${FILE.demain})`))
-    await screen.findByText('Relances prévues demain.')
-    expect(screen.queryByText(/dues aujourd'hui ou en retard/)).not.toBeInTheDocument()
+    await titre(' demain')
     fireEvent.click(scopeRadio(`7 jours (${FILE.semaine})`))
-    await screen.findByText('Relances prévues dans les 7 prochains jours.')
-    expect(screen.queryByText(/dues aujourd'hui ou en retard/)).not.toBeInTheDocument()
+    await titre(' sous 7 jours')
   })
 })
 
@@ -309,7 +310,7 @@ describe('L5S-157 — l\'appel a son issue', () => {
 })
 
 describe('L5S-173/174 — relue en place', () => {
-  const widget = (rafraichir) => <MemoryRouter><RelancesDuJourWidget rafraichir={rafraichir} /></MemoryRouter>
+  const widget = (rafraichir) => <MemoryRouter><WidgetEnCoque rafraichir={rafraichir} /></MemoryRouter>
 
   it('une relecture voisine garde les lignes à l\'écran, sans repasser par les lignes grises', async () => {
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL]))
@@ -1142,7 +1143,7 @@ describe('« Fait aujourd\'hui »', () => {
       return Promise.resolve({ data: {} })
     })
   })
-  const monter = (props) => render(<MemoryRouter><RelancesDuJourWidget {...props} /></MemoryRouter>)
+  const monter = (props) => render(<MemoryRouter><WidgetEnCoque {...props} /></MemoryRouter>)
   const titre = () => screen.findByRole('button', { name: /^Fait aujourd'hui/ })
   const ouvrir = async () => { fireEvent.click(await titre()) }
   const lignes = () => screen.queryAllByTestId('ligne-faite')
@@ -1199,7 +1200,7 @@ describe('« Fait aujourd\'hui »', () => {
     await ouvrir()
     await waitFor(() => expect(lignes()).toHaveLength(2))
     panne = true
-    vue.rerender(<MemoryRouter><RelancesDuJourWidget rafraichir={1} /></MemoryRouter>)
+    vue.rerender(<MemoryRouter><WidgetEnCoque rafraichir={1} /></MemoryRouter>)
     const section = screen.getByTestId('fait-aujourdhui')
     expect(await within(section).findByRole('status')).toHaveTextContent('Pas à jour')
     expect(lignes()).toHaveLength(2)
@@ -1460,9 +1461,7 @@ describe('L5S-158/159 — la fiche à côté de la file', () => {
     mockMatchMedia((q) => q.includes('min-width'))
     render(
       <MemoryRouter initialEntries={adresses}>
-        <RelancesDuJourWidget habiller={({ carte, lignes, entiere, ouvrirMessage, relireLead }) => (
-          <DispositionSuivi file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage} onFicheModifiee={relireLead} />
-        )} />
+        <WidgetEnCoque />
         <Adresse />
       </MemoryRouter>,
     )

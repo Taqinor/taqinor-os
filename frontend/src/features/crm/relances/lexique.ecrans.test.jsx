@@ -8,7 +8,7 @@ import { isAdminOrResponsableMock } from '../../../test/relancesSuiviMocks'
 import { mount } from '../../../test/relancesSuiviHarness'
 import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
-import RelancesDuJourWidget from '../../../pages/crm/RelancesDuJourWidget'
+import WidgetEnCoque from '../../../test/WidgetEnCoque'
 import RelancesSuiviPage from '../../../pages/crm/RelancesSuiviPage'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
 import CockpitEquipePage from '../../../pages/crm/CockpitEquipePage'
@@ -113,7 +113,7 @@ describe('lexique du suivi — les écrans', () => {
   it('file du jour : liste, suivis en retard, « Fait », « Reporter », « Sauter », arrêt du suivi', async () => {
     const file = async () => {
       cleanup()
-      dans(<RelancesDuJourWidget />)
+      dans(<WidgetEnCoque />)
       await ouvrirLaFile()
     }
     await file()
@@ -183,7 +183,7 @@ describe('lexique du suivi — chaque exemple des contrats lus (L5S-273)', () =>
     for (const nom of ['relance_etapes_suivi', 'mesure_cadence', 'dispatch_permanences']) {
       await chaqueExemple(nom, page)
     }
-    await chaqueExemple('cadences_echues', () => <RelancesDuJourWidget />)
+    await chaqueExemple('cadences_echues', () => <WidgetEnCoque />)
     await chaqueExemple('controle_suivi', () => <ControleSuiviPanel />)
     await chaqueExemple('cockpit_equipe', () => <CockpitEquipePage />)
     await chaqueExemple('liste_froide', () => <ListeFroideCard />)
