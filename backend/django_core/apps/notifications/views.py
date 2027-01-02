@@ -477,7 +477,8 @@ class NotificationRoutingRuleViewSet(SettingsAuditedMixin, TenantMixin,
                                      viewsets.ModelViewSet):
     """FG4 — CRUD des règles de routage de notifications (admin uniquement).
 
-    Lecture : palier de l'écran Paramètres (admin/responsable). Écriture : admin seulement (créer/modifier/supprimer les règles).
+    Lecture : palier de l'écran Paramètres (admin/responsable). Écriture : admin
+    seulement (créer, modifier, supprimer les règles).
     Tout est scopé à la société (TenantMixin). company est posée côté serveur."""
     audit_section, audit_libelle = 'notifications', 'Règle de routage'  # ASOC82
     queryset = NotificationRoutingRule.objects.all()

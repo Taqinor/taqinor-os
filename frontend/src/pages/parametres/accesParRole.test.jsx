@@ -1,7 +1,7 @@
 import { definirProfil, rendreParametresEntreprise } from '../../test/parametresEntrepriseHarness'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, cleanup, screen, within } from '@testing-library/react'
-import accesParRole from '../../../../backend/django_core/apps/parametres/golden/acces_par_role.json'
+import accesParRole from '../../../../backend/django_core/apps/parametres/contract_samples/acces_par_role.json'
 import { registrePermissions } from '../../test/fixtures/contractSamples'
 import moduleConfig from '../../features/parametres/module.config'
 import parametresApi from '../../api/parametresApi'

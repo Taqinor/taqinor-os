@@ -4,7 +4,7 @@ Fichier tiré des tests eux-mêmes : les deux tableaux ci-dessous sont ceux que 
 
 ## 1. Rôle × section
 
-Source unique : `backend/django_core/apps/parametres/golden/acces_par_role.json`. Chaque case est jouée deux fois :
+Source unique : `backend/django_core/apps/parametres/contract_samples/acces_par_role.json`. Chaque case est jouée deux fois :
 
 - **serveur (S)** : `tests_acces_par_role.AccesParRoleTests`. `test_chaque_route_laisse_passer_les_roles_du_tableau` joue chaque route avec chaque rôle ; `test_une_section_cachee_ou_lue_est_refusee_par_le_serveur` refuse toute route laissée ouverte sans raison écrite.
 - **écran (E)** : `frontend/src/pages/parametres/accesParRole.test.jsx`. E1 « les onglets : au menu quand le tableau les ouvre, absents sinon » ; E2 « les pages : ouvertes ou refusées comme le tableau le dit » ; E3 « « X » cachée : son adresse ouvre « Société & identité » » ; E4 « « X » en lecture : rien ne s’y saisit ni ne s’y enregistre ».
