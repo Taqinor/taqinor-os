@@ -8,6 +8,7 @@ from apps.records.storage import regles_de_fichier
 
 from . import selectors
 from .langue_client import langue_du_lien
+from .models import DepotPublic
 from .partage_plusieurs import documents_du_partage
 
 
@@ -51,8 +52,29 @@ def infos_depot(depot):
         **de_qui(depot),
         **regles,
         'message': depot.message,
-        'quota_fichiers_restant': _fichiers_restants(depot),
+        **_compte(depot),
     }
+
+
+def _compte(depot):
+    return {'quota_fichiers_restant': _fichiers_restants(depot), 'deja_recus': depot.depots_effectues}
+
+
+def lien_rempli(token):
+    """Le lien encore ouvert mais qui a reçu tous les fichiers prévus, ou ``None`` : il n'a pas « expiré »."""
+    depot = DepotPublic.objects.filter(token=token, actif=True).select_related('folder').first()
+    rempli = depot and depot.quota_fichiers_exhausted and not depot.is_expired
+    return depot if rempli and depot.folder.company_id == depot.company_id else None
+
+
+def reponse_lien_ferme(token, file=None):
+    """``(corps, code)`` d'un lien expiré ou rempli. Le dernier fichier renvoyé après une réponse perdue est bien là."""
+    depot = lien_rempli(token)
+    deja = depot and file and deja_recu_par_le_lien(depot, file)[0]
+    if deja:
+        return recu_par_le_lien(depot, deja), 200
+    corps = {'detail': "Ce lien de dépôt a expiré ou n'accepte plus de fichiers."}
+    return {**corps, **({'code': 'rempli', 'deja_recus': depot.depots_effectues} if depot else {})}, 410
 
 
 def _fichiers_restants(depot):
@@ -74,5 +96,4 @@ def deja_recu_par_le_lien(depot, file):
 def recu_par_le_lien(depot, document):
     """La réponse à un dépôt, avec le compte du lien après lui."""
     depot.refresh_from_db(fields=['depots_effectues'])
-    return {'detail': 'Fichier déposé avec succès.', 'document': document.pk,
-            'quota_fichiers_restant': _fichiers_restants(depot)}
+    return {'detail': 'Fichier déposé avec succès.', 'document': document.pk, **_compte(depot)}

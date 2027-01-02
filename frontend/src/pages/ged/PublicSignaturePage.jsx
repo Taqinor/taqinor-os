@@ -27,6 +27,10 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { etatDePanne, PANNES } from './panneReseau'
 
+const SANS_RESEAU = 'Vérifiez votre connexion internet, puis réessayez. Votre lien marche toujours.'
+/** Un geste qui n'a pas abouti : la connexion si c'est elle, sinon la raison du serveur. */
+const echec = (err, defaut) => (!err?.response ? SANS_RESEAU : errMessage(err, defaut))
+
 /** Ce que ce destinataire ne peut pas faire, dit AVANT qu'il ne remplisse la
     page : le serveur refuserait sa signature. */
 function pourquoiPasSigner(demande) {
@@ -55,7 +59,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
 
   // Consentement + saisies.
   const [consentement, setConsentement] = useState(false)
-  const [signatureTexte, setSignatureTexte] = useState('')
+  const [signatureTexte, setSignatureTexte] = useState(null) // null : le nom connu, tel quel
   const [valeursChamps, setValeursChamps] = useState({})
   const [motif, setMotif] = useState('')
   const [showRefus, setShowRefus] = useState(false)
@@ -129,7 +133,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
         await consulter()
       }
     } catch (err) {
-      if (!finDuLien(err)) setError(errMessage(err, 'Impossible d’envoyer le code — réessayez.'))
+      if (!finDuLien(err)) setError(echec(err, 'Impossible d’envoyer le code — réessayez.'))
     }
   }
 
@@ -140,7 +144,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       const res = await gedApi.validerCodeSignataire(token, code.trim())
       setDemande(res.data)
     } catch (err) {
-      if (!finDuLien(err)) setError(errMessage(err, 'Code invalide — réessayez.'))
+      if (!finDuLien(err)) setError(echec(err, 'Code invalide — réessayez.'))
     } finally {
       setSubmitting(false)
     }
@@ -165,7 +169,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
     try {
       const payload = {
         consentement: true,
-        signature_texte: signatureTexte.trim() || (demande?.signataire_nom || demande?.nom || ''),
+        signature_texte: signatureTexte?.trim() || (demande?.signataire_nom || demande?.nom || ''),
       }
       if (champs.length) payload.valeurs_champs = valeursChamps
       const call = signataireMode
@@ -175,7 +179,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       setStatus('done')
       setDemande((d) => ({ ...(d || {}), statut: 'signe' }))
     } catch (err) {
-      if (!finDuLien(err)) setError(errMessage(err, 'La signature n’a pas pu être enregistrée.'))
+      if (!finDuLien(err)) setError(echec(err, 'La signature n’a pas pu être enregistrée.'))
     } finally {
       setSubmitting(false)
     }
@@ -196,7 +200,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       setStatus('done')
       setDemande((d) => ({ ...(d || {}), statut: 'refuse' }))
     } catch (err) {
-      if (!finDuLien(err)) setError(errMessage(err, 'Le refus n’a pas pu être enregistré.'))
+      if (!finDuLien(err)) setError(echec(err, 'Le refus n’a pas pu être enregistré.'))
     } finally {
       setSubmitting(false)
     }
@@ -307,9 +311,9 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
                   id="ged-sig-nom"
                   className="form-control"
                   dir="auto"
-                  value={signatureTexte}
+                  value={signatureTexte ?? signataireNom ?? ''}
                   onChange={(e) => setSignatureTexte(e.target.value)}
-                  placeholder={signataireNom || t('Prénom Nom')}
+                  placeholder={t('Prénom Nom')}
                 />
               </div>
 

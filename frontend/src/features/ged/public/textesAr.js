@@ -31,6 +31,8 @@ export const TEXTES_AR = {
   'Envoi…': 'جارٍ الإرسال…',
   'Envoyer les {n} fichiers': 'إرسال الملفات ({n})',
   'Envoyer le fichier': 'إرسال الملف',
+  'Ce lien a reçu tous les fichiers prévus : {n}.': 'استلم هذا الرابط كل الملفات المطلوبة: {n}.',
+  'Fichiers déjà reçus par ce lien : {n}.': 'الملفات المستلمة عبر هذا الرابط: {n}.',
   'Merci ! Vos {n} fichiers ont bien été déposés.': 'شكرًا! تم استلام ملفاتكم ({n}).',
   'Merci ! Votre fichier a bien été déposé.': 'شكرًا! تم استلام ملفكم.',
   '{n} Mo': '{n} ميغابايت',

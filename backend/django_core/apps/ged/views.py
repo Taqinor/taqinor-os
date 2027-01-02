@@ -78,7 +78,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
-from .infos_publiques import de_qui, deja_recu_par_le_lien, infos_depot, recu_par_le_lien
+from .infos_publiques import de_qui, deja_recu_par_le_lien, infos_depot, recu_par_le_lien, reponse_lien_ferme
 from .partage_plusieurs import partages_d_un_document, servir_partage
 from .reponses import INLINE_MIMES as _INLINE_MIMES, reponse_fichier
 from .serializers import (
@@ -4724,9 +4724,8 @@ def public_depot(request, token):
             {'detail': "Ce lien de dépôt est introuvable ou a été révoqué."},
             status=status.HTTP_404_NOT_FOUND))
     if statut == services.DEPOT_EXPIRE:
-        return _ged_noindex(Response(
-            {'detail': "Ce lien de dépôt a expiré ou n'accepte plus de fichiers."},
-            status=status.HTTP_410_GONE))
+        corps, code = reponse_lien_ferme(token, request.FILES.get('file'))
+        return _ged_noindex(Response(corps, status=code))
 
     if request.method == 'GET':
         return _ged_noindex(Response(infos_depot(depot)))

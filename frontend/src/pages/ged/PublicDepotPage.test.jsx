@@ -124,7 +124,7 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     const user = userEvent.setup()
     gedApi.getDepotPublic.mockClear().mockResolvedValue({ data: { ...LIEN, quota_fichiers_restant: 3 } })
     let reste = 3
-    const recu = async () => ({ data: { quota_fichiers_restant: (reste -= 1) } })
+    const recu = async () => ({ data: { quota_fichiers_restant: (reste -= 1), deja_recus: 3 - reste } })
     gedApi.deposerPublique.mockImplementation(recu)
       .mockImplementationOnce(recu).mockRejectedValueOnce(new Error('Network Error'))
     gedApi.getDepotPublic.mockResolvedValueOnce({ data: { ...LIEN, quota_fichiers_restant: 3 } })
@@ -137,11 +137,12 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     expect(await screen.findByText('Fichiers encore acceptés : 2')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Réessayer b.pdf' }))
     expect(await screen.findByText('Fichiers encore acceptés : 1')).toBeInTheDocument()
+    expect(screen.getByText('Fichiers déjà reçus par ce lien : 2.')).toBeInTheDocument()
     await user.upload(screen.getByLabelText('Fichier'), [pdf('c.pdf'), pdf('d.pdf')])
     expect(screen.getByRole('alert')).toHaveTextContent('« d.pdf » dépasse le nombre de fichiers accepté.')
     await user.click(screen.getByRole('button', { name: 'Envoyer le fichier' }))
     expect(gedApi.deposerPublique.mock.calls.at(-1)[1].file.name).toBe('c.pdf')
-    expect(await screen.findByText('Fichiers encore acceptés : 0')).toBeInTheDocument()
+    expect(await screen.findByText('Ce lien a reçu tous les fichiers prévus : 3.')).toBeInTheDocument()
     expect(screen.getByLabelText('Fichier')).toBeDisabled()
     expect(gedApi.getDepotPublic).toHaveBeenCalledTimes(2)
   })
@@ -160,8 +161,18 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     expect(await screen.findByText('Fichiers encore acceptés : 2')).toBeInTheDocument()
     await user.upload(screen.getByLabelText('Fichier'), pdf('b.pdf'))
     await user.click(screen.getByRole('button', { name: 'Envoyer le fichier' }))
-    expect(await screen.findByText('Fichiers encore acceptés : 0')).toBeInTheDocument()
+    expect(await screen.findByText(/introuvable ou a expiré/)).toBeInTheDocument()
+    expect(screen.queryByText(/tous les fichiers prévus/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('Fichier')).toBeDisabled()
+  })
+
+  it('lien rempli : rouvert, il dit que tout est arrivé, sans erreur ni nouveau lien à demander', async () => {
+    gedApi.getDepotPublic.mockReset().mockRejectedValueOnce({ response: { status: 410, data: {
+      detail: "Ce lien de dépôt a expiré ou n'accepte plus de fichiers.", code: 'rempli', deja_recus: 3 } } })
+    renderAt('/ged/depot/dep-10')
+    expect(await screen.findByText('Ce lien a reçu tous les fichiers prévus : 3.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText(/nouveau lien/)).not.toBeInTheDocument()
   })
 
   it('photo de 25 Mo et photo HEIC : allégées et converties avant l’envoi', async () => {

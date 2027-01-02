@@ -353,6 +353,7 @@ PUBLIC_DEPOT_INFO = S('DepotPublicInfo', {
     **_DE_QUI,
     'message': s.CharField(allow_blank=True),
     'quota_fichiers_restant': s.IntegerField(allow_null=True),
+    'deja_recus': s.IntegerField(),
     'formats': s.ListField(child=s.CharField()),
     'taille_max_octets': s.IntegerField(),
 })
@@ -466,7 +467,8 @@ PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'email': s.CharField(required=False, allow_blank=True),
 })
 PUBLIC_DEPOT_OK = S('DepotPublicReponse', {
-    'detail': s.CharField(), 'document': s.IntegerField(), 'quota_fichiers_restant': s.IntegerField(allow_null=True)})
+    'detail': s.CharField(), 'document': s.IntegerField(), 'quota_fichiers_restant': s.IntegerField(allow_null=True),
+    'deja_recus': s.IntegerField()})
 PUBLIC_SIGNATURE = S('SignaturePublique', {
     **_DE_QUI,
     'document_nom': s.CharField(),

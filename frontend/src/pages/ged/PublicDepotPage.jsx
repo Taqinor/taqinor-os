@@ -22,6 +22,7 @@ import { errMessage } from '../../features/ged/messageErreur'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { etatDePanne, PANNES } from './panneReseau'
 
+const LIEN_MORT = 'Ce lien de dépôt est introuvable ou a expiré.'
 const NOMS = {
   'application/pdf': ['PDF', /\.pdf$/i], 'image/png': ['PNG', /\.png$/i],
   'image/jpeg': ['JPEG', /\.jpe?g$/i], 'image/webp': ['WebP', /\.webp$/i],
@@ -56,26 +57,33 @@ function Consignes({ info, langue: { t, date } }) {
         <p id="ged-depot-regles">{t('{formats}, {taille} au plus.', {
           formats: nomsDesFormats(info.formats), taille: tailleLisible(info.taille_max_octets, t) })}</p>
       )}
-      {typeof reste === 'number' && <p>{t('Fichiers encore acceptés : {reste}', { reste })}</p>}
+      {reste > 0 && <p>{t('Fichiers encore acceptés : {reste}', { reste })}</p>}
+      {info.ferme && <p role="alert" className="page-error">{t(info.ferme)}</p>}
+      {reste === 0 && !info.ferme && <p>{t('Ce lien a reçu tous les fichiers prévus : {n}.', { n: info.deja_recus })}</p>}
+      {reste !== 0 && info.deja_recus > 0 && <p>{t('Fichiers déjà reçus par ce lien : {n}.', { n: info.deja_recus })}</p>}
       {info.expires_at && <p>{t("Ce lien marche jusqu'au {date}.", { date: date(info.expires_at) })}</p>}
     </div>
   )
 }
 
-function Formulaire({ token, info, langue, onReste }) {
+function Formulaire({ token, info, langue, onCompte }) {
   const { t } = langue
   const [fichiers, setFichiers] = useState([])
   const [refus, setRefus] = useState([])
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
   const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui })
-    .then((res) => onReste(res.data?.quota_fichiers_restant)), [token, onReste])
+    .then((res) => onCompte(res.data)), [token, onCompte])
   // Un envoi raté (réponse perdue, lien rempli ailleurs) : on relit le lien, sans rien changer si la lecture échoue aussi.
   const relire = useCallback((_arrives, rates) => {
     if (!rates) return
-    gedApi.getDepotPublic(token).then((res) => onReste(res.data?.quota_fichiers_restant))
-      .catch((err) => { if ([404, 410].includes(err?.response?.status)) onReste(0) })
-  }, [token, onReste])
+    gedApi.getDepotPublic(token).then((res) => onCompte(res.data))
+      .catch((err) => {
+        if (![404, 410].includes(err?.response?.status)) return
+        const { code, deja_recus } = err.response.data ?? {}
+        onCompte({ deja_recus, quota_fichiers_restant: 0, ferme: code === 'rempli' ? '' : errMessage(err, LIEN_MORT) })
+      })
+  }, [token, onCompte])
   const max = info.taille_max_octets
   const alleger = useCallback((file) => photoAEnvoyer(file, max ?? Infinity), [max])
   const envois = useEnvois(envoyerUn, relire, undefined, alleger)
@@ -144,7 +152,7 @@ function Formulaire({ token, info, langue, onReste }) {
 
 export default function PublicDepotPage() {
   const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | panne | valid | invalid
+  const [status, setStatus] = useState('loading') // loading | panne | valid | rempli | invalid
   const [info, setInfo] = useState(null)
   const langue = useLanguePublique(info?.langue)
   const { t } = langue
@@ -155,15 +163,16 @@ export default function PublicDepotPage() {
     .catch((err) => {
       const panne = etatDePanne(err)
       if (panne) { setStatus(panne); return }
-      setError(errMessage(err, 'Ce lien de dépôt est introuvable ou a expiré.'))
+      if (err.response.data?.code === 'rempli') { setInfo(err.response.data); setStatus('rempli'); return }
+      setError(errMessage(err, LIEN_MORT))
       setStatus('invalid')
     }), [token])
 
   useEffect(() => { lire() }, [lire])
-  // « Fichiers encore acceptés » suit le serveur, fichier après fichier.
-  const onReste = useCallback((reste) => {
-    if (typeof reste === 'number') setInfo((i) => ({ ...i, quota_fichiers_restant: reste }))
-  }, [])
+  // Les comptes du lien suivent le serveur, fichier après fichier.
+  const onCompte = useCallback(({ quota_fichiers_restant: reste, deja_recus: recus, ferme = '' } = {}) => setInfo((i) => ({
+    ...i, ferme, quota_fichiers_restant: reste === undefined ? i.quota_fichiers_restant : reste, deja_recus: recus ?? i.deja_recus,
+  })), [])
 
   const titre = info?.societe && status === 'valid'
     ? t('{societe} vous demande un document', { societe: info.societe }) : t('Déposer un document')
@@ -171,12 +180,15 @@ export default function PublicDepotPage() {
     <PagePublique langue={langue} titre={titre} telephone={info?.telephone}>
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
       {PANNES.includes(status) && <PanneReseau etat={status} onReessayer={() => { setStatus('loading'); lire() }} />}
+      {status === 'rempli' && (
+        <p role="status" className="font-medium">{t('Ce lien a reçu tous les fichiers prévus : {n}.', { n: info.deja_recus })}</p>
+      )}
       {status === 'invalid' && <LienMort raison={error} />}
       {status === 'valid' && (
         <Carte>
           {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">{t('De la part de {nom}.', { nom: info.envoye_par })}</p>}
           {info.message && <p dir="auto">{info.message}</p>}
-          <Formulaire token={token} info={info} langue={langue} onReste={onReste} />
+          <Formulaire token={token} info={info} langue={langue} onCompte={onCompte} />
         </Carte>
       )}
     </PagePublique>

@@ -118,9 +118,18 @@ class MemeFichierTests(XGed7Base):
         ailleurs = self.envoyer(autre)
         self.assertEqual(ailleurs.status_code, 201)
         self.assertNotEqual(ailleurs.data['document'], premier.data['document'])
+        self.assertEqual(APIClient().get(f'/api/django/ged/depot/{depot.token}/').data['deja_recus'], 2)
         # Jeté par le bureau, il se redépose.
         Document.objects.filter(pk=premier.data['document']).update(supprime_le=timezone.now())
         self.assertEqual(self.envoyer(depot).status_code, 201)
+        # Lien rempli : on dit qu'il l'est, et le dernier fichier renvoyé est reconnu.
+        self.assertEqual(self.envoyer(depot).status_code, 200)
+        ferme = APIClient().get(f'/api/django/ged/depot/{depot.token}/')
+        self.assertEqual((ferme.status_code, ferme.data['code'], ferme.data['deja_recus']), (410, 'rempli', 3))
+        self.assertEqual(self.envoyer(depot, _PDF_BYTES + b'x').status_code, 410)
+        # Échu, il ne dit plus combien il a reçu.
+        DepotPublic.objects.filter(pk=depot.pk).update(expires_at=timezone.now() - timedelta(days=1))
+        self.assertNotIn('code', APIClient().get(f'/api/django/ged/depot/{depot.token}/').data)
 
 
 class LiensOuvertsTests(XGed7Base):
