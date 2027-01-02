@@ -264,10 +264,15 @@ def _bilan_a_suivre(conception, company, calepinage_id):
     if not calepinage_id or getattr(conception, 'marche', None) != 'residentiel' or not isinstance(bloc, dict) \
             or not isinstance(bloc.get('annuel'), dict):
         return False
-    batterie = bool(bloc.get('batterie_kwh_utile'))
-    servi = bilan_de_la_pose(calepinage_id, company, batterie=batterie)
-    a_jour = (batterie_servie if batterie else bilan_sans_batterie).trace_a_jour
-    return servi is not None and not servi.get('perime') and not a_jour(bloc, servi)
+    batterie, blocs_sans = bool(bloc.get('batterie_kwh_utile')), blocs.get('etude_horaire_sans')
+    # D-ACAL-416 — à deux options, la colonne « sans » suit aussi la simulation : son bloc, ou le bloc principal.
+    lectures = [(batterie_servie, True, bloc), (bilan_sans_batterie, False, blocs_sans if isinstance(
+        blocs_sans, dict) else bloc)] if batterie else [(bilan_sans_batterie, False, bloc)]
+    for lecteur, avec_batterie, lu in lectures:
+        servi = bilan_de_la_pose(calepinage_id, company, batterie=avec_batterie)
+        if servi is not None and not servi.get('perime') and not lecteur.trace_a_jour(lu, servi):
+            return True
+    return False
 
 
 def _suivre_le_bilan_de_la_pose(relance, lead, company, toit, calepinage_id):
