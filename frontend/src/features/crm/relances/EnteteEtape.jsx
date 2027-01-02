@@ -7,6 +7,7 @@ import { PRIORITE_LABELS } from '../stages'
 import { formatDate } from '../../../lib/format'
 import { CANAL_LABELS, mentionRetard } from './libellesSuivi'
 import { heureDue, jourMoisCasablanca } from './brouillonTouche'
+import { nomFamille } from './parcours'
 import { StatutBadge } from './TexteDeTouche'
 
 // CAD81 — libellés COURTS de la langue du client (valeurs de
@@ -71,7 +72,7 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, dansL
       )}
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <Badge tone={CADENCE_TONE[etape.cadence] ?? 'neutral'} data-testid="badge-famille">
-          {type.famille}
+          {nomFamille(type)}
         </Badge>
         {etape.exemple && <Badge tone="outline" className="border-dashed">Exemple</Badge>}
         {/* COCKPIT-CONTRÔLE F3 — une TÂCHE (préparer le devis, décider la suite,

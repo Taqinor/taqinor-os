@@ -56,7 +56,8 @@ describe('F3 — badge de tête : la famille du type, lue dans la table', () => 
     expect(etape.type_etape).toBe(typeId)
     expect(typeEtape(etape).id).toBe(typeId)
     monter(etape)
-    expect(screen.getByTestId('badge-famille')).toHaveTextContent(famille(typeId))
+    // L5S-232 — la table garde « dossier » (clé du serveur et du guide), l'écran dit « fiche ».
+    expect(screen.getByTestId('badge-famille')).toHaveTextContent(famille(typeId).replace('dossier', 'fiche'))
   })
 
   it('une tâche posée par le filet (cadence stockée « generique ») ne dit plus « Générique »', () => {

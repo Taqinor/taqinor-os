@@ -31,6 +31,10 @@ function correspondCanal(type, etape) {
   return canaux.some((c) => familleCanal(c) === famille)
 }
 
+/** Le nom de famille tel qu'il se lit. Dans la table il sert aussi de clé au serveur et au guide : le mot « dossier »
+ *  y reste, l'écran dit « fiche » (lexique). */
+export const nomFamille = (type) => (type.famille ?? '').replace('dossier', 'fiche')
+
 /** Le TYPE d'étape de la table pour cette touche — par CLÉ d'abord (une
  *  société peut renommer un barreau), puis par libellé par défaut (étape posée
  *  avant la clé), puis par cadence + canal. Jamais `null` : le type

@@ -658,7 +658,7 @@ même commit. Aucune ne porte un chiffre. `MENTION_D7` reprend la tâche CAD152,
 (décision D7 tranchée : orientation, inclinaison et ombrage ne sont pas câblés au calcul) — CSV6 : cette mention et le bloc « Ce que le chiffre ne compte pas » sont RÉSIDENTIELS, un lead pro ou agricole ne les voit pas ;  `BANDEAU_PROFIL_SUPPOSE`
 reprend mot pour mot la décision fondateur du 21/09/2026 (Q5). ✎ Les autres formulations sont à valider par le
 fondateur. Darija : aucune version (consignes d'écran, jamais dites au client).
-MENTION_D7 : Orientation, inclinaison et ombrage servent au dossier et à la visite, pas au chiffre.
+MENTION_D7 : Orientation, inclinaison et ombrage servent à la fiche et à la visite, pas au chiffre.
 BANDEAU_PROFIL_SUPPOSE : Profil supposé, à confirmer
 EXPLICATION_PROFIL_SUPPOSE : La présence en journée n'a pas été posée : l'estimation suppose quelqu'un à la maison en journée. Posez cette question en premier.
 CONSIGNE_ISSUE : L'issue se saisit avec les réponses de l'étape (« Fait ») : client joint, pas de réponse, répondeur, à rappeler, refus.
@@ -668,8 +668,8 @@ CONSIGNE_CRENEAU : Si le client n'est pas disponible, proposez un rappel dans un
 RAMADAN_PAS_DE_SOIR : Ramadan : pas d'appel le soir. La journée d'appel s'arrête plus tôt — ne proposez aucun rappel après la fin de la fenêtre.
 JOUR_NON_APPELABLE : Aujourd'hui n'est pas un jour d'appel : proposez un rappel un jour ouvré.
 NON_COMPTE_TITRE : Ce que le chiffre ne compte pas
-NON_COMPTE_FUTURES_CHARGES : Charges futures cochées sur le site (clim, véhicule électrique, pompe) : servent au dossier et à la visite, pas au chiffre.
-NON_COMPTE_TRANCHE_ONEE : Tarif / tranche ONEE : sert au dossier, pas au chiffre — l'estimation part du montant de la facture.
+NON_COMPTE_FUTURES_CHARGES : Charges futures cochées sur le site (clim, véhicule électrique, pompe) : servent à la fiche et à la visite, pas au chiffre.
+NON_COMPTE_TRANCHE_ONEE : Tarif / tranche ONEE : sert à la fiche, pas au chiffre — l'estimation part du montant de la facture.
 NON_COMPTE_PLAQUE : Pas compté dans le chiffre tant que la puissance manque : photo de la plaque pour que ce soit compté.
 A_NOTER_FORCE_MOTRICE : À noter dans la note d’appel : le compteur de la pompe est-il en abonnement force motrice ?
 A_NOTER_MEILLEUR_MOMENT : À noter dans la note d’appel : le meilleur moment pour le joindre (jour de souk, heures au champ).

@@ -17,7 +17,7 @@ import KpiRelancesPanel from '../../../pages/crm/KpiRelancesPanel'
 import crmApi from '../../../api/crmApi'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import TABLE from './parcours_suivi.json'
-import { CONSIGNE_ISSUE, ISSUE_EN_AVANCE, MENTION_D7, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE } from './appelGuidance'
+import { CONSIGNE_ISSUE, ISSUE_EN_AVANCE } from './appelGuidance'
 import { emploieMotInterdit, emploieSynonyme } from './lexique'
 
 /* Les ÉCRANS du suivi, montés avec les exemples committés du serveur : rien de
@@ -59,15 +59,11 @@ function textesLus() {
   return lus.filter((t) => t.trim())
 }
 
-// Dérivées mot pour mot de `messages_meryem.md` : elles changent là-bas, pas ici.
-const DU_DOCUMENT_SOURCE = [MENTION_D7, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE]
-
-/** `servis` : liste fermée de textes écrits par le SERVEUR, que l'écran affiche
-    tels quels (il ne les réécrit pas). */
-function sansMotInterdit(ecran, servis = []) {
+/** L5S-232 — aucune exception : ni texte du document source, ni texte servi. */
+function sansMotInterdit(ecran) {
   const lus = textesLus()
   expect(lus.length, `${ecran} : écran vide`).toBeGreaterThan(3)
-  expect(lus.filter((t) => (emploieMotInterdit(t) || (emploieSynonyme(t) && !DU_DOCUMENT_SOURCE.includes(t))) && !servis.includes(t)), ecran).toEqual([])
+  expect(lus.filter((t) => emploieMotInterdit(t) || emploieSynonyme(t)), ecran).toEqual([])
 }
 
 const dans = (el) => render(<MemoryRouter><ConfirmProvider>{el}</ConfirmProvider></MemoryRouter>)
@@ -129,7 +125,7 @@ describe('lexique du suivi — les écrans', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
     const etapes = exempleContrat('crm', 'placement_anciens_leads').par_etape
     await screen.findByText(etapes[0].libelle)
-    sansMotInterdit('placement', etapes.map((e) => e.libelle))
+    sansMotInterdit('placement')
   })
 })
 
@@ -195,10 +191,6 @@ describe('lexique du suivi — le panneau d’appel, les réponses et la table',
     }
   })
 
-  // Ce nom de famille dit « dossier » (le lexique veut « fiche »), mais il sert aussi de CLÉ au serveur
-  // (`parcours_suivi_outils.py`) et au guide : il se renomme des deux côtés à la fois, pas depuis l'écran.
-  const FAMILLE_CLE_DU_SERVEUR = ['Réveil (dossier au Froid)']
-
   it('L5S-273 : chaque exemple du contrat de l’étape, monté dans la ligne', () => {
     const contrat = documentContrat('crm', 'relance_etape_v2')
     const exemples = Object.keys(contrat).filter((cle) => cle.startsWith('exemple'))
@@ -210,7 +202,7 @@ describe('lexique du suivi — le panneau d’appel, les réponses et la table',
         render(<MemoryRouter><RelanceEtapeRow etape={etape} onFait={rien} onSauter={rien} onReporter={rien}
           onOuvrirMessage={rien} /></MemoryRouter>)
         if (etape.canal_adapte) expect(screen.getByTestId('canal-adapte')).toHaveTextContent(etape.canal_adapte)
-        sansMotInterdit(`${nom} · ${etape.template_cle || etape.cle || etape.id}`, FAMILLE_CLE_DU_SERVEUR)
+        sansMotInterdit(`${nom} · ${etape.template_cle || etape.cle || etape.id}`)
         montees += 1
       }
     }

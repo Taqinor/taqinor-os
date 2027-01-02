@@ -643,8 +643,8 @@ export function scriptTouche(templateCle) {
  *  PAS LES CÂBLER ») : l'écran DIT que ces trois réponses ne font pas le
  *  chiffre — la phrase de la tâche CAD152, complétée de l'inclinaison par
  *  CAD157 (la décision D7 porte sur les trois). */
-export const MENTION_D7 = 'Orientation, inclinaison et ombrage servent au '
-  + 'dossier et à la visite, pas au chiffre.'
+export const MENTION_D7 = 'Orientation, inclinaison et ombrage servent à '
+  + 'la fiche et à la visite, pas au chiffre.'
 
 // ── CAD157 — dire à l'écran ce qui n'est PAS compté ────────────────────────
 // Quatre réponses données au téléphone n'entrent dans aucun calcul : D7
@@ -656,10 +656,10 @@ export const MENTION_D7 = 'Orientation, inclinaison et ombrage servent au '
 // de laisser croire qu'ils comptent.
 export const NON_COMPTE_TITRE = 'Ce que le chiffre ne compte pas'
 export const NON_COMPTE_FUTURES_CHARGES = 'Charges futures cochées sur le '
-  + 'site (clim, véhicule électrique, pompe) : servent au dossier et à la '
+  + 'site (clim, véhicule électrique, pompe) : servent à la fiche et à la '
   + 'visite, pas au chiffre.'
-export const NON_COMPTE_TRANCHE_ONEE = 'Tarif / tranche ONEE : sert au '
-  + "dossier, pas au chiffre — l'estimation part du montant de la facture."
+export const NON_COMPTE_TRANCHE_ONEE = 'Tarif / tranche ONEE : sert à la '
+  + "fiche, pas au chiffre — l'estimation part du montant de la facture."
 export const NON_COMPTE_PLAQUE = 'Pas compté dans le chiffre tant que la '
   + 'puissance manque : photo de la plaque pour que ce soit compté.'
 
