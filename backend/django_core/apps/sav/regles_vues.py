@@ -10,8 +10,10 @@
 from django.db.models import F, Q
 from django.utils import timezone
 
+from authentication.scoping import visible_user_ids
 from core.numbering import est_reference_provisoire
 
+from .droits_sav import est_bureau
 from .models import Ticket, WarrantyClaim
 
 
@@ -71,12 +73,59 @@ def portee_du_parc(user, ids, action):
     portee = (Q(created_by__in=ids)
               | Q(installation__in=chantiers_visibles(user)))
     if action in ACTIONS_D22:
-        portee |= Q(installation_id__in=Ticket.objects.filter(
-            company_id=user.company_id, technicien_responsable=user,
-            annule=False, installation__isnull=False,
-            installation__client_id=F('client_id'),
-        ).values('installation_id'))
+        portee |= Q(installation_id__in=_chantiers_des_tickets(user, {user.pk}))
     return portee
+
+
+def _chantiers_des_tickets(user, ids):
+    """Chantiers des tickets non annulés confiés à ``ids`` (D22 : lui seul ;
+    contrats et retours : son équipe)."""
+    return Ticket.objects.filter(
+        company_id=user.company_id, technicien_responsable__in=ids,
+        annule=False, installation__isnull=False,
+        installation__client_id=F('client_id'),
+    ).values('installation_id')
+
+
+def contrats_lisibles(qs, user):
+    """D8 (Reda, 02/01/2027) — hors bureau, les contrats des chantiers
+    de son équipe seulement ; un contrat sans chantier suit ceux de son client. Une portée
+    « toute la société » lit tout."""
+    from apps.installations.selectors import chantiers_visibles
+
+    ids = visible_user_ids(user)
+    if ids is None or est_bureau(user):
+        return qs
+    chantiers = chantiers_visibles(user)
+    clients = Ticket.objects.filter(
+        company_id=user.company_id, technicien_responsable__in=ids,
+        annule=False).values('client_id')
+    return qs.filter(
+        Q(installation__in=chantiers)
+        | Q(installation_id__in=_chantiers_des_tickets(user, ids))
+        | Q(installation__isnull=True) & (
+            Q(client_id__in=chantiers.values('client_id'))
+            | Q(client_id__in=clients)))
+
+
+def retours_lisibles(qs, user):
+    """D8 (Reda, 02/01/2027) — même portée pour les retours fabricant :
+    l'appareil d'un de ses chantiers, ou un de ses tickets."""
+    ids = visible_user_ids(user)
+    if ids is None or est_bureau(user):
+        return qs
+    return retours_dans_la_portee(qs, user, ids)
+
+
+def retours_dans_la_portee(qs, user, ids):
+    from apps.installations.selectors import chantiers_visibles
+
+    return qs.filter(
+        Q(created_by__in=ids) | Q(equipement__created_by__in=ids)
+        | Q(equipement__installation__in=chantiers_visibles(user))
+        | Q(equipement__installation_id__in=_chantiers_des_tickets(user, ids))
+        | Q(ticket__technicien_responsable__in=ids)
+        | Q(ticket__created_by__in=ids))
 
 
 def refus_appareil_hors_chantier(ticket, attrs):

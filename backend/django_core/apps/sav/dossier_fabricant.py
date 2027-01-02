@@ -10,7 +10,6 @@ Fichier à part : ``views.py`` dépasse 2 000 lignes et ne grossit plus.
 import unicodedata
 from datetime import date, timedelta
 
-from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
@@ -26,6 +25,7 @@ from . import activity
 from .droits_sav import EcritureBureauSav
 from .models import Equipement, SavSlaSettings, Ticket, WarrantyClaim
 from .query_params import ENTIER_ID, entier_param
+from .regles_vues import retours_dans_la_portee
 from .validations_releve import exiger_objet
 
 RAPPEL = 'Accord du fabricant avant de remplacer.'
@@ -201,12 +201,7 @@ def _claims_visibles(user):
     ids = visible_user_ids(user)
     if ids is None:
         return qs
-    from apps.installations.selectors import chantiers_visibles
-    return qs.filter(
-        Q(created_by__in=ids) | Q(equipement__created_by__in=ids)
-        | Q(equipement__installation__in=chantiers_visibles(user))
-        | Q(ticket__technicien_responsable__in=ids)
-        | Q(ticket__created_by__in=ids))
+    return retours_dans_la_portee(qs, user, ids)
 
 
 def _claim_ou_404(request, pk):

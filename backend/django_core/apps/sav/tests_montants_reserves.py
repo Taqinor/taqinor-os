@@ -17,7 +17,9 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework import serializers as drf
 
 from authentication.models import Company
+from apps.crm.models import Client
 from apps.roles.models import Role
+from apps.roles.permissions_registre import SCOPE_TEAM
 from apps.stock.models import Produit
 from core import texte_libre
 
@@ -640,6 +642,62 @@ class ContratsEtRetoursParRoleTest(TestCase):
             self.assertEqual(reponse.status_code, 403, f'{methode} {url}')
         url = f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/rentabilite/'
         self.assertEqual(auth(self.tech).get(url).status_code, 403)
+
+    def _lus(self, user, route):
+        reponse = auth(user).get(f'/api/django/sav/{route}/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        lignes = reponse.data
+        if isinstance(lignes, dict):
+            lignes = lignes['results']
+        return {ligne['id'] for ligne in lignes}
+
+    def test_portee_d_equipe_par_role(self):
+        """D8 (Reda, 02/01/2027) — un technicien limité à son équipe ne lit
+        que les contrats et retours de ses chantiers ; le bureau lit tout."""
+        ailleurs, client_b = make_installation(self.company, ref='CHT-D8-B')
+        autre_client = Client.objects.create(
+            company=self.company, nom='Sans chantier', prenom='D8')
+        rma_b = WarrantyClaim.objects.create(
+            company=self.company, equipement=Equipement.objects.create(
+                company=self.company, produit=self.rma.equipement.produit,
+                installation=ailleurs))
+
+        def contrat(client, chantier=None):
+            return ContratMaintenance.objects.create(
+                company=self.company, client=client, installation=chantier,
+                periodicite='annuel', date_debut=date(2026, 1, 1))
+        contrat_b = contrat(autre_client, ailleurs)
+        sans_chantier = contrat(self.client_obj)
+        contrat_autre = contrat(autre_client)
+        equipe = self._compte('d8_equipe', self.company, 'Technicien équipe', [
+            'sav_voir', 'sav_gerer', 'equipement_voir', SCOPE_TEAM])
+        chef = self._compte('d8_chef_eq', self.company, 'Chef équipe', [
+            'sav_voir', 'sav_gerer', 'equipement_gerer', SCOPE_TEAM])
+        tous = {self.contrat.pk, contrat_b.pk, sans_chantier.pk,
+                contrat_autre.pk}
+        # Aucun ticket confié : il ne lit rien.
+        self.assertEqual(self._lus(equipe, 'contrats-maintenance'), set())
+        self.assertEqual(self._lus(equipe, 'warranty-claims'), set())
+        Ticket.objects.create(
+            company=self.company, reference='SAV-D8-1',
+            client=self.client_obj, installation=self.inst,
+            technicien_responsable=equipe)
+        self.assertEqual(self._lus(equipe, 'contrats-maintenance'),
+                         {self.contrat.pk, sans_chantier.pk})
+        self.assertEqual(self._lus(equipe, 'warranty-claims'), {self.rma.pk})
+        for url, attendu in (
+                (f'contrats-maintenance/{self.contrat.pk}', 200),
+                (f'contrats-maintenance/{contrat_b.pk}', 404),
+                (f'warranty-claims/{self.rma.pk}', 200),
+                (f'warranty-claims/{rma_b.pk}', 404)):
+            reponse = auth(equipe).get(f'/api/django/sav/{url}/')
+            self.assertEqual(reponse.status_code, attendu, url)
+        # Portée « toute la société », ou bureau : rien ne change.
+        for user in (self.tech, chef, self.resp):
+            self.assertEqual(
+                self._lus(user, 'contrats-maintenance'), tous, user.username)
+            self.assertEqual(self._lus(user, 'warranty-claims'),
+                             {self.rma.pk, rma_b.pk}, user.username)
 
     def test_le_bureau_ecrit_toujours(self):
         url = f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/'

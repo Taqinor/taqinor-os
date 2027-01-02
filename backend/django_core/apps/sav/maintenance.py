@@ -41,6 +41,7 @@ from .query_params import (
     ou_vide,
 )
 from .droits_sav import EcritureBureauSav
+from .regles_vues import contrats_lisibles
 from .serializers_maintenance import ContratMaintenanceSerializer
 
 
@@ -320,7 +321,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
         serializer.save()
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = contrats_lisibles(super().get_queryset(), self.request.user)
         client = entier_param(self.request, 'client')
         if client:
             qs = qs.filter(client_id=client)

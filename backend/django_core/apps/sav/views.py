@@ -3011,7 +3011,8 @@ class WarrantyClaimViewSet(EcritureSansMentionMixin, IdempotentCreateMixin,
     get_permissions = permissions_bureau  # D8 — écriture fermée au technicien
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = regles_vues.retours_lisibles(
+            super().get_queryset(), self.request.user)
         equipement = entier_param(self.request, 'equipement')
         ticket = entier_param(self.request, 'ticket')
         statut = self.request.query_params.get('statut')

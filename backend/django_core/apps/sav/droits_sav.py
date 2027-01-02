@@ -9,22 +9,25 @@ PeutSaisirSuivi = (HasPermissionOrLegacy('sav_gerer')
                    | HasPermissionOrLegacy('equipement_gerer'))
 
 
+def est_bureau(user):
+    """Rôle historique, administrateur, ou rôle fin qui voit les prix de vente
+    ou gère les équipements : tout sauf le Technicien (le
+    Technicien responsable gère les équipements)."""
+    return bool(
+        user.is_superuser or user.is_admin_role
+        or not getattr(user, 'role_id', None)
+        or user.has_erp_permission('prix_vente_voir')
+        or user.has_erp_permission('equipement_gerer'))
+
+
 class EcritureBureauSav(IsResponsableOrAdmin):
     """D8 — écrire un contrat ou un retour fabricant : fermé au technicien.
 
-    Les gardes actuelles, ET pour un rôle fin non administrateur : voir les
-    prix de vente ou gérer les équipements (le Technicien n'a ni l'un ni
-    l'autre, le Technicien responsable gère les équipements)."""
+    Les gardes actuelles, ET ``est_bureau``."""
 
     def has_permission(self, request, view):
-        if not super().has_permission(request, view):
-            return False
-        user = request.user
-        if (user.is_superuser or user.is_admin_role
-                or not getattr(user, 'role_id', None)):
-            return True
-        return (user.has_erp_permission('prix_vente_voir')
-                or user.has_erp_permission('equipement_gerer'))
+        return (super().has_permission(request, view)
+                and est_bureau(request.user))
 
 
 def permissions_du_suivi(viewset):
