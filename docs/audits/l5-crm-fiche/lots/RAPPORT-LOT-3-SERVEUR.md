@@ -2,6 +2,15 @@
 
 **correction option poussée : 4a1cb3744b**
 
+**Une capture HTTP touchée** : `GET_leads_panneau-appel.json`, une seule phrase, changée à la main (« l’étape du dimanche » au lieu de « la touche »).
+
+## Deux demandes du suivi (02/01/2027)
+
+- **Texte d'aide de `Lead.decideur`** : « … qui pilote l’étape du dimanche en famille ». Migration `0170_libelle_question_decideur`, de libellé seulement ; la prochaine est
+  donc **0171**. Un test vérifie qu'aucune question servie au panneau d'appel ne dit « touche » (`tests_cad152_panneau_saisie.py`). Empreinte déplacée : `Lead`.
+- **`leads/deleguer/` et `lead_ids` (L5S-096)** : déjà fait, rien à changer. L'aperçu et l'écriture lisent `lead_ids`, et il n'existe pas d'ancien nom à garder : avant L5S-096
+  la route ne choisissait pas de fiches. Preuve : `tests_cad54_reattribution.py::test_la_route_ne_confie_que_les_fiches_cochees`, vert.
+
 ## Puissance du devis accepté, devis retenu, import Odoo (02/01/2027)
 
 | Point | État | Preuve |
@@ -13,7 +22,14 @@
 | L5F-284 | une seule règle : `conception_pour_lead` appelle `crm.devis_retenu`. **Effet** : un devis refusé ou remplacé n'est plus servi ; sans devis retenu, `conception.devis` vaut `null` | `::test_le_devis_servi_suit_la_regle_unique_du_devis_retenu`, rouge sans la correction |
 | Signé → Froid par Odoo | **déjà refusé**, aucun code à changer. L'alignement n'écrit rien et range le désaccord dans les reculs ; l'import n'écrit jamais l'étape d'une fiche existante | `tests_odoo_sync.py::test_signe_jamais_ramene_au_froid`, `tests_import_odoo.py::test_import_ne_touche_pas_l_etape_d_une_fiche_signee` |
 
-Joués : 449 tests ciblés, dont tous les modules de test qui lisent cette puissance. 1 rouge connu de ce poste (PDF, rouge aussi sur `main`) et 1 test qui figeait la forme de l'appel, adapté puis vert. Gardes : les 7 rouges déjà listés. **La suite complète tourne ensuite ; résultat à ajouter ici.**
+Joués : 449 tests ciblés, dont tous les modules de test qui lisent cette puissance. 1 rouge connu de ce poste (PDF, rouge aussi sur `main`) et 1 test qui figeait la forme de l'appel, adapté puis vert. Gardes : les 7 rouges déjà listés. 
+
+Suite complète sur `5c3770c513`, bases neuves :
+
+- `apps.crm`, `reporting`, `installations`, `publicapi`, `roles`, `trash` : **12 103 tests, 19 rouges, 2 sautés**. 16 connus, et 3 essais de concurrence des chantiers, verts rejoués seuls (12 sur 12).
+- `apps.ventes` : **12 855 tests, 36 rouges**, les mêmes qu'au passage précédent, déjà vus rouges sur `main` seul (fichiers, courriels, PDF).
+- `lint-imports` 24 contrats tenus, `makemigrations --check` sans changement, `check_forme_code` OK, gardes : les mêmes 7 rouges. Le fuzz n'a pas été rejoué : aucune route n'a changé.
+- `main` (PR 1832) n'est toujours pas fusionné ici : conflits d'écran, à trancher par la session fiche.
 
 État au 02/01/2027. Aucune PR, rien écrit dans `frontend/`. Dedans : `main` 3ce938e915 et l'assemblage de la fiche (`l5-crm-fiche/fiche`).
 
@@ -359,4 +375,4 @@ Texte à recopier tel quel :
 - `lint-imports` : 24 contrats tenus. `check_forme_code` : conforme. `makemigrations --check` : aucun changement. Schéma, contrats, CODEMAP et carte de l'assistant régénérés par les scripts.
 - Pas vérifié : rien n'a été joué sur l'ERP d'essai ni dans un navigateur.
 
-prêt pour refusion : 24ad2069a5
+prêt pour refusion : 5c3770c513
