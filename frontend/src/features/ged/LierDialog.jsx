@@ -4,10 +4,8 @@ import { useEffect, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { useEntitySearch } from '../../lib/search/entityRoutes'
-import {
-  Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-  Input,
-} from '../../ui'
+import { Button, Input } from '../../ui'
+import Fenetre from './Fenetre'
 import useLier from './useLier'
 
 // Type rendu par la recherche → fiche qui accepte un document.
@@ -63,20 +61,6 @@ export function ChoixDeFiche({ onChoisir, occupe, seulement, placeholder = 'Nom 
   )
 }
 
-function Fenetre({ titre, description, onClose, children }) {
-  return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
-        <DialogHeader>
-          <DialogTitle>{titre}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        {children}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export default function LierDialog({ document: doc, onClose }) {
   const [lier, envoi] = useLier(onClose)
   return (
@@ -90,15 +74,15 @@ export default function LierDialog({ document: doc, onClose }) {
 /** DT-37 — l'inverse, depuis la fiche : choisir un document par son nom. */
 export function LierDocumentDialog({ model, id, onClose, onLie }) {
   const [texte, setTexte] = useState('')
-  const [lu, setLu] = useState({ terme: '', documents: [], failed: false })
+  const [lu, setLu] = useState({ terme: '', documents: [], suite: false, failed: false })
   const [lier, envoi] = useLier(() => { onLie(); onClose() })
   const terme = texte.trim()
   useEffect(() => {
     if (terme.length < 2) return undefined
     const attente = setTimeout(() => {
       gedApi.searchDocuments({ q: terme })
-        .then((r) => setLu({ terme, documents: r.data.results, failed: false }))
-        .catch(() => setLu({ terme, documents: [], failed: true }))
+        .then((r) => setLu({ terme, documents: r.data.results, suite: !!r.data.next, failed: false }))
+        .catch(() => setLu({ terme, documents: [], suite: false, failed: true }))
     }, 250)
     return () => clearTimeout(attente)
   }, [terme])
@@ -117,6 +101,9 @@ export function LierDocumentDialog({ model, id, onClose, onLie }) {
           </li>
         ))}
       </ul>
+      {documents.length > 0 && lu.suite && (
+        <p role="status" className="text-sm text-muted-foreground">D'autres documents répondent à ce mot : précisez le nom.</p>
+      )}
     </Fenetre>
   )
 }

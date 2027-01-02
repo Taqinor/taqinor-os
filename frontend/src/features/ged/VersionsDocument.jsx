@@ -8,6 +8,7 @@ import { toNumber } from '../../lib/format'
 import {
   Button, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Input, toast,
 } from '../../ui'
+import { PiedFermer } from './Fenetre'
 import { toastSiMuet } from './listesGed'
 
 // ── XGED24 — Dialogue : zones à caviarder (rédaction PDF, copie publiée) ───
@@ -268,9 +269,7 @@ export function CompareVersionsDialog({ documentId, versions, onClose }) {
             )}
           </div>
         )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fermer</Button>
-        </DialogFooter>
+        <PiedFermer onClose={onClose} />
       </DialogContent>
     </Dialog>
   )
@@ -322,9 +321,7 @@ export function VersionsDialog({ documentId, versions, peutGerer, onClose, onDon
             </li>
           ))}
         </ul>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fermer</Button>
-        </DialogFooter>
+        <PiedFermer onClose={onClose} />
       </DialogContent>
     </Dialog>
   )

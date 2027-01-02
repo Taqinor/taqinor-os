@@ -99,8 +99,9 @@ export default function PublicPartagePage() {
     }
     try {
       const voulu = un ? { document: un.id } : { tout: 1 }
-      const res = await gedApi.ouvrirPartagePublic(
-        token, protege ? password : undefined, ...(plusieurs ? [voulu] : []))
+      const mdp = protege ? password : undefined
+      const res = await (plusieurs
+        ? gedApi.ouvrirPartagePublic(token, mdp, voulu) : gedApi.ouvrirPartagePublic(token, mdp))
       sortie.deliver(res.data, filenameFromResponse(res, un?.nom || (plusieurs ? 'documents.zip' : infos.document_nom) || 'document'))
       setFichier('fini')
     } catch (err) {
