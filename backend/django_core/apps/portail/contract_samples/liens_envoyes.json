@@ -45,8 +45,8 @@
     "ouvert": false,
     "annule": false,
     "expire_le": null,
-    "premiere_ouverture": "2027-01-01T10:00:00Z",
-    "derniere_ouverture": "2027-01-02T08:30:00Z",
+    "premiere_ouverture": null,
+    "derniere_ouverture": null,
     "demande_le": null,
     "coupe": {
       "id": 812,

@@ -80,15 +80,20 @@ def liens_de_suivi(company, clients):
     _lire_jours_de_pose(company, interventions)
     ouvertures = {o.token: o for o in OuvertureLienSuivi.objects.filter(company=company)}
     lignes, demandes_dites = [], set()
+    # La demande du client se dit sur un lien qui existe encore, à défaut sur le lien coupé.
+    vivants = {i.installation_id for i in interventions if i.lien_client_token}
     for interv in interventions:
         chantier = interv.installation
         vit = not (interv.annulee or chantier.annule or interv.lien_client_expire)
         ouvert = vit and bool(interv.lien_client_token)
         coupe = coupures.get(interv.pk) if not interv.lien_client_token else None
-        demande = demandes.get(chantier.pk) if chantier.pk not in demandes_dites else None
+        demande = None
+        if chantier.pk not in demandes_dites and (interv.lien_client_token or chantier.pk not in vivants):
+            demande = demandes.get(chantier.pk)
         if not ouvert and demande is None and not (coupe and vit):
             continue
-        demandes_dites.add(chantier.pk)
+        if demande is not None:
+            demandes_dites.add(chantier.pk)
         vu = ouvertures.get(interv.lien_client_token)
         lignes.append({
             'type': 'suivi', 'id': interv.pk, 'client': chantier.client_id,
@@ -118,6 +123,20 @@ def couper(company, clients, intervention_id, user):
     return interv
 
 
+def coupure_a_lire(interv, numero=None):
+    """Question V — ``ConflitEtat`` si le lien de l'intervention est coupé et que ``numero`` n'est pas
+    celui de la dernière coupure : la personne n'a pas lu qui l'a coupé, ni quand."""
+    from core.conflit_etat import ConflitEtat
+    if interv.lien_client_token:
+        return
+    coupe = _coupures(interv.company, installation=interv.installation_id).get(interv.pk)
+    if coupe and coupe['id'] != numero:
+        raise ConflitEtat(
+            f"Ce lien a été coupé par {coupe['par'] or 'une personne de l’équipe'} le "
+            f"{timezone.localtime(coupe['le']):%d/%m/%Y à %H:%M}. Relisez la liste, puis confirmez.")
+
+
+@transaction.atomic
 def a_remettre(company, clients, intervention_id, user, request=None, remis=False, coupure=None):
     """BUR-3 — l'adresse du lien de suivi et son message prêt, pour qui tient cet écran
     (la route de l'intervention demande un droit de chantier que le Commercial
@@ -131,7 +150,9 @@ def a_remettre(company, clients, intervention_id, user, request=None, remis=Fals
 
     from . import field_services
     from .whatsapp_client import DETAILS_REFUS, _bonjour, _lien_ou_motif, refuser_envoi
-    interv = (Intervention.objects.select_related('installation__client', 'installation__lead').filter(
+    # Verrou : deux envois, ou un envoi et une coupure, au même instant se suivent.
+    interv = (Intervention.objects.select_for_update(of=('self',)).select_related(
+        'installation__client', 'installation__lead').filter(
         company=company, pk=intervention_id, installation__client__in=clients).first())
     if interv is None:
         return None
@@ -141,12 +162,7 @@ def a_remettre(company, clients, intervention_id, user, request=None, remis=Fals
     refus = refuser_envoi(chantier, user, 'Lien de suivi')
     if refus:
         raise ConflitEtat(DETAILS_REFUS[refus])
-    if not interv.lien_client_token:
-        coupe = _coupures(company, installation=chantier).get(interv.pk)
-        if coupe and coupe['id'] != coupure:
-            raise ConflitEtat(
-                f"Ce lien a été coupé par {coupe['par'] or 'une personne de l’équipe'} le "
-                f"{timezone.localtime(coupe['le']):%d/%m/%Y à %H:%M}. Relisez la liste, puis confirmez.")
+    coupure_a_lire(interv, coupure)
     url = field_services.url_page_client(f'/intervention/{interv.ensure_lien_client_token()}', request)
     message = message_arabe_du_suivi(chantier, url) or (
         f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}')

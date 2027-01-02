@@ -4,6 +4,7 @@ Rien n'est recopié : chaque partie est lue là où elle vit. Un droit qui manqu
 ``None`` (l'écran tait la partie), jamais une liste vide qui dirait « rien n'attend »."""
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import DemandeTicketPortail, InvitationPortail
@@ -38,10 +39,13 @@ def _pannes(user, tickets, demandes):
 
 def _pannes_de_ses_clients(clients):
     """Question U (fondateur, 02/01/2027) — la commerciale lit qu'un de SES clients a signalé un
-    problème, et où il en est. Ni adresse à ouvrir, ni nom à qui c'est confié, ni geste."""
+    problème, et où il en est : une ligne par problème, l'état du ticket dès qu'il y en a un. Ni
+    adresse à ouvrir, ni nom à qui c'est confié, ni geste, ni montant écrit dans le texte."""
     from apps.installations.nom_client import nom_affiche_client
     from apps.sav.signalement_client import CHAMP_CLIENT
-    ticket = clients.model._meta.get_field('tickets_sav').related_model
+    from core.montants_ecrits import sans_montant_pour_lecteur_sans_droit
+    from core.texte_libre import MENTION
+    ticket, statuts = clients.model._meta.get_field('tickets_sav').related_model, DemandeTicketPortail.Statut
     lignes = {}
     for pk, prenom, nom, objet, texte, statut, depuis in clients.filter(
             tickets_sav__activites__field=CHAMP_CLIENT, tickets_sav__created_by__isnull=True,
@@ -49,15 +53,22 @@ def _pannes_de_ses_clients(clients):
             tickets_sav__statut__in=ticket.OPEN_STATUTS,
     ).values_list('tickets_sav__pk', 'prenom', 'nom', 'tickets_sav__reference', 'tickets_sav__description',
                   'tickets_sav__statut', 'tickets_sav__date_creation'):
-        lignes[f'ticket-{pk}'] = (prenom, nom, objet, texte, depuis, ticket.Statut(statut).label)
-    for d in DemandeTicketPortail.objects.filter(client__in=clients, statut__in=(
-            DemandeTicketPortail.Statut.SOUMISE, DemandeTicketPortail.Statut.PRISE_EN_CHARGE)).select_related('client'):
-        lignes[f'demande-{d.pk}'] = (
-            d.client.prenom, d.client.nom, d.sujet, d.description, d.date_creation,
-            'Pas encore prise en charge' if d.statut == DemandeTicketPortail.Statut.SOUMISE else d.get_statut_display())
+        lignes['ticket', pk] = prenom, nom, objet, texte, depuis, ticket.Statut(statut).label
+    # Dite dans l'espace à onglets : ses mots à lui, et l'état du ticket lié (rouvert, il revient).
+    for d in DemandeTicketPortail.objects.filter(
+            Q(ticket__isnull=True, statut__in=(statuts.SOUMISE, statuts.PRISE_EN_CHARGE))
+            | Q(ticket__annule=False, ticket__statut__in=ticket.OPEN_STATUTS),
+            client__in=clients).exclude(statut=statuts.REFUSEE).select_related('client', 'ticket'):
+        etat = (d.ticket.get_statut_display() if d.ticket
+                else 'Pas encore prise en charge' if d.statut == statuts.SOUMISE else d.get_statut_display())
+        lignes[('ticket', d.ticket_id) if d.ticket else ('demande', d.pk)] = (
+            d.client.prenom, d.client.nom, d.sujet, d.description, d.date_creation, etat)
+
+    def sans_montant(texte):
+        return sans_montant_pour_lecteur_sans_droit(texte, MENTION) if texte else ''
     return sorted(({
-        'client_nom': nom_affiche_client(prenom, nom), 'objet': objet, 'texte': texte or '', 'etat': etat,
-        'confie_a': None, 'depuis': depuis, 'lien': None,
+        'client_nom': nom_affiche_client(prenom, nom), 'objet': sans_montant(objet), 'texte': sans_montant(texte),
+        'etat': etat, 'confie_a': None, 'depuis': depuis, 'lien': None,
     } for prenom, nom, objet, texte, depuis, etat in lignes.values()), key=lambda x: x['depuis'])
 
 
