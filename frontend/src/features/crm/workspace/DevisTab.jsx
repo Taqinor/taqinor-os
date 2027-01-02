@@ -47,7 +47,7 @@ import ChampDecimal from './ChampDecimal'
 // LW21/LW22 — Onglet Devis : la chaîne document en cartes (StatusPill statut
 // devis — JAMAIS le funnel lead, règle #2) + le CTA « Devis automatique » qui
 // dit ce qui manque + la barre d'envoi WhatsApp multi-devis FR/Darija, portée
-// à l'identique (LeadForm.jsx:383-411, 1737-1801) mais avec `wa.selected/
+// à l'identique mais avec `wa.selected/
 // langue/preview` vivant sur le MOTEUR (via CorpsFiche) — la sélection ne
 // peut plus structurellement survivre à un changement de lead (P1#2).
 //

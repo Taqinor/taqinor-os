@@ -8,7 +8,7 @@ import * as coeur from './draftCore.js'
 import * as regles from './reglesSections.js'
 
 // [nom, nature] — 'function' ou 'object' (constantes : listes, tables), 'string' pour une constante texte.
-// L5F-208 : `sectionCoeurKeys` retiré (lu par deux tests seulement ; ils lisent `sectionCoeurGroupes`).
+// L5F-208 : la liste à plat des clés du cœur de section a été retirée ; on lit `sectionCoeurGroupes`.
 const EXPORTS = [
   ['CHAMPS_ENSEMBLE', 'object'],
   ['CHAMPS_SITE', 'object'],

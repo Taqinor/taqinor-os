@@ -60,8 +60,7 @@ import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 // LW10 — Le shell `LeadWorkspace` : UNE fenêtre, deux enveloppes (Dialog quasi
 // plein écran depuis la liste/kanban ; pleine page à /crm/leads/:id), le scroll
 // JUSTE PAR CONSTRUCTION (grille rows auto/1fr, min-height:0, chaque zone son
-// propre overflow). Contrat de props identique à LeadForm — les appelants ne
-// changent pas (bascule en LW13). LW12 complète le mode création.
+// propre overflow). LW12 complète le mode création.
 
 // VX224/VX92 — « Créer un autre » : persisté par utilisateur (localStorage),
 // défaut OFF. Une session de qualification en rafale = 20-40 leads/j.

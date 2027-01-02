@@ -211,7 +211,7 @@ describe('LW14 — IdentityRail identité + actions', () => {
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
     fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
     await waitFor(() => expect(ouvrir).toHaveBeenCalledWith('/calepinage/77', '_blank', 'noopener'))
-    expect(onAction).not.toHaveBeenCalledWith('toiture-3d')
+    expect(onAction).not.toHaveBeenCalled()
     ouvrirPlus()
     await screen.findByRole('menuitem', { name: /Convertir en client/ })
     expect(screen.queryByRole('menuitem', { name: /Concevoir la toiture/ })).toBeNull()

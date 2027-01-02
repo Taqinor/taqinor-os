@@ -271,7 +271,7 @@ export default function AppointmentBooker({ leadId, oppose = false }) {
         </Button>
       ) : (
         // LW6 — une balise `form` ici imbriquait un formulaire DANS le
-        // formulaire de LeadForm (HTML invalide, propriété du Enter
+        // formulaire de la fiche (HTML invalide, propriété du Enter
         // fragile, recon 05 P2#10). `div role="group"` = équivalent
         // sémantique pour un groupe de contrôles ; la soumission au clic
         // (bouton Confirmer) et à Entrée (onKeyDown ci-dessous, réservé aux
