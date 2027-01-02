@@ -74,3 +74,13 @@ test('peutEditerDevis : le Directeur ouvre un accepté / refusé / expiré en vi
   assert.equal(peutEditerDevis({ statut: 'envoye', modifiable: false }, { estDirecteur: true }), false)
   assert.equal(peutEditerDevis(null, { estDirecteur: true }), false)
 })
+
+// Essai 5 — après la sortie de « Signé », la liste des devis disait encore « Chantier en cours (compo gelée) ».
+test('chantierEnCours : un chantier annulé n’est plus en cours, quel que soit son statut', () => {
+  const { chantierEnCours } = devisStatuts
+  assert.equal(chantierEnCours({ id: 1, statut: 'signe' }), true)
+  assert.equal(chantierEnCours({ id: 1, statut: 'signe', annule: false }), true)
+  assert.equal(chantierEnCours({ id: 1, statut: 'signe', annule: true }), false)
+  assert.equal(chantierEnCours({ id: 1, statut: 'planifie', annule: true }), false)
+  assert.equal(chantierEnCours(null), false)
+})

@@ -12,8 +12,10 @@ export const CHANTIER_EN_COURS_STATUTS = [
   'a_planifier', 'pose_en_cours', 'pose', 'raccordement_onee', 'mise_en_service',
 ]
 
+// Un chantier ANNULÉ garde son statut d'avant : l'annulation est un drapeau à part (`annule`). Annulé, il n'est plus
+// en cours et ne gèle plus rien.
 export const chantierEnCours = (chantier) =>
-  !!chantier && CHANTIER_EN_COURS_STATUTS.includes(chantier.statut)
+  !!chantier && chantier.annule !== true && CHANTIER_EN_COURS_STATUTS.includes(chantier.statut)
 
 // Passe-outre du directeur (03/12/2026) — le gel d'un devis EN VIGUEUR
 // accepté, refusé ou expiré est la règle de l'équipe, jamais une impasse pour
