@@ -1,0 +1,65 @@
+diff --git a/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx b/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
+index 41318cc33b..6e0a722de5 100644
+--- a/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
++++ b/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
+@@ -226,10 +226,15 @@ describe('Ma file — identité CRM', () => {
+       source: 'demande_libre', source_id: 4, demandeur: 'omar', montant: '1250.00' },
+     { kind: 'approbation', title: 'Câble', urgency: 'today', source: 'demande_libre', source_id: 5,
+       demandeur: 'lina', montant: null, detail: 'Montant (MAD) : 1.250' },
+-    { kind: 'chantier_assigne', title: 'Chantier Tazi', urgency: 'overdue' }]
++    { kind: 'chantier_assigne', title: 'Chantier Tazi', urgency: 'overdue' },
++    { kind: 'relance', title: 'Relancer Alaoui', urgency: 'overdue', link: '/a' },
++    { kind: 'relance', title: 'Relancer Bennis', urgency: 'overdue', link: '/b' },
++    { kind: 'ticket_transfere', title: 'Ticket T1', urgency: 'overdue' },
++    { kind: 'rappel', title: 'Rappeler Idrissi', urgency: 'high' }]
+     rendre()
+     expect(await screen.findByText(
+-      '1 activité en retard · 2 approbations dont 1 en retard · 1 autre ligne en retard')).toBeInTheDocument()
++      '1 activité en retard · 2 approbations dont 1 en retard · 2 leads dont la date de relance est passée'
++      + ' · 1 chantier à la pose en retard · 1 ticket SAV ouvert avant aujourd’hui')).toBeInTheDocument()
+     expect(screen.getByText('Demandé par omar')).toBeInTheDocument()
+     expect(screen.getByText('Demandé par lina · Montant (MAD) : 1.250')).toBeInTheDocument()
+     expect(screen.getByText('1250.00 DH')).toBeInTheDocument()
+diff --git a/frontend/src/pages/activities/MesActivitesPage.jsx b/frontend/src/pages/activities/MesActivitesPage.jsx
+index 8df01d4fc4..e94b7b636c 100644
+--- a/frontend/src/pages/activities/MesActivitesPage.jsx
++++ b/frontend/src/pages/activities/MesActivitesPage.jsx
+@@ -144,6 +144,16 @@ const URGENCY_DOT = {
+ 
+ const accorder = (n, mot, pluriel = `${mot}s`) => `${n} ${n > 1 ? pluriel : mot}`
+ 
++// Chaque retard hors activités et approbations porte le nom de ce qui est compté : l'accueil, lui, compte des
++// ÉTAPES de relance ; ici une ligne est un LEAD dont la date de relance est passée.
++const RETARDS_NOMMES = [
++  ['relance', 'lead dont la date de relance est passée', 'leads dont la date de relance est passée'],
++  ['devis_expire', 'devis expiré', 'devis expirés'],
++  ['chantier_assigne', 'chantier à la pose en retard', 'chantiers à la pose en retard'],
++  ['intervention_du_jour', 'intervention en retard', 'interventions en retard'],
++  ['ticket_transfere', 'ticket SAV ouvert avant aujourd’hui', 'tickets SAV ouverts avant aujourd’hui'],
++]
++
+ export default function MesActivitesPage() {
+   const navigate = useNavigate()
+   const isAdmin = useIsAdmin()
+@@ -340,8 +350,10 @@ export default function MesActivitesPage() {
+ 
+   // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
+   const resume = maFile.resume || {}
+-  const autresEnRetard = maFile.items.filter(
+-    (it) => it.urgency === 'overdue' && !['activite', 'approbation'].includes(it.kind)).length
++  const autresEnRetard = RETARDS_NOMMES.map(([kind, un, plusieurs]) => {
++    const n = maFile.items.filter((it) => it.urgency === 'overdue' && it.kind === kind).length
++    return n ? accorder(n, un, plusieurs) : null
++  })
+ 
+   // VX211 — ordre par persona (rôle) + départage optionnel « Victoires
+   // rapides d'abord ». JAMAIS un filtre : tous les items de `maFile.items`
+@@ -368,7 +380,7 @@ export default function MesActivitesPage() {
+             accorder(resume.approbations, 'approbation'),
+             resume.approbations_en_retard ? `dont ${resume.approbations_en_retard} en retard` : null,
+           ].filter(Boolean).join(' ') : null,
+-          autresEnRetard ? `${accorder(autresEnRetard, 'autre ligne', 'autres lignes')} en retard` : null,
++          ...autresEnRetard,
+         ].filter(Boolean).join(' · ')
+           || 'Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent.'}
+         accent="var(--module-accent-azur)"

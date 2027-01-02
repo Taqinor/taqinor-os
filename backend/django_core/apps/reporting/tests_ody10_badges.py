@@ -1080,6 +1080,9 @@ class TestDroitEgalDecision(RolesBase):
                     {(i['source'], i['id']):
                      (i['demandeur'], i['montant'], i['detail'])
                      for i in boite if i['peut_decider']})
+                self.assertEqual(  # ASEC101 : le même nombre que la boîte
+                    file['resume']['approbations'],
+                    sum(i['peut_decider'] for i in boite))
                 self.assertEqual(
                     file['resume']['approbations_en_retard'],
                     sum(i['en_retard'] for i in boite if i['peut_decider']))

@@ -16,11 +16,12 @@ function personnes(items) {
 function resumeDuLot(items) {
   const chiffrees = items.filter(aUnMontant)
   const total = chiffrees.reduce((s, r) => s + Number(r.montant), 0)
+  const sansMontant = items.length - chiffrees.length
   const qui = personnes(items)
   return [
-    chiffrees.length > 0 && (chiffrees.length === items.length
+    chiffrees.length > 0 && (sansMontant === 0
       ? `${formatMAD(total)} au total`
-      : `${formatMAD(total)} au total pour les ${chiffrees.length} demande(s) chiffrée(s)`),
+      : `${formatMAD(total)} au total pour ${items.length} demandes, dont ${sansMontant} sans montant lisible,`),
     qui && `demandées par ${qui}`,
   ].filter(Boolean).join(' ')
 }

@@ -923,6 +923,15 @@ describe('ApprobationsPage — L5 H8 délai d’annulation', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Approuver 2 demandes ?')
   })
 
+  it('en lot : le total dit combien de demandes n’y sont pas comptées', async () => {
+    await ouvrir([450, null, null].map((montant, i) => ({ source: 'demande_libre', id: i + 1, libelle: `Achat ${i}`,
+      demandeur: 'omar', montant, detail: montant ? '' : 'Montant (MAD) : 1.250' })))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Approuver les 3' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /450,00.MAD au total pour 3 demandes, dont 2 sans montant lisible, demandées par omar \(3\)/)
+  })
+
   it('une décision enregistrée fait relire le nombre du menu, pas avant', async () => {
     const relu = vi.fn()
     window.addEventListener('taqinor:approbation-decidee', relu)
