@@ -153,9 +153,16 @@ export default function PublicDepotPage() {
     }), [token])
 
   useEffect(() => { lire() }, [lire])
-  // Le compte baisse avec ce qui vient d'arriver, sans relire le lien : ses lectures sont comptées.
-  const onArrives = useCallback((arrives) => setInfo((i) => (typeof i?.quota_fichiers_restant === 'number'
-    ? { ...i, quota_fichiers_restant: Math.max(0, i.quota_fichiers_restant - arrives) } : i)), [])
+  // Le compte baisse avec ce qui vient d'arriver. Un envoi raté (réponse perdue, lien rempli ailleurs) : on
+  // relit le lien, et la page garde ce qu'elle montre si la lecture échoue elle aussi.
+  const onArrives = useCallback((arrives, rates) => {
+    const reste = (valeur) => setInfo((i) => (typeof i?.quota_fichiers_restant === 'number'
+      ? { ...i, quota_fichiers_restant: Math.max(0, valeur(i.quota_fichiers_restant)) } : i))
+    reste((n) => n - arrives)
+    if (!rates) return
+    gedApi.getDepotPublic(token).then((res) => reste((n) => res.data?.quota_fichiers_restant ?? n))
+      .catch((err) => { if ([404, 410].includes(err?.response?.status)) reste(() => 0) })
+  }, [token])
 
   const titre = info?.societe && status === 'valid'
     ? t('{societe} vous demande un document', { societe: info.societe }) : t('Déposer un document')
