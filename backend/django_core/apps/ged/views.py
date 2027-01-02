@@ -5126,7 +5126,7 @@ def public_signataire(request, token):
     signataire = (SignataireDemande.objects
                   .select_related(
                       'demande', 'demande__document', 'demande__document__company')
-                  .filter(token=token)
+                  .filter(token=token, demande__document__supprime_le__isnull=True)
                   .first())
     if signataire is None:
         return _ged_noindex(Response(
@@ -5260,7 +5260,7 @@ def _demande_lisible_par_jeton(demande):
     (même 404 que la page) ; en attente ou déjà traitée, elle le sert."""
     from .models import SIGNATURE_ANNULE
     return demande is not None and demande.statut != SIGNATURE_ANNULE \
-        and not demande.is_expired
+        and not demande.is_expired and demande.document.supprime_le is None
 
 
 @extend_schema(responses={(200, '*/*'): OpenApiTypes.BINARY})

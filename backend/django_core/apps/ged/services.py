@@ -3258,7 +3258,7 @@ def resolve_signature_publique(token):
                .select_related('document', 'document__company', 'company')
                .filter(token=token)
                .first())
-    if demande is None or demande.signataires.exists():
+    if demande is None or demande.document.supprime_le is not None or demande.signataires.exists():
         return SIGNATURE_PUBLIQUE_INTROUVABLE, None
     if demande.statut not in (SIGNATURE_EN_ATTENTE, SIGNATURE_ANNULE):
         return SIGNATURE_PUBLIQUE_DEJA_TRAITEE, demande
@@ -4008,7 +4008,7 @@ def notifier_emetteur_expiration_proche(company, *, seuil_jours=3, now=None):
     now = now or timezone.now()
     seuil = now + timedelta(days=seuil_jours)
     candidats = (DemandeSignatureDocument.objects
-                 .filter(company=company, statut=SIGNATURE_EN_ATTENTE,
+                 .filter(company=company, statut=SIGNATURE_EN_ATTENTE, document__supprime_le__isnull=True,
                          expires_at__isnull=False, expires_at__gt=now,
                          expires_at__lte=seuil,
                          emetteur_notifie_expiration_le__isnull=True)
@@ -4078,7 +4078,7 @@ def relancer_signataires_dus(company, *, now=None):
 
     now = now or timezone.now()
     candidats = (SignataireDemande.objects
-                 .filter(company=company, statut=SIGNATAIRE_NOTIFIE,
+                 .filter(company=company, statut=SIGNATAIRE_NOTIFIE, demande__document__supprime_le__isnull=True,
                          demande__statut=SIGNATURE_EN_ATTENTE,  # AMSG74 — demande close : jamais relancée
                          demande__relance_cadence_jours__isnull=False)
                  .exclude(demande__relance_cadence_jours=0)
