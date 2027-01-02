@@ -312,9 +312,10 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
                 />
               </div>
 
-              <label className="flex items-center gap-2" style={{ marginBottom: 12 }}>
+              <label className="flex min-h-11 items-center gap-3" style={{ marginBottom: 12 }}>
                 <input
                   type="checkbox"
+                  className="size-5 shrink-0"
                   checked={consentement}
                   onChange={(e) => setConsentement(e.target.checked)}
                 />

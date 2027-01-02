@@ -25,6 +25,7 @@ import { telHref, waHref } from '../../lib/contactLinks'
 import { estOppose } from '../../features/crm/stages'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 import VoletPieces from '../../components/VoletPieces'
+import useEstTelephone from '../../hooks/useEstTelephone'
 
 // Panneau détail client (L4) — lecture seule : devis, factures et chantiers
 // liés au client, avec référence / statut / total (montants client-facing
@@ -59,6 +60,7 @@ function DocTable({ titre, rows, withTotal, withDate, emptyLabel, renderActions 
 }
 
 export default function ClientDetailPanel({ client, onClose, onNewDevis, onChanged }) {
+  const telephone = useEstTelephone()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -124,6 +126,21 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
     if (waPreview?.wa_url) window.open(waPreview.wa_url, '_blank', 'noopener')
     setWaPreview(null)
   }
+
+  const gestesRares = (
+    <>
+      {/* WR9/FG26 — export d'accès du sujet + anonymisation (gatés rôle). */}
+      <ClientRgpdActions
+        client={client}
+        onChanged={() => { onChanged?.(); onClose() }}
+      />
+      {/* WIR17(b) — même motif que le bouton dossier chantier
+          d'InstallationDetail.jsx:883 (route déjà enregistrée, N32). */}
+      <Button variant="outline" onClick={() => navigate(`/reporting/archive/client/${client.id}`)}>
+        Voir dossier documentaire
+      </Button>
+    </>
+  )
 
   return (
     // VX182 — shell fait-main remplacé par ResponsiveDialog (Escape + focus-
@@ -270,19 +287,12 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
               <PlanComptePage clientId={client.id} />
             </TabsContent>
           </Tabs>
+          {/* Au téléphone, cinq boutons en pied ne laissaient voir ni les pièces ni leur envoi. */}
+          {telephone && <div className="mt-6 flex flex-wrap gap-2">{gestesRares}</div>}
         </div>
         {/* AVIS335 (T2) — retour à la ligne : sans lui, les cinq boutons élargissent la modale (512 → ~621 px). */}
         <div className="modal-footer flex-wrap">
-          {/* WR9/FG26 — export d'accès du sujet + anonymisation (gatés rôle). */}
-          <ClientRgpdActions
-            client={client}
-            onChanged={() => { onChanged?.(); onClose() }}
-          />
-          {/* WIR17(b) — même motif que le bouton dossier chantier
-              d'InstallationDetail.jsx:883 (route déjà enregistrée, N32). */}
-          <Button variant="outline" onClick={() => navigate(`/reporting/archive/client/${client.id}`)}>
-            Voir dossier documentaire
-          </Button>
+          {!telephone && gestesRares}
           <Button variant="outline" onClick={() => onNewDevis(client)}>
             Nouveau devis
           </Button>
