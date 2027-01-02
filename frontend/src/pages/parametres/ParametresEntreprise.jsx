@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useLocation, Link, useSearchParams } from 'react-router-dom'
 import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -198,6 +198,10 @@ export default function ParametresEntreprise() {
     cible.current = null
     return viserChamp(champ)
   }, [tab, viseeDemandee])
+  // TP-29 — « Régler » depuis un devis ou un chantier : l'adresse nomme le champ
+  // (`?onglet=devis#pe-validity`). Changer de section efface le « # ».
+  const { hash } = useLocation()
+  useEffect(() => (/^#pe-[\w-]+$/.test(hash) ? viserChamp(hash) : undefined), [hash, tab])
   // TP-21 — au bureau, le contenu choisi se montre depuis le haut de la page.
   const pageRef = useRef(null)
   const remonter = () => pageRef.current?.scrollIntoView?.({ block: 'start' })
