@@ -505,8 +505,18 @@ def _sweep_stock_expiration_soon(company):
             date_peremption__gte=today,
             date_peremption__lte=horizon,
         ).select_related('produit')
+        # NT-51 — la même péremption, connue par la réception, part déjà avec
+        # l'alerte groupée de ``stock.expiration_alerts``.
+        from apps.parametres.models import CompanyProfile
+        from apps.stock.services import produits_expirant_bientot
+        jours = CompanyProfile.lire(company=company).jours_alerte_peremption
+        annoncees = {
+            (e['produit_id'], e['date_peremption'])
+            for e in produits_expirant_bientot(company, jours=jours or 30)}
         count = 0
         for lot in _une_par_une(qs):
+            if (lot.produit_id, lot.date_peremption.isoformat()) in annoncees:
+                continue
             try:
                 produit_nom = getattr(lot.produit, 'nom', '') or str(
                     lot.produit_id)
@@ -548,6 +558,7 @@ def _sweep_purge_notifications(company):
     try:
         from django.utils import timezone as tz
         from .models import Notification
+        from .severity import ACTION_EVENT_TYPES
         cutoff = tz.now() - timedelta(days=NOTIFICATION_RETENTION_DAYS)
         anciennes = Notification.objects.filter(
             company=company, created_at__lt=cutoff,
@@ -557,7 +568,6 @@ def _sweep_purge_notifications(company):
             read=False, archived=False).update(archived=True)
         return deleted + archived
     except Exception:  # pragma: no cover
-        from .severity import ACTION_EVENT_TYPES
         logger.warning('sweeps: purge_notifications société %s échouée',
                        getattr(company, 'pk', None), exc_info=True)
         return 0
