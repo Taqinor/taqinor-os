@@ -615,12 +615,9 @@ base.describe('suivi : les gestes, joués jusqu’au serveur simulé', () => {
     lacher()
     await expect(bloc.getByRole('button', { name: 'Appeler' }).or(bloc.getByRole('link', { name: 'Appeler' }))).toBeVisible()
     await posee(page)
-    // Même raison sur une ligne, sans la phrase de suite (elle n'est connue qu'avec l'étape).
-    const pleine = await bloc.evaluate((e) => {
-      const suites = [...e.querySelectorAll('.cs-action__effets')]
-      suites.forEach((s) => { s.hidden = true; s.style.display = 'none' })
-      return e.getBoundingClientRect().height
-    })
+    // La phrase de suite comprise : c'est elle qui faisait grandir le bloc à l'arrivée.
+    await expect(bloc.locator('.cs-action__effets')).toHaveCount(1)
+    const pleine = (await bloc.boundingBox()).height
     expect(Math.abs(pleine - attente), `attente ${attente}, plein ${pleine}`).toBeLessThanOrEqual(1)
     for (const largeur of [400, 358]) {
       const dehors = await bloc.evaluate((e, px) => {

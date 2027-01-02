@@ -31,7 +31,7 @@ import SigneEtat from './SigneEtat'
    refus                `refus`.
    numéro à corriger    `numero.aCorriger` barre le numéro et retire les gestes d'APPEL ; les messages restent, aucun
                         autre geste n'est promu.
-   chargement           `chargement` garde la hauteur du bloc plein (trois gestes, sans phrase de suite). */
+   chargement           `chargement` garde la hauteur du bloc plein (trois gestes, et la place de deux lignes pour la phrase de suite). */
 const MAX_SECONDAIRES = 6
 const CODES_CONTACT = new Set(['appeler', 'rappeler', 'whatsapp', 'sms', 'email', 'message', 'ecrire'])
 const CODES_APPEL = new Set(['appeler', 'rappeler'])
@@ -115,6 +115,7 @@ function Attente({ surtitre }) {
           <div className="cs-action__suite" style={{ '--cs-colonnes': 1 }}>
             <span className="cs-action__geste cs-action__forme" />
           </div>
+          <div className="cs-action__effets" />
         </div>
       </div>
     </section>

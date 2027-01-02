@@ -823,7 +823,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-ligne__echec p { margin: 0; }
 .cs-refus { color: var(--retard-texte); }
 .cs-ligne__refus { margin: 0; padding: 0 0 8px; font-size: var(--t-12); color: var(--retard-texte); }
-.cs-action__effets { margin: 10px 0 0; color: var(--nuit-detail); font-size: var(--t-12); line-height: 16px; }
+.cs-action__effets { margin: 10px 0 0; color: var(--nuit-detail); font-size: var(--t-12); line-height: 16px; min-height: 32px; }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
 /* L5S-291 — « Noter » et « Confier » : un panneau sous la ligne, sans la déplier. */
 .cs-ligne__hors.cs-ligne__hors--large { max-width: 760px; }
