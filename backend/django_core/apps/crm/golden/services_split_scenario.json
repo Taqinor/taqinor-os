@@ -26964,7 +26964,9 @@
      {
       "body": "Un nouveau lead vient d'arriver : Karima Benjelloun.\nRépondre maintenant : https://wa.me/212661002001?text=Bonjour%20Karima%20Benjelloun%2C%20je%20vous%20contacte%20suite%20%C3%A0%20votre%20demande.",
       "company": "<authentication.Company#1>",
-      "link": "/crm/leads?\u0001<id>"
+      "link": "/crm/leads?\u0001<id>",
+      "objet": "Karima Benjelloun, casablanca",
+      "phrase": "Nouvelle demande, canal : Publicité Meta."
      }
     ]
    ]

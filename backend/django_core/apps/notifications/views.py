@@ -276,7 +276,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             created_at=repere.created_at, pk__lt=repere.pk))
 
     @extend_schema(responses=_UNREAD_COUNT)
-    @action(detail=False, methods=['get'], url_path='unread-count')
+    @action(detail=False, methods=['get'], url_path='unread-count',
+            permission_classes=[IsAnyRole])
     def unread_count(self, request):
         from . import severity as severity_module
         ouvertes = self.get_queryset()
@@ -300,7 +301,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         })
 
     @extend_schema(request=EncoreDuesSerializer, responses=EncoreDuesSerializer)
-    @action(detail=False, methods=['post'], url_path='encore-dues')
+    @action(detail=False, methods=['post'], url_path='encore-dues',
+            permission_classes=[IsAnyRole])
     def encore_dues(self, request):
         """NT-22 — parmi les notifications affichées par CET appareil, celles
         qui attendent encore : l'appareil retire les autres."""
@@ -311,7 +313,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             terminee_le__isnull=True).values_list('pk', flat=True))})
 
     @extend_schema(request=None, responses=_OK_UPDATED)
-    @action(detail=False, methods=['post'], url_path='vues')
+    @action(detail=False, methods=['post'], url_path='vues',
+            permission_classes=[IsAnyRole])
     def marquer_vues(self, request):
         """NT-13 — la cloche vient d'être ouverte : la pastille se vide."""
         ids = list(self.get_queryset().filter(
@@ -321,7 +324,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response({'updated': updated, 'ids': ids})
 
     @extend_schema(request=None, responses=NotificationSerializer)
-    @action(detail=True, methods=['post'], url_path='read')
+    @action(detail=True, methods=['post'], url_path='read',
+            permission_classes=[IsAnyRole])
     def mark_read(self, request, pk=None):
         notif = self.get_object()
         if not notif.read:
@@ -331,7 +335,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(notif).data)
 
     @extend_schema(request=None, responses=NotificationSerializer)
-    @action(detail=True, methods=['post'], url_path='unread')
+    @action(detail=True, methods=['post'], url_path='unread',
+            permission_classes=[IsAnyRole])
     def mark_unread(self, request, pk=None):
         notif = self.get_object()
         if notif.read:
@@ -341,7 +346,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(notif).data)
 
     @extend_schema(request=None, responses=NotificationSerializer)
-    @action(detail=True, methods=['post'], url_path='terminer')
+    @action(detail=True, methods=['post'], url_path='terminer',
+            permission_classes=[IsAnyRole])
     def terminer(self, request, pk=None):
         """NT-20 — fait : la ligne quitte la cloche (sans être supprimée)."""
         notif = self.get_object()
@@ -350,7 +356,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(notif).data)
 
     @extend_schema(request=None, responses=NotificationSerializer)
-    @action(detail=True, methods=['post'], url_path='rouvrir')
+    @action(detail=True, methods=['post'], url_path='rouvrir',
+            permission_classes=[IsAnyRole])
     def rouvrir(self, request, pk=None):
         """NT-20 — annule « Terminé » ou « Reporter »."""
         notif = self.get_object()
@@ -362,12 +369,14 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             pagination_class=None, filter_backends=[])
     def choix_de_report(self, request):
         """NT-20 — les reports offerts maintenant, avec leur heure."""
+            permission_classes=[IsAnyRole],
         return Response([
             {'report': c, 'libelle': libelle, 'quand': quand}
             for c, libelle, quand in choix_de_report(request.user.company)])
 
     @extend_schema(request=_REPORT, responses=_REPORTEE)
-    @action(detail=True, methods=['post'], url_path='reporter')
+    @action(detail=True, methods=['post'], url_path='reporter',
+            permission_classes=[IsAnyRole])
     def reporter(self, request, pk=None):
         """NT-20 — la ligne disparaît et revient, comme neuve, à l'heure dite."""
         notif = self.get_object()
@@ -380,7 +389,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         return Response({'retour': retour})
 
     @extend_schema(request=None, responses=_OK_UPDATED)
-    @action(detail=False, methods=['post'], url_path='read-all')
+    @action(detail=False, methods=['post'], url_path='read-all',
+            permission_classes=[IsAnyRole])
     def mark_all_read(self, request):
         # VX208(c) — capture les ids AVANT la mise à jour : un « Annuler »
         # exact restaure PRÉCISÉMENT ces notifications (pas « toutes les non
@@ -446,7 +456,8 @@ class NotificationPreferenceViewSet(TenantMixin, viewsets.ViewSet):
         return Response(NotificationPreferenceSerializer(pref).data)
 
     @extend_schema(request=_ReglagesSerializer, responses=_PREFERENCE_LIGNE)
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'],
+            permission_classes=[IsAnyRole])
     def lot(self, request):
         """NT-30 — plusieurs réglages en un geste ; rend la liste à jour."""
         corps = _ReglagesSerializer(data=request.data)
