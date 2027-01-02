@@ -66,7 +66,7 @@ export default function PortailAdminPage() {
         {tab ? (
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList className="flex w-full flex-wrap justify-start">
-              {permis.map((o) => <TabsTrigger key={o} value={o}>{ONGLETS[o].nom}</TabsTrigger>)}
+              {permis.map((o) => <TabsTrigger key={o} value={o} className="min-h-11 sm:min-h-0">{ONGLETS[o].nom}</TabsTrigger>)}
             </TabsList>
             {permis.map((o) => {
               const { Ecran } = ONGLETS[o]

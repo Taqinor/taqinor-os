@@ -11,12 +11,12 @@ from .models import DemandeTicketPortail, InvitationPortail
 JOURS_INVITES = 30
 
 
-def _liens(company, clients):
+def _liens(company, clients, dossier):
     from apps.installations.liens_envoyes import liens_de_suivi
 
     from .lien_dossier import liens_de_dossier
-    return sorted((x for x in liens_de_suivi(company, clients) + liens_de_dossier(company, clients)
-                   if x['demande_le']), key=lambda x: x['demande_le'])
+    lignes = liens_de_suivi(company, clients) + (liens_de_dossier(company, clients) if dossier else [])
+    return sorted((x for x in lignes if x['demande_le']), key=lambda x: x['demande_le'])
 
 
 def _pannes(company, clients):
@@ -51,12 +51,13 @@ def _invites(company, clients):
     return lignes
 
 
-def du_bureau(company, clients, *, ventes, sav, crm):
+def du_bureau(company, clients, *, responsable, ventes, sav, crm):
     """Chaque partie, ou ``None`` si la personne n'a pas le droit de la lire."""
     from .avis_virement import pour_le_bureau
     clients = clients.filter(is_anonymized=False)
+    virements = pour_le_bureau(company, clients) if responsable and ventes else None
     return {
-        'virements': [v for v in pour_le_bureau(company, clients) if v['a_verifier']] if ventes else None,
-        'liens': _liens(company, clients) if ventes else None,
-        'pannes': _pannes(company, clients) if sav else None,
-        'invites': _invites(company, clients) if crm else None}
+        'virements': virements and [v for v in virements if v['a_verifier']],
+        'liens': _liens(company, clients, responsable) if ventes else None,
+        'pannes': _pannes(company, clients) if responsable and sav else None,
+        'invites': _invites(company, clients) if responsable and crm else None}

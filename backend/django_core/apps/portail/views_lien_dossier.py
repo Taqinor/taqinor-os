@@ -219,15 +219,19 @@ _A_TRAITER = inline_serializer('PortailATraiter', {
 
 class ATraiterView(APIView):
     """MATIN-1 — ``GET portail/a-traiter/`` : ce qui attend le bureau (contrat ``a_traiter.json``).
-    Chaque partie suit le droit de l'écran où elle vit ; lecture seule."""
-    permission_classes = [IsAdminOrResponsableTier]
+    Chaque partie suit le droit de l'écran où elle vit ; lecture seule. La commerciale y lit les
+    demandes de lien de suivi de SES clients, et elles seules : virements, invitations et pannes
+    signalées vivent sur des écrans qui lui sont fermés (BUR-1, BUR-6)."""
+    permission_classes = [IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier')]
 
     @extend_schema(responses=_A_TRAITER)
     def get(self, request):
         from .a_traiter import du_bureau
 
+        responsable = IsAdminOrResponsableTier().has_permission(request, self)
+
         def peut(code):
             return HasPermissionOrLegacy(code)().has_permission(request, self)
         return Response(du_bureau(
-            request.user.company, _clients_visibles(request.user),
+            request.user.company, _clients_visibles(request.user), responsable=responsable,
             ventes=peut('ventes_voir'), sav=peut('sav_voir'), crm=peut('crm_voir')))

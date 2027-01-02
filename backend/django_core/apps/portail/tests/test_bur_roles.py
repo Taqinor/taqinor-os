@@ -220,12 +220,31 @@ class BureauPortailTests(TestCase):
         # Vérifié, réglé : plus rien n'attend.
         Activity.objects.filter(pk=avis.tache_id).update(done=True)
         self.assertEqual(self._api('Directeur').get(f'{P}a-traiter/').json()['virements'], [])
-        # Un droit qui manque : la partie est tue, jamais dite vide. La commerciale n'a pas cet écran.
+        # Un droit qui manque : la partie est tue, jamais dite vide.
         technicien = self._api('Technicien responsable').get(f'{P}a-traiter/').json()
         self.assertEqual({k: v is None for k, v in technicien.items()},
                          {'virements': True, 'liens': True, 'pannes': False, 'invites': True})
-        for nom in ('Commercial', 'Technicien', 'Viewer'):
+        for nom in ('Technicien', 'Viewer'):
             self.assertEqual(self._api(nom).get(f'{P}a-traiter/').status_code, 403, nom)
+
+    def test_matin_la_commerciale_ne_lit_que_les_demandes_de_ses_clients(self):
+        from apps.portail import lien_dossier
+        from apps.sav.signalement_client import signaler_panne
+        api = self._api('Commercial')
+        a_elle = make_client(self.co, 'Bennani')
+        type(a_elle).objects.filter(pk=a_elle.pk).update(created_by=CustomUser.objects.get(username='bur-commercial'))
+        chantier = Installation.objects.create(company=self.co, client=a_elle, reference='CHT-BUR-3')
+        pose = Intervention.objects.create(
+            company=self.co, installation=chantier, type_intervention=Intervention.Type.POSE, date_prevue=date.today())
+        pose.ensure_lien_client_token()
+        for c in (chantier, self.chantier):
+            Activity.objects.create(company=self.co, content_object=c, summary=RESUME_TACHE)
+            lien_dossier.ouvrir(self.co, c.client, None)
+            signaler_panne(c, 'Voyant rouge')
+        avis_virement.annoncer(make_facture(self.co, a_elle), date.today(), Decimal('100'))
+        lu = api.get(f'{P}a-traiter/').json()
+        self.assertEqual([(x['type'], x['id']) for x in lu.pop('liens')], [('suivi', pose.pk)])
+        self.assertEqual(lu, {'virements': None, 'pannes': None, 'invites': None})
 
     def test_bur6_la_panne_signalee_par_le_lien_selon_le_role(self):
         """La panne que le client signale par son lien : les responsables la

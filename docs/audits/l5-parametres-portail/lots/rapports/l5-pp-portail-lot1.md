@@ -886,3 +886,20 @@ nginx dans son image Docker ; partage et dépôt sur un vrai téléphone ; l'ara
   de codes-barres, absent des dépendances, y était installé et le test attend son absence).
 - Écrans : 1 431 verts, puis 308 après la seconde fusion (liens et Documents). `check_bundle_budget` et l'essai nginx verts.
 - `ci_guards backend-lint-fast` : 57 gardes vertes sur 59 ; les deux rouges sont la route de Documents ci-dessus.
+
+## Relecture neuve, et « À traiter » selon la personne (02/01/2027)
+
+### « À traiter » à 390 et 1440 px (capture 12)
+
+| | Responsable | Commerciale |
+|---|---|---|
+| Où | Portail client, Administration | « Mes clients » (ancien « Liens envoyés »), deux onglets |
+| Virements, invitations, pannes | tous ceux de ses clients visibles | absents : ces écrans lui sont fermés par vos règles |
+| Liens redemandés | suivi et « Votre dossier » | le lien de suivi de ses clients seulement |
+| Essai : 3 demandes, 3 clients | toutes lues | 1 lue, la sienne ; les autres absentes de la réponse du serveur aussi |
+
+Au téléphone : boutons et onglets passés de 32 à 44 px, débordement 0.
+
+### Question nouvelle
+- **U.** La commerciale n'est pas prévenue, sur cet écran, qu'un de **ses** clients a signalé une panne ou annoncé un virement. La règle actuelle lui
+  ferme ces fiches. Ma recommandation : lui montrer la panne en lecture (qui, quand, à qui c'est confié), sans les montants des virements.

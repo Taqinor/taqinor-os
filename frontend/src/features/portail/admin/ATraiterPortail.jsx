@@ -10,6 +10,8 @@ import { nomDuLien } from './liens'
 /* MATIN-1 — le matin du responsable : ce que les clients attendent de lui, sur le premier écran
    du portail. Chaque ligne mène là où le geste se fait ; une partie interdite n'est pas montrée. */
 const ADMIN = '/portail/administration?onglet='
+// La commerciale a sa page, et pas les chantiers : chaque demande de ses clients mène à sa liste de liens.
+const SES_LIENS = '/portail/liens-envoyes?onglet=liens-envoyes'
 const INVITE = {
   en_attente: { tone: 'info', label: 'Pas encore inscrit' },
   expiree: { tone: 'neutral', label: 'Invitation expirée' },
@@ -55,6 +57,10 @@ const PARTIES = [
 ]
 const MONTREES = 5
 
+const pourElle = (partie) => ({
+  ...partie, tout: SES_LIENS, ligne: (l) => ({ ...partie.ligne(l), vers: SES_LIENS, geste: l.annule ? 'Voir dans la liste' : 'Envoyer le lien' }),
+})
+
 function Partie({ partie, lignes }) {
   const { titre, Icone, rien, tout, ligne, information } = partie
   const [ouverte, setOuverte] = useState(false)
@@ -93,14 +99,14 @@ function Partie({ partie, lignes }) {
       {lignes.length > MONTREES && (
         <button type="button" aria-expanded={ouverte} onClick={() => setOuverte((o) => !o)}
                 className="min-h-11 self-start text-sm font-medium underline sm:min-h-0">
-          {ouverte ? 'Montrer moins' : `Montrer les ${lignes.length - MONTREES} autres`}
+          {ouverte ? 'Montrer moins' : lignes.length - MONTREES === 1 ? 'Montrer la dernière' : `Montrer les ${lignes.length - MONTREES} autres`}
         </button>
       )}
     </Card>
   )
 }
 
-export default function ATraiterPortail() {
+export default function ATraiterPortail({ commerciale = false }) {
   const [donnees, setDonnees] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -114,7 +120,7 @@ export default function ATraiterPortail() {
     <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={() => { setLoading(true); lire() }}
                          erreur="Ce qui attend n'a pas pu être chargé. Réessayez.">
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {donnees && PARTIES.filter((p) => donnees[p.cle]).map((p) => <Partie key={p.cle} partie={p} lignes={donnees[p.cle]} />)}
+        {donnees && PARTIES.filter((p) => donnees[p.cle]).map((p) => <Partie key={p.cle} partie={commerciale ? pourElle(p) : p} lignes={donnees[p.cle]} />)}
       </div>
     </EtatChargementAdmin>
   )

@@ -118,13 +118,13 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
         return (
           <span className="flex flex-wrap items-center gap-1.5">
             {r.type === 'suivi' && (
-              <Button size="sm" variant="outline" disabled={pris} onClick={() => envoyer(r)}
+              <Button size="sm" className="min-h-11 sm:min-h-0" variant="outline" disabled={pris} onClick={() => envoyer(r)}
                       aria-label={`Envoyer à ${r.client_nom} : ${nomDuLien(r)}`}><Send /> Envoyer</Button>
             )}
-            <Button size="sm" variant="outline" disabled={pris} onClick={() => copier(r)}
+            <Button size="sm" className="min-h-11 sm:min-h-0" variant="outline" disabled={pris} onClick={() => copier(r)}
                     aria-label={`${r.type === 'dossier' ? 'Copier le message et le lien' : 'Copier le lien'} de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
             {r.ouvert && !commerciale && (
-              <Button size="sm" variant="ghost" disabled={pris} onClick={() => couper(r)}
+              <Button size="sm" className="min-h-11 sm:min-h-0" variant="ghost" disabled={pris} onClick={() => couper(r)}
                       aria-label={`Couper le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Unlink /> Couper</Button>
             )}
           </span>
