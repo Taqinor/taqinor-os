@@ -378,6 +378,20 @@ class CorrectionDeBrouillonTests(TestCase):
         annonce.refresh_from_db()
         self.assertEqual(annonce.titre, 'Après')
 
+    def test_le_compte_annonce_est_celui_de_l_envoi(self):
+        """D3 — le nombre vient du serveur, de la société seule."""
+        _make_user(self.company, 'corrige_collegue')
+        ailleurs = _make_company('AilleursCompte')
+        _make_user(ailleurs, 'compte_ailleurs')
+        annonce = Annonce.objects.create(company=self.company, titre='Combien')
+        url = f'{self.URL}{annonce.pk}/nombre-destinataires/'
+        self.assertEqual(self.api.get(url).data, {'nombre': 2})
+        autre = Annonce.objects.create(company=ailleurs, titre='Autre')
+        self.assertEqual(self.api.get(
+            f'{self.URL}{autre.pk}/nombre-destinataires/').status_code, 404)
+        self.api.force_authenticate(_make_user(self.company, 'corrige_simple'))
+        self.assertEqual(self.api.get(url).status_code, 403)
+
 
 class AnnonceDatesAncienneRfc3339Tests(TestCase):
     """api-fuzz-full : une date ancienne était rendue avec le décalage

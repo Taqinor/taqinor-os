@@ -31,6 +31,7 @@ const { apiMock } = vi.hoisted(() => ({
     createAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     updateAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     conformiteAnnonce: vi.fn(),
+    nombreDestinatairesAnnonce: vi.fn(),
     publierAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     deleteAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     getWhatsAppTemplates: vi.fn(() => Promise.resolve({ data: [] })),
@@ -360,5 +361,25 @@ describe('Annonces internes : les décisions du Directeur', () => {
     expect(await screen.findByText('Salma Idrissi, le 02/01/2027')).toBeInTheDocument()
     expect(screen.getByText('Karim Bennani')).toBeInTheDocument()
     expect(apiMock.conformiteAnnonce).toHaveBeenCalledWith(7)
+  })
+
+  it('D3 — demande « Publier à N personnes ? » avant d’envoyer', async () => {
+    const user = userEvent.setup()
+    servir(annonce({ id: 5, titre: 'Note atelier' }), annonce())
+    apiMock.nombreDestinatairesAnnonce
+      .mockResolvedValueOnce({ data: { nombre: 1 } })
+      .mockResolvedValueOnce({ data: { nombre: 6 } })
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    afficher(<NotificationsAdminSection />)
+    const publier = (titre) => screen.getByRole('button', { name: `Publier : ${titre}` })
+    await screen.findByText('Note atelier')
+    expect(apiMock.nombreDestinatairesAnnonce).not.toHaveBeenCalled()
+    await user.click(publier('Note atelier'))
+    await waitFor(() => expect(confirmer).toHaveBeenCalled())
+    expect(confirmer.mock.calls[0][0]).toContain('Publier à 1 personne ?')
+    expect(apiMock.publierAnnonce).not.toHaveBeenCalled()
+    await user.click(publier('Consignes toiture'))
+    await waitFor(() => expect(apiMock.publierAnnonce).toHaveBeenCalledWith(7))
+    expect(confirmer.mock.calls[1][0]).toContain('Publier à 6 personnes ?')
   })
 })

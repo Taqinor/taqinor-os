@@ -11,7 +11,7 @@ import LigneAnnonce from './LigneAnnonce'
 /* XKB5 — annonces internes (Paramètres › Notifications). */
 export default function AnnoncesPanel() {
   const estAdmin = useIsAdmin()
-  const { confirmDelete } = useConfirmDialog()
+  const { confirm, confirmDelete } = useConfirmDialog()
   const [annonces, setAnnonces] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -23,6 +23,15 @@ export default function AnnoncesPanel() {
   useEffect(() => { lire() }, [])
 
   const publier = async (a) => {
+    try {
+      const { nombre } = (await notificationsApi.nombreDestinatairesAnnonce(a.id)).data
+      if (!nombre) { toast.error('Personne ne correspond à cette cible : rien à publier.'); return }
+      const oui = await confirm({
+        title: `Publier à ${nombre} ${nombre > 1 ? 'personnes' : 'personne'} ?`,
+        confirmLabel: 'Publier', cancelLabel: 'Annuler', destructive: false,
+      })
+      if (!oui) return
+    } catch (e) { toastErreurNonAffichee(e, 'Publication impossible.'); return }
     try { await notificationsApi.publierAnnonce(a.id); toast.success('Annonce publiée.'); lire() }
     catch (e) { toastErreurNonAffichee(e, 'Publication impossible.') }
   }

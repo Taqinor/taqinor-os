@@ -843,6 +843,15 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
         """NT-53 — les rôles et les personnes qui recevraient l'annonce."""
         return Response(cibles_d_annonce(request.user.company))
 
+    @extend_schema(responses=inline_serializer(
+        'AnnonceNombreDestinataires', {'nombre': serializers.IntegerField()}))
+    @action(detail=True, methods=['get'], url_path='nombre-destinataires',
+            permission_classes=[IsAdminRole])
+    def nombre_destinataires(self, request, pk=None):
+        """Combien de personnes la publication viserait maintenant."""
+        return Response(
+            {'nombre': annonce_recipients(self.get_object()).count()})
+
     # ── XKB6 — Accusé de lecture obligatoire + rapport de conformité ────────
 
     @extend_schema(request=None, responses=inline_serializer(

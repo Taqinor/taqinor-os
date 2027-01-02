@@ -33,7 +33,8 @@ export default function LigneAnnonce({ annonce: a, estAdmin, onPublier, onSuppri
                     aria-label={`Modifier : ${a.titre}`}>
               <Pencil className="size-3.5" /> Modifier
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => onPublier(a)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => onPublier(a)}
+                    aria-label={`Publier : ${a.titre}`}>
               <Send className="size-3.5" /> Publier
             </Button>
           </>
