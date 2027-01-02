@@ -1,5 +1,6 @@
 """XKB1 — boîte d'approbations centralisée cross-app (tests + anti-fuite)."""
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -7,7 +8,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.automation.models import AutomationApproval
+from apps.automation.models import ApprovalRequest, ApprovalRequestType, AutomationApproval
 from apps.ged.models import Cabinet, Document, Folder
 from apps.installations.models import Installation
 from apps.installations.models_demande_achat import DemandeAchat, DemandeAchatLigne
@@ -49,7 +50,7 @@ class TestApprobationsAggregation(ApprobationsBase):
         AutomationApproval.objects.create(
             company=self.company, status=AutomationApproval.Status.PENDING,
             description='Envoyer relance')
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         sources = {it['source'] for it in resp.data['items']}
         self.assertIn('automation', sources)
@@ -64,7 +65,7 @@ class TestApprobationsAggregation(ApprobationsBase):
         from apps.ged.models import DemandeApprobation
         DemandeApprobation.objects.create(
             company=self.company, document=doc, statut=APPROBATION_EN_ATTENTE)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         sources = {it['source'] for it in resp.data['items']}
         self.assertIn('ged', sources)
@@ -73,7 +74,7 @@ class TestApprobationsAggregation(ApprobationsBase):
         DemandeAchat.objects.create(
             company=self.company, reference='DA-1', objet='Panneaux',
             statut=DemandeAchat.Statut.SOUMISE)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         sources = {it['source'] for it in resp.data['items']}
         self.assertIn('installations', sources)
@@ -85,7 +86,7 @@ class TestApprobationsAggregation(ApprobationsBase):
             definition=wf, ordre=1, nom='Étape 1')
         now = timezone.make_aware(datetime.datetime(2026, 1, 1, 8, 0, 0))
         core_workflow.demarrer_workflow(wf, self.company, self.company, now=now)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         sources = {it['source'] for it in resp.data['items']}
         self.assertIn('workflow', sources)
@@ -96,7 +97,7 @@ class TestApprobationsAggregation(ApprobationsBase):
         DemandeAchat.objects.create(
             company=self.company, reference='DA-2', objet='Onduleurs',
             statut=DemandeAchat.Statut.SOUMISE)
-        resp = self.api.get(self._url() + '?source=automation')
+        resp = self.resp_api.get(self._url() + '?source=automation')
         self.assertEqual(resp.status_code, 200)
         sources = {it['source'] for it in resp.data['items']}
         self.assertEqual(sources, {'automation'})
@@ -107,7 +108,7 @@ class TestApprobationsAggregation(ApprobationsBase):
             statut=DemandeAchat.Statut.BROUILLON)
         AutomationApproval.objects.create(
             company=self.company, status=AutomationApproval.Status.APPROVED)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['total'], 0)
 
@@ -120,7 +121,7 @@ class TestApprobationsTenantIsolation(ApprobationsBase):
         AutomationApproval.objects.create(
             company=self.other_company,
             status=AutomationApproval.Status.PENDING)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['total'], 0)
 
@@ -198,9 +199,11 @@ class TestApprobationsDecision(ApprobationsBase):
             ChaineApprobationGed, DemandeApprobation, LIFECYCLE_REVUE,
         )
         a1 = User.objects.create_user(
-            username='adoc185_a1', password='x', company=self.company)
+            username='adoc185_a1', password='x', company=self.company,
+            role_legacy='responsable')
         a2 = User.objects.create_user(
-            username='adoc185_a2', password='x', company=self.company)
+            username='adoc185_a2', password='x', company=self.company,
+            role_legacy='responsable')
         cab = Cabinet.objects.create(company=self.company, nom='Docs chaîne')
         folder = Folder.objects.create(
             company=self.company, cabinet=cab, nom='Entrants chaîne')
@@ -284,8 +287,8 @@ class TestVx101RoleGate(ApprobationsBase):
     """VX101 — [BUG AUTH] seul le tier Responsable/Admin peut DÉCIDER une
     source `installations` depuis l'agrégateur cross-app ; avant ce fix
     `decider_demande_achat` n'était gardé par AUCUN rôle ici (un commercial
-    ou technicien pouvait approuver). La LECTURE reste ouverte à tout rôle
-    (non-régression)."""
+    ou technicien pouvait approuver). La file reste ouverte à tout rôle, et
+    ne montre que ce que ce rôle peut décider (L5, H4)."""
 
     def _decide_url(self):
         return self._url() + 'decider/'
@@ -310,16 +313,18 @@ class TestVx101RoleGate(ApprobationsBase):
         }, format='json')
         self.assertEqual(r1.status_code, 200, r1.data)
 
-    def test_reading_stays_open_to_normal_role(self):
-        # La LECTURE de la boîte d'approbations n'est jamais gardée par ce
-        # fix — seule la DÉCISION (POST decider/) l'est.
+    def test_file_ouverte_mais_sans_ce_que_le_role_ne_decide_pas(self):
+        # L5 (H4) — RÉÉCRIT : la file montrait à tout rôle des demandes que la
+        # décision lui refusait ensuite.
         DemandeAchat.objects.create(
             company=self.company, reference='DA-VX101-3', objet='Test',
             statut=DemandeAchat.Statut.SOUMISE)
         resp = self.api.get(self._url())
         self.assertEqual(resp.status_code, 200)
-        sources = {it['source'] for it in resp.data['items']}
-        self.assertIn('installations', sources)
+        self.assertEqual((resp.data['items'], resp.data['total']), ([], 0))
+        resp = self.resp_api.get(self._url())
+        self.assertEqual({it['source'] for it in resp.data['items']},
+                         {'installations'})
 
     def test_normal_role_cannot_decide_automation(self):
         # APAR46 — RÉÉCRIT EXPLICITEMENT : ce test (« normal role can still
@@ -353,7 +358,7 @@ class TestZctr9Facettes(ApprobationsBase):
         DemandeAchat.objects.create(
             company=self.company, reference='DA-ZCTR9-1', objet='Test',
             statut=DemandeAchat.Statut.SOUMISE)
-        resp = self.api.get(self._url() + '?categorie=installations')
+        resp = self.resp_api.get(self._url() + '?categorie=installations')
         self.assertEqual(resp.status_code, 200)
         sources = {it['source'] for it in resp.data['items']}
         self.assertEqual(sources, {'installations'})
@@ -367,7 +372,7 @@ class TestZctr9Facettes(ApprobationsBase):
             company=self.company, reference='DA-ZCTR9-3', objet='Normal',
             statut=DemandeAchat.Statut.SOUMISE,
             priorite=DemandeAchat.Priorite.NORMALE)
-        resp = self.api.get(self._url() + '?priorite=haute')
+        resp = self.resp_api.get(self._url() + '?priorite=haute')
         self.assertEqual(resp.status_code, 200)
         refs = {it['libelle'] for it in resp.data['items']}
         self.assertEqual(len(resp.data['items']), 1)
@@ -388,7 +393,7 @@ class TestZctr9Facettes(ApprobationsBase):
             statut=DemandeAchat.Statut.SOUMISE)
         self._set_created(recent, timezone.now())
 
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         by_ref = {it['libelle']: it for it in resp.data['items']}
         old_item = by_ref['Réquisition DA-ZCTR9-OLD']
@@ -405,7 +410,7 @@ class TestZctr9Facettes(ApprobationsBase):
             statut=DemandeAchat.Statut.SOUMISE)
         self._set_created(
             da, timezone.make_aware(datetime.datetime(2026, 6, 1, 8, 0, 0)))
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         item = next(
             it for it in resp.data['items']
             if it['libelle'] == 'Réquisition DA-ZCTR9-DEFAULT')
@@ -425,7 +430,7 @@ class TestZctr9Facettes(ApprobationsBase):
             statut=DemandeAchat.Statut.SOUMISE)
         self._set_created(fresh, timezone.now())
 
-        resp = self.api.get(self._url() + '?trier=urgence')
+        resp = self.resp_api.get(self._url() + '?trier=urgence')
         self.assertEqual(resp.status_code, 200)
         libelles = [it['libelle'] for it in resp.data['items']]
         self.assertEqual(libelles[0], 'Réquisition DA-ZCTR9-LATE')
@@ -442,7 +447,7 @@ class TestZctr9Facettes(ApprobationsBase):
         self._set_created(
             newer, timezone.make_aware(datetime.datetime(2026, 6, 20, 8, 0, 0)))
 
-        resp = self.api.get(self._url() + '?trier=anciennete')
+        resp = self.resp_api.get(self._url() + '?trier=anciennete')
         self.assertEqual(resp.status_code, 200)
         libelles = [it['libelle'] for it in resp.data['items']]
         self.assertEqual(libelles[0], 'Réquisition DA-ZCTR9-OLDEST')
@@ -452,7 +457,7 @@ class TestZctr9Facettes(ApprobationsBase):
             company=self.other_company, reference='DA-ZCTR9-OTHER',
             objet='X', statut=DemandeAchat.Statut.SOUMISE,
             priorite=DemandeAchat.Priorite.HAUTE)
-        resp = self.api.get(
+        resp = self.resp_api.get(
             self._url() + '?categorie=installations&priorite=haute'
             '&trier=urgence')
         self.assertEqual(resp.status_code, 200)
@@ -469,7 +474,7 @@ class TestVx100MontantEtLien(ApprobationsBase):
         DemandeAchatLigne.objects.create(
             demande=da, designation='Panneau 500W', quantite=10,
             prix_estime=1000)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         item = next(
             it for it in resp.data['items']
@@ -482,7 +487,7 @@ class TestVx100MontantEtLien(ApprobationsBase):
         DemandeAchat.objects.create(
             company=self.company, reference='DA-VX100-2', objet='Onduleurs',
             statut=DemandeAchat.Statut.SOUMISE, chantier=chantier)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         item = next(
             it for it in resp.data['items']
@@ -493,7 +498,7 @@ class TestVx100MontantEtLien(ApprobationsBase):
         DemandeAchat.objects.create(
             company=self.company, reference='DA-VX100-3', objet='Câbles',
             statut=DemandeAchat.Statut.SOUMISE)
-        resp = self.api.get(self._url())
+        resp = self.resp_api.get(self._url())
         self.assertEqual(resp.status_code, 200)
         item = next(
             it for it in resp.data['items']
@@ -503,7 +508,7 @@ class TestVx100MontantEtLien(ApprobationsBase):
     def test_other_sources_expose_montant_and_lien_keys_without_fabricating(self):
         AutomationApproval.objects.create(
             company=self.company, status=AutomationApproval.Status.PENDING)
-        resp = self.api.get(self._url() + '?source=automation')
+        resp = self.resp_api.get(self._url() + '?source=automation')
         self.assertEqual(resp.status_code, 200)
         item = resp.data['items'][0]
         self.assertIn('montant', item)
@@ -512,7 +517,7 @@ class TestVx100MontantEtLien(ApprobationsBase):
         self.assertIsNone(item['lien'])
 
     def test_montant_masque_sans_prix_achat_voir(self):
-        """APFS26 (D-ASTK-2) — Technicien (sans ``prix_achat_voir``) : item
+        """APFS26 (D-ASTK-2) — décideur sans ``prix_achat_voir`` : item
         présent, ``montant`` null, ni tri ni raison IA « montant élevé » ;
         Directeur : 7500.0. Mutant : masquer après le tri ⇒ ordre faux."""
         from apps.roles.models import Role
@@ -541,8 +546,9 @@ class TestVx100MontantEtLien(ApprobationsBase):
                 HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
             return api
 
-        technicien = client('Technicien', [
-            p for p in UTILISATEUR_PERMISSIONS if p != 'prix_achat_voir'])
+        technicien = client('Technicien', {
+            p for p in UTILISATEUR_PERMISSIONS if p != 'prix_achat_voir'
+        } | {'approuver_demande_achat'})
         base = self._url() + '?source=installations&trier='
         resp = technicien.get(base + 'montant')
         self.assertEqual(resp.status_code, 200, resp.data)
@@ -574,7 +580,7 @@ class TestVx100MontantEtLien(ApprobationsBase):
         DemandeAchatLigne.objects.create(
             demande=big, designation='Gros', quantite=1, prix_estime=999999)
 
-        resp = self.api.get(
+        resp = self.resp_api.get(
             self._url() + '?source=installations&trier=montant')
         self.assertEqual(resp.status_code, 200)
         libelles = [it['libelle'] for it in resp.data['items']]
@@ -605,7 +611,7 @@ class TestVx218NiveauEscalade(ApprobationsBase):
     def test_niveau_escalade_absent_by_default(self):
         AutomationApproval.objects.create(
             company=self.company, status=AutomationApproval.Status.PENDING)
-        resp = self.api.get(self._url() + '?source=automation')
+        resp = self.resp_api.get(self._url() + '?source=automation')
         self.assertEqual(resp.status_code, 200)
         item = resp.data['items'][0]
         self.assertIn('niveau_escalade', item)
@@ -616,7 +622,7 @@ class TestVx218NiveauEscalade(ApprobationsBase):
         from apps.notifications.services import sweep_approval_reminders
         approval = self._make_pending_approval(days_old=5)
         sweep_approval_reminders(self.company)
-        resp = self.api.get(self._url() + '?source=automation')
+        resp = self.resp_api.get(self._url() + '?source=automation')
         self.assertEqual(resp.status_code, 200)
         item = next(
             it for it in resp.data['items'] if it['id'] == approval.id)
@@ -627,7 +633,7 @@ class TestVx218NiveauEscalade(ApprobationsBase):
         from apps.notifications.services import sweep_approval_reminders
         approval = self._make_pending_approval(days_old=10)
         sweep_approval_reminders(self.company)
-        resp = self.api.get(self._url() + '?source=automation')
+        resp = self.resp_api.get(self._url() + '?source=automation')
         self.assertEqual(resp.status_code, 200)
         item = next(
             it for it in resp.data['items'] if it['id'] == approval.id)
@@ -637,7 +643,7 @@ class TestVx218NiveauEscalade(ApprobationsBase):
         DemandeAchat.objects.create(
             company=self.company, reference='DA-VX218-1', objet='X',
             statut=DemandeAchat.Statut.SOUMISE)
-        resp = self.api.get(self._url() + '?source=installations')
+        resp = self.resp_api.get(self._url() + '?source=installations')
         self.assertEqual(resp.status_code, 200)
         item = resp.data['items'][0]
         self.assertIn('niveau_escalade', item)
@@ -718,7 +724,7 @@ class TestNtai37EndpointTrierIa(ApprobationsBase):
             statut=DemandeAchat.Statut.SOUMISE)
         self._set_created(fraiche, timezone.now())
 
-        resp = self.api.get(
+        resp = self.resp_api.get(
             self._url() + '?source=installations&trier=ia')
         self.assertEqual(resp.status_code, 200)
         items = resp.data['items']
@@ -726,3 +732,367 @@ class TestNtai37EndpointTrierIa(ApprobationsBase):
         self.assertIn('score_ia', items[0])
         self.assertIn('raison_ia', items[0])
         self.assertTrue(items[0]['raison_ia'])
+
+
+class TestDemandeurReel(ApprobationsBase):
+    """L5 accueil — la colonne « Demandeur » nomme l'auteur de la demande."""
+
+    def _demandeurs(self, source):
+        resp = self.resp_api.get(self._url() + '?source=' + source)
+        self.assertEqual(resp.status_code, 200)
+        return [it['demandeur'] for it in resp.data['items']]
+
+    def test_requisition_sert_son_auteur(self):
+        DemandeAchat.objects.create(
+            company=self.company, reference='DA-AUT', objet='Rails',
+            statut=DemandeAchat.Statut.SOUMISE, created_by=self.resp_user)
+        self.assertEqual(self._demandeurs('installations'), ['xkb1_resp'])
+
+    def _etape(self, code, initiateur):
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code=code, nom=code)
+        WorkflowStepDefinition.objects.create(
+            definition=wf, ordre=1, nom='Étape 1')
+        instance = core_workflow.demarrer_workflow(
+            wf, self.company, self.company, user=initiateur)
+        instance.step_instances.update(assignee=self.resp_user)
+
+    def test_etape_workflow_sert_l_initiateur_pas_l_assigne(self):
+        self._etape('wf_demandeur', self.user)
+        self.assertEqual(self._demandeurs('workflow'), ['xkb1_u'])
+
+    def test_etape_workflow_sans_initiateur_sert_none(self):
+        self._etape('wf_systeme', None)
+        self.assertEqual(self._demandeurs('workflow'), [None])
+
+
+class TestSlaJoursServi(ApprobationsBase):
+    """L5 accueil (lot 4) — la réponse nomme le seuil qui fait « En retard »."""
+
+    def test_defaut_sans_reglage(self):
+        resp = self.resp_api.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.data['sla_jours'], ApprobationSlaConfig.DEFAULT_SLA_JOURS)
+
+    def test_reglage_de_la_societe_pas_celui_d_une_autre(self):
+        ApprobationSlaConfig.objects.create(
+            company=self.other_company, sla_jours=9)
+        ApprobationSlaConfig.objects.create(company=self.company, sla_jours=5)
+        resp = self.resp_api.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['sla_jours'], 5)
+
+    def test_compte_sans_societe(self):
+        sans = User.objects.create_user(
+            username='xkb1_sans_co', password='x', company=None)
+        api = APIClient()
+        api.force_authenticate(sans)
+        resp = api.get(self._url())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {
+            'items': [], 'total': 0, 'a_decider': 0,
+            'sla_jours': ApprobationSlaConfig.DEFAULT_SLA_JOURS,
+            'vue': 'a_decider', 'voit_tout': False})
+
+
+class TestTriUrgenceOrdre(ApprobationsBase):
+    """E4 — ``trier=urgence`` : en retard d'abord, puis le plus ancien."""
+
+    def _dater(self, obj, mois):
+        type(obj).objects.filter(pk=obj.pk).update(
+            date_creation=timezone.make_aware(
+                datetime.datetime(2026, mois, 1, 8, 0, 0)))
+
+    def test_ordre_complet_toutes_sources_confondues(self):
+        ApprobationSlaConfig.objects.create(company=self.company, sla_jours=2)
+        # Créés du plus récent au plus ancien : ni l'ordre des identifiants
+        # ni celui des sources ne donne le résultat attendu.
+        auto_fraiche = AutomationApproval.objects.create(
+            company=self.company, status=AutomationApproval.Status.PENDING)
+        auto_juin = AutomationApproval.objects.create(
+            company=self.company, status=AutomationApproval.Status.PENDING)
+        self._dater(auto_juin, 6)
+        da_fraiche, da_septembre, da_mars = (
+            DemandeAchat.objects.create(
+                company=self.company, reference=reference, objet='X',
+                statut=DemandeAchat.Statut.SOUMISE)
+            for reference in ('DA-E4-NEW', 'DA-E4-SEP', 'DA-E4-MAR'))
+        self._dater(da_septembre, 9)
+        self._dater(da_mars, 3)
+
+        resp = self.resp_api.get(self._url() + '?trier=urgence')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [(it['source'], it['id'], it['en_retard'])
+             for it in resp.data['items']],
+            [('installations', da_mars.pk, True),
+             ('automation', auto_juin.pk, True),
+             ('installations', da_septembre.pk, True),
+             ('automation', auto_fraiche.pk, False),
+             ('installations', da_fraiche.pk, False)])
+
+
+class TestAvisEnEchecNeBloquePas(ApprobationsBase):
+    """A19 — l'envoi de l'avis lève : la décision est gardée, l'API répond
+    200 et l'échec est journalisé, pour chacune des quatre sources."""
+
+    ENVOI = 'apps.notifications.signals.notify'
+    # L'avis de décision GED part par le repli « demandeur, sinon managers ».
+    ENVOI_GED = 'apps.notifications.sweeps.notify'
+    JOURNAL = 'apps.notifications.signals'
+
+    def _decider_envoi_en_panne(self, source, obj_id, decision,
+                                envoi=ENVOI, journal=JOURNAL):
+        corps = {'source': source, 'id': obj_id, 'decision': decision,
+                 'motif': 'Motif du refus' if decision == 'refuser' else ''}
+        with mock.patch(envoi, side_effect=RuntimeError('envoi en panne')) as m:
+            with self.assertLogs(journal, level='ERROR'):
+                resp = self.resp_api.post(
+                    self._url() + 'decider/', corps, format='json')
+        self.assertTrue(m.called, "aucun envoi tenté : le test ne prouve rien")
+        self.assertEqual(resp.status_code, 200, resp.data)
+
+    def test_automation(self):
+        statuts = AutomationApproval.Status
+        for decision, attendu in (('approuver', statuts.APPROVED),
+                                  ('refuser', statuts.REJECTED)):
+            with self.subTest(decision=decision):
+                approval = AutomationApproval.objects.create(
+                    company=self.company, status=statuts.PENDING,
+                    requested_by=self.user)
+                self._decider_envoi_en_panne(
+                    'automation', approval.pk, decision)
+                approval.refresh_from_db()
+                self.assertEqual(approval.status, attendu)
+                self.assertEqual(approval.decided_by_id, self.resp_user.pk)
+
+    def test_ged(self):
+        from apps.ged import services as ged_services
+        from apps.ged.models import APPROBATION_APPROUVE, APPROBATION_REJETE
+        cab = Cabinet.objects.create(company=self.company, nom='Docs A19')
+        folder = Folder.objects.create(
+            company=self.company, cabinet=cab, nom='Entrants A19')
+        for decision, attendu in (('approuver', APPROBATION_APPROUVE),
+                                  ('refuser', APPROBATION_REJETE)):
+            with self.subTest(decision=decision):
+                doc = Document.objects.create(
+                    company=self.company, folder=folder,
+                    nom=f'a19-{decision}.pdf')
+                demande = ged_services.request_review(
+                    doc, user=self.user, approbateur=self.resp_user)
+                self._decider_envoi_en_panne(
+                    'ged', demande.pk, decision, envoi=self.ENVOI_GED)
+                demande.refresh_from_db()
+                self.assertEqual(demande.statut, attendu)
+
+    def test_installations(self):
+        statuts = DemandeAchat.Statut
+        for decision, attendu in (('approuver', statuts.APPROUVEE),
+                                  ('refuser', statuts.REFUSEE)):
+            with self.subTest(decision=decision):
+                da = DemandeAchat.objects.create(
+                    company=self.company, reference=f'DA-A19-{decision}',
+                    objet='X', statut=statuts.SOUMISE, created_by=self.user)
+                self._decider_envoi_en_panne(
+                    'installations', da.pk, decision)
+                da.refresh_from_db()
+                self.assertEqual(da.statut, attendu)
+
+    def test_workflow(self):
+        # Le seul avis qu'une décision déclenche ici est l'activation de
+        # l'étape suivante : il faut donc deux étapes (un refus n'envoie rien).
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code='a19_wf', nom='A19')
+        for ordre in (1, 2):
+            WorkflowStepDefinition.objects.create(
+                definition=wf, ordre=ordre, nom=f'Étape {ordre}')
+        instance = core_workflow.demarrer_workflow(
+            wf, self.company, self.company, user=self.user)
+        premiere = instance.step_instances.get(ordre=1)
+        self._decider_envoi_en_panne(
+            'workflow', premiere.pk, 'approuver', journal='core.events')
+        premiere.refresh_from_db()
+        self.assertEqual(premiere.statut, premiere.STATUT_APPROUVE)
+        instance.refresh_from_db()
+        self.assertEqual(instance.etape_courante, 2)
+
+
+class TestEtapesDansLOrdre(ApprobationsBase):
+    """Une étape d'un circuit ne se voit ni ne se décide avant son tour."""
+
+    def _instance(self, code, groupes):
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code=code, nom=code)
+        for ordre, groupe in enumerate(groupes, start=1):
+            WorkflowStepDefinition.objects.create(
+                definition=wf, ordre=ordre, nom=f'Étape {ordre}',
+                groupe_parallele=groupe)
+        instance = core_workflow.demarrer_workflow(
+            wf, self.company, self.company, user=self.user)
+        return instance, list(instance.step_instances.order_by('ordre'))
+
+    def _servies(self, instance):
+        """Étapes de ``instance`` servies par la boîte, par identifiant."""
+        resp = self.resp_api.get(self._url() + '?source=workflow')
+        siennes = set(instance.step_instances.values_list('pk', flat=True))
+        return [it['id'] for it in resp.data['items'] if it['id'] in siennes]
+
+    def _decider(self, step, decision='approuver', motif=''):
+        return self.resp_api.post(self._url() + 'decider/', {
+            'source': 'workflow', 'id': step.pk, 'decision': decision,
+            'motif': motif}, format='json')
+
+    def test_etape_2_invisible_et_refusee_avant_l_etape_1(self):
+        instance, (un, deux) = self._instance('ordre_seq', [None, None])
+        self.assertEqual(self._servies(instance), [un.pk])
+        for decision, motif in (('approuver', ''), ('refuser', 'Non')):
+            resp = self._decider(deux, decision, motif)
+            self.assertEqual(resp.status_code, 404, resp.data)
+        lot = self.resp_api.post(self._url() + 'decider-en-masse/', {
+            'items': [{'source': 'workflow', 'id': deux.pk}],
+            'decision': 'approuver', 'motif': ''}, format='json')
+        self.assertEqual(
+            [r['ok'] for r in lot.data['resultats']], [False], lot.data)
+        deux.refresh_from_db()
+        self.assertEqual(deux.statut, deux.STATUT_EN_ATTENTE)
+
+        self.assertEqual(self._decider(un).status_code, 200)
+        self.assertEqual(self._servies(instance), [deux.pk])
+        self.assertEqual(self._decider(deux).status_code, 200)
+
+    def test_groupe_parallele_decidable_dans_les_deux_sens(self):
+        instance, (a, b, suite) = self._instance('ordre_par', [1, 1, None])
+        self.assertEqual(self._servies(instance), [a.pk, b.pk])
+        self.assertEqual(self._decider(b).status_code, 200)
+        self.assertEqual(self._servies(instance), [a.pk])
+        self.assertEqual(self._decider(a).status_code, 200)
+        self.assertEqual(self._servies(instance), [suite.pk])
+
+
+class TestDemandesLibres(ApprobationsBase):
+    """L5 (H6, A1) — les demandes libres (note de frais, achat, congé) dans la
+    même file que le reste."""
+
+    def setUp(self):
+        super().setUp()
+        self.demandeur = User.objects.create_user(
+            username='l5_dl', password='x', company=self.company)
+        self.type = ApprovalRequestType.objects.create(
+            company=self.company, nom='Note de frais',
+            palier_approbateur=ApprovalRequestType.ApproverTier.RESPONSABLE)
+
+    def _demande(self, **champs):
+        return ApprovalRequest.objects.create(**{
+            'company': self.company, 'request_type': self.type,
+            'demandeur': self.demandeur, **champs})
+
+    def _file(self, api=None):
+        resp = (api or self.resp_api).get(self._url() + '?source=demande_libre')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data['items']
+
+    def _decider(self, req, decision='approuver', motif='', api=None):
+        return (api or self.resp_api).post(self._url() + 'decider/', {
+            'source': 'demande_libre', 'id': req.pk, 'decision': decision,
+            'motif': motif}, format='json')
+
+    def _second_responsable(self):
+        compte = User.objects.create_user(
+            username='l5_resp2', password='x', company=self.company,
+            role_legacy='responsable')
+        api = APIClient()
+        api.force_authenticate(compte)
+        return api
+
+    def test_ligne_de_la_file(self):
+        req = self._demande(payload={'montant': '450.50'})
+        sans_montant = self._demande(payload={'montant': 'à voir'})
+        ligne, autre = self._file()
+        self.assertEqual(ligne['id'], req.pk)
+        self.assertEqual(ligne['libelle'], 'Note de frais')
+        self.assertEqual(ligne['demandeur'], 'l5_dl')
+        self.assertEqual(float(ligne['montant']), 450.5)
+        self.assertTrue(ligne['complement_possible'])
+        self.assertFalse(ligne['irreversible'])
+        self.assertEqual((autre['id'], autre['montant']),
+                         (sans_montant.pk, None))
+
+    def test_approuver_puis_refuser(self):
+        accordee, refusee = self._demande(), self._demande()
+        self.assertEqual(self._decider(accordee).status_code, 200)
+        self.assertEqual(
+            self._decider(refusee, 'refuser', 'Hors budget').status_code, 200)
+        accordee.refresh_from_db()
+        refusee.refresh_from_db()
+        self.assertEqual(accordee.status, 'approved')
+        self.assertEqual(accordee.decided_by, self.resp_user)
+        self.assertEqual((refusee.status, refusee.decision_note),
+                         ('rejected', 'Hors budget'))
+        self.assertEqual(self._file(), [])
+
+    def test_deja_decidee_par_moi_attend_le_rang_suivant(self):
+        self.type.min_approbations = 2
+        self.type.sequence_approbateurs = (
+            ApprovalRequestType.SequenceApprobateurs.SEQUENTIEL)
+        self.type.save()
+        req = self._demande()
+        second = self._second_responsable()
+        self.assertEqual(self._decider(req).status_code, 200)
+        req.refresh_from_db()
+        self.assertEqual(req.status, 'pending')
+        self.assertEqual(self._file(), [])
+        rejouee = self._decider(req)
+        self.assertEqual(rejouee.status_code, 400)
+        self.assertEqual(rejouee.data['detail'],
+                         'Vous avez déjà décidé pour cette demande.')
+        self.assertEqual([it['id'] for it in self._file(second)], [req.pk])
+        self.assertEqual(self._decider(req, api=second).status_code, 200)
+        req.refresh_from_db()
+        self.assertEqual(req.status, 'approved')
+
+    def test_demande_au_complement_quitte_la_file(self):
+        from apps.automation.services import request_more_info
+        req = self._demande()
+        request_more_info(req, user=self.resp_user, motif='Joindre le reçu')
+        self.assertEqual(self._file(), [])
+        self.assertEqual(self._decider(req).status_code, 404)
+
+    def test_en_lot(self):
+        self.type.pk = None
+        self.type.nom = 'Achat réservé'
+        self.type.palier_approbateur = ApprovalRequestType.ApproverTier.ADMIN
+        self.type.save()
+        reservee = self._demande()
+        self.type = ApprovalRequestType.objects.get(nom='Note de frais')
+        bonne, mienne = self._demande(), self._demande(demandeur=self.resp_user)
+        resp = self.resp_api.post(self._url() + 'decider-en-masse/', {
+            'items': [{'source': 'demande_libre', 'id': r.pk}
+                      for r in (reservee, mienne, bonne)],
+            'decision': 'approuver'}, format='json')
+        self.assertEqual(
+            {r['id']: r['ok'] for r in resp.data['resultats']},
+            {reservee.pk: False, mienne.pk: False, bonne.pk: True})
+
+    def test_sa_propre_demande_et_palier_du_type_403(self):
+        mienne = self._demande(demandeur=self.resp_user)
+        self.assertEqual(self._decider(mienne).status_code, 403)
+        simple = User.objects.create_user(
+            username='l5_simple', password='x', company=self.company)
+        api = APIClient()
+        api.force_authenticate(simple)
+        self.assertEqual(self._decider(self._demande(), api=api).status_code, 403)
+
+    def test_autre_societe_invisible(self):
+        autre = self._demande(
+            company=self.other_company, demandeur=None,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.other_company, nom='Ailleurs'))
+        self.assertEqual(self._file(), [])
+        self.assertEqual(self._decider(autre).status_code, 404)
+
+    def test_motif_trop_long_dit_pourquoi(self):
+        resp = self._decider(self._demande(), 'refuser', 'x' * 256)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data['detail'],
+                         'Le motif dépasse 255 caractères.')
