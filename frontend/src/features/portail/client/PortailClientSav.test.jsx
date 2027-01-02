@@ -116,6 +116,15 @@ describe('PortailClientSav — ADOC136', () => {
     expect(await screen.findByText(contrat.creation.reponses['403'].detail)).toBeTruthy()
   })
 
+  it('C6 — un compte lecture seule n’a pas le formulaire mais une phrase', async () => {
+    portailApi.demandesSav.liste.mockResolvedValue(
+      reponseContrat('portail', 'mes_demandes_sav_liste', 'exemple_lecture_seule'))
+    portailApi.chantiers.liste.mockResolvedValue(reponseContrat('portail', 'mes_chantiers_liste'))
+    renderPage()
+    expect(await screen.findByText(/Vous pouvez seulement consulter/)).toHaveTextContent('la personne qui vous a invité')
+    expect(screen.queryByRole('button', { name: 'Envoyer la demande' })).toBeNull()
+  })
+
   it('le fil de la demande liée à un ticket affiche les entrées client-visibles', async () => {
     portailApi.demandesSav.liste.mockResolvedValue(reponseContrat('portail', 'mes_demandes_sav_liste'))
     portailApi.chantiers.liste.mockResolvedValue(reponseContrat('portail', 'mes_chantiers_liste'))

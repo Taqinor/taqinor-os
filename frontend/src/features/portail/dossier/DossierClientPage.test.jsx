@@ -109,6 +109,7 @@ describe('PT-24 — « Votre dossier »', () => {
     fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))
     expect(await within(devis).findByRole('alert')).toHaveTextContent('ce que vous voulez changer')
     fireEvent.change(within(devis).getByRole('textbox'), { target: { value: 'Six panneaux, pas huit' } })
+    expect(within(devis).queryByRole('alert')).toBeNull() // C16 — corrigé : le rouge s'en va
     api.post.mockResolvedValueOnce(reponseContrat('portail', 'dossier_client', 'exemple_reponse_devis'))
     await new Promise((r) => { setTimeout(r, 450) })
     fireEvent.click(within(devis).getByRole('button', { name: 'Envoyer ma demande' }))

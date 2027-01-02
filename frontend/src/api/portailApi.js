@@ -64,7 +64,8 @@ const portailApi = {
   equipe: {
     liste: () => api.get('/portail/mon-equipe/'),
     inviter: (payload) => api.post('/portail/mon-equipe/', payload),
-    revoquer: (id) => api.post(`/portail/mon-equipe/${id}/revoquer/`, {}),
+    renvoyer: (id) => api.post(`/portail/mon-equipe/${id}/renvoyer/`, {}),
+      revoquer: (id) => api.post(`/portail/mon-equipe/${id}/revoquer/`, {}),
   },
   // ADOC139 — « Mes contrats » de maintenance (contrat
   // mes_contrats_maintenance.json) ; `demander` = renouvellement/résiliation,
@@ -89,6 +90,8 @@ const portailApi = {
       api.post(`/portail/mes-devis/${id}/accepter/`, payload),
     // Règle #4 — chemin canonique du PDF client, ouvert au propriétaire.
     pdfUrl: (id) => `/api/django/ventes/devis/${id}/proposal/`,
+    // PT-33 — `{type: 'modifier'|'refuser', motif, texte}`.
+    repondre: (id, reponse) => api.post(`/portail/mes-devis/${id}/reponse/`, reponse, { suppressErrorToast: true }),
   },
   // PT-24 — « Votre dossier », la page par lien du client (contrat dossier_client.json).
   dossier: {
@@ -110,6 +113,7 @@ const portailApi = {
   factures: {
     liste: () => api.get('/portail/mes-factures/'),
     detail: (id) => api.get(`/portail/mes-factures/${id}/`),
+    pdfUrl: (id) => `/api/django/portail/mes-factures/${id}/pdf/`,
     payer: (id) => api.post(`/portail/mes-factures/${id}/payer/`, {}),
     // PT-25 — `{date, montant, recu?}` (contrat mes_factures_virement.json) : un avis, jamais un paiement.
     annoncerVirement: (id, avis) =>

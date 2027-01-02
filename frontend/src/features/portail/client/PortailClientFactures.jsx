@@ -138,11 +138,19 @@ export default function PortailClientFactures() {
               </p>
               {f.payable && f.virement_annonce && <VirementAnnonce annonce={f.virement_annonce} facture={f}
                 onAnnonce={(annonce) => setRows((avant) => avant.map((r) => (r.id === f.id ? { ...r, virement_annonce: annonce } : r)))} />}
-              {f.payable && !f.virement_annonce && (
-                <div>
-                  <Button size="sm" loading={envoi === f.id} aria-describedby={`facture-${f.id}-ref`}
-                          onClick={() => payer(f)}>
-                    Payer
+              {f.statut !== 'annulee' && (
+                <div className="flex flex-wrap gap-2">
+                  {f.payable && !f.virement_annonce && (
+                    <Button size="sm" loading={envoi === f.id} aria-describedby={`facture-${f.id}-ref`}
+                            onClick={() => payer(f)}>
+                      Payer
+                    </Button>
+                  )}
+                  <Button asChild size="sm" variant="outline">
+                    <a href={portailApi.factures.pdfUrl(f.id)} target="_blank" rel="noreferrer"
+                       aria-label={`Voir la facture (PDF) ${f.reference}`}>
+                      Voir la facture (PDF)
+                    </a>
                   </Button>
                 </div>
               )}

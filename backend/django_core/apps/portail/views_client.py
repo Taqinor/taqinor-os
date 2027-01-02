@@ -52,6 +52,7 @@ from .serializers import (
     MesFacturesPortailListeSerializer,
     PayerFacturePortailReponseSerializer,
 )
+from .reponse_devis import ReponseDevisMixin
 from .views_avis_virement import AvisVirementMixin
 import logging
 
@@ -123,6 +124,33 @@ def _auditer_portail(action, request, *, instance=None, detail=''):
         action, instance=instance, company=request.user.company,
         user=request.user, detail=detail, via_portail=True,
     )
+
+
+def _pose_annoncee(company, client_id, chantier_id=None):
+    """Sans jalon, la pose que « Mes chantiers » annonce (même période, mêmes mots) ; sinon ``None``."""
+    from apps.installations.periode_pose import periode_de_pose
+    from apps.installations.selectors import chantier_du_client_portail_obj, chantiers_du_client_portail
+    from apps.installations.suivi_client import _jour_en_lettres
+    from core.dates import aujourd_hui_local
+
+    # Les 3 chantiers les plus récents : le coût de la carte ne suit pas le nombre de chantiers.
+    ids = [chantier_id] if chantier_id else [c['id'] for c in chantiers_du_client_portail(company, client_id)[:3]]
+    for pk in ids:
+        chantier = chantier_du_client_portail_obj(company, client_id, pk)
+        if chantier is None:
+            continue
+        periode = periode_de_pose(chantier)
+        debut = periode['debut']
+        if periode['en_cours'].get('debut_pose'):
+            libelle = 'Votre pose est en cours'
+        elif debut is None or periode['periode'] or debut < aujourd_hui_local():
+            continue
+        else:
+            jour = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche')[debut.weekday()]
+            libelle = f'Votre pose est prévue {jour} {_jour_en_lettres(debut)}'
+        return {'chantier_id': chantier.pk, 'chantier_reference': chantier.reference,
+                'libelle': libelle, 'date_jalon': debut.isoformat() if debut else None}
+    return None
 
 
 def _prochain_jalon_pour_chantier(company, client_id, chantier_id):
@@ -217,9 +245,9 @@ def tableau_de_bord_client(request):
     jalon = None
     if chantier_id:
         jalon = _prochain_jalon_pour_chantier(company, client_id, chantier_id)
-    resume['prochain_jalon'] = (
-        jalon if chantier_id else prochain_jalon_client_portail(
-            company, client_id))
+    else:
+        jalon = prochain_jalon_client_portail(company, client_id)
+    resume['prochain_jalon'] = jalon or _pose_annoncee(company, client_id, chantier_id)
     return Response(resume)
 
 
@@ -557,7 +585,7 @@ _ID_DOCUMENT_PORTAIL = OpenApiParameter(
 )
 
 
-class MesDevisPortailViewSet(viewsets.ViewSet):
+class MesDevisPortailViewSet(ReponseDevisMixin, viewsets.ViewSet):
     """NTPRT10 — « Mes devis » : liste, détail, acceptation."""
 
     permission_classes = [IsPortalClientUser]
@@ -569,17 +597,12 @@ class MesDevisPortailViewSet(viewsets.ViewSet):
         # QJR565 (contrat ``mes_devis_liste.json``) — chaque ligne porte
         # ``mis_a_jour_le`` (correction après envoi, ISO|null), rendue telle
         # quelle : le portail dit « Document mis à jour le … ».
-        from apps.ventes.selectors import devis_du_client_portail
-        company, client_id = _scope(request)
-        return Response(
-            {'results': devis_du_client_portail(company, client_id)})
+        return Response({'results': self._lignes(request)})
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL],
                    responses=MesDevisPortailLigneSerializer)
     def retrieve(self, request, pk=None):
-        from apps.ventes.selectors import devis_du_client_portail
-        company, client_id = _scope(request)
-        for ligne in devis_du_client_portail(company, client_id):
+        for ligne in self._lignes(request):
             if str(ligne['id']) == str(pk):
                 return Response(ligne)
         return Response({'detail': 'Introuvable.'},
@@ -1138,11 +1161,13 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
                 'results': serializers.ListField(
                     child=MesDemandesSavPortailLigneSerializer()),
                 'pannes': MaPanneParLienSerializer(many=True),
+                'peut_ecrire': serializers.BooleanField(),
             }))
     def list(self, request):
         return Response({
             'results': [self._ligne(d) for d in self._mes_demandes(request)],
-            'pannes': pannes_par_lien(*_scope(request), request.user)})
+            'pannes': pannes_par_lien(*_scope(request), request.user),
+            'peut_ecrire': services.peut_ecrire_portail_client(request.user)})
 
     @extend_schema(parameters=[_ID_DEMANDE_SAV])
     def retrieve(self, request, pk=None):
@@ -1556,7 +1581,7 @@ class MonEquipePortailViewSet(viewsets.ViewSet):
     serializer_class = MonEquipePortailLigneSerializer
 
     def get_throttles(self):
-        return [*super().get_throttles(), *([PlafondInvitations()] if self.action == 'create' else [])]
+        return [*super().get_throttles(), *([PlafondInvitations()] if self.action in ('create', 'renvoyer') else [])]
 
     @staticmethod
     def _ligne(invitation):
@@ -1655,6 +1680,26 @@ class MonEquipePortailViewSet(viewsets.ViewSet):
         invitation.refresh_from_db()
         return Response(self._ligne(invitation))
 
+    @extend_schema(parameters=[_ID_INVITATION], request=None, responses=inline_serializer(
+        name='MonEquipePortailRenvoi', fields={'email_envoye': serializers.BooleanField()}))
+    @action(detail=True, methods=['post'], url_path='renvoyer')
+    def renvoyer(self, request, pk=None):
+        """Renvoie l'e-mail d'une invitation en attente, avec une nouvelle échéance. RÉSERVÉ à l'admin."""
+        from apps.ventes.services import public_url
+
+        from .models import InvitationPortail
+
+        if not services.est_admin_portail_client(request.user):
+            return Response(
+                {'detail': "Seul l'administrateur du portail peut renvoyer une invitation."},
+                status=status.HTTP_403_FORBIDDEN)
+        invitation = self._invitations(request).filter(
+            pk=pk, statut=InvitationPortail.Statut.EN_ATTENTE).first()
+        if invitation is None:
+            return Response({'detail': 'Introuvable.'}, status=status.HTTP_404_NOT_FOUND)
+        envoye = services.renvoyer_invitation_portail(invitation, base_url=public_url('/', request))
+        return Response({**self._ligne(invitation), 'email_envoye': envoye})
+
 
 class MesDocumentsPortailLigneSerializer(serializers.Serializer):
     """Un document GED tel que le portail le montre au client — payload
@@ -1729,12 +1774,19 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
     @extend_schema(responses=inline_serializer(
         name='MesDocumentsPortail',
         fields={'results': serializers.ListField(
-            child=MesDocumentsPortailLigneSerializer())}))
+            child=MesDocumentsPortailLigneSerializer()),
+            'envoyes': inline_serializer(
+                name='MesDocumentsPortailEnvoi', many=True,
+                fields={'id': serializers.IntegerField(), 'nom': serializers.CharField(),
+                        'type': serializers.CharField(), 'date': serializers.DateTimeField()})}))
     def list(self, request):
         from apps.ged.selectors import documents_partages_client_portail
+
+        from .selectors import documents_deposes_par_le_client
         company, client_id = _scope(request)
         docs = documents_partages_client_portail(company, client_id)
-        return Response({'results': [self._ligne(d) for d in docs]})
+        return Response({'results': [self._ligne(d) for d in docs],
+                         'envoyes': documents_deposes_par_le_client(company, client_id)})
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL])
     def retrieve(self, request, pk=None):

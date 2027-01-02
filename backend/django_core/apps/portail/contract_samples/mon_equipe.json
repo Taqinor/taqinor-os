@@ -97,5 +97,28 @@
       }
     }
   },
+  "renvoi": {
+    "endpoint": "POST /api/django/portail/mon-equipe/{id}/renvoyer/",
+    "corps": "aucun — invitation en attente seulement ; l'échéance repart comme à la création",
+    "reponses": {
+      "200": {
+        "id": 5,
+        "email": "collegue@exemple.ma",
+        "role": "lecture",
+        "role_display": "Lecture seule",
+        "statut": "en_attente",
+        "statut_display": "En attente",
+        "date_creation": "2026-10-01T09:00:00+00:00",
+        "date_acceptation": null,
+        "email_envoye": true
+      },
+      "403": {
+        "detail": "Seul l'administrateur du portail peut renvoyer une invitation."
+      },
+      "404": {
+        "detail": "Introuvable."
+      }
+    }
+  },
   "servi_par": "ADOC137 — `peut_gerer` (= services.est_admin_portail_client) est émis par MonEquipePortailViewSet.list ; test_adoc_mon_equipe_peut_gerer vérifie clés émises == clés de `exemple`."
 }

@@ -45,6 +45,22 @@ class AvisVirementMixin:
 
     @extend_schema(
         parameters=[OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.PATH)],
+        responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
+    @action(detail=True, methods=['get'], url_path='pdf', permission_classes=[IsPortalClientUser])
+    def pdf(self, request, pk=None):
+        """La facture à lire, le même document que dans « Votre dossier »."""
+        from apps.ventes.selectors import facture_du_client_portail
+        from apps.ventes.selectors_portail import pdf_facture_portail
+
+        from .public_views_dossier import _pdf
+        from .views_client import _scope
+        facture = facture_du_client_portail(*_scope(request), pk)
+        if facture is None or facture.statut == 'annulee':
+            raise NotFound('Introuvable.')
+        return _pdf(lambda: pdf_facture_portail(facture))
+
+    @extend_schema(
+        parameters=[OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.PATH)],
         request=VirementEffectueRequete,
         responses={201: VirementEffectueReponse})
     @action(detail=True, methods=['post'], url_path='virement-effectue',

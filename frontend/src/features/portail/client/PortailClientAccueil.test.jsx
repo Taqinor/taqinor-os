@@ -91,7 +91,7 @@ describe('PortailClientAccueil — NTPRT9', () => {
     renderPage()
 
     expect(await screen.findByText('Prochain jalon chantier')).toBeInTheDocument()
-    expect(screen.getByText('Aucun jalon à venir')).toBeInTheDocument()
+    expect(screen.getByText('Rien de prévu pour le moment')).toBeInTheDocument()
   })
 
   it('signale l’indisponibilité sans planter si l’API échoue', async () => {

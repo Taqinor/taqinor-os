@@ -93,7 +93,7 @@ export default function PortailClientAccueil() {
     { cle: 'prochain_jalon', to: '/portail/client/chantiers', titre: 'Prochain jalon chantier',
       valeur: resume.prochain_jalon
         ? resume.prochain_jalon.libelle
-        : 'Aucun jalon à venir',
+        : 'Rien de prévu pour le moment',
       detail: resume.prochain_jalon
         ? resume.prochain_jalon.chantier_reference
         : null },

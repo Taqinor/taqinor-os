@@ -8,6 +8,7 @@ import {
 import EchecChargement from './EchecChargement'
 import { CIBLES } from '../cibles'
 import { formatMAD, formatDate } from '../../../lib/format'
+import RepondreDevis from '../dossier/RepondreDevis'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
@@ -206,7 +207,7 @@ export default function PortailClientDevis() {
                 </Badge>
               </div>
               <PrixDuDevis devis={d} />
-              <div className="flex flex-wrap gap-2">
+              <RepondreDevis devis={d} envoyer={(corps) => portailApi.devis.repondre(d.id, corps).then((r) => r.data.reponse)}>
                 <Button asChild variant="outline" size="sm">
                   <a href={portailApi.devis.pdfUrl(d.id)}
                      aria-label={`Voir le devis (PDF) ${d.reference}`}
@@ -219,7 +220,7 @@ export default function PortailClientDevis() {
                     Accepter
                   </Button>
                 )}
-              </div>
+              </RepondreDevis>
               {/* T2-05 (contrat mes_devis_liste.json) — à la place du bouton : le
                   serveur dit POURQUOI (règle `signature_ouverte`), jamais recopiée ici. */}
               {!d.acceptable && d.motif_non_acceptable === 'visite_avant_signature' && (

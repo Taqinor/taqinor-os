@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { VirementAnnonce } from './VirementEffectue'
+import VirementEffectue, { VirementAnnonce } from './VirementEffectue'
 
 const facture = { id: 5, reference: 'FAC-5', montant_du: '1200.00' }
 const annonce = { date: '2026-12-30', montant: '1200.00', recu_joint: true }
+
+describe('C9 — au doigt', () => {
+  it('« J’ai effectué le virement » fait 44 px de haut sur téléphone', () => {
+    render(<VirementEffectue facture={facture} annoncer={vi.fn()} onAnnonce={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /J’ai effectué le virement/ })).toHaveClass('min-h-11')
+  })
+})
 
 describe('question P — corriger un virement annoncé', () => {
   it('rouvre le formulaire rempli, envoie la correction et relit la réponse du serveur', async () => {

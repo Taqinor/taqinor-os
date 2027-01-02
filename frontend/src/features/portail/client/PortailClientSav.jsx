@@ -44,6 +44,7 @@ export default function PortailClientSav() {
   const [rows, setRows] = useState([])
   const [pannes, setPannes] = useState([]) // question J — signalées depuis le lien de suivi
   const [chantiers, setChantiers] = useState([])
+  const [peutEcrire, setPeutEcrire] = useState(true)
   const [loading, setLoading] = useState(true)
   useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
@@ -56,7 +57,10 @@ export default function PortailClientSav() {
 
   const charger = () => {
     portailApi.demandesSav.liste()
-      .then((r) => { setRows(r.data?.results ?? []); setPannes(r.data?.pannes ?? []); setErreur(false) })
+      .then((r) => {
+        setRows(r.data?.results ?? []); setPannes(r.data?.pannes ?? [])
+        setPeutEcrire(r.data?.peut_ecrire !== false); setErreur(false)
+      })
       .catch(() => setErreur(true))
       .finally(() => setLoading(false))
   }
@@ -122,38 +126,45 @@ export default function PortailClientSav() {
         </h1>
       </div>
 
-      <Card className="p-4">
-        <form onSubmit={creer} className="flex flex-col gap-3">
-          <h2 className="font-medium">Nouvelle demande</h2>
-          <label className="flex flex-col gap-1.5 text-sm">
-            Sujet
-            <Input value={sujet} maxLength={200}
-                   onChange={(e) => changer({ sujet: e.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            Description
-            <Textarea aria-label="Description" value={description} maxLength={4000}
-                      onChange={(e) => changer({ description: e.target.value })} />
-          </label>
-          {chantiers.length > 0 && (
+      {peutEcrire ? (
+        <Card className="p-4">
+          <form onSubmit={creer} className="flex flex-col gap-3">
+            <h2 className="font-medium">Nouvelle demande</h2>
             <label className="flex flex-col gap-1.5 text-sm">
-              Chantier concerné
-              <select value={chantierId}
-                      onChange={(e) => changer({ chantierId: e.target.value })}
-                      className="h-9 rounded-md border border-border bg-background px-2">
-                <option value="">Aucun chantier précis</option>
-                {chantiers.map((c) => (
-                  <option key={c.id} value={c.id}>{c.reference}</option>
-                ))}
-              </select>
+              Sujet
+              <Input value={sujet} maxLength={200}
+                     onChange={(e) => changer({ sujet: e.target.value })} />
             </label>
-          )}
-          <RetourGeste ok={messageCreation} erreur={erreurCreation} />
-          <Button type="submit" disabled={envoi || !sujet.trim()}>
-            {envoi ? 'Envoi…' : 'Envoyer la demande'}
-          </Button>
-        </form>
-      </Card>
+            <label className="flex flex-col gap-1.5 text-sm">
+              Description
+              <Textarea aria-label="Description" value={description} maxLength={4000}
+                        onChange={(e) => changer({ description: e.target.value })} />
+            </label>
+            {chantiers.length > 0 && (
+              <label className="flex flex-col gap-1.5 text-sm">
+                Chantier concerné
+                <select value={chantierId}
+                        onChange={(e) => changer({ chantierId: e.target.value })}
+                        className="h-9 rounded-md border border-border bg-background px-2">
+                  <option value="">Aucun chantier précis</option>
+                  {chantiers.map((c) => (
+                    <option key={c.id} value={c.id}>{c.reference}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <RetourGeste ok={messageCreation} erreur={erreurCreation} />
+            <Button type="submit" disabled={envoi || !sujet.trim()}>
+              {envoi ? 'Envoi…' : 'Envoyer la demande'}
+            </Button>
+          </form>
+        </Card>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Vous pouvez seulement consulter. Pour faire une demande, adressez-vous à la personne qui vous
+          a invité.
+        </p>
+      )}
 
       {erreur ? (
         <p className="text-sm text-muted-foreground" role="status">

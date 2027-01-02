@@ -423,6 +423,8 @@ class MesDevisPortailLigneSerializer(serializers.Serializer):
     conditions_titre = serializers.CharField(allow_blank=True)
     conditions = serializers.ListField(child=serializers.JSONField())
     empreinte_contenu = serializers.CharField(allow_null=True)
+    repondable = serializers.BooleanField()
+    reponse = serializers.JSONField(allow_null=True)
 
 
 class VirementAnnonceSerializer(serializers.Serializer):

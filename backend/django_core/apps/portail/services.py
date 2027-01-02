@@ -812,6 +812,13 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
         return False
 
 
+def renvoyer_invitation_portail(invitation, base_url=None):
+    """Nouvelle échéance (comme à la création) puis même e-mail ; ``True`` s'il est parti."""
+    invitation.expire_le = timezone.now() + DUREE_VALIDITE_INVITATION
+    invitation.save(update_fields=['expire_le'])
+    return _envoyer_invitation_portail(invitation, invitation.company, base_url=base_url)
+
+
 def inviter_membre_portail(company, client_id, email, role, base_url=None):
     """NTPRT6 — Crée une invitation « équipe portail » et l'envoie par email.
 

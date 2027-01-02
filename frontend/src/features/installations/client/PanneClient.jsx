@@ -20,6 +20,9 @@ export function EnvoiAvecPhoto({ question, champ, bouton, brouillon, onEnvoyer, 
   const [erreurs, setErreurs] = useState(null)
   const [envoi, setEnvoi] = useState(false)
 
+  // Le message rouge d'un champ disparaît dès qu'on le corrige.
+  const corriger = (c) => setErreurs((e) => e && { ...e, [c]: null })
+
   const envoyer = async (ev) => {
     ev.preventDefault()
     if (envoi) return
@@ -49,13 +52,13 @@ export function EnvoiAvecPhoto({ question, champ, bouton, brouillon, onEnvoyer, 
       <label className="ch-suivi__proposer-champ">
         <span>{t(question)}</span>
         <textarea data-suite="" rows={4} maxLength={4000} value={texte} {...lie(champ)}
-          onChange={(ev) => changer({ texte: ev.target.value })} />
+          onChange={(ev) => { changer({ texte: ev.target.value }); corriger(champ) }} />
       </label>
       {sous(champ)}
       <label className="ch-suivi__proposer-champ">
         <span>{t('Une photo (facultatif)')}</span>
         <input key={cle} type="file" accept="image/*" {...lie('photo')}
-          onChange={(ev) => setPhoto(ev.target.files?.[0] ?? null)} />
+          onChange={(ev) => { setPhoto(ev.target.files?.[0] ?? null); corriger('photo') }} />
       </label>
       {sous('photo')}
       {sous('detail')}
