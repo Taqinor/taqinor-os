@@ -29,10 +29,12 @@ réponse type, assistant, **et le balayage qui clôt seul les tickets dormants**
 Le refus nomme ce qui manque et où le saisir. Un motif écrit en résolvant vaut encore à la clôture, sauf si le ticket a été rouvert depuis.
 Les tickets déjà clôturés ne changent pas. Vaut aussi pour l'entretien préventif : un motif écrit suffit. Vu dans un vrai navigateur : API, lot, fenêtre.
 
-Premier rejeu (`f12c4cb25`) : D2 à D6, « Qui paie », « Suivi client » et droits du technicien vus bons par le poste. Date vide après rechargement :
-non reproduite par lui sur 8 enregistrements ; ici, seulement en rechargeant entre les deux envois, avant « Ticket mis à jour ».
+**`main` fusionné le 02/01 (portail : panne signalée par le client, PR 1836).** La page `/suivi` réunit les deux travaux : étapes, attente, prochaine
+date, puis le fil du client, sa réponse avec photo et l'adresse. Vu dans un vrai navigateur à 375 px, et la réponse arrive dans la fiche. Ajouté :
+répondre s'éteint 90 jours après la clôture, comme la page ; une panne signalée par le lien suit l'affectation automatique.
+L'arabe est masqué tant qu'il n'est pas relu : nos phrases (étapes, attente, « Nous écrire sur WhatsApp ») manquent dans `features/lien/arabe.js` (Portail).
 
-Changé aussi pour la CI : refus dépendant des données en 409 ; attente sous verrou ; résoudre une alarme exige
+Changé aussi pour la CI : refus dépendant des données en 409 (dont l'appareil emporté sans nom) ; motifs d'attente publiés ; attente sous verrou ; résoudre une alarme exige
 `sav_gerer` (avant, tout responsable le pouvait) ; les autres droits par action sont ceux d'avant, et testés un par un.
 
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
@@ -41,7 +43,6 @@ Changé aussi pour la CI : refus dépendant des données en 409 ; attente sous v
 Les trois lots partent ensemble dans la PR 1823. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
 ### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `LOT4-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
-
 Lots 1 et 2, ce qui est construit : `tri.md`, `SYNTHESE.md`.
 
 ### Lot 3 : ce que chaque réponse a construit
@@ -73,9 +74,8 @@ Lots 1 et 2, ce qui est construit : `tri.md`, `SYNTHESE.md`.
 Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
 
 ### Tests joués ici le 02/01/2027, dans le conteneur (pas la CI GitHub)
-- Code final : serveur, modules SAV, agent, Chantiers (`tests`) et un fichier Facturation, 1 708 essais verts, plus 128 dans les modules voisins ;
-  écrans SAV, 488 verts ; lint sans erreur. Avant la règle de clôture, tous les écrans : 20 813 verts. Gardes : vertes sauf deux
-  auto-tests d'outillage (pas de PowerShell ici ; `test_ci_guards`), que la CI n'a pas signalés.
+- Code final, `main` fusionné : serveur (SAV, agent, Chantiers, deux fichiers Facturation et Ventes), 1 741 essais verts ; tous les écrans,
+  tous verts ; contrôle de robustesse de la CI rejoué sur les 221 opérations du SAV, rien de neuf.
 - `apps.onboarding` : 14 échecs et 17 erreurs ici, les mêmes sur `main` seul : base d'essai d'ici, pas ce travail.
 - Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
   migrations des autres modules sont passées aussi, aucune en attente.
