@@ -4,7 +4,27 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 14:40 UTC) — rouge réel corrigé : 1a7aa1ec79 — test `LeadWorkspace.conflitUnMessage`
+## Message à l'orchestrateur (02/01/2027, 15:50 UTC) — conflit résolu : e8c20b1211
+
+`origin/main` e5f14b91ef fusionné dans `l5-crm-fiche/fiche` (fusion simple, ni rebase ni force-push). Trois conflits :
+- `docs/CODEMAP.md` : empreinte régénérée (`codemap_fingerprint.py --check` OK).
+- `docs/openapi-schema.yml` : régénéré ; `check_openapi_schema.py --strict` : « OK : instantane … a jour du code
+  (8616 operations) », 0 avertissement.
+- `frontend/src/hooks/useApprobationsCount.js` : **les deux intentions gardées**. De notre côté (L5F-161) : la cloche et le
+  menu partagent UNE lecture en cours (`lireUneFois`). De main : une décision fait relire chaque compteur monté
+  (`signalerDecision`, évènement `taqinor:approbation-decidee`) et seule la dernière lecture lancée s'applique (`aJour`).
+  Un ajout pour les faire tenir ensemble : `signalerDecision` lâche la lecture en cours avant de prévenir (elle date
+  d'avant la décision), les compteurs en partagent alors une neuve.
+
+Contrôles courts sur e8c20b1211 : vitest `useApprobationsCount.test.jsx`, `useInstalledApps.test.jsx`, `components/NotificationBell`,
+`pages/approbations`, `components/layout` : 25 fichiers, 364 passés, 0 échec ; `node --test
+ApprobationsAttentionCard.test.mjs` : 8 passés ; `npm run lint` : 0 ; `VITE_E2E=1 npm run build` : 0 ;
+`check_api_contract.py` : « OK : 2564 appel(s) » ; migration nouvelle de main appliquée sur la pile. Non rejoué :
+suite vitest entière, Playwright, gardes de `scripts/`, tests serveur (la CI les joue).
+
+Pour mémoire, avant ce conflit : la CI était verte sur 216c8cc8e5 (36 réussis, 0 échec) et la PR était entrée en file.
+
+### Message précédent (14:40 UTC) — rouge réel corrigé : 1a7aa1ec79 — test `LeadWorkspace.conflitUnMessage`
 
 Tête de la PR avant correction : 9d4c23e675 (liste e96b32a5df, main 2612be11bc dedans). La CI y a rougi
 `frontend-vitest-shard (4)` : `src/features/crm/workspace/LeadWorkspace.conflitUnMessage.test.jsx` › « tout autre refus
