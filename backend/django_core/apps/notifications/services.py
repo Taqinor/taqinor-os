@@ -27,7 +27,8 @@ from .models import (
 from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
-from .gabarit import champs_de_ligne, cle_d_approbation, push_discret
+from .gabarit import (
+    au_format, champs_de_ligne, cle_d_approbation, push_discret)
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -752,7 +753,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
         return None
     if est_son_propre_geste(user, event_type, auteur):
         return None
-
+    title, body, phrase = au_format(event_type, title, body, phrase)
     company = company if company is not None else getattr(user, 'company', None)
 
     # ODX23 — un événement d'un module ModuleToggle-OFF pour la société ne
@@ -1551,8 +1552,9 @@ def _sweep_one_pending_approval(company, instance, *, approver, requester,
 
     if state.palier < 2 and today >= escalade_due:
         from .droits import a_prevenir
-        title = "Approbation escaladée"
-        body = f'{description} reste en attente depuis {escalade_days}+ jours ouvrés.'
+        title = 'Approbation sans réponse'
+        body = (f'{description} attend une décision depuis au moins '
+                f'{escalade_days} jours ouvrés.')
         for admin in a_prevenir('automation', instance, company,
                                 EventType.APPROVAL_ESCALATED):
             notify(admin, EventType.APPROVAL_ESCALATED, title, body=body,
@@ -1641,7 +1643,7 @@ def sweep_workflow_step_reminders(company, *, now=None):
             from .droits import a_prevenir
             title = "Relance d'approbation"
             body = (f'L\'étape « {step.step_def.nom} » attend toujours une '
-                    'décision (plus de la moitié du délai SLA écoulé).')
+                    'décision : plus de la moitié du délai est passée.')
             # NT-08 — la boîte filtrée sur la source : l'écran « une
             # approbation » (/approbations/:source/:id) n'existe pas.
             link = '/approbations?source=workflow'

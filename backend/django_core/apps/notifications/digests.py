@@ -176,7 +176,7 @@ def _resume_personnel(user, company, summary, periode, quotidien):
     if pks:
         corps += '\n\nDepuis le dernier récapitulatif :\n' + '\n'.join(
             lignes_du_resume(attente.filter(pk__in=pks)))
-    phrase = ', '.join(f'{label.lower()} : {compte}'
+    phrase = ', '.join(f'{label[:1].lower()}{label[1:]} : {compte}'
                        for label, compte in lignes if compte)
     phrase = phrase[:1].upper() + phrase[1:] or 'Rien en attente.'
     return suite, corps, phrase, pks

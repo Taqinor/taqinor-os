@@ -212,10 +212,12 @@ def livrer_devis_expire(outbox_event):
     _notify_user_or_managers(
         destinataire_actif(devis.created_by, lead=devis.lead),
         devis.company, EventType.DEVIS_EXPIRED, 'Devis expiré',
-        (f'Le devis {devis.reference} a expiré automatiquement '
-         '(date de validité dépassée). Pensez à relancer le client.'),
+        (f'Le devis {devis.reference} a expiré : sa date de validité est '
+         'passée. Pensez à relancer le client.'),
         # QX12be — deep-link qui atterrit (voir livrer_devis_accepte).
-        link=f'/ventes/devis?devis={devis.pk}')
+        link=f'/ventes/devis?devis={devis.pk}',
+        objet=objet_de(devis.lead or devis.client),
+        phrase=f'Devis {devis.reference} expiré : client à relancer.')
 
 
 # ── Devis → DEVIS_EXPIRED (YEVNT2) ──────────────────────────────────────────
@@ -252,8 +254,9 @@ def facture_payee_receiver(sender, instance, company, **kwargs):
         user=recipient,
         event_type=EventType.FACTURE_PAYEE,
         title='Facture intégralement réglée',
-        body=(f'La facture {instance.reference} est intégralement '
-              'réglée.'),
+        body=f'La facture {instance.reference} est réglée en entier.',
+        objet=objet_de(getattr(instance, 'client', None)),
+        phrase=f'Facture {instance.reference} réglée en entier.',
         # WIR176 — `/factures/<pk>` n'existe pas côté front ; FactureList
         # consomme `?facture=<pk>` (même patron que QX12/`/ventes/devis`).
         link=f'/ventes/factures?facture={instance.pk}',
@@ -280,8 +283,11 @@ def bon_commande_cree_receiver(sender, instance, company, **kwargs):
         notify_many(
             recipients, EventType.BON_COMMANDE_CREE,
             'Bon de commande créé',
-            body=(f'Le bon de commande {instance.reference} a été créé — '
-                  'matériel à préparer.'),
+            body=(f'Le bon de commande {instance.reference} est créé : '
+                  'le matériel est à préparer.'),
+            objet=objet_de(getattr(instance, 'client', None)),
+            phrase=(f'Bon de commande {instance.reference} : '
+                    'matériel à préparer.'),
             # WIR176 — `/bons-commande/<pk>` n'existe pas côté front (route
             # réelle : `/ventes/bons-commande`, sans deep-link par id — la
             # liste reste le seul écran cible, jamais un id fabriqué).
@@ -306,8 +312,7 @@ def bon_commande_cree_receiver(sender, instance, company, **kwargs):
 def workflow_etape_activee_receiver(sender, step, company, **kwargs):
     from .droits import a_prevenir
     title = "Approbation demandée"
-    body = (f'L\'étape « {step.step_def.nom} » attend une décision '
-            '(processus BPM).')
+    body = f"L'étape « {step.step_def.nom} » attend votre décision."
     link = '/approbations?source=workflow'
     for approver in a_prevenir('workflow', step, company):
         notify(
@@ -328,7 +333,9 @@ def ticket_resolu_receiver(sender, ticket, company, user, ancien_statut,
         _notify_user_or_managers(
             technicien, company, EventType.SAV_TICKET_RESOLU,
             'Ticket SAV résolu',
-            body=f'Le ticket {ticket.reference} est passé à Résolu.',
+            body=f'Le ticket {ticket.reference} est résolu.',
+            objet=objet_de(getattr(ticket, 'client', None)),
+            phrase=f'Ticket {ticket.reference} résolu.',
             # WIR176 — `/sav/tickets/<pk>` n'existe pas côté front ;
             # TicketsPage (`/sav`) consomme `?id=<pk>`.
             link=f'/sav?id={ticket.pk}',
@@ -346,7 +353,8 @@ def equipement_remplace_receiver(sender, equipement, ticket, company, user,
                                  **kwargs):
     try:
         from .sweeps import _managers
-        numero = getattr(equipement, 'numero_serie', '') or f'#{equipement.pk}'
+        numero = getattr(equipement, 'numero_serie', '') \
+            or 'sans numéro de série'
         for mgr in _managers(company, EventType.SAV_EQUIPEMENT_REMPLACE):
             notify(
                 mgr, EventType.SAV_EQUIPEMENT_REMPLACE,
@@ -456,10 +464,11 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
             return
         decided_label = (
             'approuvée' if instance.status == AutomationApproval.Status.APPROVED
-            else 'rejetée')
-        body = f'{instance.description or "Votre demande"} a été {decided_label}.'
+            else 'refusée')
+        objet = instance.description and f' « {instance.description} »'
+        body = f'Votre demande{objet or ""} a été {decided_label}.'
         notify(
-            requester, EventType.APPROVAL_DECIDED, 'Approbation décidée',
+            requester, EventType.APPROVAL_DECIDED, f'Demande {decided_label}',
             body=body, link=link, company=company)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception(
@@ -521,7 +530,7 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
         link = '/approbations?source=installations'
 
         if instance.statut == DemandeAchat.Statut.SOUMISE and old != instance.statut:
-            title = 'Réquisition à approuver'
+            title = "Demande d'achat à approuver"
             # VX212(b) — contexte décisionnel dans le corps (email ET in-app) :
             # montant estimé (client-safe, `montant_estime`, JAMAIS
             # `prix_achat`) + objet — pour ne plus approuver « à l'aveugle »
@@ -533,7 +542,7 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
                 # ALEC13 — le montant (prix d'achat estimés) aux seuls
                 # destinataires qui voient les prix d'achat (règle d'ACHT16).
                 voit = getattr(approver, 'can_view_buy_prices', False)
-                body = (f'La réquisition {instance.reference} attend votre approbation.'
+                body = (f"La demande d'achat {instance.reference} attend votre approbation."
                         f'{montant if voit else ""}\nObjet : {instance.objet}')
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
@@ -582,7 +591,7 @@ def ged_demande_approbation_post_save(sender, instance, created, **kwargs):
         from .droits import a_prevenir
         from .sweeps import _notify_user_or_managers
         company = instance.company
-        doc_label = getattr(instance.document, 'nom', None) or instance.document_id
+        doc_label = getattr(instance.document, 'nom', None) or 'sans nom'
         # WIR176 — `/ged/documents/<pk>` n'existe pas côté front (aucune
         # route détail document) ; `ged` est une des 5 sources réelles de
         # l'agrégateur XKB1 — la boîte unique `/approbations` filtrée par sa
@@ -591,7 +600,7 @@ def ged_demande_approbation_post_save(sender, instance, created, **kwargs):
 
         if created:
             title = 'Approbation demandée'
-            body = f'Une revue est demandée sur le document « {doc_label} ».'
+            body = f'Votre avis est demandé sur le document « {doc_label} ».'
             approbateur = getattr(instance, 'approbateur', None)
             if approbateur is not None:
                 notify(
@@ -614,13 +623,13 @@ def ged_demande_approbation_post_save(sender, instance, created, **kwargs):
         requester = getattr(instance, 'demandeur', None)
         decided_label = (
             'approuvée' if instance.statut == APPROBATION_APPROUVE
-            else 'rejetée')
-        body = f'Votre demande de revue ({doc_label}) a été {decided_label}.'
+            else 'refusée')
+        body = f"Votre demande d'avis sur « {doc_label} » a été {decided_label}."
         if instance.commentaire:
             body += f' Commentaire : {instance.commentaire}'
         _notify_user_or_managers(
             requester, company, EventType.APPROVAL_DECIDED,
-            'Approbation décidée', body, link)
+            f'Demande {decided_label}', body, link)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception(
             'notify APPROVAL_* failed (ged demande approbation %s)',
