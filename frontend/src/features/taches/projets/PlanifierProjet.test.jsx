@@ -20,7 +20,8 @@ const { default: PlanifierProjet, QUESTION_COPILOTE } = await import('./Planifie
    est identique ; une erreur du serveur s'affiche sous le champ nommé. */
 
 const AUJOURDHUI = '2026-11-17'
-const projet = (suite = {}) => ({ ...exempleContrat('taches', 'projet'), ...suite })
+// un projet encore vide : ni objectif ni échéance (le contrat en porte, F2 les reprend à l'écran)
+const projet = (suite = {}) => ({ ...exempleContrat('taches', 'projet'), objectif: '', echeance: null, ...suite })
 const CLE = 'taqinor:draft:taches:plan-projet:3'
 
 const monter = (props = {}) => render(
@@ -97,13 +98,34 @@ describe('TCH91 — Planifier le projet : pas 1 et pas 2', () => {
       priorite: 3,
       objectif: 'Stand monté',
       echeance: '2026-12-01',
-      risque: '',
       sections: [],
       actions: [{ titre: 'Réserver le stand', quand: 'aujourdhui' }],
       lock_version: 4,
     })
     expect(onTermine).toHaveBeenCalledWith(expect.objectContaining({ geste_id: 85 }))
     expect(window.localStorage.getItem(CLE)).toBeNull()
+  })
+
+  it("F2 — l'objectif et l'échéance du projet sont repris à l'écran ; Terminer sans rien toucher ne les envoie pas", async () => {
+    monter({ projet: projet({ objectif: 'Le dépôt est ouvert', echeance: '2027-01-18' }) })
+    const user = utilisateur()
+    expect(screen.getByLabelText('Ce sera fini quand…')).toHaveValue('Le dépôt est ouvert')
+    expect(screen.getByLabelText('Choisir')).toHaveValue('2027-01-18')
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    await user.click(screen.getByRole('button', { name: 'Terminer' }))
+    const corps = api.planifierProjet.mock.calls[0][1]
+    expect(corps).not.toHaveProperty('echeance')
+    expect(corps).not.toHaveProperty('objectif')
+    expect(corps).not.toHaveProperty('risque')
+  })
+
+  it('F2 — une échéance effacée à la main part bien vide', async () => {
+    monter({ projet: projet({ echeance: '2027-01-18' }) })
+    const user = utilisateur()
+    await user.clear(screen.getByLabelText('Choisir'))
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    await user.click(screen.getByRole('button', { name: 'Terminer' }))
+    expect(api.planifierProjet.mock.calls[0][1].echeance).toBeNull()
   })
 
   it('Raccord F2 — une action laissée « Sans jour » part en `quand` vide (valeur du serveur ; `sans_jour` est refusé)', async () => {

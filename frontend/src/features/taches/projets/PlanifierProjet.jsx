@@ -38,7 +38,11 @@ function plusLe(iso, unite, n) {
 function lireBrouillon(cle) {
   try {
     const brut = window.localStorage.getItem(cle)
-    return brut ? JSON.parse(brut).data : null
+    const data = brut ? JSON.parse(brut).data : null
+    // un champ resté vide n'est pas une saisie : celui du projet reprend sa place
+    if (data?.objectif === '') delete data.objectif
+    if (data?.echeance === '') delete data.echeance
+    return data
   } catch {
     return null // stockage indisponible ou illisible : on repart d'un formulaire neuf
   }
@@ -85,13 +89,16 @@ function Erreur({ id, texte }) {
   return texte ? <p id={id} className="ep-erreur" role="alert">{texte}</p> : null
 }
 
-function PasUn({ etat, maj, erreurs, aujourdhui }) {
+function PasUn({ etat, maj, erreurs, projet, aujourdhui }) {
+  // `null` = pas touché : le champ montre ce que le projet porte déjà
+  const objectif = etat.objectif ?? projet.objectif ?? ''
+  const echeance = etat.echeance ?? projet.echeance ?? ''
   return (
     <>
       <div className="ep-groupe">
         <label className="ep-etiquette" htmlFor="pp-objectif">Ce sera fini quand…</label>
         <input
-          id="pp-objectif" className="champ" placeholder="Une phrase" value={etat.objectif}
+          id="pp-objectif" className="champ" placeholder="Une phrase" value={objectif}
           onChange={(e) => maj({ objectif: e.target.value })}
           aria-invalid={erreurs.objectif ? 'true' : undefined} aria-describedby={erreurs.objectif ? 'pp-objectif-err' : undefined}
         />
@@ -103,18 +110,18 @@ function PasUn({ etat, maj, erreurs, aujourdhui }) {
           {ECHEANCES.map(([libelle, unite, n]) => {
             const valeur = plusLe(aujourdhui, unite, n)
             return (
-              <button key={libelle} type="button" className="puce" role="radio" aria-checked={etat.echeance === valeur}
+              <button key={libelle} type="button" className="puce" role="radio" aria-checked={echeance === valeur}
                 onClick={() => maj({ echeance: valeur })}>{libelle}</button>
             )
           })}
         </div>
         <label className="ep-etiquette" htmlFor="pp-echeance-date">Choisir</label>
         <input
-          id="pp-echeance-date" className="champ" type="date" value={etat.echeance}
+          id="pp-echeance-date" className="champ" type="date" value={echeance}
           onChange={(e) => maj({ echeance: e.target.value })}
           aria-invalid={erreurs.echeance ? 'true' : undefined} aria-describedby={erreurs.echeance ? 'pp-echeance-err' : undefined}
         />
-        {etat.echeance ? <p className="es-aide chiffres">{jourProjet(etat.echeance, aujourdhui)}</p> : null}
+        {echeance ? <p className="es-aide chiffres">{jourProjet(echeance, aujourdhui)}</p> : null}
         <Erreur id="pp-echeance-err" texte={erreurs.echeance} />
       </div>
       <div className="ep-groupe">
@@ -243,7 +250,7 @@ function PasDeux({ etat, maj, erreurs, projet, apercu, onApercu, occupe, onAjout
   )
 }
 
-const VIDE = { pas: 1, priorite: 2, objectif: '', echeance: '', actions: [], nouvelle: '', texte: '', risque: '' }
+const VIDE = { pas: 1, priorite: 2, objectif: null, echeance: null, actions: [], nouvelle: '', texte: '', risque: '' }
 
 export default function PlanifierProjet({ projet, onTermine, onPasser, aujourdhui = aujourdhuiIso() }) {
   const cle = CLE_BROUILLON(projet.id)
@@ -354,9 +361,10 @@ export default function PlanifierProjet({ projet, onTermine, onPasser, aujourdhu
       }
       const corps = {
         priorite: saisi.priorite,
-        objectif: saisi.objectif,
-        echeance: saisi.echeance || null,
-        risque: saisi.risque,
+        // ce qui n'a pas été touché ne part pas : le serveur le garde tel quel
+        ...(saisi.objectif == null ? {} : { objectif: saisi.objectif }),
+        ...(saisi.echeance == null ? {} : { echeance: saisi.echeance || null }),
+        ...(saisi.risque ? { risque: saisi.risque } : {}),
         sections: lue?.sections ?? [],
         actions: saisi.actions.map(actionServie),
         lock_version: projet.lock_version,
@@ -397,7 +405,7 @@ export default function PlanifierProjet({ projet, onTermine, onPasser, aujourdhu
       </ol>
       {erreurs.general ? <p className="ep-erreur" role="alert">{erreurs.general}</p> : null}
       {etat.pas === 1
-        ? <PasUn etat={etat} maj={maj} erreurs={erreurs} aujourdhui={aujourdhui} />
+        ? <PasUn etat={etat} maj={maj} erreurs={erreurs} projet={projet} aujourdhui={aujourdhui} />
         : <PasDeux etat={etat} maj={maj} erreurs={erreurs} projet={projet} apercu={apercu} onApercu={lireListe} occupe={occupe}
           onAjouter={ajouterAction} aujourdhui={aujourdhui} />}
       {/* R3-128 — au pas 1 le pied suit le contenu (jamais collé au-dessus des trois priorités) ; au pas 2, long, il reste en bas */}
