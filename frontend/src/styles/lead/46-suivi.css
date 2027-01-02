@@ -981,6 +981,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-suivi .cs-ligne .cs-ligne__phrase { min-height: 0; }
   .cs-suivi :is(.cs-ligne__dessous, .cs-ligne__hors, .cs-suivi-outils) :is(.flex-wrap, [class*='gap-1'], .cs-report__heures), .cs-suivi .cs-suivi-outils { gap: 8px; }
   .cs-suivi :is(button, a):not(.cs-ligne__phrase) { min-width: var(--cible); }
+  /* N6 — ligne ouverte : le numéro à 8 px des gestes. */
+  .cs-suivi .cs-depliee { padding-top: 4px; }
   /* L5S-176 — la ligne marquée va jusqu'aux bords de la pièce. */
   .cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee] > .cs-ligne__rang { --bord: 29px; margin-inline: calc(-1 * var(--bord)); padding-inline: var(--bord); }
   .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] li[data-marquee] > .cs-ligne__rang { --bord: 37px; }

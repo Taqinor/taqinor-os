@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesWidgetHarness'
-import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, within, act } from '@testing-library/react'
 
 /* CAD99 — « cadences échues à clore » (moitié écran de CAD75) : la liste des
    dossiers dont la dernière touche est en retard et que PERSONNE n'a clos,
@@ -103,5 +103,16 @@ describe('RelancesDuJourWidget — CAD99 « cadences échues à clore »', () =>
     fireEvent.click(within(panne).getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('1 suivi en retard à clore')).toBeInTheDocument()
     expect(screen.queryByTestId('echues-panne')).not.toBeInTheDocument()
+  })
+
+  it('F6 — le compte « à clore » ne se dit que sur une file chargée : ni en chargement, ni en panne', async () => {
+    let refuser = () => {}
+    crmApi.getRelanceEtapesDues.mockReturnValueOnce(new Promise((_, r) => { refuser = r }))
+    mount()
+    await waitFor(() => expect(crmApi.getCadencesEchues).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.queryByText(/en retard à clore/)).not.toBeInTheDocument()
+    await act(async () => { refuser(new Error('réseau')) })
+    expect(screen.queryByText(/en retard à clore/)).not.toBeInTheDocument()
   })
 })
