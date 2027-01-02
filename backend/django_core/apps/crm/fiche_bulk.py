@@ -19,15 +19,15 @@ from .cadence_plan import arreter_cadence, sync_relance_activity
 from .cadence_visite import annuler_rendez_vous_sur_arret, cause_rdv_perdu
 from .fiche_funnel import (
     ETAT_PAR_RAISON,
+    REFUS_FROID_FICHE_SIGNEE,
     ParcRefuse,
-    SortieSigneBloquee,
     _bulk_stage_allowed,
     _corps_whatsapp_en_masse,
     _resolve_owner,
     appliquer_stage_lead,
-    desaccepter_devis_du_lead,
     _refus_parcage,
     parquer_lead,
+    refus_fiches_signees,
     refus_lead_jamais_contacte,
     refus_mise_au_froid,
 )
@@ -114,8 +114,9 @@ def habiller_refus_du_froid(company, params, resultat):
     Une fiche est reconnue quand son motif EST celui que le moteur rend pour
     elle (``_refus_parcage``), jamais par un texte recopié ici.
 
-    Renvoie les erreurs PAR CHAMP : les fiches jamais contactées, avec leur
-    nombre ; ``{}`` sans refus de ce genre."""
+    Renvoie les erreurs PAR CHAMP, avec leur nombre : les fiches jamais
+    contactées (``parc_raison``) et les fiches signées écartées (``stage``) ;
+    ``{}`` sans refus de ce genre."""
     raison = params.get('parc_raison')
     sautes = resultat.get('skipped') or []
     if (params.get('action') != 'set_stage' or not sautes
@@ -123,17 +124,24 @@ def habiller_refus_du_froid(company, params, resultat):
         return {}
     leads = Lead.objects.filter(
         company=company, id__in=[s['id'] for s in sautes]).in_bulk()
-    jamais = 0
+    jamais = signees = 0
     for saute in sautes:
         lead = leads.get(saute['id'])
+        if saute['reason'] == REFUS_FROID_FICHE_SIGNEE:
+            saute['champ'] = 'stage'
+            signees += 1
+            continue
         if lead is None or saute['reason'] != _refus_parcage(lead, raison, True):
             continue
         saute['reason'] = refus_mise_au_froid(lead, raison) or saute['reason']
         saute['champ'] = 'parc_raison'
         jamais += saute['reason'] == refus_lead_jamais_contacte()
-    if not jamais:
-        return {}
-    return {'parc_raison': [refus_lead_jamais_contacte(jamais)]}
+    erreurs = {}
+    if jamais:
+        erreurs['parc_raison'] = [refus_lead_jamais_contacte(jamais)]
+    if signees:
+        erreurs['stage'] = [refus_fiches_signees(signees)]
+    return erreurs
 
 
 def _sauter_archivage(skip, skipped, lead, detail):
@@ -579,14 +587,11 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                     skip(lead, "étape déjà atteinte ou recul non autorisé")
                     continue
                 old = lead.stage
-                # Décision fondateur 08/10/2026 — sortir de « Signé » en
-                # masse dés-accepte le devis, PAR LEAD, dans son propre point
-                # de sauvegarde : un lead bloqué (facture émise, chantier
-                # avancé…) est sauté avec la raison, les autres passent.
+                # 02/01/2027 — une fiche signée n'a qu'une sortie en lot, le
+                # Froid, et ``parquer_lead`` la refuse : elle est sautée avec
+                # la raison, les autres passent.
                 try:
                     with transaction.atomic():
-                        if old == stages.SIGNED:
-                            desaccepter_devis_du_lead(lead, user)
                         # CRX20 — chemin canonique : le bulk émet enfin
                         # ``lead_stage_changed`` (playbooks NTCRM12 +
                         # séquences compta XMKT1 partaient pour un PATCH
@@ -600,10 +605,6 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                                 lead, target_stage, user=user, geste=True)
                             activity.log_bulk_change(
                                 lead, user, 'stage', old, target_stage)
-                except SortieSigneBloquee as exc:
-                    lead.stage = old
-                    skip(lead, exc.message)
-                    continue
                 except ParcRefuse as exc:
                     lead.refresh_from_db()
                     skip(lead, str(exc))

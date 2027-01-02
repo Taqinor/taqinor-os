@@ -638,7 +638,7 @@ def journaliser_modification(old, new_lead, user, best_effort):
 
 def reporter_touche_du_patch(old, new_lead, validated_data, quand_rappel, user):
     """Reporte la prochaine touche quand le PATCH a déplacé le rappel."""
-    from .cadence_plan import reporter_prochaine_touche
+    from .report_touche import ReportToucheRefuse, reporter_depuis_la_fiche
 
     # MRY10 — UN SEUL système de rappel. Le rival historique
     # (`CallLogPopover`, qui PATCHe `relance_date` seul) reste
@@ -653,13 +653,10 @@ def reporter_touche_du_patch(old, new_lead, validated_data, quand_rappel, user):
             and new_lead.relance_date
             and new_lead.relance_date != old.relance_date):
         try:
-            reporter_prochaine_touche(
-                new_lead, user,
-                quand_rappel or new_lead.relance_date)
-        except Exception as exc:
-            _fiches_logger.warning(
-                'ALEA30: report de touche échoué sur le lead #%s — '
-                'PATCH annulé', new_lead.pk, exc_info=True)
+            reporter_depuis_la_fiche(
+                new_lead, user, quand_rappel or new_lead.relance_date,
+                annule='PATCH annulé')
+        except ReportToucheRefuse as exc:
             raise ReportToucheEchoue() from exc
 
 
@@ -758,8 +755,8 @@ def journaliser_interaction(lead, user, kind, body, outcome, quand):
     from django.db import transaction
 
     from . import activity
-    from .cadence_plan import reporter_prochaine_touche
     from .leads_premier_contact import marquer_premier_contact
+    from .report_touche import ReportToucheRefuse, reporter_depuis_la_fiche
     with transaction.atomic():
         act = activity.creer_activite(
             lead=lead,
@@ -774,11 +771,9 @@ def journaliser_interaction(lead, user, kind, body, outcome, quand):
         marquer_premier_contact(lead)
         if quand is not None:
             try:
-                reporter_prochaine_touche(lead, user, quand)
-            except Exception as exc:
-                _fiches_logger.warning(
-                    'ALEA30: report de touche échoué sur le lead #%s — '
-                    'interaction annulée', lead.pk, exc_info=True)
+                reporter_depuis_la_fiche(
+                    lead, user, quand, annule='interaction annulée')
+            except ReportToucheRefuse as exc:
                 raise ReportToucheEchoue() from exc
     return act
 
@@ -858,11 +853,11 @@ def lead_valider_etape(serializer, attrs, *, undo, confirme_recul):
             # ACVI9 — le Froid passe par ``parquer_lead`` (voir ``update``),
             # raison exigée ; annuler un mouvement ne parque pas.
             from . import stages as stage_mod
+            from .fiche_funnel import REFUS_FROID_FICHE_SIGNEE, refus_mise_au_froid
+            if target == stage_mod.COLD and current == stage_mod.SIGNED:
+                raise ConflitEtat({'stage': [REFUS_FROID_FICHE_SIGNEE]})
             if target == stage_mod.COLD and not (
                     undo and serializer._undo_of_last_stage_change(current, target)):
-                from .fiche_funnel import REFUS_FROID_FICHE_SIGNEE, refus_mise_au_froid
-                if current == stage_mod.SIGNED:
-                    raise ConflitEtat({'stage': [REFUS_FROID_FICHE_SIGNEE]})
                 raison = (serializer.initial_data or {}).get('parc_raison')
                 refus = refus_mise_au_froid(serializer.instance, raison)
                 if refus:

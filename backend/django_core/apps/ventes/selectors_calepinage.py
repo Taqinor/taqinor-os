@@ -86,13 +86,12 @@ def conception_pour_lead(lead, company):
         return vide
     from .models import Devis
     tous = Devis.objects.filter(lead_id=lead_id, company=company)
-    devis = (tous.filter(roof_layout__isnull=False)
-             .only('roof_image').order_by('-date_creation', '-id').first())
+    devis = tous.filter(roof_layout__isnull=False).only('roof_image').order_by('-date_creation', '-id').first()
 
     # ACAL2021 — la pastille lit la CONCEPTION courante (moteur unique), plus le kWc du dernier devis ni du
-    # calepinage. R2-10 — le LIEN vers le calepinage et le devis le plus récent restent servis (devis ou non).
-    dernier = (tous.defer('roof_layout', 'electrical_design', 'pdf_render_meta')
-               .order_by('-date_creation', '-id').first())
+    # calepinage. R2-10 — le LIEN vers le calepinage et LE devis restent servis : l'accepté, sinon le plus récent.
+    recents = (tous.defer('roof_layout', 'electrical_design', 'pdf_render_meta')
+               .order_by('-date_creation', '-id'))
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
     calepinage = ouvert['calepinage'] if ouvert else None
     kwc, estime = _kwc_de_la_conception(company, lead_id)
@@ -101,17 +100,17 @@ def conception_pour_lead(lead, company):
     if devis is not None and (devis.roof_image or '').strip():
         from .domain.stockage_toiture import url_fichier_toiture_devis
         image_url = url_fichier_toiture_devis(devis.pk)
-    # Clé ADDITIVE : le devis le plus récent du lead (statut : « vendus » ne se
-    # dit que d'un devis accepté).
+    # Clé ADDITIVE : le devis accepté du lead, sinon le plus récent (statut :
+    # « vendus » ne se dit que d'un devis accepté).
     servie = {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-              'devis': _devis_servi(dernier)}
+              'devis': _devis_servi(recents.filter(statut='accepte').first() or recents.first())}
     if estime:  # Y-3 — clé ADDITIVE : aucun panneau posé, ce kWc est un besoin estimé
         servie['estime'] = True
     return servie
 
 
 def _devis_servi(devis):
-    """``{id, reference, statut}`` du devis le plus récent, ou ``None``.
+    """``{id, reference, statut}`` du devis retenu, ou ``None``.
 
     Il porte TOUJOURS ``kwc`` : SA puissance (``puissance_kwc_du_devis``, la
     règle unique du kWc d'un devis, lue sur ses lignes ; ``None`` illisible).
