@@ -1,5 +1,7 @@
 # L5 Ventes — lot 9 (`l5-ventes/lot9-factures`) : état au 02/01/2027
 
+Tâches du lot, construites et restantes, aucune cochée : `taches-ecrites.md`.
+
 ## Tâche pour le poste, après le merge du lot 7 : l'adresse e-mail du client sur les factures
 
 Règle (décision du fondateur du 02/01/2027, transmise par le poste) : l'adresse est cachée aux rôles qui ne peuvent pas lire la
