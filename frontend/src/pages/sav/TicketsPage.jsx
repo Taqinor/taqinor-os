@@ -48,6 +48,7 @@ import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import {
   StatutPill,
+  BadgeARenseigner,
   PrioriteBadge,
   TicketDelai,
 } from '../../components/sav/TicketBadges'
@@ -102,6 +103,7 @@ export function KanbanColumn({ statut, tickets, onSelect }) {
               {/* APX30 — l'échéance est visible sur la CARTE aussi, pas
                   seulement en ligne : c'est la vue du terrain. */}
               <TicketDelai ticket={t} />
+              <BadgeARenseigner ticket={t} />
             </span>
           </button>
         ))}

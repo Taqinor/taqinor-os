@@ -169,6 +169,9 @@ class TransitionUniqueTests(TestCase):
         r = self.api.post(f'/api/django/sav/tickets/{t.pk}/reouvrir/')
         self.assertEqual(r.status_code, 409, r.content)
         self.assertIn('statut', r.data)
+        # Des noms, jamais les codes internes (« en_cours »).
+        self.assertIn('« En cours »', str(r.data['statut']))
+        self.assertNotRegex(str(r.data['statut']), r'en_cours|resolu|cloture|planifie')
 
 
 class TransitionCroiseeTests(WideTeardownTimeoutMixin, TransactionTestCase):

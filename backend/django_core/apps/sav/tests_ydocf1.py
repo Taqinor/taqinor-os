@@ -80,7 +80,7 @@ class YDOCF1MachineEtatsTest(TestCase):
         self.assertIn('statut', resp.data)
         # Le message nomme le statut courant ET les cibles permises.
         message = str(resp.data['statut'])
-        self.assertIn('nouveau', message)
+        self.assertIn('« Nouveau »', message)
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.statut, Ticket.Statut.NOUVEAU)
 

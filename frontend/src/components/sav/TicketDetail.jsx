@@ -54,7 +54,7 @@ import ClotureTicket from './ClotureTicket'
 import { FileMessages } from './MessageClient'
 import { messageRdv } from './messagesRendezVous'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
-import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
+import { BandeauAnnule, BandeauARenseigner, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
 import QuiPaie from './QuiPaie'
 import { EnTeteDecision } from './TicketDetailDecision'
 import { SectionContexte, SectionSuivi, SectionTicket } from './TicketDetailChamps'
@@ -641,6 +641,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     >
       <FileMessages messages={messages} setMessages={setMessages} />
       {current.annule && <BandeauAnnule current={current} peutGerer={peutGerer} reactiver={reactiver} />}
+      <BandeauARenseigner current={current} peutGerer={peutGerer} />
 
       <EnTeteDecision
         ticket={current} onTicket={(t) => { setCurrent(t); loadHistorique(); onSaved?.() }}

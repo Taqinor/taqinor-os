@@ -25,9 +25,12 @@ export const NOMS = {
   resolu: 'Résolu',
 }
 
-// Le titre dit la même chose que les étapes dessous : celle en cours, sinon le
-// statut (tout est fait, ou aucune étape servie).
+// Le titre dit la même chose que les étapes dessous : celle en cours ; personne n'a
+// encore pris la demande : la dernière faite ; sinon le statut (tout est fait, ou
+// aucune étape servie).
 export const titreDemande = (ticket) => {
   const enCours = ticket.etapes?.find((e) => e.etat === 'en_cours')
-  return NOMS[enCours?.cle] || ticket.statut_display || ticket.statut
+  const suivante = ticket.etapes?.findIndex((e) => e.etat === 'a_venir') ?? -1
+  const derniere = suivante > 0 ? ticket.etapes[suivante - 1] : null
+  return NOMS[(enCours ?? derniere)?.cle] || ticket.statut_display || ticket.statut
 }

@@ -92,7 +92,7 @@ export default function MessageClient({ ticketId, cas, ancienne, nouvelle, onFin
                       prevenir={prevenir} setPrevenir={setPrevenir} />
         )}
         {aEnvoyer && (
-          <p className="whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-sm">
+          <p className="min-w-0 whitespace-pre-wrap rounded-lg [overflow-wrap:anywhere] bg-muted px-3 py-2 text-sm">
             {brouillon.texte}
           </p>
         )}

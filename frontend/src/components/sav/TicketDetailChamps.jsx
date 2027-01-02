@@ -29,6 +29,7 @@ import { formatDate } from '../../lib/format'
 import { AvisMontantReserve, ChampTypeTicket, OptionsEquipement, ScannerQrPleinEcran } from '../../pages/sav/SavCommun'
 import { GarantieIndicator } from './TicketBadges'
 import { FicheEquipement } from './FicheEquipement'
+import { CAUSE_ET_REMEDE } from './TicketDetailCadre'
 import { SectionRepliee } from './SectionRepliee'
 
 /**
@@ -217,8 +218,8 @@ export function SectionSuivi({
   current, fields, set, causes, remedes, peutTaguer,
 }) {
   return (
-    <SectionRepliee icon={ClipboardList} title="Cause et remède"
-                    resume={fields.cause || fields.remede ? null : 'à remplir'}>
+    <SectionRepliee icon={ClipboardList} title="Cause et remède" id={CAUSE_ET_REMEDE}
+                    resume={fields.cause && fields.remede ? null : 'à remplir'}>
     <FormSection>
       <FormField label="Cause">
         <Select value={fields.cause || '__none'}

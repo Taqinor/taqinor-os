@@ -63,6 +63,27 @@ describe('TicketDetail — ASAV45 garantie effective servie', () => {
   })
 })
 
+describe('TicketDetail — résolu sans cause ni remède', () => {
+  it('le bandeau le dit et « Renseigner » ouvre la section', async () => {
+    renderDetail({ statut: 'resolu', cause: null, remede: null, a_renseigner: ['cause', 'remede'] })
+    expect(await screen.findByText('Cause et remède à renseigner avant clôture')).toBeInTheDocument()
+    const section = document.getElementById('sav-cause-remede')
+    expect(section.open).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Renseigner' }))
+    expect(section.open).toBe(true)
+    expect(screen.getByRole('combobox', { name: 'Cause (fiche)' })).toHaveFocus()
+  })
+
+  it('un seul manque est nommé seul ; rien ne manque : aucun bandeau', async () => {
+    renderDetail({ statut: 'resolu', a_renseigner: ['remede'] })
+    expect(await screen.findByText('Remède à renseigner avant clôture')).toBeInTheDocument()
+    cleanup()
+    renderDetail({ statut: 'resolu', a_renseigner: [] })
+    await screen.findByText('Suivi client & SLA')
+    expect(screen.queryByText(/à renseigner avant clôture/)).toBeNull()
+  })
+})
+
 describe('TicketDetail — ASAV110 mise en attente réservée aux tickets ouverts', () => {
   const MISE_EN_ATTENTE = { name: 'Mettre en attente' }
   const REPRISE = { name: 'Réponse reçue' }

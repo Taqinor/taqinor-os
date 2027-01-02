@@ -19,7 +19,8 @@ JOURS_APRES_CLOTURE = 90
 _CHAMPS_VISIBLES = ('statut', 'annule', 'date_resolution')
 _TERMINES = (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE)
 _ETAPES = ('recue', 'prise_en_charge', 'intervention', 'resolu')
-# Rang de l'étape EN COURS pour chaque statut (4 : tout est fait).
+# Rang de l'étape EN COURS pour chaque statut (4 : tout est fait). « Nouveau » :
+# reçue, et personne ne l'a encore prise en charge, rien n'est « en cours ».
 _RANG = {
     Ticket.Statut.NOUVEAU: 1,
     Ticket.Statut.PLANIFIE: 2,
@@ -74,9 +75,10 @@ def etapes(ticket):
     if ticket.annule:
         return []
     rang = _RANG.get(ticket.statut, 1)
+    personne = ticket.statut == Ticket.Statut.NOUVEAU
     lignes = []
     for i, (cle, jour) in enumerate(zip(_ETAPES, _dates_des_etapes(ticket))):
-        etat = 'fait' if i < rang else 'en_cours' if i == rang else 'a_venir'
+        etat = 'fait' if i < rang else 'en_cours' if i == rang and not personne else 'a_venir'
         lignes.append({
             'cle': cle, 'etat': etat,
             'date': jour.isoformat() if jour and etat == 'fait' else None})

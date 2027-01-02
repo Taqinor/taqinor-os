@@ -189,6 +189,15 @@ describe('TicketSuiviPage — où en est la demande (D2)', () => {
     expect(screen.queryByText('Planifié')).toBeNull()
   })
 
+  it('ticket « Nouveau » : « Demande reçue », jamais « Prise en charge » en titre', async () => {
+    await ouvrir(ticket({ statut: 'nouveau', statut_display: 'Nouveau', etapes: [
+      { cle: 'recue', etat: 'fait', date: '2026-07-01' },
+      ...['prise_en_charge', 'intervention', 'resolu'].map((cle) => ({ cle, etat: 'a_venir', date: null })),
+    ] }))
+    expect(screen.getAllByText('Demande reçue')).toHaveLength(2) // le titre et l’étape
+    expect(screen.getAllByText('Prise en charge')).toHaveLength(1)
+  })
+
   it.each([
     ['client', 'Nous attendons votre réponse.'],
     ['piece', 'Nous attendons une pièce.'],

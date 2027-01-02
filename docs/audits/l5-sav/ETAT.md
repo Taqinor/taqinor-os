@@ -6,22 +6,30 @@
 Branche : `l5-sav/campagne`, `main` du 02/01/2027 (Reporting compris) fusionné dedans. **PR 1823 fermée le 02/01 par le poste**, le temps que
 Reporting passe (fusionné depuis) ; les correctifs sont poussés, le poste la rouvre à son tour. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
 
-### Deuxième rejeu du poste (commit `fa8886bb4`, samedi 02/01) : corrigé, à rejouer
-Chaque essai ajouté échouait sur le code d'avant. Le tout rejoué dans un vrai navigateur, dans le conteneur, le même samedi.
+### Troisième rejeu du poste (commit `d5aed21d1`) : corrigé, à rejouer
+- **R1, résolu tout seul.** Deux chemins automatiques, pas un de plus : intervention terminée (`sav/receivers.py`), réserve levée
+  (`installations/services.py`). Tous deux reprennent ce que le technicien a écrit : lignes « Cause : … », « Remède : … », « Cause non trouvée : … »,
+  « Sans remède : … » du compte rendu, champs de même nom de la fiche d'intervention, texte de levée de la réserve. Le compte rendu n'a **pas** de champ
+  cause ni remède : une phrase libre n'est jamais interprétée ; un nom absent de nos listes est cité à l'historique et reste à choisir. Ce qui manque :
+  « Cause et remède à renseigner avant clôture » en liste, Kanban et fiche, bouton « Renseigner » qui mène aux deux champs.
+  La liste ouvre sur les tickets ouverts : la mention se voit avec « Résolu » ou en Kanban.
+- Refus de transition : noms des statuts, plus les codes. Réponse type refusée : plus le code interne. Page publique « Nouveau » : titre « Demande reçue », « Prise en charge » à venir.
+- Téléphone, 390 px, quatre messages joués : le lien de « demande rouverte » élargissait parfois la fenêtre de 66 px ; corrigé. « Demande reçue » non jouée à cette largeur.
+- **Joués ici dans un navigateur.** Kanban : **il n'y a pas de glisser** (carte tirée : rien ne bouge ; un clic ouvre la fiche). Réponses types : créées dans les
+  réglages, insérées, variables remplies ; celle qui résout est refusée sans cause ni remède. Clôture automatique (7 jours, tickets vieux de 30) : avec cause
+  et remède, clôturé et noté ; sans, reste « Résolu » avec la mention. Intervention : signal de fin émis à la main (l'écran exige six photos), la route est essayée côté serveur.
+- **P121.1, cause trouvée** : défaut de l'essai. Le devis « ACC SAV Reception » d'`asav.spec.js` n'a que deux onduleurs, aucun panneau : économie 0, et la
+  règle `ETU_I6_ECONOMIES` de Ventes avertit à raison. À corriger là-bas : une ligne de panneaux. Même échec sur `main`.
+- **ACSV114, ACSV115, P114.10 : rouges sur `main` (1fcefd311), même ligne, même erreur** : `acsv.spec.js:92` (rechargement, 30 s), `:179` (onglet « Fiche », 60 s),
+  `asav.spec.js:40` (409, aucun bon de commande fournisseur envoyé).
 
-| Point | Maintenant |
-|---|---|
-| D1 | La règle « cause et remède, ou un motif écrit » vit sur le serveur (`cause_remede.py`, appelée par le passage unique de statut). Sans eux : 409, avec quoi faire |
-| « Demain » | Le premier correctif ajoutait un avis et un second bouton ; « Demain » posait toujours dimanche. Maintenant le bouton lit le calendrier de la société avant de servir : un samedi il s'appelle « lun. 4 » et pose lundi. C'est le seul raccourci « lendemain » du SAV |
-| N2 | Refus d'une action en lot : la phrase, plus le code interne |
-| N3 | Choix du client : « Tapez le nom ou l'ICE du client. » avant la première lettre (`components/ComboboxClient.jsx`, employé seulement par la création de ticket) |
-| N4 | « Remplacé » n'est plus proposé à la main ; envoyé quand même, le refus dit pourquoi |
-| N5 | Kanban et compteurs : même population |
+### Deuxième rejeu (commit `fa8886bb4`) : corrigé
+D1 (règle « cause et remède, ou un motif écrit » sur le serveur, `cause_remede.py`), « Demain » (jour ouvré de la société), N2 (codes), N3 (choix du client), N4 (« Remplacé »), N5 (Kanban et compteurs).
 
 Portes vers « Résolu », chacune essayée sans cause ni remède (refusée) puis avec (acceptée) : « Résoudre » ; « Réglé à distance » ;
 « Plus > Statut », qui est l'action en lot ; réponse type ; assistant. Un PATCH du statut est ignoré (essai déjà présent). Le Kanban n'a pas
 de glisser, et la « clôture rapide » n'existe plus.
-Exemptées exprès, car personne n'y choisit : intervention terminée, réserve levée.
+Exemptées exprès, car personne n'y choisit : les deux chemins automatiques de R1.
 
 **Clôturer l'exige aussi (Reda via le poste, 02/01/2027 : « Yes, require them »)**, quoi que ce soit qui ait résolu le ticket. Portes
 essayées sans (refusées, le code d'avant acceptait) puis avec (acceptées) : « Clôturer », « Clôturer sans facture », lot « Statut → Clôturé »,
@@ -32,19 +40,14 @@ Les tickets déjà clôturés ne changent pas. Vaut aussi pour l'entretien prév
 **`main` fusionné le 02/01 (portail : panne signalée par le client, PR 1836).** La page `/suivi` réunit les deux travaux : étapes, attente, prochaine
 date, puis le fil du client, sa réponse avec photo et l'adresse. Vu dans un vrai navigateur à 375 px, et la réponse arrive dans la fiche. Ajouté :
 répondre s'éteint 90 jours après la clôture, comme la page ; une panne signalée par le lien suit l'affectation automatique.
-L'arabe est masqué tant qu'il n'est pas relu : nos phrases (étapes, attente, « Nous écrire sur WhatsApp ») manquent dans `features/lien/arabe.js` (Portail).
 
-Changé aussi pour la CI : refus dépendant des données en 409 (dont l'appareil emporté sans nom) ; motifs d'attente publiés ; attente sous verrou ; résoudre une alarme exige
-`sav_gerer` (avant, tout responsable le pouvait) ; les autres droits par action sont ceux d'avant, et testés un par un.
 
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
-- `LOT5-essai-navigateur-cloture.patch` : **nouveau.** ACSV111 (`acsv.spec.js`) clôture un ticket sans cause ni remède ; il envoie maintenant un
-  motif. Joué ici : rouge sans lui, vert avec.
-- `LOT6-essais-navigateur.patch` : **nouveau.** P122.1, P126.1, P99.2b suivent la nouvelle fiche, la clôture et le 1er janvier ; verts. `LOT6-memoire-textes-approuves.patch`. `LOT7-tests-ci-reception-et-reglages.patch` : **la CI est rouge sans lui** (trois essais : Chantiers, Paramètres, Portail), verts ici avec. Aussi rouge en CI, non expliqué : `TicketsPage.asav54` « Clôturer sans facture », 17 passages verts ici sur 17 ; son lot d'écrans a dépassé ses 12 minutes.
-Les trois lots partent ensemble dans la PR 1823. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
-### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `LOT4-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`), ne pas les rejouer
+- `LOT8-message-modification-en-lot.patch` : **nouveau.** `ui/datatable/BulkEditDialog.jsx` disait « les autres lignes ont bien été appliquées » même quand toutes
+  échouaient ; il dit maintenant « aucune ligne n'a été modifiée ». Essai compris, joué vert ici.
+Rouge en CI, non expliqué : `TicketsPage.asav54` « Clôturer sans facture », vert ici. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
+### Autres correctifs (`LOT1-*` à `LOT7-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`, `3348f8f017`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
-Lots 1 et 2, ce qui est construit : `tri.md`, `SYNTHESE.md`.
 
 ### Lot 3 : ce que chaque réponse a construit
 
@@ -75,17 +78,13 @@ Lots 1 et 2, ce qui est construit : `tri.md`, `SYNTHESE.md`.
 Téléphone, technicien, réseau coupé pendant la photo : l'écran la nomme, « Réessayer » n'envoie qu'elle.
 
 ### Tests joués ici le 02/01/2027, dans le conteneur (pas la CI GitHub)
-- Code final, `main` fusionné : serveur (SAV, agent, Chantiers, deux fichiers Facturation et Ventes), 1 741 essais verts ; tous les écrans,
+- Code final, `main` fusionné : troisième rejeu compris : serveur, 1 491 essais SAV et 684 des modules voisins qui touchent un ticket, verts ; 605 essais d’écrans SAV,
   tous verts ; contrôle de robustesse de la CI rejoué sur les 221 opérations du SAV, rien de neuf.
-- `apps.onboarding` : 14 échecs et 17 erreurs ici, les mêmes sur `main` seul : base d'essai d'ici, pas ce travail.
-- Migration `0078` sur une base vide : appliquée, défaite, refaite ; rien d'oublié. Toutes les
-  migrations des autres modules sont passées aussi, aucune en attente.
 - Navigateur, passe entière (141 essais, code du 01/01) : 112 verts, 29 rouges : 8 dus au stockage arrêté ou essais réécrits, verts depuis ; 21 rouges sur `main` aussi.
-- Navigateur, `asav` à `asav5` et `acsv` avec les messages allumés, `LOT5` et `LOT6` : 34 verts, 4 rouges : ACSV114, ACSV115, P114.10 (rouges aussi sur `main`), P121.1 (devis d'essai à économie nulle, règle de Ventes, non expliqué).
+- Navigateur, `asav` à `asav5` et `acsv` avec les messages allumés, `LOT5` et `LOT6` : 34 verts, 4 rouges : ACSV114, ACSV115, P114.10, P121.1 : rouges aussi sur `main`, causes plus haut.
 
 ### Relectures par un critique séparé
 Six passes (lots 2 et 3, poste comprise) ; tous les défauts du périmètre corrigés, deux rendus à Chantiers et Reporting (plus bas).
-Les derniers correctifs de la quatrième critique et ceux des deux rejeux du poste n'ont pas eu de nouveau critique.
 
 ### Non vérifié
 - Sélecteur de date d'un vrai téléphone ; vrai volume (la démonstration a 10 tickets). Production non lue : tickets par mois et par canal, parts sans chantier et en retard.
@@ -121,7 +120,7 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
 375 : lecture de 10 ; 11 : ticket en attente seulement. 1 : les quatre nouveaux messages joués ici, heure ouvrée simulée. Jamais joués ici : 7 sur ce lot, saisies de 10.
 
 ### Ce qui attend le poste, dans l'ordre
-1. Appliquer `LOT5`, `LOT6`, `LOT7`, rejouer les points du deuxième rejeu et la clôture ; jamais joué : envoi WhatsApp.
+1. Appliquer `LOT8`, rejouer les points du troisième rejeu ; jamais joué : envoi WhatsApp.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.

@@ -1598,6 +1598,8 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
             raise TransitionTicketRefusee(manque)
         champs_resolution, notes_resolution = cause_remede.appliquer(
             ticket, old, resolution)
+    elif cible == Ticket.Statut.RESOLU != old.statut:
+        champs_resolution, notes_resolution = cause_remede.du_terrain(ticket, old, resolution)
     # YSERV12 — canal proposé à la résolution, vidé à la réouverture ; listé
     # dans update_fields (sinon perdu en silence).
     update_fields = ['statut'] + champs_resolution + reglage_distance.canal_de_la_transition(

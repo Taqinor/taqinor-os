@@ -133,10 +133,13 @@ def changer_statut(ticket, statut_cible, *, persister=True, systeme=False):
                 f"Ce ticket est encore « {S(statut_courant).label} » : "
                 "démarrez-le d'abord (statut « En cours »), puis résolvez-le. "
                 "Réglé sans visite ? Choisissez « À distance ».")
+        noms = dict(S.choices)  # jamais un code interne à l'écran
+        permis = [nom for code, nom in S.choices if code in statuts_suivants(ticket)]
         raise TransitionInterdite(
             f"Transition de statut interdite : "
-            f"« {statut_courant} » → « {statut_cible} ». "
-            f"Statuts permis : {', '.join(statuts_suivants(ticket)) or 'aucun'}."
+            f"« {noms.get(statut_courant, statut_courant)} » → "
+            f"« {noms.get(statut_cible, statut_cible)} ». "
+            f"Statuts permis : {', '.join(permis) or 'aucun'}."
         )
 
     ticket.statut = statut_cible

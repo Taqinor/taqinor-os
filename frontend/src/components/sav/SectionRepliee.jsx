@@ -2,9 +2,9 @@
 // un court résumé en tête. Le contenu reste monté (balise <details> native).
 import { ChevronRight } from 'lucide-react'
 
-export function SectionRepliee({ icon: Icon, title, resume, ouverte = false, children }) {
+export function SectionRepliee({ icon: Icon, title, resume, ouverte = false, id, children }) {
   return (
-    <details open={ouverte}
+    <details id={id} open={ouverte}
              className="group border-t border-border pt-3 [&[open]>summary>svg.chevron]:rotate-90">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-display text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
         {Icon && <Icon className="size-4 text-muted-foreground" aria-hidden="true" />}

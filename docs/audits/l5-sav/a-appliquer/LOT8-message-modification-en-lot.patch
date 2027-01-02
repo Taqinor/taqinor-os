@@ -1,0 +1,42 @@
+diff --git a/frontend/src/ui/datatable/BulkEditDialog.jsx b/frontend/src/ui/datatable/BulkEditDialog.jsx
+index 5632a58818..3cc5b97f84 100644
+--- a/frontend/src/ui/datatable/BulkEditDialog.jsx
++++ b/frontend/src/ui/datatable/BulkEditDialog.jsx
+@@ -91,7 +91,7 @@ export default function BulkEditDialog({
+               <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                 <p className="mb-1 flex items-center gap-1.5 font-medium">
+                   <AlertTriangle className="size-4" aria-hidden="true" />
+-                  {result.failed.length} échec{result.failed.length > 1 ? 's' : ''} — les autres lignes ont bien été appliquées.
++                  {result.failed.length} échec{result.failed.length > 1 ? 's' : ''} — {result.updated.length > 0 ? 'les autres lignes ont bien été appliquées.' : 'aucune ligne n’a été modifiée.'}
+                 </p>
+                 <ul className="list-disc pl-5">
+                   {result.failed.map((f) => (
+diff --git a/frontend/src/ui/datatable/BulkEditDialog.test.jsx b/frontend/src/ui/datatable/BulkEditDialog.test.jsx
+index 654ca193f8..234c92bfd2 100644
+--- a/frontend/src/ui/datatable/BulkEditDialog.test.jsx
++++ b/frontend/src/ui/datatable/BulkEditDialog.test.jsx
+@@ -62,10 +62,24 @@ describe('BulkEditDialog (NTUX5)', () => {
+     expect(await screen.findByTestId('bed-result')).toBeInTheDocument()
+     expect(screen.getByText(/transition invalide/)).toBeInTheDocument()
+     expect(screen.getByText(/1 ligne mise à jour/)).toBeInTheDocument()
++    expect(screen.getByText(/les autres lignes ont bien été appliquées/)).toBeInTheDocument()
+     // Reste ouvert pour que l'utilisateur voie l'échec — jamais de fermeture auto.
+     expect(onOpenChange).not.toHaveBeenCalledWith(false)
+   })
+ 
++  it('toutes les lignes en échec : le message ne parle pas de lignes appliquées', async () => {
++    render(
++      <BulkEditDialog
++        open onOpenChange={() => {}} rows={ROWS} fieldLabel="Statut"
++        getRowLabel={(r) => r.ref} getOldValue={(r) => r.statut} newValue="accepte"
++        onConfirm={vi.fn().mockResolvedValue({ updated: [], failed: [{ id: 1, reason: 'refus' }, { id: 2, reason: 'refus' }] })}
++      />,
++    )
++    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
++    expect(await screen.findByText(/2 échecs — aucune ligne n’a été modifiée/)).toBeInTheDocument()
++    expect(screen.queryByText(/les autres lignes/)).toBeNull()
++  })
++
+   it('« Confirmer » est désactivé sans ligne sélectionnée', () => {
+     render(
+       <BulkEditDialog

@@ -249,6 +249,12 @@ describe('KanbanColumn (J144 — vue Kanban par statut)', () => {
     expect(screen.getByText('—')).toBeInTheDocument()
   })
 
+  it('un ticket résolu sans cause ni remède le dit sur sa carte', () => {
+    render(<KanbanColumn statut="resolu" onSelect={() => {}}
+                         tickets={[{ ...tickets[0], statut: 'resolu', a_renseigner: ['cause', 'remede'] }]} />)
+    expect(screen.getByText('Cause et remède à renseigner avant clôture')).toBeInTheDocument()
+  })
+
   it('appelle onSelect avec le ticket cliqué', async () => {
     const onSelect = vi.fn()
     render(<KanbanColumn statut="nouveau" tickets={tickets} onSelect={onSelect} />)

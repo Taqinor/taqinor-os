@@ -24,8 +24,9 @@ export function frError(err, fallback = 'Action impossible.') {
     const parts = []
     for (const [field, raison] of Object.entries(data)) {
       // ERR-QAH-SAV-ERREUR-OBJECT-OBJECT — `error` est l'ENVELOPPE technique du
-      // middleware d'erreurs (objet), jamais un champ : on ne l'itère pas.
-      if (field === 'error') continue
+      // middleware d'erreurs (objet), jamais un champ : on ne l'itère pas ; `code` est
+      // l'identifiant interne d'un refus (`cause_remede_manquants`), jamais affiché.
+      if (field === 'error' || field === 'code') continue
       if (raison && typeof raison === 'object' && !Array.isArray(raison)) continue
       const label = FIELD_LABELS_FR[field] ?? field
       const txt = Array.isArray(raison) ? raison.join(' ') : String(raison)
@@ -228,4 +229,15 @@ export function messageRefusFiche(etape, raison, { champsEnvoyes = true, avecDat
   return champsEnvoyes
     ? `Vos modifications sont enregistrées, mais pas la date de tournée : ${raison}`
     : `La date de tournée n'est pas enregistrée : ${raison}`
+}
+
+const MANQUES = {
+  cause: 'Cause à renseigner avant clôture',
+  remede: 'Remède à renseigner avant clôture',
+}
+/** Résolu tout seul (intervention terminée, réserve levée) sans cause ni remède écrits. */
+export function texteARenseigner(ticket) {
+  const champs = ticket?.a_renseigner ?? []
+  if (champs.length > 1) return 'Cause et remède à renseigner avant clôture'
+  return MANQUES[champs[0]] ?? null
 }

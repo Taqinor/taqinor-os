@@ -15,4 +15,9 @@ describe('frError — ERR-QAH-SAV-ERREUR-OBJECT-OBJECT', () => {
     const err = { response: { data: { error: { code: 'x' } } } }
     expect(frError(err, 'Échec.')).toBe('Échec.')
   })
+
+  it('n\'affiche jamais le code interne d\'un refus', () => {
+    const texte = frError({ response: { data: { statut: 'Impossible de résoudre : il manque la cause.', code: 'cause_remede_manquants' } } })
+    expect(texte).toBe('Échec : Statut — Impossible de résoudre : il manque la cause.')
+  })
 })

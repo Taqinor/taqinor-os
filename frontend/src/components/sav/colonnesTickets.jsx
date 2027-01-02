@@ -5,7 +5,7 @@ import {
 } from '../../features/sav/ticketStatuses'
 import { ticketSlaEcheance, ticketSlaTri } from '../../pages/sav/ticketsLogique'
 import { Badge } from '../../ui'
-import { StatutPill, PrioriteBadge, TicketDelai } from './TicketBadges'
+import { BadgeARenseigner, StatutPill, PrioriteBadge, TicketDelai } from './TicketBadges'
 import { motifAttente, relanceDepassee, texteBadgeAttente } from './attente'
 
 // L'âge ne compte que pour un ticket ouvert d'au moins un jour.
@@ -59,6 +59,7 @@ export const COLONNES_TICKETS = [
             {texteBadgeAttente(row)}
           </Badge>
         )}
+        <BadgeARenseigner ticket={row} />
       </span>
     ),
     exportValue: (row) => statusLabel(row.statut),

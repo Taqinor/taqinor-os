@@ -17,6 +17,7 @@ import {
   StatusPill,
 } from '../../ui'
 import {
+  texteARenseigner,
   ticketSlaEcheance,
 } from '../../pages/sav/ticketsLogique'
 
@@ -44,6 +45,11 @@ export function StatutPill({ statut }) {
     <StatusPill tone={tone} dot={false}
       label={<><Icone className="size-3" aria-hidden="true" /> {statusLabel(statut)}</>} />
   )
+}
+
+export function BadgeARenseigner({ ticket }) {
+  const texte = texteARenseigner(ticket)
+  return texte ? <Badge tone="warning" className="h-auto whitespace-normal rounded-lg text-left">{texte}</Badge> : null
 }
 
 const GARANTIE_TONES = { oui: 'success', non: 'neutral', a_determiner: 'neutral' }

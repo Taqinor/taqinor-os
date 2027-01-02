@@ -22,6 +22,7 @@ from core.serializers import CompanyScopedRelationsMixin
 from core.texte_libre import SansMontantMixin, masque
 
 from apps.stock.permissions import MasqueMontantsAchatMixin
+from . import cause_remede
 from .regles_vues import refus_appareil_hors_chantier
 from .messages_client import TextesClientField  # D1 / D18
 from .champs_corps import TexteSansSubstitut, sans_substituts
@@ -451,6 +452,7 @@ class TicketListSerializer(serializers.ListSerializer):
                       else data)
         if lignes:
             self._precharger_contrats(lignes)
+            self.child._a_renseigner = cause_remede.a_renseigner(lignes)
         return super().to_representation(lignes)
 
     def _precharger_contrats(self, tickets):
@@ -596,6 +598,8 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
     je_suis_abonne = serializers.SerializerMethodField()
     # ASAV43 — transitions que le serveur accepte depuis le statut courant.
     statuts_suivants = serializers.SerializerMethodField()
+    # Résolu sans cause ni remède (intervention ou réserve) : ce qui manque pour clôturer.
+    a_renseigner = serializers.SerializerMethodField()
     technicien_nom = serializers.SerializerMethodField()
     # Garantie effective : calculée depuis l'équipement lié, sinon manuelle.
     sous_garantie_effectif = serializers.SerializerMethodField()
@@ -657,6 +661,7 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
         # CONTRAT, lus une fois par page (jamais par ticket).
         self._registre_cache = {}
         self._droits_cache = {}
+        self._a_renseigner = None  # {id: champs}, posé par la liste
 
     def _contrat_actif_pour_client(self, client):
         from .models import ContratMaintenance
@@ -725,6 +730,12 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
         # ouvert depuis le parc) ; sinon il reste exigé — voir
         # TicketViewSet.perform_create qui rejette un ticket sans client résolu.
         extra_kwargs = {'client': {'required': False}}
+
+    @extend_schema_field(serializers.ListField(
+        child=serializers.ChoiceField(choices=['cause', 'remede'])))
+    def get_a_renseigner(self, obj):
+        lus = self._a_renseigner
+        return (cause_remede.a_renseigner([obj]) if lus is None else lus).get(obj.pk, [])
 
     @extend_schema_field(serializers.IntegerField())
     def get_statut_ordre(self, obj):

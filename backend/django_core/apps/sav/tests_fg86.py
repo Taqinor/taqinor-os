@@ -357,7 +357,7 @@ class SuiviClientD2Test(TestCase):
 
     def test_etapes_des_cinq_statuts(self):
         attendu = {
-            'nouveau': ['fait', 'en_cours', 'a_venir', 'a_venir'],
+            'nouveau': ['fait', 'a_venir', 'a_venir', 'a_venir'],
             'planifie': ['fait', 'fait', 'en_cours', 'a_venir'],
             'en_cours': ['fait', 'fait', 'en_cours', 'a_venir'],
             'resolu': ['fait', 'fait', 'fait', 'fait'],

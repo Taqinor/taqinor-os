@@ -10,6 +10,7 @@ import {
 } from '../../ui'
 import {
   formatDateFR,
+  texteARenseigner,
 } from '../../pages/sav/ticketsLogique'
 import {
   StatutPill,
@@ -17,6 +18,32 @@ import {
   TicketSlaEcheanceChip,
   TicketPremiereReponseChip,
 } from './TicketBadges'
+
+// La section « Cause et remède » de la fiche, ouverte par le bandeau ci-dessous.
+export const CAUSE_ET_REMEDE = 'sav-cause-remede'
+const ouvrirCauseEtRemede = () => {
+  const section = document.getElementById(CAUSE_ET_REMEDE)
+  if (!section) return
+  section.open = true
+  section.scrollIntoView?.({ block: 'center' })
+  section.querySelector('[role="combobox"]')?.focus()
+}
+
+/** Résolu sans cause ni remède : on le dit, et on mène aux deux champs. */
+export function BandeauARenseigner({ current, peutGerer }) {
+  const texte = texteARenseigner(current)
+  if (!texte) return null
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+      <span className="min-w-0 flex-1 basis-48 font-medium">{texte}</span>
+      {peutGerer && (
+        <Button type="button" size="sm" variant="outline" className="max-sm:min-h-11" onClick={ouvrirCauseEtRemede}>
+          Renseigner
+        </Button>
+      )}
+    </div>
+  )
+}
 
 /** Titre de la fiche : référence, statut, annulation et horloges. */
 export function TitreTicket({ current }) {
