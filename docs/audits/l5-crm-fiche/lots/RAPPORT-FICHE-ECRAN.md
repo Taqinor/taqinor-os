@@ -66,6 +66,16 @@ Point 6 : `check_api_shapes` et `check_liste_page1` vertes sur ma tête (e8ca58c
   (`LeadsPage.jsx:172-175` ne relit pas la liste ; la relire au retour sur l'onglet ou avant d'affirmer « aucun »). Rien
   ne prouve que ce soit le cas observé à l'origine. *Plantage au téléphone* : NON reproduit à 390×844 (vues, 5 ouvertures
   de fiche au toucher, 10 allers-retours, défilement, erreurs 500, coupure réseau) : aucune exception. Safari/iOS non essayé.
+- **Lane C fusionnée (014a629724)** : L5F-243 : tailles et graisses ramenées à la liste permise (12, 13, 14, 16, 18,
+  20, 24 px ; 400 et 600, 700 dans les ronds ; TACHES.md l. 856-857), mesuré dans le navigateur aux trois tailles (avant :
+  11,52, 12,8, 13,6, 22 px et graisses 500, 700). `14-chatter.css` est partagé : les autres écrans qui l'utilisent changent
+  un peu aussi. L5F-244 : contour de la note de 1:1 à 3,19 (clair) et 3,52 (sombre). **Réserve sur la part de couleurs
+  vives** : la mesure retenue (saturation et valeur ≥ 0,4, hors barre de l'application) donne 0,17 à 0,59 % pour un seuil
+  de 2,23 %, mais au téléphone le test masque « Appeler » ; écran entier : 2,9 % (clair) et 3,1 % (sombre) contre 2,47 %
+  pour la maquette par la même méthode. La méthode d'origine des 2,23 % n'est consignée nulle part : à trancher à l'essai.
+  Non vérifié : typographie des dialogues Perdu, Signé et envoi de devis.
+- **Refusions (02/01, 02:40 UTC)** : moteur e7f81a269b, serveur f96652444c, main e9e648d01f (conflits `CODEMAP.md` et
+  `openapi-schema.yml` régénérés par leurs scripts).
 - **Moteur, L5F-218** : en pleine page, `pages/crm/leads/LeadDetailPage.jsx:141-149` ne passe ni `leadsQueue` ni
   `onNavigateLead` à la fiche : pas de flèches précédent / suivant. Fichier interdit pour moi.
 - **Liste** : `frontend/src/pages/crm/leads/views/EtatVideVueLeads.test.jsx` (arrivé avec f1fef96ecc) est un fichier de
