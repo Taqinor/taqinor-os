@@ -161,8 +161,10 @@ function Fiche({
   const { errors, setErrors, setFromResponse, clearField } = useServerFieldErrors()
   // ALEA18 — un autosave réussi efface l'erreur périmée des champs écrits.
   const onFieldsSaved = useCallback((keys) => { keys.forEach(clearField) }, [clearField])
+  // D3 — un refus s'ajoute à ceux des champs pas encore corrigés.
+  const onFieldErrors = useCallback((data) => setFromResponse(data, { cumul: true }), [setFromResponse])
   const draft = useLeadDraft(lead, {
-    mode, currentUserId, onSaved, onFieldErrors: setFromResponse, onFieldsSaved, conflitsMontres: true,
+    mode, currentUserId, onSaved, onFieldErrors, onFieldsSaved, conflitsMontres: true,
   })
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
