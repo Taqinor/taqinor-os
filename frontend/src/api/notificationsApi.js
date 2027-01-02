@@ -8,7 +8,8 @@ const notificationsApi = {
   // `options.suppressErrorToast` : la cloche et la page disent elles-mêmes la panne.
   list: (params, options) => api.get('/notifications/notifications/', { params, ...options }),
   unreadCount: () => api.get('/notifications/notifications/unread-count/', { suppressErrorToast: true }),
-  markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
+  // `par` : 'push' ou 'email', quand la personne est entrée par là.
+  markRead: (id, par) => api.post(`/notifications/notifications/${id}/read/`, par ? { par } : {}, { suppressErrorToast: Boolean(par) }),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),
   // NT-22 — parmi celles que l'appareil affiche, celles qui attendent encore.
@@ -39,6 +40,9 @@ const notificationsApi = {
 
   // NT-44 — [{ event_type, event_label, domaine, volume, suivies, coupees }], 30 jours.
   chiffres: () => api.get('/notifications/chiffres/'),
+  // { suite, lignes: [{ id, event_label, personne, creee_le, cloche, push, email, reprise }] } ;
+  // chaque canal : { etat, le, motif } ; `reprise` : { le, canaux, essai, sur } ou null.
+  suivi: (filtre = 'tout', avant) => api.get('/notifications/suivi/', { params: avant ? { filtre, avant } : { filtre } }),
   // NT-45 — { roles: [{ id, nom }], types } ; `types` a la forme des préférences.
   defautsRole: (role = '') => api.get('/notifications/defauts-role/', { params: role ? { role } : {} }),
   reglerDefautsRole: (role, reglages) => api.post('/notifications/defauts-role/', { role, reglages }),

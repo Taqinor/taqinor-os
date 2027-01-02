@@ -126,6 +126,11 @@ class NotificationSerializer(serializers.ModelSerializer):
         return severity_module.is_action(obj.event_type)
 
 
+class LectureSerializer(serializers.Serializer):
+    """Par où la personne est entrée, quand ce n'est pas la cloche."""
+    par = serializers.ChoiceField(choices=['push', 'email'], required=False)
+
+
 class EncoreDuesSerializer(serializers.Serializer):
     """NT-22 — les notifications qu'un appareil affiche."""
     ids = serializers.ListField(

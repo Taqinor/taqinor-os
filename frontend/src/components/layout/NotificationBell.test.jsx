@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -47,6 +47,7 @@ import reportingApi from '../../api/reportingApi'
 import crmApi from '../../api/crmApi'
 import { choisirSon } from '../../features/notifications/son'
 import NotificationBell from './NotificationBell'
+import { messageTermine } from './clocheVues'
 import NotificationsPage from '../../features/notifications/NotificationsPage'
 import { signalerNotificationsRecues } from '../../lib/evenementsNotification'
 import * as push from '../../features/pwa/pushSubscribe'
@@ -194,6 +195,43 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByText('il y a 28 min')).toBeInTheDocument()
     expect(screen.getByText(/Reçu pendant vos heures calmes$/)).toBeInTheDocument()
     expect(screen.queryByText('Nouveau lead assigné')).not.toBeInTheDocument()
+  })
+
+  it('la ligne montre aussi le texte servi, jamais le titre seul', async () => {
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 4 } })
+    const l = (id, plus) => ({ id, read: false, is_action: true, link: `/visites/${id}`, ...plus })
+    servir([
+      l(1, { title: 'Garantie bientôt finie', objet: 'Villa Bennani', body: '\nOnduleur : 12 jours restants.\nAppeler le client.' }),
+      l(2, { title: 'Visite à confirmer', objet: 'Karim Alaoui', body: '' }),
+      l(3, { title: 'Stock bas', body: 'Disjoncteur 16 A : 2 restants.' }),
+      l(4, { title: 'Facture en retard', objet: 'FAC-12', body: 'Facture en retard de 8 jours.' }),
+    ])
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    expect(screen.getByText('Garantie bientôt finie : Onduleur : 12 jours restants. Appeler le client.')).toBeInTheDocument()
+    expect(screen.getByText('Visite à confirmer')).toBeInTheDocument()
+    expect(screen.getByText('Disjoncteur 16 A : 2 restants.')).toBeInTheDocument()
+    expect(screen.getByText('Facture en retard de 8 jours.')).toBeInTheDocument()
+  })
+
+  it('« Terminé » sur le rappel d’une tâche ne laisse pas croire la tâche faite', () => {
+    expect(messageTermine({ event_type: 'taches_rappel' })).toBe('Rappel rangé. La tâche reste à faire.')
+    expect(messageTermine({ event_type: 'visite_a_confirmer' })).toBe('Terminé.')
+  })
+
+  it('arrivée depuis un push ou un e-mail : lue, le canal est noté, l’adresse est nettoyée', async () => {
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 1 } })
+    const Adresse = () => { const l = useLocation(); return <p data-testid="adresse">{l.pathname + l.search + l.hash}</p> }
+    render(
+      <Provider store={ody27Store}>
+        <MemoryRouter initialEntries={['/crm/leads?lead=4&notif=12-13.push#notes']}><NotificationBell /><Adresse /></MemoryRouter>
+      </Provider>,
+    )
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/crm/leads?lead=4#notes')
+    expect(notificationsApi.markRead.mock.calls).toEqual([['12', 'push'], ['13', 'push']])
   })
 
   it('la pastille ignore les informations, et le compteur suit le geste sans attendre le sondage (NT-13)', async () => {

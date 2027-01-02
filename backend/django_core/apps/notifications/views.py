@@ -51,9 +51,11 @@ from .models import (
 )
 from .gestes import CHOIX_REPORT, choix_de_report, reporter, rouvrir, terminer
 from .severity import ACTION_EVENT_TYPES
+from .suivi import noter_ouverture
 from .types_evenements import EventType
 from .serializers import (
     AnnonceSerializer, EncoreDuesSerializer, HolidaySerializer,
+    LectureSerializer,
     MessageAccueilSerializer,
     NotificationPreferenceSerializer, NotificationRoutingRuleSerializer,
     NotificationSerializer, WhatsAppTemplateSerializer,
@@ -350,11 +352,15 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             id__in=ids, recipient=request.user).update(vue_le=timezone.now())
         return Response({'updated': updated, 'ids': ids})
 
-    @extend_schema(request=None, responses=NotificationSerializer)
+    @extend_schema(request=LectureSerializer, responses=NotificationSerializer)
     @action(detail=True, methods=['post'], url_path='read',
             permission_classes=[IsAnyRole])
     def mark_read(self, request, pk=None):
         notif = self.get_object()
+        corps = LectureSerializer(data=request.data)
+        corps.is_valid(raise_exception=True)
+        if corps.validated_data.get('par'):
+            noter_ouverture(notif, corps.validated_data['par'])
         if not notif.read:
             notif.read = True
             notif.read_at = timezone.now()

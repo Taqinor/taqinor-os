@@ -88,3 +88,17 @@ export function tenirAPart(connues, recues) {
  *  un refus se dit une seule fois, et rien n'est fait à moitié. */
 export const pourChacune = (ids, geste) => geste(ids[0])
   .then(() => Promise.all(ids.slice(1).map((id) => geste(id))))
+
+/** Le texte sous le titre d'une ligne : la phrase du serveur ; sinon ce que le
+ *  titre (remplacé par le nom du dossier) disait, puis le texte servi. Rien de
+ *  ce que le serveur a écrit ne disparaît : trop long, il se coupe à l'écran. */
+export function texteDe(n) {
+  if (n.phrase) return n.phrase
+  const corps = String(n.body || '').split('\n').map((l) => l.trim()).filter(Boolean).join(' ')
+  if (!n.objet || corps.startsWith(n.title)) return corps
+  return [n.title, corps].filter(Boolean).join(/[.!?]$/.test(n.title) ? ' ' : ' : ')
+}
+
+/** « Terminé » range le rappel, pas la tâche : il ne faut pas laisser croire l'inverse. */
+export const messageTermine = (n) => (n.event_type === 'taches_rappel'
+  ? 'Rappel rangé. La tâche reste à faire.' : 'Terminé.')

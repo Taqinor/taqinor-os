@@ -164,6 +164,8 @@ def pied_de_l_email(event_type, link, instance=None):
     publique de l'ERP (``PUBLIC_BASE_URL``) ni bouton ni lien : un lien
     relatif ne s'ouvre pas dans une messagerie."""
     from django.conf import settings
+
+    from .liens import lien_suivi
     base = (getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
     if event_type in POUR_LE_PORTAIL:
         # TXT-1 — lu par un client : les réglages de l'ERP lui sont fermés.
@@ -180,7 +182,8 @@ def pied_de_l_email(event_type, link, instance=None):
         if link and str(link).startswith('/'):
             pied['bouton'] = (
                 'Ouvrir ma liste' if event_type == EventType.DIGEST
-                else 'Ouvrir le dossier', f'{base}{link}')
+                else 'Ouvrir le dossier',
+                base + lien_suivi(link, instance, 'email'))
     return pied
 
 

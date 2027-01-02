@@ -9,7 +9,7 @@ import EtatCloche from '../../components/layout/EtatCloche'
 import GestesNotification from '../../components/layout/GestesNotification'
 import LigneNotification from '../../components/layout/LigneNotification'
 import VuesNotification from '../../components/layout/VuesNotification'
-import { regrouperParFiche } from '../../components/layout/clocheVues'
+import { messageTermine, regrouperParFiche } from '../../components/layout/clocheVues'
 import { compterEcheances } from '../../components/layout/echeances'
 import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -85,7 +85,7 @@ export default function NotificationsPage() {
   }
   const terminer = (n) => faire(n, {
     envoyer: notificationsApi.terminer, defaire: notificationsApi.rouvrir,
-  }, 'Terminé.')
+  }, messageTermine(n))
   const reporter = (n, c) => faire(n, {
     envoyer: (id) => notificationsApi.reporter(id, c.report), defaire: notificationsApi.rouvrir,
   }, `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)

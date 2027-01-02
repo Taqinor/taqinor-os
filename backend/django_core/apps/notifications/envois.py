@@ -155,6 +155,25 @@ def _essais(ligne, maintenant):
     return faits if maintenant - dernier >= PAUSES[faits - 1] else None
 
 
+def prochaine_reprise(ligne):
+    """``{'le', 'canaux', 'essai', 'sur'}`` de la prochaine reprise de
+    ``ligne``, ou ``None`` : vue, portée par un canal, ou abandonnée. Elle
+    attend encore les heures de la personne."""
+    if (not ligne.envois or ligne.read or ligne.vue_le or ligne.terminee_le
+            or ligne.programmee_pour or ligne.archived):
+        return None
+    relais = ligne.envois.get('relais') or {}
+    faits = relais.get('essais', 0)
+    if relais.get('etat') == PARTI or faits >= ESSAIS_MAX:
+        return None
+    le = ligne.created_at + DELAI_RELAIS if not faits else (
+        datetime.datetime.fromisoformat(relais['le']) + PAUSES[faits - 1])
+    canaux = [] if le > ligne.created_at + RELAIS_MAX \
+        else _canaux_a_reprendre(ligne)
+    return {'le': le, 'canaux': canaux, 'essai': faits + 1,
+            'sur': ESSAIS_MAX} if canaux else None
+
+
 def _reprendre(ligne, maintenant):
     """Une reprise de ``ligne`` ; vrai si un canal l'a portée."""
     user = compte_dans(ligne.recipient, ligne.company)

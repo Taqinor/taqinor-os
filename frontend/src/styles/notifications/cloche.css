@@ -33,6 +33,9 @@
   display: block; margin-top: 2px; font-size: 0.875rem; line-height: 1.4;
   color: var(--muted-foreground); overflow-wrap: anywhere;
 }
+/* Trois lignes dans la cloche, six dans la liste ; la compacte en montre une. */
+.nb-ligne-phrase { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.nl-carte .nb-ligne-phrase { -webkit-line-clamp: 6; }
 .nb-ligne-calme {
   display: flex; align-items: center; gap: 4px; margin-top: 4px;
   font-size: 0.8rem; color: var(--muted-foreground);
@@ -192,7 +195,7 @@
 .nl-compact .nb-ligne { padding-top: 4px; padding-bottom: 0; }
 .nl-compact .nb-ligne-avatar { width: 28px; height: 28px; font-size: 0.7rem; }
 .nl-compact .nb-ligne-type { display: none; }
-.nl-compact .nb-ligne-phrase { margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nl-compact .nb-ligne-phrase { display: block; margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nl-compact .nb-ligne-pied, .nl-compact .nb-gestes { padding-left: 40px; }
 /* Quatre vues sur un téléphone : deux par rang, chacune sur une ligne. */
 @media (max-width: 560px) {

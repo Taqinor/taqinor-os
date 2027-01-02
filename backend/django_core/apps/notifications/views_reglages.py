@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole)
 
-from . import chiffres, defauts_role, envois, heures
+from . import chiffres, defauts_role, envois, heures, suivi
 from .views import _PREFERENCE_LIGNE, _ReglagesSerializer
 
 _HEURE = {'format': '%H:%M', 'input_formats': ['%H:%M']}
@@ -101,6 +101,45 @@ def essai(request):
 def chiffres_par_type(request):
     """NT-44 — les chiffres des 30 derniers jours, par type de notification."""
     return Response(chiffres.par_type(request.user.company))
+
+
+class _SuiviSerializer(serializers.Serializer):
+    filtre = serializers.ChoiceField(
+        choices=list(suivi.FILTRES), default=suivi.TOUT)
+    avant = serializers.IntegerField(
+        required=False, min_value=1, max_value=9223372036854775807)
+
+
+def _canal_suivi(nom, etats):
+    return inline_serializer(nom, {
+        'etat': serializers.ChoiceField(choices=etats),
+        'le': serializers.DateTimeField(allow_null=True),
+        'motif': serializers.CharField(allow_blank=True)})
+
+
+@extend_schema(parameters=[_SuiviSerializer], responses=inline_serializer(
+    'SuiviDesEnvois', {
+        'suite': serializers.BooleanField(),
+        'lignes': inline_serializer('EnvoiSuivi', many=True, fields={
+            'id': serializers.IntegerField(),
+            'event_label': serializers.CharField(),
+            'personne': serializers.CharField(),
+            'creee_le': serializers.DateTimeField(),
+            'cloche': _canal_suivi('SuiviCloche', suivi.ETATS_CLOCHE),
+            'push': _canal_suivi('SuiviPush', suivi.ETATS_ENVOI),
+            'email': _canal_suivi('SuiviEmail', suivi.ETATS_ENVOI),
+            'reprise': inline_serializer('SuiviReprise', allow_null=True, fields={
+                'le': serializers.DateTimeField(),
+                'canaux': serializers.ListField(child=serializers.CharField()),
+                'essai': serializers.IntegerField(),
+                'sur': serializers.IntegerField()})})}))
+@api_view(['GET'])
+@permission_classes([IsAdminRole])
+def suivi_des_envois(request):
+    """Qui a été prévenu, par quel canal, et ce qui sera retenté."""
+    demande = _SuiviSerializer(data=request.query_params)
+    demande.is_valid(raise_exception=True)
+    return Response(suivi.lire(request.user.company, **demande.validated_data))
 
 
 class _DefautsRoleSerializer(_ReglagesSerializer):

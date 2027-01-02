@@ -162,3 +162,14 @@ def lien_a_ouvrir(user, event_type, lien):
     if _COMPTE in pages:
         pages.append(_APPAREILS)
     return next((p for p in pages if p and peut_ouvrir(user, p)), '')
+
+
+def lien_suivi(link, ligne, canal):
+    """``link`` qui dit aussi quelle notification l'a ouvert, et par quel
+    canal (``notif=12.email``) : l'application la marque lue et retire la
+    marque de l'adresse."""
+    if ligne is None or ligne.pk is None:
+        return link
+    page, diese, ancre = str(link).partition('#')
+    page += ('&' if '?' in page else '?') + f'notif={ligne.pk}.{canal}'
+    return page + diese + ancre

@@ -2,8 +2,7 @@
 // appareil (`InvitePush`).
 //
 // Agrège, à la volée : activités en retard, garanties expirant sous 90 j,
-// factures impayées/en retard. Compte + liste cliquable. Périmètre société
-// côté serveur.
+// factures impayées/en retard. Périmètre société côté serveur.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
@@ -24,13 +23,13 @@ import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 // `useChatPolling`) : cesse de sonder un onglet caché.
 import useVisibilityAwarePolling from '../../hooks/useVisibilityAwarePolling'
 import { ecouterNotificationsTraitees, signalerNotificationsRecues } from '../../lib/evenementsNotification'
-// VX217(a) — aperçu sans naviguer (survol desktop / appui long mobile).
 // NTADM19 — onglet « Annonces » (nouveautés produit de l'éditeur, NTADM18).
 import adminopsApi from '../../api/adminopsApi'
 import AnnoncesTab from './AnnoncesTab'
 import LigneNotification from './LigneNotification'
 import EtatCloche from './EtatCloche'
 import GestesNotification from './GestesNotification'
+import useOuvertureSuivie from '../../features/notifications/useOuvertureSuivie'
 import InvitePush from '../../features/notifications/InvitePush'
 import { clesDe, sonActif, sonner, urgentArrive } from '../../features/notifications/son'
 import EcheancesCloche from './EcheancesCloche'
@@ -38,7 +37,7 @@ import { compterEcheances, visibles } from './echeances'
 import VuesNotification from './VuesNotification'
 import Arrivees from './Arrivees'
 import {
-  fusionner, lireVues, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
+  fusionner, lireVues, messageTermine, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
 } from './clocheVues'
 
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
@@ -102,6 +101,7 @@ export default function NotificationBell() {
   // (`useDocumentTitle` dans la page elle-même) : on réapplique le préfixe
   // juste après pour qu'il survive à la navigation.
   const location = useLocation()
+  useOuvertureSuivie()
   // VX86 — même hook que le badge nav Sidebar et la carte Dashboard : un seul
   // total cohérent affiché partout.
   const { total: approbationsTotal, loading: approbationsLoading, error: approbationsError, relire: relireApprobations } = useApprobationsCount()
@@ -288,7 +288,7 @@ export default function NotificationBell() {
       toastErreurNonAffichee(err, 'Le geste n’a pas été enregistré. Réessayez.')
     })
   }
-  const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), 'Terminé.')
+  const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), messageTermine(n))
   const reporter = (n, c) => retirer(
     n, (id) => notificationsApi.reporter(id, c.report), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
 

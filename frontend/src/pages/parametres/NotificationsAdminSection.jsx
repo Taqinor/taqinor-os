@@ -11,6 +11,7 @@ import toutesLesPages from './toutesLesPages'
 import Chiffres from '../../features/notifications/admin/Chiffres'
 import CiblesAnnonce from '../../features/notifications/admin/CiblesAnnonce'
 import { AUCUNE_CIBLE, cibleEnvoyee, cibleIncomplete } from '../../features/notifications/admin/cibles'
+import SuiviEnvois from '../../features/notifications/admin/SuiviEnvois'
 import DefautsRole from '../../features/notifications/admin/DefautsRole'
 import { formatDate } from '../../lib/format'
 import { toastErreurNonAffichee } from '../../lib/toast'
@@ -492,7 +493,7 @@ export default function NotificationsAdminSection() {
     <div>
       {!estAdmin && <PhraseLectureSeule />}
       <Chiffres />
-      {estAdmin && <DefautsRole />}
+      {estAdmin && <><SuiviEnvois /><DefautsRole /></>}
       <fieldset disabled={!estAdmin} className="contents">
       <RoutingRulesPanel />
       <CalendrierPanel />

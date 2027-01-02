@@ -172,3 +172,21 @@ describe('retirer du téléphone ce qui est traité', () => {
     expect(reste.close).not.toHaveBeenCalled()
   })
 })
+
+describe('sw.js — le toucher dit quelle notification s’ouvre', () => {
+  async function toucher(data) {
+    const openWindow = vi.fn()
+    vi.stubGlobal('self', { clients: { matchAll: () => Promise.resolve([]), openWindow } })
+    const attentes = []
+    ecouteurs.notificationclick({ action: '', notification: { data, close: vi.fn() }, waitUntil: (p) => attentes.push(p) })
+    await Promise.all(attentes)
+    return openWindow.mock.calls[0][0]
+  }
+
+  it('marque l’adresse ; une alerte de plusieurs dossiers ouvre la liste sans rien marquer', async () => {
+    expect(await toucher({ link: '/crm/leads?lead=4#notes', id: 12 })).toBe('/crm/leads?lead=4&notif=12.push#notes')
+    expect(await toucher({ link: '/chantiers/3', liens: ['/chantiers/3'], ids: [5, 6] })).toBe('/chantiers/3?notif=5-6.push')
+    expect(await toucher({ link: '/notifications', liens: ['/a', '/b'], ids: [1, 2] })).toBe('/notifications')
+    expect(await toucher({ link: '/taches' })).toBe('/taches')
+  })
+})

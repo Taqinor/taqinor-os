@@ -15,6 +15,7 @@ const { apiMock } = vi.hoisted(() => {
         { event_type: 'lead_assigned', event_label: 'Lead assigné', routable: false },
         { event_type: 'approval_requested', event_label: 'Approbation demandée', routable: true },
       ] })),
+      suivi: vi.fn(() => Promise.resolve({ data: { lignes: [], suite: false } })),
       chiffres: vi.fn(() => Promise.resolve({ data: [] })),
       defautsRole: vi.fn(() => Promise.resolve({ data: { roles: [], types: [] } })),
       reglerDefautsRole: vi.fn(),

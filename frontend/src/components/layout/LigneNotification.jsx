@@ -8,6 +8,7 @@ import {
 // Import direct, jamais le barrel `ui` : la cloche est chargée sur chaque page.
 import { initials } from '../../ui/Avatar'
 import { quandCourt, retourCourt } from '../../lib/format'
+import { texteDe } from './clocheVues'
 
 const ICONES = {
   ventes: FileText, finance: Banknote, chantier: HardHat, sav: Wrench,
@@ -17,16 +18,9 @@ const ICONES = {
 /** Un guillemet ou un « ? » ne part jamais seul à la ligne. */
 const insecable = (texte) => texte.replace(/ ([»?!:;])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
 
-/** Première ligne utile du texte, quand le serveur n'a pas posé de phrase. */
-function phraseDe(n) {
-  if (n.phrase) return n.phrase
-  if (n.objet) return n.title
-  return String(n.body || '').split('\n').find((l) => l.trim()) || ''
-}
-
 export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu, children }) {
   const Icone = ICONES[n.category] || (n.auteur_nom ? UserRound : Bell)
-  const phrase = insecable(phraseDe(n))
+  const phrase = insecable(texteDe(n))
   const fois = Math.max(n.count || 1, n.occurrences || 1)
   return (
     <div className={`nb-ligne${n.read ? '' : ' nb-ligne-non-lue'}${n.severity === 'critique' ? ' nb-ligne-critique' : ''}`}>
