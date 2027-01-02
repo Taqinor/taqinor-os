@@ -4,11 +4,12 @@
 // LeadDetailPage.
 //
 // Run : npx vitest run src/pages/crm/leads/LeadDetailPage.test.jsx
-import { describe, it, expect, vi, beforeAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import { memoriserFileLeads } from '../../../features/crm/fileLeads'
+import { amorcerFicheAdressee, prendreLectureAmorcee, oublierLectureAmorcee, FRAICHEUR_MS } from '../../../features/crm/lectureAmorcee'
 
 const etat = vi.hoisted(() => ({
   props: null,
@@ -169,6 +170,55 @@ describe('LeadDetailPage — L5F-218 flèches en pleine page, L5F-245 squelette'
     monter()
     expect(screen.getByRole('status', { name: 'Chargement de la page' })).toBeInTheDocument()
     expect(screen.queryByText(/Chargement du lead/)).toBeNull()
+  })
+})
+
+describe('LeadDetailPage — lecture partie au démarrage de l’appli (vitesse d’ouverture)', () => {
+  const monter = () => render(
+    <MemoryRouter initialEntries={['/crm/leads/12']}>
+      <Routes><Route path="/crm/leads/:id" element={<LeadDetailPage />} /></Routes>
+    </MemoryRouter>,
+  )
+  beforeEach(() => { oublierLectureAmorcee(); crmApi.getLead.mockClear() })
+  afterEach(() => oublierLectureAmorcee())
+
+  it('adresse d’une fiche : UNE lecture, partie avant la page, et la page la prend sans relire', async () => {
+    crmApi.getLead.mockImplementationOnce(() => Promise.resolve({ data: { id: 12, nom: 'Amorcée' } }))
+    amorcerFicheAdressee('/crm/leads/12')
+    expect(crmApi.getLead.mock.calls).toEqual([['12', { silencieuxExpiration: true, suppressErrorToast: true }]])
+    monter()
+    await screen.findByTestId('lead-workspace')
+    expect(etat.props.lead).toMatchObject({ id: 12, nom: 'Amorcée' })
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+  })
+
+  it('lecture amorcée en échec : la page lit elle-même', async () => {
+    crmApi.getLead.mockImplementationOnce(() => Promise.reject({ response: { status: 401 } }))
+    amorcerFicheAdressee('/crm/leads/12')
+    monter()
+    await screen.findByTestId('lead-workspace')
+    expect(crmApi.getLead).toHaveBeenCalledTimes(2)
+    expect(crmApi.getLead.mock.calls[1]).toEqual(['12'])
+  })
+
+  it.each([
+    ['une autre adresse', '/crm/leads', '12'],
+    ['la fiche d’un autre lead', '/crm/leads/30', '12'],
+  ])('%s : rien n’est pris, la page lit comme avant', (_cas, adresse, id) => {
+    amorcerFicheAdressee(adresse)
+    expect(prendreLectureAmorcee(id)).toBeNull()
+  })
+
+  it('la lecture amorcée ne sert qu’une fois, et pas si elle est trop ancienne', () => {
+    amorcerFicheAdressee('/crm/leads/12')
+    expect(prendreLectureAmorcee(12)).not.toBeNull()
+    expect(prendreLectureAmorcee(12)).toBeNull()
+    oublierLectureAmorcee()
+    const maintenant = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    amorcerFicheAdressee('/crm/leads/12')
+    maintenant.mockReturnValue(1000 + FRAICHEUR_MS + 1)
+    expect(prendreLectureAmorcee(12)).toBeNull()
+    maintenant.mockRestore()
   })
 })
 
