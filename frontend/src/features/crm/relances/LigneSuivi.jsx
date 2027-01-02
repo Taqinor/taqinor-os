@@ -439,7 +439,7 @@ export default function LigneSuivi(props) {
       </div>
       {/* F1 — pourquoi « Annuler » n'est pas offert : une phrase entière, SOUS le rang, comme « Fait aujourd'hui ». */}
       {motifFerme && <p className="cs-ligne__motif">{motifFerme}</p>}
-      {/* Affichée en disposition étroite seulement (46-suivi.css) : large, « Prochaine action » le dit. */}
+      {/* Affichée en disposition étroite, sous la seule ligne marquée (46-suivi.css) : large, « Prochaine action » le dit. */}
       {!ouvert && ligne.filter((code) => offre[code]?.directe && !offre[code].panneau && offre[code].suite).map((code) => (
         <p key={code} className="cs-ligne__effet" aria-hidden="true">{offre[code].libelle} : {offre[code].suite}</p>
       ))}
