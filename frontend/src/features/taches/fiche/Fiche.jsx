@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import {
-  Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
+  BellRing, Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
 } from 'lucide-react'
 
 import { frenchError } from '../../../lib/frenchError'
@@ -292,12 +292,17 @@ function Lien({ lien }) {
   )
 }
 
-function RappelOuvert({ rappel, onRepeter }) {
+/** Maquette rappel-ouvert — ce qui vient de sonner, dit et daté, et ses trois réponses sur une ligne. */
+function RappelOuvert({ rappel, aujourdhui, onRepeter }) {
+  const quand = rappel.jour && rappel.jour !== aujourdhui ? `${jourCourt(rappel.jour, aujourdhui)} ` : ''
   return (
-    <div className="fiche-rappel" role="group" aria-label="Ce rappel vient de sonner">
-      <button type="button" className="bouton second" onClick={() => onRepeter(rappel, { dans_minutes: 10 }, 'Rappel dans 10 min')}>Encore 10 min</button>
-      <button type="button" className="bouton second" onClick={() => onRepeter(rappel, { dans_minutes: 60 }, 'Rappel dans 1 h')}>Encore 1 h</button>
-      <button type="button" className="bouton second" onClick={() => onRepeter(rappel, { jour: ajouterJours(aujourdhuiIso(), 1), heure: '09:00' }, 'Rappel demain à 09:00')}>Demain 9 h</button>
+    <div className="fiche-sonne" role="group" aria-label="Ce rappel vient de sonner">
+      <p className="chiffres"><BellRing className="i i-16" aria-hidden="true" />{`Rappel · ${quand}${heure(rappel.heure)}`}</p>
+      <div className="puces">
+        <button type="button" className="puce" onClick={() => onRepeter(rappel, { dans_minutes: 10 }, 'Rappel dans 10 min')}>Encore 10 min</button>
+        <button type="button" className="puce" onClick={() => onRepeter(rappel, { dans_minutes: 60 }, 'Rappel dans 1 h')}>Encore 1 h</button>
+        <button type="button" className="puce" onClick={() => onRepeter(rappel, { jour: ajouterJours(aujourdhui, 1), heure: '09:00' }, 'Rappel demain à 09:00')}>Demain 9 h</button>
+      </div>
     </div>
   )
 }
@@ -560,7 +565,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const closeParErp = phraseCloseParErp(tache?.clos_par_erp)
   const fait = tache?.statut === 'fait' || Boolean(closeParErp) // TT-74 : fermée par l'ERP, elle se rouvre
   const abandonnee = tache?.statut === 'annule' && !closeParErp
-  const rappelEnvoye = (tache?.rappels ?? []).find((r) => r.statut === 'envoye')
+  // le DERNIER qui a sonné : celui de la veille ne se présente pas à la place de celui de ce matin
+  const instant = (r) => `${r.jour} ${r.heure}`
+  const rappelEnvoye = (tache?.rappels ?? []).filter((r) => r.statut === 'envoye').sort((a, b) => instant(b).localeCompare(instant(a)))[0]
   const rappelPose = phraseRappel(tache?.rappels, aujourdhui)
   const titre = saisie.titre ?? tache?.titre ?? ''
   const notes = saisie.notes ?? tache?.notes ?? ''
@@ -702,7 +709,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         {tache ? (
           <div className="fiche-corps">
             {conflit ? <BandeauConflit heure={heureDuConflit(conflit.actuel)} onGarder={garderLaMienne} onPrendre={prendreLautre} /> : null}
-            {rappelEnvoye && ['a_faire', 'en_attente'].includes(tache.statut) ? <RappelOuvert rappel={rappelEnvoye} onRepeter={repeter} /> : null}
+            {rappelEnvoye && ['a_faire', 'en_attente'].includes(tache.statut) ? <RappelOuvert rappel={rappelEnvoye} aujourdhui={aujourdhui} onRepeter={repeter} /> : null}
             {questionTitres ? (
               <div className="fiche-question" role="group" aria-label="Question sur l'écran verrouillé">
                 <p>Montrer le titre sur l'écran verrouillé ?</p>

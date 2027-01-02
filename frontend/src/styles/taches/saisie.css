@@ -319,6 +319,11 @@
 /* couture r2 — « après fait » (Répéter) : la case garde sa taille, collée à son libellé (`flex: 1` la centrait seule) */
 .tch .fiche-ajout input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--tch-accent); }
 .tch .fiche-ajout:has(input[type="checkbox"]) { color: var(--tch-texte); cursor: pointer; }
+.tch .fiche-sonne { margin: 4px 0 12px; padding: 12px 12px 12px 14px; border-radius: var(--tch-rayon-champ); background: var(--tch-accent-doux); }
+.tch .fiche-sonne p { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 0.9375rem; font-weight: 650; color: var(--tch-texte); }
+.tch .fiche-sonne p svg { color: var(--tch-accent); }
+.tch .fiche-sonne .puces { gap: 8px; }
+.tch .fiche-sonne .puce { background: var(--tch-surface); }
 .tch .fiche-rappel { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .tch .fiche-question {
   padding: 12px; border-radius: var(--tch-rayon-champ); background: var(--tch-panneau); margin-bottom: 8px;

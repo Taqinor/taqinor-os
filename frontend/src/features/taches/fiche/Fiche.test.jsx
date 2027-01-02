@@ -437,9 +437,20 @@ describe('TCH84 — fiche d\'une tâche', () => {
     monter()
     await screen.findByRole('button', { name: 'Encore 10 min' })
     expect(screen.getByRole('button', { name: 'Demain 9 h' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Ce rappel vient de sonner' })).toHaveTextContent('Rappel · 09:45')
     await user.click(screen.getByRole('button', { name: 'Encore 1 h' }))
     await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(31, { dans_minutes: 60 }))
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Rappel dans 1 h')
+  })
+
+  it('deux rappels ont sonné : la fiche parle du dernier', async () => {
+    const r = { ancre: '', decalage_jours: 0, statut: 'envoye' }
+    api.lireTache.mockResolvedValue({ data: { ...tache, rappels: [
+      { ...r, id: 30, jour: '2020-01-02', heure: '18:00' }, { ...r, id: 31, jour: AUJOURDHUI, heure: '09:45' }] } })
+    monter()
+    expect(await screen.findByRole('group', { name: 'Ce rappel vient de sonner' })).toHaveTextContent('Rappel · 09:45')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Encore 10 min' }))
+    await waitFor(() => expect(api.repeterRappel).toHaveBeenCalledWith(31, { dans_minutes: 10 }))
   })
 
   it('une tâche faite n\'offre plus de faire resonner son rappel', async () => {
