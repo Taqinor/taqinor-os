@@ -920,9 +920,14 @@ test.describe('les groupes ouverts au toucher', () => {
         await expect(texte).toBeVisible()
         await expect(texte).toHaveText(lu)
         await expect(pose).toHaveCSS('color', 'rgba(0, 0, 0, 0)')
-        const [t, i] = [await boite(texte), await boite(pose)]
-        expect(Math.abs(t.y - i.y)).toBeLessThanOrEqual(1)
-        expect(Math.abs(t.h - i.h)).toBeLessThanOrEqual(1)
+        // Les deux boîtes d'un même coup : entre deux lectures, la page défile encore.
+        const ecart = await pose.evaluate((el) => {
+          const i = el.getBoundingClientRect()
+          const t = el.parentElement.querySelector(':scope > .lw-lu__texte').getBoundingClientRect()
+          return { y: Math.abs(t.y - i.y), h: Math.abs(t.height - i.height) }
+        })
+        expect(ecart.y).toBeLessThanOrEqual(1)
+        expect(ecart.h).toBeLessThanOrEqual(1)
         await pose.focus()
         await expect(pose).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)')
         await expect(texte).toBeHidden()
