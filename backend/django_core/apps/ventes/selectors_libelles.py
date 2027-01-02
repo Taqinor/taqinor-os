@@ -63,6 +63,30 @@ def _factures_visibles(user):
     return scope_entite_queryset(qs, user, 'entite')
 
 
+def bons_commande_visibles(user):
+    """Bons de commande que ``user`` voit (règle de ``BonCommandeViewSet``)."""
+    from core.scoping import scope_queryset
+
+    from .models import BonCommande
+
+    return scope_queryset(BonCommande.objects.filter(company_id=user.company_id),
+                          user, ['devis__created_by'])
+
+
+def dossiers_reglementaires_visibles(user):
+    """Dossiers réglementaires que ``user`` voit : la société ; pour un lecteur
+    entré par ses chantiers, ceux de SES chantiers (``BorneAuChantierMixin``)."""
+    from .gardes_lecture import lecteur_sans_code_ventes
+    from .models import RegulatoryDossier
+
+    qs = RegulatoryDossier.objects.filter(company_id=user.company_id)
+    if not lecteur_sans_code_ventes(user):
+        return qs
+    from apps.installations.selectors import chantiers_visibles
+
+    return qs.filter(devis_id__in=chantiers_visibles(user).values('devis_id'))
+
+
 def _libelle_devis(devis):
     """« DEV-202611-0045 — Benali — 84 500,00 MAD TTC (envoyé) »."""
     from .selectors import montants_devis

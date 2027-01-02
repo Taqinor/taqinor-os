@@ -113,7 +113,7 @@ class ServiceInvitationTests(TestCase):
         self.assertEqual(invitation.expire_le.astimezone(dt.timezone.utc)
                          .strftime('%H:%M'), '23:00')
         corps = mail.outbox[-1].body
-        self.assertIn('09/09/2026 00:00', corps)
+        self.assertIn('09/09/2026 à 00:00', corps)
         self.assertNotIn('08/09/2026 23:00', corps)
 
     def test_inviter_role_invalide_retombe_sur_lecture(self):

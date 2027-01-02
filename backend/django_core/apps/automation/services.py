@@ -78,6 +78,34 @@ def journaliser_config(user, field, label, old=None, new=None):
                        exc_info=True)
 
 
+def etat_config(instance):
+    """Ce qui décide d'une automatisation ou d'une demande d'accord, champ par
+    champ (un choix est rendu par son nom). Nom et marche/arrêt ont leur
+    propre ligne."""
+    etat = {}
+    for f in instance._meta.concrete_fields:
+        if f.name in ('id', 'company', 'nom', 'enabled', 'date_creation',
+                      'date_modification'):
+            continue
+        valeur = getattr(instance, f.attname)
+        etat[f.name] = (str(dict(f.flatchoices).get(valeur, valeur))
+                        if f.choices else valeur)
+    return etat
+
+
+def journaliser_ecarts(user, genre, nom, avant, apres):
+    """Une ligne par champ réellement changé : sans elle, réécrire le texte
+    ou le destinataire d'un envoi automatique laissait au journal un avant et
+    un après identiques."""
+    from apps.parametres.journal_lisible import NOMS_CHAMPS
+    for champ, nouveau in apres.items():
+        if avant.get(champ) != nouveau:
+            libelle = NOMS_CHAMPS.get(champ, champ.replace('_', ' '))
+            journaliser_config(
+                user, f'rule:{champ}:{nom}', f'{genre} « {nom[:80]} » : {libelle}',
+                old=avant.get(champ), new=nouveau)
+
+
 def resume_webhook(trigger):
     """État AFFICHABLE d'un webhook entrant (jeton/secret masqués)."""
     return (f'règle #{trigger.rule_id}, '

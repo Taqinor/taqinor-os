@@ -507,8 +507,8 @@ class NotificationRoutingRuleViewSet(SettingsAuditedMixin, TenantMixin,
                                      viewsets.ModelViewSet):
     """FG4 — CRUD des règles de routage de notifications (admin uniquement).
 
-    Lecture : tout rôle (l'UI des paramètres de notification est accessible
-    à tous). Écriture : admin seulement (créer/modifier/supprimer les règles).
+    Lecture : palier de l'écran Paramètres (admin/responsable). Écriture : admin
+    seulement (créer, modifier, supprimer les règles).
     Tout est scopé à la société (TenantMixin). company est posée côté serveur."""
     audit_section, audit_libelle = 'notifications', 'Règle de routage'  # ASOC82
     queryset = NotificationRoutingRule.objects.all()
@@ -518,7 +518,7 @@ class NotificationRoutingRuleViewSet(SettingsAuditedMixin, TenantMixin,
 
     def get_permissions(self):
         if self.action in self.READ_ACTIONS:
-            return [IsAnyRole()]
+            return [IsAdminOrResponsableTier()]
         return [IsAdminRole()]
 
     def get_queryset(self):
@@ -602,13 +602,14 @@ class WorkingHoursConfigViewSet(SettingsAuditedMixin, mixins.UpdateModelMixin,
 
 @extend_schema_view(list=extend_schema(parameters=[
     _q('year', OpenApiTypes.INT, 'Année : fériés de cette année ou récurrents.')]))
-class HolidayViewSet(TenantMixin, viewsets.ModelViewSet):
+class HolidayViewSet(SettingsAuditedMixin, TenantMixin, viewsets.ModelViewSet):
     """FG5 — CRUD des jours fériés, scopé à la société courante.
 
     Lecture : tout rôle. Écriture/Suppression : admin seulement.
     company posée côté serveur dans perform_create.
     Filtre optionnel : ?year=2025 pour n'obtenir que les fériés actifs en 2025
     (date.year == 2025 OU recurrent_annuel)."""
+    audit_section, audit_libelle = 'notifications', 'Jour férié'  # TP-07
     queryset = Holiday.objects.all()
     serializer_class = HolidaySerializer
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
@@ -636,9 +637,6 @@ class HolidayViewSet(TenantMixin, viewsets.ModelViewSet):
                 qs = qs.filter(Q(date__year=yr) | Q(recurrent_annuel=True))
         return qs
 
-    def perform_create(self, serializer):
-        serializer.save(company=self.request.user.company)
-
 
 class _DecisionGabaritSerializer(serializers.Serializer):
     """Corps de ``decision`` : statut valide, motif = vraie chaîne (un nombre
@@ -652,7 +650,8 @@ class _DecisionGabaritSerializer(serializers.Serializer):
     _q('statut_approbation', OpenApiTypes.STR, "Statut d'approbation.",
        enum=list(WhatsAppTemplate.StatutApprobation.values)),
     _q('groupe', OpenApiTypes.STR, 'Groupe de gabarits.')]))
-class WhatsAppTemplateViewSet(TenantMixin, viewsets.ModelViewSet):
+class WhatsAppTemplateViewSet(SettingsAuditedMixin, TenantMixin,
+                              viewsets.ModelViewSet):
     """XMKT25 — Registre des gabarits BSP + cycle d'approbation Meta.
 
     Lecture : tout rôle (pour la sélection dans une campagne). Écriture
@@ -660,6 +659,7 @@ class WhatsAppTemplateViewSet(TenantMixin, viewsets.ModelViewSet):
     Une campagne ne peut choisir qu'un gabarit `statut_approbation=approuve`
     (appliqué côté service `approved_templates_for`, pas ici — ce viewset gère
     le registre lui-même)."""
+    audit_section, audit_libelle = 'notifications', 'Gabarit WhatsApp'  # TP-07
     queryset = WhatsAppTemplate.objects.all()
     serializer_class = WhatsAppTemplateSerializer
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
@@ -682,16 +682,22 @@ class WhatsAppTemplateViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.filter(groupe=groupe)
         return qs
 
-    def perform_create(self, serializer):
-        serializer.save(company=self.request.user.company)
+    def _tracer_statut(self, tpl, avant):
+        if tpl.statut_approbation != avant:
+            self._journaliser(
+                tpl.pk, 'modifié', nom=f' « {tpl.name} »',
+                old=f'statut_approbation={avant}',
+                new=f'statut_approbation={tpl.statut_approbation}')
 
     @extend_schema(request=None, responses=WhatsAppTemplateSerializer)
     @action(detail=True, methods=['post'], url_path='submit')
     def submit(self, request, pk=None):
         """Soumet le gabarit à l'approbation Meta (gated, no-op sans jeton)."""
         tpl = self.get_object()
+        avant = tpl.statut_approbation
         submit_template_for_approval(tpl, user=request.user)
         tpl.refresh_from_db()
+        self._tracer_statut(tpl, avant)
         return Response(self.get_serializer(tpl).data)
 
     @extend_schema(
@@ -703,6 +709,7 @@ class WhatsAppTemplateViewSet(TenantMixin, viewsets.ModelViewSet):
 
         Corps : { statut_approbation: 'approuve'|'rejete', motif_rejet? }."""
         tpl = self.get_object()
+        avant = tpl.statut_approbation
         corps = _DecisionGabaritSerializer(data=request.data)
         if not corps.is_valid():
             return Response(
@@ -712,6 +719,7 @@ class WhatsAppTemplateViewSet(TenantMixin, viewsets.ModelViewSet):
             tpl, corps.validated_data['statut_approbation'],
             motif_rejet=corps.validated_data.get('motif_rejet', ''))
         tpl.refresh_from_db()
+        self._tracer_statut(tpl, avant)
         return Response(self.get_serializer(tpl).data)
 
 

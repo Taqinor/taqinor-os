@@ -129,6 +129,67 @@ class PortailFaceAuBureauTests(_Societe):
                 compte.refresh_from_db()
                 self.assertEqual(compte.role_id, avant)
 
+    def test_aucun_detour_n_en_fait_un_collegue(self):
+        """Sans rôle, rôle vide, fonction, annuaire, revue des accès, remise à
+        niveau des rôles : le compte garde son rôle du portail."""
+        from django.core.management import call_command
+
+        from apps.accessreview.models import AccessReviewCampaign, AccessReviewItem
+        from apps.roles.models import Poste
+        from apps.roles.services import apply_role_to_user, remove_role_from_user
+
+        poste = Poste.objects.create(company=self.co, intitule='Commerciale', role=self.libre)
+        vide = self._role('Vide', [])
+        campagne = AccessReviewCampaign.objects.create(company=self.co, nom='Revue')
+        for sorte in self.externes:
+            with self._neuf(sorte) as compte:
+                role, adresse = compte.role_id, f'{A}users/{compte.pk}/'
+                for corps, champ in (({'role': None}, 'role'), ({'role': vide.pk}, 'role'),
+                                     ({'role': self.patron.role_id}, 'role'),
+                                     ({'fonction': poste.pk}, 'fonction')):
+                    resp = self.chef.patch(adresse, corps, format='json')
+                    self.assertEqual(resp.status_code, 400, corps)
+                    self.assertIn(champ, resp.data)
+                self.assertFalse(apply_role_to_user(compte, self.libre.pk))
+                self.assertFalse(remove_role_from_user(compte, role))
+                constat = AccessReviewItem.objects.create(
+                    company=self.co, campagne=campagne, user=compte, role_snapshot={'role_id': role})
+                self.assertEqual(self.chef.post(
+                    f'{A}accessreview/campaigns/{campagne.pk}/attester/',
+                    {'item': constat.pk, 'decision': 'revoque'}, format='json').status_code, 403)
+                compte.refresh_from_db()
+                self.assertEqual((compte.role_id, compte.fonction_id), (role, None))
+                # La fiche s'enregistre toujours : le rôle déjà porté est admis.
+                self.assertEqual(self.chef.patch(
+                    adresse, {'role': role, 'fonction': None}, format='json').status_code, 200)
+                CustomUser.objects.filter(pk=compte.pk).update(role=None, role_legacy='admin')
+                call_command('init_roles', verbosity=0)
+                compte.refresh_from_db()
+                self.assertIsNone(compte.role_id)
+
+    def test_il_n_entre_ni_dans_une_equipe_ni_a_sa_tete(self):
+        from apps.roles.models import EquipeOrg
+        for sorte in self.externes:
+            with self._neuf(sorte) as compte:
+                equipe = EquipeOrg.objects.create(company=self.co, nom='Bureau')
+                fiche = f'{A}roles/equipes/{equipe.pk}/'
+                for methode, adresse, corps, champ in (
+                        ('patch', fiche, {'chef': compte.pk}, 'chef'),
+                        ('patch', fiche, {'membres': [self.cible.pk, compte.pk]}, 'membres'),
+                        ('post', f'{A}roles/departements/',
+                         {'nom': 'Achats', 'responsable': compte.pk}, 'responsable'),
+                        ('patch', f'{A}users/{self.cible.pk}/',
+                         {'supervisor': compte.pk}, 'supervisor')):
+                    resp = getattr(self.chef, methode)(adresse, corps, format='json')
+                    self.assertEqual(resp.status_code, 400, (champ, resp.data))
+                    self.assertIn(champ, resp.data)
+                # Déjà membre : il n'empêche pas de renommer l'équipe ni de l'en retirer.
+                equipe.membres.add(compte)
+                self.assertEqual(self.chef.patch(
+                    fiche, {'nom': 'Siège', 'membres': [compte.pk]}, format='json').status_code, 200)
+                self.assertEqual(self.chef.patch(
+                    fiche, {'membres': [self.cible.pk]}, format='json').status_code, 200)
+
     def test_le_portail_d_un_autre_reste_ferme(self):
         for sorte in ACCUEIL:
             with self._neuf(sorte) as compte:

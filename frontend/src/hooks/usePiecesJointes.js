@@ -5,10 +5,10 @@ import { useCallback, useState } from 'react'
 import api from '../api/axios'
 import recordsApi from '../api/recordsApi'
 import { nomPropose } from '../lib/nomParlant'
-import { compressImage } from '../ui/file-utils'
+import { photoAEnvoyer } from '../lib/photoAEnvoyer'
 import { toast, useConfirmDialog } from '../ui/confirm'
 import { documentDejaLa } from '../features/ged/dejaLa'
-import useEnvois from './useEnvois'
+import useEnvois, { DELAI_ENVOI_MS } from './useEnvois'
 
 export const MAX_SIZE = 10 * 1024 * 1024 // la limite du serveur (`records/storage.py`)
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
@@ -38,33 +38,36 @@ function useNomsProposes(apres) {
   }]
 }
 
+// VX246(a) — les images sont compressées ; un PDF passe intact.
+const alleger = (file) => photoAEnvoyer(file, MAX_SIZE, { toujours: true })
+
 /** `apres()` est appelé quand la liste a changé. Rend la liste d'envoi, les
     noms proposés et les props de la zone de dépôt. */
 export function useAjoutPieces(model, id, apres) {
   const [noter, noms] = useNomsProposes(apres)
   const envoyerUn = useCallback(async (file, avancement) => {
-    // VX246(a) — les images sont compressées ; un PDF passe intact.
-    const toSend = await compressImage(file)
     const fd = new FormData()
     fd.append('model', model)
     fd.append('id', id)
-    fd.append('file', toSend)
+    fd.append('file', file)
     const { data } = await api.post('/records/attachments/', fd, {
       // La raison de l'échec est sur la ligne du fichier, pas dans une bulle.
       suppressErrorToast: true,
+      timeout: DELAI_ENVOI_MS,
       onUploadProgress: (e) => {
         if (e.total) avancement(Math.round((e.loaded / e.total) * 100))
       },
     })
     noter(data ?? {})
   }, [model, id, noter])
-  const envois = useEnvois(envoyerUn, apres, documentDejaLa)
+  const envois = useEnvois(envoyerUn, apres, documentDejaLa, alleger)
   return {
     envois,
     noms,
     deposer: {
       accept: ACCEPT,
       maxSize: MAX_SIZE,
+      allegees: true,
       disabled: envois.enCours,
       onChoix: (fichiers, refus) => envois.ajouter(fichiers, { refus }),
     },

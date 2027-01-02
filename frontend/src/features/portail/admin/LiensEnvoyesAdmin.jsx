@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, Link2, Send, Unlink } from 'lucide-react'
-import installationsApi from '../../../api/installationsApi'
 import portailApi from '../../../api/portailApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { formatDate, formatDateTime } from '../../../lib/format'
@@ -45,7 +44,7 @@ export default function LiensEnvoyesAdmin() {
   // Un lien mort est refait par la même lecture : le serveur en rend un neuf.
   const adresse = async (row) => (row.type === 'dossier'
     ? (await portailApi.dossier.lien(row.client)).data.url
-    : (await installationsApi.getLienClientIntervention(row.id)).data.url)
+    : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)).data.url)
 
   const copier = (row) => faire(row, async () => {
     const url = await adresse(row)
@@ -59,9 +58,9 @@ export default function LiensEnvoyesAdmin() {
   }, "Le lien n'a pas pu être copié.")
 
   const envoyer = (row) => faire(row, async () => {
-    const message = `Bonjour, voici votre page de suivi pour votre installation solaire : ${await adresse(row)}`
-    const { data } = await installationsApi.getLienWhatsappChantier(row.chantier, message)
-    setApercu({ message, url: null, wa_url: data?.wa_url ?? '', client: row.client_nom })
+    const { data } = await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)
+    if (data.wa_url) setApercu({ message: data.message, url: null, wa_url: data.wa_url, client: row.client_nom })
+    else toast.error(`${data.motif} Copiez le lien pour l'envoyer autrement.`)
     if (!row.ouvert) lire()
   }, "Le message n'a pas pu être préparé. Réessayez.")
 
@@ -104,7 +103,7 @@ export default function LiensEnvoyesAdmin() {
       cell: (_v, r) => {
         const pris = occupe === `${r.type}-${r.id}`
         if (r.annule) {
-          return <Link className="text-primary underline" to={`/chantiers?id=${r.chantier}`}>Chantier annulé : voir la fiche</Link>
+          return <Link className="font-medium underline" to={`/chantiers?id=${r.chantier}`}>Chantier annulé : voir la fiche</Link>
         }
         return (
           <span className="flex flex-wrap items-center gap-1.5">

@@ -1,6 +1,12 @@
 /* Ce que la liste des comptes dit de chacun, sans ouvrir de fiche (TR-28, TR-36). */
 import { formatDate } from '../../lib/format'
 import { quandEnMots } from '../../features/auth/quandEnMots'
+import { PORTEE_CLIENT, PORTEE_FOURNISSEUR, PORTEE_PARTENAIRE, porteeDe } from '../../features/portail/portalScope'
+
+const SORTES_EXTERNES = { [PORTEE_CLIENT]: 'Client', [PORTEE_FOURNISSEUR]: 'Fournisseur', [PORTEE_PARTENAIRE]: 'Partenaire' }
+
+/** « Client », « Fournisseur », « Partenaire », ou `undefined` pour une personne de l'équipe. */
+export const sorteExterne = (compte) => SORTES_EXTERNES[porteeDe(compte)]
 
 /** Au-delà, un compte actif sans connexion se signale. */
 export const JOURS_SANS_CONNEXION = 90

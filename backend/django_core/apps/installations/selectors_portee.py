@@ -156,6 +156,12 @@ def scoper_chantiers_lus(qs, user):
     return chantiers_du_compte(qs, user)
 
 
+def chantiers_lus(user):
+    """Les chantiers de sa société que ``user`` ouvre en lecture."""
+    from .models import Installation
+    return chantiers_du_compte(Installation.objects.filter(company_id=user.company_id), user)
+
+
 def chantiers_du_technicien_affecte(qs, user):
     """Rejeu C7 — seule ÉCRITURE ouverte au technicien affecté (cocher la
     check-list, en ligne et par la synchro terrain) : ``scoper_chantiers`` PLUS

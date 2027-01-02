@@ -15,6 +15,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { formatDateTime } from '../../../lib/format'
 import { Check, Banknote } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
+import useDroitMetier from '../../sav/useDroitMetier'
+import VirementsAnnonces from './VirementsAnnonces'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
 import { useConfirmDialog } from '../../../ui/confirm'
 import EtatChargementAdmin from './EtatChargementAdmin'
@@ -33,6 +35,7 @@ const STATUT_TONES = { initie: 'warning', paye: 'success', echoue: 'danger' }
 
 export default function PaiementsFacturePortailAdmin() {
   const { confirm } = useConfirmDialog()
+  const peutEncaisser = useDroitMetier('encaisser')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -90,7 +93,8 @@ export default function PaiementsFacturePortailAdmin() {
     { id: 'date_creation', header: 'Créé le', width: 170, accessor: (r) => formatDateHeure(r.date_creation) },
     {
       id: 'actions', header: '', width: 140, pinned: 'right', sortable: false, searchable: false, hideable: false,
-      cell: (_v, row) => (row.statut === 'initie' ? (
+      // Enregistre un règlement : le serveur exige le droit d'encaisser.
+      cell: (_v, row) => (row.statut === 'initie' && peutEncaisser ? (
         <Button variant="outline" size="sm" disabled={busyId === row.id}
                 onClick={() => rapprocher(row)}>
           <Check /> Rapprocher
@@ -101,9 +105,13 @@ export default function PaiementsFacturePortailAdmin() {
 
   return (
     <div className="flex flex-col gap-4">
+      <VirementsAnnonces />
+
+      <h2 className="font-display text-lg font-semibold">Paiements en ligne</h2>
       <p className="text-sm text-muted-foreground">
-        Les paiements que les clients ont annoncés depuis leur espace. Quand
-        un virement est arrivé en banque, « Rapprocher » le marque Payé.
+        Les paiements que les clients ont lancés depuis leur espace. Quand
+        l'argent est arrivé en banque, « Rapprocher » marque le paiement Payé.
+        {!peutEncaisser && ' Enregistrer un règlement demande le droit « Encaisser », que votre rôle n\'a pas.'}
       </p>
 
       <div className="flex items-center gap-2">

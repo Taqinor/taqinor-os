@@ -32,6 +32,11 @@ def demandes_lues(qs, user):
     return qs.filter(Q(created_by=user) | Q(chantier_id__in=chantiers.values('pk')))
 
 
+def demandes_du_compte(user):
+    """Les demandes de sa société que ``user`` lit."""
+    return demandes_lues(DemandeAchat.objects.filter(company_id=user.company_id), user)
+
+
 def lignes_lues(qs, user):
     """``qs`` (lignes) réduit aux demandes que ``user`` lit."""
     if lit_toutes_les_demandes(user):

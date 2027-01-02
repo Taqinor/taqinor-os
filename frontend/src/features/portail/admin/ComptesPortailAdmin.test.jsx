@@ -79,10 +79,33 @@ describe('ComptesPortailAdmin — PACT96', () => {
     expect(await screen.findByRole('option', { name: 'Omar Alaoui — +212600000000' })).toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: 'Nadia Alaoui — n@x.ma' }))
     await user.click(screen.getAllByRole('button', { name: 'Ouvrir un accès' })[0])
+    // F2 — la question est posée, rien n'est encore écrit.
+    await screen.findByText(/Ouvrir l'accès de Nadia Alaoui — n@x.ma/)
+    expect(portailApi.admin.comptes.creer).not.toHaveBeenCalled()
+    await confirmer('Ouvrir l’accès')
     await waitFor(() => expect(portailApi.admin.comptes.creer)
       .toHaveBeenCalledWith({ client: '5' }))
-    await confirmer('Ouvrir l’accès')
     await waitFor(() => expect(portailApi.admin.comptes.provisionnerAcces).toHaveBeenCalledWith(31))
+  })
+
+  it('F2 — annuler la question, ou un client sans e-mail : aucune ligne, aucun envoi', async () => {
+    portailApi.admin.comptes.liste.mockResolvedValue({ data: enveloppe([]) })
+    crmApi.getClients.mockResolvedValue({ data: [{ id: 5, nom: 'Alaoui', prenom: 'Nadia', email: 'n@x.ma' }, { id: 6, nom: 'Alaoui', prenom: 'Omar', telephone: '+212600000000' }] })
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    renderPage(<ComptesPortailAdmin />)
+    const choisirPuisOuvrir = async (nom) => {
+      await user.click(await screen.findByRole('combobox', { name: 'Client' }))
+      await user.click(await screen.findByRole('option', { name: nom }))
+      await user.click(screen.getAllByRole('button', { name: 'Ouvrir un accès' })[0])
+    }
+    await choisirPuisOuvrir('Nadia Alaoui — n@x.ma')
+    await confirmer('Annuler')
+    await choisirPuisOuvrir('Omar Alaoui — +212600000000')
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith(expect.stringMatching(/adresse e-mail du client/)))
+    expect(portailApi.admin.comptes.creer).not.toHaveBeenCalled()
+    expect(portailApi.admin.comptes.provisionnerAcces).not.toHaveBeenCalled()
+    erreur.mockRestore()
   })
 
   it('PT-47 — une ligne sans identifiant dit « Pas encore ouvert », sans interrupteur allumé', async () => {
@@ -297,5 +320,19 @@ describe('ADOC32 — toutes les pages des comptes portail', () => {
       .toHaveBeenCalledWith(1, { actif: false }))
     // Persistance : le rechargement relit TOUTES les pages et le statut révoqué.
     await waitFor(() => expect(portailApi.admin.comptes.liste.mock.calls.length).toBeGreaterThanOrEqual(4))
+  })
+})
+
+describe('BUR-2 — le responsable sans droit d\'administrateur', () => {
+  it('ferme un accès ; les gestes que le serveur lui refuse sont grisés et expliqués', async () => {
+    etatAdmin.admin = false
+    portailApi.admin.comptes.liste.mockResolvedValue({ data: enveloppe([{ id: 1, client: 12, client_nom: 'Omar Tazi',
+      email: 'o@exemple.ma', identifiant: '', actif: true, derniere_connexion: null, date_creation: '2026-08-01T10:00:00Z' }]) })
+    renderPage(<ComptesPortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('Omar Tazi').length).toBeGreaterThan(0))
+    for (const nom of [/Ouvrir l'accès/, /Copier l'adresse de connexion/]) {
+      screen.getAllByRole('button', { name: nom }).forEach((b) => expect(b).toBeDisabled())
+    }
+    expect(screen.getByText(/réservés à un administrateur/)).toBeInTheDocument()
   })
 })

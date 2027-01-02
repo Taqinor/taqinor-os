@@ -117,7 +117,7 @@ référence données/API.
 | Charge | R4-01 — lue dans `progression.charge` (ce qui RESTE, la même charge que l'Agenda et le Copilote) : « Reste : {h} » · « Reste : {h} pour {disponible} disponibles » · suffixes « · {n} sans durée » et, quand ce qui reste dépasse le disponible, « · {x} de trop » (« Reste : 4 h 30 pour 4 h disponibles · 30 min de trop ») ; aucune ligne sans minute restante ni tâche sans durée · à côté de Garder, en surcharge : « {h} pour {disponible} de libre » · « Durée totale inconnue : la plupart des tâches n'ont pas de durée. » |
 | Source du temps disponible | n'est plus écrite à l'écran (`disponible_minutes` est servi seul) |
 | Titres de sections | Essentiel · Toute la journée · Prévu · Ce soir · Proposé pour aujourd'hui · À revoir · En attente · Faites · Ailleurs dans l'ERP |
-| En-têtes repliés | « À revoir ({n}) » · « En attente ({n}) » + « · {e} à échéance » (échéance du jour ou dépassée) + « · {b} en attente d'une autre tâche » · « Faites ({n}) » |
+| En-têtes repliés | « À revoir ({n}) » · « En attente ({n}) » (ouverte d'elle-même dès qu'une relance est à faire) + « · {r} à relancer » + « · {e} à échéance » (échéance du jour ou dépassée) + « · {b} en attente d'une autre tâche » · « Faites ({n}) », le même nombre que l'en-tête ; les activités closes dans l'ERP : « {a} activités faites dans Mes activités » |
 | Toute la journée | « Visite — {nom} » · « Pose — {reference} » · « Intervention — {reference} » ; chacune « Ouvrir » ; prévue un jour passé et pas finie : « en retard, prévue le {JJ/MM} » au lieu de « Toute la journée » |
 | Prévu | « Suivi des relances : {nb} » ; repli « {n} activités ERP » ; bloc à heure « {HH:MM} » ; rendez-vous externe « {HH:MM}–{HH:MM} {titre} » + puce « {agenda} », sans case ni geste (lecture seule) |
 | Ligne proposée | puce « Aujourd'hui » à droite de chaque ligne (la garde seule ; le mot seul, sans icône ni « + » ; nom lu « Mettre « {titre} » aujourd'hui », R3-151) ; sous l'en-tête : « En tête : {raison de la 1re ligne}. » (prochaine action d'un projet de priorité haute : « En tête : priorité haute. ») |
@@ -301,7 +301,7 @@ Santé (`sante[].phrase`) :
 
 Vues « Jour · Semaine · Mois · À venir » ; « ← Aujourd'hui → » ; bande « Toute la journée » ; volet « À placer ({n}) »
 (vide : « Tout est placé ») ; le volet porte « Mes projets » (« ● {projet} ») en vue Jour comme en vue Semaine (le même
-nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » ; iPhone : bloc → « Déplacer »
+nombre « À placer · {n} » dans les deux) ; en vue Semaine il ajoute l'aide « Touche une tâche, puis un jour. » ; bloc sans durée « durée non estimée » ; chevauchement « +{n} » (une fois par groupe ; un bouton qui liste « {HH:MM} – {HH:MM} · {titre} », toucher : la fiche) ; passage de minuit : le lendemain, « Toute la journée » dit « {titre} · jusqu'à {HH:MM} » (tâche ou rendez-vous ; son titre seul s'il dure encore ce jour-là), jamais compté deux fois ; iPhone : bloc → « Déplacer »
 → créneau (une tâche de « À placer » choisie : bandeau collant en haut de la grille « Pose « {titre} » : touche un créneau »
 [Annuler] ; en mode placer, toucher un bloc déjà posé le déplace, nom lu « Déplacer {titre} · {plage} » ; un bloc posé choisi :
 « Touche un créneau pour déplacer {titre} » + « Annuler le déplacement », R3-132) ; ERP « Ouvrir dans le Calendrier » ; jour « Jour non travaillé » / « Férié » ; vide « Rien ce jour-là » ;
@@ -336,7 +336,8 @@ squelette tant que le jour n'est pas lu) ; un week-end où il a travaillé « {n
 entière au bureau) ; sinon « Jour non travaillé » · « Férié ». Rangée « Toute la journée » : par jour, deux puces au plus
 (l'ERP, les rendez-vous de journée entière, les tâches sans heure, puis « {titre} · échéance » pour une tâche dont c'est
 l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : ouvre le jour). Mois : la case du jour ajoute
-« · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ».
+« · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ». Un jour « Férié » qui porte des tâches les montre
+(au bureau sous le mot « Férié » ; sur iPhone ses points, la case restant grisée).
 
 Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 

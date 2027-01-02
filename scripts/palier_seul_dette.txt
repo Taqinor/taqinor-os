@@ -411,10 +411,6 @@ backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewS
 backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewSet.destroy
 backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewSet.partial_update
 backend/django_core/apps/reporting/dashboard_config_api.py::DashboardConfigViewSet.update
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.create
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.destroy
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.partial_update
-backend/django_core/apps/reporting/kpi_alertes.py::KpiAlerteViewSet.update
 backend/django_core/apps/reporting/saved_reports_api.py::SavedReportViewSet.create
 backend/django_core/apps/reporting/saved_reports_api.py::SavedReportViewSet.destroy
 backend/django_core/apps/reporting/saved_reports_api.py::SavedReportViewSet.partial_update

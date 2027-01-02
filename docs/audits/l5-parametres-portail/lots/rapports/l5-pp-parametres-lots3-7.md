@@ -116,6 +116,64 @@ Un Directeur monte une société vide, puis un Directeur et un Commercial respon
 
 **À vérifier en production** : M-0 a pu laisser « 30 jours » ou un délai fixe dans les conditions enregistrées. Paramètres → Modèles de documents le signale désormais.
 
+## Rôles et effets des réglages (02/01/2027, demande du bureau)
+
+Tableaux complets, tirés des tests : `l5-pp-parametres-roles-et-effets.md`.
+
+- **Rôle × section** : 59 sections, 256 routes, cinq rôles livrés. Jouées par le serveur (`tests_acces_par_role.py`) et par l'écran (`accesParRole.test.jsx`) depuis le même fichier, puis rejouées dans la vraie application au téléphone et à l'ordinateur.
+- **Rejeu réel** (62 adresses par compte, 390 et 1440 px) : conforme au tableau pour les cinq rôles, aucun débordement, aucune erreur. Trois lectures refusées restent, avec une phrase calme à l'écran : règles d'approbation (Achats, Commercial responsable), équipes et modèles de message (Leads, Technicien responsable). « Démonstration » ne paraît que dans une société de démonstration : non rejouée ici.
+- **Fermé au serveur, déjà caché à l'écran** : règles, exécutions, approbations et modèles d'automatisation, routage des notifications, alertes KPI, modèles de documents et d'e-mails, e-mail des ventes. Le forfait API demande aussi « gérer les intégrations » ; les réglages d'affichage, `parametres_modifier` ; les playbooks, un responsable.
+- **Écran** : Checklists, Étapes, Kits et Documentation terrain se lisent sans boutons pour un responsable, avec la raison. La page « Accès refusé » est celle de Rôles ; la nôtre (TP-30) est retirée.
+- **Effets** : chaque réglage est prouvé ou déclaré sans effet ; `tests_effets_couverture.py` refuse l'oubli.
+- **Ventes, Chantiers (TP-29)** : une adresse de Paramètres vise maintenant le champ (vérifié en vrai, téléphone et ordinateur). À brancher sur vos écrans : validité du devis `/parametres?onglet=devis#pe-validity` ; délai de visite `/parametres?onglet=devis#pe-delai-visite` ; délai d'installation `/parametres?onglet=devis#pe-delai-installation` ; horaires d'appel `/parametres?onglet=leads#pe-appel-heure-debut` ; cadence `/parametres?onglet=referentiels` ; niveaux de relance de facture `/parametres?onglet=messages` ; checklists `/parametres?onglet=checklists`. Le lien ne paraît qu'à qui voit la section (tableau ci-dessus).
+
+**Défauts vus, non corrigés (hors de nos fichiers)**
+
+- Stock : `jours_alerte_peremption` (`stock/tasks.py:341`) et `atp_horizon_jours` (`stock/selectors_negoce.py:31`) mis à 0 redeviennent 30. Lu dans le code ; aucun écran ne les règle.
+- Ventes : « Tolérance » (kWh) ne change aucune facture ; `validite_onepage` est sans effet avec les conditions générales livrées.
+- Chantiers et SAV : ignorent la visibilité réglée dans Statuts.
+- Messages `j9_validite`, `j14_pause`, `offre_reda` : ne partent que s'ils sont affectés à une étape de la cadence.
+- Bandeau de maintenance : description seulement pendant, impact seulement avant.
+- Rôles et connexion : les gestes de démonstration demandent `is_staff`, que `/auth/me` ne dit pas ; un Directeur qui ne l'est pas voit des boutons que le serveur refuse.
+
+**Import, export et journal (02/01/2027, partie c)**
+
+- **Un test par réglage** (`tests_journal_sensible.py`, 47) : changé à l'écran, puis lu par un autre Directeur au journal avec le nom de l'auteur, l'heure, l'avant et l'après. Couverts : RIB, banque, instructions de paiement, raison sociale, adresse, ICE, RC, IF, patente, CNSS, conditions générales, remise, commission, TVA, validité, rappel, séance, durée du journal, rôle d'une personne, droits d'un rôle, chacun des messages au client à interrupteur, messages, e-mails, textes de documents, niveaux de relance, automatisations, routage, jours fériés, gabarits WhatsApp. RIB, banque, rôle et droits préviennent aussi les Directeurs ; les autres non (D-PP-43). Les réglages que le fichier peut porter sont rejoués par import.
+- **Corrigé** : réécrire le texte ou le destinataire d'une automatisation laissait un avant et un après identiques ; jours fériés et gabarits WhatsApp ne laissaient rien ; « Taux de TVA : modification » ne disait pas lequel. Vu en rejouant l'écran (1440 et 390 px) : « Body », « Subject » en anglais, et une seconde ligne par automatisation à l'avant et l'après identiques ; corrigés, rejoués.
+- **Export** : il oubliait une cinquantaine de réglages simples et les messages coupés, sans le dire. Il les emporte et l'import les rend, comparés un par un. Les 43 champs laissés de côté ont chacun leur raison (`PROFIL_NON_EXPORTE`) ; un champ neuf non classé échoue. Un RIB mis dans le fichier est ignoré, et l'aperçu le dit. L'écran dit ce que le fichier ne contient pas.
+- **Registre des effets** : 15 réglages manquaient, dont le taux d'intérêt et les frais fixes des relances, imprimés sur la lettre au client. Prouvés. Un modèle cité l'est maintenant en entier. Ces deux-là n'ont aucun écran : seule l'API les change.
+
+**Demandes aux autres modules (jouées en test le 02/01/2027)**
+
+1. **Sécurité, lecture trop ouverte.** Quatre lectures répondent 200 à un Commercial et à un Technicien, dont l'écran est caché :
+
+| fichier | requête |
+|---|---|
+| `core/backup.py:1091` `mes_sauvegardes_view` | `GET /api/django/core/mes-sauvegardes/` |
+| `core/usage_limits.py:183` `usage_view` | `GET /api/django/core/usage-limites/` |
+| `core/views.py:1099` `ScheduledExportViewSet.get_permissions` | `GET /api/django/core/scheduled-exports/` |
+| `core/views.py:1452` `BrandedTemplateViewSet.get_permissions` | `GET /api/django/core/branded-templates/` |
+
+   Correction proposée : `[IsAuthenticatedInterne, IsAdminOrResponsableTier]` sur la lecture, dans cet ordre (un compte portail garde sa phrase, `tests.test_asec51_portail_defaut`). Les tests de `core` qui lisent en simple utilisateur passent à un responsable. Ensuite, retirer les quatre raisons « demandée à Sécurité » de `contract_samples/tables/acces_par_role.json`.
+
+2. **Écritures sans aucune trace** (ni journal des réglages, ni journal d'audit). Création 201 puis modification 200, zéro ligne :
+
+| propriétaire | route | pourquoi c'est sensible |
+|---|---|---|
+| Ventes | `ventes/plans-commission/` | ce que gagne une personne |
+| Chantiers (Achats) | `installations/regles-approbation-achat/` | qui approuve, à partir de quel montant |
+| Sécurité (`core`) | `core/scheduled-exports/` | des données partent vers l'extérieur |
+| Sécurité (`core`) | `core/branded-templates/` | modèles de la marque |
+| Leads (CRM) | `crm/message-templates/`, `crm/equipes/`, `crm/playbooks/` | textes envoyés aux clients, équipes |
+| Analyse | `reporting/kpi-alertes/` | qui est prévenu |
+| Sécurité (`customfields`) | `custom-fields/definitions/` en modification (la création est tracée) | champs de toutes les fiches |
+
+   Correction proposée : `SettingsAuditedMixin` (`apps/parametres/views_common.py`) devant la vue, avec `audit_section` et `audit_libelle`. Pour `core`, qui ne peut pas importer une application : ajouter le modèle à `apps/audit/modeles_suivis.py`.
+
+**Gardes rouges reçues de la branche assemblée** (pas à nous) : `features/lien/useBrouillon.js` avale une erreur et `api/portailApi.js:102, 114`, `TicketSuiviPage.jsx:69` illisibles par la garde des paramètres (Portail) ; `taches/services/planification.py:117` `etat_minimal` sans appelant et une entrée gelée de trop (Tâches) ; `sav/services.py` grossit de 5 lignes (SAV). `/mon-compte` absent de `acces_ecrans.json` : déjà corrigé sur `l5-pp/notifications-lot1`.
+
+**À décider** : le registre CNDP refuse deux lignes au même code ; une ligne ne peut donc être ni corrigée ni désactivée.
+
 ## Tâches faites
 
 | tâche | commit |

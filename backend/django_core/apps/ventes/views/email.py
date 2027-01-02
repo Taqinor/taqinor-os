@@ -2,7 +2,7 @@ from drf_spectacular.utils import extend_schema
 from .. import openapi_shapes as SH
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from authentication.permissions import IsAnyRole
+from authentication.permissions import IsAdminOrResponsableTier
 import logging
 
 logger = logging.getLogger(__name__)
@@ -18,7 +18,7 @@ WRITE_ACTIONS = ['create', 'update', 'partial_update']
 
 @extend_schema(responses=SH.EmailConfigResponse)
 @api_view(['GET'])
-@permission_classes([IsAnyRole])
+@permission_classes([IsAdminOrResponsableTier])
 def email_config(request):
     """N87 — État du compte d'envoi email (lecture seule, informatif).
 

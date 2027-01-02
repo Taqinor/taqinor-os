@@ -124,8 +124,11 @@ test('module « visites » : perm visites_voir + permRepliPalier + palier élarg
 
 test('parametres : journal_activite_voir est un ET strict (pas de permRepliPalier)', () => {
   const src = lire('..', 'features', 'parametres', 'module.config.jsx')
-  assert.match(src, /roles: \['normal', 'responsable', 'admin'\],\s*\n\s*perm: 'journal_activite_voir'/)
-  assert.doesNotMatch(src, /permRepliPalier/)
+  assert.match(src, /roles: \['normal', 'responsable', 'admin'\],\s*\n\s*perm: 'journal_activite_voir',\s*\n\s*\}/)
+  // TP-30 — d'autres pages de Paramètres portent le repli ; les routes du journal, jamais.
+  const routesJournal = src.match(/\{[^{}]*perm: 'journal_activite_voir'[^{}]*\}/g)
+  assert.equal(routesJournal.length, 2)
+  for (const r of routesJournal) assert.doesNotMatch(r, /permRepliPalier/)
 })
 
 test('reporting : journal_activite_voir est un ET strict (pas de permRepliPalier)', () => {

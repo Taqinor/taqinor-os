@@ -442,6 +442,13 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Rappel dans 1 h')
   })
 
+  it('une tâche faite n\'offre plus de faire resonner son rappel', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'fait', rappels: [{ id: 31, jour: AUJOURDHUI, heure: '09:45', ancre: '', decalage_jours: 0, statut: 'envoye' }] } })
+    monter()
+    await screen.findByRole('button', { name: 'Rouvrir' })
+    expect(screen.queryByRole('button', { name: 'Encore 10 min' })).toBeNull()
+  })
+
   it('une tâche sans rappel envoyé n\'a pas la rangée « Encore »', async () => {
     monter()
     await screen.findByRole('textbox', { name: 'Titre' })

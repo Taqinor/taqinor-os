@@ -29,7 +29,7 @@ from .destinataires import (
 )
 from .gabarit import (
     accorde, au_format, champs_de_ligne, cle_d_approbation, push_discret)
-from .types_evenements import EventType
+from .types_evenements import POUR_LE_PORTAIL, EventType
 
 logger = logging.getLogger(__name__)
 
@@ -154,12 +154,20 @@ def _branded_html(company, sujet, corps, **pied):
         return ''
 
 
+MOTIF_PORTAIL = 'Vous recevez cet e-mail parce que vous avez un espace client chez nous.'
+
+
 def pied_de_l_email(event_type, link, instance=None):
     """NT-48 — le bouton, le motif et le réglage d'un e-mail. Sans adresse
     publique de l'ERP (``PUBLIC_BASE_URL``) ni bouton ni lien : un lien
     relatif ne s'ouvre pas dans une messagerie."""
     from django.conf import settings
     base = (getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
+    if event_type in POUR_LE_PORTAIL:
+        # TXT-1 — lu par un client : les réglages de l'ERP lui sont fermés.
+        return {'motif': MOTIF_PORTAIL, **(
+            {'bouton': ('Ouvrir votre espace client', f'{base}{link}')}
+            if base and link and str(link).startswith('/') else {})}
     type_ = dict(EventType.choices).get(event_type, event_type)
     motif = instance.get_reason_display() if (
         instance is not None and instance.reason) else ''
