@@ -336,6 +336,7 @@ export async function enfilerPoint(tache, point, etat, f = fileTaches()) {
 /** UN envoi à la fois, dans l'ordre des gestes : une coche en ligne et un rejeu de la file ne se doublent jamais (une
  *  réponse lente, ou un rejeu, remettait sinon un état dépassé). */
 let tour = Promise.resolve()
+const enVol = new Set() // les coches en ligne qui attendent leur réponse : gardées, mais rien n'est « en attente d'envoi »
 function aSonTour(travail) {
   const suite = tour.then(travail)
   tour = suite.catch(() => {})
@@ -351,18 +352,30 @@ export async function cocherPoint(tache, point, fait, points = []) {
   const f = fileTaches()
   const faits = points.filter((p) => (p.id === point.id ? fait : p.fait)).length
   const garde = garderPoint(tache, point, { fait, faits, cle }, f)
+  const auteur = compte.userId
   const enFile = async () => {
+    enVol.delete(cle)
     await retirerOps((await garde).anciens, f)
     notifier()
-    proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `${fait ? 'Fait' : 'Rouvert'} : ${point.libelle}` })
+    if (auteur === compte?.userId) proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `${fait ? 'Fait' : 'Rouvert'} : ${point.libelle}` })
     return { data: { enFile: true, opId: cle } }
   }
   if (!estEnLigne()) return enFile()
-  garde.catch(() => {})
+  enVol.add(cle)
+  const gardee = garde.catch(() => null) // stockage de l'appareil refusé : la coche part quand même
   return aSonTour(async () => {
-    const { anciens } = await garde
+    const etat = await gardee
+    if (!etat) {
+      if (auteur !== compte?.userId) return { data: {} }
+      return envoi({ proprietaire: auteur })
+    }
+    const { anciens } = etat
     const op = (await f.pending()).find((x) => x.client_op_id === cle)
-    if (!op) return { data: {} } // déjà parti avec la file, ou dépassé par un geste plus récent
+    if (!op) { // déjà parti avec la file, ou dépassé par un geste plus récent : les états d'avant le sont aussi
+      await retirerOps(anciens, f)
+      if (anciens.length) notifier()
+      return { data: {} }
+    }
     const { userId, companyId } = op.payload
     if (userId !== compte?.userId || companyId !== compte.companyId) return { data: { enFile: true, opId: cle } }
     try {
@@ -375,7 +388,7 @@ export async function cocherPoint(tache, point, fait, points = []) {
       await retirerOps([cle], f)
       throw err
     }
-  })
+  }).finally(() => { if (enVol.delete(cle)) notifier() })
 }
 
 /** Un report fondu qui ne dit rien de l'heure garde ce que le précédent en disait (effacée, ou choisie). */
@@ -441,13 +454,20 @@ const demarquerSociete = (f) => majAtomique(f.store, (ops) => ops.map((op) => {
   return reste
 }))
 
+/** Un point n'a qu'un état à envoyer, le dernier : un plus ancien, resté après un refus, repartirait après lui. */
+async function garderLesDerniersPoints(f) {
+  const ops = await pointsEnFile(f)
+  const dernier = new Map(ops.map((op) => [op.payload.pointId, op.client_op_id]))
+  await retirerOps(ops.map((op) => op.client_op_id).filter((id) => ![...dernier.values()].includes(id)), f)
+}
+
 /**
  * Rejoue la file. Rend `{ flushed, failed, remaining, jetees }`. Hors ligne ou sans compte : ne fait rien.
  * `jetees` = les ops retirées parce qu'elles venaient d'un autre compte.
  */
 export async function rejouerFile(f = fileTaches()) {
   if (!compte || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null
-  const resultat = await aSonTour(() => (compte ? demarquerSociete(f).then(() => enchainer(f)) : null)).catch(() => null)
+  const resultat = await aSonTour(() => (compte ? demarquerSociete(f).then(() => garderLesDerniersPoints(f)).then(() => enchainer(f)) : null)).catch(() => null)
   const retirees = jetees.splice(0)
   notifier()
   return resultat ? { ...resultat, jetees: retirees } : null
@@ -484,7 +504,7 @@ export async function etatFile(f = fileTaches()) {
   const ops = await f.pending()
   const carte = conflits()
   return {
-    enAttente: ops.filter((op) => !op.serverError).length,
+    enAttente: ops.filter((op) => !op.serverError && !enVol.has(op.client_op_id)).length,
     refusees: ops.filter((op) => op.serverError && !carte.has(op.client_op_id)),
     conflits: ops.filter((op) => carte.has(op.client_op_id)).map((op) => ({ opId: op.client_op_id, ...carte.get(op.client_op_id) })),
   }

@@ -197,6 +197,43 @@ describe('Fondateur, 02/01/2027 — un point de check-list se coche sans réseau
     }
   })
 
+  it('un vieil état refusé ne repart jamais après le dernier, même parti avec la file', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockRejectedValue(erreurHttp(400, { detail: 'non' }))
+    await rejouerFile(file) // le vieil état reste marqué
+    await enfilerCoche(7, file)
+    let ouvrir
+    api.terminerTache.mockImplementationOnce(() => new Promise((ok) => { ouvrir = () => ok({ data: {} }) }))
+    const ecrits = []
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockImplementation(async (_id, { fait }) => { ecrits.push(fait); return { data: {} } })
+    const rejeu = rejouerFile(file)
+    await vi.waitFor(() => expect(ouvrir).toBeTruthy())
+    const coche = cocherPoint(tache, { ...point, fait: true }, false)
+    await vi.waitFor(async () => expect(await file.count()).toBe(3))
+    ouvrir()
+    await Promise.all([rejeu, coche])
+    await rejouerFile(file)
+    expect([ecrits.at(-1), await file.count()]).toEqual([false, 0])
+  })
+
+  it('en ligne : rien n\'est « en attente d\'envoi » pendant la réponse ; stockage refusé, la coche part quand même', async () => {
+    let repondre
+    api.modifierPoint.mockImplementationOnce(() => new Promise((ok) => { repondre = () => ok({ data: {} }) }))
+    const un = cocherPoint(tache, point, true)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    expect([await file.count(), (await etatFile()).enAttente]).toEqual([1, 0])
+    repondre()
+    await un
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockResolvedValue({ data: {} })
+    vi.spyOn(file, 'enqueue').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    await cocherPoint(tache, point, true)
+    expect(api.modifierPoint).toHaveBeenCalledTimes(1)
+  })
+
   it('gardée sur l\'appareil dès l\'appui, même quand la précédente n\'a pas répondu ; jamais envoyée sous un autre compte', async () => {
     let repondre
     api.modifierPoint.mockImplementationOnce(() => new Promise((ok) => { repondre = () => ok({ data: {} }) }))

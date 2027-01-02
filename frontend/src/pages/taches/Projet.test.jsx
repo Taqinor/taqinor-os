@@ -791,6 +791,29 @@ describe('Raccord F2 — Un projet : le menu ⋯ d\'une ligne passe par le gesti
     expect(api.lireVueProjet).toHaveBeenCalledTimes(1) // jamais relue : une lecture lente remettrait un état dépassé
   })
 
+  it('supprimer une tâche de « Faites » dépliée : la ligne et les nombres suivent, « Annuler » les remet', async () => {
+    const vue = reponseContrat('taches', 'projet_vue')
+    const n = vue.data.faites_nb
+    api.lireVueProjet.mockResolvedValue(vue)
+    api.listerToutesLesTaches.mockResolvedValue([{ ...vue.data.sections[0].taches[0], id: 501, titre: 'Ancienne faite', statut: 'fait' }])
+    api.supprimerTache.mockResolvedValue({ data: { geste_id: 94 } })
+    monter()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const zone = await screen.findByRole('region', { name: 'Faites' })
+    const entete = () => within(zone).getAllByRole('button')[0]
+    await user.click(entete())
+    await user.click(await within(zone).findByRole('button', { name: 'Actions pour « Ancienne faite »' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer' })).getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(within(zone).queryByText('Ancienne faite')).toBeNull())
+    expect(screen.getByText('11 sur 19')).toBeInTheDocument()
+    expect(entete()).toHaveTextContent(`Faites${n - 1}`)
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(await within(zone).findByText('Ancienne faite')).toBeInTheDocument()
+    expect(screen.getByText('12 sur 20')).toBeInTheDocument()
+    expect(entete()).toHaveTextContent(`Faites${n}`)
+  })
+
   it('CONC — faite sur un autre écran : « Plus tard » est refusé, dit une seule fois, la vue se relit', async () => {
     api.planifierTache.mockRejectedValue(Object.assign(new Error('409'), {
       response: { status: 409, data: { detail: 'Déjà faite sur un autre écran.', code: 'deja_close' } },

@@ -502,8 +502,17 @@ export default function Projet() {
     maj: (id, champs) => setVue((v) => (v ? remplacerTache(v, { id, ...champs }) : v)),
     retirer: (item) => {
       let place = null
-      setVue((v) => { place = v ? placeDe(v, item.id) : null; return place ? compteursApresRetrait(sansTache(v, item.id), place.tache, place.sectionId, -1) : v })
-      return () => setVue((v) => (v && place ? compteursApresRetrait(remettreTache(v, place), place.tache, place.sectionId, 1) : v))
+      // une ligne de « Faites » dépliée n'est pas dans la vue : seuls ses nombres et cette liste changent
+      const compter = (v, sens) => (place ? compteursApresRetrait(v, place.tache, place.sectionId, sens)
+        : { ...compteursApresRetrait(v, item, item.section?.id ?? null, sens), faites_nb: (v.faites_nb ?? 0) + (item.statut === 'fait' ? sens : 0) })
+      setVue((v) => {
+        if (!v) return v
+        place = placeDe(v, item.id)
+        return { ...compter(sansTache(v, item.id), -1), faites_retirees: [...(v.faites_retirees ?? []), item.id] }
+      })
+      return () => setVue((v) => (v ? {
+        ...compter(remettreTache(v, place), 1), faites_retirees: (v.faites_retirees ?? []).filter((x) => x !== item.id),
+      } : v))
     },
     sortApres: (code, item, valeurs) => code === 'deplacer' && valeurs.projet_id !== Number(id),
   })

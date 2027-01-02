@@ -132,7 +132,7 @@ function Faites({ vue, aujourdhui, poignees, chargerFaites }) {
       {ouvert && !echec && liste === null ? <div className="squelette" role="status" aria-label="Chargement" /> : null}
       {ouvert && liste ? (
         <div className="liste" role="list">
-          {liste.map((t) => (
+          {liste.filter((t) => !vue.faites_retirees?.includes(t.id)).map((t) => (
             <LigneTache key={`${t.type}:${t.id}`} item={t} contexte="projet" aujourdhui={aujourdhui}
               onTerminer={poignees.onTerminer} onOuvrir={poignees.onOuvrir} onAction={poignees.onAction} onAnnonce={poignees.onAnnonce} />
           ))}
