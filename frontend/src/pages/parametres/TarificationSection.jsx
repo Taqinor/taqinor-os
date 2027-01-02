@@ -322,7 +322,7 @@ export default function TarificationSection() {
 
       {/* Force motrice / agricole */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Force motrice / agricole" ancrage={ancre('Force motrice / agricole')}
                {...etatPli('force_motrice_prix_kwh_ttc')}
                valeurs={resumeForceMotrice(form)}>
@@ -338,7 +338,7 @@ export default function TarificationSection() {
 
       {/* Surplus injecté */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Surplus injecté" ancrage={ancre('Surplus injecté')}
                {...etatPli('surplus_injecte_compense', 'surplus_prix_kwh_ttc')}
                valeurs={resumeSurplus(form)}>
@@ -381,7 +381,7 @@ export default function TarificationSection() {
 
       {/* Productible / PVGIS */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Productible & irradiation (PVGIS)" ancrage={ancre('Productible & irradiation (PVGIS)')}
                {...etatPli('pvgis_actif', 'productible_manuel_kwh_kwc', 'inclinaison_defaut_deg', 'azimut_defaut_deg')}
                valeurs={resumeProductible(form)}>
@@ -983,7 +983,7 @@ function ReglagesLot5({
     <>
       {/* CALX274/275 — tranches horaires (par saison) et leurs tarifs */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Tranches horaires et leurs tarifs" ancrage={ancre('Tranches horaires et leurs tarifs')}
                {...etatPli('tou_heures', 'tou_tarifs', 'tou_source', 'tou_date_source')}
                valeurs={resumeHoraire(lot5)}>
@@ -1042,7 +1042,7 @@ function ReglagesLot5({
 
       {/* CALX276 — mécanisme de compensation du surplus */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Mécanisme de compensation du surplus" ancrage={ancre('Mécanisme de compensation du surplus')}
                {...etatPli('mecanisme_compensation', 'report_periode', 'plafond_annuel_kwh', 'ratio_compensation')}
                valeurs={resumeCompensation(lot5)}>
@@ -1069,7 +1069,7 @@ function ReglagesLot5({
 
       {/* CALX277 — structure de la grille */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Structure du tarif" ancrage={ancre('Structure du tarif')}
                {...etatPli('structure_tarif', 'pays_tarif', 'prix_unique_kwh', 'poste_haut', 'poste_bas')}
                valeurs={resumeStructure(lot5)}>
@@ -1099,7 +1099,7 @@ function ReglagesLot5({
 
       {/* CALX278 — taxes et charge minimale */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Taxes et charge minimale" ancrage={ancre('Taxes et charge minimale')}
                {...etatPli('prix_incluent_taxes', 'taxes', 'charge_minimale_mad_jour')}
                valeurs={resumeTaxes(lot5)}>
@@ -1153,7 +1153,7 @@ function ReglagesLot5({
 
       {/* CALX279 — indexation annuelle */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Indexation annuelle du tarif" ancrage={ancre('Indexation annuelle du tarif')}
                {...etatPli('indexation_tarif_pct_an', 'indexation_source')}
                valeurs={resumeIndexation(lot5)}>
@@ -1174,7 +1174,7 @@ function ReglagesLot5({
 
       {/* CALX284 — fiscalité et amortissement */}
       <Card>
-        <CardContent className="py-2">
+        <CardContent className="py-2 sm:py-2">
           <Pli titre="Fiscalité et amortissement" ancrage={ancre('Fiscalité et amortissement')}
                {...etatPli('taux_imposition_pct', 'amortissement_mode', 'amortissement_duree_ans',
              'amortissement_coefficient', 'fiscalite_source')}
@@ -1325,7 +1325,7 @@ function ReglagesPompage({
   )
   return (
     <Card>
-      <CardContent className="py-2" data-testid="tarif-pompage">
+      <CardContent className="py-2 sm:py-2" data-testid="tarif-pompage">
         <Pli titre="Pompage agricole" ancrage={ancre('Pompage agricole')}
              {...etatPli('charges_pompage_solaire', 'regle_fda_pompage')}
              valeurs={resumePompage(pompage)}>
@@ -1468,7 +1468,7 @@ function ReglagesCi({
 }) {
   return (
     <Card>
-      <CardContent className="py-2" data-testid="tarif-ci">
+      <CardContent className="py-2 sm:py-2" data-testid="tarif-ci">
         <Pli titre="Études commerciales et industrielles" ancrage={ancre('Études commerciales et industrielles')}
              {...etatPli('sensibilites_ci', 'mention_credit_bail_source', 'mention_credit_bail_autorisee')}
              valeurs={resumeCi(ci)}>

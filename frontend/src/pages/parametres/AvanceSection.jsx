@@ -376,7 +376,7 @@ export default function AvanceSection({
       {/* FG22 — Politique de sécurité (mot de passe & verrouillage), par
           société. Tous les défauts sont inertes : rien ne change tant que
           vous ne durcissez pas la politique. */}
-      <CarteSection className="py-2">
+      <CarteSection className="py-2 sm:py-2">
         <Pli titre="Sécurité — mots de passe & verrouillage" valeurs={resumeSecurite} signal={profileError}
              ouvre={refuse('password_min_length', 'lockout_max_attempts', 'lockout_duration_minutes',
                'password_expiry_days', 'audit_retention_days', 'password_require_complexity')}>
@@ -423,7 +423,7 @@ export default function AvanceSection({
       </CarteSection>
 
       {/* Logique de devis (avancé) — paramètres implicites du générateur (D5) */}
-      <CarteSection className="py-2">
+      <CarteSection className="py-2 sm:py-2">
         <Pli titre="Logique de devis (avancé)" valeurs={resumeDevis} signal={profileError}
              ouvre={refuse('prix_cible_kwc_defaut', 'remise_max_pct')}>
           <div className="pe-grid-2">
@@ -447,7 +447,7 @@ export default function AvanceSection({
       </CarteSection>
 
       {/* ACHT1951 — une heure pour toute la société ; vide = ligne absente. */}
-      <CarteContenu contenu="py-2">
+      <CarteContenu contenu="py-2 sm:py-2">
         <Pli titre="Départ du dépôt" valeurs={dit(form.heure_depart_depot)} signal={profileError}
              ouvre={refuse('heure_depart_depot')}>
         <Field label="Chantiers — Heure de départ du dépôt" htmlFor="pe-heure-depart-depot">
@@ -462,7 +462,7 @@ export default function AvanceSection({
       </CarteContenu>
 
       {/* Chantiers — Types d'intervention */}
-      <CarteContenu contenu="py-2">
+      <CarteContenu contenu="py-2 sm:py-2">
         <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
         <Pli titre="Chantiers — Types d'intervention" ancrage={ancre("Chantiers — Types d'intervention")} aEnregistrer={Boolean(dit(newType))}
              valeurs={echecs.typesItv ? 'Non chargé' : typesItv.map(t => t.libelle).join(', ')}>
@@ -529,7 +529,7 @@ export default function AvanceSection({
       </CarteContenu>}
 
       {/* Champs personnalisés */}
-      <CarteContenu contenu="py-2">
+      <CarteContenu contenu="py-2 sm:py-2">
         <EchecLecture erreur={echecs.cf} onRetry={relire.cf} />
         <Pli titre="Champs personnalisés" ancrage={ancre("Champs personnalisés")} signal={profileError}
              ouvre={refuse('cf-libelle', 'cf-type', 'cf-options')}

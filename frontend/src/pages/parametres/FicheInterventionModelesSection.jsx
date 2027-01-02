@@ -84,7 +84,7 @@ export default function FicheInterventionModelesSection() {
 
   return (
     <Card>
-      <CardContent className="py-2">
+      <CardContent className="py-2 sm:py-2">
         <ChargementErreur loading={loading} error={error} />
         <Pli titre="Modèles de fiche d'intervention"
           aEnregistrer={Boolean(newNom.trim() || newType.trim() || Object.values(saisies).some(Boolean))}
