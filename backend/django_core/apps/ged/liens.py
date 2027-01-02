@@ -8,6 +8,11 @@ from django.utils import timezone
 DUREE_LIEN_JOURS = 30
 
 
+def source_du_partage(pk):
+    """DT-51 — ce que le journal d'accès note quand ce lien est ouvert."""
+    return f'ged.partage:{pk}'
+
+
 def fin_de_lien(expires_at=None):
     """Date de fin d'un lien neuf : celle demandée, sinon dans 30 jours."""
     return expires_at or timezone.now() + timedelta(days=DUREE_LIEN_JOURS)

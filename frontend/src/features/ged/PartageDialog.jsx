@@ -6,6 +6,7 @@ import gedApi from '../../api/gedApi'
 import { Button, Checkbox, Input, toast } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
 import { formatDate } from '../../lib/format'
+import { libelleOuvertures } from './libellesDetails'
 import { toastSiMuet, toutesLesPages } from './listesGed'
 import { FenetreDateDeFin, FenetreLien } from './LienPublic'
 
@@ -38,7 +39,7 @@ function DejaEnvoyes({ liens, onCouper, onDate }) {
             <span className="min-w-0 flex-1">
               <span className="block">Créé le {formatDate(l.created_at)}{l.created_by_nom ? ` par ${l.created_by_nom}` : ''}</span>
               <span className="block text-xs text-muted-foreground">
-                {l.telechargements ? `Ouvert ${l.telechargements} fois` : 'Jamais ouvert'}
+                {libelleOuvertures(l)}
                 {l.expires_at ? ` · se termine le ${formatDate(l.expires_at)}` : ' · sans date de fin'}
               </span>
             </span>

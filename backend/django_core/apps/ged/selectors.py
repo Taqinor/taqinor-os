@@ -4,6 +4,10 @@ Conformément au CLAUDE.md (frontière cross-app), une autre app qui a besoin de
 LIRE la GED passe par ces fonctions plutôt que d'importer `ged.models`.
 Toutes les lectures sont bornées à une société.
 """
+from django.db.models import CharField, OuterRef, Subquery, Value
+from django.db.models.functions import Cast, Concat
+
+from .liens import source_du_partage
 from .models import (
     ACL_RANK, AclGed, ArchivageLegal, Cabinet, Coffre, DemandeApprobation,
     DemandeSignatureDocument, Document, DocumentLien, DocumentTag,
@@ -579,8 +583,16 @@ def partages_for_company(company):
     """GED20 — Partages publics tokenisés d'une société (QuerySet).
 
     Borné à la société — jamais de fuite cross-société. Sert le CRUD de gestion
-    (création/révocation/liste), distinct de l'accès public (token-only)."""
-    return PartageGed.objects.filter(company=company)
+    (création/révocation/liste), distinct de l'accès public (token-only).
+
+    DT-51 — ``derniere_ouverture`` : la dernière fois que le lien a servi son
+    document (vide pour les ouvertures d'avant le 02/01/2027, comptées seulement)."""
+    ouvertures = JournalAcces.objects.filter(
+        document=OuterRef('document'),
+        source_ref=Concat(Value(source_du_partage('')), Cast(OuterRef('pk'), CharField())),
+    ).order_by('-created_at')
+    return PartageGed.objects.filter(company=company).annotate(
+        derniere_ouverture=Subquery(ouvertures.values('created_at')[:1]))
 
 
 def versions_for_document(document):

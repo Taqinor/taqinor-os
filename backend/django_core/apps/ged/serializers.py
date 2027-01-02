@@ -731,13 +731,14 @@ class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     quota_exhausted = serializers.BooleanField(read_only=True)
     is_accessible = serializers.BooleanField(read_only=True)
     public_url = serializers.SerializerMethodField()
+    derniere_ouverture = serializers.DateTimeField(read_only=True, allow_null=True)
 
     class Meta:
         model = PartageGed
         fields = [
             'id', 'document', 'document_nom', 'token', 'public_url',
             'expires_at', 'password', 'has_password', 'quota_max',
-            'telechargements', 'quota_exhausted', 'is_expired', 'is_accessible',
+            'telechargements', 'derniere_ouverture', 'quota_exhausted', 'is_expired', 'is_accessible',
             # GED21 — filigrane ce lien public (contrôle de diffusion).
             'watermark',
             'actif', 'created_by', 'created_by_nom', 'created_at', 'updated_at',

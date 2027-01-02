@@ -450,6 +450,18 @@ class PiecesDUneFicheTests(TestCase):
                 self.assertEqual(
                     auth(qui).delete(adresse).status_code, 403 if attendu == 403 else 204)
 
+    def test_dt51_le_lien_dit_quand_il_a_ete_ouvert_sans_prevenir_personne(self):
+        from apps.notifications.models import Notification
+        doc, chef = self.classer('plan.pdf', self.co), auth(self.chef)
+        ouvert, jamais = (PartageGed.objects.create(company=self.co, document=doc, created_by=self.chef) for _ in '12')
+        avant = Notification.objects.count()
+        with mock.patch('apps.ged.views.fetch_attachment', return_value=(b'%PDF-', None)):
+            self.assertEqual(APIClient().get(f'{BASE}public/{ouvert.token}/').status_code, 200)
+        lus = {p['id']: p['derniere_ouverture'] for p in chef.get(f'{BASE}partages/', {'document': doc.pk}).data['results']}
+        self.assertEqual(lus[ouvert.pk][:10], timezone.localdate().isoformat())
+        self.assertIsNone(lus[jamais.pk])
+        self.assertEqual(Notification.objects.count(), avant)
+
     def test_dt31_un_fichier_recu_par_lien_dit_d_ou_il_vient(self):
         dossier = self.classer('plan.pdf', self.co).folder
         depot = DepotPublic.objects.create(company=self.co, folder=dossier, created_by=self.chef)

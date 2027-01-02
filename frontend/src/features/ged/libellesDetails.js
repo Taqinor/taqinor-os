@@ -1,3 +1,5 @@
+import { formatDate } from '../../lib/format'
+
 /* DT-25 — les mots de « Détails » : aucun code du serveur à l'écran. */
 const EVENEMENTS = {
   activite: 'Activité',
@@ -43,3 +45,11 @@ export const libelleEvenement = (code) => EVENEMENTS[code] ?? lisible(code)
 export const libelleAcces = (code) => ACCES[code] ?? lisible(code)
 export const libelleOrigine = (code) => ORIGINES[code] ?? lisible(code)
 export const libelleNiveau = (code) => NIVEAUX[code || 'aucune'] ?? lisible(code)
+
+/** DT-51 — quand et combien de fois un lien a été ouvert ; les ouvertures
+    d'avant le 02/01/2027 ont un nombre, pas de date. */
+export function libelleOuvertures({ telechargements: fois, derniere_ouverture: derniere }) {
+  if (!fois) return 'Jamais ouvert'
+  if (!derniere) return `Ouvert ${fois} fois`
+  return `Ouvert le ${formatDate(derniere)}${fois > 1 ? `, ${fois} fois en tout` : ''}`
+}

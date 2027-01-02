@@ -15,6 +15,7 @@ import { formatDate } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { toutesLesPages, useChargementGed } from './shared.js'
 import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
+import { libelleOuvertures } from '../libellesDetails'
 import { toastSiMuet } from '../listesGed'
 import { usePeutCouperUnLien, usePeutEnvoyerUnLien } from '../droits'
 import { copierAdresse } from '../dureeLien'
@@ -27,7 +28,7 @@ function depuisPartage(p) {
   return {
     id: `partage-${p.id}`, cle: p.id, type: 'partage', titre: p.document_nom || 'Document',
     nature: "Partage d'un fichier", auteur: p.created_by_nom, auteurId: p.created_by, fin: p.expires_at, creeLe: p.created_at,
-    passe: p.telechargements ? `Ouvert ${p.telechargements} fois` : 'Jamais ouvert',
+    passe: libelleOuvertures(p),
     adresse: p.token ? `/ged/partage/${p.token}` : null,
   }
 }

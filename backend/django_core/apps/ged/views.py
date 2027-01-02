@@ -4805,7 +4805,7 @@ def public_partage(request, token):
     from .models import ACCES_PUBLIC
     services.journaliser_acces(
         partage.document, utilisateur=None, type_acces=ACCES_PUBLIC,
-        adresse_ip=_ip_client(request))
+        adresse_ip=_ip_client(request), source_ref=selectors.source_du_partage(partage.pk))
 
     return _ged_noindex(reponse_fichier(data, mime, disposition, safe_name))
 

@@ -635,14 +635,14 @@ describe('GedNavigator — écriture (U14)', () => {
     gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', parent: null }]))
     gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'contrat.pdf', version_count: 1 }]))
     gedApi.getPartages.mockResolvedValue(ok([{
-      id: 2, created_at: '2027-01-02T10:00:00Z', created_by_nom: 'Salma', telechargements: 2,
+      id: 2, created_at: '2027-01-02T10:00:00Z', created_by_nom: 'Salma', telechargements: 2, derniere_ouverture: '2027-01-02T14:10:00Z',
       expires_at: '2099-02-01T12:00:00Z', is_accessible: true,
     }]))
     renderGed()
     await userEvent.click(await screen.findByRole('button', { name: /Contrats/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Partager contrat.pdf' }))
     const fenetre = await screen.findByRole('dialog')
-    expect(await within(fenetre).findByText('Ouvert 2 fois · se termine le 01/02/2099')).toBeInTheDocument()
+    expect(await within(fenetre).findByText('Ouvert le 02/01/2027, 2 fois en tout · se termine le 01/02/2099')).toBeInTheDocument()
     await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
     const adresse = `${window.location.origin}/ged/partage/jeton-4`
     expect(await within(fenetre).findByText(adresse)).toBeInTheDocument()
