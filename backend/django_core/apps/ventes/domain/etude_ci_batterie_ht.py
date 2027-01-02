@@ -257,12 +257,10 @@ def essayer_haute_tension(resultat_bt, bat_bt, *, regles_ht, nb_batteries, dimen
     resultat = dict(resultat, hypotheses=list(resultat.get('hypotheses') or []) + regles.hypotheses_banque(
         dict(modele, quantite=(evalue.get('batterie') or {}).get('quantite')),
         evalue.get('onduleurs'), bat['hybrides']))
-    grappes = modele['grappes_par_taille'].get(int((evalue.get('batterie') or {}).get('quantite') or 0))
-    for role, designation, code in regles.accessoires_absents(modele) if grappes else ():
-        # Aucun article au catalogue : non composé, l'option est SOUS-chiffrée
-        # (avec l'article, la ligne est composée — prix à renseigner sans prix).
-        alertes.append(_alerte(code, (
-            'Option « avec batterie » haute tension : %d × %s (un par grappe) non composé(s) en ligne — '
-            'aucun article de rôle C&I « %s » au catalogue, à créer en Stock.'
-            % (grappes, designation.lower(), role))))
+    if modele['grappes_par_taille'].get(int((evalue.get('batterie') or {}).get('quantite') or 0)):
+        # ADNV2 — un accessoire de grappe sans article au catalogue est un « prix à
+        # renseigner » NOMMÉ, comme un article sans prix : jamais une option sous-chiffrée.
+        resultat['prix_a_renseigner'] = list(resultat.get('prix_a_renseigner') or []) + [
+            '%s (article de rôle C&I « %s » à créer en Stock)' % (designation, role)
+            for role, designation in regles.accessoires_absents(modele)]
     return resultat, bat, alertes
