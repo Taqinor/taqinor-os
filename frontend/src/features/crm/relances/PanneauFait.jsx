@@ -10,6 +10,8 @@ import BoutonChoix from './BoutonChoix'
 import { suiteAnnoncee } from './suite'
 import { FREINS_DECISION } from './parcours'
 import { GLISSEMENT_DU_PLAN } from './envoiFait'
+import { NumeroSousLesReponses } from './NumeroACorriger'
+import { useNumeroACorriger } from './numeroACorriger'
 
 // SUIVI-BLOCAGE — dite dans le panneau « Fait » d'une touche À VENIR : c'est
 // ce que fait le serveur (`services.touche_traitee_en_avance`, CAD44).
@@ -35,6 +37,8 @@ export default function PanneauFait({
     setMotifJunk, setQueDarija, setErreurLangue, setNote, appeler, fermer, confirmerFait,
   },
 }) {
+  const numeroSignale = useNumeroACorriger(etape)
+  const sousPasJoint = ['pas_joint', 'autre'].includes(groupeActif?.cle) || reponseChoisie?.outcome === 'non_joint'
   return (
     <div className="mt-2 flex flex-col gap-1.5">
       <p className="text-sm font-medium">{questionsTouche.question}</p>
@@ -147,6 +151,8 @@ export default function PanneauFait({
           </div>
         </div>
       )}
+      {/* L5S-189 — sur un appel seulement, tant que le numéro n'est pas déjà signalé. */}
+      {etape.canal === 'appel' && sousPasJoint && !numeroSignale && <NumeroSousLesReponses etape={etape} onFerme={fermer} />}
       {/* Un avertissement DÉCLARÉ par la table sur la réponse choisie (ex.
           « Ne plus me contacter » : opposition légale, irréversible). */}
       {reponseChoisie?.avertissement && (
@@ -406,7 +412,7 @@ export default function PanneauFait({
         {/* CAD80 — rappeler depuis le panneau sans perdre la note : elle
             est gardée avant de céder la main au téléphone et retrouvée au
             retour, même si la page s'est rechargée. */}
-        {etape.lead_telephone && (
+        {etape.lead_telephone && !numeroSignale && (
           <Button size="sm" variant="outline" disabled={busy} onClick={appeler}
                   title="La note tapée est gardée pendant l’appel.">
             <Phone className="size-3.5" /> Appeler (note gardée)

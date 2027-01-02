@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { Button, Label, Textarea } from '../../../ui'
 import BoutonDore from './BoutonDore'
+import NumeroACorriger from './NumeroACorriger'
 import { phraseSansRefus } from './brouillonTouche'
 import { toastSuccess } from '../../../lib/toast'
 import { RAISONS_CLASSER, RAISONS_SANS_CONTACT, nomPersonne } from './libellesSuivi'
@@ -64,7 +65,13 @@ const MODES = {
   },
 }
 
-export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheChangee }) {
+// L5S-189 — « Numéro à corriger » a son propre formulaire (il n'écrit pas la fiche : il la signale).
+export default function NoterConfier(props) {
+  if (props.mode === 'numero') return <NumeroACorriger etape={props.etape} onFait={props.onFicheChangee} onFerme={props.onFerme} />
+  return <PanneauFiche {...props} />
+}
+
+function PanneauFiche({ mode, etape, libelle, onFerme, onFicheChangee }) {
   const geste = MODES[mode]
   const champ = `${mode}-${etape.id}`
   const [valeur, setValeur] = useState('')
