@@ -152,3 +152,17 @@ describe('ExportReversibilitePage (NTOBS7)', () => {
     expect(payload).not.toContain('sav_tickets')
   })
 })
+
+describe('ExportReversibilitePage, lecture ratée', () => {
+  it('montre l’échec et « Réessayer », jamais « aucun export »', async () => {
+    parametresApi.getHistoriqueExportReversibilite.mockReset()
+    parametresApi.getHistoriqueExportReversibilite
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue({ data: [] })
+    renderPage(<ExportReversibilitePage />)
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun export lancé/)).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText(/Aucun export lancé/)).toBeInTheDocument()
+  })
+})

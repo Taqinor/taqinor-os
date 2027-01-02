@@ -857,6 +857,7 @@ export default function EquipeSection({ canManageSensitive = false }) {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [echecLecture, setEchecLecture] = useState(null)
   const [onglet, setOnglet] = useState('organigramme')
   const [dialogue, setDialogue] = useState(null) // {kind, data}
   const [archives, setArchives] = useState([])
@@ -898,8 +899,9 @@ export default function EquipeSection({ canManageSensitive = false }) {
       setRoles(ro ?? [])
       setUsers((us ?? []).filter((u) => u.is_active !== false))
       setError(null)
+      setEchecLecture(null)
     } catch (err) {
-      setError(apiErrorMessage(err, "Impossible de charger l'organisation."))
+      setEchecLecture(err || true)
     } finally {
       setLoading(false)
     }
@@ -1002,6 +1004,8 @@ export default function EquipeSection({ canManageSensitive = false }) {
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-full" />
           </div>
+        ) : echecLecture ? (
+          <EchecLecture erreur={echecLecture} onRetry={() => { setLoading(true); load() }} />
         ) : onglet === 'fonctions' ? (
           <FonctionsTab postes={postes} departements={departements} roles={roles} canEdit={canEdit}
                         onEdit={(p) => setDialogue({ kind: 'poste', data: p })} onToggle={basculerPoste} />

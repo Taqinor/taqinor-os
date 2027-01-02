@@ -12,6 +12,8 @@ import {
 } from '../../ui'
 import { SectionTitle } from './peComponents'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import { useHasRole } from '../../hooks/useHasPermission'
+import EchecLecture from './EchecLecture'
 import {
   isCompanyProfileComplete, lireComptesOnboarding,
 } from '../../features/onboarding/onboardingHelpers'
@@ -20,21 +22,28 @@ export default function OnboardingSection() {
   // Le profil entreprise est déjà chargé dans le store par la page Paramètres.
   const profile = useSelector(s => s.parametres.profile)
   const peutLireStock = useDroitMetier('stock_voir') // ADRG110
+  // /users/ est réservé aux paliers responsable/admin : on ne le lit pas sinon.
+  const peutLireUsers = useHasRole(['responsable', 'admin'])
+  const [essai, setEssai] = useState(0)
+  const [echec, setEchec] = useState(false)
   const [produitCount, setProduitCount] = useState(null)
   const [userCount, setUserCount] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let alive = true
-    // En cas d'échec d'une lecture, on laisse null → l'étape reste « à faire »
-    // sans jamais casser la page.
-    lireComptesOnboarding(true, peutLireStock).then((comptes) => {
+    // Une lecture permise mais ratée (compte null) se dit : jamais une étape
+    // « à faire » qu'on n'a pas pu vérifier.
+    lireComptesOnboarding(peutLireUsers, peutLireStock).then((comptes) => {
       if (!alive) return
+      setEchec((peutLireStock && comptes.produitCount === null)
+        || (peutLireUsers && comptes.userCount === null))
       setProduitCount(comptes.produitCount)
       setUserCount(comptes.userCount)
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [peutLireStock])
+  }, [peutLireUsers, peutLireStock, essai])
+  const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }
 
   const steps = [
     {
@@ -75,6 +84,9 @@ export default function OnboardingSection() {
           automatiquement à mesure que vous configurez votre espace.
         </p>
 
+        {echec && !loading ? (
+          <EchecLecture erreur={echec} onRetry={reessayer} />
+        ) : <>
         {/* Progression globale */}
         <div className="mb-4 rounded-lg border border-border bg-muted/40 p-3">
           <div className="mb-2 flex items-center justify-between">
@@ -101,19 +113,23 @@ export default function OnboardingSection() {
                 ) : (
                   <Circle className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground">{s.title}</p>
-                  <p className="mt-0.5 text-[12px] text-muted-foreground">{s.desc}</p>
+                {/* Téléphone : le bouton passe sous le texte. */}
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:gap-3">
+                  <div className="min-w-0 sm:flex-1">
+                    <p className="text-sm font-medium text-foreground">{s.title}</p>
+                    <p className="mt-0.5 text-[12px] text-muted-foreground">{s.desc}</p>
+                  </div>
+                  {!s.done && (
+                    <Button asChild size="sm" variant="outline" className="min-h-11 shrink-0 sm:min-h-0">
+                      <Link to={s.to}>{s.cta} <ArrowRight className="size-4" aria-hidden="true" /></Link>
+                    </Button>
+                  )}
                 </div>
-                {!s.done && (
-                  <Button asChild size="sm" variant="outline" className="shrink-0">
-                    <Link to={s.to}>{s.cta} <ArrowRight className="size-4" aria-hidden="true" /></Link>
-                  </Button>
-                )}
               </li>
             ))}
           </ul>
         )}
+        </>}
       </CardContent>
     </Card>
   )

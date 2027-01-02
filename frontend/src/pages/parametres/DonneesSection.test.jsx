@@ -442,3 +442,17 @@ describe('Grands tableaux : titres et première colonne en vue', () => {
     expect(cellule.closest('table').parentElement).toHaveClass('pe-grand-tableau')
   })
 })
+
+describe('Données : lecture ratée', () => {
+  it('montre l’échec, jamais « aucune session » ni « aucune fiche »', async () => {
+    stockApi.getInventaireSessions.mockRejectedValue(new Error('boom'))
+    stockApi.getFichesTechniques.mockRejectedValue(new Error('boom'))
+    stockApi.getKits.mockRejectedValue(new Error('boom'))
+    stockApi.getProduits.mockRejectedValue(new Error('boom'))
+    renderSection()
+    await waitFor(() => expect(
+      screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(4))
+    expect(screen.queryByText("Aucune session d'inventaire")).toBeNull()
+    expect(screen.queryByText('Aucune fiche technique')).toBeNull()
+  })
+})

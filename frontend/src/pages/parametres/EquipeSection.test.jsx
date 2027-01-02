@@ -75,3 +75,17 @@ describe('Dialogue département', () => {
     expect(nom).toHaveValue('Commercial B')
   })
 })
+
+describe('Équipe : lecture ratée', () => {
+  it('montre l’échec, jamais « Aucun département »', async () => {
+    api.getDepartements.mockRejectedValueOnce(new Error('boom'))
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter><ConfirmProvider><EquipeSection canManageSensitive /></ConfirmProvider></MemoryRouter>)
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Départements' }))
+    expect(screen.queryByText('Aucun département')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Commercial')).toBeInTheDocument()
+  })
+})

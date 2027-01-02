@@ -24,7 +24,10 @@ export default function IaDiagnostic() {
     setLoadError(false)
     setSchema(null)
     iaApi.getSchema()
-      .then((res) => setSchema(res.data || {}))
+      // Une réponse sans liste de tables (page d'erreur renvoyée en 200) est
+      // un échec de lecture, jamais « aucune table ».
+      .then((res) => (Array.isArray(res.data?.tables)
+        ? setSchema(res.data) : setLoadError(true)))
       .catch(() => setLoadError(true))
   }, [])
 

@@ -56,3 +56,12 @@ describe('IaDiagnostic (WIR153)', () => {
     expect(getSchema).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('IaDiagnostic, réponse qui n’est pas un diagnostic', () => {
+  it('une page renvoyée à la place des données est un échec', async () => {
+    getSchema.mockReturnValueOnce(Promise.resolve({ data: '<!doctype html>' }))
+    render(<IaDiagnostic />)
+    expect(await screen.findByText('Diagnostic indisponible')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune table déclarée.')).toBeNull()
+  })
+})

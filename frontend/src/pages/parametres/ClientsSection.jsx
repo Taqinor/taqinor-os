@@ -6,6 +6,7 @@
 // Le ré-ordonnancement et l'édition fine restent dans l'onglet Avancé (évite de
 // dupliquer l'éditeur complet) — un repère le rappelle.
 import { useEffect, useState } from 'react'
+import EchecLecture from './EchecLecture'
 import { Plus, Trash2 } from 'lucide-react'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import customFieldsApi from '../../api/customFieldsApi'
@@ -42,6 +43,7 @@ export default function ClientsSection() {
   const { admin } = useDroitsReglages()
   const [defs, setDefs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [echec, setEchec] = useState(null)
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState(blankDraft)
   useBrouillonGarde(draft, { depuisLeDepart: true })
@@ -53,8 +55,8 @@ export default function ClientsSection() {
   // rendus en cascade signalés par react-hooks/set-state-in-effect).
   const load = () => {
     toutesLesPages((params) => api.get('/custom-fields/definitions/', { params }), { module: 'client' })
-      .then(rows => setDefs(rows ?? []))
-      .catch(() => setDefs([]))
+      .then(rows => { setDefs(rows ?? []); setEchec(null) })
+      .catch((e) => setEchec(e || true))
       .finally(() => setLoading(false))
   }
   useEffect(() => { load() }, [])
@@ -110,6 +112,8 @@ export default function ClientsSection() {
           <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
             <Spinner className="size-4 text-primary" /> Chargement…
           </div>
+        ) : echec ? (
+          <EchecLecture erreur={echec} onRetry={load} />
         ) : defs.length === 0 ? (
           <div className="mb-2">
             <EmptyState
@@ -140,7 +144,7 @@ export default function ClientsSection() {
           </div>
         )}
 
-        {admin && (
+        {admin && !echec && (
           <ErreursChamps.Provider value={refus.refus}>
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="min-w-[8.75rem] flex-[1_1_8.75rem]">

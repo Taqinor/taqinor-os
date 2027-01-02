@@ -112,3 +112,15 @@ describe('TP-44 — import de configuration avec aperçu', () => {
     expect(api.post).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('Export : lecture ratée', () => {
+  it('montre l’échec et « Réessayer », jamais « aucun objet »', async () => {
+    importApi.getExportObjects.mockRejectedValueOnce(new Error('boom'))
+    render(<MemoryRouter><ThemeProvider><ExportSauvegarde /></ThemeProvider></MemoryRouter>)
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun objet exportable.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText('Chargement impossible.')).toBeNull())
+    expect(importApi.getExportObjects).toHaveBeenCalledTimes(2)
+  })
+})

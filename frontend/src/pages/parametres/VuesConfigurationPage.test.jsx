@@ -72,12 +72,6 @@ describe('VuesConfigurationPage (NTUX23 — rapport de gouvernance des vues)', (
     expect(await screen.findByText('Aucune vue enregistrée')).toBeInTheDocument()
   })
 
-  it('un échec de chargement retombe sur une liste vide (jamais un plantage)', async () => {
-    listAllSavedViews.mockRejectedValue(new Error('403'))
-    renderPage(<VuesConfigurationPage />)
-    expect(await screen.findByText('Aucune vue enregistrée')).toBeInTheDocument()
-  })
-
   it('« Exporter (XLSX) » appelle exportSavedViewsXlsx puis déclenche le téléchargement', async () => {
     const user = userEvent.setup()
     listAllSavedViews.mockResolvedValue({ data: VIEWS })
@@ -125,5 +119,17 @@ describe('VuesConfigurationPage (NTUX23 — rapport de gouvernance des vues)', (
     expect(screen.getByText(/Ligne 2 — JSON de configuration invalide\./)).toBeInTheDocument()
     // Aucune vue créée : pas de rechargement supplémentaire (juste le montage).
     await waitFor(() => expect(listAllSavedViews).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('VuesConfigurationPage, lecture ratée', () => {
+  it('montre l’échec et « Réessayer », jamais « aucune vue »', async () => {
+    listAllSavedViews.mockRejectedValueOnce(new Error('boom'))
+    listAllSavedViews.mockResolvedValue({ data: VIEWS })
+    renderPage(<VuesConfigurationPage />)
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucune vue/)).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect((await screen.findAllByText('Devis en retard')).length).toBeGreaterThan(0)
   })
 })

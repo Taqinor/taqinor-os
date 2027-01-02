@@ -34,6 +34,7 @@ import { confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import useDroitsReglages from './useDroitsReglages'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import { PhraseLectureSeule } from './SectionEnregistrement'
+import EchecLecture from './EchecLecture'
 
 const frErr = (err, fallback = 'Une erreur est survenue. Réessayez.') => frErrChamps(err, fallback)
 
@@ -75,13 +76,12 @@ function InventaireSessions() {
   const [error, setError] = useState(null)
   const [info, setInfo] = useState(null)
   const [busyId, setBusyId] = useState(null)
+  const [echec, setEchec] = useState(null)
 
   const load = () => {
     toutesLesPages((params) => stockApi.getInventaireSessions({ ...params, ordering: '-date_creation' }))
-      .then((rows) => setSessions(rows))
-      .catch((e) => setError(e?.response?.status === 403
-        ? 'Réservé à l\'administrateur.'
-        : 'Chargement des sessions impossible.'))
+      .then((rows) => { setSessions(rows); setEchec(null) })
+      .catch((e) => setEchec(e || true))
       .finally(() => setLoading(false))
   }
   // `loading` démarre à true ; load() ne setState que dans ses callbacks async.
@@ -137,6 +137,8 @@ function InventaireSessions() {
 
       {loading ? (
         <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><Spinner /> Chargement…</div>
+      ) : echec ? (
+        <EchecLecture erreur={echec} onRetry={load} />
       ) : sessions.length === 0 ? (
         <EmptyState icon={ClipboardCheck} title="Aucune session d'inventaire"
                     description="Les sessions de comptage physique apparaîtront ici." />
@@ -204,6 +206,7 @@ function KitExplosion() {
   const [dupliqueInfo, setDupliqueInfo] = useState(null)
   const [revisions, setRevisions] = useState(null)
   const [revisionsBusy, setRevisionsBusy] = useState(false)
+  const [echec, setEchec] = useState(null)
 
   const dupliquer = async () => {
     if (!kitId) { setError('Choisissez un kit.'); return }
@@ -229,11 +232,10 @@ function KitExplosion() {
     } finally { setRevisionsBusy(false) }
   }
 
-  useEffect(() => {
-    toutesLesPages(stockApi.getKits)
-      .then(setKits)
-      .catch(() => {})
-  }, [])
+  const lireKits = () => toutesLesPages(stockApi.getKits)
+    .then((rows) => { setKits(rows); setEchec(null) })
+    .catch((e) => setEchec(e || true))
+  useEffect(() => { lireKits() }, [])
 
   const exploser = async () => {
     if (!kitId) { setError('Choisissez un kit.'); return }
@@ -264,6 +266,8 @@ function KitExplosion() {
         lus sur chaque produit). Le prix d&apos;achat n&apos;est jamais exposé.
       </p>
 
+      <EchecLecture erreur={echec} onRetry={lireKits} />
+      {!echec && <>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
           <Select value={kitId || '__none'} onValueChange={(v) => setKitId(v === '__none' ? '' : v)}>
@@ -382,6 +386,7 @@ function KitExplosion() {
           </TableauLignes>
         )
       )}
+      </>}
     </CarteContenu>
   )
 }
@@ -482,6 +487,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
   const [vals, setVals] = useState({})
   const [pdfFile, setPdfFile] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [echec, setEchec] = useState(null)
   const saisie = saisieDeFiche(produitId, typeFiche, vals)
   const { recaler, modifie, lu } = useBrouillon(
     { ...saisie, pdf_choisi: Boolean(pdfFile) }, { depuisLeDepart: true })
@@ -491,16 +497,21 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
   const lireFiches = () => toutesLesPages((p) => stockApi.getFichesTechniques(undefined, p))
   const load = () => {
     lireFiches()
-      .then(setFiches)
-      .catch(() => setError('Chargement des fiches impossible.'))
+      .then((rows) => { setFiches(rows); setEchec(null) })
+      .catch((e) => setEchec(e || true))
       .finally(() => setLoading(false))
+  }
+  const chargerProduits = () => lireProduits()
+    .then(setProduits).catch((e) => setEchec(e || true))
+  const reessayer = () => {
+    setEchec(null); setLoading(true); load(); chargerProduits()
   }
   // `loading` démarre à true ; les setState n'arrivent que dans les callbacks
   // asynchrones (jamais synchrone dans l'effet).
   useEffect(() => {
     load()
-    lireProduits()
-      .then(setProduits).catch(() => {})
+    chargerProduits()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lecture unique au montage
   }, [])
 
   // Produits sans fiche (une fiche par produit, OneToOne) — sauf la fiche en
@@ -621,7 +632,9 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
         <div role="alert" className="mb-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-sm text-destructive">{error}</div>
       )}
 
-      {loading ? (
+      {echec ? (
+        <EchecLecture erreur={echec} onRetry={reessayer} />
+      ) : loading ? (
         <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><Spinner /> Chargement…</div>
       ) : fiches.length === 0 ? (
         <EmptyState icon={FileText} title="Aucune fiche technique"
@@ -669,7 +682,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
 
       {/* Ajout / édition d'une fiche */}
       {!peutEcrire && <div className="mt-3"><PhraseLectureSeule /></div>}
-      {peutEcrire && <div className="mt-3 flex flex-col gap-2 rounded-lg border border-border p-3">
+      {peutEcrire && !echec && <div className="mt-3 flex flex-col gap-2 rounded-lg border border-border p-3">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold">
             {editingId ? 'Modifier la fiche' : 'Nouvelle fiche'}
@@ -802,11 +815,11 @@ function RemplacementComposant() {
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
 
-  useEffect(() => {
-    lireProduits()
-      .then(setProduits)
-      .catch(() => {})
-  }, [])
+  const [echec, setEchec] = useState(null)
+  const chargerProduits = () => lireProduits()
+    .then((rows) => { setProduits(rows); setEchec(null) })
+    .catch((e) => setEchec(e || true))
+  useEffect(() => { chargerProduits() }, [])
 
   const payload = () => ({
     produit_ancien: ancien,
@@ -849,7 +862,8 @@ function RemplacementComposant() {
         modifié garde une révision de sa composition.
       </p>
 
-      <div className="flex flex-wrap items-end gap-2">
+      <EchecLecture erreur={echec} onRetry={chargerProduits} />
+      {!echec && <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
           <Select value={ancien || '__none'} onValueChange={(v) => { setAncien(v === '__none' ? '' : v); setPreview(null) }}>
             <SelectTrigger aria-label="Produit remplacé"><SelectValue placeholder="— Produit remplacé —" /></SelectTrigger>
@@ -880,7 +894,7 @@ function RemplacementComposant() {
         <Button type="button" loading={busy} variant="outline" onClick={previsualiser}>
           Prévisualiser
         </Button>
-      </div>
+      </div>}
 
       {error && (
         <div role="alert" className="mt-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-sm text-destructive">{error}</div>

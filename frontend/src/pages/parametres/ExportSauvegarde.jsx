@@ -7,6 +7,7 @@ import {
 import api from '../../api/axios'
 import importApi, { downloadBlob, filenameFromResponse } from '../../api/importApi'
 import { todayLocalIso } from '../../lib/dateLocale'
+import EchecLecture from './EchecLecture'
 
 // ADEV73 — date du jour à Casablanca (jamais la veille UTC entre minuit et 01 h).
 const today = () => todayLocalIso()
@@ -83,6 +84,9 @@ export default function ExportSauvegarde() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [denied, setDenied] = useState(false)
+  const [echec, setEchec] = useState(null)
+  const [essai, setEssai] = useState(0)
+  const reessayer = () => { setEchec(null); setLoading(true); setEssai((n) => n + 1) }
   // FG24 — export/import de la configuration entre sociétés.
   const [cfgBusy, setCfgBusy] = useState(false)
   const [cfgOverwrite, setCfgOverwrite] = useState(false)
@@ -176,10 +180,10 @@ export default function ExportSauvegarde() {
       })
       .catch((e) => {
         if (e?.response?.status === 403) setDenied(true)
-        else toast.error('Service d’export indisponible.')
+        else setEchec(e || true)
       })
       .finally(() => setLoading(false))
-  }, [])
+  }, [essai])
 
   const toggle = (key) => {
     setSelected((prev) => {
@@ -255,15 +259,16 @@ export default function ExportSauvegarde() {
           + 'sauvegarde complète (ZIP). Les prix d’achat et marges ne '
           + 'sont jamais inclus.'
         }
-        actions={
+        actions={!echec && (
           <Button onClick={sauvegarder} loading={busy} disabled={busy || selected.size === 0}>
             <Archive className="size-4" aria-hidden="true" />
             Sauvegarde complète (ZIP)
           </Button>
-        }
+        )}
       />
 
-      <Card className="mt-4">
+      <EchecLecture erreur={echec} onRetry={reessayer} />
+      {!echec && <Card className="mt-4">
         <CardContent className="pt-5 sm:pt-5 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm font-medium">Format :</span>
@@ -317,7 +322,7 @@ export default function ExportSauvegarde() {
             )}
           </div>
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* FG24 — Configuration (réplication entre sociétés). Jamais de secrets
           ni de données métier ; import additif (admin uniquement). */}

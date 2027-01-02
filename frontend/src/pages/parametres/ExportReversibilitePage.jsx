@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter,
 } from '../../ui'
+import EchecLecture from './EchecLecture'
 
 /* ============================================================================
    NTOBS7/NTOBS20 — Paramètres → Fiabilité → Export de réversibilité. Complète
@@ -55,6 +56,11 @@ export default function ExportReversibilitePage() {
   const [loading, setLoading] = useState(true)
   const [lancement, setLancement] = useState(false)
   const previousStatuts = useRef({})
+  // Seule la PREMIÈRE lecture ratée se dit : un rafraîchissement raté garde
+  // la liste déjà affichée.
+  const dejaLu = useRef(false)
+  const [echec, setEchec] = useState(null)
+  const [echecDatasets, setEchecDatasets] = useState(null)
   const { confirm } = useConfirmDialog()
 
   // NTOBS20 — assistant 2 étapes. `datasets` : catalogue chargé à la première
@@ -66,18 +72,21 @@ export default function ExportReversibilitePage() {
   const [datasets, setDatasets] = useState(null)
   const [selectionnes, setSelectionnes] = useState(new Set())
 
+  const lireDatasets = () => {
+    setEchecDatasets(null)
+    coreApi.datasetsExplorateur.list()
+      .then((r) => {
+        const liste = Array.isArray(r.data) ? r.data : []
+        setDatasets(liste)
+        setSelectionnes(new Set(liste.map((d) => d.name)))
+      })
+      .catch((e) => setEchecDatasets(e || true))
+  }
+
   const ouvrirAssistant = () => {
     setWizardOpen(true)
     setEtape(1)
-    if (datasets === null) {
-      coreApi.datasetsExplorateur.list()
-        .then((r) => {
-          const liste = Array.isArray(r.data) ? r.data : []
-          setDatasets(liste)
-          setSelectionnes(new Set(liste.map((d) => d.name)))
-        })
-        .catch(() => setDatasets([]))
-    }
+    if (datasets === null) lireDatasets()
   }
 
   const basculerDataset = (name) => setSelectionnes((prev) => {
@@ -99,8 +108,10 @@ export default function ExportReversibilitePage() {
           previousStatuts.current[run.id] = run.statut
         })
         setHistorique(rows)
+        dejaLu.current = true
+        setEchec(null)
       })
-      .catch(() => {})
+      .catch((e) => { if (!dejaLu.current) setEchec(e || true) })
   }, [])
 
   useEffect(() => {
@@ -168,7 +179,9 @@ export default function ExportReversibilitePage() {
                   exclure les documents volumineux pour ne garder que les CSV).
                 </DialogDescription>
               </DialogHeader>
-              {datasets === null ? (
+              {echecDatasets ? (
+                <EchecLecture erreur={echecDatasets} onRetry={lireDatasets} />
+              ) : datasets === null ? (
                 <div className="flex justify-center py-6"><Spinner /></div>
               ) : (
                 <ul className="flex max-h-72 flex-col overflow-y-auto py-2">
@@ -224,6 +237,8 @@ export default function ExportReversibilitePage() {
       <h2 className="mt-8 text-lg font-medium">Exports précédents</h2>
       {loading ? (
         <div className="flex justify-center py-8"><Spinner /></div>
+      ) : echec ? (
+        <EchecLecture erreur={echec} onRetry={charger} />
       ) : historique.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun export lancé pour le moment.</p>
       ) : (

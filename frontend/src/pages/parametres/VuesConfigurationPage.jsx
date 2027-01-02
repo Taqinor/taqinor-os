@@ -11,6 +11,7 @@ import uxviewsApi from '../../api/uxviewsApi'
 import { DataTable, Button, Spinner, EmptyState, Badge } from '../../ui'
 import { downloadBlob, stampedFilename } from '../../utils/downloadBlob'
 import { toast } from '../../ui/confirm'
+import EchecLecture from './EchecLecture'
 
 const COLUMNS = [
   { id: 'ecran', header: 'Écran' },
@@ -43,6 +44,7 @@ const COLUMNS = [
 export default function VuesConfigurationPage() {
   const [views, setViews] = useState([])
   const [loading, setLoading] = useState(true)
+  const [echec, setEchec] = useState(null)
   const [exporting, setExporting] = useState(false)
   // NTUX34 — import CSV/XLSX de vues sauvegardées entre environnements
   // (staging → prod, ou d'une company sœur) : jamais tout-ou-rien, les
@@ -53,12 +55,13 @@ export default function VuesConfigurationPage() {
 
   const load = (active = { current: true }) => {
     setLoading(true)
+    setEchec(null)
     return uxviewsApi.listAllSavedViews()
       .then((res) => {
         if (!active.current) return
         setViews(Array.isArray(res.data) ? res.data : [])
       })
-      .catch(() => { if (active.current) setViews([]) })
+      .catch((e) => { if (active.current) setEchec(e || true) })
       .finally(() => { if (active.current) setLoading(false) })
   }
 
@@ -110,6 +113,8 @@ export default function VuesConfigurationPage() {
         </div>
       </div>
 
+      <EchecLecture erreur={echec} onRetry={() => load()} />
+      {!echec && <>
       <div className="mb-4 flex flex-wrap justify-end gap-2">
         <input
           ref={fileRef} type="file" accept=".csv,.xlsx" className="hidden"
@@ -156,6 +161,7 @@ export default function VuesConfigurationPage() {
           aria-label="Vues sauvegardées de la société"
         />
       )}
+      </>}
     </div>
   )
 }

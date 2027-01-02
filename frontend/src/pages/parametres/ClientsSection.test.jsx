@@ -34,3 +34,14 @@ describe('TP-42 champs personnalisés des clients', () => {
     expect(screen.getByRole('button', { name: /Supprimer le champ/ })).toBeInTheDocument()
   })
 })
+
+describe('champs personnalisés, lecture ratée', () => {
+  it('montre l’échec et « Réessayer », sans liste ni formulaire', async () => {
+    apiGet.mockRejectedValue(new Error('boom'))
+    renderAvecAuth(<ClientsSection />, { role: 'admin', role_nom: null, permissions: [] })
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun champ/)).toBeNull()
+    expect(screen.queryByPlaceholderText('Libellé du champ')).toBeNull()
+  })
+})
