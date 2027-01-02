@@ -40,16 +40,17 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | TT-61 | `f616f74f63e` | sur ordinateur, l'agenda défile dans sa grille : titre et « Jour / Semaine / Mois » restent à l'écran |
 | TT-62 | `fe98380785d` | un bloc posé sur l'agenda se glisse à la souris vers une autre heure, avec « Annuler » |
 | TT-63 | `d6d4c2d2e69` | Le Calendrier a une vue Jour et une vue Semaine, avec heures et titres entiers ; le Jour par défaut au téléphone. |
-| TT-64 | `a5903f6d643` `950f4f13ccf` `495d9204aa2` | toucher une activité du Calendrier ouvre cette activité, mise en avant |
+| TT-64 | `a5903f6d643` `950f4f13ccf` `495d9204aa2` `71afd16dd6d` `bdc195a21f1` `da42092f2f2` `ad94a202482` | toucher une activité du Calendrier ouvre cette activité, mise en avant |
 | TT-66 | `65234020d6f` | le collègue à qui on confie une activité est prévenu, avec le nom de la fiche |
 | TT-71 | `6d2bde7d835` `241ee07890b` `5cabeab90eb` | un rappel peut insister : toutes les 10 min, 3 fois au plus |
 | TT-73 | `da6c6784840` | un lead à relancer n'apparaît qu'une fois dans la journée Tâches |
-| TT-74 | `1dfa1e5eb20` | une tâche née de l'ERP se ferme quand sa fiche avance : « Close par l'ERP » |
+| TT-74 | `1dfa1e5eb20` `bbb8775436e` `8cacd7945c8` `0051711ce47` (titré TT-72 par erreur) | une tâche née de l'ERP se ferme quand sa fiche avance : « Close par l'ERP » |
 | TT-75 | `e109810d8f8` `8d52dab0fde` | les tâches liées se voient et se créent depuis un chantier |
 | TT-76 | `36e5629955e` `241ee07890b` | appeler, écrire sur WhatsApp et partir sur place depuis la tâche, puis noter l'appel |
+| TT-77 | `09da2ab9d8a` | « Imprimer ma journée » : une page A4 depuis Aujourd'hui |
 | TT-78 | `14d00cf61ae` `3bf0b2c2202` `40f315ee042` `3960431e1a0` `07d737650c0` | « En attente de… » demande qui et quand relancer |
 | TT-80 | `63491fe9a6b` `5dee9bfa815` | « À revoir » se trie en lot, annulable |
-| TT-82 | `24ff901641b` `5dee9bfa815` | créer une tâche par le partage du téléphone (saisie remplie, jamais créée sans un toucher) |
+| TT-82 | `24ff901641b` `5dee9bfa815` `27de30dd4ef` (proposition e-mail) | créer une tâche par le partage du téléphone (saisie remplie, jamais créée sans un toucher) |
 | TT-83 | `2b00fc50ceb` | les faites se relisent sur 4 semaines, par jour |
 | TT-85 | `81ff8b85fcc` `27b3b66d0cd` `241ee07890b` `fb769edb48c` `996140d6fa9` `da3652a9710` (titré TT-86 par erreur) | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
 | TT-87 | `81ff8b85fcc` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
