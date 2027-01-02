@@ -65,7 +65,7 @@ def format_duree(minutes):
 def format_jour(d, aujourdhui, phrase=False):
     """`{jour}` de textes.md §0 : relatif, puis « jeu. 19 », « mar. 1 déc. », « 05/11/2027 ».
 
-    Passé : « jeu. 12 nov. » (une seule forme de date). `phrase=True` : le premier du mois s'écrit « 1er décembre ».
+    Passé : « jeu. 12 nov. » (une seule forme de date). L'année se dit au-delà de 13 jours du changement d'année. `phrase=True` : le premier du mois s'écrit « 1er décembre ».
     """
     ecart = (d - aujourdhui).days
     if ecart == 0:
@@ -73,7 +73,7 @@ def format_jour(d, aujourdhui, phrase=False):
     if ecart == 1:
         return 'demain'
     abr = JOURS_ABR[d.weekday()]
-    if d.year != aujourdhui.year:
+    if d.year != aujourdhui.year and abs(ecart) > 13:  # début janvier, « jeu. 31 déc. » se lit mieux que « 31/12/2026 »
         return f'{d.day:02d}/{d.month:02d}/{d.year}'
     if 0 < ecart <= 13:
         return f'{abr} {d.day}'

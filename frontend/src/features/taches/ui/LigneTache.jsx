@@ -212,7 +212,7 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance
   const raisonDitProjet = Boolean(raison && item.projet?.nom && raison.endsWith(item.projet.nom))
   if (raisonDitProjet) {
     puces.push(<span key="raison" className="explique dit-projet" data-p={item.projet.couleur}><i className="point" />{raison}</span>)
-  } else if (raison) puces.push(<span key="raison" className="explique">{raison}</span>)
+  } else if (raison) puces.push(<span key="raison" className={raison.length > 22 ? 'explique longue' : 'explique'}>{raison}</span>)
   const ech = item.echeance && !raison && !sansEcheance ? echeanceTexte(item.echeance, aujourdhui) : null
   // TT-112 — le rouge gras ne vaut que pour aujourd'hui ; un retard se dit en mots
   if (ech) puces.push(<span key="ech" className={item.echeance === aujourdhui ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)

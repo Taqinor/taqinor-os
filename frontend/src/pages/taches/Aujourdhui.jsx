@@ -1167,6 +1167,7 @@ export default function Aujourdhui() {
           maintenant={donnees.maintenant}
           objectif={donnees.objectif?.nb}
           faites={donnees.progression?.faites}
+          prevues={donnees.progression?.prevues}
           charge={donnees.progression?.charge}
           compte={userId}
           conseilDonne={Boolean(donnees.conseil_donne)}

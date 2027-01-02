@@ -335,6 +335,9 @@
   .tch .ligne .ligne-corps > .meta:has(> span > :is(.meta-texte, .projet-nom)) > :is(.fort, .alerte, .explique) { flex: none; }
   /* la raison de Proposé qui nomme le projet passe à la ligne au lieu d'être coupée au milieu du nom */
   .tch .ligne .ligne-corps > .meta > .explique.dit-projet { display: block; flex: 0 1 auto; white-space: normal; text-wrap: balance; }
+  /* « échéance dépassée le 28/12 » ou une attente à côté de l'échéance : il restait « D… » du projet — sa pastille seule */
+  .tch .ligne .ligne-corps > .meta:is(:has(> .explique.longue), :has(> .alerte, > .fort):has(> span > .meta-texte)) .projet-nom { display: none; }
+  .tch .ligne .ligne-corps > .meta:is(:has(> .explique.longue), :has(> .alerte, > .fort):has(> span > .meta-texte)) > [data-p] { flex: none; }
   /* échéance · durée · projet : la durée cède sa place, le nom du projet se lit (il finissait en « Chantier … ») */
   .tch .ligne .ligne-corps > .meta:has(> .alerte, > .fort):has(.projet-nom) > .meta-duree { display: none; }
   .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)) > :is(.meta-duree, .indice, .meta-repetee) { display: none; }
