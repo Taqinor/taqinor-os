@@ -7,7 +7,7 @@ import { dontRappelsManuels, joursOuvres, nombre, phrasePeriode, pl } from '../.
 import Piece from '../coque/Piece'
 import SigneEtat from '../SigneEtat'
 import { Comparaison } from './BandeauControle'
-import { CommentLire, DetailParEtape, PremierContactEtResultats } from './DetailControle'
+import { CommentLire, DetailParEtape, PremierContactEtResultats, aideDeListe, titreDeListe } from './DetailControle'
 import ListeControle from './ListeControle'
 import { Frise } from './ListesControle'
 import { pointsDuControle } from './pointsControle'
@@ -221,6 +221,13 @@ export default function PageControle({
               ? <ListeControle cle="mises_au_froid" nom="Passées au Froid" bloc={bloc('mises_au_froid')} {...commun} />
               : <p className="text-sm">Aucune sortie.</p>}
           </Piece>
+          {total(donnees, 'froid_avant_regle') > 0 && (
+            <Piece className="cs-bloc cs-bloc--equipe" data-testid="controle-avant-regle">
+              <Titre compte={compteFiches(total(donnees, 'froid_avant_regle'))}>{titreDeListe('froid_avant_regle')}</Titre>
+              <p className="cs-controle__nom">{aideDeListe('froid_avant_regle')}</p>
+              <ListeControle cle="froid_avant_regle" nom={titreDeListe('froid_avant_regle')} bloc={bloc('froid_avant_regle')} {...commun} />
+            </Piece>
+          )}
           {AUTRES_LISTES.filter((cle) => total(donnees, cle) > 0).map((cle) => (
             <Piece key={cle} className="cs-bloc cs-bloc--equipe" data-testid={`controle-bloc-${cle}`}>
               <ListeControle cle={cle} titre seuils={donnees.seuils} bloc={bloc(cle)} {...commun} />
