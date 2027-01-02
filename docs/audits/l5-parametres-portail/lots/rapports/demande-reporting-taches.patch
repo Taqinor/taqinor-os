@@ -1,5 +1,5 @@
 diff --git a/backend/django_core/apps/reporting/calendar.py b/backend/django_core/apps/reporting/calendar.py
-index 44e55cd..3f21178 100644
+index 44e55cd34cf..3f211780ae4 100644
 --- a/backend/django_core/apps/reporting/calendar.py
 +++ b/backend/django_core/apps/reporting/calendar.py
 @@ -375,6 +375,19 @@ def calendar_events(request):
@@ -23,10 +23,10 @@ index 44e55cd..3f21178 100644
      return Response({
          'from': start.isoformat(), 'to': end.isoformat(),
 diff --git a/backend/django_core/apps/reporting/tests_calendar.py b/backend/django_core/apps/reporting/tests_calendar.py
-index 71142bf..181a51c 100644
+index 71142bf5239..5ff52981fb3 100644
 --- a/backend/django_core/apps/reporting/tests_calendar.py
 +++ b/backend/django_core/apps/reporting/tests_calendar.py
-@@ -642,3 +642,43 @@ class TestCalendarVisitesTerrain(TestCase):
+@@ -642,3 +642,44 @@ class TestCalendarVisitesTerrain(TestCase):
                          create=True, return_value=[ligne]):
              r2 = self.api.get(url + '&types=pose')
          self.assertFalse([e for e in r2.data['events'] if e['type'] == 'visite'])
@@ -36,13 +36,14 @@ index 71142bf..181a51c 100644
 +    """Mes tâches datées et les jours fériés dans l'agenda."""
 +
 +    def setUp(self):
++        from django.utils import timezone
 +        from apps.notifications.selectors import upsert_holiday
 +        from apps.taches.tests.fabriques import compte, societe, tache
 +        self.societe = societe('agenda')
 +        self.moi = compte(self.societe, nom='moi')
 +        self.chef = compte(self.societe, nom='chef', admin=True)
 +        self.jour = date.today() + timedelta(days=3)
-+        tache(self.moi, titre='Ma tâche privée', jour_prevu=self.jour)
++        tache(self.moi, titre='Ma tâche privée', jour_prevu=self.jour, triee_le=timezone.now())
 +        upsert_holiday(self.societe, pays='MA', date=self.jour, nom='Fête test')
 +
 +    def _api(self, user):
@@ -70,8 +71,45 @@ index 71142bf..181a51c 100644
 +        flux = APIClient().get(url)
 +        self.assertEqual(flux.status_code, 200)
 +        self.assertNotIn('Ma tâche privée', flux.content.decode('utf-8'))
+diff --git a/frontend/src/features/offlinesync/mobile/CommercialHome.jsx b/frontend/src/features/offlinesync/mobile/CommercialHome.jsx
+index b33d82de988..dd29880c416 100644
+--- a/frontend/src/features/offlinesync/mobile/CommercialHome.jsx
++++ b/frontend/src/features/offlinesync/mobile/CommercialHome.jsx
+@@ -72,7 +72,8 @@ export default function CommercialHome() {
+       .catch(() => { if (alive) setLeads(false) })
+     const day = todayIso()
+     reportingApi.getCalendar({ from: day, to: day, assignee: userId || undefined })
+-      .then((r) => { if (alive) setEvents(r.data?.events ?? []) })
++      // « Mes RDV » : ni mes tâches personnelles, ni un jour férié
++      .then((r) => { if (alive) setEvents((r.data?.events ?? []).filter((e) => e.type !== 'tache' && e.type !== 'ferie')) })
+       .catch(() => { if (alive) setEvents(false) })
+     return () => { alive = false }
+   }, [isMobile, userId, essai])
+diff --git a/frontend/src/features/offlinesync/mobile/CommercialHome.test.jsx b/frontend/src/features/offlinesync/mobile/CommercialHome.test.jsx
+index 8ace24f4802..528518b0136 100644
+--- a/frontend/src/features/offlinesync/mobile/CommercialHome.test.jsx
++++ b/frontend/src/features/offlinesync/mobile/CommercialHome.test.jsx
+@@ -81,6 +81,18 @@ describe('CommercialHome (NTMOB4)', () => {
+     expect(await screen.findByText('Visite chantier')).toBeInTheDocument()
+   })
+ 
++  it('« Mes RDV » : ni mes tâches personnelles, ni un jour férié', async () => {
++    reportingApiMock.getCalendar.mockResolvedValue({ data: { events: [
++      { id: 'ev-1', type: 'visite', title: 'Visite chantier', date: '2026-07-17' },
++      { id: 'tache-1', type: 'tache', title: 'Payer la nounou', date: '2026-07-17' },
++      { id: 'ferie-1', type: 'ferie', title: 'Fête test', date: '2026-07-17' },
++    ] } })
++    renderPage()
++    expect(await screen.findByText('Visite chantier')).toBeInTheDocument()
++    expect(screen.queryByText('Payer la nounou')).toBeNull()
++    expect(screen.queryByText('Fête test')).toBeNull()
++  })
++
+   it('propose les raccourcis Nouveau lead / Créer devis / Carte', async () => {
+     renderPage()
+     expect(await screen.findByRole('button', { name: /Nouveau lead/ })).toBeInTheDocument()
 diff --git a/frontend/src/pages/CalendarPage.jsx b/frontend/src/pages/CalendarPage.jsx
-index 4edbedf..23f8b60 100644
+index 4edbedfc108..dd43b2296ea 100644
 --- a/frontend/src/pages/CalendarPage.jsx
 +++ b/frontend/src/pages/CalendarPage.jsx
 @@ -31,6 +31,8 @@ const TYPES = [
@@ -119,7 +157,7 @@ index 4edbedf..23f8b60 100644
                >
                  {heure && <b className="cp-event-heure">{heure}</b>}
 diff --git a/frontend/src/pages/CalendarPage.test.jsx b/frontend/src/pages/CalendarPage.test.jsx
-index e82ac46..ef9f579 100644
+index e82ac4633e1..ef9f5791f28 100644
 --- a/frontend/src/pages/CalendarPage.test.jsx
 +++ b/frontend/src/pages/CalendarPage.test.jsx
 @@ -435,3 +435,36 @@ describe('ADRG113 — CalendarPage : employés assignables selon les droits', ()

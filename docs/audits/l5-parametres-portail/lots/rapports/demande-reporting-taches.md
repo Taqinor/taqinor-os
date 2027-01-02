@@ -45,7 +45,16 @@ Dans `renderCell`, un férié passé n'est pas « en retard » : après `const h
 `const passe = isPast && ev.type !== 'ferie'`, puis remplacer `isPast` par `passe` dans `title` et `className`, et
 `cursor: deplacable(ev) ? 'grab' : ev.type === 'ferie' ? 'default' : 'pointer',`.
 
-## 3. Tests
+## 3. `frontend/src/features/offlinesync/mobile/CommercialHome.jsx`
+
+La carte « Mes RDV » du téléphone lit le même calendrier sans filtre : sans ce changement, elle compterait mes tâches
+et les fériés comme des rendez-vous (test ajouté à `CommercialHome.test.jsx`) :
+
+```js
+      .then((r) => { if (alive) setEvents((r.data?.events ?? []).filter((e) => e.type !== 'tache' && e.type !== 'ferie')) })
+```
+
+## 4. Tests
 
 `reporting/tests_calendar.py`, classe `TestCalendarTachesEtFeries` :
 - un compte avec `taches_voir` voit sa tâche et le férié ; `?types=tache` ne rend que la tâche ;

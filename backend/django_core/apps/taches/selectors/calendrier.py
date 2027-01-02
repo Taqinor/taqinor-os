@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.notifications.selectors import holidays_for_export
 from apps.taches.choix import StatutTache
 from apps.taches.confidentialite import ASSISTANT, ECRAN, nom_pour
-from apps.taches.selectors.base import taches_de
+from apps.taches.selectors.base import cle_ferie
 from core.feature_flags import module_actif
 
 MODULE = 'taches'
@@ -47,7 +47,10 @@ def _peut_lire(user):
 
 
 def _datees(user, debut, fin):
-    return (taches_de(user)
+    """Les mêmes qu'à l'Agenda de Tâches (projet actif ou tâche triée, règle de la pause), ouvertes seulement."""
+    from apps.taches.views.agenda import taches_de_la_periode
+
+    return (taches_de_la_periode(user, debut, fin, J=timezone.localdate())
             .filter(Q(jour_prevu__range=(debut, fin)) | Q(jour_prevu__isnull=True, echeance__range=(debut, fin)),
                     statut__in=OUVERTES)
             .select_related('projet', 'parent', 'parent__projet')
@@ -95,7 +98,7 @@ def feries_pour_calendrier(company, debut, fin):
     dits = {}
     for ligne in holidays_for_export(company):
         for jour in _jours_de(ligne, debut, fin):
-            dits.setdefault((jour, ligne['nom'].strip().casefold()), ligne['nom'])
+            dits.setdefault((jour, cle_ferie(ligne['nom'])), ligne['nom'])
     rangs, evenements = {}, []
     for (jour, _), nom in sorted(dits.items()):
         rangs[jour] = rangs.get(jour, 0) + 1

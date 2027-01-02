@@ -185,6 +185,15 @@ def filtrer_q(qs, q, *, assistant=False):
     return qs.exclude(TACHE_CONFIDENTIELLE) if assistant else qs
 
 
+def cle_ferie(nom):
+    """Ce qui fait d'un jour férié LE MÊME jour : sa fête mobile, quelle que soit l'écriture (« Aïd al-Fitr »,
+    « Aïd el-Fitr »), sinon son nom."""
+    for cle in FETES_MOBILES_CLES:
+        if nom in noms_acceptes(cle):
+            return cle
+    return nom.strip().casefold()
+
+
 def feries_manquants(company, J):
     """F15 — `[{annee, manque}]` des années à compléter (celle de `J`, et la suivante en décembre) :
     'tous' = aucun férié ; 'mobiles' = des fêtes à date variable sans date (jamais calculées). Une requête."""
