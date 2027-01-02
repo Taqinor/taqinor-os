@@ -1,6 +1,6 @@
-**lot suivant liste prêt : d9c6fb9f52**
+**lot suivant liste prêt : df31934160**
 
-Quatre points restent ouverts : L5F-064, 115 et 188 attendent le serveur, et L5F-178 ne tient pas quand plusieurs noms prennent deux lignes. Toutes les mesures sont locales, avec des leads inventés ; l'ERP d'essai n'a pas été joué.
+Trois points restent ouverts : L5F-064, 115 et 188 attendent le serveur. L5F-178 et 176 tiennent maintenant ensemble (détail sous la table). Toutes les mesures sont locales, avec des leads inventés ; l'ERP d'essai n'a pas été joué.
 
 | Tâche | Preuve | sha | État |
 |---|---|---|---|
@@ -12,9 +12,17 @@ Quatre points restent ouverts : L5F-064, 115 et 188 attendent le serveur, et L5F
 | L5F-167 | par étape → liste, 1 800 leads : 965, 719, 676, 657, 676 ms avant ; 373, 366, 303, 357, 192 ms après | 768fb35c20 | fait |
 | L5F-170 | retard, aujourd'hui, rien de prévu, plus tard : lisibles sans survol, 0 coupé à 1440 et 1366 ; tri en un clic, toujours là après retour | d9c6fb9f52 | fait |
 | L5F-176 | `leads-density`, « Carte… rien de coupé » et « Colonne de retards » | d9c6fb9f52 | fait |
-| L5F-178 | cartes entières : 5 à 1440 et 4 à 1366, noms d'une ligne ; **4 à 1440** quand un nom sur deux prend deux lignes | d9c6fb9f52 | **en partie** |
+| L5F-178 | `leads-density`, « Colonne de retards » : 5 cartes entières à 1440, 4 à 1366, noms de 28 caractères sur deux lignes, devis envoyé, rien de coupé ; rouge avant (4 et 3) | df31934160 | fait |
 | L5F-188 | serveur ralenti de 1,5 s : décalage 0 (1440, 1366, 390, liste et par étape) ; aucune animation si l'appareil le demande | 22fe6c03f3 | côté écran fait ; ordre des retards **attend le serveur** |
 | L5F-247, première ligne | 3,0 s → 1,6 à 1,8 s (170 ms de réseau) ; 2,9 à 3,0 s → 2,4 à 2,7 s si chaque réponse prend 0,8 s de plus | 22fe6c03f3 | à rejouer sur l'ERP d'essai |
+
+### L5F-178 et L5F-176 ensemble
+
+Les deux clauses sont compatibles : aucun « fini quand » à amender. À 1440 × 900, il y a 610 px entre les titres de colonne et le lien « Voir les N suivantes ». Il fallait 5 × 133 + 4 × 8 = 697 px ; il faut maintenant 5 × 116 + 4 × 6 = 604 px. À 1366 × 768 : 4 × 114 + 3 × 6 = 474 px pour 478.
+
+La place vient des marges de la carte et entre les cartes. Le texte, sa taille et la date du rappel n'ont pas changé. Sur carte étroite, le pictogramme du devis passe au bout de la ligne de la date ; un test vérifie qu'il ne chevauche rien à 1440, 1366 et 1920 × 950.
+
+Limites : une ligne en plus (« Devis expiré », « Rappel demandé », « opposé ») rallonge encore la carte. À 1920 × 1080, où ces marges ne s'appliquent pas, la colonne montre 4 cartes entières (144 px) : la tâche n'en parle pas.
 
 ### Requêtes de données parties avant la première ligne (L5F-158)
 
@@ -27,6 +35,10 @@ Quatre points restent ouverts : L5F-064, 115 et 188 attendent le serveur, et L5F
 Une seule est celle de la liste : sa première page. `users/` part aussi pour le directeur et le responsable. Le reste est commun à tout l'ERP : session, traductions, cloche (6), entités, thème, maintenance, paramètres, tâches en cours… Ces demandes partent après celle de la liste et ne la retiennent pas ; les réduire revient à leur propriétaire.
 
 **Option chiffrée, non gardée.** Faire partir la première page et `auth/me/` avant le chargement de React gagne encore 0,1 à 0,35 s. Cela change l'ouverture de session de tout l'ERP : à décider, pas à glisser dans ce lot.
+
+### Contrôles à df31934160
+
+Playwright `leads-density`, `leads-board`, `leads`, `mobile` : 61 passés, 1 ignoré, 0 rouge. vitest `pages/crm` et `features/crm` : 4 117 passés. `node --test` : 4 674 passés. ESLint (`e2e`, `pages/crm`), build, budget, CODEMAP : 0 erreur. Les gardes Python n'ont pas été rejouées : seuls une feuille de style et un test ont changé.
 
 ### Contrôles à d9c6fb9f52
 
