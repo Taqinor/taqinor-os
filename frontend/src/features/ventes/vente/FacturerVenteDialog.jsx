@@ -135,7 +135,8 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
         ? arrondiCentime((num(pct) * num(vente.prix_convenu_ttc)) / 100).toFixed(2)
         : (acompte && acompteOuvert ? acompte.montant_ttc : ''))
   } else if (tab === 'complete') {
-    montantFacture = vente?.reste_a_facturer_ttc || ''
+    // Toute la vente : les brouillons, hors du « reste à facturer », sont remplacés.
+    montantFacture = vente?.prix_convenu_ttc || ''
   } else {
     montantFacture = prochaine?.montant_ttc || ''
   }
@@ -261,7 +262,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); soumettre(false) }}
-      className="grid gap-3"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3"
       noValidate
       data-testid="facturer-vente-form"
     >
@@ -297,7 +298,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
       )}
 
       <Tabs value={tab} onValueChange={changerOnglet}>
-        <TabsList className="w-full">
+        <TabsList className="w-full flex-wrap">
           <TabsTrigger value="acompte" disabled={!acompteOuvert}
                        title={acompteOuvert ? undefined : 'Acompte déjà émis'}>Acompte</TabsTrigger>
           {tranche && <TabsTrigger value="intermediaire" disabled={Boolean(attente)} title={raisonAttente}>{tranche.libelle}</TabsTrigger>}
@@ -341,8 +342,9 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
         </div>
       )}
       {tab === 'complete' && (
-        <p className="text-sm text-muted-foreground">
-          Facture du reste à facturer : {formatMAD(vente?.reste_a_facturer_ttc)}.
+        <p className="text-sm text-muted-foreground" data-testid="facturer-totalite">
+          Facture de toute la vente : {formatMAD(montantFacture)}.
+          {num(vente?.brouillons_ttc) > 0 && ` Le brouillon en cours (${formatMAD(vente.brouillons_ttc)}) sera remplacé.`}
         </p>
       )}
       {(tab === 'solde' || tab === 'intermediaire') && prochaine && (

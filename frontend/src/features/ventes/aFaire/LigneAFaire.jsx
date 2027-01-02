@@ -50,6 +50,9 @@ export default function LigneAFaire({
           <span className="md:hidden">{suivi.replace('. Envoyé ?', '')}</span>
         </span>
         {precision && <span className="text-[13px] text-muted-foreground">{precision}</span>}
+        {ligne.ne_plus_contacter && (
+          <span className="text-[13px] font-medium text-foreground">A demandé à ne plus être contacté</span>
+        )}
         {ligne.relance_bloquee && (
           <span className="text-[13px] text-muted-foreground">{relanceBloquee(ligne.relance_bloquee)}</span>
         )}

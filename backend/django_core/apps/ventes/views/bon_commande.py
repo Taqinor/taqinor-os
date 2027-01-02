@@ -1010,8 +1010,10 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
             # entre la lecture et l'écriture ⇒ 409, aucune facture créée.
             # ACNC70 — vente PUIS BC (l'ordre de « Facturer la vente ») : jamais d'interblocage.
             if bc.devis_id:
-                from ..domain.facturation_vente import verrouiller_vente
+                from ..domain.facturation_vente import motif_ligne_sans_produit, verrouiller_vente
                 verrouiller_vente(bc.devis)
+                if motif := motif_ligne_sans_produit(bc.devis):
+                    return Response({'detail': motif}, status=status.HTTP_409_CONFLICT)
             bc = BonCommande.objects.select_for_update().get(pk=bc.pk)
             porte = porte_facture_bc(bc)
             if not porte['ok']:

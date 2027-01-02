@@ -13,7 +13,7 @@ import RefusRapideDialog from '../../features/ventes/aFaire/RefusRapideDialog'
 import useAFaire from '../../features/ventes/aFaire/useAFaire'
 import useRelances from '../../features/ventes/aFaire/useRelances'
 import {
-  ROUTE_A_FAIRE, dateCourte, dateEnTete, etatDevisEnvoye, pluriel, suiviDevis, suiviFacture,
+  ROUTE_A_FAIRE, dateCourte, dateEnTete, etatDevisEnvoye, pluriel, revisionEnCours, suiviDevis, suiviFacture,
 } from '../../features/ventes/aFaire/textesAFaire'
 import PaiementDialog from './PaiementDialog'
 
@@ -175,10 +175,14 @@ function Groupes({ donnees, recharger, seul }) {
             pastille={{ ton: 'success',
               texte: c.termine_le ? `${c.statut_libelle} le ${dateCourte(c.termine_le, jour)}` : c.statut_libelle }}
             suivi={`Pas encore facturé : ${c.tranches.join(', ')}`}
-            precision={enBrouillon(c)}
+            precision={c.revision ? revisionEnCours(c.revision) : enBrouillon(c)}
             ouvrir={{ texte: 'Ouvrir le chantier', vers: `/chantiers?id=${c.id}` }}
-            extras={[{ texte: 'Ouvrir le devis', faire: () => navigate(`/ventes/devis?devis=${c.devis_id}`) }]}
-            actions={peutRelancer && (
+            extras={c.revision ? [] : [{ texte: 'Ouvrir le devis', faire: () => navigate(`/ventes/devis?devis=${c.devis_id}`) }]}
+            actions={c.revision ? (
+              <Button className={CIBLE} variant="outline" onClick={() => navigate(`/ventes/devis?devis=${c.revision.id}`)}>
+                Ouvrir la révision
+              </Button>
+            ) : peutRelancer && (
               <Button className={CIBLE} variant="outline"
                 onClick={() => setAFacturer({ id: c.devis_id, reference: c.devis_reference, client_nom: c.client_nom })}>
                 <Receipt aria-hidden="true" />Facturer

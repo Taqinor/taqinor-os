@@ -90,6 +90,7 @@
     "rien_a_facturer": {"detail": "Il n'y a plus rien à facturer sur cette vente.", "code": "rien_a_facturer"},
     "montant_depasse_reste": {"detail": "Le montant dépasse le reste à facturer.", "code": "montant_depasse_reste"},
     "deja_facture": {"detail": "Cette vente est déjà entièrement facturée.", "code": "deja_facture"},
+    "ligne_sans_produit": {"detail": "La ligne « Pose » du devis DEV-2026-10-0003 n'est liée à aucun produit du catalogue : une facture avec le détail des lignes est impossible. Facturez cette vente par montant, avec « Facturer » : l'acompte, puis les tranches suivantes.", "code": "ligne_sans_produit"},
     "brouillons_a_remplacer": {
       "detail": "Des brouillons existent : confirmez leur remplacement.",
       "code": "brouillons_a_remplacer",

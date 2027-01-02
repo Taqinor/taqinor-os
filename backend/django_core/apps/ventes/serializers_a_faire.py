@@ -16,6 +16,8 @@ class AFaireFactureSerializer(serializers.Serializer):
         allow_null=True, help_text="Rappel préparé, pas encore confirmé envoyé.")
     relance_bloquee = serializers.CharField(
         allow_null=True, help_text='Pourquoi WhatsApp ne peut pas être préparé ; nul si la relance est possible.')
+    ne_plus_contacter = serializers.BooleanField(
+        help_text="La personne l'a demandé. Le rappel d'un paiement dû reste permis ; la ligne le dit.")
 
 
 class AFaireDevisAccepteSerializer(serializers.Serializer):
@@ -32,6 +34,12 @@ class AFaireDevisAccepteSerializer(serializers.Serializer):
         help_text="Faux : accord saisi par l'équipe.")
 
 
+class AFaireRevisionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    reference = serializers.CharField(allow_blank=True)
+    statut_libelle = serializers.CharField()
+
+
 class AFaireChantierSerializer(serializers.Serializer):
     id = serializers.IntegerField(help_text='Le chantier.')
     reference = serializers.CharField(allow_blank=True)
@@ -42,6 +50,8 @@ class AFaireChantierSerializer(serializers.Serializer):
     termine_le = serializers.DateField(allow_null=True)
     tranches = serializers.ListField(
         child=serializers.CharField(), help_text='Échéances dues dont la facture n\'est pas émise.')
+    revision = AFaireRevisionSerializer(
+        allow_null=True, help_text='Nouvelle version pas encore acceptée : « Facturer » est alors refusé.')
     reste_a_facturer = serializers.CharField(
         help_text="Prix convenu moins les factures émises ; un brouillon n'est pas facturé.")
     brouillon = serializers.CharField(

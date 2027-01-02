@@ -102,7 +102,9 @@ def cloner_devis(devis, *, user, note=None, version=1, version_parent=None,
             custom_data=(dict(devis.custom_data)
                          if isinstance(devis.custom_data, dict)
                          else devis.custom_data),
-            created_by=user,
+            # Une révision ne change pas la vente de mains : l'auteur de la source la
+            # garde (sans lead, c'est lui seul qui la voit) ; le chatter dit qui a révisé.
+            created_by=(devis.created_by or user) if revision else user,
             version=version, version_parent=version_parent, is_active=True,
             # CIQ219 — les conditions C&I (payeur tiers, retenue, pénalités,
             # caution) suivent TOUTE copie, en JSON copié.

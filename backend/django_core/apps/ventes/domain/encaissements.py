@@ -1442,7 +1442,7 @@ def consolider_factures(*, company, devis_ids, user, created_by=None,
         # pk), gardes relues SOUS le verrou, brouillons de la vente retirés.
         from .annulation_facture import retirer_brouillons_de_la_vente
         from .cycle_vie import peut_passer_outre
-        from .facturation_vente import verrouiller_vente
+        from .facturation_vente import motif_ligne_sans_produit, verrouiller_vente
         from .recouvrement import verifier_sale_warnings
         for d in sorted(devis_qs, key=lambda devis: devis.pk):
             verrouiller_vente(d)
@@ -1462,6 +1462,8 @@ def consolider_factures(*, company, devis_ids, user, created_by=None,
                 raise ValidationError({
                     'devis_ids': f'{d.reference} — {exc.motif}',
                 })
+            if motif := motif_ligne_sans_produit(d):
+                raise ValidationError({'devis_ids': motif})
             # AARG32 — avertissement de vente bloquant (ZSAL9) : lève
             # ``SaleWarningError`` (la vue rend 403), sauf dérogation ADEV14.
             verifier_sale_warnings(

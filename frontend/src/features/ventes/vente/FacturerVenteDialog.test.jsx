@@ -345,7 +345,33 @@ describe('FacturerVenteDialog (VNT45)', () => {
     })
   })
 
+  it('« Totalité » annonce ce qui sera créé, brouillon remplacé compris, jamais le reste hors brouillon', async () => {
+    const apercu = apercuNeuf()
+    Object.assign(apercu.vente, { brouillons_ttc: '14700.00', reste_a_facturer_ttc: '34300.00' })
+    ventesApi.apercuFacturerVente.mockResolvedValue({ data: apercu })
+    const user = userEvent.setup()
+    monter()
+    await attendreApercu()
+    await user.click(screen.getByRole('tab', { name: 'Totalité' }))
+    const phrase = screen.getByTestId('facturer-totalite').textContent.replace(/\s/g, '')
+    expect(phrase).toMatch(/Facturedetoutelavente:49.?000/)
+    expect(phrase).toMatch(/Lebrouillonencours\(14.?700,00MAD\)seraremplacé/)
+    expect(phrase).not.toMatch(/34.?300/)
+    await user.click(screen.getByRole('switch', { name: 'Déjà payé' }))
+    await user.click(screen.getByRole('button', { name: 'Créer la facture' }))
+    expect(ventesApi.facturerVente.mock.calls[0][1].paiements[0].montant).toBe('49000.00')
+  })
+
+  it('au téléphone, les onglets passent à la ligne au lieu de sortir de la boîte', async () => {
+    mockMatchMedia(true)
+    monter()
+    await attendreApercu()
+    expect(screen.getByRole('tablist').className).toContain('flex-wrap')
+    expect(screen.getByTestId('facturer-vente-form').className).toContain('grid-cols-[minmax(0,1fr)]')
+  })
+
   it.each([
+    ['ligne_sans_produit', 409, 'erreurs_409'],
     ['deja_facture', 409, 'erreurs_409'],
     ['credit_hold', 403, 'erreurs_403'],
     ['sale_warning', 403, 'erreurs_403'],

@@ -66,6 +66,19 @@ def _exiger_vente_en_jeu(devis):
                        successeur=corps['successeur'])
 
 
+def motif_ligne_sans_produit(devis):
+    """Pourquoi ce devis ne se facture pas ligne par ligne : une ligne de facture exige
+    un produit du catalogue, une ligne de devis ancienne ou importée peut n'en avoir aucun
+    (c'était une erreur 500). ``None`` si tout va bien."""
+    from .facturation_ops import lignes_facture_du_devis
+    nom = next((li['designation'] for li in lignes_facture_du_devis(devis)
+                if li['produit'] is None), None)
+    return None if nom is None else (
+        f"La ligne « {nom} » du devis {devis.reference} n'est liée à aucun produit du catalogue : "
+        'une facture avec le détail des lignes est impossible. Facturez cette vente par montant, '
+        "avec « Facturer » : l'acompte, puis les tranches suivantes.")
+
+
 def _montant_demande(prix_ttc, montant_ttc, pourcentage):
     """Le TTC demandé (``montant_ttc`` XOR ``pourcentage`` du prix convenu),
     ``None`` si aucun ; 400 ``montant_invalide`` sinon."""
@@ -545,6 +558,8 @@ def _facturer_complete(devis, plan, *, user, remplacer_brouillons, libelle):
             'Cette vente est déjà facturée par '
             + ', '.join(f.reference for f in emises)
             + ' : une facture complète ne peut plus être créée (corrigez par un avoir).')
+    if motif := motif_ligne_sans_produit(devis):
+        raise _conflit('ligne_sans_produit', motif)
     brouillons = [f for f in factures if f.statut == STATUT_BROUILLON]
     if brouillons and not remplacer_brouillons:
         raise _conflit(

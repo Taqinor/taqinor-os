@@ -5,7 +5,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import api from '../../api/axios'
 import ventesApi from '../../api/ventesApi'
@@ -33,11 +33,15 @@ const MOTIFS = [
 // La page dit l'erreur : sans cette option, `api/axios.js` l'affiche une deuxième fois.
 const UNE_FOIS = { suppressErrorToast: true }
 
+const Adresse = () => {
+  const { pathname, search } = useLocation()
+  return <output data-testid="adresse">{pathname + search}</output>
+}
 const monter = (auth = {}, adresse = '/ventes/a-faire') => render(
   <Provider store={configureStore({
     reducer: { auth: (s = { role: 'admin', role_nom: null, permissions: [], user: { id: 1 }, ...auth }) => s },
   })}>
-    <MemoryRouter initialEntries={[adresse]}><AFairePage /></MemoryRouter>
+    <MemoryRouter initialEntries={[adresse]}><AFairePage /><Adresse /></MemoryRouter>
   </Provider>,
 )
 const ligne = async (nom) => (await screen.findByText(nom)).closest('li')
@@ -56,11 +60,11 @@ afterEach(() => vi.restoreAllMocks())
 describe('À faire — les quatre états', () => {
   it('remplie : quatre groupes, leurs comptes, leurs montants et leur liste, en un seul appel', async () => {
     monter()
-    expect(await screen.findByText('Jeudi 14 janvier, 11 choses à régler')).toBeInTheDocument()
+    expect(await screen.findByText('Jeudi 14 janvier, 12 choses à régler')).toBeInTheDocument()
     const attendu = [
       ['Factures en retard', '3', /107.150 MAD à recevoir/, '/ventes/a-faire?groupe=factures_en_retard'],
       ['Devis acceptés à facturer', '2', /241.200 MAD à facturer/, '/ventes/a-faire?groupe=devis_a_facturer'],
-      ['Chantiers à facturer', '2', /52.300 MAD à facturer/, '/ventes/a-faire?groupe=chantiers_a_facturer'],
+      ['Chantiers à facturer', '3', /69.100 MAD à facturer/, '/ventes/a-faire?groupe=chantiers_a_facturer'],
       ['Devis sans suite prévue', '4', /312.500 MAD, rien dans la file du CRM/, '/ventes/a-faire?groupe=devis_sans_suite'],
     ]
     for (const [titre, compte, resume, lien] of attendu) {
@@ -119,6 +123,15 @@ describe('À faire — les quatre états', () => {
     expect(screen.queryByText('Tout est réglé')).toBeNull()
   })
 
+  it('facture d’une personne à ne plus contacter : la ligne le dit, le rappel reste possible', async () => {
+    monter()
+    const avis = 'A demandé à ne plus être contacté'
+    const facture = await ligne('Salma Idrissi')
+    expect(facture).toHaveTextContent(avis)
+    expect(bouton(facture, 'Relancer')).toBeInTheDocument()
+    expect(await ligne('Riad Zitoun')).not.toHaveTextContent(avis)
+  })
+
   it('remplie : un seul bouton doré, et pas de relance vers une personne opposée', async () => {
     monter()
     const facture = bouton(await ligne('Riad Zitoun'), 'Oui, envoyé')
@@ -169,7 +182,7 @@ describe('À faire — les quatre états', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("La page n'a pas pu s'ouvrir")
     expect(screen.queryByText('Tout est réglé')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('Jeudi 14 janvier, 11 choses à régler')).toBeInTheDocument()
+    expect(await screen.findByText('Jeudi 14 janvier, 12 choses à régler')).toBeInTheDocument()
   })
 
   it('en chargement : la place est tenue', () => {
@@ -259,6 +272,16 @@ describe('À faire — chaque ligne se règle en deux clics', () => {
     await userEvent.click(bouton(await ligne('Hind Bennis'), 'Facturer'))
     expect(await screen.findByRole('dialog')).toHaveTextContent('DEV-202701-0005')
     expect(ventesApi.apercuFacturerVente).toHaveBeenCalledWith(22)
+  })
+
+  it('chantier terminé, devis en révision : la somme reste visible, « Facturer » fait place à la révision', async () => {
+    monter({}, '/ventes/a-faire?groupe=chantiers_a_facturer')
+    const ligne = (await screen.findByText('Anas Berrada')).closest('li')
+    expect(ligne).toHaveTextContent(/16.800 MAD/)
+    expect(ligne).toHaveTextContent('Révision DEV-202701-0006 (brouillon) : à faire accepter avant de facturer')
+    expect(within(ligne).queryByRole('button', { name: /Facturer/ })).not.toBeInTheDocument()
+    await userEvent.click(within(ligne).getByRole('button', { name: 'Ouvrir la révision' }))
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/ventes/devis?devis=44')
   })
 
   it('chantier terminé : « Facturer » ouvre la vente, le menu ouvre le chantier ou le devis', async () => {

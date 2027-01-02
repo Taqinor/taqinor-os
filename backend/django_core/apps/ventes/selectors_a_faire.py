@@ -92,10 +92,26 @@ def _factures_en_retard(user):
     return sorted(rows, key=lambda f: (-f.jours_retard, f.pk))
 
 
+def _personnes_opposees(factures):
+    """Les factures dont la personne a demandé de ne plus être contactée : sa fiche client
+    (``lecteur_des_clients_opposes``) ou le lead du devis. Trois requêtes en tout."""
+    from apps.crm.portee_selectors import partager_oppositions
+
+    from .models import Facture
+    if not factures:
+        return set()
+    societe, lecteurs = factures[0].company_id, {}
+    partager_oppositions((), lecteurs, societe=societe)
+    par_lead = Facture.objects.filter(
+        pk__in=[f.pk for f in factures], devis__lead__ne_plus_contacter=True).values_list('pk', flat=True)
+    return set(par_lead) | {f.pk for f in factures if lecteurs[societe](f.client)}
+
+
 def _lignes_factures(factures):
     from .models import FactureActivity
     rappels = _dernieres_notes(
         FactureActivity, 'facture_id', [f.pk for f in factures], DEBUT_RAPPEL_PREPARE)
+    opposees = _personnes_opposees(factures)
     lignes = []
     for f in factures:
         relance = max((r.date for r in f.relances.all()), default=None)
@@ -112,6 +128,8 @@ def _lignes_factures(factures):
             'derniere_relance': _iso(relance),
             'message_prepare_le': _iso(prepare),
             'relance_bloquee': _numero_bloque(f.client.telephone if f.client_id else ''),
+            # Décision du fondateur, 02/01/2027 : un paiement dû n'est pas de la prospection.
+            'ne_plus_contacter': f.pk in opposees,
         })
     return lignes
 
@@ -149,19 +167,40 @@ def _ventes_facturables(company):
     return devis_en_jeu(devis_signes_en_vigueur(company))
 
 
+def _poser_revisions(devis):
+    """Pose ``revision`` : la dernière version, pas encore acceptée, d'une vente en cours
+    de révision ; ``None`` sinon. Une requête par version suivie, jamais par vente."""
+    from .models import Devis
+    for d in devis:
+        d.revision = None
+    suivants = {d: d.superseded_by_id for d in devis if d.superseded_by_id}
+    vus = set()
+    while suivants:
+        vus |= set(suivants.values())
+        lus = Devis.objects.only('reference', 'statut', 'superseded_by_id').in_bulk(set(suivants.values()))
+        for d, pk in suivants.items():
+            d.revision = lus.get(pk, d.revision)
+        suivants = {d: d.revision.superseded_by_id for d in suivants
+                    if d.revision and d.revision.superseded_by_id not in vus | {None}}
+
+
 def _chantiers_a_facturer(user):
     """Ventes en vigueur dont le chantier est terminé et la facturation non finie, le
     chantier fini depuis le plus longtemps d'abord. Lesquelles : la lecture des
-    Chantiers (``chantiers_termines_a_facturer``), jamais refaite ici."""
+    Chantiers (``chantiers_termines_a_facturer``), jamais refaite ici. Une vente en cours
+    de révision y RESTE (le matériel est posé, l'argent reste dû) : sa ligne porte
+    ``revision``, l'écran n'y propose pas « Facturer »."""
     from apps.installations.selectors_a_facturer import chantiers_termines_a_facturer
 
-    visibles = scope_queryset(_ventes_facturables(user.company), user, _CHAMPS_PORTEE)
+    from .selectors import devis_signes_en_vigueur
+    visibles = scope_queryset(devis_signes_en_vigueur(user.company), user, _CHAMPS_PORTEE)
     chantiers = {c['devis_id']: c for c in chantiers_termines_a_facturer(
         user.company, visibles.values('pk'), user)}
     if not chantiers:
         return []
     rows = _avec_reste(list(_pour_la_page(
-        _ventes_facturables(user.company).filter(pk__in=chantiers), user)))
+        devis_signes_en_vigueur(user.company).filter(pk__in=chantiers), user)))
+    _poser_revisions(rows)
     for d in rows:
         d.chantier_fini = chantiers[d.pk]
     return sorted(rows, key=lambda d: (
@@ -176,6 +215,9 @@ def _lignes_chantiers(devis):
         'statut_libelle': d.chantier_fini['statut_libelle'],
         'termine_le': _iso(d.chantier_fini['termine_le']),
         'tranches': d.chantier_fini['tranches'],
+        'revision': d.revision and {
+            'id': d.revision.pk, 'reference': d.revision.reference or '',
+            'statut_libelle': d.revision.get_statut_display()},
         'reste_a_facturer': str(d.reste_a_facturer),
         'brouillon': str(d.en_brouillon) if d.en_brouillon > 0 else None,
     } for d in devis]
