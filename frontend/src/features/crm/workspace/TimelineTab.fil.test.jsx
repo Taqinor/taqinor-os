@@ -238,6 +238,13 @@ describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
     expect(corps.querySelector('[dir="ltr"]').textContent).toBe('06 00 11 22 33')
   })
 
+  it('une heure et un nombre à virgule restent d’un seul tenant (« 18:30 », jamais « 30:18 »)', () => {
+    monter([a(3, { kind: 'note', body: 'اتصل بي الساعة 18:30 أو 19 h 15 من أجل 12,5 كيلوواط', pinned: true })])
+    for (const texte of [bloc().querySelector('.lw-fil__texte'), lignes()[0].querySelector('.lw-fil__dit')]) {
+      expect([...texte.querySelectorAll('[dir="ltr"]')].map((n) => n.textContent)).toEqual(['18:30', '19 h 15', '12,5'])
+    }
+  })
+
   it('un texte français n’est pas découpé', () => {
     monter([a(3, { kind: 'note', body: 'Rappeler au 06 00 11 22 33' })])
     expect(lignes()[0].querySelector('[dir="ltr"]')).toBeNull()

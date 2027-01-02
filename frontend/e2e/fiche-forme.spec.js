@@ -10,7 +10,7 @@ const BUREAUX = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const TELEPHONE = { width: 390, height: 844 }
 const TAILLES = [...BUREAUX, TELEPHONE]
 
-const AR_LONGUE = 'اتصل بي غدا بعد الساعة السادسة مساء من فضلك\nشكرا'
+const AR_LONGUE = 'اتصل بي غدا على الساعة 18:30 مساء من فضلك\nشكرا'
 const FR_LONGUE = 'Rappeler demain après dix-huit heures, le client sera rentré\nMerci'
 
 let leadId
@@ -85,6 +85,23 @@ const lignesDeTexte = (locator) => locator.evaluate((el) => {
   }
   return [...lignes.values()]
 })
+
+// Les caractères de `motif` tels que l’écran les montre, rangés de gauche à droite.
+const luDeGaucheADroite = (locator, motif) => locator.evaluate((el, cherche) => {
+  const lettres = []
+  const marche = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let noeud = marche.nextNode(); noeud; noeud = marche.nextNode()) {
+    for (let i = 0; i < noeud.length; i += 1) lettres.push({ noeud, i, c: noeud.data[i] })
+  }
+  const debut = lettres.map((l) => l.c).join('').indexOf(cherche)
+  if (debut < 0) return null
+  const plage = document.createRange()
+  return lettres.slice(debut, debut + cherche.length).map((l) => {
+    plage.setStart(l.noeud, l.i)
+    plage.setEnd(l.noeud, l.i + 1)
+    return { c: l.c, x: plage.getBoundingClientRect().left }
+  }).sort((a, b) => a.x - b.x).map((l) => l.c).join('')
+}, motif)
 
 for (const taille of TAILLES) {
   const nom = `${taille.width}×${taille.height}`
@@ -164,6 +181,12 @@ for (const taille of TAILLES) {
       expect(francais.length).toBeGreaterThanOrEqual(2)
       expect(Math.abs(francais.at(-1).gauche - francais[0].gauche)).toBeLessThan(2)
       expect(francais[0].droite - francais.at(-1).droite).toBeGreaterThan(20)
+    })
+
+    test('une heure dans une note en arabe se lit « 18:30 » à l’écran (L5F-224)', async ({ page }) => {
+      await ouvrirFiche(page)
+      const arabes = [page.locator('.lw-fil__epingle .lw-fil__texte'), page.locator('.lw-fil__dit', { hasText: 'شكرا' })]
+      for (const arabe of arabes) expect(await luDeGaucheADroite(arabe, '18:30')).toBe('18:30')
     })
 
     test('aucune couleur en dur : tout le fil suit les jetons', async ({ page }) => {
