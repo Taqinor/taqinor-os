@@ -9,6 +9,7 @@ from django.db import connection
 from django.test import TestCase, override_settings, SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from psycopg2 import sql
 from rest_framework.test import APIClient
 from rest_framework.parsers import JSONParser
 from rest_framework_simplejwt.tokens import AccessToken
@@ -1681,8 +1682,10 @@ class VolumeEtDeuxSocietesTests(TestCase):
                 "'notifications_notification_pkey')",
                 ['notifications_notification'])
             for (autre,) in curseur.fetchall():
-                curseur.execute(f'DROP INDEX {autre}')
-            curseur.execute(f'EXPLAIN (ANALYZE, FORMAT JSON) {du_compteur}')
+                curseur.execute(sql.SQL('DROP INDEX {}').format(sql.Identifier(autre)))
+            # ``du_compteur`` est la requête de l'ORM capturée ci-dessus.
+            curseur.execute(sql.Composed([
+                sql.SQL('EXPLAIN (ANALYZE, FORMAT JSON) '), sql.SQL(du_compteur)]))
             plan = str(curseur.fetchone()[0])
         self.assertIn('notif_cloche_idx', plan)
         self.assertIn("'Rows Removed by Filter': 0", plan)

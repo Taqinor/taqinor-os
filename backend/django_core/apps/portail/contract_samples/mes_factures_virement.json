@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/portail/mes-factures/{id}/virement-effectue/",
-  "pourquoi": "PT-25 (D-PP-26) — « J'ai effectué le virement » : date, montant, photo ou PDF du reçu facultatif (corps multipart). Le bureau reçoit une tâche sur la facture ; aucun paiement n'est créé et la facture reste due jusqu'à sa confirmation. 201 : l'avis relu, la même clé que dans la liste des factures. 400 `{champ: message}`, 403 accès en lecture seule, 404 facture d'un autre client, 409 `{detail}` facture soldée ou avis déjà en cours.",
+  "pourquoi": "PT-25 (D-PP-26) — « J'ai effectué le virement » : date, montant, photo ou PDF du reçu facultatif (corps multipart). Le bureau reçoit une tâche sur la facture ; aucun paiement n'est créé et la facture reste due jusqu'à sa confirmation. 201 : l'avis relu, la même clé que dans la liste des factures. 400 `{champ: message}`, 403 accès en lecture seule, 404 facture d'un autre client, 409 `{detail}` facture soldée ou avis déjà en cours. Question P (02/01/2027) : avec `corrige: true`, l'avis en cours est remplacé tant que le bureau ne l'a pas vérifié ; après, 409.",
   "corps_post": {"date": "2026-12-15", "montant": "12000.00"},
   "exemple": {"virement_annonce": {"date": "2026-12-15", "montant": "12000.00", "recu_joint": true}}
 }

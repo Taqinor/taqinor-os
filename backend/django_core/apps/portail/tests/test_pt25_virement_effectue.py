@@ -47,6 +47,12 @@ class VirementEffectueTests(TestCase):
     def _ligne(self):
         return self.api.get('/api/django/portail/mes-factures/').json()['results'][0]
 
+    def test_la_tache_ne_va_pas_a_une_personne_dont_l_acces_est_fini(self):
+        hier = date.today() - timedelta(days=1)
+        CustomUser.objects.filter(pk=self.bureau.pk).update(acces_jusquau=hier)
+        self.assertEqual(self._annoncer().status_code, 201)
+        self.assertIsNone(Activity.objects.get(summary=RESUME_TACHE).assigned_to)
+
     def test_avis_avec_recu_tache_du_bureau_et_facture_toujours_due(self):
         stocke = {'file_key': 'k', 'filename': 'recu.jpg', 'size': 68, 'mime': 'image/jpeg'}
         with patch(STOCKAGE, return_value=(stocke, None)) as stocker, \
@@ -87,6 +93,37 @@ class VirementEffectueTests(TestCase):
                                 montant=Decimal('500'), date_paiement=date.today())
         ligne = self._ligne()
         self.assertEqual((ligne['montant_du'], ligne['virement_annonce']), ('700.00', None))
+
+    def test_p_le_client_corrige_son_annonce_tant_que_le_bureau_n_a_pas_verifie(self):
+        recu = SimpleUploadedFile('recu.jpg', JPEG, 'image/jpeg')
+        self.assertEqual(self._annoncer(corrige='true').status_code, 409)  # rien à corriger
+        stocke = {'file_key': 'k', 'filename': 'recu.jpg', 'size': 68, 'mime': 'image/jpeg'}
+        with patch(STOCKAGE, return_value=(stocke, None)):
+            self.assertEqual(self._annoncer(recu=recu).status_code, 201)
+        avis, tache = AvisVirementPortail.objects.get(), Activity.objects.get(summary=RESUME_TACHE)
+        ancien = avis.recu_id
+        hier = (date.today() - timedelta(days=1)).isoformat()
+        with patch('apps.notifications.services.notify_many') as prevenir:
+            r = self._annoncer(date=hier, montant='900', corrige='true')
+            self.assertEqual(r.status_code, 201, r.content)
+            self.assertEqual(self._annoncer(date=hier, montant='900', corrige='true').status_code, 201)  # renvoi
+        self.assertEqual(prevenir.call_count, 1)
+        self.assertIn('virement corrigé', prevenir.call_args.args[2])
+        self.assertEqual(r.json()['virement_annonce'], {'date': hier, 'montant': '900.00', 'recu_joint': True})
+        self.assertEqual(self._ligne()['virement_annonce'], r.json()['virement_annonce'])
+        # Un seul avis, une seule tâche ; elle garde ce que le client avait dit d'abord.
+        corrige = AvisVirementPortail.objects.get()
+        self.assertEqual((corrige.pk, corrige.tache_id, corrige.recu_id), (avis.pk, tache.pk, ancien))
+        tache.refresh_from_db()
+        self.assertIn('Corrigé par le client', tache.note)
+        self.assertIn('il avait dit', tache.note)
+        self.assertEqual(self._ligne()['montant_du'], '1200.00')
+        # Vérifiée par le bureau : plus de correction, rien n'est écrit.
+        Activity.objects.filter(pk=tache.pk).update(done=True)
+        r = self._annoncer(montant='800', corrige='true')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('déjà vérifié', r.json()['detail'])
+        self.assertEqual(AvisVirementPortail.objects.get().montant, Decimal('900'))
 
     def test_vir1_la_facture_reglee_ferme_la_tache_et_elle_seule(self):
         from apps.ventes.services import enregistrer_paiement, marquer_facture_soldee

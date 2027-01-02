@@ -56,12 +56,13 @@ class LienDossierClientView(APIView):
     def _servi(request, lien):
         from apps.ventes.services import public_url
 
-        from .courriels import message_lien_dossier, nom_du_client
+        from .courriels import en_arabe, message_lien_dossier, nom_du_client
         if not lien:
             return {'url': None, 'message': None, 'expire_le': None}
         url = public_url(f'/dossier/{lien.token}', request)
         return {'url': url, 'expire_le': lien.expire_le,
-                'message': message_lien_dossier(nom_du_client(lien.company, lien.client_id), url)}
+                'message': message_lien_dossier(nom_du_client(lien.company, lien.client_id), url,
+                                                en_arabe(lien.company, lien.client_id))}
 
     @extend_schema(responses=_LIEN)
     def get(self, request, client_id):
@@ -86,20 +87,30 @@ class LienDossierClientView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+_AVEC_LA_COMMERCIALE = [
+    IsAdminOrResponsableTier | HasPermissionOrLegacy('ventes_modifier'),
+    IsResponsableOrAdmin, HasPermissionOrLegacy('ventes_voir')]
+
+
 class LiensEnvoyesView(APIView):
     """PT-44 — ``GET portail/liens-envoyes/`` : par client, les liens qu'il a reçus,
     ouverts par lui ou non, et ceux dont il demande un nouveau (contrat
     ``contract_samples/liens_envoyes.json``). L'adresse n'y figure jamais (AUD141) :
-    elle se copie par le geste de chaque lien."""
-    permission_classes = LienDossierClientView.permission_classes
+    elle se copie par le geste de chaque lien.
+
+    Question M (fondateur, 02/01/2027) — la commerciale lit aussi ceux de SES clients,
+    sans le lien « Votre dossier », qui montre des montants (D-PP-20). Question S — elle envoie et
+    copie leur lien de suivi ; elle ne coupe jamais."""
+    permission_classes = _AVEC_LA_COMMERCIALE
     permission_module = 'ventes'
 
     @extend_schema(responses=_LIEN_ENVOYE)
     def get(self, request):
         from apps.installations.liens_envoyes import liens_de_suivi
         clients = _clients_visibles(request.user)
-        lignes = (liens_de_suivi(request.user.company, clients)
-                  + lien_dossier.liens_de_dossier(request.user.company, clients))
+        lignes = liens_de_suivi(request.user.company, clients)
+        if IsAdminOrResponsableTier().has_permission(request, self):
+            lignes += lien_dossier.liens_de_dossier(request.user.company, clients)
         # Ce qui attend un geste d'abord, puis par client.
         return Response(sorted(lignes, key=lambda x: (
             x['demande_le'] is None, x['client_nom'].casefold(), x['client'], x['type'])))
@@ -116,8 +127,11 @@ _REFUS_LIEN = inline_serializer('LienSuiviRefuse', {'detail': serializers.CharFi
 class CouperLienSuiviView(APIView):
     """PT-44, BUR-3 — ``POST|DELETE portail/liens-envoyes/suivi/<intervention>/`` : le lien
     et son message prêt (contrat ``lien_suivi_a_remettre.json``), ou sa coupure."""
-    permission_classes = LienDossierClientView.permission_classes
     permission_module = 'ventes'
+
+    def get_permissions(self):
+        classes = _AVEC_LA_COMMERCIALE if self.request.method == 'POST' else LienDossierClientView.permission_classes
+        return [classe() for classe in classes]
 
     @extend_schema(request=None, responses={200: _LIEN_A_REMETTRE, 409: _REFUS_LIEN})
     def post(self, request, intervention_id):

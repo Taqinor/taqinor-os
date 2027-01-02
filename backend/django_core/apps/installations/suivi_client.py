@@ -263,9 +263,12 @@ def _etapes(installation, debut_reel=None):
             recu = date_materiel_recu_du_chantier(installation)
             if recu is not None:
                 libelle, date = LIBELLE_MATERIEL_RECU, recu
+        # D-PP-57 — un jour prévu qui est passé ne se redit sur aucune étape : l'étape en
+        # cours dit seulement que sa nouvelle date est à fixer (phrase de la page).
+        depassee = bool(etat == 'en_cours' and date is None and prevue and prevue < aujourd_hui)
         if cle == 'receptionne' and (date or prevue):
             date, prevue = reception_dite(installation, date, prevue)  # ZB-2
-        if prevue is not None and (prevue >= aujourd_hui if etat == 'a_venir' else date is None):
+        if prevue is not None and prevue >= aujourd_hui and (etat == 'a_venir' or date is None):
             libelle = f'{libelle}, prévue le {_jour_en_lettres(prevue)}'
         # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
         # antérieure à une étape précédente, ou portée par une étape pas
@@ -273,7 +276,8 @@ def _etapes(installation, debut_reel=None):
         if date is not None and (etat == 'a_venir' or (derniere is not None and date < derniere)):
             date = None
         derniere = date or derniere
-        etapes.append({'cle': cle, 'libelle': libelle, 'etat': etat, 'date': _iso(date)})
+        etapes.append({'cle': cle, 'libelle': libelle, 'etat': etat, 'date': _iso(date),
+                       'date_depassee': depassee})
     return rang + 1, etapes
 
 
@@ -438,6 +442,20 @@ def _jeton_servi(installation):
         installation=installation, company_id=installation.company_id,
         annulee=False, lien_client_token__isnull=False).order_by('-id')
     return next((i.lien_client_token for i in interventions if not i.lien_client_expire), None)
+
+
+def page_de_suivi_du_devis(company, devis_id):
+    """Question O (fondateur, 02/01/2027) — LA page de suivi du chantier né de ce devis,
+    pour que le devis signé l'ouvre aussi. Chemin relatif, ou ``None`` : chantier pas
+    encore ouvert ou annulé, ou aucun lien en service ; rien n'est créé ici, et un lien
+    coupé par le bureau ne revient pas."""
+    from .public_views import chantier_ferme_au_public
+    for chantier in Installation.objects.select_related('company', 'client').filter(
+            company=company, devis_id=devis_id, annule=False).order_by('-id') if devis_id else ():
+        jeton = None if chantier_ferme_au_public(chantier) else _jeton_servi(chantier)
+        if jeton:
+            return f'/intervention/{jeton}'
+    return None
 
 
 def _comptes_rendus(installation):

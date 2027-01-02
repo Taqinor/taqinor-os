@@ -38,7 +38,7 @@ describe('PT-24 — « Votre dossier »', () => {
     expect(await within(facture).findByText('Virement en vérification')).toBeInTheDocument()
     expect(api.post.mock.calls[0][0]).toBe('/public/portail/dossier/tok/factures/41/virement-effectue/')
     // Plus rien n'invite à payer une deuxième fois, ni ici ni dans « À faire ».
-    expect(within(facture).queryByRole('button')).toBeNull()
+    expect(within(facture).getAllByRole('button').map((b) => b.textContent)).toEqual(['Corriger mon annonce de la facture FAC-2026-12-0041'])
     expect(screen.queryByRole('link', { name: /Régler la facture/ })).toBeNull()
     expect(within(facture).queryByText('À régler')).toBeNull()
     expect(within(screen.getByText('FAC-2026-11-0030').closest('li')).queryByRole('button')).toBeNull()

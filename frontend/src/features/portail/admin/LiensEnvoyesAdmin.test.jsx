@@ -15,9 +15,9 @@ import { toast } from '../../../ui'
 import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
 
 const { exemple: suivi, exemple_dossier: dossier } = contrat
-const ouvrir = (lignes) => {
+const ouvrir = (lignes, props) => {
   portailApi.admin.liensEnvoyes.liste.mockResolvedValue({ data: lignes })
-  render(<MemoryRouter><ThemeProvider><ConfirmProvider><LiensEnvoyesAdmin /></ConfirmProvider></ThemeProvider></MemoryRouter>)
+  render(<MemoryRouter><ThemeProvider><ConfirmProvider><LiensEnvoyesAdmin {...props} /></ConfirmProvider></ThemeProvider></MemoryRouter>)
 }
 const bouton = async (nom) => (await screen.findAllByRole('button', { name: nom }))[0]
 
@@ -45,6 +45,16 @@ describe('PT-44 — les liens envoyés', () => {
     await waitFor(() => expect(ecrire).toHaveBeenCalledWith('Bonjour Nadia Alaoui, voici votre dossier : https://exemple.test/dossier/neuf'))
     await waitFor(() => expect(portailApi.admin.liensEnvoyes.liste).toHaveBeenCalledTimes(2))
     vi.unstubAllGlobals()
+  })
+
+  it('questions M et S — la commerciale envoie et copie le lien de ses clients, sans pouvoir le couper', async () => {
+    ouvrir([suivi, { ...suivi, id: 99, annule: true }], { commerciale: true })
+    expect((await screen.findAllByText('Chantier annulé')).length).toBeGreaterThan(0)
+    expect(await bouton(/^Envoyer à Nadia Alaoui/)).toBeInTheDocument()
+    expect(await bouton(/^Copier/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Couper/ })).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText(/demandez à un responsable/)).toBeInTheDocument()
   })
 
   it('MAQ-4 — trois vues comptées : tous, redemandés, pas encore ouverts', async () => {

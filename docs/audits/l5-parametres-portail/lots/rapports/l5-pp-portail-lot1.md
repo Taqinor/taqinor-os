@@ -2,18 +2,8 @@
 
 Branche : `claude/exciting-rubin-yvd6un`, sur `origin/main` f719622de6. Aucune PR, rien en ligne. Aucune dépendance. Migrations : voir « Après les réponses ».
 
-## Questions au fondateur encore ouvertes (regroupées, 02/01/2027)
-| | Question | Options | Conseillé |
-|---|---|---|---|
-| I | Le bureau peut-il choisir la raison d'une date dépassée (météo, matériel, client absent) ? | 1. non, la phrase neutre suffit (fait) ; 2. oui, liste courte | **1** pour commencer |
-| J | Le portail à onglets doit-il montrer les pannes signalées par lien ? | 1. oui, dans le compteur et l'onglet SAV ; 2. non, retirer le compteur ; 3. laisser | **1** : sinon le client lit « 0 » alors que sa panne est ouverte |
-| K | Un contact du client qui ne doit pas voir les montants : que lui donne-t-on ? | 1. seulement le lien de suivi ; 2. un rôle « sans montants » dans le portail à onglets | **1** : il existe déjà |
-| L | Chantier annulé, facture non réglée : que voit le client ? | 1. la facture reste due jusqu'à l'avoir, et le bureau est prévenu ; 2. elle disparaît tout de suite | **1** : seule une décision du bureau change ce qui est dû |
-| M | Qui voit « Liens envoyés » ? | 1. responsables et Directeur (fait) ; 2. aussi la commerciale, pour ses clients | **2**, sans les liens « Votre dossier » (D-PP-20) |
-| N | Un client réglé en arabe reçoit-il ses messages en arabe ? | 1. oui, relus avec les pages arabes puis allumés ensemble ; 2. non | **1** : sinon un message français ouvre une page arabe |
-| O | Une seule page de suivi pour le client ? | 1. oui, celle de l'ERP, ouverte aussi par le devis signé ; 2. garder les deux | **1** : c'est là qu'il signale une panne. « Votre dossier » y mène déjà (PAR-4) |
-
-Aucune question nouvelle à ce tour.
+## Questions au fondateur
+I à S : **toutes répondues le 02/01/2027** et construites (sections « Réponses I à O » et « Réponses P, Q, S »). Aucune question ouverte.
 
 | Tâche | État | SHA | Preuve |
 |---|---|---|---|
@@ -629,9 +619,144 @@ Aucune adresse ne change. Joués : même lien avant puis après le déploiement,
 
 ### Demandes
 - **Bureau, `.github/workflows/ci.yml:2508`** : ajouter `lien-client.spec.js` après `health.spec.js`. Sans cela, l'essai ne tourne que la nuit, pas sur la demande de fusion. Environ 8 secondes.
-- **Chantiers, `e2e/installations-suivi-client-tailles.spec.js:105`** : 9 essais rouges (« confirmée, formulaire ouvert, équipe en route »), **à l'identique avec l'ancienne page d'entrée**. De 360 à 430 px, `.ch-suivi__une` est signalé comme coupé ; à 320 px, la plage « entre … » n'est pas trouvée.
+- **Chantiers, `e2e/installations-suivi-client-tailles.spec.js:105`** : 9 essais rouges. Causes et ligne à changer : section suivante, partie 2.
 
 Tâches décidées restantes dans mon lot : aucune. Aucune question nouvelle.
+
+## Relecture adverse, neuf contrôles, parcours, poids (02/01/2027, dernier tour)
+
+### 1. Relecture par un agent neuf : ce qui était vrai, et réparé
+Sept défauts, chacun rejoué par une requête ; aucun ne donnait les données d'un autre client. Base des requêtes : `/api/django/`.
+
+| | Requête qui le montre | Avant | Maintenant | Test |
+|---|---|---|---|---|
+| SEC-6 | `GET public/installations/intervention/<jeton>/`, puis `date-de-pose/`, `panne/`, `intervention-rapport/<jeton>/` et `pdf/`, société suspendue ou client effacé | 200, date écrite, ticket créé (201) | 404 partout, photos et demande de nouveau lien comprises | `SuiviFermeTests` |
+| SEC-7 | 150 faux jetons depuis une même adresse IP | 150 fois 404, aucun frein | 120 liens morts par minute, puis 429. Les liens qui s'ouvrent ne comptent pas : 125 ouvertures par 5 clients d'un même réseau passent | `test_changer_de_jeton_…` |
+| SEC-8 | effacement légal (loi 09-08) d'un client | e-mails du client et de ses collègues gardés dans les comptes et les invitations | remplacés par « portail-efface-N » ou vidés ; la trace (qui, quand, quel rôle) reste | `test_efface_ses_adresses_…` |
+| SEC-9 | inviter un collègue dont l'e-mail sert déjà d'identifiant ailleurs | son identifiant devient `…-2`, dit nulle part : il ne peut pas se connecter | la page écrit « Votre identifiant : … » (rejoué au navigateur, FR et AR) | `test_l_identifiant_cree_…` |
+| SEC-10 | 200 `POST portail/mon-equipe/` ou `mes-demandes-sav/` de suite | 200 fois 201 | 20 invitations et 30 demandes par heure et par compte, puis 429 | `test_plafonds` |
+| SEC-11 | nombre, liste, caractère nul, e-mail faux, date `2026-02-30`, client `²` | erreur 500, ou « pas un email » accepté | 400 qui nomme le champ | `SaisiesDuClientTests` |
+| FIC-1 | télécharger un document au nom arabe | nom illisible, sans extension | nom et extension gardés (fonction de la GED) | `test_un_nom_arabe_…` |
+
+Tests dans `portail/tests/test_securite_liens.py`, sauf FIC-1 (`test_adoc_mes_documents_version.py`). Chacun a été joué rouge sur l'ancien code.
+
+**Ce qui a tenu**
+- Client 1 contre client 2, société A contre société B : numéros dans l'adresse, la requête ou le corps.
+- Accès coupé, société suspendue, lien « Votre dossier » après effacement, adresse IP forgée, rôle forgé dans une invitation, deux acceptations en même temps.
+- Dépôts HTML, SVG, faux PDF, trop lourds. Ni prix d'achat, ni marge, ni note interne dans les réponses.
+- Un compte client sur les 3 103 routes de l'ERP, en lecture, création, modification et suppression : rien hors de ses routes et de ses propres réglages.
+- Temps de réponse d'un lien mort connu contre un lien inventé : 4,13 contre 4,05 ms (dossier), 7,26 contre 6,37 ms (suivi). L'écart du suivi ne sert qu'à qui a déjà le jeton entier.
+
+**Contact invité « en lecture »** : il voit **tout, montants compris** (devis, factures, export complet). Il ne peut rien écrire, sauf sa langue. C'est conforme à la promesse écrite (« seulement consulter »), qui ne parle pas des montants : c'est la question K.
+
+### 2. Les neuf contrôles rouges : aucun défaut visible
+Capture : `captures-parcours-0201/9-neuf-controles.jpg`.
+
+| Écran | Carte, hauteur visible | Hauteur reçue | Verdict |
+|---|---|---|---|
+| 320 x 568 | 164 | 164 | rien ne dépasse |
+| 360 et 375 de large | 120 attendu | 140 | le halo décoratif dépasse de 20 px, caché |
+| 390 à 430 de large | 124 attendu | 140 | le halo décoratif dépasse de 16 px, caché |
+
+- **Cause 1, à moi, réparée** : le halo faisait 140 px de haut. Il suit maintenant la carte (`70-suivi-client.css`, `SuiviClient.jsx`). Les neuf captures avant et après sont identiques au pixel près : un client ne voyait rien.
+- **Cause 2, au test** : il pose l'heure d'arrivée à l'ancienne place. La page la lit dans `suivi_client.prochain_passage` depuis PC5-02. « entre … » attendu, « L'équipe de Hamza s'occupe de votre pose. » reçu.
+- Avec la ligne corrigée : 22 verts sur 22. Sans elle : encore 9 rouges, tous sur cette ligne.
+
+**Demande à Chantiers**, dans `frontend/e2e/installations-suivi-client-tailles.spec.js`, remplacer `const sansFenetre = suivi(null)` par :
+```js
+const sansFenetre = { ...suivi(null), prochain_passage: { ...CONTRAT.exemple.prochain_passage, date_prevue: '2099-12-28', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', en_route: true } }
+```
+
+### 3. Le parcours du client sur la version construite, 390 px, français puis arabe
+21 écrans. Aucune erreur, aucun débordement, aucun bouton de moins de 44 px sur mes pages. Captures à côté des maquettes : `captures-parcours-0201/1` à `8`.
+
+**Réparé**
+1. Photo illisible : un carré cassé. Elle disparaît, et sa ligne avec la dernière.
+2. Quatrième photo perdue sous la date : les vignettes ont leur rangée.
+3. Date de pose : dorée en français, blanche en arabe. Dorée partout.
+4. Page d'invitation : ancien style. Même style que les autres (l'ancienne est en dernière colonne de la planche 8).
+5. RIB en un bloc de 24 chiffres : groupé 3, 3, 16, 2, copié sans espaces.
+
+**Différences gardées**
+
+6. Bouton de langue caché en français (D-PP-28) ; en arabe, sur sa propre ligne.
+7. Deux boutons de date côte à côte au lieu d'empilés, sans la ligne « À faire de votre côté ».
+8. « Devis accepté » au lieu de « Devis signé ».
+9. Étape « Pose » sans ses jours prévus : la date est déjà dans le titre.
+10. « Prochaine nouvelle » seulement si le bureau a écrit une date.
+11. Pas de « Répond sous un jour ouvré » (D-PP-27).
+12. « MAD » au lieu de « DH ».
+13. Payer s'ouvre dans « Votre dossier », pas sur une page à part.
+14. Trois onglets non construits (D-PP-1).
+
+**Ancien style, pages des autres modules (planche 8)** : voir Demandes.
+
+### 4. Poids de l'application du bureau
+| | Avant l'entrée client | Maintenant |
+|---|---|---|
+| Scripts de la page de connexion | 1 269 Ko | 575 Ko |
+| Scripts de l'accueil | 1 371 Ko | 678 Ko |
+| Styles | 212 Ko | 212 Ko |
+| Tous les morceaux, compressés | 5 043 Ko (839) | 5 053 Ko (840) |
+
+- Aucun morceau orphelin. Les écrans client existent une fois sur le disque, partagés ; l'entrée client n'ajoute que 2,2 Ko.
+- Retiré : trois fonctions mortes de `portalScope.js`.
+- Gardé : les routes client de l'application du bureau. Elles servent hors ligne, sur l'ERP d'essai (`scripts/erp-essai/serveur/nginx.conf`) et de secours.
+
+### Fichiers touchés hors de mes dossiers
+`installations/public_views.py`, `demande_lien.py`, `photos_client.py` ; `features/installations/client/SuiviClient.jsx` ; `styles/chantiers/70-suivi-client.css`.
+
+### Demandes
+- **Chantiers** : la ligne du test, partie 2.
+- **SAV** : `/e/<jeton>` sans marge et bouton de 40 px ; `/suivi` à l'ancien style.
+- **CRM** : `/rdv`, mêmes défauts que `/e`. **Facturation** : `/payer`, ancien style. **Visites** : `/pre-visite`, ancien style.
+- Toujours ouvertes, sections précédentes : jeton du dossier masqué dans les journaux de Caddy et nginx ; formule de l'e-mail de nouveau mot de passe ; libellés du SAV.
+
+### Sortie réelle
+- Django : `apps.portail` 626 verts ; `apps.installations` 3 613 tests, 10 rouges, **les mêmes 10 avant mes changements** (9 sans stockage de documents, 1 sans migrations, sur ma machine) ; effacement légal, 183 tests d'autres modules, verts.
+- Front : `features/portail` 175 verts. Schéma de l'API à jour, 23 frontières entre modules tenues.
+
+### Questions nouvelles
+| | Question | Options | Conseillé |
+|---|---|---|---|
+| P | Le client annonce un virement plus grand que la facture (99 999 999 pour 1 200) : accepté, puis il ne peut plus corriger. Que faire ? | 1. lui laisser corriger son annonce tant que le bureau ne l'a pas vérifiée ; 2. refuser au-dessus du reste dû ; 3. laisser | **1** : un virement peut payer plusieurs factures, le refuser serait faux |
+| Q | Un collègue invité par quelqu'un dont le compte est ensuite désactivé, seul : l'invitation reste valable. Normal ? | 1. oui, le client la voit et peut la retirer ; 2. non, elle se ferme | **1** |
+| R | La page d'invitation montre déjà son arabe, jamais relu (avant la règle D-PP-28). | 1. cacher le bouton jusqu'à la relecture ; 2. laisser | **1**, par cohérence |
+
+**R, réponse du fondateur (02/01/2027) : laisser le bouton visible.** Aucun code à changer ; la relecture de cette page reste à faire.
+
+## Réponses I à O, et la demande de Rôles (02/01/2027)
+| | Décision | Ce qui est vrai maintenant | SHA | Essai |
+|---|---|---|---|---|
+| I | phrase neutre | rien à construire | | |
+| J | pannes du lien dans le portail à onglets | comptées au tableau de bord tant qu'elles sont ouvertes, listées dans l'onglet SAV avec leur suivi ; jamais deux fois la même ; un compte en lecture seule n'a pas l'adresse où l'on répond ; clôturée : « Lire le suivi », sans « répondre » | efb03a12b7, 209749ff07 | `test_j_pannes_par_lien.py` (3), `PortailClientSav.test.jsx` |
+| K | pas de rôle « sans montants » | l'écran « Comptes d'accès » dit que l'espace montre les montants, et que le lien de suivi suffit aux autres, avant et pendant l'ouverture d'un accès | 32a10fbff7 | `ComptesPortailAdmin.test.jsx` |
+| L | la facture reste due jusqu'à l'avoir | déjà vrai, tenu par un test ; l'alerte au bureau : **pas construite**, demandée à Ventes | 30f05647d5 | `test_l_…` |
+| M | la commerciale lit ses liens | page `/portail/liens-envoyes`, ses clients seulement, sans « Votre dossier », sans geste (le serveur refuse aussi) | 6942b7347c | `test_m_…`, `LiensEnvoyesAdmin.test.jsx` |
+| N | messages en arabe, éteints | identifiants, invitation, « Votre dossier », lien de suivi ; un test refuse d'allumer les messages sans les pages. Phrases ajoutées à la liste à relire | 598550005a | `test_n_…` (2) |
+| O | une seule page de suivi | la page se trouve depuis un devis ; **le devis signé n'y mène pas encore** : reste à Ventes et au Site | 30f05647d5 | `test_o_…` |
+| Anonymisation | compte fermé, nom et e-mail effacés | existait ici ; la photo est maintenant vidée aussi | 4bb239a5a6 | `test_securite_liens.py`, rouge sur l'ancien code |
+
+**Demande de Rôles faite** (`demandes-peut-se-connecter/portail.md`), SHA 4bb239a5a6 : la tâche d'un virement annoncé ne va plus à une personne dont le dernier jour d'accès est passé ; le renvoi d'identifiants est refusé, avec la raison, pour un client dans ce cas ; après trop d'essais, l'écran du mot de passe dit combien de temps attendre. Les trois essais sont rouges sur l'ancien code.
+
+### Demandes écrites
+- `demande-ventes-chantier-annule-facture.md` (L), `demande-ventes-web-suivi-unique.md` (O), `demande-chantiers-messages-arabes.md` (N), `demande-roles-crm-client-anonymise.md` (ne pas construire deux fois).
+
+### Fichiers touchés hors de mes dossiers
+`apps/sav/signalement_client.py` et `apps/installations/suivi_client.py` (une fonction de lecture ajoutée dans chacun) ; `apps/installations/liens_envoyes.py` (`a_remettre` prendra le message arabe quand il sera allumé) ; `docs/CODEMAP.md` et `docs/openapi-schema.yml`.
+
+### Sortie réelle
+- Django : `apps.portail`, liens et suivi des chantiers, panne par lien : 792 tests, verts. 23 frontières entre modules tenues.
+- Front : portail, pages par lien et routeur, 348 verts.
+- Navigateur, base locale : commerciale et client, à 1440 et 390 px ; aucun débordement, aucun refus du serveur. Technicien : page « pas ouverte à votre rôle ».
+- `ci_guards.py backend-lint-fast` : 3 rouges trouvés (lignes trop longues, une adresse de panne sans nom de site), corrigés et rejoués un par un.
+- Schéma de l'API régénéré (il manquait la forme des pannes par lien).
+- `check_test_determinism` est rouge pour `frontend/e2e/taches-agenda.spec.js:71`, fichier du module Tâches, pas le mien.
+
+### Non vérifié
+- La suite entière de `apps.installations` n'a pas été rejouée après ce tour, seulement ses tests de liens et de suivi.
+- Les messages arabes : aucune personne arabophone ne les a lus.
+- Les relances automatiques d'une facture dont le chantier est annulé.
 
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
@@ -675,3 +800,19 @@ Déjà tranchées, pas à reposer : durée du lien (D-PP-9), virement seul avec 
 | G | PT-39, 51 | Quel délai de réponse afficher, et qui le tient ? | 1. aucun délai ; 2. « un jour ouvré » | **1 tant que personne ne s'engage à le tenir**, puis 2 |
 | H | PT-41, 42 | Jusqu'où va l'arabe ? | 1. les pages par lien seulement ; 2. aussi tout l'espace à onglets | **1**, relu par une personne arabophone avant la mise en ligne |
 | I | PT-13 | Le bureau peut-il choisir la raison d'une date dépassée (météo, matériel, client absent) ? | 1. non, la phrase neutre suffit ; 2. oui, liste courte (un champ de plus en base) | **1** pour commencer |
+
+## Réponses P, Q, S et revue de la demande ouverte (02/01/2027)
+
+| | SHA | Ce que la personne voit | Preuve |
+|---|---|---|---|
+| S | 254934d3db | La commerciale envoie et copie le lien de suivi de ses clients. Couper, le lien d'un autre client et « Votre dossier » lui restent refusés par le serveur | `test_m_…` (`test_bur_roles.py`), `LiensEnvoyesAdmin.test.jsx` ; rejoué à 1440 px |
+| P | c2cb9577d9 | « Corriger mon annonce » : date, montant, reçu. Le même avis et la même tâche, qui garde ce que le client avait dit ; le bureau est prévenu une fois. Dès que le bureau a vérifié : refusé, et dit | `test_p_…` (`test_pt25_virement_effectue.py`), `VirementEffectue.test.jsx` ; rejoué à 390 px |
+| Q | 2ddcbdcc79 | Rien ne change : l'invitation vaut encore, le client la voit et la retire | 2 tests `test_q_…` (`test_securite_liens.py`) |
+| C3 | d0c59d8579 | Un jour prévu passé n'est redit sur aucune étape, ni dans l'espace à onglets. Après la pose, l'étape en cours dit « La nouvelle date est à fixer avec vous. » ; une étape à venir ou « Matériel commandé » reste sans date | `test_c3_…` : 7 étapes, date figée au 02/01/2027 ; `SuiviClient.test.jsx` |
+| D1 | 70d08f20fd | « Inviter un collègue » : e-mail marqué obligatoire. C'est le seul champ e-mail obligatoire non marqué de mes écrans ; si la revue visait une autre page, la nommer | `PortailClientEquipe.test.jsx` |
+| Lien abîmé | 5d928509eb | « Ce lien est incomplet » partout. Sous nginx, seul `/intervention` le faisait déjà ; les sept autres familles de liens finissaient sur la connexion | vrai nginx 1.24 et `vite preview`, mêmes réponses sur 11 liens et 5 adresses du bureau |
+| Signature (Documents) | patch | Prêt, pas allumé : il faut trois imports dans les fichiers de Documents | `reponse-documents-page-signature.md` |
+
+- **Hors de mes dossiers** : `installations/suivi_client.py`, `jours_reels.py` et leurs tests (C3, date servie par ces deux seuls endroits), `SuiviClient.jsx`, `frontend/nginx.conf` et son essai (demandés).
+- **Arabe à relire** : cinq phrases neuves ou changées, dans la liste.
+- **Pas vérifié** : nginx dans son image Docker (essai fait avec nginx 1.24 installé, appel à Django coupé).

@@ -140,6 +140,27 @@ class InvitationCoupeeTests(TestCase):
         ], [404, 404])
         self.assertFalse(CustomUser.objects.filter(email='collegue@example.invalid').exists())
 
+    def test_q_l_invitation_survit_au_compte_de_l_invitant_et_le_client_la_retire(self):
+        """Question Q (02/01/2027) : désactiver UN compte n'est pas couper le client."""
+        CustomUser.objects.filter(pk=self.admin.pk).update(is_active=False)
+        verifier = {'token': self.invitation.token_invitation}
+        self.assertEqual(self.api.post(f'{BASE}invitations/verifier/', verifier, format='json').status_code, 200)
+        CustomUser.objects.filter(pk=self.admin.pk).update(is_active=True, must_change_password=False)
+        self.admin.refresh_from_db()
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        equipe = '/api/django/portail/mon-equipe/'
+        self.assertEqual([x['email'] for x in client.get(equipe).json()['results']], ['collegue@example.invalid'])
+        self.assertEqual(client.post(f'{equipe}{self.invitation.pk}/revoquer/').status_code, 200)
+        self._mort()
+
+    def test_q_l_invite_entre_meme_si_l_invitant_est_desactive(self):
+        CustomUser.objects.filter(pk=self.admin.pk).update(is_active=False)
+        r = self.api.post(f'{BASE}invitations/accepter/', {
+            'token': self.invitation.token_invitation, 'mot_de_passe': MDP}, format='json')
+        self.assertIn(r.status_code, (200, 201), r.content)
+        self.assertTrue(CustomUser.objects.get(email='collegue@example.invalid').is_active)
+
     def test_acces_retire(self):
         revoquer_acces_client(self.co, self.client_a.pk)
         self.invitation.refresh_from_db()
@@ -163,11 +184,14 @@ class InvitationCoupeeTests(TestCase):
     def test_efface_ses_adresses_et_celles_de_ses_collegues_sortent(self):
         """SEC-8 (loi 09-08)."""
         collegue = accepter_invitation_portail(self.invitation.token_invitation, MDP)
+        type(collegue).objects.filter(pk=collegue.pk).update(
+            first_name='Omar', last_name='Tazi', avatar_key='photos/omar.jpg')
         anonymiser_client(self.co, self.client_a, motif='essai')
         for compte in (self.admin, collegue):
             compte.refresh_from_db()
             self.assertEqual((compte.username, compte.email, compte.is_active),
                              (f'portail-efface-{compte.pk}', '', False))
+            self.assertEqual((compte.first_name, compte.last_name, compte.avatar_key), ('', '', ''))
         self.invitation.refresh_from_db()
         self.assertEqual((self.invitation.email, self.invitation.statut), ('', InvitationPortail.Statut.ACCEPTEE))
 
@@ -200,7 +224,8 @@ class SuiviFermeTests(TestCase):
         base = f'{self.SUIVI}intervention/{jeton}/'
         jour = timezone.localdate().isoformat()
         return [self.api.get(base).status_code, self.api.get(f'{base}societe/').status_code,
-                self.api.post(f'{base}date-de-pose/', {'reponse': 'confirmer', 'date': jour}, format='json').status_code,
+                self.api.post(f'{base}date-de-pose/', {'reponse': 'confirmer', 'date': jour},
+                              format='json').status_code,
                 self.api.post(f'{base}panne/', {'description': 'Plus de courant'}, format='json').status_code]
 
     def test_societe_suspendue_ou_client_efface_plus_rien_ne_s_ouvre_ni_ne_s_ecrit(self):
@@ -222,7 +247,8 @@ class SuiviFermeTests(TestCase):
             base = f'{self.SUIVI}intervention-rapport/jeton-rapport/'
             self.assertEqual(self.api.get(base).status_code, 200)
             anonymiser_client(self.co, self.client_a, motif='essai')
-            self.assertEqual([self.api.get(base + s).status_code for s in ('', 'pdf/', 'societe/', 'photos/1/')], [404] * 4)
+            chemins = ('', 'pdf/', 'societe/', 'photos/1/')
+            self.assertEqual([self.api.get(base + s).status_code for s in chemins], [404] * 4)
 
     def test_changer_de_jeton_ne_remet_pas_le_plafond_a_zero(self):
         codes = [self.api.get(f'{self.SUIVI}intervention/faux-{i}/').status_code for i in range(125)]

@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { DoorOpen } from 'lucide-react'
+import { DoorOpen, Link2 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 
 /* ============================================================================
@@ -40,7 +40,11 @@ import { appGlyph } from '../../lib/apps/appGlyph'
 
 const PortailAdminPage = lazy(() => import('./admin/PortailAdminPage'))
 
+const LiensDeMesClients = lazy(() => import('./admin/LiensDeMesClients'))
+
 const ROLES = ['responsable', 'admin']
+// Question M — la commerciale (palier 'normal') : même droit que le serveur (`LiensEnvoyesView`).
+const COMMERCIALE = { roles: ['normal'], perm: 'ventes_modifier' }
 
 const config = {
   key: 'portail',
@@ -56,14 +60,22 @@ const config = {
         icon: <DoorOpen size={17} strokeWidth={1.75} aria-hidden="true" />,
         roles: ROLES,
       },
+      {
+        to: '/portail/liens-envoyes',
+        label: 'Liens envoyés',
+        icon: <Link2 size={17} strokeWidth={1.75} aria-hidden="true" />,
+        ...COMMERCIALE,
+      },
     ],
   },
   titles: [
     ['/portail/administration', 'Portail client — Administration'],
+    ['/portail/liens-envoyes', 'Liens envoyés'],
   ],
   sectionLabels: { portail: 'Portail client' },
   routes: [
     { path: '/portail/administration', component: PortailAdminPage, roles: ROLES },
+    { path: '/portail/liens-envoyes', component: LiensDeMesClients, ...COMMERCIALE },
   ],
 }
 

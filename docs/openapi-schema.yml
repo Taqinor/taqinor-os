@@ -12352,6 +12352,7 @@ components:
 - LotPrelevement
 - LotPrelevementRequest
 - LotSortirCorpsRequest
+- MaPanneParLien
 - MaintenanceBasculeRequestRequest
 - MaintenanceChecklistItem
 - MaintenanceChecklistItemRequest
@@ -13487,6 +13488,7 @@ components:
 - PortailCreerTicketReponse
 - PortailFournisseurTableauDeBord
 - PortailFournisseurToken
+- PortailOuvrirAccesRequestRequest
 - PortailPartenaireTableauDeBord
 - PortailRapprocherRequestRequest
 - PortailRefusDemandeRequestRequest

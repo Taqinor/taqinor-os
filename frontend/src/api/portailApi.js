@@ -14,11 +14,12 @@ import { ENVOI_FICHIER } from '../features/lien/envoi'
    (CLAUDE.md règle #4), jamais par un rendu spécifique au portail.
    ========================================================================== */
 
-const corpsVirement = ({ date, montant, recu }) => {
+const corpsVirement = ({ date, montant, recu, corrige }) => {
   const corps = new FormData()
   corps.append('date', date)
   corps.append('montant', montant)
   if (recu) corps.append('recu', recu)
+  if (corrige) corps.append('corrige', 'true')
   return corps
 }
 

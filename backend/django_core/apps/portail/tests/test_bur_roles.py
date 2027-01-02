@@ -71,8 +71,35 @@ class BureauPortailTests(TestCase):
         self.assertEqual(self._codes('Responsable'), [oui] * 9)
         # Le chantier n'est pas dans ses droits : l'écran ne montre pas l'onglet des jalons.
         self.assertEqual(self._codes('Commercial responsable'), [oui] * 7 + [non, oui])
-        for nom in ('Commercial', 'Technicien'):
+        # Question M : la commerciale lit « Liens envoyés », et rien d'autre ici.
+        self.assertEqual(self._codes('Commercial'), [non, oui] + [non] * 7)
+        for nom in ('Technicien', 'Viewer'):
             self.assertEqual(self._codes(nom), [non] * 9, nom)
+
+    def test_m_la_commerciale_lit_les_liens_de_ses_clients_sans_votre_dossier(self):
+        from apps.portail import lien_dossier
+        api = self._api('Commercial')
+        elle = CustomUser.objects.get(username='bur-commercial')
+        a_elle = make_client(self.co, 'Bennani')
+        type(a_elle).objects.filter(pk=a_elle.pk).update(created_by=elle)
+        pose = Intervention.objects.create(
+            company=self.co, type_intervention=Intervention.Type.POSE, date_prevue=date.today(),
+            installation=Installation.objects.create(company=self.co, client=a_elle, reference='CHT-BUR-2'))
+        pose.ensure_lien_client_token()
+        for client in (a_elle, self.client_a):
+            lien_dossier.ouvrir(self.co, client, None)
+        lus = [(x['type'], x['client']) for x in api.get(P + 'liens-envoyes/').json()]
+        self.assertEqual(lus, [('suivi', a_elle.pk)])
+        lus = self._api('Responsable').get(P + 'liens-envoyes/').json()
+        self.assertEqual(len(lus), 4)
+
+        # Question S — elle remet et renvoie le lien de suivi de SES clients, sans jamais le couper.
+        a_lui, a_autrui = (f'{P}liens-envoyes/suivi/{pk}/' for pk in (pose.pk, self.pose.pk))
+        self.assertEqual([api.post(a_lui).status_code, api.post(a_autrui).status_code,
+                          api.delete(a_lui).status_code], [200, 404, 403])
+        self.assertEqual(self._api('Technicien').post(a_autrui).status_code, 403)
+        pose.refresh_from_db()
+        self.assertTrue(pose.lien_client_token)
 
     def test_bur1_un_commercial_n_ecrit_rien_par_l_adresse(self):
         """L'écran lui est fermé ; le serveur répondait pourtant à ces gestes."""
@@ -81,7 +108,6 @@ class BureauPortailTests(TestCase):
             ('post', 'comptes-portail/', {'client': self.client_a.pk}),
             ('post', f'comptes-portail/{self.compte.pk}/provisionner-acces/', {}),
             ('delete', f'liens-envoyes/suivi/{self.pose.pk}/', None),
-            ('post', f'liens-envoyes/suivi/{self.pose.pk}/', {}),
             ('post', f'clients/{self.client_a.pk}/lien-dossier/', {}),
             ('delete', f'clients/{self.client_a.pk}/lien-dossier/', None),
             ('post', f'documents-client-portail/{self.document.pk}/marquer_traite/', {}),

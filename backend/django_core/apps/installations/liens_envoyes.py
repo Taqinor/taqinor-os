@@ -101,6 +101,7 @@ def a_remettre(company, clients, intervention_id, user, request=None):
     (la route de l'intervention demande un droit de chantier que le Commercial
     responsable n'a pas). Un lien fermé en rend un neuf. ``None`` : introuvable.
     ``ConflitEtat`` : annulé, ou client opposé au contact."""
+    from apps.portail.selectors import message_arabe_du_suivi
     from core.conflit_etat import ConflitEtat
 
     from . import field_services
@@ -116,6 +117,7 @@ def a_remettre(company, clients, intervention_id, user, request=None):
     if refus:
         raise ConflitEtat(DETAILS_REFUS[refus])
     url = field_services.url_page_client(f'/intervention/{interv.ensure_lien_client_token()}', request)
-    message = f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}'
+    message = message_arabe_du_suivi(chantier, url) or (
+        f'{_bonjour(chantier)} voici votre page de suivi pour votre installation solaire : {url}')
     wa_url, motif = _lien_ou_motif(chantier, message)
     return {'url': url, 'message': message, 'wa_url': wa_url, 'motif': motif}

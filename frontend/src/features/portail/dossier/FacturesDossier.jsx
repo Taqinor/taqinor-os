@@ -59,7 +59,8 @@ function FactureDossier({ token, facture: f, onAnnonce }) {
           <CommentPayer paiement={{ montant: f.montant_exigible, reference: f.reference, virement: f.virement }} />
         </div>
       )}
-      {annonce && <VirementAnnonce annonce={annonce} />}
+      {annonce && <VirementAnnonce annonce={annonce} facture={f} onAnnonce={setAnnonce}
+        annoncer={(id, avis) => portailApi.dossier.annoncerVirement(token, id, avis)} />}
       <div className="flex flex-wrap gap-2">
         {f.payable && !payer && !annonce && <Button size="sm" className="bg-[var(--ch-navy)] text-[var(--ch-navy-texte)] hover:bg-[var(--ch-navy)]/90" onClick={() => setPayer(true)}>{t('Payer par virement')}</Button>}
         {f.statut !== 'annulee' && (
