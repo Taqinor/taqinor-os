@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import PortailValiderMotDePasse from './PortailValiderMotDePasse'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import portailApi from '../../api/portailApi'
 import { normalizeTenantTheme, resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
 import { LANGUES, chrome, directionLangue, phraseInvitation } from './langue'
@@ -8,7 +8,7 @@ import { Button, Card, Form, FormField, Input } from '../../ui'
 
 /* ============================================================================
    ADOC117 — Page PUBLIQUE d'acceptation d'une invitation portail
-   (`/portail/invitation/accepter?token=…`, lien de l'e-mail ADOC116).
+   (`/portail/invitation/accepter#token=…`, lien de l'e-mail ADOC116).
    ----------------------------------------------------------------------------
    Hors layout et sans session : l'invité n'a pas encore de compte. Il choisit
    son mot de passe ; le serveur (contrat `invitation_accepter.json`) répond
@@ -23,8 +23,9 @@ import { Button, Card, Form, FormField, Input } from '../../ui'
    ========================================================================== */
 
 export default function PortailInvitationAccepter() {
-  const [params] = useSearchParams()
-  const token = params.get('token') || ''
+  // SEC-2 — après « # », le jeton ne part jamais au serveur ni dans son journal ; « ? » : liens déjà envoyés.
+  const { hash, search } = useLocation()
+  const token = new URLSearchParams(hash.slice(1)).get('token') || new URLSearchParams(search).get('token') || ''
   const [etat, setEtat] = useState(token ? 'verification' : 'incomplet')
   const [marque, setMarque] = useState(() => normalizeTenantTheme(null))
   const [langue, setLangue] = useState('fr')

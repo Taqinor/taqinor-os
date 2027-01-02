@@ -79,16 +79,10 @@ _REPONSE_DEVIS = inline_serializer('DossierReponseDevis', {
 _DEMANDE_LIEN = inline_serializer('DossierNouveauLien', {'detail': serializers.CharField()})
 
 
-class _PageDuLien(APIView):
+class _ReponseDuLien(APIView):
+    """Toute réponse à un jeton, refus compris : ni cache, ni moteur de recherche, ni adresse transmise."""
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [DossierThrottle]
-
-    def initial(self, request, *args, **kwargs):
-        super().initial(request, *args, **kwargs)
-        self.lien = lien_dossier.resoudre(kwargs.get('token'))
-        if self.lien is None:
-            raise NotFound('Lien invalide ou expiré.')
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
@@ -96,6 +90,16 @@ class _PageDuLien(APIView):
         response['Referrer-Policy'] = 'no-referrer'
         response['Cache-Control'] = 'no-store'
         return response
+
+
+class _PageDuLien(_ReponseDuLien):
+    throttle_classes = [DossierThrottle]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        self.lien = lien_dossier.resoudre(kwargs.get('token'))
+        if self.lien is None:
+            raise NotFound('Lien invalide ou expiré.')
 
     def _note(self, reponse, nom):
         """ACT-1 — un document remis au client paraît dans son activité ; un échec, non."""
@@ -119,19 +123,15 @@ class DossierPublicView(_PageDuLien):
         return reponse
 
 
-class DossierNouveauLienView(APIView):
+class DossierNouveauLienView(_ReponseDuLien):
     """MAQ-1 — ``POST dossier/<token>/nouveau-lien/`` : aucun champ lu, et toujours la même
     réponse, jeton connu ou non (D-CHL5-16 : rien ne dit qu'un dossier existe)."""
-    permission_classes = [AllowAny]
-    authentication_classes = []
     throttle_classes = [DossierDemandeLienThrottle]
 
     @extend_schema(request=None, responses=_DEMANDE_LIEN)
     def post(self, request, token):
         demande_dossier.demander(token)
-        reponse = Response({'detail': 'Si ce lien est reconnu, la personne qui suit votre dossier est prévenue.'})
-        reponse['Cache-Control'] = 'no-store'
-        return reponse
+        return Response({'detail': 'Si ce lien est reconnu, la personne qui suit votre dossier est prévenue.'})
 
 
 class DossierFacturePdfView(_PageDuLien):

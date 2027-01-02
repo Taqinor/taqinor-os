@@ -637,8 +637,13 @@ def _basculer_acces_portail_client(company, client_id, *, actif):
             actif, company=company, pk__in=list(utilisateurs.values_list('pk', flat=True)))
         # VC-10 — « Votre dossier » montre les montants SANS compte : retirer
         # l'accès d'un client le ferme aussi. Rouvrir l'accès n'en recrée aucun.
+        # SEC-1 — une invitation en attente ouvrirait un compte tout neuf après la coupure.
         if not actif:
             lien_dossier.fermer(company, client_id)
+            InvitationPortail.objects.filter(
+                company=company, compte_portail_client__client_id=client_id,
+                statut=InvitationPortail.Statut.EN_ATTENTE,
+            ).update(statut=InvitationPortail.Statut.REVOQUEE)
     return compte, nb
 
 
@@ -772,7 +777,7 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
         lien = (f'{base}/portail/invitation/accepter'
-                f'?token={invitation.token_invitation}')
+                f'#token={invitation.token_invitation}')  # SEC-2 : jamais envoyé au serveur ni journalisé
         return bool(send_mail(
             subject=f"Invitation au portail {societe}",
             message=corps_invitation(
@@ -839,6 +844,21 @@ class MotDePasseInvitationRefuse(Exception):
         self.messages = list(messages)
 
 
+def _invitation_vivante(token):
+    """SEC-1 — l'invitation de ce jeton si elle ouvre encore quelque chose : en attente,
+    non expirée, et l'accès du client qui invite toujours ouvert."""
+    from .models import InvitationPortail
+
+    if not token:
+        return None
+    invitation = InvitationPortail.objects.filter(
+        token_invitation=token, statut=InvitationPortail.Statut.EN_ATTENTE,
+        company__actif=True, compte_portail_client__actif=True,
+        compte_portail_client__client__is_anonymized=False,
+    ).select_related('company', 'compte_portail_client').first()
+    return None if invitation is None or invitation.expiree else invitation
+
+
 def accepter_invitation_portail(token, mot_de_passe, valider_mot_de_passe=None):
     """NTPRT6 — L'invité pose son mot de passe et devient un VRAI compte.
 
@@ -872,11 +892,8 @@ def accepter_invitation_portail(token, mot_de_passe, valider_mot_de_passe=None):
 
     if not token or not (mot_de_passe or '').strip():
         return None
-    invitation = InvitationPortail.objects.filter(
-        token_invitation=token,
-        statut=InvitationPortail.Statut.EN_ATTENTE,
-    ).first()
-    if invitation is None or invitation.expiree:
+    invitation = _invitation_vivante(token)
+    if invitation is None:
         return None
 
     # ADOC122 — validation AVANT création, avec la société de l'invitation et
@@ -891,6 +908,12 @@ def accepter_invitation_portail(token, mot_de_passe, valider_mot_de_passe=None):
             raise MotDePasseInvitationRefuse(erreurs)
 
     with transaction.atomic():
+        # SEC-3 — relue sous verrou : un second envoi, ou une coupure pendant la
+        # saisie, rend le refus unique et ne crée rien.
+        InvitationPortail.objects.select_for_update().filter(pk=invitation.pk).values('pk').first()
+        invitation = _invitation_vivante(token)
+        if invitation is None:
+            return None
         compte = invitation.compte_portail_client
         role, _ = Role.objects.get_or_create(
             company=invitation.company,
@@ -935,12 +958,10 @@ def invitation_ouverte(token):
     mort (inconnu, expiré, utilisé, révoqué — jamais distingués). Ni e-mail, ni
     nom, ni rôle ; rien n'est écrit."""
     from .branding import marque_portail
-    from .models import InvitationPortail, PreferencePortail
+    from .models import PreferencePortail
 
-    invitation = InvitationPortail.objects.filter(
-        token_invitation=token, statut=InvitationPortail.Statut.EN_ATTENTE,
-    ).select_related('company', 'compte_portail_client').first() if token else None
-    if invitation is None or invitation.expiree:
+    invitation = _invitation_vivante(token)
+    if invitation is None:
         return None
     langue = PreferencePortail.objects.filter(
         company=invitation.company,
