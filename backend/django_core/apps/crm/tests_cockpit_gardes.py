@@ -942,6 +942,18 @@ class MontantDuDevisTests(_Base):
             self.assertNotIn('devis_montant', ligne)
         self.assertNotIn('devis_montant', corps)
 
+        # Un rôle qui ne fait qu'encaisser entre dans le module Ventes sans y
+        # lire le total d'un devis : le champ reste absent.
+        caisse = User.objects.create_user(
+            username=f'montant-caisse-{self.n}', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom='Suivi et caisse',
+                permissions=['crm_voir', 'crm_modifier', 'encaisser']))
+        self._devis(self.company, caisse, 30, '3000.00')
+        lignes, _n, corps = self._lire(caisse)
+        self.assertTrue(lignes)
+        self.assertNotIn('devis_montant', corps)
+
         lignes, _n, _c = self._lire(ailleurs)
         self.assertEqual(list(lignes), [etape_ailleurs.pk])
         self.assertEqual(lignes[etape_ailleurs.pk]['devis_montant']['ttc'],
