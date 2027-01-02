@@ -68,7 +68,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
         // Un report se défait avec le jeton que sa réponse porte ; sans jeton (longue veille), il ne s'annule pas.
         jeton: action === 'reporter' ? res?.data?.annulation_report ?? null : null,
         annulable: action === 'reporter' ? Boolean(res?.data?.annulation_report) : CLOTURES.includes(action) && annulation?.possible !== false,
-        message: messageApres(etape, action, payload), refus: '',
+        message: messageApres(etape, action, payload, res?.data), refus: '',
       }])
       setMontre(true)
       setMouvement({ genre: 'traite', id })
@@ -151,8 +151,22 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
     }
   }
 
+  // L5S-142 — le message prêt est celui de l'étape WhatsApp qui suit : elle se lit au clic, rien ne part.
+  const etapeDuMessage = async () => {
+    const { id, etape } = dernier
+    try {
+      const lues = lignesEntieres(await crmApi.getRelanceEtapesDues({ lead: etape.lead, scope: 'lead' }, { suppressErrorToast: true }))
+      const prete = lues.find((e) => e.statut === 'a_faire' && e.canal === 'whatsapp')
+      if (prete) return prete
+      setJournal((j) => j.map((g) => (g.id === id ? { ...g, message: false, refus: 'Aucun message WhatsApp n’attend plus sur cette fiche.' } : g)))
+    } catch {
+      setJournal((j) => j.map((g) => (g.id === id ? { ...g, refus: 'Message indisponible pour le moment : réessayez.' } : g)))
+    }
+    return null
+  }
+
   return {
     busyId, traiter, annuler, mouvement, echecs, reessayer,
-    bandeau: { geste: dernier, occupe: busyId === dernier?.id, onAnnuler: annulerDernier, onCacher: () => setMontre(false) },
+    bandeau: { geste: dernier, occupe: busyId === dernier?.id, onAnnuler: annulerDernier, etapeDuMessage, onCacher: () => setMontre(false) },
   }
 }

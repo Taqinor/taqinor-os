@@ -46,10 +46,11 @@ export function direRetirees(retirees) {
   return retirees.length > 1 ? `${retirees.length} autres étapes retirées : ${noms}.` : `Étape retirée aussi : ${noms}.`
 }
 
-/** L5S-142 — « Pas joint » sur un appel : le message prêt est proposé (maquette), jamais sur un numéro invalide
+/** L5S-142 — « Pas joint » sur un appel : le message prêt est proposé (maquette) quand l'étape suivante SERVIE est un
+    WhatsApp, et c'est le sien qui s'ouvre : jamais le script parlé de l'appel. Jamais non plus sur un numéro invalide
     ou bloqué, ni pour qui ne veut plus être contacté. */
-export function messageApres(etape, action, payload) {
-  return action === 'fait' && payload?.outcome === 'non_joint' && etape.canal === 'appel'
+export function messageApres(etape, action, payload, data) {
+  return data?.prochaine_touche?.canal === 'whatsapp' && action === 'fait' && payload?.outcome === 'non_joint' && etape.canal === 'appel'
     && !reponseEnvoyee(etape, payload)?.junk && !etape.lead_ne_plus_contacter
     && Boolean(etape.lead_whatsapp || etape.lead_telephone)
 }

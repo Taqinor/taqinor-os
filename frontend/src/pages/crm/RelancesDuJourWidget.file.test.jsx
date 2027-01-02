@@ -1044,14 +1044,24 @@ describe('L5S-146 « Dernier geste »', () => {
   it('L5S-142 deux gestes jusqu’au message : « Pas joint », puis « Ouvrir le WhatsApp prêt » ; rien ne part seul', async () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     serveurVivant(CINQ)
+    // Ce que le serveur pose après l'appel : le message, puis un autre appel. C'est le message qui s'ouvre, jamais le script.
+    const suivant = { ...CINQ[1], id: 790, canal: 'whatsapp', libelle: 'Message d’identité', statut: 'a_faire' }
+    const rendre = crmApi.marquerRelanceEtapeFait.getMockImplementation()
+    crmApi.marquerRelanceEtapeFait.mockImplementation((id) => rendre(id).then((r) => (
+      { data: { ...r.data, prochaine_touche: { due_at: '2099-03-02T09:00:00Z', canal: id === CINQ[1].id ? 'whatsapp' : 'appel', libelle: suivant.libelle, cle: '' } } })))
     monterDisposee()
     await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('Client Un Appel Un : Pas de réponse.'))
+    expect(within(bandeau()).queryByRole('button', { name: 'Ouvrir le WhatsApp prêt' })).toBeNull()
+    crmApi.marquerRelanceEtapeFait.mockClear()
     fireEvent.click(within(ligneDe('Client Deux')).getByRole('button', { name: 'Pas joint' }))
     await waitFor(() => expect(bandeau()).toHaveTextContent('Client Deux Appel Deux : Pas de réponse.'))
     expect(crmApi.marquerRelanceEtapeFait.mock.calls).toEqual([[CINQ[1].id, { outcome: 'non_joint' }]])
+    crmApi.getRelanceEtapesDues.mockImplementation(({ lead }) => Promise.resolve(reponse(lead === CINQ[1].lead ? [{ ...suivant, id: 791, canal: 'appel' }, suivant] : CINQ)))
     expect(crmApi.getRelanceEtapeMessage).not.toHaveBeenCalled()
     fireEvent.click(within(bandeau()).getByRole('button', { name: 'Ouvrir le WhatsApp prêt' }))
-    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(CINQ[1].id))
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(suivant.id))
     expect(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })).toBeInTheDocument()
     expect(crmApi.whatsappRelanceEtape).not.toHaveBeenCalled()
     expect(ouvrir).not.toHaveBeenCalled()

@@ -1353,6 +1353,7 @@ export async function simulerSuivi(page, { tenir = false, refuser = null } = {})
     [/objectifs\/attainment|roi-sources|clients\/dormants|maintenance-windows|mes-entites|jobs-status|messages-accueil/, () => []],
   ]
   const ecritures = []
+  const suites = new Map()
   let lacher = () => {}
   const barriere = tenir ? new Promise((r) => { lacher = r }) : null
   await page.route((u) => u.pathname.startsWith('/api/'), async (route) => {
@@ -1364,7 +1365,8 @@ export async function simulerSuivi(page, { tenir = false, refuser = null } = {})
       return
     }
     if (barriere && /\/relance-etapes\/(suivi\/)?$/.test(u.pathname)) await barriere
-    const trouve = reponses.find(([motif]) => motif.test(u.pathname))
+    const suivie = u.searchParams.get('scope') === 'lead' && suites.get(u.searchParams.get('lead'))
+    const trouve = suivie ? [null, () => ({ count: 1, results: [suivie] })] : reponses.find(([motif]) => motif.test(u.pathname))
     // Un geste sur une étape la rend traitée et annulable, comme le serveur.
     const geste = etapes.find((e) => u.pathname.includes(`/relance-etapes/${e.id}/`))
     if (geste && methode !== 'GET') {
@@ -1373,7 +1375,10 @@ export async function simulerSuivi(page, { tenir = false, refuser = null } = {})
         ? { due_date: le, due_at: `${le}T${heure ?? '09:00'}:00Z`, note, overdue: false, jours_ouvres_retard: 0, nb_reports: 1 }
         : { statut: 'fait', statut_libelle: 'Fait', traite_le: new Date().toISOString(), annulation: { possible: true, motif: '', jusqu_a: null } })
     }
-    const ecrit = geste ?? {}
+    // Après un appel traité, le serveur nomme l'étape qui suit : ici, le message de la même fiche.
+    const suite = geste?.statut === 'fait' && geste.canal === 'appel' && { ...geste, id: geste.id + 1000, canal: 'whatsapp', type_etape: 'contact_message', libelle: 'Message d’identité', statut: 'a_faire', annulation: null }
+    if (suite && methode !== 'GET') suites.set(String(geste.lead), suite)
+    const ecrit = { ...geste, ...(suite && { prochaine_touche: { due_at: new Date(Date.now() + 864e5).toISOString(), canal: 'whatsapp', libelle: suite.libelle, cle: '' } }) }
     await route.fulfill({ json: methode === 'GET' ? (trouve ? trouve[1](u) : { count: 0, results: [] }) : ecrit }).catch(() => {})
   })
   return { ecritures, etapes, lacher: () => lacher() }
