@@ -1026,7 +1026,7 @@ function DemandesAdHocTab() {
 
 export default function ApprobationsPage() {
   return (
-    <div className="page">
+    <div className="page pe-ecran">
       <div className="page-header">
         <h1 className="page-title">Approbations en attente</h1>
         <div className="page-subtitle">

@@ -100,7 +100,7 @@ export default function VuesConfigurationPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page pe-ecran">
       <div className="page-header">
         <h1 className="page-title">Configuration des vues actives</h1>
         <div className="page-subtitle">

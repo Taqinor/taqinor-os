@@ -171,10 +171,10 @@ export default function ExportReversibilitePage() {
               {datasets === null ? (
                 <div className="flex justify-center py-6"><Spinner /></div>
               ) : (
-                <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto py-2">
+                <ul className="flex max-h-72 flex-col overflow-y-auto py-2">
                   {datasets.map((d) => (
                     <li key={d.name}>
-                      <label className="flex items-center gap-2 text-sm">
+                      <label className="flex min-h-11 items-center gap-2 text-sm">
                         <Checkbox
                           checked={selectionnes.has(d.name)}
                           onCheckedChange={() => basculerDataset(d.name)}
@@ -229,7 +229,7 @@ export default function ExportReversibilitePage() {
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {historique.map((run) => (
-            <li key={run.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li key={run.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
               <div>
                 <p className="text-sm">{formatDate(run.created_at)}</p>
                 <p className="text-xs text-muted-foreground">
@@ -237,14 +237,14 @@ export default function ExportReversibilitePage() {
                   {run.expire_le ? ` — expire le ${formatDate(run.expire_le)}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={STATUT_TONE[run.statut] || 'neutral'}>
                   {STATUT_LABEL[run.statut] || run.statut}
                 </Badge>
                 {run.statut === 'pret' && run.token && (
                   <a
                     href={`/api/django/core/export-reversibilite/telecharger/${run.token}/`}
-                    className="inline-flex items-center gap-1 text-sm text-primary underline"
+                    className="inline-flex min-h-11 items-center gap-1 text-sm text-primary-text underline"
                   >
                     <Download className="h-4 w-4" aria-hidden="true" />
                     Télécharger

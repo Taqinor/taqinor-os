@@ -201,7 +201,7 @@ export default function KpiAlertesPage() {
       cell: (v, r) => (r.derniere_valeur == null
         ? '—'
         : (
-          <Link to={KPI_SOURCE_ROUTE[r.kpi] || '/reporting'} className="text-primary hover:underline">
+          <Link to={KPI_SOURCE_ROUTE[r.kpi] || '/reporting'} className="text-primary-text hover:underline">
             {r.derniere_valeur}
           </Link>
         )),
@@ -227,7 +227,7 @@ export default function KpiAlertesPage() {
   ], [])
 
   return (
-    <div className="page">
+    <div className="page pe-ecran">
       <div className="page-header">
         <h1 className="page-title">Alertes KPI</h1>
         <div className="page-subtitle">

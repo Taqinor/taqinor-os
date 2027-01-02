@@ -82,7 +82,7 @@ export default function NotificationsPreferences() {
   useFocusGarde(racine, 'li')
 
   return (
-    <div className="page space-y-4" ref={racine}>
+    <div className="page pe-ecran space-y-4" ref={racine}>
       <PageHeader title="Mes notifications"
                   subtitle="Les changements s’enregistrent au moment du geste." />
       <div role="status" className={enregistre

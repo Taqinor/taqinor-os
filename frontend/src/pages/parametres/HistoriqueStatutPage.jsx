@@ -67,7 +67,7 @@ export default function HistoriqueStatutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
+    <div className="pe-ecran mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
       <h1 className="text-xl font-semibold">Historique brut des statuts</h1>
       <p className="text-sm text-muted-foreground">
         Les 30 derniers changements de statut détectés par composant — vérifiez

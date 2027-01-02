@@ -194,7 +194,7 @@ export default function EtapesChantierSection() {
                         onClick={() => canEdit && toggleExigence(s, key)}
                         className={`text-xs px-2 py-1 rounded border ${
                           s[key]
-                            ? 'bg-primary/10 border-primary text-primary'
+                            ? 'bg-primary/10 border-primary text-primary-text'
                             : 'border-muted text-muted-foreground'
                         }`}
                       >

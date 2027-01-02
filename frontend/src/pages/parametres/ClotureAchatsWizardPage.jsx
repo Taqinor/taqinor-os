@@ -33,7 +33,7 @@ export default function ClotureAchatsWizardPage() {
   if (!data) return null
 
   return (
-    <div className="page">
+    <div className="page pe-ecran">
       <div className="page-header">
         <h1 className="page-title">Clôture de fin de mois — Achats</h1>
         <div className="page-subtitle">

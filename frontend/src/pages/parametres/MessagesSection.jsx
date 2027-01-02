@@ -171,7 +171,7 @@ export default function MessagesSection({
                 <span className="min-w-0 flex-1">
                   <span className="text-sm font-medium text-foreground">{m.label}</span>
                   {estModifie(m) && (
-                    <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                    <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary-text">
                       Modifié
                     </span>
                   )}

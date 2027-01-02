@@ -281,7 +281,7 @@ export default function ExportSauvegarde() {
           </div>
 
           <div className="rounded-lg border border-border divide-y divide-border">
-            <label className="flex items-center gap-3 px-3 py-2 text-sm font-medium">
+            <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium">
               <Checkbox
                 checked={allSelected}
                 onCheckedChange={toggleAll}
@@ -290,13 +290,15 @@ export default function ExportSauvegarde() {
               Tout sélectionner
             </label>
             {objects.map((o) => (
-              <div key={o.key} role="group" aria-label={o.label} className="flex items-center gap-3 px-3 py-2">
-                <Checkbox
-                  checked={selected.has(o.key)}
-                  onCheckedChange={() => toggle(o.key)}
-                  aria-label={`Sélectionner ${o.label}`}
-                />
-                <span className="flex-1 text-sm">{o.label}</span>
+              <div key={o.key} role="group" aria-label={o.label} className="flex items-center gap-3 px-3 py-1">
+                <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-sm">
+                  <Checkbox
+                    checked={selected.has(o.key)}
+                    onCheckedChange={() => toggle(o.key)}
+                    aria-label={`Sélectionner ${o.label}`}
+                  />
+                  {o.label}
+                </label>
                 <Button
                   variant="outline"
                   size="sm"
@@ -349,7 +351,7 @@ export default function ExportSauvegarde() {
             >
               <Upload className="h-4 w-4" /> Importer un fichier
             </Button>
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
               <input type="checkbox" checked={cfgOverwrite}
                      onChange={(e) => changerEcrasement(e.target.checked)} />
               Écraser l’existant

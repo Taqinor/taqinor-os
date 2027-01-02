@@ -106,7 +106,7 @@ export default function MaintenanceWizard() {
   const countdown = formatCountdown(form.debute_le)
 
   return (
-    <div className="page flex flex-col gap-6">
+    <div className="page pe-ecran flex flex-col gap-6">
       <div className="page-header">
         <h1 className="page-title flex items-center gap-2">
           <AlertTriangle className="size-5 text-muted-foreground" aria-hidden="true" />

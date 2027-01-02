@@ -27,7 +27,7 @@ export default function MonCompte() {
   const role = useSelector((s) => s.auth?.role_nom)
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 p-4">
+    <div className="pe-ecran mx-auto flex w-full max-w-lg flex-col gap-4 p-4">
       <div className="flex items-center gap-2">
         <Button type="button" variant="ghost" size="icon" aria-label="Retour" onClick={() => navigate(-1)}>
           <ArrowLeft aria-hidden="true" />

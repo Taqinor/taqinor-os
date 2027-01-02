@@ -152,7 +152,7 @@ export default function CorbeillePage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
-    <div className="page flex flex-col gap-4">
+    <div className="page pe-ecran flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="page-title flex items-center gap-2">

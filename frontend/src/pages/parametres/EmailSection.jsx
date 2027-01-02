@@ -238,7 +238,7 @@ export default function EmailSection() {
                   </span>
                 )}
                 {t.personnalise && (
-                  <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary-text">
                     Modifié
                   </span>
                 )}

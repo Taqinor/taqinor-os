@@ -368,7 +368,7 @@ function MonitoringDashboard() {
   return (
     <CarteSection>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionTitle icon={<Activity className="size-4" />} label="Monitoring des intégrations" />
+          <SectionTitle icon={<Activity className="size-4" />} label="Activité des connexions" />
           <Segmented options={FENETRE_OPTIONS} value={jours} onChange={setJours} size="sm" />
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
@@ -378,7 +378,7 @@ function MonitoringDashboard() {
 
         {loading && <p className="text-sm text-muted-foreground"><Spinner /> Chargement…</p>}
         {!loading && error && (
-          <p className="text-sm text-destructive">Monitoring indisponible pour le moment.</p>
+          <p className="text-sm text-destructive">Activité indisponible pour le moment.</p>
         )}
 
         {!loading && !error && donnees && (
@@ -674,9 +674,9 @@ export default function ApiWebhooksSection() {
               </Button>
             </div>
             <ErreurChamp champ="label" />
-            <div className="mt-2 flex flex-wrap gap-3">
+            <div className="mt-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
               {catalogue.scopes.map(s => (
-                <label key={s.code} className="flex items-center gap-2 text-sm">
+                <label key={s.code} className="flex min-h-11 items-center gap-2 text-sm">
                   <Checkbox
                     checked={newKeyScopes.includes(s.code)}
                     onCheckedChange={() => toggle(newKeyScopes, setNewKeyScopes, s.code)} />
@@ -689,12 +689,12 @@ export default function ApiWebhooksSection() {
                 (NTAPI27), `live` sur les données réelles. */}
             <RadioGroup
               value={newKeyEnv} onValueChange={setNewKeyEnv}
-              className="mt-2 flex flex-row gap-4">
-              <label className="flex items-center gap-2 text-sm">
-                <RadioGroupItem value="live" id="key-env-live" /> Live (données réelles)
+              className="mt-2 flex flex-wrap gap-x-4 gap-y-0">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <RadioGroupItem value="live" id="key-env-live" /> Données réelles
               </label>
-              <label className="flex items-center gap-2 text-sm">
-                <RadioGroupItem value="test" id="key-env-test" /> Test (bac à sable de démo)
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <RadioGroupItem value="test" id="key-env-test" /> Données d’essai
               </label>
             </RadioGroup>
             <ErreurChamp champ="environnement" />
@@ -737,7 +737,7 @@ export default function ApiWebhooksSection() {
                       </Button>
                     </>
                   )}
-                  <Button type="button" size="sm" variant="ghost" onClick={() => deleteKey(k)}>
+                  <Button type="button" size="sm" variant="ghost" aria-label={`Supprimer la clé ${k.label}`} onClick={() => deleteKey(k)}>
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
@@ -769,9 +769,9 @@ export default function ApiWebhooksSection() {
                 onChange={e => setNewHookLabel(e.target.value)} />
               <ErreurChamp champ="label" />
             </div>
-            <div className="mt-2 flex flex-wrap gap-3">
+            <div className="mt-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
               {catalogue.events.map(ev => (
-                <label key={ev.code} className="flex items-center gap-2 text-sm">
+                <label key={ev.code} className="flex min-h-11 items-center gap-2 text-sm">
                   <Checkbox
                     checked={newHookEvents.includes(ev.code)}
                     onCheckedChange={() => toggle(newHookEvents, setNewHookEvents, ev.code)} />
@@ -808,7 +808,7 @@ export default function ApiWebhooksSection() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Switch checked={h.enabled} onCheckedChange={() => toggleWebhook(h)} />
+                    <Switch checked={h.enabled} aria-label={`${h.label || h.target_url} actif`} onCheckedChange={() => toggleWebhook(h)} />
                     <Button type="button" size="sm" variant="ghost" onClick={() => sendTestPing(h.id)}>
                       <Send className="size-4" /> Ping de test
                     </Button>
@@ -818,7 +818,7 @@ export default function ApiWebhooksSection() {
                     <Button type="button" size="sm" variant="ghost" onClick={() => rotateSecret(h)}>
                       Régénérer le secret
                     </Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => deleteWebhook(h)}>
+                    <Button type="button" size="sm" variant="ghost" aria-label={`Supprimer ${h.label || h.target_url}`} onClick={() => deleteWebhook(h)}>
                       <Trash2 className="size-4" />
                     </Button>
                   </div>

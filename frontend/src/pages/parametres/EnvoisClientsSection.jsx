@@ -26,7 +26,7 @@ const ETATS = {
   impossible: { libelle: 'Rien ne part', tone: 'warning' },
 }
 
-const LIEN = 'text-primary underline'
+const LIEN = 'text-primary-text underline'
 
 // Le seul message dont le délai se règle sur cette page.
 const DELAI = 'facture_avant_echeance'

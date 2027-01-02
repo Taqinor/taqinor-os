@@ -647,7 +647,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
               <td className="px-3 py-2">
                 {f.pdf ? (
                   <a href={f.pdf} target="_blank" rel="noopener noreferrer"
-                     className="inline-flex items-center gap-1 text-primary hover:underline">
+                     className="inline-flex items-center gap-1 text-primary-text hover:underline">
                     Voir <ExternalLink className="size-3.5" aria-hidden="true" />
                   </a>
                 ) : '—'}
@@ -769,7 +769,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
           )}
           {!pdfFile && pdfActuelUrl && (
             <a href={pdfActuelUrl} target="_blank" rel="noopener noreferrer"
-               className="inline-flex w-fit items-center gap-1 text-xs text-primary hover:underline">
+               className="inline-flex w-fit items-center gap-1 text-xs text-primary-text hover:underline">
               Voir le PDF actuel <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           )}

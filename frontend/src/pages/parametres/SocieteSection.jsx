@@ -94,7 +94,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             Mode présentation : {user.company_mode_presentation_actif ? 'activé' : 'désactivé'}
           </span>{' · '}
           <Link
-            className="font-medium text-primary underline"
+            className="font-medium text-primary-text underline"
             to="/parametres?onglet=demo_onboarding"
           >
             Modifier dans Démo &amp; Onboarding

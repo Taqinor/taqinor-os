@@ -78,7 +78,7 @@ export function SectionTitle({ icon, label }) {
   return (
     <div className="mb-4 flex items-center gap-2.5">
       {icon && (
-        <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary-text">
           <Ic size={15} color="currentColor" sw={1.8}>{icon}</Ic>
         </span>
       )}
@@ -235,9 +235,9 @@ export function UploadZone({ label, hint, currentUrl, onUpload, onDelete, upload
         ) : (
           <div className="flex flex-col items-center gap-1">
             <UploadCloud className={drag ? 'size-5 text-primary' : 'size-5 text-muted-foreground'} aria-hidden="true" />
-            <p className={['text-xs font-medium', drag ? 'text-primary' : 'text-muted-foreground'].join(' ')}>
+            <p className={['text-xs font-medium', drag ? 'text-primary-text' : 'text-muted-foreground'].join(' ')}>
               {fullUrl ? 'Remplacer —' : 'Glissez ou'}{' '}
-              <span className="text-primary underline">parcourez</span>
+              <span className="text-primary-text underline">parcourez</span>
             </p>
             <span className="text-[10.5px] text-muted-foreground">{hint}</span>
           </div>
