@@ -29,3 +29,37 @@ un sous-traitant est un fournisseur, et **la fiche du fournisseur a déjà** ses
 - **SAV** : les cinq lignes de sa demande ; les deux premières dans la même livraison.
 - **Propriétaire de nginx et Caddy** : le masquage et la limite.
 - **Fondateur** : une question, à la fin de la proposition sur les sous-traitants.
+
+# Troisième tour (02/01/2027)
+
+**Question au fondateur, sans blocage.** Sous-traitants : je recommande de commencer par les étapes 1 à 3 de
+[documents-proposition-sous-traitants.md](documents-proposition-sous-traitants.md), sur la fiche du fournisseur, qui a déjà ses papiers, leurs
+dates et l'alerte à 30 jours. C'est le propriétaire du Stock qui les construirait.
+
+| Sujet | Ce qui a changé |
+|---|---|
+| Modèles de documents | Une image incluse se reconnaît à ses octets ; aucune ressource extérieure n'est ouverte ; « R&D » s'imprime « R&D » ; une feuille de style très longue ne bloque plus le serveur |
+| Dépôt par lien | « Réessayer » ne range plus le fichier deux fois, même quand les deux envois se croisent ; un lien rempli dit que tout est arrivé |
+| Partage de plusieurs documents avec mot de passe | La personne voit la liste avant de télécharger |
+| Volet des pièces d'une fiche | Renommer, partager plusieurs documents d'un coup, pièce demandée avec le fichier reçu ; la marque interne d'une photo de terrain ne se lit plus |
+| Qui a accès à un document | Dit ce que chaque personne voit vraiment, compte fermé ou terminé compris |
+| Pièces attendues | La liste suit les dossiers que la personne lit ; une relance n'est annoncée que si quelqu'un a été prévenu |
+| Approbations | « Approuver » seulement quand le serveur l'accepte ; un modèle se crée à l'écran, avec ses champs entre crochets |
+| Rangement automatique | Mots simples ; une règle existante se modifie |
+| Numériser et téléverser | Photos protégées au départ, fichiers refusés nommés avec leur raison, rien hors de l'écran à 390 px |
+| Liste des documents | Badge « Ne pas modifier », « Annuler » après un rattachement, outils non branchés masqués, documents du même nom distingués par leur dossier |
+
+Relectures : une adverse sur le nettoyage des modèles, une du code du tour, trois rejeux à l'écran ; tous leurs constats retenus sont corrigés.
+
+## Hors de mes fichiers
+
+- **`core`** : la seconde barrière des PDF, un paramètre facultatif : [demande-core-pdf-ressources.md](demande-core-pdf-ressources.md).
+- **Interface commune** : le bandeau « Hors ligne » (`ui/OfflineState.jsx`) promet que « les changements seront synchronisés » ; sur une page
+  publique de dépôt ou de signature, rien ne se synchronise. Et quand un lot entier est refusé, le message commun répète l'avis de l'écran.
+- **Portail** : un de ses tests (`test_txt_messages_client.py`) lit le code source, ce que la garde refuse.
+- **Arabe** : 144 phrases à relire, dont 3 ajoutées après le premier envoi du fichier : [arabe-a-relire-documents.md](arabe-a-relire-documents.md).
+
+## Pas construit, et pourquoi
+
+- **Retirer une demande d'approbation** : le serveur n'a pas de statut pour cela ; un approbateur peut la rejeter.
+- **Essais sur de vrais téléphones** (DT-58, DT-59) : pas possibles d'ici.
