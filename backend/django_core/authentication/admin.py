@@ -112,7 +112,36 @@ class CompanyAdmin(admin.ModelAdmin):
         raise PermissionDenied(SUPPRESSION_SOCIETE_INTERDITE)
 
 
-class CompteChangeForm(UserChangeForm):
+class RoleDuCompteMixin:
+    """TR-49 — /admin/ ne laisse pas un compte d'une société sans rôle (il lirait
+    prix d'achat et marges), ni avec le rôle d'une autre société, ni un compte du
+    portail avec un rôle de l'équipe."""
+
+    def clean(self):
+        from apps.roles.selectors import role_change_pour_externe
+        from apps.roles.services import role_du_palier
+        donnees = super().clean() or self.cleaned_data
+        avant = CustomUser.objects.filter(pk=self.instance.pk).first()
+        role = donnees.get('role', avant and avant.role)
+        societe = donnees.get('company', avant and avant.company)
+        if avant is not None and avant.est_externe:
+            if role_change_pour_externe(avant, role):
+                raise ValidationError("Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                                      "partenaire : il ne reçoit pas un rôle de l'équipe.")
+        elif role is None and societe is not None:
+            if avant is not None and avant.role_id:
+                donnees['role_legacy'] = CustomUser.ROLE_NORMAL  # rôle retiré : le moins large
+            donnees['role'] = role_du_palier(societe, donnees.get('role_legacy'))
+        elif role is not None and role.company_id != getattr(societe, 'pk', None):
+            raise ValidationError("Ce rôle n'appartient pas à la société du compte.")
+        return donnees
+
+
+class CompteAddForm(RoleDuCompteMixin, UserAdmin.add_form):
+    """Création d'un compte dans /admin/."""
+
+
+class CompteChangeForm(RoleDuCompteMixin, UserChangeForm):
     """D-CHL5-95 — la fiche de /admin/ passe par les gardes de l'écran des
     comptes : le dernier Directeur d'une société n'en sort pas d'ici non plus."""
 
@@ -155,6 +184,7 @@ class CompteChangeForm(UserChangeForm):
 @admin.register(CustomUser)
 class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
     form = CompteChangeForm
+    add_form = CompteAddForm
 
     list_display = (
         'username', 'email', 'company', 'role_display',

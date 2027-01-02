@@ -78,6 +78,17 @@ def role_administrateur(company):
     return _role_systeme(company, 'Administrateur', ADMIN_PERMISSIONS)
 
 
+def role_du_palier(company, role_legacy):
+    """Le rôle que ``init_roles`` donnerait, au déploiement, à un compte de
+    l'équipe sans rôle : Administrateur, Responsable ou Utilisateur."""
+    from .permissions_registre import RESPONSABLE_PERMISSIONS
+    if role_legacy == 'admin':
+        return role_administrateur(company)
+    if role_legacy == 'responsable':
+        return _role_systeme(company, 'Responsable', RESPONSABLE_PERMISSIONS)
+    return role_utilisateur(company)
+
+
 def _role_systeme(company, nom, permissions):
     if company is None:
         return None

@@ -216,15 +216,12 @@ class RegisterSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         return attrs
 
     def create(self, validated_data):
-        from apps.roles.models import Role
+        from apps.roles.services import role_utilisateur
         company = self.context.get('company')
         role = self.context.get('role')
 
-        # Default to the company's "Utilisateur" system role
-        if role is None and company:
-            role = Role.objects.filter(
-                company=company, nom='Utilisateur'
-            ).first()
+        # Sans rôle choisi : « Utilisateur », créé s'il manque.
+        role = role or role_utilisateur(company)
 
         validated_data.pop('role', None)
         must_change = validated_data.pop('must_change_password', False)

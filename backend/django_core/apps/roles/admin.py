@@ -23,6 +23,11 @@ class RoleAdmin(CompanyScopedAdmin):
     search_fields = ('nom', 'company__nom')
     readonly_fields = ('est_systeme',)
 
+    def has_delete_permission(self, request, obj=None):
+        """TR-49 — effacer un rôle porté laisserait ses comptes sans rôle : il se
+        supprime depuis l'écran Rôles, qui dit qui le porte."""
+        return False
+
     def nb_permissions(self, obj):
         return len(obj.permissions or [])
     nb_permissions.short_description = 'Permissions'
