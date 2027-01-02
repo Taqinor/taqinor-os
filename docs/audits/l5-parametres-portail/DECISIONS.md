@@ -53,6 +53,46 @@
 | D-PP-47 | Paramètres | Texte de société avec `{lien}` ignoré ? | **Utiliser le texte de la société** ; une accolade seule est refusée à l'enregistrement. |
 | D-PP-48 | Paramètres | Accusé WhatsApp des publicités Meta ? | **Corriger la phrase** : il part seul une fois réglé. |
 
+## Réponses du fondateur du 02/01/2027 après-midi (outil de questions), D-PP-49 à D-PP-80
+
+| N° | Module | Décision |
+|---|---|---|
+| D-PP-49 | Rôles | Seul un Directeur modifie ou supprime le rôle « Directeur » et tout rôle portant le passe-outre (copies comprises). |
+| D-PP-50 | Rôles | Accès d'urgence : bouton « Terminer maintenant » pour ceux qui peuvent l'accorder, écrit à l'historique. |
+| D-PP-51 | Rôles | « Mot de passe oublié » accepte l'e-mail s'il appartient à un seul compte ; l'écran ne dit jamais si un compte existe. |
+| D-PP-52 | Rôles / Portail | Anonymiser un client ferme son compte portail et en efface nom et e-mail. |
+| D-PP-53 | Rôles | Mot de passe du personnel : 12 caractères au moins. |
+| D-PP-54 | Rôles | Un Directeur peut utiliser « Mot de passe oublié ». |
+| D-PP-55 | Rôles | Un administrateur ne pose plus le mot de passe d'un autre : il envoie un lien (TR-27). |
+| D-PP-56 | Rôles | Sur le compte d'un Directeur, un Administrateur peut seulement débloquer ; rôle, mot de passe et fermeture restent au Directeur. |
+| D-PP-57 | Portail (I) | Date dépassée : la phrase neutre suffit. |
+| D-PP-58 | Portail (J) | Le portail à onglets montre les pannes signalées par lien (compteur et onglet SAV). |
+| D-PP-59 | Portail (K) | Contact qui ne doit pas voir les montants : le lien de suivi seul. |
+| D-PP-60 | Portail (L) | Chantier annulé, facture impayée : elle reste due jusqu'à l'avoir, le bureau est prévenu. |
+| D-PP-61 | Portail (M) | « Liens envoyés » : aussi la commerciale pour ses clients, sans les liens « Votre dossier ». |
+| D-PP-62 | Portail (N) | Client en arabe : messages en arabe, allumés avec les pages après relecture. |
+| D-PP-63 | Portail (O) | Une seule page de suivi, celle de l'ERP, ouverte aussi par le devis signé. |
+| D-PP-64 | Paramètres | Première mise en route : liste de huit étapes, pour le Directeur seul, qui disparaît quand les étapes 1 à 6 sont remplies ou confirmées ; à l'envoi d'un devis, avertir sans bloquer. |
+| D-PP-65 | Paramètres | Un modèle de message avec une accolade seule est refusé à l'enregistrement. |
+| D-PP-66 | Documents | Mots dans les PDF cherchables : oui, PDF nés d'un ordinateur, nouveaux dépôts d'abord. |
+| D-PP-67 | Documents | Noms plus clairs proposés aussi au dépôt de plusieurs fichiers. |
+| D-PP-68 | Documents | Signatures ouvertes par un bouton dans Documents. |
+| D-PP-69 | Documents | Dépôt d'un client par lien : le créateur du lien est prévenu dans la cloche. |
+| D-PP-70 | Documents | Effacer un client coupe tout de suite ses liens de documents. |
+| D-PP-71 | Documents | Geste « Ne concerne aucune fiche » ; arabe proposé d'office une fois relu ; `regles-acl` et `planifications` restent cachés. |
+| D-PP-72 | Notifications | Le lundi, seul le résumé de la semaine (F1). |
+| D-PP-73 | Notifications | Écran d'administration : D1, D2, D3, D4, fin d'annonce (D5), D7, D9, D10 construits ; épingle, D6, D8, D11 non. |
+| D-PP-74 | Notifications | Coupes de bruit F2 (revient sur une décision antérieure), F3, F4, F5, F6, F7 acceptées. |
+| D-PP-75 | Notifications | F8 acceptée CONTRE l'avis de la session et contre la décision du 04/10/2026 : un prospect du soir ou du week-end attend l'ouverture (la ligne est créée tout de suite, sonnerie et e-mail attendent). |
+| D-PP-76 | Tâches | Points 1 à 10 de la liste : avis de la session accepté (10 : la cloche nomme la tâche, jamais l'écran verrouillé ni l'e-mail). |
+| D-PP-77 | Tâches | Agendas privés ; heures hors fenêtre grisées au Ramadan ; geste au doigt inchangé ; notes lisibles sans réseau ; une coche hors réseau compte pour son jour (la veille au plus). |
+| D-PP-78 | Tâches | Répétitions : « après N fois » (migration), choix dans la fiche, phrases lues en plus, « celle-ci ou toutes les suivantes ». |
+| D-PP-79 | Tâches | La page « Vie privée » dit qu'un Administrateur peut réinitialiser un mot de passe et se connecter à la place de la personne. |
+| D-PP-80 | Tâches | Une activité confiée se lie à la tâche de la personne qui la reçoit ; l'ancienne tâche reste, sans le lien. |
+
+Encore ouvertes : clé d'accès d'une personne au rôle réduit (Rôles) ; qui relit l'arabe ; suivi des garanties (DT-60) ;
+ce que porte le rôle livré « Lecture seule » (prix d'achat, marges, salaires — constat du rejeu de la PR 1842).
+
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT
 du lot du module concerné (L5.md § 3, étape 2), pas avant : une tâche de classe H ne part pas à un agent tant que sa
