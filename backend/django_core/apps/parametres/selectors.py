@@ -826,11 +826,11 @@ _REGLAGES_DES_DOCUMENTS = (
     ("adresse", "adresse", "Adresse",
      "Sans elle, vos factures partent sans votre adresse.", "pe-adresse"),
     ("telephone", "telephone", "Téléphone",
-     "Sans lui, vos factures partent sans votre numéro.", "pe-telephone"),
+     "Sans lui, vos devis et factures partent sans votre numéro.", "pe-telephone"),
     ("rib", "rib", "RIB",
      "Sans lui, vos factures partent sans RIB pour le virement.", "pe-rib"),
     ("logo", "logo_key", "Logo",
-     "Sans lui, vos factures partent sans votre logo.", "pe-logo"),
+     "Sans lui, vos devis et factures partent sans votre logo.", "pe-logo"),
 )
 
 

@@ -780,6 +780,10 @@ class AccesTests(TestCase):
         cls.herite = get_user_model().objects.create_user(
             username=f'herite@{societe.slug}', password=None, company=societe,
             role_legacy=get_user_model().ROLE_RESPONSABLE)
+        # un compte client du portail, même avec un rôle qui porterait `taches_voir`
+        cls.portail = fabriques.compte(societe, nom='portail')
+        cls.portail.portee = get_user_model().PORTEE_PORTAIL_CLIENT
+        cls.portail.save(update_fields=['portee'])
 
     def _appel(self, client, methode, chemin):
         return getattr(client, methode.lower())(concret(chemin), {}, format='json')
@@ -790,7 +794,7 @@ class AccesTests(TestCase):
         return client
 
     def test_sans_le_droit_403_pour_tout_compte(self):
-        for compte in (self.sans_droit, self.herite):
+        for compte in (self.sans_droit, self.herite, self.portail):
             client = self._client(compte)
             for methode, chemin in ROUTES:
                 if (methode, chemin) in ROUTES_A_JETON:

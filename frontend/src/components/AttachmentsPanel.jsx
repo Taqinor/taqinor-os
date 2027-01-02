@@ -51,7 +51,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
         {items.length} pièce(s) jointe(s)
       </div>
 
-      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
+      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} aria-label="Fichiers à joindre" tabIndex={-1} multiple busy={envois.enCours} />}
       <SuiviEnvois envois={envois} />
       <NomsProposes noms={noms} />
 

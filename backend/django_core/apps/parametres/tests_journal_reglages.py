@@ -19,6 +19,9 @@ from apps.facturation import urls as facturation_urls
 from apps.parametres import serializers_email, views_documents, views_profile
 from apps.parametres import views_tariff
 from apps.parametres.fetes_mobiles import enregistrer_fetes_mobiles
+from apps.parametres.journal_lisible import (
+    FAMILLES, SECTIONS, _FAMILLE_ONGLET,
+)
 from apps.parametres.models_audit import SettingsAuditLog
 from apps.parametres.models_email import EmailTemplate
 from apps.parametres.models_translations import TranslationOverride
@@ -199,6 +202,23 @@ class JournalDesReglagesTests(TestCase):
                          'Jours ouvrés : lun., mar., mer., jeu., ven.')
         self.assertTrue(jours['apres'].endswith('ven., sam.'))
 
+    def test_bareme_et_decimales_se_lisent(self):
+        self._ecrire('profil', 'variante_pct', 'Variantes', '11.00', '17.50')
+        self._ecrire('tarification', 'residential_tiers', 'Barème', '',
+                     "[{'max_kwh': 100, 'prix_kwh_ttc': '0.916272'},"
+                     " {'max_kwh': None, 'prix_kwh_ttc': '1.5960'}]")
+        deux = "[{'max_kwh': %s, 'prix_kwh_ttc': '1'}, {'max_kwh': 9, 'prix_kwh_ttc': '2'}]"
+        self._ecrire('tarification', 'residential_tiers', 'Barème',
+                     deux % 100, deux % 111)
+        change, bareme, variante = self._lire()
+        self.assertEqual((change['avant'], change['apres']),
+                         ("jusqu'à 100 kWh 1 MAD/kWh", "jusqu'à 111 kWh 1 MAD/kWh"))
+        self.assertEqual(bareme['apres'], "jusqu'à 100 kWh 0,916272 MAD/kWh ; "
+                                          'au-delà 1,596 MAD/kWh')
+        self.assertEqual((variante['avant'], variante['apres'],
+                          variante['onglet'], variante['famille']),
+                         ('11', '17,5', 'devis', 'devis'))
+
     def test_logo_et_signature_dans_l_historique_de_societe(self):
         for champ, nom in (('logo_key', 'Logo'), ('signature_key', 'Signature')):
             self._ecrire('profil', champ, nom, '', '(image téléversée)')
@@ -262,8 +282,38 @@ class JournalDesReglagesTests(TestCase):
         options = self.api.get(f'{BASE}audit/sections/').data
         self.assertEqual(options['personnes'],
                          [{'value': self.user.pk, 'label': 'tp07'}])
-        self.assertIn({'value': 'equipe', 'label': 'Équipe & Sécurité'},
+        self.assertIn({'value': 'equipe', 'label': 'Équipe et droits'},
                       options['familles'])
+
+    def test_une_ligne_du_profil_suit_la_famille_de_son_ecran(self):
+        for champ in ('nom', 'tva_standard', 'lead_sla_hours',
+                      'envois_client_coupes', 'champ_sans_ecran'):
+            self._ecrire('profil', champ, champ, 'a', 'b')
+        self._ecrire('section_future', 'x', 'X', 'a', 'b')
+        attendu = {
+            'societe': ['champ_sans_ecran', 'nom'], 'devis': ['tva_standard'],
+            'clients': ['lead_sla_hours'],
+            'messages': ['envois_client_coupes'], 'connexions': ['x'],
+            'chantiers': [], 'equipe': []}
+        for famille, champs in attendu.items():
+            lignes = self._lire(famille=famille)
+            self.assertEqual(sorted(x['field'] for x in lignes), champs)
+            self.assertEqual({x['famille'] for x in lignes},
+                             {famille} if champs else set())
+
+    def test_familles_et_ecrans_sont_ceux_du_menu(self):
+        """Contrat partagé ; ``AccueilReglages.test.jsx`` y compare le menu."""
+        contrat = json.loads(
+            (Path(__file__).parent / 'contract_samples' / 'tables'
+             / 'familles_ecrans.json')
+            .read_text(encoding='utf-8'))
+        self.assertEqual(contrat['familles'], FAMILLES)
+        menu = contrat['ecrans']
+        for code, (_nom, famille, onglet) in SECTIONS.items():
+            if onglet:
+                self.assertEqual(menu[onglet], famille, code)
+        for onglet, famille in _FAMILLE_ONGLET.items():
+            self.assertEqual(menu[onglet], famille, onglet)
 
     def test_derniere_modification_de_chaque_ecran(self):
         ailleurs = Company.objects.create(nom='Autre', slug='tp46-autre')

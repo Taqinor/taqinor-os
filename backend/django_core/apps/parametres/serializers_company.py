@@ -12,6 +12,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .champs_url import UrlHttp
+from .bornes import BORNES_PROFIL, kwargs_bornes
 from .erreurs_metier import refus_metier, regle_metier
 from .models import CompanyProfile
 from .montants_reglages import ecarter, retirer
@@ -315,6 +316,7 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
         # lisent ``null`` comme « vide » ({}) mais DRF le refusait AVANT eux
         # (« Ce champ ne peut être nul ») : le schéma le dit désormais nullable.
         extra_kwargs = {
+            **kwargs_bornes(CompanyProfile, BORNES_PROFIL),
             'forfaits_ci': {'allow_null': True},
             'reperes_energie_agricole': {'allow_null': True},
             # ENF11 — ``null`` = « aucune action » ([]), comme ``forfaits_ci`` :
@@ -642,8 +644,8 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
                     not isinstance(padding, int) or isinstance(padding, bool)
                     or padding < 1 or padding > 12):
                 raise serializers.ValidationError(
-                    f'Le remplissage (padding) de « {key} » doit être un '
-                    'entier entre 1 et 12.')
+                    f'La largeur du numéro (« {key} ») va de 1 à 12 '
+                    'chiffres.')
             reset = cfg.get('reset')
             if reset is not None and reset not in self._RESET_VALUES:
                 raise serializers.ValidationError(

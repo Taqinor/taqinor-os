@@ -111,6 +111,21 @@ class CleTriTests(unittest.TestCase):
         t = tache(9, priorite=3, echeance=J + timedelta(days=15))
         self.assertEqual(cle_tri_pour(J, TRAVAILLES)(t)[0], 3)
 
+    def test_la_bande_2_s_arrete_au_3e_jour_travaille(self):
+        cle = cle_tri_pour(J, TRAVAILLES)
+        self.assertEqual([cle(tache(9, echeance=date(2026, 11, d)))[0] for d in (23, 24)], [2, 3])  # n = 3, puis 4
+
+    def test_l_ordre_pose_a_la_main_passe_avant_l_anciennete(self):
+        vieille = tache(1, jour_prevu=J, created_at=datetime(2026, 10, 1))
+        posee = tache(2, jour_prevu=J, rang_jour=1024, created_at=datetime(2026, 11, 10))
+        suivante = tache(3, jour_prevu=J, rang_jour=2048, created_at=datetime(2026, 11, 2))
+        self.assertEqual([i.id for i in trier([vieille, suivante, posee], J, TRAVAILLES)], [2, 3, 1])
+
+    def test_un_conge_ne_compte_pas_dans_les_jours_restants(self):
+        # jeudi 19 en congé : l'échéance du mardi 24 n'est plus qu'à 3 jours travaillés
+        sans_jeudi = TRAVAILLES - {date(2026, 11, 19)}
+        self.assertEqual(cle_tri_pour(J, sans_jeudi)(tache(9, echeance=date(2026, 11, 24)))[0], 2)
+
 
 class PlacerTests(unittest.TestCase):
     """Colonne « À l'écran le 17/11 » de §3.3, puis les cas de §4.2."""
@@ -315,6 +330,13 @@ class ProposeTests(unittest.TestCase):
                   tache(3000, rang_projet=1)]
         pris = [i.id for i, _ in proposer(4, items).pour_objectif]
         self.assertEqual(pris, [1000, 2000, 3000, 1001])
+
+    def test_projets_de_meme_priorite_dans_leur_rang_puis_l_ordre_du_projet(self):
+        # ids à rebours des rangs : c'est bien le rang que l'utilisateur a posé qui décide, pas l'ancienneté
+        items = [tache(1, projet_id=1, projet_priorite=2, projet_rang=2048, rang_projet=1024),
+                 tache(2, projet_id=2, projet_priorite=2, projet_rang=1024, rang_projet=2048),
+                 tache(3, projet_id=2, projet_priorite=2, projet_rang=1024, rang_projet=1024)]
+        self.assertEqual([i.id for i, _ in proposer(3, items).pour_objectif], [3, 1, 2])
 
     def test_aucun_projet_deux_fois_avant_les_autres(self):
         from apps.taches.moteur.classement import tour_des_projets

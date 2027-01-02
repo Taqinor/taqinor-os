@@ -279,7 +279,7 @@
   .tch .tch-bureau-agenda { display: block; grid-column: 2; grid-row: 1; }
 }
 @media (min-width: 1360px) {
-  .tch .tch-bureau { grid-template-columns: 216px minmax(480px, 1fr) minmax(320px, 380px); }
+  .tch .tch-bureau { grid-template-columns: 236px minmax(480px, 1fr) minmax(300px, 340px); }
   .tch .tch-bureau-projets { display: block; grid-column: 1; grid-row: 1; }
   .tch .tch-bureau-liste { grid-column: 2; }
   .tch .tch-bureau-agenda { grid-column: 3; }

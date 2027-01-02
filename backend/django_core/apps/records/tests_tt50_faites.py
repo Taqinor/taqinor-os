@@ -47,6 +47,21 @@ class TestRouvrirEtFaites(TestCase):
         self.assertEqual(resp.status_code, 200, resp.data)
         return [a['id'] for a in resp.data['faites']]
 
+    def test_l_historique_du_lead_dit_laquelle_et_par_qui(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.crm.models import Lead, LeadActivity
+        lead = Lead.objects.create(company=self.company, nom='Bouazza', owner=self.user)
+        User.objects.filter(pk=self.user.pk).update(first_name='Karim', last_name='Tahiri')
+        act = self._activite(
+            personnelle=False, summary='Mesurer le toit', object_id=lead.pk,
+            content_type=ContentType.objects.get_for_model(Lead),
+            activity_type=ActivityType.objects.create(company=self.company, nom='À faire'))
+        resp = _api(User.objects.get(pk=self.user.pk)).post(f'{URL}{act.id}/done/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertTrue(LeadActivity.objects.filter(
+            lead=lead, body='Activité « À faire : Mesurer le toit » faite par Karim Tahiri').exists())
+
     def test_fait_puis_rouvrir(self):
         act = self._activite()
         api = _api(self.user)

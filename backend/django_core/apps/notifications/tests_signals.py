@@ -10,7 +10,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -589,6 +589,211 @@ class DestinatairesLiesTests(SocleRoles):
             self.company, EventType.STOCK_LOW))
 
 
+class AccesTermineTests(SocleRoles):
+    """D1 — un accès terminé hier : plus rien ne sort pour cette personne, et
+    ce qui n'attendait qu'elle va à qui répond de la société."""
+
+    def setUp(self):
+        super().setUp()
+        self.fin(self.commercial)
+        for canal, rend in (('email', True), ('webpush', 1)):
+            envoi = mock.patch(
+                f'apps.notifications.services._dispatch_{canal}',
+                return_value=rend)
+            setattr(self, canal, envoi.start())
+            self.addCleanup(envoi.stop)
+
+    def fin(self, compte, jours=-1):
+        compte.acces_jusquau = timezone.localdate() + datetime.timedelta(
+            days=jours)
+        compte.save(update_fields=['acces_jusquau'])
+
+    def sortis(self):
+        """Les comptes qu'un e-mail ou un push a visés."""
+        return {appel.args[0].username for appel in
+                self.email.call_args_list + self.webpush.call_args_list}
+
+    def prevenir(self, user, event_type=EventType.LEAD_NEW):
+        with self.captureOnCommitCallbacks(execute=True):
+            return notify(user, event_type, 'Karim Bennani attend',
+                          link='/crm/leads?lead=7', company=self.company,
+                          respect_quiet_hours=False)
+
+    def test_rien_ne_sort_de_l_application(self):
+        self.prevenir(self.commercial)
+        self.assertEqual(self.sortis(), set())
+        self.fin(self.commercial, jours=0)  # son dernier jour
+        self.prevenir(self.commercial)
+        self.assertEqual(self.sortis(), {'nt-commercial'})
+
+    def test_ni_ce_que_la_nuit_retenait_ni_un_envoi_a_reprendre(self):
+        from apps.notifications.envois import relayer
+        retenue = self.prevenir(self.commercial)
+        Notification.objects.filter(pk=retenue.pk).update(
+            programmee_pour=timezone.now())
+        reprise = self.prevenir(self.commercial)
+        Notification.objects.filter(pk=reprise.pk).update(
+            envois={}, created_at=timezone.now() - datetime.timedelta(
+                minutes=30))
+        with self.captureOnCommitCallbacks(execute=True):
+            livrer_notifications_differees()
+            relayer()
+        self.assertEqual(self.sortis(), set())
+
+    def test_ni_un_prospect_confie_juste_avant_la_fin(self):
+        self.fin(self.commercial, jours=0)
+        Lead.objects.create(
+            company=self.company, nom='X', owner=self.commercial)
+        ligne = self.recues(self.commercial, EventType.LEAD_ASSIGNED).get()
+
+        def envoyer():
+            return regroupement.envoyer(
+                ligne.pk, ligne.created_at.isoformat())
+        self.assertTrue(envoyer())
+        self.fin(self.commercial)
+        self.assertFalse(envoyer())
+
+    def test_la_garantie_de_son_chantier_va_aux_responsables(self):
+        from apps.notifications.sweeps import _notify_user_or_managers
+        _notify_user_or_managers(
+            self.commercial, self.company, EventType.WARRANTY_EXPIRING,
+            'Garantie bientôt expirée', '', '/equipements')
+        self.assertEqual(
+            set(Notification.objects.values_list(
+                'recipient__username', flat=True)),
+            {'nt-directeur', 'nt-resp'})
+
+    def test_une_regle_vers_cette_seule_personne_va_aux_responsables(self):
+        from apps.notifications.models import NotificationRoutingRule
+        from apps.notifications.services import resolve_recipients
+        regle = NotificationRoutingRule.objects.create(
+            company=self.company, event_type=EventType.APPROVAL_REQUESTED,
+            target_user=self.commercial)
+
+        def vises():
+            return {u.username for u in resolve_recipients(
+                self.company, regle.event_type)}
+        self.assertEqual(vises(), {'nt-directeur', 'nt-resp'})
+        NotificationRoutingRule.objects.create(
+            company=self.company, event_type=regle.event_type,
+            target_user=self.responsable)
+        self.assertEqual(vises(), {'nt-resp'})
+
+    def test_les_listes_de_la_societe_ne_la_citent_plus(self):
+        from apps.notifications.selectors import utilisateurs_internes_actifs
+        from apps.notifications.tasks import _admins_rh
+        self.assertEqual(
+            set(utilisateurs_internes_actifs(self.company)),
+            {self.directeur, self.responsable})
+        self.fin(self.directeur)
+        self.assertNotIn(self.directeur, _admins_rh(self.company))
+
+    def test_le_resume_d_un_directeur_parti_ne_part_pas(self):
+        self.prevenir(self.directeur, EventType.STOCK_LOW)
+        attente = resume_directeur.destinataires_en_attente
+        self.assertEqual(attente(self.company), [self.directeur])
+        self.fin(self.directeur)
+        self.assertEqual(attente(self.company), [])
+
+    def test_le_devis_de_deux_personnes_parties_va_au_directeur(self):
+        from apps.notifications.destinataires import personnes_du_devis
+        from apps.notifications.services import destinataire_actif
+        lead = Lead.objects.create(
+            company=self.company, nom='X', owner=self.commercial)
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-FIN-1', lead=lead,
+            client=Client.objects.create(company=self.company, nom='C'),
+            taux_tva=Decimal('20'), created_by=self.commercial)
+        self.assertEqual(personnes_du_devis(devis), [self.directeur])
+        self.assertIsNone(destinataire_actif(self.commercial, lead=lead))
+        devis.created_by = self.responsable
+        self.assertEqual(personnes_du_devis(devis), [self.responsable])
+
+    def test_ce_qui_l_attendait_monte_sans_la_rappeler(self):
+        lead = Lead.objects.create(company=self.company, nom='X')
+        Notification.objects.all().delete()
+        ligne = notify(
+            self.commercial, EventType.LEAD_CALLBACK_REQUESTED, 'À rappeler',
+            link=f'/crm/leads?lead={lead.pk}', company=self.company,
+            respect_quiet_hours=False)
+        Notification.objects.filter(pk=ligne.pk).update(
+            created_at=timezone.now() - datetime.timedelta(days=20))
+        self.fin(self.responsable)
+        self.commercial.supervisor = self.responsable
+        self.commercial.save()
+        relancer(self.company)
+        montee = self.recues(self.directeur).get()
+        self.assertIn('est terminé', montee.phrase)
+        self.assertFalse(self.recues(self.responsable).exists())
+
+    def test_ni_message_d_accueil_ni_portail(self):
+        from rest_framework.exceptions import APIException
+
+        from apps.notifications.serializers import MessageAccueilSerializer
+        from apps.notifications.services import notifier_portail_client
+        with self.assertRaises(APIException):
+            MessageAccueilSerializer().validate_destinataire(self.commercial)
+        client = Client.objects.create(company=self.company, nom='C')
+        acces = User.objects.create_user(
+            username='nt-portail', password='x', company=self.company,
+            portee=User.PORTEE_PORTAIL_CLIENT, portail_client_id=client.pk)
+        with mock.patch('apps.portail.selectors.compte_portail_client_actif',
+                        return_value=True):
+            envoyer = [notifier_portail_client(
+                self.company, client.pk, EventType.PORTAIL_TICKET_MAJ, 'T')]
+            self.fin(acces)
+            envoyer.append(notifier_portail_client(
+                self.company, client.pk, EventType.PORTAIL_TICKET_MAJ, 'T'))
+        self.assertEqual(envoyer, [1, 0])
+
+
+class EcritureMaisonTests(SimpleTestCase):
+    """D2 — l'écriture de la maison ne change jamais un numéro ni un lien."""
+
+    def dire(self, texte, event_type=EventType.WARRANTY_EXPIRING):
+        from apps.notifications.gabarit import au_format
+        return au_format(event_type, texte)[0].replace('\u202f', ' ').replace(
+            '\xa0', ' ')
+
+    def test_numeros_et_liens_restent_tels_quels(self):
+        for texte in (
+                '(n° série : 2024-05-17)', 'N° de série 1234-56-78',
+                '1234-56-78', 'Motif : lot 2026-03-15',
+                'Motif : lot 2026-03-15 défectueux', '?q=12.5%25',
+                'https://x.ma/?q=12.5%25', '/crm/leads?jour=2026-01-05',
+                'Référence client 2026-01-05', 'Référence 2026-99-99',
+                'Numéro 2026-02-30', 'Il a écrit "payé le 2026-01-05"',
+                '« dit « 2026-01-05 » encore 2026-01-05 »',
+                'Solde 1250.505 DH', 'FAC-2026-12-31'):
+            self.assertEqual(self.dire(texte), texte)
+
+    def test_un_texte_sans_fin_n_est_relu_qu_au_debut(self):
+        self.assertEqual(len(self.dire('motif 12 ' * 5000)), 2000)
+
+    def test_vraies_dates_et_montants_sont_ecrits(self):
+        for recu, lu in (
+                ('Prévue le 2026-01-05.', 'Prévue le 05/01/2026.'),
+                ('Lot reçu le 2026-01-05', 'Lot reçu le 05/01/2026'),
+                ('Réf. FAC-12, échéance 2026-01-05',
+                 'Réf. FAC-12, échéance 05/01/2026'),
+                ('2026-01-05 : pose', '05/01/2026 : pose'),
+                ('Reste 1250.50 DH', 'Reste 1 250,50 DH'),
+                ('Reste 250.00 DH', 'Reste 250 DH'),
+                ('Remise de 12.5 %', 'Remise de 12,5 %')):
+            self.assertEqual(self.dire(recu), lu)
+
+    def test_l_emetteur_marque_une_valeur_litterale(self):
+        from apps.notifications.gabarit import champs_de_ligne, litteral
+        marque = litteral('2026-01-05')
+        for event_type in (EventType.WARRANTY_EXPIRING,
+                           EventType.CHAT_MENTION):
+            self.assertEqual(
+                self.dire(f'Plaque {marque}.', event_type),
+                'Plaque 2026-01-05.')
+        self.assertEqual(
+            champs_de_ligne(marque, '', None)['objet'], '2026-01-05')
+
+
 class ResumeDuDirecteurTests(SocleRoles):
     """D-PP-7 — ce qui l'attend sonne, le reste est dans le résumé."""
 
@@ -683,6 +888,16 @@ class DroitDeVoirTests(SocleRoles):
         self.assertIsNotNone(notify(magasin, EventType.STOCK_LOW, 'S'))
         self.assertIsNotNone(
             notify(self.commercial, EventType.FACTURE_OVERDUE, 'F'))
+
+    def test_l_administration_ne_se_regle_que_par_l_encadrement(self):
+        """Un technicien qui écrit ses interventions n'est pas l'encadrement :
+        « Demande d'accès de l'assistance » ne le concerne pas."""
+        from apps.notifications.reglages import types_reglables
+        technicien = self.compte_role(
+            'nt-tech-ecrit', ['installation_voir', 'installation_gerer'])
+        self.assertTrue(technicien.is_responsable)
+        self.assertNotIn(
+            EventType.IMPERSONATION_REQUESTED, types_reglables(technicien))
 
     def test_la_demande_d_un_client_sur_un_chantier_atteint_son_technicien(
             self):
@@ -787,6 +1002,100 @@ class TraiteesTests(SocleRoles):
         autre.refresh_from_db()
         self.assertIsNone(autre.terminee_le)
 
+    def test_un_chantier_fini_et_une_facture_annulee_quittent_la_liste(self):
+        from apps.installations.models import Installation
+        from apps.ventes.models import Facture
+        client = Client.objects.create(company=self.company, nom='Essai')
+        chantier, annule = [Installation.objects.create(
+            company=self.company, reference=f'CH-{n}', client=client)
+            for n in (22, 23)]
+        facture = Facture.objects.create(
+            company=self.company, client=client, reference='FAC-22')
+        technicien = self.compte_role(
+            'nt-tech', ['installation_voir'], 'Technicien')
+        Notification.objects.all().delete()
+        pose = {EventType.CHANTIER_ASSIGNE, EventType.CHANTIER_DUE}
+        a_facturer = {EventType.TRANCHE_A_FACTURER}
+        for dossier, user in ((chantier, self.directeur),
+                              (annule, technicien)):
+            for type_ in sorted(pose | a_facturer):
+                self.prevenir(user, type_, f'/chantiers?id={dossier.pk}')
+        self.prevenir(self.directeur, EventType.FACTURE_OVERDUE,
+                      f'/ventes/factures?facture={facture.pk}')
+        du = {EventType.FACTURE_OVERDUE} | a_facturer
+
+        chantier.save()
+        self.assertEqual(self.ouvertes(self.directeur), pose | du)
+        chantier.statut = Installation.Statut.EN_COURS
+        chantier.save()
+        self.assertEqual(
+            self.ouvertes(self.directeur), {EventType.CHANTIER_DUE} | du)
+        chantier.statut = Installation.Statut.CLOTURE
+        chantier.save(update_fields=['statut'])
+        self.assertEqual(self.ouvertes(self.directeur), du)
+        facture.statut = Facture.Statut.ANNULEE
+        facture.save(update_fields=['statut'])
+        self.assertEqual(self.ouvertes(self.directeur), a_facturer)
+
+        self.assertTrue(pose <= self.ouvertes(technicien))
+        annule.annule = True
+        annule.save(update_fields=['annule'])
+        self.assertFalse(pose & self.ouvertes(technicien))
+
+    def test_une_intervention_partie_ou_annulee_quitte_la_liste(self):
+        """SEM-26 — sept interventions faites restaient « À faire »."""
+        from apps.installations.models import Installation, Intervention
+        chantier = Installation.objects.create(
+            company=self.company, reference='CH-26',
+            client=Client.objects.create(company=self.company, nom='Essai'))
+        partie, annulee, au_depot, restante = [Intervention.objects.create(
+            company=self.company, installation=chantier) for _ in range(4)]
+        Notification.objects.all().delete()
+        for interv in (partie, annulee, au_depot, restante):
+            for type_ in (EventType.INTERVENTION_ASSIGNEE,
+                          EventType.INTERVENTION_REPLANIFIEE):
+                self.prevenir(
+                    self.directeur, type_, f'/interventions?id={interv.pk}')
+        siennes = self.recues(self.directeur).filter(
+            terminee_le__isnull=True).order_by('pk')
+        self.assertEqual(  # la dernière dit la nouvelle date
+            set(siennes.values_list('event_type', flat=True)),
+            {EventType.INTERVENTION_REPLANIFIEE})
+        partie.statut = Intervention.Statut.EN_ROUTE
+        partie.save(update_fields=['statut'])
+        annulee.annulee = True
+        annulee.save()
+        # « Départ dépôt » horodate, le statut reste « À préparer ».
+        au_depot.depart_depot_le = timezone.now()
+        au_depot.save(update_fields=['depart_depot_le'])
+        restante.statut = Intervention.Statut.PRETE
+        restante.save()
+        self.assertEqual(
+            [ligne.dossier for ligne in siennes.all()],
+            [f'intervention:{restante.pk}'])
+
+    def test_une_visite_suit_son_etat(self):
+        from apps.visites.models import VisiteTerrain
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead)
+        Notification.objects.all().delete()
+        lien = f'/visites/{visite.pk}'
+        statut = VisiteTerrain.Statut
+        self.prevenir(
+            self.directeur, EventType.VISITE_TERRAIN_ASSIGNEE, lien)
+        visite.statut = statut.EN_COURS
+        visite.save(update_fields=['statut'])
+        self.assertEqual(self.ouvertes(self.directeur), set())
+        self.prevenir(
+            self.directeur, EventType.VISITE_TERRAIN_A_VALIDER, lien)
+        visite.statut = statut.TERMINEE
+        visite.save()
+        self.assertEqual(self.ouvertes(self.directeur),
+                         {EventType.VISITE_TERRAIN_A_VALIDER})
+        visite.statut = statut.VALIDEE
+        visite.save()
+        self.assertEqual(self.ouvertes(self.directeur), set())
+
     def test_un_prospect_retire_quitte_la_liste_de_son_ancien_responsable(self):
         """SEM-05 — ses lignes ouvraient « lead introuvable »."""
         self.lead.owner = self.commercial
@@ -875,6 +1184,108 @@ class RetouchesTests(SocleRoles):
         self.assertEqual(push.call_args.args[0], self.commercial)
         self.assertEqual(
             push.call_args.kwargs['notification'].body, 'Nom corrigé')
+
+    def arrivee(self, responsable):
+        """Un prospect du site, confié dans le même geste ; ses push."""
+        from apps.crm.leads_notifications import notify_new_lead
+        with mock.patch('apps.notifications.sweeps.envoyer_apres_retouches'
+                        '.apply_async') as plus_tard, mock.patch(
+                            'apps.notifications.services._dispatch_webpush'
+                        ) as push, mock.patch(
+                            'apps.notifications.services._dispatch_email'
+                        ) as email, \
+                self.captureOnCommitCallbacks(execute=True):
+            lead = Lead.objects.create(
+                company=self.company, nom='Du site', owner=responsable)
+            notify_new_lead(lead)
+            siens = Notification.objects.filter(
+                recipient=responsable, dossier=f'lead:{lead.pk}')
+        for appel in plus_tard.call_args_list:
+            with mock.patch('apps.notifications.services._dispatch_webpush',
+                            push), mock.patch(
+                                'apps.notifications.services._dispatch_email',
+                                email):
+                regroupement.envoyer(*appel.args[0])
+        return siens, [
+            a.kwargs['notification'].event_type for a in push.call_args_list
+            if a.args[0] == responsable], email
+
+    def test_un_prospect_arrive_et_confie_ne_sonne_qu_une_fois(self):
+        """SEM-18 — deux lignes du même dossier, un seul push ; l'e-mail
+        d'arrivée (MRY3) part toujours."""
+        siens, push, email = self.arrivee(self.commercial)
+        self.assertEqual(
+            set(siens.values_list('event_type', flat=True)),
+            {EventType.LEAD_ASSIGNED, EventType.LEAD_NEW})
+        self.assertEqual(push, [EventType.LEAD_NEW])
+        self.assertIn(self.commercial, [a.args[0] for a in email.call_args_list])
+
+    def test_sans_push_de_l_arrivee_la_passation_sonne(self):
+        NotificationPreference.objects.create(
+            company=self.company, user=self.commercial, push=False,
+            event_type=EventType.LEAD_NEW)
+        self.assertEqual(
+            self.arrivee(self.commercial)[1], [EventType.LEAD_ASSIGNED])
+
+    def test_le_resume_du_directeur_ne_recompte_pas_ce_qui_a_sonne(self):
+        siens, push, _email = self.arrivee(self.directeur)
+        # La demande garde sa ligne et son texte (visites du site comprises).
+        demande = siens.get(event_type=EventType.LEAD_NEW)
+        self.assertIn('Nouvelle demande', demande.phrase)
+        self.assertIn('Du site', demande.body)
+        self.assertIsNone(demande.programmee_pour)
+        self.assertEqual(push, [EventType.LEAD_ASSIGNED])
+        self.assertEqual(
+            resume_directeur.en_attente(self.directeur, self.company).count(),
+            0)
+
+    def attendent(self, combien, push):
+        """``combien`` prospects sans premier contact à la même minute ; les
+        objets des e-mails partis."""
+        with mock.patch('apps.notifications.services._dispatch_webpush',
+                        return_value=push), mock.patch(
+                            'apps.notifications.services._dispatch_email',
+                            return_value=True) as email, \
+                self.captureOnCommitCallbacks(execute=True):
+            for n in range(combien):
+                notify(self.commercial, EventType.PREMIER_CONTACT_DEPASSE,
+                       f'Prospect {n} attend', link=f'/crm/leads?lead={n + 1}',
+                       company=self.company)
+        return [a.args[1] for a in email.call_args_list]
+
+    def test_des_prospects_qui_attendent_ensemble_un_seul_email(self):
+        """SEM-21 — le téléphone a sonné : un e-mail ; les lignes restent."""
+        self.assertEqual(self.attendent(4, push=1), ['Prospect 0 attend'])
+        lignes = self.recues(
+            self.commercial, EventType.PREMIER_CONTACT_DEPASSE)
+        self.assertEqual(lignes.filter(terminee_le__isnull=True).count(), 4)
+        lignes.update(
+            created_at=timezone.now() - datetime.timedelta(minutes=6))
+        self.assertEqual(self.attendent(1, push=1), ['Prospect 0 attend'])
+
+    def test_sans_telephone_chaque_email_part(self):
+        self.assertEqual(len(self.attendent(3, push=0)), 3)
+
+    def test_un_push_long_est_coupe_entre_deux_mots(self):
+        from apps.notifications.gabarit import (
+            PUSH_TEXTE_MAX, PUSH_TITRE_MAX, couper, push_discret)
+        for type_ in EventType.values:
+            titre, texte = push_discret(
+                type_, 'mot ' * 90, 'mot ' * 90, rappel=True)
+            self.assertLessEqual(len(titre), PUSH_TITRE_MAX, type_)
+            self.assertLessEqual(len(texte), PUSH_TEXTE_MAX, type_)
+        self.assertEqual(
+            couper('Poser les rails demain', 16), 'Poser les rails…')
+        self.assertEqual(couper('Poser les rails demain', 14), 'Poser les…')
+        self.assertEqual(couper('Anticonstitutionnel', 8), 'Anticon…')
+
+    def test_le_push_d_un_rappel_se_dit_rappel(self):
+        """SEM-22 — jamais « nouveau » deux jours après."""
+        from apps.notifications.gabarit import push_discret
+        titres = [push_discret(EventType.LEAD_ASSIGNED, 'x', 'y', rappel=r)[0]
+                  for r in (False, True)]
+        self.assertEqual(
+            titres, ['Nouveau lead assigné', 'Rappel : Nouveau lead assigné'])
 
     def test_une_activite_assignee_garde_son_texte_et_part_tout_de_suite(self):
         lead = Lead.objects.create(
@@ -1035,6 +1446,39 @@ class RappelDuJourTests(SocleRoles):
                 terminee_le__isnull=True).values_list('title', flat=True)),
             ['Jour', 'Prospect', 'Reportée'])
 
+    def ouvertes(self, user):
+        return sorted(self.recues(user).filter(
+            terminee_le__isnull=True).values_list('title', flat=True))
+
+    def test_les_messages_de_taches_du_jour_remplacent_ceux_de_la_veille(self):
+        """SEM-24 — le Directeur gardait un « Message de 15 h » par jour."""
+        for jour in ('lundi', 'mardi'):
+            for type_ in (EventType.TACHES_PLAN_DU_JOUR,
+                          EventType.TACHES_RELANCE):
+                notify(self.directeur, type_, f'{type_.label} {jour}',
+                       company=self.company, link='/taches/aujourdhui',
+                       respect_quiet_hours=False)
+        self.assertEqual(self.ouvertes(self.directeur), sorted(
+            f'{type_.label} mardi' for type_ in (
+                EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_RELANCE)))
+
+    def test_un_rappel_dont_l_heure_est_passee_se_termine_le_lendemain(self):
+        """SEM-25 — « Une tâche à 11 h » d'hier, « Rappel visite » d'hier ;
+        la visite qu'un client vient de réserver reste à traiter."""
+        for type_, titre in (
+                (EventType.TACHES_RAPPEL, 'Rappel'),
+                (EventType.APPOINTMENT_REMINDER, 'Rappel visite — Essai'),
+                (EventType.APPOINTMENT_REMINDER, 'Visite réservée — Essai')):
+            notify(self.commercial, type_, titre, company=self.company,
+                   link='/crm/leads?lead=7')
+        maintenant = timezone.now()
+        terminer_rappels_perimes(self.company, maintenant)
+        self.assertEqual(len(self.ouvertes(self.commercial)), 3)
+        terminer_rappels_perimes(
+            self.company, maintenant + datetime.timedelta(days=1))
+        self.assertEqual(
+            self.ouvertes(self.commercial), ['Visite réservée — Essai'])
+
     def test_un_prospect_sans_contact_n_a_qu_une_alerte_par_personne(self):
         """SEM-11 — 5 minutes, 30 minutes, puis chaque jour : une ligne."""
         for event_type in (EventType.PREMIER_CONTACT_DEPASSE,
@@ -1055,6 +1499,17 @@ class RappelDuJourTests(SocleRoles):
         self.assertFalse(Notification.objects.filter(
             terminee_le__isnull=True,
             event_type=EventType.PREMIER_CONTACT_DEPASSE).exists())
+
+    def test_un_devis_a_relancer_n_a_que_sa_derniere_relance(self):
+        """SEM-23 — « non ouverte » puis « ouverte mais non signée »."""
+        for titre, devis in (('Non ouverte', 7), ('Non ouverte', 8),
+                             ('Ouverte, appelez', 7)):
+            notify(self.commercial, EventType.DEVIS_NUDGE_DUE, titre,
+                   company=self.company, link=f'/ventes/devis?devis={devis}')
+        self.assertEqual(
+            sorted(self.recues(self.commercial).filter(
+                terminee_le__isnull=True).values_list('title', 'dossier')),
+            [('Non ouverte', 'devis:8'), ('Ouverte, appelez', 'devis:7')])
 
 
 class RegroupementTests(SocleRoles):

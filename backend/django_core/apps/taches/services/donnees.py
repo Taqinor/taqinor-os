@@ -88,13 +88,16 @@ def _type_de(cible):
 
 def effacer_cibles(company_id, *, leads=(), clients=()):
     """Efface ce que `taches` garde de ces leads et clients, pour TOUS les comptes de la société :
-    libellé des tâches liées vidé et état `efface`, suggestions des leads supprimées (dur).
-    Idempotent ; rend le nombre de lignes touchées."""
+    libellé des tâches liées (à eux ou à leurs DEVIS, dont le libellé porte leur nom) vidé et état `efface`,
+    suggestions des leads supprimées (dur). Idempotent ; rend le nombre de lignes touchées."""
     leads, clients = [int(pk) for pk in leads or ()], [int(pk) for pk in clients or ()]
     if not (leads or clients):
         return 0
+    from apps.ventes.selectors_libelles import devis_ids_des_sujets  # lecture par la porte de ventes (ATCH60)
+    devis = devis_ids_des_sujets(company_id, leads=leads, clients=clients)
     liees = (Q(content_type=_type_de(CibleLiable.LEAD), object_id__in=leads)
-             | Q(content_type=_type_de(CibleLiable.CLIENT), object_id__in=clients))
+             | Q(content_type=_type_de(CibleLiable.CLIENT), object_id__in=clients)
+             | Q(content_type=_type_de(CibleLiable.DEVIS), object_id__in=devis))
     taches = (Tache.all_objects.filter(company_id=company_id).filter(liees)
               .update(lien_libelle='', lien_etat=LienEtat.EFFACE))
     suggestions = 0

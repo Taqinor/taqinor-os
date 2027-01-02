@@ -56,10 +56,10 @@ def _admins_rh(company):
     la société (règle fondateur)."""
     try:
         from authentication.models import CustomUser
+        from authentication.selectors import peut_se_connecter
         candidats = [
-            u for u in CustomUser.objects.filter(
-                company=company, is_active=True)
-            if u.has_erp_permission('rh_voir')
+            u for u in CustomUser.objects.filter(company=company)
+            if peut_se_connecter(u) and u.has_erp_permission('rh_voir')
         ]
     except Exception:  # pragma: no cover - défensif
         logger.warning("admins rh : échec ignoré, comportement dégradé", exc_info=True)

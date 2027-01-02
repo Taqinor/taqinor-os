@@ -6,10 +6,11 @@ import gedApi from '../../api/gedApi'
 import { formatDate } from '../../lib/format'
 import { toNumber } from '../../lib/format'
 import {
-  Button, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Input, toast,
+  Button, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Input, toast,
 } from '../../ui'
 import { PiedFermer } from './Fenetre'
 import { toastSiMuet } from './listesGed'
+import ContenuFenetre from './ContenuFenetre'
 
 // ── XGED24 — Dialogue : zones à caviarder (rédaction PDF, copie publiée) ───
 // Chaque zone : { page (0-based), x0, y0, x1, y1 } en POURCENTAGE (0-100) de
@@ -74,7 +75,7 @@ export function RedactZonesDialog({ documentId, versionId, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-w-lg">
+      <ContenuFenetre className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Caviarder ce document</DialogTitle>
           <DialogDescription>
@@ -121,7 +122,7 @@ export function RedactZonesDialog({ documentId, versionId, onClose, onDone }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -153,7 +154,7 @@ export function SplitDocumentDialog({ documentId, versionId, onClose, onDone }) 
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <ContenuFenetre>
         <DialogHeader>
           <DialogTitle>Scinder ce document</DialogTitle>
           <DialogDescription>
@@ -178,7 +179,7 @@ export function SplitDocumentDialog({ documentId, versionId, onClose, onDone }) 
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -207,7 +208,7 @@ export function CompareVersionsDialog({ documentId, versions, onClose }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-w-2xl">
+      <ContenuFenetre className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Comparer deux versions</DialogTitle>
         </DialogHeader>
@@ -270,7 +271,7 @@ export function CompareVersionsDialog({ documentId, versions, onClose }) {
           </div>
         )}
         <PiedFermer onClose={onClose} />
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }
@@ -297,7 +298,7 @@ export function VersionsDialog({ documentId, versions, peutGerer, onClose, onDon
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="max-w-lg">
+      <ContenuFenetre className="max-w-lg">
         <DialogHeader><DialogTitle>Versions du document</DialogTitle></DialogHeader>
         <ul className="flex flex-col gap-1.5">
           {sorted.map((v, i) => (
@@ -322,7 +323,7 @@ export function VersionsDialog({ documentId, versions, peutGerer, onClose, onDon
           ))}
         </ul>
         <PiedFermer onClose={onClose} />
-      </DialogContent>
+      </ContenuFenetre>
     </Dialog>
   )
 }

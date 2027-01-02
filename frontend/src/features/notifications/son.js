@@ -21,7 +21,7 @@ export function choisirSon(actif) {
 
 /* Une ligne remontée par un nouvel événement change de date : elle compte
    comme une arrivée. */
-const cle = (n) => `${n.id}|${n.created_at}`
+export const cle = (n) => `${n.id}|${n.created_at}`
 export const clesDe = (lignes) => new Set(lignes.map(cle))
 export const urgentArrive = (lignes, connues) => connues !== null && lignes.some(
   (n) => !n.read && n.severity === 'critique' && !connues.has(cle(n)))

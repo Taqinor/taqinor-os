@@ -23,6 +23,7 @@ _ACCUEIL = '/dashboard'
 #: Adresses encore émises mais qu'aucun écran ne sert → la page réelle.
 _REDIRECTIONS = [(re.compile(motif), cible) for motif, cible in (
     (r'^/sav/tickets/(\d+)/?$', r'/sav?id=\1'),
+    (r'^/crm/leads/(\d+)/?$', r'/crm/leads?lead=\1'),
     (r'^/approbations/(automation|workflow)/\d+/?$',
      r'/approbations?source=\1'),
     (r'^/ventes/devis/(\d+)/?$', r'/ventes/devis?devis=\1'),
@@ -120,6 +121,14 @@ DESTINATIONS = {
     E.ADMIN_ALERTE: '/parametres', E.REGLAGES_INFO: '/parametres',
 }
 
+#: L'onglet où le geste attendu se fait, quand le lien n'ouvre que la fiche.
+#: Jamais pour une citation : on y répond depuis la cloche.
+_ONGLETS = {
+    (E.CHANTIER_MATERIEL_CONFIRME, '/chantiers?id='): 'materiel',
+    (E.DA_DECIDEE, '/chantiers?id='): 'materiel',
+    (E.SNOOZE_REVEIL, '/crm/leads?lead='): 'activites',
+}
+
 #: Types sans page : le texte dit tout, ou le module n'est pas au produit.
 SANS_PAGE = frozenset({
     # Chaque émetteur pose le sien : ses propres sessions, le compte d'un
@@ -151,13 +160,32 @@ def normaliser(lien):
     return lien
 
 
+def _a_l_onglet(event_type, lien):
+    for (type_, debut), onglet in _ONGLETS.items():
+        if type_ == event_type and lien.startswith(debut) and '&' not in lien:
+            return f'{lien}&onglet={onglet}'
+    return lien
+
+
 def lien_a_ouvrir(user, event_type, lien):
     """La page montrée à ``user`` : celle de l'émetteur, sinon celle du type,
     et chaîne vide quand il ne peut ouvrir ni l'une ni l'autre. Le même écran
     sur un autre onglet n'est pas un repli : il ne montre pas l'objet."""
-    voulue, generale = normaliser(lien), DESTINATIONS.get(event_type, '')
+    voulue = _a_l_onglet(event_type, normaliser(lien))
+    generale = DESTINATIONS.get(event_type, '')
     meme_ecran = voulue and voulue.split('?')[0] == generale
     pages = [voulue, '' if meme_ecran else generale]
     if _COMPTE in pages:
         pages.append(_APPAREILS)
     return next((p for p in pages if p and peut_ouvrir(user, p)), '')
+
+
+def lien_suivi(link, ligne, canal):
+    """``link`` qui dit aussi quelle notification l'a ouvert, et par quel
+    canal (``notif=12.email``) : l'application la marque lue et retire la
+    marque de l'adresse."""
+    if ligne is None or ligne.pk is None:
+        return link
+    page, diese, ancre = str(link).partition('#')
+    page += ('&' if '?' in page else '?') + f'notif={ligne.pk}.{canal}'
+    return page + diese + ancre

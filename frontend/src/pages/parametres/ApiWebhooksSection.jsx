@@ -15,8 +15,11 @@ import {
 } from '../../ui'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatDateTime } from '../../lib/format'
-import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
+import { SectionTitle, CarteSection, ChargementCarte, ErreurChamp } from './peComponents'
 import toutesLesPages from './toutesLesPages'
+import useBrouillonGarde from './useBrouillonGarde'
+import useRefusCreation from './useRefusCreation'
+import { ErreursChamps } from './valeursAvant'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
 // Bloc « copier une fois » : affiche un secret généré avec un bouton copier.
@@ -483,6 +486,14 @@ export default function ApiWebhooksSection() {
   const [newHookEvents, setNewHookEvents] = useState([])
   const [revealedSecret, setRevealedSecret] = useState(null)
 
+  // Une clé ou un webhook saisi mais pas créé ne se perd pas en silence.
+  const saisieCle = { label: newKeyLabel, scopes: newKeyScopes, environnement: newKeyEnv }
+  const saisieHook = { target_url: newHookUrl, label: newHookLabel, events: newHookEvents }
+  useBrouillonGarde(saisieCle, { depuisLeDepart: true })
+  useBrouillonGarde(saisieHook, { depuisLeDepart: true })
+  const refusCle = useRefusCreation()
+  const refusHook = useRefusCreation()
+
   // VX244 — un secret webhook / une clé d'API a le plus fort blast-radius du
   // module (intégrations tierces cassées, secret régénéré = tout client déjà
   // branché doit être mis à jour) : confirmation à SÉVÉRITÉ au lieu d'un
@@ -527,8 +538,9 @@ export default function ApiWebhooksSection() {
         label: newKeyLabel.trim(), scopes: newKeyScopes, environnement: newKeyEnv })
       setRevealedKey(r.data.key)
       setNewKeyLabel(''); setNewKeyScopes([]); setNewKeyEnv('live')
+      refusCle.effacer()
       loadAll()
-    } catch (e) { toastErreurNonAffichee(e, 'Création impossible.') }
+    } catch (e) { if (!refusCle.noter(e, ['label', 'scopes', 'environnement'])) toastErreurNonAffichee(e, 'Création impossible.') }
   }
   // NTAPI23 — rotation sans coupure : nouvelle clé + grace period sur l'ancienne.
   const rotateKey = (k) => setPendingAction({
@@ -596,8 +608,9 @@ export default function ApiWebhooksSection() {
         events: newHookEvents })
       setRevealedSecret(r.data.secret)
       setNewHookUrl(''); setNewHookLabel(''); setNewHookEvents([])
+      refusHook.effacer()
       loadAll()
-    } catch (e) { toastErreurNonAffichee(e, 'Création impossible.') }
+    } catch (e) { if (!refusHook.noter(e, ['target_url', 'label', 'events'])) toastErreurNonAffichee(e, 'Création impossible.') }
   }
   const toggleWebhook = async (h) => {
     try { await publicapiApi.updateWebhook(h.id, { enabled: !h.enabled }); loadAll() }
@@ -649,6 +662,7 @@ export default function ApiWebhooksSection() {
           )}
 
           {/* Création */}
+          <ErreursChamps.Provider value={refusCle.refus}>
           <div className="rounded-lg border border-border p-3">
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
@@ -659,6 +673,7 @@ export default function ApiWebhooksSection() {
                 <Plus className="size-4" /> Créer la clé
               </Button>
             </div>
+            <ErreurChamp champ="label" />
             <div className="mt-2 flex flex-wrap gap-3">
               {catalogue.scopes.map(s => (
                 <label key={s.code} className="flex items-center gap-2 text-sm">
@@ -669,6 +684,7 @@ export default function ApiWebhooksSection() {
                 </label>
               ))}
             </div>
+            <ErreurChamp champ="scopes" />
             {/* NTAPI26 — environnement : `test` opère sur un bac à sable isolé
                 (NTAPI27), `live` sur les données réelles. */}
             <RadioGroup
@@ -681,11 +697,13 @@ export default function ApiWebhooksSection() {
                 <RadioGroupItem value="test" id="key-env-test" /> Test (bac à sable de démo)
               </label>
             </RadioGroup>
+            <ErreurChamp champ="environnement" />
             {revealedKey && (
               <RevealOnce label="Votre nouvelle clé API" value={revealedKey}
                 onDismiss={() => setRevealedKey(null)} />
             )}
           </div>
+          </ErreursChamps.Provider>
 
           {/* Liste */}
           <div className="mt-3 flex flex-col gap-2">
@@ -737,16 +755,19 @@ export default function ApiWebhooksSection() {
           </p>
 
           {/* Création */}
+          <ErreursChamps.Provider value={refusHook.refus}>
           <div className="rounded-lg border border-border p-3">
             <div className="flex flex-col gap-2">
               <Input
                 placeholder="URL cible (https://…)"
                 value={newHookUrl}
                 onChange={e => setNewHookUrl(e.target.value)} />
+              <ErreurChamp champ="target_url" />
               <Input
                 placeholder="Libellé (optionnel)"
                 value={newHookLabel}
                 onChange={e => setNewHookLabel(e.target.value)} />
+              <ErreurChamp champ="label" />
             </div>
             <div className="mt-2 flex flex-wrap gap-3">
               {catalogue.events.map(ev => (
@@ -758,6 +779,7 @@ export default function ApiWebhooksSection() {
                 </label>
               ))}
             </div>
+            <ErreurChamp champ="events" />
             <div className="mt-2">
               <Button type="button" onClick={createWebhook} disabled={!newHookUrl.trim()}>
                 <Plus className="size-4" /> Ajouter le webhook
@@ -768,6 +790,7 @@ export default function ApiWebhooksSection() {
                 onDismiss={() => setRevealedSecret(null)} />
             )}
           </div>
+          </ErreursChamps.Provider>
 
           {/* Liste */}
           <div className="mt-3 flex flex-col gap-2">

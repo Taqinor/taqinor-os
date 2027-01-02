@@ -12,6 +12,7 @@
    ========================================================================== */
 
 import { heureMaroc } from '../../../lib/dateLocale.js'
+import { maintenant } from './horloge.js'
 import { useEffect, useState } from 'react'
 
 export const ABR_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
@@ -25,7 +26,7 @@ const deux = (n) => String(n).padStart(2, '0')
 const JOUR_MAROC = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' })
 
 /** Le jour de Casablanca, en ISO `AAAA-MM-JJ`, quel que soit le fuseau de l'appareil (textes.md §6). */
-export function aujourdhuiIso(date = new Date()) {
+export function aujourdhuiIso(date = maintenant()) {
   return JOUR_MAROC.format(date)
 }
 
@@ -38,7 +39,7 @@ export function useJourCourant() {
     let minuteur
     const relire = () => {
       setJour(aujourdhuiIso())
-      const [h, m, s] = HORLOGE_MAROC.format(new Date()).split(':').map(Number)
+      const [h, m, s] = HORLOGE_MAROC.format(maintenant()).split(':').map(Number)
       clearTimeout(minuteur)
       minuteur = setTimeout(relire, (86401 - (h * 3600 + m * 60 + s)) * 1000)
     }
@@ -75,7 +76,8 @@ export function jourCourt(iso, aujourdhui = aujourdhuiIso()) {
   if (ecart === 0) return "aujourd'hui"
   if (ecart === 1) return 'demain'
   // à plus de six mois, l'année se dit aussi : « 28/12 » écrit début janvier part presque un an plus loin
-  if (c.annee !== ref.annee || ecart > 183) return `${deux(c.jour)}/${deux(c.mois)}/${c.annee}`
+  // (à treize jours au plus du changement d'année, elle encombre : « jeu. 31 déc. », pas « 31/12/2026 »)
+  if ((c.annee !== ref.annee && Math.abs(ecart) > 13) || ecart > 183) return `${deux(c.jour)}/${deux(c.mois)}/${c.annee}`
   if (ecart > 0 && ecart <= 13) return `${ABR_JOURS[c.joursem]} ${c.jour}`
   return `${ABR_JOURS[c.joursem]} ${c.jour} ${ABR_MOIS[c.mois - 1]}`
 }
@@ -85,7 +87,7 @@ export function jourNomme(iso, aujourdhui = aujourdhuiIso()) {
   const c = composants(iso)
   if (!c) return ''
   const ecart = ecartJours(iso, aujourdhui)
-  if (ecart !== null && ecart >= 0 && ecart <= 13 && c.annee === composants(aujourdhui).annee) {
+  if (ecart !== null && ecart >= 0 && ecart <= 13) {
     return `${ABR_JOURS[c.joursem]} ${c.jour}`
   }
   return jourCourt(iso, aujourdhui)
@@ -231,7 +233,7 @@ export const corpsQuand = (quand) => ({ jour_prevu: null, moment: '', quelque_jo
 /** L'heure qui suit la tâche sur un autre jour (même règle que le serveur) : déjà passée aujourd'hui, elle part. */
 export function heureSurJour(heure, jour, ancienJour, aujourdhui) {
   if (!heure || !jour) return null
-  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= heureMaroc(new Date())
+  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= heureMaroc(maintenant())
   return passee ? null : heure
 }
 

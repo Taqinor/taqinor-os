@@ -232,6 +232,9 @@ class PieceComptableTests(PurgeBase):
     def test_dt07_refus_explique_et_passe_outre_du_directeur(self):
         from apps.audit.models import AuditLog
         codes = ['ged_voir', 'ged_gerer', 'ged_gouvernance']
+        # Sans le droit de lire une facture, la corbeille ne la nomme pas.
+        self.assertEqual(self._purger(self._api('sans-montants', codes)).status_code, 404)
+        codes += ['client_pii_voir', 'ventes_voir', 'prix_vente_voir']
         equipe = self._api('equipe', codes)
         for entetes in ({}, self.ENTETE):
             resp = self._purger(equipe, **entetes)

@@ -80,6 +80,14 @@ describe('sw.js — une rafale d’alertes pareilles (SEM-09)', () => {
     expect(affichees[0].title).toBe('Lead non contacté · 5')
   })
 
+  it('quatre citations sur le même prospect sonnent une fois et ouvrent ce prospect (SEM-20)', async () => {
+    const citee = (id) => ({ ...alerte(id), title: 'Votre nom est cité', link: '/crm/leads?lead=35' })
+    await recevoir(...[1, 2, 3, 4].map(citee))
+    expect(affichees.map((n) => n.title)).toEqual(['Votre nom est cité · 4'])
+    expect(affichees[0].data).toMatchObject({ link: '/crm/leads?lead=35', ids: [1, 2, 3, 4] })
+    expect(showNotification.mock.calls.filter(([, o]) => !o.silent)).toHaveLength(1)
+  })
+
   it('un autre type et une approbation à boutons restent à part', async () => {
     const approbation = { ...alerte(7), approval: { approveToken: 'a', rejectToken: 'r' } }
     await recevoir(alerte(1), { ...alerte(2), title: 'Ticket confié' }, approbation)
@@ -162,5 +170,23 @@ describe('retirer du téléphone ce qui est traité', () => {
     notificationsApi.encoreDues.mockRejectedValue(new Error('réseau'))
     await retirerTraitees()
     expect(reste.close).not.toHaveBeenCalled()
+  })
+})
+
+describe('sw.js — le toucher dit quelle notification s’ouvre', () => {
+  async function toucher(data) {
+    const openWindow = vi.fn()
+    vi.stubGlobal('self', { clients: { matchAll: () => Promise.resolve([]), openWindow } })
+    const attentes = []
+    ecouteurs.notificationclick({ action: '', notification: { data, close: vi.fn() }, waitUntil: (p) => attentes.push(p) })
+    await Promise.all(attentes)
+    return openWindow.mock.calls[0][0]
+  }
+
+  it('marque l’adresse ; une alerte de plusieurs dossiers ouvre la liste sans rien marquer', async () => {
+    expect(await toucher({ link: '/crm/leads?lead=4#notes', id: 12 })).toBe('/crm/leads?lead=4&notif=12.push#notes')
+    expect(await toucher({ link: '/chantiers/3', liens: ['/chantiers/3'], ids: [5, 6] })).toBe('/chantiers/3?notif=5-6.push')
+    expect(await toucher({ link: '/notifications', liens: ['/a', '/b'], ids: [1, 2] })).toBe('/notifications')
+    expect(await toucher({ link: '/taches' })).toBe('/taches')
   })
 })

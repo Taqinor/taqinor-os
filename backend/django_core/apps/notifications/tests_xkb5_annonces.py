@@ -212,6 +212,22 @@ class CiblesReellesTests(TestCase):
         self.assertEqual(notifies, lecteurs - {'cible_admin'})
         return lecteurs
 
+    def test_une_annonce_supprimee_quitte_la_cloche(self):
+        gardee, retiree = (self.publier(cible_type='tous') for _ in range(2))
+        self.api.delete(f'{self.URL}{retiree}/')
+        ouvertes = Notification.objects.filter(
+            recipient=self.tech, terminee_le__isnull=True)
+        self.assertEqual([n.link for n in ouvertes],
+                         [f'/annonces?annonce={gardee}'])
+
+    def test_la_liste_nomme_la_cible(self):
+        self.publier(cible_type='role', cible_roles=[self.role.pk])
+        self.publier(cible_type='personnes', cible_personnes=[self.autre.pk])
+        self.publier(cible_type='tous')
+        noms = [a['cible_noms'] for a in sorted(
+            self.api.get(self.URL).data['results'], key=lambda a: a['id'])]
+        self.assertEqual(noms, [['Technicien chantier'], ['cible_autre'], []])
+
     def test_annonce_ciblee(self):
         """Seules les personnes visées la reçoivent et la lisent."""
         self.assertEqual(self.recue_par(self.publier(

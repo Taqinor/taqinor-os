@@ -90,15 +90,13 @@ sortie({'prod': q.get('prod_kwh')})`)
     expect(Number(c.prod), 'vide : PVGIS, autre chiffre que 1 600').not.toBe(Number(a.prod))
     // Écran : rendement retiré ; tarif étiqueté repli.
     await page.goto('/parametres?onglet=referentiels')
-    await page.goto('/parametres')
-    await expect(page.getByRole('button', { name: 'Enregistrer', exact: true }).first()).toBeVisible({ timeout: 60_000 })
+    await page.goto('/parametres?onglet=societe')
+    await expect(page.locator('input[name="nom"]')).toBeVisible({ timeout: 60_000 })
     await expect(page.getByText(/rendement global/i), 'rendement_global retiré').toHaveCount(0)
     const onglet = page.getByRole('tab', { name: /tarif|Énergie|Solaire|Devis/i }).first()
     if (await onglet.count()) await onglet.click().catch(() => undefined)
-    // Enregistrer sans toucher : valeurs identiques (persistance).
-    const avant = await lireJson(await r.get(`${API}/parametres/`, T), 'profil')
-    await page.getByRole('button', { name: 'Enregistrer', exact: true }).first().click()
-    await expect.poll(async () => (await lireJson(await r.get(`${API}/parametres/`, T), 'profil')).productible_kwh_kwc, { timeout: 20_000 }).toBe(avant.productible_kwh_kwc)
+    // Rien de touché : aucun bouton, donc rien ne peut être réécrit (TP-38).
+    await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
   } finally {
     await poser(prof.productible_kwh_kwc)
   }

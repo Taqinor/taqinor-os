@@ -22,11 +22,15 @@ import {
   CarteContenu,
 } from '../../ui'
 import BoutonSupprimerIcone from '../../ui/BoutonSupprimerIcone'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, ErreurChamp } from './peComponents'
 import { useConfirmDialog } from '../../ui/confirm'
 import { frErrChamps } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { useResultatEnregistrement } from './enregistrement'
+import { ErreursChamps, erreursDeReponse } from './valeursAvant'
+import { confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import useDroitsReglages from './useDroitsReglages'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import { PhraseLectureSeule } from './SectionEnregistrement'
@@ -40,6 +44,13 @@ async function toutesLesPages(appel) {
   const res = await fetchAllPages(
     (page) => appel({ page, page_size: 200 }).then((r) => r?.data))
   return Array.isArray(res) ? res : (res?.results ?? [])
+}
+
+// Deux cartes montrent le catalogue : ouvertes ensemble, elles partagent la lecture.
+let lectureProduits = null
+function lireProduits() {
+  lectureProduits ??= toutesLesPages(stockApi.getProduits).finally(() => { lectureProduits = null })
+  return lectureProduits
 }
 
 const INV_STATUT = {
@@ -392,12 +403,6 @@ const CHAMPS_MODULE_NUM = [
   ['serrage_max_mm', 'Zone de serrage max (mm)'],
 ]
 const LIBELLE_SERRAGE_SOURCE = 'Source de la zone de serrage'
-// ACAL571 — un refus serveur nommant l'un de ces champs s'affiche avec son libellé.
-const LIBELLES_SERRAGE = {
-  serrage_min_mm: 'Zone de serrage min (mm)',
-  serrage_max_mm: 'Zone de serrage max (mm)',
-  serrage_source: LIBELLE_SERRAGE_SOURCE,
-}
 const CHAMPS_ONDULEUR_NUM = [
   ['ond_n_mppt', 'Nombre de MPPT'],
   ['ond_mppt_v_min', 'Tension MPPT min (V)'],
@@ -437,6 +442,32 @@ function champsNumeriquesPour(type) {
   return CHAMPS_FICHE
 }
 
+// La fiche telle que le formulaire la tient (texte saisi).
+function valeursDeFiche(f) {
+  const v = {}
+  for (const [k] of [
+    ...CHAMPS_FICHE, ...CHAMPS_MODULE_NUM, ...CHAMPS_ONDULEUR_NUM, ...CHAMPS_BATTERIE_NUM,
+  ]) {
+    if (f[k] != null) v[k] = String(f[k])
+  }
+  v.techno_cellule = f.techno_cellule || ''
+  v.bifacial = Boolean(f.bifacial)
+  v.serrage_source = f.serrage_source || ''
+  if (f.ond_phases != null) v.ond_phases = String(f.ond_phases)
+  return v
+}
+
+// Le produit se compare par son identifiant mais ne se dit pas : « (changé) ».
+const saisieDeFiche = (produit, type, vals) => (
+  { produit: produit ? [Number(produit)] : [], type_fiche: type, ...vals })
+
+const NOMS_FICHE = Object.fromEntries([
+  ['produit', 'Produit'], ['type_fiche', 'Type de fiche'], ...CHAMPS_FICHE,
+  ...CHAMPS_MODULE_NUM, ...CHAMPS_ONDULEUR_NUM, ...CHAMPS_BATTERIE_NUM,
+  ['techno_cellule', 'Technologie de cellule'], ['bifacial', 'Bifacial'],
+  ['serrage_source', LIBELLE_SERRAGE_SOURCE], ['ond_phases', 'Phases'],
+])
+
 function FichesTechniques({ peutEcrire, peutSupprimer }) {
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
@@ -451,11 +482,15 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
   const [vals, setVals] = useState({})
   const [pdfFile, setPdfFile] = useState(null)
   const [busy, setBusy] = useState(false)
-  const recaler = useBrouillonGarde(
-    [produitId, typeFiche, vals, Boolean(pdfFile)], { depuisLeDepart: true })
+  const saisie = saisieDeFiche(produitId, typeFiche, vals)
+  const { recaler, modifie, lu } = useBrouillon(
+    { ...saisie, pdf_choisi: Boolean(pdfFile) }, { depuisLeDepart: true })
+  const refus = useResultatEnregistrement(saisie)
+  const ecritureSure = useEcritureSure()
 
+  const lireFiches = () => toutesLesPages((p) => stockApi.getFichesTechniques(undefined, p))
   const load = () => {
-    toutesLesPages((p) => stockApi.getFichesTechniques(undefined, p))
+    lireFiches()
       .then(setFiches)
       .catch(() => setError('Chargement des fiches impossible.'))
       .finally(() => setLoading(false))
@@ -464,7 +499,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
   // asynchrones (jamais synchrone dans l'effet).
   useEffect(() => {
     load()
-    toutesLesPages(stockApi.getProduits)
+    lireProduits()
       .then(setProduits).catch(() => {})
   }, [])
 
@@ -482,24 +517,15 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
   const resetForm = () => {
     setEditingId(null); setPdfActuelUrl(null)
     setProduitId(''); setTypeFiche(''); setVals({}); setPdfFile(null)
-    setError(null)
+    setError(null); refus.reussir()
     recaler()
   }
+  const quitter = (suite) => confirmLeaveIfDirty(modifie).then((ok) => ok && suite())
 
   const commencerEdition = (f) => {
     setEditingId(f.id); setPdfActuelUrl(f.pdf || null)
     setProduitId(String(f.produit)); setTypeFiche(f.type_fiche || '')
-    const v = {}
-    for (const [k] of [
-      ...CHAMPS_FICHE, ...CHAMPS_MODULE_NUM, ...CHAMPS_ONDULEUR_NUM, ...CHAMPS_BATTERIE_NUM,
-    ]) {
-      if (f[k] != null) v[k] = String(f[k])
-    }
-    v.techno_cellule = f.techno_cellule || ''
-    v.bifacial = Boolean(f.bifacial)
-    v.serrage_source = f.serrage_source || ''
-    if (f.ond_phases != null) v.ond_phases = String(f.ond_phases)
-    setVals(v); setPdfFile(null); setError(null)
+    setVals(valeursDeFiche(f)); setPdfFile(null); setError(null); refus.reussir()
     recaler()
   }
 
@@ -519,6 +545,11 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
     return payload
   }
 
+  const champsForm = champsNumeriquesPour(typeFiche)
+  const affiches = ['produit', 'type_fiche', ...champsForm.map(([k]) => k),
+    ...(typeFiche === 'module' ? ['techno_cellule', 'serrage_source', 'bifacial'] : []),
+    ...(typeFiche === 'onduleur' ? ['ond_phases'] : [])]
+
   const enregistrer = async () => {
     if (!produitId) { setError('Choisissez un produit.'); return }
     setBusy(true); setError(null)
@@ -526,7 +557,21 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
       const payload = buildPayload()
       let id = editingId
       if (editingId) {
-        await stockApi.updateFicheTechnique(editingId, payload)
+        const changes = await ecritureSure({
+          lu, saisi: saisie, noms: NOMS_FICHE,
+          champs: Object.keys({ ...lu, ...saisie }).filter((c) => c !== 'pdf_choisi'),
+          lire: async () => {
+            const f = (await lireFiches()).find((x) => x.id === editingId)
+            return f && saisieDeFiche(f.produit, f.type_fiche || '', valeursDeFiche(f))
+          },
+        })
+        if (!changes) return
+        // PATCH : seuls les champs changés partent ; un champ vidé à l'écran est
+        // vidé dans la fiche (rien pour un nombre, texte vide sinon).
+        const vide = (c) => (['techno_cellule', 'serrage_source'].includes(c) ? '' : null)
+        const envoi = Object.fromEntries(Object.keys(changes)
+          .filter((c) => affiches.includes(c)).map((c) => [c, c in payload ? payload[c] : vide(c)]))
+        if (Object.keys(envoi).length) await stockApi.updateFicheTechnique(editingId, envoi)
       } else {
         const r = await stockApi.createFicheTechnique(payload)
         id = r.data?.id
@@ -537,9 +582,12 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
       resetForm()
       load()
     } catch (e) {
-      const message = frErr(e, "L'enregistrement de la fiche a échoué.")
-      const champ = Object.keys(LIBELLES_SERRAGE).find((k) => e?.response?.data?.[k])
-      setError(champ ? `${LIBELLES_SERRAGE[champ]} : ${message}` : message)
+      refus.echouer(e)
+      // Le bandeau ne répète pas un refus déjà écrit sous son champ.
+      const refuses = Object.keys(erreursDeReponse(e))
+      if (!refuses.length || refuses.some((c) => !affiches.includes(c))) {
+        setError(frErr(e, "L'enregistrement de la fiche a échoué."))
+      }
     } finally { setBusy(false) }
   }
 
@@ -558,7 +606,6 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
     } catch (e) { setError(frErr(e, 'Suppression impossible.')) }
   }
 
-  const champsForm = champsNumeriquesPour(typeFiche)
 
   return (
     <CarteContenu contenu="pt-4 sm:pt-5">
@@ -608,7 +655,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
               <td className="px-3 py-2">
                 <div className="flex items-center justify-end gap-1">
                   {peutEcrire && <IconButton size="md" variant="ghost" label="Modifier la fiche"
-                              onClick={() => commencerEdition(f)}>
+                              onClick={() => quitter(() => commencerEdition(f))}>
                     <Pencil className="size-4" aria-hidden="true" />
                   </IconButton>}
                   {peutSupprimer && <BoutonSupprimerIcone size="md" variant="ghost" label="Supprimer la fiche"
@@ -628,11 +675,12 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
             {editingId ? 'Modifier la fiche' : 'Nouvelle fiche'}
           </span>
           {editingId && (
-            <Button type="button" size="sm" variant="ghost" onClick={resetForm}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => quitter(resetForm)}>
               <X className="size-4" aria-hidden="true" /> Annuler
             </Button>
           )}
         </div>
+        <ErreursChamps.Provider value={refus.erreurs}>
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="min-w-48">
             <Select value={produitId || '__none'} onValueChange={(v) => setProduitId(v === '__none' ? '' : v)}>
@@ -646,6 +694,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
                 ))}
               </SelectContent>
             </Select>
+            <ErreurChamp champ="produit" />
           </div>
           <div className="min-w-48">
             <Select value={typeFiche || '__none'} onValueChange={(v) => setTypeFiche(v === '__none' ? '' : v)}>
@@ -657,29 +706,40 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
                 ))}
               </SelectContent>
             </Select>
+            <ErreurChamp champ="type_fiche" />
           </div>
         </div>
 
         <div className="grid gap-2 sm:grid-cols-3">
           {champsForm.map(([k, label]) => (
-            <Input key={k} type="number" step="any" inputMode="decimal"
-                   placeholder={label} value={vals[k] ?? ''}
-                   onChange={(e) => setVal(k, e.target.value)} />
+            <div key={k}>
+              <Input type="number" step="any" inputMode="decimal"
+                     placeholder={label} value={vals[k] ?? ''}
+                     onChange={(e) => setVal(k, e.target.value)} />
+              <ErreurChamp champ={k} />
+            </div>
           ))}
         </div>
 
         {typeFiche === 'module' && (
           <div className="grid gap-2 sm:grid-cols-3 sm:items-center">
-            <Input placeholder="Technologie de cellule" value={vals.techno_cellule ?? ''}
-                   onChange={(e) => setVal('techno_cellule', e.target.value)} />
-            <Input placeholder={LIBELLE_SERRAGE_SOURCE} aria-label={LIBELLE_SERRAGE_SOURCE}
-                   value={vals.serrage_source ?? ''}
-                   onChange={(e) => setVal('serrage_source', e.target.value)} />
+            <div>
+              <Input placeholder="Technologie de cellule" value={vals.techno_cellule ?? ''}
+                     onChange={(e) => setVal('techno_cellule', e.target.value)} />
+              <ErreurChamp champ="techno_cellule" />
+            </div>
+            <div>
+              <Input placeholder={LIBELLE_SERRAGE_SOURCE} aria-label={LIBELLE_SERRAGE_SOURCE}
+                     value={vals.serrage_source ?? ''}
+                     onChange={(e) => setVal('serrage_source', e.target.value)} />
+              <ErreurChamp champ="serrage_source" />
+            </div>
             <div className="flex items-center gap-2">
               <Checkbox id="fiche-bifacial" checked={Boolean(vals.bifacial)}
                         onCheckedChange={(v) => setVal('bifacial', Boolean(v))}
                         aria-label="Bifacial" />
               <Label htmlFor="fiche-bifacial" className="font-normal">Bifacial</Label>
+              <ErreurChamp champ="bifacial" />
             </div>
           </div>
         )}
@@ -695,8 +755,11 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
                 <SelectItem value="3">Triphasé</SelectItem>
               </SelectContent>
             </Select>
+            <ErreurChamp champ="ond_phases" />
           </div>
         )}
+
+        </ErreursChamps.Provider>
 
         <div className="flex flex-col gap-1.5">
           <FileUpload accept="application/pdf" onFiles={(files) => setPdfFile(files[0] || null)}
@@ -712,11 +775,13 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
           )}
         </div>
 
-        <div>
-          <Button type="button" loading={busy} onClick={enregistrer}>
-            <Plus /> {editingId ? 'Enregistrer les modifications' : 'Ajouter la fiche'}
-          </Button>
-        </div>
+        {(!editingId || modifie) && (
+          <div>
+            <Button type="button" loading={busy} onClick={enregistrer}>
+              <Plus /> {editingId ? 'Enregistrer les modifications' : 'Ajouter la fiche'}
+            </Button>
+          </div>
+        )}
       </div>}
     </CarteContenu>
   )
@@ -738,7 +803,7 @@ function RemplacementComposant() {
   const [done, setDone] = useState(null)
 
   useEffect(() => {
-    toutesLesPages(stockApi.getProduits)
+    lireProduits()
       .then(setProduits)
       .catch(() => {})
   }, [])
@@ -787,7 +852,7 @@ function RemplacementComposant() {
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
           <Select value={ancien || '__none'} onValueChange={(v) => { setAncien(v === '__none' ? '' : v); setPreview(null) }}>
-            <SelectTrigger><SelectValue placeholder="— Produit remplacé —" /></SelectTrigger>
+            <SelectTrigger aria-label="Produit remplacé"><SelectValue placeholder="— Produit remplacé —" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__none">— Produit remplacé —</SelectItem>
               {produits.map((p) => (
@@ -798,7 +863,7 @@ function RemplacementComposant() {
         </div>
         <div className="min-w-48 flex-1">
           <Select value={nouveau || '__none'} onValueChange={(v) => { setNouveau(v === '__none' ? '' : v); setPreview(null) }}>
-            <SelectTrigger><SelectValue placeholder="— Produit de remplacement —" /></SelectTrigger>
+            <SelectTrigger aria-label="Produit de remplacement"><SelectValue placeholder="— Produit de remplacement —" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__none">— Produit de remplacement —</SelectItem>
               {produits.filter((p) => String(p.id) !== ancien).map((p) => (

@@ -581,6 +581,45 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(a.champs['recurrence']['jours_semaine'], '0000100')
         self.assertEqual(a.champs['jour_prevu'], j(27))
 
+    def test_jusqu_au_finit_la_serie_au_lieu_de_la_commencer(self):
+        for saisie, fin in (("Point chaque lundi jusqu'au 1er mars", '2027-03-01'),
+                            ('Point chaque lundi jusqu’au 29/03', '2027-03-29'),
+                            ("Point jusqu'au 29/03 chaque lundi", '2027-03-29'),
+                            ('Point every monday until March 1', '2027-03-01')):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual((a.titre, a.champs['jour_prevu'], a.champs['recurrence']['date_fin'], a.alertes),
+                                 ('Point', j(23), fin, ()))
+                self.assertEqual({t['type']: t['libelle'] for t in a.jetons}, {
+                    'recurrence': 'chaque lundi', 'fin_serie': f"jusqu'au {fin[8:]}/{fin[5:7]}/{fin[:4]}"})
+
+    def test_depart_et_fin_de_serie_dans_la_meme_phrase(self):
+        a = lire("Point chaque lundi à partir du 4 janvier jusqu'au 29/03 à 9h")
+        regle = a.champs['recurrence']
+        self.assertEqual((a.titre, a.champs['jour_prevu'], regle['date_debut'], regle['date_fin'],
+                          a.champs['heure_debut']), ('Point', '2027-01-04', '2027-01-04', '2027-03-29', '09:00'))
+
+    def test_une_fin_avant_la_premiere_date_reste_dans_le_titre(self):
+        a = lire("Point chaque lundi jusqu'au 20/11")  # le premier lundi est le 23
+        self.assertEqual((a.titre, a.alertes), ("Point jusqu'au 20/11", ('date_passee',)))
+        self.assertNotIn('date_fin', a.champs['recurrence'])
+
+    def test_la_fin_retiree_par_le_x_reste_dans_le_titre(self):
+        a = lire("Point chaque lundi jusqu'au 29/03",
+                 ignorer=[{'type': 'fin_serie', 'source': "jusqu'au 29/03"}])
+        self.assertEqual((a.titre, a.champs['jour_prevu']), ("Point jusqu'au 29/03", j(23)))
+        self.assertNotIn('date_fin', a.champs['recurrence'])
+
+    def test_sauf_un_jour_n_est_pas_un_depart(self):
+        a = lire('Arroser tous les jours sauf dimanche')
+        self.assertEqual((a.titre, a.champs['jour_prevu']), ('Arroser sauf dimanche', j(17)))
+
+    def test_chaque_week_end_n_est_pas_chaque_semaine(self):
+        for saisie in ('Ranger chaque week-end', 'Ranger chaque weekend', 'Ranger every week end'):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual((a.titre, a.champs), (saisie, {'priorite': 0}))
+
     def test_recurrence_intervalle_hors_1_99_non_lu(self):
         a = lire('Payer tous les 100 jours')
         self.assertEqual((a.titre, a.champs), ('Payer tous les 100 jours', {'priorite': 0}))

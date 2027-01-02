@@ -4,6 +4,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
+from authentication.selectors import peut_se_connecter
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import (
     MOTIF_NON_BLANC_SANS_NUL, ChampsStrictsSansDecimalMixin, EntierStrict,
@@ -14,6 +15,7 @@ from apps.records.champs_stricts import (
     ChampsStrictsBornesMixin, DecimalLitteral, RegexStricte,
 )
 
+from .gabarit import accorde
 from .models import (
     Annonce,
     Holiday,
@@ -51,7 +53,9 @@ class NotificationSerializer(serializers.ModelSerializer):
     reason = serializers.CharField(read_only=True)
     # NT-11 — la personne qui a fait le geste, pour son avatar.
     auteur_nom = serializers.SerializerMethodField()
+    title = serializers.SerializerMethodField()
     body = serializers.SerializerMethodField()
+    phrase = serializers.SerializerMethodField()
     # NT-21 — à citer pour lui répondre depuis la cloche.
     auteur_compte = serializers.CharField(
         source='auteur.username', read_only=True, default='')
@@ -79,9 +83,17 @@ class NotificationSerializer(serializers.ModelSerializer):
         return raison_de(obj.event_type, obj.reason)
 
     @extend_schema_field(OpenApiTypes.STR)
+    def get_title(self, obj):
+        return accorde(obj.event_type, obj.title)
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_phrase(self, obj):
+        return accorde(obj.event_type, obj.phrase)
+
+    @extend_schema_field(OpenApiTypes.STR)
     def get_body(self, obj):
         if obj.event_type != EventType.SECURITY_ALERT:
-            return obj.body
+            return accorde(obj.event_type, obj.body)
         from authentication.appareils import sans_chaine_brute
         return sans_chaine_brute(obj.body)
 
@@ -112,6 +124,11 @@ class NotificationSerializer(serializers.ModelSerializer):
     def get_is_action(self, obj):
         from . import severity as severity_module
         return severity_module.is_action(obj.event_type)
+
+
+class LectureSerializer(serializers.Serializer):
+    """Par où la personne est entrée, quand ce n'est pas la cloche."""
+    par = serializers.RegexField('^(push|email)$', required=False)
 
 
 class EncoreDuesSerializer(serializers.Serializer):
@@ -186,7 +203,19 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
                 from core.conflit_etat import ConflitEtat
                 raise ConflitEtat(message)
             raise serializers.ValidationError(message)
+        self._refuser_un_double(data, role, cible)
         return data
+
+    def _refuser_un_double(self, data, role, cible):
+        """Deux règles pareilles : en supprimer une laisserait croire le
+        groupe retiré alors qu'il reste prévenu."""
+        request = self.context.get('request')
+        type_ = data.get('event_type', getattr(self.instance, 'event_type', None))
+        if request is not None and NotificationRoutingRule.objects.filter(
+                company=request.user.company, event_type=type_,
+                target_role=role, target_user=cible).exclude(
+                    pk=getattr(self.instance, 'pk', None)).exists():
+            raise ConflitEtat('Cette règle existe déjà.')
 
 
 #: ENF11 (nocturne 15/10, phase stateful) — la forme que ``DecimalLitteral``
@@ -267,6 +296,8 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     auteur_nom = serializers.SerializerMethodField()
     is_expiree = serializers.SerializerMethodField()
     lus_count = serializers.SerializerMethodField()
+    # NT-53 — les rôles ou les personnes visés, en toutes lettres.
+    cible_noms = serializers.SerializerMethodField()
     # NT-52 — MON accusé de lecture, le même après rechargement.
     lu_par_moi = serializers.SerializerMethodField()
     # ENF11 (api-fuzz-full) — dates rendues en UTC (``…Z``) : le fuseau local
@@ -285,7 +316,7 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         fields = [
             'id', 'titre', 'corps', 'auteur', 'auteur_username', 'auteur_nom',
             'cible_type', 'cible_type_label', 'cible_role',
-            'cible_roles', 'cible_personnes', 'lu_par_moi',
+            'cible_roles', 'cible_personnes', 'cible_noms', 'lu_par_moi',
             'cible_departement_nom', 'date_publication', 'date_expiration',
             'publiee', 'date_publication_effective', 'epinglee',
             'lecture_obligatoire', 'is_expiree', 'lus_count',
@@ -301,19 +332,27 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     def get_auteur_nom(self, obj):
         return nom_de(obj.auteur)
 
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_cible_noms(self, obj):
+        if obj.cible_type == Annonce.Cible.ROLE:
+            return sorted(r.nom for r in obj.cible_roles.all())
+        if obj.cible_type == Annonce.Cible.PERSONNES:
+            return sorted(nom_de(u) for u in obj.cible_personnes.all())
+        return []
+
     @extend_schema_field(OpenApiTypes.BOOL)
     def get_is_expiree(self, obj):
         return obj.is_expiree()
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_lus_count(self, obj):
-        return obj.lectures.count()
+        return len(obj.lectures.all())
 
     @extend_schema_field(OpenApiTypes.BOOL)
     def get_lu_par_moi(self, obj):
         request = self.context.get('request')
-        return request is not None and obj.lectures.filter(
-            utilisateur=request.user.pk).exists()
+        return request is not None and any(
+            x.utilisateur_id == request.user.pk for x in obj.lectures.all())
 
 
 class MessageAccueilSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
@@ -348,7 +387,7 @@ class MessageAccueilSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         ]
 
     def validate_destinataire(self, value):
-        if not value.is_active:
+        if not peut_se_connecter(value):
             raise ConflitEtat("Ce destinataire n'est pas actif.")
         request = self.context.get('request')
         company_id = getattr(getattr(request, 'user', None), 'company_id', None)

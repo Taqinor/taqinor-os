@@ -17,7 +17,7 @@ const ligne = {
   field_label: 'Mot de passe réinitialisé', old_value: '',
   new_value: 'réinitialisé', qui: 'Reda', timestamp: '2026-01-02T08:52:00Z',
   reglage: 'Mot de passe de hamza réinitialisé',
-  famille_label: 'Équipe & Sécurité', onglet: 'equipe', avant: '', apres: '',
+  famille_label: 'Équipe et droits', onglet: 'equipe', avant: '', apres: '',
   note: "Le mot de passe n'est jamais affiché.",
 }
 const page = (results) => ({ data: { count: results.length, next: null, results } })
@@ -31,7 +31,7 @@ describe('JournalChangementsPage (TP-45)', () => {
     vi.clearAllMocks()
     parametresApi.getAuditSections.mockResolvedValue({ data: {
       sections: [],
-      familles: [{ value: 'equipe', label: 'Équipe & Sécurité' }],
+      familles: [{ value: 'equipe', label: 'Équipe et droits' }],
       personnes: [{ value: 7, label: 'Reda' }],
     } })
   })

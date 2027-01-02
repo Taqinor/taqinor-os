@@ -216,6 +216,9 @@ const gedApi = {
   // quel, jamais un défaut inventé côté client).
   pdfSigneDemande: (id) =>
     api.get(`/ged/demandes-signature/${id}/pdf-signe/`, { responseType: 'blob' }),
+  // La page de preuve : qui a signé, quand, d'où.
+  preuveDeSignature: (id) =>
+    api.get(`/ged/demandes-signature/${id}/preuve/`, { responseType: 'blob' }),
   // ZGED14 — Prolonge l'échéance d'une demande `en_attente` (versant émetteur
   // des relances). `data` : { expires_at: '<iso>' }.
   prolongerDemandeSignature: (id, data) =>
@@ -301,6 +304,8 @@ const gedApi = {
   // DT-35 — toutes les pièces d'une fiche, jointes et bibliothèque : { model, id }.
   getPieces: (params) => api.get('/ged/pieces/', { params }),
   // DT-50 — pièces attendues par une fiche : { model, id } ; créer ajoute { libelle, echeance }.
+  // DT-49 — ce qu'un chantier attend : [{ libelle, presente }].
+  getPiecesAttendues: (params) => api.get('/ged/pieces/attendues/', { params }),
   getPiecesDemandees: (params) => api.get('/ged/pieces/demandes/', { params }),
   demanderPiece: (data) => api.post('/ged/pieces/demandes/', data),
   annulerDemandePiece: (id) => api.post(`/ged/pieces/demandes/${id}/annuler/`),

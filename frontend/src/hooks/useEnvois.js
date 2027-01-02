@@ -16,7 +16,9 @@ export function raisonDeLEchec(err) {
   if (code === 429) return { motif: 'Pas parti : trop d’envois d’un coup. Patientez une minute.', rejouable: true }
   if (code >= 500) return { motif: 'Pas parti : le serveur ne répond pas.', rejouable: true }
   if (code === 413) return { motif: 'Refusé : fichier trop lourd.', rejouable: false }
-  return { motif: frenchError(err, 'Refusé par le serveur.'), rejouable: false }
+  // « Format non supporté… », sans le nom du champ devant.
+  const dit = [err.response?.data?.file].flat()[0]
+  return { motif: typeof dit === 'string' ? dit : frenchError(err, 'Refusé par le serveur.'), rejouable: false }
 }
 
 /** `envoyerUn(fichier, avancement, contexte)` rend une promesse ; `apres(arrives, rates)`
@@ -50,6 +52,7 @@ export default function useEnvois(envoyerUn, apres, dejaLa, preparer) {
     let arrives = 0
     let rates = 0
     const perdus = []
+    const deja = []
     while (attente.current.length) {
       const { cle, fichier, contexte, voulu } = attente.current.shift()
       changer(cle, { etat: 'envoi', avancement: 0, motif: null })
@@ -58,6 +61,7 @@ export default function useEnvois(envoyerUn, apres, dejaLa, preparer) {
         const document = voulu ? null : await dejaLa?.(pret)
         if (document) {
           changer(cle, { etat: 'deja', document })
+          deja.push(fichier.name)
           rates += 1
           continue
         }
@@ -72,6 +76,7 @@ export default function useEnvois(envoyerUn, apres, dejaLa, preparer) {
     }
     // La liste n'est plus à l'écran : l'échec se dit quand même.
     if (perdus.length && !affichee.current) toast.error(`Pas envoyé : ${perdus.join(', ')}. Ajoutez-le de nouveau sur sa fiche.`)
+    if (deja.length && !affichee.current) toast.info(`Déjà dans la bibliothèque, pas renvoyé : ${deja.join(', ')}.`)
     actif.current = false
     setEnCours(false)
     // Une réponse perdue en route : relire dit ce qui est vraiment arrivé.
