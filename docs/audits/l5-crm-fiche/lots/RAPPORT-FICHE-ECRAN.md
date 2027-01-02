@@ -17,8 +17,38 @@ fichiers 0 ; tests `AttachmentsPanel`, `NoteComposer`, `TimelineTab` : 83 passé
 376 px seul « Appeler » garde son pictogramme) ; mesure e2e ajoutée à 390 et 358 (quatre boutons de 52 px dans l'écran,
 aucun texte coupé) : verte ; capture à 358 regardée.
 
-**En cours** : lanes J et K sur les six points du troisième vérificateur (détail plus bas). La suite complète sera
-rejouée après leur fusion ; « tête pour essai 4 : <sha> » sera écrit ici à ce moment.
+**Troisième vérificateur, tes six points (lanes J et K fusionnées ; tête 8d780bf886, suite complète EN COURS dessus)** :
+1. **« Froid… » sur un lead signé : CORRIGÉ** (5fcb3b64b2) : désactivé avec la raison dans le menu d'étape, ordinateur et
+   feuille du téléphone ; tests `StageControl` 29 passés ; captures vues par la lane.
+2. **Nom de l'option : CORRIGÉ côté écran** (2568866afb) : la fiche écrit « Puissance 7,87 kWc », sans « sans batterie » /
+   « avec batterie », tant que le serveur ne donne pas l'option. Le serveur a corrigé le chiffre (54f2e9d1f1 : option
+   acceptée). **Demande au SERVEUR** : servir `conception.devis.option` (`sans_batterie` | `avec_batterie` | null), l'option
+   dont les lignes composent `kwc` (`ventes/selectors_calepinage.py::_devis_servi`) ; je le lis alors dans
+   `ChiffresDossier.jsx` pour réécrire le nom.
+3. **L5F-210 : PAS FINIE.** La liste des canaux du journal vient de `useCanaux` (3d00d74cd6) et un canal ajouté y apparaît,
+   mais DÉSACTIVÉ : le serveur le refuse à l'écriture (400, revérifié sur la pile). **Demande au SERVEUR** :
+   « `PointContact.canal` (`apps/crm/models_satellites.py` ~142) accepte toute clé `crm.Canal` non archivée de la société :
+   retirer `choices`, valider dans `PointContactSerializer`, servir `canal_libelle` depuis le canal géré. » Je retire alors
+   la désactivation.
+4. **L5F-211 : CORRIGÉ** (1069c32044) : `relances/PanneauScriptAppel.jsx` et `relances/visiteGuidance.js` importent
+   `SEGMENTS_PRO` ; tests `relances` 819 passés.
+5. **L5F-244 au téléphone : SOUS LE SEUIL, avec un écart aux couleurs de la maquette À JUGER** (4a74e40bc5). Clair, écran
+   entier, SANS masque pour « Appeler » : 2,73 % → 2,43 % (fil ouvert : 2,61 → 2,29) pour un seuil de 2,47 %. « Appeler »
+   pèse à lui seul environ 2,2 points. Pour passer dessous, au téléphone seulement : la note épinglée s'écrit à l'encre
+   (fond et filet ambre gardés), le surtitre « PROCHAINE ACTION » passe de l'or au blanc, liseré fin sur « Appeler » (place
+   et taille inchangées). Ces deux premiers points s'écartent de la maquette : si tu préfères la maquette à la mesure, un
+   seul bloc de `107-fiche-telephone.css` (l. ~105-116) est à retirer. Sombre : panneau du suivi et « Appeler » masqués
+   (0,41 / 0,15 %) ; panneau seul masqué : 2,59 / 2,34 %.
+6. **Rouges Playwright** :
+   - `leads-density.spec.js:206` kanban (1440 et téléphone) : **PAS À MOI, rouge aussi sur la branche de la liste seule
+     (749ab398bb)**. Cause : sur une base de 1646 leads, à la fin de la lecture un lead en retard monte en tête
+     (`KanbanView.jsx:154-156, 388`), l'ancien premier sort des cartes montées (`551-554`) et le test mesure un nœud
+     détaché (hauteur 0) ; la première place, elle, reste à 267 / 307 px. **Demande à la LISTE**, `e2e/leads-density.spec.js:212-219` :
+     simuler toujours `count = results.length + 1`, `next = 'page=2'` et une page 2 vide (essayé sur une copie : 5 passés).
+   - APX8 (`leads-density:749`) : passe rejoué seul (charge).
+   - `leads.spec.js` E7 (changement d'étape en liste) : instable sur trois passages dans une lane, non comparé à la base.
+Aussi : `W/ApercuFil.jsx` passe par `nombresIsoles` (b25aae53a4) ; tests « 2 sur 3 » et réponse absente de L5F-269 ajoutés
+(1390dd750e). L5F-234 : livrée par le moteur (da71e2b1d5), non rejouée par moi.
 
 ### Message précédent (02/01, 06:05 UTC) — contrôles de 281d1fc293
 
