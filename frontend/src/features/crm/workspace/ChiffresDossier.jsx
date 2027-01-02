@@ -76,7 +76,7 @@ export function ResumeDevis({ server }) {
   const { kwc, texteKwc, perimee } = puissanceDe(useConceptionLead(server.id, { creeLe: server.date_creation ?? null }), server)
   const devis = devisDe(server)
   const accord = devis?.texte === 'en brouillon' ? `brouillon${devis.n > 1 ? 's' : ''}` : devis?.texte
-  const puissance = kwc ? `${texteKwc} kWc${perimee ? ' (recalcul en cours)' : ''}` : null
+  const puissance = kwc ? `${texteKwc}\u00a0kWc${perimee ? ' (recalcul en cours)' : ''}` : null
   return [puissance, devis ? `${devis.n} ${accord}` : null].filter(Boolean).join(' · ') || 'Aucun'
 }
 
