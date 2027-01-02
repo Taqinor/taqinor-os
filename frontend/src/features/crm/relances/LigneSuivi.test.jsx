@@ -35,9 +35,17 @@ describe('LigneSuivi — la ligne au repos', () => {
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
   })
 
+  it.each([['2030-01-07', 'surveiller'], ['2020-01-06', 'regler']])(
+    'L5S-286 une heure promise le %s porte le signe « %s » et s’écrit « 10 h 30 »', (jour, etat) => {
+      monter({ rappel_convenu_le: jour, due_at: `${jour}T09:30:00Z` })
+      const quand = ligne().querySelector('.cs-ligne__quand')
+      expect(quand.querySelector('.cs-signe')).toHaveClass(`cs-signe--${etat}`)
+      expect(quand.textContent).toMatch(/\sh\s30$/)
+    })
+
   it('une heure promise se dit « promis au client »', () => {
     monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z' })
-    expect(ligne().querySelector('.cs-ligne__quand').textContent).toMatch(/^promis au client, \d{2}:\d{2}$/)
+    expect(ligne().querySelector('.cs-ligne__quand').textContent).toMatch(/^promis au client, \d{1,2}\sh(\s\d{2})?$/)
   })
 
   it('en retard : la pastille quand le serveur sert le nombre de jours, sinon le signe seul', () => {
@@ -576,7 +584,7 @@ describe('LigneSuivi — L5S-138 l’heure promise et L5S-140 le survol', () => 
   it('L5S-138 l’heure promise est écrite entière et aucune règle ne la coupe', () => {
     monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z', lead_nom: 'Abderrahmane Bennani-Lahlou Essaidi Fils' })
     const quand = ligne().querySelector('.cs-ligne__quand')
-    expect(quand.textContent).toMatch(/^promis au client, \d{2}:\d{2}$/)
+    expect(quand.textContent).toMatch(/^promis au client, \d{1,2}\sh(\s\d{2})?$/)
     expect(quand.className).toBe('cs-ligne__quand')
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
     expect(css).not.toMatch(/\.cs-ligne__(quand|tete)[^{}]*\{[^}]*(line-clamp|ellipsis|overflow\s*:\s*hidden)/)

@@ -464,6 +464,9 @@ span.cs-action__forme::before { content: none; }
   font-size: var(--t-12);
 }
 .cs-file__aide { margin-left: auto; padding: 4px 8px; color: inherit; }
+.cs-file__legende { display: inline-flex; gap: 20px; margin-left: auto; }
+.cs-file__legende ~ .cs-file__aide { margin-left: 0; }
+.cs-coque[data-cadre='telephone'] .cs-file__legende { display: none; }
 .cs-file__aide kbd, .cs-touches kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border: 1px solid var(--filet-fort); border-radius: 6px; background: var(--surface); color: var(--texte-1); font-family: inherit; font-size: var(--t-12); line-height: 16px; text-align: center; }
 .cs-touches { display: grid; gap: 8px; margin: 0; }
 .cs-touches > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 12px; }

@@ -6,6 +6,7 @@ import { formatNumber } from '../../../lib/format'
 import { lignesEntieres } from './suiviApi'
 import BlocPanne from './BlocPanne'
 import { heureTraite, messageRefus } from './brouillonTouche'
+import { heureLisible } from './datesSuivi'
 import { erreursDuRefus } from './refusGeste'
 
 /* L5S-286 / L5S-147 — « Fait aujourd'hui », sous la file, repliée. Le compte est celui du bloc `file` ; la
@@ -21,7 +22,7 @@ async function lireFaites() {
 }
 
 function LigneFaite({ etape, refus, busy, onAnnuler }) {
-  const a = heureTraite(etape.traite_le)
+  const a = heureLisible(heureTraite(etape.traite_le))
   const { possible, motif } = etape.annulation ?? {}
   return (
     <li className="cs-faite" data-testid="ligne-faite">

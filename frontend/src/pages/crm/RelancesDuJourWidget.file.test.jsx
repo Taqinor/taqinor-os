@@ -1116,7 +1116,7 @@ describe('« Fait aujourd\'hui »', () => {
     await ouvrir()
     await waitFor(() => expect(lignes()).toHaveLength(2))
     expect(lignes()[0]).toHaveTextContent(`Client Un ${DEFAISABLE.libelle}, par agent`)
-    expect(lignes()[0]).toHaveTextContent(/\d\d:12/)
+    expect(lignes()[0]).toHaveTextContent(/\d{1,2}\sh\s12/)
   })
 
   it('L5S-147 recharger la page puis annuler marche ; la file et le contrôle sont relus', async () => {

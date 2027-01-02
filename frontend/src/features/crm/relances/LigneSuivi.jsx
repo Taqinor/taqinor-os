@@ -22,6 +22,7 @@ import LigneDepliee from './LigneDepliee'
 import LienFiche from './LienFiche'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
+import { heureLisible } from './datesSuivi'
 import PanneauReponse from './PanneauReponse'
 import PanneauPasOuvert from './PanneauPasOuvert'
 import { CANAL_LABELS, motRetard } from './libellesSuivi'
@@ -37,7 +38,7 @@ import {
 // Un seul signal de retard par ligne. Rien n'est calculé ici : `jours_ouvres_retard` est servi ou absent.
 function Quand({ etape }) {
   if (etape.statut && etape.statut !== 'a_faire') {
-    const a = heureTraite(etape.traite_le)
+    const a = heureLisible(heureTraite(etape.traite_le))
     return (
       <span className="cs-ligne__quand">
         {etape.statut_libelle}
@@ -56,10 +57,18 @@ function Quand({ etape }) {
     )
   }
   if (etape.rappel_convenu_le) {
-    const h = heureTraite(etape.due_at)
-    return <span className="cs-ligne__quand">{h ? <>promis au client, <bdi dir="ltr">{h}</bdi></> : 'promis au client'}</span>
+    const h = heureLisible(heureTraite(etape.due_at))
+    if (!h) return <span className="cs-ligne__quand">promis au client</span>
+    // L5S-286 — le signe de la maquette : à régler une fois l'heure promise passée, à surveiller avant.
+    return (
+      <span className="cs-ligne__quand">
+        <SigneEtat etat={heureDue(etape) === 'maintenant' ? 'regler' : 'surveiller'}>
+          <span>promis au client, <bdi dir="ltr">{h}</bdi></span>
+        </SigneEtat>
+      </span>
+    )
   }
-  const h = heureDue(etape)
+  const h = heureLisible(heureDue(etape))
   return h ? <span className="cs-ligne__quand"><bdi dir="ltr">{h}</bdi></span> : null
 }
 
