@@ -1,0 +1,32 @@
+diff --git a/backend/django_core/apps/installations/tests_ciq629_reception.py b/backend/django_core/apps/installations/tests_ciq629_reception.py
+index f1bc6b751c..3751eb2ee3 100644
+--- a/backend/django_core/apps/installations/tests_ciq629_reception.py
++++ b/backend/django_core/apps/installations/tests_ciq629_reception.py
+@@ -75,8 +75,11 @@ class ReceptionDefinitiveTests(TestCase):
+         r2 = self._reserve_avec_ticket('Onduleur mal fixé B')
+         # Machine d'états YDOCF1 : nouveau → en_cours → resolu → cloture.
+         for action in ('demarrer', 'resoudre', 'cloturer'):
++            # SAV : résoudre exige une cause et un remède, ou leur motif.
++            corps = ({'motif_cause': 'essai', 'motif_remede': 'essai'}
++                     if action == 'resoudre' else {})
+             rep = self.api.post(
+-                f'/api/django/sav/tickets/{r1.ticket_id}/{action}/', {}, format='json')
++                f'/api/django/sav/tickets/{r1.ticket_id}/{action}/', corps, format='json')
+             self.assertEqual(rep.status_code, 200, rep.data)
+         r1.refresh_from_db()
+         self.assertEqual(r1.statut, Reserve.Statut.RESOLUE)
+diff --git a/backend/django_core/apps/parametres/tests_effets_operations.py b/backend/django_core/apps/parametres/tests_effets_operations.py
+index b6d742ba89..e43d4c8a08 100644
+--- a/backend/django_core/apps/parametres/tests_effets_operations.py
++++ b/backend/django_core/apps/parametres/tests_effets_operations.py
+@@ -282,6 +282,10 @@ EFFETS = {
+         'apps.sav.tests_xfsm15.XFSM15RecidiveTest.test_fenetre_configurable_a_zero_desactive'),
+     'SavSlaSettings.notifications_client_sav': (
+         'apps.sav.tests_xsav4.XSAV4NotificationsClientTest.test_off_par_defaut_aucune_notification'),
++    'SavSlaSettings.textes_client': (
++        'apps.sav.tests_xsav4.MessagesClientD1D18Test.test_quatre_textes_jamais_la_nuit_ni_a_un_oppose_ni_vides'),
++    'SavSlaSettings.delais_garantie_marques': (
++        'apps.sav.tests_asav37_dates_rma.DossierFabricantTests.test_delais_par_marque_sans_casse_ni_accents'),
+     'SavSlaSettings.horaires_ouvres': 'apps.parametres.tests_effets_operations.SavEffetsTests.test_heures_ouvrees',
+     'SavSlaSettings.sla_response_days': (
+         'apps.parametres.tests_effets_operations.SavEffetsTests.test_delai_de_premiere_reponse'),

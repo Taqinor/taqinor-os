@@ -40,7 +40,7 @@ Changé aussi pour la CI : refus dépendant des données en 409 (dont l'appareil
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
 - `LOT5-essai-navigateur-cloture.patch` : **nouveau.** ACSV111 (`acsv.spec.js`) clôture un ticket sans cause ni remède ; il envoie maintenant un
   motif. Joué ici : rouge sans lui, vert avec.
-- `LOT6-essais-navigateur.patch` : **nouveau.** P122.1, P126.1, P99.2b suivent la nouvelle fiche, la clôture et le 1er janvier ; verts. `LOT6-memoire-textes-approuves.patch`.
+- `LOT6-essais-navigateur.patch` : **nouveau.** P122.1, P126.1, P99.2b suivent la nouvelle fiche, la clôture et le 1er janvier ; verts. `LOT6-memoire-textes-approuves.patch`. `LOT7-tests-ci-reception-et-reglages.patch` : **la CI est rouge sans lui** (deux essais de Chantiers et Paramètres), vert ici avec.
 Les trois lots partent ensemble dans la PR 1823. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
 ### Autres correctifs (`LOT1-*`, `LOT2-*`, `LOT3-*`, `LOT4-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
@@ -121,7 +121,7 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
 375 : lecture de 10 ; 11 : ticket en attente seulement. 1 : les quatre nouveaux messages joués ici, heure ouvrée simulée. Jamais joués ici : 7 sur ce lot, saisies de 10.
 
 ### Ce qui attend le poste, dans l'ordre
-1. Appliquer `LOT5` et `LOT6`, rejouer les points du deuxième rejeu et la clôture ; jamais joué : envoi WhatsApp.
+1. Appliquer `LOT5`, `LOT6`, `LOT7`, rejouer les points du deuxième rejeu et la clôture ; jamais joué : envoi WhatsApp.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.
