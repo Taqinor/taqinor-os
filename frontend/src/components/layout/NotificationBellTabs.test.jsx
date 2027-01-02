@@ -48,6 +48,7 @@ vi.mock('../../api/adminopsApi', () => ({
 import NotificationBell from './NotificationBell'
 import notificationsApi from '../../api/notificationsApi'
 import reportingApi from '../../api/reportingApi'
+import { uneTapeUneCarte } from './clocheVues'
 import NotificationsPage from '../../features/notifications/NotificationsPage'
 import { toast } from '../../lib/toast'
 
@@ -165,6 +166,18 @@ describe('Une tape = une carte, et la bulle dit laquelle', () => {
     taper('Terminé')
     await attendre()
     expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+  })
+
+  it('ni « Approuver », qui remonte quand la dernière carte part', () => {
+    const tape = uneTapeUneCarte()
+    const approuver = vi.fn()
+    render(<div onClickCapture={tape.filtrer}><div className="nb-approbation"><button onClick={approuver}>Approuver</button></div></div>)
+    tape.retiree()
+    fireEvent.click(screen.getByText('Approuver'), { detail: 1 })
+    expect(approuver).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(500)
+    fireEvent.click(screen.getByText('Approuver'), { detail: 1 })
+    expect(approuver).toHaveBeenCalledTimes(1)
   })
 
   it('la bulle nomme la carte, remplace la précédente, et « Annuler » rouvre tout le groupe', async () => {

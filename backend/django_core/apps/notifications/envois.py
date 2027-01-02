@@ -138,10 +138,17 @@ def _coupes(ligne):
     return {c for c in ('push', 'email') if choix and not getattr(choix, c)}
 
 
-def _canaux_a_reprendre(ligne, sans_email=None):
+def _sans_email(ligne, ensemble=None):
+    """Un envoi groupé garde son e-mail si une seule ligne en a besoin."""
+    if ensemble is None:
+        from . import groupe
+        ensemble = groupe.ratees_ensemble(ligne)
+    return all(une.sans_email for une in ensemble or [ligne])
+
+
+def _canaux_a_reprendre(ligne, sans_email):
     """Par quoi retenter ``ligne``, dans l'ordre ; rien si un canal l'a portée.
     L'e-mail parti avant un report ne porte pas le retour de la ligne."""
-    sans_email = ligne.sans_email if sans_email is None else sans_email
     etats = {c: v for c, v in ligne.envois.items() if c in ('push', 'email')}
     if any(v['etat'] == PARTI and not (
             ligne.reportee_le and v['motif'] == PAR_L_EMETTEUR)
@@ -197,7 +204,7 @@ def prochaine_reprise(ligne):
     le = ligne.created_at + DELAI_RELAIS if not faits else (
         datetime.datetime.fromisoformat(relais['le']) + PAUSES[faits - 1])
     canaux = [] if le > _sonne_le(ligne) + RELAIS_MAX \
-        else _canaux_a_reprendre(ligne)
+        else _canaux_a_reprendre(ligne, _sans_email(ligne))
     return {'le': le, 'canaux': canaux, 'essai': faits + 1,
             'sur': ESSAIS_MAX} if canaux else None
 
@@ -210,8 +217,7 @@ def _reprendre(ligne, maintenant):
     if essais is None:
         return False
     ensemble = groupe.ratees_ensemble(ligne)
-    canaux = _canaux_a_reprendre(
-        ligne, all(une.sans_email for une in ensemble or [ligne]))
+    canaux = _canaux_a_reprendre(ligne, _sans_email(ligne, ensemble))
     if not canaux:
         return False
     relais = {'etat': ECHEC, 'motif': INTERROMPU,

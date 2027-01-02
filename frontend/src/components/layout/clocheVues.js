@@ -127,7 +127,7 @@ export function uneTapeUneCarte() {
   return {
     retiree: () => { quand = Date.now() },
     filtrer: (e) => {
-      if (!e.detail || Date.now() - quand >= TAPE_MS || !e.target.closest('[data-ligne] button')) return
+      if (!e.detail || Date.now() - quand >= TAPE_MS || !e.target.closest('[data-ligne] button, .nb-approbation button')) return
       e.preventDefault()
       e.stopPropagation()
     },

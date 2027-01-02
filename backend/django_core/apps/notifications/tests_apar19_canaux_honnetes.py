@@ -877,6 +877,19 @@ class DeuxCentsPersonnesTests(TestCase):
             livrer_notifications_differees(_MERCREDI_14H)
         self.assertEqual(self.courrier.call_count, 3)
 
+    def test_une_ecriture_ratee_ne_casse_pas_le_geste_de_l_emetteur(self):
+        from .silence import en_nombre
+        NotificationPreference.objects.filter(
+            user=self.equipe[0],
+            event_type=EventType.ANNONCE_PUBLISHED).update(in_app=False)
+        with frozen(_MERCREDI_14H), en_nombre(0), mock.patch(
+                'apps.notifications.services.champs_de_ligne',
+                return_value={'objet': 'x' * 5000}):
+            self.assertIsNone(notify(
+                self.equipe[0], EventType.ANNONCE_PUBLISHED, 'Pont',
+                company=self.company))
+        self.assertTrue(Company.objects.filter(pk=self.company.pk).exists())
+
     def test_une_annonce_se_publie_une_seule_fois(self):
         annonce = Annonce.objects.create(company=self.company, titre='Fermeture')
         double_clic = Annonce.objects.get(pk=annonce.pk)

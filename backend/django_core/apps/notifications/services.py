@@ -932,12 +932,19 @@ def notify(user, event_type, title, body='', link=None, company=None,
     # Hors transaction (autocommit), ``on_commit`` exécute immédiatement :
     # comportement inchangé.
     if not prefs.get('in_app') and not approval_action:
+        if not any(prefs.get(canal) for canal in ('push', 'whatsapp')) \
+                and (skip_email or not prefs.get('email')):
+            return None
         if respect_quiet_hours and passe_par_la_file():
             # Un geste qui prévient beaucoup de monde n'attend pas cet envoi :
             # le balayage de 5 min le prend depuis une ligne masquée.
-            Notification.objects.create(
-                **ligne_cloche, sans_email=bool(skip_email),
-                programmee_pour=timezone.now())
+            try:
+                with transaction.atomic():
+                    Notification.objects.create(
+                        **ligne_cloche, sans_email=bool(skip_email),
+                        programmee_pour=timezone.now())
+            except Exception as exc:  # noqa: BLE001 — jamais chez l'émetteur (D-ENF22-BLE001)
+                logger.warning('Envoi en file échoué : %s', exc)
             return None
         transaction.on_commit(lambda: _diffuser_sans_cloche(
             user, prefs, company=company, event_type=event_type,
@@ -1021,14 +1028,18 @@ def _livrer_differee(pk, maintenant):
     if not prefs.get('in_app'):
         # Le support disparaît avant l'envoi : il ne s'affiche jamais, et un
         # second passage ne trouve plus rien à envoyer.
+        from .regroupement import alerte_deja_sonnee, deja_sonne
+        muette = event_type == EventType.LEAD_NON_CONTACTE \
+            and deja_sonne(ligne)
         if not en_attente.delete()[0]:
             return False
+        if muette:  # l'arrivée du même prospect suffit (F3, F8)
+            return True
         resultats = _diffuser_sans_cloche(
             user, prefs,
             essais=(ligne.envois or {}).get('relais', {}).get('essais', 0),
             company=company, event_type=event_type, title=ligne.title,
             body=ligne.body, link=ligne.link, sans_email=ligne.sans_email)
-        from .regroupement import alerte_deja_sonnee
         alerte_deja_sonnee(ligne, resultats, maintenant)
         return True
     if not en_attente.update(

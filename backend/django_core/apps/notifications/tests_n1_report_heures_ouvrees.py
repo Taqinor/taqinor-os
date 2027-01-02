@@ -232,12 +232,18 @@ class ReportHorsFenetreTests(_Base):
         with frozen(LUNDI_08H30):
             reporter(n, 'demain')
         self.assertTrue(n.sans_email)
+        for envois in (None, {'email': {  # ligne d'avant le suivi, ou sans réponse
+                'etat': 'echec', 'motif': 'envoi interrompu, résultat inconnu'}}):
+            n.envois, n.sans_email = envois, False
+            with frozen(LUNDI_08H30):
+                reporter(n, 'demain')
+            self.assertTrue(n.sans_email)
         n.envois = {
             'push': {'etat': 'echec', 'motif': 'refusé'},
             'email': {'etat': 'parti', 'motif': 'e-mail envoyé par ailleurs'}}
         with mock.patch('apps.notifications.envois.empechement',
                         return_value=''):
-            self.assertEqual(_canaux_a_reprendre(n), ['push'])
+            self.assertEqual(_canaux_a_reprendre(n, True), ['push'])
 
     def test_apres_le_ramadan_l_ouverture_habituelle_revient(self):
         self.profil.ramadan_debut = datetime.date(2026, 9, 1)
@@ -339,17 +345,27 @@ class ReportHorsFenetreTests(_Base):
             company=self.company, user=self.meryem, email=True,
             event_type=EventType.LEAD_NON_CONTACTE)
         vendredi = _t(2026, 10, 2, 21)
+        muettes = ('deux cloches coupees', 'cloche de l alerte coupee')
         for lead, cas in ((7, 'reportee'), (8, 'injoignable'),
-                          (9, 'cloche coupee')):
+                          (9, 'cloche coupee'), (10, 'deux cloches coupees'),
+                          (12, 'cloche de l alerte coupee'),
+                          (11, 'arrivee au resume')):
             Notification.objects.all().delete()
             lien = f'/crm/leads?lead={lead}'
             NotificationPreference.objects.update_or_create(
                 company=self.company, user=self.meryem,
                 event_type=EventType.LEAD_NEW, defaults={
-                    'in_app': cas != 'cloche coupee', 'push': True,
+                    'in_app': not cas.endswith(
+                        ('cloche coupee', 'cloches coupees')), 'push': True,
                     'email': cas != 'injoignable'})
             n, _email = self._notifier(
                 vendredi, event_type=EventType.LEAD_NEW, link=lien)
+            NotificationPreference.objects.filter(
+                event_type=EventType.LEAD_NON_CONTACTE).update(
+                    in_app=cas not in muettes)
+            if cas == 'arrivee au resume':
+                Notification.objects.filter(pk=n.pk).update(
+                    au_resume=True, envois=None, programmee_pour=vendredi)
             if cas == 'reportee':
                 Notification.objects.filter(pk=n.pk).update(
                     reportee_le=vendredi, programmee_pour=_t(2026, 10, 12, 9))
@@ -362,7 +378,8 @@ class ReportHorsFenetreTests(_Base):
                 self.assertEqual(self._balayage(LUNDI_08H30), 1, cas)
             self.assertEqual(Notification.objects.filter(
                 event_type=EventType.LEAD_NON_CONTACTE,
-                programmee_pour__isnull=True).count(), 1)
+                programmee_pour__isnull=True).count(),
+                0 if cas in muettes else 1)
 
     def test_un_prospect_lu_dans_le_week_end_ne_sonne_plus(self):
         n, _email = self._notifier(

@@ -96,7 +96,7 @@ def rouvrir(notif):
 def reporter(notif, choix, maintenant=None):
     """Reporte ``notif`` ; rend l'instant du retour, ou ``None`` si ce choix
     n'est pas offert maintenant."""
-    from .envois import PARTI
+    from .envois import INTERROMPU, PARTI
     quand = {c: q for c, _l, q in choix_de_report(
         notif.company, maintenant)}.get(choix)
     if quand is None:
@@ -107,8 +107,9 @@ def reporter(notif, choix, maintenant=None):
     notif.reportee_le = maintenant or timezone.now()
     # Le retour sonne en cloche et en push. L'e-mail ne part pas deux fois ;
     # celui d'un prospect du soir, encore dû (F8), partira au retour.
-    notif.sans_email = notif.sans_email or (notif.envois or {}).get(
-        'email', {}).get('etat') == PARTI
+    email = (notif.envois or {}).get('email', {})
+    notif.sans_email = notif.sans_email or notif.envois is None \
+        or email.get('etat') == PARTI or email.get('motif') == INTERROMPU
     notif.au_resume = False  # sinon le résumé la reprendrait, lue
     notif.save(update_fields=[
         'programmee_pour', 'read', 'read_at', 'vue_le', 'terminee_le',
