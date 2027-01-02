@@ -768,7 +768,7 @@ def _peut_deleguer_pour(user, delegant_id):
     la posait pour un tiers faisait approuver sa propre demande par un
     complice."""
     return (delegant_id == user.pk
-            or getattr(user, 'is_admin_role', False))
+            or getattr(user, 'menu_tier', None) == 'admin')
 
 
 class _DelegantOuAdmin(BasePermission):

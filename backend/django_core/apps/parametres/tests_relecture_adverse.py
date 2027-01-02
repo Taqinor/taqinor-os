@@ -245,9 +245,10 @@ class ApprobationTests(Base):
                                ('technicien', 'resp')):
             r = deleguer(qui, suppleant)
             self.assertEqual(r.status_code, 403, r.content)
-        # La sienne, ou celle d'un tiers de l'équipe : toujours.
+        # La sienne : toujours. Celle d'un tiers : un administrateur seulement
+        # (règle de la campagne des approbations, ``_exiger_absent``).
         self.assertEqual(deleguer('resp', 'commercial').status_code, 201)
-        self.assertEqual(deleguer('technicien', 'commercial').status_code, 201)
+        self.assertEqual(deleguer('technicien', 'commercial').status_code, 403)
 
 
 class TextesTests(Base):
