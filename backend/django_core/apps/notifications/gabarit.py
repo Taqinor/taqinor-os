@@ -44,7 +44,8 @@ def confie(quoi, auteur=None):
 #: Ces textes sont les mots de quelqu'un : jamais retouchés.
 MOTS_D_UNE_PERSONNE = frozenset({
     EventType.CHAT_MENTION, EventType.CHAT_MESSAGE,
-    EventType.ANNONCE_PUBLISHED, EventType.DEVIS_REPLY,
+    EventType.ANNONCE_PUBLISHED, EventType.ANNONCE_READ_REMINDER,
+    EventType.DEVIS_REPLY,
     EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_BILAN_SOIR,
     EventType.TACHES_RELANCE, EventType.TACHES_RAPPEL,
 })

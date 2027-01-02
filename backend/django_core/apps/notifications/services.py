@@ -1476,7 +1476,7 @@ def sweep_annonce_reminders(company, *, delay_days=None, today=None):
                     continue  # déjà relancé aujourd'hui → idempotent.
                 notify(
                     user, EventType.ANNONCE_READ_REMINDER,
-                    f"Lecture obligatoire en attente : {annonce.titre}",
+                    f"À lire et à confirmer : {annonce.titre}",
                     body=annonce.corps, link=link, company=company)
                 # ENF28 — incrément atomique (F) : pas de lecture-modif-écriture.
                 AnnonceRelance.objects.filter(pk=relance.pk).update(

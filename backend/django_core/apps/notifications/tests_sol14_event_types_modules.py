@@ -79,6 +79,7 @@ class GrilleDesPreferencesTests(TestCase):
             - set(FAMILLES[ADMINISTRATION])
             # Des files qu'un compte sans rôle ne peut pas ouvrir.
             - {EventType.PORTAIL_DEMANDE_CLIENT,
+               EventType.OUTILLAGE_CALIBRATION_PROCHE,
                EventType.VISITE_TERRAIN_A_VALIDER})
         self.assertEqual(event_types_masques(self.company), frozenset())
 
