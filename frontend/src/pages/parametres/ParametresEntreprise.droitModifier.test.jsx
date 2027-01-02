@@ -71,14 +71,10 @@ describe("CCAT101 — ?onglet=<clé> ouvre l'onglet demandé", () => {
     await waitFor(() => expect(screen.getByTestId('prestations-ci')).toBeInTheDocument())
   })
 
-  it('onglet inconnu ou absent : retombe sur Société', async () => {
-    const { container, unmount } = rendreParametresEntreprise({ role: 'admin', permissions: [] }, '/parametres?onglet=nimporte')
-    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
-    expect(screen.queryByTestId('prestations-ci')).toBeNull()
-    unmount()
-    const autre = rendreParametresEntreprise({ role: 'admin', permissions: [] })
-    await waitFor(() => expect(autre.container.querySelector('input[name="nom"]')).not.toBeNull())
-    expect(screen.queryByTestId('prestations-ci')).toBeNull()
+  it.each(['/parametres?onglet=nimporte', '/parametres'])('%s : ouvre l’accueil des réglages', async (adresse) => {
+    const { container } = rendreParametresEntreprise({ role: 'admin', permissions: [] }, adresse)
+    expect(await screen.findByRole('heading', { name: 'Quel réglage cherchez-vous ?' })).toBeInTheDocument()
+    expect(container.querySelector('input[name="nom"]')).toBeNull()
   })
 })
 
@@ -118,7 +114,7 @@ describe("TP-19 — l'adresse suit la section choisie", () => {
   // TP-21 — au bureau, la page était restée défilée au niveau du lien cliqué.
   it('choisir une section remonte en haut de la page', async () => {
     rendreParametresAvecRouteur()
-    const titre = await screen.findByRole('heading', { level: 2, name: /Paramètres/ })
+    const titre = await screen.findByRole('heading', { level: 2, name: 'Société & identité' })
     const vises = []
     window.HTMLElement.prototype.scrollIntoView = function defile(o) { vises.push([this, o]) }
     choisir('Devis & Factures')
@@ -152,7 +148,7 @@ describe('TP-28 — « Il reste à régler » sur la page', () => {
     ['la lecture seule', { role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'] }, 0],
   ])('avec %s', async (_nom, compte, lectures) => {
     parametresApi.getResteARegler.mockClear()
-    rendreParametresEntreprise(compte, '/parametres?onglet=societe')
+    rendreParametresEntreprise(compte, '/parametres')
     await screen.findByRole('navigation', { name: 'Sections des paramètres' })
     expect(parametresApi.getResteARegler).toHaveBeenCalledTimes(lectures)
   })
@@ -235,8 +231,8 @@ describe('ERR-PARAM-ASSIGNABLE-USERS-403 — liste des assignables', () => {
   it('Admin RH (sans droit crm) : getAssignableUsers non appelé', async () => {
     const { container } = rendreParametresEntreprise({
       role: 'responsable', role_nom: 'Admin RH', permissions: ['rh_voir'],
-    })
-    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
+    }, '/parametres?onglet=avance')
+    await waitFor(() => expect(container.querySelector('#pe-onee')).not.toBeNull())
     expect(crmApi.getAssignableUsers).not.toHaveBeenCalled()
   })
 
@@ -244,8 +240,8 @@ describe('ERR-PARAM-ASSIGNABLE-USERS-403 — liste des assignables', () => {
   it('Commercial responsable (crm_voir + écriture crm) : getAssignableUsers appelé', async () => {
     const { container } = rendreParametresEntreprise({
       role: 'responsable', role_nom: 'Commercial responsable', permissions: ['crm_voir', 'crm_creer', 'crm_modifier'],
-    })
-    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
+    }, '/parametres?onglet=avance')
+    await waitFor(() => expect(container.querySelector('#pe-onee')).not.toBeNull())
     expect(crmApi.getAssignableUsers).toHaveBeenCalled()
   })
 
@@ -255,14 +251,38 @@ describe('ERR-PARAM-ASSIGNABLE-USERS-403 — liste des assignables', () => {
     const { container } = rendreParametresEntreprise({
       role: 'responsable', role_nom: 'Commercial responsable',
       permissions: ['crm_voir', 'crm_creer', 'ventes_voir', 'parametres_voir', 'reporting_voir'],
-    })
-    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
+    }, '/parametres?onglet=avance')
+    await waitFor(() => expect(container.querySelector('#pe-onee')).not.toBeNull())
     expect(installationsApi.getTypesIntervention).not.toHaveBeenCalled()
     expect(installationsApi.getChecklistEtapes).not.toHaveBeenCalled()
     cleanup()
-    rendreParametresEntreprise({ role: 'admin', role_nom: 'Directeur', permissions: ['installation_voir', 'parametres_modifier'] })
+    rendreParametresEntreprise({ role: 'admin', role_nom: 'Directeur', permissions: ['installation_voir', 'parametres_modifier'] },
+      '/parametres?onglet=avance')
     await waitFor(() => expect(installationsApi.getTypesIntervention).toHaveBeenCalled())
     expect(installationsApi.getChecklistEtapes).toHaveBeenCalled()
+  })
+})
+
+describe('Chaque rubrique ne lit que ses listes', () => {
+  const listes = () => ({
+    etiquettes: crmApi.getTags.mock.calls.length, motifs: crmApi.getMotifsPerte.mock.calls.length,
+    canaux: crmApi.getCanaux.mock.calls.length, types: installationsApi.getTypesIntervention.mock.calls.length,
+  })
+  beforeEach(() => {
+    definirProfil(PROFIL)
+    ;[crmApi.getTags, crmApi.getMotifsPerte, crmApi.getCanaux, installationsApi.getTypesIntervention]
+      .forEach((lecture) => lecture.mockClear())
+  })
+  afterEach(cleanup)
+
+  it('Société n’en lit aucune ; Leads lit les siennes une fois, même rouverte', async () => {
+    const { container, router } = rendreParametresAvecRouteur('/parametres?onglet=societe')
+    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
+    expect(listes()).toEqual({ etiquettes: 0, motifs: 0, canaux: 0, types: 0 })
+    for (const onglet of ['leads', 'societe', 'leads']) {
+      await act(async () => { await router.navigate(`/parametres?onglet=${onglet}`) })
+    }
+    expect(listes()).toEqual({ etiquettes: 1, motifs: 1, canaux: 1, types: 0 })
   })
 })
 

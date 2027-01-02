@@ -34,7 +34,7 @@ import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
   nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
-import { compteDesPersonnes, derniereConnexion, etatDuCompte, sorteExterne } from './etatCompte'
+import { compteDesPersonnes, derniereConnexion, etatDuCompte, peutSeConnecter, sorteExterne } from './etatCompte'
 import { debloquerCompte, fermerAppareils, peutFermerAppareils, peutRetirerDoubleVerification, retirerDoubleVerification } from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import { nomDuRole } from '../../lib/nomDuRole'
@@ -300,7 +300,7 @@ export default function UsersManagement() {
   }
 
   const adminCount = equipe.filter(isAdminUser).length
-  const adminsActifs = equipe.filter((u) => isAdminUser(u) && u.is_active && !u.invitation)
+  const adminsActifs = equipe.filter((u) => isAdminUser(u) && peutSeConnecter(u) && !u.invitation)
 
   // ── Suppression d'un utilisateur (confirmation maison, jamais window.confirm) ──
   const askDelete = async (u) => {

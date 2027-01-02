@@ -10,6 +10,7 @@ import DialogueFormulaire from './advanced/DialogueFormulaire'
 import { usePeutEnvoyerUnLien } from './droits'
 import { copierAdresse } from './dureeLien'
 import { toastSiMuet } from './listesGed'
+import PiecesAttendues from './PiecesAttendues'
 
 async function copierLien(adresse, debut = '') {
   const url = `${window.location.origin}${adresse}`
@@ -18,8 +19,8 @@ async function copierLien(adresse, debut = '') {
   else toast.message(`${debut}Adresse à envoyer : ${url}`)
 }
 
-function DemanderDialog({ model, id, onClose, onCree }) {
-  const [libelle, setLibelle] = useState('')
+function DemanderDialog({ model, id, piece, onClose, onCree }) {
+  const [libelle, setLibelle] = useState(piece)
   const [echeance, setEcheance] = useState('')
   const [envoi, setEnvoi] = useState(false)
 
@@ -84,9 +85,10 @@ function LigneDemandee({ demande: d, onAnnuler }) {
   )
 }
 
-export default function PiecesDemandees({ model, id }) {
+/** `pieces` : celles que la fiche montre ; quand elles changent, ce qui manque se relit. */
+export default function PiecesDemandees({ model, id, pieces }) {
   const [lu, setLu] = useState({ demandes: [], panne: false })
-  const [ouvert, setOuvert] = useState(false)
+  const [demandee, setDemandee] = useState(null) // libellé proposé ; null : fenêtre fermée
   const peutDemander = usePeutEnvoyerUnLien()
   const { confirm } = useConfirmDialog()
   const lire = useCallback(() => gedApi.getPiecesDemandees({ model, id })
@@ -109,8 +111,12 @@ export default function PiecesDemandees({ model, id }) {
 
   return (
     <>
+      {model === 'installations.installation' && (
+        <PiecesAttendues model={model} id={id} pieces={pieces} demandes={lu.demandes}
+          onDemander={peutDemander ? setDemandee : null} />
+      )}
       {peutDemander && (
-        <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setOuvert(true)}>
+        <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setDemandee('')}>
           <FilePlus2 aria-hidden="true" /> Demander une pièce
         </Button>
       )}
@@ -125,7 +131,9 @@ export default function PiecesDemandees({ model, id }) {
           {lu.demandes.map((d) => <LigneDemandee key={d.id} demande={d} onAnnuler={() => annuler(d)} />)}
         </ul>
       )}
-      {ouvert && <DemanderDialog model={model} id={id} onClose={() => setOuvert(false)} onCree={lire} />}
+      {demandee !== null && (
+        <DemanderDialog model={model} id={id} piece={demandee} onClose={() => setDemandee(null)} onCree={lire} />
+      )}
     </>
   )
 }

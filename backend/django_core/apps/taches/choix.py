@@ -204,6 +204,7 @@ class TypeJeton(models.TextChoices):
     ETIQUETTE = 'etiquette', 'Étiquette'
     DUREE = 'duree', 'Durée'
     RECURRENCE = 'recurrence', 'Récurrence'
+    FIN_SERIE = 'fin_serie', 'Fin de série'
     RAPPEL = 'rappel', 'Rappel'
 
 

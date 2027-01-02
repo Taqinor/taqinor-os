@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useResultatEnregistrement } from './enregistrement'
 
 /* État commun des pages de réglages « un formulaire / un singleton » (Achats,
@@ -16,4 +16,16 @@ export default function useFormulaireReglages(emptyForm) {
     id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
     resultat, reussir, refuser,
   }
+}
+
+/** Lecture d'un réglage au montage ; un échec ne montre jamais un formulaire
+    vide enregistrable. `lire` et `recevoir` stables. */
+export function useLectureReglage(lire, recevoir) {
+  const [lectureEchouee, setLectureEchouee] = useState(false)
+  const charger = useCallback(() => {
+    lire().then((r) => { setLectureEchouee(false); recevoir(r.data || {}) })
+      .catch(() => setLectureEchouee(true))
+  }, [lire, recevoir])
+  useEffect(() => { charger() }, [charger])
+  return { lectureEchouee, charger }
 }

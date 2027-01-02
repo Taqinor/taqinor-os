@@ -12,6 +12,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from authentication.journal_comptes import tracer
 from apps.roles.services import (
     role_administrateur, role_for_company, role_utilisateur)
 from core.passe_outre import CODE_DROIT, est_directeur
@@ -65,6 +66,8 @@ def grant_break_glass(*, target, motif, duree_minutes, accorde_par):
 
     _audit(company, target, accorde_par,
            f'BREAK_GLASS accordé : {motif[:180]}')
+    tracer(accorde_par, target, "Accès d'urgence donné",
+           f'{duree_minutes} minutes, motif : {motif}', champ='acces_urgence')
     _notify_directeurs(company, target, accorde_par)
     return grant
 
@@ -97,6 +100,7 @@ def revoke_break_glass(grant):
     grant.revoque_le = timezone.now()
     grant.save(update_fields=['revoque_le'])
     _audit(grant.company, target, None, 'BREAK_GLASS révoqué')
+    tracer(None, target, "Accès d'urgence terminé", 'terminé', champ='acces_urgence')
     return grant
 
 

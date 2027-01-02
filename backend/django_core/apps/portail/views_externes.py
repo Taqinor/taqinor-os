@@ -412,7 +412,7 @@ class MesCommissionsPortailPartenaireViewSet(viewsets.ViewSet):
     @staticmethod
     def _bornes(request):
         """``(debut, fin, erreur)`` — une borne illisible NOMME son champ."""
-        from django.utils.dateparse import parse_date
+        from core.champs_stricts import date_ou_400
 
         bornes = {}
         for champ in ('debut', 'fin'):
@@ -420,8 +420,9 @@ class MesCommissionsPortailPartenaireViewSet(viewsets.ViewSet):
             if not brute:
                 bornes[champ] = None
                 continue
-            valeur = parse_date(brute)
-            if valeur is None:
+            try:
+                valeur = date_ou_400(brute, champ)
+            except serializers.ValidationError:
                 return None, None, {
                     champ: 'Date invalide : utilisez le format AAAA-MM-JJ.'}
             bornes[champ] = valeur

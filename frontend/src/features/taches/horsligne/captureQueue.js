@@ -7,7 +7,9 @@ import {
 import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom, toastError } from '../../../lib/toast'
 import { estEnLigne } from '../lib/enLigne'
-import { proposerAnnuler } from '../lib/gestes'
+import { fermerToastSi, proposerAnnuler } from '../lib/gestes'
+import { corpsQuand, quandAffiche } from '../lib/textes'
+import { SESSION_RESTORED_EVENT } from '../../../providers/session-bridge'
 import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
@@ -136,11 +138,18 @@ export function lignesAvecContexte(lignes, contexte) {
   })
 }
 
+const AGE_MAX_S = 30 * 86400 // = services côté serveur (`saisie.AGE_MAX`)
+/** L'âge de l'op, en secondes : une DURÉE, juste même sur un téléphone mal réglé (sans elle, lue comme neuve). */
+function ageDe(op) {
+  const age = Math.round((Date.now() - Date.parse(op.queued_at)) / 1000)
+  return age > 0 && age <= AGE_MAX_S ? { il_y_a: age } : {}
+}
+
 /** R2-008a — une phrase mise en file SANS analyse : le serveur la lit au rejeu (aperçu), puis la crée. */
-async function lignesDeLaPhrase(phrase, options) {
+async function lignesDeLaPhrase(phrase, age, options) {
   const textes = phrase.textes ?? []
   const corps = textes.length > 1 ? { textes } : { texte: textes[0] ?? '' }
-  const { data } = await saisieRapide({ ...corps, ignorer: phrase.ignorer ?? [], apercu: true }, { ...options, cle: null })
+  const { data } = await saisieRapide({ ...corps, ...age, ignorer: phrase.ignorer ?? [], apercu: true }, { ...options, cle: null })
   const lues = data?.lignes ?? []
   const aCreer = lignesAvecContexte(
     lues.filter((l) => l.cochee !== false).map((l) => construireLigne(l, phrase)), phrase.contexte,
@@ -154,7 +163,7 @@ async function envoyer(op) {
   const options = { proprietaire: userId }
   if (op.op_type === TYPES.AJOUTER) {
     // une op ANCIENNE (ou une phrase déjà lue) porte ses `lignes` ; une phrase hors ligne porte sa `phrase`
-    const { aCreer: lignes, dejaFaite } = corps.phrase ? await lignesDeLaPhrase(corps.phrase, options) : { aCreer: corps.lignes }
+    const { aCreer: lignes, dejaFaite } = corps.phrase ? await lignesDeLaPhrase(corps.phrase, ageDe(op), options) : { aCreer: corps.lignes }
     if (dejaFaite) return null
     if (!lignes?.length) throw Object.assign(new Error('Aucune ligne lisible.'), { response: { status: 400, data: { detail: 'Aucune ligne lisible.' } } })
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
@@ -261,8 +270,10 @@ export const enfilerPhrase = (phrase, f) => enfiler(TYPES.AJOUTER, {
     },
   },
 }, undefined, f)
-/** Cocher une tâche (`terminer/`). */
-export const enfilerCoche = (tacheId, f) => enfiler(TYPES.COCHER, { tacheId }, tacheId, f)
+/** La tâche d'une op : son numéro, et son titre quand on l'a (un refus dit alors DE QUELLE tâche il parle). */
+const cible = (tache) => (typeof tache === 'object' ? { tacheId: tache.id, titre: tache.titre } : { tacheId: tache })
+/** Cocher une tâche (`terminer/`) : la tâche, ou son seul numéro. */
+export const enfilerCoche = (tache, f) => enfiler(TYPES.COCHER, cible(tache), cible(tache).tacheId, f)
 /** TT-58 — le pont est muet sur une coche : un refus du serveur est redit ici (401, 404, 409 : comme le pont). */
 function direRefus(err) {
   if (![401, 404, 409].includes(err.response.status)) toastError(errorMessageFrom(err))
@@ -282,7 +293,7 @@ export async function cocherTache(tache, corps = {}) {
       if (err?.response) { direRefus(err); throw err }
     }
   }
-  const opId = await enfilerCoche(tache.id)
+  const opId = await enfilerCoche(tache)
   proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `Fait : ${tache.titre}` })
   return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
 }
@@ -295,17 +306,30 @@ function heureEnAttente(precedent, corps) {
 }
 
 /** Reporter : `corps` = `{ jour_prevu, moment, heure_debut, quelque_jour, lock_version }` (version du cache). */
-export async function enfilerReport(tacheId, corps, f = fileTaches()) {
+export async function enfilerReport(tache, corps, f = fileTaches()) {
+  const { tacheId, titre } = cible(tache)
   // ATCH4 — un report encore en attente (non marqué) de la même tâche est fondu : le dernier gagne, même version lue
   const avant = (await f.pending()).filter((op) => op.op_type === TYPES.REPORTER && op.target === tacheId
     && !op.serverError && op.payload.userId === compte?.userId)
   const repris = avant.length
     ? { ...corps, ...heureEnAttente(avant.at(-1).payload.corps, corps), lock_version: avant[0].payload.corps.lock_version }
     : corps
-  const id = await enfiler(TYPES.REPORTER, { tacheId, corps: repris }, tacheId, f)
+  const id = await enfiler(TYPES.REPORTER, { tacheId, titre, corps: repris }, tacheId, f)
   for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de report perdu
   notifier()
   return id
+}
+
+/**
+ * Reporter depuis la fiche : sans réseau, le report part dans la file comme depuis la liste (UN message le dit) et la
+ * réponse porte `data.enFile` et la tâche telle qu'elle sera ; en ligne, `planifier/` tout court (un refus est relancé).
+ */
+export async function planifierOuEnfiler(tache, quand, lockVersion, aujourdhui) {
+  const corps = { ...corpsQuand(quand), lock_version: lockVersion }
+  if (estEnLigne()) return planifierTache(tache.id, { ...quand, lock_version: lockVersion })
+  await enfilerReport(tache, corps)
+  proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: 'Reportée' })
+  return { data: { enFile: true, tache: { ...tache, ...quandAffiche(corps, tache, aujourdhui) } } }
 }
 
 /**
@@ -389,22 +413,73 @@ export async function etatFile(f = fileTaches()) {
 // ATCH5 — les deux préfixes de `PREFIXES_VIDES_A_LA_DECONNEXION` (providers/session-bridge.js) propres à Tâches
 const PREFIXES_APPAREIL = ['taches:', 'taqinor:draft:taches:']
 
+function viderCles() {
+  const magasin = window.localStorage
+  Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
+}
+
+/** `false` : stockage refusé, rien n'y a été gardé. */
+function essayerViderCles() {
+  try {
+    viderCles()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Vide tout ce que l'appareil garde de Tâches : file, conflits, journée et projets en cache, brouillons. */
 export async function viderAppareil(f = fileTaches()) {
   await f.clear().catch(() => false) // magasin indisponible : les clés ci-dessous sont vidées quand même
   memoire = null
-  try {
-    const magasin = window.localStorage
-    Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
-  } catch {
-    return false // stockage refusé : rien n'y a été gardé
-  } finally {
-    notifier()
+  const vide = essayerViderCles()
+  notifier()
+  return vide
+}
+
+/**
+ * Session expirée puis reconnexion SUR PLACE (la fenêtre « session expirée » garde l'écran ouvert) par une AUTRE
+ * personne : ce que l'appareil garde de la première est vidé et la page relue, sinon ses tâches resteraient affichées.
+ * Jugé sur le numéro du compte, relu par l'ERP juste après (l'identifiant tapé peut être un e-mail) ; tant qu'il
+ * manque, rien n'est vidé. `store` : celui de l'ERP. Rend le débranchement.
+ */
+export function brancherChangementDeCompte(store, recharger = () => window.location.reload()) {
+  const numero = () => store?.getState?.()?.auth?.user?.id
+  const avant = numero()
+  let seDesabonner = null
+  const juger = () => {
+    const apres = numero()
+    if (!Number.isInteger(avant) || !Number.isInteger(apres)) return
+    seDesabonner?.()
+    seDesabonner = null
+    if (apres === avant) return
+    // l'écran encore affiché réécrit la journée de la première sous le compte de la seconde : vidé aussi au départ
+    window.addEventListener('pagehide', essayerViderCles, { once: true })
+    viderAppareil().finally(recharger)
   }
-  return true
+  const surReconnexion = () => { seDesabonner ??= store.subscribe(juger) }
+  window.addEventListener(SESSION_RESTORED_EVENT, surReconnexion)
+  return () => { window.removeEventListener(SESSION_RESTORED_EVENT, surReconnexion); seDesabonner?.() }
 }
 
 // ── Branchements ─────────────────────────────────────────────────────────────
+
+/** « Non envoyée : … » : DE QUELLE tâche il s'agit, puis le motif. */
+export function titreDeLOp(op) {
+  const { titre, corps } = op.payload ?? {}
+  return titre ?? corps?.lignes?.[0]?.titre ?? corps?.phrase?.textes?.[0] ?? ''
+}
+
+/** Une décision sur la file (rejeu, conflit tranché) : les écrans ouverts se relisent une fois. */
+export const relireLesEcrans = () => window.dispatchEvent(new CustomEvent(EVENEMENT_CREEES, { detail: { rejeu: true } }))
+
+/** Raccord F2 — des gestes faits hors ligne viennent d'arriver, ou d'être refusés : l'écran se relit (il montre alors ce
+ *  que le serveur a) et « Partira dès le retour du réseau » s'en va : c'est parti. */
+export function direRejeu(res) {
+  if (!res || (res.flushed ?? 0) + (res.failed ?? 0) === 0) return
+  fermerToastSi(MESSAGE_EN_FILE)
+  relireLesEcrans()
+}
 
 /**
  * Au retour du réseau (`online`) la file se rejoue ; à la déconnexion (`taqinor:auth-logout`) file ET cache sont
@@ -415,8 +490,7 @@ export function brancherRejeu({ surJetees, f = fileTaches() } = {}) {
   const surEnLigne = async () => {
     const res = await rejouerFile(f)
     if (res?.jetees.length) surJetees?.(res.jetees.length)
-    // Raccord F2 — des gestes faits hors ligne viennent d'arriver : les écrans ouverts se relisent une fois
-    if (res?.flushed > 0) window.dispatchEvent(new CustomEvent(EVENEMENT_CREEES, { detail: { rejeu: true } }))
+    direRejeu(res)
   }
   const surDeconnexion = () => viderAppareil(f)
   window.addEventListener('online', surEnLigne)

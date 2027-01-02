@@ -5,12 +5,12 @@ import ventesApi from '../../api/ventesApi'
 import { PRODUCT_CATEGORIES } from '../../features/ventes/solar'
 import { Button, Input, Label, Switch, CarteContenu } from '../../ui'
 import { toast } from '../../ui/confirm'
-import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
+import { PageChargement, PageReglages } from './EtatsSection'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { FormulairePage } from './FormulaireReglage'
+import { Field, ErreurChamp } from './peComponents'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import useCanModifierParametres from '../../features/parametres/useCanModifierParametres'
-import useBrouillonGarde from './useBrouillonGarde'
-// ADRG13 — sans `parametres_modifier` : lecture seule, aucun bouton « Enregistrer ».
-const LectureSeule = ({ children }) => <div className="flex flex-col gap-4">{children}</div>
 
 /* ============================================================================
    PVMRQ (fondateur 18/08/2026) — Paramètres → Gammes & marques
@@ -48,26 +48,40 @@ const emptyForm = {
   marques: { [SLOT_ESSENTIELLE]: {}, [SLOT_PREMIUM]: {} },
 }
 
+// Forme unique (rôles triés, sans vide) : effacer ce qu'on vient de taper
+// revient bien au point de départ.
 function normalizeMarques(marques) {
   const src = marques && typeof marques === 'object' ? marques : {}
-  return {
-    [SLOT_ESSENTIELLE]: { ...(src[SLOT_ESSENTIELLE] || {}) },
-    [SLOT_PREMIUM]: { ...(src[SLOT_PREMIUM] || {}) },
-  }
+  const gamme = (slot) => Object.fromEntries(Object.entries(src[slot] || {})
+    .filter(([, marque]) => marque).sort(([x], [y]) => x.localeCompare(y)))
+  return { [SLOT_ESSENTIELLE]: gamme(SLOT_ESSENTIELLE), [SLOT_PREMIUM]: gamme(SLOT_PREMIUM) }
 }
 
+const depuisServeur = (data = {}) => ({
+  deux_gammes: !!data.deux_gammes,
+  nom_essentielle: data.nom_essentielle || SLOT_ESSENTIELLE,
+  nom_premium: data.nom_premium || SLOT_PREMIUM,
+  marques: normalizeMarques(data.marques),
+})
+
+const NOMS = {
+  deux_gammes: 'Offre à deux gammes',
+  nom_essentielle: 'Libellé Essentielle',
+  nom_premium: 'Libellé Premium',
+  marques: 'Marques préférées par rôle',
+}
+
+const lire = () => ventesApi.getParametresGammes().then((r) => depuisServeur(r.data ?? {}))
+
 export default function GammesMarquesPage() {
-  const {
-    id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
-    resultat, reussir, refuser,
-  } = useFormulaireReglages(emptyForm)
+  const { setId, form, setForm, loading, setLoading, setField } = useFormulaireReglages(emptyForm)
   // AERR124 — lecture ratée : formulaire verrouillé (jamais d'écrasement par les valeurs vides).
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
-  const recaler = useBrouillonGarde(form)
+  const formulaire = useFormulaireReglage(form, { lire, poser: setForm, noms: NOMS })
+  const { recaler } = formulaire
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }
   const peutModifier = useCanModifierParametres()
-  const Formulaire = peutModifier ? FormulaireReglages : LectureSeule
 
   useEffect(() => {
     let active = true
@@ -77,12 +91,7 @@ export default function GammesMarquesPage() {
         setEchecLecture(false)
         const data = r.data ?? {}
         setId(data.id ?? null)
-        setForm({
-          deux_gammes: !!data.deux_gammes,
-          nom_essentielle: data.nom_essentielle || SLOT_ESSENTIELLE,
-          nom_premium: data.nom_premium || SLOT_PREMIUM,
-          marques: normalizeMarques(data.marques),
-        })
+        setForm(depuisServeur(data))
         recaler()
       })
       .catch(() => { if (active) setEchecLecture(true) })
@@ -92,33 +101,21 @@ export default function GammesMarquesPage() {
 
   const setMarque = (slot, role, value) => setForm((f) => ({
     ...f,
-    marques: {
+    marques: normalizeMarques({
       ...f.marques,
       [slot]: { ...(f.marques[slot] || {}), [role]: value },
-    },
+    }),
   }))
 
-  const submit = (e) => {
-    e.preventDefault()
-    if (echecLecture) return
-    setSaving(true)
-    ventesApi.updateParametresGammes(form)
+  const enregistrer = () => {
+    if (echecLecture || !peutModifier || !formulaire.modifie) return
+    formulaire.enregistrer((changes) => ventesApi.updateParametresGammes(changes)
       .then((r) => {
         const data = r.data ?? {}
-        setId(data.id ?? id)
-        setForm((f) => ({
-          ...f,
-          deux_gammes: data.deux_gammes ?? f.deux_gammes,
-          nom_essentielle: data.nom_essentielle || f.nom_essentielle,
-          nom_premium: data.nom_premium || f.nom_premium,
-          marques: data.marques ? normalizeMarques(data.marques) : f.marques,
-        }))
-        recaler()
-        reussir()
+        setId(data.id ?? null)
+        setForm((f) => depuisServeur({ ...f, ...data }))
         toast.success('Réglages « Gammes & marques » enregistrés.')
-      })
-      .catch(refuser)
-      .finally(() => setSaving(false))
+      }))
   }
 
   if (loading) return <PageChargement />
@@ -137,13 +134,13 @@ export default function GammesMarquesPage() {
           Réglages illisibles — la lecture a échoué, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <Formulaire onSubmit={submit} saving={saving} resultat={resultat} disabled={echecLecture}>
-        <fieldset disabled={!peutModifier} className="contents">
+      <FormulairePage formulaire={formulaire} save={enregistrer} peutModifier={peutModifier} desactive={echecLecture}>
         <CarteContenu contenu="flex flex-col gap-3 pt-4 sm:pt-5">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold">
             <Layers className="size-4 text-muted-foreground" aria-hidden="true" />
             Offre à deux gammes
           </h2>
+          <Field champ="deux_gammes">
           <label className="flex items-center gap-2 text-sm text-foreground">
             <Switch
               id="gm-deux-gammes"
@@ -154,21 +151,20 @@ export default function GammesMarquesPage() {
             Proposer systématiquement DEUX gammes de devis (une paire de
             devis frères) plutôt qu'une seule
           </label>
+          </Field>
           <p className="text-xs text-muted-foreground">
             Désactivé par défaut — comportement historique (une seule
             gamme, aucun choix affiché au client).
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="gm-nom-essentielle">Libellé de la gamme Essentielle</Label>
+            <Field label="Libellé de la gamme Essentielle" htmlFor="gm-nom-essentielle" champ="nom_essentielle">
               <Input id="gm-nom-essentielle" value={form.nom_essentielle}
                      onChange={(e) => setField('nom_essentielle', e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="gm-nom-premium">Libellé de la gamme Premium</Label>
+            </Field>
+            <Field label="Libellé de la gamme Premium" htmlFor="gm-nom-premium" champ="nom_premium">
               <Input id="gm-nom-premium" value={form.nom_premium}
                      onChange={(e) => setField('nom_premium', e.target.value)} />
-            </div>
+            </Field>
           </div>
           <p className="text-xs text-muted-foreground">
             Renommer un libellé (ex. « Premium » → « Luxe ») ne touche à
@@ -231,9 +227,9 @@ export default function GammesMarquesPage() {
               </tr>
             ))}
           </TableauLignes>
+          <ErreurChamp champ="marques" />
         </CarteContenu>
-        </fieldset>
-      </Formulaire>
+      </FormulairePage>
     </PageReglages>
   )
 }

@@ -22,6 +22,7 @@ from django.contrib.admin.forms import AdminAuthenticationForm
 from django.core.exceptions import ValidationError
 
 from .password_policy import is_locked, register_failed_login, reset_failed_login
+from .selectors import peut_se_connecter
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ class AdminLoginForm(AdminAuthenticationForm):
         """``is_staff`` (contrôle Django) ET superuser : l'admin Django est un
         outil d'opérateur plateforme, pas un écran de gestion de société."""
         super().confirm_login_allowed(user)
-        if not getattr(user, 'is_superuser', False):
+        if not user.is_superuser or not peut_se_connecter(user):
             raise ValidationError(
                 self.error_messages['invalid_login'], code='invalid_login',
                 params={'username': self.username_field.verbose_name})
@@ -121,7 +122,7 @@ class AdminLoginForm(AdminAuthenticationForm):
 
 
 def admin_has_permission(request):
-    """Accès au site admin : compte actif, ``is_staff`` ET superuser."""
+    """Accès au site admin : accès ouvert (TR-76), ``is_staff`` ET superuser."""
     user = getattr(request, 'user', None)
-    return bool(user is not None and user.is_active and user.is_staff
-                and user.is_superuser)
+    return bool(user is not None and user.is_staff and user.is_superuser
+                and peut_se_connecter(user))

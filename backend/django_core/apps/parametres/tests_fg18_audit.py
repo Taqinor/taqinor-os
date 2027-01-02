@@ -79,7 +79,7 @@ class FG18UserAuditTest(TestCase):
         row = self._user_rows().filter(
             field=f'user:{self.target.username}:superviseur').first()
         self.assertIsNotNone(row)
-        self.assertEqual(row.new_value, str(self.admin.id))
+        self.assertEqual(row.new_value, 'fg18_admin')
 
     def test_user_delete_is_audited(self):
         uname = self.target.username

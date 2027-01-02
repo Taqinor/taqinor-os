@@ -408,7 +408,7 @@ test('MB6: key flows have no horizontal overflow and no content hidden behind th
   await assertNoHorizontalOverflow(page, '/chantiers')
 
   // 5) Paramètres.
-  await page.goto('/parametres')
+  await page.goto('/parametres?onglet=societe')
   // TP-38 — « Enregistrer » n'apparaît qu'après un changement.
   const nom = page.locator('input[name="nom"]')
   await expect(nom).toBeVisible({ timeout: 20_000 })

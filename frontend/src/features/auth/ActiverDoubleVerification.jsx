@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Copy, KeyRound } from 'lucide-react'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Button, Input, toast } from '../../ui'
@@ -16,7 +16,10 @@ async function copier(texte, quoi) {
 
 /** TR-66 — les deux gestes de l'activation. Sur un téléphone, on ne se photographie pas soi-même :
  *  l'application s'ouvre d'un toucher (`otpauth:`), ou la clé se copie. */
-export function ActiverDoubleVerification({ setup, code, setCode, occupe, onValider, onAnnuler, sobre }) {
+export function ActiverDoubleVerification({ setup, code, setCode, occupe, erreur, onValider, onAnnuler, sobre }) {
+  const champ = useRef(null)
+  // Un code refusé se dit sous le champ, et le curseur y revient.
+  useEffect(() => { if (erreur) { champ.current?.focus(); champ.current?.select() } }, [erreur])
   const image = renderTrustedSvg(setup.qr_svg)
   return (
     <form className="flex flex-col gap-4 rounded-lg border border-border p-4"
@@ -41,7 +44,9 @@ export function ActiverDoubleVerification({ setup, code, setCode, occupe, onVali
       <div className="flex flex-col gap-2">
         <label htmlFor="code-activation" className="text-sm font-semibold">2. Tapez le code à 6 chiffres qu&apos;elle affiche</label>
         <Input id="code-activation" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456"
-          inputMode="numeric" autoComplete="one-time-code" className="w-36 font-mono text-base" />
+          ref={champ} inputMode="numeric" autoComplete="one-time-code" className="min-h-11 w-36 font-mono text-base"
+          aria-invalid={!!erreur} aria-describedby={erreur ? 'code-activation-erreur' : undefined} />
+        {erreur && <p id="code-activation-erreur" role="alert" className="text-sm font-medium text-destructive">{erreur}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className="min-h-11" variant={sobre ? 'outline' : 'default'} loading={occupe} disabled={occupe || !code.trim()}>Activer</Button>

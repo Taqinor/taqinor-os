@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff, TriangleAlert } from 'lucide-react'
+import useDocumentTitle from '../../hooks/useDocumentTitle'
 import TaqinorMark from '../../ui/TaqinorMark'
 import './connexion.css'
 
 /* Pièces communes des écrans sans session : connexion, mot de passe oublié,
    nouveau mot de passe (maquettes Roles-TelConnexion et Roles-TelOublie). */
 
-export function EcranSansSession({ children, pied }) {
+/** `titre` nomme l'onglet : sans lui, tous ces écrans portent le même nom. */
+export function EcranSansSession({ titre, children, pied }) {
+  useDocumentTitle(titre)
   return (
     <main className="cnx">
       <div className="cnx-page">
@@ -37,25 +40,43 @@ export function MarqueDeLEcran({ marque }) {
   )
 }
 
-/** TR-12 — mot de passe avec un vrai bouton « Afficher », atteint au clavier. */
-export function ChampMotDePasse({ id, label, aide, refChamp, ...champ }) {
-  const [visible, setVisible] = useState(false)
-  const Icone = visible ? EyeOff : Eye
+/** Un champ, son aide et ce qui lui manque : reliés au champ, donc lus avec lui. */
+export function Champ({ id, label, aide, manque, decritPar, refChamp, secret, children, ...champ }) {
+  const textes = [aide && `${id}-aide`, manque && `${id}-manque`, decritPar].filter(Boolean).join(' ') || undefined
   return (
     <div className="cnx-champ">
       <label htmlFor={id}>{label}</label>
-      <div className="cnx-saisie cnx-saisie--secret">
-        <input id={id} ref={refChamp} type={visible ? 'text' : 'password'} required
-               autoCapitalize="none" spellCheck={false} {...champ} />
-        <button type="button" className="cnx-voir" onClick={() => setVisible((v) => !v)}
-                aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
-          <Icone size={20} aria-hidden="true" />
-          {visible ? 'Masquer' : 'Afficher'}
-        </button>
+      <div className={`cnx-saisie${secret ? ' cnx-saisie--secret' : ''}`}>
+        <input id={id} ref={refChamp} type="text" required autoCapitalize="none" spellCheck={false}
+               {...champ} aria-describedby={textes} aria-invalid={!!manque || !!champ['aria-invalid']} />
+        {children}
       </div>
-      {aide ? <p className="cnx-aide">{aide}</p> : null}
+      {aide ? <p className="cnx-aide" id={`${id}-aide`}>{aide}</p> : null}
+      {manque ? <p id={`${id}-manque`} role="alert" className="cnx-manque">{manque}</p> : null}
     </div>
   )
+}
+
+/** TR-12 — mot de passe avec un vrai bouton « Afficher », atteint au clavier. */
+export function ChampMotDePasse(champ) {
+  const [visible, setVisible] = useState(false)
+  const Icone = visible ? EyeOff : Eye
+  return (
+    <Champ {...champ} secret type={visible ? 'text' : 'password'}>
+      <button type="button" className="cnx-voir" onClick={() => setVisible((v) => !v)}
+              aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
+        <Icone size={20} aria-hidden="true" />
+        <span>{visible ? 'Masquer' : 'Afficher'}</span>
+      </button>
+    </Champ>
+  )
+}
+
+/** Le titre d'un écran qui vient d'en remplacer un autre : le curseur y va, il est lu à voix haute. */
+export function TitreAnnonce({ children }) {
+  const titre = useRef(null)
+  useEffect(() => { titre.current?.focus() }, [])
+  return <h1 tabIndex={-1} ref={titre}>{children}</h1>
 }
 
 /** TR-13 — l'erreur sous le champ. Sa place est toujours réservée (rien ne

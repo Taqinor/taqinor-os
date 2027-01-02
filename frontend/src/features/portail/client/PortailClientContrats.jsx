@@ -4,6 +4,8 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Spinner, Textarea,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
+import { RetourGeste } from './SuiteDuGeste'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { SANS_REPONSE } from '../../lien/envoi'
 import { formatDate, formatMAD } from '../../../lib/format'
@@ -82,10 +84,7 @@ export default function PortailClientContrats() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Contrats indisponibles"
-        description="Vos contrats n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Contrats indisponibles" quoi="Vos contrats n’ont pas pu être chargés." />
     )
   }
 
@@ -108,10 +107,10 @@ export default function PortailClientContrats() {
           {rows.map((c) => {
             const retour = retours[c.id]
             return (
-              <Card key={c.id} className="flex flex-col gap-3 p-4">
+              <Card as="li" key={c.id} className="flex flex-col gap-3 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-medium">{c.chantier}</p>
+                    <p id={`contrat-${c.id}-chantier`} className="font-medium">{c.chantier}</p>
                     <p className="text-xs text-muted-foreground">
                       {c.periodicite_display} — depuis le {formatDate(c.date_debut)}
                       {c.date_renouvellement
@@ -132,25 +131,21 @@ export default function PortailClientContrats() {
                   {c.deplacements_inclus_an} déplacement(s) — pièces couvertes à{' '}
                   {c.pieces_couvertes_pct} %
                 </p>
-                <Textarea aria-label="Message (facultatif)"
+                <Textarea aria-label="Message (facultatif)" aria-describedby={`contrat-${c.id}-chantier`}
                           placeholder="Message (facultatif)"
                           value={messages[c.id] || ''}
                           onChange={(e) => setMessages((m) => ({ ...m, [c.id]: e.target.value }))} />
                 <div className="flex flex-wrap gap-2">
                   {TYPES.map((t) => (
                     <Button key={t.value} variant="outline" size="sm"
+                            aria-describedby={`contrat-${c.id}-chantier`}
                             disabled={envoi === c.id}
                             onClick={() => demander(c, t.value)}>
                       {t.label}
                     </Button>
                   ))}
                 </div>
-                {retour?.ok ? (
-                  <p className="text-sm text-emerald-600" role="status">{retour.ok}</p>
-                ) : null}
-                {retour?.erreur ? (
-                  <p className="text-sm text-destructive" role="alert">{retour.erreur}</p>
-                ) : null}
+                <RetourGeste ok={retour?.ok} erreur={retour?.erreur} />
               </Card>
             )
           })}

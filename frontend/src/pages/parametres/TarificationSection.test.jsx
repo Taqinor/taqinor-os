@@ -34,6 +34,7 @@ vi.mock('../../ui/confirm', () => ({
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import TarificationSection from './TarificationSection'
+import { LIMITES_TARIF } from './limites'
 import { documentContrat } from '../../test/fixtures/contractSamples'
 
 function racineDepot() {
@@ -152,6 +153,37 @@ describe('CALX72 — société vierge : chaque bloc rend ses champs vides', () =
   })
 })
 
+describe('La limite de chaque réglage chiffré', () => {
+  it('se lit sous le champ avant tout refus, et le refus se lit au même endroit', async () => {
+    const user = userEvent.setup()
+    updateTariffSettings.mockRejectedValue({ response: { status: 400, data:
+      Object.fromEntries(Object.entries(LIMITES_TARIF).map(([c, l]) => [c, [`Valeur refusée. ${l}`]])) } })
+    getTariffSettings.mockResolvedValue({ data: { ...VIERGE, surplus_injecte_compense: true } })
+    rendreEcran()
+    await waitFor(() => expect(champ('tou_source')).not.toBeNull())
+    for (const [cle, limite] of Object.entries(LIMITES_TARIF)) {
+      expect(champ(cle), cle).toHaveAccessibleDescription(expect.stringContaining(limite))
+    }
+    toucher()
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    await screen.findByTestId('erreur-tolerance_kwh')
+    for (const cle of Object.keys(LIMITES_TARIF)) {
+      expect(champ(cle), cle).toHaveAccessibleDescription(expect.stringContaining('Valeur refusée.'))
+    }
+  })
+
+  it('le compte des refus ne prend que les champs, pas l’enveloppe commune', async () => {
+    const user = userEvent.setup()
+    updateTariffSettings.mockRejectedValue({ response: { status: 400, data: {
+      tolerance_kwh: ['Valeur refusée.'], error: { code: 'validation_error' } } } })
+    await rendreVierge()
+    toucher()
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    expect(await screen.findByTestId('tarif-erreurs')).toHaveTextContent('Non enregistré — 1 champ à corriger')
+    expect(screen.getByTestId('tarif-erreurs')).not.toHaveTextContent('error')
+  })
+})
+
 describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', () => {
   it('un tarif horaire saisi sans tou_source est refusé AVANT envoi', async () => {
     const user = userEvent.setup()
@@ -163,10 +195,10 @@ describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', (
 
     expect(updateTariffSettings).not.toHaveBeenCalled()
     const refus = screen.getByTestId('erreur-tou_source')
-    expect(refus).toHaveTextContent('tou_source')
+    expect(refus).toHaveTextContent(/^La source des tarifs horaires est obligatoire/)
     expect(champ('tou_source')).toHaveAttribute('aria-invalid', 'true')
     expect(champ('tou_source')).toHaveAttribute(
-      'aria-describedby', 'tarif-tou_source-erreur')
+      'aria-describedby', 'tarif-tou_source-erreur tarif-tou_source-aide')
     expect(screen.getByTestId('tarif-erreurs'))
       .toHaveTextContent('Source des tarifs horaires')
   })
@@ -188,10 +220,12 @@ describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', (
     const envoye = updateTariffSettings.mock.calls[0][0]
     expect(envoye.amortissement_mode).toBe('degressif')
     expect(envoye.amortissement_duree_ans).toBe('5')
-    expect(envoye.amortissement_coefficient).toBeNull()
+    // Non changé : il n'est pas envoyé.
+    expect(envoye).not.toHaveProperty('amortissement_coefficient')
 
     const refus = await screen.findByTestId('erreur-amortissement_coefficient')
-    expect(refus).toHaveTextContent(message)
+    // Le nom technique du champ n'est pas montré.
+    expect(refus).toHaveTextContent(/^Obligatoire pour l’amortissement dégressif/)
     expect(champ('amortissement_coefficient'))
       .toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByTestId('tarif-erreurs'))
@@ -303,7 +337,7 @@ describe('AGR210 — Pompage agricole (charges + règle FDA, usage interne)', ()
     toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     expect(await screen.findByTestId('erreur-charges_pompage_solaire'))
-      .toHaveTextContent(message)
+      .toHaveTextContent(/^Ligne 1, la source est obligatoire\.$/)
   })
 
   it('enregistrer → rouvrir → enregistrer sans toucher aux charges = objet serveur identique', async () => {
@@ -317,13 +351,8 @@ describe('AGR210 — Pompage agricole (charges + règle FDA, usage interne)', ()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(1))
     const premier = updateTariffSettings.mock.calls[0][0]
-    expect(premier.charges_pompage_solaire).toEqual(CHARGES_CONTRAT)
-    expect(premier.regle_fda_pompage).toEqual(REGLE_CONTRAT)
-    await user.click(screen.getByRole('button', { name: /Enregistr/ }))
-    await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(2))
-    const second = updateTariffSettings.mock.calls[1][0]
-    expect(second.charges_pompage_solaire).toEqual(CHARGES_CONTRAT)
-    expect(second.regle_fda_pompage).toEqual(REGLE_CONTRAT)
+    // Seul le champ changé part : barème et règle restent ceux du serveur.
+    expect(premier).toEqual({ pays_tarif: 'MAROC' })
   })
 })
 
@@ -393,7 +422,8 @@ describe('CIQ227 — Études commerciales et industrielles', () => {
     await rendreCi(SCENARIOS_CI)
     toucher()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
-    expect(await screen.findByTestId('erreur-sensibilites_ci')).toHaveTextContent(message)
+    expect(await screen.findByTestId('erreur-sensibilites_ci'))
+      .toHaveTextContent(/^Ligne 1 : la source du scénario est obligatoire\.$/)
   })
 
   it('enregistrer → rouvrir → enregistrer sans toucher aux scénarios = valeurs identiques', async () => {
@@ -407,14 +437,8 @@ describe('CIQ227 — Études commerciales et industrielles', () => {
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(1))
     const premier = updateTariffSettings.mock.calls[0][0]
-    expect(premier.sensibilites_ci).toEqual(SCENARIOS_CI)
-    expect(premier.mention_credit_bail_autorisee).toBe(true)
-    expect(premier.mention_credit_bail_source).toBe('Avis cabinet X, 12/10/2026')
-    await user.click(screen.getByRole('button', { name: /Enregistr/ }))
-    await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(2))
-    const second = updateTariffSettings.mock.calls[1][0]
-    expect(second.sensibilites_ci).toEqual(SCENARIOS_CI)
-    expect(second.mention_credit_bail_source).toBe(premier.mention_credit_bail_source)
+    // Seul le champ changé part : scénarios et mention restent ceux du serveur.
+    expect(premier).toEqual({ pays_tarif: 'MAROC' })
   })
 })
 

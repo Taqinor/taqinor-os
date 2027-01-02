@@ -64,6 +64,7 @@ INVITATION_MORTE = 'Invitation introuvable, déjà utilisée, révoquée ou expi
 ACCEPTER_INVITATION_PORTAIL_RESPONSE = inline_serializer(
     'AccepterInvitationPortailResponse', {
         'detail': serializers.CharField(),
+        'identifiant': serializers.CharField(),
     })
 
 
@@ -164,8 +165,10 @@ def accepter_invitation_portail_public(request):
         return Response(
             {'detail': INVITATION_MORTE},
             status=status.HTTP_404_NOT_FOUND)
+    # SEC-9 — l'identifiant n'est pas toujours l'e-mail (déjà pris : « …-2 ») : sans lui, la
+    # personne ne peut pas se connecter. Dit au seul porteur de l'invitation qu'il vient d'utiliser.
     return Response(
-        {'detail': 'Compte créé — vous pouvez maintenant vous connecter.'})
+        {'detail': 'Compte créé — vous pouvez maintenant vous connecter.', 'identifiant': user.username})
 
 
 class VerifierInvitationPortailThrottle(AccepterInvitationPortailThrottle):

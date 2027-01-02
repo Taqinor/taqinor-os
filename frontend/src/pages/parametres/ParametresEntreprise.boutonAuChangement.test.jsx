@@ -47,6 +47,18 @@ describe('TP-38 — bouton au premier changement', () => {
     expect(bouton()).toBeNull()
   })
 
+  it('échéancier : retaper le pourcentage d’origine retire le bouton', async () => {
+    definirProfil({ ...PROFIL,
+      payment_terms: { residentiel: { acompte: 30, materiel: 60, solde: 10 } } })
+    rendreParametresEntreprise(undefined, '/?onglet=devis')
+    const pct = await screen.findByLabelText('Pourcentage 1 — Résidentiel')
+    expect(bouton()).toBeNull()
+    fireEvent.change(pct, { target: { value: '31' } })
+    expect(bouton()).not.toBeNull()
+    fireEvent.change(pct, { target: { value: '30' } })
+    expect(bouton()).toBeNull()
+  })
+
   it('onglet Stock : même règle, dans la même barre', async () => {
     definirProfil(PROFIL)
     rendreParametresEntreprise(undefined, '/?onglet=stock')

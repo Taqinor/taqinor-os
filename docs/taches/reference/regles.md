@@ -91,6 +91,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `etiquette` | `%mot` (lettre après `%`) | idem | existante (par `cle_nom`), sinon créée |
 | `duree` | N min, N mn, N minutes, ~Nm, ~Nh ; `Nh`/`NhMM` nus si N ≤ 6 (NhMM : N ≤ 4) ; après « pendant / durée » : Nh, NhMM, N heures jusqu'à 16 h ; après « pour » : formes ≤ 6 h | N min, ~30m, N hours ; après « for » : formes ≤ 6 h ; après « during » : jusqu'à 16 h | `estimation_minutes`, borné 5-960 |
 | `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
+| `fin_serie` (seulement avec une `recurrence`) | jusqu'au / jusqu'à + date (« chaque lundi jusqu'au 29/03 ») | until / till + date | `date_fin` de la règle (comprise) ; avant la première date de la série : reste du texte + `date_passee` |
 | `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure ; [avec un] rappel / rappelle-moi N min (heures) avant (N en chiffres ou en lettres) ; « rappelle-moi » en fin de ligne ; « rappelle-moi de … » en tête | remind [me] [date] at heure ; remind me en fin de ligne | `rappel` (§1.6) |
 
 Ambiguïtés tranchées : « 5/6 » = 5 juin (jamais 6 mai, même en anglais : choix Maroc) ; « 2h » = durée, « à 2h » =
@@ -133,7 +134,9 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
    `jour` ≥ J est le DÉPART de la série : `date_debut` = cette date (`jour_prevu` = 1re occurrence à partir d'elle),
    sans `deux_jour` ; « à partir du / de, dès (le), from, starting » collé devant quitte le titre avec lui ; un
    mensuel sans quantième écrit et un hebdo sans jour de semaine écrit prennent ceux de la date. Une date < J reste du
-   texte avec `deux_jour`.
+   texte avec `deux_jour`. « jusqu'au / jusqu'à / until » devant une date en fait la FIN (`fin_serie` → `date_fin`),
+   jamais le départ ; une date précédée de « sauf / hors / except » n'est pas lue (« tous les jours sauf dimanche » :
+   chaque jour, « sauf dimanche » reste dans le titre). « chaque week-end » n'est pas lu (ni « chaque semaine »).
 2. `heure` sans jour : J si heure > maintenant (strictement), sinon J+1 + alerte `heure_passee` ; si le moment
    commence par ce/cet/this/tonight : J, et `heure_passee` si l'heure est passée. Avec un jour venu d'une
    récurrence ou d'un jeton : le jour ne bouge pas ; `heure_passee` si jour = J et heure ≤ maintenant.
@@ -788,7 +791,16 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
 - **Hors ligne (A16-N11, `api.md` §5)** : trois gestes en file — ajouter (`saisie-rapide/`, `client_id`), cocher
   (`terminer/`), reporter (`planifier/`, `lock_version` du cache) ; chaque op porte `proprietaire_attendu` ; 409
   `autre_compte` → op jetée ; tout autre geste est grisé (« Possible une fois connecté ») ; la saisie en cours est
-  gardée ; le Copilote dit une phrase.
+  gardée ; le Copilote dit une phrase. Reporter depuis la fiche part aussi dans la file. App rouverte sans réseau : la
+  journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.
+- **Phrase tapée sans réseau** : « demain », « ce soir », « à 15 h » se lisent au moment où elle a été ÉCRITE, pas à
+  celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche compte
+  le jour où le serveur la reçoit.
+- **Horloge de l'appareil** : `badge/` et `aujourdhui/` rendent `maintenant` ; « aujourd'hui », « demain » et l'heure
+  proposée suivent l'heure du serveur, même sur un téléphone mal réglé, en voyage, ou aux fuseaux périmés. Tout est à
+  l'heure du Maroc : un rappel de 9 h sonne à 9 h au Maroc, où que soit la personne.
+- **Session expirée, une autre personne se reconnecte sur le même écran** : ce que l'appareil gardait de la première
+  est vidé et la page est relue ; la même personne ne perd rien.
 - **Conflit (A16-N8)** : un 409 `conflit_version` n'écrase jamais la saisie en cours ; le bandeau propose « Garder la
   mienne » (renvoi avec `actuel.lock_version`) ou « Prendre l'autre » (affiche `actuel`) ; l'heure vient de
   `actuel.updated_at`. La liste est relue au retour du focus.

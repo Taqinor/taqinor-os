@@ -4,10 +4,12 @@ Sortie de ``views.py`` (fichier-mur, budget 0 ligne nette — C20) : les gestes
 qui modifient un document exigent l'ACL d'écriture
 (``selectors.assert_acl_niveau(…, 'ecriture')``, 403 comme ``purger``).
 """
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from . import selectors
+from .corps_requete import _pk
 from .liens import fin_de_lien
+from .models import Document, Folder
 
 #: Actions de ``DocumentViewSet`` soumises à l'ACL d'écriture (ASEC59).
 ACTIONS_ECRITURE_ASEC59 = (
@@ -29,6 +31,30 @@ def exiger_ecriture(document, user, visible=False):
         selectors.assert_acl_niveau(document, user, 'ecriture')
     except PermissionError as exc:
         raise PermissionDenied(str(exc))
+
+
+def exiger_dossier(folder, user):
+    """Ranger dans ``folder`` : 404 s'il ne se lit pas, 403 sans l'écriture."""
+    if folder is None or not selectors.folder_lisible(folder, user):
+        raise NotFound({'folder': 'Dossier inconnu.'})
+    exiger_ecriture(folder, user)
+    return folder
+
+
+def dossier_cible(request):
+    """Le dossier où la demande dépose ses fichiers, lu du corps (``folder``) et
+    jugé une fois pour tous les dépôts : 400 absent, 404 inconnu, 403 en lecture seule."""
+    if not (voulu := request.data.get('folder')):
+        raise ValidationError({'folder': 'Le dossier cible est requis.'})
+    return exiger_dossier(Folder.objects.filter(
+        company=request.user.company, pk=_pk(voulu, 'folder')).first(), request.user)
+
+
+def document_lu(user, pk):
+    """Le document ``pk`` si ``user`` le lit, à sa place ou à la corbeille."""
+    siens = Document.objects.filter(pk=pk)
+    return siens.filter(pk__in=selectors.document_ids_visibles(user)).first() or siens.filter(
+        pk__in=selectors.documents_corbeille(user).values('pk')).first()
 
 
 class LienEcritureMixin:

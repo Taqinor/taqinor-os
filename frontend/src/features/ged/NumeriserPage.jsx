@@ -200,7 +200,7 @@ export default function NumeriserPage() {
                 </Select>
               </label>
 
-              <Input aria-label="Nom du document"
+              <Input aria-label="Nom du document" className="max-md:min-h-11"
                 placeholder="Nom du document (ex. Chantier Casablanca)"
                 value={nom} onChange={(e) => setNom(e.target.value)} />
               <Textarea aria-label="Description" rows={2}
@@ -302,8 +302,8 @@ export default function NumeriserPage() {
               aria-label="Fichiers à numériser"
               disabled={!hasCabinet || !folderId}
               onChange={(e) => setScanFiles(Array.from(e.target.files || []))}
-              className="text-[13px]" />
-            <label className="flex items-center gap-2 text-[12.5px]">
+              className="text-[13px] max-md:min-h-11" />
+            <label className="flex items-center max-md:min-h-11 gap-2 text-[12.5px]">
               <input type="checkbox" checked={separerLot}
                 onChange={(e) => setSeparerLot(e.target.checked)} />
               Séparer par page blanche ou QR (un document par séparateur, images)

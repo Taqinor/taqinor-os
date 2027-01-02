@@ -8,16 +8,17 @@
 }
 
 /* Grilles responsives de la page Paramètres : multi-colonnes au bureau,
-   une seule colonne sur téléphone (plus de débordement horizontal). */
+   une seule colonne sur téléphone (plus de débordement horizontal). Le
+   plancher en rem retire une colonne quand le texte est agrandi (200 %). */
 .pe-main {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
 }
-.pe-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-.pe-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; }
-.pe-grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 0.6rem; }
+.pe-grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(10rem, (100% - 0.8rem) / 2)), 1fr)); gap: 0.8rem; }
+.pe-grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, (100% - 1.2rem) / 3)), 1fr)); gap: 0.6rem; }
+.pe-grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(6.5rem, (100% - 1.8rem) / 4)), 1fr)); gap: 0.6rem; }
 .pe-grid-relance { display: grid; grid-template-columns: 1fr 110px; gap: 0.6rem; align-items: end; }
 
 /* Le bloc principal passe en 1 colonne tôt (la colonne droite descend). */
@@ -229,15 +230,83 @@
    cases (ovales). Dans les Paramètres (fenêtres comprises), ils gardent leur
    forme ; la zone tactile reste grande grâce au pseudo-élément invisible. */
 @media (pointer: coarse) {
-  body:has(.pe-settings-sidebar) :is([role="switch"], [role="checkbox"], [role="radio"]) {
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) :is([role="switch"], [role="checkbox"], [role="radio"]) {
     min-height: 0;
     position: relative;
   }
-  body:has(.pe-settings-sidebar) :is([role="switch"], [role="checkbox"], [role="radio"])::after {
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) :is([role="switch"], [role="checkbox"], [role="radio"])::after {
     content: "";
     position: absolute;
-    inset: -12px -4px;
+    inset: -13px -6px;
   }
+  /* Au doigt, 44 px au moins : champs, boutons d'icône, liens et volets. */
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content {
+    --control-h: 2.75rem;
+    --control-h-sm: 2.75rem;
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(button, a):not([role="switch"], [role="checkbox"], [role="radio"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) [role="checkbox"]::after {
+    inset: -14px;
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(select, input):not([type="checkbox"], [type="radio"], [type="file"], [type="range"]) {
+    min-height: 44px;
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(summary, label:has(> :is(input[type="checkbox"], [role="radio"])), .pe-lien-tactile) {
+    min-height: 44px;
+    align-content: center;
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content input[type="color"] {
+    width: 44px;
+    height: 44px;
+  }
+  /* Le lien est un élément de texte : sans cela, sa hauteur resterait celle du mot. */
+  .pe-lien-tactile { display: inline-block; line-height: 44px; }
+}
+/* Écran étroit ou texte agrandi (les rem suivent la taille du texte) : un
+   bouton passe à la ligne, rien ne sort de l'écran. */
+@media (max-width: 30rem) {
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(button, a.whitespace-nowrap):not([role]) {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--control-h-sm);
+    white-space: normal;
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(input, select, textarea, [role="combobox"]) {
+    max-width: 100%;
+  }
+}
+/* Téléphone avec le texte très agrandi : tout s'empile et passe à la ligne. */
+@media (max-width: 16rem) {
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(.flex, .inline-flex):not([role], [role="switch"] *) {
+    flex-wrap: wrap;
+    height: auto;
+    white-space: normal;
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(div, label, span, p, td, code, select, input) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+/* Dépôt de fichier au clavier : le champ est masqué, la zone montre le repère. */
+.pe-depot:has(input[type="file"]:focus-visible) [data-depot] {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* Une valeur choisie trop longue passe à la ligne au lieu d'être coupée. */
+body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content button[role="combobox"] {
+  height: auto;
+  min-height: var(--control-h);
+}
+body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content button[role="combobox"] > span {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 /* Grands tableaux : ils défilent dans leur cadre, les titres et la première

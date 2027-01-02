@@ -347,8 +347,6 @@ Une passe complète a comparé chaque écran aux maquettes (65 écarts relevés,
 dans la Semaine, un seul signal « hors ligne ». Ceux-ci restent, parce que la maquette et les textes de référence se
 contredisent, ou parce qu'il manque une donnée :
 
-- **Ligne de « Proposé »** : la raison écrite (« prochaine action de Chantier Benali ») répète le nom du projet, la
-  ligne tient sur trois étages. Les textes de référence exigent la raison ; la maquette ne la montre pas.
 - **Saisie** : la maquette montre un bouton micro ; la conception dit « micro du clavier ». Le bouton de dictée de
   l'ERP envoie l'audio à Google : il n'a pas été ajouté.
 - **À trier et Recherche** : « Dicté · hier 19:12 », « Noté · lun. 23 » — le serveur ne sert ni la date de création

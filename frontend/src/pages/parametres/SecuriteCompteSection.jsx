@@ -16,6 +16,9 @@ import { frenchError } from '../../lib/frenchError'
 import { Card, CardContent, Button, Input, Spinner } from '../../ui'
 import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
 
+const tropDEssais = (err) => (err?.response?.status === 429
+  ? `Trop d'essais. Recommencez dans ${attenteDemandee(err)}.` : null)
+
 // Mot de passe et double vérification servent aussi à « Mon compte » (TP-01), qui
 // les affiche en version « sobre » (mots simples, un seul bouton doré).
 
@@ -43,9 +46,8 @@ export function MotDePasse({ sobre = false }) {
       }, { suppressErrorToast: true }) // le refus se lit au-dessus du formulaire, une fois
       setCurrent(''); setNext(''); setConfirm(''); setDone(true)
     } catch (err) {
-      setError(err?.response?.status === 429
-        ? `Trop d'essais. Recommencez dans ${attenteDemandee(err)}.`
-        : frenchError(err, "Le mot de passe n'a pas changé. Recommencez dans une minute."))
+      setError(tropDEssais(err)
+        || frenchError(err, "Le mot de passe n'a pas changé. Recommencez dans une minute."))
     } finally { setBusy(false) }
   }
 
@@ -133,7 +135,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
   useEffect(() => { loadStatus() }, [])
 
   const errMsg = (e, fallback) =>
-    e?.response?.data?.detail || fallback
+    tropDEssais(e) || e?.response?.data?.detail || fallback
 
   // Démarre la configuration : récupère un secret + l'URI otpauth (QR).
   const startSetup = async () => {
@@ -169,7 +171,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
       await api.post('/auth/2fa/disable/', {
         code: disableCode.trim() || undefined,
         password: disablePwd || undefined,
-      })
+      }, { suppressErrorToast: true })
       setDisableCode(''); setDisablePwd('')
       loadStatus()
     } catch (e) {
@@ -201,10 +203,10 @@ export function DoubleAuthentification({ sobre = false, children }) {
           </p>
         )}
 
-        {error && (
-          <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            <ShieldAlert className="size-4 shrink-0" /> <span>{error}</span>
-          </div>
+        {error && !enabled && !setup && (
+          <p role="alert" className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <ShieldAlert className="size-4 shrink-0" aria-hidden="true" /> {error}
+          </p>
         )}
 
         {/* État courant (la version sobre le dit dans sa phrase d'en-tête) */}
@@ -224,7 +226,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
 
         {/* ── Cas 1 : 2FA désactivé, pas en configuration → bouton Activer ── */}
         {!enabled && !setup && !recovery && (
-          <Button type="button" variant={sobre ? 'outline' : 'default'}
+          <Button type="button" variant={sobre ? 'outline' : 'default'} className="min-h-11"
                   onClick={startSetup} loading={busy} disabled={busy}>
             {sobre ? 'Activer' : 'Activer la double vérification'}
           </Button>
@@ -232,7 +234,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
 
         {/* ── Cas 2 : configuration en cours → QR/secret + confirmation ── */}
         {!enabled && setup && (
-          <ActiverDoubleVerification setup={setup} code={code} setCode={setCode} occupe={busy}
+          <ActiverDoubleVerification setup={setup} code={code} setCode={setCode} occupe={busy} erreur={error}
                                      onValider={enable} onAnnuler={cancelSetup} sobre={sobre} />
         )}
 
@@ -250,34 +252,39 @@ export function DoubleAuthentification({ sobre = false, children }) {
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <div className="mb-1 text-sm font-medium text-foreground">Code à 6 chiffres</div>
+                <label htmlFor="retrait-code" className="mb-1 block text-sm font-medium text-foreground">Code à 6 chiffres</label>
                 <Input
+                  id="retrait-code"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'retrait-erreur' : undefined}
                   value={disableCode}
                   onChange={e => setDisableCode(e.target.value)}
                   placeholder="123456"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  aria-label="Code à 6 chiffres"
-                  className="w-32 font-mono"
+                  className="min-h-11 w-32 font-mono"
                 />
               </div>
               <span className="pb-2 text-[13px] text-muted-foreground">ou</span>
               <div>
-                <div className="mb-1 text-sm font-medium text-foreground">Mot de passe</div>
+                <label htmlFor="retrait-mot-de-passe" className="mb-1 block text-sm font-medium text-foreground">Mot de passe</label>
                 <Input
+                  id="retrait-mot-de-passe"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'retrait-erreur' : undefined}
                   type="password"
                   value={disablePwd}
                   onChange={e => setDisablePwd(e.target.value)}
                   autoComplete="current-password"
-                  aria-label="Mot de passe"
-                  className="w-44"
+                  className="min-h-11 w-44"
                 />
               </div>
-              <Button type="button" variant="destructive" onClick={disable}
+              <Button type="button" variant="destructive" className="min-h-11" onClick={disable}
                       loading={busy} disabled={busy || (!disableCode.trim() && !disablePwd)}>
                 Désactiver
               </Button>
             </div>
+            {error && <p id="retrait-erreur" role="alert" className="mt-2 text-sm font-medium text-destructive">{error}</p>}
           </div>
         )}
         {children}

@@ -30,4 +30,4 @@ class QuiOuvreView(APIView):
         return Response([
             {'nom': c.get_full_name() or c.username,
              'role': c.role.nom if c.role else 'Administrateur'}
-            for c in comptes if not c.acces_termine])
+            for c in comptes])

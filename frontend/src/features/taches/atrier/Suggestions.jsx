@@ -72,7 +72,8 @@ export function SuggereParLErp({ onAjoutee, onRetiree, onEchec, relire = 0 }) {
       .then((r) => { if (courant) { const { results } = r.data; setSuggestions(results ?? []); setEchec(''); onEchec?.(false) } })
       .catch((err) => {
         if (!courant) return
-        if (onEchec && estEnLigne()) onEchec(true)
+        if (!estEnLigne()) return // « Hors ligne » est déjà dit : rien de plus, la section se relit au retour
+        if (onEchec) onEchec(true)
         else setEchec(frenchError(err))
       })
     return () => { courant = false }

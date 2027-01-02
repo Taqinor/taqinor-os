@@ -92,6 +92,7 @@ const portailApi = {
   // PT-24 — « Votre dossier », la page par lien du client (contrat dossier_client.json).
   dossier: {
     lire: (token) => api.get(`/public/portail/dossier/${token}/`, { suppressErrorToast: true }),
+    demanderNouveauLien: (token) => api.post(`/public/portail/dossier/${token}/nouveau-lien/`, null, { suppressErrorToast: true }),
     facturePdfUrl: (token, id) => `/api/django/public/portail/dossier/${token}/factures/${id}/pdf/`,
     // PT-33 — `{type: 'modifier'|'refuser', motif, texte}`.
     repondreDevis: (token, id, reponse) =>
@@ -204,6 +205,8 @@ const portailApi = {
     comptes: {
       liste: (params) => api.get('/portail/comptes-portail/', { params }),
       creer: (payload) => api.post('/portail/comptes-portail/', payload),
+      // N2 — la ligne et l'accès en une seule demande ; refaite, elle rend le même accès.
+      ouvrirAcces: (client) => api.post('/portail/comptes-portail/ouvrir-acces/', { client }, { timeout: 60000 }),
       patch: (id, payload) => api.patch(`/portail/comptes-portail/${id}/`, payload),
       provisionnerAcces: (id) =>
         api.post(`/portail/comptes-portail/${id}/provisionner-acces/`, {}),
@@ -218,6 +221,8 @@ const portailApi = {
     acceptationsDevis: {
       liste: (params) => api.get('/portail/acceptations-devis-portail/', { params }),
     },
+    // ACT-1 — ce que les clients font par leurs liens.
+    activiteClients: { liste: () => api.get('/portail/activite-clients/') },
     // BUR-5 — les virements que les clients disent avoir faits.
     virementsAnnonces: { liste: () => api.get('/portail/virements-annonces/') },
     paiementsFacture: {

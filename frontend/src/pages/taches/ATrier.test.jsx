@@ -281,6 +281,25 @@ describe('TCH86 — écran À trier', () => {
     expect(api.listerSuggestions).toHaveBeenCalledTimes(2)
   })
 
+  it('hors ligne : une phrase calme, ni bandeau ni rouge (même pour les suggestions) ; au retour, tout se lit seul', async () => {
+    const reseau = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      api.listerToutesLesTaches.mockRejectedValue(new Error('Network Error'))
+      api.listerSuggestions.mockRejectedValue(new Error('Network Error'))
+      monter()
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByText('Rien à trier')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+      api.listerToutesLesTaches.mockImplementation(({ vue }) => Promise.resolve(vue === 'quelque_jour' ? RESERVE : TACHES))
+      api.listerSuggestions.mockResolvedValue({ data: { results: [] } })
+      reseau.mockReturnValue(true)
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      expect(await screen.findByText('Appeler Karim')).toBeInTheDocument()
+      expect(screen.queryByText("S'affichera au retour du réseau.")).toBeNull()
+    } finally { reseau.mockRestore() }
+  })
+
   it('TT-59 — les suggestions seules en échec : le même bandeau', async () => {
     api.listerSuggestions.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
     monter()

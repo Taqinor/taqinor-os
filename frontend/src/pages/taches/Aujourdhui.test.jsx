@@ -246,6 +246,51 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
       expect(await screen.findByText('Devis Settat (relu)')).toBeInTheDocument()
     })
 
+    it('cochée hors ligne, la tâche est comptée tout de suite (« {n} faites »), comme en ligne', async () => {
+      servir(donnees())
+      monterConnecte()
+      await screen.findByText('Devis Settat')
+      const avant = donnees().progression.faites
+      const progression = () => document.querySelector('button.progression')
+      expect(progression()).toHaveTextContent(new RegExp(`^${avant}\\b`))
+      fixerEnLigne(false)
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Marquer « Timbres » comme faite' }))
+      await waitFor(() => expect(progression()).toHaveTextContent(new RegExp(`^${avant + 1}\\b`)))
+    })
+
+    it('ouverte sans réseau, rien de gardé pour ce jour : « S\'affichera au retour du réseau. », puis la journée se lit seule', async () => {
+      fixerEnLigne(false)
+      servir(() => Promise.reject(new Error('Network Error')))
+      monterConnecte()
+      expect(await screen.findByText("S'affichera au retour du réseau.")).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+      servir(donnees())
+      await act(async () => { fixerEnLigne(true); window.dispatchEvent(new Event('online')) })
+      expect(await screen.findByText('Devis Settat')).toBeInTheDocument()
+      expect(screen.queryByText("S'affichera au retour du réseau.")).toBeNull()
+    })
+
+    it('app rouverte sans réseau : la journée gardée porte encore ce qui attend dans la file (coche comptée, « → … »)', async () => {
+      const { ecrireJournee } = await import('../../features/taches/horsligne/cacheJournee')
+      const { enfilerCoche, enfilerReport } = await import('../../features/taches/horsligne/captureQueue')
+      const { aujourdhuiIso } = await import('../../features/taches/lib/textes')
+      const gardee = { ...donnees(), jour: aujourdhuiIso() }
+      ecrireJournee(42, 7, gardee.jour, gardee, new Date())
+      const toutes = [...gardee.essentiel, ...gardee.journee]
+      const timbres = toutes.find((t) => t.titre === 'Timbres')
+      const devis = toutes.find((t) => t.titre === 'Devis Settat')
+      definirCompteFile(42, 7)
+      await enfilerCoche(timbres.id)
+      await enfilerReport(devis.id, { jour_prevu: '2099-01-05', moment: '', quelque_jour: false, lock_version: 1 })
+      fixerEnLigne(false)
+      servir(() => Promise.reject(new Error('Network Error')))
+      monterConnecte()
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Marquer « Timbres » comme faite' })).toBeChecked())
+      const ligne = document.querySelector(`[data-ligne="tache:${devis.id}"]`)
+      await waitFor(() => expect(ligne.querySelector('.estampille')).toHaveTextContent(/^→ /))
+      expect((await file.pending()).map((op) => op.op_type)).toEqual(['cocher', 'reporter'])
+    })
+
     it('R2-008b — une tâche ajoutée hors ligne apparaît tout de suite, grisée « En attente d’envoi » (lue dans la file)', async () => {
       servir(donnees())
       monterConnecte()
