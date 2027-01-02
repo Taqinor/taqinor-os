@@ -50,7 +50,9 @@ Sans connexion, compte désactivé ou dernier jour d'accès passé : **401 sur l
 | Contrôle | Essai |
 |---|---|
 | Sans « Gérer les utilisateurs », aucune écriture ; la lecture reste | `tests_asec10_users_gerer.py` : `test_sans_code_ecriture_refusee`, `test_lecture_inchangee` |
-| Gestes urgents : ni sans le droit, ni sur un Directeur, ni ailleurs, ni sur soi | même module : `test_gardes_des_gestes_urgents`, `test_telephone_perdu` |
+| Gestes urgents : ni sans le droit, ni sur un rang supérieur, ni ailleurs | même module : `test_gardes_des_gestes_urgents`, `test_telephone_perdu` |
+| Administrateur face à un Directeur : il le débloque (voir « À trancher »), mais ni déconnexion, ni double vérification, ni mot de passe | même module : `test_un_administrateur_debloque_un_directeur_sans_prendre_son_compte` |
+| Dernier Directeur jamais fermé ; un accès terminé ou qui va finir, un compte inactif ou un compte client ne comptent pas | `apps/identity/tests/test_scim_users.py` `test_l_annuaire_ne_desactive_jamais_le_dernier_directeur` ; comptes sans connexion : `tests_ntsec25_dormant.py` `test_command_garde_un_directeur_qui_peut_encore_entrer` |
 | Invitation : ni rôle plus large, ni lien d'un Directeur pour un gérant | même module : `InvitationTests.test_gardes_de_droit_de_rang_et_de_societe` |
 | Fin d'accès : jamais la sienne, ni celle d'un Directeur sans en être un | même module : `test_fin_d_acces_gardee` |
 | « Double vérification » d'un collègue : seulement pour un gérant | `MatriceAccesTests.test_la_double_verification_d_autrui_se_lit_avec_le_droit_de_gerer` |
@@ -203,6 +205,7 @@ Rejouer un essai, depuis `backend/django_core` : `python manage.py test authenti
 ## 10. À trancher, et limites connues
 
 - **À trancher** : la clé d'API d'une personne dont le rôle est réduit reste active, avec ses portées d'origine. La couper arrêterait les outils branchés dessus.
+- **À trancher** : un Administrateur doit-il pouvoir débloquer le compte d'un Directeur après trop d'essais ratés ? Il le peut aujourd'hui. Les règles écrites (D-CHL5-73, 89, 95) lui refusent le mot de passe, l'e-mail, la déconnexion, le retrait du rôle et la fermeture d'un Directeur, mais ne parlent pas du déblocage, qui ne lui donne aucun pouvoir. L'interdire laisserait un Directeur seul attendre la fin du blocage.
 - Inviter n'a pas de limite propre : il faut déjà être gérant connecté.
 - Le numéro ajouté à un identifiant (`salma.b2`) laisse deviner que `salma.b` existe quelque part ; les identifiants sont uniques pour toutes les sociétés.
 - Les durées réelles n'ont pas été mesurées sur le serveur : l'essai compte les calculs, il ne chronomètre pas.

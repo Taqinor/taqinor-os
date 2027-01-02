@@ -5,12 +5,12 @@ import { Badge, Button, Card, CardContent, EmptyState, toast } from '../../ui'
 import { ChargementPage, ErreurChargementReessayer } from '../../ui/ChargementPage'
 import { PageHeader } from '../../ui/PageHeader'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
-import { formatDateTime } from '../../lib/format'
 import { frenchError } from '../../lib/frenchError'
 import { useConfirmDialog } from '../../ui/confirm'
 import api from '../../api/axios'
 import AlerteAppareil from './AlerteAppareil'
 import AppareilsRetenus from './AppareilsRetenus'
+import { jourEtHeure } from './quandEnMots'
 
 /* D-PP-18 — « Mes appareils » : où mon compte est encore ouvert, et le moyen
    de le fermer. Ouverte à tous les comptes ; l'alerte « nouvel appareil » y
@@ -94,7 +94,7 @@ export default function MesAppareilsPage() {
                       {a.is_current && <Badge tone="success">Cet appareil</Badge>}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Connecté le {formatDateTime(a.created_at)}
+                      Connecté {jourEtHeure(a.created_at)}
                       {a.ip_address ? ` · adresse ${a.ip_address}` : ''}
                     </p>
                   </div>

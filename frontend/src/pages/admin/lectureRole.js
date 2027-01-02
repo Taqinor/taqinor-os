@@ -35,6 +35,12 @@ const DOMAINE_DU_DROIT = new Map(PERMISSION_GROUPS.flatMap((g) => g.codes.map((c
 export const porteeDuRole = (droits) => (droits.has('roles_gerer')
   ? null : PORTEES.find(([code]) => droits.has(code)) ?? null)
 
+/** De la plus étroite (1) à la plus large (4, toute la société). */
+export const largeurDePortee = (droits) => {
+  const portee = porteeDuRole(droits)
+  return PORTEES.length + 1 - (portee ? PORTEES.indexOf(portee) + 1 : 0)
+}
+
 /** `{ voit, fait, jamais }` : trois listes de phrases courtes. */
 export function roleEnClair(role) {
   const droits = new Set(role.permissions ?? [])

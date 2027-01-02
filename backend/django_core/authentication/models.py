@@ -819,9 +819,9 @@ class LienMotDePasse(models.Model):
         related_name='liens_mot_de_passe',
     )
     nature = models.CharField(
-        max_length=12, default=OUBLI,
+        max_length=12, default=OUBLI, db_default=OUBLI,
         choices=[(OUBLI, 'Mot de passe oublié'), (INVITATION, 'Invitation')])
-    adresse = models.CharField(max_length=254, blank=True, default='')
+    adresse = models.CharField(max_length=254, blank=True, default='', db_default='')
     role = models.ForeignKey(
         'roles.Role',
         on_delete=models.SET_NULL,
