@@ -19,7 +19,18 @@ const suiviApi = {
     '/crm/relance-etapes/absences/apercu/', { params: { utilisateur, date_debut, date_fin }, ...SILENCE }),
   declarerAbsence: (corps) => api.post('/crm/relance-etapes/absences/', corps, SILENCE),
   retirerAbsence: (id) => api.delete(`/crm/relance-etapes/absences/${id}/`, SILENCE),
+  // L5S-188 / L5S-189 — les signaux de suivi (remarque, demande de décision, numéro à corriger). Rien ne part au client.
+  signaux: ({ lead, statut, type } = {}) => api.get('/crm/signaux-suivi/', { params: { lead, statut, type }, ...SILENCE }),
+  creerSignal: ({ lead, etape = null, type, texte }) => api.post('/crm/signaux-suivi/', { lead, etape, type, texte }, SILENCE),
+  traiterSignal: (id, reponse) => api.post(`/crm/signaux-suivi/${id}/traiter/`, { reponse }, SILENCE),
+  // L5S-190 — une ouverture du script : un envoi, jamais bloquant ; les compteurs ne portent aucun nom de personne.
+  noterOuvertureScript: ({ lead, script_cle }) => api.post('/crm/scripts/ouvertures/', { lead, script_cle }, SILENCE),
+  compteursScripts: (depuis) => api.get('/crm/scripts/ouvertures/compteurs/', { params: { depuis }, ...SILENCE }),
 }
+
+/** Les types et la longueur d'un signal, tels que le serveur les sert. */
+export const TYPES_SIGNAL = ['remarque', 'decision', 'numero_a_corriger']
+export const LONGUEUR_SIGNAL = 500
 export default suiviApi
 
 /** Les lignes de `relance-etapes/`, que le serveur rend entières (`pagination_class = None`) : une réponse
