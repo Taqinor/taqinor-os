@@ -31,7 +31,7 @@ Geste : chantier réceptionné, acompte de 7 200 émis, reste 16 800 ; « Révis
 Correction à la note du propriétaire : une version ENVOYÉE a bien une ligne, mais pas « à facturer ». Une version BROUILLON n'en a aucune. Les deux écrans se contredisent pendant la révision.
 
 **M3. La vente quitte la liste de la commerciale quand le directeur révise son devis, si le devis n'a pas de lead.**
-Geste : devis sans lead créé par la commerciale ; le directeur le révise, puis l'accepte. Vu : ligne à 16 800,00 chez le directeur, **absente** chez la commerciale. Témoin : révisé par elle-même, la ligne reste chez les deux. La nouvelle version porte le nom de celui qui révise. Le cas avec lead n'a pas été joué ; d'après le code, le responsable du lead garde la ligne.
+Geste : devis sans lead créé par la commerciale ; le directeur le révise, puis l'accepte. Vu : ligne à 16 800,00 chez le directeur, **absente** chez la commerciale. Témoin : révisé par elle-même, la ligne reste chez les deux. La nouvelle version porte le nom de celui qui révise. Avec un lead dont elle est responsable, rejoué : la ligne reste chez elle à 16 800,00, même révisée par le directeur.
 
 **M4. Téléphone (390 px) : la boîte « Facturer » est coupée à droite.** Existe déjà : même mesure depuis la liste des devis, fichier non touché par le lot.
 Vu : contenu de 408 px dans 390. « MAD » coupé sur les cinq montants ; interrupteurs « Émettre tout de suite » et « Déjà payé » hors écran (372 à 408) ; « Créer la facture » coupé (280 à 408). Atteignable en faisant glisser de côté. C'est le geste principal de deux groupes de la page.
@@ -87,7 +87,7 @@ Au départ. Total du groupe (API) = somme des lignes de `?groupe=`, au centime. 
 
 ### 3. « Relancer » : VU JUSTE pour les devis, FAUX pour les factures (M1)
 
-Toutes les lignes, deux rôles : « Relancer » présent quand `whatsapp-preview` répond 200, absent avec sa raison sinon. Pour les factures, vérifié en cliquant les lignes F1 et F4 et par le code ; le balayage systématique n'a couvert que les devis.
+Toutes les lignes de devis et de factures, deux rôles : « Relancer » présent quand le serveur répond 200, absent avec sa raison quand il refuse. Le seul défaut est le cas que le serveur accepte à tort ou à raison (M1).
 
 | Cas (devis) | Dit par la ligne |
 |---|---|
@@ -107,7 +107,7 @@ Sans motif : noté, ligne partie, compte de 21 à 20. Avec « Concurrent » : mo
 
 ### 5. Ouvrir la fiche nommée : VU JUSTE
 
-Six lignes, deux rôles. Facture et devis : ligne nommée encadrée dans sa liste. Chantier : sa fiche. « Ouvrir le devis » depuis un chantier mène à `?devis=12`, le bon devis par son numéro ; son encadrement n'a pas été relevé.
+Six lignes, deux rôles. Facture et devis : ligne nommée encadrée dans sa liste. Chantier : sa fiche. « Ouvrir le devis » depuis un chantier mène au bon devis, visible à l'écran pour les deux rôles.
 
 ### 6. Menu, « Plus », anciennes adresses : VU JUSTE
 
