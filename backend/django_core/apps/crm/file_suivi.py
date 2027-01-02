@@ -876,7 +876,37 @@ def lire_la_file(qs, serialiser, request, exemples):
         ligne_servie(lignes[e.pk], g, e) for g, e in voulues]}
     if limite is not None:
         reponse['curseur_suivant'] = suite
+        reponse['results'], reponse['suites_par_type'] = partager_les_suites(
+            reponse['results'])
     return reponse, (rangees, calendrier)
+
+
+def partager_les_suites(lignes):
+    """L5S-227 — ``(lignes, suites_par_type)`` : par pages, ``suites`` (un
+    quart du poids d'une ligne, répété d'une ligne à l'autre) sort de la
+    ligne. Chaque jeu de suites est servi UNE fois dans ``suites_par_type`` ;
+    la ligne n'en porte que la référence, ``suites_ref`` — le type d'étape,
+    suivi de « ~2 », « ~3 »… quand deux étapes du même type n'ont pas les
+    mêmes suites (dernière étape du plan, fiche au Froid) ; ``None`` quand
+    l'étape n'annonce rien."""
+    jeux, refs, par_type, servies = {}, {}, {}, []
+    for ligne in lignes:
+        ligne = dict(ligne)
+        suites = ligne.pop('suites', None) or {}
+        ref = None
+        if suites:
+            empreinte = (ligne.get('type_etape') or '', json.dumps(
+                suites, sort_keys=True))
+            ref = refs.get(empreinte)
+            if ref is None:
+                rang = par_type[empreinte[0]] = par_type.get(
+                    empreinte[0], 0) + 1
+                ref = refs[empreinte] = empreinte[0] + (
+                    f'~{rang}' if rang > 1 else '')
+                jeux[ref] = suites
+        ligne['suites_ref'] = ref
+        servies.append(ligne)
+    return servies, jeux
 
 
 def lire_les_faites(qs, serialiser, request, exemples):

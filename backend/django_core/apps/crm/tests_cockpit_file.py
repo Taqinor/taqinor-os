@@ -1245,8 +1245,44 @@ class PagesDeLaFileTests(_Base):
         self.assertEqual(servis, attendus)
         self.assertEqual(pages[0]['count'], 393)
         self.assertEqual(pages[1]['count'], 391)
-        self.assertEqual(pages[0]['results'], entiere['results'][:50])
+        self.assertEqual(self._relues(pages[0]), entiere['results'][:50])
         self.assertEqual(pages[0]['file'], entiere['file'])
+
+    @staticmethod
+    def _relues(page):
+        """Les lignes d'une page, ``suites`` remises à la place de leur
+        référence : la forme de la file servie sans ``limite``."""
+        return [{cle: valeur for cle, valeur in ligne.items()
+                 if cle != 'suites_ref'}
+                | {'suites': page['suites_par_type'].get(
+                    ligne['suites_ref'], {})}
+                for ligne in page['results']]
+
+    def test_par_pages_les_suites_sont_servies_une_fois_par_type(self):
+        """L5S-227 — ``suites`` pèse un quart de la ligne et se répète : par
+        pages, la ligne ne porte que ``suites_ref`` et le bloc
+        ``suites_par_type`` porte chaque jeu de suites une seule fois."""
+        self._semer(120)
+        entiere = self._get().data['results'][:50]
+        page = self._get(limite=50).data
+        for ligne in page['results']:
+            self.assertNotIn('suites', ligne)
+        self.assertEqual(self._relues(page), entiere)
+        jeux = page['suites_par_type']
+        self.assertLess(len(jeux), 10)
+        self.assertEqual(len({json.dumps(j, sort_keys=True)
+                              for j in jeux.values()}), len(jeux))
+        for ligne in page['results']:
+            self.assertTrue(
+                (ligne['suites_ref'] or '').startswith(ligne['type_etape']))
+        self.assertNotIn('suites_par_type', self._get().data)
+
+    def test_la_premiere_page_de_400_etapes_pese_moins_de_150_ko(self):
+        self._semer(400)
+        entiere = len(self._get().content)
+        page = len(self._get(limite=50).content)
+        self.assertLess(page, 150_000)
+        self.assertLess(page * 6, entiere)
 
     def test_les_requetes_sont_les_memes_pour_50_et_393(self):
         def mesurer():
