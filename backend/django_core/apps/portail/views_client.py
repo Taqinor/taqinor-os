@@ -36,12 +36,13 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
 
 from apps.roles.permissions import IsPortalClientUser, portal_scope_id
 from core.champs_stricts import entier_ou_400
 
 from . import renvois, services
+from .pannes_par_lien import MaPanneParLienSerializer, pannes_par_lien
+from .plafonds import PlafondDemandesSav, PlafondInvitations
 from .serializers import (
     AccepterDevisPortailReponseSerializer,
     AccepterDevisPortailRequeteSerializer,
@@ -211,7 +212,7 @@ def tableau_de_bord_client(request):
     resume = resume_portail_client(company, client_id)
     resume['tickets_ouverts'] = MesDemandesSavPortailViewSet()._mes_demandes(request).filter(
         statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count() + sum(
-            p['ouverte'] for p in _pannes_par_lien(request))
+            p['ouverte'] for p in pannes_par_lien(*_scope(request), request.user))
     chantier_id = request.query_params.get('chantier')
     jalon = None
     if chantier_id:
@@ -1080,32 +1081,6 @@ class MesDemandesSavPortailFilEntreeSerializer(serializers.Serializer):
     auteur = serializers.CharField(allow_blank=True)
 
 
-class MaPanneParLienSerializer(serializers.Serializer):
-    """Question J — une panne signalée depuis le lien de suivi, en lecture."""
-    ticket_id = serializers.IntegerField()
-    reference = serializers.CharField()
-    description = serializers.CharField()
-    statut = serializers.CharField()
-    statut_display = serializers.CharField()
-    ouverte = serializers.BooleanField()
-    chantier_id = serializers.IntegerField(allow_null=True)
-    date_creation = serializers.DateTimeField()
-    suivi = serializers.CharField(allow_null=True)
-
-
-def _pannes_par_lien(request):
-    """Celles du client connecté, sans celles qui sont déjà une de ses demandes. La page du
-    ticket laisse répondre : un compte en lecture seule n'en reçoit pas l'adresse."""
-    from apps.sav.signalement_client import pannes_signalees_par_lien
-
-    from .models import DemandeTicketPortail
-    company, client_id = _scope(request)
-    deja = set(DemandeTicketPortail.objects.filter(
-        company=company, client_id=client_id, ticket_id__isnull=False).values_list('ticket_id', flat=True))
-    pannes = [p for p in pannes_signalees_par_lien(company, client_id) if p['ticket_id'] not in deja]
-    return pannes if services.peut_ecrire_portail_client(request.user) else [{**p, 'suivi': None} for p in pannes]
-
-
 class MesDemandesSavPortailViewSet(viewsets.ViewSet):
     """AUD525 — « Mes demandes SAV » : la surface CLIENT de FG233.
 
@@ -1167,7 +1142,7 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
     def list(self, request):
         return Response({
             'results': [self._ligne(d) for d in self._mes_demandes(request)],
-            'pannes': _pannes_par_lien(request)})
+            'pannes': pannes_par_lien(*_scope(request), request.user)})
 
     @extend_schema(parameters=[_ID_DEMANDE_SAV])
     def retrieve(self, request, pk=None):
@@ -1563,22 +1538,6 @@ _ID_INVITATION = OpenApiParameter(
     name='id', type=OpenApiTypes.INT, location=OpenApiParameter.PATH,
     description="Identifiant de l'invitation/membre d'équipe portail.",
 )
-
-
-class _PlafondEcriture(UserRateThrottle):
-    """SEC-10 — par compte : chaque invitation part en e-mail au nom de la société, chaque
-    demande prévient le bureau. Large pour une personne, étroit pour une boucle."""
-
-    def get_rate(self):
-        return self.taux
-
-
-class PlafondInvitations(_PlafondEcriture):
-    scope, taux = 'portail_invitations', '20/hour'
-
-
-class PlafondDemandesSav(_PlafondEcriture):
-    scope, taux = 'portail_demandes_sav', '30/hour'
 
 
 class MonEquipePortailViewSet(viewsets.ViewSet):
