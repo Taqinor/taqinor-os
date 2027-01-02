@@ -70,7 +70,7 @@ Les recommandations du tableau datent d'avant sa réponse ; il a tout pris, F8 c
 | F1 | Le lundi, seul celui de la semaine part ; il porte aussi le « nouveau depuis » et ferme celui du vendredi | `test_le_lundi_un_seul_recapitulatif` |
 | F2 | Le téléphone a reçu l'alerte : pas d'e-mail. Envoi raté ou aucun appareil : l'e-mail part | `test_le_telephone_a_recu_l_alerte_pas_d_email`, `test_sans_telephone_chaque_email_part` |
 | F3 | La ligne « Lead non contacté » arrive sans sonner si l'alerte de 5 min a sonné ; un prospect jamais annoncé sonne | `test_lead_non_contacte_ne_sonne_pas_une_seconde_fois` |
-| F4 | « 3 devis à relancer », un push et un e-mail qui nomme les clients ; raté, il se reprend une fois | `test_les_devis_a_relancer_du_matin_en_un_seul_envoi`, `test_un_envoi_groupe_rate_se_reprend_une_fois` |
+| F4 | « 3 devis à relancer », un push et un e-mail qui nomme les clients ; raté, il se reprend en un seul envoi, avec les devis encore ouverts | `test_les_devis_a_relancer_du_matin_en_un_seul_envoi`, `test_un_envoi_groupe_rate_se_reprend_en_un_seul_envoi` |
 | F5 | Ni sonnerie ni e-mail, ligne classée ; le message part s'il signale des prospects que personne ne suit | `test_aucune_relance_due_n_est_plus_envoye` |
 | F6 | « Tâches : 3 prévues aujourd'hui. » dans le récapitulatif ; le message de 8 h 30 garde sa ligne et ne sonne plus. Sans récapitulatif ce jour-là, il sonne | `test_le_plan_du_matin_rejoint_le_recapitulatif`, `test_un_plan_que_le_recapitulatif_n_a_pas_dit_sonne` |
 | F7 | « Rappel : 6 prospects confiés », un envoi, six lignes | `test_les_rappels_du_matin_sonnent_une_fois` |
@@ -91,3 +91,33 @@ Le calendrier par défaut est du lundi au vendredi, de 8 h 30 à **20 h**. C'est
 
 Chaque prospect du week-end sonne encore séparément à l'ouverture. Un client qui demande qu'on le rappelle sonne toujours tout de suite, jour et nuit.
 Un prospect qui attend depuis le vendredi soir a donc attendu environ 60 heures au moment où le téléphone sonne.
+
+## Le lundi matin de la commerciale, à 390 px, après un week-end de prospects retenus
+Rejoué sur la base d'essai, du vendredi 8 janvier 15 h au lundi 11 à 10 h, le lundi compté comme ouvré (il est férié en vrai). Quatre prospects confiés (vendredi 21 h 40, samedi 12 h 10 et 16 h 40, dimanche 17 h), un client qui demande un rappel (dimanche 19 h), un devis rouvert, une facture en retard.
+
+| Heure | Le téléphone | La cloche, de haut en bas |
+|---|---|---|
+| Week-end | sonne une fois : la demande de rappel, dimanche 19 h | chaque prospect y est dès son arrivée |
+| 8 h 20 (`lundi-8h20-tel.png`) | rien | **le client à rappeler en premier**, puis les quatre prospects, nom, ville, « Yassine vous confie ce prospect » |
+| 8 h 30 | 6 envois : 4 prospects, relances, facture | |
+| 8 h 35 | 4 envois : « sans premier contact », un par prospect | |
+| 8 h 45 (`lundi-8h45-tel.png`) | | quatre cartes rouges « attend depuis 5 min », les relances, la facture, et **le client à rappeler en septième** |
+
+Corrigé ici : « Lead non contacté », écrit pendant le week-end, sonnait en plus de l'arrivée (3 envois de trop à 8 h 30 : 9 → 6), `test_lundi_le_prospect_du_week_end_ne_sonne_pas_deux_fois` ; la carte rouge cachait le nom entier et la ville, elle dit maintenant « Aussi : Nouveau lead assigné — Ghita Chraibi, Tanger » (`NotificationBell.test.jsx`). Aucun défilement horizontal. Le texte et l'heure des cartes rouges sont à CRM (CRM-3, CRM-6).
+
+**À décider, rien n'est construit.**
+- **L1.** Un client qui demande un rappel reste en tête de « À faire » tant que sa ligne est ouverte. Avis : oui.
+- **L2.** À l'ouverture, les prospects retenus font un seul envoi, « 4 prospects confiés », les lignes restant séparées, comme F4 et F7. Avis : oui, 3 envois de moins ce lundi-là.
+
+## Relecture neuve de K1, K2 et F1 à F8
+Personne ne peut toucher la ligne d'un autre, ni dans sa société ni dans une autre ; aucun « à faire » ouvert ne se perd ; demande de rappel et alerte de sécurité sonnent le week-end. Une approbation attend l'ouverture, comme avant F8. Neuf défauts trouvés, corrigés ; chaque test est rouge sans la correction (le premier couvre deux défauts, le dernier aussi).
+
+| Défaut | Test |
+|---|---|
+| Rouvrir une information de plus de 60 jours la faisait disparaître ; une information reportée pouvait être archivée avant son retour | `test_une_vieille_information_rouverte_ou_reportee_reste` |
+| Envoi groupé raté : seule la première ligne se reprenait, et si elle était traitée les autres ne sonnaient jamais | `test_un_envoi_groupe_rate_se_reprend_en_un_seul_envoi` |
+| Après une fermeture de plus de 4 jours, un envoi raté ne se reprenait pas | `test_apres_un_long_pont_un_envoi_rate_se_reprend` |
+| Après plus de 15 jours, un prospect ne sonnait jamais (60 jours maintenant) | `test_un_prospect_d_avant_trois_semaines_de_conges_sonne` |
+| Arrivé à 8 h 20, il sonnait à 8 h 35 | `test_arrive_juste_avant_l_ouverture_il_sonne_a_l_ouverture` |
+| Récapitulatif coupé : le plan du matin ne sonnait plus non plus | `test_le_plan_sonne_si_le_recapitulatif_ne_sonne_plus` |
+| Avec des heures personnelles, un prospect reporté sonnait plus tard que demandé, et le premier d'un groupe jamais | `test_des_prospects_reportes_sonnent_a_l_heure_demandee` |
