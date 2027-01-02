@@ -459,8 +459,8 @@ class RefusAnnulerTests(_MotsServis):
         rien, date, lead = 'statut', 'traite_le', 'lead'
         # L5S-238 — les phrases EN ENTIER (celles-ci et les quatre suivantes).
         self.assertEqual(self.servis, [
-            (rien, "Cette étape n'a pas été traitée par quelqu'un : il n'y a "
-                   'rien à annuler.'),
+            (rien, 'Cette étape est encore à faire : il n’y a rien à '
+                   'annuler.'),
             (date, "Cette étape ne porte pas d'horodatage de traitement : son "
                    'annulation ne peut pas être bornée aux 24 h.'),
             (date, "Passé 24 h, une étape traitée ne s'annule plus. Relancez "

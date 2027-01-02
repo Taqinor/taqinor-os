@@ -26,6 +26,7 @@
    "en_retard": {
     "lignes": [],
     "rappels_manuels": 0,
+    "regle": "Étapes ouvertes dont l’échéance est passée d’au moins un jour ouvré, et fiches dont le seul retard est un rappel posé à la main. Les jours d’absence du responsable ne comptent pas. Seules les fiches que vous pouvez voir sont comptées.",
     "total": 0
    },
    "froid_avant_regle": {

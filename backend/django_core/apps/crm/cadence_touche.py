@@ -550,6 +550,15 @@ def _defaire_avance_funnel(lead, user, mouvements, *, debut, fin, cloture):
 _PHRASE_RIEN_A_ANNULER = (
     "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien "
     'à annuler.')
+#: Jugement du 02/01 (O2) — une étape restée ouverte après un geste (« Plus
+#: tard », un report) : quelqu'un a bien agi, mais l'étape n'est pas close.
+_PHRASE_ENCORE_A_FAIRE = (
+    'Cette étape est encore à faire : il n’y a rien à annuler.')
+
+
+def _phrase_rien_a_annuler(statut):
+    return (_PHRASE_ENCORE_A_FAIRE if statut == RelanceEtape.Statut.A_FAIRE
+            else _PHRASE_RIEN_A_ANNULER)
 
 
 class AnnulationToucheInterdite(AnnulationToucheRefusee):
@@ -664,7 +673,7 @@ def _motif_de_la_touche(etape):
     """Les refus qui se lisent sur la touche seule (aucune requête)."""
     if etape.statut not in (RelanceEtape.Statut.FAIT,
                             RelanceEtape.Statut.SAUTEE):
-        return 'statut', _PHRASE_RIEN_A_ANNULER
+        return 'statut', _phrase_rien_a_annuler(etape.statut)
     if etape.traite_le is None:
         return 'traite_le', (
             "Cette étape ne porte pas d'horodatage de traitement : son "
@@ -850,7 +859,8 @@ def annuler_touche_relance(etape, user):
             .values_list('statut', flat=True).first())
         if statut_verrouille not in (RelanceEtape.Statut.FAIT,
                                      RelanceEtape.Statut.SAUTEE):
-            raise AnnulationToucheRefusee('statut', _PHRASE_RIEN_A_ANNULER)
+            raise AnnulationToucheRefusee(
+                'statut', _phrase_rien_a_annuler(statut_verrouille))
         # L'ÉTAPE DU LEAD D'ABORD, les touches ensuite — l'ordre compte : un
         # retour vers COLD réveille le récepteur d'arrêt de cadence (MRY9 (b)),
         # qui n'annule que les touches encore À FAIRE. Défaire l'avance AVANT

@@ -83,11 +83,22 @@ def passages_au_froid_avant(company, portee_ids, owner, today):
     return notes.values('lead_id').distinct().count()
 
 
+#: L5S-226 — ce que compte « En retard » au contrôle, dit en clair : le
+#: cockpit d'équipe compte le même retard sur un autre périmètre
+#: (``cockpit_equipe.REGLE_RETARDS``).
+REGLE_EN_RETARD = (
+    'Étapes ouvertes dont l’échéance est passée d’au moins un jour ouvré, et '
+    'fiches dont le seul retard est un rappel posé à la main. Les jours '
+    'd’absence du responsable ne comptent pas. Seules les fiches que vous '
+    'pouvez voir sont comptées.')
+
+
 def avec_regle_premier_contact(controle):
     """L5S-226 — pose la RÈGLE, en clair, à côté du nombre de premiers contacts
     hors délai : la carte « SLA premier contact » voisine compte autrement
     (heures d'horloge sans rien retirer, fiches reprises de l'ancien CRM
     comprises). ``None`` sans délai (désactivé, ou hors rôle)."""
+    controle['exceptions']['en_retard']['regle'] = REGLE_EN_RETARD
     delai = controle['seuils']['premier_contact_heures']
     controle['exceptions']['premier_contact_hors_delai']['regle'] = (
         f'Fiches à l’étape « {stages.STAGE_LABELS[stages.NEW]} », jamais '
