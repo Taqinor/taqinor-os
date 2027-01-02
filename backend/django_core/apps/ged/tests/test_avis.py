@@ -51,10 +51,56 @@ class AvisDeDocumentsTests(SocieteAvecTousLesRoles):
         depot = services.create_depot_public(folder=self.dossier, company=self.co, created_by=self.auteur)
         with mock.patch('apps.notifications.services.notify', side_effect=RuntimeError):
             self.envoyer(depot)
-        depot.created_by = None
-        depot.save()
-        self.envoyer(depot)
         self.assertEqual(self.recues(self.auteur), [])
+
+    def partir(self, qui):
+        qui.is_active = False
+        qui.save()
+        Notification.objects.all().delete()
+
+    def demander(self, qui, fiche):
+        return demander_une_piece(
+            user=qui, cible=(ContentType.objects.get_for_model(type(fiche)), fiche), libelle='CIN').depot
+
+    def test_createur_parti_le_commercial_du_client_est_prevenu_seul(self):
+        parti, commercial = self.compte('Commercial responsable'), self.compte('Commercial')
+        lead = self.fiches['mon_lead']
+        lead.client = self.client_crm
+        lead.save()
+        for fiche in (lead, self.client_crm):
+            with self.subTest(fiche=type(fiche).__name__):
+                parti.is_active = True
+                parti.save()
+                depot = self.demander(parti, fiche)
+                self.partir(parti)
+                recu = self.envoyer(depot, nom='Samira')
+                self.assertEqual(self.recues(commercial), [(
+                    'Fichier reçu : CIN', 'Alaoui',
+                    'CIN : fichier reçu par un lien resté sans responsable, envoyé par Samira.',
+                    f'/ged?document={recu.pk}')])
+                self.assertEqual(Notification.objects.exclude(recipient=commercial).count(), 0)
+
+    def test_sans_commercial_les_responsables_sont_prevenus(self):
+        parti, commercial = self.compte('Commercial responsable'), self.compte('Commercial')
+        technicien, directeur = self.compte('Technicien'), self.compte('Directeur')
+        self.fiches['devis'].client.leads.all().delete()
+        sans_client = services.create_depot_public(folder=self.dossier, company=self.co, created_by=None)
+        for depot in (self.demander(parti, self.fiches['devis']), sans_client):
+            with self.subTest(depot=depot.pk):
+                self.partir(parti)
+                self.envoyer(depot)
+                prevenus = set(Notification.objects.values_list('recipient', flat=True))
+                self.assertIn(directeur.pk, prevenus)
+                self.assertFalse(prevenus & {parti.pk, commercial.pk, technicien.pk})
+
+    def test_un_commercial_parti_lui_aussi_ne_compte_pas(self):
+        parti, commercial = self.compte('Commercial responsable'), self.compte('Commercial')
+        directeur = self.compte('Directeur')
+        depot = self.demander(parti, self.fiches['mon_lead'])
+        self.partir(commercial)
+        self.partir(parti)
+        self.envoyer(depot)
+        self.assertEqual((len(self.recues(directeur)), self.recues(commercial)), (1, []))
 
     def test_une_signature_qui_expire_se_dit_en_clair_et_ouvre_le_document(self):
         document = self.document(nom='Contrat')
