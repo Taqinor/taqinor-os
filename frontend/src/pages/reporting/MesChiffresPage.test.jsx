@@ -52,8 +52,8 @@ describe('Mes chiffres', () => {
     expect(t).toContain('−17 pointscontre 2 sur 4défavorable')
     expect(t).toContain('Où en est mon objectif de janvier ?')
     // La cible a été saisie en TTC : elle se dit, sans reste ni pourcentage.
-    expect(t).toContain('Réalisé, HT89 000 MAD')
-    expect(t).toContain('Cible, TTC300 000 MADsaisi TTC, à ressaisir')
+    expect(t).toContain('Réalisé, HT89 000,00 MAD')
+    expect(t).toContain('Cible, TTC300 000,00 MADsaisi TTC, à ressaisir')
     expect(t).not.toContain('% de la cible')
     expect(t).toContain('1 relance en retard')
     expect(t).toContain("3 relances aujourd'hui")
@@ -69,9 +69,25 @@ describe('Mes chiffres', () => {
     } }) })
     monter()
     await pret()
-    expect(texte()).toContain('Reste, HT160 000 MAD')
+    expect(texte()).toContain('Reste, HT160 000,00 MAD')
     expect(texte()).toContain('36 % de la cible')
     expect(texte()).not.toContain('à ressaisir')
+  })
+
+  it('R13 : le titre nomme la période de la CIBLE, avec son année hors de ce mois', async () => {
+    const cible = { ...page().objectif, du: '2026-12-01', au: '2026-12-31' }
+    for (const [objectif, periode, titre] of [
+      [cible, { du: '2026-01-01', au: '2026-12-31' }, 'Où en est mon objectif de décembre 2026 ?'],
+      [{ ...cible, du: '2026-10-01' }, { du: '2026-12-01', au: '2026-12-31' }, 'Où en est mon objectif du 4e trimestre 2026 ?'],
+      [{ ...cible, du: '2026-01-01' }, { du: '2026-12-01', au: '2026-12-31' }, "Où en est mon objectif de l'année 2026 ?"],
+      [null, { du: '2026-01-01', au: '2026-12-31' }, 'Où en est mon objectif ?'],
+    ]) {
+      reportingApi.mesChiffres.mockResolvedValue({ data: page({ objectif, periode }) })
+      monter()
+      await pret()
+      expect(texte()).toContain(titre)
+      cleanup()
+    }
   })
 
   it('le volet porte la même période et un total égal à la carte', async () => {
@@ -79,7 +95,7 @@ describe('Mes chiffres', () => {
     await pret()
     fireEvent.click(screen.getAllByRole('button', { name: 'Voir les 2 devis' })[1])
     const total = await screen.findByTestId('total-volet')
-    expect(total.textContent.replace(/\s/g, ' ')).toBe('89 000 MAD')
+    expect(total.textContent.replace(/\s/g, ' ')).toBe('89 000,00 MAD')
     expect(reportingApi.mesChiffresDetail)
       .toHaveBeenCalledWith({ chiffre: 'devis_signes', du: '2027-01-01', au: '2027-01-10' })
   })
@@ -103,7 +119,7 @@ describe('Mes chiffres', () => {
       objectif: null, absents: [{ cle: 'taux_signature', motif: 'Non lisible.' }],
     }) })
     monter()
-    await screen.findByText('Aucune cible saisie pour ce mois dans le CRM.')
+    await screen.findByText('Aucune cible saisie dans le CRM pour janvier 2027, son trimestre ou son année.')
     expect(screen.queryByText('Taux de signature')).toBeNull()
   })
 

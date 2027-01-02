@@ -577,6 +577,11 @@ def _libelle_surveille(alerte):
     return alerte.get_kpi_display() or alerte.nom or 'KPI'
 
 
+def _nombre_fr(valeur):
+    """« 50,4 » : la virgule française dans une phrase."""
+    return str(valeur).replace('.', ',')
+
+
 def _notify_kpi_alerte(alerte, valeur):
     """Notifie les destinataires configurés (rôle legacy + utilisateurs
     précis). Réutilise ``apps.notifications.services.notify`` — best-effort,
@@ -590,18 +595,19 @@ def _notify_kpi_alerte(alerte, valeur):
     # trajectoire sont métrique-seulement — toutes leurs notifications auraient
     # été anonymes.
     sujet = _libelle_surveille(alerte)
+    valeur, seuil = _nombre_fr(valeur), _nombre_fr(alerte.seuil)
     mode = getattr(alerte, 'mode_detection', KpiAlerte.ModeDetection.SEUIL)
     if mode == KpiAlerte.ModeDetection.VARIATION:
         mesure = (f'sa variation vs la période précédente est de {valeur} % '
                   f'(seuil : {alerte.get_operateur_display()} '
-                  f'{alerte.seuil} %)')
+                  f'{seuil} %)')
     elif mode == KpiAlerte.ModeDetection.ANOMALIE:
         mesure = (f"son écart à l'habitude est de {valeur} écart(s)-type(s) "
                   f'(seuil : {alerte.get_operateur_display()} '
-                  f'{alerte.seuil})')
+                  f'{seuil})')
     else:
         mesure = (f'valeur actuelle {valeur} (seuil : '
-                  f'{alerte.get_operateur_display()} {alerte.seuil})')
+                  f'{alerte.get_operateur_display()} {seuil})')
     title = f'Alerte KPI : {sujet}'
     body = f'{sujet} — {mesure}.'
     # D-ACAL-165 — la « Valeur de stock totale » est une valorisation de VENTE :

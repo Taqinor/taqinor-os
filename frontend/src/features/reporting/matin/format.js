@@ -4,6 +4,9 @@
 import { formatEcartPct, formatMAD, formatNumber, toNumber } from '../../../lib/format'
 
 export const mad = (v) => formatMAD(v, { decimals: 0 })
+// R4 — une liste et son total s'écrivent aux centimes : arrondies au dirham,
+// les lignes affichées ne retombent pas sur le total affiché.
+export const madExact = (v) => formatMAD(v)
 
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
   'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']

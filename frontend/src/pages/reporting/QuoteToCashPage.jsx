@@ -163,7 +163,7 @@ export default function QuoteToCashPage() {
                     key: 'valeur_pipeline',
                     header: 'Valeur pipeline brute TTC',
                     align: 'right',
-                    cell: (r) => mad(r.valeur_pipeline),
+                    cell: (r) => formatMAD(r.valeur_pipeline),
                   },
                 ]}
                 rows={dash.par_commercial || []}
@@ -187,7 +187,7 @@ export default function QuoteToCashPage() {
               columns={[
                 { key: 'label', header: 'Échéance' },
                 { key: 'count', header: 'Factures', align: 'right' },
-                { key: 'montant', header: 'Montant dû TTC', align: 'right', cell: (r) => mad(r.montant) },
+                { key: 'montant', header: 'Montant dû TTC', align: 'right', cell: (r) => formatMAD(r.montant) },
               ]}
               rows={bucketRows}
               getRowKey={(r) => r.key}
@@ -196,7 +196,7 @@ export default function QuoteToCashPage() {
                 <tr>
                   <td className="px-3 py-2 font-semibold">Total en cours</td>
                   <td className="px-3 py-2" />
-                  <td className="px-3 py-2 text-right font-semibold">{mad(cash.total_en_cours)}</td>
+                  <td className="px-3 py-2 text-right font-semibold">{formatMAD(cash.total_en_cours)}</td>
                 </tr>
               )}
             />
@@ -219,8 +219,8 @@ export default function QuoteToCashPage() {
                 { key: 'client_nom', header: 'Client' },
                 { key: 'statut', header: 'Statut' },
                 { key: 'nb_factures', header: 'Nb', align: 'right' },
-                { key: 'total_ht', header: 'Total HT', align: 'right', cell: (r) => mad(r.total_ht) },
-                { key: 'total_ttc', header: 'Total TTC', align: 'right', cell: (r) => mad(r.total_ttc) },
+                { key: 'total_ht', header: 'Total HT', align: 'right', cell: (r) => formatMAD(r.total_ht) },
+                { key: 'total_ttc', header: 'Total TTC', align: 'right', cell: (r) => formatMAD(r.total_ttc) },
               ]}
               rows={analyse}
               getRowKey={(r, i) => `${r.mois}-${r.client_id}-${r.statut}-${i}`}

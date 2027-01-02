@@ -30,6 +30,7 @@ import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes
 import useDroitMetier from '../features/sav/useDroitMetier'
 import { SCHEDULES, TARGET_KINDS } from '../features/reporting/envoisProgrammesChoix'
 import { libellePeriode } from '../features/reporting/socle/periodes'
+import { jours, pct } from '../features/reporting/socle/formats'
 import { STATUS_LABELS as STATUTS_CHANTIER } from '../features/installations/statuses'
 
 // L9 — types filtrables du Journal d'activité (clés acceptées par ?type=).
@@ -201,6 +202,15 @@ function LoadingCard({ title }) {
         <Skeleton className="mt-2 h-24 w-full" />
       </CardContent>
     </Card>
+  )
+}
+
+// R12 — un rapport que le rôle ne lit pas se dit ; jamais un onglet vide.
+function SansAcces() {
+  return (
+    <p className="rounded-md border border-border p-4 text-sm text-muted-foreground">
+      Votre rôle n’a pas accès à ce rapport. Demandez-le au directeur.
+    </p>
   )
 }
 
@@ -460,6 +470,7 @@ export function Component() {
 
         {/* ── Ventes & pipeline ── */}
         <TabsContent value="ventes">
+          {!peutVentes && !peutAttribution && <SansAcces />}
           {peutVentes && renderReportCard('sales', 'Ventes & pipeline', () => (
             <ReportCard title="Ventes & pipeline" kind="sales" params={periodParams}>
               {/* VX148 — entonnoir en graphe AU-DESSUS de la table (qui garde
@@ -530,7 +541,7 @@ export function Component() {
                          ? <DrillLink to={`/crm/leads?owner=${encodeURIComponent(r.commercial)}`}>{r.commercial}</DrillLink>
                          : 'Non assigné',
                        fmt(r.nb_leads), fmt(r.nb_signes),
-                       `${r.taux_conversion_pct ?? 0}%`,
+                       pct(r.taux_conversion_pct ?? 0),
                        `${fmt(r.ca_signe)} MAD`,
                      ])}
                      footer={['Total',
@@ -545,7 +556,7 @@ export function Component() {
                      rows={(attribution?.par_source ?? []).map((r) => [
                        r.canal_label || r.canal,
                        fmt(r.nb_leads), fmt(r.nb_signes),
-                       `${r.taux_conversion_pct ?? 0}%`,
+                       pct(r.taux_conversion_pct ?? 0),
                        `${fmt(r.ca_signe)} MAD`,
                      ])}
                      footer={['Total',
@@ -558,6 +569,7 @@ export function Component() {
 
         {/* ── Stock ── */}
         <TabsContent value="stock">
+          {!peutStock && <SansAcces />}
           {peutStock && renderReportCard('stock', 'Stock', () => (
             <ReportCard title="Stock" kind="stock" params={periodParams} exportable={peutExporterStock}>
               {/* D-ACAL-165 — sans « voir les prix de vente », le serveur ne sert aucune valorisation de vente. */}
@@ -608,6 +620,7 @@ export function Component() {
 
         {/* ── Service ── */}
         <TabsContent value="service">
+          {!peutLireChantiers && <SansAcces />}
           {peutLireChantiers && renderReportCard('service', 'Service (chantiers + SAV)', () => (
             <ReportCard title="Service (chantiers + SAV)" kind="service" params={periodParams}>
               <p className="text-sm">
@@ -723,7 +736,7 @@ export function Component() {
                          rows={jobCosting.chantiers.map(c => [
                            c.ref, c.client, fmt(c.invoiced_ht), montantOuManquant(c.cost_estimate),
                            montantOuManquant(c.margin),
-                           c.cout_manquant ? COUT_MANQUANT : `${c.margin_pct} %`,
+                           c.cout_manquant ? COUT_MANQUANT : pct(c.margin_pct),
                          ])}
                          footer={[`Total (${jobCosting.chantiers.length - (jobCosting.nb_cout_manquant || 0)})`, '',
                                   fmt(jobCosting.total_invoiced_ht),
@@ -746,10 +759,10 @@ export function Component() {
               ) : analytics ? (
                 <>
                   <p className="text-sm">
-                    Délai moyen premier contact → signature : <strong className="tabular-nums">{analytics.avg_days_lead_to_signature ?? '—'} j</strong>
+                    Délai moyen premier contact → signature : <strong className="tabular-nums">{jours(analytics.avg_days_lead_to_signature)}</strong>
                     {analytics.lead_to_signature_non_mesures > 0
                       && ` (${analytics.lead_to_signature_non_mesures} devis sans premier contact noté, non mesurés)`}
-                    {' · '}signature → mise en service : <strong className="tabular-nums">{analytics.avg_days_signature_to_commissioning ?? '—'} j</strong>
+                    {' · '}signature → mise en service : <strong className="tabular-nums">{jours(analytics.avg_days_signature_to_commissioning)}</strong>
                   </p>
                   <Subhead>kWc installés par mois de fin de chantier</Subhead>
                   {analytics.kwc_en_cours?.nombre > 0 && (
@@ -834,7 +847,7 @@ export function Component() {
                              r.segment_value, fmt(r.count),
                              manquant ? COUT_MANQUANT : `${fmt(r.revenue_ht)} MAD`,
                              manquant ? COUT_MANQUANT : `${fmt(r.margin)} MAD`,
-                             manquant ? COUT_MANQUANT : `${r.margin_pct} %`,
+                             manquant ? COUT_MANQUANT : pct(r.margin_pct),
                            ]
                          })} />
                   {noteCoutManquant(profitability.nb_cout_manquant) && (

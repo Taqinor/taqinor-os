@@ -8,6 +8,52 @@ tenus sur leur branche `l5-reporting/lot7e-envois` : ils portent une migration q
 campagne L5. Ne pas la rouvrir, ne pas en ouvrir une autre : le bureau la rouvre à son tour (#1827, ventes lot 2, SAV, PUIS Reporting,
 puis accueil). RIEN de ce code n'est sur `main`.
 
+**Revue d'écran du bureau, 02/01/2027 (R1 à R13).** Chaque correction a un test rouge sur l'ancien code. R1, R7, R8 vivent sur
+`l5-reporting/lot7e-envois` ; le reste est sur la campagne.
+| # | Ce qui a changé |
+|---|---|
+| R1 | Supprimer un envoi suit la règle de « modifier » : créateur ou administrateur, sinon 403, rapport et historique intacts. Le serveur sert `peut_modifier` et `peut_envoyer` ; « Envoyer maintenant », « Renvoyer », « Modifier », « Supprimer » ne s'affichent qu'à qui peut. Même règle dans « Mes rapports ». Épingler reste ouvert |
+| R2 | D'où venaient les taux : l'export des ventes lit `tva_par_taux` ; pour une facture à montants figés sans ventilation, `facturation/totaux.py` rend UN panier au taux mélangé de l'en-tête (TVA ÷ base). Le paquet (`paquet_tva.py`) n'écrit plus que des taux légaux (20/14/10/7/0) lus et cohérents ; sinon « Taux non ventilé, à vérifier (numéro) », et la pièce ne dit plus « Vérifié ». Totaux inchangés |
+| R3 | Mesures ci-dessous |
+| R4 | Listes et totaux au centime ; les cartes restent en dirhams entiers |
+| R7 | L'avertissement nomme le canal choisi, e-mail ou WhatsApp, avec SON réglage |
+| R8 | « Parti le … » seulement pour un envoi parti ; sinon « Essai du … » |
+| R9 | « 9 PDF pour 10 factures ; … sans PDF » : le montant affiché est celui des PDF présents |
+| R10 | « Qté » et « P.U. HT » du journal du paquet sont des nombres |
+| R11 | Virgule décimale partout où la revue a vu un point (délais SAV, `/rapports`, texte des alertes) |
+| R12 | `/rapports` : un onglet que le rôle ne lit pas le dit. La règle est celle du serveur : un commercial garde ses ventes, un technicien garde le stock |
+| R13 | Le titre de l'objectif nomme la période de la cible. NON changé : quelle cible est choisie (mois, sinon trimestre, sinon année contenant la fin de la période) ; sur « année 2026 », c'est donc encore la cible de décembre si elle existe, et le titre le dit |
+
+*R3, mesure sur les mêmes données* (base d'essai : 1 003 leads, 1 205 devis, 9 620 lignes, 402 factures ; cache vidé ; médiane de 5 appels, deux passes ; une autre machine que celle de la revue) :
+| Adresse | `origin/main` (3ce938e915) | campagne avant | campagne après |
+|---|---|---|---|
+| `pipeline/` | 10 requêtes, 1,21 s | 12 requêtes, 1,22 s | 12 requêtes, 0,85 s |
+| `reports/kpi-federes/` | 40 requêtes, 0,03 s | 40 requêtes, 0,03 s | inchangé |
+| `dashboard/` | 31 requêtes, 0,23 s | 27 requêtes, 0,15 s | inchangé |
+| `reports/sales/` | 614 requêtes, 0,24 s | 614 requêtes, 0,24 s | inchangé |
+Les deux requêtes de plus de `pipeline/` lisent les devis signés en vigueur (D2), en lot, 1 ms chacune. Le temps est du calcul : chaque
+devis était chargé et calculé deux fois ; il ne l'est plus (réponse identique à l'octet près). Un test existant a reçu un devis sans lead
+dans sa base de départ, pour mesurer 1 → 201 au lieu de 0 → 200. Le 502/500 de `kpi-federes` N'EST PAS reproduit ici et sa vue n'a pas été
+touchée : à lire dans le journal du serveur de revue. Trouvé en passant, présent sur `main`, non corrigé : `reports/sales/` relit la société une
+fois par devis (600 requêtes ici).
+
+*R5, R6 : gardés pour Reda, rien construit. Ce que chaque écran compte aujourd'hui.*
+| Écran | Libellé | Population exacte |
+|---|---|---|
+| `/reporting/matin`, `/reporting/mes-chiffres`, paquet | Devis envoyés | Devis avec une date d'envoi dans la période ET (version active OU devis signé en vigueur). Une version envoyée puis remplacée sort du mois, même si la remplaçante est un brouillon jamais envoyé (R5) |
+| `/reporting/matin` | Devis signés | Devis acceptés, derniers acceptés de leur chaîne de révision, date d'ACCEPTATION dans la période ; portée du rôle ; au compte du responsable du lead, sinon de l'auteur |
+| `/reporting/mes-chiffres` | Devis signés | Les mêmes, pour une seule personne |
+| `/rapports`, Ventes, « Gagnés » | par responsable | des LEADS, pas des devis : étape Signé, non perdus, non archivés, CRÉÉS dans la période, au responsable du lead. Un devis signé sans lead n'y est pas ; un lead à deux devis signés compte 1 |
+| `/rapports`, attribution, « Signés » | par commercial, par canal | même sorte de LEADS, créés dans la période ; le CA à côté est celui de leurs devis signés, en TTC |
+| `/rapports`, classement, « Devis signés » ; classement de `/reporting/commercial` | par commercial | Devis signés en vigueur à la date d'ACCEPTATION (population du regard du matin) |
+| `/reporting/commercial`, « Leads signés », « Gagnés (Signés) » | total | LEADS créés dans la période, étape Signé, non perdus |
+| `/ventes/dashboard/` (tableau des ventes) | Devis acceptés | Devis signés en vigueur CRÉÉS dans la période (date de création, jamais d'acceptation ; 12 derniers mois par défaut), dans la portée de ses devis (`dashboard_view.py`, `signes`, `_period_filter`) |
+Trois causes d'écart donc : un lead n'est pas un devis ; créé dans la période n'est pas signé dans la période (un devis créé en octobre et signé en novembre change de mois d'un écran à l'autre) ; la personne est le responsable du
+lead ou l'auteur du devis. Les nombres de la revue (12, 7, 17, 21 ; 74, 86) n'ont pas été rejoués ici : pas de copie des données.
+
+*Vu en passant, non changé* : « Couper le lien public » d'un envoi WhatsApp reste ouvert à tout responsable qui peut exporter, pas seulement au créateur
+(le geste ne fait que fermer un accès). L'export des ventes garde les taux mélangés et les quantités en texte : tâche L5F961 (plan facturation).
+
 **Lot 7 (01/01/2027).**
 | Morceau | État |
 |---|---|
@@ -389,3 +435,4 @@ Voir la dernière ligne du journal ci-dessous.
 - 02/01/2027 — revenu récurrent : refus 403 sans `prix_vente_voir`, constat SAV reproduit puis corrigé.
 - 02/01/2027 — journal d'activité : adresse e-mail du client reproduite à l'écran et au classeur ; tâche, correctif essayé et test écrits pour le bureau, aucun code changé.
 - 02/01/2027 — journal d'activité : coordonnées d'un lead masquées par la règle de sa fiche ; correctif du lot 7 refait par-dessus.
+- 02/01/2027 — revue d'écran du bureau : R1, R2, R4 et R7 à R13 corrigés avec tests, R3 mesuré (pipeline 30 % plus rapide que `main`), R5 et R6 décrits pour Reda.

@@ -129,6 +129,39 @@ describe('Rapports — cartes selon le droit de leur route', () => {
     expect(screen.queryByText('Rapport indisponible')).toBeNull()
   })
 
+  const SANS_ACCES = /Votre rôle n’a pas accès à ce rapport/
+  it('R12 : un onglet que le rôle ne lit pas le dit, jamais un onglet vide', async () => {
+    servirStock()
+    monter({ role: 'normal', role_nom: 'Technicien', permissions: ['stock_voir', 'installation_voir', 'sav_voir'] })
+    expect(screen.getByText(SANS_ACCES)).toBeInTheDocument() // Ventes, l'onglet ouvert
+    await ouvrir('Service')
+    expect(screen.getByText(SANS_ACCES)).toBeInTheDocument()
+    await ouvrir('Stock')
+    await screen.findByText('Par catégorie')
+    expect(screen.queryByText(SANS_ACCES)).toBeNull()
+  })
+
+  it('R12 : un commercial lit ses ventes, sans ce message', async () => {
+    monter({ role: 'normal', role_nom: 'Commercial', permissions: ['ventes_voir', 'crm_voir', 'crm_creer'] })
+    await waitFor(() => expect(demandes()).toContain('/reporting/reports/sales/'))
+    expect(screen.queryByText(SANS_ACCES)).toBeNull()
+  })
+
+  it('R11 : taux et délais avec la virgule française', async () => {
+    crmApi.getAttributionLeads.mockResolvedValueOnce({ data: {
+      par_commercial: [{ commercial: 'salma', nb_leads: 12, nb_signes: 1, taux_conversion_pct: 8.5, ca_signe: 1000 }],
+      par_source: [],
+    } })
+    reporting.analytics.mockResolvedValueOnce({ data: {
+      avg_days_lead_to_signature: 5.5, avg_days_signature_to_commissioning: null, kwc_by_month: [],
+    } })
+    monter({ role: 'responsable', permissions: ['ventes_voir', 'crm_voir'] })
+    expect(await screen.findByText('8,5 %')).toBeInTheDocument()
+    await ouvrir('Insights')
+    expect(await screen.findByText('5,5 j')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/— j/)
+  })
+
   it('sans lecture ventes : pas de GET sales (Technicien responsable) ; Admin RH : ni sales ni stock', async () => {
     monter({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'sav_voir'] })
     await waitFor(() => expect(demandes()).toContain(SERVICE))

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Skeleton } from '../../../ui'
 import { formatDate } from '../../../lib/format'
 import { useChargementRapport } from '../../../pages/reporting/useChargementRapport'
-import { mad } from './format'
+import { madExact } from './format'
 import { lienDossier, useLiens } from './useLiens'
 
 function Lignes({ donnees }) {
@@ -39,7 +39,7 @@ function Lignes({ donnees }) {
                   </div>
                 </td>
                 <td className="num whitespace-nowrap py-2 text-right">
-                  {l.montant != null ? mad(l.montant) : l.date ? formatDate(l.date) : ''}
+                  {l.montant != null ? madExact(l.montant) : l.date ? formatDate(l.date) : ''}
                 </td>
               </tr>
             )
@@ -49,7 +49,7 @@ function Lignes({ donnees }) {
           <tr className="font-semibold">
             <th scope="row" className="py-2 text-left">{`Total, ${nombre} ligne${nombre > 1 ? 's' : ''}`}</th>
             <td className="num whitespace-nowrap py-2 text-right" data-testid="total-volet">
-              {montant != null ? mad(montant) : nombre}
+              {montant != null ? madExact(montant) : nombre}
             </td>
           </tr>
         </tfoot>

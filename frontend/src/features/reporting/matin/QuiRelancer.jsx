@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom'
 import { formatPhoneMA } from '../../../lib/format'
 import { Bloc } from './Etats'
-import { jourMois, mad } from './format'
+import { jourMois, madExact } from './format'
 
 const RANG = 'grid grid-cols-[1fr_auto] items-center gap-x-3 sm:grid-cols-[1.6fr_1fr_1fr_auto]'
 const LIEN = 'inline-block min-h-6 text-foreground underline underline-offset-4'
@@ -38,7 +38,7 @@ export default function QuiRelancer({ donnees, aujourdhui, liens, className }) {
                   {l.telephone && <a href={`tel:${l.telephone}`} className={LIEN}>{formatPhoneMA(l.telephone)}</a>}
                 </td>
                 <td className="num w-32 whitespace-nowrap text-right max-sm:col-start-2 max-sm:row-start-1 max-sm:w-auto">
-                  {mad(l.montant)}
+                  {madExact(l.montant)}
                 </td>
               </tr>
             ))}
@@ -50,7 +50,7 @@ export default function QuiRelancer({ donnees, aujourdhui, liens, className }) {
                   ? <Link to="/reporting/balance-agee" className={LIEN}>{`${total} : voir la Balance âgée`}</Link>
                   : total}
               </td>
-              <td className="num whitespace-nowrap text-right">{mad(montant)}</td>
+              <td className="num whitespace-nowrap text-right">{madExact(montant)}</td>
             </tr>
           </tfoot>
         </table>
