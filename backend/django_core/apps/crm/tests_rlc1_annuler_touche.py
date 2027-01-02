@@ -277,9 +277,9 @@ class ArretDeCadenceDefaitTests(_Base):
                 kind=LeadActivity.Kind.MODIFICATION, old_value=avant,
                 new_value=apres, body=corps)
             LeadActivity.objects.filter(pk=ligne.pk).update(
-                created_at=timezone.now() - datetime.timedelta(days=jours))
-        depuis = etape_depuis_par_lead([self.lead.pk])[self.lead.pk]
-        self.assertEqual((timezone.now() - depuis).days, 5)
+                created_at=il_y_a + datetime.timedelta(days=12 - jours))
+        self.assertEqual(etape_depuis_par_lead([self.lead.pk]), {
+            self.lead.pk: il_y_a + datetime.timedelta(days=7)})
 
     def test_lavance_detape_tient_si_une_autre_reponse_la_confirme(self):
         """« annulée si aucune AUTRE réponse ne l'a confirmée » : un « joint »
