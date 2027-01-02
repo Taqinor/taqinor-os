@@ -16,7 +16,8 @@ from apps.roles.permissions import DroitDeLaGrille
 from .models import PlanActivite
 from .serializers_cadence import RelanceEtapeSerializer
 from . import schema_docs as sd
-from .params_requete import corps_objet, entier_param, texte_verifie
+from .params_requete import (
+    ID_MAXI, corps_objet, entier_borne_param, entier_param, texte_verifie)
 from .cadence_reponses import CANAUX_RECONTACT_API
 from .liste_froide import PRISE_MAX
 from .cadence_views import _geste_atomique
@@ -577,6 +578,9 @@ class LeadCadenceActionsMixin:
         return Response({'de': de.pk, 'vers': vers.pk, 'vers_nom': nom,
                          **resultat})
 
+    @extend_schema(methods=['GET'], parameters=[sd.param_entier_borne(
+        'page', 1, ID_MAXI, 'La page de « dossiers » (30 par page, 1 par '
+        'défaut) ; au-delà de la dernière, la dernière est servie.')])
     @extend_schema(
         request=sd.corps(
             'CrmListeFroideRequest',
@@ -588,13 +592,16 @@ class LeadCadenceActionsMixin:
     def liste_froide(self, request):
         """17/11/2026 — la liste froide de l'APPELANT (``liste_froide.py``,
         contrat ``liste_froide.json``) : GET = ce que la carte du cockpit
-        montre, liste ``dossiers`` comprise ; POST ``{nombre: 1..30}`` = prendre ces dossiers (un appel posé
+        montre, page ``?page=`` de ``dossiers`` comprise ;
+        POST ``{nombre: 1..30}`` = prendre ces dossiers (un appel posé
         au prochain créneau sur chacun). Seuls ses propres leads ; société et
         acteur viennent du serveur ; droit ``crm_modifier`` (get_permissions)."""
         from .liste_froide import PRISE_PROPOSEE, PriseRefusee, etat_liste_froide, prendre_dossiers
         company = request.user.company
         if request.method != 'POST':
-            return Response(etat_liste_froide(company, request.user))
+            return Response(etat_liste_froide(
+                company, request.user,
+                entier_borne_param(request, 'page') or 1))
         corps = corps_objet(request)
         try:
             resultat = prendre_dossiers(

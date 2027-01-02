@@ -1,10 +1,67 @@
+**rejeu serveur sur 9d4c23e675 : 24 034 passés, 2 rouges, 0 vrai rouge de la branche** (crm, reporting, ventes, core : 24 049 tests, 12 sautés, 1
+échec attendu ; main 2612be11bc dedans ; base migrée, MinIO). Vaut aussi pour 216c8cc8e5, tête actuelle de la PR 1830 : aucun fichier
+de `backend/` ni de `scripts/` ne change entre les deux. CI de la PR sur 216c8cc8e5 : 37 contrôles verts, 0 rouge, 6 sautés.
+
+| Rouge | Tri |
+|---|---|
+| `test_aprf6_liste_sans_conception…test_synthese_200_devis_cache_vide_sans_moteur_par_devis` | **mon poste chargé** : 2,12 s pour 2,0 s permis pendant que mes gardes tournaient ; vert rejoué seul sur 9d4c23e675, et vert sur `main` |
+| `test_split_devis_solar…test_empreintes_html_identiques` | **rouge aussi sur main** (2612be11bc) sur ce poste, mêmes empreintes ; vert dans la CI de la PR |
+
+`makemigrations --check`, lint-imports (24 contrats), `check_openapi_schema.py --strict` et bandit sur 9d4c23e675 : sortie 0.
+
+**suite serveur sur 031c347f4e : 57 109 passés, 1 rouge** (8 tranches sur 8, 57 124 tests, 13 sautés, 1 échec attendu ; plus
+backend-rls : 10 passés ; main 28f51e02bf dedans ; base migrée, MinIO, même découpage que la file). **0 vrai rouge de la branche.**
+La nouvelle tête n'est pas encore annoncée ; son rejeu (crm, reporting, ventes, core et les contrôles) part seul dès qu'elle est écrite.
+
+| Rouge | Tri |
+|---|---|
+| `test_split_devis_solar…test_empreintes_html_identiques` (tranche 4) | **rouge aussi sur main** sur ce poste, mêmes empreintes calculées ; vert dans la vraie file (course 53271046528) |
+
+Joués aussi sur 031c347f4e : `makemigrations --check` aucun changement ; bandit comme la CI : sortie 0 ; suite de sécurité du service IA :
+470 passés, 0 rouge ; semgrep : règles maison seules, 0 découverte (le paquet `p/django` n'a pas pu être téléchargé : **non joué**).
+Fuzz de l'API (crm, reporting, ventes), joué sur 361b9f26fb et pas sur cette tête : 8 tranches, 0 rouge, avec 2 ouvriers au lieu de 3.
+Non joués par moi : e2e, images-prod, valider-proxy, dependency-audit.
+
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
+
+**Une capture HTTP déplacée (lot suivant) : `GET leads liste-froide`**, trois clés en plus (`dossiers_total`, `page`, `page_suivante`),
+la même capture que celle de `suivi/ecran-d`.
+
+- **Liste froide, `?page=` : fait.** La route lit `page` (1 par défaut ; 0, négatif ou texte : 400 ; au-delà de la dernière : la
+  dernière). Le sélecteur paginé, son contrat et la capture sont repris à l'identique de `suivi/ecran-d` (L5S-167), pas encore sur `main`.
+  Essai sur 32 dossiers : 30 puis 2, chacun servi une seule fois (`test_les_pages_servent_tous_les_dossiers_une_fois`). La section
+  « rien à faire tenir avec `main` » plus bas est périmée. Pour l'écran : `crmApi.getListeFroide` n'envoie pas encore `page`.
+- **Doublons** et **texte d'aide de `Lead.decideur`** (migration 0170) : déjà faits, et dans la PR.
+
+**Lot suivant, HORS de la PR en cours : tout ce qui suit 29dbc984cf sur cette branche.** La PR s'arrête, pour le serveur, à c447f64bac.
+
+- **Âge d'étape après « Annuler » : fait.** Une seule règle, `leads_selectors.etape_depuis_par_lead`, lue par la liste et par la
+  fiche : un geste annulé ne compte pas, ni l'avance ni la ligne qui la défait, même quand le geste a fait deux crans. Essai
+  Joint puis Annuler sur un lead de 12 jours : 12, 0, puis 12 (`test_joint_puis_annuler_garde_lanciennete_detape`, rouge sans la règle).
+  `CORPS_ANNULATION_AVANCE` n'est pas encore sur `main` : je l'ai posée avec les mêmes lignes, au même endroit, que
+  `origin/suivi/serveur-suite`, pour que les deux branches se rejoignent sans conflit.
+  Empreintes bougées : `LeadViewSet._stage_since_map`, `LeadSerializer`, `_defaire_avance_funnel`. Reste à part :
+  `reporting/pipeline.py::durees_par_etape` lit encore les gestes annulés (non demandé, non changé).
+- **034** : déjà faite, `serializers.py` n'a plus que des ré-exports. **035, 044** : textes périmés, rien à coder (voir « Textes à
+  corriger »). **036** : la prochaine migration crm est 0171. **064** : mesurée ici seulement ; la mesure sur l'ERP d'essai n'est pas à
+  ma portée, la commande est prête : `manage.py mesurer_lectures_leads --utilisateur <compte>`.
 
 **Sans responsable serveur : c447f64bac** (`origin/main` 28f51e02bf fusionné, conflit de `reporting/pipeline.py` tranché)
 
-**suite serveur sur 89e866e6ee : EN COURS.** Premier passage complet (base neuve sans les migrations, avec MinIO) : 56 892
-tests, 46 rouges, pas encore triés. Le passage identique à la file (base migrée, 8 tranches) a 3 tranches faites sur 8 :
-0 rouge, 2 rouges, 2 rouges, dont 3 « out of shared memory » dus à ma base locale, à rejouer. Ce bloc sera remplacé par le résultat final.
+**suite serveur sur 89e866e6ee : 56 914 passés, 6 rouges, aucun vrai rouge de la branche** (56 934 tests, 13 sautés, 1 échec
+attendu ; les 8 tranches de la file, base migrée, MinIO, mêmes exclusions). Cloisonnement entre sociétés (`backend-rls`) : 10 passés, 0 rouge.
+
+| Rouge des tranches | Tri | Preuve |
+|---|---|---|
+| `SaisiesConcurrentesTest.test_saisies_concurrentes…` (calepinage) | ma base locale : « out of shared memory » | rejoué vert, plus de verrous |
+| `ResetDemoChatterTest.test_reset_demo_note_survives…` (authentication) | ma base locale : idem | rejoué vert |
+| `RetoursConcurrentsTests.test_retours_concurrents_un_seul_passe` (facturation) | ma base locale : idem | rejoué vert |
+| `StartAppErpTest.test_generation_dans_tmp…` (core) | mon poste : `black` installé reformate le fichier généré | vert sans `black` |
+| `EndpointPermissionInventoryTests.test_inventory_artifact_is_in_sync` (core) | mon poste : fichier hors dépôt laissé par mon premier passage | vert dans un arbre propre |
+| `RenduHtmlSolarTests.test_empreintes_html_identiques` (ventes) | rouge aussi sur `main` ici, mêmes empreintes ; vert sur `main` dans la vraie file (run 53271046528) | reste rouge sur mon poste |
+
+Les 46 rouges du premier passage (base créée SANS les migrations) : 44 verts une fois rejoués sur la base migrée ; les 2 autres
+sont `test_generation_dans_tmp…` et `test_empreintes_html_identiques`, déjà dans la table.
 
 ## Essai 5
 

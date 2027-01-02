@@ -760,6 +760,37 @@ def compteurs_leads(leads, company, user, *, canal=None,
     return {'total': nombres.pop('total'), 'par_etape': par_etape, **nombres}
 
 
+def etape_depuis_par_lead(lead_ids):
+    """``{id de lead: date du mouvement qui l'a mis à son étape}``, en UNE
+    requête : la seule lecture de l'ancienneté d'étape (liste et fiche). Un
+    lead sans mouvement est absent : son ancienneté part de sa création.
+
+    Un geste annulé n'a pas eu lieu : ni l'avance défaite ni la ligne qui la
+    défait (``CORPS_ANNULATION_AVANCE``) ne comptent. L'annulation ramène à
+    l'``old_value`` du premier mouvement du geste, qui peut en porter deux."""
+    from .cadence_touche import CORPS_ANNULATION_AVANCE
+    from .models import LeadActivity
+
+    suites = {}
+    for lead_id, le, avant, apres, corps in (
+            LeadActivity.objects
+            .filter(lead_id__in=list(lead_ids),
+                    kind=LeadActivity.Kind.MODIFICATION, field='stage')
+            .order_by('lead_id', 'created_at', 'pk')
+            .values_list('lead_id', 'created_at', 'old_value', 'new_value',
+                         'body')):
+        suite = suites.setdefault(lead_id, [])
+        defait = None
+        if corps == CORPS_ANNULATION_AVANCE:
+            defait = next((i for i in reversed(range(len(suite)))
+                           if suite[i][1] == apres), None)
+        if defait is None:
+            suite.append((le, avant))
+        else:
+            del suite[defait:]
+    return {lead_id: suite[-1][0] for lead_id, suite in suites.items() if suite}
+
+
 def trier_par_urgence(leads, company, aujourd_hui=None):
     """L5F-311 — ``leads`` (le queryset de la liste, déjà annoté par
     ``annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans

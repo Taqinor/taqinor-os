@@ -1459,6 +1459,21 @@ class ListeFroideTests(TestCase):
             'components']['schemas']['CrmListeFroideRequestRequest']
         self.assertEqual(corps['properties']['nombre']['maximum'], PRISE_MAX)
 
+    def test_les_pages_servent_tous_les_dossiers_une_fois(self):
+        for i in range(32):
+            self._froid(f'Froid {i}', jours=10 + i)
+        pages = [self.api.get(LISTE_FROIDE_URL, {'page': n}).data
+                 for n in ('', 1, 2, 99)]
+        self.assertEqual([len(p['dossiers']) for p in pages], [30, 30, 2, 2])
+        self.assertEqual([p['page_suivante'] for p in pages], [2, 2, None, None])
+        self.assertEqual({p['dossiers_total'] for p in pages}, {32})
+        self.assertEqual(len({d['lead'] for p in pages[1:3]
+                              for d in p['dossiers']}), 32)
+        for faux in ('0', '-1', 'abc', '2.5'):
+            res = self.api.get(LISTE_FROIDE_URL, {'page': faux})
+            self.assertEqual(res.status_code, 400, faux)
+            self.assertIn('page', res.data)
+
     def _ouverte(self, lead):
         return lead.relance_etapes.get(statut=A_FAIRE)
 
@@ -1519,7 +1534,8 @@ class ListeFroideTests(TestCase):
             'restes_odoo': 0,
             'dossiers_chiffres': 1, 'demandes_sans_reponse': 3, 'appels_ouverts': 0,
             'plafond_appels_ouverts': 30, 'prise_max': 4, 'prise_proposee': 4,
-            'peut_prendre': True, 'raison': ''})
+            'peut_prendre': True, 'raison': '',
+            'dossiers_total': 4, 'page': 1, 'page_suivante': None})
 
     def test_la_prise_pose_un_appel_par_dossier_dans_l_ordre(self):
         from apps.crm.cadence_reperes import CLE_LISTE_FROIDE, LIBELLE_LISTE_FROIDE
