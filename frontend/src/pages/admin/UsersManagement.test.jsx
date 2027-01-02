@@ -1261,6 +1261,21 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: /appareils/ })).toBeNull()
   })
 
+  it('TR-68 : « Téléphone perdu » remet la double vérification à zéro, après question ; jamais la sienne', async () => {
+    apiMock.post.mockResolvedValue({ data: { ...NOUR, totp_enabled: false } })
+    const { user, fiche } = await ouvrirFiche([{ ...USERS[0], totp_enabled: true }, NOUR])
+    await user.click(within(fiche).getByRole('button', { name: 'Téléphone perdu' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(apiMock.post).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: 'Retirer la double vérification' }))
+    expect(await within(fiche).findByText(/Double vérification : non/)).toBeInTheDocument()
+    expect(apiMock.post.mock.calls[0][0]).toBe('/users/20/retirer-double-verification/')
+    expect(within(fiche).queryByRole('button', { name: 'Téléphone perdu' })).toBeNull()
+    await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))
+    await user.click((await ligneDe(document, 'demo_admin')).getByRole('button', { name: 'Modifier' }))
+    expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: 'Téléphone perdu' })).toBeNull()
+  })
+
   it('TR-31 : Admin Ventes lit la liste sans aucun bouton d’écriture', async () => {
     compteMock.actuel = { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['users_voir', 'crm_voir'] }
     apiMock.get.mockResolvedValue({ data: [USERS[0], NOUR] })

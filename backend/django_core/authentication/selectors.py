@@ -78,7 +78,7 @@ def active_company_ids():
     return list(active_companies().values_list('id', flat=True))
 
 
-def revoke_user_sessions(user):
+def revoke_user_sessions(user, sauf_jti=None):
     """Révoque TOUTES les sessions actives d'un utilisateur (NTSEC5/10/25).
 
     Marque chaque ``UserSession`` non révoquée ``revoked=True`` ET blackliste
@@ -86,11 +86,13 @@ def revoke_user_sessions(user):
     rafraîchir d'accès. Fondation partagée : révocation de sessions lors d'un
     déprovisioning SCIM, d'une éviction de session concurrente ou d'une
     désactivation de compte dormant. Renvoie le nombre de sessions révoquées.
+    ``sauf_jti`` (TR-65) : la séance de l'appareil en main reste ouverte.
     """
     if user is None or not getattr(user, 'pk', None):
         return 0
     from authentication.models import UserSession
-    sessions = list(UserSession.objects.filter(user=user, revoked=False))
+    sessions = list(UserSession.objects.filter(
+        user=user, revoked=False).exclude(jti=sauf_jti or ''))
     n = 0
     for s in sessions:
         try:

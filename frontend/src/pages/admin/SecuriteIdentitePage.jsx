@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Shield, Plus, Trash2, Network, Smartphone, Activity, KeyRound, ServerCog, FileText } from 'lucide-react'
+import { Shield, Plus, Trash2, Network, Activity, KeyRound, ServerCog, FileText } from 'lucide-react'
 import identityApi from '../../api/identityApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import parametresApi from '../../api/parametresApi'
@@ -20,8 +20,8 @@ const signaler404 = (e, message) => { if (e?.response?.status === 404) toast.err
    WIR134 — Écran d'administration « Sécurité & Identité » (apps/identity).
    ----------------------------------------------------------------------------
    Surface le backend jusqu'ici sans aucun consommateur (gouverné IsAdminRole) :
-   politique réseau + règles IP/CIDR (NTSEC11), appareils de confiance (NTSEC14),
-   posture de sécurité (NTSEC27), break-glass (NTSEC22), comptes de service
+   politique réseau + règles IP/CIDR (NTSEC11), ne plus demander le code sur un appareil
+   (NTSEC14), posture de sécurité (NTSEC27), break-glass (NTSEC22), comptes de service
    (NTSEC24), bannière légale de connexion + seuil de verrouillage (NTSEC28/FG22).
    Company forcée côté serveur partout.
    ========================================================================== */
@@ -102,41 +102,6 @@ function ReseauTab() {
             onChange={(e) => setLabel(e.target.value)} className="max-w-[200px]" />
           <Button onClick={addRule}><Plus size={16} /> Ajouter une règle IP</Button>
         </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-// ── Appareils de confiance ────────────────────────────────────────────────────
-function AppareilsTab() {
-  const [devices, setDevices] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [echec, setEchec] = useState(false)
-  const load = () => fetchAllPages((page, o) => identityApi.trustedDevices.list({ page, ...o })
-    .then((r) => r?.data))
-    .then((data) => { setDevices(asList(data)); setEchec(false) }).catch(() => setEchec(true)).finally(() => setLoading(false))
-  useEffect(() => { load() }, [])
-
-  const forget = async (d) => {
-    try { await identityApi.trustedDevices.forget(d.id); toast.success('Appareil oublié — MFA reforcée.'); load() }
-    catch (e) { signaler404(e, 'Action impossible.') }
-  }
-  if (loading) return <Spinner />
-  if (echec && devices.length === 0) return <LectureEchouee quoi="Appareils de confiance" onRetry={() => { setLoading(true); load() }} />
-  return (
-    <Card>
-      <CardHeader><CardTitle>Appareils de confiance</CardTitle></CardHeader>
-      <CardContent className="space-y-2" data-testid="devices">
-        {devices.length === 0 && <EmptyState title="Aucun appareil de confiance" className="py-4" />}
-        {devices.map((d) => (
-          <div key={d.id} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <Smartphone size={15} className="text-muted-foreground" />
-            <span className="font-medium">{d.label || 'Appareil'}</span>
-            {d.is_active && <Badge tone="success">Actif</Badge>}
-            <Button size="sm" variant="ghost" className="ml-auto"
-              onClick={() => forget(d)}>Oublier cet appareil</Button>
-          </div>
-        ))}
       </CardContent>
     </Card>
   )
@@ -303,6 +268,7 @@ function ServiceAccountsTab() {
 function BanniereTab() {
   const [banner, setBanner] = useState('')
   const [lockout, setLockout] = useState('')
+  const [sansCode, setSansCode] = useState(false) // TR-67 — éteint par défaut
   const [dormant, setDormant] = useState('') // ACEL13 (D-ACEL-2) — 0 = jamais
   const [loading, setLoading] = useState(true)
   // AERR57 — lecture échouée : champs vides ⇒ enregistrer poserait un seuil 0
@@ -313,6 +279,7 @@ function BanniereTab() {
       setBanner(r.data?.login_banner_text ?? '')
       setLockout(String(r.data?.lockout_max_attempts ?? ''))
       setDormant(String(r.data?.dormant_days ?? ''))
+      setSansCode(!!r.data?.allow_device_trust)
     })
     .catch(() => setLectureEchouee(true)).finally(() => setLoading(false))
   const charger = () => {
@@ -328,6 +295,7 @@ function BanniereTab() {
         login_banner_text: banner,
         lockout_max_attempts: Number(lockout) || 0,
         dormant_days: Number(dormant) || 0,
+        allow_device_trust: sansCode,
       })
       toast.success('Enregistré.')
     } catch (e) { signaler404(e, 'Enregistrement impossible.') }
@@ -359,6 +327,14 @@ function BanniereTab() {
             0 = jamais : un compte sans connexion depuis ce nombre de jours est désactivé chaque matin.
           </p>
         </div>
+        <label className="flex min-h-11 items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5 accent-foreground" checked={sansCode}
+            onChange={(e) => setSansCode(e.target.checked)} />
+          <span>
+            Chacun peut demander à ne plus taper le code de double vérification sur son appareil pendant 30 jours.
+            <span className="block text-muted-foreground">Le mot de passe reste demandé. Chacun retire ses appareils dans « Mes appareils ».</span>
+          </span>
+        </label>
         {lectureEchouee && (
           <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
             Les réglages actuels n&apos;ont pas pu être lus : rien ne peut être enregistré.
@@ -381,14 +357,12 @@ export default function SecuriteIdentitePage() {
       <Tabs defaultValue="reseau">
         <TabsList className="flex-wrap">
           <TabsTrigger value="reseau"><Network size={14} /> Réseau</TabsTrigger>
-          <TabsTrigger value="appareils"><Smartphone size={14} /> Appareils</TabsTrigger>
           <TabsTrigger value="posture"><Activity size={14} /> Posture</TabsTrigger>
           <TabsTrigger value="breakglass"><KeyRound size={14} /> Break-glass</TabsTrigger>
           <TabsTrigger value="comptes"><ServerCog size={14} /> Comptes de service</TabsTrigger>
           <TabsTrigger value="banniere"><FileText size={14} /> Bannière</TabsTrigger>
         </TabsList>
         <TabsContent value="reseau"><ReseauTab /></TabsContent>
-        <TabsContent value="appareils"><AppareilsTab /></TabsContent>
         <TabsContent value="posture"><PostureTab /></TabsContent>
         <TabsContent value="breakglass"><BreakGlassTab /></TabsContent>
         <TabsContent value="comptes"><ServiceAccountsTab /></TabsContent>

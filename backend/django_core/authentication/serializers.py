@@ -105,17 +105,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             request = self.context.get('request')
             if request is None:
                 return False
-            company = getattr(user, 'company', None)
-            if company is None:
-                return False
-            from apps.parametres.models_company import CompanyProfile
-            profile = (
-                CompanyProfile.objects
-                .filter(company=company)
-                .only('allow_device_trust')
-                .first()
-            )
-            if not (profile and profile.allow_device_trust):
+            from .device import confiance_ouverte
+            if not confiance_ouverte(user):
                 return False
             token = request.COOKIES.get('device_trust_id')
             if not token:

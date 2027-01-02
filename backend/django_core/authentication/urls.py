@@ -2,7 +2,7 @@ from django.urls import path, include
 from drf_spectacular.utils import extend_schema_view
 from rest_framework.routers import DefaultRouter
 from .corps_requetes import SCHEMA_LOGOUT, exiger_corps
-from .appareils import MesAppareilsView
+from .appareils import FermerLesAutresView, MesAppareilsView
 from .views import (
     RegisterView,
     RegisterCompanyView,
@@ -84,6 +84,8 @@ urlpatterns = [
     path('auth/qui-ouvre/', QuiOuvreView.as_view(), name='auth_qui_ouvre'),
     path('auth/mes-appareils/', MesAppareilsView.as_view(),
          name='auth_mes_appareils'),
+    path('auth/mes-appareils/fermer-les-autres/', FermerLesAutresView.as_view(),
+         name='auth_fermer_les_autres'),
     path('auth/sessions/', SessionListView.as_view(), name='auth_sessions'),
     path('auth/sessions/<int:pk>/revoke/', SessionRevokeView.as_view(),
          name='auth_session_revoke'),
@@ -136,5 +138,7 @@ urlpatterns = [
         {'post': 'debloquer'}), name='users-debloquer'),
     path('users/<int:pk>/fermer-appareils/', GestesUrgentsViewSet.as_view(
         {'post': 'fermer_appareils'}), name='users-fermer-appareils'),
+    path('users/<int:pk>/retirer-double-verification/', GestesUrgentsViewSet.as_view(
+        {'post': 'retirer_double_verification'}), name='auth_retirer_double_verification'),
     path('', include(router.urls)),
 ]

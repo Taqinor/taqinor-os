@@ -8,7 +8,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
 
 /* WIR134 — l'écran Sécurité & Identité monte ses onglets, liste/crée une règle
-   IP, révoque un appareil, lit la posture. */
+   IP, lit la posture. */
 
 const H = vi.hoisted(() => ({
   npList: vi.fn(() => Promise.resolve({ data: [] })),
@@ -16,8 +16,6 @@ const H = vi.hoisted(() => ({
   ipList: vi.fn(() => Promise.resolve({ data: [] })),
   ipCreate: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   ipRemove: vi.fn(() => Promise.resolve({ data: {} })),
-  devList: vi.fn(() => Promise.resolve({ data: [{ id: 3, label: 'iPhone', is_active: true }] })),
-  devForget: vi.fn(() => Promise.resolve({ data: {} })),
   posture: vi.fn(() => Promise.resolve({ data: { score: 72, mfa_pct: 90, sso: true, dormant: 1, sod_open: 0, items_faibles: ['1 compte dormant'] } })),
   bgList: vi.fn(() => Promise.resolve({ data: [] })),
   bgGrant: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
@@ -32,7 +30,6 @@ vi.mock('../../api/identityApi', () => ({
   default: {
     networkPolicies: { list: H.npList, create: H.npCreate },
     ipRules: { list: H.ipList, create: H.ipCreate, remove: H.ipRemove },
-    trustedDevices: { list: H.devList, forget: H.devForget },
     posture: H.posture,
     breakGlass: { list: H.bgList, grant: H.bgGrant },
     serviceAccounts: { list: H.saList, create: H.saCreate, remove: H.saRemove },
@@ -130,12 +127,23 @@ describe('WIR134 SecuriteIdentitePage', () => {
     await user.type(champ, '60')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(H.updateProfile).toHaveBeenCalledWith(
-      { login_banner_text: 'Accès réservé', lockout_max_attempts: 5, dormant_days: 60 }))
+      { login_banner_text: 'Accès réservé', lockout_max_attempts: 5, dormant_days: 60, allow_device_trust: false }))
     await user.clear(champ)
     await new Promise((r) => setTimeout(r, 450)) // verrou anti-double-clic du Button (CAD177)
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(H.updateProfile).toHaveBeenLastCalledWith(
       expect.objectContaining({ dormant_days: 0 })))
+  })
+
+  it('TR-67 : « ne plus taper le code » est éteint par défaut et se règle ici', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('tab', { name: /Bannière/ }))
+    const laCase = await screen.findByRole('checkbox', { name: /ne plus taper le code/ })
+    expect(laCase).not.toBeChecked()
+    await user.click(laCase)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(H.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ allow_device_trust: true })))
   })
 
   it('AERR64 — Supprimer puis Annuler : aucune suppression ; confirmation nommée', async () => {

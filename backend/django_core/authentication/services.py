@@ -172,6 +172,13 @@ REFUS_IDENTIFIANT_DIRECTEUR = (
     'Seul un Directeur change l\'identifiant d\'un Directeur : '
     'demandez à un autre Directeur.')
 
+REFUS_DOUBLE_VERIFICATION_DIRECTEUR = (
+    'Seul un Directeur retire la double vérification d\'un Directeur : '
+    'demandez à un autre Directeur.')
+REFUS_DOUBLE_VERIFICATION_SOI = (
+    'Votre double vérification se retire dans « Mon compte », avec un code ou '
+    'votre mot de passe.')
+
 REFUS_DECONNEXION_DIRECTEUR = (
     'Seul un Directeur déconnecte un Directeur de ses appareils : '
     'demandez à un autre Directeur.')
@@ -207,6 +214,30 @@ def exiger_courriel(acteur, cible, nouveau):
     (annuaire externe) n'est pas un Directeur."""
     if (nouveau or '') != (cible.email or ''):
         _exiger_directeur_ou_soi(acteur, cible, REFUS_COURRIEL_DIRECTEUR)
+
+
+def retirer_double_verification(acteur, cible):
+    """TR-68 — téléphone perdu : la double vérification de ``cible`` est remise
+    à zéro et la personne prévenue. Jamais pour soi (une séance volée s'en
+    servirait), jamais pour un Directeur sans en être un. ``False`` : rien à
+    retirer."""
+    from rest_framework.exceptions import PermissionDenied
+    if acteur.pk == cible.pk:
+        raise PermissionDenied(REFUS_DOUBLE_VERIFICATION_SOI)
+    _exiger_directeur_ou_soi(acteur, cible, REFUS_DOUBLE_VERIFICATION_DIRECTEUR)
+    if not cible.totp_enabled:
+        return False
+    cible.totp_enabled, cible.totp_secret, cible.totp_recovery_codes = False, None, []
+    cible.save(update_fields=['totp_enabled', 'totp_secret', 'totp_recovery_codes'])
+    from apps.identity.services import oublier_appareils_retenus
+    from apps.notifications.services import notify_security_change
+    oublier_appareils_retenus(cible)
+    notify_security_change(
+        cible, 'Votre double vérification a été retirée',
+        f'{acteur.get_full_name() or acteur.username} l\'a retirée de votre compte. '
+        'Si vous ne l\'avez pas demandé, prévenez tout de suite votre Directeur.',
+        link='/mon-compte')
+    return True
 
 
 def exiger_deconnexion(acteur, cible):

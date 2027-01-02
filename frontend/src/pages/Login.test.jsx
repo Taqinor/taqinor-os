@@ -227,6 +227,26 @@ describe('Login — refus de connexion', () => {
     fireEvent.change(code, { target: { value: '000000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ce code ne marche pas.'))
+    expect(screen.queryByRole('checkbox')).toBeNull() // société qui ne l'ouvre pas
+  })
+
+  it('TR-67 : « Ne plus demander de code » dit sa durée et part seulement si on la coche', async () => {
+    renderLogin()
+    const refus = { response: { status: 401, data: { otp_required: true, confiance_jours: 30 } } }
+    essayer(refus)
+    const envoyer = (code) => {
+      api.post.mockClear()
+      api.post.mockRejectedValueOnce(refus)
+      fireEvent.change(screen.getByLabelText('Code de double authentification'), { target: { value: code } })
+      fireEvent.click(screen.getByRole('button', { name: 'Vérifier le code' }))
+      return api.post.mock.calls[0][1]
+    }
+    const laCase = await screen.findByRole('checkbox', { name: /Ne plus demander de code sur cet appareil pendant 30 jours/ })
+    expect(envoyer('111111')).not.toHaveProperty('trust_device')
+    await screen.findByText('Ce code ne marche pas.')
+    fireEvent.click(laCase)
+    expect(envoyer('222222')).toMatchObject({ trust_device: true })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Vérifier le code' })).toBeEnabled())
   })
 })
 

@@ -448,10 +448,32 @@ class GestesUrgentsTests(TestCase):
         portail.portee = 'portail_client'
         self.assertEqual(self._api(portail).get(adresse).status_code, 403)
 
+    def test_telephone_perdu(self):
+        """TR-68 — retirée, tracée, la personne prévenue ; jamais pour soi."""
+        from apps.notifications.models import Notification
+        geste = 'retirer-double-verification'
+        for compte in (self.cible, self.chef):
+            compte.totp_enabled, compte.totp_secret = True, 'JBSWY3DPEHPK3PXP'
+            compte.totp_recovery_codes = ['empreinte']
+            compte.save()
+        rep = self._geste(self.cible, geste)
+        self.assertEqual((rep.status_code, rep.data['totp_enabled']), (200, False))
+        self.cible.refresh_from_db()
+        self.assertEqual((self.cible.totp_secret, self.cible.totp_recovery_codes), (None, []))
+        self.assertEqual(self._journal('double_verification'), 1)
+        prevenus = Notification.objects.filter(
+            recipient=self.cible, title='Votre double vérification a été retirée')
+        self.assertEqual(prevenus.count(), 1)
+        self.assertEqual(self._geste(self.cible, geste).status_code, 200)
+        self.assertEqual((self._journal('double_verification'), prevenus.count()), (1, 1))
+        self.assertEqual(self._geste(self.chef, geste).status_code, 403)
+        self.chef.refresh_from_db()
+        self.assertTrue(self.chef.totp_enabled)
+
     def test_gardes_des_gestes_urgents(self):
         autre = Company.objects.create(nom='TR36 B', slug='tr36-b')
         dehors = self._compte('tr36_dehors', ['crm_voir'], company=autre)
-        for geste in ('debloquer', 'fermer-appareils'):
+        for geste in ('debloquer', 'fermer-appareils', 'retirer-double-verification'):
             with self.subTest(geste=geste):
                 self.assertEqual(self._geste(self.cible, geste, self._api(self.sans)).status_code, 403)
                 self.assertEqual(self._geste(dehors, geste).status_code, 404)

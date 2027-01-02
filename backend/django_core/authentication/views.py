@@ -137,7 +137,7 @@ def _clear_auth_cookies(response):
 
 
 # NTSEC14 — durée par défaut de confiance d'un appareil (« se souvenir 30 j »).
-_DEVICE_TRUST_DAYS = 30
+from .device import DUREE_CONFIANCE_JOURS as _DEVICE_TRUST_DAYS, case_confiance  # noqa: E402
 
 
 def _maybe_trust_device(user, request, response):
@@ -386,7 +386,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                 if isinstance(msg, (list, tuple)):
                     msg = msg[0] if msg else None
                 msg = str(msg) if msg else 'Double authentification requise.'
-                corps = {'otp_required': True, 'detail': msg}
+                corps = {'otp_required': True, 'detail': msg, **case_confiance(locked_user)}
                 code_err = detail.get('code')
                 if isinstance(code_err, (list, tuple)):
                     code_err = code_err[0] if code_err else None

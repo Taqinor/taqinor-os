@@ -1,4 +1,4 @@
-"""TR-36 et TR-37 — les gestes urgents sur le compte d'une autre personne.
+"""TR-36, TR-37 et TR-68 — les gestes urgents sur le compte d'une autre personne.
 
 Mêmes gardes que la gestion d'un compte (``views.UserViewSet``) : droit « Gérer
 les utilisateurs », société, rang de la cible. Chaque geste est tracé."""
@@ -12,7 +12,7 @@ from .models import CustomUser
 from .password_policy import debloquer
 from .selectors import revoke_user_sessions
 from .serializers import UserSerializer
-from .services import exiger_deconnexion
+from .services import exiger_deconnexion, retirer_double_verification
 from .views import IsAdminOrResponsableTier, PeutGererComptes, UserViewSet
 
 
@@ -53,3 +53,14 @@ class GestesUrgentsViewSet(GesteCompteViewSet):
         fermes = revoke_user_sessions(cible)
         tracer(request.user, cible, 'Appareils fermés', str(fermes), champ='appareils')
         return Response({'fermes': fermes})
+
+    @extend_schema(request=None, parameters=ID_COMPTE, responses=UserSerializer)
+    def retirer_double_verification(self, request, pk=None):
+        cible = self.get_object()
+        refus = self._refus_rang(cible)
+        if refus is not None:
+            return refus
+        if retirer_double_verification(request.user, cible):
+            tracer(request.user, cible, 'Double vérification retirée', 'retirée',
+                   champ='double_verification')
+        return Response(UserSerializer(cible, context={'request': request}).data)

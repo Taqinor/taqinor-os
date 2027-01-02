@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, LockOpen, MonitorX, Send } from 'lucide-react'
+import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle, Link2, LockOpen, MonitorX, Smartphone, Send } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -35,7 +35,7 @@ import {
   nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
 import { derniereConnexion, etatDuCompte } from './etatCompte'
-import { debloquerCompte, fermerAppareils, peutFermerAppareils } from './gestesCompte'
+import { debloquerCompte, fermerAppareils, peutFermerAppareils, peutRetirerDoubleVerification, retirerDoubleVerification } from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
@@ -359,11 +359,17 @@ export default function UsersManagement() {
     const data = await debloquerCompte(u)
     if (data) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, bloque_jusqua: data.bloque_jusqua } : x)))
   }
+  const retirerCode = async (u) => {
+    const data = await retirerDoubleVerification(u, askConfirm)
+    if (data) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, totp_enabled: data.totp_enabled } : x)))
+  }
   const gestesUrgents = (u) => [
     u.bloque_jusqua && u.is_active
       && { id: 'debloquer', label: 'Débloquer', icon: LockOpen, onClick: () => debloquer(u) },
     peutFermerAppareils(u, { soi: currentUsername, estDirecteur })
       && { id: 'appareils', label: 'Fermer tous ses appareils', icon: MonitorX, onClick: () => fermerAppareils(u, askConfirm) },
+    peutRetirerDoubleVerification(u, { soi: currentUsername, estDirecteur })
+      && { id: 'telephone-perdu', label: 'Téléphone perdu', icon: Smartphone, onClick: () => retirerCode(u) },
   ].filter(Boolean)
 
   // TR-24 — renvoyer remplace l'ancien lien ; annuler retire le compte jamais ouvert.
