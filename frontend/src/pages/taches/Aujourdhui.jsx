@@ -405,7 +405,7 @@ function titresEnFile(op) {
  * de suite, grisées « En attente d'envoi », jusqu'au rejeu (la journée se relit alors et elles y prennent leur place) ;
  * et les reports en attente (`reports` : clé de la ligne → jour), et les coches.
  */
-function useFileDuJour() {
+function useFileDuJour(surRefus) {
   const version = useVersionFile()
   const [file, setFile] = useState({ ajouts: [], reports: {}, coches: [] })
   useEffect(() => {
@@ -413,7 +413,11 @@ function useFileDuJour() {
     const moi = compteFile()?.userId
     fileTaches().pending().then((ops) => {
       if (!courant) return
-      const miens = (ops ?? []).filter((op) => !op.serverError && op.payload?.userId === moi)
+      const toutes = (ops ?? []).filter((op) => op.payload?.userId === moi)
+      const miens = toutes.filter((op) => !op.serverError)
+      // un report refusé (conflit entre appareils) : la ligne revient telle que le serveur l'a, sans « → lun. 4 »
+      const refuses = toutes.filter((op) => op.serverError && op.op_type === OPS_FILE.REPORTER).map((op) => `tache:${op.target}`)
+      if (refuses.length > 0) surRefus(refuses)
       setFile({
         ajouts: miens.filter((op) => op.op_type === OPS_FILE.AJOUTER)
           .flatMap((op) => titresEnFile(op).map((titre, rang) => ({ cle: `${op.client_op_id}:${rang}`, titre }))),
@@ -423,7 +427,7 @@ function useFileDuJour() {
       })
     }, (err) => { if (courant) annoncer(frenchError(err)) })
     return () => { courant = false }
-  }, [version])
+  }, [version, surRefus])
   return file
 }
 
@@ -545,7 +549,9 @@ export default function Aujourdhui() {
   const [focusPrevu, setFocusPrevu] = useState(0)
   const [deplierARevoir, setDeplierARevoir] = useState(0)
   const bureau = useBureau()
-  const fileDuJour = useFileDuJour()
+  const fileDuJour = useFileDuJour(useCallback((cles) => {
+    setEstampilles((e) => Object.fromEntries(Object.entries(e).filter(([cle]) => !cles.includes(cle))))
+  }, []))
   useEffect(() => {
     if (fileDuJour.coches.length > 0) setDonnees((d) => fileDuJour.coches.reduce(faiteHorsLigne, d))
   }, [fileDuJour.coches, setDonnees])
@@ -701,7 +707,7 @@ export default function Aujourdhui() {
     if (!enLigne) {
       // hors ligne (TCH100) : reporter / choisir un jour part dans la file, avec le `lock_version` du cache
       try {
-        await enfilerReport(item.id, { ...corpsQuand(champs), lock_version: lockVersion })
+        await enfilerReport(item, { ...corpsQuand(champs), lock_version: lockVersion })
       } catch (err) {
         annoncer(frenchError(err))
         return

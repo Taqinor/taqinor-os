@@ -150,12 +150,12 @@ référence données/API.
 | Aucune tâche, mais un rendez-vous ou une obligation | « Aucune tâche prévue aujourd'hui. » au-dessus ; aucune astuce sur des lignes absentes |
 | Recherche : plus de 25 tâches trouvées | « Seulement les 25 premières tâches trouvées : précise ta recherche. » |
 | Rafraîchissement en échec | bandeau « Pas à jour · {HH:MM} » [Réessayer] ({HH:MM} = dernière mise à jour réussie ; la liste reste) |
-| Hors ligne | « Hors ligne · dernière synchro à {HH:MM} » ; envois en file : « En attente d'envoi ({n}) » ; geste grisé touché : « Possible une fois connecté » |
+| Hors ligne | « Hors ligne · dernière synchro à {HH:MM} » ; écran jamais lu sur cet appareil : « S'affichera au retour du réseau. » (il se relit seul) ; fiche : « Hors ligne : ses notes et sa check-list s'afficheront au retour du réseau. » (sans aperçu : « Hors ligne : cette tâche s'affichera au retour du réseau. ») ; envois en file : « En attente d'envoi ({n}) » ; geste grisé touché : « Possible une fois connecté » |
 | Envoi en cours (R3-030) | section « Envoi en cours » : les tâches d'aujourd'hui qui partent de la saisie, grisées « envoi… », à l'écran dès le toucher ; la vraie ligne prend leur place au retour du serveur ; un échec ou la mise en file les retire (« En attente d'envoi » reste la section des envois hors ligne) |
 | Agenda du bureau illisible (R3-024) | « L'agenda n'a pas pu être lu » [Réessayer] tant que rien n'est lu ; sinon le bandeau « Pas à jour · {HH:MM} » |
 | Famille ERP illisible | « Certaines informations de l'ERP n'ont pas pu être lues. » |
 | Tronqué | « Plus de 200 lignes : affine avec la recherche. » |
-| Conflit (A16-N8) | « Modifiée sur ton autre appareil à {HH:MM} » [Garder la mienne] [Prendre l'autre] |
+| Conflit (A16-N8) | « Modifiée sur ton autre appareil à {HH:MM} » [Garder la mienne] [Prendre l'autre] ; hors de la fiche, le titre de la tâche au-dessus |
 | Copiée ailleurs, relue | rien (la ligne se met à jour au retour sur l'écran) |
 | Geste parti d'un écran périmé | « Déjà faite sur un autre écran. » · « Déjà abandonnée sur un autre écran. » · « Supprimée sur un autre écran. », dit une fois, la ligne se relit ; une ligne modifiée ailleurs : « Cette tâche a changé : rien n'a été modifié. » |
 

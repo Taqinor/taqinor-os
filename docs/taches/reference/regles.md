@@ -791,7 +791,8 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
 - **Hors ligne (A16-N11, `api.md` §5)** : trois gestes en file — ajouter (`saisie-rapide/`, `client_id`), cocher
   (`terminer/`), reporter (`planifier/`, `lock_version` du cache) ; chaque op porte `proprietaire_attendu` ; 409
   `autre_compte` → op jetée ; tout autre geste est grisé (« Possible une fois connecté ») ; la saisie en cours est
-  gardée ; le Copilote dit une phrase.
+  gardée ; le Copilote dit une phrase. Reporter depuis la fiche part aussi dans la file. App rouverte sans réseau : la
+  journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.
 - **Conflit (A16-N8)** : un 409 `conflit_version` n'écrase jamais la saisie en cours ; le bandeau propose « Garder la
   mienne » (renvoi avec `actuel.lock_version`) ou « Prendre l'autre » (affiche `actuel`) ; l'heure vient de
   `actuel.updated_at`. La liste est relue au retour du focus.

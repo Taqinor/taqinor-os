@@ -17,7 +17,8 @@ import { useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { definirProprietaire } from '../../../api/tachesApi'
 import { derniereSynchro as lireDerniereSynchro, viderCacheALaDeconnexion } from '../horsligne/cacheJournee'
 import {
-  MESSAGE_AUTRE_COMPTE, abandonner, brancherRejeu, definirCompteFile, etatFile, garderLaMienne, prendreLAutre, rejouerFile, useVersionFile,
+  MESSAGE_AUTRE_COMPTE, abandonner, brancherRejeu, definirCompteFile, direRejeu, etatFile, garderLaMienne,
+  prendreLAutre, rejouerFile, relireLesEcrans, titreDeLOp, useVersionFile,
 } from '../horsligne/captureQueue'
 import { heureDuConflit, lirePartage } from '../lib/textes'
 import { MARQUE_FICHE } from '../lib/fiche'
@@ -302,7 +303,7 @@ function LignesRefusees({ ops }) {
     <>
       {ops.slice(0, 3).map((op) => (
         <div key={op.client_op_id} className="entete-date" role="status">
-          <span>{`Non envoyée : ${motifRefus(op)}`}</span>
+          <span>{`Non envoyée : ${titreDeLOp(op) ? `« ${titreDeLOp(op)} » · ` : ''}${motifRefus(op)}`}</span>
           <button type="button" className="bouton lien" onClick={() => abandonner(op.client_op_id)}>Abandonner</button>
         </div>
       ))}
@@ -395,7 +396,7 @@ export default function CoquilleTaches({
     const direAutreCompte = () => proposerAnnuler({ message: MESSAGE_AUTRE_COMPTE })
     const retirer = brancherRejeu({ surJetees: direAutreCompte })
     const retirerCache = viderCacheALaDeconnexion()
-    rejouerFile().then((res) => { if (res?.jetees.length) direAutreCompte() }) // ATCH8 — au montage aussi
+    rejouerFile().then((res) => { if (res?.jetees.length) direAutreCompte(); direRejeu(res) }) // ATCH8 — au montage aussi
     return () => { retirer(); retirerCache() }
   }, [userId, companyId])
 
@@ -462,8 +463,9 @@ export default function CoquilleTaches({
   const premierConflit = file.conflits[0]
   const conflitFile = premierConflit ? {
     heure: heureDuConflit(premierConflit.actuel),
-    onGarder: async () => { await garderLaMienne(premierConflit.opId); await rejouerFile() },
-    onPrendre: () => prendreLAutre(premierConflit.opId),
+    titre: premierConflit.actuel?.titre ?? '', // la fiche n'est pas ouverte : sans lui, on ne sait pas de quoi il s'agit
+    onGarder: async () => { await garderLaMienne(premierConflit.opId); direRejeu(await rejouerFile()) },
+    onPrendre: async () => { await prendreLAutre(premierConflit.opId); relireLesEcrans() },
   } : null
   const surClicCapture = (e) => {
     if (enLigne || !e.target.closest?.('[data-necessite-reseau]')) return
