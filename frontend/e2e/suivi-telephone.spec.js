@@ -523,6 +523,32 @@ base.describe('suivi : les cibles au téléphone', () => {
     expect(fautes).toEqual({})
   })
 })
+// O3 — la fenêtre du message proposée après « Plus tard » : rien de coupé, « Ouvrir WhatsApp » entier.
+for (const [largeur, theme] of [[1440, 'light'], [1279, 'dark']]) {
+  base.describe(`suivi : le message après « Plus tard », ${largeur} px`, () => {
+    base.use({ ...bureau, viewport: { width: largeur, height: 900 } })
+    base(`O3 ${theme} : la fenêtre ne coupe rien`, async ({ page }) => {
+      await choisirTheme(page, theme)
+      await monter(page, '/crm/relances')
+      await page.route(/\/relance-etapes\/\d+\/message\//, (route) => route.fulfill({ json: { message: 'Bonjour [prénom], je vous rappelle [jour] à [heure].', wa_url: 'https://wa.me/212500000001?text=x', langue: 'fr', crochets: ['[jour]', '[heure]'] } }))
+      await premiere(page).locator('.cs-geste[data-code="repondu"]').click()
+      await page.getByRole('button', { name: 'Autre réponse' }).click()
+      await page.getByTestId('groupe-plus_tard').click()
+      await page.getByRole('button', { name: 'Plus tard — pas maintenant' }).click()
+      await page.getByLabel('Rappeler le').fill('2027-01-08')
+      await page.getByRole('button', { name: 'Confirmer' }).click()
+      const fenetre = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Langue du message' }) })
+      await expect(fenetre.getByRole('button', { name: 'Ouvrir WhatsApp' })).toBeVisible()
+      await posee(page)
+      const vu = await fenetre.evaluate((d) => {
+        const bord = d.getBoundingClientRect()
+        return { large: d.clientWidth, contenu: d.scrollWidth, dehors: [...d.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < bord.left || r.right > bord.right }).map((b) => b.textContent) }
+      })
+      expect(vu.contenu).toBeLessThanOrEqual(vu.large)
+      expect(vu.dehors).toEqual([])
+    })
+  })
+}
 const choisirTheme = (page, theme) => page.addInitScript((t) => localStorage.setItem('taqinor-theme', t), theme)
 async function posee(page) {
   await page.waitForLoadState('networkidle')
