@@ -21,6 +21,7 @@ from authentication.permissions import IsAdminRole
 from core.champs_stricts import ChaineStricte
 from core.conflit_etat import ConflitEtat
 from core.mixins import TenantMixin
+from core.pagination import StandardPagination
 from core.throttling import LoginBannerThrottle
 from core.viewsets import CompanyScopedModelViewSet
 
@@ -318,7 +319,13 @@ class BreakGlassView(APIView):
     permission_classes = [IsAdminRole]
     parser_classes = [JSONParser]
 
-    @extend_schema(responses=inline_serializer('BreakGlassListe', {
+    @extend_schema(parameters=[
+        OpenApiParameter('page', {'type': 'integer', 'minimum': 1}, required=False),
+        OpenApiParameter('page_size', OpenApiTypes.INT, required=False),
+    ], responses=inline_serializer('BreakGlassListe', {
+        'count': serializers.IntegerField(),
+        'next': serializers.CharField(allow_null=True),
+        'previous': serializers.CharField(allow_null=True),
         'results': inline_serializer('BreakGlassOctroi', {
             'id': serializers.IntegerField(),
             'user': serializers.IntegerField(),
@@ -331,14 +338,15 @@ class BreakGlassView(APIView):
     def get(self, request):
         from .models import BreakGlassGrant
         grants = BreakGlassGrant.objects.filter(
-            company=request.user.company).order_by('-created_at')[:100]
+            company=request.user.company).order_by('-created_at', '-pk')
+        pages = StandardPagination()
         data = [{
             'id': g.id, 'user': g.user_id, 'motif': g.motif,
             'accorde_par': g.accorde_par_id,
             'active_jusqu_a': g.active_jusqu_a,
             'revoque_le': g.revoque_le, 'actif': g.est_actif,
-        } for g in grants]
-        return Response({'results': data})
+        } for g in pages.paginate_queryset(grants, request, view=self)]
+        return pages.get_paginated_response(data)
 
     @extend_schema(request=BreakGlassSerializer, responses={
         201: inline_serializer('BreakGlassCree', {

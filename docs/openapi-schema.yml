@@ -8900,6 +8900,7 @@ query_params:
   get /api/django/ged/validations-ocr/: en_attente ordering page page_size
   get /api/django/ged/versions/: document ordering page page_size
   get /api/django/ged/vues/: ordering page page_size
+  get /api/django/identity/break-glass/: page page_size
   get /api/django/identity/ip-allow-rules/: ordering page page_size search
   get /api/django/identity/login-banner/: username
   get /api/django/identity/network-policies/: ordering page page_size search
@@ -9782,6 +9783,7 @@ query_params:
   get /api/v1/ged/validations-ocr/: en_attente ordering page page_size
   get /api/v1/ged/versions/: document ordering page page_size
   get /api/v1/ged/vues/: ordering page page_size
+  get /api/v1/identity/break-glass/: page page_size
   get /api/v1/identity/ip-allow-rules/: ordering page page_size search
   get /api/v1/identity/login-banner/: username
   get /api/v1/identity/network-policies/: ordering page page_size search
