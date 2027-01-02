@@ -519,6 +519,17 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
             raise serializers.ValidationError(resultat['message'])
         return value
 
+    @regle_metier
+    def validate_rib(self, value):
+        # Un RIB déjà enregistré ne bloque pas l'enregistrement du reste.
+        from .tax_id_validators import validate_rib
+        if value == getattr(self.instance, 'rib', None):
+            return value
+        resultat = validate_rib(value)
+        if not resultat['valide']:
+            raise serializers.ValidationError(resultat['message'])
+        return value
+
     def validate_fuseau_horaire(self, value):
         if value not in zoneinfo.available_timezones():
             raise serializers.ValidationError(
