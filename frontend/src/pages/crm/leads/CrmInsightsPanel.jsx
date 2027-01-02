@@ -76,6 +76,10 @@ const periodLabel = (o) => {
   return String(o.period_year)
 }
 
+/* L5S-226 — phrase FIXE : la route `leads/sla-breach/` compte les heures d'horloge, sans rien retirer. */
+const REGLE_SLA = 'Toutes les heures comptent ici, nuits et jours non ouvrés compris, ainsi que les fiches reprises '
+  + 'de l’ancien CRM. Le contrôle du suivi retire ces jours et ces fiches : son nombre peut être plus petit.'
+
 function SectionState({ loading, error, empty, emptyLabel, children }) {
   if (loading) {
     return (
@@ -345,6 +349,10 @@ export default function CrmInsightsPanel() {
               ? `Leads NEW non contactés depuis plus de ${sla.sla_hours} h`
               : 'Leads NEW non contactés au-delà du délai société'}
           </CardDescription>
+          {/* L5S-226 — la règle de CETTE carte, en face de celle du contrôle du suivi : deux nombres, deux règles. */}
+          {sla?.sla_hours > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="sla-regle">{REGLE_SLA}</p>
+          )}
         </CardHeader>
         <CardContent>
           <SectionState loading={sla == null} error={errors.sla}

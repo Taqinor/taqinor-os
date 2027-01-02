@@ -36,9 +36,15 @@ function Numero({ numero, sansContact }) {
   )
 }
 
-/* R2 — la note du report, une seule fois et EN ENTIER (jusqu'à 500 signes), derrière son étiquette. La phrase
-   servie (`phrase.texte`) la coupe à 68 signes : elle ne la remplace jamais ici. */
-const noteDuReport = (etape) => etape.note && <span dir="auto">Note du report : « {etape.note} »</span>
+/* R2 — la note de la personne, une seule fois et EN ENTIER (jusqu'à 500 signes) : la phrase servie la coupe à
+   68 signes et ne la remplace jamais ici. Même règle que le serveur (`file_suivi.py::_phrase_de`) : « Note du
+   report » seulement si l'étape a été reportée, « Note » sinon, et RIEN pour une note du moteur (« Posée
+   automatiquement… »). L'écran ne sait pas reconnaître une note du moteur : il n'écrit que la note que la phrase
+   servie cite elle-même (`code` « note », ou un rappel promis qui la cite). */
+const citeLaNote = (phrase) => phrase?.code === 'note' || (phrase?.code === 'rappel' && /«/.test(phrase.texte ?? ''))
+const noteDeLaPersonne = (etape) => etape.note && citeLaNote(etape.phrase) && (
+  <span dir="auto" className="cs-depliee__note">{etape.nb_reports > 0 ? 'Note du report' : 'Note'} : « {etape.note} »</span>
+)
 
 /* L5S-188 — la ligne dit ce qui vient d'être signalé ici, fermée ou non ; ouverte, elle dit le reste et lit les signaux. */
 export default function LigneDepliee({ etape, ouvert = true, sansAppel = false }) {
@@ -66,7 +72,7 @@ function Detail({ etape, sansAppel }) {
     etape.devis_reference && <>Devis <bdi dir="ltr">{etape.devis_reference}</bdi></>,
     Number.isFinite(montant) && <>Montant du devis : <bdi dir="ltr">{formatMAD(montant)}</bdi> TTC</>,
     visite && <>Visite prévue le <bdi dir="ltr">{visite}</bdi></>,
-    noteDuReport(etape),
+    noteDeLaPersonne(etape),
   ].filter(Boolean)
   const numero = !etape.lead_pii_masquee && etape.lead_telephone
   if (!numero && !raisons.length) return null

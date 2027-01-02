@@ -222,8 +222,10 @@ class SerializerLeadEmailTests(TestCase):
         désormais partout (CAD176), jamais seulement sur une ligne."""
         contrat = _contrat('relance_etape_v2')
         attendu = set(contrat['exemple']['results'][0])
+        # L5S-072 — `devis_montant` n'est servi qu'à qui lit les ventes.
+        servi = attendu - {'devis_montant'}
         self.assertIn('lead_email', attendu)
-        self.assertEqual(set(self._donnees(self.avec_pii)), attendu)
+        self.assertEqual(set(self._donnees(self.avec_pii)), servi)
         for variante in ('exemple_generique', 'exemple_dernier_reveil',
                          'exemple_pii_masquee', 'exemple_whatsapp_uniquement',
                          'exemple_debrief_visite'):

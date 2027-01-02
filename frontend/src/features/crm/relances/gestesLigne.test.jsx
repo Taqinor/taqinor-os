@@ -600,8 +600,13 @@ describe('L5S-150 « Reporter » : des boutons datés', () => {
     expect(avec).toHaveBeenCalledTimes(1)
   })
 
-  it('L5S-152 la note servie se relit sur la ligne', () => {
-    monter({ note: 'Voir le toit' })
+  it('L5S-152 la note servie se relit sur la ligne : « Note » sans report, « Note du report » après un report', () => {
+    const phrase = (debut) => ({ code: 'note', texte: `${debut} : « Voir le toit »` })
+    const vue = monter({ note: 'Voir le toit', nb_reports: 0, phrase: phrase('Note') })
+    fireEvent.click(document.querySelector('.cs-ligne__phrase'))
+    expect(screen.getByText('Note : « Voir le toit »')).toBeInTheDocument()
+    vue.unmount()
+    monter({ note: 'Voir le toit', nb_reports: 1, phrase: phrase('Note du report') })
     fireEvent.click(document.querySelector('.cs-ligne__phrase'))
     expect(screen.getByText('Note du report : « Voir le toit »')).toBeInTheDocument()
   })

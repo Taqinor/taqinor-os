@@ -138,6 +138,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     annulation = serializers.SerializerMethodField()
     # L5S-070 (contrat `relance_etape_v2`, additif) — pourquoi cette ligne.
     phrase = serializers.SerializerMethodField()
+    # L5S-072 (contrat `relance_etape_v2.json`, additif) — le total TTC du
+    # devis de l'étape, ABSENT pour qui ne lit pas les ventes.
+    devis_montant = serializers.SerializerMethodField()
 
     class Meta:
         model = RelanceEtape
@@ -192,12 +195,33 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'jours_ouvres_retard',
             # L5S-293 — additif (contrat `relance_etape_v2.json`).
             'lead_stage',
+            # L5S-072 — additif (contrat `relance_etape_v2.json`).
+            'devis_montant',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
             'libelle', 'template_cle', 'devis', 'traite_le', 'cle',
             'nb_reports', 'due_initial_at', 'rappel_convenu_le',
         ]
+
+    def get_fields(self):
+        """L5S-072 — ``devis_montant`` n'est servi qu'à qui lit les ventes.
+        Sans requête (schéma publié), le champ reste décrit."""
+        champs = super().get_fields()
+        request = self.context.get('request')
+        if request is not None and not file_suivi.lit_les_montants(
+                getattr(request, 'user', None)):
+            champs.pop('devis_montant', None)
+        return champs
+
+    @extend_schema_field(inline_serializer('RelanceEtapeDevisMontant', {
+        'ttc': serializers.CharField(),
+        'options': serializers.JSONField(allow_null=True),
+    }, allow_null=True))
+    def get_devis_montant(self, obj):
+        """L5S-072 — ``file_suivi.montants_par_etape``."""
+        return self._lu_par_etape(
+            '_l5s072_montants', obj, file_suivi.montants_par_etape)
 
     @extend_schema_field(inline_serializer('RelanceEtapeAnnulation', {
         'possible': serializers.BooleanField(),

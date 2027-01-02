@@ -31,7 +31,7 @@ import { resumeEquipe } from '../../features/crm/relances/libellesSuivi'
    ----------------------------------------------------------------------------
    Aucune écriture, aucune liste téléchargée pour un nombre (L5S-223) : le
    compteur des leads actifs est servi par `leads/compteurs/`, celui des clients
-   attend sa route ; le détail KPI réutilise TEL QUEL le panneau
+   par le `count` de leur liste lue à une ligne ; le détail KPI réutilise TEL QUEL le panneau
    d'insights existant (VX219/WR9, `leads/CrmInsightsPanel.jsx` — objectifs,
    ROI par source, SLA premier contact). Zéro deuxième implémentation, zéro
    registre d'apps local (ODY1 reste l'unique source « mes apps »).
@@ -162,14 +162,13 @@ function ChaineCommercialePanel({ navigate }) {
 
 /* L5S-224 — un compteur n'est connu qu'une fois SA lecture terminée.
    L5S-223 — le cockpit ne télécharge plus aucune liste : le nombre de leads actifs est
-   compté par le serveur (`leads/compteurs/`). Aucune route ne compte encore les clients :
-   la tuile le dit (« donnée absente ») au lieu de recompter une liste paginée. */
-const EN_ATTENTE = { clients: 'absent', leads: 'attente' }
+   compté par le serveur (`leads/compteurs/`), celui des clients est le `count` de leur liste
+   paginée, lue à UNE ligne (`clients/?page_size=1`) : jamais une liste recomptée ici. */
+const EN_ATTENTE = { clients: 'attente', leads: 'attente' }
 
 const COMPTEUR_INCONNU = {
   attente: { signe: '…', texte: 'chargement en cours' },
   echec: { signe: '—', texte: 'indisponible' },
-  absent: { signe: '—', texte: 'donnée absente' },
 }
 
 /** Les leads actifs, lus des nombres servis : ni archivés (`total` les écarte par défaut) ni perdus.
@@ -190,8 +189,15 @@ function valeurCompteur(etat, nombre) {
   )
 }
 
-function phrasePanne({ leads }) {
-  return leads === 'echec' ? 'Le nombre de leads actifs n’a pas pu être chargé.' : null
+/** Le nombre de clients : le `count` servi, `null` s'il n'est pas un entier. */
+function clientsServis(data) {
+  return Number.isInteger(data?.count) && data.count >= 0 ? data.count : null
+}
+
+function phrasePanne({ leads, clients }) {
+  if (leads === 'echec' && clients === 'echec') return 'Les nombres de leads actifs et de clients n’ont pas pu être chargés.'
+  if (leads === 'echec') return 'Le nombre de leads actifs n’a pas pu être chargé.'
+  return clients === 'echec' ? 'Le nombre de clients n’a pas pu être chargé.' : null
 }
 
 /* L5S-161 — `?vue=controle` : le contrôle en page entière, dans la même coque et sous le même droit que la file. */
@@ -228,19 +234,20 @@ function Cockpit({ configCoque }) {
 
   // Une réponse tardive n'écrit plus rien après le démontage ni après « Réessayer ».
   const [etats, setEtats] = useState(EN_ATTENTE)
-  const [leadsActifs, setLeadsActifs] = useState(null)
+  const [nombres, setNombres] = useState({ leads: null, clients: null })
   const [tentative, setTentative] = useState(0)
   useEffect(() => {
     let active = true
-    const poser = (etat, nombre = null) => {
-      if (!active) return
-      setLeadsActifs(nombre)
-      setEtats((e) => ({ ...e, leads: etat }))
+    const lire = (cle, appel, servi) => {
+      const poser = (nombre = null) => {
+        if (!active) return
+        setNombres((n) => ({ ...n, [cle]: nombre }))
+        setEtats((e) => ({ ...e, [cle]: nombre === null ? 'echec' : 'connu' }))
+      }
+      Promise.resolve().then(appel).then(({ data } = {}) => poser(servi(data)), () => poser())
     }
-    Promise.resolve().then(() => crmApi.leadCompteurs()).then(({ data } = {}) => {
-      const nombre = leadsActifsServis(data)
-      poser(nombre === null ? 'echec' : 'connu', nombre)
-    }, () => poser('echec'))
+    lire('leads', () => crmApi.leadCompteurs(), leadsActifsServis)
+    lire('clients', () => crmApi.getClients({ page_size: 1 }), clientsServis)
     return () => { active = false }
   }, [tentative])
   const panne = phrasePanne(etats)
@@ -248,9 +255,9 @@ function Cockpit({ configCoque }) {
 
   // Aucune clé d'étape de STAGES.py n'est lue ici (règle #2) : deux nombres servis.
   const stats = useMemo(() => [
-    { label: 'Clients', value: valeurCompteur(etats.clients), to: '/crm' },
-    { label: 'Leads actifs', value: valeurCompteur(etats.leads, leadsActifs), to: '/crm/leads' },
-  ], [leadsActifs, etats])
+    { label: 'Clients', value: valeurCompteur(etats.clients, nombres.clients), to: '/crm' },
+    { label: 'Leads actifs', value: valeurCompteur(etats.leads, nombres.leads), to: '/crm/leads' },
+  ], [nombres, etats])
 
   const contenu = (
     <div className="page">

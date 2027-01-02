@@ -25,6 +25,7 @@
     "cle": "",
     "conditions_suite": {},
     "devis": null,
+    "devis_montant": null,
     "devis_reference": "",
     "due_at": "2026-09-30T12:00:00Z",
     "due_date": "2026-09-30",

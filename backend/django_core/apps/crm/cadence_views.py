@@ -216,20 +216,19 @@ def _prochaine_touche_publique(etape, *, retard=None):
     NOMME désormais l'étape (ADDITIF) : ``libelle`` (celui de l'étape, tel que
     la société l'a réglé) et ``cle`` (``cadence_config.cle_de`` : la clé
     moteur, retrouvée aussi pour une étape posée avant la clé ; ``''`` pour un
-    barreau du protocole). Fonction PURE, aucune requête.
+    barreau du protocole). Sans ``retard``, aucune requête.
 
     ``retard`` — les gestes du suivi ajoutent ``jours_ouvres_retard`` : le
     retard de CETTE étape, jamais celui de la fiche. Une étape à venir n'en a
-    pas (0) ; seule une étape dont la date est passée garde le retard
-    ``retard`` déjà calculé pour la fiche (L5S-262)."""
+    pas (0) ; seule une étape EN RETARD (la règle unique de
+    ``controle_suivi.etape_en_retard`` : jours ouvrés, absences) garde le
+    retard ``retard`` déjà calculé pour la fiche (L5S-262)."""
     if etape is None:
         return None
-    from core.dates import aujourd_hui_local
-
+    from . import controle_suivi
     from .cadence_config import cle_de
 
-    if retard is not None and not (
-            etape.due_date and etape.due_date < aujourd_hui_local()):
+    if retard and not controle_suivi.etape_en_retard(etape):
         retard = 0
 
     return {

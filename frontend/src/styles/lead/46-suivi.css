@@ -782,6 +782,9 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-depliee__numero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
 .cs-depliee__chiffres { font-size: var(--t-16); font-weight: 700; color: var(--texte-1); }
 .cs-depliee__raisons { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--t-13); color: var(--texte-2); }
+/* Une note de 500 signes, même d'un seul tenant, se coupe dans la ligne : elle ne la fait pas déborder. */
+.cs-depliee__raisons li { min-width: 0; max-width: 100%; }
+.cs-depliee__note { overflow-wrap: anywhere; }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .cs-ligne__rond { display: block; }
