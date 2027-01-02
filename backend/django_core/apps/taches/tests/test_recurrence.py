@@ -1,4 +1,4 @@
-"""TCH10 — récurrence pure : les 25 cas datés B1-B25 de reference/regles.md §2
+"""TCH10 — récurrence pure : les 26 cas datés B1-B26 de reference/regles.md §2
 (unittest pur, sans base, sans horloge ; fériés injectés 18/11/2026 et 01/01/2027).
 """
 import unittest
@@ -90,6 +90,14 @@ class CasDatesCalendrierTests(unittest.TestCase):
         regle = Regle('jours_ouvres', date(2026, 11, 17))
         self.assertEqual(
             suivante(regle, date(2026, 12, 31), date(2026, 12, 31)), date(2027, 1, 4))
+
+    def test_B26_jours_ouvres_tous_les_2(self):
+        regle = Regle('jours_ouvres', date(2026, 11, 23), intervalle=2)
+        occurrence = premiere_occurrence(regle)
+        self.assertEqual(occurrence, date(2026, 11, 23))
+        for attendu in (date(2026, 11, 25), date(2026, 11, 27), date(2026, 12, 1)):
+            occurrence = suivante(regle, occurrence, occurrence)
+            self.assertEqual(occurrence, attendu)
 
     def test_B13_quotidien_tous_les_2_jours(self):
         regle = Regle('quotidien', date(2026, 11, 17), intervalle=2)

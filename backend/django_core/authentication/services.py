@@ -172,6 +172,17 @@ REFUS_IDENTIFIANT_DIRECTEUR = (
     'Seul un Directeur change l\'identifiant d\'un Directeur : '
     'demandez à un autre Directeur.')
 
+REFUS_DOUBLE_VERIFICATION_DIRECTEUR = (
+    'Seul un Directeur retire la double vérification d\'un Directeur : '
+    'demandez à un autre Directeur.')
+REFUS_DOUBLE_VERIFICATION_SOI = (
+    'Votre double vérification se retire dans « Mon compte », avec un code ou '
+    'votre mot de passe.')
+
+REFUS_DECONNEXION_DIRECTEUR = (
+    'Seul un Directeur déconnecte un Directeur de ses appareils : '
+    'demandez à un autre Directeur.')
+
 
 def est_compte_de_directeur(cible):
     """D-CHL5-73 — ``cible`` est-il le compte d'un Directeur ? Celui dont le rôle
@@ -203,6 +214,46 @@ def exiger_courriel(acteur, cible, nouveau):
     (annuaire externe) n'est pas un Directeur."""
     if (nouveau or '') != (cible.email or ''):
         _exiger_directeur_ou_soi(acteur, cible, REFUS_COURRIEL_DIRECTEUR)
+
+
+def gere_les_comptes(user):
+    """ASEC10 / D-ASEC-4 — le droit « Gérer les utilisateurs » ou le palier
+    administrateur ; un compte hérité sans rôle fin garde son palier."""
+    if not (user and user.is_authenticated):
+        return False
+    return bool(user.is_superuser or getattr(user, 'is_admin_role', False)
+                or not getattr(user, 'role_id', None)
+                or user.has_erp_permission('users_gerer'))
+
+
+def retirer_double_verification(acteur, cible):
+    """TR-68 — téléphone perdu : la double vérification de ``cible`` est remise
+    à zéro et la personne prévenue. Jamais pour soi (une séance volée s'en
+    servirait), jamais pour un Directeur sans en être un. ``False`` : rien à
+    retirer."""
+    from rest_framework.exceptions import PermissionDenied
+    if acteur.pk == cible.pk:
+        raise PermissionDenied(REFUS_DOUBLE_VERIFICATION_SOI)
+    _exiger_directeur_ou_soi(acteur, cible, REFUS_DOUBLE_VERIFICATION_DIRECTEUR)
+    if not cible.totp_enabled:
+        return False
+    cible.totp_enabled, cible.totp_secret, cible.totp_recovery_codes = False, None, []
+    cible.save(update_fields=['totp_enabled', 'totp_secret', 'totp_recovery_codes'])
+    from apps.notifications.services import notify_security_change
+
+    from .selectors import oublier_appareils_retenus
+    oublier_appareils_retenus(cible)
+    notify_security_change(
+        cible, 'Votre double vérification a été retirée',
+        f'{acteur.get_full_name() or acteur.username} l\'a retirée de votre compte. '
+        'Si vous ne l\'avez pas demandé, prévenez tout de suite votre Directeur.',
+        link='/mon-compte')
+    return True
+
+
+def exiger_deconnexion(acteur, cible):
+    """TR-37 — même refus pour déconnecter un Directeur de ses appareils."""
+    _exiger_directeur_ou_soi(acteur, cible, REFUS_DECONNEXION_DIRECTEUR)
 
 
 def exiger_identifiant(acteur, cible, nouveau):
@@ -258,6 +309,20 @@ def exiger_compte_conserve(acteur, cible, *, desactive, role_apres=None):
         raise PermissionDenied({'detail': REFUS_DERNIER_PROPRIETAIRE})
 
 
+def exiger_fin_acces(acteur, cible, jusquau):
+    """TR-76 — poser une fin d'accès désactive à terme : gardes de la
+    désactivation. La retirer : jamais soi-même, ni un Directeur sans en être un."""
+    from rest_framework.exceptions import PermissionDenied
+    if jusquau == cible.acces_jusquau:
+        return
+    if jusquau is not None:
+        exiger_compte_conserve(acteur, cible, desactive=True)
+    elif acteur is not None and acteur.pk == cible.pk:
+        raise PermissionDenied({'detail': REFUS_PROPRE_COMPTE, 'code': CODE_PROPRE_COMPTE})
+    else:
+        _exiger_directeur_ou_soi(acteur, cible, REFUS_SORTIE_DIRECTEUR)
+
+
 # ── ASEC3 — Réinitialisation du mot de passe par un gérant ───────────────────
 def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     """SEULE voie d'écriture du hash d'un AUTRE compte par l'API.
@@ -305,11 +370,50 @@ def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     return []
 
 
+def prevenir_changement_de_role(cible, ancien, nouveau):
+    """TR-49 — la personne dont le rôle change est prévenue (best-effort)."""
+    try:
+        from apps.notifications.services import notify_security_change
+        notify_security_change(
+            cible, 'Votre rôle a changé',
+            (f'Votre compte n\'a plus de rôle (avant : « {ancien} »). ' if nouveau == '—'
+             else f'Votre nouveau rôle est « {nouveau} » (avant : « {ancien} »). ')
+            +
+            'Ce que vous voyez et faites dans l\'application a changé. '
+            'Une question ? Parlez-en à votre Directeur.',
+            link='/mon-compte')
+    except Exception:
+        logger.exception('TR-49 : avertissement de changement de rôle non émis')
+
+
+def corps_du_jeton_refuse(refresh_raw):
+    """Corps du refus d'un rafraîchissement invalide, expiré ou révoqué.
+
+    Fermer un compte révoque ses jetons : sans ce regard, l'écran ouvert ne
+    verrait qu'un jeton invalide et demanderait un mot de passe qui ne peut plus
+    marcher. Seul le porteur d'un jeton signé par nous et non expiré l'apprend
+    (``UntypedToken`` vérifie signature et date, pas la liste noire) ; pour tout
+    autre appelant la réponse est la même qu'avant. Ne rouvre rien."""
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.tokens import UntypedToken
+
+    from authentication.models import CustomUser
+    try:
+        uid = UntypedToken(refresh_raw).get('user_id')
+    except TokenError:
+        uid = None
+    refus = refus_de_rafraichir(CustomUser.objects.select_related(
+        'company').filter(pk=uid).first()) if uid else None
+    if refus is not None and refus[1] == 401:
+        return refus[0]
+    return {'detail': 'Refresh token invalide ou expire.'}
+
+
 def refus_de_rafraichir(user):
     """Dit si le rafraîchissement du jeton de ``user`` est refusé.
 
-    Renvoie ``None`` (autorisé) ou ``(message, code HTTP)``. Deux refus, dans
-    l'ordre :
+    Renvoie ``None`` (autorisé) ou ``(corps, code HTTP)`` ; le ``code`` stable du
+    corps dit à l'écran pourquoi la séance s'arrête. Deux refus, dans l'ordre :
 
     - TR-02 — compte désactivé → 401. Vaut aussi pour un jeton sans ligne
       ``UserSession``, que la révocation des séances ne peut pas atteindre.
@@ -319,8 +423,23 @@ def refus_de_rafraichir(user):
     if user is None:
         return None
     if not user.is_active:
-        return 'Ce compte est désactivé.', 401
+        return {'detail': 'Ce compte est désactivé.', 'code': 'compte_ferme'}, 401
+    if user.acces_termine:
+        return {'detail': "L'accès de ce compte est terminé.", 'code': 'compte_ferme'}, 401
     if (not user.is_superuser and user.company is not None
             and not user.company.est_operationnel):
-        return 'Ce compte société est suspendu.', 403
+        return {'detail': "L'accès de votre société est suspendu.",
+                'code': 'societe_suspendue'}, 403
     return None
+
+
+def tracer_et_prevenir(user, titre, message, valeur, champ):
+    """La personne a changé sa propre protection : une ligne au journal et le
+    message obligatoire (NTSEC30), qui n'empêche jamais le geste."""
+    from .journal_comptes import tracer
+    tracer(user, user, titre, valeur, champ=champ)
+    try:
+        from apps.notifications.services import notify_security_change
+        notify_security_change(user, titre, message)
+    except Exception:
+        logger.exception('NTSEC30 : message de sécurité non émis')

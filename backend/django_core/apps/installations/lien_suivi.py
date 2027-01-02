@@ -48,7 +48,11 @@ def dossier_complet(chantier):
 
 
 def _jours_de_pose(intervention):
-    """Les jours de pose planifiés (non annulés, datés) du chantier."""
+    """Les jours de pose planifiés (non annulés, datés) du chantier. Une LISTE de
+    liens les lit d'abord en une fois (``liens_envoyes``, PT-44)."""
+    lus = getattr(intervention.installation, 'jours_de_pose_lus', None)
+    if lus is not None:
+        return lus
     Intervention = type(intervention)
     return list(Intervention.objects.filter(
         installation=intervention.installation_id, company_id=intervention.company_id,

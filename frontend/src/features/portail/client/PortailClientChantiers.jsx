@@ -5,18 +5,15 @@ import {
   Badge, Button, Card, EmptyState, Input, Label, Spinner,
 } from '../../../ui'
 import { formatDate } from '../../../lib/format'
+import SuiviClient from '../../installations/client/SuiviClient'
 
 /* ============================================================================
-   NTPRT14 — « Mes chantiers » (portail client authentifié).
-   ----------------------------------------------------------------------------
-   Timeline réutilisant la timeline PORTAIL déjà synchronisée (CHT10/CHT11,
-   `apps.portail.selectors.jalons_du_chantier` — lecture seule) + galerie
-   photos avant/pendant/après filtrée sur `records.Attachment`
-   (`apps.installations.selectors.photos_chantier_client_portail`). AUCUNE
-   donnée financière (BOM/prix exclus, contrat testé côté serveur). Le
-   détail (jalons) et les photos sont chargés à la demande, quand le client
-   ouvre le suivi d'un chantier — même patron que « Voir la preuve de
-   livraison » (PortailClientLivraisons.jsx).
+   PT-11 (D-PP-22) — « Mes chantiers » montre la PAGE DE SUIVI du lien reçu :
+   le même composant (`SuiviClient`) et la même réponse du serveur (clé
+   `suivi_client` du détail), donc la même étape, la même date et les mêmes
+   photos relues. En dessous, ce que le lien ne porte pas : l'essai de la pompe,
+   la mise en service d'un chantier pro et les relevés de compteur. AUCUNE
+   donnée financière (contrat testé côté serveur). Chargé à la demande.
    ========================================================================== */
 
 const TON_STATUT = {
@@ -37,42 +34,6 @@ const LABEL_RESULTAT_ESSAI = {
   conforme: 'Conforme',
   reserves: 'Conforme avec réserves',
   non_conforme: 'Non conforme',
-}
-
-const LABEL_PHASE = { avant: 'Avant', pendant: 'Pendant', apres: 'Après' }
-const ORDRE_PHASE = ['avant', 'pendant', 'apres']
-
-function Timeline({ jalons }) {
-  if (jalons.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Aucun jalon publié pour ce chantier pour le moment.
-      </p>
-    )
-  }
-  return (
-    <ol className="flex flex-col gap-2">
-      {jalons.map((j) => (
-        <li key={j.id} className="flex items-center gap-2 text-sm">
-          <span
-            className="size-2.5 shrink-0 rounded-full"
-            style={{
-              background: j.atteint ? 'var(--success)' : 'var(--border)',
-            }}
-            aria-hidden="true"
-          />
-          <span className={j.atteint ? 'text-foreground' : 'text-muted-foreground'}>
-            {j.libelle}
-          </span>
-          {j.date_jalon && (
-            <span className="text-xs text-muted-foreground">
-              {formatDate(j.date_jalon)}
-            </span>
-          )}
-        </li>
-      ))}
-    </ol>
-  )
 }
 
 // AGR614 — « Essai de mise en service » : rendu depuis `recette_pompage`
@@ -158,45 +119,6 @@ function MiseEnServiceCI({ recette }) {
         </div>
       )}
     </section>
-  )
-}
-
-function Galerie({ photos }) {
-  if (photos.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Aucune photo pour ce chantier pour le moment.
-      </p>
-    )
-  }
-  const parPhase = ORDRE_PHASE
-    .map((phase) => ({ phase, items: photos.filter((p) => p.phase === phase) }))
-    .concat([{ phase: null, items: photos.filter((p) => !p.phase) }])
-    .filter((g) => g.items.length > 0)
-
-  return (
-    <div className="flex flex-col gap-3">
-      {parPhase.map((groupe) => (
-        <div key={groupe.phase || 'autre'}>
-          {groupe.phase && (
-            <p className="mb-1 text-xs font-medium text-muted-foreground">
-              {LABEL_PHASE[groupe.phase] || groupe.phase}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {groupe.items.map((p) => (
-              <img
-                key={p.id}
-                src={p.url}
-                alt={p.filename}
-                loading="lazy"
-                className="size-24 rounded border border-border object-cover"
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -352,7 +274,7 @@ export default function PortailClientChantiers() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(false)
-  // État par chantier : { etat: 'chargement'|'ok'|'erreur', jalons, photos }.
+  // État par chantier : { etat: 'chargement'|'ok'|'erreur', suivi, recettes, relevés }.
   const [suivis, setSuivis] = useState({})
 
   const charger = () => {
@@ -367,22 +289,20 @@ export default function PortailClientChantiers() {
     setSuivis((etat) => ({ ...etat, [id]: { etat: 'chargement' } }))
     Promise.all([
       portailApi.chantiers.detail(id),
-      portailApi.chantiers.photos(id),
       // AGR618 — les relevés sont un plus : un échec ne casse pas le suivi.
       Promise.resolve()
         .then(() => portailApi.chantiers.releves(id))
         .then((r) => r.data)
         .catch(() => null),
     ])
-      .then(([detail, photos, releves]) => setSuivis((etat) => ({
+      .then(([detail, releves]) => setSuivis((etat) => ({
         ...etat,
         [id]: {
           etat: 'ok',
           releves,
-          jalons: detail.data?.jalons ?? [],
+          suivi: detail.data?.suivi_client ?? null,
           recette: detail.data?.recette_pompage ?? null,
           recetteCi: detail.data?.recette_ci ?? null,
-          photos: photos.data?.results ?? [],
         },
       })))
       .catch(() => setSuivis((etat) => (
@@ -395,6 +315,9 @@ export default function PortailClientChantiers() {
       ...etat, [id]: { ...etat[id], releves: r.data },
     }))
   }
+
+  const repondre = (id) => (corps) => portailApi.chantiers.repondreDatePose(id, corps)
+    .then((r) => r?.data?.confirmation_client ?? null)
 
   useEffect(() => {
     // Différé d'un microtask : même patron que PortailClientDevis/Factures/
@@ -436,7 +359,7 @@ export default function PortailClientChantiers() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((c) => (
-            <Card key={c.id} className="flex flex-col gap-3 p-4">
+            <Card as="li" key={c.id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{c.reference}</p>
@@ -454,6 +377,7 @@ export default function PortailClientChantiers() {
               {!suivis[c.id] && (
                 <div>
                   <Button variant="outline" size="sm"
+                          aria-label={`Voir le suivi ${c.reference}`}
                           onClick={() => voirSuivi(c.id)}>
                     Voir le suivi
                   </Button>
@@ -471,7 +395,12 @@ export default function PortailClientChantiers() {
               )}
               {suivis[c.id]?.etat === 'ok' && (
                 <div className="flex flex-col gap-4">
-                  <Timeline jalons={suivis[c.id].jalons} />
+                  {suivis[c.id].suivi && (
+                    <div className="ch-suivi-espace">
+                      <SuiviClient suivi={suivis[c.id].suivi} niveauTitre={2}
+                                   onRepondre={repondre(c.id)} />
+                    </div>
+                  )}
                   <EssaiMiseEnService essai={suivis[c.id].recette} />
                   <MiseEnServiceCI recette={suivis[c.id].recetteCi} />
                   <RelevesPompe
@@ -479,7 +408,6 @@ export default function PortailClientChantiers() {
                     donnees={suivis[c.id].releves}
                     onEnregistre={() => rechargerReleves(c.id)}
                   />
-                  <Galerie photos={suivis[c.id].photos} />
                 </div>
               )}
             </Card>

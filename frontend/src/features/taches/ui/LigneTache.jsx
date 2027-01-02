@@ -10,6 +10,7 @@ import CaseRonde from './CaseRonde'
 import Etoile from './Etoile'
 import FeuilleACrans from './FeuilleACrans'
 import { retenirApercu } from '../lib/fiche'
+import { DUREE_APPUI_LONG_MS, avalerProchainClic, surCtrlClic } from '../lib/portesSelection'
 import { aujourdhuiIso, duree, echeanceTexte, heure, jourCourt } from '../lib/textes'
 
 /* ============================================================================
@@ -32,23 +33,9 @@ import { aujourdhuiIso, duree, echeanceTexte, heure, jourCourt } from '../lib/te
    R2-018 — `groupeTitre` : le nom du projet qui TITRE le groupe où la ligne est rendue (omis de sa méta).
    ========================================================================== */
 
-const DUREE_APPUI_LONG_MS = 500
 const SEUIL_OUVERT = 64
 const LARGEUR_GAUCHE = 192
 const LARGEUR_DROITE = 132
-
-/** R2-032 — le toucher qui referme une ligne ouverte n'ouvre rien d'autre : son `click` est avalé, une fois. S'il n'y a
- *  pas de clic (c'était un défilement), le toucher suivant retire l'avaleur. Hors de React : la ligne, une fois fermée,
- *  démonte son effet, et l'avaleur doit lui survivre jusqu'au clic. */
-function avalerProchainClic() {
-  const retirer = () => {
-    document.removeEventListener('click', avaler, true)
-    document.removeEventListener('pointerdown', retirer, true)
-  }
-  const avaler = (c) => { c.stopPropagation(); c.preventDefault(); retirer() }
-  document.addEventListener('click', avaler, true)
-  document.addEventListener('pointerdown', retirer, true)
-}
 
 /** R2-032 — pendant le glissement, les actions se partagent exactement la largeur que le doigt a découverte (au repos,
  *  la feuille de style leur donne leur largeur pleine) : jamais une bande vide ou grise à côté de la ligne. */
@@ -213,7 +200,7 @@ const metaCourte = (meta) => {
 }
 
 /** Les puces de méta d'une ligne, dans l'ordre des maquettes. */
-function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
+function metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance }) {
   const puces = contexte === 'recherche' ? statutRecherche(item, aujourdhui) : []
   if (item.type === 'activite') puces.push(<span key="erp">Activité ERP</span>)
   if (contexte === 'projet' && item.jour_prevu) {
@@ -222,13 +209,14 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
   // TCH78 — une ligne proposée DIT sa raison (« échéance jeudi », « prévue hier ») ; elle remplace la puce d'échéance
   const raison = propose ? item.raison?.texte : ''
   if (raison) puces.push(<span key="raison" className="explique">{raison}</span>)
-  const ech = item.echeance && !raison ? echeanceTexte(item.echeance, aujourdhui) : null
-  if (ech) puces.push(<span key="ech" className={ech.ton === 'alerte' ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
+  const ech = item.echeance && !raison && !sansEcheance ? echeanceTexte(item.echeance, aujourdhui) : null
+  // TT-112 — le rouge gras ne vaut que pour aujourd'hui ; un retard se dit en mots
+  if (ech) puces.push(<span key="ech" className={item.echeance === aujourdhui ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
   const d = duree(item.estimation_minutes)
   // R2-018 — « 2 h » nu se lisait « à 2 h » : la durée porte son sablier (et « Durée : » pour la lecture d'écran)
   if (d && item.heure_debut) {
     puces.push(
-      <span key="duree" className="chiffres"><Hourglass className="i i-14" aria-hidden="true" /><span className="sr">Durée : </span>{d}</span>,
+      <span key="duree" className="meta-duree chiffres"><Hourglass className="i i-14" aria-hidden="true" /><span className="sr">Durée : </span>{d}</span>,
     )
   }
   // R2-028 — ce que la ligne ne montrait pas : une note, une check-list, un rappel (petites icônes discrètes, comme Things).
@@ -253,14 +241,17 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre }) {
   }
   if (item.lien?.libelle) {
     puces.push(
-      <span key="lien"><LienIcone className="i i-14" aria-hidden="true" /><span className="sr">Lié à : </span>{item.lien.libelle}</span>,
+      <span key="lien"><LienIcone className="i i-14" aria-hidden="true" /><span className="sr">Lié à : </span><span className="meta-texte">{item.lien.libelle}</span></span>,
     )
   }
-  if (item.recurrente) puces.push(<span key="rec"><Repeat className="i i-14" aria-hidden="true" /><span className="sr">Répétée</span></span>)
+  if (item.recurrente) puces.push(<span key="rec" className="meta-repetee"><Repeat className="i i-14" aria-hidden="true" /><span className="sr">Répétée</span></span>)
   if (item.bloquee_par?.titre) {
-    puces.push(<span key="bloc"><Hourglass className="i i-14" aria-hidden="true" />attend : {item.bloquee_par.titre}</span>)
+    puces.push(<span key="bloc"><Hourglass className="i i-14" aria-hidden="true" /><span className="meta-texte">attend : {item.bloquee_par.titre}</span></span>)
   } else if (item.en_attente_de) {
-    puces.push(<span key="att"><Hourglass className="i i-14" aria-hidden="true" />En attente de : {item.en_attente_de}</span>)
+    puces.push(<span key="att"><Hourglass className="i i-14" aria-hidden="true" /><span className="meta-texte">
+      {item.statut === 'en_attente' && item.jour_prevu && item.jour_prevu <= aujourdhui
+        ? `relancer ${item.en_attente_de}` : `En attente de : ${item.en_attente_de}`}
+    </span></span>)
   }
   if (item.confidentielle) puces.push(<span key="conf"><Lock className="i i-14" aria-hidden="true" />Confidentielle</span>)
   // R2-018 — le nom du projet n'est pas répété sous un groupe qui le porte déjà en titre
@@ -288,9 +279,11 @@ export default function LigneTache({
   onGarder,
   onAction,
   onAnnonce,
+  onSelectionner = null, // TT-103 : « Sélectionner » (menu, appui long) et Ctrl/⌘+clic
   glissable = null,
   surligne = '',
   groupeTitre = '',
+  sansEcheance = false,
 }) {
   const cadre = useRef(null)
   const [menuOuvert, setMenuOuvert] = useState(false)
@@ -302,7 +295,10 @@ export default function LigneTache({
   const cochable = !activite || item.peut_cloturer
   const balayable = !selection?.actif && !activite
 
-  const reporter = () => { onReporter?.(item); if (reporterLibelle) onAnnonce?.(`Reportée à ${reporterLibelle}`) }
+  const reporter = () => {
+    if (fait) return // une tâche faite ne se reporte pas
+    onReporter?.(item); if (reporterLibelle) onAnnonce?.(`Reportée à ${reporterLibelle}`)
+  }
   const terminer = async (suivant) => {
     await onTerminer?.(item, suivant)
     onAnnonce?.(suivant ? `Fait : ${item.titre}` : `Rouverte : ${item.titre}`)
@@ -327,6 +323,7 @@ export default function LigneTache({
 
   const ouvrir = () => {
     if (balayage.ouvert) { balayage.fermer(); return }
+    if (selection?.actif) { selection.onBasculer?.(item); return } // on choisit : toute la ligne coche, comme le rond
     onOuvrir?.(item)
   }
   const action = (code) => () => onAction?.(code, item)
@@ -335,7 +332,8 @@ export default function LigneTache({
   const actions = activite
     ? [{ cle: 'lier', libelle: 'Lier une tâche', faire: action('lier') }]
     : [
-      ...(reporterLibelle ? [{ cle: 'reporter', libelle: `Reporter à ${reporterLibelle}`, faire: reporter }] : []),
+      ...(onSelectionner ? [{ cle: 'selectionner', libelle: 'Sélectionner', faire: () => onSelectionner(item) }] : []),
+      ...(reporterLibelle && !fait ? [{ cle: 'reporter', libelle: `Reporter à ${reporterLibelle}`, faire: reporter }] : []),
       { cle: 'choisir_jour', libelle: 'Choisir un jour', faire: action('choisir_jour') },
       ...(item.quelque_jour ? [] : [{ cle: 'reserve', libelle: 'Plus tard', faire: action('reserve') }]),
       { cle: 'deplacer', libelle: 'Changer de projet…', faire: action('deplacer') },
@@ -356,7 +354,7 @@ export default function LigneTache({
   if (balayage.ouvert === 'droite') classes.push('glisse-droite')
   const style = balayage.glisse ? { transform: `translateX(${balayage.dx}px)`, transition: 'none' } : undefined
 
-  const meta = metaDe(item, { contexte, aujourdhui, propose, groupeTitre })
+  const meta = metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance })
   const aRevelation = balayage.glisse || balayage.ouvert
 
   return (
@@ -388,12 +386,14 @@ export default function LigneTache({
             onClick={() => { balayage.fermer(); onChoisirJour?.(item) }}>
             <Calendar className="i" aria-hidden="true" />Choisir<br />un jour
           </button>
-          <button type="button" className="action reporter" aria-label={reporterLibelle ? `Reporter à ${reporterLibelle}` : 'Reporter'}
-            style={balayage.glisse ? BOUTON_PROPORTIONNEL : undefined}
-            onClick={() => { balayage.fermer(); reporter() }}>
-            <ArrowRight className="i" aria-hidden="true" />Reporter
-            {reporterLibelle ? <small className="chiffres">{reporterLibelle}</small> : null}
-          </button>
+          {fait ? null : (
+            <button type="button" className="action reporter" aria-label={reporterLibelle ? `Reporter à ${reporterLibelle}` : 'Reporter'}
+              style={balayage.glisse ? BOUTON_PROPORTIONNEL : undefined}
+              onClick={() => { balayage.fermer(); reporter() }}>
+              <ArrowRight className="i" aria-hidden="true" />Reporter
+              {reporterLibelle ? <small className="chiffres">{reporterLibelle}</small> : null}
+            </button>
+          )}
         </div>
       ) : null}
 
@@ -404,6 +404,7 @@ export default function LigneTache({
         // au doigt, Android envoie aussi `contextmenu` à l'appui long : la feuille suffit, jamais le menu en plus
         onContextMenu={(e) => { e.preventDefault(); if (!dernierToucher.current) setMenuOuvert(true) }}
         {...balayage.gestes}
+        onClickCapture={surCtrlClic(onSelectionner && !activite ? () => onSelectionner(item) : null)}
         onPointerDown={(e) => { dernierToucher.current = e.pointerType === 'touch'; balayage.gestes.onPointerDown(e) }}
       >
         {selection?.actif ? (
@@ -416,7 +417,7 @@ export default function LigneTache({
 
         <div className={!propose && metaCourte(meta) ? 'ligne-corps meta-courte' : 'ligne-corps'}>
           <button type="button" className="ligne-corps-bouton" onClick={ouvrir}>
-            <span className="titre">{surligne ? <TitreSurligne titre={item.titre} surligne={surligne} /> : item.titre}</span>
+            <span className="titre" dir="auto">{surligne ? <TitreSurligne titre={item.titre} surligne={surligne} /> : item.titre}</span>
           </button>
           {meta.length > 0 || propose ? (
             <div className="meta">

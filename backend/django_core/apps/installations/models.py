@@ -97,6 +97,7 @@ from .models_piece_retiree import (
     PieceChantierRetiree,
 )
 from .models_suivi_client import (
+    OuvertureLienSuivi,
     PhotoClient,
     ReponseDatePose,
 )
@@ -287,6 +288,7 @@ __all__ = [
     'BudgetEngagement',
     'IndisponibiliteRessource',
     'Astreinte',
+    'OuvertureLienSuivi',
     'PhotoClient',
     'ReponseDatePose',
     'OrdreSousTraitance',

@@ -50,6 +50,7 @@ vi.mock('../../../api/recordsApi', () => ({
 }))
 vi.mock('../../../api/gedApi', () => ({
   default: {
+    getPiecesDemandees: vi.fn(() => Promise.resolve({ data: [] })),
     getPieces: vi.fn(() => Promise.resolve({
       data: [{ source: 'piece', id: 9, nom: 'photo.jpg', mime: 'image/jpeg', url: '/x', date: '2027-01-02T09:00:00Z', origine: null }],
     })),

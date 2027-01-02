@@ -60,19 +60,21 @@ def _passe_avant_aujourdhui(t, delta, J, prochain_ouvre):
     return _decale(t.jour_prevu, delta, prochain_ouvre) < J
 
 
-def decaler(delta, J, projet, sections, taches, prochain_ouvre):
+def decaler(delta, J, projet, sections, taches, prochain_ouvre, precedent_ouvre):
     """Décale de `delta` jours calendaires les dates du projet, de ses étapes et de ses tâches ouvertes.
 
+    Une date qui tombe un jour non travaillé va au jour travaillé SUIVANT, ou PRÉCÉDENT quand on recule (TT-41).
     Refus (aucun changement) si une tâche ouverte dont le jour prévu était ≥ J tomberait avant J.
     Les tâches faites ou abandonnées restent intactes.
     """
+    vers_ouvre = precedent_ouvre if delta < 0 else prochain_ouvre
     ouvertes = [t for t in taches if t.statut in OUVERTES]
-    avant = tuple(t.id for t in ouvertes if _passe_avant_aujourdhui(t, delta, J, prochain_ouvre))
-    changements = _changements_champs('projet', projet, ('date_debut', 'echeance'), delta, prochain_ouvre)
+    avant = tuple(t.id for t in ouvertes if _passe_avant_aujourdhui(t, delta, J, vers_ouvre))
+    changements = _changements_champs('projet', projet, ('date_debut', 'echeance'), delta, vers_ouvre)
     for s in sections:
-        changements += _changements_champs('section', s, ('date_debut', 'date_fin'), delta, prochain_ouvre)
+        changements += _changements_champs('section', s, ('date_debut', 'date_fin'), delta, vers_ouvre)
     for t in ouvertes:
-        changements += _changements_champs('tache', t, ('jour_prevu', 'echeance'), delta, prochain_ouvre)
+        changements += _changements_champs('tache', t, ('jour_prevu', 'echeance'), delta, vers_ouvre)
     if avant:
         return Decalage(changements=(), refus=_phrase_refus(len(avant)), nb_avant=len(avant),
                         apercu=tuple(changements), avant_aujourdhui=avant)

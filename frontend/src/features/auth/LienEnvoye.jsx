@@ -19,11 +19,29 @@ const ETAPES = [
   ['Connectez-vous', 'Avec votre code si la double vérification est active.'],
 ]
 
+/** Les secondes qui restent, relues sur l'horloge (un onglet en veille reprend juste). */
+function Attente({ secondes }) {
+  const [reste, setReste] = useState(secondes)
+  useEffect(() => {
+    const fin = Date.now() + secondes * 1000
+    const minuterie = setInterval(() => {
+      const r = Math.max(0, Math.ceil((fin - Date.now()) / 1000))
+      setReste(r)
+      if (r === 0) clearInterval(minuterie)
+    }, 1000)
+    return () => clearInterval(minuterie)
+  }, [secondes])
+  return reste > 0
+    ? <span role="timer">Vous pourrez en demander un autre dans {dureeEnMots(reste)}.</span>
+    : 'Vous pouvez en demander un autre.'
+}
+
 /** TR-16 — « Renvoyer le lien » : trop tôt, rien ne part et l'écran dit sur
     place combien attendre. La limite suit l'identifiant tapé, jamais le compte. */
 function Renvoyer({ identifiant, premiere }) {
   const [reponse, setReponse] = useState(premiere.accepte ? null : premiere)
   const [refus, setRefus] = useState(null)
+  const [essai, setEssai] = useState(0)
   const occupe = useRef(false)
 
   const renvoyer = async () => {
@@ -32,6 +50,7 @@ function Renvoyer({ identifiant, premiere }) {
     setRefus(null)
     try {
       setReponse((await motDePasseOublieApi.demander(identifiant)).data)
+      setEssai((n) => n + 1)
     } catch (err) {
       setRefus(refusDeDemande(err))
     } finally {
@@ -43,8 +62,7 @@ function Renvoyer({ identifiant, premiere }) {
   if (refus) message = `${refus.titre} ${refus.suite || ''}`
   else if (reponse?.accepte) message = 'Un autre lien vient de partir, si le compte existe.'
   else if (reponse) {
-    message = 'Un lien a déjà été demandé. Vous pourrez en demander un autre '
-      + `dans ${dureeEnMots(reponse.renvoyer_dans_s)}.`
+    message = <>Un lien a déjà été demandé. <Attente key={essai} secondes={reponse.renvoyer_dans_s} /></>
   }
   return (
     <>

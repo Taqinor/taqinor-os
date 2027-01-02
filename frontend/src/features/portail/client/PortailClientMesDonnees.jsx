@@ -21,7 +21,7 @@ export default function PortailClientMesDonnees() {
           Téléchargez une copie de vos données (devis, factures, demandes et
           documents) dans une archive ZIP.
         </p>
-        <Button asChild className="self-start">
+        <Button asChild className="h-auto min-h-[var(--control-h)] max-w-full self-start whitespace-normal">
           <a href={portailApi.exportMesDonneesUrl()} download>
             <Download /> Exporter mes données
           </a>

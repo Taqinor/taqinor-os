@@ -11,6 +11,7 @@ import { formatDateTime } from '../../../lib/format'
 import { Check, FileText } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
+import { useConfirmDialog } from '../../../ui/confirm'
 import EtatChargementAdmin from './EtatChargementAdmin'
 import { Button, EmptyState, StatusPill, DataTable, toast } from '../../../ui'
 
@@ -20,6 +21,7 @@ const formatDateHeure = (iso) => formatDateTime(iso)
 const TYPE_LABELS = { facture_onee: 'Facture ONEE', plan: 'Plan / schéma', autre: 'Autre' }
 
 export default function DocumentsClientPortailAdmin() {
+  const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -40,6 +42,12 @@ export default function DocumentsClientPortailAdmin() {
   useEffect(() => { fetchDocumentsClient() }, [])
 
   const marquerTraite = async (row) => {
+    if (!(await confirm({
+      title: `Marquer traité : ${row.libelle || TYPE_LABELS[row.type_document] || 'ce document'} de ${row.client_nom || row.lead_nom || 'ce client'} ?`,
+      description: 'À faire quand le document est repris dans l’étude. Cet écran ne permet pas de revenir en arrière.',
+      confirmLabel: 'Marquer traité',
+      destructive: false,
+    }))) return
     setBusyId(row.id)
     try {
       await portailApi.admin.documentsClient.marquerTraite(row.id)
@@ -72,7 +80,7 @@ export default function DocumentsClientPortailAdmin() {
         </a>
       ) : '—'),
     },
-    { id: 'ged', header: 'GED', width: 90, accessor: (r) => (r.document_ged ? 'Classé' : '—') },
+    { id: 'ged', header: 'Documents', width: 90, accessor: (r) => (r.document_ged ? 'Classé' : '—') },
     {
       id: 'traite', header: 'Statut', width: 110, sortable: false,
       cell: (_v, row) => (
@@ -83,7 +91,7 @@ export default function DocumentsClientPortailAdmin() {
     },
     { id: 'date_depot', header: 'Déposé le', width: 170, accessor: (r) => formatDateHeure(r.date_depot) },
     {
-      id: 'actions', header: '', width: 150, sortable: false, searchable: false, hideable: false,
+      id: 'actions', header: '', width: 150, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => (row.traite ? null : (
         <Button variant="outline" size="sm" disabled={busyId === row.id}
                 onClick={() => marquerTraite(row)}>
@@ -96,10 +104,9 @@ export default function DocumentsClientPortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Documents déposés par le client depuis le portail (factures ONEE,
-        plans…), intégrés automatiquement en GED. « Marquer traité » signale
-        qu'un document a été intégré à l'étude — le dépôt lui-même reste hors
-        périmètre de cet écran (aucun formulaire de dépôt côté ERP).
+        Les documents que les clients ont envoyés depuis leur espace (factures
+        d'électricité, plans…). Ils sont déjà rangés dans Documents. « Marquer
+        traité » quand vous en avez tenu compte dans l'étude.
       </p>
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}

@@ -83,9 +83,11 @@ def _quotidien(regle, depuis, est_ouvre):
 
 
 def _jours_ouvres(regle, depuis, est_ouvre):
-    d = depuis
+    d, n = depuis, regle.intervalle
     for _ in range(_MAX_JOURS_OUVRES):
         if est_ouvre(d):
+            if n > 1 and depuis > regle.date_debut:  # un jour ouvré sur N après l'occurrence
+                return _jours_ouvres_apres(d, n - 1, est_ouvre)
             return d
         d += timedelta(days=1)
     return None

@@ -70,6 +70,7 @@ Généré par `python scripts/check_money_fields.py --decimal-places`. Tableau d
 | `backend/django_core/apps/parametres/models_company.py:236` | CompanyProfile.tva_panneaux | 5 | 2 |
 | `backend/django_core/apps/parametres/models_company.py:268` | CompanyProfile.remise_max_pct | 5 | 2 |
 | `backend/django_core/apps/portail/models.py:266` | PaiementFacturePortail.montant | 14 | 2 |
+| `backend/django_core/apps/portail/models.py:325` | AvisVirementPortail.montant | 14 | 2 |
 | `backend/django_core/apps/sav/models.py:761` | Ticket.cout | 10 | 2 |
 | `backend/django_core/apps/sav/models.py:1509` | WarrantyClaim.cout_recupere | 10 | 2 |
 | `backend/django_core/apps/sav/models.py:1611` | ContratMaintenance.prix | 10 | 2 |

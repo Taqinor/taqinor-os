@@ -277,14 +277,17 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
 @shared_task(name='installations.alerter_poses_depassees', soft_time_limit=540, time_limit=600)
 def alerter_poses_depassees():
     """PT-13 — chaque matin : une tâche au bureau par chantier dont la date de
-    pose vient de passer sans que la pose commence. Une société en échec ne
+    pose vient de passer sans que la pose commence. PT-12 — et le rappel de qui
+    a promis une nouvelle au client ce jour-là. Une société en échec ne
     prive pas les autres. Rend le nombre de tâches créées."""
     from authentication.selectors import active_companies
 
     from .alerte_pose_depassee import alerter_bureau
+    from .prochaine_nouvelle import rappeler
     jour, creees = casablanca_today(), 0
     for company in hors_societes_essai(active_companies(), 'slug'):
         try:
+            rappeler(company, jour)
             creees += alerter_bureau(company, jour)
         except SoftTimeLimitExceeded:
             raise

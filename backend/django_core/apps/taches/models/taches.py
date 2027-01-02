@@ -12,6 +12,7 @@ from apps.taches.choix import (
     ModeRecurrence,
     Moment,
     Priorite,
+    RaisonClotureErp,
     Source,
     SourceRappel,
     StatutRappel,
@@ -122,6 +123,8 @@ class Tache(StrNeutreMixin, TenantModel, SoftDeleteModel, VerrouOptimisteMixin):
     confidentiel = models.BooleanField(default=False)
     fait_le = models.DateTimeField(null=True, blank=True)
     annule_le = models.DateTimeField(null=True, blank=True)
+    clos_par_erp = models.CharField(
+        max_length=20, choices=RaisonClotureErp.choices, blank=True, default='', db_default='')
 
     class Meta:
         verbose_name = 'tâche'

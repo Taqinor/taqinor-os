@@ -96,7 +96,7 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
 
   it('PT-18 — lien mort : un appui demande un nouveau lien, sans rien saisir ni nommer', async () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
-    api.demanderNouveauLienPublic.mockResolvedValue({ data: { detail: 'Demande envoyée.' } })
+    api.demanderNouveauLienPublic.mockResolvedValue({ data: { detail: '' } })
     const user = userEvent.setup()
     const { container } = renderRoute('/intervention/MORT', '/intervention/:token', <InterventionSuiviPublicPage />)
     const bouton = await screen.findByRole('button', { name: 'Demander un nouveau lien' })
@@ -105,10 +105,12 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
     expect(container.textContent).not.toMatch(/taqinor/i)
     expect(api.demanderNouveauLienPublic).not.toHaveBeenCalled()
     await user.click(bouton)
-    expect(await screen.findByRole('heading', { name: 'Demande envoyée' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Merci' })).toBeInTheDocument()
     expect(api.demanderNouveauLienPublic).toHaveBeenCalledExactlyOnceWith('MORT')
     expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent(/Si votre dossier est reconnu/)
+    expect(screen.getByRole('status')).toHaveTextContent(/Si ce lien est reconnu/)
+    expect(screen.getByRole('status')).toHaveTextContent(/lien plus récent/)
+    expect(container.textContent).not.toMatch(/Demande envoyée/)
   })
 
   it('PT-18 — la demande échoue : la page le dit et le bouton reste', async () => {
@@ -119,7 +121,7 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
     await user.click(await screen.findByRole('button', { name: 'Demander un nouveau lien' }))
     expect(await screen.findByText(/Votre demande n'est pas partie/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Demander un nouveau lien' })).toBeEnabled()
-    expect(screen.queryByText('Demande envoyée')).toBeNull()
+    expect(screen.queryByText('Merci')).toBeNull()
   })
 
   it('distance à la française : « 12,4 km », jamais « 12.4 km »', async () => {

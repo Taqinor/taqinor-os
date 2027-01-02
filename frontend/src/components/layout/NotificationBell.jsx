@@ -14,7 +14,7 @@ import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppC
 import reportingApi from '../../api/reportingApi'
 import { retirerTraitees } from '../../features/pwa/retirerTraitees'
 import notificationsApi from '../../api/notificationsApi'
-import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
+import { toastErreurNonAffichee, toastInfo, toastWithUndo } from '../../lib/toast'
 import { retourCourt } from '../../lib/format'
 // VX86 — compteur partagé des approbations en attente (même source que le
 // badge nav Sidebar et la carte Dashboard) : rangée « N approbations » en
@@ -33,36 +33,14 @@ import LigneNotification from './LigneNotification'
 import EtatCloche from './EtatCloche'
 import GestesNotification from './GestesNotification'
 import InvitePush from '../../features/notifications/InvitePush'
+import { clesDe, sonActif, sonner, urgentArrive } from '../../features/notifications/son'
 import EcheancesCloche from './EcheancesCloche'
 import { compterEcheances, visibles } from './echeances'
 import VuesNotification from './VuesNotification'
 import Arrivees from './Arrivees'
 import {
-  fusionner, lireVues, nonVues, regrouperParFiche, retenirVues, tenirAPart,
+  fusionner, lireVues, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
 } from './clocheVues'
-
-// Bip court (Web Audio) joué à l'arrivée d'une nouvelle notification quand
-// l'app est ouverte. Best-effort : échoue silencieusement si l'autoplay audio
-// est bloqué (aucun geste utilisateur récent) — aucun asset son embarqué.
-function playBeep() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.type = 'sine'
-    osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.45)
-    osc.onended = () => { try { ctx.close() } catch { /* noop */ } }
-  } catch { /* best-effort : pas de son si l'autoplay est bloqué */ }
-}
 
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
 // duquel on affiche un indicateur discret « Mise à jour interrompue ».
@@ -86,6 +64,7 @@ export default function NotificationBell() {
   const [feed, setFeed] = useState([])
   const [arrivees, setArrivees] = useState([])
   const lecture = useRef({ ouverte: false, connues: [] })
+  const dejaRecues = useRef(null)
   // AERR127 — sondage du fil rejeté : le fil affiché reste (jamais vidé).
   const [feedError, setFeedError] = useState(false)
   const [feedLu, setFeedLu] = useState(false)
@@ -113,7 +92,7 @@ export default function NotificationBell() {
   const [stalled, setStalled] = useState(false)
   const ref = useRef(null)
   // Dernier compteur non-lu connu : sert à détecter l'ARRIVÉE d'une nouvelle
-  // notification (compteur en hausse) pour déclencher le bip + le toast.
+  // notification (compteur en hausse) pour déclencher le toast, et le son de l'urgent.
   const prevUnreadRef = useRef(null)
   // ODY7/ODY27 — ouvrir une notification d'une AUTRE app passe par le point
   // d'entrée nommé, qui fait basculer proprement la coquille sur l'app cible.
@@ -161,6 +140,8 @@ export default function NotificationBell() {
     ])
       .then(([aFaire, info]) => {
         const items = [...lignesDe(aFaire), ...lignesDe(info)]
+        if (signaler && sonActif() && urgentArrive(items, dejaRecues.current)) sonner()
+        dejaRecues.current = clesDe(items)
         const { ouverte, connues } = lecture.current
         const tenu = ouverte && !tout && connues.length > 0
           ? tenirAPart(connues, items) : { lignes: items, arrivees: [] }
@@ -178,7 +159,7 @@ export default function NotificationBell() {
 
   // Sondage léger du compteur non-lu. Si une nouvelle notification est arrivée
   // (compteur en hausse) ET que ce n'est pas le tout premier chargement, on
-  // ALERTE immédiatement : bip sonore + toast + rafraîchit la liste — pour ne
+  // ALERTE immédiatement : toast + liste relue (un son si c'est urgent) — pour ne
   // pas attendre un rechargement de page. Le push système (bannière OS) reste le
   // canal temps réel quand l'app est fermée ; ceci couvre l'app OUVERTE.
   const checkUnread = () => {
@@ -187,7 +168,6 @@ export default function NotificationBell() {
         const n = r.data?.unread ?? 0
         const prev = prevUnreadRef.current
         if (prev !== null && n > prev) {
-          playBeep()
           toastInfo('Nouvelle notification')
           refreshFeed(true)
         }
@@ -233,7 +213,7 @@ export default function NotificationBell() {
 
   // NT-13 — les compteurs suivent le geste, sans attendre le sondage : les
   // lignes `ids` passent à lu (ou à non lu). Le repère du sondage suit aussi :
-  // remettre une ligne « non lue » n'est pas une arrivée (ni bip, ni toast).
+  // remettre une ligne « non lue » n'est pas une arrivée (ni son, ni toast).
   const basculer = (ids, lu) => {
     const changees = feed.filter((n) => ids.includes(n.id) && Boolean(n.read) !== lu)
     const actions = changees.filter((n) => n.is_action).length
@@ -329,14 +309,14 @@ export default function NotificationBell() {
     }
     basculer(ids, true)
     setFeed((prev) => prev.filter((f) => !ids.includes(f.id)))
-    setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - ids.length) }))
-    Promise.all(ids.map(geste)).then(() => toastWithUndo({
+    setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - 1) }))  // SEM-13 : une ligne, quel que soit son ×N
+    pourChacune(ids, geste).then(() => toastWithUndo({
       message,
-      onUndo: () => Promise.all(ids.map((id) => notificationsApi.rouvrir(id)))
-        .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch(() => toastError('La ligne n’a pas pu être rouverte.')),
-    })).catch(() => {
+      onUndo: () => pourChacune(ids, (id) => notificationsApi.rouvrir(id))
+        .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch((err) => toastErreurNonAffichee(err, 'La ligne n’a pas pu être rouverte.')),
+    })).catch((err) => {
       remettre()
-      toastError('Le geste n’a pas été enregistré. Réessayez.')
+      toastErreurNonAffichee(err, 'Le geste n’a pas été enregistré. Réessayez.')
     })
   }
   const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), 'Terminé.')

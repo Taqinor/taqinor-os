@@ -24,12 +24,14 @@ const CHROME = {
   fr: {
     deconnexion: 'Se déconnecter',
     navigation: 'Navigation du portail',
+    contenu: 'Aller au contenu',
     langue: 'Langue',
     motDePasse: 'Mon mot de passe',
   },
   ar: {
     deconnexion: 'تسجيل الخروج',
     navigation: 'تصفح البوابة',
+    contenu: 'الانتقال إلى المحتوى',
     langue: 'اللغة',
     motDePasse: 'كلمة المرور',
   },

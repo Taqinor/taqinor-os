@@ -40,5 +40,5 @@ def normaliser(texte):
 def cle_nom(nom):
     """Clé d'unicité d'un nom : `normaliser` sans espaces, `-` ni `_` (I2)."""
     return ''.join(
-        car for car in normaliser(nom)
+        car for car in normaliser(unicodedata.normalize('NFC', nom))
         if not car.isspace() and car not in '-_')

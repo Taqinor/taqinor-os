@@ -7,6 +7,7 @@ from apps.parametres.selectors import company_identity, nom_intervenant
 from apps.records.storage import regles_de_fichier
 
 from . import selectors
+from .partage_plusieurs import documents_du_partage
 
 
 def _de_qui(lien):
@@ -22,12 +23,17 @@ def _de_qui(lien):
 def infos_partage(partage):
     """DT-16 — le nom du document reste caché tant qu'un mot de passe le garde."""
     protege = partage.has_password
-    version = None if protege else selectors.latest_version(partage.document)
+    documents = documents_du_partage(partage)
+    lisibles = [] if protege else [
+        {'id': d.pk, 'nom': d.nom, 'mime': (v.mime or '') if (v := selectors.latest_version(d)) else ''}
+        for d in documents]
     return {
         **_de_qui(partage),
         'mot_de_passe_requis': protege,
         'document_nom': '' if protege else partage.document.nom,
-        'mime': (version.mime or '') if version else '',
+        'mime': lisibles[0]['mime'] if lisibles else '',
+        'nombre': len(documents),
+        'documents': lisibles,
     }
 
 

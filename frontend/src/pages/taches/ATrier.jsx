@@ -11,6 +11,10 @@ import CaseRonde from '../../features/taches/ui/CaseRonde'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
+import { annulerEtRecaler, versionDe, versionsVues } from '../../features/taches/lib/versions'
+import { surCtrlClic, useAppuiLong } from '../../features/taches/lib/portesSelection'
+import { choixDe, useLotDeListe } from '../../features/taches/lib/selectionLot'
+import ModeSelection from '../../features/taches/ui/ModeSelection'
 import { ajusterBadgeATrier, chargerBadgeTaches } from '../../features/taches/useBadgeTaches'
 import { frenchError } from '../../lib/frenchError'
 import {
@@ -56,9 +60,9 @@ function MetaATrier({ tache, propose, aujourdhui }) {
     mentions.push(<span key="erp" className="marque-erp"><Sparkles className="i i-14" aria-hidden="true" />Suggéré par l'ERP</span>)
   }
   if (tache.lien?.libelle) {
-    mentions.push(<span key="lien"><LienIcone className="i i-14" aria-hidden="true" /><span className="sr">Lié à : </span>{tache.lien.libelle}</span>)
+    mentions.push(<span key="lien"><LienIcone className="i i-14" aria-hidden="true" /><span className="sr">Lié à : </span><span className="meta-texte">{tache.lien.libelle}</span></span>)
   }
-  if (ech) mentions.push(<span key="ech" className={ech.ton === 'alerte' ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
+  if (ech) mentions.push(<span key="ech" className={tache.echeance === aujourdhui ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>) // TT-112
   // une tâche gardée pour plus tard peut avoir un projet (« Comparer deux devis d'impression » · ● Salon Solaire Expo)
   if (tache.projet) {
     mentions.push(<span key="projet" data-p={tache.projet.couleur}><i className="point" aria-hidden="true" /><span className="projet-nom">{tache.projet.nom}</span></span>)
@@ -72,11 +76,17 @@ function MetaATrier({ tache, propose, aujourdhui }) {
 
 /** Une ligne (ecran-a-trier.html) : case ronde, titre, mentions, puis les gestes en LIENS (Aujourd'hui · Demain ·
  *  Projet… · ⋯) — jamais de grosses pilules. Cocher = `lot/` `terminer`, comme les autres gestes. */
-function LigneATrier({ tache, propose, reserve, actions, aujourdhui, onChoisirJour, onProjet, onOuvrir }) {
+function LigneATrier({ tache, propose, reserve, actions, aujourdhui, choix, onSelectionner, onChoisirJour, onProjet, onOuvrir }) {
   const [menu, setMenu] = useState(false)
+  const appui = useAppuiLong(() => onSelectionner(tache))
   return (
-    <div className="ligne tri" role="listitem" data-ligne={`tache:${tache.id}`}>
-      <CaseRonde titre={tache.titre} onBasculer={() => actions.terminer(tache)} />
+    <div className={choix?.selectionnee ? 'ligne tri selectionnee' : 'ligne tri'} role="listitem" data-ligne={`tache:${tache.id}`}
+      aria-selected={choix ? choix.selectionnee : undefined} onClickCapture={surCtrlClic(() => onSelectionner(tache))} {...appui}>
+      {choix ? (
+        <CaseRonde coche={choix.selectionnee} selection titre={tache.titre} onBasculer={choix.onBasculer} />
+      ) : (
+        <CaseRonde titre={tache.titre} onBasculer={() => actions.terminer(tache)} />
+      )}
       <div className="ligne-corps">
         {/* le titre est un bouton (la fiche s'ouvre d'un toucher ou d'Entrée) : c'est aussi ce que j / k focalisent */}
         <button type="button" className="ligne-corps-bouton" onClick={() => onOuvrir(tache)}>
@@ -94,6 +104,7 @@ function LigneATrier({ tache, propose, reserve, actions, aujourdhui, onChoisirJo
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onSelectionner(tache)}>Sélectionner</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onChoisirJour(tache)}>Choisir un jour</DropdownMenuItem>
               {reserve ? null : <DropdownMenuItem onSelect={() => actions.reserve(tache)}>Plus tard</DropdownMenuItem>}
               {reserve ? null : <DropdownMenuItem onSelect={() => actions.sansProjet(tache)}>Garder sans projet</DropdownMenuItem>}
@@ -104,6 +115,41 @@ function LigneATrier({ tache, propose, reserve, actions, aujourdhui, onChoisirJo
         </div>
       </div>
       <div className="ligne-fin" />
+    </div>
+  )
+}
+
+/** La phrase sur UNE ligne, les deux gestes en liens dessous (jamais écrasée par deux boutons à droite). */
+function BandeauConversion({ n, onConvertir, onVoir }) {
+  return (
+    <div className="bandeau atrier-bandeau" role="region" aria-label="Activités personnelles">
+      <span className="bandeau-icone" aria-hidden="true"><ListTodo className="i i-16" /></span>
+      <div className="bandeau-texte">
+        <p className="bandeau-titre">{`${accord(n, 'à-faire personnel', 'à-faire personnels')} dans Activités`}</p>
+        <div className="tri-gestes">
+          <button type="button" className="geste" onClick={onConvertir}>Tout convertir</button>
+          <button type="button" className="geste" onClick={onVoir}>Voir</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** « Plus tard {n} ⌄ » replié EN BAS de la liste (ecran-a-trier.html), jamais un commutateur en tête. */
+function SectionPlusTard({ ouverte, onBasculer, taches, ligneDe }) {
+  return (
+    <div className="replies">
+      <button type="button" className="replie" aria-expanded={ouverte} onClick={onBasculer}>
+        <span>Plus tard</span>
+        <span className="compte chiffres">{taches.length}</span>
+        <ChevronDown className="i i-16" aria-hidden="true" />
+      </button>
+      {ouverte ? (
+        <section className="section" aria-label="Plus tard">
+          <div className="liste" role="list">{taches.map((tache) => ligneDe(tache, true))}</div>
+          {taches.length === 0 ? <div className="vide-etat"><p className="vide-phrase">Rien pour plus tard</p></div> : null}
+        </section>
+      ) : null}
     </div>
   )
 }
@@ -171,22 +217,31 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
     setSource((liste) => liste.filter((l) => l.id !== tache.id))
     if (!enReserve) ajusterBadgeATrier(-1) // R2-024 : la carte quitte la boîte, la pastille la suit tout de suite
     if (versReserve) setReserveLignes((liste) => (liste.some((l) => l.id === tache.id) ? liste : [...liste, { ...tache, quelque_jour: true }]))
-    const remettre = () => {
+    const remettre = (version = tache.lock_version) => {
       if (!enReserve) ajusterBadgeATrier(1)
       if (versReserve) setReserveLignes((liste) => liste.filter((l) => l.id !== tache.id))
       setSource((liste) => {
         if (liste.some((l) => l.id === tache.id)) return liste
         const suite = [...liste]
-        suite.splice(Math.max(index, 0), 0, tache)
+        suite.splice(Math.max(index, 0), 0, { ...tache, lock_version: version })
         return suite
       })
     }
     try {
-      const { data } = await traiterLot({ ids: [tache.id], action, valeurs })
-      if ((data?.refusees ?? []).some((r) => r.id === tache.id)) { remettre(); setErreur('Cette tâche a changé : elle est restée dans la liste.'); return }
+      const { data } = await traiterLot({ ids: [tache.id], action, valeurs, ...versionsVues([tache]) })
+      if ((data?.refusees ?? []).some((r) => r.id === tache.id)) {
+        remettre()
+        setErreur('Cette tâche a changé : elle est restée dans la liste.')
+        await lire() // CONC — la liste se relit
+        return
+      }
       proposerAnnuler({
         message,
-        onAnnuler: data?.geste_id ? async () => { await annulerGeste(data.geste_id); remettre(); relirePastille() } : undefined,
+        onAnnuler: data?.geste_id ? async () => {
+          const retour = await annulerEtRecaler(data.geste_id, [tache.id])
+          remettre(versionDe(retour, tache.id, tache.lock_version))
+          relirePastille()
+        } : undefined,
       })
     } catch (err) {
       remettre()
@@ -194,7 +249,21 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
     } finally {
       relirePastille()
     }
-  }, [lignes, reserveLignes, relirePastille])
+  }, [lignes, reserveLignes, relirePastille, lire])
+
+  // TT-103 — le lot : les lignes traitées partent, « Annuler » les relit toutes
+  const lot = useLotDeListe({
+    aujourdhui,
+    poser: (ids, action, valeurs) => {
+      const reste = (liste) => liste.filter((l) => !ids.has(l.id))
+      ajusterBadgeATrier(-lignes.filter((l) => ids.has(l.id)).length)
+      setLignes(reste)
+      setReserveLignes(reste)
+      if (valeurs?.quelque_jour) lireReserve()
+      relirePastille()
+      return async () => { await lire(); await lireReserve(); relirePastille() }
+    },
+  })
 
   const actions = {
     aujourdhui: (t) => appliquer(t, 'planifier', { jour_prevu: aujourdhui }, 'Mise à aujourd\'hui'),
@@ -296,11 +365,13 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
     if (action === 'renommer' || action === 'heure') ouvrirFiche(tache.id, { focus: action === 'renommer' ? 'titre' : 'heure' })
     else if (action === 'quand') choisirJour(tache)
     else if (action === 'deplacer') ouvrirProjet(tache)
-  }, { actif: !jourPour && !projetPour && !uneParUne })
+    else if (action === 'selectionner') lot.selectionner(tache)
+  }, { actif: !jourPour && !projetPour && !uneParUne && !lot.ouvert })
 
   const actionsEcran = []
   if (lignes.length > 0) actionsEcran.push({ libelle: 'Trier une par une', onSelect: () => { chargerProjets(); setUneParUne(true) } })
   if (lignes.length >= SEUIL_COPILOTE) actionsEcran.push({ libelle: 'Ranger avec le Copilote', onSelect: rangerAvecCopilote })
+  if (lignes.length + reserveLignes.length > 0) actionsEcran.push({ libelle: 'Sélectionner', onSelect: lot.basculer })
 
   const proposees = propositions ? Object.keys(propositions).length : 0
   const ligneDe = (tache, reserve) => (
@@ -311,6 +382,8 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
       propose={!reserve && propositions ? (propositions[tache.id] ?? null) : undefined}
       actions={actions}
       aujourdhui={aujourdhui}
+      choix={choixDe(lot, tache)}
+      onSelectionner={lot.selectionner}
       onChoisirJour={choisirJour}
       onProjet={ouvrirProjet}
       onOuvrir={(t) => ouvrirFiche(t.id)}
@@ -324,29 +397,18 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
       // ecran-a-trier.html : « 5 sans jour ni projet » — le compte des lignes de la boîte, dit dès qu'elle est lue
       sousTitre={charge && !echec && lignes.length > 0 ? `${lignes.length} sans jour ni projet` : null}
       actionsEcran={actionsEcran}
-      selecteurProjet={{
+      selection={lot.barre}
+      selecteurProjet={lot.selecteurProjet ?? {
         ouverte: Boolean(projetPour), onFermer: () => setProjetPour(null), projets, sansProjet: false,
         onChoisir: (projetId) => { setProjetPour(null); if (cible) actions.projet(cible, projetId) },
         onNouveau: (nom) => { setProjetPour(null); if (cible) nouveauProjet(cible, nom) },
       }}
-      feuille={{
+      feuille={lot.feuille ?? {
         ouverte: Boolean(jourPour), onFermer: () => setJourPour(null), titre: 'Quand ?', // L4 (R3-067) : le titre de la feuille Quand
         children: <SelecteurQuand aujourdhui={aujourdhui} onChoisir={poserJour} />,
       }}
     >
-      {aConvertir > 0 ? (
-        // la phrase sur UNE ligne, les deux gestes en liens dessous (jamais écrasée par deux boutons à droite)
-        <div className="bandeau atrier-bandeau" role="region" aria-label="Activités personnelles">
-          <span className="bandeau-icone" aria-hidden="true"><ListTodo className="i i-16" /></span>
-          <div className="bandeau-texte">
-            <p className="bandeau-titre">{`${accord(aConvertir, 'à-faire personnel', 'à-faire personnels')} dans Activités`}</p>
-            <div className="tri-gestes">
-              <button type="button" className="geste" onClick={convertir}>Tout convertir</button>
-              <button type="button" className="geste" onClick={() => navigate('/activites')}>Voir</button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {aConvertir > 0 ? <BandeauConversion n={aConvertir} onConvertir={convertir} onVoir={() => navigate('/activites')} /> : null}
       {refus.map((phrase) => <p key={phrase} className="apercu-note" role="status">{phrase}</p>)}
 
       {erreur ? <p className="erreur-champ" role="alert">{erreur}</p> : null}
@@ -355,6 +417,7 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
       ) : null}
       {!enLigne && (echec || echecReserve) ? <p className="erreur-champ" role="alert">{echec || echecReserve}</p> : null}
       <ChargementTardif actif={!charge} />
+      <ModeSelection lot={lot} items={reserveOuverte ? [...lignes, ...reserveLignes] : lignes} />
 
       {uneParUne ? (
         <TrierUneParUne
@@ -397,19 +460,8 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
 
       {/* « Plus tard {n} ⌄ » replié EN BAS de la liste (ecran-a-trier.html), jamais un commutateur en tête */}
       {!uneParUne && reserveLue && (reserveLignes.length > 0 || reserveOuverte) ? (
-        <div className="replies">
-          <button type="button" className="replie" aria-expanded={reserveOuverte} onClick={() => setReserveOuverte((v) => !v)}>
-            <span>Plus tard</span>
-            <span className="compte chiffres">{reserveLignes.length}</span>
-            <ChevronDown className="i i-16" aria-hidden="true" />
-          </button>
-          {reserveOuverte ? (
-            <section className="section" aria-label="Plus tard">
-              <div className="liste" role="list">{reserveLignes.map((tache) => ligneDe(tache, true))}</div>
-              {reserveLignes.length === 0 ? <div className="vide-etat"><p className="vide-phrase">Rien pour plus tard</p></div> : null}
-            </section>
-          ) : null}
-        </div>
+        <SectionPlusTard ouverte={reserveOuverte} onBasculer={() => setReserveOuverte((v) => !v)} taches={reserveLignes}
+          ligneDe={ligneDe} />
       ) : null}
       </div>
     </CoquilleTaches>

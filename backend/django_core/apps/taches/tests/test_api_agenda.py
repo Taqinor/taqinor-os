@@ -6,11 +6,14 @@ aujourd'hui (`timezone.localdate()`), jamais une date figée qui vieillirait.
 import datetime
 import json
 from pathlib import Path
+from unittest import mock
 
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.notifications.models import Holiday
+from apps.parametres.fetes_mobiles import FETES_MOBILES_CLES, FETES_MOBILES_LIBELLES
 from apps.taches.tests import fabriques
 
 URL = '/api/django/taches/agenda/'
@@ -116,6 +119,14 @@ class AgendaTests(TestCase):
         a_revoir = self.tache(jour_prevu=self.jour(-9))
         ids = [i['id'] for i in self.periode()['a_placer']]
         self.assertEqual(ids, [sans.pk, a_revoir.pk])
+
+    def test_a_placer_les_jours_passes_non_faits(self):
+        """C27 — prévue il y a 3 jours, pas faite : à placer, une seule fois, et elle dit son jour."""
+        passee = self.tache(jour_prevu=self.jour(-3), heure_debut=datetime.time(9, 0))
+        vieille = self.tache(jour_prevu=self.jour(-9))
+        rendu = self.periode(du=self.jour(7).isoformat(), au=self.jour(13).isoformat())
+        self.assertEqual([i['id'] for i in rendu['a_placer']], [vieille.pk, passee.pk])
+        self.assertTrue(rendu['a_placer'][1]['explication'].startswith('prévue '))
 
     def test_projet_d_un_autre_404(self):
         autre = fabriques.compte(self.societe, nom='u2')
@@ -248,3 +259,54 @@ class AgendaTests(TestCase):
         autre = fabriques.compte(fabriques.societe('b'), nom='u1')
         fabriques.tache(autre, projet=fabriques.projet(autre), jour_prevu=self.T)
         self.assertEqual(self.le_jour(self.periode(), self.T)['sans_heure'], [])
+
+
+class FeriesNonSaisisTests(TestCase):
+    """F15 — ce que Tâches fait sans férié saisi, et ce qu'elle dit au Directeur."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.societe = fabriques.societe('a')
+        cls.u = fabriques.compte(cls.societe, nom='u1')
+        cls.admin = fabriques.compte(cls.societe, admin=True, nom='admin')
+
+    def setUp(self):
+        Holiday.objects.filter(company=self.societe).delete()
+
+    def agenda(self, compte, aujourdhui=datetime.date(2027, 1, 2)):
+        client = APIClient()
+        client.force_authenticate(compte)
+        instant = timezone.make_aware(datetime.datetime.combine(aujourdhui, datetime.time(10, 0)))
+        with mock.patch('apps.taches.views.agenda.maintenant', return_value=instant):
+            reponse = client.get(URL, {'du': '2027-01-11', 'au': '2027-01-14'})
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return reponse.json()
+
+    def ferie(self, jour, nom, recurrent=False):
+        Holiday.objects.create(company=self.societe, date=jour, nom=nom, recurrent_annuel=recurrent)
+
+    def test_sans_ferie_saisi_les_fetes_comptent_comme_travaillees(self):
+        rendu = self.agenda(self.admin)
+        self.assertEqual([j['ferie'] for j in rendu['jours']], [False] * 4)
+        self.assertEqual(rendu.get('feries_manquants'), [{'annee': 2027, 'manque': 'tous'}])
+
+    def test_fixes_recurrents_sans_fete_mobile(self):
+        self.ferie(datetime.date(2026, 1, 11), "Manifeste de l'Indépendance", recurrent=True)
+        rendu = self.agenda(self.admin)
+        self.assertEqual([j['ferie'] for j in rendu['jours']], [True, False, False, False])
+        self.assertEqual(rendu.get('feries_manquants'), [{'annee': 2027, 'manque': 'mobiles'}])
+
+    def test_fetes_mobiles_saisies_rien_a_dire_et_decembre_regarde_l_annee_suivante(self):
+        self.ferie(datetime.date(2026, 1, 11), 'Fixe', recurrent=True)
+        # Dates d'essai quelconques : seul le libellé compte pour le détecteur.
+        for rang, cle in enumerate(FETES_MOBILES_CLES, start=1):
+            self.ferie(datetime.date(2027, 3, rang), FETES_MOBILES_LIBELLES[cle])
+        self.assertEqual(self.agenda(self.admin)['feries_manquants'], [])
+        en_decembre = self.agenda(self.admin, datetime.date(2027, 12, 1))['feries_manquants']
+        self.assertEqual(en_decembre, [{'annee': 2028, 'manque': 'mobiles'}])
+
+    def test_les_autres_comptes_ne_voient_rien_et_rien_n_est_lu(self):
+        with mock.patch('apps.taches.selectors.base.holidays_for_export') as lecture:
+            rendu = self.agenda(self.u)
+        self.assertEqual(rendu['feries_manquants'], [])
+        lecture.assert_not_called()

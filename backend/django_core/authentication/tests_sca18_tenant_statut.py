@@ -81,6 +81,8 @@ class TenantSuspenduLoginApiTest(TenantAPITestCase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.susp_user)}')
         r = api.get('/api/django/crm/clients/')
         self.assertEqual(r.status_code, 403)
+        # L'écran s'arrête sur ce code ; sans lui, il empile un avis par appel.
+        self.assertEqual(r.json()['code'], 'societe_suspendue')
 
     def test_refresh_rejete_pour_tenant_suspendu(self):
         refresh = RefreshToken.for_user(self.susp_user)
@@ -88,6 +90,7 @@ class TenantSuspenduLoginApiTest(TenantAPITestCase):
         api.cookies['refresh_token'] = str(refresh)
         r = api.post('/api/django/auth/token/refresh/')
         self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()['code'], 'societe_suspendue')
 
     def test_tenant_actif_inchange(self):
         # ACRM3 — lecteur CRM (responsable) : un compte « normal » sans rôle

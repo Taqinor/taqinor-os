@@ -1,5 +1,6 @@
 """TCH6 — normalisation de saisie et dates pures (unittest pur, sans base ni Django)."""
 import unittest
+import unicodedata
 from datetime import date
 
 from apps.taches.saisie.dates_pures import (
@@ -8,6 +9,10 @@ from apps.taches.saisie.normalisation import cle_nom, normaliser
 
 
 class NormaliserTests(unittest.TestCase):
+    def test_cle_nom_nfd_egale_nfc(self):
+        self.assertEqual(cle_nom(unicodedata.normalize('NFD', 'Réunions équipe')),
+                         cle_nom('Réunions équipe'))
+
     def test_apostrophes(self):
         self.assertEqual(
             normaliser('l’a ‘b’ ʼcʼ ′d'),

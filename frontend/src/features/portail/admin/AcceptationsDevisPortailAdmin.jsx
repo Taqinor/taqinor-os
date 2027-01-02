@@ -40,7 +40,7 @@ export default function AcceptationsDevisPortailAdmin() {
     { id: 'option_choisie', header: 'Option choisie', width: 160, accessor: (r) => r.option_choisie || '—' },
     { id: 'nom_signataire', header: 'Signataire', width: 180, accessor: (r) => r.nom_signataire || '—' },
     {
-      id: 'signature_ip', header: 'IP de signature', width: 150,
+      id: 'signature_ip', header: 'Adresse internet', width: 150,
       cell: (_v, row) => <code className="text-xs">{row.signature_ip || '—'}</code>,
       exportValue: (row) => row.signature_ip || '',
     },
@@ -59,10 +59,9 @@ export default function AcceptationsDevisPortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Preuve d'acceptation électronique d'un devis depuis le portail client
-        (loi 53-05) : option, signataire, IP et horodatage, tels que capturés
-        par le serveur au moment de la signature. Lecture seule — la preuve
-        naît de l'action « signer » du portail, jamais d'une saisie ERP.
+        Chaque ligne est la preuve qu'un client a signé son devis depuis son
+        espace (loi 53-05) : l'option choisie, qui a signé, quand et depuis
+        quelle adresse internet. Rien ne se modifie ici.
       </p>
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}

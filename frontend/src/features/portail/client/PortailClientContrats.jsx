@@ -5,6 +5,7 @@ import {
   Badge, Button, Card, EmptyState, Spinner, Textarea,
 } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
+import { SANS_REPONSE } from '../../lien/envoi'
 import { formatDate, formatMAD } from '../../../lib/format'
 
 /* ============================================================================
@@ -65,7 +66,7 @@ export default function PortailClientContrats() {
       })
       setRetours((r) => ({ ...r, [contrat.id]: { ok: res.data?.detail } }))
     } catch (err) {
-      setRetours((r) => ({ ...r, [contrat.id]: { erreur: messageErreur(err) } }))
+      setRetours((r) => ({ ...r, [contrat.id]: { erreur: err?.response ? messageErreur(err) : SANS_REPONSE } }))
     } finally {
       setEnvoi(null)
     }

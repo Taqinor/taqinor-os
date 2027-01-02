@@ -270,8 +270,27 @@ describe('TCH79 — Réorganiser et Sélectionner', () => {
     expect(barre).toHaveTextContent('2 sélectionnées')
     await userEvent.click(within(barre).getByRole('button', { name: 'Terminer' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
-      '/taches/taches/lot/', { ids: [42, 43], action: 'terminer' }, expect.anything(),
+      '/taches/taches/lot/', { ids: [42, 43], action: 'terminer', versions: { 42: 1, 43: 1 } }, expect.anything(),
     ))
     await waitFor(() => expect(screen.queryByRole('toolbar')).toBeNull())
+  })
+
+  it('deux lots de suite : le second part avec la version rendue par le premier, jamais refusé à tort', async () => {
+    servir(deuxTaches())
+    api.post.mockImplementation(async (url) => ({
+      data: url.endsWith('/lot/') ? { appliquees: [42], refusees: [], geste_id: 9, versions: { 42: 2 } } : {},
+    }))
+    monter()
+    await screen.findByText('Timbres')
+    const terminer = async () => {
+      await ouvrirMenu('Sélectionner')
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner : Timbres' }))
+      await userEvent.click(within(screen.getByRole('toolbar', { name: 'Actions sur la sélection' })).getByRole('button', { name: 'Terminer' }))
+      await waitFor(() => expect(screen.queryByRole('toolbar')).toBeNull())
+    }
+    await terminer()
+    await terminer()
+    const lots = api.post.mock.calls.filter(([url]) => url.endsWith('/lot/')).map(([, corps]) => corps.versions)
+    expect(lots).toEqual([{ 42: 1 }, { 42: 2 }])
   })
 })

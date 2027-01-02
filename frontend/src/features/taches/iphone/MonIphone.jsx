@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useState, useRef } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Check, ChevronDown } from 'lucide-react'
 import api from '../../../api/axios'
@@ -22,6 +22,8 @@ import { scriptPour } from './scriptTuile'
 const ROUTE_ACCUEIL = '/taches/aujourdhui'
 const COPIE_FAITE = "Copié. Il ne sera plus affiché : colle-le maintenant."
 const PERDU = 'Perdu ? Régénère-le.'
+// ATCH64 — le serveur coupe les trois liens (calendrier, Siri, tuile) émis avant le changement
+const COUPE_AU_MDP = "Si tu changes ton mot de passe, ce lien s'arrête : recrée-le ici."
 const PHRASES_PUSH = {
   granted: 'Actives sur cet appareil.',
   default: 'Pas encore autorisées.',
@@ -69,7 +71,7 @@ function permissionNotifications() {
 
 /* ── Un jeton : créer → copier (une seule fois) → régénérer / révoquer ───────────────────────── */
 
-function BlocJeton({ usage, jeton, revele, copie, libelleCreer, libelleCopie, valeurCopiee, onCreer, onCopie, onRevoquer, erreur }) {
+function BlocJeton({ usage, jeton, revele, copie, libelleCreer, libelleCopie, valeurCopiee, onCreer, onCopie, onRevoquer, erreur, enCours }) {
   const [confirme, setConfirme] = useState(false)
   const [echecCopie, setEchecCopie] = useState(false)
 
@@ -84,12 +86,13 @@ function BlocJeton({ usage, jeton, revele, copie, libelleCreer, libelleCopie, va
     <div className="ep-jeton">
       {revele ? <code className="ep-jeton-valeur">{revele.jeton}</code> : null}
       <div className="ep-jeton-actions">
-        {!jeton ? <button type="button" className="bouton second" onClick={() => onCreer(usage)}>{libelleCreer}</button> : null}
+        {!jeton ? <button type="button" className="bouton second" disabled={enCours} onClick={() => onCreer(usage)}>{enCours ? 'Création…' : libelleCreer}</button> : null}
         {revele ? <button type="button" className="bouton plein" onClick={copierLeJeton}>{libelleCopie}</button> : null}
-        {jeton ? <button type="button" className="bouton second" onClick={() => setConfirme(true)}>Régénérer</button> : null}
+        {jeton ? <button type="button" className="bouton second" disabled={enCours} onClick={() => setConfirme(true)}>Régénérer</button> : null}
         {jeton ? <button type="button" className="bouton second" onClick={() => onRevoquer(jeton)}>Révoquer</button> : null}
       </div>
       {jeton ? <p className="rassure">{`${dernierUsage(jeton)} · ${jeton.prefixe}…`}</p> : null}
+      <p className="rassure">{COUPE_AU_MDP}</p>
       {jeton && !revele ? <p className="rassure">{`${PERDU} Pour couper l'accès : «\u00A0Révoquer\u00A0» ; il cesse de marcher tout de suite.`}</p> : null}
       {copie ? <p className="rassure" role="status">{COPIE_FAITE}</p> : null}
       {echecCopie ? <p className="es-erreur" role="alert">Copie impossible : sélectionne le jeton et copie-le à la main.</p> : null}
@@ -193,6 +196,8 @@ const RECETTE_SIRI = [
   'Ajoute l\'action «\u00A0Obtenir le contenu de l\'URL\u00A0» ; colle l\'adresse («\u00A0Copier l\'adresse\u00A0» ici) ; «\u00A0Afficher plus\u00A0» : Méthode «\u00A0POST\u00A0» ; En-têtes : ajoute «\u00A0Authorization\u00A0» et colle «\u00A0Bearer\u00A0» suivi de ton jeton («\u00A0Copier mon jeton\u00A0» ici) ; Corps de la requête «\u00A0JSON\u00A0» : un champ texte «\u00A0titre\u00A0» = «\u00A0Texte dicté\u00A0».',
   'Ajoute l\'action «\u00A0Afficher le résultat\u00A0». Touche OK.',
   'Essaie : «\u00A0Dis Siri, nouvelle tâche\u00A0», puis «\u00A0appeler le fournisseur demain 10 h\u00A0».',
+  // TT-82 — Safari ne reçoit pas un partage : sur iPhone, c'est une copie du raccourci qui entre dans la feuille de partage
+  'Pour partager une page ou un message vers Tâches : duplique ce raccourci, enlève «\u00A0Dicter du texte\u00A0», mets «\u00A0Entrée du raccourci\u00A0» à la place de «\u00A0Texte dicté\u00A0» (une adresse de page va dans un champ «\u00A0notes\u00A0»), puis «\u00A0Détails\u00A0» → «\u00A0Afficher dans la feuille de partage\u00A0».',
 ]
 
 function RecetteSiri({ adresse }) {
@@ -338,6 +343,8 @@ function useJetons() {
   const [erreurs, setErreurs] = useState({})
   const [echec, setEchec] = useState(false)
   const [pret, setPret] = useState(false)
+  const [enCours, setEnCours] = useState({})
+  const partis = useRef(new Set()) // ATCH15 — lu tout de suite : le 2e toucher précède le rendu
 
   useEffect(() => {
     let vivant = true
@@ -350,6 +357,9 @@ function useJetons() {
 
   const poser = (usage, message) => setErreurs((anciennes) => ({ ...anciennes, [usage]: message }))
   const creer = async (usage) => {
+    if (partis.current.has(usage)) return
+    partis.current.add(usage)
+    setEnCours((c) => ({ ...c, [usage]: true }))
     poser(usage, '')
     try {
       const { data } = await creerJeton({ usage, libelle: '' })
@@ -358,6 +368,8 @@ function useJetons() {
       setCopies((c) => ({ ...c, [usage]: false }))
       setJetons((liste) => [...liste.filter((j) => j.usage !== usage), fiche])
     } catch (err) { poser(usage, messageDe(err, 'usage')) }
+    partis.current.delete(usage)
+    setEnCours((c) => ({ ...c, [usage]: false }))
   }
   const revoquer = async (fiche) => {
     poser(fiche.usage, '')
@@ -371,7 +383,7 @@ function useJetons() {
     setReveles((r) => ({ ...r, [usage]: null }))
     setCopies((c) => ({ ...c, [usage]: true }))
   }
-  return { jetons, reveles, copies, erreurs, echec, pret, creer, revoquer, copie }
+  return { jetons, reveles, copies, erreurs, echec, pret, enCours, creer, revoquer, copie }
 }
 
 // `etapeDemandee` : numéro (0-4) d'une étape à ouvrir d'emblée, en plus de celle du départ (adresse `?etape=calendrier`).
@@ -420,7 +432,7 @@ export default function MonIphone({ reglages, onReglage, erreur = {}, etapeDeman
   const bloc = (usage, libelleCreer, libelleCopie, valeurCopiee) => (
     <BlocJeton usage={usage} jeton={actif(jetons.jetons, usage)} revele={jetons.reveles[usage]} copie={jetons.copies[usage]}
       libelleCreer={libelleCreer} libelleCopie={libelleCopie} valeurCopiee={valeurCopiee}
-      onCreer={jetons.creer} onCopie={jetons.copie} onRevoquer={jetons.revoquer} erreur={jetons.erreurs[usage]} />
+      onCreer={jetons.creer} onCopie={jetons.copie} onRevoquer={jetons.revoquer} erreur={jetons.erreurs[usage]} enCours={jetons.enCours[usage]} />
   )
   const contenus = [
     <EtapeNotifications key="1" etat={permission} onAutoriser={autoriser} onTest={envoyerTest} test={test}

@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
-import { lireAgenda, listerAgendasExternes, rouvrirTache, terminerTache } from '../../api/tachesApi'
+import { lireAgenda, listerAgendasExternes, planifierTache, rouvrirTache, terminerTache } from '../../api/tachesApi'
 import Agenda from './Agenda'
 
 vi.mock('../../api/tachesApi', async (importOriginal) => ({
@@ -244,6 +244,18 @@ describe('TCH104 — vues et navigation', () => {
     fireEvent.click(within(barre).getByRole('button', { name: 'Planifier ma semaine' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Planifier ma semaine' })).toBeInTheDocument()
     expect(screen.getByTestId('adresse').textContent).toContain('placer=1')
+  })
+
+  it('TT-56 — Semaine sur iPhone : toucher une tâche ouvre sa fiche ; toucher le jour ouvre toujours le jour', async () => {
+    const { container } = monter('/taches/agenda?vue=semaine')
+    await waitFor(() => expect(container.querySelector('.ag-sem .ag-sj[aria-current="date"]')).not.toBeNull())
+    const mardi = container.querySelector('.ag-sem .ag-sj[aria-current="date"]')
+    fireEvent.click(within(mardi).getByText('Devis Settat'))
+    const id = agenda().jours[0].blocs[0].id
+    expect(screen.getByTestId('adresse').textContent).toContain(`tache=${id}`)
+    expect(screen.getByTestId('adresse').textContent).toContain('vue=semaine')
+    fireEvent.click(within(mardi).getByRole('button', { name: 'Mardi 17 novembre' }))
+    expect(screen.getByTestId('adresse').textContent).toContain('vue=jour')
   })
 
   it('Passe visuelle n° 8 — Semaine sur iPhone : la visite de l\'ERP (Toute la journée) ouvre la liste du jour, sans heure, hors du compte', async () => {
@@ -554,6 +566,16 @@ describe('TCH104 — vues et navigation', () => {
     expect(mardi.querySelector('.pts')).not.toBeNull() // les points de l'iPhone sont toujours là
   })
 
+  it('états extrêmes — 300 tâches un même jour : la case du Mois dit « 99+ » (rien sur le jour voisin), son nom lu garde le compte', async () => {
+    const d = agenda()
+    const base = d.jours[0].sans_heure[0]
+    for (let i = 0; i < 300; i += 1) d.jours[0].sans_heure.push({ ...base, id: 9000 + i, titre: `Tâche ${i}` })
+    lireAgenda.mockResolvedValue({ data: d })
+    monter('/taches/agenda?vue=mois')
+    const mardi = await screen.findByRole('gridcell', { name: /^Mardi 17 novembre.*30\d tâches/ })
+    expect(mardi.querySelector('.pts em')).toHaveAttribute('data-texte', '99+')
+  })
+
   it('couture L7 — Mois : le seul TEXTE d\'une case est son numéro (axe 4.14 « label-content-name-mismatch ») ; titres, « +n » et « · échéance » sont dessinés', async () => {
     const d = agenda()
     const base = d.jours[0].sans_heure[0]
@@ -752,5 +774,99 @@ describe('Raccord F2 — Mes agendas', () => {
     await screen.findByRole('button', { name: /Devis Settat/ })
     await waitFor(() => expect(listerAgendasExternes).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: 'Mes agendas' })).toBeNull()
+  })
+})
+
+describe('TT-62 — glisser un bloc à la souris change son heure, avec « Annuler »', () => {
+  const souris = (fin) => vi.stubGlobal('matchMedia', (q) => ({
+    matches: fin && q === '(hover: hover) and (pointer: fine)', media: q, addEventListener() {}, removeEventListener() {},
+  }))
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  /** Un geste de glisser avec sa hauteur : jsdom n'a pas de DragEvent, `clientY` se pose à la main. */
+  const geste = (type, cible, clientY = 0) => {
+    const e = createEvent[type](cible, { dataTransfer: { setData: vi.fn() } })
+    Object.defineProperty(e, 'clientY', { value: clientY })
+    fireEvent(cible, e)
+    return e
+  }
+  /** La colonne mesure 88 px par heure de 07:00 à 21:00, son haut à 0. */
+  const mesurer = (colonne) => {
+    colonne.getBoundingClientRect = () => ({ top: 0, height: 14 * 88, bottom: 14 * 88, left: 0, right: 100, width: 100 })
+  }
+
+  it('lâché à 15 h : `planifierTache` à 15:00, la ligne bouge, « Placée à 15:00 » avec Annuler', async () => {
+    souris(true)
+    planifierTache.mockResolvedValue({ data: { geste_id: 'g-1' } })
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    expect(bloc).toHaveAttribute('draggable', 'true')
+    const colonne = bloc.closest('.ag-colonne')
+    mesurer(colonne)
+    // saisi 20 px sous son haut, lâché 20 px sous 15:00 : le HAUT du bloc se pose à 15:00
+    bloc.getBoundingClientRect = () => ({ top: 3 * 88, height: 88, bottom: 4 * 88, left: 0, right: 100, width: 100 })
+    geste('dragStart', bloc, 3 * 88 + 20)
+    // le dépôt se fait sur un bloc ou un vide : c'est la colonne qui le reçoit
+    expect(geste('dragOver', colonne, 8 * 88 + 20).defaultPrevented).toBe(true)
+    geste('drop', colonne, 8 * 88 + 20)
+    await waitFor(() => expect(planifierTache).toHaveBeenCalledTimes(1))
+    const id = agenda().jours[0].blocs[0].id
+    expect(planifierTache.mock.calls[0][0]).toBe(id)
+    expect(planifierTache.mock.calls[0][1]).toMatchObject({ jour_prevu: AUJOURDHUI, heure_debut: '15:00' })
+    expect(within(grille(container)).getByText('15:00 – 16:00')).toBeInTheDocument()
+    expect((await screen.findAllByText(/Placée à 15:00/)).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'Annuler' }).length).toBeGreaterThan(0)
+  })
+
+  it('lâché à sa propre place : rien n\'est écrit', async () => {
+    souris(true)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    const bloc = grille(container).querySelector('.bloc[data-bloc]')
+    const colonne = bloc.closest('.ag-colonne')
+    mesurer(colonne)
+    bloc.getBoundingClientRect = () => ({ top: 3 * 88, height: 88, bottom: 4 * 88, left: 0, right: 100, width: 100 })
+    geste('dragStart', bloc, 3 * 88 + 20)
+    geste('drop', colonne, 3 * 88 + 22)
+    expect(planifierTache).not.toHaveBeenCalled()
+  })
+
+  it('au doigt : le bloc ne se glisse pas', async () => {
+    souris(false)
+    const { container } = monter()
+    await screen.findByRole('button', { name: /Devis Settat/ })
+    expect(grille(container).querySelector('.bloc[data-bloc]')).not.toHaveAttribute('draggable')
+  })
+})
+
+describe('F15 — jours fériés non saisis', () => {
+  it('une ligne calme en haut de l\'Agenda, avec le lien vers la page où ils se saisissent', async () => {
+    const d = agenda()
+    d.feries_manquants = [{ annee: 2027, manque: 'tous' }, { annee: 2028, manque: 'tous' }]
+    lireAgenda.mockResolvedValue({ data: d })
+    monter('/taches/agenda?vue=semaine')
+    expect(await screen.findByText(/Aucun jour férié saisi pour 2027 et 2028 : Tâches les compte comme des jours travaillés\./))
+      .toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
+      .toHaveAttribute('href', '/parametres?onglet=notifications')
+  })
+
+  it('pas en vue Jour : la grille y commence haut (R2-110)', async () => {
+    const d = agenda()
+    d.feries_manquants = [{ annee: 2027, manque: 'tous' }]
+    lireAgenda.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByRole('tab', { name: 'Mercredi 18 novembre' })
+    expect(screen.queryByRole('link', { name: 'Saisir les jours fériés' })).toBeNull()
+  })
+
+  it('rien quand la liste servie est vide (les autres comptes)', async () => {
+    const d = agenda()
+    d.feries_manquants = []
+    lireAgenda.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByRole('tab', { name: 'Mercredi 18 novembre' })
+    expect(screen.queryByRole('link', { name: 'Saisir les jours fériés' })).toBeNull()
   })
 })

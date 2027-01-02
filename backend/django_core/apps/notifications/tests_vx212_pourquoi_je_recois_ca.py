@@ -120,7 +120,7 @@ class ManagerApprovalReasonTests(TestCase):
         # VX212(b) — le corps (email ET in-app, même pipeline `notify()`)
         # embarque le montant estimé + l'objet — contexte décisionnel,
         # jamais un bouton « Approuver » par lien email.
-        self.assertIn('6000', notif.body)
+        self.assertIn('6 000 DH', ' '.join(notif.body.split()))
         self.assertIn('Onduleurs solaires', notif.body)
 
 

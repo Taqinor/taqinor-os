@@ -33,3 +33,7 @@ backend/django_core/core/views.py::OutboxEventViewSet
 # NTMIG20 — gabarit CSV STATIQUE par (source, entite) : contenu 100% code
 # (kits), aucune donnee tenant lue ; permission IsDirecteurOuAdmin.
 # Reviewed safe 2026-09-12 (fold vague 1 drain NT).
+# PT-35 — ticket_public_repondre : page publique à jeton (comme
+# ticket_public_status). Le jeton aléatoire et unique du ticket EST
+# l'autorisation : aucun compte donc aucune société d'appelant, un seul ticket
+# lu, et tout ce qui est écrit prend la société DE CE ticket. Relu 2027-01-02.

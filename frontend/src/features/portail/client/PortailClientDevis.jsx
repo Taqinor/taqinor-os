@@ -178,7 +178,7 @@ export default function PortailClientDevis() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((d) => (
-            <Card key={d.id} id={`devis-${d.id}`} tabIndex={-1}
+            <Card as="li" key={d.id} id={`devis-${d.id}`} tabIndex={-1}
                   className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -205,6 +205,7 @@ export default function PortailClientDevis() {
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm">
                   <a href={portailApi.devis.pdfUrl(d.id)}
+                     aria-label={`Voir le devis (PDF) ${d.reference}`}
                      target="_blank" rel="noreferrer">
                     Voir le devis (PDF)
                   </a>

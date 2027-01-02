@@ -108,6 +108,20 @@ export default function NouveauMotDePasse() {
       </EcranSansSession>
     )
   }
+  // TR-24 — une invitation se renvoie par la personne qui l'a faite.
+  if (lien.invitation && lien.etat === 'expire') {
+    return (
+      <EcranSansSession>
+        <MarqueDeLEcran marque={marque} />
+        <h1>Cette invitation ne sert plus</h1>
+        <p className="cnx-texte">
+          Demandez à la personne qui vous a invité de vous renvoyer un lien. Si elle vient de le faire,
+          ouvrez le dernier reçu.
+        </p>
+        <Link className="cnx-lien" to="/login">Aller à la connexion</Link>
+      </EcranSansSession>
+    )
+  }
   if (lien.etat !== 'valide') {
     const [titre, suite] = FERME[lien.etat] || FERME.inconnu
     return (
@@ -135,15 +149,19 @@ export default function NouveauMotDePasse() {
   return (
     <EcranSansSession>
       <MarqueDeLEcran marque={marque} />
-      <h1>Votre nouveau mot de passe</h1>
-      <p className="cnx-texte">Pour le compte <strong>{lien.identifiant}</strong>.</p>
+      <h1>{lien.invitation ? 'Bienvenue' : 'Votre nouveau mot de passe'}</h1>
+      <p className="cnx-texte">
+        {lien.invitation
+          ? <>Choisissez votre mot de passe. Votre identifiant est <strong>{lien.identifiant}</strong>.</>
+          : <>Pour le compte <strong>{lien.identifiant}</strong>.</>}
+      </p>
       <form className="cnx-form" onSubmit={enregistrer}>
         {/* Le gestionnaire de mots de passe range le nouveau sous ce compte. */}
         <input type="text" name="username" autoComplete="username" value={lien.identifiant} readOnly hidden />
-        <ChampMotDePasse id="nouveau-mot-de-passe" label="Nouveau mot de passe" refChamp={champ} autoFocus
+        <ChampMotDePasse id="nouveau-mot-de-passe" label={lien.invitation ? 'Mot de passe' : 'Nouveau mot de passe'} refChamp={champ} autoFocus
                          autoComplete="new-password" maxLength={128} value={nouveau}
                          aria-describedby="nouveau-erreur" aria-invalid={!!erreur}
-                         aide="Vos autres appareils seront déconnectés."
+                         aide={lien.invitation ? undefined : 'Vos autres appareils seront déconnectés.'}
                          onChange={(e) => setNouveau(e.target.value)} />
         <MessageSousLeChamp id="nouveau-erreur" message={erreur} courte />
         <BoutonPrincipal marque={marque} occupe={occupe}>

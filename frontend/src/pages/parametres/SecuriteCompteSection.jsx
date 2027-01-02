@@ -7,12 +7,13 @@
 // dans une application d'authentification, puis confirmer un code à 6 chiffres.
 // Des codes de secours à usage unique sont alors affichés UNE seule fois.
 import { useEffect, useState } from 'react'
-import { ShieldCheck, ShieldAlert, KeyRound, Copy, CheckCircle2, Lock } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ShieldCheck, ShieldAlert, CheckCircle2, ChevronRight, Lock } from 'lucide-react'
 import api from '../../api/axios'
-import { renderTrustedSvg } from '../../lib/trustedSvg'
+import { attenteDemandee } from '../../features/auth/refusConnexion'
+import { ActiverDoubleVerification, CodesDeSecours } from '../../features/auth/ActiverDoubleVerification'
+import { frenchError } from '../../lib/frenchError'
 import { Card, CardContent, Button, Input, Spinner } from '../../ui'
-import { toast } from '../../ui/confirm'
 import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
 
 // Mot de passe et double vérification servent aussi à « Mon compte » (TP-01), qui
@@ -39,10 +40,12 @@ export function MotDePasse({ sobre = false }) {
       await api.post('/auth/change-password/', {
         current_password: current,
         new_password: next,
-      })
+      }, { suppressErrorToast: true }) // le refus se lit au-dessus du formulaire, une fois
       setCurrent(''); setNext(''); setConfirm(''); setDone(true)
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Impossible de changer le mot de passe.')
+      setError(err?.response?.status === 429
+        ? `Trop d'essais. Recommencez dans ${attenteDemandee(err)}.`
+        : frenchError(err, "Le mot de passe n'a pas changé. Recommencez dans une minute."))
     } finally { setBusy(false) }
   }
 
@@ -72,25 +75,22 @@ export function MotDePasse({ sobre = false }) {
 
         <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
           <div>
-            <div className="mb-1 text-[11px] text-muted-foreground">Mot de passe actuel</div>
-            <Input type="password" value={current}
+            <label htmlFor="mdp-actuel" className="mb-1 block text-[11px] text-muted-foreground">Mot de passe actuel</label>
+            <Input id="mdp-actuel" type="password" value={current}
                    onChange={e => setCurrent(e.target.value)}
-                   autoComplete="current-password"
-                   aria-label="Mot de passe actuel" />
+                   autoComplete="current-password" />
           </div>
           <div>
-            <div className="mb-1 text-[11px] text-muted-foreground">Nouveau mot de passe</div>
-            <Input type="password" value={next}
+            <label htmlFor="mdp-nouveau" className="mb-1 block text-[11px] text-muted-foreground">Nouveau mot de passe</label>
+            <Input id="mdp-nouveau" type="password" value={next}
                    onChange={e => setNext(e.target.value)}
-                   autoComplete="new-password"
-                   aria-label="Nouveau mot de passe" />
+                   autoComplete="new-password" />
           </div>
           <div>
-            <div className="mb-1 text-[11px] text-muted-foreground">Confirmer le nouveau mot de passe</div>
-            <Input type="password" value={confirm}
+            <label htmlFor="mdp-confirmation" className="mb-1 block text-[11px] text-muted-foreground">Confirmer le nouveau mot de passe</label>
+            <Input id="mdp-confirmation" type="password" value={confirm}
                    onChange={e => setConfirm(e.target.value)}
-                   autoComplete="new-password"
-                   aria-label="Confirmer le nouveau mot de passe" />
+                   autoComplete="new-password" />
           </div>
           {sobre && (
             <p className="text-[11.5px] text-muted-foreground">Vos autres appareils seront déconnectés.</p>
@@ -120,8 +120,6 @@ export function DoubleAuthentification({ sobre = false, children }) {
   // Désactivation : code TOTP ou mot de passe.
   const [disableCode, setDisableCode] = useState('')
   const [disablePwd, setDisablePwd] = useState('')
-  // Ce qui vient d'être copié : 'codes' | 'cle' | null.
-  const [copied, setCopied] = useState(null)
 
   const loadStatus = () => {
     setLoading(true)
@@ -153,7 +151,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
   const enable = async () => {
     setError(null); setBusy(true)
     try {
-      const r = await api.post('/auth/2fa/enable/', { code: code.trim() })
+      const r = await api.post('/auth/2fa/enable/', { code: code.trim() }, { suppressErrorToast: true })
       setRecovery(r.data.recovery_codes || [])
       setSetup(null); setCode('')
       loadStatus()
@@ -179,26 +177,6 @@ export function DoubleAuthentification({ sobre = false, children }) {
     } finally { setBusy(false) }
   }
 
-  // VX201 — les codes de secours 2FA copiés restaient en clair sur le
-  // presse-papiers indéfiniment (souvent synchronisé cloud sur certains OS) :
-  // vidage best-effort ~60 s après la copie (on écrase par une chaîne vide ;
-  // best-effort car on ne peut pas vérifier que l'utilisateur n'a rien copié
-  // d'autre entre-temps — micro-avertissement affiché pour que ce ne soit
-  // jamais une surprise).
-  const copier = async (texte, quoi) => {
-    try {
-      await navigator.clipboard.writeText(texte)
-      setCopied(quoi)
-      setTimeout(() => setCopied(null), 2000)
-      setTimeout(() => {
-        // best-effort cosmétique
-        navigator.clipboard.writeText('').catch((e) => console.warn('Effacement du presse-papiers impossible', e))
-      }, 60000)
-    } catch {
-      toast.error('Copie impossible. Sélectionnez le texte et copiez-le à la main.')
-    }
-  }
-
   if (loading) {
     return <ChargementCarte />
   }
@@ -206,7 +184,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
   return (
     <CarteSection>
         <SectionTitle
-          label={sobre ? 'Double vérification' : 'Double authentification (2FA)'}
+          label={sobre ? 'Double vérification' : 'Double vérification'}
           icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>}
         />
         {sobre ? (
@@ -234,116 +212,32 @@ export function DoubleAuthentification({ sobre = false, children }) {
           <div className="mb-4 flex items-center gap-2 text-sm">
             {enabled ? (
               <><ShieldCheck className="size-4 text-emerald-600" />
-                <span>Double authentification <strong>activée</strong>.</span></>
+                <span>Double vérification <strong>activée</strong>.</span></>
             ) : (
               <><ShieldAlert className="size-4 text-amber-600" />
-                <span>Double authentification désactivée.</span></>
+                <span>Double vérification désactivée.</span></>
             )}
           </div>
         )}
 
-        {/* Codes de secours fraîchement générés (montrés une seule fois) */}
-        {recovery && (
-          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3">
-            <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-amber-800">
-              <KeyRound className="size-4" /> Codes de secours
-            </div>
-            <p className="mb-2 text-[11.5px] text-amber-800">
-              Conservez ces codes dans un endroit sûr. Chacun ne fonctionne
-              qu'une seule fois et permet de vous connecter si vous perdez votre
-              téléphone. <strong>Ils ne seront plus jamais affichés.</strong>
-            </p>
-            <div className="grid grid-cols-2 gap-1.5 font-mono text-sm">
-              {recovery.map(c => (
-                <code key={c} className="rounded bg-white px-2 py-1 text-center">{c}</code>
-              ))}
-            </div>
-            <Button type="button" variant="outline" size="sm" className="mt-2"
-                    onClick={() => copier(recovery.join('\n'), 'codes')}>
-              {copied === 'codes'
-                ? <><CheckCircle2 className="size-4" /> Copié</>
-                : <><Copy className="size-4" /> Copier</>}
-            </Button>
-            {copied === 'codes' && (
-              <p className="mt-1.5 text-[10.5px] text-amber-700">
-                Le presse-papiers sera vidé automatiquement dans ~60 s.
-              </p>
-            )}
-          </div>
-        )}
+        {recovery && <CodesDeSecours codes={recovery} onNote={() => setRecovery(null)} />}
 
         {/* ── Cas 1 : 2FA désactivé, pas en configuration → bouton Activer ── */}
-        {!enabled && !setup && (
+        {!enabled && !setup && !recovery && (
           <Button type="button" variant={sobre ? 'outline' : 'default'}
                   onClick={startSetup} loading={busy} disabled={busy}>
-            {sobre ? 'Activer' : 'Activer la double authentification'}
+            {sobre ? 'Activer' : 'Activer la double vérification'}
           </Button>
         )}
 
         {/* ── Cas 2 : configuration en cours → QR/secret + confirmation ── */}
         {!enabled && setup && (
-          <div className="rounded-lg border border-border p-3">
-            <p className="mb-2 text-[11.5px] text-muted-foreground">
-              1. Scannez ce QR code avec votre application d'authentification,
-              ou saisissez la clé manuellement.
-            </p>
-            <div className="mb-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-              {/* VX120 — SVG rendu CÔTÉ SERVEUR (`qr_svg` dans la réponse de
-                  `/auth/2fa/setup/`), plus aucun appel à un service tiers : la
-                  graine TOTP ne quitte jamais notre origine. */}
-              {renderTrustedSvg(setup.qr_svg) ? (
-                <div
-                  role="img"
-                  aria-label="QR code de configuration 2FA"
-                  className="size-40 shrink-0 overflow-hidden rounded border border-border bg-white p-1 [&>svg]:size-full"
-                  dangerouslySetInnerHTML={renderTrustedSvg(setup.qr_svg)}
-                />
-              ) : (
-                <div className="flex size-40 shrink-0 items-center justify-center rounded border border-border bg-muted p-2 text-center text-[11px] text-muted-foreground">
-                  QR indisponible — utilisez la clé manuelle ci-contre.
-                </div>
-              )}
-              <div className="text-[11.5px]">
-                <div className="mb-1 text-muted-foreground">Clé manuelle :</div>
-                <code className="break-all rounded bg-muted px-2 py-1 font-mono text-sm">{setup.secret}</code>
-                {/* C9 — sur téléphone, on ne scanne pas son propre écran. */}
-                <div className="mt-2">
-                  <Button type="button" variant="outline" size="sm"
-                          onClick={() => copier(setup.secret, 'cle')}>
-                    {copied === 'cle'
-                      ? <><CheckCircle2 className="size-4" /> Clé copiée</>
-                      : <><Copy className="size-4" /> Copier la clé</>}
-                  </Button>
-                </div>
-              </div>
-            </div>
-            <p className="mb-2 text-[11.5px] text-muted-foreground">
-              2. Saisissez le code à 6 chiffres affiché par l'application pour
-              confirmer.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={code}
-                onChange={e => setCode(e.target.value)}
-                placeholder="123456"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                aria-label="Code à 6 chiffres"
-                className="w-32 font-mono"
-              />
-              <Button type="button" variant={sobre ? 'outline' : 'default'}
-                      onClick={enable} loading={busy} disabled={busy || !code.trim()}>
-                Confirmer et activer
-              </Button>
-              <Button type="button" variant="ghost" onClick={cancelSetup} disabled={busy}>
-                Annuler
-              </Button>
-            </div>
-          </div>
+          <ActiverDoubleVerification setup={setup} code={code} setCode={setCode} occupe={busy}
+                                     onValider={enable} onAnnuler={cancelSetup} sobre={sobre} />
         )}
 
         {/* ── Cas 3 : 2FA activé → désactivation (code OU mot de passe) ── */}
-        {enabled && (
+        {enabled && !recovery && (
           <div className="rounded-lg border border-border p-3">
             {remaining > 0 && (
               <p className="mb-2 text-[11.5px] text-muted-foreground">
@@ -351,19 +245,19 @@ export function DoubleAuthentification({ sobre = false, children }) {
               </p>
             )}
             <p className="mb-2 text-[11.5px] text-muted-foreground">
-              Pour désactiver la double authentification, fournissez un code de
+              Pour désactiver la double vérification, fournissez un code de
               votre application (ou votre mot de passe).
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <div className="mb-1 text-[11px] text-muted-foreground">{sobre ? 'Code à 6 chiffres' : 'Code 2FA'}</div>
+                <div className="mb-1 text-[11px] text-muted-foreground">Code à 6 chiffres</div>
                 <Input
                   value={disableCode}
                   onChange={e => setDisableCode(e.target.value)}
                   placeholder="123456"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  aria-label={sobre ? 'Code à 6 chiffres' : 'Code 2FA'}
+                  aria-label="Code à 6 chiffres"
                   className="w-32 font-mono"
                 />
               </div>
@@ -396,20 +290,17 @@ export default function SecuriteCompteSection() {
     <div className="flex flex-col gap-4">
       <DoubleAuthentification />
 
-      {/* C1 (D-PP-18) — la seule liste des appareils est « Mes appareils ». */}
-      <CarteSection>
-        <SectionTitle
-          label="Appareils connectés"
-          icon={<><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>}
-        />
-        <p className="mb-3 text-[11.5px] text-muted-foreground">
-          Voir où votre compte est ouvert et déconnecter un appareil.
-        </p>
-        <Button asChild variant="outline" size="sm"><Link to="/mes-appareils">Mes appareils</Link></Button>
-      </CarteSection>
-
       {/* Changement / rotation du mot de passe (N96) */}
       <MotDePasse />
+
+      {/* D-PP-18 — la seule liste des appareils est « Mes appareils ». */}
+      <CarteSection>
+        <SectionTitle label="Mes appareils" icon={<><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>} />
+        <Link to="/mes-appareils" className="focus-ring flex min-h-11 items-center justify-between gap-3 rounded-md text-sm font-medium">
+          Voir où mon compte est ouvert et déconnecter un appareil
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </Link>
+      </CarteSection>
     </div>
   )
 }

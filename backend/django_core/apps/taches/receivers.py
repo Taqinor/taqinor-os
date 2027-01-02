@@ -14,15 +14,18 @@ destinataire strict et l'écriture vivent dans `services/erp.py` (`proposer_sugg
 `retirer_suggestion`). Les objets émis ne sont lus que par leurs attributs (`lead_id`, `pk`,
 `company_id`) : aucun modèle d'une autre app n'est importé.
 """
+from django.db.models import Q
 from django.dispatch import receiver
 
-from apps.taches.choix import CibleLiable, FamilleSuggestion
+from apps.taches.choix import CibleLiable, FamilleSuggestion, RaisonClotureErp
 from core.events import (
     abonne_best_effort,
     chantier_annule,
     chantier_receptionne,
     devis_acceptation_annulee,
     devis_accepted,
+    devis_expired,
+    devis_refused,
     lead_erased,
     visite_validee,
 )
@@ -116,3 +119,51 @@ def suggerer_sur_visite_validee(sender, visite=None, lead_id=None, **kwargs):
         return 0
     return _proposer(FamilleSuggestion.VISITE_VALIDEE, getattr(visite, 'company_id', None), visite.pk,
                      lead_id, CibleLiable.LEAD, lead_id)
+
+
+# --- TT-74 : une tâche née d'une suggestion se ferme quand sa fiche avance seule ------------------
+
+def _devis_avance(devis, raison, *, ce_devis):
+    """Le devis avance : « Préparer le devis » (visite validée) du même lead se ferme si ce devis est né APRÈS la
+    suggestion ; avec `ce_devis`, « Préparer le chantier » de CE devis aussi."""
+    if devis is None or getattr(devis, 'company_id', None) is None:
+        return 0
+    from apps.taches.services.erp import fermer_taches
+    filtre = Q(cle=cle_suggestion(FamilleSuggestion.DEVIS_ACCEPTE, devis.pk)) if ce_devis else Q(pk__in=[])
+    if getattr(devis, 'lead_id', None):
+        filtre |= Q(famille=FamilleSuggestion.VISITE_VALIDEE, lead_ref=devis.lead_id,
+                    created_at__lte=devis.date_creation)
+    return fermer_taches(devis.company_id, raison, filtre)
+
+
+@receiver(devis_accepted, dispatch_uid='taches.fermer_sur_devis_accepte')
+@abonne_best_effort
+def fermer_sur_devis_accepte(sender, devis=None, avenant_de=None, **kwargs):
+    """Devis accepté (hors avenant) : « Préparer le devis » de son lead se ferme."""
+    return 0 if avenant_de else _devis_avance(devis, RaisonClotureErp.DEVIS_ACCEPTE, ce_devis=False)
+
+
+@receiver(devis_refused, dispatch_uid='taches.fermer_sur_devis_refuse')
+@abonne_best_effort
+def fermer_sur_devis_refuse(sender, devis=None, **kwargs):
+    return _devis_avance(devis, RaisonClotureErp.DEVIS_REFUSE, ce_devis=True)
+
+
+@receiver(devis_expired, dispatch_uid='taches.fermer_sur_devis_expire')
+@abonne_best_effort
+def fermer_sur_devis_expire(sender, devis=None, **kwargs):
+    return _devis_avance(devis, RaisonClotureErp.DEVIS_EXPIRE, ce_devis=True)
+
+
+@receiver(chantier_annule, dispatch_uid='taches.fermer_sur_chantier_annule')
+@abonne_best_effort
+def fermer_sur_chantier_annule(sender, installation=None, **kwargs):
+    """Chantier annulé : « Préparer le chantier » de son devis et « Demander un avis » se ferment ; « Comprendre
+    l'annulation », qui naît de cet événement, reste."""
+    if installation is None or getattr(installation, 'company_id', None) is None:
+        return 0
+    from apps.taches.services.erp import fermer_taches
+    cles = [cle_suggestion(FamilleSuggestion.CHANTIER_RECEPTIONNE, installation.pk)]
+    if getattr(installation, 'devis_id', None):
+        cles.append(cle_suggestion(FamilleSuggestion.DEVIS_ACCEPTE, installation.devis_id))
+    return fermer_taches(installation.company_id, RaisonClotureErp.CHANTIER_ANNULE, Q(cle__in=cles))

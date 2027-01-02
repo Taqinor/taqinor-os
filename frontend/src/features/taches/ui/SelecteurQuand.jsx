@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { aujourdhuiIso, jourNomme } from '../lib/textes'
+import { aujourdhuiIso, heureSurJour, jourNomme } from '../lib/textes'
 
 /* ============================================================================
    TCH82 — Sélecteur « Quand » (textes.md §2.4 ; R3-067 : Aujourd'hui · Demain · Ce soir · Reporter à
@@ -88,7 +88,7 @@ export default function SelecteurQuand({
   // enregistrait « 11:04 » pour « 1145 » (la fiche redessinait et le 4e chiffre se perdait)
   const [heureAffichee, taperHeure, heureAEcrire] = useFrappe(valeur.heure_debut ?? '')
   const [jourAffiche, taperJour, jourAEcrire] = useFrappe(valeur.jour_prevu ?? '')
-  const gardeHeure = (jour) => (jour ? heureAffichee || null : null)
+  const gardeHeure = (jour) => heureSurJour(heureAffichee, jour, valeur.jour_prevu, aujourdhui)
 
   const tuiles = [
     { cle: 'aujourdhui', titre: "Aujourd'hui", detail: jourNomme(aujourdhui, aujourdhui) || '', pose: () => choisir({ jour_prevu: aujourdhui, heure_debut: gardeHeure(aujourdhui) }) },
@@ -127,7 +127,7 @@ export default function SelecteurQuand({
   // à la sortie du champ (sur l'iPhone, la roue se referme : c'est aussi une sortie) ou à Entrée
   const ecrireJour = () => {
     const jour = jourAEcrire()
-    if (jour !== undefined && dateComplete(jour)) choisir({ jour_prevu: jour, heure_debut: heureAffichee || null })
+    if (jour !== undefined && dateComplete(jour)) choisir({ jour_prevu: jour, heure_debut: gardeHeure(jour) })
   }
   const ecrireHeure = () => {
     const h = heureAEcrire()
@@ -144,7 +144,7 @@ export default function SelecteurQuand({
       const jour = jourAEcrire()
       const h = heureAEcrire()
       if (jour !== undefined && dateComplete(jour)) {
-        choisir({ jour_prevu: jour, heure_debut: h !== undefined ? h || null : heureAffichee || null })
+        choisir({ jour_prevu: jour, heure_debut: h !== undefined ? h || null : gardeHeure(jour) })
       } else if (h !== undefined && valeur.jour_prevu) {
         choisir({ jour_prevu: valeur.jour_prevu, moment: valeur.moment ?? '', heure_debut: h || null })
       }

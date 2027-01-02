@@ -16,6 +16,7 @@ import { formatDateTime } from '../../../lib/format'
 import { Check, Banknote } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
+import { useConfirmDialog } from '../../../ui/confirm'
 import EtatChargementAdmin from './EtatChargementAdmin'
 import { formatMAD } from '../../../lib/format'
 import {
@@ -31,6 +32,7 @@ const METHODE_LABELS = { carte: 'Carte (CMI)', virement: 'Virement' }
 const STATUT_TONES = { initie: 'warning', paye: 'success', echoue: 'danger' }
 
 export default function PaiementsFacturePortailAdmin() {
+  const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -52,6 +54,13 @@ export default function PaiementsFacturePortailAdmin() {
   useEffect(() => { fetchPaiements() }, [fetchPaiements])
 
   const rapprocher = async (row) => {
+    if (!(await confirm({
+      title: `Confirmer la réception de ${formatMAD(row.montant)} pour la facture ${row.facture_reference || 'sans référence'} ?`,
+      description: 'Le paiement passe à « Payé » : à faire seulement quand le virement est visible sur le compte de la société. Cet écran ne permet pas de revenir en arrière.',
+      confirmLabel: 'Le virement est reçu',
+      cancelLabel: 'Pas encore',
+      destructive: false,
+    }))) return
     setBusyId(row.id)
     try {
       await portailApi.admin.paiementsFacture.rapprocher(row.id)
@@ -80,7 +89,7 @@ export default function PaiementsFacturePortailAdmin() {
     { id: 'paye_le', header: 'Payé le', width: 170, accessor: (r) => formatDateHeure(r.paye_le) },
     { id: 'date_creation', header: 'Créé le', width: 170, accessor: (r) => formatDateHeure(r.date_creation) },
     {
-      id: 'actions', header: '', width: 140, sortable: false, searchable: false, hideable: false,
+      id: 'actions', header: '', width: 140, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => (row.statut === 'initie' ? (
         <Button variant="outline" size="sm" disabled={busyId === row.id}
                 onClick={() => rapprocher(row)}>
@@ -93,10 +102,8 @@ export default function PaiementsFacturePortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Intentions de paiement en ligne (virement ou carte CMI) initiées
-        depuis le portail client. « Rapprocher » confirme la réception d'un
-        virement et marque le paiement Payé — la seule action que le serveur
-        propose.
+        Les paiements que les clients ont annoncés depuis leur espace. Quand
+        un virement est arrivé en banque, « Rapprocher » le marque Payé.
       </p>
 
       <div className="flex items-center gap-2">
@@ -120,7 +127,7 @@ export default function PaiementsFacturePortailAdmin() {
                            erreur="Les paiements n'ont pas pu être chargés. Réessayez.">
         {rows.length === 0 ? (
           <EmptyState icon={Banknote} title="Aucun paiement"
-                      description="Aucune intention de paiement pour ce filtre." />
+                      description="Aucun paiement pour ce filtre." />
         ) : (
           <DataTable data={rows} columns={columns} getRowId={(r) => r.id}
                      searchable={false} exportName="paiements-facture-portail"

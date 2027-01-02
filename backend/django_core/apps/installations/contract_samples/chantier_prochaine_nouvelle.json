@@ -1,0 +1,7 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/{id}/prochaine-nouvelle/",
+  "pourquoi": "PT-12 (D-PP-23) — la date annoncée au client sur sa page de suivi (« Prochaine nouvelle le … ») : dite seulement si une personne du bureau l'a saisie, et cette personne est rappelée ce jour-là (sa tâche, plus une notification le matin). `date` et `par` null : rien n'est dit au client. POST `{date}` fixe ou change (jour à venir, 60 jours au plus), `{date: null}` retire ; 400 `{date: message}`, 409 chantier annulé. Mêmes droits que la confirmation de la pose par téléphone.",
+  "exemple": {"date": "2026-12-16", "par": "Salma Idrissi", "peut_fixer": true},
+  "exemple_sans_date": {"date": null, "par": null, "peut_fixer": true},
+  "corps_post": {"date": "2026-12-16"}
+}

@@ -4,21 +4,23 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, ListChecks, Ma
 
 import { annulerGeste, lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, trancherTache } from '../../api/tachesApi'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
-import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { AvisFeries, BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import PlanifierSemaine, { chargeSuivie, resume as resumeJour } from '../../features/taches/agenda/PlanifierSemaine'
 import VueMois from '../../features/taches/agenda/VueMois'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
 import { proposerAnnuler } from '../../features/taches/lib/gestes'
 import { annulerEtRecaler } from '../../features/taches/lib/versions'
 import {
-  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme,
+  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme, texteRetard,
 } from '../../features/taches/lib/textes'
 import GrilleAgenda from '../../features/taches/ui/GrilleAgenda'
 import LigneTache from '../../features/taches/ui/LigneTache'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
+import { heureMaroc } from '../../lib/dateLocale'
 import { frenchError } from '../../lib/frenchError'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 
@@ -50,7 +52,6 @@ const NAV = {
 }
 const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre',
   'octobre', 'novembre', 'décembre']
-const deux = (n) => String(n).padStart(2, '0')
 
 // --- Dates (ISO `AAAA-MM-JJ`, calcul en UTC : aucune horloge cachée) ---------------------------
 
@@ -91,7 +92,7 @@ function pas(vue, jour, sens) {
 const HEURE_BASCULE_PLAN = 15
 function jourDePlanification(aujourdhui, horloge) {
   const jourSemaine = (new Date(versUtc(aujourdhui)).getUTCDay() + 6) % 7 // lundi = 0
-  const heures = horloge instanceof Date ? horloge.getHours() : 0
+  const heures = horloge instanceof Date ? Number(heureMaroc(horloge).slice(0, 2)) : 0
   const finDeSemaine = jourSemaine >= 4 || (jourSemaine === 3 && heures >= HEURE_BASCULE_PLAN)
   return finDeSemaine ? decaler(lundiDe(aujourdhui), 7) : aujourdhui
 }
@@ -189,7 +190,7 @@ const reconcilier = (setDonnees, tache) => {
 }
 
 function heureMaj(date = new Date()) {
-  return `${deux(date.getHours())}:${deux(date.getMinutes())}`
+  return heureMaroc(date)
 }
 
 // --- Morceaux d'écran -------------------------------------------------------------------------
@@ -250,17 +251,19 @@ function BandeJours({ dates, parJour, jour, aujourdhui, onChoisir }) {
 }
 
 function PuceJournee({ element }) {
-  if (element.url) {
+  const peutOuvrir = usePeutOuvrirLien()
+  const texte = element.en_retard_depuis ? `${element.titre} · ${texteRetard(element.en_retard_depuis)}` : element.titre
+  if (element.url && peutOuvrir(element.url)) {
     return (
       <a className="ag-tj-item erp" href={element.url}>
         <MapPin className="i i-16" aria-hidden="true" />
-        <span>{element.titre}</span>
+        <span>{texte}</span>
       </a>
     )
   }
   return (
     <span className="ag-tj-item erp ag-externe">
-      <span>{element.titre}</span>
+      <span>{texte}</span>
       <span className="ag-agenda">{element.agenda}</span>
     </span>
   )
@@ -352,7 +355,7 @@ function VueJourGrille({ jour, dates, parJour, aujourdhui, maintenant, gestes, p
       ) : null}
       <GrilleAgenda
         jours={[jour]} aujourdhui={aujourdhui} maintenant={maintenant} placement={placement} onDepot={onDepot}
-        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres
+        onDeplacer={onDeplacer} choisi={choisi} creneauxLibres onGlisserBloc={gestes.glisserBloc}
         onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
       />
     </>
@@ -380,7 +383,7 @@ function teteJour(j, aujourdhui, capacite) {
 /** Passe visuelle n° 59 — un jour de la Semaine (iPhone) montre `max` lignes (passé : 1, sinon 3) ; le reste se dit
  *  « +{n} » au bout de la dernière (maquette agenda-semaine.html `.ag-sj-l .plus`, comme le Mois). Passe visuelle n° 8 —
  *  la visite de l'ERP (Toute la journée) ouvre la liste : icône de lieu, sans heure. */
-function LignesDuJour({ lignes, max }) {
+function LignesDuJour({ lignes, max, onOuvrir }) {
   const montrees = lignes.slice(0, max)
   const reste = lignes.length - montrees.length
   return montrees.map((t, rang) => {
@@ -406,12 +409,13 @@ function LignesDuJour({ lignes, max }) {
       )
     }
     return (
-      <span key={t.id} className={t.statut === 'fait' ? 'ag-sj-l faite' : 'ag-sj-l'}>
+      <button key={t.id} type="button" className={t.statut === 'fait' ? 'ag-sj-l tache faite' : 'ag-sj-l tache'}
+        onClick={() => { retenirApercu(t); onOuvrir(t) }}>
         <span className="h">{t.heure_debut ? t.heure_debut.slice(0, 5) : ''}</span>
         <i className="point" data-p={t.projet?.couleur || undefined} aria-hidden="true" />
         <span className="t">{t.titre}</span>
         {plus}
-      </span>
+      </button>
     )
   })
 }
@@ -434,14 +438,16 @@ function lignesSemaine(j) {
   ]
 }
 
-function SemaineListe({ jours, aujourdhui, capacite, onChoisir }) {
+function SemaineListe({ jours, aujourdhui, capacite, onChoisir, onOuvrir }) {
   return (
     <div className="ag-sem chiffres mobile-seul">
       {jours.map((j) => {
         const taches = [...(j.blocs ?? []), ...(j.sans_heure ?? [])]
         return (
-          <button key={j.jour} type="button" className={j.jour === aujourdhui ? 'ag-sj auj' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
-            aria-current={j.jour === aujourdhui ? 'date' : undefined} onClick={() => onChoisir(j.jour)}>
+          <div key={j.jour} className={j.jour === aujourdhui ? 'ag-sj auj' : j.jour < aujourdhui ? 'ag-sj passe' : 'ag-sj'}
+            aria-current={j.jour === aujourdhui ? 'date' : undefined}>
+            {/* TT-56 — le jour entier est un bouton posé DESSOUS les lignes de tâche (jamais un bouton dans un bouton) */}
+            <button type="button" className="ag-sj-jour" aria-label={jourLong(j.jour)} onClick={() => onChoisir(j.jour)} />
             <span className="ag-sj-date">
               <small>{ABR_JOURS[new Date(versUtc(j.jour)).getUTCDay()]}</small>
               <b>{Number(j.jour.slice(8, 10))}</b>
@@ -452,10 +458,10 @@ function SemaineListe({ jours, aujourdhui, capacite, onChoisir }) {
               </span>
               {/* un jour passé dit ce qui y a été fait (« {n} faites ») : ses lignes sont ses faites */}
               {j.jour < aujourdhui
-                ? <LignesDuJour lignes={taches.filter((t) => t.statut === 'fait')} max={1} />
-                : <LignesDuJour lignes={lignesSemaine(j)} max={3} />}
+                ? <LignesDuJour lignes={taches.filter((t) => t.statut === 'fait')} max={1} onOuvrir={onOuvrir} />
+                : <LignesDuJour lignes={lignesSemaine(j)} max={3} onOuvrir={onOuvrir} />}
             </span>
-          </button>
+          </div>
         )
       })}
     </div>
@@ -542,7 +548,7 @@ function VueSemaine({
         <div className="ag-principal">
           {consigne}
           <GrilleAgenda
-            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres
+            jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres onGlisserBloc={gestes.glisserBloc}
             ligneJournee={<LigneJourneeSemaine jours={jours} onOuvrir={gestes.ouvrir} onChoisir={onChoisir} />}
             placement={placement} onDepot={onDepot} onDeplacer={onDeplacer} onCreneau={gestes.ajouter} onCocher={gestes.cocher} onOuvrir={gestes.ouvrir}
           />
@@ -553,7 +559,7 @@ function VueSemaine({
           projetsOuverts aide="Touche une tâche, puis un jour." action={<BoutonPlanifier onClick={onPlanifier} />}
         />
       </div>
-      <SemaineListe jours={jours} aujourdhui={aujourdhui} capacite={capacite} onChoisir={onChoisir} />
+      <SemaineListe jours={jours} aujourdhui={aujourdhui} capacite={capacite} onChoisir={onChoisir} onOuvrir={gestes.ouvrir} />
     </>
   )
 }
@@ -885,7 +891,7 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
   const jours = dates.map((iso) => parJour[iso] ?? jourVide(iso))
   const gestesEcran = {
     ...gestes,
-    action: actions.surAction,
+    action: actions.surAction, glisserBloc: placement.poser, // TT-62
     cocher: (item) => {
       setErreurGeste('')
       gestes.basculer(item, item.statut !== 'fait').catch((err) => setErreurGeste(frenchError(err)))
@@ -995,6 +1001,8 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       feuille={actions.feuille} selecteurProjet={actions.selecteurProjet} conflit={actions.conflit}
       contexteSaisie={vue === 'jour' ? { jour_prevu: jour } : null}>
       {/* R2-110 — les vues et la navigation sont UNE barre : une seule ligne au bureau, la grille remonte */}
+      {/* F15 — pas en vue Jour : la grille y commence haut (R2-110) ; les autres vues et Réglages le disent */}
+      {vue === 'jour' ? null : <AvisFeries feries={donnees?.feries_manquants} />}
       <div className="ag-barre-haute">
         <div className="ag-vues">
           <SegmenteVues vue={vue} onVue={(cle) => changer({ vue: cle })} />

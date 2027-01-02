@@ -1,0 +1,104 @@
+"""PT-25 — « J'ai effectué le virement » : un avis et une tâche du bureau,
+jamais un paiement ; la facture reste due."""
+import json
+import pathlib
+from datetime import date, timedelta
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from apps.facturation.models import Facture, Paiement
+from apps.portail.avis_virement import RESUME_TACHE
+from apps.portail.models import AvisVirementPortail, PaiementFacturePortail
+from apps.portail.tests.test_ntprt11_mes_factures import (
+    make_client, make_company, make_facture, make_portal_user,
+)
+from apps.records.models import Activity, Attachment
+from authentication.models import CustomUser
+
+CONTRAT = json.loads((pathlib.Path(__file__).parents[1] / 'contract_samples'
+                      / 'mes_factures_virement.json').read_text(encoding='utf-8'))
+STOCKAGE = 'apps.records.storage.store_attachment'
+JPEG = b'\xff\xd8\xff\xe0' + b'0' * 64
+
+
+class VirementEffectueTests(TestCase):
+    def setUp(self):
+        self.company = make_company('pt25-co', 'PT25')
+        self.bureau = CustomUser.objects.create_user(
+            username='pt25-bureau', password='x', company=self.company)
+        client = make_client(self.company, 'Alpha')
+        self.facture = make_facture(self.company, client)
+        Facture.objects.filter(pk=self.facture.pk).update(created_by=self.bureau)
+        self.autre = make_facture(self.company, make_client(self.company, 'Beta'))
+        self.api = APIClient()
+        self.api.force_authenticate(make_portal_user(
+            self.company, 'pt25-client', CustomUser.PORTEE_PORTAIL_CLIENT, client.pk))
+
+    def _annoncer(self, facture=None, **corps):
+        corps = {'date': date.today().isoformat(), 'montant': '1200.00', **corps}
+        return self.api.post(
+            f'/api/django/portail/mes-factures/{(facture or self.facture).pk}/virement-effectue/',
+            corps, format='multipart')
+
+    def _ligne(self):
+        return self.api.get('/api/django/portail/mes-factures/').json()['results'][0]
+
+    def test_avis_avec_recu_tache_du_bureau_et_facture_toujours_due(self):
+        stocke = {'file_key': 'k', 'filename': 'recu.jpg', 'size': 68, 'mime': 'image/jpeg'}
+        with patch(STOCKAGE, return_value=(stocke, None)) as stocker, \
+                patch('apps.notifications.services.notify_many') as prevenir:
+            r = self._annoncer(recu=SimpleUploadedFile('recu.jpg', JPEG, 'image/jpeg'))
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(prevenir.call_args.kwargs['link'], f'/ventes/factures?facture={self.facture.pk}')
+        self.assertEqual(stocker.call_args.kwargs['company'], self.company)
+        self.assertEqual(set(r.json()['virement_annonce']), set(CONTRAT['exemple']['virement_annonce']))
+        tache = Activity.objects.get(summary=RESUME_TACHE)
+        self.assertEqual((tache.assigned_to, tache.object_id, tache.done),
+                         (self.bureau, self.facture.pk, False))
+        self.assertIn(self.facture.reference, tache.note)
+        self.assertEqual(Attachment.objects.get().object_id, self.facture.pk)
+        ligne = self._ligne()
+        self.assertEqual(ligne['virement_annonce'], r.json()['virement_annonce'])
+        self.assertEqual((ligne['statut'], ligne['montant_du'], ligne['payable']),
+                         ('emise', '1200.00', True))
+        self.assertFalse(Paiement.objects.exists() or PaiementFacturePortail.objects.exists())
+
+    def test_un_seul_avis_a_la_fois_puis_le_bureau_traite(self):
+        self.assertEqual(self._annoncer().status_code, 201)
+        # RES-3 — le même envoi (réponse perdue) rend le premier avis et ne prévient pas deux fois.
+        with patch('apps.notifications.services.notify_many') as prevenir:
+            self.assertEqual(self._annoncer().status_code, 201)
+        prevenir.assert_not_called()
+        self.assertEqual(AvisVirementPortail.objects.count(), 1)
+        self.assertEqual(Activity.objects.filter(summary=RESUME_TACHE).count(), 1)
+        # Un autre montant, ou un reçu que le premier n'avait pas : dit, jamais perdu en silence.
+        self.assertEqual(self._annoncer(montant='900').status_code, 409)
+        self.assertEqual(self._annoncer(
+            recu=SimpleUploadedFile('recu.jpg', JPEG, 'image/jpeg')).status_code, 409)
+        Activity.objects.filter(summary=RESUME_TACHE).update(done=True)
+        self.assertIsNone(self._ligne()['virement_annonce'])
+        self.assertEqual(self._annoncer().status_code, 201)
+        # règlement partiel enregistré sans cocher la tâche : plus « en vérification »
+        Paiement.objects.create(company=self.company, facture=self.facture,
+                                montant=Decimal('500'), date_paiement=date.today())
+        ligne = self._ligne()
+        self.assertEqual((ligne['montant_du'], ligne['virement_annonce']), ('700.00', None))
+
+    def test_refus_en_clair_rien_n_est_ecrit(self):
+        demain = (date.today() + timedelta(days=1)).isoformat()
+        for corps, champ in (({'date': demain}, 'date'), ({'montant': '0'}, 'montant')):
+            r = self._annoncer(**corps)
+            self.assertEqual((r.status_code, champ in r.json()), (400, True), r.content)
+        r = self._annoncer(recu=SimpleUploadedFile('recu.exe', b'MZ' + b'0' * 64))
+        self.assertEqual((r.status_code, 'recu' in r.json()), (400, True), r.content)
+        self.assertEqual(self._annoncer(self.autre).status_code, 404)
+        Facture.objects.filter(pk=self.facture.pk).update(statut='annulee')
+        self.assertEqual(self._annoncer().status_code, 409)
+        with patch('apps.portail.services.peut_ecrire_portail_client', return_value=False):
+            self.assertEqual(self._annoncer().status_code, 403)
+        self.assertFalse(AvisVirementPortail.objects.exists()
+                         or Activity.objects.filter(summary=RESUME_TACHE).exists())

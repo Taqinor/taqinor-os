@@ -3168,38 +3168,6 @@ def recette_ci_portail(company, client_id, chantier_id):
     }
 
 
-def photos_chantier_client_portail(company, client_id, chantier_id, *, phase=None):
-    """NTPRT14 — Photos (``records.Attachment``) d'UN chantier du client, au
-    format PLAT attendu par la galerie portail avant/pendant/après. Réutilise
-    ``chantier_photos`` (PUB63/PUB73, déjà le contrat client-safe : jamais un
-    champ financier) APRÈS avoir vérifié que le chantier appartient bien au
-    client — une liste vide si ce n'est pas le cas, jamais les photos d'un
-    autre client."""
-    chantier = chantier_du_client_portail_obj(company, client_id, chantier_id)
-    if chantier is None:
-        return []
-    return [{
-        'id': p.id,
-        'phase': p.phase or None,
-        'filename': p.filename,
-        'created_at': p.created_at,
-        'url': (f'/api/django/portail/mes-chantiers/{chantier_id}/photo/'
-                f'{p.id}/'),
-    } for p in chantier_photos(company, chantier_id, phase=phase)]
-
-
-def photo_chantier_client_portail(company, client_id, chantier_id, attachment_id):
-    """NTPRT14 — UNE photo (``records.Attachment``) d'un chantier du client,
-    ou ``None``. Garde exigée AVANT de relayer les octets (voir
-    ``apps.portail.views_client.MesChantiersPortailViewSet.photo``) — même
-    patron que ``preuve_livraison_client_portail``/``chantier_photo``."""
-    chantier = chantier_du_client_portail_obj(company, client_id, chantier_id)
-    if chantier is None:
-        return None
-    return chantier_photos(company, chantier_id).filter(
-        pk=attachment_id).first()
-
-
 def produits_recemment_demandes(company, user_id, *, limite=5):
     """NTP2P22 — ids des derniers produits demandés PAR CET employé.
 

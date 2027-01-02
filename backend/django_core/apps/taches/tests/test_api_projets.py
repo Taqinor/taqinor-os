@@ -833,6 +833,22 @@ class PlanificationTests(_Base):
         self.assertEqual([s['nom'] for s in sans.json()['sections']], [None])
         self.assertEqual(Section.objects.count(), 0)
 
+    def test_f3_les_dates_des_etapes_sont_lues_et_creees(self):
+        projet = fabriques.projet(self.u1)
+        api = self._api(self.u1)
+        jour = _j(10)
+        texte = f'Transport\n- Assurer le local avant le {jour:%d/%m/%Y}\n- Louer la salle le {jour:%d/%m/%Y}'
+        apercu = api.post(_url(f'projets/{projet.pk}/planification/apercu/'),
+                          {'texte': texte, 'mode': 'etapes'}, format='json').json()
+        taches = apercu['sections'][0]['taches']
+        self.assertEqual([t['titre'] for t in taches], ['Assurer le local', 'Louer la salle'])
+        self.assertEqual((taches[0]['echeance'], taches[1]['jour_prevu']), (jour.isoformat(), jour.isoformat()))
+        reponse = api.post(_url(f'projets/{projet.pk}/planification/'),
+                           {'sections': apercu['sections'], 'lock_version': projet.lock_version}, format='json')
+        self.assertEqual(reponse.status_code, 201)
+        self.assertEqual(Tache.objects.get(titre='Assurer le local').echeance, jour)
+        self.assertEqual(Tache.objects.get(titre='Louer la salle').jour_prevu, jour)
+
     def test_apercu_limites_et_projet_etranger(self):
         projet = fabriques.projet(self.u1)
         etranger = fabriques.projet(self.voisin)
@@ -994,6 +1010,17 @@ class DecalerTests(_Base):
             self.assertEqual(jours_travailles_de(self.u1, date, date), {date})
         self.assertEqual(Tache.objects.get(pk=faite.pk).jour_prevu, _j(2))
         self.assertEqual(Tache.objects.get(pk=tache.pk).reports, 0)
+
+    def test_reculer_rectifie_vers_le_jour_travaille_precedent(self):
+        """TT-41 : un lundi reculé d'un jour tombe sur le jour travaillé d'AVANT, jamais le lundi même."""
+        projet = fabriques.projet(self.u1)
+        lundi = _j(14 - timezone.localdate().weekday())
+        tache = fabriques.tache(self.u1, projet=projet, jour_prevu=lundi)
+        cible = lundi - datetime.timedelta(days=1)
+        attendu = max(jours_travailles_de(self.u1, cible - datetime.timedelta(days=10), cible))
+        self._api(self.u1).post(_url(f'projets/{projet.pk}/decaler/'), {'delta_jours': -1, 'apercu': False},
+                                format='json')
+        self.assertEqual(Tache.objects.get(pk=tache.pk).jour_prevu, attendu)
 
     def test_refus_quand_une_tache_passerait_avant_aujourd_hui(self):
         projet = fabriques.projet(self.u1)
@@ -1507,3 +1534,31 @@ class ModelesTests(_Base):
         self.assertEqual(annuler_geste(self.u1, corps['geste_id'])['conflits'], [])
         self.assertFalse(Projet.objects.filter(pk=double.pk).exists())
         self.assertEqual(Tache.objects.filter(projet=double).count(), 0)
+
+
+class CleParObjetTests(_Base):
+    """La même `Idempotency-Key` envoyée pour un AUTRE objet ne rejoue pas la réponse du premier."""
+
+    def test_meme_cle_autre_objet(self):
+        api = self._api(self.u1)
+        un, deux = fabriques.projet(self.u1, nom='Un'), fabriques.projet(self.u1, nom='Deux')
+        fabriques.tache(self.u1, projet=un, titre='Tâche du un', jour_prevu=_j(1))
+        fabriques.tache(self.u1, projet=deux, titre='Tâche du deux', jour_prevu=_j(2))
+        modeles = [api.post(_url(f'projets/{p.pk}/enregistrer-modele/'), {'nom': f'M {p.nom}'},
+                            format='json').json()['id'] for p in (un, deux)]
+        cas = (
+            ('planification', 'projets/{}/planification/', (un.pk, deux.pk),
+             {'lock_version': un.lock_version, 'actions': [{'titre': 'Visite'}]}),
+            ('decaler', 'projets/{}/decaler/', (un.pk, deux.pk), {'delta_jours': 7, 'apercu': True}),
+            ('dupliquer', 'projets/{}/dupliquer/', (un.pk, deux.pk), {'nom': 'Copie', 'apercu': True}),
+            ('instancier', 'modeles/{}/instancier/', modeles, {'nom': 'Lancé', 'apercu': True}),
+            ('enregistrer', 'projets/{}/enregistrer-modele/', (un.pk, deux.pk), {'nom': 'Même nom'}),
+        )
+        for nom, chemin, (premier, second), corps in cas:
+            with self.subTest(route=nom):
+                a, b = (api.post(_url(chemin.format(pk)), corps, format='json', HTTP_IDEMPOTENCY_KEY=nom)
+                        for pk in (premier, second))
+                self.assertLess(a.status_code, 300, a.content)
+                # Un rejeu rendrait au second la réponse du premier.
+                self.assertNotEqual((b.status_code, b.json()), (a.status_code, a.json()))
+        self.assertTrue(Tache.objects.filter(projet=deux, titre='Visite').exists(), 'second plan non créé')

@@ -60,7 +60,7 @@ FAMILLES = {
         E.COHERENCE_VIOLATION, E.API_WEBHOOK_DESACTIVE,
         E.USAGE_QUOTA_SEUIL_FRANCHI,
         E.ADSENGINE_ALERT, E.SLA_CREDIT_RECALCULE, E.TRUST_CENTER_AUDIT_EXPIRE,
-        E.FETES_MOBILES_A_SAISIR),
+        E.FETES_MOBILES_A_SAISIR, E.ADMIN_ALERTE, E.REGLAGES_INFO),
 }
 FAMILLE_DE = {t: nom for nom, types in FAMILLES.items() for t in types}
 
@@ -87,7 +87,7 @@ def regler(user, reglages):
     personne (c'est ainsi qu'un geste s'annule exactement)."""
     from django.db import transaction
 
-    from .services import default_prefs_for
+    from .defauts_role import defauts_de
     with transaction.atomic():
         for reglage in reglages:
             cle = {'user': user, 'event_type': reglage['event_type']}
@@ -99,7 +99,7 @@ def regler(user, reglages):
                 choix, _ = NotificationPreference.objects.get_or_create(
                     user=user, event_type=reglage['event_type'],
                     defaults={'company': user.company,
-                              **default_prefs_for(reglage['event_type'])})
+                              **defauts_de(user, reglage['event_type'])})
                 for champ, valeur in {
                         'company': user.company, **canaux}.items():
                     setattr(choix, champ, valeur)

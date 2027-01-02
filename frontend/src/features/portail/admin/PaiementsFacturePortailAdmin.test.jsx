@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 /* PACT98 — Paiements de facture (portail) : rapprochement, jamais de bouton
    « Rejeter » (aucun service serveur ne pose le statut echoue). */
@@ -13,13 +11,9 @@ vi.mock('../../../api/portailApi', () => ({
 import portailApi from '../../../api/portailApi'
 import PaiementsFacturePortailAdmin from './PaiementsFacturePortailAdmin'
 import { enveloppe, pagine } from './paginationTest'
-
+import { confirmer, renderPage } from './gestes.testHelpers'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
-
-function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
-}
 
 describe('PaiementsFacturePortailAdmin — PACT98', () => {
   it('charge par défaut la file « à rapprocher » (statut=initie)', async () => {
@@ -56,7 +50,12 @@ describe('PaiementsFacturePortailAdmin — PACT98', () => {
     renderPage(<PaiementsFacturePortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('FAC-3').length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: /rejeter/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /Rapprocher/ }).at(-1))
+    expect(await confirmer('Pas encore')).toHaveTextContent('FAC-3')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.admin.paiementsFacture.rapprocher).not.toHaveBeenCalled()
     fireEvent.click(screen.getAllByRole('button', { name: /Rapprocher/ })[0])
+    await confirmer('Le virement est reçu')
     await waitFor(() => expect(portailApi.admin.paiementsFacture.rapprocher).toHaveBeenCalledWith(5))
   })
 

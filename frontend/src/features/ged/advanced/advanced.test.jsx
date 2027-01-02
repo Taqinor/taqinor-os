@@ -9,6 +9,7 @@ import ApprobationPage from './ApprobationPage.jsx'
 import RetentionPage from './RetentionPage.jsx'
 import TagsPage from './TagsPage.jsx'
 import ChecklistPage from './ChecklistPage.jsx'
+import AClasserPage from './AClasserPage.jsx'
 
 /* UX45–UX47 — tests de rendu (smoke) + chemin d'erreur legal-hold (403).
    Toutes les données gedApi sont mockées : on vérifie que les écrans montent
@@ -39,6 +40,8 @@ vi.mock('../../../api/gedApi', () => ({
     })),
     getTags: vi.fn(() => Promise.resolve({ data: [] })),
     getTagAssignments: vi.fn(() => Promise.resolve({ data: [] })),
+    getDocumentsAClasser: vi.fn(),
+    createLien: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     getLiens: vi.fn(() => Promise.resolve({ data: [] })),
     leverLegalHold: vi.fn(),
     // XGED2/XGED3 — circuit multi-signataires + champs positionnés.
@@ -265,5 +268,34 @@ describe('WIR164 ChecklistPage', () => {
 
     // Ferme le dialogue via « Terminé » (plus « Apposer »/« Annuler »).
     await userEvent.click(within(dialog).getByRole('button', { name: 'Terminé' }))
+  })
+})
+
+describe('AClasserPage (DT-54)', () => {
+  const DOC = {
+    source: 'document', id: 12, nom: 'CIN_Benzorgati.pdf', mime: 'application/pdf', taille: 20, date: '2027-01-02T09:00:00Z',
+    auteur: 'Meryem', url: '/api/django/ged/versions/3/apercu/',
+    propositions: [
+      { model: 'crm.client', id: 4, libelle: 'client Benzorgati' }, { model: 'crm.lead', id: 7, libelle: 'lead Benzorgati' }],
+  }
+  const servir = (total, documents) => gedApi.getDocumentsAClasser.mockResolvedValueOnce({ data: { total, documents } })
+
+  it('un clic relie le document à la fiche proposée, et il sort de la liste', async () => {
+    servir(1, [DOC])
+    servir(0, [])
+    renderPage(<AClasserPage />)
+    expect(await screen.findByText('À classer · 1')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Relier CIN_Benzorgati.pdf à client Benzorgati' })[0])
+    expect(gedApi.createLien).toHaveBeenCalledWith({ document: 12, model: 'crm.client', id: 4 })
+    expect(await screen.findAllByText('Rien à classer')).not.toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /Relier/ })).toBeNull()
+  })
+
+  it('sans proposition, la fiche se cherche ; au-delà de la page, le reste est annoncé', async () => {
+    servir(31, [{ ...DOC, propositions: [] }])
+    renderPage(<AClasserPage />)
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Chercher une fiche pour CIN_Benzorgati.pdf' }))[0])
+    expect(await screen.findByRole('textbox', { name: 'Nom de la fiche' })).toBeInTheDocument()
+    expect(screen.getByText(/Les plus récents sont montrés \(1 sur 31\)/)).toBeInTheDocument()
   })
 })

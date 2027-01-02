@@ -168,7 +168,7 @@ const config = {
     { path: '/production/nettoyages', component: CleaningsPage, plein: 'bureau' },
     { path: '/production/rapports', component: OmReportPage, plein: 'bureau' },
     { path: '/production/portail-client', component: ClientPortalPage, plein: 'bureau' },
-    { path: '/outillage', component: OutillagePage, plein: 'bureau' },
+    { path: '/outillage', component: OutillagePage, ...LECTURE_MODULE, plein: 'bureau' },
     { path: '/chantiers/aujourdhui', component: AujourdhuiChantiers, ...LECTURE_CHANTIERS, plein: 'bureau' },
     { path: '/chantiers/materiel', component: MaterielChantiers, ...LECTURE_MATERIEL, plein: 'bureau' },
   ],

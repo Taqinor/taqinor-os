@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import CoquilleTaches, { EVENEMENT_SAISIE_FERMEE, EVENEMENT_SAISIR, SaisieBureau } from '../../features/taches/coquille/CoquilleTaches'
 import { EVENEMENT_ENVOI, lireBrouillon } from '../../features/taches/saisie/FeuilleSaisie'
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import Sections, {
   BandeauPasAJour, EtatVide, PHRASE_HORS_LIGNE, Squelette,
 } from '../../features/taches/aujourdhui/Sections'
@@ -10,7 +11,7 @@ import { FeuilleLier, useLierActivite } from '../../features/taches/aujourdhui/L
 import Replies, { useARevoir } from '../../features/taches/aujourdhui/Replies'
 import FeuilleBilan from '../../features/taches/aujourdhui/FeuilleBilan'
 import FeuilleAlleger, { candidatesAlleger } from '../../features/taches/aujourdhui/FeuilleAlleger'
-import { actionsJournee, progressionApres, useModesJournee } from '../../features/taches/aujourdhui/MenuJournee'
+import { actionsJournee, barreJournee, progressionApres, useModesJournee } from '../../features/taches/aujourdhui/MenuJournee'
 import ColonneBureau, { ColonneProjets } from '../../features/taches/aujourdhui/ColonneBureau'
 import Propose from '../../features/taches/aujourdhui/Propose'
 import Progression from '../../features/taches/aujourdhui/Progression'
@@ -22,11 +23,12 @@ import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
-import { accord, aujourdhuiIso, heureDuConflit, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
+import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
 import recordsApi from '../../api/recordsApi'
 import { originFrom } from '../../api/origin'
+import { heureMaroc } from '../../lib/dateLocale'
 import { frenchError } from '../../lib/frenchError'
 import { EVENEMENT_OUVRIR } from '../../features/ia/copilotMessages'
 
@@ -80,6 +82,12 @@ function mapItems(donnees, fn) {
   return { ...donnees, ...Object.fromEntries(LISTES_ITEMS.map((cle) => [cle, lire(donnees[cle])])), propose }
 }
 
+/** Vrai si une tâche, gardée ou proposée, a sa ligne à l'écran : sans ligne, aucune astuce sur les lignes. */
+function aDesTaches(donnees) {
+  const { pour_objectif: pour, suite_par_projet: suite, reste_nb: reste } = donnees.propose ?? {}
+  return LISTES_ITEMS.some((cle) => donnees[cle]?.length > 0) || pour?.length > 0 || suite?.length > 0 || reste > 0
+}
+
 /** Vrai si la journée ne porte AUCUNE ligne (ni tâche, ni activité, ni obligation, ni rendez-vous, ni proposition). */
 function journeeVide(donnees) {
   const rien = (liste) => !Array.isArray(liste) || liste.length === 0
@@ -87,12 +95,6 @@ function journeeVide(donnees) {
   return LISTES_ITEMS.every((cle) => rien(donnees[cle]))
     && rien(donnees.obligations) && rien(donnees.rendez_vous)
     && rien(propose.pour_objectif) && rien(propose.suite_par_projet) && !(propose.reste_nb > 0)
-}
-
-/** « 15:02 » d'un instant ISO écrit par le cache (heure de l'appareil). */
-function heureLocale(iso) {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 /**
@@ -111,7 +113,7 @@ function useAujourdhui(tout, userId, societe) {
   const ecritures = useRef(0)
   const setDonnees = useCallback((maj) => { ecritures.current += 1; poserDonnees(maj) }, [])
   const [erreur, setErreur] = useState(false)
-  const [derniere, setDerniere] = useState(() => (initiale ? heureLocale(cache.ecrit_a) : ''))
+  const [derniere, setDerniere] = useState(() => (initiale ? heureMaroc(cache.ecrit_a) : ''))
   const [squelette, setSquelette] = useState(false)
   const enLigne = useEnLigne()
   const vivant = useRef(true)
@@ -144,7 +146,7 @@ function useAujourdhui(tout, userId, societe) {
       if (cache?.donnees) {
         presentes.current = true
         poserDonnees(cache.donnees)
-        setDerniere(heureLocale(cache.ecrit_a))
+        setDerniere(heureMaroc(cache.ecrit_a))
       }
     } finally {
       if (minuteur) clearTimeout(minuteur)
@@ -641,12 +643,13 @@ export default function Aujourdhui() {
     // la pastille dit OÙ (« → ven. 20 ») ; « échéance aujourd'hui » est déjà écrit sous le titre (méta de la ligne) : une
     // pastille plus longue mangeait le titre au bureau
     const estampille = vers
-    const avant = Object.fromEntries(Object.keys(champs).map((k) => [k, item[k] ?? QUAND_VIDE[k] ?? null]))
+    const vu = quandAffiche(champs, item, aujourdhui)
+    const avant = Object.fromEntries(Object.keys(vu).map((k) => [k, item[k] ?? QUAND_VIDE[k] ?? null]))
     const quitte = part && !reste // une ★ ouverte qui quitte Essentiel : « essentiel f/p » suit (R3-020)
     const poser = () => {
       if (estampille) setEstampilles((e) => ({ ...e, [cle]: estampille }))
       if (reste) setRestes((r) => new Set(r).add(cle))
-      patcher(cle, (it) => ({ ...it, ...champs }))
+      patcher(cle, (it) => ({ ...it, ...vu }))
       if (quitte) setDonnees((d) => (d ? { ...d, progression: progressionApres(d.progression, item, { quitte: true }) } : d))
     }
     const oter = () => {
@@ -668,7 +671,7 @@ export default function Aujourdhui() {
     if (!enLigne) {
       // hors ligne (TCH100) : reporter / choisir un jour part dans la file, avec le `lock_version` du cache
       try {
-        await enfilerReport(item.id, { ...QUAND_VIDE, ...champs, lock_version: lockVersion })
+        await enfilerReport(item.id, { ...corpsQuand(champs), lock_version: lockVersion })
       } catch (err) {
         annoncer(frenchError(err))
         return
@@ -733,13 +736,18 @@ export default function Aujourdhui() {
     if (jour) poserJour(item, jour, `Reportée à ${jourNomme(jour, donnees.jour)}`)
   }, [donnees, poserJour])
 
+  // ATCH71 — deux étoiles touchées de suite : la seconde attend la réponse de la première, sinon deux réponses croisées
+  // laissent un compte « essentiel n/m » périmé
+  const fileEtoiles = useRef(Promise.resolve())
   const basculerEssentiel = useCallback(async (item, suivant) => {
     try { garde() } catch { return }
     // R2-012 — le plafond se teste AVANT l'appel, depuis l'étoile comme depuis le menu ⋯ : la 4e ne part jamais
     if (suivant && !item.essentielle && (donnees?.essentiel?.length ?? 0) >= MAX_ESSENTIELLES) { refuserEssentielle(); return }
     try {
       // couture L7 — « 3 au plus » (409) n'est dit qu'une fois : par le toast du catch, pas aussi par le pont
-      const { data } = await client.marquerEssentiel({ tache_id: item.id, essentielle: suivant }, { erreurSousLeChamp: true })
+      const envoi = fileEtoiles.current.then(() => client.marquerEssentiel({ tache_id: item.id, essentielle: suivant }, { erreurSousLeChamp: true }))
+      fileEtoiles.current = envoi.catch(() => {}) // un refus (dit plus bas) ne bloque pas l'étoile suivante
+      const { data } = await envoi
       poserProgression(data.progression)
       setDonnees((d) => rangerEssentielle(d, cleDe(item), suivant, data.tache?.lock_version).suite)
       // R2-027 — l'étoile pleine suffit : plus de toast « Essentielle · Annuler » (retoucher l'étoile la retire) ;
@@ -867,7 +875,7 @@ export default function Aujourdhui() {
     }
   }, [garde, donnees, setDonnees, charger, setParams])
 
-  const modes = useModesJournee({ donnees, setDonnees, garde, setEstampilles })
+  const modes = useModesJournee({ donnees, setDonnees, garde, setEstampilles, charger })
   const revoir = useARevoir({ donnees, setDonnees, garde, charger })
   const lier = useLierActivite({ donnees, setDonnees, garde, charger })
 
@@ -906,24 +914,28 @@ export default function Aujourdhui() {
     retirer: sortirLigne,
     apresEcriture: (data) => poserProgression(data?.progression),
     // pour plus tard, la tâche quitte la journée ; en attente, elle PASSE dans « En attente » (`majLigne`, R2-013)
-    sortApres: (code, item, valeurs) => code === 'planifier' && Boolean(valeurs.quelque_jour),
+    // TT-78 — une relance à venir la sort aussi de la journée (sauf échéance atteinte : regles.md §4.2)
+    sortApres: (code, item, valeurs) => (code === 'planifier' && Boolean(valeurs.quelque_jour))
+      || (code === 'attente' && valeurs.jour_prevu > donnees?.jour && !(item.echeance && item.echeance <= donnees.jour)),
     actionsPropres,
   })
 
   /** R3-028 — une touche de tâche (`d`, `e`, `h`, `m`, `x`, Entrée sans adresse) sur une activité ERP : le dire, avec le
    *  chemin vers l'ERP quand l'activité en a un — jamais un geste qui ne fait rien sans un mot. */
+  const peutOuvrir = usePeutOuvrirLien()
+  const adresseErp = useCallback((item) => (item.lien?.url && peutOuvrir(item.lien.url) ? item.lien.url : null), [peutOuvrir])
   const direActiviteErp = useCallback((item) => {
     // R4-10 (R3-028) — la phrase MÈNE toujours à l'ERP : l'adresse de l'activité quand elle en a une, sinon « Mes
     // activités » de l'ERP (le même repli que « Ailleurs dans l'ERP » et À trier)
-    const url = item.lien?.url || ADRESSE_ACTIVITES
+    const url = adresseErp(item) || ADRESSE_ACTIVITES
     proposerAnnuler({ message: PHRASE_ACTIVITE_ERP, libelle: 'Ouvrir', apres: null, onAnnuler: () => navigate(url) })
-  }, [navigate])
+  }, [navigate, adresseErp])
 
   const geste = useMemo(() => ({
     terminer,
     reporter,
     choisirJour: (item) => setFeuille({ type: 'jour', item }),
-    ouvrir: (item) => (item.type === 'activite' ? (item.lien?.url ? navigate(item.lien.url) : direActiviteErp(item)) : ouvrirFiche(item.id)),
+    ouvrir: (item) => (item.type === 'activite' ? (adresseErp(item) ? navigate(adresseErp(item)) : direActiviteErp(item)) : ouvrirFiche(item.id)),
     decouper: (item) => ouvrirFiche(item.id, { section: 'decouper' }), // R2-021 : la fiche s'ouvre SUR « Découper en sous-tâches »
     action: actions.surAction,
     essentiel: (item, suivant) => { setInvite(false); return basculerEssentiel(item, suivant) },
@@ -942,7 +954,7 @@ export default function Aujourdhui() {
     refusEssentiel: refuserEssentielle,
     annoncer,
     naviguer: (url) => navigate(url),
-  }), [terminer, reporter, basculerEssentiel, garder, enLigne, navigate, ouvrirFiche, setParams, modes.deplacer, modes.selectionner, actions.surAction, direActiviteErp])
+  }), [terminer, reporter, basculerEssentiel, garder, enLigne, navigate, ouvrirFiche, setParams, modes.deplacer, modes.selectionner, actions.surAction, direActiviteErp, adresseErp])
 
   const glissable = useMemo(() => (bureau ? { onDebut: setGlisse, onFin: () => setGlisse(null) } : null), [bureau])
   // La ligne glissée peut quitter le DOM en cours de route (elle prend son heure et change de place) : `dragend` ne
@@ -1113,7 +1125,7 @@ export default function Aujourdhui() {
     }
   }
 
-  const sousTitre = donnees && donnees.jour_ouvre === false ? 'Jour non travaillé' : jourLong(donnees?.jour)
+  const sousTitre = donnees && donnees.jour_ouvre === false ? jourChome(donnees.jour) : jourLong(donnees?.jour)
   const ouvrirFeuille = (type, parametres = {}) => setFeuille({ type, ...parametres })
   const actionsEcran = actionsJournee({
     enLigne,
@@ -1126,12 +1138,7 @@ export default function Aujourdhui() {
     onReorganiser: () => modes.setReorganiser((v) => !v),
     onSelectionner: modes.basculerSelection,
   })
-  const barreSelection = modes.selection.actif ? {
-    n: modes.selection.ids.size,
-    actions: [{ code: 'planifier', libelle: 'Quand' }, { code: 'terminer', libelle: 'Terminer' }],
-    onAction: (code) => (code === 'planifier' ? setFeuille({ type: 'jour_lot' }) : modes.lot(code)),
-    onFermer: modes.quitterSelection,
-  } : null
+  const barreSelection = barreJournee(modes, donnees, () => setFeuille({ type: 'jour_lot' }))
   // R4-09 — hors ligne, la coquille dit déjà « Hors ligne · dernière synchro à … » : un seul message, jamais aussi
   // « Pas à jour · Réessayer » (réessayer sans réseau ne peut rien) ; le bandeau revient pour un échec EN ligne
   const bandeau = erreur && enLigne ? <BandeauPasAJour derniere={derniere} onReessayer={charger} /> : null
@@ -1164,6 +1171,7 @@ export default function Aujourdhui() {
           compte={userId}
           conseilDonne={Boolean(donnees.conseil_donne)}
           enLigne={enLigne}
+          avecAstuce={aDesTaches(donnees)}
           onRepondre={repondre}
           onGarder={() => garder(donnees.propose?.pour_objectif ?? [])}
           onAlleger={() => ouvrirFeuille('alleger')}
@@ -1192,6 +1200,7 @@ export default function Aujourdhui() {
       ) : null}
       {donnees && !journeeVide(donnees) ? (
         <div ref={racine}>
+        {aDesTaches(donnees) ? null : <p className="aide-champ vide-ligne">Aucune tâche prévue aujourd&apos;hui.</p>}
         <Sections
           donnees={donnees}
           contexte={contexte}

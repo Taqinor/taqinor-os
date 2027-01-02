@@ -17,3 +17,11 @@ export function usePeutEnvoyerUnLien() {
   const palier = useHasRole(['admin', 'responsable'])
   return gerer && palier
 }
+
+/* Couper un lien : la personne qui l'a créé, un responsable ou la direction. */
+export function usePeutCouperUnLien() {
+  const gerer = useDroitGed('ged_gerer')
+  const responsable = usePeutEnvoyerUnLien()
+  const moi = useSelector((s) => s.auth.user?.id)
+  return (auteurId) => responsable || (gerer && moi != null && auteurId === moi)
+}

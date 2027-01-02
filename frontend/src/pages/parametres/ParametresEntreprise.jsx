@@ -1207,8 +1207,6 @@ export default function ParametresEntreprise() {
             <ParcoursAutomatiquesSection profile={profile} dispatch={dispatch}
               lectureSeule={!canModifier} saving={saving} />
           )}
-          {/* N96 — double authentification (2FA, opt-in). Section autonome. */}
-          {tab === 'securite_compte' && <SecuriteCompteSection />}
           {/* N94 — traductions d'interface éditables par langue (autonome). */}
           <SectionGardee actif={tab === 'traductions'} vue={vues.traductions}><TraductionsSection /></SectionGardee>
           {/* NTI18N28 — rapport de couverture i18n (lecture seule, autonome). */}
@@ -1238,6 +1236,9 @@ export default function ParametresEntreprise() {
           )}
           </fieldset>
         </form>
+        {/* N96 — hors du <form> : Chrome n'envoie pas un formulaire imbriqué (la
+            page se rechargeait), et chacun change son mot de passe. */}
+        {tab === 'securite_compte' && <SecuriteCompteSection />}
 
           </div>
         </div>

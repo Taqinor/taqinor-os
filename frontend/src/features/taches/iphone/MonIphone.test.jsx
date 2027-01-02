@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -109,6 +109,33 @@ describe('TCH109 — Mon iPhone', () => {
     expect(screen.getByText(/Perdu \? Régénère-le\./)).toBeInTheDocument()
     expect(JSON.stringify({ ...window.localStorage })).not.toContain(secret)
     expect(window.location.href).not.toContain(secret)
+  })
+
+  it('deux touchers sur Créer le jeton n\'envoient qu\'une création', async () => {
+    let repondre
+    creerJeton.mockImplementation(() => new Promise((res) => { repondre = res }))
+    monter()
+    await ouvrir(/Dicter à Siri/)
+    const bouton = await screen.findByRole('button', { name: 'Créer le jeton' })
+    act(() => { bouton.click(); bouton.click() })
+    expect(creerJeton).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Création…' })).toBeDisabled()
+    await act(async () => repondre({ data: creation('capture') }))
+    expect(screen.getByText(creation('capture').jeton)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Régénérer' })).toBeEnabled()
+  })
+
+  it('une régénération en cours : « Régénérer » est désactivé jusqu\'à la réponse', async () => {
+    let repondre
+    creerJeton.mockImplementation(() => new Promise((res) => { repondre = res }))
+    monter()
+    await ouvrir(/Voir tes tâches dans le Calendrier/)
+    await userEvent.click(await screen.findByRole('button', { name: 'Régénérer' }))
+    await userEvent.click(within(screen.getByRole('alertdialog', { name: 'Régénérer ?' })).getByRole('button', { name: 'Régénérer' }))
+    expect(screen.getByRole('button', { name: 'Régénérer' })).toBeDisabled()
+    await act(async () => repondre({ data: creation('flux') }))
+    expect(screen.getByRole('button', { name: 'Régénérer' })).toBeEnabled()
+    expect(creerJeton).toHaveBeenCalledTimes(1)
   })
 
   it('régénérer demande confirmation puis crée le nouveau ; révoquer retire le jeton et dit comment', async () => {
@@ -288,5 +315,13 @@ describe('TCH109 — Mon iPhone', () => {
     monter()
     expect(await screen.findByText('Pas à jour')).toBeInTheDocument()
     expect(screen.getByText('0 sur 6')).toBeInTheDocument()
+  })
+})
+
+describe('TT-82 — partager depuis l\'iPhone', () => {
+  it('la recette dit comment mettre le raccourci dans la feuille de partage', async () => {
+    monter({ reglages: { ...contrat('reglages'), raccourci_siri_url: null } })
+    await userEvent.click(await screen.findByRole('button', { name: /Dicter à Siri/ }))
+    expect(await screen.findByText(/Afficher dans la feuille de partage/)).toHaveTextContent('Entrée du raccourci')
   })
 })

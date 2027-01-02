@@ -12,12 +12,15 @@ from django.db.models import Exists, Func, OuterRef, Q, TextField, Value
 from django.db.models.functions import Lower
 
 from apps.notifications.calendar_utils import jours_ouvres_entre
+from apps.notifications.selectors import holidays_for_export
+from apps.parametres.fetes_mobiles import FETES_MOBILES_CLES, noms_acceptes
 from apps.taches.choix import ClePreference
 from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.presence import JetonAcces
 from apps.taches.models.projets import Projet, Section
 from apps.taches.models.rythme import Preference
 from apps.taches.models.taches import Etiquette, EtiquetteTache, Rappel, Tache, VueEnregistree
+from core.recherche_fts import ACCENTS, SANS_ACCENTS
 
 #: Fenêtre où `prochain_jour_travaille` cherche (au-delà : `None`).
 HORIZON_PROCHAIN_JOUR = 366
@@ -148,8 +151,13 @@ def _sans_accents(expression):
     return Func(expression, function='public.f_unaccent', output_field=TextField())
 
 
+def _sans_accents_natif(expression):
+    """Sans extension : `translate()`, native, avec la table de `core.recherche_fts`."""
+    return Func(expression, Value(ACCENTS), Value(SANS_ACCENTS), function='translate', output_field=TextField())
+
+
 def normalise_sql(expression, sans_accents):
-    return _sans_accents(expression) if sans_accents else expression
+    return _sans_accents(expression) if sans_accents else _sans_accents_natif(expression)
 
 
 def _condition_terme(terme, alias, sans_accents):
@@ -164,8 +172,8 @@ def _condition_terme(terme, alias, sans_accents):
 
 def filtrer_q(qs, q, *, assistant=False):
     """Recherche `q` sur des tâches : chaque mot doit se trouver (ET) dans le titre, les notes, le nom
-    du projet ou une étiquette, sans tenir compte des accents si la base le permet (sinon de la casse
-    seulement). `assistant=True` : ni les notes, ni AUCUNE tâche confidentielle (IR17)."""
+    du projet ou une étiquette, sans tenir compte des accents ni de la casse.
+    `assistant=True` : ni les notes, ni AUCUNE tâche confidentielle (IR17)."""
     termes = [terme for terme in (q or '').split() if terme]
     if not termes:
         return qs
@@ -175,3 +183,18 @@ def filtrer_q(qs, q, *, assistant=False):
     alias = {f'_q_{rang}': normalise_sql(Lower(champ), sans_accents) for rang, champ in enumerate(champs)}
     qs = qs.alias(**alias).filter(*[_condition_terme(terme, alias, sans_accents) for terme in termes])
     return qs.exclude(TACHE_CONFIDENTIELLE) if assistant else qs
+
+
+def feries_manquants(company, J):
+    """F15 — `[{annee, manque}]` des années à compléter (celle de `J`, et la suivante en décembre) :
+    'tous' = aucun férié ; 'mobiles' = des fêtes à date variable sans date (jamais calculées). Une requête."""
+    lignes = holidays_for_export(company)
+    bilan = []
+    for annee in (J.year, J.year + 1) if J.month == 12 else (J.year,):
+        dites = {ligne['nom'] for ligne in lignes
+                 if not ligne['recurrent_annuel'] and ligne['date'].year == annee}
+        if not dites and not any(ligne['recurrent_annuel'] for ligne in lignes):
+            bilan.append({'annee': annee, 'manque': 'tous'})
+        elif any(dites.isdisjoint(noms_acceptes(cle)) for cle in FETES_MOBILES_CLES):
+            bilan.append({'annee': annee, 'manque': 'mobiles'})
+    return bilan

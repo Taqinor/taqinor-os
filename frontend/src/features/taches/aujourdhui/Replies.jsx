@@ -3,8 +3,8 @@ import { ChevronDown } from 'lucide-react'
 import * as client from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { annulerEtRecaler, versionDe } from '../lib/versions'
-import { jourCourt, jourNomme } from '../lib/textes'
+import { annulerEtRecaler, refusPerime, versionDe, versionVue, versionsVues } from '../lib/versions'
+import { jourCourt, jourNomme, echeanceTexte } from '../lib/textes'
 import { Ligne } from './Sections'
 import { Ailleurs } from './LignesErp'
 
@@ -37,6 +37,12 @@ function raisonARevoir(item, aujourdhui) {
   return ''
 }
 
+/** F18 — le motif dit déjà l'échéance : la puce de la ligne se tait. */
+function ditLEcheance(item, aujourdhui) {
+  const ech = item.echeance ? echeanceTexte(item.echeance, aujourdhui) : null
+  return Boolean(ech) && raisonARevoir(item, aujourdhui).includes(ech.texte)
+}
+
 /** « tâche » : seules les tâches se tranchent ; une activité ERP en retard se coche ou s'ouvre. */
 const estTache = (item) => item.type === 'tache'
 
@@ -46,7 +52,7 @@ export function useARevoir({ donnees, setDonnees, garde, charger }) {
   const trancher = useCallback(async (item, choix, jour = null) => {
     try { garde() } catch { return }
     try {
-      const { data } = await client.trancherTache(item.id, jour ? { choix, jour } : { choix })
+      const { data } = await client.trancherTache(item.id, { choix, ...(jour ? { jour } : {}), ...versionVue(item) })
       setDonnees((d) => {
         const suite = { ...d, a_decider: (d.a_decider ?? []).filter((it) => cleDe(it) !== cleDe(item)) }
         if (choix === 'aujourdhui') suite.journee = [...(d.journee ?? []), { ...item, jour_prevu: d.jour, motif: null }]
@@ -70,22 +76,30 @@ export function useARevoir({ donnees, setDonnees, garde, charger }) {
         },
       })
     } catch (err) {
-      annoncer(frenchError(err))
+      const perime = refusPerime(err)
+      annoncer(perime ?? frenchError(err))
+      if (perime) await charger() // CONC — la journée se relit
     }
-  }, [donnees, setDonnees, garde])
+  }, [donnees, setDonnees, garde, charger])
 
   const toutEnReserve = useCallback(async () => {
     try { garde() } catch { return }
-    const ids = (donnees.a_decider ?? []).filter(estTache).map((it) => it.id)
+    const lignes = (donnees.a_decider ?? []).filter(estTache)
+    const ids = lignes.map((it) => it.id)
     if (ids.length === 0) return
     try {
-      const { data } = await client.traiterLot({ ids, action: 'planifier', valeurs: { quelque_jour: true } })
+      const { data } = await client.traiterLot({ ids, action: 'planifier', valeurs: { quelque_jour: true }, ...versionsVues(lignes) })
       const rangees = new Set(data.appliquees ?? [])
       setDonnees((d) => ({ ...d, a_decider: (d.a_decider ?? []).filter((it) => !(estTache(it) && rangees.has(it.id))) }))
       proposerAnnuler({
         message: `${rangees.size} pour plus tard`,
         onAnnuler: async () => { await client.annulerGeste(data.geste_id); await charger() },
       })
+      const refusees = data.refusees?.length ?? 0
+      if (refusees > 0) {
+        annoncer(`${refusees} ${refusees > 1 ? 'tâches ont changé' : 'tâche a changé'} : rien n'y a été modifié.`)
+        await charger()
+      }
     } catch (err) {
       annoncer(frenchError(err))
     }
@@ -150,12 +164,14 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
   const aDecider = donnees.a_decider ?? []
   const enAttente = donnees.en_attente ?? []
   const faites = donnees.faites ?? []
+  const aEcheance = enAttente.filter((item) => item.echeance && item.echeance <= donnees.jour).length // repliée, elle se dirait nulle part
   const bloquees = donnees.a_trier?.bloquees ?? 0 // R2-027 : « En attente 1 · Bloquées 2 », jamais « en attente » deux fois
   const lignes = (items, avecActions = false) => (
     <div className="liste" role="list">
       {items.map((item) => (
         <div key={cleDe(item)}>
-          <Ligne item={item} contexte={contexte} geste={geste} />
+          <Ligne item={item} contexte={contexte} geste={geste}
+            extra={avecActions && ditLEcheance(item, donnees.jour) ? { sansEcheance: true } : {}} />
           {avecActions && raisonARevoir(item, donnees.jour) ? (
             <p className="revoir-raison">{raisonARevoir(item, donnees.jour)}</p>
           ) : null}
@@ -170,10 +186,15 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
     <div className="replies">
       {aDecider.length > 0 ? (
         <Replie titre="À revoir" compte={aDecider.length} deplier={deplierARevoir}>
+          {contexte.selection?.actif && !aDecider.every(estTache)
+            ? <p className="apercu-note">Les activités ERP n'entrent pas dans la sélection.</p> : null}
           {aDecider.some(estTache) ? (
             <div className="propose-actions">
               <button type="button" className="bouton second" data-necessite-reseau="" aria-disabled={!enLigne || undefined} onClick={revoir.toutEnReserve}>
                 Tout pour plus tard
+              </button>
+              <button type="button" className="bouton lien" onClick={() => contexte.selection.toutChoisir(aDecider)}>
+                Tout choisir
               </button>
               <button type="button" className="bouton lien" data-necessite-reseau="" aria-disabled={!enLigne || undefined}
                 onClick={() => geste.copilote('Aide-moi à prioriser')}>
@@ -188,7 +209,7 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
         <Replie
           titre="En attente"
           compte={enAttente.length}
-          indice={bloquees > 0 ? `· Bloquées ${bloquees}` : ''}
+          indice={[aEcheance > 0 ? `· ${aEcheance} à échéance` : '', bloquees > 0 ? `· Bloquées ${bloquees}` : ''].filter(Boolean).join(' ')}
         >
           {lignes(enAttente)}
         </Replie>

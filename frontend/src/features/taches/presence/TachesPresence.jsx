@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { cibleDepuisEcran, EVENEMENT_SAISIR, libelleDeCible } from './cibleEcran'
@@ -30,9 +30,17 @@ const QUICK_CREATE_EVENT = 'taqinor:quick-create'
 const FeuilleSaisie = lazy(() => import('../saisie/FeuilleSaisie'))
 const ZoneAnnonces = lazy(() => import('../coquille/CoquilleTaches').then((m) => ({ default: m.ZoneAnnonces })))
 
+/* TT-75 — une fiche ouverte dans une fenêtre modale (le chantier) rend intouchable tout ce qui est hors d'elle : elle
+   monte donc son PROPRE hôte (`dansFenetre`), et celui de l'écran s'efface tant qu'il est là. Un seul hôte écoute. */
+let enFenetre = 0
+const abonnes = new Set()
+const compter = (pas) => { enFenetre += pas; abonnes.forEach((f) => f()) }
+const abonner = (f) => { abonnes.add(f); return () => abonnes.delete(f) }
+const fenetreOuverte = () => enFenetre > 0
+
 const dansTaches = (pathname) => pathname === '/taches' || pathname.startsWith('/taches/')
 
-function PresenceActive() {
+function PresenceActive({ dansFenetre }) {
   const lieu = useLocation()
   // la feuille est ouverte POUR un écran : si l'on change d'écran (ou qu'on entre dans /taches), elle n'est plus ouverte
   const [ouverteSur, setOuverteSur] = useState(null)
@@ -75,10 +83,25 @@ function PresenceActive() {
   }, [])
 
   const fermer = useCallback(() => setOuverteSur(null), [])
+  // Échap ferme la feuille, jamais la fenêtre qui la porte (Radix l'écoute en capture sur `document` : `window` passe
+  // avant). Un menu ouvert dans la feuille garde son Échap.
+  const zone = useRef(null)
+  useEffect(() => {
+    if (!dansFenetre || !ouverte) return undefined
+    const echap = (e) => {
+      const bouton = zone.current?.querySelector('.feuille-entete [aria-label="Fermer"]')
+      if (e.key !== 'Escape' || !bouton || document.querySelector('[data-radix-popper-content-wrapper]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      bouton.click()
+    }
+    window.addEventListener('keydown', echap, true)
+    return () => window.removeEventListener('keydown', echap, true)
+  }, [dansFenetre, ouverte])
   if (!horsTaches) return null
   const lienParDefaut = cible ? { ...cible, libelle: libelleDeCible(cible.cible) } : null
   return (
-    <div className="tch" data-presence="taches">
+    <div ref={zone} className="tch" data-presence="taches">
       <Suspense fallback={null}>
         <FeuilleSaisie ouverte={ouverte} onFermer={fermer} lienParDefaut={lienParDefaut} demandes={demandes} />
         <ZoneAnnonces />
@@ -88,7 +111,13 @@ function PresenceActive() {
 }
 
 /** L'hôte : rien du tout sans `taches_voir`. */
-export default function TachesPresence() {
+export default function TachesPresence({ dansFenetre = false }) {
   const peutVoir = useHasPermission('taches_voir')
-  return peutVoir ? <PresenceActive /> : null
+  const efface = useSyncExternalStore(abonner, fenetreOuverte) && !dansFenetre
+  useEffect(() => {
+    if (!dansFenetre) return undefined
+    compter(1)
+    return () => compter(-1)
+  }, [dansFenetre])
+  return peutVoir && !efface ? <PresenceActive dansFenetre={dansFenetre} /> : null
 }

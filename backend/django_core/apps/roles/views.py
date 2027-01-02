@@ -228,10 +228,14 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
             )
         # TR-10 — même règle de rang que l'écriture d'un rôle.
         exiger_role_pas_plus_large(self.request.user, instance.permissions)
-        if instance.users.exists():
+        porteurs = instance.users.order_by('username')
+        if porteurs.exists():  # TR-51 — le refus dit qui porte le rôle
+            noms = ', '.join(u.get_full_name() or u.username for u in porteurs[:10])
+            reste = porteurs.count() - 10
             raise PermissionDenied(
-                "Ce rôle est assigné à des utilisateurs. "
-                "Réassignez-les avant de supprimer ce rôle."
+                f"Ce rôle est porté par : {noms}"
+                f"{f' et {reste} autre(s)' if reste > 0 else ''}. "
+                "Donnez-leur un autre rôle avant de le supprimer."
             )
         nom = instance.nom
         perms_count = len(instance.permissions or [])
@@ -247,7 +251,10 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
         'permissions': drf_serializers.ListField(
             child=drf_serializers.CharField()),
         'modules': drf_serializers.DictField(
-            child=drf_serializers.CharField())}))
+            child=drf_serializers.CharField()),
+        'demandes': drf_serializers.DictField(
+            child=drf_serializers.ListField(
+                child=drf_serializers.CharField()))}))
     @action(detail=False, methods=['get'], url_path='permissions-disponibles')
     def permissions_disponibles(self, request):
         """Retourne la liste de toutes les permissions disponibles.
@@ -260,12 +267,16 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
         servir TOUS les codes — le filtrage est purement un choix d'affichage,
         jamais une frontière de sécurité, et un rôle qui porte déjà un code
         d'un module éteint le conserve intact.
+
+        TR-52 — champ ADDITIF ``demandes`` : les droits qu'un droit demande
+        (``{code: [codes]}``) ; l'éditeur le dit, rien n'est refusé.
         """
-        from .permissions_registre import PERMISSION_MODULE
+        from .permissions_registre import PERMISSION_MODULE, droits_demandes
 
         return Response({
             'permissions': ALL_PERMISSIONS,
             'modules': PERMISSION_MODULE,
+            'demandes': droits_demandes(),
         })
 
     @extend_schema(responses=inline_serializer('PermissionCatalogue', {

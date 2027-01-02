@@ -1570,3 +1570,29 @@ def codes_non_octroyables(nom_role, permissions):
         code for code in set(permissions or [])
         if nom_role in CODES_NON_OCTROYABLES.get(code, ())
     )
+
+
+# ── TR-52 — un droit qui en demande un autre ───────────────────────────────
+# Dit par l'éditeur de rôles, jamais imposé. Règle générale : agir dans une
+# application demande de la voir (``crm_creer`` → ``crm_voir``). Ci-dessous,
+# ce que le nom du code ne dit pas : sans prix de vente, le stock ne sert
+# aucun prix au devis ; NTJUR39/40 exigent ``juridique_gerer`` EN PLUS.
+DROITS_DEMANDES_EN_PLUS = {
+    'ventes_creer': ('prix_vente_voir',),
+    'ventes_modifier': ('prix_vente_voir',),
+    'juridique_gerer_mandats': ('juridique_gerer',),
+    'juridique_approuver_engagement': ('juridique_gerer',),
+}
+
+
+def droits_demandes():
+    """``{code: [codes demandés]}``, seulement pour les codes qui en demandent."""
+    connus = set(ALL_PERMISSIONS)
+    resultat = {}
+    for code in ALL_PERMISSIONS:
+        voir = f"{code.split('_')[0]}_voir"
+        demandes = [voir] if voir in connus and voir != code else []
+        demandes += DROITS_DEMANDES_EN_PLUS.get(code, ())
+        if demandes:
+            resultat[code] = demandes
+    return resultat

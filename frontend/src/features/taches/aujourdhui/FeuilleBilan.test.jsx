@@ -203,6 +203,24 @@ describe('TCH80 — Valider', () => {
     expect(within(reste).getByRole('button', { name: 'Reporter à jeu. 19' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('C13 — « Tout reporter » répond tout de suite, même quand rien ne change ; un autre choix retire la phrase', async () => {
+    servir()
+    monter()
+    const f = await feuille()
+    const reste = await waitFor(() => {
+      const ligne = f.querySelector('[data-ligne="tache:42"]')
+      expect(ligne).not.toBeNull()
+      return ligne
+    })
+    const dit = () => within(f).queryByText("1 à reporter à jeu. 19 : « Valider » l'applique.")
+    expect(dit()).toBeNull()
+    await userEvent.click(within(f).getByRole('button', { name: 'Tout reporter à jeu. 19' }))
+    expect(dit()).toBeInTheDocument()
+    await userEvent.click(within(reste).getByRole('button', { name: 'Autres choix pour « Timbres »' }))
+    await userEvent.click(within(reste).getByRole('button', { name: 'Abandonner' }))
+    expect(dit()).toBeNull()
+  })
+
   it('Passer ferme sans rien écrire', async () => {
     servir()
     monter()
@@ -310,6 +328,22 @@ describe('R3-020 / R3-021 / L4 — le bilan ne redit pas « gardées », dit une
     const f = await feuille()
     const reste = await waitFor(() => { const r = f.querySelector('[data-ligne="tache:42"]'); expect(r).not.toBeNull(); return r })
     expect(reste).toHaveTextContent("échéance aujourd'hui")
+  })
+
+  it('C23 — au bilan d\'hier, une échéance d\'hier se lit par rapport au vrai jour : « échéance dépassée le … »', async () => {
+    const cloture = contrat('journee_cloture')
+    cloture.jour = '2026-11-16'
+    cloture.restes = cloture.restes.map((it) => (it.id === 42 ? { ...it, echeance: '2026-11-16' } : it))
+    const aujourdhui = journee()
+    aujourdhui.carte_du_moment = { type: 'bilan_hier', proposition: null, donnees: { jour: '2026-11-16' } }
+    servir({ aujourdhui, cloture })
+    monter('/taches/aujourdhui')
+    await userEvent.click(await screen.findByRole('button', { name: "Faire le bilan d'hier" }))
+    const f = await screen.findByRole('dialog', { name: "Bilan d'hier" })
+    await within(f).findByText('Timbres')
+    const reste = f.querySelector('[data-ligne="tache:42"]')
+    expect(reste).toHaveTextContent('échéance dépassée le 16/11')
+    expect(reste).not.toHaveTextContent("échéance aujourd'hui")
   })
 
   it('« Un mot » tapé, feuille fermée sans valider, rouverte : le mot est là ; Valider l\'envoie puis l\'oublie', async () => {

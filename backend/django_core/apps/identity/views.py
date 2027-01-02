@@ -17,10 +17,12 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from authentication.journal_comptes import tracer
 from authentication.permissions import IsAdminRole
 from core.champs_stricts import ChaineStricte
 from core.conflit_etat import ConflitEtat
 from core.mixins import TenantMixin
+from core.pagination import StandardPagination
 from core.throttling import LoginBannerThrottle
 from core.viewsets import CompanyScopedModelViewSet
 
@@ -142,6 +144,7 @@ class TrustedDeviceViewSet(TenantMixin,
         from django.utils import timezone
         instance.revoque_le = timezone.now()
         instance.save(update_fields=['revoque_le'])
+        tracer(self.request.user, instance.user, 'Appareil retenu oublié', '1', champ='appareils')
 
 
 def _client_ip(request):
@@ -318,7 +321,13 @@ class BreakGlassView(APIView):
     permission_classes = [IsAdminRole]
     parser_classes = [JSONParser]
 
-    @extend_schema(responses=inline_serializer('BreakGlassListe', {
+    @extend_schema(parameters=[
+        OpenApiParameter('page', {'type': 'integer', 'minimum': 1}, required=False),
+        OpenApiParameter('page_size', OpenApiTypes.INT, required=False),
+    ], responses=inline_serializer('BreakGlassListe', {
+        'count': serializers.IntegerField(),
+        'next': serializers.CharField(allow_null=True),
+        'previous': serializers.CharField(allow_null=True),
         'results': inline_serializer('BreakGlassOctroi', {
             'id': serializers.IntegerField(),
             'user': serializers.IntegerField(),
@@ -331,14 +340,15 @@ class BreakGlassView(APIView):
     def get(self, request):
         from .models import BreakGlassGrant
         grants = BreakGlassGrant.objects.filter(
-            company=request.user.company).order_by('-created_at')[:100]
+            company=request.user.company).order_by('-created_at', '-pk')
+        pages = StandardPagination()
         data = [{
             'id': g.id, 'user': g.user_id, 'motif': g.motif,
             'accorde_par': g.accorde_par_id,
             'active_jusqu_a': g.active_jusqu_a,
             'revoque_le': g.revoque_le, 'actif': g.est_actif,
-        } for g in grants]
-        return Response({'results': data})
+        } for g in pages.paginate_queryset(grants, request, view=self)]
+        return pages.get_paginated_response(data)
 
     @extend_schema(request=BreakGlassSerializer, responses={
         201: inline_serializer('BreakGlassCree', {
@@ -363,7 +373,7 @@ class BreakGlassView(APIView):
         # Cible STRICTEMENT dans la société de l'appelant (jamais cross-tenant).
         target = CustomUser.objects.filter(
             pk=entree.validated_data['user_id'],
-            company=request.user.company).first()
+            company=request.user.company, portee='interne').first()
         if target is None:
             raise DRFValidationError({'user_id': 'Compte inconnu.'})
         grant = grant_break_glass(

@@ -37,6 +37,7 @@ attrapées (ex. ``apps.ventes`` Devis/Facture, qui n'avaient aucun override).
 from __future__ import annotations
 
 import logging
+import math
 import re
 import uuid
 
@@ -408,6 +409,18 @@ def _detail_champ_en_texte(response) -> None:
             **donnees, 'detail': ' '.join(str(m) for m in donnees['detail'])}
 
 
+def _attente_en_mots(secondes) -> str:
+    """« 42 secondes », « 12 minutes », « une heure » : la phrase de DRF donne
+    des secondes (« 3566 secondes »), illisibles à l'écran."""
+    if secondes < 90:
+        return f'{secondes} seconde{"s" if secondes > 1 else ""}'
+    minutes = -(-secondes // 60)
+    if minutes < 55:
+        return f'{minutes} minutes'
+    heures = -(-minutes // 60)
+    return 'une heure' if heures == 1 else f'{heures} heures'
+
+
 def taqinor_exception_handler(exc, context):
     """`REST_FRAMEWORK['EXCEPTION_HANDLER']` — enveloppe UNIQUE pour toute
     réponse d'erreur DRF, y compris les exceptions non reconnues par DRF
@@ -415,6 +428,9 @@ def taqinor_exception_handler(exc, context):
     traduite = _exception_client(exc, context)
     if traduite is not None:
         exc = traduite
+    if isinstance(exc, drf_exceptions.Throttled) and exc.wait:
+        exc.detail = ('Trop de demandes. Recommencez dans '
+                      f'{_attente_en_mots(math.ceil(exc.wait))}.')
     response = drf_exception_handler(exc, context)
     request_id = _request_id(context)
 

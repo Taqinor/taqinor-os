@@ -7,7 +7,8 @@ import {
 import { frenchError } from '../../../lib/frenchError'
 import { jourCourt } from '../lib/textes'
 import FeuilleACrans from '../ui/FeuilleACrans'
-import { chargerBadgeTaches } from '../useBadgeTaches'
+import { chargerBadgeTaches, choisirPastillePoint, pastillePoint } from '../useBadgeTaches'
+import { garderRaccourcisLettre, raccourcisLettre } from '../lib/clavierListe'
 import { viderAppareil } from '../horsligne/captureQueue'
 
 /* ============================================================================
@@ -283,6 +284,10 @@ export function Agendas() {
 }
 
 export function Avance({ sansDelai, onSansDelai, erreur = '' }) {
+  const [lettres, setLettres] = useState(raccourcisLettre)
+  const basculerLettres = () => { garderRaccourcisLettre(!lettres); setLettres(raccourcisLettre()) }
+  const [point, setPoint] = useState(pastillePoint)
+  const basculerPoint = () => { choisirPastillePoint(!point); setPoint(pastillePoint()) }
   return (
     <div>
       <div className="es-reglages">
@@ -295,6 +300,28 @@ export function Avance({ sansDelai, onSansDelai, erreur = '' }) {
             aria-label="Messages sans délai" onClick={() => onSansDelai(!sansDelai)} />
         </div>
         {erreur ? <p className="es-erreur" role="alert">{erreur}</p> : null}
+        <div className="es-reglage">
+          <span className="txt">
+            <b>Raccourcis clavier</b>
+            <small>Les touches à une lettre, sur cet appareil. Entrée, Échap, flèches et Espace restent.</small>
+          </span>
+          <button type="button" className="interrupteur" role="switch" aria-checked={lettres}
+            aria-label="Raccourcis clavier" onClick={basculerLettres} />
+        </div>
+        <div className="es-reglage">
+          <span className="txt">
+            <b>Pastille</b>
+            <small>Elle compte tes tâches d'aujourd'hui gardées et pas encore faites. Jamais Proposé ni À trier.</small>
+          </span>
+        </div>
+        <div className="es-reglage">
+          <span className="txt">
+            <b>Un point au lieu du nombre</b>
+            <small>Sur l'icône de l'app, sur cet appareil. Une notification peut remettre le nombre jusqu'à la prochaine ouverture.</small>
+          </span>
+          <button type="button" className="interrupteur" role="switch" aria-checked={point}
+            aria-label="Un point au lieu du nombre" onClick={basculerPoint} />
+        </div>
       </div>
     </div>
   )

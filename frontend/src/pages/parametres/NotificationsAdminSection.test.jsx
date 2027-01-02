@@ -13,6 +13,8 @@ const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     getRoutingRules: vi.fn(() => Promise.resolve({ data: [] })),
     getPreferences: vi.fn(() => Promise.resolve({ data: [] })),  // APAR21
+    chiffres: vi.fn(() => Promise.resolve({ data: [] })),
+    defautsRole: vi.fn(() => Promise.resolve({ data: { roles: [], types: [] } })),
     saveRoutingRule: vi.fn(() => Promise.resolve({ data: {} })),
     deleteRoutingRule: vi.fn(() => Promise.resolve({ data: {} })),
     getWorkingHours: vi.fn(() => Promise.resolve({
@@ -24,6 +26,7 @@ const { apiMock } = vi.hoisted(() => ({
     createHoliday: vi.fn(() => Promise.resolve({ data: {} })),
     deleteHoliday: vi.fn(() => Promise.resolve({ data: {} })),
     getAnnonces: vi.fn(() => Promise.resolve({ data: [] })),
+    ciblesAnnonce: vi.fn(() => Promise.resolve({ data: { roles: [], personnes: [] } })),
     createAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     publierAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     deleteAnnonce: vi.fn(() => Promise.resolve({ data: {} })),

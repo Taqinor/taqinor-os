@@ -38,13 +38,16 @@ from django.db.models.signals import post_save, pre_save
 
 from core.audit_registry import current_user
 from core.events import abonne_best_effort
+from core.formats_fr import formater_montant_court
 from core.numbering import est_reference_exemple
 
 from . import traitees
-from .gabarit import OBJET_MAX, confie, objet_de
+from .gabarit import OBJET_MAX, confie, objet_de, prenom_de
 from .regroupement import TITRE_LEAD_ASSIGNE
 from .types_evenements import EventType
-from .services import notify, resolve_recipients_reason
+from .services import (
+    destinataire_actif, notify, resolve_recipients_reason,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -80,13 +83,14 @@ def textes_du_lead(lead):
 def lead_post_save(sender, instance, created, **kwargs):
     old_owner = getattr(instance, _OLD_OWNER_ATTR, None)
     new_owner = instance.owner_id
-    if not new_owner or new_owner == old_owner:
+    if new_owner == old_owner:
         return
-    if instance.exemple:  # PEM21 — la fiche d'exemple n'est pas un lead reçu
-        return
-    if old_owner:  # NT-22 — la passation n'attend plus l'ancien responsable
+    if old_owner:  # SEM-05 — retiré ou passé à un autre : plus rien ne
+        # l'attend, et sa fiche peut ne plus s'ouvrir pour lui.
         traitees.classer(instance.company, [f'lead:{instance.pk}'],
-                         {EventType.LEAD_ASSIGNED}, old_owner)
+                         traitees.CONTACT, old_owner)
+    if not new_owner or instance.exemple:  # PEM21 — l'exemple n'est pas reçu
+        return
     if getattr(instance, 'is_deleted', False):
         return  # jamais « Nouveau lead assigné » pour un lead en corbeille
     try:
@@ -300,12 +304,12 @@ def bon_commande_cree_receiver(sender, instance, company, **kwargs):
 # APAR48 — abonné best-effort (point de sauvegarde + journal).
 @abonne_best_effort
 def workflow_etape_activee_receiver(sender, step, company, **kwargs):
-    from .sweeps import _managers
+    from .droits import a_prevenir
     title = "Approbation demandée"
     body = (f'L\'étape « {step.step_def.nom} » attend une décision '
             '(processus BPM).')
     link = '/approbations?source=workflow'
-    for approver in _managers(company, EventType.APPROVAL_REQUESTED):
+    for approver in a_prevenir('workflow', step, company):
         notify(
             approver, EventType.APPROVAL_REQUESTED, title, body=body,
             link=link, company=company, dossier=f'workflow:{step.pk}',
@@ -394,8 +398,15 @@ def sav_ticket_post_save(sender, instance, created, **kwargs):
         link = f'/sav?id={instance.pk}'
         # `_notify_user_or_managers` retombe déjà sur les managers si
         # `technicien` est None — un seul appel couvre les deux cas.
+        # SEM-08 — la ligne nomme le client et dit que le ticket est à lui.
+        priorite = f'(priorité : {instance.get_priorite_display()})'
+        ticket = f'icket {instance.reference} {priorite}'
         _notify_user_or_managers(
-            technicien, company, EventType.SAV_TICKET_OPENED, title, body, link)
+            technicien, company, EventType.SAV_TICKET_OPENED, title, body, link,
+            objet=objet_de(instance.client, f'Ticket {instance.reference}'),
+            phrase=confie(f'le t{ticket}', current_user())
+            if destinataire_actif(technicien) else
+            f'T{ticket} ouvert, à confier à un technicien.')
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception(
             'notify SAV_TICKET_OPENED failed (ticket %s)', instance.pk)
@@ -419,7 +430,7 @@ def automation_approval_pre_save(sender, instance, **kwargs):
 def automation_approval_post_save(sender, instance, created, **kwargs):
     from apps.automation.models import AutomationApproval
     try:
-        from .sweeps import _managers
+        from .droits import a_prevenir
         company = instance.company
         # WIR176 — `/automation/approvals/<pk>` n'existe pas côté front (aucun
         # module `automation` déposé) ; `automation` est une des 5 sources
@@ -429,7 +440,7 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
         if created:
             title = "Approbation demandée"
             body = instance.description or 'Une action attend votre approbation.'
-            for approver in _managers(company, EventType.APPROVAL_REQUESTED):
+            for approver in a_prevenir('automation', instance, company):
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
                     link=link, company=company,
@@ -477,10 +488,30 @@ def demande_achat_pre_save(sender, instance, **kwargs):
     setattr(instance, _OLD_DA_STATUT_ATTR, old)
 
 
+def _dire_decision_achat(da, approuvee):
+    """SEM-03 — la décision dite UNE fois au demandeur. L'écran des demandes
+    la dit aussi, sous ce même titre : ``regrouper`` ne garde que la première
+    (la boîte d'approbations, elle, ne passe que par ici)."""
+    if da.created_by is None:
+        return
+    mot = 'approuvée' if approuvee else 'refusée'
+    motif = f' Motif : {da.motif_refus}' if da.motif_refus else ''
+    par = prenom_de(current_user())
+    notify(
+        da.created_by, EventType.DA_DECIDEE,
+        f"Demande d'achat {mot} — {da.reference}",
+        body=(f'Votre demande « {da.objet} » ({da.reference}) a été {mot}.'
+              f'{motif}'),
+        link=f'/chantiers/demandes-achat?da={da.pk}', company=da.company,
+        objet=f"Demande d'achat {da.reference}",
+        phrase=(f'« {da.objet} » {mot}' + (f' par {par}' if par else '')
+                + f'.{motif}'))
+
+
 def demande_achat_post_save(sender, instance, created, **kwargs):
     from apps.installations.models import DemandeAchat
     try:
-        from .sweeps import _managers
+        from .droits import a_prevenir
         old = getattr(instance, _OLD_DA_STATUT_ATTR, None)
         company = instance.company
         # WIR176 — `/installations/demandes-achat/<pk>` n'existe pas côté
@@ -496,8 +527,9 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
             # `prix_achat`) + objet — pour ne plus approuver « à l'aveugle »
             # depuis l'email seul (jamais de bouton « Approuver » par lien
             # email — pas de mutation non-authentifiée).
-            montant = f'\nMontant estimé : {instance.montant_estime} DH.'
-            for approver in _managers(company, EventType.APPROVAL_REQUESTED):
+            montant = ('\nMontant estimé : '
+                       f'{formater_montant_court(instance.montant_estime)}.')
+            for approver in a_prevenir('installations', instance, company):
                 # ALEC13 — le montant (prix d'achat estimés) aux seuls
                 # destinataires qui voient les prix d'achat (règle d'ACHT16).
                 voit = getattr(approver, 'can_view_buy_prices', False)
@@ -515,18 +547,8 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
         if instance.statut not in (
                 DemandeAchat.Statut.APPROUVEE, DemandeAchat.Statut.REFUSEE):
             return
-        requester = getattr(instance, 'created_by', None)
-        if requester is None:
-            return
-        decided_label = (
-            'approuvée' if instance.statut == DemandeAchat.Statut.APPROUVEE
-            else 'refusée')
-        body = f'Votre réquisition {instance.reference} a été {decided_label}.'
-        if instance.statut == DemandeAchat.Statut.REFUSEE and instance.motif_refus:
-            body += f' Motif : {instance.motif_refus}'
-        notify(
-            requester, EventType.APPROVAL_DECIDED, 'Approbation décidée',
-            body=body, link=link, company=company)
+        _dire_decision_achat(
+            instance, instance.statut == DemandeAchat.Statut.APPROUVEE)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception(
             'notify APPROVAL_* failed (demande achat %s)', instance.pk)
@@ -557,7 +579,8 @@ def ged_demande_approbation_pre_save(sender, instance, **kwargs):
 def ged_demande_approbation_post_save(sender, instance, created, **kwargs):
     from apps.ged.models import APPROBATION_APPROUVE, APPROBATION_EN_ATTENTE
     try:
-        from .sweeps import _managers, _notify_user_or_managers
+        from .droits import a_prevenir
+        from .sweeps import _notify_user_or_managers
         company = instance.company
         doc_label = getattr(instance.document, 'nom', None) or instance.document_id
         # WIR176 — `/ged/documents/<pk>` n'existe pas côté front (aucune
@@ -576,7 +599,7 @@ def ged_demande_approbation_post_save(sender, instance, created, **kwargs):
                     body=body, link=link, company=company,
                     dossier=f'ged:{instance.pk}', reason='assigne_a_vous')
             else:
-                for approver in _managers(company, EventType.APPROVAL_REQUESTED):
+                for approver in a_prevenir('ged', instance, company):
                     notify(
                         approver, EventType.APPROVAL_REQUESTED, title,
                         body=body, link=link, company=company,

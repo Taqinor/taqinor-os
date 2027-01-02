@@ -60,7 +60,7 @@ export default function PlanificationsPage() {
     { id: 'libelle', header: 'Planification', accessor: (r) => r.libelle },
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}`, width: 180 },
     {
-      id: 'echeance', header: 'Échéance', width: 130, align: 'right',
+      id: 'echeance', header: 'Échéance', width: 130,
       accessor: (r) => r.echeance, cell: (v) => formatDate(v),
     },
     { id: 'assigne', header: 'Assigné à', accessor: (r) => r.assigne_a_nom || '—', width: 150 },

@@ -154,7 +154,10 @@ def module_du_chemin(chemin):
 
 def peut_lire_module(user, module):
     """APFS4 — LA règle de lecture d'un module (branche lecture
-    d'``IsResponsableOrAdmin``, reprise par le moteur de données)."""
+    d'``IsResponsableOrAdmin``, reprise par le moteur de données). Jamais un
+    compte client, fournisseur ou partenaire, quel que soit son rôle."""
+    if getattr(user, 'est_externe', False):
+        return False
     if getattr(user, 'is_superuser', False) or getattr(user, 'is_admin_role', False) \
             or not getattr(user, 'role_id', None) or module is None:
         return True

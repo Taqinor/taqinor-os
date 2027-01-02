@@ -394,3 +394,48 @@ describe('TCH83 — aperçu d\'une liste collée', () => {
     expect(onCreer).not.toHaveBeenCalled()
   })
 })
+
+describe('TT-107 — laisser les vieilles lignes d\'un collage', () => {
+  // 30 lignes d'une vieille note : les 20 premières portent une date passée (jour ou échéance servis)
+  const datee = (i) => {
+    const plus = i >= 20 ? { jour_prevu: '2099-01-05' } : i % 2 ? { echeance: '2020-03-02' } : { jour_prevu: '2020-03-02' }
+    return ligne(i, 0, `Ligne ${i}`, { champs: { ...ligne(0, 0, '').champs, ...plus } })
+  }
+  const VIEILLE_NOTE = {
+    projets_communs: [APERCU.projets_communs[0]],
+    lignes: [...Array.from({ length: 30 }, (_, i) => datee(i))],
+    projets_nouveaux: [APERCU.projets_nouveaux[0]],
+  }
+
+  it('« Laisser les 20 anciennes » les décoche d\'un geste, « Les remettre » les recoche ; rien sans ce geste', async () => {
+    const user = userEvent.setup()
+    const { onCreer } = monter(VIEILLE_NOTE)
+    expect(screen.getByRole('button', { name: 'Créer 30 tâches' })).toBeInTheDocument()
+    expect(screen.getByText('20 lignes portent une date passée.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Laisser les 20 anciennes' }))
+    await user.click(screen.getByRole('button', { name: 'Créer 10 tâches' }))
+    expect(onCreer.mock.calls[0][0].map((l) => l.titre)).toEqual(Array.from({ length: 10 }, (_, i) => `Ligne ${i + 20}`))
+    await user.click(screen.getByRole('button', { name: 'Les remettre' }))
+    expect(screen.getByRole('button', { name: 'Créer 30 tâches' })).toBeInTheDocument()
+  })
+
+  it('« Les remettre » ne coche que ce que le geste a décoché : une ligne « Déjà faite » reste décochée', async () => {
+    const user = userEvent.setup()
+    const lignes = [{ ...datee(0), cochee: false, deja_faite: true }, datee(1), datee(20)]
+    monter({ ...VIEILLE_NOTE, lignes })
+    await user.click(screen.getByRole('button', { name: 'Laisser l\'ancienne' }))
+    await user.click(screen.getByRole('button', { name: 'Les remettre' }))
+    expect(screen.getByRole('button', { name: 'Créer 2 tâches' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Créer : Ligne 0' })).not.toBeChecked()
+  })
+
+  it('« Tout décocher » puis « Tout cocher » ; sans date passée, aucune phrase', async () => {
+    const user = userEvent.setup()
+    monter()
+    expect(screen.queryByText(/date passée/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Tout décocher' }))
+    expect(screen.getByRole('button', { name: 'Créer 0 tâche' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tout cocher' }))
+    expect(screen.getByRole('button', { name: 'Créer 6 tâches' })).toBeInTheDocument()
+  })
+})

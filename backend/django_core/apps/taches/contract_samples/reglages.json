@@ -35,6 +35,12 @@
       "fin": "19:00"
     },
     "raccourci_siri_url": null,
-    "est_admin": false
+    "est_admin": false,
+    "feries_manquants": [
+      {
+        "annee": 2027,
+        "manque": "mobiles"
+      }
+    ]
   }
 }

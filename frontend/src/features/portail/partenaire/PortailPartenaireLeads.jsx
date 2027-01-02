@@ -73,7 +73,7 @@ export default function PortailPartenaireLeads() {
     setBusy(true)
     try {
       await portailApi.partenaire.soumissions.creer(form)
-      toast.success('Affaire enregistrée. Nous revenons vers vous rapidement.')
+      toast.success('Affaire enregistrée.')
       setForm(VIDE)
       charger()
     } catch (err) {

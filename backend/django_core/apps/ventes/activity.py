@@ -8,10 +8,15 @@ from core.formats_fr import formater_montant_court
 from .models import DevisActivity
 
 
-def log_devis_note(devis, user, body):
+#: PT-33 — la note qui porte une réponse du CLIENT (``new_value`` : ``refuser`` ou ``modifier``).
+CHAMP_REPONSE_CLIENT = 'reponse_client'
+
+
+def log_devis_note(devis, user, body, *, reponse_client=None):
     return DevisActivity.objects.create(
         company=devis.company, devis=devis, user=user,
         kind=DevisActivity.Kind.NOTE, body=body,
+        field=CHAMP_REPONSE_CLIENT if reponse_client else None, new_value=reponse_client,
     )
 
 

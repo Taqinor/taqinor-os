@@ -409,6 +409,7 @@ class TacheSerializer(ItemSerializer):
     reports_tranches = serializers.IntegerField()
     duree_reelle_minutes = serializers.IntegerField(allow_null=True)
     annule_le = serializers.DateTimeField(allow_null=True)
+    clos_par_erp = serializers.CharField(allow_blank=True)
     occurrence_du = serializers.DateField(allow_null=True)
     activite_origine_id = serializers.IntegerField(allow_null=True)
     lien_verifie_le = serializers.DateTimeField(allow_null=True)

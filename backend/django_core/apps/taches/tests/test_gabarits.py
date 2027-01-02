@@ -396,17 +396,17 @@ class BilanTests(Tableau):
     def test_pousser_atteint(self):
         self.verifier([
             ('bilan', 'texte', dict(self.BASE, mode='pousser'), 0,
-             '5 sur 5 · objectif atteint · essentiel fait'),
+             '5 faites · objectif 5 · atteint · essentiel fait'),
         ])
 
     def test_pousser_non_atteint(self):
         d = dict(self.BASE, mode='pousser', faites=3, ef=1)
-        self.verifier([('bilan', 'texte', d, 0, '3 sur 5 · essentiel 1 sur 2')])
+        self.verifier([('bilan', 'texte', d, 0, '3 faites · objectif 5 · essentiel 1 sur 2')])
 
     def test_tenir(self):
         d = dict(self.BASE, mode='tenir', faites=5, bas=4, haut=6, ef=1)
         self.verifier([('bilan', 'texte', d, 0,
-                        '5 sur 5 (ton rythme : 4 à 6) · essentiel 1 sur 2')])
+                        '5 faites · objectif 5 (ton rythme : 4 à 6) · essentiel 1 sur 2')])
 
     def test_libre(self):
         self.verifier([
@@ -418,14 +418,14 @@ class BilanTests(Tableau):
 
     def test_parties_sans_objet_omises(self):
         sans_essentiel = dict(self.BASE, mode='pousser', faites=3, ep=0)
-        self.verifier([('bilan', 'texte', sans_essentiel, 0, '3 sur 5')])
+        self.verifier([('bilan', 'texte', sans_essentiel, 0, '3 faites · objectif 5')])
         rien_garde = dict(self.BASE, mode='pousser', faites=3, pl=0, pt=0)
-        self.verifier([('bilan', 'texte', rien_garde, 0, '3 sur 5 · essentiel 2 sur 2')])
+        self.verifier([('bilan', 'texte', rien_garde, 0, '3 faites · objectif 5 · essentiel 2 sur 2')])
 
     def test_jour_court(self):
         d = dict(self.BASE, mode='pousser', faites=3, objectif=4, jour_court=True, ef=1)
         self.verifier([('bilan', 'texte', d, 0,
-                        '3 sur 4 (jour court : objectif 4) · essentiel 1 sur 2')])
+                        '3 faites · objectif 4 (jour court) · essentiel 1 sur 2')])
 
     def test_jamais_x_des_y_gardees(self):
         """R3-001 (choix C-14) — le bilan tient en UNE ligne : « x des y gardées », second chiffre de la même journée,

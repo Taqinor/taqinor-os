@@ -56,10 +56,11 @@ const identityApi = {
   // NTSEC28 — bannière légale de connexion (pré-auth). `get` renvoie le texte
   // à afficher ; `acknowledge` journalise l'accusé (best-effort).
   loginBanner: {
+    // Lue pendant la saisie de l'identifiant : un refus n'y couvre pas l'écran de connexion.
     get: (username) =>
-      api.get('/identity/login-banner/', { params: { username } }),
+      api.get('/identity/login-banner/', { params: { username }, suppressErrorToast: true }),
     acknowledge: (username) =>
-      api.post('/identity/login-banner/', { username }),
+      api.post('/identity/login-banner/', { username }, { suppressErrorToast: true }),
   },
 }
 

@@ -358,11 +358,12 @@ def _tete_bilan(v):
     mode = v['mode']
     if mode == 'libre':
         return _rendre('{faites} faite{faites?|s}', v)
-    tete = _rendre('{faites} sur {objectif}', v)
+    # C10 — « 1 sur 5 » se lisait « 1 des 5 de la journée » : le 5 est dit pour ce qu'il est, l'objectif
+    tete = _rendre('{faites} faite{faites?|s} · objectif {objectif}', v)
     if mode == 'tenir':
         tete += _rendre(' (ton rythme : {bas} à {haut})', v)
     if v.get('jour_court'):
-        tete += _rendre(' (jour court : objectif {objectif})', v)
+        tete += ' (jour court)'
     return tete
 
 
@@ -371,7 +372,7 @@ def _ligne_bilan(v):
     parties = [_tete_bilan(v)]
     atteint = mode == 'pousser' and v['faites'] >= v['objectif']
     if atteint:
-        parties.append('objectif atteint')
+        parties.append('atteint')
     prevus = v.get('ep') or 0
     if prevus:
         if atteint and v['ef'] == prevus:

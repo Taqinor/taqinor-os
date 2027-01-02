@@ -1,4 +1,5 @@
-import { annulerGeste, lireTache } from '../../../api/tachesApi'
+import { annulerGeste, classerErreur, lireTache } from '../../../api/tachesApi'
+import { frenchError } from '../../../lib/frenchError'
 
 /* ============================================================================
    F4 revue #6/#7 — « Annuler » change la VERSION de chaque tâche qu'il remet (`lock_version`, verrou optimiste) ;
@@ -35,3 +36,19 @@ export async function annulerEtRecaler(gesteId, ids = []) {
 
 /** Le `lock_version` à jour de `id` dans le résultat de `annulerEtRecaler`, sinon `repli` (la version d'avant). */
 export const versionDe = (resultat, id, repli) => resultat?.taches?.[id]?.lock_version ?? repli
+
+/* CONC — deux écrans sur la même tâche : le geste emporte la version que l'écran affichait (facultative). */
+export const versionVue = (item) => (item?.lock_version != null ? { lock_version: item.lock_version } : {})
+
+export function versionsVues(lignes) {
+  const vues = Object.fromEntries(lignes.filter((t) => t?.lock_version != null).map((t) => [t.id, t.lock_version]))
+  return Object.keys(vues).length > 0 ? { versions: vues } : {}
+}
+
+/** La phrase d'un refus parti d'un écran PÉRIMÉ (l'écran la dit puis se relit), ou `null` pour tout autre échec. */
+export function refusPerime(err) {
+  const { code, statut } = classerErreur(err)
+  if (statut === 404) return 'Supprimée sur un autre écran.'
+  if (code === 'conflit_version') return 'Cette tâche a changé : rien n\'a été modifié.'
+  return code === 'deja_close' ? frenchError(err) : null
+}

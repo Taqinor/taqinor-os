@@ -28,9 +28,13 @@ from .models import Activity, Attachment
 def _creneau_et_nom(piece):
     """Le nom de fichier en deux : le créneau d'une photo de terrain, et le nom
     où « _ » se lit comme une espace."""
-    complet = piece.filename or ''
-    creneau = re.match(r'slot:[^|]*\||', complet).group()
-    return creneau, complet[len(creneau):].replace('_', ' ')
+    creneau = creneau_du_nom(piece)
+    return creneau, (piece.filename or '')[len(creneau):].replace('_', ' ')
+
+
+def creneau_du_nom(piece):
+    """« slot:panneaux_en_pose| » en tête du nom d'une photo de terrain, ou ''."""
+    return re.match(r'slot:[^|]*\||', piece.filename or '').group()
 
 
 def nom_lu(piece, user=None):

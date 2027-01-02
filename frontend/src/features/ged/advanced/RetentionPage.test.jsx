@@ -214,6 +214,15 @@ describe('PACT134 RetentionPage — Dispositions', () => {
     expect(gedApi.revoquerPartage).not.toHaveBeenCalled()
   })
 
+  it("DT-25 — le journal d'accès dit ses mots, jamais un code", async () => {
+    gedApi.getJournalAcces.mockResolvedValue({ data: [
+      { id: 1, document: 3, document_nom: 'Contrat.pdf', type_acces: 'tentative_ko', created_at: '2027-01-01T10:00:00Z' }] })
+    renderAvecAuth(<ConfirmProvider><RetentionPage /></ConfirmProvider>, AUTH_DIRECTEUR, { theme: true })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Stockage' }))
+    expect((await screen.findAllByText('Lien essayé sans succès')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('tentative_ko')).toBeNull()
+  })
+
   it('AERR185 — Confirmer la révocation du partage fait un appel', async () => {
     gedApi.getPartages.mockResolvedValue({ data: [{
       id: 9, document: 3, document_nom: 'Contrat.pdf', public_url: 'https://exemple.ma/p/abc',

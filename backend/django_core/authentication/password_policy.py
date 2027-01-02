@@ -33,6 +33,17 @@ def get_policy(company):
         return None
 
 
+def _trop_court(minimum):
+    return f'Le mot de passe doit comporter au moins {minimum} caractères.'
+
+
+def longueur_minimale(company):
+    """La plus longue des deux longueurs demandées : Django et la société."""
+    from django.contrib.auth.password_validation import get_default_password_validators
+    django = [getattr(v, 'min_length', 0) for v in get_default_password_validators()]
+    return max([*django, getattr(get_policy(company), 'password_min_length', 0) or 0])
+
+
 def validate_password_policy(password, company):
     """Valide ``password`` contre la politique de ``company``.
 
@@ -45,8 +56,7 @@ def validate_password_policy(password, company):
         return errors
     min_len = profile.password_min_length or 0
     if min_len and len(password or '') < min_len:
-        errors.append(
-            f'Le mot de passe doit comporter au moins {min_len} caractères.')
+        errors.append(_trop_court(min_len))
     if profile.password_require_complexity:
         checks = [
             (r'[a-z]', 'une minuscule'),
@@ -88,6 +98,11 @@ def validate_new_password(password, company, user=None):
         # api-fuzz-pr 30/10 — une liste JSON atteignait ``password.lower()``
         # des validateurs Django (AttributeError, 500) : « ne lève jamais ».
         return ['Le mot de passe doit être une chaîne de caractères.']
+    # Trop court : une seule phrase, la même pour les deux règles de longueur ;
+    # un mot de passe court est presque toujours aussi « trop courant ».
+    minimum = longueur_minimale(company)
+    if len(password) < minimum:
+        return [_trop_court(minimum)]
     errors = []
     try:
         validate_password(password, user=user)
@@ -115,6 +130,45 @@ def _plancher_verrouille(user, ip):
     except Exception:  # noqa: BLE001 — cache en panne : pas de verrou (D-ENF22-BLE001)
         logger.warning("password_policy : cache indisponible, verrou plancher ignoré", exc_info=True)
         return False
+
+
+def _cle_verrous(user):
+    return f'asec4:verrous:{user.pk}'
+
+
+def _verrous_plancher(user):
+    """TR-36 — verrous plateforme encore posés sur le compte : ``{empreinte:
+    fin}``. Registre à part, pour les montrer à un gérant et les lever sans
+    connaître l'adresse : il ne décide jamais d'une connexion."""
+    from django.core.cache import cache
+    try:
+        maintenant = timezone.now().timestamp()
+        return {cle: fin for cle, fin in (cache.get(_cle_verrous(user)) or {}).items()
+                if fin > maintenant}
+    except Exception:  # noqa: BLE001 — cache en panne : rien à montrer (D-ENF22-BLE001)
+        logger.warning("password_policy : cache indisponible, verrous non lus", exc_info=True)
+        return {}
+
+
+def bloque_jusqua(user):
+    """TR-36 — fin du verrou le plus long posé sur ce compte, ou ``None``."""
+    from datetime import datetime, timezone as fuseau
+    fins = [datetime.fromtimestamp(fin, tz=fuseau.utc)
+            for fin in _verrous_plancher(user).values()]
+    if user.locked_until and user.locked_until > timezone.now():
+        fins.append(user.locked_until)
+    return max(fins, default=None)
+
+
+def debloquer(user):
+    """TR-36 — un gérant lève tous les verrous du compte. Ne change ni le seuil
+    ni la durée (ASEC4) : les prochains échecs se comptent comme avant."""
+    from django.core.cache import cache
+    try:
+        cache.delete_many([*_verrous_plancher(user), _cle_verrous(user)])
+    except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
+        logger.warning("password_policy : cache indisponible, verrous non levés", exc_info=True)
+    reset_failed_login(user)
 
 
 def is_locked(user, ip=None):
@@ -153,8 +207,12 @@ def _plancher_echec(user, ip):
             compte = cache.incr(cle)
         if compte < plancher:
             return False
-        cache.set(_cle_plancher(user, ip, 'verrou'), 1, timeout=minutes * 60)
+        verrou, duree = _cle_plancher(user, ip, 'verrou'), minutes * 60
+        cache.set(verrou, 1, timeout=duree)
         cache.delete(cle)
+        cache.set(_cle_verrous(user), {
+            **_verrous_plancher(user), verrou: timezone.now().timestamp() + duree},
+            timeout=duree)
         return True
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("password_policy : cache indisponible, compteur plancher ignoré", exc_info=True)
@@ -236,7 +294,10 @@ def lever_verrou(user, ip=None):
     passe : le verrou du compte et celui du couple (compte, IP) tombent."""
     try:
         from django.core.cache import cache
-        cache.delete(_cle_plancher(user, ip, 'verrou'))
+        verrou = _cle_plancher(user, ip, 'verrou')
+        cache.delete(verrou)
+        restants = {c: f for c, f in _verrous_plancher(user).items() if c != verrou}
+        cache.set(_cle_verrous(user), restants, timeout=86400)
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("password_policy : cache indisponible, verrou non levé", exc_info=True)
     reset_failed_login(user, ip)

@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
+from .journal_comptes import tracer
 from .models import CustomUser, LienMotDePasse
 
 logger = logging.getLogger(__name__)
@@ -99,16 +100,17 @@ def compte_servi(user):
         and not est_compte_de_directeur(user))
 
 
-def creer_lien(user):
+def creer_lien(user, nature=LienMotDePasse.OUBLI, duree=DUREE):
     """Crée un lien pour ``user`` et rend son jeton en clair (jamais gardé)."""
     jeton = secrets.token_urlsafe(32)
     LienMotDePasse.objects.create(
         company=user.company, user=user, token_hash=_empreinte(jeton),
-        expire_le=timezone.now() + DUREE)
+        nature=nature, adresse=user.email, role=user.role,
+        expire_le=timezone.now() + duree)
     return jeton
 
 
-def _courriel_possible():
+def courriel_possible():
     """Un envoi réel, ou un poste de développement (le courriel s'affiche dans
     la console). En production sans envoi configuré, on n'écrit pas un lien
     valable dans les journaux du serveur."""
@@ -133,7 +135,7 @@ def envoyer_lien(identifiant, base):
     user = _compte_de(identifiant)
     if not base or not compte_servi(user):
         return False
-    if not _courriel_possible():
+    if not courriel_possible():
         logger.error("TR-15 : aucun envoi de courriel configuré, lien de mot "
                      "de passe non envoyé")
         return False
@@ -155,13 +157,34 @@ def envoyer_lien(identifiant, base):
 
 
 # ── Le lien ouvert ───────────────────────────────────────────────────────────
+def _compte_du_lien_servi(lien):
+    """Une invitation ouvre aussi le compte d'un Directeur : il faut en être un
+    pour la faire (``passe_outre.exiger_attribution``, ``exiger_reinitialisation``)."""
+    if lien.nature != LienMotDePasse.INVITATION:
+        return compte_servi(lien.user)
+    from apps.identity.selectors import local_password_login_blocked
+
+    from .services import refus_de_rafraichir
+    return (refus_de_rafraichir(lien.user) is None
+            and not local_password_login_blocked(lien.user))
+
+
+def _compte_change(lien):
+    """L'adresse ou le rôle du compte n'est plus celui du lien (un lien créé
+    avant que l'adresse soit gardée n'en porte aucune)."""
+    if lien.nature == LienMotDePasse.INVITATION \
+            and lien.role_id != lien.user.role_id:
+        return True
+    return bool(lien.adresse) and lien.adresse != lien.user.email
+
+
 def _etat(lien):
-    if lien is None or not compte_servi(lien.user):
+    if lien is None or not _compte_du_lien_servi(lien):
         return INCONNU
     if lien.utilise_le is not None:
         return UTILISE
     change_le = lien.user.password_changed_at
-    if lien.expire_le <= timezone.now() or (
+    if lien.expire_le <= timezone.now() or _compte_change(lien) or (
             change_le is not None and change_le >= lien.cree_le):
         # Un mot de passe changé depuis (par la personne ou un gérant) ferme
         # aussi les liens partis avant lui.
@@ -170,12 +193,16 @@ def _etat(lien):
 
 
 def etat_du_lien(jeton):
-    """TR-17 — ``(état, identifiant)`` ; l'identifiant n'est rendu qu'au
-    porteur d'un vrai lien, pour lui en renvoyer un sans rien retaper."""
+    """TR-17 — ``(état, identifiant, invitation ou non)`` ; l'identifiant n'est
+    rendu qu'au porteur d'un vrai lien, pour lui en renvoyer un sans rien
+    retaper."""
     lien = LienMotDePasse.objects.select_related('user__company').filter(
         token_hash=_empreinte(jeton)).first()
     etat = _etat(lien)
-    return etat, '' if etat == INCONNU else lien.user.username
+    if etat == INCONNU:
+        return etat, '', False
+    return (etat, lien.user.username,
+            lien.nature == LienMotDePasse.INVITATION)
 
 
 def choisir_mot_de_passe(jeton, nouveau, ip=None):
@@ -209,11 +236,16 @@ def choisir_mot_de_passe(jeton, nouveau, ip=None):
         lien.save(update_fields=['utilise_le'])
         revoke_user_sessions(user)
     lever_verrou(user, ip)
-    _avertir_et_tracer(user)
+    if lien.nature == LienMotDePasse.INVITATION:
+        tracer(user, user, 'Invitation acceptée', 'acceptée')
+    else:
+        _avertir(user)
+        tracer(user, user, 'Mot de passe choisi par un lien', 'modifié',
+               champ='mot_de_passe')
     return VALIDE, []
 
 
-def _avertir_et_tracer(user):
+def _avertir(user):
     try:
         from apps.notifications.services import notify_security_change
         notify_security_change(user, 'Mot de passe modifié', (
@@ -223,12 +255,3 @@ def _avertir_et_tracer(user):
             "personne qui gère votre entreprise."))
     except Exception:
         logger.exception('TR-15 : avertissement de changement non émis')
-    try:
-        from apps.parametres.models import SettingsAuditLog
-        SettingsAuditLog.log_change(
-            company=user.company, user=user, section='utilisateurs',
-            field=f'user:{user.username}:mot_de_passe',
-            field_label='Mot de passe choisi par un lien',
-            old=None, new='modifié')
-    except Exception:
-        logger.exception('TR-15 : journal du changement non écrit')
