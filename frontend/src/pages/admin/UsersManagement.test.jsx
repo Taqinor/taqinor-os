@@ -1285,7 +1285,9 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     const { user, fiche } = await ouvrirFiche([USERS[0], { ...NOUR, role: 2 }])
     expect(within(fiche).queryByText(/devient/)).toBeNull()
     await user.click(within(fiche).getByRole('combobox', { name: /^Rôle/ }))
-    await user.click(await screen.findByRole('option', { name: /^Magasin/ }))
+    await screen.findByRole('option', { name: /^Magasin/ })
+    expect(screen.queryByRole('option', { name: '—' })).toBeNull() // un rôle se remplace, il ne se vide pas
+    await user.click(screen.getByRole('option', { name: /^Magasin/ }))
     expect(within(fiche).getByText(/devient Magasin$/)).toBeInTheDocument()
     expect(within(fiche).getByText('Gagne 1 droit')).toBeInTheDocument()
     expect(fiche).not.toHaveClass('modal') // l'ancienne classe coupait la fiche avant le bas de l'écran

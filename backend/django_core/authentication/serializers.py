@@ -497,7 +497,11 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                     "partenaire : il ne reçoit pas un rôle de l'équipe. Invitez "
                     'la personne comme collègue.')
         if value is None:
-            return value
+            if self.instance is None or not self.instance.role_id:
+                return value
+            # Retirer un rôle ne laisse pas « aucun rôle » : ce compte lirait prix d'achat et marges.
+            from apps.roles.services import role_utilisateur
+            return role_utilisateur(self.instance.company)
         company = getattr(actor, 'company', None)
         # Multi-tenant : le rôle doit être de la société de l'assignateur.
         if company is not None and value.company_id != company.id:
@@ -685,6 +689,9 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 })
             return attrs
         self._exiger_mot_de_passe(attrs)
+        if attrs.get('role') is None:
+            from apps.roles.services import role_utilisateur
+            attrs['role'] = role_utilisateur(self.context['request'].user.company)
         return attrs
 
     def _exiger_mot_de_passe(self, attrs):

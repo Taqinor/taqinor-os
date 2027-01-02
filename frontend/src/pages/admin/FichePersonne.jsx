@@ -231,8 +231,9 @@ export default function FichePersonne({
                 <SelectValue placeholder="—" />
               </SelectTrigger>
               <SelectContent>
-                {/* Propriétaire protégé : il garde un rôle administrateur. */}
-                {!compte.is_protected && <SelectItem value={AUCUN}>—</SelectItem>}
+                {/* Un rôle se remplace, il ne se vide pas : le moins large est « Utilisateur ».
+                    Propriétaire protégé : il garde un rôle administrateur. */}
+                {!compte.role && <SelectItem value={AUCUN}>—</SelectItem>}
                 {(compte.is_protected ? roles.filter(isAdminRole) : roles).map((r) => (
                   <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur, compte.role)}>
                     {roleOptionLabel(r)}{roleReserve(r, estDirecteur, compte.role) && SUFFIXE_RESERVE}
@@ -253,7 +254,7 @@ export default function FichePersonne({
         {roleChange && (
           <div role="status" className="flex flex-col gap-2 rounded-lg border border-border bg-muted/50 p-3">
             <p className="text-sm font-semibold text-foreground">
-              {roleApres ? `${nomDe(compte)} devient ${nomDuRole(roleApres.nom)}` : `${nomDe(compte)} n'a plus de rôle`}
+              {nomDe(compte)} devient {nomDuRole(roleApres?.nom)}
             </p>
             {roleAvant && roleApres && <EcartDeDroits avant={roleAvant.permissions} apres={roleApres.permissions} />}
             <FormField label="Pourquoi (facultatif, gardé au journal)" htmlFor="edit-motif">
