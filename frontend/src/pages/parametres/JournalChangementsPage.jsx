@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import parametresApi from '../../api/parametresApi'
 import { jourParle } from './jourParle'
+import { ecartsJournal } from './ecartsJournal'
 import { Button } from '../../ui'
 import SettingsAuditFeed from './SettingsAuditFeed'
 import { PhrasePortee } from './SectionEnregistrement'
@@ -38,6 +39,42 @@ const chemin = ({ famille_label: famille, onglet }) => [
   famille, TOUS_LES_ONGLETS.find(t => t.key === onglet)?.label,
 ].filter(Boolean).join(' › ')
 
+// Les valeurs entières d'une ligne : ce qui diffère, ou Avant et Après.
+function Valeurs({ ligne }) {
+  const ecarts = ecartsJournal(ligne)
+  if (ecarts?.parties) {
+    if (!ecarts.parties.length) {
+      return <p className="text-sm text-foreground">Même contenu : aucune valeur n’a changé.</p>
+    }
+    return (
+      <ul className="flex flex-col gap-2">
+        {ecarts.parties.map((p) => (
+          <li key={p.nom} className="rounded-md border border-border p-2 text-sm">
+            <p className="text-xs text-muted-foreground">{p.nom}</p>
+            <p className="break-words text-muted-foreground">
+              {p.avant}{' → '}
+              <strong className="font-medium text-foreground">{p.apres}</strong>
+            </p>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  const { avant, apres } = ecarts ?? ligne
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
+      {[['Avant', avant], ['Après', apres]].map(([titre, texte]) => (
+        <div key={titre} className={`min-w-0 rounded-md border p-2 ${titre === 'Après' ? 'border-foreground' : 'border-border'}`}>
+          <p className="text-xs text-muted-foreground">{titre}</p>
+          <p className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words text-sm font-medium text-foreground">
+            {texte || '—'}
+          </p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Detail({ ligne }) {
   return (
     <aside className="flex flex-col gap-3 rounded-lg border border-border p-4">
@@ -48,18 +85,9 @@ function Detail({ ligne }) {
       <p className="text-sm text-muted-foreground">
         {[ligne.qui, jourParle(ligne.timestamp)].filter(Boolean).join(', ')}
       </p>
-      {ligne.note ? <p className="text-sm text-foreground">{ligne.note}</p> : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
-          {[['Avant', ligne.avant], ['Après', ligne.apres]].map(([titre, texte]) => (
-            <div key={titre} className={`rounded-md border p-2 ${titre === 'Après' ? 'border-foreground' : 'border-border'}`}>
-              <p className="text-xs text-muted-foreground">{titre}</p>
-              <p className="whitespace-pre-wrap break-words text-sm font-medium text-foreground">
-                {texte || '—'}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
+      {ligne.note
+        ? <p className="text-sm text-foreground">{ligne.note}</p>
+        : <Valeurs ligne={ligne} />}
       {ligne.onglet && <PhrasePortee section={ligne.onglet} />}
       {ligne.onglet && (
         <>
@@ -133,11 +161,12 @@ export default function JournalChangementsPage() {
           </Button>
         )}
       </div>
-      <div className={ligne ? 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start' : ''}>
+      <div className={ligne ? 'grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start' : ''}>
         {/* Au bureau, le premier changement est déjà ouvert à droite ; au
             téléphone le détail serait sous toute la liste : rien tant qu'on n'a
             pas choisi. */}
         <SettingsAuditFeed params={params} onChoisir={choisir} choisie={ligne?.id}
+          limit={20} libellePlus="Voir plus"
           onLu={lignes => { if (bureau()) setLigne(lignes[0] ?? null) }} />
         {ligne && <div ref={detail} className="max-lg:order-first lg:sticky lg:top-4"><Detail ligne={ligne} /></div>}
       </div>

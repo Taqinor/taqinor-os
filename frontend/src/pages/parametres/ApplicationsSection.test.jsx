@@ -118,7 +118,8 @@ describe('ApplicationsSection (ODX5 + boutique ODY24)', () => {
     // motif rejoint la phrase d'état « … — raison : … »).
     expect(screen.getByText(/raison : Hors offre pilote/)).toBeInTheDocument()
     // États rendus (langage boutique ODY24).
-    expect(screen.getAllByText('Installée').length).toBe(2)
+    // Seule une application NON installée porte un badge.
+    expect(screen.queryByText('Installée')).toBeNull()
     expect(screen.getAllByText('Disponible').length).toBe(2)
   })
 
@@ -259,5 +260,38 @@ describe('Boutique au téléphone', () => {
     listToggles.mockResolvedValue({ data: TOGGLES })
     renderWithRole('admin')
     expect(await screen.findByText('Logistique')).not.toHaveClass('truncate')
+  })
+
+  const auTelephone = async () => {
+    mockMatchMedia((q) => q.includes('max-width'))
+    catalogue.mockResolvedValue({ data: CATALOGUE })
+    listToggles.mockResolvedValue({ data: TOGGLES })
+    renderWithRole('admin')
+    await screen.findByTestId('module-row-stock')
+  }
+  const categorie = (cle) => screen.getByTestId(`module-row-${cle}`).parentElement.closest('details')
+
+  afterEach(() => mockMatchMedia())
+
+  it('catégories fermées avec leur compte ; une ligne par application, un seul pli', async () => {
+    await auTelephone()
+    expect(categorie('stock').open).toBe(false)
+    expect(within(categorie('stock')).getByText('1 installée, 2 disponibles')).toBeInTheDocument()
+    const ligne = screen.getByTestId('module-row-logistique')
+    expect(ligne.querySelectorAll('details').length).toBe(1)
+    expect(ligne.querySelector('details').open).toBe(false)
+    expect(within(ligne).getByText('Nécessite : Flotte').closest('details')).not.toBeNull()
+    expect(within(ligne).getByRole('switch').closest('summary')).toBeNull()
+    expect(screen.queryByText('À quoi ça sert')).toBeNull()
+  })
+
+  it('une recherche ouvre les catégories trouvées, l’effacer les referme', async () => {
+    const user = userEvent.setup()
+    await auTelephone()
+    const champ = screen.getByLabelText('Rechercher une application')
+    await user.type(champ, 'apres')
+    expect(categorie('sav').open).toBe(true)
+    await user.clear(champ)
+    expect(categorie('sav').open).toBe(false)
   })
 })
