@@ -90,6 +90,7 @@ export default function NotificationsPreferences() {
             <span className="min-w-0 flex-1 py-2 font-medium">Enregistré : {enregistre.texte}</span>
             {enregistre.annuler && (
               <Button variant="ghost" className="min-h-11"
+                      aria-label={`Annuler : ${enregistre.texte}`}
                       onClick={enregistre.annuler}>
                 Annuler
               </Button>

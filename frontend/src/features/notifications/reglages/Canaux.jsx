@@ -86,6 +86,7 @@ export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail })
       <Canal titre={surTelephone() ? 'Sur ce téléphone' : 'Sur cet ordinateur'} texte={texte}>
         {geste && (
           <Button variant={canaux.push === 'actif' ? 'outline' : 'default'}
+                  aria-label={`${geste} les notifications ${surTelephone() ? 'sur ce téléphone' : 'sur cet ordinateur'}`}
                   className="min-h-11 max-sm:w-full" disabled={occupe} onClick={agir}>
             {geste}
           </Button>
