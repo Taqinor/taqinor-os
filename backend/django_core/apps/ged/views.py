@@ -48,6 +48,7 @@ from apps.records.openapi import (
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
 from . import openapi as oa, pieces_comptables, selectors, services, signature_terminee
+from .signature_verrou import une_reponse_a_la_fois
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
     ACTIONS_ECRITURE_ASEC59, FinDeLienMixin, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
@@ -4941,6 +4942,7 @@ def _signature_publique_payload(demande):
 @permission_classes([AllowAny])
 @throttle_classes([PublicSignatureRateThrottle, PublicSignatureTokenThrottle])
 @parser_classes([JSONParser])
+@une_reponse_a_la_fois('token')
 def public_signature(request, token):
     """XGED1 — Cérémonie de signature PUBLIQUE (sans login), loi 53-05.
 
@@ -5139,6 +5141,7 @@ def _signataire_publique_payload(signataire):
 @permission_classes([AllowAny])
 @throttle_classes([PublicSignataireRateThrottle, PublicSignataireTokenThrottle])
 @parser_classes([JSONParser])
+@une_reponse_a_la_fois('signataires__token')
 def public_signataire(request, token):
     """XGED2 — Cérémonie de signature PUBLIQUE d'UN destinataire du circuit
     multi-signataires (`SignataireDemande.token`), distincte du jeton de la
@@ -5147,11 +5150,8 @@ def public_signataire(request, token):
 
     `GET /api/django/ged/signataire/<token>/` consulte ; `POST` avec
     `{"action": "signer"|"refuser", …}` (mêmes champs que `public_signature`).
-    Un signataire qui n'est PAS encore `notifie` (séquentiel, pas son tour) ne
-    peut ni signer ni refuser (403 explicite, jamais un blocage silencieux).
-
-    NTDOC9 — mêmes protections anti-abus que `public_signature` : débit par
-    jeton, verrou temporaire après échecs consécutifs, trace `JournalAcces`."""
+    Pas encore son tour (séquentiel) : ni signer ni refuser (403 explicite).
+    NTDOC9 — mêmes protections anti-abus que `public_signature`."""
     if services.signature_publique_verrouillee(token):
         return _signature_verrouillee_reponse()
 

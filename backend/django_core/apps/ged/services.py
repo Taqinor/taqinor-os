@@ -3194,10 +3194,8 @@ def marquer_signe(demande, *, provider_ref=None, date_signature=None):
     """GED30 — Enregistre la COMPLÉTION d'une signature (webhook ou manuel).
 
     Bascule la demande en `signe` et horodate `date_signature` (défaut : maintenant).
-    Point d'entrée pour un callback/webhook provider OU une saisie manuelle ;
-    aucune dépendance externe — purement une mise à jour locale. Idempotent : une
-    demande déjà signée reste signée. Si un `provider_ref` est fourni (callback),
-    on le conserve. Une demande annulée/refusée n'est pas re-basculée en signée.
+    Idempotent : une demande déjà signée reste signée, une demande annulée ou
+    refusée n'est pas re-basculée. Un `provider_ref` fourni (callback) est gardé.
 
     Renvoie la `DemandeSignatureDocument` mise à jour.
     """
@@ -3230,7 +3228,8 @@ def marquer_signe(demande, *, provider_ref=None, date_signature=None):
         # l'empreinte reprend le hash du PDF figé) et le classement.
         figer_pdf_signe(demande)
         try:
-            classer_signature_completee(demande)
+            with transaction.atomic():
+                classer_signature_completee(demande)
         except Exception:  # pragma: no cover - défensif, jamais bloquant.
             import logging
             logging.getLogger(__name__).warning(
@@ -3353,10 +3352,11 @@ def figer_pdf_signe(demande):
             version = source
         else:
             key, meta = _store_bytes(pdf_bytes, mime='application/pdf')
-            version = add_version(
-                demande.document, file_key=key, company=demande.document.company,
-                filename=f'{(demande.document.nom or "document")[:200]}-signe.pdf',
-                size=len(pdf_bytes), mime='application/pdf', checksum=checksum)
+            with transaction.atomic():
+                version = add_version(
+                    demande.document, file_key=key, company=demande.document.company,
+                    filename=f'{(demande.document.nom or "document")[:200]}-signe.pdf',
+                    size=len(pdf_bytes), mime='application/pdf', checksum=checksum)
         DemandeSignatureDocument.objects.filter(
             pk=demande.pk, version_signee__isnull=True).update(
                 version_signee=version, hash_contenu=checksum)
@@ -4423,6 +4423,10 @@ def verifier_empreinte_certificat(empreinte):
     }
 
 
+def _methode(cible):
+    return 'Tracée' if cible.signature_tracee else 'Nom tapé' if cible.signature_texte else ''
+
+
 def _certificat_html(demande):
     """XGED4 — HTML du certificat de complétion (squelette imprimable minimal,
     même esprit que `_modele_html_document` GED27 — jamais `/proposal`).
@@ -4431,17 +4435,15 @@ def _certificat_html(demande):
     signé ET l'empreinte du certificat lui-même, plus un QR code renvoyant vers
     l'endpoint public de vérification."""
     from django.utils import timezone
+    from django.utils.html import escape
     document, signataires = demande.document, list(demande.signataires.all())
-
-    # ADOC65 — UNE ligne de preuve par signataire (IP, user-agent, méthode,
-    # hash de la version signée) ; le mono garde sa ligne unique.
+    # ADOC65 — UNE ligne de preuve par signataire. Nom et navigateur viennent
+    # d'une personne sans compte : échappés, ils ne deviennent jamais du HTML.
     def _ligne(nom, email, role, statut, cible):
-        methode = ('Tracée' if cible.signature_tracee else
-                   ('Nom tapé' if cible.signature_texte else '—'))
         return (
-            f"<tr><td>{nom}</td><td>{email or '—'}</td><td>{role}</td>"
+            f"<tr><td>{escape(nom)}</td><td>{escape(email or '—')}</td><td>{role}</td>"
             f"<td>{statut}</td><td>{cible.adresse_ip or '—'}</td>"
-            f"<td>{cible.user_agent or '—'}</td><td>{methode}</td>"
+            f"<td>{escape(cible.user_agent or '—')}</td><td>{_methode(cible) or '—'}</td>"
             f"<td class='mono'>{cible.hash_contenu or '—'}</td></tr>")
     lignes_signataires = ''.join(
         _ligne(s.nom, s.email, s.get_role_display(), s.get_statut_display(), s)
@@ -4457,11 +4459,11 @@ def _certificat_html(demande):
             f"<p><strong>Adresse IP :</strong> "
             f"{demande.adresse_ip or 'Non transmise'}</p>"
             f"<p><strong>User-Agent :</strong> "
-            f"{demande.user_agent or 'Non transmis'}</p>"
+            f"{escape(demande.user_agent or 'Non transmis')}</p>"
             f"<p><strong>Méthode :</strong> "
-            f"{'Tracée' if demande.signature_tracee else 'Nom tapé'}</p>")
+            f"{_methode(demande) or 'Aucune : signature enregistrée par le bureau'}</p>")
     evenements_html = ''.join(
-        f"<li>{libelle} — {timezone.localtime(quand):%Y-%m-%d %H:%M}</li>"
+        f"<li>{escape(libelle)} — {timezone.localtime(quand):%Y-%m-%d %H:%M}</li>"
         for libelle, quand in _evenements_cerentonie(demande)
     )
     geoloc = getattr(demande, 'geolocalisation', '') or 'Non transmise'
@@ -4505,7 +4507,7 @@ def _certificat_html(demande):
         ".note{font-size:8pt;color:#555;}"
         "</style></head><body>"
         "<h1>Certificat de complétion de signature électronique</h1>"
-        f"<p><strong>Document :</strong> {document.nom}</p>"
+        f"<p><strong>Document :</strong> {escape(document.nom)}</p>"
         f"<p><strong>Statut final :</strong> {demande.get_statut_display()}</p>"
         f"{preuves_globales}"
         f"<p><strong>Géolocalisation :</strong> {geoloc}</p>"
@@ -5750,10 +5752,10 @@ def journaliser_evenement(document, *, type_evenement, message='', utilisateur=N
     `crm.LeadActivity`). Best-effort : n'interrompt jamais l'appelant."""
     from .models import DocumentActivity
     try:
-        return DocumentActivity.objects.create(
-            company=document.company, document=document,
-            type_evenement=type_evenement, message=message or '',
-            utilisateur=utilisateur)
+        with transaction.atomic():
+            return DocumentActivity.objects.create(
+                company=document.company, document=document, type_evenement=type_evenement,
+                message=message or '', utilisateur=utilisateur)
     except Exception:  # pragma: no cover - défensif, jamais bloquant.
         logger.warning("ged.journaliser_evenement : exception ignorée", exc_info=True)
         return None

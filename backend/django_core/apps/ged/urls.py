@@ -27,6 +27,7 @@ from .vues_demandes import DemandesDePieces, annuler_demande_de_piece
 from .vues_pieces import document_deja_la, documents_a_classer, pieces_fiche, recherche_pieces
 from .vignettes import vignette
 from .vues_publiques import public_partage_infos
+from .vues_signature import preuve_de_signature
 
 router = DefaultRouter()
 router.register(r'acls', AclGedViewSet)
@@ -75,6 +76,7 @@ urlpatterns = [
     path('pieces/a-classer/', documents_a_classer, name='ged-pieces-a-classer'),
     path('pieces/deja-la/', document_deja_la, name='ged-pieces-deja-la'),
     path('pieces/recherche/', recherche_pieces, name='ged-pieces-recherche'),
+    path('demandes-signature/<int:pk>/preuve/', preuve_de_signature, name='ged-preuve-de-signature'),
     # GED20 — accès PUBLIC (sans login) à un document par jeton de partage.
     # AUTHENTIFIÉ UNIQUEMENT PAR LE JETON : déclaré AVANT le routeur pour ne
     # jamais être capté par une route authentifiée (le préfixe `public/` est
