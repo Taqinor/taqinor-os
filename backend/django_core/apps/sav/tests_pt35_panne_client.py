@@ -55,6 +55,8 @@ class PanneClientTests(TestCase):
         self.assertEqual((ticket.client_id, ticket.installation_id, ticket.type, ticket.description),
                          (self.inst.client_id, self.inst.pk, 'correctif', 'Voyant rouge'))
         self.assertEqual(Attachment.objects.filter(object_id=ticket.pk).count(), 1)
+        # Une panne neuve fait UNE alerte (« ticket ouvert »), pas en plus « le client a répondu ».
+        self.assertFalse(Notification.objects.filter(title__contains='a répondu').exists())
         # Le même envoi deux fois : le même ticket.
         self.assertEqual(self._post(self.url, description='Voyant rouge').json(), r.json())
         self.assertEqual(Ticket.objects.count(), 1)

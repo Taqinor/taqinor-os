@@ -518,7 +518,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   // Appeler vont à SON numéro s'il est servi (`conseiller.telephone`, forme publiée
   // par entete_chantier.conseiller_du_chantier) ; sinon le numéro de la société.
   const e164 = (prenom ? normalizePhoneE164(s.conseiller?.telephone) : null) || normalizePhoneE164(s.societe?.telephone)
-  const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
+  const nomContact = prenom ? t(`${prenom},`) : s.societe?.nom || null
   const roleContact = prenom ? s.conseiller.role || 'votre contact' : 'votre installateur'
 
   return (

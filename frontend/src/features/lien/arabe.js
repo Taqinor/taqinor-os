@@ -131,6 +131,7 @@ const EXACTES = {
   'votre conseillère': 'مستشارتكم',
   'votre installateur': 'شركة التركيب',
   Appeler: 'اتصال',
+  '(Photo jointe)': '(مرفقة بصورة)',
   // Réponse à la date de pose
   'Quel jour vous conviendrait pour la pose ?': 'ما اليوم الذي يناسبكم للتركيب؟',
   'Envoyer cette date': 'إرسال هذا التاريخ',
@@ -194,6 +195,7 @@ const EXACTES = {
   'Votre devis': 'عرض السعر',
   'Vos devis': 'عروض الأسعار',
   'Lire et signer': 'قراءة وتوقيع',
+  'Pour le lire, demandez-nous son lien.': 'لقراءته، اطلبوا منا رابطه.',
   'Lire le devis': 'قراءة العرض',
   'Demander une modification': 'طلب تعديل',
   Refuser: 'رفض',
@@ -258,9 +260,11 @@ const QUAND = `(?:${DATE}|aujourd'hui|ce matin|cet après-midi)`
 
 /* Chaque motif : la phrase française, puis la phrase arabe ; `v` traduit le morceau saisi. */
 const MOTIFS = [
+  // Le prénom du contact, suivi de son rôle : « Salma, »
+  ['(\\p{L}[\\p{L}\'’-]*),', (v, prenom) => `\u2068${prenom}\u2069،`],
   // Dates, heures, durées
   ['(?:(\\p{L}+) )?(1er|\\d{1,2}) ([\\p{L}.]+)', (v, j, n, m) => (MOIS[m] && (!j || JOURS[j])
-    ? `${j ? `${JOURS[j]} ` : ''}${n === '1er' ? 1 : n} ${MOIS[m]}` : null)],
+    ? `${j ? `${JOURS[j]} ` : ''}${n === '1er' ? 1 : n}\u00a0${MOIS[m]}` : null)],
   ['(\\d{1,2}) h(?: (\\d{2}))?', (v, h, min) => `${h}:${min || '00'}`],
   ['entre (.+) et (.+)', (v, a, b) => `بين ${v(a)} و${v(b)}`],
   ['à partir de (.+)', (v, a) => `ابتداءً من ${v(a)}`],

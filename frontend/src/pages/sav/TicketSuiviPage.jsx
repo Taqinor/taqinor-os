@@ -27,6 +27,9 @@ const SOUS_NOTES = [
   { cle: 'resolution', libelle: 'Résolution' },
 ]
 
+// La mention que le serveur ajoute sous un message envoyé avec une photo.
+const PHOTO_JOINTE = /\n\(Photo jointe\)$/
+
 export default function TicketSuiviPage() {
   return <PageBilingue><PageDuLien /></PageBilingue>
 }
@@ -125,7 +128,9 @@ function PageDuLien() {
                   <span className="block text-muted-foreground">
                     {m.du_client ? t('Vous') : m.auteur || t('Notre équipe')} · {formatDateTime(m.le)}
                   </span>
-                  <span style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{m.texte}</span>
+                  {/* `dir="auto"` : un texte français garde son sens de lecture dans la page en arabe. */}
+                  <span dir="auto" className="block" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{m.texte.replace(PHOTO_JOINTE, '').trim()}</span>
+                  {PHOTO_JOINTE.test(m.texte) && <span className="block">{t('(Photo jointe)')}</span>}
                 </li>
               ))}
             </ol>

@@ -79,6 +79,11 @@ describe('PT-41, PT-42 — l’arabe des pages par lien', () => {
     expect(motsFrancais(traduire(phrase), ['Hamza', 'ONEE', 'MAD'])).toEqual([])
   })
 
+  it('le jour et son mois ne se séparent pas ; la virgule du contact est arabe', () => {
+    expect(traduire('mardi 5 janvier')).toBe('الثلاثاء 5\u00a0يناير')
+    expect(traduire('Salma,')).toBe('\u2068Salma\u2069،')
+  })
+
   it('une phrase inconnue reste en français, jamais un trou', () => {
     expect(traduire('Notice du fabricant')).toBe('Notice du fabricant')
     expect(traduire(null)).toBe(null)

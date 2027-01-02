@@ -78,6 +78,7 @@ def signaler_panne(installation, description, photo=None):
         if deja is None and len(recents) >= PLAFOND_24H:
             deja = recents[0]
             _ajouter(deja, description, donnees)
+            _prevenir_reponse(deja, description)
         if deja is not None:
             deja.ensure_share_token()
             return deja
@@ -88,7 +89,8 @@ def signaler_panne(installation, description, photo=None):
                 description=description, date_ouverture=timezone.localdate())))
         ticket.ensure_share_token()
         _ajouter(ticket, description, donnees)  # le premier message de son fil
-    # Le SAV est déjà prévenu de tout nouveau ticket (``notifications.signals``).
+    # Le SAV est déjà prévenu de tout nouveau ticket (``notifications.signals``) :
+    # une seule alerte par panne.
     return ticket
 
 
@@ -108,6 +110,11 @@ def peut_repondre(ticket):
 def repondre(ticket, texte, photo=None):
     """Ce que le client ajoute, dans le fil du ticket. Le statut ne change pas."""
     _ajouter(ticket, texte, _stocker(photo, ticket.company))
+    _prevenir_reponse(ticket, texte)
+
+
+def _prevenir_reponse(ticket, texte):
+    _prevenir(ticket, f'Le client a répondu — {ticket.reference}', texte[:300])
 
 
 def _ajouter(ticket, texte, donnees):
@@ -117,7 +124,6 @@ def _ajouter(ticket, texte, donnees):
             field=CHAMP_CLIENT, field_label='Message du client', visible_client=True,
             body=texte + ('\n(Photo jointe)' if donnees else ''))
         _joindre(ticket, donnees)
-    _prevenir(ticket, f'Le client a répondu — {ticket.reference}', texte[:300])
 
 
 def auteur_du_message(entree, company):

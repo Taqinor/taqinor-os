@@ -36,6 +36,16 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     expect(screen.getByText('En cours')).toBeInTheDocument()
   })
 
+  it('le message du client garde son sens de lecture ; la mention « photo jointe » est à part', async () => {
+    api.get.mockResolvedValueOnce({ data: {
+      reference: 'SAV-3', statut: 'nouveau', statut_display: 'Nouveau', messages: [
+        { le: '2027-01-02T10:00:00Z', du_client: true, texte: 'Voyant rouge.\n(Photo jointe)' }],
+    } })
+    renderPage('tok-3')
+    expect(await screen.findByText('Voyant rouge.')).toHaveAttribute('dir', 'auto')
+    expect(screen.getByText('(Photo jointe)')).toBeInTheDocument()
+  })
+
   it("affiche un message honnête si le lien est invalide", async () => {
     api.get.mockRejectedValueOnce({
       response: { status: 404, data: { detail: 'Introuvable.' } },
