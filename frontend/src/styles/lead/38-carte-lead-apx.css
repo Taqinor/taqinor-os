@@ -24,7 +24,7 @@
 @media (hover: hover) {
   .lp-page[data-view] .kb-card--lead:hover { transform: none; }
 }
-@media (max-height: 800px) {
+@media (max-height: 1000px) {
   .kb-card--lead { padding: 9px 11px; }
 }
 
@@ -144,8 +144,9 @@
   border-top: 1px solid var(--filet, var(--border));
   font-size: var(--t-13, 0.8125rem);
 }
-@media (max-height: 800px) {
+@media (max-height: 1000px) {
   .kb-card--lead .kb-card-foot { margin-top: 6px; padding-top: 6px; }
+  .kb-card--lead .kb-card-foot > .kb-quoi { line-height: 17px; }
 }
 .kb-card--lead .kb-card-foot > .kb-quoi {
   display: flex;

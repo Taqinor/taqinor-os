@@ -233,6 +233,9 @@ for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['t�
           const cibles = '.lp-page :is(button, a, input, [role="button"], [role="checkbox"], h1, h2, h3, .kb-col-title, .lv-etat, .kb-card)'
           return [...document.querySelectorAll(cibles)].filter((e) => {
             const c = e.getBoundingClientRect()
+            // Ce qui a défilé hors de la zone de vue ne se voit pas : rien à recouvrir.
+            const zone = e.closest('.lp-view-area')?.getBoundingClientRect()
+            if (zone && (c.top >= zone.bottom || zone.bottom <= r.top)) return false
             return c.width && c.height && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top
           }).map((e) => e.textContent.slice(0, 40) || e.className)
         })
@@ -771,11 +774,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   })
 }
 
-// Lot 2 — un rappel dépassé écrit sa date sous l'action : la rangée garde ses 38 px, et 12 rangées restent entières.
+// Lot 2 — un rappel dépassé écrit sa date sous l'action : la rangée garde ses 38 px, et 13 rangées restent entières.
 test.describe('Liste, 1366×768 : le rappel dépassé ne grandit pas la rangée', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
 
-  test('12 rangées entières, action et date écrites en entier', async ({ page }) => {
+  test('13 rangées entières, action et date écrites en entier', async ({ page }) => {
     await page.route(/\/crm\/leads\/\?/, async (route) => {
       const reponse = await route.fetch()
       const corps = await reponse.json()
@@ -809,6 +812,60 @@ test.describe('Liste, 1366×768 : le rappel dépassé ne grandit pas la rangée'
       }
     })
     // La police et le pied arrivent après la première rangée : on lit la page une fois posée.
-    await expect.poll(mesurer).toEqual({ hauteurs: [38], entieres: 12, coupes: 0 })
+    await expect.poll(mesurer).toEqual({ hauteurs: [38], entieres: 13, coupes: 0 })
   })
 })
+
+// L5F-167, 171, 178, 179 — ce que l'écran montre sans défiler, sur des fiches inventées servies à la place des vraies.
+for (const cas of [
+  { nom: 'liste 1440×900', vue: 'liste', ecran: { width: 1440, height: 900 }, haut: 225, entiers: 16 },
+  { nom: 'liste 1366×768', vue: 'liste', ecran: { width: 1366, height: 768 }, haut: 225, entiers: 13 },
+  { nom: 'par étape 1440×900', vue: 'kanban', ecran: { width: 1440, height: 900 }, haut: 225, entiers: 5 },
+  { nom: 'par étape 1366×768', vue: 'kanban', ecran: { width: 1366, height: 768 }, haut: 225, entiers: 4 },
+  { nom: 'téléphone 390×844, sans groupe', vue: 'liste', ecran: { width: 390, height: 844 }, doigt: true, sansGroupe: true, haut: 172, entiers: 8 },
+  // Avec un titre de groupe (44 px), la 8e fiche se voit mais « Nouveau lead » couvre ses boutons.
+  { nom: 'téléphone 390×844, groupé', vue: 'liste', ecran: { width: 390, height: 844 }, doigt: true, haut: 216, entiers: 7 },
+]) {
+  test.describe(`Place donnée aux leads : ${cas.nom}`, () => {
+    test.use({ viewport: cas.ecran, hasTouch: Boolean(cas.doigt), isMobile: Boolean(cas.doigt) })
+
+    test('première fiche haute, et le compte de fiches entières', async ({ page }, info) => {
+      await page.route(/\/crm\/leads\/\?/, async (route) => {
+        const reponse = await route.fetch()
+        const corps = await reponse.json()
+        const modele = corps.results?.[0]
+        if (modele) {
+          corps.results = Array.from({ length: 30 }, (_, i) => ({
+            ...modele, id: 900000 + i, nom: `Place ${i}`, prenom: 'Essai', ville: 'Agadir', stage: 'CONTACTED',
+            is_archived: false, perdu: false, relance_date: null, next_activity: null, prochaine_touche_at: null,
+          }))
+          Object.assign(corps, { count: 30, next: null })
+        }
+        await route.fulfill({ response: reponse, json: corps })
+      })
+      // La liste se mesure avec son titre de groupe, l'ordre le plus haut.
+      await ouvrirLeads(page, cas.vue === 'liste' && !cas.sansGroupe ? 'liste&vue=a_traiter&tri=urgence' : cas.vue)
+      const fiches = page.locator(cas.vue === 'liste' ? 'tr.lv-row' : 'article.kb-card')
+      await expect(fiches.first()).toContainText('Place')
+      const mesurer = () => fiches.evaluateAll((els) => {
+        const entier = (el) => {
+          const b = el.getBoundingClientRect()
+          const dessus = document.elementFromPoint(b.left + b.width / 2, b.bottom - 2)
+          return b.bottom <= window.innerHeight && dessus != null && el.contains(dessus)
+        }
+        // Une fiche cachée par « Nouveau lead » n'est pas entière.
+        const fab = [...document.querySelectorAll('.fab-button')].map((e) => e.getBoundingClientRect())
+          .find((b) => b.height > 0)
+        const gene = (el) => fab && [...el.querySelectorAll('button, a')].some((g) => {
+          const b = g.getBoundingClientRect()
+          return b.bottom > fab.top && b.right > fab.left && b.top < fab.bottom
+        })
+        return { haut: Math.round(els[0].getBoundingClientRect().top), entiers: els.filter((e) => entier(e) && !gene(e)).length }
+      })
+      await expect.poll(async () => (await mesurer()).entiers, 'fiches entières').toBeGreaterThanOrEqual(cas.entiers)
+      const m = await mesurer()
+      noter(info, `${cas.nom} — première fiche (px), fiches entières`, `${m.haut}, ${m.entiers}`)
+      expect(m.haut, 'haut de la première fiche').toBeLessThanOrEqual(cas.haut)
+    })
+  })
+}

@@ -1349,6 +1349,9 @@
     height: calc(100% + 20px);
     margin-bottom: -20px;
   }
+  @media (max-height: 1000px) {
+    .lp-page.crm-jetons:is([data-view="kanban"], [data-view="liste"]):not(.lp-page--fullscreen) { height: calc(100% + 30px); } /* 10 px repris en haut */
+  }
   .lp-page.crm-jetons[data-view="kanban"] .lp-view-area {
     margin-top: 0;
     padding-block: 0;
