@@ -18,6 +18,8 @@ import { enveloppe, pagine } from './paginationTest'
 import { confirmer, renderPage } from './gestes.testHelpers'
 
 beforeEach(() => { portailApi.admin.virementsAnnonces.liste.mockResolvedValue({ data: [] }) })
+import bureau from '../../../../../backend/django_core/apps/portail/contract_samples/bureau_paiements_facture.json'
+
 afterEach(() => { cleanup(); vi.clearAllMocks(); droit.encaisser = true })
 
 const initie = {
@@ -109,5 +111,15 @@ describe('ADOC32 — toutes les pages (paiements)', () => {
     renderPage(<PaiementsFacturePortailAdmin />)
     expect((await screen.findAllByText('1–25 sur 60')).length).toBeGreaterThan(0)
     expect(portailApi.admin.paiementsFacture.liste).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }))
+  })
+})
+
+describe('F12 — le client est nommé', () => {
+  it('sur la ligne et dans la confirmation', async () => {
+    portailApi.admin.paiementsFacture.liste.mockResolvedValue({ data: enveloppe([bureau.exemple]) })
+    renderPage(<PaiementsFacturePortailAdmin />)
+    expect((await screen.findAllByText('Nadia Alaoui')).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getAllByRole('button', { name: /Rapprocher/ })[0])
+    expect(await confirmer('Pas encore')).toHaveTextContent('de Nadia Alaoui')
   })
 })

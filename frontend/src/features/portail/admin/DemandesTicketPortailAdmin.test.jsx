@@ -21,6 +21,7 @@ import PortailAdminPage from './PortailAdminPage'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { enveloppe, pagine } from './paginationTest'
 
+import bureau from '../../../../../backend/django_core/apps/portail/contract_samples/bureau_demandes_ticket.json'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -174,5 +175,15 @@ describe('PT-36 — choisir le ticket dans une liste', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Réessayer' }))[0])
     expect((await screen.findAllByRole('link', { name: /créez-le dans Après-vente/ }))[0]).toHaveAttribute('href', '/sav')
     expect(screen.getAllByRole('button', { name: /Confirmer/ })[0]).toBeDisabled()
+  })
+})
+
+describe('F2 — le texte du client', () => {
+  it('se lit en entier, lignes gardées', async () => {
+    portailApi.admin.demandesTicket.liste.mockResolvedValue({ data: enveloppe([bureau.exemple]) })
+    renderPage(<DemandesTicketPortailAdmin />)
+    const texte = (await screen.findAllByText(/de l’eau coule/))[0]
+    expect(texte.textContent).toBe(bureau.exemple.description)
+    expect(texte.className).toContain('whitespace-pre-wrap')
   })
 })

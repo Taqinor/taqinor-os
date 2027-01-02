@@ -19,6 +19,8 @@ from apps.stock.services import generer_token_portail_fournisseur
 from authentication.models import CustomUser
 
 PUBLIC = '/api/django/public/stock/portail-fournisseur/'
+# La porte compte refuse une date passée : on confirme toujours pour demain.
+DEMAIN = datetime.date.today() + datetime.timedelta(days=1)
 
 
 class ConfirmationCompteTests(TestCase):
@@ -48,7 +50,7 @@ class ConfirmationCompteTests(TestCase):
         self.assertEqual(self.bcf.numero_confirmation_fournisseur or '', '')
 
     def test_numero_101_refuse_400(self):
-        res = self._compte({'date_confirmee': '2026-03-18',
+        res = self._compte({'date_confirmee': DEMAIN.isoformat(),
                             'numero_confirmation': 'x' * 101})
         self.assertEqual(res.status_code, 400, res.data)
         self.assertIn('numero_confirmation_fournisseur', res.data)
@@ -70,18 +72,18 @@ class ConfirmationCompteTests(TestCase):
         self.assertEqual(compte.data, jeton.data)
 
     def test_saisie_valide_reste_200(self):
-        res = self._compte({'date_confirmee': '2026-03-18',
+        res = self._compte({'date_confirmee': DEMAIN.isoformat(),
                             'numero_confirmation': 'ACK-42'})
         self.assertEqual(res.status_code, 200, res.data)
         self.bcf.refresh_from_db()
         self.assertEqual(self.bcf.date_confirmee_fournisseur,
-                         datetime.date(2026, 3, 18))
+                         DEMAIN)
         self.assertEqual(self.bcf.numero_confirmation_fournisseur, 'ACK-42')
 
     def test_bcf_non_envoye_refuse_409(self):
         from apps.stock.models import BonCommandeFournisseur
         self.bcf.statut = BonCommandeFournisseur.Statut.RECU
         self.bcf.save(update_fields=['statut'])
-        res = self._compte({'date_confirmee': '2026-03-18'})
+        res = self._compte({'date_confirmee': DEMAIN.isoformat()})
         self.assertEqual(res.status_code, 409, res.data)
         self._inchange()

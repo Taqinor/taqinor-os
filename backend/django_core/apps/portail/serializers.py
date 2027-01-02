@@ -22,6 +22,7 @@ from core.champs_stricts import EntierNullableEnLecture
 from core.champs_stricts import EntierStrict
 from core.conflit_etat import ConflitEtat
 from core.mixins import SameCompanyFKSerializerMixin
+from core.texte_libre import SansMontantMixin
 
 from apps.records.storage import AttachmentSerializerMixin
 
@@ -108,16 +109,20 @@ def _resoudre_chantier(company, chantier_id):
 class NomLie(serializers.Field):
     """Nom lisible de la fiche liée ``relation`` : « prénom nom » d'une
     personne, référence d'un document ou d'un chantier (avec son client).
-    ``null`` sans fiche liée, ou si elle n'existe plus."""
+    ``null`` sans fiche liée, ou si elle n'existe plus. ``via`` : la relation à
+    suivre d'abord (le client D'UNE facture)."""
 
-    def __init__(self, relation, **kwargs):
+    def __init__(self, relation, via=None, **kwargs):
         self.relation = relation
+        self.via = via
         super().__init__(read_only=True, source='*', **kwargs)
 
     def to_representation(self, obj):
         from apps.installations.nom_client import libelle_chantier, nom_affiche_client
         try:
-            lie = getattr(obj, self.relation)
+            if self.via:
+                obj = getattr(obj, self.via)
+            lie = getattr(obj, self.relation, None)
             if lie is None:
                 return None
             if self.relation in ('client', 'lead'):
@@ -195,10 +200,12 @@ class AcceptationDevisPortailSerializer(serializers.ModelSerializer):
 
     devis_reference = NomLie('devis')
 
+    client_nom = NomLie('client', via='devis')
+
     class Meta:
         model = AcceptationDevisPortail
         fields = [
-            'id', 'devis_id', 'devis_reference', 'option_choisie', 'nom_signataire',
+            'id', 'devis_id', 'client_nom', 'devis_reference', 'option_choisie', 'nom_signataire',
             'signature_ip', 'accepte', 'signe_le', 'date_creation',
         ]
         read_only_fields = [
@@ -217,10 +224,12 @@ class PaiementFacturePortailSerializer(serializers.ModelSerializer):
 
     facture_reference = NomLie('facture')
 
+    client_nom = NomLie('client', via='facture')
+
     class Meta:
         model = PaiementFacturePortail
         fields = [
-            'id', 'facture_id', 'facture_reference', 'montant', 'methode', 'statut', 'reference',
+            'id', 'facture_id', 'client_nom', 'facture_reference', 'montant', 'methode', 'statut', 'reference',
             'paye_le', 'date_creation',
         ]
         read_only_fields = [
@@ -361,7 +370,8 @@ class JalonChantierPortailSerializer(serializers.ModelSerializer):
         read_only_fields = ['ordre', 'cle_phase', 'date_creation']
 
 
-class DemandeTicketPortailSerializer(serializers.ModelSerializer):
+class DemandeTicketPortailSerializer(SansMontantMixin, serializers.ModelSerializer):
+    # F2 — le bureau lit le texte du client ; sans droit sur les montants, ceux-ci sont masqués.
     # WIR95 — voir ``AcceptationDevisPortailSerializer.devis_id`` ci-dessus.
     # ERR-ENF11-FUZZ-PORTAIL — entiers et chaînes STRICTS (400, plus de
     # coercition silencieuse d'un type que le schéma OpenAPI déclare invalide).

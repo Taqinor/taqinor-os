@@ -506,6 +506,8 @@
     detail:texte, equipements:inconnu, m3_jour_estime_devis:inconnu, omissions:inconnu, releves:inconnu
 - frontend/src/api/portailApi.js :: renvoyerIdentifiants -> /api/django/portail/comptes-portail/<>/renvoyer-identifiants
     detail:texte, email:inconnu, email_envoye:inconnu, username:inconnu
+- frontend/src/api/portailApi.js :: repondre -> /api/django/portail/mes-devis/<>/reponse
+    reponse:inconnu
 - frontend/src/api/portailApi.js :: repondreDevis -> /api/django/public/portail/dossier/<>/devis/<>/reponse
     reponse:inconnu
 - frontend/src/api/portailApi.js :: set -> /api/django/portail/ma-preference

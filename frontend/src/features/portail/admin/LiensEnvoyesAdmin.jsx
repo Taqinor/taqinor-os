@@ -102,7 +102,7 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
   }
 
   const columns = [
-    { id: 'client', header: 'Client', width: 170, accessor: (r) => r.client_nom || '—' },
+    { id: 'client_nom', header: 'Client', width: 170, accessor: (r) => r.client_nom || '—' },
     { id: 'lien', header: 'Lien', width: 250, accessor: nomDuLien },
     {
       id: 'etat', header: 'État', width: 200, sortable: false, exportValue: (r) => (r.coupe ? `${etat(r).label} ${parQui(r.coupe)} le ${formatDateTime(r.coupe.le)}` : etat(r).label),
@@ -173,7 +173,8 @@ export default function LiensEnvoyesAdmin({ commerciale = false }) {
                         aria-pressed={vue === i} onClick={() => setVue(i)}>{`${nom} · ${rows.filter(garde).length}`}</Button>
               ))}
             </div>
-            <DataTable data={rows.filter(VUES[vue][1])} columns={columns} getRowId={(r) => `${r.type}-${r.id}`}
+            {/* F4 — la recherche lit row[id de colonne] : le libellé du lien est posé sur la ligne. */}
+            <DataTable data={rows.filter(VUES[vue][1]).map((r) => ({ ...r, lien: nomDuLien(r) }))} columns={columns} getRowId={(r) => `${r.type}-${r.id}`}
                      exportName="liens-envoyes" emptyTitle="Aucun lien" />
           </>
         )}

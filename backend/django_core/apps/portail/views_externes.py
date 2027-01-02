@@ -15,6 +15,10 @@ jamais les chiffres de la société entière.
 Les lectures passent par ``stock.selectors`` / ``crm.selectors`` (jamais un
 import de leurs ``models`` depuis portail — frontière cross-app CLAUDE.md).
 """
+from decimal import Decimal
+
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, inline_serializer,
@@ -170,6 +174,16 @@ class MesBcfPortailFournisseurViewSet(viewsets.ViewSet):
             ConfirmationBcfInvalide, ConfirmationBcfRefusee,
             confirmer_bcf_compte_fournisseur,
         )
+
+        # F10 — une date déjà passée n'est pas une promesse de livraison.
+        try:
+            proposee = parse_date(str(request.data.get('date_confirmee') or ''))
+        except ValueError:
+            proposee = None  # illisible : le cœur stock la refuse avec sa phrase
+        if proposee and proposee < timezone.localdate():
+            return Response({'date_confirmee_fournisseur': [
+                "Cette date est passée : indiquez le jour où vous livrerez, à partir d'aujourd'hui."]},
+                status=status.HTTP_400_BAD_REQUEST)
 
         # ASTK182 — plus aucun parse local : la date et le numéro bruts vont
         # au CŒUR stock (une seule validation pour les deux portes, ASTK181),
@@ -352,6 +366,7 @@ class MesCommissionsPortailLigneSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     date_creation = serializers.DateTimeField(allow_null=True)
     devis_id = serializers.IntegerField(allow_null=True)
+    devis_reference = serializers.CharField(allow_null=True)
     lead_id = serializers.IntegerField(allow_null=True)
     base_ht = serializers.CharField()
     taux = serializers.CharField()
@@ -362,8 +377,8 @@ class MesCommissionsPortailLigneSerializer(serializers.Serializer):
 
 
 class MesCommissionsPortailTotauxSerializer(serializers.Serializer):
-    """Sous-sommes du relevé. Elles s'additionnent au total, par
-    construction : ce sont les mêmes lignes."""
+    """Sous-sommes du relevé. ``total`` = ``due`` + ``payee`` : une commission
+    annulée est listée à part, jamais comptée."""
     due = serializers.CharField()
     payee = serializers.CharField()
     annulee = serializers.CharField()
@@ -434,9 +449,24 @@ class MesCommissionsPortailPartenaireViewSet(viewsets.ViewSet):
         debut, fin, erreur = self._bornes(request)
         if erreur is not None:
             return None, erreur
-        return releve_commissions_partenaire(
+        releve = releve_commissions_partenaire(
             request.user.company, portal_scope_id(request.user),
-            debut=debut, fin=fin), None
+            debut=debut, fin=fin)
+        self._pour_le_partenaire(releve, request.user.company)
+        return releve, None
+
+    @staticmethod
+    def _pour_le_partenaire(releve, company):
+        from apps.ventes.selectors_listes import devis_de_la_societe
+
+        # Une commission annulée n'est pas due : elle reste hors du total du relevé.
+        totaux = releve['totaux']
+        totaux['total'] = str(Decimal(totaux['due']) + Decimal(totaux['payee']))
+        # Le partenaire reconnaît son devis à sa référence (une seule requête).
+        ids = [ligne['devis_id'] for ligne in releve['lignes'] if ligne['devis_id']]
+        references = dict(devis_de_la_societe(company.id, ids).values_list('id', 'reference'))
+        for ligne in releve['lignes']:
+            ligne['devis_reference'] = references.get(ligne['devis_id'])
 
     @extend_schema(parameters=_PARAMS_PERIODE,
                    responses=MesCommissionsPortailReleveSerializer)

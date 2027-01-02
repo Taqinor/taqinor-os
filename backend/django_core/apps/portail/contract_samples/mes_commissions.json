@@ -1,0 +1,31 @@
+{
+  "endpoint": "GET /api/django/portail/partenaire/commissions/",
+  "pourquoi": "NTPRT30 / F9 — relevé du partenaire : le devis par sa référence, total = dues + payées (annulées à part).",
+  "exemple": {
+    "periode": {
+      "debut": null,
+      "fin": null
+    },
+    "lignes": [
+      {
+        "id": 31,
+        "date_creation": "2026-11-04T10:00:00+01:00",
+        "devis_id": 27,
+        "devis_reference": "DEV-202611-0027",
+        "lead_id": null,
+        "base_ht": "254000.00",
+        "taux": "5.00",
+        "montant": "12700.00",
+        "statut": "due",
+        "statut_display": "Due",
+        "paye_le": null
+      }
+    ],
+    "totaux": {
+      "due": "12700.00",
+      "payee": "0",
+      "annulee": "0",
+      "total": "12700.00"
+    }
+  }
+}

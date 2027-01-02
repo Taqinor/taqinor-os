@@ -25,6 +25,7 @@ from apps.installations.models import Installation
 from apps.portail.models import DemandeTicketPortail
 from apps.sav.models import Ticket
 from authentication.models import Company, CustomUser
+from apps.roles.models import Role
 
 _seq = itertools.count(1)
 
@@ -212,3 +213,24 @@ class DemandeTicketLiaisonTests(TestCase):
         self.assertEqual(
             (ligne['statut'], ligne['statut_display'], ligne['motif_refus']),
             ('refusee', 'Refusée', motif))
+
+    def test_montants_tapes_par_le_client_masques_sans_le_droit(self):
+        self.demande.description = 'On m’a facturé 4 500 MAD.\nMerci'
+        self.demande.save(update_fields=['description'])
+        role = Role.objects.create(company=self.co_a, nom='Sans montants', permissions=[
+            'users_voir', 'sav_voir', 'sav_gerer'])
+        lecteur = CustomUser.objects.create_user(
+            username='adoc118-lecteur', password='motdepasse-test-1234', company=self.co_a,
+            role=role)
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(lecteur)}')
+        res = self.api.get(f'{RACINE}{self.demande.id}/')
+        self.assertEqual(res.status_code, 200, res.content)
+        lu = res.json()['description']
+        self.assertNotIn('4 500', lu)
+        self.assertIn('\nMerci', lu)
+        admin = CustomUser.objects.create_user(
+            username='adoc118-admin', password='motdepasse-test-1234',
+            company=self.co_a, role_legacy='admin')
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(admin)}')
+        lu = self.api.get(f'{RACINE}{self.demande.id}/').json()['description']
+        self.assertIn('4 500 MAD', lu)

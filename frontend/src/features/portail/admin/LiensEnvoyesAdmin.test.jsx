@@ -137,3 +137,16 @@ describe('PT-44 — les liens envoyés', () => {
     expect(screen.getAllByRole('link', { name: /Chantier annulé/ })[0]).toHaveAttribute('href', '/chantiers?id=12')
   })
 })
+
+describe('F4 — la recherche', () => {
+  it('trouve par le nom du client puis par la référence du chantier', async () => {
+    ouvrir([suivi, { ...dossier, client: 77, client_nom: 'Autre Personne' }])
+    await screen.findAllByText('Autre Personne')
+    fireEvent.change(screen.getAllByPlaceholderText('Rechercher…')[0], { target: { value: suivi.client_nom } })
+    await waitFor(() => expect(screen.queryByText('Autre Personne')).toBeNull())
+    expect(screen.getAllByText(suivi.client_nom).length).toBeGreaterThan(0)
+    fireEvent.change(screen.getAllByPlaceholderText('Rechercher…')[0], { target: { value: suivi.objet } })
+    await waitFor(() => expect(screen.getAllByText(suivi.client_nom).length).toBeGreaterThan(0))
+    expect(screen.queryByText('Autre Personne')).toBeNull()
+  })
+})

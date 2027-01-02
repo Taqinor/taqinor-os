@@ -174,7 +174,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it("ADRG97 — hors administrateur, l'interrupteur d'un compte révoqué est grisé", async () => {
+  it("ADRG97 — hors administrateur, un compte révoqué n'offre pas d'interrupteur", async () => {
     etatAdmin.admin = false
     portailApi.admin.comptes.liste.mockResolvedValue({
       data: enveloppe([
@@ -183,10 +183,9 @@ describe('ComptesPortailAdmin — PACT96', () => {
       ]),
     })
     renderPage(<ComptesPortailAdmin />)
-    await waitFor(() => expect(screen.getAllByRole('switch').length).toBeGreaterThanOrEqual(2))
-    const revoque = screen.getAllByRole('switch', { name: /Activer le compte revoque@exemple\.ma/ })[0]
+    await waitFor(() => expect(screen.getAllByRole('switch').length).toBeGreaterThanOrEqual(1))
     const actif = screen.getAllByRole('switch', { name: /Révoquer le compte actif@exemple\.ma/ })[0]
-    expect(revoque).toBeDisabled()
+    expect(screen.queryByRole('switch', { name: /Activer le compte revoque@exemple\.ma/ })).toBeNull()
     expect(actif).not.toBeDisabled()
   })
 
@@ -337,15 +336,21 @@ describe('ADOC32 — toutes les pages des comptes portail', () => {
 })
 
 describe('BUR-2 — le responsable sans droit d\'administrateur', () => {
-  it('ferme un accès ; les gestes que le serveur lui refuse sont grisés et expliqués', async () => {
+  it('ferme un accès ; les gestes que le serveur lui refuse ne sont pas proposés, et il lit qui les fait', async () => {
     etatAdmin.admin = false
     portailApi.admin.comptes.liste.mockResolvedValue({ data: enveloppe([{ id: 1, client: 12, client_nom: 'Omar Tazi',
       email: 'o@exemple.ma', identifiant: '', actif: true, derniere_connexion: null, date_creation: '2026-08-01T10:00:00Z' }]) })
     renderPage(<ComptesPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('Omar Tazi').length).toBeGreaterThan(0))
     for (const nom of [/Ouvrir l'accès/, /Copier l'adresse de connexion/]) {
-      screen.getAllByRole('button', { name: nom }).forEach((b) => expect(b).toBeDisabled())
+      expect(screen.queryByRole('button', { name: nom })).toBeNull()
     }
     expect(screen.getByText(/réservés à un administrateur/)).toBeInTheDocument()
+    // F13 — la liste se cherche par le nom du client.
+    fireEvent.change(screen.getByPlaceholderText('Rechercher…'), { target: { value: 'introuvable' } })
+    await waitFor(() => expect(screen.queryByText('Omar Tazi')).toBeNull())
+    fireEvent.change(screen.getAllByPlaceholderText('Rechercher…')[0], { target: { value: 'Tazi' } })
+    // La recherche surligne le mot trouvé : le nom est alors coupé en deux éléments.
+    await waitFor(() => expect(document.body.textContent).toContain('Omar Tazi'))
   })
 })

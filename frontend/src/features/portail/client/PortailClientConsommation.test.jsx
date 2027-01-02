@@ -28,8 +28,13 @@ describe('PortailClientConsommation — ADOC140', () => {
     portailApi.consommation.mockResolvedValue(reponseContrat('portail', 'ma_consommation'))
     renderPage()
     const { points } = exempleContrat('portail', 'ma_consommation')
-    await screen.findByText(points[0].energy_kwh)
-    expect(screen.getByText(points[1].energy_kwh)).toBeTruthy()
+    // F6 — nombres écrits à la française.
+    await screen.findByText('42,5')
+    expect(screen.getByText('39,8')).toBeTruthy()
+    expect(screen.queryByText(points[0].energy_kwh)).toBeNull()
+    expect(screen.getByText(/produit moins que prévu/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Prévenez le service après-vente' }))
+      .toHaveAttribute('href', '/portail/client/sav')
     expect(screen.getByTestId('consommation-alertes').textContent).toBe('1 alerte ouverte')
     expect(portailApi.consommation).toHaveBeenLastCalledWith({})
 
@@ -44,6 +49,7 @@ describe('PortailClientConsommation — ADOC140', () => {
     renderPage()
     expect(await screen.findByText('Suivi de production non raccordé')).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Prévenez le service après-vente' })).toBeNull()
     expect(screen.getByTestId('consommation-alertes').textContent).toBe('Aucune alerte ouverte')
   })
 
