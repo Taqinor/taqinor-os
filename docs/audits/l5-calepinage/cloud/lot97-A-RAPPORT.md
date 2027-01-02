@@ -8,7 +8,7 @@ Quatre tâches, un commit chacune, test rouge d'abord. Deux d'entre elles (L96F-
 |---|---|---|
 | L96F-2 : un seul chiffre « sans batterie » quand une batterie est simulée | `dce64551d9` | serveur |
 | L96F-4 : « démarrage 90 V » sans valeur de fiche | `0bdd05baa8` | écran (3 fichiers) + une commande de liste |
-| L96F-3 : risque de non-démarrage nommé à Résultats en Guidé | `75b7a0606e` | écran (1 fichier + son test) |
+| L96F-3 : risque de non-démarrage nommé à Résultats en Guidé | `75e1bf4500` | écran (1 fichier + son test) |
 | ACAL2147 : un panneau de trop en étude commerciale | `8d9458abe3` | serveur |
 
 ## 1. L96F-2 : la colonne « sans batterie » d'un brouillon (`dce64551d9`)
@@ -53,7 +53,7 @@ L'écran n'a rien à faire de ce champ : il est lu par le devis côté serveur.
 
 **Non vérifié.** Pas vu à l'écran sur le produit qui tourne.
 
-## 3. L96F-3 : le risque de non-démarrage à Résultats, mode Guidé (`75b7a0606e`)
+## 3. L96F-3 : le risque de non-démarrage à Résultats, mode Guidé (`75e1bf4500`)
 
 **Cause.** Le sixième contrôle est bien servi à Résultats (`electrique.verdicts[]`, code `vmp_hot_over_demarrage`, sa phrase dans `raison`). La carte de Résultats ne lisait que `vmp_hot_over_mppt_min`. Aucun champ ne manquait.
 
