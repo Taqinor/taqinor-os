@@ -81,7 +81,11 @@ Défauts trouvés, tous corrigés. Captures (avant correction) dans `captures-se
 | SEM-08 | page de dépôt : « No file chosen » en anglais, encore affiché après le choix | `SEM-08-…` | e2a8603e3f | `PublicDepotPage.test.jsx` |
 | SEM-09 | lien coupé ou échu : la page ne disait pas quoi faire | `SEM-09-…` | 6721883ba2 | `PublicDepotPage.test.jsx` |
 
+SEM-10, trouvé à la lecture après le correctif 90cbbb4ba3 du bureau (donc sans capture) : dans une fiche client en édition, fermer la liste d'envoi, annuler une demande de pièce ou renommer un fichier enregistrait aussi la fiche. Corrigé dans dbf88f7386, test `SEM-10` (`AttachmentsPanel.test.jsx`), vu rouge.
+
 Erreur serveur sur les pièces d'une facture (corrigée par le bureau, 9a7720b0ab) : 1c286ae2cb ouvre les pièces des quinze types de fiche qui en portent et les retrouve par la recherche, plus une facture avec son PDF rangé. Sans le correctif, seule la facture est rouge. Un type ajouté plus tard sans être testé fait échouer ce test.
+
+Contrôles de ce tour : écran 20 656 tests verts ; serveur `ged` + `records` + `trash` 1 677 verts, `installations` 3 603 et `crm` + `documents` 7 284 avec un rouge chacun, dû à la base rapide d'ici qui coupe les migrations (`makemigrations --check` en réglages normaux : aucun changement). Gardes `backend-lint-fast` : 59 vertes. `stage-names` : deux rouges dus à ce poste (pas de PowerShell, et `test_feuille_neuve_jugee_par_les_tests_de_logique_pure`), à confirmer par la CI. Ces passages complets précèdent SEM-10 et la dernière fusion ; depuis, seuls les tests d'écran des pièces, de `ged` et du formulaire client ont été rejoués (223 verts).
 
 Vu, hors de mes fichiers, non corrigé :
 - fiche client au téléphone : ses cinq boutons du bas prennent la moitié de la fenêtre ;
