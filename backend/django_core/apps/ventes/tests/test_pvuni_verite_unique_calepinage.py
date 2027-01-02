@@ -23,6 +23,7 @@ Run:
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.ventes.tests.test_pvuni_verite_unique_calepinage"
 """
+import contextlib
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -1063,6 +1064,13 @@ class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
         rafraichir_etudes_du_devis(Devis.objects.get(pk=self.devis.pk), force=True)
         return build_quote_data(Devis.objects.get(pk=self.devis.pk), {})['eco_s_ann']
 
+    def _carte_tailles(self):
+        """L96F-5 — l'économie « sans batterie » de la carte « Devis officiel » de l'écran des tailles."""
+        reponse = self.api.get('/api/django/ventes/devis/%d/offres-tailles/' % self.devis.pk)
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        officiel = next(o for o in reponse.json()['offres_tailles']['offres'] if o['est_le_devis'])
+        return round(officiel['sans']['economie_annuelle_mad'])
+
     def _carte_du_lead(self):
         from apps.ventes.conception.service import relancer
 
@@ -1070,9 +1078,10 @@ class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
                  calepinage_id=self.corps['calepinage'], forcer=True)
         return self._economie(self.api.get('/api/django/ventes/conception/%s/' % self.devis.lead_id).json(), 'sans')
 
-    def _simulation_sans_batterie(self, facteur=1.05):
+    def _simulation_sans_batterie(self, facteur=1.05, batterie=None):
         """Le bilan heure par heure du calepinage sans batterie : ``facteur`` d'autoconsommation de plus que les douze
-        journées types du devis. Rend ``(bilan servi, bouchons des deux lectures)``."""
+        journées types du devis. Rend les bouchons des deux lectures. ``batterie`` : le bilan de la batterie
+        simulée au même calepinage (L96F-2), servi à côté."""
         mois = [{'mois': m['mois'], 'consommation_kwh': m['consommation_kwh'], 'production_kwh': m['production_kwh'],
                  'autoconsomme_kwh': m['autoconsomme_sans_kwh'] * facteur,
                  'export_reseau_kwh': m['production_kwh'] - m['autoconsomme_sans_kwh'] * facteur,
@@ -1080,9 +1089,30 @@ class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
                 for m in self.journees['mois']]
         servi = {'perime': False, 'par_mois': mois, 'energie': {cle: sum(m[cle] for m in mois) for cle in (
             'production_kwh', 'consommation_kwh', 'autoconsomme_kwh')}}
+        simulee = batterie
         return (patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
-                      side_effect=lambda *a, batterie=False: None if batterie else servi),
-                patch('apps.ventes.selectors_calepinage.bilan_sans_batterie_du_calepinage', return_value=servi))
+                      side_effect=lambda *a, batterie=False: simulee if batterie else servi),
+                patch('apps.ventes.selectors_calepinage.bilan_sans_batterie_du_calepinage', return_value=servi),
+                patch('apps.ventes.selectors_calepinage.bilan_batterie_du_calepinage', return_value=simulee))
+
+    def test_l96f2_la_colonne_sans_batterie_garde_son_chiffre_quand_une_batterie_est_simulee(self):
+        """L96F-2 (D-ACAL-416) — brouillon à deux options : une batterie simulée au calepinage ne change pas la
+        colonne « sans batterie » (5 814 MAD/an avant, 5 538 au PDF et 5 550 à la tuile et au lead après). Le même
+        chiffre au PDF, à la carte du lead et à l'aperçu, batterie simulée ou non."""
+        self._document()
+        self.journees = Devis.objects.get(pk=self.devis.pk).etude_params['etude_horaire_sans']
+        lus = {}
+        for nom, simulee in (('sans batterie simulée', None), ('batterie simulée', {
+                'perime': False, 'capacite_utile_kwh': 4.6, 'energie_restituee_kwh': 900.0, 'strategie': 'autoconso',
+                'energie': {'production_kwh': 1.0, 'consommation_kwh': 1.0, 'autoconsomme_kwh': 1.0}})):
+            with contextlib.ExitStack() as pile:
+                for bouchon in self._simulation_sans_batterie(batterie=simulee):
+                    pile.enter_context(bouchon)
+                lus.update({nom + ' : PDF': self._document(), nom + ' : carte du lead': self._carte_du_lead(),
+                            nom + ' : carte « Tailles »': self._carte_tailles(),
+                            nom + ' : aperçu': self._economie(
+                                self._apercu(imposes=self.sans, imposes_avec=self.avec), 'sans')})
+        self.assertEqual(lus, dict.fromkeys(lus, lus['sans batterie simulée : PDF']))
 
     def test_d_acal_416_brouillon_un_seul_calcul_sans_batterie_a_l_apercu_au_pdf_et_sur_la_carte_du_lead(self):
         """D-ACAL-416 (L93K-4) — la colonne « sans batterie » d'un brouillon à deux options lit la simulation heure par
@@ -1090,7 +1120,7 @@ class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
         le même chiffre (5 550 d'un côté, 5 814 de l'autre avant). À deux tailles comme à une seule."""
         journees = self._document()
         self.journees = Devis.objects.get(pk=self.devis.pk).etude_params['etude_horaire_sans']
-        lecture_pose, lecture_devis = self._simulation_sans_batterie()
+        lecture_pose, lecture_devis, _batterie = self._simulation_sans_batterie()
         with lecture_pose, lecture_devis:
             lus = {'PDF': self._document(), 'carte du lead': self._carte_du_lead(),
                    'aperçu': self._economie(self._apercu(imposes=self.sans, deux_options=True), 'sans'),
@@ -1121,15 +1151,15 @@ class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
         for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE):
             envoyer(statut)
             parti = self._document()
-            lecture_pose, lecture_devis = self._simulation_sans_batterie()
+            lecture_pose, lecture_devis, _batterie = self._simulation_sans_batterie()
             with lecture_pose, lecture_devis:
                 self.assertEqual(self._document(), parti, statut)
         Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.BROUILLON)
-        lecture_pose, lecture_devis = self._simulation_sans_batterie()
+        lecture_pose, lecture_devis, _batterie = self._simulation_sans_batterie()
         with lecture_pose, lecture_devis:
             simulee = self._document()
             envoyer(Devis.Statut.ENVOYE)
         self.assertGreater(simulee, journees)
-        lecture_pose, lecture_devis = self._simulation_sans_batterie(1.02)
+        lecture_pose, lecture_devis, _batterie = self._simulation_sans_batterie(1.02)
         with lecture_pose, lecture_devis:
             self.assertEqual(self._document(), simulee)

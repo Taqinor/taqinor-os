@@ -78,14 +78,20 @@ def _bilan_batterie(resultat):
 
 
 def _bilan_sans_batterie(resultat):
-    """D-ACAL-324 — ``{perime, energie, par_mois}`` du résultat servi d'un calepinage SANS
-    batterie ; ``None`` sans bilan, ou quand une batterie y est simulée. Ni taux ni
-    définition : ils dépendent de la conception du lead, pas de la simulation."""
-    if not isinstance(resultat, dict) or isinstance((resultat.get('batterie') or {}).get('total'), dict):
+    """D-ACAL-324 — ``{perime, energie, par_mois}`` du bilan SANS batterie du résultat servi ; ``None`` sans
+    bilan. Ni taux ni définition : ils dépendent de la conception du lead, pas de la simulation.
+    L96F-2 (D-ACAL-416) — quand une batterie est simulée, le bilan de la même série sans elle
+    (``autoconsommation.sans_batterie``, publié à côté) : la colonne « sans batterie » du devis garde la méthode
+    heure par heure. Une simulation rangée avant cette règle ne le porte pas : ``None``, rien n'est inventé."""
+    if not isinstance(resultat, dict):
         return None
     autoconso = resultat.get('autoconsommation')
     if not isinstance(autoconso, dict) or autoconso.get('motif_absence'):
         return None
+    if isinstance((resultat.get('batterie') or {}).get('total'), dict):
+        autoconso = autoconso.get('sans_batterie')
+        if not isinstance(autoconso, dict):
+            return None
     energie, par_mois = autoconso.get('energie'), autoconso.get('par_mois')
     if not isinstance(energie, dict) or energie.get('apres_batterie') or not isinstance(par_mois, list):
         return None
