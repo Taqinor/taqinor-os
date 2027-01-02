@@ -188,7 +188,7 @@ describe('a11y (YHARD8) — dialogue Radix + formulaire + navigation principale'
 
   it('Header : le menu utilisateur (Radix DropdownMenu) est navigable au clavier et garde les hooks e2e existants', async () => {
     const store = configureStore({
-      reducer: { auth: (s = { user: { username: 'reda', email: 'r@x.ma' } }) => s },
+      reducer: { auth: (s = { user: { username: 'reda', email: 'r@x.ma' }, role: 'admin' }) => s },
     })
     const { container } = render(
       <Provider store={store}>

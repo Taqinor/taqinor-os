@@ -17,8 +17,12 @@ from core.conflit_etat import ConflitEtat
 from core.parseurs import sans_nul
 from core.pdf import render_pdf
 
-from .models import LIFECYCLE_OBSOLETE, Cabinet, Document, DocumentVersion, Folder, RoutageDocumentaire
+from .liens import fin_de_lien
+from .models import (
+    LIFECYCLE_OBSOLETE, Cabinet, DepotPublic, Document, DocumentVersion, Folder, RoutageDocumentaire,
+)
 from .pdf_etat import ouvrir_pdf_exploitable
+from .pieces_comptables import nature as nature_comptable
 
 logger = logging.getLogger(__name__)
 
@@ -1931,7 +1935,7 @@ def create_partage(*, document, company, created_by=None, expires_at=None,
     partage = PartageGed(
         company=company,
         document=document,
-        expires_at=expires_at,
+        expires_at=fin_de_lien(expires_at),
         quota_max=quota_max,
         watermark=watermark,
         created_by=created_by,
@@ -2678,7 +2682,9 @@ def purger_corbeille_echue(company, *, grace_days=None, now=None, apply=False):
     ids = []
     for document in candidats:
         # Garde légale RE-vérifiée par document (état au moment de la purge).
-        if document.est_archive_legalement or document.est_sous_legal_hold:
+        # DT-07 — une pièce comptable reste elle aussi en corbeille.
+        if (document.est_archive_legalement or document.est_sous_legal_hold
+                or nature_comptable(document)):
             proteges += 1
             continue
         if apply:
@@ -5025,12 +5031,11 @@ def create_depot_public(*, folder, company, created_by=None, message='',
                         quota_octets=None):
     """XGED7 — Crée un lien de dépôt public sur `folder` (société posée côté
     serveur, jamais lue du corps)."""
-    from .models import DepotPublic
     if folder.company_id != getattr(company, 'id', company):
         raise ValueError("Le dossier doit appartenir à la même société.")
     return DepotPublic.objects.create(
         company=company, folder=folder, created_by=created_by,
-        message=message or '', expires_at=expires_at,
+        message=message or '', expires_at=fin_de_lien(expires_at),
         quota_fichiers=quota_fichiers, quota_octets=quota_octets)
 
 
@@ -5049,7 +5054,6 @@ def resolve_depot_public(token):
     confiance à une société/identité venue de la requête — tout est résolu
     DEPUIS le jeton (le jeton ne référence qu'un seul dossier d'une seule
     société)."""
-    from .models import DepotPublic
     depot = DepotPublic.objects.filter(token=token).select_related(
         'folder', 'company').first()
     if depot is None or not depot.actif:
@@ -5074,7 +5078,6 @@ def deposer_via_lien_public(depot, *, file_key, filename='', size=0, mime='',
     chose que le formulaire de dépôt)."""
     from django.db import transaction as _tx
 
-    from .models import DepotPublic
     with _tx.atomic():
         d = DepotPublic.objects.select_for_update().get(pk=depot.pk)
         if not d.is_accessible or d.folder.company_id != d.company_id:
@@ -6287,9 +6290,11 @@ def executer_demande_disposition(demande, *, user):
             # ADOC22 — archivé légalement entre-temps : ni détruit ni
             # ré-archivé ; compté « ignoré », la demande ne reste plus bloquée.
             # ADOC179 — idem pour un « archiver » sur un document en corbeille.
+            # DT-07 — et pour un « détruire » sur une pièce comptable.
             if _document_archive_legalement(document) or (
-                    demande.action == DISPOSITION_ACTION_ARCHIVER
-                    and document.supprime_le is not None):
+                    document.supprime_le is not None
+                    if demande.action == DISPOSITION_ACTION_ARCHIVER
+                    else nature_comptable(document)):
                 ignores += 1
                 continue
             if demande.action == DISPOSITION_ACTION_ARCHIVER:
@@ -6314,8 +6319,7 @@ def executer_demande_disposition(demande, *, user):
             except Exception:  # pragma: no cover - défensif.
                 logger.warning("ged.executer_demande_disposition : exception ignorée", exc_info=True)
                 politique = None
-            nom_doc = document.nom
-            doc_pk = document.pk
+            nom_doc, doc_pk = document.nom, document.pk
             # ADOC29 — binaire effacé (clés non partagées) AVANT le
             # certificat ; un échec du stockage annule toute l'exécution.
             cles = _cles_binaires_exclusives(document)
@@ -6332,7 +6336,7 @@ def executer_demande_disposition(demande, *, user):
         champs = ['statut', 'executee_le', 'updated_at']
         if ignores:
             note = (f'{ignores} document(s) ignoré(s) : archivé(s) '
-                    f'légalement ou en corbeille.')
+                    f'légalement, en corbeille ou pièce(s) comptable(s).')
             demande.commentaire = (
                 f'{demande.commentaire}\n{note}'.strip()
                 if demande.commentaire else note)

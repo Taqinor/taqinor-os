@@ -16,6 +16,7 @@
 // AUCUNE valeur n'y est préremplie : un champ vide reste vide, et chaque bloc
 // porte ses champs source/date. Un refus (avant envoi ou 400 du serveur, clé =
 // nom du champ) s'affiche SOUS le champ fautif, et un bandeau le nomme.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useCallback, useEffect, useState } from 'react'
 import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
@@ -28,7 +29,8 @@ import { toast } from '../../ui/confirm'
 // VX233 — feed d'audit extrait, verrouillé sur la section « tarification ».
 import SettingsAuditFeed from './SettingsAuditFeed'
 import { useHasPermission } from '../../hooks/useHasPermission'
-import { toastErreurNonAffichee } from '../../lib/toast'
+import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
 
 // Champ numérique étiqueté + indice. step="any" : la frappe reste souveraine.
 function NumField({ label, value, onChange, hint, suffix }) {
@@ -52,7 +54,7 @@ export default function TarificationSection() {
   const [tiers, setTiers] = useState([])
   const [version, setVersion] = useState(1)
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const peutModifier = useCanModifierParametres() // TP-42
   // VX233 — historique de la tarification, révélé à la demande.
   const [showHistory, setShowHistory] = useState(false)
   // ALEC28 (D-ALEC-3) — l'historique lit le journal : `journal_activite_voir`.
@@ -69,6 +71,9 @@ export default function TarificationSection() {
   const [ci, setCi] = useState(null)
   // AERR56 — lecture rejetée : jamais de formulaire de repli enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
+  const { resultat, reussir, echouer, effacer } =
+    useResultatEnregistrement([form, tiers, lot5, pompage, ci])
+  const recaler = useBrouillonGarde([form, tiers, lot5, pompage, ci])
 
   const charger = useCallback(() => {
     parametresApi.getTariffSettings()
@@ -102,9 +107,10 @@ export default function TarificationSection() {
         setLot5(lot5DepuisServeur(d))
         setPompage(pompageDepuisServeur(d))
         setCi(ciDepuisServeur(d))
+        recaler()
       })
       .catch(() => setLectureEchouee(true))
-  }, [])
+  }, [recaler])
   useEffect(() => { charger() }, [charger])
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
@@ -243,17 +249,18 @@ export default function TarificationSection() {
       if (pompage && res.data) setPompage(pompageDepuisServeur(res.data))
       if (ci && res.data) setCi(ciDepuisServeur(res.data))
       setErreurs({})
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
+      recaler()
+      reussir()
     } catch (e) {
       // CALX72 — un 400 (champ vers message) atterrit SOUS le champ nommé.
       const parChamp = e?.response?.status === 400
         ? erreursDuServeur(e.response.data) : {}
       if (Object.keys(parChamp).length) {
+        effacer()
         setErreurs(parChamp)
         toast.error(`Non enregistré : ${Object.keys(parChamp).length} champ(s) à corriger.`)
       } else {
-        toastErreurNonAffichee(e, 'Enregistrement impossible.') // le toast global parle
+        echouer(e)
       }
     } finally {
       setSaving(false)
@@ -467,8 +474,8 @@ export default function TarificationSection() {
         </div>
       )}
 
-      <BoutonEnregistrer save={save} saving={saving} saved={saved}
-        desactive={lectureEchouee} />
+      <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
+        lectureSeule={!peutModifier} desactive={lectureEchouee} portee="tarification" />
 
       {/* VX233 — historique des changements de la TARIFICATION (section
           « tarification » seule) : qui a changé le barème/ROI, quand,
@@ -816,11 +823,11 @@ function GrilleHoraire({ saison, onChange }) {
   return (
     <fieldset className="space-y-1.5">
       <legend className="text-[12px] font-medium text-foreground">{saison.label}</legend>
-      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8 lg:grid-cols-12">
+      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-8">
         {HEURES.map(h => (
           <label key={h} className="block">
             <span className="block text-[10.5px] text-muted-foreground">{hh(h)}</span>
-            <Input sanitize="off" value={saison.cellules[h]}
+            <Input sanitize="off" className="px-1.5" value={saison.cellules[h]}
               aria-label={`Tranche ${saison.label} ${hh(h)}`}
               onChange={e => onChange(h, e.target.value)} />
           </label>

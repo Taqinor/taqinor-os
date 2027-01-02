@@ -47,11 +47,13 @@ propre clé désormais, doctrine « un EventType = un fait métier ») + le lien
   - ``notifier_jalon_a_facturer`` → TRANCHE_A_FACTURER,
     ``/chantiers?id=<pk>``.
 """
+import re
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -573,7 +575,7 @@ class SweepLinkTests(TestCase):
 
         _sweep_da_soumise_stale(self.company)
         notif = Notification.objects.get(event_type=EventType.DA_SOUMISE_STALE)
-        self.assertEqual(notif.link, f'/chantiers/demandes-achat?demande={da.pk}')
+        self.assertEqual(notif.link, f'/chantiers/demandes-achat?da={da.pk}')
         self.assertNotIn('/installations/demandes-achat', notif.link)
 
     def test_sav_activite_due_link_lands_on_sav_with_id(self):
@@ -594,3 +596,122 @@ class SweepLinkTests(TestCase):
         notif = Notification.objects.get(event_type=EventType.SAV_ACTIVITE_DUE)
         self.assertEqual(notif.link, f'/sav?id={ticket.pk}')
         self.assertNotIn('/sav/tickets/', notif.link)
+
+
+RACINE = Path(__file__).resolve().parents[4]
+FRONT = RACINE / 'frontend' / 'src'
+BACK = RACINE / 'backend' / 'django_core'
+LIEN_EMIS = re.compile(
+    r"""\b(?:link|lien|lien_[a-z]+)\s*=\s*\(?\s*f?(['"])(/[^'"]*)""")
+
+
+def _routes_du_front():
+    fichiers = [*FRONT.glob('features/*/module.config.jsx'),
+                FRONT / 'router' / 'index.jsx']
+    chemins = set()
+    for fichier in fichiers:
+        chemins.update(re.findall(
+            r"""path:\s*['"](/[^'"]*)""", fichier.read_text('utf-8')))
+    return [re.compile('^' + re.sub(r':[A-Za-z]+', '[^/]+', chemin) + '/?$')
+            for chemin in chemins]
+
+
+def _liens_emis():
+    """{lien type: fichier} de tous les ``link=``/``lien=`` du backend."""
+    emis = {}
+    for dossier in ('apps', 'core', 'authentication'):
+        for fichier in (BACK / dossier).rglob('*.py'):
+            if 'migrations' in fichier.parts or 'test' in str(
+                    fichier.relative_to(BACK)):
+                continue
+            for _, lien in LIEN_EMIS.findall(fichier.read_text('utf-8')):
+                lien = re.sub(r'\{[^}]*\}?', '1', lien).replace('%d', '1')
+                emis[lien] = str(fichier.relative_to(BACK))
+    return emis
+
+
+class LiensVersUnEcranTests(SimpleTestCase):
+    """NT-08 / NT-09 — aucun lien ne mène à « Page introuvable »."""
+
+    def setUp(self):
+        routes = _routes_du_front()
+        self.existe = lambda lien: any(
+            route.match(lien.split('?')[0]) for route in routes)
+
+    def test_chaque_lien_emis_a_une_route(self):
+        from .liens import normaliser
+        emis = _liens_emis()
+        self.assertGreater(len(emis), 50)
+        morts = {lien: fichier for lien, fichier in emis.items()
+                 if normaliser(lien) and not self.existe(normaliser(lien))}
+        self.assertEqual(morts, {})
+
+    def test_chaque_type_sans_lien_a_une_destination(self):
+        from .liens import DESTINATIONS, SANS_PAGE
+        self.assertEqual(
+            set(EventType.values) - set(DESTINATIONS) - SANS_PAGE, set())
+        self.assertEqual(set(DESTINATIONS) & SANS_PAGE, set())
+        self.assertEqual(
+            [d for d in DESTINATIONS.values() if not self.existe(d)], [])
+
+    def test_les_anciens_liens_ouvrent_la_fiche(self):
+        from .liens import normaliser
+        attendus = {
+            '/crm?client=7': '/crm?id=7',
+            '/sav/tickets/7': '/sav?id=7',
+            '/approbations/workflow/7': '/approbations?source=workflow',
+            '/chantiers/demandes-achat?demande=7':
+                '/chantiers/demandes-achat?da=7',
+            'stock-relance-bcf-7-2027-01-01':
+                '/stock/bons-commande-fournisseur',
+            'stock-reappro-1-2027-01-01': '/stock',
+            '/crm/leads?lead=7': '/crm/leads?lead=7',
+        }
+        self.assertEqual({a: normaliser(a) for a in attendus}, attendus)
+
+
+class LienServiTests(TestCase):
+    """NT-08 / NT-09 — ce que la cloche reçoit, droits compris."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Liens', slug='nt-liens')
+        self.responsable = User.objects.create_user(
+            username='nt08-resp', password='x', company=self.company,
+            role_legacy='responsable')
+        self.limite = User.objects.create_user(
+            username='nt08-limite', password='x', company=self.company,
+            role_legacy='normal')
+
+    def lien_servi(self, user, event_type, link=''):
+        ligne = Notification.objects.create(
+            company=self.company, recipient=user, event_type=event_type,
+            title='T', link=link)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        rep = api.get(
+            f'/api/django/notifications/notifications/{ligne.pk}/')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        return rep.data['link']
+
+    def test_une_notification_deja_recue_est_reparee(self):
+        self.assertEqual(self.lien_servi(
+            self.responsable, EventType.SAV_TICKET_OPENED,
+            '/sav/tickets/12'), '/sav?id=12')
+        self.assertEqual(self.lien_servi(
+            self.responsable, EventType.BCF_LATE),
+            '/stock/bons-commande-fournisseur')
+
+    def test_nouvel_appareil_ouvre_mes_appareils_et_dit_quoi_faire(self):
+        from authentication.device import note_login_device
+        from authentication.models import UserSession
+        for user in (self.responsable, self.limite):
+            session = UserSession.objects.create(
+                user=user, company=self.company, jti=f'nt09-{user.pk}',
+                user_agent='Navigateur inconnu')
+            self.assertTrue(note_login_device(user, session))
+            ligne = Notification.objects.get(
+                recipient=user, event_type=EventType.SECURITY_ALERT)
+            self.assertIn('prévenez tout de suite', ligne.body)
+            self.assertEqual(self.lien_servi(
+                user, ligne.event_type, ligne.link), '/mes-appareils')

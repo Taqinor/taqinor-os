@@ -31,6 +31,15 @@ export function reinitialiserBadgeTaches() {
   suivante = null
 }
 
+// ATCH11 — poste partagé : rien du compte qui part ne reste, ni à l'écran ni sur l'icône
+if (typeof window !== 'undefined') {
+  window.addEventListener('taqinor:auth-logout', () => {
+    reinitialiserBadgeTaches()
+    ecouteurs.forEach((fn) => fn(VIDE))
+    poserBadgeApp(0)
+  })
+}
+
 /** Pose le nombre sur l'icône de l'app : rien si le navigateur n'a pas l'API, effacé à 0. */
 export async function poserBadgeApp(n, nav = typeof navigator === 'undefined' ? null : navigator) {
   if (!nav) return false
@@ -51,7 +60,7 @@ function lancer() {
   enVol = lireBadge()
     .then(async (badge) => {
       const direct = badge.data?.a_trier
-      const journee = Number.isInteger(direct) ? null : await lireAujourdhui()
+      const journee = Number.isInteger(direct) ? null : await lireAujourdhui(undefined, { suppressErrorToast: true })
       return [badge, journee, direct]
     })
     .then(([badge, journee, direct]) => {

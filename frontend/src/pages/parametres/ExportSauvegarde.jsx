@@ -3,9 +3,6 @@ import { Download, Archive, Settings, Upload } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
 import {
   Card, CardContent, Button, Checkbox, Segmented, Spinner, toast,
-  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel,
-  AlertDialogAction,
 } from '../../ui'
 import api from '../../api/axios'
 import importApi, { downloadBlob, filenameFromResponse } from '../../api/importApi'
@@ -14,23 +11,59 @@ import { todayLocalIso } from '../../lib/dateLocale'
 // ADEV73 — date du jour à Casablanca (jamais la veille UTC entre minuit et 01 h).
 const today = () => todayLocalIso()
 
-// VX235(c) — les 6 catégories que `config-import/?mode=overwrite` peut
-// ÉCRASER (apps/parametres/views_config.py::config_export) — labels FR pour
-// l'aperçu de la confirmation destructive.
-const CFG_CATEGORY_LABELS = {
-  profile: 'Profil (société)',
-  document_templates: 'Modèles de documents',
-  roles: 'Rôles personnalisés',
-  message_templates: 'Modèles de message',
-  automation_rules: "Règles d'automatisation",
-  statuts: 'Statuts',
+const REFUS_FICHIER = 'Fichier de configuration invalide ou import refusé.'
+const FICHIER_CHANGE = 'Le contenu à importer a changé depuis l’aperçu. '
+  + 'Vérifiez de nouveau avant d’importer.'
+
+// TP-44 — `dry_run=1` : le serveur dit ce qu'il ferait, sans rien écrire.
+const urlImport = (params, overwrite) => {
+  const q = new URLSearchParams(params)
+  if (overwrite) q.set('mode', 'overwrite')
+  return `/parametres/config-import/?${q}`
 }
 
-function nonEmpty(value) {
-  if (value == null) return false
-  if (Array.isArray(value)) return value.length > 0
-  if (typeof value === 'object') return Object.keys(value).length > 0
-  return true
+const ACTIONS = [['cree', 'Sera créé'], ['change', 'Sera changé'], ['ignore', 'Sera ignoré']]
+
+function Liste({ titre, lignes }) {
+  if (lignes.length === 0) return null
+  return (
+    <div>
+      <p className="font-medium">{`${titre} (${lignes.length})`}</p>
+      <ul className="ml-1 list-disc pl-4">
+        {lignes.map((texte, i) => <li key={`${i}-${texte}`}>{texte}</li>)}
+      </ul>
+    </div>
+  )
+}
+
+function ApercuImport({ pending, busy, onImporter, onAbandonner }) {
+  const { details = [], refus = [] } = pending.apercu
+  const ecrit = refus.length === 0 && details.some((d) => d.action !== 'ignore')
+  return (
+    <div role="region" aria-label="Aperçu de l’import"
+         className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+      <p className="font-semibold">Aperçu de l’import : rien n’est encore écrit.</p>
+      {pending.perime && <p role="alert" className="text-destructive">{FICHIER_CHANGE}</p>}
+      <Liste titre="Refusé" lignes={refus.map((r) => `${r.lieu} : ${r.message}`)} />
+      {ACTIONS.map(([action, titre]) => (
+        <Liste key={action} titre={titre}
+               lignes={details.filter((d) => d.action === action).map((d) => d.libelle)} />
+      ))}
+      {refus.length > 0 && <p>Corrigez le fichier, puis choisissez-le de nouveau.</p>}
+      {refus.length === 0 && !ecrit && <p>Rien à créer ni à changer.</p>}
+      <div className="flex flex-wrap gap-2">
+        {ecrit && (
+          <Button type="button" variant={pending.overwrite ? 'destructive' : 'outline'}
+                  loading={busy} onClick={onImporter}>
+            {pending.overwrite ? 'Écraser et importer' : 'Importer la configuration'}
+          </Button>
+        )}
+        <Button type="button" variant="ghost" onClick={onAbandonner}>
+          Abandonner l’import
+        </Button>
+      </div>
+    </div>
+  )
 }
 
 // N97 — Export configurable & sauvegarde complète (admin uniquement).
@@ -62,48 +95,68 @@ export default function ExportSauvegarde() {
     } finally { setCfgBusy(false) }
   }
 
-  // VX235(c) — `mode=overwrite` s'exécutait au simple choix de fichier, gardé
-  // par UNE case à cocher HTML native : zéro AlertDialog, zéro aperçu des
-  // catégories réellement écrasées. En mode « écraser », le fichier est
-  // d'abord PARSÉ et son aperçu affiché dans une AlertDialog destructive
-  // avant tout POST ; le mode « fusionner » (additif, jamais destructif)
-  // continue d'importer immédiatement, inchangé.
-  const [cfgPending, setCfgPending] = useState(null) // { bundle } | null
+  // TP-44 — jamais d'écriture au simple choix du fichier : un aperçu d'abord,
+  // puis un second geste qui applique ce qui a été montré.
+  const [cfgPending, setCfgPending] = useState(null)
 
-  const doImport = async (bundle, overwrite) => {
+  const montrerApercu = async (file, texte, overwrite) => {
     setCfgBusy(true)
     try {
-      const mode = overwrite ? '?mode=overwrite' : ''
-      await api.post(`/parametres/config-import/${mode}`, bundle)
-      toast.success('Configuration importée.')
+      const { data } = await api.post(
+        urlImport({ dry_run: '1' }, overwrite), JSON.parse(texte))
+      setCfgPending({ file, texte, overwrite, apercu: data })
     } catch {
-      toast.error('Fichier de configuration invalide ou import refusé.')
-    } finally {
-      setCfgBusy(false)
-      if (cfgFileRef.current) cfgFileRef.current.value = ''
-    }
+      setCfgPending(null)
+      toast.error(REFUS_FICHIER)
+    } finally { setCfgBusy(false) }
   }
 
   const importConfig = async (file) => {
     if (!file) return
+    setCfgPending(null)
     try {
-      const text = await file.text()
-      const bundle = JSON.parse(text)
-      if (cfgOverwrite) {
-        setCfgPending({ bundle })
-        return
-      }
-      await doImport(bundle, false)
+      await montrerApercu(file, await file.text(), cfgOverwrite)
     } catch {
-      toast.error('Fichier de configuration invalide ou import refusé.')
+      toast.error(REFUS_FICHIER)
+    } finally {
+      // Le même fichier, corrigé, doit pouvoir être choisi de nouveau.
       if (cfgFileRef.current) cfgFileRef.current.value = ''
     }
   }
 
-  const confirmImportOverwrite = () => {
-    const bundle = cfgPending?.bundle
-    setCfgPending(null)
-    if (bundle) doImport(bundle, true)
+  const changerEcrasement = (overwrite) => {
+    setCfgOverwrite(overwrite)
+    if (cfgPending) montrerApercu(cfgPending.file, cfgPending.texte, overwrite)
+  }
+
+  const confirmerImport = async () => {
+    const { file, texte, overwrite, apercu } = cfgPending
+    let actuel
+    try {
+      actuel = await file.text()
+    } catch {
+      setCfgPending(null)
+      toast.error('Le fichier a changé. Choisissez-le de nouveau.')
+      return
+    }
+    if (actuel !== texte) {
+      await montrerApercu(file, actuel, overwrite)
+      setCfgPending((p) => p && { ...p, perime: true })
+      return
+    }
+    setCfgBusy(true)
+    try {
+      await api.post(
+        urlImport({ empreinte: apercu.empreinte }, overwrite), JSON.parse(texte))
+      setCfgPending(null)
+      toast.success('Configuration importée.')
+    } catch (e) {
+      if (e?.response?.status === 409) {
+        setCfgPending({ file, texte, overwrite, apercu: e.response.data, perime: true })
+      } else {
+        toast.error(REFUS_FICHIER)
+      }
+    } finally { setCfgBusy(false) }
   }
 
   useEffect(() => {
@@ -272,6 +325,7 @@ export default function ExportSauvegarde() {
             d’automatisation, statuts, textes de documents) — jamais les
             secrets (RIB, clés) ni les données métier. L’import est additif :
             « fusionner » n’écrase rien, « écraser » met à jour l’existant.
+            Un aperçu s’affiche avant toute écriture.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" onClick={exportConfig} loading={cfgBusy}>
@@ -291,43 +345,16 @@ export default function ExportSauvegarde() {
             </Button>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <input type="checkbox" checked={cfgOverwrite}
-                     onChange={(e) => setCfgOverwrite(e.target.checked)} />
+                     onChange={(e) => changerEcrasement(e.target.checked)} />
               Écraser l’existant
             </label>
           </div>
+          {cfgPending && (
+            <ApercuImport pending={cfgPending} busy={cfgBusy}
+              onImporter={confirmerImport} onAbandonner={() => setCfgPending(null)} />
+          )}
         </CardContent>
       </Card>
-
-      <AlertDialog
-        open={!!cfgPending}
-        onOpenChange={(o) => {
-          if (!o) {
-            setCfgPending(null)
-            if (cfgFileRef.current) cfgFileRef.current.value = ''
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Écraser la configuration existante ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Ce fichier va REMPLACER les catégories suivantes (déjà
-              présentes dans ce fichier) — action irréversible :
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <ul className="ml-1 list-disc pl-4 text-sm text-foreground">
-            {Object.entries(CFG_CATEGORY_LABELS)
-              .filter(([key]) => nonEmpty(cfgPending?.bundle?.[key]))
-              .map(([key, label]) => <li key={key}>{label}</li>)}
-          </ul>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmImportOverwrite}>
-              Écraser et importer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }

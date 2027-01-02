@@ -5,16 +5,15 @@ import {
   Badge, Button, Card, EmptyState, Spinner, toast,
 } from '../../../ui'
 import { formatMAD, formatDate } from '../../../lib/format'
+import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
 /* ============================================================================
    NTPRT11 — « Mes commandes & factures » (portail client authentifié).
    ----------------------------------------------------------------------------
-   Liste des factures + statut de règlement + bouton « Payer ». Le paiement en
-   ligne est GATÉ (`CMI_ENABLED`, clé marchande) : tant qu'il est OFF, aucun
-   appel réseau payant n'est possible — le bouton crée une intention `initie`
-   LOCALE côté serveur et l'écran affiche les coordonnées bancaires (RIB du
-   `CompanyProfile`) comme repli. Jamais une erreur, jamais une passerelle
-   fantôme : le bandeau annonce explicitement que le paiement en ligne arrive.
+   Liste des factures + statut de règlement + bouton « Payer ». Le client règle
+   par virement (D-PP-2). PT-26 : « Payer » MONTRE comment payer, dans la carte de
+   la facture ; tant qu'aucun paiement en ligne n'est branché, le serveur ne crée
+   rien (`paiement_id` nul). Jamais une erreur, jamais une passerelle fantôme.
 
    Le PDF de facture reste le PDF LEGACY facturation — séparé du moteur devis
    (règle #4, qui ne couvre que le PDF DEVIS client).
@@ -28,10 +27,39 @@ const TON_STATUT = {
   annulee: 'neutral',
 }
 
+// Sous le bouton appuyé, pas en haut de la liste : au téléphone, il y serait hors de l'écran.
+function CommentPayer({ paiement }) {
+  const { virement } = paiement
+  return (
+    <div role="status" className="flex flex-col gap-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+      {virement?.rib ? (
+        <>
+          <p>
+            Montant à virer : <span className="font-medium">{formatMAD(paiement.montant)}</span>
+          </p>
+          <p>
+            À l’ordre de <span className="font-medium">{virement.beneficiaire}</span>
+            {virement.banque ? ` (${virement.banque})` : ''}
+          </p>
+          <p>
+            RIB : <span className="break-all font-mono">{virement.rib}</span>
+          </p>
+          <p>
+            Référence à écrire sur le virement : <span className="font-medium">{paiement.reference}</span>
+          </p>
+        </>
+      ) : (
+        <p>Contactez-nous pour recevoir les coordonnées bancaires.</p>
+      )}
+    </div>
+  )
+}
+
 export default function PortailClientFactures() {
   const [rows, setRows] = useState([])
   const [enLigneActif, setEnLigneActif] = useState(false)
   const [loading, setLoading] = useState(true)
+  useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
   const [paiement, setPaiement] = useState(null)
   const [envoi, setEnvoi] = useState(null)
@@ -59,7 +87,7 @@ export default function PortailClientFactures() {
     setEnvoi(facture.id)
     try {
       const r = await portailApi.factures.payer(facture.id)
-      setPaiement({ ...r.data, reference_facture: facture.reference })
+      setPaiement({ ...r.data, facture: facture.id })
     } catch (err) {
       toast.error(err?.response?.data?.detail
         || "La demande de paiement n'a pas abouti.")
@@ -96,36 +124,9 @@ export default function PortailClientFactures() {
 
       {!enLigneActif && (
         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-          Le paiement en ligne par carte sera bientôt disponible. En attendant,
-          « Payer » vous donne les coordonnées bancaires pour un virement.
+          Vos factures se règlent par virement : « Payer » affiche le montant,
+          la référence et nos coordonnées bancaires.
         </p>
-      )}
-
-      {paiement && (
-        <Card className="flex flex-col gap-1 p-4">
-          <p className="font-medium">
-            Paiement de la facture {paiement.reference_facture}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Référence de votre intention : {paiement.reference} —{' '}
-            {formatMAD(paiement.montant)}
-          </p>
-          {paiement.virement?.rib ? (
-            <p className="text-sm">
-              Virement à l’ordre de{' '}
-              <span className="font-medium">
-                {paiement.virement.beneficiaire}
-              </span>
-              {paiement.virement.banque ? ` (${paiement.virement.banque})` : ''}
-              {' '}— RIB{' '}
-              <span className="font-mono">{paiement.virement.rib}</span>
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Contactez-nous pour recevoir les coordonnées bancaires.
-            </p>
-          )}
-        </Card>
       )}
 
       {rows.length === 0 ? (
@@ -136,7 +137,8 @@ export default function PortailClientFactures() {
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((f) => (
-            <Card key={f.id} className="flex flex-col gap-3 p-4">
+            <Card key={f.id} id={`facture-${f.id}`} tabIndex={-1}
+                  className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{f.reference}</p>
@@ -169,6 +171,7 @@ export default function PortailClientFactures() {
                   </Button>
                 </div>
               )}
+              {paiement?.facture === f.id && <CommentPayer paiement={paiement} />}
             </Card>
           ))}
         </ul>

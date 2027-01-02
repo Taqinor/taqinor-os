@@ -1,21 +1,56 @@
 // PACT101 — Demandes de ticket (portail). `apps.portail.DemandeTicketPortail`
 // capture une demande du client ; l'action serveur `prendre_en_charge` fait
-// passer la demande à « Prise en charge » et LIE le ticket SAV dont le n°
-// est fourni dans la requête (`ticket_id`, optionnel côté serveur — il n'en
-// crée jamais un lui-même). Le formulaire d'ouverture côté client reste hors
+// passer la demande à « Prise en charge » et LIE le ticket SAV CHOISI dans la
+// liste des tickets de ce client (PT-36 : plus de numéro interne à taper ;
+// `ticket_id`, optionnel côté serveur — il n'en crée jamais un lui-même). Le formulaire d'ouverture côté client reste hors
 // périmètre : cet écran construit uniquement la prise en charge ERP. Le lien
 // affiché après coup vient du `ticket_id` renvoyé par la RÉPONSE serveur —
 // jamais un ticket fictif construit côté client.
 import { useEffect, useState } from 'react'
-import { formatDateTime } from '../../../lib/format'
+import { formatDate, formatDateTime } from '../../../lib/format'
 import { Check, X, Ticket as TicketIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import portailApi from '../../../api/portailApi'
+import savApi from '../../../api/savApi'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
 import EtatChargementAdmin from './EtatChargementAdmin'
 import {
-  Button, EmptyState, StatusPill, NumberInput, Input, DataTable, toast,
+  Button, EmptyState, StatusPill, Input, DataTable, toast,
 } from '../../../ui'
+
+// Ce qu'on reconnaît d'un ticket : référence, état, jour, et le début de la panne.
+const libelleTicket = (t) => {
+  const debut = (t.description || '').replace(/\s+/g, ' ').trim()
+  return [t.reference, t.statut_display, formatDate(t.date_creation),
+    debut.length > 60 ? `${debut.slice(0, 60)}…` : debut].filter(Boolean).join(' · ')
+}
+
+/* PT-36 — les tickets du client de la demande (lus par la liste SAV, filtrée par client). */
+function ChoixTicket({ row, edit, onChoisir, onRelire }) {
+  if (edit.erreur) {
+    return (
+      <span className="text-sm text-destructive" role="alert">
+        Tickets non chargés. <Button variant="link" size="sm" onClick={onRelire}>Réessayer</Button>
+      </span>
+    )
+  }
+  if (!edit.tickets) return <span className="text-sm text-muted-foreground" role="status">Chargement…</span>
+  if (edit.tickets.length === 0) {
+    return (
+      <span className="text-sm text-muted-foreground">
+        Aucun ticket pour ce client : <Link to="/sav" className="text-primary underline">créez-le dans Après-vente</Link>.
+      </span>
+    )
+  }
+  return (
+    <select aria-label={`Ticket SAV à lier — ${row.sujet}`} value={edit.ticketId}
+            onChange={(e) => onChoisir(e.target.value)}
+            className="h-8 w-44 rounded-md border border-border bg-background px-2 text-sm">
+      <option value="">Choisir le ticket…</option>
+      {edit.tickets.map((t) => <option key={t.id} value={String(t.id)}>{libelleTicket(t)}</option>)}
+    </select>
+  )
+}
 
 const formatDateHeure = (iso) => formatDateTime(iso)
 
@@ -47,6 +82,16 @@ export default function DemandesTicketPortailAdmin() {
   }
 
   useEffect(() => { fetchDemandesTicket() }, [])
+
+  // Lu à l'ouverture du choix, une seule fois pour les deux rendus (table et cartes).
+  const choisirTicket = (row, mode) => {
+    setEdit({ id: row.id, ticketId: row.ticket_id ? String(row.ticket_id) : '', mode })
+    const poser = (suite) => setEdit((s) => (s?.id === row.id && s.mode === mode ? { ...s, ...suite } : s))
+    chargerToutesLesPages((page, pageSize) => savApi.getTickets(
+      { client: row.client_id, ouvert: 'tous', annule: 'sans', page, page_size: pageSize }))
+      .then((tickets) => poser({ tickets }))
+      .catch(() => poser({ erreur: true }))
+  }
 
   // ASOC98 — mode 'refus' : refus motivé, le client lit « Refusée » et le motif.
   const confirmerPriseEnCharge = async (row) => {
@@ -107,7 +152,7 @@ export default function DemandesTicketPortailAdmin() {
               </Link>
               {liaisonModifiable(row) && (
                 <Button variant="ghost" size="sm"
-                        onClick={() => setEdit({ id: row.id, ticketId: String(row.ticket_id), mode: 'lier' })}>
+                        onClick={() => choisirTicket(row, 'lier')}>
                   Modifier le ticket lié
                 </Button>
               )}
@@ -124,10 +169,8 @@ export default function DemandesTicketPortailAdmin() {
                        placeholder="Motif du refus" value={edit.motif}
                        onChange={(e) => setEdit((s) => ({ ...s, motif: e.target.value }))} />
               ) : (
-                <NumberInput aria-label={`N° de ticket SAV existant — ${row.sujet}`}
-                             className="h-8 w-24" placeholder="N° ticket"
-                             value={edit.ticketId}
-                             onChange={(e) => setEdit((s) => ({ ...s, ticketId: e.target.value }))} />
+                <ChoixTicket row={row} edit={edit} onRelire={() => choisirTicket(row, edit.mode)}
+                             onChoisir={(ticketId) => setEdit((s) => ({ ...s, ticketId }))} />
               )}
               <Button size="sm" variant="outline"
                       disabled={busyId === row.id
@@ -135,13 +178,13 @@ export default function DemandesTicketPortailAdmin() {
                       onClick={() => confirmerPriseEnCharge(row)}>
                 <Check /> Confirmer
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setEdit(null)}><X /></Button>
+              <Button size="sm" variant="ghost" aria-label="Annuler" onClick={() => setEdit(null)}><X /></Button>
             </span>
           )
         }
         return (
           <span className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEdit({ id: row.id, ticketId: '', mode: 'prise' })}>
+            <Button variant="outline" size="sm" onClick={() => choisirTicket(row, 'prise')}>
               Prendre en charge
             </Button>
             {boutonRefuser(row)}
@@ -155,10 +198,8 @@ export default function DemandesTicketPortailAdmin() {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Demandes de ticket SAV ouvertes depuis le portail client. « Prendre en
-        charge » lie la demande au n° d'un ticket SAV déjà existant (créé
-        depuis Après-vente → Tickets SAV) — le serveur ne crée jamais de
-        ticket lui-même ; le lien affiché vient de la réponse du serveur,
-        jamais d'un ticket fictif côté client.
+        charge » lie la demande à un ticket SAV de ce client, à choisir dans la
+        liste. Le ticket se crée d'abord dans Après-vente → Tickets SAV.
       </p>
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}

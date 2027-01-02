@@ -3,8 +3,9 @@
 from django.urls import path
 
 from .public_views import (
-    DatePosePubliqueView, InterventionLienClientPublicView, PhotoClientPubliqueView, InterventionRapportPdfPublicView,
-    InterventionRapportPhotoPublicView, InterventionRapportPublicView, SocieteDuLienPublicView,
+    DatePosePubliqueView, DemandeLienPubliqueView, InterventionLienClientPublicView,
+    InterventionRapportPdfPublicView, InterventionRapportPhotoPublicView, InterventionRapportPublicView,
+    PhotoClientPubliqueView, SocieteDuLienPublicView,
 )
 
 #: Secrets d'adresse déclarés à ``core.chemins_sensibles`` (``apps.ready``) :
@@ -26,6 +27,10 @@ urlpatterns = [
     path('intervention/<str:token>/date-de-pose/',
          DatePosePubliqueView.as_view(),
          name='installations-public-date-de-pose'),
+    # PT-18 — lien mort : le client demande un nouveau lien, sans rien saisir.
+    path('intervention/<str:token>/nouveau-lien/',
+         DemandeLienPubliqueView.as_view(),
+         name='installations-public-nouveau-lien'),
     # ACHT1932 — nom de la société pour l'aperçu du lien (frontend/nginx.conf).
     path('intervention/<str:token>/societe/',
          SocieteDuLienPublicView.as_view(),
