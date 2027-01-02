@@ -25,7 +25,7 @@ import { errMessage } from '../../features/ged/messageErreur'
 import { useLanguePublique, useTextes } from '../../features/ged/public/langue'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
-import { estPanne } from './panneReseau'
+import { etatDePanne, PANNES } from './panneReseau'
 
 /** Ce que ce destinataire ne peut pas faire, dit AVANT qu'il ne remplisse la
     page : le serveur refuserait sa signature. */
@@ -93,7 +93,8 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
         setStatus('valid')
       }
     } catch (err) {
-      if (estPanne(err)) { setStatus('panne'); return }
+      const panne = etatDePanne(err)
+      if (panne) { setStatus(panne); return }
       if (finDuLien(err)) return
       setError(errMessage(err, 'Ce lien de signature est introuvable ou a expiré.'))
       setStatus('invalid')
@@ -216,7 +217,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
 
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
 
-      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); consulter() }} />}
+      {PANNES.includes(status) && <PanneReseau etat={status} onReessayer={() => { setStatus('loading'); consulter() }} />}
 
       {status === 'invalid' && <LienMort raison={error} />}
 

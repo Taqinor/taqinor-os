@@ -5,6 +5,7 @@ export const TEXTES_AR = {
   // Cadre commun
   'Chargement…': 'جارٍ التحميل…',
   'Connexion impossible': 'تعذّر الاتصال',
+  'Trop d’essais en peu de temps. Patientez une minute, puis réessayez.': 'محاولات كثيرة في وقت قصير. انتظروا دقيقة ثم أعيدوا المحاولة.',
   'Vérifiez votre connexion internet, puis réessayez. Votre lien marche toujours.': 'تحققوا من اتصالكم بالإنترنت ثم أعيدوا المحاولة. الرابط ما زال صالحًا.',
   'Un instant…': 'لحظة من فضلكم…',
   'Réessayer': 'إعادة المحاولة',

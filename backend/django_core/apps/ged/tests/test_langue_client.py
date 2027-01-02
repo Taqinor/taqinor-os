@@ -3,6 +3,7 @@ from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from rest_framework.test import APIClient
 
+from apps.crm import services as services_crm
 from apps.ged import services
 from apps.ged.demandes_pieces import demander_une_piece
 from apps.ged.models import DemandeSignatureDocument
@@ -36,6 +37,18 @@ class LangueDuClientTests(SocieteAvecTousLesRoles):
         self.assertEqual(self.du_partage(self.document()), 'fr')
         self.assertEqual(self.du_partage(self.document(self.francophone)), 'fr')
         self.assertEqual(self.du_partage(self.document(self.client_crm), self.document(self.francophone)), 'fr')
+
+    def test_un_prospect_darija_ne_fait_pas_arriver_l_arabe(self):
+        lead = apps.get_model('crm', 'Lead').objects.create(
+            company=self.co, nom='Tazi', prenom='Omar', langue_preferee='darija', owner=self.auteur)
+        client = services_crm.resolve_client_for_lead(lead)
+        self.assertEqual(client.langue_document, 'ar')
+        self.assertEqual(self.du_partage(self.document(client)), 'fr')
+        api = self.api(self.auteur)
+        for langue in ('fr', 'ar'):
+            reponse = api.patch(f'/api/django/crm/clients/{client.pk}/', {'langue_document': langue}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            self.assertEqual(self.du_partage(self.document(client)), langue)
 
     def test_rien_avant_le_mot_de_passe(self):
         self.assertEqual(self.du_partage(self.document(self.client_crm), password='secret-9'), '')

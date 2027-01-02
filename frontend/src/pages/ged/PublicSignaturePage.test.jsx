@@ -87,6 +87,24 @@ describe('XGED1 PublicSignaturePage (mono-signataire)', () => {
     expect(await screen.findByText('NDA.pdf')).toBeInTheDocument()
   })
 
+  it('trop d’essais ou serveur qui redémarre : une phrase claire, jamais la page HTML du serveur', async () => {
+    const page = (status) => ({ response: { status, data: `<html><title>${status} Bad Gateway</title></html>` } })
+    gedApi.getSignaturePublique.mockRejectedValueOnce(page(429)).mockResolvedValue({
+      data: { document_nom: 'NDA.pdf', document_id: 7, statut: 'en_attente', champs: [] },
+    })
+    renderAt('/ged/signature/tok-1', <PublicSignaturePage mode="signature" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^\s*Trop d’essais en peu de temps. Patientez une minute, puis réessayez.\s*Réessayer$/)
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await userEvent.type(await screen.findByRole('textbox'), 'Nadia')
+    await userEvent.click(screen.getByRole('checkbox'))
+    for (const [status, phrase] of [[429, /Patientez une minute/], [502, /La signature n’a pas pu être enregistrée/]]) {
+      gedApi.signerPublique.mockRejectedValueOnce(page(status))
+      await userEvent.click(screen.getByRole('button', { name: 'Signer le document' }))
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(phrase))
+      expect(document.body).not.toHaveTextContent(/html|Bad Gateway/)
+    }
+  })
+
   it('refuse avec un motif', async () => {
     gedApi.getSignaturePublique.mockResolvedValue({
       data: { document_nom: 'Contrat.pdf', document_id: 3, statut: 'en_attente', champs: [] },

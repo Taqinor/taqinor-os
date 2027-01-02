@@ -8,7 +8,7 @@
 | Fichier reçu par un lien | La personne qui a créé le lien est prévenue dans la cloche ; la ligne ouvre le document | `test_avis.py` |
 | Client effacé (09-08) | Ses liens de partage, de dépôt et de signature ne répondent plus, à l'instant. Documents et preuves restent | `test_effacement_liens.py` |
 | « Ne concerne aucune fiche » | Le document quitte « À classer », « Annuler » le remet ; le relier plus tard efface la marque | `test_aucune_fiche.py`, `advanced.test.jsx` |
-| Arabe d'office | Prêt et éteint : ni bouton ni arabe tant que les phrases ne sont pas relues (`documents-arabe-a-relire.md`) | `test_langue_client.py`, `PublicDepotPage.test.jsx` |
+| Arabe d'office | Prêt et éteint : ni bouton ni arabe tant que les phrases ne sont pas relues (`arabe-a-relire-documents.md`) | `test_langue_client.py`, `PublicDepotPage.test.jsx` |
 | `regles-acl`, `planifications` | Toujours cachés, pas supprimés | rien de changé |
 | C2, page de signature | 221 Ko au lieu de 448, 20 fichiers au lieu de 122, aucun du bureau ; plafond 250 | `check_bundle_budget.mjs`, `poidsPagesPubliques.test.mjs` |
 | C2, partage et dépôt | Allégées (222 et 226 Ko mesurés), pas encore branchées sur l'entrée légère | `demande-portail-entree-legere.md` |
@@ -37,7 +37,7 @@ Joué sur l'application construite, à 390 px, avec de vrais jetons créés par 
 | Lien abîmé | « Ce lien est incomplet » | sans objet |
 
 20 fichiers à chaque fois, aucun du CRM, des ventes ni du stock ; aucune erreur de page, rien ne déborde. Joué sous `vite preview` ;
-la règle nginx est tenue par son essai, pas rejouée ici sur un vrai nginx.
+la règle a ensuite été jouée sur un vrai nginx (`documents-suites-0201.md`).
 
 ## À attendre des autres
 
@@ -47,9 +47,4 @@ la règle nginx est tenue par son essai, pas rejouée ici sur un vrai nginx.
 
 ## Questions pour le fondateur
 
-1. Qui relit l'arabe ?
-2. Suivi des garanties (DT-60) : le veut-il ?
-3. La personne qui a créé un lien n'est plus dans la société : qui prévenir quand un fichier arrive ? Aujourd'hui, personne.
-4. Un prospect marqué « darija » doit-il aussi arriver en arabe ? Aujourd'hui, seul compte « Langue des documents » de la fiche client.
-5. Un lien protégé par un mot de passe reste en français jusqu'au choix de la personne : rien ne se dit d'elle avant (D-PP-34). Convient-il ?
-6. Les PDF déjà dans la bibliothèque : les lire aussi, une nuit ?
+Toutes répondues le 02/01/2027 : voir `documents-suites-0201.md`, qui corrige aussi ce qui était dit ici du prospect « Darija ».
