@@ -346,7 +346,7 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
 `libelle_regle(regle)` (textes : `textes.md` §2.10).
 
 - **Séries** : `quotidien` = début + k·n jours ; `jours_ouvres` = jours où `est_ouvre` (le seul type qui consulte
-  les fériés) ; `hebdo` = jours du masque dont la semaine (comptée depuis le lundi de `date_debut`) est multiple de n ;
+  les fériés), un sur n (la suivante = n-ième jour ouvré après max(occurrence_du, aujourdhui)) ; `hebdo` = jours du masque dont la semaine (comptée depuis le lundi de `date_debut`) est multiple de n ;
   `mensuel` = quantième borné à la fin du mois (−1 = dernier jour ; absent = quantième de `date_debut`), ou N-ième /
   dernier jour de semaine (`rang_dans_mois` avec un seul jour au masque), tous les n mois ; `annuel` = jour et mois de
   `date_debut`, 29/02 → 28/02 les années non bissextiles (retour au 29/02 les années bissextiles).
@@ -362,8 +362,8 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
   née si sa `lock_version` n'a pas bougé.
 - **Routine** (compte du rythme 0, puce « routine ») ⇔ `frequence ∈ {quotidien, jours_ouvres}` ET `intervalle = 1`.
 
-**Les 25 cas datés (annexe B d'origine, recalculés exacts par `verif23/recurrence.py`, 25/25, relancé dans cette
-session) — repris tels quels.** Fériés injectés 18/11/2026 et 01/01/2027.
+**Les 26 cas datés (B1-B25 : annexe B d'origine, recalculés exacts par `verif23/recurrence.py`, 25/25 — repris
+tels quels ; B26 ajouté).** Fériés injectés 18/11/2026 et 01/01/2027.
 
 | # | Règle | Occurrence ouverte | Fait / sauté le | Suivante attendue |
 |---|---|---|---|---|
@@ -392,6 +392,7 @@ session) — repris tels quels.** Fériés injectés 18/11/2026 et 01/01/2027.
 | B23 | premier vendredi du mois, créée 17/11 | — | — | ven 04/12/2026 |
 | B24 | idem | ven 04/12/2026 | 04/12 | ven 01/01/2027 (férié ignoré : seul `jours_ouvres` lit les fériés) |
 | B25 | dernier vendredi du mois, créée 17/11 | — | — | ven 27/11/2026 |
+| B26 | 2 jours ouvrés, calendrier, début lun 23/11 | lun 23/11 | 23/11 | mer 25/11, puis ven 27/11, puis mar 01/12 |
 
 ## 3. Le classement et Proposé — `apps/taches/moteur/classement.py`
 
