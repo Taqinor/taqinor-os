@@ -12,6 +12,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.roles.services import role_du_palier
 from authentication.models import Company
 
 from .portees import SCOPE_READ_LEADS
@@ -102,7 +103,7 @@ class Ntapi23KeyRotationTests(TestCase):
     def test_rotate_endpoint_issues_new_key_and_grace_periods_old(self):
         admin = User.objects.create_user(
             username='ntapi23-admin', password='x', company=self.co,
-            role_legacy='admin')
+            role=role_du_palier(self.co, 'admin'), role_legacy='admin')
         api = _session_client(admin)
         resp = api.post(f'/api/django/publicapi/keys/{self.old_key.id}/rotate/')
         self.assertEqual(resp.status_code, 201)
@@ -121,7 +122,7 @@ class Ntapi23KeyRotationTests(TestCase):
         # ENF11 — la borne (0 à 3650) est appliquée, plus de repli silencieux.
         admin = User.objects.create_user(
             username='ntapi23-admin3', password='x', company=self.co,
-            role_legacy='admin')
+            role=role_du_palier(self.co, 'admin'), role_legacy='admin')
         api = _session_client(admin)
         url = f'/api/django/publicapi/keys/{self.old_key.id}/rotate/'
         for mauvais in (-1, 99999, 'abc', {}, [1]):
@@ -158,12 +159,11 @@ class CleSansRallongeTests(TestCase):
         self.assertEqual(_key_client(brute).get('/api/public/v1/leads/').status_code, 401)
 
     def test_cle_d_une_societe_quittee(self):
-        from apps.roles.services import role_utilisateur
         from authentication.models import AppartenanceSociete
         chez_soi, ailleurs = _company('chez-soi', 'Chez soi'), _company('ailleurs-cle', 'Ailleurs')
         auteur = User.objects.create_user(username='membre-cle', password='x', company=chez_soi)
         lien = AppartenanceSociete.objects.create(
-            user=auteur, company=ailleurs, role=role_utilisateur(ailleurs))
+            user=auteur, company=ailleurs, role=role_du_palier(ailleurs, 'admin'))
         _cle, brute = ApiKey.issue(
             company=ailleurs, label='v', scopes=[SCOPE_READ_LEADS], created_by=auteur)
         self.assertEqual(_key_client(brute).get('/api/public/v1/leads/').status_code, 200)

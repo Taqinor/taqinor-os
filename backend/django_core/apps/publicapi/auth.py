@@ -13,6 +13,7 @@ from rest_framework.throttling import SimpleRateThrottle
 
 from . import portees
 from .models import ApiKey, hash_key
+from .plafond import borner
 import logging
 
 logger = logging.getLogger(__name__)
@@ -87,7 +88,7 @@ class ApiKeyAuthentication(authentication.BaseAuthentication):
         raw_key = parts[1]
         try:
             api_key = ApiKey.objects.select_related(
-                'company', 'created_by').get(key_hash=hash_key(raw_key))
+                'company', 'created_by__role').get(key_hash=hash_key(raw_key))
         except ApiKey.DoesNotExist:
             raise exceptions.AuthenticationFailed('Clé API invalide.')
         if not api_key.enabled:
@@ -106,7 +107,7 @@ class ApiKeyAuthentication(authentication.BaseAuthentication):
         # Trace d'usage (best-effort, non bloquant).
         ApiKey.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
 
-        memoriser_cle(request, api_key)
+        memoriser_cle(request, borner(api_key))
         return (ApiKeyUser(api_key), api_key)
 
     def authenticate_header(self, request):
@@ -153,7 +154,7 @@ class OAuthBearerAuthentication(authentication.BaseAuthentication):
         oauth_client = (
             OAuthClient.objects
             .select_related('api_key', 'api_key__company',
-                            'api_key__created_by')
+                            'api_key__created_by__role')
             .filter(client_id=charge['sub'], actif=True)
             .first())
         if oauth_client is None:
@@ -168,7 +169,7 @@ class OAuthBearerAuthentication(authentication.BaseAuthentication):
         if charge.get('company_id') != oauth_client.company_id:
             raise exceptions.AuthenticationFailed('Jeton invalide.')
 
-        api_key.scopes = scopes_effectifs(charge, api_key)
+        api_key.scopes = scopes_effectifs(charge, borner(api_key))
         OAuthClient.objects.filter(pk=oauth_client.pk).update(
             last_used_at=timezone.now())
         ApiKey.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
@@ -197,7 +198,7 @@ class QueryTokenAuthentication(authentication.BaseAuthentication):
             return None  # laisse les autres classes / l'anonyme jouer
         try:
             api_key = ApiKey.objects.select_related(
-                'company', 'created_by').get(key_hash=hash_key(raw_key))
+                'company', 'created_by__role').get(key_hash=hash_key(raw_key))
         except ApiKey.DoesNotExist:
             raise exceptions.AuthenticationFailed('Jeton invalide.')
         if not api_key.enabled or api_key.coupee:
@@ -215,7 +216,7 @@ class QueryTokenAuthentication(authentication.BaseAuthentication):
                 "circuler dans une URL. Utilisez une clé en lecture seule."
                 % ', '.join(ecritures))
         ApiKey.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
-        memoriser_cle(request, api_key)
+        memoriser_cle(request, borner(api_key))
         return (ApiKeyUser(api_key), api_key)
 
     def authenticate_header(self, request):

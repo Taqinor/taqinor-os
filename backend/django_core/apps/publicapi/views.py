@@ -64,10 +64,11 @@ def portees_non_detenues(user, scopes=(), events=()):
     """APFS110 — refus par champ des portées / évènements dont l'acteur ne porte
     pas le code ERP : une clé n'ouvre jamais plus que ce que lit son émetteur."""
     from core.permissions import _user_has_or_legacy
-    from .portees import CODE_DE_PORTEE, CODE_DE_PREFIXE_EVENEMENT
+    from .plafond import codes_exiges
+    from .portees import CODE_DE_PREFIXE_EVENEMENT
     erreurs = {}
     for champ, valeurs, code_de, libelle in (
-            ('scopes', scopes, CODE_DE_PORTEE.get, 'Portée non détenue'),
+            ('scopes', scopes, codes_exiges, 'Portée non détenue'),
             ('events', events, lambda e: CODE_DE_PREFIXE_EVENEMENT.get(str(e).split('.')[0]),
              'Évènement non détenu')):
         refus = [f'{libelle} : {v}' for v in valeurs if any(  # APUB50 : tuple = tous
@@ -453,7 +454,7 @@ class ApiKeyViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
     """
     serializer_class = ApiKeySerializer
     parser_classes = [JSONParser]
-    queryset = ApiKey.objects.select_related('created_by').all()
+    queryset = ApiKey.objects.select_related('created_by__role').all()
     http_method_names = ['get', 'post', 'delete', 'head', 'options']
 
     def get_queryset(self):

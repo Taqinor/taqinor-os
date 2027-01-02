@@ -15,6 +15,7 @@ from .portees import ALL_SCOPES, SCOPE_CHOICES
 from .constants import ALL_EVENTS, EVENT_CHOICES, ALL_ENVIRONMENTS, ENV_LIVE
 from .schema_fields import champ_choix
 from .models import ApiKey, ServiceAccount, Webhook, WebhookDelivery
+from .plafond import portees_actives
 from .validators import UnsafeWebhookURL, validate_webhook_target_url
 
 
@@ -27,6 +28,8 @@ class ApiKeySerializer(SameCompanyFKSerializerMixin,
     created_by_nom = serializers.SerializerMethodField()
     # TR-07 — vrai : la clé ne répond plus, son auteur est désactivé.
     auteur_desactive = serializers.BooleanField(read_only=True)
+    # REP-1 — les accès coupés : le rôle actuel de l'auteur ne les a plus.
+    portees_coupees = serializers.SerializerMethodField()
 
     class Meta:
         model = ApiKey
@@ -35,10 +38,15 @@ class ApiKeySerializer(SameCompanyFKSerializerMixin,
             # NTAPI26 — environnement (test/live). NTAPI23 — grace period de
             # rotation en cours (None = clé permanente).
             'environnement', 'expire_le',
-            'created_by', 'created_by_nom', 'auteur_desactive',
+            'created_by', 'created_by_nom', 'auteur_desactive', 'portees_coupees',
             'created_at', 'last_used_at',
         ]
         read_only_fields = fields
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_portees_coupees(self, obj):
+        actives = portees_actives(obj)
+        return [p for p in obj.scopes or [] if p not in actives]
 
     @extend_schema_field(serializers.CharField())
     def get_created_by_nom(self, obj):

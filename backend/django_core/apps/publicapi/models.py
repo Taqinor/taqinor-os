@@ -112,6 +112,8 @@ class ApiKey(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
+    #: REP-1 — les portées que l'auteur n'a plus, posées par ``plafond.borner``.
+    portees_coupees = frozenset()
 
     class Meta:
         verbose_name = 'Clé API'

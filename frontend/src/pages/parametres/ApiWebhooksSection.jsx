@@ -718,6 +718,13 @@ export default function ApiWebhooksSection() {
                     <span className="font-medium">{k.label}</span>
                     {!k.enabled && <Badge variant="secondary">Révoquée</Badge>}
                     {k.enabled && k.auteur_desactive && <Badge variant="secondary">Coupée : le compte de {k.created_by_nom || 'son auteur'} est désactivé</Badge>}
+                    {k.enabled && !k.auteur_desactive && k.portees_coupees?.length > 0 && (
+                      <Badge variant="secondary">
+                        {k.portees_coupees.length === (k.scopes || []).length
+                          ? `Coupée — le rôle de ${k.created_by_nom || 'son auteur'} ne permet plus cette clé`
+                          : `Droits coupés : ${k.portees_coupees.join(', ')} — le rôle de ${k.created_by_nom || 'son auteur'} ne les permet plus`}
+                      </Badge>
+                    )}
                     {k.environnement === 'test' && <Badge tone="info">Test</Badge>}
                     {k.expire_le && <Badge tone="outline">Rotation en cours — expire {new Date(k.expire_le).toLocaleDateString()}</Badge>}
                   </div>

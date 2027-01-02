@@ -20,11 +20,15 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.roles.models import Role
+from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+from apps.roles.services import role_du_palier
 from authentication.models import Company
 
 from .constants import ENV_TEST
 from .models import ApiKey, OAuthClient
-from .portees import SCOPE_READ_LEADS
+from .plafond import portees_actives
+from .portees import SCOPE_READ_DEVIS, SCOPE_READ_LEADS, SCOPE_READ_LICENCE
 
 User = get_user_model()
 
@@ -51,10 +55,10 @@ class ClesTestGereesTest(TestCase):
             slug='aana36-b', defaults={'nom': 'AANA36 B'})
         self.admin = User.objects.create_user(
             username='aana36-admin', password='x', company=self.co,
-            role_legacy='admin')
+            role=role_du_palier(self.co, 'admin'), role_legacy='admin')
         self.admin_b = User.objects.create_user(
             username='aana36-admin-b', password='x', company=self.autre,
-            role_legacy='admin')
+            role=role_du_palier(self.autre, 'admin'), role_legacy='admin')
 
     def _creer_cle_test(self, admin):
         resp = _session(admin).post(URL_CLES, {
@@ -114,10 +118,10 @@ class CleDUnCompteDesactiveTest(TestCase):
         self.co = Company.objects.create(slug='tr07', nom='TR07')
         self.admin = User.objects.create_user(
             username='tr07-admin', password='x', company=self.co,
-            role_legacy='admin')
+            role=role_du_palier(self.co, 'admin'), role_legacy='admin')
         self.parti = User.objects.create_user(
             username='tr07-parti', password='x', company=self.co,
-            role_legacy='admin')
+            role=role_du_palier(self.co, 'admin'), role_legacy='admin')
 
     def _desactiver(self):
         resp = _session(self.admin).patch(
@@ -190,17 +194,100 @@ class CleDUnCompteDesactiveTest(TestCase):
                 self.assertEqual(oauth.get(
                     '/api/public/v1/leads/').status_code, attendu)
 
-    def test_un_role_reduit_ou_un_mot_de_passe_change_laisse_la_cle(self):
-        """La clé est celle de la société : elle garde les portées de sa
-        création, jamais plus ; un administrateur la révoque à la main."""
+    def _role(self, nom, droits, **champs):
+        return Role.objects.create(company=self.co, nom=nom, permissions=droits, **champs)
+
+    def _ouvre(self, brute, portee):
+        return _cle_api(brute).get(f'/api/public/v1/{portee}/').status_code
+
+    def test_un_mot_de_passe_change_laisse_la_cle(self):
         _, brute = self._cle(self.parti)
-        self.parti.role_legacy = 'normal'
         self.parti.set_password('Toiture-solaire-2028')
         self.parti.save()
+        self.assertEqual(self._ouvre(brute, 'leads'), 200)
+
+    def test_rep1_un_role_reduit_reduit_la_cle(self):
+        """Décidé le 02/01/2027 : jamais plus que le rôle ACTUEL de l'auteur."""
+        cle, brute = ApiKey.issue(company=self.co, label='x', created_by=self.parti,
+                                  scopes=[SCOPE_READ_LEADS, SCOPE_READ_DEVIS])
+        url = f'/api/public/v1/exports/leads.csv?token={brute}'
+        gestion = ['users_voir', 'integrations_gerer']
+        for nom, droits, leads, devis in (
+                ('entier', gestion + ['crm_voir', 'ventes_voir'], 200, 200),
+                ('sans devis', gestion + ['crm_voir'], 200, 403),
+                ('sans clients', gestion + ['ventes_voir'], 403, 200),
+                ('sans intégrations', ['users_voir', 'crm_voir', 'ventes_voir'], 403, 403),
+                ('hors gestion', ['integrations_gerer', 'crm_voir', 'ventes_voir'], 403, 403),
+                ('rendu', gestion + ['crm_voir', 'ventes_voir'], 200, 200)):
+            with self.subTest(role=nom):
+                self.parti.role = self._role(nom, droits)
+                self.parti.save()
+                self.assertEqual(
+                    (self._ouvre(brute, 'leads'), self._ouvre(brute, 'devis')), (leads, devis))
+                self.assertEqual(APIClient().get(url).status_code, leads)
+                lue = next(c for c in _session(self.admin).get(URL_CLES).data['results']
+                           if c['id'] == cle.pk)
+                self.assertEqual(lue['portees_coupees'], [
+                    p for p, code in ((SCOPE_READ_LEADS, leads), (SCOPE_READ_DEVIS, devis))
+                    if code == 403])
+        cle.refresh_from_db()  # rien n'est retiré de la clé elle-même
+        self.assertEqual(cle.scopes, [SCOPE_READ_LEADS, SCOPE_READ_DEVIS])
+
+    def test_rep1_un_role_dont_on_retire_un_droit(self):
+        """Le rôle de l'auteur change, pas son compte : même effet aussitôt."""
+        role = self._role('tr', ['users_voir', 'integrations_gerer', 'crm_voir'])
+        self.parti.role = role
+        self.parti.save()
+        _, brute = self._cle(self.parti)
+        self.assertEqual(self._ouvre(brute, 'leads'), 200)
+        role.permissions = ['users_voir', 'integrations_gerer']
+        role.save()
+        self.assertEqual(self._ouvre(brute, 'leads'), 403)
+
+    def test_rep1_sans_role_la_cle_n_ouvre_rien(self):
+        _, brute = ApiKey.issue(company=self.co, label='x', created_by=self.parti,
+                                scopes=[SCOPE_READ_LEADS, SCOPE_READ_LICENCE])
+        self.parti.role = None  # l'ancien palier « admin » reste posé : il ne vaut rien ici
+        self.parti.save()
         self.assertEqual(
-            _cle_api(brute).get('/api/public/v1/leads/').status_code, 200)
-        self.assertIn(
-            _session(self.parti).get(URL_CLES).status_code, (401, 403))
+            (self._ouvre(brute, 'leads'), self._ouvre(brute, 'licence/statut')), (403, 403))
+
+    def test_rep1_la_cle_d_un_directeur_ne_change_pas(self):
+        from .portees import ALL_SCOPES
+        directeur = User.objects.create_user(
+            username='tr07-dir', password='x', company=self.co,
+            role=self._role('Directeur', DIRECTEUR_PERMISSIONS, est_systeme=True))
+        plateforme = User.objects.create_user(
+            username='tr07-super', password='x', company=self.co, is_superuser=True)
+        for auteur in (directeur, plateforme):
+            with self.subTest(auteur=auteur.username):
+                cle, brute = ApiKey.issue(
+                    company=self.co, label='x', created_by=auteur, scopes=ALL_SCOPES)
+                self.assertEqual(portees_actives(cle), ALL_SCOPES)
+                self.assertEqual(self._ouvre(brute, 'leads'), 200)
+
+    def test_rep1_un_export_deja_fait_ne_se_lit_plus(self):
+        from .models import BulkJob
+        cle, brute = self._cle(self.parti)
+        job = BulkJob.objects.create(
+            company=self.co, api_key=cle, entite='leads', type=BulkJob.TYPE_EXPORT)
+        self.assertEqual(self._ouvre(brute, f'jobs/{job.pk}'), 200)
+        self.parti.role = self._role('sans', ['users_voir', 'integrations_gerer'])
+        self.parti.save()
+        self.assertEqual(self._ouvre(brute, f'jobs/{job.pk}'), 404)
+
+    def test_rep1_l_acces_oauth_suit_le_role(self):
+        _, client_id, secret = OAuthClient.issue(
+            company=self.co, label='x', scopes=[SCOPE_READ_LEADS], created_by=self.parti)
+        jeton = APIClient().post('/api/public/v1/oauth/token/', {
+            'grant_type': 'client_credentials', 'client_id': client_id,
+            'client_secret': secret}, format='json').json()['access_token']
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {jeton}')
+        self.assertEqual(api.get('/api/public/v1/leads/').status_code, 200)
+        self.parti.role = self._role('sans', ['users_voir', 'integrations_gerer'])
+        self.parti.save()
+        self.assertEqual(api.get('/api/public/v1/leads/').status_code, 403)
 
     def _statut(self, statut):
         self.co.statut, self.co.actif = statut, statut == Company.STATUT_ACTIF

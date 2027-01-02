@@ -69,15 +69,18 @@ def jobs_visibles_q(api_key):
     """AANA33 — les jobs qu'une clé peut VOIR dans sa société : ceux qu'elle a
     créés, ou ceux d'une entité dont elle porte le scope de l'opération
     (même règle que ``HasJobOperationScope``). Une clé ``read:stock`` ne voit
-    donc jamais l'export de leads d'une autre clé — ni son lien de résultat."""
-    visibles = Q(api_key_id=api_key.pk)
+    donc jamais l'export de leads d'une autre clé — ni son lien de résultat.
+    REP-1 : ses propres jobs d'une portée coupée ne se lisent plus non plus."""
+    siens, visibles = Q(api_key_id=api_key.pk), Q()
     for type_job, mapping in ((BulkJob.TYPE_EXPORT, EXPORT_SCOPE_BY_ENTITY),
                               (BulkJob.TYPE_IMPORT, IMPORT_SCOPE_BY_ENTITY)):
         entites = [entite for entite, scope in mapping.items()
                    if scope and api_key.has_scope(scope)]
         if entites:
             visibles |= Q(type=type_job, entite__in=entites)
-    return visibles
+        siens &= ~Q(type=type_job, entite__in=[
+            entite for entite, scope in mapping.items() if scope in api_key.portees_coupees])
+    return siens | visibles
 
 
 class HasJobOperationScope(BasePermission):

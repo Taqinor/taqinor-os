@@ -106,6 +106,20 @@ describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
     expect(screen.getByText('Site public')).toBeInTheDocument()
     expect(screen.getAllByText(/^Coupée/)).toHaveLength(1)
   })
+
+  it("dit ce que le rôle réduit de l'auteur retire à sa clé (REP-1)", async () => {
+    const cle = { scopes: ['read:leads', 'read:devis'], enabled: true, prefix: 'tqk_x', environnement: 'live', created_by_nom: 'Karim Alami' }
+    publicapiApi.getKeys.mockResolvedValueOnce({ data: { results: [
+      { ...cle, id: 1, label: 'Tableur', portees_coupees: ['read:devis'] },
+      { ...cle, id: 2, label: 'Site', portees_coupees: ['read:leads', 'read:devis'] },
+      { ...cle, id: 3, label: 'Entière', portees_coupees: [] },
+    ] } })
+    render(<ApiWebhooksSection />)
+    expect(await screen.findByText('Droits coupés : read:devis — le rôle de Karim Alami ne les permet plus', {}, { timeout: 5000 }))
+      .toBeInTheDocument()
+    expect(screen.getAllByText(/coupés|Coupée/)).toHaveLength(2)
+    expect(screen.getByText('Coupée — le rôle de Karim Alami ne permet plus cette clé')).toBeInTheDocument()
+  })
 })
 
 describe('Webhooks au téléphone', () => {
