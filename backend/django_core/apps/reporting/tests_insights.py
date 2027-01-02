@@ -11,6 +11,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -449,7 +450,20 @@ class TestCoutManquant(InsightsBase):
         self.assertEqual(Decimal(d['total_margin']), 400)
         mois = d['margin_by_month']
         self.assertEqual([Decimal(m['margin']) for m in mois], [400])
-        self.assertEqual(sum(m['nb_cout_manquant'] for m in mois), 2)
+        self.assertEqual(sum(m['nb_cout_manquant'] for m in mois), 1)
+        self.assertEqual((d['en_cours']['nombre'],
+                          d['en_cours']['nb_cout_manquant']), (1, 1))
+
+    def test_marge_d_un_chantier_pas_fini_hors_des_mois(self):
+        """D22 — signé mais pas fini : dans aucun mois, compté à part ;
+        mois + en cours = total."""
+        Installation.objects.filter(reference='CH-COMPLET').update(
+            date_reception=None, date_signature=date.today())
+        d = self.api.get(f'{BASE}/job-costing/').data
+        self.assertEqual([m['margin'] for m in d['margin_by_month']], [None])
+        self.assertEqual(d['en_cours']['nombre'], 2)
+        self.assertEqual(Decimal(d['en_cours']['margin']), 400)
+        self.assertEqual(Decimal(d['total_margin']), 400)
 
     def test_export_dit_cout_manquant(self):
         import io
@@ -473,6 +487,39 @@ class TestCoutManquant(InsightsBase):
 
 
 class TestAnalytics(InsightsBase):
+    def test_delai_et_kwc_selon_d3_et_d22(self):
+        """D3 — du premier contact (pas de la création) à la signature ;
+        D22 — un chantier signé mais pas fini n'est pas « installé »."""
+        client = Client.objects.create(company=self.company, nom='C-D3')
+        for ref, contact in (('A', timezone.now() - timedelta(days=9)),
+                             ('B', None)):
+            lead = Lead.objects.create(company=self.company, nom=ref)
+            Lead.objects.filter(pk=lead.pk).update(
+                date_creation=timezone.now() - timedelta(days=60),
+                first_contacted_at=contact)
+            Devis.objects.create(
+                company=self.company, reference=f'DEV-D3-{ref}',
+                client=client, lead=lead, statut=Devis.Statut.ACCEPTE,
+                date_acceptation=timezone.localdate())
+        for ref, fin, kwc in (('FINI', date(2026, 5, 4), '6'),
+                              ('OUVERT', None, '11')):
+            Installation.objects.create(
+                company=self.company, reference=f'CH-{ref}', client=client,
+                date_signature=date(2026, 3, 2), date_reception=fin,
+                puissance_installee_kwc=Decimal(kwc))
+        d = self.api.get(f'{BASE}/analytics/').data
+        self.assertEqual(
+            (d['avg_days_lead_to_signature'], d['lead_to_signature_count'],
+             d['lead_to_signature_non_mesures']), (9.0, 1, 1))
+        self.assertEqual([(m['mois'], Decimal(m['kwc']))
+                          for m in d['kwc_by_month']], [('2026-05', 6)])
+        self.assertEqual((d['kwc_en_cours']['nombre'],
+                          Decimal(d['kwc_en_cours']['kwc'])), (1, 11))
+        velocite = self.api.get(
+            '/api/django/reporting/commercial/dashboard/').data['sales_velocity']
+        self.assertEqual(velocite, {
+            'avg_days': 9.0, 'sample_count': 1, 'non_mesures': 1})
+
     def test_shape_and_scope(self):
         client = Client.objects.create(company=self.company, nom='C1')
         lead = Lead.objects.create(company=self.company, nom='L1', stage='NEW')
@@ -950,17 +997,34 @@ class TestCohorts(InsightsBase):
             (c for c in resp.data['cohorts'] if c['cohorte'] == month_key), None)
         self.assertIsNotNone(entry, f'Cohorte {month_key} absente')
         self.assertGreaterEqual(entry['nb_leads'], 2)
-        self.assertGreaterEqual(entry['nb_signes'], 1)
 
-    def test_cohorts_taux_signature(self):
-        """Taux de signature cohérent (0–100)."""
-        self._make_lead('C1', 'SIGNED', months_ago=1)
-        self._make_lead('C2', 'NEW', months_ago=1)
+    def test_cohorts_taux_et_delai_d3(self):
+        """D3 — 10 leads, 5 devis envoyés, 2 signés : 40 %, jamais 20 %. Le
+        délai va du premier contact à la signature (9 jours), quoi qu'on
+        modifie ensuite sur le lead."""
+        contact = timezone.now() - timedelta(days=20)
+        client = Client.objects.create(company=self.company, nom='C-COH')
+        for i in range(10):
+            lead = self._make_lead(f'C{i}', 'NEW', months_ago=1)
+            if i < 5:
+                signe = i < 2
+                Devis.objects.create(
+                    company=self.company, reference=f'DEV-COH-{i}',
+                    client=client, lead=lead, date_envoi=contact,
+                    statut=(Devis.Statut.ACCEPTE if signe
+                            else Devis.Statut.ENVOYE),
+                    date_acceptation=(timezone.localtime(contact).date()
+                                      + timedelta(days=9)) if signe else None)
+            # Le second signé n'a aucun premier contact noté : non mesuré.
+            Lead.objects.filter(pk=lead.pk).update(
+                first_contacted_at=None if i == 1 else contact)
         resp = self.api.get('/api/django/reporting/insights/cohorts/')
         self.assertEqual(resp.status_code, 200)
-        for entry in resp.data['cohorts']:
-            self.assertGreaterEqual(entry['taux_signature'], 0)
-            self.assertLessEqual(entry['taux_signature'], 100)
+        (cohorte,) = resp.data['cohorts']
+        self.assertEqual(
+            (cohorte['nb_leads'], cohorte['devis_envoyes'],
+             cohorte['devis_signes'], cohorte['taux_signature'],
+             cohorte['avg_days_to_sign']), (10, 5, 2, 40.0, 9.0))
 
     def test_cohorts_company_scoped(self):
         """Les leads d'une autre société n'apparaissent pas."""

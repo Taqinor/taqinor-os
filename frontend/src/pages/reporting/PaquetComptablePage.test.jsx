@@ -58,10 +58,10 @@ describe('Paquet comptable', () => {
   })
 
   it('dit l’écart avec son montant', async () => {
-    const [a, b] = apercu().rapprochements
+    const [a] = apercu().rapprochements
     const phrase = 'Écart de 12 000,00 MAD TTC. Ne pas envoyer avant d’avoir trouvé la ligne.'
     reportingApi.paquetComptable.mockResolvedValue({
-      data: apercu({ rapprochements: [a, { ...b, conforme: false, phrase }] }),
+      data: apercu({ rapprochements: [{ ...a, conforme: false, phrase }] }),
     })
     render(<PaquetComptablePage />)
     await pret()

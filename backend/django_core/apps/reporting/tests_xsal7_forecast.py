@@ -88,6 +88,25 @@ class LeadForecastValueTests(TestCase):
                 company=self.company, nom='P', sku='XSAL7-P', prix_vente=1))
         self.assertEqual(_lead_forecast_value(lead), Decimal('120000'))
 
+    def test_signe_sans_devis_signe_ne_vaut_rien(self):
+        """D2 — ni son dernier devis, même envoyé, ni son estimation."""
+        from apps.reporting.pipeline import _lead_value
+        lead = Lead.objects.create(
+            company=self.company, nom='Signé à la main', stage='SIGNED',
+            montant_estime=Decimal('5000'))
+        produit = Produit.objects.create(
+            company=self.company, nom='P', sku='XSAL7-S', prix_vente=1)
+        for ref, statut in (('ENV', Devis.Statut.ENVOYE),
+                            ('BRO', Devis.Statut.BROUILLON)):
+            LigneDevis.objects.create(
+                devis=Devis.objects.create(
+                    company=self.company, lead=lead, client=self.client_,
+                    reference=f'DXSAL7-{ref}', statut=statut),
+                designation='Kit', quantite=1, produit=produit,
+                prix_unitaire=Decimal('100000'))
+        self.assertEqual(_lead_value(lead), Decimal('0'))
+        self.assertEqual(_lead_forecast_value(lead), Decimal('0'))
+
     def test_sans_devis_ni_montant_estime_vaut_zero(self):
         lead = Lead.objects.create(company=self.company, nom='Rien')
         self.assertEqual(_lead_forecast_value(lead), Decimal('0'))

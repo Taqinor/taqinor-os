@@ -136,13 +136,12 @@ def _devis_signes_du_lead(lead):
 
 def _devis_qui_valent(lead):
     """F6/D2 — les devis qui font la valeur d'un lead : pour un lead SIGNÉ,
-    ses devis signés en vigueur (une révision non signée ne les remplace
-    pas) ; sinon, ou sans devis signé, son dernier devis en jeu."""
-    devis = list(lead.devis.all())
-    signes = _devis_signes_du_lead(lead)
-    if signes:
-        return signes
-    en_jeu = [d for d in devis if d.is_active]
+    ses devis signés en vigueur et RIEN d'autre (sans devis signé, aucune
+    valeur : ``signes_sans_devis`` les compte) ; sinon son dernier devis en
+    jeu."""
+    if lead.stage == stage_mod.SIGNED:
+        return _devis_signes_du_lead(lead)
+    en_jeu = [d for d in lead.devis.all() if d.is_active]
     return [max(en_jeu, key=lambda d: d.id)] if en_jeu else []
 
 
@@ -271,8 +270,8 @@ def _lead_forecast_value(lead):
     """XSAL7 — Valeur pipeline pondérable d'un lead pour le forecast :
     ``_lead_value`` (son devis) s'il a un devis signé en vigueur ou actif,
     SINON ``montant_estime`` (saisie libre pré-devis) — jamais les deux (pas
-    de double comptage)."""
-    if _devis_signes_du_lead(lead) or _lead_has_devis_actif(lead):
+    de double comptage). D2 — un lead SIGNÉ ne vaut que son devis signé."""
+    if lead.stage == stage_mod.SIGNED or _lead_has_devis_actif(lead):
         return _lead_value(lead)
     if lead.montant_estime is not None:
         try:
@@ -375,6 +374,8 @@ def pipeline(request):
         'gagnes': {
             'count': len(gagnes),
             'valeur': str(sum((_lead_value(le) for le in gagnes), Decimal('0'))),
+            'sans_devis_signe': sum(
+                1 for le in gagnes if not _devis_signes_du_lead(le)),
         },
         'perdus_par_motif': [
             {'motif': k, 'count': v['count'], 'valeur': str(v['valeur'])}

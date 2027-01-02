@@ -1,5 +1,5 @@
 // L5 lot 7 (F7, D15) — « Paquet comptable » : le mois choisi, ses pièces, les
-// deux rapprochements et un seul fichier à remettre au comptable. L'écran ne
+// un rapprochement et un seul fichier à remettre au comptable. L'écran ne
 // calcule aucun montant : tout vient de l'aperçu du serveur.
 import { useMemo, useState } from 'react'
 import reportingApi from '../../api/reportingApi'

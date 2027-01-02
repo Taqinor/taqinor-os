@@ -30,9 +30,6 @@
     "rapprochements": [
       {"cle": "journal_tva", "titre": "Total du journal = résumé de TVA", "conforme": true, "ecart": "0.00",
        "libelle_a": "Journal", "montant_a": "412320.00", "libelle_b": "Résumé de TVA", "montant_b": "412320.00",
-       "phrase": "Conforme"},
-      {"cle": "encaissements", "titre": "Total des encaissements = écran Encaissements", "conforme": true, "ecart": "0.00",
-       "libelle_a": "Fichier", "montant_a": "236400.00", "libelle_b": "Écran", "montant_b": "236400.00",
        "phrase": "Conforme"}
     ],
     "factures_sans_pdf": [
