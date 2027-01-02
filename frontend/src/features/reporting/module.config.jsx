@@ -176,6 +176,8 @@ const config = {
     { path: '/reporting/field-service', component: FieldServiceReportPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/scorecard-technicien', component: TechnicienScorecardPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/pilotage-chantiers', component: PilotageChantiersPage, roles: RESPONSABLE_ADMIN },
+    // contextuelle: atteint par le lien des notifications de relance d'approbation (notifications/services.py, lien='/approbations/<source>/<id>'), jamais par le menu ; la même boîte, filtrée sur la source du chemin
+    { path: '/approbations/:source/:id', component: ApprobationsPage },
   ],
 }
 

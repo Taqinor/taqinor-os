@@ -1,0 +1,137 @@
+<!-- Approuver un lot, bureau | 1440 | 900 -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Approuver un lot, bureau</title>
+<style>
+body{width:1440px;height:900px}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{font-size:15px}
+body{font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:15px;line-height:20px;color:#0c1335;background:#f5f4f0;
+  overflow:hidden;position:relative;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none}
+h1,h2{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.01em}
+h2{text-wrap:balance}
+h3{font-size:13px;line-height:20px;font-weight:600;color:#3f4a6e}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid #2342b5;outline-offset:2px}
+.s{font-size:13px;line-height:20px}
+.muted{color:#5a6488}
+.fort{font-weight:600}
+.nb{white-space:nowrap}
+.late{display:inline-flex;align-items:center;gap:4px;color:#b03226;font-weight:600;white-space:nowrap}
+.late.cadre{border:1px solid #b03226;border-radius:4px;padding:0 8px 0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 16px;border-radius:8px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.go{background:#e8b54a;border-color:#8f6a0e;color:#070b1d}
+.soft{background:#fff;border-color:#2342b5;color:#1c3494}
+.line{background:#fff;border-color:#5a6488;color:#0c1335}
+.off{background:#d6dbe9;border-color:#d6dbe9;color:#3f4a6e;cursor:not-allowed}
+.card{background:#fff;border:1px solid #d6dbe9;border-radius:12px}
+.prop{font-size:13px;line-height:20px;color:#5a6488}
+.dot{color:#8d96b4;padding:0 4px}
+.quote{border-left:4px solid #b9c8f0;padding:0 0 0 12px;color:#3f4a6e}
+.file{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border:1px solid #d6dbe9;border-radius:8px}
+.file .ic{color:#2342b5}
+.file .nom{flex:1;min-width:0}
+.file .nom b{display:block;font-weight:600}
+.file .ouvrir{font-size:13px;font-weight:600;color:#2342b5}
+.hist{display:flex;flex-direction:column;gap:4px}
+.hist li{display:flex;gap:12px}
+.hist time{flex:none;color:#5a6488}
+.faits dt{font-size:13px;line-height:20px;color:#5a6488}
+.faits dd{height:28px;display:flex;align-items:center;font-weight:600;white-space:nowrap}
+.faits dd.gros{font-size:22px;font-weight:650}
+.coche{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none}
+.coche input{appearance:none;width:16px;height:16px;border:1px solid #5a6488;border-radius:4px;background:#fff}
+.coche input:checked{border-color:#101a3c;background:#101a3c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M3 8.5l3 3 7-7'/%3E%3C/svg%3E") center/100% no-repeat}
+
+.top{display:flex;align-items:center;gap:24px;height:64px;padding:0 32px;background:#070b1d;color:#fff}
+.retour{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 8px;border:1px solid #5a6488;border-radius:8px;color:#d6dbe9}
+.top h1{flex:1}
+.date{color:#adb5cd}
+.moi{display:flex;align-items:center;gap:12px}
+.rond{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:20px;background:#101a3c;border:1px solid #5a6488;font-weight:600}
+.tabs{display:flex;gap:32px;height:56px;padding:0 32px;border-bottom:1px solid #d6dbe9}
+.tabs button{height:56px;border-bottom:4px solid transparent;border-top:4px solid transparent;color:#3f4a6e;font-weight:500}
+.tabs button[aria-selected="true"]{border-bottom-color:#101a3c;color:#0c1335;font-weight:650}
+.btn.petit{height:40px}
+.pied-b{position:absolute;right:32px;bottom:8px}
+
+main{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:16px 32px 0;height:744px}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.col>h3{display:flex;align-items:center;gap:8px;font-size:15px;color:#0c1335}
+.liste{overflow:hidden;flex:none}
+.tete{display:flex;align-items:center;gap:12px;height:56px;padding:0 12px 0 20px;border-bottom:1px solid #d6dbe9}
+.tete b{font-weight:650}
+.tete .d{flex:1}
+.rang{display:flex;align-items:center;gap:8px;height:56px;padding:0 0 0 8px;border-bottom:1px solid #d6dbe9}
+.rang:last-child{border-bottom:0}
+.rang.coche-oui{background:#dde5f8}
+.rang.echec{height:104px;background:#fff;box-shadow:none;border-left:4px solid #b03226;padding-left:4px}
+.rang a.corps{flex:1;min-width:0;display:flex;align-items:center;gap:16px;height:52px;padding:0 20px 0 0}
+.rang .quoi{flex:1;min-width:0}
+.rang .titre{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rang .meta{display:flex;align-items:center;gap:4px;color:#3f4a6e;white-space:nowrap}
+.rang .meta .late{font-weight:600}
+.rang .somme{flex:none;font-weight:650;white-space:nowrap}
+.fait{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;color:#2342b5}
+.raison{display:block;color:#0c1335;margin-top:4px}
+.raison b{color:#b03226;font-weight:650}
+.relire{margin-right:16px}
+.confirm{border:1px solid #101a3c;border-radius:12px;background:#fff;overflow:hidden;flex:none}
+.bandeau{display:flex;align-items:center;gap:8px;height:40px;padding:0 20px;background:#070b1d;color:#fff;font-weight:600}
+.confirm .dedans{padding:12px 20px 16px}
+.confirm .total{display:flex;align-items:baseline;gap:12px;margin-top:8px}
+.confirm .total b{font-size:22px;line-height:28px;font-weight:650}
+.confirm .effet{margin-top:4px;color:#3f4a6e}
+.confirm .duo{display:flex;gap:12px;margin-top:16px}
+.confirm .duo .go{flex:1}
+.confirm .duo .line{width:200px}
+.apres{padding:12px 20px;color:#3f4a6e}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="retour" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Accueil</a>
+  <h1>Approbations</h1>
+  <span class="date s">Lundi 4 janvier 2027, 08:40</span>
+  <span class="moi"><span class="rond" aria-hidden="true">R</span>Reda</span>
+</header>
+<nav class="tabs" role="tablist"><button role="tab" aria-selected="true">À décider (6)</button><button role="tab" aria-selected="false">Mes demandes (2)</button><button role="tab" aria-selected="false">Décidées</button><button role="tab" aria-selected="false">Délégations</button></nav>
+<main>
+  <section class="col" aria-label="Avant d’approuver">
+    <h3>1. Avant : la confirmation du lot</h3>
+    <div class="card liste">
+      <div class="tete"><b>3 choisies</b><span class="d s muted">En retard : 3 jours ouvrés ou plus</span><button class="btn soft petit">Approuver les 3</button></div>
+      <ul><li class="rang coche-oui"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 1" checked></label><a href="#" class="corps"><span class="quoi"><span class="titre">Achat : 10 coffrets AC 63 A pour Riad Fassi (RQ-0143)</span><span class="meta s"><span><span class="late"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>En retard · attend depuis 5 jours ouvrés</span></span><span class="dot">·</span>Omar</span></span><span class="somme">8 400 DH</span></a></li><li class="rang"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 2"></label><a href="#" class="corps"><span class="quoi"><span class="titre">Remise de 12 % sur le devis <span class="nb">DV-2612-057</span>, Villa Bennani</span><span class="meta s"><span><span class="late"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>En retard · attend depuis 4 jours ouvrés</span></span><span class="dot">·</span>Salma</span></span><span class="somme">11 280 DH</span></a></li><li class="rang"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 3"></label><a href="#" class="corps"><span class="quoi"><span class="titre">Document « Contrat de maintenance, Hôtel Al Kasbah » à valider</span><span class="meta s"><span>attend depuis 2 jours ouvrés</span><span class="dot">·</span>Meryem</span></span></a></li><li class="rang coche-oui"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 4" checked></label><a href="#" class="corps"><span class="quoi"><span class="titre">Achat : 500 m de câble solaire 6 mm² (RQ-0144)</span><span class="meta s"><span>attend depuis 1 jour ouvré</span><span class="dot">·</span>Omar</span></span><span class="somme">6 500 DH</span></a></li><li class="rang coche-oui"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 5" checked></label><a href="#" class="corps"><span class="quoi"><span class="titre">Avance de 2 000 DH pour le déplacement à Fès</span><span class="meta s"><span>demandé aujourd’hui</span><span class="dot">·</span>Youssef</span></span><span class="somme">2 000 DH</span></a></li><li class="rang"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 6"></label><a href="#" class="corps"><span class="quoi"><span class="titre">Clôture du chantier Villa Idrissi, étape « Contrôle final »</span><span class="meta s"><span>demandé aujourd’hui</span><span class="dot">·</span>Karim</span></span></a></li></ul>
+    </div>
+    <div class="confirm" role="dialog" aria-labelledby="t-lot">
+      <p class="bandeau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v5M12 17.5v.5"/></svg>Confirmation d’un lot</p>
+      <div class="dedans">
+        <h2 id="t-lot">Approuver 3 demandes ?</h2>
+        <p class="total"><b>16 900 DH au total</b><span>demandées par Omar (2) et Youssef (1)</span></p>
+        <p class="effet s">Les achats RQ-0143 et RQ-0144 pourront être commandés. L’avance de Youssef pourra être payée.</p>
+        <div class="duo"><button class="btn go"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Approuver les 3</button><button class="btn line">Revenir à la liste</button></div>
+      </div>
+    </div>
+  </section>
+  <section class="col" aria-label="Après avoir confirmé">
+    <h3>2. Après : le résultat ligne par ligne</h3>
+    <div class="card liste" role="status">
+      <div class="tete"><b>2 approuvées, 1 non approuvée</b><span class="d"></span><span class="s muted">1 choisie</span></div>
+      <ul><li class="rang"><span class="fait"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg></span><a href="#" class="corps"><span class="quoi"><span class="titre">Achat : 10 coffrets AC 63 A pour Riad Fassi (RQ-0143)</span><span class="meta s fort">Approuvée</span></span><span class="somme">8 400 DH</span></a></li><li class="rang echec"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 4" checked></label><div style="flex:1;min-width:0"><span class="titre fort">Achat : 500 m de câble solaire 6 mm² (RQ-0144)</span><span class="raison s"><b>Non approuvée.</b> Omar a modifié la demande à 08:39.<br>Relisez-la avant d’approuver. Elle reste cochée.</span></div><button class="btn line petit relire">Relire</button></li><li class="rang"><span class="fait"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg></span><a href="#" class="corps"><span class="quoi"><span class="titre">Avance de 2 000 DH pour le déplacement à Fès</span><span class="meta s fort">Approuvée</span></span><span class="somme">2 000 DH</span></a></li></ul>
+    </div>
+    <div class="card liste">
+      <div class="tete"><b>Pas dans le lot</b><span class="d s muted">3 demandes, inchangées</span></div>
+      <ul><li class="rang"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 2"></label><a href="#" class="corps"><span class="quoi"><span class="titre">Remise de 12 % sur le devis <span class="nb">DV-2612-057</span>, Villa Bennani</span><span class="meta s">Salma<span class='dot'>·</span>Ventes</span></span><span class="somme">11 280 DH</span></a></li><li class="rang"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 3"></label><a href="#" class="corps"><span class="quoi"><span class="titre">Document « Contrat de maintenance, Hôtel Al Kasbah » à valider</span><span class="meta s">Meryem<span class='dot'>·</span>Documents</span></span></a></li><li class="rang"><label class="coche"><input type="checkbox" aria-label="Cocher la demande 6"></label><a href="#" class="corps"><span class="quoi"><span class="titre">Clôture du chantier Villa Idrissi, étape « Contrôle final »</span><span class="meta s">Karim<span class='dot'>·</span>Chantiers</span></span></a></li></ul>
+    </div>
+  </section>
+</main>
+<p class="prop pied-b">Proposition — attend H8</p>
+</body>
+</html>
