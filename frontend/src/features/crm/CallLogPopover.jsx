@@ -150,14 +150,24 @@ export default function CallLogPopover({
     const reprise = appelJournalise
     let etape = 'journal'
     try {
+      // L5F-234 — l'appel et sa relance partent en UN envoi quand le serveur sait tout prendre : une date seule (ni heure
+      // ni objet). Il refuse (409 sous `relance_date`, rien d'écrit) un lead dont le plan de relance est en cours : la
+      // suite reprend alors en deux temps, et le PATCH reporte la touche.
+      const appel = { kind, outcome, body: note.trim() || undefined }
+      let relancePosee = false
       if (!planificationSeule && !reprise) {
-        await crmApi.logInteraction(leadId, {
-          kind, outcome, body: note.trim() || undefined,
-        })
+        const ensemble = ecrasera && !heureRelance && !objet.trim()
+        try {
+          await crmApi.logInteraction(leadId, ensemble ? { ...appel, relance_date: dateRelance } : appel)
+          relancePosee = ensemble
+        } catch (err) {
+          if (!ensemble || err?.response?.status !== 409 || !err.response.data?.relance_date) throw err
+          await crmApi.logInteraction(leadId, appel)
+        }
         setAppelJournalise(true)
       }
       etape = 'relance'
-      if (ecrasera) {
+      if (ecrasera && !relancePosee) {
         // CAD156 — l'heure part AVEC la date (même PATCH) : le serveur
         // reporte la touche à cette date ET à cette heure.
         // La version est lue APRÈS le journal (qui écrit lui-même la fiche)
