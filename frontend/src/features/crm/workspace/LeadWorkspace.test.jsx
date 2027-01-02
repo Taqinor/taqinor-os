@@ -413,8 +413,11 @@ describe('PEM44 — bandeau de la fiche d’exemple', () => {
       crmApi.getLead.mockResolvedValueOnce({ data: { ...LEAD_A, exemple: true } })
       renderEdit({ lead: { ...LEAD_A, exemple: true } })
       await settled()
-      const notes = screen.getAllByRole('note').filter((n) => n.textContent.includes(BANDEAU))
-      expect(notes).toHaveLength(1)
+      // Au téléphone la fiche s’expose une fois les étapes lues (L5F-285) ; le rail est ici
+      // simulé et ne les lit pas : c’est le plafond de 3 s qui l’expose.
+      const lire = () => screen.queryAllByRole('note').filter((n) => n.textContent.includes(BANDEAU))
+      await waitFor(() => expect(lire()).toHaveLength(1), { timeout: 4000 })
+      const notes = lire()
       return Boolean(notes[0].closest('.lw-body--edit'))
     }
     expect(await dansLeCorps()).toBe(false)

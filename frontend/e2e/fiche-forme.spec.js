@@ -694,6 +694,29 @@ test.describe('la fiche par son adresse au téléphone', () => {
     expect(etoile.h).toBeGreaterThanOrEqual(43.5)
   })
 
+  test('la carte « La fiche » ne bouge plus après son premier affichage', async ({ page }) => {
+    // Les étapes arrivent après la fiche : la réponse est la vraie, seulement retardée.
+    await page.route(/\/crm\/relance-etapes\/\?.*lead=/, async (route) => {
+      await new Promise((fin) => { setTimeout(fin, 1200) })
+      await route.continue()
+    })
+    // Un relevé à chaque image où la carte se voit (jamais sous la couche d’attente).
+    await page.addInitScript((corps) => {
+      window.__carte = new Set()
+      const relever = () => {
+        const carte = document.querySelector(`${corps} .lw-bas`)
+        if (carte && !carte.closest('[aria-hidden="true"]')) window.__carte.add(Math.round(carte.getBoundingClientRect().top))
+        requestAnimationFrame(relever)
+      }
+      requestAnimationFrame(relever)
+    }, CORPS)
+    await page.goto(`/crm/leads/${leadId}`)
+    await expect(page.locator(`${CORPS} .lw-action .cs-action__titre`)).toBeVisible()
+    await expect(page.locator(`${CORPS} .lw-action [aria-busy="true"]`)).toHaveCount(0)
+    await page.evaluate(() => new Promise((fin) => { setTimeout(fin, 500) }))
+    expect(await page.evaluate(() => [...window.__carte])).toHaveLength(1)
+  })
+
   test('une seule barre en bas : celle du pouce', async ({ page }) => {
     await ouvrirFiche(page)
     await expect(page.locator('.bottom-tabbar')).toBeHidden()
