@@ -4,7 +4,19 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — tête pour essai 4 : d5f3337864 (code ; les commits suivants ne touchent que ce rapport)
+## Message à l'orchestrateur (02/01/2027) — essai 4 lu en entier ; PAS ENCORE « tête pour essai 5 » : deux bloquants en cours
+
+`essai-fiche-4.md` a joué 2555fddc4. **Déjà corrigés depuis, dans d5f3337864** (tête courante du code) : point 3, barre du
+pouce à quatre boutons (a7e7f695ad : tient à 390 et à 358, mesure e2e ; sous 376 px seul « Appeler » garde son
+pictogramme, donc à 360 aussi) ; point 4, « Froid… » désactivé avec la raison sur un lead signé, ordinateur et téléphone
+(5fcb3b64b2) ; L5F-243, le texte à 12,48 px (aide « @ », d5f3337864).
+
+**En cours, trois lanes** : L : bloquant 1 (fiche ouverte depuis le suivi, mise en page selon la largeur du panneau, test
+à 1440, 1366, 1920 ; `origin/main` comparé) + parcours au téléphone (point 7) ; M : bloquant 2 (carte « Conception » sur la
+même source que la pastille) + L5F-244 (orange à 3,03:1) + L5F-245 (saut de 32 à 44 px à 1440) ; N : L5F-246 (requêtes à
+l'ouverture par l'adresse, demandes au moteur).
+
+### Message précédent — tête pour essai 4 : d5f3337864
 
 **Contrôles.** Suite complète jouée sur 8d780bf886 (toutes les lanes et la refusion dedans), puis ses rouges corrigés en
 d5f3337864 et rejoués par morceaux :
