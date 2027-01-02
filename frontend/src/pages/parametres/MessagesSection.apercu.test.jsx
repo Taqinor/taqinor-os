@@ -112,3 +112,15 @@ describe('TP-40 — portée des messages et des niveaux de relance', () => {
     phrases.forEach((p) => expect(screen.queryByText(p)).toBeNull())
   })
 })
+
+describe('C13 — mots simples et vrai nom de la société', () => {
+  afterEach(cleanup)
+
+  it('l’aperçu porte le nom de la société et aucun mot technique ne s’affiche', () => {
+    afficher(<MessagesSection niveaux={[]} profile={{ nom: 'Soleil Atlas' }} messages={[message('devis_unique', {
+      corps_fr: 'Voici votre devis {marque}', placeholders: ['{marque}'],
+    })]} />)
+    expect(screen.getByText('Voici votre devis Soleil Atlas')).toBeTruthy()
+    expect(screen.queryByText(/placeholder/i)).toBeNull()
+  })
+})
