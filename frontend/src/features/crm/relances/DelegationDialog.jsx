@@ -102,7 +102,7 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="delegation-dialog">
+      <DialogContent className="cs-dialogue" data-testid="delegation-dialog">
         <DialogHeader>
           <DialogTitle>À qui confier {de ? `les fiches de ${deNom || 'ce collègue'}` : 'vos fiches'} ?</DialogTitle>
           <DialogDescription>

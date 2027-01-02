@@ -184,7 +184,7 @@ export default function ToucheMessageDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="cs-dialogue">
         <DialogHeader>
           {/* CAD78 — une touche e-mail n'est jamais présentée comme un
               WhatsApp (la ligne ouvre son texte en place ; ceinture ici). */}
@@ -213,7 +213,7 @@ export default function ToucheMessageDialog({
             {/* CAD63 — changer la langue AU MOMENT UTILE : deux boutons qui
                 rechargent le texte, sans quitter la touche. Le texte reste
                 NON éditable (traçabilité de ce qui part réellement). */}
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Langue du message">
+            <div className="cs-dialogue__langues flex flex-wrap items-center gap-2" role="group" aria-label="Langue du message">
               {LANGUES_MESSAGE.map(([code, libelle]) => (
                 <ChoixSobres.Provider key={code} value>
                   <BoutonChoix

@@ -72,7 +72,7 @@ export function FiltresFile({ lignes, actif, onChoisir, attente = false }) {
     const zone = rangee.current?.getBoundingClientRect()
     const choisie = rangee.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
     if (!zone || !choisie) return
-    const ecart = Math.max(0, choisie.right - zone.right) || Math.min(0, choisie.left - zone.left)
+    const ecart = Math.max(0, Math.ceil(choisie.right - zone.right)) || Math.min(0, Math.floor(choisie.left - zone.left))
     if (ecart) rangee.current.scrollBy?.({ left: ecart })
   }, [actif, rangee])
   return (

@@ -57,7 +57,7 @@ export function AnnulerArreterControl({ etape, onAnnuler, onArreter, enLigne = f
   const Balise = enLigne ? 'div' : 'li'
   return (
     <Balise
-      className={enLigne ? 'cs-ligne__fait' : 'cs-ligne-suite flex flex-wrap items-center gap-1.5 pb-1 pl-1'}
+      className={enLigne ? 'cs-ligne__fait' : 'cs-ligne-suite flex flex-wrap items-center gap-2 pb-1 pl-1'}
       data-testid="cad50-controls"
     >
       {annulable && (

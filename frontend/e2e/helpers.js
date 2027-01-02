@@ -1195,7 +1195,7 @@ export async function repondreEnModifiant(route, modifier) {
 
 /** L5S-177 — les cibles tactiles fautives d'une zone : sous 44 px, ou à moins de 8 px d'une voisine. La phrase
  *  d'une ligne du suivi se mesure par le bloc de texte qu'elle couvre ; un bandeau flottant n'est le voisin
- *  que de ses propres boutons. */
+ *  que de ses propres boutons. Ce qu'une zone défilante cache n'est le voisin de rien. */
 export async function ciblesFautives(page, racine) {
   return page.locator(racine).first().evaluate((zone) => {
     const CHOIX = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=radio], [role=tab], [role=checkbox], [role=combobox]'
@@ -1204,17 +1204,109 @@ export async function ciblesFautives(page, racine) {
       return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true], .sr-only, [inert]')
     }
     const coche = (e) => e.matches('[role=checkbox], [type=checkbox], [type=radio]') && (e.closest('label') ?? document.querySelector(`label[for="${e.id}"]`))
+    // La part visible : ce qui reste une fois coupé par les zones qui défilent de haut en bas.
+    const montre = (e, r) => {
+      let [top, bottom] = [r.top, r.bottom]
+      for (let p = e.parentElement; p && p !== zone; p = p.parentElement) {
+        if (!/auto|scroll/.test(getComputedStyle(p).overflowY) || p.scrollHeight <= p.clientHeight) continue
+        const bord = p.getBoundingClientRect()
+        top = Math.max(top, bord.top)
+        bottom = Math.min(bottom, bord.bottom)
+      }
+      return { left: r.left, right: r.right, top, bottom }
+    }
     const cibles = [...new Set([...zone.querySelectorAll(CHOIX)].filter(visible).map((e) => coche(e) || e))].map((e) => ({
       e, flotte: e.closest('.cs-dernier'), r: (e.matches('.cs-ligne__phrase') ? e.closest('.cs-ligne__texte') : e).getBoundingClientRect(),
       nom: (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 40),
     }))
     const fautes = cibles.filter(({ r }) => r.width < 43.9 || r.height < 43.9)
       .map(({ nom, r }) => `${nom} : ${Math.round(r.width)} x ${Math.round(r.height)}`)
-    cibles.forEach((a, i) => cibles.slice(i + 1).forEach((b) => {
+    const vues = cibles.map((c) => ({ ...c, r: montre(c.e, c.r) })).filter(({ r }) => r.bottom - r.top > 1)
+    vues.forEach((a, i) => vues.slice(i + 1).forEach((b) => {
       if (a.flotte !== b.flotte || a.e.contains(b.e) || b.e.contains(a.e)) return
       const ecart = Math.max(a.r.left - b.r.right, b.r.left - a.r.right, a.r.top - b.r.bottom, b.r.top - a.r.bottom)
       if (ecart < 7.9) fautes.push(`${a.nom} | ${b.nom} : ${Math.round(ecart)} px d'écart`)
     }))
     return { nombre: cibles.length, fautes }
   })
+}
+
+// ── Suivi commercial simulé ─────────────────────────────────────────────────
+// Les mesures du suivi ne dépendent ni de la base ni de l'heure : toute l'API est simulée à partir des exemples des
+// contrats du serveur. Un écran qui n'affiche aucune ligne fait donc échouer l'essai, au lieu de le passer sans rien voir.
+const contratSuivi = (app, nom) => JSON.parse(readFileSync(
+  new URL(`../../backend/django_core/apps/${app}/contract_samples/${nom}.json`, import.meta.url), 'utf8',
+))
+
+/** Dix étapes d'aujourd'hui (trois en retard, un appel promis, un nom de quarante lettres), à la forme du contrat. */
+export function etapesSimulees() {
+  const base = contratSuivi('crm', 'relance_etape_v2').exemple.results[0]
+  const casa = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d)
+  const jour = casa(new Date())
+  const avant = casa(new Date(Date.now() - 4 * 864e5))
+  const APPEL = { canal: 'appel', libelle: 'Appel d’ouverture' }
+  const MESSAGE = { canal: 'whatsapp', type_etape: 'contact_message', libelle: 'Message d’identité' }
+  const RETARD = { groupe: 'en_retard', overdue: true, jours_ouvres_retard: 3, due_date: avant, due_at: `${avant}T10:00:00Z` }
+  return [
+    { ...APPEL, groupe: 'client_attend', promis_le: `${jour}T15:00:00Z` },
+    { ...APPEL, ...RETARD, libelle: 'Rappeler : il attendait le devis corrigé depuis lundi' }, { ...MESSAGE, ...RETARD }, { ...APPEL, ...RETARD },
+    APPEL, MESSAGE, { ...MESSAGE, canal: 'email', libelle: 'E-mail de présentation' }, APPEL, MESSAGE,
+    { ...APPEL, lead_nom: 'Client Essai Au Nom De Quarante Lettres.' },
+  ].map((plus, i) => ({
+    ...base, id: 900 + i, lead: 800 + i, lead_nom: `Client Essai ${i + 1}`, lead_owner_nom: 'commerciale', lead_email: 'client@example.test',
+    lead_telephone: '+212500000001', lead_whatsapp: '+212500000001', groupe: 'aujourd_hui', promis_le: null,
+    due_date: jour, due_at: `${jour}T10:30:00Z`, ...plus,
+  }))
+}
+
+/** Simule toute l'API pour les écrans du suivi. `tenir` : la file n'arrive qu'après `lacher()`. Rend les écritures vues. */
+export async function simulerSuivi(page, { tenir = false } = {}) {
+  const crm = (nom, cle = 'exemple') => contratSuivi('crm', nom)[cle]
+  const etapes = etapesSimulees()
+  const file = contratSuivi('crm', 'relance_etape_v2').ajout_l5s063_groupes_de_la_file.exemple.file
+  // Les jours à toucher de « Reporter » : ceux du contrat sont passés, les mêmes heures sur les sept jours qui viennent.
+  const jours_ouvres = Array.from({ length: 7 }, (_, i) => ({ ...file.jours_ouvres[0], date: new Date(Date.now() + (i + 1) * 864e5).toISOString().slice(0, 10) }))
+  const groupes = file.groupes.map((g) => ({ ...g, compte: etapes.filter((e) => e.groupe === g.cle).length }))
+  const controle = crm('controle_suivi')
+  const panneau = crm('panneau_appel')
+  const question = panneau.champs_a_poser.find((q) => q.champ === 'occupation_jour')
+  const questions = ['occupation_jour', 'facture_hiver', 'ete_differente', 'type_bien', 'objectif_projet']
+    .map((champ) => panneau.champs_a_poser.find((q) => q.champ === champ) ?? { ...question, champ })
+  const reponses = [
+    [/\/auth\/me\/$/, () => ({ id: 42, username: 'essai', email: 'essai@example.test', menu_tier: 'admin', role: 'admin', role_nom: 'Direction', permissions: [], modules_desactives: ['prise_en_main'], company: 1 })],
+    [/\/relance-etapes\/suivi\/$/, () => ({ count: etapes.length, date_debut: etapes[1].due_date, date_fin: etapes[0].due_date, resume: { a_faire: 10, en_retard: 3, fait: 0, sautee: 0, annulee: 0 }, jours_ouvres, results: etapes })],
+    [/\/relance-etapes\/$/, () => ({ count: etapes.length, results: etapes, file: { ...crm('relance_etape_v2').file, ...file, groupes, jours_ouvres } })],
+    [/\/relance-etapes\/controle\/$/, (u) => {
+      const cle = u.searchParams.get('liste')
+      if (!cle) return controle
+      const ligne = crm('controle_suivi', 'exemple_liste').lignes?.[0] ?? crm('controle_suivi', 'exemple_liste').liste.lignes[0]
+      return { ...controle, liste: { cle, page: 1, par_page: 50, total: 1, lignes: [ligne] } }
+    }],
+    [/\/relance-etapes\/cadences-echues\/$/, () => crm('cadences_echues', 'exemple_vide')],
+    [/\/relance-etapes\/\d+\/message\/$/, () => crm('relance_etape_message')],
+    [/\/panneau-appel\/$/, () => ({ ...panneau, prefill: {}, champs_a_poser: questions })],
+    [/\/relance-etapes\/chaine-commerciale\/$/, () => crm('chaine_commerciale')],
+    [/\/crm\/cockpit-equipe\/$/, () => crm('cockpit_equipe')],
+    [/\/crm\/assignable-users\/$/, () => [crm('assignable_users')].flat()],
+    [/\/leads\/mesure-cadence\/$/, () => crm('mesure_cadence')],
+    [/\/leads\/kpi-cadences\/$/, () => crm('kpi_cadences')],
+    [/\/leads\/kpi-premier-contact\/$/, () => crm('kpi_premier_contact')],
+    [/\/leads\/liste-froide\/$/, () => crm('liste_froide')],
+    [/objectifs\/attainment|roi-sources|clients\/dormants|maintenance-windows|mes-entites|jobs-status|messages-accueil/, () => []],
+  ]
+  const ecritures = []
+  let lacher = () => {}
+  const barriere = tenir ? new Promise((r) => { lacher = r }) : null
+  await page.route((u) => u.pathname.startsWith('/api/'), async (route) => {
+    const u = new URL(route.request().url())
+    const methode = route.request().method()
+    if (methode !== 'GET') ecritures.push(`${methode} ${u.pathname}`)
+    if (barriere && /\/relance-etapes\/(suivi\/)?$/.test(u.pathname)) await barriere
+    const trouve = reponses.find(([motif]) => motif.test(u.pathname))
+    // Un geste sur une étape la rend traitée et annulable, comme le serveur.
+    const geste = etapes.find((e) => u.pathname.includes(`/relance-etapes/${e.id}/`))
+    const ecrit = geste ? { ...geste, statut: 'fait', statut_libelle: 'Fait', traite_le: new Date().toISOString(), annulation: { possible: true, motif: '', jusqu_a: null } } : {}
+    await route.fulfill({ json: methode === 'GET' ? (trouve ? trouve[1](u) : { count: 0, results: [] }) : ecrit }).catch(() => {})
+  })
+  return { ecritures, lacher: () => lacher() }
 }

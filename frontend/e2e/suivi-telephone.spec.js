@@ -1,8 +1,8 @@
 // L5S-251 — le suivi commercial au téléphone (390 × 844) : la page ne défile pas de côté, et le dernier
 // onglet des périodes (« 7 derniers jours ») s'amène à l'écran et se clique. Aucune donnée créée : les
 // onglets existent que la file soit vide ou non.
-import { expect } from '@playwright/test'
-import { testSessionFraiche as test } from './helpers'
+import { expect, test as base } from '@playwright/test'
+import { ciblesFautives, simulerSuivi, testSessionFraiche as test } from './helpers'
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -48,3 +48,207 @@ test('suivi au téléphone : les quatre périodes sont entières à l’écran, 
     expect(boite.height).toBeGreaterThanOrEqual(44)
   }
 })
+
+// ── Les mesures, sur une file simulée (`simulerSuivi`) : mêmes lignes partout, jamais une base vide. ──────────
+const bureau = { storageState: { cookies: [], origins: [] }, serviceWorkers: 'block', isMobile: false, hasTouch: false }
+const telephone = { ...bureau, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+const ECRANS = ['/crm/relances', '/crm/cockpit']
+const lignes = (page) => page.locator('.cs-file li[data-ligne]')
+
+async function monter(page, chemin, options) {
+  const api = await simulerSuivi(page, options)
+  await page.goto(chemin)
+  if (!options?.tenir) await expect(lignes(page)).toHaveCount(10)
+  return api
+}
+const tailler = (page, width, height = 900) => page.setViewportSize({ width, height })
+// La file posée : plus rien ne bouge (polices, pièces au-dessus) entre deux mesures.
+async function poser(page) {
+  await page.evaluate(() => document.fonts.ready)
+  let avant = null
+  await expect.poll(async () => {
+    const haut = (await page.locator('.cs-file li').first().boundingBox())?.y
+    const pareil = haut === avant
+    avant = haut
+    return pareil
+  }, { intervals: [250] }).toBe(true)
+}
+const boites = (page) => page.locator('.cs-file li[data-ligne] > .cs-ligne__rang').evaluateAll((rangs) => rangs.map((e) => {
+  const r = e.getBoundingClientRect()
+  return { haut: r.top, bas: r.bottom, hauteur: r.height }
+}))
+const debord = (page) => page.evaluate(() => Math.max(
+  document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  ...[...document.querySelectorAll('.cs-corps')].map((e) => e.scrollWidth - e.clientWidth),
+))
+// Un nom ou une heure que le bord de la ligne coupe (le nom de quarante lettres est sur la dernière ligne). Les mots
+// « lus seulement » ne comptent pas.
+const coupes = (page) => page.locator('.cs-file .cs-ligne__nom, .cs-file .cs-ligne__quand').evaluateAll((es) => es.filter((e) => {
+  const tete = e.closest('.cs-ligne__texte').getBoundingClientRect()
+  const marche = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
+  while (marche.nextNode()) {
+    const noeud = marche.currentNode
+    if (noeud.parentElement.closest('.sr-only')) continue
+    const texte = document.createRange()
+    texte.selectNodeContents(noeud)
+    const t = texte.getBoundingClientRect()
+    if (t.right > tete.right + 1 || t.bottom > tete.bottom + 1) return true
+  }
+  return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'
+}).map((e) => e.textContent))
+// Les boutons dorés visibles, panneaux compris : un fond doré, ou le bouton principal de l'ERP.
+const dores = (page) => page.locator('.cs-coque').evaluate((zone) => [...zone.querySelectorAll('button, a')].filter((e) => {
+  if (!e.getClientRects().length) return false
+  return /(^|\s)bg-primary(\s|$)/.test(e.className) || /gradient/.test(getComputedStyle(e).backgroundImage)
+}).map((e) => e.textContent.trim()))
+
+base.describe('suivi : les mesures au bureau', () => {
+  base.use(bureau)
+
+  for (const chemin of ECRANS) {
+    base(`L5S-134 ${chemin} : la première ligne entière tient sous 320 px à 1440 x 900 et à 1279`, async ({ page }) => {
+      await tailler(page, 1440)
+      await monter(page, chemin)
+      for (const largeur of [1440, 1279]) {
+        await tailler(page, largeur)
+        await poser(page)
+        expect((await boites(page))[0].bas, `bas de la première ligne à ${largeur}`).toBeLessThanOrEqual(320)
+      }
+    })
+
+    base(`L5S-138 L5S-139 L5S-211 ${chemin} : lignes de 64 px, gestes alignés, aucun défilement de côté`, async ({ page }) => {
+      await tailler(page, 1440)
+      await monter(page, chemin)
+      for (const largeur of [1280, 1366, 1440, 1920]) {
+        await tailler(page, largeur)
+        await poser(page)
+        const rangs = await boites(page)
+        expect(Math.max(...rangs.map((r) => r.hauteur)), `hauteur des lignes à ${largeur}`).toBeLessThanOrEqual(64.5)
+        if (largeur === 1440) expect(rangs.filter((r) => r.bas <= 900).length, 'lignes entières à 1440 x 900').toBeGreaterThanOrEqual(7)
+        expect(await debord(page), `défilement de côté à ${largeur}`).toBeLessThanOrEqual(0)
+        // Chaque colonne de gestes commence au même endroit sur toutes les lignes.
+        const colonnes = await lignes(page).evaluateAll((lis) => lis.map((li) => [...li.querySelectorAll('.cs-ligne__gestes > *')].map((g) => Math.round(g.getBoundingClientRect().left))))
+        for (const c of colonnes) expect(c, `colonnes de gestes à ${largeur}`).toEqual(colonnes[0])
+        expect(await coupes(page), `nom ou heure coupés à ${largeur}`).toEqual([])
+      }
+    })
+
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      base(`L5S-174 ${chemin} ${width} x ${height} : 0 px entre la ligne grise et la première ligne`, async ({ page }) => {
+        await tailler(page, width, height)
+        const { lacher } = await monter(page, chemin, { tenir: true })
+        await expect(page.locator('[data-testid="file-chargement"] li').first()).toBeVisible()
+        await poser(page)
+        const gris = (await page.locator('[data-testid="file-chargement"] li').first().boundingBox()).y
+        lacher()
+        await expect(lignes(page)).toHaveCount(10)
+        await poser(page)
+        expect(Math.abs((await boites(page))[0].haut - gris), 'décalage de la première ligne').toBeLessThanOrEqual(0.5)
+      })
+    }
+  }
+
+  base('L5S-161 une valeur identique a la même hauteur dans les cartes du contrôle ; fermer garde la ligne et le défilement', async ({ page }) => {
+    await tailler(page, 1440)
+    await monter(page, '/crm/cockpit')
+    await poser(page)
+    await lignes(page).nth(6).locator('.cs-ligne__phrase').focus()
+    await expect(lignes(page).nth(6)).toHaveAttribute('aria-current', 'true')
+    const corps = page.locator('.cs-corps')
+    await corps.evaluate((e) => { e.scrollTop = 120 })
+    const avant = await corps.evaluate((e) => e.scrollTop)
+    await page.getByRole('button', { name: 'Ouvrir le contrôle' }).click()
+    await expect(page.getByTestId('controle-page')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('controle-page')).toHaveCount(0)
+    await expect(lignes(page).nth(6)).toHaveAttribute('aria-current', 'true')
+    expect(await corps.evaluate((e) => e.scrollTop)).toBe(avant)
+    await page.goto('/crm/cockpit?vue=controle')
+    const cartes = page.locator('.cs-controle__tete > *')
+    await expect(cartes).toHaveCount(3)
+    const hauts = await page.locator('.cs-controle__tete .cs-nuit__nombre, .cs-controle__tete .cs-controle__nombre').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
+    const boitesCartes = await cartes.evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
+    expect(new Set(boitesCartes).size, `hauteurs des cartes ${boitesCartes}, des nombres ${hauts}`).toBe(1)
+  })
+
+  base('L5S-155 pendant l’appel, 1440 x 900 : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
+    await tailler(page, 1440)
+    await monter(page, '/crm/relances')
+    await poser(page)
+    await lignes(page).first().getByRole('button', { name: 'Appeler' }).click()
+    await expect(page.getByTestId('issues-appel')).toBeVisible()
+    await expect(page.locator('.cs-appel__zone [data-testid^="question-appel-"]').first()).toBeAttached()
+    for (const nom of [/^Composer le numéro/, /^Pas de réponse/, /^Fermer sans noter/]) {
+      await expect(page.getByTestId('issues-appel').getByText(nom).first()).toBeInViewport({ ratio: 1 })
+    }
+    expect(await dores(page)).toEqual([])
+  })
+})
+
+base.describe('suivi : les mesures au téléphone', () => {
+  base.use(telephone)
+
+  for (const chemin of ECRANS) {
+    base(`L5S-134 L5S-176 ${chemin} : première ligne sous 420 px, quatre lignes, un seul doré, rien de côté`, async ({ page }) => {
+      await monter(page, chemin)
+      await poser(page)
+      expect((await boites(page))[0].bas, 'bas de la première ligne').toBeLessThanOrEqual(420)
+      expect(await debord(page), 'défilement de côté').toBeLessThanOrEqual(0)
+      expect(await dores(page), 'boutons dorés').toHaveLength(1)
+      expect(await coupes(page), 'nom ou heure coupés').toEqual([])
+      await page.locator('.cs-file').evaluate((e) => e.scrollIntoView({ block: 'start' }))
+      const bas = await page.evaluate(() => {
+        const barre = document.querySelector('.cs-onglets-bas, .mobile-tabbar, nav[class*="tabbar"]')
+        return barre ? barre.getBoundingClientRect().top : window.innerHeight
+      })
+      expect((await boites(page)).filter((r) => r.haut >= 0 && r.bas <= bas).length, 'lignes entières').toBeGreaterThanOrEqual(4)
+    })
+  }
+
+  base('L5S-135 la pastille choisie est entière à l’écran', async ({ page }) => {
+    await monter(page, '/crm/relances')
+    await poser(page)
+    const derniere = page.locator('.cs-filtres button').last()
+    await derniere.evaluate((e) => e.click())
+    await expect(derniere).toHaveAttribute('aria-pressed', 'true')
+    // 0,99 : le bord d'une pastille tombe entre deux pixels.
+    await expect(derniere).toBeInViewport({ ratio: 0.99 })
+  })
+
+  base('L5S-160 repliés, le contrôle et l’équipe tiennent chacun sur une ligne', async ({ page }) => {
+    await monter(page, '/crm/cockpit')
+    await poser(page)
+    const pieces = await page.locator('.cs-etages button[aria-expanded]').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
+    expect(pieces.length).toBeGreaterThanOrEqual(1)
+    for (const h of pieces) expect(h).toBeLessThanOrEqual(56)
+  })
+
+  base('L5S-155 pendant l’appel : script entier ouvert, composer et noter sans défiler, aucun doré', async ({ page }) => {
+    await monter(page, '/crm/relances')
+    await poser(page)
+    await lignes(page).first().locator('.cs-ligne__phrase').click()
+    await lignes(page).first().getByRole('button', { name: /Script d/ }).click()
+    await expect(page.locator('.cs-appel__zone [data-testid^="question-appel-"]').first()).toBeAttached()
+    const issues = page.getByTestId('issues-appel')
+    for (const nom of [/^Composer le numéro/, /^Pas de réponse/, /^Fermer sans noter/]) {
+      await expect(issues.getByText(nom).first()).toBeInViewport({ ratio: 1 })
+    }
+    expect(await dores(page)).toEqual([])
+  })
+
+  base('L5S-178 au retour d’un appel : la feuille tient sans défiler, et l’issue se note en deux touchers', async ({ page }) => {
+    const { ecritures } = await monter(page, '/crm/relances')
+    const id = await lignes(page).first().getAttribute('data-ligne')
+    await page.evaluate((i) => { localStorage.setItem('taqinor.relance.appel', i); document.dispatchEvent(new Event('visibilitychange')) }, id)
+    const feuille = page.locator('.cs-retour')
+    await expect(feuille).toBeVisible()
+    await expect.poll(() => feuille.evaluate((e) => Math.round(e.getBoundingClientRect().bottom))).toBeLessThanOrEqual(844)
+    const m = await feuille.evaluate((e) => ({ haut: e.getBoundingClientRect().top, trop: e.scrollHeight - e.clientHeight }))
+    expect(m.haut).toBeGreaterThanOrEqual(0)
+    expect(m.trop).toBeLessThanOrEqual(0)
+    expect((await ciblesFautives(page, '.cs-retour')).fautes).toEqual([])
+    await feuille.getByRole('button', { name: /^Pas de réponse/ }).click()
+    await expect.poll(() => ecritures.filter((e) => e.includes(`/relance-etapes/${id}/`)).length).toBe(1)
+  })
+})
+

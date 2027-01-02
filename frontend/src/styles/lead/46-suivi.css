@@ -443,6 +443,10 @@ span.cs-action__forme::before { content: none; }
   .cs-dernier { flex-wrap: wrap; padding: 10px 10px 10px 16px; }
   .cs-dernier__texte { flex: 1 1 calc(100% - 72px); margin: 0; }
   .cs-dernier__croix { order: 1; width: var(--cible); height: var(--cible); }
+  /* L5S-177 — les fenêtres du suivi : « Fermer » et les langues à 44 px ; le titre laisse la place à la croix. */
+  .cs-dialogue > button[aria-label='Fermer'] { display: grid; place-items: center; width: 44px; height: 44px; top: 4px; inset-inline-end: 4px; }
+  .cs-dialogue > div:first-child { padding-inline-end: 36px; }
+  .cs-dialogue__langues > button { min-width: 44px; }
   .cs-dernier__bouton { order: 2; flex: 1; min-height: var(--cible); }
 }
 .cs-file__avis { position: relative; z-index: 1; margin: 0; padding: 6px 16px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
@@ -523,6 +527,8 @@ span.cs-action__forme::before { content: none; }
 @container zone (max-width: 639px) {
   .cs-ordre__bouton, .cs-groupe__plier { min-height: var(--cible); }
   .cs-groupe__tete { min-height: 26px; }
+  /* L5S-176 — quatre lignes entières : le titre repliable porte déjà 44 px, sans marge en plus. */
+  .cs-groupe + .cs-groupe:has(.cs-groupe__plier) { margin-top: 0; }
   .cs-groupe__tete:has(.cs-groupe__plier) { padding-bottom: 4px; }
   /* La cible de 44 px remonte à gauche du bouton « Afficher » : le titre reste contre ses lignes. */
   .cs-ordre + .cs-groupe .cs-groupe__plier { margin-top: -21px; align-items: flex-end; }

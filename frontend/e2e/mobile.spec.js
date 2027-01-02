@@ -8,7 +8,7 @@ import {
   testSessionFraiche as test,
   uniq, uiLogin, ADMIN, gotoLeads, createLead,
   assertNoSeriousA11yViolations,
-  ciblesFautives, API_DJANGO, lireJson, listeDe, telephoneMobileUnique,
+  ciblesFautives, simulerSuivi, API_DJANGO, lireJson, listeDe, telephoneMobileUnique,
 } from './helpers'
 
 // CAD85 — les écrans QUOTIDIENS de la cadence rejoignent la liste : le cockpit
@@ -567,33 +567,98 @@ test('VNT81: onglet Devis → dialogue d’acompte à 375 px (tiroir bas, cibles
   await assertNoHorizontalOverflow(page, 'dialogue « Facturer la vente » (375 px)')
 })
 
-// L5S-177 — le suivi au pouce : chaque cible fait 44 px et se tient à 8 px de sa voisine. Aucun geste n'est
-// enregistré : on ouvre et on referme. Une base sans relance mesure la page seule.
-test('L5S-177: au suivi, 0 cible sous 44 px et 0 écart sous 8 px', async ({ page }) => {
-  for (const chemin of ['/crm/relances', '/crm/cockpit', '/crm/cockpit?vue=controle', '/crm/cockpit-equipe']) {
-    await page.goto(chemin)
-    await expect(page.locator('.cs-coque')).toBeVisible()
-    await page.waitForLoadState('networkidle').catch(() => {})
-    expect((await ciblesFautives(page, '.cs-coque')).fautes, chemin).toEqual([])
-  }
-  await page.goto('/crm/relances')
-  await page.waitForLoadState('networkidle').catch(() => {})
-  const plus = page.locator('.cs-file .cs-plus__bouton')
-  if (await plus.count() === 0) return
-  await plus.first().click()
-  const feuille = page.locator('.cs-plus__feuille')
-  await expect(feuille).toBeVisible()
-  expect((await ciblesFautives(page, '.cs-plus__feuille')).fautes, 'menu « Plus »').toEqual([])
-  await page.keyboard.press('Escape')
-  await expect(feuille).toHaveCount(0)
-  await page.locator('.cs-file .cs-geste[data-code="reporter"]').first().click()
-  expect((await ciblesFautives(page, '.cs-coque')).fautes, 'report').toEqual([])
-  // Les réponses : « Il a répondu » ouvre toujours un panneau (jamais un envoi d'un toucher) ; on le mesure ouvert.
-  await page.goto('/crm/relances')
-  await page.waitForLoadState('networkidle').catch(() => {})
-  const repondu = page.locator('.cs-file .cs-geste[data-code="repondu"]')
-  if (await repondu.count() === 0) return
-  await repondu.first().click()
-  await expect(page.locator('.cs-file [data-testid="panneau-repondu"]')).toBeVisible()
-  expect((await ciblesFautives(page, '.cs-coque')).fautes, 'réponses').toEqual([])
+// L5S-177 — le suivi au pouce : chaque cible fait 44 px et se tient à 8 px de sa voisine. La file est simulée
+// (`simulerSuivi`) : il y a toujours des lignes à mesurer, et aucun geste ne touche la base.
+test.describe('L5S-177', () => {
+  // Une vingtaine d'états ouverts l'un après l'autre : plus long que la minute du projet sous WebKit.
+  test.describe.configure({ timeout: 150_000 })
+  test.use({ serviceWorkers: 'block', storageState: { cookies: [], origins: [] } })
+
+  const outils = (page) => ({
+    lignes: page.locator('.cs-file li[data-ligne]'),
+    ouvrir: async (chemin) => {
+      await page.goto(chemin)
+      await expect(page.locator('.cs-coque')).toBeVisible()
+      await page.waitForLoadState('networkidle').catch(() => {})
+    },
+    propre: async (zone, quoi) => expect((await ciblesFautives(page, zone)).fautes, quoi).toEqual([]),
+  })
+
+  test('L5S-177: au suivi, 0 cible sous 44 px et 0 écart sous 8 px', async ({ page }) => {
+    await simulerSuivi(page)
+    const { lignes, ouvrir, propre } = outils(page)
+    for (const chemin of ['/crm/relances', '/crm/cockpit']) {
+      await ouvrir(chemin)
+      await expect(lignes).toHaveCount(10)
+      await propre('.cs-coque', chemin)
+    }
+    await ouvrir('/crm/cockpit?vue=controle')
+    await expect(page.getByTestId('controle-page')).toBeVisible()
+    await propre('.cs-coque', 'contrôle')
+    await ouvrir('/crm/cockpit-equipe')
+    await expect(page.locator('[data-testid^="equipe-jour-"]').first()).toBeVisible()
+    await propre('.cs-coque', 'équipe')
+
+    await ouvrir('/crm/relances')
+    await lignes.first().locator('.cs-plus__bouton').click()
+    const feuille = page.locator('.cs-plus__feuille')
+    await expect(feuille).toBeVisible()
+    await propre('.cs-plus__feuille', 'menu « Plus »')
+    await page.keyboard.press('Escape')
+    await expect(feuille).toHaveCount(0)
+    await lignes.first().locator('.cs-geste[data-code="reporter"]').click()
+    await expect(lignes.first().getByRole('group', { name: 'Jour' })).toBeVisible()
+    await propre('.cs-coque', 'report')
+  })
+
+  test('L5S-177: réponses, ligne ouverte, appel, bandeau et contrôle, mêmes cibles', async ({ page }) => {
+    await simulerSuivi(page)
+    const { lignes, ouvrir, propre } = outils(page)
+    // « Il a répondu » ouvre toujours un panneau (jamais un envoi d'un toucher) ; on le mesure ouvert.
+    await ouvrir('/crm/relances')
+    await lignes.first().locator('.cs-geste[data-code="repondu"]').click()
+    await expect(page.locator('.cs-file [data-testid="panneau-repondu"]')).toBeVisible()
+    await propre('.cs-coque', 'réponses')
+    // La ligne ouverte, son script compris.
+    await ouvrir('/crm/relances')
+    await lignes.first().locator('.cs-ligne__phrase').click()
+    await expect(page.getByTestId('ligne-depliee')).toBeVisible()
+    await propre('.cs-coque', 'ligne ouverte')
+    // L'appel : script entier et issues.
+    await lignes.first().getByRole('button', { name: /Script d/ }).click()
+    await expect(page.locator('.cs-appel__zone [data-testid^="question-appel-"]').first()).toBeAttached()
+    await propre('.cs-appel', 'appel')
+    // Le bandeau qui suit un geste, avec son « Annuler ».
+    await ouvrir('/crm/relances')
+    await lignes.first().locator('.cs-geste[data-code="pasjoint"]').click()
+    await expect(page.getByTestId('bandeau-geste').getByRole('button', { name: 'Annuler', exact: true })).toBeVisible()
+    await propre('.cs-coque', 'bandeau')
+    // Les fenêtres : le message, « Déléguer » et « Arrêter le suivi ».
+    await ouvrir('/crm/relances')
+    await page.locator('.cs-file .cs-geste--wa').first().click()
+    await expect(page.getByRole('dialog').getByRole('group', { name: 'Langue du message' })).toBeVisible()
+    await propre('[role="dialog"]', 'message')
+    await ouvrir('/crm/relances')
+    await page.getByRole('button', { name: /^Déléguer/ }).first().click()
+    await expect(page.getByTestId('delegation-dialog')).toBeVisible()
+    await propre('[role="dialog"]', 'délégation')
+    await ouvrir('/crm/relances')
+    await lignes.first().locator('.cs-plus__bouton').click()
+    await page.getByRole('button', { name: 'Arrêter le suivi', exact: true }).click()
+    await propre('.cs-plus__feuille', 'arrêt du suivi')
+    // Le contrôle ouvert par-dessus la file, puis la liste froide et les retards d'une personne.
+    await ouvrir('/crm/cockpit')
+    await page.locator('.cs-etages button[aria-expanded]').first().click()
+    await page.getByRole('button', { name: 'Ouvrir le contrôle' }).click()
+    await expect(page.getByTestId('controle-page')).toBeVisible()
+    await propre('[role="dialog"]', 'contrôle par-dessus la file')
+    await ouvrir('/crm/cockpit')
+    await page.getByRole('button', { name: 'Voir la liste' }).click()
+    await expect(page.getByRole('list', { name: 'Fiches de la liste froide' })).toBeVisible()
+    await propre('.cs-coque', 'liste froide')
+    await ouvrir('/crm/cockpit-equipe')
+    await page.getByRole('button', { name: /retards? de/ }).first().click()
+    await expect(page.getByRole('region', { name: /^Retards de/ }).getByTestId('controle-exception-ligne').or(page.getByRole('region', { name: /^Retards de/ }).getByRole('checkbox')).first()).toBeVisible()
+    await propre('.cs-coque', 'retards d’une personne')
+  })
 })
