@@ -11,6 +11,8 @@ import useBrouillonGarde from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
 import { ErreursChamps } from './valeursAvant'
 import { ErreurChamp } from './peComponents'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { isAnyFormDirty } from '../../ui/useDirtyGuard'
 
 /* ============================================================================
    WIR282/XSAL6 — Écran « Plans de commission » (Paramètres).
@@ -68,6 +70,8 @@ function messageErreur(err, repli) {
 }
 
 export default function PlansCommissionPage() {
+  // Cet écran se quitte par une route : la saisie serait perdue sans question.
+  useNavigationGuard(isAnyFormDirty)
   const [plans, setPlans] = useState([])
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)

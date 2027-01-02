@@ -14,6 +14,8 @@ import { formatDateTime } from '../../lib/format'
 import toutesLesPages from '../../pages/parametres/toutesLesPages'
 import useBrouillonGarde from '../../pages/parametres/useBrouillonGarde'
 import { comptesProposes } from '../../pages/parametres/comptesEquipe'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { isAnyFormDirty } from '../../ui/useDirtyGuard'
 
 /* MSGACC1 — Écran d'envoi des messages d'accueil (Paramètres, réservé
    Responsable/Admin — reflète IsAdminOrResponsableTier côté serveur).
@@ -44,6 +46,8 @@ function dateHeureFr(iso) {
 }
 
 export default function MessagesAccueilPage() {
+  // Cet écran se quitte par une route : la saisie serait perdue sans question.
+  useNavigationGuard(isAnyFormDirty)
   const { confirmDelete } = useConfirmDialog()
   const [users, setUsers] = useState([])
   const [messages, setMessages] = useState([])

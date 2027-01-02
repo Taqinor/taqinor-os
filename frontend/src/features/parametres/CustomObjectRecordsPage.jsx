@@ -37,6 +37,8 @@ import {
 import BoutonSupprimerIcone from '../../ui/BoutonSupprimerIcone'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import { ChargementPageCentree } from '../../ui/ChargementPage'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { isAnyFormDirty } from '../../ui/useDirtyGuard'
 
 // Rendu d'une valeur de cellule selon le formatage annoncé par le serveur.
 function afficherValeur(valeur, formatage) {
@@ -58,6 +60,8 @@ function formulaireVide(champs) {
 }
 
 export default function CustomObjectRecordsPage() {
+  // Cet écran se quitte par une route : la saisie serait perdue sans question.
+  useNavigationGuard(isAnyFormDirty)
   // APAR41 — dialogue de confirmation MAISON (jamais window.confirm).
   const { confirmDelete: confirmerSuppression } = useConfirmDialog()
   const { code } = useParams()

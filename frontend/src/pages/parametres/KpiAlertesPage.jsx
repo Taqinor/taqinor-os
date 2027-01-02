@@ -15,7 +15,7 @@ import { comptesProposes } from './comptesEquipe'
 import { ChargementPage } from '../../ui/ChargementPage'
 import PiedModaleFormulaire from '../../ui/PiedModaleFormulaire'
 import { useBrouillon } from './useBrouillonGarde'
-import { confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
+import { confirmLeaveIfDirty, isAnyFormDirty } from '../../ui/useDirtyGuard'
 import { useResultatEnregistrement } from './enregistrement'
 import { useEcritureSure } from './ecrituresConcurrentes'
 import { ErreursChamps } from './valeursAvant'
@@ -23,6 +23,7 @@ import { Field } from './peComponents'
 
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 /* ============================================================================
    XPLT6 — CRUD des alertes de seuil sur KPI AGRÉGÉS (`reporting/kpi-alertes/`).
@@ -90,6 +91,8 @@ const versCorps = (saisie) => ('seuil' in saisie
   ? { ...saisie, seuil: saisie.seuil === '' ? null : saisie.seuil } : saisie)
 
 export default function KpiAlertesPage() {
+  // Cet écran se quitte par une route : la saisie serait perdue sans question.
+  useNavigationGuard(isAnyFormDirty)
   const { confirmDelete } = useConfirmDialog()
   const [alertes, setAlertes] = useState([])
   const [users, setUsers] = useState([])

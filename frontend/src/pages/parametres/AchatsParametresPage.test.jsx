@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 beforeAll(polyfillResizeObserver)
@@ -49,6 +49,26 @@ import { renderAvecAuth } from '../../test/renderAvecAuth'
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
 const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
 const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
+
+describe('écran de réglages à adresse propre', () => {
+  it('le quitter avec une saisie demande une fois ; « Rester » la garde', async () => {
+    const user = userEvent.setup()
+    const router = createMemoryRouter([
+      { path: '/parametres/achats', element: <AchatsParametresPage /> },
+      { path: '/ailleurs', element: <p>Autre page</p> },
+    ], { initialEntries: ['/parametres/achats'] })
+    afficher(<ThemeProvider><ConfirmProvider><RouterProvider router={router} /></ConfirmProvider></ThemeProvider>, ADMIN)
+    const champ = await screen.findByLabelText('Écart de prix toléré (%)')
+    await user.clear(champ)
+    await user.type(champ, '3')
+    await act(() => router.navigate('/ailleurs'))
+    await user.click(await screen.findByRole('button', { name: 'Rester sur la page' }))
+    expect(champ).toHaveValue(3)
+    await act(() => router.navigate('/ailleurs'))
+    await user.click(await screen.findByRole('button', { name: 'Quitter sans enregistrer' }))
+    expect(await screen.findByText('Autre page')).toBeInTheDocument()
+  })
+})
 
 describe('AchatsParametresPage (WIR26 — Paramètres → Achats)', () => {
   it('charge le réglage existant', async () => {

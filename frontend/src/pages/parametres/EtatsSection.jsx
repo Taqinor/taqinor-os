@@ -1,6 +1,8 @@
 import { AlertCircle, ChevronUp, ChevronDown, Trash2 } from 'lucide-react'
 import { Badge, Button, EmptyState, IconButton, Spinner } from '../../ui'
 import { EtatEnregistrement, PhraseLectureSeule } from './SectionEnregistrement'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { isAnyFormDirty } from '../../ui/useDirtyGuard'
 
 /* Éléments d'écran PARTAGÉS des sections Paramètres « listes éditables »
    (Checklist, Kits, Sécurité & terrain, Shot list) : état de chargement /
@@ -29,6 +31,8 @@ export function PageChargement() {
 
 /** Page de réglages : en-tête (titre, sous-titre, actions) puis contenu. */
 export function PageReglages({ titre, sousTitre, actions = null, children }) {
+  // Cet écran se quitte par une route : la saisie serait perdue sans question.
+  useNavigationGuard(isAnyFormDirty)
   return (
     <div className="page">
       <div className="page-header">
