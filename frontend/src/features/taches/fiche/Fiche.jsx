@@ -24,6 +24,7 @@ import {
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
 import FichePlus from './FichePlus'
+import Joindre from './Joindre'
 import CaseRonde from '../ui/CaseRonde'
 import Etoile from '../ui/Etoile'
 import FeuilleACrans from '../ui/FeuilleACrans'
@@ -693,6 +694,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             />
             <Erreur message={erreurs.titre} />
             <Lien lien={tache.lien} />
+            {tache.lien && <Joindre lien={tache.lien} />}
 
             {/* Quand je la fais · Échéance · Projet · Priorité : des PUCES (ecran-fiche.html) ; un toucher ouvre le champ dessous */}
             <div className="puces fiche-champs">

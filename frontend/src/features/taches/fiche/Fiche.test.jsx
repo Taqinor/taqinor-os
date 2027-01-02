@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), planifierTache: vi.fn(), terminerTache: vi.fn(), rouvrirTache: vi.fn(),
   marquerEssentiel: vi.fn(), repeterRappel: vi.fn(), annulerGeste: vi.fn(), ajouterPoint: vi.fn(), modifierPoint: vi.fn(),
   retirerPoint: vi.fn(), listerTousLesProjets: vi.fn(), creerProjet: vi.fn(), modifierReglages: vi.fn(), trancherTache: vi.fn(),
+  lireFicheLiee: vi.fn(),
 }))
 vi.mock('../../../api/tachesApi', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   api.repeterRappel.mockResolvedValue({ data: rappel })
   api.annulerGeste.mockResolvedValue({ data: {} })
   api.listerTousLesProjets.mockResolvedValue([exempleContrat('taches', 'projets_liste').results[0]])
+  api.lireFicheLiee.mockResolvedValue({ data: {} })
 })
 afterEach(() => {
   vi.clearAllMocks()
@@ -618,6 +620,14 @@ describe('R3-061 — la fiche s\'ouvre tout de suite sur ce que la ligne sait d�
       expect(document.querySelector('.fiche-lien a, .fiche-lien button')).toBeNull()
     },
   )
+
+  it('TT-76 — liée à un lead : « Appeler » sous le lien, sans quitter la tâche', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...tache, lien: { cible: 'crm.lead', id: 9, etat: 'ok', libelle: 'Mehdi Idrissi', url: '/crm/leads?lead=9' } } })
+    api.lireFicheLiee.mockResolvedValue({ data: { id: 9, telephone: '0661000001' } })
+    monter()
+    expect(await screen.findByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:0661000001')
+    expect(api.lireFicheLiee).toHaveBeenCalledWith('crm.lead', 9)
+  })
 
   it('sans aperçu (lien direct, rappel) : un squelette de fiche, pas une petite feuille « Chargement… » qui saute', () => {
     retenirLecture()

@@ -353,3 +353,11 @@ export const listerToutesLesTaches = (params, options) => toutesLesPages(listerT
 export const listerTousLesProjets = (params, options) => toutesLesPages(listerProjets, params, options)
 export const listerToutesLesEtiquettes = (params) => toutesLesPages(listerEtiquettes, params)
 export const listerTousLesModeles = (params) => toutesLesPages(listerModeles, params)
+
+/** TT-76 — la fiche liée à une tâche, par SA route (donc avec les droits du compte) ; un refus reste muet : la tâche
+ *  se lit sans elle. */
+const ROUTE_FICHE = {
+  'crm.lead': '/crm/leads/', 'crm.client': '/crm/clients/', 'ventes.devis': '/ventes/devis/',
+  'installations.installation': '/installations/chantiers/',
+}
+export const lireFicheLiee = (cible, id) => api.get(`${ROUTE_FICHE[cible]}${id}/`, { suppressErrorToast: true })
