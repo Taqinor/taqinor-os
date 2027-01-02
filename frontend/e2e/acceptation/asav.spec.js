@@ -55,9 +55,9 @@ async function creerClient(request, t, tag = 'ACC SAV') {
   return c
 }
 
-async function creerProduit(request, t, { garantieMois = 8, prix = '5000.00' } = {}) {
+async function creerProduit(request, t, { garantieMois = 8, prix = '5000.00', nom = 'ACC Onduleur' } = {}) {
   const p = await lireJson(await request.post(`${API_DJANGO}/stock/produits/`, {
-    data: { nom: uniq('ACC Onduleur'), prix_vente: prix, garantie_mois: garantieMois },
+    data: { nom: uniq(nom), prix_vente: prix, garantie_mois: garantieMois },
   }), 'produit')
   t.produits.push(p.id)
   return p
@@ -133,6 +133,8 @@ async function chantierAvecInterventionTerminee(request, tech, t, client) {
 // Lead → devis d'une ligne → accepté → chantier (patron `chantiers.spec.js`).
 async function chantierDepuisDevis(request, t) {
   const produit = await creerProduit(request, t, { prix: '1000.00' })
+  // Sans panneau, le devis annonce une économie nulle : `audit_coherence` le signale (P121.1).
+  const panneau = await creerProduit(request, t, { prix: '1100.00', nom: 'ACC Panneau 550W' })
   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
     data: {
       nom: uniq('ACC SAV Reception'), ville: 'Casablanca', telephone: telephoneMobileUnique(),
@@ -147,6 +149,9 @@ async function chantierDepuisDevis(request, t) {
       lignes: [{
         produit: produit.id, designation: `Onduleur réseau ${produit.nom}`, quantite: '2.00', prix_unitaire: '1000.00',
         remise: '0.00', taux_tva: '20.00', type_ligne: 'produit', ordre: 0,
+      }, {
+        produit: panneau.id, designation: panneau.nom, quantite: '6.00', prix_unitaire: '1100.00',
+        remise: '0.00', taux_tva: '10.00', type_ligne: 'produit', ordre: 1,
       }],
     },
   }), 'lignes du devis')
@@ -452,6 +457,16 @@ etape('P114.10', ['ASAV113', 'ASAV114'], async ({ page }) => {
     t.contrats.push(c.id)
     expect(c.expire, 'contrat échu au-delà de la grâce').toBe(true)
     const client = { id: inst.client }
+    // « Matériel commandé » exige un bon de commande fournisseur envoyé (ACHT1531).
+    const fournisseur = await lireJson(await page.request.post(`${API_DJANGO}/stock/fournisseurs/`, {
+      data: { nom: uniq('ACC Fournisseur SAV') },
+    }), 'fournisseur')
+    const besoin = await lireJson(await page.request.post(`${INST}/chantiers/${inst.id}/commander-besoin/`, {
+      data: { fournisseur: fournisseur.id },
+    }), 'bon de commande du chantier')
+    for (const bon of besoin.bons_commande) {
+      await lireJson(await page.request.post(`${API_DJANGO}/stock/bons-commande-fournisseur/${bon.id}/envoyer/`), 'bon envoyé')
+    }
     for (const statut of ['materiel_commande', 'planifie', 'en_cours', 'installe', 'receptionne']) {
       const pas = await page.request.patch(`${INST}/chantiers/${inst.id}/`, { data: { statut } })
       if (!pas.ok()) nonCouvert(`passage « ${statut} » refusé (${pas.status()} ${(await pas.text()).slice(0, 200)})`)
