@@ -605,6 +605,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       expect(entete).toHaveTextContent(titre)
       expect(screen.getByTestId(`controle-total-${cle}`)).toHaveTextContent(total)
     })
+    expect(screen.getByTestId('controle-aide-premier_contact_hors_delai')).toHaveTextContent(CONTROLE.exceptions.premier_contact_hors_delai.regle)
   })
 
   it('une liste vide (total 0) est masquée', async () => {

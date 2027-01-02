@@ -544,7 +544,7 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
   // toutes les heures) : sur la même page, chacun dit la sienne.
   it('L5S-226 « premier contact » : le contrôle et la carte SLA nomment chacun leur règle', async () => {
     const { default: Insights, resetInsightsCache } = await vi.importActual('./leads/CrmInsightsPanel')
-    const { titreDeListe } = await vi.importActual('../../features/crm/relances/controle/DetailControle')
+    const { titreDeListe, regleDeListe } = await vi.importActual('../../features/crm/relances/controle/DetailControle')
     resetInsightsCache()
     crmApi.getSlaBreach.mockImplementation(() => Promise.resolve({ data: { sla_hours: 24, count: 948, ids: [], results: [] } }))
     render(<Provider store={makeStore()}><MemoryRouter><Insights /></MemoryRouter></Provider>)
@@ -552,6 +552,11 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     const controle = titreDeListe('premier_contact_hors_delai', { premier_contact_heures: 24 })
     expect(controle).toBe('Premier contact hors délai (24 h, jours non ouvrés retirés)')
     expect(carte).not.toMatch(/jours non ouvrés/)
+    // L'écart entre les deux nombres est servi et dit ; sans clé servie, rien n'est inventé.
+    expect(regleDeListe({ total: 848, regle: 'Règle servie.', delai_calendaire_seul: 100 }))
+      .toBe('Règle servie. 100 autres fiches ne sont hors délai qu’en comptant les jours non ouvrés : la carte « SLA premier contact » les compte.')
+    expect(regleDeListe({ delai_calendaire_seul: 1 })).toMatch(/^1 autre fiche n’est hors délai/)
+    for (const bloc of [undefined, {}, { regle: null, delai_calendaire_seul: 0 }]) expect(regleDeListe(bloc)).toBe('')
   })
 })
 

@@ -142,6 +142,14 @@ const listeDe = (cle) => [...LISTES, AVANT_REGLE].find((l) => l.cle === cle) ?? 
 /** Le titre d'une liste d'exceptions, seuils servis compris. */
 // eslint-disable-next-line react-refresh/only-export-components -- le titre vit avec la liste qu'il nomme
 export const titreDeListe = (cle, seuils) => listeDe(cle).titre?.(seuils) ?? cle
+/** L5S-226 — la règle SERVIE d'une liste, et ce qui la sépare de la carte « SLA premier contact » : les fiches que
+ *  seule l'horloge calendaire met hors délai. Rien de servi : rien d'écrit. */
+// eslint-disable-next-line react-refresh/only-export-components -- la règle vit avec la liste qu'elle explique
+export const regleDeListe = (bloc) => {
+  const n = bloc?.delai_calendaire_seul
+  const ecart = n > 0 && `${nombre(n)} ${pl(n, 'autre fiche n’est', 'autres fiches ne sont')} hors délai qu’en comptant les jours non ouvrés : la carte « SLA premier contact » les compte.`
+  return [bloc?.regle, ecart].filter(Boolean).join(' ')
+}
 /** La phrase qui explique une liste, quand elle en a une. */
 // eslint-disable-next-line react-refresh/only-export-components -- la phrase vit avec la liste qu'elle explique
 export const aideDeListe = (cle) => listeDe(cle).aide ?? ''
@@ -259,7 +267,7 @@ export function Exceptions({ exceptions, seuils, navigate }) {
           <BlocException
             key={liste.cle} liste={liste} bloc={exceptions[liste.cle]} seuils={seuils}
             navigate={navigate}
-            aide={estResponsable ? (liste.aideResponsable ?? null) : null}
+            aide={regleDeListe(exceptions[liste.cle]) || (estResponsable ? (liste.aideResponsable ?? null) : null)}
             ouvert={surcharge[liste.cle] ?? true}
             onBasculer={() => setSurcharge((s) => ({ ...s, [liste.cle]: !(s[liste.cle] ?? true) }))}
           />

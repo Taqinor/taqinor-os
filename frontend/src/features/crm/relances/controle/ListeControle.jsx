@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { Button } from '../../../../ui'
 import { dontDecisionsAttendues, nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
-import { LigneDeListe, titreDeListe } from './DetailControle'
+import { LigneDeListe, regleDeListe, titreDeListe } from './DetailControle'
 import GestesControle from './GestesControle'
 
 const cleDe = (ligne) => `${ligne.etape ?? 'fiche'}-${ligne.lead}`
@@ -68,6 +68,7 @@ export default function ListeControle({
           <span className="cs-controle__nom">{nombre(total)}{dontDecisionsAttendues(bloc?.decisions_attendues) && `, ${dontDecisionsAttendues(bloc.decisions_attendues)}`}</span>
         </header>
       )}
+      {titre && regleDeListe(bloc) && <p className="cs-controle__nom">{regleDeListe(bloc)}</p>}
       {lignes.length > 0 && (
         <ul aria-label={nom ?? titreDeListe(cle, seuils)}>
           {lignes.map((ligne) => (
