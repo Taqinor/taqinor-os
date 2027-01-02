@@ -23,6 +23,7 @@ from core.audit_registry import current_request
 
 from .envois import DEJA_SONNE
 from .gabarit import PHRASE_MAX, confie
+from .heures import SONNENT_A_L_OUVERTURE
 from .models import Notification
 from .silence import passe_par_la_file
 from .traitees import classer, classer_lien
@@ -102,7 +103,6 @@ def _deja_confie(ligne):
 def attend_l_ouverture(ligne, user):
     """F8 — la ligne est dans la cloche ; son envoi attend les heures de
     travail (celles de la personne, si elle a choisi les siennes)."""
-    from .heures import SONNENT_A_L_OUVERTURE
     from .services import _report_hors_fenetre
     return ligne is not None and ligne.event_type in SONNENT_A_L_OUVERTURE \
         and _report_hors_fenetre(
@@ -132,12 +132,25 @@ def _sans_sonner(ligne):
 
 def _a_deja_attendu(ligne):
     """F3 — « attend depuis 5 min » a déjà prévenu cette personne pour ce
-    prospect : « Lead non contacté » garde sa ligne, sans sonner."""
+    prospect : « Lead non contacté » garde sa ligne, sans sonner. De même quand
+    la sonnerie de l'arrivée attend encore l'ouverture (F8) : elle suffit."""
     from .envois import PARTI
-    return bool(ligne.dossier) and Notification.objects.filter(
+    if not ligne.dossier:
+        return False
+    siennes = Notification.objects.filter(
+        recipient=ligne.recipient_id, dossier=ligne.dossier)
+    return siennes.filter(
         Q(envois__push__etat=PARTI) | Q(envois__email__etat=PARTI),
-        recipient=ligne.recipient_id, dossier=ligne.dossier,
-        event_type=EventType.PREMIER_CONTACT_DEPASSE).exists()
+        event_type=EventType.PREMIER_CONTACT_DEPASSE).exists() or any(
+        _va_sonner(arrivee) for arrivee in siennes.filter(
+            event_type__in=SONNENT_A_L_OUVERTURE, envois={}, read=False,
+            vue_le__isnull=True, terminee_le__isnull=True, archived=False))
+
+
+def _va_sonner(ligne):
+    from .services import resolve_prefs
+    prefs = resolve_prefs(ligne.recipient, ligne.event_type)
+    return bool(prefs.get('push') or prefs.get('email'))
 
 
 def deja_sonne(ligne, canal='push'):

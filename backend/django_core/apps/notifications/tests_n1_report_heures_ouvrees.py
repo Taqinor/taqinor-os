@@ -259,6 +259,28 @@ class ReportHorsFenetreTests(_Base):
             livrer_differees()
         return email.call_count
 
+    def test_lundi_le_prospect_du_week_end_ne_sonne_pas_deux_fois(self):
+        """F3 et F8 — « Lead non contacté », écrit pendant le week-end, garde
+        sa ligne ; seule l'arrivée sonne. Si la personne a coupé l'arrivée,
+        c'est lui qui sonne."""
+        NotificationPreference.objects.create(
+            company=self.company, user=self.meryem, email=True,
+            event_type=EventType.LEAD_NON_CONTACTE)
+        vendredi = _t(2026, 10, 2, 21)
+        for lead, coupe in ((7, False), (8, True)):
+            NotificationPreference.objects.update_or_create(
+                company=self.company, user=self.meryem,
+                event_type=EventType.LEAD_NEW,
+                defaults={'email': not coupe, 'push': not coupe})
+            lien = f'/crm/leads?lead={lead}'
+            self._notifier(vendredi, event_type=EventType.LEAD_NEW, link=lien)
+            self._notifier(DIMANCHE_11H, link=lien,
+                           event_type=EventType.LEAD_NON_CONTACTE)
+            self.assertEqual(self._balayage(LUNDI_08H30), 1, coupe)
+        self.assertEqual(Notification.objects.filter(
+            event_type=EventType.LEAD_NON_CONTACTE,
+            terminee_le__isnull=True).count(), 2)
+
     def test_un_prospect_lu_dans_le_week_end_ne_sonne_plus(self):
         n, _email = self._notifier(
             _t(2026, 10, 2, 21), event_type=EventType.LEAD_NEW)
