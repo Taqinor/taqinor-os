@@ -309,3 +309,14 @@ en file à 19:13 UTC sur `d27a278db1`, file verte.
 - **Décision prise sans Reda, à lui redire** : L5F-267, les 3 points de score « visite acceptée » sont retirés (la tâche
   interdit de changer une décision automatique).
 - **ERP d'essai** : partagé avec la campagne suivi ; lire `/opt/taqinor-essai/code-courant-sha` et prévenir avant de livrer.
+
+## État au 02/01/2027, 03:25 UTC
+
+- **Cochées : 138 sur 312.** Rien de neuf sur `main` depuis la PR 1819 ; les 174 ouvertes sont toutes dans le paquet en cours.
+- **Plan : deux PR au lieu d'une.**
+  1. **Liste + serveur**, depuis `claude/focused-ramanujan-syzdet` (liste f1fef96ecc + `l5-crm-fiche/lot-3-serveur` 983c43471b + `main`). La session liste s'est arrêtée à 02:14 UTC (commande tuée), relancée à 03:20. Ouverture par l'orchestrateur, une seule fois, à notre tour après la PR 1833 (calepinage). Dire « prêt » à la session « Accélérer les L5 ».
+  2. **Fiche**, depuis `l5-crm-fiche/fiche` (2a86087df1 à 03:06) : attend le commit « prête pour essai 4 », puis essai sur l'ERP d'essai (lire `code-courant-sha`, prévenir calepinage et suivi, attendre leur réponse), vérificateur neuf, puis réouverture de la PR 1830 (fermée provisoirement).
+- **Verdicts publiés** : `essais/essai-fiche-3.md`, `essais/essai-liste-3.md`, `essais/taches-prouvees-fiche-2.md`, `essais/taches-prouvees-liste-serveur-2.md`. À la fusion de la PR liste + serveur, cocher ce que le vérificateur a prouvé ET que l'essai 3 a tenu, après relecture du « fini quand ».
+- **Décisions prises sans Reda, à lui dire** : +3 points « visite acceptée » retirés (L5F-267) ; Signé → Froid refusé sur tous les chemins ; route `devis-auto` parquée ; bouton « Nouveau lead » du téléphone non déplacé ; aucune information retirée des cartes (167, 171, 178, 179 restent ouvertes, avec mesures).
+- **Encore ouverts après l'essai 3** : première ligne de la liste en 5,6 à 7,8 s, fiche lisible en 5 à 9 s, « Chercher les doublons » 12 à 14 s, L5F-064, 115, 168, 247, 253, 140, 216, 224, 238, 242, 245, 260, 285, 143, 270.
+- **Production** : un deploy a tourné le 01/01 à 23:52 UTC (pas lancé d'ici) ; on ne sait pas si `0bf8ae9939` est en ligne.
