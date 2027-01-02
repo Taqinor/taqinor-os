@@ -37,7 +37,7 @@ def tracer(acteur, cible, libelle, valeur, champ='invitation', avant=None):
         logger.exception('TR-15 : journal du changement non écrit')
 
 
-def tracer_acces(cible, actif, libelle='Compte actif', acteur=COURANT):
+def tracer_acces(cible, actif, libelle='Accès au compte', acteur=COURANT):
     """Accès ouvert ou fermé hors de la fiche Utilisateurs."""
     avant, apres = ('désactivé', 'actif') if actif else ('actif', 'désactivé')
     tracer(acteur, cible, libelle, apres, champ='actif', avant=avant)

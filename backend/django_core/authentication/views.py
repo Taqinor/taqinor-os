@@ -1212,7 +1212,7 @@ class UserViewSet(viewsets.ModelViewSet):
             prevenir_changement_de_role(instance, *roles)
         if instance.is_active != old_active:
             self._audit_user(
-                field=f'user:{uname}:actif', label='Compte actif',
+                field=f'user:{uname}:actif', label='Accès au compte',
                 old='actif' if old_active else 'désactivé',
                 new='actif' if instance.is_active else 'désactivé')
         if instance.supervisor_id != getattr(old_sup, 'pk', None):

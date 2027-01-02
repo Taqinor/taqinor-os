@@ -339,6 +339,7 @@ class JournalDesGestesTests(_Societe):
         ligne = self._ligne('actif', self.cible, None)
         self.assertIn('sans connexion depuis 30 jours', ligne.field_label)
         self.assertEqual(ligne.new_value, 'désactivé')
+        self.assertTrue(ligne.field_label.startswith('Accès au compte'), ligne.field_label)
 
     def test_le_proprietaire_retabli_depuis_le_serveur(self):
         sortie = StringIO()
