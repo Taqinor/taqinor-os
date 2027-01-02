@@ -174,6 +174,8 @@ def regrouper(ligne, maintenant=None):
             deja.premiere_le = premiere
         if deja.programmee_pour is None:
             deja.retenue_le = None
+            if retouche:  # son envoi, d'après la retouche, est de nouveau dû
+                deja.envois = {}
         deja.created_at = maintenant
         deja.read, deja.read_at, deja.vue_le = False, None, None
         deja.save()
@@ -225,6 +227,7 @@ def _relire(ligne):
 def envoyer(pk, touchee):
     """L'envoi attendu de la ligne ``pk``, sauf si elle a été retouchée depuis
     ``touchee``, lue ou classée. Rend True s'il est parti."""
+    from .droits import compte_dans
     from .services import _diffuser_hors_app, resolve_prefs
     ligne = Notification.objects.select_related('recipient', 'company').filter(
         pk=pk, read=False, vue_le__isnull=True, terminee_le__isnull=True,
@@ -233,8 +236,9 @@ def envoyer(pk, touchee):
         return False
     if not ligne.recipient.is_active or not _relire(ligne):
         return False
+    user = compte_dans(ligne.recipient, ligne.company)
     _diffuser_hors_app(
-        ligne.recipient, ligne.company, ligne.event_type, ligne.title,
+        user, ligne.company, ligne.event_type, ligne.title,
         ligne.body, ligne.link or None,
-        resolve_prefs(ligne.recipient, ligne.event_type), instance=ligne)
+        resolve_prefs(user, ligne.event_type), instance=ligne)
     return True

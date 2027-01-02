@@ -157,7 +157,7 @@ describe('les pages ouvertes par une notification', () => {
 
   it('le routeur laisse entrer chaque personne que la règle admet', () => {
     const refus = acces.regles.flatMap(({ chemin, essai = chemin.split('?')[0], paliers, droits, module, strict, sans_role: sansRole }) => {
-      const profils = (paliers || ['normal']).flatMap((palier) => (droits || [module ? `${module}_voir` : 'autre'])
+      const profils = (paliers || ['normal']).flatMap((palier) => (droits || [module ? (module === 'installations' ? 'installation_voir' : `${module}_voir`) : 'autre'])
         .map((droit) => [palier, [droit]]))
       if (!strict) profils.push([sansRole ? 'normal' : 'admin', droits && paliers ? droits : []])
       return profils.filter(([palier, perms]) => !ouvre(essai, palier, perms)).map((p) => [essai, ...p])

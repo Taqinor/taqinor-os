@@ -89,7 +89,8 @@ export default function NotificationsPreferences() {
             <Check className="size-4 shrink-0 text-success" aria-hidden="true" />
             <span className="min-w-0 flex-1 py-2 font-medium">Enregistré : {enregistre.texte}</span>
             {enregistre.annuler && (
-              <Button variant="ghost" className="min-h-11"
+              <Button variant="ghost" className="min-h-11 text-info"
+                      aria-label={`Annuler : ${enregistre.texte}`}
                       onClick={enregistre.annuler}>
                 Annuler
               </Button>
@@ -101,8 +102,7 @@ export default function NotificationsPreferences() {
               emailActif={emailActif} basculerEmail={basculerEmail} />
       <Heures noter={(texte, annuler) => setEnregistre(texte && { texte, annuler })} />
       <JamaisOuvertes types={types} regler={regler} />
-      <div className="flex flex-col gap-4 xl:flex-row-reverse xl:items-start [&>:first-child:not(:only-child)]:xl:w-96">
-      <RecuSemaine types={types} regler={regler} />
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start [&>:last-child:not(:only-child)]:xl:w-96">
       <CarteContenu classe="min-w-0 flex-1" contenu="pt-4 sm:pt-6">
         {loading ? (
           <p className="flex items-center gap-2"><Spinner /> Chargement…</p>
@@ -143,6 +143,7 @@ export default function NotificationsPreferences() {
           </>
         )}
       </CarteContenu>
+      <RecuSemaine types={types} regler={regler} />
       </div>
     </div>
   )
