@@ -24,7 +24,7 @@
 @media (hover: hover) {
   .lp-page[data-view] .kb-card--lead:hover { transform: none; }
 }
-@media (max-height: 1000px) {
+@media (max-height: 800px) {
   .kb-card--lead { padding: 9px 11px; }
 }
 
@@ -146,7 +146,7 @@
 }
 @media (max-height: 1000px) {
   .kb-card--lead .kb-card-foot { margin-top: 6px; padding-top: 6px; }
-  .kb-card--lead .kb-card-foot > .kb-quoi { line-height: 17px; }
+  .kb-card--lead .kb-card-foot .kb-quoi { line-height: 17px; }
 }
 .kb-card--lead .kb-card-foot > .kb-quoi {
   display: flex;
@@ -173,7 +173,7 @@
 .kb-card--lead .kb-card-foot { container: pied / inline-size; }
 @container pied (max-width: 200px) {
   .kb-card--lead .kb-card-foot > .kb-quoi { column-gap: 4px; }
-  .kb-card--lead .kb-quoi-texte { font-size: var(--t-12); } /* « Relance commerciale » en entier */
+  .kb-card--lead .kb-quoi > .kb-quoi-texte { font-size: var(--t-12); } /* « Relance commerciale » en entier */
   .kb-card--lead .sg-jr { min-width: 30px; padding: 0 4px; }
   .kb-card--lead .kb-card-devis { width: 16px; margin: 0 -3px; }
 }
