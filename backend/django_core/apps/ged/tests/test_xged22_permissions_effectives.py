@@ -70,6 +70,22 @@ class SelectorTests(XGed22Base):
         self.assertEqual(by_id[self.user_autre.pk]['source'], 'aucune')
         self.assertIsNone(by_id[self.user_autre.pk]['niveau'])
 
+    def test_voit_dit_ce_que_la_liste_montre_vraiment(self):
+        def voient(cible):
+            return {ligne['id'] for ligne in selectors.permissions_effectives(cible) if ligne['voit']}
+        # Aucune règle posée : le document est ouvert à qui lit le module.
+        tous = {self.admin_a.pk, self.user_autre.pk}
+        self.assertEqual(voient(self.doc) & {*tous, self.user_rh.pk}, {
+            u.pk for u in (self.admin_a, self.user_autre, self.user_rh)
+            if auth(u).get(f'/api/django/ged/documents/{self.doc.pk}/').status_code == 200})
+        self.assertTrue(tous <= voient(self.doc))
+        # Une règle posée ferme le document aux autres.
+        AclGed.objects.create(company=self.co_a, document=self.doc, role=self.role_rh, niveau='lecture', herite=False)
+        self.assertNotIn(self.user_autre.pk, voient(self.doc))
+        # Un compte fermé ne voit plus rien.
+        User.objects.filter(pk=self.user_autre.pk).update(is_active=False)
+        self.assertNotIn(self.user_autre.pk, voient(self.folder_a))
+
     def test_heritage_dossier_justifie(self):
         AclGed.objects.create(
             company=self.co_a, folder=self.folder_a, role=self.role_rh,
@@ -111,7 +127,7 @@ class ViewTests(XGed22Base):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['Content-Type'], 'text/csv; charset=utf-8')
         content = resp.content.decode('utf-8')
-        self.assertIn('type,principal,niveau,source', content)
+        self.assertIn('type,principal,niveau,source,voit', content)
         self.assertIn(self.admin_a.username, content)
 
     def test_endpoint_dossier(self):

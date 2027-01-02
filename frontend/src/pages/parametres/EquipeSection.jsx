@@ -840,7 +840,7 @@ const equipeArchivee = (type, e) => ({
   recoit_leads: e.recoit_leads,
 })
 
-export default function EquipeSection({ canManageSensitive = false, assignables = [] }) {
+export default function EquipeSection({ canManageSensitive = false }) {
   const canEdit = !!canManageSensitive
   // Les équipes terrain s'écrivent aussi par un responsable du terrain (même
   // règle que le serveur) ; le reste de l'organisation, par l'administrateur.
@@ -886,14 +886,12 @@ export default function EquipeSection({ canManageSensitive = false, assignables 
         rolesApi.getOrganisation().then((r) => r.data),
         toutesLesPages((p) => rolesApi.getPostes(p)),
         toutesLesPages((p) => rolesApi.getDepartements(p)),
+        // Le responsable du terrain compose ses équipes : il lui faut les
+        // personnes, même sans accès au CRM.
+        peutTerrain ? toutesLesPages((p) => api.get('/users/', { params: { ...p, page_size: 200 } })) : null,
+        canEdit ? toutesLesPages((p) => rolesApi.getRoles(p)) : null,
       ]
-      if (canEdit) {
-        lectures.push(
-          toutesLesPages((p) => rolesApi.getRoles(p)),
-          toutesLesPages((p) => api.get('/users/', { params: { ...p, page_size: 200 } })),
-        )
-      }
-      const [o, po, de, ro, us] = await Promise.all(lectures)
+      const [o, po, de, us, ro] = await Promise.all(lectures)
       setOrg(o)
       setPostes(po)
       setDepartements(de)
@@ -1048,7 +1046,7 @@ export default function EquipeSection({ canManageSensitive = false, assignables 
       )}
       {dialogue?.kind === 'equipe' && (
         <EquipeDialog equipe={dialogue.data} types={typesCreables} departements={departements}
-                      users={canEdit ? users : assignables} onRecharger={load}
+                      users={users} onRecharger={load}
                       onClose={() => setDialogue(null)} onSaved={fermerEtRecharger} />
       )}
       {dialogue?.kind === 'poste' && (

@@ -14,11 +14,12 @@ import { ENVOI_FICHIER } from '../features/lien/envoi'
    (CLAUDE.md règle #4), jamais par un rendu spécifique au portail.
    ========================================================================== */
 
-const corpsVirement = ({ date, montant, recu }) => {
+const corpsVirement = ({ date, montant, recu, corrige }) => {
   const corps = new FormData()
   corps.append('date', date)
   corps.append('montant', montant)
   if (recu) corps.append('recu', recu)
+  if (corrige) corps.append('corrige', 'true')
   return corps
 }
 
@@ -63,7 +64,8 @@ const portailApi = {
   equipe: {
     liste: () => api.get('/portail/mon-equipe/'),
     inviter: (payload) => api.post('/portail/mon-equipe/', payload),
-    revoquer: (id) => api.post(`/portail/mon-equipe/${id}/revoquer/`, {}),
+    renvoyer: (id) => api.post(`/portail/mon-equipe/${id}/renvoyer/`, {}),
+      revoquer: (id) => api.post(`/portail/mon-equipe/${id}/revoquer/`, {}),
   },
   // ADOC139 — « Mes contrats » de maintenance (contrat
   // mes_contrats_maintenance.json) ; `demander` = renouvellement/résiliation,
@@ -88,6 +90,8 @@ const portailApi = {
       api.post(`/portail/mes-devis/${id}/accepter/`, payload),
     // Règle #4 — chemin canonique du PDF client, ouvert au propriétaire.
     pdfUrl: (id) => `/api/django/ventes/devis/${id}/proposal/`,
+    // PT-33 — `{type: 'modifier'|'refuser', motif, texte}`.
+    repondre: (id, reponse) => api.post(`/portail/mes-devis/${id}/reponse/`, reponse, { suppressErrorToast: true }),
   },
   // PT-24 — « Votre dossier », la page par lien du client (contrat dossier_client.json).
   dossier: {
@@ -109,6 +113,7 @@ const portailApi = {
   factures: {
     liste: () => api.get('/portail/mes-factures/'),
     detail: (id) => api.get(`/portail/mes-factures/${id}/`),
+    pdfUrl: (id) => `/api/django/portail/mes-factures/${id}/pdf/`,
     payer: (id) => api.post(`/portail/mes-factures/${id}/payer/`, {}),
     // PT-25 — `{date, montant, recu?}` (contrat mes_factures_virement.json) : un avis, jamais un paiement.
     annoncerVirement: (id, avis) =>
@@ -199,7 +204,8 @@ const portailApi = {
     // PT-44 — les liens remis aux clients ; l'adresse n'y est jamais (AUD141).
     liensEnvoyes: {
       liste: () => api.get('/portail/liens-envoyes/'),
-      remettreSuivi: (interventionId) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, {}),
+      // `coupure` : le numéro de la coupure que la personne vient de lire (question V).
+      remettreSuivi: (interventionId, remis = false, coupure = undefined) => api.post(`/portail/liens-envoyes/suivi/${interventionId}/`, { remis, coupure }),
       couperSuivi: (interventionId) => api.delete(`/portail/liens-envoyes/suivi/${interventionId}/`),
     },
     comptes: {
@@ -223,6 +229,8 @@ const portailApi = {
     },
     // ACT-1 — ce que les clients font par leurs liens.
     activiteClients: { liste: () => api.get('/portail/activite-clients/') },
+    // MATIN-1 — tout ce qui attend le bureau dans le portail.
+    aTraiter: { lire: () => api.get('/portail/a-traiter/') },
     // BUR-5 — les virements que les clients disent avoir faits.
     virementsAnnonces: { liste: () => api.get('/portail/virements-annonces/') },
     paiementsFacture: {

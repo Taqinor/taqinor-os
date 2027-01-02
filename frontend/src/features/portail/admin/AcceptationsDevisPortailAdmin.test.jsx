@@ -14,6 +14,7 @@ import portailApi from '../../../api/portailApi'
 import AcceptationsDevisPortailAdmin from './AcceptationsDevisPortailAdmin'
 import { enveloppe, pagine } from './paginationTest'
 
+import bureau from '../../../../../backend/django_core/apps/portail/contract_samples/bureau_acceptations_devis.json'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -65,5 +66,13 @@ describe('ADOC32 — toutes les pages (acceptations)', () => {
     renderPage(<AcceptationsDevisPortailAdmin />)
     expect((await screen.findAllByText('1–25 sur 60')).length).toBeGreaterThan(0)
     expect(portailApi.admin.acceptationsDevis.liste).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }))
+  })
+})
+
+describe('F12 — le client est nommé', () => {
+  it('sur la ligne', async () => {
+    portailApi.admin.acceptationsDevis.liste.mockResolvedValue({ data: enveloppe([bureau.exemple]) })
+    renderPage(<AcceptationsDevisPortailAdmin />)
+    expect((await screen.findAllByText('Nadia Alaoui')).length).toBeGreaterThan(0)
   })
 })

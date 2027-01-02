@@ -10,7 +10,7 @@
       "mode": "pousser",
       "zone": null
     },
-    "trace": "5 faites ou plus 7 jours sur 10",
+    "trace": "5 faites ou plus 7 jours sur 9",
     "bloc": {
       "jours": 7,
       "tenus": 5,

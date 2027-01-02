@@ -14,6 +14,7 @@ import { ChampDocument } from './ChampsGed.jsx'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { toastSiMuet } from '../listesGed'
+import { annonceAnnulable } from '../../../components/annonceAnnulable'
 import { useConfirmDialog } from '../../../ui/confirm'
 
 /* ============================================================================
@@ -73,9 +74,14 @@ export default function PlanificationsPage() {
   const rowActions = (r) => (r.faite ? [] : [
     {
       id: 'faite', label: 'Marquer faite', icon: CheckCircle2,
-      onClick: () => actionAvecToast(
-        () => gedApi.updatePlanificationDocument(r.id, { faite: true }),
-        'Planification marquée faite.', load),
+      onClick: async () => {
+        try {
+          await gedApi.updatePlanificationDocument(r.id, { faite: true })
+          annonceAnnulable('Planification marquée faite.', () => actionAvecToast(
+            () => gedApi.updatePlanificationDocument(r.id, { faite: false }), 'Planification remise à faire.', load))
+          load()
+        } catch (err) { toastSiMuet(err) }
+      },
     },
     {
       id: 'delete', label: 'Supprimer', icon: Trash2, destructive: true,

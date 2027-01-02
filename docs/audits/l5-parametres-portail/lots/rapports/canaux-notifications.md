@@ -13,7 +13,7 @@ ni e-mail n'est parti.
 | Heures de travail | Tout de suite | Tout de suite | Tout de suite, si choisi | Jamais envoyé | CTCC `test_aux_heures_de_travail_tout_part_une_fois` |
 | La nuit | À l'ouverture (ou à l'heure choisie par la personne) | Idem | Idem | Jamais envoyé | CTCC `test_la_nuit_tout_attend_l_ouverture` ; heures de la personne : `test_deux_personnes_deux_heures_de_remise` |
 | Dimanche, jour férié | À l'ouverture du jour travaillé suivant | Idem | Idem | Jamais envoyé | CTCC `test_un_jour_non_travaille_tout_attend_le_suivant` ; férié : `test_un_jour_ferie_est_saute` |
-| À toute heure : nouveau prospect, prospect confié, rappel demandé par un client, rappel d'une tâche | Tout de suite | Tout de suite | Tout de suite, si choisi | Jamais envoyé | CTCC (les deux tests ci-dessus) |
+| À toute heure : rappel demandé par un client, rappel d'une tâche (les prospects attendent l'ouverture depuis F8) | Tout de suite | Tout de suite | Tout de suite, si choisi | Jamais envoyé | CTCC (les deux tests ci-dessus) |
 | À toute heure : changement de sécurité | Tout de suite | Tout de suite | Tout de suite, même coupé | — | RAE `test_un_changement_de_securite_rate_repart_meme_la_nuit` ; `tests_ntsec30_security_change` |
 | À toute heure : connexion depuis un nouvel appareil, accès d'urgence, anomalie d'identité | Tout de suite | Tout de suite | Si choisi | — | `ReportHorsFenetreTests.test_une_alerte_de_securite_part_a_toute_heure` |
 | Directeur : ce qui l'attend | Tout de suite (la nuit : à l'ouverture) | Idem | Idem | Jamais envoyé | CTCC `test_chez_le_directeur_le_reste_tient_dans_un_resume` |

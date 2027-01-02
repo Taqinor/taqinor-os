@@ -396,6 +396,14 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(libelle_jour(datetime(2027, 12, 28).date(), janvier), 'mar. 28 déc. 2027')
         self.assertEqual(libelle_jour(datetime(2027, 3, 12).date(), janvier), 'ven. 12 mars')
 
+    def test_jour_de_semaine_puis_le_et_la_date(self):
+        for date_ecrite in ('15 décembre', '15/12', '15 décembre 2026', '15/12/2026'):
+            for jour in ('mardi', 'lundi'):  # lundi ne concorde pas : la date gagne, `deux_jour`
+                avec = lire(f'Relancer Ali {jour} le {date_ecrite}')
+                sans = lire(f'Relancer Ali {jour} {date_ecrite}')
+                self.assertEqual((avec.titre, avec.champs, avec.alertes), (sans.titre, sans.champs, sans.alertes))
+                self.assertEqual((avec.titre, avec.champs['jour_prevu']), ('Relancer Ali', j(15, 12)))
+
     def test_ignorer_remet_le_jeton_dans_le_titre(self):
         a = lire('Appeler Karim demain', ignorer=[{'type': 'jour', 'source': 'demain'}])
         self.assertEqual((a.titre, a.champs, a.jetons),
@@ -512,6 +520,16 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(
             a.erreurs, {'titre': ['Le titre est vide une fois la date et le projet retirés.']})
 
+    def test_rappel_avant_dit_en_anglais(self):
+        self.assertEqual(lire('Call demain à 10h rappelle-moi 1h30 avant').champs['rappel']['heure'], '08:30')
+        for anglais, francais in (('15 min before', '15 min avant'), ('1 hour before', '1 heure avant'),
+                                  ('1h30 before', '1h30 avant'),
+                                  ('30 minutes before', '30 min avant')):
+            for jour in ('Call demain at 10h', 'Call demain'):  # sans heure de tâche : comme le français
+                en, fr = lire(f'{jour} remind me {anglais}'), lire(f'{jour} rappelle-moi {francais}')
+                self.assertEqual(en.champs, fr.champs, anglais)
+                self.assertEqual(en.titre, fr.titre.replace('rappelle-moi', 'remind me').replace(francais, anglais))
+
     def test_rappel_en_jours_avant(self):
         # semaine simulée (F4) : « la veille » et « 2 jours avant » restaient dans le titre, sans rappel
         for texte, jours, heure, titre, ancre in (
@@ -593,6 +611,35 @@ class SortieEtOptionsTests(unittest.TestCase):
                 self.assertEqual({t['type']: t['libelle'] for t in a.jetons}, {
                     'recurrence': 'chaque lundi', 'fin_serie': f"jusqu'au {fin[8:]}/{fin[5:7]}/{fin[:4]}"})
 
+    def test_pt14_n_fois_arrete_la_serie(self):
+        for saisie, n in (('Point chaque lundi pendant 5 fois', 5), ('Point chaque lundi, 5 fois', 5),
+                          ('Point pendant deux fois chaque lundi', 2), ('Point every monday 6 times', 6)):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual((a.titre, a.champs['recurrence']['fin_apres'], a.alertes), ('Point', n, ()))
+                self.assertEqual({t['type']: t['libelle'] for t in a.jetons},
+                                 {'recurrence': 'chaque lundi', 'fin_serie': f'{n} fois'})
+
+    def test_pt14_pendant_n_semaines_finit_a_une_date(self):
+        for saisie, fin in (('Point chaque lundi pendant 5 semaines', '2026-12-27'),  # 5 lundis : 23/11 au 21/12
+                            ('Point chaque lundi et jeudi pendant trois semaines', '2026-12-09'),
+                            ('Point chaque jour pendant 10 jours', '2026-11-26'),
+                            ('Point chaque mois le 20 pendant 3 mois', '2027-02-19')):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual((a.titre, a.champs['recurrence']['date_fin'], a.alertes), ('Point', fin, ()))
+
+    def test_pt14_n_fois_qui_ne_parle_pas_de_la_serie_reste_dans_le_titre(self):
+        for saisie, titre in (('Arroser 3 fois chaque jour', 'Arroser 3 fois'),
+                              ('Arroser chaque jour 2 fois', 'Arroser 2 fois'),
+                              ('Arroser chaque lundi 3 fois par jour', 'Arroser 3 fois par jour'),
+                              ('Appeler Karim 5 fois', 'Appeler Karim 5 fois'),
+                              ('Essai pendant 3 semaines', 'Essai pendant 3 semaines')):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual(a.titre, titre)
+                self.assertNotIn('fin_apres', a.champs.get('recurrence', {}))
+
     def test_depart_et_fin_de_serie_dans_la_meme_phrase(self):
         a = lire("Point chaque lundi à partir du 4 janvier jusqu'au 29/03 à 9h")
         regle = a.champs['recurrence']
@@ -611,14 +658,44 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertNotIn('date_fin', a.champs['recurrence'])
 
     def test_sauf_un_jour_n_est_pas_un_depart(self):
-        a = lire('Arroser tous les jours sauf dimanche')
-        self.assertEqual((a.titre, a.champs['jour_prevu']), ('Arroser sauf dimanche', j(17)))
+        a = lire('Arroser chaque semaine sauf le 24/11')
+        self.assertEqual((a.titre, a.champs['jour_prevu']), ('Arroser sauf le 24/11', j(17)))
+
+    def test_pt16_chaque_week_end_est_samedi_et_dimanche(self):
+        for saisie in ('Arroser chaque week-end', 'Arroser tous les weekends', 'Arroser every weekend'):
+            with self.subTest(saisie=saisie):
+                a = lire(saisie)
+                self.assertEqual((a.titre, a.champs['recurrence']['jours_semaine'], a.champs['jour_prevu'],
+                                  a.jetons[0]['libelle']), ('Arroser', '0000011', j(21), 'chaque week-end'))
+
+    def test_pt17_les_phrases_qui_restaient_dans_le_titre(self):
+        cas = (('une semaine sur deux', 'hebdo', 2, '0100000', None, 'toutes les 2 semaines le mardi', j(17)),
+               ('un lundi sur deux', 'hebdo', 2, '1000000', None, 'toutes les 2 semaines le lundi', j(30)),
+               ('un jour sur trois', 'quotidien', 3, '0000000', None, 'tous les 3 jours', j(17)),
+               ('un mois sur deux', 'mensuel', 2, '0000000', 17, 'tous les 2 mois', j(17)),
+               ('chaque trimestre', 'mensuel', 3, '0000000', 17, 'tous les 3 mois', j(17)),
+               ('chaque 5 du mois', 'mensuel', 1, '0000000', 5, 'chaque mois le 5', '2026-12-05'),
+               ('tous les 5 du mois', 'mensuel', 1, '0000000', 5, 'chaque mois le 5', '2026-12-05'),
+               ('chaque jour sauf dimanche', 'hebdo', 1, '1111110', None, 'chaque jour sauf dimanche', j(17)),
+               ('tous les jours sauf le week-end', 'hebdo', 1, '1111100', None,
+                'chaque lundi, mardi, mercredi, jeudi et vendredi', j(17)))
+        for phrase, frequence, n, masque, quantieme, libelle, jour in cas:
+            with self.subTest(phrase=phrase):
+                a = lire(f'Arroser {phrase}')
+                r = a.champs['recurrence']
+                self.assertEqual((a.titre, r['frequence'], r['intervalle'], r['jours_semaine'], r['jour_du_mois'],
+                                  a.jetons[0]['libelle'], a.champs['jour_prevu'], a.alertes),
+                                 ('Arroser', frequence, n, masque, quantieme, libelle, jour, ()))
+
+    def test_pt17_un_depart_dit_regle_la_semaine_sur_deux(self):
+        a = lire('Point une semaine sur deux à partir du 4 janvier')
+        self.assertEqual((a.titre, a.champs['recurrence']['jours_semaine'], a.champs['jour_prevu']),
+                         ('Point', '1000000', '2027-01-04'))
 
     def test_chaque_week_end_n_est_pas_chaque_semaine(self):
         for saisie in ('Ranger chaque week-end', 'Ranger chaque weekend', 'Ranger every week end'):
             with self.subTest(saisie=saisie):
-                a = lire(saisie)
-                self.assertEqual((a.titre, a.champs), (saisie, {'priorite': 0}))
+                self.assertEqual(lire(saisie).champs['recurrence']['jours_semaine'], '0000011')  # point 16
 
     def test_recurrence_intervalle_hors_1_99_non_lu(self):
         a = lire('Payer tous les 100 jours')
@@ -741,6 +818,22 @@ class CollageTests(unittest.TestCase):
         self.assertEqual(apercu['projets_nouveaux'],
                          [{'nom': n, 'priorite': 2, 'ressemble_a': None}
                           for n in ('Courses', 'Chantier Settat', 'Idées')])
+
+    def test_une_date_passee_reste_passee_dans_une_liste_seulement(self):
+        """Fondateur, 02/01/2027 : 60 jours ; phrase seule, répétition et année écrite : inchangées."""
+        le4, dix = date(2027, 1, 4), time(10)
+
+        def lues(texte):
+            return [(lig['champs'].get('echeance') or lig['champs'].get('jour_prevu'), 'date_passee' in lig['alertes'])
+                    for lig in decouper_collage(texte, le4, dix)['lignes']]
+        self.assertEqual(
+            lues('- Payer le loyer avant le 03/01\n- Relancer Ali le 28 décembre\n- Visite le 05/11\n- Salon le 04/11\n'
+                 '- Appeler le 04/01\n- Assurance chaque année le 03/01\n- Bilan le 03/01/2028'),
+            [('2027-01-03', True), ('2026-12-28', True), ('2026-11-05', True), ('2027-11-04', False),
+             ('2027-01-04', False), ('2028-01-03', False), ('2028-01-03', False)])
+        self.assertEqual(lues('Payer le loyer avant le 03/01'), [('2028-01-03', False)])
+        relue = decouper_collage('Payer le loyer avant le 03/01', le4, dix, liste=True)['lignes'][0]
+        self.assertEqual(relue['champs']['echeance'], '2027-01-03')
 
     def test_dix_collages_et_le_onzieme_est_refuse(self):
         dix = [f'Liste {i}\nUne\nDeux' for i in range(10)]

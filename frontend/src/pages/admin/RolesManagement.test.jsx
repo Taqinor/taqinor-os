@@ -329,6 +329,19 @@ describe('RolesManagement — rôle plus large que le sien', () => {
   })
 })
 
+describe('RolesManagement — le rôle « Directeur » et ses copies', () => {
+  it('un Administrateur les lit avec la raison, sans pouvoir y toucher', async () => {
+    const raison = 'Ce rôle porte les pouvoirs du Directeur : seul un Directeur le modifie ou le supprime. Vous pouvez le lire.'
+    rolesApiMock.getRoles.mockResolvedValue({ data: [
+      { ...ROLES[0], nom: 'Co-gérant', permissions: ['crm_voir', 'passe_outre_directeur'], refus_gestion: raison }, ROLES[2]] })
+    const user = userEvent.setup()
+    renderPage({ role: 'admin' })
+    await ouvrir(user, 'Co-gérant')
+    expect(screen.getByText(raison)).toBeInTheDocument()
+    for (const nom of ['Modifier', 'Supprimer']) expect(screen.queryByRole('button', { name: nom })).toBeNull()
+  })
+})
+
 describe('RolesManagement — qui porte ce rôle (TR-33)', () => {
   it('compte les actifs, les inactifs à part ; le clic montre les noms, chacun mène à sa fiche', async () => {
     rolesApiMock.getRoles.mockResolvedValue({ data: [{
@@ -393,6 +406,13 @@ describe('RolesManagement — un rôle en clair (lot 5)', () => {
     expect(screen.getByText('Vide 7')).toBeInTheDocument()
   })
 
+  it('à 390 px, de longs noms ne poussent pas la liste hors de l’écran', async () => {
+    montrer()
+    // Mesuré dans le navigateur : 1004 px de large sans cette borne, 367 avec.
+    const liste = await screen.findByRole('navigation', { name: 'Rôles' })
+    expect(liste.closest('.grid')).toHaveClass('grid-cols-[minmax(0,1fr)]')
+  })
+
   it('TR-44, TR-46 : la copie demande un nom, garde la limite d’entités et cite le rôle voisin', async () => {
     const user = userEvent.setup()
     rolesApiMock.createRole.mockResolvedValue({ data: { id: 99 } })
@@ -415,5 +435,60 @@ describe('RolesManagement — un rôle en clair (lot 5)', () => {
     await waitFor(() => expect(rolesApiMock.createRole).toHaveBeenCalledWith({
       nom: 'Vendeuse', permissions: [...LIVRE.permissions, 'crm_modifier'], entites_visibles: [3],
     }))
+  })
+
+  it('un rôle nomme chaque donnée sensible et chaque export qu’il porte', async () => {
+    const { roleEnClair } = await import('./lectureRole')
+    const plein = roleEnClair({ permissions: ['prix_achat_voir', 'marge_voir', 'cpq_marge_voir', 'ao_rentabilite_voir',
+      'cout_non_qualite_voir', 'salaires_voir', 'paie_voir', 'journal_activite_voir', 'client_pii_voir', 'ged_gouvernance',
+      'crm_export', 'stock_export'] })
+    for (const mot of ['Les prix d\'achat et les marges', 'L\'indicateur de marge', 'La marge des offres',
+      'Le coût et le bénéfice des appels d\'offres', 'Le coût des défauts de qualité', 'Les salaires', 'Les bulletins de paie',
+      'Le journal d\'activité de chacun', 'Les coordonnées des clients']) expect(plein.voit).toContain(mot)
+    expect(plein.fait).toEqual(expect.arrayContaining(['Modifier les salaires', 'Emporter en fichier : clients et stock']))
+    expect(roleEnClair({ permissions: ['crm_voir'] }).jamais).toEqual(expect.arrayContaining(
+      ['Voir les prix d\'achat et les marges', 'Voir et modifier les salaires', 'Emporter des données en fichier']))
+  })
+
+  it('« Lecture seule » laisse décoché ce qui est sensible ; coché exprès, le résumé le nomme', async () => {
+    const SENSIBLES = ['prix_achat_voir', 'marge_voir', 'cpq_marge_voir', 'ao_rentabilite_voir',
+      'cout_non_qualite_voir', 'salaires_voir', 'paie_voir', 'journal_activite_voir']
+    const user = userEvent.setup()
+    rolesApiMock.getRoles.mockResolvedValue({ data: [LIVRE] })
+    rolesApiMock.createRole.mockResolvedValue({ data: {} })
+    rolesApiMock.getPermissionsDisponibles.mockResolvedValue({ data: {
+      permissions: ['crm_voir', 'crm_creer', 'crm_export', 'taches_voir', 'prix_vente_voir', 'client_pii_voir', ...SENSIBLES] } })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /Nouveau rôle/ }))
+    await user.click(screen.getByRole('button', { name: 'Lecture seule' }))
+    const bloc = (titre) => within(within(screen.getByRole('region', { name: 'Ce que ce rôle permet' }))
+      .getByRole('heading', { name: titre }).closest('section'))
+    expect(bloc('Voit').getByText('Les prix de vente')).toBeInTheDocument()
+    expect(bloc('Voit').getByText('Les coordonnées des clients')).toBeInTheDocument()
+    expect(bloc('Voit').queryByText("Les prix d'achat et les marges")).toBeNull()
+    expect(bloc('Ne fait jamais').getByText('Voir et modifier les salaires')).toBeInTheDocument()
+    expect(bloc('Ne fait jamais').getByText('Emporter des données en fichier')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Nom du rôle/), 'Lecteur')
+    await user.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+    await waitFor(() => expect(rolesApiMock.createRole).toHaveBeenCalled())
+    expect([...rolesApiMock.createRole.mock.calls[0][0].permissions].sort()).toEqual(['client_pii_voir', 'crm_voir', 'prix_vente_voir'])
+  })
+
+  it('un nom refusé se lit sous son champ, ici comme au retour du serveur', async () => {
+    const user = userEvent.setup()
+    rolesApiMock.createRole.mockRejectedValue({ response: { status: 400, data: { nom: ['Ce nom est réservé.'] } } })
+    montrer()
+    await user.click(await screen.findByRole('button', { name: 'Créer un rôle semblable' }))
+    const champ = screen.getByLabelText(/Nom du rôle/)
+    await user.type(champ, 'vendeur')
+    await user.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+    expect(champ).toHaveAccessibleDescription('Un rôle portant ce nom existe déjà.')
+    expect(champ).toBeInvalid()
+    await new Promise((r) => { setTimeout(r, 450) })
+    await user.type(champ, 'x')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+    await waitFor(() => expect(champ).toHaveAccessibleDescription('Ce nom est réservé.'))
+    expect(champ).toHaveFocus()
   })
 })

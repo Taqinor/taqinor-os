@@ -36,12 +36,13 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
 
 from apps.roles.permissions import IsPortalClientUser, portal_scope_id
 from core.champs_stricts import entier_ou_400
 
 from . import renvois, services
+from .pannes_par_lien import MaPanneParLienSerializer, pannes_par_lien
+from .plafonds import PlafondDemandesSav, PlafondInvitations
 from .serializers import (
     AccepterDevisPortailReponseSerializer,
     AccepterDevisPortailRequeteSerializer,
@@ -51,6 +52,8 @@ from .serializers import (
     MesFacturesPortailListeSerializer,
     PayerFacturePortailReponseSerializer,
 )
+from .espace_client import RenvoiInvitationMixin, documents_deposes_par_le_client, pose_annoncee
+from .reponse_devis import ReponseDevisMixin
 from .views_avis_virement import AvisVirementMixin
 import logging
 
@@ -190,7 +193,8 @@ def tableau_de_bord_client(request):
     EXCLUSIVEMENT du compte portail connecté (``_scope``), jamais d'un
     paramètre de requête. Chaque carte lit le sélecteur PROPRIÉTAIRE de son
     domaine (``ventes``/``installations``) ; ASOC45 — ``tickets_ouverts`` =
-    les demandes non closes de « Mes demandes » (la liste qu'ouvre la carte).
+    les demandes non closes de « Mes demandes » (la liste qu'ouvre la carte), et
+    les pannes ouvertes qu'il a signalées par son lien (question J).
 
     NTPRT37 — sélecteur de site (multi-chantiers B2B) : ``?chantier=<id>``
     est un filtre ADDITIF, aucune donnée nouvelle. SEUL ``prochain_jalon``
@@ -209,14 +213,15 @@ def tableau_de_bord_client(request):
     company, client_id = _scope(request)
     resume = resume_portail_client(company, client_id)
     resume['tickets_ouverts'] = MesDemandesSavPortailViewSet()._mes_demandes(request).filter(
-        statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count()
+        statut__in=(Demande.Statut.SOUMISE, Demande.Statut.PRISE_EN_CHARGE)).count() + sum(
+            p['ouverte'] for p in pannes_par_lien(*_scope(request), request.user))
     chantier_id = request.query_params.get('chantier')
     jalon = None
     if chantier_id:
         jalon = _prochain_jalon_pour_chantier(company, client_id, chantier_id)
-    resume['prochain_jalon'] = (
-        jalon if chantier_id else prochain_jalon_client_portail(
-            company, client_id))
+    else:
+        jalon = prochain_jalon_client_portail(company, client_id)
+    resume['prochain_jalon'] = jalon or pose_annoncee(company, client_id, chantier_id)
     return Response(resume)
 
 
@@ -554,7 +559,7 @@ _ID_DOCUMENT_PORTAIL = OpenApiParameter(
 )
 
 
-class MesDevisPortailViewSet(viewsets.ViewSet):
+class MesDevisPortailViewSet(ReponseDevisMixin, viewsets.ViewSet):
     """NTPRT10 — « Mes devis » : liste, détail, acceptation."""
 
     permission_classes = [IsPortalClientUser]
@@ -566,17 +571,12 @@ class MesDevisPortailViewSet(viewsets.ViewSet):
         # QJR565 (contrat ``mes_devis_liste.json``) — chaque ligne porte
         # ``mis_a_jour_le`` (correction après envoi, ISO|null), rendue telle
         # quelle : le portail dit « Document mis à jour le … ».
-        from apps.ventes.selectors import devis_du_client_portail
-        company, client_id = _scope(request)
-        return Response(
-            {'results': devis_du_client_portail(company, client_id)})
+        return Response({'results': self._lignes(request)})
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL],
                    responses=MesDevisPortailLigneSerializer)
     def retrieve(self, request, pk=None):
-        from apps.ventes.selectors import devis_du_client_portail
-        company, client_id = _scope(request)
-        for ligne in devis_du_client_portail(company, client_id):
+        for ligne in self._lignes(request):
             if str(ligne['id']) == str(pk):
                 return Response(ligne)
         return Response({'detail': 'Introuvable.'},
@@ -1134,10 +1134,14 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
             fields={
                 'results': serializers.ListField(
                     child=MesDemandesSavPortailLigneSerializer()),
+                'pannes': MaPanneParLienSerializer(many=True),
+                'peut_ecrire': serializers.BooleanField(),
             }))
     def list(self, request):
         return Response({
-            'results': [self._ligne(d) for d in self._mes_demandes(request)]})
+            'results': [self._ligne(d) for d in self._mes_demandes(request)],
+            'pannes': pannes_par_lien(*_scope(request), request.user),
+            'peut_ecrire': services.peut_ecrire_portail_client(request.user)})
 
     @extend_schema(parameters=[_ID_DEMANDE_SAV])
     def retrieve(self, request, pk=None):
@@ -1535,23 +1539,7 @@ _ID_INVITATION = OpenApiParameter(
 )
 
 
-class _PlafondEcriture(UserRateThrottle):
-    """SEC-10 — par compte : chaque invitation part en e-mail au nom de la société, chaque
-    demande prévient le bureau. Large pour une personne, étroit pour une boucle."""
-
-    def get_rate(self):
-        return self.taux
-
-
-class PlafondInvitations(_PlafondEcriture):
-    scope, taux = 'portail_invitations', '20/hour'
-
-
-class PlafondDemandesSav(_PlafondEcriture):
-    scope, taux = 'portail_demandes_sav', '30/hour'
-
-
-class MonEquipePortailViewSet(viewsets.ViewSet):
+class MonEquipePortailViewSet(RenvoiInvitationMixin, viewsets.ViewSet):
     """NTPRT6 — « Mon équipe » : invitations/membres du portail client.
 
     Toute l'équipe (admin + invités) peut CONSULTER le roster
@@ -1567,7 +1555,7 @@ class MonEquipePortailViewSet(viewsets.ViewSet):
     serializer_class = MonEquipePortailLigneSerializer
 
     def get_throttles(self):
-        return [*super().get_throttles(), *([PlafondInvitations()] if self.action == 'create' else [])]
+        return [*super().get_throttles(), *([PlafondInvitations()] if self.action in ('create', 'renvoyer') else [])]
 
     @staticmethod
     def _ligne(invitation):
@@ -1740,12 +1728,18 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
     @extend_schema(responses=inline_serializer(
         name='MesDocumentsPortail',
         fields={'results': serializers.ListField(
-            child=MesDocumentsPortailLigneSerializer())}))
+            child=MesDocumentsPortailLigneSerializer()),
+            'envoyes': inline_serializer(
+                name='MesDocumentsPortailEnvoi', many=True,
+                fields={'id': serializers.IntegerField(), 'nom': serializers.CharField(),
+                        'type': serializers.CharField(), 'date': serializers.DateTimeField()})}))
     def list(self, request):
         from apps.ged.selectors import documents_partages_client_portail
+
         company, client_id = _scope(request)
         docs = documents_partages_client_portail(company, client_id)
-        return Response({'results': [self._ligne(d) for d in docs]})
+        return Response({'results': [self._ligne(d) for d in docs],
+                         'envoyes': documents_deposes_par_le_client(company, client_id)})
 
     @extend_schema(parameters=[_ID_DOCUMENT_PORTAIL])
     def retrieve(self, request, pk=None):

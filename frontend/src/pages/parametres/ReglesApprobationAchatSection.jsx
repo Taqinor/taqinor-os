@@ -14,7 +14,7 @@ import { useResultatEnregistrement } from './enregistrement'
 import { useEcritureSure } from './ecrituresConcurrentes'
 import { ErreursChamps, erreursDeReponse } from './valeursAvant'
 import { Field } from './peComponents'
-import useDroitsReglages from './useDroitsReglages'
+import useDroitsReglages, { lectureSi } from './useDroitsReglages'
 import useEchecsLecture from './useEchecsLecture'
 import EchecLecture from './EchecLecture'
 import { PhraseLectureSeule } from './SectionEnregistrement'
@@ -185,7 +185,7 @@ function RegleDialog({ regle, chantiers, onClose, onDone }) {
 
 export default function ReglesApprobationAchatSection() {
   // TP-42 — écriture réservée à l'administrateur.
-  const { admin, reglages } = useDroitsReglages()
+  const { admin, reglages, litChantiers } = useDroitsReglages()
   const [regles, setRegles] = useState([])
   const [chantiers, setChantiers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -195,16 +195,19 @@ export default function ReglesApprobationAchatSection() {
   const [busy, setBusy] = useState(false)
 
   const charger = () => {
-    suivre('regles', toutesLesPages((params) => installationsApi.getReglesApprobationAchat(params))
+    suivre('regles', lectureSi(litChantiers,
+      () => toutesLesPages((params) => installationsApi.getReglesApprobationAchat(params)))
       .then((rows) => setRegles(rows)))
       .finally(() => setLoading(false))
   }
 
   useEffect(() => {
     charger()
-    toutesLesPages((params) => installationsApi.getInstallations(params), { page_size: 200 })
+    lectureSi(litChantiers,
+      () => toutesLesPages((params) => installationsApi.getInstallations(params), { page_size: 200 }))
       .catch(() => [])
       .then((rows) => setChantiers(rows))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement initial, une fois
   }, [])
 
   const toggleActif = async (regle) => {

@@ -6,11 +6,14 @@ créée MASQUÉE (``au_resume`` + ``programmee_pour``) : ni cloche, ni push, ni
 e-mail. Le récapitulatif quotidien compte ces lignes puis les range, lues,
 dans son historique.
 """
+import logging
 from collections import Counter
 
 from django.utils import timezone
 
 from .types_evenements import EventType
+
+logger = logging.getLogger(__name__)
 
 #: Ce qui l'ATTEND. La sécurité reste ici : elle n'attend pas le lendemain.
 SONNE_CHEZ_LE_DIRECTEUR = frozenset({
@@ -93,6 +96,42 @@ def nouvelles(user, company):
         .values_list('event_type', flat=True))
     faire = sum(1 for t in types if t in ACTION_EVENT_TYPES)
     return faire, len(types) - faire
+
+
+def taches_du_jour(user):
+    """F6 — « Tâches : 3 prévues aujourd'hui. » : le plan du matin tient dans le
+    récapitulatif. Un nombre, jamais un titre : une tâche est privée. Vide si
+    rien n'est prévu, ou si la personne a coupé ce message."""
+    from apps.taches.selectors.journee import compter_journee
+    from .droits import a_le_droit
+    from .module_gating import event_module_disabled
+    from .services import resolve_prefs
+    plan = EventType.TACHES_PLAN_DU_JOUR
+    if not (a_le_droit(user, 'taches_voir') and resolve_prefs(user, plan)['push']) \
+            or event_module_disabled(plan, user.company):
+        return ''
+    try:
+        nombre = compter_journee(user, timezone.localdate())
+    except Exception:  # noqa: BLE001 — le récapitulatif part sans elles (D-ENF22-BLE001)
+        logger.warning('récapitulatif : tâches du jour illisibles',
+                       exc_info=True)
+        return ''
+    prevues = 'prévues' if nombre > 1 else 'prévue'
+    return f"Tâches : {nombre} {prevues} aujourd'hui." if nombre else ''
+
+
+def deja_au_resume(ligne):
+    """F6 — le plan du matin qu'un récapitulatif d'aujourd'hui vient de dire
+    garde sa ligne, sans sonner. Si la personne a coupé la sonnerie du
+    récapitulatif, c'est le plan qui sonne."""
+    from .models import Notification
+    from .services import resolve_prefs
+    return ligne['event_type'] == EventType.TACHES_PLAN_DU_JOUR \
+        and Notification.objects.filter(
+            recipient=ligne['recipient'], event_type=EventType.DIGEST,
+            created_at__date=timezone.localdate(),
+            body__contains='\nTâches : ').exists() \
+        and resolve_prefs(ligne['recipient'], EventType.DIGEST)['push']
 
 
 def destinataires_en_attente(company):

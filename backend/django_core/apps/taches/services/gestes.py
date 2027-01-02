@@ -57,7 +57,8 @@ LISTE_BLANCHE = {
         'titre', 'notes', 'statut', 'fait_le', 'annule_le', 'priorite', 'jour_prevu', 'moment',
         'heure_debut', 'echeance', 'echeance_heure', 'quelque_jour', 'estimation_minutes', 'projet',
         'section', 'reports', 'reports_tranches', 'premier_jour_prevu', 'rang_projet', 'rang_jour',
-        'triee_le', 'en_attente_de', 'bloquee_par', 'jalon', 'confidentiel', 'lien', 'clos_par_erp'}),
+        'triee_le', 'en_attente_de', 'bloquee_par', 'jalon', 'confidentiel', 'lien', 'clos_par_erp',
+        'occurrence_du'}),
     'projet': frozenset({
         'nom', 'objectif', 'icone', 'couleur', 'priorite', 'statut', 'statut_depuis', 'date_debut',
         'echeance', 'termine_le', 'issue', 'bilan', 'risque', 'domaine', 'planification_le', 'rang',
@@ -65,7 +66,7 @@ LISTE_BLANCHE = {
     'section': frozenset({'nom', 'rang', 'date_debut', 'date_fin'}),
     'element_checklist': frozenset({'libelle', 'fait', 'fait_le', 'rang'}),
     'plan_jour': frozenset({'planifie_le', 'cloture_le', 'allege_le', 'reflexion', 'objectif_du_jour'}),
-    'rappel': frozenset({'statut', 'jour', 'heure'}),
+    'rappel': frozenset({'statut', 'jour', 'heure', 'decalage_jours'}),
     'preference': frozenset({'valeur'}),
     'reglages_rythme': frozenset({
         'mode', 'palier', 'palier_source', 'bloc_debut', 'refus_montee', 'blocs_a_sauter',
@@ -76,6 +77,9 @@ LISTE_BLANCHE = {
     # TCH156 : une étiquette et une vue enregistrée rendent leur `geste_id` (api.md §0).
     'etiquette': frozenset({'nom', 'couleur'}),
     'vue_enregistree': frozenset({'nom', 'filtres', 'rang'}),
+    # PT-18 : « toutes les suivantes » déplace la règle, et la date de série de l'occurrence ouverte.
+    'regle_recurrence': frozenset({'jours_semaine', 'jour_du_mois', 'rang_dans_mois', 'date_debut', 'fin_apres',
+                                   'heure_serie'}),
 }
 #: Objets dont seules la création et la suppression s'annulent.
 SANS_CHAMP = frozenset({'etiquette_tache', 'ligne_plan_jour', 'revue_projet'})
@@ -86,6 +90,7 @@ MODELES = {
     'plan_jour': PlanJour, 'rappel': Rappel, 'preference': Preference,
     'reglages_rythme': ReglagesRythme, 'suggestion_tache': SuggestionTache,
     'incitation_coach': IncitationCoach, 'etiquette': Etiquette, 'vue_enregistree': VueEnregistree,
+    'regle_recurrence': RegleRecurrence,
 }
 #: Chemin du propriétaire d'un objet qui n'en porte pas lui-même.
 CHEMIN_PROPRIETAIRE = {

@@ -68,6 +68,39 @@ describe('recherche des réglages : 40 recherches de tous les jours', () => {
   })
 })
 
+// Deuxième essai (02/01/2027) : des mots qui ne menaient nulle part, ou ailleurs.
+const DEUXIEME_ESSAI = [
+  ['prix', 'avance', 'Prix cible par kWc (MAD)'],
+  ['onduleur', '/parametres/gammes', null],
+  ['notifications', 'notifications', 'Qui reçoit quoi'],
+  ['mentions légales', 'societe', 'ICE'],
+  ['ajouter un utilisateur', '/admin/users', null],
+  ['supprimer un utilisateur', '/admin/users', null],
+  ['supprimer un client', 'confidentialite', 'Demandes de personnes'],
+  ['exporter les clients', '/parametres/export', null],
+  ['sms', 'messages', 'Messages WhatsApp'],
+  ['samedi', 'notifications', 'Heures de travail par jour'],
+  ['vacances', 'notifications', 'Jours fériés'],
+  ['déconnexion', '/mes-appareils', null],
+  ['facebook', 'leads', 'Canaux et sources'],
+  ['relancer un client', 'referentiels', 'Cadences de relance commerciale'],
+  ['bloquer les mails clients', 'envois', null],
+  ['entête facture', 'societe', null],
+  ['remise max commercial', 'avance', 'Limite de remise conseillée (%)'],
+  ['tva de mon devis', 'devis', 'Taux standard de TVA'],
+  ['comment changer le numéro de mes factures', 'devis', 'Numérotation des pièces'],
+  ['logo facture', 'societe', 'Logo de l’entreprise'],
+]
+
+describe('recherche des réglages : deuxième essai, 20 recherches', () => {
+  it.each(DEUXIEME_ESSAI)('« %s » → %s, %s', (mot, tab, libelle) => {
+    expect(premier(mot)).toEqual([tab, libelle])
+  })
+  it.each(['mode sombre', 'choix', 'xqzt'])('« %s » n’existe pas : rien, plutôt qu’un réglage au hasard', (mot) => {
+    expect(searchSettings(mot)).toEqual([])
+  })
+})
+
 describe('recherche des réglages : règles', () => {
   it.each([
     ['cadence', 'referentiels'], ['2FA', 'securite_compte'], ['notification', 'notifications'],

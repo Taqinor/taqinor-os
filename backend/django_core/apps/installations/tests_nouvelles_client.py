@@ -128,6 +128,24 @@ class SansPvSigneRienNeDitLaReceptionTests(SimpleTestCase):
                 self.assertEqual(courante, rang)
                 self.assertEqual([e['etat'] for e in etapes[-2:]], etats)
 
+    def test_c3_un_jour_prevu_passe_n_est_redit_sur_aucune_etape(self):
+        """Revue du 02/01/2027 : « Mise en service, prévue le 28 décembre » se lisait le 2 janvier."""
+        from apps.installations.suivi_client import _etapes
+        statut = Installation.Statut
+        for prevue, dite in ((date(2026, 12, 28), False), (date(2027, 1, 2), True)):
+            dates = {cle: (None, prevue) for cle in Installation.STATUT_ORDER}
+            for atteint in Installation.STATUT_ORDER:
+                with self.subTest(prevue=prevue, atteint=atteint), mock.patch(
+                        'apps.installations.suivi_client.aujourd_hui_local', return_value=date(2027, 1, 2)), mock.patch(
+                        'apps.installations.jours_reels.aujourd_hui_local', return_value=date(2027, 1, 2)), mock.patch(
+                        self.DATES, return_value=dates), mock.patch(
+                        'apps.achats.selectors.date_materiel_recu_du_chantier', return_value=None), mock.patch(
+                        self.PV, return_value=True):
+                    _, etapes = _etapes(Installation(statut=atteint))
+                    self.assertEqual(any('prévue le' in e['libelle'] for e in etapes), dite)
+                    self.assertEqual([e['cle'] for e in etapes if e['date_depassee']],
+                                     [] if dite or atteint == statut.CLOTURE else [str(atteint)])
+
     def test_reception_provisoire_du_portail(self):
         from apps.installations.jours_reels import jour_de_reception_provisoire
         jour = timezone.localdate() - timedelta(days=3)

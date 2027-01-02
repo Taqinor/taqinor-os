@@ -9,6 +9,7 @@ from .scim import (
 )
 from .views import BreakGlassView, SecurityPostureView
 from .views import (
+    ArreterBreakGlassView,
     IdentityProviderViewSet,
     IpAllowRuleViewSet,
     LoginBannerView,
@@ -39,6 +40,8 @@ urlpatterns = [
          ScimGroupDetailView.as_view(), name='scim-group-detail'),
     # NTSEC22 — accès break-glass (Directeur only).
     path('break-glass/', BreakGlassView.as_view(), name='break-glass'),
+    path('break-glass/<int:pk>/arreter/', ArreterBreakGlassView.as_view(),
+         name='break-glass-arreter'),
     # NTSEC27 — posture de sécurité consolidée (Directeur only).
     path('posture/', SecurityPostureView.as_view(), name='security-posture'),
     path('', include(router.urls)),

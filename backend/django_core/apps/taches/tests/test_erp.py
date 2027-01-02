@@ -9,12 +9,14 @@ source.
 from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
+from django.http import Http404
 from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.taches.choix import LienEtat, Source
 from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.taches import Tache
+from apps.taches.services import erp
 from apps.taches.services.erp import convertir_activites
 from apps.taches.tests import fabriques
 from apps.taches.views.base import exemple_de
@@ -211,6 +213,32 @@ class LierTests(_Base):
                     annuler_geste(self.u1, geste.pk) if par_annuler else restaurer_tache(self.u1, pk)
                     self.assertIsNone(Tache.objects.get(pk=pk).activite_origine_id)
                     self.assertEqual(Tache.objects.get(activite_origine=activite).proprietaire, nouveau)
+
+    def test_pt22_l_activite_passee_a_salma_se_lie_karim_garde_sa_tache_sans_le_lien(self):
+        """Décision du fondateur (02/01/2027, change D-ATCH-8) : plus de « déjà sa tâche » qui trahit le collègue."""
+        activite = self._activite_erp()
+        self._api().post(LIER, {'activite_id': activite.pk}, format='json')
+        karim = Tache.objects.get(activite_origine=activite)
+        self._reassigner(activite, self.u2)
+        refus = self._api().post(LIER, {'activite_id': activite.pk}, format='json')
+        self.assertEqual(refus.status_code, 404)  # Karim ne l'a plus : rien ne bouge
+        reponse = self._api(self.u2).post(LIER, {'activite_id': activite.pk}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(Tache.objects.get(activite_origine=activite).proprietaire, self.u2)
+        apres = Tache.objects.get(pk=karim.pk)
+        self.assertIsNone(apres.activite_origine_id)
+        self.assertEqual((apres.titre, apres.statut, apres.jour_prevu, apres.lock_version, apres.updated_at),
+                         (karim.titre, karim.statut, karim.jour_prevu, karim.lock_version, karim.updated_at))
+        encore = self._api(self.u2).post(LIER, {'activite_id': activite.pk}, format='json')
+        self.assertEqual((encore.status_code, encore.json()['code']), (409, 'deja_lie'))  # la sienne, elle
+
+    def test_pt22_un_envoi_refuse_ne_prend_pas_le_lien_de_karim(self):
+        activite = self._activite_erp()
+        self.assertEqual(self._api().post(LIER, {'activite_id': activite.pk}, format='json').status_code, 201)
+        self._reassigner(activite, self.u2)
+        with mock.patch('apps.taches.services.creation._inserer', side_effect=Http404), self.assertRaises(Http404):
+            erp.lier_activite(self.u2, activite_id=activite.pk)
+        self.assertEqual(Tache.objects.get(activite_origine=activite).proprietaire, self.u1)
 
     def test_idempotency_key_par_compte(self):
         """Revue F2 #7 : même clé, même corps, autre compte → jamais la réponse (tâche, titre) du premier."""

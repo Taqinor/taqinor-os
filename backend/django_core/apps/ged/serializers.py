@@ -25,6 +25,7 @@ from .models import (
 )
 from core.user_display import NomDuCompte
 from .auteur_document import AuteurDuDocument
+from .champs_gestes import PeutDecider, RelancePossible
 from .partage_plusieurs import AutresDocumentsMixin
 from . import courriel_parti, services
 from .corps_requete import (
@@ -644,12 +645,10 @@ class DemandeApprobationSerializer(ChampsStrictsSansDecimalMixin,
                                    SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     """GED18 — Demande d'approbation / revue d'un document.
 
-    Lecture seule pour l'essentiel : la demande est créée et décidée via les
-    actions/services dédiés (jamais par un POST/PATCH brut), qui posent
-    `company`, `demandeur`, `approbateur`, `statut` et `decision_le` côté
-    serveur. `document` et `commentaire` sont les seuls champs réellement
-    saisissables (la création passe par l'action `documents/<id>/demander-revue`,
-    où `document` est borné à la société courante).
+    Créée et décidée via les actions/services dédiés (jamais un POST/PATCH brut),
+    qui posent `company`, `demandeur`, `approbateur`, `statut` et `decision_le`.
+    Seuls `document` et `commentaire` se saisissent (action
+    `documents/<id>/demander-revue`, `document` borné à la société).
     """
     document_nom = serializers.CharField(
         source='document.nom', read_only=True, allow_null=True)
@@ -660,16 +659,15 @@ class DemandeApprobationSerializer(ChampsStrictsSansDecimalMixin,
     document_statut = serializers.CharField(
         source='document.statut', read_only=True, allow_null=True)
     is_pending = serializers.BooleanField(read_only=True)
-
-    # ADOC36 — FK inscriptibles bornées à la société de la requête.
-    same_company_fields = ('document',)
+    peut_decider = PeutDecider()
+    same_company_fields = ('document',)  # ADOC36 — FK bornées à la société
 
     class Meta:
         model = DemandeApprobation
         fields = [
             'id', 'document', 'document_nom', 'document_statut',
             'demandeur', 'demandeur_nom', 'approbateur', 'approbateur_nom',
-            'statut', 'statut_display', 'commentaire', 'is_pending',
+            'statut', 'statut_display', 'commentaire', 'is_pending', 'peut_decider',
             'decision_le', 'version', 'created_at', 'updated_at',
         ]
         # ADOC14 — `version` (version relue) posée côté serveur.
@@ -1506,12 +1504,13 @@ class DepotPublicSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
 class ExigenceDossierSerializer(ChampsStrictsSansDecimalMixin,
                                 SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     """XGED8 — Modèle de checklist de pièces requises."""
+    folder_nom = serializers.CharField(source='folder.nom', read_only=True, allow_null=True)
     same_company_fields = ('cabinet', 'folder')
 
     class Meta:
         model = ExigenceDossier
         fields = [
-            'id', 'cabinet', 'folder', 'libelle', 'description',
+            'id', 'cabinet', 'folder', 'folder_nom', 'libelle', 'description',
             'obligatoire', 'created_by', 'created_at', 'updated_at',
         ]
         read_only_fields = ['created_by', 'created_at', 'updated_at']
@@ -1523,6 +1522,7 @@ class DemandeDocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
     same_company_fields = ('folder', 'exigence', 'utilisateur')
     folder_nom = serializers.CharField(source='folder.nom', read_only=True, allow_null=True)
     utilisateur_nom = NomDuCompte(source='utilisateur')
+    relance_possible = RelancePossible()
 
     class Meta:
         model = DemandeDocument
@@ -1530,7 +1530,7 @@ class DemandeDocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
             'id', 'folder', 'folder_nom', 'exigence', 'libelle',
             'utilisateur', 'utilisateur_nom', 'destinataire_nom',
             'destinataire_email', 'echeance', 'statut', 'document',
-            'derniere_relance_le', 'nombre_relances',
+            'derniere_relance_le', 'nombre_relances', 'relance_possible',
             'created_by', 'created_at', 'updated_at',
         ]
         read_only_fields = [

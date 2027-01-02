@@ -114,7 +114,7 @@ export default function BottomTabBar() {
             {activeApp.key === 'taches' && item.to === ROUTE_A_TRIER && aTrier > 0 && (
               <>
                 <span
-                  className="absolute right-[18%] top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground"
+                  className="absolute right-[18%] top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-info px-1 text-[10px] font-semibold leading-none text-info-foreground"
                   aria-hidden="true"
                   data-testid="pastille-a-trier"
                 >

@@ -11,6 +11,8 @@ sont appliqués via ``apps.roles.services`` (NTSEC6), jamais via ``roles.models`
 from __future__ import annotations
 
 import logging
+import re
+from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -122,8 +124,68 @@ def _extract(body):
     name = body.get('name') or {}
     given = (name.get('givenName') if isinstance(name, dict) else '') or ''
     family = (name.get('familyName') if isinstance(name, dict) else '') or ''
-    active = body.get('active', True)
-    return username, email.strip(), given, family, bool(active)
+    return username, str(email).strip(), given, family, _booleen(body.get('active', True))
+
+
+class CorpsIllisible(ValueError):
+    """Corps SCIM dont un champ connu n'a pas de sens : 400, jamais ignoré."""
+
+
+def _booleen(valeur):
+    """``true``/``false``, aussi en texte (Entra ID envoie « False »)."""
+    if isinstance(valeur, list) and len(valeur) == 1:
+        valeur = valeur[0]
+    if isinstance(valeur, dict):
+        valeur = valeur.get('value')
+    texte = str(valeur).strip().lower()
+    if texte not in ('true', 'false'):
+        raise CorpsIllisible('active : « true » ou « false » attendu.')
+    return texte == 'true'
+
+
+_CHEMINS = {'active': 'active', 'username': 'userName', 'name': 'name', 'emails': 'emails',
+            'name.givenname': 'givenName', 'name.familyname': 'familyName'}
+
+
+def _corps_de_patch(body, user):
+    """PATCH standard (RFC 7644 §3.5.2, ``Operations``) ramené au corps simple que
+    ``_extract`` lit. Un attribut que l'ERP ne tient pas (titre, téléphone…) est
+    laissé de côté ; une opération illisible est refusée."""
+    cle = next((c for c in body if str(c).lower() == 'operations'), None)
+    if cle is None:
+        return body
+    if not isinstance(body[cle], list) or not body[cle]:
+        raise CorpsIllisible('Operations : liste attendue.')
+    corps = {}
+    nom = {'givenName': user.first_name, 'familyName': user.last_name}
+    for operation in body[cle]:
+        if not isinstance(operation, dict):
+            raise CorpsIllisible('Operations : opération illisible.')
+        op = str(operation.get('op') or '').lower()
+        chemin, valeur = str(operation.get('path') or '').strip(), operation.get('value')
+        if op not in ('add', 'replace', 'remove'):
+            raise CorpsIllisible('op : « add », « replace » ou « remove » attendu.')
+        if not chemin and (op == 'remove' or not isinstance(valeur, dict)):
+            raise CorpsIllisible('path ou value manquant.')
+        for attribut, v in ({chemin: valeur} if chemin else valeur).items():
+            attribut = attribut.rsplit(':', 1)[-1].lower()
+            if attribut.startswith('emails['):
+                attribut, v = 'emails', [{'value': v}]
+            champ = _CHEMINS.get(attribut)
+            if champ is None:
+                continue
+            if op == 'remove':
+                if champ not in ('givenName', 'familyName', 'name'):
+                    raise CorpsIllisible(f'{attribut} ne se retire pas.')
+                v = {'givenName': '', 'familyName': ''} if champ == 'name' else ''
+            if champ in nom:
+                nom[champ], corps['name'] = v, nom
+            elif champ == 'name':
+                nom = {**nom, **(v if isinstance(v, dict) else {})}
+                corps['name'] = nom
+            else:
+                corps[champ] = v
+    return corps
 
 
 @extend_schema_view(
@@ -179,12 +241,14 @@ class ScimUsersView(APIView):
         company, err = _authenticate(request, company_slug)
         if err is not None:
             return err
-        username, email, given, family, active = _extract(request.data or {})
+        try:
+            username, email, given, family, active = _extract(request.data or {})
+        except CorpsIllisible as refus:
+            return _error(str(refus), status.HTTP_400_BAD_REQUEST)
         if not username:
             return _error('userName requis.', status.HTTP_400_BAD_REQUEST)
-        existing = CustomUser.objects.filter(
-            company=company, username__iexact=username).first()
-        if existing is not None:
+        from authentication.selectors import identifiant_pris
+        if identifiant_pris(username):  # unique toutes sociétés confondues
             return _error('Utilisateur déjà existant.',
                           status.HTTP_409_CONFLICT)
         # Société FORCÉE côté serveur (jamais depuis le corps SCIM).
@@ -265,23 +329,33 @@ class ScimUserDetailView(APIView):
         if user is None:
             return _error('Utilisateur introuvable.',
                           status.HTTP_404_NOT_FOUND)
-        body = request.data or {}
-        username, email, given, family, active = _extract(body)
-        if 'emails' in body:
-            # D-CHL5-73 — l'annuaire n'est pas un Directeur : il ne remplace
-            # pas l'adresse d'un Directeur.
-            from rest_framework.exceptions import PermissionDenied
-            from authentication.services import exiger_courriel
-            try:
+        try:
+            body = _corps_de_patch(request.data or {}, user)
+            username, email, given, family, active = _extract(body)
+        except CorpsIllisible as refus:
+            return _error(str(refus), status.HTTP_400_BAD_REQUEST)
+        # D-CHL5-73 — l'annuaire n'est pas un Directeur : il ne remplace ni
+        # l'adresse ni l'identifiant d'un Directeur.
+        from rest_framework.exceptions import PermissionDenied
+        from authentication.adresse_courriel import adresse_changee
+        from authentication.selectors import identifiant_pris
+        from authentication.services import exiger_courriel, exiger_identifiant
+        try:
+            if 'emails' in body:
                 exiger_courriel(None, user, email)
-            except PermissionDenied as refus:
-                return _error(str(refus.detail['detail']),
-                              status.HTTP_403_FORBIDDEN)
+            if 'userName' in body and username:
+                exiger_identifiant(None, user, username)
+        except PermissionDenied as refus:
+            return _error(str(refus.detail['detail']),
+                          status.HTTP_403_FORBIDDEN)
+        if 'userName' in body and username and username != user.username \
+                and identifiant_pris(username, sauf=user):
+            return _error('Identifiant déjà pris.', status.HTTP_409_CONFLICT)
         if 'active' in body and not active:
             refus = _refus_dernier_directeur(user)
             if refus is not None:
                 return refus
-        fields = []
+        fields, ancienne = [], user.email
         if 'userName' in body and username:
             user.username = username
             fields.append('username')
@@ -299,7 +373,9 @@ class ScimUserDetailView(APIView):
             if was_active and not active:
                 revoke_user_sessions(user)
         if fields:
-            user.save(update_fields=list(set(fields)))
+            with transaction.atomic():
+                user.save(update_fields=list(set(fields)))
+                adresse_changee(None, user, ancienne, par="l'annuaire de la société")
         if 'active' in body and was_active != active:
             tracer_acces(user, active, "Accès au compte, changé par l'annuaire de la société", acteur=None)
         return Response(scim_user_repr(user, request),
@@ -492,9 +568,13 @@ class ScimGroupDetailView(APIView):
         for opd in (request.data or {}).get('Operations', []) or []:
             op = (opd.get('op') or '').lower()
             path = (opd.get('path') or '').lower()
-            if path and path != 'members':
-                continue
             value = opd.get('value') or []
+            # Forme standard du retrait : ``members[value eq "12"]``.
+            vise = re.fullmatch(r'members\[value eq "(\d+)"\]', path)
+            if vise:
+                value = [{'value': vise.group(1)}]
+            elif path and path != 'members':
+                continue
             if isinstance(value, dict):
                 value = [value]
             ids = [v.get('value') for v in value if isinstance(v, dict)]

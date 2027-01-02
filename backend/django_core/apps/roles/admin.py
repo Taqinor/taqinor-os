@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from core.admin_scoping import CompanyScopedAdminMixin
+from core.passe_outre import role_reserve
 from .models import Role
 
 
@@ -27,6 +28,11 @@ class RoleAdmin(CompanyScopedAdmin):
         """TR-49 — effacer un rôle porté laisserait ses comptes sans rôle : il se
         supprime depuis l'écran Rôles, qui dit qui le porte."""
         return False
+
+    def has_change_permission(self, request, obj=None):
+        """Décision du 02/01/2027 — même règle que l'écran Rôles."""
+        return super().has_change_permission(request, obj) and not (
+            obj is not None and role_reserve(request.user, obj))
 
     def nb_permissions(self, obj):
         return len(obj.permissions or [])

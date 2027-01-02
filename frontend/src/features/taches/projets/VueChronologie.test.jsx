@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import process from 'node:process'
+
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -50,7 +54,7 @@ function vueDatee() {
 
 describe('TCH90 — Chronologie', () => {
   it('range étapes, jalon, aujourd\'hui et échéance par date, avec « Sans date » et les comptes SERVIS', () => {
-    render(<VueChronologie vue={vueDatee()} aujourdhui={AUJOURDHUI} />)
+    render(<VueChronologie vue={vueDatee()} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const frise = screen.getByRole('list', { name: 'Chronologie du projet jusqu\'à l\'échéance' })
     const lignes = within(frise).getAllByRole('listitem').map((l) => l.textContent)
     expect(lignes).toEqual([
@@ -70,7 +74,7 @@ describe('TCH90 — Chronologie', () => {
     const vue = vueDatee()
     vue.sections[0].date_debut = null
     vue.sections[0].date_fin = null
-    render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />)
+    render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const frise = screen.getByRole('list', { name: 'Chronologie du projet jusqu\'à l\'échéance' })
     const lignes = within(frise).getAllByRole('listitem').map((l) => l.textContent)
     expect(lignes).toEqual([
@@ -80,7 +84,7 @@ describe('TCH90 — Chronologie', () => {
   })
 
   it('R3-130 — un seul format de date partout : « mer. 18 nov. » (axe, jalon, étape, échéance, aujourd\'hui) — jamais « 18/11 »', () => {
-    const { container } = render(<VueChronologie vue={vueDatee()} aujourdhui={AUJOURDHUI} />)
+    const { container } = render(<VueChronologie vue={vueDatee()} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const texte = container.textContent
     expect(texte).not.toMatch(/\d{2}\/\d{2}/)
     const axe = container.querySelector('.ep-fh-axe')
@@ -95,7 +99,7 @@ describe('TCH90 — Chronologie', () => {
     vue.sections[0].taches[0].echeance = '2026-11-15' // le jalon est dépassé
     const base = vue.sections[0].taches[0]
     vue.sections[0].taches.push({ ...base, id: 31, titre: 'Mesurer le toit', jalon: false, echeance: null, jour_prevu: '2026-11-13' })
-    const { container } = render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />)
+    const { container } = render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     expect(container.querySelector('.ep-f-item.etape')).toHaveClass('retard')
     expect(container.querySelector('.ep-f-item.jalon')).toHaveClass('retard')
     expect(container.querySelector('.ep-f-taches li')).toHaveClass('retard')
@@ -103,7 +107,7 @@ describe('TCH90 — Chronologie', () => {
     expect(container.querySelector('.ep-fh-point')).toHaveClass('retard')
     // à venir : jamais marqué
     const aVenir = vueDatee()
-    const { container: c2 } = render(<VueChronologie vue={aVenir} aujourdhui={AUJOURDHUI} />)
+    const { container: c2 } = render(<VueChronologie vue={aVenir} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     expect(c2.querySelector('.ep-f-item.retard')).toBeNull()
   })
 
@@ -118,7 +122,7 @@ describe('TCH90 — Chronologie', () => {
     ]
     vue.sections.push({ ...vue.sections[0], id: 9, nom: 'Pose', compteurs: { ouvertes: 1, faites: 0 },
       taches: [{ ...base, id: 53, titre: 'Poser la structure', jalon: false, echeance: null, jour_prevu: '2026-11-20' }] })
-    const { container } = render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />)
+    const { container } = render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const piste = container.querySelector('.ep-frise-h')
     const barres = [...piste.querySelectorAll('.ep-fh-barre')]
     expect(barres.map((b) => b.textContent)).toEqual(['Études']) // 18/11 → 10/12 : large, une barre
@@ -128,7 +132,7 @@ describe('TCH90 — Chronologie', () => {
   })
 
   it('dessine la piste du bureau : barre de l\'étape, jalon, traits « aujourd\'hui » et « échéance »', () => {
-    render(<VueChronologie vue={vueDatee()} aujourdhui={AUJOURDHUI} />)
+    render(<VueChronologie vue={vueDatee()} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const piste = screen.getByRole('group', { name: /Chronologie : étapes et jalons/ })
     expect(within(piste).getByText('Études')).toBeInTheDocument()
     // passe visuelle n° 40 : la date d'un jalon a son mois, comme l'échéance (« jeu. 19 nov. », plus « jeu. 19 »)
@@ -156,7 +160,7 @@ describe('R2-066 — Chronologie : les tâches datées et les étapes sans date'
   }
 
   it('iPhone : les tâches datées d\'une étape se lisent sous elle, avec leur jour', () => {
-    render(<VueChronologie vue={vueRiche()} aujourdhui={AUJOURDHUI} />)
+    render(<VueChronologie vue={vueRiche()} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const frise = screen.getByRole('list', { name: 'Chronologie du projet jusqu\'à l\'échéance' })
     const etudes = within(frise).getAllByRole('listitem').find((l) => l.textContent.includes('Études'))
     expect(etudes).toHaveTextContent('Mesurer le toit')
@@ -167,7 +171,7 @@ describe('R2-066 — Chronologie : les tâches datées et les étapes sans date'
   })
 
   it("iPhone : des étapes sans date à la suite portent « Sans date » UNE seule fois, en tête du groupe", () => {
-    render(<VueChronologie vue={vueRiche()} aujourdhui={AUJOURDHUI} />)
+    render(<VueChronologie vue={vueRiche()} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const frise = screen.getByRole('list', { name: "Chronologie du projet jusqu'à l'échéance" })
     const items = within(frise).getAllByRole('listitem')
     const pose = items.find((l) => l.textContent.includes('Pose'))
@@ -178,7 +182,7 @@ describe('R2-066 — Chronologie : les tâches datées et les étapes sans date'
   })
 
   it('bureau : un point par jour de tâche sur la piste, groupé par étape ; une étape sans date ni tâche datée va dans « Sans date »', () => {
-    render(<VueChronologie vue={vueRiche()} aujourdhui={AUJOURDHUI} />)
+    render(<VueChronologie vue={vueRiche()} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const piste = screen.getByRole('group', { name: /Chronologie : étapes et jalons/ })
     expect(within(piste).getByRole('img', { name: 'Mesurer le toit · ven. 20 nov.' })).toBeInTheDocument()
     expect(within(piste).getByRole('img', { name: 'Commander le câble · sam. 21 nov.' })).toBeInTheDocument()
@@ -190,7 +194,7 @@ describe('R2-066 — Chronologie : les tâches datées et les étapes sans date'
 
   it('les pastilles « aujourd\'hui » et « échéance » restent dans le cadre : celle du bord prend le côté intérieur', () => {
     // aujourd'hui = le 09/11, début de l'axe ; l'échéance (15/12) en est la fin : les deux pastilles sont aux bords
-    render(<VueChronologie vue={vueDatee()} aujourdhui="2026-11-09" />)
+    render(<VueChronologie vue={vueDatee()} aujourdhui="2026-11-09" />, { wrapper: MemoryRouter })
     const piste = screen.getByRole('group', { name: /Chronologie : étapes et jalons/ })
     const auj = piste.querySelector('.ep-fh-trait.auj')
     expect(auj.className).toMatch(/bord-g/) // 09/11 = le début de l'axe
@@ -207,7 +211,7 @@ describe('R2-066 — Chronologie : les tâches datées et les étapes sans date'
       { ...base, id: 41, titre: 'Premier jour', jalon: false, echeance: null, jour_prevu: '2026-11-09' },
       { ...base, id: 42, titre: 'Dernier jour', jalon: false, echeance: null, jour_prevu: '2026-12-15' },
     ]
-    render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />)
+    render(<VueChronologie vue={vue} aujourdhui={AUJOURDHUI} />, { wrapper: MemoryRouter })
     const piste = screen.getByRole('group', { name: /Chronologie : étapes et jalons/ })
     expect(within(piste).getByRole('img', { name: /Premier jour/ }).style.getPropertyValue('--x')).toBe('0.00%')
     expect(within(piste).getByRole('img', { name: /Dernier jour/ }).style.getPropertyValue('--x')).toBe('100.00%')
@@ -391,5 +395,45 @@ describe('TCH90 — Tableau : déplacer une carte au clavier (kanbanA11y.js)', (
     await deplacerAuClavier(screen.getByRole('button', { name: 'Déplacer « Devis Settat »' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Études' })).getByRole('button', { name: 'Devis Settat' })).toBeInTheDocument()
+  })
+})
+
+describe('Chronologie sur iPhone — chaque ligne ouvre sa fiche', () => {
+  function Adresse() {
+    return <output data-testid="adresse">{useLocation().search}</output>
+  }
+  const monterFiche = (vue) => render(
+    <MemoryRouter><VueChronologie vue={vue} aujourdhui={AUJOURDHUI} /><Adresse /></MemoryRouter>,
+  )
+  function vueLignes() {
+    const vue = vueDatee()
+    vue.sections[0].taches.push({ ...vue.sections[0].taches[0], id: 990, titre: 'Relever le toit', jalon: false, statut: 'a_faire', echeance: '2026-11-18' })
+    return vue
+  }
+
+  it('une tâche datée est un bouton nommé par son texte, qui ouvre la fiche (clavier compris)', async () => {
+    vi.useRealTimers()
+    monterFiche(vueLignes())
+    const ligne = screen.getByRole('button', { name: 'mer. 18 nov. Relever le toit' })
+    ligne.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByTestId('adresse')).toHaveTextContent('?tache=990')
+  })
+
+  it('« Sans date » : une liste de lignes touchables, sous son titre, en dernier', () => {
+    const vue = vueLignes()
+    const { container } = monterFiche(vue)
+    const liste = screen.getByRole('region', { name: 'Sans date' })
+    expect(within(liste).getByRole('heading', { name: 'Sans date' })).toBeInTheDocument()
+    expect(container.querySelector('.ep-vue-chronologie').lastElementChild).toBe(liste)
+    fireEvent.click(within(liste).getByRole('button', { name: 'Timbres' }))
+    expect(screen.getByTestId('adresse')).toHaveTextContent(`?tache=${vue.sans_section[0].id}`)
+  })
+
+  it('au téléphone les lignes font au moins 44 px, et la liste remplace le paragraphe', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src', 'styles', 'taches', 'projets.css'), 'utf8')
+    expect(css).toMatch(/\.tch \.ep-f-ouvrir \{[^}]*min-height: 44px/)
+    expect(css).toMatch(/@media \(max-width: 767px\) \{\s*\.tch \.ep-sans-dates\.ep-sans-bureau \{ display: none; \}/)
+    expect(css).toMatch(/@media \(min-width: 768px\) \{[^@]*\.tch \.ep-sans-liste \{ display: none; \}/)
   })
 })

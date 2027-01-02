@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import {
-  Button, DialogFooter, Label, Textarea, Select, SelectTrigger, SelectValue,
+  Button, Combobox, DialogFooter, Label, Textarea, Select, SelectTrigger, SelectValue,
   SelectContent, SelectItem,
 } from '../../../ui'
 
@@ -20,6 +20,16 @@ function SansDocument({ documents }) {
   )
 }
 
+/* Deux documents du même nom se distinguent par leur dossier. */
+const choixDeDocuments = (documents) => {
+  const vus = new Set()
+  const doubles = new Set(documents.map((d) => d.nom).filter((nom) => vus.has(nom) || !vus.add(nom)))
+  return documents.map((d) => ({
+    value: String(d.id),
+    label: doubles.has(d.nom) && d.folder_nom ? `${d.nom} (dossier ${d.folder_nom})` : d.nom,
+  }))
+}
+
 export function ChampDocument({
   documents, documentId, setDocumentId, disabled, ariaLabel,
 }) {
@@ -27,12 +37,9 @@ export function ChampDocument({
   return (
     <div>
       <Label>Document</Label>
-      <Select value={documentId} onValueChange={setDocumentId} disabled={disabled}>
-        <SelectTrigger aria-label={ariaLabel}><SelectValue placeholder="Choisir un document…" /></SelectTrigger>
-        <SelectContent>
-          {documents.map((d) => <SelectItem key={d.id} value={String(d.id)}>{d.nom}</SelectItem>)}
-        </SelectContent>
-      </Select>
+      <Combobox options={choixDeDocuments(documents)} value={documentId || null} onChange={setDocumentId}
+        disabled={disabled} clearable={false} aria-label={ariaLabel} placeholder="Choisir un document…"
+        searchPlaceholder="Chercher par nom…" emptyText="Aucun document ne porte ce nom." />
     </div>
   )
 }

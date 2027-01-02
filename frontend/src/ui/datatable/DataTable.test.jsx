@@ -1111,3 +1111,28 @@ describe('ADRG77 — codeExport : le repli CSV suit la case « Exporter » du mo
     expect(screen.getByRole('button', { name: /^exporter$/i })).toBeInTheDocument()
   })
 })
+
+describe('recherche et noms lus à voix haute', () => {
+  const COLONNES = [{ id: 'nom', header: 'Nom' }, { id: 'lieu', header: 'Lieu', accessor: (r) => `Ville de ${r.ville}` }]
+  const chercher = async (mot, attendus, props) => {
+    const { container, unmount } = renderTable({ columns: COLONNES, ...props })
+    fireEvent.change(screen.getByPlaceholderText('Rechercher…'), { target: { value: mot } })
+    await waitFor(() => expect([...container.querySelectorAll('tbody tr')].filter((tr) => /Ville de/.test(tr.textContent))).toHaveLength(attendus))
+    unmount()
+  }
+
+  it('la recherche lit l’`accessor` fourni par l’écran, sinon la ligne', async () => {
+    await chercher('kasri', 1, { columns: [{ id: 'nom', header: 'Nom', accessor: () => 'autre' }, COLONNES[1]] })
+    await chercher('fourni', 3, { accessor: () => 'fourni' })
+  })
+
+  it('« Exporter » garde son nom quand son libellé est masqué, et le menu dit de quelle ligne il s’agit', () => {
+    const actions = { rowActions: () => [{ id: 'a', label: 'Ouvrir', onClick: () => {} }] }
+    const { unmount } = renderTable({ ...actions, rowLabel: (r) => r.nom })
+    expect(screen.getByRole('button', { name: 'Exporter' })).toHaveAttribute('aria-label', 'Exporter')
+    expect(screen.getAllByRole('button', { name: "Plus d'actions sur la ligne : Kasri" }).length).toBeGreaterThan(0)
+    unmount()
+    renderTable(actions)
+    expect(screen.getAllByRole('button', { name: "Plus d'actions sur la ligne" }).length).toBeGreaterThan(0)
+  })
+})

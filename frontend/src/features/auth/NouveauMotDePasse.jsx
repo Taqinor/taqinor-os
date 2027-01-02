@@ -164,7 +164,10 @@ export default function NouveauMotDePasse() {
                          autoComplete="new-password" maxLength={128} value={nouveau}
                          decritPar="nouveau-erreur" aria-invalid={!!erreur?.saisie}
                          manque={manques['nouveau-mot-de-passe']}
-                         aide={lien.invitation ? undefined : 'Vos autres appareils seront déconnectés.'}
+                         aide={[
+                           lien.longueur_minimale && `Au moins ${lien.longueur_minimale} caractères, sans signe obligatoire.`,
+                           !lien.invitation && 'Vos autres appareils seront déconnectés.',
+                         ].filter(Boolean).join(' ')}
                          onChange={(e) => setNouveau(e.target.value)} />
         <MessageSousLeChamp id="nouveau-erreur" message={erreur} courte />
         <BoutonPrincipal marque={marque} occupe={occupe}>

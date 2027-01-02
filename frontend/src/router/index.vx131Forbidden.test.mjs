@@ -12,7 +12,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const routerSrc = readFileSync(path.join(__dirname, 'index.jsx'), 'utf8')
 
 test('roleLoader redirige un refus vers /403 avec le droit qui manque, plus vers /dashboard', () => {
-  assert.match(routerSrc, /redirect\(droit \? `\/403\?droit=\$\{droit\}` : '\/403'\)/)
+  // TR-60 : le refus porte aussi la page demandée (« Demander l'accès »).
+  assert.match(routerSrc, /new URLSearchParams\(droit \? \{ droit \} : reserve \? \{ niveau: 'admin' \} : \{\}\)/)
+  assert.match(routerSrc, /redirect\(`\/403\?\$\{refus\}`\)/)
   assert.doesNotMatch(routerSrc, /return allowed \? null : redirect\('\/dashboard'\)/)
 })
 

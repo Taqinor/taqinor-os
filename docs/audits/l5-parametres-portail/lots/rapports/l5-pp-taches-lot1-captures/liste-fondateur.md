@@ -1,6 +1,6 @@
-# Tâches : ce qui a surpris le matin (semaine simulée), à décider
+# Tâches : les 24 points soumis au fondateur
 
-Rien n'est construit. Chaque ligne : ce qu'on voit, la règle écrite qui le fait, le changement proposé, mon conseil.
+**Points 1 à 24 : conseil accepté le 02/01/2027 (transmis par la session de bureau), construits** (5, 6, 11 et 13 : rien à changer). Commits : rapport. Chaque ligne : ce qu'on voit, la règle écrite qui le faisait, le changement proposé, mon conseil.
 
 | N° | Matin | La règle | Proposition | Conseil |
 |---|---|---|---|---|
@@ -40,4 +40,15 @@ durée, « Toute la journée » dans les deux sens, une tâche qui passe minuit 
 | 21 | Une tâche cochée sans réseau mardi soir et envoyée mercredi compte pour mercredi | (a) la compter pour mardi, même si mardi est déjà clos ; (b) laisser | **a**, pour le jour d'avant au plus |
 | 22 | Une activité que Karim a liée à une de ses tâches, puis confiée à Salma : Salma ne peut pas la lier, et « Cette activité a déjà sa tâche. » lui apprend qu'un collègue en a une (sans dire qui). C'est la règle actuelle (D-ATCH-8, à confirmer par toi) | (a) Salma la lie, Karim garde sa tâche sans le lien ; (b) garder la règle | **a** : Tâches est privé, et Salma n'est plus bloquée. Sans changer la base |
 
-Une réponse suffit : « oui à tous tes conseils », ou les numéros refusés.
+## Premier matin (2 janvier)
+
+Joué à 390 px un lundi : 0 tâche, 400, seulement des retards, une vieille liste collée (`premier-matin.png`). Rien de rouge pour une nouvelle personne ; un retard se dit en gris, avec sa date.
+
+| N° | Ce qui a été vu | Choix | Conseil |
+|---|---|---|---|
+| 23 | Une liste collée le 4 janvier : « Payer le loyer avant le 03/01 » part au 3 janvier **2028**, « avant le 28/12 » au 28 décembre 2027. La puce dit l'année, mais le loyer d'hier disparaît un an. Règle écrite : sans année, la prochaine date | (a) dans une liste collée, une date passée depuis 60 jours au plus reste passée, avec « Date passée. » et « Laisser l'ancienne » ; (b) laisser | **a**, pour une liste de plusieurs lignes ; une phrase tapée garde la règle |
+| 24 | 50 tâches collées sans projet : « À trier » porte un **50 rouge** en bas de l'écran, comme une alerte (barre commune à l'ERP) | (a) en bleu, le rouge reste aux alertes ; (b) laisser | **a** |
+
+Le point 3 se voit ici aussi : 25 tâches en retard donnent « Garder ces 14 » pour un objectif de 5.
+
+Tous ont leur réponse.

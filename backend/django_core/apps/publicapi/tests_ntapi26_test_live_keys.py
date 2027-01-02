@@ -10,6 +10,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.roles.services import role_du_palier
 from authentication.models import Company
 from apps.crm.models import Lead
 
@@ -42,7 +43,7 @@ class Ntapi26TestLiveKeysTests(TestCase):
         self.co = _company('ntapi26', 'NTAPI26')
         self.admin = User.objects.create_user(
             username='ntapi26-admin', password='x', company=self.co,
-            role_legacy='admin')
+            role=role_du_palier(self.co, 'admin'), role_legacy='admin')
 
     def test_live_key_default_prefix(self):
         key, raw = ApiKey.issue(
@@ -181,7 +182,7 @@ class Ntapi26TestLiveKeysTests(TestCase):
         call_command('init_roles', verbosity=0)
         perso = Role.objects.create(
             company=self.co, nom='Intégrateur APUB52',
-            permissions=['users_voir', 'integrations_gerer', 'crm_voir'])
+            permissions=['users_voir', 'integrations_gerer', 'crm_voir', 'client_pii_voir'])
         api = _session_client(User.objects.create_user(
             username='apub52-perso', password='x', company=self.co, role=perso))
         corps = {'label': 'h', 'target_url': 'https://example.test/hook',

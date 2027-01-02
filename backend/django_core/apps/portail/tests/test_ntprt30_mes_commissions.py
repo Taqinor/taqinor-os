@@ -15,6 +15,8 @@ Run :
 """
 import datetime
 import itertools
+import json
+import pathlib
 from decimal import Decimal
 from unittest import mock
 
@@ -22,7 +24,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.crm.models import CommissionPartenaire, Partenaire
+from apps.crm.models import Client, CommissionPartenaire, Partenaire
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     PORTAIL_FOURNISSEUR_PERMISSIONS,
@@ -30,10 +32,12 @@ from apps.roles.permissions_registre import (
     ROLE_PORTAIL_FOURNISSEUR,
     ROLE_PORTAIL_PARTENAIRE,
 )
+from apps.ventes.models import Devis
 from authentication.models import Company, CustomUser
 
 URL = '/api/django/portail/mes-commissions/'
 URL_PDF = f'{URL}pdf/'
+CONTRAT = pathlib.Path(__file__).parents[1] / 'contract_samples' / 'mes_commissions.json'
 
 _seq = itertools.count(1)
 
@@ -105,16 +109,17 @@ class ReleveCommissionsTests(TestCase):
         self.api = APIClient()
         self.api.force_authenticate(user=self.user_a)
 
-    def test_le_total_est_la_somme_des_lignes_rendues(self):
+    def test_le_total_est_la_somme_des_lignes_non_annulees(self):
         """Critère d'acceptation NTPRT30."""
         res = self.api.get(URL)
         self.assertEqual(res.status_code, 200, res.data)
         lignes = res.data['lignes']
         self.assertEqual(len(lignes), 3)
-        somme = sum(Decimal(ligne['montant']) for ligne in lignes)
+        somme = sum(Decimal(ligne['montant']) for ligne in lignes
+                    if ligne['statut'] != 'annulee')
         self.assertEqual(Decimal(res.data['totaux']['total']), somme)
         self.assertEqual(Decimal(res.data['totaux']['total']),
-                         Decimal('390'))
+                         Decimal('350'))
 
     def test_les_sous_totaux_s_additionnent_au_total(self):
         totaux = self.api.get(URL).data['totaux']
@@ -122,14 +127,13 @@ class ReleveCommissionsTests(TestCase):
         self.assertEqual(Decimal(totaux['payee']), Decimal('250'))
         self.assertEqual(Decimal(totaux['annulee']), Decimal('40'))
         self.assertEqual(
-            Decimal(totaux['due']) + Decimal(totaux['payee'])
-            + Decimal(totaux['annulee']),
+            Decimal(totaux['due']) + Decimal(totaux['payee']),
             Decimal(totaux['total']))
 
     def test_les_commissions_d_un_autre_partenaire_n_entrent_pas(self):
         totaux = self.api.get(URL).data['totaux']
         self.assertNotIn('9999', str(totaux))
-        self.assertEqual(Decimal(totaux['total']), Decimal('390'))
+        self.assertEqual(Decimal(totaux['total']), Decimal('350'))
 
     def test_periode_bornee(self):
         make_commission(self.company, self.p_a, '500',
@@ -139,13 +143,14 @@ class ReleveCommissionsTests(TestCase):
 
         res = self.api.get(URL, {'debut': depuis})
         lignes = res.data['lignes']
-        somme = sum(Decimal(ligne['montant']) for ligne in lignes)
+        somme = sum(Decimal(ligne['montant']) for ligne in lignes
+                    if ligne['statut'] != 'annulee')
         # La commission vieille de 60 jours est HORS période : ni dans les
         # lignes, ni dans le total.
         self.assertEqual(len(lignes), 3)
         self.assertEqual(Decimal(res.data['totaux']['total']), somme)
         self.assertEqual(Decimal(res.data['totaux']['total']),
-                         Decimal('390'))
+                         Decimal('350'))
 
     def test_borne_invalide_nomme_le_champ_fautif(self):
         res = self.api.get(URL, {'debut': '01/01/2026'})
@@ -213,6 +218,21 @@ class RelevePdfTests(TestCase):
             self.api.get(URL_PDF)
         self.assertIn(f'{attendu} MAD', capture['html'])
         self.assertIn(self.partenaire.nom, capture['html'])
+
+    def test_le_devis_est_nomme_par_sa_reference_et_le_taux_en_francais(self):
+        client = Client.objects.create(company=self.company, nom='Alaoui')
+        devis = Devis.objects.create(
+            company=self.company, client=client, reference='DEV-202701-0007')
+        CommissionPartenaire.objects.filter(partenaire=self.partenaire).update(devis_id=devis.id)
+        ligne = self.api.get(URL).data['lignes'][0]
+        self.assertEqual(ligne['devis_reference'], 'DEV-202701-0007')
+        contrat = json.loads(CONTRAT.read_text(encoding='utf-8'))['exemple']
+        self.assertEqual(set(ligne), set(contrat['lignes'][0]))
+        with mock.patch('core.pdf.render_pdf', return_value=b'%PDF') as rendu:
+            self.api.get(URL_PDF)
+        html = rendu.call_args.kwargs['html']
+        self.assertIn('<td>DEV-202701-0007</td>', html)
+        self.assertIn('5\u00a0%', html)
 
     def test_borne_invalide_nomme_le_champ_fautif(self):
         res = self.api.get(URL_PDF, {'fin': '31-12-2026'})

@@ -217,6 +217,9 @@ describe('TCH124 — pastille « À trier » de l’app Tâches (masquée à 0)'
     renderBar('/taches/aujourdhui', taches)
     const pastille = await screen.findByTestId('pastille-a-trier')
     expect(pastille).toHaveTextContent('7')
+    // fondateur, 02/01/2027 : bleue — un compteur de tri n'est pas une alerte, le rouge est gardé pour les alertes
+    expect(pastille).toHaveClass('bg-info', 'text-info-foreground')
+    expect(pastille).not.toHaveClass('bg-destructive')
     expect(tachesApi.lireBadge).toHaveBeenCalledTimes(1)
     expect(tachesApi.lireAujourdhui).not.toHaveBeenCalled()
     const lien = screen.getByRole('link', { name: /À trier/ })

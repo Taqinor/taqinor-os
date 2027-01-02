@@ -523,12 +523,33 @@ def resolve_recipients_reason(company, event_type):
         return ''
 
 
+def _comptes_des_regles(rules, internes):
+    """Le filtre des comptes visés par des règles de routage actives."""
+    from django.db.models import Q
+    personnes, metiers, niveaux = set(), set(), []
+    for rule in rules:
+        if rule.target_user_id:
+            personnes.add(rule.target_user_id)
+        elif rule.target_company_role_id:
+            metiers.add(rule.target_company_role_id)
+        elif rule.target_role:
+            niveaux.append(rule.target_role)
+    q = Q(pk__in=personnes) | Q(role_id__in=metiers)
+    if niveaux:
+        # APAR20/21 — un niveau vise les comptes internes, par PALIER (Role).
+        q |= Q(pk__in=[
+            u.pk for u in internes.select_related('role')
+            if palier_utilisateur(u) in niveaux])
+    return q
+
+
 def resolve_recipients(company, event_type):
     """FG4 — Résout la liste des destinataires pour un événement et une société.
 
     Si des `NotificationRoutingRule` actives existent pour cet événement et
     cette société, on les consulte pour construire la liste des destinataires :
       - règle avec `target_user` → cet utilisateur directement ;
+      - règle avec `target_company_role` → les porteurs de ce rôle ;
       - règle avec `target_role` → tous les utilisateurs INTERNES actifs de
         la société de ce PALIER (APAR21 : ``menu_tier`` dérivé du Role,
         ``role_legacy`` seulement en repli).
@@ -537,6 +558,10 @@ def resolve_recipients(company, event_type):
     responsables » par défaut — voir ``destinataires_par_defaut``. Un appelant
     qui connaît la personne liée à l'objet la prévient directement.
 
+    Seuls les comptes internes qui peuvent se connecter sont retenus. Une
+    personne ou un rôle nommé qui ne laisse personne ayant le droit de voir ce
+    type rend la main au destinataire par défaut.
+
     Retourne un QuerySet d'utilisateurs (peut être vide). Best-effort :
     toute erreur renvoie un QuerySet vide plutôt que de propager l'exception."""
     try:
@@ -544,11 +569,9 @@ def resolve_recipients(company, event_type):
         User = get_user_model()
 
         rules = list(NotificationRoutingRule.objects.filter(
-            company=company, event_type=event_type, enabled=True
-        ).select_related('target_user'))
+            company=company, event_type=event_type, enabled=True))
 
-        from .selectors import (
-            sans_acces_termine, utilisateurs_internes_actifs)
+        from .selectors import utilisateurs_internes_actifs
         internes = utilisateurs_internes_actifs(company)
 
         def par_defaut():
@@ -557,26 +580,14 @@ def resolve_recipients(company, event_type):
         if not rules:
             return par_defaut()
 
-        # Construire l'ensemble des PKs destinataires depuis les règles actives.
-        user_pks = set()
-        role_targets = []
-        for rule in rules:
-            if rule.target_user_id:
-                user_pks.add(rule.target_user_id)
-            elif rule.target_role:
-                role_targets.append(rule.target_role)
-
-        from django.db.models import Q
-        q = Q(pk__in=user_pks)
-        if role_targets:
-            # APAR20 — la branche RÔLE ne vise que les comptes internes ;
-            # APAR21 — par PALIER (Role), plus par `role_legacy`.
-            q |= Q(pk__in=[
-                u.pk for u in internes.select_related('role')
-                if palier_utilisateur(u) in role_targets])
-        choisis = User.objects.filter(q, company=company)
-        presents = sans_acces_termine(choisis.filter(is_active=True))
-        # Une règle dont la seule personne n'a plus d'accès : les responsables.
+        choisis = User.objects.filter(
+            _comptes_des_regles(rules, internes), company=company)
+        presents = internes.filter(pk__in=choisis.values('pk'))
+        if any(r.target_user_id or r.target_company_role_id for r in rules):
+            from .droits import peut_voir
+            if not any(peut_voir(u, event_type) for u in presents):
+                return par_defaut()
+        # La seule personne visée n'a plus d'accès : le défaut reprend.
         return par_defaut() if choisis.exists() and not presents.exists() \
             else presents
     except Exception as exc:  # pragma: no cover - défensif
@@ -638,10 +649,11 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None,
             settings, 'NOTIFICATIONS_QUIET_HOURS_ENABLED', False):
         return None
     immediates = getattr(settings, 'NOTIFICATIONS_TOUJOURS_IMMEDIATES', ())
-    if event_type in (immediates or ()):
+    from .heures import SONNENT_A_L_OUVERTURE, fenetre_de  # NT-40
+    if event_type in (immediates or ()) \
+            and event_type not in SONNENT_A_L_OUVERTURE:
         return None
     try:
-        from .heures import fenetre_de  # NT-40
         fenetre = fenetre_de(user, company, maintenant or timezone.now())
     except Exception:  # pragma: no cover - défensif
         logger.warning("report hors fenetre : échec ignoré, comportement dégradé", exc_info=True)
@@ -652,17 +664,23 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None,
 
 
 def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
-                       instance=None, skip_email=False, approval_action=None, badge=None):
+                       instance=None, skip_email=False, approval_action=None,
+                       badge=None, discret=None, reservee=False):
     """Diffusions HORS-APP d'une notification (e-mail, WhatsApp, push).
 
     Partagé par ``notify()`` (envoi immédiat) et par la livraison différée
     (N1, ``livrer_notifications_differees``) : un seul chemin de diffusion,
-    jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
+    jamais deux qui dériveraient. Best-effort, chaque canal isolé.
+
+    F4 — ``discret`` : (titre, texte) du push d'un groupe, déjà sans nom de
+    client ; ``reservee`` : l'envoi a été pris par l'appelant. F8 — une ligne
+    qui attend l'ouverture reste due : ``envois.relayer`` l'enverra."""
     from . import envois
     from .liens import lien_a_ouvrir
-    from .regroupement import deja_sonne, email_de_trop
-    if not envois.reserver(instance, [
-            c for c in ('push', 'email') if prefs.get(c)]):
+    from .regroupement import attend_l_ouverture, deja_sonne, email_de_trop
+    if attend_l_ouverture(instance, user) or not (
+            reservee or envois.reserver(instance, [
+                c for c in ('push', 'email') if prefs.get(c)])):
         return {}
     link = lien_a_ouvrir(user, event_type, link) or None
     resultats = {}
@@ -674,15 +692,15 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
         if canal == 'email' and skip_email:
             resultats[canal] = (envois.PARTI, envois.PAR_L_EMETTEUR)
             continue
-        if canal == 'push' and deja_sonne(instance):
+        if deja_sonne(instance, canal):
             resultats[canal] = (envois.PARTI, envois.DEJA_SONNE)
             continue
         if canal == 'email' and email_de_trop(instance, resultats):
-            resultats[canal] = (envois.PARTI, envois.EN_RAFALE)
+            resultats[canal] = (envois.PARTI, envois.TELEPHONE)
             continue
         resultats[canal] = resultat = envois.etat(user, canal, envoyer_par(
             canal, user, event_type, title, body, link, instance,
-            approval_action=approval_action, badge=badge))
+            approval_action=approval_action, badge=badge, discret=discret))
         _audit_notify(
             user, company, event_type, channel=canal,
             ok=resultat[0] == envois.PARTI, instance=instance,
@@ -691,13 +709,14 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     return resultats
 
 
-def ecrire_sans_sonner(ligne):
-    """Une ligne visible tout de suite dans la cloche, dont une autre ligne du
-    même dossier vient déjà de prévenir la personne."""
+def ecrire_sans_sonner(ligne, motif=None):
+    """Une ligne visible tout de suite dans la cloche, qui n'a pas à sonner :
+    par défaut, une autre ligne du même dossier vient de prévenir la
+    personne."""
     from . import envois
+    motif = motif or envois.DEJA_SONNE
     ecrite = Notification.objects.create(**ligne, envois={})
-    envois.noter(ecrite, push=(envois.PARTI, envois.DEJA_SONNE),
-                 email=(envois.PARTI, envois.DEJA_SONNE))
+    envois.noter(ecrite, push=(envois.PARTI, motif), email=(envois.PARTI, motif))
     _audit_notify(ligne['recipient'], ligne['company'], ligne['event_type'],
                   channel='in_app', ok=True, instance=ecrite)
     return ecrite
@@ -705,8 +724,12 @@ def ecrire_sans_sonner(ligne):
 
 def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
     """La personne a coupé la cloche pour ce type : rien ne s'affiche, et un
-    envoi raté est repris plus tard depuis une ligne masquée."""
+    envoi raté est repris plus tard depuis une ligne masquée. Rend ce que
+    chaque canal a donné."""
     from . import envois
+    from .regroupement import rien_a_relancer
+    if rien_a_relancer(ligne):
+        return {}
     resultats = _diffuser_hors_app(
         user, ligne['company'], ligne['event_type'], ligne['title'],
         ligne['body'], ligne['link'] or None, prefs,
@@ -714,6 +737,7 @@ def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
     reprise = envois.reprise_masquee(resultats, essais)
     if reprise:
         Notification.objects.create(recipient=user, **ligne, **reprise)
+    return resultats
 
 
 def canaux_de(user, event_type):
@@ -725,7 +749,7 @@ def canaux_de(user, event_type):
 
 
 def envoyer_par(canal, user, event_type, title, body, link, instance=None,
-                approval_action=None, badge=None):
+                approval_action=None, badge=None, discret=None):
     """Un envoi par UN canal, sans jamais d'exception ; vrai s'il est parti.
 
     Push (N92) : chaque appareil s'active à part ; sans clé ni appareil, rien
@@ -739,9 +763,9 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
         if canal == 'whatsapp':
             return _dispatch_whatsapp(user, title, body)
         return bool(_dispatch_webpush(
-            user, *push_discret(
+            user, *(discret or push_discret(
                 event_type, title, body,
-                rappel=bool(getattr(instance, 'rappels', 0))), link=link,
+                rappel=bool(getattr(instance, 'rappels', 0)))), link=link,
             approval_action=approval_action, badge=badge,
             notification=instance))
     except Exception as exc:  # pragma: no cover - défensif
@@ -835,8 +859,11 @@ def notify(user, event_type, title, body='', link=None, company=None,
     reason = reason if reason in NotificationReason.values else ''
     from .resume_directeur import va_au_resume
     au_resume = va_au_resume(user, event_type, company, reason)
-    programmee_pour = timezone.now() if au_resume else _report_hors_fenetre(
-        event_type, company, respect_quiet_hours, user)
+    from .heures import SONNENT_A_L_OUVERTURE
+    visible = prefs.get('in_app') and event_type in SONNENT_A_L_OUVERTURE
+    programmee_pour = timezone.now() if au_resume else None if visible \
+        else _report_hors_fenetre(
+            event_type, company, respect_quiet_hours, user)
     ligne_cloche = dict(
         company=company, recipient=user, event_type=event_type,
         title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
@@ -846,6 +873,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
             dossier or cle_d_approbation(approval_action), link))
 
     from .regroupement import attendre, emise, en_masse, regrouper
+    from .silence import passe_par_la_file
     if prefs.get('in_app'):
         lot = en_masse(ligne_cloche)
         if lot is not None:  # NT-49 — son envoi est déjà prévu
@@ -904,6 +932,20 @@ def notify(user, event_type, title, body='', link=None, company=None,
     # Hors transaction (autocommit), ``on_commit`` exécute immédiatement :
     # comportement inchangé.
     if not prefs.get('in_app') and not approval_action:
+        if not any(prefs.get(canal) for canal in ('push', 'whatsapp')) \
+                and (skip_email or not prefs.get('email')):
+            return None
+        if respect_quiet_hours and passe_par_la_file():
+            # Un geste qui prévient beaucoup de monde n'attend pas cet envoi :
+            # le balayage de 5 min le prend depuis une ligne masquée.
+            try:
+                with transaction.atomic():
+                    Notification.objects.create(
+                        **ligne_cloche, sans_email=bool(skip_email),
+                        programmee_pour=timezone.now())
+            except Exception as exc:  # noqa: BLE001 — jamais chez l'émetteur (D-ENF22-BLE001)
+                logger.warning('Envoi en file échoué : %s', exc)
+            return None
         transaction.on_commit(lambda: _diffuser_sans_cloche(
             user, prefs, company=company, event_type=event_type,
             title=ligne_cloche['title'], body=ligne_cloche['body'],
@@ -973,8 +1015,11 @@ def _livrer_differee(pk, maintenant):
         prefs = {'in_app': prefs.get('in_app')}
     en_attente = Notification.objects.filter(
         pk=pk, programmee_pour__isnull=False)
-    plus_tard = ligne.reportee_le is None and _report_hors_fenetre(
-        event_type, company, event_type not in A_TOUTE_HEURE, user, maintenant)
+    from .gestes import a_l_heure_demandee
+    plus_tard = not a_l_heure_demandee(ligne, maintenant) \
+        and _report_hors_fenetre(
+            event_type, company, event_type not in A_TOUTE_HEURE, user,
+            maintenant)
     if plus_tard:
         # Un férié annoncé la veille (l'Aïd), des heures changées dans la nuit
         # ou un balayage en retard : l'heure notée le soir ne vaut plus.
@@ -983,19 +1028,28 @@ def _livrer_differee(pk, maintenant):
     if not prefs.get('in_app'):
         # Le support disparaît avant l'envoi : il ne s'affiche jamais, et un
         # second passage ne trouve plus rien à envoyer.
+        from .regroupement import alerte_deja_sonnee, deja_sonne
+        muette = event_type == EventType.LEAD_NON_CONTACTE \
+            and deja_sonne(ligne)
         if not en_attente.delete()[0]:
             return False
-        _diffuser_sans_cloche(
+        if muette:  # l'arrivée du même prospect suffit (F3, F8)
+            return True
+        resultats = _diffuser_sans_cloche(
             user, prefs,
             essais=(ligne.envois or {}).get('relais', {}).get('essais', 0),
             company=company, event_type=event_type, title=ligne.title,
             body=ligne.body, link=ligne.link, sans_email=ligne.sans_email)
+        alerte_deja_sonnee(ligne, resultats, maintenant)
         return True
     if not en_attente.update(
             programmee_pour=None, created_at=maintenant, envois={}):
         return False
     _audit_notify(user, company, event_type, channel='in_app', ok=True,
                   instance=ligne)
+    from .regroupement import attendre_ensemble
+    if attendre_ensemble(ligne):  # F4, F7 — un envoi pour toutes
+        return True
     _diffuser_hors_app(
         user, company, event_type, ligne.title, ligne.body,
         ligne.link or None, prefs, instance=ligne,
@@ -1421,10 +1475,11 @@ def publish_annonce(annonce, *, now=None):
     Sans effet si déjà publiée. Best-effort : notifier chaque destinataire est
     isolé (une erreur n'empêche pas les suivants ni la publication elle-même).
     Un double clic ne prévient qu'une fois ; une coupure en route annule tout,
-    donc republier ne prévient personne deux fois."""
+    donc republier ne prévient personne deux fois. Aucun push ni e-mail n'est
+    envoyé ici : ils passent par la file, et l'écran répond tout de suite."""
     from .silence import en_nombre
     now = now or timezone.now()
-    with transaction.atomic(), en_nombre():
+    with transaction.atomic(), en_nombre(0):
         if not type(annonce).objects.filter(
                 pk=annonce.pk, publiee=False).update(
                 publiee=True, date_publication_effective=now):
@@ -1492,17 +1547,15 @@ def annonce_compliance_report(annonce):
     manquants = []
     for user in destinataires:
         lecture = lectures.get(user.pk)
+        ligne = {
+            'user_id': user.pk,
+            'username': user.username,
+            'nom': user.get_full_name() or user.username,
+        }
         if lecture is not None:
-            lus.append({
-                'user_id': user.pk,
-                'username': getattr(user, 'username', ''),
-                'date_lecture': lecture.date_lecture,
-            })
+            lus.append({**ligne, 'date_lecture': lecture.date_lecture})
         else:
-            manquants.append({
-                'user_id': user.pk,
-                'username': getattr(user, 'username', ''),
-            })
+            manquants.append(ligne)
     return {
         'lus': lus, 'manquants': manquants,
         'total_cibles': len(destinataires),

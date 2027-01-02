@@ -12,6 +12,7 @@ comportement historique strictement inchangé (aucune session existante affecté
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import timedelta
 
 from django.utils import timezone
@@ -155,3 +156,19 @@ def enforce_concurrent_limit(user):
             _revoke(session)
     except Exception:
         pass
+
+
+@contextmanager
+def suite_de_seance(jeton, jti):
+    """La séance ouverte dans ce bloc (``jti``) CONTINUE celle de ``jeton`` :
+    l'ancienne se ferme, la nouvelle garde son heure de début et son dernier
+    code vérifié. Basculer de société ne remet aucun compteur à zéro."""
+    from authentication.models import UserSession
+    sid = jeton.get(SESSION_CLAIM) if jeton else None
+    avant = UserSession.objects.filter(jti=sid, revoked=False).first() if sid else None
+    if avant is not None:
+        _revoke(avant)
+    yield
+    if avant is not None:
+        UserSession.objects.filter(jti=jti).update(
+            created_at=avant.created_at, last_mfa_at=avant.last_mfa_at)

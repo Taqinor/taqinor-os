@@ -10,10 +10,11 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
-from authentication.role_tiers import exiger_role_pas_plus_large
+from authentication.role_tiers import enregistrer_en_gardant_un_directeur, exiger_role_pas_plus_large
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole)
 from apps.parametres.models import SettingsAuditLog
+from core.passe_outre import exiger_ecriture_role
 from .models import Role
 from .permissions_registre import ALL_PERMISSIONS
 from .serializers import RoleSerializer
@@ -94,6 +95,12 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         return super().get_queryset().prefetch_related('users')
+
+    def get_object(self):
+        role = super().get_object()
+        if self.action in ('update', 'partial_update', 'destroy'):
+            exiger_ecriture_role(self.request.user, role)
+        return role
 
     def finalize_response(self, request, response, *args, **kwargs):
         # ENF11 — une erreur négociée en ``?format=csv`` (revue d'accès) est
@@ -206,8 +213,8 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
         perimetre = self._perimetre_acteur()
         if perimetre:
             extra['perimetre'] = perimetre
-        instance = serializer.save(
-            company=self.request.user.company, **extra)
+        instance = enregistrer_en_gardant_un_directeur(
+            serializer, company=self.request.user.company, **extra)
         new_perms = sorted(instance.permissions or [])
         if old_perms != new_perms or old_nom != instance.nom:
             ajoutees, retirees = _perms_diff(old_perms, new_perms)

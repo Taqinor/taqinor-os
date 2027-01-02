@@ -95,9 +95,10 @@ def deja_fait(geste):
 
 
 @contextlib.contextmanager
-def en_nombre():
-    """Le geste en cours prévient une liste de personnes."""
-    jeton = _restants.set([TOUT_DE_SUITE])
+def en_nombre(tout_de_suite=TOUT_DE_SUITE):
+    """Le geste en cours prévient une liste de personnes ; 0 quand quelqu'un
+    attend la réponse à l'écran."""
+    jeton = _restants.set([tout_de_suite])
     try:
         yield
     finally:

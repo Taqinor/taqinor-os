@@ -113,6 +113,23 @@ class CasDuTableau(unittest.TestCase):
         self.assertEqual((un_jour.donnees['besoin'], un_jour.donnees['reste']), (15, 14))
         self.assertEqual(un_jour.phrase, 'À ce rythme, pas prêt pour le lun. 7 déc. : il manque environ 1 jour.')
 
+    def test_07b_peu_de_faites_plus_d_une_tache_par_jour(self):
+        """Salon Solaire Expo : 8 ouvertes, 3 faites, échéance dans 3 jours (accord du fondateur, point 9)."""
+        trav = jours_travailles()
+        p = projet(echeance=date(2026, 11, 19))  # mar. 17, mer. 18, jeu. 19
+        huit, trois = [T() for _ in range(8)], [faite(d) for d in (2, 3, 4)]
+        s = sante.echeance_menacee(huit + trois, p, J, trav, rythme=True)
+        self.assertEqual(s.donnees['signal'], 'e')
+        self.assertEqual(s.phrase, '8 tâches pour 3 jours travaillés, à finir pour le jeu. 19.')
+        self.assertIsNone(sante.echeance_menacee(huit[:3] + trois, p, J, trav, rythme=True))  # une par jour : rien
+        self.assertIsNone(sante.echeance_menacee([T()], projet(echeance=J), J, trav))  # une seule, pour aujourd'hui
+        cinq = [faite(d) for d in (2, 3, 4, 5, 6)]  # assez de faites : le rythme juge seul (d)
+        self.assertEqual(sante.echeance_menacee(huit + cinq, p, J, trav, rythme=True).donnees['signal'], 'd')
+        dimanche = frozenset(d for d in trav if d <= date(2026, 11, 20))  # l'échéance tombe un dimanche
+        self.assertIsNotNone(sante.echeance_menacee(huit, projet(echeance=date(2026, 11, 22)), J, dimanche))
+        loin = projet(echeance=max(trav) + timedelta(days=30))  # jours inconnus jusque-là : rien d'inventé
+        self.assertIsNone(sante.echeance_menacee([T() for _ in range(200)], loin, J, trav))
+
     def test_08_retour_de_conge(self):
         trav = jours_travailles(feries={date(2026, 11, 6)}, conges=[(date(2026, 11, 2), date(2026, 11, 13))])
         taches = [faite(2), T()]

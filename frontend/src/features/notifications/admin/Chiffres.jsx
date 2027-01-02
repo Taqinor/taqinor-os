@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Badge, Button, Card, CardContent, Spinner } from '../../../ui'
 import notificationsApi from '../../../api/notificationsApi'
 
-const COMBIEN = 10
+const COMBIEN = 5
 const part = (n) => (n === null ? 'sans objet' : `${n} %`)
 /* Un « à faire » envoyé souvent mais jamais suivi d'un geste est à revoir. */
 const aRevoir = (c) => c.volume >= 5 && c.suivies === 0

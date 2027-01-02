@@ -41,10 +41,60 @@ def _impersonation_revoquee(validated_token):
         return False
     from django.apps import apps as django_apps
     session_model = django_apps.get_model('adminops', 'SessionImpersonation')
-    demande = session_model.objects.filter(pk=session_id).first()
-    if demande is None:
+    demande = session_model.objects.select_related('initiee_par').filter(pk=session_id).first()
+    if demande is None or not demande.est_active():
         return True
-    return not demande.est_active()
+    # Le support qui l'a ouverte doit encore pouvoir se connecter, et l'être.
+    from .selectors import peut_se_connecter
+    support = demande.initiee_par
+    return support is None or not peut_se_connecter(support) or not (
+        support.is_superuser or support.is_taqinor_support)
+
+
+#: Gestes qui ouvriraient, depuis une session d'assistance, un accès qui lui
+#: survit (nouveaux jetons sans la marque, compte, rôle, secret, clé).
+_DURABLES = tuple(f'/api/django/{chemin}/' for chemin in (
+    'auth/switch-company', 'auth/2fa', 'auth/change-password', 'register',
+    'users', 'roles', 'identity', 'publicapi', 'adminops/impersonation'))
+
+
+def refuser_geste_durable_en_assistance(request, validated):
+    """403 : une session d'assistance regarde et répare, elle ne laisse aucun
+    accès derrière elle."""
+    chemin = getattr(request, 'path', '') or ''
+    if (validated.get(_IMPERSONATION_CLAIM)
+            and request.method not in ('GET', 'HEAD', 'OPTIONS')
+            and chemin.startswith(_DURABLES) and not chemin.endswith('/terminer/')):
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied({
+            'code': 'session_assistance',
+            'detail': "Une session d'assistance ne change ni les comptes, ni les "
+                      "rôles, ni les clés, ni la société : demandez-le à la personne."})
+
+
+def _comptes():
+    """Le compte, sa société, son rôle et la fin de son accès d'urgence le plus
+    ancien encore ouvert, en UNE requête."""
+    from django.apps import apps as django_apps
+    from django.db.models import OuterRef, Subquery
+    octrois = django_apps.get_model('identity', 'BreakGlassGrant').objects.filter(
+        user_id=OuterRef('pk'), revoque_le__isnull=True).order_by('active_jusqu_a')
+    return get_user_model().objects.select_related('company', 'role').annotate(
+        fin_acces_urgence=Subquery(octrois.values('active_jusqu_a')[:1]))
+
+
+def _sans_acces_urgence_echu(user):
+    """L'accès d'urgence finit à l'heure dite, sans attendre la tâche planifiée :
+    le rôle d'avant est rendu AVANT de répondre. S'il ne peut pas l'être, 401."""
+    from django.utils import timezone
+    if user.fin_acces_urgence is None or user.fin_acces_urgence > timezone.now():
+        return user
+    from importlib import import_module
+    import_module('apps.identity.breakglass').revoke_expired(user=user)
+    user = _comptes().get(pk=user.pk)
+    if user.fin_acces_urgence is not None and user.fin_acces_urgence <= timezone.now():
+        raise AuthenticationFailed("L'accès d'urgence est terminé.")
+    return user
 
 
 #: Nocturne 24/10/2026 (api-fuzz-full : 304 constats « accepted schema-violating »,
@@ -116,13 +166,13 @@ class CookieJWTAuthentication(BaseAuthentication):
         # est mémorisé, pour CE jeton et CETTE requête uniquement.
         porteur = getattr(request, '_request', request)
         memo = getattr(porteur, '_taqinor_jwt_auth', None)
-        from .permissions import exiger_mot_de_passe_change_hors_sortie
+        from .permissions import exiger_compte_en_etat
 
         if memo is not None and memo[0] == token:
             user, validated = memo[1]
             from authentication.active_company import set_active_company_id
             set_active_company_id(user.company_id)
-            exiger_mot_de_passe_change_hors_sortie(request, user)  # APFS3
+            exiger_compte_en_etat(request, user)  # APFS3, REP-3
             return memo[1]
 
         try:
@@ -132,9 +182,7 @@ class CookieJWTAuthentication(BaseAuthentication):
 
         User = get_user_model()
         try:
-            user = User.objects.select_related('company', 'role').get(
-                pk=validated['user_id']
-            )
+            user = _sans_acces_urgence_echu(_comptes().get(pk=validated['user_id']))
         except User.DoesNotExist:
             raise AuthenticationFailed('Utilisateur introuvable.')
 
@@ -167,6 +215,7 @@ class CookieJWTAuthentication(BaseAuthentication):
         if _impersonation_revoquee(validated):
             raise AuthenticationFailed(
                 "Session d'assistance terminée ou expirée.")
+        refuser_geste_durable_en_assistance(request, validated)
 
         # XPLT19 — société ACTIVE : si le jeton porte un claim
         # ``active_company_id`` et que l'utilisateur est bien membre de cette
@@ -210,7 +259,7 @@ class CookieJWTAuthentication(BaseAuthentication):
             porteur._taqinor_jwt_auth = (token, (user, validated))
         except AttributeError:  # pragma: no cover - requête sans __dict__
             pass
-        exiger_mot_de_passe_change_hors_sortie(request, user)  # APFS3
+        exiger_compte_en_etat(request, user)  # APFS3, REP-3
         return (user, validated)
 
     def authenticate_header(self, request):

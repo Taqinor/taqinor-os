@@ -122,9 +122,8 @@ def raise_sod_alerts(company):
     n = 0
     for v in violations:
         try:
-            from apps.audit.recorder import record
-            from apps.audit.models import AuditLog
-            record(AuditLog.Action.SECURITY_ALERT, user=None, company=company,
+            from core.audit_registry import record
+            record('security_alert', user=None, company=company,
                    detail=('SoD (%s) : %s cumule %s + %s' % (
                        v['severite'], v['username'],
                        v['permission_a'], v['permission_b'])))

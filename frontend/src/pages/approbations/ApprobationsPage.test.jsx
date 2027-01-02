@@ -200,6 +200,18 @@ describe('ApprobationsPage — onglet Délégations (VX103)', () => {
     expect(screen.getAllByText('Active').length).toBeGreaterThan(0)
   })
 
+  it('le remplaçant lit la délégation sans pouvoir la retirer, le Directeur le peut', async () => {
+    const remplacant = { user: { id: 2 }, role: 'normal', permissions: [] }
+    const { unmount } = renderAt('/approbations', '/approbations', remplacant)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findByText('Active')
+    expect(screen.queryByTestId('delegation-revoke-5')).toBeNull()
+    unmount()
+    renderAt('/approbations', '/approbations', { ...remplacant, user: { id: 9 }, role: 'admin' })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
+  })
+
   it('révoquer une délégation appelle deleteDelegation avec son id', async () => {
     renderAt('/approbations')
 

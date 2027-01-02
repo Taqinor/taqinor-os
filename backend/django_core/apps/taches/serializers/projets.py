@@ -16,6 +16,7 @@ from apps.taches.choix import Couleur, DecisionRevue, IssueProjet, Priorite, Sta
 from apps.taches.confidentialite import est_confidentielle, nom_pour
 from apps.taches.entrees import MESSAGE_DATE, Choix, ChoixEntier, DateBornee, sans_nul
 from apps.taches.saisie.collage import MAX_LIGNES, MESSAGE_TROP_DE_LIGNES, erreurs_limites
+from apps.taches.saisie.collage import jours_passes
 from apps.taches.saisie.plan import dater_taches, decouper_plan
 from apps.taches.selectors import journee as journee_lue
 from apps.taches.selectors import projets as lecture
@@ -346,7 +347,7 @@ def apercu_du_plan(projet, texte, mode='plan'):
     pour les deux `mode` : seule la lecture du texte change ; en `etapes`, les dates des tâches sont lues."""
     plan = decouper_plan(texte, mode)
     if mode == 'etapes':
-        dater_taches(plan, timezone.localdate(), timezone.localtime())
+        dater_taches(plan, timezone.localdate(), timezone.localtime(), jours_passes([texte]))
     return {'projet': {'id': projet.pk, 'lock_version': projet.lock_version}, **plan}
 
 

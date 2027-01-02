@@ -175,6 +175,7 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
     if (!folderId) { toast.error('Choisissez un dossier.'); return }
     if (!nom.trim()) { toast.error('Nom requis.'); return }
     if (!champ.trim()) { toast.error('Le champ de la condition est requis.'); return }
+    if (!actions.length) { toast.error('Ajoutez au moins une action : sans action, la règle ne fait rien.'); return }
     setSaving(true)
     try {
       const value = ['in', 'not_in'].includes(operateur)

@@ -64,7 +64,7 @@ describe('TCH107 — Mon rythme', () => {
     expect(screen.getByText('Vendredi : 3,1 tâches en moyenne, 5,2 les autres jours.')).toBeInTheDocument()
     expect(screen.getByText('Repère : 6 de tes journées sur 10 sont à 5,5 tâches ou moins (sur 9 jours).')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /Tâches faites, jour par jour travaillé : mar\. 3 : 5, mer\. 4 : 6,/ })).toBeInTheDocument()
-    expect(screen.getByText(/5 faites ou plus 7 jours sur 10/)).toBeInTheDocument()
+    expect(screen.getByText(/5 faites ou plus 7 jours sur 9/)).toBeInTheDocument()
   })
 
   it('R2-120 — dix barres, un jour sans données est une barre vide nommée, jamais un jour absent', async () => {
@@ -80,7 +80,7 @@ describe('TCH107 — Mon rythme', () => {
     expect(screen.getByText(/Sans données : mar\. 10/)).toBeInTheDocument()
   })
 
-  it('R3-003 — un samedi où il a fait 3 tâches : une barre grise « hors objectif » à sa date, hors de « 7 jours sur 10 »', async () => {
+  it('R3-003 — un samedi où il a fait 3 tâches : une barre grise « hors objectif » à sa date, hors de « 7 jours sur 9 »', async () => {
     const { container } = monter()
     await screen.findByText('Objectif du jour : 5')
     const hors = container.querySelectorAll('.ep-graph-zone .ep-b[data-hors-objectif]')
@@ -88,7 +88,7 @@ describe('TCH107 — Mon rythme', () => {
     expect(hors[0]).not.toHaveClass('tenu')
     expect(screen.getByRole('img')).toHaveAccessibleName(/sam\. 14 : 3 \(hors objectif\)/)
     const legende = container.querySelector('.ep-graph-legende')
-    expect(legende).toHaveTextContent('5 faites ou plus 7 jours sur 10')
+    expect(legende).toHaveTextContent('5 faites ou plus 7 jours sur 9')
     expect(legende).toHaveTextContent('Hors objectif : sam. 14')
     expect(legende).not.toHaveTextContent(/férié/)
   })

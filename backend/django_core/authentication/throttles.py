@@ -29,6 +29,12 @@ class Desactivation2FAThrottle(GesteSecuriteParUtilisateurThrottle):
     scope = 'asec5_desactivation_2fa'
 
 
+class DemandeAccesThrottle(GesteSecuriteParUtilisateurThrottle):
+    """TR-60 — dix demandes d'accès par heure et par personne."""
+    scope = 'tr60_demande_acces'
+    rate = '10/hour'
+
+
 class ChangementMotDePasseThrottle(GesteSecuriteParUtilisateurThrottle):
     scope = 'asec5_changement_mdp'
 

@@ -3,7 +3,7 @@
 // TP-67 (D-PP-40) — de même pour un onglet dont tout le contenu vient d'un module
 // désactivé (404 serveur). État non lu ou en échec : liste vide, tout est montré.
 import { useSelector } from 'react-redux'
-import { estSuperAdministrateur } from '../../hooks/estDirecteurDe'
+import estDirecteurDe, { estSuperAdministrateur } from '../../hooks/estDirecteurDe'
 import { isModuleDisabled, selectModulesDesactives } from '../../router/moduleGating'
 
 // Onglet → module dont TOUT son contenu dépend. Les onglets mixtes n'y sont pas.
@@ -20,7 +20,7 @@ const MODULE_DE_L_ONGLET = {
 
 // Codes du module « installations » (PERMISSION_MODULE, apps/roles) : listes
 // lues par `LectureDuModule`, sans l'octroi `ventes_voir`.
-const CODES_CHANTIERS = [
+export const CODES_CHANTIERS = [
   'installation_voir', 'installation_gerer', 'installation_export',
   'intervention_gerer', 'technicien_assign', 'approuver_demande_achat',
 ]
@@ -42,6 +42,8 @@ export function useOngletVisible() {
     ...(chantiers ? [] : ['checklists', 'etapes_chantier', 'shotlist', 'securite', 'kits']),
     // Catalogue des modules : administrateur seulement.
     ...(auth.role === 'admin' || superAdmin ? [] : ['applications']),
+    // REP-5 — `core/exports_directeur.py` : le Directeur seul.
+    ...(estDirecteurDe(auth) ? [] : ['exports_planifies']),
   ])
   return (cle) => !refuses.has(cle)
     && !isModuleDisabled(desactives, MODULE_DE_L_ONGLET[cle])

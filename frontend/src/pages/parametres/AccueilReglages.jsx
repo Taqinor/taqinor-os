@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
-import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
+import { useHasPermission, useIsAdmin, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { Button, Card, CardContent } from '../../ui'
 import EchecLecture from './EchecLecture'
+import MiseEnRoute from './MiseEnRoute'
 import ResteARegler from './ResteARegler'
 import { jourParle } from './jourParle'
 
@@ -84,6 +85,8 @@ function Resultat({ r, premier, onOuvrir }) {
 
 export default function AccueilReglages({ search, setSearch, resultats, onOuvrir, profile, peutRegler }) {
   const cherche = search.trim().length >= 2
+  // La liste de mise en route est au Directeur seul ; les autres gardent le manque.
+  const Manques = useIsAdmin() ? MiseEnRoute : ResteARegler
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
       <Card>
@@ -123,7 +126,7 @@ export default function AccueilReglages({ search, setSearch, resultats, onOuvrir
         </CardContent>
       </Card>
       <div className="flex flex-col gap-5">
-        {peutRegler && profile && <ResteARegler profile={profile} onOuvrir={onOuvrir} />}
+        {peutRegler && profile && <Manques profile={profile} onOuvrir={onOuvrir} />}
         <DerniersChangements />
       </div>
     </div>

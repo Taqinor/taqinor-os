@@ -46,7 +46,8 @@ from .views_client import (
     tableau_de_bord_client,
 )
 from .views_lien_dossier import (
-    ActiviteClientsView, CouperLienSuiviView, LienDossierClientView, LiensEnvoyesView, VirementsAnnoncesView,
+    ActiviteClientsView, ATraiterView, CouperLienSuiviView, LienDossierClientView, LiensEnvoyesView,
+    VirementsAnnoncesView,
 )
 from .views_externes import (
     MesBcfPortailFournisseurViewSet,
@@ -132,6 +133,8 @@ urlpatterns = [
          name='portail-couper-lien-suivi'),
     # ACT-1 — tout ce que les clients font par leurs liens.
     path('activite-clients/', ActiviteClientsView.as_view(), name='portail-activite-clients'),
+    # MATIN-1 — tout ce qui attend le bureau dans le portail.
+    path('a-traiter/', ATraiterView.as_view(), name='portail-a-traiter'),
     # BUR-5 — les virements que les clients disent avoir faits.
     path('virements-annonces/', VirementsAnnoncesView.as_view(), name='portail-virements-annonces'),
     path('client/tableau-de-bord/', tableau_de_bord_client,

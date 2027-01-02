@@ -1,24 +1,44 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import viserChamp from './viserChamp'
 
-afterEach(() => { document.body.innerHTML = '' })
+const attendre = () => new Promise(r => { setTimeout(r, 0) })
+let arreter
+const poser = () => {
+  document.body.innerHTML = '<div id="liste"></div><input id="cible">'
+  const champ = document.getElementById('cible')
+  let haut = 400
+  champ.getBoundingClientRect = () => ({ top: haut })
+  champ.scrollIntoView = vi.fn(() => { haut = 400 })
+  const pousser = () => {
+    haut = 5062
+    document.getElementById('liste').append(document.createElement('p'))
+    return attendre()
+  }
+  return { champ, pousser }
+}
 
-describe('viserChamp — où arrive la personne qui ouvre un réglage', () => {
-  it('le champ prend le curseur, et le bloc replié qui le contient s’ouvre', () => {
-    document.body.innerHTML = '<details><input id="pe-x"></details>'
-    viserChamp('#pe-x')
-    expect(document.activeElement.id).toBe('pe-x')
-    expect(document.querySelector('details').open).toBe(true)
+describe('viserChamp', () => {
+  afterEach(() => arreter?.())
+
+  it('ramène le champ à l’écran quand une liste se charge au-dessus', async () => {
+    const { champ, pousser } = poser()
+    arreter = viserChamp('#cible')
+    expect(document.activeElement).toBe(champ)
+    await pousser()
+    expect(champ.scrollIntoView).toHaveBeenCalledTimes(2)
   })
-  it('en lecture seule, le champ inerte laisse la place à son bloc', () => {
-    document.body.innerHTML = '<fieldset disabled><div data-testid="bloc"><label>Nom</label><input id="pe-x"></div></fieldset>'
-    viserChamp('#pe-x')
-    expect(document.activeElement.dataset.testid).toBe('bloc')
+  it.each(['wheel', 'touchstart', 'pointerdown', 'keydown'])('laisse la page tranquille après un geste (%s)', async (geste) => {
+    const { champ, pousser } = poser()
+    arreter = viserChamp('#cible')
+    window.dispatchEvent(new Event(geste))
+    await pousser()
+    expect(champ.scrollIntoView).toHaveBeenCalledTimes(1)
   })
-  it('un champ arrivé après la lecture du serveur est visé quand il paraît', async () => {
-    viserChamp('#pe-x')
-    document.body.innerHTML = '<input id="pe-x">'
-    await new Promise(r => setTimeout(r, 0))
-    expect(document.activeElement.id).toBe('pe-x')
+  it('attend un champ qui arrive après une lecture serveur', async () => {
+    document.body.innerHTML = ''
+    arreter = viserChamp('#tardif')
+    document.body.innerHTML = '<input id="tardif">'
+    await attendre()
+    expect(document.activeElement.id).toBe('tardif')
   })
 })

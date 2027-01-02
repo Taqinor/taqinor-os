@@ -165,7 +165,6 @@ const EXACTES = {
   "Aucune réponse : nous ne savons pas si votre envoi est arrivé. Réessayez, il ne comptera qu'une fois.":
     'لم نتلق أي رد: لا نعرف هل وصل إرسالكم. أعيدوا المحاولة، ولن يُحتسب إلا مرة واحدة.',
   'Suivi de votre ticket': 'متابعة طلبكم',
-  'Ce lien de suivi est invalide ou introuvable.': 'رابط المتابعة هذا غير صالح أو غير موجود.',
   'Lien invalide ou expiré.': 'رابط غير صالح أو منتهي الصلاحية.',
   Référence: 'المرجع',
   Statut: 'الحالة',
@@ -194,10 +193,7 @@ const EXACTES = {
   'Votre dossier': 'ملفكم',
   'Votre lien reste valable.': 'رابطكم ما زال صالحًا.',
   'Votre lien reste valable. Réessayez dans un instant.': 'رابطكم ما زال صالحًا. أعيدوا المحاولة بعد لحظات.',
-  "Répondez au message qui vous l'a apporté : nous vous en renvoyons un.":
-    'ردوا على الرسالة التي وصلكم فيها: سنرسل إليكم رابطًا جديدًا.',
   'Ce lien vous est réservé : ne le transmettez pas.': 'هذا الرابط خاص بكم: لا تشاركوه مع أحد.',
-  'Une question ?': 'لديكم سؤال؟',
   'À faire de votre côté': 'المطلوب منكم',
   "Rien pour le moment. Vous n'avez aucune action à faire.": 'لا شيء حاليًا. ليس مطلوبًا منكم أي إجراء.',
   'Suivre ou signaler une panne': 'تتبع التركيب أو الإبلاغ عن عطل',
@@ -262,12 +258,16 @@ const EXACTES = {
   'Date du virement': 'تاريخ التحويل',
   'Montant viré (MAD)': 'المبلغ المحوَّل (بالدرهم)',
   'Photo ou PDF du reçu (facultatif)': 'صورة أو ملف PDF للوصل (اختياري)',
+  'Corriger mon annonce': 'تصحيح إشعاري',
+  'Envoyer la correction': 'إرسال التصحيح',
+  'Autre photo ou PDF du reçu (facultatif : le premier est gardé)': 'صورة أخرى أو ملف PDF للوصل (اختياري: نحتفظ بالأول)',
+  'Nous avons déjà vérifié votre annonce : elle ne se corrige plus. Rechargez la page, ou contactez-nous.': 'لقد تحققنا من إشعاركم: لم يعد تصحيحه ممكنًا. أعيدوا تحميل الصفحة أو اتصلوا بنا.',
   'Prévenir le bureau': 'إخبار المكتب',
   "Votre annonce n'est pas partie. Réessayez, ou contactez-nous.": 'لم يُرسل إشعاركم. أعيدوا المحاولة أو اتصلوا بنا.',
   'Vérifiez la date du virement.': 'تحققوا من تاريخ التحويل.',
   "Ce jour n'est pas encore passé : indiquez la date du virement.": 'لم يحن هذا اليوم بعد: أدخلوا تاريخ التحويل.',
-  'Vous avez déjà annoncé un virement pour cette facture : nous le vérifions. Pour le corriger, contactez-nous.':
-    'سبق أن أخبرتمونا بتحويل لهذه الفاتورة: نحن نتحقق منه. لتصحيحه اتصلوا بنا.',
+  'Vous avez déjà annoncé un virement pour cette facture : nous le vérifions. Pour le corriger, rechargez la page.':
+    'سبق أن أخبرتمونا بتحويل لهذه الفاتورة: نحن نتحقق منه. لتصحيحه أعيدوا تحميل الصفحة.',
   'Aucun document pour le moment.': 'لا توجد وثائق حاليًا.',
   'Vos garanties': 'ضماناتكم',
   'Reçu de paiement, avance': 'وصل أداء، تسبيق',

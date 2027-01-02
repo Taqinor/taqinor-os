@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from core.conflit_etat import ConflitEtat
 
-from . import activite, avis_virement, demande_dossier, lien_dossier, services
+from . import activite, avis_virement, demande_dossier, lien_dossier, reponse_devis
 from .public_views import ThemePortailPublicThrottle
 from .views_avis_virement import VirementEffectueReponse, VirementEffectueRequete
 
@@ -71,8 +71,6 @@ _DOSSIER = inline_serializer('DossierClientPublic', {
     'expire_le': serializers.DateTimeField(),
     **{cle: serializers.ListField(child=serializers.JSONField()) for cle in (
         'a_faire', 'chantiers', 'devis', 'factures', 'documents', 'garanties')}})
-_REPONSE_DEVIS = inline_serializer('DossierReponseDevis', {
-    'reponse': serializers.JSONField(allow_null=True)})
 _DEMANDE_LIEN = inline_serializer('DossierNouveauLien', {'detail': serializers.CharField()})
 
 
@@ -195,57 +193,21 @@ class DossierVirementView(_PageDuLien):
         try:
             avis = avis_virement.annoncer(
                 facture, corps.validated_data['date'], corps.validated_data['montant'],
-                corps.validated_data.get('recu'))
+                corps.validated_data.get('recu'), corps.validated_data['corrige'])
         except avis_virement.AvisRefuse as refus:
             if refus.champ:
                 raise ValidationError({refus.champ: str(refus)})
             raise ConflitEtat({'detail': str(refus)})
-        if not getattr(avis, 'rejoue', False):  # RES-3 — un renvoi ne prévient pas deux fois
-            services.notifier_demande_client(
-                self.lien.company, self.lien.client_id, 'virement annoncé',
-                f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
-                lien=f'/ventes/factures?facture={facture.pk}')
+        avis_virement.prevenir(avis, self.lien.company, self.lien.client_id)
         return Response({'virement_annonce': avis_virement.servi(avis)},
                         status=status.HTTP_201_CREATED)
 
 
-class ReponseDevisRequete(serializers.Serializer):
-    type = serializers.ChoiceField(choices=('modifier', 'refuser'))
-    # Seulement pour un refus : les motifs de la page de la proposition.
-    motif = serializers.CharField(required=False, allow_blank=True, default='')
-    texte = serializers.CharField(required=False, allow_blank=True, default='', max_length=2000)
-
-
 class DossierReponseDevisView(_PageDuLien):
-    """PT-33 — « Demander une modification » ou « Refuser », avec ses mots. La
-    réponse est notée et le responsable prévenu ; aucun statut ne change."""
+    """PT-33 — « Demander une modification » ou « Refuser », avec ses mots."""
     throttle_classes = [DossierGesteThrottle]
 
-    @extend_schema(request=ReponseDevisRequete, responses={201: _REPONSE_DEVIS})
+    @extend_schema(request=reponse_devis.ReponseDevisRequete, responses={201: reponse_devis.REPONSE_DEVIS})
     def post(self, request, token, devis_id):
-        from apps.ventes.selectors import devis_du_client_portail_obj
-        from apps.ventes.selectors_portail import devis_du_dossier_client
-        from apps.ventes.services import reponse_devis_deja_recue, repondre_devis_client
-
-        def ligne():
-            return next((d for d in devis_du_dossier_client(self.lien.company, self.lien.client_id)
-                         if d['id'] == devis_id), None)
-        avant = ligne()
-        if avant is None:
-            raise NotFound('Introuvable.')
-        corps = ReponseDevisRequete(data=request.data)
-        corps.is_valid(raise_exception=True)
-        demande = corps.validated_data
-        if not avant['repondable']:
-            raise ConflitEtat({'detail': "Ce devis n'attend plus de réponse."})
-        devis = devis_du_client_portail_obj(self.lien.company, self.lien.client_id, devis_id)
-        mots = {'type_reponse': demande['type'], 'motif': demande['motif'],
-                'texte': demande['texte'].strip()}
-        if avant['reponse'] and avant['reponse']['type'] == demande['type']:
-            if reponse_devis_deja_recue(devis, **mots):  # RES-4 — le même envoi, réponse perdue
-                return Response({'reponse': avant['reponse']}, status=status.HTTP_201_CREATED)
-            raise ConflitEtat({'detail': 'Votre réponse nous est déjà parvenue.'})
-        erreur = repondre_devis_client(devis, **mots)
-        if erreur:
-            raise ValidationError(erreur)
-        return Response({'reponse': ligne()['reponse']}, status=status.HTTP_201_CREATED)
+        return Response({'reponse': reponse_devis.repondre(
+            self.lien.company, self.lien.client_id, devis_id, request.data)}, status=status.HTTP_201_CREATED)

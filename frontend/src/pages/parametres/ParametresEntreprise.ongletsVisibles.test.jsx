@@ -44,6 +44,13 @@ describe('TP-68 — un onglet refusé au rôle est caché', () => {
   it('l’adresse d’un onglet caché ouvre l’accueil des réglages', async () => {
     rendreParametresEntreprise(COMMERCIAL, '/?onglet=api')
     expect(await onglet('Accueil des réglages')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText('« API & Webhooks » n’est pas proposé à votre compte.')).toBeInTheDocument()
+  })
+
+  it('une adresse inconnue ouvre l’accueil sans rien reprocher', async () => {
+    rendreParametresEntreprise(COMMERCIAL, '/?onglet=inconnu')
+    await menu()
+    expect(screen.queryByText(/n’est pas proposé/)).toBeNull()
   })
 })
 

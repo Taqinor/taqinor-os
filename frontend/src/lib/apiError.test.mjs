@@ -132,6 +132,12 @@ test('apiErrorMessage: raccourci message-seul (compat lib/toast.js)', () => {
   assert.equal(apiErrorMessage(err), 'X')
 })
 
+test('getApiError: les champs des clés, webhooks et exports planifiés sont nommés en français', () => {
+  for (const [champ, libelle] of [['scopes', 'Droits'], ['events', 'Évènements'], ['target_url', 'Adresse'], ['dataset', 'Données']]) {
+    assert.equal(getApiError({ response: { status: 400, data: { [champ]: ['Refusé.'] } } }).message, `${libelle} : Refusé.`)
+  }
+})
+
 // ADEV112 — corps d'erreur en Blob (/proposal, responseType blob) ou `{erreurs: …}` :
 // le message SERVI, jamais « Une erreur est survenue. ».
 test('apiErrorMessageServi: detail d’un 409 en Blob', async () => {

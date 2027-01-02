@@ -20,6 +20,8 @@ class VirementEffectueRequete(serializers.Serializer):
     date = serializers.DateField()
     montant = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=1)
     recu = serializers.FileField(required=False, allow_null=True)
+    #: Question P — vrai : remplace l'annonce que le bureau n'a pas encore vérifiée.
+    corrige = serializers.BooleanField(required=False, default=False)
 
 
 class VirementEffectueReponse(serializers.Serializer):
@@ -40,6 +42,22 @@ class AvisVirementMixin:
             company, [(f['id'], f['montant_du']) for f in lignes if f['payable']])
         return [{**f, 'virement_annonce': avis_virement.servi(annonces.get(f['id']))}
                 for f in lignes]
+
+    @extend_schema(
+        parameters=[OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.PATH)],
+        responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
+    @action(detail=True, methods=['get'], url_path='pdf', permission_classes=[IsPortalClientUser])
+    def pdf(self, request, pk=None):
+        """La facture à lire, le même document que dans « Votre dossier »."""
+        from apps.ventes.selectors import facture_du_client_portail
+        from apps.ventes.selectors_portail import pdf_facture_portail
+
+        from .public_views_dossier import _pdf
+        from .views_client import _scope
+        facture = facture_du_client_portail(*_scope(request), pk)
+        if facture is None or facture.statut == 'annulee':
+            raise NotFound('Introuvable.')
+        return _pdf(lambda: pdf_facture_portail(facture))
 
     @extend_schema(
         parameters=[OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.PATH)],
@@ -69,7 +87,7 @@ class AvisVirementMixin:
         try:
             avis = avis_virement.annoncer(
                 facture, corps.validated_data['date'], corps.validated_data['montant'],
-                corps.validated_data.get('recu'))
+                corps.validated_data.get('recu'), corps.validated_data['corrige'])
         except avis_virement.AvisRefuse as refus:
             if refus.champ:
                 raise ValidationError({refus.champ: str(refus)})
@@ -78,10 +96,8 @@ class AvisVirementMixin:
                            status=status.HTTP_201_CREATED)
         if getattr(avis, 'rejoue', False):  # RES-3 — déjà noté, le bureau déjà prévenu
             return reponse
-        _auditer_portail(AuditLog.Action.CREATE, request, instance=avis,
-                         detail=f'Virement annoncé pour la facture {facture.reference}')
-        services.notifier_demande_client(
-            company, client_id, 'virement annoncé',
-            f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
-            lien=f'/ventes/factures?facture={facture.pk}')
+        corrige = getattr(avis, 'corrige', False)
+        _auditer_portail(AuditLog.Action.UPDATE if corrige else AuditLog.Action.CREATE, request, instance=avis,
+                         detail=f'Virement {"corrigé" if corrige else "annoncé"} pour la facture {facture.reference}')
+        avis_virement.prevenir(avis, company, client_id)
         return reponse

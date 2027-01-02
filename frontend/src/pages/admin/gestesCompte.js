@@ -1,4 +1,4 @@
-/* TR-36, TR-37, TR-68 — débloquer un compte, fermer tous ses appareils : mêmes gestes dans la liste et la fiche. */
+/* TR-27, TR-36, TR-37, TR-68 — lien de mot de passe, débloquer, fermer les appareils : mêmes gestes dans la liste et la fiche. */
 import api from '../../api/axios'
 import { toast } from '../../ui/confirm'
 import { frenchError } from '../../lib/frenchError'
@@ -13,6 +13,26 @@ export const peutFermerAppareils = (compte, { soi, estDirecteur }) => compte.is_
 /** Téléphone perdu : mêmes personnes. Règle serveur : `authentication/services.py::retirer_double_verification`. */
 export const peutRetirerDoubleVerification = (compte, { soi, estDirecteur }) => compte.is_active
   && !!compte.totp_enabled && compte.username !== soi && !motDePasseReserve(compte, estDirecteur)
+
+/** Personne ne tape le mot de passe d'un autre. Règle serveur : `authentication/services.py::exiger_reinitialisation`. */
+export const peutEnvoyerLien = (compte, { soi, estDirecteur }) => compte.is_active && !compte.invitation
+  && compte.username !== soi && !motDePasseReserve(compte, estDirecteur)
+
+export async function envoyerLienMotDePasse(compte, askConfirm) {
+  const ok = await askConfirm({
+    title: `Envoyer un lien de mot de passe à ${nomDe(compte)} ?`,
+    description: `${compte.email ? `Il part à ${compte.email}` : 'Il part à son adresse e-mail'} et sert une fois, pendant 30 minutes. La personne choisit son mot de passe, vous ne le voyez pas. Jusque-là, l'ancien marche encore.`,
+    confirmLabel: 'Envoyer le lien',
+    cancelLabel: 'Annuler',
+  })
+  if (!ok) return
+  try {
+    const { data } = await api.post(`/users/${compte.id}/reinitialiser-mot-de-passe/`, {}, { suppressErrorToast: true })
+    toast.success(`Le lien est parti à ${data.envoye_a}.`)
+  } catch (err) {
+    toast.error(frenchError(err, 'Le lien n\'est pas parti.'))
+  }
+}
 
 /** Rend le compte, ou `null` si rien n'a été fait. */
 export async function retirerDoubleVerification(compte, askConfirm) {

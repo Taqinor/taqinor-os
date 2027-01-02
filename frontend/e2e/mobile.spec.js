@@ -167,12 +167,16 @@ test('E16+: an edit modal fits the iPhone viewport (no off-screen crop)', async 
   })
   await createForm.locator('input:not([type])').first().fill(username)
   await createForm.locator('input[type="email"]').fill(`${username}@e2e.local`)
-  await createForm.locator('input[type="password"]').fill('Az9ployxQ!')
+  await expect(createForm.locator('input[type="password"]')).toHaveCount(0) // DEC-7 : un lien, jamais un mot de passe tapé
   // Le rôle par défaut est renseigné de façon ASYNCHRONE (après le chargement de
   // /roles/). Soumettre avant qu'il n'arrive POSTe un rôle vide → 400. On attend
   // donc que le sélecteur quitte son texte de remplacement avant de créer.
   await expect(page.locator('#new-role')).not.toContainText('Choisir un rôle')
   await createForm.getByRole('button', { name: 'Créer', exact: true }).click()
+  // Sans envoi de courriels réglé (CI), la fenêtre du lien s'ouvre d'elle-même.
+  const lien = page.getByRole('dialog', { name: `Inviter ${username}@e2e.local` })
+  await lien.waitFor({ timeout: 5000 }).then(() => page.keyboard.press('Escape'), () => {})
+  await expect(lien).toHaveCount(0)
 
   // M154 — Au format iPhone (< 640px), le DataTable des utilisateurs replie ses
   // lignes en CARTES (`[data-dt-cards]`) ; la table desktop passe en
@@ -211,10 +215,11 @@ test('E16+: an edit modal fits the iPhone viewport (no off-screen crop)', async 
     'le bas du modal tient dans le viewport iPhone',
   ).toBeLessThanOrEqual(vp.height + 2)
 
-  // L'action critique (réinitialiser le mot de passe) reste atteignable.
-  const pwd = modal.getByText('Nouveau mot de passe', { exact: true })
-  await pwd.scrollIntoViewIfNeeded()
-  await expect(pwd).toBeVisible()
+  // L'action au bas de la fiche (l'enregistrer) reste atteignable. DEC-7 : plus de
+  // mot de passe tapé ici, la fiche d'une invitation n'a pas d'action de compte.
+  const enregistrer = modal.getByRole('button', { name: 'Enregistrer', exact: true })
+  await enregistrer.scrollIntoViewIfNeeded()
+  await expect(enregistrer).toBeVisible()
 })
 
 // ── MB6 — Mobile visual/e2e regression gate ─────────────────────────────────
@@ -412,6 +417,7 @@ test('MB6: key flows have no horizontal overflow and no content hidden behind th
   // TP-38 — « Enregistrer » n'apparaît qu'après un changement.
   const nom = page.locator('input[name="nom"]')
   await expect(nom).toBeVisible({ timeout: 20_000 })
+  await expect(nom).not.toHaveValue('') // la société est chargée avant la saisie
   await nom.fill(`${await nom.inputValue()} `)
   await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeVisible()
   await assertNoHorizontalOverflow(page, '/parametres')

@@ -58,7 +58,7 @@ export default function PaiementsFacturePortailAdmin() {
 
   const rapprocher = async (row) => {
     if (!(await confirm({
-      title: `Confirmer la réception de ${formatMAD(row.montant)} pour la facture ${row.facture_reference || 'sans référence'} ?`,
+      title: `Confirmer la réception de ${formatMAD(row.montant)} pour la facture ${row.facture_reference || 'sans référence'}${row.client_nom ? ` de ${row.client_nom}` : ''} ?`,
       description: 'Le paiement passe à « Payé » : à faire seulement quand le virement est visible sur le compte de la société. Cet écran ne permet pas de revenir en arrière.',
       confirmLabel: 'Le virement est reçu',
       cancelLabel: 'Pas encore',
@@ -77,6 +77,7 @@ export default function PaiementsFacturePortailAdmin() {
   }
 
   const columns = [
+    { id: 'client_nom', header: 'Client', width: 170, accessor: (r) => r.client_nom || '—' },
     { id: 'facture', header: 'Facture', width: 160, accessor: (r) => r.facture_reference || '—' },
     { id: 'montant', header: 'Montant', width: 130, accessor: (r) => formatMAD(r.montant) },
     { id: 'methode', header: 'Méthode', width: 130, accessor: (r) => METHODE_LABELS[r.methode] ?? r.methode },

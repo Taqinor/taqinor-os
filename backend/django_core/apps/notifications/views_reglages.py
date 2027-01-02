@@ -1,12 +1,14 @@
 """Les réglages de notification hors la liste par type d'une personne : ses
 heures, l'essai d'envoi, et côté administration les chiffres et les défauts par
 rôle."""
+from django.contrib.auth import get_user_model
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_field, inline_serializer)
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes)
+from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
@@ -108,6 +110,8 @@ class _SuiviSerializer(serializers.Serializer):
         choices=list(suivi.FILTRES), default=suivi.TOUT)
     avant = serializers.IntegerField(
         required=False, min_value=1, max_value=9223372036854775807)
+    personne = serializers.IntegerField(
+        required=False, min_value=1, max_value=2147483647)
 
 
 def _canal_suivi(nom, etats):
@@ -139,6 +143,11 @@ def suivi_des_envois(request):
     """Qui a été prévenu, par quel canal, et ce qui sera retenté."""
     demande = _SuiviSerializer(data=request.query_params)
     demande.is_valid(raise_exception=True)
+    # Inconnue ou d'une autre société : la même réponse.
+    qui = demande.validated_data.get('personne')
+    if qui and not get_user_model().objects.filter(
+            pk=qui, company=request.user.company).exists():
+        raise NotFound('Personne introuvable.')
     return Response(suivi.lire(request.user.company, **demande.validated_data))
 
 

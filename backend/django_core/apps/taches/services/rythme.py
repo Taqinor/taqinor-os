@@ -18,7 +18,7 @@ from statistics import mean, median
 from types import SimpleNamespace
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
 from apps.taches.choix import (
@@ -1053,12 +1053,24 @@ def _expirer(company_id, jour):
      .update(reponse=_R.EXPIREE, updated_at=timezone.now()))
 
 
+#: La ligne que `notifications` écrit dans le récapitulatif (`resume_directeur.taches_du_jour`).
+LIGNE_DU_RECAPITULATIF = '\nTâches : '
+
+
 def _ignorer(company_id, jour):
-    """Push non ouverts dans les 3 heures (ni `ouvert_le`) : `ignoree`."""
+    """Push non ouverts dans les 3 heures (ni `ouvert_le`) : `ignoree` — sauf le plan du matin d'un jour où le
+    récapitulatif de la personne l'a déjà dit (« Tâches : 3 prévues aujourd'hui. ») : il n'a pas sonné, ne pas
+    l'ouvrir n'est pas l'ignorer (demande TCH-F6b de Notifications)."""
+    from apps.notifications.models import Notification  # import local, comme `services/donnees`
+    from apps.notifications.types_evenements import EventType
+    dit_au_recapitulatif = Notification.objects.filter(
+        recipient_id=OuterRef('proprietaire_id'), company_id=company_id, event_type=EventType.DIGEST,
+        created_at__date=OuterRef('jour'), body__contains=LIGNE_DU_RECAPITULATIF)
     nuit = timezone.make_aware(datetime.datetime.combine(jour, HEURE_NUIT))
     (IncitationCoach.objects.filter(company_id=company_id, canal=CanalIncitation.PUSH, reponse='',
                                     montre_le__isnull=False, ouvert_le__isnull=True,
                                     montre_le__lte=nuit - IGNOREE_APRES)
+     .exclude(Q(type=TypeIncitationPush.PLAN_MATIN) & Exists(dit_au_recapitulatif))
      .update(reponse=_R.IGNOREE, updated_at=timezone.now()))
 
 

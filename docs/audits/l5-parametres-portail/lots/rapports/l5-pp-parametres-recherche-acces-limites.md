@@ -94,3 +94,9 @@ Toutes les miennes sont faites. Restent : TP-29 (Ventes et Chantiers) ; TP-59, 6
 5. **Ventes** : même chose pour les montants et taux des plans de commission.
 6. **SAV** : même chose pour le seuil de surveillance.
 7. **Coquille de l'application** : sur téléphone avec le texte à 200 %, les icônes de la barre du haut se chevauchent.
+
+## Vérifications
+
+- Écrans : 21 423 essais, tous verts.
+- Serveur (paramètres, automatisations, notifications) : 2 462 essais. Cinq rouges : quatre connus, propres à ce poste (`tests_ntadm41_webhook_plan` ×3, `test_makemigrations_notifications_sans_changement`), et le nouvel essai de vitesse, corrigé puis vert.
+- Gardes du dépôt : vertes, sauf deux connues, propres à ce poste (`test_nightly_qa_scripts`, `test_ci_guards`).

@@ -13,7 +13,6 @@ import reportingApi from '../../api/reportingApi'
 import { retirerTraitees } from '../../features/pwa/retirerTraitees'
 import notificationsApi from '../../api/notificationsApi'
 import { toastErreurNonAffichee, toastInfo, toastWithUndo } from '../../lib/toast'
-import { retourCourt } from '../../lib/format'
 // VX86 — compteur partagé des approbations en attente (même source que le
 // badge nav Sidebar et la carte Dashboard) : rangée « N approbations » en
 // tête de la cloche.
@@ -39,7 +38,8 @@ import { contenuDeVue } from './vuesAria'
 import Arrivees from './Arrivees'
 import useTitreCompte from './useTitreCompte'
 import {
-  annonceArrivee, fusionner, lireVues, messageTermine, nonVues, pourChacune, regrouperParFiche, retenirVues, tenirAPart,
+  BULLE, annonceArrivee, fusionner, lireVues, messageReporte, messageTermine, nonVues, pourChacune, regrouperParFiche,
+  retenirVues, tenirAPart, uneTapeUneCarte,
 } from './clocheVues'
 
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
@@ -91,6 +91,7 @@ export default function NotificationBell() {
   const unreadFailRef = useRef(0)
   const [stalled, setStalled] = useState(false)
   const ref = useRef(null)
+  const [tape] = useState(uneTapeUneCarte)
   // Dernier compteur non-lu connu : sert à détecter l'ARRIVÉE d'une nouvelle
   // notification (compteur en hausse) pour déclencher le toast, et le son de l'urgent.
   const prevUnreadRef = useRef(null)
@@ -277,11 +278,13 @@ export default function NotificationBell() {
       setCompte(avant.compte)
       prevUnreadRef.current = avant.repere
     }
+    tape.retiree()
     basculer(ids, true)
     setFeed((prev) => prev.filter((f) => !ids.includes(f.id)))
     setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - 1) }))  // SEM-13 : une ligne, quel que soit son ×N
     pourChacune(ids, geste).then(() => toastWithUndo({
       message,
+      presentation: BULLE,
       onUndo: () => pourChacune(ids, (id) => notificationsApi.rouvrir(id))
         .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch((err) => toastErreurNonAffichee(err, 'La ligne n’a pas pu être rouverte.')),
     })).catch((err) => {
@@ -291,7 +294,7 @@ export default function NotificationBell() {
   }
   const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), messageTermine(n))
   const reporter = (n, c) => retirer(
-    n, (id) => notificationsApi.reporter(id, c.report), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
+    n, (id) => notificationsApi.reporter(id, c.report), messageReporte(n, c))
 
   // NT-21 — répondre à une citation : une note sur la fiche du prospect, qui
   // prévient à son tour la personne citée ; la ligne est alors terminée.
@@ -402,7 +405,7 @@ export default function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="nb-panel" role="dialog" aria-label="Notifications" tabIndex={-1}>
+        <div className="nb-panel" role="dialog" aria-label="Notifications" tabIndex={-1} onClickCapture={tape.filtrer}>
           {stalled && (
             <button
               type="button"

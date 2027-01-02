@@ -49,6 +49,7 @@ function Choix({ libelle, choisi, onClick }) {
 }
 
 function Dates({ criteres, onChanger, fermer }) {
+  const alEnvers = criteres.depuis && criteres.jusqua && criteres.jusqua < criteres.depuis
   return (
     <>
       {PERIODES.map(([libelle, debut]) => (
@@ -62,6 +63,7 @@ function Dates({ criteres, onChanger, fermer }) {
             <Input id={`ged-${cle}`} type="date" value={criteres[cle]} onChange={(e) => onChanger({ [cle]: e.target.value })} />
           </div>
         ))}
+        {alEnvers && <p role="alert" className="text-sm text-destructive">La date « Au » est avant la date « Du » : rien ne peut être trouvé.</p>}
       </div>
     </>
   )

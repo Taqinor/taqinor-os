@@ -23,11 +23,15 @@ import EtatChargementAdmin from './EtatChargementAdmin'
 import { useIsAdmin } from '../../../hooks/useHasPermission'
 import { useConfirmDialog } from '../../../ui/confirm'
 import {
-  Button, Card, EmptyState, Switch, Select, SelectTrigger,
-  SelectValue, SelectContent, SelectItem, Form, FormField, DataTable, toast,
+  Combobox,
+  Button, Card, EmptyState, Switch, Form, FormField, DataTable, toast,
 } from '../../../ui'
 
 const formatDateHeure = (iso) => formatDateTime(iso)
+
+// Question K (fondateur, 02/01/2027) — aucun accès « sans montants » : le lien de suivi suffit.
+const MONTANTS = "L'espace client montre les montants des devis et des factures, aussi aux collègues que le client y invite. "
+  + 'Pour un contact qui ne doit pas les voir, envoyez seulement le lien de suivi du chantier.'
 
 // La personne telle que les confirmations la nomment.
 const nommer = (row) => [row.client_nom, row.email].filter(Boolean).join(' — ') || 'ce client'
@@ -170,7 +174,7 @@ export default function ComptesPortailAdmin() {
 
   const confirmerOuverture = (row) => confirm({
     title: `Ouvrir l'accès de ${nommer(row)} ?`,
-    description: 'Son identifiant et un mot de passe temporaire partent aussitôt par e-mail à l’adresse de sa fiche.',
+    description: 'Son identifiant et un mot de passe temporaire partent aussitôt par e-mail à l’adresse de sa fiche. ' + MONTANTS,
     confirmLabel: 'Ouvrir l’accès',
     destructive: false,
   })
@@ -246,15 +250,15 @@ export default function ComptesPortailAdmin() {
   }
 
   const columns = [
-    { id: 'client', header: 'Client', width: 160, accessor: (r) => r.client_nom || '—' },
+    { id: 'client_nom', header: 'Client', width: 160, accessor: (r) => r.client_nom || '—' },
     { id: 'email', header: 'Email', width: 200, accessor: (r) => r.email || '—' },
     { id: 'identifiant', header: 'Identifiant', width: 200, accessor: (r) => r.identifiant || '—' },
     {
       // PT-47 — « ouvert » veut dire que le client PEUT se connecter.
       id: 'actif', header: 'Accès', width: 150, sortable: false,
       exportValue: etatAcces,
-      cell: (_v, row) => (!row.identifiant && row.actif ? etatAcces(row) : (
-        <span className="flex items-center gap-2"><Switch checked={!!row.actif} disabled={busyId === row.id || (!row.actif && !estAdmin)}
+      cell: (_v, row) => ((!row.identifiant && row.actif) || (!row.actif && !estAdmin) ? etatAcces(row) : (
+        <span className="flex items-center gap-2"><Switch checked={!!row.actif} disabled={busyId === row.id}
                 onCheckedChange={() => toggleActif(row)}
                 aria-label={`${row.actif ? 'Révoquer' : 'Activer'} le compte ${row.email || row.client}`} />
           {etatAcces(row)}
@@ -269,25 +273,26 @@ export default function ComptesPortailAdmin() {
       id: 'date_creation', header: 'Créé le', width: 170,
       accessor: (r) => formatDateHeure(r.date_creation),
     },
-    {
+    // F13 — hors administrateur, le serveur refuse ces gestes : ils ne sont pas proposés.
+    estAdmin && {
       // Épinglées à droite : à 1440 px le tableau dépasse, les gestes restent entiers.
       id: 'actions', header: '', width: 330, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => (
         <div className="flex flex-wrap items-center gap-1">
           {row.identifiant ? (
-            <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
+            <Button variant="outline" size="sm" disabled={busyId === row.id}
                     onClick={() => renvoyer(row)}
                     aria-label={`Renvoyer les identifiants à ${row.email || row.client}`}>
               <Send /> Renvoyer les identifiants
             </Button>
           ) : (
-            <Button variant="outline" size="sm" disabled={!!ouverture || !estAdmin}
+            <Button variant="outline" size="sm" disabled={!!ouverture}
                     loading={String(ouverture?.client) === String(row.client)}
                     onClick={() => provisionner(row)}>
               <KeyRound /> Ouvrir l'accès
             </Button>
           )}
-          <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
+          <Button variant="outline" size="sm" disabled={busyId === row.id}
                   onClick={() => copierLien(row)}
                   aria-label={`Copier l'adresse de connexion pour ${row.email || row.client}`}>
             <Link2 /> Copier l'adresse de connexion
@@ -295,7 +300,7 @@ export default function ComptesPortailAdmin() {
         </div>
       ),
     },
-  ]
+  ].filter(Boolean)
 
   return (
     <div className="flex flex-col gap-4">
@@ -304,6 +309,7 @@ export default function ComptesPortailAdmin() {
         identifiant et un mot de passe temporaire. Si l'e-mail ne part pas,
         l'écran le dit et propose de le renvoyer. L'interrupteur « Accès »
         ferme tout de suite l'espace du client, même s'il est connecté.
+        {` ${MONTANTS}`}
         {!estAdmin && ' Ouvrir ou rouvrir un accès, renvoyer les identifiants et copier l\'adresse sont réservés à un administrateur ; vous pouvez fermer un accès.'}
       </p>
 
@@ -311,16 +317,10 @@ export default function ComptesPortailAdmin() {
         <Form onSubmit={(e) => { e.preventDefault(); creer() }}
               className="grid items-end gap-3 pb-0 sm:grid-cols-[2fr_auto]">
           <FormField label="Client">
-            <Select value={clientChoisi ? String(clientChoisi) : '__none'}
-                    onValueChange={(v) => setClientChoisi(v === '__none' ? '' : v)}>
-              <SelectTrigger aria-label="Client" disabled={!!ouverture}><SelectValue placeholder="— Client —" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none">— Client —</SelectItem>
-                {clients.map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>{designer(c)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox aria-label="Client" value={clientChoisi ? String(clientChoisi) : null} disabled={!!ouverture}
+                      options={clients.map((c) => ({ value: String(c.id), label: designer(c) }))}
+                      onChange={(v) => setClientChoisi(v ?? '')} placeholder="— Client —"
+                      searchPlaceholder="Nom, e-mail ou téléphone" emptyText="Aucun client" />
           </FormField>
           <Button type="submit" disabled={!clientChoisi || !!ouverture} loading={!!ouverture}>
             <Plus /> {ouverture ? 'En cours…' : estAdmin ? 'Ouvrir un accès' : 'Ajouter ce client'}
@@ -345,7 +345,7 @@ export default function ComptesPortailAdmin() {
                       description="Choisissez un client ci-dessus pour lui ouvrir son espace." />
         ) : (
           <DataTable data={rows} columns={columns} getRowId={(r) => r.id}
-                     searchable={false} exportName="comptes-portail" emptyTitle="Aucun compte portail" />
+                     exportName="comptes-portail" emptyTitle="Aucun compte portail" />
         )}
       </EtatChargementAdmin>
     </div>

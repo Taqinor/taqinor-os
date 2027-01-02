@@ -452,3 +452,58 @@ class Aud404JetonImpersonationRevocableTests(TestCase):
         from authentication import cookie_auth
         self.assertEqual(cookie_auth._IMPERSONATION_CLAIM,
                          impersonation_service.CLAIM_SESSION)
+
+    def test_aucun_acces_durable_depuis_la_session(self):
+        from rest_framework_simplejwt.tokens import AccessToken
+        api = self._client(impersonation_service.emettre_jeton_impersonation(self._session_active()))
+        for methode, chemin in (
+                ('post', 'auth/switch-company/'), ('post', 'auth/2fa/setup/'),
+                ('post', 'auth/change-password/'), ('post', 'register/'), ('post', 'users/'),
+                ('patch', f'users/{self.cible.pk}/'), ('post', 'roles/'), ('post', 'publicapi/keys/')):
+            r = getattr(api, methode)(
+                f'/api/django/{chemin}', {'company_id': self.cible.company_id}, format='json')
+            with self.subTest(chemin=chemin):
+                self.assertEqual((r.status_code, r.json().get('code')), (403, 'session_assistance'))
+                self.assertFalse(r.cookies)
+        self.assertEqual(api.get('/api/django/auth/me/').status_code, 200)
+        # La personne elle-même n'est pas gênée.
+        r = self._client(str(AccessToken.for_user(self.cible))).post(
+            '/api/django/auth/switch-company/', {'company_id': self.cible.company_id}, format='json')
+        self.assertEqual(r.status_code, 200)
+
+    def test_un_ancien_administrateur_ne_consent_plus(self):
+        from types import SimpleNamespace
+
+        from apps.adminops.views_impersonation import _est_administrateur
+        from apps.roles.services import remove_role_from_user, role_administrateur
+        ancien = CustomUser.objects.create_user(
+            username='ancien_imp', password='pw41827', company=self.cible.company,
+            role=role_administrateur(self.cible.company), role_legacy='admin')
+        self.assertTrue(_est_administrateur(ancien))
+        self.assertTrue(remove_role_from_user(
+            ancien, ancien.role_id, acteur=SimpleNamespace(is_superuser=True)))
+        ancien.refresh_from_db()
+        self.assertEqual(ancien.role_legacy, 'normal')
+        CustomUser.objects.filter(pk=ancien.pk).update(role_legacy='admin')
+        ancien.refresh_from_db()
+        self.assertFalse(_est_administrateur(ancien))
+
+    def test_le_support_ne_consent_pas_a_sa_place(self):
+        """Le jeton d'une première session n'autorise pas la suivante ; finir, si."""
+        session = self._session_active()
+        api = self._client(impersonation_service.emettre_jeton_impersonation(session))
+        suite = impersonation_service.demander_impersonation(
+            utilisateur_cible=self.cible, initiee_par=self.support, motif='encore')
+        for geste in ('consentir', 'refuser'):
+            r = api.post(f'/api/django/adminops/impersonation/{suite.pk}/{geste}/', {}, format='json')
+            self.assertEqual((r.status_code, r.json().get('code')), (403, 'session_assistance'))
+        r = api.post(f'/api/django/adminops/impersonation/{session.pk}/terminer/', {}, format='json')
+        self.assertNotEqual(r.json().get('code'), 'session_assistance')
+
+    def test_le_support_parti_n_est_plus_dans_la_place(self):
+        api = self._client(impersonation_service.emettre_jeton_impersonation(self._session_active()))
+        for etat in ({'is_active': False}, {'is_active': True, 'is_taqinor_support': False}):
+            self.assertEqual(api.get('/api/django/auth/me/').status_code, 200)
+            CustomUser.objects.filter(pk=self.support.pk).update(**etat)
+            self.assertEqual(api.get('/api/django/auth/me/').status_code, 401, etat)
+            CustomUser.objects.filter(pk=self.support.pk).update(is_active=True, is_taqinor_support=True)

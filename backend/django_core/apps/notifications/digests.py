@@ -156,17 +156,24 @@ def build_summary(company):
     return summary
 
 
+def jour_de_la_semaine(jour):
+    """F1 — le lundi, le récapitulatif de la semaine remplace celui du jour :
+    il porte les mêmes chiffres et le même « nouveau »."""
+    return jour.weekday() == 0
+
+
 def _resume_personnel(user, company, summary, periode, quotidien):
     """Suite de l'objet, corps et phrase du récapitulatif de ``user``, puis
-    les lignes masquées qu'il annonce (D-PP-7 : le quotidien du Directeur
-    reprend ce qui n'a pas sonné). Corps vide : rien ne part. NT-48 — le
-    quotidien ne part que s'il y a du nouveau non lu."""
-    from .resume_directeur import en_attente, lignes_du_resume, nouvelles
+    les lignes masquées qu'il annonce (D-PP-7 : celui du Directeur reprend ce
+    qui n'a pas sonné). Corps vide : rien ne part. NT-48 — le quotidien ne part
+    que s'il y a du nouveau non lu."""
+    from .resume_directeur import (
+        en_attente, lignes_du_resume, nouvelles, taches_du_jour)
     lignes = [(label, compte) for label, compte in summary
               if a_le_droit(user, _DROIT_SECTION[label])]
     attente = en_attente(user, company)
-    pks = list(attente.values_list('pk', flat=True)) if quotidien else []
-    faire, lire = nouvelles(user, company) if quotidien else (0, 0)
+    pks = list(attente.values_list('pk', flat=True))
+    faire, lire = nouvelles(user, company)
     lire += len(pks)
     if not (faire or lire if quotidien else lignes):
         return '', '', '', []
@@ -175,11 +182,15 @@ def _resume_personnel(user, company, summary, periode, quotidien):
     corps = format_body(lignes, periode)
     if suite:
         corps = f'Nouveau depuis votre dernier récapitulatif : {suite}.\n\n{corps}'
+    taches = taches_du_jour(user)
+    if taches:
+        corps += f'\n\n{taches}'
     if pks:
         corps += '\n\nDepuis le dernier récapitulatif :\n' + '\n'.join(
             lignes_du_resume(attente.filter(pk__in=pks)))
-    phrase = ', '.join(f'{label[:1].lower()}{label[1:]} : {compte}'
-                       for label, compte in lignes if compte)
+    phrase = ', '.join(  # « SAV ouverts » garde ses capitales
+        f'{label if label[:2].isupper() else label[:1].lower() + label[1:]}'
+        f' : {compte}' for label, compte in lignes if compte)
     phrase = phrase[:1].upper() + phrase[1:] or 'Rien en attente.'
     return suite, corps, phrase, pks
 
@@ -196,13 +207,14 @@ def _deja_servis(company, title):
         created_at__date=localdate()).values_list('recipient_id', flat=True))
 
 
-def _terminer_precedents(user, company, title):
+def _terminer_precedents(user, company, title, quotidien):
     """SEM-27 — le récapitulatif du jour remplace celui d'avant : chaque ligne
-    qu'il annonçait est déjà dans la liste, à son nom. Par titre : l'hebdomadaire
-    reste à côté du quotidien."""
+    qu'il annonçait est déjà dans la liste, à son nom. Celui de la semaine reste
+    à côté des quotidiens qui le suivent, et remplace ceux qui le précèdent."""
     terminer(Notification.objects.filter(
         recipient=user, company=company, event_type=EventType.DIGEST,
-        title__startswith=title, created_at__date__lt=localdate(),
+        title__startswith=title if quotidien else 'Récapitulatif',
+        created_at__date__lt=localdate(),
         terminee_le__isnull=True))
 
 
@@ -222,7 +234,7 @@ def _envoyer(user, company, title, summary, periode, quotidien):
             respect_quiet_hours=not a_un_resume(user)) is None:
         return 0
     ranger(company, pks)
-    _terminer_precedents(user, company, title)
+    _terminer_precedents(user, company, title, quotidien)
     return 1
 
 
@@ -244,6 +256,8 @@ def _run_digest(periode_label, title, quotidien=False):
             recipients = _recipients(company)
             if quotidien:
                 deja = {u.pk for u in recipients}
+                if jour_de_la_semaine(localdate()):
+                    recipients = []  # F1 — servis par ``weekly_digest``
                 recipients += [u for u in destinataires_en_attente(company)
                                if u.pk not in deja]
             if not recipients or not is_jour_ouvre(localdate(), company):  # ASOC22

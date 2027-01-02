@@ -157,8 +157,11 @@ class DecisionDeReportTests(TestCase):
             self.assertIn(cle, settings.NOTIFICATIONS_TOUJOURS_IMMEDIATES)
 
     @override_settings(NOTIFICATIONS_QUIET_HOURS_ENABLED=True)
-    def test_un_lead_du_samedi_soir_est_annonce_tout_de_suite(self):
-        self.assertIsNotNone(self._report(SAMEDI))  # le reste attend lundi
+    def test_un_lead_du_samedi_soir_sonne_lundi(self):
+        """F8 (02/01/2027) — remplace l'exception du 04/10/2026 ; un client
+        qui demande un rappel sonne toujours tout de suite."""
         for cle in (EventType.LEAD_NEW, EventType.LEAD_ASSIGNED):
-            self.assertIsNone(self._report(SAMEDI, event_type=cle), cle)
-            self.assertIsNone(self._report(NUIT, event_type=cle), cle)
+            self.assertIsNotNone(self._report(SAMEDI, event_type=cle), cle)
+            self.assertIsNotNone(self._report(NUIT, event_type=cle), cle)
+        self.assertIsNone(self._report(
+            SAMEDI, event_type=EventType.LEAD_CALLBACK_REQUESTED))

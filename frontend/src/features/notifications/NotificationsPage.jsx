@@ -9,14 +9,15 @@ import EtatCloche from '../../components/layout/EtatCloche'
 import GestesNotification from '../../components/layout/GestesNotification'
 import LigneNotification from '../../components/layout/LigneNotification'
 import VuesNotification from '../../components/layout/VuesNotification'
-import { messageTermine, regrouperParFiche } from '../../components/layout/clocheVues'
+import {
+  BULLE, avecNom, messageReporte, messageTermine, regrouperParFiche, uneTapeUneCarte,
+} from '../../components/layout/clocheVues'
 import { contenuDeVue } from '../../components/layout/vuesAria'
 import { compterEcheances } from '../../components/layout/echeances'
 import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppContext'
 import { ecouterNotificationsTraitees } from '../../lib/evenementsNotification'
-import { retourCourt } from '../../lib/format'
 import { toast, toastSuccess, toastWithUndo } from '../../lib/toast'
 import { Input } from '../../ui/Input'
 import { PageHeader } from '../../ui/PageHeader'
@@ -45,6 +46,7 @@ export default function NotificationsPage() {
   const naviguer = useCrossAppNavigate()
   const { isPathVisible } = useAppVisibility()
   const racine = useRef(null)
+  const [tape] = useState(uneTapeUneCarte)
 
   // Les mêmes nombres que la cloche : lignes du serveur et échéances calculées.
   const { total: approbations = 0, relire: relireApprobations } = useApprobationsCount()
@@ -78,11 +80,12 @@ export default function NotificationsPage() {
   const originales = (n) => lignes.filter((l) => n.ids.includes(l.id))
   const faire = (n, geste, message) => {
     garderLaPlace(n.id)
+    if (!geste.change) tape.retiree()
     let bulle
     return agir(originales(n), geste, () => toast.dismiss(bulle)).then((annuler) => {
       if (!annuler || !message) return
-      if (geste.defaire) bulle = toastWithUndo({ message, onUndo: annuler })
-      else toastSuccess(message)
+      if (geste.defaire) bulle = toastWithUndo({ message, onUndo: annuler, presentation: BULLE })
+      else toastSuccess(message, BULLE)
     })
   }
   const terminer = (n) => faire(n, {
@@ -90,11 +93,11 @@ export default function NotificationsPage() {
   }, messageTermine(n))
   const reporter = (n, c) => faire(n, {
     envoyer: (id) => notificationsApi.reporter(id, c.report), defaire: notificationsApi.rouvrir,
-  }, `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
+  }, messageReporte(n, c))
   const rouvrir = (n) => faire(n, {
     envoyer: notificationsApi.rouvrir,
     defaire: vue === 'terminees' ? notificationsApi.terminer : null,
-  }, 'Remis dans la liste.')
+  }, avecNom('Remis dans la liste', n))
   const lire = (n, lu) => faire(n, {
     change: { read: lu },
     envoyer: lu ? notificationsApi.markRead : notificationsApi.markUnread,
@@ -119,7 +122,8 @@ export default function NotificationsPage() {
   return (
     <div className="page">
       <PageHeader title="Toutes les notifications" />
-      <div className={`nl-carte${densite === 'compact' ? ' nl-compact' : ''}`} ref={racine}>
+      <div className={`nl-carte${densite === 'compact' ? ' nl-compact' : ''}`} ref={racine}
+           onClickCapture={tape.filtrer}>
         <div className="nl-filtres">
           <VuesNotification id="liste" vue={vue} onChoisir={setVue} onglets={[
             ['a_faire', 'À faire', compte.a_faire + calculees],

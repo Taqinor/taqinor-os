@@ -119,3 +119,15 @@ def jalons_du_chantier(company, chantier_id):
     return (JalonChantierPortail.objects
             .filter(company=company, chantier_id=chantier_id)
             .order_by('ordre', 'id'))
+
+
+def message_arabe_du_suivi(chantier, url):
+    """Question N — le message arabe du lien de suivi d'un client réglé en arabe ;
+    ``None`` : le message français de l'appelant."""
+    from apps.installations.nom_client import nom_affiche_client
+
+    from . import messages_arabe
+    client = chantier.client
+    if not messages_arabe.en_arabe(client):
+        return None
+    return messages_arabe.message_lien_suivi(nom_affiche_client(client.prenom, client.nom), url)

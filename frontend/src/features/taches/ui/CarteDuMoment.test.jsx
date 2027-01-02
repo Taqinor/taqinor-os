@@ -86,16 +86,32 @@ describe('TCH77 — chaque type de carte du moment', () => {
     expect(screen.getByRole('button', { name: 'Garder celle-ci' })).toBeInTheDocument()
   })
 
+  it('point 4 — trop pour le temps libre : « Alléger ma journée » d\'abord, « Garder ces 12 » ensuite', async () => {
+    const { onAlleger, onGarder } = monter({
+      carte: { type: 'garder', proposition: null, donnees: { n: 12, objectif: 5, trop: { minutes: 480, disponible_minutes: 120 } } },
+    })
+    expect(screen.getByText('8 h pour 2 h de libre')).toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Alléger ma journée', 'Garder ces 12'])
+    await userEvent.click(screen.getByRole('button', { name: 'Alléger ma journée' }))
+    expect(onAlleger).toHaveBeenCalledWith({ matin: true })
+    expect(onGarder).not.toHaveBeenCalled()
+  })
+
+  it('point 3 — « Garder ces 9 » pour un objectif de 5 dit pourquoi', () => {
+    monter({ carte: { type: 'garder', proposition: null, donnees: { n: 9, objectif: 5 } } })
+    expect(screen.getByText('5 pour ton objectif, 4 qui pressent')).toBeInTheDocument()
+  })
+
   it('F6 — plus de tâches proposées que l\'objectif : la carte ne dit plus « pour atteindre »', () => {
     monter({ carte: { type: 'garder', proposition: null, donnees: { n: 16, objectif: 5 } } })
     expect(screen.getByText('16 tâches proposées')).toBeInTheDocument()
-    expect(screen.getByText('ton objectif du jour : 5 tâches')).toBeInTheDocument()
+    expect(screen.getByText('5 pour ton objectif, 11 qui pressent')).toBeInTheDocument()
     expect(screen.queryByText(/pour atteindre/)).toBeNull()
   })
 
   it('l\'objectif déjà couvert par les tâches prévues : la carte ne dit pas « pour atteindre » (6 prévues, objectif 5)', () => {
     monter({ carte: { type: 'garder', proposition: null, donnees: { n: 5, objectif: 5 } }, prevues: 6 })
-    expect(screen.getByText('ton objectif du jour : 5 tâches')).toBeInTheDocument()
+    expect(screen.getByText('5 qui pressent, en plus de ton objectif')).toBeInTheDocument()
     expect(screen.queryByText(/pour atteindre/)).toBeNull()
   })
 

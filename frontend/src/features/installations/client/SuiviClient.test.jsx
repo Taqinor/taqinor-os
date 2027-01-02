@@ -280,6 +280,13 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
     expect(within(carte()).queryByRole('button')).toBeNull()
   }))
 
+  it('C3 (D-PP-57) — mise en service dont le jour prévu est passé : la phrase neutre, jamais l’ancienne date', () => {
+    const etapes = EXEMPLE.etapes.map((e, i) => ({ ...e, date: null, etat: i < 4 ? 'fait' : i === 4 ? 'en_cours' : 'a_venir', date_depassee: i === 4 }))
+    render(<SuiviClient suivi={{ ...EXEMPLE, etapes, etape_courante: 5 }} />)
+    expect(carte()).toHaveTextContent('La nouvelle date est à fixer avec vous.')
+    expect(document.body).not.toHaveTextContent(/prévue le/)
+  })
+
   it('pose de deux jours, deuxième jour ou équipe sur place : « était prévue », sans annoncer une nouvelle date', () => {
     le(24, () => {
       render(<SuiviClient suivi={{ ...EXEMPLE, pose: { ...PASSEE, date_fin: '2026-12-24' } }} />)

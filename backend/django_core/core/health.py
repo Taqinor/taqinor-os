@@ -392,11 +392,12 @@ def overall_status(services):
     return STATUS_OK
 
 
-def recent_incidents(company=None, limit=10):
+def recent_incidents(company=None, limit=10, exports=True):
     """Incidents d'infra récents (sauvegardes/extraits en échec).
 
     Génériques (portés par core) : pas de modèle métier. Si ``company`` est
-    fourni, on borne aux incidents de cette société.
+    fourni, on borne aux incidents de cette société. ``exports=False`` tait les
+    exports planifiés (REP-5 : seul un Directeur les lit).
     """
     from .models import BackupRun, ScheduledExport
 
@@ -415,10 +416,12 @@ def recent_incidents(company=None, limit=10):
             'survenu_le': run.updated_at.isoformat() if run.updated_at else None,
         })
 
-    exports = ScheduledExport.objects.exclude(dernier_statut='')
+    extraits = ScheduledExport.objects.exclude(dernier_statut='')
+    if not exports:
+        extraits = extraits.none()
     if company is not None:
-        exports = exports.filter(company=company)
-    for exp in exports.exclude(
+        extraits = extraits.filter(company=company)
+    for exp in extraits.exclude(
             dernier_statut__in=['', 'ok']).order_by('-updated_at')[:limit]:
         incidents.append({
             'source': 'scheduled_export',

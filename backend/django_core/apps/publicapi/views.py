@@ -11,6 +11,7 @@ from drf_spectacular.utils import (
 from rest_framework import serializers as drf_serializers, viewsets, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -42,23 +43,39 @@ def _no_store(response):
     return response
 
 
+class PasDeCleEnAccesUrgence(BasePermission):
+    """Une clé ou un abonnement créé pendant un accès d'urgence lui survivrait :
+    lire, révoquer et supprimer restent possibles."""
+    message = "Pendant un accès d'urgence, ni clé ni abonnement ne se crée ou ne se change."
+
+    def has_permission(self, request, view):
+        from apps.identity.selectors import permissions_avant_urgence
+        return (request.method in (*SAFE_METHODS, 'DELETE')
+                or getattr(view, 'action', None) == 'revoke'
+                or permissions_avant_urgence(request.user) is None)
+
+
 # APFS110 (D-APFS-1) — l'écran API & webhooks exige le code dédié EN PLUS du palier.
-_GARDE_INTEGRATIONS = [IsAdminOrResponsableTier, HasPermissionOrLegacy('integrations_gerer')]
+_GARDE_INTEGRATIONS = [
+    IsAdminOrResponsableTier, HasPermissionOrLegacy('integrations_gerer'), PasDeCleEnAccesUrgence]
 
 
 def portees_non_detenues(user, scopes=(), events=()):
     """APFS110 — refus par champ des portées / évènements dont l'acteur ne porte
     pas le code ERP : une clé n'ouvre jamais plus que ce que lit son émetteur."""
     from core.permissions import _user_has_or_legacy
-    from .portees import CODE_DE_PORTEE, CODE_DE_PREFIXE_EVENEMENT
+    from .plafond import codes_evenement, codes_exiges, dossiers_limites, prefixe
+    from .portees import PORTEES_TOUS_DOSSIERS, PREFIXES_TOUS_DOSSIERS
+    limite = not user.is_superuser and dossiers_limites(
+        set(getattr(user.role, 'permissions', None) or ()))
     erreurs = {}
-    for champ, valeurs, code_de, libelle in (
-            ('scopes', scopes, CODE_DE_PORTEE.get, 'Portée non détenue'),
-            ('events', events, lambda e: CODE_DE_PREFIXE_EVENEMENT.get(str(e).split('.')[0]),
-             'Évènement non détenu')):
-        refus = [f'{libelle} : {v}' for v in valeurs if any(  # APUB50 : tuple = tous
-            not _user_has_or_legacy(user, c) for c in (
-                (code_de(v),) if isinstance(code_de(v), str) else code_de(v) or ()))]
+    for champ, valeurs, codes_de, ouvre_tout, libelle in (
+            ('scopes', scopes, codes_exiges,
+             lambda v: v in PORTEES_TOUS_DOSSIERS, 'Portée non détenue'),
+            ('events', events, codes_evenement,
+             lambda v: prefixe(v) in PREFIXES_TOUS_DOSSIERS, 'Évènement non détenu')):
+        refus = [f'{libelle} : {v}' for v in valeurs if limite and ouvre_tout(v) or any(
+            not _user_has_or_legacy(user, c) for c in codes_de(v))]
         if refus:
             erreurs[champ] = refus
     return erreurs
@@ -439,7 +456,7 @@ class ApiKeyViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
     """
     serializer_class = ApiKeySerializer
     parser_classes = [JSONParser]
-    queryset = ApiKey.objects.select_related('created_by').all()
+    queryset = ApiKey.objects.select_related('created_by__role').all()
     http_method_names = ['get', 'post', 'delete', 'head', 'options']
 
     def get_queryset(self):
@@ -534,19 +551,35 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
-        # APUB52 — PATCH/PUT : même refus par évènement que `create`.
-        if 'events' in serializer.validated_data and (refus := portees_non_detenues(
-                self.request.user, events=serializer.validated_data['events'] or [])):
-            raise ValidationError(refus)
+        # APUB52 — PATCH/PUT : même refus par évènement que `create`. REP-1 — et
+        # dès que le geste change ce qui part, ou vers où. Couper reste permis.
+        avant, apres = serializer.instance, serializer.validated_data
+        if ('events' in apres or any(c in apres and apres[c] != getattr(avant, c)
+                                     for c in ('target_url', 'filtres'))
+                or (apres.get('enabled') and not avant.enabled)):
+            self._exiger_evenements(apres.get('events', avant.events))
         serializer.save()
+
+    def _exiger_evenements(self, events):
+        if refus := portees_non_detenues(self.request.user, events=events or []):
+            raise ValidationError(refus)
+
+    def _sans_contenu_non_detenu(self, lignes):
+        """REP-1 — l'historique d'un évènement que le lecteur n'a pas le droit de
+        lire garde sa date et son résultat, jamais son contenu."""
+        caches = {e for e in {ligne['event'] for ligne in lignes}
+                  if portees_non_detenues(self.request.user, events=[e])}
+        for ligne in lignes:
+            if ligne['event'] in caches:
+                ligne['payload'] = {}
+        return lignes
 
     @extend_schema(request=WebhookSerializer,
                    responses={201: WebhookSecretSerializer})
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if refus := portees_non_detenues(request.user, events=serializer.validated_data.get('events') or []):
-            raise ValidationError(refus)
+        self._exiger_evenements(serializer.validated_data.get('events'))
         self.perform_create(serializer)
         data = serializer.data
         # Le secret en clair n'est disponible QU'ICI, à la création.
@@ -560,6 +593,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
     def rotate_secret(self, request, pk=None):
         """Régénère le secret du webhook ; renvoie le nouveau une seule fois."""
         instance = self.get_object()
+        self._exiger_evenements(instance.events)
         instance.secret = Webhook.generate_secret()
         instance.save(update_fields=['secret'])
         data = WebhookSerializer(instance).data
@@ -577,6 +611,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         désactivation (raison + horodatage). Toujours scopé société via
         ``get_object()``."""
         instance = self.get_object()  # lève 404 si mauvaise société
+        self._exiger_evenements(instance.events)
         from .webhook_health import reactiver_webhook
         reactiver_webhook(instance, user=request.user)
         return Response(WebhookSerializer(instance).data)
@@ -592,7 +627,8 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         qs = WebhookDelivery.objects.filter(
             webhook=instance, company=request.user.company
         ).order_by('-created_at')[:50]
-        return Response(WebhookDeliverySerializer(qs, many=True).data)
+        return Response(self._sans_contenu_non_detenu(
+            WebhookDeliverySerializer(qs, many=True).data))
 
     def _deliveries_avec_archive(self, request, instance):
         """NTPLT38 — ``?archive=1`` : UNION livraisons vives +
@@ -604,16 +640,16 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         def _vif(r):
             d = dict(WebhookDeliverySerializer(r).data)
             d['archive'] = False
-            return d
+            return self._sans_contenu_non_detenu([d])[0]
 
         def _froid(r):
-            return {
+            return self._sans_contenu_non_detenu([{
                 'id': r.original_id, 'webhook': r.webhook_id,
                 'event': r.event, 'payload': r.payload, 'status': r.status,
                 'response_status': r.response_status, 'error': r.error,
                 'created_at': r.created_at, 'idempotency_key': None,
                 'archive': True,
-            }
+            }])[0]
 
         return reponse_union_archive(
             request,
@@ -650,6 +686,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
                 {"detail": "Livraison introuvable."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        self._exiger_evenements([original.event])
         # Réutilise la fonction de livraison existante (signature HMAC incluse).
         delivery_service._deliver_one(webhook, original.event, original.payload)
         # Renvoie le dernier enregistrement créé pour ce webhook (la nouvelle tentative).
@@ -674,7 +711,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         Toujours company-scoped.
         """
         webhook = self.get_object()  # lève 404 si mauvaise société
-        test_event = 'webhook.test'
+        test_event = delivery_service.EVENEMENT_ESSAI
         test_payload = {
             'event': test_event,
             'webhook_id': webhook.id,

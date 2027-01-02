@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Zap } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import portailApi from '../../../api/portailApi'
 import { Card, EmptyState, Spinner } from '../../../ui'
 import EchecChargement from './EchecChargement'
-import { formatDate } from '../../../lib/format'
+import { formatDate, formatNumber } from '../../../lib/format'
 
 /* ============================================================================
    ADOC140 (D-ADOC-1) — « Ma consommation » du portail client.
@@ -86,6 +87,15 @@ export default function PortailClientConsommation() {
           ? 'Aucune alerte ouverte'
           : `${alertes} alerte${alertes > 1 ? 's' : ''} ouverte${alertes > 1 ? 's' : ''}`}
       </p>
+      {alertes > 0 && (
+        // F6 — le serveur n'envoie que le nombre : dire ce qu'est une alerte et quoi faire.
+        <p className="text-sm">
+          Une alerte signale que votre installation produit moins que prévu.{' '}
+          <Link to="/portail/client/sav" className="inline-flex min-h-11 items-center text-primary underline sm:min-h-0">
+            Prévenez le service après-vente
+          </Link>.
+        </p>
+      )}
 
       {/* AMON6 — les relevés servis (manuels, import) s'affichent quel que
           soit le fournisseur ; « non raccordé » seulement sans aucun relevé. */}
@@ -118,7 +128,7 @@ export default function PortailClientConsommation() {
                 <tr key={`${p.date}-${p.period_days}`}>
                   <td className="py-1">{formatDate(p.date)}</td>
                   <td className="py-1 text-right">{p.period_days != null ? `${p.period_days} j` : '—'}</td>
-                  <td className="py-1 text-right">{p.energy_kwh}</td>
+                  <td className="py-1 text-right">{formatNumber(p.energy_kwh, { maxDecimals: 2 })}</td>
                 </tr>
               ))}
             </tbody>

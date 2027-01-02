@@ -167,6 +167,10 @@
         ],
         "rendez_vous_minutes": 60,
         "faites_nb": 1,
+        "appels_ramadan": {
+          "debut": "09:00",
+          "fin": "15:00"
+        },
         "charge": {
           "taches": 2,
           "restantes_minutes": 75,

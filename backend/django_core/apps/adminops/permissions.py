@@ -30,6 +30,7 @@ class IsTaqinorSupportOuAdministrateur(BasePermission):
     """NTADM23/24 — réservé staff Taqinor (`is_taqinor_support`, NTADM22 hors
     périmètre = pas encore de champ dédié) OU l'Administrateur du tenant
     lui-même. Repli : superuser Django = staff Taqinor de facto."""
+    admet_support_sans_role = True  # REP-3
 
     def has_permission(self, request, view):
         user = request.user

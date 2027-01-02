@@ -781,11 +781,14 @@ describe('Raccord F2 — Un projet : le menu ⋯ d\'une ligne passe par le gesti
     await user.click(within(dialogue).getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(within(etape).queryByRole('button', { name: 'Devis Settat' })).toBeNull())
     expect(api.supprimerTache).toHaveBeenCalledWith(20)
+    expect(await screen.findByText('12 sur 19')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
     // A7 : « Annuler » défait le geste côté serveur (le DELETE a rendu `geste_id`), jamais `restaurer/`.
     await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(94))
     expect(api.restaurerTache).not.toHaveBeenCalled()
     expect(await within(etape).findByRole('button', { name: 'Devis Settat' })).toBeInTheDocument()
+    expect(screen.getByText('12 sur 20')).toBeInTheDocument()
+    expect(api.lireVueProjet).toHaveBeenCalledTimes(1) // jamais relue : une lecture lente remettrait un état dépassé
   })
 
   it('CONC — faite sur un autre écran : « Plus tard » est refusé, dit une seule fois, la vue se relit', async () => {

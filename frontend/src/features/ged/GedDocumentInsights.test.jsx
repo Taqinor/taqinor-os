@@ -16,7 +16,9 @@ const H = vi.hoisted(() => ({
   // ERR-QAH-GED-DETAILS-CRASH-PERMISSIONS — le backend réel renvoie
   // `{"lignes":[…]}` (ni tableau, ni paginé), pas un tableau brut.
   getPermissionsEffectives: vi.fn(() => Promise.resolve({
-    data: { lignes: [{ type: 'utilisateur', id: 5, label: 'Sami', niveau: 'lecture', source: 'heritage_dossier' }] },
+    data: { lignes: [{ type: 'utilisateur', id: 5, label: 'Sami', niveau: 'lecture', source: 'heritage_dossier', voit: true },
+      { type: 'utilisateur', id: 6, label: 'Nora', niveau: null, source: 'aucune', voit: true },
+      { type: 'utilisateur', id: 7, label: 'Omar', niveau: null, source: 'aucune', voit: false }] },
   })),
   exportCsv: vi.fn(() => Promise.resolve({ data: 'csv,content' })),
   toggleFavori: vi.fn(() => Promise.resolve({ data: { favori: true } })),
@@ -200,6 +202,9 @@ describe('WIR70 GedDocumentInsights', () => {
     // Rendu correct des lignes ACL issues de `{lignes:[…]}`, pas de crash.
     expect(await screen.findByText('Sami')).toBeInTheDocument()
     expect(within(screen.getByTestId('ged-acl')).getByText('Lecture')).toBeInTheDocument()
+    // Sans règle posée, on dit ce que la personne voit vraiment, pas « Aucun accès » à tous.
+    expect(within(screen.getByText('Nora').closest('li')).getByText('Peut l’ouvrir')).toBeInTheDocument()
+    expect(within(screen.getByText('Omar').closest('li')).getByText('Aucun accès')).toBeInTheDocument()
     expect(screen.queryByText(/Une erreur est survenue/)).not.toBeInTheDocument()
   })
 

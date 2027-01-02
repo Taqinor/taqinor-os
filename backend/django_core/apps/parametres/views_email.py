@@ -37,7 +37,7 @@ from .requetes_strictes import (
 )
 from .serializers_email import CHAMPS_TEXTE, CHAMPS_TRADUITS, EmailTemplateSerializer
 from .views_apercu_emails import ApercuEmailsMixin
-from .views_common import SettingsAuditedMixin
+from .views_common import SettingsAuditedMixin, societe_exigee
 
 READ_ACTIONS = ['list', 'retrieve', 'effective']
 
@@ -127,6 +127,10 @@ class EmailTemplateViewSet(ApercuEmailsMixin, SettingsAuditedMixin, TenantMixin,
         # Technicien/Commercial responsable n'y écrivent plus.
         return [IsAdminOrResponsableTier(),
                 HasPermissionOrLegacy('parametres_modifier')()]
+
+    def perform_create(self, serializer):
+        societe_exigee(self.request)
+        super().perform_create(serializer)
 
     def _audit(self, field, label, old, new):
         company = self.request.user.company if (

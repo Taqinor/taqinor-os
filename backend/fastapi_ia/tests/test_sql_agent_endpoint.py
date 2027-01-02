@@ -310,7 +310,7 @@ class QueryConfirmLoopTests(unittest.TestCase):
             return {"answer": "ok", "sql_query": "", "data": None}
         for me, attendu in (({"ok": True, "status": 200, "data": {"portee": "portail_client"}}, 403),
                             ({"ok": False, "status": 0, "error": "indisponible"}, 403),
-                            ({"ok": True, "status": 200, "data": {"portee": "interne"}}, 200)):
+                            ({"ok": True, "status": 200, "data": {"portee": "interne", "role": 7}}, 200)):
             with mock.patch.object(_at, "_django_call", lambda *a, _me=me, **k: _me), \
                     mock.patch.object(_ep.sql_agent_service, "query", fake_query), \
                     self.assertLogs("app.core.security", "WARNING") if attendu == 403 else contextlib.nullcontext():
@@ -1166,7 +1166,7 @@ class ContexteEcranAic9Tests(unittest.TestCase):
     `touche_id`, `diagnostic` borne ; en-tete de tour pose par le serveur,
     prenom et role lus par la SEULE lecture de /auth/me/."""
 
-    ME = {"portee": "interne", "first_name": "Prénom-test",
+    ME = {"portee": "interne", "role": 7, "first_name": "Prénom-test",
           "role_nom": "Commercial", "permissions": ["crm_voir"]}
 
     def setUp(self):

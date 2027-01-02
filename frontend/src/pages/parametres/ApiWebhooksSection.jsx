@@ -21,6 +21,32 @@ import useBrouillonGarde from './useBrouillonGarde'
 import useRefusCreation from './useRefusCreation'
 import { ErreursChamps } from './valeursAvant'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import { apiErrorMessage } from '../../lib/apiError'
+
+const libelleDe = (choix, code) => choix.find(c => c.code === code)?.label ?? code
+const libellesDe = (choix, codes) => codes.map(code => libelleDe(choix, code)).join(', ')
+
+const REFUS_DU_ROLE = /^(?:Portée non détenue|Évènement non détenu) : (.+)$/
+
+/* Le refus « Portée non détenue : read:leads » redit avec les libellés de l'écran ;
+   toute autre erreur est rendue telle quelle. */
+function refusEnClair(e, catalogue) {
+  const data = e?.response?.data
+  const dits = {}
+  for (const champ of ['scopes', 'events']) {
+    const codes = (Array.isArray(data?.[champ]) ? data[champ] : []).map(m => REFUS_DU_ROLE.exec(m)?.[1])
+    if (!codes.length || codes.includes(undefined)) continue
+    const noms = codes.map(code => `« ${libelleDe(catalogue[champ], code)} »`).join(', ')
+    const un = codes.length === 1
+    dits[champ] = champ === 'scopes'
+      ? `Votre rôle n'a pas ${un ? 'le droit' : 'les droits'} ${noms}. Demandez-${un ? 'le' : 'les'} à un Directeur.`
+      : `Votre rôle ne permet pas ${un ? "l'évènement" : 'les évènements'} ${noms}. Demandez ce droit à un Directeur.`
+  }
+  if (!Object.keys(dits).length) return e
+  // `api/axios.js` a déjà affiché le refus brut, avec son texte pour id : le même id le remplace.
+  toast.error(Object.values(dits).join(' '), { id: apiErrorMessage(e) })
+  return { ...e, response: { ...e.response, data: { ...data, ...dits } } }
+}
 
 // Bloc « copier une fois » : affiche un secret généré avec un bouton copier.
 function RevealOnce({ label, value, onDismiss }) {
@@ -305,7 +331,7 @@ function InteractiveConsole() {
             <div className="flex flex-col gap-2">
               {paths.map(([chemin, ops]) => (
                 <details key={chemin} className="rounded-lg border border-border p-2">
-                  <summary className="cursor-pointer text-xs font-medium">
+                  <summary className="cursor-pointer max-sm:py-3.5 text-xs font-medium">
                     {Object.keys(ops).map(m => m.toUpperCase()).join(', ')} <code>{chemin}</code>
                   </summary>
                   <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
@@ -369,7 +395,8 @@ function MonitoringDashboard() {
     <CarteSection>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionTitle icon={<Activity className="size-4" />} label="Monitoring des intégrations" />
-          <Segmented options={FENETRE_OPTIONS} value={jours} onChange={setJours} size="sm" />
+          <Segmented options={FENETRE_OPTIONS} value={jours} onChange={setJours} size="sm"
+            className="max-sm:[&>button]:h-11" />
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
           Volume d’appels, taux d’erreur et latence sur la fenêtre choisie, santé des
@@ -540,7 +567,7 @@ export default function ApiWebhooksSection() {
       setNewKeyLabel(''); setNewKeyScopes([]); setNewKeyEnv('live')
       refusCle.effacer()
       loadAll()
-    } catch (e) { if (!refusCle.noter(e, ['label', 'scopes', 'environnement'])) toastErreurNonAffichee(e, 'Création impossible.') }
+    } catch (e) { if (!refusCle.noter(refusEnClair(e, catalogue), ['label', 'scopes', 'environnement'])) toastErreurNonAffichee(e, 'Création impossible.') }
   }
   // NTAPI23 — rotation sans coupure : nouvelle clé + grace period sur l'ancienne.
   const rotateKey = (k) => setPendingAction({
@@ -555,7 +582,7 @@ export default function ApiWebhooksSection() {
         const r = await publicapiApi.rotateKey(k.id)
         setRevealedKey(r.data.key)
         loadAll()
-      } catch (e) { toastErreurNonAffichee(e, 'Rotation impossible.') }
+      } catch (e) { toastErreurNonAffichee(refusEnClair(e, catalogue), 'Rotation impossible.') }
     },
   })
   const toggleDeliveries = async (webhookId) => {
@@ -610,11 +637,11 @@ export default function ApiWebhooksSection() {
       setNewHookUrl(''); setNewHookLabel(''); setNewHookEvents([])
       refusHook.effacer()
       loadAll()
-    } catch (e) { if (!refusHook.noter(e, ['target_url', 'label', 'events'])) toastErreurNonAffichee(e, 'Création impossible.') }
+    } catch (e) { if (!refusHook.noter(refusEnClair(e, catalogue), ['target_url', 'label', 'events'])) toastErreurNonAffichee(e, 'Création impossible.') }
   }
   const toggleWebhook = async (h) => {
     try { await publicapiApi.updateWebhook(h.id, { enabled: !h.enabled }); loadAll() }
-    catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
+    catch (e) { toastErreurNonAffichee(refusEnClair(e, catalogue), 'Modification impossible.') }
   }
   const rotateSecret = (h) => setPendingAction({
     severity: 'high',
@@ -641,7 +668,8 @@ export default function ApiWebhooksSection() {
   }
 
   return (
-    <>
+    // Au téléphone, chaque bouton et chaque champ de l'écran fait 44 px de haut.
+    <div className="contents max-sm:[--control-h:2.75rem] max-sm:[--control-h-sm:2.75rem]">
       {/* ── Clés API ── */}
       <CarteSection>
           <SectionTitle icon={<KeyRound className="size-4" />} label="Clés d'API" />
@@ -676,7 +704,7 @@ export default function ApiWebhooksSection() {
             <ErreurChamp champ="label" />
             <div className="mt-2 flex flex-wrap gap-3">
               {catalogue.scopes.map(s => (
-                <label key={s.code} className="flex items-center gap-2 text-sm">
+                <label key={s.code} className="flex max-sm:min-h-11 items-center gap-2 text-sm">
                   <Checkbox
                     checked={newKeyScopes.includes(s.code)}
                     onCheckedChange={() => toggle(newKeyScopes, setNewKeyScopes, s.code)} />
@@ -690,10 +718,10 @@ export default function ApiWebhooksSection() {
             <RadioGroup
               value={newKeyEnv} onValueChange={setNewKeyEnv}
               className="mt-2 flex flex-row gap-4">
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex max-sm:min-h-11 items-center gap-2 text-sm">
                 <RadioGroupItem value="live" id="key-env-live" /> Live (données réelles)
               </label>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex max-sm:min-h-11 items-center gap-2 text-sm">
                 <RadioGroupItem value="test" id="key-env-test" /> Test (bac à sable de démo)
               </label>
             </RadioGroup>
@@ -718,11 +746,18 @@ export default function ApiWebhooksSection() {
                     <span className="font-medium">{k.label}</span>
                     {!k.enabled && <Badge variant="secondary">Révoquée</Badge>}
                     {k.enabled && k.auteur_desactive && <Badge variant="secondary">Coupée : le compte de {k.created_by_nom || 'son auteur'} est désactivé</Badge>}
+                    {k.enabled && !k.auteur_desactive && k.portees_coupees?.length > 0 && (
+                      <Badge variant="secondary">
+                        {k.portees_coupees.length === (k.scopes || []).length
+                          ? `Coupée — le rôle de ${k.created_by_nom || 'son auteur'} ne permet plus cette clé. Un Directeur peut lui redonner ce droit.`
+                          : `Droits coupés : ${libellesDe(catalogue.scopes, k.portees_coupees)} — le rôle de ${k.created_by_nom || 'son auteur'} ne les permet plus. Un Directeur peut lui redonner ce droit.`}
+                      </Badge>
+                    )}
                     {k.environnement === 'test' && <Badge tone="info">Test</Badge>}
                     {k.expire_le && <Badge tone="outline">Rotation en cours — expire {new Date(k.expire_le).toLocaleDateString()}</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    <code>{k.prefix}…</code> · {(k.scopes || []).join(', ') || 'aucun droit'}
+                    <code>{k.prefix}…</code> · {libellesDe(catalogue.scopes, k.scopes || []) || 'aucun droit'}
                     {' · '}dernier usage : {k.last_used_at ? formatDateTime(k.last_used_at) : 'jamais'}
                   </div>
                 </div>
@@ -771,7 +806,7 @@ export default function ApiWebhooksSection() {
             </div>
             <div className="mt-2 flex flex-wrap gap-3">
               {catalogue.events.map(ev => (
-                <label key={ev.code} className="flex items-center gap-2 text-sm">
+                <label key={ev.code} className="flex max-sm:min-h-11 items-center gap-2 text-sm">
                   <Checkbox
                     checked={newHookEvents.includes(ev.code)}
                     onCheckedChange={() => toggle(newHookEvents, setNewHookEvents, ev.code)} />
@@ -803,8 +838,15 @@ export default function ApiWebhooksSection() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-medium">{h.label || h.target_url}</div>
+                    {h.evenements_coupes?.length > 0 && (
+                      <Badge variant="secondary">
+                        {h.evenements_coupes.length === (h.events || []).length
+                          ? "Coupé — le rôle de la personne qui l'a créé ne permet plus cet abonnement. Un Directeur peut lui redonner ce droit."
+                          : `Évènements coupés : ${libellesDe(catalogue.events, h.evenements_coupes)} — le rôle de la personne qui l'a créé ne les permet plus. Un Directeur peut lui redonner ce droit.`}
+                      </Badge>
+                    )}
                     <div className="break-all text-xs text-muted-foreground">
-                      {h.target_url} · {(h.events || []).join(', ') || 'aucun évènement'}
+                      {h.target_url} · {libellesDe(catalogue.events, h.events || []) || 'aucun évènement'}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -833,7 +875,7 @@ export default function ApiWebhooksSection() {
                       <div key={d.id}
                         className="flex flex-wrap items-center justify-between gap-2 rounded bg-background px-2 py-1 text-xs">
                         <span>
-                          {d.event} — <Badge tone={d.status === 'success' ? 'success' : 'danger'}>{d.status}</Badge>
+                          {libelleDe(catalogue.events, d.event)} — <Badge tone={d.status === 'success' ? 'success' : 'danger'}>{d.status}</Badge>
                           {' '}{formatDateTime(d.created_at)}
                           {d.response_status ? ` · HTTP ${d.response_status}` : ''}
                         </span>
@@ -872,6 +914,6 @@ export default function ApiWebhooksSection() {
         loading={actionLoading}
         onConfirm={runPendingAction}
       />
-    </>
+    </div>
   )
 }

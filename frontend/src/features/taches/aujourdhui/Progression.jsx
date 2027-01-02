@@ -86,7 +86,9 @@ export default function Progression({ donnees, onRythme }) {
   const objectif = donnees?.objectif
   const progression = donnees?.progression
   if (!objectif || !progression) return null
-  const { compte, detail } = textesProgression(objectif, progression)
+  // un jour non travaillé n'a pas d'objectif (accord du 02/01/2027, point 2) : « 2 faites », jamais « 2 sur 5 »
+  const duJour = donnees.jour_ouvre === false ? { ...objectif, nb: null } : objectif
+  const { compte, detail } = textesProgression(duJour, progression)
   return (
     <>
       <button
@@ -98,14 +100,14 @@ export default function Progression({ donnees, onRythme }) {
         aria-label={`${compte}${detail}. Détail de la journée`}
         onClick={() => setOuverte((v) => !v)}
       >
-        <AnneauProgression faites={progression.faites} objectif={objectifChiffre(objectif) ? objectif.nb : 0} />
+        <AnneauProgression faites={progression.faites} objectif={objectifChiffre(duJour) ? duJour.nb : 0} />
         <span>
           <span className="progression-compte chiffres">{compte}</span>
           {detail ? <span className="progression-detail chiffres">{detail}</span> : null}
         </span>
       </button>
       <div id={identifiant} hidden={!ouverte}>
-        {ouverte ? <Faits objectif={objectif} progression={progression} onRythme={onRythme} /> : null}
+        {ouverte ? <Faits objectif={duJour} progression={progression} onRythme={onRythme} /> : null}
       </div>
     </>
   )

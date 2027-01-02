@@ -266,7 +266,8 @@ class JournalDUnImportTests(_Journal):
     def test_regle_d_automatisation(self):
         self._lu(self._importer(automation_rules=[{
             'nom': 'Relance', 'trigger_type': 'devis_accepted',
-            'action_type': 'send_email'}]), 'Relance', '', 'send_email')
+            'action_type': 'send_email',
+            'action_config': {'body': 'Bonjour'}}]), 'Relance', '', 'send_email')
 
     def test_texte_des_documents(self):
         self._lu(self._importer(document_templates={'bpa_mention': 'Lu et accepté'}),

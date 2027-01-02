@@ -88,3 +88,25 @@ def local_password_login_blocked(user) -> bool:
     except Exception:
         logger.warning("selectors.local_password_login_blocked : erreur ignorée (mode dégradé)", exc_info=True)
         return False
+
+
+def permissions_avant_urgence(user):
+    """Les permissions que ``user`` portait avant l'accès d'urgence en cours, ou
+    ``None`` hors accès d'urgence (et pour qui était déjà administrateur). Ce
+    qu'il donne ou crée pendant l'accès lui survit : jamais plus que celles-ci."""
+    if getattr(user, 'fin_acces_urgence', True) is None or not getattr(user, 'pk', None):
+        return None  # lu avec le compte (``cookie_auth``) : aucun octroi ouvert
+    from django.utils import timezone
+
+    from .models import BreakGlassGrant
+    from apps.roles.services import role_for_company
+    octroi = BreakGlassGrant.objects.filter(
+        user_id=user.pk, revoque_le__isnull=True,
+        active_jusqu_a__gt=timezone.now()).order_by('created_at', 'pk').first()
+    if octroi is None or user.is_superuser:
+        return None
+    role = role_for_company(octroi.role_id_avant, octroi.company_id)
+    if role is None:
+        return None if octroi.role_legacy_avant == 'admin' else []
+    permissions = list(role.permissions or [])
+    return None if 'roles_gerer' in permissions else permissions

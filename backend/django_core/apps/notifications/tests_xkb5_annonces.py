@@ -352,6 +352,128 @@ class AnnonceApiTests(TestCase):
         self.assertEqual(annonce.auteur_id, self.admin.pk)
 
 
+class CorrectionDeBrouillonTests(TestCase):
+    """D1 — un brouillon se corrige, une annonce publiée se remplace."""
+    URL = '/api/django/notifications/annonces/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.company = _make_company('CorrigeCo')
+        self.api = APIClient()
+        self.api.force_authenticate(
+            _make_user(self.company, 'corrige_admin', role_legacy='admin'))
+
+    def test_seul_le_brouillon_se_corrige(self):
+        annonce = Annonce.objects.create(company=self.company, titre='Avant')
+        url = f'{self.URL}{annonce.pk}/'
+        rep = self.api.patch(url, {'titre': 'Après'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.api.post(f'{url}publier/')
+        for verbe in (self.api.patch, self.api.put):
+            rep = verbe(url, {'titre': 'Trop tard'}, format='json')
+            self.assertEqual(rep.status_code, 409, rep.data)
+            self.assertIn('detail', rep.data)
+        rep = self.api.patch(url, {'titre': ''}, format='json')
+        self.assertEqual(rep.status_code, 400, rep.data)
+        annonce.refresh_from_db()
+        self.assertEqual(annonce.titre, 'Après')
+
+    def test_le_compte_annonce_est_celui_de_l_envoi(self):
+        """D3 — le nombre vient du serveur, de la société seule."""
+        _make_user(self.company, 'corrige_collegue')
+        ailleurs = _make_company('AilleursCompte')
+        _make_user(ailleurs, 'compte_ailleurs')
+        annonce = Annonce.objects.create(company=self.company, titre='Combien')
+        url = f'{self.URL}{annonce.pk}/nombre-destinataires/'
+        self.assertEqual(self.api.get(url).data, {'nombre': 2})
+        # L'auteur n'est pas prévenu de sa propre annonce.
+        Annonce.objects.filter(pk=annonce.pk).update(
+            auteur=User.objects.get(username='corrige_collegue'))
+        self.assertEqual(self.api.get(url).data, {'nombre': 1})
+        autre = Annonce.objects.create(company=ailleurs, titre='Autre')
+        self.assertEqual(self.api.get(
+            f'{self.URL}{autre.pk}/nombre-destinataires/').status_code, 404)
+        self.api.force_authenticate(_make_user(self.company, 'corrige_simple'))
+        self.assertEqual(self.api.get(url).status_code, 403)
+
+
+class JoursDAnnonceTests(TestCase):
+    """D4 — on choisit un jour : l'annonce part à 8 h à Casablanca."""
+    URL = '/api/django/notifications/annonces/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.company = _make_company('JourCo')
+        self.api = APIClient()
+        self.api.force_authenticate(
+            _make_user(self.company, 'jour_admin', role_legacy='admin'))
+        _make_user(self.company, 'jour_equipe')
+
+    @staticmethod
+    def a(jour, heure, minute=0):
+        from datetime import datetime
+        from unittest import mock
+        from zoneinfo import ZoneInfo
+        instant = datetime(2099, 1, jour, heure, minute,
+                           tzinfo=ZoneInfo('Africa/Casablanca'))
+        return mock.patch('django.utils.timezone.now', return_value=instant)
+
+    def creer(self, **corps):
+        return self.api.post(self.URL, {'titre': 'T', **corps}, format='json')
+
+    def test_part_a_8_h_et_une_seule_fois(self):
+        from .sweeps import _sweep_annonces_due
+        rep = self.creer(jour_publication='2099-01-12')
+        self.assertEqual(rep.status_code, 201, rep.data)
+        self.assertEqual(rep.data['jour_publication'], '2099-01-12')
+        for heure, minute, attendu in ((7, 30, 0), (8, 0, 1), (8, 30, 0)):
+            with self.a(12, heure, minute):
+                self.assertEqual(_sweep_annonces_due(self.company), attendu)
+        self.assertEqual(Notification.objects.filter(
+            event_type=EventType.ANNONCE_PUBLISHED).count(), 2)
+
+    def test_jamais_un_jour_passe_et_le_jour_se_retire(self):
+        with self.a(12, 9):
+            for jour in ('2099-01-11', '2099-01-12'):
+                rep = self.creer(jour_publication=jour)
+                self.assertEqual(rep.status_code, 400, rep.data)
+                self.assertIn('jour_publication', rep.data)
+            rep = self.creer(jour_publication='2099-01-13')
+            self.assertEqual(rep.status_code, 201, rep.data)
+            url = f"{self.URL}{rep.data['id']}/"
+            rep = self.api.patch(
+                url, {'jour_publication': None}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            self.assertIsNone(rep.data['date_publication'])
+
+    def test_le_dernier_jour_suit_la_publication(self):
+        """D5 — fin de journée à Casablanca, après le jour de départ."""
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        with self.a(12, 9):
+            for corps in ({'jour_publication': '2099-01-20',
+                           'jour_fin': '2099-01-20'},
+                          {'jour_fin': '2099-01-11'}):
+                rep = self.creer(**corps)
+                self.assertEqual(rep.status_code, 400, rep.data)
+                self.assertIn('jour_fin', rep.data)
+            rep = self.creer(
+                jour_publication='2099-01-20', jour_fin='2099-01-21')
+        self.assertEqual(rep.status_code, 201, rep.data)
+        self.assertEqual(rep.data['jour_fin'], '2099-01-21')
+        annonce = Annonce.objects.get(pk=rep.data['id'])
+        self.assertEqual(annonce.date_expiration, datetime(
+            2099, 1, 21, 23, 59, 59, tzinfo=ZoneInfo('Africa/Casablanca')))
+        url = f'{self.URL}{annonce.pk}/'
+        rep = self.api.patch(
+            url, {'jour_publication': '2099-01-22'}, format='json')
+        self.assertEqual(rep.status_code, 400, rep.data)
+        with self.a(22, 9):
+            self.assertEqual(
+                self.api.post(f'{url}publier/').status_code, 409)
+        self.assertEqual(Notification.objects.count(), 0)
+
+
 class AnnonceDatesAncienneRfc3339Tests(TestCase):
     """api-fuzz-full : une date ancienne était rendue avec le décalage
     historique du fuseau local (``-00:30:20``), invalide en RFC 3339."""

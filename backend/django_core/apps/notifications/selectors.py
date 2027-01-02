@@ -214,7 +214,10 @@ def superior_contact_status(company, link):
         ).select_related('recipient').order_by('-created_at'))
     if not notifs:
         return {'requested': False}
-    seen_by = [n.recipient.username for n in notifs if n.read]
+    # D-PP-33 — une ligne classée d'office à la mise en ligne n'a pas été lue :
+    # elle porte alors la même heure « lue » et « vue ».
+    seen_by = [n.recipient.username for n in notifs if n.read and not (
+        n.terminee_le == n.created_at and n.read_at == n.vue_le)]
     return {
         'requested': True,
         'seen': bool(seen_by),

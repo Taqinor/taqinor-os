@@ -86,6 +86,7 @@ class AnnoncePublierSerializer(drf_serializers.Serializer):
 class AnnonceProduitListView(APIView):
     """GET — mes annonces (non lues d'abord) ; POST — publication (éditeur)."""
 
+    admet_support_sans_role = True  # REP-3 : l'éditeur publie sans rôle
     permission_classes = [IsAuthenticatedInterne]
     serializer_class = AnnonceProduitSerializer
     parser_classes = [JSONParser]
