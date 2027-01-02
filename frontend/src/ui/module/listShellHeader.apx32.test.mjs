@@ -94,7 +94,10 @@ test('(b) Calendrier et Carte rendent les mêmes états vide/chargement', () => 
 test('(c) la balance âgée n’a plus de marge en style inline', () => {
   const src = read('pages/reporting/BalanceAgeePage.jsx')
   assert.doesNotMatch(src, /style=\{\{ marginBottom/)
-  assert.match(src, /className="page-header mb-5"/)
+  // L5 Reporting (01/2027) : l'écran passe par l'en-tête UNIQUE de l'app, qui
+  // porte sa propre marge (même bascule que (e) pour la GED).
+  assert.match(src, /import \{ PageHeader \} from '\.\.\/\.\.\/ui\/PageHeader'/)
+  assert.match(src, /<PageHeader title="Balance âgée"/)
 })
 
 test('(d) ApprobationPage n’a plus un seul style inline en px', () => {

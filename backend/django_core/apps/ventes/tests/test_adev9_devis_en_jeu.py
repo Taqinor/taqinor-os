@@ -147,6 +147,9 @@ class SignesEnVigueurParcoursTests(TestCase):
         lead = Lead.objects.create(
             company=self.company, nom='Lead ADEV46', stage=stages.SIGNED,
             owner=self.user)
+        # D3 — la vélocité part du premier contact noté (pas de la création).
+        Lead.objects.filter(pk=lead.pk).update(
+            first_contacted_at=timezone.now())
         self.v1 = make_devis(self.company, self.user, client, 'DEV-ADEV46-01')
         Devis.objects.filter(pk=self.v1.pk).update(lead=lead)
         self.api = APIClient()

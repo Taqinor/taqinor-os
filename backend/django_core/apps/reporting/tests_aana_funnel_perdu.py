@@ -67,7 +67,8 @@ class TestSignePerduExclu(TestCase):
 
     def test_signe_perdu_exclu_partout(self):
         # Rapport ventes : funnel SIGNED = 1 (le perdu exclu), gagnés = 1.
-        resp = self.api.get(f'{BASE}/reports/sales/?compare=prev')
+        resp = self.api.get(
+            f'{BASE}/reports/sales/?compare=prev&from={date.today().replace(day=1)}')
         self.assertEqual(resp.status_code, 200)
         funnel = {f['stage']: f['count'] for f in resp.data['funnel']}
         self.assertEqual(funnel[stages.SIGNED], 1)
@@ -103,14 +104,14 @@ class TestSignePerduExclu(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['rows'][0]['win_rate_pct'], taux)
 
-        # Cohortes : 1 signé, LE même taux.
+        # Cohortes : aucun devis envoyé, donc aucun taux (D3).
         resp = self.api.get(f'{BASE}/insights/cohorts/')
         self.assertEqual(resp.status_code, 200)
         cle = aujourd_hui_local().strftime('%Y-%m')
         cohorte = next(c for c in resp.data['cohorts'] if c['cohorte'] == cle)
         self.assertEqual(cohorte['nb_leads'], 3)
-        self.assertEqual(cohorte['nb_signes'], 1)
-        self.assertEqual(cohorte['taux_signature'], taux)
+        self.assertEqual(cohorte['devis_envoyes'], 0)
+        self.assertIsNone(cohorte['taux_signature'])
 
         # Gain/perte par source : 1 gagné, le perdu compté perdu.
         resp = self.api.get(f'{BASE}/commercial/win-loss-by-source/')

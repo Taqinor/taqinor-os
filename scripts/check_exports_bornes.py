@@ -32,7 +32,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-DECLENCHEURS = {"build_xlsx_response", "workbook_bytes", "build_backup_zip"}
+# ``octets_xlsx`` : constructeur du reporting SANS plafond (pièces jointes) ;
+# ``reponse_xlsx`` / ``export_xlsx`` du même module sont bornés à la source.
+DECLENCHEURS = {"build_xlsx_response", "workbook_bytes", "build_backup_zip",
+                "octets_xlsx"}
 BORNE = "should_async_export"
 RACINES = ("apps", "core", "authentication")
 
@@ -61,39 +64,7 @@ EXCEPTIONS: dict = {
     'backend/django_core/apps/parametres/glossaire_export.py::construire_classeur': (
         '2026-10-09',
         'glossaire de paramètres : volume fixe borné par le code, indépendant des données de la société'),
-    'backend/django_core/apps/reporting/archive.py::_xlsx_export': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/balance_export.py::balance_agee_export': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/insights.py::_maybe_xlsx': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
     'backend/django_core/apps/reporting/rapport_abonnements.py::rendre_abonnement': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/rapport_builder.py::RapportDefinitionViewSet.export': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/reports.py::_maybe_xlsx': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/reports_field.py::field_service_report': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/sav_pivot.py::sav_tickets_pivot': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/sav_sla.py::_maybe_xlsx': (
         '2026-10-09',
         'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
         'par le propriétaire reporting'),
@@ -102,10 +73,6 @@ EXCEPTIONS: dict = {
         'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
         'par le propriétaire reporting'),
     'backend/django_core/apps/reporting/scheduled_reports.py::_rendre_saved_query': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/technicien_scorecard.py::technicien_scorecard': (
         '2026-10-09',
         'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
         'par le propriétaire reporting'),
