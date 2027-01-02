@@ -60,6 +60,16 @@ export const RAISONS_CLASSER = [
 // demandent un contact noté.
 export const RAISONS_SANS_CONTACT = RAISONS_FROID.filter(([code]) => ['faux_numero', 'doublon', 'test'].includes(code))
 
+/** La ligne repliée de la pièce Équipe (écran étroit) : les retards SERVIS d'abord, puis le nombre de personnes ;
+ *  aucun retard servi, aucun signe ni mot sur les retards. */
+export function resumeEquipe(lignes) {
+  const servis = lignes.map((l) => l.retards).filter((n) => typeof n === 'number')
+  const n = servis.reduce((a, b) => a + b, 0)
+  const personnes = `${lignes.length} ${lignes.length > 1 ? 'personnes' : 'personne'}`
+  if (servis.length === 0) return { etat: null, texte: personnes }
+  return { etat: n > 0 ? 'surveiller' : 'ok', texte: `${n > 0 ? `${n} ${n > 1 ? 'retards' : 'retard'}` : 'à l’heure'}, ${personnes}` }
+}
+
 /* L5S-161 — l'adresse du contrôle en page entière : la route du cockpit, sans entrée de plus au module. */
 export const ADRESSE_CONTROLE = '/crm/cockpit?vue=controle'
 

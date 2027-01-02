@@ -278,8 +278,8 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
       await screen.findByTestId('controle-verdict')
       expect(within(screen.getByTestId('cockpit-controle-suivi')).getByTestId('controle-suivi-panel'))
         .toBeInTheDocument()
-      // Sous 1280 px : replié sur une ligne (le verdict et ses retards servis), puis son bandeau.
-      const bloc = await screen.findByRole('button', { name: /^Contrôle (Tout va bien|À surveiller|En alerte)/ })
+      // Sous 1280 px : replié sur une ligne (le signe du verdict et les points à voir), puis son bandeau.
+      const bloc = await screen.findByRole('button', { name: /^Contrôle : (\d+ points? à voir|rien à signaler|à surveiller)$/ })
       expect(bloc).toHaveAttribute('aria-expanded', 'false')
       fireEvent.click(bloc)
       expect(screen.getByRole('button', { name: 'Voir le détail' })).toHaveAttribute('aria-expanded', 'false')
@@ -401,7 +401,7 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     const controle = within(screen.getByTestId('cockpit-controle-suivi'))
     expect(await controle.findByText(INDISPONIBLE)).toBeInTheDocument()
     // Replié, son résumé dit déjà la panne ; « Réessayer » est à un clic.
-    fireEvent.click(screen.getByRole('button', { name: 'Contrôle Indisponible' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Contrôle : indisponible, réessayer' }))
     expect(controle.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 

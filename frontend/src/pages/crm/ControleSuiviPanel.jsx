@@ -45,7 +45,7 @@ import {
 } from '../../features/crm/relances/controle/DetailControle'
 import PageControle from '../../features/crm/relances/controle/PageControle'
 import PanneauControle from '../../features/crm/relances/controle/PanneauControle'
-import { usePublierPoints } from '../../features/crm/relances/controle/pointsControle'
+import { pointsDuControle, usePublierPoints } from '../../features/crm/relances/controle/pointsControle'
 import { Frise } from '../../features/crm/relances/controle/ListesControle'
 import SigneEtat from '../../features/crm/relances/SigneEtat'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
@@ -156,12 +156,16 @@ export default function ControleSuiviPanel({
   // Ouvert par-dessus la file, c'est la pièce dessous qui tient le compte du rail.
   usePublierPoints(donnees, !panne && !depart && ownerId === null && segment === null)
 
-  // Le résumé d'une ligne du bloc replié (écran étroit) : le niveau et les retards SERVIS.
-  const mot = MOTS_NIVEAU[donnees?.verdict?.niveau]
-  const retards = Number(donnees?.exceptions?.en_retard?.total) || 0
-  const servi = mot ? [mot, retards > 0 && `${nombre(retards)} en retard`].filter(Boolean).join(' · ') : null
-  const resume = panne ? 'Indisponible' : servi
-  useEffect(() => { onResume?.(resume) }, [resume, onResume])
+  // L5S-160 — la ligne du bloc replié (écran étroit) : le signe du niveau SERVI et le compte du rail. Aucun point mais
+  // un niveau qui n'est pas « ok » (une tâche qui attend) : son mot, jamais « rien à signaler ».
+  const niveauServi = donnees?.verdict?.niveau
+  const points = donnees ? pointsDuControle(donnees) : 0
+  const etatResume = panne ? null : ETATS[niveauServi] ?? null
+  const resume = panne ? 'indisponible, réessayer'
+    : !MOTS_NIVEAU[niveauServi] ? null
+      : points > 0 ? `${nombre(points)} ${pl(points, 'point à voir', 'points à voir')}`
+        : niveauServi === 'ok' ? 'rien à signaler' : MOTS_NIVEAU[niveauServi].toLowerCase()
+  useEffect(() => { onResume?.(resume && { etat: etatResume, texte: resume }) }, [etatResume, resume, onResume])
 
   // AGR543 — le titre dit le segment SERVI (écho du serveur), jamais le choix
   // local seul : un refus ou une réponse en retard ne ment pas sur le filtre.

@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent, cleanup, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
+import { resumeEquipe } from './libellesSuivi'
 import DispositionSuivi, { EquipeSuivi } from './ColonneSuivi'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from './FileSuivi'
 import PastilleFiltre from './PastilleFiltre'
@@ -90,20 +91,33 @@ describe('DispositionSuivi', () => {
   it('L5S-286 étroite : le contrôle et l’équipe AU-DESSUS de la file, repliés sur leur résumé', () => {
     monter({
       large: false, controle: <p>Contrôle servi</p>, equipe: <p>Équipe servie</p>,
-      resumeControle: 'À surveiller · 2 en retard', resumeEquipe: '3 personnes',
+      resumeControle: { etat: 'regler', texte: '3 points à voir' }, resumeEquipe: { etat: null, texte: '3 personnes' },
+      tete: <h2>10 relances</h2>, filtres: <p>Pastilles</p>, telephone: true,
     })
     expect(colonne()).toBeNull()
-    const [bas, piece] = document.querySelector('.cs-suivi').children
+    // Maquette : le titre, Contrôle et Équipe, les pastilles, puis la pièce.
+    const [tete, bas, pastilles, piece] = document.querySelector('.cs-suivi').children
+    expect(tete).toHaveTextContent(/^10 relances$/)
+    expect(pastilles).toHaveTextContent('Pastilles')
     expect(bas).toHaveClass('cs-etages')
     expect(piece).toHaveClass('cs-file')
-    expect(document.querySelector('.cs-suivi').children).toHaveLength(2)
-    expect(within(bas).getByText('À surveiller · 2 en retard')).toBeVisible()
+    expect(document.querySelector('.cs-suivi').children).toHaveLength(4)
+    // Le signe du contrôle se lit par sa forme ET ses mots.
+    expect(within(bas).getByRole('button', { name: 'Contrôle : 3 points à voir' }).firstChild).toHaveClass('cs-signe--regler')
+    expect(within(bas).getByRole('button', { name: 'Équipe : 3 personnes' }).querySelector('.cs-signe')).toBeNull()
+    expect(within(bas).getByText('3 points à voir')).toBeVisible()
     expect(within(bas).getByText('3 personnes')).toBeVisible()
     expect(within(bas).getByText('Contrôle servi')).not.toBeVisible()
     expect(within(bas).getByText('Équipe servie')).not.toBeVisible()
     fireEvent.click(within(bas).getByRole('button', { name: /^Contrôle/ }))
     expect(within(bas).getByText('Contrôle servi')).toBeVisible()
     expect(within(bas).getByText('Équipe servie')).not.toBeVisible()
+  })
+
+  it('L5S-286 la ligne repliée de l’équipe : les retards servis et leur signe ; rien d’inventé sans eux', () => {
+    expect(resumeEquipe([{ retards: 2 }, { retards: 0 }])).toEqual({ etat: 'surveiller', texte: '2 retards, 2 personnes' })
+    expect(resumeEquipe([{ retards: 0 }])).toEqual({ etat: 'ok', texte: 'à l’heure, 1 personne' })
+    expect(resumeEquipe([{}, {}])).toEqual({ etat: null, texte: '2 personnes' })
   })
 
   it('large : une liste filtrée vide garde la prochaine action de la file entière', () => {

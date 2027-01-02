@@ -20,6 +20,7 @@ import { ChiffresCockpit } from '../../ui/module/ChiffresCockpit'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
 import DispositionSuivi, { EquipeSuivi } from '../../features/crm/relances/ColonneSuivi'
+import { resumeEquipe } from '../../features/crm/relances/libellesSuivi'
 
 /* ============================================================================
    ODY15 — Cockpit CRM : porte d'entrée de l'app (ModuleHero VX15 + actions
@@ -278,7 +279,7 @@ function Cockpit({ configCoque }) {
               ? <EquipeSuivi commerciaux={equipe.lignes} segment={equipe.segment} perime={equipe.perime} />
               : null}
             resumeControle={resumeControle}
-            resumeEquipe={`${equipe.lignes.length} ${equipe.lignes.length > 1 ? 'personnes' : 'personne'}`}
+            resumeEquipe={resumeEquipe(equipe.lignes)}
           />
         )}
       />

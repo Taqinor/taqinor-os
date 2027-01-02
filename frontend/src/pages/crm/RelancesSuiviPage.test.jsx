@@ -449,7 +449,7 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
 
   it('L5S-286 tous ont la pièce Contrôle ; la pièce Équipe aux responsables seuls, sur la même lecture', async () => {
     crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi'))
-    const equipe = () => screen.queryByRole('button', { name: /^Équipe \d+ personne/ })
+    const equipe = () => screen.queryByRole('button', { name: /^Équipe : .*\d+ personne/ })
     for (const responsable of [false, true]) {
       crmApi.getControleSuivi.mockClear()
       isAdminOrResponsableMock.mockReturnValue(responsable)

@@ -5,6 +5,7 @@ import { ChevronDown, MessageCircle, Phone } from 'lucide-react'
 import RondPersonne from '../signes/RondPersonne'
 import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
+import SigneEtat from './SigneEtat'
 import ProchaineAction from './ProchaineAction'
 import GrilleIssues from './GrilleIssues'
 import FicheACote from './FicheACote'
@@ -104,15 +105,20 @@ export function EquipeSuivi({ commerciaux, segment = null, perime = false }) {
 }
 
 /* Étroite : une pièce repliée sur UNE ligne (ce qu'elle sert déjà), au-dessus de la file. Son contenu reste
-   monté, caché : c'est lui qui lit le serveur, donc qui donne le résumé. */
+   monté, caché : c'est lui qui lit le serveur, donc qui donne le résumé (`{ etat, texte }` : le signe et la phrase). */
 function Replie({ titre, resume, children }) {
   const [ouvert, setOuvert] = useState(false)
   const id = useId()
+  const ligne = (
+    <>
+      <span className="cs-replie__titre">{titre}{resume && ' :'}</span>{' '}
+      {resume && <span className="cs-replie__resume">{resume.texte}</span>}
+    </>
+  )
   return (
     <Piece as="div" className="cs-bloc">
-      <button type="button" className="cs-replie" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((v) => !v)}>
-        <span className="cs-replie__titre">{titre}</span>{' '}
-        {resume && <span className="cs-replie__resume">{resume}</span>}
+      <button type="button" className="cs-replie" data-piece={titre} aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((v) => !v)}>
+        {resume?.etat ? <SigneEtat etat={resume.etat}>{ligne}</SigneEtat> : ligne}
         <ChevronDown className="size-4" aria-hidden="true" />
       </button>
       <div id={id} role="region" aria-label={titre} hidden={!ouvert}><PieceRepliee.Provider value>{children}</PieceRepliee.Provider></div>

@@ -346,7 +346,7 @@ describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', 
   it('sans le droit « crm_reassign » (rôle fin) : aucun bouton pour confier', async () => {
     preparer(3)
     monterResponsable({ permissions: ['crm_view'] })
-    expect(await screen.findByRole('button', { name: 'Équipe 3 personnes' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Équipe : .*3 personnes$/ })).toBeInTheDocument()
     expect(screen.queryByTestId('bouton-deleguer-dossiers')).not.toBeInTheDocument()
   })
 })

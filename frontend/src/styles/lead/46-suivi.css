@@ -501,9 +501,15 @@ span.cs-action__forme::before { content: none; }
 .cs-etages:has(> :only-child), .cs-etages:has(.cs-replie[aria-expanded='true']) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 767px) { .cs-etages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cs-replie { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; padding: 0 16px; text-align: left; }
-.cs-replie__titre { font-size: var(--t-14); font-weight: 700; }
+.cs-replie__titre { flex: none; white-space: nowrap; font-size: var(--t-14); font-weight: 700; }
 .cs-replie__resume { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-13); color: var(--texte-2); }
+.cs-replie .cs-signe { min-width: 0; align-items: center; color: var(--texte-1); font-weight: 400; }
 .cs-replie > svg { margin-left: auto; flex: none; }
+/* Au téléphone, comme sur la maquette : « ▲ 3 points à voir » ; le mot « Contrôle » reste lu. */
+@media (max-width: 767px) {
+  .cs-replie { padding-inline: 12px; gap: 4px; }
+  .cs-replie[data-piece='Contrôle'] .cs-signe .cs-replie__titre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .cs-replie[aria-expanded="true"] > svg { transform: rotate(180deg); }
 /* L5S-286 — « Fait aujourd'hui », sous la file. */
 /* L5S-135/137 — la rangée de tête garde sa hauteur : phrase de l'ordre, ou avis à sa place. */
