@@ -434,12 +434,10 @@ def bloc_autoconsommation(serie, contexte=None, *, charge=None):
             "Un plafond de soutirage doit porter sa justification (contrat, "
             'prescription du gestionnaire de réseau).',
             champ=f'{CLE_RACCORDEMENT}.{CHAMP_JUSTIFICATION_SOUTIRAGE}')
+    limites = {'plafond_injection_kw': plafond_kw, 'justification_plafond': justification,
+               'pas_heures': float(pas) / 60.0, 'plafonds_par_pas': par_pas}
     try:
-        bilan = bilan_autoconsommation(
-            courbe, au_compteur,
-            plafond_injection_kw=plafond_kw,
-            justification_plafond=justification,
-            pas_heures=float(pas) / 60.0, plafonds_par_pas=par_pas)
+        bilan = bilan_autoconsommation(courbe, au_compteur, **limites)
     except BilanInvalide as refus:
         champ = (f'{CLE_RACCORDEMENT}.{refus.champ}' if refus.champ else '')
         return serie, _omission(refus.motif, champ=champ)
@@ -456,7 +454,43 @@ def bloc_autoconsommation(serie, contexte=None, *, charge=None):
     simulee = _conso_de_la_conception_simulee(contexte)
     if simulee is not None:
         bloc[CLE_CONSO_SIMULEE] = simulee
+    if apres_batterie:  # L96F-2 — le bilan de la même série SANS la batterie, pour la colonne « sans » du devis
+        sans = _bilan_sans_batterie(serie, courbe, production[:longueur], limites,
+                                    annees_de_la_fenetre(contexte))
+        if sans is not None:
+            bloc[CLE_SANS_BATTERIE] = sans
     return suite, bloc
+
+
+#: L96F-2 (D-ACAL-416) — le bilan de la même série sans la batterie, publié seulement quand une batterie est simulée.
+CLE_SANS_BATTERIE = 'sans_batterie'
+
+
+def _bilan_sans_batterie(serie, courbe, production, limites, annees):
+    """L96F-2 — ``{energie, par_mois}`` de la MÊME série (même courbe de charge, même production du champ, mêmes
+    limites du raccordement) sans la batterie : ce que le bloc publierait si aucune batterie n'était simulée.
+    ``None`` si ce bilan est refusé : rien n'est publié, rien n'est inventé."""
+    try:
+        bilan = bilan_autoconsommation(courbe, production, **limites)
+    except BilanInvalide:
+        return None
+    plafond = bilan['plafond']
+    exports = (list(plafond['surplus_apres_ecretage']) if plafond
+               else [max(0.0, prod - conso) for conso, prod in zip(courbe, production)])
+    imports = [max(0.0, conso - prod) for conso, prod in zip(courbe, production)]
+    return {
+        'energie': {
+            'consommation_kwh': _par_an(bilan['consommation_kwh'], annees),
+            'production_kwh': _par_an(bilan['production_kwh'], annees),
+            'production_brute_kwh': _par_an(round(sum(production), 3), annees),
+            'autoconsomme_kwh': _par_an(bilan['autoconsomme_kwh'], annees),
+            'surplus_kwh': _par_an(bilan['surplus_kwh'], annees),
+            'export_reseau_kwh': _par_an(round(sum(exports), 3), annees),
+            'import_reseau_kwh': _par_an(round(sum(imports), 3), annees),
+            'apres_batterie': False,
+        },
+        'par_mois': _par_mois(serie, courbe, production, imports, exports, annees),
+    }
 
 
 def _conso_de_la_conception_simulee(contexte):

@@ -321,7 +321,11 @@ describe('AffectationChaines (ACAL619) — la tension des chaînes affectées', 
     fireEvent.click(screen.getByTestId('cal234-affecter'))
 
     const bulle = await screen.findByTestId('acal619-bulle')
-    expect(bulle).toHaveTextContent('Chaîne 2 : 10 modules — Voc à froid 535 V / 1 000 V, Vmp à chaud 360 V ≥ démarrage 180 V')
+    // L96F-4 — la fiche de cet onduleur n'a pas de tension de démarrage (`demarrage_source: bas_de_plage_mppt`) : 180 V est
+    // le bas de sa plage de travail, jamais dit « démarrage ».
+    expect(chaines.find((c) => c.chaine === 2).demarrage_source).toBe('bas_de_plage_mppt')
+    expect(bulle).toHaveTextContent('Chaîne 2 : 10 modules — Voc à froid 535 V / 1 000 V, Vmp à chaud 360 V ≥ bas de la plage de travail 180 V, tension de démarrage non renseignée sur la fiche')
+    expect(bulle).not.toHaveTextContent('démarrage 180 V')
     expect(bulle).toHaveAttribute('role', 'status')
     expect(screen.getAllByTestId('acal619-bulle')).toHaveLength(1)
   })

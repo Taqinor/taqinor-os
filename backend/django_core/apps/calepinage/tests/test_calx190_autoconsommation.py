@@ -444,6 +444,39 @@ class ApresBatterieTest(SimpleTestCase):
         self.assertLess(resultat['energie']['production_kwh'],
                         resultat['energie']['production_brute_kwh'])
 
+    def test_l96f2_le_bilan_sans_batterie_reste_publie_quand_une_batterie_est_simulee(self):
+        """L96F-2 (D-ACAL-416) — la même installation gardait 5 814 MAD/an « sans batterie » tant qu'aucune batterie
+        n'était simulée, puis 5 538 : avec une batterie, le calepinage ne publiait plus AUCUN bilan sans batterie
+        et le devis retombait sur ses douze journées moyennes. Le bilan sans batterie (année et douze mois) est
+        publié à côté, égal à celui de la même série simulée sans batterie ; le devis le lit."""
+        from apps.calepinage.services.batterie_devis import _bilan_sans_batterie
+
+        _suite, seul = bloc.bloc_autoconsommation(serie_de_test(), contexte_de_test())
+        contexte = contexte_de_test()
+        contexte[bloc_bat.CLE_CONTEXTE] = {'strategie': 'autoconso',
+                                           'groupes': [{'groupe': 'BAT-TEST-1', 'specs': _specs()}]}
+        apres_batterie, batterie = bloc_bat.bloc_batterie(serie_de_test(), contexte)
+        _suite, resultat = bloc.bloc_autoconsommation(apres_batterie, contexte)
+        self.assertTrue(resultat['energie']['apres_batterie'])
+
+        sans = resultat['sans_batterie']
+        for cle in ('consommation_kwh', 'production_kwh', 'autoconsomme_kwh', 'export_reseau_kwh',
+                    'import_reseau_kwh'):
+            self.assertAlmostEqual(sans['energie'][cle], seul['energie'][cle], delta=0.01, msg=cle)
+        self.assertFalse(sans['energie']['apres_batterie'])
+        self.assertEqual(sans['par_mois'], seul['par_mois'])
+        self.assertLess(sans['energie']['autoconsomme_kwh'], resultat['energie']['autoconsomme_kwh'])
+        self.assertNotIn('sans_batterie', seul)
+
+        publie = {'batterie': batterie, 'autoconsommation': resultat, 'simulation_perimee': False}
+        lu = _bilan_sans_batterie(publie)
+        self.assertEqual(lu, {'perime': False, 'energie': sans['energie'], 'par_mois': sans['par_mois']})
+        self.assertEqual(lu, _bilan_sans_batterie({'autoconsommation': seul, 'simulation_perimee': False})
+                         | {'energie': sans['energie']})
+        # Une simulation rangée AVANT cette règle n'a pas ce bilan : rien n'est inventé.
+        ancien = dict(publie, autoconsommation={c: v for c, v in resultat.items() if c != 'sans_batterie'})
+        self.assertIsNone(_bilan_sans_batterie(ancien))
+
     def test_sans_batterie_les_deux_productions_coincident(self):
         serie = serie_de_test(heures=72)
         _suite, resultat = bloc.bloc_autoconsommation(

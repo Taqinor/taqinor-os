@@ -925,6 +925,33 @@
         "heures_ecretees": 96,
         "plages": []
       },
+      "sans_batterie": {
+        "pourquoi": "L96F-2 (D-ACAL-416) — publié SEULEMENT quand une batterie est simulée (`energie.apres_batterie` vrai) : le bilan de la MÊME série sans la batterie (même courbe de charge, même production du champ, mêmes limites du raccordement). La colonne « sans batterie » d'un devis en brouillon le lit (`batterie_devis.bilan_sans_batterie_servi`). Absent d'une simulation rangée avant cette règle : il apparaît à la simulation suivante.",
+        "energie": {
+          "consommation_kwh": 9600.0,
+          "production_kwh": 13210.0,
+          "production_brute_kwh": 13210.0,
+          "autoconsomme_kwh": 6240.0,
+          "surplus_kwh": 6970.0,
+          "export_reseau_kwh": 6970.0,
+          "import_reseau_kwh": 3360.0,
+          "apres_batterie": false
+        },
+        "par_mois": [
+          {"mois": 1, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 2, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 3, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 4, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 5, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 6, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 7, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 8, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 9, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 10, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 11, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83},
+          {"mois": 12, "consommation_kwh": 800.0, "production_kwh": 1100.83, "autoconsomme_kwh": 520.0, "import_reseau_kwh": 280.0, "export_reseau_kwh": 580.83}
+        ]
+      },
       "soutirage": null,
       "motif_absence": "",
       "definition": "Taux d'autoconsommation = énergie autoconsommée ÷ production vue au point de livraison. Couverture = énergie autoconsommée ÷ consommation — jamais production ÷ consommation. Autonomie = 1 − énergie importée ÷ consommation.",

@@ -585,9 +585,13 @@ function CablagePerdLaProduction({ data }) {
   const [expert] = useModeExpert()
   const p50 = data?.production?.total?.p50_kwh
   if (typeof p50 === 'number' && p50 <= 0) return null
-  const verdict = (data?.electrique?.verdicts ?? [])
-    .find((v) => v?.code === 'vmp_hot_over_mppt_min' && v.conforme === false && typeof v.raison === 'string' && v.raison)
-  if (!verdict) return null
+  const refus = (code) => (data?.electrique?.verdicts ?? [])
+    .find((v) => v?.code === code && v.conforme === false && typeof v.raison === 'string' && v.raison)
+  const verdict = refus('vmp_hot_over_mppt_min')
+  // L96F-3 (D-ACAL-422) — le sixième contrôle servi : sous la tension de démarrage, l'onduleur risque de ne pas démarrer.
+  const demarrage = refus('vmp_hot_over_demarrage')
+  if (!verdict && !demarrage) return null
+  const phrase = (v) => `${v.raison.charAt(0).toUpperCase()}${v.raison.slice(1)}.`
   const onglet = premierOngletEtape('electrique', expert)
   const allerElectrique = () => {
     const suivants = new URLSearchParams(parametres)
@@ -596,8 +600,10 @@ function CablagePerdLaProduction({ data }) {
   }
   const perte = (data?.cascade?.etapes ?? []).find((e) => e?.etape === 'mppt')?.perte_pct
   const chiffre = typeof perte === 'number' && perte > 0 ? formatNumber(perte, { decimals: 1 }) : null
-  let titre = 'Avec ce raccordement, la production des heures où les panneaux chauffent est perdue.'
-  if (chiffre !== null) {
+  let titre = verdict
+    ? 'Avec ce raccordement, la production des heures où les panneaux chauffent est perdue.'
+    : 'Avec ce raccordement, l’onduleur risque de ne pas démarrer quand les panneaux chauffent.'
+  if (verdict && chiffre !== null) {
     titre = perte >= 50
       ? `Le raccordement tel qu’il est dessiné fait perdre l’essentiel de la production : ${chiffre} % de l’énergie est retirée par la plage de tension de l’onduleur.`
       : `Le raccordement tel qu’il est dessiné fait perdre la production des heures les plus chaudes : ${chiffre} % de l’énergie est retirée par la plage de tension de l’onduleur.`
@@ -605,7 +611,8 @@ function CablagePerdLaProduction({ data }) {
   return (
     <section className="cal-res-alerte" data-zone="cablage-perd-la-production" role="alert">
       <p className="cal-res-alerte-titre">{titre}</p>
-      <p className="cal-res-alerte-texte">{`Cause : ${verdict.raison.charAt(0).toUpperCase()}${verdict.raison.slice(1)}.`}</p>
+      <p className="cal-res-alerte-texte">{`Cause : ${phrase(verdict ?? demarrage)}`}</p>
+      {verdict && demarrage && <p className="cal-res-alerte-texte">{`Risque de non-démarrage : ${phrase(demarrage)}`}</p>}
       {onglet && (
         <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start' }} onClick={allerElectrique}>
           Aller à l’étape Électrique

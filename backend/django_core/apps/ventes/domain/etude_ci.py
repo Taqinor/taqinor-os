@@ -1237,7 +1237,7 @@ def _vide_etude(res, alertes, hypotheses, sous_reserve=None):
     }
 
 
-def _taille_en_panneaux_entiers(taille, module, hypotheses):
+def _taille_en_panneaux_entiers(taille, module, hypotheses, devis=None):
     """CAD177 — une taille saisie se pose en panneaux ENTIERS.
 
     La composition pose ``ceil(kWc / Pmax)`` panneaux : un bilan calculé à la
@@ -1250,9 +1250,12 @@ def _taille_en_panneaux_entiers(taille, module, hypotheses):
     pmax = _num((module or {}).get('pmax_wc'))
     if not kwc or kwc <= 0 or not pmax or pmax <= 0:
         return taille
-    nb = int(math.ceil(kwc * 1000.0 / pmax - 1e-9))
+    # ACAL2147 — une taille rangée à DEUX décimales vaut à 5 W près : 71 × 715 Wc (50,765 kWc) rangés 50,77 comptaient
+    # 72 panneaux. Un devis parti garde son compte d'avant (ses chiffres ne changent jamais).
+    marge_w = 0.0 if getattr(devis, 'statut', 'brouillon') != 'brouillon' else 5.0
+    nb = max(1, int(math.ceil((kwc * 1000.0 - marge_w) / pmax - 1e-9)))
     pose = round(nb * pmax / 1000.0, 6)
-    if abs(pose - kwc) > 1e-9:
+    if abs(pose - kwc) > marge_w / 1000.0 + 1e-9:
         hypotheses.append({
             'cle': 'taille_panneaux_entiers', 'valeur': pose, 'statut': 'declare',
             'source': '%d panneaux de %g Wc pour la taille saisie de %g kWc' % (nb, pmax, kwc)})
@@ -1533,7 +1536,8 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
                                  'document suit celle de l\'économie)'})
     borne_toit = _borne_toit(res, devis, catalogue['module'], alertes)
     _charge_toiture(res, catalogue, alertes)
-    kwc_explicite = _taille_en_panneaux_entiers(res.valeur('taille_explicite_kwc'), catalogue['module'], hypotheses)
+    kwc_explicite = _taille_en_panneaux_entiers(
+        res.valeur('taille_explicite_kwc'), catalogue['module'], hypotheses, devis)
     resultat = dimensionner_ci(
         charge_jours_types=jours_types, production_jours_types=production_pour_bilan(production),
         tension=tension, combiner=combiner, composer=composer, valoriser=valoriser,
