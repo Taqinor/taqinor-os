@@ -96,7 +96,7 @@ describe('L5F-241 — la barre du pouce', () => {
     const barre = screen.getByRole('toolbar', { name: 'Actions rapides' })
     const boutons = within(barre).getAllByRole('button')
     expect(boutons.map((b) => b.textContent)).toEqual(['Note', 'WhatsApp', 'Pièces', 'Appeler'])
-    expect(boutons[2]).toHaveClass('lw-pouce--appeler')
+    expect(boutons[3]).toHaveClass('lw-pouce--appeler')
     boutons.forEach((b) => expect(b.querySelector('svg')).not.toBeNull())
   })
 })
