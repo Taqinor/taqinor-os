@@ -219,8 +219,12 @@ def _avant_apres(ligne, user):
     ligne de COÛT est retirée sans le droit (c'est un prix, pas un texte)."""
     if getattr(ligne, 'field', None) == 'cout' and masque(user):
         return '', ''
-    return (sans_montant(ligne.old_value, user, ligne, 'old_value'),
-            sans_montant(ligne.new_value, user, ligne, 'new_value'))
+    avant, apres = ligne.old_value, ligne.new_value
+    if hasattr(ligne, 'lead_id'):  # CRX19 — coordonnées : règle de la fiche lead
+        from apps.crm.serializers_journal import masquer_valeurs_chatter
+        avant, apres = masquer_valeurs_chatter(ligne.field, avant, apres, user)
+    return (sans_montant(avant, user, ligne, 'old_value'),
+            sans_montant(apres, user, ligne, 'new_value'))
 
 
 def _activity_summary(act, user=None):

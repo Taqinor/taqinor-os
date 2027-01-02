@@ -143,6 +143,80 @@ class TestAuditLog(InsightsBase):
             company=self.company, nom=nom,
             permissions=list(dict(CANONICAL_SYSTEM_ROLES)[nom]))
 
+    def test_coordonnees_du_lead_masquees_comme_dans_sa_fiche(self):
+        """CRX19 — le journal rend l'avant / après d'une coordonnée du lead
+        comme l'historique de sa fiche : « ••• » sans `client_pii_voir`, en
+        clair avec ; à l'écran et au classeur. Rien n'est réécrit en base."""
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        from apps.parametres.models import SettingsAuditLog
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, DIRECTEUR_PERMISSIONS,
+        )
+        lead = Lead.objects.create(company=self.company, nom='LPII')
+        secrets = ('0612345678', '0698765432', 'lead.secret@exemple.ma',
+                   '0655443322', '12 rue Cachée')
+        for champ, libelle, avant, apres in (
+                ('telephone', 'Téléphone', secrets[0], secrets[1]),
+                ('email', 'Email', '', secrets[2]),
+                ('whatsapp', 'WhatsApp', secrets[3], ''),
+                ('adresse', 'Adresse', '', secrets[4]),
+                ('stage', 'Étape', 'Nouveau', 'Contacté')):
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, kind='modification',
+                field=champ, field_label=libelle,
+                old_value=avant, new_value=apres)
+        SettingsAuditLog.objects.create(
+            company=self.company, user=self.user, section='Société',
+            field='email', field_label='Email société',
+            old_value='', new_value='contact@societe.ma')
+        en_base = list(lead.activites.order_by('pk').values_list(
+            'old_value', 'new_value'))
+
+        for nom, droits, lisible in (
+                ('Directeur', DIRECTEUR_PERMISSIONS, True),
+                ('Commercial avec journal',
+                 COMMERCIAL_PERMISSIONS + ['journal_activite_voir', 'reporting_export'], True),
+                ('Directeur sans coordonnées',
+                 [c for c in DIRECTEUR_PERMISSIONS if c != 'client_pii_voir'], False),
+                ('Commercial sans coordonnées',
+                 [c for c in COMMERCIAL_PERMISSIONS if c != 'client_pii_voir']
+                 + ['journal_activite_voir', 'reporting_export'], False)):
+            role = Role.objects.create(
+                company=self.company, nom=f'PII {nom}',
+                permissions=sorted(set(droits)))
+            api = APIClient()
+            api.force_authenticate(User.objects.create_user(
+                username=f'pii-{role.pk}', password='x', company=self.company,
+                role=role))
+            with self.subTest(role=nom, sortie='écran'):
+                resp = api.get(f'{BASE}/audit-log/')
+                self.assertEqual(resp.status_code, 200, resp.content)
+                ecran = [i['summary'] for i in resp.data['items']]
+                for secret in secrets:
+                    self.assertEqual(
+                        secret in ' | '.join(ecran), lisible, ecran)
+                self.assertIn('Étape : Nouveau → Contacté', ecran)
+                self.assertIn('Email société : ∅ → contact@societe.ma', ecran)
+                if not lisible:
+                    self.assertIn('Téléphone : ••• → •••', ecran)
+                    self.assertIn('Email : ∅ → •••', ecran)
+            with self.subTest(role=nom, sortie='classeur'):
+                x = api.get(f'{BASE}/audit-log/?export=xlsx')
+                self.assertEqual(x.status_code, 200)
+                brut = b''.join(x.streaming_content) if x.streaming else x.content
+                texte = ' | '.join(
+                    str(c) for f in load_workbook(BytesIO(brut))
+                    for ligne in f.iter_rows(values_only=True) for c in ligne)
+                for secret in secrets:
+                    self.assertEqual(secret in texte, lisible, texte)
+        self.assertEqual(
+            list(lead.activites.order_by('pk').values_list(
+                'old_value', 'new_value')), en_base)
+
     def test_commercial_sans_journal_activite_voir_refuse(self):
         """ADRG69 (C-ADRG-018) — Commercial livré : 403 au JSON et à
         l'export ; Directeur livré : 200."""
