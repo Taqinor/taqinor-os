@@ -13,15 +13,15 @@ portes (§1.8) : `rapide` lit tout, `capture` ne lit que sept types et un projet
 EXISTANT.
 """
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
 from apps.taches.choix import AlerteSaisie, Frequence, ModeRecurrence
 from apps.taches.moteur.recurrence import (
     RegleRecurrencePure, libelle_regle, premiere_occurrence)
 from apps.taches.saisie.grammaire import (
-    CONVERTISSEURS, JOURS_SEMAINE, MOTIFS, TYPES_CAPTURE, Candidat, ContexteSaisie, Lu, Motif,
-    _heure_apres, candidats, choisir, composer_echeances, filtrer_contexte, libelle_jour,
+    CONVERTISSEURS, JOURS_SEMAINE, MOTIFS, TYPES_CAPTURE, Candidat, ContexteSaisie, HeureLue, Lu,
+    Motif, _heure_apres, candidats, choisir, composer_echeances, filtrer_contexte, libelle_jour,
     masquer_guillemets, moment_de)
 from apps.taches.saisie.normalisation import cle_nom
 
@@ -384,8 +384,23 @@ def retirer_ignores(cands, ignorer, texte):
     return [c for c in cands if (c.type, texte[c.debut:c.fin]) not in refus]
 
 
+def _heures_qualifiees(masque, bases):
+    """ATCH34 — « 9h du soir » : échéance et rappel lisent l'heure avec son moment, comme l'heure de début."""
+    moments = [m for m in bases if m.type == 'moment' and masque.startswith(('du ', 'de ', "d'"), m.debut)]
+    lues = []
+    for c in bases:
+        m = next((m for m in moments if c.type == 'heure' and c.fin < m.debut
+                  and masque[c.fin:m.debut].isspace()), None)
+        if m is not None:
+            t = _heure_avec_moment(c.valeur, m.valeur)
+            c = replace(c, fin=m.fin, valeur=HeureLue(t.hour, t.minute, explicite=True))
+        lues.append(c)
+    return lues
+
+
 def _composes(masque, texte, bases, ctx):
     """Jetons composés de plusieurs candidats : échéance, et rappel (hors capture)."""
+    bases = _heures_qualifiees(masque, bases)
     composes = composer_echeances(masque, bases)
     if ctx.porte != 'capture':
         composes += composer_rappels(masque, bases)

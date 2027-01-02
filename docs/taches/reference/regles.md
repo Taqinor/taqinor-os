@@ -103,6 +103,8 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
   de « du, de, d', le, la, au, the, of ». « Préparer le soir de gala », « Réunion du matin » : rien lu.
   Exception : « du / de / d' » + moment (français) juste après un jeton `heure` (espaces seulement) est lu, et
   « du » quitte le titre avec lui (« à 8h du soir » → 20:00).
+  Une échéance et un rappel lisent l'heure avec ce moment (« pour 9h du soir » → échéance 21:00) ; le moment n'est
+  alors pas posé sur la tâche.
 - **midi / noon, minuit / midnight** : lus seulement après « à / at » ou juste après un jeton `jour`.
 - **Heure et moment** : un moment `apres_midi` ou `soir` (posé par la phrase) ajoute 12 h à une heure 1-11
   (« ce soir 9h » → 21:00). Sauf après `soir` une heure de 0 à 4 h sans am/pm : c'est la nuit qui suit, sans
@@ -314,6 +316,10 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D4 | Pay rent on the 1st of every month | Pay rent | 01/12 | | | | 0 | mensuel J=1 |
 | D5 | Rappeler Karim à 8h du soir | Rappeler Karim | 17/11 | 20:00 · soir | | | 0 | « du soir » collé à l'heure |
 | D6 | Dîner 9h du soir | Dîner | 17/11 | 21:00 · soir | | | 0 | |
+| D12 | Rapport pour 9h du soir | Rapport | | | 17/11 21:00 | | 0 | |
+| D13 | Rapport pour vendredi à 9h du soir | Rapport | | | 20/11 21:00 | | 0 | |
+| D14 | Appeler Ali rappelle-moi à 9h du soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
+| D15 | Call Ali tomorrow remind me at 9h du soir | Call Ali | 18/11 | | | | 0 | rappel 21:00 sur le jour prévu |
 | D8 | Sauvegarde ce soir à 1h | Sauvegarde | 18/11 | 01:00 · matin | | | 0 | la nuit qui suit, sans `heure_passee` |
 | D9 | Sauvegarde ce soir à 0h30 | Sauvegarde | 18/11 | 00:30 · matin | | | 0 | |
 | D9a | Sauvegarde lundi soir à 1h | Sauvegarde | 24/11 | 01:00 · matin | | | 0 | la nuit de lundi à mardi |

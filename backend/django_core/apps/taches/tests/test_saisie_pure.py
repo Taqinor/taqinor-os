@@ -225,6 +225,13 @@ LIGNES = [
     ('D10a', 'Call demain at midnight', 'Call',
      {'jour_prevu': j(18), 'heure_debut': '00:00', 'moment': 'matin'}),
     ('D11', 'Préparer la messe de minuit', 'Préparer la messe de minuit', {}),
+    # ATCH34 — « du soir » vaut aussi pour l'heure d'une échéance et d'un rappel
+    ('D12', 'Rapport pour 9h du soir', 'Rapport', {'echeance': j(17), 'echeance_heure': '21:00'}),
+    ('D13', 'Rapport pour vendredi à 9h du soir', 'Rapport', {'echeance': j(20), 'echeance_heure': '21:00'}),
+    ('D14', 'Appeler Ali rappelle-moi à 9h du soir', 'Appeler Ali',
+     {'jour_prevu': j(17), 'rappel': {'jour': j(17), 'heure': '21:00'}}),
+    ('D15', 'Call Ali tomorrow remind me at 9h du soir', 'Call Ali',
+     {'jour_prevu': j(18), 'rappel': {'ancre': 'jour_prevu', 'decalage_jours': 0, 'heure': '21:00'}}),
 ]
 
 
