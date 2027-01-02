@@ -5,6 +5,7 @@ import re
 from importlib import import_module
 from pathlib import Path
 
+from django.apps import apps
 from django.test import SimpleTestCase
 
 from apps.parametres.models import CompanyProfile
@@ -15,6 +16,24 @@ ICI = Path(__file__).parent
 DEPOT = ICI.parents[3]
 # Posés par le serveur, jamais réglés par une personne.
 SERVEUR = {'id', 'company', 'created_at', 'updated_at', 'date_creation', 'date_modification'}
+
+# Ce qui nomme ou range un élément d'une liste : il s'affiche, il ne règle rien.
+NOMS = {
+    'nom', 'code', 'cle', 'libelle', 'titre', 'sku', 'description', 'kind',
+    'domaine', 'module', 'raison', 'ville', 'user', 'auteur', 'created_by',
+    'cadence', 'content_type', 'installation', 'nomenclature', 'plan_flag',
+    'protege'}  # posé par le serveur sur les éléments livrés
+# État que le serveur tient lui-même à côté du réglage.
+ETATS = {
+    'last_sync', 'derniere_execution_le', 'dernier_statut', 'dernier_detail',
+    'dernier_curseur', 'deja_notifie', 'derniere_valeur', 'lu_le', 'statut',
+    'derniere_evaluation_le', 'notifie_24h_avant', 'notifie_1h_avant',
+    'date_mise_a_jour'}
+HORS_LISTE = {
+    'Company': "fiche du compte : l'identité se règle dans CompanyProfile",
+    'EtapeApprobationAchat': "décision prise sur un achat, pas un réglage",
+    'RegistreTraitement': "registre légal : il consigne, il ne règle rien",
+}
 
 
 def _declares():
@@ -40,6 +59,22 @@ class CouvertureDesReglagesTests(SimpleTestCase):
             with self.subTest(modele=modele.__name__):
                 self.assertEqual(
                     sorted(c for c in champs if f'{modele.__name__}.{c}' not in declares), [])
+
+    def test_aucun_champ_oublie_dans_les_modeles_cites(self):
+        """Un modèle cité dans les registres l'est en entier."""
+        declares = set(self.effets) | set(self.morts)
+        cites = {r.split('.')[0] for r in declares} - set(HORS_LISTE)
+        oublis = []
+        for modele in apps.get_models():
+            nom = modele.__name__
+            if (nom not in cites or f'{nom}.*' in declares
+                    or modele._meta.label == 'crm.MessageTemplate'):
+                continue
+            oublis += [
+                f'{nom}.{f.name}' for f in modele._meta.concrete_fields
+                if f.name not in SERVEUR | NOMS | ETATS
+                and f'{nom}.{f.name}' not in declares]
+        self.assertEqual(oublis, [])
 
     def test_un_reglage_n_est_pas_a_la_fois_vivant_et_mort(self):
         self.assertEqual(sorted(set(self.effets) & set(self.morts)), [])

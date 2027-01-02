@@ -325,12 +325,13 @@ export default function ExportSauvegarde() {
             <Settings className="h-4 w-4" /> Configuration (réplication entre sociétés)
           </div>
           <p className="text-[12.5px] text-muted-foreground">
-            Exporte/importe la <strong>configuration</strong> reproductible
-            (profil métier, rôles personnalisés, modèles de message, règles
-            d’automatisation, statuts, textes de documents) — jamais les
-            secrets (RIB, clés) ni les données métier. L’import est additif :
-            « fusionner » n’écrase rien, « écraser » met à jour l’existant.
-            Un aperçu s’affiche avant toute écriture.
+            Le fichier contient les <strong>réglages de la société</strong>,
+            les messages coupés, les rôles personnalisés, les modèles de
+            message et d’e-mail, les automatisations, les statuts et les textes
+            des documents. Il ne contient pas l’identité de la société, son
+            compte en banque, la tarification, les niveaux de relance, les
+            listes de référence ni vos clients et devis. Un aperçu s’affiche
+            avant toute écriture.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" onClick={exportConfig} loading={cfgBusy}>

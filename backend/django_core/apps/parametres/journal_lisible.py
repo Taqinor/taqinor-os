@@ -89,6 +89,10 @@ _NOMS = {
     'event_type': 'Événement', 'target_role': 'Rôle prévenu',
     'target_user': 'Personne prévenue', 'enabled': 'En service',
     'working_days': 'Jours ouvrés', 'hours_per_day': 'Heures par jour',
+    'date': 'Date', 'recurrent_annuel': 'Chaque année', 'pays': 'Pays',
+    'name': 'Nom', 'body_fr': 'Texte français', 'language': 'Langue',
+    'active': 'En service', 'categorie': 'Catégorie', 'groupe': 'Groupe',
+    'statut_approbation': 'Accord de Meta', 'motif_rejet': 'Motif du refus',
     # Référentiels, réalisations, supervision, e-mails.
     'fin_de_mois': 'Fin de mois', 'escompte_pct': 'Escompte (%)',
     'cadence': 'Cadence', 'template_cle': 'Message',
@@ -222,6 +226,9 @@ def _choix(texte, champ):
         from apps.notifications.models import NotificationRoutingRule
         choix = NotificationRoutingRule._meta.get_field(champ).flatchoices
         return dict(choix).get(texte)
+    if champ in ('statut_approbation', 'categorie'):
+        from apps.notifications.models import WhatsAppTemplate
+        return dict(WhatsAppTemplate._meta.get_field(champ).flatchoices).get(texte)
     return None
 
 
@@ -333,7 +340,8 @@ def _reglage(section, champ, libelle):
         cle, texte = trouve.groups()
         suite = f' : {_NOMS.get(texte, texte)}' if texte else ''
         return f"Modèle d'e-mail « {_nom_du_message(cle)} »{suite}"
-    return libelle.replace('_', ' ') or champ
+    # Un nom entre guillemets est celui qu'une personne a tapé : intact.
+    return (libelle if '«' in libelle else libelle.replace('_', ' ')) or champ
 
 
 def nom_du_droit(code):

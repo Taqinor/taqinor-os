@@ -142,6 +142,27 @@ EFFETS.update({
     'CustomFieldDef.actif': _CHAMP,
     'CustomFieldDef.obligatoire': _CHAMP,
     'CustomFieldDef.module': _CHAMP,
+    **{f'CustomFieldDef.{champ}': 'apps.customfields.tests.' + preuve
+       for champ, preuve in (
+        ('type', 'test_definitions.TestCustomDataValidation.test_choice_validation'),
+        ('options', 'test_definitions.TestCustomDataValidation.test_choice_validation'),
+        ('visible_liste', 'test_ntext2_vue_liste.TestVueListeSchema.'
+                          'test_hidden_field_excluded_from_columns'),
+        ('ordre', 'test_ntext3_vue_formulaire.TestVueFormulaireSchema.'
+                  'test_fields_ordered_with_metadata'),
+        ('relation_module', 'test_ntext3_vue_formulaire.TestVueFormulaireSchema.'
+                            'test_relation_field_exposes_module_cible'),
+        ('conditions', 'test_ntext3_vue_formulaire.'
+                       'TestRequisSiServerReEnforcedOnCustomRecord.'
+                       'test_unsatisfied_requis_si_blocks_creation'),
+        ('ia_prompt', 'test_xplt17_champ_ia.TestGenerateIAValueWithProvider.'
+                      'test_generates_with_configured_provider'),
+        ('verrouille', 'test_ntext38_verrou.VerrouChampTests.'
+                       'test_supprimer_un_champ_verrouille_renvoie_403_francais'),
+        ('formule', 'test_ntext1_champ_formule.EvaluerChampFormuleTests.'
+                    'test_total_ht_calcule_sans_ecrire_en_base'),
+        ('rollup_config', 'test_ntext28_champ_rollup.EvaluerChampRollupTests.'
+                          'test_agregat_count'))},
     'UxParametres.permettre_vues_partagees_equipe':
         _UX + 'UxParametresApiTests.test_partage_desactive_refuse_une_nouvelle_vue_equipe',
     'UxParametres.roles_autorises_definir_defaut':

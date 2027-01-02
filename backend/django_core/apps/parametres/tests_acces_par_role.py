@@ -1,6 +1,6 @@
 """Qui voit et qui change quoi dans Paramètres, rôle par rôle, section par section.
 
-Le tableau ``contract_samples/acces_par_role.json`` dit, pour chaque section, ce que
+Le tableau ``contract_samples/tables/acces_par_role.json`` dit, pour chaque section, ce que
 chaque rôle livré y peut (« modifie », « voit », « cache ») et quels rôles le
 serveur laisse passer sur chacune de ses routes. Ce module joue les routes ;
 ``frontend/src/pages/parametres/accesParRole.test.jsx`` joue le menu, les
@@ -15,7 +15,7 @@ from apps.roles import permissions_registre as registre
 from apps.roles.models import Role
 from authentication.models import Company, CustomUser
 
-CHEMIN = Path(__file__).parent / 'contract_samples' / 'acces_par_role.json'
+CHEMIN = Path(__file__).parent / 'contract_samples' / 'tables' / 'acces_par_role.json'
 PERMISSIONS = {
     'Directeur': registre.DIRECTEUR_PERMISSIONS,
     'Commercial responsable': registre.COMMERCIAL_RESP_PERMISSIONS,

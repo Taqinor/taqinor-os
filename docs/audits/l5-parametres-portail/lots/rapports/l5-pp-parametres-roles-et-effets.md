@@ -4,7 +4,7 @@ Fichier tiré des tests eux-mêmes : les deux tableaux ci-dessous sont ceux que 
 
 ## 1. Rôle × section
 
-Source unique : `backend/django_core/apps/parametres/contract_samples/acces_par_role.json`. Chaque case est jouée deux fois :
+Source unique : `backend/django_core/apps/parametres/contract_samples/tables/acces_par_role.json`. Chaque case est jouée deux fois :
 
 - **serveur (S)** : `tests_acces_par_role.AccesParRoleTests`. `test_chaque_route_laisse_passer_les_roles_du_tableau` joue chaque route avec chaque rôle ; `test_une_section_cachee_ou_lue_est_refusee_par_le_serveur` refuse toute route laissée ouverte sans raison écrite.
 - **écran (E)** : `frontend/src/pages/parametres/accesParRole.test.jsx`. E1 « les onglets : au menu quand le tableau les ouvre, absents sinon » ; E2 « les pages : ouvertes ou refusées comme le tableau le dit » ; E3 « « X » cachée : son adresse ouvre « Société & identité » » ; E4 « « X » en lecture : rien ne s’y saisit ni ne s’y enregistre ».
@@ -122,7 +122,9 @@ Un autre écran en a besoin. Aucune ne porte de secret.
 | Référentiels | `get /api/django/parametres/taux-tva/` | taux choisis sur les documents |
 | Référentiels | `get /api/django/parametres/unites-mesure/` | unités choisies sur les produits |
 | Réalisations | `get /api/django/parametres/realisations/` | réalisations proposées sur les devis |
+| Modèles brandés | `get /api/django/core/branded-templates/` | lecture à fermer dans core, demandée à Sécurité (rapport « Demandes ») |
 | Exports planifiés | `get /api/django/core/saved-queries/datasets/` | requêtes enregistrées |
+| Exports planifiés | `get /api/django/core/scheduled-exports/` | lecture à fermer dans core, demandée à Sécurité (rapport « Demandes ») |
 | Export / Sauvegarde | `get /api/django/parametres/config-export/` | réglages déjà lisibles par les responsables (droit « parametres_voir », ADRG83) |
 | Playbooks | `get /api/django/crm/playbooks/` | étapes du playbook suivies sur la fiche lead |
 | Achats | `get /api/django/installations/regles-approbation-achat/` | écrans Chantiers et Interventions |
@@ -132,6 +134,8 @@ Un autre écran en a besoin. Aucune ne porte de secret.
 | Objets personnalisés | `get /api/django/custom-fields/objects/` | champs et objets personnalisés sur les fiches |
 | Pièces jointes | `get /api/django/records/attachments/all/` | pièces jointes des fiches, bornées à ce que chacun voit |
 | UX | `get /api/django/uxviews/parametres/` | réglages d’affichage appliqués à chaque écran |
+| Sauvegardes | `get /api/django/core/mes-sauvegardes/` | lecture à fermer dans core, demandée à Sécurité (rapport « Demandes ») |
+| Limites & usage | `get /api/django/core/usage-limites/` | lecture à fermer dans core, demandée à Sécurité (rapport « Demandes ») |
 | État des dépendances | `get /api/django/core/degraded-mode-status/` | bandeau de service dégradé |
 | SLA | `get /api/django/core/sla/` | badge de disponibilité du tableau de bord |
 | Messages d’accueil | `get /api/django/notifications/messages-accueil/` | chacun lit le message qui lui est adressé |
@@ -140,7 +144,7 @@ Un autre écran en a besoin. Aucune ne porte de secret.
 
 `tests_effets_couverture.py` refuse un réglage de la société, des tarifs ou des textes de documents qui n’a ni preuve ni raison écrite.
 
-**460 réglages prouvés** : le test change le réglage et lit le résultat dans l’autre module. **92 sans effet.**
+**475 réglages prouvés** : le test change le réglage et lit le résultat dans l’autre module. **92 sans effet.**
 
 ### Sans effet
 
@@ -374,6 +378,8 @@ Un autre écran en a besoin. Aucune ne porte de secret.
 | `FollowupLevel.nom` | `apps.parametres.tests_effets_suivi.NiveauImpayeTests.test_nom_et_message_partent_dans_l_email` |
 | `FollowupLevel.message` | `apps.parametres.tests_effets_suivi.NiveauImpayeTests.test_nom_et_message_partent_dans_l_email` |
 | `FollowupLevel.canal` | `apps.ventes.tests.test_xfac8_canal_relance.XFAC8CanalRelanceTests.test_whatsapp_canal_does_not_send_email` |
+| `FollowupLevel.taux_interet_annuel` | `apps.ventes.tests.test_xfac6_penalites_relance.XFAC6PenalitesRelanceTests.test_calcul_penalite_exact_at_j30` |
+| `FollowupLevel.frais_fixes` | `apps.ventes.tests.test_xfac6_penalites_relance.XFAC6PenalitesRelanceTests.test_calcul_penalite_exact_at_j30` |
 | `MessageTemplate.devis_unique` | `apps.parametres.tests_effets_suivi.MessagesTests.test_factures_devis_et_associe` |
 | `MessageTemplate.devis_multi_entete` | `apps.parametres.tests_effets_suivi.MessagesTests.test_factures_devis_et_associe` |
 | `MessageTemplate.devis_multi_ligne` | `apps.parametres.tests_effets_suivi.MessagesTests.test_factures_devis_et_associe` |
@@ -470,6 +476,9 @@ Un autre écran en a besoin. Aucune ne porte de secret.
 | `EmailTemplate.sujet` | `apps.parametres.tests_effets_suivi.EnvoisClientTests.test_tickets` |
 | `EmailTemplate.corps` | `apps.parametres.tests_effets_suivi.EnvoisClientTests.test_tickets` |
 | `AutomationRule.enabled` | `apps.automation.tests.RuleMatchingTests.test_disabled_rule_never_runs` |
+| `AutomationRule.trigger_type` | `apps.parametres.tests_effets_suivi.DeclencheursTests.test_declencheur_action_et_ordre` |
+| `AutomationRule.action_type` | `apps.parametres.tests_effets_suivi.DeclencheursTests.test_declencheur_action_et_ordre` |
+| `AutomationRule.ordre` | `apps.parametres.tests_effets_suivi.DeclencheursTests.test_declencheur_action_et_ordre` |
 | `AutomationRule.trigger_config` | `apps.parametres.tests_effets_suivi.DeclencheursTests.test_conditions_du_declencheur` |
 | `AutomationRule.action_config` | `apps.automation.tests.SetFieldActionTests.test_set_field_updates_record` |
 | `AutomationRule.requires_approval` | `apps.automation.tests.ApprovalGatingTests.test_action_requiring_approval_defers_and_creates_pending` |
@@ -687,6 +696,16 @@ Un autre écran en a besoin. Aucune ne porte de secret.
 | `CustomFieldDef.actif` | `apps.parametres.tests_effets_societe.ChampPersonnaliseTests.test_actif_obligatoire_module` |
 | `CustomFieldDef.obligatoire` | `apps.parametres.tests_effets_societe.ChampPersonnaliseTests.test_actif_obligatoire_module` |
 | `CustomFieldDef.module` | `apps.parametres.tests_effets_societe.ChampPersonnaliseTests.test_actif_obligatoire_module` |
+| `CustomFieldDef.type` | `apps.customfields.tests.test_definitions.TestCustomDataValidation.test_choice_validation` |
+| `CustomFieldDef.options` | `apps.customfields.tests.test_definitions.TestCustomDataValidation.test_choice_validation` |
+| `CustomFieldDef.visible_liste` | `apps.customfields.tests.test_ntext2_vue_liste.TestVueListeSchema.test_hidden_field_excluded_from_columns` |
+| `CustomFieldDef.ordre` | `apps.customfields.tests.test_ntext3_vue_formulaire.TestVueFormulaireSchema.test_fields_ordered_with_metadata` |
+| `CustomFieldDef.relation_module` | `apps.customfields.tests.test_ntext3_vue_formulaire.TestVueFormulaireSchema.test_relation_field_exposes_module_cible` |
+| `CustomFieldDef.conditions` | `apps.customfields.tests.test_ntext3_vue_formulaire.TestRequisSiServerReEnforcedOnCustomRecord.test_unsatisfied_requis_si_blocks_creation` |
+| `CustomFieldDef.ia_prompt` | `apps.customfields.tests.test_xplt17_champ_ia.TestGenerateIAValueWithProvider.test_generates_with_configured_provider` |
+| `CustomFieldDef.verrouille` | `apps.customfields.tests.test_ntext38_verrou.VerrouChampTests.test_supprimer_un_champ_verrouille_renvoie_403_francais` |
+| `CustomFieldDef.formule` | `apps.customfields.tests.test_ntext1_champ_formule.EvaluerChampFormuleTests.test_total_ht_calcule_sans_ecrire_en_base` |
+| `CustomFieldDef.rollup_config` | `apps.customfields.tests.test_ntext28_champ_rollup.EvaluerChampRollupTests.test_agregat_count` |
 | `UxParametres.permettre_vues_partagees_equipe` | `apps.uxviews.tests.UxParametresApiTests.test_partage_desactive_refuse_une_nouvelle_vue_equipe` |
 | `UxParametres.roles_autorises_definir_defaut` | `apps.uxviews.tests.UxParametresApiTests.test_roles_autorises_restreint_qui_pose_le_defaut` |
 | `UxParametres.max_vues_par_utilisateur` | `apps.uxviews.tests.NTUX28LimitesAntiAbusTests.test_51e_vue_personnelle_est_refusee` |

@@ -230,6 +230,7 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         old_enabled = serializer.instance.enabled
         old_nom = serializer.instance.nom
+        avant = services.etat_config(serializer.instance)
         # NTEXT30 — snapshot l'état COURANT (avant modif) sous le prochain
         # rang de version, pour que « restaurer » puisse y revenir plus
         # tard. Best-effort : ne bloque jamais l'écriture de la règle.
@@ -244,6 +245,9 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
                     f'({"activée" if old_enabled else "désactivée"})',
                 new=f'{instance.nom} '
                     f'({"activée" if instance.enabled else "désactivée"})')
+        services.journaliser_ecarts(
+            self.request.user, 'Règle', instance.nom, avant,
+            services.etat_config(instance))
         # NTEXT36 — le journal plateforme trace TOUTE modification (y compris
         # un changement d'action/de configuration, que le résumé
         # « nom + activée » ci-dessus ne rendait pas visible).
@@ -358,7 +362,10 @@ class AutomationRuleVersionViewSet(viewsets.ReadOnlyModelViewSet):
         règle (nom/trigger/action/steps). Journalisée comme une modification
         de règle ordinaire (Journal des paramètres + plateforme)."""
         version_row = self.get_object()
+        avant = services.etat_config(version_row.rule)
         rule = restaurer_version_automation_rule(version_row)
+        services.journaliser_ecarts(
+            request.user, 'Règle', rule.nom, avant, services.etat_config(rule))
         services.journaliser_config(  # APAR27
             request.user, f'regle:{rule.pk}',
             "Règle d'automatisation restaurée",
@@ -520,7 +527,12 @@ class ApprovalRequestTypeViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         ancien = serializer.instance.nom
+        avant = services.etat_config(serializer.instance)
         super().perform_update(serializer)
+        services.journaliser_ecarts(
+            self.request.user, "Demande d'approbation",
+            serializer.instance.nom, avant,
+            services.etat_config(serializer.instance))
         services.journaliser_config(
             self.request.user, f'type_demande:{serializer.instance.pk}',
             "Type de demande d'approbation modifié",

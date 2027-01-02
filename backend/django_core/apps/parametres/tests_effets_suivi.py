@@ -128,6 +128,9 @@ EFFETS.update({
         ICI + 'NiveauImpayeTests.test_nom_et_message_partent_dans_l_email',
     'FollowupLevel.canal': 'apps.ventes.tests.test_xfac8_canal_relance.'
         'XFAC8CanalRelanceTests.test_whatsapp_canal_does_not_send_email',
+    **{f'FollowupLevel.{champ}': 'apps.ventes.tests.test_xfac6_penalites_relance.'
+       'XFAC6PenalitesRelanceTests.test_calcul_penalite_exact_at_j30'
+       for champ in ('taux_interet_annuel', 'frais_fixes')},
 })
 # Messages : le chemin dédié quand il existe, sinon la touche de cadence.
 EFFETS.update({
@@ -196,6 +199,8 @@ MORTS['EmailTemplate.notification'] = (
 
 EFFETS.update({
     'AutomationRule.enabled': _AU + 'RuleMatchingTests.test_disabled_rule_never_runs',
+    **{f'AutomationRule.{c}': _DE + 'test_declencheur_action_et_ordre'
+       for c in ('trigger_type', 'action_type', 'ordre')},
     'AutomationRule.trigger_config': _DE + 'test_conditions_du_declencheur',
     'AutomationRule.action_config': _AU + 'SetFieldActionTests.test_set_field_updates_record',
     'AutomationRule.requires_approval':
@@ -791,6 +796,34 @@ class DeclencheursTests(_Gele):
     def _parti(self, regle):
         return _modele('automation', 'AutomationRun').objects.filter(
             rule=regle).exists()
+
+    def test_declencheur_action_et_ordre(self):
+        """Le déclencheur choisit quand, l'ordre qui passe d'abord, l'action
+        ce qui est fait (le dernier passage gagne sur l'étape écrite)."""
+        moteur = _mod('apps.automation.engine')
+        fiche = _lead(self.company, owner=self.user, stage='NEW', priorite='normale')
+        regles = [self._regle('lead_stage_change', {}) for _ in range(2)]
+        muette = self._regle('devis_accepted', {})
+        for (regle, valeur) in zip(regles, ('haute', 'basse')):
+            regle.action_type = 'set_field'
+            regle.action_config = {'field': 'priorite', 'value': valeur}
+            regle.save()
+        for ordres, attendu in (((1, 2), 'basse'), ((2, 1), 'haute')):
+            for regle, ordre in zip(regles, ordres):
+                regle.ordre = ordre
+                regle.save()
+            moteur.evaluate('lead_stage_change', fiche, self.company, context={})
+            fiche.refresh_from_db()
+            self.assertEqual(fiche.priorite, attendu)
+        self.assertFalse(self._parti(muette))
+        for regle in regles:  # une autre action : le champ ne bouge plus
+            regle.action_type, regle.action_config = 'create_activity', {'body': 'x'}
+            regle.save()
+        type(fiche).objects.filter(pk=fiche.pk).update(priorite='normale')
+        fiche.refresh_from_db()
+        moteur.evaluate('lead_stage_change', fiche, self.company, context={})
+        fiche.refresh_from_db()
+        self.assertEqual(fiche.priorite, 'normale')
 
     def test_conditions_du_declencheur(self):
         moteur = _mod('apps.automation.engine')
