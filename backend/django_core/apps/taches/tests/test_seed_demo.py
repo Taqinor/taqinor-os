@@ -323,7 +323,7 @@ class ScenarioTests(TestCase):
         self.semer('--heure', '18:20', '--historique', '10')
         cloture = self.lire('journee/cloture/', _instant('18:20'), jour=JOUR.isoformat())
         bilan = cloture['bilan']
-        self.assertEqual(bilan['texte'], '4 sur 5 · essentiel 2 sur 2')
+        self.assertEqual(bilan['texte'], '4 faites · objectif 5 · essentiel 2 sur 2')
         # SCENARIO §3, 18:20 : « 4 des 5 gardées » — devis, stand, rails, fournisseur tenues ; la fiche, passée à
         # jeu. 26, garde sa ligne (non tenue). L'activité ERP « Rappeler pour le devis », gardée le matin puis LIÉE
         # à une tâche à 10:30, n'est pas une gardée de plus : sa tâche la représente (`sel.ligne_gardee`).

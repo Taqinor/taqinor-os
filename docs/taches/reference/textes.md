@@ -12,7 +12,7 @@ référence données/API.
 - **Variables nommées** entre accolades : `{faites}`, `{objectif}`, `{prevues}`, `{titre}`, `{projet}`… Toute variable
   est un nombre réel de `IncitationCoach.donnees` ou d'une réponse d'API, ou un nom passé par `nom_pour(…, usage)`.
   Aucun nombre n'est écrit en dur sauf les constantes des règles (10 jours, 14 jours, 3 au plus, 30 jours).
-- **« N sur OBJECTIF » partout** (A16-M2, A17-M2) : écran, carte, tuile, bilan, notification. Aucun second chiffre
+- **« N sur OBJECTIF » partout** (A16-M2, A17-M2) : écran, carte, tuile, bilan, notification. Au bilan, le même couple se dit « N faite(s) · objectif OBJECTIF » (§4.3). Aucun second chiffre
   (« 4 des 5 gardées ») ni « visées » à l'écran (R3-001, R3-020 : une seule source par chiffre, celle que le serveur
   sert). Le mot « plan tenu » n'est jamais montré.
 - **Accord** : 0 et 1 au singulier (« 1 faite », « 0 tâche »), ≥ 2 au pluriel ; chaque gabarit existe en singulier
@@ -337,7 +337,7 @@ l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : 
 | Élément | Texte |
 |---|---|
 | Titre | Bilan du soir ; le lendemain matin : « Bilan d'hier » |
-| Première ligne | « {faites} sur {objectif} » (§4.3) |
+| Première ligne | « {faites} faite(s) · objectif {objectif} » (§4.3) |
 | Seconde ligne | — (R3-001 : « {pt} des {pl} gardées » n'est plus rendu) ; détail « {c} micro-tâches comptées sur {t} » · « {n} sous-tâches faites (non comptées) » · « {n} routines faites (à part) » |
 | Par reste | Reporter à {jour} · Choisir un jour · Plus tard · Abandonner ; une tâche dont l'échéance est le jour du bilan porte la mention « échéance aujourd'hui » (reportée, son échéance ne change pas, R3-021) |
 | Reportée 3 fois (`a_trancher`) | puce « À revoir : reportée 3 fois » ; « Sans choix, elle reste à sa place. » |
@@ -666,12 +666,13 @@ retirée sans phrase.
 
 | Mode · cas | Ligne |
 |---|---|
-| `pousser`, atteint | « {faites} sur {objectif} · objectif atteint · essentiel fait » |
-| `pousser`, non atteint | « {faites} sur {objectif} · essentiel {ef} sur {ep} » |
-| `tenir` | « {faites} sur {objectif} (ton rythme : {bas} à {haut}) · essentiel {ef} sur {ep} » |
+| `pousser`, atteint | « {faites} faites · objectif {objectif} · atteint · essentiel fait » |
+| `pousser`, non atteint | « {faites} faites · objectif {objectif} · essentiel {ef} sur {ep} » |
+| `tenir` | « {faites} faites · objectif {objectif} (ton rythme : {bas} à {haut}) · essentiel {ef} sur {ep} » |
 | `libre` | « {faites} faites · essentiel {ef} sur {ep} » |
 
-Aucun essentiel choisi → sans « essentiel… » ; jour court : « (jour court : objectif {objectif}) ». R3-001 (choix
+Aucun essentiel choisi → sans « essentiel… » ; jour court : « (jour court) ». Au bilan le
+nombre visé est dit « objectif » (jamais « sur N », qui se lisait comme le compte de la journée). R3-001 (choix
 C-14) : plus de seconde ligne « {pt} des {pl} gardées » (`bilan.texte_gardees` est toujours vide) ; l'essentiel
 `{ef}`/`{ep}` = les ★ de la section Essentiel servie, comme sur la page.
 
