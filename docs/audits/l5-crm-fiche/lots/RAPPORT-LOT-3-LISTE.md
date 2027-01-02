@@ -1,11 +1,11 @@
-**lot suivant liste prêt : df31934160**
+**lot suivant liste prêt : 91fc6653b2**
 
-Trois points restent ouverts : L5F-064, 115 et 188 attendent le serveur. L5F-178 et 176 tiennent maintenant ensemble (détail sous la table). Toutes les mesures sont locales, avec des leads inventés ; l'ERP d'essai n'a pas été joué.
+À assembler avec `lot-3-serveur` à d9a403a54b au moins : L5F-115 et 188 lisent ses champs. Restent ouverts : L5F-064 (recherche, attend le serveur) et la moitié « fiche du lead » de L5F-115. L5F-178 et 176 tiennent maintenant ensemble (détail sous la table). Toutes les mesures sont locales, avec des leads inventés ; l'ERP d'essai n'a pas été joué.
 
 | Tâche | Preuve | sha | État |
 |---|---|---|---|
 | L5F-064 | pause avant la recherche 250 → 150 ms. Dernière frappe → lead à l'écran : 459, 476, 518, 522 et 1 005 ms, pendant la lecture, sans réseau ajouté | d9c6fb9f52 | côté écran fait ; **cible 0,3 s non tenue**, index attendu du serveur |
-| L5F-115 | rien de changé à l'écran : le serveur n'envoie pas les deux totaux | | **attend le serveur** |
+| L5F-115 | panneau client : les deux totaux tant que le devis n'est pas accepté, puis celui de l'option choisie ; test rouge puis vert, et vu sur le serveur d9a403a54b (36 300 et 54 300 MAD) | 91fc6653b2 | panneau client fait ; **`DevisTab.jsx:433` reste à la session fiche** |
 | L5F-156 | `StageMover` : plus qu'un test, qui garde sa suppression, et deux commentaires d'autres modules (`pages/installations`, `pages/interventions`) | d9c6fb9f52 | fait dans la liste |
 | L5F-158 | tableau ci-dessous, trois rôles, trois passages | mesuré sur le code de la liste à 22fe6c03f3 | fait |
 | L5F-163 | `e2e/leads.spec.js`, « un filtre Responsable refusé par le serveur… » : vrai 400 du serveur, une bulle, filtre retiré, lignes revenues | d9c6fb9f52 | fait |
@@ -13,7 +13,7 @@ Trois points restent ouverts : L5F-064, 115 et 188 attendent le serveur. L5F-178
 | L5F-170 | retard, aujourd'hui, rien de prévu, plus tard : lisibles sans survol, 0 coupé à 1440 et 1366 ; tri en un clic, toujours là après retour | d9c6fb9f52 | fait |
 | L5F-176 | `leads-density`, « Carte… rien de coupé » et « Colonne de retards » | d9c6fb9f52 | fait |
 | L5F-178 | `leads-density`, « Colonne de retards » : 5 cartes entières à 1440, 4 à 1366, noms de 28 caractères sur deux lignes, devis envoyé, rien de coupé ; rouge avant (4 et 3) | df31934160 | fait |
-| L5F-188 | serveur ralenti de 1,5 s : décalage 0 (1440, 1366, 390, liste et par étape) ; aucune animation si l'appareil le demande | 22fe6c03f3 | côté écran fait ; ordre des retards **attend le serveur** |
+| L5F-188 | décalage 0 au chargement (1440, 1366, 390), aucune animation si l'appareil le demande ; `ordering=retard` sur le vrai serveur d9a403a54b : 142 retards aux rangs 1 à 142 sur 849 leads, 0 doublon, 5 retards sur 5 cartes dans chaque colonne | 91fc6653b2 | fait |
 | L5F-247, première ligne | 3,0 s → 1,6 à 1,8 s (170 ms de réseau) ; 2,9 à 3,0 s → 2,4 à 2,7 s si chaque réponse prend 0,8 s de plus | 22fe6c03f3 | à rejouer sur l'ERP d'essai |
 
 ### L5F-178 et L5F-176 ensemble
@@ -35,6 +35,12 @@ Limites : une ligne en plus (« Devis expiré », « Rappel demandé », « oppo
 Une seule est celle de la liste : sa première page. `users/` part aussi pour le directeur et le responsable. Le reste est commun à tout l'ERP : session, traductions, cloche (6), entités, thème, maintenance, paramètres, tâches en cours… Ces demandes partent après celle de la liste et ne la retiennent pas ; les réduire revient à leur propriétaire.
 
 **Option chiffrée, non gardée.** Faire partir la première page et `auth/me/` avant le chargement de React gagne encore 0,1 à 0,35 s. Cela change l'ouverture de session de tout l'ERP : à décider, pas à glisser dans ce lot.
+
+### Contrôles à 91fc6653b2, serveur d9a403a54b
+
+Playwright, les quatre suites : 60 passés, 1 ignoré, **1 rouge**. vitest `pages/crm` : 1 614 passés. `node --test` : 4 674 passés. ESLint, build, budget, CODEMAP : 0 erreur. Gardes Python non rejouées.
+
+**Le rouge, à transmettre au suivi.** `mobile.spec.js:572`, L5S-177, `/crm/cockpit` : avec plusieurs leads en retard, les lignes se touchent au téléphone (0 px d'écart pour 8 demandés). Il apparaît avec 142 retards ajoutés à la base locale et disparaît quand je les retire (2 passés). L'écran est hors de mon périmètre : rien n'y est changé.
 
 ### Contrôles à df31934160
 
