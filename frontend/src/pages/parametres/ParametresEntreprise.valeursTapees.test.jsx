@@ -75,7 +75,7 @@ describe('AERR72 — la saisie d’une section autonome survit au changement d�
     const { container } = rendreParametresEntreprise()
     await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
     fireEvent.click(screen.getAllByRole('button', { name: 'Modèles de documents' })[0])
-    const champ = await screen.findByPlaceholderText('Validité : 30 jours')
+    const champ = await screen.findByLabelText(/^Badge \(page 1\)/)
     fireEvent.change(champ, { target: { value: 'Validité : 45 jours' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Leads' })[0])
     await waitFor(() => expect(container.querySelector('input[name="lead_sla_hours"]')).not.toBeNull())

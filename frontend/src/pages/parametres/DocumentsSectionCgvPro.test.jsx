@@ -100,12 +100,7 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
     expect(updateDocumentTemplates.mock.calls[1][0].cgv_par_mode).toEqual(CGV_SERVEUR)
   })
 
-  it('ACAL1221 — la liste de départ dit le barème national, une liste saisie reste telle', async () => {
-    await rendre()
-    const puces = screen.getAllByLabelText(/^Puce \d+$/).map(el => el.value)
-    expect(puces).toContain('Tarifs de référence : barème national de référence')
-    expect(puces.join(' | ')).not.toMatch(/ONEE/)
-    cleanup()
+  it('une liste saisie reste telle', async () => {
     getDocumentTemplates.mockResolvedValue({ data: {
       cgv_titre: '', cgv_bullets: ['Tarifs de référence : barème ONEE/SRM'], cgv_par_mode: {}, version: 3,
     } })
@@ -114,7 +109,7 @@ describe('CIQ313 — CGV commerciales et industrielles', () => {
   })
 
   it('serveur sans cgv_par_mode : les éditeurs ne s’affichent pas', async () => {
-    getDocumentTemplates.mockResolvedValue({ data: { cgv_titre: '', version: 1 } })
+    getDocumentTemplates.mockResolvedValue({ data: { cgv_titre: '', cgv_bullets: ['Puce'], version: 1 } })
     afficher(<DocumentsSection />)
     await screen.findByLabelText('Puce 1')
     expect(screen.queryByTestId('cgv-pro')).toBeNull()
@@ -151,5 +146,45 @@ describe('TP-40 — portée des modèles de documents', () => {
   it('dit qu’un devis déjà envoyé garde ses textes', async () => {
     await rendre()
     expect(screen.getByText(/garde les textes du jour de son envoi/)).toBeInTheDocument()
+  })
+})
+
+// Textes servis par le moteur (`textes_par_defaut`).
+const DEFAUTS = {
+  validite_badge_p1: '{validite}', garantie_titre: '', bpa_titre: 'Bon pour accord',
+  cgv_bullets: ['{validite_offre}', 'Acompte à la commande : {acompte}%'],
+}
+const puces = () => screen.getAllByLabelText(/^Puce \d+$/).map(c => c.value)
+
+describe('Puces et indices : ceux que le devis imprime vraiment', () => {
+  const ouvrir = async (data = {}) => {
+    getDocumentTemplates.mockResolvedValue({ data: {
+      cgv_bullets: null, version: 1, textes_par_defaut: DEFAUTS, ...data } })
+    afficher(<DocumentsSection />)
+    await screen.findByLabelText('Puce 1')
+  }
+
+  it('modifier une puce n’ajoute aucune durée ni aucun délai aux autres', async () => {
+    const user = userEvent.setup()
+    updateDocumentTemplates.mockResolvedValue({ data: { version: 2 } })
+    await ouvrir()
+    expect(puces()).toEqual(DEFAUTS.cgv_bullets)
+    await user.type(screen.getByLabelText('Puce 2'), ' TTC')
+    await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
+    await waitFor(() => expect(updateDocumentTemplates).toHaveBeenCalledTimes(1))
+    expect(updateDocumentTemplates.mock.calls[0][0].cgv_bullets)
+      .toEqual(['{validite_offre}', 'Acompte à la commande : {acompte}% TTC'])
+  })
+
+  it('un texte composé par le moteur est dit, jamais un chiffre inventé', async () => {
+    await ouvrir()
+    expect(screen.getAllByText(/composé depuis les fiches des produits/).length).toBeGreaterThan(0)
+    expect(document.body).not.toHaveTextContent(/30 jours|30 ans|87,4/)
+    expect(screen.queryByText(/durée de validité fixe/)).toBeNull()
+  })
+
+  it('une durée fixe déjà enregistrée est signalée', async () => {
+    await ouvrir({ cgv_bullets: ['Validité de l’offre : 30 jours'] })
+    expect(screen.getByText(/durée de validité fixe/)).toBeInTheDocument()
   })
 })
