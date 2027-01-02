@@ -213,14 +213,17 @@ def _conditions_portail(devis):
 def _options_portail(devis):
     """ADOC113 — ``deux_options`` (``deux_options_declarees``) et ``options``
     (null si mono-option, sinon les deux choix de ``Devis.OptionAcceptee``).
-    Aucun montant : le chiffrage par option reste le PDF /proposal."""
+    PT-31 — ``total_ttc`` de chaque option : ``option_totaux``, le total que le
+    PDF imprime et que l'acceptation fige ; aucun calcul ici."""
     from .models import Devis
-    from .utils.options import deux_options_declarees
+    from .utils.options import deux_options_declarees, lignes_avec_produit, option_totaux
 
     deux = bool(deux_options_declarees(devis))
+    lignes = list(lignes_avec_produit(devis)) if deux else None
     return {
         'deux_options': deux,
-        'options': ([{'cle': cle, 'libelle': libelle}
+        'options': ([{'cle': cle, 'libelle': libelle,
+                      'total_ttc': str(option_totaux(devis, cle, lignes)['ttc'])}
                      for cle, libelle in Devis.OptionAcceptee.choices]
                     if deux else None),
     }

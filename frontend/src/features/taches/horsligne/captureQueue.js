@@ -5,6 +5,9 @@ import {
   classerErreur, planifierTache, saisieRapide, terminerTache,
 } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
+import { errorMessageFrom, toastError } from '../../../lib/toast'
+import { estEnLigne } from '../lib/enLigne'
+import { proposerAnnuler } from '../lib/gestes'
 import { EVENEMENT_DECONNEXION } from './cacheJournee'
 
 const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisie (sans import : la file reste sans routeur)
@@ -250,6 +253,30 @@ export const enfilerPhrase = (phrase, f) => enfiler(TYPES.AJOUTER, {
 }, undefined, f)
 /** Cocher une tâche (`terminer/`). */
 export const enfilerCoche = (tacheId, f) => enfiler(TYPES.COCHER, { tacheId }, tacheId, f)
+/** TT-58 — le pont est muet sur une coche : un refus du serveur est redit ici (401, 404, 409 : comme le pont). */
+function direRefus(err) {
+  if (![401, 404, 409].includes(err.response.status)) toastError(errorMessageFrom(err))
+}
+
+/**
+ * TT-58 — LE chemin d'une coche, pour toutes les voies du module. Sans réseau (hors ligne, ou aucune réponse du
+ * serveur) elle part dans la file, UN seul message le dit, et la réponse porte `data.enFile` (la tâche est montrée
+ * faite). Rejouer une coche déjà aboutie ne fait rien (`terminer/` est idempotent). Un refus est relancé.
+ */
+export async function cocherTache(tache, corps = {}) {
+  if (estEnLigne()) {
+    if (!compte) return terminerTache(tache.id, corps) // rien ne peut être gardé : comme avant
+    try {
+      return await terminerTache(tache.id, corps, { suppressErrorToast: true })
+    } catch (err) {
+      if (err?.response) { direRefus(err); throw err }
+    }
+  }
+  const opId = await enfilerCoche(tache.id)
+  proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `Fait : ${tache.titre}` })
+  return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
+}
+
 /** Reporter : `corps` = `{ jour_prevu, moment, heure_debut, quelque_jour, lock_version }` (version du cache). */
 export async function enfilerReport(tacheId, corps, f = fileTaches()) {
   // ATCH4 — un report encore en attente (non marqué) de la même tâche est fondu : le dernier gagne, même version lue

@@ -2,7 +2,7 @@
 // Le dossier et la phrase viennent du serveur (`gabarit.py`) ; une notification
 // plus ancienne n'en a pas : on montre alors son titre et son texte.
 import {
-  Banknote, Bell, Check, EyeOff, FileText, HardHat, MessageSquare, Package,
+  Banknote, Bell, BellRing, Check, EyeOff, FileText, HardHat, MessageSquare, MoonStar, Package,
   ShieldCheck, UserRound, Wrench,
 } from 'lucide-react'
 // Import direct, jamais le barrel `ui` : la cloche est chargée sur chaque page.
@@ -24,6 +24,7 @@ function phraseDe(n) {
 export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu, children }) {
   const Icone = ICONES[n.category] || (n.auteur_nom ? UserRound : Bell)
   const phrase = phraseDe(n)
+  const fois = Math.max(n.count || 1, n.occurrences || 1)
   return (
     <div className={`nb-ligne${n.read ? '' : ' nb-ligne-non-lue'}${n.severity === 'critique' ? ' nb-ligne-critique' : ''}`}>
       <button type="button" className="nb-ligne-ouvrir" onClick={() => onOuvrir(n)}>
@@ -38,20 +39,31 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
               {!n.read && <span className="nb-dot" role="img" aria-label="Non lue" />}
               {/* `dir` : un nom en arabe garde son sens sans retourner la ligne. */}
               <bdi dir="ltr">{n.objet || n.title}</bdi>
-              {n.count > 1 && <span className="nb-ligne-compte"> ×{n.count}</span>}
+              {fois > 1 && <span className="nb-ligne-compte"> ×{fois}</span>}
             </span>
             {n.created_at && (
               <time className="nb-ligne-heure" dateTime={n.created_at}>{quandCourt(n.created_at)}</time>
             )}
           </span>
           {phrase && <bdi dir="ltr" className="nb-ligne-phrase">{phrase}</bdi>}
+          {n.rappels > 0 && (
+            <span className="nb-ligne-calme">
+              <BellRing size={13} aria-hidden="true" /> Rappel : toujours à faire
+            </span>
+          )}
+          {n.retenue_le && (
+            <span className="nb-ligne-calme">
+              <MoonStar size={13} aria-hidden="true" />
+              Reçu pendant vos heures calmes, {quandCourt(n.retenue_le)}
+            </span>
+          )}
         </span>
       </button>
       {children}
       <div className="nb-ligne-pied">
         {n.reason_label && <span>{n.reason_label} ·</span>}
         <button type="button" className="nb-ligne-geste" onClick={() => onRegler(n)}>Régler</button>
-        {n.read ? (
+        {onLu && (n.read ? (
           <button type="button" className="nb-ligne-geste" aria-label="Marquer non-lu"
                   title="Marquer non lu" onClick={() => onNonLu(n)}>
             <EyeOff size={15} aria-hidden="true" />
@@ -61,7 +73,7 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
                   title="Marquer comme lu" onClick={() => onLu(n)}>
             <Check size={15} aria-hidden="true" />
           </button>
-        )}
+        ))}
       </div>
     </div>
   )

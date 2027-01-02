@@ -1296,6 +1296,8 @@ CELERY_WORKER_CONCURRENCY = 2
 CELERY_TASK_ROUTES = {
     'ventes.generate_devis_pdf': {'queue': 'interactive'},
     'ventes.generate_facture_pdf': {'queue': 'interactive'},
+    # TR-15 — la personne attend son courriel devant l'écran.
+    'authentication.envoyer_lien_mot_de_passe': {'queue': 'interactive'},
     # SCA41 — export xlsx volumineux déclenché par une action utilisateur → même
     # queue `interactive` que les rendus PDF (pilote de NTPLT29/30).
     'ventes.build_async_export': {'queue': 'interactive'},
@@ -1364,6 +1366,7 @@ CELERY_TASK_ROUTES = {
     'ged.notifier_planifications_echues': {'queue': 'scheduled'},
     'installations.rappel_rdv_j1': {'queue': 'scheduled'},
     'installations.meteo_planning_j3': {'queue': 'scheduled'},
+    'installations.alerter_poses_depassees': {'queue': 'scheduled'},  # PT-13
     # Revue chantier 26/10/2026 — purge quotidienne des positions GPS (30 j).
     'installations.purger_positions_gps': {'queue': 'scheduled'},
     # Fondateur 27/10/2026 — alertes « suivi GPS interrompu » (toutes les 10 min).

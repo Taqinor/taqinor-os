@@ -44,6 +44,10 @@ def nature(document):
     vente = SOURCES_VENTE.get(str(donnees.get('routage_source') or ''))
     if vente:
         return vente
+    # Routée avant que la source soit notée (21/12/2026) : seules les ventes
+    # déposaient alors des pièces ainsi (``selectors``, même lecture).
+    if donnees.get('routage_reference') and not donnees.get('routage_source'):
+        return 'une pièce de vente'
     for cle in CLES_TYPE:
         valeur = str(donnees.get(cle) or '').strip().lower().replace('ç', 'c')
         connue = TYPES.get(valeur.replace(' ', '_').replace('-', '_'))
@@ -54,6 +58,21 @@ def nature(document):
         if cible in CIBLES:
             return CIBLES[cible]
     return ''
+
+
+def garder_les_reperes(document, saisies):
+    """Métadonnées à enregistrer : les champs saisis, plus ce que le serveur
+    avait posé (routage, source, type lu). Sans cela, remplacer les métadonnées
+    effacerait la protection de la pièce."""
+    from apps.customfields.models import CustomFieldDef
+
+    avant = document.custom_data if isinstance(document.custom_data, dict) else {}
+    modifiables = set(CustomFieldDef.objects.filter(
+        company_id=document.company_id, module='document', actif=True,
+    ).values_list('code', flat=True))
+    reperes = {cle: valeur for cle, valeur in avant.items()
+               if cle not in modifiables or cle.startswith(('routage_', 'source_'))}
+    return {**saisies, **reperes}
 
 
 def exiger_effacable(document, request):

@@ -94,16 +94,16 @@ export default {
   sectionLabels: { ged: 'Documents (GED)' },
   routes: [
     { path: '/ged/liens', component: LiensOuvertsPage, roles: TOUS },
-    { path: '/ged/numeriser', component: NumeriserPage, roles: ROLES },
-    { path: '/ged/checklist', component: ChecklistPage, roles: ROLES },
-    { path: '/ged/approbation', component: ApprobationPage, roles: ROLES },
-    { path: '/ged/retention', component: RetentionPage, roles: ROLES },
-    { path: '/ged/tags', component: TagsPage, roles: ROLES },
+    { path: '/ged/numeriser', component: NumeriserPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/checklist', component: ChecklistPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/approbation', component: ApprobationPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/retention', component: RetentionPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/tags', component: TagsPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
     { path: '/ged/corbeille', component: CorbeillePage, roles: TOUS },
-    { path: '/ged/coffres', component: CoffresPage, roles: ROLES },
-    { path: '/ged/regles-dossier', component: ReglesDossierPage, roles: ROLES },
-    { path: '/ged/regles-acl', component: ReglesAclPage, roles: ROLES },
-    { path: '/ged/routages', component: RoutagesPage, roles: ROLES },
-    { path: '/ged/planifications', component: PlanificationsPage, roles: ROLES },
+    { path: '/ged/coffres', component: CoffresPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/regles-dossier', component: ReglesDossierPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/regles-acl', component: ReglesAclPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/routages', component: RoutagesPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
+    { path: '/ged/planifications', component: PlanificationsPage, roles: ROLES }, // contextuelle: caché du menu par décision (D-PP-13), données et écran gardés
   ],
 }

@@ -274,7 +274,7 @@ def notify_devis_opened(devis_reference: str, lead, *, ip='',
              else f'Devis {devis_reference} ouvert par le client'),
             body='\n'.join(body_parts),
             link=f'/crm/visiteurs?lead={lead.pk}',
-            company=lead.company,
+            company=lead.company, dossier=f'devis:{devis_reference}',
             objet=objet_de(lead, 'Votre client'),
             phrase=f"Le client {verbe} le devis {devis_reference}.",
         )

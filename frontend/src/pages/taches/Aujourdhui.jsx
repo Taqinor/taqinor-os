@@ -21,7 +21,7 @@ import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } f
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
-import { MESSAGE_EN_FILE as TOAST_EN_FILE, compteFile, enfilerCoche, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
+import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { accord, aujourdhuiIso, heureDuConflit, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
@@ -553,13 +553,12 @@ export default function Aujourdhui() {
     // hors ligne (TCH100) : cocher une tâche part dans la file ; décocher et clore une activité ERP attendent le réseau
     if (!enLigne && item.type === 'tache' && suivant) {
       try {
-        await enfilerCoche(item.id)
+        await cocherTache(item)
       } catch (err) {
         annoncer(frenchError(err)) // sans compte connecté, la file refuse : la case revient en arrière
         throw err
       }
       patcher(cle, (it) => ({ ...it, statut: 'fait' }))
-      proposerAnnuler({ message: TOAST_EN_FILE, annonce: `Fait : ${item.titre}` })
       return
     }
     // R2-008b — décocher hors ligne : le refus se VOIT (un toast), pas seulement au lecteur d'écran ; la case revient
@@ -581,13 +580,14 @@ export default function Aujourdhui() {
       setDonnees((d) => (d ? { ...d, progression: progressionApres(d.progression, item, { fait }) } : d))
     }
     marquer(suivant)
-    const envoi = enchainer(cle, () => (suivant ? client.terminerTache(item.id) : client.rouvrirTache(item.id)))
+    const envoi = enchainer(cle, () => (suivant ? cocherTache(item) : client.rouvrirTache(item.id)))
     const annuler = async () => {
       geste.annule = true
       rangGeste.current += 1 // une réponse en retard ne recale plus l'écran
       marquer(false)
       const reponse = await envoi.then((r) => r, () => null)
       if (!reponse) return // l'écriture a échoué : rien n'est à défaire côté serveur
+      if (reponse.data.enFile) { await abandonner(reponse.data.opId); return } // pas encore partie : retirée de la file
       try {
         const retour = await annulerEtRecaler(reponse.data.geste_id, [item.id]) // la version change : on garde celle du serveur
         patcher(cle, (it) => ({ ...it, lock_version: versionDe(retour, item.id, it.lock_version) }))
@@ -601,6 +601,7 @@ export default function Aujourdhui() {
     else if (dernierFaite.current?.cle === cle && dernierFaite.current.toast === toastCourant.current) fermerToast()
     dernierFaite.current = toastFaite ? { cle, toast: toastFaite } : null
     envoi.then(({ data }) => {
+      if (data.enFile) return
       const aJour = !geste.annule && geste.rang === rangGeste.current
       patcher(cle, (it) => ({
         ...it,

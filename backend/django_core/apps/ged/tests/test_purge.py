@@ -259,6 +259,8 @@ class PieceComptableTests(PurgeBase):
                 ({}, ''), ({'categorie': 'photo'}, ''),
                 ({'routage_source': 'ventes_remise'}, ''),
                 ({'routage_source': 'ventes_avoir'}, 'un avoir'),
+                # Critique C2 — routée avant que la source soit notée.
+                ({'routage_reference': 'FAC-202611-0001'}, 'une pièce de vente'),
                 ({'type_piece': 'facture'}, 'une facture'),
                 ({'type': 'Reçu'}, 'un justificatif de dépense')):
             doc.custom_data = donnees
@@ -269,6 +271,19 @@ class PieceComptableTests(PurgeBase):
             content_type=ContentType.objects.get(
                 app_label='installations', model='demandeachat'))
         self.assertEqual(nature(doc), 'un justificatif de dépense')
+
+    def test_dt07_modifier_les_metadonnees_garde_la_protection(self):
+        """Critique C2 — ``custom_data: {}`` n'efface pas ce que le serveur a
+        posé : la facture reste une pièce comptable."""
+        from apps.ged.pieces_comptables import nature
+        Document.objects.filter(pk=self.facture.pk).update(supprime_le=None)
+        api = self._api('meta', ['ged_voir', 'ged_gerer', 'ventes_voir', 'prix_vente_voir', 'client_pii_voir'])
+        url = f'/api/django/ged/documents/{self.facture.pk}/'
+        for envoi in ({}, {'routage_source': 'autre'}):
+            resp = api.patch(url, {'custom_data': envoi}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.facture.refresh_from_db()
+            self.assertEqual(nature(self.facture), 'une facture de vente')
 
     def test_dt07_purge_automatique_et_destruction_la_gardent(self):
         ordinaire = self._en_corbeille_depuis(

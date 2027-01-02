@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, Diamond, Plus, TriangleAlert } from 'lucide-react'
 import { annulerGeste, classerErreur, listerTousLesProjets, modifierProjet, modifierTache } from '../../api/tachesApi'
 import { reordonnerProjet, restaurerProjet, rouvrirProjet, reordonnerTache, rouvrirTache } from '../../api/tachesApi'
-import { terminerTache, listerToutesLesTaches, lireVueProjet } from '../../api/tachesApi'
+import { listerToutesLesTaches, lireVueProjet } from '../../api/tachesApi'
 import { frenchError } from '../../lib/frenchError'
 import CoquilleTaches, { EVENEMENT_SAISIR } from '../../features/taches/coquille/CoquilleTaches'
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
@@ -26,6 +26,7 @@ import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
 import { annoncer, annulerToast, proposerAnnuler } from '../../features/taches/lib/gestes'
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { estEnLigne, useCompteTaches } from '../../features/taches/lib/enLigne'
+import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../../features/taches/horsligne/cacheProjets'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
 import { accord, aujourdhuiIso, jourCourt, jourNomme } from '../../features/taches/lib/textes'
@@ -309,7 +310,7 @@ export default function Projet() {
   const dejaLu = useRef(false)
   const charger = useCallback(async () => {
     try {
-      const { data } = await lireVueProjet(id, { vue: 'liste' })
+      const { data } = await lireVueProjet(id, { vue: 'liste' }, { suppressErrorToast: true })
       setVue(data)
       setErreur('')
       setIntrouvable(false)
@@ -438,10 +439,10 @@ export default function Projet() {
   })
 
   const terminer = async (item, suivant) => {
-    const { data } = suivant ? await terminerTache(item.id) : await rouvrirTache(item.id)
+    const { data } = suivant ? await cocherTache(item) : await rouvrirTache(item.id)
     majTache(data.tache ?? { ...item, statut: suivant ? 'fait' : 'a_faire' })
     ajusterFaites(suivant ? 1 : -1, item)
-    if (suivant) {
+    if (suivant && !data.enFile) {
       proposerAnnuler({
         message: 'Faite',
         annonce: `Fait : ${item.titre}`,

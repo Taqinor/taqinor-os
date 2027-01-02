@@ -18,15 +18,4 @@ class Migration(migrations.Migration):
             name="dossier",
             field=models.CharField(blank=True, db_default="", default="", max_length=80),
         ),
-        migrations.AddIndex(
-            model_name="notification",
-            index=models.Index(
-                condition=models.Q(
-                    ("terminee_le__isnull", True),
-                    models.Q(("dossier", ""), _negated=True),
-                ),
-                fields=["company", "dossier"],
-                name="notif_dossier_ouvert_idx",
-            ),
-        ),
     ]

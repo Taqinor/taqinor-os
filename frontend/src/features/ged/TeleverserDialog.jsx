@@ -1,0 +1,91 @@
+/* Téléverser dans un dossier de la bibliothèque — un ou plusieurs fichiers
+   (DT-31) : chacun a son état, celui qui ne passe pas dit pourquoi. */
+import { useCallback, useRef, useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import gedApi from '../../api/gedApi'
+import useEnvois from '../../hooks/useEnvois'
+import SuiviEnvois from '../../components/SuiviEnvois'
+import {
+  Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
+} from '../../ui'
+
+function Formulaire({ folder, onUploaded, fermer }) {
+  const [choix, setChoix] = useState([])
+  const [refus, setRefus] = useState([])
+  const [nom, setNom] = useState('')
+  const [description, setDescription] = useState('')
+  const envoyerUn = useCallback((file, _avancement, champs) => (
+    gedApi.uploadDocument({ folder: folder.id, file, ...champs })), [folder])
+  const ecartes = useRef(0)
+  const apres = useCallback((arrives, rates) => {
+    onUploaded?.()
+    if (rates || ecartes.current) return // la liste reste : elle dit ce qui manque
+    toast.success(arrives > 1 ? `${arrives} documents téléversés.` : 'Document téléversé.')
+    fermer()
+  }, [onUploaded, fermer])
+  const envois = useEnvois(envoyerUn, apres)
+
+  const choisir = (fichiers, refuses) => {
+    setChoix(fichiers)
+    setRefus(refuses)
+    setNom(fichiers.length === 1 ? fichiers[0].name : '')
+  }
+  const submit = (e) => {
+    e.preventDefault()
+    if (!choix.length || !folder || envois.enCours) return
+    // Plusieurs fichiers gardent chacun leur nom.
+    ecartes.current = refus.length
+    envois.ajouter(choix, {
+      contexte: { nom: choix.length === 1 ? nom.trim() : '', description: description.trim() }, refus,
+    })
+    choisir([], [])
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-3">
+      <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp" multiple
+        maxSize={10 * 1024 * 1024} disabled={envois.enCours} onChoix={choisir} />
+      {refus.map(({ file, error }) => <p key={file.name} role="alert" className="text-sm text-destructive">{error}</p>)}
+      {choix.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {choix.length === 1 ? 'Fichier choisi' : `${choix.length} fichiers choisis`} :{' '}
+          <span className="break-words font-medium text-foreground">{choix.map((f) => f.name).join(', ')}</span>
+        </p>
+      )}
+      {choix.length <= 1 && (
+        <Input aria-label="Nom du document"
+          placeholder="Nom du document (par défaut : nom du fichier)"
+          value={nom} onChange={(e) => setNom(e.target.value)} />
+      )}
+      <Textarea aria-label="Description" rows={2}
+        placeholder="Description (optionnel)"
+        value={description} onChange={(e) => setDescription(e.target.value)} />
+      <SuiviEnvois envois={envois} />
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="ghost">Fermer</Button>
+        </DialogClose>
+        <Button type="submit" disabled={!choix.length || envois.enCours}>
+          {envois.enCours ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+          Téléverser
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+export default function TeleverserDialog({ open, onOpenChange, folder, onUploaded }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Téléverser des documents</DialogTitle>
+          <DialogDescription>{folder ? `Dans le dossier « ${folder.nom} ».` : null}</DialogDescription>
+        </DialogHeader>
+        {/* Monté à l'ouverture : chaque envoi repart d'un formulaire vide. */}
+        <Formulaire folder={folder} onUploaded={onUploaded} fermer={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  )
+}

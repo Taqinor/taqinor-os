@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5603, operations: 8491, components: 4385}
+counts: {paths: 5633, operations: 8521, components: 4408}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -484,6 +484,9 @@ operations:
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - get /api/django/auth/mes-appareils/ -> django_auth_mes_appareils_list
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
+- post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
+- post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
+- post /api/django/auth/mot-de-passe-oublie/lien/ -> django_auth_mot_de_passe_oublie_lien_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
 - post /api/django/auth/sessions/{id}/revoke/ -> django_auth_sessions_revoke_create
@@ -4777,6 +4780,9 @@ operations:
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - get /api/v1/auth/mes-appareils/ -> v1_auth_mes_appareils_list
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
+- post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
+- post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
+- post /api/v1/auth/mot-de-passe-oublie/lien/ -> v1_auth_mot_de_passe_oublie_lien_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
 - post /api/v1/auth/sessions/{id}/revoke/ -> v1_auth_sessions_revoke_create
@@ -10964,6 +10970,8 @@ components:
 - ChecklistTemplate
 - ChecklistTemplateRequest
 - ChoisirKitRequeteRequest
+- ChoisirMotDePasseReponse
+- ChoisirMotDePasseRequeteRequest
 - Choix521Enum
 - ChoixPhotosRequeteRequest
 - CibleTypeEnum
@@ -11292,6 +11300,8 @@ components:
 - DemandeInscription
 - DemandeInscriptionStatutEnum
 - DemandeLienPublique
+- DemandeLienReponse
+- DemandeLienRequeteRequest
 - DemandeSignatureDocument
 - DemandeSignatureDocumentRoutageEnum
 - DemandeSignatureDocumentStatutEnum
@@ -11604,6 +11614,8 @@ components:
 - EtapePlanActiviteRequest
 - EtatActePublic
 - EtatConstateEnum
+- EtatDuLienReponse
+- EtatDuLienReponseEtatEnum
 - EtatEssaiRecetteEnum
 - EtatEtapeDemarrageEnum
 - EtatStockEnum
@@ -12054,6 +12066,7 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
 - LigneAvoir
@@ -13617,6 +13630,7 @@ components:
 - ReponseDatePosePubliqueRequest
 - ReponseType
 - ReponseTypeRequest
+- ReportEnum
 - ReportingKpiP2p
 - ReportingP2pBudgetDepartement
 - ReportingProbabilitesEtapeReponse
@@ -14310,6 +14324,7 @@ components:
 - TachesTache
 - TachesTacheCourte
 - TachesTacheEcrite
+- TachesTacheFiche
 - TachesVueEnregistree
 - Tag
 - TagRequest

@@ -37,7 +37,8 @@ def demander_nouveau_lien(token):
                     .get(pk=interv.installation_id))
         tache = _creer_tache(chantier)
     if tache is not None:
-        _prevenir(tache, chantier)
+        from apps.notifications.types_evenements import EventType
+        prevenir(tache, chantier, EventType.CLIENT_CONTACT_REQUEST)
     return tache
 
 
@@ -49,37 +50,39 @@ def _creer_tache(chantier):
     from apps.records.models import Activity
 
     from .activity import log_note
-    from .livraison_client_notify import assigne_tache_chantier
     cible = {'company': chantier.company, 'object_id': chantier.pk, 'summary': RESUME_TACHE,
              'content_type': ContentType.objects.get_for_model(Installation)}
     if Activity.objects.filter(done=False, **cible).exists():
         return None
     tache = Activity.objects.create(
         note=NOTE_TACHE, due_date=timezone.localdate(), created_by=None, **cible)
-    if assigne_tache_chantier(tache, chantier) is None:
-        _confier_au_conseiller(tache, chantier)
+    confier_tache(tache, chantier)
     log_note(chantier, None, f'{RESUME_TACHE}.')
     return tache
 
 
-def _confier_au_conseiller(tache, chantier):
-    """Ni responsable ni créateur actif : le commercial du lead, s'il est actif."""
+def confier_tache(tache, chantier):
+    """Au responsable du chantier, à défaut à son créateur, à défaut au
+    commercial du lead, s'il est actif ; sinon à personne."""
     from apps.crm.selectors import suivi_du_lead
+
+    from .livraison_client_notify import assigne_tache_chantier
+    if assigne_tache_chantier(tache, chantier) is not None:
+        return
     conseiller = suivi_du_lead(chantier.company, chantier.lead_id)['commercial']
     if conseiller is not None and conseiller.is_active:
         tache.assigned_to = conseiller
         tache.save(update_fields=['assigned_to'])
 
 
-def _prevenir(tache, chantier):
+def prevenir(tache, chantier, evenement):
     """La notification n'est jamais une condition : la tâche reste."""
     if tache.assigned_to is None:
         return
     from apps.notifications.services import notify
-    from apps.notifications.types_evenements import EventType
     try:
-        notify(tache.assigned_to, EventType.CLIENT_CONTACT_REQUEST,
-               f'{RESUME_TACHE} — {chantier.reference}', body=NOTE_TACHE,
+        notify(tache.assigned_to, evenement,
+               f'{tache.summary} — {chantier.reference}', body=tache.note,
                link=f'/chantiers?id={chantier.pk}', company=chantier.company)
     except Exception:  # noqa: BLE001 — la tâche existe déjà, rien à perdre
-        logger.exception('PT-18 : notification non émise (chantier %s)', chantier.pk)
+        logger.exception('Notification non émise (chantier %s)', chantier.pk)

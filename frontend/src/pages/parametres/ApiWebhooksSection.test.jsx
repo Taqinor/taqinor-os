@@ -93,6 +93,21 @@ describe('ApiWebhooksSection — Monitoring des intégrations (NTAPI40)', () => 
   })
 })
 
+describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
+  it('dit laquelle est coupée, et seulement celle-là', async () => {
+    const cle = { scopes: [], enabled: true, prefix: 'tqk_x', environnement: 'live' }
+    publicapiApi.getKeys.mockResolvedValueOnce({ data: { results: [
+      { ...cle, id: 1, label: 'Tableur de Karim', created_by_nom: 'Karim Alami', auteur_desactive: true },
+      { ...cle, id: 2, label: 'Site public', created_by_nom: 'Salma', auteur_desactive: false },
+    ] } })
+    render(<ApiWebhooksSection />)
+    expect(await screen.findByText('Coupée : le compte de Karim Alami est désactivé', {}, { timeout: 5000 }))
+      .toBeInTheDocument()
+    expect(screen.getByText('Site public')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Coupée/)).toHaveLength(1)
+  })
+})
+
 describe('Webhooks au téléphone', () => {
   it('les actions d’un webhook passent à la ligne', async () => {
     publicapiApi.getWebhooks.mockReturnValueOnce(ok({ results: [{

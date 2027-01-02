@@ -62,7 +62,7 @@ describe('TCH152 — la colonne Agenda du bureau', () => {
   it('lit l\'agenda du jour et le montre : « Toute la journée », les blocs à heure, les rendez-vous, l\'aide', async () => {
     monter()
     const agenda = await colonne()
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/taches/agenda/', { params: { du: JOUR, au: JOUR } }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/taches/agenda/', { params: { du: JOUR, au: JOUR }, suppressErrorToast: true }))
     expect(within(agenda).getByText('Agenda')).toBeInTheDocument()
     expect(await within(agenda).findByRole('link', { name: 'Visite — Karim Benali' })).toHaveAttribute('href', '/visites')
     expect(within(agenda).getByRole('checkbox', { name: 'Fait : Devis Settat' })).toBeInTheDocument()

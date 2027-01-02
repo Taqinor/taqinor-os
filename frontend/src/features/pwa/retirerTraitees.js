@@ -10,7 +10,7 @@ export async function retirerTraitees() {
     if (!affichees.length) return
     const { data } = await notificationsApi.encoreDues(affichees.map((n) => n.data.id).slice(0, 200))
     affichees.forEach((n) => { if (!data.ids.includes(n.data.id)) n.close() })
-  } catch {
-    // Appareil ou réseau indisponible : les notifications restent affichées.
+  } catch (err) {
+    console.warn('retirerTraitees : les notifications restent affichées', err)
   }
 }

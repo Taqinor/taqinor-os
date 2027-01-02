@@ -109,6 +109,16 @@ describe('Header — I136 polissage en-tête', () => {
   })
 })
 
+describe('Header — menu du compte', () => {
+  it('TR-19 — « Changer mon mot de passe » ouvre la page', async () => {
+    navigateMock.mockClear()
+    renderHeader()
+    await userEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Changer mon mot de passe' }))
+    expect(navigateMock).toHaveBeenCalledWith('/mot-de-passe')
+  })
+})
+
 /* ── ODY5 — identité d'app + sortie canonique ──────────────────────────── */
 describe('Header — ODY5 : la topbar dit dans quelle app on est, et comment en sortir', () => {
   beforeEach(() => navigateMock.mockClear())

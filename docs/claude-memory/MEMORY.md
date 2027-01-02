@@ -11,7 +11,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 `python -c "[print(len(l),l[:70]) for l in open('docs/claude-memory/MEMORY.md',encoding='utf-8').read().split('\n') if l[:3]=='- [' and len(l)>160]"`
 
 ## Façon de travailler
-- [Deploy manuel seulement](deploy-manuel-1711.md) — un merge n'est pas en ligne ; ne jamais réactiver la minuterie ; exception calepinage L5.
+- [Claude déploie après le merge](deploy-manuel-1711.md) — `deploy-prod.ps1` puis contrôle de l'extérieur ; ne jamais réactiver la minuterie.
 - [Lecture de la prod](prod-read-access.md) — accord permanent en lecture seule (ORM direct) ; correction demandée par Reda = Claude l'applique.
 - [Réparations visibles client](reconfirm-client-visible-repairs.md) — essai à blanc comparé avant réparation en prod ; quand re-demander.
 - [Devis envoyés : nouveaux rendus](devis-envoyes-nouveaux-rendus.md) — les corrections les touchent aussi ; liste à blanc relue ; signés exclus.
@@ -71,7 +71,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 - [Décisions calepinage (D-ACAL)](calepinage-decisions-fondateur.md) — LIRE avant tout travail calepinage : moteur unique, maquette v2 fait foi.
 - [Restes du calepinage](restes-calepinage-reponses-0612.md) — fiche 715 W, chaînes par numéro, marqueur de la migration 0164 (pas construit).
 - [Décisions visites L5](visites-decisions-l5.md) — visite = seule source du rendez-vous, un toucher WhatsApp, PDF sans prix.
-- [Chantiers L5](chantiers-decisions-l5.md) — 01/01/2027 : campagne finie, 320 tâches sur 320, tout est en ligne ; signature à distance, jamais le quitus ; pas de pénalité chiffrée.
+- [Chantiers L5](chantiers-decisions-l5.md) — campagne finie ; signature à distance, jamais le quitus ; pas de pénalité chiffrée.
 
 ## CRM et suivi commercial
 - [Table du parcours](suivi-commercial-table-parcours.md) — `parcours_suivi.json` tient écran, garde et guide ; tâches jamais verrouillées.
@@ -83,6 +83,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 - [Copilote commercial](copilote-commercial.md) — textes WhatsApp validés seulement ; éteint au merge ; agit dans tout l'ERP.
 - [Tâches et agenda personnels](taches-decisions-fondateur.md) — D-TCH-1..5 ; plus aucune question à Reda.
 - [Prise en main L5](prise-en-main-decisions-l5.md) — une seule prise en main remplace les cinq ; le référent valide « Prêt ».
+- [Ventes L5](ventes-decisions-l5.md) — avant de toucher menu Ventes, cockpit, brouillons de devis ou page « à faire ».
 - [Suivi commercial L5](suivi-commercial-decisions-l5.md) — avant de toucher annulation, gels, thème ou retard du suivi.
 
 ## Société, comptes, exploitation

@@ -1,6 +1,6 @@
 // NT-20 — sous une ligne « À faire » : Terminé, et Reporter avec ses heures.
 // Les heures viennent du serveur (heures ouvrées de la société), lues à l'ouverture.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Clock } from 'lucide-react'
 import notificationsApi from '../../api/notificationsApi'
 import { retourCourt } from '../../lib/format'
@@ -15,6 +15,9 @@ export default function GestesNotification({ n, principale, onTerminer, onReport
   const [choix, setChoix] = useState(null)
   const [reponse, setReponse] = useState(false)
   const lead = leadCite(n)
+  // « Reporter » ouvert : Entrée suffit pour la première heure offerte.
+  const heures = useRef(null)
+  useEffect(() => { if (Array.isArray(choix) && choix.length) heures.current?.querySelector('button')?.focus() }, [choix])
   const basculer = () => {
     setReponse(false)
     if (choix !== null) { setChoix(null); return }
@@ -35,7 +38,7 @@ export default function GestesNotification({ n, principale, onTerminer, onReport
               onClick={() => onTerminer(n)}>
         <Check size={16} aria-hidden="true" /> Terminé
       </button>
-      <button type="button" className="nb-geste" aria-expanded={choix !== null} onClick={basculer}>
+      <button type="button" className="nb-geste" data-geste="reporter" aria-expanded={choix !== null} onClick={basculer}>
         <Clock size={16} aria-hidden="true" /> Reporter
       </button>
       {reponse && (
@@ -47,9 +50,9 @@ export default function GestesNotification({ n, principale, onTerminer, onReport
         <p className="nb-reports" role="alert">Heures indisponibles. Rouvrez « Reporter » pour réessayer.</p>
       )}
       {Array.isArray(choix) && choix.length > 0 && (
-        <div className="nb-reports" role="group" aria-label="Reporter à">
+        <div ref={heures} className="nb-reports" role="group" aria-label="Reporter à">
           {choix.map((c) => (
-            <button key={c.choix} type="button" onClick={() => onReporter(n, c)}>
+            <button key={c.report} type="button" onClick={() => onReporter(n, c)}>
               <span>{c.libelle}</span><span>{retourCourt(c.quand)}</span>
             </button>
           ))}

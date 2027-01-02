@@ -642,6 +642,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     const boite = await screen.findByRole('alertdialog')
     expect(boite).toHaveTextContent('Désactiver le compte de Karim Alami ?')
     expect(boite).toHaveTextContent(/déconnectée tout de suite de tous ses appareils et ne peut plus se connecter/)
+    expect(boite).toHaveTextContent(/clés d'accès qu'elle a créées .* ne répondent plus/) // TR-07
     expect(boite).toHaveTextContent(/reste en place/)
     expect(apiMock.patch).not.toHaveBeenCalled()
 

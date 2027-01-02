@@ -28,3 +28,56 @@ export function nonVues(cles, approbations, vues) {
   return cles.filter((c) => !connues.has(c)).length
     + Math.max(0, approbations - vues.approbations)
 }
+
+// VX208(a) — regroupe les notifications partageant le même `link` non vide :
+// « 5 notifs même facture » ne doit plus faire 5 lignes mais UNE, pliée, avec
+// son compteur. Les items sans `link` ne sont JAMAIS fusionnés (pas de fausse
+// identité). `feed` est déjà trié du plus récent au plus ancien par le
+// backend : la première occurrence rencontrée porte donc le titre le plus
+// récent, conservé tel quel. `read` de l'entrée pliée n'est vrai que si
+// TOUTES les occurrences sous-jacentes le sont (sinon elle reste « non lue »).
+// NT-09 — seul le lien d'UN objet (`?id=12`, `/visites/12`) regroupe : deux alertes
+// de stock qui ouvrent la même liste restent deux lignes.
+const LIEN_D_UN_OBJET = /[=/][^=/?&]*\d/
+export function regrouperParFiche(items) {
+  const order = []
+  const byKey = new Map()
+  for (const n of items) {
+    const key = LIEN_D_UN_OBJET.test(n.link || '') ? `link:${n.link}` : `id:${n.id}`
+    const existing = byKey.get(key)
+    if (existing) {
+      existing.count += 1
+      existing.ids.push(n.id)
+      existing.read = existing.read && n.read
+    } else {
+      const entry = { ...n, count: 1, ids: [n.id] }
+      byKey.set(key, entry)
+      order.push(entry)
+    }
+  }
+  return order
+}
+
+const instant = (n) => Date.parse(n.created_at) || 0
+
+/** `autres` remplacent ou rejoignent `lignes`, la plus récente d'abord. */
+export function fusionner(lignes, autres) {
+  const ids = new Set(autres.map((n) => n.id))
+  return [...lignes.filter((n) => !ids.has(n.id)), ...autres]
+    .sort((a, b) => instant(b) - instant(a) || b.id - a.id)
+}
+
+/** NT-35 — pendant la lecture : les lignes connues se mettent à jour sur place,
+ *  les nouvelles et les répétitions attendent qu'on les demande. */
+export function tenirAPart(connues, recues) {
+  const parId = new Map(recues.map((n) => [n.id, n]))
+  const avant = new Map(connues.map((n) => [n.id, n]))
+  const arrivee = (n) => avant.get(n.id)?.created_at !== n.created_at
+  return {
+    lignes: connues.map((n) => {
+      const fraiche = parId.get(n.id)
+      return fraiche && !arrivee(fraiche) ? fraiche : n
+    }),
+    arrivees: recues.filter(arrivee),
+  }
+}

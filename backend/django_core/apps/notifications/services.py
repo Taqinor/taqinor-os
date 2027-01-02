@@ -41,9 +41,7 @@ DEFAULT_PREFS = {
     'in_app': True,
     'whatsapp': False,
     'email': False,
-    # NTMOB8 — défaut True = comportement historique du push (N92) préservé :
-    # avant cette préférence par catégorie, le push partait pour tout
-    # événement dès qu'un abonnement existait sur l'appareil.
+    # NTMOB8 ; NT-25 — seulement pour ce qui attend un geste.
     'push': True,
 }
 
@@ -88,26 +86,34 @@ def default_prefs_for(event_type):
 
     QW8 — applique un override par événement (``EVENT_DEFAULT_OVERRIDES``)
     quand il existe, sinon les défauts génériques ``DEFAULT_PREFS``."""
+    from .severity import ACTION_EVENT_TYPES, INFO_QUI_SONNE
     prefs = dict(DEFAULT_PREFS)
+    # NT-25 — une information attend dans la cloche, elle ne sonne pas.
+    prefs['push'] = (
+        event_type in ACTION_EVENT_TYPES or event_type in INFO_QUI_SONNE)
     prefs.update(EVENT_DEFAULT_OVERRIDES.get(event_type, {}))
     return prefs
 
 
-def resolve_prefs(user, event_type):
-    """Préférences effectives (ligne stockée sinon défauts). Best-effort."""
+def resolve_prefs(user, event_type, choix=None):
+    """Préférences effectives (ligne stockée sinon défauts). Best-effort.
+    ``choix`` : les lignes déjà lues, par type."""
     try:
-        pref = NotificationPreference.objects.filter(
-            user=user, event_type=event_type).first()
+        pref = choix.get(event_type) if choix is not None else (
+            NotificationPreference.objects.filter(
+                user=user, event_type=event_type).first())
     except Exception:  # pragma: no cover - défensif
         logger.warning("resolve prefs : échec ignoré, comportement dégradé", exc_info=True)
         pref = None
     if pref is None:
         return default_prefs_for(event_type)
+    from .reglages import OBLIGATOIRES
+    toujours = event_type in OBLIGATOIRES  # NT-30
     return {
-        'in_app': pref.in_app,
+        'in_app': toujours or pref.in_app,
         'whatsapp': pref.whatsapp,
         'email': pref.email,
-        'push': pref.push,
+        'push': toujours or pref.push,
     }
 
 
@@ -193,12 +199,6 @@ def _whatsapp_link(user, title, body):
         return None
 
 
-#: APAR19 — statut journalisé d'une diffusion WhatsApp : aucun transport
-#: serveur n'existe (BSP GATED fondateur, ``whatsapp_bsp.py``) ; le lien wa.me
-#: est seulement PRÉPARÉ, jamais « envoyé ».
-STATUT_WHATSAPP_NON_ENVOYE = 'non envoyé : canal non configuré'
-
-
 def _dispatch_whatsapp(user, title, body):
     """Prépare le lien WhatsApp (no-op si numéro absent) — n'ENVOIE rien.
 
@@ -274,7 +274,7 @@ def _vapid_private_for_push(private_key):
 
 
 def _dispatch_webpush(user, title, body, link=None, approval_action=None,
-                      badge=None, notification=None):
+                      badge=None, notification=None, essai=None):
     """Best-effort : envoie un Web Push à TOUS les appareils de l'utilisateur.
 
     NO-OP silencieux si les clés VAPID sont absentes OU si l'utilisateur n'a
@@ -294,7 +294,10 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
         return 0
     try:
         from .models import PushSubscription
-        subs = list(PushSubscription.objects.filter(user=user))
+        subs = PushSubscription.objects.filter(user=user)
+        if essai:  # NT-43 — l'essai ne vise que l'appareil qui le demande
+            subs = subs.filter(endpoint=essai)
+        subs = list(subs)
     except Exception as exc:  # pragma: no cover - défensif
         logger.warning('Chargement des abonnements push échoué : %s', exc)
         return 0
@@ -316,6 +319,8 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
     }
     if notification is not None:  # NT-22 — pour la retirer de l'appareil
         payload_dict['id'] = notification.pk
+    if essai:
+        payload_dict['essai'] = True
     if badge is not None:  # TCH21 — pastille d'icône (Badging API), sinon aucun champ
         payload_dict['badge'] = int(badge)
     source = (approval_action or {}).get('source')
@@ -530,7 +535,7 @@ def notify_many(recipients, event_type, title, body='', link=None, company=None,
     return created
 
 
-def _report_hors_fenetre(event_type, company, respect_quiet_hours):
+def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None):
     """N1 — l'instant où une notification émise MAINTENANT doit être livrée,
     ou ``None`` si elle part tout de suite.
 
@@ -564,9 +569,8 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours):
     if event_type in (immediates or ()):
         return None
     try:
-        from . import selectors as notifications_selectors
-        fenetre = notifications_selectors.fenetre_notifications(
-            company, timezone.now())
+        from .heures import fenetre_de  # NT-40
+        fenetre = fenetre_de(user, company, timezone.now())
     except Exception:  # pragma: no cover - défensif
         logger.warning("report hors fenetre : échec ignoré, comportement dégradé", exc_info=True)
         return None
@@ -582,42 +586,46 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     Partagé par ``notify()`` (envoi immédiat) et par la livraison différée
     (N1, ``livrer_notifications_differees``) : un seul chemin de diffusion,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
+    from . import envois
     from .liens import lien_a_ouvrir
     link = lien_a_ouvrir(user, event_type, link) or None
-    if prefs.get('email') and not skip_email:
-        email_ok = False
-        try:
-            email_ok = _dispatch_email(user, str(title), str(body or ''))
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('Dispatch email notification échoué : %s', exc)
+    resultats = {}
+    for canal in ('email', 'whatsapp', 'push'):
+        if not prefs.get(canal):
+            if canal != 'whatsapp':
+                resultats[canal] = (envois.NON_ENVOYE, envois.COUPE)
+            continue
+        if canal == 'email' and skip_email:
+            resultats[canal] = (envois.PARTI, envois.PAR_L_EMETTEUR)
+            continue
+        resultats[canal] = resultat = envois.etat(user, canal, envoyer_par(
+            canal, user, event_type, title, body, link, instance,
+            approval_action=approval_action, badge=badge))
         _audit_notify(
-            user, company, event_type, channel='email', ok=email_ok,
-            instance=instance)
-    if prefs.get('whatsapp'):
-        wa_ok = False
-        try:
-            wa_ok = _dispatch_whatsapp(user, str(title), str(body or ''))
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('Dispatch WhatsApp notification échoué : %s', exc)
-        _audit_notify(
-            user, company, event_type, channel='whatsapp', ok=wa_ok,
-            instance=instance,
-            statut=None if wa_ok else STATUT_WHATSAPP_NON_ENVOYE)
+            user, company, event_type, channel=canal,
+            ok=resultat[0] == envois.PARTI, instance=instance,
+            statut=envois.statut_du_journal(*resultat))
+    envois.noter(instance, **resultats)
 
-    # Web push (N92) : best-effort, opt-in par APPAREIL (pas seulement un
-    # toggle d'événement). NO-OP total sans clés VAPID ni abonnement — donc
-    # aucun changement de comportement tant que rien n'est configuré.
-    # NTMOB8 — en plus de l'opt-in device, la CATÉGORIE d'événement doit
-    # rester activée pour cet utilisateur (défaut True = comportement
-    # historique inchangé pour qui n'a jamais touché ce réglage).
-    if prefs.get('push'):
-        try:
-            _dispatch_webpush(
-                user, *push_discret(event_type, title, body), link=link,
-                approval_action=approval_action, badge=badge,
-                notification=instance)
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('Dispatch web push notification échoué : %s', exc)
+
+def envoyer_par(canal, user, event_type, title, body, link, instance=None,
+                approval_action=None, badge=None):
+    """Un envoi par UN canal, sans jamais d'exception ; vrai s'il est parti.
+
+    Push (N92) : chaque appareil s'active à part ; sans clé ni appareil, rien
+    ne part. Son texte ne montre ni nom de client ni montant (NT-15)."""
+    try:
+        if canal == 'email':
+            return _dispatch_email(user, str(title), str(body or ''))
+        if canal == 'whatsapp':
+            return _dispatch_whatsapp(user, str(title), str(body or ''))
+        return bool(_dispatch_webpush(
+            user, *push_discret(event_type, title, body), link=link,
+            approval_action=approval_action, badge=badge,
+            notification=instance))
+    except Exception as exc:  # pragma: no cover - défensif
+        logger.warning('Envoi %s de notification échoué : %s', canal, exc)
+        return False
 
 
 def destinataire_actif(user, *, lead=None):
@@ -706,7 +714,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
     from .resume_directeur import va_au_resume
     au_resume = va_au_resume(user, event_type, company, reason)
     programmee_pour = timezone.now() if au_resume else _report_hors_fenetre(
-        event_type, company, respect_quiet_hours)
+        event_type, company, respect_quiet_hours, user)
     ligne_cloche = dict(
         company=company, recipient=user, event_type=event_type,
         title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
@@ -714,6 +722,12 @@ def notify(user, event_type, title, body='', link=None, company=None,
         **champs_de_ligne(
             objet, phrase, auteur_a_ecrire(auteur),
             dossier or cle_d_approbation(approval_action), link))
+
+    from .regroupement import attendre, regrouper
+    repetee = regrouper(ligne_cloche) if prefs.get('in_app') else None
+    if repetee is not None:  # NT-24 — ni nouvelle ligne, ni second push
+        attendre(repetee)
+        return repetee
 
     if programmee_pour is not None:
         # N1 — hors fenêtre : la ligne est créée MAINTENANT (rien ne se perd)
@@ -730,7 +744,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
             with transaction.atomic():
                 ligne = Notification.objects.create(
                     **ligne_cloche, programmee_pour=programmee_pour,
-                    sans_email=bool(skip_email), au_resume=au_resume)
+                    sans_email=bool(skip_email), au_resume=au_resume,
+                    retenue_le=None if au_resume else timezone.now())
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification différée échouée : %s', exc)
             return None
@@ -750,6 +765,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
                 user, company, event_type, channel='in_app', ok=True,
                 instance=created)
 
+    if attendre(created):  # NT-28
+        return created
     # Diffusions hors-app : best-effort, chacune isolée. APAR18 — DIFFÉRÉES
     # au commit de la transaction de l'émetteur : une notification émise dans
     # une transaction ensuite ANNULÉE (devis repassé en brouillon, paiement
@@ -927,27 +944,25 @@ def merged_preferences(user):
     except Exception:  # pragma: no cover - jamais priver d'un réglage
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
         masques = frozenset()
+    from .reglages import FAMILLE_DE, OBLIGATOIRES, types_reglables
     out = []
-    for value, label in EventType.choices:
+    for type_ in types_reglables(user):
+        value = type_.value
         if value in masques:
             continue
-        p = stored.get(value)
-        if p is not None:
-            out.append({
-                'event_type': value, 'event_label': label,
-                'in_app': p.in_app, 'whatsapp': p.whatsapp, 'email': p.email,
-                'push': p.push,
-                # APAR21 — l'écran des règles de routage ne propose que ceux-ci.
-                'routable': value in EVENEMENTS_ROUTABLES,
-            })
-        else:
-            d = default_prefs_for(value)
-            out.append({
-                'event_type': value, 'event_label': label,
-                'in_app': d['in_app'], 'whatsapp': d['whatsapp'],
-                'email': d['email'], 'push': d['push'],
-                'routable': value in EVENEMENTS_ROUTABLES,
-            })
+        canaux = resolve_prefs(user, value, stored)
+        conseil = default_prefs_for(value)
+        out.append({
+            'event_type': value, 'event_label': type_.label, **canaux,
+            # APAR21 — l'écran des règles de routage ne propose que ceux-ci.
+            'routable': value in EVENEMENTS_ROUTABLES,
+            # NT-30
+            'famille': FAMILLE_DE[value],
+            'push_conseille': conseil['push'],
+            'email_conseille': conseil['email'],
+            'obligatoire': value in OBLIGATOIRES,
+            'personnel': value in stored,
+        })
     return out
 
 
@@ -1607,6 +1622,14 @@ def supprimer_abonnement_push(user, endpoint):
     deleted, _ = PushSubscription.objects.filter(
         user=user, endpoint=endpoint).delete()
     return deleted
+
+
+def appareil_connu(user, endpoint):
+    """NT-29 — cet appareil recevrait-il un push ? Comme à l'envoi : par
+    personne, quelle que soit la société ouverte."""
+    from .models import PushSubscription
+    return bool(endpoint) and PushSubscription.objects.filter(
+        user=user, endpoint=endpoint).exists()
 
 
 def supprimer_notifications_du_compte(user, company_id, event_types):
