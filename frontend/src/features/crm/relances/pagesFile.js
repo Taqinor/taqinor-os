@@ -37,7 +37,7 @@ async function lirePages({ nombre = PAGE, curseur = null, canal = null, config }
   do {
     const limite = Math.min(PAGE_MAXI, Math.max(PAGE, nombre - nombreDe(lignes)))
     const params = { scope: 'all', limite, ...(suite && { curseur: suite }), ...(canal && { canal }) }
-    const { data } = await crmApi.getRelanceEtapesDues(...[params, config].filter(Boolean))
+    const { data } = await (config ? crmApi.getRelanceEtapesDues(params, config) : crmApi.getRelanceEtapesDues(params))
     lignes.push(...lignesServies(data))
     file = data?.file ?? file
     const avant = suite
