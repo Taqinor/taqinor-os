@@ -564,6 +564,27 @@ base.describe('suivi : les cibles au téléphone', () => {
     expect(fautes).toEqual({})
   })
 })
+base.describe('suivi : la remarque au téléphone', () => {
+  base.use(telephone)
+  for (const chemin of ECRANS) {
+    base(`L5S-188 @webkit ${chemin} : le formulaire de la remarque est entier à l’écran, cibles de 44 px`, async ({ page }) => {
+      const api = await monter(page, chemin)
+      await duMenu('Laisser une remarque')(page)
+      const formulaire = page.getByTestId('panneau-remarque')
+      await expect(formulaire).toBeInViewport({ ratio: 1 })
+      await posee(page)
+      const vu = await ciblesFautives(page, '[data-testid="panneau-remarque"]')
+      expect(vu.nombre, 'cibles jugées').toBeGreaterThan(2)
+      expect(vu.fautes).toEqual([])
+      expect(await debord(page), 'défilement de côté').toBeLessThanOrEqual(0)
+      await formulaire.getByRole('textbox').fill('Le client préfère le matin.')
+      await formulaire.getByRole('button', { name: 'Enregistrer' }).click()
+      await expect(formulaire).toBeHidden()
+      await expect(page.getByTestId('signaux-ouverts')).toHaveText('Une remarque est ouverte.')
+      expect(api.ecritures.filter((e) => e.includes('signaux'))).toEqual(['POST /api/django/crm/signaux-suivi/'])
+    })
+  }
+})
 // O3 — la fenêtre du message proposée après « Plus tard » : rien de coupé, « Ouvrir WhatsApp » entier.
 for (const [largeur, theme] of [[1440, 'light'], [1279, 'dark']]) {
   base.describe(`suivi : le message après « Plus tard », ${largeur} px`, () => {

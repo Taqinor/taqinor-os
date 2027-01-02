@@ -7,6 +7,7 @@ import { dontRappelsManuels, joursOuvres, nombre, phrasePeriode, pl } from '../.
 import Piece from '../coque/Piece'
 import SigneEtat from '../SigneEtat'
 import { Comparaison } from './BandeauControle'
+import DecisionsAttendues from './DecisionsAttendues'
 import { CommentLire, DetailParEtape, PremierContactEtResultats, aideDeListe, titreDeListe } from './DetailControle'
 import ListeControle from './ListeControle'
 import { Frise } from './ListesControle'
@@ -225,6 +226,7 @@ export default function PageControle({
           </Piece>
         </div>
         <div className="cs-pile">
+          <DecisionsAttendues />
           <Piece className="cs-bloc cs-bloc--equipe" data-testid="controle-froid">
             <Titre compte={compteFiches(total(donnees, 'mises_au_froid'))}>Passées au Froid</Titre>
             <p className="cs-controle__nom">7 derniers jours. Chaque sortie porte sa raison.</p>

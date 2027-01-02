@@ -371,7 +371,9 @@ describe('La pièce Contrôle en page entière', () => {
     ...LISTE.lignes[0], etape: 9000 + debut + i, lead: 900 + debut + i, lead_nom: `Compte ${debut + i}`,
   }))
 
+  let signaux
   beforeEach(() => {
+    signaux = vi.spyOn(suiviApi, 'signaux').mockResolvedValue({ data: [] })
     servi = DONNEES
     crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [] } })
     crmApi.getControleSuivi.mockImplementation(({ liste, page, owner }) => {
@@ -381,7 +383,7 @@ describe('La pièce Contrôle en page entière', () => {
       return Promise.resolve({ data: { ...servi, liste: { ...LISTE, cle: liste, page, total, lignes: toutes.slice((page - 1) * 50, page * 50) } } })
     })
   })
-  afterEach(() => { vi.clearAllMocks(); window.localStorage.clear() })
+  afterEach(() => { signaux.mockRestore(); vi.clearAllMocks(); window.localStorage.clear() })
 
   async function monterPage() {
     render(<MemoryRouter><ControleSuiviPanel pleine /></MemoryRouter>)
@@ -389,6 +391,41 @@ describe('La pièce Contrôle en page entière', () => {
   }
   const bouton = (zone, name) => within(zone).getByRole('button', { name })
   const listesLues = () => crmApi.getControleSuivi.mock.calls.map(([p]) => p).filter((p) => p.liste)
+
+  const DEMANDE = { id: 8, lead: 71, type: 'decision', texte: 'Remise ?', auteur: { id: 1, nom: 'Compte Auteur' }, statut: 'ouvert', created_at: `${decalerJour(aujourdhuiCasa(), -3)}T12:00:00Z` }
+  const decisions = async () => (await monterPage()) && screen.getByTestId('controle-decisions')
+
+  it('L5S-188 aucune demande : « Aucune décision attendue »', async () => {
+    const zone = await decisions()
+    expect(await within(zone).findByText('Aucune décision attendue')).toBeInTheDocument()
+    expect(signaux.mock.calls[0][0]).toEqual({ statut: 'ouvert', type: 'decision' })
+  })
+
+  it('L5S-188 fiche, texte, auteur, âge ; « Répondre » envoie la réponse et la demande part', async () => {
+    signaux.mockResolvedValue({ data: { results: [DEMANDE] } })
+    const traiter = vi.spyOn(suiviApi, 'traiterSignal').mockResolvedValue({ data: {} })
+    const zone = await decisions()
+    const ligne = await within(zone).findByTestId('decision-8')
+    for (const mot of ['Fiche n° 71', 'Remise ?', 'Compte Auteur, il y a 3 jours']) expect(ligne).toHaveTextContent(mot)
+    await userEvent.click(bouton(ligne, 'Répondre'))
+    await userEvent.click(bouton(ligne, 'Enregistrer la réponse'))
+    expect(within(ligne).getByRole('alert')).toHaveTextContent('Écrivez la réponse')
+    expect(traiter).not.toHaveBeenCalled()
+    await userEvent.type(within(ligne).getByRole('textbox'), ' Non. ')
+    await userEvent.click(bouton(ligne, 'Enregistrer la réponse'))
+    expect(traiter.mock.calls).toEqual([[8, 'Non.']])
+    expect(await within(zone).findByText('Aucune décision attendue')).toBeInTheDocument()
+    traiter.mockRestore()
+  })
+
+  it('L5S-188 panne : le message et « Réessayer », jamais « aucune décision »', async () => {
+    signaux.mockRejectedValueOnce(new Error('panne'))
+    const zone = await decisions()
+    expect(await within(zone).findByRole('alert')).toHaveTextContent('n’est pas arrivée')
+    expect(within(zone).queryByText('Aucune décision attendue')).not.toBeInTheDocument()
+    await userEvent.click(bouton(zone, 'Réessayer'))
+    expect(await within(zone).findByText('Aucune décision attendue')).toBeInTheDocument()
+  })
 
   it('L5S-160 la ligne repliée : le signe du niveau et les points à voir ; une panne n’est jamais « rien à signaler »', async () => {
     const { en_retard: retard, sans_prochaine_etape: sansSuite } = DONNEES.exceptions

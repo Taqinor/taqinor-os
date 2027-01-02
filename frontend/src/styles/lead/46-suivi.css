@@ -844,6 +844,11 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-reponse:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
 .cs-ligne__hors { display: grid; gap: 8px; padding: 8px 0 12px; max-width: 520px; }
+.cs-signal__form { display: grid; gap: 8px; }
+.cs-signal__liste { display: grid; gap: 8px; padding: 0 0 8px; font-size: var(--t-13); line-height: 18px; color: var(--texte-2); }
+:is(.cs-signal__liste, .cs-decisions) ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+:is(.cs-signal__liste, .cs-decisions) p { margin: 0; }
+.cs-signal__reponse { color: var(--texte-1); }
 .cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }

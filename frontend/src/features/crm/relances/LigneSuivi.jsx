@@ -21,7 +21,7 @@ import { suiteAnnoncee } from './suite'
 import { DUREE_REPLI, numeroLisible, MarqueSuivi, ChoixSobres, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import LienFiche from './LienFiche'
-import NoterConfier from './NoterConfier'
+import { PanneauFiche } from './RemarqueLigne'
 import { ReporterLigne } from './PanneauReporter'
 import { heureLisible } from './datesSuivi'
 import PanneauReponse from './PanneauReponse'
@@ -174,6 +174,9 @@ function catalogue(etape, type, props) {
     // L5S-286 — un message parti vers un numéro sans WhatsApp se note depuis le menu de sa ligne.
     paswa: horsWhatsApp ? issue(horsWhatsApp.label, horsWhatsApp) : null,
     confier: surFiche ? { libelle: table.confier, panneau: true } : null,
+    // L5S-188 — deux signaux de suivi : rien ne part au client.
+    remarque: surFiche ? { libelle: 'Laisser une remarque', panneau: true } : null,
+    decision: surFiche ? { libelle: 'Demander une décision', panneau: true } : null,
   }
 }
 
@@ -510,7 +513,7 @@ export default function LigneSuivi(props) {
               onEnvoyer={() => envoyer(offre[hors].directe)} onFerme={fermerHors}
             />
           ) : (
-            <NoterConfier
+            <PanneauFiche
               key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
               onFerme={() => setHors(null)} onFicheChangee={() => { if (SORTIES.includes(hors)) sortieFaite(); props.onLeadEcrit?.() }}
             />
@@ -523,7 +526,7 @@ export default function LigneSuivi(props) {
           onEnvoyer={(reponse, note) => { fermerRetour(); envoyer(reponse, { note }) }}
         />
       )}
-      {ouvert && <LigneDepliee etape={etape} />}
+      <LigneDepliee etape={etape} ouvert={ouvert} />
       {ouvert && (
         <ul
           className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}

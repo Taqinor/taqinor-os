@@ -3,7 +3,7 @@
 import { SEUIL_RETARD_FORT } from '../signes/PastilleRetard'
 import { estTache, typeEtape } from './parcours'
 
-const ORDRE_MENU = ['passer', 'sauter', 'noter', 'paswa', 'confier', null, 'classer', 'arreter']
+const ORDRE_MENU = ['passer', 'sauter', 'noter', 'remarque', 'decision', 'paswa', 'confier', null, 'classer', 'arreter']
 
 export function gestesDeLigne(etape, disponible = () => true, type = typeEtape(etape)) {
   let base
