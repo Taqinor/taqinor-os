@@ -49,7 +49,7 @@ const identityApi = {
 
   // NTSEC22 — accès break-glass : liste + octroi (Directeur only, MFA requise).
   breakGlass: {
-    list: (params) => api.get('/identity/break-glass/', { params }),
+    list: () => api.get('/identity/break-glass/'),
     grant: (data) => api.post('/identity/break-glass/', data),
   },
 
