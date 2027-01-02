@@ -49,9 +49,11 @@ class VirementEffectueTests(TestCase):
 
     def test_avis_avec_recu_tache_du_bureau_et_facture_toujours_due(self):
         stocke = {'file_key': 'k', 'filename': 'recu.jpg', 'size': 68, 'mime': 'image/jpeg'}
-        with patch(STOCKAGE, return_value=(stocke, None)) as stocker:
+        with patch(STOCKAGE, return_value=(stocke, None)) as stocker, \
+                patch('apps.notifications.services.notify_many') as prevenir:
             r = self._annoncer(recu=SimpleUploadedFile('recu.jpg', JPEG, 'image/jpeg'))
         self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(prevenir.call_args.kwargs['link'], f'/ventes/factures?facture={self.facture.pk}')
         self.assertEqual(stocker.call_args.kwargs['company'], self.company)
         self.assertEqual(set(r.json()['virement_annonce']), set(CONTRAT['exemple']['virement_annonce']))
         tache = Activity.objects.get(summary=RESUME_TACHE)

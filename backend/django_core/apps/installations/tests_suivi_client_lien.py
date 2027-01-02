@@ -86,7 +86,7 @@ class LienEtDateDepasseeTests(TestCase):
         tache = self._demandes().get()
         self.assertEqual((tache.assigned_to, tache.company, tache.done), (self.chef, self.company, False))
         recues = Notification.objects.filter(recipient=self.chef, link=f'/chantiers?id={self.inst.pk}')
-        self.assertEqual(recues.count(), 1)
+        self.assertEqual([n.event_type for n in recues], ['chantier_lien_demande'])
         # un deuxième appui : même réponse, rien de plus
         self.assertEqual(self._demander_lien().json(), r.json())
         self.assertEqual((self._demandes().count(), recues.count()), (1, 1))

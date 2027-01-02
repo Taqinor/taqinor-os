@@ -165,7 +165,8 @@ class DossierVirementView(_PageDuLien):
             raise ConflitEtat({'detail': str(refus)})
         services.notifier_demande_client(
             self.lien.company, self.lien.client_id, 'virement annoncé',
-            f'Facture {facture.reference} : à vérifier en banque. Elle reste due.')
+            f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
+            lien=f'/ventes/factures?facture={facture.pk}')
         return Response({'virement_annonce': avis_virement.servi(avis)},
                         status=status.HTTP_201_CREATED)
 
