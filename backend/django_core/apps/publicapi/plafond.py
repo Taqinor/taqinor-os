@@ -4,17 +4,26 @@
 Les portées enregistrées ne bougent pas : elles sont bornées à chaque appel, donc
 quel que soit le chemin du changement de rôle, et reviennent si le rôle revient.
 L'auteur doit encore porter tout ce que la création exige : le palier, le droit
-« Gérer les intégrations » et le code de chaque portée. Sans rôle : rien.
+« Gérer les intégrations », le code de chaque portée, et la vue de tous les
+dossiers pour celles qui les ouvrent tous. Sans rôle : rien.
 Une clé sans auteur connu (d'avant le suivi) garde ses portées : un compte qui a
 créé une clé ne s'efface pas (``refus_de_supprimer``)."""
 from .constants import ENV_TEST
-from .portees import CODE_DE_PORTEE
+from .portees import CODE_DE_PORTEE, PORTEES_TOUS_DOSSIERS
 
 
 def codes_exiges(portee):
     """Les codes ERP d'une portée (aucun : palier et intégrations suffisent)."""
     codes = CODE_DE_PORTEE.get(portee, ())
     return (codes,) if isinstance(codes, str) else codes
+
+
+def dossiers_limites(droits):
+    """Ce rôle ne voit-il que ses dossiers ou ceux de son équipe ? Un rôle qui
+    gère les rôles voit tout (``core.scoping.record_scope_for``)."""
+    from apps.roles.permissions_registre import SCOPE_SELF, SCOPE_SUBTREE, SCOPE_TEAM
+    return 'roles_gerer' not in droits and not droits.isdisjoint(
+        (SCOPE_SELF, SCOPE_TEAM, SCOPE_SUBTREE))
 
 
 def _societe_de_l_auteur(cle):
@@ -45,7 +54,9 @@ def portees_actives(cle):
             or CustomUser.tier_for_role(role) not in (
                 CustomUser.ROLE_ADMIN, CustomUser.ROLE_RESPONSABLE)):
         return []
-    return [p for p in portees if droits.issuperset(codes_exiges(p))]
+    limite = dossiers_limites(droits)
+    return [p for p in portees if droits.issuperset(codes_exiges(p))
+            and not (limite and p in PORTEES_TOUS_DOSSIERS)]
 
 
 def borner(cle):

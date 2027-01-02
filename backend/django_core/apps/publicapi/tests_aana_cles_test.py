@@ -21,7 +21,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.roles.models import Role
-from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS, SCOPE_SELF, SCOPE_TEAM
 from apps.roles.services import role_du_palier
 from authentication.models import Company
 
@@ -211,11 +211,17 @@ class CleDUnCompteDesactiveTest(TestCase):
         cle, brute = ApiKey.issue(company=self.co, label='x', created_by=self.parti,
                                   scopes=[SCOPE_READ_LEADS, SCOPE_READ_DEVIS])
         url = f'/api/public/v1/exports/leads.csv?token={brute}'
-        gestion = ['users_voir', 'integrations_gerer']
+        gestion = ['users_voir', 'integrations_gerer', 'client_pii_voir', 'prix_vente_voir']
         for nom, droits, leads, devis in (
                 ('entier', gestion + ['crm_voir', 'ventes_voir'], 200, 200),
                 ('sans devis', gestion + ['crm_voir'], 200, 403),
                 ('sans clients', gestion + ['ventes_voir'], 403, 200),
+                ('sans coordonnées', ['users_voir', 'integrations_gerer', 'prix_vente_voir',
+                                      'crm_voir', 'ventes_voir'], 403, 200),
+                ('sans prix', ['users_voir', 'integrations_gerer', 'client_pii_voir',
+                               'crm_voir', 'ventes_voir'], 200, 403),
+                ('ses dossiers', gestion + ['crm_voir', 'ventes_voir', SCOPE_SELF], 403, 403),
+                ('son équipe', gestion + ['crm_voir', 'ventes_voir', SCOPE_TEAM], 403, 403),
                 ('sans intégrations', ['users_voir', 'crm_voir', 'ventes_voir'], 403, 403),
                 ('hors gestion', ['integrations_gerer', 'crm_voir', 'ventes_voir'], 403, 403),
                 ('rendu', gestion + ['crm_voir', 'ventes_voir'], 200, 200)):
@@ -233,9 +239,19 @@ class CleDUnCompteDesactiveTest(TestCase):
         cle.refresh_from_db()  # rien n'est retiré de la clé elle-même
         self.assertEqual(cle.scopes, [SCOPE_READ_LEADS, SCOPE_READ_DEVIS])
 
+    def test_rep1_la_creation_refuse_ce_que_la_cle_n_ouvrirait_pas(self):
+        droits = ['users_voir', 'integrations_gerer', 'client_pii_voir', 'crm_voir', 'stock_voir']
+        for nom, plus, attendu in (('tout voir', [], 201), ('ses dossiers', [SCOPE_SELF], 400)):
+            with self.subTest(role=nom):
+                self.parti.role = self._role(nom, droits + plus)
+                self.parti.save()
+                resp = _session(self.parti).post(
+                    URL_CLES, {'label': nom, 'scopes': [SCOPE_READ_LEADS]}, format='json')
+                self.assertEqual(resp.status_code, attendu, resp.data)
+
     def test_rep1_un_role_dont_on_retire_un_droit(self):
         """Le rôle de l'auteur change, pas son compte : même effet aussitôt."""
-        role = self._role('tr', ['users_voir', 'integrations_gerer', 'crm_voir'])
+        role = self._role('tr', ['users_voir', 'integrations_gerer', 'crm_voir', 'client_pii_voir'])
         self.parti.role = role
         self.parti.save()
         _, brute = self._cle(self.parti)

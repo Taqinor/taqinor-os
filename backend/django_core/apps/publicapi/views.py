@@ -64,8 +64,8 @@ def portees_non_detenues(user, scopes=(), events=()):
     """APFS110 — refus par champ des portées / évènements dont l'acteur ne porte
     pas le code ERP : une clé n'ouvre jamais plus que ce que lit son émetteur."""
     from core.permissions import _user_has_or_legacy
-    from .plafond import codes_exiges
-    from .portees import CODE_DE_PREFIXE_EVENEMENT
+    from .plafond import codes_exiges, dossiers_limites
+    from .portees import CODE_DE_PREFIXE_EVENEMENT, PORTEES_TOUS_DOSSIERS
     erreurs = {}
     for champ, valeurs, code_de, libelle in (
             ('scopes', scopes, codes_exiges, 'Portée non détenue'),
@@ -74,6 +74,10 @@ def portees_non_detenues(user, scopes=(), events=()):
         refus = [f'{libelle} : {v}' for v in valeurs if any(  # APUB50 : tuple = tous
             not _user_has_or_legacy(user, c) for c in (
                 (code_de(v),) if isinstance(code_de(v), str) else code_de(v) or ()))]
+        if champ == 'scopes' and not user.is_superuser and dossiers_limites(
+                set(getattr(user.role, 'permissions', None) or ())):
+            refus += [f'{libelle} : {v}' for v in valeurs
+                      if v in PORTEES_TOUS_DOSSIERS and f'{libelle} : {v}' not in refus]
         if refus:
             erreurs[champ] = refus
     return erreurs

@@ -126,17 +126,26 @@ IMPORT_SCOPE_BY_ENTITY = {
 # APFS110 (D-APFS-1) — code ERP que l'émetteur d'une portée doit porter ; portée
 # absente : le palier + ``integrations_gerer`` suffisent.
 CODE_DE_PORTEE = {
-    SCOPE_READ_LEADS: 'crm_voir', SCOPE_READ_CLIENTS: 'crm_voir',
-    SCOPE_READ_DEVIS: 'ventes_voir', SCOPE_READ_FACTURES: 'ventes_voir',
+    # REP-1 — et ce que la portée REND : coordonnées des prospects, prix de vente.
+    SCOPE_READ_LEADS: ('crm_voir', 'client_pii_voir'), SCOPE_READ_CLIENTS: 'crm_voir',
+    SCOPE_READ_DEVIS: ('ventes_voir', 'prix_vente_voir'),
+    SCOPE_READ_FACTURES: ('ventes_voir', 'prix_vente_voir'),
     SCOPE_READ_CHANTIERS: 'installation_voir', SCOPE_READ_STOCK: 'stock_voir',
     SCOPE_READ_CALEPINAGES: 'calepinage_voir',
     SCOPE_READ_FIABILITE: 'fiabilite_voir',
     # APUB50 — un tuple = TOUS ces codes exigés (`leads:write` modifie aussi) ;
     # `lecture_achats` sert `montant_estime` (prix d'achat estimé).
-    SCOPE_WRITE_LEADS: ('crm_creer', 'crm_modifier'),
+    SCOPE_WRITE_LEADS: ('crm_creer', 'crm_modifier', 'client_pii_voir'),
     SCOPE_WRITE_ACTIVITIES: 'crm_modifier', SCOPE_READ_ACHATS: 'prix_achat_voir',
-    SCOPE_WRITE_DEVIS: 'ventes_creer', SCOPE_WRITE_TICKETS: 'sav_gerer',
+    SCOPE_WRITE_DEVIS: ('ventes_creer', 'prix_vente_voir'), SCOPE_WRITE_TICKETS: 'sav_gerer',
 }
+#: REP-1 — portées qui ouvrent les dossiers de TOUTE la société : fermées à un
+#: auteur dont le rôle ne voit que les siens ou ceux de son équipe.
+PORTEES_TOUS_DOSSIERS = frozenset({
+    SCOPE_READ_LEADS, SCOPE_READ_CLIENTS, SCOPE_READ_DEVIS, SCOPE_READ_FACTURES,
+    SCOPE_READ_CHANTIERS, SCOPE_READ_CALEPINAGES, SCOPE_READ_ACHATS,
+    SCOPE_WRITE_LEADS, SCOPE_WRITE_ACTIVITIES, SCOPE_WRITE_DEVIS, SCOPE_WRITE_TICKETS,
+})
 # Même règle pour l'abonnement webhook : préfixe d'évènement → code de lecture.
 CODE_DE_PREFIXE_EVENEMENT = {
     'lead': 'crm_voir', 'devis': 'ventes_voir', 'facture': 'ventes_voir',
