@@ -163,11 +163,14 @@ class InvitationCoupeeTests(TestCase):
     def test_efface_ses_adresses_et_celles_de_ses_collegues_sortent(self):
         """SEC-8 (loi 09-08)."""
         collegue = accepter_invitation_portail(self.invitation.token_invitation, MDP)
+        type(collegue).objects.filter(pk=collegue.pk).update(
+            first_name='Omar', last_name='Tazi', avatar_key='photos/omar.jpg')
         anonymiser_client(self.co, self.client_a, motif='essai')
         for compte in (self.admin, collegue):
             compte.refresh_from_db()
             self.assertEqual((compte.username, compte.email, compte.is_active),
                              (f'portail-efface-{compte.pk}', '', False))
+            self.assertEqual((compte.first_name, compte.last_name, compte.avatar_key), ('', '', ''))
         self.invitation.refresh_from_db()
         self.assertEqual((self.invitation.email, self.invitation.statut), ('', InvitationPortail.Statut.ACCEPTEE))
 

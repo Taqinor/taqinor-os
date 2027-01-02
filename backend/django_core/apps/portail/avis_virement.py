@@ -100,6 +100,7 @@ def annoncer(facture, date_virement, montant, recu=None):
     RES-3 — le même avis renvoyé (réponse perdue) rend le premier, ``rejoue`` vrai."""
     from apps.records.models import Activity, Attachment
     from apps.records.storage import store_attachment
+    from authentication.selectors import peut_se_connecter
     jour = aujourd_hui_local()
     if date_virement > jour:
         raise AvisRefuse("Ce jour n'est pas encore passé : indiquez la date du virement.", 'date')
@@ -125,7 +126,7 @@ def annoncer(facture, date_virement, montant, recu=None):
         auteur = facture.created_by
         tache = Activity.objects.create(
             **cible, summary=RESUME_TACHE, due_date=timezone.localdate(),
-            assigned_to=auteur if auteur is not None and auteur.is_active else None,
+            assigned_to=auteur if peut_se_connecter(auteur) else None,
             note=(f'Facture {facture.reference} : le client dit avoir viré {_dh(montant)} le '
                   f'{date_virement:%d/%m/%Y}. '
                   + ('Son reçu est joint à la facture. ' if piece else 'Aucun reçu joint. ')

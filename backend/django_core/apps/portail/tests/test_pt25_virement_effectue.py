@@ -47,6 +47,12 @@ class VirementEffectueTests(TestCase):
     def _ligne(self):
         return self.api.get('/api/django/portail/mes-factures/').json()['results'][0]
 
+    def test_la_tache_ne_va_pas_a_une_personne_dont_l_acces_est_fini(self):
+        hier = date.today() - timedelta(days=1)
+        CustomUser.objects.filter(pk=self.bureau.pk).update(acces_jusquau=hier)
+        self.assertEqual(self._annoncer().status_code, 201)
+        self.assertIsNone(Activity.objects.get(summary=RESUME_TACHE).assigned_to)
+
     def test_avis_avec_recu_tache_du_bureau_et_facture_toujours_due(self):
         stocke = {'file_key': 'k', 'filename': 'recu.jpg', 'size': 68, 'mime': 'image/jpeg'}
         with patch(STOCKAGE, return_value=(stocke, None)) as stocker, \

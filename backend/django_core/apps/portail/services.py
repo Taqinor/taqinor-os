@@ -444,7 +444,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
 
     from apps.crm.selectors import get_company_client
     from authentication.journal_comptes import COURANT, tracer
-    from authentication.selectors import fermer_liens, revoke_user_sessions
+    from authentication.selectors import fermer_liens, peut_se_connecter, revoke_user_sessions
 
     client = get_company_client(company, client_id) if company and client_id else None
     user = None if client is None else _titulaires_portail_client().filter(
@@ -453,6 +453,8 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
         raise RenvoiImpossible("Aucun accès n'est ouvert pour ce client.")
     if not user.is_active:
         raise RenvoiImpossible("L'accès de ce client est révoqué : rouvrez-le d'abord.")
+    if not peut_se_connecter(user):
+        raise RenvoiImpossible("Le dernier jour d'accès de ce client est passé : changez-le d'abord.")
     email = (getattr(client, 'email', '') or '').strip()
     if not email:
         raise RenvoiImpossible(MESSAGE_PROVISIONNEMENT_SANS_EMAIL)
@@ -709,7 +711,7 @@ def effacer_identites_portail(company, client_id):
             portail_client_id=client_id).values_list('pk', flat=True):
         CustomUser.objects.filter(pk=pk).update(
             username=f'portail-efface-{pk}', email='', first_name='', last_name='',
-            phone_number=None, address=None)
+            phone_number=None, address=None, avatar_key='')
     InvitationPortail.objects.filter(
         company=company, compte_portail_client__client_id=client_id).update(email='')
 
