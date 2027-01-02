@@ -413,13 +413,17 @@ export async function etatFile(f = fileTaches()) {
 // ATCH5 — les deux préfixes de `PREFIXES_VIDES_A_LA_DECONNEXION` (providers/session-bridge.js) propres à Tâches
 const PREFIXES_APPAREIL = ['taches:', 'taqinor:draft:taches:']
 
+function viderCles() {
+  const magasin = window.localStorage
+  Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
+}
+
 /** Vide tout ce que l'appareil garde de Tâches : file, conflits, journée et projets en cache, brouillons. */
 export async function viderAppareil(f = fileTaches()) {
   await f.clear().catch(() => false) // magasin indisponible : les clés ci-dessous sont vidées quand même
   memoire = null
   try {
-    const magasin = window.localStorage
-    Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
+    viderCles()
   } catch {
     return false // stockage refusé : rien n'y a été gardé
   } finally {
@@ -443,7 +447,10 @@ export function brancherChangementDeCompte(store, recharger = () => window.locat
     if (!Number.isInteger(avant) || !Number.isInteger(apres)) return
     seDesabonner?.()
     seDesabonner = null
-    if (apres !== avant) viderAppareil().finally(recharger)
+    if (apres === avant) return
+    // l'écran encore affiché réécrit la journée de la première sous le compte de la seconde : vidé aussi au départ
+    window.addEventListener('pagehide', () => { try { viderCles() } catch { /* stockage refusé */ } }, { once: true })
+    viderAppareil().finally(recharger)
   }
   const surReconnexion = () => { seDesabonner ??= store.subscribe(juger) }
   window.addEventListener(SESSION_RESTORED_EVENT, surReconnexion)

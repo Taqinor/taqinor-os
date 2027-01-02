@@ -305,6 +305,9 @@ describe('TCH100 — file d\'envoi : autre compte (invariant 31)', () => {
     await vi.waitFor(() => expect(recharger).toHaveBeenCalledTimes(1))
     expect(await file.count()).toBe(0)
     expect(lireJournee(7, 1, '2026-11-17')).toBeNull()
+    ecrireJournee(8, 1, '2026-11-17', { jour: '2026-11-17' }) // l'écran de la première, encore monté
+    window.dispatchEvent(new Event('pagehide'))
+    expect(lireJournee(8, 1, '2026-11-17')).toBeNull()
     retirer()
   })
 
