@@ -37,4 +37,5 @@ Directeur, Administrateur, Responsable, Commercial, sans rôle : connexion, rôl
 
 Cinq relecteurs neufs (règles, portes oubliées, correctifs, ordre des gestes, derniers correctifs). Les constats du périmètre sont corrigés, chacun avec son essai. `demande-roles-reporting-essais.md` et `demande-roles-notifications-acces.md` disent ce qui revient à d'autres.
 
+Contrôles : 21 593 essais d'écran sur 21 594 (le dernier passe seul : délai) et une erreur non rattrapée chez Notifications (demande 4) ; essais serveur du périmètre verts, sauf ceux qui veulent les migrations, éteintes ici ; gardes vertes, sauf deux qui veulent `pwsh` ou échouent sur ce poste (fichiers identiques à `main`, `test_nightly_qa_scripts` et `test_ci_guards`).
 Reste, hors de ce lot : supprimer un compte, l'annuaire SCIM et l'admin Django vérifient le dernier Directeur sans verrou (deux gestes au même instant seulement) ; composants communs : lignes de menu à 32 px, menu fermé encore au clavier, boutons coupés à 200 %, textes sous 12 px ; les listes à valeur calculée (hors « Utilisateurs ») ne cherchent que la valeur brute ; un webhook dont l'auteur est parti se recrée, il ne se reprend pas.
