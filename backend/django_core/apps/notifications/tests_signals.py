@@ -684,6 +684,16 @@ class DroitDeVoirTests(SocleRoles):
         self.assertIsNotNone(
             notify(self.commercial, EventType.FACTURE_OVERDUE, 'F'))
 
+    def test_l_administration_ne_se_regle_que_par_l_encadrement(self):
+        """Un technicien qui écrit ses interventions n'est pas l'encadrement :
+        « Demande d'accès de l'assistance » ne le concerne pas."""
+        from apps.notifications.reglages import types_reglables
+        technicien = self.compte_role(
+            'nt-tech-ecrit', ['installation_voir', 'installation_gerer'])
+        self.assertTrue(technicien.is_responsable)
+        self.assertNotIn(
+            EventType.IMPERSONATION_REQUESTED, types_reglables(technicien))
+
     def test_la_demande_d_un_client_sur_un_chantier_atteint_son_technicien(
             self):
         from apps.notifications.services import notify

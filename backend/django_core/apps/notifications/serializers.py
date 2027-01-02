@@ -14,6 +14,7 @@ from apps.records.champs_stricts import (
     ChampsStrictsBornesMixin, DecimalLitteral, RegexStricte,
 )
 
+from .gabarit import accorde
 from .models import (
     Annonce,
     Holiday,
@@ -51,7 +52,9 @@ class NotificationSerializer(serializers.ModelSerializer):
     reason = serializers.CharField(read_only=True)
     # NT-11 — la personne qui a fait le geste, pour son avatar.
     auteur_nom = serializers.SerializerMethodField()
+    title = serializers.SerializerMethodField()
     body = serializers.SerializerMethodField()
+    phrase = serializers.SerializerMethodField()
     # NT-21 — à citer pour lui répondre depuis la cloche.
     auteur_compte = serializers.CharField(
         source='auteur.username', read_only=True, default='')
@@ -79,9 +82,17 @@ class NotificationSerializer(serializers.ModelSerializer):
         return raison_de(obj.event_type, obj.reason)
 
     @extend_schema_field(OpenApiTypes.STR)
+    def get_title(self, obj):
+        return accorde(obj.event_type, obj.title)
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_phrase(self, obj):
+        return accorde(obj.event_type, obj.phrase)
+
+    @extend_schema_field(OpenApiTypes.STR)
     def get_body(self, obj):
         if obj.event_type != EventType.SECURITY_ALERT:
-            return obj.body
+            return accorde(obj.event_type, obj.body)
         from authentication.appareils import sans_chaine_brute
         return sans_chaine_brute(obj.body)
 

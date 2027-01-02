@@ -1,6 +1,6 @@
 // NT-23 — la cloche sans ligne à montrer : première lecture, panne, ou vraiment rien.
 // Une panne se dit et se relance ; elle ne se confond jamais avec « rien ».
-import { AlertTriangle, Check } from 'lucide-react'
+import { AlertTriangle, Check, RotateCcw } from 'lucide-react'
 
 export default function EtatCloche({ lecture, panne, vide, vue, onReessayer, onVoirInfos }) {
   if (panne) {
@@ -9,7 +9,9 @@ export default function EtatCloche({ lecture, panne, vide, vue, onReessayer, onV
         <AlertTriangle size={20} aria-hidden="true" />
         <strong>{vide ? 'La liste n’a pas pu être chargée.' : 'La liste n’a pas pu être mise à jour.'}</strong>
         <span>Vos notifications ne sont pas perdues.</span>
-        <button type="button" className="nb-geste" onClick={onReessayer}>Réessayer</button>
+        <button type="button" className="nb-geste nb-reessayer" onClick={onReessayer}>
+          <RotateCcw size={16} aria-hidden="true" /> Réessayer
+        </button>
       </div>
     )
   }

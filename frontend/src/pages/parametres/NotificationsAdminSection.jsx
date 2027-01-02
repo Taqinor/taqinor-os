@@ -364,7 +364,7 @@ function AnnoncesPanel() {
                 <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
                 {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
               </span>
-              <span className="flex shrink-0 items-center gap-1.5">
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
                 {!a.publiee && (
                   <Button type="button" variant="outline" size="sm" onClick={() => publier(a.id)}>
                     <Send className="size-3.5" /> Publier
@@ -456,7 +456,7 @@ function WhatsAppTemplatesPanel() {
                 <span className="font-medium">{t.name}</span>
                 <Badge tone="info">{t.statut_approbation_label || t.statut_approbation}</Badge>
               </span>
-              <span className="flex shrink-0 items-center gap-1.5">
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
                 {t.statut_approbation === 'brouillon' && (
                   <Button type="button" variant="outline" size="sm" onClick={() => soumettre(t.id)}>
                     <Send className="size-3.5" /> Soumettre

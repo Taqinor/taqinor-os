@@ -57,14 +57,26 @@ _SANS_VALEUR = re.compile(r'(?<=: )None\b')
 _COMPTE = re.compile(r'(\d+)((?:[ \u00a0]+[^\s\d.,;:!?]+)+)')
 
 
-def _accorder(trouve):
-    return trouve[1] + trouve[2].replace(
-        '(s)', 's' if int(trouve[1]) > 1 else '')
+def accorde(event_type, texte):
+    """« 2 relance(s) » écrite par un module se LIT « 2 relances ». Le texte
+    enregistré reste celui de son module : seuls la cloche, l'e-mail et le
+    téléphone l'accordent."""
+    if event_type in MOTS_D_UNE_PERSONNE:
+        return texte
+    return _hors_citation(lambda bout: _COMPTE.sub(
+        lambda m: m[1] + m[2].replace('(s)', 's' if int(m[1]) > 1 else ''),
+        bout), texte)
+
+
+def _hors_citation(reecrire, texte):
+    return ''.join(
+        bout if bout.startswith('«') else reecrire(bout)
+        for bout in re.split(r'(«[^»]*»)', str(texte or '')))
 
 
 def au_format(event_type, *textes):
     """Les textes d'une ligne à l'écriture de la maison, quel que soit le
-    module qui les envoie : « 04/01/2027 », « 1 250 DH », « 2 relances »,
+    module qui les envoie : « 04/01/2027 », « 1 250 DH »,
     jamais « None ». Ce qui est entre « » est une citation, laissée telle
     quelle."""
     if event_type in MOTS_D_UNE_PERSONNE:
@@ -76,13 +88,9 @@ def au_format(event_type, *textes):
         texte = _MONTANT_BRUT.sub(
             lambda m: formater_montant_court(Decimal(m[1])), texte)
         texte = _POURCENT.sub(',', texte)
-        texte = _SANS_VALEUR.sub('à préciser', texte)
-        return _COMPTE.sub(_accorder, texte)
+        return _SANS_VALEUR.sub('à préciser', texte)
 
-    return tuple(
-        ''.join(bout if bout.startswith('«') else reecrire(bout)
-                for bout in re.split(r'(«[^»]*»)', str(texte or '')))
-        for texte in textes)
+    return tuple(_hors_citation(reecrire, texte) for texte in textes)
 
 
 def jours(nombre):

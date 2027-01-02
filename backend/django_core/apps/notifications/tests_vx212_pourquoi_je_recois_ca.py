@@ -211,17 +211,34 @@ class TextesLusParUnePersonneTests(TestCase):
             created_by=self.user, statut=Devis.Statut.ENVOYE)
 
     def test_ecriture_de_la_maison_quel_que_soit_l_emetteur(self):
+        from .serializers import NotificationSerializer
         from .services import notify
         n = notify(
             self.user, EventType.RELANCE_DUE, '1 relance(s) à faire',
             body='2 chantier(s) livré(s) le 2026-07-10, 0 unité(s). Coût : 12 390 MAD. '
                  'Nouvelle date : None. Note : « le 2026-07-10, 3 devis(s) ».',
             phrase='Prévue le 2026-07-10, FAC-2026-07-10.')
-        self.assertEqual(n.title, '1 relance à faire')
+        # Le module émetteur retrouve son propre texte en base…
+        self.assertEqual(n.title, '1 relance(s) à faire')
+        # … et la personne lit un pluriel juste.
+        lue = NotificationSerializer(n).data
+        self.assertEqual(lue['title'], '1 relance à faire')
         self.assertEqual(
-            n.body, '2 chantiers livrés le 10/07/2026, 0 unité. Coût : 12 390 DH. '
+            lue['body'],
+            '2 chantiers livrés le 10/07/2026, 0 unité. Coût : 12 390 DH. '
             'Nouvelle date : à préciser. Note : « le 2026-07-10, 3 devis(s) ».')
-        self.assertEqual(n.phrase, 'Prévue le 10/07/2026, FAC-2026-07-10.')
+        self.assertEqual(lue['phrase'], 'Prévue le 10/07/2026, FAC-2026-07-10.')
+
+    def test_l_email_et_le_telephone_lisent_aussi_un_pluriel_juste(self):
+        from unittest import mock
+
+        from .services import envoyer_par
+        with mock.patch('apps.notifications.services._dispatch_email',
+                        return_value=True) as email:
+            envoyer_par('email', self.user, EventType.DIGEST,
+                        '3 relance(s) à faire', '1 devis(s)', None)
+        self.assertEqual(email.call_args.args[1:3],
+                         ('3 relances à faire', '1 devis'))
 
     def test_montant_et_pourcentage_bruts(self):
         from .services import notify

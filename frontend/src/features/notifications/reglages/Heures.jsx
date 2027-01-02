@@ -65,7 +65,7 @@ export default function Heures({ noter }) {
           Heures calmes : de {enFrancais(fin)} à {enFrancais(debut)} et les jours non travaillés.
           Ce qui arrive alors attend votre retour, sauf une alerte de sécurité.
         </p>
-        <Button variant="ghost" className="min-h-11 text-info" aria-expanded={ouvert}
+        <Button variant="ghost" className="min-h-11 text-info max-sm:px-0" aria-expanded={ouvert}
                 aria-label={ouvert ? 'Fermer le choix des heures' : undefined}
                 onClick={() => setOuvert(!ouvert)}>
           {ouvert ? 'Fermer' : 'Changer mes heures'}

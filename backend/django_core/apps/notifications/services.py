@@ -28,7 +28,7 @@ from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
 from .gabarit import (
-    au_format, champs_de_ligne, cle_d_approbation, push_discret)
+    accorde, au_format, champs_de_ligne, cle_d_approbation, push_discret)
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -676,12 +676,13 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
     Push (N92) : chaque appareil s'active à part ; sans clé ni appareil, rien
     ne part. Son texte ne montre ni nom de client ni montant (NT-15)."""
     try:
+        title, body = accorde(event_type, title), accorde(event_type, body)
         if canal == 'email':
             return _dispatch_email(
-                user, str(title), str(body or ''),
+                user, title, body,
                 **pied_de_l_email(event_type, link, instance))
         if canal == 'whatsapp':
-            return _dispatch_whatsapp(user, str(title), str(body or ''))
+            return _dispatch_whatsapp(user, title, body)
         return bool(_dispatch_webpush(
             user, *push_discret(event_type, title, body), link=link,
             approval_action=approval_action, badge=badge,
