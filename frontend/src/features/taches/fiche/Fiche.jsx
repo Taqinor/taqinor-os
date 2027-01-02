@@ -208,6 +208,14 @@ function PuceChamp({ nom, valeur, vide = false, ouvert, onBasculer, idErreur, er
 function CheckList({ tache, onChange, onErreur }) {
   const [nouveau, setNouveau] = useState('')
   const points = tache.elements_checklist ?? []
+  const coupure = useRef(false) // T5 : le message affiché vient d'une coupure, le retour du réseau l'efface
+  const reussi = () => { coupure.current = false; signalerEcrite(); onErreur('checklist', '') }
+  const refuse = (err, message) => { coupure.current = !err?.response; onErreur('checklist', message) }
+  useEffect(() => {
+    const retour = () => { if (coupure.current) { coupure.current = false; onErreur('checklist', '') } }
+    window.addEventListener('online', retour)
+    return () => window.removeEventListener('online', retour)
+  }, [onErreur])
 
   const ajouter = async () => {
     const libelle = nouveau.trim()
@@ -216,21 +224,20 @@ function CheckList({ tache, onChange, onErreur }) {
       const { data } = await ajouterPoint({ tache_id: tache.id, libelle })
       const element = data?.element ?? data
       onChange(element?.id ? [...points, element] : null)
-      signalerEcrite()
+      reussi()
       setNouveau('')
-      onErreur('checklist', '')
     } catch (err) {
-      onErreur('checklist', erreursParChamp(classerErreur(err).champs).checklist || frenchError(err))
+      refuse(err, erreursParChamp(classerErreur(err).champs).checklist || frenchError(err))
     }
   }
   const basculer = async (point, fait) => {
     onChange(points.map((p) => (p.id === point.id ? { ...p, fait } : p)))
     try {
       await modifierPoint(point.id, { fait })
-      signalerEcrite()
+      reussi()
     } catch (err) {
       onChange(points)
-      onErreur('checklist', frenchError(err))
+      refuse(err, frenchError(err))
       throw err
     }
   }
@@ -238,10 +245,10 @@ function CheckList({ tache, onChange, onErreur }) {
     onChange(points.filter((p) => p.id !== point.id))
     try {
       await retirerPoint(point.id)
-      signalerEcrite()
+      reussi()
     } catch (err) {
       onChange(points)
-      onErreur('checklist', frenchError(err))
+      refuse(err, frenchError(err))
     }
   }
 

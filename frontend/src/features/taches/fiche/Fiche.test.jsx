@@ -177,6 +177,26 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(sans).not.toHaveAccessibleDescription()
   })
 
+  it('T5 — « Connexion perdue » d\'un geste de check-list s\'efface au retour du réseau, ou au geste réussi suivant', async () => {
+    api.modifierPoint.mockRejectedValue(new Error('Network Error'))
+    const user = userEvent.setup()
+    monter()
+    const ajout = await screen.findByRole('textbox', { name: 'Ajouter un point' })
+    const liste = ajout.closest('ul')
+    const cocher = () => user.click(within(liste).getAllByRole('checkbox')[0])
+    await cocher()
+    expect(await screen.findByText(/Connexion perdue/)).toBeInTheDocument()
+    act(() => { window.dispatchEvent(new Event('online')) })
+    expect(screen.queryByText(/Connexion perdue/)).toBeNull()
+
+    await new Promise((r) => { queueMicrotask(r) })
+    await cocher()
+    expect(await screen.findByText(/Connexion perdue/)).toBeInTheDocument()
+    api.retirerPoint.mockResolvedValue({ data: {} })
+    await user.click(within(liste).getAllByRole('button', { name: /^Retirer le point/ })[0])
+    await waitFor(() => expect(screen.queryByText(/Connexion perdue/)).toBeNull())
+  })
+
   it('une tâche introuvable est dite, la fiche reste montée', async () => {
     api.lireTache.mockRejectedValue(erreurHttp(erreurs.introuvable, 404))
     const { container } = monter()
