@@ -1,5 +1,5 @@
 import { PERMISSION_GROUPS, nomDuDroit } from './droitsParDomaine'
-import { niveauDuDomaine, porteeDuRole } from './lectureRole'
+import { largeurDePortee, niveauDuDomaine, porteeDuRole } from './lectureRole'
 
 /* Ce qui sépare deux listes de droits, en mots. Les droits de portée (« limiter à ses dossiers »)
    ne se comptent pas comme un gain : ils disent quels dossiers se voient. */
@@ -42,7 +42,11 @@ export function comparerRoles(gauche, droite) {
     })
   }
   const portees = [porteeDe(a), porteeDe(b)]
-  return { lignes, identiques, portees: portees[0] === portees[1] ? null : portees }
+  // `plusLarge` : le côté qui voit le plus de dossiers, quand ils diffèrent.
+  return {
+    lignes, identiques, portees: portees[0] === portees[1] ? null : portees,
+    plusLarge: largeurDePortee(a) > largeurDePortee(b) ? 0 : 1,
+  }
 }
 
 /** Les droits tenus qui en demandent un autre, absent : `Map(code → [codes])` (TR-52). */

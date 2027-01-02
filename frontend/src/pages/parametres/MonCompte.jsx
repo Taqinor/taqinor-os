@@ -14,7 +14,7 @@ function Lien({ vers, titre, aide }) {
           className="focus-ring mt-4 flex items-center justify-between gap-3 rounded-md border-t border-border pt-4">
       <span>
         <span className="block text-sm font-semibold">{titre}</span>
-        <span className="block text-xs text-muted-foreground">{aide}</span>
+        <span className="block text-[13px] text-muted-foreground">{aide}</span>
       </span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
     </Link>
@@ -23,7 +23,7 @@ function Lien({ vers, titre, aide }) {
 
 export default function MonCompte() {
   const navigate = useNavigate()
-  const nom = useSelector((s) => s.auth?.user?.username)
+  const nom = useSelector((s) => s.auth?.user?.first_name || s.auth?.user?.username)
   const role = useSelector((s) => s.auth?.role_nom)
 
   return (
@@ -34,7 +34,7 @@ export default function MonCompte() {
         </Button>
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight">Mon compte</h2>
-          <p className="truncate text-xs text-muted-foreground">{[nom, nomDuRole(role)].filter(Boolean).join(' · ')}</p>
+          <p className="truncate text-[13px] text-muted-foreground">{[nom, nomDuRole(role)].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
 

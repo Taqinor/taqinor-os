@@ -114,7 +114,7 @@ def _heure_gardee(t, jour, moment, maintenant, aujourdhui):
     return heure
 
 
-def etat_minimal(tache):
+def _etat_minimal(tache):
     """État courant MINIMAL servi dans le 409 (sans titre ni notes) ; la vue le remplace par la
     forme TACHE complète (`exc.tache` porte l'instance relue)."""
     def iso(v):
@@ -131,7 +131,7 @@ def phrase_close(t):
 
 
 def _conflit(t, code, message):
-    exc = ConflitVersion({'detail': message, 'code': code, CHAMP_VERSION: t.lock_version, 'actuel': etat_minimal(t)})
+    exc = ConflitVersion({'detail': message, 'code': code, CHAMP_VERSION: t.lock_version, 'actuel': _etat_minimal(t)})
     exc.tache = t
     return exc
 

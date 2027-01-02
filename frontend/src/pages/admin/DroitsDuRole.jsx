@@ -24,7 +24,7 @@ function Droit({ droit, tenu, onChange, manque }) {
         <Checkbox checked={tenu} onCheckedChange={() => onChange(droit.code)} />
         <span>
           {droit.label}
-          {manque && <span className="block text-xs text-muted-foreground">Demande aussi : {manque.map(nomDuDroit).join(', ')}</span>}
+          {manque && <span className="block text-[13px] text-muted-foreground">Demande aussi : {manque.map(nomDuDroit).join(', ')}</span>}
         </span>
       </label>
     )
@@ -48,7 +48,7 @@ function Domaine({ groupe, complet, droits, ouvert, onOuvrir, onChange, onTout, 
         <span className="min-w-0 flex-1 font-medium text-foreground">{groupe.label}</span>
         <Jauge niveau={niveau} />
         <span className={cn('w-16 shrink-0', niveau ? 'font-medium text-foreground' : 'text-muted-foreground')}>{mot}</span>
-        <span className="w-14 shrink-0 text-right text-xs text-muted-foreground">{ouverts} sur {complet.codes.length}</span>
+        <span className="w-14 shrink-0 text-right text-[13px] text-muted-foreground">{ouverts} sur {complet.codes.length}</span>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition', ouvert && 'rotate-180')} aria-hidden="true" />
       </button>
       {ouvert && (

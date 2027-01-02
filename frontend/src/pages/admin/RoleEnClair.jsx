@@ -64,7 +64,7 @@ export default function RoleEnClair({ role, groupes, onRetour, onPorteurs, onCop
           {!role.refus_gestion && (
             <Button variant={lecture ? undefined : 'outline'} onClick={onCopier}>Créer un rôle semblable</Button>
           )}
-          <Button variant="outline" onClick={onComparer}>Comparer</Button>
+          <Button variant="outline" onClick={onComparer}>Comparer à un autre rôle</Button>
           {!lecture && (
             <Button variant="ghost" className="text-destructive" onClick={onSupprimer}><Trash2 /> Supprimer</Button>
           )}

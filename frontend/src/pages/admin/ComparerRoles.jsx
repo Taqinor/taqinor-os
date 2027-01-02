@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react'
-import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui'
+import { Badge, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui'
 import { comparerRoles } from './comparerDroits'
+import { compteDesPorteurs } from './etatCompte'
 import { nomDuRole } from '../../lib/nomDuRole'
 
 function Choix({ id, label, valeur, roles, onChange }) {
@@ -17,18 +18,20 @@ function Choix({ id, label, valeur, roles, onChange }) {
   )
 }
 
-function Cote({ role, mot, seuls }) {
+function Cote({ role, mot, seuls, plusLarge }) {
   return (
     <td className="block px-1 py-1 align-top text-sm text-foreground sm:table-cell sm:px-3 sm:py-3">
-      <span className="text-xs text-muted-foreground sm:hidden">{nomDuRole(role.nom)} : </span>
+      <span className="text-[13px] text-muted-foreground sm:hidden">{nomDuRole(role.nom)} : </span>
       <span className="font-medium">{mot}</span>
+      {plusLarge && <Badge tone="warning" className="ml-2">plus large</Badge>}
+      {seuls.length > 0 && <Badge tone="success" className="ml-2">+ {seuls.length}</Badge>}
       {seuls.length > 0 && <span className="block">En plus : {seuls.join(', ')}</span>}
     </td>
   )
 }
 
 function Tableau({ gauche, droite }) {
-  const { lignes, identiques, portees } = comparerRoles(gauche, droite)
+  const { lignes, identiques, portees, plusLarge } = comparerRoles(gauche, droite)
   const pareils = lignes.length === 0 && !portees
   return (
     <>
@@ -38,15 +41,20 @@ function Tableau({ gauche, droite }) {
           <thead className="hidden sm:table-header-group">
             <tr className="border-b border-border text-sm">
               <th scope="col" className="w-1/4 px-1 py-2 font-medium text-muted-foreground">Seulement les différences</th>
-              {[gauche, droite].map((r) => <th key={r.id} scope="col" className="px-3 py-2 font-semibold">{nomDuRole(r.nom)}</th>)}
+              {[gauche, droite].map((r) => <th key={r.id} scope="col" className="px-3 py-2 font-semibold">
+                {nomDuRole(r.nom)}
+                <span className="block text-[13px] font-normal text-muted-foreground">
+                  {r.users_count > 0 ? compteDesPorteurs(r) : 'Personne'}
+                </span>
+              </th>)}
             </tr>
           </thead>
           <tbody>
             {portees && (
               <tr className="block border-b border-border py-2 sm:table-row sm:py-0">
                 <th scope="row" className="block px-1 py-1 text-sm font-semibold sm:table-cell sm:py-3 sm:align-top">Dossiers visibles</th>
-                <Cote role={gauche} mot={portees[0]} seuls={[]} />
-                <Cote role={droite} mot={portees[1]} seuls={[]} />
+                <Cote role={gauche} mot={portees[0]} seuls={[]} plusLarge={plusLarge === 0} />
+                <Cote role={droite} mot={portees[1]} seuls={[]} plusLarge={plusLarge === 1} />
               </tr>
             )}
             {lignes.map((l) => (

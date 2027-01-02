@@ -154,7 +154,7 @@ export default function FichePersonne({
               <p className="text-sm font-medium text-foreground">
                 {photo ? 'Envoi…' : (compte.avatar_url ? 'Remplacer la photo' : 'Ajouter une photo')}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG ou WebP — max 2 Mo</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">PNG, JPEG ou WebP — max 2 Mo</p>
             </FileUpload>
           </div>
         </div>
@@ -167,7 +167,7 @@ export default function FichePersonne({
           )}
           <p className="text-muted-foreground">
             Dernière connexion : {derniereConnexion(compte).texte}.
-            {compte.totp_enabled != null && ` Double vérification : ${compte.totp_enabled ? 'oui' : 'non'}.`}
+            {compte.totp_enabled != null && ` Double vérification : ${compte.totp_enabled ? 'active' : 'absente'}.`}
           </p>
           <div className="flex flex-wrap gap-2">
             {gestes.map((g) => (
@@ -258,7 +258,7 @@ export default function FichePersonne({
         )}
 
         {compte.is_protected && (
-          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
+          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px] text-warning">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span>
               Propriétaire protégé : ce compte doit toujours conserver un rôle administrateur. Le rôle ne peut pas être
@@ -283,7 +283,7 @@ export default function FichePersonne({
         </FormField>
 
         <div className="rounded-lg border border-border bg-muted/30 p-3">
-          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span>
               Mot de passe : on ne peut pas afficher l&apos;ancien (il est chiffré). Laissez vide pour ne pas le changer,

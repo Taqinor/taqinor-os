@@ -4,6 +4,8 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 
+# ``db_default`` : pendant un déploiement, l'ancienne version crée encore des
+# liens sans connaître ces deux colonnes.
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -15,7 +17,9 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="lienmotdepasse",
             name="adresse",
-            field=models.CharField(blank=True, default="", max_length=254),
+            field=models.CharField(
+                blank=True, db_default="", default="", max_length=254
+            ),
         ),
         migrations.AddField(
             model_name="lienmotdepasse",
@@ -25,6 +29,7 @@ class Migration(migrations.Migration):
                     ("oubli", "Mot de passe oublié"),
                     ("invitation", "Invitation"),
                 ],
+                db_default="oubli",
                 default="oubli",
                 max_length=12,
             ),
