@@ -30,7 +30,8 @@ from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
 from .gabarit import (
-    accorde, au_format, champs_de_ligne, cle_d_approbation, push_discret)
+    accorde, au_format, champs_de_ligne, cle_d_approbation, pour_l_email,
+    push_discret)
 from .types_evenements import POUR_LE_PORTAIL, EventType
 
 logger = logging.getLogger(__name__)
@@ -213,13 +214,14 @@ def _dispatch_email(user, title, body, **pied):
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'noreply@erp.local'
         connection = get_connection(
             fail_silently=True, timeout=ATTENTE_RESEAU)
-        corps = body or title
+        objet, corps = pour_l_email(title, body)
         msg = EmailMultiAlternatives(
-            subject=title[:300], body=corps + _pied_en_texte(**pied),
+            subject=objet, body=corps + _pied_en_texte(**pied),
             from_email=from_email, to=[dest], connection=connection,
         )
         html = _branded_html(
-            getattr(user, 'company', None), title, corps, **pied)
+            getattr(user, 'company', None), objet, corps,
+            apercu=body or '', **pied)
         if html:
             msg.attach_alternative(html, 'text/html')
         # APAR19 — le VRAI résultat du backend (nombre de messages remis ;

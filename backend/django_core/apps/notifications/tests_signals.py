@@ -1263,6 +1263,19 @@ class RetouchesTests(SocleRoles):
     def test_sans_telephone_chaque_email_part(self):
         self.assertEqual(len(self.attendent(3, push=0)), 3)
 
+    def test_un_push_long_est_coupe_entre_deux_mots(self):
+        from apps.notifications.gabarit import (
+            PUSH_TEXTE_MAX, PUSH_TITRE_MAX, couper, push_discret)
+        for type_ in EventType.values:
+            titre, texte = push_discret(
+                type_, 'mot ' * 90, 'mot ' * 90, rappel=True)
+            self.assertLessEqual(len(titre), PUSH_TITRE_MAX, type_)
+            self.assertLessEqual(len(texte), PUSH_TEXTE_MAX, type_)
+        self.assertEqual(
+            couper('Poser les rails demain', 16), 'Poser les rails…')
+        self.assertEqual(couper('Poser les rails demain', 14), 'Poser les…')
+        self.assertEqual(couper('Anticonstitutionnel', 8), 'Anticon…')
+
     def test_le_push_d_un_rappel_se_dit_rappel(self):
         """SEM-22 — jamais « nouveau » deux jours après."""
         from apps.notifications.gabarit import push_discret

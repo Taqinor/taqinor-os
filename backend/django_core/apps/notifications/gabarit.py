@@ -164,7 +164,31 @@ PUSH_EN_CLAIR = frozenset({
     EventType.TACHES_RELANCE, EventType.TACHES_RAPPEL,
     EventType.SECURITY_ALERT, EventType.SECURITY_CHANGE, EventType.DIGEST,
 })
+#: Au-delà, un téléphone coupe lui-même, au milieu d'un mot.
+PUSH_TITRE_MAX, PUSH_TEXTE_MAX = 60, 180
+#: Au-delà, une messagerie de bureau coupe l'objet ; un téléphone, vers 50.
+OBJET_EMAIL_LARGE = 78
 PUSH_TEXTE = 'Ouvrez la notification pour voir le dossier.'
+
+
+def couper(texte, maximum):
+    """``texte`` sur ``maximum`` signes au plus, coupé entre deux mots."""
+    texte = str(texte or '').strip()
+    if len(texte) <= maximum:
+        return texte
+    garde = texte[:maximum - 1]
+    if not texte[maximum - 1].isspace() and len(garde.split()) > 1:
+        garde = garde[:-len(garde.split()[-1])] if not garde[-1].isspace() else garde
+    return garde.rstrip(' \n\u00a0,;:.·(-') + '…'
+
+
+def pour_l_email(title, body):
+    """``(objet, corps)`` : un objet d'une ligne, et le titre entier en tête
+    du corps quand l'objet a dû le couper."""
+    titre = ' '.join(str(title or '').split())
+    objet = couper(titre, OBJET_EMAIL_LARGE)
+    corps = body or titre
+    return objet, corps if objet == titre or not body else f'{titre}\n\n{body}'
 
 
 def push_discret(event_type, title, body, rappel=False):
@@ -172,9 +196,10 @@ def push_discret(event_type, title, body, rappel=False):
     l'épaule : ni nom de client, ni montant, le type d'événement suffit.
     SEM-22 — deux jours après, « Nouveau lead assigné » n'est plus nouveau."""
     if event_type in PUSH_EN_CLAIR:
-        return str(title), str(body or '')
+        return (couper(title, PUSH_TITRE_MAX), couper(body, PUSH_TEXTE_MAX))
     libelle = str(EventType(event_type).label)
-    return f'Rappel : {libelle}' if rappel else libelle, PUSH_TEXTE
+    titre = f'Rappel : {libelle}' if rappel else libelle
+    return couper(titre, PUSH_TITRE_MAX), PUSH_TEXTE
 
 
 def cle_d_approbation(action):
