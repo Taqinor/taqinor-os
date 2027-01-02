@@ -10,14 +10,16 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.roles.models import Role
 from apps.taches import nocturne
 from apps.taches.choix import (
     CanalIncitation, ModeRythme, SourceObjectif, StatutJour, StatutTache, TypeIncitationEcran,
 )
 from apps.taches.models.journee import PlanJour
 from apps.taches.models.rythme import IncitationCoach, ReglagesRythme
-from apps.taches.services import revelations, rythme
+from apps.taches.services import journee, revelations, rythme
 from apps.taches.tests import fabriques
+from authentication.models import AppartenanceSociete
 
 J = datetime.date(2026, 11, 18)  # la nuit du 18 clôt le 17
 J7 = J + datetime.timedelta(days=7)
@@ -362,3 +364,39 @@ class RevelationsCreationTests(TestCase):
         creer_taches(self.u1, lignes, source='rapide', porte='ecran')
         self.assertEqual(list(IncitationCoach.objects.filter(proprietaire=self.u1).values_list('cle', flat=True)),
                          ['ranger_copilote'])
+
+
+class NuitCompteRattacheTests(TestCase):
+    """D-PP-31 : un compte attaché à A qui travaille dans B a son jour clos et ses étapes de nuit dans B."""
+
+    def setUp(self):
+        self.a, self.b, self.c = (fabriques.societe(slug) for slug in ('a', 'b', 'c'))
+        self.compte = fabriques.compte(self.a, nom='rattache', voir=False)  # aucun droit dans A
+        role = Role.objects.create(company=self.b, nom='Rôle B', permissions=['taches_voir'])
+        AppartenanceSociete.objects.create(user=self.compte, company=self.b, role=role)
+        ReglagesRythme.objects.create(company=self.b, proprietaire=self.compte)
+        for rang, faites in enumerate([9, 10, 9, 1, 2, 1, 2, 9, 10, 9], start=2):
+            PlanJour.objects.create(company=self.b, proprietaire=self.compte, jour=J - datetime.timedelta(days=rang),
+                                    statut_jour=StatutJour.EVALUE, compte_rythme=faites)
+
+    def test_la_veille_est_close_dans_la_societe_ou_il_travaille(self):
+        for societe in (self.a, self.b, self.c):
+            journee.clore_jour_precedent(societe.pk, J)
+        veille = PlanJour.objects.filter(proprietaire=self.compte, jour=J - datetime.timedelta(days=1))
+        self.assertEqual(list(veille.values_list('company_id', flat=True)), [self.b.pk])
+        self.compte.refresh_from_db()
+        self.assertEqual(self.compte.company_id, self.a.pk, "la société d'attache a été écrite")
+
+    def test_les_etapes_de_nuit_tournent_avec_son_role_de_b(self):
+        for societe in (self.a, self.b, self.c, self.b):  # B rejouée : aucun double
+            rythme.etapes_nocturnes(societe.pk, J)
+        cartes_posees = IncitationCoach.objects.filter(proprietaire=self.compte,
+                                                       type=TypeIncitationEcran.PROPOSITION_PALIER)
+        self.assertEqual(list(cartes_posees.values_list('company_id', flat=True)), [self.b.pk])
+
+    def test_appartenance_retiree_rien(self):
+        AppartenanceSociete.objects.filter(user=self.compte).delete()
+        journee.clore_jour_precedent(self.b.pk, J)
+        rythme.etapes_nocturnes(self.b.pk, J)
+        self.assertFalse(PlanJour.objects.filter(jour=J - datetime.timedelta(days=1)).exists())
+        self.assertFalse(IncitationCoach.objects.exists())

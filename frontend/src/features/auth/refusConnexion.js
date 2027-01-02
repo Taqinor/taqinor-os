@@ -38,6 +38,11 @@ export function refusDeConnexion(err, { codeEnvoye = false } = {}) {
   }
 }
 
+/** L'attente que le serveur demande sur un 429 (en-tête `Retry-After`). */
+export function attenteDemandee(err, sinon = 3600) {
+  return dureeEnMots(Number(err?.response?.headers?.['retry-after']) || sinon)
+}
+
 /** TR-15 — le refus d'une demande de lien ou de son ouverture. */
 export function refusDeDemande(err) {
   const reponse = err?.response
@@ -45,15 +50,19 @@ export function refusDeDemande(err) {
   if (reponse.status === 429) {
     return {
       titre: 'Trop de demandes depuis votre connexion internet.',
-      suite: 'Recommencez dans une heure.',
+      suite: `Recommencez dans ${attenteDemandee(err)}.`,
     }
   }
   const detail = reponse.data?.detail
   return { titre: typeof detail === 'string' ? detail : 'L’envoi n’a pas marché. Recommencez dans une minute.' }
 }
 
-/** TR-16 — une attente dite simplement (« 42 secondes », « 12 minutes »). */
+/** TR-16 — une attente dite simplement (« 42 secondes », « 12 minutes »,
+    « une heure »). */
 export function dureeEnMots(secondes) {
   if (secondes < 90) return `${secondes} seconde${secondes > 1 ? 's' : ''}`
-  return `${Math.ceil(secondes / 60)} minutes`
+  const minutes = Math.ceil(secondes / 60)
+  if (minutes < 55) return `${minutes} minutes`
+  const heures = Math.ceil(minutes / 60)
+  return heures === 1 ? 'une heure' : `${heures} heures`
 }

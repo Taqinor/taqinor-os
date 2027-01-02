@@ -10,6 +10,7 @@ import { CommandPalette } from '../providers/CommandPalette'
 import { ShortcutsProvider } from '../providers/ShortcutsProvider'
 // NTUX10 — hôte du quick-create universel (⌘K → « Créer… »), même chokepoint
 // que CommandPalette ci-dessus (indépendant de son cycle de vie).
+import TachesPresence from '../features/taches/presence/TachesPresence'
 import QuickCreateModalHost from '../features/uxviews/quickcreate/QuickCreateModalHost'
 // O65 — Repli « skeleton-first » pendant le chargement lazy d'un bundle de page.
 import RouteFallback from '../components/RouteFallback'
@@ -102,7 +103,8 @@ const DocumentsPage = lazy(() => import('../pages/ged/DocumentsPage'))
 const NotFound = lazy(() => import('../ui/NotFound'))
 // VX131(c) — jumeau 403 de NotFound : un refus de rôle/permission rebondissait
 // en silence vers /dashboard (aucun écran dédié, aucune explication).
-const Forbidden = lazy(() => import('../ui/Forbidden'))
+const AccesRefuse = lazy(() => import('../features/auth/AccesRefuse'))
+const MesDroits = lazy(() => import('../pages/admin/MesDroits'))
 // VX247(d) — glossaire métier statique (les HelpTip VX47 y pointent).
 const LexiquePage = lazy(() => import('../pages/aide/LexiquePage'))
 // WIR177 — écran DESTINATAIRE des annonces internes (XKB5/XKB6). Atteint
@@ -115,6 +117,7 @@ const AnnoncesPage = lazy(() => import('../features/notifications/AnnoncesPage')
 const MonCompte = lazy(() => import('../pages/parametres/MonCompte'))
 // NTPRT8 — shell + écrans du PORTAIL CLIENT authentifié (hors shell ERP).
 const PortalClientLayout = lazy(() => import('../features/portail/client/PortalClientLayout'))
+const DossierClientPage = lazy(() => import('../features/portail/dossier/DossierClientPage'))
 const PortailClientAccueil = lazy(() => import('../features/portail/client/PortailClientAccueil'))
 const PortailClientDevis = lazy(() => import('../features/portail/client/PortailClientDevis'))
 const PortailClientFactures = lazy(() => import('../features/portail/client/PortailClientFactures'))
@@ -304,7 +307,7 @@ const portalLoader = (portee) => async ({ request }) => {
 // le rôle (menu_tier) figure dans `roles` ET — si une permission est exigée —
 // qu'elle est présente dans les permissions de l'utilisateur.
 // VX131(c) — un refus rebondissait en SILENCE vers `/dashboard` (aucun écran
-// dédié, aucune explication) : redirige désormais vers `/403` (ui/Forbidden.jsx).
+// dédié, aucune explication) : redirige désormais vers `/403` (features/auth/AccesRefuse.jsx), qui nomme le droit.
 // WIR171 — `permRepliPalier` (3e argument, transmis par `buildModuleRoutes`
 // depuis la route du module.config) sélectionne la sémantique serveur :
 // `HasPermissionOrLegacy` (permission seule pour un rôle fin, repli palier
@@ -325,7 +328,8 @@ const roleLoader = (roles, perm, permRepliPalier, permModule) => async ({ reques
   const { role, permissions, role_nom: roleNom } = store.getState().auth
   const tier = role || 'normal'
   const allowed = estAutoriseEntree({ roles, perm, permRepliPalier, permModule }, tier, permissions, roleNom)
-  return allowed ? null : redirect('/403')
+  const droit = perm || (permModule && `${permModule}_voir`)
+  return allowed ? null : redirect(droit ? `/403?droit=${droit}` : '/403')
 }
 
 // ODY3 — Garde de l'ENTRÉE `/`. Jusqu'ici `/` rendait Login SANS aucun loader :
@@ -439,6 +443,8 @@ function WithAtelier({ children }) {
       </RouteErrorBoundary>
       <CommandPalette />
       <QuickCreateModalHost />
+      {/* TT-75 — « c t » et la palette créent une tâche ici aussi (rien sans `taches_voir`) */}
+      <TachesPresence />
     </ShortcutsProvider>
   )
 }
@@ -499,6 +505,8 @@ const router = createBrowserRouter([
   { path: '/rdv/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><PublicBookingPage /></Suspense></RouteErrorBoundary> },
   // AFAC26 — page client « Payer » (URL absolue du lien de paiement, AFAC21).
   { path: '/payer/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><PagePaiementPublic /></Suspense></RouteErrorBoundary> },
+  // PT-24 — « Votre dossier », la page par lien du client (sans login, sans layout ERP).
+  { path: '/dossier/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><DossierClientPage /></Suspense></RouteErrorBoundary> },
   // Lien d'un acte du dossier contractuel (message WhatsApp) : lire et signer, sans login ni layout ERP.
   { path: '/acte/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><ActePublicPage /></Suspense></RouteErrorBoundary> },
   // ASTK219 — kiosque de quai public (sans login, sans layout ERP).
@@ -684,6 +692,7 @@ const router = createBrowserRouter([
   // contextuelle: ouverte par le menu de l'avatar (en haut à droite), pas depuis le menu
   { path: '/mon-compte', loader: authLoader, element: <WithLayout><MonCompte /></WithLayout> },
   // contextuelle: atteinte depuis le menu du compte et l'alerte « nouvel appareil »
+  { path: '/mes-droits', loader: authLoader, element: <WithLayout><MesDroits /></WithLayout> },
   { path: '/mes-appareils', loader: authLoader, element: <WithLayout><MesAppareilsPage /></WithLayout> },
 
   // Stock — migré vers frontend/src/features/stock/module.config.jsx (ARC48).
@@ -735,7 +744,7 @@ const router = createBrowserRouter([
   // VX131(c) — écran 403 dédié (roleLoader y redirige désormais un refus de
   // rôle/permission), rendu via authLoader seul (un utilisateur non connecté
   // qui atterrit ici passe d'abord par /login, comme toute route protégée).
-  { path: '/403', loader: authLoader, element: <WithLayout><Forbidden /></WithLayout> },
+  { path: '/403', loader: authLoader, element: <WithLayout><AccesRefuse /></WithLayout> },
 
   // Catch-all — VX78 : un favori/lien périmé affiche désormais l'écran 404
   // (ui/NotFound.jsx) au lieu de rebondir en silence vers /dashboard.

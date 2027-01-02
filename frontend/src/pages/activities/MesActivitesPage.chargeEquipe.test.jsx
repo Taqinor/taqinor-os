@@ -32,15 +32,16 @@ function paginer(params = {}) {
 }
 
 const creations = vi.hoisted(() => ({ fn: () => Promise.resolve({ data: {} }) }))
+const file = vi.hoisted(() => ({ items: [] }))
 const mine = vi.hoisted(() => ({ value: { en_retard: [], aujourdhui: [], a_venir: [] } }))
-const file = vi.hoisted(() => ({ resume: {} }))
 
 vi.mock('../../api/recordsApi', () => ({
   default: {
     getMyActivities: () => Promise.resolve({ data: mine.value }),
-    getMaFile: () => Promise.resolve({ data: { items: file.items ?? [], total: file.items?.length ?? 0, resume: file.resume } }),
+    getMaFile: () => Promise.resolve({ data: { items: file.items ?? [], total: file.items?.length ?? 0, resume: {} } }),
     getActivities: (model, id, extra) => Promise.resolve({ data: paginer(extra) }),
     createActivity: (corps) => creations.fn(corps),
+    getDoneActivities: () => Promise.resolve({ data: { faites: [] } }),
   },
 }))
 
@@ -53,9 +54,9 @@ afterEach(() => {
 
 const Lieu = () => <span data-testid="lieu">{useLocation().pathname}</span>
 
-const rendre = (permissions = []) => {
+const rendre = (permissions = [], compte = { role: 'admin', role_nom: 'Directeur' }) => {
   const store = configureStore({
-    reducer: { auth: (s = { role: 'admin', role_nom: 'Directeur', permissions, user: { id: 1 } }) => s },
+    reducer: { auth: (s = { ...compte, permissions, user: { id: 1 } }) => s },
   })
   return render(
     <Provider store={store}>
@@ -79,6 +80,23 @@ describe('AMSG102 — brouillon WhatsApp de la note', () => {
     const lien = await screen.findByTitle('Ouvrir WhatsApp')
     expect(lien).toHaveAttribute('href', WA)
     expect(screen.getAllByTitle('Ouvrir WhatsApp')).toHaveLength(1)
+  })
+})
+
+describe('états extrêmes — une fiche que le compte ne peut pas ouvrir', () => {
+  it('un technicien sans accès aux leads lit le nom, sans bouton vers « Accès refusé » ; sa fiche de chantier reste un bouton', async () => {
+    mine.value = {
+      en_retard: [],
+      a_venir: [],
+      aujourdhui: [
+        { id: 1, summary: 'Mesurer le toit', target_model: 'crm.lead', object_id: 9, target_label: 'Bouazza Hamid', target_phone: null, note: '' },
+        { id: 2, summary: 'Poser', target_model: 'installations.intervention', object_id: 4, target_label: 'Pose Tazi', target_phone: null, note: '' },
+      ],
+    }
+    rendre(['installation_voir', 'intervention_gerer', 'taches_voir'], { role: 'normal', role_nom: 'Technicien' })
+    expect(await screen.findByText('Bouazza Hamid')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Bouazza Hamid/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Pose Tazi/ })).toBeInTheDocument()
   })
 })
 
@@ -164,6 +182,7 @@ describe('TCH159 — « + À faire » : une seule saisie', () => {
     await saisirTexte()
     window.removeEventListener('taqinor:taches:saisir', ecouteur)
     expect(recus).toEqual([{ texte: 'Appeler Settat' }])
+    expect(screen.getByRole('link', { name: 'Tâches' })).toHaveAttribute('href', '/taches/aujourdhui') // où la retrouver (F12)
     expect(creer).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Nouvelle tâche à faire')).toHaveValue('')
   })
@@ -209,7 +228,8 @@ describe('TCH159 — « + À faire » : une seule saisie', () => {
 
 describe('Ma file — identité CRM', () => {
   it('un seul titre de module à accent azur avec son résumé, et la sous-section en ligne de contrôle', async () => {
-    file.resume = { en_retard: 2 }
+    mine.value = { aujourdhui: [], a_venir: [], en_retard: [
+      { id: 1, summary: 'Une', due_date: '2020-01-01' }, { id: 2, summary: 'Deux', due_date: '2020-01-01' }] }
     const { container } = rendre()
     expect(await screen.findByText('2 activités en retard')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2, name: 'Ma file' })).toHaveLength(1)
@@ -217,11 +237,10 @@ describe('Ma file — identité CRM', () => {
     expect(container.querySelector('[style*="--module-accent-azur"]')).not.toBeNull()
     const pastille = container.querySelector('.lp-controlbar.crm-controlbar .crm-accent-dot')
     expect(pastille).toHaveAttribute('aria-hidden', 'true')
-    file.resume = {}
   })
 
   it('une approbation dit qui demande et combien, et les retards disent de quoi ils parlent', async () => {
-    file.resume = { en_retard: 1, approbations: 2, approbations_en_retard: 1 }
+    mine.value = { aujourdhui: [], a_venir: [], en_retard: [{ id: 1, summary: 'Une', due_date: '2020-01-01' }] }
     file.items = [{ kind: 'approbation', title: 'Pince ampèremétrique', urgency: 'overdue',
       source: 'demande_libre', source_id: 4, demandeur: 'omar', montant: '1250.00' },
     { kind: 'approbation', title: 'Câble', urgency: 'today', source: 'demande_libre', source_id: 5,
@@ -238,7 +257,6 @@ describe('Ma file — identité CRM', () => {
     expect(screen.getByText('Demandé par omar')).toBeInTheDocument()
     expect(screen.getByText('Demandé par lina · Montant (MAD) : 1.250')).toBeInTheDocument()
     expect(screen.getByText('1250.00 DH')).toBeInTheDocument()
-    file.resume = {}
     file.items = []
   })
 })

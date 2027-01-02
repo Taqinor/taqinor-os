@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { Check, Milestone, Pencil, Trash2, Undo2, X } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
+import { useConfirmDialog } from '../../../ui/confirm'
 import EtatChargementAdmin from './EtatChargementAdmin'
 import {
   Button, EmptyState, StatusPill, Input, Switch, DataTable, toast,
@@ -20,6 +21,7 @@ const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '
 const dateDuJalon = (r) => (r.atteint && !r.date_jalon ? 'à renseigner' : formatDate(r.date_jalon))
 
 export default function JalonsChantierPortailAdmin() {
+  const { confirm, confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -40,6 +42,10 @@ export default function JalonsChantierPortailAdmin() {
 
   useEffect(() => { fetchJalons() }, [])
 
+  // Le client voit ces jalons dans son espace : chaque changement se confirme, le
+  // jalon et le chantier nommés.
+  const nommer = (row) => `« ${row.libelle} »${row.chantier_nom ? ` de ${row.chantier_nom}` : ''}`
+
   const agir = async (row, appel, succes, echec) => {
     setBusyId(row.id)
     try {
@@ -55,17 +61,30 @@ export default function JalonsChantierPortailAdmin() {
     }
   }
 
-  const marquerAtteint = (row) => agir(
+  const marquerAtteint = async (row) => (await confirm({
+    title: `Marquer atteint ${nommer(row)} ?`,
+    description: 'Le client le verra atteint dans son espace. « Marquer non atteint » revient en arrière.',
+    confirmLabel: 'Marquer atteint',
+    destructive: false,
+  })) && agir(
     row, () => portailApi.admin.jalonsChantier.marquerAtteint(row.id),
     'Jalon marqué atteint', 'Marquage impossible.')
 
-  const marquerNonAtteint = (row) => agir(
+  const marquerNonAtteint = async (row) => (await confirm({
+    title: `Marquer non atteint ${nommer(row)} ?`,
+    description: 'Le client ne le verra plus atteint dans son espace.',
+    confirmLabel: 'Marquer non atteint',
+    destructive: false,
+  })) && agir(
     row, () => portailApi.admin.jalonsChantier.marquerNonAtteint(row.id),
     'Jalon marqué non atteint', 'Marquage impossible.')
 
-  const supprimer = (row) => agir(
+  const supprimer = async (row) => (await confirmDelete({
+    title: `Supprimer le jalon ${nommer(row)} ?`,
+    description: 'Il disparaît aussi de l’espace du client. Cette suppression est définitive.',
+  })) && agir(
     row, () => portailApi.admin.jalonsChantier.supprimer(row.id),
-    'Jalon hérité supprimé', 'Suppression impossible.')
+    'Jalon supprimé', 'Suppression impossible.')
 
   const enregistrer = async (row) => {
     if (!edit?.libelle?.trim()) return
@@ -90,7 +109,6 @@ export default function JalonsChantierPortailAdmin() {
                onChange={(e) => setEdit((s) => ({ ...s, libelle: e.target.value }))} />
       ) : row.libelle),
     },
-    { id: 'ordre', header: 'Ordre', width: 70, accessor: (r) => r.ordre },
     {
       id: 'atteint', header: 'Statut', width: 130, sortable: false,
       cell: (_v, row) => (enEdition(row) ? (
@@ -111,11 +129,11 @@ export default function JalonsChantierPortailAdmin() {
       ) : dateDuJalon(row)),
     },
     {
-      id: 'origine', header: 'Origine', width: 110, sortable: false,
-      accessor: (r) => (r.cle_phase ? 'Chantier' : 'Hérité'),
+      id: 'origine', header: 'Origine', width: 150, sortable: false,
+      accessor: (r) => (r.cle_phase ? 'Suivi du chantier' : 'Saisi à la main'),
     },
     {
-      id: 'actions', header: '', width: 320, sortable: false, searchable: false, hideable: false,
+      id: 'actions', header: '', width: 320, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => {
         if (enEdition(row)) {
           return (
@@ -162,11 +180,10 @@ export default function JalonsChantierPortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Timeline d'avancement vue par le client, synchronisée depuis le
-        chantier. Les jalons ne se créent pas ici : « Corriger » rectifie un
-        libellé, une date ou le statut (correction tracée au Journal) ;
-        seuls les jalons hérités, saisis à la main avant la synchronisation,
-        peuvent être supprimés.
+        Les étapes que le client voit avancer dans son espace. Elles suivent
+        le chantier toutes seules : corrigez ici un nom, une date ou un statut
+        faux (le changement est noté au Journal). Seule une étape saisie à la
+        main peut être supprimée.
       </p>
 
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={load}

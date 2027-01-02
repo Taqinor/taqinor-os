@@ -170,6 +170,96 @@ class AnnonceTargetingTests(TestCase):
             Notification.objects.filter(recipient=u1).count(), 0)
 
 
+class CiblesReellesTests(TestCase):
+    """NT-52/NT-53 — viser un vrai rôle ou des personnes."""
+    URL = '/api/django/notifications/annonces/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+
+        from apps.roles.models import Role
+        self.company = _make_company('CibleCo')
+        self.admin = _make_user(self.company, 'cible_admin', role_legacy='admin')
+        self.role = Role.objects.create(
+            company=self.company, nom='Technicien chantier', permissions=[])
+        Role.objects.create(company=self.company, nom='Vide', permissions=[])
+        self.tech = _make_user(self.company, 'cible_tech')
+        self.tech.role = self.role
+        self.tech.save()
+        self.autre = _make_user(self.company, 'cible_autre')
+        self.api = APIClient()
+
+    def publier(self, **cible):
+        self.api.force_authenticate(self.admin)
+        rep = self.api.post(self.URL, {'titre': 'T', **cible}, format='json')
+        self.assertEqual(rep.status_code, 201, rep.data)
+        rep = self.api.post(f"{self.URL}{rep.data['id']}/publier/")
+        self.assertEqual(rep.status_code, 200, rep.data)
+        return rep.data['id']
+
+    def recue_par(self, annonce):
+        """Notifiés et lecteurs : la même liste, à l'auteur près (son propre
+        geste ne le prévient pas)."""
+        notifies = set(Notification.objects.filter(
+            link=f'/annonces?annonce={annonce}').values_list(
+                'recipient__username', flat=True))
+        lecteurs = set()
+        for compte in (self.admin, self.tech, self.autre):
+            self.api.force_authenticate(compte)
+            rep = self.api.get(self.URL, {'active': 1})
+            if annonce in [a['id'] for a in rep.data['results']]:
+                lecteurs.add(compte.username)
+        self.assertEqual(notifies, lecteurs - {'cible_admin'})
+        return lecteurs
+
+    def test_annonce_ciblee(self):
+        """Seules les personnes visées la reçoivent et la lisent."""
+        self.assertEqual(self.recue_par(self.publier(
+            cible_type='role', cible_roles=[self.role.pk])), {'cible_tech'})
+        self.assertEqual(self.recue_par(self.publier(
+            cible_type='personnes', cible_personnes=[self.autre.pk])),
+            {'cible_autre'})
+        self.assertEqual(len(self.recue_par(self.publier())), 3)
+
+    def test_toute_cible_proposee_a_des_destinataires(self):
+        self.api.force_authenticate(self.admin)
+        cibles = self.api.get(f'{self.URL}cibles/').data
+        self.assertEqual([(r['nom'], r['nombre']) for r in cibles['roles']],
+                         [('Technicien chantier', 1)])
+        self.assertEqual(len(cibles['personnes']), 3)
+        self.api.force_authenticate(self.tech)
+        self.assertEqual(
+            self.api.get(f'{self.URL}cibles/').status_code, 403)
+
+    def test_cible_refusee(self):
+        """Une personne d'ailleurs, un service, ou personne du tout."""
+        ailleurs = _make_user(_make_company('AilleursCo'), 'cible_ailleurs')
+        self.api.force_authenticate(self.admin)
+        rep = self.api.post(self.URL, {
+            'titre': 'T', 'cible_type': 'personnes',
+            'cible_personnes': [ailleurs.pk]}, format='json')
+        self.assertEqual(rep.status_code, 404, rep.data)
+        for cible in ('personnes', 'departement'):
+            vide = Annonce.objects.create(
+                company=self.company, titre='Vide', cible_type=cible)
+            self.assertEqual(self.api.post(
+                f'{self.URL}{vide.pk}/publier/').status_code, 409)
+            vide.refresh_from_db()
+            self.assertFalse(vide.publiee)
+
+    def test_j_ai_lu_tient_apres_rechargement(self):
+        annonce = self.publier(lecture_obligatoire=True)
+        self.api.force_authenticate(self.tech)
+        self.api.post(f'{self.URL}{annonce}/accuser-lecture/')
+
+        def lu():
+            return self.api.get(
+                self.URL, {'active': 1}).data['results'][0]['lu_par_moi']
+        self.assertTrue(lu())
+        self.api.force_authenticate(self.autre)
+        self.assertFalse(lu())
+
+
 class AnnonceApiTests(TestCase):
     """Dashboard `?active=1`, épinglage, scoping multi-tenant."""
 

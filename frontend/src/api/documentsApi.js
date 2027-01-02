@@ -16,8 +16,11 @@ const documentsApi = {
       params: { definitive: 1 }, responseType: 'blob' }),
   bonLivraison: (chantierId) =>
     api.get(`/documents/chantiers/${chantierId}/bon-livraison/`, { responseType: 'blob' }),
-  dossierRemise: (chantierId) =>
-    api.get(`/documents/chantiers/${chantierId}/dossier-remise/`, { responseType: 'blob' }),
+  // DT-53 — `pieces` : les clés gardées, parmi celles de `piecesDossierRemise`.
+  dossierRemise: (chantierId, pieces) =>
+    api.get(`/documents/chantiers/${chantierId}/dossier-remise/`, {
+      params: { pieces: pieces.join(',') }, responseType: 'blob' }),
+  piecesDossierRemise: (chantierId) => api.get(`/documents/chantiers/${chantierId}/dossier-remise/pieces/`),
   // `regenerer` : nouvelle version datée du jour, au nom du client d'aujourd'hui.
   attestation: (chantierId, type = 'installation', { regenerer = false } = {}) =>
     api.get(`/documents/chantiers/${chantierId}/attestation/`, {

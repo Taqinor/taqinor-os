@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { useIsAdmin } from '../../hooks/useHasPermission'
 import { useTachesActives } from '../../features/taches/presence/useTachesActives'
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import recordsApi from '../../api/recordsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
+import { jourEcheanceSociete } from '../../lib/dateLocale'
 import {
   Button, Badge, Card, CardHeader, CardTitle, CardContent,
   EmptyState, Spinner, Input,
@@ -31,6 +32,12 @@ import ExternalLink from '../../ui/ExternalLink'
 import { Table } from '../reporting/Table'
 // VX132 — anti-scintillement propagé (voir InstallationsPage.jsx).
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
+import useEstTelephone from '../../hooks/useEstTelephone'
+import CartesTelephone from './CartesTelephone'
+import FaitesSemaine from './FaitesSemaine'
+import ActiviteOuverte from './ActiviteOuverte'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
+import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'
 // QJR635 — LE constructeur wa.me partagé (normalise « 06… » → 2126…).
@@ -91,13 +98,22 @@ const BUCKETS = [
   ['en_retard', 'En retard', 'danger'],
   ['aujourdhui', "Aujourd'hui", 'warning'],
   ['a_venir', 'À venir', 'success'],
+  ['sans_date', 'Sans date', 'neutral'],
 ]
 
 const DOT = {
   danger: 'bg-destructive',
   warning: 'bg-warning',
   success: 'bg-success',
+  neutral: 'bg-muted',
 }
+
+// TT-51 — le serveur range les activités sans échéance avec « à venir » : on les sépare.
+const parGroupe = (data) => ({
+  ...data,
+  a_venir: data.a_venir.filter((a) => a.due_date),
+  sans_date: data.a_venir.filter((a) => !a.due_date),
+})
 
 // Lien profond vers l'enregistrement parent de l'activité.
 // AMSG102 — le brouillon WhatsApp d'une tâche automatique (livraison, SAV,
@@ -154,9 +170,240 @@ const RETARDS_NOMMES = [
   ['ticket_transfere', 'ticket SAV ouvert avant aujourd’hui', 'tickets SAV ouverts avant aujourd’hui'],
 ]
 
+// C19 — une activité n'est écrite qu'une fois : « Mes activités » la garde (c'est là qu'on agit), la file ne la répète
+// pas, ni la relance d'un lead que son activité automatique porte déjà à la même échéance (TT-73).
+function lignesDeLaFile(items, data) {
+  const miennes = [...data.en_retard, ...data.aujourdhui, ...data.a_venir]
+  const activites = new Set(miennes.map((a) => a.id))
+  const relances = new Set(miennes.filter((a) => a.auto_relance).map((a) => `${targetLink(a)} ${a.due_date}`))
+  return items.filter((it) => !(it.kind === 'activite' && activites.has(it.activity_id))
+    && !(it.kind === 'relance' && relances.has(`${it.link} ${it.due}`)))
+}
+
+// L'en-tête compte les lignes écrites à l'écran : celles de la file et celles de « Mes activités ». Chaque nombre dit ce
+// qu'il compte ; une approbation ne se compte qu'avec les approbations.
+function resumeEcran(file, data) {
+  const nombre = (kind, urgence) => file.filter((it) => it.kind === kind && (!urgence || it.urgency === urgence)).length
+  const retard = data.en_retard.length + nombre('activite', 'overdue')
+  const jour = data.aujourdhui.length
+    + file.filter((it) => it.urgency === 'today' && it.kind !== 'approbation').length
+  const autres = file.filter((it) => it.urgency === 'overdue' && !['activite', 'approbation'].includes(it.kind)
+    && !RETARDS_NOMMES.some(([kind]) => kind === it.kind)).length
+  const approbations = nombre('approbation')
+  const approbationsEnRetard = nombre('approbation', 'overdue')
+  return [
+    retard ? `${accorder(retard, 'activité')} en retard` : null,
+    jour ? `${jour} aujourd'hui` : null,
+    approbations ? accorder(approbations, 'approbation')
+      + (approbationsEnRetard ? ` dont ${approbationsEnRetard} en retard` : '') : null,
+    ...RETARDS_NOMMES.map(([kind, un, plusieurs]) => {
+      const n = nombre(kind, 'overdue')
+      return n ? accorder(n, un, plusieurs) : null
+    }),
+    autres ? `${accorder(autres, 'autre')} en retard` : null,
+  ].filter(Boolean).join(' · ')
+}
+
+// Colonnes de la « File de travail » (bureau : tableau ; téléphone : cartes, TT-49).
+const colonnesFile = ({ navigate, peutOuvrir, reporterApprobation, tactile }) => [
+  {
+    key: 'urgence',
+    header: '',
+    cell: (it) => (
+      <span aria-hidden="true"
+            className={`inline-block size-2 rounded-full ${URGENCY_DOT[it.urgency] || 'bg-muted'}`} />
+    ),
+  },
+  {
+    key: 'title',
+    zone: 'titre',
+    header: 'À traiter',
+    cell: (it) => {
+      const Icon = MA_FILE_ICON[it.kind] || AlarmClock
+      return (
+        // VX217(a) — aperçu sans naviguer (déjà les données de
+        // l'item : client/montant/échéance quand présents).
+        <AttentionPeek item={it} onOpen={(x) => x.link && peutOuvrir(x.link) && navigate(x.link)}>
+          <span className="inline-flex items-center gap-2">
+            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="flex flex-col">
+              <span>{it.title}</span>
+              {it.demandeur && (
+                <span className="text-xs text-muted-foreground">
+                  {['Demandé par ' + it.demandeur, it.detail].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </span>
+          </span>
+        </AttentionPeek>
+      )
+    },
+  },
+  {
+    key: 'due',
+    zone: 'info',
+    header: 'Échéance',
+    cellClassName: 'tabular-nums',
+    cell: (it) => jourEcheanceSociete(it.due),
+  },
+  {
+    key: 'montant',
+    zone: 'info',
+    header: 'Montant',
+    cellClassName: 'tabular-nums',
+    align: 'right',
+    cell: (it) => (it.montant ? `${it.montant} DH` : '—'),
+  },
+  {
+    key: 'urgency_badge',
+    zone: 'info',
+    header: '',
+    cell: (it) => (it.kind === 'activite' && !it.due ? <Badge tone="neutral">Sans date</Badge> : (
+      <Badge tone={URGENCY_TONE[it.urgency] || 'neutral'}>
+        {it.urgency === 'overdue' ? 'En retard'
+          : it.urgency === 'today' ? "Aujourd'hui" : 'À venir'}
+      </Badge>
+    )),
+  },
+  {
+    key: 'actions',
+    zone: 'actions',
+    header: '',
+    align: 'right',
+    cell: (it) => (
+      <span className="inline-flex items-center gap-1.5">
+        {it.kind === 'approbation' && (
+          <Button size="sm" variant="outline" className={tactile && 'min-h-11 min-w-11'}
+                  title="Reporter de 3 jours"
+                  onClick={() => reporterApprobation(it)}>
+            ⏰
+          </Button>
+        )}
+        {it.link && peutOuvrir(it.link) && (
+          <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(it.link)}>
+            <ExternalLinkIcon /> Ouvrir
+          </Button>
+        )}
+      </span>
+    ),
+  },
+]
+
+// TT-49 — reports en un toucher proposés au téléphone (pas de champ date).
+const reportsRapides = () => [
+  ['Demain', addDaysIso(1)],
+  ['Lundi', addDaysIso((8 - new Date().getDay()) % 7 || 7)],
+  ['Dans 1 semaine', addDaysIso(7)],
+]
+
+// CONC — écran périmé : le toast global a déjà dit le refus (409), un 404 se dit ici ; la ligne se relit.
+function echecGeste(e, relire, setErreur) {
+  const statut = e?.response?.status
+  if (statut !== 409 && statut !== 404) { setErreur('Action impossible — réessayez.'); return }
+  if (statut === 404) toastError('Supprimée sur un autre écran.')
+  relire()
+}
+
+// « Déjà faite par … » ou « Remplace le report … » : la phrase servie, dite calmement.
+const direMessage = (res) => { if (res?.data?.message) toastInfo(res.data.message) }
+
+// Colonnes de « Mes activités » (bureau : tableau ; téléphone : cartes, TT-49).
+const colonnesActivites = ({ navigate, peutOuvrir, tactile, report, markDone }) => [
+  { key: 'type', zone: 'info', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
+  { key: 'summary', zone: 'titre', header: 'Résumé', cell: (a) => a.summary || '—' },
+  { key: 'due_date', zone: 'info', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => jourEcheanceSociete(a.due_date) },
+  {
+    key: 'enregistrement',
+    zone: tactile ? 'actions' : 'info',
+    header: 'Enregistrement',
+    cell: (a) => {
+      const link = targetLink(a)
+      return link && peutOuvrir(link) ? (
+        <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(link)}>
+          <ExternalLinkIcon /> {a.target_label || 'Ouvrir'}
+        </Button>
+      ) : (a.target_label || '—')
+    },
+  },
+  {
+    // QX25 — liste d'appels prête à l'emploi : tel:/wa.me
+    // directs depuis `target_phone` (résolu côté serveur),
+    // sans ouvrir la fiche. Colonne vide (rien affiché)
+    // quand aucun numéro n'est disponible.
+    key: 'contact',
+    zone: 'info',
+    header: '',
+    cell: (a) => {
+      const tel = telHref(a.target_phone)
+      const wa = waHref(a.target_phone) || waLienDeNote(a.note)
+      if (!tel && !wa) return null
+      const lien = `text-muted-foreground hover:text-foreground${tactile ? ' inline-flex size-11 items-center justify-center' : ''}`
+      return (
+        <span className="inline-flex items-center gap-2">
+          {tel && (
+            <a href={tel} title="Appeler" aria-label={`Appeler ${a.target_label || ''}`}
+               className={lien}>
+              <PhoneCall className="size-4" aria-hidden="true" />
+            </a>
+          )}
+          {wa && (
+            <ExternalLink href={wa} title="Ouvrir WhatsApp"
+               aria-label={`WhatsApp ${a.target_label || ''}`}
+               className={lien}>
+              <MessageCircle className="size-4" aria-hidden="true" />
+            </ExternalLink>
+          )}
+        </span>
+      )
+    },
+  },
+  {
+    key: 'actions',
+    zone: 'actions',
+    header: '',
+    align: 'right',
+    cell: (a) => <ActionsActivite a={a} tactile={tactile} report={report} markDone={markDone} />,
+  },
+]
+
+function ActionsActivite({ a, tactile, report, markDone }) {
+  const taille = tactile && 'min-h-11'
+  if (report.id !== a.id) {
+    return (
+      <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+        <Button size="sm" variant="outline" className={taille} onClick={() => report.ouvrir(a)}>
+          <CalendarClock /> Reporter
+        </Button>
+        <Button size="sm" className={taille} onClick={() => markDone(a)}>
+          <CalendarCheck2 /> Fait
+        </Button>
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+      {tactile ? reportsRapides().map(([nom, jour]) => (
+        <Button key={nom} size="sm" className={taille} onClick={() => report.enregistrer(a, jour)}>{nom}</Button>
+      )) : (
+        <>
+          <DatePicker min={todayDate()}
+                      className="w-auto"
+                      aria-label="Nouvelle échéance"
+                      value={dateFromYmd(report.date)}
+                      onChange={(d) => report.choisir(ymdFromDate(d))} />
+          <Button size="sm" onClick={() => report.enregistrer(a)}>OK</Button>
+        </>
+      )}
+      <Button size="sm" variant="outline" className={taille} onClick={report.annuler}>Annuler</Button>
+    </span>
+  )
+}
+
 export default function MesActivitesPage() {
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
+  const tactile = useEstTelephone()
+  const Liste = tactile ? CartesTelephone : Table
   const [data, setData] = useState({ en_retard: [], aujourdhui: [], a_venir: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -184,6 +431,7 @@ export default function MesActivitesPage() {
   // VX211 — persona (ordre des `kind`) déduite de `state.auth.role_nom` ;
   // départage « Victoires rapides d'abord » opt-in, persisté localStorage.
   const roleNom = useSelector((s) => s.auth.role_nom)
+  const peutOuvrir = usePeutOuvrirLien()
   const [quickWinsFirst, setQuickWinsFirst] = useState(getQuickWinsPref)
   const toggleQuickWins = () => {
     setQuickWinsFirst((v) => {
@@ -226,11 +474,13 @@ export default function MesActivitesPage() {
   // vide sans casser l'écran d'activités classique juste en dessous).
   const loadMaFile = () => {
     recordsApi.getMaFile()
-      .then(r => setMaFile(r.data ?? { items: [], total: 0, resume: {} }))
+      .then(r => setMaFile({ items: [], total: 0, resume: {}, ...r.data, lue: true }))
       .catch(() => setMaFile({ items: [], total: 0, resume: {} }))
   }
 
+  const [versionFaites, setVersionFaites] = useState(0)
   const reloadAll = () => {
+    setVersionFaites(v => v + 1)
     load()
     loadMaFile()
     if (isAdmin) loadTeam()
@@ -243,12 +493,27 @@ export default function MesActivitesPage() {
     setActionError(null)
     try {
       const res = await recordsApi.markActivityDone(a.id)
+      // CONC — déjà faite ailleurs : ni suite, ni « Annuler » (il rouvrirait le geste de l'autre).
+      if (res?.data?.message) { direMessage(res); reloadAll(); return }
       // ZSAL1 — le serveur ne CRÉE rien en mode « suggérer » : il renvoie juste
       // la proposition, à confirmer explicitement par l'utilisateur ici.
       setSuggestion(res?.data?.suggestion
         ? { ...res.data.suggestion, source: a } : null)
       reloadAll()
-    } catch { setActionError('Action impossible — réessayez.') }
+      toastWithUndo({ message: 'Faite', onUndo: () => annulerFait(a, res?.data?.chained) })
+    } catch (e) { echecGeste(e, reloadAll, setActionError) }
+  }
+
+  // TT-50 — la suite créée d'office est retirée, sinon refaire en créerait une seconde.
+  const annulerFait = async (a, suite) => {
+    setSuggestion(null)
+    let rate = false
+    try {
+      await recordsApi.reopenActivity(a.id)
+      if (suite?.id) await recordsApi.deleteActivity(suite.id)
+    } catch { rate = true }
+    reloadAll()
+    if (rate) setActionError("L'annulation a échoué — vérifiez la liste.")
   }
 
   const dismissSuggestion = () => setSuggestion(null)
@@ -313,18 +578,23 @@ export default function MesActivitesPage() {
     setActionError(null)
   }
   const cancelResched = () => { setReschedId(null); setReschedDate('') }
-  const saveResched = async (a) => {
-    if (!reschedDate) return
-    if (reschedDate < todayStr()) {
+  const saveResched = async (a, jour = reschedDate) => {
+    if (!jour) return
+    if (jour < todayStr()) {
       setActionError("L'échéance ne peut pas être dans le passé.")
       return
     }
     setActionError(null)
     try {
-      await recordsApi.updateActivity(a.id, { due_date: reschedDate })
+      await recordsApi.updateActivity(a.id, { due_date: jour, echeance_attendue: a.due_date ?? null })
       cancelResched()
       reloadAll()
-    } catch { setActionError('Action impossible — réessayez.') }
+    } catch (e) { cancelResched(); echecGeste(e, reloadAll, setActionError) }
+  }
+
+  const report = {
+    id: reschedId, date: reschedDate, choisir: setReschedDate,
+    ouvrir: openResched, annuler: cancelResched, enregistrer: saveResched,
   }
 
   // VX210(b) — « ⏰ Plus tard » sur un item d'approbation hétérogène de « Ma
@@ -347,13 +617,13 @@ export default function MesActivitesPage() {
     () => overdueByResponsable(teamActivities), [teamActivities])
 
   const total = data.en_retard.length + data.aujourdhui.length + data.a_venir.length
+  const groupes = parGroupe(data)
 
-  // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
-  const resume = maFile.resume || {}
-  const autresEnRetard = RETARDS_NOMMES.map(([kind, un, plusieurs]) => {
-    const n = maFile.items.filter((it) => it.urgency === 'overdue' && it.kind === kind).length
-    return n ? accorder(n, un, plusieurs) : null
-  })
+  // TT-48 — la file doit avoir été LUE et ne rien porter de dû pour annoncer que tout est à jour.
+  const resteDu = maFile.items.some((it) => it.urgency !== 'upcoming')
+  const texteVide = resteDu
+    ? 'Vos éléments en retard ou du jour sont dans la « File de travail » ci-dessus.'
+    : maFile.lue ? voice.emptyQueue : undefined
 
   // VX211 — ordre par persona (rôle) + départage optionnel « Victoires
   // rapides d'abord ». JAMAIS un filtre : tous les items de `maFile.items`
@@ -362,6 +632,8 @@ export default function MesActivitesPage() {
   const maFileItemsSorted = useMemo(
     () => sortMaFileItems(maFile.items, { roleNom, quickWinsFirst }),
     [maFile.items, roleNom, quickWinsFirst])
+  const lignesFile = lignesDeLaFile(maFileItemsSorted, data)
+  const aLEcran = lignesFile.length + total
 
   return (
     <div className="page">
@@ -371,29 +643,21 @@ export default function MesActivitesPage() {
           remonte simplement dans le hero. */}
       <ModuleHero
         title="Ma file"
-        subtitle={[
-          // Ce sont les ACTIVITÉS à mon nom : l'accueil et le CRM comptent, eux,
-          // les relances des leads. Le mot évite de comparer les deux nombres.
-          resume.en_retard ? `${accorder(resume.en_retard, 'activité')} en retard` : null,
-          resume.aujourdhui ? `${accorder(resume.aujourdhui, 'activité')} aujourd'hui` : null,
-          resume.approbations ? [
-            accorder(resume.approbations, 'approbation'),
-            resume.approbations_en_retard ? `dont ${resume.approbations_en_retard} en retard` : null,
-          ].filter(Boolean).join(' ') : null,
-          ...autresEnRetard,
-        ].filter(Boolean).join(' · ')
+        subtitle={resumeEcran(lignesFile, data)
           || 'Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent.'}
         accent="var(--module-accent-azur)"
         headingAs="h2"
         className="mb-3"
-        actions={maFile.total > 0
-          ? <Badge tone="primary">{maFile.total}</Badge>
+        actions={aLEcran > 0
+          ? <Badge tone="primary">{aLEcran}</Badge>
           : null}
       />
 
       {actionError && (
         <p className="form-error mb-3" role="alert">{actionError}</p>
       )}
+
+      <ActiviteOuverte version={versionFaites} liste={Liste} columns={colonnesActivites({ navigate, peutOuvrir, tactile, report, markDone })} />
 
       {/* VX83 — quick-add « + À faire » : promesse XKB4 rendue concrète. Une
           file où l'on ne peut pas s'ajouter une tâche est une demi-file. */}
@@ -415,6 +679,12 @@ export default function MesActivitesPage() {
                 loading={todoBusy} disabled={todoBusy || !todoText.trim()}>
           Ajouter
         </Button>
+        {peutTaches && (
+          <p className="basis-full text-sm text-muted-foreground">
+            Vos tâches personnelles sont dans{' '}
+            <Link to="/taches/aujourdhui" className="inline-flex min-h-11 items-center font-medium text-primary underline">Tâches</Link>.
+          </p>
+        )}
       </form>
 
       {/* ZSAL1 — proposition d'activité de suivi à la clôture d'une activité
@@ -425,7 +695,7 @@ export default function MesActivitesPage() {
             <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span className="flex-1 text-sm">
               Planifier une suite : <strong>{suggestion.activity_type_nom}</strong>
-              {' '}({addDaysIso(suggestion.delai_jours)}) ?
+              {' '}({jourEcheanceSociete(addDaysIso(suggestion.delai_jours))}) ?
             </span>
             <Button size="sm" onClick={acceptSuggestion}
                     loading={suggestionBusy} disabled={suggestionBusy}>
@@ -445,7 +715,7 @@ export default function MesActivitesPage() {
           serveur ; décider une approbation ouvre l'écran /approbations (le
           `decider` existant). N'affiche RIEN si la file est vide (l'écran
           d'activités détaillé ci-dessous reste la vue de travail). */}
-      {maFile.items.length > 0 && (
+      {lignesFile.length > 0 && (
         <Card className="mb-5 overflow-hidden">
           <CardHeader className="flex-row items-center gap-2">
             <ListChecks className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -463,91 +733,14 @@ export default function MesActivitesPage() {
                 pleine, jamais la variante société ici. */}
             <span className="vx-pastille vx-pastille-mine" aria-hidden="true"
                   title="Vous concerne personnellement" />
-            <Badge tone="primary">{maFile.total}</Badge>
+            <Badge tone="primary">{lignesFile.length}</Badge>
           </CardHeader>
           <CardContent className="p-0 sm:p-0">
-            <Table
+            <Liste
               aria-label="Ma file"
               getRowKey={(it, i) => `${it.kind}-${it.activity_id ?? it.notification_id ?? it.source_id ?? it.link ?? i}`}
-              columns={[
-                {
-                  key: 'urgence',
-                  header: '',
-                  cell: (it) => (
-                    <span aria-hidden="true"
-                          className={`inline-block size-2 rounded-full ${URGENCY_DOT[it.urgency] || 'bg-muted'}`} />
-                  ),
-                },
-                {
-                  key: 'title',
-                  header: 'À traiter',
-                  cell: (it) => {
-                    const Icon = MA_FILE_ICON[it.kind] || AlarmClock
-                    return (
-                      // VX217(a) — aperçu sans naviguer (déjà les données de
-                      // l'item : client/montant/échéance quand présents).
-                      <AttentionPeek item={it} onOpen={(x) => x.link && navigate(x.link)}>
-                        <span className="inline-flex items-center gap-2">
-                          <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          <span className="flex flex-col">
-                            <span>{it.title}</span>
-                            {it.demandeur && (
-                              <span className="text-xs text-muted-foreground">
-                                {['Demandé par ' + it.demandeur, it.detail].filter(Boolean).join(' · ')}
-                              </span>
-                            )}
-                          </span>
-                        </span>
-                      </AttentionPeek>
-                    )
-                  },
-                },
-                {
-                  key: 'due',
-                  header: 'Échéance',
-                  cellClassName: 'tabular-nums',
-                  cell: (it) => (it.due ? String(it.due).slice(0, 10) : '—'),
-                },
-                {
-                  key: 'montant',
-                  header: 'Montant',
-                  cellClassName: 'tabular-nums',
-                  align: 'right',
-                  cell: (it) => (it.montant ? `${it.montant} DH` : '—'),
-                },
-                {
-                  key: 'urgency_badge',
-                  header: '',
-                  cell: (it) => (
-                    <Badge tone={URGENCY_TONE[it.urgency] || 'neutral'}>
-                      {it.urgency === 'overdue' ? 'En retard'
-                        : it.urgency === 'today' ? "Aujourd'hui" : 'À venir'}
-                    </Badge>
-                  ),
-                },
-                {
-                  key: 'actions',
-                  header: '',
-                  align: 'right',
-                  cell: (it) => (
-                    <span className="inline-flex items-center gap-1.5">
-                      {it.kind === 'approbation' && (
-                        <Button size="sm" variant="outline"
-                                title="Reporter de 3 jours"
-                                onClick={() => snoozeApprobationItem(it)}>
-                          ⏰
-                        </Button>
-                      )}
-                      {it.link && (
-                        <Button size="sm" variant="outline" onClick={() => navigate(it.link)}>
-                          <ExternalLinkIcon /> Ouvrir
-                        </Button>
-                      )}
-                    </span>
-                  ),
-                },
-              ]}
-              rows={maFileItemsSorted}
+              columns={colonnesFile({ navigate, peutOuvrir, reporterApprobation: snoozeApprobationItem, tactile })}
+              rows={lignesFile}
             />
           </CardContent>
         </Card>
@@ -609,97 +802,26 @@ export default function MesActivitesPage() {
         <EmptyState
           icon={PartyPopper}
           title="Aucune activité planifiée"
-          description={voice.emptyQueue}
+          description={texteVide}
           className="mt-1"
         />
       ) : (
         <div className="flex flex-col gap-5">
           {BUCKETS.map(([key, label, tone]) => (
-            data[key].length > 0 && (
+            groupes[key].length > 0 && (
               <Card key={key} className="overflow-hidden">
                 <CardHeader className="flex-row items-center gap-2">
                   <span aria-hidden="true" className={`size-2 rounded-full ${DOT[tone]}`} />
                   <CardTitle className="flex-1">{label}</CardTitle>
-                  <Badge tone={tone}>{data[key].length}</Badge>
+                  <Badge tone={tone}>{groupes[key].length}</Badge>
                 </CardHeader>
                 <CardContent className="p-0 sm:p-0">
-                  {/* P167 — migré vers le moteur de tableau partagé. */}
-                  <Table
+                  {/* P167 — migré vers le moteur de tableau partagé ; cartes au téléphone (TT-49). */}
+                  <Liste
                     aria-label={label}
                     getRowKey={(a) => a.id}
-                    columns={[
-                      { key: 'type', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
-                      { key: 'summary', header: 'Résumé', cell: (a) => a.summary || '—' },
-                      { key: 'due_date', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => a.due_date || '—' },
-                      {
-                        key: 'enregistrement',
-                        header: 'Enregistrement',
-                        cell: (a) => {
-                          const link = targetLink(a)
-                          return link ? (
-                            <Button size="sm" variant="outline" onClick={() => navigate(link)}>
-                              <ExternalLinkIcon /> {a.target_label || 'Ouvrir'}
-                            </Button>
-                          ) : (a.target_label || '—')
-                        },
-                      },
-                      {
-                        // QX25 — liste d'appels prête à l'emploi : tel:/wa.me
-                        // directs depuis `target_phone` (résolu côté serveur),
-                        // sans ouvrir la fiche. Colonne vide (rien affiché)
-                        // quand aucun numéro n'est disponible.
-                        key: 'contact',
-                        header: '',
-                        cell: (a) => {
-                          const tel = telHref(a.target_phone)
-                          const wa = waHref(a.target_phone) || waLienDeNote(a.note)
-                          if (!tel && !wa) return null
-                          return (
-                            <span className="inline-flex items-center gap-2">
-                              {tel && (
-                                <a href={tel} title="Appeler" aria-label={`Appeler ${a.target_label || ''}`}
-                                   className="text-muted-foreground hover:text-foreground">
-                                  <PhoneCall className="size-4" aria-hidden="true" />
-                                </a>
-                              )}
-                              {wa && (
-                                <ExternalLink href={wa} title="Ouvrir WhatsApp"
-                                   aria-label={`WhatsApp ${a.target_label || ''}`}
-                                   className="text-muted-foreground hover:text-foreground">
-                                  <MessageCircle className="size-4" aria-hidden="true" />
-                                </ExternalLink>
-                              )}
-                            </span>
-                          )
-                        },
-                      },
-                      {
-                        key: 'actions',
-                        header: '',
-                        align: 'right',
-                        cell: (a) => (reschedId === a.id ? (
-                          <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            <DatePicker min={todayDate()}
-                                        className="w-auto"
-                                        aria-label="Nouvelle échéance"
-                                        value={dateFromYmd(reschedDate)}
-                                        onChange={(d) => setReschedDate(ymdFromDate(d))} />
-                            <Button size="sm" onClick={() => saveResched(a)}>OK</Button>
-                            <Button size="sm" variant="outline" onClick={cancelResched}>Annuler</Button>
-                          </span>
-                        ) : (
-                          <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            <Button size="sm" variant="outline" onClick={() => openResched(a)}>
-                              <CalendarClock /> Reporter
-                            </Button>
-                            <Button size="sm" onClick={() => markDone(a)}>
-                              <CalendarCheck2 /> Fait
-                            </Button>
-                          </span>
-                        )),
-                      },
-                    ]}
-                    rows={data[key]}
+                    columns={colonnesActivites({ navigate, peutOuvrir, tactile, report, markDone })}
+                    rows={groupes[key]}
                   />
                 </CardContent>
               </Card>
@@ -707,6 +829,7 @@ export default function MesActivitesPage() {
           ))}
         </div>
       )}
+      <FaitesSemaine version={versionFaites} />
     </div>
   )
 }

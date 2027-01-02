@@ -8,6 +8,7 @@ from rest_framework import serializers
 from ..openapi_helpers import BINARY, XLSX, corps
 from ..erreurs_achats import EtatIncompatible
 from ..models import InventaireAnnuel
+from ..permissions import PeutVoirPrixAchat
 from ..serializers import InventaireAnnuelSerializer
 from authentication.permissions import IsAdminRole
 
@@ -22,7 +23,8 @@ class InventaireAnnuelViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     INTERNE (admin) — les coûts d'achat ne sont jamais client-facing."""
     queryset = InventaireAnnuel.objects.all()
     serializer_class = InventaireAnnuelSerializer
-    permission_classes = [IsAdminRole]
+    # TR-61 — l'objet même est un coût d'achat : ni à l'écran ni à l'export sans le droit.
+    permission_classes = [IsAdminRole, PeutVoirPrixAchat]
     ordering = ['-exercice']
 
     parser_classes = [JSONParser]

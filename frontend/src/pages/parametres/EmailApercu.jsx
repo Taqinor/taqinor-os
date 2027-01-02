@@ -53,8 +53,7 @@ function TexteRendu({ rendu, langue }) {
           {rendu.remplaces.length === 2
             ? "Le sujet et le texte ne seront pas utilisés."
             : `Le ${rendu.remplaces[0] === 'sujet' ? 'sujet' : 'texte'} ne sera pas utilisé.`}
-          {' '}Cet e-mail part avec le document joint et sans lien. Si un champ est vide ou contient {'{lien}'},
-          l'application envoie son texte standard à la place.
+          {' '}Si un champ est vide, l'application envoie son texte standard à la place.
         </p>
       )}
     </>

@@ -1,7 +1,7 @@
 // NT-36 — la liste au clavier : J et K changent de ligne, E termine, H reporte,
 // U lu ou non lu, Z annule. Muet dans un champ et dans un dialogue ; la touche
 // qui suit G ou C appartient aux raccourcis de l'ERP.
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 
 const MUET = 'input:not([type="checkbox"]), textarea, select, [contenteditable], [role="dialog"], [role="alertdialog"]'
 const SEQUENCE_MS = 1000
@@ -32,7 +32,8 @@ export default function useClavier(racine, gestes) {
   }
 
   const derniere = useRef({ touche: '', quand: 0 })
-  useEffect(() => {
+  // Posé avec la ligne elle-même : plus tard, une touche rapide viserait l’ancienne liste (SEM-14).
+  useLayoutEffect(() => {
     const surTouche = (e) => {
       if (!racine.current || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       if (e.target.closest?.(MUET)) return

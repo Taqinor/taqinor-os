@@ -113,6 +113,16 @@ test('scaledSize : borne le bord long, préserve le ratio, no-op si déjà petit
   assert.deepEqual(scaledSize(0, 0, 1600), { width: 0, height: 0 })
 })
 
+test('photos allégées : ni 25 Mo ni HEIC ne les écartent ; un PDF lourd reste refusé', () => {
+  const regle = { accept: 'application/pdf,image/jpeg', maxSize: 10 * 1048576 }
+  const lourde = { name: 'IMG_1.jpg', type: 'image/jpeg', size: 25 * 1048576 }
+  const heic = { name: 'IMG_2.HEIC', type: '', size: 2 * 1048576 }
+  const pdf = { name: 'plan.pdf', type: 'application/pdf', size: 25 * 1048576 }
+  const ok = (f, allegees) => validateFile(f, { ...regle, allegees }).ok
+  assert.deepEqual([lourde, heic, pdf].map((f) => ok(f, true)), [true, true, false])
+  assert.deepEqual([lourde, heic, pdf].map((f) => ok(f, false)), [false, false, false])
+})
+
 test('compressImage : passthrough pour un PDF (jamais compressé)', async () => {
   const pdf = { name: 'bon.pdf', type: 'application/pdf', size: 5_000_000 }
   const out = await compressImage(pdf)

@@ -84,3 +84,20 @@ test('accueil au téléphone : le mot sous une tuile passe à la ligne', () => {
   const css = readFileSync(join(HERE, 'deploy', '31-menu-apps.css'), 'utf8')
   assert.match(css, /@media \(max-width: 768px\) \{[^@]*\.home-menu-tile-compte \{ white-space: normal; \}/)
 })
+
+const regleDe = (fichier, selecteur) => {
+  const css = readFileSync(join(HERE, 'deploy', fichier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const debut = css.indexOf(selecteur)
+  assert.ok(debut > 0, `règle absente de ${fichier} : ${selecteur}`)
+  return css.slice(debut, css.indexOf('}', debut))
+}
+
+test('au doigt, la case et l\'interrupteur gardent leur forme (pas 44 px de haut)', () => {
+  assert.match(regleDe('01-base.css', 'button:is([role="checkbox"], [role="switch"])[data-state] {'), /min-height: 0;/)
+})
+
+test('au téléphone, la barre des actions groupées passe au-dessus de la barre d\'onglets', () => {
+  const barre = readFileSync(join(HERE, '..', 'ui', 'datatable', 'BulkActionBar.jsx'), 'utf8')
+  assert.match(barre, /'dt-barre-selection fixed /)
+  assert.match(regleDe('12-progression-mobile.css', '.dt-barre-selection {'), /bottom: calc\(64px \+/)
+})

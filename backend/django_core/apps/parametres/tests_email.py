@@ -214,8 +214,8 @@ class EmailTemplateApiTest(TestCase):
             username='mail_viewer', password='x',
             role_legacy='normal', company=self.company)
         api2 = _auth(viewer)
-        # Lecture OK.
-        self.assertEqual(api2.get(BASE + 'effective/').status_code, 200)
+        # L'écran lui est caché : la lecture est refusée aussi.
+        self.assertEqual(api2.get(BASE + 'effective/').status_code, 403)
         # Écriture refusée.
         r = api2.post(BASE, {
             'cle': 'devis', 'sujet': 'x', 'corps': 'y'}, format='json')

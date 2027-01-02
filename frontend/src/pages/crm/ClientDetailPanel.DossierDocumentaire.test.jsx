@@ -12,6 +12,10 @@ vi.mock('../../ui/confirm', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+vi.mock('../../components/VoletPieces', () => ({
+  default: ({ model, id }) => <div data-testid="volet-pieces">{model} {id}</div>,
+}))
+
 const navigateSpy = vi.fn()
 vi.mock('react-router-dom', async (orig) => ({
   ...(await orig()),
@@ -41,6 +45,11 @@ describe('ClientDetailPanel — WIR17(b) : dossier documentaire', () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled())
     await userEvent.click(screen.getByRole('button', { name: 'Voir dossier documentaire' }))
     expect(navigateSpy).toHaveBeenCalledWith('/reporting/archive/client/21')
+  })
+
+  it('SEM-04 — ouvrir un client montre ses pièces, sans passer par « Éditer »', async () => {
+    renderPanel(client)
+    expect(await screen.findByTestId('volet-pieces')).toHaveTextContent('crm.client 21')
   })
 
   // AVIS335 (T2) — mesuré dans Chromium (modale 512 px) : le pied sans retour

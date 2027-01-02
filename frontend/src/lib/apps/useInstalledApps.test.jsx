@@ -229,9 +229,12 @@ describe('allowedAppKeys / isAppVisibilityPermission (ODY26)', () => {
 describe('buildInstalledApps (ODY26) — un rôle privé d’une app ne la voit plus', () => {
   const base = { disabledModules: [], role: 'admin' }
 
-  it('sans marqueur, la visibilité historique est préservée à l’identique', () => {
-    const apps = buildInstalledApps(makeConfigs(), { ...base, permissions: ['crm_voir'] })
-    expect(apps.map((a) => a.key)).toEqual(['crm', 'ventes', 'admin-only-app'])
+  it('TR-58 : sans marqueur, une app dont le rôle ne porte aucun droit n’a pas de tuile', () => {
+    const cles = (permissions) => buildInstalledApps(makeConfigs(), { ...base, permissions }).map((a) => a.key)
+    expect(cles(['crm_voir'])).toEqual(['crm', 'admin-only-app'])
+    expect(cles(['crm_voir', 'ventes_voir'])).toEqual(['crm', 'ventes', 'admin-only-app'])
+    expect(cles(['roles_gerer'])).toEqual(['crm', 'ventes', 'admin-only-app'])
+    expect(cles([])).toEqual(['crm', 'ventes', 'admin-only-app']) // compte sans rôle fin
   })
 
   it('avec des marqueurs, seules les apps de la liste blanche restent', () => {

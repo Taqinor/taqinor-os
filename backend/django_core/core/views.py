@@ -1710,7 +1710,7 @@ class SystemStatusViewSet(viewsets.ViewSet):
       * ``GET …/status/``  — santé des services + état global + incidents.
     """
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticatedInterne]
 
     # ERR-ENF11-FUZZ-CORE — UN objet (global/services/incidents) : un
     # serializer sur l'action ``list`` était publié en TABLEAU de cet objet ;
@@ -1853,7 +1853,7 @@ class ChangelogViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve', 'non_lues', 'marquer_lu',
                            'marquer_tout_lu'):
-            return [IsAuthenticated()]
+            return [IsAuthenticatedInterne()]
         # AUD813 — toute méthode NON SÛRE (create/update/partial_update/
         # destroy) : superutilisateur uniquement, jamais un admin de tenant.
         return [_IsSuperUser()]
@@ -2251,7 +2251,8 @@ def _est_directeur_ou_admin(user):
     if getattr(user, 'is_superuser', False) or getattr(user, 'is_admin_role', False):
         return True
     role = getattr(user, 'role', None)
-    return bool(role and role.nom in ('Directeur', 'Administrateur'))
+    return bool(role and not getattr(user, 'est_externe', False)
+                and role.nom in ('Directeur', 'Administrateur'))
 
 
 @extend_schema(

@@ -15,3 +15,17 @@ describe('TP-12 — taux de TVA par défaut', () => {
     await waitFor(() => expect(document.activeElement?.id).toBe('pe-tva-standard'))
   })
 })
+
+// TP-29 — l'adresse que « Régler » emploie depuis un devis, un lead, un chantier.
+describe('TP-29 — une adresse mène au champ exact', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it.each([
+    ['devis', 'pe-validity'],
+    ['devis', 'pe-delai-visite'],
+    ['leads', 'pe-appel-heure-debut'],
+  ])('?onglet=%s#%s', async (onglet, champ) => {
+    rendreParametresEntreprise(undefined, `/?onglet=${onglet}#${champ}`)
+    await waitFor(() => expect(document.activeElement?.id).toBe(champ))
+  })
+})

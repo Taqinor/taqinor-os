@@ -23,6 +23,9 @@ from .models import (
     RoutageDocumentaire, QuotaStockage, SignataireDemande, TamponSociete,
     TypeChampSignature, ValidationOcrDocument, VueGedEnregistree,
 )
+from core.user_display import NomDuCompte
+from .auteur_document import AuteurDuDocument
+from .partage_plusieurs import AutresDocumentsMixin
 from . import services
 from .corps_requete import (
     EmailSignataire, GroupeConditionsField, SectionsModeleField, arbre_canonique,
@@ -178,8 +181,7 @@ class CoffreSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     (garde `services.validate_coffre_owner`). Le propriétaire et le client
     doivent appartenir à la société courante.
     """
-    proprietaire_nom = serializers.CharField(
-        source='proprietaire.username', read_only=True, allow_null=True)
+    proprietaire_nom = NomDuCompte(source='proprietaire')
     document_count = serializers.SerializerMethodField()
 
     # ADOC36 — FK inscriptibles bornées à la société de la requête.
@@ -339,8 +341,7 @@ class FolderSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
 
 class DocumentVersionSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
                                 SameCompanyFKSerializerMixin, serializers.ModelSerializer):
-    uploaded_by_nom = serializers.CharField(
-        source='uploaded_by.username', read_only=True, allow_null=True)
+    uploaded_by_nom = NomDuCompte(source='uploaded_by')
     # GED15 — si la version est une restauration, `restored_from_version` expose
     # le numéro de version source (lisible, jamais écrit du corps de requête).
     restored_from_version = serializers.IntegerField(
@@ -383,19 +384,18 @@ class DocumentVersionSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
 class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
                          SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     folder_nom = serializers.CharField(source='folder.nom', read_only=True, allow_null=True)
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = AuteurDuDocument()
     version_count = serializers.SerializerMethodField()
     derniere_version = serializers.SerializerMethodField()
     derniere_mime = serializers.SerializerMethodField()
     # DT-44 — posé par la LISTE (``ClientDesDocumentsMixin``) ; vide ailleurs.
-    client_nom = serializers.CharField(read_only=True, default='')
+    # Toujours présent dans la réponse, PATCH partiel compris (un ``default`` y est sauté).
+    client_nom = serializers.SerializerMethodField()
     # ADOC35 — favori de l'utilisateur de la requête (ZGED7, personnel).
     favori = serializers.SerializerMethodField()
     tags = serializers.SerializerMethodField()
     # GED16 — état du verrou (lecture seule, posé côté serveur).
-    locked_by_nom = serializers.CharField(
-        source='locked_by.username', read_only=True, allow_null=True)
+    locked_by_nom = NomDuCompte(source='locked_by')
     is_locked = serializers.BooleanField(read_only=True)
     # GED17 — cycle de vie documentaire (lecture seule : avancé via l'action
     # `cycle-vie`, jamais muté par un PATCH direct). `transitions_autorisees`
@@ -407,20 +407,17 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     # GED26 — corbeille (soft-delete) : champs de TRAÇABILITÉ en lecture seule.
     # Posés/effacés côté serveur via les actions corbeille ; jamais mutés par un
     # PATCH direct. `est_dans_corbeille` est un drapeau pratique pour l'UI.
-    supprime_par_nom = serializers.CharField(
-        source='supprime_par.username', read_only=True, allow_null=True)
+    supprime_par_nom = NomDuCompte(source='supprime_par')
     est_dans_corbeille = serializers.BooleanField(read_only=True)
     # XGED18 — document-lien (URL externe) : `est_document_lien` en lecture
     # seule (dérivé de `url_externe`) pour que le frontend adapte l'aperçu et
     # désactive les actions fichier sans devoir réimplémenter la règle.
     est_document_lien = serializers.BooleanField(read_only=True)
     # ZGED5 — panneau d'informations : propriétaire + contact assigné.
-    proprietaire_nom = serializers.CharField(
-        source='proprietaire.username', read_only=True, allow_null=True)
+    proprietaire_nom = NomDuCompte(source='proprietaire')
     contact_label = serializers.SerializerMethodField()
     # ZGED9 — verrou d'avertissement (léger, distinct du check-out GED16).
-    verrou_avertissement_par_nom = serializers.CharField(
-        source='verrou_avertissement_par.username', read_only=True, allow_null=True)
+    verrou_avertissement_par_nom = NomDuCompte(source='verrou_avertissement_par')
     est_verrouille_avertissement = serializers.BooleanField(read_only=True)
     # ERR-ENF11-FUZZ-GED — ``URLField(blank=True)`` publiait ``format: uri`` :
     # la valeur vide servie pour un document ordinaire violait son propre
@@ -503,6 +500,9 @@ class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
             return obj.derniere_version_annotee
         last = obj.versions.order_by('-version').first()
         return last.version if last else None
+
+    def get_client_nom(self, obj) -> str:
+        return getattr(obj, 'client_nom', '') or ''
 
     def get_favori(self, obj) -> bool:
         """ADOC35 — True si l'utilisateur de la requête a mis ce document en
@@ -607,8 +607,7 @@ class DocumentLienSerializer(ChampsStrictsSansDecimalMixin,
     serializer — comme pour les autres modèles polymorphes du dépôt.
     """
     document_nom = serializers.CharField(source='document.nom', read_only=True, allow_null=True)
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = NomDuCompte(source='created_by')
     target_model = serializers.SerializerMethodField()
     target_id = serializers.IntegerField(source='object_id', read_only=True)
     target_label = serializers.SerializerMethodField()
@@ -654,10 +653,8 @@ class DemandeApprobationSerializer(ChampsStrictsSansDecimalMixin,
     """
     document_nom = serializers.CharField(
         source='document.nom', read_only=True, allow_null=True)
-    demandeur_nom = serializers.CharField(
-        source='demandeur.username', read_only=True, allow_null=True)
-    approbateur_nom = serializers.CharField(
-        source='approbateur.username', read_only=True, allow_null=True)
+    demandeur_nom = NomDuCompte(source='demandeur')
+    approbateur_nom = NomDuCompte(source='approbateur')
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True)
     document_statut = serializers.CharField(
@@ -702,7 +699,7 @@ def voit_les_coordonnees(context):
     return bool(user and user.is_authenticated and user.can_view_client_pii)
 
 
-class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
+class PartageGedSerializer(AutresDocumentsMixin, IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
                            serializers.ModelSerializer):
     """GED20 — Partage public d'un document par lien tokenisé.
 
@@ -718,8 +715,7 @@ class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     """
     document_nom = serializers.CharField(
         source='document.nom', read_only=True, allow_null=True)
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = NomDuCompte(source='created_by')
     # Mot de passe en clair, write-only : sert UNIQUEMENT à poser le hash.
     # api-fuzz-full 24/10 : ``ChaineStricte`` publie le motif sans caractère
     # nul que DRF applique (« Le caractère nul n'est pas autorisé » = 400).
@@ -731,13 +727,14 @@ class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     quota_exhausted = serializers.BooleanField(read_only=True)
     is_accessible = serializers.BooleanField(read_only=True)
     public_url = serializers.SerializerMethodField()
+    derniere_ouverture = serializers.DateTimeField(read_only=True, allow_null=True)
 
     class Meta:
         model = PartageGed
         fields = [
-            'id', 'document', 'document_nom', 'token', 'public_url',
+            'id', 'document', 'document_nom', 'autres_documents', 'token', 'public_url',
             'expires_at', 'password', 'has_password', 'quota_max',
-            'telechargements', 'quota_exhausted', 'is_expired', 'is_accessible',
+            'telechargements', 'derniere_ouverture', 'quota_exhausted', 'is_expired', 'is_accessible',
             # GED21 — filigrane ce lien public (contrôle de diffusion).
             'watermark',
             'actif', 'created_by', 'created_by_nom', 'created_at', 'updated_at',
@@ -809,10 +806,12 @@ class PartageGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
 
     def create(self, validated_data):
         raw_password = validated_data.pop('password', None)
+        autres = validated_data.pop('autres_documents', [])
         instance = PartageGed(**validated_data)
         if raw_password is not None:
             instance.set_password(raw_password)
         instance.save()
+        instance.autres_documents.set(autres)
         return instance
 
     def update(self, instance, validated_data):
@@ -840,8 +839,7 @@ class PolitiqueRetentionSerializer(ChampsStrictsSansDecimalMixin,
         source='cabinet.nom', read_only=True, allow_null=True)
     folder_nom = serializers.CharField(
         source='folder.nom', read_only=True, allow_null=True)
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = NomDuCompte(source='created_by')
 
     # ADOC36 — FK inscriptibles bornées à la société de la requête.
     same_company_fields = ('cabinet', 'folder')
@@ -910,8 +908,7 @@ class ArchivageLegalSerializer(ChampsStrictsSansDecimalMixin,
     en lecture seule ici (la création passe par le service / l'action dédiée)."""
     document_nom = serializers.CharField(
         source='document.nom', read_only=True, allow_null=True)
-    archive_par_nom = serializers.CharField(
-        source='archive_par.username', read_only=True, allow_null=True)
+    archive_par_nom = NomDuCompte(source='archive_par')
     version_numero = serializers.IntegerField(
         source='version.version', read_only=True, allow_null=True)
 
@@ -946,10 +943,8 @@ class LegalHoldSerializer(ChampsStrictsSansDecimalMixin,
     lecture seule ici."""
     document_nom = serializers.CharField(
         source='document.nom', read_only=True, allow_null=True)
-    place_par_nom = serializers.CharField(
-        source='place_par.username', read_only=True, allow_null=True)
-    leve_par_nom = serializers.CharField(
-        source='leve_par.username', read_only=True, allow_null=True)
+    place_par_nom = NomDuCompte(source='place_par')
+    leve_par_nom = NomDuCompte(source='leve_par')
 
     # ADOC36 — FK inscriptibles bornées à la société de la requête.
     same_company_fields = ('document',)
@@ -981,8 +976,7 @@ class DemandeSignatureDocumentSerializer(ChampsStrictsSansDecimalMixin,
     la signature des contrats (CONTRAT16) et du funnel `STAGES.py`."""
     document_nom = serializers.CharField(
         source='document.nom', read_only=True, allow_null=True)
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = NomDuCompte(source='created_by')
 
     # api-fuzz 24/10 — vide en réponse d'un circuit multi, adresse valide en écriture.
     signataire_email = EmailSignataire(
@@ -1263,8 +1257,7 @@ class VueGedEnregistreeSerializer(ChampsStrictsSansDecimalMixin,
     """ZGED8 — Recherche/filtre GED enregistré, partageable.
 
     `company`/`utilisateur` posés côté serveur — jamais lus du corps."""
-    utilisateur_nom = serializers.CharField(
-        source='utilisateur.username', read_only=True, allow_null=True)
+    utilisateur_nom = NomDuCompte(source='utilisateur')
     est_a_moi = serializers.SerializerMethodField()
 
     class Meta:
@@ -1359,8 +1352,7 @@ class ModeleDocumentSerializer(ChampsStrictsSansDecimalMixin,
     ``{{ champ }}`` fusionnés au rendu (`services.rendre_modele`). GED28 :
     `cabinet_cible`/`dossier_cible` portent la RÈGLE de classement automatique du
     document généré (le dossier peut être templaté par le contexte de fusion)."""
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = NomDuCompte(source='created_by')
     # CI #997 fuzz — `sections` est publié liste d'objets (ou null, lu comme
     # « aucune section » par `validate_sections`), plus en JSON libre.
     sections = SectionsModeleField(required=False, allow_null=True)
@@ -1427,8 +1419,7 @@ class JournalAccesSerializer(ChampsStrictsSansDecimalMixin,
     d'une lecture). Tous les champs sont en lecture seule."""
     document_nom = serializers.CharField(
         source='document.nom', read_only=True, allow_null=True)
-    utilisateur_nom = serializers.CharField(
-        source='utilisateur.username', read_only=True, allow_null=True)
+    utilisateur_nom = NomDuCompte(source='utilisateur')
 
     class Meta:
         model = JournalAcces
@@ -1477,8 +1468,7 @@ class DepotPublicSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     la société de la requête et non modifiable après création."""
     same_company_fields = ('folder',)
     folder_nom = serializers.CharField(source='folder.nom', read_only=True, allow_null=True)
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = NomDuCompte(source='created_by')
     is_expired = serializers.BooleanField(read_only=True)
     is_accessible = serializers.BooleanField(read_only=True)
 
@@ -1532,8 +1522,7 @@ class DemandeDocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
     """XGED8 — Demande d'une pièce nommée (interne ou contact externe)."""
     same_company_fields = ('folder', 'exigence', 'utilisateur')
     folder_nom = serializers.CharField(source='folder.nom', read_only=True, allow_null=True)
-    utilisateur_nom = serializers.CharField(
-        source='utilisateur.username', read_only=True, allow_null=True)
+    utilisateur_nom = NomDuCompte(source='utilisateur')
 
     class Meta:
         model = DemandeDocument
@@ -1554,8 +1543,7 @@ class ValidationOcrDocumentSerializer(ChampsStrictsSansDecimalMixin,
                                       serializers.ModelSerializer):
     """XGED13 — File de validation d'extraction OCR (score de confiance)."""
     document_nom = serializers.CharField(source='document.nom', read_only=True, allow_null=True)
-    valide_par_nom = serializers.CharField(
-        source='valide_par.username', read_only=True, allow_null=True)
+    valide_par_nom = NomDuCompte(source='valide_par')
 
     class Meta:
         model = ValidationOcrDocument
@@ -1575,8 +1563,7 @@ class AnnotationDocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMi
     """XGED16 — Annotation/tampon posé sur l'image d'une version (couche
     séparée — n'affecte jamais le fichier original)."""
     same_company_fields = ('version',)
-    auteur_nom = serializers.CharField(
-        source='auteur.username', read_only=True, allow_null=True)
+    auteur_nom = NomDuCompte(source='auteur')
 
     class Meta:
         model = AnnotationDocument
@@ -1744,8 +1731,7 @@ class AclGedSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
     que de laisser la ``CheckConstraint`` base lever une 500 ; la cible doit
     en plus appartenir à la société de l'appelant (jamais de fuite
     cross-société via un id de dossier/document d'une autre société)."""
-    utilisateur_nom = serializers.CharField(
-        source='utilisateur.username', read_only=True, allow_null=True)
+    utilisateur_nom = NomDuCompte(source='utilisateur')
     role_nom = serializers.CharField(
         source='role.nom', read_only=True, allow_null=True)
     # NTPRT13 — principal PORTAIL CLIENT (voir ``AclGed.client``) : exposé ici
@@ -1845,8 +1831,7 @@ class RegleAclMetadonneeSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMi
 class CertificatDestructionSerializer(ChampsStrictsSansDecimalMixin,
                                       serializers.ModelSerializer):
     """XGED23 — Certificat immuable de destruction (lecture seule)."""
-    detruit_par_nom = serializers.CharField(
-        source='detruit_par.username', read_only=True, allow_null=True)
+    detruit_par_nom = NomDuCompte(source='detruit_par')
 
     class Meta:
         model = CertificatDestruction
@@ -1864,10 +1849,8 @@ class DemandeDispositionSerializer(ChampsStrictsSansDecimalMixin,
 
     `documents` porte les ids proposés (résolus/filtrés côté serveur à la
     création — jamais lus tels quels sans validation)."""
-    demandeur_nom = serializers.CharField(
-        source='demandeur.username', read_only=True, allow_null=True)
-    approbateur_nom = serializers.CharField(
-        source='approbateur.username', read_only=True, allow_null=True)
+    demandeur_nom = NomDuCompte(source='demandeur')
+    approbateur_nom = NomDuCompte(source='approbateur')
     certificats = CertificatDestructionSerializer(many=True, read_only=True)
 
     class Meta:
@@ -1906,8 +1889,7 @@ class PlanificationDocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecima
     """XGED15 — Activité planifiée sur un document (« relancer le J+7 »)."""
     same_company_fields = ('document', 'assigne_a')
     document_nom = serializers.CharField(source='document.nom', read_only=True, allow_null=True)
-    assigne_a_nom = serializers.CharField(
-        source='assigne_a.username', read_only=True, allow_null=True)
+    assigne_a_nom = NomDuCompte(source='assigne_a')
 
     class Meta:
         model = PlanificationDocument

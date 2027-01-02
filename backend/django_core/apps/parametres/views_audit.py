@@ -150,6 +150,10 @@ def settings_audit_log(request):
     section = request.GET.get('section')
     if section:
         qs = qs.filter(section=section)
+    else:
+        # Une automatisation s'écrit aussi en « plateforme » (NTEXT36) : sans
+        # filtre, seule la ligne qui dit ce qui a changé paraît.
+        qs = qs.exclude(section='plateforme', field__startswith='regle:')
     onglet = request.GET.get('onglet')
     if onglet:
         qs = qs.filter(filtre_onglet(onglet))

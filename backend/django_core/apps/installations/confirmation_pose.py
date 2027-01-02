@@ -317,3 +317,47 @@ def _noter_au_fil(installation, date, date_proposee, canal, par):
     else:
         texte = f'Le client a confirmé la pose du {_jour(date)}.'
     log_note(installation, par if par_telephone else None, texte)
+
+
+#: Corps admis de la réponse du client à sa date de pose, et rien d'autre.
+CLES_REPONSE = frozenset({'reponse', 'date', 'date_proposee'})
+
+
+def _lire_reponse(corps):
+    """``(date, date_proposee)`` validées, ou ``(None, {champ: message})``."""
+    from rest_framework.exceptions import ValidationError
+
+    from core.champs_stricts import date_ou_400
+    if not isinstance(corps, dict) or set(corps) - CLES_REPONSE:
+        return None, {'detail': 'Seuls reponse, date et date_proposee sont acceptés.'}
+    reponse = corps.get('reponse')
+    if not isinstance(reponse, str) or reponse not in ('confirmer', 'autre_date'):
+        return None, {'reponse': 'Réponse attendue : confirmer ou autre_date.'}
+    try:
+        date = date_ou_400(corps.get('date'), 'date')
+        proposee = date_ou_400(corps.get('date_proposee'), 'date_proposee')
+    except ValidationError as exc:
+        return None, exc.detail
+    if date is None:
+        return None, {'date': 'La date de pose lue est obligatoire.'}
+    if reponse == 'confirmer' and proposee is not None:
+        return None, {'date_proposee': 'Aucune date à proposer avec « confirmer ».'}
+    if reponse == 'autre_date':
+        message = ('Indiquez la date que vous proposez.' if proposee is None
+                   else date_proposee_valide(proposee, date))
+        if message:
+            return None, {'date_proposee': message}
+    return (date, proposee), None
+
+
+def repondre(installation, corps, canal):
+    """La réponse du client, lue et écrite de la même façon depuis son lien de
+    suivi et depuis son espace : ``(corps de la réponse, code)``."""
+    lu, erreur = _lire_reponse(corps)
+    if erreur is not None:
+        return erreur, 400
+    try:
+        enregistrer_reponse(installation, lu[0], canal=canal, date_proposee=lu[1])
+    except DatePoseChangee as exc:
+        return {'detail': str(exc)}, 409
+    return {'confirmation_client': confirmation_client(installation)}, 200

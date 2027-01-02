@@ -86,6 +86,13 @@ describe('TCH77 — chaque type de carte du moment', () => {
     expect(screen.getByRole('button', { name: 'Garder celle-ci' })).toBeInTheDocument()
   })
 
+  it('F6 — plus de tâches proposées que l\'objectif : la carte ne dit plus « pour atteindre »', () => {
+    monter({ carte: { type: 'garder', proposition: null, donnees: { n: 16, objectif: 5 } } })
+    expect(screen.getByText('16 tâches proposées')).toBeInTheDocument()
+    expect(screen.getByText('ton objectif du jour : 5 tâches')).toBeInTheDocument()
+    expect(screen.queryByText(/pour atteindre/)).toBeNull()
+  })
+
   it('`alleger` : « 1 faite sur 5 à 15 h », Alléger ma journée, et « Pas maintenant » écarte la carte sans rien écrire', async () => {
     const { onAlleger, onRepondre } = monter({ carte: { type: 'alleger', proposition: null, donnees: { faites: 1, prevues: 4 } } })
     expect(screen.getByText('1 faite sur 5 à 15 h')).toBeInTheDocument()
@@ -237,6 +244,13 @@ describe('R2-015 — une astuce par appareil : le balayage n\'est jamais appris 
       'Tape #nom pour ranger dans un projet.',
       null,
     ])
+  })
+
+  it('TT-95 — raccourcis coupés : l\'astuce « Touche n » ne se montre pas', async () => {
+    window.localStorage.setItem('taqinor:taches:raccourcis-lettre', '0')
+    const vues = await lesAstuces(['2031-03-01', '2031-03-02'], false)
+    expect(vues).toEqual(["Glisse une tâche sur l'agenda pour lui donner une heure.", 'Tape #nom pour ranger dans un projet.'])
+    window.localStorage.clear()
   })
 
   it('au doigt : le balayage, puis l\'appui long, puis #nom ; jamais les touches du clavier', async () => {

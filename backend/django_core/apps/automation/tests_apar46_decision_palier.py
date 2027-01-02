@@ -193,7 +193,8 @@ class MotifDeDecisionTests(TestCase):
     def _avis(self):
         from apps.notifications.models import Notification
         return Notification.objects.filter(
-            recipient=self.commercial, title='Approbation décidée').latest('id')
+            recipient=self.commercial,
+            event_type='approval_decided').latest('id')
 
     def test_motif_de_refus_garde_et_transmis(self):
         approval = self._approval()

@@ -99,4 +99,10 @@ describe('Coquille du portail', () => {
     renderCoquille()
     expect(await screen.findByRole('link', { name: 'كلمة المرور' })).toBeTruthy()
   })
+
+  it('le titre, le texte et la première carte ne se touchent pas', () => {
+    renderCoquille()
+    expect(classes(screen.getByRole('main'))).toEqual(
+      expect.arrayContaining(['[&>.route-fade]:flex', '[&>.route-fade]:flex-col', '[&>.route-fade]:gap-4']))
+  })
 })

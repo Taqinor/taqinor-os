@@ -243,3 +243,14 @@ describe('TP-40 — portée des modèles d’e-mail', () => {
     expect(screen.queryByText(/Un message déjà envoyé ne change pas/)).toBeNull()
   })
 })
+
+describe('D-PP-45 — la relance réglée à deux endroits', () => {
+  it('dit près du modèle de relance que le niveau passe avant', async () => {
+    parametresApi.getEmailTemplates.mockResolvedValue({
+      data: { results: [TEMPLATE, { ...TEMPLATE, cle: 'relance', label: 'Rappel de paiement' }] },
+    })
+    afficher(<EmailSection />)
+    await screen.findByText('Rappel de paiement')
+    expect(screen.getAllByText(/passent\s+avant ce modèle/)).toHaveLength(1)
+  })
+})

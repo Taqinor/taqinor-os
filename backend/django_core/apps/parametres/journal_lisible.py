@@ -4,6 +4,7 @@ Le journal garde ses lignes brutes ; ce module les traduit à la lecture :
 section et famille en français, réglage, avant puis après. Un secret ne montre
 jamais de valeur. ``onglet`` désigne l'écran des Paramètres où corriger ; il
 vaut ``''`` quand il n'est pas sûr (jamais un mauvais écran)."""
+import ast
 import json
 import re
 
@@ -11,6 +12,7 @@ from django.db.models import Q
 
 from .models_email import EmailTemplate
 from .models_messages import MessageTemplate
+from .statuses_defaults import nom_du_statut
 
 #: Familles : les mêmes que le menu des Paramètres.
 FAMILLES = {
@@ -55,7 +57,8 @@ CHAMPS_ONGLET = {
     'societe': (
         'nom adresse email telephone banque rib rc identifiant_fiscal ice '
         'patente cnss capital_social forme_juridique siret tva_intra '
-        'couleur_principale instructions_paiement conditions_generales'),
+        'couleur_principale instructions_paiement conditions_generales '
+        'logo_key signature_key'),
     'devis': (
         'quote_validity_days payment_terms tva_standard tva_panneaux '
         'doc_numbering doc_prefixes delai_installation delai_visite_technique '
@@ -65,7 +68,7 @@ CHAMPS_ONGLET = {
         'round_robin_plafond_leads_ouverts premier_contact_objectif_min '
         'referral_enabled referral_reward appel_heure_debut appel_heure_fin '
         'message_heure_debut'),
-    'envois': 'rappel_pre_echeance_jours',
+    'envois': 'rappel_pre_echeance_jours envois_client_coupes',
     'stock': 'stock_colisage_actif stock_lots_series_actif stock_scan_actif',
 }
 _ONGLET_DU_CHAMP = {champ: onglet for onglet, champs in CHAMPS_ONGLET.items()
@@ -82,6 +85,83 @@ _NOMS = {
     'ville': 'Ville', 'couleur': 'Couleur', 'domaine': 'Domaine',
     'is_default': 'Par défaut', 'defaut': 'Par défaut',
     'heure_cible': 'Heure visée', 'url_page': 'Adresse de la page',
+    # Notifications et jours ouvrés.
+    'event_type': 'Événement', 'target_role': 'Rôle prévenu',
+    'target_user': 'Personne prévenue', 'enabled': 'En service',
+    'working_days': 'Jours ouvrés', 'hours_per_day': 'Heures par jour',
+    'date': 'Date', 'recurrent_annuel': 'Chaque année', 'pays': 'Pays',
+    'name': 'Nom', 'body_fr': 'Texte français', 'language': 'Langue',
+    'active': 'En service', 'categorie': 'Catégorie', 'groupe': 'Groupe',
+    'statut_approbation': 'Accord de Meta', 'motif_rejet': 'Motif du refus',
+    # Automatisations : déclencheur et action.
+    'body': 'Texte', 'subject': 'Objet', 'message': 'Texte',
+    'template': 'Modèle', 'user_id': 'Personne n°', 'field': 'Champ',
+    'champ': 'Champ', 'value': 'Valeur', 'stage': 'Étape', 'model': 'Fiche',
+    'object_code': 'Fiche', 'type': 'Type', 'priorite': 'Priorité',
+    'offset_jours': 'Décalage (jours)', 'sous_actions': 'Étapes suivantes',
+    # Référentiels, réalisations, supervision, e-mails.
+    'fin_de_mois': 'Fin de mois', 'escompte_pct': 'Escompte (%)',
+    'cadence': 'Cadence', 'template_cle': 'Message',
+    'dimanche_ok': 'Permis le dimanche', 'samedi_ok': 'Permis le samedi',
+    'puissance_kwc': 'Puissance (kWc)', 'mise_en_service': 'Mise en service',
+    'lien_suivi': 'Lien de suivi', 'lien_video': 'Lien de la vidéo',
+    'segment': 'Type de client', 'sujet_en': 'Objet anglais',
+    'sujet_ar': 'Objet arabe',
+    'underperf_threshold_pct': 'Seuil de sous-production (%)',
+    'auto_create_ticket': "Ouverture automatique d'un ticket",
+    # Service après-vente.
+    'sla_response_days': 'Délai de réponse (jours)',
+    'sla_resolution_days': 'Délai de résolution (jours)',
+    'sla_par_priorite': 'Délais par priorité',
+    'sla_breach_enabled': 'Alerte de délai dépassé',
+    'notifications_client_sav': 'Messages au client',
+    'sla_jours_ouvres': 'Délais en jours ouvrés',
+    'horaires_ouvres': 'Heures ouvrées',
+    'sla_heures_ouvrees_actif': 'Délais en heures ouvrées',
+    'sla_warning_days': 'Alerte avant la fin du délai (jours)',
+    'escalade_activee': 'Alerte au responsable',
+    'affectation_auto_sav': 'Affectation automatique',
+    'auto_cloture_jours': 'Clôture automatique (jours)',
+    'recidive_fenetre_jours': 'Panne répétée, période (jours)',
+    'generation_auto_visites': 'Visites créées automatiquement',
+    'visites_avance_jours': 'Visites créées en avance (jours)',
+    'worksheets_maintenance_actifs': "Fiches d'entretien",
+    'csat_detaille_actif': 'Enquête de satisfaction détaillée',
+    # Valeurs rangées ensemble (échéancier, numérotation, textes).
+    'residentiel': 'Résidentiel', 'agricole': 'Agricole',
+    'industriel': 'Industriel / Commercial', 'commercial': 'Commercial',
+    'bon_commande': 'Bon de commande', 'bullets': 'Puces',
+    'padding': 'Chiffres', 'reset': 'Remise à zéro',
+    'releve_le': 'Relevé le', 'monthly': 'chaque mois',
+    'yearly': 'chaque année', 'none': 'jamais',
+}
+_JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.')
+
+#: Noms de champ d'un import, dans l'aperçu comme dans le journal, et dans le
+#: refus d'un texte d'e-mail.
+NOMS_CHAMPS = {
+    'corps_fr': 'texte français', 'corps_darija': 'texte darija',
+    'corps_en': 'texte anglais', 'corps_ar': 'texte arabe',
+    'sujet': 'objet', 'corps': 'texte', 'sujet_en': 'objet anglais',
+    'sujet_ar': 'objet arabe', 'libelle': 'libellé', 'actif': 'en service',
+    'enabled': 'en service', 'trigger_type': 'déclencheur',
+    'trigger_config': 'réglage du déclencheur', 'action_type': 'action',
+    'action_config': "réglage de l'action",
+    'requires_approval': 'accord demandé',
+    'approval_threshold': "seuil d'accord", 'permissions': 'droits',
+}
+
+#: Droits : ``crm_export`` se lit « CRM : exporter ».
+_MODULES_DROITS = {
+    'ao': "Appels d'offres", 'btp': 'BTP', 'crm': 'CRM', 'ged': 'Documents',
+    'installation': 'Chantiers', 'intervention': 'Interventions',
+    'kb': 'Base de connaissances', 'parametres': 'Paramètres',
+    'qhse': 'QHSE', 'reporting': 'Rapports', 'rh': 'RH', 'roles': 'Rôles',
+    'sav': 'SAV', 'equipement': 'Équipements', 'taches': 'Tâches',
+}
+_GESTES_DROITS = {
+    'creer': 'créer', 'export': 'exporter', 'gerer': 'gérer',
+    'releve': 'relevé', 'mouvement': 'mouvements', 'cloturer': 'clôturer',
 }
 _SECTIONS_CHAMP_VALEUR = frozenset({
     'parametres', 'emails', 'realisations', 'referentiels', 'statuts',
@@ -124,8 +204,50 @@ def filtre_onglet(onglet):
             | Q(section='profil', field__in=champs))
 
 
+def _nom(cle):
+    return _NOMS.get(cle, str(cle).replace('_', ' ').capitalize())
+
+
+def _structure(valeur):
+    """Une liste ou un objet, dit en mots."""
+    if isinstance(valeur, dict):
+        if 'jalon' in valeur:
+            nom = valeur.get('libelle') or _nom(valeur['jalon'])
+            return f"{nom} {valeur.get('pct')} %"
+        return ', '.join(
+            f'{_nom(c)} : ({_structure(v)})' if isinstance(v, dict) and v
+            else f'{_nom(c)} : {_structure(v)}' for c, v in valeur.items())
+    if isinstance(valeur, (list, tuple)):
+        return ' ; '.join(_structure(v) for v in valeur) or 'vide'
+    return _valeur(_NOMS.get(valeur, valeur) if valeur in (
+        'monthly', 'yearly', 'none') else valeur)
+
+
+def _choix(texte, champ):
+    """Le nom d'une valeur rangée sous un code, sinon ``None``."""
+    if champ == 'working_days' and texte.isdigit():
+        jours = [j for i, j in enumerate(_JOURS) if int(texte) & (1 << i)]
+        return ', '.join(jours) or 'aucun'
+    if champ in ('event_type', 'target_role'):
+        from apps.notifications.models import NotificationRoutingRule
+        choix = NotificationRoutingRule._meta.get_field(champ).flatchoices
+        return dict(choix).get(texte)
+    if champ in ('statut_approbation', 'categorie'):
+        from apps.notifications.models import WhatsAppTemplate
+        return dict(WhatsAppTemplate._meta.get_field(champ).flatchoices).get(texte)
+    return None
+
+
 def _valeur(brut, champ=''):
     texte = '' if brut is None else str(brut)
+    nom = _choix(texte, champ)
+    if nom:
+        return nom
+    if len(texte) > 2 and texte[0] + texte[-1] in ('{}', '[]'):
+        try:
+            return _structure(ast.literal_eval(texte))
+        except (ValueError, SyntaxError):
+            pass  # un texte qui commence par une accolade reste tel quel
     if texte in ('True', 'False'):
         oui = texte == 'True'
         if champ.endswith(('_actif', '_enabled')):
@@ -146,7 +268,7 @@ def _paires(texte):
 
 def _en_mots(paires):
     return ', '.join(
-        f"{_NOMS.get(c, c.replace('_', ' ').capitalize())} : {_valeur(v, c)}"
+        f'{_nom(c)} : {_valeur(v, c)}'
         for c, v in paires.items())
 
 
@@ -172,7 +294,46 @@ def _nom_du_message(cle):
     return noms.get(cle, cle.replace('_', ' ')).replace(' — ', ', ')
 
 
+def libelle_import(libelle):
+    """« Statut … — libelle » → « Statut … : libellé »."""
+    libelle = libelle.removesuffix(' — créé').removesuffix(' — créée')
+    tete, sep, champ = libelle.partition(' — ')
+    # Anciennes lignes, écrites avec la clé.
+    tete = re.sub(r'« ([a-z_]+)/(\w+) »', lambda m: _ancien_statut(*m.groups()),
+                  tete)
+    tete = re.sub(r"(Modèle (?:de message|d'e-mail)) « (\w+) »",
+                  lambda m: f'{m[1]} « {_nom_du_message(m[2])} »', tete)
+    champ = {'corps FR': 'corps_fr', 'corps Darija': 'corps_darija'}.get(
+        champ, champ)
+    return (f"{tete} : {NOMS_CHAMPS.get(champ, champ.replace('_', ' '))}"
+            if sep else tete)
+
+
+def _ancien_statut(domaine, cle):
+    return nom_du_statut(domaine, cle).removeprefix('Statut ')
+
+
+def _nomme(champ, libelle):
+    """La personne ou le rôle dont parle la ligne, quand le libellé l'omet."""
+    genre, _sep, reste = champ.partition(':')
+    nom = reste.partition(':')[0] if genre == 'user' else reste
+    if genre not in ('user', 'role') or not nom or nom in libelle:
+        return libelle
+    return f'{libelle} : {nom}'
+
+
 def _reglage(section, champ, libelle):
+    if section in ('roles', 'utilisateurs'):
+        return _nomme(champ, libelle)
+    if section == 'config_import':
+        return libelle_import(libelle)
+    if section == 'profil':
+        from .views_profile import _PROFILE_AUDIT_FIELDS
+        return _PROFILE_AUDIT_FIELDS.get(champ, libelle)
+    if section == 'statuts':
+        domaine, _sep, cle = champ.partition('.')
+        if cle:
+            return nom_du_statut(domaine, cle)
     if section == 'messages' and libelle.startswith('Message '):
         langue = libelle.rpartition('(')[2].rstrip(')')
         langue = {'FR': 'français', 'Darija': 'darija'}.get(langue, langue)
@@ -185,7 +346,15 @@ def _reglage(section, champ, libelle):
         cle, texte = trouve.groups()
         suite = f' : {_NOMS.get(texte, texte)}' if texte else ''
         return f"Modèle d'e-mail « {_nom_du_message(cle)} »{suite}"
-    return libelle.replace('_', ' ') or champ
+    # Un nom entre guillemets est celui qu'une personne a tapé : intact.
+    return (libelle if '«' in libelle else libelle.replace('_', ' ')) or champ
+
+
+def nom_du_droit(code):
+    module, _sep, geste = code.partition('_')
+    nom = _MODULES_DROITS.get(module, module.capitalize())
+    mots = ' '.join(_GESTES_DROITS.get(m, m) for m in geste.split('_'))
+    return f'{nom} : {mots}' if geste else nom
 
 
 def _droits(texte):
@@ -193,7 +362,7 @@ def _droits(texte):
     try:
         ecart = json.loads(texte)
         parties = [
-            f"{titre} : {', '.join(c.replace('_', ' ') for c in ecart[cle])}"
+            f"{titre} : {', '.join(f'« {nom_du_droit(c)} »' for c in ecart[cle])}"
             for cle, titre in (('ajoutees', 'Droits ajoutés'),
                                ('retirees', 'Droits retirés'))
             if ecart.get(cle)]

@@ -9,14 +9,17 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.ged import selectors, services
+from apps.ged import views as vues
 from apps.ged.models import (
-    Cabinet, Coffre, Document, DocumentVersion, Folder, PartageGed,
+    DepotPublic,
+    Cabinet, Coffre, Document, DocumentVersion, Folder, JournalAcces, PartageGed,
 )
 from authentication.models import Company
 
@@ -222,6 +225,132 @@ class PartagesPublicsTests(TestCase):
         self.assertEqual(statut, services.PARTAGE_INTROUVABLE)
 
 
+class VieDUnLienTests(TestCase):
+    """Un lien envoyé à un client, de sa création à sa fin : durée, mot de
+    passe, ce que la page dit avant, coupure page ouverte, ligne au journal."""
+
+    def setUp(self):
+        self.co = Company.objects.create(nom='lien', slug='lien')
+        self.chef = User.objects.create_user(
+            username='chef-lien', password='x', company=self.co, role_legacy='admin')
+        cabinet = Cabinet.objects.create(company=self.co, nom='C')
+        self.doc = Document.objects.create(
+            company=self.co, nom='CIN Alaoui.pdf',
+            folder=Folder.objects.create(company=self.co, cabinet=cabinet, nom='Identité'))
+        DocumentVersion.objects.create(
+            company=self.co, document=self.doc, version=1, file_key='k/cin',
+            filename='CIN Alaoui.pdf', mime='application/pdf', size=5)
+        self.stockage = mock.patch('apps.ged.views.fetch_attachment', return_value=(b'%PDF-', None)).start()
+        self.addCleanup(mock.patch.stopall)
+        cache.clear()
+
+    def lien(self, **champs):
+        cree = auth(self.chef).post(f'{BASE}partages/', {'document': self.doc.pk, **champs}, format='json')
+        self.assertEqual(cree.status_code, 201, cree.data)
+        return PartageGed.objects.get(pk=cree.data['id'])
+
+    def ouvrir(self, lien, mot=None):
+        entete = {'HTTP_X_PARTAGE_PASSWORD': mot} if mot else {}
+        return APIClient().get(f'{BASE}public/{lien.token}/', **entete)
+
+    def page(self, lien):
+        return APIClient().get(f'{BASE}public/{lien.token}/infos/')
+
+    def journal(self):
+        return list(JournalAcces.objects.filter(document=self.doc, type_acces='public').order_by('pk'))
+
+    def test_duree_la_page_et_le_fichier_finissent_a_la_meme_minute(self):
+        fin = timezone.now() + timedelta(days=3)
+        lien = self.lien(expires_at=fin.isoformat())
+        for instant, attendu in ((fin - timedelta(minutes=1), 200), (fin + timedelta(minutes=1), 410)):
+            with mock.patch('django.utils.timezone.now', return_value=instant):
+                self.assertEqual([r.status_code for r in (self.page(lien), self.ouvrir(lien))], [attendu] * 2)
+
+    def test_duree_vider_la_date_ne_rend_pas_le_lien_eternel(self):
+        """D-PP-12 — sans date, trente jours ; à la modification comme à la création."""
+        lien = self.lien()
+        instant = timezone.now()
+        with mock.patch('django.utils.timezone.now', return_value=instant):
+            change = auth(self.chef).patch(f'{BASE}partages/{lien.pk}/', {'expires_at': None}, format='json')
+        self.assertEqual(change.status_code, 200, change.data)
+        lien.refresh_from_db()
+        self.assertEqual(lien.expires_at, instant + timedelta(days=30))
+        depot = services.create_depot_public(folder=self.doc.folder, company=self.co, created_by=self.chef)
+        change = auth(self.chef).patch(f'{BASE}depots-publics/{depot.pk}/', {'expires_at': None}, format='json')
+        self.assertEqual(change.status_code, 200, change.data)
+        self.assertIsNotNone(change.data['expires_at'])
+
+    def test_duree_changer_le_mot_de_passe_garde_la_date(self):
+        lien = self.lien(expires_at=(timezone.now() + timedelta(days=3)).isoformat())
+        avant = lien.expires_at
+        auth(self.chef).patch(f'{BASE}partages/{lien.pk}/', {'password': 'neuf'}, format='json')
+        lien.refresh_from_db()
+        self.assertEqual(lien.expires_at, avant)
+        self.assertEqual([self.ouvrir(lien, mot).status_code for mot in (None, 'neuf')], [403, 200])
+
+    def test_mot_de_passe_ni_dans_l_adresse_ni_dans_une_reponse(self):
+        lien = self.lien(password='s3cret')
+        self.assertEqual([self.ouvrir(lien, mot).status_code for mot in (None, 'faux', 's3cret')], [403, 403, 200])
+        self.assertEqual(
+            APIClient().get(f'{BASE}public/{lien.token}/', {'password': 's3cret'}).status_code, 400)
+        self.assertNotIn('s3cret', auth(self.chef).get(f'{BASE}partages/{lien.pk}/').content.decode())
+        self.assertNotEqual(lien.password_hash, 's3cret')
+
+    def test_mot_de_passe_trop_d_essais_gele_le_lien(self):
+        lien = self.lien(password='s3cret')
+        for _ in range(vues.PARTAGE_ECHECS_MAX):
+            cache.clear()  # le frein par adresse a son propre test : ici, toutes adresses
+            self.ouvrir(lien, 'faux')
+        cache.clear()
+        gele = self.ouvrir(lien, 's3cret')
+        self.assertEqual(gele.status_code, 403)
+        self.assertEqual(self.journal(), [])
+
+    def test_avant_le_mot_de_passe_ni_nom_ni_type(self):
+        """D-PP-34 — la société, l'expéditeur, la fin, le nombre de fichiers :
+        rien d'autre, ni sur la page ni dans un refus."""
+        lien = self.lien(password='s3cret')
+        lu = self.page(lien)
+        self.assertEqual({cle for cle, valeur in lu.data.items() if valeur} - {'telephone', 'envoye_par'},
+                         {'societe', 'expires_at', 'mot_de_passe_requis', 'nombre'})
+        for reponse in (lu, self.ouvrir(lien), self.ouvrir(lien, 'faux')):
+            dit = reponse.content.decode() + str(dict(reponse.items()))
+            for secret in ('CIN', 'Alaoui', 'pdf', 'Identité'):
+                self.assertNotIn(secret, dit)
+
+    def test_coupe_page_ouverte_le_fichier_ne_part_plus(self):
+        lien = self.lien(password='s3cret')
+        self.assertEqual(self.page(lien).status_code, 200)  # la page est à l'écran
+        self.assertEqual(auth(self.chef).post(f'{BASE}partages/{lien.pk}/revoquer/').status_code, 200)
+        refus = self.ouvrir(lien, 's3cret')
+        self.assertEqual(refus.status_code, 404)
+        self.assertIn('révoqué', refus.data['detail'])
+        inconnu = APIClient().get(f'{BASE}public/{"x" * 43}/')
+        self.assertEqual(refus.data, inconnu.data)  # rien ne dit qu'il a existé
+        self.assertEqual(self.journal(), [])
+
+    def test_journal_une_ligne_par_ouverture_servie(self):
+        lien = self.lien(password='s3cret')
+        self.page(lien)
+        self.ouvrir(lien, 'faux')
+        self.assertEqual(self.journal(), [])  # lire la page ou se tromper n'ouvre rien
+        for _ in '12':
+            self.ouvrir(lien, 's3cret')
+        lignes_du_journal = self.journal()
+        self.assertEqual(len(lignes_du_journal), 2)
+        for ligne in lignes_du_journal:
+            self.assertIsNone(ligne.utilisateur)
+            self.assertEqual((ligne.source_ref, ligne.adresse_ip), (f'ged.partage:{lien.pk}', '127.0.0.1'))
+
+    def test_un_fichier_illisible_ne_mange_pas_le_telechargement_du_client(self):
+        lien = self.lien(quota_max=1)
+        self.stockage.return_value = (None, 'stockage injoignable')
+        self.assertEqual(self.ouvrir(lien).status_code, 503)  # une panne, pas un lien mort
+        self.assertEqual(self.journal(), [])
+        self.stockage.return_value = (b'%PDF-', None)
+        self.assertEqual([self.ouvrir(lien).status_code for _ in '12'], [200, 410])
+
+
 class PiecesDUneFicheTests(TestCase):
     """DT-35, DT-39 — les pièces d'une fiche en une liste, d'où qu'elles viennent."""
 
@@ -258,8 +387,8 @@ class PiecesDUneFicheTests(TestCase):
             uploaded_by=qui or self.chef)
 
     def classer(self, nom, co, **donnees):
-        cab = Cabinet.objects.create(company=co, nom=f'Cab {nom}')
-        dossier = Folder.objects.create(company=co, cabinet=cab, nom='Factures')
+        cab, _ = Cabinet.objects.get_or_create(company=co, nom=f'Cab {nom}')
+        dossier, _ = Folder.objects.get_or_create(company=co, cabinet=cab, nom='Factures')
         doc = Document.objects.create(company=co, folder=dossier, nom=nom, custom_data=donnees)
         DocumentVersion.objects.create(
             company=co, document=doc, version=1, file_key=f'attachments/{nom}', filename=nom,
@@ -313,6 +442,46 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual({d['nom']: d['client_nom'] for d in lignes},
                          {doc.nom: 'Benzorgati', 'notice.pdf': ''})
 
+    def une_fiche_de_chaque_type(self):
+        """``{'app.modele': objet}`` pour tout ce qui porte des pièces jointes :
+        une cible ajoutée demain casse ce décor tant qu'elle n'y est pas."""
+        from django.apps import apps
+
+        from apps.records.models import ALLOWED_TARGETS
+        devis = apps.get_model('ventes', 'Devis').objects.create(
+            company=self.co, client=self.client_crm, reference='DEV-202701-0004')
+        champs = {
+            ('calepinage', 'calepinage'): {'client': self.client_crm},
+            ('entites', 'entite'): {'nom': 'Siège', 'code': 'S1'},
+            ('ged', 'document'): {'folder': Folder.objects.filter(company=self.co).first(), 'nom': 'Dossier.pdf'},
+            ('installations', 'demandeachat'): {'reference': 'DA-1', 'objet': 'Câble'},
+            ('outillage', 'outillage'): {'nom': 'Perceuse'},
+            ('sav', 'ticket'): {'reference': 'TCK-1', 'client': self.client_crm},
+            ('stock', 'fournisseur'): {'nom': 'Fournisseur'}, ('stock', 'produit'): {'nom': 'Panneau', 'prix_vente': 1},
+            ('ventes', 'boncommande'): {'reference': 'BC-1', 'client': self.client_crm, 'devis': devis},
+            ('ventes', 'regulatorydossier'): {'devis': devis},
+        }
+        fiches = {('crm', 'client'): self.client_crm, ('crm', 'lead'): self.lead, ('ventes', 'devis'): devis,
+                  ('facturation', 'facture'): self.facture, ('installations', 'installation'): self.chantier}
+        self.assertEqual(set(ALLOWED_TARGETS), set(champs) | set(fiches))
+        for cle, valeurs in champs.items():
+            fiches[cle] = apps.get_model(*cle).objects.create(company=self.co, **valeurs)
+        return {'.'.join(cle): fiche for cle, fiche in fiches.items()}
+
+    def test_dt35_toute_fiche_ouvre_ses_pieces_et_la_recherche_les_trouve(self):
+        for modele, fiche in self.une_fiche_de_chaque_type().items():
+            nom = f"piece-{modele.replace('.', '-')}.pdf"
+            self.joindre(fiche, nom, 'application/pdf')
+            with self.subTest(modele):
+                self.assertIn(nom, {p['nom'] for p in self.pieces(fiche, modele)})
+                self.assertEqual(set(self.trouver(q=nom)), {nom})
+
+    def test_dt35_la_facture_ouverte_montre_son_pdf_range(self):
+        pieces = {p['nom']: p for p in self.pieces(self.facture, 'facturation.facture')}
+        self.assertEqual(set(pieces), {'FAC-202701-0007.pdf'})
+        self.assertIsNone(pieces['FAC-202701-0007.pdf']['origine'])  # la fiche ouverte elle-même
+        self.assertEqual(set(self.trouver(q='FAC-202701-0007')), {'FAC-202701-0007.pdf'})
+
     def test_dt35_rien_d_une_autre_societe(self):
         resp = auth(self.voisin).get(f'{BASE}pieces/', {'model': 'crm.client', 'id': self.client_crm.pk})
         self.assertEqual(resp.status_code, 404)
@@ -339,6 +508,68 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(set(self.trouver(q='benzorgati toit')), {'toit.jpg'})
         self.assertEqual(set(self.trouver(q='benzorgati', user=self.voisin)), {'secret.jpg'})
         self.assertEqual(self.trouver(q='zzz'), {})
+
+    def a_classer(self, user=None):
+        resp = auth(user or self.chef).get(f'{BASE}pieces/a-classer/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {d['nom']: [(p['model'], p['id']) for p in d['propositions']] for d in resp.data['documents']}
+
+    def test_dt54_un_document_sans_fiche_propose_trois_fiches_et_sort_une_fois_relie(self):
+        cin = self.classer('CIN_Benzorgati.pdf', self.co)
+        self.classer('Scan facture FAC-202701-0007.pdf', self.co)
+        self.classer('IMG_1234.pdf', self.co)
+        self.classer('Contrat-Benzorgati-2027-12.pdf', self.co)
+        liste = self.a_classer()
+        # Ce qu'un module a produit (la facture du décor) n'est pas à classer.
+        self.assertEqual(set(liste), {
+            'CIN_Benzorgati.pdf', 'Scan facture FAC-202701-0007.pdf', 'IMG_1234.pdf', 'Contrat-Benzorgati-2027-12.pdf'})
+        # SEM-05 — un nom suivi d'une date n'est pas une référence.
+        self.assertEqual(liste['Contrat-Benzorgati-2027-12.pdf'], liste['CIN_Benzorgati.pdf'])
+        self.assertEqual(liste['CIN_Benzorgati.pdf'], [
+            ('crm.client', self.client_crm.pk), ('crm.lead', self.lead.pk),
+            ('installations.installation', self.chantier.pk)])
+        self.assertEqual(
+            liste['Scan facture FAC-202701-0007.pdf'], [('facturation.facture', self.facture.pk)])
+        self.assertEqual(liste['IMG_1234.pdf'], [])
+        resp = auth(self.chef).post(
+            f'{BASE}liens/', {'document': cin.pk, 'model': 'crm.client', 'id': self.client_crm.pk}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertNotIn('CIN_Benzorgati.pdf', self.a_classer())
+        self.assertNotIn('CIN_Benzorgati.pdf', self.a_classer(self.voisin))
+        # Un autre document du même dossier : la fiche voisine est proposée.
+        Document.objects.create(company=self.co, folder=cin.folder, nom='verso.pdf')
+        self.assertEqual(self.a_classer()['verso.pdf'], [('crm.client', self.client_crm.pk)])
+
+    def test_dt55_un_fichier_identique_dit_ou_il_est_deja_selon_les_droits(self):
+        from apps.ged.models import Coffre, DocumentLien
+        empreinte = 'a' * 64
+
+        def deja(user, **params):
+            return auth(user).get(f'{BASE}pieces/deja-la/', params or {'empreinte': empreinte})
+        self.assertIsNone(deja(self.chef).data['document'])
+        doc = self.classer('CIN.pdf', self.co)
+        DocumentVersion.objects.filter(document=doc).update(checksum=empreinte)
+        self.assertEqual(
+            {c: deja(self.chef).data['document'][c] for c in ('id', 'endroit')},
+            {'id': doc.pk, 'endroit': 'dossier Factures'})
+        DocumentLien.objects.create(company=self.co, document=doc, content_object=self.client_crm)
+        self.assertEqual(deja(self.chef).data['document']['endroit'], 'client Benzorgati')
+        # Ni l'autre société, ni un compte sans le droit de voir le document.
+        self.assertIsNone(deja(self.voisin).data['document'])
+        tech = self.compte('Technicien')
+        self.assertIsNone(deja(tech).data['document'])  # une fiche qu'il n'ouvre pas
+        Document.objects.filter(pk=doc.pk).update(created_by=tech)
+        self.assertEqual(deja(tech).data['document']['endroit'], 'dossier Factures')  # la fiche, non
+        Document.objects.filter(pk=doc.pk).update(created_by=None)
+        doc.coffre = Coffre.objects.create(company=self.co, nom='Direction', proprietaire=self.chef)
+        doc.save(update_fields=['coffre'])
+        self.assertIsNone(deja(tech).data['document'])
+        self.assertEqual(deja(self.chef, empreinte='zz').status_code, 400)
+
+    def test_dt54_la_liste_est_a_ceux_qui_relient(self):
+        resp = auth(self.compte('Viewer')).get(f'{BASE}pieces/a-classer/')
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.a_classer(self.compte('Technicien')), {})
 
     def test_dt42_les_filtres_se_cumulent(self):
         from apps.ged.models import DocumentTag, DocumentTagAssignment
@@ -416,7 +647,11 @@ class PiecesDUneFicheTests(TestCase):
         self.assertEqual(self.deposer(tech, self.chantier, 'installations.installation'), 201)
         self.assertIn('terrain.jpg', [p['nom'] for p in self.pieces(
             self.chantier, 'installations.installation', tech)])
-        self.assertEqual(self.deposer(self.compte('Viewer'), self.chantier, 'installations.installation'), 201)
+        lecteur = self.compte('Viewer')
+        self.assertEqual(self.deposer(lecteur, self.chantier, 'installations.installation'), 404)  # pas son chantier
+        self.chantier.created_by = lecteur
+        self.chantier.save(update_fields=['created_by'])
+        self.assertEqual(self.deposer(lecteur, self.chantier, 'installations.installation'), 201)
         # Sans la fiche, rien : ni l'autre société, ni un module hors du rôle.
         self.assertEqual(self.deposer(self.voisin, self.chantier, 'installations.installation'), 404)
         self.assertEqual(self.deposer(self.compte('Magasinier'), self.lead, 'crm.lead'), 404)
@@ -431,6 +666,139 @@ class PiecesDUneFicheTests(TestCase):
                 api.post(f'{BASE}partages/', {'document': doc.pk}, format='json').status_code, attendu, nom)
             self.assertEqual(api.post(
                 f'{BASE}depots-publics/', {'folder': doc.folder_id}, format='json').status_code, attendu, nom)
+
+    def test_dt40_couper_un_lien_son_auteur_ou_un_responsable(self):
+        doc = self.classer('plan.pdf', self.co)
+        directeur, tech = self.compte('Directeur'), self.compte('Technicien')
+        for qui, auteur, attendu in (
+                (tech, directeur, 403), (self.compte('Commercial'), directeur, 403), (tech, tech, 200),
+                (self.compte('Technicien responsable'), directeur, 200), (directeur, tech, 200)):
+            partage = PartageGed.objects.create(company=self.co, document=doc, created_by=auteur)
+            depot = DepotPublic.objects.create(company=self.co, folder=doc.folder, created_by=auteur)
+            for route, lien in (('partages', partage), ('depots-publics', depot)):
+                adresse = f'{BASE}{route}/{lien.pk}/'
+                self.assertEqual(
+                    auth(qui).post(f'{adresse}revoquer/').status_code, attendu, f'{route} {qui.username}')
+                lien.refresh_from_db()
+                self.assertEqual(lien.actif, attendu == 403)
+                self.assertEqual(
+                    auth(qui).delete(adresse).status_code, 403 if attendu == 403 else 204)
+
+    def test_dt51_le_lien_dit_quand_il_a_ete_ouvert_sans_prevenir_personne(self):
+        from apps.notifications.models import Notification
+        doc, chef = self.classer('plan.pdf', self.co), auth(self.chef)
+        ouvert, jamais = (PartageGed.objects.create(company=self.co, document=doc, created_by=self.chef) for _ in '12')
+        avant = Notification.objects.count()
+        with mock.patch('apps.ged.views.fetch_attachment', return_value=(b'%PDF-', None)):
+            self.assertEqual(APIClient().get(f'{BASE}public/{ouvert.token}/').status_code, 200)
+        liste = chef.get(f'{BASE}partages/', {'document': doc.pk}).data['results']
+        lus = {p['id']: p['derniere_ouverture'] for p in liste}
+        self.assertEqual(lus[ouvert.pk][:10], timezone.localdate().isoformat())
+        self.assertIsNone(lus[jamais.pk])
+        self.assertEqual(Notification.objects.count(), avant)
+
+    def envoyer_ensemble(self, noms, **champs):
+        docs = [self.classer(nom, self.co) for nom in noms]
+        return docs, auth(self.chef).post(f'{BASE}partages/', {
+            'document': docs[0].pk, 'autres_documents': [d.pk for d in docs[1:]], **champs}, format='json')
+
+    def test_dt52_quatre_pieces_dans_un_lien_et_tout_telecharger(self):
+        import io
+        import zipfile
+        docs, cree = self.envoyer_ensemble(['plan.pdf', 'plan.pdf', 'devis.pdf', 'cin.pdf'])
+        self.assertEqual(cree.status_code, 201, cree.data)
+        adresse = f"{BASE}public/{cree.data['token']}/"
+        annonces = APIClient().get(f'{adresse}infos/').data['documents']
+        self.assertEqual([d['id'] for d in annonces], [d.pk for d in docs])
+        self.assertEqual([d['nom'] for d in annonces], ['plan.pdf', 'plan.pdf', 'devis.pdf', 'cin.pdf'])
+        with mock.patch('apps.ged.views.fetch_attachment', side_effect=lambda cle: (cle.encode(), None)):
+            tout = APIClient().get(adresse, {'tout': '1'})
+            seul = APIClient().get(adresse, {'document': docs[2].pk})
+            self.assertEqual(APIClient().get(adresse, {'document': self.classer('x.pdf', self.co).pk}).status_code, 404)
+        self.assertEqual(tout['Content-Type'], 'application/zip')
+        recus = zipfile.ZipFile(io.BytesIO(tout.content))
+        self.assertEqual(recus.namelist(), ['plan.pdf', 'plan-1.pdf', 'devis.pdf', 'cin.pdf'])
+        self.assertIn('devis.pdf', seul['Content-Disposition'])
+        # Chaque pièce sait qu'elle est partie, avec combien d'autres ; une pièce jetée n'est plus servie.
+        du_dernier = auth(self.chef).get(f'{BASE}partages/', {'document': docs[3].pk}).data['results']
+        self.assertEqual([len(p['autres_documents']) for p in du_dernier], [3])
+        services.mettre_en_corbeille(docs[2], self.chef)
+        self.assertEqual(len(APIClient().get(f'{adresse}infos/').data['documents']), 3)
+
+    def test_dt52_jamais_une_piece_d_une_autre_societe_ni_un_nom_avant_le_mot_de_passe(self):
+        ailleurs = self.classer('secret.pdf', self.autre)
+        refus = auth(self.chef).post(f'{BASE}partages/', {
+            'document': self.classer('a.pdf', self.co).pk, 'autres_documents': [ailleurs.pk]}, format='json')
+        self.assertEqual(refus.status_code, 404)
+        _docs, garde = self.envoyer_ensemble(['un.pdf', 'deux.pdf'], password='s3cret')
+        lu = APIClient().get(f"{BASE}public/{garde.data['token']}/infos/")
+        self.assertEqual((lu.data['documents'], lu.data['nombre']), ([], 2))
+        self.assertNotIn('deux.pdf', lu.content.decode())
+        self.assertEqual(APIClient().get(f"{BASE}public/{garde.data['token']}/", {'tout': '1'}).status_code, 403)
+
+    def test_dt31_un_fichier_recu_par_lien_dit_d_ou_il_vient(self):
+        dossier = self.classer('plan.pdf', self.co).folder
+        depot = DepotPublic.objects.create(company=self.co, folder=dossier, created_by=self.chef)
+        api = auth(self.chef)
+        for nom, attendu in (('', 'Déposé par lien'), ('Karim', 'Déposé par lien (Karim)')):
+            doc = services.deposer_via_lien_public(
+                depot, file_key=f'ged/{nom or "x"}.pdf', filename=f'cin{nom}.pdf', size=3,
+                mime='application/pdf', uploader_nom=nom)
+            self.assertEqual(api.get(f'{BASE}documents/{doc.pk}/').data['created_by_nom'], attendu)
+            api.post(f'{BASE}liens/', {
+                'document': doc.pk, 'model': 'crm.client', 'id': self.client_crm.pk}, format='json')
+            ligne = next(p for p in self.pieces(self.client_crm, 'crm.client') if p['nom'] == doc.nom)
+            self.assertEqual(ligne['auteur'], attendu)
+
+    def demander(self, api, **corps):
+        return api.post(f'{BASE}pieces/demandes/', {
+            'model': 'crm.client', 'id': self.client_crm.pk, 'libelle': 'CIN', **corps}, format='json')
+
+    def demandes(self, api):
+        return api.get(f'{BASE}pieces/demandes/', {'model': 'crm.client', 'id': self.client_crm.pk}).data
+
+    def deposer_par_lien(self, adresse, nom):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with mock.patch('apps.ged.views.store_attachment', return_value=({
+                'file_key': f'attachments/{nom}', 'filename': nom, 'size': 3, 'mime': 'image/jpeg'}, None)):
+            return APIClient().post(f"{BASE}depot/{adresse.rsplit('/', 1)[-1]}/", {
+                'file': SimpleUploadedFile(nom, b'abc', 'image/jpeg')}, format='multipart').status_code
+
+    def test_dt50_la_piece_demandee_arrive_par_le_lien_et_solde_la_ligne(self):
+        api = auth(self.compte('Directeur'))
+        dans_dix_jours = (timezone.localdate() + timedelta(days=10)).isoformat()
+        cree = self.demander(api, echeance=dans_dix_jours)
+        self.assertEqual(cree.status_code, 201, cree.data)
+        self.demander(api, libelle='Facture')
+        attendues = self.demandes(api)
+        self.assertEqual([(d['libelle'], d['recue']) for d in attendues], [('CIN', False), ('Facture', False)])
+        # Le nom du fichier importe peu : c'est le lien qui dit de quelle demande il s'agit.
+        self.assertEqual(self.deposer_par_lien(attendues[0]['adresse'], 'IMG_1234.jpg'), 201)
+        self.assertEqual({d['libelle']: d['recue'] for d in self.demandes(api)}, {'CIN': True, 'Facture': False})
+        self.assertIn('IMG_1234.jpg', [p['nom'] for p in self.pieces(self.client_crm, 'crm.client')])
+        # Un fichier classé là par quelqu'un d'autre ne solde pas la demande d'un client.
+        services.matcher_depot_demandes(Document.objects.create(
+            company=self.co, folder=Document.objects.get(nom='IMG_1234.jpg').folder, nom='facture.pdf'))
+        self.assertEqual([d['recue'] for d in self.demandes(api)], [False, True])
+
+    def test_dt50_qui_demande_et_qui_annule(self):
+        directeur = auth(self.compte('Directeur'))
+        self.assertEqual(self.demander(auth(self.compte('Commercial'))).status_code, 403)
+        self.assertEqual(self.demander(auth(self.voisin)).status_code, 404)
+        passee = self.demander(directeur, echeance='2020-01-01')
+        self.assertEqual((passee.status_code, passee.data['detail']),
+                         (409, "Choisissez aujourd'hui ou un jour à venir."))
+        ligne = self.demander(directeur).data
+        chemin = f"{BASE}pieces/demandes/{ligne['id']}/annuler/"
+        # Un autre responsable annule sans lire l'adresse ; un commercial, non.
+        autre = auth(self.compte('Commercial responsable'))
+        self.assertEqual([(d['adresse'], d['peut_annuler']) for d in self.demandes(autre)], [('', True)])
+        self.assertEqual(auth(self.compte('Magasinier')).post(chemin).status_code, 403)
+        self.assertEqual(auth(self.voisin).post(chemin).status_code, 404)
+        self.assertEqual(autre.post(chemin).status_code, 200)
+        self.assertEqual(self.demandes(directeur), [])
+        self.assertEqual(self.deposer_par_lien(ligne['adresse'], 'cin.jpg'), 404)
+        self.assertEqual(autre.post(chemin).status_code, 409)
 
     def test_dt37_retirer_de_la_fiche_garde_le_document(self):
         doc = self.classer('contrat.pdf', self.co)

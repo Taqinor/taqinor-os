@@ -128,17 +128,19 @@ class ModelesEmailLusTests(TestCase):
         self.assertTrue(mail.outbox[0].body.startswith(
             'Bonjour Alaoui Karim,\n\nVeuillez trouver ci-joint votre facture'))
 
-    def test_modele_reinitialise_garde_le_ci_joint(self):
-        """APAR83 (C-APAR-VER-020) — un modèle « Réinitialiser » (défaut à
-        ``{lien}``) sans lien fourni retombe sur le texte codé « ci-joint »,
-        jamais « au lien suivant : » suivi de rien ; idem relance."""
+    @override_settings(PUBLIC_BASE_URL='')
+    def test_modele_reinitialise_sans_lien_possible_garde_le_ci_joint(self):
+        """APAR83 (C-APAR-VER-020) — un texte à ``{lien}`` quand aucun lien ne
+        peut être fait (ni adresse publique ni requête) : texte codé, jamais
+        « au lien suivant : » suivi de rien."""
         from apps.parametres.models_email import EMAIL_TEMPLATE_DEFAULTS
-        from apps.ventes.email_service import composer_relance_email
+        from apps.ventes.email_service import (
+            composer_relance_email, send_document_email,
+        )
         for cle in ('facture', 'relance'):
             self._modele(cle, EMAIL_TEMPLATE_DEFAULTS[cle]['corps'],
                          sujet=EMAIL_TEMPLATE_DEFAULTS[cle]['sujet'])
-        log = self._envoyer_facture()
-        log.refresh_from_db()
+        log = send_document_email(self.facture, attach_pdf=False)
         self.assertIn('Veuillez trouver ci-joint votre facture', log.corps)
         self.assertNotIn('au lien suivant :', log.corps)
         _sujet, corps = composer_relance_email(self.facture)

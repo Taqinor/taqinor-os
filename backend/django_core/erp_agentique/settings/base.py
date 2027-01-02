@@ -841,8 +841,9 @@ API_QUERY_PARAMS_STRICT = os.environ.get('API_QUERY_PARAMS_STRICT', '0') == '1'
 # YAPIC5 — réglages drf-spectacular. COMPONENT_SPLIT_REQUEST distingue les
 # schémas Request/Response (champs read_only exclus du corps de requête dans
 # le schéma généré). SERVE_PERMISSIONS gate /api/schema/, /api/docs/ et
-# /api/redoc/ derrière IsAuthenticated (pas d'exposition anonyme du contrat
-# d'API complet). SORT_OPERATIONS désactivé pour préserver l'ordre naturel de
+# /api/redoc/ derrière un compte INTERNE (ni anonyme, ni compte client,
+# fournisseur ou partenaire : c'est la carte de toute l'API).
+# SORT_OPERATIONS désactivé pour préserver l'ordre naturel de
 # `erp_agentique/urls.py` (plus lisible par app).
 SPECTACULAR_SETTINGS = {
     'TITLE': 'TAQINOR OS — API',
@@ -854,7 +855,7 @@ SPECTACULAR_SETTINGS = {
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'COMPONENT_SPLIT_REQUEST': True,
-    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
+    'SERVE_PERMISSIONS': ['authentication.permissions.IsAuthenticatedInterne'],
     # ENF2 (C2) — après le nommage des énums (crochet par défaut, conservé en
     # tête), chaque opération déclare l'enveloppe d'erreur qu'elle peut
     # réellement servir (400/401/403/404/409/429/500) : documenté == réel.
@@ -1158,7 +1159,7 @@ SIMPLE_JWT = {
     'AUTH_HEADER_NAME': 'HTTP_AUTHORIZATION',
     'USER_ID_FIELD': 'id',
     'USER_ID_CLAIM': 'user_id',
-    'USER_AUTHENTICATION_RULE': 'rest_framework_simplejwt.authentication.default_user_authentication_rule',
+    'USER_AUTHENTICATION_RULE': 'authentication.selectors.peut_se_connecter',  # TR-76
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
     'TOKEN_TYPE_CLAIM': 'token_type',
     'TOKEN_USER_CLASS': 'rest_framework_simplejwt.models.TokenUser',

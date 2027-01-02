@@ -13,7 +13,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
   return (
     <li className="border-t border-border py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" aria-expanded={ouverte} aria-controls={detail} onClick={basculer}
+        <button type="button" aria-expanded={ouverte} aria-controls={ouverte ? detail : undefined} onClick={basculer}
                 className="focus-ring flex min-h-11 min-w-0 flex-1 basis-56 items-center gap-3 rounded-lg text-left">
           <ChevronDown aria-hidden="true"
                        className={`size-4 shrink-0 transition-transform ${ouverte ? '' : '-rotate-90'}`} />
@@ -26,7 +26,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
           </span>
         </button>
         <Segmented options={niveaux} value={niveau} onChange={choisir} aria-label={nom}
-                   className="max-sm:w-full [&>button]:min-h-11 max-sm:[&>button]:flex-1 [&>button]:justify-center" />
+                   className="max-sm:w-full [&>[aria-checked=true]]:bg-foreground [&>[aria-checked=true]]:text-background [&>button]:min-h-11 max-sm:[&>button]:flex-1 [&>button]:justify-center" />
       </div>
       {ouverte && (
         <ul id={detail} className="mt-2 rounded-lg bg-muted/40 px-3">
@@ -34,10 +34,14 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
             <li key={t.event_type} id={`np-row-${t.event_type}`}
                 className={`flex flex-wrap items-center justify-between gap-x-4 border-b border-border py-1 last:border-0 ${
                   vise === t.event_type ? 'rounded-md outline outline-2 outline-primary' : ''}`}>
-              <span className="min-w-0 flex-1 basis-48">{t.event_label}</span>
+              <span className="min-w-0 flex-1 basis-48">
+                {t.event_label}
+                {t.du_role && <span className="block text-sm text-muted-foreground">Réglé pour votre rôle</span>}
+              </span>
               <span className="flex flex-wrap items-center gap-4 text-sm">
                 {!t.in_app && (
                   <button type="button" className="focus-ring min-h-11 rounded-md underline"
+                          aria-label={`Remettre dans la cloche : ${t.event_label}`}
                           onClick={() => regler([{ event_type: t.event_type, in_app: true }],
                             `${t.event_label} dans la cloche`)}>
                     Remettre dans la cloche

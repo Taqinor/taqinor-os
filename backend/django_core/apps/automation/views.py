@@ -200,7 +200,7 @@ _CORPS_REGLE_CREATION = extend_schema(
     create=_CORPS_REGLE_CREATION, update=_CORPS_REGLE,
     partial_update=_CORPS_REGLE)
 class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
-    """Règles d'automatisation (N72). Lecture tout rôle ; écriture admin.
+    """Règles d'automatisation (N72). Lecture : palier de l'écran Paramètres ; écriture admin.
     Tout est opt-in : sans règle activée, aucun comportement ne change."""
     queryset = AutomationRule.objects.all()
     serializer_class = AutomationRuleSerializer
@@ -210,7 +210,7 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [IsAnyRole()]
+            return [IsAdminOrResponsableTier()]
         return [IsAdminRole()]
 
     def get_queryset(self):
@@ -260,6 +260,7 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         old_enabled = serializer.instance.enabled
         old_nom = serializer.instance.nom
+        avant = services.etat_config(serializer.instance)
         # NTEXT30 — snapshot l'état COURANT (avant modif) sous le prochain
         # rang de version, pour que « restaurer » puisse y revenir plus
         # tard. Best-effort : ne bloque jamais l'écriture de la règle.
@@ -274,6 +275,9 @@ class AutomationRuleViewSet(TenantMixin, viewsets.ModelViewSet):
                     f'({"activée" if old_enabled else "désactivée"})',
                 new=f'{instance.nom} '
                     f'({"activée" if instance.enabled else "désactivée"})')
+        services.journaliser_ecarts(
+            self.request.user, 'Règle', instance.nom, avant,
+            services.etat_config(instance))
         # NTEXT36 — le journal plateforme trace TOUTE modification (y compris
         # un changement d'action/de configuration, que le résumé
         # « nom + activée » ci-dessus ne rendait pas visible).
@@ -388,7 +392,10 @@ class AutomationRuleVersionViewSet(viewsets.ReadOnlyModelViewSet):
         règle (nom/trigger/action/steps). Journalisée comme une modification
         de règle ordinaire (Journal des paramètres + plateforme)."""
         version_row = self.get_object()
+        avant = services.etat_config(version_row.rule)
         rule = restaurer_version_automation_rule(version_row)
+        services.journaliser_ecarts(
+            request.user, 'Règle', rule.nom, avant, services.etat_config(rule))
         services.journaliser_config(  # APAR27
             request.user, f'regle:{rule.pk}',
             "Règle d'automatisation restaurée",
@@ -408,10 +415,10 @@ class AutomationRuleVersionViewSet(viewsets.ReadOnlyModelViewSet):
 
 @extend_schema_view(list=extend_schema(parameters=[_RULE, _STATUS]))
 class AutomationRunViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
-    """Journal des exécutions (N72). Lecture seule, tout rôle, scopé société."""
+    """Journal des exécutions (N72). Lecture seule, palier de l'écran Paramètres, scopé société."""
     queryset = AutomationRun.objects.select_related('rule').all()
     serializer_class = AutomationRunSerializer
-    permission_classes = [IsAnyRole]
+    permission_classes = [IsAdminOrResponsableTier]
     filter_backends = [filters.OrderingFilter]
     ordering_fields = ['timestamp', 'status']
 
@@ -469,18 +476,17 @@ class AutomationRunViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
 
 @extend_schema_view(list=extend_schema(parameters=[_STATUS]))
 class AutomationApprovalViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
-    """Approbations (N73). Liste lecture seule (tout rôle) ; approve/reject
-    réservés au palier propriétaire (admin/responsable). Approuver relance
-    l'action différée."""
+    """Approbations (N73). Liste et approve/reject réservées au palier
+    propriétaire (admin/responsable). Approuver relance l'action différée."""
     queryset = AutomationApproval.objects.select_related('rule').all()
     serializer_class = AutomationApprovalSerializer
     filter_backends = [filters.OrderingFilter]
     ordering_fields = ['date_creation', 'status']
 
     def get_permissions(self):
-        if self.action in ('approve', 'reject'):
+        if self.action in ('list', 'retrieve', 'approve', 'reject'):
             return [IsAdminOrResponsableTier()]
-        return [IsAnyRole()]
+        return [IsAdminRole()]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -552,7 +558,12 @@ class ApprovalRequestTypeViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         ancien = serializer.instance.nom
+        avant = services.etat_config(serializer.instance)
         super().perform_update(serializer)
+        services.journaliser_ecarts(
+            self.request.user, "Demande d'approbation",
+            serializer.instance.nom, avant,
+            services.etat_config(serializer.instance))
         services.journaliser_config(
             self.request.user, f'type_demande:{serializer.instance.pk}',
             "Type de demande d'approbation modifié",
@@ -894,14 +905,14 @@ _VIEWS_AUTOMATION_TEMPLATES_REPONSE = inline_serializer('ViewsAutomationTemplate
 
 @extend_schema(responses=_VIEWS_AUTOMATION_TEMPLATES_REPONSE)
 @api_view(['GET'])
-@permission_classes([IsAnyRole])
+@permission_classes([IsAdminOrResponsableTier])
 def automation_templates(request):
     """Liste les modèles d'automatisation prédéfinis (presets pour le UI).
 
     Retourne une liste statique de presets. Le frontend peut s'en servir pour
     préremplir le formulaire de création de règle (« Créer depuis un modèle »).
     Aucune règle n'est créée ici : c'est une aide à la saisie, pas une action
-    automatique. Lecture seule, tout rôle authentifié."""
+    automatique. Lecture seule, palier de l'écran Paramètres."""
     from .templates import AUTOMATION_TEMPLATES
     return Response(AUTOMATION_TEMPLATES)
 

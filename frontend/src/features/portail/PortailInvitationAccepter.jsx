@@ -91,7 +91,7 @@ export default function PortailInvitationAccepter() {
   )
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4"
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4"
          lang={langue} dir={directionLangue(langue)}>
       <div className="flex flex-wrap items-center gap-3">
         {marque.logoUrl ? (
@@ -157,6 +157,6 @@ export default function PortailInvitationAccepter() {
           </Form>
         </Card>
       )}
-    </div>
+    </main>
   )
 }

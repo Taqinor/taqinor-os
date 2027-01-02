@@ -17,7 +17,11 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from core.audit_registry import current_request
+
+from .gabarit import PHRASE_MAX, confie
 from .models import Notification
+from .traitees import classer, classer_lien
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -31,9 +35,24 @@ RETOUCHES = frozenset({
     EventType.SAV_TICKET_ASSIGNE,
 })
 ATTENTE = datetime.timedelta(minutes=1)
+#: Ce que deux écrans disent du même geste, sous le même titre : la première
+#: ligne suffit.
+MEME_FAIT = frozenset({EventType.DA_DECIDEE})
+#: Les rappels quotidiens : celui du jour prend la place du précédent, sinon
+#: « À faire » garde une ligne périmée par jour.
+RAPPELS_DU_JOUR = frozenset({
+    EventType.ANNONCE_READ_REMINDER, EventType.RELANCE_DUE,
+})
+#: SEM-11 — le même prospect sans premier contact, à 5 puis à 30 minutes, puis
+#: chaque jour : la dernière alerte remplace les précédentes.
+SANS_CONTACT = frozenset({
+    EventType.PREMIER_CONTACT_DEPASSE, EventType.LEAD_NON_CONTACTE,
+})
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
 TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
+#: SEM-06 — le second message d'une même passation : ses relances héritées.
+TITRE_HERITAGE = 'Dossier repris — relances héritées'
 
 
 def est_retouche(event_type, title, dossier):
@@ -41,9 +60,89 @@ def est_retouche(event_type, title, dossier):
         event_type != EventType.LEAD_ASSIGNED or title == TITRE_LEAD_ASSIGNE)
 
 
+def _lot_de(ligne):
+    """Les prospects confiés à cette personne par la requête en cours."""
+    requete = current_request()
+    if requete is None or ligne['event_type'] != EventType.LEAD_ASSIGNED \
+            or not ligne['dossier'].startswith('lead:'):
+        return None
+    lots = vars(requete).setdefault('_notif_prospects_confies', {})
+    lot = lots.setdefault(ligne['recipient'].pk, {
+        'dossiers': set(), 'emises': [], 'ligne': None,
+        'debut': timezone.now()})
+    if ligne['title'] == TITRE_LEAD_ASSIGNE:
+        lot['dossiers'].add(ligne['dossier'])
+    return lot if ligne['dossier'] in lot['dossiers'] else None
+
+
+def _heritage(ligne):
+    """SEM-06 — un prospect confié avec ses relances : la ligne qui le confie
+    dit aussi les relances, sans seconde ligne ni second envoi."""
+    garde = Notification.objects.filter(
+        recipient=ligne['recipient'], event_type=ligne['event_type'],
+        dossier=ligne['dossier'], title=TITRE_LEAD_ASSIGNE,
+        terminee_le__isnull=True).order_by('-pk').first()
+    if garde is not None:
+        garde.phrase = f"{garde.phrase} {ligne['body']}".strip()[:PHRASE_MAX]
+        garde.save(update_fields=['phrase'])
+    return garde
+
+
+def en_masse(ligne):
+    """NT-49 — un seul geste qui confie plusieurs prospects à une personne
+    tient en UNE ligne, qui les compte. Rend cette ligne, sinon ``None``."""
+    lot = _lot_de(ligne)
+    if lot is None:
+        return None
+    if len(lot['dossiers']) < 2:
+        return _heritage(ligne) if ligne['title'] == TITRE_HERITAGE else None
+    if lot['ligne'] is None:
+        emises = Notification.objects.filter(
+            recipient=ligne['recipient'], event_type=ligne['event_type'],
+            dossier__in=lot['dossiers'], created_at__gte=lot['debut'])
+        garde = emises.filter(title=TITRE_LEAD_ASSIGNE).order_by('pk').first()
+        if garde is None:
+            return None
+        lot['ligne'] = garde
+        emises.exclude(pk=garde.pk).delete()
+        for autre in lot['emises']:
+            autre.absorbee = autre.pk is None or autre.pk != garde.pk
+    garde = lot['ligne']
+    nombre = f"{len(lot['dossiers'])} prospects"
+    if garde.objet != nombre:
+        garde.objet = garde.body = nombre
+        garde.phrase = confie('ces prospects', garde.auteur)
+        garde.dossier, garde.link = '', '/crm/leads'
+        garde.save(update_fields=[
+            'objet', 'body', 'phrase', 'dossier', 'link'])
+    return garde
+
+
+def emise(instance, ligne):
+    """Retient une ligne qui vient d'être écrite : si le geste en confie
+    d'autres, son envoi, encore en attente, n'a plus lieu d'être."""
+    lot = _lot_de(ligne) if instance is not None else None
+    if lot is not None:
+        lot['emises'].append(instance)
+
+
 def regrouper(ligne, maintenant=None):
     """Met à jour la ligne déjà reçue dont ``ligne`` (les colonnes d'une
     notification à écrire) est la répétition, et la rend ; sinon ``None``."""
+    if ligne['event_type'] in RAPPELS_DU_JOUR and not ligne['dossier']:
+        # Le premier rappel remplace aussi l'annonce elle-même.
+        classer_lien(ligne['recipient'], {
+            ligne['event_type'], EventType.ANNONCE_PUBLISHED}, ligne['link'])
+        return None
+    if ligne['event_type'] in SANS_CONTACT and ligne['dossier']:
+        classer(ligne['company'], [ligne['dossier']], SANS_CONTACT,
+                ligne['recipient'].pk)
+        return None
+    if ligne['event_type'] in MEME_FAIT:
+        return Notification.objects.filter(
+            recipient=ligne['recipient'], event_type=ligne['event_type'],
+            title=ligne['title'],
+            created_at__gte=timezone.now() - ATTENTE).first()
     retouche = est_retouche(
         ligne['event_type'], ligne['title'], ligne['dossier'])
     if not ligne['dossier'] or not (
@@ -75,6 +174,8 @@ def regrouper(ligne, maintenant=None):
             deja.premiere_le = premiere
         if deja.programmee_pour is None:
             deja.retenue_le = None
+            if retouche:  # son envoi, d'après la retouche, est de nouveau dû
+                deja.envois = {}
         deja.created_at = maintenant
         deja.read, deja.read_at, deja.vue_le = False, None, None
         deja.save()
@@ -106,7 +207,8 @@ def _planifier(pk, touchee):
 
 def _relire(ligne):
     """Le dossier a pu changer pendant l'attente ; False s'il a disparu."""
-    if ligne.event_type != EventType.LEAD_ASSIGNED:
+    # NT-49 — une ligne qui compte plusieurs prospects n'a pas de dossier.
+    if ligne.event_type != EventType.LEAD_ASSIGNED or not ligne.dossier:
         return True
     from apps.crm.models import Lead
 
@@ -125,6 +227,7 @@ def _relire(ligne):
 def envoyer(pk, touchee):
     """L'envoi attendu de la ligne ``pk``, sauf si elle a été retouchée depuis
     ``touchee``, lue ou classée. Rend True s'il est parti."""
+    from .droits import compte_dans
     from .services import _diffuser_hors_app, resolve_prefs
     ligne = Notification.objects.select_related('recipient', 'company').filter(
         pk=pk, read=False, vue_le__isnull=True, terminee_le__isnull=True,
@@ -133,8 +236,9 @@ def envoyer(pk, touchee):
         return False
     if not ligne.recipient.is_active or not _relire(ligne):
         return False
+    user = compte_dans(ligne.recipient, ligne.company)
     _diffuser_hors_app(
-        ligne.recipient, ligne.company, ligne.event_type, ligne.title,
+        user, ligne.company, ligne.event_type, ligne.title,
         ligne.body, ligne.link or None,
-        resolve_prefs(ligne.recipient, ligne.event_type), instance=ligne)
+        resolve_prefs(user, ligne.event_type), instance=ligne)
     return True

@@ -92,6 +92,10 @@ describe('NotificationBell — deux vues (NT-19)', () => {
     for (const ligne of ['Relancer client A', 'Onduleur X', 'FAC-001']) {
       expect(screen.getByText(ligne)).toBeInTheDocument()
     }
+    // SEM-10 — des dates lisibles ; le détail d'une facture reste un texte.
+    for (const detail of ['01/01/2026', '01/02/2026', '10 000 MAD']) {
+      expect(screen.getByText(detail)).toBeInTheDocument()
+    }
     // Jamais « rien n'attend » au-dessus de lignes affichées (NOT-05).
     expect(screen.queryByText(/Rien n’attend/)).not.toBeInTheDocument()
 

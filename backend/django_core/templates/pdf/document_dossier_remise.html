@@ -123,17 +123,19 @@
       {% endif %}
     </tbody>
   </table>
-  {% if pack_remise.monitoring_acces %}
+  {% endif %}
+  {% if monitoring_acces %}
   <div class="contact-block">
-    <strong>Accès monitoring</strong> : {{ pack_remise.monitoring_acces }}
+    <strong>Accès monitoring</strong> : {{ monitoring_acces }}
   </div>
   {% endif %}
-  {% endif %}
 
+  {% if guidance %}
   <div class="section-title">Exploitation & maintenance</div>
   <ul class="guidance">
     {% for g in guidance %}<li>{{ g }}</li>{% endfor %}
   </ul>
+  {% endif %}
 
   <div class="section-title">Nous contacter</div>
   <div class="contact-block">

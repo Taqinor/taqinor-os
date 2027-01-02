@@ -14,21 +14,27 @@ import { PhrasePortee } from './SectionEnregistrement'
 const LIEN = 'https://taqinor.ma/p/exemple'
 const SAMPLE = {
   civilite: 'M.', nom: 'Alami', prenom: 'Karim', ville: 'Casablanca',
-  reference: 'DEV-2026-0001', n: '2', marque: 'Votre société', conseiller: 'Sara',
+  reference: 'DEV-2026-0001', n: '2', conseiller: 'Sara',
   lien: LIEN, lien_rdv: LIEN, lien_google: LIEN, lien_preuve: LIEN,
   lien_video_preuve: LIEN, date_validite: '15/02/2027', date_visite: 'mardi 12 janvier',
   mois_dossier: 'septembre', mois_preuve: 'mars 2026', ville_preuve: 'Rabat',
   puissance_preuve: '5', prescripteur: 'M. Bennani', societe: 'Atlas Agro',
 }
 // Comme à l'envoi, un mot non permis pour ce message reste tel quel.
-function renderPreview(corps, permises) {
+// C13 — {marque} prend le vrai nom de la société, comme le message envoyé.
+function renderPreview(corps, permises, marque) {
+  const exemples = { ...SAMPLE, marque }
   return (corps || '').replace(/\{(\w+)\}/g,
-    (m, k) => (k in SAMPLE && permises?.includes(m) ? SAMPLE[k] : m))
+    (m, k) => (k in exemples && permises?.includes(m) ? exemples[k] : m))
 }
 function motsInconnus({ corps_fr, corps_darija, placeholders }) {
   const mots = `${corps_fr || ''} ${corps_darija || ''}`.match(/\{[^{}]*\}/g) || []
   return [...new Set(mots)].filter(mot => !placeholders?.includes(mot))
 }
+
+// D-PP-47 — même règle que le serveur : une accolade hors d'un {mot} est refusée.
+const accoladeSeule = (texte) => /[{}]/.test((texte || '').replace(/\{[^{}]*\}/g, ''))
+const ALERTE_ACCOLADE = 'Une accolade est seule ou mal fermée. Ce message ne pourra pas être enregistré.'
 
 // TP-58 — « Modifié » : le texte diffère de l'origine. Un champ vide n'est pas
 // une modification, le texte d'origine part alors à sa place.
@@ -36,6 +42,7 @@ const estModifie = (m) => Boolean((m.corps_fr && m.corps_fr !== m.default_fr)
   || (m.corps_darija && m.corps_darija !== m.default_darija))
 
 export default function MessagesSection({
+  profile,
   niveaux, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
   messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
   echecs = {}, relire = {},
@@ -52,6 +59,10 @@ export default function MessagesSection({
             Un niveau par e-mail part tout seul au client, avec ce message s&apos;il
             est rempli. Un niveau par WhatsApp, courrier ou appel donne une tâche
             à votre équipe.
+          </p>
+          <p className="mb-3.5 text-[11.5px] text-muted-foreground">
+            Le nom du niveau sert d&apos;objet et son message, s&apos;il est rempli,
+            passe avant le modèle « Rappel de paiement » de l&apos;onglet E-mails.
           </p>
           <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
@@ -123,7 +134,8 @@ export default function MessagesSection({
           <SectionTitle label="Messages WhatsApp" icon={<><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-4-1L3 21l1-5.5a8.38 8.38 0 0 1-1-4A8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></>}/>
           <p className="mb-3.5 text-[11.5px] text-muted-foreground">
             Modèles du message « Envoyer par WhatsApp » (devis, facture,
-            rappel). Variantes Français et Darija. Placeholders disponibles :
+            rappel). Variantes Français et Darija. Mots remplacés
+            automatiquement à l’envoi :
             {' '}<code>{'{civilite}'}</code> <code>{'{nom}'}</code>{' '}
             <code>{'{reference}'}</code> <code>{'{lien}'}</code>{' '}
             <code>{'{n}'}</code>. Le lien envoyé est public, en lecture seule,
@@ -150,18 +162,24 @@ export default function MessagesSection({
                           value={m.corps_fr}
                           onChange={e => setMsgField(m.cle, 'corps_fr', e.target.value)} />
               </Field>
+              {accoladeSeule(m.corps_fr) && (
+                <p className="mb-1 text-[11.5px] text-destructive">{ALERTE_ACCOLADE}</p>
+              )}
               <Field label="Darija (laisser vide = utiliser le Français)" htmlFor={`pe-msg-dr-${m.cle}`}>
                 <Textarea id={`pe-msg-dr-${m.cle}`} className="min-h-[54px] resize-y"
                           value={m.corps_darija}
                           onChange={e => setMsgField(m.cle, 'corps_darija', e.target.value)} />
               </Field>
+              {accoladeSeule(m.corps_darija) && (
+                <p className="mb-1 text-[11.5px] text-destructive">{ALERTE_ACCOLADE}</p>
+              )}
               {/* L774 — aperçu rendu avec valeurs d'exemple substituées. */}
               <div className="mt-1 rounded-md border border-dashed border-border bg-muted/40 p-2">
                 <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Aperçu (exemple)
                 </div>
                 <p dir="auto" className="whitespace-pre-wrap text-[11.5px] text-foreground">
-                  {garderLeSens(renderPreview(m.corps_darija || m.corps_fr, m.placeholders))}
+                  {garderLeSens(renderPreview(m.corps_darija || m.corps_fr, m.placeholders, profile?.nom || 'Nom de votre société'))}
                 </p>
                 {motsInconnus(m).length > 0 && (
                   <p className="mt-1 text-[11.5px] text-destructive">

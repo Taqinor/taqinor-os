@@ -20,7 +20,7 @@ from apps.crm.services import notify_devis_opened
 from apps.notifications import gestes, regroupement, resume_directeur
 from apps.notifications.models import (
     Notification, NotificationPreference)
-from apps.notifications.rappels import relancer
+from apps.notifications.rappels import relancer, terminer_rappels_perimes
 from apps.notifications.selectors import _CASABLANCA
 from apps.notifications.services import (
     livrer_notifications_differees, notify)
@@ -196,6 +196,11 @@ class TestNotificationProducers(TestCase):
             recipient=self.actor, event_type=EventType.SAV_TICKET_OPENED)
         self.assertEqual(notifs.count(), 1)
         self.assertIn('SAV-NOTIF-1', notifs.first().body)
+        # SEM-08 — le client en titre, et « vous confie » plutôt que « ouvert ».
+        self.assertEqual(notifs.first().objet, 'SAV Client')
+        self.assertEqual(
+            notifs.first().phrase,
+            'On vous confie le ticket SAV-NOTIF-1 (priorité : Normale).')
 
     def test_sav_ticket_creation_without_technicien_falls_back_to_managers(self):
         from apps.sav.models import Ticket
@@ -636,6 +641,22 @@ class ResumeDuDirecteurTests(SocleRoles):
         self.assertEqual(self.recues(self.directeur).filter(
             au_resume=True, read=True).count(), 3)
 
+    def test_le_resume_se_rejoue_sur_une_base_d_essai_seulement(self):
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+        with self.assertRaises(CommandError):  # DEBUG est éteint ici
+            call_command('rejouer_resume_directeur', self.directeur.username)
+        self.assertFalse(self.recues(self.directeur).exists())
+        with self.settings(DEBUG=True):
+            call_command('rejouer_resume_directeur', self.directeur.username,
+                         stdout=StringIO())
+        ligne = self.recues(self.directeur, EventType.STOCK_LOW).get()
+        self.assertTrue(ligne.au_resume and ligne.read)
+        self.assertIsNone(ligne.programmee_pour)
+        self.assertEqual(
+            self.recues(self.directeur, EventType.DIGEST).count(), 1)
+
     def test_une_regle_ou_un_recapitulatif_coupe_fait_sonner(self):
         from apps.notifications.models import (
             NotificationPreference, NotificationRoutingRule)
@@ -662,6 +683,16 @@ class DroitDeVoirTests(SocleRoles):
         self.assertIsNotNone(notify(magasin, EventType.STOCK_LOW, 'S'))
         self.assertIsNotNone(
             notify(self.commercial, EventType.FACTURE_OVERDUE, 'F'))
+
+    def test_la_demande_d_un_client_sur_un_chantier_atteint_son_technicien(
+            self):
+        from apps.notifications.services import notify
+        technicien = self.compte_role('nt-tech', ['installation_voir'])
+        type_ = EventType.CLIENT_CONTACT_REQUEST
+        self.assertIsNone(
+            notify(technicien, type_, 'D', link='/crm/leads?lead=1'))
+        self.assertIsNotNone(
+            notify(technicien, type_, 'D', link='/chantiers?id=1'))
 
     def test_le_recapitulatif_ne_montre_que_les_sections_permises(self):
         from unittest import mock
@@ -768,6 +799,19 @@ class TraiteesTests(SocleRoles):
         self.assertIn(EventType.CHAT_MENTION, self.ouvertes(self.commercial))
         autre.refresh_from_db()
         self.assertIsNone(autre.terminee_le)
+
+    def test_un_prospect_retire_quitte_la_liste_de_son_ancien_responsable(self):
+        """SEM-05 — ses lignes ouvraient « lead introuvable »."""
+        self.lead.owner = self.commercial
+        self.lead.save()
+        lien = f'/crm/leads?lead={self.lead.pk}'
+        for user in (self.commercial, self.directeur):
+            self.prevenir(user, EventType.LEAD_NON_CONTACTE, lien)
+        self.lead.owner = None
+        self.lead.save()
+        self.assertEqual(self.ouvertes(self.commercial), set())
+        self.assertEqual(
+            self.ouvertes(self.directeur), {EventType.LEAD_NON_CONTACTE})
 
     def test_une_ligne_retenue_par_la_nuit_et_traitee_ne_part_jamais(self):
         retenue = self.prevenir(
@@ -915,6 +959,117 @@ class SansSuiteTests(SocleRoles):
         self.assertEqual(self.le(8), (0, []))
 
 
+class EnMasseTests(SocleRoles):
+    def test_reaffecter_cinquante_prospects_une_seule_notification(self):
+        """NT-49 — cinquante prospects d'un geste : une ligne, un envoi."""
+        from apps.crm.models import RelanceEtape
+        autre = self.compte('nt-49-autre')
+        leads = [Lead.objects.create(
+            company=self.company, nom=f'P{i}', owner=autre)
+            for i in range(50)]
+        for rang, lead in enumerate(leads[:2]):  # « Dossier repris » aussi
+            RelanceEtape.objects.create(
+                company=self.company, lead=lead, ordre=90 + rang,
+                canal='appel', due_date=timezone.localdate())
+        with mock.patch('apps.notifications.services._dispatch_webpush') \
+                as push, mock.patch(
+                    'apps.notifications.sweeps.envoyer_apres_retouches'
+                    '.apply_async') as plus_tard, \
+                self.captureOnCommitCallbacks(execute=True):
+            rep = self.api(self.directeur).post('/api/django/crm/leads/bulk/', {
+                'action': 'reassign', 'ids': [lead.pk for lead in leads],
+                'owner': self.commercial.pk}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        ligne = self.recues(self.commercial, EventType.LEAD_ASSIGNED).get()
+        self.assertEqual((ligne.objet, ligne.link, ligne.dossier),
+                         ('50 prospects', '/crm/leads', ''))
+        self.assertIn('ces prospects', ligne.phrase)
+        push.assert_not_called()
+        self.assertEqual(plus_tard.call_count, 1)
+        with mock.patch(
+                'apps.notifications.services._dispatch_webpush') as push:
+            self.assertTrue(regroupement.envoyer(
+                *plus_tard.call_args.args[0]))
+        self.assertEqual(
+            push.call_args.kwargs['notification'].body, '50 prospects')
+
+    def test_un_prospect_et_ses_relances_heritees_une_seule_ligne(self):
+        """SEM-06 — « Nouveau lead » puis « Dossier repris » disaient le même
+        geste deux fois, à la même personne."""
+        from apps.crm.models import RelanceEtape
+        lead = Lead.objects.create(
+            company=self.company, nom='P', owner=self.compte('sem-6'))
+        RelanceEtape.objects.create(
+            company=self.company, lead=lead, ordre=90, canal='appel',
+            due_date=timezone.localdate())
+        rep = self.api(self.directeur).post('/api/django/crm/leads/bulk/', {
+            'action': 'reassign', 'ids': [lead.pk],
+            'owner': self.commercial.pk}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        ligne = self.recues(self.commercial, EventType.LEAD_ASSIGNED).get()
+        self.assertRegex(ligne.phrase, r'vous confie ce prospect\. 1 relance')
+
+
+class RappelDuJourTests(SocleRoles):
+    def test_le_rappel_des_relances_du_jour_remplace_celui_de_la_veille(self):
+        """SEM-02 — une seule ligne « relances à faire » reste ouverte ; une
+        alerte propre à un prospect, du même type, n'est pas touchée."""
+        def dire(titre, link='/crm/cockpit'):
+            return notify(self.commercial, EventType.RELANCE_DUE, titre,
+                          link=link, company=self.company)
+        dire('Visite sans retour', '/crm/leads?lead=7')
+        dire('1 relance à faire')
+        dire('6 relances à faire')
+        self.assertEqual(
+            sorted(self.recues(self.commercial).filter(
+                terminee_le__isnull=True).values_list('title', flat=True)),
+            ['6 relances à faire', 'Visite sans retour'])
+
+    def test_le_rappel_du_jour_ne_survit_pas_au_lendemain(self):
+        """SEM-17 — relances faites, aucun rappel neuf : celui de la veille
+        se termine ; celui du jour, un report et une alerte propre à un
+        prospect restent."""
+        maintenant = timezone.now()
+        hier = maintenant - datetime.timedelta(days=1)
+
+        def dire(titre, quand, link='/crm/cockpit', **champs):
+            Notification.objects.create(
+                company=self.company, recipient=self.commercial, title=titre,
+                event_type=EventType.RELANCE_DUE, link=link, **champs)
+            Notification.objects.filter(title=titre).update(created_at=quand)
+        dire('Veille', hier)
+        dire('Jour', maintenant)
+        dire('Reportée', hier, programmee_pour=maintenant)
+        dire('Prospect', hier, '/crm/leads?lead=7', dossier='lead:7')
+        self.assertEqual(
+            terminer_rappels_perimes(self.company, maintenant), 1)
+        self.assertEqual(
+            sorted(self.recues(self.commercial).filter(
+                terminee_le__isnull=True).values_list('title', flat=True)),
+            ['Jour', 'Prospect', 'Reportée'])
+
+    def test_un_prospect_sans_contact_n_a_qu_une_alerte_par_personne(self):
+        """SEM-11 — 5 minutes, 30 minutes, puis chaque jour : une ligne."""
+        for event_type in (EventType.PREMIER_CONTACT_DEPASSE,
+                           EventType.LEAD_NON_CONTACTE,
+                           EventType.LEAD_NON_CONTACTE):
+            for user, lead in ((self.commercial, 7), (self.commercial, 8),
+                               (self.responsable, 7)):
+                notify(user, event_type, 'T', company=self.company,
+                       link=f'/crm/leads?lead={lead}')
+        self.assertEqual(
+            sorted(Notification.objects.filter(
+                terminee_le__isnull=True,
+                event_type=EventType.LEAD_NON_CONTACTE,
+            ).values_list('recipient__username', 'dossier')),
+            sorted([(self.commercial.username, 'lead:7'),
+                    (self.commercial.username, 'lead:8'),
+                    (self.responsable.username, 'lead:7')]))
+        self.assertFalse(Notification.objects.filter(
+            terminee_le__isnull=True,
+            event_type=EventType.PREMIER_CONTACT_DEPASSE).exists())
+
+
 class RegroupementTests(SocleRoles):
     def setUp(self):
         super().setUp()
@@ -1001,6 +1156,33 @@ class GestesTests(TestCase):
         livrer_notifications_differees(now=avant)
         self.assertEqual(self.titres(), [])
         livrer_notifications_differees(now=retour)
+        self.assertEqual(self.titres(), ['Lead confié'])
+
+    def test_une_ligne_reportee_se_retrouve_avec_son_heure(self):
+        """Elle quitte « À faire » mais pas l'application : la vue
+        « Reportées » dit quand elle revient. Une retenue de nuit, non."""
+        retenue = Notification.objects.create(
+            company=self.company, recipient=self.user, title='Nuit',
+            event_type=EventType.LEAD_ASSIGNED,
+            programmee_pour=timezone.now() + datetime.timedelta(hours=9))
+        url = f'{CLOCHE}{self.notif.pk}/'
+        retour = self.api.post(
+            f'{url}reporter/', {'report': 'demain'}, format='json',
+        ).data['retour']
+
+        def reportees():
+            data = self.api.get(f'{CLOCHE}?vue=reportees').data
+            lignes = data['results'] if isinstance(data, dict) else data
+            return [n['id'] for n in lignes]
+        self.assertEqual(reportees(), [self.notif.pk])
+        lue = self.api.get(url)
+        self.assertEqual(
+            datetime.datetime.fromisoformat(lue.data['programmee_pour']),
+            retour)
+        self.assertEqual(
+            self.api.get(f'{CLOCHE}{retenue.pk}/').status_code, 404)
+        self.api.post(f'{url}rouvrir/')
+        self.assertEqual(reportees(), [])
         self.assertEqual(self.titres(), ['Lead confié'])
 
     def test_une_ligne_du_resume_reportee_revient_aussi(self):
