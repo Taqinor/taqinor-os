@@ -1,12 +1,75 @@
 # Rapport du lot 3, serveur (branche `l5-crm-fiche/lot-3-serveur`)
 
-État au 01/01/2027, après la relecture. Dedans : `main` 0bf8ae9939 (PR 1794, 1821, 1822 et 1819, le lot 2) et la tâche L5S-096 du suivi, reprise de `suivi/serveur-suite` (6f7e77eb11), qui n'est pas dans `main`.
-Aucune PR, rien écrit dans `frontend/`.
+État au 02/01/2027. Aucune PR, rien écrit dans `frontend/`. Dedans : `main` e9e648d01f et l'assemblage de la fiche (`l5-crm-fiche/fiche`).
 
-**Rouge `backend-tests` du run 53160358025** : il venait de mon code (L5F-068, `log-interaction` refusait en 400 un corps conforme au schéma).
-La session écran l'a corrigé au commit `8780f24d08`, présent ici ; rien à pousser sur `lot-2-serveur`.
+## Contrôles de la tête poussée
 
-**Une migration : `0169_libelles_raisons_de_parcage.py`.** Elle ne change que des libellés (`choices`), aucune requête en base, aucune valeur stockée.
+Commandes jouées sur `25305752e4` (tout le code de cette poussée ; seul ce rapport a changé depuis) :
+
+| Commande | Résultat |
+|---|---|
+| `manage.py test apps.crm apps.reporting apps.installations apps.publicapi apps.roles --parallel 4`, base neuve | **12 049 tests, 16 rouges, 2 sautés** : les 15 de ce poste (pas de stockage de fichiers) et `tests_ntadm42_licence_statut`, rouge aussi sur `main` |
+| `manage.py test apps.ventes` | en cours au moment de la poussée ; résultat ajouté ici dès la fin |
+| fuzz de 10 adresses (`leads/`, `<id>/`, `deleguer`, `bulk`, `compteurs`, `doublons`, `appliquer-plan`, `resume-associe`, `log-interaction`, `kpi-premier-contact`) | **11 325 cas, 0 constat**. `deleguer` : 1 constat avant la correction du schéma, 0 après |
+| `lint-imports` | 24 contrats tenus, 0 rompu |
+| `flake8` (120 colonnes, comme la CI) ; `ruff check --isolated --select F,E9` sur les fichiers changés | propres. Le dépôt n'a pas de configuration `ruff` |
+| `makemigrations --check` | aucun changement |
+| `check_forme_code --base origin/main` | OK (`cadence_reponses.py` : 1 999 lignes) |
+| `check_raisons_froid`, `check_palier_seul`, `check_routes_appelees` | OK ; 548 routes en dette (550 avant) ; aucune exception ajoutée |
+| `ci_guards.py stage-names` | **7 gardes rouges** |
+
+Les 7 gardes rouges. Cinq viennent de fichiers d'écran de l'assemblage de la fiche, à corriger par les sessions écran avant la PR :
+`check_fetchallpages_taille_page` et son test (`LeadWorkspace.jsx:206`, `useOppositionContact.js:37`), `check_frontend_errors` et son test,
+`check_test_placement` (`EtatVideVueLeads.test.jsx`, sans la ligne « Nouveau fichier car : »). Deux sont de ce poste ou de `main` : le lanceur
+de gardes (ADEP21, rouge aussi sur `main`) et les scripts de nuit (PowerShell absent).
+
+## À faire confirmer par Reda
+
+**Signé → Froid en masse et par l'API publique.** La règle de Reda du 08/10/2026 laissait le lot sortir une fiche de « Signé » en dés-acceptant
+son devis. L'orchestrateur a demandé le refus partout : c'est fait, et cela remplace cette règle pour le passage au Froid. Si Reda confirme,
+corriger `docs/claude-memory/lead-sortie-signe-desaccepte.md`, qui dit encore l'inverse.
+
+## Deuxième verdict du vérificateur et essai n° 3
+
+| Point | État | Preuve |
+|---|---|---|
+| Puissance d'un lead signé | `GET leads/<id>/` : `conception.devis` est le devis **accepté** s'il existe, sinon le plus récent ; avec un accepté, `conception.kwc` est **sa** puissance, et `estime` n'est plus servi. Ni un brouillon ni une facture changée ne la remplacent. L'écran écrit donc « vendus ». La carte « Conception » (`ventes/conception/<lead>/`) montre toujours l'étude en cours | `tests_perf_n1_leads.py::test_la_pastille_sert_le_devis_accepte_puis_le_plus_recent` |
+| « Recalcul en cours » | `conception.calcul_en_cours: true`, clé absente au repos | `::test_la_fiche_dit_qu_un_calcul_est_en_cours` |
+| Signé → Froid | refusé dans la fiche (même en annulant un passage Froid → Signé), le lot, l'API publique et son import (409), le moteur et la synchro Odoo (sans effet). En lot : `skipped[]` porte la raison et `champ: "stage"` ; `erreurs.stage` dit « 2 fiches signées sont écartées : elles ne passent pas au Froid… » | `tests_sortie_signe_desaccepte.py` : `TestSigneVersFroidRefuse`, `TestSortieSigneMasse`, `TestSortieSigneApiPublique` |
+| Route `leads/<id>/devis-auto/` | **retirée** (D-ACRM-6) : elle n'a jamais eu d'appelant, `checkDevisAuto` n'était lue nulle part et la branche fiche l'a supprimée. La règle reste servie par la fiche, clé `devis_auto` | `tests_devis_auto.py::TestDevisAutoServi` ; `check_routes_appelees` verte, aucune exception ajoutée |
+| L5F-047 | fait : les deux reports passent par `report_touche.reporter_depuis_la_fiche` | `tests_alea_patch_atomique.py`, `tests_mry10_journal_rappel.py`, `tests_acrm_touche_atomique.py` |
+| L5F-266, remarques SS33 | toujours absentes : aucune branche `suivi` poussée ne contient `remarques_views.py` | recherche du 02/01/2027 |
+| `compteurs/` | cause trouvée et corrigée, tableau suivant | |
+
+**Pour la session liste, L5F-076** : `GET leads/kpi-premier-contact/` rend `"portee": "equipe"` (écrire « toute l'équipe ») ou `"portee": "vos_leads"`
+(écrire « vos leads »). La clé est toujours là, jamais nulle.
+
+**Pour la session moteur, « Annuler le Froid »** : aucune route n'existe, seulement le service
+`fiche_ecritures.annuler_passage_au_froid(lead, user) -> bool`. À une fiche près, l'écran peut déjà l'obtenir avec `PATCH leads/<id>/`
+`{"stage": "<étape d'avant>", "undo": true}`. Pour le lot ou le suivi, il faut une route qui appelle le service, côté suivi (L5S-089).
+
+**Pour les sessions écran** : ne plus proposer « Froid » sur une fiche signée (fiche, liste, carte, lot), et remplacer les deux tests de
+`LeadsPage.gestes.test.jsx` qui tiennent ce passage pour réussi.
+
+**Pour le plan du propriétaire du devis automatique** : « Devis auto » crée un brouillon dont l'alerte dit « ce panneau ne convient pas à cet
+onduleur ». Relevé à l'essai n° 3, non étudié ici, hors lot.
+
+### `compteurs/`, avant et après
+
+2 059 leads, 1 031 devis, trois processus. « Avant » est le code joué à l'essai n° 2 (6e66b0ddd). Une base fraîchement restaurée n'a pas de statistiques
+PostgreSQL tant que `ANALYZE` n'est pas passé : c'est là que la lenteur apparaît.
+
+| Cas | Avant | Après |
+|---|---|---|
+| seul, 7 requêtes, statistiques à jour | 16 à 20 ms | 12 ms |
+| seul, 7 requêtes, **sans statistiques** | **242 ms** | **12 ms** |
+| à l'ouverture de la liste, avec / sans statistiques | 0,07 / 0,28 s | 0,06 / 0,06 s |
+| pendant la lecture de la liste, avec / sans | 0,05 / 0,64 s | 0,07 / 0,34 s |
+| liste entière (42 pages), avec / sans | 6,2 / 19,2 s | 3,3 / 19,5 s |
+
+La requête croisait la table des leads avec elle-même : 2,1 millions de comparaisons. Les 27 à 40 s ne sont pas reproduites telles quelles, mais la
+liste sans statistiques donne déjà 19 s. **Passer `ANALYZE` sur l'ERP d'essai avant de mesurer.** La liste elle-même, les doublons et les
+recherches sont traités après cette poussée.
 
 ## Suite de l'essai à l'écran n° 2
 
@@ -45,14 +108,14 @@ acceptée), les signaux en comptaient 2 et en comptent 3, comme le cockpit et le
 | `trop_cher` | Trop cher pour lui |
 | `achete_ailleurs` | Déjà équipé |
 
-La garde `check_raisons_froid` et son test restent rouges jusqu'à ce que `frontend/src/features/crm/raisonsFroid.js` porte ces mots. Les lignes d'historique
+La garde `check_raisons_froid` est verte : l'écran de la fiche, fusionné ici, porte ces mots. Les lignes d'historique
 écrites avec les anciens mots restent lisibles et annulables.
 
 ## Demandes de la campagne suivi
 
 | Demande | État | Preuve |
 |---|---|---|
-| 1, refus Signé → Froid | fait dans la fiche et le journal d'appel (409) ; le lot et l'API publique gardent la règle du 08/10/2026 (sortir de Signé dés-accepte le devis) | `tests_sortie_signe_desaccepte.py::TestSigneVersFroidRefuse`, `tests_mry10_journal_rappel.py::test_fiche_signee_garde_ses_protections` |
+| 1, refus Signé → Froid | fait sur tous les chemins (voir en tête) | `tests_sortie_signe_desaccepte.py::TestSigneVersFroidRefuse`, `tests_mry10_journal_rappel.py::test_fiche_signee_garde_ses_protections` |
 | 2, `lead_ids` dans `leads/deleguer` | fait, lecture et écriture, 1 à 200 fiches | `tests_cad54_reattribution.py::test_la_route_ne_confie_que_les_fiches_cochees` |
 | 3, `?owner=` sur la liste | fait | `tests_yopsb13_lead_query_budget.py::LeadListeParResponsableTests` |
 | 4, liste froide | fait : le schéma annonce 30 ; `dossiers` était déjà servi | `tests_mry30_suivi_placement.py::test_lire_montre_les_dossiers_puis_en_prendre_plus_de_cinq` |
@@ -124,7 +187,8 @@ Les chemins sont relatifs à `backend/django_core/apps/crm/`.
 | 289 | fait au lot 2 | `docs/plans/PLAN_AUDIT_TRANSVERSE.md` | rien |
 | 064 | mesuré ici, pas sur l'ERP d'essai | 1 500 leads inventés, cinq recherches, six mesures chacune : médiane de 35 à 109 ms, pire cas 445 ms, requête la plus lente 17 ms ; aucun index posé | relever le temps sur l'ERP d'essai (300 ms au plus) |
 | 072 | fait | les noms retirés par le suivi (L5S-029, L5S-030) ne sont plus cités nulle part ; 18 noms de `cadence_selectors` que personne ne lisait par `selectors.py` sont retirés de cette façade ; les deux gels verts | rien |
-| 035, 036, 044, 047 | texte périmé | voir « Textes à corriger » | l'orchestrateur |
+| 047 | fait | voir en tête | rien |
+| 035, 036, 044 | texte périmé | voir « Textes à corriger » | l'orchestrateur |
 
 ## Totaux qui changent (L5F-293)
 
@@ -148,7 +212,7 @@ devis accepté), ou dernier devis refusé (le devis précédent encore valable, 
 
 - **248** : la pastille `touche_en_retard` suit maintenant ce nombre. Pendant un congé du responsable, une fiche peut donc ne plus la porter alors
   que les filtres et compteurs « en retard », qui ne lisent pas les congés personnels, la comptent encore.
-- **Demande 1** : seule la fiche (et le journal d'appel) refuse. Le chemin en deux temps reste ouvert : sortir de Signé, puis passer au Froid.
+- **Demande 1** : tous les chemins refusent. Le chemin en deux temps reste ouvert : sortir de Signé, puis passer au Froid.
 - **076** : la mention suit la portée du rôle. Un rôle sans limite de portée lit « toute l'équipe », même s'il n'est pas Directeur ; un
   commercial qui encadre compte aussi les leads de son équipe, avec la mention « vos leads ».
 - **056** : les valeurs par défaut des jetons restent dans `models.py`, comme celles de la salle de vente, car les migrations les y nomment.
@@ -180,6 +244,14 @@ Après la relecture :
 | `ast__selectors.py.json`, `facade__selectors.json` | `__all__` et 18 noms en moins | 072 |
 | `ast__views.py.json` | `LeadViewSet._next_activity_map`, `LeadViewSet.get_queryset` | PEM26 ; essai n° 2, point 1 |
 | `ast__serializers.py.json` | `LeadSerializer` | PEM26 |
+| `ast__views.py.json`, `routes__` et `permissions__LeadViewSet.json`, `_URL_A_PLAT` | `LeadViewSet.resume_associe`, routes `devis-auto` retirées (370 → 368 adresses) | devis-auto, `palier_seul` |
+| `ast__serializers.py.json` | `LeadSerializer` | devis-auto |
+| `services_split_ast.json` | `reattribuer_lead` | budget de lignes, sans effet |
+| `services_split_ast.json` | `apply_bulk_action`, `avancer_stage_lead_vers`, `update_lead_from_public_api` | refus Signé → Froid |
+
+Aucune capture HTTP n'a bougé depuis la relecture.
+
+**Un droit a changé** : `POST leads/<id>/resume-associe/` exige maintenant `crm_modifier` ; un rôle qui n'a que `crm_creer` reçoit 403.
 
 ## Lignes cochées qui portent une exception de la garde « forme du code »
 
@@ -196,9 +268,9 @@ Texte à recopier tel quel :
 - [x] **L5F-035** Sans objet : la PR 1752 est fusionnée et les captures portent déjà `exemple`. Fini quand : les captures HTTP sont vertes sur `main`. (S-08, S-47)
 - [x] **L5F-036** Tailles, budgets et numéro de migration relevés le 01/01/2027. Fini quand : prochaine migration du CRM = 0170 (`ls migrations` finit à 0169) ; `models.py` 1 975 lignes, `views.py` 596, `serializers_lead.py` 1 380, `fiche_ecritures.py` 898, `fiche_bulk.py` 773 ; budgets 15 et 16 verts. (S-08)
 - [x] **L5F-044** Sortir GPS, ville et références proches dans un mixin de `geo_views.py` (neuf) ; `locataire` reste dans `views.py`, comme l'explique l'en-tête de `geo_views.py`. (CRXB8, S-14, S-28)
-- [x] **L5F-047** Les deux reports de touche (modification d'un lead, journal d'appel) appellent le seul service `reporter_prochaine_touche`, par `fiche_ecritures.py`. Fini quand : une panne simulée du report rend toujours 500 et annule tout, dans les deux chemins (`tests_alea_patch_atomique.py`, `tests_mry10_journal_rappel.py`). (D2, S-22)
+(L5F-047 : texte d'origine gardé, la tâche est faite.)
 
-## Contrôles
+## Contrôles des poussées précédentes
 
 - **Suite** (`apps.crm`, `apps.reporting`, `apps.installations`, `apps.publicapi`) au commit `b144a5abe5`, `main` 0bf8ae9939 compris : 11 795 tests, 19 rouges.
   15 sont ceux déjà relevés sur `main` sur ce poste (pièces jointes, PDF, OCR : pas de stockage de fichiers). 3 tests de concurrence des chantiers manquent de
@@ -213,3 +285,5 @@ Texte à recopier tel quel :
   « version en vigueur » sont vertes.
 - `lint-imports` : 24 contrats tenus. `check_forme_code` : conforme. `makemigrations --check` : aucun changement. Schéma, contrats, CODEMAP et carte de l'assistant régénérés par les scripts.
 - Pas vérifié : rien n'a été joué sur l'ERP d'essai ni dans un navigateur.
+
+prêt pour refusion : 25305752e4

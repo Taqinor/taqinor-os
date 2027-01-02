@@ -717,10 +717,11 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
     from django.db.models import Count, Q
 
     from .cadence_selectors import relances_du_jour
-    from .models import Lead
     from .stages import COLD, SIGNED, STAGES
 
-    base = Lead.objects.filter(pk__in=leads.values('pk'))
+    # Le queryset lui-même, jamais rejoint à sa propre table : sans statistiques
+    # à jour, PostgreSQL croisait alors chaque lead avec tous les autres.
+    base = leads.order_by()
     if owner is not None:
         base = base.filter(owner_id=owner)
     if canal:

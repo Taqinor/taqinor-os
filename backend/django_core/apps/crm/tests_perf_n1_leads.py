@@ -630,6 +630,27 @@ class TestLecturesDeLaFicheLegeres(TestCase):
         self.assertEqual(
             [(c['nb_devis'], c['nb_chantiers']) for c in resp.data], [(3, 0)])
 
+    def test_la_pastille_sert_le_devis_accepte_puis_le_plus_recent(self):
+        from apps.ventes.models import Devis
+        plus_recent = Devis.objects.filter(lead=self.lead).order_by(
+            '-date_creation', '-id').first()
+        servi = self._lire(self.base)[0].data['conception']['devis']
+        self.assertEqual(servi['id'], plus_recent.pk)
+        accepte = Devis.objects.filter(lead=self.lead).order_by(
+            'date_creation', 'id').first()
+        Devis.objects.filter(pk=accepte.pk).update(statut=Devis.Statut.ACCEPTE)
+        from unittest import mock
+        with mock.patch('apps.ventes.domain.scenario.puissance_kwc_du_devis',
+                        side_effect=lambda d: 7.87 if d.pk == accepte.pk else 14.3), \
+                mock.patch('apps.ventes.selectors_calepinage._kwc_de_la_conception',
+                           return_value=(14.3, True)):
+            conception = self._lire(self.base)[0].data['conception']
+        servi = conception['devis']
+        self.assertEqual((servi['id'], servi['statut']), (accepte.pk, 'accepte'))
+        # Le chiffre signé, pas celui du brouillon ni du recalcul.
+        self.assertEqual((conception['kwc'], servi['kwc']), (7.87, 7.87))
+        self.assertNotIn('estime', conception)
+
     def test_la_fiche_dit_qu_un_calcul_est_en_cours(self):
         from unittest import mock
 

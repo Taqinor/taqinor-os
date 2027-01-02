@@ -235,11 +235,11 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             })
         return Response(serializer.data)
 
-    #: Lectures annexes de la fiche qui ne lisent ni les devis du lead ni les
+    #: Lectures (annexes de la fiche, compteurs) qui ne lisent ni les devis ni les
     #: annotations de la liste : elles ne les chargent pas.
     LECTURES_SANS_DEVIS = frozenset({
         'historique', 'jalons_devis', 'points_contact', 'duplicates',
-        'client_match', 'visites', 'references_proches'})
+        'client_match', 'visites', 'references_proches', 'compteurs'})
 
     def get_queryset(self):
         # PEM21 — société puis portée, sauf quand SA fiche d'exemple est ouverte.

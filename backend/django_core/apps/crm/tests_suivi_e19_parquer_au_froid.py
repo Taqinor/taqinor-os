@@ -30,7 +30,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
-from apps.crm import horaires, stages, cadence_plan
+from apps.crm import activity, horaires, stages, cadence_plan
 from apps.crm.cadence_reperes import (
     CHAMP_MISE_AU_FROID, MOTIF_PARQUE_AU_FROID, MOTIF_PASSE_EN_FROID)
 from apps.crm.controle_listes import mises_au_froid
@@ -276,8 +276,10 @@ class ParquerAuFroidTests(TestCase):
         Lead.objects.filter(pk=self.lead.pk).update(
             perdu=False, stage=stages.FOLLOW_UP)
         refuse()  # déjà ressortie
-        Lead.objects.filter(pk=self.lead.pk).update(stage=stages.SIGNED)
-        self._au_froid_par('suivi')
+        # Une ligne « Signé → Froid » d'avant le refus du 02/01/2027.
+        Lead.objects.filter(pk=self.lead.pk).update(stage=stages.COLD)
+        activity.log_bulk_change(
+            self.lead, self.acteur, 'stage', stages.SIGNED, stages.COLD)
         refuse()  # venait de « Signé »
         self.lead.activites.filter(field='stage').delete()
         refuse()  # née au Froid : aucune ligne à défaire
