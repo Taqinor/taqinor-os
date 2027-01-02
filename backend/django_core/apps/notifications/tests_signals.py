@@ -797,6 +797,57 @@ class TraiteesTests(SocleRoles):
         autre.refresh_from_db()
         self.assertIsNone(autre.terminee_le)
 
+    def test_une_intervention_partie_ou_annulee_quitte_la_liste(self):
+        """SEM-26 — sept interventions faites restaient « À faire »."""
+        from apps.installations.models import Installation, Intervention
+        chantier = Installation.objects.create(
+            company=self.company, reference='CH-26',
+            client=Client.objects.create(company=self.company, nom='Essai'))
+        partie, annulee, restante = [Intervention.objects.create(
+            company=self.company, installation=chantier) for _ in range(3)]
+        Notification.objects.all().delete()
+        for interv in (partie, annulee, restante):
+            for type_ in (EventType.INTERVENTION_ASSIGNEE,
+                          EventType.INTERVENTION_REPLANIFIEE):
+                self.prevenir(
+                    self.directeur, type_, f'/interventions?id={interv.pk}')
+        siennes = self.recues(self.directeur).filter(
+            terminee_le__isnull=True).order_by('pk')
+        self.assertEqual(  # la dernière dit la nouvelle date
+            set(siennes.values_list('event_type', flat=True)),
+            {EventType.INTERVENTION_REPLANIFIEE})
+        partie.statut = Intervention.Statut.EN_ROUTE
+        partie.save(update_fields=['statut'])
+        annulee.annulee = True
+        annulee.save()
+        restante.statut = Intervention.Statut.PRETE
+        restante.save()
+        self.assertEqual(
+            [ligne.dossier for ligne in siennes.all()],
+            [f'intervention:{restante.pk}'])
+
+    def test_une_visite_suit_son_etat(self):
+        from apps.visites.models import VisiteTerrain
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead)
+        Notification.objects.all().delete()
+        lien = f'/visites/{visite.pk}'
+        statut = VisiteTerrain.Statut
+        self.prevenir(
+            self.directeur, EventType.VISITE_TERRAIN_ASSIGNEE, lien)
+        visite.statut = statut.EN_COURS
+        visite.save(update_fields=['statut'])
+        self.assertEqual(self.ouvertes(self.directeur), set())
+        self.prevenir(
+            self.directeur, EventType.VISITE_TERRAIN_A_VALIDER, lien)
+        visite.statut = statut.TERMINEE
+        visite.save()
+        self.assertEqual(self.ouvertes(self.directeur),
+                         {EventType.VISITE_TERRAIN_A_VALIDER})
+        visite.statut = statut.VALIDEE
+        visite.save()
+        self.assertEqual(self.ouvertes(self.directeur), set())
+
     def test_un_prospect_retire_quitte_la_liste_de_son_ancien_responsable(self):
         """SEM-05 — ses lignes ouvraient « lead introuvable »."""
         self.lead.owner = self.commercial

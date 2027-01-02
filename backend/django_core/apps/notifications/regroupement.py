@@ -55,7 +55,12 @@ SANS_CONTACT = frozenset({
 })
 #: SEM-23 — « Non ouverte depuis 24 h » puis « Ouverte mais non signée,
 #: appelez » sur le même devis : la dernière dit où il en est.
-SE_REMPLACENT = (SANS_CONTACT, frozenset({EventType.DEVIS_NUDGE_DUE}))
+#: SEM-26 — de même une intervention confiée, puis déplacée, puis annulée.
+SE_REMPLACENT = (
+    SANS_CONTACT, frozenset({EventType.DEVIS_NUDGE_DUE}),
+    frozenset({EventType.INTERVENTION_ASSIGNEE,
+               EventType.INTERVENTION_REPLANIFIEE,
+               EventType.INTERVENTION_ANNULEE}))
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
 TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
