@@ -39,6 +39,7 @@ import {
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
 } from './peConstants'
 import SettingsSidebar from './SettingsSidebar'
+import { useOngletVisible } from './droitsOnglets'
 import { usePagesConsultation } from './etatSysteme'
 import { estUnReglage, lireReglage } from './valeursReglages'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
@@ -136,7 +137,8 @@ export default function ParametresEntreprise() {
   // + XPLT23 (confidentialité) + ODX5 (applications).
   // PEM50 — l'onglet « Démo » n'a de contenu que sur une société de démonstration.
   const estDemo = useSelector(s => Boolean(s.auth?.user?.company_est_demo))
-  const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t.key !== 'demo_onboarding')
+  const visible = useOngletVisible()
+  const allTabs = TOUS_LES_ONGLETS.filter(t => (estDemo || t.key !== 'demo_onboarding') && visible(t.key))
   // TP-19 — la section ouverte EST celle de l'adresse (`?onglet=<clé>`, liens
   // déjà partagés) : Retour et Avancer la changent. Absente, inconnue ou non
   // proposée : « societe ». Le chemin ne bouge pas, la garde de saisie non plus.
