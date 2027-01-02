@@ -93,6 +93,20 @@ async function attendreVerdict() {
 }
 
 describe('ControleSuiviPanel — en-tête et chargement', () => {
+  it.each([
+    ['servie', CONTROLE.exceptions.en_retard.regle],
+    ['nulle', null],
+  ])('R3 la règle du retard %s : écrite dans le bloc des retards, ou rien', async (_cas, regle) => {
+    const { exceptions } = CONTROLE
+    crmApi.getControleSuivi.mockResolvedValue(variante({ exceptions: { ...exceptions, en_retard: { ...exceptions.en_retard, regle } } }))
+    // Le bloc des retards n'existe que sur la page (`?vue=controle`).
+    render(<MemoryRouter><ControleSuiviPanel pleine /></MemoryRouter>)
+    const bloc = await screen.findByTestId('controle-nuit')
+    expect(CONTROLE.exceptions.en_retard.regle).toBeTruthy()
+    if (regle) expect(bloc).toHaveTextContent(regle)
+    else expect(bloc).not.toHaveTextContent(CONTROLE.exceptions.en_retard.regle)
+  })
+
   it('appelle le serveur avec la période par défaut (14 jours), sans commercial', async () => {
     monter()
     await attendreVerdict()
