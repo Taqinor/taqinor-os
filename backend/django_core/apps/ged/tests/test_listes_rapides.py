@@ -33,7 +33,8 @@ class ListesRapidesTests(SocieteAvecTousLesRoles):
             self.piece(piste)
             DocumentTagAssignment.objects.create(company=self.co, document=doc, tag=etiquette)
             FavoriGed.objects.create(company=self.co, utilisateur=qui, document=doc)
-            PartageGed.objects.create(company=self.co, document=doc, token=f'jeton-{self.numero}', created_by=self.auteur)
+            PartageGed.objects.create(
+                company=self.co, document=doc, token=f'jeton-{self.numero}', created_by=self.auteur)
             demande = services.demander_signature(
                 doc, signataire_nom='A', signataire_email='', company=self.co, notifier=False)
             for nom in ('Alice', 'Karim'):

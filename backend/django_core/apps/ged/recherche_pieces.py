@@ -98,9 +98,12 @@ class ClientDesDocumentsMixin:
     """DT-44 — la liste des documents dit le client de chacun, lu en une fois
     pour la page, et seulement s'il tient à une fiche que l'on peut ouvrir."""
 
-    @portee_memorisee()
-    def list(self, request, *args, **kwargs):
-        return super().list(request, *args, **kwargs)
+    def dispatch(self, request, *args, **kwargs):
+        # Pas `list` : la redéfinir sortirait la liste du contrat d'API versionné.
+        if request.method != 'GET':
+            return super().dispatch(request, *args, **kwargs)
+        with portee_memorisee():
+            return super().dispatch(request, *args, **kwargs)
 
     def paginate_queryset(self, queryset):
         page = super().paginate_queryset(queryset)

@@ -63,7 +63,7 @@ describe('GedSearch — ce que la recherche trouve', () => {
     await userEvent.click(screen.getByRole('button', { name: /^FAC-202701-0007.pdf, / }))
     expect(onOpenDocument).toHaveBeenCalledWith({ id: 2, nom: 'FAC-202701-0007.pdf' }, [{ id: 2, nom: 'FAC-202701-0007.pdf' }])
     await userEvent.click(screen.getByRole('button', { name: /^facade.jpg, / }))
-    expect(await screen.findByRole('img', { name: /^facade.jpg, / })).toHaveAttribute('src', '/x/9')
+    expect(await screen.findByRole('img', { name: 'facade.jpg' })).toHaveAttribute('src', '/x/9')
   })
 
   it('MQ-6 — un document trouvé se partage de la ligne, par ceux qui envoient des liens', async () => {

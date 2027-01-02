@@ -724,7 +724,7 @@ function NouvelleVersionDialog({ document: doc, onClose, onDone }) {
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
-          <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp"
+          <FileUpload aria-label="Nouveau fichier" tabIndex={-1} accept="application/pdf,image/png,image/jpeg,image/webp"
             maxSize={10 * 1024 * 1024}
             onFiles={(files) => setFile(files[0] || null)}
             onReject={(rej) => toast.error(rej[0]?.error || 'Fichier refusé.')} />

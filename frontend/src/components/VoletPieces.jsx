@@ -120,7 +120,7 @@ export default function VoletPieces({ model, id, onChange }) {
 
   return (
     <section aria-label="Pièces" className="flex flex-col gap-3">
-      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
+      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} aria-label="Fichiers à joindre" tabIndex={-1} multiple busy={envois.enCours} />}
       <SuiviEnvois envois={envois} onRelier={peutLier ? (doc) => relier(doc, model, { id, label: 'cette fiche' }) : null} />
       <NomsProposes noms={noms} />
       {peutLier && (
