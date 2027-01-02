@@ -344,6 +344,19 @@ describe('Suivi des envois', () => {
     expect(c.getByText(/Nouvel essai sur le téléphone, sinon par e-mail à partir de .*, essai 2 sur 3\./)).toBeInTheDocument()
   })
 
+  it('montre cinq envois, puis les autres, et réunit les canaux non prévus en une phrase', async () => {
+    const muet = canal('non_envoye', 'pas prévu pour ce type')
+    servir(...[1, 2, 3, 4, 5, 6, 7].map((id) => ligne(id, { push: muet, email: muet })))
+    afficher(<NotificationsAdminSection />)
+    const c = await carte()
+    expect(await c.findAllByText('Pas prévu pour ce type : téléphone, e-mail.')).toHaveLength(5)
+    expect(c.queryByText('Non envoyée')).toBeNull()
+    await userEvent.click(c.getByRole('button', { name: 'Voir les précédentes' }))
+    expect(c.getAllByText(/Salma Idrissi/)).toHaveLength(7)
+    expect(c.queryByRole('button', { name: 'Voir les précédentes' })).toBeNull()
+    expect(apiMock.suivi).toHaveBeenCalledTimes(1)
+  })
+
   it('filtre les ratées, lit la suite, et dit une panne', async () => {
     apiMock.suivi.mockResolvedValue({ data: { lignes: [ligne(9)], suite: true } })
     afficher(<NotificationsAdminSection />)

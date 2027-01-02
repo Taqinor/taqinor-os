@@ -28,6 +28,7 @@ from apps.roles.models import Role
 from authentication.models import Company
 from testkit.time import frozen
 
+from . import envois
 from .digests import daily_digest, weekly_digest
 from .envois import COUPE, INTERROMPU, relayer
 from .liens import lien_suivi
@@ -528,6 +529,14 @@ class SuiviDesEnvoisTests(TestCase):
         self.assertEqual([rep.status_code for rep in refus], [404, 404])
         self.assertEqual(refus[0].data['detail'], refus[1].data['detail'])
         self.assertNotIn('lignes', refus[0].data)
+
+    def test_un_canal_reste_muet_expres_n_est_pas_dit_envoye(self):
+        ligne = self.prevenir()
+        for motif in (envois.TELEPHONE, envois.DEJA_SONNE):
+            envois.noter(ligne, email=(envois.PARTI, motif))
+            (vue,) = self.suivi()
+            self.assertEqual(vue['email'], {
+                'etat': 'non_envoye', 'le': None, 'motif': motif})
 
     def test_partie_puis_vue_puis_ouverte_dans_la_cloche(self):
         ligne = self.prevenir()

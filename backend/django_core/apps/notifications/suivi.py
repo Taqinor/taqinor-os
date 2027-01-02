@@ -17,6 +17,8 @@ PAR_PAGE = 30
 EN_SECOURS = 'gardé en secours'
 PAS_PREVU = 'pas prévu pour ce type'
 AU_RESUME = 'compté dans le résumé du jour'
+#: F2, F3 : ce canal s'est tu exprès. « Envoyée » serait faux.
+TUS = (envois.TELEPHONE, envois.DEJA_SONNE)
 TOUT, ECHECS, ATTENTE = 'tout', 'echecs', 'attente'
 FILTRES = {
     TOUT: Q(),
@@ -63,6 +65,8 @@ def _envoi(ligne, canal):
         return {'etat': etat, 'le': ligne.programmee_pour, 'motif': ''}
     if envoi.get('ouvert_le'):
         return {'etat': 'ouvert', 'le': envoi['ouvert_le'], 'motif': ''}
+    if envoi['motif'] in TUS:
+        return {'etat': 'non_envoye', 'le': None, 'motif': envoi['motif']}
     return {'etat': envoi['etat'], 'le': envoi['le'], 'motif': envoi['motif']}
 
 
