@@ -775,6 +775,7 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
             qs = qs.filter(Q(delegant=user) | Q(suppleant=user))
         return qs
 
+    @transaction.atomic
     def perform_create(self, serializer):
         user = self.request.user
         # Un palier limité ne peut déléguer que POUR LUI-MÊME (jamais au nom
@@ -790,6 +791,10 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
                     'Vous ne pouvez ni déléguer à la place du Directeur, ni '
                     'vous donner vous-même la délégation de quelqu’un.')
             serializer.save(company=user.company, delegant=delegant)
+        delegation = serializer.instance
+        services.journaliser_delegation(
+            user, delegation.pk, 'créé',
+            new=services.resume_delegation(delegation))
 
     def _exiger_le_delegant(self, delegation):
         """Le remplaçant ne prolonge ni ne transfère le droit reçu."""
@@ -799,13 +804,24 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
                 'Seule la personne remplacée, ou le Directeur, peut changer '
                 'cette délégation.')
 
+    @transaction.atomic
     def perform_update(self, serializer):
         self._exiger_le_delegant(serializer.instance)
+        avant = services.resume_delegation(serializer.instance)
         super().perform_update(serializer)
+        apres = services.resume_delegation(serializer.instance)
+        if apres != avant:
+            services.journaliser_delegation(
+                self.request.user, serializer.instance.pk, 'modifié',
+                old=avant, new=apres)
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         self._exiger_le_delegant(instance)
+        pk, avant = instance.pk, services.resume_delegation(instance)
         super().perform_destroy(instance)
+        services.journaliser_delegation(
+            self.request.user, pk, 'supprimé', old=avant)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -110,6 +110,26 @@ def resume_webhook(trigger):
             f'HMAC {masquer_secret(trigger.hmac_secret) or "aucun"}')
 
 
+def resume_delegation(delegation):
+    """« Qui remplace qui, du … au … » pour le journal (heure de la société)."""
+    from django.utils import timezone
+
+    from apps.parametres.journal_lisible import nom_de
+
+    def jour(moment):
+        return f'{timezone.localtime(moment):%d/%m/%Y à %H:%M}'
+    return (f'{nom_de(delegation.suppleant)} remplace '
+            f'{nom_de(delegation.delegant)} du {jour(delegation.date_debut)} '
+            f'au {jour(delegation.date_fin)}')
+
+
+def journaliser_delegation(user, pk, geste, old=None, new=None):
+    """La ligne du journal d'un remplacement pour les approbations."""
+    journaliser_config(
+        user, f'delegation:{pk}', f"Remplacement d'approbation {geste}",
+        old=old, new=new)
+
+
 class ApprovalError(Exception):
     """Erreur métier FR destinée à être renvoyée telle quelle en 400."""
 
