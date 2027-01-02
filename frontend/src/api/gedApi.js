@@ -48,6 +48,7 @@ const gedApi = {
     if (description) fd.append('description', description)
     return api.post('/ged/documents/televerser/', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: DELAI_FICHIER_MS,
     })
   },
 

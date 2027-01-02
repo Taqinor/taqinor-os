@@ -10,6 +10,7 @@ from collections.abc import Mapping
 
 from django.db import models
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema, extend_schema_view, inline_serializer,
@@ -3109,7 +3110,7 @@ class ModeleDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet)
                 status=status.HTTP_503_SERVICE_UNAVAILABLE)
         safe_name = nom_fichier_sur(modele.nom or 'document')
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
-        resp['Content-Disposition'] = f'attachment; filename="{safe_name}.pdf"'
+        resp['Content-Disposition'] = content_disposition_header(True, f'{safe_name}.pdf')
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 
@@ -3313,8 +3314,7 @@ class DemandeSignatureDocumentViewSet(CorpsObjetMixin, TenantMixin,
                 status=status.HTTP_404_NOT_FOUND)
         safe_name = nom_fichier_sur(demande.document.nom or 'document')
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
-        resp['Content-Disposition'] = (
-            f'attachment; filename="{safe_name}-signe.pdf"')
+        resp['Content-Disposition'] = content_disposition_header(True, f'{safe_name}-signe.pdf')
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 
@@ -4024,9 +4024,8 @@ class AnnotationDocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelView
         except ValueError as exc:  # PDF inexploitable → 409 (api-fuzz-full)
             return reponse_valeur_ou_409(exc)
         response = HttpResponse(out_bytes, content_type='application/pdf')
-        response['Content-Disposition'] = (
-            f'attachment; filename="{nom_fichier_sur(version.filename or "annote")}'
-            '-annote.pdf"')
+        response['Content-Disposition'] = content_disposition_header(
+            True, f'{nom_fichier_sur(version.filename or "annote")}-annote.pdf')
         return response
 
 

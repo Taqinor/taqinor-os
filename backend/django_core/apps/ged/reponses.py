@@ -1,5 +1,6 @@
 """Réponses HTTP qui servent un fichier de la GED (aperçu, partage, signature)."""
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 
 # GED20 — Formats affichables inline (PDF, images, texte). Tout le reste →
 # téléchargement forcé (attachment). Partagé entre l'aperçu authentifié (GED14)
@@ -18,7 +19,9 @@ def reponse_fichier(data, mime, disposition, nom, *, cadre=False, sandbox=True):
     cadre de NOTRE site (DT-15) ; sans lui, le « jamais en cadre » du réglage
     général laissait l'aperçu d'un PDF vide. ``sandbox`` : ADOC8."""
     resp = HttpResponse(data, content_type=mime)
-    resp['Content-Disposition'] = f'{disposition}; filename="{nom}"'
+    # Un nom arabe écrit tel quel rendait l'en-tête ENTIER illisible : le
+    # fichier arrivait sans son nom ni son extension.
+    resp['Content-Disposition'] = content_disposition_header(disposition == 'attachment', nom)
     resp['X-Content-Type-Options'] = 'nosniff'
     if sandbox:
         resp['Content-Security-Policy'] = 'sandbox'

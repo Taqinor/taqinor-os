@@ -12,6 +12,7 @@ from django.db import models
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
@@ -1298,7 +1299,7 @@ class AttachmentViewSet(RestaurationPieceMixin, RenommerPieceMixin, ParsersParAc
             data, content_type=att.mime or 'application/octet-stream')
         nom = nom_lu(att, request.user)
         safe_name = (nom or 'fichier').replace('"', '')
-        resp['Content-Disposition'] = f'inline; filename="{safe_name}"'
+        resp['Content-Disposition'] = content_disposition_header(False, safe_name)
         resp['X-Content-Type-Options'] = 'nosniff'
         return resp
 
