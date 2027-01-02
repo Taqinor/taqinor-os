@@ -14,6 +14,7 @@ from authentication.role_tiers import exiger_role_pas_plus_large
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsAnyRole)
 from apps.parametres.models import SettingsAuditLog
+from core.passe_outre import exiger_ecriture_role
 from .models import Role
 from .permissions_registre import ALL_PERMISSIONS
 from .serializers import RoleSerializer
@@ -94,6 +95,12 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         return super().get_queryset().prefetch_related('users')
+
+    def get_object(self):
+        role = super().get_object()
+        if self.action in ('update', 'partial_update', 'destroy'):
+            exiger_ecriture_role(self.request.user, role)
+        return role
 
     def finalize_response(self, request, response, *args, **kwargs):
         # ENF11 — une erreur négociée en ``?format=csv`` (revue d'accès) est

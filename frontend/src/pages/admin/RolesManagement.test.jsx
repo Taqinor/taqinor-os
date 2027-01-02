@@ -329,6 +329,19 @@ describe('RolesManagement — rôle plus large que le sien', () => {
   })
 })
 
+describe('RolesManagement — le rôle « Directeur » et ses copies', () => {
+  it('un Administrateur les lit avec la raison, sans pouvoir y toucher', async () => {
+    const raison = 'Ce rôle porte les pouvoirs du Directeur : seul un Directeur le modifie ou le supprime. Vous pouvez le lire.'
+    rolesApiMock.getRoles.mockResolvedValue({ data: [
+      { ...ROLES[0], nom: 'Co-gérant', permissions: ['crm_voir', 'passe_outre_directeur'], refus_gestion: raison }, ROLES[2]] })
+    const user = userEvent.setup()
+    renderPage({ role: 'admin' })
+    await ouvrir(user, 'Co-gérant')
+    expect(screen.getByText(raison)).toBeInTheDocument()
+    for (const nom of ['Modifier', 'Supprimer']) expect(screen.queryByRole('button', { name: nom })).toBeNull()
+  })
+})
+
 describe('RolesManagement — qui porte ce rôle (TR-33)', () => {
   it('compte les actifs, les inactifs à part ; le clic montre les noms, chacun mène à sa fiche', async () => {
     rolesApiMock.getRoles.mockResolvedValue({ data: [{
