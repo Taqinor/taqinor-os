@@ -48,7 +48,7 @@ test('la section est câblée sur l’onglet « tarification » de Paramètres >
   // AERR72 — la section visitée reste montée (masquée) hors de son onglet :
   // affichée sur l'onglet « tarification », jamais montée avant sa visite.
   assert.match(HOST, /<SectionGardee actif=\{tab === 'tarification'\} vue=\{vues\.tarification\}><TarificationSection \/><\/SectionGardee>/)
-  assert.match(HOST, /return \(actif \|\| vue\) \? <div hidden=\{!actif\}>\{children\}<\/div> : null/)
+  assert.match(HOST, /return \(actif \|\| vue\) \? <div hidden=\{!actif\}[^>]*>\{children\}<\/div> : null/)
 })
 
 test('parametresApi expose getTariffSettings/updateTariffSettings', () => {

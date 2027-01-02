@@ -12,6 +12,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const read = (...p) => readFileSync(join(HERE, ...p), 'utf8')
 const API = read('..', '..', 'api', 'notificationsApi.js')
 const SECTION = read('NotificationsAdminSection.jsx')
+const ANNONCES = read('..', '..', 'features', 'notifications', 'admin', 'Annonces.jsx')
 const CONST = read('peConstants.js')
 const PARAMS = read('ParametresEntreprise.jsx')
 
@@ -27,12 +28,12 @@ test('notificationsApi expose les 4 surfaces admin', () => {
 test('la section couvre les 4 panneaux', () => {
   assert.match(SECTION, /function RoutingRulesPanel/)
   assert.match(SECTION, /function CalendrierPanel/)
-  assert.match(SECTION, /function AnnoncesPanel/)
+  assert.match(SECTION, /<AnnoncesPanel/)
   assert.match(SECTION, /function WhatsAppTemplatesPanel/)
   // Actions clés câblées.
   assert.match(SECTION, /notificationsApi\.saveRoutingRule\(null,/)
   assert.match(SECTION, /notificationsApi\.saveWorkingHours\(/)
-  assert.match(SECTION, /notificationsApi\.publierAnnonce\(/)
+  assert.match(ANNONCES, /notificationsApi\.publierAnnonce\(/)
   assert.match(SECTION, /notificationsApi\.submitWhatsAppTemplate\(/)
   assert.match(SECTION, /notificationsApi\.decisionWhatsAppTemplate\(/)
 })
