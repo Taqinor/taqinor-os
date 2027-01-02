@@ -27,7 +27,7 @@ import { Component as ContratsMaintenance } from './ContratsMaintenance.jsx'
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 const store = configureStore({
-  reducer: { auth: (s = { role_nom: 'Responsable', permissions: [] }) => s },
+  reducer: { auth: (s = { role_nom: 'Responsable', role: 'responsable', permissions: [] }) => s },
 })
 
 describe('ContratsMaintenance ASAV74 — plus de facturation récurrente promise', () => {

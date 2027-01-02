@@ -12,6 +12,12 @@ const sav = vi.hoisted(() => ({
   getSlaSettings: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../api/savApi', () => ({ default: sav }))
+const records = vi.hoisted(() => ({ uploadAttachment: vi.fn() }))
+vi.mock('../../api/recordsApi', () => ({ default: records }))
+// jsdom ne décode aucune image : la compression ne se terminerait jamais.
+vi.mock('../../ui/file-utils', async (importActual) => ({
+  ...(await importActual()), compressImage: (f) => Promise.resolve(f),
+}))
 
 /* APX31 — ce panneau a rejoint le kit : le <select> natif du choix de modele est
    devenu un Radix Select, que jsdom n'ouvre pas de facon fiable (portail +
@@ -115,5 +121,72 @@ describe('TicketWorksheetPanel (WIR119)', () => {
     render(<TicketWorksheetPanel ticketId={1} />)
     expect(await screen.findByText(/ne sont pas activées/)).toBeInTheDocument()
     expect(sav.getTicketWorksheet).not.toHaveBeenCalled()
+  })
+})
+
+describe('TicketWorksheetPanel — points d\'entretien (D6 / XS-F19)', () => {
+  const CHAMPS = [
+    { cle: 'debit', libelle: 'Débit relevé', type: 'point' },
+    { cle: 'debit_m3', libelle: 'Débit en pompage', type: 'mesure', unite: 'm³/h', requis: true },
+  ]
+  const reponse = (valeurs, plus = {}) => ({ data: { id: 8, ticket: 1, modele: 3, modele_nom: 'Entretien pompage',
+    valeurs, complete: false, champs_requis_manquants: [], precedente: null, ...plus } })
+  const ouvrir = async (valeurs = {}, plus = {}) => {
+    sav.getTicketWorksheet.mockResolvedValue(reponse(valeurs, plus))
+    sav.getWorksheetModeles.mockResolvedValue({ data: [
+      { id: 3, nom: 'Entretien pompage', actif: true, champs: CHAMPS }] })
+    render(<TicketWorksheetPanel ticketId={1} />)
+    return screen.findByRole('radiogroup', { name: 'Débit relevé' })
+  }
+
+  it('trois choix ; la photo ou la mesure n\'est demandée que sur une anomalie', async () => {
+    const user = userEvent.setup()
+    await ouvrir()
+    const radios = screen.getAllByRole('radio')
+    expect(radios.map((r) => r.textContent)).toEqual(['Bon', 'Anomalie', 'Sans objet'])
+    radios.forEach((r) => expect(r).toHaveClass('min-h-11'))
+    expect(radios[0]).toHaveAttribute('tabindex', '0')
+    expect(screen.queryByRole('button', { name: 'Ajouter une photo' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Anomalie' }))
+    expect(screen.getByRole('radio', { name: 'Anomalie' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('button', { name: 'Ajouter une photo' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Mesure')).toBeInTheDocument()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('radio', { name: 'Sans objet' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByLabelText('Mesure')).toBeNull()
+  })
+
+  it('« Terminer la visite » envoie le point et dit ce que le serveur refuse', async () => {
+    const refus = 'Débit relevé : ajoutez une photo ou une mesure.'
+    sav.updateTicketWorksheet.mockRejectedValue({ response: { status: 400, data: { detail: refus } } })
+    const user = userEvent.setup()
+    await ouvrir()
+    await user.click(screen.getByRole('radio', { name: 'Anomalie' }))
+    await user.click(screen.getByRole('button', { name: 'Terminer la visite' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(refus)
+    expect(sav.updateTicketWorksheet).toHaveBeenCalledWith(
+      1, { valeurs: { debit: { etat: 'anomalie' } }, complete: true })
+  })
+
+  it('la photo est jointe au ticket puis citée par le point', async () => {
+    records.uploadAttachment.mockResolvedValue({ data: { id: 55 } })
+    sav.updateTicketWorksheet.mockResolvedValue(reponse({ debit: { etat: 'anomalie', photo: 55 } }))
+    const user = userEvent.setup()
+    await ouvrir()
+    await user.click(screen.getByRole('radio', { name: 'Anomalie' }))
+    const fichier = new File(['x'], 'fuite.jpg', { type: 'image/jpeg' })
+    await user.upload(screen.getByLabelText('Photo : Débit relevé'), fichier)
+    expect(await screen.findByText('Photo jointe')).toBeInTheDocument()
+    expect(records.uploadAttachment).toHaveBeenCalledWith('sav.ticket', 1, fichier)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(sav.updateTicketWorksheet).toHaveBeenCalledWith(
+      1, { valeurs: { debit: { etat: 'anomalie', photo: 55 } } }))
+  })
+
+  it('montre sous chaque point et mesure la dernière visite, avec sa date', async () => {
+    await ouvrir({}, { precedente: { complete_le: '2026-03-12T10:00:00Z',
+      valeurs: { debit: { etat: 'anomalie', mesure: '9' }, debit_m3: 14 } } })
+    expect(screen.getByText('Le 12/03/2026 : Anomalie, 9')).toBeInTheDocument()
+    expect(screen.getByText('Le 12/03/2026 : 14 m³/h')).toBeInTheDocument()
   })
 })

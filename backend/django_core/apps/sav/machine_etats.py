@@ -15,8 +15,8 @@ Règles (gardes) :
   contrairement au PATCH libre d'avant YDOCF1.
 - Une réouverture (RESOLU/CLOTURE → un statut ouvert) reste permise : c'est le
   chemin XSAV11 existant, comptabilisé par ``Ticket.reopen_count`` côté vue.
-- ``cloture`` est un état sans transition sortante dans CE graphe (la
-  réouverture est gérée explicitement, pas comme une transition « normale »).
+- ``cloture`` ne sort que par une réouverture (vers ``en_cours``, ``nouveau``
+  ou ``planifie``), déclarée dans CE graphe.
 
 Ce module ne dépend que du modèle ``Ticket`` de cette même app (foundation
 interne, aucun import cross-app) et n'effectue qu'une seule écriture
@@ -126,10 +126,20 @@ def changer_statut(ticket, statut_cible, *, persister=True, systeme=False):
         return ticket
 
     if not transition_permise(statut_courant, statut_cible, systeme=systeme):
+        S = _statuts()
+        if statut_cible == S.RESOLU and statut_courant in (
+                S.NOUVEAU, S.PLANIFIE):
+            raise TransitionInterdite(
+                f"Ce ticket est encore « {S(statut_courant).label} » : "
+                "démarrez-le d'abord (statut « En cours »), puis résolvez-le. "
+                "Réglé sans visite ? Choisissez « À distance ».")
+        noms = dict(S.choices)  # jamais un code interne à l'écran
+        permis = [nom for code, nom in S.choices if code in statuts_suivants(ticket)]
         raise TransitionInterdite(
             f"Transition de statut interdite : "
-            f"« {statut_courant} » → « {statut_cible} ». "
-            f"Statuts permis : {', '.join(statuts_suivants(ticket)) or 'aucun'}."
+            f"« {noms.get(statut_courant, statut_courant)} » → "
+            f"« {noms.get(statut_cible, statut_cible)} ». "
+            f"Statuts permis : {', '.join(permis) or 'aucun'}."
         )
 
     ticket.statut = statut_cible

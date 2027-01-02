@@ -14,6 +14,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client
 from apps.sav.models import Ticket
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, trancher)
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
 from authentication.models import Company
@@ -44,6 +46,7 @@ class CreerDevisProduitsTests(TestCase):
             company=self.a, reference='SAV-ASEC35-1', client=self.client_a,
             type=Ticket.Type.CORRECTIF,
             sous_garantie=Ticket.SousGarantie.NON, created_by=self.user)
+        trancher(self.ticket, **A_PAYER)
         self.url = f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/'
 
     def _post(self, produit_id):

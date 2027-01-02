@@ -26,7 +26,7 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailM
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMocks.js')).axiosMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { ticketStore } from './__tests__/ticketDetailMocks.js'
 
 afterEach(() => { cleanup(); serveur.patchs.length = 0 })
@@ -44,7 +44,7 @@ describe('TicketDetail — ASAV41 coût interne en lecture seule', () => {
     expect(screen.queryByLabelText(/Coût \(interne\)/)).toBeNull()
     expect(screen.queryByText('Coût (interne)')).toBeNull()
     fireEvent.change(screen.getByDisplayValue('avant'), { target: { value: 'après' } })
-    fireEvent.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(serveur.patchs).toHaveLength(1))
     expect('cout' in serveur.patchs[0]).toBe(false)
     expect(serveur.ticket.description).toBe('après')

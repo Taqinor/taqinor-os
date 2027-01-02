@@ -166,7 +166,10 @@ class DemandeTicketLiaisonTests(TestCase):
             ticket=self.faux_ticket_c1)
         tickets = f'/api/django/sav/tickets/{self.bon_ticket_c1.id}/'
         for geste in ('demarrer', 'resoudre'):
-            res = self.api.post(f'{tickets}{geste}/', {}, format='json')
+            # SAV : résoudre exige une cause et un remède, ou leur motif.
+            corps = ({'motif_cause': 'essai', 'motif_remede': 'essai'}
+                     if geste == 'resoudre' else {})
+            res = self.api.post(f'{tickets}{geste}/', corps, format='json')
             self.assertEqual(res.status_code, 200, res.content)
         relu = self.api.get(f'{RACINE}{self.demande.id}/')
         self.assertEqual(relu.json()['statut'],

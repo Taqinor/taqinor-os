@@ -17,6 +17,7 @@ from apps.installations.models import Installation, Intervention
 from apps.notifications.models import Notification
 from apps.sav import tasks
 from apps.sav.models import SavSlaSettings, Ticket, TicketActivity
+from apps.sav.tests_ydocf1 import cause_et_remede
 
 User = get_user_model()
 
@@ -54,7 +55,8 @@ class BalayagesSavTests(TestCase):
             company=company, reference=f'SAV-ASAV33-{self.n}',
             client=company._client, installation=company._inst,
             type=Ticket.Type.CORRECTIF, statut=statut,
-            technicien_responsable=company._tech, created_by=company._tech)
+            technicien_responsable=company._tech, created_by=company._tech,
+            **cause_et_remede(company))
         Ticket.objects.filter(pk=t.pk).update(**champs)
         t.refresh_from_db()
         return t
@@ -176,6 +178,8 @@ class BalayagesSavTests(TestCase):
         from apps.installations.models import (
             ConsommationLigne, MaterielConsommation,
         )
+        from apps.sav.tests_asav2_decision_facturation import (
+            A_PAYER, trancher)
         from apps.stock.models import Produit
         fusible = Produit.objects.create(
             company=self.active, nom='Fusible ACSV111', sku='FUS-ACSV111',
@@ -215,6 +219,7 @@ class BalayagesSavTests(TestCase):
         t.refresh_from_db()
         self.assertEqual(t.statut, Ticket.Statut.RESOLU)
         self.assertFalse(t.facture_id_ext)
+        trancher(t, **A_PAYER)
         r = api.post(f'/api/django/sav/tickets/{t.pk}/facturer/')
         self.assertEqual(r.status_code, 201, r.content)
         r = api.post(f'/api/django/sav/tickets/{t.pk}/cloturer/', {},

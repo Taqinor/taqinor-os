@@ -8,12 +8,14 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.monitoring.models import MonitoringConfig
 from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.sav.models import CategorieEquipement, Equipement, Ticket
@@ -111,3 +113,40 @@ class EquipementsListeTests(TestCase):
             self.assertIs(lus[nom], code not in (403, 404), (nom, code))
         self.assertIs(lus['Directeur'], True)
         self.assertIs(lus['Technicien'], False)
+
+
+class SupervisionFicheTests(TestCase):
+    """XS-F26 — la fiche dit si l'installation est reliée à la supervision,
+    sans jamais servir les identifiants."""
+
+    setUp = EquipementsListeTests.setUp
+
+    def _fiche(self, eq):
+        r = self.api.get(f'/api/django/sav/equipements/{eq.pk}/')
+        self.assertEqual(r.status_code, 200, r.content)
+        return r
+
+    def test_etats_sans_identifiants(self):
+        eq = Equipement.objects.create(
+            company=self.company, produit=self.produit,
+            installation=self.inst, created_by=self.user)
+        a_verifier = {'etat': 'a_verifier', 'fournisseur': None,
+                      'derniere_synchro': None}
+        self.assertEqual(self._fiche(eq).data['supervision'], a_verifier)
+        config = MonitoringConfig.objects.create(
+            company=self.company, installation=self.inst,
+            credentials={'login': 'IDENTIFIANT-SECRET'})
+        self.assertEqual(self._fiche(eq).data['supervision'], a_verifier)
+        synchro = timezone.now()
+        for actif, etat in ((False, 'eteinte'), (True, 'reliee')):
+            MonitoringConfig.objects.filter(pk=config.pk).update(
+                provider='huawei', enabled=actif, last_sync=synchro)
+            r = self._fiche(eq)
+            self.assertEqual(r.data['supervision'], {
+                'etat': etat, 'fournisseur': 'huawei',
+                'derniere_synchro': synchro.isoformat()})
+            self.assertNotIn(b'IDENTIFIANT-SECRET', r.content)
+            self.assertNotIn(b'credentials', r.content)
+        liste = self.api.get(URL).data
+        lignes = liste['results'] if isinstance(liste, dict) else liste
+        self.assertIsNone(lignes[0]['supervision'])

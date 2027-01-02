@@ -112,6 +112,15 @@ export default function SavAlarmesPage() {
     } catch (e) { toast.error(messageServeur(e, 'Acquittement impossible.')) }
     finally { setBusyId(null) }
   }
+  const resoudre = async (row) => {
+    setBusyId(row.id)
+    try {
+      await savApi.resoudreAlarme(row.id)
+      toast.success('Alarme marquée résolue')
+      load()
+    } catch (e) { toast.error(messageServeur(e, 'Résolution impossible.')) }
+    finally { setBusyId(null) }
+  }
   const escalader = async (row) => {
     setBusyId(row.id)
     try {
@@ -244,7 +253,7 @@ export default function SavAlarmesPage() {
                     <span className="font-medium">{a.code}</span>
                     {a.libelle && <span className="text-sm text-muted-foreground">— {a.libelle}</span>}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {peutEcrire && a.statut === 'active' && (
                       <Button size="sm" variant="outline" loading={busyId === a.id} onClick={() => acquitter(a)}>
                         Acquitter
@@ -264,6 +273,12 @@ export default function SavAlarmesPage() {
                           <AlertTriangle /> Escalader
                         </Button>
                       </>
+                    )}
+                    {peutEcrire && a.statut !== 'resolue' && (
+                      <Button size="sm" variant="outline" className="max-sm:min-h-11"
+                              loading={busyId === a.id} onClick={() => resoudre(a)}>
+                        Marquer résolue
+                      </Button>
                     )}
                     {a.ticket_reference && (
                       <span className="text-xs text-muted-foreground">Ticket {a.ticket_reference}</span>

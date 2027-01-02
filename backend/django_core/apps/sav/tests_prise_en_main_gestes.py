@@ -10,6 +10,7 @@ from apps.sav.prise_en_main import GESTES
 from apps.sav.services import emettre_ticket_resolu
 from authentication.models import Company
 from core.events import ticket_resolu
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -39,7 +40,7 @@ class GesteTicketTests(TestCase):
         api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.moi)}')
         reponse = api.post(
-            f'/api/django/sav/tickets/{self.ticket.pk}/resoudre/')
+            f'/api/django/sav/tickets/{self.ticket.pk}/resoudre/', MOTIFS, format='json')
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(len(self.preuves), 1)
         auteur, le, texte = self.preuves[0]

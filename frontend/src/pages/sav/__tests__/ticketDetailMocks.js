@@ -12,6 +12,8 @@ export function savApiMock(surcharges = {}) {
   return {
     default: {
       getTicketHistorique: vide(),
+      getGardeAppareil: vi.fn(() => Promise.resolve({
+        data: { chez_nous: false, appareil: null, gardes: [] } })),
       getTicketPieces: vide(),
       getEquipements: vide(),
       getTicketPiecesUnifiees: vi.fn(() => Promise.resolve({

@@ -29,6 +29,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.stock.models import Produit
 from apps.sav.models import AlarmeOnduleur, Equipement, Ticket
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -348,3 +349,63 @@ class TestRoleGate(TestCase):
         resp = auth(self.admin).post(
             f'{BASE}{self.alarme.id}/acquitter/', {}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
+
+
+class TestResoudreALaMain(TestCase):
+    """D9 / XS-F8 — « résolue » est un geste humain, jamais automatique."""
+
+    def setUp(self):
+        self.company = make_company('fg280-res', 'FG280 Res')
+        self.user = make_user('fg280_res_admin', self.company)
+        self.eq, inst, client = make_equipement(self.company, 'res')
+        self.ticket = Ticket.objects.create(
+            company=self.company, reference='SAV-RES-1', client=client,
+            installation=inst, statut=Ticket.Statut.RESOLU)
+        self.alarme = make_alarme(self.company, self.eq, ticket=self.ticket)
+        self.api = auth(self.user)
+
+    def url(self, alarme=None):
+        return f'{BASE}{(alarme or self.alarme).id}/resoudre/'
+
+    def test_resoudre_depuis_chaque_statut_ouvert(self):
+        for statut in ('active', 'acquittee', 'escaladee'):
+            alarme = make_alarme(self.company, self.eq, statut=statut)
+            resp = self.api.post(self.url(alarme), {}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertEqual(resp.data['statut'], 'resolue')
+
+    def test_resoudre_trace_qui_sur_le_ticket_une_seule_fois(self):
+        self.api.post(self.url(), {}, format='json')
+        self.api.post(self.url(), {}, format='json')
+        notes = self.ticket.activites.filter(body__icontains='E07')
+        self.assertEqual(notes.count(), 1)
+        self.assertEqual(notes.get().user_id, self.user.id)
+
+    def test_cloturer_le_ticket_ne_resout_pas_l_alarme(self):
+        resp = self.api.post(
+            f'/api/django/sav/tickets/{self.ticket.id}/cloturer/',
+            {'sans_facture': True, 'motif': 'essai', **MOTIFS}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.alarme.refresh_from_db()
+        self.assertEqual(self.alarme.statut, 'active')
+
+    def test_alarmes_ouvertes_du_ticket(self):
+        make_alarme(self.company, self.eq, ticket=self.ticket,
+                    statut='resolue')
+        resp = self.api.get(
+            f'/api/django/sav/tickets/{self.ticket.id}/alarmes-ouvertes/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual([a['id'] for a in resp.data], [self.alarme.id])
+
+    def test_droit_et_autre_societe(self):
+        viewer = make_user('fg280_res_viewer', self.company, role='normal')
+        self.assertEqual(
+            auth(viewer).post(self.url(), {}).status_code, 403)
+        autre = make_company('fg280-res2', 'FG280 Res2')
+        etranger = auth(make_user('fg280_res_autre', autre))
+        self.assertEqual(etranger.post(self.url(), {}).status_code, 404)
+        self.assertEqual(etranger.get(
+            f'/api/django/sav/tickets/{self.ticket.id}/alarmes-ouvertes/'
+        ).status_code, 404)
+        self.alarme.refresh_from_db()
+        self.assertEqual(self.alarme.statut, 'active')

@@ -70,11 +70,11 @@ def dernier_nettoyage_sav(company, installation_id, avant):
     from django.utils import timezone
 
     from .models import TicketChecklistItem
-    from .services import (
-        MODELE_ENTRETIEN_CI_ETAPES, MODELE_ENTRETIEN_POMPAGE_ETAPES,
+    from .modeles_entretien import (
+        ANCIENNES_ETAPES_POMPAGE, MODELE_ENTRETIEN_CI_ETAPES,
     )
 
-    cles = [cle for cle, _libelle in (MODELE_ENTRETIEN_POMPAGE_ETAPES
+    cles = [cle for cle, _libelle in (ANCIENNES_ETAPES_POMPAGE
                                       + MODELE_ENTRETIEN_CI_ETAPES)
             if 'nettoyage' in cle]
     borne = timezone.make_aware(

@@ -20,6 +20,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.sav.models import SavSlaSettings, Ticket, TicketActivity
 from apps.sav.views import scan_auto_cloture_tickets_resolus
+from apps.sav.tests_ydocf1 import cause_et_remede
 
 User = get_user_model()
 
@@ -46,7 +47,7 @@ class XSAV24AutoClotureTest(TestCase):
             company=self.company, reference=f'SAV-XSAV24-{Ticket.objects.count()}',
             client=self.client_obj, installation=self.inst,
             type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.RESOLU,
-            created_by=self.admin)
+            created_by=self.admin, **cause_et_remede(self.company))
         # Recule l'horodatage de la dernière activité pour simuler le passé.
         TicketActivity.objects.filter(ticket=t).update(
             created_at=timezone.now() - timedelta(days=30))

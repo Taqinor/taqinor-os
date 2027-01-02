@@ -22,6 +22,8 @@ from apps.installations.models import Installation
 from apps.sav.models import (
     ContratMaintenance, Equipement, PieceConsommee, Ticket, TicketActivity)
 from apps.sav.droits_contrat import droits_restants
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, trancher)
 from apps.stock.models import Produit
 from apps.ventes.models import Facture
 
@@ -170,7 +172,8 @@ class QuotasContratTests(TestCase):
             type=Ticket.Type.CORRECTIF, created_by=self.user,
             date_ouverture=jour, **kw)
 
-    def _facturer(self, api, ticket, produit):
+    def _facturer(self, api, ticket, produit, verdicts=A_PAYER):
+        trancher(ticket, **verdicts)
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=produit,
             quantite=Decimal('1'), created_by=self.user)
@@ -191,7 +194,8 @@ class QuotasContratTests(TestCase):
         api = self._api()
         self.assertEqual(t0.couverture_calculee(),
                          Ticket.Couverture.FACTURABLE)
-        self.assertEqual(self._facturer(api, t1, produit),
+        self.assertEqual(self._facturer(api, t1, produit, {
+            'materiel': 'couvert', 'main_oeuvre': 'couvert'}),
                          (Ticket.Couverture.CONTRAT, [Decimal('0')]))
         self.assertEqual(self._facturer(api, t2, produit),
                          (Ticket.Couverture.FACTURABLE, [Decimal('5000')]))

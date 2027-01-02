@@ -103,6 +103,20 @@ describe('ASAV61 — gestes d\'écriture selon le rôle', () => {
     monter(<EquipementDetail equipement={equipement} onClose={() => {}} onSaved={() => {}} />, 'responsable_parc')
     expect(await screen.findByRole('button', { name: /Mettre au rebut/ })).toBeInTheDocument()
   })
+
+  it('D2 — parc : sans equipement_gerer, aucun champ ne se modifie et l’écran le dit', async () => {
+    const champs = () => [screen.getByDisplayValue('SN'),
+      document.querySelector('input[type="date"]'), document.querySelector('textarea')]
+    monter(<EquipementDetail equipement={equipement} onClose={() => {}} onSaved={() => {}} />, 'equipement_voir')
+    expect(await screen.findByText('Lecture seule : votre compte ne gère pas les équipements.')).toBeInTheDocument()
+    champs().forEach((c) => expect(c).toHaveAttribute('readonly'))
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    cleanup()
+    monter(<EquipementDetail equipement={equipement} onClose={() => {}} onSaved={() => {}} />, 'responsable_parc')
+    expect(await screen.findByRole('button', { name: 'Mettre à jour' })).toBeInTheDocument()
+    champs().forEach((c) => expect(c).not.toHaveAttribute('readonly'))
+    expect(screen.queryByText(/^Lecture seule/)).toBeNull()
+  })
 })
 
 // P47-07 — le Technicien voyait « Exporter Excel » puis recevait « Droit « Exporter » manquant (sav_export) ».

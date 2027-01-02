@@ -2,1548 +2,91 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import useStatutConfig from '../../features/parametres/useStatutConfig'
 import { useDispatch, useSelector } from 'react-redux'
 import {
-  Ticket as TicketIcon, AlertTriangle, RotateCcw, Save, FileText,
-  Plus, Trash2, StickyNote, Sparkles, Pencil, Wrench, History, Clock,
-  ShieldCheck, ExternalLink, Zap, Link2, ScanLine,
+  Ticket as TicketIcon, AlertTriangle, RotateCcw,
+  CalendarDays,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 // APX31 — MÊME garde champ-de-saisie que la file J/K des leads (LW) : une
 // seule définition dans tout l'ERP, jamais une copie locale.
 import { isTypingTarget } from '../../providers/shortcuts'
-import { openQuickCreate } from '../../features/uxviews/quickcreate/quickCreateEvents'
 import { dialogueParDessus } from '../../providers/focusedRecordShortcuts'
-import { useConfirm } from '../../providers/confirm-context'
-// EZ15 — dictée INLINE navigateur, surface BUREAU.
-import {
-  DictationButton, DICTATION_PRIVACY_FR,
-} from '../../ui/DictationButton'
-import { fetchTickets, updateTicket } from '../../features/sav/store/ticketsSlice'
+import { fetchTickets } from '../../features/sav/store/ticketsSlice'
 import savApi from '../../api/savApi'
-import stockApi from '../../api/stockApi'
-import api from '../../api/axios'
-// WIR178 — même sélecteur client (recherche /crm/clients/search/) que le
-// quick-create ⌘K (TicketQuickCreateModal) et DevisGenerator.
-// NTMOB15 — scan QR/code-barres natif : sélectionne directement l'équipement
-// concerné au lieu d'une recherche manuelle dans la liste déroulante.
-import { downloadBlob } from '../../utils/downloadBlob'
-import { formatMAD, timeAgo } from '../../lib/format'
-import installationsApi from '../../api/installationsApi'
-import { fetchAllPages, lireToutesLesPages } from '../../utils/fetchAllPages'
-import TicketClotureWizard from '../../components/sav/TicketClotureWizard'
-import AttachmentsPanel from '../../components/AttachmentsPanel'
-// PACT174 — tags de l'enregistrement (records.TaggedItem, FG9), voisin direct
-// d'AttachmentsPanel : même contrat `model`/`id`, même feuille de style
-// `records-panels.css`. Écriture réservée responsable/admin côté serveur, d'où
-// le `readOnly` piloté par le rôle.
-import TagChipInput from '../../components/TagChipInput'
-import { useCanListUsers, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
+import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import useDroitMetier from '../../features/sav/useDroitMetier' // ACSV62 / ADRG39
-// WIR19 — historique AuditLog record-scopé (visible au propriétaire du ticket
-// sans la permission globale journal_activite_voir).
-import ObjectHistoryButton from '../../features/audit/ObjectHistoryButton'
-import NoteTicket from './NoteTicket'
-import TicketSuiviClientPanel from './TicketSuiviClientPanel'
-import TicketChecklistPanel from './TicketChecklistPanel'
-import TicketAdvancedPanel from './TicketAdvancedPanel'
-import TicketWorksheetPanel from './TicketWorksheetPanel'
 import { buildCopyTSVAction } from '../../ui/datatable/BulkActionBar'
 // NTUX37 — toast « Annuler » (NTUX6) après une édition en masse réussie.
 import { notifyBulkUpdateWithUndo } from '../../ui/datatable/notifyBulkUpdateWithUndo'
-import { telHref } from '../../lib/contactLinks'
-import { useIsMobile } from '../../ui/ResponsiveDialog'
-import { INTERVENTION_TYPES } from '../../features/installations/statuses'
 import {
   EMPTY_TICKET_FILTERS,
   TICKET_STATUSES,
-  TICKET_STATUS_COLORS,
-  // APX30 — la liste des statuts OUVERTS vient de la source unique
-  // (features/sav/ticketStatuses), jamais d'un littéral recopié ici.
-  TICKET_OPEN_STATUSES,
-  TICKET_TYPES,
   TICKET_PRIORITES,
-  TICKET_PRIORITE_LABELS, prioriteBulkLabel,
-  SOUS_GARANTIE_OPTIONS,
-  SOUS_GARANTIE_LABELS,
+  prioriteBulkLabel,
   filterTickets,
   sortTickets,
   statusLabel,
-  ticketAgeDays,
-  statusCountsIndependants,
+  statusCountsIndependants, filtresToutesColonnes,
   filtresPourStatut, descriptionListeVide,
 } from '../../features/sav/ticketStatuses'
 import {
   TooltipProvider,
   Button,
   Badge,
-  HelpTip,
-  StatusPill,
   EmptyState,
-  Input,
-  Textarea,
-  Checkbox,
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  SelectGroup, SelectLabel,
-  Segmented,
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
-  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
-  Dialog, DialogContent, DialogHeader, DialogTitle,
-  Form, FormSection, FormField, FormActions, useDirtyGuard, confirmLeaveIfDirty, isAnyFormDirty,
+  confirmLeaveIfDirty, isAnyFormDirty,
   DataTable,
   toast,
 } from '../../ui'
 import {
-  annulerEditionStatut, chargeFicheTicket, executerEditionStatut, formatDateFR, frError, messageRefusFiche,
-  parseBulkResult, ticketSlaEcheance, ticketSlaTri,
+  annulerEditionStatut, executerEditionStatut,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
-import useChampsFiche from './useChampsFiche'
-import { AvisMontantReserve, BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur, TicketsReserves } from './SavCommun'
+import { BandeauListePasAJour, ErreurChargement, SqueletteListe, TicketsReserves } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
-import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
+import {
+  StatutPill,
+  BadgeARenseigner,
+  PrioriteBadge,
+  TicketDelai,
+} from '../../components/sav/TicketBadges'
+import { TicketDetail } from '../../components/sav/TicketDetail'
+import { VuesTickets, ComptesStatut } from '../../components/sav/VuesTickets'
+import { EnteteTickets } from '../../components/sav/EnteteTickets'
+import { COLONNES_TICKETS, COLONNES_AU_DEPART } from '../../components/sav/colonnesTickets'
+import { useVuesTickets } from '../../components/sav/vuesTickets'
+import { useFiltresTickets } from '../../components/sav/useFiltresTickets'
+import { BarreFiltresTickets } from '../../components/sav/BarreFiltresTickets'
+import { appliquerLot } from '../../components/sav/actionsLotTickets'
+import { AffecterDaterDialog } from '../../components/sav/AffecterDaterDialog'
+import { FileMessages } from '../../components/sav/MessageClient'
 
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'
 
-// ASAV51 — catalogue lu EN ENTIER (toutes les pages DRF), jamais la page 1 :
-// le 101e produit / le 51e chantier doivent se choisir.
-const lireTout = (appel) => fetchAllPages(
-  (page) => appel({ page, page_size: 200 }).then((r) => r.data),
-).then((res) => (Array.isArray(res) ? res : (res?.results ?? [])))
-
-
-
-// L298 — niveau SLA → présentation (badge ton + libellé « ouvert depuis X j »).
-
-// VX31 — boîte de réception SAV : sur grand viewport (≥1280px, xl Tailwind),
-// le détail du ticket vit dans un panneau latéral PERSISTANT à côté de la liste
-// (pattern inbox Linear/Plain) au lieu du tiroir `Sheet` plein-tiroir. Sous ce
-// seuil (tablette/mobile), le `Sheet` reste le fallback inchangé. On réutilise
-// le hook media-query de `ResponsiveDialog` (M158) avec une requête inversée —
-// « pas mobile » devient ici « assez large pour le split-view ».
-const DESKTOP_SPLIT_QUERY = '(min-width: 1280px)'
-function useIsDesktopSplit() {
-  return useIsMobile(DESKTOP_SPLIT_QUERY)
-}
-
-// Statut de ticket → ton StatusPill (cycle de vie ticketStatuses.js : couche
-// indépendante du funnel lead et des statuts de document). La couleur n'est
-// jamais le seul signal — le libellé reste explicite.
-const TICKET_STATUS_TONES = {
-  nouveau: 'neutral',
-  planifie: 'info',
-  en_cours: 'warning',
-  resolu: 'success',
-  cloture: 'success',
-}
-export function StatutPill({ statut }) {
-  return <StatusPill tone={TICKET_STATUS_TONES[statut] ?? 'neutral'} label={statusLabel(statut)} />
-}
-
-const GARANTIE_TONES = { oui: 'success', non: 'danger', a_determiner: 'neutral' }
-function GarantieIndicator({ value, display }) {
-  return (
-    <Badge tone={GARANTIE_TONES[value] ?? 'neutral'}>
-      Sous garantie : {display ?? SOUS_GARANTIE_LABELS[value] ?? value}
-    </Badge>
-  )
-}
-
-const PRIORITE_TONES = { basse: 'neutral', normale: 'info', haute: 'warning', urgente: 'danger' }
-export function PrioriteBadge({ value }) {
-  return <Badge tone={PRIORITE_TONES[value] ?? 'neutral'}>{TICKET_PRIORITE_LABELS[value] ?? value}</Badge>
-}
-
-
-// L298/L6 — badge SLA/âge des tickets ouverts (calculé à la lecture, sans
-// scheduler). Couleur escaladée pour les ouverts en retard. Rien sur les autres.
-export function TicketSlaBadge({ ticket }) {
-  const age = ticketAgeDays(ticket)
-  // ASAV46 — le ton « en retard » vient du SEUL serveur (`sla_breach`) ; l'âge
-  // reste informatif et neutre (un ticket dans ses délais n'est jamais rouge).
-  const enRetard = !!ticket?.sla_breach
-  if (age == null
-      || !['nouveau', 'planifie', 'en_cours'].includes(ticket?.statut)
-      || ticket?.annule) return null
-  return (
-    <Badge tone={enRetard ? 'danger' : 'neutral'}>
-      <Clock className="size-3" aria-hidden="true" /> ouvert depuis {age} j
-      {enRetard ? ' · SLA dépassé' : ''}
-    </Badge>
-  )
-}
-
-/* ============================================================================
-   APX30 — SLA PAR TICKET : échéance, compte-à-rebours, rouge PERSISTANT.
-   ----------------------------------------------------------------------------
-   État vérifié : l'écran ne montrait qu'un badge « ouvert depuis X j » ; les %
-   de SLA n'existaient qu'en agrégat admin (SavSlaReportPage). MAIS le
-   serializer expose DÉJÀ tout ce qu'il faut — `sla_due_at`,
-   `sla_due_at_effectif`, `sla_breach`, `jours_pause`, `en_attente_client`,
-   `attente_depuis`, `date_premiere_reponse` : cette tâche est 100 % frontend,
-   AUCUN travail backend, AUCUNE requête nouvelle.
-
-   DEUX HORLOGES DISTINCTES, jamais confondues (Odoo Helpdesk) :
-     1. la PREMIÈRE RÉPONSE — `date_premiere_reponse` (posée quand l'équipe
-        contacte le client). Tant qu'elle est nulle sur un ticket ouvert, elle
-        est DUE : c'est la promesse la plus visible pour le client.
-     2. la RÉSOLUTION — `sla_due_at_effectif` (échéance décalée du temps déjà
-        passé « en attente client », XSAV5), avec repli sur `sla_due_at`.
-
-   HONNÊTETÉ SUR LA PRÉCISION : `sla_due_at` est un DateField. On rend donc
-   « avant le <date> » et « −N j », jamais une heure — le libellé d'exemple
-   du plan (« répondre avant 16h ») supposerait un DateTimeField qui n'existe
-   pas. Inventer une heure serait mentir sur une donnée d'engagement.
-
-   LE ROUGE PERSISTE APRÈS RÉSOLUTION : `sla_breach` reste vrai une fois le
-   ticket résolu/clôturé, et le chip « SLA dépassé » reste rendu. C'est la
-   traçabilité — un dépassement ne s'efface pas parce qu'on a fini par
-   répondre.
-   ========================================================================== */
-
-
-/** Chip d'échéance de RÉSOLUTION — rendu en ligne, en carte et au détail. */
-export function TicketSlaEcheanceChip({ ticket }) {
-  const e = ticketSlaEcheance(ticket)
-  if (!e) return null
-  // Dépassement : rouge, et il RESTE après résolution/clôture.
-  if (e.depasse) {
-    return (
-      <Badge tone="danger">
-        <Clock className="size-3" aria-hidden="true" />
-        {e.ouvert ? `SLA dépassé — ${Math.abs(e.jours)} j` : 'SLA dépassé'}
-      </Badge>
-    )
-  }
-  if (!e.ouvert) return null
-  if (e.enPause) {
-    return (
-      <Badge tone="neutral" title={`Horloge en pause (attente client) — échéance décalée au ${e.dueIso}`}>
-        <Clock className="size-3" aria-hidden="true" /> en pause
-      </Badge>
-    )
-  }
-  return (
-    <Badge
-      tone={e.jours <= 1 ? 'warning' : 'neutral'}
-      title={`À résoudre avant le ${e.dueIso}`}
-    >
-      <Clock className="size-3" aria-hidden="true" />
-      {e.jours === 0 ? "à résoudre aujourd'hui" : `à résoudre sous ${e.jours} j`}
-    </Badge>
-  )
-}
-
-/** Chip de PREMIÈRE RÉPONSE — l'autre horloge, jamais confondue avec la
-    résolution : elle disparaît dès que la première réponse est posée. */
-export function TicketPremiereReponseChip({ ticket }) {
-  if (!ticket || ticket.annule) return null
-  if (ticket.date_premiere_reponse) return null
-  if (!TICKET_OPEN_STATUSES.includes(ticket.statut)) return null
-  return (
-    <Badge tone="warning" title="Aucune première réponse n’a encore été enregistrée pour ce ticket">
-      1ʳᵉ réponse à faire
-    </Badge>
-  )
-}
-
-// AERR25 — l'enveloppe remonte la fiche à chaque changement de ticket : son
-// état local (champs, en-tête, actions) ne survit jamais d'un ticket à l'autre.
-export function TicketDetail(props) {
-  return <TicketDetailCorps key={props.ticket.id} {...props} />
-}
-
-function TicketDetailCorps({ ticket, onClose, onSaved }) {
-  const [fusions, setFusions] = useState(0)
-  const dispatch = useDispatch()
-  const allTickets = useSelector((s) => s.tickets.items)
-  const id = ticket.id
-  const [current, setCurrent] = useState(ticket)
-  // PACT174 — poser/retirer un tag est réservé responsable/admin côté serveur
-  // (records.TaggedItemViewSet) : le champ reste en lecture seule pour les
-  // autres rôles au lieu de proposer une action qui finirait en 403.
-  // ERR-SAV-TECH-USERS-403 — `GET /users/` n'est appelé que si la permission
-  // servie le permet (sinon repli direct sur les techniciens assignés).
-  const peutTaguer = useIsAdminOrResponsable(), peutListerUsers = useCanListUsers()
-  const confirmer = useConfirm() // AERR82
-  const peutVentes = useDroitMetier('ventes_creer'), peutStock = useDroitMetier('stock_mouvement'), peutGerer = useDroitMetier('sav_gerer'), peutReassigner = useDroitMetier('sav_reassign'), peutLireChantiers = useDroitMetier('installation_voir') // ADRG22 / ADRG115
-  const F =(k, d = '') => current?.[k] ?? d
-
-  // VX216(b) — l'intervention qui a RÉSOLU ce ticket : la plus récemment
-  // réalisée parmi `current.interventions` (TicketInterventionSerializer,
-  // déjà exposé par l'API — aucun champ backend manquant). N'affiche rien
-  // pour un ticket jamais résolu par une intervention (résolution à distance,
-  // manuelle...).
-  const resolvingIntervention = useMemo(() => {
-    const list = (current.interventions ?? []).filter((iv) => iv.date_realisee)
-    if (list.length === 0) return null
-    return list.reduce((latest, iv) =>
-      (!latest || iv.date_realisee > latest.date_realisee ? iv : latest), null)
-  }, [current.interventions])
-
-  const { initialFields, fields, set, remettreReserves } = useChampsFiche(current)
-
-  // ASAV54 — référentiels cause / remède + assistant de résolution/clôture.
-  const [causes, setCauses] = useState([])
-  const [remedes, setRemedes] = useState([])
-  const [clotureCible, setClotureCible] = useState(null)
-  const [enregistree, setEnregistree] = useState(null) // réponse du dernier enregistrement (`champs_ignores`)
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState(null)
-  // ACSV60 — clôture d'un ticket facturable non facturé : forçage motivé.
-  const [forcerSansFacture, setForcerSansFacture] = useState(false)
-  const [motifSansFacture, setMotifSansFacture] = useState('')
-
-  const dirty = useMemo(
-    () => Object.keys(initialFields).some((k) => String(fields[k] ?? '') !== String(initialFields[k] ?? '')),
-    [fields, initialFields],
-  )
-
-  const [equipements, setEquipements] = useState([])
-  // NTMOB15 — scan QR/code-barres natif de l'équipement concerné.
-  const [equipScannerOpen, setEquipScannerOpen] = useState(false)
-  const [users, setUsers] = useState([])
-  const [interventions, setInterventions] = useState([])
-  // L316 — date prévue pré-remplie à aujourd'hui (éditable).
-  const [interv, setInterv] = useState(
-    { type_intervention: 'depannage', date_prevue: todayISO(), compte_rendu: '' })
-  const [intervBusy, setIntervBusy] = useState(false)
-  // L303/L11 — surface les échecs autrefois silencieux (note/intervention/pièce).
-  const [actionError, setActionError] = useState(null)
-
-  const [historique, setHistorique] = useState([])
-  const [noteBody, setNoteBody] = useState('')
-
-  // N46 — pièces consommées (le stock peut être décrémenté).
-  const [pieces, setPieces] = useState([])
-  const [produits, setProduits] = useState([])
-  // WIR117/XSAV25 — pièces catalogue compatibles avec l'équipement lié : le
-  // picker les propose EN PREMIER (jamais une erreur si aucune n'est mappée).
-  const [piecesCompatibles, setPiecesCompatibles] = useState([])
-  const [pieceForm, setPieceForm] = useState(
-    { produit: '', quantite: '1', decrement: false })
-  const [pieceBusy, setPieceBusy] = useState(false)
-  // ACNC26 — clé de pose créée à l'ouverture du formulaire, renouvelée au succès ;
-  // retrait en cours (« Retirer » désactivé pendant l'envoi).
-  const [clePiece, setClePiece] = useState(() => globalThis.crypto?.randomUUID?.())
-  const [retraitEnCours, setRetraitEnCours] = useState(null)
-  const [annulerOpen, setAnnulerOpen] = useState(false)
-  const [motif, setMotif] = useState('')
-  const [confirmVide, setConfirmVide] = useState(false) // L300 — confirmation motif vide
-
-  // WIR232/ZMFG8/XMFG10 — vue unifiée Ajout/Retrait/Recyclage des pièces
-  // (getTicketPiecesUnifiees existait déjà, sans aucun appelant) + formulaire
-  // de retrait TRAÇABLE (le « Retirer » de la section « Pièces consommées »
-  // ci-dessus SUPPRIME la consommation sans laisser de trace ; ceci crée un
-  // PieceRetiree distinct avec sa destination).
-  const [piecesUnifiees, setPiecesUnifiees] = useState(null)
-  const [retirerForm, setRetirerForm] = useState({
-    produit: '', quantite: '1', destination: 'rebut', operation: 'retrait',
-    numero_serie: '', serie_neuve: '',
-  })
-  const brouillonEnCours = dirty || !!(noteBody.trim() || interv.compte_rendu || pieceForm.produit || retirerForm.produit || motif) // AERR159/AERR184
-  useDirtyGuard(brouillonEnCours)
-  const [serieNeuveError, setSerieNeuveError] = useState(null)
-  const [equipementNeuf, setEquipementNeuf] = useState(null)
-  const [retirerBusy, setRetirerBusy] = useState(false)
-  const [retirerError, setRetirerError] = useState(null)
-
-  const loadPieces = () => {
-    savApi.getTicketPieces(id).then((r) => setPieces(r.data)).catch(() => {})
-  }
-  const loadPiecesUnifiees = () => {
-    // Optionnel comme `getPiecesCompatibles` ci-dessus : des mocks partiels
-    // préexistants dans d'autres tests rendent TicketDetail sans forcément
-    // mocker cette méthode.
-    savApi.getTicketPiecesUnifiees?.(id)
-      ?.then((r) => setPiecesUnifiees(r.data)).catch?.(() => {})
-  }
-  const retirerPiece = async () => {
-    if (!retirerForm.produit) return
-    setRetirerBusy(true)
-    setRetirerError(null)
-    setSerieNeuveError(null)
-    setEquipementNeuf(null)
-    try {
-      const rr = await savApi.retirerTicketPiece(id, {
-        produit: retirerForm.produit,
-        quantite: retirerForm.quantite,
-        destination: retirerForm.destination,
-        operation: retirerForm.operation,
-        numero_serie: retirerForm.numero_serie || undefined,
-        serie_neuve: retirerForm.serie_neuve || undefined,
-      })
-      // ASAV10 — l'appareil neuf entré au parc est affiché et le parc rechargé.
-      const neuf = rr?.data?.equipement_neuf ?? null
-      setEquipementNeuf(neuf)
-      if (neuf && current.installation) {
-        lireToutesLesPages((params) => savApi.getEquipements({ installation: current.installation, ...params }))
-          .then(setEquipements).catch(() => {})
-      }
-      toast.success('Pièce retirée.')
-      // WIR232 — 400 : le formulaire ne se vide QUE sur succès.
-      setRetirerForm({
-        produit: '', quantite: '1', destination: 'rebut', operation: 'retrait',
-        numero_serie: '', serie_neuve: '',
-      })
-      loadPiecesUnifiees()
-      loadHistorique()
-    } catch (err) {
-      const sn = err?.response?.data?.serie_neuve
-      if (sn) setSerieNeuveError(Array.isArray(sn) ? sn.join(' ') : String(sn))
-      else setRetirerError(frError(err, 'Retrait impossible.'))
-    } finally {
-      setRetirerBusy(false)
-    }
-  }
-
-  const reloadAll = async () => {
-    try {
-      const r = await savApi.getTicket(id)
-      setCurrent(r.data)
-    } catch (err) {
-      toast.error(frError(err, 'Rechargement du ticket impossible.'))
-    }
-  }
-  const loadHistorique = () => savApi.getTicketHistorique(id).then((r) => setHistorique(r.data)).catch(() => {})
-  const loadInterventions = () => {
-    // ENF15 — toutes les pages (jamais la seule page 1).
-    lireToutesLesPages((params) => installationsApi.getInterventions({ ticket: id, ...params }))
-      .then(setInterventions).catch(() => {})
-  }
-
-  const chargerFiche = useEffectEvent(() => {
-    loadHistorique()
-    if (peutLireChantiers) loadInterventions() // ADRG115 — lecture du module chantiers
-    if (peutGerer) loadPieces() // ADRG115 — routes sav_gerer, même en GET
-    if (peutGerer) loadPiecesUnifiees()
-    lireTout((params) => api.get('/stock/produits/', { params }))
-      .then(setProduits).catch(() => {})
-    // WIR117/XSAV25 — pièces compatibles avec l'équipement lié (compatibles
-    // d'abord dans le picker). Vide silencieusement si pas d'équipement mappé,
-    // et aussi si savApi.getPiecesCompatibles est absent (mocks partiels
-    // préexistants dans d'autres tests qui rendent TicketDetail).
-    if (peutGerer) savApi.getPiecesCompatibles?.(id)
-      ?.then((r) => setPiecesCompatibles(r.data?.results ?? [])).catch?.(() => {})
-    // Équipements du chantier concerné (pour lier l'équipement précis).
-    if (current.installation) {
-      lireToutesLesPages((params) => savApi.getEquipements({ installation: current.installation, ...params }))
-        .then(setEquipements).catch(() => {})
-    }
-    // Liste des techniciens — best effort (réservé admin) ; sinon dropdown vide.
-    if (peutListerUsers) lireToutesLesPages((params) => api.get('/users/', { params })).then(setUsers).catch(() => {})
-    // ASAV54 — référentiels cause / remède (tolère les mocks partiels).
-    if (savApi.getCausesDefaillance) {
-      lireTout(savApi.getCausesDefaillance).then(setCauses).catch(() => {})
-    }
-    if (savApi.getRemedesDefaillance) {
-      lireTout(savApi.getRemedesDefaillance).then(setRemedes).catch(() => {})
-    }
-  })
-  useEffect(() => { chargerFiche() }, [id])
-
-  // NTMOB15 — scanner le QR/n° de série de l'équipement concerné sélectionne
-  // directement l'option correspondante (même endpoint de résolution N20 que
-  // EquipementsPage.jsx). Un équipement scanné hors du chantier de CE ticket
-  // n'est jamais accepté — la liste `equipements` est déjà scopée au chantier.
-  const handleEquipScanned = async (value) => {
-    setEquipScannerOpen(false)
-    try {
-      const res = await stockApi.resolveCode(value)
-      if (res.data?.type !== 'equipement') {
-        toast.error('Ce code ne correspond pas à un équipement.')
-        return
-      }
-      const found = equipements.find((e) => e.id === res.data.id)
-      if (!found) {
-        toast.error("Cet équipement n'appartient pas à ce chantier.")
-        return
-      }
-      set('equipement', String(found.id))
-      toast.success(`Équipement lié : ${found.produit_nom ?? 'Produit'}.`)
-    } catch (err) {
-      toast.error(err?.response?.status === 404
-        ? 'Équipement introuvable pour ce code.'
-        : 'Lecture du code impossible.')
-    }
-  }
-
-  // ASAV42 — statuts proposés = statut courant + `statuts_suivants` servi par
-  // le serveur (jamais une copie du graphe côté écran). Repli : tous, si le
-  // serveur ne sert pas la clé.
-  const statutsProposes = Array.isArray(current.statuts_suivants)
-    ? TICKET_STATUSES.filter((k) => k === current.statut || current.statuts_suivants.includes(k))
-    : TICKET_STATUSES
-
-  // WIR117/XSAV25 — options du picker de pièces : compatibles d'abord (groupe
-  // dédié), puis le reste du catalogue (dédupliqué des compatibles).
-  const { piecesCompatiblesOpts, piecesAutresOpts } = useMemo(() => {
-    const ids = new Set(piecesCompatibles.map((c) => c.piece_id))
-    return {
-      piecesCompatiblesOpts: piecesCompatibles,
-      piecesAutresOpts: produits.filter((p) => !ids.has(p.id)),
-    }
-  }, [piecesCompatibles, produits])
-
-  // YDOCF1 — `statut` par action guardée dédiée (POST) : plus de PATCH
-  // direct. On mappe le statut cible choisi dans le formulaire vers l'action
-  // serveur correspondante ; une transition hors machine d'états renvoie 400
-  // (message clair remonté par `frError`).
-  const STATUT_ACTION = {
-    // XSAV11 — « nouveau » est une RÉOUVERTURE gardée (pas un PATCH direct),
-    // sinon le choix « Nouveau » était un no-op silencieux qui laissait l'UI
-    // afficher un statut périmé. Le backend refuse (400) une transition
-    // illégale (ex. en_cours → nouveau), remontée dans setSaveError.
-    nouveau: savApi.reouvrirTicket,
-    planifie: savApi.planifierTicket,
-    en_cours: savApi.demarrerTicket,
-    resolu: savApi.resoudreTicket,
-    cloture: savApi.cloturerTicket,
-  }
-
-  const save = async () => {
-    // ASAV54 — passage à Résolu / Clôturé sans cause + remède : l'assistant
-    // s'ouvre (transition d'abord, champs ensuite — ordre d'ASAV42).
-    if (fields.statut !== current.statut
-        && ['resolu', 'cloture'].includes(fields.statut)
-        && !(fields.cause && fields.remede)) {
-      setClotureCible(fields.statut)
-      return
-    }
-    setSaving(true)
-    setSaveError(null)
-    setForcerSansFacture(false)
-    setEnregistree(null)
-    let champsEnregistres = false
-    try {
-      // Relecture B1 — les champs CHANGÉS d'abord (`chargeFicheTicket`), l'action de
-      // statut ensuite : un refus des champs ne change PAS le statut. ASAV14 —
-      // date_resolution posée par le serveur.
-      const servi = await dispatch(updateTicket({ id, data: chargeFicheTicket(fields, current) })).unwrap()
-      setCurrent(servi)
-      champsEnregistres = true
-      remettreReserves(servi)
-      setEnregistree(servi)
-      const action = fields.statut && fields.statut !== current.statut ? STATUT_ACTION[fields.statut] : null
-      const r = action ? await action(id) : null
-      if (r?.data) setCurrent(r.data)
-      loadHistorique()
-      toast.success('Ticket mis à jour')
-      onSaved?.()
-    } catch (err) {
-      setSaveError(messageRefusFiche(champsEnregistres, frError(err, 'Échec de la mise à jour.')))
-      setForcerSansFacture(err?.response?.data?.code === 'ticket_non_facture')
-      // ASAV42 — refus : rien n'a été écrit, la fiche reprend l'état serveur.
-      try {
-        const r = await savApi.getTicket(id)
-        setCurrent(r.data)
-        set('statut', r.data?.statut ?? current.statut)
-      } catch (errRecharge) {
-        toast.error(frError(errRecharge, 'Rechargement du ticket impossible.'))
-      }
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  // ACSV60 — « Clôturer sans facture » (responsable/admin) : motif obligatoire.
-  const cloturerSansFacture = async () => {
-    const motifForce = motifSansFacture.trim()
-    if (!motifForce) return
-    setSaving(true)
-    setSaveError(null)
-    try {
-      await savApi.cloturerTicket(id, { sans_facture: true, motif: motifForce })
-      const r = await savApi.getTicket(id)
-      setCurrent(r.data)
-      set('statut', r.data?.statut ?? current.statut)
-      setForcerSansFacture(false)
-      setMotifSansFacture('')
-      loadHistorique()
-      toast.success('Ticket clôturé sans facture')
-      onSaved?.()
-    } catch (err) {
-      setSaveError(frError(err, 'Échec de la clôture sans facture.'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const postNote = async (pourLeClient) => {
-    const body = noteBody.trim()
-    if (!body) return
-    setActionError(null)
-    try {
-      const r = await savApi.noterTicket(id, body, pourLeClient)
-      setHistorique((h) => [r.data, ...h])
-      setNoteBody('')
-      return true
-    } catch (err) { setActionError(frError(err, "Échec de l'ajout de la note.")) }
-  }
-
-  // XSAV23 — insertion d'une réponse type (macro) depuis TicketAdvancedPanel.
-  const insererMacro = async (reponseTypeId) => {
-    setActionError(null)
-    try {
-      const r = await savApi.noterTicketAvecMacro(id, reponseTypeId)
-      setHistorique((h) => [r.data, ...h])
-      toast.success('Réponse type insérée')
-      await reloadAll()
-    } catch (err) { setActionError(frError(err, "Échec de l'insertion de la réponse type.")) }
-  }
-
-  // XSAV5 — pause/reprise SLA « en attente client ».
-  const [attenteBusy, setAttenteBusy] = useState(false)
-  const mettreEnAttenteClient = async () => {
-    setAttenteBusy(true)
-    try {
-      const r = await savApi.attenteClientTicket(id)
-      setCurrent(r.data)
-      toast.success('Mis en attente client')
-    } catch (err) { setActionError(frError(err, 'Impossible de mettre en attente.')) }
-    finally { setAttenteBusy(false) }
-  }
-  const reprendreApresAttente = async () => {
-    setAttenteBusy(true)
-    try {
-      const r = await savApi.reprendreTicket(id)
-      setCurrent(r.data)
-      toast.success('Reprise après attente client')
-    } catch (err) { setActionError(frError(err, 'Impossible de reprendre.')) }
-    finally { setAttenteBusy(false) }
-  }
-
-  const addIntervention = async () => {
-    if (!interv.type_intervention) return
-    setIntervBusy(true)
-    setActionError(null)
-    try {
-      const nullable = (v) => (v === '' || v === undefined ? null : v)
-      await installationsApi.createIntervention({
-        installation: current.installation,
-        ticket: id,
-        type_intervention: interv.type_intervention,
-        date_prevue: nullable(interv.date_prevue),
-        compte_rendu: nullable(interv.compte_rendu),
-      })
-      setInterv({ type_intervention: 'depannage', date_prevue: todayISO(), compte_rendu: '' })
-      loadInterventions()
-      loadHistorique()
-    } catch (err) {
-      setActionError(frError(err, "Échec de l'ajout de l'intervention."))
-    } finally { setIntervBusy(false) }
-  }
-
-  // WIR29 — bouton « Planifier en un clic » : crée l'intervention pré-remplie
-  // via `POST tickets/{id}/planifier-intervention/` (apps.installations.services,
-  // frontière cross-app déjà respectée côté backend) et passe le ticket en
-  // PLANIFIE si besoin. Le formulaire manuel ci-dessous reste disponible en option.
-  const [planBusy, setPlanBusy] = useState(false)
-  const planifierUnClic = async () => {
-    setPlanBusy(true)
-    setActionError(null)
-    try {
-      const r = await api.post(`/sav/tickets/${id}/planifier-intervention/`)
-      loadInterventions()
-      loadHistorique()
-      await reloadAll()
-      toast.success(`Intervention #${r.data?.intervention_id} planifiée`)
-      onSaved?.()
-    } catch (err) {
-      setActionError(frError(err, 'Échec de la planification en un clic.'))
-    } finally { setPlanBusy(false) }
-  }
-
-  const addPiece = async () => {
-    if (!pieceForm.produit) return
-    // ASAV53 — plus de garde locale « Stock insuffisant » : elle jugeait sur
-    // la liste de produits chargée (pièce compatible absente → faux « 0 en
-    // stock »). La garde serveur ERR80 décide, son message est affiché tel quel.
-    setPieceBusy(true)
-    setActionError(null)
-    try {
-      await savApi.addTicketPiece(id, {
-        produit: pieceForm.produit,
-        quantite: pieceForm.quantite || '1',
-        decrement: pieceForm.decrement,
-      }, { idempotencyKey: clePiece })
-      setClePiece(globalThis.crypto?.randomUUID?.())
-      setPieceForm({ produit: '', quantite: '1', decrement: false })
-      loadPieces()
-      loadHistorique()
-    } catch (err) {
-      setActionError(frError(err, "Échec de l'ajout de la pièce."))
-    } finally { setPieceBusy(false) }
-  }
-  const removePiece = async (p) => {
-    // AERR82 — confirmation qui nomme la pièce et la quantité.
-    if (!await confirmer({ title: `Retirer ${p.produit_nom} × ${p.quantite} de ce ticket ?`, confirmLabel: 'Retirer', destructive: true })) return
-    setActionError(null)
-    setRetraitEnCours(p.id)
-    try {
-      await savApi.removeTicketPiece(id, p.id)
-      loadPieces()
-      loadHistorique()
-    } catch (err) { setActionError(frError(err, 'Échec du retrait de la pièce.')) } finally { setRetraitEnCours(null) }
-  }
-
-  const annuler = async () => {
-    setActionError(null)
-    try {
-      await savApi.annulerTicket(id, motif)
-      setAnnulerOpen(false)
-      setMotif('')
-      await reloadAll()
-      loadHistorique()
-      onSaved?.()
-    } catch (err) { setActionError(frError(err, "Échec de l'annulation.")) }
-  }
-  const reactiver = async () => {
-    setActionError(null)
-    try {
-      await savApi.reactiverTicket(id)
-      await reloadAll()
-      loadHistorique()
-      onSaved?.()
-    } catch (err) { setActionError(frError(err, 'Échec de la réactivation.')) }
-  }
-  const telechargerRapport = async () => {
-    // L314/L11 — échec PDF affiché via le bloc d'erreur in-modal standard.
-    setActionError(null)
-    try {
-      const r = await savApi.rapportPdf(id)
-      downloadBlob(r.data, `rapport-intervention-${current.reference || id}.pdf`)
-    } catch (err) {
-      setActionError(frError(err, 'Rapport indisponible.'))
-    }
-  }
-
-  // ── XSAV3/XFSM1/XCTR4 — devis de réparation / facturation depuis le ticket ──
-  const [devisBusy, setDevisBusy] = useState(false)
-  const [factureBusy, setFactureBusy] = useState(false)
-  const creerDevis = async () => {
-    setActionError(null)
-    setDevisBusy(true)
-    try {
-      const r = await savApi.creerDevisTicket(id)
-      toast.success(`Devis ${r.data?.devis_reference ?? ''} créé (brouillon)`)
-      setCurrent((c) => ({ ...c, devis_id_ext: r.data?.devis_id }))
-      loadHistorique()
-      onSaved?.()
-    } catch (err) {
-      setActionError(frError(err, 'Impossible de créer le devis.'))
-    } finally { setDevisBusy(false) }
-  }
-  // ASAV3 — UNE seule porte de facturation (« Facturer » → /facturer/). Un 403
-  // récidive affiche « override responsable requis » ; seul un responsable/admin
-  // peut confirmer « Facturer quand même » (renvoie override: true).
-  const [overrideRequis, setOverrideRequis] = useState(false)
-  const facturer = async (override = false) => {
-    setActionError(null)
-    setFactureBusy(true)
-    try {
-      const r = await savApi.facturerTicket(id, override)
-      setOverrideRequis(false)
-      toast.success(`Facture ${r.data?.facture_reference ?? ''} générée (${r.data?.couverture ?? ''})`)
-      setCurrent((c) => ({ ...c, facture_id_ext: r.data?.facture_id }))
-      loadHistorique()
-      onSaved?.()
-    } catch (err) {
-      if (err?.response?.status === 403) {
-        setOverrideRequis(true)
-        setActionError(frError(err, 'Override responsable requis pour facturer ce ticket.'))
-      } else {
-        setActionError(frError(err, 'Impossible de facturer ce ticket.'))
-      }
-    } finally { setFactureBusy(false) }
-  }
-
-  // L308 — options de technicien. Si /users/ renvoie vide (endpoint admin),
-  // on alimente le dropdown depuis les techniciens déjà assignés sur les
-  // tickets (id + nom) afin que les non-admins puissent quand même assigner.
-  const technicienOptions = useMemo(() => {
-    if (users.length) return users.map((u) => ({ id: u.id, label: u.username }))
-    const seen = new Map()
-    for (const t of allTickets ?? []) {
-      if (t.technicien_responsable && t.technicien_nom
-          && !seen.has(String(t.technicien_responsable))) {
-        seen.set(String(t.technicien_responsable),
-          { id: t.technicien_responsable, label: t.technicien_nom })
-      }
-    }
-    // Garder l'assigné courant même s'il n'apparaît pas ailleurs.
-    if (current.technicien_responsable && current.technicien_nom
-        && !seen.has(String(current.technicien_responsable))) {
-      seen.set(String(current.technicien_responsable),
-        { id: current.technicien_responsable, label: current.technicien_nom })
-    }
-    return [...seen.values()]
-  }, [users, allTickets, current.technicien_responsable, current.technicien_nom])
-
-  const linkedEquip = equipements.find((e) => String(e.id) === String(fields.equipement))
-  // ASAV45 — la garantie effective est celle SERVIE par le serveur
-  // (`sous_garantie_effectif`), jamais recalculée localement sur la seule
-  // date constructeur.
-  const garantieCalculee = current.sous_garantie_effectif || null
-
-  // VX31 — sur grand viewport, le panneau est un aside PERSISTANT à côté de la
-  // liste (jamais un tiroir plein-tiroir qui masque la DataTable) ; sous le
-  // seuil desktop, le `Sheet` plein-tiroir reste le fallback mobile/tablette
-  // inchangé (mêmes CollapsibleSection, même contenu — seule l'enveloppe change).
-  const isDesktopSplit = useIsDesktopSplit()
-
-  const titleContent = (
-    <>
-      Ticket SAV — {current.reference ?? ''}
-      <StatutPill statut={current.statut} />
-      {current.annule && <Badge tone="danger">Annulé</Badge>}
-      <TicketSlaBadge ticket={current} />
-      {/* APX30 — les deux horloges, au détail comme en ligne et en carte. */}
-      <TicketPremiereReponseChip ticket={current} />
-      <TicketSlaEcheanceChip ticket={current} />
-    </>
-  )
-
-  // L299/L1 — bandeau de garantie de l'équipement lié.
-  // ASAV45 — fin de garantie EFFECTIVE servie (max légale / constructeur) ;
-  // ASAV111 — le verdict (en cours / expirée) est celui du serveur, jugé à
-  // l'ouverture du ticket : aucun calcul de jours sur la date du navigateur.
-  const finGarantie = current.equipement_fin_garantie_effective
-    ?? current.equipement_fin_garantie
-  const baseGarantie = current.equipement_fin_garantie_effective
-    && current.equipement_fin_garantie_effective !== current.equipement_fin_garantie
-    ? ' (légale)' : ''
-  const headerContent = finGarantie ? (
-    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <ShieldCheck className="size-3.5" aria-hidden="true" />
-      {current.sous_garantie_effectif === 'non'
-        ? `Garantie expirée le ${formatDateFR(finGarantie)}${baseGarantie}`
-        : `Garantie jusqu'au ${formatDateFR(finGarantie)}${baseGarantie}`}
-    </span>
-  ) : null
-
-  const bodyContent = (
-    <>
-        {current.annule && (
-          <div role="alert"
-               className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            <span>
-              <strong>Ticket annulé.</strong>
-              {current.motif_annulation ? ` Motif : ${current.motif_annulation}` : ''}
-            </span>
-            {peutGerer && <Button size="sm" variant="outline" onClick={reactiver}>Réactiver</Button>}
-          </div>
-        )}
-
-        <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-6">
-          {/* ── Infos ── */}
-          <FormSection title="Ticket">
-            <FormField label="Client">
-              <div className="flex items-center gap-2">
-                <Input value={current.client_nom ?? '—'} readOnly />
-                {telHref(current.client_telephone) && (
-                  <a href={telHref(current.client_telephone)} title="Appeler"
-                     className="link-blue whitespace-nowrap">☎ {current.client_telephone}</a>
-                )}
-              </div>
-            </FormField>
-            <FormField label="Chantier">
-              <div className="flex items-center gap-2">
-                <Input value={current.installation_reference ?? '—'} readOnly />
-                {current.installation && (
-                  // VX216(b) — L312 pointait vers la page générique des
-                  // chantiers ; deep-link réel vers CE chantier (même patron
-                  // `?id=` que VX79/InstallationsPage.jsx).
-                  <Button asChild variant="ghost" size="sm" title="Ouvrir ce chantier">
-                    <Link to={`/chantiers?id=${current.installation}`}><ExternalLink /></Link>
-                  </Button>
-                )}
-              </div>
-            </FormField>
-            {/* VX216(b) — YSERV2 avance automatiquement un ticket vers RESOLU
-                quand son intervention liée se termine, mais jusqu'ici le
-                ticket ne montrait jamais QUELLE intervention l'a résolu.
-                `current.interventions` (TicketInterventionSerializer) porte
-                déjà date_realisee/technicien_nom — la plus récente réalisée
-                est la résolvante. */}
-            {resolvingIntervention && (
-              <FormField label="Résolu par">
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={
-                      `Intervention #${resolvingIntervention.id} du `
-                      + `${formatDateFR(resolvingIntervention.date_realisee)} par `
-                      + `${resolvingIntervention.technicien_nom ?? '—'}`
-                    }
-                    readOnly
-                  />
-                  {current.installation && (
-                    <Button asChild variant="ghost" size="sm" title="Ouvrir le chantier de cette intervention">
-                      <Link to={`/chantiers?id=${current.installation}`}><ExternalLink /></Link>
-                    </Button>
-                  )}
-                </div>
-              </FormField>
-            )}
-            <FormField label="Ouvert le">
-              <Input value={formatDateFR(current.date_ouverture)} readOnly />
-            </FormField>
-            <FormField label="Statut">
-              <Select value={fields.statut} onValueChange={(v) => set('statut', v)} disabled={!peutGerer}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {statutsProposes.map((k) => (
-                    <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <ChampTypeTicket value={fields.type} onValueChange={(v) => set('type', v)} />
-            <FormField label="Priorité">
-              <Select value={fields.priorite} onValueChange={(v) => set('priorite', v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {TICKET_PRIORITES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Description" fullWidth>
-              {/* EZ15 — dictée inline au BUREAU (le TERRAIN appartient à
-                  NTMOB30 : jamais deux boutons micro sur un même champ). Le
-                  bouton n'existe pas sur un navigateur sans Web Speech — le
-                  champ est alors strictement celui d'avant. */}
-              <div className="flex items-start gap-2">
-                <Textarea rows={2} className="flex-1" value={fields.description ?? ''}
-                          onChange={(e) => set('description', e.target.value)} />
-                <DictationButton
-                  label="Dicter la description du ticket"
-                  onText={(txt) => set('description', fields.description
-                    ? `${fields.description} ${txt}` : txt)}
-                />
-                <HelpTip label="Confidentialité de la dictée">{DICTATION_PRIVACY_FR}</HelpTip>
-              </div>
-              <AvisMontantReserve reponse={enregistree} champ="description" />
-            </FormField>
-          </FormSection>
-
-          {/* ── Équipement & garantie ── */}
-          <FormSection title="Équipement concerné"
-                       description="La garantie effective est calculée automatiquement à partir de l'équipement lié.">
-            <FormField label="Équipement (du chantier)" fullWidth>
-              <div className="flex items-center gap-2">
-                <Select value={fields.equipement ? String(fields.equipement) : '__none'}
-                        onValueChange={(v) => set('equipement', v === '__none' ? '' : v)}>
-                  <SelectTrigger className="flex-1"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">— Aucun (garantie manuelle) —</SelectItem>
-                    <OptionsEquipement equipements={equipements} />
-                  </SelectContent>
-                </Select>
-                {/* NTMOB15 — scan QR/n° de série au lieu d'une recherche manuelle. */}
-                <Button type="button" variant="outline" size="sm"
-                        onClick={() => setEquipScannerOpen(true)}>
-                  <ScanLine /> Scanner
-                </Button>
-              </div>
-            </FormField>
-            {equipScannerOpen && (
-              <ScannerQrPleinEcran onDetected={handleEquipScanned} onClose={() => setEquipScannerOpen(false)} />
-            )}
-            <FormField
-              label={fields.equipement
-                ? 'Sous garantie (calculée — verrouillée)'
-                : 'Sous garantie (si aucun équipement)'}
-              fullWidth
-            >
-              <Select
-                value={fields.equipement ? (garantieCalculee || fields.sous_garantie) : fields.sous_garantie}
-                onValueChange={(v) => set('sous_garantie', v)}
-                disabled={!!fields.equipement}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {SOUS_GARANTIE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
-              <GarantieIndicator value={current.sous_garantie_effectif} display={current.sous_garantie_effectif_display} />
-              {linkedEquip && (
-                <span className="text-xs text-muted-foreground">
-                  {finGarantie
-                    ? `Fin de garantie de l'équipement : ${formatDateFR(finGarantie)} — calculée automatiquement.`
-                    : "Garantie de l'équipement non renseignée."}
-                </span>
-              )}
-              {current.equipement && (
-                // L312 — lien vers la page des équipements (parc).
-                <Button asChild variant="ghost" size="sm" title="Ouvrir le parc d'équipements">
-                  <Link to="/equipements"><ExternalLink /> Équipement</Link>
-                </Button>
-              )}
-            </div>
-          </FormSection>
-
-          {/* ── Suivi ── */}
-          <FormSection title="Suivi">
-            <FormField label="Technicien responsable">
-              <Select value={fields.technicien_responsable ? String(fields.technicien_responsable) : '__none'}
-                      onValueChange={(v) => set('technicien_responsable', v === '__none' ? '' : v)} disabled={!peutReassigner}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">— Non assigné —</SelectItem>
-                  {technicienOptions.map((u) => (
-                    <SelectItem key={u.id} value={String(u.id)}>{u.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Cause">
-              <Select value={fields.cause || '__none'}
-                      onValueChange={(v) => set('cause', v === '__none' ? '' : v)}>
-                <SelectTrigger aria-label="Cause (fiche)"><SelectValue placeholder="— Cause —" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">— Cause —</SelectItem>
-                  {causes.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nom}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Remède">
-              <Select value={fields.remede || '__none'}
-                      onValueChange={(v) => set('remede', v === '__none' ? '' : v)}>
-                <SelectTrigger aria-label="Remède (fiche)"><SelectValue placeholder="— Remède —" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">— Remède —</SelectItem>
-                  {remedes.map((r) => <SelectItem key={r.id} value={String(r.id)}>{r.nom}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Date de résolution">
-              <Input value={formatDateFR(current.date_resolution)} readOnly />
-            </FormField>
-            {/* ASAV41 — `cout` est en lecture seule côté serveur (ASEC34) :
-                affiché, jamais saisi ; réservé responsable/admin. */}
-            {peutTaguer && current.cout != null && current.cout !== '' && (
-              <p className="text-sm text-muted-foreground" data-testid="cout-interne">
-                Coût interne : {formatMAD(current.cout)}
-              </p>
-            )}
-            {saveError && (
-              <div role="alert" className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-                <span className="break-all">{saveError}</span>
-              </div>
-            )}
-            {forcerSansFacture && peutTaguer && (
-              <div className="sm:col-span-2 flex flex-col gap-2 rounded-lg border p-3 text-sm" data-testid="cloture-sans-facture">
-                <label htmlFor="motif-sans-facture" className="font-medium">Motif de la clôture sans facture</label>
-                <Textarea id="motif-sans-facture" rows={2} value={motifSansFacture}
-                          onChange={(e) => setMotifSansFacture(e.target.value)}
-                          placeholder="Ex. : geste commercial" />
-                <Button type="button" variant="outline" loading={saving}
-                        disabled={!motifSansFacture.trim()} onClick={cloturerSansFacture}>
-                  Clôturer sans facture
-                </Button>
-              </div>
-            )}
-          </FormSection>
-        </Form>
-
-        {/* ── Tags & pièces jointes ── */}
-        <section className="flex flex-col gap-3">
-          {/* PACT174 — TagChipInput (FG9) enfin monté : même modèle/id que les
-              pièces jointes juste en dessous. */}
-          <TagChipInput model="sav.ticket" id={id} readOnly={!peutTaguer} />
-          <AttachmentsPanel key={`pj-${fusions}`} model="sav.ticket" id={id} />
-        </section>
-
-        {/* ── WR11/FG81+FG86 — SLA première réponse + lien de suivi client ── */}
-        <CollapsibleSection icon={Clock} title="Suivi client & SLA">
-          <TicketSuiviClientPanel
-            ticket={current}
-            onUpdated={(t) => { setCurrent(t); loadHistorique(); onSaved?.() }}
-          />
-          {/* XSAV5 — pause/reprise SLA « en attente client ». */}
-          <div className="flex items-center gap-2">
-            {!peutGerer ? null : current.en_attente_client ? (
-              <Button type="button" size="sm" variant="outline" loading={attenteBusy} onClick={reprendreApresAttente}>
-                Reprendre après attente client
-              </Button>
-            ) : TICKET_OPEN_STATUSES.includes(current.statut) && !current.annule ? (
-              <Button type="button" size="sm" variant="outline" loading={attenteBusy} onClick={mettreEnAttenteClient}>
-                Mettre en attente client
-              </Button>
-            ) : null}
-          </div>
-        </CollapsibleSection>
-
-        {/* ── WR11/FG82 — checklist de visite de maintenance ── */}
-        <CollapsibleSection icon={ShieldCheck} title="Checklist de maintenance">
-          {peutGerer && <TicketChecklistPanel key={`ck-${fusions}`} ticketId={id} />}
-        </CollapsibleSection>
-
-        {/* ── WIR119/ZMFG6 — feuille de maintenance (worksheet) à remplir ── */}
-        <CollapsibleSection icon={FileText} title="Feuille de maintenance">
-          {peutGerer && <TicketWorksheetPanel ticketId={id} />} {/* ADRG132 — route sav_gerer */}
-        </CollapsibleSection>
-
-        {/* ── XSAV12/21/27/28, ZSAV8/9 — actions avancées (fusion, similaires,
-             triage IA, macros, prêts équipement, conversion lead, suivre). ── */}
-        <CollapsibleSection icon={Sparkles} title="Actions avancées">
-          <TicketAdvancedPanel
-            ticket={current}
-            onNoteInsert={insererMacro}
-            onSaved={async () => {
-              // ASAV59 — après une fusion : fiche, pièces, historique et liste.
-              await reloadAll()
-              setFusions((n) => n + 1) // ASAV126 — remonte pièces jointes + checklist
-              loadPieces()
-              loadPiecesUnifiees()
-              loadHistorique()
-              onSaved?.()
-            }} />
-        </CollapsibleSection>
-
-        {/* ── Interventions (L313 — repliable) ── */}
-        <CollapsibleSection icon={Wrench} title="Interventions">
-          {/* WIR29 — création one-click depuis le ticket ; formulaire manuel conservé en option ci-dessous. */}
-          {peutGerer && <div>
-            <Button type="button" variant="outline" size="sm"
-                    loading={planBusy} onClick={planifierUnClic}>
-              <Zap /> Planifier une intervention en un clic
-            </Button>
-          </div>}
-          {interventions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune intervention rattachée.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {interventions.map((iv) => (
-                <li key={iv.id} className="rounded-lg border border-border bg-card p-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{iv.type_intervention_display ?? iv.type_intervention}</span>
-                    <span className="text-xs text-muted-foreground">
-                      Prévue {formatDateFR(iv.date_prevue)} · Réalisée {formatDateFR(iv.date_realisee)}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-muted-foreground">
-                    {iv.technicien_nom ?? '—'}{iv.compte_rendu ? ` — ${iv.compte_rendu}` : ''}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Type">
-              <Select value={interv.type_intervention}
-                      onValueChange={(v) => setInterv((s) => ({ ...s, type_intervention: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {INTERVENTION_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Date prévue">
-              <Input type="date" value={interv.date_prevue}
-                     onChange={(e) => setInterv((s) => ({ ...s, date_prevue: e.target.value }))} />
-            </FormField>
-            <FormField label="Compte rendu" fullWidth>
-              <Textarea rows={4} value={interv.compte_rendu}
-                        onChange={(e) => setInterv((s) => ({ ...s, compte_rendu: e.target.value }))} />
-            </FormField>
-          </div>
-          {peutGerer && <div>
-            <Button type="button" variant="outline" size="sm"
-                    loading={intervBusy} disabled={!interv.type_intervention} onClick={addIntervention}>
-              <Plus /> Ajouter une intervention
-            </Button>
-          </div>}
-        </CollapsibleSection>
-
-        {/* ── Pièces consommées (N46) — L313 repliable ── */}
-        <CollapsibleSection icon={Wrench} title="Pièces consommées">
-          {pieces.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune pièce enregistrée.</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
-              {pieces.map((p) => (
-                <li key={p.id} className="flex items-center gap-2 p-2.5 text-sm">
-                  <span className="flex-1">
-                    {p.produit_nom}{p.produit_marque ? ` — ${p.produit_marque}` : ''} × {p.quantite}
-                    {p.stock_decremente && <Badge tone="info" className="ml-2">stock −</Badge>}
-                  </span>
-                  {peutGerer && <Button type="button" variant="ghost" size="sm" loading={retraitEnCours === p.id} onClick={() => removePiece(p)}>
-                    <Trash2 /> Retirer
-                  </Button>}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="grid items-end gap-3 sm:grid-cols-[2fr_auto_auto]">
-            <FormField label="Produit">
-              <Select value={pieceForm.produit ? String(pieceForm.produit) : '__none'}
-                      onValueChange={(v) => setPieceForm((s) => ({ ...s, produit: v === '__none' ? '' : v }))}>
-                <SelectTrigger aria-label="Produit de la pièce"><SelectValue placeholder="— Produit —" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">— Produit —</SelectItem>
-                  {piecesCompatiblesOpts.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Compatibles avec l'équipement</SelectLabel>
-                      {piecesCompatiblesOpts.map((c) => (
-                        <SelectItem key={`compat-${c.piece_id}`} value={String(c.piece_id)}>
-                          ★ {c.nom}{c.sku ? ` (${c.sku})` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                  <SelectGroup>
-                    {piecesCompatiblesOpts.length > 0 && (
-                      <SelectLabel>Autres pièces du catalogue</SelectLabel>
-                    )}
-                    {piecesAutresOpts.map((pr) => (
-                      <SelectItem key={pr.id} value={String(pr.id)}>
-                        {pr.nom}{pr.sku ? ` (${pr.sku})` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Qté" className="w-24">
-              <Input type="number" min="0" step="any" value={pieceForm.quantite}
-                     onChange={(e) => setPieceForm((s) => ({ ...s, quantite: e.target.value }))} />
-            </FormField>
-            {peutStock && (
-              <label className="flex h-[var(--control-h)] items-center gap-2 text-sm">
-                <Checkbox checked={pieceForm.decrement}
-                          onCheckedChange={(v) => setPieceForm((s) => ({ ...s, decrement: !!v }))} />
-                Décrémenter le stock
-              </label>
-            )}
-          </div>
-          {peutGerer && <div>
-            <Button type="button" variant="outline" size="sm"
-                    loading={pieceBusy} disabled={!pieceForm.produit} onClick={addPiece}>
-              <Plus /> Ajouter la pièce
-            </Button>
-          </div>}
-        </CollapsibleSection>
-
-        {/* ── Pièces du ticket (WIR232/ZMFG8) : vue unifiée Ajout/Retrait/
-            Recyclage + formulaire de retrait traçable ── */}
-        <CollapsibleSection icon={Wrench} title="Pièces du ticket (Ajout / Retrait / Recyclage)">
-          {!piecesUnifiees || piecesUnifiees.lignes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune pièce enregistrée.</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-border rounded-lg border border-border"
-                data-testid="pieces-unifiees-liste">
-              {piecesUnifiees.lignes.map((l) => (
-                <li key={`${l.operation}-${l.id}`} className="flex items-center gap-2 p-2.5 text-sm">
-                  <Badge tone={l.operation === 'ajout' ? 'info' : l.operation === 'recyclage' ? 'success' : 'warning'}>
-                    {l.operation === 'ajout' ? 'Ajout' : l.operation === 'recyclage' ? 'Recyclage' : 'Retrait'}
-                  </Badge>
-                  <span className="flex-1">
-                    {l.produit_nom ?? `Produit #${l.produit_id}`} × {l.quantite}
-                    {l.destination && <span className="text-muted-foreground"> — {l.destination}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="grid items-end gap-3 sm:grid-cols-[2fr_auto_1fr_1fr_1fr]">
-            <FormField label="Produit">
-              {/* aria-label distinct du sélecteur « Produit » de la section
-                  « Pièces consommées » ci-dessus (même libellé visuel, deux
-                  contrôles). */}
-              <Select value={retirerForm.produit ? String(retirerForm.produit) : '__none'}
-                      onValueChange={(v) => setRetirerForm((s) => ({ ...s, produit: v === '__none' ? '' : v }))}>
-                <SelectTrigger aria-label="Produit à retirer"><SelectValue placeholder="— Produit —" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">— Produit —</SelectItem>
-                  {produits.map((pr) => (
-                    <SelectItem key={pr.id} value={String(pr.id)}>
-                      {pr.nom}{pr.sku ? ` (${pr.sku})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Qté" className="w-24">
-              <Input type="number" min="0" step="any" value={retirerForm.quantite}
-                     onChange={(e) => setRetirerForm((s) => ({ ...s, quantite: e.target.value }))} />
-            </FormField>
-            <FormField label="Destination">
-              <Select value={retirerForm.destination}
-                      onValueChange={(v) => setRetirerForm((s) => ({ ...s, destination: v }))}>
-                <SelectTrigger aria-label="Destination"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="rebut">Rebut</SelectItem>
-                  <SelectItem value="retour_fournisseur">Retour fournisseur</SelectItem>
-                  <SelectItem value="stock_occasion">Stock occasion</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Opération">
-              <Select value={retirerForm.operation}
-                      onValueChange={(v) => setRetirerForm((s) => ({ ...s, operation: v }))}>
-                <SelectTrigger aria-label="Opération"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="retrait">Retrait</SelectItem>
-                  <SelectItem value="recyclage">Recyclage</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="N° de série" hint="optionnel">
-              <Input value={retirerForm.numero_serie}
-                     onChange={(e) => setRetirerForm((s) => ({ ...s, numero_serie: e.target.value }))} />
-            </FormField>
-            <FormField label="N° de série du neuf" hint="optionnel" error={serieNeuveError}>
-              <Input aria-label="N° de série du neuf" value={retirerForm.serie_neuve}
-                     onChange={(e) => setRetirerForm((s) => ({ ...s, serie_neuve: e.target.value }))} />
-            </FormField>
-            {peutGerer && <div className="sm:col-span-full">
-              <Button type="button" variant="outline" size="sm"
-                      loading={retirerBusy} disabled={!retirerForm.produit} onClick={retirerPiece}>
-                <Trash2 /> Retirer une pièce
-              </Button>
-            </div>}
-          </div>
-          {equipementNeuf && (
-            <p className="mt-2 text-sm" data-testid="equipement-neuf">
-              Équipement neuf : {equipementNeuf.numero_serie}
-              {equipementNeuf.statut ? ` (${equipementNeuf.statut})` : ''}
-              {equipementNeuf.fin_garantie ? ` — garantie jusqu'au ${formatDateFR(equipementNeuf.fin_garantie)}` : ''}
-            </p>
-          )}
-          {retirerError && (
-            <div role="alert"
-                 className="mt-2 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-sm text-destructive">
-              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-              {retirerError}
-            </div>
-          )}
-        </CollapsibleSection>
-
-        {/* ── Instructions (WIR233/ZMFG5) — distinct de la description et du
-            chatter ; enregistrée avec le reste du ticket (bouton Enregistrer
-            de la fiche, même mécanisme que les autres champs `fields`). ── */}
-        <CollapsibleSection icon={FileText} title="Instructions">
-          <FormField label="Instructions d'intervention" htmlFor="ticket-instructions">
-            <Textarea id="ticket-instructions" rows={4} value={fields.instructions}
-                      onChange={(e) => set('instructions', e.target.value)} />
-            <AvisMontantReserve reponse={enregistree} champ="instructions" />
-          </FormField>
-        </CollapsibleSection>
-
-        {/* ── Historique (chatter) — L313 repliable ── */}
-        <CollapsibleSection icon={History} title="Historique">
-          {/* WIR19 — traçabilité AuditLog de CE ticket, ouverte au propriétaire
-              même sans la permission Journal globale. */}
-          <div>
-            <ObjectHistoryButton
-              contentType="sav.ticket"
-              objectId={ticket.id}
-              label="Historique des modifications"
-            />
-          </div>
-          <NoteTicket texte={noteBody} onTexte={setNoteBody} peutGerer={peutGerer} onNoter={postNote} />
-          <div className="flex flex-col gap-2">
-            {historique.length === 0 && <p className="text-sm text-muted-foreground">Aucune activité pour le moment.</p>}
-            {historique.map((a) => (
-              <div key={a.id} className="rounded-lg border border-border bg-card p-2.5 text-sm">
-                {a.kind === 'note' && (
-                  <span className="flex items-start gap-1.5">
-                    <StickyNote className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                    <span><strong>{a.visible_client ? 'Lu par le client' : 'Note'} :</strong> {a.body}</span>
-                  </span>
-                )}
-                {a.kind === 'creation' && (
-                  <span className="flex items-start gap-1.5">
-                    <Sparkles className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /> {a.body}
-                  </span>
-                )}
-                {a.kind === 'modification' && (
-                  <span className="flex items-start gap-1.5">
-                    <Pencil className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                    <span><strong>{a.field_label} :</strong> {a.old_value} → <strong>{a.new_value}</strong></span>
-                  </span>
-                )}
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  — par {a.user_nom ?? '?'} · {timeAgo(a.created_at)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </CollapsibleSection>
-
-        {/* L303/L311/L314/L11 — échecs d'action (note/intervention/pièce/PDF)
-            surfacés ici plutôt qu'avalés silencieusement. */}
-        {actionError && (
-          <div role="alert"
-               className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-            <span>{actionError}</span>
-          </div>
-        )}
-
-        <FormActions sticky={false} className="sm:flex-wrap" data-testid="ticket-actions">
-          {!current.annule && peutGerer && (
-            <Button type="button" variant="destructive" className="mr-auto" onClick={() => setAnnulerOpen(true)}><Trash2 /> Annuler le ticket</Button>
-          )}
-          <SupprimerTicketDirecteur ticket={current} onDeleted={() => { onClose?.(); onSaved?.() }} />
-          {/* XSAV3 — devis de réparation hors garantie (refusé côté serveur
-              si le ticket est sous garantie calculée). */}
-          {peutGerer && peutVentes && current.sous_garantie_effectif !== 'oui' && (
-            current.devis_id_ext ? (
-              <Badge tone="success">Devis créé</Badge>
-            ) : (
-              <Button type="button" variant="outline" loading={devisBusy} onClick={creerDevis}>
-                <FileText /> Créer un devis
-              </Button>
-            )
-          )}
-          {/* XCTR4 — facturation routée par couverture (garantie/contrat/
-              facturable) une fois posée ou calculable ; XFSM1 en repli
-              générique sinon. Idempotent (facture_id_ext déjà posé). */}
-          {current.facture_id_ext ? (
-            <Badge tone="success">Facture générée</Badge>
-          ) : peutGerer && peutVentes && (
-            <>
-              <Button type="button" variant="outline" loading={factureBusy} onClick={() => facturer(false)}>
-                <FileText /> Facturer
-              </Button>
-              {overrideRequis && peutTaguer && (
-                <Button type="button" variant="outline" loading={factureBusy} onClick={() => facturer(true)}>
-                  Facturer quand même
-                </Button>
-              )}
-            </>
-          )}
-          <Button type="button" variant="outline" onClick={telechargerRapport}>
-            <FileText /> Rapport d'intervention (PDF)
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => ok && onClose())}>Fermer</Button>
-          {peutGerer && <Button data-aide="geste-traiter-ticket" type="button" loading={saving} onClick={save}><Save /> Mettre à jour</Button>}
-        </FormActions>
-
-        <Dialog open={!!clotureCible} onOpenChange={(o) => { if (!o) setClotureCible(null) }}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader><DialogTitle>Assistant de {clotureCible === 'resolu' ? 'résolution' : 'clôture'}</DialogTitle></DialogHeader>
-            {clotureCible && (
-              <TicketClotureWizard
-                ticket={current}
-                statutCible={clotureCible}
-                onAnnuler={() => setClotureCible(null)}
-                onRefusNonFacture={(message) => {
-                  // ACSV105 — refus « non facturé » : forçage dans la fiche.
-                  setClotureCible(null)
-                  setSaveError(message)
-                  setForcerSansFacture(true)
-                  set('statut', current.statut)
-                }}
-                onTermine={async () => {
-                  setClotureCible(null)
-                  toast.success('Ticket mis à jour')
-                  await reloadAll()
-                  loadHistorique()
-                  onSaved?.()
-                }}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
-
-        <AlertDialog open={annulerOpen} onOpenChange={setAnnulerOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Annuler ce ticket ?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Le ticket {current.reference} sera marqué annulé (avec motif). Vous pourrez le réactiver ensuite.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="grid gap-1.5">
-              <label htmlFor="motif-annulation" className="text-sm font-medium">Motif d'annulation</label>
-              <Textarea id="motif-annulation" rows={2} value={motif}
-                        onChange={(e) => { setMotif(e.target.value); setConfirmVide(false) }}
-                        placeholder="Motif (recommandé)…" />
-              {/* L300 — motif vide : demander confirmation au lieu d'accepter en silence. */}
-              {confirmVide && (
-                <p className="flex items-center gap-1 text-xs text-warning">
-                  <AlertTriangle className="size-3" aria-hidden="true" />
-                  Aucun motif saisi. Cliquez de nouveau pour annuler sans motif.
-                </p>
-              )}
-            </div>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setConfirmVide(false)}>Revenir</AlertDialogCancel>
-              <AlertDialogAction onClick={(e) => {
-                if (!motif.trim() && !confirmVide) { e.preventDefault(); setConfirmVide(true); return }
-                annuler()
-              }}>Annuler le ticket</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-    </>
-  )
-
-  // ── Desktop (≥1280px) : panneau latéral persistant à côté de la liste. ──
-  if (isDesktopSplit) {
-    return (
-      <aside
-        aria-label={`Détail du ticket ${current.reference ?? ''}`}
-        /* APX30 — 26rem → 32rem : le panneau porte désormais deux chips SLA de
-           plus en tête, et les sections de détail y respiraient mal. */
-        className="flex w-[32rem] shrink-0 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-4 xl:sticky xl:top-1"
-      >
-        <div className="flex flex-col gap-1.5 border-b border-border pb-3">
-          <div className="flex flex-wrap items-center gap-2 font-display text-lg font-semibold">
-            {titleContent}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Suivi, équipement, interventions, pièces et historique du ticket.
-          </p>
-          {headerContent}
-        </div>
-        {bodyContent}
-      </aside>
-    )
-  }
-
-  // ── Mobile/tablette (<1280px) : tiroir Sheet plein-tiroir (fallback inchangé). ──
-  return (
-    <Sheet open onOpenChange={(o) => { if (!o) confirmLeaveIfDirty(brouillonEnCours).then((ok) => ok && onClose()) }}>
-      <SheetContent side="right" className="w-[min(46rem,calc(100%-1.5rem))] sm:max-w-3xl">
-        <SheetHeader>
-          <SheetTitle className="flex flex-wrap items-center gap-2">
-            {titleContent}
-          </SheetTitle>
-          <SheetDescription>
-            Suivi, équipement, interventions, pièces et historique du ticket.
-          </SheetDescription>
-          {headerContent}
-        </SheetHeader>
-        {bodyContent}
-      </SheetContent>
-    </Sheet>
-  )
-}
+// XS-S9 — cibles de la table partagée, agrandies depuis cet écran : 24 px
+// partout, 44 px au téléphone (la case garde 24 px, sa zone tactile déborde).
+const CIBLES_TABLE = [
+  '[&_th_button]:min-h-6 [&_[role=checkbox]]:relative [&_[role=checkbox]]:size-6',
+  'max-sm:[&_[role=checkbox]]:min-h-6 max-sm:[&_[role=checkbox]]:after:absolute',
+  'max-sm:[&_[role=checkbox]]:after:-inset-2.5 max-sm:[&_button:not([role=checkbox])]:min-w-11',
+  // Marges de cellule resserrées : toutes les colonnes tiennent à 1440 px.
+  '[&_td]:px-2 [&_th]:px-2',
+  // Carte du téléphone : les libellés répétés restent pour les lecteurs d'écran.
+  '[&_[data-dt-cards]_.justify-between>span:first-child]:sr-only',
+].join(' ')
 
 // L295 — colonne Kanban (un statut) : cartes ticket cliquables, couleur de
-// statut (TICKET_STATUS_COLORS) en bandeau de tête. Ordre funnel garanti par
+// statut (mot + icône) en bandeau de tête. Ordre funnel garanti par
 // l'appelant (TICKET_STATUSES). Couleur jamais le seul signal — le libellé reste.
 export function KanbanColumn({ statut, tickets, onSelect }) {
   return (
     <div className="flex w-64 shrink-0 flex-col gap-2">
-      <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm font-semibold"
-           style={{ background: `${TICKET_STATUS_COLORS[statut]}1a`, color: TICKET_STATUS_COLORS[statut] }}>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full" style={{ background: TICKET_STATUS_COLORS[statut] }} />
-          {statusLabel(statut)}
-        </span>
-        <span className="rounded-full bg-card px-1.5 text-xs text-muted-foreground">{tickets.length}</span>
+      <div className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5">
+        <StatutPill statut={statut} />
+        <span className="text-xs text-muted-foreground">{tickets.length}</span>
       </div>
       <div className="flex flex-col gap-2">
         {tickets.length === 0 && <p className="px-1 text-xs text-muted-foreground">—</p>}
@@ -1552,16 +95,15 @@ export function KanbanColumn({ statut, tickets, onSelect }) {
                   className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5 text-left text-sm hover:border-primary/40">
             <span className="flex items-center gap-1.5 font-medium">
               {t.reference}
-              {t.annule && <Badge tone="danger">Annulé</Badge>}
+              {t.annule && <Badge tone="neutral">Annulé</Badge>}
             </span>
             <span className="text-xs text-muted-foreground">{t.client_nom ?? '—'}</span>
             <span className="flex flex-wrap items-center gap-1">
               <PrioriteBadge value={t.priorite} />
-              <TicketSlaBadge ticket={t} />
               {/* APX30 — l'échéance est visible sur la CARTE aussi, pas
                   seulement en ligne : c'est la vue du terrain. */}
-              <TicketPremiereReponseChip ticket={t} />
-              <TicketSlaEcheanceChip ticket={t} />
+              <TicketDelai ticket={t} />
+              <BadgeARenseigner ticket={t} />
             </span>
           </button>
         ))}
@@ -1577,9 +119,10 @@ export default function TicketsPage() {
   useStatutConfig('sav')
   const dispatch = useDispatch()
   const { items, loading, error, refuse } = useSelector((s) => s.tickets)
-  const [filters, setFilters] = useState(EMPTY_TICKET_FILTERS)
   const [selected, setSelected] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
+  // XS-S3 / XS-S8 — vue et filtres lus dans l'adresse (retour de fiche, rechargement).
+  const { filtres: filters, setFilters, setF, effacer, actifs: hasFilters, vue, choisirVue } = useFiltresTickets(searchParams, setSearchParams)
   const [view, setView] = useState('table') // L295/ZMFG3 — 'table' | 'kanban' | 'calendrier'
   // VX172 — pending visible sur « Exporter Excel » (VX49 pose déjà le toast
   // d'erreur ; ceci ajoute juste l'état chargement manquant).
@@ -1618,36 +161,20 @@ export default function TicketsPage() {
   const detailTicket = selected ?? deepTicket
   const closeDetail = () => { setSelected(null); clearDeepLink() }
 
-  // VX79 — « Copier le lien » : URL INTERNE de l'ERP (jamais un lien public) que
-  // l'on peut envoyer à un collègue — /sav?id=<pk> rouvre le même ticket.
-  const copierLien = async (t) => {
-    const url = `${window.location.origin}/sav?id=${t.id}`
-    try { await navigator.clipboard?.writeText(url) } catch { console.warn('TicketsPage (copierLien) : presse-papier indispo') }
-    toast.success('Lien du ticket copié.')
-  }
-
-  const setF = (k, v) => setFilters((f) => ({ ...f, [k]: v }))
-
   const technicienOptions = useMemo(
     () => [...new Set(items.map((it) => it.technicien_nom).filter(Boolean))].sort(),
     [items])
-  // L317 — pour l'assignation en lot : techniciens (id+nom) disponibles.
-  const technicienById = useMemo(() => {
-    const m = new Map()
-    for (const it of items) {
-      if (it.technicien_responsable && it.technicien_nom) {
-        m.set(String(it.technicien_responsable), it.technicien_nom)
-      }
-    }
-    return m
-  }, [items])
+  // XS-S3 — les lignes d'une vue et ses nombres viennent du serveur.
+  const { lignes, compteurs, enCours: vueEnCours, enErreur: vueEnErreur, relire: relireVue } = useVuesTickets(vue, items)
 
+  // Une vue fixe son propre périmètre : le filtre « ouverts » par défaut ne la rogne pas.
   const rows = useMemo(
-    () => sortTickets(filterTickets(items, filters), 'statut', 'asc'),
-    [items, filters])
+    () => sortTickets(filterTickets(lignes, (vue && { ...filters, ouvert: 'tous' })
+      || (view === 'kanban' && filtresToutesColonnes(filters)) || filters), 'statut', 'asc'),
+    [lignes, vue, view, filters])
 
   // L306/L314 — comptes par statut (ordre funnel) ; ACSV106 : hors filtres statut/ouverts.
-  const counts = useMemo(() => statusCountsIndependants(items, filters), [items, filters])
+  const counts = useMemo(() => statusCountsIndependants(lignes, filters), [lignes, filters])
 
   /* APX31 — J/K + Entrée/Échap sur la liste des tickets.
      -------------------------------------------------------------------------
@@ -1703,31 +230,15 @@ export default function TicketsPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [deplacerSelection, detailTicket, rows, searchParams])
 
-  const hasFilters = filters.q || filters.statut || filters.type || filters.priorite
-    || filters.technicien || filters.sous_garantie || filters.ouvert !== 'ouverts'
-    || filters.annule || filters.urgent_garantie
-
-  // ZSAV10 — action groupée atomique (une seule requête serveur), remplace le
-  // fan-out de PATCH par ligne (ERR64). `operation` ∈ statut/technicien/
-  // priorite/annuler ; `extra` porte la valeur (ex. {statut: 'planifie'}).
-  const bulkAction = async (selectedKeys, operation, extra, clear) => {
-    try {
-      const { data } = await savApi.actionsGroupeesTickets(selectedKeys, operation, extra)
-      const res = parseBulkResult(data)
-      if (res.nbEchecs === 0) {
-        toast.success('Tickets mis à jour')
-        clear?.()
-      } else if (res.nbTraites === 0) {
-        toast.error('Mise à jour groupée impossible.')
-      } else {
-        toast.error(`${res.nbEchecs} ticket(s) sur ${selectedKeys.length} n'ont pas pu être mis à jour.`)
-      }
-    } catch {
-      toast.error('Mise à jour groupée impossible.')
-    }
+  // ZSAV10 — action groupée atomique par opération ; XS-S11 : échecs nommés.
+  const bulkAction = async (ids, lignesLot, operations, clear) => {
+    if (await appliquerLot(ids, lignesLot, operations, setAPrevenir)) clear?.()
     // Toujours recharger : certains tickets ont pu changer côté serveur.
     reload()
   }
+  const [aPrevenir, setAPrevenir] = useState([]) // D18 — clients à prévenir après un lot.
+  // XS-S11 — sélection en cours d'affectation / datation.
+  const [lot, setLot] = useState(null)
 
   /* PACT174 — le changement de STATUT en lot passe désormais par l'aperçu
      AVANT/APRÈS du moteur (BulkEditDialog/NTUX5) : même requête atomique
@@ -1829,128 +340,19 @@ export default function TicketsPage() {
     }).then(() => toast.success('Vue enregistrée.')),
   }
 
-  const columns = useMemo(() => [
-    {
-      id: 'reference',
-      header: 'Référence',
-      width: 150,
-      cell: (_v, row) => (
-        <span className="flex items-center gap-1.5 font-medium">
-          {row.reference}
-          {row.annule && <Badge tone="danger">Annulé</Badge>}
-        </span>
-      ),
-      accessor: (r) => r.reference,
-    },
-    { id: 'client_nom', header: 'Client', width: 160, accessor: (r) => r.client_nom ?? '—' },
-    { id: 'installation_reference', header: 'Chantier', width: 140, accessor: (r) => r.installation_reference ?? '—' },
-    {
-      id: 'statut',
-      header: 'Statut',
-      width: 130,
-      searchable: false,
-      cell: (_v, row) => <StatutPill statut={row.statut} />,
-      exportValue: (row) => statusLabel(row.statut),
-    },
-    {
-      // L298 — colonne SLA/âge (badge escaladé pour les ouverts en retard).
-      // APX30 — la colonne porte désormais les DEUX horloges et devient
-      // TRIABLE PAR ÉCHÉANCE : `accessor` renvoie le nombre de jours restants
-      // (négatif = retard), donc un tri croissant remonte les dépassements en
-      // premier et laisse les tickets sans SLA en fin de liste.
-      id: 'sla',
-      header: 'SLA',
-      width: 200,
-      searchable: false,
-      sortable: true,
-      accessor: (row) => ticketSlaTri(row),
-      cell: (_v, row) => (
-        <span className="flex flex-wrap items-center gap-1">
-          <TicketSlaBadge ticket={row} />
-          <TicketPremiereReponseChip ticket={row} />
-          <TicketSlaEcheanceChip ticket={row} />
-        </span>
-      ),
-      exportValue: (row) => {
-        const e = ticketSlaEcheance(row)
-        const age = ticketAgeDays(row)
-        const ageTxt = age != null && TICKET_OPEN_STATUSES.includes(row.statut) && !row.annule
-          ? `${age} j` : '—'
-        if (!e) return ageTxt
-        if (e.depasse) return `${ageTxt} · SLA dépassé`
-        return `${ageTxt} · échéance ${e.dueIso}`
-      },
-    },
-    { id: 'type', header: 'Type', width: 110, accessor: (r) => r.type_display ?? r.type },
-    {
-      id: 'priorite',
-      header: 'Priorité',
-      width: 110,
-      searchable: false,
-      cell: (_v, row) => <PrioriteBadge value={row.priorite} />,
-      exportValue: (row) => TICKET_PRIORITE_LABELS[row.priorite] ?? row.priorite,
-    },
-    {
-      id: 'garantie',
-      header: 'Garantie',
-      width: 120,
-      searchable: false,
-      accessor: (r) => r.sous_garantie_effectif_display ?? SOUS_GARANTIE_LABELS[r.sous_garantie_effectif] ?? '—',
-    },
-    { id: 'technicien_nom', header: 'Technicien', width: 140, accessor: (r) => r.technicien_nom ?? '—' },
-  ], [])
-
   return refuse && !peutLire ? <TicketsReserves /> : ( // P49-03 — un refus de droit n'est pas une panne
     <TooltipProvider delayDuration={200}>
-      <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight">Tickets SAV</h1>
-            <p className="text-sm text-muted-foreground">
-              {rows.length} ticket{rows.length > 1 ? 's' : ''}
-            </p>
-          </div>
-          {/* MB5 — segmenté + bouton export : deux lignes sous 375px au lieu de déborder horizontalement. */}
-          <div className="flex flex-wrap items-center gap-2">
-            {peutGerer && <Button size="sm" onClick={() => openQuickCreate('ticket')}><Plus /> Nouveau ticket</Button>}{/* T4-V2-025 */}
-            {/* L295 — bascule Table / Kanban. */}
-            <Segmented
-              size="sm"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'table', label: 'Table' },
-                { value: 'kanban', label: 'Kanban' },
-                { value: 'calendrier', label: 'Calendrier' },
-              ]}
-            />
-            {/* VX79 — « Copier le lien » du ticket ouvert : URL INTERNE partageable (/sav?id=<pk>), pour un collègue. */}
-            {detailTicket && (
-              <Button variant="ghost" size="sm"
-                      onClick={() => copierLien(detailTicket)}
-                      title="Copier le lien interne de ce ticket (à envoyer à un collègue)">
-                <Link2 /> Copier le lien
-              </Button>
-            )}
-            <BoutonExportExcel cible="tickets" ids={rows.map((r) => r.id)} />
-          </div>
-        </header>
+      <div ref={racineRef} className="ui-root flex flex-col gap-3 p-1 tabular-nums">
+        <EnteteTickets nombre={rows.length} affichage={view} onAffichage={setView} peutCreer={peutGerer}
+          onOuvrir={selectionner} ticketOuvert={detailTicket} ids={rows.map((r) => r.id)} />
 
-        {/* L306/L314 — rangée de comptes par statut (ordre funnel). */}
-        {!loading && !error && (
-          <div className="flex flex-wrap gap-2">
-            {counts.map((c) => (
-              <button key={c.key} type="button"
-                      onClick={() => setFilters((f) => filtresPourStatut(f, c.key))}
-                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                        filters.statut === c.key ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}>
-                <span className="size-2 rounded-full" style={{ background: TICKET_STATUS_COLORS[c.key] }} />
-                {c.label}
-                <span className="font-semibold">{c.count}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <VuesTickets vue={vue} compteurs={compteurs} onChange={choisirVue} />
+          {!loading && !error && (
+            <ComptesStatut comptes={counts} actif={filters.statut}
+              onChoisir={(statut) => setFilters((f) => filtresPourStatut(f, statut))} />
+          )}
+        </div>
 
         {/* VX79 — lien profond ?id=<pk> pointant vers un ticket introuvable :
             EmptyState inline (jamais une page blanche). */}
@@ -1963,97 +365,31 @@ export default function TicketsPage() {
           />
         )}
 
-        {/* ── Filtres ── */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[220px] flex-1">
-            <Input placeholder="Rechercher (référence, client, chantier, description)…"
-                   value={filters.q} onChange={(e) => setF('q', e.target.value)} />
-          </div>
-          {/* L305 — puce rapide « urgent & sous garantie ». */}
-          <Button variant={filters.urgent_garantie ? 'default' : 'outline'} size="sm"
-                  onClick={() => setF('urgent_garantie', !filters.urgent_garantie)}>
-            <Zap /> Urgent & sous garantie
-          </Button>
-          <Select value={filters.statut || '__all'}
-                  onValueChange={(v) => setF('statut', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[130px]"><SelectValue placeholder="Tous statuts" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous statuts</SelectItem>
-              {TICKET_STATUSES.map((k) => <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.type || '__all'}
-                  onValueChange={(v) => setF('type', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[120px]"><SelectValue placeholder="Tous types" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous types</SelectItem>
-              {TICKET_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.priorite || '__all'}
-                  onValueChange={(v) => setF('priorite', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[130px]"><SelectValue placeholder="Toutes priorités" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Toutes priorités</SelectItem>
-              {TICKET_PRIORITES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.technicien || '__all'}
-                  onValueChange={(v) => setF('technicien', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[140px]"><SelectValue placeholder="Tous techniciens" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous techniciens</SelectItem>
-              {technicienOptions.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.sous_garantie || '__all'}
-                  onValueChange={(v) => setF('sous_garantie', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[150px]"><SelectValue placeholder="Garantie (tous)" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Garantie (tous)</SelectItem>
-              {SOUS_GARANTIE_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>Sous garantie : {o.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={filters.ouvert} onValueChange={(v) => setF('ouvert', v)}>
-            <SelectTrigger className="w-auto min-w-[170px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ouverts">Ouverts seulement</SelectItem>
-              <SelectItem value="tous">Tous (incl. clôturés/annulés)</SelectItem>
-            </SelectContent>
-          </Select>
-          {/* L304 — filtre d'annulation (le backend supporte ?annule=only|sans). */}
-          <Select value={filters.annule || '__all'}
-                  onValueChange={(v) => setF('annule', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[150px]"><SelectValue placeholder="Annulés (tous)" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Annulés (tous)</SelectItem>
-              <SelectItem value="only">Annulés seulement</SelectItem>
-              <SelectItem value="sans">Sans annulés</SelectItem>
-            </SelectContent>
-          </Select>
+        <BarreFiltresTickets filtres={filters} setF={setF} effacer={effacer} techniciens={technicienOptions}>
           <div className="flex items-center gap-1.5">
-            <Button type="button" variant="link" size="sm" onClick={saveCurrentTicketView}>
+            <Button type="button" variant="link" size="sm" className="max-sm:min-h-11" onClick={saveCurrentTicketView}>
               ⭐ Enregistrer cette vue
             </Button>
             <ViewsManagerPopover ecran={TP_ECRAN} onApply={applyTicketView} />
           </div>
-        </div>
+        </BarreFiltresTickets>
 
         {/* VX31 — boîte de réception SAV : à partir de 1280px (xl), la liste et
             le panneau de détail vivent CÔTE À CÔTE (pattern inbox Linear/Plain) —
             la liste ne disparaît jamais derrière un tiroir. Sous ce seuil,
             `TicketDetail` retombe seul sur son `Sheet` plein-tiroir (fallback
             mobile/tablette inchangé), donc pas de wrapper flex nécessaire ici. */}
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
+          <div className={`min-w-0 flex-1 ${CIBLES_TABLE}`}>
             {/* AERR32 — une relecture en cours ou ratée garde les lignes chargées. */}
             {error && items.length > 0 && <BandeauListePasAJour onRetry={reload} className="mb-3" />}
-            {loading && items.length === 0 ? (
+            {(loading && items.length === 0) || vueEnCours ? (
               <SqueletteListe lignes={6} />
-            ) : error && items.length === 0 ? (
-              <ErreurChargement description="Les tickets n'ont pas pu être chargés. Réessayez." onRetry={reload} retryIcon={<RotateCcw />} />
+            ) : (error && items.length === 0) || vueEnErreur ? (
+              <ErreurChargement description="Les tickets n'ont pas pu être chargés. Réessayez." onRetry={vueEnErreur ? relireVue : reload} retryIcon={<RotateCcw />} />
+            ) : rows.length === 0 && vue && !hasFilters ? (
+              <EmptyState icon={TicketIcon} title="Aucun ticket dans cette vue" description="Rien à traiter ici pour le moment."
+                action={<Button size="sm" variant="outline" onClick={() => choisirVue('')}>Voir tous les tickets</Button>} />
             ) : rows.length === 0 ? (
               // L315 — distinguer « aucun ticket ouvert » de « aucun match ».
               <EmptyState
@@ -2061,7 +397,7 @@ export default function TicketsPage() {
                 title={hasFilters ? 'Aucun résultat' : 'Aucun ticket ouvert'}
                 description={descriptionListeVide(hasFilters, peutGerer)} // T4-U2-016 — où (avec le droit), qui (sans)
                 action={hasFilters
-                  ? <Button size="sm" variant="outline" onClick={() => setFilters(EMPTY_TICKET_FILTERS)}><RotateCcw /> Réinitialiser</Button>
+                  ? <Button size="sm" variant="outline" onClick={effacer}><RotateCcw /> Tout effacer</Button>
                   : (peutGerer && peutLireChantiersListe ? <Button size="sm" variant="outline" asChild><Link to="/chantiers">Choisir le chantier</Link></Button> : undefined)}
               />
             ) : view === 'kanban' ? (
@@ -2080,7 +416,8 @@ export default function TicketsPage() {
             ) : (
               <DataTable codeExport="sav_export"
                 data={rows}
-                columns={columns}
+                columns={COLONNES_TICKETS}
+                initialColumnState={COLONNES_AU_DEPART}
                 getRowId={(row) => row.id}
                 searchable={false}
                 selectable
@@ -2090,25 +427,25 @@ export default function TicketsPage() {
                 emptyDescription="Aucun ticket ne correspond à votre recherche."
                 bulkActions={(selRows, selKeys, clear) => [
                   // VX246(c) — « Copier » la sélection en TSV (colle en colonnes dans Excel).
-                  buildCopyTSVAction({ rows: selRows, filteredRows: selRows, columns }),
-                  // L317 — assignation technicien en lot.
-                  ...(peutGerer && peutReassigner ? [...technicienById.entries()] : []).map(([tid, nom]) => ({
-                    id: `tech-${tid}`,
-                    label: `Assigner à ${nom}`,
-                    icon: Wrench,
-                    onClick: () => bulkAction(selKeys, 'technicien', { technicien: tid }, clear),
-                  })),
+                  buildCopyTSVAction({ rows: selRows, filteredRows: selRows, columns: COLONNES_TICKETS }),
+                  // XS-S11 — technicien et date de tournée, une confirmation.
+                  ...(peutGerer ? [{
+                    id: 'affecter',
+                    label: peutReassigner ? 'Affecter et dater' : 'Date de tournée',
+                    icon: CalendarDays,
+                    onClick: () => setLot({ ids: selKeys, lignes: selRows, clear }),
+                  }] : []),
                   // ZSAV10 — priorité en lot (nouveau, n'existait pas avant).
                   ...(peutGerer ? TICKET_PRIORITES : []).map((p) => ({
                     id: `priorite-${p.value}`,
                     label: prioriteBulkLabel(p),
-                    onClick: () => bulkAction(selKeys, 'priorite', { priorite: p.value }, clear),
+                    onClick: () => bulkAction(selKeys, selRows, [['priorite', { priorite: p.value }]], clear),
                   })),
                   // ZSAV10 — annulation en lot (nouveau, n'existait pas avant).
                   ...(peutGerer ? [{
                     id: 'annuler',
                     label: 'Annuler',
-                    onClick: () => bulkAction(selKeys, 'annuler', {}, clear),
+                    onClick: () => bulkAction(selKeys, selRows, [['annuler', {}]], clear),
                   }] : []),
                 ]}
                 bulkEdit={peutGerer ? ticketsBulkEdit : undefined}
@@ -2118,6 +455,13 @@ export default function TicketsPage() {
             )}
           </div>
 
+          {lot && (
+            <AffecterDaterDialog nombre={lot.ids.length} items={items} peutReassigner={peutReassigner}
+              onFermer={() => setLot(null)}
+              onAppliquer={(operations) => { setLot(null); bulkAction(lot.ids, lot.lignes, operations, lot.clear) }} />
+          )}
+
+          <FileMessages messages={aPrevenir} setMessages={setAPrevenir} />
           {detailTicket && (
             <TicketDetail ticket={detailTicket} onClose={closeDetail} onSaved={reload} />
           )}

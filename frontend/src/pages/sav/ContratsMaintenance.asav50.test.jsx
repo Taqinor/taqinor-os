@@ -54,7 +54,7 @@ describe('ContratsMaintenance ASAV50 — toutes les pages', () => {
   it('59 contrats : en-tête « 59 contrats » et les pages 2+ sont demandées', async () => {
     render(
       <Provider store={configureStore({
-        reducer: { auth: (s = { role_nom: 'Responsable', permissions: [] }) => s },
+        reducer: { auth: (s = { role_nom: 'Responsable', role: 'responsable', permissions: [] }) => s },
       })}>
         <MemoryRouter><ThemeProvider><ContratsMaintenance /></ThemeProvider></MemoryRouter>
       </Provider>,

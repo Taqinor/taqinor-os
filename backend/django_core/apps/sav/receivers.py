@@ -21,9 +21,18 @@ from core.events import (
     devis_acceptation_annulee, devis_accepted, facture_annulee,
     intervention_completed,
 )
+from . import affectation_auto  # noqa: F401 — D16, branche son pre_save
+from .attente import terminer_si_ticket_fini
 from .models import Ticket
 
 logger = logging.getLogger(__name__)
+
+
+@receiver(post_save, sender=Ticket, dispatch_uid="sav_fin_d_attente")
+def _fin_d_attente(sender, instance, raw=False, **kwargs):
+    """D5 — résoudre, clôturer ou annuler (toutes portes) clôt l'attente."""
+    if not raw:
+        terminer_si_ticket_fini(instance)
 
 
 @receiver(post_save, sender=Ticket, dispatch_uid="sav_log_creation_on_ticket_created")
@@ -71,7 +80,7 @@ def _avancer_ticket_on_intervention_completed(sender, intervention, company,
     ticket = getattr(intervention, 'ticket', None)
     if ticket is None:
         return
-    from . import activity
+    from . import activity, cause_remede
     from .models import Ticket
 
     if ticket.statut not in Ticket.OPEN_STATUTS or ticket.annule:
@@ -79,6 +88,7 @@ def _avancer_ticket_on_intervention_completed(sender, intervention, company,
 
     # ASAV14 — date_resolution posée par le service (plus ici).
     ancien_statut = ticket.statut
+    ancien_libelle = ticket.get_statut_display()
     # ASAV12 — LE service unique de transition (même chaîne d'effets que
     # l'action ``resoudre`` : SLA, immobilisations, notification client,
     # suiveurs, ARC34, ``ticket_resolu``, chatter). Transition SYSTÈME
@@ -89,7 +99,8 @@ def _avancer_ticket_on_intervention_completed(sender, intervention, company,
     try:
         sav_services.appliquer_transition_ticket(
             ticket, Ticket.Statut.RESOLU, user, systeme=True,
-            canal_resolution_defaut=Ticket.CanalResolution.SUR_SITE)
+            canal_resolution_defaut=Ticket.CanalResolution.SUR_SITE,
+            resolution=cause_remede.rapport_intervention(intervention))
     except sav_services.TransitionTicketRefusee as exc:
         logger.warning(
             'sav: intervention terminée #%s — transition de ticket '
@@ -101,7 +112,7 @@ def _avancer_ticket_on_intervention_completed(sender, intervention, company,
         ticket, user,
         f"Intervention {intervention.get_type_intervention_display()} "
         'terminée — ticket avancé automatiquement vers Résolu '
-        f'(depuis {ancien_statut}).'
+        f'(depuis « {ancien_libelle} »).'
         + (" Transition système : le ticket n'était pas encore en cours, "
            "l'intervention terminée fait foi." if saut_systeme else ''))
 

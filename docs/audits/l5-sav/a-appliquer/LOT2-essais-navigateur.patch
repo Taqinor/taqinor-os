@@ -1,0 +1,371 @@
+diff --git a/frontend/e2e/acceptation/acsv.spec.js b/frontend/e2e/acceptation/acsv.spec.js
+index db7d9631f6..ae8e63b617 100644
+--- a/frontend/e2e/acceptation/acsv.spec.js
++++ b/frontend/e2e/acceptation/acsv.spec.js
+@@ -8,7 +8,7 @@
+ import { test, expect, request as pwRequest } from '@playwright/test'
+ import { groupe } from './_oracles.js'
+ import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
+-import { assurerSessionPage, lireJson, connexionApi, uiLoginJusquAuxApps, API_DJANGO as API } from '../helpers.js'
++import { assurerSessionPage, lireJson, connexionApi, trancherCouverture, uiLoginJusquAuxApps, API_DJANGO as API } from '../helpers.js'
+ 
+ const etape = groupe('ACSV', ['ACSV114', 'ACSV115', 'ACSV116', 'ACSV111'])
+ fermerDjangoApresTout()
+@@ -266,6 +266,8 @@ etape('P.facture_sans_ligne_f11_nulle', ['ACSV116'], async ({ page }) => {
+ co = U.objects.get(username='demo_admin').company
+ sortie([[c.produit.id, str(c.quantite)] for c in consommations_appliquees_du_ticket(co, ${x.ticket})])`)
+     expect(rendu.map(([p, q]) => [p, Number(q)]), 'consommations appliquées : [Fusible ×1] seulement').toEqual([[x.prods.Fusible, 1]])
++    await trancherCouverture(r, x.ticket)
++    await trancherCouverture(r, x.ticket)
+     // Écran : fiche ticket → « Facturer ».
+     await ouvrirTicket(page, x.ticket)
+     const rep = page.waitForResponse((q) => q.request().method() === 'POST' && q.url().includes(`/sav/tickets/${x.ticket}/facturer/`), T)
+@@ -325,7 +327,7 @@ sortie(res)`)
+     await page.getByRole('combobox').filter({ hasText: 'Résolu' }).first().click()
+     await page.getByRole('option', { name: 'Clôturé', exact: true }).click()
+     await page.getByRole('button', { name: /Mettre à jour/ }).click()
+-    const assistant = page.getByRole('dialog').filter({ hasText: 'Assistant de clôture' })
++    const assistant = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Clôture rapide' }) })
+     await expect(assistant).toBeVisible({ timeout: 30_000 })
+     suivi.attendre(new RegExp(`/sav/tickets/${x.ticket}/cloturer/?$`), 409)
+     const rep = page.waitForResponse((q) => q.request().method() === 'POST' && q.url().includes(`/sav/tickets/${x.ticket}/cloturer/`), T)
+@@ -341,6 +343,8 @@ sortie(res)`)
+     const relu = await lireTicket(r, x.ticket)
+     expect([relu.statut, relu.facture_id_ext || null], 'relu : Résolu, facture_id_ext nul').toEqual(['resolu', null])
+     // Après « facturer » : la clôture passe.
++    await trancherCouverture(r, x.ticket)
++    await trancherCouverture(r, x.ticket)
+     const f = await r.post(`${API}/sav/tickets/${x.ticket}/facturer/`, { ...T, data: {} })
+     expect(f.status(), `facturer (${(await f.text()).slice(0, 200)})`).toBe(201)
+     factureId = (await lireTicket(r, x.ticket)).facture_id_ext
+diff --git a/frontend/e2e/acceptation/adrg3.spec.js b/frontend/e2e/acceptation/adrg3.spec.js
+index 2bfb6d87ea..544cdd597f 100644
+--- a/frontend/e2e/acceptation/adrg3.spec.js
++++ b/frontend/e2e/acceptation/adrg3.spec.js
+@@ -128,7 +128,7 @@ sortie(1)`)
+   // Technicien (sav_gerer sans sav_reassign) : aucune « Assigner à … », technicien en lecture, transitions présentes.
+   const t1 = await ecranDe(page, suivi, testInfo, te)
+   const libT = await actionsGroupees(t1.p)
+-  expect(libT.filter((x) => /Assigner à/.test(x)), `Technicien : actions groupées ${J(libT)}`).toEqual([])
++  expect(libT.filter((x) => /Assigner à|^Affecter et dater$/.test(x)), `Technicien : actions groupées ${J(libT)}`).toEqual([])
+   const dT = await fiche(t1.p)
+   await expect(champ(dT, 'Technicien responsable'), 'Technicien : « Technicien responsable » en lecture').toBeDisabled()
+   await expect(champ(dT, 'Statut'), 'Technicien : transitions présentes').toBeEnabled()
+@@ -136,7 +136,7 @@ sortie(1)`)
+   // Commercial (sav_voir sans sav_gerer) : aucun geste d'écriture du ticket.
+   const c1 = await ecranDe(page, suivi, testInfo, co)
+   const libC = await actionsGroupees(c1.p)
+-  expect(libC.filter((x) => /Assigner à|^Annuler$|^Priorité/.test(x)), `Commercial : actions groupées ${J(libC)}`).toEqual([])
++  expect(libC.filter((x) => /Assigner à|^Affecter et dater$|^Date de tournée$|^Annuler$|^Priorité/.test(x)), `Commercial : actions groupées ${J(libC)}`).toEqual([])
+   const dC = await fiche(c1.p)
+   await expect(champ(dC, 'Statut'), 'Commercial : statut en lecture').toBeDisabled()
+   await expect(champ(dC, 'Technicien responsable'), 'Commercial : technicien en lecture').toBeDisabled()
+@@ -151,11 +151,11 @@ sortie(1)`)
+   await expect(champ(dC2, 'Statut'), 'Commercial relu : statut en lecture').toBeDisabled()
+   await expect(bouton(dC2, /Mettre à jour/), 'Commercial relu : pas de « Mettre à jour »').toHaveCount(0)
+   const libC2 = await actionsGroupees(c1.p)
+-  expect(libC2.filter((x) => /Assigner à|^Annuler$|^Priorité/.test(x)), `Commercial relu : actions groupées ${J(libC2)}`).toEqual([])
+-  // Témoin : le Responsable (sav_reassign) garde « Assigner à … » et le sélecteur éditable.
++  expect(libC2.filter((x) => /Assigner à|^Affecter et dater$|^Date de tournée$|^Annuler$|^Priorité/.test(x)), `Commercial relu : actions groupées ${J(libC2)}`).toEqual([])
++  // Témoin : le Responsable (sav_reassign) garde « Affecter et dater » et le sélecteur éditable.
+   const r1 = await ecranDe(page, suivi, testInfo, re)
+   const libR = await actionsGroupees(r1.p)
+-  expect(libR.some((x) => /Assigner à/.test(x)), `Responsable : actions groupées ${J(libR)}`).toBeTruthy()
++  expect(libR.some((x) => /^Affecter et dater$/.test(x)), `Responsable : actions groupées ${J(libR)}`).toBeTruthy()
+   const dR = await fiche(r1.p)
+   await expect(champ(dR, 'Technicien responsable'), 'Responsable : sélecteur éditable').toBeEnabled()
+   // Persistance : rendu seul, les tickets relus sont inchangés.
+diff --git a/frontend/e2e/acceptation/adrg9.spec.js b/frontend/e2e/acceptation/adrg9.spec.js
+index f15ac3a196..63b4e95ee3 100644
+--- a/frontend/e2e/acceptation/adrg9.spec.js
++++ b/frontend/e2e/acceptation/adrg9.spec.js
+@@ -414,13 +414,13 @@ sortie(1)`)
+   const c1 = await ecranDe(page, suivi, testInfo, co)
+   for (const passeRe of ['', 'relu après rechargement : ']) {
+     const libT = await actionsGroupees(t1)
+-    expect(libT.filter((x) => /Assigner à/.test(x)), `${passeRe}Technicien : actions groupées ${J(libT)}`).toEqual([])
++    expect(libT.filter((x) => /Assigner à|^Affecter et dater$/.test(x)), `${passeRe}Technicien : actions groupées ${J(libT)}`).toEqual([])
+     const dT = await fiche(t1)
+     await expect(champ(dT, 'Technicien responsable'), `${passeRe}Technicien : « Technicien responsable » en lecture`).toBeDisabled()
+     await expect(champ(dT, 'Statut'), `${passeRe}Technicien : transitions présentes (sav_gerer)`).toBeEnabled()
+     await expect(bouton(dT, /Mettre à jour/), `${passeRe}Technicien : enregistrer présent`).toBeVisible()
+     const libC = await actionsGroupees(c1)
+-    expect(libC.filter((x) => /Assigner à|^Annuler$|^Priorité/.test(x)), `${passeRe}Commercial : actions groupées ${J(libC)}`).toEqual([])
++    expect(libC.filter((x) => /Assigner à|^Affecter et dater$|^Date de tournée$|^Annuler$|^Priorité/.test(x)), `${passeRe}Commercial : actions groupées ${J(libC)}`).toEqual([])
+     const dC = await fiche(c1)
+     await expect(champ(dC, 'Statut'), `${passeRe}Commercial : statut en lecture`).toBeDisabled()
+     await expect(champ(dC, 'Technicien responsable'), `${passeRe}Commercial : technicien en lecture`).toBeDisabled()
+@@ -428,10 +428,10 @@ sortie(1)`)
+       await expect(bouton(dC, n), `${passeRe}Commercial : pas de « ${n} »`).toHaveCount(0)
+     }
+   }
+-  // Témoin : le Responsable (sav_reassign) garde « Assigner à … » et le sélecteur éditable.
++  // Témoin : le Responsable (sav_reassign) garde « Affecter et dater » et le sélecteur éditable.
+   const r1 = await ecranDe(page, suivi, testInfo, re)
+   const libR = await actionsGroupees(r1)
+-  expect(libR.some((x) => /Assigner à/.test(x)), `Responsable : actions groupées ${J(libR)}`).toBeTruthy()
++  expect(libR.some((x) => /^Affecter et dater$/.test(x)), `Responsable : actions groupées ${J(libR)}`).toBeTruthy()
+   await expect(champ(await fiche(r1), 'Technicien responsable'), 'Responsable : sélecteur éditable').toBeEnabled()
+   const relus = await py(`from apps.sav.models import Ticket
+ sortie(sorted(Ticket.objects.filter(pk__in=${J(tickets.map((t) => t.id))}).values_list('technicien_responsable_id', flat=True)))`)
+diff --git a/frontend/e2e/acceptation/aerr.spec.js b/frontend/e2e/acceptation/aerr.spec.js
+index 6cc71296f0..a85435edcb 100644
+--- a/frontend/e2e/acceptation/aerr.spec.js
++++ b/frontend/e2e/acceptation/aerr.spec.js
+@@ -180,7 +180,7 @@ async function listeTickets(p, m) {
+     instructions: fiche.locator('#ticket-instructions'),
+   }
+   // Clic sur un texte non interactif de la fiche : le focus quitte le champ (J/K redeviennent des raccourcis).
+-  const sortirDuChamp = () => fiche.getByText('Suivi, équipement, interventions, pièces et historique du ticket.').click()
++  const sortirDuChamp = () => fiche.getByText(/^Ticket SAV — /).first().click()
+   return { ligne, fiche, champ, sortirDuChamp }
+ }
+ 
+@@ -313,9 +313,11 @@ etape('PF12.1-AERR26', ['AERR26'], async ({ page, suivi, testInfo }) => {
+   const { ligne, fiche, champ } = await listeTickets(p, m)
+   await ligne(ref).getByText(ref).click({ timeout: 60_000 })
+   await expect(champ.instructions).toHaveValue(ancien)
++  await fiche.locator('summary').filter({ hasText: 'Instructions' }).click() // section repliée à l'ouverture
+   await champ.instructions.fill(nouveau)
+   await fiche.getByRole('button', { name: 'Mettre à jour' }).click()
+   await expect(toast(p, 'Ticket mis à jour')).toBeVisible({ timeout: 30_000 })
++  await fiche.getByRole('button', { name: /^voir .* automatique/ }).click() // événements automatiques repliés
+   const entree = fiche.locator('div.rounded-lg.bg-card').filter({ hasText: 'Instructions :' })
+   await expect(entree, 'historique : une ligne « Instructions »').toHaveCount(1, { timeout: 30_000 })
+   await expect(entree, 'ancien texte').toContainText(ancien)
+@@ -334,6 +336,7 @@ sortie([[a.field_label, a.old_value, a.new_value, a.user_id] for a in TicketActi
+   await p.reload()
+   const l2 = await listeTickets(p, m)
+   await l2.ligne(ref).getByText(ref).click({ timeout: 60_000 })
++  await l2.fiche.getByRole('button', { name: /^voir .* automatique/ }).click() // événements automatiques repliés
+   const e2 = l2.fiche.locator('div.rounded-lg.bg-card').filter({ hasText: 'Instructions :' })
+   await expect(e2, 'après rechargement : la ligne est relue').toHaveCount(1, { timeout: 30_000 })
+   await expect(e2).toContainText(nouveau)
+diff --git a/frontend/e2e/acceptation/aerr5.spec.js b/frontend/e2e/acceptation/aerr5.spec.js
+index 022b7b3021..c1ebe75e95 100644
+--- a/frontend/e2e/acceptation/aerr5.spec.js
++++ b/frontend/e2e/acceptation/aerr5.spec.js
+@@ -275,7 +275,7 @@ async function listeTickets(p, m) {
+     technicien: fiche.locator('label:text-is("Technicien responsable") + button'),
+     instructions: fiche.locator('#ticket-instructions'),
+   }
+-  const sortirDuChamp = () => fiche.getByText('Suivi, équipement, interventions, pièces et historique du ticket.').click()
++  const sortirDuChamp = () => fiche.getByText(/^Ticket SAV — /).first().click()
+   return { ligne, fiche, champ, sortirDuChamp }
+ }
+ 
+diff --git a/frontend/e2e/acceptation/aerr8.spec.js b/frontend/e2e/acceptation/aerr8.spec.js
+index e5ba87d309..c8b290d875 100644
+--- a/frontend/e2e/acceptation/aerr8.spec.js
++++ b/frontend/e2e/acceptation/aerr8.spec.js
+@@ -387,7 +387,7 @@ etape('PF12.2-AERR159', ['AERR159'], async ({ page, suivi, testInfo }) => {
+   // Raccourci J/K : même demande.
+   const ordre = await p.getByRole('row').filter({ hasText: `159-${m}` }).allInnerTexts()
+   const s2Apres = ordre.findIndex((t) => t.includes(S2)) > ordre.findIndex((t) => t.includes(S1))
+-  await fiche.getByText('Suivi, équipement, interventions, pièces et historique du ticket.').click()
++  await fiche.getByText(/^Ticket SAV — /).first().click()
+   dem.prochaine = 'rester'
+   await p.keyboard.press(s2Apres ? 'j' : 'k')
+   await expect.poll(() => dem.repondre(), { message: 'touche J/K : la demande est posée' }).toBe(2)
+diff --git a/frontend/e2e/acceptation/apub2.spec.js b/frontend/e2e/acceptation/apub2.spec.js
+index 94eebeb2aa..39cb4e0111 100644
+--- a/frontend/e2e/acceptation/apub2.spec.js
++++ b/frontend/e2e/acceptation/apub2.spec.js
+@@ -226,9 +226,8 @@ sortie([Ticket.objects.filter(equipement_id=${eq.id}).count(), Attachment.object
+   suivi.attendre(/\/public\/sav\/equipement\/inconnu/, 404)
+   const p2 = await visiteur(context, suivi, testInfo)
+   await p2.goto(`/e/inconnu-apub5-${m}`)
+-  await p2.locator('#es-description').fill('panne')
+-  await p2.getByRole('button', { name: 'Envoyer le signalement' }).click()
+-  await expect(p2.locator('p[role=alert]'), 'jeton inconnu : lien invalide').toContainText('invalide', { timeout: 30_000 })
++  await expect(p2.getByRole('alert').filter({ hasText: "Ce lien n'est pas valide" }), 'jeton inconnu : lien invalide').toBeVisible({ timeout: 30_000 })
++  await expect(p2.locator('#es-description'), 'jeton inconnu : pas de formulaire').toHaveCount(0)
+ })
+ 
+ // ── APUB4 : révocation d'une revue d'accès sous la garde de rang ───────────────────────────────────
+diff --git a/frontend/e2e/acceptation/asav.spec.js b/frontend/e2e/acceptation/asav.spec.js
+index 89082cde6b..2dadab442a 100644
+--- a/frontend/e2e/acceptation/asav.spec.js
++++ b/frontend/e2e/acceptation/asav.spec.js
+@@ -12,7 +12,7 @@
+ import { expect, test, request as pwRequest } from '@playwright/test'
+ import { groupe } from './_oracles.js'
+ import {
+-  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, uniq, telephoneMobileUnique,
++  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, trancherCouverture, uniq, telephoneMobileUnique,
+ } from '../helpers.js'
+ 
+ const plage = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `ASAV${a + i}`)
+@@ -256,6 +256,7 @@ etape('P114.2', ['ASAV105', 'ASAV114'], async ({ page }) => {
+       data: { client: client.id, date_debut: isoDansJours(0), duree_mois: 12, actif: true },
+     }), 'contrat du jour')
+     t.contrats.push(c.id)
++    await trancherCouverture(page.request, tk.id)
+     await ouvrirTicket(page, tk.id)
+     const rep = page.waitForResponse((r) => r.url().includes(`/sav/tickets/${tk.id}/facturer/`), { timeout: 120_000 })
+     await page.getByRole('button', { name: /^Facturer$/ }).press('Enter')
+@@ -289,12 +290,12 @@ etape('P114.3', ['ASAV106', 'ASAV114'], async ({ page, context, suivi, testInfo
+       await p.goto(chemin)
+       await p.locator('#es-description').fill(texte)
+       await p.locator('#es-photo').setInputFiles({ name: 'photo.heic', mimeType: 'image/heic', buffer: HEIC })
+-      const r1 = p.waitForResponse((r) => /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
++      const r1 = p.waitForResponse((r) => r.request().method() === 'POST' && /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
+       await p.getByRole('button', { name: /Envoyer le signalement/ }).click()
+       expect((await r1).status(), 'HEIC refusée').toBe(400)
+       await expect(p.getByRole('alert').first()).toBeVisible()
+       await p.locator('#es-photo').setInputFiles([])
+-      const r2 = p.waitForResponse((r) => /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
++      const r2 = p.waitForResponse((r) => r.request().method() === 'POST' && /\/signaler\/$/.test(new URL(r.url()).pathname), { timeout: 120_000 })
+       await p.getByRole('button', { name: /Envoyer le signalement/ }).click()
+       const rep2 = await r2
+       expect(rep2.status(), 'renvoi sans photo').toBe(201)
+@@ -361,9 +362,15 @@ etape('P114.6', ['ASAV109', 'ASAV114'], async ({ page }) => {
+     const client = await creerClient(page.request, t)
+     const tk = await creerTicket(page.request, t, { client: client.id })
+     await ouvrirTicket(page, tk.id)
++    await sectionSuivi(page).locator('summary').click() // repliée à l'ouverture (XS-B4)
+     await expect(sectionSuivi(page)).toHaveAttribute('open', '')
+-    await page.getByRole('button', { name: 'Mettre en attente client' }).click()
+-    await expect(page.getByRole('button', { name: 'Reprendre après attente client' })).toBeVisible()
++    // D5 — l'attente dit quoi et quand : motif et date obligatoires.
++    const attente = page.getByRole('region', { name: 'Attente', exact: true })
++    await attente.getByRole('combobox', { name: 'On attend' }).click()
++    await page.getByRole('option', { name: 'Réponse du client' }).click()
++    await attente.getByLabel('Revoir le').fill(isoMois(1))
++    await attente.getByRole('button', { name: 'Mettre en attente' }).click()
++    await expect(attente.getByRole('button', { name: 'Réponse reçue' })).toBeVisible()
+     expect((await lireTicket(page.request, tk.id)).en_attente_client).toBe(true)
+     await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/annuler/`, { data: { motif: 'Acceptation ASAV114' } }), 'annulation')
+     const relu = await lireTicket(page.request, tk.id)
+@@ -372,7 +379,7 @@ etape('P114.6', ['ASAV109', 'ASAV114'], async ({ page }) => {
+     expect(relu.attente_depuis).toBeNull()
+     await page.reload()
+     await ficheVisible(page)
+-    await expect(page.getByRole('button', { name: 'Reprendre après attente client' })).toHaveCount(0)
++    await expect(page.getByRole('button', { name: 'Réponse reçue' })).toHaveCount(0)
+   })
+ })
+ 
+@@ -385,9 +392,10 @@ etape('P114.7', ['ASAV110', 'ASAV114'], async ({ page }) => {
+     await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/resoudre/`, { data: {} }), 'résoudre')
+     await ouvrirTicket(page, tk.id)
+     // Section « Suivi client & SLA » OUVERTE (sinon l'absence du bouton serait creuse).
++    await sectionSuivi(page).locator('summary').click() // repliée à l'ouverture (XS-B4)
+     await expect(sectionSuivi(page)).toHaveAttribute('open', '')
+     await expect(sectionSuivi(page).getByRole('button').first()).toBeVisible()
+-    await expect(page.getByRole('button', { name: 'Mettre en attente client' })).toHaveCount(0)
++    await expect(page.getByRole('button', { name: 'Mettre en attente' })).toHaveCount(0)
+     const r = await page.request.post(`${SAV}/tickets/${tk.id}/attente-client/`, { data: {} })
+     expect(r.status(), 'attente-client sur résolu').toBe(409)
+     expect((await lireTicket(page.request, tk.id)).en_attente_client).toBe(false)
+@@ -581,6 +589,7 @@ etape('P99.4', ['ASAV99'], async ({ page }) => {
+         await ouvrirTicket(page, tk.id)
+         await expect(page.getByRole('button', { name: /^Facturer$/ }), 'un seul bouton « Facturer »').toHaveCount(1)
+       }
++      await trancherCouverture(page.request, tk.id, i === 0 ? 'couvert' : 'payant')
+       const f = await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/facturer/`, { data: {} }), `facturer ${i + 1}`)
+       prix.push((await prixLignesFacture(page.request, f.facture_id)).prix)
+     }
+diff --git a/frontend/e2e/acceptation/asav2.spec.js b/frontend/e2e/acceptation/asav2.spec.js
+index 65137d1817..411079118c 100644
+--- a/frontend/e2e/acceptation/asav2.spec.js
++++ b/frontend/e2e/acceptation/asav2.spec.js
+@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
+ import { groupe } from './_oracles.js'
+ import { RACINE, aujourdHui } from './_enregistrement.js'
+ import {
+-  API_DJANGO, assurerSessionPage, executerDansDjango, isoDansJours, lireJson, uniq, telephoneMobileUnique,
++  API_DJANGO, assurerSessionPage, executerDansDjango, isoDansJours, lireJson, trancherCouverture, uniq, telephoneMobileUnique,
+ } from '../helpers.js'
+ 
+ test.describe.configure({ timeout: 1_000_000 })
+@@ -179,6 +179,10 @@ print('@@JSON@@' + json.dumps({'a': a.pk, 'b': b.pk}))
+   // La liste SAV porte la même mention dans la colonne « Sous garantie ».
+   await page.goto('/sav')
+   suivi.verifie(5)
++  // Colonne cachée à l'ouverture : le menu « Colonnes » l'affiche.
++  await page.getByRole('button', { name: /^Colonnes/ }).click()
++  await page.getByRole('menuitemcheckbox', { name: 'Garantie' }).click()
++  await page.keyboard.press('Escape')
+   await expect(page.getByText('À confirmer (garantie de chantier)').first()).toBeVisible({ timeout: 30_000 })
+ })
+ 
+@@ -229,6 +233,7 @@ etape('P119.1', ['ASAV119'], async ({ page }) => {
+   const neuve = uniq('ACC-NEW').replace(/\s/g, '')
+   await page.goto(`/sav?id=${tk.id}`)
+   await ficheVisible(page)
++  await page.locator('summary').filter({ hasText: 'Pièces du ticket' }).click() // section repliée à l'ouverture
+   await choisir(page, page.getByRole('combobox', { name: 'Produit à retirer' }), new RegExp(produit.nom))
+   await page.getByLabel('N° de série du neuf').locator('xpath=preceding::input[1]').fill(serie)
+   await page.getByLabel('N° de série du neuf').fill(neuve)
+@@ -259,14 +264,15 @@ etape('P122.1', ['ASAV122'], async ({ page }) => {
+   const t1 = await tk(-5)
+   const t2 = await tk(-1)
+   for (const t of [t0, t1, t2]) await ajouterPiece(page.request, t.id, produit.id)
+-  const facturer = async (t) => {
++  const facturer = async (t, decision) => {
++    await trancherCouverture(page.request, t.id, decision)
+     const rep = await lireJson(await page.request.post(`${SAV}/tickets/${t.id}/facturer/`, { data: {} }), `facturer ${t.id}`)
+     const f = rep.facture_id ?? rep.facture ?? (await lireJson(await page.request.get(`${SAV}/tickets/${t.id}/`), 'ticket')).facture_id_ext
+     const fac = await lireJson(await page.request.get(`${API_DJANGO}/ventes/factures/${f}/`), 'facture')
+     return { couverture: rep.couverture, prix: (fac.lignes ?? []).map((l) => Number(l.prix_unitaire)) }
+   }
+-  const r1 = await facturer(t1)
+-  const r2 = await facturer(t2)
++  const r1 = await facturer(t1, 'couvert')
++  const r2 = await facturer(t2, 'payant')
+   expect(r1.couverture, 't1 sous contrat').toBe('contrat')
+   expect(r1.prix, 't1 ligne à 0').toEqual([0])
+   expect(r2.couverture, 't2 : déplacement consommé').toBe('facturable')
+diff --git a/frontend/e2e/acceptation/asav5.spec.js b/frontend/e2e/acceptation/asav5.spec.js
+index 25581e7b50..e67f71b863 100644
+--- a/frontend/e2e/acceptation/asav5.spec.js
++++ b/frontend/e2e/acceptation/asav5.spec.js
+@@ -11,7 +11,7 @@ import { expect, test, request as pwRequest } from '@playwright/test'
+ import { groupe } from './_oracles.js'
+ import { py, fermerDjangoApresTout } from './_django.js'
+ import {
+-  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, uniq, telephoneMobileUnique,
++  API_DJANGO, assurerSessionPage, connexionApi, isoDansJours, lireJson, listeDe, trancherCouverture, uniq, telephoneMobileUnique,
+ } from '../helpers.js'
+ 
+ fermerDjangoApresTout()
+@@ -107,6 +107,7 @@ etape('P99.5', ['ASAV9', 'ASAV99'], async ({ page }) => {
+   // UI : fiche du ticket → « Retirer une pièce » de l'onduleur, série ancienne + série neuve.
+   const neuve = uniq('A128-NEW').replace(/\s/g, '')
+   await ouvrirTicket(page, tk.id)
++  await page.locator('summary').filter({ hasText: 'Pièces du ticket' }).click() // section repliée à l'ouverture
+   await choisir(page, page.getByRole('combobox', { name: 'Produit à retirer' }), new RegExp(produit.nom))
+   await page.getByLabel('N° de série du neuf').locator('xpath=preceding::input[1]').fill(ancien.numero_serie)
+   await page.getByLabel('N° de série du neuf').fill(neuve)
+@@ -234,6 +235,7 @@ etape('P99.4b', ['ASAV99'], async ({ page, testInfo, suivi }) => {
+     expect(tk.est_recidive, 'récidive détectée par le serveur').toBe(true)
+     expect(tk.non_facturable).toBe(true)
+     await ajouterPiece(r, tk.id, produit.id)
++    await trancherCouverture(r, tk.id)
+     // API : sans override → 403, aucune facture ; un Technicien avec override → 403 aussi.
+     const sans = await r.post(`${SAV}/tickets/${tk.id}/facturer/`, { data: {} })
+     expect(sans.status(), 'POST facturer sans override').toBe(403)
+diff --git a/frontend/e2e/helpers.js b/frontend/e2e/helpers.js
+index af6a18c60c..f5e3393443 100644
+--- a/frontend/e2e/helpers.js
++++ b/frontend/e2e/helpers.js
+@@ -590,6 +590,18 @@ export async function lireJson(res, quoi) {
+   return res.json()
+ }
+ 
++/** SAV, D3 : rien ne se facture tant qu'une ligne « Qui paie ? » est « à confirmer ». Décide PAR L'API chaque ligne
++ *  encore à confirmer ; une ligne déjà calculée reste telle quelle. Le déplacement est offert (sinon la facture avertit). */
++export async function trancherCouverture(request, ticketId, decision = 'payant') {
++  const url = `${API_DJANGO}/sav/tickets/${ticketId}/couverture/`
++  const { lignes } = await lireJson(await request.get(url), 'couverture du ticket')
++  for (const { ligne, verdict } of lignes.filter((l) => l.verdict === 'a_confirmer')) {
++    await lireJson(await request.post(`${url}decider/`, {
++      data: { ligne, verdict: ligne === 'deplacement' ? 'couvert' : decision, motif: 'Essai' },
++    }), `décision ${ligne} (était ${verdict})`)
++  }
++}
++
+ /** Lot 69 (toit-vide) — pose PAR L'API un toit tracé sur un calepinage neuf : le document d'exemple du contrat
+  *  roof_layout_v2, ses sommets en mètres ramenés en lon/lat sur un toit de Casablanca (même procédé qu'ACAL987, la
+  *  limite de 10 hectares d'ACAL2167 tenue). Sans toit, la garde « aucun toit tracé » (CoqueAtelier.jsx) ferme en Guidé

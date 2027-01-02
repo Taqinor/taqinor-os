@@ -6,13 +6,24 @@
 //   node --test src/pages/sav/TicketSla.apx30.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const lf = (s) => s.replace(/\r\n/g, '\n')
-const SRC = lf(readFileSync(join(HERE, 'TicketsPage.jsx'), 'utf8'))
+const lire = (nom) => lf(readFileSync(join(HERE, nom), 'utf8'))
+// La liste, les chips (TicketBadges) et la fiche (TicketDetail*) vivent dans
+// des fichiers distincts : SRC reste la page, ECRAN est tout l'ecran.
+const SRC = lire('TicketsPage.jsx')
+const COMPOSANTS = join(HERE, '../../components/sav')
+const lireComposant = (nom) => lf(readFileSync(join(COMPOSANTS, nom), 'utf8'))
+const BADGES = lireComposant('TicketBadges.jsx')
+const COLONNES = lireComposant('colonnesTickets.jsx')
+const ECRAN = [SRC, BADGES, COLONNES, lireComposant('EnteteTickets.jsx'), ...readdirSync(COMPOSANTS)
+  .filter((n) => /^TicketDetail[A-Za-z]*\.jsx$/.test(n) && !n.includes('.test.'))
+  .sort()
+  .map(lireComposant)].join('\n')
 const SERIALIZER = lf(readFileSync(
   join(HERE, '../../../../backend/django_core/apps/sav/serializers.py'), 'utf8'))
 // ENF28 — la logique PURE vit dans ticketsLogique.js (sans JSX, importable
@@ -97,8 +108,8 @@ test('APX30 : l\'ecran utilise LA logique testee (ticketsLogique.js)', () => {
   assert.match(LOGIQUE, /depasse: ouvert \? jours < 0 : !!ticket\?\.sla_breach,/)
   assert.match(LOGIQUE, /export function ticketSlaTri\(ticket, now = new Date\(\)\) \{/)
   // L'ecran importe ces deux fonctions, il n'en garde aucune copie.
-  assert.match(SRC, /ticketSlaEcheance, ticketSlaTri,\n\} from '\.\/ticketsLogique'/)
-  assert.doesNotMatch(SRC, /function ticketSlaEcheance\(/)
+  assert.match(COLONNES, /import \{ ticketSlaEcheance, ticketSlaTri \} from '\.\.\/\.\.\/pages\/sav\/ticketsLogique'/)
+  assert.doesNotMatch(ECRAN, /function ticketSlaEcheance\(/)
 })
 
 test('APX30 : ZERO backend — tous les champs lus existent deja au serializer', () => {
@@ -126,17 +137,17 @@ test('APX30 : ZERO backend — tous les champs lus existent deja au serializer',
     'export function TicketPremiereReponseChip({ ticket }) {',
   ]
   const finDeclaration = (entete) => {
-    const i = SRC.indexOf(entete)
+    const i = BADGES.indexOf(entete)
     assert.notEqual(i, -1, `declaration APX30 absente de la source : ${entete}`)
     // Les declarations sont au premier niveau du module : leur accolade
     // fermante est seule en colonne 0.
-    const fin = SRC.indexOf('\n}\n', i)
+    const fin = BADGES.indexOf('\n}\n', i)
     assert.notEqual(fin, -1, `fin de declaration APX30 introuvable : ${entete}`)
     return fin + 2
   }
-  const debut = SRC.indexOf('APX30 — SLA PAR TICKET')
+  const debut = BADGES.indexOf('APX30 — SLA PAR TICKET')
   assert.notEqual(debut, -1, 'la banniere APX30 a disparu de la source')
-  const bloc = SRC.slice(debut, Math.max(...DECLARATIONS_APX30.map(finDeclaration)))
+  const bloc = BADGES.slice(debut, Math.max(...DECLARATIONS_APX30.map(finDeclaration)))
   // Un bloc tronque (ou vide) ferait passer la garde en silence : on exige que
   // CHAQUE declaration APX30 soit reellement dans l'extrait analyse.
   for (const entete of DECLARATIONS_APX30) {
@@ -146,19 +157,26 @@ test('APX30 : ZERO backend — tous les champs lus existent deja au serializer',
 })
 
 test('APX30 : DEUX horloges distinctes — 1re reponse et resolution', () => {
-  assert.match(SRC, /export function TicketPremiereReponseChip\(\{ ticket \}\) \{/)
-  assert.match(SRC, /if \(ticket\.date_premiere_reponse\) return null/)
-  assert.match(SRC, /1ʳᵉ réponse à faire/)
-  assert.match(SRC, /à résoudre sous \$\{e\.jours\} j/)
+  assert.match(BADGES, /export function TicketPremiereReponseChip\(\{ ticket \}\) \{/)
+  assert.match(BADGES, /if \(ticket\.date_premiere_reponse\) return null/)
+  assert.match(BADGES, /1ʳᵉ réponse à faire/)
+  assert.match(BADGES, /À résoudre sous \$\{e\.jours\} j/)
 })
 
 test('APX30 : les chips sont rendues en LIGNE, en CARTE et au DETAIL', () => {
-  assert.equal((SRC.match(/<TicketSlaEcheanceChip ticket=/g) || []).length, 3)
-  assert.equal((SRC.match(/<TicketPremiereReponseChip ticket=/g) || []).length, 3)
+  // Ligne et carte passent par LE meme composant (TicketDelai) ; le detail rend
+  // les deux chips lui-meme (TicketDetailCadre).
+  assert.match(COLONNES, /<TicketDelai ticket=\{row\} \/>/)
+  assert.match(SRC, /<TicketDelai ticket=/)
+  const delai = BADGES.slice(BADGES.indexOf('export function TicketDelai('))
+  for (const source of [delai, lireComposant('TicketDetailCadre.jsx')]) {
+    assert.match(source, /<TicketSlaEcheanceChip ticket=/)
+    assert.match(source, /<TicketPremiereReponseChip ticket=/)
+  }
 })
 
 test('APX30 : la colonne SLA devient triable par echeance', () => {
-  const colonne = SRC.slice(SRC.indexOf("id: 'sla',"))
+  const colonne = COLONNES.slice(COLONNES.indexOf("id: 'sla',"))
   const bloc = colonne.slice(0, colonne.indexOf('\n    },'))
   assert.match(bloc, /sortable: true/)
   assert.match(bloc, /accessor: \(row\) => ticketSlaTri\(row\)/)
@@ -166,12 +184,12 @@ test('APX30 : la colonne SLA devient triable par echeance', () => {
 })
 
 test('APX30 : les statuts ouverts viennent de la source unique, jamais d\'un litteral recopie', () => {
-  assert.match(SRC, /TICKET_OPEN_STATUSES,\s*\n\s*TICKET_TYPES,/)
+  assert.match(COLONNES, /import \{[^}]*TICKET_OPEN_STATUSES,[^}]*\} from '[^']*features\/sav\/ticketStatuses'/)
   // L'ancien litteral en dur de la colonne a disparu.
-  assert.doesNotMatch(SRC, /\['nouveau', 'planifie', 'en_cours'\]\.includes\(row\.statut\)/)
+  assert.doesNotMatch(ECRAN, /\['nouveau', 'planifie', 'en_cours'\]\.includes\(row\.statut\)/)
 })
 
 test('APX30 : le panneau detail passe a 32rem (un seul hit, comme verifie)', () => {
-  assert.equal((SRC.match(/w-\[32rem\]/g) || []).length, 1)
-  assert.doesNotMatch(SRC, /w-\[26rem\]/)
+  assert.equal((ECRAN.match(/w-\[32rem\]/g) || []).length, 1)
+  assert.doesNotMatch(ECRAN, /w-\[26rem\]/)
 })

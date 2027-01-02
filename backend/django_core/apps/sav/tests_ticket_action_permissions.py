@@ -34,6 +34,13 @@ def _action_methods():
     return out
 
 
+def _nom(droit):
+    """Nom du droit ; « A OU B » (``OperandHolder``) donne ses deux noms."""
+    if hasattr(droit, 'op1'):
+        return (_nom(droit.op1), type(droit).__name__, _nom(droit.op2))
+    return type(droit).__name__
+
+
 def _tiers(action):
     view = TicketViewSet()
     view.action = action
@@ -65,6 +72,56 @@ class TicketActionPermissionTierTests(TestCase):
                     f"@action '{name}' déclare {expected} mais get_permissions() "
                     f"renvoie {actual} — ajoute '{name}' au bon bucket de "
                     f"TicketViewSet.get_permissions().")
+
+    def test_chaque_action_du_sav_applique_son_droit_declare(self):
+        """Même règle pour TOUS les viewsets du SAV : le droit atteint est
+        celui que l'action déclare."""
+        from apps.sav import maintenance, views
+        vues = [v for module in (views, maintenance)
+                for _, v in inspect.getmembers(module, inspect.isclass)
+                if v.__module__ == module.__name__ and hasattr(v, 'get_extra_actions')]
+        vus = set()
+        for vue in vues:
+            for action in vue.get_extra_actions():
+                declare = action.kwargs.get('permission_classes')
+                if not declare:
+                    continue
+                instance = vue()
+                instance.action = action.__name__
+                with self.subTest(vue=vue.__name__, action=action.__name__):
+                    declares = [_nom(c()) for c in declare]
+                    atteints = [_nom(p) for p in instance.get_permissions()]
+                    self.assertEqual(atteints[:len(declares)], declares)
+                    # Seul ajout admis : un droit de la grille, plus strict.
+                    for ajout in atteints[len(declares):]:
+                        self.assertTrue(str(ajout).startswith('DroitDeLaGrille_'), ajout)
+                vus.add((vue.__name__, action.__name__))
+        for attendu in (('ContratMaintenanceViewSet', 'rapport_pdf'),
+                        ('EquipementViewSet', 'downtime'),
+                        ('EquipementViewSet', 'cloturer_downtime'),
+                        ('EquipementViewSet', 'releves_compteur')):
+            self.assertIn(attendu, vus)
+
+    def test_alarme_resolue_exige_sav_gerer(self):
+        from rest_framework.test import APIClient
+        from apps.roles.models import Role
+        from authentication.models import Company, CustomUser
+        from apps.sav.models import AlarmeOnduleur
+        company = Company.objects.create(nom='Alarme D9', slug='alarme-d9')
+        alarme = AlarmeOnduleur.objects.create(company=company, code='E07')
+        codes = {}
+        for nom, droits in (
+                ('sans', ['sav_voir', 'sav_probleme_gerer']),
+                ('avec', ['sav_voir', 'sav_probleme_gerer', 'sav_gerer'])):
+            user = CustomUser.objects.create_user(
+                username=f'd9_{nom}', password='x', company=company,
+                role_legacy='responsable', role=Role.objects.create(
+                    company=company, nom=f'D9 {nom}', permissions=droits))
+            api = APIClient()
+            api.force_authenticate(user)
+            codes[nom] = api.post(
+                f'/api/django/sav/alarmes-onduleur/{alarme.pk}/resoudre/').status_code
+        self.assertEqual(codes, {'sans': 403, 'avec': 200})
 
     def test_no_ticket_action_falls_through_to_admin(self):
         """Aucune @action de TicketViewSet n'est censée être admin-only : une

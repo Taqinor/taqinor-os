@@ -16,6 +16,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.sav.models import SavSlaSettings, Ticket
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 BASE = '/api/django/sav/tickets'
@@ -50,7 +51,7 @@ class CycleSlaTests(TestCase):
             created_by=self.admin, **kw)
 
     def _post(self, ticket, action):
-        r = self.api.post(f'{BASE}/{ticket.pk}/{action}/', {}, format='json')
+        r = self.api.post(f'{BASE}/{ticket.pk}/{action}/', MOTIFS, format='json')
         self.assertIn(r.status_code, (200, 201), (action, r.content))
         ticket.refresh_from_db()
 

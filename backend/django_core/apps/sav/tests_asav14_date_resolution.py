@@ -19,6 +19,7 @@ from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.sav.models import Ticket
+from apps.sav.tests_ydocf1 import MOTIFS, cause_et_remede
 
 User = get_user_model()
 BASE = '/api/django/sav/tickets'
@@ -47,11 +48,12 @@ class DateResolutionTests(TestCase):
         return Ticket.objects.create(
             company=self.company, reference=f'SAV-ASAV14-{self._n}',
             client=self.client_obj, installation=self.inst,
-            type=Ticket.Type.CORRECTIF, statut=statut, created_by=self.admin)
+            type=Ticket.Type.CORRECTIF, statut=statut, created_by=self.admin,
+            **cause_et_remede(self.company))
 
     def test_resoudre_pose_date(self):
         t = self._ticket(Ticket.Statut.EN_COURS)
-        r = self.api.post(f'{BASE}/{t.pk}/resoudre/')
+        r = self.api.post(f'{BASE}/{t.pk}/resoudre/', MOTIFS, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         t.refresh_from_db()
         self.assertEqual(t.date_resolution, timezone.localdate())
@@ -123,7 +125,7 @@ class DateResolutionTests(TestCase):
     @patch('apps.ventes.utils.pdf._download', return_value=None)
     def test_fiche_resolu_le(self, _dl):
         t = self._ticket(Ticket.Statut.EN_COURS)
-        self.api.post(f'{BASE}/{t.pk}/resoudre/')
+        self.api.post(f'{BASE}/{t.pk}/resoudre/', MOTIFS, format='json')
         t.refresh_from_db()
         with patch('apps.sav.pdf._html_to_pdf') as mock_pdf:
             mock_pdf.return_value = b'%PDF-fake'

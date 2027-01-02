@@ -29,6 +29,10 @@ vi.mock('../../api/savApi', () => ({
     getCompatibilitesPiece: vi.fn(() => Promise.resolve({ data: [] })),
     saveCompatibilitePiece: vi.fn(),
     deleteCompatibilitePiece: vi.fn(),
+    // D4 — délais fabricant par marque.
+    getMarquesParc: vi.fn(() => Promise.resolve({ data: ['Deye'] })),
+    getSlaSettings: vi.fn(() => Promise.resolve({ data: {} })),
+    saveSlaSettings: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
@@ -47,14 +51,16 @@ vi.mock('../../api/axios', () => ({
 
 // ADRG46 — la page lit le droit `parametres_modifier` (réglages SLA) ; pas de
 // store Redux dans ce test : compte autorisé.
+const { droit } = vi.hoisted(() => ({ droit: { modifier: true } }))
 vi.mock('../../features/parametres/useCanModifierParametres', () => ({
-  useCanModifierParametres: () => true,
-  default: () => true,
+  useCanModifierParametres: () => droit.modifier,
+  default: () => droit.modifier,
 }))
 
 import savApi from '../../api/savApi'
 import api from '../../api/axios'
 import SavParametresPage from './SavParametresPage'
+import ReglageDelaisMarques from '../../components/sav/ReglageDelaisMarques'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -204,5 +210,133 @@ describe('SavParametresPage', () => {
       await waitFor(() => expect(savApi.saveWorksheetModele).toHaveBeenCalledWith(
         null, expect.objectContaining({ nom: 'Visite préventive', champs: [], actif: true })))
     })
+  })
+
+  describe('D6 — points à vérifier', () => {
+    const modele = (n) => ({ id: 4, nom: 'Entretien', actif: true, type_ticket_applicable: 'tous',
+      champs: Array.from({ length: n }, (_, i) => ({ cle: `p${i}`, libelle: `Point ${i}`, type: 'point' })) })
+    const ouvrir = async (n) => {
+      savApi.getWorksheetModeles.mockResolvedValue({ data: [modele(n)] })
+      const user = userEvent.setup()
+      render(<SavParametresPage />)
+      await user.click(screen.getByRole('tab', { name: 'Feuilles de maintenance' }))
+      await screen.findByTestId('ws-modele-4')
+      return user
+    }
+    const AVIS = 'Une longue liste se coche sans regarder.'
+
+    it('propose le type « Point à vérifier »', async () => {
+      const user = await ouvrir(0)
+      const types = screen.getByTestId('ws-modele-4').querySelector('[role="combobox"]')
+      types.focus()
+      await user.keyboard('{Enter}')
+      expect(await screen.findByRole('option', { name: 'Point à vérifier' })).toBeInTheDocument()
+    })
+
+    it('ne dit rien à 10 points', async () => {
+      await ouvrir(10)
+      expect(screen.queryByText(AVIS)).toBeNull()
+    })
+
+    it('avertit au-delà de 10 points sans bloquer l\'ajout', async () => {
+      await ouvrir(11)
+      expect(screen.getByText(AVIS)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Champ/ })).toBeEnabled()
+    })
+  })
+})
+
+describe('SavParametresPage — D1/D18 textes des messages au client', () => {
+  const CHAMPS = ['Demande reçue', 'Demande rouverte', 'Rendez-vous posé',
+    'Rendez-vous déplacé', 'Rendez-vous annulé']
+  const ouvrir = async () => {
+    const user = userEvent.setup()
+    render(<SavParametresPage />)
+    await user.click(screen.getByRole('tab', { name: 'Messages au client' }))
+    await screen.findByRole('textbox', { name: 'Demande reçue' })
+    return user
+  }
+  afterEach(() => { droit.modifier = true })
+
+  it('cinq champs vides, la liste des variables, aucun aperçu ni enregistrement seul', async () => {
+    await ouvrir()
+    for (const nom of CHAMPS) {
+      const champ = screen.getByRole('textbox', { name: nom })
+      expect(champ).toHaveValue('')
+      expect(champ).not.toHaveAttribute('placeholder')
+    }
+    expect(screen.getByText(/Tant qu’un texte est vide, aucun message n’est proposé\./)).toBeInTheDocument()
+    for (const v of ['{reference}', '{date}', '{ancienne_date}', '{societe}', '{lien}']) {
+      expect(screen.getByText(v)).toBeInTheDocument()
+    }
+    expect(screen.queryByText(/Aperçu sur un exemple/)).toBeNull()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('aperçu sur un exemple, puis envoi des cinq textes seuls', async () => {
+    await ouvrir()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Demande reçue' }),
+      { target: { value: 'Reçu : {reference} chez {societe}' } })
+    expect(screen.getByText('Reçu : SAV-EXEMPLE chez (votre société)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/sav/sla-settings/', {
+      textes_client: {
+        recue: 'Reçu : {reference} chez {societe}', rouverte: '', rdv_pose: '',
+        rdv_deplace: '', rdv_annule: '',
+      },
+    }, { suppressErrorToast: true }))
+  })
+
+  it('un refus du serveur (variable inconnue) s’affiche en clair', async () => {
+    api.post.mockRejectedValueOnce({ response: { status: 400,
+      data: { textes_client: ['« recue » : variable inconnue {prenom}.'] } } })
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('variable inconnue {prenom}')
+  })
+
+  it('lecture impossible : pas de formulaire vide qui écraserait les textes', async () => {
+    api.get.mockRejectedValueOnce(new Error('panne'))
+    const user = userEvent.setup()
+    render(<SavParametresPage />)
+    await user.click(screen.getByRole('tab', { name: 'Messages au client' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+  })
+
+  it('sans le droit « Modifier » : lecture seule', async () => {
+    droit.modifier = false
+    await ouvrir()
+    expect(screen.getByRole('textbox', { name: 'Demande reçue' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+  })
+})
+
+describe('ReglageDelaisMarques — D4', () => {
+  it('retrouve les délais d’une marque écrite autrement, une seule clé par marque', async () => {
+    savApi.getMarquesParc.mockResolvedValueOnce({ data: ['HUAWEI'] })
+    savApi.getSlaSettings.mockResolvedValueOnce({
+      data: { delais_garantie_marques: { huawei: { declarer_jours: 10, renvoyer_jours: null } } },
+    })
+    render(<ReglageDelaisMarques peutModifier />)
+    fireEvent.click(await screen.findByRole('button', { name: 'HUAWEI' }))
+    expect(screen.getByLabelText(/Déclarer la panne au fabricant/)).toHaveValue(10)
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(savApi.saveSlaSettings).toHaveBeenCalledWith({
+      delais_garantie_marques: { HUAWEI: { declarer_jours: 10, renvoyer_jours: null } },
+    }))
+  })
+
+  it('part de champs vides et enregistre les jours saisis', async () => {
+    render(<ReglageDelaisMarques peutModifier />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Deye' }))
+    const declarer = screen.getByLabelText(/Déclarer la panne au fabricant/)
+    expect(declarer).toHaveValue(null)
+    expect(screen.getByText('Source : papiers de votre distributeur')).toBeInTheDocument()
+    fireEvent.change(declarer, { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(savApi.saveSlaSettings).toHaveBeenCalledWith({
+      delais_garantie_marques: { Deye: { declarer_jours: 30, renvoyer_jours: null } },
+    }))
   })
 })

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 
@@ -48,7 +48,12 @@ vi.mock('../../api/axios', () => ({
 
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailTestKit')).installationsApiVideMock())
 
-import { TicketDetail } from './TicketsPage'
+vi.mock('../../utils/downloadBlob', async (importOriginal) => ({ ...(await importOriginal()), downloadBlob: vi.fn() }))
+
+import savApi from '../../api/savApi'
+import { downloadBlob } from '../../utils/downloadBlob'
+import GardeAppareil from '../../components/sav/GardeAppareil'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { renderTicketDetail } from './__tests__/ticketDetailTestKit'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -135,7 +140,7 @@ describe('TicketDetail — Instructions (WIR233)', () => {
 
   const MASQUE = 'Prévoir la nacelle (montant réservé au bureau)'
   const RESERVE = "Ce texte contient un montant réservé au bureau : il n'a pas été modifié. Le reste est enregistré."
-  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
 
   it('un texte non touché ne part pas : seule la description changée est envoyée', async () => {
     renderDetail({ ...baseTicket, instructions: MASQUE, description: 'Onduleur HS' })
@@ -156,5 +161,64 @@ describe('TicketDetail — Instructions (WIR233)', () => {
     const avis = await screen.findByText(RESERVE)
     expect(zone.parentElement).toContainElement(avis)
     expect(zone).toHaveValue(MASQUE)
+  })
+})
+
+const garde = (plus = {}) => ({
+  numero: 1, designation: 'Onduleur 5 kW', serie: 'SN-9', etat: '',
+  pris_le: '2026-03-01T10:00:00Z', pris_par: 'Sami', rendu_le: null,
+  rendu_par: '', jours: 7, ...plus,
+})
+const etat = (gardes, appareil = null) => ({
+  data: { chez_nous: gardes.some((g) => !g.rendu_le), appareil, gardes },
+})
+
+describe('GardeAppareil — D19 appareil emporté puis rendu', () => {
+  beforeEach(() => {
+    Object.assign(savApi, {
+      getGardeAppareil: vi.fn(), prendreAppareil: vi.fn(), rendreAppareil: vi.fn(),
+      recuGardePdf: vi.fn(() => Promise.resolve({ data: new Blob() })),
+    })
+  })
+
+  it('sans équipement lié : saisit l\'appareil puis l\'emporte', async () => {
+    savApi.getGardeAppareil.mockResolvedValue(etat([]))
+    savApi.prendreAppareil.mockResolvedValue(etat([garde()]))
+    const user = userEvent.setup()
+    render(<GardeAppareil ticketId={5} peutGerer />)
+    await user.type(await screen.findByLabelText('Quel appareil ?'), 'Onduleur 5 kW')
+    await user.click(screen.getByRole('button', { name: 'Emporter l\'appareil' }))
+    expect(savApi.prendreAppareil).toHaveBeenCalledWith(
+      5, { designation: 'Onduleur 5 kW', serie: '', etat: '' })
+  })
+
+  it('chez nous : jours gardés, reçu de prise, puis rendre', async () => {
+    savApi.getGardeAppareil
+      .mockResolvedValueOnce(etat([garde()]))
+      .mockResolvedValue(etat([garde({ rendu_le: '2026-03-08T10:00:00Z', etat_retour: 'Réparé' })]))
+    savApi.rendreAppareil.mockResolvedValue({})
+    const user = userEvent.setup()
+    render(<GardeAppareil ticketId={5} peutGerer />)
+    expect(await screen.findByText('Chez nous depuis 7 jours')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reçu de retour' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reçu de prise' }))
+    expect(savApi.recuGardePdf).toHaveBeenCalledWith(5, 1, 'prise')
+    expect(downloadBlob).toHaveBeenCalled()
+    // D5 (revue écran) — le client signe ce reçu : l'état au retour est exigé.
+    const rendre = screen.getByRole('button', { name: 'Rendre l\'appareil' })
+    expect(rendre).toBeDisabled()
+    await user.type(screen.getByLabelText('État au retour'), 'Réparé, boîtier propre')
+    await user.click(rendre)
+    expect(savApi.rendreAppareil).toHaveBeenCalledWith(5, { etat: 'Réparé, boîtier propre' })
+    expect(await screen.findByText('Gardé 7 jours')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reçu de retour' })).toBeInTheDocument()
+    expect(screen.getByText('État au retour : Réparé')).toBeInTheDocument()
+  })
+
+  it('lecture seule : aucun geste proposé', async () => {
+    savApi.getGardeAppareil.mockResolvedValue(etat([garde()]))
+    render(<GardeAppareil ticketId={5} peutGerer={false} />)
+    await screen.findByText('Chez nous depuis 7 jours')
+    expect(screen.queryByRole('button', { name: /Rendre|Emporter/ })).not.toBeInTheDocument()
   })
 })

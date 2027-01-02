@@ -99,7 +99,7 @@ class SlaHeuresTests(TestCase):
         def notifs(ticket):
             return Notification.objects.filter(
                 event_type=EventType.SAV_TICKET_BREACHING,
-                link=f'/sav/tickets/{ticket.pk}').count()
+                link=f'/sav?id={ticket.pk}').count()
 
         with patch('django.utils.timezone.now', return_value=local(12, 0)):
             for _ in range(2):

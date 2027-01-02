@@ -22,6 +22,7 @@ from core.texte_libre import TexteLu, sans_montant
 
 from . import machine_etats
 from .models import ContratMaintenance, Ticket, TicketActivity
+from .regles_vues import contrats_lisibles
 from .selectors import pieces_unifiees, ticket_en_retard_sla
 from .selectors_libelles import _equipements_visibles as equipements_visibles
 from .textes_reserves import valeur_historique
@@ -176,9 +177,9 @@ def _contrats_actifs_par_client(user, ids, aujourdhui):
     """``{client_id: {id, fin}}`` du contrat de maintenance ACTIF (début, échéance
     et grâce compris : ``est_actif``) le plus récent de chaque client."""
     par_client = {}
-    for contrat in ContratMaintenance.objects.filter(
+    for contrat in contrats_lisibles(ContratMaintenance.objects.filter(
             company_id=user.company_id, client_id__in=ids,
-            actif=True).order_by('-date_creation'):
+            actif=True), user).order_by('-date_creation'):
         if contrat.client_id not in par_client and contrat.est_actif(aujourdhui):
             fin = contrat.date_expiration()
             par_client[contrat.client_id] = {

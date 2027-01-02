@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- décisions supposées : D2, D3, D5 -->
+<!-- Proposition /suivi/:token. Aucun prix, note interne, nom, prénom du technicien ni adresse. Date de mise à jour : exemple inventé. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Suivi de votre demande - TAQINOR</title>
+<style>
+:root{--fond:#f6f8fc;--carte:#fff;--texte:#0c1335;--second:#3f4a6e;--legende:#5a6488;--bord:#dde3f0;--champ:#d2d9ea;
+--focus:#2342b5;--or:#e8b54a;--or-texte:#1a1505;--succes:#2f7a3f;--attention:#c8870f;--erreur:#b3402a;
+--doux-info:#eef2fb;--doux-attention:#fdf8ec;--doux-erreur:#fbeee9;--doux-succes:#edf6ef;
+--ombre:0 8px 24px rgba(12,19,53,.07),0 1px 2px rgba(12,19,53,.06)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--fond)}
+body{font:16px/1.4 'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--texte);
+max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+h1,h2,.marque{font-family:'Archivo',system-ui,sans-serif}
+h1{font-size:24px;line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+p{text-wrap:pretty}
+h2{font-size:16px;line-height:1.3}
+.detail{font-size:14px;line-height:1.4;color:var(--legende)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 16px;min-height:52px}
+.marque{font-weight:800;letter-spacing:.16em;font-size:16px}
+main{flex:1;display:flex;flex-direction:column;gap:10px;padding:0 16px 12px}
+.carte{background:var(--carte);border:1px solid var(--bord);border-radius:16px;box-shadow:var(--ombre);padding:14px 16px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button,a.btn,input,textarea{font:inherit;color:inherit}
+button,a.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:10px;
+border:1px solid var(--champ);background:var(--carte);font-weight:600;text-decoration:none;cursor:pointer;padding:0 14px}
+button[data-or],a.btn[data-or]{background:var(--or);border-color:var(--or);color:var(--or-texte);min-height:54px;font-weight:700}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+footer{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;padding:10px 16px 14px;
+background:var(--carte);border-top:1px solid var(--bord)}
+.num{font-variant-numeric:tabular-nums}
+
+.etat{display:inline-flex;align-items:center;gap:6px;background:var(--doux-attention);border:1px solid var(--attention);
+color:var(--texte);border-radius:999px;padding:2px 12px 2px 8px;font-size:14px;font-weight:700;margin-bottom:6px}
+.etat svg{color:var(--attention)}
+.principal h1{margin-bottom:6px}
+.retour{font-weight:700;margin-bottom:6px}
+main{gap:8px;padding-bottom:8px}
+.carte{padding:12px 16px}
+ol{list-style:none}
+ol li{position:relative;display:flex;gap:12px;padding-bottom:5px;min-height:46px}
+ol li:last-child{padding-bottom:0;min-height:0}
+ol li::before{content:'';position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--champ)}
+ol li.fait::before{background:var(--succes)}
+ol li:last-child::before{display:none}
+.rond{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;border:2px solid var(--champ);background:var(--carte)}
+.rond svg{width:16px;height:16px;stroke-width:2.4}
+.fait .rond{background:var(--succes);border-color:var(--succes);color:#fff}
+.ici .rond{background:var(--doux-attention);border-color:var(--attention);color:var(--texte)}
+.nom{display:block;font-weight:700;line-height:1.3}
+.avenir .nom{font-weight:500;color:var(--second)}
+</style>
+</head>
+<body>
+<header>
+  <span class="marque">TAQINOR</span>
+  <span class="detail num">Demande SAV-2027-0007</span>
+</header>
+<main>
+  <section class="carte principal" aria-label="Où en est votre demande">
+    <span class="etat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>En attente du fabricant</span>
+    <h1>Nous attendons l'accord du fabricant.</h1>
+    <p class="retour">Nous revenons vers vous dès sa réponse.</p>
+    <p class="detail">Votre signalement&nbsp;: onduleur éteint<br>Dernière mise à jour&nbsp;: mercredi 30 décembre à 16:40</p>
+  </section>
+
+  <section class="carte" aria-label="Les étapes de votre demande">
+    <ol>
+      <li class="fait"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><span class="nom">Demande reçue</span><span class="detail">Fait mardi 29 décembre</span></div></li>
+      <li class="fait"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><span class="nom">Prise en charge</span><span class="detail">Fait mardi 29 décembre</span></div></li>
+      <li class="ici" aria-current="step"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><div><span class="nom">Intervention</span><span class="detail">Visite faite mercredi 30 décembre</span></div></li>
+      <li class="avenir"><span class="rond"></span><div><span class="nom">Résolu</span><span class="detail">À venir</span></div></li>
+    </ol>
+  </section>
+
+  <section class="carte" aria-label="La garantie">
+    <p>Avant toute facture, nous vous disons ce qui est couvert par la garantie.</p>
+  </section>
+
+  <!-- D2, à décider : « Ce lien reste actif 90 jours après la clôture. » (retiré de l'écran) -->
+</main>
+<footer>
+  <a class="btn" data-or href="https://wa.me/212661850410?text=Bonjour%2C%20au%20sujet%20de%20ma%20demande%20SAV-2027-0007"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8.2 18.800z"/><path d="M8.800 12h.01M12 12h.01M15.200 12h.01"/></svg>Nous écrire sur WhatsApp</a>
+  <a class="btn" href="tel:+212661850410"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.500h3l1.5 4.500-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2C11 19.500 4.500 13 4.500 5.500a2 2 0 0 1 2-2z"/></svg><span class="num">Appeler le 06 61 85 04 10</span></a>
+</footer>
+</body>
+</html>

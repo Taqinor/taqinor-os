@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- décisions supposées : D1 (option 1), D3 (option 1), D11 (option 1) -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clôture SAV-2027-0009 : tout est parti</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden}
+body{background:#f6f8fc;color:#0c1335;font-family:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.3;font-variant-numeric:tabular-nums}
+.ecran{width:390px;height:844px;display:flex;flex-direction:column}
+h1,h2{font-family:'Archivo',system-ui,sans-serif;letter-spacing:-.005em}
+h1{font-size:20px;line-height:1.2;font-weight:700}
+h2{font-size:16px;font-weight:700}
+.d{font-size:13px;color:#3f4a6e}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #2342b5;outline-offset:2px}
+svg{flex:none}
+header{background:#fff;border-bottom:1px solid #dde3f0;flex:none}
+.barre{display:flex;align-items:center;gap:4px;height:48px;padding:0 12px 0 4px}
+.retour{width:48px;height:48px;border:0;background:none;display:grid;place-items:center;border-radius:10px}
+.barre .t{flex:1;min-width:0}
+.barre .t b{display:block;font-size:16px;white-space:nowrap}
+.reseau{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600}
+.en{color:#2f7a3f}.hors{color:#8f6a0e}
+.bandeau{display:flex;align-items:center;gap:8px;background:#fdf8ec;color:#6f520b;border-bottom:1px solid #f3cc66;padding:8px 16px;font-size:13px;font-weight:600;flex:none}
+.fiche{padding:0 16px 8px}
+.fiche p{margin-top:1px}
+.etats{display:flex;align-items:center;gap:12px;margin-top:6px;font-size:13px;font-weight:600}
+.puce-etat{display:inline-flex;align-items:center;gap:5px;background:#2342b5;color:#fff;border-radius:999px;padding:3px 10px 3px 8px}
+.delai{display:inline-flex;align-items:center;gap:5px;color:#3f4a6e}
+.couv{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:2px;margin-top:6px;font-size:13px;font-weight:600}
+.couv span{display:inline-flex;align-items:center;gap:5px}
+main{flex:1;min-height:0;overflow:hidden;padding:6px 12px 0;display:flex;flex-direction:column;gap:7px}
+section{background:#fff;border:1px solid #dde3f0;border-radius:14px;padding:7px 10px 8px;box-shadow:0 8px 24px rgba(12,19,53,.07),0 1px 2px rgba(12,19,53,.06);flex:none}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 6px}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.photo{border:1px solid #d2d9ea;border-radius:10px;overflow:hidden;background:#fff;display:flex;flex-direction:column;height:92px;padding:0;text-align:center}
+.photo svg.img{display:block;width:100%;height:60px}
+.statut{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;white-space:nowrap}
+.ok{color:#2f7a3f}.att{color:#8f6a0e}.err{color:#b3402a}
+.photo.err{border:2px solid #b3402a}
+.photo.err .statut{background:#fbeee9}
+.photo.err svg.img{height:56px}
+.photo.err .statut{white-space:normal;line-height:1.1;padding:0 4px}
+.ajout{border:1.5px dashed #5a6488;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:13px}
+.puces{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.puce{min-height:48px;border:1px solid #d2d9ea;border-radius:10px;background:#fff;padding:4px 8px;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;line-height:1.15;font-size:13px;font-weight:600}
+.puce[aria-pressed="true"]{background:#eef2fb;border:2px solid #2342b5;color:#0f1c54;font-weight:700}
+footer{flex:none;background:#fff;border-top:1px solid #dde3f0;box-shadow:0 -8px 24px rgba(12,19,53,.08);padding:9px 12px 14px}
+.manque{display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:8px;font-weight:700}
+.or{width:100%;height:56px;border:0;border-radius:10px;background:#e8b54a;color:#1a1505;font-weight:700;display:flex;align-items:center;justify-content:center;gap:9px}
+.second{height:48px;border:1px solid #d2d9ea;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:13px;padding:0 14px}
+.large{width:100%}
+.ligne{display:flex;align-items:center;gap:10px}
+.nom{flex:1;min-width:0}
+.nom b{display:block}
+.compteur{display:flex;align-items:center;border:1px solid #d2d9ea;border-radius:10px;flex:none}
+.compteur button{width:48px;height:48px;border:0;background:none;display:grid;place-items:center;border-radius:10px}
+.compteur span{width:28px;text-align:center;font-weight:700}
+textarea{width:100%;height:78px;resize:none;border:1px solid #d2d9ea;border-radius:10px;padding:8px 10px;line-height:1.35;background:#fff;display:block;overflow:hidden}
+.mini{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+.message{background:#eef2fb;border-radius:12px;padding:9px 12px;margin-bottom:8px;line-height:1.35}
+.case{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:600;cursor:pointer}
+.case input{width:28px;height:28px;accent-color:#2342b5;flex:none}
+.lien{display:flex;align-items:center;gap:10px;margin-top:8px;border-top:1px solid #dde3f0;padding-top:8px}
+.lien .nom{font-size:13px;color:#3f4a6e}
+.lien .nom b{color:#0c1335}
+</style>
+</head>
+<body>
+<div class="ecran">
+<header><div class="barre"><button class="retour" aria-label="Revenir au ticket"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t"><b>Clôture</b><span class="d">SAV-2027-0009</span></div><span class="reseau en" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5a13 13 0 0 1 17 0"/><path d="M6.8 13a8.2 8.2 0 0 1 10.4 0"/><path d="M10 16.4a3.4 3.4 0 0 1 4 0"/><path d="M12 19.4v.1"/></svg>En ligne</span></div><p class="d" style="padding:0 16px 8px">M. Omar Tazi · Onduleur réseau Huawei 6 kW</p><div class="couv" style="margin:-4px 0 8px;padding:0 16px"><span class="ok"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>Matériel couvert</span><span class="att"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.4 2.3c-.7.3-1.1.9-1.1 1.7"/><path d="M12 16.6v.1"/></svg>Main-d'œuvre à confirmer</span>
+<span class="att"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.700 9.700a2.400 2.400 0 1 1 3.400 2.200c-.8.4-1.100.9-1.100 1.700M12 16.600v.1"/></svg>Déplacement : à confirmer</span></div></header><main><section aria-labelledby="h-pi"><div class="tete"><h2 id="h-pi">Pièce posée</h2><span class="mini ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span></div><div class="ligne"><div class="nom"><b>Connecteur MC4</b><span class="d">La paire</span></div><div class="compteur" role="group" aria-label="Quantité"><button aria-label="Une de moins"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span>1</span><button aria-label="Une de plus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div><button class="second large" style="margin-top:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter une autre pièce</button></section><section aria-labelledby="h-cr"><div class="tete"><h2 id="h-cr">Compte rendu</h2><span class="mini ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyé</span></div><textarea aria-label="Compte rendu de l'intervention">Connecteur abîmé sur le toit, remplacé. Production vérifiée dans l'application.</textarea></section><section aria-labelledby="h-ms"><div class="tete"><h2 id="h-ms">Message au client</h2><span class="d">Préparé, pas envoyé</span></div><p class="message">Bonjour M. Tazi, nous avons remplacé un connecteur abîmé sur votre installation. La production a repris. TAQINOR</p><div class="ligne" style="gap:8px"><button class="second" style="flex:1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 19.500l1.200-3.700A7.800 7.800 0 1 1 8.600 18.500z"/></svg>Ouvrir WhatsApp avec ce message</button><button class="second" aria-label="Modifier le message" style="width:48px;padding:0;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l.8-3.8L16 5l3 3L8.800 18.200z"/><path d="M14 7l3 3"/></svg></button></div></section><section aria-label="Enquête de satisfaction"><label class="case"><input type="checkbox" checked aria-label="Préparer le lien d'enquête à envoyer au client"><span>Préparer le lien d'enquête à envoyer au client</span></label><div class="lien"><div class="nom"><b>…/enquete/k7f3a</b><br>Rien ne part tout seul.</div><button class="second" aria-label="Copier le lien d'enquête"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.500 8.500V6a1.500 1.500 0 0 0-1.500-1.500H6A1.500 1.500 0 0 0 4.500 6v8A1.500 1.500 0 0 0 6 15.500h2.500"/></svg>Copier</button></div></section></main><footer><p class="manque ok" role="status"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Tout est rempli et envoyé</p><button class="or" data-or><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Terminer l'intervention</button></footer>
+</div>
+</body>
+</html>

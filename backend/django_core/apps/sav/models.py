@@ -38,12 +38,14 @@ from django.utils import timezone
 from core.champs_plateforme import RechercheFTSMixin, index_fts, index_fts_attente
 from core.models import TenantModel
 
-from .dateutils import add_months
+from .champs_decisions import (
+    ChampsEquipementDecisions, ChampsReclamationDecisions, ChampsReglagesSav, ChampsTicketDecisions)
+from .dateutils import add_months, legale_seule_au
 
 
 # ── FG81 — Réglages SLA par société ──────────────────────────────────────────
 
-class SavSlaSettings(models.Model):
+class SavSlaSettings(ChampsReglagesSav, models.Model):
     """Délais SLA par société pour les tickets SAV (FG81).
 
     `sla_response_days` — délai de première réponse en jours calendaires
@@ -356,7 +358,7 @@ class CategorieEquipement(models.Model):
         return self.nom
 
 
-class Equipement(RechercheFTSMixin, models.Model):
+class Equipement(ChampsEquipementDecisions, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         EN_SERVICE = 'en_service', 'En service'
         REMPLACE = 'remplace', 'Remplacé'
@@ -546,14 +548,8 @@ class Equipement(RechercheFTSMixin, models.Model):
         """XSAV13 — True si SEULE la garantie légale (loi 31-08) couvre
         encore l'équipement — la garantie commerciale est absente ou déjà
         expirée. Sert à afficher la mention dédiée sur la fiche/PDF."""
-        legale = self.date_fin_garantie_legale
-        if legale is None:
-            return False
-        today = timezone.localdate()
-        legale_active = today < legale
-        commerciale_active = bool(
-            self.date_fin_garantie and today < self.date_fin_garantie)
-        return legale_active and not commerciale_active
+        return legale_seule_au(self.date_fin_garantie_legale,
+                               self.date_fin_garantie, timezone.localdate())
 
     def set_token(self):
         """FG85 — pose le jeton EQUIP:<id> après la première sauvegarde."""
@@ -671,7 +667,7 @@ class EquipeMaintenance(models.Model):
 
 # ── Modèle Ticket ─────────────────────────────────────────────────────────────
 
-class Ticket(RechercheFTSMixin, models.Model):
+class Ticket(ChampsTicketDecisions, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         NOUVEAU = 'nouveau', 'Nouveau'
         PLANIFIE = 'planifie', 'Planifié'
@@ -1457,7 +1453,7 @@ class TicketFollower(models.Model):
 
 # ── FG83 — Réclamation garantie fournisseur (RMA) ─────────────────────────────
 
-class WarrantyClaim(models.Model):
+class WarrantyClaim(ChampsReclamationDecisions, models.Model):
     """Réclamation garantie fournisseur (flux RMA) pour un équipement défaillant
     sous garantie (FG83).
 
@@ -2650,25 +2646,18 @@ class TicketWorksheet(models.Model):
         return f'Feuille {self.modele.nom} (ticket {self.ticket_id})'
 
     def champs_requis_manquants(self):
-        """Liste des clés de champs REQUIS du modèle sans valeur (ou valeur
-        vide/None) dans ``valeurs`` — sert de garde à la complétion."""
-        manquants = []
-        for champ in (self.modele.champs or []):
-            if not champ.get('requis'):
-                continue
-            cle = champ.get('cle')
-            valeur = self.valeurs.get(cle) if cle else None
-            if valeur in (None, ''):
-                manquants.append(cle)
-        return manquants
+        """Libellés de ce qui empêche de terminer la feuille (champs requis et
+        points, XS-F19) — sert de garde à la complétion."""
+        from .points_entretien import manquants
+        return manquants(self)
 
     def marquer_complete(self, user):
-        """Marque la feuille complétée si tous les champs requis sont
-        renseignés ; lève ``ValueError`` sinon (garde bloquante, ZMFG6)."""
-        manquants = self.champs_requis_manquants()
-        if manquants:
-            raise ValueError(
-                'Champs requis manquants : ' + ', '.join(manquants))
+        """Marque la feuille complétée si rien ne manque ; lève ``ValueError``
+        qui nomme ce qui manque sinon (garde bloquante, ZMFG6)."""
+        from .points_entretien import refus_completion
+        refus = refus_completion(self)
+        if refus:
+            raise ValueError(refus)
         self.complete = True
         self.complete_par = user
         self.complete_le = timezone.now()

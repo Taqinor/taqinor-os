@@ -9,7 +9,7 @@ vi.mock('../../api/savApi', () => ({ default: {} }))
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('../../api/installationsApi', () => ({ default: {} }))
 
-import { TicketSlaBadge, TicketSlaEcheanceChip } from './TicketsPage'
+import { TicketSlaBadge, TicketSlaEcheanceChip } from '../../components/sav/TicketBadges'
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-09T10:00:00')) })
 afterEach(() => { cleanup(); vi.useRealTimers() })
@@ -25,19 +25,19 @@ describe('ASAV46 — badge SLA : ton du serveur', () => {
   it('12 j d\'âge, échéance dans 18 j, sla_breach=false : neutre, jamais rouge', () => {
     rendre({ ...base, date_ouverture: '2026-09-27', sla_breach: false, sla_due_at_effectif: '2026-10-27' })
     expect(rouge(screen.getByText(/ouvert depuis 12 j/))).toBe(false)
-    expect(screen.getByText(/à résoudre sous 18 j/)).toBeInTheDocument()
-    expect(screen.queryByText(/SLA dépassé/)).toBeNull()
+    expect(screen.getByText(/à résoudre sous 18 j/i)).toBeInTheDocument()
+    expect(screen.queryByText(/retard/i)).toBeNull()
   })
 
-  it('3 j d\'âge mais sla_breach=true : rouge « SLA dépassé »', () => {
+  it('3 j d\'âge mais sla_breach=true : rouge « En retard »', () => {
     rendre({ ...base, date_ouverture: '2026-10-06', sla_breach: true, sla_due_at_effectif: '2026-10-07' })
     expect(rouge(screen.getByText(/ouvert depuis 3 j/))).toBe(true)
-    expect(screen.getAllByText(/SLA dépassé/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/En retard de 2 j/)).toBeInTheDocument()
   })
 
-  it('sans échéance (SLA désactivé) : aucun rouge SLA, même après 30 j', () => {
+  it('sans échéance (SLA désactivé) : aucun rouge de retard, même après 30 j', () => {
     rendre({ ...base, date_ouverture: '2026-09-09', sla_breach: false, sla_due_at_effectif: null })
     expect(rouge(screen.getByText(/ouvert depuis 30 j/))).toBe(false)
-    expect(screen.queryByText(/SLA dépassé/)).toBeNull()
+    expect(screen.queryByText(/retard/i)).toBeNull()
   })
 })

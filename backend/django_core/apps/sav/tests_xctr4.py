@@ -21,6 +21,8 @@ from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.sav.models import ContratMaintenance, Equipement, PieceConsommee, Ticket
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, OFFERT, trancher)
 from apps.stock.models import Produit
 
 User = get_user_model()
@@ -117,6 +119,7 @@ class XCTR4CouvertureRoutageTest(TestCase):
             created_by=self.admin)
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=self.piece, quantite=2)
+        trancher(ticket, **A_PAYER)
         api = auth(self.admin)
         resp = api.post(f'/api/django/sav/tickets/{ticket.pk}/facturer/')
         self.assertEqual(resp.status_code, 201, resp.data)
@@ -140,6 +143,7 @@ class XCTR4CouvertureRoutageTest(TestCase):
             heures_main_oeuvre=Decimal('-0.80'), created_by=self.admin)
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=self.piece, quantite=1)
+        trancher(ticket, **OFFERT)
         resp = auth(self.admin).post(f'/api/django/sav/tickets/{ticket.pk}/facturer/')
         self.assertEqual(resp.status_code, 201, resp.data)
 
@@ -158,11 +162,13 @@ class XCTR4CouvertureRoutageTest(TestCase):
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=cher,
             quantite=Decimal('99999999.00'))
+        trancher(ticket, **A_PAYER)
         avant = Facture.objects.count()
         for action in ('facturer', 'generer-facture'):
             resp = auth(self.admin).post(
                 f'/api/django/sav/tickets/{ticket.pk}/{action}/', {}, format='json')
             self.assertEqual(resp.status_code, 409, resp.data)
+            self.assertNotIn('à confirmer', str(resp.data))
         self.assertEqual(Facture.objects.count(), avant)
         ticket.refresh_from_db()
         self.assertIsNone(ticket.facture_id_ext)
@@ -178,6 +184,7 @@ class XCTR4CouvertureRoutageTest(TestCase):
             created_by=self.admin)
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=self.piece, quantite=1)
+        trancher(ticket, **OFFERT)
         api = auth(self.admin)
         resp = api.post(f'/api/django/sav/tickets/{ticket.pk}/facturer/')
         self.assertEqual(resp.status_code, 201, resp.data)

@@ -15,10 +15,12 @@ import {
 } from '../../ui'
 import { BoutonsEdition } from './SavCommun'
 import SimpleRefListEditor from './SimpleRefListEditor'
+import ReglageDelaisMarques from '../../components/sav/ReglageDelaisMarques'
 import { useConfirm } from '../../providers/confirm-context'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
+import ReglageTextesClient from './ReglageTextesClient'
 
 // ASAV52 — liste lue EN ENTIER (toutes les pages DRF), jamais la page 1 prise
 // pour le total.
@@ -34,6 +36,10 @@ const STATUT_OPTIONS = [
   { value: 'resolu', label: 'Résolu' },
   { value: 'cloture', label: 'Clôturé' },
 ]
+
+// XS-F10 : les délais par marque ont leur propre carte, jamais réécrits d'ici.
+const sansDelaisMarques = (form) => Object.fromEntries(
+  Object.entries(form).filter(([cle]) => cle !== 'delais_garantie_marques'))
 
 function ReponsesTypeSection() {
   const [rows, setRows] = useState([])
@@ -560,7 +566,7 @@ function SlaAutomationSection() {
   const save = async () => {
     setSaving(true)
     try {
-      const r = await api.post('/sav/sla-settings/', form)
+      const r = await api.post('/sav/sla-settings/', sansDelaisMarques(form))
       setForm((f) => ({ ...f, ...(r.data ?? {}) }))
       toast.success('Réglages SLA enregistrés')
     } catch {
@@ -678,7 +684,7 @@ function ServiceClientSection() {
     try {
       // Envoi PARTIEL (upsert côté serveur) : ce panneau n'écrase jamais les
       // réglages de l'onglet SLA / Automatisation.
-      const r = await api.post('/sav/sla-settings/', form)
+      const r = await api.post('/sav/sla-settings/', sansDelaisMarques(form))
       const recu = r.data ?? {}
       setForm((f) => {
         const suivant = { ...f }
@@ -734,6 +740,7 @@ const WS_TYPE_APPLICABLE = [
 ]
 const WS_TYPE_CHAMP = [
   ['texte', 'Texte'], ['nombre', 'Nombre'], ['case', 'Case à cocher'], ['mesure', 'Mesure'],
+  ['point', 'Point à vérifier'],
 ]
 
 function WorksheetModelesSection() {
@@ -848,6 +855,11 @@ function WorksheetModeleRow({ modele, busy, onPatchChamps, onToggleActif, onDele
           ))}
         </ul>
       )}
+      {champs.filter((c) => c.type === 'point').length > 10 && (
+        <p className="mb-2 text-xs text-muted-foreground" role="status">
+          Une longue liste se coche sans regarder.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Input className="w-32" placeholder="Clé" value={cle} onChange={(e) => setCle(e.target.value)} />
         <Input className="flex-1" placeholder="Libellé" value={libelle} onChange={(e) => setLibelle(e.target.value)} />
@@ -891,6 +903,7 @@ export default function SavParametresPage() {
             <TabsTrigger value="compatibilites-piece">Pièces compatibles</TabsTrigger>
             <TabsTrigger value="sla-automatisation">SLA / Automatisation</TabsTrigger>
             <TabsTrigger value="service-client">Service client</TabsTrigger>
+            <TabsTrigger value="messages-client">Messages au client</TabsTrigger>
           </TabsList>
 
           <TabsContent value="categories-ticket">
@@ -958,10 +971,15 @@ export default function SavParametresPage() {
 
           <TabsContent value="sla-automatisation">
             <SlaAutomationSection />
+            <ReglageDelaisMarques />
           </TabsContent>
 
           <TabsContent value="service-client">
             <ServiceClientSection />
+          </TabsContent>
+
+          <TabsContent value="messages-client">
+            <ReglageTextesClient />
           </TabsContent>
         </Tabs>
       </div>

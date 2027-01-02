@@ -616,12 +616,18 @@
     disponibilite_pct:inconnu, duree_downtime_heures:nombre, duree_periode_heures:nombre
 - frontend/src/api/savApi.js :: getEquipementPartageQr -> /api/django/sav/equipements/<>/partage-qr
     qr:inconnu, url:inconnu
+- frontend/src/api/savApi.js :: getGardeAppareil -> /api/django/sav/tickets/<>/garde-appareil
+    appareil:inconnu, chez_nous:inconnu, gardes:liste
+- frontend/src/api/savApi.js :: getMessageClient -> /api/django/sav/tickets/<>/message-client
+    code:inconnu, lien_wa:inconnu, raison:inconnu, texte:inconnu
 - frontend/src/api/savApi.js :: getPiecesCompatibles -> /api/django/sav/tickets/<>/pieces-compatibles
     results:inconnu
 - frontend/src/api/savApi.js :: getProblemeTickets -> /api/django/sav/problemes/<>/tickets
     results:liste
 - frontend/src/api/savApi.js :: getRegistreGaranties -> /api/django/sav/equipements/registre-garanties
     expiring_soon_days:inconnu, parcs:inconnu, today:texte, totaux:inconnu
+- frontend/src/api/savApi.js :: getReglesADistance -> /api/django/sav/tickets/regles-a-distance
+    regles_a_distance:nombre
 - frontend/src/api/savApi.js :: getRegroupementsSuggeres -> /api/django/sav/problemes/regroupements-suggeres
     fenetre_jours:inconnu, results:inconnu, seuil:inconnu
 - frontend/src/api/savApi.js :: getRentabiliteContrats -> /api/django/sav/contrats-maintenance/rentabilite
@@ -648,10 +654,16 @@
     suivi:booleen
 - frontend/src/api/savApi.js :: planifierTournee -> /api/django/sav/contrats-maintenance/planifier-tournee
     ok:booleen, tickets_planifies:inconnu
+- frontend/src/api/savApi.js :: prendreAppareil -> /api/django/sav/tickets/<>/garde-appareil/prendre
+    appareil:inconnu, chez_nous:inconnu, gardes:liste
 - frontend/src/api/savApi.js :: removeTicketPiece -> /api/django/sav/tickets/<>/pieces/<>
     detail:texte
+- frontend/src/api/savApi.js :: rendreAppareil -> /api/django/sav/tickets/<>/garde-appareil/rendre
+    appareil:inconnu, chez_nous:inconnu, gardes:liste
 - frontend/src/api/savApi.js :: suivreTicket -> /api/django/sav/tickets/<>/suivre
     suivi:booleen
+- frontend/src/api/savApi.js :: traceMessageClient -> /api/django/sav/tickets/<>/message-client/envoye
+    trace:booleen
 - frontend/src/api/statuspageApi.js :: prefillIncident -> /api/django/statuspage/historique-statut/<>/prefill-incident
     composants:liste, debute_le:inconnu, region:inconnu, severite:inconnu, titre:texte
 - frontend/src/api/stockApi.js :: comparerFournisseurs -> /api/django/stock/produits/<>/comparer-fournisseurs

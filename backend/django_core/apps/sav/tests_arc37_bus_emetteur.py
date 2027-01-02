@@ -41,6 +41,7 @@ from apps.sav.models import Equipement, Ticket
 from apps.sav.services import retirer_piece
 from apps.stock.models import Produit
 from core import event_coverage
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -81,7 +82,8 @@ class Arc37TicketResoluTests(TestCase):
             username='arc37_admin2', password='x', role_legacy='admin',
             company=self.company)
         api = auth(self.admin)
-        resp = api.post(f'/api/django/sav/tickets/{self.ticket.id}/resoudre/')
+        resp = api.post(f'/api/django/sav/tickets/{self.ticket.id}/resoudre/',
+                        MOTIFS, format='json')
         self.assertEqual(resp.status_code, 200)
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.statut, Ticket.Statut.RESOLU)
@@ -92,7 +94,8 @@ class Arc37TicketResoluTests(TestCase):
 
     def test_action_resoudre_pose_une_note_chatter_arc8_sur_le_client(self):
         api = auth(self.admin)
-        api.post(f'/api/django/sav/tickets/{self.ticket.id}/resoudre/')
+        api.post(f'/api/django/sav/tickets/{self.ticket.id}/resoudre/',
+                 MOTIFS, format='json')
         ct = ContentType.objects.get_for_model(Client)
         notes = Activity.objects.filter(
             company=self.company, content_type=ct, object_id=self.client_obj.pk,
@@ -101,7 +104,8 @@ class Arc37TicketResoluTests(TestCase):
 
     def test_resolution_ne_reemet_rien_si_deja_resolu(self):
         api = auth(self.admin)
-        api.post(f'/api/django/sav/tickets/{self.ticket.id}/resoudre/')
+        api.post(f'/api/django/sav/tickets/{self.ticket.id}/resoudre/',
+                 MOTIFS, format='json')
         nb_avant = Notification.objects.filter(
             company=self.company, event_type=EventType.SAV_TICKET_RESOLU).count()
         # Réouvrir puis re-résoudre : un DEUXIÈME cycle réémet (franchissement

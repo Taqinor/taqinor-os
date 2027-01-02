@@ -161,9 +161,14 @@ export function statusCounts(items) {
 // filtre « Ouverts seulement » (sinon « Résolu » lisait toujours 0) ; les autres
 // filtres s'appliquent, les annulés restent exclus sauf filtre d'annulation.
 export function statusCountsIndependants(items, filters) {
+  return statusCounts(filterTickets(items, { ...filtresToutesColonnes(filters), statut: '' }))
+}
+
+// Le Kanban montre TOUS les statuts en colonnes : même population que les compteurs,
+// sinon « Résolu » lit 0 dans sa colonne et 2 au compteur juste au-dessus.
+export function filtresToutesColonnes(filters) {
   const f = { ...EMPTY_TICKET_FILTERS, ...(filters ?? {}) }
-  const annule = f.annule || (f.ouvert === 'ouverts' ? 'sans' : '')
-  return statusCounts(filterTickets(items, { ...f, statut: '', ouvert: 'tous', annule }))
+  return { ...f, ouvert: 'tous', annule: f.annule || (f.ouvert === 'ouverts' ? 'sans' : '') }
 }
 
 // ACSV106 — clic sur un compteur : (dé)sélectionne le statut ; un statut hors

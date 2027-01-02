@@ -8,7 +8,7 @@
 import { test, expect, request as pwRequest } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { assurerSessionPage, lireJson, connexionApi, uiLoginJusquAuxApps, API_DJANGO as API } from '../helpers.js'
+import { assurerSessionPage, lireJson, connexionApi, trancherCouverture, uiLoginJusquAuxApps, API_DJANGO as API } from '../helpers.js'
 
 const etape = groupe('ACSV', ['ACSV114', 'ACSV115', 'ACSV116', 'ACSV111'])
 fermerDjangoApresTout()
@@ -266,6 +266,8 @@ etape('P.facture_sans_ligne_f11_nulle', ['ACSV116'], async ({ page }) => {
 co = U.objects.get(username='demo_admin').company
 sortie([[c.produit.id, str(c.quantite)] for c in consommations_appliquees_du_ticket(co, ${x.ticket})])`)
     expect(rendu.map(([p, q]) => [p, Number(q)]), 'consommations appliquées : [Fusible ×1] seulement').toEqual([[x.prods.Fusible, 1]])
+    await trancherCouverture(r, x.ticket)
+    await trancherCouverture(r, x.ticket)
     // Écran : fiche ticket → « Facturer ».
     await ouvrirTicket(page, x.ticket)
     const rep = page.waitForResponse((q) => q.request().method() === 'POST' && q.url().includes(`/sav/tickets/${x.ticket}/facturer/`), T)
@@ -320,17 +322,22 @@ with transaction.atomic():
     transaction.set_rollback(True)
 sortie(res)`)
     expect(balayage.statut, 'le balayage le laisse Résolu').toBe('resolu')
-    // Écran : fiche ticket → Statut « Clôturé » → Mettre à jour → assistant → « Clôture rapide » ⇒ refus affiché.
+    // Écran : fiche ticket → Statut « Clôturé » → Mettre à jour → assistant (cause et remède exigés) ⇒ refus affiché.
     await ouvrirTicket(page, x.ticket)
     await page.getByRole('combobox').filter({ hasText: 'Résolu' }).first().click()
     await page.getByRole('option', { name: 'Clôturé', exact: true }).click()
     await page.getByRole('button', { name: /Mettre à jour/ }).click()
-    const assistant = page.getByRole('dialog').filter({ hasText: 'Assistant de clôture' })
+    const assistant = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Clôturer le ticket' }) })
     await expect(assistant).toBeVisible({ timeout: 30_000 })
+    await assistant.getByRole('button', { name: 'Cause non trouvée' }).click()
+    await assistant.getByLabel('Pourquoi la cause n\'est pas trouvée').fill(`Essai ${x.m}`)
+    await assistant.getByRole('button', { name: 'Sans remède' }).click()
+    await assistant.getByLabel('Pourquoi il n\'y a pas de remède').fill(`Essai ${x.m}`)
     suivi.attendre(new RegExp(`/sav/tickets/${x.ticket}/cloturer/?$`), 409)
     const rep = page.waitForResponse((q) => q.request().method() === 'POST' && q.url().includes(`/sav/tickets/${x.ticket}/cloturer/`), T)
-    await assistant.getByRole('button', { name: 'Clôture rapide' }).click()
+    await assistant.getByRole('button', { name: 'Clôturer le ticket' }).click()
     expect((await rep).status(), 'écran : Clôturer ⇒ 409').toBe(409)
+    await page.getByRole('button', { name: 'Enregistrer la saisie, puis clôturer sans facture' }).click()
     await expect(page.getByTestId('cloture-sans-facture'), 'refus affiché : forçage motivé proposé').toBeVisible({ timeout: 30_000 })
     if (corps.detail) await expect(page.getByRole('alert').filter({ hasText: corps.detail }).first()).toBeVisible()
     // Persistance : rechargement ⇒ la fiche affiche toujours « Résolu », sans facture.
@@ -341,6 +348,8 @@ sortie(res)`)
     const relu = await lireTicket(r, x.ticket)
     expect([relu.statut, relu.facture_id_ext || null], 'relu : Résolu, facture_id_ext nul').toEqual(['resolu', null])
     // Après « facturer » : la clôture passe.
+    await trancherCouverture(r, x.ticket)
+    await trancherCouverture(r, x.ticket)
     const f = await r.post(`${API}/sav/tickets/${x.ticket}/facturer/`, { ...T, data: {} })
     expect(f.status(), `facturer (${(await f.text()).slice(0, 200)})`).toBe(201)
     factureId = (await lireTicket(r, x.ticket)).facture_id_ext
@@ -348,7 +357,7 @@ sortie(res)`)
     expect(c.status(), `clôture après facture (${(await c.text()).slice(0, 200)})`).toBe(200)
     // Témoin : seule ligne F11 à quantité 0 ⇒ rien à facturer, clôture 200.
     const zero = await ticketF11(r, [['Fusible', '40', '0']])
-    const cz = await r.post(`${API}/sav/tickets/${zero.ticket}/cloturer/`, { ...T, data: {} })
+    const cz = await r.post(`${API}/sav/tickets/${zero.ticket}/cloturer/`, { ...T, data: { motif_cause: 'essai', motif_remede: 'essai' } })
     expect(cz.status(), `F11 à 0 seule : clôture 200 (${(await cz.text()).slice(0, 200)})`).toBe(200)
   } finally {
     void factureId

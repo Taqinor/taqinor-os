@@ -25,6 +25,8 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.parametres.models import CompanyProfile
 from apps.sav.models import Equipement, PieceConsommee, Ticket
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, trancher)
 from apps.stock.models import Produit
 
 User = get_user_model()
@@ -69,6 +71,7 @@ class XFSM1FacturationTicketTest(TestCase):
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=self.piece,
             quantite=Decimal('3'), created_by=self.admin)
+        trancher(ticket, **A_PAYER)
         return ticket
 
     def test_ticket_hors_garantie_genere_facture_correcte(self):
@@ -117,6 +120,8 @@ class XFSM1FacturationTicketTest(TestCase):
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=self.piece,
             quantite=Decimal('1'), created_by=self.admin)
+        # Le matériel se calcule de la garantie ; le reste se décide.
+        trancher(ticket, main_oeuvre='couvert', deplacement='couvert')
 
         api = auth(self.admin)
         resp = api.post(f'/api/django/sav/tickets/{ticket.id}/generer-facture/')

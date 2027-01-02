@@ -23,11 +23,21 @@ from .views import (
     sav_fcr_insight, sav_performance_agent_insight,
 )
 from .public_views import portail_creer_ticket, whatsapp_inbound_webhook
+from . import dossier_fabricant, jours_travailles, resolution_alarme
 from .views_assistant import (
     parc_client, ticket_fiche, ticket_resoudre, ticket_transition,
     tickets_a_traiter,
 )
+from .views_couverture import (
+    couverture_de_l_equipement, couverture_du_ticket,
+    decider_couverture_de_l_equipement, decider_couverture_du_ticket,
+    deux_garanties_de_l_equipement, saisir_la_garantie_fabricant,
+)
 from .maintenance import ContratMaintenanceViewSet
+from .garde_appareil import (
+    etat_garde, prendre_appareil, recu_garde, rendre_appareil)
+from .reglage_distance import regler_a_distance, regles_a_distance
+from .messages_client import message_client, message_client_envoye
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
 
 router = DefaultRouter()
@@ -247,6 +257,49 @@ urlpatterns = [
     # headless: geste servi à l'assistant (relais FastAPI), aucun écran ERP
     path('assistant/tickets/<int:pk>/resoudre/', ticket_resoudre,
          name='sav-assistant-ticket-resoudre'),
+    # D3 — « Garantie : qui paie ? ».
+    path('tickets/<int:pk>/couverture/', couverture_du_ticket,
+         name='sav-ticket-couverture'),
+    path('equipements/<int:pk>/couverture/', couverture_de_l_equipement,
+         name='sav-equipement-couverture'),
+    path('tickets/<int:pk>/couverture/decider/', decider_couverture_du_ticket,
+         name='sav-ticket-couverture-decider'),
+    path('equipements/<int:pk>/couverture/decider/',
+         decider_couverture_de_l_equipement,
+         name='sav-equipement-couverture-decider'),
+    # D17 — garantie envers le client et garantie du fabricant.
+    path('equipements/<int:pk>/deux-garanties/',
+         deux_garanties_de_l_equipement,
+         name='sav-equipement-deux-garanties'),
+    path('equipements/<int:pk>/garantie-fabricant/',
+         saisir_la_garantie_fabricant,
+         name='sav-equipement-garantie-fabricant'),
+    path('tickets/<int:pk>/garde-appareil/', etat_garde,
+         name='sav-garde-appareil'),
+    path('tickets/<int:pk>/garde-appareil/prendre/', prendre_appareil,
+         name='sav-garde-prendre'),
+    path('tickets/<int:pk>/garde-appareil/rendre/', rendre_appareil,
+         name='sav-garde-rendre'),
+    path('tickets/<int:pk>/garde-appareil/<int:numero>/recu/<str:sens>/',
+         recu_garde, name='sav-garde-recu'),
+    path('tickets/regles-a-distance/', regles_a_distance,
+         name='sav-regles-a-distance'),
+    path('tickets/<int:pk>/regler-a-distance/', regler_a_distance,
+         name='sav-regler-a-distance'),
+    # D1 / D18 — brouillons de messages au client et leur trace.
+    path('tickets/<int:pk>/message-client/', message_client,
+         name='sav-message-client'),
+    path('tickets/<int:pk>/message-client/envoye/', message_client_envoye,
+         name='sav-message-client-envoye'),
+    # XS-F10 / D4 — retour au fabricant et délais par marque.
+    path('alarmes-onduleur/<int:pk>/resoudre/', resolution_alarme.resoudre_alarme),
+    path('tickets/<int:pk>/alarmes-ouvertes/', resolution_alarme.alarmes_ouvertes),
+    path('jour-travaille/', jours_travailles.jour_travaille),
+    path('dossiers-fabricant/', dossier_fabricant.dossiers),
+    path('marques-du-parc/', dossier_fabricant.marques_du_parc),
+    path('warranty-claims/<int:pk>/etape/', dossier_fabricant.noter_etape),
+    path('warranty-claims/<int:pk>/pieces/', dossier_fabricant.cocher_pieces),
+    path('warranty-claims/<int:pk>/relance/', dossier_fabricant.poser_relance),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),

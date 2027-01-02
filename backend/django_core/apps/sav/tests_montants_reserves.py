@@ -7,6 +7,8 @@ remplacée par la mention ; un champ dont la valeur en base porte un montant,
 """
 import inspect
 import re
+from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
@@ -15,16 +17,23 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework import serializers as drf
 
 from authentication.models import Company
+from apps.crm.models import Client
 from apps.roles.models import Role
-from core import texte_libre
+from apps.roles.permissions_registre import SCOPE_TEAM
+from apps.stock.models import Produit
+from core import data_explorer, texte_libre
 
 from . import (
     activity, auteurs_textes, dsr_provider, pdf, selectors_assistant, serializers, serializers_maintenance,
     textes_reserves, views,
 )
+from .bi_datasets import CONTRATS_DATASET_NAME
+from .couverture import COUVERT
+from .couverture_journal import ajouter_decision
 from .models import (
-    CategorieEquipement, KbArticle, SavSlaSettings, Ticket, TicketActivity,
-    TicketChecklistItem, TicketWorksheet, WorksheetMaintenanceModele,
+    CategorieEquipement, ContratMaintenance, PrestationContrat, Equipement, KbArticle, SavSlaSettings, Ticket,
+    TicketActivity, TicketChecklistItem, TicketWorksheet, WarrantyClaim,
+    WorksheetMaintenanceModele,
 )
 from .tests import auth, make_installation
 
@@ -269,10 +278,56 @@ class SavMontantsReservesRouteTest(TestCase):
         self.assertEqual(data['description'], MASQUE)
         self.assertEqual(data['instructions'], CONSIGNE)
 
+    def test_cout_recupere_rma_reserve_aux_prix_d_achat(self):
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='OND-MNT-RMA',
+            prix_achat=0, prix_vente=100)
+        equipement = Equipement.objects.create(
+            company=self.company, produit=produit, installation=self.inst)
+        rma = WarrantyClaim.objects.create(
+            company=self.company, equipement=equipement, ticket=self.ticket,
+            cout_recupere=Decimal('1500.00'))
+        url = f'/api/django/sav/warranty-claims/{rma.pk}/'
+        self.assertNotIn('cout_recupere', self._get(self.tech, url))
+        self.assertEqual(
+            self._get(self.resp, url)['cout_recupere'], '1500.00')
+
     def test_responsable_lit_tout(self):
         data = self._get(self.resp, self._url())
         self.assertEqual(data['description'], TEXTE)
         self.assertEqual(data['instructions'], CONSIGNE)
+
+    def test_couverture_et_deux_garanties_sans_montant(self):
+        self.tech.role.permissions = [
+            'sav_voir', 'sav_gerer', 'equipement_voir', 'equipement_gerer']
+        self.tech.role.save()
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='OND-MNT-GAR',
+            prix_achat=0, prix_vente=100)
+        equipement = Equipement.objects.create(
+            company=self.company, produit=produit, installation=self.inst,
+            garantie_fabricant_source=TEXTE,
+            garantie_fabricant_fin=date(2030, 1, 1))
+        Ticket.objects.filter(pk=self.ticket.pk).update(equipement=equipement)
+        for objet in (self.ticket, equipement):
+            ajouter_decision(objet, self.resp, ligne='materiel',
+                             verdict=COUVERT, motif=TEXTE)
+        base = f'/api/django/sav/equipements/{equipement.pk}/'
+        for url in (self._url('couverture/'), base + 'couverture/',
+                    base + 'deux-garanties/', base, self._url()):
+            lu = str(self._get(self.tech, url))
+            self.assertIn(MENTION, lu, url)
+            self.assertNotIn('900 DH', lu, url)
+            self.assertIn('900 DH', str(self._get(self.resp, url)), url)
+        # Renvoyer la source telle que lue n'écrase pas l'original.
+        reponse = auth(self.tech).post(
+            base + 'garantie-fabricant/',
+            {'fin': '2031-01-01', 'source': MASQUE}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertNotIn('900 DH', str(reponse.data))
+        equipement.refresh_from_db()
+        self.assertEqual(equipement.garantie_fabricant_source, TEXTE)
+        self.assertEqual(equipement.garantie_fabricant_fin, date(2031, 1, 1))
 
     def test_auteur_relit_son_montant_et_le_corrige(self):
         Ticket.objects.filter(pk=self.ticket.pk).update(instructions='')
@@ -501,3 +556,179 @@ class SavMontantsReservesRouteTest(TestCase):
             self.tech,
             f'/api/django/sav/categories-equipement/{categorie.pk}/')
         self.assertEqual(data['commentaire'], 'Parc résidentiel')
+
+
+#: D8 — aucune clé de ce genre dans ce que lit le technicien.
+CLE_D_ARGENT = re.compile(r'prix|tarif|franchise|cout|montant|marge|total', re.I)
+
+
+def _cles(valeur):
+    if isinstance(valeur, dict):
+        for cle, sous in valeur.items():
+            yield cle
+            yield from _cles(sous)
+    elif isinstance(valeur, list):
+        for sous in valeur:
+            yield from _cles(sous)
+
+
+class ContratsEtRetoursParRoleTest(TestCase):
+    """D8 — le technicien LIT contrats et retours fabricant, sans prix, et
+    n'écrit ni l'un ni l'autre."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='SAV D8', slug='sav-d8')
+        self.inst, self.client_obj = make_installation(
+            self.company, ref='CHT-D8')
+        self.tech = self._compte('d8_tech', self.company, 'Technicien', [
+            'sav_voir', 'sav_gerer', 'equipement_voir'])
+        self.chef = self._compte('d8_chef', self.company, 'Chef technique', [
+            'sav_voir', 'sav_gerer', 'equipement_voir', 'equipement_gerer'])
+        self.resp = User.objects.create_user(
+            username='d8_resp', password='x', company=self.company,
+            role_legacy='responsable')
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='OND-D8',
+            prix_achat=10, prix_vente=100)
+        equipement = Equipement.objects.create(
+            company=self.company, produit=produit, installation=self.inst)
+        self.rma = WarrantyClaim.objects.create(
+            company=self.company, equipement=equipement,
+            cout_recupere=Decimal('1500.00'))
+        self.contrat = ContratMaintenance.objects.create(
+            company=self.company, client=self.client_obj,
+            installation=self.inst, periodicite='annuel',
+            date_debut=date(2026, 1, 1), prix=Decimal('2400.00'))
+        PrestationContrat.objects.create(
+            company=self.company, contrat=self.contrat, type='nettoyage', libelle='Nettoyage',
+            prix_ht=Decimal('600.00'))
+
+    def _compte(self, username, company, nom, permissions):
+        return User.objects.create_user(
+            username=username, password='x', company=company,
+            role=Role.objects.create(
+                company=company, nom=nom, permissions=permissions))
+
+    def _ecritures(self):
+        base = '/api/django/sav'
+        contrat = f'{base}/contrats-maintenance'
+        rma = f'{base}/warranty-claims'
+        return [
+            ('post', f'{contrat}/'),
+            ('patch', f'{contrat}/{self.contrat.pk}/'),
+            ('post', f'{contrat}/generer-dus/'),
+            ('post', f'{rma}/'),
+            ('patch', f'{rma}/{self.rma.pk}/'),
+            ('post', f'{rma}/{self.rma.pk}/etape/'),
+            ('post', f'{rma}/{self.rma.pk}/pieces/'),
+            ('post', f'{rma}/{self.rma.pk}/relance/'),
+        ]
+
+    def test_le_technicien_lit_sans_aucun_montant(self):
+        base = '/api/django/sav'
+        for url in (f'{base}/contrats-maintenance/',
+                    f'{base}/contrats-maintenance/{self.contrat.pk}/',
+                    f'{base}/contrats-maintenance/tournee/',
+                    f'{base}/warranty-claims/',
+                    f'{base}/warranty-claims/{self.rma.pk}/',
+                    f'{base}/dossiers-fabricant/?equipement={self.rma.equipement_id}'):
+            reponse = auth(self.tech).get(url)
+            self.assertEqual(reponse.status_code, 200, url)
+            argent = [c for c in _cles(reponse.data) if CLE_D_ARGENT.search(c)]
+            self.assertEqual(argent, [], url)
+
+    def test_le_technicien_n_ecrit_rien(self):
+        for methode, url in self._ecritures():
+            reponse = getattr(auth(self.tech), methode)(url, {}, format='json')
+            self.assertEqual(reponse.status_code, 403, f'{methode} {url}')
+        url = f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/rentabilite/'
+        self.assertEqual(auth(self.tech).get(url).status_code, 403)
+
+    def _lus(self, user, route):
+        reponse = auth(user).get(f'/api/django/sav/{route}/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        lignes = reponse.data
+        if isinstance(lignes, dict):
+            lignes = lignes['results']
+        return {ligne['id'] for ligne in lignes}
+
+    def test_portee_d_equipe_par_role(self):
+        """D8 (Reda, 02/01/2027) — un technicien limité à son équipe ne lit
+        que les contrats et retours de ses chantiers ; le bureau lit tout."""
+        ailleurs, client_b = make_installation(self.company, ref='CHT-D8-B')
+        autre_client = Client.objects.create(
+            company=self.company, nom='Sans chantier', prenom='D8')
+        rma_b = WarrantyClaim.objects.create(
+            company=self.company, equipement=Equipement.objects.create(
+                company=self.company, produit=self.rma.equipement.produit,
+                installation=ailleurs))
+
+        def contrat(client, chantier=None):
+            return ContratMaintenance.objects.create(
+                company=self.company, client=client, installation=chantier,
+                periodicite='annuel', date_debut=date(2026, 1, 1))
+        contrat_b = contrat(autre_client, ailleurs)
+        sans_chantier = contrat(self.client_obj)
+        contrat_autre = contrat(autre_client)
+        equipe = self._compte('d8_equipe', self.company, 'Technicien équipe', [
+            'sav_voir', 'sav_gerer', 'equipement_voir', SCOPE_TEAM])
+        chef = self._compte('d8_chef_eq', self.company, 'Chef équipe', [
+            'sav_voir', 'sav_gerer', 'equipement_gerer', SCOPE_TEAM])
+        tous = {self.contrat.pk, contrat_b.pk, sans_chantier.pk,
+                contrat_autre.pk}
+        # Aucun ticket confié : il ne lit rien.
+        self.assertEqual(self._lus(equipe, 'contrats-maintenance'), set())
+        self.assertEqual(self._lus(equipe, 'warranty-claims'), set())
+        Ticket.objects.create(
+            company=self.company, reference='SAV-D8-1',
+            client=self.client_obj, installation=self.inst,
+            technicien_responsable=equipe)
+        self.assertEqual(self._lus(equipe, 'contrats-maintenance'),
+                         {self.contrat.pk, sans_chantier.pk})
+        self.assertEqual(self._lus(equipe, 'warranty-claims'), {self.rma.pk})
+        # L'assistant : même client, contrat du chantier d'une autre équipe.
+        ContratMaintenance.objects.filter(
+            pk__in=[self.contrat.pk, sans_chantier.pk]).update(actif=False)
+        ContratMaintenance.objects.filter(pk=contrat_b.pk).update(
+            client=self.client_obj)
+        for user, attendu in ((equipe, {}), (chef, {self.client_obj.pk})):
+            vus = selectors_assistant._contrats_actifs_par_client(
+                user, [self.client_obj.pk], date(2026, 6, 1))
+            self.assertEqual(set(vus), set(attendu), user.username)
+        for url, attendu in (
+                (f'contrats-maintenance/{self.contrat.pk}', 200),
+                (f'contrats-maintenance/{contrat_b.pk}', 404),
+                (f'warranty-claims/{self.rma.pk}', 200),
+                (f'warranty-claims/{rma_b.pk}', 404)):
+            reponse = auth(equipe).get(f'/api/django/sav/{url}/')
+            self.assertEqual(reponse.status_code, attendu, url)
+        lus = data_explorer.run_query(
+            CONTRATS_DATASET_NAME, self.company, equipe, {'select': ['id']})
+        self.assertEqual({ligne['id'] for ligne in lus},
+                         {self.contrat.pk, sans_chantier.pk})
+        # Portée « toute la société », ou bureau : rien ne change.
+        for user in (self.tech, chef, self.resp):
+            self.assertEqual(
+                self._lus(user, 'contrats-maintenance'), tous, user.username)
+            self.assertEqual(self._lus(user, 'warranty-claims'),
+                             {self.rma.pk, rma_b.pk}, user.username)
+
+    def test_le_bureau_ecrit_toujours(self):
+        url = f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/'
+        for user in (self.chef, self.resp):
+            reponse = auth(user).patch(url, {'notes': 'vu'}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            reponse = auth(user).patch(
+                f'/api/django/sav/warranty-claims/{self.rma.pk}/', {},
+                format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+
+    def test_autre_societe_introuvable(self):
+        autre = Company.objects.create(nom='SAV D8 B', slug='sav-d8-b')
+        chef = self._compte('d8_autre', autre, 'Chef technique', [
+            'sav_voir', 'sav_gerer', 'equipement_gerer'])
+        for url in (f'/api/django/sav/contrats-maintenance/{self.contrat.pk}/',
+                    f'/api/django/sav/warranty-claims/{self.rma.pk}/'):
+            self.assertEqual(auth(chef).get(url).status_code, 404, url)
+            reponse = auth(chef).patch(url, {}, format='json')
+            self.assertEqual(reponse.status_code, 404, url)

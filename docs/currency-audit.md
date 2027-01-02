@@ -75,10 +75,10 @@ with no rate column at all — mono-MAD in practice.
 | portail | PaiementFacturePortail | `apps/portail/models.py:229` | montant |
 | portail | AvisVirementPortail | `apps/portail/models.py:311` | montant |
 | publicapi | BulkJob | `apps/publicapi/models.py:561` | total |
-| sav | Ticket | `apps/sav/models.py:674` | cout |
-| sav | WarrantyClaim | `apps/sav/models.py:1460` | cout_recupere |
-| sav | ContratMaintenance | `apps/sav/models.py:1578` | prix |
-| sav | PrestationContrat | `apps/sav/models.py:1907` | prix_ht |
+| sav | Ticket | `apps/sav/models.py:670` | cout |
+| sav | WarrantyClaim | `apps/sav/models.py:1456` | cout_recupere |
+| sav | ContratMaintenance | `apps/sav/models.py:1574` | prix |
+| sav | PrestationContrat | `apps/sav/models.py:1903` | prix_ht |
 | statuspage | UptimeDayBucket | `apps/statuspage/models.py:164` | echantillons_total |
 | stock | AchatsParametres | `apps/stock/models.py:427` | ras_tva_actif, seuil_deviation_prix_pct, tolerance_prix_absolu_mad, tolerance_prix_pct |
 | stock | ToleranceRapprochementCategorie | `apps/stock/models.py:577` | tolerance_prix_absolu_mad, tolerance_prix_pct |

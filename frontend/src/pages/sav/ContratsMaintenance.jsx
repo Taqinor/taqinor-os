@@ -18,6 +18,7 @@ import api from '../../api/axios'
 import { openPdfBlob } from '../../utils/pdfBlob'
 import { useCanListUsers, useHasPermission } from '../../hooks/useHasPermission'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import useDroitBureau from '../../features/sav/useDroitBureau'
 import {
   TooltipProvider,
   Button,
@@ -36,6 +37,8 @@ import {
   DataTable,
   toast,
 } from '../../ui'
+import { FileMessages } from '../../components/sav/MessageClient'
+import { messageRdv } from '../../components/sav/messagesRendezVous'
 import { ErreurChargement, ErreurFormulaire, OptionsChantier, SqueletteListe } from './SavCommun'
 
 const PERIODES = [
@@ -268,6 +271,11 @@ export function Component() {
   const peutListerUsers = useCanListUsers() // ADRG114 — /users/ : palier admin ou users_gerer (ASEC10)
   // ADRG40 — affecter un technicien à la tournée = `sav_reassign` (serveur).
   const peutReassigner = useDroitMetier('sav_reassign')
+  // D8 — le technicien lit sans prix : aucun geste d'écriture à l'écran.
+  const peutEcrire = useDroitBureau()
+  const voitPrix = useDroitMetier('prix_vente_voir')
+  // Dater une tournée ne touche que des tickets : même droit que le rapport.
+  const peutEditerRapport = useDroitMetier('sav_gerer')
 
   // WIR230 — Tournée préventive (FG88) : file des visites dues avec GPS,
   // triée par proximité SERVEUR (jamais recalculée côté écran).
@@ -278,6 +286,7 @@ export function Component() {
   const [tourneeDate, setTourneeDate] = useState('')
   const [tourneeTechnicien, setTourneeTechnicien] = useState('')
   const [tourneeBusy, setTourneeBusy] = useState(false)
+  const [aPrevenir, setAPrevenir] = useState([]) // D18 — un par un, jamais en rafale.
   const [users, setUsers] = useState([]) // technicien assignable (best-effort, réservé admin)
 
   // WIR231 — Rentabilité par contrat (XSAV18) : revenu/coût/marge, triés par
@@ -338,6 +347,8 @@ export function Component() {
         technicien_id: (peutReassigner && tourneeTechnicien) || null,
       })
       toast.success('Tournée planifiée.')
+      setAPrevenir(tournee.filter((t) => tourneeSelected.has(t.id))
+        .map((t) => messageRdv(t, t.date_tournee, tourneeDate)).filter(Boolean))
       setTourneeSelected(new Set())
       loadTournee()
     } catch (e) {
@@ -481,7 +492,7 @@ export function Component() {
     } catch { toast.error('Génération impossible.') } finally { setEnvoiGeneration(false) }
   }
 
-  const columns = [
+  const colonnes = [
     { id: 'client_nom', header: 'Client', width: 180, accessor: (r) => r.client_nom },
     {
       id: 'periodicite', header: 'Périodicité', width: 130,
@@ -616,9 +627,10 @@ export function Component() {
         </span>
       ) : (
         <span className="flex items-center gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => openRapport(row)}>
+          {peutEditerRapport && <Button variant="outline" size="sm" onClick={() => openRapport(row)}>
             <Download /> Rapport PDF
-          </Button>
+          </Button>}
+          {peutEcrire && <>
           <Button variant="ghost" size="sm" onClick={() => setOmDialog(row)}
                   title="Prestations O&M et délai d'intervention">
             O&amp;M
@@ -630,10 +642,12 @@ export function Component() {
                   title={row.actif ? 'Désactiver' : 'Activer'}>
             {row.actif ? 'Désactiver' : 'Activer'}
           </Button>
+          </>}
         </span>
       )),
     },
   ]
+  const columns = voitPrix ? colonnes : colonnes.filter((col) => !['prix', 'recurrent'].includes(col.id))
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -663,14 +677,14 @@ export function Component() {
                 ...(canSeeCouts ? [{ value: 'rentabilite', label: 'Rentabilité' }] : []),
               ]}
             />
-            <Button variant="outline" size="sm" loading={envoiGeneration} onClick={generer}>
+            {peutEcrire && <Button variant="outline" size="sm" loading={envoiGeneration} onClick={generer}>
               <Cog /> Générer les visites dues
-            </Button>
+            </Button>}
           </div>
         </header>
 
         {/* ── Création ── */}
-        <Card className="p-4">
+        {peutEcrire && <Card className="p-4">
           <Form onSubmit={(e) => { e.preventDefault(); create() }}
                 className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_auto]">
             <FormField label="Client">
@@ -785,7 +799,7 @@ export function Component() {
           </details>
 
           <ErreurFormulaire message={formError} />
-        </Card>
+        </Card>}
 
         {vue === 'tournee' ? (
           // WIR230 — Tournée préventive (FG88) : ordre SERVEUR (proximité
@@ -824,7 +838,7 @@ export function Component() {
                 ))}
               </ul>
             )}
-            <div className="flex flex-wrap items-end gap-3">
+            {peutEditerRapport && <div className="flex flex-wrap items-end gap-3">
               {/* Fable review — FormField ne relie PAS label→enfant
                   (ui/Form.jsx) : aria-label explicite comme VehiculeDetail.jsx,
                   sinon `getByLabelText` échoue en CI (« no form control
@@ -854,7 +868,7 @@ export function Component() {
               >
                 Planifier la tournée
               </Button>
-            </div>
+            </div>}
           </Card>
         ) : vue === 'rentabilite' && canSeeCouts ? (
           // WIR231 — revenu/coût/marge par contrat, triés par le SERVEUR
@@ -909,7 +923,7 @@ export function Component() {
               ? 'Aucun contrat n’a de visite due pour le moment.'
               : vue === 'renouveler'
                 ? 'Aucun contrat n’atteint sa date de renouvellement.'
-                : 'Ajoutez un contrat de maintenance ci-dessus pour planifier les visites préventives.'}
+                : !peutEcrire ? 'Aucun contrat de maintenance enregistré.' : 'Ajoutez un contrat de maintenance ci-dessus pour planifier les visites préventives.'}
           />
         ) : (
           <DataTable codeExport="sav_export"
@@ -960,6 +974,7 @@ export function Component() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <FileMessages messages={aPrevenir} setMessages={setAPrevenir} />
       </div>
     </TooltipProvider>
   )

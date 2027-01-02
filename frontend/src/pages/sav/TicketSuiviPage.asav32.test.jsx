@@ -28,13 +28,14 @@ describe('TicketSuiviPage ASAV32', () => {
     expect(screen.getByLabelText('Rapidité (optionnel)')).toBeInTheDocument()
     expect(screen.getByLabelText('Courtoisie (optionnel)')).toBeInTheDocument()
     expect(screen.getByLabelText('Résolution (optionnel)')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '4 étoiles' }))
+    fireEvent.click(screen.getByRole('radio', { name: '4 étoiles' }))
     fireEvent.change(screen.getByLabelText('Rapidité (optionnel)'), { target: { value: '5' } })
     fireEvent.change(screen.getByLabelText('Courtoisie (optionnel)'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
       '/public/sav/ticket/tok/satisfaction/',
-      { note: 4, commentaire: undefined, sous_notes: { rapidite: 5, courtoisie: 3 } }, { suppressErrorToast: true }))
+      { note: 4, commentaire: undefined, sous_notes: { rapidite: 5, courtoisie: 3 } },
+      { suppressErrorToast: true }))
   })
 
   it('réglage inactif : formulaire actuel, aucune sous-note', async () => {
@@ -43,9 +44,10 @@ describe('TicketSuiviPage ASAV32', () => {
     renderPage()
     await screen.findByText('SAV-9')
     expect(screen.queryByLabelText('Rapidité (optionnel)')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '4 étoiles' }))
+    fireEvent.click(screen.getByRole('radio', { name: '4 étoiles' }))
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
-      '/public/sav/ticket/tok/satisfaction/', { note: 4, commentaire: undefined }, { suppressErrorToast: true }))
+      '/public/sav/ticket/tok/satisfaction/', { note: 4, commentaire: undefined },
+      { suppressErrorToast: true }))
   })
 })

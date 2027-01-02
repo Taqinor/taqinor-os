@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { RACINE, aujourdHui } from './_enregistrement.js'
 import {
-  API_DJANGO, assurerSessionPage, executerDansDjango, isoDansJours, lireJson, uniq, telephoneMobileUnique,
+  API_DJANGO, assurerSessionPage, executerDansDjango, isoDansJours, lireJson, trancherCouverture, uniq, telephoneMobileUnique,
 } from '../helpers.js'
 
 test.describe.configure({ timeout: 1_000_000 })
@@ -100,7 +100,7 @@ def etat():
     out = {}
     for nom, t in (('depasse', t1), ('futur', t2)):
         t.refresh_from_db()
-        n = Notification.objects.filter(event_type=EventType.SAV_TICKET_BREACHING, link='/sav/tickets/%d' % t.pk).count()
+        n = Notification.objects.filter(event_type=EventType.SAV_TICKET_BREACHING, link='/sav?id=%d' % t.pk).count()
         out[nom] = {'sla_breach': t.sla_breach, 'notifs': n}
     return out
 scan_sla_breaches()
@@ -179,6 +179,10 @@ print('@@JSON@@' + json.dumps({'a': a.pk, 'b': b.pk}))
   // La liste SAV porte la même mention dans la colonne « Sous garantie ».
   await page.goto('/sav')
   suivi.verifie(5)
+  // Colonne cachée à l'ouverture : le menu « Colonnes » l'affiche.
+  await page.getByRole('button', { name: /^Colonnes/ }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Garantie' }).click()
+  await page.keyboard.press('Escape')
   await expect(page.getByText('À confirmer (garantie de chantier)').first()).toBeVisible({ timeout: 30_000 })
 })
 
@@ -229,6 +233,7 @@ etape('P119.1', ['ASAV119'], async ({ page }) => {
   const neuve = uniq('ACC-NEW').replace(/\s/g, '')
   await page.goto(`/sav?id=${tk.id}`)
   await ficheVisible(page)
+  await page.locator('summary').filter({ hasText: 'Pièces du ticket' }).click() // section repliée à l'ouverture
   await choisir(page, page.getByRole('combobox', { name: 'Produit à retirer' }), new RegExp(produit.nom))
   await page.getByLabel('N° de série du neuf').locator('xpath=preceding::input[1]').fill(serie)
   await page.getByLabel('N° de série du neuf').fill(neuve)
@@ -256,17 +261,19 @@ etape('P122.1', ['ASAV122'], async ({ page }) => {
   const contrat = await lireJson(await page.request.post(`${SAV}/contrats-maintenance/`, {
     data: { client: client.id, installation: inst.id, date_debut: isoDansJours(-20), duree_mois: 12, actif: true, deplacements_inclus_an: 1 },
   }), 'contrat')
-  const t1 = await tk(-5)
-  const t2 = await tk(-1)
+  // Même jour : le droit se compte par année civile, deux dates à cheval sur le 1er janvier ne se consomment pas.
+  const t1 = await tk(0)
+  const t2 = await tk(0)
   for (const t of [t0, t1, t2]) await ajouterPiece(page.request, t.id, produit.id)
-  const facturer = async (t) => {
+  const facturer = async (t, decision) => {
+    await trancherCouverture(page.request, t.id, decision)
     const rep = await lireJson(await page.request.post(`${SAV}/tickets/${t.id}/facturer/`, { data: {} }), `facturer ${t.id}`)
     const f = rep.facture_id ?? rep.facture ?? (await lireJson(await page.request.get(`${SAV}/tickets/${t.id}/`), 'ticket')).facture_id_ext
     const fac = await lireJson(await page.request.get(`${API_DJANGO}/ventes/factures/${f}/`), 'facture')
     return { couverture: rep.couverture, prix: (fac.lignes ?? []).map((l) => Number(l.prix_unitaire)) }
   }
-  const r1 = await facturer(t1)
-  const r2 = await facturer(t2)
+  const r1 = await facturer(t1, 'couvert')
+  const r2 = await facturer(t2, 'payant')
   expect(r1.couverture, 't1 sous contrat').toBe('contrat')
   expect(r1.prix, 't1 ligne à 0').toEqual([0])
   expect(r2.couverture, 't2 : déplacement consommé').toBe('facturable')

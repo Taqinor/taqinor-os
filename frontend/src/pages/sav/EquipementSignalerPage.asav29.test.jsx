@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 /* ASAV29 — la page publique QR affiche la décision du serveur : refus photo
    (400 `photo`) sous le champ, rejeu (200) avec la référence existante. */
 
-vi.mock('../../api/axios', () => ({ default: { post: vi.fn() } }))
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: { valide: true } })), post: vi.fn() } }))
 
 import api from '../../api/axios'
 import EquipementSignalerPage from './EquipementSignalerPage'

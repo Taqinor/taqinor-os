@@ -37,7 +37,7 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailM
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMocks.js')).axiosMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { ticketStore } from './__tests__/ticketDetailMocks.js'
 
 beforeEach(() => {
@@ -77,7 +77,7 @@ describe('TicketDetail — ASAV42 enregistrement ordonné', () => {
     fireEvent.change(screen.getByDisplayValue('avant'), { target: { value: 'edite' } })
     await user.click(statutBox())
     await user.click(await screen.findByRole('option', { name: 'Résolu' }))
-    await user.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(serveur.journal).toEqual(['PATCH', 'POST resoudre']))
     expect(serveur.ticket.description).toBe('edite')
     expect(serveur.ticket.date_resolution).toBe('2026-10-09')
@@ -91,7 +91,7 @@ describe('TicketDetail — ASAV42 enregistrement ordonné', () => {
     fireEvent.change(screen.getByDisplayValue('avant'), { target: { value: 'edite' } })
     await user.click(statutBox())
     await user.click(await screen.findByRole('option', { name: 'Résolu' }))
-    await user.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     expect(await screen.findByText(/Vos modifications sont enregistrées, mais le statut n.a pas changé : Transition refusée par le serveur/)).toBeInTheDocument()
     expect(serveur.journal).toEqual(['PATCH', 'POST resoudre'])
     expect(serveur.ticket.description).toBe('edite')
@@ -107,7 +107,7 @@ describe('TicketDetail — ASAV42 enregistrement ordonné', () => {
     fireEvent.change(screen.getByDisplayValue('avant'), { target: { value: '' } })
     await user.click(statutBox())
     await user.click(await screen.findByRole('option', { name: 'Résolu' }))
-    await user.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     expect(await screen.findByText(/Décrivez le problème/)).toBeInTheDocument()
     expect(serveur.journal).toEqual(['PATCH'])
     expect(serveur.ticket.statut).toBe('en_cours')
@@ -120,7 +120,7 @@ describe('TicketDetail — ASAV42 enregistrement ordonné', () => {
     serveur.ticket = { ...serveur.ticket, description: '' }
     renderDetail()
     await screen.findByText('Ticket SAV — SAV-2026-10-0042', { exact: false })
-    await user.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(serveur.charges).toHaveLength(1))
     expect(serveur.charges[0]).not.toHaveProperty('description')
   }, 60000)

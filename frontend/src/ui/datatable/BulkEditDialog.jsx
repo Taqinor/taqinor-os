@@ -91,7 +91,7 @@ export default function BulkEditDialog({
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                 <p className="mb-1 flex items-center gap-1.5 font-medium">
                   <AlertTriangle className="size-4" aria-hidden="true" />
-                  {result.failed.length} échec{result.failed.length > 1 ? 's' : ''} — les autres lignes ont bien été appliquées.
+                  {result.failed.length} échec{result.failed.length > 1 ? 's' : ''} — {result.updated.length > 0 ? 'les autres lignes ont bien été appliquées.' : 'aucune ligne n’a été modifiée.'}
                 </p>
                 <ul className="list-disc pl-5">
                   {result.failed.map((f) => (

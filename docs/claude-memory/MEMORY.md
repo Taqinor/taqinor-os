@@ -72,6 +72,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 - [Restes du calepinage](restes-calepinage-reponses-0612.md) — fiche 715 W, chaînes par numéro, marqueur de la migration 0164 (pas construit).
 - [Décisions visites L5](visites-decisions-l5.md) — visite = seule source du rendez-vous, un toucher WhatsApp, PDF sans prix.
 - [Chantiers L5](chantiers-decisions-l5.md) — campagne finie ; signature à distance, jamais le quitus ; pas de pénalité chiffrée.
+- [Décisions SAV L5](sav-decisions-l5.md) — avant tout travail SAV : messages client, qui paie, garanties, attentes.
 
 ## CRM et suivi commercial
 - [Table du parcours](suivi-commercial-table-parcours.md) — `parcours_suivi.json` tient écran, garde et guide ; tâches jamais verrouillées.

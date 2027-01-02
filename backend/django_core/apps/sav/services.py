@@ -1148,7 +1148,7 @@ def creer_equipement_depuis_vente_pos(*, company, produit, client,
 def suggerer_recidive(*, company, installation_id, exclure_ticket_id=None,
                       a_la_date=None):
     """XFSM15 — suggère une récidive à la création d'un ticket : cherche la
-    dernière intervention TERMINÉE/VALIDÉE du MÊME chantier dans la fenêtre
+    dernière intervention de réparation TERMINÉE/VALIDÉE du MÊME chantier dans la fenêtre
     paramétrable (`SavSlaSettings.recidive_fenetre_jours`, défaut 30 jours).
 
     Lit `installations.Intervention` UNIQUEMENT via
@@ -1164,8 +1164,8 @@ def suggerer_recidive(*, company, installation_id, exclure_ticket_id=None,
     if not fenetre:
         return None, ''
 
-    from apps.installations.selectors import intervention_recente_pour_chantier
-    interv = intervention_recente_pour_chantier(
+    from .recidive import derniere_reparation  # D15 — jamais une pose
+    interv = derniere_reparation(
         company, installation_id, depuis_jours=fenetre, avant=a_la_date,
         exclure_ticket_id=exclure_ticket_id)
     if interv is None:
@@ -1237,7 +1237,7 @@ def router_whatsapp_entrant_vers_ticket(*, company, expediteur, texte):
     def _create(ref):
         return Ticket.objects.create(
             company=company, reference=ref, client=client,
-            type=Ticket.Type.CORRECTIF,
+            type=Ticket.Type.CORRECTIF, canal_ouverture=Ticket.CanalOuverture.WHATSAPP,
             description=f'[WhatsApp] {texte}'.strip())
     # AUD519 — même échéance SLA que le chemin manuel.
     ticket = poser_sla_due_at(
@@ -1524,19 +1524,10 @@ class TransitionTicketRefusee(Exception):
         self.detail = detail
 
 
-def ticket_a_facturer_non_facture(ticket, user=None):
-    """ACSV60/ACSV111 - facturable, pièces (dont F11) ou MO, sans facture."""
-    from apps.installations.selectors import consommations_appliquees_du_ticket as f11
-    if ticket.facture_id_ext or not (ticket.pieces.exists() or (ticket.heures_main_oeuvre or 0) > 0
-                                     or any(c.quantite for c in f11(ticket.company, ticket.id))):
-        return False
-    return not any(decision_facturation(ticket, user, False)[k] for k in ('refuse', 'couvert'))
-
-
 @transaction.atomic  # ACNC32 — savepoint quand l'appelant ouvre déjà une transaction
 def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
                                 request=None, canal_resolution_defaut=None,
-                                sans_facture=''):
+                                sans_facture='', resolution=None):
     """ASAV12 — applique UNE transition de statut GARDÉE et TOUS ses effets.
 
     Chemin unique pour la vue (actions ``planifier/demarrer/resoudre/
@@ -1546,11 +1537,12 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
     résolution YSERV12, ``ticket_resolu`` (ARC37), RECORD_STATE_CHANGE
     (ARC34), ``sla_breach`` (FG81), ``reopen_count`` (XSAV11), chatter,
     notification client (XSAV4), suiveurs (ZSAV9), clôture des
-    immobilisations (XSAV16). Lève ``TransitionTicketRefusee`` sans rien
+    immobilisations (XSAV16). Résoudre à la main et clôturer exigent cause et remède
+    (``resolution``, voir ``cause_remede``). Lève ``TransitionTicketRefusee`` sans rien
     écrire sur une transition refusée. Renvoie le ticket."""
     from django.db.models import F
 
-    from . import activity, machine_etats
+    from . import activity, cause_remede, machine_etats, reglage_distance, selectors_assistant
     from .models import Ticket
 
     clotures = (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE)
@@ -1584,30 +1576,34 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
     # ACSV60 - cloture d'un ticket facturable non facture : refusee, sauf
     # forcage responsable motive (``sans_facture``) ; le balayage (systeme)
     # laisse le ticket Resolu.
+    from .couverture import refus_cloture
     forcage = ''
     if cible == Ticket.Statut.CLOTURE and old.statut != Ticket.Statut.CLOTURE \
-            and ticket_a_facturer_non_facture(old, user):
+            and (refus := refus_cloture(old, user)):
         forcage = (sans_facture or '').strip()
         if not forcage or systeme:
             raise TransitionTicketRefusee({
-                'statut': ('Impossible de cl\u00f4turer : ticket facturable '
-                           'sans facture (pi\u00e8ces ou main-d\u0027\u0153uvre '
-                           '\u00e0 facturer).'),
-                'code': 'ticket_non_facture'})
+                'statut': refus, 'code': 'ticket_non_facture'})
     try:
         machine_etats.changer_statut(
             ticket, cible, persister=False, systeme=systeme)
     except machine_etats.TransitionInterdite as exc:
         raise TransitionTicketRefusee({'statut': str(exc)})
-    # YSERV12 — à la transition vers RESOLU, propose canal_resolution si
-    # l'appelant n'en a pas déjà posé un (jamais écrasé) ; le champ est
-    # toujours listé dans update_fields (sinon perdu en silence).
-    update_fields = ['statut']
-    if cible == Ticket.Statut.RESOLU and old.statut != Ticket.Statut.RESOLU:
-        if not ticket.canal_resolution:
-            ticket.canal_resolution = (
-                canal_resolution_defaut or old.canal_resolution_propose())
-        update_fields.append('canal_resolution')
+    champs_resolution, notes_resolution = [], []
+    if (cible == Ticket.Statut.CLOTURE != old.statut
+            or cible == Ticket.Statut.RESOLU and not systeme
+            and old.statut in Ticket.OPEN_STATUTS):
+        if manque := cause_remede.refus(old, resolution, cible):
+            ticket.statut = old.statut
+            raise TransitionTicketRefusee(manque)
+        champs_resolution, notes_resolution = cause_remede.appliquer(
+            ticket, old, resolution)
+    elif cible == Ticket.Statut.RESOLU != old.statut:
+        champs_resolution, notes_resolution = cause_remede.du_terrain(ticket, old, resolution)
+    # YSERV12 — canal proposé à la résolution, vidé à la réouverture ; listé
+    # dans update_fields (sinon perdu en silence).
+    update_fields = ['statut'] + champs_resolution + reglage_distance.canal_de_la_transition(
+        ticket, old, cible, canal_resolution_defaut)
     # ASAV14 — la date de résolution est posée par le SERVEUR (date locale
     # Maroc) au passage à résolu/clôturé si vide, et vidée à la réouverture.
     if ticket.statut in clotures and old.statut not in clotures:
@@ -1660,6 +1656,8 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
         ticket.refresh_from_db(fields=['reopen_count'])
     ticket.save(update_fields=['sla_breach'])
     activity.log_changes(old, ticket, user)
+    for note in notes_resolution:
+        activity.log_note(ticket, user, note)
     if forcage:
         activity.log_note(ticket, user, f'Cl\u00f4tur\u00e9 sans facture : {forcage}')
     if old.statut != ticket.statut:
@@ -1672,7 +1670,7 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
             ticket, event_type=EventType.SAV_TICKET_FOLLOWED_UPDATE,
             title=f'Statut changé — {ticket.reference}',
             body=f'Nouveau statut : {ticket.get_statut_display()}.',
-            link=f'/sav/tickets/{ticket.pk}',
+            link=selectors_assistant.LIEN_TICKET.format(ticket.pk),
             exclude_user=user)
         # XSAV16 — la résolution / clôture referme (idempotent) toute
         # immobilisation EN COURS de CE ticket.
@@ -2041,7 +2039,7 @@ def creer_ticket_depuis_email_alias(message, company):
             company=company, reference=ref, client=client,
             type=Ticket.Type.CORRECTIF, statut=Ticket.Statut.NOUVEAU,
             categorie_equipement=categorie,
-            equipe=categorie.equipe_responsable,
+            equipe=categorie.equipe_responsable, canal_ouverture=Ticket.CanalOuverture.EMAIL,
             date_ouverture=timezone.localdate(),
             description=description[:4000])
     # AUD519 — même échéance SLA que le chemin manuel.
@@ -2659,99 +2657,6 @@ def repondre_par_email(ticket, *, corps, sujet='', destinataire='',
     return ligne
 
 
-# ── AGR619 — modèle d'entretien « Pompage solaire » (semé, idempotent) ──────
-# Aucun intervalle, aucun seuil, aucun chiffre : la périodicité vient du
-# contrat et le seuil d'heures XSAV17 (`entretien_toutes_les_heures`) est
-# saisi par la société.
-MODELE_ENTRETIEN_POMPAGE_NOM = 'Entretien pompage solaire'
-MODELE_ENTRETIEN_POMPAGE_ETAPES = [
-    ('pompage_nettoyage_panneaux', 'Nettoyage des panneaux (poussière, sable)'),
-    ('pompage_connexions_dc_terre',
-     'Serrage et état des connexions DC et de la terre'),
-    ('pompage_isolement', 'Isolement moteur + câble mesuré'),
-    ('pompage_courant_phase', 'Courant par phase comparé à la plaque'),
-    ('pompage_variateur', 'Paramètres et journal de défauts du variateur'),
-    ('pompage_clapet_colonne', 'Clapet, colonne et étanchéité des raccords'),
-    ('pompage_niveau_dynamique', 'Niveau dynamique relevé'),
-    ('pompage_releves', "Relevé des heures et de l'index m³"),
-    ('pompage_marche_a_sec', 'Sonde marche à sec (si posée)'),
-    ('pompage_photos', 'Photos'),
-]
-
-
-def ensure_modele_entretien_pompage(company):
-    """AGR619 — sème UNE SEULE FOIS le modèle de checklist d'entretien
-    « Entretien pompage solaire » (idempotent, additif, sans gate). Jamais
-    recréé s'il a été renommé ou désactivé : le marqueur est sa première
-    étape (clé stable), cherchée sur TOUS les modèles de la société, actifs
-    ou non. Renvoie le modèle créé, ou None s'il existait déjà."""
-    if company is None:
-        return None
-    from .models import MaintenanceChecklistItem, MaintenanceChecklistTemplate
-    marqueur = MODELE_ENTRETIEN_POMPAGE_ETAPES[0][0]
-    if (MaintenanceChecklistItem.objects.filter(
-            company=company, cle=marqueur).exists()
-            or MaintenanceChecklistTemplate.objects.filter(
-                company=company, nom=MODELE_ENTRETIEN_POMPAGE_NOM).exists()):
-        return None
-    modele = MaintenanceChecklistTemplate.objects.create(
-        company=company, nom=MODELE_ENTRETIEN_POMPAGE_NOM, actif=True,
-        protege=False)
-    for i, (cle, libelle) in enumerate(MODELE_ENTRETIEN_POMPAGE_ETAPES):
-        MaintenanceChecklistItem.objects.create(
-            company=company, template=modele, cle=cle, libelle=libelle,
-            ordre=i)
-    return modele
-
-
-# ── CIQ641 — modèle d'entretien « Site professionnel » (semé, idempotent) ───
-# Même patron qu'AGR619. Aucun intervalle, aucun seuil, aucun chiffre : la
-# fréquence de chaque prestation vient du contrat O&M (CIQ640).
-MODELE_ENTRETIEN_CI_NOM = 'Entretien site professionnel'
-MODELE_ENTRETIEN_CI_ETAPES = [
-    ('ci_panneaux_etat_nettoyage', 'État et nettoyage des panneaux'),
-    ('ci_connexions_dc_ac',
-     'Serrage et échauffement des connexions DC/AC (thermographie si prévue '
-     'au contrat)'),
-    ('ci_parafoudres', 'État des parafoudres'),
-    ('ci_onduleurs',
-     'Filtres, ventilation et journal de défauts des onduleurs'),
-    ('ci_protections_coupure',
-     'Essai des protections et du dispositif de coupure'),
-    ('ci_continuite_terre', 'Continuité de terre'),
-    ('ci_etiquetage', 'Étiquetage'),
-    ('ci_supervision_compteur',
-     'Relevé de la supervision et du compteur de production'),
-    ('ci_structure_etancheite', 'Structure, fixations et étanchéité'),
-    ('ci_photos', 'Photos'),
-]
-
-
-def ensure_modele_entretien_ci(company):
-    """CIQ641 — sème UNE SEULE FOIS le modèle de checklist d'entretien
-    « Entretien site professionnel » (idempotent, additif). Jamais recréé
-    s'il a été renommé ou désactivé : le marqueur est sa première étape (clé
-    stable), cherchée sur TOUS les modèles de la société, actifs ou non.
-    Renvoie le modèle créé, ou None s'il existait déjà."""
-    if company is None:
-        return None
-    from .models import MaintenanceChecklistItem, MaintenanceChecklistTemplate
-    marqueur = MODELE_ENTRETIEN_CI_ETAPES[0][0]
-    if (MaintenanceChecklistItem.objects.filter(
-            company=company, cle=marqueur).exists()
-            or MaintenanceChecklistTemplate.objects.filter(
-                company=company, nom=MODELE_ENTRETIEN_CI_NOM).exists()):
-        return None
-    modele = MaintenanceChecklistTemplate.objects.create(
-        company=company, nom=MODELE_ENTRETIEN_CI_NOM, actif=True,
-        protege=False)
-    for i, (cle, libelle) in enumerate(MODELE_ENTRETIEN_CI_ETAPES):
-        MaintenanceChecklistItem.objects.create(
-            company=company, template=modele, cle=cle, libelle=libelle,
-            ordre=i)
-    return modele
-
-
 # ── ASAV20 — retards SLA à signaler (lu par le balayage notifications) ──────
 def signaler_tickets_en_retard(company, today=None):
     """ASAV20 — tickets de ``company`` NOUVELLEMENT en retard SLA, marqués
@@ -2784,7 +2689,7 @@ def signaler_tickets_en_retard(company, today=None):
 
 
 # ── ASAV2 — UNE décision « qui paie » pour toutes les portes ────────────────
-def decision_facturation(ticket, user, override=False):
+def decision_facturation(ticket, user, override=False, *, retenue=None):
     """ASAV2 — LE service qui décide qui paie un ticket SAV, appelé par
     ``generer-facture``, ``facturer`` et ``creer-devis`` (les trois portes
     donnent la même réponse sur les mêmes cas).
@@ -2793,6 +2698,7 @@ def decision_facturation(ticket, user, override=False):
     sinon la calculée (garantie, contrat — quotas inclus —, facturable),
     jugée à l'ouverture (ASAV4) ; garantie de chantier à confirmer → 409 ;
     (2) récidive non facturable (XFSM15) → 403 sauf ``override`` responsable.
+    ``retenue`` : couverture tirée des lignes décidées (D3, ``couverture.py``).
 
     Renvoie un dict ``{'refuse': bool, 'http': int|None, 'detail': str,
     'couverture': str, 'couvert': bool}``. ``couvert`` = garantie ou contrat
@@ -2800,7 +2706,7 @@ def decision_facturation(ticket, user, override=False):
     from authentication.models import CustomUser
     from .models import Ticket
 
-    couverture = ticket.couverture
+    couverture = retenue or ticket.couverture
     if couverture == Ticket.Couverture.A_DETERMINER:
         couverture = ticket.couverture_calculee()
     if couverture == Ticket.Couverture.A_DETERMINER:

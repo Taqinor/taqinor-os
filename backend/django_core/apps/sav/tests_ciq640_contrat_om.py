@@ -23,7 +23,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.parametres.models import CompanyProfile
-from apps.sav.models import ContratMaintenance, PrestationContrat
+from apps.sav.models import ContratMaintenance, PrestationContrat, Ticket
 from apps.stock.models import Produit
 from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import Devis, LigneDevis
@@ -196,6 +196,12 @@ class ContratOmCiTest(TestCase):
             comptes[nom] = User.objects.create_user(
                 username=f'd165-{nom.replace(" ", "-")}', password='x',
                 company=self.company, role=role)
+            # D8 (02/01/2027) — il lit les contrats des clients de ses tickets.
+            Ticket.objects.create(
+                company=self.company, client=self.client_obj,
+                reference=f'SAV-D165-{len(comptes)}',
+                installation=contrat.installation,
+                technicien_responsable=comptes[nom])
             resp = api_de(comptes[nom]).get(url)
             self.assertEqual(resp.status_code, 200, resp.data)
             self.assertNotIn('prix', resp.data)

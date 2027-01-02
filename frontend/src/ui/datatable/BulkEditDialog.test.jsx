@@ -62,8 +62,22 @@ describe('BulkEditDialog (NTUX5)', () => {
     expect(await screen.findByTestId('bed-result')).toBeInTheDocument()
     expect(screen.getByText(/transition invalide/)).toBeInTheDocument()
     expect(screen.getByText(/1 ligne mise à jour/)).toBeInTheDocument()
+    expect(screen.getByText(/les autres lignes ont bien été appliquées/)).toBeInTheDocument()
     // Reste ouvert pour que l'utilisateur voie l'échec — jamais de fermeture auto.
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  })
+
+  it('toutes les lignes en échec : le message ne parle pas de lignes appliquées', async () => {
+    render(
+      <BulkEditDialog
+        open onOpenChange={() => {}} rows={ROWS} fieldLabel="Statut"
+        getRowLabel={(r) => r.ref} getOldValue={(r) => r.statut} newValue="accepte"
+        onConfirm={vi.fn().mockResolvedValue({ updated: [], failed: [{ id: 1, reason: 'refus' }, { id: 2, reason: 'refus' }] })}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    expect(await screen.findByText(/2 échecs — aucune ligne n’a été modifiée/)).toBeInTheDocument()
+    expect(screen.queryByText(/les autres lignes/)).toBeNull()
   })
 
   it('« Confirmer » est désactivé sans ligne sélectionnée', () => {

@@ -22,7 +22,13 @@ from core.serializers import CompanyScopedRelationsMixin
 from core.texte_libre import SansMontantMixin, masque
 
 from apps.stock.permissions import MasqueMontantsAchatMixin
+from . import cause_remede
+from .regles_vues import refus_appareil_hors_chantier
+from .messages_client import TextesClientField  # D1 / D18
 from .champs_corps import TexteSansSubstitut, sans_substituts
+from .dossier_fabricant import DelaisMarquesField
+from .supervision_fiche import SupervisionFicheMixin
+from .points_entretien import precedente
 from .textes_reserves import valeurs_lues
 from .models import (
     Equipement, Ticket, TicketActivity, PieceConsommee,
@@ -55,7 +61,8 @@ def _suppression_permise(user):
     return True
 
 
-class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
+class EquipementSerializer(SupervisionFicheMixin, SansMontantMixin,
+                           IdInconnu404Mixin,
                            SameCompanyFKSerializerMixin,
                            serializers.ModelSerializer):
     # api-fuzz-full 27/10 (ENF11) — textes de modèle STRICTS (comme le ticket) :
@@ -113,6 +120,8 @@ class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
             # ACSV56 - reserves a retirer_piece / mettre-au-rebut /
             # reactiver-rebut : jamais ecrits par un PATCH generique.
             'remplace_par_ticket', 'mis_au_rebut', 'date_rebut', 'motif_rebut',
+            'couverture_decisions', 'garantie_fabricant_debut',  # D3/D17
+            'garantie_fabricant_fin', 'garantie_fabricant_source',
         ]
         # L636 — l'unicité (company, numero_serie) est CONDITIONNELLE (séries
         # vides exclues). On désactive le UniqueTogetherValidator auto de DRF
@@ -128,6 +137,9 @@ class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
         actuel = getattr(self.instance, 'statut', None)
         if value != actuel and Equipement.Statut.REMPLACE in (value, actuel):
             raise ConflitEtat({'statut': [
+                '« Remplacé » ne se choisit pas ici : il se pose tout seul quand '
+                "un ticket SAV enregistre le retrait de l'appareil."
+                if value == Equipement.Statut.REMPLACE else
                 'Un équipement remplacé ne revient au parc que par un '
                 'nouveau remplacement.']})
         return value
@@ -440,6 +452,7 @@ class TicketListSerializer(serializers.ListSerializer):
                       else data)
         if lignes:
             self._precharger_contrats(lignes)
+            self.child._a_renseigner = cause_remede.a_renseigner(lignes)
         return super().to_representation(lignes)
 
     def _precharger_contrats(self, tickets):
@@ -585,6 +598,8 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
     je_suis_abonne = serializers.SerializerMethodField()
     # ASAV43 — transitions que le serveur accepte depuis le statut courant.
     statuts_suivants = serializers.SerializerMethodField()
+    # Résolu sans cause ni remède (intervention ou réserve) : ce qui manque pour clôturer.
+    a_renseigner = serializers.SerializerMethodField()
     technicien_nom = serializers.SerializerMethodField()
     # Garantie effective : calculée depuis l'équipement lié, sinon manuelle.
     sous_garantie_effectif = serializers.SerializerMethodField()
@@ -646,6 +661,7 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
         # CONTRAT, lus une fois par page (jamais par ticket).
         self._registre_cache = {}
         self._droits_cache = {}
+        self._a_renseigner = None  # {id: champs}, posé par la liste
 
     def _contrat_actif_pour_client(self, client):
         from .models import ContratMaintenance
@@ -677,6 +693,7 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
             # XSAV5 — la pause se pilote via les actions dédiées, jamais en
             # écriture directe du corps de requête.
             'en_attente_client', 'attente_depuis', 'jours_pause',
+            'attente_motif', 'attente_retour_le', 'couverture_decisions', 'gardes_appareil',  # D3/D5/D19
             # XSAV11 — incrémenté côté serveur uniquement (perform_update).
             'reopen_count',
             # YDOCF1 — machine d'états GARDÉE : le statut ne se change plus
@@ -713,6 +730,12 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
         # ouvert depuis le parc) ; sinon il reste exigé — voir
         # TicketViewSet.perform_create qui rejette un ticket sans client résolu.
         extra_kwargs = {'client': {'required': False}}
+
+    @extend_schema_field(serializers.ListField(
+        child=serializers.ChoiceField(choices=['cause', 'remede'])))
+    def get_a_renseigner(self, obj):
+        lus = self._a_renseigner
+        return (cause_remede.a_renseigner([obj]) if lus is None else lus).get(obj.pk, [])
 
     @extend_schema_field(serializers.IntegerField())
     def get_statut_ordre(self, obj):
@@ -768,6 +791,9 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
     @extend_schema_field(serializers.CharField())
     def get_sous_garantie_effectif_display(self, obj):
         if obj.garantie_chantier_a_confirmer:  # ASAV117 (D-ASAV-2 a)
+            from .couverture import travail_tranche
+            if travail_tranche(obj):  # D3 — un responsable a tranché
+                return 'Décidé, voir « Qui paie ? »'
             return 'À confirmer (garantie de chantier)'
         return dict(Ticket.SousGarantie.choices).get(
             obj.sous_garantie_calcule, obj.sous_garantie_calcule)
@@ -816,6 +842,14 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
     def get_canal_resolution_propose(self, obj):
         return obj.canal_resolution_propose()
 
+    def validate_technicien_responsable(self, value):
+        """Un compte de portail (client, fournisseur, partenaire) n'est jamais
+        technicien ; un ticket déjà posé ainsi reste modifiable."""
+        avant = getattr(self.instance, 'technicien_responsable_id', None)
+        if value is not None and value.pk != avant and value.portee != value.PORTEE_INTERNE:
+            raise serializers.ValidationError('Technicien inconnu.')
+        return value
+
     def validate_equipement(self, value):
         """ACSV71 — un équipement retiré (remplacé, rebut) n'ouvre plus de
         NOUVEAU ticket ; un ticket existant garde le sien."""
@@ -852,6 +886,10 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
         # a la creation comme a la mise a jour (sinon : date du jour).
         if not self._palier_responsable():
             attrs.pop('date_ouverture', None)
+        refus = refus_appareil_hors_chantier(self.instance, attrs)
+        if refus:
+            # Relation entre deux objets, inexprimable au schéma : 409 (ENF11).
+            raise ConflitEtat({'equipement': [refus]})
         return super().validate(attrs)
 
     def update(self, instance, validated_data):
@@ -870,6 +908,9 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
 # ENF11 — `list` renvoie l'objet unique (singleton société), pas un tableau.
 @extend_schema_serializer(many=False)
 class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
+    textes_client = TextesClientField(required=False, allow_null=True)
+    delais_garantie_marques = DelaisMarquesField(required=False, allow_null=True)
+
     class Meta:
         model = SavSlaSettings
         fields = [
@@ -886,6 +927,9 @@ class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
             'worksheets_maintenance_actifs',
             # NTSRV23 — enquête CSAT détaillée (OFF = formulaire inchangé).
             'csat_detaille_actif',
+            'textes_client',  # D1 / D18 — textes des messages au client
+            # D4 — délais fabricant par marque (validés ci-dessous).
+            'delais_garantie_marques',
             'date_modification',
         ]
         read_only_fields = ['date_modification']
@@ -922,9 +966,11 @@ class MaintenanceChecklistTemplateSerializer(SansMontantMixin,
 
 # ── FG83 — Réclamation garantie fournisseur ───────────────────────────────────
 
-class WarrantyClaimSerializer(SansMontantMixin, ChampsStrictsEntiersMixin,
+class WarrantyClaimSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
+                              ChampsStrictsEntiersMixin,
                               SameCompanyFKSerializerMixin,
                               serializers.ModelSerializer):
+    champs_montants_achat = ('cout_recupere',)  # interne : ``prix_achat_voir``
     # CI #997 api-fuzz (2e passe) : ``cout_recupere`` (chaîne décimale ou vide),
     # ``fournisseur_id_ext`` (entier) et les textes sont STRICTS ; l'écran
     # n'envoie que des textes, des dates et ``Number(fournisseur)``.
@@ -1005,6 +1051,8 @@ class WarrantyClaimSerializer(SansMontantMixin, ChampsStrictsEntiersMixin,
         read_only_fields = [
             'company', 'created_by', 'date_creation', 'date_modification',
             'date_envoi_fournisseur', 'date_resolution',
+            'accord_recu_le', 'piece_recue_le', 'relance_le',  # D4
+            'ancienne_piece_renvoyee_le', 'pieces_dossier',
         ]
 
 
@@ -1332,13 +1380,14 @@ class TicketWorksheetSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
     modele_nom = serializers.CharField(
         source='modele.nom', read_only=True, allow_null=True)
     champs_requis_manquants = serializers.SerializerMethodField()
+    precedente = serializers.SerializerMethodField()
 
     class Meta:
         model = TicketWorksheet
         fields = [
             'id', 'ticket', 'modele', 'modele_nom', 'valeurs', 'complete',
             'complete_par', 'complete_le', 'champs_requis_manquants',
-            'date_creation',
+            'precedente', 'date_creation',
         ]
         read_only_fields = [
             'id', 'company', 'complete', 'complete_par', 'complete_le',
@@ -1348,6 +1397,10 @@ class TicketWorksheetSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_champs_requis_manquants(self, obj):
         return obj.champs_requis_manquants()
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_precedente(self, obj):
+        return precedente(obj, self._lecteur())
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)

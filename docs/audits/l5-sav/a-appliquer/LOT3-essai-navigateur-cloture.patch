@@ -1,0 +1,30 @@
+diff --git a/frontend/e2e/acceptation/acsv.spec.js b/frontend/e2e/acceptation/acsv.spec.js
+index ae8e63b617..1a38827569 100644
+--- a/frontend/e2e/acceptation/acsv.spec.js
++++ b/frontend/e2e/acceptation/acsv.spec.js
+@@ -322,17 +322,22 @@ with transaction.atomic():
+     transaction.set_rollback(True)
+ sortie(res)`)
+     expect(balayage.statut, 'le balayage le laisse Résolu').toBe('resolu')
+-    // Écran : fiche ticket → Statut « Clôturé » → Mettre à jour → assistant → « Clôture rapide » ⇒ refus affiché.
++    // Écran : fiche ticket → Statut « Clôturé » → Mettre à jour → assistant (cause et remède exigés) ⇒ refus affiché.
+     await ouvrirTicket(page, x.ticket)
+     await page.getByRole('combobox').filter({ hasText: 'Résolu' }).first().click()
+     await page.getByRole('option', { name: 'Clôturé', exact: true }).click()
+     await page.getByRole('button', { name: /Mettre à jour/ }).click()
+-    const assistant = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Clôture rapide' }) })
++    const assistant = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Clôturer le ticket' }) })
+     await expect(assistant).toBeVisible({ timeout: 30_000 })
++    await assistant.getByRole('button', { name: 'Cause non trouvée' }).click()
++    await assistant.getByLabel('Pourquoi la cause n\'est pas trouvée').fill(`Essai ${x.m}`)
++    await assistant.getByRole('button', { name: 'Sans remède' }).click()
++    await assistant.getByLabel('Pourquoi il n\'y a pas de remède').fill(`Essai ${x.m}`)
+     suivi.attendre(new RegExp(`/sav/tickets/${x.ticket}/cloturer/?$`), 409)
+     const rep = page.waitForResponse((q) => q.request().method() === 'POST' && q.url().includes(`/sav/tickets/${x.ticket}/cloturer/`), T)
+-    await assistant.getByRole('button', { name: 'Clôture rapide' }).click()
++    await assistant.getByRole('button', { name: 'Clôturer le ticket' }).click()
+     expect((await rep).status(), 'écran : Clôturer ⇒ 409').toBe(409)
++    await page.getByRole('button', { name: 'Enregistrer la saisie, puis clôturer sans facture' }).click()
+     await expect(page.getByTestId('cloture-sans-facture'), 'refus affiché : forçage motivé proposé').toBeVisible({ timeout: 30_000 })
+     if (corps.detail) await expect(page.getByRole('alert').filter({ hasText: corps.detail }).first()).toBeVisible()
+     // Persistance : rechargement ⇒ la fiche affiche toujours « Résolu », sans facture.

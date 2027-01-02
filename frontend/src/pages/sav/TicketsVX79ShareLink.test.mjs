@@ -11,6 +11,8 @@ import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = readFileSync(join(HERE, 'TicketsPage.jsx'), 'utf8')
+// Le bouton vit dans l'en-tête de la page (EnteteTickets).
+const ENTETE = readFileSync(join(HERE, '..', '..', 'components', 'sav', 'EnteteTickets.jsx'), 'utf8')
 const HOOK = readFileSync(join(HERE, '..', '..', 'hooks', 'useDeepLinkId.js'), 'utf8')
 
 test('VX79 : ?id=<pk> ouvre le ticket ciblé (état dérivé, patron ?lead=)', () => {
@@ -31,10 +33,11 @@ test('VX79 : fermer retire le paramètre ?id de l\'URL (ne ré-ouvre pas)', () =
 })
 
 test('VX79 : « Copier le lien » pointe vers l\'URL INTERNE /sav?id=<pk>', () => {
-  assert.match(SRC, /const copierLien = async \(t\) =>/)
-  assert.match(SRC, /window\.location\.origin\}\/sav\?id=\$\{t\.id\}/)
-  assert.match(SRC, /navigator\.clipboard\?\.writeText/)
-  assert.match(SRC, /onClick=\{\(\) => copierLien\(detailTicket\)\}/)
+  assert.match(ENTETE, /async function copierLien\(ticket\) \{/)
+  assert.match(ENTETE, /window\.location\.origin\}\/sav\?id=\$\{ticket\.id\}/)
+  assert.match(ENTETE, /navigator\.clipboard\?\.writeText/)
+  assert.match(ENTETE, /onClick=\{\(\) => copierLien\(ticketOuvert\)\}/)
+  assert.match(SRC, /ticketOuvert=\{detailTicket\}/)
 })
 
 test('VX79 : ?id=<pk> introuvable → EmptyState inline (pas de page blanche)', () => {

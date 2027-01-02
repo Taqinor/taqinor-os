@@ -7,7 +7,14 @@ import {
   filterEquipements,
   sortEquipements,
   EMPTY_EQUIP_FILTERS,
+  statutsChoisissables,
 } from './equipement.js'
+
+test('N4 — « Remplacé » n\'est jamais proposé, puisque le serveur le refuse', () => {
+  const valeurs = (actuel) => statutsChoisissables(actuel).map((s) => s.value)
+  assert.deepEqual(valeurs('en_service'), ['en_service', 'hors_service'])
+  assert.deepEqual(valeurs('remplace'), ['remplace'])
+})
 
 test("garantieLabel reflète l'état de garantie", () => {
   assert.match(

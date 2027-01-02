@@ -414,13 +414,13 @@ sortie(1)`)
   const c1 = await ecranDe(page, suivi, testInfo, co)
   for (const passeRe of ['', 'relu après rechargement : ']) {
     const libT = await actionsGroupees(t1)
-    expect(libT.filter((x) => /Assigner à/.test(x)), `${passeRe}Technicien : actions groupées ${J(libT)}`).toEqual([])
+    expect(libT.filter((x) => /Assigner à|^Affecter et dater$/.test(x)), `${passeRe}Technicien : actions groupées ${J(libT)}`).toEqual([])
     const dT = await fiche(t1)
     await expect(champ(dT, 'Technicien responsable'), `${passeRe}Technicien : « Technicien responsable » en lecture`).toBeDisabled()
     await expect(champ(dT, 'Statut'), `${passeRe}Technicien : transitions présentes (sav_gerer)`).toBeEnabled()
     await expect(bouton(dT, /Mettre à jour/), `${passeRe}Technicien : enregistrer présent`).toBeVisible()
     const libC = await actionsGroupees(c1)
-    expect(libC.filter((x) => /Assigner à|^Annuler$|^Priorité/.test(x)), `${passeRe}Commercial : actions groupées ${J(libC)}`).toEqual([])
+    expect(libC.filter((x) => /Assigner à|^Affecter et dater$|^Date de tournée$|^Annuler$|^Priorité/.test(x)), `${passeRe}Commercial : actions groupées ${J(libC)}`).toEqual([])
     const dC = await fiche(c1)
     await expect(champ(dC, 'Statut'), `${passeRe}Commercial : statut en lecture`).toBeDisabled()
     await expect(champ(dC, 'Technicien responsable'), `${passeRe}Commercial : technicien en lecture`).toBeDisabled()
@@ -428,10 +428,10 @@ sortie(1)`)
       await expect(bouton(dC, n), `${passeRe}Commercial : pas de « ${n} »`).toHaveCount(0)
     }
   }
-  // Témoin : le Responsable (sav_reassign) garde « Assigner à … » et le sélecteur éditable.
+  // Témoin : le Responsable (sav_reassign) garde « Affecter et dater » et le sélecteur éditable.
   const r1 = await ecranDe(page, suivi, testInfo, re)
   const libR = await actionsGroupees(r1)
-  expect(libR.some((x) => /Assigner à/.test(x)), `Responsable : actions groupées ${J(libR)}`).toBeTruthy()
+  expect(libR.some((x) => /^Affecter et dater$/.test(x)), `Responsable : actions groupées ${J(libR)}`).toBeTruthy()
   await expect(champ(await fiche(r1), 'Technicien responsable'), 'Responsable : sélecteur éditable').toBeEnabled()
   const relus = await py(`from apps.sav.models import Ticket
 sortie(sorted(Ticket.objects.filter(pk__in=${J(tickets.map((t) => t.id))}).values_list('technicien_responsable_id', flat=True)))`)

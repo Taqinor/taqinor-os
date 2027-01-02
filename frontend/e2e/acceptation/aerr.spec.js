@@ -180,7 +180,7 @@ async function listeTickets(p, m) {
     instructions: fiche.locator('#ticket-instructions'),
   }
   // Clic sur un texte non interactif de la fiche : le focus quitte le champ (J/K redeviennent des raccourcis).
-  const sortirDuChamp = () => fiche.getByText('Suivi, équipement, interventions, pièces et historique du ticket.').click()
+  const sortirDuChamp = () => fiche.getByText(/^Ticket SAV — /).first().click()
   return { ligne, fiche, champ, sortirDuChamp }
 }
 
@@ -313,9 +313,11 @@ etape('PF12.1-AERR26', ['AERR26'], async ({ page, suivi, testInfo }) => {
   const { ligne, fiche, champ } = await listeTickets(p, m)
   await ligne(ref).getByText(ref).click({ timeout: 60_000 })
   await expect(champ.instructions).toHaveValue(ancien)
+  await fiche.locator('summary').filter({ hasText: 'Instructions' }).click() // section repliée à l'ouverture
   await champ.instructions.fill(nouveau)
   await fiche.getByRole('button', { name: 'Mettre à jour' }).click()
   await expect(toast(p, 'Ticket mis à jour')).toBeVisible({ timeout: 30_000 })
+  await fiche.getByRole('button', { name: /^voir .* automatique/ }).click() // événements automatiques repliés
   const entree = fiche.locator('div.rounded-lg.bg-card').filter({ hasText: 'Instructions :' })
   await expect(entree, 'historique : une ligne « Instructions »').toHaveCount(1, { timeout: 30_000 })
   await expect(entree, 'ancien texte').toContainText(ancien)
@@ -334,6 +336,7 @@ sortie([[a.field_label, a.old_value, a.new_value, a.user_id] for a in TicketActi
   await p.reload()
   const l2 = await listeTickets(p, m)
   await l2.ligne(ref).getByText(ref).click({ timeout: 60_000 })
+  await l2.fiche.getByRole('button', { name: /^voir .* automatique/ }).click() // événements automatiques repliés
   const e2 = l2.fiche.locator('div.rounded-lg.bg-card').filter({ hasText: 'Instructions :' })
   await expect(e2, 'après rechargement : la ligne est relue').toHaveCount(1, { timeout: 30_000 })
   await expect(e2).toContainText(nouveau)

@@ -18,6 +18,7 @@ CLAUDE.md — les lectures cross-app passent par les selectors de l'app cible).
 """
 from django.utils import timezone
 
+from .messages_client import CHAMP_TRACE
 from .models import (
     ContratMaintenance, Equipement, EquipeMaintenance, KbArticle, Ticket,
     TicketActivity, TicketSatisfaction,
@@ -348,6 +349,8 @@ def taux_resolution_a_distance(company, *, date_debut=None, date_fin=None,
     ``canal_resolution`` (jamais renseigné — comportement historique) est
     EXCLU du dénominateur : le taux ne porte que sur les tickets où le canal
     est connu. Aucune division par zéro (0 résolu → taux ``None``)."""
+    from .couverture import tickets_regles_a_distance
+
     qs = Ticket.objects.filter(
         company=company,
         statut__in=(Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE),
@@ -362,8 +365,7 @@ def taux_resolution_a_distance(company, *, date_debut=None, date_fin=None,
         total = queryset.count()
         if not total:
             return {'resolus': 0, 'a_distance': 0, 'taux_pct': None}
-        a_distance = queryset.filter(
-            canal_resolution=Ticket.CanalResolution.A_DISTANCE).count()
+        a_distance = tickets_regles_a_distance(queryset).count()
         return {
             'resolus': total,
             'a_distance': a_distance,
@@ -1437,6 +1439,7 @@ def affectations_pour(user):
     from django.utils import timezone
 
     from .models import Ticket
+    from .selectors_assistant import LIEN_TICKET
 
     company = user.company
     today = timezone.localdate()
@@ -1444,24 +1447,21 @@ def affectations_pour(user):
 
     tickets = (Ticket.objects
                .filter(company=company, technicien_responsable=user,
-                       statut__in=Ticket.OPEN_STATUTS)
+                       statut__in=Ticket.OPEN_STATUTS, annule=False)
                .select_related('client')
                .order_by('date_ouverture'))
     for t in tickets:
-        due = t.date_ouverture
-        if due is None:
-            urgency = 'today'
-        elif due < today:
-            urgency = 'overdue'
-        else:
-            urgency = 'today'
+        # XS-F7 — `sla_breach` est la seule source du retard.
+        due = t.sla_due_at_effectif()
+        urgency = ('overdue' if t.sla_breach
+                   else 'upcoming' if due and due > today else 'today')
         client_nom = getattr(t.client, 'nom', '') or ''
         items.append({
             'kind': 'ticket_transfere',
             'title': f'Ticket {t.reference} — {client_nom or "client"} '
                      f'({t.get_statut_display()})',
             'due': due,
-            'link': '/sav',
+            'link': LIEN_TICKET.format(t.pk),
             'urgency': urgency,
         })
     return items
@@ -1775,13 +1775,12 @@ def taux_resolution_premier_contact(company, *, date_debut=None,
         qs = qs.filter(date_creation__date__lte=date_fin)
 
     clotures = list(qs.filter(statut=Ticket.Statut.CLOTURE)
-                    .only('id', 'reference', 'reopen_count',
-                          'technicien_responsable_id')
+                    .only('id', 'reference', 'reopen_count', 'technicien_responsable_id')
                     .order_by('reference', 'id'))
     nb_periode = qs.count()
 
     echanges = dict(
-        TicketActivity.objects
+        TicketActivity.objects.exclude(field=CHAMP_TRACE)  # brouillons : pas un échange
         .filter(ticket_id__in=[t.pk for t in clotures],
                 kind__in=FCR_KINDS_ECHANGE)
         .values('ticket_id')
@@ -1794,8 +1793,7 @@ def taux_resolution_premier_contact(company, *, date_debut=None,
     for ticket in clotures:
         nb_echanges = echanges.get(ticket.pk, 0)
         reouvert = (ticket.reopen_count or 0) > 0
-        trop_d_echanges = nb_echanges > FCR_ECHANGES_MAX
-        fcr = not reouvert and not trop_d_echanges
+        fcr = not reouvert and nb_echanges <= FCR_ECHANGES_MAX
         if fcr:
             nb_fcr += 1
             motif = ''

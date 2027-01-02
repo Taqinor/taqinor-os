@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { AlarmClock, Gauge, ShieldAlert, Timer, Plus } from 'lucide-react'
 import savApi from '../../api/savApi'
-import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
+import { useHasPermission } from '../../hooks/useHasPermission'
+import useDroitMetier from '../../features/sav/useDroitMetier'
 import { formatMAD, formatPercent, formatDateTime } from '../../lib/format'
 import {
   Badge, Button, Input, Select, SelectTrigger, SelectValue, SelectContent,
@@ -36,7 +37,10 @@ const datePrecedente = (releves, index) => {
  */
 export default function EquipementFiabilitePanel({ equipementId }) {
   const canSeeCouts = useHasPermission('prix_achat_voir')
-  const estAdmin = useIsAdmin() // ADRG116 — downtime/ et releves-compteur/ sont IsAdminRole (XSAV16/17)
+  // D7 — relevés et immobilisations : qui gère les tickets OU les équipements.
+  const gereTickets = useDroitMetier('sav_gerer')
+  const gereEquipements = useDroitMetier('equipement_gerer')
+  const peutSaisir = gereTickets || gereEquipements
 
   const [fiabilite, setFiabilite] = useState(null)
   const [dispo, setDispo] = useState(null)
@@ -55,8 +59,8 @@ export default function EquipementFiabilitePanel({ equipementId }) {
   const load = () => Promise.all([
     savApi.getEquipementFiabilite(equipementId).then((r) => r.data).catch(() => null),
     savApi.getEquipementDisponibilite(equipementId).then((r) => r.data).catch(() => null),
-    estAdmin ? savApi.getEquipementDowntime(equipementId).then((r) => r.data).catch(() => []) : [],
-    estAdmin ? savApi.getEquipementReleves(equipementId).then((r) => r.data).catch(() => []) : [],
+    peutSaisir ? savApi.getEquipementDowntime(equipementId).then((r) => r.data).catch(() => []) : [],
+    peutSaisir ? savApi.getEquipementReleves(equipementId).then((r) => r.data).catch(() => []) : [],
     // ZMFG11 — prochaine défaillance estimée (MTBF) + prochain entretien dû.
     savApi.getEquipementEstimations(equipementId).then((r) => r.data).catch(() => null),
   ]).then(([f, d, dt, rv, est]) => {
@@ -165,7 +169,7 @@ export default function EquipementFiabilitePanel({ equipementId }) {
       </div>
 
       {/* XSAV16 — Immobilisation en cours / historique */}
-      {estAdmin && <div className="flex flex-col gap-2">
+      {peutSaisir && <div className="flex flex-col gap-2">
         <span className="flex items-center gap-2 text-sm font-medium">
           <ShieldAlert className="size-4 text-muted-foreground" aria-hidden="true" />
           Immobilisation
@@ -195,7 +199,7 @@ export default function EquipementFiabilitePanel({ equipementId }) {
       </div>}
 
       {/* XSAV17 — Relevés compteur */}
-      {estAdmin && <div className="flex flex-col gap-2">
+      {peutSaisir && <div className="flex flex-col gap-2">
         <span className="flex items-center gap-2 text-sm font-medium">
           <AlarmClock className="size-4 text-muted-foreground" aria-hidden="true" />
           Relevés compteur

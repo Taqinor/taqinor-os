@@ -20,11 +20,13 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.roles.models import Role
 from apps.stock.models import Produit
 from apps.sav.models import Equipement, Ticket
 from apps.sav.services import (
     DowntimeOverlapError, disponibilite_equipement, ouvrir_downtime,
 )
+from apps.sav.tests_ydocf1 import MOTIFS
 
 User = get_user_model()
 
@@ -160,7 +162,7 @@ class XSAV16DowntimeTest(TestCase):
         api.post(f'/api/django/sav/tickets/{ticket.id}/demarrer/',
                  {}, format='json')
         resp = api.post(f'/api/django/sav/tickets/{ticket.id}/resoudre/',
-                        {}, format='json')
+                        MOTIFS, format='json')
         self.assertEqual(resp.status_code, 200, resp.content)
         dt.refresh_from_db()
         self.assertIsNotNone(dt.fin)
@@ -174,7 +176,7 @@ class XSAV16DowntimeTest(TestCase):
         api.post(f'/api/django/sav/tickets/{ticket.id}/demarrer/',
                  {}, format='json')
         api.post(f'/api/django/sav/tickets/{ticket.id}/resoudre/',
-                 {}, format='json')
+                 MOTIFS, format='json')
         dt.refresh_from_db()
         fin_apres_premiere_cloture = dt.fin
         # Seconde transition (résolu → clôturé) -> ne doit pas planter ni
@@ -310,3 +312,62 @@ class XSAV16DowntimeTest(TestCase):
         self.assertEqual(dt.fin.utcoffset(), timedelta(0))
         self.assertEqual((dt.fin.year, dt.fin.month, dt.fin.day, dt.fin.hour),
                          (9665, 7, 4, 12))
+
+
+class SuiviEquipementParRoleTest(TestCase):
+    """D7 — immobilisations et relevés : tout compte qui gère les tickets OU
+    les équipements, technicien compris."""
+
+    def setUp(self):
+        self.company = make_company('sav-d7', 'Sav D7')
+        client = Client.objects.create(
+            company=self.company, nom='Client', prenom='D7',
+            email='d7-client@example.invalid')
+        inst = Installation.objects.create(
+            company=self.company, reference='CHT-D7', client=client)
+        produit = Produit.objects.create(
+            company=self.company, nom='Pompe D7', sku='POMPE-D7',
+            prix_achat=1, prix_vente=2)
+        self.equip = Equipement.objects.create(
+            company=self.company, produit=produit, installation=inst)
+        self.base = f'/api/django/sav/equipements/{self.equip.pk}'
+
+    def _compte(self, username, permissions, company=None):
+        company = company or self.company
+        return User.objects.create_user(
+            username=username, password='x', company=company,
+            role=Role.objects.create(
+                company=company, nom=username, permissions=permissions))
+
+    def _saisir(self, user):
+        """Relevé, ouverture puis clôture d'une immobilisation : les statuts."""
+        api = auth(user)
+        releve = api.post(f'{self.base}/releves-compteur/',
+                          {'type': 'heures', 'valeur': '12'}, format='json')
+        ouvert = api.post(f'{self.base}/downtime/', {}, format='json')
+        pk = ouvert.data.get('id', 0) if ouvert.status_code == 201 else 0
+        clos = api.post(
+            f'{self.base}/downtime/{pk}/cloturer/', {}, format='json')
+        return [releve.status_code, ouvert.status_code, clos.status_code,
+                api.get(f'{self.base}/releves-compteur/').status_code,
+                api.get(f'{self.base}/downtime/').status_code]
+
+    def test_technicien_et_gestionnaire_du_parc_saisissent(self):
+        for nom, droits in (
+                ('d7_tech', ['sav_voir', 'sav_gerer', 'equipement_voir']),
+                ('d7_parc', ['equipement_voir', 'equipement_gerer'])):
+            self.assertEqual(self._saisir(self._compte(nom, droits)),
+                             [201, 201, 200, 200, 200], nom)
+
+    def test_lecture_seule_et_sans_role_refuses(self):
+        lecteur = self._compte('d7_lecteur', ['sav_voir', 'equipement_voir'])
+        sans_role = User.objects.create_user(
+            username='d7_sans_role', password='x', company=self.company,
+            role_legacy='normal')
+        for user in (lecteur, sans_role):
+            self.assertEqual(self._saisir(user), [403] * 5, user.username)
+
+    def test_autre_societe_introuvable(self):
+        autre = make_company('sav-d7-b', 'Sav D7 B')
+        tech = self._compte('d7_autre', ['sav_gerer', 'equipement_voir'], autre)
+        self.assertEqual(self._saisir(tech), [404] * 5)

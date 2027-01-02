@@ -180,6 +180,18 @@ describe('CalendarQuickCreateDialog (WIR178 — client obligatoire)', () => {
     expect(savApi.createTicket).not.toHaveBeenCalled()
   })
 
+  it('N3 — « Aucun client » n\'est dit qu\'après une recherche, jamais à l\'ouverture', async () => {
+    const user = userEvent.setup()
+    render(<TicketCalendarView tickets={tickets} onSelect={() => {}} onReload={() => {}} />)
+    await ouvrirQuickCreate(user)
+    await user.click(screen.getByRole('combobox', { name: 'Client' }))
+    expect(await screen.findByText('Tapez le nom ou l’ICE du client.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun client dans vos données')).toBeNull()
+    searchClients.mockResolvedValueOnce({ data: { results: [] } })
+    await user.type(screen.getByRole('searchbox'), 'z')
+    expect(await screen.findByText('Aucun client dans vos données')).toBeInTheDocument()
+  })
+
   it('crée le ticket avec le client sélectionné dans le corps réel puis le replanifie', async () => {
     const user = userEvent.setup()
     render(<TicketCalendarView tickets={tickets} onSelect={() => {}} onReload={() => {}} />)
@@ -230,5 +242,20 @@ describe('TicketCalendarView — ADRG154 droits', () => {
       over: { data: { current: { date: '2099-01-01' } } },
     })
     expect(savApi.replanifierTicket).toHaveBeenCalledWith(1, '2099-01-01')
+  })
+})
+
+describe('TicketCalendarView — D18 rendez-vous déplacé au glisser', () => {
+  it('dépôt sur une date à venir : le brouillon « déplacé » est proposé', async () => {
+    savApi.getMessageClient = vi.fn(() => Promise.resolve({
+      data: { texte: 'Nouvelle date.', lien_wa: 'https://wa.me/212600000000' } }))
+    const t = { id: 7, reference: 'SAV-7', date_tournee: '2099-03-04', statut: 'planifie' }
+    render(<TicketCalendarView tickets={[t]} onSelect={() => {}} onReload={() => {}} />)
+    await dnd.onDragEnd({
+      active: { data: { current: { ticket: t } } },
+      over: { data: { current: { date: '2099-03-06' } } },
+    })
+    expect(await screen.findByRole('dialog', { name: 'Message « rendez-vous déplacé » prêt' })).toBeInTheDocument()
+    expect(savApi.getMessageClient).toHaveBeenCalledWith(7, { cas: 'rdv_deplace', ancienne_date: '2099-03-04' })
   })
 })

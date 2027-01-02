@@ -135,3 +135,36 @@ class PanneClientTests(TestCase):
         second = signaler_panne(self.inst, 'Voyant rouge')
         self.assertNotEqual(second.pk, premier.pk)
         self.assertEqual(signaler_panne(self.inst, 'Voyant rouge').pk, second.pk)
+
+    def test_la_panne_suit_le_reglage_d_affectation_automatique(self):
+        """Une panne signalée par le lien est une demande du client, comme au QR."""
+        from apps.sav.models import SavSlaSettings
+        from apps.sav.signalement_client import signaler_panne
+        reglage = SavSlaSettings.get(self.company)
+        with mock.patch('apps.sav.services.assign_technicien_auto', return_value=self.chef):
+            self.assertIsNone(signaler_panne(self.inst, 'Éteint').technicien_responsable)
+            reglage.affectation_auto_sav = True
+            reglage.save()
+            self.assertEqual(signaler_panne(self.inst, 'Allumé').technicien_responsable, self.chef)
+
+    def test_le_lien_eteint_ne_recoit_plus_de_reponse(self):
+        """D2 — 90 jours après la clôture, répondre rend 404 comme la page."""
+        from apps.sav.signalement_client import signaler_panne
+        ticket = signaler_panne(self.inst, 'Panne')
+        page = f'/api/django/public/sav/ticket/{ticket.share_token}/'
+        for jours, attendus in ((90, (200, 409)), (91, (404, 404))):
+            Ticket.objects.filter(pk=ticket.pk).update(
+                statut=Ticket.Statut.CLOTURE,
+                date_resolution=timezone.localdate() - timedelta(days=jours))
+            self.assertEqual((self.api.get(page).status_code,
+                              self._post(f'{page}repondre/', texte='Encore').status_code), attendus)
+
+    def test_un_message_du_sav_date_la_page(self):
+        from apps.sav.signalement_client import signaler_panne
+        ticket = signaler_panne(self.inst, 'Panne')
+        page = f'/api/django/public/sav/ticket/{ticket.share_token}/'
+        avant = self.api.get(page).json()['date_modification']
+        log_note(ticket, self.chef, 'Interne')
+        self.assertEqual(self.api.get(page).json()['date_modification'], avant)
+        log_note(ticket, self.chef, 'Nous passons demain.', visible_client=True)
+        self.assertGreater(self.api.get(page).json()['date_modification'], avant)

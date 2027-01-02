@@ -13,7 +13,8 @@ urlpatterns = [
     # XSAV10 — enquête de satisfaction (CSAT) via le même lien client.
     path('ticket/<str:token>/satisfaction/', ticket_public_satisfaction,
          name='sav-public-ticket-satisfaction'),
-    # XSAV19 — page « Signaler un problème » via QR équipement (/e/<token>).
+    # XSAV19 — page « Signaler un problème » via QR équipement (/e/<token>) ;
+    # XS-F18 — en lecture, dit si le lien sert encore.
     path('equipement/<str:token>/signaler/', equipement_public_signaler,
          name='sav-public-equipement-signaler'),
 ]

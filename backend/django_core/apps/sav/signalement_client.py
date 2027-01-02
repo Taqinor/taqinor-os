@@ -73,6 +73,7 @@ def signaler_panne(installation, description, photo=None):
     ticket déjà ouvert ; au-delà du plafond, le texte s'ajoute au dernier."""
     from apps.ventes.utils.references import create_with_reference
 
+    from .affectation_auto import demande_client
     from .services import poser_sla_due_at
     donnees = _stocker(photo, installation.company)
     with transaction.atomic():
@@ -92,11 +93,12 @@ def signaler_panne(installation, description, photo=None):
         if deja is not None:
             deja.ensure_share_token()
             return deja
-        ticket = poser_sla_due_at(create_with_reference(
-            Ticket, 'SAV', installation.company, lambda ref: Ticket.objects.create(
-                reference=ref, company=installation.company, client=installation.client,
-                installation=installation, type=Ticket.Type.CORRECTIF,
-                description=description, date_ouverture=timezone.localdate())))
+        with demande_client():
+            ticket = poser_sla_due_at(create_with_reference(
+                Ticket, 'SAV', installation.company, lambda ref: Ticket.objects.create(
+                    reference=ref, company=installation.company, client=installation.client,
+                    installation=installation, type=Ticket.Type.CORRECTIF,
+                    description=description, date_ouverture=timezone.localdate())))
         ticket.ensure_share_token()
         _ajouter(ticket, description, donnees)  # le premier message de son fil
     # Le SAV est déjà prévenu de tout nouveau ticket (``notifications.signals``) :
@@ -117,8 +119,11 @@ def ticket_du_jeton(token):
     """Le ticket que désigne le jeton public (le jeton EST l'autorisation), ou None."""
     if not token:
         return None
-    return Ticket.objects.select_related(
+    from .suivi_public import lien_eteint
+    ticket = Ticket.objects.select_related(
         'company', 'technicien_responsable').filter(share_token=token).first()
+    # D2 — éteint comme la page elle-même : même réponse qu'un jeton inconnu.
+    return None if ticket is None or lien_eteint(ticket) else ticket
 
 
 def peut_repondre(ticket):

@@ -5,6 +5,8 @@ const savApi = {
   // ── Équipements ──
   getEquipements: (params, config) => api.get('/sav/equipements/', { params, ...config }),
   getEquipement: (id) => api.get(`/sav/equipements/${id}/`),
+  // XS-F15 — tickets, pièces remplacées et dossiers fabricant de l'appareil.
+  getEquipementHistorique: (id) => api.get(`/sav/equipements/${id}/historique/`),
   createEquipement: (data) => api.post('/sav/equipements/', data),
   updateEquipement: (id, data) => api.patch(`/sav/equipements/${id}/`, data),
   deleteEquipement: (id) => api.delete(`/sav/equipements/${id}/`),
@@ -48,6 +50,8 @@ const savApi = {
 
   // ── Tickets SAV ──
   getTickets: (params, config) => api.get('/sav/tickets/', { params, ...config }),
+  // XS-S3 — nombre de tickets de chaque vue (`?vue=`), calculé par le serveur.
+  getCompteursVuesTickets: () => api.get('/sav/tickets/compteurs-vues/'),
   getTicket: (id) => api.get(`/sav/tickets/${id}/`),
   createTicket: (data) => api.post('/sav/tickets/', data),
   updateTicket: (id, data) => api.patch(`/sav/tickets/${id}/`, data),
@@ -70,9 +74,12 @@ const savApi = {
   // directement, les transitions passent par ces actions dédiées.
   planifierTicket: (id) => api.post(`/sav/tickets/${id}/planifier/`),
   demarrerTicket: (id) => api.post(`/sav/tickets/${id}/demarrer/`),
-  resoudreTicket: (id, canalResolution) =>
-    api.post(`/sav/tickets/${id}/resoudre/`,
-      canalResolution ? { canal_resolution: canalResolution } : {}),
+  // D21 — « Réglé à distance » : « En cours » puis « Résolu » en un seul geste.
+  // Corps = { canal_resolution, cause, remede, motif_cause, motif_remede } : le
+  // serveur refuse de résoudre sans cause ni remède (ou leur motif).
+  reglerADistanceTicket: (id, corps) => api.post(`/sav/tickets/${id}/regler-a-distance/`, corps),
+  getReglesADistance: () => api.get('/sav/tickets/regles-a-distance/'),
+  resoudreTicket: (id, corps) => api.post(`/sav/tickets/${id}/resoudre/`, corps),
   // ACSV60 — `corps` = { sans_facture: true, motif } : forçage responsable.
   cloturerTicket: (id, corps) => api.post(`/sav/tickets/${id}/cloturer/`, corps),
   // XSAV11 — réouverture d'un ticket vers « nouveau » (transition gardée ;
@@ -83,6 +90,13 @@ const savApi = {
   replanifierTicket: (id, dateTournee) =>
     api.post(`/sav/tickets/${id}/replanifier/`, { date_tournee: dateTournee }),
   // N45 — rapport d'intervention (PDF régénéré à la demande, sans prix d'achat).
+  getGardeAppareil: (id) => api.get(`/sav/tickets/${id}/garde-appareil/`),
+  prendreAppareil: (id, corps) => api.post(`/sav/tickets/${id}/garde-appareil/prendre/`, corps),
+  rendreAppareil: (id, corps) => api.post(`/sav/tickets/${id}/garde-appareil/rendre/`, corps),
+  // « Demain » suit les jours travaillés de la société (week-end, fériés).
+  getJourTravaille: (date) => api.get('/sav/jour-travaille/', { params: { date } }),
+  recuGardePdf: (id, numero, sens) =>
+    api.get(`/sav/tickets/${id}/garde-appareil/${numero}/recu/${sens}/`, { responseType: 'blob' }),
   rapportPdf: (id) => api.get(`/sav/tickets/${id}/rapport-pdf/`, { responseType: 'blob' }),
   // XSAV3 — devis de réparation hors garantie depuis le ticket (pré-rempli
   // depuis les pièces consommées, prix de VENTE catalogue).
@@ -130,7 +144,7 @@ const savApi = {
     api.post(`/sav/tickets/${id}/prets-equipement/${pretId}/retourner/`,
       dateRetourReelle ? { date_retour_reelle: dateRetourReelle } : {}),
   // XSAV5 — pause/reprise SLA « en attente client ».
-  attenteClientTicket: (id) => api.post(`/sav/tickets/${id}/attente-client/`),
+  attenteClientTicket: (id, corps) => api.post(`/sav/tickets/${id}/attente-client/`, corps),
   reprendreTicket: (id) => api.post(`/sav/tickets/${id}/reprendre/`),
   // ZSAV3 — activités planifiées à échéance du ticket.
   getTicketActivites: (id) => api.get(`/sav/tickets/${id}/activites/`),
@@ -148,6 +162,11 @@ const savApi = {
   // FG81 — première réponse (horloge SLA) : idempotent, date optionnelle.
   premierReponseTicket: (id, at) =>
     api.post(`/sav/tickets/${id}/premier-reponse/`, at ? { at } : {}),
+  // D1 / D18 — brouillon WhatsApp au client (lecture), puis trace « ouvert ».
+  getMessageClient: (id, params) =>
+    api.get(`/sav/tickets/${id}/message-client/`, { params, suppressErrorToast: true }),
+  traceMessageClient: (id, corps) =>
+    api.post(`/sav/tickets/${id}/message-client/envoye/`, corps),
   // FG86 — lien de suivi client tokenisé (créé à la première demande).
   lienClientTicket: (id) => api.get(`/sav/tickets/${id}/lien-client/`),
   // FG82 — checklist de maintenance du ticket (init depuis template + items).
@@ -194,6 +213,16 @@ const savApi = {
     ? api.patch(`/sav/warranty-claims/${id}/`, data)
     : api.post('/sav/warranty-claims/', data),
   deleteWarrantyClaim: (id) => api.delete(`/sav/warranty-claims/${id}/`),
+  // D9 / XS-F8 — résolue à la main seulement.
+  resoudreAlarme: (id) => api.post(`/sav/alarmes-onduleur/${id}/resoudre/`),
+  getAlarmesDuTicket: (id) => api.get(`/sav/tickets/${id}/alarmes-ouvertes/`),
+  // XS-F10 / D4 — dossier de retour au fabricant.
+  getDossiersFabricant: (params) => api.get('/sav/dossiers-fabricant/', { params }),
+  noterEtapeDossier: (id, data) => api.post(`/sav/warranty-claims/${id}/etape/`, data),
+  cocherPiecesDossier: (id, data) => api.post(`/sav/warranty-claims/${id}/pieces/`, data),
+  relancerDossier: (id, date) => api.post(`/sav/warranty-claims/${id}/relance/`, { date }),
+  getMarquesParc: () => api.get('/sav/marques-du-parc/'),
+  saveSlaSettings: (data) => api.post('/sav/sla-settings/', data),
 
   // FG87 — base de connaissances SAV (articles KB).
   getKbArticles: (params) => api.get('/sav/kb-articles/', { params }),
@@ -281,6 +310,15 @@ const savApi = {
   acquitterAlarme: (id) => api.post(`/sav/alarmes-onduleur/${id}/acquitter/`),
   escaladerAlarme: (id, ticketId) =>
     api.post(`/sav/alarmes-onduleur/${id}/escalader/`, ticketId ? { ticket: ticketId } : {}),
+
+  // D3 « qui paie ? » et D17 deux garanties.
+  getTicketCouverture: (id) => api.get(`/sav/tickets/${id}/couverture/`),
+  deciderTicketCouverture: (id, data) => api.post(`/sav/tickets/${id}/couverture/decider/`, data),
+  getEquipementCouverture: (id) => api.get(`/sav/equipements/${id}/couverture/`),
+  deciderEquipementCouverture: (id, data) =>
+    api.post(`/sav/equipements/${id}/couverture/decider/`, data),
+  getDeuxGaranties: (id) => api.get(`/sav/equipements/${id}/deux-garanties/`),
+  saisirGarantieFabricant: (id, data) => api.post(`/sav/equipements/${id}/garantie-fabricant/`, data),
 
   // ── Insights SAV (backend/apps/reporting) ──
   // XSAV8 — rapport de conformité SLA + KPI avancés (responsable/admin).

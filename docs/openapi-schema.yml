@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5725, operations: 8633, components: 4532}
+counts: {paths: 5773, operations: 8682, components: 4568}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2820,6 +2820,7 @@ operations:
 - get /api/django/public/proposal/{token}/taille/{cle}/ -> django_public_proposal_taille_retrieve
 - post /api/django/public/proposal/{token}/virement/ -> django_public_proposal_virement_create
 - post /api/django/public/proposal/{token}/vu/ -> django_public_proposal_vu_create
+- get /api/django/public/sav/equipement/{token}/signaler/ -> django_public_sav_equipement_signaler_retrieve
 - post /api/django/public/sav/equipement/{token}/signaler/ -> django_public_sav_equipement_signaler_create
 - get /api/django/public/sav/ticket/{token}/ -> django_public_sav_ticket_retrieve
 - post /api/django/public/sav/ticket/{token}/repondre/ -> django_public_sav_ticket_repondre_create
@@ -3056,6 +3057,7 @@ operations:
 - put /api/django/sav/alarmes-onduleur/{id}/ -> django_sav_alarmes_onduleur_update
 - post /api/django/sav/alarmes-onduleur/{id}/acquitter/ -> django_sav_alarmes_onduleur_acquitter_create
 - post /api/django/sav/alarmes-onduleur/{id}/escalader/ -> django_sav_alarmes_onduleur_escalader_create
+- post /api/django/sav/alarmes-onduleur/{id}/resoudre/ -> django_sav_alarmes_onduleur_resoudre_create
 - get /api/django/sav/assistant/parc/ -> django_sav_assistant_parc_retrieve
 - get /api/django/sav/assistant/tickets/ -> django_sav_assistant_tickets_retrieve
 - get /api/django/sav/assistant/tickets/{id}/fiche/ -> django_sav_assistant_tickets_fiche_retrieve
@@ -3102,6 +3104,7 @@ operations:
 - put /api/django/sav/contrats-maintenance/{id}/ -> django_sav_contrats_maintenance_update
 - get /api/django/sav/contrats-maintenance/{id}/rapport-pdf/ -> django_sav_contrats_maintenance_rapport_pdf_retrieve
 - get /api/django/sav/contrats-maintenance/{id}/rentabilite/ -> django_sav_contrats_maintenance_rentabilite_retrieve
+- get /api/django/sav/dossiers-fabricant/ -> django_sav_dossiers_fabricant_list
 - get /api/django/sav/equipements/ -> django_sav_equipements_list
 - post /api/django/sav/equipements/ -> django_sav_equipements_create
 - get /api/django/sav/equipements/etiquettes/ -> django_sav_equipements_etiquettes_retrieve
@@ -3110,12 +3113,17 @@ operations:
 - get /api/django/sav/equipements/{id}/ -> django_sav_equipements_retrieve
 - patch /api/django/sav/equipements/{id}/ -> django_sav_equipements_partial_update
 - put /api/django/sav/equipements/{id}/ -> django_sav_equipements_update
+- get /api/django/sav/equipements/{id}/couverture/ -> django_sav_equipements_couverture_retrieve
+- post /api/django/sav/equipements/{id}/couverture/decider/ -> django_sav_equipements_couverture_decider_create
+- get /api/django/sav/equipements/{id}/deux-garanties/ -> django_sav_equipements_deux_garanties_retrieve
 - get /api/django/sav/equipements/{id}/disponibilite/ -> django_sav_equipements_disponibilite_retrieve
 - get /api/django/sav/equipements/{id}/downtime/ -> django_sav_equipements_downtime_list
 - post /api/django/sav/equipements/{id}/downtime/ -> django_sav_equipements_downtime_create
 - post /api/django/sav/equipements/{id}/downtime/{downtime_id}/cloturer/ -> django_sav_equipements_downtime_cloturer_create
 - get /api/django/sav/equipements/{id}/estimations-maintenance/ -> django_sav_equipements_estimations_maintenance_retrieve
 - get /api/django/sav/equipements/{id}/fiabilite/ -> django_sav_equipements_fiabilite_retrieve
+- post /api/django/sav/equipements/{id}/garantie-fabricant/ -> django_sav_equipements_garantie_fabricant_create
+- get /api/django/sav/equipements/{id}/historique/ -> django_sav_equipements_historique_list
 - post /api/django/sav/equipements/{id}/mettre-au-rebut/ -> django_sav_equipements_mettre_au_rebut_create
 - get /api/django/sav/equipements/{id}/partage-qr/ -> django_sav_equipements_partage_qr_retrieve
 - post /api/django/sav/equipements/{id}/reactiver-rebut/ -> django_sav_equipements_reactiver_rebut_create
@@ -3134,12 +3142,14 @@ operations:
 - get /api/django/sav/insights/sav-parts-forecast/ -> django_sav_insights_sav_parts_forecast_list
 - get /api/django/sav/insights/sav-performance-agent/ -> django_sav_insights_sav_performance_agent_retrieve
 - get /api/django/sav/insights/sav-resume-equipe/ -> django_sav_insights_sav_resume_equipe_retrieve
+- get /api/django/sav/jour-travaille/ -> django_sav_jour_travaille_retrieve
 - get /api/django/sav/kb-articles/ -> django_sav_kb_articles_list
 - post /api/django/sav/kb-articles/ -> django_sav_kb_articles_create
 - delete /api/django/sav/kb-articles/{id}/ -> django_sav_kb_articles_destroy
 - get /api/django/sav/kb-articles/{id}/ -> django_sav_kb_articles_retrieve
 - patch /api/django/sav/kb-articles/{id}/ -> django_sav_kb_articles_partial_update
 - put /api/django/sav/kb-articles/{id}/ -> django_sav_kb_articles_update
+- get /api/django/sav/marques-du-parc/ -> django_sav_marques_du_parc_list
 - post /api/django/sav/portail/tickets/ -> django_sav_portail_tickets_create
 - get /api/django/sav/problemes/ -> django_sav_problemes_list
 - post /api/django/sav/problemes/ -> django_sav_problemes_create
@@ -3173,7 +3183,9 @@ operations:
 - get /api/django/sav/tickets/ -> django_sav_tickets_list
 - post /api/django/sav/tickets/ -> django_sav_tickets_create
 - post /api/django/sav/tickets/actions-groupees/ -> django_sav_tickets_actions_groupees_create
+- get /api/django/sav/tickets/compteurs-vues/ -> django_sav_tickets_compteurs_vues_retrieve
 - get /api/django/sav/tickets/file-action/ -> django_sav_tickets_file_action_retrieve
+- get /api/django/sav/tickets/regles-a-distance/ -> django_sav_tickets_regles_a_distance_retrieve
 - delete /api/django/sav/tickets/{id}/ -> django_sav_tickets_destroy
 - get /api/django/sav/tickets/{id}/ -> django_sav_tickets_retrieve
 - patch /api/django/sav/tickets/{id}/ -> django_sav_tickets_partial_update
@@ -3181,12 +3193,15 @@ operations:
 - get /api/django/sav/tickets/{id}/activites/ -> django_sav_tickets_activites_list
 - post /api/django/sav/tickets/{id}/activites/ -> django_sav_tickets_activites_create
 - post /api/django/sav/tickets/{id}/activites/{activite_id}/cocher/ -> django_sav_tickets_activites_cocher_create
+- get /api/django/sav/tickets/{id}/alarmes-ouvertes/ -> django_sav_tickets_alarmes_ouvertes_list
 - post /api/django/sav/tickets/{id}/annuler/ -> django_sav_tickets_annuler_create
 - post /api/django/sav/tickets/{id}/attente-client/ -> django_sav_tickets_attente_client_create
 - get /api/django/sav/tickets/{id}/checklist/ -> django_sav_tickets_checklist_list
 - patch /api/django/sav/tickets/{id}/checklist/ -> django_sav_tickets_checklist_partial_update
 - post /api/django/sav/tickets/{id}/checklist/ -> django_sav_tickets_checklist_create
 - post /api/django/sav/tickets/{id}/cloturer/ -> django_sav_tickets_cloturer_create
+- get /api/django/sav/tickets/{id}/couverture/ -> django_sav_tickets_couverture_retrieve
+- post /api/django/sav/tickets/{id}/couverture/decider/ -> django_sav_tickets_couverture_decider_create
 - post /api/django/sav/tickets/{id}/creer-devis/ -> django_sav_tickets_creer_devis_create
 - post /api/django/sav/tickets/{id}/creer-lead/ -> django_sav_tickets_creer_lead_create
 - post /api/django/sav/tickets/{id}/demarrer/ -> django_sav_tickets_demarrer_create
@@ -3194,10 +3209,16 @@ operations:
 - post /api/django/sav/tickets/{id}/facturer/ -> django_sav_tickets_facturer_create
 - get /api/django/sav/tickets/{id}/fiche-pdf/ -> django_sav_tickets_fiche_pdf_retrieve
 - post /api/django/sav/tickets/{id}/fusionner/ -> django_sav_tickets_fusionner_create
+- get /api/django/sav/tickets/{id}/garde-appareil/ -> django_sav_tickets_garde_appareil_retrieve
+- post /api/django/sav/tickets/{id}/garde-appareil/prendre/ -> django_sav_tickets_garde_appareil_prendre_create
+- post /api/django/sav/tickets/{id}/garde-appareil/rendre/ -> django_sav_tickets_garde_appareil_rendre_create
+- get /api/django/sav/tickets/{id}/garde-appareil/{numero}/recu/{sens}/ -> django_sav_tickets_garde_appareil_recu_retrieve
 - post /api/django/sav/tickets/{id}/generer-facture/ -> django_sav_tickets_generer_facture_create
 - get /api/django/sav/tickets/{id}/historique/ -> django_sav_tickets_historique_list
 - get /api/django/sav/tickets/{id}/lien-client/ -> django_sav_tickets_lien_client_retrieve
 - post /api/django/sav/tickets/{id}/log-appel/ -> django_sav_tickets_log_appel_create
+- get /api/django/sav/tickets/{id}/message-client/ -> django_sav_tickets_message_client_retrieve
+- post /api/django/sav/tickets/{id}/message-client/envoye/ -> django_sav_tickets_message_client_envoye_create
 - post /api/django/sav/tickets/{id}/noter/ -> django_sav_tickets_noter_create
 - get /api/django/sav/tickets/{id}/pieces-compatibles/ -> django_sav_tickets_pieces_compatibles_retrieve
 - get /api/django/sav/tickets/{id}/pieces-retirees/ -> django_sav_tickets_pieces_retirees_list
@@ -3215,6 +3236,7 @@ operations:
 - get /api/django/sav/tickets/{id}/rapport-pdf/ -> django_sav_tickets_rapport_pdf_retrieve
 - post /api/django/sav/tickets/{id}/reactiver/ -> django_sav_tickets_reactiver_create
 - post /api/django/sav/tickets/{id}/reaffecter-equipe/ -> django_sav_tickets_reaffecter_equipe_create
+- post /api/django/sav/tickets/{id}/regler-a-distance/ -> django_sav_tickets_regler_a_distance_create
 - post /api/django/sav/tickets/{id}/reouvrir/ -> django_sav_tickets_reouvrir_create
 - post /api/django/sav/tickets/{id}/replanifier/ -> django_sav_tickets_replanifier_create
 - post /api/django/sav/tickets/{id}/repondre-email/ -> django_sav_tickets_repondre_email_create
@@ -3233,6 +3255,9 @@ operations:
 - get /api/django/sav/warranty-claims/{id}/ -> django_sav_warranty_claims_retrieve
 - patch /api/django/sav/warranty-claims/{id}/ -> django_sav_warranty_claims_partial_update
 - put /api/django/sav/warranty-claims/{id}/ -> django_sav_warranty_claims_update
+- post /api/django/sav/warranty-claims/{id}/etape/ -> django_sav_warranty_claims_etape_create
+- post /api/django/sav/warranty-claims/{id}/pieces/ -> django_sav_warranty_claims_pieces_create
+- post /api/django/sav/warranty-claims/{id}/relance/ -> django_sav_warranty_claims_relance_create
 - post /api/django/sav/webhooks/whatsapp-inbound/ -> django_sav_webhooks_whatsapp_inbound_create
 - get /api/django/sav/worksheet-modeles/ -> django_sav_worksheet_modeles_list
 - post /api/django/sav/worksheet-modeles/ -> django_sav_worksheet_modeles_create
@@ -7369,6 +7394,7 @@ operations:
 - put /api/v1/sav/alarmes-onduleur/{id}/ -> v1_sav_alarmes_onduleur_update
 - post /api/v1/sav/alarmes-onduleur/{id}/acquitter/ -> v1_sav_alarmes_onduleur_acquitter_create
 - post /api/v1/sav/alarmes-onduleur/{id}/escalader/ -> v1_sav_alarmes_onduleur_escalader_create
+- post /api/v1/sav/alarmes-onduleur/{id}/resoudre/ -> v1_sav_alarmes_onduleur_resoudre_create
 - get /api/v1/sav/assistant/parc/ -> v1_sav_assistant_parc_retrieve
 - get /api/v1/sav/assistant/tickets/ -> v1_sav_assistant_tickets_retrieve
 - get /api/v1/sav/assistant/tickets/{id}/fiche/ -> v1_sav_assistant_tickets_fiche_retrieve
@@ -7415,6 +7441,7 @@ operations:
 - put /api/v1/sav/contrats-maintenance/{id}/ -> v1_sav_contrats_maintenance_update
 - get /api/v1/sav/contrats-maintenance/{id}/rapport-pdf/ -> v1_sav_contrats_maintenance_rapport_pdf_retrieve
 - get /api/v1/sav/contrats-maintenance/{id}/rentabilite/ -> v1_sav_contrats_maintenance_rentabilite_retrieve
+- get /api/v1/sav/dossiers-fabricant/ -> v1_sav_dossiers_fabricant_list
 - get /api/v1/sav/equipements/ -> v1_sav_equipements_list
 - post /api/v1/sav/equipements/ -> v1_sav_equipements_create
 - get /api/v1/sav/equipements/etiquettes/ -> v1_sav_equipements_etiquettes_retrieve
@@ -7423,12 +7450,17 @@ operations:
 - get /api/v1/sav/equipements/{id}/ -> v1_sav_equipements_retrieve
 - patch /api/v1/sav/equipements/{id}/ -> v1_sav_equipements_partial_update
 - put /api/v1/sav/equipements/{id}/ -> v1_sav_equipements_update
+- get /api/v1/sav/equipements/{id}/couverture/ -> v1_sav_equipements_couverture_retrieve
+- post /api/v1/sav/equipements/{id}/couverture/decider/ -> v1_sav_equipements_couverture_decider_create
+- get /api/v1/sav/equipements/{id}/deux-garanties/ -> v1_sav_equipements_deux_garanties_retrieve
 - get /api/v1/sav/equipements/{id}/disponibilite/ -> v1_sav_equipements_disponibilite_retrieve
 - get /api/v1/sav/equipements/{id}/downtime/ -> v1_sav_equipements_downtime_list
 - post /api/v1/sav/equipements/{id}/downtime/ -> v1_sav_equipements_downtime_create
 - post /api/v1/sav/equipements/{id}/downtime/{downtime_id}/cloturer/ -> v1_sav_equipements_downtime_cloturer_create
 - get /api/v1/sav/equipements/{id}/estimations-maintenance/ -> v1_sav_equipements_estimations_maintenance_retrieve
 - get /api/v1/sav/equipements/{id}/fiabilite/ -> v1_sav_equipements_fiabilite_retrieve
+- post /api/v1/sav/equipements/{id}/garantie-fabricant/ -> v1_sav_equipements_garantie_fabricant_create
+- get /api/v1/sav/equipements/{id}/historique/ -> v1_sav_equipements_historique_list
 - post /api/v1/sav/equipements/{id}/mettre-au-rebut/ -> v1_sav_equipements_mettre_au_rebut_create
 - get /api/v1/sav/equipements/{id}/partage-qr/ -> v1_sav_equipements_partage_qr_retrieve
 - post /api/v1/sav/equipements/{id}/reactiver-rebut/ -> v1_sav_equipements_reactiver_rebut_create
@@ -7447,12 +7479,14 @@ operations:
 - get /api/v1/sav/insights/sav-parts-forecast/ -> v1_sav_insights_sav_parts_forecast_list
 - get /api/v1/sav/insights/sav-performance-agent/ -> v1_sav_insights_sav_performance_agent_retrieve
 - get /api/v1/sav/insights/sav-resume-equipe/ -> v1_sav_insights_sav_resume_equipe_retrieve
+- get /api/v1/sav/jour-travaille/ -> v1_sav_jour_travaille_retrieve
 - get /api/v1/sav/kb-articles/ -> v1_sav_kb_articles_list
 - post /api/v1/sav/kb-articles/ -> v1_sav_kb_articles_create
 - delete /api/v1/sav/kb-articles/{id}/ -> v1_sav_kb_articles_destroy
 - get /api/v1/sav/kb-articles/{id}/ -> v1_sav_kb_articles_retrieve
 - patch /api/v1/sav/kb-articles/{id}/ -> v1_sav_kb_articles_partial_update
 - put /api/v1/sav/kb-articles/{id}/ -> v1_sav_kb_articles_update
+- get /api/v1/sav/marques-du-parc/ -> v1_sav_marques_du_parc_list
 - post /api/v1/sav/portail/tickets/ -> v1_sav_portail_tickets_create
 - get /api/v1/sav/problemes/ -> v1_sav_problemes_list
 - post /api/v1/sav/problemes/ -> v1_sav_problemes_create
@@ -7486,7 +7520,9 @@ operations:
 - get /api/v1/sav/tickets/ -> v1_sav_tickets_list
 - post /api/v1/sav/tickets/ -> v1_sav_tickets_create
 - post /api/v1/sav/tickets/actions-groupees/ -> v1_sav_tickets_actions_groupees_create
+- get /api/v1/sav/tickets/compteurs-vues/ -> v1_sav_tickets_compteurs_vues_retrieve
 - get /api/v1/sav/tickets/file-action/ -> v1_sav_tickets_file_action_retrieve
+- get /api/v1/sav/tickets/regles-a-distance/ -> v1_sav_tickets_regles_a_distance_retrieve
 - delete /api/v1/sav/tickets/{id}/ -> v1_sav_tickets_destroy
 - get /api/v1/sav/tickets/{id}/ -> v1_sav_tickets_retrieve
 - patch /api/v1/sav/tickets/{id}/ -> v1_sav_tickets_partial_update
@@ -7494,12 +7530,15 @@ operations:
 - get /api/v1/sav/tickets/{id}/activites/ -> v1_sav_tickets_activites_list
 - post /api/v1/sav/tickets/{id}/activites/ -> v1_sav_tickets_activites_create
 - post /api/v1/sav/tickets/{id}/activites/{activite_id}/cocher/ -> v1_sav_tickets_activites_cocher_create
+- get /api/v1/sav/tickets/{id}/alarmes-ouvertes/ -> v1_sav_tickets_alarmes_ouvertes_list
 - post /api/v1/sav/tickets/{id}/annuler/ -> v1_sav_tickets_annuler_create
 - post /api/v1/sav/tickets/{id}/attente-client/ -> v1_sav_tickets_attente_client_create
 - get /api/v1/sav/tickets/{id}/checklist/ -> v1_sav_tickets_checklist_list
 - patch /api/v1/sav/tickets/{id}/checklist/ -> v1_sav_tickets_checklist_partial_update
 - post /api/v1/sav/tickets/{id}/checklist/ -> v1_sav_tickets_checklist_create
 - post /api/v1/sav/tickets/{id}/cloturer/ -> v1_sav_tickets_cloturer_create
+- get /api/v1/sav/tickets/{id}/couverture/ -> v1_sav_tickets_couverture_retrieve
+- post /api/v1/sav/tickets/{id}/couverture/decider/ -> v1_sav_tickets_couverture_decider_create
 - post /api/v1/sav/tickets/{id}/creer-devis/ -> v1_sav_tickets_creer_devis_create
 - post /api/v1/sav/tickets/{id}/creer-lead/ -> v1_sav_tickets_creer_lead_create
 - post /api/v1/sav/tickets/{id}/demarrer/ -> v1_sav_tickets_demarrer_create
@@ -7507,10 +7546,16 @@ operations:
 - post /api/v1/sav/tickets/{id}/facturer/ -> v1_sav_tickets_facturer_create
 - get /api/v1/sav/tickets/{id}/fiche-pdf/ -> v1_sav_tickets_fiche_pdf_retrieve
 - post /api/v1/sav/tickets/{id}/fusionner/ -> v1_sav_tickets_fusionner_create
+- get /api/v1/sav/tickets/{id}/garde-appareil/ -> v1_sav_tickets_garde_appareil_retrieve
+- post /api/v1/sav/tickets/{id}/garde-appareil/prendre/ -> v1_sav_tickets_garde_appareil_prendre_create
+- post /api/v1/sav/tickets/{id}/garde-appareil/rendre/ -> v1_sav_tickets_garde_appareil_rendre_create
+- get /api/v1/sav/tickets/{id}/garde-appareil/{numero}/recu/{sens}/ -> v1_sav_tickets_garde_appareil_recu_retrieve
 - post /api/v1/sav/tickets/{id}/generer-facture/ -> v1_sav_tickets_generer_facture_create
 - get /api/v1/sav/tickets/{id}/historique/ -> v1_sav_tickets_historique_list
 - get /api/v1/sav/tickets/{id}/lien-client/ -> v1_sav_tickets_lien_client_retrieve
 - post /api/v1/sav/tickets/{id}/log-appel/ -> v1_sav_tickets_log_appel_create
+- get /api/v1/sav/tickets/{id}/message-client/ -> v1_sav_tickets_message_client_retrieve
+- post /api/v1/sav/tickets/{id}/message-client/envoye/ -> v1_sav_tickets_message_client_envoye_create
 - post /api/v1/sav/tickets/{id}/noter/ -> v1_sav_tickets_noter_create
 - get /api/v1/sav/tickets/{id}/pieces-compatibles/ -> v1_sav_tickets_pieces_compatibles_retrieve
 - get /api/v1/sav/tickets/{id}/pieces-retirees/ -> v1_sav_tickets_pieces_retirees_list
@@ -7528,6 +7573,7 @@ operations:
 - get /api/v1/sav/tickets/{id}/rapport-pdf/ -> v1_sav_tickets_rapport_pdf_retrieve
 - post /api/v1/sav/tickets/{id}/reactiver/ -> v1_sav_tickets_reactiver_create
 - post /api/v1/sav/tickets/{id}/reaffecter-equipe/ -> v1_sav_tickets_reaffecter_equipe_create
+- post /api/v1/sav/tickets/{id}/regler-a-distance/ -> v1_sav_tickets_regler_a_distance_create
 - post /api/v1/sav/tickets/{id}/reouvrir/ -> v1_sav_tickets_reouvrir_create
 - post /api/v1/sav/tickets/{id}/replanifier/ -> v1_sav_tickets_replanifier_create
 - post /api/v1/sav/tickets/{id}/repondre-email/ -> v1_sav_tickets_repondre_email_create
@@ -7546,6 +7592,9 @@ operations:
 - get /api/v1/sav/warranty-claims/{id}/ -> v1_sav_warranty_claims_retrieve
 - patch /api/v1/sav/warranty-claims/{id}/ -> v1_sav_warranty_claims_partial_update
 - put /api/v1/sav/warranty-claims/{id}/ -> v1_sav_warranty_claims_update
+- post /api/v1/sav/warranty-claims/{id}/etape/ -> v1_sav_warranty_claims_etape_create
+- post /api/v1/sav/warranty-claims/{id}/pieces/ -> v1_sav_warranty_claims_pieces_create
+- post /api/v1/sav/warranty-claims/{id}/relance/ -> v1_sav_warranty_claims_relance_create
 - post /api/v1/sav/webhooks/whatsapp-inbound/ -> v1_sav_webhooks_whatsapp_inbound_create
 - get /api/v1/sav/worksheet-modeles/ -> v1_sav_worksheet_modeles_list
 - post /api/v1/sav/worksheet-modeles/ -> v1_sav_worksheet_modeles_create
@@ -9283,11 +9332,13 @@ query_params:
   get /api/django/sav/contrats-maintenance/: a_renouveler client due ordering page page_size search
   get /api/django/sav/contrats-maintenance/tournee/: lat lng
   get /api/django/sav/contrats-maintenance/{id}/rapport-pdf/: date
+  get /api/django/sav/dossiers-fabricant/: equipement reclamation
   get /api/django/sav/equipements/: categorie client garantie installation marque ordering page page_size produit rebut search statut
   get /api/django/sav/equipements/etiquettes/: ids public symbology
   get /api/django/sav/equipements/registre-garanties/: jours
   get /api/django/sav/equipements/{id}/disponibilite/: debut fin
   get /api/django/sav/equipements/{id}/downtime/: ordering search
+  get /api/django/sav/equipements/{id}/historique/: ordering search
   get /api/django/sav/equipements/{id}/releves-compteur/: ordering search
   get /api/django/sav/equipes-maintenance/: actif ordering page page_size search
   get /api/django/sav/insights/sav-fcr/: date_debut date_fin export
@@ -9295,18 +9346,20 @@ query_params:
   get /api/django/sav/insights/sav-pannes/: date_debut date_fin group_by
   get /api/django/sav/insights/sav-parts-forecast/: months
   get /api/django/sav/insights/sav-performance-agent/: date_debut date_fin export
+  get /api/django/sav/jour-travaille/: date
   get /api/django/sav/kb-articles/: categorie ordering page page_size produit search
   get /api/django/sav/problemes/: ordering page page_size search statut
   get /api/django/sav/problemes/regroupements-suggeres/: fenetre_jours seuil
   get /api/django/sav/remedes-defaillance/: archived ordering page page_size search
   get /api/django/sav/reponses-type/: archived canal ordering page page_size search ticket
   get /api/django/sav/sla-settings/: ordering search
-  get /api/django/sav/tickets/: annule categorie client equipe equipement installation ordering ouvert page page_size priorite search statut technicien type
+  get /api/django/sav/tickets/: annule categorie client equipe equipement installation ordering ouvert page page_size priorite search statut technicien type vue
   get /api/django/sav/tickets/{id}/activites/: ordering search
   get /api/django/sav/tickets/{id}/checklist/: ordering search
   post /api/django/sav/tickets/{id}/checklist/: ordering search
   get /api/django/sav/tickets/{id}/emails/: ordering search
   get /api/django/sav/tickets/{id}/historique/: ordering search
+  get /api/django/sav/tickets/{id}/message-client/: ancienne_date cas
   get /api/django/sav/tickets/{id}/pieces-retirees/: ordering search
   get /api/django/sav/tickets/{id}/pieces/: ordering search
   get /api/django/sav/tickets/{id}/prets-equipement/: ordering search
@@ -10185,11 +10238,13 @@ query_params:
   get /api/v1/sav/contrats-maintenance/: a_renouveler client due ordering page page_size search
   get /api/v1/sav/contrats-maintenance/tournee/: lat lng
   get /api/v1/sav/contrats-maintenance/{id}/rapport-pdf/: date
+  get /api/v1/sav/dossiers-fabricant/: equipement reclamation
   get /api/v1/sav/equipements/: categorie client garantie installation marque ordering page page_size produit rebut search statut
   get /api/v1/sav/equipements/etiquettes/: ids public symbology
   get /api/v1/sav/equipements/registre-garanties/: jours
   get /api/v1/sav/equipements/{id}/disponibilite/: debut fin
   get /api/v1/sav/equipements/{id}/downtime/: ordering search
+  get /api/v1/sav/equipements/{id}/historique/: ordering search
   get /api/v1/sav/equipements/{id}/releves-compteur/: ordering search
   get /api/v1/sav/equipes-maintenance/: actif ordering page page_size search
   get /api/v1/sav/insights/sav-fcr/: date_debut date_fin export
@@ -10197,18 +10252,20 @@ query_params:
   get /api/v1/sav/insights/sav-pannes/: date_debut date_fin group_by
   get /api/v1/sav/insights/sav-parts-forecast/: months
   get /api/v1/sav/insights/sav-performance-agent/: date_debut date_fin export
+  get /api/v1/sav/jour-travaille/: date
   get /api/v1/sav/kb-articles/: categorie ordering page page_size produit search
   get /api/v1/sav/problemes/: ordering page page_size search statut
   get /api/v1/sav/problemes/regroupements-suggeres/: fenetre_jours seuil
   get /api/v1/sav/remedes-defaillance/: archived ordering page page_size search
   get /api/v1/sav/reponses-type/: archived canal ordering page page_size search ticket
   get /api/v1/sav/sla-settings/: ordering search
-  get /api/v1/sav/tickets/: annule categorie client equipe equipement installation ordering ouvert page page_size priorite search statut technicien type
+  get /api/v1/sav/tickets/: annule categorie client equipe equipement installation ordering ouvert page page_size priorite search statut technicien type vue
   get /api/v1/sav/tickets/{id}/activites/: ordering search
   get /api/v1/sav/tickets/{id}/checklist/: ordering search
   post /api/v1/sav/tickets/{id}/checklist/: ordering search
   get /api/v1/sav/tickets/{id}/emails/: ordering search
   get /api/v1/sav/tickets/{id}/historique/: ordering search
+  get /api/v1/sav/tickets/{id}/message-client/: ancienne_date cas
   get /api/v1/sav/tickets/{id}/pieces-retirees/: ordering search
   get /api/v1/sav/tickets/{id}/pieces/: ordering search
   get /api/v1/sav/tickets/{id}/prets-equipement/: ordering search
@@ -10449,6 +10506,7 @@ query_params:
   get /api/v1/visites/visites/{id}/photos/{media_id}/fichier/: taille
 components:
 - ARendrePage
+- ARenseignerEnum
 - AbandonMotifEnum
 - Abime
 - AbimesCorps
@@ -10768,6 +10826,7 @@ components:
 - AttacherTicketRequeteRequest
 - Attachment
 - AttenteAbimeEnum
+- AttenteMotifEnum
 - AttentionSummary
 - AttestationConformite
 - AttestationConformiteRequest
@@ -11106,6 +11165,7 @@ components:
 - CapaciteEtatEnum
 - CaptureSourceEnum
 - CardsEnum
+- CasEnum
 - CashFlowBucketAuDela
 - CashFlowBucketCeMois
 - CashFlowBucketCetteSemaine
@@ -11320,7 +11380,10 @@ components:
 - CosPhiSourceEnum
 - CoteAcDcEnum
 - CouleurEnum
+- Couverture
 - CouvertureEnum
+- CouvertureLigne
+- CouvertureTicket
 - CouverturesEnum
 - CreativeAsset
 - CreativeAssetRequest
@@ -11531,6 +11594,7 @@ components:
 - DestinataireMultiRoleEnum
 - DetailActe
 - DetailReponse
+- DeuxGaranties
 - Devis
 - DevisAccepterRequestRequest
 - DevisActionBuckets
@@ -11719,6 +11783,14 @@ components:
 - DossierEtapeCourante
 - DossierExchange
 - DossierExchangeRequest
+- DossierFabricant
+- DossierFabricantEcheance
+- DossierFabricantEtape
+- DossierFabricantGesteEtapeEnum
+- DossierFabricantGesteRequest
+- DossierFabricantPiece
+- DossierFabricantPiecesRequest
+- DossierFabricantRelanceRequest
 - DossierImport
 - DossierImportRequest
 - DossierLien
@@ -12145,6 +12217,8 @@ components:
 - GuardrailConfig
 - GuardrailConfigRequest
 - HandoverPack
+- HistoriqueLigne
+- HistoriqueLigneTypeEnum
 - Holiday
 - HolidayRequest
 - IVCurveCapture
@@ -12309,6 +12383,7 @@ components:
 - LigneDevis
 - LigneDevisRequest
 - LigneDevisVarianteEnum
+- LigneEnum
 - LigneEquipementRequeteRequest
 - LigneFacture
 - LigneFactureFournisseur
@@ -12463,6 +12538,7 @@ components:
 - MetriquesExportReponse
 - MetriquesImportReponse
 - MetriquesPourAgentReponse
+- MiseEnAttenteRequeteRequest
 - MiseEnServiceRequeteRequest
 - MobileHomeRouteReponse
 - MobileHomeRouteRequeteRequest
@@ -14031,10 +14107,12 @@ components:
 - SauvegardeRequeteRequest
 - SavActionsGroupeesReponse
 - SavActionsGroupeesRequeteRequest
+- SavAlarmeOuverte
 - SavAnnulerRequeteRequest
 - SavChecklistInitRequeteRequest
 - SavCloturerDowntimeRequeteRequest
 - SavCloturerRequeteRequest
+- SavCompteursVuesReponse
 - SavCreerDevisReponse
 - SavCreerDevisRequeteRequest
 - SavCreerLeadReponse
@@ -14051,9 +14129,15 @@ components:
 - SavFileAttenteEquipe
 - SavFileAttenteReponse
 - SavFusionnerRequeteRequest
+- SavGardeAppareilLie
+- SavGardeLigne
+- SavGardesAppareil
+- SavJourTravaille
 - SavLienClientReponse
 - SavLogAppelReponse
 - SavLogAppelRequeteRequest
+- SavMessageClient
+- SavMessageClientTrace
 - SavMessagePublic
 - SavMettreAuRebutRequeteRequest
 - SavNePlusSuivreReponse
@@ -14086,6 +14170,7 @@ components:
 - SavProblemeRegroupementsResponse
 - SavProblemeTicketLigne
 - SavProblemeTicketsResponse
+- SavPublicLienValide
 - SavPublicSatisfactionReponse
 - SavPublicSatisfactionRequeteRequest
 - SavPublicSignalerReponse
@@ -14094,6 +14179,7 @@ components:
 - SavReaffecterEquipeRequeteRequest
 - SavRegistreGaranties
 - SavRegistreParc
+- SavReglesADistance
 - SavReleveCompteurReponse
 - SavReleveCompteurRequeteRequest
 - SavReleveTicketGenere
@@ -14347,6 +14433,8 @@ components:
 - SuiviEmail
 - SuiviPush
 - SuiviReprise
+- Supervision
+- SupervisionEtatEnum
 - SupprimerLigneConsommationRequeteRequest
 - SupprimerMemoRequeteRequest
 - SupprimerPhotoRequeteRequest
@@ -14958,6 +15046,7 @@ components:
 - _CorpsImportRequest
 - _DecisionGabaritRequest
 - _DecisionGabaritStatutApprobationEnum
+- _DecisionRequest
 - _DefautsRoleRequest
 - _Demarrage
 - _DernierComptage
@@ -14965,6 +15054,7 @@ components:
 - _Etape
 - _EtapeCleEnum
 - _EtatCanauxRequest
+- _FabricantRequest
 - _Fait
 - _Import
 - _ImportAnnule
@@ -14975,8 +15065,11 @@ components:
 - _Lieux
 - _LigneACorriger
 - _LigneServie
+- _OuvertureRequest
+- _PriseRequest
 - _ReglageEventTypeEnum
 - _ReglageRequest
 - _ReglagesRequest
 - _ResoudreRequeteRequest
+- _RetourRequest
 - _TransitionRequeteRequest

@@ -25,7 +25,7 @@ vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMo
 }))
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { ticketStore, TICKET_BASE } from './__tests__/ticketDetailMocks.js'
 
 describe('TicketDetail — ASAV51 catalogue complet', () => {

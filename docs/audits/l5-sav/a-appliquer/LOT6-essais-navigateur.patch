@@ -1,0 +1,57 @@
+diff --git a/frontend/e2e/acceptation/asav2.spec.js b/frontend/e2e/acceptation/asav2.spec.js
+index 411079118c..3282c63c70 100644
+--- a/frontend/e2e/acceptation/asav2.spec.js
++++ b/frontend/e2e/acceptation/asav2.spec.js
+@@ -261,8 +261,9 @@ etape('P122.1', ['ASAV122'], async ({ page }) => {
+   const contrat = await lireJson(await page.request.post(`${SAV}/contrats-maintenance/`, {
+     data: { client: client.id, installation: inst.id, date_debut: isoDansJours(-20), duree_mois: 12, actif: true, deplacements_inclus_an: 1 },
+   }), 'contrat')
+-  const t1 = await tk(-5)
+-  const t2 = await tk(-1)
++  // Même jour : le droit se compte par année civile, deux dates à cheval sur le 1er janvier ne se consomment pas.
++  const t1 = await tk(0)
++  const t2 = await tk(0)
+   for (const t of [t0, t1, t2]) await ajouterPiece(page.request, t.id, produit.id)
+   const facturer = async (t, decision) => {
+     await trancherCouverture(page.request, t.id, decision)
+diff --git a/frontend/e2e/acceptation/asav3.spec.js b/frontend/e2e/acceptation/asav3.spec.js
+index e710dc4a5f..233f430dca 100644
+--- a/frontend/e2e/acceptation/asav3.spec.js
++++ b/frontend/e2e/acceptation/asav3.spec.js
+@@ -66,6 +66,13 @@ client_co = Ticket.objects.get(pk=${doublon.id}).company_id
+ TicketChecklistItem.objects.create(company_id=client_co, ticket_id=${doublon.id}, cle='mc4_${m}', libelle='${libelle}')
+ sortie(1)`)
+   await page.goto(`/sav?id=${principal.id}`)
++  // Sections repliées de la fiche : on ouvre celles que l'étape lit.
++  const deplier = async () => {
++    for (const titre of ['Pièces jointes et étiquettes', 'Checklist de maintenance', 'Actions avancées']) {
++      await page.locator('summary').filter({ hasText: titre }).click({ timeout: 60_000 })
++    }
++  }
++  await deplier()
+   await expect(page.getByText('Fusionner un ticket doublon'), 'la fiche du principal').toBeVisible({ timeout: 60_000 })
+   await expect(page.getByText(nomPhoto), 'avant : aucune pièce du doublon').toHaveCount(0)
+   await expect(page.getByText(libelle), 'avant : aucun item du doublon').toHaveCount(0)
+@@ -78,6 +85,7 @@ sortie(1)`)
+   await expect(page.getByText(nomPhoto).first(), 'la photo apparaît sans recharger').toBeVisible({ timeout: 30_000 })
+   await expect(page.getByText(libelle).first(), 'l\'item apparaît sans recharger').toBeVisible({ timeout: 30_000 })
+   await page.reload()
++  await deplier()
+   await expect(page.getByText(nomPhoto).first(), 'persistance : photo').toBeVisible({ timeout: 30_000 })
+   await expect(page.getByText(libelle).first(), 'persistance : item').toBeVisible({ timeout: 30_000 })
+   suivi.verifie(5)
+diff --git a/frontend/e2e/acceptation/asav5.spec.js b/frontend/e2e/acceptation/asav5.spec.js
+index e67f71b863..aaa9746dc0 100644
+--- a/frontend/e2e/acceptation/asav5.spec.js
++++ b/frontend/e2e/acceptation/asav5.spec.js
+@@ -199,7 +199,9 @@ etape('P99.2b', ['ASAV99'], async ({ page }) => {
+     const tk = await creerTicket(r, { client: client.id, date_ouverture: isoDansJours(-20) })
+     const urg = await lireJson(await r.patch(`${SAV}/tickets/${tk.id}/`, { data: { priorite: 'urgente' } }), 'urgente')
+     expect(urg.sla_due_at, 'échéance d\'origine (ouverture + 1 j)').toBe(isoDansJours(-19))
+-    for (const a of ['demarrer', 'resoudre']) await lireJson(await r.post(`${SAV}/tickets/${tk.id}/${a}/`, { data: {} }), a)
++    for (const [a, data] of [['demarrer', {}], ['resoudre', { motif_cause: 'essai', motif_remede: 'essai' }]]) {
++      await lireJson(await r.post(`${SAV}/tickets/${tk.id}/${a}/`, { data }), a)
++    }
+     const res = await lireTicket(r, tk.id)
+     expect(res.date_resolution, 'résolu : date posée par le serveur').toBe(isoDansJours(0))
+     const rouvert = await lireJson(await r.post(`${SAV}/tickets/${tk.id}/reouvrir/`, { data: {} }), 'réouverture')

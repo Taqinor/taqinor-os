@@ -268,7 +268,8 @@ TRANSITION_TICKET = AgentAction(
         "seulement à planifier et à rouvrir, si la notification SAV est "
         "allumée, et jamais hors de la fenêtre d'envoi (8 h 30, jours "
         "ouvrés : refus). Ne pas utiliser pour : résoudre (sav.ticket."
-        "resoudre) ni clôturer sans facture (écran SAV). Exemple : « passe le "
+        "resoudre), clôturer sans cause ni remède posés (refus) ni clôturer sans "
+        "facture (écran SAV). Exemple : « passe le "
         "ticket 88 en planifié » → id=88, vers=planifier. Résultat : le "
         "ticket ; relire sav.ticket.fiche ; 409 nommant l'écran si refusé."
     ),
@@ -296,8 +297,9 @@ RESOUDRE_TICKET = AgentAction(
     key='sav.ticket.resoudre',
     label='Résoudre un ticket SAV (le client est prévenu si le réglage SAV est allumé)',
     description=(
-        "Sert à : résoudre, après confirmation, un ticket SAV en cours (canal "
-        "à distance ou sur site). Le client est prévenu si la notification SAV "
+        "Sert à : résoudre, après confirmation, un ticket SAV en cours dont la "
+        "cause et le remède sont déjà posés, sinon refus (canal à distance "
+        "ou sur site). Le client est prévenu si la notification SAV "
         "est allumée, jamais hors de la fenêtre d'envoi (8 h 30, jours "
         "ouvrés : refus). Ne pas utiliser pour : clôturer ou rouvrir "
         "(sav.ticket.transition). Exemple : « le ticket 88 est réglé à "

@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- décisions supposées : D2 -->
+<!-- Proposition /e/:token (QR collé sur l'appareil, XS-F18). Type d'appareil seulement : ni nom, ni adresse, ni numéro de série, ni date de pose. Lien mort : le message remplace le formulaire dès l'ouverture. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Signaler une panne - TAQINOR</title>
+<style>
+:root{--fond:#f6f8fc;--carte:#fff;--texte:#0c1335;--second:#3f4a6e;--legende:#5a6488;--bord:#dde3f0;--champ:#d2d9ea;
+--focus:#2342b5;--or:#e8b54a;--or-texte:#1a1505;--succes:#2f7a3f;--attention:#c8870f;--erreur:#b3402a;
+--doux-info:#eef2fb;--doux-attention:#fdf8ec;--doux-erreur:#fbeee9;--doux-succes:#edf6ef;
+--ombre:0 8px 24px rgba(12,19,53,.07),0 1px 2px rgba(12,19,53,.06)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--fond)}
+body{font:16px/1.4 'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--texte);
+max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+h1,h2,.marque{font-family:'Archivo',system-ui,sans-serif}
+h1{font-size:24px;line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+p{text-wrap:pretty}
+h2{font-size:16px;line-height:1.3}
+.detail{font-size:14px;line-height:1.4;color:var(--legende)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 16px;min-height:52px}
+.marque{font-weight:800;letter-spacing:.16em;font-size:16px}
+main{flex:1;display:flex;flex-direction:column;gap:10px;padding:0 16px 12px}
+.carte{background:var(--carte);border:1px solid var(--bord);border-radius:16px;box-shadow:var(--ombre);padding:14px 16px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button,a.btn,input,textarea{font:inherit;color:inherit}
+button,a.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:10px;
+border:1px solid var(--champ);background:var(--carte);font-weight:600;text-decoration:none;cursor:pointer;padding:0 14px}
+button[data-or],a.btn[data-or]{background:var(--or);border-color:var(--or);color:var(--or-texte);min-height:54px;font-weight:700}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+footer{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;padding:10px 16px 14px;
+background:var(--carte);border-top:1px solid var(--bord)}
+.centre{text-align:center}
+.num{font-variant-numeric:tabular-nums}
+
+header a.btn{padding:0 14px}
+.appareil{display:flex;gap:12px;align-items:center;padding:12px 14px}
+.appareil .pic{width:44px;height:44px;border-radius:10px;background:var(--doux-info);color:var(--focus);display:grid;place-items:center;flex:none}
+.appareil .pic svg{width:24px;height:24px}
+.appareil strong{display:block;line-height:1.3}
+.bloc{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+label,legend{font-weight:700}
+fieldset{border:0}
+legend{margin-bottom:8px}
+.puces{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.puces button{font-weight:500;line-height:1.25;padding:6px 8px;text-align:center;min-height:56px;gap:6px}
+.puces span{text-wrap:balance}
+.puces button[aria-pressed="true"]{background:var(--doux-info);border:2px solid var(--focus);color:var(--focus);font-weight:700}
+.puces svg{width:16px;height:16px;stroke-width:2.4}
+textarea,input{width:100%;border:1px solid var(--champ);border-radius:10px;background:var(--carte);padding:12px}
+textarea{resize:none;height:124px}
+input{height:52px}
+::placeholder{color:var(--legende)}
+.photo{border-style:dashed;border-color:#8d96b4}
+.photo span.detail{font-weight:400}
+main{padding-bottom:14px}
+h1{margin-bottom:2px}
+</style>
+</head>
+<body>
+<header>
+  <span class="marque">TAQINOR</span>
+  <a class="btn" href="tel:+212661850410" aria-label="Appeler TAQINOR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.500h3l1.5 4.500-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2C11 19.500 4.500 13 4.500 5.500a2 2 0 0 1 2-2z"/></svg>Appeler</a>
+</header>
+<main>
+  <h1>Signaler une panne</h1>
+  <section class="carte appareil" aria-label="Appareil concerné">
+    <span class="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 7.500h6M12.5 11l-2 3h3l-2 3"/></svg></span>
+    <p><strong>Onduleur hybride</strong></p>
+  </section>
+
+  <div class="bloc">
+    <label for="desc">Que se passe-t-il&nbsp;?</label>
+    <div class="puces" role="group" aria-label="Problèmes fréquents">
+      <button type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>L'appareil est éteint</span></button><button type="button" aria-pressed="false"><span>Il ne produit plus</span></button><button type="button" aria-pressed="false"><span>Voyant rouge ou code d'erreur</span></button><button type="button" aria-pressed="false"><span>Bruit ou odeur inhabituels</span></button>
+    </div>
+    <textarea id="desc" placeholder="Ajoutez un détail, un code affiché…"></textarea>
+    <button type="button" class="photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.500h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Ajouter une photo <span class="detail">(facultatif)</span></button>
+  </div>
+
+  <div class="bloc">
+    <label for="tel">Votre téléphone, pour vous rappeler</label>
+    <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Votre numéro">
+  </div>
+</main>
+<footer>
+  <button type="submit" data-or>Envoyer ma demande</button>
+  <p class="detail centre">Vous recevez un numéro de demande, puis nous vous rappelons.</p>
+</footer>
+</body>
+</html>

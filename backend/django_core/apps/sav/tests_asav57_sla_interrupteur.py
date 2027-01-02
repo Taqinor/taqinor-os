@@ -49,7 +49,7 @@ class SlaInterrupteurTests(TestCase):
     def _notifs(self, ticket):
         return Notification.objects.filter(
             company=self.company, event_type=EventType.SAV_TICKET_BREACHING,
-            link=f'/sav/tickets/{ticket.pk}').count()
+            link=f'/sav?id={ticket.pk}').count()
 
     def test_echeance_sans_notification(self):
         due = compute_sla_due_at(

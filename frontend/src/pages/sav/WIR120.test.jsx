@@ -35,7 +35,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 // (useHasPermission → useSelector) : il lui faut donc un store redux.
 function makeStore(permissions = []) {
   return configureStore({
-    reducer: { auth: (state = { role_nom: 'Responsable', permissions }) => state },
+    reducer: { auth: (state = { role_nom: 'Responsable', role: 'responsable', permissions }) => state },
   })
 }
 function renderPage() {

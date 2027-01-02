@@ -49,6 +49,8 @@ import {
 } from '../../ui'
 import { BandeauListePasAJour, BoutonExportExcel, CollapsibleSection, ErreurChargement, OptionsChantier, SqueletteListe, ScannerQrPleinEcran } from './SavCommun'
 import SelectStatutEquipement from '../../features/sav/SelectStatutEquipement'
+import EquipementSuivi from '../../components/sav/EquipementSuivi'
+import { STYLE_FICHE } from '../../components/sav/ficheEquipementStyle'
 
 const formatDateFR = (iso) => {
   if (!iso) return '—'
@@ -237,7 +239,9 @@ function EquipementDetailCorps({ equipement, onClose, onSaved }) {
 
   return (
     <Sheet open onOpenChange={(o) => { if (!o) confirmLeaveIfDirty(dirty).then((ok) => ok && onClose()) }}>
-      <SheetContent side="right" className="w-[min(34rem,calc(100%-2rem))] sm:max-w-lg">
+      {/* Ouvrir la fiche ne sélectionne plus le texte du premier champ : le focus va au panneau. */}
+      <SheetContent side="right" className={`w-[min(34rem,calc(100%-2rem))] sm:max-w-lg ${STYLE_FICHE}`}
+                    onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.focus() }}>
         <SheetHeader>
           <SheetTitle>Équipement — {equipement.produit_nom ?? ''}</SheetTitle>
           <SheetDescription>
@@ -261,6 +265,8 @@ function EquipementDetailCorps({ equipement, onClose, onSaved }) {
             )}
           </div>
         )}
+
+        <EquipementSuivi equipementId={equipement.id} dirty={dirty} />
 
         <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-5">
           <FormSection title="Identité">
@@ -342,20 +348,22 @@ function EquipementDetailCorps({ equipement, onClose, onSaved }) {
             )}
           </FormSection>
 
-          <FormSection title="Suivi">
+          <FormSection title="Suivi"
+                       description={codeRebut ? undefined : 'Lecture seule : votre compte ne gère pas les équipements.'}>
             <FormField label="Numéro de série" fullWidth>
-              <Input value={fields.numero_serie}
+              <Input value={fields.numero_serie} readOnly={!codeRebut}
                      onChange={(e) => set('numero_serie', e.target.value)} />
             </FormField>
             <FormField label="Date de pose">
-              <Input type="date" value={fields.date_pose ?? ''}
+              <Input type="date" value={fields.date_pose ?? ''} readOnly={!codeRebut}
                      onChange={(e) => set('date_pose', e.target.value)} />
             </FormField>
             <FormField label="Statut">
-              <SelectStatutEquipement value={fields.statut} onValueChange={(v) => set('statut', v)} />
+              <SelectStatutEquipement value={fields.statut} disabled={!codeRebut}
+                                      onValueChange={(v) => set('statut', v)} />
             </FormField>
             <FormField label="Note" fullWidth>
-              <Textarea rows={2} value={fields.note ?? ''}
+              <Textarea rows={2} value={fields.note ?? ''} readOnly={!codeRebut}
                         onChange={(e) => set('note', e.target.value)} />
             </FormField>
           </FormSection>

@@ -178,7 +178,9 @@ def scan_sla_pre_alerts_and_escalations_quotidien():
                 'sav.scan_sla_pre_alerts_and_escalations: exécution '
                 'concurrente ignorée (verrou tenu)')
             return {'skipped': True}
-        return scan_sla_pre_alerts_and_escalations()
+        resultat = scan_sla_pre_alerts_and_escalations()
+        resultat['prets_en_retard'] = scan_prets_en_retard()
+        return resultat
 
 
 # ── NTSRV38 — Beat au quart d'heure pour FG81 (violation SLA) ───────────────
@@ -252,6 +254,7 @@ def scan_sla_breaches():
 
     Appelé par le scan journalier (management command ou Celery-beat).
     Aucune modification si sla_breach_enabled est False pour la société."""
+    from .selectors_assistant import LIEN_TICKET
     from apps.notifications.sweeps import _notify_user_or_managers
     from apps.notifications.types_evenements import EventType
 
@@ -301,11 +304,16 @@ def scan_sla_breaches():
                 f'SLA dépassé — {ticket.reference}',
                 (f'Le ticket {ticket.reference} a dépassé son délai SLA '
                  f'({ticket.sla_due_at.strftime("%d/%m/%Y")}).'),
-                f'/sav/tickets/{ticket.pk}')
+                LIEN_TICKET.format(ticket.pk))
     return updated
 
 
 # ── NTSRV12 — Paliers d'escalade SLA configurables (étend XSAV6) ────────────
+
+# Parqué, D12 : aucun écran ne règle les paliers. Modèle et données gardés ;
+# passer à True pour les rallumer.
+PALIERS_ESCALADE_ACTIFS = False
+
 
 def _paliers_escalade_par_company(company_ids):
     """NTSRV12 — ``{company_id: [EscaladeSlaNiveau ordonnés]}`` en UNE requête.
@@ -315,7 +323,7 @@ def _paliers_escalade_par_company(company_ids):
     from .models import EscaladeSlaNiveau
 
     ids = {cid for cid in company_ids if cid is not None}
-    if not ids:
+    if not ids or not PALIERS_ESCALADE_ACTIFS:
         return {}
     par_company = {}
     for palier in (EscaladeSlaNiveau.objects
@@ -357,6 +365,7 @@ def _notifier_paliers(ticket, paliers, due_effectif, today):
     ``échéance + N jours`` — JAMAIS avant. IDEMPOTENT : l'id du palier est
     mémorisé sur le ticket (``sla_escalade_paliers_notifies``), donc le
     balayage du lendemain ne le rejoue pas."""
+    from .selectors_assistant import LIEN_TICKET
     from apps.notifications.types_evenements import EventType
     from apps.notifications.services import notify
 
@@ -381,7 +390,7 @@ def _notifier_paliers(ticket, paliers, due_effectif, today):
                 body=(f'Le ticket {ticket.reference} a atteint le palier '
                       f'{libelle} après son échéance SLA '
                       f'({due_effectif.strftime("%d/%m/%Y")}).'),
-                link=f'/sav/tickets/{ticket.pk}',
+                link=LIEN_TICKET.format(ticket.pk),
                 company=ticket.company,
             )
         deja.append(palier.pk)
@@ -414,7 +423,9 @@ def scan_sla_pre_alerts_and_escalations():
     notifications ordonnées, ex. J+0 → responsable, J+1 → direction), chacune
     idempotente via ``Ticket.sla_escalade_paliers_notifies``. AUCUN palier
     configuré = comportement XSAV6 strictement inchangé.
+    Parqué, D12 : voir ``PALIERS_ESCALADE_ACTIFS``.
     """
+    from .selectors_assistant import LIEN_TICKET
     from authentication.selectors import active_company_ids
 
     from apps.notifications.services import notify, resolve_recipients
@@ -463,7 +474,7 @@ def scan_sla_pre_alerts_and_escalations():
                     title=f'SLA bientôt dépassé — {ticket.reference}',
                     body=(f'Le ticket {ticket.reference} approche son '
                           f'échéance SLA ({due_effectif.strftime("%d/%m/%Y")}).'),
-                    link=f'/sav/tickets/{ticket.pk}',
+                    link=LIEN_TICKET.format(ticket.pk),
                     company=ticket.company,
                 )
                 ticket.sla_pre_alert_notifiee = True
@@ -494,7 +505,7 @@ def scan_sla_pre_alerts_and_escalations():
                     body=(f'Le ticket {ticket.reference} a dépassé son '
                           f'échéance SLA ({due_effectif.strftime("%d/%m/%Y")}) '
                           'et requiert une attention immédiate.'),
-                    link=f'/sav/tickets/{ticket.pk}',
+                    link=LIEN_TICKET.format(ticket.pk),
                     company=ticket.company,
                 )
             ticket.sla_escalade_notifiee = True
@@ -502,6 +513,47 @@ def scan_sla_pre_alerts_and_escalations():
             escalations += 1
 
     return {'pre_alerts': pre_alerts, 'escalations': escalations}
+
+
+# ── XSAV27 — Prêts d'équipement en retard ────────────────────────────────────
+
+def scan_prets_en_retard():
+    """XSAV27 — signale UNE fois chaque prêt en cours dont la date de retour
+    prévue est dépassée (drapeau ``alerte_depassement_notifiee``) : au
+    technicien du ticket, sinon aux responsables. Renvoie le nombre de prêts
+    signalés."""
+    from authentication.models import Company
+    from authentication.selectors import active_company_ids
+
+    from apps.notifications.sweeps import _notify_user_or_managers
+    from apps.notifications.types_evenements import EventType
+    from .models import PretEquipement
+    from .selectors_assistant import LIEN_TICKET
+    from .services import prets_en_retard
+
+    signales = 0
+    # Sociétés actives ayant au moins un prêt en cours non signalé.
+    societes = Company.objects.filter(
+        id__in=active_company_ids(),
+        prets_equipement__statut=PretEquipement.Statut.EN_COURS,
+        prets_equipement__alerte_depassement_notifiee=False,
+    ).distinct()
+    for company in societes:
+        for pret in prets_en_retard(company):
+            if pret.alerte_depassement_notifiee:
+                continue
+            ticket = pret.ticket
+            _notify_user_or_managers(
+                ticket.technicien_responsable, company,
+                EventType.SAV_ACTIVITE_DUE,
+                f'Prêt en retard — {ticket.reference}',
+                (f"L'équipement prêté sur le ticket {ticket.reference} devait "
+                 f'revenir le {pret.date_retour_prevue.strftime("%d/%m/%Y")}.'),
+                LIEN_TICKET.format(ticket.pk))
+            pret.alerte_depassement_notifiee = True
+            pret.save(update_fields=['alerte_depassement_notifiee'])
+            signales += 1
+    return signales
 
 
 # ── XSAV24 — Auto-clôture des tickets résolus dormants ───────────────────────
@@ -518,10 +570,9 @@ def scan_auto_cloture_tickets_resolus():
     par erreur. IDEMPOTENT : un ticket déjà CLÔTURÉ n'est plus repris par le
     sweep suivant (il ne filtre que sur ``statut=RESOLU``).
 
-    Notification client optionnelle réutilisée via XSAV4
-    (``notify_ticket_transition``, best-effort, n'envoie rien sans le toggle
-    société ``notifications_client_sav`` — indépendant du toggle
-    ``auto_cloture_jours``)."""
+    AUCUN message au client à la clôture (``STATUT_TO_CLE`` n'a pas de
+    ``cloture``) ; les suiveurs internes sont prévenus par le service de
+    transition."""
     from authentication.selectors import active_company_ids
 
     from . import activity
@@ -556,8 +607,8 @@ def scan_auto_cloture_tickets_resolus():
             continue
 
         # ASAV33 — la clôture passe par LE service gardé (graphe, garde
-        # YSERV2 des interventions ouvertes, suiveurs, ARC34, notification
-        # client XSAV4) ; un refus laisse le ticket résolu.
+        # YSERV2 des interventions ouvertes, suiveurs, ARC34 ; aucun message
+        # client à la clôture) ; un refus laisse le ticket résolu.
         try:
             appliquer_transition_ticket(ticket, Ticket.Statut.CLOTURE, None)
         except TransitionTicketRefusee as exc:

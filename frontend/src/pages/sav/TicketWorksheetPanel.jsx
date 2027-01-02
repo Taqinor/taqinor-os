@@ -6,6 +6,9 @@ import {
 import savApi from '../../api/savApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { AvisMontantReserve } from './SavCommun'
+import PointEntretien from '../../components/sav/PointEntretien'
+import { ETATS_POINT } from '../../components/sav/etatsPoint'
+import { formatDate } from '../../lib/format'
 
 /* ============================================================================
    WIR119 — Panneau de saisie de la feuille de maintenance (worksheet) sur le
@@ -54,6 +57,25 @@ function ChampInput({ champ, value, onChange, disabled, feuille }) {
       />
       <AvisMontantReserve reponse={feuille} champ={champ.cle} />
     </div>
+  )
+}
+
+// D6 / XS-F19 — la même ligne à la dernière feuille complétée du même chantier
+// et du même modèle, avec SA date (rien quand il n'y avait rien).
+function Avant({ champ, precedente }) {
+  const v = precedente?.valeurs?.[champ.cle]
+  let texte = ''
+  if (champ.type === 'point') {
+    const etat = ETATS_POINT.find(([cle]) => cle === v?.etat)?.[1]
+    if (etat) texte = [etat, v.mesure].filter((x) => x !== undefined && x !== '').join(', ')
+  } else if (champ.type === 'mesure' && v !== undefined && v !== null && v !== '') {
+    texte = champ.unite ? `${v} ${champ.unite}` : String(v)
+  }
+  if (!texte) return null
+  return (
+    <p className="text-xs text-muted-foreground">
+      Le {formatDate(precedente.complete_le)} : {texte}
+    </p>
   )
 }
 
@@ -240,11 +262,22 @@ export default function TicketWorksheetPanel({ ticketId }) {
 
       <div className="flex flex-col gap-3">
         {champs.map((champ) => (
-          <ChampInput key={champ.cle} champ={champ}
-            value={valeurs[champ.cle]}
-            disabled={busy || worksheet.complete}
-            feuille={worksheet}
-            onChange={(v) => setValeurs((prev) => ({ ...prev, [champ.cle]: v }))} />
+          <div key={champ.cle} className="flex flex-col gap-1">
+            {champ.type === 'point' ? (
+              <PointEntretien champ={champ} ticketId={ticketId}
+                value={valeurs[champ.cle]}
+                disabled={busy || worksheet.complete}
+                feuille={worksheet}
+                onChange={(maj) => setValeurs((prev) => ({ ...prev, [champ.cle]: maj(prev[champ.cle]) }))} />
+            ) : (
+              <ChampInput champ={champ}
+                value={valeurs[champ.cle]}
+                disabled={busy || worksheet.complete}
+                feuille={worksheet}
+                onChange={(v) => setValeurs((prev) => ({ ...prev, [champ.cle]: v }))} />
+            )}
+            <Avant champ={champ} precedente={worksheet.precedente} />
+          </div>
         ))}
         {champs.length === 0 && (
           <p className="text-sm text-muted-foreground">Ce modèle n'a aucun champ défini.</p>
@@ -265,7 +298,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
             Enregistrer
           </Button>
           <Button type="button" loading={busy} disabled={busy} onClick={marquerComplete}>
-            Marquer complétée
+            {champs.some((c) => c.type === 'point') ? 'Terminer la visite' : 'Marquer complétée'}
           </Button>
         </div>
       )}

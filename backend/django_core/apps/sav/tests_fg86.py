@@ -14,16 +14,20 @@ Couvre :
 Run :
     docker compose exec django_core python manage.py test apps.sav.tests_fg86 -v 2
 """
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.parametres.models import CompanyProfile
 from apps.sav.models import Ticket, TicketActivity
 
 User = get_user_model()
@@ -299,3 +303,147 @@ class TestCompanyScopePreserved(TestCase):
         resp = api.get(
             f'/api/django/sav/tickets/{self.t2.pk}/lien-client/')
         self.assertIn(resp.status_code, [403, 404])
+
+
+class SuiviClientD2Test(TestCase):
+    """L5 SAV — D2 / XS-F2 : étapes, attente, date, contact, extinction."""
+
+    URL = '/api/django/public/sav/ticket/{}/'
+    CLES = {
+        'messages', 'peut_repondre',
+        'reference', 'statut', 'date_modification', 'statut_display', 'annule',
+        'fusionne_dans_reference', 'csat_detaille_actif', 'societe', 'etapes',
+        'prochaine_date', 'attente_motif', 'contact',
+    }
+
+    def setUp(self):
+        cache.clear()
+        self.company = make_company('fg86-d2', 'FG86 D2 Co')
+        self.user = make_user('fg86_d2_admin', self.company)
+        self.user.first_name = 'Prenomtech'
+        self.user.save(update_fields=['first_name'])
+        inst, client = make_installation(self.company, 'd2')
+        self.ticket = make_ticket(self.company, self.user, inst, client, 'D2')
+        Ticket.objects.filter(pk=self.ticket.pk).update(
+            technicien_responsable=self.user)
+        self.token = self.ticket.ensure_share_token()
+        self.anon = APIClient()
+        self.today = timezone.localdate()
+
+    def _maj(self, **champs):
+        Ticket.objects.filter(pk=self.ticket.pk).update(**champs)
+
+    def _get(self):
+        return self.anon.get(self.URL.format(self.token))
+
+    def _passage(self, statut, il_y_a=0, field='statut'):
+        ligne = TicketActivity.objects.create(
+            company=self.company, ticket=self.ticket, user=self.user,
+            kind=TicketActivity.Kind.MODIFICATION, field=field,
+            new_value=Ticket.Statut(statut).label)
+        TicketActivity.objects.filter(pk=ligne.pk).update(
+            created_at=timezone.now() - timedelta(days=il_y_a))
+
+    def test_cles_servies_exactement(self):
+        data = self._get().json()
+        self.assertEqual(set(data), self.CLES)
+        self.assertEqual([e['cle'] for e in data['etapes']],
+                         ['recue', 'prise_en_charge', 'intervention', 'resolu'])
+        for etape in data['etapes']:
+            self.assertEqual(set(etape), {'cle', 'etat', 'date'})
+        self.assertEqual(set(data['contact']), {'telephone', 'lien_whatsapp'})
+        self.assertNotIn('Prenomtech', str(data))
+        self.assertNotIn('999.99', str(data))
+
+    def test_etapes_des_cinq_statuts(self):
+        attendu = {
+            'nouveau': ['fait', 'a_venir', 'a_venir', 'a_venir'],
+            'planifie': ['fait', 'fait', 'en_cours', 'a_venir'],
+            'en_cours': ['fait', 'fait', 'en_cours', 'a_venir'],
+            'resolu': ['fait', 'fait', 'fait', 'fait'],
+            'cloture': ['fait', 'fait', 'fait', 'fait'],
+        }
+        for statut, etats in attendu.items():
+            self._maj(statut=statut)
+            data = self._get().json()
+            self.assertEqual([e['etat'] for e in data['etapes']], etats, statut)
+
+    def test_etapes_datees_par_l_historique(self):
+        self._maj(statut='resolu', date_resolution=self.today)
+        self._passage('planifie', il_y_a=3)
+        self._passage('en_cours', il_y_a=2)
+        dates = [e['date'] for e in self._get().json()['etapes']]
+        self.assertEqual(dates[1:], [
+            (self.today - timedelta(days=3)).isoformat(),
+            (self.today - timedelta(days=2)).isoformat(),
+            self.today.isoformat()])
+
+    def test_chaque_motif_d_attente(self):
+        retour = self.today + timedelta(days=4)
+        for motif in ('client', 'piece', 'fabricant', 'retour'):
+            self._maj(statut='en_cours', attente_motif=motif,
+                      attente_retour_le=retour)
+            data = self._get().json()
+            self.assertEqual(data['attente_motif'], motif)
+            self.assertEqual(data['prochaine_date'],
+                             {'type': 'point', 'date': retour.isoformat()})
+        self._maj(attente_motif=None, attente_retour_le=None,
+                  en_attente_client=True)
+        self.assertEqual(self._get().json()['attente_motif'], 'client')
+        self._maj(statut='resolu', attente_motif='piece')
+        self.assertIsNone(self._get().json()['attente_motif'])
+
+    def test_prochaine_date(self):
+        self.assertIsNone(self._get().json()['prochaine_date'])
+        demain = self.today + timedelta(days=1)
+        self._maj(date_tournee=demain, attente_motif='piece',
+                  attente_retour_le=self.today + timedelta(days=9))
+        self.assertEqual(self._get().json()['prochaine_date'],
+                         {'type': 'rendez_vous', 'date': demain.isoformat()})
+        self._maj(date_tournee=self.today - timedelta(days=1),
+                  attente_motif=None, attente_retour_le=None)
+        self.assertIsNone(self._get().json()['prochaine_date'])
+
+    def test_note_interne_ne_bouge_pas_la_derniere_mise_a_jour(self):
+        avant = self._get().json()['date_modification']
+        TicketActivity.objects.create(
+            company=self.company, ticket=self.ticket, user=self.user,
+            kind=TicketActivity.Kind.NOTE, body='Note interne')
+        self._maj(date_modification=timezone.now() + timedelta(days=1),
+                  description='retouche interne')
+        self.assertEqual(self._get().json()['date_modification'], avant)
+        self._passage('en_cours')
+        self.assertNotEqual(self._get().json()['date_modification'], avant)
+
+    def test_lien_eteint_90_jours_apres_cloture_puis_revit(self):
+        inconnu = self.anon.get(self.URL.format('jeton-inconnu'))
+        self._maj(statut='cloture', date_resolution=self.today - timedelta(days=200))
+        self._passage('cloture', il_y_a=89)
+        self.assertEqual(self._get().status_code, 200)
+        TicketActivity.objects.filter(ticket=self.ticket).update(
+            created_at=timezone.now() - timedelta(days=91))
+        eteint = self._get()
+        self.assertEqual(eteint.status_code, 404)
+        self.assertEqual(eteint.json(), inconnu.json())
+        note = self.anon.post(
+            self.URL.format(self.token) + 'satisfaction/', {'note': 5},
+            format='json')
+        self.assertEqual(note.status_code, 404)
+        self._maj(statut='en_cours')
+        self.assertEqual(self._get().status_code, 200)
+
+    def test_sans_historique_la_date_de_resolution_fait_foi(self):
+        self._maj(statut='cloture', date_resolution=self.today - timedelta(days=91))
+        self.assertEqual(self._get().status_code, 404)
+        self._maj(date_resolution=None)
+        self.assertEqual(self._get().status_code, 200)
+
+    def test_contact_lu_du_profil_et_omis_si_vide(self):
+        self.assertEqual(self._get().json()['contact'],
+                         {'telephone': None, 'lien_whatsapp': None})
+        CompanyProfile.objects.create(
+            company=self.company, nom='FG86 D2 Co', telephone='0612345678')
+        contact = self._get().json()['contact']
+        self.assertEqual(contact['telephone'], '0612345678')
+        self.assertIn('wa.me/212612345678', contact['lien_whatsapp'])
+        self.assertIn(self.ticket.reference, contact['lien_whatsapp'])

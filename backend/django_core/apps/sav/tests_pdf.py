@@ -13,7 +13,10 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation, Intervention
-from apps.sav.models import Ticket
+from apps.roles.models import Role
+from apps.sav.garde_appareil import gardes, html_recu
+from apps.sav.models import Equipement, Ticket
+from apps.stock.models import Produit
 
 User = get_user_model()
 
@@ -97,3 +100,124 @@ class SavReportEndpointTest(TestCase):
         # Le rapport ne contient aucune notion de prix d'achat.
         self.assertNotIn('prix_achat', html)
         self.assertNotIn('marge', html.lower())
+
+
+@patch('apps.ventes.utils.pdf._download', return_value=None)
+class D19GardeAppareilTest(TestCase):
+    """D19 / XS-F22 — appareil du client emporté puis rendu, deux reçus."""
+
+    def setUp(self):
+        self.company = _company(slug='d19-co', nom='D19 Co')
+        self.user = _user(self.company, 'd19_user')
+        self.client_obj = Client.objects.create(
+            nom='Bennani', prenom='Karim', company=self.company)
+        self.ticket = _ticket(
+            self.company, self.client_obj, technicien_responsable=self.user)
+        self.api = self._api(self.user)
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _url(self, suite=''):
+        return f'/api/django/sav/tickets/{self.ticket.pk}/garde-appareil/{suite}'
+
+    def _prendre(self, **corps):
+        corps.setdefault('designation', 'Onduleur 5 kW')
+        return self.api.post(self._url('prendre/'), corps, format='json')
+
+    def _rendre(self):
+        return self.api.post(
+            self._url('rendre/'), {'etat': 'Réparé, propre'}, format='json')
+
+    def test_prendre_puis_rendre(self, _dl):
+        r = self._rendre()
+        self.assertEqual(r.status_code, 409, r.content)
+        r = self._prendre(serie='SN-9', etat='Boîtier rayé')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.data['chez_nous'])
+        self.assertEqual(r.data['gardes'][0]['jours'], 0)
+        self.assertEqual(self._prendre().status_code, 409)
+        # D5 (revue écran) — sans l'état au retour, rien n'est rendu.
+        for corps in ({}, {'etat': ''}, {'etat': '   '}):
+            r = self.api.post(self._url('rendre/'), corps, format='json')
+            self.assertEqual(r.status_code, 400, r.content)
+        r = self._rendre()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data['gardes'][0]['etat'], 'Boîtier rayé')
+        self.assertEqual(r.data['gardes'][0]['etat_retour'], 'Réparé, propre')
+        # D4 — sans nom saisi, l'identifiant ; jamais la société.
+        self.assertEqual(r.data['gardes'][0]['pris_par'], self.user.username)
+        self.assertFalse(r.data['chez_nous'])
+        self.assertIsNotNone(r.data['gardes'][0]['rendu_le'])
+        self.ticket.refresh_from_db()
+        journal = self.ticket.gardes_appareil
+        self.assertEqual(
+            [e['action'] for e in journal], ['prise', 'retour'])
+        self.assertEqual({e['par'] for e in journal}, {self.user.pk})
+        self.assertTrue(all(e['le'] for e in journal))
+
+    def test_jours_gardes(self, _dl):
+        Ticket.objects.filter(pk=self.ticket.pk).update(gardes_appareil=[
+            {'action': 'prise', 'le': '2026-03-01T10:00:00+00:00',
+             'designation': 'Onduleur'},
+            {'action': 'retour', 'le': '2026-03-08T09:00:00+00:00'}])
+        r = self.api.get(self._url())
+        self.assertEqual(r.data['gardes'][0]['jours'], 7)
+
+    def test_sans_designation_refuse(self, _dl):
+        r = self._prendre(designation='')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['designation'], ['Écrivez quel appareil vous emportez.'])
+
+    def test_equipement_lie_fait_foi(self, _dl):
+        equipement = Equipement.objects.create(
+            company=self.company, numero_serie='SN-LIE',
+            produit=Produit.objects.create(
+                company=self.company, nom='Onduleur lié', prix_vente=1))
+        Ticket.objects.filter(pk=self.ticket.pk).update(equipement=equipement)
+        r = self._prendre(designation='Autre chose', serie='FAUX')
+        self.assertEqual(r.data['gardes'][0]['designation'], 'Onduleur lié')
+        self.assertEqual(r.data['gardes'][0]['serie'], 'SN-LIE')
+
+    def test_recus(self, _dl):
+        self._prendre(etat='Boîtier rayé')
+        r = self.api.get(self._url('1/recu/retour/'))
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(self._rendre().status_code, 200)
+        for sens in ('prise', 'retour'):
+            r = self.api.get(self._url(f'1/recu/{sens}/'))
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.content[:4], b'%PDF')
+        self.ticket.refresh_from_db()
+        html = html_recu(self.ticket, gardes(self.ticket)[0], 'retour')
+        self.assertIn('Reçu de retour', html)
+        # Le client signe l'état au RETOUR : celui de la prise n'y est pas.
+        self.assertIn('Réparé, propre', html)
+        self.assertNotIn('Boîtier rayé', html)
+        prise = html_recu(self.ticket, gardes(self.ticket)[0], 'prise')
+        self.assertIn('Boîtier rayé', prise)
+        self.assertNotIn('Réparé, propre', prise)
+        self.assertEqual(html.count('Signature'), 2)
+        for interdit in ('31-08', 'loi ', 'garantie', 'Garantie', 'prix',
+                         'MAD', 'Onduleur en défaut'):
+            self.assertNotIn(interdit, html)
+
+    def test_droit_et_autre_societe(self, _dl):
+        role = Role.objects.create(
+            company=self.company, nom='Lecture D19',
+            permissions=['sav_voir'])
+        lecteur = User.objects.create_user(
+            username='d19_lecteur', password='pw', company=self.company,
+            role=role)
+        api = self._api(lecteur)
+        for suite in ('prendre/', 'rendre/'):
+            self.assertEqual(api.post(self._url(suite)).status_code, 403)
+        autre = self._api(_user(
+            _company(slug='d19-autre', nom='D19 Autre'), 'd19_autre'))
+        for suite in ('prendre/', 'rendre/'):
+            self.assertEqual(autre.post(self._url(suite)).status_code, 404)
+        self.assertEqual(autre.get(self._url()).status_code, 404)
+        self.assertEqual(autre.get(self._url('1/recu/prise/')).status_code, 404)

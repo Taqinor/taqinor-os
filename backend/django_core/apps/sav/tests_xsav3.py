@@ -22,8 +22,12 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.stock.models import Produit
-from apps.installations.models import Installation
+from apps.installations.models import (
+    ConsommationLigne, Installation, Intervention, MaterielConsommation)
 from apps.sav.models import Ticket, PieceConsommee
+from apps.sav.pieces_ticket import lignes_devis_reparation
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, OFFERT, trancher)
 from apps.ventes.models import Devis
 
 User = get_user_model()
@@ -73,6 +77,7 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(Devis.objects.filter(company=self.company).count(), 0)
 
     def test_creer_devis_hors_garantie(self):
+        trancher(self.ticket, **A_PAYER)
         resp = self.api.post(
             f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
             {}, format='json')
@@ -91,6 +96,7 @@ class XSAV3CreerDevisTest(TestCase):
     def test_second_appel_rend_le_devis_existant(self):
         """ACNC33 — un second « Créer un devis » rend le devis déjà lié (200,
         même id), sans second brouillon ni nouveau numéro."""
+        trancher(self.ticket, **A_PAYER)
         url = f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/'
         premier = self.api.post(url, {}, format='json')
         self.assertEqual(premier.status_code, 201, premier.content)
@@ -104,6 +110,7 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(self.ticket.devis_id_ext, premier.data['devis_id'])
 
     def test_prefill_lignes_depuis_pieces_prix_vente(self):
+        trancher(self.ticket, **A_PAYER)
         PieceConsommee.objects.create(
             company=self.company, ticket=self.ticket, produit=self.produit,
             quantite=Decimal('2'), created_by=self.user)
@@ -121,6 +128,39 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(ligne.prix_unitaire, self.produit.prix_vente)
         self.assertNotEqual(ligne.prix_unitaire, self.produit.prix_achat)
 
+    def test_devis_reprend_les_pieces_de_la_facture(self):
+        """ACSV53 — pièces du ticket ET de la fiche d'intervention ; une pièce
+        sans prix de vente reste visible à 0, « (prix à compléter) »."""
+        trancher(self.ticket, **A_PAYER)
+        cable = Produit.objects.create(
+            company=self.company, nom='Câble', sku='CAB-XSAV3',
+            prix_achat=Decimal('7'), prix_vente=Decimal('0'))
+        PieceConsommee.objects.create(
+            company=self.company, ticket=self.ticket, produit=self.produit,
+            quantite=Decimal('1'), created_by=self.user)
+        intervention = Intervention.objects.create(
+            company=self.company, installation=self.inst, ticket=self.ticket,
+            type_intervention='depannage', created_by=self.user)
+        conso = MaterielConsommation.objects.create(
+            company=self.company, intervention=intervention, valide=True)
+        ConsommationLigne.objects.create(
+            company=self.company, consommation=conso, produit=cable,
+            designation=cable.nom, quantite_utilisee=Decimal('3'),
+            stock_applique=True)
+        self.ticket.heures_main_oeuvre = Decimal('2')
+        self.ticket.save(update_fields=['heures_main_oeuvre'])
+        resp = self.api.post(
+            f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
+            {}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        devis = Devis.objects.get(pk=resp.data['devis_id'])
+        lignes = [(li.produit_id, li.designation, li.quantite, li.prix_unitaire)
+                  for li in devis.lignes.order_by('pk')]
+        self.assertEqual(lignes, [
+            (self.produit.id, 'Onduleur Y', Decimal('1'), Decimal('900')),
+            (cable.id, 'Câble (prix à compléter)', Decimal('3'), Decimal('0')),
+        ])
+
     def test_ticket_sous_garantie_bloque_creation(self):
         equip = None
         from apps.sav.models import Equipement
@@ -135,11 +175,13 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(
             self.ticket.sous_garantie_calcule, Ticket.SousGarantie.OUI)
 
+        trancher(self.ticket, **OFFERT)
         resp = self.api.post(
             f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
             {}, format='json')
         # ENF11 : refus d'état (ticket couvert) = 409, pas 400.
         self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIn('Ticket couvert', resp.data['detail'])
         self.ticket.refresh_from_db()
         self.assertIsNone(self.ticket.devis_id_ext)
 
@@ -148,6 +190,7 @@ class XSAV3CreerDevisTest(TestCase):
         négatif) rend 400 ``{lignes: {0: {champ: [msg]}}}`` avant le domaine
         ventes : aucun devis, ``devis_id_ext`` vide ; client inconnu : 404 ;
         lignes valides : 201. Mutant : retirer le contrôle ⇒ échec."""
+        trancher(self.ticket, **A_PAYER)
         url = f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/'
         for champ, valeur in (('quantite', 'abc'), ('prix_unitaire', '-5')):
             ligne = {'produit_id': self.produit.pk, 'quantite': '1',
@@ -178,6 +221,7 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_aucun_prix_achat_expose_dans_reponse(self):
+        trancher(self.ticket, **A_PAYER)
         PieceConsommee.objects.create(
             company=self.company, ticket=self.ticket, produit=self.produit,
             quantite=Decimal('1'), created_by=self.user)
@@ -187,3 +231,55 @@ class XSAV3CreerDevisTest(TestCase):
         self.assertEqual(resp.status_code, 201, resp.content)
         # La réponse de l'action ne contient que devis_id/reference.
         self.assertNotIn('prix_achat', str(resp.data))
+
+
+class MainOeuvreAChiffrerTest(TestCase):
+    """XS-F12 — le devis de réparation annonce la main-d'œuvre, sans prix."""
+
+    setUp = XSAV3CreerDevisTest.setUp
+
+    def _main_oeuvre(self, heures):
+        self.ticket.heures_main_oeuvre = heures
+        return [li for li in lignes_devis_reparation(self.ticket)
+                if li['designation'].startswith("Main-d'œuvre")]
+
+    def test_temps_releve_sans_prix(self):
+        [ligne] = self._main_oeuvre(Decimal('2.00'))
+        self.assertEqual(ligne['designation'],
+                         "Main-d'œuvre — temps relevé : 2 h — à chiffrer")
+        self.assertEqual(ligne['prix_unitaire'], 0)
+        [ligne] = self._main_oeuvre(Decimal('1.50'))
+        self.assertIn('1,5 h', ligne['designation'])
+
+    def test_temps_inconnu_sans_duree(self):
+        for heures in (None, Decimal('0')):
+            [ligne] = self._main_oeuvre(heures)
+            self.assertEqual(ligne['designation'], "Main-d'œuvre — à chiffrer")
+
+    def test_main_oeuvre_decidee_couverte_rien_a_chiffrer(self):
+        from apps.sav.couverture_journal import ajouter_decision
+        from apps.sav.pieces_ticket import main_oeuvre_couverte
+
+        ajouter_decision(self.ticket, self.user, ligne='main_oeuvre',
+                         verdict='couvert', motif='Garantie de pose')
+        self.ticket.refresh_from_db()
+        self.assertTrue(main_oeuvre_couverte(self.ticket))
+        self.assertEqual(self._main_oeuvre(Decimal('2')), [])
+
+    def test_ligne_absente_du_devis_signalee_au_chatter(self):
+        """Les ventes écartent encore une ligne sans article : jamais en
+        silence, l'historique du ticket la réclame."""
+        trancher(self.ticket, **A_PAYER)
+        self.ticket.heures_main_oeuvre = Decimal('2')
+        self.ticket.save(update_fields=['heures_main_oeuvre'])
+        resp = self.api.post(
+            f'/api/django/sav/tickets/{self.ticket.pk}/creer-devis/',
+            {}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        devis = Devis.objects.get(pk=resp.data['devis_id'])
+        posee = any(li.designation.startswith("Main-d'œuvre")
+                    for li in devis.lignes.all())
+        notes = ' '.join(self.ticket.activites.values_list('body', flat=True))
+        self.assertTrue(
+            posee or "à ajouter à la main : Main-d'œuvre — temps relevé : 2 h"
+            in notes, notes)

@@ -20,6 +20,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation, Intervention
 from apps.sav.models import ReponseType, Ticket, TicketActivity
 from core.events import ticket_resolu
+from apps.sav.tests_ydocf1 import cause_et_remede
 
 User = get_user_model()
 
@@ -51,7 +52,7 @@ class MacroTransitionTests(TestCase):
         return Ticket.objects.create(
             company=self.company, reference=ref, client=self.client_obj,
             installation=self.inst, type=Ticket.Type.CORRECTIF,
-            statut=statut, created_by=self.admin)
+            statut=statut, created_by=self.admin, **cause_et_remede(self.company))
 
     def _noter(self, ticket, statut_macro):
         return self.api.post(
@@ -102,7 +103,7 @@ class MacroTransitionTests(TestCase):
         t.refresh_from_db()
         self.assertEqual(t.statut, Ticket.Statut.RESOLU)
         self.assertFalse(t.sla_breach)
-        self.assertTrue(t.canal_resolution)
+        self.assertIsNone(t.canal_resolution)  # « à distance » ne se devine pas
         self.assertEqual(recus, [t.pk])
 
     def test_reouverture_comptee(self):

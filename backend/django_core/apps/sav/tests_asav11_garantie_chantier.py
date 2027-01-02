@@ -5,6 +5,7 @@ plus « facturable » d'office : couverture « à déterminer », ``facturer`` 4
 Run :
     python manage.py test apps.sav.tests_asav11_garantie_chantier -v2
 """
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -18,9 +19,15 @@ from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.sav.dateutils import add_months
 from apps.sav.models import Equipement, PieceConsommee, Ticket
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, trancher)
 from apps.stock.models import Produit
 
 User = get_user_model()
+A_CONFIRMER = (
+    "Matériel, Main-d'œuvre et Déplacement : à confirmer. Avant la facture ou "
+    'le devis, un responsable ou un administrateur décide dans « Garantie : '
+    'qui paie ? », avec un motif.')
 
 
 class GarantieChantierTests(TestCase):
@@ -60,6 +67,61 @@ class GarantieChantierTests(TestCase):
         ticket.refresh_from_db()
         self.assertIsNone(ticket.facture_id_ext)
 
+    def test_decision_leve_garantie_de_chantier(self):
+        """D3 — les lignes décidées par un responsable remplacent « garantie
+        de chantier à confirmer » ; rien de décidé : même refus qu'avant."""
+        chantier = self._chantier('CHT-A11-D', 3, 24)
+        produit = Produit.objects.create(
+            company=self.company, nom='Câble', sku='CAB-A11',
+            prix_achat=0, prix_vente=Decimal('100'))
+        base = '/api/django/sav/tickets'
+        tout_payant = {'materiel': 'payant', 'main_oeuvre': 'payant',
+                       'deplacement': 'payant'}
+        for i, (porte, heures, decisions, code, detail) in enumerate((
+                ('facturer', 0, {}, 409, A_CONFIRMER),
+                ('creer-devis', 0, {}, 409, A_CONFIRMER),
+                ('facturer', 2, tout_payant, 201, ''),
+                ('facturer', 0, A_PAYER, 201, ''),
+                ('facturer', 0, {'materiel': 'couvert',
+                                 'main_oeuvre': 'couvert',
+                                 'deplacement': 'couvert'}, 201, ''),
+                ('creer-devis', 0, tout_payant, 201, ''),
+                ('facturer', 2, {'materiel': 'payant',
+                                 'deplacement': 'couvert'}, 409,
+                 A_CONFIRMER.replace(
+                     "Matériel, Main-d'œuvre et Déplacement", "Main-d'œuvre")),
+                ('creer-devis', 0, {'materiel': 'couvert',
+                                    'main_oeuvre': 'couvert',
+                                    'deplacement': 'couvert'}, 409, None),
+                ('facturer', 2, {'materiel': 'couvert',
+                                 'main_oeuvre': 'payant',
+                                 'deplacement': 'couvert'}, 409, None))):
+            ticket = self._ticket(f'SAV-A11-D{i}', chantier,
+                                  heures_main_oeuvre=Decimal(heures))
+            PieceConsommee.objects.create(
+                company=self.company, ticket=ticket, produit=produit,
+                quantite=Decimal('1'), created_by=self.user)
+            for ligne, verdict in decisions.items():
+                r = self.api.post(
+                    f'{base}/{ticket.pk}/couverture/decider/',
+                    {'ligne': ligne, 'verdict': verdict, 'motif': 'Accord'},
+                    format='json')
+                self.assertEqual(r.status_code, 200, r.content)
+            r = self.api.post(f'{base}/{ticket.pk}/{porte}/', {},
+                              format='json')
+            self.assertEqual(r.status_code, code, (i, r.content))
+            if code == 409:
+                if detail is None:
+                    self.assertNotIn('à confirmer', r.data['detail'])
+                else:
+                    self.assertEqual(r.data['detail'], detail)
+            elif porte == 'facturer':
+                self.assertEqual(r.data['sous_garantie'],
+                                 decisions['materiel'] == 'couvert')
+            ticket.refresh_from_db()
+            self.assertEqual(ticket.couverture,
+                             Ticket.Couverture.A_DETERMINER)
+
     def test_pose_plus_longue_que_legale(self):
         # Réceptionné il y a 18 mois, garantie de pose 24 mois : encore couvert.
         ticket = self._ticket('SAV-A11-2', self._chantier('CHT-A11-2', 18, 24))
@@ -96,6 +158,32 @@ class GarantieChantierTests(TestCase):
             self.assertEqual(r.data['sous_garantie_effectif'], 'a_determiner')
             self.assertEqual(r.data['sous_garantie_effectif_display'],
                              'À confirmer (garantie de chantier)')
+        Ticket.objects.filter(pk=recent.pk).update(couverture_decisions=[
+            {'ligne': ligne, 'verdict': 'payant', 'motif': 'Accord'}
+            for ligne in ('materiel', 'main_oeuvre')])
+        r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
+        self.assertEqual(r.data['sous_garantie_effectif_display'],
+                         'Décidé, voir « Qui paie ? »')
+        # Décidé sur l'appareil plutôt que sur le ticket : même mention.
+        decisions = Ticket.objects.get(pk=recent.pk).couverture_decisions
+        appareil = Equipement.objects.create(
+            company=self.company, installation=recent.installation,
+            produit=Produit.objects.create(
+                company=self.company, nom='Appareil A11-5', prix_vente=1),
+            couverture_decisions=decisions)
+        Ticket.objects.filter(pk=recent.pk).update(
+            couverture_decisions=[], equipement=appareil)
+        r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
+        self.assertEqual(r.data['sous_garantie_effectif_display'],
+                         'Décidé, voir « Qui paie ? »')
+        # Décision de l'appareil terminée : de nouveau « à confirmer ».
+        fin = (self.today - timedelta(days=60)).isoformat()
+        Equipement.objects.filter(pk=appareil.pk).update(couverture_decisions=[
+            {**d, 'verdict': 'couvert', 'fin': fin} for d in decisions])
+        r = self.api.get(f'/api/django/sav/tickets/{recent.pk}/')
+        self.assertEqual(r.data['sous_garantie_effectif_display'],
+                         'À confirmer (garantie de chantier)')
+        Ticket.objects.filter(pk=recent.pk).update(couverture_decisions=[])
         r = self.api.post(f'/api/django/sav/tickets/{recent.pk}/facturer/',
                           {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)
@@ -118,7 +206,7 @@ class GarantieChantierTests(TestCase):
             self.assertEqual(ticket.couverture_calculee(), Ticket.Couverture.A_DETERMINER, statut)
         r = self.api.post(f'/api/django/sav/tickets/{ticket.pk}/facturer/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.content)
-        self.assertEqual(r.data['detail'], 'Garantie de chantier à confirmer avant de facturer.')
+        self.assertEqual(r.data['detail'], A_CONFIRMER)
         ticket.refresh_from_db()
         self.assertIsNone(ticket.facture_id_ext)
         signe = self._ticket('SAV-ACSV50-S', chantier('CHT-ACSV50-S', 'signe'))
@@ -140,8 +228,7 @@ class GarantieChantierTests(TestCase):
         r = self.api.post(f'/api/django/sav/tickets/{ticket.pk}/facturer/',
                           {}, format='json')
         self.assertEqual(r.status_code, 409)
-        self.assertEqual(r.data['detail'],
-                         'Garantie de chantier à confirmer avant de facturer.')
+        self.assertEqual(r.data['detail'], A_CONFIRMER)
         ticket.refresh_from_db()
         self.assertIsNone(ticket.facture_id_ext)
         ancien = self._ticket('SAV-ACSV109-A', self._chantier('CHT-ACSV109-A', 36),
@@ -152,6 +239,7 @@ class GarantieChantierTests(TestCase):
         PieceConsommee.objects.create(
             company=self.company, ticket=ancien, produit=produit,
             quantite=Decimal('1'), created_by=self.user)
+        trancher(ancien, **A_PAYER)
         url = f'/api/django/sav/tickets/{ancien.pk}/facturer/'
         self.assertEqual(self.api.post(url, {}, format='json').status_code, 403)
         r = self.api.post(url, {'override': True}, format='json')

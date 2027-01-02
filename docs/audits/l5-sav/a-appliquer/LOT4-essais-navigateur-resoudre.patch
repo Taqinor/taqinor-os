@@ -1,0 +1,22 @@
+diff --git a/frontend/e2e/acceptation/asav.spec.js b/frontend/e2e/acceptation/asav.spec.js
+index 2dadab442a..519bba202b 100644
+--- a/frontend/e2e/acceptation/asav.spec.js
++++ b/frontend/e2e/acceptation/asav.spec.js
+@@ -389,7 +389,7 @@ etape('P114.7', ['ASAV110', 'ASAV114'], async ({ page }) => {
+     const client = await creerClient(page.request, t)
+     const tk = await creerTicket(page.request, t, { client: client.id })
+     await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/demarrer/`, { data: {} }), 'démarrer')
+-    await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/resoudre/`, { data: {} }), 'résoudre')
++    await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/resoudre/`, { data: { motif_cause: 'essai', motif_remede: 'essai' } }), 'résoudre')
+     await ouvrirTicket(page, tk.id)
+     // Section « Suivi client & SLA » OUVERTE (sinon l'absence du bouton serait creuse).
+     await sectionSuivi(page).locator('summary').click() // repliée à l'ouverture (XS-B4)
+@@ -532,7 +532,7 @@ etape('P99.2', ['ASAV99'], async ({ page }) => {
+       await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/attente-client/`, { data: {} }), 'attente client')
+       await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/reprendre/`, { data: {} }), 'reprise')
+       await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/demarrer/`, { data: {} }), 'démarrer')
+-      const res = await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/resoudre/`, { data: {} }), 'résoudre')
++      const res = await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/resoudre/`, { data: { motif_cause: 'essai', motif_remede: 'essai' } }), 'résoudre')
+       expect(res.date_resolution, 'date de résolution posée par le serveur').toBe(isoDansJours(0))
+       const rouvert = await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/reouvrir/`, { data: {} }), 'rouvrir')
+       expect(rouvert.statut).toBe('nouveau')

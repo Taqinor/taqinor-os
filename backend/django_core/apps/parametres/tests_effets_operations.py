@@ -282,6 +282,10 @@ EFFETS = {
         'apps.sav.tests_xfsm15.XFSM15RecidiveTest.test_fenetre_configurable_a_zero_desactive'),
     'SavSlaSettings.notifications_client_sav': (
         'apps.sav.tests_xsav4.XSAV4NotificationsClientTest.test_off_par_defaut_aucune_notification'),
+    'SavSlaSettings.textes_client': (
+        'apps.sav.tests_xsav4.MessagesClientD1D18Test.test_quatre_textes_jamais_la_nuit_ni_a_un_oppose_ni_vides'),
+    'SavSlaSettings.delais_garantie_marques': (
+        'apps.sav.tests_asav37_dates_rma.DossierFabricantTests.test_delais_par_marque_sans_casse_ni_accents'),
     'SavSlaSettings.horaires_ouvres': 'apps.parametres.tests_effets_operations.SavEffetsTests.test_heures_ouvrees',
     'SavSlaSettings.sla_response_days': (
         'apps.parametres.tests_effets_operations.SavEffetsTests.test_delai_de_premiere_reponse'),

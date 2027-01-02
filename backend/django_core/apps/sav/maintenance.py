@@ -40,6 +40,8 @@ from .query_params import (
     DATE_OU_VIDE, ENTIER_ID, ID_MAX, date_param, entier_param, nombre_param,
     ou_vide,
 )
+from .droits_sav import EcritureBureauSav
+from .regles_vues import contrats_lisibles
 from .serializers_maintenance import ContratMaintenanceSerializer
 
 
@@ -138,7 +140,8 @@ def planifier_tournee(company, ticket_ids, date_tournee, technicien_id=None,
     if technicien_id is not None:
         User = get_user_model()
         technicien = User.objects.filter(
-            id=technicien_id, company=company).first()
+            id=technicien_id, company=company,
+            portee=User.PORTEE_INTERNE).first()
         if technicien is None:
             # ENF11 (nocturne 41958593088, UVE3n5) : un id BIEN FORMÉ qui ne
             # désigne aucun technicien de la société (absent ou voisin, même
@@ -290,8 +293,9 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
             return [LectureDuModule()]
         if self.action == 'planifier_tournee':
             # ADRG40 — affecter un technicien en lot = réaffectation (sav_reassign).
+            # D8 ne ferme que les CONTRATS : dater des tickets reste ouvert.
             return [IsResponsableOrAdmin(), DroitDeLaGrille('sav_reassign', champ='technicien_id')()]
-        return [IsResponsableOrAdmin()]
+        return [EcritureBureauSav()]
 
     def _check_tenant(self, serializer):
         """Tenant safety : le client et le chantier ciblés (FK inscriptibles)
@@ -317,7 +321,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
         serializer.save()
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = contrats_lisibles(super().get_queryset(), self.request.user)
         client = entier_param(self.request, 'client')
         if client:
             qs = qs.filter(client_id=client)
@@ -340,7 +344,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
             'tickets_generes': drf_serializers.IntegerField(),
         }))
     @action(detail=False, methods=['post'], url_path='generer-dus',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[EcritureBureauSav])
     def generer_dus(self, request):
         """Matérialise (à la demande, sans planificateur) les tickets préventifs
         des contrats dont la visite est due."""
@@ -413,7 +417,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
             description='Date de la visite (défaut : dernière visite).')],
         responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
     @action(detail=True, methods=['get'], url_path='rapport-pdf',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[EcritureBureauSav])
     def rapport_pdf(self, request, pk=None):
         """N47 — rapport court de visite de maintenance (PDF, client-facing).
 
@@ -429,7 +433,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
 
     @extend_schema(responses=_RentabiliteContrat)
     @action(detail=True, methods=['get'], url_path='rentabilite',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[EcritureBureauSav])
     def rentabilite(self, request, pk=None):
         """XSAV18 — P&L de CE contrat (revenu FG40 vs coût tickets liés).
 
@@ -448,7 +452,7 @@ class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelView
         'results': type(_RentabiliteContrat)(many=True)}))
     @action(detail=False, methods=['get'], url_path='rentabilite',
             pagination_class=None,  # ENF15 : liste calculée complète, jamais paginée
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[EcritureBureauSav])
     def rentabilite_liste(self, request):
         """XSAV18 — Rentabilité de TOUS les contrats, classée par marge
         croissante (les contrats vendus à perte en premier). Admin-only."""

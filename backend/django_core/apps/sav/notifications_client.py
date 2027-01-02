@@ -112,9 +112,11 @@ def notify_ticket_transition(ticket, statut, *, request=None):
         wa_corps, email = build_ticket_transition_message(
             ticket, cle, request=request)
 
+        from .messages_client import remplace  # D1/D18 : un seul brouillon
+
         client = ticket.client
         phone = getattr(client, 'telephone', None) if client else None
-        if phone:
+        if phone and not remplace(sla, cle):
             from apps.ventes.services import _build_wa_draft_url
             result['wa_draft_url'] = _build_wa_draft_url(phone, wa_corps)
             result['wa_corps'] = wa_corps

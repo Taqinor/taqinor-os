@@ -14,6 +14,7 @@ Run :
 """
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -117,6 +118,26 @@ class XSAV13GarantieLegaleTest(TestCase):
             created_by=self.user)
         pdf_bytes = rapport_intervention_pdf(ticket)
         self.assertGreater(len(pdf_bytes), 0)
+
+    def test_mention_pdf_jugee_a_l_ouverture_pas_au_jour_d_impression(self):
+        """ASAV4 (D-ASAV-6) — même mention, quel que soit le jour d'impression."""
+        equip = self._equip(self.produit_sans_garantie, date(2024, 1, 15))
+        for ref, ouverture, attendu in (
+                ('SAV-XSAV13-3', date(2024, 9, 1), True),
+                ('SAV-XSAV13-4', date(2026, 6, 1), False)):
+            ticket = Ticket.objects.create(
+                company=self.company, reference=ref, client=self.client_obj,
+                installation=self.inst, equipement=equip,
+                type=Ticket.Type.CORRECTIF, date_ouverture=ouverture,
+                created_by=self.user)
+            for impression in (date(2024, 9, 2), date(2026, 6, 2)):
+                with self.subTest(ref=ref, impression=impression), \
+                        mock.patch('django.utils.timezone.localdate',
+                                   return_value=impression), \
+                        mock.patch('apps.sav.pdf._html_to_pdf',
+                                   side_effect=lambda html: html.encode()):
+                    html = rapport_intervention_pdf(ticket).decode()
+                    self.assertEqual('loi 31-08' in html, attendu)
 
     def test_filtre_legale_uniquement_registre(self):
         date_pose_legale = date.today() - timedelta(days=8 * 30)

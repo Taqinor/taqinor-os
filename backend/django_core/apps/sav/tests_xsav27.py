@@ -24,11 +24,15 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
+from apps.notifications.models import Notification
+from apps.notifications.types_evenements import EventType
 from apps.sav.models import PretEquipement, Ticket
 from apps.sav.services import (
     PretEquipementError, creer_pret_equipement, prets_en_retard,
     retourner_pret_equipement,
 )
+from apps.sav.tasks import scan_sla_pre_alerts_and_escalations_quotidien
+from apps.sav.tests_ydocf1 import cause_et_remede
 from apps.stock.models import MouvementStock, Produit
 from core.test_utils import WideTeardownTimeoutMixin
 from testkit.verrous import attendre_un_ecrivain_bloque
@@ -126,6 +130,24 @@ class XSAV27PretEquipementServiceTest(TestCase):
             user=self.admin)
         self.assertFalse(pret_en_retard.en_retard)
 
+    def test_pret_en_retard_signale_une_seule_fois(self):
+        self.ticket.technicien_responsable = self.admin
+        self.ticket.save(update_fields=['technicien_responsable'])
+        pret = creer_pret_equipement(
+            company=self.company, ticket=self.ticket, produit=self.onduleur,
+            numero_serie='SN-PRET-RETARD',
+            date_sortie=date.today() - timedelta(days=30),
+            date_retour_prevue=date.today() - timedelta(days=5),
+            user=self.admin)
+        scan_sla_pre_alerts_and_escalations_quotidien()
+        scan_sla_pre_alerts_and_escalations_quotidien()
+        self.assertEqual(Notification.objects.filter(
+            company=self.company, recipient=self.admin,
+            event_type=EventType.SAV_ACTIVITE_DUE,
+            link=f'/sav?id={self.ticket.pk}').count(), 1)
+        pret.refresh_from_db()
+        self.assertTrue(pret.alerte_depassement_notifiee)
+
     def test_endpoint_sortie_et_retour(self):
         api = auth(self.admin)
         resp = api.post(
@@ -184,7 +206,7 @@ class XSAV27PretEquipementServiceTest(TestCase):
         fusion, le prêt du doublon suit le principal ; retourné : clôture 200."""
         api = auth(self.admin)
         Ticket.objects.filter(pk=self.ticket.pk).update(
-            statut=Ticket.Statut.RESOLU)
+            statut=Ticket.Statut.RESOLU, **cause_et_remede(self.company))
         pret = creer_pret_equipement(
             company=self.company, ticket=self.ticket, produit=self.onduleur,
             numero_serie='SN-PRET-67', date_sortie=date.today(),

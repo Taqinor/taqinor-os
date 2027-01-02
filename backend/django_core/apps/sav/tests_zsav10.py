@@ -137,6 +137,26 @@ class ZSAV10ActionsGroupeesTest(TestCase):
         other_ticket.refresh_from_db()
         self.assertNotEqual(other_ticket.priorite, Ticket.Priorite.HAUTE)
 
+    def test_compte_de_portail_jamais_technicien(self):
+        """Un compte de portail (le client) est refusé, en lot et à la fiche ;
+        un ticket déjà posé ainsi reste modifiable."""
+        portail = User.objects.create_user(
+            username='zsav10_portail', password='x', role_legacy='normal',
+            company=self.company, portee=User.PORTEE_PORTAIL_CLIENT)
+        t1 = self._ticket()
+        r = self._post([t1.id], 'technicien', technicien=portail.id)
+        self.assertEqual(r.status_code, 404, r.data)
+        url = f'/api/django/sav/tickets/{t1.id}/'
+        corps = {'technicien_responsable': portail.id}
+        r = self.api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn('technicien_responsable', r.data)
+        t1.refresh_from_db()
+        self.assertIsNone(t1.technicien_responsable_id)
+        Ticket.objects.filter(pk=t1.pk).update(technicien_responsable=portail)
+        r = self.api.patch(url, {**corps, 'description': 'Suite'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
     def test_valeur_null_et_technicien_inconnu(self):
         # CI #997 api-fuzz : `priorite: null` (énumération publiée) acceptée,
         # technicien inconnu en 400 alors que la requête est conforme.
@@ -177,3 +197,38 @@ class ZSAV10ActionsGroupeesTest(TestCase):
             self.assertIn('operation', r.data)
         t1.refresh_from_db()
         self.assertEqual(t1.technicien_responsable_id, self.tech.id)
+
+    def test_date_tournee_en_lot(self):
+        """XS-S11 — dater puis retirer la date d'un lot, comme
+        ``replanifier`` : ni statut, ni technicien, ni ligne de chatter."""
+        t1, t2 = self._ticket(), self._ticket()
+        autre = Ticket.objects.create(
+            company=self.other_company, reference='SAV-ZSAV10-AUTRE',
+            client=Client.objects.create(
+                company=self.other_company, nom='Autre'))
+        avant = TicketActivity.objects.filter(ticket__in=[t1, t2]).count()
+        for valeur in ('2027-03-15', None):
+            r = self._post([t1.id, t2.id, autre.id], 'date_tournee',
+                           date_tournee=valeur)
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(sorted(r.data['traites']), [t1.id, t2.id])
+            self.assertEqual([e['id'] for e in r.data['echecs']], [autre.id])
+            for t in (t1, t2):
+                t.refresh_from_db()
+                self.assertEqual(
+                    t.date_tournee and t.date_tournee.isoformat(), valeur)
+                self.assertEqual(t.statut, Ticket.Statut.NOUVEAU)
+                self.assertIsNone(t.technicien_responsable_id)
+        autre.refresh_from_db()
+        self.assertIsNone(autre.date_tournee)
+        self.assertEqual(
+            TicketActivity.objects.filter(ticket__in=[t1, t2]).count(), avant)
+
+    def test_date_tournee_en_lot_corps_invalide(self):
+        t1 = self._ticket(date_tournee='2027-03-15')
+        for extra in ({}, {'date_tournee': 'demain'}, {'date_tournee': ''}):
+            r = self._post([t1.id], 'date_tournee', **extra)
+            self.assertEqual(r.status_code, 400, extra)
+            self.assertIn('date_tournee', str(r.content))
+        t1.refresh_from_db()
+        self.assertEqual(t1.date_tournee.isoformat(), '2027-03-15')

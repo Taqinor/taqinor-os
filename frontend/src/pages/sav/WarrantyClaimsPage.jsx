@@ -5,9 +5,10 @@
 // DataTable).
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import {
-  Plus, Pencil, Check, X, ShieldAlert,
+  Plus, Pencil, Check, X, ShieldAlert, Undo2,
 } from 'lucide-react'
 import savApi from '../../api/savApi'
+import useDroitBureau from '../../features/sav/useDroitBureau'
 import stockApi from '../../api/stockApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import {
@@ -23,6 +24,7 @@ import {
   DataTable,
   toast,
 } from '../../ui'
+import DossierFabricant from '../../components/sav/DossierFabricant'
 import { ErreurChargement, ErreurFormulaire, OptionsEquipement, SqueletteListe } from './SavCommun'
 
 const STATUTS = [
@@ -79,6 +81,8 @@ export default function WarrantyClaimsPage() {
   const [fournisseurs, setFournisseurs] = useState([])
   const [formError, setFormError] = useState(null)
   const [edit, setEdit] = useState(null) // { id, statut, resolution, rma_ref }
+  const [dossierId, setDossierId] = useState(null) // XS-F10 — dossier ouvert
+  const peutEcrire = useDroitBureau() // D8 — le technicien lit, le bureau écrit
 
   const load = () => {
     setLoading(true)
@@ -219,16 +223,21 @@ export default function WarrantyClaimsPage() {
       accessor: (r) => formatDateFR(r.date_resolution),
     },
     {
-      id: 'actions', header: '', width: 150, sortable: false, searchable: false, hideable: false,
+      id: 'actions', header: '', width: 210, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => (edit?.id === row.id ? (
         <span className="flex items-center gap-1.5">
           <Button variant="outline" size="sm" onClick={saveEdit}><Check /> Enregistrer</Button>
           <Button variant="ghost" size="sm" onClick={() => setEdit(null)}><X /></Button>
         </span>
       ) : (
-        <Button variant="ghost" size="sm" onClick={() => startEdit(row)} title="Éditer">
-          <Pencil /> Éditer
-        </Button>
+        <span className="flex items-center gap-1.5">
+          {peutEcrire && <Button variant="ghost" size="sm" onClick={() => startEdit(row)} title="Éditer">
+            <Pencil /> Éditer
+          </Button>}
+          <Button variant="ghost" size="sm" onClick={() => setDossierId(row.id)}>
+            <Undo2 /> Dossier
+          </Button>
+        </span>
       )),
     },
   ]
@@ -256,7 +265,7 @@ export default function WarrantyClaimsPage() {
         </header>
 
         {/* ── Création ── */}
-        <Card className="p-4">
+        {peutEcrire && <Card className="p-4">
           <Form onSubmit={(e) => { e.preventDefault(); create() }}
                 className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_2fr_1fr_1fr_auto]">
             <FormField label="Équipement">
@@ -297,7 +306,12 @@ export default function WarrantyClaimsPage() {
             <Button type="submit" loading={envoiCreation}><Plus /> Créer</Button>
           </Form>
           <ErreurFormulaire message={formError} />
-        </Card>
+        </Card>}
+
+        {dossierId && (
+          <DossierFabricant key={dossierId} reclamationId={dossierId}
+                            onFermer={() => setDossierId(null)} onChange={load} />
+        )}
 
         {loading ? (
           <SqueletteListe lignes={5} />
@@ -307,7 +321,9 @@ export default function WarrantyClaimsPage() {
           <EmptyState
             icon={ShieldAlert}
             title="Aucune réclamation"
-            description="Créez une réclamation garantie fournisseur (RMA) ci-dessus."
+            description={peutEcrire
+              ? 'Créez une réclamation garantie fournisseur (RMA) ci-dessus.'
+              : 'Le bureau les crée : votre compte les lit seulement.'}
           />
         ) : (
           <DataTable codeExport="sav_export" data={visibleRows} columns={columns} getRowId={(row) => row.id}

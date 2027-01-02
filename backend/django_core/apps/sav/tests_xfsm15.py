@@ -24,6 +24,9 @@ from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation, Intervention
 from apps.sav.models import PieceConsommee, SavSlaSettings, Ticket
+from apps.sav.services import suggerer_recidive
+from apps.sav.tests_asav2_decision_facturation import (
+    A_PAYER, trancher)
 from apps.stock.models import Produit
 
 User = get_user_model()
@@ -52,11 +55,41 @@ class XFSM15RecidiveTest(TestCase):
         self.inst = Installation.objects.create(
             company=self.company, reference='CHT-XFSM15', client=self.client_obj)
 
-    def _intervention(self, date_realisee, statut=Intervention.Statut.TERMINEE):
+    def _intervention(self, date_realisee, statut=Intervention.Statut.TERMINEE,
+                      type_intervention=Intervention.Type.DEPANNAGE):
         return Intervention.objects.create(
             company=self.company, installation=self.inst,
-            type_intervention=Intervention.Type.DEPANNAGE,
+            type_intervention=type_intervention,
             statut=statut, date_realisee=date_realisee)
+
+    # ── D15 — seuls le dépannage et l'entretien font une récidive ───────
+    def _suggestion(self):
+        return suggerer_recidive(
+            company=self.company, installation_id=self.inst.id)[0]
+
+    def test_une_pose_ne_fait_pas_une_recidive(self):
+        for jours, genre in ((3, 'pose'), (2, 'raccordement'),
+                             (1, 'mise_en_service')):
+            self._intervention(date.today() - timedelta(days=jours),
+                               type_intervention=genre)
+        self.assertIsNone(self._suggestion())
+
+    def test_controle_compte(self):
+        controle = self._intervention(
+            date.today() - timedelta(days=4), type_intervention='controle')
+        self.assertEqual(self._suggestion(), controle.id)
+
+    def test_pose_apres_depannage_garde_le_depannage(self):
+        depannage = self._intervention(date.today() - timedelta(days=30))
+        self._intervention(date.today() - timedelta(days=2),
+                           type_intervention='pose')
+        self.assertEqual(self._suggestion(), depannage.id)
+
+    def test_la_fenetre_ne_glisse_pas_en_remontant(self):
+        self._intervention(date.today() - timedelta(days=31))
+        self._intervention(date.today() - timedelta(days=2),
+                           type_intervention='pose')
+        self.assertIsNone(self._suggestion())
 
     def test_ticket_marque_recidive_dans_la_fenetre(self):
         self._intervention(date.today() - timedelta(days=10))
@@ -134,6 +167,7 @@ class XFSM15RecidiveTest(TestCase):
         PieceConsommee.objects.create(
             company=self.company, ticket=ticket, produit=piece,
             quantite=Decimal('1'), created_by=self.admin)
+        trancher(ticket, **A_PAYER)
 
         resp = api.post(
             f'/api/django/sav/tickets/{ticket_id}/generer-facture/')
@@ -173,6 +207,7 @@ class XFSM15RecidiveTest(TestCase):
             self.assertTrue(ticket.est_recidive)
             self.assertTrue(ticket.non_facturable)
             self.assertIsNotNone(ticket.intervention_origine_id)
+            trancher(ticket, self.admin, **A_PAYER)
             self.assertEqual(api.post(
                 f'/api/django/sav/tickets/{ticket.pk}/facturer/').status_code,
                 403)
