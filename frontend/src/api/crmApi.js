@@ -43,9 +43,6 @@ const crmApi = {
   updateLead: (id, data, config) => (config
     ? api.patch(`/crm/leads/${id}/`, data, config)
     : api.patch(`/crm/leads/${id}/`, data)),
-  // Garde serveur du « Devis auto » : 200 {ok:true} si le lead est prêt, 400 {detail:'Manque : …'} sinon. Plus aucun
-  // écran ne l'appelle (la fiche lit `lead.devis_auto`) : à retirer AVEC la route du serveur (L5F-157, D-ACRM-6).
-  checkDevisAuto: (id) => api.post(`/crm/leads/${id}/devis-auto/`),
   // Archivage réversible (Commerciale) + suppression RÉVERSIBLE (admin, VX96 :
   // soft-delete + corbeille 30 min). `deleteLead` renvoie { corbeille_id } ;
   // `restaurerCorbeille` annule la suppression via le TrashViewSet partagé.

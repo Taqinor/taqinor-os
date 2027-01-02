@@ -13,6 +13,7 @@ import { traiterGesteTouche } from '../relances/refusGeste'
 import MessagePrepare from './MessagePrepare'
 import { etapeDuLien, lireLienSuivi } from '../lienSuivi'
 import { etapePrincipale, raisonVerrous, retardAction, verrousEtape } from './prochaineActionFiche'
+import { prochaineActionListe } from '../../../pages/crm/leads/views/prochaineActionListe'
 
 // L5F-258 — le panneau « Prochaine action » de la fiche. Il pose le composant du
 // suivi (`relances/ProchaineAction`) et lui passe les gestes de la fiche. La mise
@@ -115,6 +116,7 @@ function Anneaux() {
  * @param {string} [prenom] @param {string} [nom]  le titre nomme le prénom, à défaut le nom.
  * @param {string} [telephone] @param {string} [whatsapp]
  * @param {boolean} [nePlusContacter]
+ * @param {object|null} [lead]  la fiche ENREGISTRÉE (`state.server`) : sans étape ouverte, sa prochaine action se lit comme dans la liste.
  * @param {boolean} [signe]  devis accepté : le titre est le libellé du plan, plus « Rappeler ».
  * @param {string|null} [refus]  lead perdu ou archivé (`refusWhatsApp`) : ni WhatsApp ni Message préparé.
  * @param {number|string} [reloadToken]  changé par le parent après tout geste de suivi.
@@ -126,7 +128,7 @@ function Anneaux() {
  */
 function Panneau({
   lien = null, leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false, refus = null,
-  signe = false,
+  signe = false, lead = null,
   reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged, onEtape,
 }) {
   const [relecture, setRelecture] = useState(0)
@@ -181,7 +183,7 @@ function Panneau({
   else if (etape) titre = etape.libelle
 
   const quand = retardAction(etape)
-  const retard = quand && {
+  let retard = quand && {
     texte: (
       <>
         {quand.tard && <b className="lw-action__tard">{quand.tard}</b>}
@@ -189,6 +191,16 @@ function Panneau({
         {quand.prevu}
       </>
     ),
+  }
+
+  // Sans étape ouverte, la fiche dit la MÊME prochaine action que la liste (étape, activité planifiée ET date de
+  // relance) : un lead « Rappeler · en retard » dans la liste n'est pas « Rien de prévu » ici.
+  const commeLaListe = !etape && !chargement && !erreur && lead ? prochaineActionListe(lead) : null
+  if (commeLaListe && commeLaListe.etat !== 'rien') {
+    titre = commeLaListe.action || 'Relance prévue'
+    const { jours, rappel, date } = commeLaListe
+    const tard = jours ? `En retard de ${jours} ${jours > 1 ? 'jours ouvrés' : 'jour ouvré'}${rappel ? ` · ${rappel}` : ''}` : date
+    retard = { texte: commeLaListe.etat === 'retard' ? <b className="lw-action__tard">{tard}</b> : date }
   }
 
   let raison = null
