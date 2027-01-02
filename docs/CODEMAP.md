@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: dd80f355d8e9364551d97fa277893f2a501091dd6414c6bd38f95c23fa2c51d6
+Structure fingerprint: 7041c1c0570f53a2c82245052647cf3434fbd1710502ff0327b88eb11d639067
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -594,7 +594,7 @@ pagination/inline edit/bulk bar/saved views/URL persistence/virtualization/CSV+X
 mobile cards), demoed at `/ui`. i18n (`i18n/`, `LOCALES` fr/en/ar) is a light zero-dependency
 framework with RTL via Radix `DirectionProvider`, a lazily injected Arabic font, per-user
 interface language, document output language (`apps/parametres/i18n_resolver.py`) and an
-additive hijri display built on `Intl`.
+additive hijri display built on `Intl`. Automatic client messages: registry `envois_clients.py`, per-company switches read by `selectors.envoi_client_coupe`; Directeur alerts on bank details and rights: `alertes.py`; settings tabs hidden by role/module: `frontend/src/pages/parametres/droitsOnglets.js`.
 
 ---
 
