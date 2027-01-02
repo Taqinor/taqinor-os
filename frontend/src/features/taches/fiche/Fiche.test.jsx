@@ -459,6 +459,27 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(notes).toHaveAttribute('rows', '3')
   })
 
+  it('états extrêmes — un titre de 280 caractères se lit en entier : le champ grandit, une ligne collée reste une ligne, Entrée enregistre', async () => {
+    const long = 'Relancer le client de Settat '.repeat(10).slice(0, 280)
+    api.lireTache.mockResolvedValue({ data: { ...tache, titre: long } })
+    const hauteur = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(224)
+    try {
+      monter()
+      const champ = await screen.findByRole('textbox', { name: 'Titre' })
+      await waitFor(() => expect(champ).toHaveValue(long))
+      expect(champ.tagName).toBe('TEXTAREA')
+      expect(champ).toHaveStyle({ height: '224px' })
+      fireEvent.change(champ, { target: { value: 'Une\nphrase' } })
+      expect(champ).toHaveValue('Une phrase')
+      champ.focus()
+      fireEvent.keyDown(champ, { key: 'Enter' })
+      expect(champ).not.toHaveFocus()
+      await waitFor(() => expect(api.modifierTache).toHaveBeenCalledWith(20, { titre: 'Une phrase', lock_version: 4 }))
+    } finally {
+      hauteur.mockRestore()
+    }
+  })
+
   it('R2-021b — `section="decouper"` : « Plus » est déplié et le curseur est dans « Découper en sous-tâches »', async () => {
     monter({ section: 'decouper' })
     const champ = await screen.findByRole('textbox', { name: 'Découper en sous-tâches' })
@@ -667,7 +688,7 @@ describe('R3-061 — la fiche s\'ouvre tout de suite sur ce que la ligne sait d�
     expect(screen.getByRole('button', { name: 'Plus' })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it.each([['introuvable', 'Élément introuvable'], ['efface', 'Lead effacé']])(
+  it.each([['introuvable', 'Élément introuvable ou hors de ta portée'], ['efface', 'Lead effacé']])(
     'TT-47 — lien %s : « %s » en haut, rien à ouvrir',
     async (etat, message) => {
       api.lireTache.mockResolvedValue({ data: { ...tache, lien: { etat } } })

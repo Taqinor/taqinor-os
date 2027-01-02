@@ -81,6 +81,12 @@ function mapItems(donnees, fn) {
   return { ...donnees, ...Object.fromEntries(LISTES_ITEMS.map((cle) => [cle, lire(donnees[cle])])), propose }
 }
 
+/** Vrai si une tâche, gardée ou proposée, a sa ligne à l'écran : sans ligne, aucune astuce sur les lignes. */
+function aDesTaches(donnees) {
+  const { pour_objectif: pour, suite_par_projet: suite, reste_nb: reste } = donnees.propose ?? {}
+  return LISTES_ITEMS.some((cle) => donnees[cle]?.length > 0) || pour?.length > 0 || suite?.length > 0 || reste > 0
+}
+
 /** Vrai si la journée ne porte AUCUNE ligne (ni tâche, ni activité, ni obligation, ni rendez-vous, ni proposition). */
 function journeeVide(donnees) {
   const rien = (liste) => !Array.isArray(liste) || liste.length === 0
@@ -1162,6 +1168,7 @@ export default function Aujourdhui() {
           compte={userId}
           conseilDonne={Boolean(donnees.conseil_donne)}
           enLigne={enLigne}
+          avecAstuce={aDesTaches(donnees)}
           onRepondre={repondre}
           onGarder={() => garder(donnees.propose?.pour_objectif ?? [])}
           onAlleger={() => ouvrirFeuille('alleger')}
@@ -1190,6 +1197,7 @@ export default function Aujourdhui() {
       ) : null}
       {donnees && !journeeVide(donnees) ? (
         <div ref={racine}>
+        {aDesTaches(donnees) ? null : <p className="aide-champ vide-ligne">Aucune tâche prévue aujourd&apos;hui.</p>}
         <Sections
           donnees={donnees}
           contexte={contexte}

@@ -423,6 +423,20 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
     })
   })
 
+  it('états extrêmes — un rendez-vous seul : « Aucune tâche prévue aujourd\'hui. », aucune astuce sur des lignes absentes', async () => {
+    window.localStorage.removeItem('taches:astuces')
+    const d = donnees()
+    expect(d.rendez_vous.length).toBeGreaterThan(0)
+    Object.assign(d, {
+      essentiel: [], obligations: [], journee: [], ce_soir: [], a_decider: [], en_attente: [], faites: [], carte_du_moment: null, conseil_donne: false,
+      propose: { replie: false, pour_objectif: [], reste_nb: 0, charge: null, suite_par_projet: null },
+    })
+    servir(d)
+    monter()
+    expect(await screen.findByText("Aucune tâche prévue aujourd'hui.")).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Astuce' })).toBeNull()
+  })
+
   it('rien de gardé, des tâches à trier : la phrase et Trier', async () => {
     const d = donnees()
     Object.assign(d, {

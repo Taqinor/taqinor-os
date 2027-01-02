@@ -160,7 +160,7 @@ export function echeanceTexte(echeance, aujourdhui = aujourdhuiIso()) {
 
 /** Ce que dit l'écran d'un lien ERP qui n'est plus lisible (textes.md « Lien ERP ») : jamais un libellé ni une adresse. */
 export const ETATS_LIEN = {
-  archive: 'Élément archivé', introuvable: 'Élément introuvable', inaccessible: 'Hors de ta portée', efface: 'Lead effacé',
+  archive: 'Élément archivé', introuvable: 'Élément introuvable ou hors de ta portée', inaccessible: 'Hors de ta portée', efface: 'Lead effacé',
 }
 
 /** Les familles de suggestions de l'ERP et leur phrase (textes.md « L'ERP me suggère »), dans l'ordre du serveur. */

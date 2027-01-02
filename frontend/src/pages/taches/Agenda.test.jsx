@@ -566,6 +566,16 @@ describe('TCH104 — vues et navigation', () => {
     expect(mardi.querySelector('.pts')).not.toBeNull() // les points de l'iPhone sont toujours là
   })
 
+  it('états extrêmes — 300 tâches un même jour : la case du Mois dit « 99+ » (rien sur le jour voisin), son nom lu garde le compte', async () => {
+    const d = agenda()
+    const base = d.jours[0].sans_heure[0]
+    for (let i = 0; i < 300; i += 1) d.jours[0].sans_heure.push({ ...base, id: 9000 + i, titre: `Tâche ${i}` })
+    lireAgenda.mockResolvedValue({ data: d })
+    monter('/taches/agenda?vue=mois')
+    const mardi = await screen.findByRole('gridcell', { name: /^Mardi 17 novembre.*30\d tâches/ })
+    expect(mardi.querySelector('.pts em')).toHaveAttribute('data-texte', '99+')
+  })
+
   it('couture L7 — Mois : le seul TEXTE d\'une case est son numéro (axe 4.14 « label-content-name-mismatch ») ; titres, « +n » et « · échéance » sont dessinés', async () => {
     const d = agenda()
     const base = d.jours[0].sans_heure[0]

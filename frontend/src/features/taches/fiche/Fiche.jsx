@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import {
   Calendar, CalendarClock, Check, ChevronDown, Ellipsis, Flag, Folder, Link as LienIcone, Plus, X,
@@ -316,6 +316,28 @@ const garderLaPlusRecente = (lue) => (avant) => (
 
 /** TT-44 — le jour servi vaut tant que le départ du compte (aujourd'hui, ou le jour prévu s'il est après) ne change pas. */
 const departReport = (jourPrevu, aujourdhui) => (jourPrevu && jourPrevu > aujourdhui ? jourPrevu : aujourdhui)
+
+/** Le titre ENTIER, quelle que soit sa longueur : le champ grandit avec le texte. Entrée valide, jamais de retour à la ligne. */
+function ChampTitre({ valeur, invalide, onTaper, onQuitter }) {
+  const champ = useRef(null)
+  useLayoutEffect(() => {
+    const ajuster = () => {
+      if (!champ.current) return
+      champ.current.style.height = 'auto'
+      champ.current.style.height = `${champ.current.scrollHeight}px`
+    }
+    ajuster()
+    window.addEventListener('resize', ajuster)
+    return () => window.removeEventListener('resize', ajuster)
+  }, [valeur])
+  return (
+    <textarea
+      ref={champ} rows={1} className="fiche-titre-champ" dir="auto" aria-label="Titre" aria-invalid={invalide || undefined}
+      value={valeur} onChange={(e) => onTaper(e.target.value.replace(/[\r\n]+/g, ' '))} onBlur={onQuitter}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+    />
+  )
+}
 
 export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), section, focus }) {
   // R3-061 — la fiche s'ouvre sur l'aperçu de la ligne (titre, Quand, projet, priorité, ★, version) : lisible et
@@ -690,17 +712,8 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             ) : null}
 
             {/* UN seul titre : celui de la fiche, en grand (la barre de la feuille n'en répète aucun, saisie.css) */}
-            <input
-              type="text"
-              className="fiche-titre-champ"
-              dir="auto"
-              aria-label="Titre"
-              aria-invalid={erreurs.titre ? true : undefined}
-              value={titre}
-              onChange={(e) => taper('titre', e.target.value)}
-              onBlur={() => enregistrerTexte('titre')}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-            />
+            <ChampTitre valeur={titre} invalide={Boolean(erreurs.titre)} onTaper={(texte) => taper('titre', texte)}
+              onQuitter={() => enregistrerTexte('titre')} />
             <Erreur message={erreurs.titre} />
             <Lien lien={tache.lien} />
             {tache.lien && <Joindre lien={tache.lien} />}

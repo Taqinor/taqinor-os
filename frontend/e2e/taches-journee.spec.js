@@ -9,7 +9,7 @@
 // tests sont indépendants de l'ordre et rejouables.
 import { test, expect } from '@playwright/test'
 import {
-  annonce, attendreAujourdhui, boutonGarder, creerProjet, creerTaches, etatJournee, garderParApi, jourServeur, ligne, lireTache, ouvrirActions,
+  annonce, attendreAujourdhui, boutonGarder, creerProjet, creerTaches, etatJournee, garderParApi, jourServeur, ligne, lireTache, ouvrirActions, ouvrirEcran,
   poserObjectif, reinitialiser, section, titreUnique, toast,
 } from './taches-aides'
 
@@ -222,5 +222,31 @@ test.describe('Tâches — la journée', () => {
       expect(lue.reports, `« ${titres[rang]} » : aucun report compté`).toBe(0)
     }
     expect((await lireTache(page, taches[1].id)).jour_prevu).toBe(jour)
+  })
+})
+
+test.describe('Tâches — états extrêmes au téléphone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('un titre de 280 caractères, et un mot de 280 caractères : coupés par « … » dans la liste, ENTIERS dans la fiche, sans débordement', async ({ page }) => {
+    await reinitialiser(page)
+    const jour = await jourServeur(page)
+    const phrase = `${titreUnique('Relancer le client de Settat')} ${'pour la toiture en bac acier '.repeat(10)}`.slice(0, 278).trim()
+    const mot = `${titreUnique('x')}${'a'.repeat(280)}`.slice(0, 280)
+    const taches = await creerTaches(page, [phrase, mot], { jour_prevu: jour })
+    for (const tache of taches) {
+      await ouvrirEcran(page, '/taches/aujourdhui', 'aujourdhui')
+      await attendreAujourdhui(page)
+      const titre = ligne(page, tache.id).locator('.titre').first()
+      const mesure = await titre.evaluate((e) => ({ large: e.scrollWidth - e.clientWidth, coupe: e.scrollHeight > e.clientHeight }))
+      expect(mesure.large, 'aucune lettre coupée au bord droit').toBeLessThanOrEqual(1)
+      expect(mesure.coupe, 'deux lignes au plus, puis « … »').toBe(true)
+      await ligne(page, tache.id).locator('.ligne-corps-bouton').click()
+      const champ = page.locator(`[data-fiche="${tache.id}"]`).getByRole('textbox', { name: 'Titre' })
+      await expect(champ).toHaveValue(tache.titre)
+      await expect.poll(() => champ.evaluate((e) => e.scrollHeight - e.clientHeight), { message: 'le titre se lit en entier' }).toBeLessThanOrEqual(1)
+      expect((await champ.boundingBox()).height, 'plusieurs lignes').toBeGreaterThan(100)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    }
   })
 })
