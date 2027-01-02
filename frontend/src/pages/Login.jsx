@@ -93,10 +93,8 @@ export default function Login() {
   const [retenir, setRetenir] = useState(false)
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (loading) return
     setError(null)
-    if (!toutEstRempli(e.currentTarget)) return
+    if (!toutEstRempli(e) || loading) return
     setLoading(true)
     try {
       // Le serveur set les cookies httpOnly — aucun token visible cote frontend.

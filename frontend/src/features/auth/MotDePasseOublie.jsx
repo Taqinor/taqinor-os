@@ -19,10 +19,8 @@ export default function MotDePasseOublie() {
   const [manques, toutEstRempli] = useManques({ 'oubli-identifiant': 'Tapez votre identifiant.' })
 
   const envoyer = async (e) => {
-    e.preventDefault()
-    if (occupe) return
     setErreur(null)
-    if (!toutEstRempli(e.currentTarget)) return
+    if (!toutEstRempli(e) || occupe) return
     setOccupe(true)
     try {
       const saisi = identifiant.trim()

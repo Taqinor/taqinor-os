@@ -55,7 +55,7 @@ export default function ApplicationsDuRole({ permissions, setPermissions }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          className="min-h-11"
           disabled={!appsRestreintes}
           onClick={toutesLesApps}
         >

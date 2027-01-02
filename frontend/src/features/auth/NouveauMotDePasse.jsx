@@ -47,10 +47,8 @@ export default function NouveauMotDePasse() {
   }, [jeton, essai])
 
   const enregistrer = async (e) => {
-    e.preventDefault()
-    if (occupe) return
     setErreur(null)
-    if (!toutEstRempli(e.currentTarget)) return
+    if (!toutEstRempli(e) || occupe) return
     setOccupe(true)
     try {
       await motDePasseOublieApi.choisir(jeton, nouveau)
