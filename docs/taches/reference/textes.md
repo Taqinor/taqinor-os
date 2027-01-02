@@ -309,7 +309,7 @@ créneau vide « Ajouter à {HH:MM} » ; erreur « 42 jours au plus. » ; rendez
 lecture seule, puce « {libellé de l'agenda} », journée entière dans « Toute la journée », toucher → « {titre} · {HH:MM}–
 {HH:MM} · {libellé} · Ouvrir dans ton agenda d'origine » (ce lien seulement quand l'agenda sert une adresse http(s),
 R2-112) ; ⋯ → « Planifier ma semaine » · « Mes agendas » (§2.20) ; échec : bandeau §2.20 ;
-aucun agenda : « Ajoute ton agenda pour voir tes rendez-vous ici. » [Mes agendas]. Lecture en échec : bandeau
+aucun agenda : « Ajoute ton agenda pour voir tes rendez-vous ici. » [Mes agendas], sous la journée ou la semaine. Lecture en échec : bandeau
 « Pas à jour · {HH:MM} » [Réessayer] (§2.2) ; au premier échec, rien n'étant encore lu, « Pas à jour » seul, sans grille.
 Volet « À placer » : trois groupes « Aujourd'hui ({n}) » · « À revoir ({n}) » · « Mes projets ({n}) » (« À revoir » porte aussi
 toute tâche à faire dont le jour prévu est passé, dite « prévue {jour} » ; « Tout est placé » ne se lit que s'il n'en reste aucune) (puis « ● {projet} ({n})
@@ -339,7 +339,7 @@ l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : 
 « · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ». Un jour « Férié » qui porte des tâches les montre
 (au bureau sous le mot « Férié » ; sur iPhone ses points, la case restant grisée).
 
-Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
+Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, sous les jours en Semaine et Mois, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 
 ### 2.9 Bilan du soir (et d'hier jusqu'à midi)
 
@@ -439,7 +439,7 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | Avancé | « Messages sans délai » — « Le message « Annuler » reste jusqu'à ce que tu le fermes. » · « Raccourcis clavier » — « Les touches à une lettre, sur cet appareil. Entrée, Échap, flèches et Espace restent. » (TT-95 : allumés par défaut ; coupés, l'aide, le « n » du bouton et l'astuce « Touche n » se taisent) · « Pastille » — « Elle compte tes tâches d'aujourd'hui gardées et pas encore faites. Jamais Proposé ni À trier. » · « Un point au lieu du nombre » — « Sur l'icône de l'app, sur cet appareil. Une notification peut remettre le nombre jusqu'à la prochaine ouverture. » · « Rappel avant chaque tâche à heure » Éteint / {n} min · « Projet à l'arrêt après {n} jours travaillés sans rien de fait » (5 à 30) · « Titres dans le calendrier » · « Titres sur la tuile » ; administrateur : coupe-circuit et activation (§2.21) |
 | Copilote sans clé | les quatre demandes prêtes marchent ; « La conversation libre n'est pas branchée sur ce serveur. Les quatre demandes ci-dessus marchent sans elle. » ; hors ligne : « Le Copilote a besoin du réseau. Ajouter, cocher et reporter marchent hors ligne. » |
 
-Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
+Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, sous les jours en Semaine et Mois, et Réglages) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 
 ### 2.15 Toasts (un seul à la fois, 8 s, en pause au survol ou au focus ; « Messages sans délai » : jusqu'à fermeture)
 

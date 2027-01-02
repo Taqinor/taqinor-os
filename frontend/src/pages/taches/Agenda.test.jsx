@@ -754,6 +754,8 @@ describe('Raccord F2 — Mes agendas', () => {
     monter()
     const invitation = await screen.findByRole('region', { name: 'Mes agendas' })
     expect(invitation).toHaveTextContent('Ajoute ton agenda pour voir tes rendez-vous ici.')
+    expect(screen.getByRole('tab', { name: 'Mercredi 18 novembre' }).compareDocumentPosition(invitation) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBeTruthy() // la journée d'abord, l'invitation dessous
     fireEvent.click(within(invitation).getByRole('button', { name: 'Mes agendas' }))
     expect(await screen.findByText('Réglages iPhone')).toBeInTheDocument()
     expect(screen.getByTestId('adresse')).toHaveTextContent('?etape=calendrier')
@@ -841,7 +843,7 @@ describe('TT-62 — glisser un bloc à la souris change son heure, avec « Annul
 })
 
 describe('F15 — jours fériés non saisis', () => {
-  it('une ligne calme en haut de l\'Agenda, avec le lien vers la page où ils se saisissent', async () => {
+  it('une ligne calme sous les jours de la Semaine (maquette), avec le lien vers la page où ils se saisissent', async () => {
     const d = agenda()
     d.feries_manquants = [{ annee: 2027, manque: 'tous' }, { annee: 2028, manque: 'tous' }]
     lireAgenda.mockResolvedValue({ data: d })
@@ -850,6 +852,10 @@ describe('F15 — jours fériés non saisis', () => {
       .toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
       .toHaveAttribute('href', '/parametres?onglet=notifications')
+    const avis = screen.getByRole('link', { name: 'Saisir les jours fériés' })
+    const jours = screen.getAllByText('À placer', { exact: false })[0]
+    expect(jours.compareDocumentPosition(avis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelector('.semaine').compareDocumentPosition(avis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('pas en vue Jour : la grille y commence haut (R2-110)', async () => {

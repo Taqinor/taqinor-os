@@ -208,7 +208,11 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance
   }
   // TCH78 — une ligne proposée DIT sa raison (« échéance jeudi », « prévue hier ») ; elle remplace la puce d'échéance
   const raison = propose ? item.raison?.texte : ''
-  if (raison) puces.push(<span key="raison" className="explique">{raison}</span>)
+  // maquette ecran-aujourdhui-matin — la raison qui finit par le nom du projet porte sa pastille : le nom n'est pas dit deux fois
+  const raisonDitProjet = Boolean(raison && item.projet?.nom && raison.endsWith(item.projet.nom))
+  if (raisonDitProjet) {
+    puces.push(<span key="raison" className="explique dit-projet" data-p={item.projet.couleur}><i className="point" />{raison}</span>)
+  } else if (raison) puces.push(<span key="raison" className="explique">{raison}</span>)
   const ech = item.echeance && !raison && !sansEcheance ? echeanceTexte(item.echeance, aujourdhui) : null
   // TT-112 — le rouge gras ne vaut que pour aujourd'hui ; un retard se dit en mots
   if (ech) puces.push(<span key="ech" className={item.echeance === aujourdhui ? 'alerte chiffres' : 'fort chiffres'}>{ech.texte}</span>)
@@ -255,7 +259,7 @@ function metaDe(item, { contexte, aujourdhui, propose, groupeTitre, sansEcheance
   }
   if (item.confidentielle) puces.push(<span key="conf"><Lock className="i i-14" aria-hidden="true" />Confidentielle</span>)
   // R2-018 — le nom du projet n'est pas répété sous un groupe qui le porte déjà en titre
-  if (contexte !== 'projet' && item.projet && item.projet.nom !== groupeTitre) puces.push(<MetaProjet key="projet" projet={item.projet} />)
+  if (contexte !== 'projet' && item.projet && !raisonDitProjet && item.projet.nom !== groupeTitre) puces.push(<MetaProjet key="projet" projet={item.projet} />)
   return puces
 }
 

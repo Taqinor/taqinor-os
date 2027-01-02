@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Flag, X } from 'lucide-react'
 
 /* ============================================================================
    TCH82 — Champ de saisie d'une tâche : UNE phrase, jamais corrigée ni refusée (le texte tapé
@@ -114,6 +114,7 @@ function PuceJeton({ jeton, couleur, onIgnorer }) {
   return (
     <span className={classe} data-jeton={jeton.type} data-p={couleur || undefined}>
       {existant && couleur ? <i className="point" aria-hidden="true" /> : null}
+      {jeton.type === 'priorite' ? <Flag className="i i-16" aria-hidden="true" /> : null}
       <span className="chiffres">{texte}</span>
       <button
         type="button"

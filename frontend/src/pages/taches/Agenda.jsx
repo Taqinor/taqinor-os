@@ -1026,8 +1026,9 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
       feuille={actions.feuille} selecteurProjet={actions.selecteurProjet} conflit={actions.conflit}
       contexteSaisie={vue === 'jour' ? { jour_prevu: jour } : null}>
       {/* R2-110 — les vues et la navigation sont UNE barre : une seule ligne au bureau, la grille remonte */}
-      {/* F15 — pas en vue Jour : la grille y commence haut (R2-110) ; les autres vues et Réglages le disent */}
-      {vue === 'jour' ? null : <AvisFeries feries={donnees?.feries_manquants} />}
+      {/* F15 — jamais en vue Jour ; Semaine et Mois le disent SOUS leurs jours (maquette agenda-semaine : les jours d'abord,
+          deux bandeaux prenaient 130 px au téléphone) ; « À venir » est une longue liste : en tête */}
+      {vue === 'a-venir' ? <AvisFeries feries={donnees?.feries_manquants} /> : null}
       <div className="ag-barre-haute">
         <div className="ag-vues">
           <SegmenteVues vue={vue} onVue={(cle) => changer({ vue: cle })} />
@@ -1052,8 +1053,6 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
         ) : null}
       </div>
       {etats}
-      {agendas && agendas.length === 0 && (vue === 'jour' || vue === 'semaine')
-        ? <InvitationAgendas onOuvrir={ouvrirMesAgendas} /> : null}
       {/* rien de lu : ni grille vide ni « Rien ce jour-là » (ce serait un constat inventé) */}
       {donnees && vue === 'jour' ? (
         <VueJour jour={parJour[jour] ?? jourVide(jour)} dates={joursEntre(lundiDe(jour), decaler(lundiDe(jour), 6))}
@@ -1089,6 +1088,9 @@ export default function Agenda({ aujourdhui = aujourdhuiIso(), maintenant = null
         </>
       ) : null}
       {donnees && vue === 'a-venir' ? <VueAVenir jours={jours} aujourdhui={aujourdhui} gestes={gestesEcran} /> : null}
+      {vue === 'semaine' || vue === 'mois' ? <AvisFeries feries={donnees?.feries_manquants} /> : null}
+      {agendas && agendas.length === 0 && (vue === 'jour' || vue === 'semaine')
+        ? <InvitationAgendas onOuvrir={ouvrirMesAgendas} /> : null}
     </CoquilleTaches>
   )
 }

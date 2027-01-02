@@ -59,8 +59,8 @@
        · un écran PLEINE LARGEUR (agenda, tableau, chronologie, Planifier ma semaine) pose `data-largeur="pleine"` sur
          `.tch` — prop `largeur="pleine"` de CoquilleTaches — : son contenu prend toute la largeur utile, 1 760 px dès
          1 800 px d'écran ; l'en-tête, lui, reste sur sa bande de 1 320. */
-  .tch .tch-page { max-width: 1320px; margin-inline: 0; padding: 20px 16px 56px; }
-  .tch .tch-page > .entete { max-width: calc(1320px - 32px); }
+  .tch .tch-page { max-width: 1320px; margin-inline: 0; padding: 0 0 56px; }
+  .tch .tch-page > .entete { max-width: 1320px; }
   .tch .entete { padding-inline: 24px; }
   .tch:is([data-ecran="a-trier"], [data-ecran="recherche"], [data-ecran="revue"], [data-ecran="rythme"],
     [data-ecran="reglages"], [data-ecran="supprimees"], [data-ecran="projets-modeles"], [data-ecran="projets-archive"])
@@ -333,6 +333,10 @@
   .tch .ligne .ligne-corps > .meta > :is(.fort, .alerte, .explique) { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* l'échéance ne se coupe que s'il n'y a pas de nom à couper avant elle */
   .tch .ligne .ligne-corps > .meta:has(> span > :is(.meta-texte, .projet-nom)) > :is(.fort, .alerte, .explique) { flex: none; }
+  /* la raison de Proposé qui nomme le projet passe à la ligne au lieu d'être coupée au milieu du nom */
+  .tch .ligne .ligne-corps > .meta > .explique.dit-projet { display: block; flex: 0 1 auto; white-space: normal; text-wrap: balance; }
+  /* échéance · durée · projet : la durée cède sa place, le nom du projet se lit (il finissait en « Chantier … ») */
+  .tch .ligne .ligne-corps > .meta:has(> .alerte, > .fort):has(.projet-nom) > .meta-duree { display: none; }
   .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)) > :is(.meta-duree, .indice, .meta-repetee) { display: none; }
   .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)):has(> span > .meta-texte) .projet-nom { display: none; } /* sa pastille reste */
   .tch .ligne .ligne-corps > .meta:has(> :nth-child(4)):has(> span > .meta-texte) > [data-p] { flex: none; }

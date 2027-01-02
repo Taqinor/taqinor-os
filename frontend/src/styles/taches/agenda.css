@@ -348,7 +348,8 @@
      « Planifier ma semaine » ne passe plus seul sur une 2e rangée de 70 px au-dessus de la grille. */
   @media (min-width: 1280px) {
     .tch .ag-barre-haute { flex-wrap: nowrap; }
-    .tch .ag-barre-haute:has(.ag-volet-bouton) .ag-vues .segmente { width: 260px; }
+    /* chaque vue prend la largeur de son mot : « Semaine » touchait les bords de son cadre */
+    .tch .ag-barre-haute:has(.ag-volet-bouton) .ag-vues .segmente { width: 276px; grid-template-columns: repeat(4, auto); }
     .tch .ag-barre-haute .ag-nav { flex: 1 1 200px; }
     .tch .ag-barre-haute > .ag-planifier-bouton { white-space: nowrap; }
   }
