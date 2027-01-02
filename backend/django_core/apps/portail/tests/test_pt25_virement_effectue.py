@@ -69,7 +69,16 @@ class VirementEffectueTests(TestCase):
 
     def test_un_seul_avis_a_la_fois_puis_le_bureau_traite(self):
         self.assertEqual(self._annoncer().status_code, 201)
-        self.assertEqual(self._annoncer().status_code, 409)
+        # RES-3 — le même envoi (réponse perdue) rend le premier avis et ne prévient pas deux fois.
+        with patch('apps.notifications.services.notify_many') as prevenir:
+            self.assertEqual(self._annoncer().status_code, 201)
+        prevenir.assert_not_called()
+        self.assertEqual(AvisVirementPortail.objects.count(), 1)
+        self.assertEqual(Activity.objects.filter(summary=RESUME_TACHE).count(), 1)
+        # Un autre montant, ou un reçu que le premier n'avait pas : dit, jamais perdu en silence.
+        self.assertEqual(self._annoncer(montant='900').status_code, 409)
+        self.assertEqual(self._annoncer(
+            recu=SimpleUploadedFile('recu.jpg', JPEG, 'image/jpeg')).status_code, 409)
         Activity.objects.filter(summary=RESUME_TACHE).update(done=True)
         self.assertIsNone(self._ligne()['virement_annonce'])
         self.assertEqual(self._annoncer().status_code, 201)

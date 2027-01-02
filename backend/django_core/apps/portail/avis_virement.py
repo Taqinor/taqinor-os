@@ -53,9 +53,21 @@ def _dh(montant):
     return f'{montant:,.2f}'.replace(',', '\u202f').replace('.', ',') + ' MAD'
 
 
+def _deja(facture, date_virement, montant, recu):
+    """L'avis en cours si c'est le même envoi ; ``AvisRefuse`` s'il dit autre chose."""
+    avis = avis_en_cours(facture.company, [(facture.pk, facture.montant_du)]).get(facture.pk)
+    if avis is None:
+        return None
+    if (avis.date_virement, avis.montant) != (date_virement, montant) or (recu and not avis.recu_id):
+        raise AvisRefuse(DEJA_ANNONCE)
+    avis.rejoue = True
+    return avis
+
+
 def annoncer(facture, date_virement, montant, recu=None):
     """Enregistre l'avis, le reçu (pièce jointe de la facture) et la tâche du
-    bureau. ``AvisRefuse`` : date impossible, reçu illisible, avis en cours."""
+    bureau. ``AvisRefuse`` : date impossible, reçu illisible, avis en cours.
+    RES-3 — le même avis renvoyé (réponse perdue) rend le premier, ``rejoue`` vrai."""
     from apps.records.models import Activity, Attachment
     from apps.records.storage import store_attachment
     jour = aujourd_hui_local()
@@ -63,8 +75,9 @@ def annoncer(facture, date_virement, montant, recu=None):
         raise AvisRefuse("Ce jour n'est pas encore passé : indiquez la date du virement.", 'date')
     if date_virement < jour - timedelta(days=JOURS_MAX):
         raise AvisRefuse('Vérifiez la date du virement.', 'date')
-    if avis_en_cours(facture.company, [(facture.pk, facture.montant_du)]):
-        raise AvisRefuse(DEJA_ANNONCE)
+    deja = _deja(facture, date_virement, montant, recu)
+    if deja is not None:
+        return deja
     donnees = None
     if recu is not None:
         donnees, refus = store_attachment(recu, company=facture.company)
@@ -75,8 +88,9 @@ def annoncer(facture, date_virement, montant, recu=None):
     with transaction.atomic():
         # Deux appuis à la fois : le second attend le premier, puis lit son avis.
         type(facture).objects.select_for_update().filter(pk=facture.pk).values('pk').first()
-        if avis_en_cours(facture.company, [(facture.pk, facture.montant_du)]):
-            raise AvisRefuse(DEJA_ANNONCE)
+        deja = _deja(facture, date_virement, montant, recu)
+        if deja is not None:
+            return deja
         piece = Attachment.objects.create(**cible, **donnees) if donnees else None
         auteur = facture.created_by
         tache = Activity.objects.create(

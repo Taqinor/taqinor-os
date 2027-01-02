@@ -176,10 +176,11 @@ class DossierVirementView(_PageDuLien):
             if refus.champ:
                 raise ValidationError({refus.champ: str(refus)})
             raise ConflitEtat({'detail': str(refus)})
-        services.notifier_demande_client(
-            self.lien.company, self.lien.client_id, 'virement annoncé',
-            f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
-            lien=f'/ventes/factures?facture={facture.pk}')
+        if not getattr(avis, 'rejoue', False):  # RES-3 — un renvoi ne prévient pas deux fois
+            services.notifier_demande_client(
+                self.lien.company, self.lien.client_id, 'virement annoncé',
+                f'Facture {facture.reference} : à vérifier en banque. Elle reste due.',
+                lien=f'/ventes/factures?facture={facture.pk}')
         return Response({'virement_annonce': avis_virement.servi(avis)},
                         status=status.HTTP_201_CREATED)
 
@@ -200,7 +201,7 @@ class DossierReponseDevisView(_PageDuLien):
     def post(self, request, token, devis_id):
         from apps.ventes.selectors import devis_du_client_portail_obj
         from apps.ventes.selectors_portail import devis_du_dossier_client
-        from apps.ventes.services import repondre_devis_client
+        from apps.ventes.services import reponse_devis_deja_recue, repondre_devis_client
 
         def ligne():
             return next((d for d in devis_du_dossier_client(self.lien.company, self.lien.client_id)
@@ -213,11 +214,14 @@ class DossierReponseDevisView(_PageDuLien):
         demande = corps.validated_data
         if not avant['repondable']:
             raise ConflitEtat({'detail': "Ce devis n'attend plus de réponse."})
+        devis = devis_du_client_portail_obj(self.lien.company, self.lien.client_id, devis_id)
+        mots = {'type_reponse': demande['type'], 'motif': demande['motif'],
+                'texte': demande['texte'].strip()}
         if avant['reponse'] and avant['reponse']['type'] == demande['type']:
+            if reponse_devis_deja_recue(devis, **mots):  # RES-4 — le même envoi, réponse perdue
+                return Response({'reponse': avant['reponse']}, status=status.HTTP_201_CREATED)
             raise ConflitEtat({'detail': 'Votre réponse nous est déjà parvenue.'})
-        erreur = repondre_devis_client(
-            devis_du_client_portail_obj(self.lien.company, self.lien.client_id, devis_id),
-            type_reponse=demande['type'], motif=demande['motif'], texte=demande['texte'].strip())
+        erreur = repondre_devis_client(devis, **mots)
         if erreur:
             raise ValidationError(erreur)
         return Response({'reponse': ligne()['reponse']}, status=status.HTTP_201_CREATED)

@@ -59,13 +59,28 @@ def enregistrer_declin(devis, *, motif, texte=''):
     _notifier_declin(devis, lead, note)
 
 
+def note_modification(devis, texte):
+    return (f'Le client demande une modification de {devis.reference} : « {texte[:2000]} ». '
+            'Aucun statut changé : à vous de corriger ou de réviser le devis.')
+
+
+def deja_recue(devis, *, type_reponse, motif, texte):
+    """RES-4 — la dernière réponse du client est-elle mot pour mot celle-ci ?"""
+    from apps.ventes.activity import CHAMP_REPONSE_CLIENT
+    if type_reponse == 'refuser' and motif not in MOTIFS_DECLIN:
+        return False
+    note = (note_declin(devis, motif, texte) if type_reponse == 'refuser'
+            else note_modification(devis, texte))
+    derniere = devis.activites.filter(field=CHAMP_REPONSE_CLIENT).order_by('created_at', 'pk').last()
+    return derniere is not None and derniere.body == note
+
+
 def demander_modification(devis, texte):
     """PT-33 — le client demande une modification avec ses mots : note au devis,
     puis la demande de contact « révision » du lead (QJ27 : note et responsable
     prévenu), ou le créateur du devis sans lead. Aucun statut changé."""
     from apps.ventes import activity
-    note = (f'Le client demande une modification de {devis.reference} : « {texte[:2000]} ». '
-            'Aucun statut changé : à vous de corriger ou de réviser le devis.')
+    note = note_modification(devis, texte)
     activity.log_devis_note(devis, None, note, reponse_client='modifier')
     lead = getattr(devis, 'lead', None)
     if lead is not None:

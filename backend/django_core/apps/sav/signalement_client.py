@@ -19,6 +19,11 @@ CHAMP_CLIENT = 'reponse_client'
 LONGUEUR_MAX = 4000
 #: Comme le QR d'un équipement : au plus 3 pannes signalées par chantier en 24 h.
 PLAFOND_24H = 3
+#: RES-2 — la réponse du serveur s'est perdue et le client renvoie : le même
+#: message dans ce délai n'est écrit qu'une fois.
+RENVOI = timedelta(hours=1)
+#: La mention qu'un message envoyé avec une photo porte dans le fil.
+PHOTO_JOINTE = '\n(Photo jointe)'
 
 
 class PhotoRefusee(Exception):
@@ -79,8 +84,11 @@ def signaler_panne(installation, description, photo=None):
         deja = next((t for t in ouverts if t.description == description), None)
         if deja is None and len(recents) >= PLAFOND_24H:
             deja = (ouverts or recents)[0]
-            _ajouter(deja, description, donnees)
-            _prevenir_reponse(deja, description)
+            if _ajouter(deja, description, donnees):
+                _prevenir_reponse(deja, description)
+        elif deja is not None and donnees:
+            # Le premier envoi est arrivé sans la photo que le client ajoute en renvoyant.
+            _ajouter(deja, description, donnees, depuis=timedelta(hours=24))
         if deja is not None:
             deja.ensure_share_token()
             return deja
@@ -111,21 +119,34 @@ def peut_repondre(ticket):
 
 def repondre(ticket, texte, photo=None):
     """Ce que le client ajoute, dans le fil du ticket. Le statut ne change pas."""
-    _ajouter(ticket, texte, _stocker(photo, ticket.company))
-    _prevenir_reponse(ticket, texte)
+    if not _deja_ecrit(ticket, texte, photo) and _ajouter(
+            ticket, texte, _stocker(photo, ticket.company)):
+        _prevenir_reponse(ticket, texte)
 
 
 def _prevenir_reponse(ticket, texte):
     _prevenir(ticket, f'Le client a répondu — {ticket.reference}', texte[:300])
 
 
-def _ajouter(ticket, texte, donnees):
+def _deja_ecrit(ticket, texte, photo, depuis=RENVOI):
+    return TicketActivity.objects.filter(
+        ticket=ticket, company=ticket.company, field=CHAMP_CLIENT,
+        body=texte + (PHOTO_JOINTE if photo else ''),
+        created_at__gte=timezone.now() - depuis).exists()
+
+
+def _ajouter(ticket, texte, donnees, depuis=RENVOI):
+    """Écrit le message du client ; faux quand c'est un renvoi, déjà écrit."""
     with transaction.atomic():
+        Ticket.objects.select_for_update().filter(pk=ticket.pk).values('pk').first()
+        if _deja_ecrit(ticket, texte, donnees, depuis):
+            return False
         TicketActivity.objects.create(
             company=ticket.company, ticket=ticket, user=None, kind=TicketActivity.Kind.NOTE,
             field=CHAMP_CLIENT, field_label='Message du client', visible_client=True,
-            body=texte + ('\n(Photo jointe)' if donnees else ''))
+            body=texte + (PHOTO_JOINTE if donnees else ''))
         _joindre(ticket, donnees)
+    return True
 
 
 def auteur_du_message(entree, company):
