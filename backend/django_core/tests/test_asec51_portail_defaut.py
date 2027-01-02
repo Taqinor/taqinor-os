@@ -84,8 +84,9 @@ PROTEGEES_DANS_LE_CORPS = {f'{m}.{c}' for m, cs in (
 ) for c in cs.split()}
 
 
-def _vues_ouvertes_au_portail(portail):
-    """Route × action, ``get_permissions()`` réel : gardes à ``IsAuthenticated`` explicite qui laissent passer."""
+def _vues_ouvertes_au_portail(portail, toutes=False):
+    """Route × action, ``get_permissions()`` réel : gardes à ``IsAuthenticated`` explicite qui laissent passer.
+    ``toutes`` : n'importe quelle garde, route par route."""
     from rest_framework.permissions import IsAuthenticated
     factory, ouvertes, pile = APIRequestFactory(), set(), list(get_resolver().url_patterns)
     while pile:
@@ -100,9 +101,9 @@ def _vues_ouvertes_au_portail(portail):
             view.request = view.initialize_request(getattr(factory, meth)('/'))
             view.request.user, view.args, view.kwargs, view.format_kwarg = portail, (), {}, None
             perms = view.get_permissions()
-            if any(type(x) is IsAuthenticated for x in perms) and all(
+            if (toutes or any(type(x) is IsAuthenticated for x in perms)) and all(
                     x.has_permission(view.request, view) for x in perms):
-                ouvertes.add(f'{cls.__module__}.{cls.__name__}')
+                ouvertes.add(f'{cls.__module__}.{cls.__name__}' + (f' {meth} {view.action or ""}' if toutes else ''))
     return ouvertes
 
 
@@ -181,6 +182,23 @@ class PortailDefautTests(TestCase):
                          'vue hors liste ouverte au compte portail par IsAuthenticated explicite')
         self.assertEqual(sorted((VUES_PORTAIL_ADMISES | PROTEGEES_DANS_LE_CORPS) - ouvertes), [],
                          'entrée périmée : la retirer de la liste')
+
+    def test_un_role_du_bureau_n_ouvre_aucune_vue_de_plus(self):
+        """Toutes les vues, toutes leurs gardes : le rôle Directeur, ou l'ancien
+        palier sans rôle, posé sur un compte portail n'y change rien."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        du_portail, directeur = (Role.objects.create(
+            company=self.company, nom=nom, permissions=list(codes)) for nom, codes in (
+                ('Portail client', ['portail_client_acces']), ('Directeur', DIRECTEUR_PERMISSIONS)))
+
+        def vues(**champs):
+            CustomUser.objects.filter(pk=self.portail.pk).update(**champs)
+            return _vues_ouvertes_au_portail(CustomUser.objects.get(pk=self.portail.pk), toutes=True)
+        normales = vues(role=du_portail)
+        self.assertTrue(normales)
+        self.assertEqual(sorted(vues(role=directeur) - normales), [])
+        self.assertEqual(sorted(vues(role=None, role_legacy='admin') - normales), [])
 
     def test_portail_vues_portail_ok(self):
         res = self._api(self.portail).get(PORTAIL_URL)
