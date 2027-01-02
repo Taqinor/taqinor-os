@@ -66,4 +66,19 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | TT-118 | `72beea39052` | étiquettes et vues se renomment et se suppriment depuis l'écran |
 | TT-120 | `12598c34126` | la CI joue aussi les specs Agenda et Bureau de Tâches |
 
+| Point de la liste du fondateur | Commit | Ce que ça change |
+|---|---|---|
+| PT-1 | `a49793a217c` | une échéance dépassée passe en tête de Proposé |
+| PT-2, 3, 4 | `247da078627` | jour non travaillé : la liste seule ; « 5 pour ton objectif, 4 qui pressent » ; alléger d'abord quand il y a trop |
+| PT-7, 8 | `2880d8c87ae` | « lun. 11 · férié » avant de choisir ; seuls les jours évalués comptent |
+| PT-9 | `15df60884b5` | un projet trop chargé avertit sans attendre cinq tâches faites |
+| PT-10, 20 | `8d78e588c1f` | la cloche nomme la tâche ; Vie privée dit ce que peut un Administrateur |
+| PT-12 | `c9315cdf5d4` | Ramadan : heures hors appels grisées |
+| PT-14 | `6d0b0ca46c4` | « après N fois » (migration `0003_recurrence_fin_apres`) |
+| PT-15, 16, 17 | `2d74dd553a7` | répétition réglable dans la fiche ; « chaque week-end » ; phrases en plus |
+| PT-18 | `b3830a50951` | « celle-ci seulement » ou « toutes les suivantes », pour le jour |
+| PT-19 | `261e0f9f5ea` | notes et check-lists sans réseau |
+| PT-21, 22 | `098fd974d63` | coche sans réseau comptée à son jour ; activité passée à un collègue |
+| Demandes de Notifications | `00268eb2231` `c3906bf9b36` | plan du matin jamais compté ignoré ; projet négligé ouvert |
+
 **Sans numéro TT**, parce que nés d'un constat et non du plan : ATCH62 `e3f2c41bf5f` ; semaines simulées (C1 à C27, F1 à F18), deux personnes à la fois (ATCH-C1 à C3), agenda, répétitions, téléphone sans réseau, maquettes, vitesse : commits dans le tableau du rapport.

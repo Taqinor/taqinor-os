@@ -1,6 +1,6 @@
-# Tâches : ce qui a surpris le matin (semaine simulée), à décider
+# Tâches : les 24 points soumis au fondateur
 
-Rien n'est construit. Chaque ligne : ce qu'on voit, la règle écrite qui le fait, le changement proposé, mon conseil.
+**Points 1 à 22 : conseil accepté le 02/01/2027 (transmis par la session de bureau), construits** (5, 6, 11 et 13 : rien à changer), sauf « celle-ci seulement » pour un changement d'heure (point 18). **Points 23 et 24 : sans réponse, rien de construit.** Commits : rapport. Chaque ligne : ce qu'on voit, la règle écrite qui le fait, le changement proposé, mon conseil.
 
 | N° | Matin | La règle | Proposition | Conseil |
 |---|---|---|---|---|
@@ -51,4 +51,4 @@ Joué à 390 px un lundi : 0 tâche, 400, seulement des retards, une vieille lis
 
 Le point 3 se voit ici aussi : 25 tâches en retard donnent « Garder ces 14 » pour un objectif de 5.
 
-Une réponse suffit : « oui à tous tes conseils », ou les numéros refusés.
+Restent à répondre : 23 et 24.
