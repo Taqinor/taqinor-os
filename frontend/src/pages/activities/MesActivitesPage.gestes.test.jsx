@@ -56,3 +56,24 @@ describe('TT-48 — « Tout est à jour » jamais avec des éléments en retard 
     await waitFor(() => expect(screen.queryByText(TOUT_A_JOUR)).toBeNull())
   })
 })
+
+describe('TT-51 — une tâche sans date est dite « Sans date »', () => {
+  it('liste : sous « Sans date », pas sous « À venir »', async () => {
+    serveur.mine = { ...vide(), a_venir: [
+      { id: 1, summary: 'Notée sans date', due_date: null },
+      { id: 2, summary: 'Prévue', due_date: '2099-03-01' },
+    ] }
+    rendre()
+    const sansDate = await screen.findByRole('table', { name: 'Sans date' })
+    expect(sansDate).toHaveTextContent('Notée sans date')
+    expect(screen.getByRole('table', { name: 'À venir' })).not.toHaveTextContent('Notée sans date')
+  })
+
+  it('file de travail : la pastille d’une activité sans date dit « Sans date »', async () => {
+    serveur.file = fileAvec([{ kind: 'activite', title: 'Sans échéance', urgency: 'upcoming', due: null, activity_id: 1 }])
+    rendre()
+    const ligne = (await screen.findByText('Sans échéance')).closest('tr')
+    expect(ligne).toHaveTextContent('Sans date')
+    expect(ligne).not.toHaveTextContent('À venir')
+  })
+})

@@ -91,13 +91,22 @@ const BUCKETS = [
   ['en_retard', 'En retard', 'danger'],
   ['aujourdhui', "Aujourd'hui", 'warning'],
   ['a_venir', 'À venir', 'success'],
+  ['sans_date', 'Sans date', 'neutral'],
 ]
 
 const DOT = {
   danger: 'bg-destructive',
   warning: 'bg-warning',
   success: 'bg-success',
+  neutral: 'bg-muted',
 }
+
+// TT-51 — le serveur range les activités sans échéance avec « à venir » : on les sépare.
+const parGroupe = (data) => ({
+  ...data,
+  a_venir: data.a_venir.filter((a) => a.due_date),
+  sans_date: data.a_venir.filter((a) => !a.due_date),
+})
 
 // Lien profond vers l'enregistrement parent de l'activité.
 // AMSG102 — le brouillon WhatsApp d'une tâche automatique (livraison, SAV,
@@ -335,6 +344,7 @@ export default function MesActivitesPage() {
     () => overdueByResponsable(teamActivities), [teamActivities])
 
   const total = data.en_retard.length + data.aujourdhui.length + data.a_venir.length
+  const groupes = parGroupe(data)
 
   // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
   const resume = maFile.resume || {}
@@ -494,12 +504,12 @@ export default function MesActivitesPage() {
                 {
                   key: 'urgency_badge',
                   header: '',
-                  cell: (it) => (
+                  cell: (it) => (it.kind === 'activite' && !it.due ? <Badge tone="neutral">Sans date</Badge> : (
                     <Badge tone={URGENCY_TONE[it.urgency] || 'neutral'}>
                       {it.urgency === 'overdue' ? 'En retard'
                         : it.urgency === 'today' ? "Aujourd'hui" : 'À venir'}
                     </Badge>
-                  ),
+                  )),
                 },
                 {
                   key: 'actions',
@@ -591,12 +601,12 @@ export default function MesActivitesPage() {
       ) : (
         <div className="flex flex-col gap-5">
           {BUCKETS.map(([key, label, tone]) => (
-            data[key].length > 0 && (
+            groupes[key].length > 0 && (
               <Card key={key} className="overflow-hidden">
                 <CardHeader className="flex-row items-center gap-2">
                   <span aria-hidden="true" className={`size-2 rounded-full ${DOT[tone]}`} />
                   <CardTitle className="flex-1">{label}</CardTitle>
-                  <Badge tone={tone}>{data[key].length}</Badge>
+                  <Badge tone={tone}>{groupes[key].length}</Badge>
                 </CardHeader>
                 <CardContent className="p-0 sm:p-0">
                   {/* P167 — migré vers le moteur de tableau partagé. */}
@@ -675,7 +685,7 @@ export default function MesActivitesPage() {
                         )),
                       },
                     ]}
-                    rows={data[key]}
+                    rows={groupes[key]}
                   />
                 </CardContent>
               </Card>
