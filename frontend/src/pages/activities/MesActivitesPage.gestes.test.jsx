@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -12,6 +12,7 @@ vi.mock('../../api/recordsApi', () => ({
     getMyActivities: () => Promise.resolve({ data: serveur.mine }),
     getMaFile: () => serveur.file(),
     getActivities: () => Promise.resolve({ data: { count: 0, next: null, results: [] } }),
+    updateActivity: (...a) => serveur.api.updateActivity(...a),
   },
 }))
 
@@ -90,5 +91,41 @@ describe('TT-52 — les dates sont écrites en clair', () => {
     await screen.findByText('En file')
     expect(container.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
     for (const jour of ['01/01/2027', '28/12/2026', '29/12/2026']) expect(screen.getByText(jour)).toBeInTheDocument()
+  })
+})
+
+describe('TT-49 — au téléphone, les trois gestes sans défiler de côté', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 2, 12)) // samedi
+    window.matchMedia = (media) => ({ matches: media === '(max-width: 767px)', media, addEventListener() {}, removeEventListener() {} })
+    serveur.mine = { ...vide(), en_retard: [
+      { id: 5, summary: 'Rappeler le client', due_date: '2026-12-28', target_model: 'crm.lead', object_id: 9, target_label: 'Alami' },
+    ] }
+  })
+  afterEach(() => { vi.useRealTimers(); delete window.matchMedia })
+
+  const carte = async () => within(await screen.findByRole('list', { name: 'En retard' }))
+
+  it('une carte, sans tableau : sujet, Ouvrir, Reporter et Fait, cibles de 44 px', async () => {
+    serveur.file = fileAvec([{ kind: 'activite', title: 'En file', urgency: 'overdue', due: '2026-12-28', link: '/sav', activity_id: 2 }])
+    const { container } = rendre()
+    const c = await carte()
+    expect(c.getByText('Rappeler le client')).toBeInTheDocument()
+    for (const nom of [/Alami/, /Reporter/, /Fait/]) expect(c.getByRole('button', { name: nom })).toHaveClass('min-h-11')
+    expect(within(screen.getByRole('list', { name: 'Ma file' })).getByRole('button', { name: /Ouvrir/ })).toHaveClass('min-h-11')
+    expect(container.querySelector('table')).toBeNull()
+  })
+
+  it.each([
+    ['Demain', '2027-01-03'], ['Lundi', '2027-01-04'], ['Dans 1 semaine', '2027-01-09'],
+  ])('reporter à « %s » en un toucher, sans champ date', async (nom, jour) => {
+    serveur.api.updateActivity = vi.fn(() => Promise.resolve({ data: {} }))
+    rendre()
+    const c = await carte()
+    fireEvent.click(c.getByRole('button', { name: /Reporter/ }))
+    expect(c.queryByLabelText('Nouvelle échéance')).toBeNull()
+    fireEvent.click(c.getByRole('button', { name: nom }))
+    await waitFor(() => expect(serveur.api.updateActivity).toHaveBeenCalledWith(5, { due_date: jour }))
   })
 })

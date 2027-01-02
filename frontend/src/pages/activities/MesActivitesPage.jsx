@@ -32,6 +32,8 @@ import ExternalLink from '../../ui/ExternalLink'
 import { Table } from '../reporting/Table'
 // VX132 — anti-scintillement propagé (voir InstallationsPage.jsx).
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
+import useEstTelephone from '../../hooks/useEstTelephone'
+import CartesTelephone from './CartesTelephone'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'
 // QJR635 — LE constructeur wa.me partagé (normalise « 06… » → 2126…).
@@ -152,9 +154,188 @@ const URGENCY_DOT = {
   overdue: 'bg-destructive', today: 'bg-warning', upcoming: 'bg-success',
 }
 
+// Colonnes de la « File de travail » (bureau : tableau ; téléphone : cartes, TT-49).
+const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
+  {
+    key: 'urgence',
+    header: '',
+    cell: (it) => (
+      <span aria-hidden="true"
+            className={`inline-block size-2 rounded-full ${URGENCY_DOT[it.urgency] || 'bg-muted'}`} />
+    ),
+  },
+  {
+    key: 'title',
+    zone: 'titre',
+    header: 'À traiter',
+    cell: (it) => {
+      const Icon = MA_FILE_ICON[it.kind] || AlarmClock
+      return (
+        // VX217(a) — aperçu sans naviguer (déjà les données de
+        // l'item : client/montant/échéance quand présents).
+        <AttentionPeek item={it} onOpen={(x) => x.link && navigate(x.link)}>
+          <span className="inline-flex items-center gap-2">
+            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>{it.title}</span>
+          </span>
+        </AttentionPeek>
+      )
+    },
+  },
+  {
+    key: 'due',
+    zone: 'info',
+    header: 'Échéance',
+    cellClassName: 'tabular-nums',
+    cell: (it) => jourEcheanceSociete(it.due),
+  },
+  {
+    key: 'montant',
+    zone: 'info',
+    header: 'Montant',
+    cellClassName: 'tabular-nums',
+    align: 'right',
+    cell: (it) => (it.montant ? `${it.montant} DH` : '—'),
+  },
+  {
+    key: 'urgency_badge',
+    zone: 'info',
+    header: '',
+    cell: (it) => (it.kind === 'activite' && !it.due ? <Badge tone="neutral">Sans date</Badge> : (
+      <Badge tone={URGENCY_TONE[it.urgency] || 'neutral'}>
+        {it.urgency === 'overdue' ? 'En retard'
+          : it.urgency === 'today' ? "Aujourd'hui" : 'À venir'}
+      </Badge>
+    )),
+  },
+  {
+    key: 'actions',
+    zone: 'actions',
+    header: '',
+    align: 'right',
+    cell: (it) => (
+      <span className="inline-flex items-center gap-1.5">
+        {it.kind === 'approbation' && (
+          <Button size="sm" variant="outline" className={tactile && 'min-h-11 min-w-11'}
+                  title="Reporter de 3 jours"
+                  onClick={() => reporterApprobation(it)}>
+            ⏰
+          </Button>
+        )}
+        {it.link && (
+          <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(it.link)}>
+            <ExternalLinkIcon /> Ouvrir
+          </Button>
+        )}
+      </span>
+    ),
+  },
+]
+
+// TT-49 — reports en un toucher proposés au téléphone (pas de champ date).
+const reportsRapides = () => [
+  ['Demain', addDaysIso(1)],
+  ['Lundi', addDaysIso((8 - new Date().getDay()) % 7 || 7)],
+  ['Dans 1 semaine', addDaysIso(7)],
+]
+
+// Colonnes de « Mes activités » (bureau : tableau ; téléphone : cartes, TT-49).
+const colonnesActivites = ({ navigate, tactile, report, markDone }) => [
+  { key: 'type', zone: 'info', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
+  { key: 'summary', zone: 'titre', header: 'Résumé', cell: (a) => a.summary || '—' },
+  { key: 'due_date', zone: 'info', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => jourEcheanceSociete(a.due_date) },
+  {
+    key: 'enregistrement',
+    zone: tactile ? 'actions' : 'info',
+    header: 'Enregistrement',
+    cell: (a) => {
+      const link = targetLink(a)
+      return link ? (
+        <Button size="sm" variant="outline" className={tactile && 'min-h-11'} onClick={() => navigate(link)}>
+          <ExternalLinkIcon /> {a.target_label || 'Ouvrir'}
+        </Button>
+      ) : (a.target_label || '—')
+    },
+  },
+  {
+    // QX25 — liste d'appels prête à l'emploi : tel:/wa.me
+    // directs depuis `target_phone` (résolu côté serveur),
+    // sans ouvrir la fiche. Colonne vide (rien affiché)
+    // quand aucun numéro n'est disponible.
+    key: 'contact',
+    zone: 'info',
+    header: '',
+    cell: (a) => {
+      const tel = telHref(a.target_phone)
+      const wa = waHref(a.target_phone) || waLienDeNote(a.note)
+      if (!tel && !wa) return null
+      const lien = `text-muted-foreground hover:text-foreground${tactile ? ' inline-flex size-11 items-center justify-center' : ''}`
+      return (
+        <span className="inline-flex items-center gap-2">
+          {tel && (
+            <a href={tel} title="Appeler" aria-label={`Appeler ${a.target_label || ''}`}
+               className={lien}>
+              <PhoneCall className="size-4" aria-hidden="true" />
+            </a>
+          )}
+          {wa && (
+            <ExternalLink href={wa} title="Ouvrir WhatsApp"
+               aria-label={`WhatsApp ${a.target_label || ''}`}
+               className={lien}>
+              <MessageCircle className="size-4" aria-hidden="true" />
+            </ExternalLink>
+          )}
+        </span>
+      )
+    },
+  },
+  {
+    key: 'actions',
+    zone: 'actions',
+    header: '',
+    align: 'right',
+    cell: (a) => <ActionsActivite a={a} tactile={tactile} report={report} markDone={markDone} />,
+  },
+]
+
+function ActionsActivite({ a, tactile, report, markDone }) {
+  const taille = tactile && 'min-h-11'
+  if (report.id !== a.id) {
+    return (
+      <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+        <Button size="sm" variant="outline" className={taille} onClick={() => report.ouvrir(a)}>
+          <CalendarClock /> Reporter
+        </Button>
+        <Button size="sm" className={taille} onClick={() => markDone(a)}>
+          <CalendarCheck2 /> Fait
+        </Button>
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+      {tactile ? reportsRapides().map(([nom, jour]) => (
+        <Button key={nom} size="sm" className={taille} onClick={() => report.enregistrer(a, jour)}>{nom}</Button>
+      )) : (
+        <>
+          <DatePicker min={todayDate()}
+                      className="w-auto"
+                      aria-label="Nouvelle échéance"
+                      value={dateFromYmd(report.date)}
+                      onChange={(d) => report.choisir(ymdFromDate(d))} />
+          <Button size="sm" onClick={() => report.enregistrer(a)}>OK</Button>
+        </>
+      )}
+      <Button size="sm" variant="outline" className={taille} onClick={report.annuler}>Annuler</Button>
+    </span>
+  )
+}
+
 export default function MesActivitesPage() {
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
+  const tactile = useEstTelephone()
+  const Liste = tactile ? CartesTelephone : Table
   const [data, setData] = useState({ en_retard: [], aujourdhui: [], a_venir: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -311,18 +492,23 @@ export default function MesActivitesPage() {
     setActionError(null)
   }
   const cancelResched = () => { setReschedId(null); setReschedDate('') }
-  const saveResched = async (a) => {
-    if (!reschedDate) return
-    if (reschedDate < todayStr()) {
+  const saveResched = async (a, jour = reschedDate) => {
+    if (!jour) return
+    if (jour < todayStr()) {
       setActionError("L'échéance ne peut pas être dans le passé.")
       return
     }
     setActionError(null)
     try {
-      await recordsApi.updateActivity(a.id, { due_date: reschedDate })
+      await recordsApi.updateActivity(a.id, { due_date: jour })
       cancelResched()
       reloadAll()
     } catch { setActionError('Action impossible — réessayez.') }
+  }
+
+  const report = {
+    id: reschedId, date: reschedDate, choisir: setReschedDate,
+    ouvrir: openResched, annuler: cancelResched, enregistrer: saveResched,
   }
 
   // VX210(b) — « ⏰ Plus tard » sur un item d'approbation hétérogène de « Ma
@@ -460,80 +646,10 @@ export default function MesActivitesPage() {
             <Badge tone="primary">{maFile.total}</Badge>
           </CardHeader>
           <CardContent className="p-0 sm:p-0">
-            <Table
+            <Liste
               aria-label="Ma file"
               getRowKey={(it, i) => `${it.kind}-${it.activity_id ?? it.notification_id ?? it.source_id ?? it.link ?? i}`}
-              columns={[
-                {
-                  key: 'urgence',
-                  header: '',
-                  cell: (it) => (
-                    <span aria-hidden="true"
-                          className={`inline-block size-2 rounded-full ${URGENCY_DOT[it.urgency] || 'bg-muted'}`} />
-                  ),
-                },
-                {
-                  key: 'title',
-                  header: 'À traiter',
-                  cell: (it) => {
-                    const Icon = MA_FILE_ICON[it.kind] || AlarmClock
-                    return (
-                      // VX217(a) — aperçu sans naviguer (déjà les données de
-                      // l'item : client/montant/échéance quand présents).
-                      <AttentionPeek item={it} onOpen={(x) => x.link && navigate(x.link)}>
-                        <span className="inline-flex items-center gap-2">
-                          <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          <span>{it.title}</span>
-                        </span>
-                      </AttentionPeek>
-                    )
-                  },
-                },
-                {
-                  key: 'due',
-                  header: 'Échéance',
-                  cellClassName: 'tabular-nums',
-                  cell: (it) => jourEcheanceSociete(it.due),
-                },
-                {
-                  key: 'montant',
-                  header: 'Montant',
-                  cellClassName: 'tabular-nums',
-                  align: 'right',
-                  cell: (it) => (it.montant ? `${it.montant} DH` : '—'),
-                },
-                {
-                  key: 'urgency_badge',
-                  header: '',
-                  cell: (it) => (it.kind === 'activite' && !it.due ? <Badge tone="neutral">Sans date</Badge> : (
-                    <Badge tone={URGENCY_TONE[it.urgency] || 'neutral'}>
-                      {it.urgency === 'overdue' ? 'En retard'
-                        : it.urgency === 'today' ? "Aujourd'hui" : 'À venir'}
-                    </Badge>
-                  )),
-                },
-                {
-                  key: 'actions',
-                  header: '',
-                  align: 'right',
-                  cell: (it) => (
-                    <span className="inline-flex items-center gap-1.5">
-                      {it.kind === 'approbation' && (
-                        <Button size="sm" variant="outline"
-                                title="Reporter de 3 jours"
-                                onClick={() => snoozeApprobationItem(it)}>
-                          ⏰
-                        </Button>
-                      )}
-                      {it.link && (
-                        <Button size="sm" variant="outline" onClick={() => navigate(it.link)}>
-                          <ExternalLinkIcon /> Ouvrir
-                        </Button>
-                      )}
-                    </span>
-                  ),
-                },
-              ]}
+              columns={colonnesFile({ navigate, reporterApprobation: snoozeApprobationItem, tactile })}
               rows={maFileItemsSorted}
             />
           </CardContent>
@@ -610,82 +726,11 @@ export default function MesActivitesPage() {
                   <Badge tone={tone}>{groupes[key].length}</Badge>
                 </CardHeader>
                 <CardContent className="p-0 sm:p-0">
-                  {/* P167 — migré vers le moteur de tableau partagé. */}
-                  <Table
+                  {/* P167 — migré vers le moteur de tableau partagé ; cartes au téléphone (TT-49). */}
+                  <Liste
                     aria-label={label}
                     getRowKey={(a) => a.id}
-                    columns={[
-                      { key: 'type', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
-                      { key: 'summary', header: 'Résumé', cell: (a) => a.summary || '—' },
-                      { key: 'due_date', header: 'Échéance', cellClassName: 'tabular-nums', cell: (a) => jourEcheanceSociete(a.due_date) },
-                      {
-                        key: 'enregistrement',
-                        header: 'Enregistrement',
-                        cell: (a) => {
-                          const link = targetLink(a)
-                          return link ? (
-                            <Button size="sm" variant="outline" onClick={() => navigate(link)}>
-                              <ExternalLinkIcon /> {a.target_label || 'Ouvrir'}
-                            </Button>
-                          ) : (a.target_label || '—')
-                        },
-                      },
-                      {
-                        // QX25 — liste d'appels prête à l'emploi : tel:/wa.me
-                        // directs depuis `target_phone` (résolu côté serveur),
-                        // sans ouvrir la fiche. Colonne vide (rien affiché)
-                        // quand aucun numéro n'est disponible.
-                        key: 'contact',
-                        header: '',
-                        cell: (a) => {
-                          const tel = telHref(a.target_phone)
-                          const wa = waHref(a.target_phone) || waLienDeNote(a.note)
-                          if (!tel && !wa) return null
-                          return (
-                            <span className="inline-flex items-center gap-2">
-                              {tel && (
-                                <a href={tel} title="Appeler" aria-label={`Appeler ${a.target_label || ''}`}
-                                   className="text-muted-foreground hover:text-foreground">
-                                  <PhoneCall className="size-4" aria-hidden="true" />
-                                </a>
-                              )}
-                              {wa && (
-                                <ExternalLink href={wa} title="Ouvrir WhatsApp"
-                                   aria-label={`WhatsApp ${a.target_label || ''}`}
-                                   className="text-muted-foreground hover:text-foreground">
-                                  <MessageCircle className="size-4" aria-hidden="true" />
-                                </ExternalLink>
-                              )}
-                            </span>
-                          )
-                        },
-                      },
-                      {
-                        key: 'actions',
-                        header: '',
-                        align: 'right',
-                        cell: (a) => (reschedId === a.id ? (
-                          <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            <DatePicker min={todayDate()}
-                                        className="w-auto"
-                                        aria-label="Nouvelle échéance"
-                                        value={dateFromYmd(reschedDate)}
-                                        onChange={(d) => setReschedDate(ymdFromDate(d))} />
-                            <Button size="sm" onClick={() => saveResched(a)}>OK</Button>
-                            <Button size="sm" variant="outline" onClick={cancelResched}>Annuler</Button>
-                          </span>
-                        ) : (
-                          <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            <Button size="sm" variant="outline" onClick={() => openResched(a)}>
-                              <CalendarClock /> Reporter
-                            </Button>
-                            <Button size="sm" onClick={() => markDone(a)}>
-                              <CalendarCheck2 /> Fait
-                            </Button>
-                          </span>
-                        )),
-                      },
-                    ]}
+                    columns={colonnesActivites({ navigate, tactile, report, markDone })}
                     rows={groupes[key]}
                   />
                 </CardContent>
