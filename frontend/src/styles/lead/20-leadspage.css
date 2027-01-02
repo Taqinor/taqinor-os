@@ -437,7 +437,7 @@
     margin-top: 0;
   }
   .lp-page .lp-controlbar .fb-search input::placeholder { font-size: var(--t-13); }
-  .lp-page .lp-controlbar .fb-search input { padding-inline: 34px 4px; } /* le texte d'aide tient en entier */
+  .lp-page .lp-controlbar .fb-search input { padding-inline: 34px 4px; text-overflow: ellipsis; } /* le texte d'aide tient en entier */
   .lp-page .lp-controlbar .fb-search input:placeholder-shown::-webkit-search-cancel-button { display: none; }
   .lp-page .lp-controlbar .fb-bar > button { padding-inline: 10px; }
   .lp-page .lp-controlbar .fb-search { flex: 1 1 0; min-width: 0; }

@@ -879,3 +879,21 @@ for (const cas of [
     })
   })
 }
+
+// L5F-121 — au doigt, les étapes de « Déplacer vers… » se lisent : aucune ne sort de l'écran.
+for (const width of [358, 390]) {
+  test.describe(`Téléphone ${width} px : « Déplacer vers… »`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true })
+
+    test('chaque étape est entière à l’écran', async ({ page }) => {
+      await ouvrirLeads(page, 'kanban')
+      await page.getByRole('button', { name: /^Actions du lead/ }).first().tap()
+      await page.getByRole('menuitem', { name: 'Déplacer vers…' }).tap()
+      for (const nom of Object.values(STAGE_LABELS)) {
+        const etape = page.getByRole('menuitem', { name: new RegExp(`^${nom}`) })
+        await expect(etape).toBeInViewport({ ratio: 1 })
+        expect(await etape.evaluate((e) => e.scrollWidth <= e.clientWidth), nom).toBe(true)
+      }
+    })
+  })
+}

@@ -1,11 +1,12 @@
-// L5F-247 — la première page des leads, demandée dès que l'écran est calculé. React retient
+// L5F-247 — la première page des leads, demandée au démarrage (`lectureAuDemarrage.js`), ou dès que
+// l'écran est calculé quand on y arrive depuis un autre. React retient
 // l'affichage d'un écran chargé à la demande (300 ms après son écran d'attente) et les effets
 // n'en partent qu'après : la lecture perdait ce temps. Elle ne sert qu'une fois, à la lecture
 // de mêmes paramètres qui suit ; ratée, trop vieille ou différente, elle est ignorée.
 import crmApi from '../../../api/crmApi'
 
 export const LEADS_PAGE_SIZE = 50
-const AGE_MAX = 10_000
+const AGE_MAX = 30_000 // demandée au démarrage, elle attend la session et le code de l'écran
 let amorce = null
 
 const cleDe = (params) => JSON.stringify(Object.entries(params ?? {}).sort())

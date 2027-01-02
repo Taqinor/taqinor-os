@@ -64,6 +64,7 @@ import { LIST_COLUMNS } from './views/colonnesLeads'
 import crmApi from '../../../api/crmApi'
 import importApi from '../../../api/importApi'
 import LeadsPage from './LeadsPage'
+import { lireLeadsAuDemarrage } from './lectureAuDemarrage'
 import crm from '../../../features/crm/store/crmSlice'
 import { COLD_STAGE, PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -163,6 +164,25 @@ describe('LeadsPage — première lecture (L5F-247)', () => {
     await act(async () => { montrer(null) })
     await voir('Alpha')
     expect(lectures()).toBe(1)
+  })
+
+  it.each([
+    ['bureau, adresse nue', false, '', { ordering: 'urgence' }],
+    ['téléphone, adresse nue', true, '', { ordering: 'urgence' }],
+    ['par étape', false, '?view=kanban', { ordering: 'retard' }],
+    ['filtres dans l’adresse', false, '?view=liste&tri=urgence&archived=tous', { archived: 'all', ordering: 'urgence' }],
+  ])('part au démarrage, avant l’écran, qui la reprend : %s', async (_, tel, adresse, attendus) => {
+    mockMatchMedia(tel)
+    lireLeadsAuDemarrage({ pathname: '/crm/leads', search: adresse })
+    expect(crmApi.getLeads.mock.calls.map(([p]) => p)).toEqual([{ ...attendus, page: 1, page_size: 50 }])
+    ouvrir(adresse)
+    await voir('Alpha')
+    expect(lectures()).toBe(1)
+  })
+
+  it('ne part pas au démarrage d’un autre écran', () => {
+    lireLeadsAuDemarrage({ pathname: '/crm/leads/12', search: '' })
+    expect(crmApi.getLeads).not.toHaveBeenCalled()
   })
 })
 
