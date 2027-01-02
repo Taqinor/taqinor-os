@@ -298,6 +298,20 @@ def exiger_compte_conserve(acteur, cible, *, desactive, role_apres=None):
         raise PermissionDenied({'detail': REFUS_DERNIER_PROPRIETAIRE})
 
 
+def exiger_fin_acces(acteur, cible, jusquau):
+    """TR-76 — poser une fin d'accès désactive à terme : gardes de la
+    désactivation. La retirer : jamais soi-même, ni un Directeur sans en être un."""
+    from rest_framework.exceptions import PermissionDenied
+    if jusquau == cible.acces_jusquau:
+        return
+    if jusquau is not None:
+        exiger_compte_conserve(acteur, cible, desactive=True)
+    elif acteur is not None and acteur.pk == cible.pk:
+        raise PermissionDenied({'detail': REFUS_PROPRE_COMPTE, 'code': CODE_PROPRE_COMPTE})
+    else:
+        _exiger_directeur_ou_soi(acteur, cible, REFUS_SORTIE_DIRECTEUR)
+
+
 # ── ASEC3 — Réinitialisation du mot de passe par un gérant ───────────────────
 def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     """SEULE voie d'écriture du hash d'un AUTRE compte par l'API.
@@ -376,6 +390,8 @@ def refus_de_rafraichir(user):
         return None
     if not user.is_active:
         return 'Ce compte est désactivé.', 401
+    if user.acces_termine:
+        return "L'accès de ce compte est terminé.", 401
     if (not user.is_superuser and user.company is not None
             and not user.company.est_operationnel):
         return 'Ce compte société est suspendu.', 403

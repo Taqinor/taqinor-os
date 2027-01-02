@@ -334,6 +334,9 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         source='fonction.departement.nom', read_only=True, allow_null=True)
     # TR-24 — invitation pas encore acceptée (dates d'envoi et d'expiration).
     invitation = serializers.SerializerMethodField()
+    # TR-73 — pourquoi le rôle change : écrit au journal, jamais sur le compte.
+    motif_role = ChaineStricte(
+        write_only=True, required=False, allow_blank=True, max_length=200)
     # TR-36 — fin du blocage après trop d'essais, ou null.
     bloque_jusqua = serializers.SerializerMethodField()
 
@@ -382,7 +385,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             # ``password_changed_at`` est calculé côté serveur (lecture seule).
             'must_change_password', 'password_changed_at',
             'password', 'date_joined', 'last_login', 'invitation',
-            'bloque_jusqua', 'totp_enabled',
+            'bloque_jusqua', 'totp_enabled', 'acces_jusquau', 'motif_role',
             'company_id', 'company_nom',
             'company_est_demo', 'company_mode_presentation_actif',
             'company_essai_expire', 'company_date_creation',
@@ -535,6 +538,14 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 getattr(request, 'user', None), self.instance, desactive=True)
         return value
 
+    def validate_acces_jusquau(self, value):
+        """TR-76 — poser ou déplacer une fin d'accès, c'est désactiver à terme."""
+        request = self.context.get('request')
+        if self.instance is not None and request is not None:
+            from .services import exiger_fin_acces
+            exiger_fin_acces(getattr(request, 'user', None), self.instance, value)
+        return value
+
     def validate_fonction(self, value):
         """Organigramme — la fonction est une fonction ACTIVE de la société
         de l'acteur. Un id d'ailleurs ou archivé reçoit la réponse d'un id
@@ -641,6 +652,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         modification passe par l'action dédiée ``reinitialiser-mot-de-passe``
         (jamais par l'update générique)."""
         attrs = super().validate(attrs)
+        self._motif_role = attrs.pop('motif_role', '').strip()
         self._appliquer_fonction(attrs)
         if self.instance is not None:
             if 'password' in attrs:
@@ -698,6 +710,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         validated_data.pop('password', None)
         fonction_avant = instance.fonction_id
         actif_avant = instance.is_active
+        role_avant, fin_avant = instance.role_id, instance.acces_jusquau
         # Sans rôle avant ni après : rien ne change, le palier hérité reste.
         role_change = 'role' in validated_data and (
             instance.role_id is not None or validated_data['role'] is not None)
@@ -721,7 +734,19 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 from .selectors import revoke_user_sessions
                 revoke_user_sessions(instance)
                 fermer_liens(instance)
+        self._tracer(instance, role_avant, fin_avant)
         return instance
+
+    def _tracer(self, instance, role_avant, fin_avant):
+        """TR-73, TR-76 — le motif d'un changement de rôle et la fin d'accès."""
+        from .lien_mot_de_passe import tracer
+        acteur = getattr(self.context.get('request'), 'user', None)
+        if self._motif_role and instance.role_id != role_avant:
+            tracer(acteur, instance, f'Motif du changement de rôle de {instance.username}',
+                   self._motif_role, champ='motif_role')
+        if instance.acces_jusquau != fin_avant:
+            tracer(acteur, instance, "Accès jusqu'au", instance.acces_jusquau or 'sans fin',
+                   champ='acces_jusquau', avant=fin_avant)
 
 
 class UserModificationSerializer(UserSerializer):
@@ -776,7 +801,8 @@ class MeSerializer(UserSerializer):
         _calculees = ('mobile_home_route_suggeree', 'accompagne',
                       'cockpit_equipe_visible', 'attribution_leads_visible')
         fields = tuple(f for f in UserSerializer.Meta.fields
-                       if f not in ('invitation', 'bloque_jusqua', 'totp_enabled')
+                       if f not in ('invitation', 'bloque_jusqua', 'totp_enabled',
+                                    'acces_jusquau', 'motif_role')
                        ) + _calculees
         read_only_fields = tuple(
             f for f in UserSerializer.Meta.read_only_fields

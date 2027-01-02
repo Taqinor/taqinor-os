@@ -1,6 +1,7 @@
 /* D-CHL5-71 — un rôle qui porte le passe-outre ne se donne que par un Directeur.
    Règle serveur : `core/passe_outre.py::attribution_refusee`. L'écran grise le
    choix et dit pourquoi ; le serveur décide (403 `role_directeur`). */
+import { nomDuRole } from '../../lib/nomDuRole'
 
 /** Ce rôle est-il fermé à ce compte ? Le rôle déjà porté reste choisi. */
 export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
@@ -10,7 +11,7 @@ export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
 export const SUFFIXE_RESERVE = ' — donné par un Directeur seulement'
 
 /** Libellé d'un rôle dans un sélecteur : nom + étiquette Système / Personnalisé. */
-export const roleOptionLabel = (r) => `${r.nom} ${r.est_systeme ? '(Système)' : '(Personnalisé)'}`
+export const roleOptionLabel = (r) => `${nomDuRole(r.nom)} ${r.est_systeme ? '(Système)' : '(Personnalisé)'}`
 
 /** Un rôle « admin » octroie roles_gerer (ou se nomme Administrateur / Directeur) : le propriétaire
  *  protégé en garde toujours un. */

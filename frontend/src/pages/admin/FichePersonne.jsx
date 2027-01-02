@@ -16,6 +16,7 @@ import {
   isAdminRole, motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE,
   RAISON_PROPRE_COMPTE, RAISON_RETRAIT_RESERVE, roleOptionLabel, roleReserve, SUFFIXE_RESERVE,
 } from './roleReserveDirecteur'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 const AUCUN = '__none__'
 const texteDe = (valeur) => (Array.isArray(valeur) ? valeur.join(' ') : String(valeur))
@@ -54,6 +55,8 @@ export default function FichePersonne({
     poste: compte.poste || '',
     supervisor: compte.supervisor ? String(compte.supervisor) : '',
     is_active: compte.is_active,
+    acces_jusquau: compte.acces_jusquau || '',
+    motif_role: '',
     password: '',
     password2: '',
   })
@@ -98,6 +101,7 @@ export default function FichePersonne({
         first_name: champs.first_name.trim(),
         last_name: champs.last_name.trim(),
         role: champs.role || null,
+        acces_jusquau: champs.acces_jusquau || null,
         fonction: champs.fonction ? Number(champs.fonction) : null,
         supervisor: champs.supervisor ? Number(champs.supervisor) : null,
       })
@@ -203,7 +207,7 @@ export default function FichePersonne({
               choix={postes.map((p) => [p.id, p.intitule])}
               onChange={(v) => poser({ fonction: v, role: postes.find((p) => String(p.id) === v)?.role ?? form.role })} />
           )}
-          <FormField label="Rôle (permissions)" htmlFor="edit-role">
+          <FormField label="Rôle" htmlFor="edit-role">
             <Select disabled={reserve} value={form.role ? String(form.role) : AUCUN}
               onValueChange={(v) => poser({ role: v === AUCUN ? '' : Number(v) })}>
               <SelectTrigger id="edit-role" aria-describedby={reserve ? 'edit-role-reserve' : undefined}>
@@ -231,9 +235,13 @@ export default function FichePersonne({
         {roleChange && (
           <div role="status" className="flex flex-col gap-2 rounded-lg border border-border bg-muted/50 p-3">
             <p className="text-sm font-semibold text-foreground">
-              {roleApres ? `${nomDe(compte)} devient ${roleApres.nom}` : `${nomDe(compte)} n'a plus de rôle`}
+              {roleApres ? `${nomDe(compte)} devient ${nomDuRole(roleApres.nom)}` : `${nomDe(compte)} n'a plus de rôle`}
             </p>
             {roleAvant && roleApres && <EcartDeDroits avant={roleAvant.permissions} apres={roleApres.permissions} />}
+            <FormField label="Pourquoi (facultatif, gardé au journal)" htmlFor="edit-motif">
+              <Input id="edit-motif" value={form.motif_role} maxLength={200} placeholder="ex : remplace une collègue en congé"
+                onChange={(e) => poser({ motif_role: e.target.value })} />
+            </FormField>
             <p className="text-sm text-muted-foreground">Un message prévient {nomDe(compte)}.</p>
           </div>
         )}
@@ -265,6 +273,13 @@ export default function FichePersonne({
           Compte actif
         </label>
         {raisonActif && <p id="edit-actif-reserve" className="text-sm text-foreground">{raisonActif}</p>}
+
+        {/* TR-76 — stagiaire, prestataire : l'accès s'arrête tout seul. */}
+        <FormField label="Dernier jour d'accès (facultatif)" htmlFor="edit-fin"
+          hint={raisonActif ? undefined : 'Après ce jour, la connexion est refusée. Vide : aucune fin.'}>
+          <Input id="edit-fin" type="date" value={form.acces_jusquau} disabled={!!raisonActif && !form.acces_jusquau}
+            onChange={(e) => poser({ acces_jusquau: e.target.value })} />
+        </FormField>
 
         <div className="rounded-lg border border-border bg-muted/30 p-3">
           <p className="flex items-start gap-2 text-xs text-muted-foreground">

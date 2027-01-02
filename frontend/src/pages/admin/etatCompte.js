@@ -23,11 +23,16 @@ export const derniereConnexion = (compte, maintenant = Date.now()) => {
   return { texte: `${date}, il y a ${jours} jours`, alerte: compte.is_active }
 }
 
+/** TR-76 — le dernier jour d'accès est passé (règle serveur : `CustomUser.acces_termine`). */
+const accesTermine = (compte) => !!compte.acces_jusquau && compte.acces_jusquau < new Date().toLocaleDateString('en-CA')
+
 /** La pastille d'état : un seul mot, le plus utile. */
 export const etatDuCompte = (compte) => {
   if (!compte.is_active) return { label: 'Inactif', tone: 'neutral' }
+  if (accesTermine(compte)) return { label: `Accès terminé le ${formatDate(compte.acces_jusquau)}`, tone: 'neutral' }
   if (compte.bloque_jusqua) return { label: `Bloqué jusqu'à ${heureDuBlocage(compte.bloque_jusqua)}`, tone: 'danger' }
   if (compte.invitation) return { label: 'Invité', tone: compte.invitation.expiree ? 'danger' : 'warning' }
+  if (compte.acces_jusquau) return { label: `Actif jusqu'au ${formatDate(compte.acces_jusquau)}`, tone: 'success' }
   return { label: 'Actif', tone: 'success' }
 }
 

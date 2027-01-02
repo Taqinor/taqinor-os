@@ -97,6 +97,66 @@ class UsersGererTests(TestCase):
         admin_perso.refresh_from_db()
         self.assertIn('roles_gerer', admin_perso.permissions)
 
+    def test_motif_du_changement_de_role_au_journal(self):
+        """TR-73 — le motif s'écrit au journal, seulement si le rôle change."""
+        from apps.parametres.models import SettingsAuditLog
+        api, url = self._api(self.directeur), f'/api/django/users/{self.cible.id}/'
+        corps = {'role': self.r_sans.id, 'motif_role': 'Remplace une collègue'}
+        for _ in range(2):  # le second envoi ne change pas le rôle
+            r = api.patch(url, corps, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertNotIn('motif_role', r.data)
+        self.assertEqual(SettingsAuditLog.objects.filter(
+            company=self.company, new_value='Remplace une collègue').count(), 1)
+
+    def test_fin_d_acces(self):
+        """TR-76 — passé le dernier jour, ni connexion ni séance ouverte."""
+        from datetime import timedelta
+        from django.core.cache import cache
+        from django.utils import timezone
+        jour = timezone.localdate()
+        api, url = self._api(self.directeur), f'/api/django/users/{self.cible.id}/'
+
+        def connexion():
+            cache.clear()
+            client = APIClient()
+            return client, client.post('/api/django/token/', {
+                'username': 'asec10_cible', 'password': 'x'}, format='json').status_code
+
+        self.assertEqual(api.patch(url, {'acces_jusquau': jour}, format='json').status_code, 200)
+        seance, code = connexion()
+        self.assertEqual(code, 200)  # le dernier jour est compris
+        self.assertEqual(seance.get('/api/django/auth/me/').status_code, 200)
+        r = api.patch(url, {'acces_jusquau': jour - timedelta(days=1)}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(seance.get('/api/django/auth/me/').status_code, 401)
+        self.assertEqual(seance.post('/api/django/token/refresh/').status_code, 401)
+        self.assertEqual(connexion()[1], 401)
+        self.assertEqual(api.patch(url, {'acces_jusquau': None}, format='json').status_code, 200)
+        self.assertEqual(connexion()[1], 200)
+
+    def test_fin_d_acces_gardee(self):
+        """TR-76, D-PP-5 — ni sur soi, ni sur un Directeur sans en être un, et
+        il reste un administrateur sans date de fin."""
+        from datetime import date
+        fin = {'acces_jusquau': '2099-01-31'}
+
+        def poser(acteur, cible, corps=fin):
+            return self._api(acteur).patch(
+                f'/api/django/users/{cible.id}/', corps, format='json')
+
+        autre = User.objects.create_user(
+            username='asec10_dir2', password='x', company=self.company, role=self.r_dir)
+        self.assertEqual(poser(autre, autre).status_code, 403)
+        self.assertEqual(poser(self.avec, autre).status_code, 403)
+        self.assertEqual(poser(self.directeur, autre).status_code, 200)
+        autre.refresh_from_db()
+        self.assertEqual(autre.acces_jusquau, date(2099, 1, 31))
+        # Une date posée ne se retire pas par la personne elle-même.
+        self.assertEqual(poser(autre, autre, {'acces_jusquau': None}).status_code, 403)
+        User.objects.filter(pk=self.directeur.pk).update(is_protected=False)
+        self.assertEqual(poser(autre, self.directeur).status_code, 403)
+
 
 class AdminVentesSansUsersGererTests(TestCase):
     """ASEC10-revue — décision fondateur « retirer à Admin Ventes » : le rôle

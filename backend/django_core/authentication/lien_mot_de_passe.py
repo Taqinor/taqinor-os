@@ -263,13 +263,13 @@ def _avertir(user):
         logger.exception('TR-15 : avertissement de changement non émis')
 
 
-def tracer(acteur, cible, libelle, valeur, champ='invitation'):
+def tracer(acteur, cible, libelle, valeur, champ='invitation', avant=None):
     """Une ligne au journal des changements de comptes ; jamais un jeton."""
     try:
         from apps.parametres.models import SettingsAuditLog
         SettingsAuditLog.log_change(
             company=cible.company, user=acteur, section='utilisateurs',
             field=f'user:{cible.username}:{champ}', field_label=libelle,
-            old=None, new=valeur)
+            old=avant, new=valeur)
     except Exception:
         logger.exception('TR-15 : journal du changement non écrit')

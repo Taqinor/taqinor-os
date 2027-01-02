@@ -442,7 +442,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     fireEvent.change(form.querySelector('input[type="password"]'), { target: { value: 'Az9ployxQ!' } })
 
     // Sélectionne « sami » comme superviseur direct.
-    await user.click(within(form).getByRole('combobox', { name: /Superviseur direct/i }))
+    await user.click(within(form).getByRole('combobox', { name: /Responsable direct/i }))
     await user.click(await screen.findByRole('option', { name: 'sami' }))
 
     await user.click(createBtn)
@@ -463,7 +463,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     await screen.findAllByText('sami')
     await user.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
     const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
-    await user.click(within(form).getByRole('combobox', { name: /Superviseur direct/i }))
+    await user.click(within(form).getByRole('combobox', { name: /Responsable direct/i }))
     expect(await screen.findByRole('option', { name: 'sami' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'client-portail' })).toBeNull()
   })
@@ -1019,7 +1019,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     const user = userEvent.setup()
     // Les textes du formulaire d'avant PEM44, figés.
     const avant = ['Nouvel utilisateur', 'Prénom', 'Nom', 'Nom d\'utilisateur', 'Email', 'Téléphone', 'Mot de passe', 'Rôle',
-      'Superviseur direct (optionnel)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
+      'Responsable direct (facultatif)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
       'Annuler', 'Créer']
     const textes = (form) => [...form.querySelectorAll('h3, label, button:not([role]), p')]
       .map((e) => e.textContent.replace('*', '').trim())
@@ -1227,6 +1227,29 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     expect(within(fiche).getByText(/Tous les dossiers de la société\. Avant : Ses dossiers/)).toBeInTheDocument()
     await user.click(within(fiche).getByRole('button', { name: 'Enregistrer et donner ce rôle' }))
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({ role: 3 })))
+  })
+
+  it('TR-73, TR-76 : le motif du changement de rôle et le dernier jour d’accès partent avec la fiche', async () => {
+    rolesApiMock.getRoles.mockResolvedValue({ data: [
+      { id: 2, nom: 'Vendeur', est_systeme: false, permissions: ['crm_voir'] },
+      { id: 3, nom: 'Magasin', est_systeme: false, permissions: ['stock_voir'] },
+    ] })
+    const { user, fiche } = await ouvrirFiche([USERS[0], { ...NOUR, role: 2 }])
+    expect(fiche.querySelector('#edit-motif')).toBeNull()
+    await user.click(within(fiche).getByRole('combobox', { name: /^Rôle/ }))
+    await user.click(await screen.findByRole('option', { name: /^Magasin/ }))
+    saisir(fiche, { motif: 'Remplace une collègue', fin: '2027-06-30' })
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer et donner ce rôle' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({
+      motif_role: 'Remplace une collègue', acces_jusquau: '2027-06-30' })))
+  })
+
+  it('TR-76 : la liste dit « Accès terminé » et « Actif jusqu’au »', async () => {
+    apiMock.get.mockResolvedValue({ data: [
+      { ...NOUR, acces_jusquau: '2026-01-31' }, { ...NOUR, id: 21, username: 'ali', acces_jusquau: '2099-01-31' }] })
+    const { container } = renderPage()
+    expect((await ligneDe(container, 'nour')).getByText(/^Accès terminé le 31/)).toBeInTheDocument()
+    expect((await ligneDe(container, 'ali')).getByText(/^Actif jusqu'au 31/)).toBeInTheDocument()
   })
 
   it('TR-36 : « Bloqué jusqu’à », puis Débloquer depuis la ligne', async () => {

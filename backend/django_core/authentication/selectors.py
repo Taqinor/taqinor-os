@@ -78,6 +78,12 @@ def active_company_ids():
     return list(active_companies().values_list('id', flat=True))
 
 
+def peut_se_connecter(user):
+    """TR-76 — la règle de connexion : compte actif, accès pas terminé. Lue par
+    simplejwt (``USER_AUTHENTICATION_RULE``) et à chaque requête."""
+    return user is not None and user.is_active and not user.acces_termine
+
+
 def revoke_user_sessions(user, sauf_jti=None):
     """Révoque TOUTES les sessions actives d'un utilisateur (NTSEC5/10/25).
 

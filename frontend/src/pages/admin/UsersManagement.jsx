@@ -37,6 +37,7 @@ import {
 import { derniereConnexion, etatDuCompte } from './etatCompte'
 import { debloquerCompte, fermerAppareils, peutFermerAppareils, peutRetirerDoubleVerification, retirerDoubleVerification } from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
+import { nomDuRole } from '../../lib/nomDuRole'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
 // qu'il tait, est dit ici (jamais deux toasts pour une erreur).
@@ -430,7 +431,7 @@ export default function UsersManagement() {
       id: 'role',
       header: 'Rôle',
       width: 170,
-      accessor: (u) => u.role_nom || '',
+      accessor: (u) => nomDuRole(u.role_nom) || '',
       cell: (value) => (value
         ? <StatusPill label={value} tone={roleTone(value)} />
         : <span className="text-muted-foreground">—</span>),
@@ -709,7 +710,7 @@ export default function UsersManagement() {
                     oubliée en silence (visibilité des dossiers cassée sans
                     erreur). Optionnel — le toast post-création rappelle de le
                     définir si laissé vide. */}
-                <FormField label="Superviseur direct (optionnel)" htmlFor="new-supervisor" error={erreursChamps.supervisor}>
+                <FormField label="Responsable direct (facultatif)" htmlFor="new-supervisor" error={erreursChamps.supervisor}>
                   <Select
                     value={form.supervisor ? String(form.supervisor) : '__none__'}
                     onValueChange={v => setForm(f => ({ ...f, supervisor: v === '__none__' ? '' : v }))}
