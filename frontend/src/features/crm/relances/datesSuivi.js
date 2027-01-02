@@ -49,6 +49,12 @@ export function heureCasa(iso) {
   return heureMaroc(iso) || null
 }
 
+/** L5S-286 — une heure « HH:MM » telle que la file l'écrit (maquette) : « 9 h 30 », « 17 h ».
+    Tout autre mot (« maintenant », `null`) passe tel quel. */
+export const heureLisible = (heure) => heure?.replace(
+  /^(\d{2}):(\d{2})$/, (_, h, m) => `${Number(h)}\u00a0h${m === '00' ? '' : `\u00a0${m}`}`,
+) ?? heure
+
 /** Instant ISO → « JJ/MM HH:MM » à l'heure de Casablanca ; `null` sans instant lisible.
     Distincte de `heureCasa`, qui ne dit que l'heure. */
 export function dateHeureCasa(iso) {

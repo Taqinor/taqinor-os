@@ -6,6 +6,7 @@ import { formatNumber } from '../../../lib/format'
 import { lignesEntieres } from './suiviApi'
 import BlocPanne from './BlocPanne'
 import { heureTraite, messageRefus } from './brouillonTouche'
+import { heureLisible } from './datesSuivi'
 import { erreursDuRefus } from './refusGeste'
 
 /* L5S-286 / L5S-147 — « Fait aujourd'hui », sous la file, repliée. Le compte est celui du bloc `file` ; la
@@ -21,7 +22,7 @@ async function lireFaites(owner) {
 }
 
 function LigneFaite({ etape, refus, busy, onAnnuler }) {
-  const a = heureTraite(etape.traite_le)
+  const a = heureLisible(heureTraite(etape.traite_le))
   const { possible, motif } = etape.annulation ?? {}
   return (
     <li className="cs-faite" data-testid="ligne-faite">
@@ -95,7 +96,9 @@ export default function FaitAujourdhui({ compte = null, owner = null, lueA, onAn
           <span>Fait aujourd&apos;hui</span>{' '}
           {nombre !== null && (
             <span className="cs-faites__compte">
-              {formatNumber(nombre)} {nombre > 1 ? 'étapes faites' : 'étape faite'}
+              {formatNumber(nombre)} {nombre > 1 ? 'étapes' : 'étape'}
+              {/* L5S-286 — la mention de la maquette ; au téléphone, le compte seul. 24 h : la règle du serveur. */}
+              <span className="cs-faites__long"> {nombre > 1 ? 'faites' : 'faite'}, annulables pendant 24&nbsp;h</span>
             </span>
           )}
           <ChevronDown className="size-4" aria-hidden="true" />

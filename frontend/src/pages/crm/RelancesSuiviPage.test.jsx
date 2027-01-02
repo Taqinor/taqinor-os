@@ -24,6 +24,7 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
     message: 'Bonjour', crochets: [], wa_url: 'https://wa.me/212600000000?text=Bonjour' } })),
   annulerRelanceEtape: vi.fn(() => Promise.resolve({ data: {} })),
   arreterCadence: vi.fn(() => Promise.resolve({ data: {} })),
+  getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
 }))
 
 // SUIVI-REFUS — seul `toastError` est remplacé (pour prouver qu'un refus NOMMÉ
@@ -233,7 +234,7 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
     expect(crmApi.getRelanceEtapesDues).not.toHaveBeenCalled()
     fireEvent.click(within(section).getByRole('button', { name: /^Fait aujourd/ }))
     expect(await within(section).findByText('Client Fait')).toBeInTheDocument()
-    expect(within(section).getByText('1 étape faite')).toBeInTheDocument()
+    expect(within(section).getByText(/^1 étape/)).toBeInTheDocument()
     expect(crmApi.getRelanceEtapesDues.mock.calls[0][0]).toMatchObject({ scope: 'faites' })
     fireEvent.click(within(section).getByRole('button', { name: /^Annuler/ }))
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(901))
@@ -1250,6 +1251,30 @@ describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () =>
 })
 
 describe('la ligne dans le suivi — corps exact de chaque geste', () => {
+  it('L5S-189 « Pas sur WhatsApp » ne propose jamais Perdu, même après la case cochée sur « Numéro invalide »', async () => {
+    crmApi.getMotifsPerte.mockResolvedValue({ data: [{ id: 2, nom: 'Numéro invalide', archived: false, est_junk: true }] })
+    const ouvert = { ...MESSAGE_J, message_ouvert_le: `${AUJOURDHUI}T08:00:00Z` }
+    TOUTES[1] = ouvert
+    try {
+      await ouvrirSuivi()
+      cliquer(ouvert, 'Fait')
+      choisir('Autre réponse')
+      choisir('Numéro invalide')
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Marquer le lead perdu/ }))
+      choisir('Pas sur WhatsApp')
+      const l = within(rangee(ouvert))
+      expect(l.queryByRole('checkbox', { name: /perdu/i })).toBeNull()
+      expect(l.queryByTestId('proposition-perdu-junk')).toBeNull()
+      expect(l.queryByTestId('motif-perte')).toBeNull()
+      expect(l.queryAllByRole('button', { name: /perdu|classer la fiche/i })).toEqual([])
+      choisir('Confirmer')
+      await waitFor(() => expect(crmApi.marquerRelanceEtapeFait.mock.calls)
+        .toEqual([[ouvert.id, { outcome: 'non_joint', note: 'Pas sur WhatsApp' }]]))
+    } finally {
+      TOUTES[1] = MESSAGE_J
+    }
+  })
+
   it.each([
     ['un appel', APPEL_J, 'Client joint', false, { outcome: 'joint' }],
     ['un message déjà ouvert depuis l’ERP', MESSAGE_J, 'Le client a répondu', false, { outcome: 'joint' }],

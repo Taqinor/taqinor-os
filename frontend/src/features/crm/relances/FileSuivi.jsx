@@ -5,6 +5,7 @@ import Piece from './coque/Piece'
 import PastilleFiltre from './PastilleFiltre'
 import useBordsDefilement from './useBordsDefilement'
 import { familleCanal } from './parcours'
+import SigneEtat from './SigneEtat'
 
 /* L5S-134 — la file du suivi en UNE pièce blanche : ce qu'on lui confie défile dans son cadre, avec un
    pied et un fondu au bas. Elle ne lit et ne trie rien : les lignes restent dessinées par l'appelant, dans
@@ -120,6 +121,8 @@ export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = nul
       {bandeau && <div className="cs-file__bandeau">{bandeau}</div>}
       <p role="status" className={avis ? 'cs-file__avis' : 'sr-only'} data-testid="avis-file">{avis}</p>
       <p className="cs-file__pied">D’après ce que vous notez : l’ERP ne lit pas WhatsApp.
+        {/* L5S-286 — la légende des deux signes de la file (pas au téléphone, comme la maquette). */}
+        <span className="cs-file__legende"><SigneEtat etat="regler" /><SigneEtat etat="surveiller" /></span>
         {onAide && <button type="button" className="cs-file__aide focus-ring" onClick={onAide}>Clavier : <kbd>?</kbd></button>}
       </p>
     </Piece>

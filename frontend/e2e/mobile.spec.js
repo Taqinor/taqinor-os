@@ -581,7 +581,13 @@ test.describe('L5S-177', () => {
       await expect(page.locator('.cs-coque')).toBeVisible()
       await page.waitForLoadState('networkidle').catch(() => {})
     },
-    propre: async (zone, quoi) => expect((await ciblesFautives(page, zone)).fautes, quoi).toEqual([]),
+    propre: async (zone, quoi) => {
+      // Fenêtres et tiroirs entrent en grandissant ou en glissant : on mesure une fois arrivés. Les animations
+      // sans fin (reflets d'ambiance) ne déplacent aucune cible et ne sont pas attendues.
+      await page.waitForFunction(() => document.getAnimations()
+        .every((a) => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity))
+      expect((await ciblesFautives(page, zone)).fautes, quoi).toEqual([])
+    },
   })
 
   test('L5S-177: au suivi, 0 cible sous 44 px et 0 écart sous 8 px', async ({ page }) => {

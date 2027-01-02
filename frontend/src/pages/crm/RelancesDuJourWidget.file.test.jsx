@@ -762,7 +762,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     await monterFileVivante()
     await auCalme()
     const compte = appels()
-    choisirAuMenu('Client Deux', 'Passer')
+    choisirAuMenu('Client Deux', 'Passer à la suivante, sans rien écrire')
     await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
     expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
     await new Promise((r) => { setTimeout(r, 50) })
@@ -782,7 +782,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     await screen.findByText('Composer le numéro')
     await auCalme()
     const compte = appels()
-    choisirAuMenu('Client Un', 'Passer')
+    choisirAuMenu('Client Un', 'Passer à la suivante, sans rien écrire')
     await waitFor(() => expect(ligneDe('Client Deux')).toHaveAttribute('aria-current', 'true'))
     expect(appels()).toBe(compte)
     expect(ligneDe('Client Un')).toHaveAttribute('data-ouverte', 'oui')
@@ -791,7 +791,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
 
   it('« Passer » sur la dernière ligne le dit, et la marque ne bouge pas', async () => {
     await monterFileVivante()
-    choisirAuMenu('Client Cinq', 'Passer')
+    choisirAuMenu('Client Cinq', 'Passer à la suivante, sans rien écrire')
     expect(screen.getByTestId('avis-file')).toHaveTextContent(/C’est la dernière ligne de la liste\.$/)
     expect(ligneDe('Client Cinq')).toHaveAttribute('aria-current', 'true')
   })
@@ -801,7 +801,7 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     await monterFileVivante()
     const comptes = () => screen.getByRole('group', { name: 'Filtrer par type' }).textContent
     const avantNote = comptes()
-    choisirAuMenu('Client Deux', 'Noter')
+    choisirAuMenu('Client Deux', 'Noter (une note libre)')
     fireEvent.change(screen.getByLabelText('Note pour la fiche'), { target: { value: 'Toit en terrasse' } })
     fireEvent.click(screen.getByRole('button', { name: 'Écrire la note' }))
     await waitFor(() => expect(crmApi.noterLead).toHaveBeenCalledWith(CINQ[1].lead, 'Toit en terrasse'))
@@ -1113,13 +1113,13 @@ describe('« Fait aujourd\'hui »', () => {
 
   it('repliée : le compte du serveur, aucune lecture de plus ; ouverte : heure, nom et étape', async () => {
     monter()
-    expect(await titre()).toHaveTextContent("Fait aujourd'hui 2 étapes faites")
+    expect(await titre()).toHaveTextContent("Fait aujourd'hui 2 étapes faites, annulables pendant 24 h")
     expect(await titre()).toHaveAttribute('aria-expanded', 'false')
     expect(lecturesFaites()).toBe(0)
     await ouvrir()
     await waitFor(() => expect(lignes()).toHaveLength(2))
     expect(lignes()[0]).toHaveTextContent(`Client Un ${DEFAISABLE.libelle}, par agent`)
-    expect(lignes()[0]).toHaveTextContent(/\d\d:12/)
+    expect(lignes()[0]).toHaveTextContent(/\d{1,2}\sh\s12/)
   })
 
   it('L5S-147 recharger la page puis annuler marche ; la file et le contrôle sont relus', async () => {
@@ -1629,5 +1629,25 @@ describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
     expect(annuler).toHaveFocus()
     touche('z', { ctrlKey: true })
     await waitFor(() => expect(nomsDeLaFile()).toContain('Client Un'))
+  })
+})
+
+describe('L5S-189 — « Pas sur WhatsApp » dans la file du cockpit', () => {
+  it('ni case « perdu » ni bouton Perdu, et le corps envoyé n’en porte pas', async () => {
+    const message = { ...MESSAGE_JOIGNABLE, message_ouvert_le: '2026-11-17T09:00:00Z' }
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([message]))
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {} })
+    mount()
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row').length).toBeGreaterThan(0))
+    cliquer(message, 'Fait')
+    choisir('Autre réponse')
+    choisir('Pas sur WhatsApp')
+    const l = within(ligne(message))
+    const perdus = [l.queryByRole('checkbox', { name: /perdu/i }), l.queryByTestId('proposition-perdu-junk'), l.queryByTestId('motif-perte')]
+    expect(perdus).toEqual([null, null, null])
+    expect(l.queryAllByRole('button', { name: /perdu|classer la fiche/i })).toEqual([])
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeFait.mock.calls)
+      .toEqual([[message.id, { outcome: 'non_joint', note: 'Pas sur WhatsApp' }]]))
   })
 })

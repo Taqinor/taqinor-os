@@ -35,9 +35,17 @@ describe('LigneSuivi — la ligne au repos', () => {
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
   })
 
+  it.each([['2030-01-07', 'surveiller'], ['2020-01-06', 'regler']])(
+    'L5S-286 une heure promise le %s porte le signe « %s » et s’écrit « 10 h 30 »', (jour, etat) => {
+      monter({ rappel_convenu_le: jour, due_at: `${jour}T09:30:00Z` })
+      const quand = ligne().querySelector('.cs-ligne__quand')
+      expect(quand.querySelector('.cs-signe')).toHaveClass(`cs-signe--${etat}`)
+      expect(quand.textContent).toMatch(/\sh\s30$/)
+    })
+
   it('une heure promise se dit « promis au client »', () => {
     monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z' })
-    expect(ligne().querySelector('.cs-ligne__quand').textContent).toMatch(/^promis au client, \d{2}:\d{2}$/)
+    expect(ligne().querySelector('.cs-ligne__quand').textContent).toMatch(/^promis au client, \d{1,2}\sh(\s\d{2})?$/)
   })
 
   it('en retard : la pastille quand le serveur sert le nombre de jours, sinon le signe seul', () => {
@@ -214,10 +222,10 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
       vi.spyOn(crmApi, 'getAssignableUsers').mockResolvedValue({ data: [] })
       monterDisposition(large)
       expect(dores()).toEqual([repos])
-      for (const [geste, attendu] of [['Noter', ['Écrire la note']], ['Confier', ['Confier la fiche']], ['Classer', []]]) {
+      for (const [geste, attendu, code] of [['Noter (une note libre)', ['Écrire la note'], 'noter'], ['Confier', ['Confier la fiche'], 'confier'], ['Classer', [], 'classer']]) {
         gesteDe(1, geste)
         expect(dores()).toEqual(attendu)
-        fireEvent.click(within(screen.getByTestId(`panneau-${geste.toLowerCase()}`)).getByRole('button', { name: 'Annuler' }))
+        fireEvent.click(within(screen.getByTestId(`panneau-${code}`)).getByRole('button', { name: 'Annuler' }))
         await waitFor(() => expect(dores()).toEqual([repos]))
       }
     })
@@ -263,7 +271,7 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     fireEvent.click(phrase(1))
     const seul = dores()
     expect(seul).toHaveLength(1)
-    gesteDe(2, 'Noter')
+    gesteDe(2, 'Noter (une note libre)')
     expect(dores()).toEqual(['Écrire la note'])
     // Agir dans la première la reprend : son « Confirmer » est le seul doré.
     fireEvent.click(within(document.querySelector('[data-ligne="1"]')).getByRole('button', { name: 'Reporter' }))
@@ -492,11 +500,11 @@ describe('LigneSuivi — le focus', () => {
     fireEvent.click(plus())
     const noms = within(menu()).getAllByRole('button').map((b) => b.textContent.trim())
     expect(noms).toContain('Sauter')
-    expect(noms).not.toContain('Passer')
+    expect(noms.filter((n) => n.startsWith('Passer'))).toEqual([])
     fireEvent.click(ligne().querySelector('.cs-ligne__phrase'))
     const barre = await waitFor(() => within(ligne().querySelector('[data-dessous]')).getByRole('button', { name: 'Sauter' }))
     expect(barre).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Passer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Passer/ })).toBeNull()
   })
 
   it('L5S-282 « Reporter » puis « Annuler » du panneau : le focus revient au bouton « Reporter »', async () => {
@@ -575,7 +583,7 @@ describe('LigneSuivi — L5S-138 l’heure promise et L5S-140 le survol', () => 
   it('L5S-138 l’heure promise est écrite entière et aucune règle ne la coupe', () => {
     monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z', lead_nom: 'Société Exemple du Nord et Associés Fils' })
     const quand = ligne().querySelector('.cs-ligne__quand')
-    expect(quand.textContent).toMatch(/^promis au client, \d{2}:\d{2}$/)
+    expect(quand.textContent).toMatch(/^promis au client, \d{1,2}\sh(\s\d{2})?$/)
     expect(quand.className).toBe('cs-ligne__quand')
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
     expect(css).not.toMatch(/\.cs-ligne__(quand|tete)[^{}]*\{[^}]*(line-clamp|ellipsis|overflow\s*:\s*hidden)/)
@@ -674,6 +682,21 @@ describe('L5S-144 « Il a répondu » : les réponses et leur suite', () => {
   const toucher = (p, label) => fireEvent.click(p.getByText(label, { selector: 'b' }).closest('button'))
   afterEach(() => vi.useRealTimers())
 
+  it('L5S-189 « Pas sur WhatsApp » passe par « Autre réponse », et ne propose jamais Perdu', async () => {
+    const { onFait, panneau } = ouvrir({ canal: 'whatsapp', message_ouvert_le: '2030-01-07T08:00:00Z' })
+    expect(panneau().queryByText('Pas sur WhatsApp')).toBeNull()
+    fireEvent.click(panneau().getByRole('button', { name: 'Autre réponse' }))
+    const l = within(ligne())
+    fireEvent.click(await l.findByRole('button', { name: 'Autre réponse' }))
+    fireEvent.click(l.getByRole('button', { name: 'Pas sur WhatsApp' }))
+    expect(screen.queryByTestId('panneau-repondu')).toBeNull()
+    expect(l.queryByRole('checkbox', { name: /perdu/i })).toBeNull()
+    expect(l.queryByTestId('motif-perte')).toBeNull()
+    expect(l.queryAllByRole('button', { name: /perdu|classer la fiche/i })).toEqual([])
+    fireEvent.click(l.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait.mock.calls).toEqual([[ETAPE.id, { outcome: 'non_joint', note: 'Pas sur WhatsApp' }]]))
+  })
+
   it.each([['joint', { outcome: 'joint' }], ['question_prix', { reponse: 'question_prix' }], ['refus', { outcome: 'refuse' }]])(
     '%s : deux gestes, le corps attendu', (id, corps) => {
       const { onFait, panneau } = ouvrir()
@@ -767,7 +790,7 @@ describe('L5S-176/177 — la ligne au téléphone', () => {
     fireEvent.click(plus)
     const feuille = screen.getByRole('dialog', { name: `Plus de gestes pour ${ETAPE.lead_nom}` })
     expect(feuille).toHaveClass('cs-plus__feuille')
-    expect(within(feuille).getByRole('button', { name: 'Noter' })).toBeInTheDocument()
+    expect(within(feuille).getByRole('button', { name: 'Noter (une note libre)' })).toBeInTheDocument()
     expect(ligne()).not.toContainElement(feuille)
     fireEvent.keyDown(feuille, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -778,7 +801,7 @@ describe('L5S-176/177 — la ligne au téléphone', () => {
     mockMatchMedia(true)
     monter()
     fireEvent.click(screen.getByRole('button', { name: /^Plus de gestes pour/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Noter' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Noter (une note libre)' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(ligne().querySelector('.cs-ligne__hors')).toBeInTheDocument()
   })
