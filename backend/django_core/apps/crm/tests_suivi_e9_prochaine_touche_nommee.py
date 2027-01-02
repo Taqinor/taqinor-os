@@ -220,8 +220,9 @@ class LaPlusProcheToucheTests(_Base):
 
 
 class RetardDeLaProchaineToucheTests(_Base):
-    """``prochaine_touche.jours_ouvres_retard`` : le retard de la fiche, servi
-    par « Fait », « Reporter » et « Pièce reçue »."""
+    """``prochaine_touche.jours_ouvres_retard`` : le retard de l'étape
+    ANNONCÉE, servi par « Fait », « Reporter » et « Pièce reçue ». Une étape
+    à venir n'a pas de retard, quel que soit celui de la fiche."""
 
     GESTES = (
         ('fait', {'outcome': 'non_joint'}),
@@ -240,9 +241,10 @@ class RetardDeLaProchaineToucheTests(_Base):
         self.assertEqual(set(resp.data['prochaine_touche']), CHAMPS_DU_GESTE)
         return resp.data
 
-    def test_une_vieille_etape_restee_ouverte_dit_son_retard(self):
+    def test_une_etape_a_venir_n_a_pas_le_retard_de_la_fiche(self):
         """D-SUIVI-27 — la réponse annonce la prochaine étape À VENIR, jamais
-        la vieille ; le retard reste celui de la fiche."""
+        la vieille ; l'étape annoncée ne porte pas le retard de la vieille
+        (jugement du 02/01 : « déjà en retard, prévue le 4 janvier » un 2)."""
         for action, corps in self.GESTES:
             with self.subTest(action=action):
                 self.lead.relance_etapes.all().delete()
@@ -257,11 +259,11 @@ class RetardDeLaProchaineToucheTests(_Base):
                 self.assertGreaterEqual(
                     prochaine['due_date'], GEL.date().isoformat())
                 ouverte = self.lead.relance_etapes.get(libelle='Ancienne')
+                self.assertEqual(prochaine['jours_ouvres_retard'], 0)
+                # Le retard de la FICHE reste servi sur l'étape rendue.
                 self.assertEqual(
-                    prochaine['jours_ouvres_retard'],
+                    data['jours_ouvres_retard'],
                     7 if ouverte.statut == RelanceEtape.Statut.A_FAIRE else 0)
-                self.assertEqual(prochaine['jours_ouvres_retard'],
-                                 data['jours_ouvres_retard'])
 
     def test_rien_d_echu_zero(self):
         for action, corps in self.GESTES:

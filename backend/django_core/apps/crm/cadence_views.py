@@ -218,11 +218,19 @@ def _prochaine_touche_publique(etape, *, retard=None):
     moteur, retrouvée aussi pour une étape posée avant la clé ; ``''`` pour un
     barreau du protocole). Fonction PURE, aucune requête.
 
-    ``retard`` — les gestes du suivi ajoutent ``jours_ouvres_retard``, le
-    retard de la FICHE (L5S-262) déjà calculé pour la touche rendue."""
+    ``retard`` — les gestes du suivi ajoutent ``jours_ouvres_retard`` : le
+    retard de CETTE étape, jamais celui de la fiche. Une étape à venir n'en a
+    pas (0) ; seule une étape dont la date est passée garde le retard
+    ``retard`` déjà calculé pour la fiche (L5S-262)."""
     if etape is None:
         return None
+    from core.dates import aujourd_hui_local
+
     from .cadence_config import cle_de
+
+    if retard is not None and not (
+            etape.due_date and etape.due_date < aujourd_hui_local()):
+        retard = 0
 
     return {
         'due_at': etape.due_at.isoformat() if etape.due_at else None,

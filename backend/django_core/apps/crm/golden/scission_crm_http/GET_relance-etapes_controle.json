@@ -37,6 +37,7 @@
     "total": 0
    },
    "premier_contact_hors_delai": {
+    "delai_calendaire_seul": 0,
     "lignes": [],
     "regle": "Fiches à l’étape « Nouveau », jamais contactées, qui attendent depuis 24 h ou plus. Les jours non ouvrés de la société ne comptent pas ; les fiches reprises de l’ancien CRM non plus.",
     "total": 0

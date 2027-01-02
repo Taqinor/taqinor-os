@@ -388,7 +388,7 @@
         },
         "phrase": {
           "code": "ordinaire",
-          "texte": "Suite du dossier à décider."
+          "texte": "Suite de la fiche à décider."
         }
       }
     ]
@@ -1301,7 +1301,7 @@
   "ajout_prochaine_touche_retard": {
     "pourquoi": "D-SUIVI-27 : la prochaine étape annoncée est la première à venir (aujourd'hui compris), jamais une vieille étape en retard quand une suite existe. S'il ne reste que du retard, c'est la plus ancienne en retard : elle ne s'annonce alors pas comme un rendez-vous à venir.",
     "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|piece-recue>/",
-    "regle": "`prochaine_touche.jours_ouvres_retard` : le retard de la FICHE en jours ouvrés (même nombre que `jours_ouvres_retard` de la touche rendue) ; 0 quand rien n'est dépassé. `prochaine_touche` est null quand plus rien n'est ouvert. `reporter` la sert aussi.",
+    "regle": "`prochaine_touche.jours_ouvres_retard` : le retard de l'étape ANNONCÉE, en jours ouvrés. 0 tant que sa date n'est pas passée, quel que soit le retard de la fiche (`jours_ouvres_retard` de la touche rendue, qui reste servi) : une étape à venir n'est jamais « déjà en retard ». Date passée : le retard de la fiche. `prochaine_touche` est null quand plus rien n'est ouvert. `reporter` la sert aussi.",
     "exemple": {
       "prochaine_touche": {
         "due_at": "2026-09-14T09:00:00+00:00",

@@ -950,6 +950,28 @@ class RappelPromisDuTests(_Base):
         self.assertEqual(ligne['promis_le'], ligne['due_at'])
         self.assertIsNone(prochain)
 
+    def test_un_simple_report_ne_promet_rien_au_client(self):
+        """Jugement du 02/01 — « Reporter », décidé par le commercial, n'est
+        pas une promesse : ni « promis au client », ni « Le client nous
+        attend » quand l'heure passe ; une promesse d'avant tombe avec."""
+        etape = self._etape(_a(-1, 10), cadence='apres_devis',
+                            rappel_convenu_le=_a(-1).date())
+        resp = self.api.post(
+            f'{URL}{etape.pk}/reporter/',
+            {'rappel_le': GEL.date().isoformat(), 'rappel_heure': '09:30'},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        etape.refresh_from_db()
+        self.assertEqual(etape.nb_reports, 1)
+        self.assertIsNone(etape.rappel_convenu_le)
+        self.assertFalse(fs.est_un_rappel_promis(etape))
+        lue = self.api.get(URL, {'scope': 'all'}).data
+        ligne = next(li for li in lue['results'] if li['id'] == etape.pk)
+        self.assertIsNone(ligne['promis_le'])
+        self.assertNotEqual(ligne['groupe'], fs.CLIENT_ATTEND)
+        self.assertNotIn('promis', (ligne.get('phrase') or {}).get('texte', ''))
+        self.assertIsNone(lue['file']['prochain_rappel_promis_a'])
+
     def test_sans_rappel_convenu_rien_n_est_promis(self):
         etape = self._etape(_a(0, 10, 1), cadence='apres_devis')
         resp = self.api.get(URL, {'scope': 'all'})
@@ -1044,9 +1066,11 @@ class PhraseDeLaLigneTests(_Base):
             api.credentials(HTTP_AUTHORIZATION=(
                 f'Bearer {AccessToken.for_user(self.acteur)}'))
             self.api = api
+            # Un report décidé par le commercial : sa note, jamais une
+            # promesse au client.
             self.assertEqual(self._phrases()[etape.pk], {
-                'code': 'rappel',
-                'texte': 'Rappel promis au client à 11 h : « Après la paie »'})
+                'code': 'note',
+                'texte': 'Note du report : « Après la paie »'})
 
     def test_la_reponse_notee_est_servie(self):
         etape = self._etape(_a(0, 16), cadence='apres_devis')

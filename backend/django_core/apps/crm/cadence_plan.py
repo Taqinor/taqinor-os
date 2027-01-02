@@ -766,7 +766,8 @@ def deplacer_echeance_etape(etape, quand, *, report_humain=False):
 
 def reporter_prochaine_touche(lead, user, quand, *, etape=None,
                               journaliser=True, compter_report=True,
-                              note=''):
+                              note='',
+                              convenu=True):
     """MRY10 — « Rappelez-moi jeudi » : décale une touche ET sa suite.
 
     Décaler la SEULE touche du jour serait faux : les suivantes se
@@ -791,6 +792,12 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
     jeudi 8 h » vaut 08:30 pour un message, 09:00 pour un appel). ``etape``
     cible une touche précise ; sinon c'est la prochaine À FAIRE. Renvoie la
     touche déplacée, ou ``None`` s'il n'y en a aucune.
+
+    ``convenu`` (défaut ``True``) : la date est convenue AVEC le client
+    (« À rappeler le… », rappel demandé, date de relance saisie sur la
+    fiche) et devient un rappel promis (``rappel_convenu_le``). Le simple
+    « Reporter » passe ``False`` : un report décidé par le commercial n'est
+    pas une promesse.
 
     ``journaliser=False`` supprime la SEULE note « Rappel demandé le … » :
     l'appelant en écrit une qui dit la vraie raison. C'est le cas de la
@@ -832,8 +839,12 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         cible.save(update_fields=['note'])
     # CADV11 — seul un geste humain écrit la date convenue ; c'est celle de la
     # touche recalée sur la fenêtre (la date que le client verra tenue).
+    # ``convenu=False`` — le « Reporter » de la ligne : le commercial décale
+    # seul, rien n'est promis au client, et une promesse d'avant tombe.
     if compter_report:
-        cible.rappel_convenu_le = nouveau.astimezone(horaires.CASABLANCA).date()
+        cible.rappel_convenu_le = (
+            nouveau.astimezone(horaires.CASABLANCA).date() if convenu
+            else None)
         cible.save(update_fields=['rappel_convenu_le'])
     # ERR-ALEA-RELANCE-DIMANCHE — la date de relance SAISIE pour ce report
     # (AMET20 la protège de ``_recaler_file``) suit le recalage de SA touche :

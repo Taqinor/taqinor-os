@@ -1275,7 +1275,8 @@ def controle_vide(raison):
             'sans_prochaine_etape': {
                 'total': 0, 'sans_responsable': 0, 'lignes': []},
             'standby_echus': {'total': 0, 'lignes': []},
-            'premier_contact_hors_delai': {'total': 0, 'lignes': []},
+            'premier_contact_hors_delai': {
+                'total': 0, 'delai_calendaire_seul': 0, 'lignes': []},
             'mises_au_froid': {'total': 0, 'lignes': []},
             'froid_avant_regle': {'total': 0, 'lignes': []}},
         'par_type': [],
@@ -1453,7 +1454,16 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                 **_liste(sans_etape, owner),
                 'sans_responsable': sum(
                     owner is None and p is None for p, _l in sans_etape)},
-            'premier_contact_hors_delai': _liste(hors_delai, owner),
+            # L5S-226 — la carte « SLA premier contact » compte en heures
+            # calendaires : ceux qu'elle compte et que le contrôle ne compte
+            # pas encore, parce que des jours non ouvrés sont retirés.
+            'premier_contact_hors_delai': {
+                **_liste(hors_delai, owner),
+                'delai_calendaire_seul': sum(
+                    owner is None or lead.owner_id == owner
+                    for lead in candidats) - sum(
+                    owner is None or proprietaire_ligne == owner
+                    for proprietaire_ligne, _l in hors_delai)},
             'standby_echus': _liste(echus, owner),
             'mises_au_froid': _liste(froids, owner),
             # D-SUIVI-29 — une information : ne pèse sur aucun niveau.

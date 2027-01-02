@@ -224,8 +224,8 @@
   "overdue": false,
   "passage": null,
   "phrase": {
-   "code": "rappel",
-   "texte": "Rappel promis au client vendredi à 9 h : « report golden »"
+   "code": "note",
+   "texte": "Note du report : « report golden »"
   },
   "posee_le": "2026-09-30T10:00:00Z",
   "prochaine_touche": {
@@ -236,7 +236,7 @@
    "jours_ouvres_retard": 0,
    "libelle": "Premier appel"
   },
-  "rappel_convenu_le": "2026-10-02",
+  "rappel_convenu_le": null,
   "statut": "a_faire",
   "statut_libelle": "À faire",
   "suites": {

@@ -261,6 +261,7 @@
       "premier_contact_hors_delai": {
         "regle": "Fiches à l’étape « Nouveau », jamais contactées, qui attendent depuis 24 h ou plus. Les jours non ouvrés de la société ne comptent pas ; les fiches reprises de l’ancien CRM non plus.",
         "total": 1,
+        "delai_calendaire_seul": 0,
         "lignes": [
           {
             "lead": 1511,
@@ -612,6 +613,7 @@
       "premier_contact_hors_delai": {
         "regle": "Fiches à l’étape « Nouveau », jamais contactées, qui attendent depuis 24 h ou plus. Les jours non ouvrés de la société ne comptent pas ; les fiches reprises de l’ancien CRM non plus.",
         "total": 0,
+        "delai_calendaire_seul": 0,
         "lignes": []
       },
       "mises_au_froid": {
@@ -945,6 +947,7 @@
       "premier_contact_hors_delai": {
         "regle": "Fiches à l’étape « Nouveau », jamais contactées, qui attendent depuis 24 h ou plus. Les jours non ouvrés de la société ne comptent pas ; les fiches reprises de l’ancien CRM non plus.",
         "total": 1,
+        "delai_calendaire_seul": 0,
         "lignes": [
           {
             "lead": 1511,
@@ -1151,6 +1154,7 @@
       "premier_contact_hors_delai": {
         "regle": null,
         "total": 0,
+        "delai_calendaire_seul": 0,
         "lignes": []
       },
       "mises_au_froid": {
@@ -1207,6 +1211,7 @@
   "notes": {
     "portee": "L5S-271 — `portee` : ce que couvrent les chiffres pour le DEMANDEUR, lu de la règle de visibilité qui filtre les dossiers (`visible_user_ids`) : `mes_dossiers` (il ne voit que les siens), `mon_equipe` (les siens et ceux de son équipe), `toute_la_societe` (aucune restriction : Directeur, Commercial responsable). `?owner=` et `?segment=` ne la changent pas. `null` seulement sur le bloc hors rôle.",
     "decisions_attendues": "L5S-160 — `exceptions.taches_en_attente.decisions_attendues` : combien, parmi `total`, sont des questions de prix (`type_etape` = `question_prix`), c'est-à-dire des tâches qui attendent la décision du fondateur depuis deux jours ouvrés ou plus. Un « dont », jamais un nombre de plus à additionner à `total` ; une question de prix dont la date est passée figure aussi dans `en_retard`.",
+    "delai_calendaire_seul": "L5S-226 — `exceptions.premier_contact_hors_delai.delai_calendaire_seul` : les fiches jamais contactées dont le délai est dépassé en heures calendaires (la règle de la carte « SLA premier contact », `leads/sla-breach/`) mais pas encore une fois les jours non ouvrés retirés (la règle du contrôle). Sur la même portée, carte = `total` + `delai_calendaire_seul` + les fiches que le contrôle écarte (perdues, « ne plus contacter », restes d'import Odoo).",
     "liste": "L5S-068 — `?liste=<clé>&page=<n>` sert dans `liste` (forme `exemple_liste` ; `null` sans `?liste=`) les lignes d'un nombre, 50 à la fois (`par_page`), avec les MÊMES `jours`/`owner`/`segment` et la même portée ; `total` égale le nombre servi sans `?liste=`. Clés : en_retard, taches_en_attente, reports, sans_prochaine_etape, premier_contact_hors_delai, standby_echus, mises_au_froid, froid_avant_regle (lignes de la liste `exceptions` du même nom) ; faites, tentees_sans_joindre, reportees, sautees, retirees, ouvertes (`verdict.comptes`, lignes d'étape de `exemple_liste`, par échéance). Clé inconnue : 400 qui nomme `liste` ; `page` non entière ou < 1 : 400 qui nomme `page`. Hors rôle : bloc vide, `raison` = hors_role.",
     "hors_role": "L5S-043 : qui n'a ni le droit `crm_voir` ni fiche à suivre (aucun lead actif dont il est responsable) reçoit, en 200 et jamais en 403, `exemple_hors_role` : la forme d'`exemple_vide`, aucune ligne, aucun nom, `premier_contact_heures` et `delai_heures` nuls, et `raison: \"hors_role\"`. `jours`, `owner` et `segment` ne sont pas lus ; une `liste` inconnue ou une `page` hors contrat reste un 400, comme pour tout rôle (L5S-277). Toute autre réponse porte `raison: null`.",
     "lead_stage": "`lead_stage` : l'étape du pipeline de la fiche (clé de STAGES.py), sur toute ligne qui ouvre une fiche (`exceptions.*.lignes`, `liste.lignes`). Sur une fiche signée, « Classer » ne s'offre pas : le serveur le refuse (409, `erreurs.reponse`).",

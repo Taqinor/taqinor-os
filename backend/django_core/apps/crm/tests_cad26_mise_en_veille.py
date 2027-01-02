@@ -106,8 +106,10 @@ class VeilleCourteTests(_Base):
     slug = 'cad26-courte'
 
     def test_la_date_convenue_est_ecrite_sur_la_touche(self):
-        """CADV11 — report humain : la date ; moteur (``compter_report=False``) :
-        ``null``. Mutant : ne pas écrire le champ ⇒ échec."""
+        """CADV11 — une date convenue AVEC le client : la date ; moteur
+        (``compter_report=False``) : ``null``. Mutant : ne pas écrire le champ
+        ⇒ échec. Jugement du 02/01 — le simple « Reporter » de la ligne,
+        décidé par le commercial, compte un report et ne promet rien."""
         from apps.crm.cadence_plan import reporter_prochaine_touche
 
         def lue():
@@ -124,12 +126,20 @@ class VeilleCourteTests(_Base):
             f'/api/django/crm/relance-etapes/{self.etape.pk}/reporter/',
             {'rappel_le': '2026-11-20', 'rappel_heure': '10:00'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(resp.data['rappel_convenu_le'], '2026-11-20')
-        self.assertEqual(lue()['rappel_convenu_le'], '2026-11-20')
+        self.assertIsNone(resp.data['rappel_convenu_le'])
+        self.assertIsNone(lue()['rappel_convenu_le'])
         self.assertEqual(lue()['nb_reports'], 1)
+        # La date convenue avec le client (« À rappeler le… », rappel
+        # demandé, date saisie sur la fiche) reste écrite.
         self.etape.refresh_from_db()
+        deplacee = reporter_prochaine_touche(
+            self.lead, self.acteur, datetime.date(2026, 11, 24),
+            etape=self.etape)
+        deplacee.refresh_from_db()
+        self.assertEqual(lue()['rappel_convenu_le'],
+                         deplacee.due_date.isoformat())
         self.assertEqual(
-            self.etape.rappel_convenu_le, datetime.date(2026, 11, 20))
+            deplacee.rappel_convenu_le, deplacee.due_date)
 
     def test_aucune_touche_intermediaire_ne_part(self):
         resp = self._veille(TROIS_SEMAINES)
