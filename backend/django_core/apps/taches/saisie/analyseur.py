@@ -768,14 +768,24 @@ def jeton_public(c, texte):
             'valeur': valeur, 'libelle': libelle}
 
 
+_PONCTUATION_COLLEE = re.compile(r'[,.](?=\s|$)')
+
+
+def _recoller(avant, suite):
+    """Un jeton retiré ne laisse pas d'espace devant la virgule ou le point qui le suivait."""
+    return (avant.rstrip() if _PONCTUATION_COLLEE.match(suite) else avant) + suite
+
+
 def titre_de(texte, retenus):
     """Texte original moins les jetons retenus, espaces fusionnés, bords rognés."""
-    morceaux, pos = [], 0
+    titre, pos = '', 0
     for c in retenus:
-        morceaux.append(texte[pos:c.debut])
+        titre = _recoller(titre, texte[pos:c.debut]) if pos else texte[:c.debut]
         pos = c.fin
-    morceaux.append(texte[pos:])
-    return ' '.join(''.join(morceaux).split())
+    titre = ' '.join((_recoller(titre, texte[pos:]) if pos else texte).split())
+    if retenus and not texte[pos:].strip() and titre.endswith(','):
+        titre = titre[:-1].rstrip()  # la virgule qui annonçait le jeton final part avec lui
+    return titre
 
 
 def _erreurs_titre(titre):

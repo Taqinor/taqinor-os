@@ -82,7 +82,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
 | `heure` | à 15h, 15h, 15 h, 15h30, 15 h 30, 15:30, à 15 heures, à midi, à minuit | at 3pm, 3pm, 3:30pm, 15:30, at noon, at midnight | `heure_debut` ; `Nh` nu seulement si 7 ≤ N ≤ 23 ; `NhMM` nu seulement si 5 ≤ N ≤ 23 (IR5) |
 | `moment` | ce matin, cet après-midi, ce soir ; matin, après-midi, soir (contexte §1.4) | this morning, this afternoon, this evening, tonight ; morning, afternoon, evening, in the morning… | `moment` ; ce/cet/this/tonight posent J |
-| `echeance` | pour / avant / d'ici + date [heure], ou + heure seule | due / by / for / deadline + date [heure], ou + heure | `echeance`, `echeance_heure` ; `jour_prevu` intact |
+| `echeance` | pour / avant / d'ici / échéance [:] + date [heure], ou + heure seule (après ces mots, « lundi 11 » = le prochain 11 ; jour de semaine discordant : `deux_jour` ; « l'échéance », « la / une / cette échéance » ne déclenchent rien) | due / by / for / deadline + date [heure], ou + heure | `echeance`, `echeance_heure` ; `jour_prevu` intact |
 | `quelque_jour` | « un jour » ou « pour plus tard » en fin de ligne | someday (partout) | `quelque_jour = true` (montré « Plus tard ») |
 | `projet` | `#mot` (lettre après `#`, `_` = espace, tiret permis) ; le nom d'un projet EXISTANT écrit avec ses espaces est lu en entier (le plus long de deux mots ou plus, comparé par `cle_nom` : « #Chantier Benali 9 kWc » — c'est ainsi que la liste `#` l'insère ; R3-047) | idem | §1.9 |
 | `section` | `/mot` après un `#projet` de la même ligne | idem | étape existante (par `cle_nom`), sinon créée |
@@ -123,7 +123,7 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
 3. Parcours : un candidat qui chevauche un candidat retenu est écarté ; un type déjà retenu → le second reste du
    texte et l'alerte `deux_<type>` est posée (« Appeler demain et vendredi » : `deux_jour`, titre « Appeler et
    vendredi »).
-4. Titre = original moins les jetons retenus, espaces fusionnés. Titre vide → erreur `titre` « Le titre est vide une
+4. Titre = original moins les jetons retenus, espaces fusionnés ; ni espace devant la virgule ou le point qui suivait un jeton retiré, ni virgule finale devant un jeton retiré. Titre vide → erreur `titre` « Le titre est vide une
    fois la date et le projet retirés. » (imbriquée par ligne).
 
 ### 1.6 Assembler (dérivations, dans cet ordre)
@@ -333,6 +333,13 @@ Prio · Autre. Repère §0. Les lignes **en gras** sont corrigées par rapport �
 | D14 | Appeler Ali rappelle-moi à 9h du soir | Appeler Ali | 17/11 | | | | 0 | rappel 17/11 21:00 |
 | D15 | Call Ali tomorrow remind me at 9h du soir | Call Ali | 18/11 | | | | 0 | rappel 21:00 sur le jour prévu |
 | D16 | Rapport pour 9h ce soir | Rapport | | | 17/11 21:00 | | 0 | |
+| X1 | Préparer le devis Bouazza vendredi, échéance lundi 23 | Préparer le devis Bouazza | 20/11 | | 23/11 | | 0 | |
+| X2 | Devis échéance vendredi | Devis | | | 20/11 | | 0 | |
+| X3 | Devis échéance le 25 | Devis | | | 25/11 | | 0 | |
+| X4 | Devis avant lundi 23 | Devis | | | 23/11 | | 0 | |
+| X5 | Devis échéance lundi 24 | Devis | | | 24/11 | | 0 | `deux_jour` |
+| X6 | Revoir l'échéance demain | Revoir l'échéance | 18/11 | | | | 0 | |
+| X7 | Appeler Ali demain, puis Sara | Appeler Ali, puis Sara | 18/11 | | | | 0 | |
 | R1 | Rappeler Mehdi demain à 10h rappel 15 min avant | Rappeler Mehdi | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:45 |
 | R2 | Livrer demain 9h rappelle-moi 1h avant | Livrer | 18/11 | 09:00 · matin | | | 0 | rappel 0, 08:00 |
 | R3 | Appeler demain à 10h rappelle-moi 30 min avant | Appeler | 18/11 | 10:00 · matin | | | 0 | rappel 0, 09:30 |

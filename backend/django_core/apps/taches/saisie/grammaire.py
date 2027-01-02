@@ -288,6 +288,14 @@ def conv_jour_quantieme(m, ctx, texte):
     return None
 
 
+def conv_jour_semaine_quantieme(m, ctx, texte):
+    """C14 — « échéance lundi 11 » : le prochain 11 ; un jour de semaine qui ne concorde pas pose `deux_jour`."""
+    lu = conv_jour_quantieme(m, ctx, texte)
+    if lu is not None and lu.valeur.weekday() != JOURS_SEMAINE[m.group('j')]:
+        return lu._replace(alertes=(alerte_deux('jour'),))
+    return lu
+
+
 # ----------------------------------------------------- convertisseurs : heure
 
 _RE_HM = re.compile(r'(\d{1,2})\s*(?:h|heures?|hours?|hrs?)(?:\s*(\d{2}))?')
@@ -432,6 +440,7 @@ CONVERTISSEURS = {
     'jour_semaine_date': conv_jour_semaine_date,
     'jour_fin_mois': conv_jour_fin_mois,
     'jour_quantieme': conv_jour_quantieme,
+    'jour_semaine_quantieme': conv_jour_semaine_quantieme,
     'heure_hm': conv_heure_hm,
     'heure_colon': conv_heure_colon,
     'heure_ampm': conv_heure_ampm,
@@ -458,6 +467,9 @@ _HM = (r'\d{1,2}(?:h(?:\d{2})?|\s+h(?:\s+\d{2})?'
        r'|\s*(?:heures?|hours?|hrs?)(?:\s+\d{2})?)')
 _JOUR_DEBUT = r"(?:(?<!\w)le\s+|(?<![\w/]))"   # « le » optionnel, sinon frontière de nombre
 _PREFIXE_DUREE = r'(?P<pre>(?<!\w)(?:pendant|duree|during|pour|for)\s*:?\s+)'
+_APRES_QUANTIEME = r'(?=\s*(?:$|[.,;!?)]|(?:a|at)\s|\d{1,2}\s*h|\d{1,2}:))'  # rien, ou une heure
+# « lundi 11 » (sans mois) n'est lu qu'après un mot d'échéance
+_APRES_ECHEANCE = r"(?:(?<=echeance )|(?<=echeance: )|(?<=echeance : )|(?<=avant )|(?<=pour )|(?<=d'ici ))"
 _ANCRE_HEURE = r'(?P<a>(?<!\w)(?:a|at)\s+)?'
 # « [le|on] <jour de semaine>[,] » devant une date écrite
 _AVANT_DATE = rf'(?<!\w)(?:(?:le|on)\s+)?(?P<j>{_DOW}),?\s+'
@@ -493,8 +505,9 @@ MOTIFS = (
     _m('jour', r'(?<![\w-])(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})(?![\w-])', 'jour_date_iso'),
     _m('jour', r'(?<!\w)(?:fin\s+d(?:e|u)\s+mois|end\s+of\s+(?:the\s+)?month)(?!\w)', 'jour_fin_mois'),
     # R2-006 — « le 25 » seul : le prochain 25, quand rien ne suit (fin, ponctuation) ou qu'une heure suit
-    _m('jour', r'(?<!\w)le\s+(?P<d>\d{1,2})(?:er)?(?=\s*(?:$|[.,;!?)]|(?:a|at)\s|\d{1,2}\s*h|\d{1,2}:))',
-       'jour_quantieme'),
+    _m('jour', r'(?<!\w)le\s+(?P<d>\d{1,2})(?:er)?' + _APRES_QUANTIEME, 'jour_quantieme'),
+    _m('jour', _APRES_ECHEANCE + rf'(?:le\s+)?(?P<j>{_DOW})\s+(?P<d>\d{{1,2}})(?:er)?' + _APRES_QUANTIEME,
+       'jour_semaine_quantieme'),
     *(_m('jour', _AVANT_DATE + forme, 'jour_semaine_date') for forme in _FORMES_DATE),
     # heure
     _m('heure', _ANCRE_HEURE + rf'(?<![\w:.,])(?P<hm>{_HM})(?![\w:])',
@@ -607,7 +620,8 @@ def _est_midi_nu(c, masque, jours):
 
 # ------------------------------------------------------ échéances composées
 
-_DECLENCHEUR_ECHEANCE = re.compile(r"(?<!\w)(?:pour|avant|d'ici|due|by|for|deadline)\s+")
+_DECLENCHEUR_ECHEANCE = re.compile(  # « l'échéance », « la / une / cette échéance » sont un nom, pas un déclencheur
+    r"(?<!\w)(?:pour|avant|d'ici|due|by|for|deadline|(?<!l')(?<!la )(?<!une )(?<!cette )echeance(?:\s*:)?)\s+")
 
 
 def _heure_apres(masque, position, heures):

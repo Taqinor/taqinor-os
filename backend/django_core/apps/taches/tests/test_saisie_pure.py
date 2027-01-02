@@ -282,6 +282,19 @@ LIGNES += [
 ]
 
 
+# C14 — « échéance … » se lit comme « avant … » ; pas d'espace avant la virgule. Repère mardi 17/11.
+LIGNES += [
+    ('X1', 'Préparer le devis Bouazza vendredi, échéance lundi 23', 'Préparer le devis Bouazza',
+     {'jour_prevu': j(20), 'echeance': j(23)}),
+    ('X2', 'Devis échéance vendredi', 'Devis', {'echeance': j(20)}),
+    ('X3', 'Devis échéance le 25', 'Devis', {'echeance': j(25)}),
+    ('X4', 'Devis avant lundi 23', 'Devis', {'echeance': j(23)}),
+    ('X5', 'Devis échéance lundi 24', 'Devis', {'echeance': j(24)}, ('deux_jour',)),
+    ('X6', "Revoir l'échéance demain", "Revoir l'échéance", {'jour_prevu': j(18)}),
+    ('X7', 'Appeler Ali demain, puis Sara', 'Appeler Ali, puis Sara', {'jour_prevu': j(18)}),
+]
+
+
 def _rendre(ligne):
     ident, saisie, titre, champs = ligne[:4]
     alertes = ligne[4] if len(ligne) > 4 else ()
@@ -397,7 +410,7 @@ class SortieEtOptionsTests(unittest.TestCase):
         for saisie, attendu, titre in (
                 ('Visite #Chantier Benali 9 kWc demain', 12, 'Visite'),
                 ('Photos #Site web', 13, 'Photos'),
-                ('Stand #salon solaire expo, vite', 11, 'Stand , vite'),
+                ('Stand #salon solaire expo, vite', 11, 'Stand, vite'),
                 ('#Site Polydesign relancer', 14, 'relancer')):
             with self.subTest(saisie=saisie):
                 a = lire(saisie, projets=self.PROJETS_LONGS)
