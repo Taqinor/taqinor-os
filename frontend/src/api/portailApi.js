@@ -55,7 +55,7 @@ const portailApi = {
     liste: () => api.get('/portail/mes-documents/'),
     telechargerUrl: (id) => `/api/django/portail/mes-documents/${id}/telecharger/`,
     deposer: (formData) => api.post('/portail/mes-documents/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+      headers: { 'Content-Type': 'multipart/form-data' }, timeout: ENVOI_FICHIER.timeout,
     }),
   },
   // ADOC138 — « Mon équipe » (contrat mon_equipe.json) : invitations/membres,

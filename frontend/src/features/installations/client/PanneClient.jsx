@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { avecLangue, useT } from '../../lien/langueLien'
 import { messageDe as message, photoReduite, refusDe } from '../../lien/envoi'
+import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import { brouillonEnAttente, useBrouillon } from '../../lien/useBrouillon'
 import installationsApi from '../../../api/installationsApi'
 
@@ -47,7 +48,7 @@ export function EnvoiAvecPhoto({ question, champ, bouton, brouillon, onEnvoyer, 
     <form className="ch-suivi__proposer" onSubmit={envoyer} noValidate>
       <label className="ch-suivi__proposer-champ">
         <span>{t(question)}</span>
-        <textarea rows={4} maxLength={4000} value={texte} {...lie(champ)}
+        <textarea data-suite="" rows={4} maxLength={4000} value={texte} {...lie(champ)}
           onChange={(ev) => changer({ texte: ev.target.value })} />
       </label>
       {sous(champ)}
@@ -73,6 +74,7 @@ export default function PanneClient({ token, suivi }) {
   const brouillon = `panne:${token}`
   const [ouvert, setOuvert] = useState(() => brouillonEnAttente(brouillon))
   const [envoyee, setEnvoyee] = useState(null)
+  const zone = useSuivreFocus(envoyee ? 'envoyee' : ouvert ? 'ouvert' : 'ferme')
   const pannes = (Array.isArray(suivi?.pannes) ? suivi.pannes : []).filter((p) => p?.jeton)
   if (suivi?.panne_signalable !== true && pannes.length === 0) return null
 
@@ -88,10 +90,10 @@ export default function PanneClient({ token, suivi }) {
     </Link>
   )
   return (
-    <section className="ch-suivi__carte ch-suivi__panne" aria-label="Un problème avec votre installation">
+    <section ref={zone} className="ch-suivi__carte ch-suivi__panne" aria-label="Un problème avec votre installation">
       <h2 className="ch-suivi__h2">{t('Un problème avec votre installation ?')}</h2>
       {envoyee && (
-        <div role="status">
+        <div role="status" data-suite="" tabIndex={-1}>
           <p>{t('Votre demande est enregistrée. Suivez-la et répondez-nous ici :')}</p>
           {lien(envoyee)}
         </div>
@@ -105,7 +107,7 @@ export default function PanneClient({ token, suivi }) {
         <EnvoiAvecPhoto champ="description" question="Que se passe-t-il ?" bouton="Envoyer" brouillon={brouillon}
           onEnvoyer={signaler} onAnnuler={() => setOuvert(false)} />
       ) : (
-        <button type="button" className="ch-suivi__reessayer" onClick={() => setOuvert(true)}>
+        <button type="button" data-suite="" className="ch-suivi__reessayer" onClick={() => setOuvert(true)}>
           {t('Signaler un problème')}
         </button>
       ))}

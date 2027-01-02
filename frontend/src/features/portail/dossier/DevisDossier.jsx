@@ -3,6 +3,7 @@ import portailApi from '../../../api/portailApi'
 import { formatDate } from '../../../lib/format'
 import { useT } from '../../lien/langueLien'
 import { messageDe as message, refusDe } from '../../lien/envoi'
+import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import { brouillonEnAttente, useBrouillon } from '../../lien/useBrouillon'
 import { Button, Textarea } from '../../../ui'
 
@@ -81,6 +82,7 @@ function UnDevis({ token, devis: d, onRepondu }) {
   const [reponse, setReponse] = useState(d.reponse)
   const [type, setType] = useState(() => (d.repondable
     && ['modifier', 'refuser'].find((ty) => d.reponse?.type !== ty && brouillonEnAttente(cleDe(d, ty)))) || null)
+  const zone = useSuivreFocus(type ?? reponse?.type ?? 'lecture')
   const envoyer = async (corps) => {
     const r = await portailApi.dossier.repondreDevis(token, d.id, corps)
     setReponse(r.data.reponse)
@@ -88,12 +90,12 @@ function UnDevis({ token, devis: d, onRepondu }) {
     setType(null)
   }
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+    <li ref={zone} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       <p className="font-medium">{d.reference}</p>
       {d.statut === 'expire' && <p className="text-sm">{t('Ce devis a expiré. Demandez une modification pour en recevoir un à jour.')}</p>}
       {!d.url && d.statut !== 'expire' && <p className="text-sm text-muted-foreground">{t('Pour le lire, demandez-nous son lien.')}</p>}
       {reponse && (
-        <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+        <p role="status" data-suite={type ? undefined : ''} tabIndex={-1} className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
           {t(`${DIT[reponse.type]} le ${formatDate(reponse.le)}. Notre équipe l’a reçu.`)}
         </p>
       )}

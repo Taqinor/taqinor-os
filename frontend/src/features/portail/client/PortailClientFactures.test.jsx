@@ -91,7 +91,7 @@ describe('PortailClientFactures — AUD137', () => {
       .mockResolvedValueOnce({ data: exempleContrat('portail', 'mes_factures_virement') })
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: /payer/i }))
-    await userEvent.click(await screen.findByRole('button', { name: 'J’ai effectué le virement' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^J’ai effectué le virement de la facture / }))
     const recu = new File(['x'], 'recu.jpg', { type: 'image/jpeg' })
     await userEvent.upload(screen.getByLabelText(/reçu/), recu)
     await userEvent.click(screen.getByRole('button', { name: 'Prévenir le bureau' }))

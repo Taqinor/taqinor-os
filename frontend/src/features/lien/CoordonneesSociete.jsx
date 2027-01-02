@@ -5,7 +5,7 @@ export default function CoordonneesSociete({ societe = null, className = '' }) {
   if (!lignes.length && !societe?.telephone) return null
   return (
     <address data-testid="coordonnees-societe" className={className} style={{ fontStyle: 'normal', overflowWrap: 'anywhere' }}>
-      {lignes.map((ligne) => <span key={ligne} dir="auto" style={{ display: 'block' }}>{ligne}</span>)}
+      {lignes.map((ligne) => <span key={ligne} style={{ display: 'block' }}><bdi>{ligne}</bdi></span>)}
       {societe.telephone && (
         <a dir="ltr" className="inline-flex min-h-11 items-center underline sm:min-h-0" href={`tel:${societe.telephone.replace(/[^+\d]/g, '')}`}>{societe.telephone}</a>
       )}

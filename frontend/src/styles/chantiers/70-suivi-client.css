@@ -161,7 +161,7 @@
   font: 600 15px/18px var(--ch-police-titre);
   letter-spacing: -0.01em;
 }
-.chantiers-v2 .ch-suivi__compteur { font-size: 13px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-suivi__compteur { font-size: 13px; color: var(--ch-texte-2); }
 
 /* Les sept étapes */
 .chantiers-v2 .ch-suivi__etapes { margin: 6px 0 0; padding: 0; list-style: none; }
@@ -253,9 +253,9 @@
   padding: 0;
   list-style: none;
 }
-.chantiers-v2 .ch-suivi__nouvelle { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.chantiers-v2 .ch-suivi__nouvelle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 20px; }
 .chantiers-v2 .ch-suivi__nouvelle-date { flex: none; width: 48px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-suivi__nouvelle-texte { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; }
+.chantiers-v2 .ch-suivi__nouvelle-texte { flex: 1; min-width: 76px; font-size: 13px; line-height: 18px; }
 .chantiers-v2 .ch-suivi__vignette {
   flex: none;
   display: block;
@@ -502,6 +502,9 @@
 .ch-suivi-espace .chantiers-v2 .ch-suivi__contact { position: static; flex-wrap: wrap; margin: 0; border-radius: 16px; }
 @media (max-width: 430px) { .ch-suivi-espace .chantiers-v2 .ch-suivi__qui { flex: 1 0 100%; } }
 
+/* A11Y-5 — le pied collé en bas ne cache jamais ce que le clavier vient d'atteindre. */
+.chantiers-v2.ch-suivi :is(a, button, input, textarea) { scroll-margin-block: 24px 96px; }
+
 /* PT-35 — signaler une panne, et y répondre */
 .chantiers-v2 .ch-suivi__proposer-champ > textarea {
   box-sizing: border-box;
@@ -520,7 +523,6 @@
 /* PT-41 (D-PP-28) — la page par lien en arabe : de droite à gauche, lettres liées (un
    interlettrage les détacherait) ; les repères posés à gauche passent à droite. */
 .lien-bilingue { width: 100%; }
-.lien-bilingue > .page { padding-inline: 16px; }
 .lien-bilingue__barre { display: flex; justify-content: flex-end; max-width: 576px; margin: 0 auto; padding: 4px 16px 0; }
 .lien-bilingue__barre button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: 600 14px/1 system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
 .lien-bilingue[dir='rtl'] * { letter-spacing: normal; }

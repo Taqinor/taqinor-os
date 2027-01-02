@@ -28,6 +28,7 @@ SÉCURITÉ — chaque endpoint exige ``IsPortalClientUser`` : portée EXACTEMENT
 passe ensuite par un sélecteur qui exige le triplet (société, client, id) : un
 document d'autrui est INTROUVABLE (404), jamais « trouvé puis refusé ».
 """
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, inline_serializer,
@@ -38,7 +39,7 @@ from rest_framework.response import Response
 
 from apps.roles.permissions import IsPortalClientUser, portal_scope_id
 
-from . import services
+from . import renvois, services
 from .serializers import (
     AccepterDevisPortailReponseSerializer,
     AccepterDevisPortailRequeteSerializer,
@@ -1163,10 +1164,15 @@ class MesDemandesSavPortailViewSet(viewsets.ViewSet):
             if chantier is None or chantier.client_id != client_id:
                 chantier_id = None
 
-        demande = DemandeTicketPortail.objects.create(
-            company=company, client_id=client_id, chantier_id=chantier_id,
-            sujet=sujet, description=description,
-            statut=DemandeTicketPortail.Statut.SOUMISE)
+        champs = {'company': company, 'client_id': client_id, 'chantier_id': chantier_id,
+                  'sujet': sujet, 'description': description}
+        with transaction.atomic():
+            renvois.verrouiller(request.user)
+            deja = renvois.demande_deja_recue(**champs)
+            if deja is not None:
+                return Response(self._ligne(deja), status=status.HTTP_201_CREATED)
+            demande = DemandeTicketPortail.objects.create(
+                **champs, statut=DemandeTicketPortail.Statut.SOUMISE)
         # NTPRT7 — journal d'activité EXISTANT, flag via_portail=True.
         from apps.audit.models import AuditLog
         _auditer_portail(
@@ -1775,7 +1781,13 @@ class MesDocumentsPortailViewSet(viewsets.ViewSet):
         serializer = DocumentClientPortailSerializer(
             data=donnees, context={'request': request})
         serializer.is_valid(raise_exception=True)
-        document = serializer.save(company=company, client_id=client_id)
+        with transaction.atomic():
+            renvois.verrouiller(request.user)
+            deja = renvois.document_deja_depose(company, client_id, serializer.validated_data)
+            if deja is not None:
+                return Response(DocumentClientPortailSerializer(deja).data,
+                                status=status.HTTP_201_CREATED)
+            document = serializer.save(company=company, client_id=client_id)
 
         # NTPRT7 — journal d'activité EXISTANT, flag via_portail=True.
         from apps.audit.models import AuditLog

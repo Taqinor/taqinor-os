@@ -94,9 +94,9 @@ function PageDuLien() {
   }
 
   return (
-    <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
+    <main className="ui-root page w-full px-4" style={{ maxWidth: 512, margin: '40px auto' }}>
       <NoIndex />
-      <h2>{t('Suivi de votre ticket')}</h2>
+      <h1 className="text-xl font-semibold">{t('Suivi de votre ticket')}</h1>
 
       {status === 'loading' && <p>{t('Chargement…')}</p>}
       {status === 'invalid' && (
@@ -131,7 +131,7 @@ function PageDuLien() {
           )}
 
           {ticket.messages?.length > 0 && (
-            <ol aria-label={t('Messages')} className="flex flex-col gap-2">
+            <ol aria-live="polite" aria-label={t('Messages')} className="flex flex-col gap-2">
               {ticket.messages.map((m) => (
                 <li key={`${m.le}|${m.texte}`} className="rounded-lg border border-border p-3 text-sm">
                   <span className="block text-muted-foreground">
@@ -154,7 +154,7 @@ function PageDuLien() {
             && RESOLU_STATUTS.includes(ticket.statut) && csatState !== 'sent' && (
             <form onSubmit={submitCsat} className="flex flex-col gap-2" noValidate>
               <p className="font-medium">{t('Votre ticket est résolu. Êtes-vous satisfait(e) ?')}</p>
-              <div className="flex gap-1" role="radiogroup" aria-label={t('Note de satisfaction')}>
+              <div className="flex gap-1" role="group" aria-label={t('Note de satisfaction')}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
@@ -162,7 +162,8 @@ function PageDuLien() {
                     aria-label={t(`${n} étoile${n > 1 ? 's' : ''}`)}
                     aria-pressed={note === n}
                     onClick={() => changer({ note: n })}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
+                    className="grid min-h-11 min-w-11 place-items-center"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer' }}
                   >
                     <Star
                       className="size-6"
@@ -188,6 +189,7 @@ function PageDuLien() {
                 </label>
               ))}
               <Textarea
+                aria-label={t('Commentaire (optionnel)')}
                 placeholder={t('Commentaire (optionnel)')}
                 value={commentaire}
                 onChange={(e) => changer({ commentaire: e.target.value })}
@@ -206,6 +208,6 @@ function PageDuLien() {
           <CoordonneesSociete societe={ticket.societe} className="border-t border-border pt-4 text-sm text-muted-foreground" />
         </div>
       )}
-    </div>
+    </main>
   )
 }

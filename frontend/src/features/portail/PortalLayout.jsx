@@ -108,6 +108,12 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
   return (
     <div className="min-h-screen w-full min-w-0 self-start bg-background text-foreground"
          lang={langue} dir={directionLangue(langue)}>
+      {!doitChanger && (
+        <a href="#contenu"
+           className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-card focus:px-4 focus:py-3 focus:text-sm focus:shadow-card">
+          {chrome(langue, 'contenu')}
+        </a>
+      )}
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
           {marque.logoUrl

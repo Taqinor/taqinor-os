@@ -39,7 +39,7 @@ const PHASES = [
 function Coquille({ societe = null, children }) {
   // PC3-04 — marque et contact : `societe` { nom, telephone, adresse } du compte rendu, si elle est servie.
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <main className="chantiers-v2 ch-suivi">
       <header className="ch-suivi__entete">
         {societe?.nom ? <span className="ch-suivi__marque">{societe.nom}</span> : <span />}
         <span className="ch-suivi__lead">Compte rendu d’intervention</span>
@@ -47,14 +47,15 @@ function Coquille({ societe = null, children }) {
       {children}
       <CoordonneesSociete societe={{ ...societe, nom: null }} className="ch-suivi__societe" />
       <PiedContact nom={societe?.nom || null} e164={normalizePhoneE164(societe?.telephone)} />
-    </div>
+    </main>
   )
 }
 
-function Bloc({ titre, testid, children }) {
+function Bloc({ titre, testid, niveau = 'h2', children }) {
+  const Titre = niveau
   return (
     <section className="ch-suivi__carte" data-testid={testid} aria-label={titre}>
-      <h2 className="ch-suivi__h2">{titre}</h2>
+      <Titre className="ch-suivi__h2">{titre}</Titre>
       {children}
     </section>
   )
@@ -71,13 +72,13 @@ export default function InterventionRapportPublicPage() {
   }
 
   if (etat === 'invalide' && estHorsLigne(erreur)) {
-    return <Coquille><Bloc titre={TITRE_HORS_LIGNE}><p role="alert">{PHRASE_HORS_LIGNE}</p></Bloc></Coquille>
+    return <Coquille><Bloc niveau="h1" titre={TITRE_HORS_LIGNE}><p role="alert">{PHRASE_HORS_LIGNE}</p></Bloc></Coquille>
   }
 
   if (etat === 'invalide') {
     return (
       <Coquille>
-        <Bloc titre={panne ? 'Un souci de notre côté' : 'Ce lien n’est plus valide'}>
+        <Bloc niveau="h1" titre={panne ? 'Un souci de notre côté' : 'Ce lien n’est plus valide'}>
           <p role="alert">
             {panne
               ? 'Un souci de notre côté, réessayez dans un instant.'

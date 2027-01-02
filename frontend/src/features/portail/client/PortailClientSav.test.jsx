@@ -109,8 +109,8 @@ describe('PortailClientSav — ADOC136', () => {
     renderPage()
     await screen.findByText(priseEnCharge.sujet)
     // seule la demande prise en charge (ticket_id) offre le suivi
-    expect(screen.getAllByRole('button', { name: 'Voir le suivi' })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Voir le suivi' }))
+    expect(screen.getAllByRole('button', { name: /^Voir le suivi : / })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /^Voir le suivi : / }))
     expect(portailApi.demandesSav.fil).toHaveBeenCalledWith(priseEnCharge.id)
     for (const m of exempleContrat('portail', 'mes_tickets_fil').results) {
       expect(await screen.findByText(m.body)).toBeTruthy()

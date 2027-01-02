@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import { useSuivreFocus } from '../../lien/useSuivreFocus'
 import { useBrouillon } from '../../lien/useBrouillon'
 import { useT } from '../../lien/langueLien'
 import PhotoEnGrand from './PhotoEnGrand'
@@ -260,6 +261,7 @@ function ConfirmationDate({ confirmation, onRepondre }) {
   const [envoi, setEnvoi] = useState(false)
   const [refus, setRefus] = useState(null)
   const c = reponse && ETATS_CONFIRMATION.has(reponse.etat) ? reponse : confirmation
+  const zone = useSuivreFocus(`${ouvert}|${c.etat}`)
   const inerte = typeof onRepondre !== 'function'
   const jourPose = dateLongue(c.date)
 
@@ -295,7 +297,7 @@ function ConfirmationDate({ confirmation, onRepondre }) {
   }
 
   return (
-    <div className="ch-suivi__reponse" data-etat={c.etat}>
+    <div ref={zone} className="ch-suivi__reponse" data-etat={c.etat}>
       {etat && <p className="ch-suivi__reponse-etat" role="status">{t(etat)}</p>}
       {ouvert ? (
         <form className="ch-suivi__proposer" onSubmit={proposer} noValidate>
@@ -460,6 +462,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const datePose = dateLongue(s.pose?.date_debut)
   const avantPose = rang != null && rang <= 4
   const appel = appelClient(s.salutation_client)
+  const Racine = niveauTitre === 1 ? 'main' : 'div' // A11Y-1 — seule la page du lien est un « contenu principal »
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
   // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
@@ -524,7 +527,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const roleContact = prenom ? s.conseiller.role || 'votre contact' : 'votre installateur'
 
   return (
-    <div className="chantiers-v2 ch-suivi">
+    <Racine className="chantiers-v2 ch-suivi">
       <header className="ch-suivi__entete">
         {s.societe?.nom ? <span className="ch-suivi__marque">{s.societe.nom}</span> : <span />}
         <span className="ch-suivi__lead">{t('Votre installation solaire')}{s.lieu ? ` · ${s.lieu}` : ''}</span>
@@ -643,6 +646,6 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
       <CoordonneesSociete societe={{ ...s.societe, nom: prenom ? s.societe?.nom : null }} className="ch-suivi__societe" />
       <PiedContact nom={nomContact} role={roleContact} e164={e164} />
       <PhotoEnGrand photo={photo} onFermer={() => setPhoto(null)} />
-    </div>
+    </Racine>
   )
 }
