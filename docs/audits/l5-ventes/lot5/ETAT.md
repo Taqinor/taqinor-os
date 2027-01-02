@@ -1,12 +1,37 @@
 # Lot 5 de Ventes, l'éditeur de devis — état et gestes à jouer à l'écran
 
-Dernière écriture : 01/01/2027 (UTC), session cloud, branche `l5-ventes/lot5-editeur`, `origin/main@778b48f9a10` fusionné
-dedans (`89b7638d2db`). Aucune PR (choix de la campagne). Écran seul : aucun fichier serveur, calcul solaire ni PDF changé.
+Dernière écriture : 02/01/2027 (UTC), session cloud, branche `l5-ventes/lot5-editeur`, `origin/main` du 02/01/2027 fusionné
+dedans. Aucune PR (choix de la campagne). Écran seul : aucun fichier serveur, calcul solaire ni PDF changé.
 Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit entre les lots.
 
 ## Ce qui est prouvé, et comment
 - Tests d'écran (vitest) et douze essais au navigateur (quatre gestes à 390, 1024 et 1440 px), **avec un serveur simulé**.
-- **Pas vérifié : le vrai serveur.** Aucun des gestes ci-dessous n'a été joué sur l'ERP d'essai. C'est le but de cette liste.
+- **Vrai serveur, joué par le poste à `87c8ffcfee9`** : gestes 1, 2, 4 à 10 et 12 vus conformes. Le geste 3 n'est pas dans
+  sa liste. **Restent à jouer : 11, 13, et la moitié du 14** (le PDF au nouveau prix).
+- Les corrections de la relecture ci-dessous sont plus récentes : prouvées au serveur simulé, pas encore revues par le poste.
+
+## Relecture du poste : ce qui a été fait
+- **F1, téléphone (corrigé). Ne vient pas du lot 5** : `origin/main` construit et mesuré à 390 px donne les mêmes largeurs
+  (contenu de 576 px dans un écran de 390, en édition comme en création). Après correction : 390 dans 390, aucune
+  commande coupée, toute commande de l'éditeur fait au moins 44 px (un lien au milieu d'une phrase suit le texte).
+  Essais « F1 » de `frontend/e2e/devis-edition-complete.spec.js`, rouges avant, verts après.
+- **Reconnexion** : l'erreur devient « Vous êtes reconnecté. Rien n'est encore enregistré : cliquez à nouveau… ».
+- **Textes de création en édition** : « puis enregistrez les modifications ». Le titre « Nouveau devis solaire » et le fil
+  d'Ariane qui se chevauche à 1024 px sont dans la navigation, tenue par d'autres sessions : pas touchés.
+- **« 11,5 » qui revient « 11.5 »** : pas touché, la valeur est la même et l'écran ne doit jamais réécrire une saisie.
+
+## Constats côté serveur, hors du lot (rien de changé)
+- **404 sur `etude-ci/preview/` : un vrai défaut, reproduit sur le vrai code serveur (PostgreSQL 16).** Un commercial ouvre
+  le devis d'un collègue posé sur SON lead : la fiche répond 200, l'aperçu 404 « Devis introuvable. ». `etude-pompage/preview/`
+  fait pareil. Cause : `views/devis.py` montre un devis par son auteur OU par le responsable du lead (règle du
+  08/10/2026) ; `etude_ci_view.py::_devis_de_la_societe` ne regarde que l'auteur. Son propre devis répond 200 ; un devis
+  supprimé répond aussi 404. Pour savoir lequel des deux cas le poste a vu : comparer l'auteur du devis et le
+  responsable du lead au compte `anon_*` utilisé. Piste : reprendre `selectors_libelles.py::_devis_visibles`.
+- **« Auto-remplir » environ 60 s.** En commercial et industriel, le bouton attend l'aperçu serveur, que l'écran abandonne à
+  60 s exactement. À froid, cet aperçu télécharge la série météo PVGIS (environ 8 Mo). Son délai de 30 s n'est pas un
+  plafond : il compte le silence, pas la durée (mesuré : délai de 3 s, réponse au compte-gouttes, 12 s d'attente). PVGIS
+  muet, lui, coûte 6 s au premier appel puis plus rien. Une pile au cache vide et au réseau lent suffit donc à
+  l'expliquer ; un second essai, cache rempli, le dira.
 
 ## Avant de commencer
 - Servir cette branche sur la pile de revue, compte commercial `anon_*`, même compte tout du long (sauf geste 9).
@@ -34,7 +59,7 @@ Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit 
 | 11. Tout au clavier | **Aucun devis** : un client existant, deux produits avec prix | Sans souris : Tab jusqu'au client, Entrée, taper le nom, Entrée ; de même pour les produits ; quantités ; Ctrl+S (une seconde fois si des lignes sans produit sont annoncées) | Le repère de position se voit à chaque pas. Le devis est créé avec ces lignes |
 | 12. Devis envoyé | **Envoyé** | Ouvrir en édition, changer un prix, Ctrl+S | Bandeau « Devis envoyé », statut toujours Envoyé, prix gardé au centime |
 | 13. Du lead à WhatsApp | **Aucun devis** : un lead résidentiel prêt pour un devis automatique, avec téléphone | Fiche du lead : « Devis automatique », « Envoyer », « WhatsApp », puis l'envoi dans WhatsApp (ne pas envoyer) | 4 clics, aucun champ, adresse de la page inchangée |
-| 14. Les autres marchés | **Commercial**, **industriel** et **agricole** : un brouillon chacun | Noter total et chiffres d'étude ; ouvrir, changer un prix, recharger avant d'enregistrer ; enregistrer | La saisie revient. Le total suit le prix. Le PDF montre les mêmes chiffres que l'écran |
+| 14. Les autres marchés | **Commercial**, **industriel** et **agricole** : un brouillon chacun | Noter total et chiffres d'étude ; ouvrir, changer un prix, recharger avant d'enregistrer ; enregistrer | **Avant : le commercial et l'industriel ont besoin de la consommation du site, l'agricole d'une date de validité à venir ; sinon l'enregistrement est refusé.** La saisie revient. Le total suit le prix. Le PDF montre les mêmes chiffres que l'écran |
 
 À relever pendant tout le parcours : erreurs de console, réponses 4xx/5xx non provoquées, toute valeur tapée qui change
 seule, toute marge ou prix d'achat hors du générateur.
