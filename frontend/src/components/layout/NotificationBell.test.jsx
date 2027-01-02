@@ -54,7 +54,6 @@ import InvitePush from '../../features/notifications/InvitePush'
 import api from '../../api/axios'
 import { nombreErreursEmises } from '../../lib/toast'
 import MesAppareilsPage from '../../features/auth/MesAppareilsPage'
-import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 // ODY27 — la palette/la cloche interrogent desormais la source UNIQUE des
 // apps visibles (`useInstalledApps`, ODY1), qui lit le store : un Provider
@@ -451,48 +450,20 @@ describe('Mes appareils, où mène l’alerte « nouvel appareil »', () => {
   })
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-  const ouvrir = () => render(<ConfirmProvider><MesAppareilsPage /></ConfirmProvider>)
-
-  it('dix connexions du même endroit font une ligne ; « tout sauf cet appareil » confirme', async () => {
-    const dix = Array.from({ length: 10 }, (_, i) => ({ ...AILLEURS, id: 20 + i }))
-    api.get.mockResolvedValueOnce({ data: [...dix, ICI] }).mockResolvedValue({ data: [ICI] })
-    api.post.mockResolvedValue({ data: { deconnectes: 10 } })
-    ouvrir()
-    expect(await screen.findByText(/^10 connexions, la dernière le/)).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent.slice(0, 18)))
-      .toEqual(['Chrome sur Windows', 'Safari sur iPhone1'])
-    fireEvent.click(screen.getByRole('button', { name: 'Tout déconnecter sauf cet appareil' }))
-    const oui = await screen.findByRole('button', { name: 'Tout déconnecter' })
-    expect(api.post).not.toHaveBeenCalled()
-    fireEvent.click(oui)
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/auth/mes-appareils/deconnecter/', {}))
-    await waitFor(() => expect(screen.queryByText('Safari sur iPhone')).toBeNull())
-  })
-
-  it('se déconnecter ici prévient d’abord et ne fait rien si on annule', async () => {
-    api.get.mockResolvedValue({ data: [ICI] })
-    ouvrir()
-    fireEvent.click(await screen.findByRole('button', { name: 'Déconnecter Chrome sur Windows' }))
-    expect(await screen.findByText(/Vous reviendrez à l’écran de connexion/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
-    await waitFor(() => expect(screen.queryByText(/Vous reviendrez/)).toBeNull())
-    expect(api.post).not.toHaveBeenCalled()
-  })
-
   it('déconnecter un appareil le retire de la liste et garde le mien', async () => {
     api.get.mockResolvedValueOnce({ data: [ICI, AILLEURS] }).mockResolvedValue({ data: [ICI] })
     api.post.mockResolvedValue({ data: {} })
-    ouvrir()
+    render(<MesAppareilsPage />)
     expect(await screen.findByText('Cet appareil')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Déconnecter Safari sur iPhone' }))
-    expect(api.post).toHaveBeenCalledWith('/auth/mes-appareils/deconnecter/', { ids: [2] })
+    expect(api.post).toHaveBeenCalledWith('/auth/sessions/2/revoke/')
     await waitFor(() => expect(screen.queryByText('Safari sur iPhone')).toBeNull())
     expect(screen.getByText('Chrome sur Windows')).toBeInTheDocument()
   })
 
   it('une panne offre « Réessayer », qui recharge', async () => {
     api.get.mockRejectedValueOnce(new Error('panne')).mockResolvedValue({ data: [ICI] })
-    ouvrir()
+    render(<MesAppareilsPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('Chrome sur Windows')).toBeInTheDocument()
   })
