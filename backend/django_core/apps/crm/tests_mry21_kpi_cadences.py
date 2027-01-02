@@ -382,7 +382,8 @@ class BilanHebdoTests(TestCase):
     def setUp(self):
         self.company = _company('mry21-bilan')
         role, _ = Role.objects.get_or_create(
-            company=self.company, nom='Directeur')
+            company=self.company, nom='Directeur',
+            defaults={'permissions': ['crm_voir']})
         self.directeur = User.objects.create_user(
             username='mry21-dir', password='x', company=self.company,
             role=role)

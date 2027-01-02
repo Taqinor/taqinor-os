@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
@@ -9,7 +9,7 @@ import { documentContrat } from '../../test/fixtures/contractSamples'
    invitation_accepter.json : 400 {mot_de_passe:[…]} puis 200 {detail}. */
 
 vi.mock('../../api/portailApi', () => ({
-  default: { invitation: { accepter: vi.fn() } },
+  default: { themePublic: vi.fn(), invitation: { accepter: vi.fn(), verifier: vi.fn() } },
 }))
 
 import portailApi from '../../api/portailApi'
@@ -18,6 +18,12 @@ import PortailInvitationAccepter from './PortailInvitationAccepter.jsx'
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 const contrat = documentContrat('portail', 'invitation_accepter')
+const verification = documentContrat('portail', 'invitation_verifier')
+
+beforeEach(() => {
+  portailApi.invitation.verifier.mockResolvedValue({ data: verification.exemple })
+  portailApi.themePublic.mockResolvedValue({ data: {} })
+})
 
 function renderPage(url = '/portail/invitation/accepter?token=abc') {
   return render(
@@ -46,6 +52,7 @@ describe('PortailInvitationAccepter — ADOC117', () => {
       })
       .mockResolvedValueOnce({ data: contrat.exemple })
     renderPage()
+    await screen.findByLabelText('Mot de passe')
     saisir('1')
     for (const m of contrat.exemple_mot_de_passe_refuse.mot_de_passe) {
       expect(await screen.findByText(m)).toBeTruthy()
@@ -62,13 +69,44 @@ describe('PortailInvitationAccepter — ADOC117', () => {
     await waitFor(() => expect(screen.getByText('PAGE LOGIN')).toBeTruthy())
   })
 
-  it('un jeton invalide affiche le detail du serveur', async () => {
+  it('un lien qui meurt pendant la saisie ne laisse plus aucun champ', async () => {
     portailApi.invitation.accepter.mockRejectedValue({
       response: { status: 404, data: contrat.exemple_jeton_invalide },
     })
     renderPage()
+    await screen.findByLabelText('Mot de passe')
     saisir('Un-mot-de-passe-solide-2026')
-    expect(await screen.findByText(contrat.exemple_jeton_invalide.detail)).toBeTruthy()
+    expect(await screen.findByText(/n’est plus valable/)).toBeTruthy()
+    expect(screen.queryByLabelText('Mot de passe')).toBeNull()
+  })
+
+  it('PT-09 — lien mort : dit à l’ouverture, aucun champ, marque du domaine', async () => {
+    portailApi.invitation.verifier.mockRejectedValue({
+      response: { status: 404, data: verification.exemple_jeton_invalide },
+    })
+    portailApi.themePublic.mockResolvedValue({ data: verification.exemple.marque })
+    const { container } = renderPage()
+    expect(await screen.findByText(/n’est plus valable/)).toBeTruthy()
+    expect(container.querySelector('input')).toBeNull()
+    expect(await screen.findByText('Solaire Exemple')).toBeTruthy()
+    expect(screen.getByText(/Demandez une nouvelle invitation/)).toBeTruthy()
+  })
+
+  it('PT-09 — lien ouvert : marque de la société et langue du compte qui invite', async () => {
+    portailApi.invitation.verifier.mockResolvedValue({ data: { ...verification.exemple, langue: 'ar' } })
+    const { container } = renderPage()
+    expect(await screen.findByLabelText('كلمة المرور')).toBeTruthy()
+    expect(container.querySelector('[dir="rtl"]')).toBeTruthy()
+    expect(screen.getByText('Solaire Exemple')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'FR' }))
+    expect(screen.getByLabelText('Mot de passe')).toBeTruthy()
+  })
+
+  it('PT-09 — une panne n’est pas un lien mort : on réessaie', async () => {
+    portailApi.invitation.verifier.mockRejectedValueOnce(new Error('Network Error'))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByLabelText('Mot de passe')).toBeTruthy()
   })
 
   it('sans jeton dans le lien, rien n’est envoyé', async () => {

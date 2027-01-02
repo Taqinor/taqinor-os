@@ -2,7 +2,8 @@ import { vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom'
+import ConfirmProvider from '../providers/ConfirmProvider'
 
 /* Harnais PARTAGÉ des tests de l'écran Paramètres › profil société
    (APAR16 diff, APAR38 droit d'écrire, APAR39 valeurs tapées) : les doubles de
@@ -64,15 +65,33 @@ export function definirProfil(profil) {
 // `auth` : tranche auth du store (rôle, role_nom, permissions) ; par défaut un
 // admin hérité (palier admin, aucune permission fine servie).
 // `route` : URL initiale du MemoryRouter (CCAT101 — `?onglet=devis`).
-export function rendreParametresEntreprise(auth = { role: 'admin', permissions: [] }, route = '/') {
-  const store = configureStore({
+function creerStore(auth) {
+  return configureStore({
     reducer: {
       parametres: parametresReducer,
       stock: (s = { categories: [], fournisseurs: [] }) => s,
       auth: (s = { user: { company_est_demo: false }, ...auth }) => s,
     },
   })
+}
+
+export function rendreParametresEntreprise(auth = { role: 'admin', permissions: [] }, route = '/') {
   return render(
-    <Provider store={store}><MemoryRouter initialEntries={[route]}><ParametresEntreprise /></MemoryRouter></Provider>,
+    <Provider store={creerStore(auth)}><MemoryRouter initialEntries={[route]}><ParametresEntreprise /></MemoryRouter></Provider>,
   )
+}
+
+// TP-19 — même écran derrière un routeur « data » (comme en production) : la
+// garde de navigation y est active et le test pilote Retour / Avancer.
+export function rendreParametresAvecRouteur(route = '/parametres') {
+  const router = createMemoryRouter([
+    { path: '/parametres', element: <ParametresEntreprise /> },
+    { path: '/ailleurs', element: <p>Autre page</p> },
+  ], { initialEntries: [route] })
+  const rendu = render(
+    <Provider store={creerStore({ role: 'admin', permissions: [] })}>
+      <ConfirmProvider><RouterProvider router={router} /></ConfirmProvider>
+    </Provider>,
+  )
+  return { ...rendu, router }
 }

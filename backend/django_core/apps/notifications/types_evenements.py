@@ -498,9 +498,46 @@ class EventType(models.TextChoices):
     # balayage ``core.balayer_travaux_orphelins`` (transverse : aucun module).
     TRAVAIL_DE_FOND_ECHOUE = (
         'travail_de_fond_echoue', 'Travail de fond interrompu')
+    # NT-01 — un ticket SAV change de main : la personne à qui on le confie
+    # est prévenue (``sav_ticket_opened`` ne parle que de la création).
+    SAV_TICKET_ASSIGNE = ('sav_ticket_assigne', 'Ticket SAV confié')
+    # PT-18 — le client demande un nouveau lien de suivi : fait du CHANTIER,
+    # dit à qui en répond (NT-07 le juge sur le droit chantier, pas vente).
+    CHANTIER_LIEN_DEMANDE = (
+        'chantier_lien_demande', 'Nouveau lien de suivi demandé')
     # TCH20 — gestionnaire de tâches personnel (module ``taches``) : push +
     # in-app seuls (défauts génériques : e-mail et WhatsApp coupés).
     TACHES_PLAN_DU_JOUR = ('taches_plan_du_jour', 'Tâches : plan du jour')
     TACHES_BILAN_SOIR = ('taches_bilan_soir', 'Tâches : bilan du soir')
     TACHES_RELANCE = ('taches_relance', 'Tâches : relance')
     TACHES_RAPPEL = ('taches_rappel', 'Tâches : rappel')
+
+
+#: NT-33 — gardés en base et dans le code des modules parqués, mais plus aucun
+#: code ne les envoie : les réglages ne les proposent pas. Un test relit les
+#: sources et refuse un type ajouté ici à tort, ou oublié.
+SANS_EMETTEUR = frozenset({
+    EventType.PROJET_RETARD, EventType.PROJET_STATUT_CHANGE,
+    EventType.FLOTTE_BUDGET_DEPASSEMENT, EventType.FLOTTE_ZONE_ALERTE,
+    EventType.FLOTTE_DTC_CRITIQUE,
+    EventType.POST_SOCIAL_RAPPEL, EventType.NPS_PROMOTEUR,
+    EventType.CONTRAT_SIGNE,
+    EventType.PAIE_RIB_DIVERGENCE, EventType.PAIE_RUN_PRET,
+    EventType.PAIE_ECHEANCE_RAPPEL,
+    EventType.IDEA_VOTE, EventType.IDEA_RECEIVED, EventType.IDEA_RETAINED,
+    EventType.IDEA_REALIZED, EventType.INNOVATION_CAMPAIGN,
+    EventType.FEEDBACK_DIGEST, EventType.FEEDBACK_STARRED,
+    EventType.EDUCATION_REINSCRIPTION_RELANCE,
+    EventType.VEILLE_AO_NOUVEAUX_AVIS, EventType.VEILLE_AO_ALARME_SILENCE,
+    EventType.TRANSPORT_ETAPE_RETARD,
+    EventType.SCM_PREVISIONS_GENEREES, EventType.SCM_CYCLE_SOP_OUVERT,
+    EventType.SCM_ECART_PREVISION_IMPORTANT,
+    EventType.CAISSE_ECART_ANORMAL, EventType.CONSENTEMENT_RETIRE_TRAITE,
+    EventType.API_TAUX_ERREUR_ELEVE,
+    EventType.PORTAIL_DEVIS_PRET, EventType.PORTAIL_FACTURE_ECHUE,
+})
+#: Écrits à un compte portail, jamais à un collaborateur.
+POUR_LE_PORTAIL = frozenset({
+    EventType.PORTAIL_DEVIS_PRET, EventType.PORTAIL_FACTURE_ECHUE,
+    EventType.PORTAIL_JALON_CHANTIER_ATTEINT, EventType.PORTAIL_TICKET_MAJ,
+})

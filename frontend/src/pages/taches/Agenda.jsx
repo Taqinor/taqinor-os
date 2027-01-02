@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, ListChecks, MapPin, X } from 'lucide-react'
 
-import { annulerGeste, lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, terminerTache, trancherTache } from '../../api/tachesApi'
+import { annulerGeste, lireAgenda, listerAgendasExternes, modifierTache, planifierTache, rouvrirTache, trancherTache } from '../../api/tachesApi'
+import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
 import PlanifierSemaine, { chargeSuivie, resume as resumeJour } from '../../features/taches/agenda/PlanifierSemaine'
 import VueMois from '../../features/taches/agenda/VueMois'
@@ -621,7 +622,7 @@ function useGestes(setDonnees) {
     const avant = item.statut
     poserStatut(item.id, faire ? 'fait' : 'a_faire')
     try {
-      if (faire) await terminerTache(item.id, {})
+      if (faire) { if ((await cocherTache(item))?.data?.enFile) return }
       else await rouvrirTache(item.id)
     } catch (err) {
       poserStatut(item.id, avant)

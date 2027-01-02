@@ -17,6 +17,7 @@ le corps de l'email utilise ``note or lvl.message``.
 """
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -106,6 +107,38 @@ class TestAud129RelanceConsigner(TestCase):
         # Le message générique du niveau ne doit PAS remplacer la note.
         self.assertNotIn('Message générique du niveau configuré.', corps)
         self.assertIsNotNone(resp.data.get('email_log_id'))
+
+    def test_portee_niveaux_prochaines_relances_seulement(self):
+        """La phrase de portée des niveaux : une relance déjà faite garde sa
+        trace, la suivante suit le réglage, même sur une facture déjà en
+        retard."""
+        deja_en_retard = Facture.objects.create(
+            company=self.company, reference='FAC-AUD129-0002',
+            client=self.client_obj, statut=Facture.Statut.EMISE,
+            taux_tva=Decimal('20.00'), libelle='Prestation',
+            montant_ht=Decimal('1000.00'),
+            date_echeance=date.today() - timedelta(days=30))
+
+        def relancer(facture):
+            with mock.patch('apps.ventes.email_service._document_pdf',
+                            return_value=(b'%PDF', 'facture.pdf')):
+                resp = self.api.post(
+                    f'/api/django/ventes/factures/{facture.id}/relancer/',
+                    {'niveau': 1, 'envoyer_email': True}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            return (RelanceLog.objects.get(facture=facture),
+                    EmailLog.objects.get(pk=resp.data['email_log_id']))
+        trace, email = relancer(self.facture)
+        self.niveau.nom = 'Mise en demeure'
+        self.niveau.message = 'Texte neuf du niveau.'
+        self.niveau.save()
+        trace.refresh_from_db()
+        email.refresh_from_db()
+        self.assertEqual(trace.niveau_nom, 'Rappel amiable')
+        self.assertIn('Message générique du niveau configuré.', email.corps)
+        trace2, email2 = relancer(deja_en_retard)
+        self.assertEqual(trace2.niveau_nom, 'Mise en demeure')
+        self.assertIn('Texte neuf du niveau.', email2.corps)
 
     def test_envoi_explicite_sans_note_retombe_sur_le_niveau(self):
         """Sans note saisie, le message configuré du niveau reste utilisé."""

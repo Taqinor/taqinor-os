@@ -57,6 +57,10 @@ ON_DEMAND_ALLOWLIST = {
     # (jamais périodique — un export n'existe que parce qu'un utilisateur l'a
     # demandé).
     'stock.export_mouvements_xlsx',
+    # NT-24 — envois différés d'une notification regroupée : mis en file par
+    # ``notifications/regroupement.py`` (``apply_async`` avec ``countdown``,
+    # après commit) ; jamais périodique — il n'existe que pour une ligne touchée.
+    'notifications.envoyer_apres_retouches',
     # ACEL65 — dépôt GED d'un document téléversé par le client du portail :
     # confié après commit par le récepteur ``post_save`` (``transaction.
     # on_commit`` dans ``portail/receivers.py``) ; jamais périodique — un

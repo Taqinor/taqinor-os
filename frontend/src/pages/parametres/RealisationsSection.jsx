@@ -12,6 +12,8 @@
 // Section autonome (comme ReferentielsSection) : elle charge ses données et
 // écrit via parametresApi. L'écriture est réservée admin/responsable côté
 // serveur (403 sinon).
+import { PhraseLectureSeule } from './SectionEnregistrement'
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
@@ -20,6 +22,9 @@ import { Card, CardContent, Input, Button, IconButton, Switch, Spinner, Badge } 
 import { SectionTitle } from './peComponents'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import EchecLecture from './EchecLecture'
+import useEchecsLecture from './useEchecsLecture'
+import useBrouillonGarde from './useBrouillonGarde'
 
 // Icône (chemins bruts) de la section — un toit et un rayon.
 const REAL_ICON = <><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>
@@ -58,12 +63,16 @@ const CLASSE_SELECT = 'h-9 w-full rounded-md border border-input bg-card px-2 te
 export default function RealisationsSection() {
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
+  const peutModifier = useCanModifierParametres() // TP-42
+  const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState(BROUILLON_VIDE)
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
 
   // Toutes les pages (ERR-LISTES-PAGE1-17-SITES), jamais la seule page 1.
-  const load = () => fetchAllPages((page, o) => parametresApi.getRealisations({ page, ...o })
+  const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getRealisations({ page, ...o })
     .then(r => r?.data))
-    .then(data => setRows(asList(data))).catch(() => setRows([]))
+    .then(data => setRows(asList(data))))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lecture au montage seulement
   useEffect(() => { load() }, [])
 
   const set = (champ) => (e) =>
@@ -123,7 +132,8 @@ export default function RealisationsSection() {
           mise en service restent vides tant qu'ils ne sont pas connus : la
           phrase concernée est alors omise, jamais complétée au hasard.
         </p>
-        {rows === null ? <Spinner /> : (
+        {echec ? <EchecLecture erreur={echec} onRetry={load} />
+          : rows === null ? <Spinner /> : (
           <div className="space-y-2" data-testid="realisations-liste">
             {rows.length === 0 && (
               <p className="text-sm text-muted-foreground">
@@ -132,8 +142,8 @@ export default function RealisationsSection() {
               </p>
             )}
             {rows.map(row => (
-              <div key={row.id} className="flex items-center gap-3 border rounded-md px-3 py-2">
-                <div className="flex-1 min-w-0">
+              <div key={row.id} className="flex flex-wrap items-center gap-3 border rounded-md px-3 py-2">
+                <div className="min-w-[12rem] flex-1">
                   <div className="font-medium flex items-center gap-2">
                     {row.titre}
                     {!row.actif && <Badge>Inactive</Badge>}
@@ -158,9 +168,9 @@ export default function RealisationsSection() {
                     <option key={cle} value={cle}>{libelle}</option>
                   ))}
                 </select>
-                <Switch checked={row.actif} onCheckedChange={() => toggle(row)}
+                <Switch checked={row.actif} disabled={!peutModifier} onCheckedChange={() => toggle(row)}
                   aria-label="Active" />
-                <IconButton title="Supprimer" onClick={() => remove(row)}>
+                <IconButton title="Supprimer" disabled={!peutModifier} onClick={() => remove(row)}>
                   <Trash2 size={16} />
                 </IconButton>
               </div>
@@ -192,7 +202,9 @@ export default function RealisationsSection() {
             tant qu'aucune n'existe, la touche J4 n'est pas posée pour eux.
           </p>
           <div className="sm:col-span-2">
-            <Button onClick={create}><Plus size={16} /> Ajouter la réalisation</Button>
+            {peutModifier
+              ? <Button onClick={create}><Plus size={16} /> Ajouter la réalisation</Button>
+              : <PhraseLectureSeule />}
           </div>
         </div>
       </CardContent>

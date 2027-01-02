@@ -142,6 +142,7 @@ def _notify_directeurs(company, target, accorde_par):
                 company, EventType.SECURITY_ALERT):
             notify(recipient, EventType.SECURITY_ALERT,
                    'Accès break-glass accordé', body=body,
+                   link='/admin/users',
                    company=company, respect_quiet_hours=False)
     except Exception:
         logger.warning("breakglass._notify_directeurs : erreur ignorée (mode dégradé)", exc_info=True)
