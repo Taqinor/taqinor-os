@@ -70,7 +70,7 @@ export default function PortailClientSav() {
       const corps = { sujet: sujet.trim(), description: description.trim() }
       if (chantierId) corps.chantier_id = Number(chantierId)
       await portailApi.demandesSav.creer(corps)
-      setMessageCreation('Demande envoyée. Nous revenons vers vous rapidement.')
+      setMessageCreation('Demande envoyée. Vous la suivez dans la liste ci-dessous.')
       setSujet('')
       setDescription('')
       setChantierId('')
