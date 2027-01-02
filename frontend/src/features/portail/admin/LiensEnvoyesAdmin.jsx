@@ -20,6 +20,13 @@ const etat = (r) => {
   return { tone: 'success', label: r.expire_le ? `Ouvert jusqu'au ${formatDate(r.expire_le)}` : 'Ouvert' }
 }
 
+// MAQ-4 (maquette Portail-BureauEnvois) — les trois vues, avec leur nombre.
+const VUES = [
+  ['Tous', () => true],
+  ['Nouveau lien demandé', (r) => Boolean(r.demande_le)],
+  ['Pas encore ouverts', (r) => r.ouvert && !r.premiere_ouverture],
+]
+
 const erreurDite = (err, defaut) => toast.error(err?.response?.data?.detail ?? defaut)
 
 export default function LiensEnvoyesAdmin() {
@@ -29,6 +36,7 @@ export default function LiensEnvoyesAdmin() {
   const [loadError, setLoadError] = useState(false)
   const [occupe, setOccupe] = useState(null)
   const [apercu, setApercu] = useState(null)
+  const [vue, setVue] = useState(0)
 
   const lire = () => portailApi.admin.liensEnvoyes.liste()
     .then((r) => { setRows(r.data); setLoadError(false) })
@@ -126,10 +134,9 @@ export default function LiensEnvoyesAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Les pages que vos clients ouvrent sans mot de passe. Ceux qui demandent un nouveau lien
-        sont en tête. « Envoyer » ou « Copier » refait le lien ; le message WhatsApp, vous l'envoyez
-        vous-même. La demande sur un chantier y reste jusqu'à ce que sa tâche soit close. « Couper » ferme un lien parti à la mauvaise personne. Une ouverture faite
-        par l'équipe compte aussi.
+        Les pages que vos clients ouvrent sans mot de passe. « Envoyer » et « Copier » refont un lien
+        fermé ; « Couper » ferme un lien parti à la mauvaise personne. Rien ne part tout seul : vous
+        envoyez le message vous-même. Une ouverture faite par l'équipe compte aussi.
       </p>
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={relire}
                            erreur="Les liens n'ont pas pu être chargés. Réessayez.">
@@ -137,8 +144,16 @@ export default function LiensEnvoyesAdmin() {
           <EmptyState icon={Link2} title="Aucun lien ouvert"
                       description="Un lien paraît ici dès qu'il est généré sur une intervention ou sur la fiche d'un client." />
         ) : (
-          <DataTable data={rows} columns={columns} getRowId={(r) => `${r.type}-${r.id}`}
+          <>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les liens">
+              {VUES.map(([nom, garde], i) => (
+                <Button key={nom} size="sm" variant={vue === i ? 'secondary' : 'outline'} className="min-h-11 rounded-full sm:min-h-0"
+                        aria-pressed={vue === i} onClick={() => setVue(i)}>{`${nom} · ${rows.filter(garde).length}`}</Button>
+              ))}
+            </div>
+            <DataTable data={rows.filter(VUES[vue][1])} columns={columns} getRowId={(r) => `${r.type}-${r.id}`}
                      exportName="liens-envoyes" emptyTitle="Aucun lien" />
+          </>
         )}
       </EtatChargementAdmin>
       <ApercuWhatsAppDialog apercu={apercu} titre={`Envoyer le lien à ${apercu?.client ?? ''}`}

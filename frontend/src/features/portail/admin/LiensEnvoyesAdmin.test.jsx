@@ -47,6 +47,17 @@ describe('PT-44 — les liens envoyés', () => {
     vi.unstubAllGlobals()
   })
 
+  it('MAQ-4 — trois vues comptées : tous, redemandés, pas encore ouverts', async () => {
+    ouvrir([suivi, { ...dossier, client_nom: 'Omar Tazi' }])
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouveau lien demandé · 1' }))
+    expect(screen.queryByText('Omar Tazi')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Pas encore ouverts · 1' }))
+    expect(screen.queryAllByText('Omar Tazi').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Nadia Alaoui')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tous · 2' }))
+    expect(screen.queryAllByText('Nadia Alaoui').length).toBeGreaterThan(0)
+  })
+
   it('« Envoyer » puis « Ouvrir WhatsApp » : deux gestes, avec le lien neuf', async () => {
     const fenetre = vi.spyOn(window, 'open').mockReturnValue(null)
     ouvrir([suivi])
