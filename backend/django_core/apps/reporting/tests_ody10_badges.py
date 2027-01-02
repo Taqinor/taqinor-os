@@ -1795,6 +1795,53 @@ class TestFiche(VuesBase):
              fiche['lien']), (True, None, [], None))
         self.assertIn({'libelle': 'Circuit', 'valeur': 'L5'}, fiche['champs'])
 
+    def test_une_etape_dit_quel_objet_elle_approuve(self):
+        """R4-1 : type, référence, demandeur et montant ; un montant d'achat
+        se cache à qui ne voit pas les prix d'achat ; un objet supprimé se
+        dit au lieu de se taire."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur)
+        from core.models import Dossier
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-L5-7',
+            fournisseur=Fournisseur.objects.create(
+                company=self.company, nom='Solaire Import'))
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, designation='Câble', quantite=3,
+            prix_achat_unitaire=777)
+        dossier = Dossier.objects.create(
+            company=self.company, titre='Ouverture agence')
+
+        directeur = self.comptes['Directeur']
+        technicien = self.comptes['Technicien']
+
+        def lue(compte, objet):
+            etape = core_workflow.etape_courante_de(
+                core_workflow.demarrer_workflow(
+                    self.circuit, objet, self.company, user=technicien))
+            return etape, self._fiche(compte, 'workflow', etape.pk).data
+
+        etape, fiche = lue(directeur, bon)
+        champs = {c['libelle']: c['valeur'] for c in fiche['champs']}
+        self.assertEqual(
+            (champs['Concerne'].lower(), champs['Référence'],
+             fiche['montant'], fiche['alertes']),
+            ('bon de commande fournisseur', 'BCF-L5-7', 2331, []))
+        self.assertTrue(fiche['demandeur'])
+        sans_prix = self._fiche(technicien, 'workflow', etape.pk).data
+        self.assertFalse(technicien.can_view_buy_prices)
+        self.assertIsNone(sans_prix['montant'])
+        self.assertNotIn('2331', str(sans_prix))
+        self.assertIn('BCF-L5-7', str(sans_prix['champs']))
+
+        bon.delete()
+        self.assertEqual(
+            self._fiche(directeur, 'workflow', etape.pk).data['alertes'],
+            ["L'objet de ce circuit a été supprimé."])
+        self.assertIn(
+            {'libelle': 'Référence', 'valeur': 'Ouverture agence'},
+            lue(directeur, dossier)[1]['champs'])
+
 
 class TestComplement(VuesBase):
     """L5 (H2) — renvoyer une demande libre à son demandeur avec une

@@ -247,6 +247,22 @@ class EtapeAuRoleRequisTests(TestCase):
                             ('boite', 'directe', 'lot', 'lot du moteur'),
                             oui))
 
+    def test_le_refus_du_lot_nomme_le_role_de_chaque_etape(self):
+        """R4-2 — jamais « palier Responsable ou Admin » pour une étape
+        réservée à un autre rôle."""
+        roles = ('Magasinier', 'Commercial')
+        steps = [self._etape(role) for role in roles]
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION='Bearer ' + str(
+            AccessToken.for_user(self.comptes['Technicien'])))
+        resultats = api.post(URL_MASSE, {
+            'items': [{'source': 'workflow', 'id': s.pk} for s in steps],
+            'decision': 'approuver'}, format='json').data['resultats']
+        self.assertEqual(
+            {r['id']: r['detail'] for r in resultats},
+            {s.pk: f'Cette étape se décide par un compte au rôle « {role} ».'
+             for s, role in zip(steps, roles)})
+
     def test_le_suppleant_decide_avec_le_role_de_l_absent(self):
         from apps.automation.models import ApprovalDelegation
         now = timezone.now()

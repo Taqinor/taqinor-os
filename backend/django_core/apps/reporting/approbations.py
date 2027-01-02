@@ -855,7 +855,12 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
     resultats.extend({
         'source': 'workflow', 'id': s.id, 'ok': False,
         'detail': MOTIF_SA_DEMANDE_SEULE} for s in siennes)
-    steps = [s for s in steps if s not in siennes]
+    # R4-2 — chaque refus dit le rôle que demande SON étape.
+    refusees = [s for s in steps if not droits[s.id].peut]
+    resultats.extend({
+        'source': 'workflow', 'id': s.id, 'ok': False,
+        'detail': droits[s.id].motif} for s in refusees)
+    steps = [s for s in steps if s not in siennes and s not in refusees]
     if not steps:
         return resultats
 

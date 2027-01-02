@@ -178,10 +178,27 @@ def _fiche_installations(da, user):
     }
 
 
+def _reference(objet):
+    """Ce qui désigne l'objet, sans le nom d'un client : sa référence ou son
+    titre, sinon son numéro ; ``None`` s'il n'existe plus."""
+    return objet and (getattr(objet, 'reference', None)
+                      or getattr(objet, 'titre', None) or f'n° {objet.pk}')
+
+
+def _montant_achat(objet, user):
+    """Le total d'un achat, caché comme tout prix d'achat ; ``None`` pour un
+    objet qui n'en a pas."""
+    if not getattr(user, 'can_view_buy_prices', False):
+        return None
+    return getattr(objet, 'total_achat', None)
+
+
 def _fiche_workflow(step, user):
     instance = step.instance
-    modele = instance.content_type.model_class()
+    modele, objet = instance.content_type.model_class(), instance.target
     alertes = []
+    if objet is None:
+        alertes.append("L'objet de ce circuit a été supprimé.")
     if step.sla_echeance and step.sla_echeance < timezone.now():
         alertes.append("L'échéance de cette étape "
                        f'({_jour(step.sla_echeance)}) est dépassée.')
@@ -189,8 +206,10 @@ def _fiche_workflow(step, user):
         'champs': _champs(
             ('Circuit', instance.definition.nom),
             ('Concerne', modele and str(modele._meta.verbose_name)),
+            ('Référence', _reference(objet)),
             ('À décider avant le',
              step.sla_echeance and _jour(step.sla_echeance))),
+        'montant': _montant_achat(objet, user),
         'alertes': alertes,
     }
 
