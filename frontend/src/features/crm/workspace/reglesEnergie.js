@@ -61,14 +61,16 @@ export function valeurBloc(state, champ) {
 export const estRempli = (v) => v !== null && v !== undefined && v !== ''
 
 // Essai 2, n° 10 — le compte ne dit jamais « plein » quand « Il manque pour finir le devis » nomme un champ : un champ
-// attendu de la carte ne compte pas comme rempli (« Je ne sais pas »…), un champ attendu d'ailleurs s'ajoute au total.
+// attendu de la carte ne compte pas comme rempli (« Je ne sais pas »…). Essai 5 — le total est celui des lignes de la
+// carte (« 0 sur 11 » au-dessus de dix lignes) : un champ attendu d'ailleurs se compte à part (`ailleurs`).
 export function compteEnergie(state) {
   const champs = champsDuBloc(getField(state, 'type_installation'))
   const attendus = new Set(manquantsDevis(state).map(({ champ }) => champ))
   const ailleurs = [...attendus].filter((c) => !champs.includes(c))
   return {
     champs,
-    total: champs.length + ailleurs.length,
+    total: champs.length,
+    ailleurs: ailleurs.length,
     remplis: champs.filter((c) => !attendus.has(c) && estRempli(valeurBloc(state, c))).length,
   }
 }

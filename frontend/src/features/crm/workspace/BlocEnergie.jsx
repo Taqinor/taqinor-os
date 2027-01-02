@@ -51,7 +51,7 @@ function Valeur({ champ, valeur }) {
 export default function BlocEnergie({ state, setField, errors = {}, lectureSeule = false }) {
   const [ouvert, setOuvert] = useState(null)
   const facture = useSaisieFacture(state, setField)
-  const { champs, total, remplis } = compteEnergie(state)
+  const { champs, total, remplis, ailleurs } = compteEnergie(state)
   const pro = SEGMENTS_PRO.includes(getField(state, 'type_installation'))
   const v = (k) => getField(state, k) ?? ''
   // T4-U3-001 — l'étoile « requis devis auto » : la règle SERVIE.
@@ -148,7 +148,7 @@ export default function BlocEnergie({ state, setField, errors = {}, lectureSeule
   return (
     <section className="lw-energie" data-testid="lw-energie" aria-labelledby="lw-energie-titre">
       <h3 id="lw-energie-titre" className="lw-energie__titre">
-        Énergie <span data-testid="energie-compte">{`${remplis} sur ${total}`}</span>
+        Énergie <span data-testid="energie-compte">{`${remplis} sur ${total}${ailleurs ? ` · ${ailleurs} à compléter ailleurs` : ''}`}</span>
       </h3>
       <ManqueDevis state={state} />
       <fieldset

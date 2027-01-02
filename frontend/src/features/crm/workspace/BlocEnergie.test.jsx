@@ -143,11 +143,20 @@ describe('Essai 2, n° 10 — le compte et « Il manque » disent la même chose
   })
 
   it.each([
-    ['un champ hors de la carte', { champ: 'jours_ouverture', label: 'Jours d’ouverture' }, '5 sur 6'],
+    ['un champ hors de la carte', { champ: 'jours_ouverture', label: 'Jours d’ouverture' }, '5 sur 5 · 1 à compléter ailleurs'],
     ['une case de la carte sans réponse utile', { champ: 'raccordement', label: 'Phase du site' }, '4 sur 5'],
   ])('%s : le compte n’est pas plein', (_, manque, compte) => {
     render(<BlocEnergie state={pro(manque)} setField={() => {}} />)
     expect(screen.getByTestId('lw-manque-devis')).toHaveTextContent(manque.label)
     expect(screen.getByTestId('energie-compte')).toHaveTextContent(compte)
+  })
+
+  // Essai 5 — « 0 sur 11 » au-dessus de dix lignes.
+  it('le total est toujours le nombre de lignes de la carte', () => {
+    const state = { server: { devis_auto: { pret: false, manquants: ['Ville'], manquants_detail: [{ champ: 'ville', label: 'Ville' }] } }, draft: {} }
+    render(<BlocEnergie state={state} setField={() => {}} />)
+    const lignes = document.querySelectorAll('[data-testid^="energie-ch-"]').length
+    expect(lignes).toBe(10)
+    expect(screen.getByTestId('energie-compte').textContent).toBe('0 sur 10 · 1 à compléter ailleurs')
   })
 })
