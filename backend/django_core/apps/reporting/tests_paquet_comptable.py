@@ -159,8 +159,8 @@ class PaquetTests(PaquetBase):
         from apps.reporting import paquet_comptable as paquet
         vrai = paquet._piece_tva
 
-        def decale(lignes, mois):
-            piece = vrai(lignes, mois)
+        def decale(*args):
+            piece = vrai(*args)
             piece.ttc -= Decimal('12000')
             return piece
         with mock.patch.object(paquet, '_piece_tva', decale):
@@ -213,6 +213,92 @@ class PaquetTests(PaquetBase):
         self.assertEqual(self.piece(corps, 'journal')['ttc'], '-120.00')
         self.assertEqual(self.piece(corps, 'factures_pdf')['lignes'], 0)
         self.assertTrue(all(r['conforme'] for r in corps['rapprochements']))
+
+    def fige(self, document, ht, tva, taux):
+        """Un document à montants d'en-tête, au « taux mélangé » sans ventilation."""
+        ht, tva = Decimal(ht), Decimal(tva)
+        type(document).objects.filter(pk=document.pk).update(
+            montant_ht=ht, montant_tva=tva, montant_ttc=ht + tva, taux_tva=Decimal(taux))
+
+    def resume(self, archive):
+        return [li[:4] for li in self.feuille(archive, 'resume-tva_2026-12.xlsx') if li[0]]
+
+    def test_avoir_ventile_par_ses_lignes_jamais_au_taux_melange(self):
+        """Écran du bureau (02/01/2027) : « 17.15 % » et « 18.05 % » écrits « Vérifié »."""
+        facture = self.facture('20000', emise=date(2026, 11, 3))
+        avoir = self.avoir(facture, '300', date(2026, 12, 8))
+        avoir.lignes.update(taux_tva=Decimal('10'))
+        LigneAvoir.objects.create(avoir=avoir, designation='Pose', quantite=Decimal('1'),
+                                  prix_unitaire=Decimal('700'), taux_tva=Decimal('20'))
+        self.fige(avoir, '1000', '170', '17')
+        corps = self.apercu()
+        tva = self.piece(corps, 'resume_tva')
+        self.assertEqual(tva['controle'], {
+            'conforme': True, 'phrase': '10 % : -30,00 MAD de TVA ; 20 % : -140,00 MAD de TVA'})
+        self.assertEqual((tva['lignes'], tva['ht'], tva['tva'], tva['ttc']),
+                         (2, '-1000.00', '-170.00', '-1170.00'))
+        archive = self.archive()
+        self.assertEqual(self.resume(archive), [
+            ['Taux TVA', 'Base HT', 'Montant TVA', 'Total TTC'],
+            ['10 %', -300, -30, -330], ['20 %', -700, -140, -840], ['TOTAL', -1000, -170, -1170]])
+        journal = self.feuille(archive, 'journal-ventes_2026-12.xlsx', 'Journal des ventes')
+        self.assertEqual([li[8:12] for li in journal[1:]],
+                         [[-300, 10, -30, -330], [-700, 20, -140, -840]])
+
+    def test_taux_non_ventile_dit_avec_son_numero(self):
+        entete = self.facture(emise=date(2026, 12, 3))
+        entete.lignes.all().delete()
+        self.fige(entete, '69136.37', '12583.63', '18.20')
+        saine = self.facture('1000', emise=date(2026, 12, 4))
+        # Lignes toutes à 20 % sous une TVA d'en-tête à 17 % : elles se contredisent.
+        avoir = self.avoir(saine, '1000', date(2026, 12, 8))
+        avoir.lignes.update(taux_tva=Decimal('20'))
+        self.fige(avoir, '1000', '170', '17')
+        corps = self.apercu()
+        tva, journal = self.piece(corps, 'resume_tva'), self.piece(corps, 'journal')
+        for piece in (tva, journal):
+            self.assertFalse(piece['controle']['conforme'], piece)
+            for document in (entete, avoir):
+                self.assertIn(document.reference, piece['controle']['phrase'])
+        self.assertNotRegex(tva['controle']['phrase'], r'18[.,]2|17 %')
+        self.assertIn('Taux non ventilé, à vérifier', tva['controle']['phrase'])
+        self.assertEqual((tva['lignes'], tva['ttc']), (3, journal['ttc']))
+        archive = self.archive()
+        self.assertEqual(self.resume(archive)[1:-1], [
+            ['20 %', 1000, 200, 1200],
+            [f'Taux non ventilé, à vérifier ({entete.reference})', 69136.37, 12583.63, 81720],
+            [f'Taux non ventilé, à vérifier ({avoir.reference})', -1000, -170, -1170]])
+        feuille = self.feuille(archive, 'journal-ventes_2026-12.xlsx', 'Journal des ventes')
+        self.assertEqual([li[9] for li in feuille[1:]], ['non ventilé', 20, 'non ventilé'])
+        self.assertIn(entete.reference, archive.read('LISEZ-MOI.txt').decode('utf-8'))
+
+    def test_taux_legal_ecrit_sur_une_tva_melangee(self):
+        """Un en-tête « 20 % » dont la TVA n'est pas 20 % de la base n'est pas un taux."""
+        facture = self.facture(emise=date(2026, 12, 3))
+        facture.lignes.all().delete()
+        self.fige(facture, '1000', '170', '20')
+        tva = self.piece(self.apercu(), 'resume_tva')
+        self.assertFalse(tva['controle']['conforme'])
+        self.assertIn(facture.reference, tva['controle']['phrase'])
+
+    def test_quantite_et_prix_unitaire_sont_des_nombres(self):
+        facture = self.facture('1000', emise=date(2026, 12, 3))
+        facture.lignes.update(quantite=Decimal('2.50'), prix_unitaire=Decimal('400'))
+        self.cli.ice = '001234567000089'
+        self.cli.save(update_fields=['ice'])
+        ligne = self.feuille(self.archive(), 'journal-ventes_2026-12.xlsx', 'Journal des ventes')[1]
+        self.assertEqual(ligne[6:8], [2.5, 400])
+        self.assertTrue(all(isinstance(v, (int, float)) for v in ligne[6:8]), ligne)
+        self.assertEqual(ligne[4], '001234567000089')  # un identifiant reste du texte
+
+    def test_montant_des_pdf_est_celui_des_pdf_presents(self):
+        avec = self.facture('1000', emise=date(2026, 12, 3))
+        self.pdf(avec)
+        self.facture('5000', emise=date(2026, 12, 4))
+        piece = self.piece(self.apercu(), 'factures_pdf')
+        self.assertEqual((piece['lignes'], piece['ttc']), (1, '1200.00'))
+        self.assertIn('1 PDF pour 2 factures', piece['controle']['phrase'])
+        self.assertIn('6 000,00 MAD TTC sans PDF', piece['controle']['phrase'])
 
     def test_mois_au_dela_du_plafond_refuse(self):
         for jour in (3, 4):

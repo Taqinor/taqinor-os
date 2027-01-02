@@ -5,7 +5,7 @@ import { Progress } from '../../../ui'
 import { toNumber } from '../../../lib/format'
 import VoirEnTableau from '../socle/VoirEnTableau'
 import { Bloc } from './Etats'
-import { jourMois, mad } from './format'
+import { jourMois, madExact } from './format'
 
 const LIBELLES = {
   non_echu: 'Pas encore échu',
@@ -19,7 +19,7 @@ export default function Tranches({ tranches, total, aujourdhui, liens, onOuvrir 
   const rows = tranches.map((t) => ({ ...t, libelle: LIBELLES[t.cle] }))
   const max = Math.max(0, ...rows.map((r) => toNumber(r.montant) || 0))
   const precision = `À encaisser par retard, TTC, au ${jourMois(aujourdhui)}.`
-    + (total != null ? ` Total ${mad(total)}` : '')
+    + (total != null ? ` Total ${madExact(total)}` : '')
   return (
     <Bloc titre="Depuis quand attend-on l'argent ?">
       <p className="text-xs text-muted-foreground">{precision}</p>
@@ -27,7 +27,7 @@ export default function Tranches({ tranches, total, aujourdhui, liens, onOuvrir 
         <VoirEnTableau titre="Créances par retard" rows={rows} columns={[
           { key: 'libelle', header: 'Retard' },
           { key: 'nombre', header: 'Factures', align: 'right' },
-          { key: 'montant', header: 'Montant TTC', align: 'right', cell: (r) => mad(r.montant) },
+          { key: 'montant', header: 'Montant TTC', align: 'right', cell: (r) => madExact(r.montant) },
         ]}>
           <ul className="space-y-1">
             {rows.map((r) => (
@@ -42,8 +42,8 @@ export default function Tranches({ tranches, total, aujourdhui, liens, onOuvrir 
                   </button>
                 ) : <span>{r.libelle}</span>}
                 <Progress value={(toNumber(r.montant) / max) * 100} className="h-3" aria-label={r.libelle}
-                  aria-valuetext={mad(r.montant)} />
-                <span className="num whitespace-nowrap text-right font-semibold">{mad(r.montant)}</span>
+                  aria-valuetext={madExact(r.montant)} />
+                <span className="num whitespace-nowrap text-right font-semibold">{madExact(r.montant)}</span>
               </li>
             ))}
           </ul>

@@ -29,7 +29,7 @@ describe('SlaBadgeCard (NTOBS16)', () => {
     renderCard()
     await waitFor(() =>
       expect(screen.getByTestId('sla-badge-card')).toBeInTheDocument())
-    expect(screen.getByText('99.95%')).toBeInTheDocument()
+    expect(screen.getByText('99,95 %')).toBeInTheDocument()
     expect(screen.getByText(/Voir le rapport SLA complet/)).toBeInTheDocument()
   })
 

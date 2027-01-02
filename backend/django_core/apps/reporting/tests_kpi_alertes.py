@@ -119,7 +119,7 @@ class TestKpiAlerteCrud(KpiAlerteBase):
                 mock.patch('apps.notifications.services.notify') as notify:
             evaluate_kpi_alerte(alerte)
         corps = {appel.args[0].pk: appel.kwargs['body'] for appel in notify.call_args_list}
-        self.assertIn('98765.43', corps[self.user.pk])
+        self.assertIn('98765,43', corps[self.user.pk])
         self.assertIn('60', corps[self.user.pk])
         self.assertTrue(corps[tech.pk].endswith('— seuil franchi.'), corps[tech.pk])
         self.assertFalse(any(ch.isdigit() for ch in corps[tech.pk]), corps[tech.pk])
@@ -172,7 +172,7 @@ class TestKpiAlerteCrud(KpiAlerteBase):
             evaluate_kpi_alerte(alerte)
         corps = {appel.args[0].pk: appel.kwargs['body'] for appel in notify.call_args_list}
         self.assertTrue(corps[comptes['Commercial'].pk].endswith('— seuil franchi.'))
-        self.assertIn('98765.43', corps[comptes['Directeur'].pk])
+        self.assertIn('98765,43', corps[comptes['Directeur'].pk])
 
     def test_gated_to_responsable_or_admin(self):
         limited = User.objects.create_user(

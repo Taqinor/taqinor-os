@@ -82,11 +82,26 @@ describe('Regard du matin', () => {
     await pret()
     fireEvent.click(screen.getByRole('button', { name: 'Voir les 4 paiements' }))
     const total = await screen.findByTestId('total-volet')
-    expect(total.textContent.replace(/\s/g, ' ')).toBe('87 088 MAD')
+    expect(total.textContent.replace(/\s/g, ' ')).toBe('87 088,00 MAD')
     expect(reportingApi.regardMatinDetail)
       .toHaveBeenCalledWith({ chiffre: 'encaisse', du: '2027-01-01', au: '2027-01-10' })
     expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Ferme, Settat' }))
       .toHaveAttribute('href', '/ventes/factures?id=31')
+  })
+
+  it('R4 : les lignes affichées retombent sur le total affiché', async () => {
+    const lignes = ['5699.17', '5699.17', '5699.16'].map((montant, i) => (
+      { ...detail().lignes[0], id: i + 1, montant }))
+    reportingApi.regardMatinDetail.mockResolvedValue({
+      data: { ...detail(), lignes, nombre: 3, montant: '17097.50' } })
+    monter()
+    await pret()
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 4 paiements' }))
+    const total = await screen.findByTestId('total-volet')
+    const lire = (el) => Number(el.textContent.replace(/[^\d,]/g, '').replace(',', '.'))
+    const cellules = [...total.closest('table').querySelectorAll('tbody td:last-child')]
+    expect(cellules).toHaveLength(3)
+    expect(cellules.reduce((s, c) => s + lire(c), 0)).toBeCloseTo(lire(total), 2)
   })
 
   it('changer la période et la comparaison change l’appel, puis celui du volet', async () => {

@@ -42,6 +42,9 @@ from .balance_export import BALANCE_AGEE_HEADERS, DETAIL_HEADERS, _balance
 from .chiffres_periode import ANNEE_MAX, ANNEE_MIN, Lecture, nom_client, texte
 from .export_fichier import _classeur
 from .gardes_lecture import lecture_source
+from .paquet_tva import (
+    corriger_taux, nombres_du_journal, non_ventiles, resume_des_taux,
+)
 from .query_params import valeur_unique
 from .schemas_chiffres import ERREURS, montant
 from .services import portee_du_role
@@ -170,8 +173,9 @@ class Piece:
 
 
 def _journal_et_tva(company, debut, fin, mois):
-    """Le classeur de l'export des ventes, neutralisé puis relu, et la feuille
-    « Résumé TVA » reprise dans son propre fichier."""
+    """Le classeur de l'export des ventes, neutralisé puis relu, ses taux
+    vérifiés (``paquet_tva``), et la feuille « Résumé TVA » refaite sur ces
+    taux, reprise dans son propre fichier. Le total reste celui de l'export."""
     from openpyxl import Workbook, load_workbook
 
     factures = _factures(company, debut, fin).count()
@@ -184,16 +188,27 @@ def _journal_et_tva(company, debut, fin, mois):
     classeur = load_workbook(io.BytesIO(octets))
     for ws in classeur:
         _neutraliser(ws)
-    journal = _piece_journal(_lignes(classeur['Journal des ventes']), mois)
-    journal.octets = _octets(classeur)
+    feuille = classeur['Journal des ventes']
+    nombres_du_journal(feuille)
+    corriger_taux(feuille, company)
+    lignes = _lignes(feuille)
+    journal = _piece_journal(lignes, mois)
     feuille = classeur['Résumé TVA']
+    total = _lignes(feuille)[-1]
+    feuille.delete_rows(2, feuille.max_row)
+    for ligne in [*resume_des_taux(lignes), [], total]:
+        feuille.append(ligne)
+    for cellule in feuille[feuille.max_row]:
+        cellule.font = cellule.font.copy(bold=True)
+    journal.octets = _octets(classeur)
     resume = Workbook()
     resume.active.title = feuille.title
     for ligne in feuille.iter_rows(values_only=True):
         resume.active.append(list(ligne))
-    for cellule in resume.active[1]:
-        cellule.font = cellule.font.copy(bold=True)
-    tva = _piece_tva(_lignes(feuille), mois)
+    for rang in (1, resume.active.max_row):
+        for cellule in resume.active[rang]:
+            cellule.font = cellule.font.copy(bold=True)
+    tva = _piece_tva(_lignes(feuille), mois, non_ventiles(lignes))
     tva.octets = _octets(resume)
     return journal, tva
 
@@ -213,17 +228,22 @@ def _piece_journal(lignes, mois):
     if refs['Note de débit']:
         nombre = len(refs['Note de débit'])
         phrase += f', {nombre} note{"s" if nombre > 1 else ""} de débit'
+    a_part = non_ventiles(lignes)
+    if a_part:
+        phrase += f' ; taux non ventilé, à vérifier : {", ".join(a_part)}'
     return Piece('journal', 'Journal des ventes', f'journal-ventes_{mois}.xlsx',
                  len(lignes), ttc, 'Factures, avoirs et notes de débit émis dans le mois',
-                 juste, phrase, ht=ht, tva=tva)
+                 juste and not a_part, phrase, ht=ht, tva=tva)
 
 
-def _piece_tva(lignes, mois):
+def _piece_tva(lignes, mois, a_part=()):
     *taux, total = lignes
-    juste = all(_montant(li[1]) + _montant(li[2]) == _montant(li[3])
-                for li in lignes)
+    juste = not a_part and all(
+        _montant(li[1]) + _montant(li[2]) == _montant(li[3]) for li in lignes
+    ) and all(sum((_montant(li[c]) for li in taux), ZERO) == _montant(total[c])
+              for c in (1, 2, 3))
     phrase = ' ; '.join(
-        f'{li[0].replace(".00", "")} : {mad(_montant(li[2]))} de TVA' for li in taux)
+        f'{li[0]} : {mad(_montant(li[2]))} de TVA' for li in taux)
     return Piece('resume_tva', 'Résumé de TVA', f'resume-tva_{mois}.xlsx',
                  len(taux), _montant(total[3]), 'Une ligne par taux', juste,
                  phrase or 'Aucune TVA ce mois', ht=_montant(total[1]),
@@ -340,25 +360,29 @@ def _pdf_enregistre(facture):
 
 
 def _parcourir_factures(company, debut, fin, archive=None):
-    """(pièce « factures PDF », manquantes). Un PDF à la fois en mémoire."""
-    nombre, total, manquantes = 0, ZERO, []
+    """(pièce « factures PDF », manquantes). Un PDF à la fois en mémoire. Le
+    montant est celui des PDF comptés ; celui des absents est dit à part."""
+    nombre, total, absent, manquantes = 0, ZERO, ZERO, []
     for facture in _factures(company, debut, fin).iterator(chunk_size=100):
         nombre += 1
-        total += facture.total_ttc
         pdf = _pdf_enregistre(facture)
         if pdf is None:
+            absent += facture.total_ttc
             manquantes.append({
                 'reference': facture.reference,
                 'client': nom_client(facture.client),
                 'a_faire': A_FAIRE})
-        elif archive is not None:
+            continue
+        total += facture.total_ttc
+        if archive is not None:
             nom = re.sub(r'[^\w.-]', '-', facture.reference)
             archive.writestr(f'factures/{nom}.pdf', pdf)
     presents = nombre - len(manquantes)
     return Piece(
         'factures_pdf', 'Factures du mois en PDF', 'factures/', presents,
         total.quantize(CENTIME), NOTE_PDF, not manquantes,
-        f'{presents} PDF pour {_pluriel(nombre, "facture")}'), manquantes
+        f'{presents} PDF pour {_pluriel(nombre, "facture")}' + (
+            f' ; {mad(absent)} TTC sans PDF' if manquantes else '')), manquantes
 
 
 # ── Paquet ──────────────────────────────────────────────────────────────────

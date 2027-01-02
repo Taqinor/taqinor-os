@@ -1,7 +1,7 @@
 // L5 lot 7 — « À traiter » : ne suit pas la période ; les impayés n'y sont pas répétés.
 import { Link } from 'react-router-dom'
 import { Bloc } from './Etats'
-import { ecartJours, jourMois, mad } from './format'
+import { ecartJours, jourMois, madExact } from './format'
 
 const LIEN = 'inline-block min-h-6 text-foreground underline underline-offset-4'
 const LIGNE = 'grid grid-cols-[1fr_auto] gap-x-3 border-b border-border py-1.5 sm:grid-cols-[1.6fr_1.6fr_auto]'
@@ -18,7 +18,7 @@ function Devis({ groupe, aujourdhui, liens }) {
     <section>
       <h3 className={GROUPE}>
         <span>{`Devis qui expirent sous 7 jours (${groupe.nombre})`}</span>
-        <span className="num whitespace-nowrap">{`${mad(groupe.montant)} ${groupe.base}`}</span>
+        <span className="num whitespace-nowrap">{`${madExact(groupe.montant)} ${groupe.base}`}</span>
       </h3>
       <ul>
         {groupe.lignes.slice(0, 3).map((l) => (
@@ -30,7 +30,7 @@ function Devis({ groupe, aujourdhui, liens }) {
               <span aria-hidden="true">● </span>{expiration(aujourdhui, l.expire_le)}
             </span>
             <span className="num whitespace-nowrap text-right text-sm max-sm:col-start-2 max-sm:row-start-1">
-              {mad(l.montant)}
+              {madExact(l.montant)}
             </span>
           </li>
         ))}

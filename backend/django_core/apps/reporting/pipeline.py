@@ -7,6 +7,7 @@ Tout est calculé à la lecture ; rien n'est persisté.
 from datetime import date, datetime
 from decimal import Decimal
 
+from django.db.models import prefetch_related_objects
 from django.utils import timezone
 
 from rest_framework.decorators import api_view, permission_classes
@@ -145,6 +146,14 @@ def _devis_qui_valent(lead):
     return [max(en_jeu, key=lambda d: d.id)] if en_jeu else []
 
 
+def _ttc_du_devis(devis):
+    """R3 — le total TTC d'un devis chargé en lot, calculé UNE fois par
+    instance (la valeur de son lead et le bloc « par statut » le relisent)."""
+    if not hasattr(devis, '_r3_ttc'):
+        devis._r3_ttc = Decimal(str(devis.total_ttc or 0))
+    return devis._r3_ttc
+
+
 def _lead_value(lead):
     """Valeur pipeline d'un lead = total TTC des devis de
     ``_devis_qui_valent`` (F6/D2).
@@ -163,7 +172,7 @@ def _lead_value(lead):
     valeur = Decimal('0')
     for devis in _devis_qui_valent(lead):
         try:
-            valeur += Decimal(str(devis.total_ttc or 0))
+            valeur += _ttc_du_devis(devis) if memo else Decimal(str(devis.total_ttc or 0))
         except Exception:
             logger.warning("lead value : échec ignoré, comportement dégradé", exc_info=True)
     if memo:
@@ -337,17 +346,20 @@ def pipeline(request):
     # un second devis (ni une seconde vente si elle était acceptée).
     statut_labels = dict(Devis.Statut.choices)
     buckets = {}
-    # APRF14 — ``devis_avec_totaux`` (lignes__produit) + la société lue par
-    # ``is_expired`` : plus aucune requête par devis.
-    from apps.ventes.selectors import devis_avec_totaux
-    devis_actifs = devis_avec_totaux(borner_portee(
-        Devis.objects.filter(**co, is_active=True), request.user, 'devis').select_related('company'))
+    # R3 — un devis déjà chargé avec son lead n'est ni relu ni recalculé : ses
+    # lignes et son total viennent de la lecture ci-dessus ; seuls les devis
+    # sans lead lu ici chargent les leurs (``lignes__produit``, en lot).
+    deja_lus = {d.pk: d for le in leads for d in le.devis.all()}
+    devis_actifs = [deja_lus.get(d.pk, d) for d in borner_portee(
+        Devis.objects.filter(**co, is_active=True), request.user, 'devis').select_related('company')]
+    prefetch_related_objects(
+        [d for d in devis_actifs if d.pk not in deja_lus], 'lignes__produit')
     for d in devis_actifs:
         statut = 'expire' if is_expired(d) else d.statut
         b = buckets.setdefault(statut, {'count': 0, 'valeur': Decimal('0')})
         b['count'] += 1
         try:
-            b['valeur'] += Decimal(str(d.total_ttc or 0))
+            b['valeur'] += _ttc_du_devis(d)
         except Exception:
             logger.warning("pipeline : échec ignoré, comportement dégradé", exc_info=True)
     devis_par_statut = [

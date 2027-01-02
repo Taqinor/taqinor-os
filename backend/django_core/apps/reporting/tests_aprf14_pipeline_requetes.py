@@ -20,6 +20,7 @@ Run :
 """
 from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -101,6 +102,7 @@ class PipelineRequetesConstantesTests(TestCase):
         return {e: self._compter(e) for e in ENDPOINTS}
 
     def test_requetes_constantes(self):
+        self._devis()  # un devis sans lead dès la base : 1 → 201 ensuite
         base = self._comptes()
         self._ajouter_leads(20)
         self.assertEqual(self._comptes(), base, '+20 leads à 1 devis')
@@ -149,6 +151,25 @@ class PipelineRequetesConstantesTests(TestCase):
         self.assertEqual(len(classement), 50)
         self.assertEqual(
             {r['commercial']: r['ca_ht'] for r in classement}, attendu)
+
+    def test_pipeline_ne_relit_ni_ne_recalcule_un_devis(self):
+        """R3 — le total d'un devis sert la valeur de son lead ET le bloc « par
+        statut » : lu et calculé une seule fois."""
+        self._devis()
+        vrai, calculs = Devis.total_ttc.fget, []
+
+        def compter(devis):
+            calculs.append(devis.pk)
+            return vrai(devis)
+        self._compter('pipeline/')
+        with mock.patch.object(Devis, 'total_ttc', property(compter)):
+            statuts = self.api.get(f'{BASE}/pipeline/').data['devis_par_statut']
+        self.assertEqual(len(calculs), len(set(calculs)))
+        self.assertEqual([s['count'] for s in statuts], [4])
+        self.assertEqual(
+            sum(Decimal(s['valeur']) for s in statuts),
+            sum(Decimal(str(d.total_ttc)) for d in Devis.objects.filter(
+                company=self.company)))
 
     def test_valeurs_inchangees(self):
         self._ajouter_leads(5)

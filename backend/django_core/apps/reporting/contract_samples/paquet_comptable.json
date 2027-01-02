@@ -24,8 +24,8 @@
        "ht": null, "tva": null, "ttc": "704084.00", "note": "Datée du jour de production : la balance d'une date passée n'est pas lisible",
        "controle": {"conforme": true, "phrase": "Total du détail = total par client ; en retard : 503 684,00 MAD TTC"}},
       {"cle": "factures_pdf", "titre": "Factures du mois en PDF", "fichier": "factures/", "lignes": 9,
-       "ht": null, "tva": null, "ttc": "412320.00", "note": "Dernière version enregistrée de chaque PDF : un paiement reçu depuis n'y figure pas",
-       "controle": {"conforme": false, "phrase": "9 PDF pour 10 factures"}}
+       "ht": null, "tva": null, "ttc": "371320.00", "note": "Dernière version enregistrée de chaque PDF : un paiement reçu depuis n'y figure pas",
+       "controle": {"conforme": false, "phrase": "9 PDF pour 10 factures ; 41 000,00 MAD TTC sans PDF"}}
     ],
     "rapprochements": [
       {"cle": "journal_tva", "titre": "Total du journal = résumé de TVA", "conforme": true, "ecart": "0.00",

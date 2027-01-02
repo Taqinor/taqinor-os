@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
+import { formatPercent } from '../../lib/format'
 import parametresApi from '../../api/parametresApi'
 import { useCanLireFiabilite } from '../../hooks/useHasPermission'
 import { Card, CardContent } from '../../ui'
@@ -48,7 +49,7 @@ export default function SlaBadgeCard() {
   const aller = () => navigate('/parametres/sla')
   const onKeyGo = (e) => { if (e.key === 'Enter') aller() }
   const pct = Number(dernier.uptime_pct)
-  const pctAffiche = Number.isFinite(pct) ? pct.toFixed(2) : null
+  const pctAffiche = Number.isFinite(pct) ? formatPercent(pct, { decimals: 2 }) : null
   if (pctAffiche === null) return null
 
   return (
@@ -61,7 +62,7 @@ export default function SlaBadgeCard() {
               Disponibilité ce mois-ci
             </p>
             <p className="num mt-1 text-2xl font-semibold text-foreground">
-              {pctAffiche}%
+              {pctAffiche}
             </p>
             <p className="mt-1 text-xs text-muted-foreground underline">
               Voir le rapport SLA complet
