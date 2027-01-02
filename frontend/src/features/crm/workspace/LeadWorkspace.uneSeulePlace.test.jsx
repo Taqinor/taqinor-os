@@ -124,6 +124,18 @@ describe('« Prochaine action » et l’historique n’ont qu’une place chacun
     expect(within(frise).queryByRole('button', { name: /^(Appeler|WhatsApp|Fait|Reporter|Sauter)/ })).toBeNull()
   })
 
+  it('la touche du panneau n’est pas relistée dans « Origine et suivi » (N° 9)', async () => {
+    const suivante = { ...ETAPE, id: 6, cadence: 'contact', libelle: 'Relance suivante', due_at: '2027-01-08T10:00:00Z' }
+    crmApi.getRelanceEtapesLead.mockResolvedValue({ data: { results: [ETAPE_EN_RETARD, suivante] } })
+    crmApi.getLead.mockResolvedValue({ data: LEAD_A })
+    renderLeadWorkspace({ lead: LEAD_A }, 42, { permissions: ['crm_modifier'] })
+    await toutOuvrir()
+    const frise = await within(document.querySelector('.lw-center')).findByTestId('cadence-frise')
+    await waitFor(() => expect(within(frise).getAllByTestId('cadence-frise-etape')).toHaveLength(1))
+    expect(frise.textContent).toContain('Relance suivante')
+    expect(frise.textContent).not.toContain('Rappel')
+  })
+
   it('le journal du plan de relance se lit dans le fil, à la demande', async () => {
     ouvrirAvecRetard()
     const fil = await waitFor(() => {

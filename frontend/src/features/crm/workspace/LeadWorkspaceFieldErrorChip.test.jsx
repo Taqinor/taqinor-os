@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import { screen, fireEvent, waitFor, act, within } from '@testing-library/react'
@@ -27,6 +27,8 @@ vi.mock('./IdentityRail', () => ({
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiSections())
 
 installerHooksLeadWorkspace()
+// La copie anti-perte d'un test précédent (brouillon refusé) ne doit pas repartir dans le suivant.
+beforeEach(() => { window.localStorage.clear(); window.sessionStorage.clear() })
 
 function renderEdit(props = {}, auth = {}) {
   return renderLeadWorkspace({ lead: LEAD_A, ...props }, 42, auth)
@@ -38,15 +40,21 @@ async function settled() {
 
 /* Tape la ville puis joue l'autosauvegarde (1,5 s de silence) sur une horloge simulée : le chip est là au retour,
    quelle que soit la charge de la machine. */
-async function saisirVilleEtLaisserPartir(valeur) {
+async function saisirEtLaisserPartir(champ, valeur) {
   vi.useFakeTimers()
   try {
-    fireEvent.change(document.querySelector('#lf-ville'), { target: { value: valeur } })
+    fireEvent.change(document.querySelector(champ), { target: { value: valeur } })
     await act(() => vi.advanceTimersByTimeAsync(1500))
   } finally {
     vi.useRealTimers()
   }
 }
+
+const saisirVilleEtLaisserPartir = (valeur) => saisirEtLaisserPartir('#lf-ville', valeur)
+
+const refus = (data) => ({ response: { status: 400, data } })
+const EMAIL_FAUX = 'Saisissez une adresse e-mail valide.'
+const LAT_FAUSSE = 'La latitude doit être comprise entre -90 et 90.'
 
 describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde NOMME le champ fautif', () => {
   it('un 400 { equip_clim_kw: [...] } fait apparaître « Puissance totale climatisation » dans le chip, avec « Réessayer » toujours visible', async () => {
@@ -134,6 +142,54 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     fireEvent.click(liens[1])
     fireEvent.click(liens[1])
     await waitFor(() => expect(document.activeElement?.id).toBe(fieldLabels.equip_ve_km_semaine.inputId))
+  })
+
+  // D3 — un second refus ne doit pas effacer le premier : chaque erreur reste sous son champ.
+  it('e-mail refusé puis latitude refusée : les deux erreurs restent, le bandeau compte les deux', async () => {
+    crmApi.updateLead
+      .mockRejectedValueOnce(refus({ email: [EMAIL_FAUX] }))
+      .mockRejectedValueOnce(refus({ gps_lat: [LAT_FAUSSE] }))
+    renderEdit({}, { permissions: ['crm_modifier'] })
+    await settled()
+    await saisirEtLaisserPartir('#lf-email', 'a@b')
+    await screen.findByText('1 champ à corriger')
+    await saisirEtLaisserPartir('#lf-gps-lat', '999')
+    expect(await screen.findByText('2 champs à corriger')).toBeInTheDocument()
+    expect(document.getElementById('lf-email-error')).toHaveTextContent(EMAIL_FAUX)
+    expect(document.getElementById('lf-gps-lat-error')).toHaveTextContent(LAT_FAUSSE)
+    expect(document.querySelector('#lf-email').value).toBe('a@b')
+  })
+
+  // D5 — un champ vidé redevient propre : ni erreur, ni « Non enregistré », ni nouvel envoi.
+  it('latitude refusée puis vidée : l’erreur et « Non enregistré » partent', async () => {
+    crmApi.updateLead.mockRejectedValueOnce(refus({ gps_lat: [LAT_FAUSSE] }))
+    // Le serveur sert `null` pour un GPS jamais saisi.
+    const lead = { ...LEAD_A, gps_lat: null, gps_lng: null }
+    crmApi.getLead.mockResolvedValue({ data: lead })
+    renderEdit({ lead }, { permissions: ['crm_modifier'] })
+    await settled()
+    await saisirEtLaisserPartir('#lf-gps-lat', '999')
+    await screen.findByText('1 champ à corriger')
+    await saisirEtLaisserPartir('#lf-gps-lat', '')
+    await waitFor(() => expect(screen.queryByText(/champs? à corriger/)).toBeNull())
+    expect(screen.queryByText(/Non enregistré/)).toBeNull()
+    expect(document.querySelector('#lf-gps-lat')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+  })
+
+  it('latitude vidée pendant qu’un autre champ reste refusé : seule son erreur part', async () => {
+    crmApi.updateLead
+      .mockRejectedValueOnce(refus({ email: [EMAIL_FAUX] }))
+      .mockRejectedValueOnce(refus({ gps_lat: [LAT_FAUSSE] }))
+    renderEdit({}, { permissions: ['crm_modifier'] })
+    await settled()
+    await saisirEtLaisserPartir('#lf-email', 'a@b')
+    await saisirEtLaisserPartir('#lf-gps-lat', '999')
+    await screen.findByText('2 champs à corriger')
+    await saisirEtLaisserPartir('#lf-gps-lat', '')
+    expect(await screen.findByText('1 champ à corriger')).toBeInTheDocument()
+    expect(document.querySelector('#lf-gps-lat')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(document.getElementById('lf-email-error')).toHaveTextContent(EMAIL_FAUX)
   })
 
   it('un échec SANS champ exploitable (réseau) garde le chip générique historique « Non enregistré — Réessayer »', async () => {

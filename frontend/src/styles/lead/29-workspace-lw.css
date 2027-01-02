@@ -1662,3 +1662,7 @@ div:has(+ .lw-note-feuille) {
 :is(.lw-root.crm-jetons, .clp-popover) :where(.btn-sm, .form-label, .gen-hint) { font-size: var(--t-13, 13px); }
 :is(.lw-root.crm-jetons, .clp-popover) :where(.form-hint, .lw-devis-kwc-label, .act-meta, .act-done-sep) { font-size: var(--t-12, 12px); }
 :is(.lw-root.crm-jetons, .clp-popover) :where(.pdf-toggle, .act-count, .act-body) { font-size: var(--t-14, 14px); }
+
+/* D8 — la bulle « Passée de … à … » est bleu nuit (24-liste.css) : la précision (le nom du lead)
+   prend sa couleur, pas le gris d'appoint posé par `ui/Toaster.jsx`, illisible sur ce fond. */
+[data-sonner-toaster] [data-sonner-toast].sg-annule [data-description] { color: var(--nuit-texte); }

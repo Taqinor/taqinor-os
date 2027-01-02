@@ -10,7 +10,7 @@ const BUREAUX = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
 const TELEPHONE = { width: 390, height: 844 }
 const TAILLES = [...BUREAUX, TELEPHONE]
 
-const AR_LONGUE = 'اتصل بي غدا بعد الساعة السادسة مساء من فضلك\nشكرا'
+const AR_LONGUE = 'اتصل بي غدا على الساعة 18:30 مساء من فضلك\nشكرا'
 const FR_LONGUE = 'Rappeler demain après dix-huit heures, le client sera rentré\nMerci'
 
 let leadId
@@ -85,6 +85,23 @@ const lignesDeTexte = (locator) => locator.evaluate((el) => {
   }
   return [...lignes.values()]
 })
+
+// Les caractères de `motif` tels que l’écran les montre, rangés de gauche à droite.
+const luDeGaucheADroite = (locator, motif) => locator.evaluate((el, cherche) => {
+  const lettres = []
+  const marche = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let noeud = marche.nextNode(); noeud; noeud = marche.nextNode()) {
+    for (let i = 0; i < noeud.length; i += 1) lettres.push({ noeud, i, c: noeud.data[i] })
+  }
+  const debut = lettres.map((l) => l.c).join('').indexOf(cherche)
+  if (debut < 0) return null
+  const plage = document.createRange()
+  return lettres.slice(debut, debut + cherche.length).map((l) => {
+    plage.setStart(l.noeud, l.i)
+    plage.setEnd(l.noeud, l.i + 1)
+    return { c: l.c, x: plage.getBoundingClientRect().left }
+  }).sort((a, b) => a.x - b.x).map((l) => l.c).join('')
+}, motif)
 
 for (const taille of TAILLES) {
   const nom = `${taille.width}×${taille.height}`
@@ -164,6 +181,12 @@ for (const taille of TAILLES) {
       expect(francais.length).toBeGreaterThanOrEqual(2)
       expect(Math.abs(francais.at(-1).gauche - francais[0].gauche)).toBeLessThan(2)
       expect(francais[0].droite - francais.at(-1).droite).toBeGreaterThan(20)
+    })
+
+    test('une heure dans une note en arabe se lit « 18:30 » à l’écran (L5F-224)', async ({ page }) => {
+      await ouvrirFiche(page)
+      const arabes = [page.locator('.lw-fil__epingle .lw-fil__texte'), page.locator('.lw-fil__dit', { hasText: 'شكرا' })]
+      for (const arabe of arabes) expect(await luDeGaucheADroite(arabe, '18:30')).toBe('18:30')
     })
 
     test('aucune couleur en dur : tout le fil suit les jetons', async ({ page }) => {
@@ -315,7 +338,7 @@ for (const taille of BUREAUX) {
         expect(hauteurs.every((n) => n === 1), `étape ${i} : ${hauteurs}`).toBe(true)
       }
       const gestes = page.locator('.lw-chiffres-geste')
-      await expect(gestes).toHaveText(['Devis auto', 'Calepinage'])
+      await expect(gestes).toHaveText(['Devis automatique', 'Calepinage'])
       await expect(gestes.locator('svg, img, i')).toHaveCount(0)
       for (let i = 0; i < 2; i += 1) {
         for (const pseudo of ['::before', '::after']) {
@@ -484,6 +507,26 @@ test.describe('le menu des étapes', () => {
     expect((await styles(autre, ['font-weight']))['font-weight']).toBe('400')
     const barre = await boite(courante.locator('.lw-barres u').first())
     expect([barre.w, barre.h]).toEqual([4, 12])
+  })
+})
+
+test.describe('la bulle « Passée de … à … »', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('le nom du lead s’écrit dans la couleur de la bulle, en clair comme en sombre (D8)', async ({ page }) => {
+    const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Bulle E2E'), telephone: telephoneMobileUnique() },
+    }), 'création du lead')
+    await page.goto(`/crm/leads/${lead.id}`)
+    await page.locator(`${CORPS} .lw-etapes__changer`).click()
+    await page.getByRole('menu').getByRole('menuitem').nth(1).click()
+    const bulle = page.locator('[data-sonner-toast].sg-annule')
+    const nom = bulle.locator('[data-description]')
+    await expect(nom).toContainText('Bulle E2E')
+    for (const sombre of [false, true]) {
+      await page.evaluate((s) => document.documentElement.classList.toggle('dark', s), sombre)
+      await expect.poll(async () => (await styles(nom, ['color'])).color).toBe((await styles(bulle, ['color'])).color)
+    }
   })
 })
 
@@ -860,3 +903,149 @@ for (const taille of TAILLES) {
     }
   })
 }
+
+// Essai 3, téléphone et tactile : un lead professionnel aux champs chiffrés remplis, tous groupes ouverts.
+const toutOuvrir = async (page, id) => {
+  await page.goto(`/crm/leads/${id}`)
+  await expect(page.locator(`${CORPS} .lw-action [aria-busy="true"]`)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+  await expect(page.locator(`${CORPS} .act-item`).first()).toBeVisible()
+}
+
+const ciblesBasses = (page) => page.locator('.lw-root').first().evaluate((racine) => [
+  ...racine.querySelectorAll('button, a[href], input:not([type="hidden"], [type="file"]), select, textarea, summary'),
+]
+  .filter((el) => el.checkVisibility?.() !== false)
+  .map((el) => ({ el, r: el.getBoundingClientRect() }))
+  .filter(({ r }) => r.width > 0 && r.height > 0 && r.height < 43.5)
+  .map(({ el, r }) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} « ${el.textContent.trim().slice(0, 30)} » ${Math.round(r.height)} px`))
+
+test.describe('les groupes ouverts au toucher', () => {
+  let proId
+
+  test.beforeAll(async ({ playwright }, info) => {
+    const api = await playwright.request.newContext({
+      baseURL: info.project.use.baseURL, storageState: AUTH_FILE,
+    })
+    const telephone = telephoneMobileUnique()
+    const lead = await lireJson(await api.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Forme E2E Atelier'), telephone, ville: 'Casablanca', type_installation: 'commercial' },
+    }), 'création du lead')
+    proId = lead.id
+    await lireJson(await api.patch(`${API_DJANGO}/crm/leads/${proId}/`, {
+      data: { facture_hiver: '18500', montant_estime: '650000', compteur_puissance_kva: '80' },
+    }), 'valeurs')
+    await api.dispose()
+  })
+
+  test.describe('à 390', () => {
+    test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+    // D7 : la carte de relance garde ses gestes dans elle-même.
+    test('les gestes d’une activité restent dans leur carte', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      const dehors = await page.locator(`${CORPS} .act-item`).evaluateAll((cartes) => cartes.flatMap((carte) => {
+        const c = carte.getBoundingClientRect()
+        return [...carte.querySelectorAll('button')]
+          .map((b) => ({ b, r: b.getBoundingClientRect() }))
+          .filter(({ r }) => r.left < c.left - 0.5 || r.right > c.right + 0.5)
+          .map(({ b }) => b.textContent.trim() || b.className)
+      }))
+      expect(dehors).toEqual([])
+    })
+
+    // N° 8 : au repos, un champ chiffré se lit comme à l'ordinateur.
+    test('les valeurs au repos se lisent en forme, pas en valeur brute', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      for (const [champ, lu] of [['#lf-montant-estime', /^650\s000/], ['#lf-compteur-puissance-kva', /^80$/], ['#lf-telephone', /^\+212\s/]]) {
+        const pose = page.locator(`${CORPS} ${champ}`)
+        const texte = pose.locator('xpath=preceding-sibling::span[contains(@class, "lw-lu__texte")]')
+        await expect(texte).toBeVisible()
+        await expect(texte).toHaveText(lu)
+        await expect(pose).toHaveCSS('color', 'rgba(0, 0, 0, 0)')
+        // Les deux boîtes d'un même coup : entre deux lectures, la page défile encore.
+        const ecart = await pose.evaluate((el) => {
+          const i = el.getBoundingClientRect()
+          const t = el.parentElement.querySelector(':scope > .lw-lu__texte').getBoundingClientRect()
+          return { y: Math.abs(t.y - i.y), h: Math.abs(t.height - i.height) }
+        })
+        expect(ecart.y).toBeLessThanOrEqual(1)
+        expect(ecart.h).toBeLessThanOrEqual(1)
+        await pose.focus()
+        await expect(pose).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)')
+        await expect(texte).toBeHidden()
+        await pose.blur()
+      }
+      await expect(page.locator(`${CORPS} .form-hint`, { hasText: 'Forme normalisée' }).first()).toBeHidden()
+    })
+
+    // N° 17 : la feuille des étapes porte les cinq barres de la maquette.
+    test('la feuille des étapes montre cinq barres par étape', async ({ page }) => {
+      await page.goto(`/crm/leads/${proId}`)
+      await page.locator(`${CORPS} .lw-etapes__ligne`).click()
+      const choix = page.locator('.lw-etapes-feuille__choix')
+      await expect(choix.first()).toBeVisible()
+      const n = await choix.count()
+      expect(n).toBeGreaterThan(3)
+      for (let i = 0; i < n; i += 1) {
+        // Froid est à part du parcours : un trait pointillé au lieu des cinq barres.
+        const barres = choix.nth(i).locator('.lw-barres')
+        await expect(barres).toHaveCount(1)
+        if (!await barres.evaluate((el) => el.classList.contains('lw-barres--froid'))) {
+          await expect(barres.locator('u')).toHaveCount(5)
+        }
+      }
+      await expect(page.locator('.lw-etapes-feuille .ui-status-pill, .lw-etapes-feuille [data-status]')).toHaveCount(0)
+    })
+
+    // D12 : un groupe ouvert se voit à son chevron.
+    test('le chevron d’un groupe ouvert pointe vers le bas', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      const chevrons = page.locator(`${CORPS} .lw-table-ligne[aria-expanded="true"] .lw-table-chevron`)
+      expect(await chevrons.count()).toBeGreaterThan(0)
+      await expect(chevrons.first()).not.toHaveCSS('transform', 'none')
+    })
+
+    // N° 20 : aucun petit bouton seul sur sa ligne.
+    test('« Appliquer un plan » suit son titre et « Nouveau devis » prend sa ligne', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      const titre = await boite(page.locator(`${CORPS} .lw-context-activites-head h4`))
+      const plan = await boite(page.locator(`${CORPS} .lw-context-activites-head button`))
+      expect(plan.y).toBeLessThan(titre.bas)
+      expect(plan.x).toBeGreaterThanOrEqual(titre.droite)
+      const rangee = await boite(page.locator(`${CORPS} .lw-context-devis-nouveau`))
+      const devis = await boite(page.getByTestId('lw-devis-edition'))
+      expect(devis.w).toBeCloseTo(rangee.w, 0)
+    })
+
+    // N° 21 : le pied de la création a ses marges et son interrupteur sa forme.
+    test('le pied du formulaire de création garde ses marges et son interrupteur', async ({ page }) => {
+      await page.goto('/crm/leads?new=1')
+      await page.getByText('Formulaire complet').click()
+      const pied = page.locator('.lw-footer-create')
+      await expect(pied).toBeVisible()
+      for (const b of await pied.locator('button:not([role="switch"]), label').all()) {
+        const r = await boite(b)
+        expect(r.x).toBeGreaterThanOrEqual(12)
+        expect(r.droite).toBeLessThanOrEqual(TELEPHONE.width - 12)
+      }
+      const inter = await boite(pied.getByRole('switch'))
+      expect(inter.h).toBeCloseTo(20, 0)
+      expect(inter.w).toBeCloseTo(36, 0)
+      expect((await boite(pied.locator('label'))).h).toBeGreaterThanOrEqual(43.5)
+    })
+  })
+
+  for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
+    test.describe(`à ${taille.width} de large`, () => {
+      test.use({ viewport: taille, hasTouch: true, isMobile: true })
+
+      // L5F-242 : champs et liens des groupes ouverts compris.
+      test('tous groupes ouverts, aucune cible sous 44 px', async ({ page }) => {
+        await toutOuvrir(page, proId)
+        await expect(page.locator(`${CORPS} .lw-chiffres-refus a`).first()).toBeAttached()
+        expect(await ciblesBasses(page)).toEqual([])
+      })
+    })
+  }
+})

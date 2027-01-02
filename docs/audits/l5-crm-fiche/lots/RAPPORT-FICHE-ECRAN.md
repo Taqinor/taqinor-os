@@ -4,7 +4,46 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 00:45 UTC) — verdict du vérificateur n° 2 lu en entier, corrections en cours
+## Message à l'orchestrateur (02/01/2027, 04:30 UTC) — essai 3 lu en entier, corrections en cours (PAS encore prête pour essai 4)
+
+**Tête 47eadd1b17** : verdict n° 2 traité (lanes A à D fusionnées, détail plus bas), moteur e7f81a269b, serveur
+f96652444c, main e9e648d01f refusionnés. D4 (case « Ne plus contacter » avec confirmation et « Annuler ») y est DÉJÀ
+corrigé (a5ee7bf5c6). Les contrôles complets sur cette tête ont été perdus (conteneur redémarré) : ils seront rejoués
+sur la tête de l'essai 4.
+
+**En cours, quatre lanes sur `essai-fiche-3.md`** : E : D3 (L5F-238), D5, D6 / L5F-140, pièce jointe refusée au choix ;
+F : D2 (L5F-224), D9 / L5F-216, texte du journal WhatsApp, prochaine action répétée, D8 ; G : D7, L5F-242, L5F-285,
+valeurs brutes au téléphone, cinq barres de la feuille des étapes, boutons seuls sur leur ligne, pied de la création ;
+H : L5F-245, vitesse (cascade des requêtes), D1 côté écran (L5F-260), débordements à 1440 et 1366.
+
+**Fusionné depuis (essai 3), une lane par groupe** :
+- **G, téléphone (1bd472461a)** : D7 (« Plus tard » dans sa carte) ; L5F-242 (plus aucune cible sous 44 px à 390 et à 1024
+  tactile, groupes ouverts, mesuré en e2e) ; valeurs mises en forme au repos au téléphone ; cinq barres dans la feuille des
+  étapes ; « Nouveau devis » pleine largeur et « Appliquer un plan » à côté du titre ; pied de la création avec marges,
+  interrupteur 36×20 ; chevron tourné ; « kWc » insécable. **L5F-285 pas faite par cette lane** (cause au chargement) :
+  confiée à la lane H.
+- **E, erreurs (2cad3198db)** : D3 / L5F-238 (les refus se cumulent : option `cumul` de `hooks/useServerFieldErrors.js`,
+  fichier partagé hors de la fiche) ; D5 (un champ revenu à la valeur enregistrée perd son erreur) ; D6 / L5F-140 (une seule
+  bulle pendant la panne, aucune au retour ; `useUnMessageDePanne.js`) ; pièce jointe .txt refusée au choix. Non vérifié :
+  question à la fermeture pendant une panne, captures, plafond de requêtes de L5F-140 ; la limite de 10 Mo reste refusée
+  à « Noter ». **Demande au MOTEUR (reste de D5, déduit du code)** : « `W/useLeadDraft.js` (effet REFUS_RESOLU, vers
+  l. 690) et `W/draftCore.js` (`messagesEcartes`) : quand un champ refusé revient à la valeur enregistrée alors qu'un autre
+  reste refusé, retirer son message, pour que l'infobulle de « Non enregistré » ne le nomme plus. »
+- **F, textes (60f4d6e5bb)** : D2 / L5F-224 (heures et nombres isolés dans un texte de droite à gauche, mesuré en e2e ;
+  `ApercuFil.jsx` non couvert) ; D9 / L5F-216 (dates françaises, accords écrits) ; prochaine action plus répétée dans
+  « Origine et suivi » ; « à régler par l'administrateur » une fois ; D8 (nom lisible dans la bulle) ; « Devis
+  automatique » partout dans la fiche. Aucune capture regardée par cette lane.
+  - **Demande à la LISTE (L5F-216, reste)** : `W/PlanActiviteDialog.jsx` (~96 « étape(s) », ~114 « activité(s)
+    planifiée(s) ») est tenu par `pages/crm/leads/DialoguesLead.rendu.test.jsx:112,119` (interdit pour moi) : changer ces
+    deux attentes en « 1 étape / N étapes / aucune étape » et « 1 activité planifiée / N activités planifiées / Aucune
+    activité planifiée » ; je change le composant dans la foulée. La liste dit encore « Devis auto ».
+  - **Demande au SERVEUR (n° 14)** : le texte « WhatsApp ouvert — touche … » vient de
+    `apps/crm/cadence_reperes.py` ~640-671 : écrire « Discussion ouverte — touche « {libelle} » : {prepare}. » en
+    reconnaissant l'ancien et le nouveau préfixe (`cadence_selectors.py` `_JOURNAL_PREFIXES`,
+    `cadence_views._message_ouvert_sur_touche`, `serializers_cadence.py`).
+- H (vitesse, L5F-245, L5F-285, D1 côté écran) : en cours.
+
+### Message précédent (02/01, 00:45 UTC)
 
 **Tête c48502f449** (main, liste f1fef96ecc, moteur e0b78ed555, serveur 96e0f91240, L5F-205 fait). Contrôles joués dessus :
 `npx vitest run` entier : 1277 fichiers, 20 398 passés, 0 échec ; `npm run lint` 0 ; `node --test` 4660 passés, 0 échec ;

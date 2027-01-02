@@ -130,6 +130,7 @@ export default function BlocCadence({ state, refData, reloadToken, onCadenceChan
         <CadenceFrise
           leadId={state.leadId} reloadToken={reloadToken}
           onChanged={onFriseChanged} sansGestes={!!refData.sansRelance}
+          dejaMontree={refData.etapeAuPanneau}
         />
       </div>
     </div>

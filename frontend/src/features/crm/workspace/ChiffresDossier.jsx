@@ -1,5 +1,5 @@
 /* L5F-260 — les trois chiffres du dossier, sous les étapes : facture, puissance, devis,
-   puis « Devis auto » et « Calepinage ». Aucun calcul métier : chaque chiffre a la source
+   puis « Devis automatique » et « Calepinage ». Aucun calcul métier : chaque chiffre a la source
    de son bloc (le champ `facture_hiver` de la section Énergie, la conception lue par la
    carte « Conception », `lead.devis[]` de l'onglet Devis).
 
@@ -7,10 +7,11 @@
    - state              l'état de la fiche (`{ draft, server }`, celui de useLeadDraft) ;
    - onAjouterFacture() « Ajouter » quand la facture manque ;
    - onOuvrirDevis()    clic sur le chiffre « Devis » ;
-   - onDevisAuto()      bouton « Devis auto » ;
+   - onDevisAuto()      bouton « Devis automatique » ; absent quand l'onglet Devis, juste à côté, l'offre déjà ;
    - onCalepinage()     bouton « Calepinage » (absent sur un lead d'exemple) ;
    - calepinageNom      ce que fait le bouton, dit au survol et au lecteur d'écran ;
    - devisAutoRefus     texte ou null : refus dit sous les boutons, bouton inactif ;
+   - devisAutoRefusDit  ce qui s'écrit à la place du texte (ses liens), quand le compte règle lui-même ;
    - calepinageRefus    texte ou null : idem.
 
    La facture rangée est toujours MENSUELLE (la section Énergie convertit une saisie
@@ -86,13 +87,13 @@ export function ResumeDevis({ server }) {
   const { kwc, texteKwc, perimee } = puissanceDe(useConceptionLead(server.id, { creeLe: server.date_creation ?? null }), server)
   const devis = devisDe(server)
   const accord = devis?.texte === 'en brouillon' ? `brouillon${devis.n > 1 ? 's' : ''}` : devis?.texte
-  const puissance = kwc ? `${texteKwc} kWc${perimee ? ' (recalcul en cours)' : ''}` : null
+  const puissance = kwc ? `${texteKwc}\u00a0kWc${perimee ? ' (recalcul en cours)' : ''}` : null
   return [puissance, devis ? `${devis.n} ${accord}` : null].filter(Boolean).join(' · ') || 'Aucun'
 }
 
 export default function ChiffresDossier({
   state, onAjouterFacture, onOuvrirDevis, onDevisAuto, onCalepinage,
-  calepinageNom = null, devisAutoRefus = null, calepinageRefus = null,
+  calepinageNom = null, devisAutoRefus = null, devisAutoRefusDit = null, calepinageRefus = null,
 }) {
   const server = state?.server ?? {}
   const conception = useConceptionLead(server.id, { creeLe: server.date_creation ?? null })
@@ -101,7 +102,7 @@ export default function ChiffresDossier({
   const devis = devisDe(server)
   const id = useId()
   const gestes = [
-    { cle: 'devis-auto', texte: 'Devis auto', nom: 'Devis auto — Devis automatique', agir: onDevisAuto, refus: devisAutoRefus },
+    onDevisAuto && { cle: 'devis-auto', texte: 'Devis automatique', agir: onDevisAuto, refus: devisAutoRefus, dit: devisAutoRefusDit },
     // Un lead d'exemple n'a pas de calepinage (même règle que le rail).
     !server.exemple && { cle: 'calepinage', texte: 'Calepinage', nom: calepinageNom ? `Calepinage — ${calepinageNom}` : undefined, agir: onCalepinage, refus: calepinageRefus },
   ].filter(Boolean)
@@ -156,7 +157,7 @@ export default function ChiffresDossier({
         ))}
       </div>
       {gestes.filter((g) => g.refus).map((g) => (
-        <p key={g.cle} id={`${id}-${g.cle}`} className="lw-chiffres-refus">{g.refus}</p>
+        <p key={g.cle} id={`${id}-${g.cle}`} className="lw-chiffres-refus">{g.dit ?? g.refus}</p>
       ))}
     </div>
   )

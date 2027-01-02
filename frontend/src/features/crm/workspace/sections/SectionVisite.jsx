@@ -160,7 +160,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           source principale. Libellés INCHANGÉS (fieldLabels.js les référence
           par leur texte exact — les garder identiques évite toute
           divergence avec le message d'erreur qui les nomme). */}
-      <p className="mt-3 text-xs font-semibold text-muted-foreground">Champs manuels (repli)</p>
+      <p className="mt-3 text-xs font-semibold text-muted-foreground">Saisie à la main</p>
       <div className="form-row">
         <FormField
           label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}

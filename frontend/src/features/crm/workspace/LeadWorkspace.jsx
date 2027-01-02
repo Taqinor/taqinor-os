@@ -30,8 +30,9 @@ import { useRaisonFroid } from '../useRaisonFroid'
 import { useConfirmerRecul } from '../confirmRecul'
 import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
+import useUnMessageDePanne from './useUnMessageDePanne'
 import { schedulePrefetch } from './leadPrefetch'
-import { getField, leadOppose, usersAvecResponsable } from './draftCore'
+import { dirtyKeys, getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { contactDuLead, refusWhatsApp } from './contactLead'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { libelleSection, libelleChamp } from './fieldLabels'
@@ -161,12 +162,23 @@ function Fiche({
   const { errors, setErrors, setFromResponse, clearField } = useServerFieldErrors()
   // ALEA18 — un autosave réussi efface l'erreur périmée des champs écrits.
   const onFieldsSaved = useCallback((keys) => { keys.forEach(clearField) }, [clearField])
+  // D3 — un refus s'ajoute à ceux des champs pas encore corrigés.
+  const onFieldErrors = useCallback((data) => setFromResponse(data, { cumul: true }), [setFromResponse])
   const draft = useLeadDraft(lead, {
-    mode, currentUserId, onSaved, onFieldErrors: setFromResponse, onFieldsSaved, conflitsMontres: true,
+    mode, currentUserId, onSaved, onFieldErrors, onFieldsSaved, conflitsMontres: true,
   })
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
   } = draft
+  useUnMessageDePanne(state.panne, draft.etatEnregistrement)
+  // D5 — un champ revenu à la valeur enregistrée (GPS vidé) n'a plus d'erreur, même si un autre reste refusé.
+  const salesRef = useRef([])
+  useEffect(() => {
+    if (mode !== 'edit') return
+    const sales = dirtyKeys(state)
+    salesRef.current.filter((k) => !sales.includes(k)).forEach(clearField)
+    salesRef.current = sales
+  }, [mode, state, clearField])
   // L5F-212 — numéros et doublons en direct : une fois pour toute la fiche
   // (rail, section contact, barre-pouce).
   const contact = contactDuLead(state)
@@ -218,7 +230,11 @@ function Fiche({
   const { historique, historiqueNonLu, refreshHistorique } = useHistoriqueLead(leadId, mode)
   // L5F-216 — le lead qui a une étape de suivi ouverte (dit par le panneau).
   const [etapeOuverte, setEtapeOuverte] = useState(null)
-  const noterEtape = useCallback((id, ouverte) => setEtapeOuverte(ouverte ? id : null), [])
+  const [etapeAuPanneau, setEtapeAuPanneau] = useState(null)
+  const noterEtape = useCallback((id, ouverte, etapeId) => {
+    setEtapeOuverte(ouverte ? id : null)
+    setEtapeAuPanneau(etapeId)
+  }, [])
 
   // ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — un autosave RÉUSSI (« Relance le »,
   // responsable, tout champ suivi) écrit côté serveur une entrée de chatter
@@ -623,6 +639,8 @@ function Fiche({
                   onOpposition: (bloquer) => onAction('opposition', bloquer),
                   // Une seule fois : sous la prochaine action (fiche d'exemple) ou par « Reporter ».
                   sansRelance: !!state.server?.exemple || etapeOuverte === leadId,
+                  // N° 9 — la touche montrée par le panneau n'est pas relistée par la frise.
+                  etapeAuPanneau: etapeOuverte === leadId ? etapeAuPanneau : null,
                 },
               }}
             />
