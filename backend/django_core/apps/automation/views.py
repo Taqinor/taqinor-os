@@ -8,7 +8,9 @@
 Tout est scopé à la société (TenantMixin) ; la société et l'acteur sont posés
 côté serveur, jamais lus du corps de requête.
 """
+import json
 
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_view, inline_serializer,
@@ -640,27 +642,29 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
         payload = request.data.get('payload') or {}
         if hasattr(payload, 'dict'):  # QueryDict (multipart) -> dict
             payload = payload.dict()
+        if isinstance(payload, str):  # envoi avec un fichier : objet en texte
+            try:
+                payload = json.loads(payload)
+            except ValueError:
+                payload = None
         if not isinstance(payload, dict):
             return Response(
                 {'payload': ['Objet attendu.']},
                 status=status.HTTP_400_BAD_REQUEST)
         file = request.FILES.get('file')
         try:
-            req = services.submit_request(
-                request_type=req_type, demandeur=request.user,
-                company=company, payload=payload,
-                has_attachment=bool(file))
+            # Un fichier refusé ne laisse pas une demande sans sa pièce.
+            with transaction.atomic():
+                req = services.submit_request(
+                    request_type=req_type, demandeur=request.user,
+                    company=company, payload=payload,
+                    has_attachment=bool(file))
+                if file:
+                    services.attach_file(
+                        req, file, user=request.user, company=company)
         except services.ApprovalError as exc:
             return Response(
                 {'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-        if file:
-            try:
-                services.attach_file(
-                    req, file, user=request.user, company=company)
-            except services.ApprovalError as exc:
-                return Response(
-                    {'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(
             self.get_serializer(req).data, status=status.HTTP_201_CREATED)

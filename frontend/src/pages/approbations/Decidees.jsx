@@ -8,6 +8,9 @@ import { aUnMontant, cleDe, jourEnMots, nomDe, titreDe } from './mots'
 /* Onglet « Décidées » : les décisions déjà prises (`?vue=decidees`, 60 jours
    côté serveur), dans l'ordre servi. Lecture seule. */
 
+// Leurs propriétaires ne servent pas encore ces décisions (ACHT2038, ASEC102).
+const ABSENTES = 'Les demandes d’achat et les circuits décidés n’y figurent pas encore.'
+
 // « par Karim au nom de Reda » ; chaque morceau non servi est omis.
 function auteur(r) {
   const par = nomDe(r.decide_par)
@@ -27,12 +30,12 @@ export default function Decidees() {
   }
   if (lignes.length === 0) {
     return <EmptyState icon={Inbox} title="Aucune décision récente"
-                       description="Les décisions prises apparaîtront ici." />
+                       description={`Les décisions prises apparaîtront ici. ${ABSENTES}`} />
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">Les décisions déjà prises, la plus récente d’abord.</p>
+      <p className="text-sm text-muted-foreground">Les décisions déjà prises, la plus récente d’abord. {ABSENTES}</p>
       <ul className="flex flex-col gap-2">
         {lignes.map((r) => {
           const refusee = r.etat === 'refusee'

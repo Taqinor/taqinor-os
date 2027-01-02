@@ -691,6 +691,33 @@ describe('ApprobationsPage — L5 H4/H6 quatre onglets et boutons selon le droit
       request_type: '4', payload: { date_debut: '2027-01-12', motif: 'Mariage' } }))
   })
 
+  it('« Nouvelle demande » joint le justificatif, exigé quand le type l’exige', async () => {
+    automationApi.getApprovalRequestTypes.mockResolvedValueOnce({ data: { results: [] } })
+    automationApi.getApprovalRequestTypes.mockResolvedValueOnce({ data: { results: [{
+      id: 5, nom: 'Note de frais', enabled: true, piece_jointe_obligatoire: true }] } })
+    automationApi.createApprovalRequest.mockResolvedValue({ data: {} })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle demande' }))
+    const boite = within(await screen.findByRole('dialog'))
+    fireEvent.change(await boite.findByRole('combobox', { name: 'Type de demande' }), { target: { value: '5' } })
+    expect(boite.getByRole('button', { name: 'Soumettre' })).toBeDisabled()
+    const recu = new File(['x'], 'recu.png', { type: 'image/png' })
+    fireEvent.change(boite.getByLabelText(/Pièce jointe/), { target: { files: [recu] } })
+    fireEvent.click(boite.getByRole('button', { name: 'Soumettre' }))
+    await waitFor(() => expect(automationApi.createApprovalRequest).toHaveBeenCalledWith({
+      request_type: '5', payload: {}, fichier: recu }))
+  })
+
+  it('« Mes demandes » et « Décidées » disent ce qu’elles ne montrent pas', async () => {
+    serveurAvecVues({ a_decider: [], mes_demandes: [], decidees: [] })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+    expect(await screen.findByText(/quitte cette liste une fois décidé/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Décidées' }))
+    expect(await screen.findByText(/circuits décidés n’y figurent pas encore/)).toBeInTheDocument()
+  })
+
   it('un type se crée avec des cases, sans mot-clé à connaître', async () => {
     automationApi.saveApprovalRequestType.mockResolvedValue({ data: {} })
     renderAt('/approbations')

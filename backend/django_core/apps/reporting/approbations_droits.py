@@ -11,6 +11,7 @@ par source, que les deux réponses sont la même.
 Une seule requête par source, plus une lecture des réglages : le nombre de
 requêtes ne dépend pas du nombre de demandes."""
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 from core import passe_outre
 
@@ -20,6 +21,10 @@ MOTIF_PROPRE_DEMANDE = (
     'Vous avez fait cette demande : une autre personne doit la décider.')
 MOTIF_AUTRE_APPROBATEUR = (
     'Une autre personne est désignée pour décider cette demande.')
+MOTIF_DROIT_DOCUMENT = (
+    'Votre rôle ne permet pas de décider un document.')
+MOTIF_DOCUMENT_NON_VISIBLE = (
+    "Ce document est dans un dossier que vous ne pouvez pas ouvrir.")
 MOTIF_DROIT_ACHAT = (
     "Votre rôle ne permet pas de décider une demande d'achat.")
 
@@ -52,6 +57,7 @@ class Decideur:
         self.directeur = passe_outre.est_directeur(user)
         self._separation_achats = None
         self._delegants = None
+        self._documents = None
 
     def delegants(self):
         """Les comptes absents qu'il remplace en ce moment (H5)."""
@@ -59,6 +65,26 @@ class Decideur:
             from apps.automation.selectors import delegants_actifs
             self._delegants = delegants_actifs(self.user)
         return self._delegants
+
+    def droit_documents(self):
+        """Le droit de la route de la GED elle-même (``approuver`` /
+        ``rejeter``) : un rôle qui ÉCRIT dans les documents."""
+        from authentication.permissions import IsResponsableOrAdmin
+        return IsResponsableOrAdmin().has_permission(
+            SimpleNamespace(user=self.user, method='POST'),
+            SimpleNamespace(permission_module='ged'))
+
+    def voit_document(self, document_id):
+        """Une lecture pour toute la file : les documents en attente qu'il
+        peut ouvrir."""
+        if self._documents is None:
+            from apps.ged import selectors as ged_selectors
+            self._documents = set(
+                ged_selectors.documents_visible_to_user(self.user).filter(
+                    pk__in=ged_selectors.demandes_approbation_en_attente(
+                        self.company).order_by().values('document_id'))
+                .values_list('pk', flat=True))
+        return document_id in self._documents
 
     def est(self, user_id):
         return user_id is not None and user_id == self.user.pk
@@ -199,7 +225,13 @@ def _droit_workflow(step, decideur):
 
 def _droit_ged(demande, decideur):
     """``ged.services._assert_peut_decider`` : jamais le demandeur, même
-    administrateur ; sinon l'approbateur désigné, ou un administrateur."""
+    administrateur ; sinon l'approbateur désigné, ou un administrateur. Avant
+    lui, les deux gardes de la route de la GED : un rôle qui écrit dans les
+    documents, et un document que le compte peut ouvrir."""
+    if not decideur.droit_documents():
+        return Droit(False, MOTIF_DROIT_DOCUMENT)
+    if not decideur.voit_document(demande.document_id):
+        return Droit(False, MOTIF_DOCUMENT_NON_VISIBLE)
     if decideur.est(demande.demandeur_id):
         return Droit(False, MOTIF_PROPRE_DEMANDE)
     if (demande.approbateur_id is not None
@@ -217,8 +249,10 @@ def _droit_installations(da, decideur):
     if not (decideur.user.is_responsable
             and _user_has_or_legacy(decideur.user, 'approuver_demande_achat')):
         return Droit(False, MOTIF_DROIT_ACHAT)
-    if decideur.est(da.created_by_id) and decideur.separation_achats():
-        return Droit(False, MOTIF_PROPRE_DEMANDE)
+    if decideur.est(da.created_by_id):
+        if decideur.separation_achats():
+            return Droit(False, MOTIF_PROPRE_DEMANDE)
+        return Droit(True, passe_outre=decideur.directeur)
     return _OUI
 
 

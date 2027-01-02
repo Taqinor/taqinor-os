@@ -503,6 +503,9 @@ def resoumettre(req, *, demandeur, payload=None):
     req.save(update_fields=[
         'payload', 'status', 'decided_by', 'decided_at', 'decision_note',
         'decided_on_behalf_of'])
+    _prevenir_approbateurs(
+        req, f'Demande complétée — « {req.request_type.nom} »',
+        'Elle attend de nouveau votre décision.')
     return req
 
 

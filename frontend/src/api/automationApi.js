@@ -48,8 +48,15 @@ const automationApi = {
   // Demandes (employé soumet, approbateur décide). ?status=pending / ?mine=1.
   getApprovalRequests: (params) =>
     api.get('/automation/approval-requests/', { params }),
-  createApprovalRequest: (data) =>
-    api.post('/automation/approval-requests/', data),
+  // Avec un fichier, le corps part en multipart : les champs y sont un texte JSON.
+  createApprovalRequest: ({ fichier, ...data }) => {
+    if (!fichier) return api.post('/automation/approval-requests/', data)
+    const fd = new FormData()
+    fd.append('request_type', data.request_type)
+    fd.append('payload', JSON.stringify(data.payload || {}))
+    fd.append('file', fichier)
+    return api.post('/automation/approval-requests/', fd)
+  },
   approveApprovalRequest: (id, note) =>
     api.post(`/automation/approval-requests/${id}/approve/`, { note }),
   rejectApprovalRequest: (id, note) =>

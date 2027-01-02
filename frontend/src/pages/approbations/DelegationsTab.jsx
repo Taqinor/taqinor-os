@@ -168,7 +168,7 @@ export default function DelegationsTab() {
           </p>
         ) : (
           <Form onSubmit={create} className="gap-4">
-            <FormSection title="Mon suppléant" description="Pendant la période, il voit et décide les demandes qui m’attendent, sauf les demandes d’achat et les documents pour l’instant.">
+            <FormSection title="Mon suppléant" description="Il est averti. Pendant la période, il voit et décide les demandes qui m’attendent, sauf les demandes d’achat et les documents pour l’instant.">
               <FormField label="Suppléant" required htmlFor="delegation-suppleant">
                 <Select value={suppleant ? String(suppleant) : undefined} onValueChange={setSuppleant}>
                   <SelectTrigger id="delegation-suppleant"><SelectValue placeholder="Choisir un suppléant…" /></SelectTrigger>

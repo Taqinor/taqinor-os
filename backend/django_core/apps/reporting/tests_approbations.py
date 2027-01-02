@@ -1,6 +1,7 @@
 """XKB1 — boîte d'approbations centralisée cross-app (tests + anti-fuite)."""
 import datetime
 from collections import Counter
+from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -205,9 +206,11 @@ class TestApprobationsDecision(ApprobationsBase):
             ChaineApprobationGed, DemandeApprobation, LIFECYCLE_REVUE,
         )
         a1 = User.objects.create_user(
-            username='adoc185_a1', password='x', company=self.company)
+            username='adoc185_a1', password='x', company=self.company,
+            role_legacy='responsable')
         a2 = User.objects.create_user(
-            username='adoc185_a2', password='x', company=self.company)
+            username='adoc185_a2', password='x', company=self.company,
+            role_legacy='responsable')
         cab = Cabinet.objects.create(company=self.company, nom='Docs chaîne')
         folder = Folder.objects.create(
             company=self.company, cabinet=cab, nom='Entrants chaîne')
@@ -1069,8 +1072,8 @@ class TestDroitEgalDecision(RolesBase):
         rejouée puis annulée."""
         from apps.reporting import approbations
         acceptees = set()
-        for source, lire in approbations._SOURCE_LOADERS.items():
-            for it in lire(self.company):
+        for source in approbations.SOURCES:
+            for it in approbations._lignes_en_attente(source, self.company):
                 with transaction.atomic():
                     resp = self._decider_seule(
                         compte, source, it['id'], decision)
@@ -1134,8 +1137,8 @@ class TestDroitEgalDecision(RolesBase):
         from apps.reporting import approbations
         attendu = {
             (source, it['id'])
-            for source, lire in approbations._SOURCE_LOADERS.items()
-            for it in lire(self.company)}
+            for source in approbations.SOURCES
+            for it in approbations._lignes_en_attente(source, self.company)}
         voient_tout = set()
         for nom, compte in self.comptes.items():
             resp = self._api(compte).get(self._url())
@@ -1293,7 +1296,7 @@ class TestDroitEgalDecision(RolesBase):
         from apps.reporting import approbations
         items = [{'source': source, 'id': it['id']}
                  for source in ('automation', 'demande_libre', 'workflow')
-                 for it in approbations._SOURCE_LOADERS[source](self.company)]
+                 for it in approbations._lignes_en_attente(source, self.company)]
         resp = self._api(suppleant).post(
             self._url() + 'decider-en-masse/',
             {'items': items, 'decision': 'approuver'}, format='json')
@@ -1485,6 +1488,125 @@ class TestDroitEgalDecision(RolesBase):
         self.assertEqual(self._decider_seule(
             responsable, 'workflow', it['id'], 'refuser').status_code, 200)
 
+    def test_document_meme_droit_que_la_route_de_la_ged(self):
+        """Rôle par rôle : un document sans approbateur désigné se décide dans
+        la boîte exactement quand la route de la GED l'accepte."""
+        from apps.ged.models import APPROBATION_EN_ATTENTE, DemandeApprobation
+        demande = DemandeApprobation.objects.create(
+            company=self.company, demandeur=self.tiers,
+            statut=APPROBATION_EN_ATTENTE,
+            document=Document.objects.create(
+                company=self.company, folder=self.dossier, nom='Libre'))
+        permis = set()
+        for nom, compte in self.comptes.items():
+            with self.subTest(role=nom), transaction.atomic():
+                lignes = self._api(compte).get(self._url()).data['items']
+                boite = self._decider_seule(compte, 'ged', demande.pk).status_code
+                transaction.set_rollback(True)
+            with transaction.atomic():
+                ged = self._api(compte).post(
+                    f'/api/django/ged/demandes-approbation/{demande.pk}/approuver/',
+                    {}, format='json').status_code
+                transaction.set_rollback(True)
+            with self.subTest(role=nom):
+                self.assertEqual(boite == 200, ged == 200, (boite, ged))
+                self.assertEqual(
+                    any(it['peut_decider'] for it in lignes), ged == 200)
+            if ged == 200:
+                permis.add(nom)
+        self.assertIn('Directeur', permis)
+        # Le rôle Technicien écrit dans les documents (``ged_gerer``).
+        self.assertIn('Technicien', permis)
+        for lecteur in ('Utilisateur', 'sans rôle fin, normal'):
+            self.assertIn(lecteur, self.comptes)
+            self.assertNotIn(lecteur, permis)
+
+    def test_document_d_un_dossier_ferme(self):
+        from unittest.mock import patch
+
+        from apps.ged.models import Document as Doc
+        self._demandes(self.tiers, None)
+        with patch('apps.ged.selectors.documents_visible_to_user',
+                   return_value=Doc.objects.none()):
+            compte = self.comptes['sans rôle fin, responsable']
+            lignes = self._api(compte).get(self._url()).data['items']
+            self.assertNotIn('ged', {it['source'] for it in lignes})
+            from apps.ged.models import DemandeApprobation
+            self.assertEqual(self._decider_seule(
+                compte, 'ged', DemandeApprobation.objects.first().pk
+            ).status_code, 403)
+
+    def test_ma_file_ne_montre_pas_les_demandes_libres_de_tous(self):
+        ApprovalRequest.objects.create(
+            company=self.company, demandeur=self.tiers,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Note de frais'))
+        for nom in ('Technicien', 'sans rôle fin, normal'):
+            resp = self._api(self.comptes[nom]).get(
+                '/api/django/records/activities/ma-file/')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertNotIn('Note de frais', str(resp.data))
+
+    def test_montant_ambigu_reste_un_texte(self):
+        from apps.reporting.approbations import _montant_demande
+        for ecrit, lu in (
+                ('1 250,50', '1250.50'), ('1250.5', '1250.5'), (1250, '1250'),
+                ('1 250 DH', '1250'), ('1250 mad', '1250'),
+                ('1\u202f250\u00a0Dhs', '1250'),
+                ('1.250', None), ('1,250', None), ('1.250,50', None),
+                ('12 50', None), ('-5', None), ('NaN', None), ('1e3', None),
+                ('environ 300', None), ('', None), (None, None)):
+            with self.subTest(ecrit=ecrit):
+                montant = _montant_demande({'montant': ecrit})
+                self.assertEqual(montant, None if lu is None else Decimal(lu))
+        ApprovalRequest.objects.create(
+            company=self.company, demandeur=self.tiers,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Note de frais'),
+            payload={'montant': '1.250'})
+        (it,) = self._api(self.comptes['Directeur']).get(
+            self._url()).data['items']
+        self.assertIsNone(it['montant'])
+        self.assertIn('1.250', it['detail'])
+
+    def test_piece_jointe_ouverte_par_qui_voit_la_demande(self):
+        from unittest.mock import patch
+
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Attachment
+        type_ = ApprovalRequestType.objects.create(
+            company=self.company, nom='Note de frais',
+            palier_approbateur='responsable')
+        demande, autre = (ApprovalRequest.objects.create(
+            company=self.company, demandeur=self.tiers, request_type=type_)
+            for _ in range(2))
+        piece = Attachment.objects.create(
+            company=self.company, object_id=demande.pk, file_key='l5/x',
+            content_type=ContentType.objects.get_for_model(ApprovalRequest),
+            filename='recu.png', mime='image/png', size=3,
+            uploaded_by=self.tiers)
+        url = self._url() + 'demande_libre/{}/pieces/{}/'
+        ailleurs = User.objects.create_user(
+            username='l5_ailleurs', password='x', role_legacy='admin',
+            company=Company.objects.create(nom='Ailleurs', slug='l5-ailleurs'))
+        with patch('apps.records.storage.fetch_attachment',
+                   return_value=(b'abc', None)):
+            for compte in (self.comptes['sans rôle fin, responsable'],
+                           self.comptes['Directeur'], self.tiers):
+                fiche = self._api(compte).get(
+                    self._url() + f'demande_libre/{demande.pk}/').data
+                self.assertEqual(
+                    [p['url'] for p in fiche['pieces']],
+                    [url.format(demande.pk, piece.pk)])
+                resp = self._api(compte).get(fiche['pieces'][0]['url'])
+                self.assertEqual(resp.content, b'abc')
+            for compte in (self.comptes['Technicien'], ailleurs):
+                self.assertEqual(self._api(compte).get(
+                    url.format(demande.pk, piece.pk)).status_code, 404)
+            self.assertEqual(self._api(self.comptes['Directeur']).get(
+                url.format(autre.pk, piece.pk)).status_code, 404)
+
     def test_passe_outre_du_seul_directeur(self):
         """L'en-tête n'ouvre rien aux autres ; l'Administrateur garde sa
         décision directe, sans la ligne du Directeur."""
@@ -1501,11 +1623,30 @@ class TestDroitEgalDecision(RolesBase):
                         compte, source, it['id'], entete=attendu != {409},
                         motif_passe_outre='Moi').status_code
                     for source in self.SOURCES_PASSE_OUTRE
-                    for it in approbations._SOURCE_LOADERS[source](
-                        self.company)}
+                    for it in approbations._lignes_en_attente(
+                        source, self.company)}
                 self.assertEqual(codes, attendu)
                 self.assertFalse(self._passe_outre_au_journal().exists())
                 transaction.set_rollback(True)
+
+    def test_directeur_sur_son_propre_achat(self):
+        """Un motif écrit et sa ligne au journal, comme les autres sources ;
+        la demande d'achat d'un autre se décide sans rien de plus."""
+        directeur = self.comptes['Directeur']
+        self._demandes(directeur, self.tiers)
+        (sienne,) = self._siennes(directeur, ('installations',))
+        self.assertTrue(sienne['passe_outre'])
+        seule = self._decider_seule(directeur, 'installations', sienne['id'])
+        self.assertEqual(seule.status_code, 409, seule.data)
+        lot = self._api(directeur).post(self._url() + 'decider-en-masse/', {
+            'items': [{'source': 'installations', 'id': sienne['id']}],
+            'decision': 'approuver'}, format='json')
+        self.assertFalse(lot.data['resultats'][0]['ok'])
+        self.assertFalse(self._passe_outre_au_journal().exists())
+        self.assertEqual(self._decider_seule(
+            directeur, 'installations', sienne['id'],
+            motif_passe_outre='Urgence').status_code, 200)
+        self.assertEqual(self._passe_outre_au_journal().count(), 1)
 
     def test_directeur_sur_la_demande_d_un_autre_sans_passe_outre(self):
         directeur = self.comptes['Directeur']

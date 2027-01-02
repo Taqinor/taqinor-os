@@ -635,8 +635,8 @@ class TestFiche(VuesBase):
         ).status_code, 404)
 
     def test_piece_jointe_par_la_route_gardee(self):
-        """Une demande libre : sa pièce ne s'ouvre que pour qui la route la
-        sert ; les autres savent qu'elle existe."""
+        """Une demande libre : sa pièce s'ouvre pour qui voit la demande, par
+        la route de la boîte ; celle des pièces reste à l'administrateur."""
         from django.contrib.contenttypes.models import ContentType
 
         from apps.records.models import Attachment
@@ -647,20 +647,25 @@ class TestFiche(VuesBase):
             company=self.company, object_id=demande.pk, filename='plan.pdf',
             content_type=ContentType.objects.get_for_model(ApprovalRequest),
             file_key='l5/plan', mime='application/pdf')
-        url = f'/api/django/records/attachments/{piece.pk}/download/'
+        commune = f'/api/django/records/attachments/{piece.pk}/download/'
+        url = ('/api/django/reporting/approbations-en-attente/demande_libre/'
+               f'{demande.pk}/pieces/{piece.pk}/')
         for compte, ouvre in ((self.comptes['Directeur'], True),
                               (self.resp_user, False), (self.tiers, False)):
             with self.subTest(compte=compte.username):
                 with mock.patch('apps.records.views.fetch_attachment',
                                 return_value=(b'%PDF', None)):
                     self.assertEqual(
-                        self._api(compte).get(url).status_code == 200, ouvre)
+                        self._api(compte).get(commune).status_code == 200, ouvre)
                 fiche = self._fiche(
                     compte, 'demande_libre', demande.pk).data
                 self.assertEqual(
                     fiche['pieces'],
-                    [{'nom': 'plan.pdf', 'url': url}] if ouvre else [])
-                self.assertEqual(bool(fiche['alertes']), not ouvre)
+                    [{'nom': 'plan.pdf', 'url': url}])
+                with mock.patch('apps.records.storage.fetch_attachment',
+                                return_value=(b'%PDF', None)):
+                    self.assertEqual(
+                        self._api(compte).get(url).status_code, 200)
 
     def test_montant_d_achat_cache(self):
         da = DemandeAchat.objects.create(

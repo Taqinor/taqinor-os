@@ -26,7 +26,8 @@ from .approbations import (
     approbations_en_attente, decider_approbation, decider_en_masse,
     decider_approbation_via_push,
 )
-from .approbations_fiche import demander_complement, fiche_approbation
+from .approbations_fiche import (
+    demander_complement, fiche_approbation, piece_de_la_demande)
 from .kpi_alertes import KpiAlerteViewSet
 from .a_traiter import a_traiter
 from .classeur import ClasseurViewSet
@@ -146,6 +147,8 @@ urlpatterns = [
          name='reporting-approbations-decider-push'),
     path('approbations-en-attente/complement/', demander_complement,
          name='reporting-approbations-complement'),
+    path('approbations-en-attente/demande_libre/<int:pk>/pieces/<int:piece>/',
+         piece_de_la_demande, name='reporting-approbations-piece'),
     path('approbations-en-attente/<str:source>/<int:pk>/', fiche_approbation,
          name='reporting-approbations-fiche'),
     # YSERV13 — contrôle d'intégrité inter-documents (états orphelins).

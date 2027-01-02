@@ -72,6 +72,8 @@ function NouvelleDemande({ onFermer, onEnvoyee }) {
   const [echec, setEchec] = useState(false)
   const [demTypeId, setDemTypeId] = useState('')
   const [demValues, setDemValues] = useState({})
+  const [fichier, setFichier] = useState()
+  const idFichier = useId()
   const [busy, setBusy] = useState(false)
 
   const charger = () => toutes(automationApi.getApprovalRequestTypes)
@@ -80,11 +82,12 @@ function NouvelleDemande({ onFermer, onEnvoyee }) {
   useEffect(() => { charger() }, [])
 
   const selectedType = types?.find((t) => String(t.id) === String(demTypeId))
+  const pieceRequise = Boolean(selectedType?.piece_jointe_obligatoire)
   const soumettre = async () => {
     if (!demTypeId) return
     setBusy(true)
     try {
-      await automationApi.createApprovalRequest({ request_type: demTypeId, payload: demValues })
+      await automationApi.createApprovalRequest({ request_type: demTypeId, payload: demValues, fichier })
       toast.success('Demande soumise.')
       onEnvoyee()
     } catch (err) {
@@ -105,7 +108,7 @@ function NouvelleDemande({ onFermer, onEnvoyee }) {
       footer={(
         <>
           <Button variant="ghost" onClick={onFermer} disabled={busy}>Annuler</Button>
-          <Button onClick={soumettre} disabled={busy || !demTypeId}>Soumettre</Button>
+          <Button onClick={soumettre} disabled={busy || !demTypeId || (pieceRequise && !fichier)}>Soumettre</Button>
         </>
       )}
     >
@@ -130,6 +133,13 @@ function NouvelleDemande({ onFermer, onEnvoyee }) {
             <Champ key={cle} cle={cle} requis={requis} valeur={demValues[cle]}
                    onChange={(valeur) => setDemValues((v) => ({ ...v, [cle]: valeur }))} />
           ))}
+          {selectedType && (
+            <div>
+              <Label htmlFor={idFichier} required={pieceRequise}>Pièce jointe (photo ou PDF)</Label>
+              <Input id={idFichier} type="file" accept="image/*,application/pdf"
+                     onChange={(e) => setFichier(e.target.files?.[0])} />
+            </div>
+          )}
         </div>
       )}
     </ResponsiveDialog>
@@ -327,6 +337,11 @@ export default function MesDemandes() {
           <Plus /> Nouvelle demande
         </Button>
       </div>
+
+      {/* Ces deux sources ne servent que ce qui attend (ACHT2038, ASEC102). */}
+      <p className="text-sm text-muted-foreground">
+        Une demande d’achat ou un circuit quitte cette liste une fois décidé ; les autres demandes y restent.
+      </p>
 
       {etat === 'chargement' ? (
         <Spinner />

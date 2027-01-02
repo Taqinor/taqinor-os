@@ -1046,8 +1046,9 @@ class ApprovalRequestTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.data)
         resp = auth(ap1).post(f'{url}{req_id}/approve/', {}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(recus(ap2, 'approval_requested'), 2)
-        self.assertEqual(recus(ap1, 'approval_requested'), 1)
+        # L5 — la demande complétée attend de nouveau : un avis à chacun.
+        self.assertEqual(recus(ap2, 'approval_requested'), 3)
+        self.assertEqual(recus(ap1, 'approval_requested'), 2)
 
     def test_type_inconnu_404_et_type_illisible_400(self):
         # ENF11 — id bien formé mais inconnu : 404 ; id illisible : 400.
@@ -1698,6 +1699,37 @@ class ZCtr7CategoryOptionsTests(TestCase):
         }, format='multipart')
         self.assertEqual(resp.status_code, 201, resp.data)
 
+    def test_fichier_et_champs_ensemble(self):
+        """L5 (H6) — l'écran envoie les champs en texte JSON à côté du
+        fichier ; un fichier refusé ne laisse aucune demande derrière lui."""
+        from unittest.mock import patch
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        req_type = ApprovalRequestType.objects.create(
+            company=self.co, nom='Note de frais', enabled=True,
+            champs_requis=['montant'], piece_jointe_obligatoire=True)
+
+        def envoyer(payload, rendu):
+            with patch('apps.records.storage.store_attachment',
+                       return_value=rendu):
+                return auth(self.employe).post(
+                    '/api/django/automation/approval-requests/', {
+                        'request_type': req_type.pk, 'payload': payload,
+                        'file': SimpleUploadedFile('r.pdf', b'%PDF-1.4')},
+                    format='multipart')
+
+        refuse = envoyer('{"montant": "250"}', (None, 'Fichier refusé.'))
+        self.assertEqual(refuse.status_code, 400, refuse.data)
+        self.assertEqual(ApprovalRequest.objects.count(), 0)
+        for illisible in ('[1]', 'x'):
+            self.assertEqual(envoyer(illisible, ({}, None)).status_code, 400)
+        envoye = envoyer('{"montant": "250"}', ({
+            'file_key': 'l5/r', 'filename': 'r.pdf', 'size': 8,
+            'mime': 'application/pdf'}, None))
+        self.assertEqual(envoye.status_code, 201, envoye.data)
+        self.assertEqual(
+            ApprovalRequest.objects.get().payload, {'montant': '250'})
+
     def test_champs_config_required_field_rejected_when_empty(self):
         req_type = ApprovalRequestType.objects.create(
             company=self.co, nom='Déplacement', enabled=True,
@@ -1790,6 +1822,12 @@ class ZCtr8InfoRequestedTests(TestCase):
         req.refresh_from_db()
         self.assertEqual(req.status, ApprovalRequest.Status.PENDING)
         self.assertEqual(req.payload['montant'], '500')
+        # Celui qui attendait la réponse apprend qu'elle est là.
+        from apps.notifications.models import Notification
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.admin, title__startswith='Demande complétée').exists())
+        self.assertFalse(Notification.objects.filter(
+            recipient=self.employe, title__startswith='Demande complétée').exists())
 
     def test_resubmit_by_someone_else_denied(self):
         req_type = ApprovalRequestType.objects.create(

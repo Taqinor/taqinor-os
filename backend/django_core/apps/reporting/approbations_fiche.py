@@ -10,12 +10,13 @@ question ; l'écriture est celle d'``automation.services``.
 """
 import datetime
 
+from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
 from rest_framework.decorators import (
-    api_view, parser_classes, permission_classes)
+    api_view, parser_classes, permission_classes, schema)
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
@@ -23,6 +24,7 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole, codes_du_module
 from core import passe_outre
 from core.champs_stricts import ChaineStricte
+from core.openapi_operations import mots_operation
 
 from . import approbations, approbations_vues
 from .approbations import ETAT_EN_ATTENTE
@@ -108,26 +110,19 @@ def _valeur_du_formulaire(cle, valeur):
 def _fiche_demande_libre(req, user):
     from apps.automation.selectors import (
         champs_de_la_demande, pieces_de_la_demande)
-    from apps.records.selectors import nom_lu
+    from apps.records.selectors import document_reserve_au_bureau, nom_lu
 
     # Le montant lisible est déjà sur la ligne.
     lisible = approbations._montant_demande(req.payload) is not None
     champs = [(libelle, _valeur_du_formulaire(cle, valeur))
               for cle, libelle, valeur in champs_de_la_demande(req)
               if not (cle == 'montant' and lisible)]
-    pieces = list(pieces_de_la_demande(req))
-    if not pieces:
-        return {'champs': _champs(*champs)}
-    if user.is_admin_role:
-        return {'champs': _champs(*champs), 'pieces': [
-            {'nom': nom_lu(piece, user) or 'Pièce jointe',
-             'url': f'/api/django/records/attachments/{piece.pk}/download/'}
-            for piece in pieces]}
-    # La route des pièces jointes refuse celles d'une demande libre à tout
-    # autre compte : le dire, plutôt qu'un lien qui ne s'ouvre pas.
-    return {'champs': _champs(*champs), 'alertes': [
-        'Cette demande a une pièce jointe que seul un administrateur peut '
-        'ouvrir.']}
+    return {'champs': _champs(*champs), 'pieces': [
+        {'nom': nom_lu(piece, user) or 'Pièce jointe',
+         'url': '/api/django/reporting/approbations-en-attente/'
+                f'demande_libre/{req.pk}/pieces/{piece.pk}/'}
+        for piece in pieces_de_la_demande(req)
+        if not document_reserve_au_bureau(piece, user)]}
 
 
 def _fiche_ged(demande, user):
@@ -317,6 +312,7 @@ _FICHE_REPONSE = inline_serializer('ApprobationsFicheReponse', {
 @extend_schema(responses={200: _FICHE_REPONSE, 404: OpenApiTypes.OBJECT})
 @api_view(['GET'])
 @permission_classes([IsAnyRole])
+@schema(mots_operation(get='fiche'))
 def fiche_approbation(request, source, pk):
     """``GET reporting/approbations-en-attente/<source>/<id>/`` : la ligne,
     ``champs``, ``message``, ``pieces``, ``alertes``, ``historique`` et
@@ -325,6 +321,35 @@ def fiche_approbation(request, source, pk):
     if servie is None:
         raise NotFound(INTROUVABLE)
     return Response(servie)
+
+
+@extend_schema(responses={(200, '*/*'): OpenApiTypes.BINARY})
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+@schema(mots_operation(get='piece'))
+def piece_de_la_demande(request, pk, piece):
+    """``GET …/demande_libre/<id>/pieces/<piece>/`` (H6) : la pièce jointe,
+    pour qui voit la demande (celui qui décide, son suppléant, le demandeur).
+    404 pour tout autre, et pour une pièce d'une autre demande."""
+    from apps.automation.selectors import pieces_de_la_demande
+    from apps.records.selectors import document_reserve_au_bureau, nom_lu
+    from apps.records.storage import fetch_attachment
+
+    user = request.user
+    demande = (_trouver(user, 'demande_libre', pk)[0]
+               if user.company_id and pk <= _ID_MAX else None)
+    jointe = (pieces_de_la_demande(demande).filter(pk=piece).first()
+              if demande is not None and piece <= _ID_MAX else None)
+    if jointe is None or document_reserve_au_bureau(jointe, user):
+        raise NotFound(INTROUVABLE)
+    contenu, erreur = fetch_attachment(jointe.file_key)
+    if erreur:
+        raise NotFound(erreur)
+    nom = (nom_lu(jointe, user) or 'fichier').replace('"', '')
+    return HttpResponse(
+        contenu, content_type=jointe.mime or 'application/octet-stream',
+        headers={'Content-Disposition': f'inline; filename="{nom}"',
+                 'X-Content-Type-Options': 'nosniff'})
 
 
 # ── Demander un complément ─────────────────────────────────────────────────

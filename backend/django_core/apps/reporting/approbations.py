@@ -29,8 +29,9 @@ EXCLUSIVEMENT via leurs services. Jamais d'import de ``models``/``views``
 d'une autre app (contrat import-linter). ``core`` est fondation, importable
 directement (``core.workflow``)."""
 import datetime
+import re
 from bisect import bisect_right
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from functools import partial
 
 from django.core.exceptions import PermissionDenied
@@ -89,16 +90,22 @@ def _ligne_automation(approval):
     }
 
 
+_MONTANT_SUR = re.compile(
+    r'(?P<entier>\d{1,12}|\d{1,3}(?: \d{3}){1,3})(?:[.,](?P<decimales>\d{1,2}))?'
+    r'(?: ?(?:dhs?|mad))?', re.IGNORECASE | re.ASCII)
+
+
 def _montant_demande(payload):
     """Le montant écrit par le demandeur, ou ``None`` s'il n'y en a pas de
     lisible (champ libre du formulaire)."""
-    # « 1 250,50 », comme on l'écrit en français.
-    texte = ''.join(str((payload or {}).get('montant')).split())
-    try:
-        montant = Decimal(texte.replace(',', '.'))
-    except InvalidOperation:
+    # « 1 250,50 DH » se lit ; « 1.250 » peut dire mille deux cent cinquante
+    # ou un et quart : il reste un texte, jamais un nombre deviné.
+    texte = ' '.join(str((payload or {}).get('montant')).split())
+    lu = _MONTANT_SUR.fullmatch(texte)
+    if lu is None:
         return None
-    return montant if montant.is_finite() else None
+    return Decimal(lu['entier'].replace(' ', '')
+                   + '.' + (lu['decimales'] or '0'))
 
 
 def _detail_demande(req):
@@ -112,7 +119,7 @@ def _detail_demande(req):
         str(valeur) if cle == 'tiers'
         else f'{libelle} : {_valeur_du_formulaire(cle, valeur)}'
         for cle, libelle, valeur in champs_de_la_demande(req)
-        if cle != 'montant']
+        if cle != 'montant' or _montant_demande(req.payload) is None]
     return Truncator(' · '.join(textes)).chars(120) or None
 
 
@@ -209,9 +216,15 @@ def _lignes_en_attente(source, company):
             in approbations_droits.objets_en_attente(source, company)]
 
 
-# L'ordre des clés est publié au schéma (``SourceApprobationEnum``).
+#: Les sources de la boîte.
+SOURCES = tuple(_LIGNES)
+
+# Lu par « Ma file » (``records``), qui compte chaque ligne SANS regarder qui
+# peut la décider (ASEC101). Les demandes libres n'y entrent pas d'ici là :
+# chacun, le demandeur compris, y verrait celles de tous.
 _SOURCE_LOADERS = {
-    source: partial(_lignes_en_attente, source) for source in _LIGNES}
+    source: partial(_lignes_en_attente, source) for source in SOURCES
+    if source != 'demande_libre'}
 
 
 def nom_de(compte):
@@ -517,8 +530,8 @@ def approbations_en_attente(request):
     source_filter = (
         request.query_params.get('source')
         or request.query_params.get('categorie'))
-    sources = ([source_filter] if source_filter in _SOURCE_LOADERS
-               else list(_SOURCE_LOADERS))
+    sources = ([source_filter] if source_filter in SOURCES
+               else list(SOURCES))
 
     items = _lignes_de_la_vue(vue, request.user, sources, voit_tout)
     items = _enrichir_urgence(items, company)
@@ -574,7 +587,7 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
     if company is None:
         return 403, {'detail': 'Accès refusé.'}
 
-    if source not in _SOURCE_LOADERS:
+    if source not in SOURCES:
         return 400, {'detail': 'Source inconnue.'}
     if decision not in ('approuver', 'refuser'):
         return 400, {'detail': 'Décision invalide.'}
@@ -622,6 +635,10 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
                        .filter(id=obj_id).first())
             if demande is None:
                 return 404, {'detail': 'Introuvable.'}
+            droit = approbations_droits.droit_sur(
+                source, demande, approbations_droits.Decideur(user))
+            if not droit.peut:
+                return 403, {'detail': droit.motif}
             if approve:
                 ged_services.avancer_chaine_approbation_ged(
                     demande, user=user, commentaire=motif)
@@ -636,6 +653,8 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
                   .filter(id=obj_id).first())
             if da is None:
                 return 404, {'detail': 'Introuvable.'}
+            objet = da
+            droit = _droit_avec_accord(source, objet, user, request)
             installations_services.decider_demande_achat(
                 da, approuver=approve, user=user, motif_refus=motif)
 
@@ -691,14 +710,14 @@ REFUS_AVEC_MOTIF = {EXTENSION_CORPS_RESSERRE: {'anyOf': [
 
 class DeciderApprobationSerializer(_MotifDeRefusMixin,
                                    drf_serializers.Serializer):
-    source = drf_serializers.ChoiceField(choices=sorted(_SOURCE_LOADERS))
+    source = drf_serializers.ChoiceField(choices=sorted(SOURCES))
     id = drf_serializers.IntegerField(min_value=1, max_value=2147483647)
     decision = champ_choix(['approuver', 'refuser'])
     motif = ChaineStricte(required=False, allow_blank=True)
 
 
 class _ItemDecisionSerializer(drf_serializers.Serializer):
-    source = drf_serializers.ChoiceField(choices=sorted(_SOURCE_LOADERS))
+    source = drf_serializers.ChoiceField(choices=sorted(SOURCES))
     id = drf_serializers.IntegerField(min_value=1, max_value=2147483647)
 
 
