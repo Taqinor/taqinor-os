@@ -109,3 +109,115 @@ Ces noms sont relevés par `grep` dans les fichiers de cette branche.
 - `lint-imports` : « Contracts: 23 kept, 0 broken ».
 - `check_forme_code` : ÉCHEC, 2 constats `FICHIER_MUR` (les deux fichiers nommés plus haut, à citer sur les lignes de tâche).
 - `scripts/garde_rendu.py` : jamais lancé.
+
+---
+
+# Deuxième tour (02/01/2027) : ACAL1720 serveur, plan de pose serré, L96F-6, L96F-5
+
+`origin/lot97/cloud-b-ecran` (`d98efc8f18`) fusionnée d'abord dans la branche (commit de fusion `579c01c1aa`). Toujours aucune PR, rien de coché.
+
+Commande de test, la même partout : `python manage.py test <modules> --keepdb` sur une base locale sans migrations (script `t.sh` de la session). PVGIS et MinIO ne sont pas joignables ici.
+
+| Point | Commit |
+|---|---|
+| 1. ACAL1720, côté serveur | `2d4f93cdb9` |
+| 2. Plan de pose en Paysage (G1) | `096cde8a2f`, puis `217ee0bccc` (lignes trop longues, sans changement de comportement) |
+| 3. L96F-6 | `1cb1213db9` |
+| L96F-5 | `a9602078bb` |
+
+## 5. ACAL1720, côté serveur (`2d4f93cdb9`)
+
+- `contract_samples/roof_layout_v2.schema.json` déclare `memoireNumerotation` : par pan, emplacement → numéro entier ≥ 1. Un numéro faux est refusé en nommant le champ (`memoireNumerotation.<pan>.<emplacement>`).
+- `services/layout.py` : la clé est rangée avec `plafondsNumerotation` dans `CLES_VOLATILES` (hors des empreintes). `avec_plafonds_gardes` la garde quand une version restaurée ou une variante retenue remplace le document : la mémoire de l'entrant, complétée de celle du document remplacé (qui fait foi à place égale), pour les seuls pans de l'entrant et sans aucun numéro qu'il pose.
+
+**Ce que le test serveur prouve, et ce qu'il ne prouve pas.** La numérotation elle-même (Paysage → Portrait → Paysage rend les numéros ; 6 panneaux s'impriment 1…6 et non 34…39) est calculée par l'atelier, pas par le serveur : ces deux cas sont dans le test de cloud B (`apps/web/src/scripts/roofPro11/numerotation.test.ts`), que je n'ai pas rejoué. Mes tests prouvent que le serveur accepte la clé, ne bouge aucune empreinte et ne la perd pas à la restauration.
+
+**Tests** (`apps/calepinage/tests/test_calx83_numerotation.py::MemoireNumerotationTest`, plus `test_acal_empreinte_document.py` et `test_acal_garde_empreintes.py`).
+
+Rouge avant : `python manage.py test apps.calepinage.tests.test_calx83_numerotation apps.calepinage.tests.test_acal_empreinte_document apps.calepinage.tests.test_acal_garde_empreintes --keepdb`
+
+```
+KeyError: 'memoireNumerotation'
+AssertionError: ImportLayoutRefuse not raised
+FAIL: test_cles_volatiles_nommees
+FAIL: test_classement_coherent_avec_les_constantes (cle='memoireNumerotation')
+Ran 50 tests in 4.643s
+FAILED (failures=6, errors=2)
+```
+
+Vert après : `Ran 50 tests in 4.446s — OK`. Voisins (`test_services_variantes`, `test_acal_restauration_reversible`, `test_cal216_import_export`, `test_cal223_contrats`, `test_acal_empreinte_simulation`) : `Ran 126 tests in 49.557s — OK`.
+
+**Limite.** À la restauration, les numéros des panneaux POSÉS du document remplacé ne deviennent pas des entrées de mémoire : ils restent couverts par le plafond (jamais redonnés à une autre place), mais ne reviennent pas à leur place d'origine. Je ne recalcule pas la clé d'emplacement de l'atelier côté serveur.
+
+## 6. Plan de pose en Paysage, constat G1 (`096cde8a2f`, `217ee0bccc`)
+
+Je n'ai pas trouvé de fiche « G1 » dans `lot96/preuves/L96G-*.md` ; j'ai reproduit le défaut sur un pan de 72 panneaux en Paysage.
+
+**Cause.** Numéros (corps 3 mm, décalés de 3,4 mm hors de la flèche) et signes « + » / « − » (3,6 mm, au-dessus du centre) ont une taille fixe sur la feuille. À l'échelle d'un plan de 72 panneaux en Paysage, un module fait 16 × 9 mm : ils en sortent.
+
+**Correction** (`services/planche_pan.py`, rien dans `planche.py`). Quand un numéro ou un signe sortirait de son module, toute la feuille est écrite serrée : numéro centré sur son fond (au-dessus de la flèche), corps réduit si le module l'exige, « + » à gauche du numéro et « − » à droite (au-dessus si la largeur manque). Une feuille où tout tenait déjà garde son dessin d'avant, au caractère près.
+
+**Test** : `apps/calepinage/tests/test_cal211_plan_pose.py::NumerosLisiblesSousLesFlechesTest::test_g1_paysage_chaque_numero_et_chaque_signe_tient_dans_son_panneau`. Il mesure, pour 72 panneaux numérotés 1…72 puis 91…162, que la boîte de chaque numéro, de chaque fond et de chaque signe est dans un panneau, et qu'aucune n'en recouvre une autre.
+
+Rouge avant : `python manage.py test apps.calepinage.tests.test_cal211_plan_pose -k test_g1_paysage --keepdb` → 156 fois `AssertionError: False is not true : hors de tout panneau`, `FAILED`.
+
+Vert après : `python manage.py test apps.calepinage.tests.test_cal211_plan_pose --keepdb` → `Ran 88 tests in 3.405s — OK`. `test_acal_empreinte_livrable` vert dans la même passe (`Ran 100 tests — OK` pour les deux modules).
+
+J'ai regardé une image de la feuille rendue (72 panneaux, 91…162) : numéros et signes sont dans les panneaux et lisibles.
+
+**Non vérifié.** Le PDF réel d'un dossier (le 1399 du relecteur). Le plan de câblage (`documents/plan_cablage.py`) utilise les mêmes tailles fixes et n'est pas corrigé : hors de la demande.
+
+## 7. L96F-6 : `devis_lie.a_jour` avec un matériel différent (`1cb1213db9`)
+
+**Cause.** `a_jour` est la règle de ventes (pose, câblage, chiffres). La question « Le calepinage et le devis en brouillon ne portent pas les mêmes éléments » vient d'un autre calcul (`arbitrage_devis`), que `a_jour` ne lisait pas.
+
+**Correction.** `arbitrage_devis.a_jour_et_ecart` : pour un brouillon dont ventes dit « à jour », `a_jour` devient faux tant qu'un article diffère (onduleur, panneau, batterie, pompe, variateur : tous les articles de la question, pas la batterie seule). Servi aux deux endroits :
+- `contexte.devis_lie.a_jour` (contexte de conception) ;
+- `resultat.conception.devis_lie.a_jour`, avec la phrase de la question dans `ecart` quand ventes n'en dit aucune.
+
+Un verdict faux ou inconnu de ventes, un devis envoyé ou signé : servis tels quels. Contrat `calepinage_design_context.json` : note `l96f6_note` ajoutée (commit du rapport). Aucun champ neuf : l'écran n'a rien à changer.
+
+**Test** : `apps/calepinage/tests/test_api_equipements.py::EcartsAvecLeDevisTest::test_l96f6_un_brouillon_qui_porte_un_autre_materiel_n_est_pas_a_jour`. Le cas joué est un écart d'ONDULEUR (le jeu d'essai de la classe), pas de batterie : la règle est la même pour tous les articles, mais l'écart de batterie du dossier 1392 n'est pas rejoué.
+
+Rouge avant : `python manage.py test apps.calepinage.tests.test_api_equipements -k l96f6 --keepdb` → `AssertionError: True is not False`, `FAILED (failures=1)`.
+
+Vert après : `python manage.py test apps.calepinage.tests.test_api_equipements --keepdb` → `Ran 35 tests in 5.499s — OK`.
+
+**Coût.** Sur `resultat/` et le contexte, un brouillon « à jour » paie maintenant la comparaison des lignes du devis. Les tests de budget de requêtes de la suite calepinage sont restés verts (voir plus bas) ; je n'ai pas mesuré le nombre de requêtes ajoutées.
+
+## 8. L96F-5 : la carte « Tailles » d'un brouillon (`a9602078bb`)
+
+Un seul fichier de logique : `apps/ventes/views/devis_etudes.py::_offres_tailles_reponse`. Pour un devis en brouillon, l'étude rangée est rafraîchie avant la lecture (`rafraichir_etudes_du_devis`, sans forcer : rien n'est réécrit quand elle est déjà à jour). Un devis envoyé ou signé n'est jamais rafraîchi.
+
+**Test** : `apps/ventes/tests/test_pvuni_verite_unique_calepinage.py::ApercuDeuxTaillesTest::test_l96f5_la_carte_tailles_d_un_brouillon_range_avant_la_regle_relit_son_etude`. Envoyé : la carte garde 5 514 et `etude_params` ne change pas d'un octet. Brouillon : la carte donne le chiffre de l'aperçu.
+
+Rouge avant : `python manage.py test apps.ventes.tests.test_pvuni_verite_unique_calepinage -k l96f5 --keepdb` → `AssertionError: 5514 not greater than 5514`, `FAILED (failures=1)`.
+
+Vert après : même commande → `Ran 1 test in 10.062s — OK`.
+
+Les 9 modules de test de ventes qui touchent `offres-tailles` : `Ran 453 tests in 1597.768s — FAILED (errors=1)`. Le seul rouge est `test_contrat_override_parcours.RenduPdfReelTests.test_le_pdf_est_rendu_avec_le_scenario_surcharge`, déjà rouge au premier tour sans mes changements.
+
+**Limites.** Le PDF n'est pas rafraîchi à sa lecture : seul l'écran des tailles l'est (une fois la carte ouverte, l'étude rangée est à jour, donc le PDF suivant aussi). Cette lecture écrit maintenant en base pour un brouillon périmé : c'est la décision demandée.
+
+## Suite large du deuxième tour
+
+`python manage.py test apps.calepinage apps.ventes.tests.test_pvuni_verite_unique_calepinage apps.ventes.tests.test_pv78_conception_lead --keepdb --parallel 3`, lancée avec les points 1, 2 et 3 en place (le code de L96F-5 a été écrit pendant qu'elle tournait ; son test a été joué à part) :
+
+```
+Ran 9941 tests in 1640.060s
+FAILED (failures=70, errors=5, skipped=1)
+```
+
+75 rouges : 74 sont dans la base connue de la branche. Le 75e, `test_acal_horizon_document.ProfilDuDocumentTest.test_simulation_accepte_le_profil_du_document`, est l'instable déjà signalé au lot 96 ; rejoué seul : `Ran 11 tests in 0.128s — OK`.
+
+## Contrôles de la dernière passe (tête `a9602078bb`)
+
+- `flake8` sur les fichiers touchés : propre.
+- `check_test_placement` : « OK — placement des tests conforme ».
+- `bandit` : sans constat.
+- `check_openapi_schema` : « OK : aucun avertissement de schema hors base ».
+- `lint-imports` : « Contracts: 23 kept, 0 broken ».
+- `check_forme_code` : ÉCHEC, 6 constats `FICHIER_MUR`. Deux sont les miens du premier tour (`etude_ci.py`, `EtapeResultats.test.jsx`) ; les quatre autres viennent de la branche de cloud B fusionnée (`obstaclesUi.test.ts`, `calepinage-mesures-ecran.spec.js`, `calepinage-parcours.spec.js`, `PanneauProduction.test.jsx`). Aucun fichier du deuxième tour n'y figure.
+- `scripts/garde_rendu.py` : jamais lancé.
+
+Rien de ce deuxième tour n'a été vu à l'écran.
