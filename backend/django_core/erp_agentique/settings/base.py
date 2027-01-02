@@ -1122,6 +1122,7 @@ SPECTACULAR_SETTINGS = {
         'SourcePertesEnum': 'apps.calepinage.services.pertes_politique.SOURCES_ADMISES',
         # Clés de `_SOURCE_LOADERS` (déjà triées : le ChoiceField les trie).
         'SourceApprobationEnum': 'apps.reporting.approbations._SOURCE_LOADERS',
+        'SourceBoiteApprobationsEnum': 'apps.reporting.approbations.SOURCES',
         'TypeInstallationLeadEnum': 'apps.crm.models.Lead.TypeInstallation',
         'TypeInstallationChantierEnum':
             'apps.installations.models_installation.Installation.TypeInstallation',

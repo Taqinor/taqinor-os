@@ -940,7 +940,7 @@ function EcranDevis({
     verdictBatterieServeur, batterieInvendableServeur, conseilSansServi,
     apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec,
     apercuPaybackSansJamais, apercuPaybackAvecJamais,
-    signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent, apercuAvecAbsent, champVille,
+    signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent, apercuAvecAbsent, apercuAvecIndisponible, champVille,
   } = useApercuEtude({
     lines, kwpLignes, kwpAvec, realBillMode, realBillKwh,
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
@@ -1954,7 +1954,7 @@ function EcranDevis({
           verdictBatterieServeur={verdictBatterieServeur} apercuEcoAvec={apercuEcoAvec}
           apercuPaybackAvecJamais={apercuPaybackAvecJamais} apercuPaybackAvec={apercuPaybackAvec} apercuPaybackAvecAbsent={apercuPaybackAvecAbsent}
           capaciteBatterieInconnue={capaciteBatterieInconnue} facturesSaisies={facturesLues}
-          chartData={chartData} apercuAvecAbsent={apercuAvecAbsent} leadId={leadId}
+          chartData={chartData} apercuAvecAbsent={apercuAvecAbsent} apercuAvecIndisponible={apercuAvecIndisponible} leadId={leadId}
           editDevis={editDevis} simulationRepliee={simulationRepliee}
           basculerCarte={basculerCarte}
         />
@@ -1969,7 +1969,7 @@ function EcranDevis({
             le chargeur `?edit=` (QJR548). « Appliquer » lit le verdict de
             modifiabilité servi (QJR516). `produits` réutilise le catalogue
             déjà chargé pour « Auto-remplir » (pas de second aller-retour). */}
-        <DevisOffresTailles devisId={editId} modeInstallation={modeInstallation} produits={produits}
+        <DevisOffresTailles devisId={editDevis ? editId : null} modeInstallation={modeInstallation} produits={produits}
                             modifiable={editDevis?.modifiable} versionDevis={editDevis?.updated_at} devis={editDevis} estDirecteur={estDirecteur}
                             onDevisRecompose={rechargerDevisRecompose}
                             onDevisEcrit={armerJeton} />

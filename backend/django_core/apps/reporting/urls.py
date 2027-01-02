@@ -26,7 +26,10 @@ from .approbations import (
     approbations_en_attente, decider_approbation, decider_en_masse,
     decider_approbation_via_push,
 )
+from .approbations_fiche import (
+    demander_complement, fiche_approbation, piece_de_la_demande)
 from .kpi_alertes import KpiAlerteViewSet
+from .a_traiter import a_traiter
 from .classeur import ClasseurViewSet
 from .rapport_builder import RapportDefinitionViewSet
 from .integrity_views import integrite_insight
@@ -130,6 +133,8 @@ urlpatterns = [
     # XSAV8 — conformité SLA + KPI SAV avancés (backlog vieilli, préventif vs
     # correctif, ponctualité des visites, réouvertures si disponibles).
     path('insights/sav-sla/', sav_sla_insight, name='insights-sav-sla'),
+    # L5 accueil — la bande « À traiter » (personnelle).
+    path('a-traiter/', a_traiter, name='reporting-a-traiter'),
     # XKB1 — boîte d'approbations centralisée cross-app.
     path('approbations-en-attente/', approbations_en_attente,
          name='reporting-approbations-en-attente'),
@@ -143,6 +148,12 @@ urlpatterns = [
     path('approbations-en-attente/decider-push/',
          decider_approbation_via_push,
          name='reporting-approbations-decider-push'),
+    path('approbations-en-attente/complement/', demander_complement,
+         name='reporting-approbations-complement'),
+    path('approbations-en-attente/demande_libre/<int:pk>/pieces/<int:piece>/',
+         piece_de_la_demande, name='reporting-approbations-piece'),
+    path('approbations-en-attente/<str:source>/<int:pk>/', fiche_approbation,
+         name='reporting-approbations-fiche'),
     # YSERV13 — contrôle d'intégrité inter-documents (états orphelins).
     path('insights/integrite/', integrite_insight, name='insights-integrite'),
     # ZSAV7 — pivot tickets SAV (dataset core.data_explorer sav_tickets).

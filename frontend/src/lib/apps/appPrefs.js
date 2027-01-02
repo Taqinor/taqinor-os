@@ -95,6 +95,68 @@ export function writeOrder(list) {
   } catch { /* environnement sans window : silencieux */ }
 }
 
+// ── Poste partagé — les listes suivent le COMPTE, pas le navigateur ─────────
+// `PinnedApps` et `AppLauncher` lisent les clés ci-dessus en dur : elles restent
+// donc les clés « courantes ». Au changement de compte, on range les listes
+// sous l'ancien compte et on remet celles du nouveau (ou rien).
+
+/** Compte auquel appartiennent les listes des clés courantes. */
+export const OWNER_KEY = 'taqinor.apps.proprietaire'
+
+// La dernière est le « dernier module visité » (VX11, écrit par Breadcrumbs).
+/** L5 E10 — la bande « À traiter » de l'accueil, masquée par ce compte. */
+export const BANDE_MASQUEE_KEY = 'taqinor.accueil.bandeMasquee'
+export const readBandeMasquee = () => readList(BANDE_MASQUEE_KEY).length > 0
+export const writeBandeMasquee = (masquee) => writeList(BANDE_MASQUEE_KEY, masquee ? ['1'] : [])
+
+const CLES_DU_COMPTE = [PINNED_KEY, RECENT_KEY, ORDER_KEY, 'taqinor.lastModule', BANDE_MASQUEE_KEY]
+
+// Retirer AVANT d'écrire : si l'écriture échoue (quota), la liste est perdue
+// plutôt que laissée au compte suivant.
+function deplacer(s, depuis, vers) {
+  try {
+    const valeur = s.getItem(depuis)
+    s.removeItem(depuis)
+    if (valeur === null) s.removeItem(vers)
+    else s.setItem(vers, valeur)
+  } catch { /* stockage indisponible : rien à déplacer */ }
+}
+
+/**
+ * adopterCompte — à appeler AVANT la première lecture des listes. Le compte est
+ * reconnu à son `username` : juste après la connexion, l'état d'auth ne porte
+ * encore QUE lui (pas d'`id`). Sans propriétaire connu, le compte présent garde
+ * les listes. Même compte : aucune écriture.
+ */
+export function adopterCompte(user) {
+  const compte = String(user?.username ?? user?.id ?? '').trim()
+  const s = storage()
+  if (!s || !compte) return
+  let ancien
+  try {
+    ancien = s.getItem(OWNER_KEY)
+    if (ancien === compte) return
+    s.setItem(OWNER_KEY, compte)
+  } catch {
+    return
+  }
+  if (!ancien) return
+  CLES_DU_COMPTE.forEach((cle) => {
+    deplacer(s, cle, `${cle}:${ancien}`)
+    deplacer(s, `${cle}:${compte}`, cle)
+  })
+  try {
+    sessionStore()?.removeItem(LAST_APP_KEY)
+  } catch { /* pas de retour de focus à effacer */ }
+  // Différé : l'appelant peut être en plein rendu React.
+  queueMicrotask(() => {
+    try {
+      window.dispatchEvent(new CustomEvent('taqinor:pinned-changed'))
+      window.dispatchEvent(new CustomEvent('taqinor:apps-order-changed'))
+    } catch { /* environnement sans window : silencieux */ }
+  })
+}
+
 // ── ODY29 — mémoire de reprise, par app ET par utilisateur ─────────────────
 // Odoo perd l'endroit où vous étiez dès que vous changez d'app. Ici, chaque app
 // se souvient de sa dernière route DE LA SESSION ; la grille peut alors

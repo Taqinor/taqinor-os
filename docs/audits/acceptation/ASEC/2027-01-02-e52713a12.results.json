@@ -1,0 +1,35 @@
+{
+  "sha": "e52713a122e8abb945284e4e672a05c206bf7f01",
+  "date": "2027-01-02",
+  "groupe": "ASEC",
+  "verdict": "PASS",
+  "couvre": [
+    "ASEC101"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L5R-ASEC101-ma-file-egale-la-boite",
+      "taches": [
+        "ASEC101"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ASEC/2027-01-02-e52713a12.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Pour les quatre rôles, le nombre d'approbations de « Ma file » est égal au nombre de demandes que le compte peut réellement décider : technicien 0 / 0, commerciale 0 / 0, responsable 3 / 3, directeur 3 / 3. Une décision jouée par compte qui en a, puis annulée."
+    }
+  ]
+}

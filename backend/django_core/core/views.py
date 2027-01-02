@@ -210,6 +210,9 @@ _WORKFLOW_INSTALLE = inline_serializer('WorkflowInstalle', {
 _INSTALLER_WORKFLOW = inline_serializer('WorkflowInstallerRequest', {
     'code': ChoixDocumente(
         [m['code'] for m in workflow_templates.liste_modeles_workflow()]),
+    'roles': drf_serializers.DictField(
+        child=ChaineStricte(max_length=80), required=False,
+        help_text='Rôle choisi par étape : {"1": "Commercial"}.'),
 })
 
 
@@ -257,9 +260,11 @@ class WorkflowTemplateViewSet(viewsets.ViewSet):
         Corps : ``{"code": "<code-du-modele>"}``. ``company`` est TOUJOURS
         imposée côté serveur (``request.user.company``) — jamais lue du corps.
         Idempotent : réinstaller un modèle déjà présent ne crée aucun doublon
-        et renvoie 200 (au lieu de 201).
+        et renvoie 200 (au lieu de 201). ``roles`` (``{"<ordre>": "<rôle>"}``)
+        choisit le rôle d'une étape ; 409 tant qu'une étape en demande un que
+        la société n'a pas.
         """
-        code = corps_valide(request, _INSTALLER_WORKFLOW)['code']
+        corps = corps_valide(request, _INSTALLER_WORKFLOW)
         company = getattr(request.user, 'company', None)
         if company is None:
             return Response(
@@ -268,7 +273,7 @@ class WorkflowTemplateViewSet(viewsets.ViewSet):
             )
         try:
             definition, created = workflow_templates.installer_modele_workflow(
-                company, code)
+                company, corps['code'], corps.get('roles'))
         except workflow_templates.ModeleWorkflowInconnu as exc:
             return Response(
                 {'detail': str(exc)},
