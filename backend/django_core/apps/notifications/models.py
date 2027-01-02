@@ -707,6 +707,7 @@ class Annonce(TenantModel):
         TOUS = 'tous', 'Toute la société'
         ROLE = 'role', 'Par rôle'
         DEPARTEMENT = 'departement', 'Par département'
+        PERSONNES = 'personnes', 'Des personnes'
 
     company = models.ForeignKey(
         'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
@@ -721,7 +722,15 @@ class Annonce(TenantModel):
     cible_type = models.CharField(
         max_length=15, choices=Cible.choices, default=Cible.TOUS,
         verbose_name='Type de ciblage')
-    # Utilisé quand cible_type == ROLE (valeurs de CustomUser.role_legacy).
+    # NT-53 — les vrais rôles de la société, et des personnes nommées.
+    cible_roles = models.ManyToManyField(
+        'roles.Role', blank=True, related_name='+',
+        verbose_name='Rôles ciblés')
+    cible_personnes = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name='+',
+        verbose_name='Personnes ciblées')
+    # Ancien ciblage par rôle (``CustomUser.role_legacy``), lu quand
+    # ``cible_roles`` est vide.
     cible_role = models.CharField(
         max_length=20, blank=True, default='', verbose_name='Rôle cible')
     # Utilisé quand cible_type == DEPARTEMENT — nom du département. SOLMVP19 :

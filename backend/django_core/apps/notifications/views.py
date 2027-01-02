@@ -61,7 +61,8 @@ from .serializers import (
 )
 from .reglages import regler
 from .services import (
-    acknowledge_annonce, annonce_compliance_report, appareil_connu,
+    acknowledge_annonce, annonce_compliance_report, annonce_recipients,
+    annonces_adressees, appareil_connu, cibles_d_annonce,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -741,7 +742,12 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if choix_ou_400(self.request, 'active', _UNREAD_VALEURS):
+        active = choix_ou_400(self.request, 'active', _UNREAD_VALEURS)
+        # NT-52 — on ne lit que ce qui nous est adressé ; l'administrateur
+        # garde la liste entière dans les paramètres (sans ``active``).
+        if active or not self.request.user.is_admin_role:
+            qs = annonces_adressees(qs, self.request.user)
+        if active:
             now = timezone.now()
             from django.db.models import Q
             qs = qs.filter(publiee=True).filter(
@@ -759,9 +765,25 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     def publier(self, request, pk=None):
         """Publie immédiatement l'annonce (idempotent si déjà publiée)."""
         annonce = self.get_object()
+        if not annonce.publiee and not annonce_recipients(annonce).exists():
+            raise serializers.ValidationError({'detail': (
+                'Personne ne correspond à cette cible : rien n’a été publié.')})
         publish_annonce(annonce)
         annonce.refresh_from_db()
         return Response(self.get_serializer(annonce).data)
+
+    @extend_schema(responses=inline_serializer('CiblesAnnonce', {
+        'roles': inline_serializer('CibleRole', many=True, fields={
+            'id': serializers.IntegerField(), 'nom': serializers.CharField(),
+            'nombre': serializers.IntegerField()}),
+        'personnes': inline_serializer('CiblePersonne', many=True, fields={
+            'id': serializers.IntegerField(),
+            'nom': serializers.CharField()})}))
+    @action(detail=False, methods=['get'], url_path='cibles',
+            pagination_class=None, filter_backends=[])
+    def cibles(self, request):
+        """NT-53 — les rôles et les personnes qui recevraient l'annonce."""
+        return Response(cibles_d_annonce(request.user.company))
 
     # ── XKB6 — Accusé de lecture obligatoire + rapport de conformité ────────
 

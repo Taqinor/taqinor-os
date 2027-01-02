@@ -75,6 +75,7 @@ const notificationsApi = {
   calendarCheck: (params) => api.get('/notifications/calendar/check/', { params }),
   // XKB5/XKB6 — annonces internes (créer/publier/cibler + accusé de lecture).
   getAnnonces: (params) => api.get('/notifications/annonces/', { params }),
+  ciblesAnnonce: () => api.get('/notifications/annonces/cibles/'),
   createAnnonce: (data) => api.post('/notifications/annonces/', data),
   deleteAnnonce: (id) => api.delete(`/notifications/annonces/${id}/`),
   publierAnnonce: (id) => api.post(`/notifications/annonces/${id}/publier/`),

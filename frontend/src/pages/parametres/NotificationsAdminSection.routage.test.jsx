@@ -26,6 +26,9 @@ const { apiMock } = vi.hoisted(() => {
       createHoliday: vi.fn(vide),
       deleteHoliday: vi.fn(vide),
       getAnnonces: vi.fn(vide),
+      ciblesAnnonce: vi.fn(() => Promise.resolve({ data: {
+        roles: [{ id: 4, nom: 'Commercial', nombre: 2 }], personnes: [{ id: 9, nom: 'Salma' }],
+      } })),
       createAnnonce: vi.fn(vide),
       publierAnnonce: vi.fn(vide),
       deleteAnnonce: vi.fn(vide),
@@ -103,5 +106,26 @@ describe('Chiffres et réglages par rôle', () => {
     afficher(<NotificationsAdminSection />, { role: 'responsable', role_nom: null, permissions: [] })
     expect(await screen.findByRole('region', { name: 'Ce qui est envoyé' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Réglages de départ par rôle' })).toBeNull()
+  })
+})
+
+describe('NT-53 — destinataires d’une annonce', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('vise un vrai rôle, et refuse une cible vide', async () => {
+    const user = userEvent.setup()
+    afficher(<NotificationsAdminSection />)
+    const creer = () => screen.getAllByRole('button', { name: 'Créer' })[0]
+    const cible = await screen.findByRole('combobox', { name: 'Destinataires' })
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Un ou plusieurs rôles' })).toBeEnabled())
+    await user.type(screen.getByLabelText('Titre'), 'Inventaire')
+    await user.selectOptions(cible, 'role')
+    await user.click(creer())
+    expect(apiMock.createAnnonce).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('checkbox', { name: /Commercial/ }))
+    await user.click(creer())
+    await waitFor(() => expect(apiMock.createAnnonce).toHaveBeenCalledWith(expect.objectContaining({
+      titre: 'Inventaire', cible_type: 'role', cible_roles: [4], cible_personnes: [],
+    })))
   })
 })

@@ -26,6 +26,7 @@ const { apiMock } = vi.hoisted(() => ({
     createHoliday: vi.fn(() => Promise.resolve({ data: {} })),
     deleteHoliday: vi.fn(() => Promise.resolve({ data: {} })),
     getAnnonces: vi.fn(() => Promise.resolve({ data: [] })),
+    ciblesAnnonce: vi.fn(() => Promise.resolve({ data: { roles: [], personnes: [] } })),
     createAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     publierAnnonce: vi.fn(() => Promise.resolve({ data: {} })),
     deleteAnnonce: vi.fn(() => Promise.resolve({ data: {} })),

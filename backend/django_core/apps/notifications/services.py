@@ -15,7 +15,7 @@ NO-OP silencieux (comportement actuel préservé).
 import logging
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from .models import (
@@ -1206,7 +1206,9 @@ def annonce_recipients(annonce):
     """Résout les destinataires d'une annonce selon son ciblage (XKB5).
 
     - TOUS : tous les utilisateurs actifs de la société.
-    - ROLE : utilisateurs actifs avec ce `role_legacy`.
+    - ROLE : utilisateurs actifs portant un des `cible_roles` ; sans eux,
+      ceux du `role_legacy` (anciennes annonces).
+    - PERSONNES : les utilisateurs actifs nommés.
     - DEPARTEMENT : SOLMVP19 — l'app rh (source des départements) est sortie
       du produit ; ce ciblage ne résout plus personne (aucune donnée de
       département n'existe encore ailleurs). Le choix reste au schéma
@@ -1220,7 +1222,11 @@ def annonce_recipients(annonce):
         # compte portail ne lit jamais une annonce interne (sinon le rapport
         # de conformité ne peut jamais atteindre 100 %).
         base = utilisateurs_internes_actifs(annonce.company)
+        if annonce.cible_type == Annonce.Cible.PERSONNES:
+            return base.filter(pk__in=annonce.cible_personnes.values('pk'))
         if annonce.cible_type == Annonce.Cible.ROLE:
+            if annonce.cible_roles.exists():
+                return base.filter(role__in=annonce.cible_roles.values('pk'))
             if not annonce.cible_role:
                 return base.none()
             return base.filter(role_legacy=annonce.cible_role)
@@ -1232,6 +1238,41 @@ def annonce_recipients(annonce):
                        getattr(annonce, 'pk', None), exc)
         from django.contrib.auth import get_user_model
         return get_user_model().objects.none()
+
+
+def annonces_adressees(annonces, user):
+    """NT-52 — parmi ``annonces``, celles publiées que ``user`` reçoit : la
+    même règle que ``annonce_recipients``, lue dans l'autre sens."""
+    from .models import Annonce
+    cible = Annonce.Cible
+    if user.portee != user.PORTEE_INTERNE:
+        return annonces.none()
+    return annonces.filter(publiee=True).filter(
+        Q(cible_type=cible.TOUS)
+        | Q(cible_type=cible.PERSONNES,
+            pk__in=Annonce.objects.filter(cible_personnes=user).values('pk'))
+        | Q(cible_type=cible.ROLE, pk__in=Annonce.objects.filter(
+            cible_roles=user.role_id or 0).values('pk'))
+        | Q(cible_type=cible.ROLE, cible_roles__isnull=True,
+            cible_role=user.role_legacy or '-'))
+
+
+def cibles_d_annonce(company):
+    """NT-53 — ce que l'administrateur peut viser : les rôles et les personnes
+    qui recevraient vraiment l'annonce, avec leur nombre."""
+    from .selectors import utilisateurs_internes_actifs
+    comptes = utilisateurs_internes_actifs(company).select_related('role')
+    roles, personnes = {}, []
+    for compte in comptes.order_by('first_name', 'username'):
+        personnes.append({
+            'id': compte.pk,
+            'nom': compte.get_full_name() or compte.username})
+        if compte.role is not None:
+            ligne = roles.setdefault(compte.role_id, {
+                'id': compte.role_id, 'nom': compte.role.nom, 'nombre': 0})
+            ligne['nombre'] += 1
+    return {'roles': sorted(roles.values(), key=lambda r: r['nom'].lower()),
+            'personnes': personnes}
 
 
 def publish_annonce(annonce, *, now=None):
