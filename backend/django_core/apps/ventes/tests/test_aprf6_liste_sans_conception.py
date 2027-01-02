@@ -171,6 +171,42 @@ class ListeLegereT4X4005Tests(TestCase):
                          len(a_25.captured_queries))
         self.assertLessEqual(len(a_25.captured_queries), 40)
 
+    def _versions(self, statut):
+        """ADNV34 — V1 remplacée par sa V2, toutes deux au statut ``statut``."""
+        (v1, v2) = self._creer(2, statut=statut)
+        Devis.objects.filter(pk=v2.pk).update(version=2)
+        Devis.objects.filter(pk=v1.pk).update(is_active=False, superseded_by=v2)
+        return v1, v2
+
+    def _ids_assistant(self, **params):
+        resp = self.api.get(URL + 'assistant-liste/', params)
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+        ids = {ligne['devis_id'] for ligne in resp.data['lignes']}
+        self.assertEqual(resp.data['total'], len(ids))
+        return ids
+
+    def test_assistant_liste_meme_devis_que_l_ecran(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        _, envoye_v2 = self._versions(Devis.Statut.ENVOYE)
+        _, accepte_v2 = self._versions(Devis.Statut.ACCEPTE)
+        (perime,) = self._creer(
+            1, statut=Devis.Statut.ENVOYE,
+            date_validite=timezone.localdate() - timedelta(days=3))
+        for statut, attendus in (('envoye', {envoye_v2.pk}),
+                                 ('accepte', {accepte_v2.pk}),
+                                 ('expire', {perime.pk})):
+            with self.subTest(statut=statut):
+                ecran = {ligne['id'] for ligne in self._page(
+                    statut_effectif=statut, actifs=1).json()['results']}
+                self.assertEqual(ecran, attendus)
+                self.assertEqual(self._ids_assistant(statut=statut), ecran)
+
+    def test_assistant_liste_sans_statut_ignore_la_version_remplacee(self):
+        v1, v2 = self._versions(Devis.Statut.ENVOYE)
+        self.assertEqual(self._ids_assistant(), {v2.pk})
+        self.assertEqual(self._ids_assistant(q=v1.reference), set())
+
     def test_forme_legere_dit_ce_que_la_ligne_montre(self):
         self._creer(1)
         ligne = self._page().json()['results'][0]

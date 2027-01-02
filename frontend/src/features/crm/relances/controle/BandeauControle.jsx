@@ -157,7 +157,7 @@ export function Comparaison({ verdict }) {
     <p
       className={cn(
         'text-xs font-medium',
-        comparaison.sens === 'hausse' && 'text-success',
+        comparaison.sens === 'hausse' && 'text-success-text',
         comparaison.sens === 'baisse' && 'text-destructive',
         comparaison.sens === 'stable' && 'text-muted-foreground',
       )}

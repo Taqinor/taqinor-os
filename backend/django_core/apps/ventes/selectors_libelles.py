@@ -105,6 +105,21 @@ def libelles_ventes(user, *, devis=None, facture=None):
     return out
 
 
+def devis_ids_des_sujets(company_id, *, leads=(), clients=()):
+    """ATCH60 — ids des devis de la société dont le lead ou le client est
+    listé, tous statuts. Listes vides ⇒ ``[]`` sans requête. Lecture pure."""
+    leads, clients = list(leads), list(clients)
+    if not leads and not clients:
+        return []
+    from django.db.models import Q
+
+    from .models import Devis
+
+    return list(Devis.objects.filter(
+        Q(lead_id__in=leads) | Q(client_id__in=clients),
+        company_id=company_id).values_list('pk', flat=True))
+
+
 def devis_fige_par_statut(devis):
     """P95-09 — le mot du statut (« accepté », « refusé », « expiré ») d'un
     devis ACTIF que ``domain/modifiabilite`` gèle par son statut, ``''`` sinon.

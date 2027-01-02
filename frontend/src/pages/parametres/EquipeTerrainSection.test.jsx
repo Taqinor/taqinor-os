@@ -56,6 +56,8 @@ vi.mock('../../api/crmApi', () => ({
     saveEquipe: saveEquipeCom, getDispatch, attribuerLead, getEquipes: getEquipesCom,
     getAssignableUsers, getReglesAttribution, saveRegleAttribution, saveReglagesDispatch, getCanaux,
     getCockpitEquipe, saveObjectif, deleteObjectif,
+    // Le tableau du jour et la permanence de la page Équipe : lus, pas l'objet de ces essais.
+    getControleSuivi: () => Promise.reject(new Error('hors sujet')), getPermanences: () => Promise.reject(new Error('hors sujet')),
   },
 }))
 vi.mock('../../api/rolesApi', () => ({ default: rolesMock }))
@@ -377,13 +379,19 @@ describe('AttributionLeadsPage (attribution des leads)', () => {
 })
 
 describe('CockpitEquipePage (cockpit d’équipe)', () => {
-  const monter = () => render(<MemoryRouter><CockpitEquipePage /></MemoryRouter>)
+  const store = configureStore({ reducer: { auth: (s = { role: 'responsable', permissions: [] }) => s } })
+  const monter = () => render(
+    <Provider store={store}><MemoryRouter><CockpitEquipePage /></MemoryRouter></Provider>,
+  )
+  // Les lignes des trois tableaux de la période (le tableau du jour a les siennes).
+  const rangees = () => ['Objectifs', 'Discipline de suivi', 'Pipeline']
+    .flatMap((nom) => within(screen.getByRole('region', { name: nom })).getAllByRole('row'))
 
   it('affiche les membres avec réalisé / cible et pourcentage', async () => {
     getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
     monter()
     expect(await screen.findByText('Octobre 2026')).toBeInTheDocument()
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = rangees().find((r) => within(r).queryByText('Sara'))
     expect(within(ligne).getByText('36')).toBeInTheDocument()
     expect(within(ligne).getByText(/\/ 40/)).toBeInTheDocument()
     expect(within(ligne).getByText('90 %')).toBeInTheDocument()
@@ -394,7 +402,7 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
     monter()
     await screen.findByText('Octobre 2026')
-    const lignes = screen.getAllByRole('row')
+    const lignes = rangees()
     // Badge « Responsable » sur la ligne du responsable (une fois par tableau), jamais sur un membre.
     const meryem = lignes.filter((r) => within(r).queryByText('Meryem'))
     expect(meryem).toHaveLength(3)
@@ -418,7 +426,7 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     const user = userEvent.setup()
     monter()
     await screen.findByText('Octobre 2026')
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = rangees().find((r) => within(r).queryByText('Sara'))
     await user.click(within(ligne).getByRole('button', { name: /Fixer un objectif/ }))
     await user.type(await screen.findByLabelText('Cible'), '30')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
@@ -432,7 +440,7 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     const user = userEvent.setup()
     monter()
     await screen.findByText('Octobre 2026')
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = rangees().find((r) => within(r).queryByText('Sara'))
     await user.click(within(ligne).getByText(/\/ 40/))
     const champ = await screen.findByLabelText('Cible')
     await user.clear(champ)
