@@ -3,7 +3,7 @@ tous ensemble en un fichier ZIP."""
 import io
 import zipfile
 
-from django.db.models import Q
+from django.db.models import F, Q
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
@@ -52,10 +52,17 @@ def _zip(fichiers):
     return reponse_fichier(tampon.getvalue(), 'application/zip', 'attachment', 'documents.zip')
 
 
+def _rendre_telechargement(partage):
+    """Le fichier n'est pas parti : le client garde son téléchargement."""
+    type(partage).objects.filter(pk=partage.pk, telechargements__gt=0).update(
+        telechargements=F('telechargements') - 1)
+
+
 def servir_partage(partage, voulu, *, lire, ip):
     """La réponse d'un lien ouvert : ``?document=`` en choisit un (le premier par
     défaut), ``?tout=1`` les rend tous. Compte UN téléchargement par réponse, avant
-    de lire, pour qu'un accès concurrent ne dépasse pas le quota."""
+    de lire, pour qu'un accès concurrent ne dépasse pas le quota ; rendu si le
+    fichier n'a pas pu être lu."""
     documents, tout = documents_du_partage(partage), voulu.get('tout') == '1'
     if not tout:
         choisi = voulu.get('document') or str(partage.document_id)
@@ -69,7 +76,9 @@ def servir_partage(partage, voulu, *, lire, ip):
     for document, version in a_servir:
         data, err = lire(version)  # ASEC37
         if err:
-            return _refus('Document indisponible pour le moment.', status.HTTP_404_NOT_FOUND)
+            _rendre_telechargement(partage)
+            # 503 : une panne se réessaie ; 404 dirait au client que son lien est mort.
+            return _refus('Document indisponible pour le moment.', status.HTTP_503_SERVICE_UNAVAILABLE)
         data, mime = _filigrane(partage, document, data, version.mime or 'application/octet-stream')
         fichiers.append((nom_fichier_sur(version.filename or document.nom or 'document'), data, mime))
     # GED35 — journalise l'accès PUBLIC (utilisateur anonyme, best-effort).

@@ -7,11 +7,11 @@ import { formatFileSize, validateFiles } from '../ui/file-utils'
 
 const IMAGES = 'image/png,image/jpeg,image/webp'
 
-export default function BoutonsPhotoFichier({ accept, maxSize, onChoix, disabled, sujet = '', variantPhoto = 'outline', consigne = true }) {
+export default function BoutonsPhotoFichier({ accept, maxSize, allegees, onChoix, disabled, sujet = '', variantPhoto = 'outline', consigne = true }) {
   const appareil = useRef(null)
   const fichiers = useRef(null)
   const choisir = (e) => {
-    const { accepted, rejected } = validateFiles(e.target.files, { accept, maxSize, multiple: true })
+    const { accepted, rejected } = validateFiles(e.target.files, { accept, maxSize, allegees, multiple: true })
     e.target.value = ''
     onChoix(accepted, rejected)
   }

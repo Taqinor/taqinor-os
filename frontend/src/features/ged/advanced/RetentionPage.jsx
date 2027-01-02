@@ -56,7 +56,7 @@ export default function RetentionPage() {
   const [holds, setHolds] = useState([])
   const [partages, setPartages] = useState([])
   const [journal, setJournal] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [quota, setQuota] = useState(null)
   const [dispositions, setDispositions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -528,7 +528,7 @@ function HoldDialog({ documents, onClose, onDone }) {
     if (!documentId) { toast.error('Sélectionnez un document.'); return }
     setSaving(true)
     try {
-      await gedApi.createLegalHold({ document: documentId, motif })
+      await gedApi.createLegalHold({ document: Number(documentId), motif })
       toast.success('Legal hold posé.')
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
@@ -608,7 +608,7 @@ function DispositionDialog({ echus, onClose, onDone }) {
     setSaving(true)
     try {
       await gedApi.createDemandeDisposition({
-        libelle: libelle.trim(), action, documents: documentIds,
+        libelle: libelle.trim(), action, documents: documentIds.map(Number),
       })
       toast.success('Demande de disposition créée.')
       onDone()
@@ -639,6 +639,7 @@ function DispositionDialog({ echus, onClose, onDone }) {
           value={documentIds}
           onChange={setDocumentIds}
           placeholder="Choisir des documents échus…"
+          emptyText="Aucun document échu : rien à proposer."
         />
       </div>
     </DialogueFormulaire>

@@ -34,7 +34,7 @@ export default function TagsPage() {
   const [tags, setTags] = useState([])
   const [assignments, setAssignments] = useState([])
   const [liens, setLiens] = useState([])
-  const [documents, setDocuments] = useState([])
+  const [documents, setDocuments] = useState(null) // null : pas encore lus
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 

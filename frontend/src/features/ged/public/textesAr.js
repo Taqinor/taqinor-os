@@ -48,6 +48,9 @@ export const TEXTES_AR = {
   'Pas parti : plus de réseau.': 'لم يُرسل: انقطع الاتصال.',
   'Pas parti : trop d’envois d’un coup. Patientez une minute.': 'لم يُرسل: محاولات كثيرة في وقت واحد. انتظروا دقيقة.',
   'Pas parti : le serveur ne répond pas.': 'لم يُرسل: الخادم لا يستجيب.',
+  'Pas parti : le réseau est trop lent.': 'لم يُرسل: الشبكة بطيئة جدًا.',
+  'Photo au format HEIC, que ce navigateur ne sait pas convertir. Envoyez-la en JPEG, ou une capture d’écran de la photo.': 'الصورة بصيغة HEIC ولا يستطيع هذا المتصفح تحويلها. أرسلوها بصيغة JPEG أو أرسلوا لقطة شاشة للصورة.',
+  'Photo trop lourde, même allégée. Envoyez une capture d’écran de la photo.': 'حجم الصورة كبير جدًا حتى بعد تخفيفها. أرسلوا لقطة شاشة للصورة.',
   'Refusé : fichier trop lourd.': 'مرفوض: حجم الملف كبير جدًا.',
   'Refusé par le serveur.': 'رفضه الخادم.',
   // Partage
