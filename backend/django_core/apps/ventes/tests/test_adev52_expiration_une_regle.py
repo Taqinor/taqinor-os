@@ -33,7 +33,7 @@ from apps.portail.tests.test_ntprt10_mes_devis import make_portal_user
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, DevisSignature, LigneDevis, ShareLink
 from apps.ventes.public.signature_views import empreinte_contenu
-from apps.ventes.utils.expiry import is_expired
+from apps.ventes.utils.expiry import is_expired, statut_affiche
 from authentication.models import Company, CustomUser
 
 User = get_user_model()
@@ -109,6 +109,8 @@ class ExpirationUneRegleTests(TestCase):
     def test_accept_public_expire_409(self):
         devis = self._devis(timezone.localdate() - timedelta(days=3))
         self.assertTrue(is_expired(devis))
+        # Le statut montré (écran, synthèse) ; celui rangé ne bouge pas.
+        self.assertEqual((statut_affiche(devis), devis.statut), ('expire', 'envoye'))
         resp = self._public(devis)
         self.assertEqual(resp.status_code, 409, resp.data)
         self.assertEqual(resp.data, REFUS_EXPIREE)

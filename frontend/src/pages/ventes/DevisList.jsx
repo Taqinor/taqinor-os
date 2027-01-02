@@ -291,7 +291,7 @@ export default function DevisList({ ficheId = null } = {}) {
   // vues EQUIPE désormais visibles par l'équipe, cf. ViewsManagerPopover).
   // En mode fiche, ni le sélecteur de vues ni « enregistrer la vue » n'existent : `null` (garde `!ecran` du crochet)
   // n'envoie aucune requête de vues à l'ouverture d'un devis.
-  const { createView: createDevisView } = useServerSavedViews(fiche ? null : DL_ECRAN)
+  const { createView: createDevisView, defaultRoleView: vueDuRole, loading: vuesEnLecture } = useServerSavedViews(fiche ? null : DL_ECRAN)
   const saveCurrentDevisView = () => {
     const name = window.prompt('Nom de la vue enregistrée :')
     const trimmed = (name || '').trim()
@@ -711,15 +711,14 @@ export default function DevisList({ ficheId = null } = {}) {
   const pageHeader = (
     <DevisPageHeader
       devis={devis}
-      nombreTotal={nombreTotal}
-      /* T4-X9-015 — seulement avec la synthèse (son `total` les compte) :
-         sans elle, `devisCount` est déjà le compte de la pagination. */
+      nombreListe={aJour ? devisCount : null}
+      requete={requete}
       versionsRemplacees={devisSynthese?.remplaces ?? 0}
       remplaceesVisibles={showSuperseded}
       vue={devisOnglets?.vue ?? null}
-      vueEnLecture={!devisOnglets?.vue && !!ventes.devisOngletsLecture}
+      vueEnLecture={!devisOnglets?.vue && (!!ventes.devisOngletsLecture || vueDAvant)}
       brouillons={brouillons}
-      filtreActif={!!devisSynthese && (!!qServeur || statutFilter !== 'tous' || !!auteurs)}
+      filtreActif={!!qServeur || statutFilter !== 'tous' || !!auteurs || onglet !== 'tous' || !!clientFiltre || corriges || !!brouillons}
       expiringSoon={expiringSoon}
       loading={loading}
       error={error}
@@ -796,7 +795,7 @@ export default function DevisList({ ficheId = null } = {}) {
             syntheseChargement={!!devisSyntheseChargement && !devisSynthese}
             syntheseEchec={!!devisSyntheseEchec && !devisSynthese}
             batteryInsight={batteryInsight} expiringSoon={expiringSoon} supersededCount={supersededCount}
-            saveCurrentDevisView={saveCurrentDevisView} />
+            saveCurrentDevisView={saveCurrentDevisView} vueDuRole={vueDuRole} vuesEnLecture={vuesEnLecture} />
           {brouillons
             ? <BarreBrouillons vue={brouillons} ids={filteredDevis.map(d => d.id)} selection={selectedIds}
               setSelection={setSelectedIds} relire={relire} enAttente={!aJour} />

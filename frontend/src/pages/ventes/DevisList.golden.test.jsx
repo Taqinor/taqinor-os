@@ -38,6 +38,11 @@ vi.mock('../../api/ventesApi', async (importOriginal) =>
 vi.mock('../../api/crmApi', async (importOriginal) =>
   (await import('../../test/devisListMocks.js')).crmApiMotifsMock(importOriginal))
 
+vi.mock('../../api/importApi.js', () => ({ default: { exportList: vi.fn(() => Promise.resolve({ data: new Blob() })) } }))
+vi.mock('../../utils/downloadBlob.js', async (importOriginal) => ({
+  ...(await importOriginal()), downloadBlobInGesture: () => ({ deliver: vi.fn() }),
+}))
+
 vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/devisListMocks.js')).uxviewsApiMock())
 
@@ -50,6 +55,7 @@ import { mockMatchMedia } from '../../test/matchMedia.js'
 import { fetchDevis } from '../../features/ventes/store/ventesSlice'
 import ventesApi from '../../api/ventesApi'
 import uxviewsApi from '../../api/uxviewsApi'
+import importApi from '../../api/importApi.js'
 import { toast } from '../../ui'
 import { ouEnEst } from './devisList/ouEnEst.js'
 
@@ -273,7 +279,7 @@ describe('SPL191 — golden DOM de DevisList (code actuel)', () => {
 describe('A4-19 — « 0 devis » au-dessus d’une ligne d’exemple', () => {
   it('le titre dit qu’elle n’est pas comptée', async () => {
     const { DevisPageHeader } = await import('./devisList/DevisListChrome.jsx')
-    render(<MemoryRouter><DevisPageHeader devis={[{ id: 1, reference: 'EXEMPLE-42' }]} nombreTotal={0} expiringSoon={[]} /></MemoryRouter>)
+    render(<MemoryRouter><DevisPageHeader devis={[{ id: 1, reference: 'EXEMPLE-42' }]} nombreListe={1} expiringSoon={[]} /></MemoryRouter>)
     expect(screen.getByText('0 devis · 1 devis d’exemple, non compté')).toBeTruthy()
   })
 })
@@ -473,6 +479,36 @@ describe('Lot 7 — la liste des devis', () => {
       unmount()
       afficher()
       await waitFor(() => expect(adresse()).toBe('?statut=accepte'))
+    })
+
+    it('la dernière vue choisie ne revient pas seule : une visite simple montre toute la liste', async () => {
+      const choisie = { id: 7, nom: 'Ouverts', owner: 9, configuration: { onglet: 'ouverts_sans_reponse', query: 'Essai' } }
+      localStorage.setItem('taqinor.uxviews.pref.ventes.devis', '7')
+      uxviewsApi.listSavedViews.mockResolvedValue({ data: { results: [choisie] } })
+      uxviewsApi.listSavedViews.mockClear()
+      const user = userEvent.setup()
+      afficher()
+      await waitFor(() => expect(uxviewsApi.listSavedViews).toHaveBeenCalledTimes(2))
+      await act(async () => {})
+      expect(adresse()).toBe('')
+      ouvrirFiltres()
+      await user.click(screen.getByTestId('uxviews-open-btn'))
+      await user.click(await screen.findByRole('button', { name: /Ouverts$/ }))
+      expect(adresse()).toContain('onglet=ouverts_sans_reponse')
+    })
+
+    it('« Exporter » sort toute la vue filtrée, pas la page affichée', async () => {
+      const pages = { 1: [{ id: 1 }, { id: 2 }], 2: [{ id: 3 }] }
+      ventesApi.getDevis = vi.fn(({ page }) => Promise.resolve({ data: { count: 3, results: pages[page] } }))
+      afficher({ url: '/ventes/devis?onglet=a_envoyer&q=Atlas', devisCount: 60 })
+      fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+      await waitFor(() => expect(importApi.exportList).toHaveBeenCalledWith('devis', [1, 2, 3]))
+      expect(ventesApi.getDevis.mock.calls[0][0]).toMatchObject({ onglet: 'a_envoyer', q: 'Atlas', actifs: 1, page: 1 })
+    })
+
+    it('« Acceptés à facturer » dit sa règle', () => {
+      afficher({ url: '/ventes/devis?onglet=acceptes_a_facturer' })
+      expect(screen.getByText('Acceptés depuis 7 jours ou plus, sans facture.')).toBeInTheDocument()
     })
 
     it('« Enregistrer cette vue » garde l’onglet, le tri et la recherche', async () => {

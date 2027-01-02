@@ -425,11 +425,11 @@ def _totaux_par_statut(qs, company, jour):
     (:func:`montants_en_grand`) ; ``en_attente`` compte ceux dont le total rangé n'était pas à jour."""
     from decimal import Decimal
 
-    from .utils.expiry import is_expired
+    from .utils.expiry import statut_affiche
     par_statut = {s: {'count': 0, 'total': Decimal('0')} for s in STATUTS_EFFECTIFS}
     lus, montants, perimes = montants_en_grand(qs, company)
     for devis in lus:
-        cle = 'expire' if is_expired(devis, today=jour) else devis.statut
+        cle = statut_affiche(devis, today=jour)
         cellule = par_statut.setdefault(cle, {'count': 0, 'total': Decimal('0')})
         cellule['count'] += 1
         cellule['total'] += montants[devis.pk] or Decimal('0')

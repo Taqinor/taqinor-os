@@ -33,3 +33,12 @@
 - **Cartes et option batterie** : mêmes devis que la liste (ni version remplacée, ni vieux brouillon, ni brouillon rangé).
 - **Synthèse** : elle ne dépend d'aucun filtre ; elle n'est plus relue à chaque clic (une minute, ou après un geste).
 - **Aperçu du PDF** : demande le format que le dialogue présélectionne (une page sans onduleur) et le nomme.
+
+## Relecture croisée de la session Reporting (02/01/2027)
+
+- Corrigé : la dernière vue choisie ne revient plus seule (la vue par défaut du rôle, si) ; sans le compte des onglets, l'en-tête dit le
+  nombre de la liste ; nom du client, « Devis précédent / suivant » et « ••• » à 44 px au téléphone ; l'onglet « Acceptés à facturer » dit
+  sa règle ; « Exporter » sort toute la vue filtrée.
+- À faire hors de ce module, `backend/django_core/apps/dataimport/exports_view.py`, `_devis_rows` : remplacer `d.get_statut_display()` par
+  `Devis.Statut(statut_affiche(d)).label` (`from apps.ventes.utils.expiry import statut_affiche`) ; l'Excel dira « Expiré » comme l'écran.
+- Hors de ce module aussi : le titre de la barre du haut coupé au téléphone quand l'icône de synchronisation paraît (`components/layout`).

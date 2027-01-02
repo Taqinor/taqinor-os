@@ -4,18 +4,20 @@
 // « Filtres » : tout ce que la maquette ne dessine pas et qui existait déjà — statut, versions remplacées, brouillons
 // rangés, tri au téléphone, Liste / Board, vues enregistrées, impression, totaux par statut (T6), batterie (T16),
 // devis qui expirent bientôt (T15).
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { AlertTriangle, Download, FileText, Plus, Printer } from 'lucide-react'
 import {
   Button, Segmented, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner,
   Stat, StatusPill,
 } from '../../../ui/index.js'
 import importApi from '../../../api/importApi.js'
+import ventesApi from '../../../api/ventesApi.js'
 import ViewsManagerPopover from '../../../features/uxviews/ViewsManagerPopover'
 import EnteteVentes from '../../../features/ventes/EnteteVentes'
 import { STATUT_DEVIS_FILTRES } from '../../../features/ventes/devisStatuts.js'
 import { formatMAD } from '../../../lib/format.js'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob.js'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages.js'
 import { BasculeAffichage } from '../ElementsListeVentes'
 import { DL_ECRAN, STATUT_DISPLAY } from './devisListConstants.js'
 import { montantListe } from './ouEnEst.js'
@@ -28,22 +30,29 @@ function nomDeLaVue(n, brouillons) {
   return `${n} devis`
 }
 
-// T4-X9-015 — sans le total de la vue : le compte de la synthèse, qui NOMME les versions remplacées.
+// T4-X9-015 — sans le total de la vue : le nombre de la LISTE (sa pagination), jamais celui de la synthèse, qui compte
+// aussi les vieux brouillons cachés ; les versions remplacées sont nommées quand aucun filtre n'est posé.
 function compteSansVue({ total, versionsRemplacees, remplaceesVisibles, filtreActif }) {
+  if (versionsRemplacees <= 0 || filtreActif) return `${total} devis`
   const versions = `${pluriel(versionsRemplacees, 'version')} remplacée${versionsRemplacees > 1 ? 's' : ''}`
-  const compte = versionsRemplacees <= 0
-    ? `${total} devis`
-    : remplaceesVisibles ? `${total} devis dont ${versions}` : `${total - versionsRemplacees} devis · ${versions}`
-  return filtreActif ? `${compte}, sur l’ensemble de vos devis` : compte
+  return remplaceesVisibles ? `${total} devis dont ${versions}` : `${total} devis · ${versions}`
+}
+
+// Toute la vue filtrée, pas la page affichée : les numéros de ses devis sont relus avec les mêmes filtres.
+async function idsDeLaVue({ requete, devis, nombre }) {
+  if (!requete || nombre == null || nombre <= devis.length) return devis.map((d) => d.id)
+  const filtres = Object.fromEntries(Object.entries(requete).filter(([cle]) => !['page', 'page_size'].includes(cle)))
+  // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple, brouillons, onglet, client, corriges_non_relus, tri
+  return (await lireToutesLesPages((p) => ventesApi.getDevis({ ...filtres, ...p }))).map((d) => d.id)
 }
 
 export function DevisPageHeader({
-  devis, nombreTotal, versionsRemplacees = 0, remplaceesVisibles = false, filtreActif = false, vue = null,
+  devis, nombreListe, requete, versionsRemplacees = 0, remplaceesVisibles = false, filtreActif = false, vue = null,
   vueEnLecture = false, brouillons = '', expiringSoon, loading, error, xlsxBusy, setXlsxBusy, openNew, peutExporter = true, peutCreer = true,
 }) {
-  const total = nombreTotal ?? devis.length
   // A4-19 — le devis d'exemple est à l'écran sans entrer dans aucun compte : on le dit.
   const exemples = devis.filter(d => d.reference?.startsWith('EXEMPLE-')).length
+  const total = Math.max(0, (nombreListe ?? devis.length) - exemples)
   const nonComptes = exemples ? ` · ${exemples} devis d’exemple, non compté${exemples > 1 ? 's' : ''}` : ''
   let resume
   if (vue) {
@@ -72,9 +81,10 @@ export function DevisPageHeader({
   const exporter = () => {
     const pending = downloadBlobInGesture()
     setXlsxBusy(true)
-    importApi.exportList('devis', devis.map(d => d.id))
+    idsDeLaVue({ requete, devis, nombre: nombreListe })
+      .then(ids => importApi.exportList('devis', ids))
       .then(r => pending.deliver(r.data, 'devis.xlsx'))
-      .catch(() => {})
+      .catch(() => { pending.win?.close() })
       .finally(() => setXlsxBusy(false))
   }
   return (
@@ -86,7 +96,7 @@ export function DevisPageHeader({
         <>
           {peutExporter && (
             <Button variant="ghost" disabled={loading || !!error || xlsxBusy} onClick={exporter}
-              title="Exporter en Excel les devis affichés sur cette page">
+              title="Exporter en Excel tous les devis de la vue, filtres compris">
               {xlsxBusy ? <Spinner /> : <Download />} Exporter
             </Button>
           )}
@@ -144,18 +154,31 @@ function Synthese({ summary, chargement, echec, relire }) {
 
 export default function DevisFiltres({
   id, ouvert = true, url, compteurs, summary, syntheseChargement, syntheseEchec, batteryInsight, expiringSoon,
-  supersededCount, saveCurrentDevisView, relire,
+  supersededCount, saveCurrentDevisView, vueDuRole = null, vuesEnLecture = false, relire,
 }) {
   const { brouillons, showSuperseded, statutFilter, tri, viewMode, ecrire } = url
   const entre = (n) => (n == null ? '' : ` (${n})`) // un compteur pas encore lu n'est pas zéro
-  // La vue par défaut s'applique seule au chargement ; un lien ou une adresse qui porte déjà un filtre l'emporte.
-  const geste = useRef(false)
-  const appliquerVue = (configuration) => {
-    if (geste.current || !url.filtree) url.appliquerVue(configuration)
+  // Une visite simple montre toute la liste : la dernière vue choisie ne revient pas seule (le sélecteur la rejoue au
+  // chargement ; seul un clic l'applique ici). Seule la vue par défaut du RÔLE s'applique au chargement ; un lien ou
+  // une adresse qui porte déjà un filtre, ou un geste fait avant elle, l'emporte.
+  const clicEnCours = useRef(false)
+  const touche = useRef(false)
+  const initialeFaite = useRef(false)
+  const auClic = () => {
+    touche.current = true
+    clicEnCours.current = true
+    setTimeout(() => { clicEnCours.current = false })
   }
+  const appliquerVue = (configuration) => { if (clicEnCours.current) url.appliquerVue(configuration) }
+  const { filtree, appliquerVue: appliquerDansUrl } = url
+  useEffect(() => {
+    if (vuesEnLecture || initialeFaite.current) return
+    initialeFaite.current = true
+    if (vueDuRole && !touche.current && !filtree) appliquerDansUrl(vueDuRole.configuration)
+  }, [vuesEnLecture, vueDuRole, filtree, appliquerDansUrl])
   return (
     <section id={id} hidden={!ouvert} className="devis-filtres" aria-label="Filtres et affichage"
-      onClickCapture={() => { geste.current = true }}>
+      onClickCapture={auClic}>
       <div className="devis-filtres-ligne">
         <Segmented options={STATUT_DEVIS_FILTRES} value={statutFilter} onChange={url.changerStatut} size="sm"
           aria-label="Statut du devis" />

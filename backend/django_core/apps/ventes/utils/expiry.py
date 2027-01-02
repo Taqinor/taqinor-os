@@ -54,6 +54,12 @@ def is_expired(devis, today=None):
     return today > exp
 
 
+def statut_affiche(devis, today=None):
+    """Le statut que l'écran montre : « expire » dès que la validité est passée
+    (:func:`is_expired`), sinon le statut rangé. Jamais écrit en base."""
+    return 'expire' if is_expired(devis, today=today) else devis.statut
+
+
 def q_expiration(company, apres=None, avant=None):
     """T4-X4-005 — la JUMELLE SQL de :func:`date_expiration` : les devis dont
     la date d'expiration tombe entre ``apres`` et ``avant`` (bornes incluses,
