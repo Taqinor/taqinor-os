@@ -31,3 +31,9 @@ Tout le reste est en lecture seule ou fermé : aucun champ ni bouton d'écriture
 | `core/views.py`, `ScheduledExportViewSet` | un responsable crée et lance un export récurrent vers un serveur extérieur, alors que l'export complet est réservé au Directeur. Réserver aussi celui-ci au Directeur ? |
 | même vue | `POST core/scheduled-exports/ {"titre":"t","dataset":"x"}` → 201 : un jeu de données inconnu devrait être refusé (400) |
 | `features/auth/AccesRefuse.jsx` | la page dit à un responsable « réservée aux responsables et aux administrateurs » alors que l'export est au Directeur seul |
+
+## Contrôles
+
+- Serveur : 2 569 tests (Paramètres, Automatisations, Notifications) ; restent rouges quatre tests connus, propres au poste sans migrations.
+- Écran : 1 198 tests (Paramètres, Approbations, Notifications, routes), tous verts.
+- Gardes : deux tests d'outillage rouges sur ce poste, hors de ce lot : `test_nightly_qa_scripts` (PowerShell absent) et `test_ci_guards` (`test_feuille_neuve_jugee_par_les_tests_de_logique_pure` : « non jugé » au lieu de « rouge », cause non cherchée).

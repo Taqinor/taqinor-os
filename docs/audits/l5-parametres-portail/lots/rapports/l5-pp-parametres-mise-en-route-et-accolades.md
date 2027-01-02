@@ -33,7 +33,7 @@ Huit étapes sur l'accueil des réglages, à la place de « Il reste à régler 
 | 1. Identité : téléphone, e-mail | oui, faite pour de bon | pied de page avec le nom seul ; aucun moyen de joindre la société | sans téléphone ni e-mail |
 | 1. Identité : nom, adresse | reste « À compléter » | l'adresse ne paraît que sur le devis une page | sans adresse |
 | 2. Mentions légales : ICE, IF, RC, patente, forme juridique, capital | reste « À compléter » | 3 pages : ni forme, ni capital, ni RC, ni ICE ; une page : en plus ni IF ni patente | aucune mention légale |
-| 3. Logo | oui | nom de la société à la place ; jamais le logo TAQINOR | nom seul |
+| 3. Logo | oui | la place du logo, en haut, reste vide : le nom n'est qu'en pied de page ; jamais le logo TAQINOR | nom en haut à droite |
 | 4. TVA | « C'est bon » : accepte 20 % et 10 % | ces taux | ces taux |
 | 5. RIB : RIB, banque | oui | rien ne change, le devis n'imprime pas le RIB | sans RIB ni banque |
 | 6. Numérotation | « C'est bon » : accepte DEV et FAC | ces préfixes | ces préfixes |
