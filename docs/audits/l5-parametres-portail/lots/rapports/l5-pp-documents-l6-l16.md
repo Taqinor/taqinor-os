@@ -56,6 +56,40 @@ Le fichier `revues/pr3/direct-portail-documents.md` n'est pas sur `origin/l5-pp/
 
 Réponses du fondateur du 02/01/2027 : DT-16, nom caché avant le mot de passe, gardé tel quel ; DT-41, « Numériser » remis au menu (833fd2aa76, `CorbeillePage.test.jsx`).
 
+## Une semaine jouée au navigateur (02/01/2027)
+Base d'essai locale, données inventées, 390 px et 1440 px. `l5-pp/pr3-lots` fusionnée deux fois (f543457279, d02c801bf1), documents générés régénérés. Aucun fichier de test neuf de ma part : rien à ajouter à `tests-neufs.md`.
+
+| Qui | Ce qui a été joué et qui marche |
+|---|---|
+| Technicien, 390 px | photo prise sur un chantier, ouverte en grand, retirée, remise par « Annuler » |
+| Commercial, 390 et 1440 px | CIN et photo rangées sur le lead, meilleur nom proposé ; document retrouvé par le nom du fichier, par le nom du client, par le filtre Client ; aucun bouton pour créer un lien (D-PP-20) |
+| Comptabilité (rôle « Responsable ») | « À classer » relie en un clic, « Liens ouverts », archive du client, fichiers reçus par lien avec le nom de la personne |
+| Directeur | armoire, dossier, deux fichiers versés, lien de partage, lien à mot de passe, lien coupé depuis le téléphone, corbeille puis « Restaurer », fiche du client et ses pièces |
+| Client, sans compte, 390 px | ouvre le lien et télécharge, en français et en arabe ; mauvais mot de passe refusé, le bon passe ; dépose deux fichiers ; lien coupé : la page le dit |
+
+Défauts trouvés, tous corrigés. Captures (avant correction) dans `captures-semaine-documents/`.
+
+| N° | Défaut | Capture | Commit | Test |
+|---|---|---|---|---|
+| SEM-01 | « Annuler » le retrait d'une pièce de chantier répondait oui sans rien remettre | `SEM-01-02-…` | 8b192b957a | `test_dt29_*` (`records/tests_targets.py`) |
+| SEM-02 | la photo de chantier retirée n'offrait pas « Annuler » | `SEM-01-02-…` | be52b749bf | `ChantierPhotos.test.jsx` |
+| SEM-03 | identifiant de connexion affiché à la place du nom (documents, liens, corbeille, pièces jointes) | `SEM-03-…` | 8ac93dbf14 | `NomDesPersonnesTests` |
+| SEM-04 | ouvrir un client ne montrait pas ses pièces, il fallait « Éditer » | `SEM-04-…` | 3a82426c84 | `ClientDetailPanel.DossierDocumentaire.test.jsx` |
+| SEM-05 | « Contrat-Tazi-2027-12.pdf » : aucune fiche proposée dans « À classer » | `SEM-05-…` | 2df27c15e9 | `test_dt54_*` |
+| SEM-06 | téléphone : dossiers cachés sous un encart vide, deux boutons or, mots de métier | `SEM-06-…` | 2060207f4a | `GedNavigator.test.jsx` |
+| SEM-07 | un lien tout juste créé ne se coupait pas de la même fenêtre | `SEM-07-…` | a23fc4ad2f | DT-12 (`GedNavigator.test.jsx`) |
+| SEM-08 | page de dépôt : « No file chosen » en anglais, encore affiché après le choix | `SEM-08-…` | e2a8603e3f | `PublicDepotPage.test.jsx` |
+| SEM-09 | lien coupé ou échu : la page ne disait pas quoi faire | `SEM-09-…` | 6721883ba2 | `PublicDepotPage.test.jsx` |
+
+Erreur serveur sur les pièces d'une facture (corrigée par le bureau, 9a7720b0ab) : 1c286ae2cb ouvre les pièces des quinze types de fiche qui en portent et les retrouve par la recherche, plus une facture avec son PDF rangé. Sans le correctif, seule la facture est rouge. Un type ajouté plus tard sans être testé fait échouer ce test.
+
+Vu, hors de mes fichiers, non corrigé :
+- fiche client au téléphone : ses cinq boutons du bas prennent la moitié de la fenêtre ;
+- lead à 390 px : une bande vide sous la barre d'actions ;
+- le journal d'un document écrit encore l'identifiant pour « propriétaire » (`ged/views.py` ne peut plus grossir).
+
+Pas joué : l'aperçu d'un PDF dans la page (ce navigateur d'essai ne le dessine pas). Aucun rôle « comptable » n'est livré ; « Responsable » a servi.
+
 ## À savoir
 - DT-35 : un document de la bibliothèque s'ouvrait depuis la fiche à une adresse qui n'existe pas (ma faute) ; corrigé dans 8d1723e2a8, test `test_dt35_chaque_piece_s_ouvre_a_son_adresse`.
 - DT-42 : la case « Sémantique » et la liste des tags ont quitté la recherche ; les vues enregistrées qui s'en servent marchent encore.
@@ -70,7 +104,7 @@ Réponses du fondateur du 02/01/2027 : DT-16, nom caché avant le mot de passe, 
 - DT-52 : un lien à plusieurs documents protégé par mot de passe montre seulement leur nombre et donne le ZIP. Mettre le premier document à la corbeille coupe tout le lien.
 - DT-53 : seuls entrent le PV, le bon de livraison et les attestations déjà signés ou établis ; ouvrir le dossier ne crée rien.
 - DT-55 : compare avec la bibliothèque seulement ; les pièces jointes n'ont pas d'empreinte, les vieux documents sans empreinte ne sont pas reconnus.
-- DT-57 : l'arabe se choisit par un bouton ; ce que l'équipe a écrit (message, noms) n'est pas traduit, ni la preuve de signature. Le bouton du champ « Fichier » suit la langue du téléphone.
+- DT-57 : l'arabe se choisit par un bouton ; ce que l'équipe a écrit (message, noms) n'est pas traduit, ni la preuve de signature. Le bouton « Choisir des fichiers » suit la langue de la page (SEM-08).
 - Migrations ajoutées, sans rien retirer : `ged` 0059 et 0060.
 - Contrôles du 02/01/2027 : `ged` 1 345, `documents` 565, `installations` 3 594, `records` + `trash` 365, `roles` 211 tests ; seuls rouges, trois tests qui demandent les vraies migrations, coupées dans la base rapide d'ici (`makemigrations --check` en réglages normaux : aucun changement). Écran : 207 tests du module verts.
 - Fusion avec `origin/main` : seuls les documents générés se croisent (carte de l'ERP, CODEMAP, audit on-delete, schéma) ; les régénérer.
@@ -80,3 +114,4 @@ Réponses du fondateur du 02/01/2027 : DT-16, nom caché avant le mot de passe, 
 1. Les documents de la société qui ne concernent aucune fiche (statuts, modèles) restent dans « À classer ». Ajouter un geste « Ne concerne aucune fiche » ?
 2. L'arabe des pages publiques (`features/ged/public/textesAr.js`) est à relire par un arabophone, surtout la phrase de consentement à signer. Qui le relit ?
 3. Une fois relu, proposer l'arabe d'office aux clients dont la langue est l'arabe, ou garder le seul bouton ?
+4. Quand un client dépose un fichier par un lien, personne n'est prévenu : il faut ouvrir le dossier, « Liens ouverts » ou « À classer ». Prévenir la personne qui a créé le lien ?
