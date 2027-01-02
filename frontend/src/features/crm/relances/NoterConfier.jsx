@@ -33,13 +33,13 @@ const liste = (donnees) => (Array.isArray(donnees) ? donnees : donnees?.results 
 // raison, qui envoie ; ni l'un ni l'autre : une note libre.
 const MODES = {
   noter: {
-    champ: 'body', question: 'Note pour la fiche', bouton: 'Écrire la note',
+    champ: 'body', question: 'Note pour la fiche', manque: 'Écrivez la note avant de l’enregistrer.', bouton: 'Écrire la note',
     suite: 'La note va dans l’historique de la fiche. L’étape reste à faire.',
     envoyer: (lead, valeur) => crmApi.noterLead(lead, valeur),
     fait: () => 'Note écrite sur la fiche.',
   },
   confier: {
-    champ: 'owner', question: 'À qui confier cette fiche ?', bouton: 'Confier la fiche', vide: 'Choisir un collègue',
+    champ: 'owner', question: 'À qui confier cette fiche ?', manque: 'Choisissez à qui confier la fiche.', bouton: 'Confier la fiche', vide: 'Choisir un collègue',
     suite: 'La fiche passe à ce collègue, avec ses étapes ouvertes.',
     choix: () => crmApi.getAssignableUsers().then((r) => liste(r.data).map((u) => ({ valeur: String(u.id), nom: nomPersonne(u) }))),
     panne: 'Liste des collègues indisponible pour le moment.',
@@ -54,7 +54,7 @@ const MODES = {
   },
   // L5S-144 — depuis « Il a répondu » : le chemin du kanban (`perdu` + `motif_perte`), motif obligatoire.
   perdu: {
-    champ: 'motif_perte', question: 'Motif de perte (obligatoire)', bouton: PARCOURS.modeles.perdu.label, vide: 'Choisir le motif',
+    champ: 'motif_perte', question: 'Motif de perte (obligatoire)', manque: 'Choisissez le motif de perte.', bouton: PARCOURS.modeles.perdu.label, vide: 'Choisir le motif',
     suite: PARCOURS.modeles.perdu.precision,
     choix: () => fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getMotifsPerte({ page, page_size: pageSize }).then((r) => r.data))
       .then((lus) => lus.filter((m) => !m.archived).map((m) => ({ valeur: m.nom, nom: m.nom }))),
@@ -66,6 +66,7 @@ const MODES = {
 
 export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheChangee }) {
   const geste = MODES[mode]
+  const champ = `${mode}-${etape.id}`
   const [valeur, setValeur] = useState('')
   const [options, setOptions] = useState(null)
   const [occupe, setOccupe] = useState(false)
@@ -86,6 +87,8 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
   }, [geste])
 
   const envoyer = async (choisie = valeur.trim()) => {
+    // L5S-165 — ce qui manque s'écrit sous son champ, le clavier y revient, et rien ne part.
+    if (!choisie) { setRefus(geste.manque); document.getElementById(champ)?.focus(); return }
     setOccupe(true)
     setRefus('')
     try {
@@ -101,7 +104,6 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
     }
   }
 
-  const champ = `${mode}-${etape.id}`
   const decrit = { 'aria-invalid': Boolean(refus), 'aria-describedby': refus ? `${champ}-refus` : undefined }
   return (
     <div className="cs-ligne__hors" role="group" aria-label={`${libelle} : ${etape.lead_nom}`} data-testid={`panneau-${mode}`}>
@@ -132,7 +134,7 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
       <p className="text-xs text-muted-foreground">{geste.suite}</p>
       {refus && <p id={`${champ}-refus`} role="alert" className="text-xs cs-refus">{refus}</p>}
       <div className="flex flex-wrap gap-2">
-        {geste.bouton && <BoutonDore type="button" size="sm" disabled={valeur.trim() === '' || occupe} onClick={() => envoyer()}>{geste.bouton}</BoutonDore>}
+        {geste.bouton && <BoutonDore type="button" size="sm" disabled={occupe || (Boolean(geste.choix) && options === null)} onClick={() => envoyer()}>{geste.bouton}</BoutonDore>}
         <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Annuler</Button>
       </div>
     </div>
