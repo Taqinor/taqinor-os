@@ -5111,12 +5111,12 @@ def creer_demande_document(*, folder, company, libelle, created_by=None,
 
 
 def relance_possible(demande):
-    """XGED8 — Un compte de la société (ADOC1), qui peut se connecter, peut être prévenu."""
+    """XGED8 — Un compte du bureau (ADOC1, jamais un portail), qui peut se connecter, peut être prévenu."""
     from authentication.selectors import peut_se_connecter
     from .models import DEMANDE_DOC_EN_ATTENTE
     return bool(demande.statut == DEMANDE_DOC_EN_ATTENTE and demande.utilisateur_id
                 and demande.utilisateur.company_id == demande.company_id
-                and peut_se_connecter(demande.utilisateur))
+                and not demande.utilisateur.est_externe and peut_se_connecter(demande.utilisateur))
 
 
 def relancer_demande_document(demande, *, now=None):

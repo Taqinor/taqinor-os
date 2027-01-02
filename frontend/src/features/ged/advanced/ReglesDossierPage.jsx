@@ -9,12 +9,13 @@ import {
 import { formatDateTime } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import {
-  errMessage, toutesLesPages, resumeCondition, useChargementGed, actionAvecToast, actionsActivation,
+  errMessage, toutesLesPages, useChargementGed, actionAvecToast, actionsActivation,
 } from './shared.js'
 import { PiedFermer } from './ChampsGed.jsx'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
-import ConditionOperateurValeur from './ConditionOperateurValeur.jsx'
+import ConditionOperateurValeur, { conditionLisible, groupeCondition } from './ConditionOperateurValeur.jsx'
 import { toastSiMuet } from '../listesGed'
+import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 import { useConfirmDialog } from '../../../ui/confirm'
 import ContenuFenetre from '../ContenuFenetre'
 
@@ -30,26 +31,28 @@ import ContenuFenetre from '../ContenuFenetre'
    ========================================================================== */
 
 const OPERATEURS = [
-  { value: 'eq', label: '= égal à' },
-  { value: 'ne', label: '≠ différent de' },
-  { value: 'gt', label: '> supérieur à' },
-  { value: 'gte', label: '≥ supérieur ou égal à' },
-  { value: 'lt', label: '< inférieur à' },
-  { value: 'lte', label: '≤ inférieur ou égal à' },
-  { value: 'in', label: 'dans la liste (valeurs séparées par ,)' },
-  { value: 'not_in', label: 'absent de la liste (valeurs séparées par ,)' },
+  { value: 'eq', label: 'égal à' },
+  { value: 'ne', label: 'différent de' },
+  { value: 'gt', label: 'supérieur à' },
+  { value: 'gte', label: 'supérieur ou égal à' },
+  { value: 'lt', label: 'inférieur à' },
+  { value: 'lte', label: 'inférieur ou égal à' },
+  { value: 'in', label: 'est l’une de ces valeurs (séparées par des virgules)' },
+  { value: 'not_in', label: 'n’est aucune de ces valeurs (séparées par des virgules)' },
   { value: 'contains', label: 'contient' },
   { value: 'startswith', label: 'commence par' },
-  { value: 'exists', label: 'le champ existe' },
+  { value: 'exists', label: 'est renseigné' },
 ]
 
 const TYPES_ACTION = [
-  { value: 'tag', label: 'Ajouter un tag' },
+  { value: 'tag', label: 'Ajouter une étiquette' },
   { value: 'deplacer', label: 'Déplacer vers un dossier' },
   { value: 'proprietaire', label: 'Assigner un propriétaire' },
   { value: 'demander_approbation', label: 'Demander une approbation' },
   { value: 'demander_signature', label: 'Demander une signature' },
 ]
+
+const compteActions = (n) => (n ? `${n} action${n > 1 ? 's' : ''}` : 'Aucune action')
 
 function actionLabel(type) {
   return TYPES_ACTION.find((t) => t.value === type)?.label || type
@@ -81,12 +84,12 @@ export default function ReglesDossierPage() {
   const columns = useMemo(() => [
     { id: 'nom', header: 'Règle', accessor: (r) => r.nom },
     { id: 'folder', header: 'Dossier', accessor: (r) => r.folder_nom, width: 160 },
-    { id: 'condition', header: 'Condition', accessor: (r) => resumeCondition(r.condition_group, OPERATEURS) },
+    { id: 'condition', header: 'Condition', accessor: (r) => conditionLisible(r.condition_group, OPERATEURS) },
     {
-      id: 'actions_count', header: 'Actions', width: 90, align: 'right',
-      accessor: (r) => r.actions?.length ?? 0,
+      id: 'actions_count', header: 'Actions', width: 120,
+      accessor: (r) => r.actions?.length ?? 0, cell: (n) => compteActions(n),
     },
-    { id: 'ordre', header: 'Ordre', width: 80, align: 'right', accessor: (r) => r.ordre },
+    { id: 'ordre', header: 'Ordre', width: 80, accessor: (r) => r.ordre },
     {
       id: 'actif', header: 'État', width: 100,
       accessor: (r) => (r.actif ? 'actif' : 'inactif'),
@@ -102,15 +105,16 @@ export default function ReglesDossierPage() {
     () => gedApi.deleteRegleDossier(r.id), 'Règle supprimée.', load)
 
   const rowActions = (r) => [
-    { id: 'journal', label: 'Journal d’exécution', icon: History, onClick: () => setJournalFor(r) },
+    { id: 'journal', label: 'Historique', icon: History, onClick: () => setJournalFor(r) },
     ...actionsActivation(r, toggleActif, supprimer),
   ]
 
   return (
     <>
       <ListShell
+        className={CARTES_AU_DOIGT}
         title="Règles de dossier"
-        subtitle="Action automatique au dépôt d'un document (condition champ/valeur → séquence d'actions)."
+        subtitle="Quand un document déposé dans un dossier remplit la condition, les actions prévues se font toutes seules."
         actions={<Button onClick={() => setShowCreate(true)}><Plus /> Nouvelle règle</Button>}
         columns={columns} rows={regles} loading={loading} error={error}
         rowActions={rowActions} searchable exportName="regles-dossier"
@@ -153,7 +157,7 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
   const ajouterAction = () => {
     let params = {}
     if (typeAction === 'tag') {
-      if (!paramTag) { toast.error('Choisissez un tag.'); return }
+      if (!paramTag) { toast.error('Choisissez une étiquette.'); return }
       params = { tag: paramTag }
     } else if (typeAction === 'deplacer') {
       if (!paramFolder) { toast.error('Choisissez un dossier cible.'); return }
@@ -162,7 +166,7 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
       if (!paramUser) { toast.error('Choisissez un utilisateur.'); return }
       params = { user: paramUser }
     } else if (typeAction === 'demander_signature') {
-      if (!paramNom.trim() || !paramEmail.trim()) { toast.error('Nom et email du signataire requis.'); return }
+      if (!paramNom.trim() || !paramEmail.trim()) { toast.error('Nom et adresse e-mail du signataire requis.'); return }
       params = { signataire_nom: paramNom.trim(), signataire_email: paramEmail.trim() }
     }
     setActions((list) => [...list, { type: typeAction, params }])
@@ -174,18 +178,15 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
   const submit = async () => {
     if (!folderId) { toast.error('Choisissez un dossier.'); return }
     if (!nom.trim()) { toast.error('Nom requis.'); return }
-    if (!champ.trim()) { toast.error('Le champ de la condition est requis.'); return }
+    if (!champ) { toast.error('Indiquez sur quoi porte la règle.'); return }
     if (!actions.length) { toast.error('Ajoutez au moins une action : sans action, la règle ne fait rien.'); return }
     setSaving(true)
     try {
-      const value = ['in', 'not_in'].includes(operateur)
-        ? valeur.split(',').map((v) => v.trim()).filter(Boolean)
-        : (operateur === 'exists' ? true : valeur)
       await gedApi.createRegleDossier({
         folder: folderId,
         nom: nom.trim(),
         ordre: Number(ordre) || 0,
-        condition_group: { op: 'and', conditions: [{ field: champ.trim(), operator: operateur, value }] },
+        condition_group: groupeCondition(champ, operateur, valeur),
         actions,
       })
       toast.success('Règle créée.')
@@ -209,20 +210,17 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
         <Input aria-label="Nom de la règle" value={nom} onChange={(e) => setNom(e.target.value)} />
       </div>
       <div>
-        <Label>Ordre d'exécution</Label>
+        <Label>Ordre de passage</Label>
         <Input type="number" step="1" value={ordre} onChange={(e) => setOrdre(e.target.value)} />
       </div>
 
-      <p className="text-sm font-medium text-foreground">Condition (déclenche la règle si vraie)</p>
-      <div className="flex flex-wrap items-end gap-2">
-        <ConditionOperateurValeur
-          champ={champ} setChamp={setChamp} placeholder="Ex. nom, tags, custom_data.type" champClassName="w-48"
-          operateurs={OPERATEURS} operateur={operateur} setOperateur={setOperateur}
-          valeur={valeur} setValeur={setValeur}
-        />
-      </div>
+      <p className="text-sm font-medium text-foreground">Condition (la règle s’applique quand elle est remplie)</p>
+      <ConditionOperateurValeur
+        setChamp={setChamp} operateurs={OPERATEURS} operateur={operateur}
+        setOperateur={setOperateur} valeur={valeur} setValeur={setValeur}
+      />
 
-      <p className="text-sm font-medium text-foreground">Actions (exécutées en séquence)</p>
+      <p className="text-sm font-medium text-foreground">Actions (faites l’une après l’autre)</p>
       {actions.length > 0 && (
         <ul className="flex flex-col gap-1">
           {actions.map((a, i) => (
@@ -252,7 +250,7 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
         </div>
         {typeAction === 'tag' && (
           <Select value={paramTag} onValueChange={setParamTag}>
-            <SelectTrigger aria-label="Choisir un tag" className="w-40"><SelectValue placeholder="Tag…" /></SelectTrigger>
+            <SelectTrigger aria-label="Choisir une étiquette" className="w-40"><SelectValue placeholder="Étiquette…" /></SelectTrigger>
             <SelectContent>
               {tags.map((t) => <SelectItem key={t.id} value={t.slug}>{t.nom}</SelectItem>)}
             </SelectContent>
@@ -277,7 +275,7 @@ function CreateRegleDialog({ dossiers, tags, users, onClose, onDone }) {
         {typeAction === 'demander_signature' && (
           <>
             <Input placeholder="Nom du signataire" value={paramNom} className="w-40" onChange={(e) => setParamNom(e.target.value)} />
-            <Input placeholder="Email" type="email" value={paramEmail} className="w-44" onChange={(e) => setParamEmail(e.target.value)} />
+            <Input placeholder="Adresse e-mail" type="email" value={paramEmail} className="w-44" onChange={(e) => setParamEmail(e.target.value)} />
           </>
         )}
         <Button variant="outline" size="sm" type="button" onClick={ajouterAction}>
@@ -296,18 +294,18 @@ function JournalDialog({ regle, onClose }) {
   useEffect(() => {
     gedApi.getExecutionsRegleDossier(regle.id)
       .then((res) => setExecutions(res.data))
-      .catch((err) => setError(errMessage(err, 'Impossible de charger le journal.')))
+      .catch((err) => setError(errMessage(err, 'Impossible de charger l’historique.')))
       .finally(() => setLoading(false))
   }, [regle.id])
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <ContenuFenetre>
-        <DialogHeader><DialogTitle>Journal d’exécution — {regle.nom}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Historique — {regle.nom}</DialogTitle></DialogHeader>
         {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!loading && !error && executions.length === 0 && (
-          <p className="text-sm text-muted-foreground">Aucune exécution pour cette règle.</p>
+          <p className="text-sm text-muted-foreground">Cette règle n’a encore été appliquée à aucun document.</p>
         )}
         {!loading && executions.length > 0 && (
           <ul className="flex flex-col gap-2">

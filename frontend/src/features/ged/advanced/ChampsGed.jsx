@@ -63,13 +63,13 @@ export function ChampDescription({ description, setDescription }) {
 }
 
 export function ChampCabinet({
-  label = 'Cabinet', cabinets, cabinetId, setCabinetId, ariaLabel,
+  label = 'Armoire', cabinets, cabinetId, setCabinetId, ariaLabel,
 }) {
   return (
     <div>
       <Label>{label}</Label>
       <Select value={cabinetId} onValueChange={setCabinetId}>
-        <SelectTrigger aria-label={ariaLabel}><SelectValue placeholder="Choisir un cabinet…" /></SelectTrigger>
+        <SelectTrigger aria-label={ariaLabel}><SelectValue placeholder="Choisir une armoire…" /></SelectTrigger>
         <SelectContent>
           {cabinets.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nom}</SelectItem>)}
         </SelectContent>

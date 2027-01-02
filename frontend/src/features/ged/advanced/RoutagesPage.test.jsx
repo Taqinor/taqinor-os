@@ -65,7 +65,7 @@ describe('PACT136 RoutagesPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Fichiers à ranger' }))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Avoirs clients'))
-    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Choisir un cabinet cible' }))
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Choisir une armoire cible' }))
     await userEvent.click(within(await screen.findByRole('listbox')).getByText('Paie'))
     await userEvent.type(within(dialog).getByLabelText('Dossier de rangement'), 'Avoirs')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ajouter l’année' }))

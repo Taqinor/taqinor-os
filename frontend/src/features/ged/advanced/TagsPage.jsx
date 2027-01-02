@@ -15,6 +15,7 @@ import { toastSiMuet } from '../listesGed'
 import { ChoixDeFiche } from '../LierDialog'
 import { useConfirmDialog } from '../../../ui/confirm'
 import ContenuFenetre from '../ContenuFenetre'
+import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 
 /* ============================================================================
    UX47 — Tags & liens transverses.
@@ -29,6 +30,9 @@ function unpage(data) {
   if (Array.isArray(data)) return data
   return data?.results ?? []
 }
+
+// Deux noms sont les mêmes sans tenir compte des majuscules ni des accents.
+const nomCompare = (nom) => nom.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
 
 export default function TagsPage() {
   const { confirmDelete } = useConfirmDialog()
@@ -73,13 +77,13 @@ export default function TagsPage() {
   // ── Tags ─────────────────────────────────────────────────────────────────
   const tagColumns = useMemo(() => [
     {
-      id: 'nom', header: 'Tag', accessor: (r) => r.nom,
+      id: 'nom', header: 'Étiquette', accessor: (r) => r.nom,
       cell: (v, r) => <Tag style={r.couleur ? { borderColor: r.couleur } : undefined}>{v}</Tag>,
     },
-    { id: 'chemin', header: 'Chemin', accessor: (r) => r.chemin || r.nom },
-    { id: 'parent', header: 'Parent', accessor: (r) => r.parent_nom || '—', width: 150 },
+    { id: 'chemin', header: 'Emplacement', accessor: (r) => r.chemin || r.nom },
+    { id: 'parent', header: 'Rangé sous', accessor: (r) => r.parent_nom || '—', width: 150 },
     {
-      id: 'count', header: 'Documents', width: 120, align: 'right',
+      id: 'count', header: 'Documents', width: 120,
       accessor: (r) => r.document_count ?? 0,
     },
   ], [])
@@ -88,8 +92,8 @@ export default function TagsPage() {
     {
       id: 'delete', label: 'Supprimer', icon: Trash2, destructive: true,
       onClick: async () => {
-        if (!await confirmDelete({ title: 'Supprimer ce tag ?', description: `Le tag « ${r.nom} » sera retiré de tous ses documents.` })) return
-        try { await gedApi.deleteTag(r.id); toast.success('Tag supprimé.'); load() }
+        if (!await confirmDelete({ title: 'Supprimer cette étiquette ?', description: `L’étiquette « ${r.nom} » sera retirée de tous ses documents.` })) return
+        try { await gedApi.deleteTag(r.id); toast.success('Étiquette supprimée.'); load() }
         catch (err) { toastSiMuet(err) }
       },
     },
@@ -98,7 +102,7 @@ export default function TagsPage() {
   const assignColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}` },
     {
-      id: 'tag', header: 'Tag', accessor: (r) => r.tag_nom,
+      id: 'tag', header: 'Étiquette', accessor: (r) => r.tag_nom,
       cell: (v) => <Tag>{v}</Tag>,
     },
     {
@@ -111,8 +115,8 @@ export default function TagsPage() {
     {
       id: 'detacher', label: 'Détacher', icon: Unlink, destructive: true,
       onClick: async () => {
-        if (!await confirmDelete({ title: 'Détacher ce tag ?', confirmLabel: 'Détacher', description: `Le tag « ${r.tag_nom} » sera détaché de « ${r.document_nom || `#${r.document}`} ».` })) return
-        try { await gedApi.deleteTagAssignment(r.id); toast.success('Tag détaché.'); load() }
+        if (!await confirmDelete({ title: 'Détacher cette étiquette ?', confirmLabel: 'Détacher', description: `L’étiquette « ${r.tag_nom} » sera détachée de « ${r.document_nom || `#${r.document}`} ».` })) return
+        try { await gedApi.deleteTagAssignment(r.id); toast.success('Étiquette détachée.'); load() }
         catch (err) { toastSiMuet(err) }
       },
     },
@@ -122,7 +126,7 @@ export default function TagsPage() {
   const lienColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}` },
     {
-      id: 'cible', header: 'Objet lié',
+      id: 'cible', header: 'Fiche liée',
       accessor: (r) => `${cibleLabel(r.target_model)} — ${r.target_label || `#${r.target_id}`}`,
     },
     { id: 'type', header: 'Type', accessor: (r) => cibleLabel(r.target_model), width: 160 },
@@ -147,41 +151,44 @@ export default function TagsPage() {
     <>
       <Tabs defaultValue="taxonomie">
         <TabsList className="flex-wrap">
-          <TabsTrigger value="taxonomie">Taxonomie</TabsTrigger>
+          <TabsTrigger value="taxonomie">Étiquettes</TabsTrigger>
           <TabsTrigger value="affectations">Affectations</TabsTrigger>
           <TabsTrigger value="liens">Liens transverses</TabsTrigger>
         </TabsList>
 
         <TabsContent value="taxonomie">
           <ListShell
-            title="Taxonomie de tags"
-            subtitle="Tags documentaires hiérarchiques (couleur, chemin, parent)."
-            actions={<Button onClick={() => setShowTag(true)}><Plus /> Nouveau tag</Button>}
+            className={CARTES_AU_DOIGT}
+            title="Étiquettes"
+            subtitle="Vos étiquettes et leur couleur ; une étiquette peut être rangée sous une autre."
+            actions={<Button onClick={() => setShowTag(true)}><Plus /> Nouvelle étiquette</Button>}
             columns={tagColumns} rows={tags} loading={loading} error={error}
-            rowActions={tagActions} searchable exportName="tags"
-            emptyTitle="Aucun tag" emptyDescription="Créez votre premier tag."
+            rowActions={tagActions} searchable exportName="etiquettes"
+            emptyTitle="Aucune étiquette" emptyDescription="Créez votre première étiquette."
           />
         </TabsContent>
 
         <TabsContent value="affectations">
           <ListShell
-            title="Affectations tag ↔ document"
-            subtitle="Application d'un tag de la taxonomie à un document."
-            actions={<Button onClick={() => setShowAssign(true)}><TagIcon /> Affecter un tag</Button>}
+            className={CARTES_AU_DOIGT}
+            title="Documents et leurs étiquettes"
+            subtitle="Les étiquettes posées sur vos documents."
+            actions={<Button onClick={() => setShowAssign(true)}><TagIcon /> Poser une étiquette</Button>}
             columns={assignColumns} rows={assignments} loading={loading} error={error}
-            rowActions={assignActions} searchable exportName="tag-assignments"
-            emptyTitle="Aucune affectation" emptyDescription="Affectez un tag à un document."
+            rowActions={assignActions} searchable exportName="etiquettes-posees"
+            emptyTitle="Aucune étiquette posée" emptyDescription="Posez une étiquette sur un document."
           />
         </TabsContent>
 
         <TabsContent value="liens">
           <ListShell
+            className={CARTES_AU_DOIGT}
             title="Liens transverses"
             subtitle="Rattachement d'un document à un lead, client, devis, facture, chantier ou ticket SAV."
             actions={<Button onClick={() => setShowLien(true)}><Link2 /> Nouveau lien</Button>}
             columns={lienColumns} rows={liens} loading={loading} error={error}
             rowActions={lienActions} searchable exportName="liens"
-            emptyTitle="Aucun lien" emptyDescription="Rattachez un document à un objet métier."
+            emptyTitle="Aucun lien" emptyDescription="Rattachez un document à une fiche."
           />
         </TabsContent>
       </Tabs>
@@ -211,10 +218,12 @@ function TagDialog({ tags, onClose, onDone }) {
   const [couleur, setCouleur] = useState('#2563eb')
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
-  const memeNom = (t) => t.nom.trim().toLowerCase() === nom.trim().toLowerCase() && String(t.parent ?? '') === parent
+  // Un nom ne sert qu'une fois au même niveau ; sous un autre tag, il reste permis.
+  const dejaPris = tags.some((t) => nomCompare(t.nom) === nomCompare(nom) && String(t.parent ?? '') === parent)
 
   const submit = async () => {
     if (!nom.trim()) { toast.error('Nom requis.'); return }
+    if (dejaPris) { toast.error('Une étiquette porte déjà ce nom.'); return }
     setSaving(true)
     try {
       await gedApi.createTag({
@@ -223,24 +232,22 @@ function TagDialog({ tags, onClose, onDone }) {
         couleur,
         description,
       })
-      toast.success('Tag créé.')
+      toast.success('Étiquette créée.')
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
   return (
-    <DialogueFormulaire titre="Nouveau tag" onClose={onClose} submit={submit} saving={saving}>
+    <DialogueFormulaire titre="Nouvelle étiquette" onClose={onClose} submit={submit} saving={saving}>
       <div>
         <Label>Nom</Label>
-        <Input value={nom} onChange={(e) => setNom(e.target.value)} />
-        {tags.some(memeNom) && (
-          <p role="status" className="mt-1 text-sm text-warning-text">Un tag porte déjà ce nom : vous allez en créer un second.</p>
-        )}
+        <Input aria-label="Nom de l’étiquette" aria-invalid={dejaPris} value={nom} onChange={(e) => setNom(e.target.value)} />
+        {dejaPris && <p role="alert" className="mt-1 text-sm text-destructive">Une étiquette porte déjà ce nom.</p>}
       </div>
       <div>
-        <Label>Parent (optionnel)</Label>
+        <Label>Rangé sous (facultatif)</Label>
         <Select value={parent} onValueChange={setParent}>
-          <SelectTrigger><SelectValue placeholder="Aucun (racine)" /></SelectTrigger>
+          <SelectTrigger><SelectValue placeholder="Aucun (premier niveau)" /></SelectTrigger>
           <SelectContent>
             {tags.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.chemin || t.nom}</SelectItem>)}
           </SelectContent>
@@ -251,7 +258,7 @@ function TagDialog({ tags, onClose, onDone }) {
         <Input type="color" value={couleur} onChange={(e) => setCouleur(e.target.value)} className="h-10 w-20" />
       </div>
       <div>
-        <Label>Description (optionnel)</Label>
+        <Label>Description (facultatif)</Label>
         <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
       </div>
     </DialogueFormulaire>
@@ -264,22 +271,22 @@ function AssignDialog({ documents, tags, onClose, onDone }) {
   const [saving, setSaving] = useState(false)
 
   const submit = async () => {
-    if (!documentId || !tagId) { toast.error('Document et tag requis.'); return }
+    if (!documentId || !tagId) { toast.error('Choisissez le document et l’étiquette.'); return }
     setSaving(true)
     try {
       await gedApi.createTagAssignment({ document: documentId, tag: tagId })
-      toast.success('Tag affecté.')
+      toast.success('Étiquette posée.')
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
   return (
-    <DialogueFormulaire titre="Affecter un tag" onClose={onClose} submit={submit} saving={saving} libelle="Affecter" libelleEnCours="Affectation…">
+    <DialogueFormulaire titre="Poser une étiquette" onClose={onClose} submit={submit} saving={saving} libelle="Poser" libelleEnCours="Enregistrement…">
       <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
       <div>
-        <Label>Tag</Label>
+        <Label>Étiquette</Label>
         <Select value={tagId} onValueChange={setTagId}>
-          <SelectTrigger><SelectValue placeholder="Choisir un tag…" /></SelectTrigger>
+          <SelectTrigger><SelectValue placeholder="Choisir une étiquette…" /></SelectTrigger>
           <SelectContent>
             {tags.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.chemin || t.nom}</SelectItem>)}
           </SelectContent>

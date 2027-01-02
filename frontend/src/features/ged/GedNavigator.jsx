@@ -381,7 +381,7 @@ export default function GedNavigator() {
           <div className="w-[220px]">
             <Select value={cabinetId != null ? String(cabinetId) : ''}
               onValueChange={(v) => selectCabinet(Number(v))}>
-              <SelectTrigger aria-label="Choisir le cabinet"><SelectValue placeholder="Cabinet" /></SelectTrigger>
+              <SelectTrigger aria-label="Choisir le cabinet"><SelectValue placeholder="Armoire" /></SelectTrigger>
               <SelectContent>
                 {cabinets.map((c) => (
                   <SelectItem key={c.id} value={String(c.id)}>{c.nom}</SelectItem>

@@ -13,6 +13,7 @@ import { ChampDescription, PiedFermer } from './ChampsGed.jsx'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { toastSiMuet } from '../listesGed'
 import ContenuFenetre from '../ContenuFenetre'
+import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 
 /* ============================================================================
    PACT131 — Coffres-forts documentaires (GED8).
@@ -78,7 +79,7 @@ export default function CoffresPage() {
         : `Client — ${clientNom(r.client) || `#${r.client}`}`),
     },
     {
-      id: 'documents', header: 'Documents', width: 110, align: 'right',
+      id: 'documents', header: 'Documents', width: 110,
       accessor: (r) => r.document_count ?? 0,
     },
   ], [clientNom])
@@ -105,8 +106,9 @@ export default function CoffresPage() {
   return (
     <>
       <ListShell
+        className={CARTES_AU_DOIGT}
         title="Coffres-forts documentaires"
-        subtitle="Espaces confidentiels par employé ou par client (ACL propriétaire + administrateur)."
+        subtitle="Espaces confidentiels par employé ou par client, ouverts à leur propriétaire et aux administrateurs."
         actions={<Button onClick={() => setShowCreate(true)}><Plus /> Nouveau coffre</Button>}
         columns={columns} rows={coffres} loading={loading} error={error}
         rowActions={rowActions} searchable exportName="coffres"

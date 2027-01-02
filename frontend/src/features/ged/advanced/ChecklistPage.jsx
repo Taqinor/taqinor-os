@@ -126,7 +126,7 @@ export default function ChecklistPage() {
     { id: 'libelle', header: 'Pièce', accessor: (r) => r.libelle },
     {
       id: 'scope', header: 'Portée', width: 180,
-      accessor: (r) => r.folder_nom || (r.cabinet ? 'Tout le cabinet' : '—'),
+      accessor: (r) => r.folder_nom || (r.cabinet ? 'Toute l’armoire' : '—'),
     },
     {
       id: 'obligatoire', header: 'Obligatoire', width: 120,
@@ -231,7 +231,7 @@ export default function ChecklistPage() {
     <>
       <Tabs defaultValue="checklist">
         <TabsList className="flex-wrap">
-          <TabsTrigger value="checklist"><ClipboardList size={14} /> Checklist</TabsTrigger>
+          <TabsTrigger value="checklist"><ClipboardList size={14} /> Pièces attendues</TabsTrigger>
           <TabsTrigger value="exigences">Exigences</TabsTrigger>
           <TabsTrigger value="demandes">Demandes de pièces</TabsTrigger>
           <TabsTrigger value="ocr">Validation OCR</TabsTrigger>
@@ -256,9 +256,9 @@ export default function ChecklistPage() {
               </div>
             </div>
             {!folderId ? (
-              <EmptyState title="Choisissez un dossier" description="La checklist combine les exigences applicables et les dépôts déjà reçus." className="py-8" />
+              <EmptyState title="Choisissez un dossier" description="Ses pièces attendues et celles déjà reçues s’affichent ici." className="py-8" />
             ) : checklist === null ? <Spinner /> : checklist.length === 0 ? (
-              <EmptyState title="Aucune exigence" description="Aucune pièce requise n'est définie pour ce dossier ou son cabinet." className="py-8" />
+              <EmptyState title="Aucune exigence" description="Aucune pièce requise n'est définie pour ce dossier ou son armoire." className="py-8" />
             ) : (
               <ul className="flex flex-col gap-1.5" data-testid="ged-checklist">
                 {checklist.map((item) => (
@@ -279,7 +279,7 @@ export default function ChecklistPage() {
         <TabsContent value="exigences">
           <ListShell
             title="Exigences de dossier"
-            subtitle="Modèles de pièces requises — par cabinet (générique) ou par dossier précis."
+            subtitle="Modèles de pièces requises — pour toute une armoire ou pour un dossier précis."
             actions={<Button onClick={() => setShowExigence(true)}><Plus /> Nouvelle exigence</Button>}
             columns={exigenceColumns} rows={exigences} loading={loading} error={error}
             rowActions={exigenceActions} searchable exportName="exigences-dossier"
@@ -294,7 +294,7 @@ export default function ChecklistPage() {
             actions={<Button onClick={() => setShowDemande(true)}><Plus /> Nouvelle demande</Button>}
             columns={demandeColumns} rows={demandes} loading={loading} error={error}
             rowActions={demandeActions} searchable exportName="demandes-document"
-            emptyTitle="Aucune demande" emptyDescription="Demandez une pièce nommée à un utilisateur ou un contact externe."
+            emptyTitle="Aucune demande" emptyDescription="Demandez une pièce à une personne de la société ou à un contact externe."
           />
         </TabsContent>
 
@@ -362,7 +362,7 @@ function ExigenceDialog({ cabinets, folders, onClose, onDone }) {
     const target = scope === 'cabinet'
       ? { cabinet: cabinetId || undefined }
       : { folder: folderId || undefined }
-    if (scope === 'cabinet' && !cabinetId) { toast.error('Choisissez un cabinet.'); return }
+    if (scope === 'cabinet' && !cabinetId) { toast.error('Choisissez une armoire.'); return }
     if (scope === 'folder' && !folderId) { toast.error('Choisissez un dossier.'); return }
     setSaving(true)
     try {
@@ -386,7 +386,7 @@ function ExigenceDialog({ cabinets, folders, onClose, onDone }) {
         <Select value={scope} onValueChange={setScope}>
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="cabinet">Tout un cabinet (générique)</SelectItem>
+            <SelectItem value="cabinet">Toute une armoire</SelectItem>
             <SelectItem value="folder">Un dossier précis</SelectItem>
           </SelectContent>
         </Select>
@@ -412,10 +412,26 @@ function ExigenceDialog({ cabinets, folders, onClose, onDone }) {
   )
 }
 
+const nomPersonne = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || u.email
+
+// Comptes ouverts de la société (les seuls qu'une relance peut prévenir).
+function usePersonnes() {
+  const [personnes, setPersonnes] = useState([])
+  useEffect(() => {
+    toutesLesPages(gedApi.getUsers)
+      .then((r) => setPersonnes(r.data.filter((u) => u.is_active !== false)))
+      .catch((err) => toastSiMuet(err, 'Impossible de lire la liste des personnes.'))
+  }, [])
+  return personnes
+}
+
 function DemandeDialog({ folders, exigences, onClose, onDone }) {
   const [folderId, setFolderId] = useState('')
   const [exigenceId, setExigenceId] = useState('')
   const [libelle, setLibelle] = useState('')
+  const [qui, setQui] = useState('compte') // 'compte' (société) ou 'externe'
+  const [utilisateurId, setUtilisateurId] = useState('')
+  const personnes = usePersonnes()
   const [destinataireNom, setDestinataireNom] = useState('')
   const [destinataireEmail, setDestinataireEmail] = useState('')
   const [echeance, setEcheance] = useState('')
@@ -429,12 +445,18 @@ function DemandeDialog({ folders, exigences, onClose, onDone }) {
   const submit = async () => {
     if (!folderId) { toast.error('Sélectionnez un dossier.'); return }
     if (!libelle.trim()) { toast.error('Libellé requis.'); return }
+    const compte = qui === 'compte'
+    if (compte && !utilisateurId) {
+      toast.error('Choisissez la personne, ou passez à « Un contact externe ».')
+      return
+    }
     setSaving(true)
     try {
       await gedApi.createDemandeDocument({
         folder: folderId, exigence: exigenceId || undefined,
-        libelle: libelle.trim(), destinataire_nom: destinataireNom,
-        destinataire_email: destinataireEmail, echeance: echeance || undefined,
+        libelle: libelle.trim(), utilisateur: compte ? utilisateurId : undefined,
+        destinataire_nom: compte ? '' : destinataireNom,
+        destinataire_email: compte ? '' : destinataireEmail, echeance: echeance || undefined,
       })
       toast.success('Demande créée.')
       onDone()
@@ -446,7 +468,7 @@ function DemandeDialog({ folders, exigences, onClose, onDone }) {
       <div>
         <Label>Dossier</Label>
         <Select value={folderId} onValueChange={setFolderId}>
-          <SelectTrigger><SelectValue placeholder="Choisir un dossier…" /></SelectTrigger>
+          <SelectTrigger aria-label="Dossier"><SelectValue placeholder="Choisir un dossier…" /></SelectTrigger>
           <SelectContent>
             {folders.map((f) => <SelectItem key={f.id} value={String(f.id)}>{f.nom}</SelectItem>)}
           </SelectContent>
@@ -464,17 +486,46 @@ function DemandeDialog({ folders, exigences, onClose, onDone }) {
         </Select>
       </div>
       <div>
-        <Label>Pièce demandée</Label>
-        <Input value={libelle} onChange={(e) => setLibelle(e.target.value)} />
+        <Label htmlFor="demande-piece">Pièce demandée</Label>
+        <Input id="demande-piece" value={libelle} onChange={(e) => setLibelle(e.target.value)} />
       </div>
       <div>
-        <Label>Contact externe — nom (optionnel)</Label>
-        <Input value={destinataireNom} onChange={(e) => setDestinataireNom(e.target.value)} />
+        <Label>Demander à</Label>
+        <Select value={qui} onValueChange={setQui}>
+          <SelectTrigger aria-label="Demander à"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="compte">Une personne de la société</SelectItem>
+            <SelectItem value="externe">Un contact externe</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
-      <div>
-        <Label>Contact externe — e-mail (optionnel)</Label>
-        <Input type="email" value={destinataireEmail} onChange={(e) => setDestinataireEmail(e.target.value)} />
-      </div>
+      {qui === 'compte' ? (
+        <div>
+          <Label>Personne</Label>
+          <Select value={utilisateurId} onValueChange={setUtilisateurId}>
+            <SelectTrigger aria-label="Personne"><SelectValue placeholder="Choisir une personne…" /></SelectTrigger>
+            <SelectContent>
+              {personnes.map((u) => <SelectItem key={u.id} value={String(u.id)}>{nomPersonne(u)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : (
+        <>
+          <div>
+            <Label htmlFor="demande-contact-nom">Nom du contact</Label>
+            <Input id="demande-contact-nom" value={destinataireNom}
+              onChange={(e) => setDestinataireNom(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="demande-contact-email">E-mail du contact</Label>
+            <Input id="demande-contact-email" type="email" value={destinataireEmail}
+              onChange={(e) => setDestinataireEmail(e.target.value)} />
+            <p className="text-xs text-muted-foreground">
+              L’application ne prévient pas un contact externe : vous le relancerez vous-même.
+            </p>
+          </div>
+        </>
+      )}
       <div>
         <Label>Échéance (optionnelle)</Label>
         <Input type="date" value={echeance} onChange={(e) => setEcheance(e.target.value)} />

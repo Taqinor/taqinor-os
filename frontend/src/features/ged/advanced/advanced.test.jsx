@@ -58,6 +58,10 @@ vi.mock('../../../api/gedApi', () => ({
     getCabinets: vi.fn(() => Promise.resolve({ data: [] })),
     getExigences: vi.fn(() => Promise.resolve({ data: [] })),
     getDemandesDocument: vi.fn(() => Promise.resolve({ data: [] })),
+    getUsers: vi.fn(() => Promise.resolve({ data: [
+      { id: 4, username: 'vendeur', first_name: 'Samir', last_name: 'Essai', is_active: true },
+      { id: 5, username: 'ancien', is_active: false },
+    ] })),
     getValidationsOcr: vi.fn(() => Promise.resolve({ data: [] })),
     getTamponsSociete: vi.fn(() => Promise.resolve({ data: [] })),
     getStampsDisponibles: vi.fn(() => Promise.resolve({
@@ -169,7 +173,7 @@ describe('UX46 RetentionPage', () => {
 describe('UX47 TagsPage', () => {
   it('rend la taxonomie et les onglets sans planter', async () => {
     renderPage(<TagsPage />)
-    expect((await screen.findAllByText('Taxonomie de tags')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Étiquettes')).length).toBeGreaterThan(0)
     expect(screen.getByRole('tab', { name: 'Liens transverses' })).toBeInTheDocument()
   })
 })
@@ -177,7 +181,7 @@ describe('UX47 TagsPage', () => {
 describe('WIR164 ChecklistPage', () => {
   it('rend les onglets checklist/exigences/demandes/OCR/tampons sans planter', async () => {
     renderPage(<ChecklistPage />)
-    expect(await screen.findByRole('tab', { name: /Checklist/ })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: /Pièces attendues/ })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Exigences' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Demandes de pièces' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Validation OCR' })).toBeInTheDocument()
@@ -305,6 +309,56 @@ describe('ChecklistPage — relances de pièces', () => {
     await ouvrir(demande({ relance_possible: true }))
     const carte = document.querySelector('[data-dt-cards]')
     expect(within(carte).getByText('Relances')).toBeInTheDocument()
+  })
+})
+
+describe('ChecklistPage — à qui demander la pièce', () => {
+  const ouvrir = async () => {
+    gedApi.getDossiers.mockResolvedValue({ data: [{ id: 3, nom: 'Pièces' }] })
+    renderPage(<ChecklistPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes de pièces' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Nouvelle demande' }))[0])
+    const dialog = await screen.findByRole('dialog')
+    await choisir(dialog, 'Dossier', 'Pièces')
+    await userEvent.type(within(dialog).getByLabelText('Pièce demandée'), 'CIN')
+    return dialog
+  }
+  const choisir = async (dialog, champ, option) => {
+    await userEvent.click(within(dialog).getByRole('combobox', { name: champ }))
+    await userEvent.click(within(await screen.findByRole('listbox')).getByText(option))
+  }
+  const creer = (dialog) => userEvent.click(within(dialog).getByRole('button', { name: 'Créer' }))
+
+  it('une personne de la société part comme compte, jamais un compte fermé', async () => {
+    const dialog = await ouvrir()
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Personne' }))
+    const liste = await screen.findByRole('listbox')
+    expect(within(liste).queryByText('ancien')).toBeNull()
+    await userEvent.click(within(liste).getByText('Samir Essai'))
+    await creer(dialog)
+    await waitFor(() => expect(gedApi.createDemandeDocument).toHaveBeenCalledWith({
+      folder: '3', exigence: undefined, libelle: 'CIN', utilisateur: '4',
+      destinataire_nom: '', destinataire_email: '', echeance: undefined,
+    }))
+  })
+
+  it('sans personne choisie : rien n’est envoyé', async () => {
+    const dialog = await ouvrir()
+    await creer(dialog)
+    expect(gedApi.createDemandeDocument).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Choisissez la personne, ou passez à « Un contact externe ».')
+  })
+
+  it('un contact externe part avec son nom et son e-mail, sans compte', async () => {
+    const dialog = await ouvrir()
+    await choisir(dialog, 'Demander à', 'Un contact externe')
+    await userEvent.type(within(dialog).getByLabelText('Nom du contact'), 'Client Alpha')
+    await userEvent.type(within(dialog).getByLabelText('E-mail du contact'), 'alpha@exemple.test')
+    await creer(dialog)
+    await waitFor(() => expect(gedApi.createDemandeDocument).toHaveBeenCalledWith({
+      folder: '3', exigence: undefined, libelle: 'CIN', utilisateur: undefined,
+      destinataire_nom: 'Client Alpha', destinataire_email: 'alpha@exemple.test', echeance: undefined,
+    }))
   })
 })
 

@@ -12,6 +12,7 @@ import {
 import { ChampCabinet } from './ChampsGed.jsx'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { toastSiMuet } from '../listesGed'
+import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 import { useConfirmDialog } from '../../../ui/confirm'
 
 /* ============================================================================
@@ -95,7 +96,7 @@ export default function RoutagesPage() {
 
   const columns = useMemo(() => [
     { id: 'source', header: 'Fichiers', accessor: (r) => libelleSource(r.source), width: 180 },
-    { id: 'cabinet', header: 'Cabinet', accessor: (r) => r.cabinet_cible_nom, width: 160 },
+    { id: 'cabinet', header: 'Armoire', accessor: (r) => r.cabinet_cible_nom, width: 160 },
     {
       id: 'dossier', header: 'Dossier',
       accessor: (r) => avecExemples(r.dossier_cible),
@@ -112,7 +113,7 @@ export default function RoutagesPage() {
     () => gedApi.updateRoutageDocumentaire(r.id, { actif: !r.actif }),
     r.actif ? 'Rangement désactivé.' : 'Rangement activé.', load)
 
-  const supprimer = async (r) => await confirmDelete({ title: 'Supprimer ce rangement ?', description: `Le rangement « ${libelleSource(r.source)} » vers ${r.cabinet_cible_nom || 'son cabinet'} sera supprimé.` }) && actionAvecToast(
+  const supprimer = async (r) => await confirmDelete({ title: 'Supprimer ce rangement ?', description: `Le rangement « ${libelleSource(r.source)} » vers ${r.cabinet_cible_nom || 'son armoire'} sera supprimé.` }) && actionAvecToast(
     () => gedApi.deleteRoutageDocumentaire(r.id), 'Rangement supprimé.', load)
 
   const rowActions = (r) => [
@@ -125,6 +126,7 @@ export default function RoutagesPage() {
   return (
     <>
       <ListShell
+        className={CARTES_AU_DOIGT}
         title="Rangement automatique"
         subtitle="Choisissez dans quel dossier ranger les fichiers créés ailleurs dans l'application. Sans réglage, rien ne change."
         actions={!loading && !error && libres.length > 0 && <Button onClick={() => setARegler({})}><Plus /> Nouveau rangement</Button>}
@@ -163,7 +165,7 @@ function RoutageDialog({ regle, sources, cabinets, tags, onClose, onDone }) {
 
   const submit = async () => {
     if (!source) { toast.error('Choisissez les fichiers à ranger.'); return }
-    if (!cabinetId) { toast.error('Choisissez un cabinet.'); return }
+    if (!cabinetId) { toast.error('Choisissez une armoire.'); return }
     if (!dossierCible.trim()) { toast.error('Indiquez le dossier de rangement.'); return }
     setSaving(true)
     try {
@@ -188,7 +190,7 @@ function RoutageDialog({ regle, sources, cabinets, tags, onClose, onDone }) {
           </SelectContent>
         </Select>
       </div>}
-      <ChampCabinet label="Cabinet" ariaLabel="Choisir un cabinet cible"
+      <ChampCabinet label="Armoire" ariaLabel="Choisir une armoire cible"
         cabinets={cabinets} cabinetId={cabinetId} setCabinetId={setCabinetId} />
       <div>
         <Label>Dossier de rangement</Label>

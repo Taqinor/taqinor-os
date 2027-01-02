@@ -147,6 +147,14 @@ class RelanceSansDestinataireTests(XGed8Base):
         demande.refresh_from_db()
         self.assertEqual(demande.nombre_relances, 0)
 
+    def test_compte_de_portail_jamais_compte(self):
+        client = make_user(self.co_a, 'xged8-portail', 'normal')
+        client.portee = User.PORTEE_CLIENT
+        client.save(update_fields=['portee'])
+        demande = services.creer_demande_document(
+            folder=self.folder_a, company=self.co_a, libelle='CIN', utilisateur=client)
+        self.assertFalse(services.relance_possible(demande))
+
     def test_relance_en_masse_ne_rend_que_les_prevenus(self):
         self._externe()
         interne = services.creer_demande_document(

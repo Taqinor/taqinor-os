@@ -50,6 +50,15 @@ describe('PACT131 CoffresPage', () => {
     expect(screen.getAllByText(/Client — Client Alpha/).length).toBeGreaterThan(0)
   })
 
+  it('au téléphone : le nombre de documents a son libellé, les boutons font 44 px', async () => {
+    const { container } = renderPage()
+    await screen.findAllByText('Coffre RH — Reda')
+    const cartes = container.querySelector('[data-dt-cards]')
+    expect(cartes).toHaveTextContent(/Documents\W*3/)
+    expect(container.querySelector('[class*="[data-dt-cards]_button]:min-h-11"]')).not.toBeNull()
+    expect(document.body).not.toHaveTextContent('ACL')
+  })
+
   it('crée un coffre employé (propriétaire OU client, jamais les deux)', async () => {
     renderPage()
     await screen.findAllByText('Coffre RH — Reda')

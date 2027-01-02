@@ -14,7 +14,7 @@ import { ChampDocument } from './ChampsGed.jsx'
 import DialogueFormulaire from './DialogueFormulaire.jsx'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { toastSiMuet } from '../listesGed'
-import { annonceAnnulable } from '../../../components/annonceAnnulable'
+import { annonceAnnulable, CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 import { useConfirmDialog } from '../../../ui/confirm'
 
 /* ============================================================================
@@ -93,8 +93,9 @@ export default function PlanificationsPage() {
   return (
     <>
       <ListShell
+        className={CARTES_AU_DOIGT}
         title="Planifications de document"
-        subtitle="Échéances par document (« relancer le J+7 »), triées par échéance."
+        subtitle="Les échéances à suivre sur vos documents (par exemple « relancer dans 7 jours »)."
         actions={<Button onClick={() => setShowCreate(true)}><Plus /> Nouvelle planification</Button>}
         columns={columns} rows={planifications} loading={loading} error={error}
         rowActions={rowActions} searchable exportName="planifications-document"
