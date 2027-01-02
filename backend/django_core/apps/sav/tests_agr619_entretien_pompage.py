@@ -25,6 +25,32 @@ from apps.sav.tests_fg81_fg90 import (
 URL = '/api/django/sav/checklist-templates/'
 
 
+#: D6 — réseau puis pompage, recopiées de docs/audits/l5-sav/textes-a-valider.md
+#: (approuvées par Reda le 02/01/2027).
+LISTES_APPROUVEES = [
+    [
+        "Photos de l'installation à l'arrivée",
+        'Panneaux : casse, saleté, nouvelle ombre ; nettoyage si besoin',
+        "Fixations et toiture : rien de desserré, aucune trace d'infiltration",
+        'Câbles et connecteurs : ni abîmés, ni trace de chauffe',
+        'Coffrets, hors tension : bornes serrées, parafoudres et câble de terre en bon état',
+        'Onduleur : défauts enregistrés, ventilation dégagée, suivi à distance actif',
+        'Batterie (si posée) : aucun défaut, ni gonflement, ni chaleur anormale',
+        'Production relevée au compteur, photos de fin, anomalies montrées au client',
+    ],
+    [
+        "Photos de l'installation à l'arrivée",
+        'Panneaux : casse, saleté, sable ; nettoyage si besoin',
+        'Connexions et terre, hors tension : bornes serrées, aucune trace de chauffe',
+        'Variateur : défauts enregistrés et réglages contrôlés',
+        'Moteur et câble : isolement mesuré, courant de chaque phase comparé à la plaque',
+        'Eau : débit relevé, niveau dynamique relevé si possible, aucune fuite aux raccords',
+        'Sonde de marche à sec (si posée) : arrêt de la pompe vérifié',
+        'Heures et index m³ relevés, photos de fin, anomalies montrées au client',
+    ],
+]
+
+
 class EntretienPompageTests(TestCase):
     def setUp(self):
         self.co = make_company(slug='agr619-co', nom='AGR619 Co')
@@ -101,20 +127,10 @@ class EntretienPompageTests(TestCase):
 
     def test_listes_mot_pour_mot_celles_approuvees(self):
         """D6 — les deux listes servies sont celles que Reda a approuvées."""
-        from pathlib import Path
-
-        from django.conf import settings
-        doc = Path(settings.BASE_DIR).parents[1].joinpath(
-            'docs/audits/l5-sav/textes-a-valider.md')
-        if not doc.exists():
-            self.skipTest('documents absents de cette image')
-        blocs = [[ligne.split('. ', 1)[1] for ligne in b.splitlines()]
-                 for b in re.findall(r'```text\n(1\. .*?)\n```',
-                                     doc.read_text(encoding='utf-8'), re.S)]
         servis = {m['nom']: [i['libelle'] for i in m['items']]
                   for m in self.api.get(URL).data['results']}
-        self.assertEqual(blocs, [servis[MODELE_ENTRETIEN_RESEAU_NOM],
-                                 servis[MODELE_ENTRETIEN_POMPAGE_NOM]])
+        self.assertEqual(LISTES_APPROUVEES, [servis[MODELE_ENTRETIEN_RESEAU_NOM],
+                                             servis[MODELE_ENTRETIEN_POMPAGE_NOM]])
         self.api.get(URL)
         self.assertEqual(MaintenanceChecklistItem.objects.filter(
             company=self.co, cle__startswith='reseau_').count(),
