@@ -67,14 +67,15 @@ def _societe(request):
 @extend_schema(
     responses={200: OpenApiResponse(description=_FORME), 404: _ERREUR},
     summary='ADEV137 — conception courante du lead (moteur unique, lecture seule)',
-    description="La version COURANTE de la conception rangée du lead. 404 pour un lead d'une autre "
+    description="La version COURANTE de la conception rangée du lead ; lead signé : les chiffres du devis accepté, à "
+                "l'option acceptée (clé `devis_accepte`). 404 pour un lead d'une autre "
                 "société ou introuvable ; 200 `{etat: 'aucune', code: 'conception_absente'}` tant qu'aucune version "
                 "n'est calculée (état normal d'un lead neuf) ; 200 `{etat: 'en_calcul', code: "
                 "'conception_en_calcul'}` quand un calcul est en file ou en cours. " + _FORME)
 @api_view(['GET'])
 @permission_classes([IsAnyRole, HasPermissionOrLegacy('crm_voir')])
 def conception_du_lead(request, lead_id):
-    from ..selectors_conception import conception_courante
+    from ..conception.devis_accepte import conception_servie_du_lead
 
     company = _societe(request)
     lead = _lead_visible(request.user, company, lead_id)
@@ -85,7 +86,7 @@ def conception_du_lead(request, lead_id):
         if lead_ouvrable(request.user, lead_id, lecture=True):
             return _sans_conception()
         return Response({'detail': 'Lead introuvable.'}, status=404)
-    forme = conception_courante(company, lead.pk)
+    forme = conception_servie_du_lead(company, lead)
     if forme is None:
         from ..conception.receivers import relance_en_file
 
