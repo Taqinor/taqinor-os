@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FileText } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, Checkbox, Dialog, DialogContent, DialogFooter,
   DialogHeader, DialogTitle, EmptyState, Input, Label, Spinner, toast,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
+import { CIBLES } from '../cibles'
 import { formatMAD, formatDate } from '../../../lib/format'
 import useElementCherche, { CARTE_TROUVEE } from './useElementCherche'
 
@@ -72,8 +74,15 @@ export default function PortailClientDevis() {
   const [entreprise, setEntreprise] = useState(ENTREPRISE_VIDE)
   const [erreurs, setErreurs] = useState({})
 
+  // A11Y-12 — après la signature, la liste relue reste en place et le clavier va à la carte du devis.
+  const signe = useRef(null)
+  useEffect(() => {
+    if (!signe.current || aSigner) return
+    document.getElementById(`devis-${signe.current}`)?.focus()
+    signe.current = null
+  }, [rows, aSigner])
+
   const charger = () => {
-    setLoading(true)
     portailApi.devis.liste()
       .then((r) => { setRows(r.data?.results ?? []); setErreur(false) })
       .catch(() => setErreur(true))
@@ -81,9 +90,7 @@ export default function PortailClientDevis() {
   }
 
   useEffect(() => {
-    // Différé d'un microtask : `charger` pose l'état de chargement de façon
-    // synchrone, ce qui déclenche un rendu en cascade
-    // (react-hooks/set-state-in-effect). Comportement inchangé.
+    // Différé d'un microtask (react-hooks/set-state-in-effect).
     Promise.resolve().then(charger)
   }, [])
 
@@ -123,7 +130,10 @@ export default function PortailClientDevis() {
       await portailApi.devis.accepter(aSigner.id, corps)
       toast.success('Devis accepté. Merci !')
       setASigner(null)
-      charger()
+      portailApi.devis.liste().then((r) => {
+        signe.current = aSigner.id
+        setRows(r.data?.results ?? [])
+      }).catch(() => setErreur(true))
     } catch (err) {
       const data = err?.response?.data
       if (data?.champ && String(data.champ).startsWith('entreprise.')) {
@@ -154,10 +164,7 @@ export default function PortailClientDevis() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Devis indisponibles"
-        description="Vos devis n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Devis indisponibles" quoi="Vos devis n’ont pas pu être chargés." />
     )
   }
 
@@ -182,7 +189,7 @@ export default function PortailClientDevis() {
                   className={`${CARTE_TROUVEE} flex flex-col gap-3 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-medium">{d.reference}</p>
+                  <p id={`devis-${d.id}-ref`} className="font-medium">{d.reference}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatDate(d.date_creation)}
                     {d.date_validite
@@ -211,7 +218,7 @@ export default function PortailClientDevis() {
                   </a>
                 </Button>
                 {d.acceptable && (
-                  <Button size="sm" onClick={() => ouvrirSignature(d)}>
+                  <Button size="sm" aria-describedby={`devis-${d.id}-ref`} onClick={() => ouvrirSignature(d)}>
                     Accepter
                   </Button>
                 )}
@@ -229,7 +236,7 @@ export default function PortailClientDevis() {
       )}
 
       <Dialog open={!!aSigner} onOpenChange={(o) => !o && setASigner(null)}>
-        <DialogContent>
+        <DialogContent className={CIBLES}>
           <DialogHeader>
             <DialogTitle>
               Accepter le devis {aSigner?.reference}

@@ -88,7 +88,7 @@ export default function PortailMotDePasse() {
         {doitChanger ? 'Choisissez votre mot de passe' : 'Changer mon mot de passe'}
       </h1>
       {user?.username && (
-        <p className="text-sm">Compte : <strong>{user.username}</strong></p>
+        <p className="text-sm">Compte : <strong className="break-words">{user.username}</strong></p>
       )}
       <p className="text-sm text-muted-foreground">
         {!doitChanger

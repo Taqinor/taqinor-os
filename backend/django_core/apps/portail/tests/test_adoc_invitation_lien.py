@@ -65,7 +65,7 @@ class InvitationLienTests(TestCase):
         corps = mail.outbox[0].body
         self.assertIn(
             'http://erp.exemple.test/portail/invitation/accepter'
-            f'?token={invitation.token_invitation}', corps)
+            f'#token={invitation.token_invitation}', corps)
         self.assertNotIn('taqinor.ma', corps)
 
     def test_sans_base_aucun_email(self):

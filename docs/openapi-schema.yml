@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5706, operations: 8614, components: 4511}
+counts: {paths: 5711, operations: 8619, components: 4514}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2688,6 +2688,7 @@ operations:
 - post /api/django/parametres/upload-signature/ -> django_parametres_upload_signature_create
 - get /api/django/portail/acceptations-devis-portail/ -> django_portail_acceptations_devis_portail_list
 - get /api/django/portail/acceptations-devis-portail/{id}/ -> django_portail_acceptations_devis_portail_retrieve
+- get /api/django/portail/activite-clients/ -> django_portail_activite_clients_list
 - get /api/django/portail/client/ma-consommation/ -> django_portail_client_ma_consommation_retrieve
 - get /api/django/portail/client/mes-donnees/export/ -> django_portail_client_mes_donnees_export_retrieve
 - get /api/django/portail/client/recherche/ -> django_portail_client_recherche_retrieve
@@ -2697,6 +2698,7 @@ operations:
 - post /api/django/portail/clients/{client_id}/lien-dossier/ -> django_portail_clients_lien_dossier_create
 - get /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_list
 - post /api/django/portail/comptes-portail/ -> django_portail_comptes_portail_create
+- post /api/django/portail/comptes-portail/ouvrir-acces/ -> django_portail_comptes_portail_ouvrir_acces_create
 - get /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_retrieve
 - patch /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_partial_update
 - put /api/django/portail/comptes-portail/{id}/ -> django_portail_comptes_portail_update
@@ -2798,6 +2800,7 @@ operations:
 - get /api/django/public/portail/dossier/{token}/documents/{type_document}/{document_id}/ -> django_public_portail_dossier_documents_retrieve
 - get /api/django/public/portail/dossier/{token}/factures/{facture_id}/pdf/ -> django_public_portail_dossier_factures_pdf_retrieve
 - post /api/django/public/portail/dossier/{token}/factures/{facture_id}/virement-effectue/ -> django_public_portail_dossier_factures_virement_effectue_create
+- post /api/django/public/portail/dossier/{token}/nouveau-lien/ -> django_public_portail_dossier_nouveau_lien_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
 - post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
@@ -7046,6 +7049,7 @@ operations:
 - post /api/v1/parametres/upload-signature/ -> v1_parametres_upload_signature_create
 - get /api/v1/portail/acceptations-devis-portail/ -> v1_portail_acceptations_devis_portail_list
 - get /api/v1/portail/acceptations-devis-portail/{id}/ -> v1_portail_acceptations_devis_portail_retrieve
+- get /api/v1/portail/activite-clients/ -> v1_portail_activite_clients_list
 - get /api/v1/portail/client/ma-consommation/ -> v1_portail_client_ma_consommation_retrieve
 - get /api/v1/portail/client/mes-donnees/export/ -> v1_portail_client_mes_donnees_export_retrieve
 - get /api/v1/portail/client/recherche/ -> v1_portail_client_recherche_retrieve
@@ -7055,6 +7059,7 @@ operations:
 - post /api/v1/portail/clients/{client_id}/lien-dossier/ -> v1_portail_clients_lien_dossier_create
 - get /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_list
 - post /api/v1/portail/comptes-portail/ -> v1_portail_comptes_portail_create
+- post /api/v1/portail/comptes-portail/ouvrir-acces/ -> v1_portail_comptes_portail_ouvrir_acces_create
 - get /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_retrieve
 - patch /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_partial_update
 - put /api/v1/portail/comptes-portail/{id}/ -> v1_portail_comptes_portail_update
@@ -11696,6 +11701,7 @@ components:
 - DossierImportRequest
 - DossierLien
 - DossierNoterRequestRequest
+- DossierNouveauLien
 - DossierOnboardingFournisseur
 - DossierOnboardingFournisseurRequest
 - DossierOnboardingFournisseurStatutEnum
@@ -12095,6 +12101,8 @@ components:
 - GeofenceAlert
 - GesteChargerCorpsRequest
 - GesteChargerLigneRequest
+- GesteClientBureau
+- GesteEnum
 - GesteLieu
 - GesteRendreCorpsRequest
 - GesteRendreLigneEtatEnum

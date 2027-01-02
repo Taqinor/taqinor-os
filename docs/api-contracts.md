@@ -488,6 +488,8 @@
     alertes_ouvertes:nombre, points:inconnu, provider_configure:inconnu, window_days:inconnu
 - frontend/src/api/portailApi.js :: demander -> /api/django/portail/mes-contrats-maintenance/<>/demander
     detail:texte, type_demande:texte
+- frontend/src/api/portailApi.js :: demanderNouveauLien -> /api/django/public/portail/dossier/<>/nouveau-lien
+    detail:texte
 - frontend/src/api/portailApi.js :: fil -> /api/django/portail/mes-demandes-sav/<>/fil
     detail:texte, results:inconnu
 - frontend/src/api/portailApi.js :: get -> /api/django/portail/ma-preference
@@ -496,8 +498,6 @@
     detail:texte, lien:inconnu, token_acces:inconnu
 - frontend/src/api/portailApi.js :: payer -> /api/django/portail/mes-factures/<>/payer
     detail:texte, montant:texte, paiement_en_ligne_actif:booleen, paiement_id:inconnu, reference:inconnu, statut:inconnu, virement:inconnu
-- frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces
-    actif:inconnu, adresse:inconnu, cree:inconnu, detail:inconnu, email:inconnu, email_envoye:inconnu, username:inconnu, utilisateur_id:inconnu
 - frontend/src/api/portailApi.js :: recherche -> /api/django/portail/client/recherche
     groups:inconnu, query:inconnu
 - frontend/src/api/portailApi.js :: releves -> /api/django/portail/mes-chantiers/<>/releves

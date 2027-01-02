@@ -20,6 +20,13 @@ const etat = (r) => {
   return { tone: 'success', label: r.expire_le ? `Ouvert jusqu'au ${formatDate(r.expire_le)}` : 'Ouvert' }
 }
 
+// MAQ-4 (maquette Portail-BureauEnvois) — les trois vues, avec leur nombre.
+const VUES = [
+  ['Tous', () => true],
+  ['Nouveau lien demandé', (r) => Boolean(r.demande_le)],
+  ['Pas encore ouverts', (r) => r.ouvert && !r.premiere_ouverture],
+]
+
 const erreurDite = (err, defaut) => toast.error(err?.response?.data?.detail ?? defaut)
 
 export default function LiensEnvoyesAdmin() {
@@ -29,6 +36,7 @@ export default function LiensEnvoyesAdmin() {
   const [loadError, setLoadError] = useState(false)
   const [occupe, setOccupe] = useState(null)
   const [apercu, setApercu] = useState(null)
+  const [vue, setVue] = useState(0)
 
   const lire = () => portailApi.admin.liensEnvoyes.liste()
     .then((r) => { setRows(r.data); setLoadError(false) })
@@ -42,19 +50,21 @@ export default function LiensEnvoyesAdmin() {
     try { await geste() } catch (err) { erreurDite(err, echec) } finally { setOccupe(null) }
   }
   // Un lien mort est refait par la même lecture : le serveur en rend un neuf.
-  const adresse = async (row) => (row.type === 'dossier'
-    ? (await portailApi.dossier.lien(row.client)).data.url
+  // MSG-1 — « Votre dossier » se copie avec son message : il n'a pas de bouton « Envoyer ».
+  const aCopier = async (row) => (row.type === 'dossier'
+    ? (await (row.demande_le ? portailApi.dossier.ouvrirLien(row.client) : portailApi.dossier.lien(row.client))).data.message
     : (await portailApi.admin.liensEnvoyes.remettreSuivi(row.id)).data.url)
 
   const copier = (row) => faire(row, async () => {
-    const url = await adresse(row)
+    const texte = await aCopier(row)
+    const dit = row.type === 'dossier' ? 'Message' : 'Lien'
     try {
-      await navigator.clipboard.writeText(url)
-      toast.success('Lien copié')
+      await navigator.clipboard.writeText(texte)
+      toast.success(row.type === 'dossier' ? 'Message copié, avec le lien' : 'Lien copié')
     } catch {
-      toast.error(`Copie impossible. Le lien : ${url}`)
+      toast.error(`Copie impossible. ${dit} à envoyer : ${texte}`)
     }
-    if (!row.ouvert) lire()
+    if (!row.ouvert || row.demande_le) lire()
   }, "Le lien n'a pas pu être copié.")
 
   const envoyer = (row) => faire(row, async () => {
@@ -112,7 +122,7 @@ export default function LiensEnvoyesAdmin() {
                       aria-label={`Envoyer à ${r.client_nom} : ${nomDuLien(r)}`}><Send /> Envoyer</Button>
             )}
             <Button size="sm" variant="outline" disabled={pris} onClick={() => copier(r)}
-                    aria-label={`Copier le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
+                    aria-label={`${r.type === 'dossier' ? 'Copier le message et le lien' : 'Copier le lien'} de ${r.client_nom} : ${nomDuLien(r)}`}><Copy /> Copier</Button>
             {r.ouvert && (
               <Button size="sm" variant="ghost" disabled={pris} onClick={() => couper(r)}
                       aria-label={`Couper le lien de ${r.client_nom} : ${nomDuLien(r)}`}><Unlink /> Couper</Button>
@@ -126,10 +136,9 @@ export default function LiensEnvoyesAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Les pages que vos clients ouvrent sans mot de passe. Ceux qui demandent un nouveau lien
-        sont en tête, jusqu'à ce que la tâche du chantier soit close : « Envoyer » le refait et prépare le message WhatsApp, que vous envoyez
-        vous-même. « Couper » ferme un lien parti à la mauvaise personne. Une ouverture faite
-        par l'équipe compte aussi.
+        Les pages que vos clients ouvrent sans mot de passe. « Envoyer » et « Copier » refont un lien
+        fermé ; « Couper » ferme un lien parti à la mauvaise personne. Rien ne part tout seul : vous
+        envoyez le message vous-même. Une ouverture faite par l'équipe compte aussi.
       </p>
       <EtatChargementAdmin loading={loading} loadError={loadError} onRetry={relire}
                            erreur="Les liens n'ont pas pu être chargés. Réessayez.">
@@ -137,8 +146,16 @@ export default function LiensEnvoyesAdmin() {
           <EmptyState icon={Link2} title="Aucun lien ouvert"
                       description="Un lien paraît ici dès qu'il est généré sur une intervention ou sur la fiche d'un client." />
         ) : (
-          <DataTable data={rows} columns={columns} getRowId={(r) => `${r.type}-${r.id}`}
+          <>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les liens">
+              {VUES.map(([nom, garde], i) => (
+                <Button key={nom} size="sm" variant={vue === i ? 'secondary' : 'outline'} className="min-h-11 rounded-full sm:min-h-0"
+                        aria-pressed={vue === i} onClick={() => setVue(i)}>{`${nom} · ${rows.filter(garde).length}`}</Button>
+              ))}
+            </div>
+            <DataTable data={rows.filter(VUES[vue][1])} columns={columns} getRowId={(r) => `${r.type}-${r.id}`}
                      exportName="liens-envoyes" emptyTitle="Aucun lien" />
+          </>
         )}
       </EtatChargementAdmin>
       <ApercuWhatsAppDialog apercu={apercu} titre={`Envoyer le lien à ${apercu?.client ?? ''}`}

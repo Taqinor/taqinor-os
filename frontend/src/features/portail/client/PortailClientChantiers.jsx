@@ -4,6 +4,8 @@ import portailApi from '../../../api/portailApi'
 import {
   Badge, Button, Card, EmptyState, Input, Label, Spinner,
 } from '../../../ui'
+import EchecChargement from './EchecChargement'
+import { SuiteDuGeste } from './SuiteDuGeste'
 import { formatDate } from '../../../lib/format'
 import SuiviClient from '../../installations/client/SuiviClient'
 
@@ -189,8 +191,11 @@ function RelevesPompe({ chantierId, donnees, onEnregistre }) {
     && r.moyenne_jour_depuis_precedent != null)
 
   const erreur = (cle) => (erreurs[cle]
-    ? <p className="form-error text-xs" role="alert" data-testid={`releve-erreur-${cle}`}>{erreurs[cle]}</p>
+    ? <p id={`rel-${chantierId}-${cle}`} className="form-error text-xs" role="alert" data-testid={`releve-erreur-${cle}`}>{erreurs[cle]}</p>
     : null)
+
+  const lie = (cle) => (erreurs[cle]
+    ? { 'aria-invalid': true, 'aria-describedby': `rel-${chantierId}-${cle}` } : {})
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-border p-3"
@@ -251,13 +256,13 @@ function RelevesPompe({ chantierId, donnees, onEnregistre }) {
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`rel-val-${chantierId}`}>Index du compteur</Label>
           <Input id={`rel-val-${chantierId}`} type="number" step="any"
-                 value={valeur} onChange={(e) => setValeur(e.target.value)} />
+                 value={valeur} onChange={(e) => setValeur(e.target.value)} {...lie('valeur')} />
           {erreur('valeur')}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`rel-date-${chantierId}`}>Date du relevé</Label>
           <Input id={`rel-date-${chantierId}`} type="date" value={date}
-                 onChange={(e) => setDate(e.target.value)} />
+                 onChange={(e) => setDate(e.target.value)} {...lie('date')} />
           {erreur('date')}
         </div>
         <div className="sm:col-span-2">
@@ -335,10 +340,7 @@ export default function PortailClientChantiers() {
 
   if (erreur) {
     return (
-      <EmptyState
-        title="Chantiers indisponibles"
-        description="Vos chantiers n’ont pas pu être chargés. Réessayez plus tard."
-      />
+      <EchecChargement title="Chantiers indisponibles" quoi="Vos chantiers n’ont pas pu être chargés." />
     )
   }
 
@@ -389,12 +391,12 @@ export default function PortailClientChantiers() {
                 </div>
               )}
               {suivis[c.id]?.etat === 'erreur' && (
-                <p className="text-sm text-muted-foreground">
+                <SuiteDuGeste role="alert" className="text-sm text-muted-foreground">
                   Le suivi de ce chantier n’a pas pu être affiché.
-                </p>
+                </SuiteDuGeste>
               )}
               {suivis[c.id]?.etat === 'ok' && (
-                <div className="flex flex-col gap-4">
+                <SuiteDuGeste role="group" aria-label={`Suivi ${c.reference}`} className="flex flex-col gap-4">
                   {suivis[c.id].suivi && (
                     <div className="ch-suivi-espace">
                       <SuiviClient suivi={suivis[c.id].suivi} niveauTitre={2}
@@ -408,7 +410,7 @@ export default function PortailClientChantiers() {
                     donnees={suivis[c.id].releves}
                     onEnregistre={() => rechargerReleves(c.id)}
                   />
-                </div>
+                </SuiteDuGeste>
               )}
             </Card>
           ))}

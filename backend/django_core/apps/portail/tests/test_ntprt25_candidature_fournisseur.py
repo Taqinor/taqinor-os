@@ -18,6 +18,7 @@ Run :
     python manage.py test \\
         apps.portail.tests.test_ntprt25_candidature_fournisseur -v2
 """
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -70,6 +71,12 @@ class CandidaturePubliqueTests(TestCase):
                          Fournisseur.StatutValidation.EN_ATTENTE)
         # L'axe de BLOCAGE commercial (XPUR4) n'est pas détourné.
         self.assertEqual(f.statut, Fournisseur.Statut.ACTIF)
+
+    def test_onzieme_candidature_de_l_heure_refusee(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        envois = [self.api.post(URL, {}, format='json', HTTP_HOST='tenant-a.example').status_code for _ in range(11)]
+        self.assertEqual(envois, [400] * 10 + [429])
 
     def test_le_corps_ne_peut_pas_choisir_la_societe(self):
         """Le tenant vient du Host — un `company` posté est IGNORÉ."""

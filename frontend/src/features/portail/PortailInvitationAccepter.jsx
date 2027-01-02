@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import PortailValiderMotDePasse from './PortailValiderMotDePasse'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import portailApi from '../../api/portailApi'
 import { normalizeTenantTheme, resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
+import { CIBLES } from './cibles'
 import { LANGUES, chrome, directionLangue, phraseInvitation } from './langue'
-import { Button, Card, Form, FormField, Input } from '../../ui'
+import { Button } from '../../ui/Button'
+import { Card } from '../../ui/Card'
+import { Form, FormField } from '../../ui/Form'
+import { Input } from '../../ui/Input'
 
 /* ============================================================================
    ADOC117 — Page PUBLIQUE d'acceptation d'une invitation portail
-   (`/portail/invitation/accepter?token=…`, lien de l'e-mail ADOC116).
+   (`/portail/invitation/accepter#token=…`, lien de l'e-mail ADOC116).
    ----------------------------------------------------------------------------
    Hors layout et sans session : l'invité n'a pas encore de compte. Il choisit
    son mot de passe ; le serveur (contrat `invitation_accepter.json`) répond
@@ -23,8 +27,9 @@ import { Button, Card, Form, FormField, Input } from '../../ui'
    ========================================================================== */
 
 export default function PortailInvitationAccepter() {
-  const [params] = useSearchParams()
-  const token = params.get('token') || ''
+  // SEC-2 — après « # », le jeton ne part jamais au serveur ni dans son journal ; « ? » : liens déjà envoyés.
+  const { hash, search } = useLocation()
+  const token = new URLSearchParams(hash.slice(1)).get('token') || new URLSearchParams(search).get('token') || ''
   const [etat, setEtat] = useState(token ? 'verification' : 'incomplet')
   const [marque, setMarque] = useState(() => normalizeTenantTheme(null))
   const [langue, setLangue] = useState('fr')
@@ -90,8 +95,9 @@ export default function PortailInvitationAccepter() {
     <Button asChild><Link to="/login">{t('connexion')}</Link></Button>
   )
 
+  // POI-3 — ancrée en haut, jamais centrée : le formulaire, plus haut que « Vérification… », faisait sauter le titre.
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-4"
+    <main className={`mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 p-4 pt-[12vh] ${CIBLES}`}
          lang={langue} dir={directionLangue(langue)}>
       <div className="flex flex-wrap items-center gap-3">
         {marque.logoUrl ? (

@@ -12,7 +12,7 @@
 // `portail.services.revoquer_acces_client` / `reactiver_acces_client`, qui
 // ferment (ou rouvrent) le magic-link ET le compte utilisateur JWT. L'écran
 // n'a donc RIEN à faire de plus que le PATCH qu'il faisait déjà.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDateTime } from '../../../lib/format'
 import { Plus, KeyRound, Link2, Send } from 'lucide-react'
 import portailApi from '../../../api/portailApi'
@@ -42,7 +42,8 @@ const etatAcces = (row) => (!row.actif ? 'Fermé' : row.identifiant ? 'Ouvert' :
 // PT-06 — ce qu'a donné l'ouverture (ou le renvoi) d'un accès, et la suite : reste
 // à l'écran tant qu'on ne la ferme pas, contrairement au message qui passe.
 function ResultatAcces({ resultat, busy, onRenvoyer, onFermer }) {
-  const { row, username, adresse, envoye, detail } = resultat
+  const { row, username, adresse, envoye, deja, detail } = resultat
+  const echec = !envoye && !deja
   const copier = async () => {
     try {
       await navigator.clipboard.writeText(
@@ -54,21 +55,21 @@ function ResultatAcces({ resultat, busy, onRenvoyer, onFermer }) {
     }
   }
   return (
-    <Card className="flex flex-col gap-3 p-4" role={envoye ? 'status' : 'alert'}>
+    <Card className="flex flex-col gap-3 p-4" role={echec ? 'alert' : 'status'}>
       <p className="font-medium">Accès de {nommer(row)}</p>
-      <p className={`text-sm ${envoye ? '' : 'text-destructive'}`}>{detail}</p>
+      <p className={`text-sm ${echec ? 'text-destructive' : ''}`}>{detail}</p>
       <p className="break-words text-sm">
         Identifiant : <strong>{username}</strong>
         {adresse ? <><br />Adresse de connexion : <strong>{adresse}</strong></> : null}
       </p>
-      {!envoye && (
+      {echec && (
         <p className="text-sm text-muted-foreground">
           Le mot de passe ne part que par e-mail : vérifiez l’adresse e-mail sur la fiche
           du client, puis renvoyez-le. L’adresse et l’identifiant peuvent se donner à la main.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {!envoye && (
+        {echec && (
           <Button size="sm" disabled={busy} onClick={() => onRenvoyer(row)}>
             <Send /> Renvoyer par e-mail
           </Button>
@@ -92,6 +93,9 @@ export default function ComptesPortailAdmin() {
   const [loadError, setLoadError] = useState(false)
   const [clientChoisi, setClientChoisi] = useState('')
   const [busyId, setBusyId] = useState(null)
+  // N2 — l'ouverture en cours (le client nommé) ; `verrou` arrête un second appui avant le rendu.
+  const [ouverture, setOuverture] = useState(null)
+  const verrou = useRef(false)
   const [resultat, setResultat] = useState(null)
 
   // ADOC32 — TOUTES les pages (enveloppe DRF {count, next, results}) : un
@@ -119,7 +123,7 @@ export default function ComptesPortailAdmin() {
   }, [])
 
   const creer = async () => {
-    if (!clientChoisi) return
+    if (!clientChoisi || verrou.current) return
     // F2 — rien ne s'écrit avant le « oui » : annuler ne laisse aucune ligne.
     const choisi = clients.find((c) => String(c.id) === String(clientChoisi))
     const ligne = rows.find((r) => String(r.client) === String(clientChoisi))
@@ -129,21 +133,12 @@ export default function ComptesPortailAdmin() {
       return
     }
     if (estAdmin && !(await confirmerOuverture(ligne ?? { client_nom: choisi && designer(choisi) }))) return
-    try {
+    if (estAdmin) { await ouvrir(ligne ?? { client: clientChoisi, client_nom: choisi && designer(choisi) }); return }
+    await sansDoublon({ client: clientChoisi, client_nom: choisi && designer(choisi) }, async () => {
       const row = (await portailApi.admin.comptes.creer({ client: clientChoisi })).data
       setClientChoisi('')
-      load()
-      // PT-47 — une ligne n'ouvre rien : l'accès s'ouvre dans la foulée.
-      if (estAdmin && row?.id && !row.identifiant) await ouvrir(row)
-      else toast.success(row?.identifiant ? 'Ce client a déjà un accès' : "Client ajouté. Un administrateur doit encore ouvrir son accès.")
-    } catch (e) {
-      toast.error(
-        e?.response?.data?.client
-        ?? e?.response?.data?.non_field_errors?.[0]
-        ?? e?.response?.data?.detail
-        ?? "L'accès n'a pas pu être ouvert.",
-      )
-    }
+      toast.success(row?.identifiant ? 'Ce client a déjà un accès' : "Client ajouté. Un administrateur doit encore ouvrir son accès.")
+    })
   }
 
   // PT-20 — révoquer ferme l'accès tout de suite : confirmé d'abord, la personne nommée.
@@ -169,9 +164,8 @@ export default function ComptesPortailAdmin() {
   const montrer = (row, data) => {
     setResultat({
       row, username: data?.username ?? row.identifiant ?? '', adresse: data?.adresse ?? '',
-      envoye: data?.email_envoye === true, detail: data?.detail ?? 'Accès ouvert.',
+      envoye: data?.email_envoye === true, deja: data?.cree === false, detail: data?.detail ?? 'Accès ouvert.',
     })
-    load()
   }
 
   const confirmerOuverture = (row) => confirm({
@@ -183,16 +177,32 @@ export default function ComptesPortailAdmin() {
 
   const provisionner = async (row) => { if (await confirmerOuverture(row)) await ouvrir(row) }
 
-  const ouvrir = async (row) => {
-    setBusyId(row.id)
+  // N2 — un seul envoi à la fois ; la liste est relue quoi qu'il arrive, elle dit l'état vrai.
+  const sansDoublon = async (row, envoyer) => {
+    if (verrou.current) return
+    verrou.current = true
+    setOuverture(row)
     try {
-      montrer(row, (await portailApi.admin.comptes.provisionnerAcces(row.id)).data)
+      await envoyer()
     } catch (e) {
-      toast.error(e?.response?.data?.detail ?? "L'accès n'a pas pu être ouvert.")
+      const corps = e?.response?.data
+      toast.error(!e?.response
+        ? "Aucune réponse du serveur. Regardez la liste, puis recommencez au besoin : un seul accès sera ouvert."
+        : corps?.client ?? corps?.non_field_errors?.[0] ?? corps?.detail ?? "L'accès n'a pas pu être ouvert.")
     } finally {
-      setBusyId(null)
+      await load()
+      verrou.current = false
+      setOuverture(null)
     }
   }
+
+  // N2 — la ligne et l'accès s'ouvrent en UNE demande : recharger la page ne laisse rien à moitié.
+  const ouvrir = (row) => sansDoublon(row, async () => {
+    const { data } = await (row.id ? portailApi.admin.comptes.provisionnerAcces(row.id)
+      : portailApi.admin.comptes.ouvrirAcces(row.client))
+    setClientChoisi('')
+    montrer({ ...row, id: row.id ?? data.compte_id }, data)
+  })
 
   const renvoyer = async (row) => {
     if (!(await confirm({
@@ -205,6 +215,7 @@ export default function ComptesPortailAdmin() {
     setBusyId(row.id)
     try {
       montrer(row, (await portailApi.admin.comptes.renvoyerIdentifiants(row.id)).data)
+      load()
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? 'Renvoi impossible.')
     } finally {
@@ -270,7 +281,8 @@ export default function ComptesPortailAdmin() {
               <Send /> Renvoyer les identifiants
             </Button>
           ) : (
-            <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
+            <Button variant="outline" size="sm" disabled={!!ouverture || !estAdmin}
+                    loading={String(ouverture?.client) === String(row.client)}
                     onClick={() => provisionner(row)}>
               <KeyRound /> Ouvrir l'accès
             </Button>
@@ -297,11 +309,11 @@ export default function ComptesPortailAdmin() {
 
       <Card className="p-4">
         <Form onSubmit={(e) => { e.preventDefault(); creer() }}
-              className="grid items-end gap-3 sm:grid-cols-[2fr_auto]">
+              className="grid items-end gap-3 pb-0 sm:grid-cols-[2fr_auto]">
           <FormField label="Client">
             <Select value={clientChoisi ? String(clientChoisi) : '__none'}
                     onValueChange={(v) => setClientChoisi(v === '__none' ? '' : v)}>
-              <SelectTrigger aria-label="Client"><SelectValue placeholder="— Client —" /></SelectTrigger>
+              <SelectTrigger aria-label="Client" disabled={!!ouverture}><SelectValue placeholder="— Client —" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none">— Client —</SelectItem>
                 {clients.map((c) => (
@@ -310,8 +322,15 @@ export default function ComptesPortailAdmin() {
               </SelectContent>
             </Select>
           </FormField>
-          <Button type="submit" disabled={!clientChoisi}><Plus /> {estAdmin ? 'Ouvrir un accès' : 'Ajouter ce client'}</Button>
+          <Button type="submit" disabled={!clientChoisi || !!ouverture} loading={!!ouverture}>
+            <Plus /> {ouverture ? 'En cours…' : estAdmin ? 'Ouvrir un accès' : 'Ajouter ce client'}
+          </Button>
         </Form>
+        {ouverture && (
+          <p role="status" className="mt-3 text-sm">
+            {estAdmin ? 'Ouverture de l’accès' : 'Ajout'} de {nommer(ouverture)} en cours. Cela peut prendre quelques secondes.
+          </p>
+        )}
       </Card>
 
       {resultat && (
