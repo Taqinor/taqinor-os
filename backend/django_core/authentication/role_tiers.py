@@ -156,6 +156,16 @@ REFUS_DERNIER_DIRECTEUR = (
 CODE_DERNIER_DIRECTEUR = 'dernier_directeur'
 
 
+def herite_sans_role():
+    """REP-3 — un compte sans rôle ne voit rien : son ancien palier « admin » ne
+    fait plus de lui quelqu'un sur qui compter. Sous les essais d'avant les rôles,
+    où la règle est éteinte, il compte encore."""
+    from django.db.models import Q
+    from . import permissions
+    return Q(pk__in=[]) if permissions.SANS_ROLE_REFUSE else Q(
+        role__isnull=True, role_legacy=ROLE_ADMIN)
+
+
 def directeurs_actifs(company_id):
     """Les comptes ACTIFS de cette société sur qui compter comme Directeur : la
     règle de ``core.passe_outre.est_directeur``, écrite en requête, donc jamais
@@ -168,8 +178,7 @@ def directeurs_actifs(company_id):
     User = get_user_model()
     return User.objects.filter(
         Q(is_superuser=True) | Q(portee=User.PORTEE_INTERNE) & (
-            Q(role__permissions__contains=[CODE_DROIT])
-            | Q(role__isnull=True, role_legacy=ROLE_ADMIN)),
+            Q(role__permissions__contains=[CODE_DROIT]) | herite_sans_role()),
         is_active=True, acces_jusquau__isnull=True, company_id=company_id)
 
 

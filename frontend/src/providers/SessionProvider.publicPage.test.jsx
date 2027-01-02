@@ -344,6 +344,23 @@ describe('société suspendue pendant le travail', () => {
     expect(screen.getByText('contenu public')).toBeTruthy()
   })
 
+  it('sans rôle ici mais dans une seconde société : le panneau y mène (REP-3)', async () => {
+    store.dispatch(setCredentials({ user: { username: 'salma', active_company_id: 1,
+      societes_operables: [{ id: 1, nom: 'Ici' }, { id: 2, nom: 'Là-bas' }] } }))
+    monterAvecStore()
+    const envois = []
+    api.defaults.adapter = async (config) => {
+      if (config.url.endsWith('/auth/switch-company/')) envois.push(JSON.parse(config.data))
+      return refuser({ code: 'compte_sans_role', detail: 'x' })(config)
+    }
+    await expect(api.get('/crm/leads/')).rejects.toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Ouvrir Là-bas' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ouvrir Ici' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Là-bas' }))
+    expect(await screen.findByText(/« Là-bas » n'a pas pu s'ouvrir/)).toBeTruthy()
+    expect(envois).toEqual([{ company_id: 2 }])
+  })
+
   it("un refus de droit ordinaire n'arrête rien", async () => {
     store.dispatch(setCredentials({ user: { username: 'salma' } }))
     monterAvecStore()

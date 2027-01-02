@@ -334,6 +334,16 @@ class CompteSansRoleTests(_Societe):
         resp = self._lecture(api)
         # Pas le code qui arrête son écran : il a le sien.
         self.assertEqual((resp.status_code, resp.data.get('code')), (403, None))
+        # Une vue dont les gardes lisent le compte refuse aussi, sans planter.
+        self.assertEqual(self._lecture(api, 'ventes/factures/').status_code, 403)
+
+    def test_un_compte_sans_role_ne_remplace_pas_le_dernier_directeur(self):
+        self._sans_role()
+        User.objects.filter(pk=self.second.pk).update(role=self.libre)
+        api = self._entrer(self.patron)
+        for corps in ({'role': self.libre.pk}, {'acces_jusquau': '2099-01-31'}):
+            resp = api.patch(f'{A}users/{self.patron.pk}/', corps, format='json')
+            self.assertEqual(resp.status_code, 409, resp.data)
 
     def test_un_role_dans_une_seconde_societe(self):
         """Sans rôle chez soi : rien, mais on peut passer là où on en a un."""

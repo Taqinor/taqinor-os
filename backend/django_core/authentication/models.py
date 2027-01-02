@@ -460,12 +460,12 @@ class CustomUser(AbstractUser):
     def admins_actifs_qs(company):
         """Ceux qui peuvent se connecter et ont le rôle propriétaire/admin.
 
-        Couvre les deux modèles de rôle : FK Role avec 'roles_gerer', et le
-        legacy role_legacy='admin'. Sert à empêcher la suppression/rétrogradation
-        du DERNIER propriétaire.
+        Le rôle doit porter 'roles_gerer' (``herite_sans_role`` : REP-3).
+        Sert à empêcher la suppression/rétrogradation du DERNIER propriétaire.
         """
         from django.db.models import Q
 
+        from .role_tiers import herite_sans_role
         from .selectors import peuvent_se_connecter
         qs = peuvent_se_connecter()
         if company is not None:
@@ -473,7 +473,7 @@ class CustomUser(AbstractUser):
         return qs.filter(
             Q(portee=CustomUser.PORTEE_INTERNE) & (
                 Q(role__permissions__contains=['roles_gerer'])
-                | Q(role__isnull=True, role_legacy=CustomUser.ROLE_ADMIN))
+                | herite_sans_role())
             | Q(is_superuser=True)
         )
 
