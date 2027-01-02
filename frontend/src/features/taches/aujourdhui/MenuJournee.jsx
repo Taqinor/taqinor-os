@@ -222,7 +222,11 @@ export function useModesJournee({ donnees, setDonnees, garde, setEstampilles, ch
     try { garde() } catch { return }
     await traiter(code, valeurs, {
       jour: donnees.jour,
-      poser: (appliquees) => poserSurJournee({ donnees, setDonnees, setEstampilles, charger, code, valeurs, appliquees }),
+      poser: (appliquees, versions) => {
+        const annuler = poserSurJournee({ donnees, setDonnees, setEstampilles, charger, code, valeurs, appliquees })
+        setDonnees((d) => mapChamps(d, appliquees, {}, versions)) // sinon le geste suivant sur ces lignes serait refusé
+        return annuler
+      },
     })
   }, [donnees, garde, traiter, setDonnees, setEstampilles, charger])
 

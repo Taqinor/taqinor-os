@@ -1286,8 +1286,9 @@ def _traiter_le_lot(user, action, ids, valeurs, ctx):
 
 def lot_taches(user, ids, action, valeurs=None, *, versions=None, maintenant=None, aujourdhui=None):
     """`POST taches/lot/` : applique `action` à `ids` (≤ 200) en UN geste → `{"appliquees", "refusees",
-    "geste_id"}` (`lot.json`). Un id étranger est refusé `introuvable` ; une tâche refusée ne bloque pas
-    les autres. Les arguments sont revérifiés AVANT d'écrire quoi que ce soit."""
+    "geste_id", "versions"}` (`lot.json` ; `versions` : celle de chaque tâche appliquée, que le geste suivant
+    enverra). Un id étranger est refusé `introuvable` ; une tâche refusée ne bloque pas les autres. Les arguments
+    sont revérifiés AVANT d'écrire quoi que ce soit."""
     if action not in ACTIONS_LOT:
         raise serializers.ValidationError({'action': [MESSAGE_VALEUR_INCONNUE]})
     ids = _ids_du_lot(ids)
@@ -1300,7 +1301,9 @@ def lot_taches(user, ids, action, valeurs=None, *, versions=None, maintenant=Non
         if appliquees and ops:
             message = _message_lot(action, len(appliquees), valeurs, ctx['aujourdhui'])
             geste = enregistrer_geste(user, 'lot', message, ops)
-    return {'appliquees': appliquees, 'refusees': refusees, 'geste_id': geste.pk if geste is not None else None}
+        rendues = {str(pk): v for pk, v in taches_de(user).filter(pk__in=appliquees).values_list('pk', 'lock_version')}
+    return {'appliquees': appliquees, 'refusees': refusees, 'geste_id': geste.pk if geste is not None else None,
+            'versions': rendues}
 
 
 # --- Check-list --------------------------------------------------------------------------------------

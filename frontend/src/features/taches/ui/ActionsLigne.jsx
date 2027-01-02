@@ -10,7 +10,7 @@ import { MESSAGE_EN_FILE, enfilerReport } from '../horsligne/captureQueue'
 import { estEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { signalerEcrite } from '../lib/fiche'
-import { annulerEtRecaler, lireVersion, refusPerime, versionDe, versionVue, versionsVues } from '../lib/versions'
+import { annulerEtRecaler, refusPerime, versionDe, versionVue, versionsVues } from '../lib/versions'
 import { corpsQuand, quandAffiche, aujourdhuiIso, heureDuConflit, jourCourt, jourNomme } from '../lib/textes'
 import SelecteurQuand, { ajouterJours } from './SelecteurQuand'
 
@@ -240,8 +240,8 @@ export function useActionsLigne({
         message,
         onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined,
       })
-      // le lot ne rend pas la version : sans la relire, le geste suivant sur cette ligne serait refusé à tort
-      const version = (await lireVersion(item.id))?.lock_version
+      // la version d'après : sans elle, le geste suivant sur cette ligne serait refusé à tort
+      const version = data?.versions?.[item.id]
       if (version != null) rappels.current.maj(item.id, { lock_version: version })
     } catch (err) {
       echec(err, defaire)

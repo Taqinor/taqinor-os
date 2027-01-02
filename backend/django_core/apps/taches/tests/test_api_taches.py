@@ -1843,6 +1843,7 @@ class DeuxEcransTests(BaseApi):
                     'versions': {str(tache.pk): vu, str(autre.pk): _relue(autre).lock_version}})
                 self.assertEqual(reponse.status_code, 200, reponse.content)
                 self.assertEqual(reponse.json()['appliquees'], [autre.pk])
+                self.assertEqual(reponse.json()['versions'], {str(autre.pk): _relue(autre).lock_version})
                 self.assertEqual(reponse.json()['refusees'], [{'id': tache.pk, 'raison': raison}])
                 if avant:
                     self.assertEqual(self._photo(tache), avant)

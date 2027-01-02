@@ -1966,7 +1966,7 @@ heure ; Planifier ma semaine ; `lier-activite/`, `supprimees/` ; jeton : sociét
 
 **`lot.json`** — POST taches/lot/ · consommateurs : sélection, « Tout pour plus tard »
 ```json
-{"appliquees":[41],"refusees":[{"id":42,"raison":"introuvable"}],"geste_id":78}
+{"appliquees":[41],"refusees":[{"id":42,"raison":"introuvable"}],"geste_id":78,"versions":{"41":5}}
 ```
 
 **`mes_donnees.json`** — GET mes-donnees/ · consommateurs : Réglages → Mes données

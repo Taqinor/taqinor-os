@@ -11,7 +11,7 @@ import { frenchError } from '../../../lib/frenchError'
 
 /** La TACHE lue (version à jour), ou `null` si la lecture échoue : la version gardée reste alors celle d'avant, et un
  *  éventuel refus du serveur sort par le bandeau de conflit habituel — jamais un blocage de l'annulation. */
-export async function lireVersion(id) {
+async function lireVersion(id) {
   try {
     const reponse = await lireTache(id)
     return reponse?.data?.id === id ? reponse.data : null

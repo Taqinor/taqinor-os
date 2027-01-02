@@ -60,7 +60,7 @@ export function useSelectionLot() {
       const { data } = await traiterLot({ ids, action, ...(valeurs ? { valeurs } : {}),
         ...versionsVues(ids.map((id) => ({ id, lock_version: vues.current.get(id) }))) })
       const appliquees = new Set(data.appliquees ?? [])
-      const annuler = poser?.(appliquees)
+      const annuler = poser?.(appliquees, data.versions ?? {})
       quitter()
       proposerAnnuler({
         message: messageLot(action, valeurs, appliquees.size, { jour, projet }),
