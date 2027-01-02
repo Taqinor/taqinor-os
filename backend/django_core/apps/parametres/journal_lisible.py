@@ -309,6 +309,20 @@ def _valeur(brut, champ=''):
     return 'Bloqué' if texte == 'bloque' else texte
 
 
+def _lignes_changees(avant, apres):
+    """Deux barèmes de même longueur : seules les tranches qui diffèrent."""
+    try:
+        listes = [ast.literal_eval(str(t)) for t in (avant, apres)]
+    except (ValueError, SyntaxError):
+        return avant, apres
+    if not all(isinstance(x, list) and x and all(
+            isinstance(v, dict) for v in x) for x in listes) \
+            or len(listes[0]) != len(listes[1]):
+        return avant, apres
+    gardees = [(a, b) for a, b in zip(*listes) if a != b]
+    return tuple(str([p[i] for p in gardees]) for i in (0, 1))
+
+
 def _paires(texte):
     """``{champ: valeur}`` d'un texte ``a=1; b=2``, sinon ``None``."""
     trouvees = [_PAIRE.fullmatch(p) for p in _SEPARATEUR.split(texte)]
@@ -458,6 +472,7 @@ def presenter(section, champ, libelle, ancien, nouveau):
     elif section == 'roles' and _droits(nouveau):
         avant, apres = '', _droits(nouveau)
     else:
+        ancien, nouveau = _lignes_changees(ancien, nouveau)
         avant, apres = _valeur(ancien, champ), _valeur(nouveau, champ)
     ligne['avant'], ligne['apres'] = _extraits(avant, apres)
     return ligne

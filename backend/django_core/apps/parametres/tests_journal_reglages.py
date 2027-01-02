@@ -207,7 +207,12 @@ class JournalDesReglagesTests(TestCase):
         self._ecrire('tarification', 'residential_tiers', 'Barème', '',
                      "[{'max_kwh': 100, 'prix_kwh_ttc': '0.916272'},"
                      " {'max_kwh': None, 'prix_kwh_ttc': '1.5960'}]")
-        bareme, variante = self._lire()
+        deux = "[{'max_kwh': %s, 'prix_kwh_ttc': '1'}, {'max_kwh': 9, 'prix_kwh_ttc': '2'}]"
+        self._ecrire('tarification', 'residential_tiers', 'Barème',
+                     deux % 100, deux % 111)
+        change, bareme, variante = self._lire()
+        self.assertEqual((change['avant'], change['apres']),
+                         ("jusqu'à 100 kWh 1 MAD/kWh", "jusqu'à 111 kWh 1 MAD/kWh"))
         self.assertEqual(bareme['apres'], "jusqu'à 100 kWh 0,916272 MAD/kWh ; "
                                           'au-delà 1,596 MAD/kWh')
         self.assertEqual((variante['avant'], variante['apres'],

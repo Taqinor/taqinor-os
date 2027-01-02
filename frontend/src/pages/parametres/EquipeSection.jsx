@@ -985,7 +985,7 @@ export default function EquipeSection({ canManageSensitive = false, assignables 
             <button type="button" role="tab" aria-selected={onglet === 'departements'} className={tabCls(onglet === 'departements')} onClick={() => setOnglet('departements')}>Départements</button>
           </div>
         </div>
-        <p className="mb-3.5 text-[12.5px] leading-relaxed text-muted-foreground">
+        <p className="mb-3.5 mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
           Direction, départements, équipes et personnes. Chaque personne a une
           <strong> fonction</strong> (qui porte son département et son rôle par
           défaut) et un <strong>rôle</strong> (ses permissions). Le manager de
