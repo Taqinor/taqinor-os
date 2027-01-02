@@ -32,6 +32,32 @@ describe('SecuriteCompteSection', () => {
     expect(apiMock.get.mock.calls.map(([url]) => url)).toEqual(['/auth/2fa/status/'])
   })
 
+  it('TR-66 — activer : le code d’abord, puis les codes de secours jusqu’à « C’est noté »', async () => {
+    montrer()
+    apiMock.post.mockResolvedValueOnce({ data: { secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x', qr_svg: '' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Activer la double authentification' }))
+    const code = await screen.findByLabelText(/Tapez le code à 6 chiffres/)
+    expect(screen.getByRole('link', { name: 'Ouvrir mon application' })).toHaveAttribute('href', 'otpauth://totp/x')
+    expect(screen.getByText('JBSWY3DP')).toBeInTheDocument()
+    const valider = screen.getByRole('button', { name: 'Activer' })
+    expect(valider).toBeDisabled()
+
+    fireEvent.change(code, { target: { value: '000000' } })
+    apiMock.post.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Code invalide.' } } })
+    fireEvent.click(valider)
+    expect(await screen.findByText('Code invalide.')).toBeInTheDocument()
+    expect(code).toHaveValue('000000')
+
+    apiMock.get.mockResolvedValue({ data: { enabled: true, recovery_codes_remaining: 2 } })
+    apiMock.post.mockResolvedValueOnce({ data: { recovery_codes: ['AAAA-1111', 'BBBB-2222'] } })
+    fireEvent.submit(code.form)
+    expect(await screen.findByText('AAAA-1111')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Désactiver' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'C\'est noté' }))
+    expect(screen.queryByText('AAAA-1111')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Désactiver' })).toBeInTheDocument()
+  })
+
   it('changer son mot de passe : chaque libellé mène à son champ, et un refus se dit une fois, en clair', async () => {
     montrer()
     for (const [nom, valeur] of [['Mot de passe actuel', 'a'], ['Nouveau mot de passe', 'b'], ['Confirmer le nouveau mot de passe', 'b']]) {

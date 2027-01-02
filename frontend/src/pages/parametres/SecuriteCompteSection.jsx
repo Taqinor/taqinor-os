@@ -8,13 +8,12 @@
 // Des codes de secours à usage unique sont alors affichés UNE seule fois.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ShieldCheck, ShieldAlert, KeyRound, Copy, CheckCircle2, ChevronRight, Lock } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, CheckCircle2, ChevronRight, Lock } from 'lucide-react'
 import api from '../../api/axios'
 import { attenteDemandee } from '../../features/auth/refusConnexion'
+import { ActiverDoubleVerification, CodesDeSecours } from '../../features/auth/ActiverDoubleVerification'
 import { frenchError } from '../../lib/frenchError'
-import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Card, CardContent, Button, Input, Spinner } from '../../ui'
-import { toast } from '../../ui/confirm'
 import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
 
 // Mot de passe et double vérification servent aussi à « Mon compte » (TP-01), qui
@@ -121,7 +120,6 @@ export function DoubleAuthentification({ sobre = false, children }) {
   // Désactivation : code TOTP ou mot de passe.
   const [disableCode, setDisableCode] = useState('')
   const [disablePwd, setDisablePwd] = useState('')
-  const [copied, setCopied] = useState(false)
 
   const loadStatus = () => {
     setLoading(true)
@@ -153,7 +151,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
   const enable = async () => {
     setError(null); setBusy(true)
     try {
-      const r = await api.post('/auth/2fa/enable/', { code: code.trim() })
+      const r = await api.post('/auth/2fa/enable/', { code: code.trim() }, { suppressErrorToast: true })
       setRecovery(r.data.recovery_codes || [])
       setSetup(null); setCode('')
       loadStatus()
@@ -177,26 +175,6 @@ export function DoubleAuthentification({ sobre = false, children }) {
     } catch (e) {
       setError(errMsg(e, 'Vérification requise pour désactiver.'))
     } finally { setBusy(false) }
-  }
-
-  // VX201 — les codes de secours 2FA copiés restaient en clair sur le
-  // presse-papiers indéfiniment (souvent synchronisé cloud sur certains OS) :
-  // vidage best-effort ~60 s après la copie (on écrase par une chaîne vide ;
-  // best-effort car on ne peut pas vérifier que l'utilisateur n'a rien copié
-  // d'autre entre-temps — micro-avertissement affiché pour que ce ne soit
-  // jamais une surprise).
-  const copyRecovery = () => {
-    if (!recovery) return
-    try {
-      navigator.clipboard?.writeText(recovery.join('\n'))
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-      setTimeout(() => {
-        try { navigator.clipboard?.writeText('') } catch (e) { console.warn('Effacement du presse-papiers impossible', e) } // best-effort cosmétique
-      }, 60000)
-    } catch {
-      toast.error('Copie impossible — copiez les codes manuellement.')
-    }
   }
 
   if (loading) {
@@ -242,38 +220,10 @@ export function DoubleAuthentification({ sobre = false, children }) {
           </div>
         )}
 
-        {/* Codes de secours fraîchement générés (montrés une seule fois) */}
-        {recovery && (
-          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3">
-            <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-amber-800">
-              <KeyRound className="size-4" /> Codes de secours
-            </div>
-            <p className="mb-2 text-[11.5px] text-amber-800">
-              Conservez ces codes dans un endroit sûr. Chacun ne fonctionne
-              qu'une seule fois et permet de vous connecter si vous perdez votre
-              téléphone. <strong>Ils ne seront plus jamais affichés.</strong>
-            </p>
-            <div className="grid grid-cols-2 gap-1.5 font-mono text-sm">
-              {recovery.map(c => (
-                <code key={c} className="rounded bg-white px-2 py-1 text-center">{c}</code>
-              ))}
-            </div>
-            <Button type="button" variant="outline" size="sm" className="mt-2"
-                    onClick={copyRecovery}>
-              {copied
-                ? <><CheckCircle2 className="size-4" /> Copié</>
-                : <><Copy className="size-4" /> Copier</>}
-            </Button>
-            {copied && (
-              <p className="mt-1.5 text-[10.5px] text-amber-700">
-                Le presse-papiers sera vidé automatiquement dans ~60 s.
-              </p>
-            )}
-          </div>
-        )}
+        {recovery && <CodesDeSecours codes={recovery} onNote={() => setRecovery(null)} />}
 
         {/* ── Cas 1 : 2FA désactivé, pas en configuration → bouton Activer ── */}
-        {!enabled && !setup && (
+        {!enabled && !setup && !recovery && (
           <Button type="button" variant={sobre ? 'outline' : 'default'}
                   onClick={startSetup} loading={busy} disabled={busy}>
             {sobre ? 'Activer' : 'Activer la double authentification'}
@@ -282,59 +232,12 @@ export function DoubleAuthentification({ sobre = false, children }) {
 
         {/* ── Cas 2 : configuration en cours → QR/secret + confirmation ── */}
         {!enabled && setup && (
-          <div className="rounded-lg border border-border p-3">
-            <p className="mb-2 text-[11.5px] text-muted-foreground">
-              1. Scannez ce QR code avec votre application d'authentification,
-              ou saisissez la clé manuellement.
-            </p>
-            <div className="mb-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-              {/* VX120 — SVG rendu CÔTÉ SERVEUR (`qr_svg` dans la réponse de
-                  `/auth/2fa/setup/`), plus aucun appel à un service tiers : la
-                  graine TOTP ne quitte jamais notre origine. */}
-              {renderTrustedSvg(setup.qr_svg) ? (
-                <div
-                  role="img"
-                  aria-label="QR code de configuration 2FA"
-                  className="size-40 shrink-0 overflow-hidden rounded border border-border bg-white p-1 [&>svg]:size-full"
-                  dangerouslySetInnerHTML={renderTrustedSvg(setup.qr_svg)}
-                />
-              ) : (
-                <div className="flex size-40 shrink-0 items-center justify-center rounded border border-border bg-muted p-2 text-center text-[11px] text-muted-foreground">
-                  QR indisponible — utilisez la clé manuelle ci-contre.
-                </div>
-              )}
-              <div className="text-[11.5px]">
-                <div className="mb-1 text-muted-foreground">Clé manuelle :</div>
-                <code className="break-all rounded bg-muted px-2 py-1 font-mono text-sm">{setup.secret}</code>
-              </div>
-            </div>
-            <p className="mb-2 text-[11.5px] text-muted-foreground">
-              2. Saisissez le code à 6 chiffres affiché par l'application pour
-              confirmer.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={code}
-                onChange={e => setCode(e.target.value)}
-                placeholder="123456"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                aria-label="Code à 6 chiffres"
-                className="w-32 font-mono"
-              />
-              <Button type="button" variant={sobre ? 'outline' : 'default'}
-                      onClick={enable} loading={busy} disabled={busy || !code.trim()}>
-                Confirmer et activer
-              </Button>
-              <Button type="button" variant="ghost" onClick={cancelSetup} disabled={busy}>
-                Annuler
-              </Button>
-            </div>
-          </div>
+          <ActiverDoubleVerification setup={setup} code={code} setCode={setCode} occupe={busy}
+                                     onValider={enable} onAnnuler={cancelSetup} sobre={sobre} />
         )}
 
         {/* ── Cas 3 : 2FA activé → désactivation (code OU mot de passe) ── */}
-        {enabled && (
+        {enabled && !recovery && (
           <div className="rounded-lg border border-border p-3">
             {remaining > 0 && (
               <p className="mb-2 text-[11.5px] text-muted-foreground">
