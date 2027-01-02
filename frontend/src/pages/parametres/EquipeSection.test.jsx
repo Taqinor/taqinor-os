@@ -8,7 +8,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
    relecture avant écriture quand un collègue a changé le même champ. */
 
 const api = vi.hoisted(() => ({
-  getDepartements: vi.fn(), saveDepartement: vi.fn(),
+  getDepartements: vi.fn(), saveDepartement: vi.fn(), deleteDepartement: vi.fn(),
 }))
 vi.mock('../../api/rolesApi', () => ({
   default: {
@@ -87,5 +87,18 @@ describe('Équipe : lecture ratée', () => {
     expect(screen.queryByText('Aucun département')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('Commercial')).toBeInTheDocument()
+  })
+})
+
+describe('Dialogue département : supprimer', () => {
+  it('demande confirmation avant de supprimer', async () => {
+    api.deleteDepartement.mockResolvedValue({})
+    const { user } = await ouvrir()
+    await user.click(screen.getByRole('button', { name: 'Supprimer le département' }))
+    const question = await screen.findByRole('alertdialog')
+    expect(question).toHaveTextContent('Supprimer le département « Commercial » ?')
+    expect(api.deleteDepartement).not.toHaveBeenCalled()
+    await user.click(within(question).getByRole('button', { name: /Supprimer/ }))
+    await waitFor(() => expect(api.deleteDepartement).toHaveBeenCalledWith(2))
   })
 })

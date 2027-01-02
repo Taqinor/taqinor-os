@@ -396,6 +396,7 @@ function useDialogue({ saisie, id, lister, versSaisie, noms, onClose }) {
 }
 
 function DepartementDialog({ dep, users, onClose, onSaved }) {
+  const { confirmDelete } = useConfirmDialog()
   const [nom, setNom] = useState(dep.nom ?? '')
   const [responsable, setResponsable] = useState(dep.responsable != null ? String(dep.responsable) : '')
   const [ordre, setOrdre] = useState(dep.ordre != null ? String(dep.ordre) : '0')
@@ -440,6 +441,31 @@ function DepartementDialog({ dep, users, onClose, onSaved }) {
     }
   }
 
+  const archive = dep.actif === false
+  const agir = async (action, repli) => {
+    setSaving(true)
+    setErreur(null)
+    try {
+      await action()
+      await onSaved()
+    } catch (err) {
+      setErreur(apiErrorMessage(err, repli))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const archiver = () => agir(
+    () => rolesApi.saveDepartement(dep.id, { actif: archive }),
+    "L'archivage du département a échoué.")
+  const supprimer = async () => {
+    if (!(await confirmDelete({
+      title: `Supprimer le département « ${dep.nom} » ?`,
+      description: 'Ses fonctions et ses équipes restent, sans département. Cette action est définitive.',
+    }))) return
+    await agir(() => rolesApi.deleteDepartement(dep.id),
+      'Suppression du département impossible.')
+  }
+
   return (
     <ResponsiveDialog open onOpenChange={(o) => { if (!o) fermer() }}
                       title={dep.id ? `Département — ${dep.nom}` : 'Nouveau département'} className="max-w-md">
@@ -472,6 +498,18 @@ function DepartementDialog({ dep, users, onClose, onSaved }) {
           <Button type="button" variant="outline" onClick={fermer}>Annuler</Button>
           {(!dep.id || modifie) && <Button type="submit" loading={saving}>Enregistrer</Button>}
         </div>
+        {dep.id && (
+          <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:justify-between">
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-0"
+                    disabled={saving} onClick={archiver}>
+              {archive ? 'Réactiver le département' : 'Archiver le département'}
+            </Button>
+            <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:text-destructive sm:min-h-0"
+                    disabled={saving} onClick={supprimer}>
+              Supprimer le département
+            </Button>
+          </div>
+        )}
       </form>
       </ErreursChamps.Provider>
     </ResponsiveDialog>
