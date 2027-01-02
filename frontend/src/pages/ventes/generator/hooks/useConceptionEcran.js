@@ -262,6 +262,8 @@ export function useConceptionEcran({ leadId, corps, composition = null, attendre
     let minuterie = null
     const demander = async () => {
       let sansSeule = null // L93K-1 — la réponse « sans batterie » arrivée avant celle de l'option batterie
+      let sansEnVol = null // L96F-1 — la demande « sans batterie », quand l'option batterie échoue la première
+      let echecAvec = null
       try {
         const lu = JSON.parse(cle)
         if (recues.current.cle !== cle) recues.current = { cle, parCorps: new Map() }
@@ -274,6 +276,8 @@ export function useConceptionEcran({ leadId, corps, composition = null, attendre
           return demande
         })
         if (demandes.length === 2) {
+          sansEnVol = demandes[0]
+          Promise.resolve(demandes[1]).catch((e) => { echecAvec = e })
           // La colonne reçue se montre tout de suite ; l'autre dit qu'elle se calcule (jamais un écran sans chiffre).
           Promise.resolve(demandes[0]).then((r) => {
             if (ctrl.signal.aborted || r?.data?.etat !== 'complet') return
@@ -295,6 +299,12 @@ export function useConceptionEcran({ leadId, corps, composition = null, attendre
         }
       } catch (err) {
         if (ctrl.signal.aborted) return
+        if (!sansSeule && sansEnVol && err === echecAvec) {
+          // L96F-1 — l'option batterie a échoué AVANT la réponse « sans » : on attend celle-ci, puis la colonne batterie dit
+          // son échec (elle restait sur « calcul en cours… », sans « Réessayer »).
+          try { const r = await sansEnVol; if (r?.data?.etat === 'complet') sansSeule = r.data } catch { /* « sans » a échoué aussi : l'erreur de l'aperçu, ci-dessous */ }
+          if (ctrl.signal.aborted) return
+        }
         if (sansSeule) {
           // L93K-1 — seul le calcul de l'option batterie a échoué : la colonne reçue reste, l'autre dit pourquoi.
           setApercu((a) => ({ ...a, donnees: sansSeule, cle, porteur: leadId, chargement: false, erreur: null, delai: false,

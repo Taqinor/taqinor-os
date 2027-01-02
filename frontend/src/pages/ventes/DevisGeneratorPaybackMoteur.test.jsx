@@ -498,6 +498,33 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
       }
     }, 20000)
 
+    // L96F-1 — l'ordre inverse : l'option batterie échoue AVANT que « sans batterie » ne réponde.
+    it('l’option batterie échoue AVANT la réponse « sans » : la colonne batterie dit l’échec et offre « Réessayer », jamais « calcul en cours… » sans fin', async () => {
+      let repondreSans = null
+      let essais = 0
+      const ecran = await ouvrir(() => {
+        essais += 1
+        return essais > 1 ? Promise.resolve(reponse({ avec: chiffree(5, 7736) }))
+          : Promise.reject(Object.assign(new Error('Request failed with status code 502'), { response: { status: 502, data: '' } }))
+      })
+      const servi = ventesApi.apercuConception.getMockImplementation()
+      ventesApi.apercuConception.mockImplementation((corps) => (corps?.imposes?.nb_panneaux === 8
+        ? new Promise((resoudre) => { repondreSans = () => resoudre(reponse({ sans: chiffree(8, 5538) })) })
+        : servi(corps)))
+      await waitFor(() => expect(repondreSans).toBeTruthy(), { timeout: 5000 })
+      await waitFor(() => expect(essais).toBe(1), { timeout: 5000 })
+      await act(async () => { await new Promise((r) => { setTimeout(r, 50) }) }) // le 502 de l'option batterie est arrivé
+      await act(async () => { repondreSans() })
+      await waitFor(() => expect(ecran.economie('sans')).toBe('5538'), { timeout: 5000 })
+      await waitFor(() => expect(ecran.avec()).toHaveTextContent(/Option avec batterie pas disponible pour l’instant\./), { timeout: 5000 })
+      expect(ecran.avec()).not.toHaveTextContent(/calcul en cours/)
+      expect(ecran.carte().querySelector('[data-testid="apercu-pas-a-jour"]')).toBeNull()
+      await act(async () => { fireEvent.click(within(ecran.avec()).getByRole('button', { name: 'Réessayer', hidden: true })) })
+      await waitFor(() => expect(ecran.economie('avec')).toBe('7736'), { timeout: 5000 })
+      expect(ecran.economie('sans')).toBe('5538')
+      expect(ecran.avec()).toBeNull()
+    }, 20000)
+
     it('502 sans phrase, ou refus chiffré du serveur (409) : la colonne reçue reste, la raison servie est dite', async () => {
       const ecran = await ouvrir(() => Promise.reject(Object.assign(new Error('Request failed'), { response: { status: 502, data: '' } })))
       await waitFor(() => expect(ecran.avec()).toHaveTextContent(/Option avec batterie pas disponible pour l’instant\./), { timeout: 5000 })

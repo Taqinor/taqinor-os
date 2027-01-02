@@ -13,7 +13,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterMateriel, publierMateriel } from '../../../api/calepinageMateriel'
 import { formatNumber } from '../../../lib/format'
-import { ID_QUESTION_MATERIEL, choixAMettreAJour, choixAttendu, ecartsSansChoix, suitLaMiseAJour } from './ecartsDevis'
+import { ID_QUESTION_MATERIEL, choixAMettreAJour, choixAttendu, ecartsSansChoix, publierDevisEnEcart, suitLaMiseAJour } from './ecartsDevis'
 import { refusServeur } from './refusServeur'
 
 const MESSAGE_CHOIX_ECHOUE = 'Votre choix n’a pas été enregistré. Réessayez.'
@@ -76,6 +76,8 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   const attendu = choixAttendu(ecarts)
   // Avant l'affichage (`useLayoutEffect`) : un clic sur « Resynchroniser » dès que la carte paraît lançait encore l'aperçu.
   useLayoutEffect(() => { onDifferences?.(devisEnEcart, attendu) }, [devisEnEcart, attendu, onDifferences])
+  // L96F-6 — une fois `ecarts-devis/` LU (jamais pendant la lecture), le haut de l'atelier apprend le devis en attente.
+  useLayoutEffect(() => { if (lu.cle === cle) publierDevisEnEcart(calepinageId, devisEnEcart) }, [lu.cle, cle, calepinageId, devisEnEcart])
   const juge = donnees?.onduleur_du_devis
   const onduleurJuge = juge && !dejaDit?.includes(juge) ? juge : null
   const question = donnees?.phrase || demande?.detail
