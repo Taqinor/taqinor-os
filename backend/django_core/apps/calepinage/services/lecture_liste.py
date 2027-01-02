@@ -218,6 +218,7 @@ def _parties_du_jour(calepinage):
     from .limites_livraison import saisie_pour_simulation
     from .profil_depart import sections_pour_l_empreinte
     from .raccordement import CLE_SAISIE, saisie_du_calepinage
+    from .chaud_de_pose import marque_des_chaines
     from .simulation import ENTREES_ELECTRIQUES_SIMULEES, SECTIONS_REGLAGES_SIMULEES, _parties_de_la_charge
 
     saisi = SimpleNamespace(resultat={CLE_ENTREE: getattr(calepinage, _ATTR_ENTREE, None),
@@ -231,7 +232,7 @@ def _parties_du_jour(calepinage):
         'tou_heures': heures_tarif_societe(calepinage.company),
         'entree': {cle: donnees[cle] for cle in ENTREES_ELECTRIQUES_SIMULEES
                    if donnees.get(cle) is not None and donnees[cle] != []},
-        'options': _options_entree(donnees),
+        'options': _options_entree(donnees), **marque_des_chaines(calepinage),
         'raccordement': saisie_pour_simulation(saisie_du_calepinage(saisi))})
     return {nom: parties[nom] for nom in ('electrique', 'pertes', 'reglages')}
 

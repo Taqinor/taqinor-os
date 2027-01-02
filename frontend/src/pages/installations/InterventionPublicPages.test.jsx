@@ -115,7 +115,8 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
 
   it('PT-18 — la demande échoue : la page le dit et le bouton reste', async () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
-    api.demanderNouveauLienPublic.mockRejectedValue(new Error('Network Error'))
+    // Le serveur a répondu par un refus (sans réponse du tout, l'écran partagé dit « pas de réseau »).
+    api.demanderNouveauLienPublic.mockRejectedValue({ response: { status: 500 } })
     const user = userEvent.setup()
     renderRoute('/intervention/MORT', '/intervention/:token', <InterventionSuiviPublicPage />)
     await user.click(await screen.findByRole('button', { name: 'Demander un nouveau lien' }))

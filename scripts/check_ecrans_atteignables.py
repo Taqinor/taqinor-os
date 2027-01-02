@@ -33,6 +33,8 @@ CE QU'ELLE FAIT (analyse statique pure, stdlib, sans build, sans node)
 ----------------------------------------------------------------------
 1. Construit le graphe d'imports REEL du frontend a partir des points
    d'entree qu'un utilisateur emprunte vraiment :
+     - ``frontend/src/client.jsx`` (seconde page, ``client.html`` : les liens
+       envoyés au client) ;
      - ``frontend/src/main.jsx`` (donc le routeur, les providers, la mise en
        page, et tout ``src/pages/**`` monte par ``router/index.jsx``) ;
      - les composants REELLEMENT ROUTES par chaque
@@ -192,6 +194,8 @@ FEATURES = FRONT_SRC / "features"
 # module.config.jsx.
 PAGES = FRONT_SRC / "pages"
 ENTRY = FRONT_SRC / "main.jsx"
+# POI-2 : seconde page livrée (client.html, cf. vite.config.js) — les liens envoyés au client.
+ENTRY_CLIENT = FRONT_SRC / "client.jsx"
 BASELINE_PATH = ROOT / "scripts" / "ecrans_atteignables_allow.txt"
 
 # Extensions qu'un specificateur relatif peut designer sans etre ecrit.
@@ -757,8 +761,9 @@ def atteignables() -> tuple:
     # avant : on ne sait pas lire ses routes, principe anti-faux-positif —
     # on credite tout plutot que d'accuser a tort.
     vus_apres_bfs = set()
-    if ENTRY.is_file():
-        racines.add(ENTRY.resolve())
+    for entree in (ENTRY, ENTRY_CLIENT):
+        if entree.is_file():
+            racines.add(entree.resolve())
     for config in configs:
         if config.opaque:
             racines.add(config.path.resolve())
