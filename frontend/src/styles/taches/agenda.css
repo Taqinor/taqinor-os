@@ -147,6 +147,11 @@
 
 /* Grille : créneaux vides (« Ajouter à 09:00 »), blocs à case, rendez-vous externes */
 .tch .grille-agenda { margin: 10px var(--tch-gouttiere) 0 8px; }
+/* PT-12 — Ramadan : les heures hors de la fenêtre d'appels, grisées ; le voile ne prend aucun toucher */
+.tch .ag-hors-appels {
+  position: absolute; left: 0; right: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--muted-foreground) 13%, transparent);
+}
 .tch .ag-creneau-vide {
   position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 10px;
   border-radius: var(--tch-rayon-bloc); font-size: var(--tch-taille-meta); font-weight: 600; color: var(--tch-accent);

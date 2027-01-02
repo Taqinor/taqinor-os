@@ -12,7 +12,7 @@ import { annoncer, proposerAnnuler } from '../../features/taches/lib/gestes'
 import { demanderSerie } from '../../features/taches/lib/serie'
 import { annulerEtRecaler } from '../../features/taches/lib/versions'
 import {
-  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme, texteRetard,
+  ABR_JOURS, ABR_MOIS, aujourdhuiIso, duree as dureeTexte, jourLong, jourNomme, texteRetard, heureDite,
 } from '../../features/taches/lib/textes'
 import GrilleAgenda from '../../features/taches/ui/GrilleAgenda'
 import LigneTache from '../../features/taches/ui/LigneTache'
@@ -313,6 +313,14 @@ function ToutesLaJournee({ jour }) {
   )
 }
 
+/** PT-12 — ce que dit le voile gris de la grille ; une seule phrase, la fenêtre est la même tout le mois. */
+function PhraseRamadan({ jours }) {
+  const plage = jours.find((j) => j?.appels_ramadan)?.appels_ramadan
+  return plage
+    ? <p className="ag-av-vide repos chiffres">{`Ramadan : appels de ${heureDite(plage.debut)} à ${heureDite(plage.fin)}. Le reste est grisé, tout reste possible.`}</p>
+    : null
+}
+
 function EtatDuJour({ jour }) {
   if (jour.ferie) return <p className="ag-av-vide repos">Férié</p>
   if (!jour.ouvre) return <p className="ag-av-vide repos">Jour non travaillé</p>
@@ -364,6 +372,7 @@ function VueJourGrille({ jour, dates, parJour, aujourdhui, maintenant, gestes, p
       <BandeJours dates={dates} parJour={parJour} jour={jour.jour} aujourdhui={aujourdhui} onChoisir={onChoisir} />
       <ToutesLaJournee jour={jour} />
       <EtatDuJour jour={jour} />
+      <PhraseRamadan jours={[jour]} />
       {jour.sans_heure?.length ? (
         <section className="section ag-sans-heure" aria-label="Sans heure">
           <div className="liste" role="list">
@@ -576,6 +585,7 @@ function VueSemaine({
       <div ref={corps} className="ag-corps ag-corps-semaine bureau-seul" data-volet={ouvert ? 'ouvert' : 'ferme'} onKeyDown={surTouche}>
         <div className="ag-principal">
           {consigne}
+          <PhraseRamadan jours={jours} />
           <GrilleAgenda
             jours={jours} aujourdhui={aujourdhui} maintenant={maintenant} pas={60} nomsJours={noms} creneauxLibres onGlisserBloc={gestes.glisserBloc} onEtirerBloc={gestes.etirerBloc}
             ligneJournee={<LigneJourneeSemaine jours={jours} onOuvrir={gestes.ouvrir} onChoisir={onChoisir} onGlisser={onGlisser} />}

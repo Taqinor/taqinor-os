@@ -1701,10 +1701,9 @@ class ChiffresDuJourTests(_Base):
         self.assertEqual(self.nuit()[1:3], (2, 2))
 
     def test_activite_reassignee_close_compte_chez_celui_qui_clot(self):
-        """D-ATCH-8 : liée par X, réassignée puis close par Y, elle compte chez Y ; « Lier » reste neutre."""
+        """Liée par X, réassignée puis close par Y sans la lier, elle compte chez Y (la lier : PT-22, `test_erp`)."""
         from apps.taches.services import journee as services
         from apps.taches.services.erp import lier_activite
-        from apps.taches.views.base import exemple_de
         y = fabriques.compte(self.societe, nom='u2')
         fabriques.reglages(y)
         activite = fabriques.activite(self.u, due_date=J, personnelle=False)
@@ -1712,14 +1711,6 @@ class ChiffresDuJourTests(_Base):
         activite.assigned_to = y
         activite.save(update_fields=['assigned_to'])
         services.planifier_express(y, J, maintenant_a(9), lignes=[])
-        refus = client_de(y).post('/api/django/taches/taches/lier-activite/', {'activite_id': activite.pk},
-                                  format='json')
-        corps, attendu = refus.json(), exemple_de('erreurs')['deja_lie']
-        self.assertEqual((refus.status_code, corps['code'], corps['detail']),
-                         (409, attendu['code'], attendu['detail']))
-        self.assertEqual(set(corps) - set(attendu), {'error'})  # l'enveloppe commune, sans rien de X
-        for revele in (self.u.username, self.u.first_name):
-            self.assertNotIn(revele, str({**corps, 'error': {**corps['error'], 'request_id': None}}))
         activite.done, activite.done_by, activite.done_at = True, y, a(J, 12)
         activite.save(update_fields=['done', 'done_by', 'done_at'])
         self.assertEqual(sel.activites_closes_du_jour(y, J), [activite.pk])

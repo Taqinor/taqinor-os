@@ -342,6 +342,9 @@ l'échéance sans qu'elle y soit déjà posée), le reste « +{n} » (toucher : 
 « · échéance » ou « · {n} échéances » après ses titres, et le résumé lu dit « … · {n} tâches · échéance ». Un jour « Férié » qui porte des tâches les montre
 (au bureau sous le mot « Férié » ; sur iPhone ses points, la case restant grisée).
 
+Ramadan (PT-12 ; dates et heures d'appels saisies dans Paramètres) : Jour et Semaine grisent les heures hors de la fenêtre et disent « Ramadan : appels de
+{9 h} à {15 h}. Le reste est grisé, tout reste possible. » ; rien n'est empêché, ni les ajouts ni les dépôts.
+
 Fériés non saisis (F15, Directeur ou Administrateur seulement, Agenda hors vue Jour, sous les jours en Semaine et Mois, et Réglages (iPhone : l'accueil, jamais les rubriques)) : « Aucun jour férié saisi pour {année} : Tâches les compte comme des jours travaillés. » ou « Des fêtes à date variable manquent pour {année} : Tâches les compte comme des jours travaillés. » ; lien « Saisir les jours fériés » (Paramètres → Notifications).
 
 À la souris (Jour et Semaine) : un bloc se glisse vers une autre heure ou un autre jour, férié ou non travaillé compris ; en Semaine, lâché sur

@@ -271,7 +271,8 @@ NULS_SERVIS = {
     'journee_proposition': ('objectif.nb',),
     'journee_ecrite': ('aujourdhui.objectif.nb',),
     # R4-01 : la charge d'un jour PASSÉ est nulle (un jour passé dit ses faites, pas une charge)
-    'agenda': ('jours.charge',),
+    # PT-12 : hors Ramadan, pas de fenêtre d'appels
+    'agenda': ('jours.charge', 'jours.appels_ramadan'),
     # Une décision de revue sans prochaine action choisie.
     'revue_decision': ('revue.prochaine_action_id',),
 }
