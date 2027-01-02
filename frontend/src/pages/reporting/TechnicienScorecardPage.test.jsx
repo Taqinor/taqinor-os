@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
 beforeAll(polyfillResizeObserver)
 
-function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
+function renderPage(ui, adresse = '/') {
+  return render(<MemoryRouter initialEntries={[adresse]}><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
 }
 
 /* XFSM17 — scorecard technicien vs moyenne équipe
@@ -59,5 +59,19 @@ describe('TechnicienScorecardPage (XFSM17)', () => {
 
     await waitFor(() => expect(reportingApi.technicienScorecard).toHaveBeenCalledWith({ technicien: '1' }))
     expect(await screen.findByText('12')).toBeInTheDocument()
+  })
+
+  it('passe la période au serveur ; un échec propose « Réessayer »', async () => {
+    reportingApi.technicienScorecard.mockImplementationOnce(() => Promise.reject(new Error('boom')))
+    renderPage(<TechnicienScorecardPage />, '/?from=2026-12-01&to=2026-12-31')
+    const select = await screen.findByLabelText('Choisir un technicien')
+    select.click()
+    ;(await screen.findByText('sami')).click()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('12')).toBeInTheDocument()
+    expect(reportingApi.technicienScorecard).toHaveBeenLastCalledWith(
+      { technicien: '1', from: '2026-12-01', to: '2026-12-31' })
+    expect(screen.getByText('Pannes revenues')).toBeInTheDocument()
   })
 })

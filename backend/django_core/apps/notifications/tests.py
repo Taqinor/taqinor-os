@@ -155,9 +155,7 @@ class NotifyServiceTests(TestCase):
             set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION])
             # Des files qu'un compte sans rôle ne peut pas ouvrir.
             - {EventType.PORTAIL_DEMANDE_CLIENT,
-               EventType.VISITE_TERRAIN_A_VALIDER,
-               # L'outillage exige « installation_voir », comme le routeur.
-               EventType.OUTILLAGE_CALIBRATION_PROCHE})
+               EventType.VISITE_TERRAIN_A_VALIDER})
         # Un type envoyé a sa famille ; ajouter un type sans la choisir échoue.
         self.assertEqual(
             set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL,

@@ -1,10 +1,14 @@
 {
   "endpoint": "GET /api/django/reporting/dashboard/",
-  "pourquoi": "AANA1 (C-AANA-022, PACT10) puis AANA58 (D-AANA-VER-1, 01/11/2026) — contrat PARTAGE du tableau de bord /reporting. `conversion.taux_acceptation_pct` CHANGE DE SENS : acceptes ÷ devis ENVOYES dans la periode (`from`/`to`, sinon 12 derniers mois), versions en jeu, revisions remplacees exclues, arrondi a 1 decimale, null sans envoi — LE meme taux que le Quote-to-cash (selecteur `apps/ventes/selectors.py::taux_acceptation_periode`). Ses deux effectifs sont servis : `conversion.nb_envoyes_periode` et `conversion.nb_acceptes_periode` (le front ne recalcule jamais le taux). `nb_devis`, `nb_acceptes`, `nb_factures` gardent leur sens (devis crees, acceptes en vigueur, factures emises). Montants : `kpis.ca_paye` / `ca_mensuel[].ca` = part HT des paiements recus (montant_paye x total_ht / total_ttc), `kpis.ca_attente` = part HT du reste du (montant_du x total_ht / total_ttc, avoirs deduits), sur les factures emises, en retard et payees (AANA55) ; `creances[].montant_total` en TTC restant du (Facture.montant_du) — D-AANA-6. `kpis.valeur_stock` vaut null pour un compte sans le droit aux montants du stock de la societe (services.py::lit_la_valeur_du_stock) : l'ecran n'affiche alors pas la tuile.",
+  "pourquoi": "AANA1 (C-AANA-022, PACT10) puis AANA58 (D-AANA-VER-1, 01/11/2026) — contrat PARTAGE du tableau de bord /reporting. `conversion.taux_acceptation_pct` CHANGE DE SENS : acceptes ÷ devis ENVOYES dans la periode (`from`/`to`, sinon 12 derniers mois), versions en jeu, revisions remplacees exclues, arrondi a 1 decimale, null sans envoi — LE meme taux que le Quote-to-cash (selecteur `apps/ventes/selectors.py::taux_acceptation_periode`). Ses deux effectifs sont servis : `conversion.nb_envoyes_periode` et `conversion.nb_acceptes_periode` (le front ne recalcule jamais le taux). `nb_devis`, `nb_acceptes`, `nb_factures` gardent leur sens (devis crees, acceptes en vigueur, factures emises). Montants (F5/D1/D3, TTC) : `kpis.ca_paye` = argent recu a la date du paiement entre `ca_paye_du` et `ca_paye_au` (sans `from`/`to` : le mois en cours), `ca_paye_base` = TTC, lu dans `reporting/chiffres_periode.py::Lecture.encaisse` ; `ca_mensuel[].ca` = la meme lecture, mois par mois, au mois du paiement ; `kpis.ca_attente` = total du de la balance agee (`ca_attente_base` = TTC) ; `creances[]` = les memes factures, `jours_retard_max` de `Facture.jours_retard` (repli 30 jours). `kpis.valeur_stock` vaut null pour un compte sans le droit aux montants du stock de la societe (services.py::lit_la_valeur_du_stock) : l'ecran n'affiche alors pas la tuile.",
   "exemple": {
     "kpis": {
       "ca_paye": 125000.0,
-      "ca_attente": 48000.0,
+      "ca_paye_base": "TTC",
+      "ca_paye_du": "2026-10-01",
+      "ca_paye_au": "2026-10-19",
+      "ca_attente": 57600.0,
+      "ca_attente_base": "TTC",
       "nb_clients": 42,
       "valeur_stock": 310000.0
     },
