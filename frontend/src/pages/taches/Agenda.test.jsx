@@ -931,6 +931,14 @@ describe('une semaine chargée — passage de minuit, chevauchements, férié', 
     await waitFor(() => expect(screen.getByTestId('adresse').textContent).toContain('tache=302'))
   })
 
+  it('Mois : un jour passé dit ses faites quand elles n\'étaient pas prévues (la case semblait vide) ; déjà montrées, rien de plus', async () => {
+    const vide = { ouvre: true, ferie: false, toute_la_journee: [], echeances: [], externes: [], blocs: [], sans_heure: [] }
+    servir((d) => ({ ...vide, jour: '2026-11-16', faites_nb: 5, blocs: [{ ...blocDe(d, { id: 1, titre: 'Montrée' }), statut: 'a_faire' }] }))
+    monter('/taches/agenda?vue=mois')
+    const lundi = await screen.findByRole('gridcell', { name: 'Lundi 16 novembre · 1 tâche · 5 faites' })
+    expect(lundi.querySelector('.ag-mj-ech')).toHaveAttribute('data-texte', '5 faites')
+  })
+
   it('Mois : un jour férié qui porte des tâches les montre (points et titres)', async () => {
     servir((d) => ({ jour: AUJOURDHUI, ouvre: false, ferie: true, blocs: [blocDe(d, { id: 1, titre: 'Astreinte' })] }))
     monter('/taches/agenda?vue=mois')

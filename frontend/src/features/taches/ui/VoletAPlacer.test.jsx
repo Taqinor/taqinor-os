@@ -44,7 +44,7 @@ describe('TCH105 — VoletAPlacer', () => {
     const projets = screen.getByRole('group', { name: 'Mes projets (1)' })
     expect(within(projets).queryByRole('button', { name: /Préparer formation/ })).toBeNull()
     fireEvent.click(within(projets).getByRole('button', { name: /Mes projets/ }))
-    expect(screen.getByText('● Équipe (1)')).toBeInTheDocument()
+    expect(screen.getByText('Équipe (1)').previousElementSibling).toHaveClass('point') // un point de SA couleur, jamais un « ● » de texte (noir)
     expect(screen.getByRole('button', { name: /Préparer formation/ })).toHaveTextContent('45 min')
   })
 

@@ -74,6 +74,14 @@
 .tch .es-filtres ~ .recherche-replies { margin: 10px var(--tch-gouttiere) 0; }
 .tch .es-filtres + .section, .tch .es-filtres ~ .section:first-of-type { margin-top: 18px; }
 @media (min-width: 768px) { .tch .es-recherche .es-champ { height: 48px; } }
+/* iPhone : les filtres tiennent sur UNE ligne qui défile (maquette recherche.html) ; repliés sur quatre, ils poussaient le
+   premier résultat de 126 px. « Plus de filtres » reste collé au bord, toujours visible. */
+@media (max-width: 767px) {
+  .tch .es-filtres:not([role="group"]) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-block: -6px; padding-block: 18px 6px; scroll-padding-inline: var(--tch-gouttiere) 140px; }
+  .tch .es-filtres:not([role="group"])::-webkit-scrollbar { display: none; }
+  .tch .es-filtres:not([role="group"]) > .puce { flex: none; }
+  .tch .es-filtres:not([role="group"]) > .puce.vide { position: sticky; right: 0; background: var(--tch-surface); box-shadow: inset 0 0 0 1px var(--tch-trait), 0 0 0 8px var(--tch-surface), var(--tch-gouttiere) 0 0 4px var(--tch-surface); }
+}
 /* le mot cherché, surligné dans le titre d'un résultat (`LigneTache` prop `surligne`) */
 .tch .titre .es-trouve { font-weight: 600; }
 /* TCH166 — Recherche, filtres repliés : vues enregistrées et « Enregistrer cette vue » */
