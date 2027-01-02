@@ -860,3 +860,144 @@ for (const taille of TAILLES) {
     }
   })
 }
+
+// Essai 3, téléphone et tactile : un lead professionnel aux champs chiffrés remplis, tous groupes ouverts.
+const toutOuvrir = async (page, id) => {
+  await page.goto(`/crm/leads/${id}`)
+  await expect(page.locator(`${CORPS} .lw-action [aria-busy="true"]`)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+  await expect(page.locator(`${CORPS} .act-item`).first()).toBeVisible()
+}
+
+const ciblesBasses = (page) => page.locator('.lw-root').first().evaluate((racine) => [
+  ...racine.querySelectorAll('button, a[href], input:not([type="hidden"], [type="file"]), select, textarea, summary'),
+]
+  .filter((el) => el.checkVisibility?.() !== false)
+  .map((el) => ({ el, r: el.getBoundingClientRect() }))
+  .filter(({ r }) => r.width > 0 && r.height > 0 && r.height < 43.5)
+  .map(({ el, r }) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} « ${el.textContent.trim().slice(0, 30)} » ${Math.round(r.height)} px`))
+
+test.describe('les groupes ouverts au toucher', () => {
+  let proId
+
+  test.beforeAll(async ({ playwright }, info) => {
+    const api = await playwright.request.newContext({
+      baseURL: info.project.use.baseURL, storageState: AUTH_FILE,
+    })
+    const telephone = telephoneMobileUnique()
+    const lead = await lireJson(await api.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom: uniq('Forme E2E Atelier'), telephone, ville: 'Casablanca', type_installation: 'commercial' },
+    }), 'création du lead')
+    proId = lead.id
+    await lireJson(await api.patch(`${API_DJANGO}/crm/leads/${proId}/`, {
+      data: { facture_hiver: '18500', montant_estime: '650000', compteur_puissance_kva: '80' },
+    }), 'valeurs')
+    await api.dispose()
+  })
+
+  test.describe('à 390', () => {
+    test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+    // D7 : la carte de relance garde ses gestes dans elle-même.
+    test('les gestes d’une activité restent dans leur carte', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      const dehors = await page.locator(`${CORPS} .act-item`).evaluateAll((cartes) => cartes.flatMap((carte) => {
+        const c = carte.getBoundingClientRect()
+        return [...carte.querySelectorAll('button')]
+          .map((b) => ({ b, r: b.getBoundingClientRect() }))
+          .filter(({ r }) => r.left < c.left - 0.5 || r.right > c.right + 0.5)
+          .map(({ b }) => b.textContent.trim() || b.className)
+      }))
+      expect(dehors).toEqual([])
+    })
+
+    // N° 8 : au repos, un champ chiffré se lit comme à l'ordinateur.
+    test('les valeurs au repos se lisent en forme, pas en valeur brute', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      for (const [champ, lu] of [['#lf-montant-estime', /^650\s000/], ['#lf-compteur-puissance-kva', /^80$/], ['#lf-telephone', /^\+212\s/]]) {
+        const pose = page.locator(`${CORPS} ${champ}`)
+        const texte = pose.locator('xpath=preceding-sibling::span[contains(@class, "lw-lu__texte")]')
+        await expect(texte).toBeVisible()
+        await expect(texte).toHaveText(lu)
+        await expect(pose).toHaveCSS('color', 'rgba(0, 0, 0, 0)')
+        const [t, i] = [await boite(texte), await boite(pose)]
+        expect(Math.abs(t.y - i.y)).toBeLessThanOrEqual(1)
+        expect(Math.abs(t.h - i.h)).toBeLessThanOrEqual(1)
+        await pose.focus()
+        await expect(pose).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)')
+        await expect(texte).toBeHidden()
+        await pose.blur()
+      }
+      await expect(page.locator(`${CORPS} .form-hint`, { hasText: 'Forme normalisée' }).first()).toBeHidden()
+    })
+
+    // N° 17 : la feuille des étapes porte les cinq barres de la maquette.
+    test('la feuille des étapes montre cinq barres par étape', async ({ page }) => {
+      await page.goto(`/crm/leads/${proId}`)
+      await page.locator(`${CORPS} .lw-etapes__ligne`).click()
+      const choix = page.locator('.lw-etapes-feuille__choix')
+      await expect(choix.first()).toBeVisible()
+      const n = await choix.count()
+      expect(n).toBeGreaterThan(3)
+      for (let i = 0; i < n; i += 1) {
+        // Froid est à part du parcours : un trait pointillé au lieu des cinq barres.
+        const barres = choix.nth(i).locator('.lw-barres')
+        await expect(barres).toHaveCount(1)
+        if (!await barres.evaluate((el) => el.classList.contains('lw-barres--froid'))) {
+          await expect(barres.locator('u')).toHaveCount(5)
+        }
+      }
+      await expect(page.locator('.lw-etapes-feuille .ui-status-pill, .lw-etapes-feuille [data-status]')).toHaveCount(0)
+    })
+
+    // D12 : un groupe ouvert se voit à son chevron.
+    test('le chevron d’un groupe ouvert pointe vers le bas', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      const chevrons = page.locator(`${CORPS} .lw-table-ligne[aria-expanded="true"] .lw-table-chevron`)
+      expect(await chevrons.count()).toBeGreaterThan(0)
+      await expect(chevrons.first()).not.toHaveCSS('transform', 'none')
+    })
+
+    // N° 20 : aucun petit bouton seul sur sa ligne.
+    test('« Appliquer un plan » suit son titre et « Nouveau devis » prend sa ligne', async ({ page }) => {
+      await toutOuvrir(page, proId)
+      const titre = await boite(page.locator(`${CORPS} .lw-context-activites-head h4`))
+      const plan = await boite(page.locator(`${CORPS} .lw-context-activites-head button`))
+      expect(plan.y).toBeLessThan(titre.bas)
+      expect(plan.x).toBeGreaterThanOrEqual(titre.droite)
+      const rangee = await boite(page.locator(`${CORPS} .lw-context-devis-nouveau`))
+      const devis = await boite(page.getByTestId('lw-devis-edition'))
+      expect(devis.w).toBeCloseTo(rangee.w, 0)
+    })
+
+    // N° 21 : le pied de la création a ses marges et son interrupteur sa forme.
+    test('le pied du formulaire de création garde ses marges et son interrupteur', async ({ page }) => {
+      await page.goto('/crm/leads?new=1')
+      await page.getByText('Formulaire complet').click()
+      const pied = page.locator('.lw-footer-create')
+      await expect(pied).toBeVisible()
+      for (const b of await pied.locator('button:not([role="switch"]), label').all()) {
+        const r = await boite(b)
+        expect(r.x).toBeGreaterThanOrEqual(12)
+        expect(r.droite).toBeLessThanOrEqual(TELEPHONE.width - 12)
+      }
+      const inter = await boite(pied.getByRole('switch'))
+      expect(inter.h).toBeCloseTo(20, 0)
+      expect(inter.w).toBeCloseTo(36, 0)
+      expect((await boite(pied.locator('label'))).h).toBeGreaterThanOrEqual(43.5)
+    })
+  })
+
+  for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
+    test.describe(`à ${taille.width} de large`, () => {
+      test.use({ viewport: taille, hasTouch: true, isMobile: true })
+
+      // L5F-242 : champs et liens des groupes ouverts compris.
+      test('tous groupes ouverts, aucune cible sous 44 px', async ({ page }) => {
+        await toutOuvrir(page, proId)
+        await expect(page.locator(`${CORPS} .lw-chiffres-refus a`).first()).toBeAttached()
+        expect(await ciblesBasses(page)).toEqual([])
+      })
+    })
+  }
+})
