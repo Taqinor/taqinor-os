@@ -932,4 +932,4 @@ Une commerciale peut redonner à son client un lien de suivi que le Directeur a 
 Est-ce voulu ? Recommandation : oui, et l'écran lui dit d'abord qui l'a coupé.
 
 ### Pas vérifié
-Un vrai Caddy, et les journaux du serveur : tant que Déploiement n'a pas appliqué son patch, seul le conteneur du front est couvert.
+Les journaux du serveur : tant que Déploiement n'a pas appliqué son patch, seul le conteneur du front est couvert.
