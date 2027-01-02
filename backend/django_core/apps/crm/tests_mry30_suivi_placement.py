@@ -1501,7 +1501,8 @@ class ListeFroideTests(TestCase):
             'restes_odoo': 0,
             'dossiers_chiffres': 1, 'demandes_sans_reponse': 3, 'appels_ouverts': 0,
             'plafond_appels_ouverts': 30, 'prise_max': 4, 'prise_proposee': 4,
-            'peut_prendre': True, 'raison': ''})
+            'peut_prendre': True, 'raison': '',
+            'dossiers_total': 4, 'page': 1, 'page_suivante': None})
 
     def test_la_prise_pose_un_appel_par_dossier_dans_l_ordre(self):
         from apps.crm.cadence_reperes import CLE_LISTE_FROIDE, LIBELLE_LISTE_FROIDE

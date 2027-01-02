@@ -40,7 +40,10 @@
     ],
     "nombre_places": 10,
     "pour_le": "2026-11-18",
-    "du_jour": false
+    "du_jour": false,
+    "dossiers_total": 177,
+    "page": 1,
+    "page_suivante": 2
   },
   "exemple_apercu": {
     "restes_odoo": 103,
@@ -61,7 +64,10 @@
         "appels_passes": 0,
         "dernier_signe": null
       }
-    ]
+    ],
+    "dossiers_total": 217,
+    "page": 1,
+    "page_suivante": 2
   },
   "exemple_vide": {
     "restes_odoo": 0,
@@ -73,10 +79,15 @@
     "prise_proposee": 0,
     "peut_prendre": false,
     "raison": "Aucun dossier de la liste froide ne vous attend aujourd’hui.",
-    "dossiers": []
+    "dossiers": [],
+    "dossiers_total": 0,
+    "page": 1,
+    "page_suivante": null
   },
   "exemple_refus": {
-    "nombre": ["Vous avez déjà 30 appels de la liste froide ouverts : appelez-les avant d’en prendre d’autres."],
+    "nombre": [
+      "Vous avez déjà 30 appels de la liste froide ouverts : appelez-les avant d’en prendre d’autres."
+    ],
     "detail": "Vous avez déjà 30 appels de la liste froide ouverts : appelez-les avant d’en prendre d’autres."
   },
   "notes": {
@@ -96,6 +107,9 @@
     "du_jour": "POST seulement : vrai si ce créneau tombe aujourd'hui (l'écran écrit « ajoutés à vos étapes du jour »).",
     "corps": "`{nombre}` entier 1..30 (absent : 10) ; un nombre hors bornes ou non entier = 400 sous `nombre`. Au-delà de `prise_max`, la prise pose `prise_max` dossiers.",
     "exemple_refus": "409 sous `nombre` quand rien ne peut être pris (la phrase est `raison`).",
-    "forme_serveur": "`partielle` : le POST ajoute `places`, `nombre_places`, `pour_le`, `du_jour` à la forme du GET ; l'exemple sert l'écran."
+    "forme_serveur": "`partielle` : le POST ajoute `places`, `nombre_places`, `pour_le`, `du_jour` à la forme du GET ; l'exemple sert l'écran.",
+    "dossiers_total": "L5S-167 — combien de dossiers attendent derrière les comptes (restes_odoo + dossiers_chiffres + demandes_sans_reponse) : `dossiers` n'en porte que 30 par page.",
+    "page": "L5S-167 — la page servie de `dossiers` (1 = les 30 premiers, dans l'ordre de prise). Une page au-delà de la dernière sert la dernière. Une prise (POST) part toujours du début de la liste, et sa réponse sert la page 1 de ce qui reste.",
+    "page_suivante": "L5S-167 — le numéro de la page suivante, `null` à la dernière."
   }
 }

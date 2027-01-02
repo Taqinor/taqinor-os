@@ -1755,6 +1755,38 @@ class ListeFroideMontreeTests(_Base):
         self.assertEqual((data['restes_odoo'], len(data['dossiers'])), (32, 30))
         self.assertLessEqual(len(toutes), len(une))
 
+    def test_la_suite_de_la_liste_se_lit_page_par_page(self):
+        """L5S-167 — au-delà de 30 dossiers : le total, et chaque page de la
+        suite, sans trou ni doublon, dans l'ordre de prise."""
+        from apps.crm.liste_froide import etat_liste_froide
+
+        fiches = [self._fiche_froide(jours) for jours in range(1, 66)]
+        premiere = self._lire()
+        self.assertEqual(
+            (premiere['dossiers_total'], premiere['page'],
+             premiere['page_suivante'], len(premiere['dossiers'])),
+            (65, 1, 2, 30))
+        lues, page = [], 1
+        while page:
+            etat = etat_liste_froide(self.company, self.acteur, page=page)
+            self.assertEqual((etat['page'], etat['dossiers_total']), (page, 65))
+            lues += [d['lead'] for d in etat['dossiers']]
+            page = etat['page_suivante']
+        self.assertEqual(lues, [f.pk for f in fiches])
+        # Une page au-delà de la dernière sert la dernière, jamais une erreur.
+        loin = etat_liste_froide(self.company, self.acteur, page=99)
+        self.assertEqual(
+            (loin['page'], loin['page_suivante'], len(loin['dossiers'])),
+            (3, None, 5))
+        self.assertFalse(RelanceEtape.objects.exists())
+
+    def test_une_liste_courte_tient_en_une_page(self):
+        self._fiche_froide(1)
+        etat = self._lire()
+        self.assertEqual(
+            (etat['dossiers_total'], etat['page'], etat['page_suivante']),
+            (1, 1, None))
+
     def test_chaque_ligne_dit_les_appels_et_le_dernier_signe(self):
         appel, note = LeadActivity.Kind.APPEL, LeadActivity.Kind.NOTE
         muette = self._fiche_froide(1)
