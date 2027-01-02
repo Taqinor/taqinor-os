@@ -2786,6 +2786,7 @@
    "option_avec": {
     "batterie": {
      "ajout_possible": 0,
+     "capacite_nominale_kwh": null,
      "capacite_utile_kwh": 96.6,
      "kwh_utile_unitaire": 4.6,
      "mois_surplus_min": 11,
