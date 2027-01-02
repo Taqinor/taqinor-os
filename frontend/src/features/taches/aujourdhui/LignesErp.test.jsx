@@ -188,7 +188,7 @@ describe('TCH81 — À revoir', () => {
     await ouvrirARevoir()
     await userEvent.click(screen.getByRole('button', { name: 'Tout pour plus tard' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
-      '/taches/taches/lot/', { ids: [50], action: 'planifier', valeurs: { quelque_jour: true } }, expect.anything(),
+      '/taches/taches/lot/', { ids: [50], action: 'planifier', valeurs: { quelque_jour: true }, versions: { 50: 6 } }, expect.anything(),
     ))
     await waitFor(() => expect(screen.queryByText('Site web')).toBeNull())
     expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('1 pour plus tard')
@@ -205,7 +205,7 @@ describe('TCH81 — À revoir', () => {
   it('Abandonner poste trancher/ {choix: "abandonner"}, la ligne part, Annuler la remet', async () => {
     const ligne = await ouvrirARevoir()
     await userEvent.click(within(ligne.parentElement).getByRole('button', { name: 'Abandonner' }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/50/trancher/', { choix: 'abandonner' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/50/trancher/', { choix: 'abandonner', lock_version: 6 }))
     await waitFor(() => expect(screen.queryByText('Site web')).toBeNull())
     await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
     // la dernière ligne partie, l'en-tête replié avait disparu : il revient, refermé
@@ -216,7 +216,7 @@ describe('TCH81 — À revoir', () => {
   it('Aujourd\'hui : la tâche passe dans Prévu ; Choisir un jour pose le jour', async () => {
     const ligne = await ouvrirARevoir()
     await userEvent.click(within(ligne.parentElement).getByRole('button', { name: "Aujourd'hui" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/50/trancher/', { choix: 'aujourdhui' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/50/trancher/', { choix: 'aujourdhui', lock_version: 6 }))
     const prevu = (await screen.findAllByText('Site web')).map((n) => n.closest('section')).find(Boolean)
     expect(prevu).toHaveTextContent('Prévu')
   })
@@ -225,7 +225,7 @@ describe('TCH81 — À revoir', () => {
     const ligne = await ouvrirARevoir()
     await userEvent.click(within(ligne.parentElement).getByRole('button', { name: 'Choisir un jour' }))
     fireEvent.change(screen.getByLabelText('Jour pour « Site web »'), { target: { value: '2026-11-23' } })
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/50/trancher/', { choix: 'jour', jour: '2026-11-23' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/50/trancher/', { choix: 'jour', jour: '2026-11-23', lock_version: 6 }))
   })
 
   it('hors ligne : Tout pour plus tard est grisé', async () => {

@@ -17,6 +17,7 @@ import {
 import {
   apercu, cleBrouillonFiche, envoyerEnPartant, garderBrouillonFiche, lireBrouillonFiche, oublierBrouillonFiche, signalerEcrite,
 } from '../lib/fiche'
+import { refusPerime, versionVue } from '../lib/versions'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import {
   ETATS_LIEN, aujourdhuiIso, ecartJours, echeanceTexte, heure, heureDuConflit, jourCourt, jourNomme,
@@ -461,7 +462,9 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
           const repli = Object.keys(parChamp).length === 0 ? frenchError(err) : undefined
           setErreurs((e) => ({ ...e, ...parChamp, [champ]: parChamp[champ] ?? repli ?? e[champ] }))
         } else {
-          erreur(champ, frenchError(err))
+          const perime = refusPerime(err) // CONC — close ou supprimée ailleurs : dit ici, et tout se relit
+          erreur(champ, perime ?? frenchError(err))
+          if (perime) { signalerEcrite(); if (classee.statut !== 404) await charger() }
         }
         return null
       } finally {
@@ -511,7 +514,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   const rouvrir = async () => { await ecrire(() => rouvrirTache(id), 'general') }
   // ⋯ de l'en-tête (textes.md §2.4 « Pied » : Abandonner · Supprimer) — les MÊMES gestes que dans « Plus »
   const abandonner = async () => {
-    const r = await ecrire(() => trancherTache(id, { choix: 'abandonner' }), 'general', undefined, true)
+    const r = await ecrire((lock) => trancherTache(id, { choix: 'abandonner', ...versionVue({ lock_version: lock }) }), 'general', undefined, true)
     if (r) { annulable('Abandonnée', r.data?.geste_id); onFermer?.() }
   }
   const demanderSuppression = () => { setPlusOuvert(true); setSupprimerDemande((n) => n + 1) }

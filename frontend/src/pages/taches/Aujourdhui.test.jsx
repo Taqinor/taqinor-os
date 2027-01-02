@@ -476,7 +476,7 @@ describe('TCH76 — gestes optimistes', () => {
     const { jour } = donnees()
     fireEvent.change(within(feuille).getByLabelText('Quand relancer ?'), { target: { value: jour } })
     await userEvent.click(within(feuille).getByRole('button', { name: 'En attente' }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/taches/taches/42/attendre/', { en_attente_de: 'Lydec', relancer_le: jour, lock_version: 1 }))
     const prevu = () => [...document.querySelectorAll('.section')].find((s) => s.textContent.startsWith('Prévu'))
     expect(prevu().querySelector('[data-ligne="tache:42"]')).toBeNull()
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('En attente de : Lydec')
@@ -1410,7 +1410,7 @@ describe('TT-80 — « À revoir » se trie en lot, annulable', () => {
     expect(screen.getByText(/activités ERP n'entrent pas dans la sélection/)).toBeInTheDocument()
     expect(barre().getAllByRole('button').map((b) => b.textContent)).toEqual(['Quand', 'Plus tard', 'Abandonner', 'Supprimer', ''])
     await user.click(barre().getByRole('button', { name: 'Abandonner' }))
-    expect(lots()).toEqual([{ ids, action: 'abandonner' }])
+    expect(lots()).toEqual([{ ids, action: 'abandonner', versions: Object.fromEntries(ids.map((id) => [id, 6])) }])
     await waitFor(() => expect(screen.queryByText('Vieille 1')).not.toBeInTheDocument())
     expect(screen.getByText('Relance ERP')).toBeInTheDocument()
     const lectures = api.get.mock.calls.length
@@ -1425,7 +1425,7 @@ describe('TT-80 — « À revoir » se trie en lot, annulable', () => {
     repondre()
     await toutChoisir(user)
     await user.click(barre().getByRole('button', { name: 'Plus tard' }))
-    expect(lots()).toEqual([{ ids, action: 'planifier', valeurs: { quelque_jour: true } }])
+    expect(lots()).toEqual([{ ids, action: 'planifier', valeurs: { quelque_jour: true }, versions: Object.fromEntries(ids.map((id) => [id, 6])) }])
     await waitFor(() => expect(screen.queryByText('Vieille 2')).not.toBeInTheDocument())
   })
 

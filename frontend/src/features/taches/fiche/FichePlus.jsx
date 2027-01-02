@@ -9,6 +9,7 @@ import {
 import { signalerEcrite } from '../lib/fiche'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { accord, duree, grouperRappels, heure, jourCourt } from '../lib/textes'
+import { versionVue } from '../lib/versions'
 import { ChampRelance, useRelance } from '../ui/ActionsLigne'
 import CaseRonde from '../ui/CaseRonde'
 import NomModifiable from '../ui/NomModifiable'
@@ -328,7 +329,7 @@ function Attente({ tache, aujourdhui, ecrire, annulable, patcher, erreur }) {
       erreur('attente', frenchError(err))
     }
   }
-  const attendreQui = (le) => ecrire(() => attendreTache(tache.id, { en_attente_de: qui, relancer_le: le }),
+  const attendreQui = (le) => ecrire((lock) => attendreTache(tache.id, { en_attente_de: qui, relancer_le: le, ...versionVue({ lock_version: lock }) }),
     'attente', undefined, true)
   const recevoir = async () => {
     const r = await ecrire(() => recevoirTache(tache.id), 'attente', undefined, true)
@@ -454,7 +455,7 @@ export default function FichePlus({
   const minutes = duree2 ?? (tache.estimation_minutes ?? '')
 
   const abandonner = async () => {
-    const r = await ecrire(() => trancherTache(tache.id, { choix: 'abandonner' }), 'general', undefined, true)
+    const r = await ecrire((lock) => trancherTache(tache.id, { choix: 'abandonner', ...versionVue({ lock_version: lock }) }), 'general', undefined, true)
     if (r) { annulable('Abandonnée', r.data?.geste_id); onFermer?.() }
   }
   const enregistrerDuree = () => {

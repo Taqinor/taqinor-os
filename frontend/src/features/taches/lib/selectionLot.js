@@ -1,4 +1,4 @@
-import { createElement, useCallback, useMemo, useState } from 'react'
+import { createElement, useCallback, useMemo, useRef, useState } from 'react'
 
 import { annulerGeste, creerProjet, listerTousLesProjets, traiterLot } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
@@ -6,6 +6,8 @@ import { estEnLigne } from './enLigne'
 import { annoncer, proposerAnnuler } from './gestes'
 import { accord, jourCourt } from './textes'
 import SelecteurQuand from '../ui/SelecteurQuand'
+import { signalerEcrite } from './fiche'
+import { versionsVues } from './versions'
 
 /* ============================================================================
    TT-103 — la sélection multiple, la même sur Aujourd'hui, À trier et un projet : l'état, le lot
@@ -33,12 +35,19 @@ function messageLot(action, valeurs, n, { jour, projet }) {
  */
 export function useSelectionLot() {
   const [etat, setEtat] = useState(vide)
-  const selectionner = useCallback((item) => setEtat((avant) => {
-    const ids = new Set(avant.ids)
-    if (!ids.delete(cleDe(item))) ids.add(cleDe(item))
-    return { actif: true, ids }
-  }), [])
-  const toutChoisir = useCallback((items) => setEtat({ actif: true, ids: new Set(items.filter(estTache).map(cleDe)) }), [])
+  const vues = useRef(new Map()) // CONC — la version affichée au moment où la ligne est cochée
+  const selectionner = useCallback((item) => {
+    vues.current.set(item.id, item.lock_version)
+    setEtat((avant) => {
+      const ids = new Set(avant.ids)
+      if (!ids.delete(cleDe(item))) ids.add(cleDe(item))
+      return { actif: true, ids }
+    })
+  }, [])
+  const toutChoisir = useCallback((items) => {
+    items.filter(estTache).forEach((t) => vues.current.set(t.id, t.lock_version))
+    setEtat({ actif: true, ids: new Set(items.filter(estTache).map(cleDe)) })
+  }, [])
   const quitter = useCallback(() => setEtat(vide()), [])
   const basculer = useCallback(() => setEtat((s) => ({ actif: !s.actif, ids: new Set() })), [])
   const selection = useMemo(() => ({ ...etat, toutChoisir }), [etat, toutChoisir])
@@ -48,7 +57,8 @@ export function useSelectionLot() {
     const ids = [...etat.ids].filter((cle) => cle.startsWith(PREFIXE)).map((cle) => Number(cle.slice(PREFIXE.length)))
     if (ids.length === 0) return
     try {
-      const { data } = await traiterLot({ ids, action, ...(valeurs ? { valeurs } : {}) })
+      const { data } = await traiterLot({ ids, action, ...(valeurs ? { valeurs } : {}),
+        ...versionsVues(ids.map((id) => ({ id, lock_version: vues.current.get(id) }))) })
       const appliquees = new Set(data.appliquees ?? [])
       const annuler = poser?.(appliquees)
       quitter()
@@ -56,7 +66,10 @@ export function useSelectionLot() {
         message: messageLot(action, valeurs, appliquees.size, { jour, projet }),
         onAnnuler: data.geste_id && annuler ? () => annuler(data.geste_id) : undefined,
       })
-      if ((data.refusees ?? []).length > 0) annoncer(accord(data.refusees.length, 'tâche refusée', 'tâches refusées'))
+      if ((data.refusees ?? []).length > 0) {
+        annoncer(accord(data.refusees.length, 'tâche refusée', 'tâches refusées'))
+        signalerEcrite() // les listes se relisent
+      }
     } catch (err) {
       annoncer(frenchError(err))
     }

@@ -37,7 +37,7 @@ import CartesTelephone from './CartesTelephone'
 import FaitesSemaine from './FaitesSemaine'
 import ActiviteOuverte from './ActiviteOuverte'
 import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
-import { toastWithUndo } from '../../lib/toast'
+import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'
 // QJR635 — LE constructeur wa.me partagé (normalise « 06… » → 2126…).
@@ -265,6 +265,17 @@ const reportsRapides = () => [
   ['Dans 1 semaine', addDaysIso(7)],
 ]
 
+// CONC — écran périmé : le toast global a déjà dit le refus (409), un 404 se dit ici ; la ligne se relit.
+function echecGeste(e, relire, setErreur) {
+  const statut = e?.response?.status
+  if (statut !== 409 && statut !== 404) { setErreur('Action impossible — réessayez.'); return }
+  if (statut === 404) toastError('Supprimée sur un autre écran.')
+  relire()
+}
+
+// « Déjà faite par … » ou « Remplace le report … » : la phrase servie, dite calmement.
+const direMessage = (res) => { if (res?.data?.message) toastInfo(res.data.message) }
+
 // Colonnes de « Mes activités » (bureau : tableau ; téléphone : cartes, TT-49).
 const colonnesActivites = ({ navigate, peutOuvrir, tactile, report, markDone }) => [
   { key: 'type', zone: 'info', header: 'Type', cell: (a) => [a.activity_type_icone, a.activity_type_nom].filter(Boolean).join(' ') || '—' },
@@ -451,13 +462,15 @@ export default function MesActivitesPage() {
     setActionError(null)
     try {
       const res = await recordsApi.markActivityDone(a.id)
+      // CONC — déjà faite ailleurs : ni suite, ni « Annuler » (il rouvrirait le geste de l'autre).
+      if (res?.data?.message) { direMessage(res); reloadAll(); return }
       // ZSAL1 — le serveur ne CRÉE rien en mode « suggérer » : il renvoie juste
       // la proposition, à confirmer explicitement par l'utilisateur ici.
       setSuggestion(res?.data?.suggestion
         ? { ...res.data.suggestion, source: a } : null)
       reloadAll()
       toastWithUndo({ message: 'Faite', onUndo: () => annulerFait(a, res?.data?.chained) })
-    } catch { setActionError('Action impossible — réessayez.') }
+    } catch (e) { echecGeste(e, reloadAll, setActionError) }
   }
 
   // TT-50 — la suite créée d'office est retirée, sinon refaire en créerait une seconde.
@@ -542,10 +555,10 @@ export default function MesActivitesPage() {
     }
     setActionError(null)
     try {
-      await recordsApi.updateActivity(a.id, { due_date: jour })
+      await recordsApi.updateActivity(a.id, { due_date: jour, echeance_attendue: a.due_date ?? null })
       cancelResched()
       reloadAll()
-    } catch { setActionError('Action impossible — réessayez.') }
+    } catch (e) { cancelResched(); echecGeste(e, reloadAll, setActionError) }
   }
 
   const report = {

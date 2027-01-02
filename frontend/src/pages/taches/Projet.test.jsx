@@ -728,7 +728,7 @@ describe('Raccord F2 — Un projet : le menu ⋯ d\'une ligne passe par le gesti
     const etape = await ouvrirMenu(user, 'Devis Settat')
     await user.click(await screen.findByRole('menuitem', { name: 'Changer de projet…' }))
     await user.click(await screen.findByRole('option', { name: 'Site web' }))
-    expect(api.traiterLot).toHaveBeenCalledWith({ ids: [20], action: 'deplacer', valeurs: { projet_id: 5 } })
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: [20], action: 'deplacer', valeurs: { projet_id: 5 }, versions: { 20: 4 } })
     await waitFor(() => expect(within(etape).queryByRole('button', { name: 'Devis Settat' })).toBeNull())
     expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Déplacée dans « Site web »')
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
@@ -762,7 +762,7 @@ describe('Raccord F2 — Un projet : le menu ⋯ d\'une ligne passe par le gesti
     await ouvrirMenu(user, 'Devis Settat')
     await user.click(await screen.findByRole('menuitem', { name: 'Priorité' }))
     await user.click(await screen.findByRole('radio', { name: 'Basse' }))
-    expect(api.traiterLot).toHaveBeenCalledWith({ ids: [20], action: 'prioriser', valeurs: { priorite: 1 } })
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: [20], action: 'prioriser', valeurs: { priorite: 1 }, versions: { 20: 4 } })
     expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Priorité basse')
     await ouvrirMenu(user, 'Devis Settat')
     await user.click(await screen.findByRole('menuitem', { name: 'Plus tard' }))
@@ -786,6 +786,29 @@ describe('Raccord F2 — Un projet : le menu ⋯ d\'une ligne passe par le gesti
     await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledWith(94))
     expect(api.restaurerTache).not.toHaveBeenCalled()
     expect(await within(etape).findByRole('button', { name: 'Devis Settat' })).toBeInTheDocument()
+  })
+
+  it('CONC — faite sur un autre écran : « Plus tard » est refusé, dit une seule fois, la vue se relit', async () => {
+    api.planifierTache.mockRejectedValue(Object.assign(new Error('409'), {
+      response: { status: 409, data: { detail: 'Déjà faite sur un autre écran.', code: 'deja_close' } },
+    }))
+    monter()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await ouvrirMenu(user, 'Devis Settat')
+    await user.click(await screen.findByRole('menuitem', { name: 'Plus tard' }))
+    await waitFor(() => expect(screen.getAllByText('Déjà faite sur un autre écran.')).toHaveLength(1))
+    await waitFor(() => expect(api.lireVueProjet).toHaveBeenCalledTimes(2))
+  })
+
+  it('CONC — ligne modifiée ailleurs : le lot d\'une ligne est refusé, dit, et la vue se relit', async () => {
+    api.traiterLot.mockResolvedValue({ data: { appliquees: [], refusees: [{ id: 20, raison: 'modifiee' }], geste_id: null } })
+    monter()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await ouvrirMenu(user, 'Devis Settat')
+    await user.click(await screen.findByRole('menuitem', { name: 'Priorité' }))
+    await user.click(await screen.findByRole('radio', { name: 'Basse' }))
+    await waitFor(() => expect(screen.getAllByText('Cette tâche a changé : rien n\'a été modifié.')).toHaveLength(1))
+    await waitFor(() => expect(api.lireVueProjet).toHaveBeenCalledTimes(2))
   })
 
   it('un refus du serveur remet la ligne et le dit', async () => {
@@ -1129,7 +1152,8 @@ describe('TT-103 — choisir plusieurs tâches dans un projet', () => {
     await user.click(screen.getByRole('button', { name: 'Tout choisir' }))
     await user.click(screen.getByRole('button', { name: 'Déplacer' }))
     await user.click(await screen.findByRole('option', { name: 'Salon' }))
-    expect(api.traiterLot).toHaveBeenCalledWith({ ids: ouvertes().map((t) => t.id), action: 'deplacer', valeurs: { projet_id: 7 } })
+    expect(api.traiterLot).toHaveBeenCalledWith({ ids: ouvertes().map((t) => t.id), action: 'deplacer', valeurs: { projet_id: 7 },
+      versions: { 20: 4, 42: 1 } })
     const lectures = api.lireVueProjet.mock.calls.length
     await user.click(await screen.findByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(api.annulerGeste).toHaveBeenCalledTimes(1))

@@ -127,7 +127,7 @@ describe('TCH84 — fiche d\'une tâche', () => {
     expect(await screen.findByRole('alertdialog', { name: 'Supprimer « Devis Settat »' })).toBeInTheDocument()
     await user.click(within(actions).getByRole('button', { name: 'Actions' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Abandonner' }))
-    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner' }))
+    await waitFor(() => expect(api.trancherTache).toHaveBeenCalledWith(20, { choix: 'abandonner', lock_version: 4 }))
     await waitFor(() => expect(onFermer).toHaveBeenCalled())
   })
 

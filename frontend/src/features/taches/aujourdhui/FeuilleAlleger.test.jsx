@@ -270,7 +270,7 @@ describe('TCH79 — Réorganiser et Sélectionner', () => {
     expect(barre).toHaveTextContent('2 sélectionnées')
     await userEvent.click(within(barre).getByRole('button', { name: 'Terminer' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
-      '/taches/taches/lot/', { ids: [42, 43], action: 'terminer' }, expect.anything(),
+      '/taches/taches/lot/', { ids: [42, 43], action: 'terminer', versions: { 42: 1, 43: 1 } }, expect.anything(),
     ))
     await waitFor(() => expect(screen.queryByRole('toolbar')).toBeNull())
   })
