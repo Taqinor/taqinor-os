@@ -8,6 +8,7 @@ import {
 } from '../../ui'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { formatDate } from '../../lib/format'
+import suiviApi from '../../features/crm/relances/suiviApi'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 
 /* ============================================================================
@@ -62,9 +63,37 @@ function phrasePrise({ nombre_places: n, du_jour: duJour, pour_le: pourLe }) {
   return duJour ? `${debut} du jour.` : `${debut}, pour le ${formatDate(pourLe)}.`
 }
 
-/** L5S-167 — la liste derrière les comptes, dans l'ordre de prise servi (trente au plus). La lire ne prend rien. */
-function FichesDeLaListe({ fiches, total, ouverte, onBasculer }) {
+/** L5S-167 — la liste derrière les comptes, dans l'ordre de prise servi, page après page : `page_suivante` dit s'il
+    en reste, `dossiers_total` combien il y en a. La lire ne prend rien. Une suite qui n'arrive pas se dit, et ce qui
+    est déjà à l'écran reste. */
+function FichesDeLaListe({ etat, ouverte, onBasculer }) {
   const id = useId()
+  const [suite, setSuite] = useState({ etat, fiches: etat.dossiers, suivante: etat.page_suivante ?? null })
+  const [enCours, setEnCours] = useState(false)
+  const [panne, setPanne] = useState(false)
+  // Une prise rend une autre liste : on repart de sa première page.
+  if (suite.etat !== etat) {
+    setSuite({ etat, fiches: etat.dossiers, suivante: etat.page_suivante ?? null })
+    setPanne(false)
+  }
+  const { fiches, suivante } = suite
+  const total = Number.isInteger(etat.dossiers_total) ? etat.dossiers_total : fiches.length
+  const voirSuite = () => {
+    setEnCours(true)
+    suiviApi.pageListeFroide(suivante)
+      .then(({ data }) => {
+        setPanne(false)
+        setSuite((s) => {
+          if (s.etat !== etat) return s
+          // Une autre page que celle demandée : la suite n'est pas servie, redemander n'y changerait rien.
+          if (data.page !== suivante) return { ...s, suivante: null }
+          const vues = new Set(s.fiches.map((f) => f.lead))
+          return { etat, fiches: [...s.fiches, ...data.dossiers.filter((f) => !vues.has(f.lead))], suivante: data.page_suivante ?? null }
+        })
+      })
+      .catch(() => setPanne(true))
+      .finally(() => setEnCours(false))
+  }
   return (
     <div className="mt-3">
       <Button type="button" size="sm" variant="ghost" aria-expanded={ouverte} aria-controls={id} onClick={onBasculer}>
@@ -72,7 +101,7 @@ function FichesDeLaListe({ fiches, total, ouverte, onBasculer }) {
       </Button>
       {ouverte && (
         <div id={id}>
-          <p className="my-1.5 text-xs text-muted-foreground">
+          <p className="my-1.5 text-xs text-muted-foreground" role="status">
             {total > fiches.length ? `${fiches.length} sur ${total}, dans l’ordre où elles se prennent.` : 'Dans l’ordre où elles se prennent.'}
           </p>
           <ul className="flex flex-col gap-1.5 text-sm" aria-label="Fiches de la liste froide">
@@ -85,7 +114,13 @@ function FichesDeLaListe({ fiches, total, ouverte, onBasculer }) {
               </li>
             ))}
           </ul>
-          {total > fiches.length && (
+          {panne ? (
+            <BlocPanne className="mt-1.5" onReessayer={voirSuite}>La suite de la liste n’a pas pu être chargée.</BlocPanne>
+          ) : suivante !== null ? (
+            <Button type="button" size="sm" variant="outline" className="mt-1.5" disabled={enCours} onClick={voirSuite}>
+              {enCours ? 'Chargement…' : 'Voir les fiches suivantes'}
+            </Button>
+          ) : total > fiches.length && (
             <p className="mt-1.5 text-xs text-muted-foreground" data-testid="liste-froide-reste">
               Encore {total - fiches.length}, après celles-ci : elles se montrent ici à mesure que les premières sont prises.
             </p>
@@ -200,7 +235,7 @@ export default function ListeFroideCard({ onPris } = {}) {
         </div>
         {etat.dossiers?.length > 0 && (
           <FichesDeLaListe
-            fiches={etat.dossiers} total={restes + chiffres + sansReponse}
+            etat={etat}
             ouverte={listeOuverte} onBasculer={() => setListeOuverte((o) => !o)}
           />
         )}
