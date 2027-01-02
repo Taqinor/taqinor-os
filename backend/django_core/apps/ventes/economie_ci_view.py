@@ -115,7 +115,7 @@ def economie_ci_preview(request):
     from .economie import EconomieInvalide
     from .economie_ci import (
         SaisieEconomieCiInvalide, assembler_economie_ci, reglages_au_niveau_du_devis, reglages_economie_ci)
-    from .etude_ci_view import _devis_de_la_societe
+    from .selectors_assistant import devis_ouvert_par
 
     # CI #997 — corps non objet (``[null, null]``) : 400, plus un calcul
     # « omis » rendu 200 sur un corps hors schéma.
@@ -137,9 +137,9 @@ def economie_ci_preview(request):
     reglages = dict(reglages_economie_ci(company),
                     degradation_module=courbe_degradation_des_produits(
                         produits))
-    # ACAL1213 — un devis EXISTANT (``devis`` du corps, borné à la société et à
-    # l'équipe) est chiffré sous SES règles, comme sa lecture et son PDF.
-    devis = _devis_de_la_societe(company, corps.get('devis'), request.user)
+    # ACAL1213 — un devis EXISTANT (``devis`` du corps, que l'appelant peut
+    # ouvrir) est chiffré sous SES règles, comme sa lecture et son PDF.
+    devis = devis_ouvert_par(request.user, corps.get('devis'))
     controle = True if devis is None else reglages_au_niveau_du_devis(reglages, devis)
     try:
         bloc = assembler_economie_ci(

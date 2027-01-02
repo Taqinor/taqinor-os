@@ -187,7 +187,7 @@ class _DevisDepuisLead:
 def _lead_de_la_societe(request, lead_id):
     """Lead demandé, SCOPÉ à la société de l'appelant, ou ``None``.
 
-    Même garde que :func:`_devis_de_la_societe` : un identifiant fourni dans
+    Un identifiant fourni dans
     le corps ne doit jamais permettre de lire le profil d'un lead d'une autre
     société."""
     if not lead_id:
@@ -198,33 +198,6 @@ def _lead_de_la_societe(request, lead_id):
     from apps.crm.selectors import get_company_lead
     from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
     return get_company_lead(company, lead_id) or lead_ouvrable(request.user, lead_id)
-
-
-def _devis_de_la_societe(request, devis_id):
-    """Devis demandé, SCOPÉ à la société de l'appelant, ou ``None``.
-
-    Le scoping est la raison d'être de cette fonction : un identifiant de devis
-    fourni dans le corps ne doit JAMAIS permettre de lire le profil d'un client
-    d'une autre société.
-    """
-    if not devis_id:
-        return None
-    from .models import Devis
-    user = request.user
-    qs = Devis.objects.all()
-    company_id = getattr(user, 'company_id', None)
-    if company_id:
-        # ADEV41 — bornée à la portée équipe (ADEV21, ``created_by``).
-        from core.scoping import scope_queryset
-        qs = scope_queryset(qs.filter(company_id=company_id), user,
-                            ['created_by'])
-    elif not user.is_superuser:
-        return None
-    # ADEV41 — bornée aussi à la portée équipe (mêmes ``owner_fields`` que
-    # ADEV21) : un devis hors portée se traite comme introuvable.
-    from core.scoping import scope_queryset
-    qs = scope_queryset(qs, user, ['created_by'])
-    return qs.filter(pk=devis_id).first()
 
 
 def _profil_depuis_corps(corps):
@@ -562,7 +535,8 @@ def etude_horaire_preview(request):
     company = getattr(request.user, 'company', None)
     avertissements = []
 
-    devis = _devis_de_la_societe(request, corps.get('devis'))
+    from .selectors_assistant import devis_ouvert_par
+    devis = devis_ouvert_par(request.user, corps.get('devis'))
     if corps.get('devis') and devis is None:
         avertissements.append(
             'Devis introuvable dans votre société — profil lu depuis le corps '
@@ -570,7 +544,7 @@ def etude_horaire_preview(request):
 
     # L-QA1 (24/08/2026) FIX1 — un ``lead`` n'est résolu QUE si aucun devis
     # utilisable n'a été fourni : un devis existant prime toujours (même
-    # chaîne que ``_devis_de_la_societe`` ci-dessus).
+    # chaîne que ``devis_ouvert_par`` ci-dessus).
     lead = None
     if devis is None:
         lead = _lead_de_la_societe(request, corps.get('lead'))

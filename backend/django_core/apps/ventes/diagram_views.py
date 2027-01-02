@@ -46,7 +46,7 @@ from rest_framework.settings import api_settings
 
 from authentication.permissions import IsAnyRole
 from core.electrique.schema import FORMAT_A4_PAYSAGE
-from .models import Devis, ShareLink
+from .models import ShareLink
 from .single_line_diagram import (
     build_single_line_svg,
     normalize_diagram_params,
@@ -335,23 +335,9 @@ def schema_unifilaire_devis(request, pk):
     nommée d'après la référence du devis. ?destinataire=client → le schéma de
     la page du client (:func:`_schema_du_client`).
     """
-    user = request.user
-    qs = Devis.objects.all()
-    if getattr(user, 'company_id', None):
-        # ADEV41 — même portée équipe que ``DevisViewSet``/ADEV21 : un devis
-        # hors portée est introuvable (404), jamais servi.
-        from core.scoping import scope_queryset
-        qs = scope_queryset(qs.filter(company=user.company), user,
-                            ['created_by'])
-    elif not user.is_superuser:
-        qs = qs.none()
-    # ADEV41 — portée équipe (mêmes ``owner_fields`` que ADEV21) : un devis
-    # hors portée répond 404, comme sur ``DevisViewSet``.
-    from core.scoping import scope_queryset
-    qs = scope_queryset(qs, user, ['created_by'])
-    try:
-        devis = qs.prefetch_related('lignes').get(pk=pk)
-    except Devis.DoesNotExist:
+    from .selectors_assistant import devis_ouvert_par
+    devis = devis_ouvert_par(request.user, pk)
+    if devis is None:
         raise Http404("Devis introuvable.")
 
     format_demande = choix_requete(request, 'format', ['json', 'pdf'])

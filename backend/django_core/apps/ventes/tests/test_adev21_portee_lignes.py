@@ -144,6 +144,99 @@ class PorteeLignesTests(TestCase):
         self.assertEqual(self._codes(sans_ventes, self.devis_autrui),
                          (403, 404, 404))
 
+    def _portes(self, compte, devis):
+        """Ce que chaque porte répond à ``compte`` : d'abord la référence
+        (lire le devis, modifier son en-tête), puis les portes."""
+        api = APIClient()
+        api.force_authenticate(compte)
+        v = '/api/django/ventes/'
+        fiche = '%sdevis/%s/' % (v, devis.pk)
+        horaire = api.post(v + 'etude-horaire/preview/',
+                           {'devis': devis.pk}, format='json')
+        self.assertEqual(horaire.status_code, 200, horaire.content[:300])
+        # Cet aperçu-ci n'a pas de refus : il chiffre sans le devis.
+        with mock.patch('apps.ventes.economie_ci.reglages_au_niveau_du_devis',
+                        return_value=True) as niveau:
+            api.post(v + 'economie-ci/preview/', {'devis': devis.pk},
+                     format='json')
+        return {
+            'lire': api.get(fiche).status_code,
+            'modifier': api.patch(fiche, {'note': 'x'},
+                                  format='json').status_code,
+            'horaire': 'Devis introuvable' not in horaire.content.decode(),
+            'economie': niveau.called,
+            'schema': api.get(fiche + 'schema-unifilaire/',
+                              {'format': 'json'}).status_code,
+            'declaration': api.get(
+                fiche + 'declaration-raccordement/').status_code,
+            # 409 : la porte est passée, c'est le devis (résidentiel) qui
+            # ne s'y prête pas.
+            'reviser': api.post(v + 'etude-ci/reviser-apres-visite/',
+                                {'devis': devis.pk}, format='json').status_code,
+            'recomposer': api.post(
+                v + 'etude-ci/recomposer-batteries/',
+                {'devis': devis.pk, 'nb_batteries': 1},
+                format='json').status_code,
+        }
+
+    @staticmethod
+    def _attendu(lire, modifier):
+        ouvert = lire == 200
+        return {
+            'lire': lire, 'modifier': modifier,
+            'horaire': ouvert, 'economie': ouvert,
+            'schema': 200 if ouvert else 404,
+            'declaration': lire,
+            'reviser': 409 if modifier == 200 else modifier,
+            'recomposer': 409 if modifier == 200 else modifier}
+
+    def _compte(self, nom, permissions, company=None):
+        company = company or self.company
+        return User.objects.create_user(
+            username=nom, password='x', role_legacy='responsable',
+            company=company, role=Role.objects.create(
+                company=company, nom=nom, permissions=permissions,
+                est_systeme=False))
+
+    def test_portes_responsable_du_lead(self):
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(self.commercial))
+        self.assertEqual(self._portes(self.commercial, self.devis_autrui),
+                         self._attendu(200, 200))
+
+    def test_portes_hors_portee_et_autre_societe(self):
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(self.auteur))
+        self.assertEqual(self._portes(self.commercial, self.devis_autrui),
+                         self._attendu(404, 404))
+        autre = Company.objects.create(nom='ADEV21 C', slug='adev21-c')
+        etranger = User.objects.create_user(
+            username='adev21_etr2', password='x', role_legacy='admin',
+            company=autre)
+        self.assertEqual(self._portes(etranger, self.devis_autrui),
+                         self._attendu(404, 404))
+
+    def test_portes_sans_droit_ventes(self):
+        compte = self._compte('adev21_mag', ['stock_voir', 'stock_modifier'])
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(compte))
+        self.assertEqual(self._portes(compte, self.devis_autrui),
+                         self._attendu(403, 403))
+
+    def test_portes_lire_n_est_pas_modifier(self):
+        compte = self._compte('adev21_lec', ['ventes_voir', 'ventes_creer'])
+        self.assertEqual(self._portes(compte, self.devis_autrui),
+                         self._attendu(200, 403))
+
+    def test_portes_compte_plateforme_sans_societe(self):
+        """Le super-utilisateur sans société lit tout, comme sur la fiche."""
+        plateforme = User.objects.create_superuser(
+            username='adev21_root', password='x', email='r@example.com')
+        User.objects.filter(pk=plateforme.pk).update(company=None)
+        plateforme.refresh_from_db()
+        obtenu = self._portes(plateforme, self.devis_autrui)
+        self.assertEqual(obtenu, self._attendu(200, 200))
+
     def test_propres_lignes_ok(self):
         url = '%s%s/' % (URL_LIGNES, self.ligne_propre.pk)
         self.assertEqual(self.api.get(url).status_code, 200)

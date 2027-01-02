@@ -1,8 +1,8 @@
 # Lot 5 de Ventes, l'éditeur de devis — état et gestes à jouer à l'écran
 
 Dernière écriture : 02/01/2027 (UTC), session cloud, branche `l5-ventes/lot5-editeur`, `origin/main` du 02/01/2027 fusionné
-dedans. Aucune PR (choix de la campagne). Écran seul, sauf la portée de deux
-aperçus (voir « Constats côté serveur ») : aucun calcul solaire ni PDF changé.
+dedans. Aucune PR (choix de la campagne). Écran seul, sauf la portée de huit
+portes serveur (voir « Constats côté serveur ») : aucun calcul solaire ni PDF changé.
 Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit entre les lots.
 
 ## Ce qui est prouvé, et comment
@@ -27,8 +27,17 @@ Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit 
   maintenant par la règle de lecture des devis déjà partagée (`selectors_assistant.py::devis_ouvert_par` : garde de lecture
   du module Ventes, puis `_devis_visibles`). L'inverse est fermé aussi : un compte sans droit Ventes, à qui la fiche
   répond 403, recevait l'étude (200) ; il reçoit 404. Essais `test_adev21_portee_lignes.py`, rouges avant, verts après.
-- **Pas touché, même ancienne règle (auteur seul)** : `etude-horaire`, `economie-ci`, « réviser après visite », « recomposer les
-  batteries », schéma électrique, déclaration de raccordement. À décider par le poste.
+- **Les six autres portes qui ne regardaient que l'auteur (corrigées, à la demande du poste).** Une seule règle, jamais copiée :
+  - lire (`etude-horaire/preview`, `economie-ci/preview`, schéma électrique, déclaration de raccordement, qui n'écrit rien) :
+    qui peut ouvrir le devis (`devis_ouvert_par`) ;
+  - modifier (« réviser après visite », « recomposer les batteries ») : les gardes de modification de `DevisViewSet`
+    évaluées telles quelles, puis la même portée (`etude_ci_view.py::_devis_a_modifier`).
+  Trouvé fermé à tort : le responsable du lead, aux six portes. Trouvé ouvert à tort : un compte sans droit Ventes lisait
+  l'étude horaire, le niveau d'économie et le schéma ; un compte qui lit sans pouvoir modifier passait « réviser après visite ».
+  `etude-horaire` et `economie-ci` n'ont pas de refus : sans devis lisible, ils calculent sans lui, comme avant.
+- **Statuts, laissés tels quels.** « Recomposer les batteries » reste au brouillon seul (D-HYB-4), plus étroit que la
+  modification du devis (brouillon et envoyé, passe-outre du Directeur) : l'élargir serait une décision métier. « Réviser
+  après visite » ne modifie sur place qu'un brouillon ; sinon il crée une nouvelle version, comme « Réviser ».
 - **« Auto-remplir » environ 60 s.** En commercial et industriel, le bouton attend l'aperçu serveur, que l'écran abandonne à
   60 s exactement. À froid, cet aperçu télécharge la série météo PVGIS (environ 8 Mo). Son délai de 30 s n'est pas un
   plafond : il compte le silence, pas la durée (mesuré : délai de 3 s, réponse au compte-gouttes, 12 s d'attente). PVGIS
