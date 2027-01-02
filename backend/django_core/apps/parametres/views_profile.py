@@ -326,7 +326,6 @@ _CONFLIT_PROFIL = inline_serializer('ProfilConflit', {
 # n'y touchent plus).
 @permission_classes([IsAdminOrResponsableTier,
                      HasPermissionOrLegacy('parametres_modifier')])
-@transaction.atomic
 def update_profile(request):
     # ENF11 (api-fuzz) — un corps JSON non-objet (``0``, liste…) cassait le
     # verrou (`in request.data`) en 500 : 400 français, comme tout corps hors schéma.
@@ -337,36 +336,39 @@ def update_profile(request):
     conflit = _conflit_verrou(request, profile)
     if conflit is not None:
         return conflit
-    partial = request.method == 'PATCH'
-    # Capture l'état AVANT save pour l'audit (N55).
-    before = {f: getattr(profile, f, None) for f in _PROFILE_AUDIT_FIELDS}
-    serializer = CompanyProfileSerializer(
-        profile, data=request.data, partial=partial,
-        context={'request': request},
-    )
-    # ENF11 — les refus de règle métier (ICE, échéancier, commission…) sur un
-    # corps conforme au schéma répondent 409, pas 400.
-    valider_ou_conflit(serializer, nom_du_champ)
-    updated = serializer.save()
-    _audit_profile_changes(request, updated, before)
-    # SCA46 — consentement au benchmarking anonymisé : le champ vit sur
-    # ``authentication.Company`` (donnée du tenant). Posé côté serveur sur la
-    # société de l'APPELANT uniquement (jamais un id de société du corps),
-    # audité comme les autres champs. Absent du corps = inchangé.
-    if 'benchmarking_opt_in' in request.data:
-        company = getattr(request.user, 'company', None)
-        if company is not None:
-            nouveau = bool(request.data.get('benchmarking_opt_in'))
-            ancien = bool(company.benchmarking_opt_in)
-            if nouveau != ancien:
-                company.benchmarking_opt_in = nouveau
-                company.save(update_fields=['benchmarking_opt_in'])
-                SettingsAuditLog.log_change(
-                    company=company, user=request.user, section='profil',
-                    field='benchmarking_opt_in',
-                    field_label='Consentement benchmarking anonymisé',
-                    old=ancien, new=nouveau,
-                )
+    # Le changement et ses lignes de journal ensemble ; le profil créé à la
+    # première lecture reste hors transaction (un refus ne l'efface pas).
+    with transaction.atomic():
+        partial = request.method == 'PATCH'
+        # Capture l'état AVANT save pour l'audit (N55).
+        before = {f: getattr(profile, f, None) for f in _PROFILE_AUDIT_FIELDS}
+        serializer = CompanyProfileSerializer(
+            profile, data=request.data, partial=partial,
+            context={'request': request},
+        )
+        # ENF11 — les refus de règle métier (ICE, échéancier, commission…) sur un
+        # corps conforme au schéma répondent 409, pas 400.
+        valider_ou_conflit(serializer, nom_du_champ)
+        updated = serializer.save()
+        _audit_profile_changes(request, updated, before)
+        # SCA46 — consentement au benchmarking anonymisé : le champ vit sur
+        # ``authentication.Company`` (donnée du tenant). Posé côté serveur sur la
+        # société de l'APPELANT uniquement (jamais un id de société du corps),
+        # audité comme les autres champs. Absent du corps = inchangé.
+        if 'benchmarking_opt_in' in request.data:
+            company = getattr(request.user, 'company', None)
+            if company is not None:
+                nouveau = bool(request.data.get('benchmarking_opt_in'))
+                ancien = bool(company.benchmarking_opt_in)
+                if nouveau != ancien:
+                    company.benchmarking_opt_in = nouveau
+                    company.save(update_fields=['benchmarking_opt_in'])
+                    SettingsAuditLog.log_change(
+                        company=company, user=request.user, section='profil',
+                        field='benchmarking_opt_in',
+                        field_label='Consentement benchmarking anonymisé',
+                        old=ancien, new=nouveau,
+                    )
     donnees = CompanyProfileSerializer(
         updated, context={'request': request}).data
     # Réglages d'argent envoyés sans le droit des montants : non écrits, dits.
