@@ -153,6 +153,21 @@ describe('LigneSuivi — la ligne marquée', () => {
     else expect(ligne?.textContent ?? '').not.toMatch(/retard|7 j/)
   })
 
+  // L5S-292 — la même règle, sur la ligne telle que le serveur la SERT (exemple du contrat), sans rien y réécrire.
+  it('L5S-292 l’étape en retard du contrat : la ligne et « Prochaine action » écrivent son nombre de jours servi', () => {
+    mockMatchMedia(true)
+    const servie = exempleContrat('crm', 'relance_etape_v2').results.find((e) => e.overdue && e.jours_ouvres_retard > 0)
+    const jours = servie.jours_ouvres_retard
+    render(
+      <MemoryRouter>
+        <DispositionSuivi lignes={[servie]} onOuvrirMessage={vi.fn()} file={<ul><LigneSuivi etape={servie} {...gestes} /></ul>} />
+      </MemoryRouter>,
+    )
+    const attendu = `En retard de ${jours} ${jours > 1 ? 'jours ouvrés' : 'jour ouvré'}`
+    expect(document.querySelector('.cs-colonne .cs-action__retard')).toHaveTextContent(attendu)
+    expect(document.querySelector('.cs-ligne__quand')).toHaveTextContent(attendu)
+  })
+
   it('large : une ligne ouverte éteint le doré, qui revient quand elle se referme', () => {
     monterDisposition(true)
     fireEvent.click(phrase(2))
@@ -327,6 +342,14 @@ describe('LigneSuivi — la ligne dépliée', () => {
     expect(ouvrir({ lead_stage: 'INCONNUE' }).textContent).not.toMatch(/Étape de la fiche/)
     cleanup()
     expect(ouvrir().textContent).not.toMatch(/Étape de la fiche/)
+  })
+
+  it('L5S-293 le montant du devis : écrit TTC dès qu’il est servi, rien quand la clé manque ou est nulle', () => {
+    expect(ouvrir({ devis_montant: { ttc: '84500.00', options: null } }).textContent.replace(/\s/g, ' ')).toMatch(/Montant du devis : 84.500,00 MAD TTC/)
+    for (const devis_montant of [undefined, null, { ttc: null }, { ttc: '' }]) {
+      cleanup()
+      expect(ouvrir({ devis_montant }).textContent).not.toMatch(/TTC|MAD|Montant/)
+    }
   })
 
   it('le nom et la phrase ne sont écrits qu’UNE fois ; le score porte son libellé ; la fiche reste ouvrable', () => {
@@ -685,8 +708,10 @@ describe('L5S-144 « Il a répondu » : les réponses et leur suite', () => {
     const { onFait, panneau } = ouvrir()
     toucher(panneau(), PARCOURS.modeles.perdu.label)
     const suite = within(screen.getByTestId('panneau-perdu'))
-    expect(suite.getByRole('button', { name: PARCOURS.modeles.perdu.label })).toBeDisabled()
     await suite.findByRole('option', { name: 'Prix trop élevé' })
+    fireEvent.click(suite.getByRole('button', { name: PARCOURS.modeles.perdu.label }))
+    expect(suite.getByRole('alert')).toHaveTextContent('Choisissez le motif de perte.')
+    expect(updateLead).not.toHaveBeenCalled()
     fireEvent.change(suite.getByRole('combobox'), { target: { value: 'Prix trop élevé' } })
     fireEvent.click(suite.getByRole('button', { name: PARCOURS.modeles.perdu.label }))
     await waitFor(() => expect(updateLead).toHaveBeenCalledWith(ETAPE.lead, { perdu: true, motif_perte: 'Prix trop élevé' }))

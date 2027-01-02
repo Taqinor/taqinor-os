@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { telHref } from '../../../lib/contactLinks'
+import { formatMAD } from '../../../lib/format'
 import { jourMoisCasablanca } from './brouillonTouche'
 import { numeroLisible } from './marqueSuivi'
 import { typeEtape } from './parcours'
@@ -8,7 +9,8 @@ import { STAGE_LABELS } from '../stages'
 
 /* L5S-140 — ce que la ligne ouverte dit avant les gestes : le numéro et pourquoi elle est là. Seuls les
    champs servis sont écrits. L5S-293 — l'étape de la fiche se lit dès que la file la sert (`lead_stage`,
-   une clé de `STAGES.py`) ; une clé inconnue ne s'écrit pas. Le montant du devis attend L5S-072. */
+   une clé de `STAGES.py`) ; une clé inconnue ne s'écrit pas. Le montant du devis se lit
+   dès que la file le sert (`devis_montant.ttc`, L5S-072) ; absent (droit ou serveur), rien n'est écrit. */
 function Numero({ numero, sansContact }) {
   const [copie, setCopie] = useState(null)
   const affiche = numeroLisible(numero)
@@ -35,12 +37,15 @@ function Numero({ numero, sansContact }) {
 export default function LigneDepliee({ etape }) {
   const origine = jourMoisCasablanca(etape.due_initial_at)
   const visite = typeEtape(etape).famille === 'Visite technique' ? null : jourMoisCasablanca(etape.visite_prevue_le)
+  const servi = etape.devis_montant?.ttc
+  const montant = servi == null || servi === '' ? NaN : Number(servi)
   const raisons = [
     etape.lead_ne_plus_contacter && 'Ne plus contacter',
     STAGE_LABELS[etape.lead_stage] && `Étape de la fiche : ${STAGE_LABELS[etape.lead_stage]}`,
     Number.isFinite(etape.lead_score) && `Score de qualité ${etape.lead_score}/100`,
     etape.nb_reports >= 1 && `Reporté ${etape.nb_reports} fois${origine ? `, prévu au départ le ${origine}` : ''}`,
     etape.devis_reference && <>Devis <bdi dir="ltr">{etape.devis_reference}</bdi></>,
+    Number.isFinite(montant) && <>Montant du devis : <bdi dir="ltr">{formatMAD(montant)}</bdi> TTC</>,
     visite && <>Visite prévue le <bdi dir="ltr">{visite}</bdi></>,
     etape.note && <span dir="auto">{etape.note}</span>,
   ].filter(Boolean)
