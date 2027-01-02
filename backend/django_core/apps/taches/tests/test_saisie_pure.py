@@ -316,7 +316,7 @@ class SortieEtOptionsTests(unittest.TestCase):
         a = lire(nfd('Point chaque jour ouvré'))
         self.assertEqual(a.titre, 'Point')
         self.assertIn('recurrence', a.champs)
-        apercu = coller(nfd('Réunions\nAppeler après-demain'), taches_ouvertes=[(11, 'Réunions')])
+        apercu = coller(nfd('Réunions\nAppeler après-demain'), taches_ouvertes=[(11, 'Réunions', None)])
         self.assertEqual(titres(apercu), ['Réunions', 'Appeler'])
         self.assertEqual(apercu['lignes'][0]['doublon_de'], 11)
 
@@ -834,12 +834,25 @@ class CollageTests(unittest.TestCase):
 
     def test_doublons_avec_une_tache_ouverte_et_dans_la_liste(self):
         apercu = coller('Appeler Karim\nappeler  KARIM\nPayer\npayer',
-                        taches_ouvertes=[(11, 'Payer')],
+                        taches_ouvertes=[(11, 'Payer', 5)],
                         projet_impose={'id': 5, 'nom': 'Maison', 'nouveau': False})
         lignes = apercu['lignes']
         self.assertEqual([ligne['doublon_de'] for ligne in lignes], [None, None, 11, 11])
         self.assertEqual([ligne['doublon_de_ligne'] for ligne in lignes], [None, 0, None, None])
         self.assertEqual([ligne['cochee'] for ligne in lignes], [True, False, False, False])
+
+    def test_meme_titre_dans_deux_projets_n_est_pas_un_doublon(self):
+        ouvertes = [(11, 'Commander panneaux', 7), (12, 'Lait', 7)]
+        apercu = coller('Chantier Benali:\n- Commander panneaux\n- Appeler Ali lundi\n'
+                        'Chantier Sami:\n- Commander panneaux\n- Appeler Ali jeudi',
+                        taches_ouvertes=ouvertes)
+        lignes = apercu['lignes']
+        self.assertEqual([ligne['cochee'] for ligne in lignes], [True] * 4)
+        self.assertEqual([(ligne['doublon_de'], ligne.get('doublon_de_ligne')) for ligne in lignes],
+                         [(None, None)] * 4)
+        # Sans projet : le titre seul suffit.
+        lait = coller('lait\nlait', taches_ouvertes=ouvertes)['lignes'][-1]
+        self.assertEqual((lait['doublon_de'], lait['cochee']), (12, False))
 
     def test_projet_suggere_sans_ia(self):
         texte = 'Tâche demain\nPeindre la maison\nAppeler Polydesign et la Maison\nRien'

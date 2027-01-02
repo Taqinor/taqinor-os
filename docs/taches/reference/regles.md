@@ -207,7 +207,8 @@ Réponse de la capture : `dans` = `journee` si un jour est posé (quel qu'il soi
 7. Chaque ligne passe par `analyser` (porte `rapide`) ; le projet commun de SON collage vaut pour ses lignes sans
    projet.
 8. **Doublon** : `cle_nom(titre)` égale à celle d'une tâche ouverte du propriétaire (`doublon_de` = son id) ou d'une
-   autre ligne du collage → décochée.
+   autre ligne du collage → décochée. Une ligne À PROJET ne se compare qu'aux tâches et lignes du même projet ; une
+   ligne sans projet se compare au titre seul.
 9. **Projet suggéré sans IA** : exactement un nom de projet actif (≥ 4 caractères) contenu comme mot entier dans le
    titre → puce « Projet suggéré : X », non appliquée tant qu'il ne la touche pas.
 

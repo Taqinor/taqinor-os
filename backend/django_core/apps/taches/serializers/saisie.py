@@ -369,11 +369,11 @@ def _connus(user, assistant):
 
 
 def _taches_ouvertes(user, assistant):
-    """`(id, titre)` des tâches ouvertes du compte (doublons) ; jamais une confidentielle pour l'assistant."""
+    """`(id, titre, projet_id)` des tâches ouvertes du compte ; jamais une confidentielle pour l'assistant."""
     ouvertes = taches_de(user).filter(statut__in=OUVERTES, parent__isnull=True)
     if assistant:
         ouvertes = ouvertes.exclude(TACHE_CONFIDENTIELLE)
-    return tuple(ouvertes.values_list('pk', 'titre'))
+    return tuple(ouvertes.values_list('pk', 'titre', 'projet_id'))
 
 
 def _relire_ignorees(lignes, ignorer, base):

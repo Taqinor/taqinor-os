@@ -345,20 +345,24 @@ def _lignes_du_collage(numero, nettes, base, projets, depart, commun):
 
 def marquer_doublons(lignes, taches_ouvertes, projets):
     """§1.10.8-9 : doublon d'une tâche ouverte ou d'une ligne précédente ; projet suggéré."""
+    # ATCH39 : clé (titre, projet) ; `None` = tout projet, pour une ligne qui n'en a pas.
     ouvertes = {}
-    for identifiant, titre in taches_ouvertes:
-        ouvertes.setdefault(cle_nom(titre), identifiant)
+    for identifiant, titre, projet_id in taches_ouvertes:
+        for projet in (None, projet_id):
+            ouvertes.setdefault((cle_nom(titre), projet), identifiant)
     vues = {}
     for ligne in lignes:
         if ligne['etape_de'] is not None:
             continue
-        cle = cle_nom(ligne['titre'])
-        if cle and cle in ouvertes:
+        titre, nouveau = cle_nom(ligne['titre']), ligne['champs'].get('nouveau_projet')
+        cle = (titre, cle_nom(nouveau['nom']) if nouveau else ligne['champs'].get('projet_id'))
+        if titre and cle in ouvertes:
             ligne['doublon_de'], ligne['cochee'] = ouvertes[cle], False
-        elif cle and cle in vues:
+        elif titre and cle in vues:
             ligne['doublon_de_ligne'], ligne['cochee'] = vues[cle], False
-        elif cle:
-            vues[cle] = ligne['index']
+        elif titre:
+            for clef in (cle, (titre, None)):
+                vues.setdefault(clef, ligne['index'])
         if not _a_un_projet(ligne):
             ligne['projet_suggere'] = _projet_suggere(ligne['titre'], projets)
 
@@ -406,7 +410,7 @@ def decouper_collage(textes, aujourdhui, maintenant, projets=(), sections=(), et
     """Aperçu d'un ou plusieurs collages (rien n'est écrit).
 
     `textes` : un collage par élément (un par note). `taches_ouvertes` :
-    `(id, titre)` des tâches ouvertes du propriétaire (doublons). `projet_impose`
+    `(id, titre, projet_id)` des tâches ouvertes du propriétaire (doublons). `projet_impose`
     : valeur de projet (`resoudre_projet`) valable pour tout l'envoi, qui
     remplace la « première ligne = projet ». Rend `{'projets_communs',
     'lignes', 'projets_nouveaux'}` (forme de `saisie_apercu.json`).
