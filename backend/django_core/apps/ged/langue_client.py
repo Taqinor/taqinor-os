@@ -10,7 +10,7 @@ français tant que personne n'a choisi cette langue (fondateur, 02/01/2027).
 """
 from django.apps import apps
 
-from .effacement import CHEMINS, _existe
+from .effacement import chemins_vers
 from .models import DemandeDocument, DocumentLien
 from .partage_plusieurs import documents_du_partage
 from .routage_source import CLE_CLIENT
@@ -25,8 +25,7 @@ def _clients_de_la_fiche(lien):
         return set()
     if modele._meta.label_lower == 'crm.client':
         return {lien.object_id}
-    chemins = [f'{c}client' for c in CHEMINS if _existe(modele, f'{c}client')
-               and modele._meta.get_field(f'{c}client'.split('__')[0]).concrete]
+    chemins = chemins_vers(modele, 'client')
     if not chemins:
         return set()
     ligne = modele._base_manager.filter(pk=lien.object_id).values_list(*chemins).first()

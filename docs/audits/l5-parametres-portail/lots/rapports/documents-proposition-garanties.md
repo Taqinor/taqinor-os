@@ -19,7 +19,7 @@ Je propose de laisser le SAV propriétaire et d'y ajouter trois choses simples. 
 2. **« Non renseignée » reste muet** : sans date de pose ou sans durée au catalogue, aucune date, donc aucune alerte.
 3. **Le client lit d'autres durées** : son espace montre celles saisies sur le chantier, pas celles calculées par le SAV. Les deux
    peuvent se contredire.
-4. **Attestations des sous-traitants** (CNSS, assurance décennale) : la table existe dans Chantiers, sans écran ni alerte.
+4. **Attestations des sous-traitants** : voir la proposition à part, qui corrige ce point (Stock les tient déjà).
 
 ## Qui doit le tenir
 
@@ -36,7 +36,7 @@ Je propose de laisser le SAV propriétaire et d'y ajouter trois choses simples. 
 | 1. Le certificat sur l'appareil | « Certificat » sur la fiche de l'appareil et dans le registre ; il apparaît aussi dans les documents du client | SAV, Documents | Petite : l'appareil devient une fiche à documents, aucune table nouvelle |
 | 2. Les trous, montrés | « 12 appareils sans date de garantie », avec ce qui manque à chacun | SAV | Petite : le registre les compte déjà |
 | 3. Une seule durée pour le client | L'espace client montre la date du SAV ; la durée du chantier sert quand l'appareil n'est pas encore au parc | Chantiers, SAV, Portail | Moyenne : d'abord compter les écarts réels |
-| 4. Attestations des sous-traitants | Une liste avec dates et alerte 30 jours avant ; prévenir, ne jamais bloquer (D-PP-3) | Chantiers | Moyenne : un écran à faire |
+| 4. Attestations des sous-traitants | Voir [documents-proposition-sous-traitants.md](documents-proposition-sous-traitants.md) | Stock | |
 
 **Coût.** Les étapes 1 et 2 : un petit lot. Les étapes 3 et 4 : un lot chacune. Aucun abonnement, aucun service extérieur.
 Le vrai coût est la saisie : retrouver les certificats des appareils déjà posés. Je ne le ferais que pour les nouveaux.

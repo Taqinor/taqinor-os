@@ -19,7 +19,11 @@ def fiches_liees(user, **liens):
     from apps.crm.selectors_libelles import fiches_a_pieces as du_crm
     from apps.installations.selectors_libelles import fiches_a_pieces as des_chantiers
     from apps.ventes.selectors_libelles import fiches_a_pieces as des_ventes
-    return [*du_crm(user, **liens), *des_ventes(user, **liens), *des_chantiers(user, **liens)]
+
+    from .appareils import fiches_a_pieces as du_parc
+    chantier = liens.pop('chantier', None)
+    return [*du_crm(user, **liens), *des_ventes(user, **liens), *des_chantiers(user, **liens),
+            *du_parc(user, chantier=chantier, **liens)]
 
 
 def fiches_de(user, model, objet):
@@ -27,7 +31,8 @@ def fiches_de(user, model, objet):
     liens = {
         'crm.client': lambda: {'client': objet.pk},
         'crm.lead': lambda: {'lead': objet.pk},
-        'installations.installation': lambda: {'devis': objet.devis_id, 'lead': objet.lead_id},
+        'installations.installation': lambda: {
+            'devis': objet.devis_id, 'lead': objet.lead_id, 'chantier': objet.pk},
     }.get(model, dict)()
     autres = fiches_liees(user, **liens) if any(liens.values()) else []
     elle = {'model': model, 'id': objet.pk, 'libelle': '',

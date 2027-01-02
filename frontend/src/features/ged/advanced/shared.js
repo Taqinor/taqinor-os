@@ -132,4 +132,5 @@ export const CIBLES_LIEN = [
   { value: 'facturation.facture', label: 'Facture' },
   { value: 'installations.installation', label: 'Chantier' },
   { value: 'sav.ticket', label: 'Ticket SAV' },
+  { value: 'sav.equipement', label: 'Équipement' },
 ]
