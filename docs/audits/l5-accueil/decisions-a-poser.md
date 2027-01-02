@@ -106,6 +106,38 @@ Les chiffres de relance CRM de l'accueil suivent ce que le rôle voit dans le CR
 leads, donc reçoit les relances de toute la société, alors que H3 dit « ceux de la personne » hors Directeur et
 Administrateur. Deux choix : garder (il dirige l'équipe), ou ne lui montrer que les siennes.
 
+## E. OUVERTE, posée à Reda par le poste (02/01/2027) : ces rôles décident-ils leur propre étape ?
+
+Depuis `c0d681fc08`, une étape n'est décidée que par le rôle qu'elle demande, et approuver exige toujours le niveau responsable. Une
+étape réservée à un rôle sous ce niveau n'est donc décidable que par le Directeur. **Rien n'est construit avant la réponse.**
+Liste obtenue en appliquant la règle réelle aux six modèles livrés (20 étapes) et aux rôles livrés avec l'ERP.
+
+**Rôle existant, sous le niveau responsable : 6 étapes**
+| Modèle de circuit | Étape | Rôle demandé |
+|---|---|---|
+| Relance devis (suivi commercial) | 1. Premier rappel client (J+2) | Commercial |
+| Relance devis (suivi commercial) | 2. Relance téléphonique (J+5) | Commercial |
+| Rappel garantie (suivi après-vente) | 3. Proposition de contrat de maintenance | Commercial |
+| Validation devis forte remise | 1. Justification de la remise | Commercial |
+| Onboarding chantier (lancement installation) | 3. Validation du matériel et du stock | Magasinier |
+| Réclamation SAV complexe | 2. Diagnostic technique sur site | Technicien |
+
+**Rôle qui n'existe pas parmi les rôles livrés : 8 étapes**, elles aussi au Directeur seul, sauf si la société a créé un rôle de ce
+nom ayant le niveau responsable. Répondre « oui » à la question ne les débloque pas : il faut aussi dire à quel rôle chacune revient.
+| Modèle de circuit | Étape | Rôle demandé |
+|---|---|---|
+| Onboarding chantier (lancement installation) | 1. Préparation du dossier technique | Bureau d’études |
+| Onboarding chantier (lancement installation) | 2. Planification de l’intervention | Responsable technique |
+| Onboarding chantier (lancement installation) | 4. Lancement des travaux | Chef de chantier |
+| Onboarding chantier grand compte | 2. Revue technique bureau d’études | Bureau d’études |
+| Onboarding chantier grand compte | 3. Validation accès et logistique du site | Chef de chantier |
+| Rappel garantie (suivi après-vente) | 2. Prise de contact client | Service après-vente |
+| Réclamation SAV complexe | 1. Qualification de la réclamation | Service après-vente |
+| Réclamation SAV complexe | 3. Arbitrage de la prise en charge | Responsable SAV |
+
+Les six autres étapes : deux demandent le Directeur, deux « Responsable commercial », une « Responsable », une est automatique.
+Non vérifié : si la production a installé un de ces modèles, et quels rôles elle a créés (lecture de la production, au poste).
+
 ## À dire en montrant les maquettes
 - « Approuver et envoyer » est une proposition : aujourd'hui, approuver une remise débloque l'envoi sans envoyer.
 - Une remise n'est pas encore une source de la boîte ; le seuil de 10 % de la fiche est un exemple.

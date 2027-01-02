@@ -3,13 +3,13 @@
 « Vu ici » = Chromium, ordinateur et iPhone 13 émulé, serveur local jetable, comptes de démonstration, les deux correctifs
 appliqués. Ce n'est pas l'ERP d'essai. Les tests ajoutés ont été joués sur le code d'avant : ils y échouent.
 
-## À appliquer par le poste (fichiers d'autres propriétaires)
-Vérifié : chacun s'applique seul (`git apply`), et les deux ensemble, sur la tête de cette branche.
+## Appliqués par le poste (fichiers d'autres propriétaires), commit `c0d681fc08`
+Vérifié : le contenu des deux correctifs est en place tel quel ; les fichiers de correctif sont retirés. Ne pas réappliquer.
 
 | Correctif | Fichiers | Tests |
 |---|---|---|
-| `etape-role-requis.patch` (G1) | `core/workflow.py` (sécurité), `reporting/approbations_droits.py`, `reporting/approbations.py` | `EtapeAuRoleRequisTests` dans `tests_wfl16_inbox_masse.py` |
-| `ma-file-qui-combien.patch` (G3, M4) | `records/views.py` (sécurité), `MesActivitesPage.jsx` (lead) | `test_ma_file_dit_qui_et_combien_comme_la_boite`, `MesActivitesPage.chargeEquipe.test.jsx` |
+| Rôle exigé par une étape (G1) | `core/workflow.py` (sécurité), `reporting/approbations_droits.py`, `reporting/approbations.py` | `EtapeAuRoleRequisTests` dans `tests_wfl16_inbox_masse.py` |
+| « Ma file » (G3, M4) | `records/views.py` (sécurité), `MesActivitesPage.jsx` (lead) | `test_ma_file_dit_qui_et_combien_comme_la_boite`, `MesActivitesPage.chargeEquipe.test.jsx` |
 
 ## Constats
 | | Établi | Fait |
@@ -31,8 +31,8 @@ contient donc le premier. À vérifier sur l'ERP d'essai : l'écart (191) = éta
 
 ## À savoir ou à décider
 1. **Après G1, une étape au rôle « Commercial », « Magasinier », « Technicien », « Bureau d'études »… ne sera décidable que par le
-   Directeur** : approuver demande aujourd'hui le niveau responsable, que ces rôles n'ont pas. Les modèles de circuits livrés en
-   contiennent. Avant le correctif, n'importe quel responsable les décidait. À poser à Reda : ces rôles doivent-ils décider
+   Directeur** : approuver demande aujourd'hui le niveau responsable, que ces rôles n'ont pas. Dans les modèles livrés : 14 étapes
+   sur 20, nommées dans `decisions-a-poser.md` § E. Avant le correctif, n'importe quel responsable les décidait. À poser à Reda : ces rôles doivent-ils décider
    eux-mêmes leur étape ? (Lire d'abord si la production a de tels circuits.)
 2. « Administrateur » et « Responsable » désignent un niveau ; tout autre libellé, le nom exact d'un rôle (accents, majuscules et
    ordre des mots sans importance). Une étape sans rôle reste ouverte à tout responsable.

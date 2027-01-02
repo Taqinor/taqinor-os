@@ -7,9 +7,9 @@ EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822
 seule PR à la fois pour toute la campagne L5). Le poste la rouvre à son tour : 1827 (ventes lot 1), ventes lot 2, SAV,
 Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre. **Rien n'est fusionné, rien n'est en ligne.**
 
-**Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Deux correctifs sont à
-APPLIQUER PAR LE POSTE (fichiers d'autres propriétaires, l'un sans l'autre ou les deux) : `etape-role-requis.patch` (grave : un
-responsable décide une étape réservée à l'Administrateur ; **`main` a le même défaut**) et `ma-file-qui-combien.patch`.
+**Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Les deux correctifs
+(rôle exigé par une étape, **défaut présent aussi sur `main`** ; « Ma file ») sont APPLIQUÉS par le poste : `c0d681fc08`, ne pas les
+réappliquer. Question ouverte chez Reda, rien à construire avant sa réponse : `decisions-a-poser.md` § E.
 À fusionner seul si le poste le veut : `0cd7be05af6e2c9e1d3ab7d0cb60b4110ced4131`, posé sur `main` (`f719622de6`) : plus d'étape 2 avant l'étape 1.
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
@@ -115,7 +115,7 @@ Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par 
    précédente ? (défaut du § 2)
 
 ### 4. Attend le fondateur
-- Plus aucune question de fond. Restent ses références visuelles et ses mots d'ambiance (`decisions-a-poser.md` § C).
+- Une question de fond : § E de `decisions-a-poser.md`. Restent ses références visuelles et ses mots d'ambiance (`decisions-a-poser.md` § C).
 - Le déploiement, après fusion.
 
 ### 5. Choix pris seul (réversibles ; jamais des décisions de Reda)
