@@ -265,7 +265,9 @@ class Webhook(models.Model):
         return secrets.token_urlsafe(32)
 
     def subscribes_to(self, event):
-        return event in (self.events or [])
+        """REP-1 — abonné, et son auteur a encore le droit de lire cet évènement."""
+        from .plafond import evenements_actifs
+        return event in (self.events or []) and event in evenements_actifs(self)
 
 
 class WebhookDelivery(models.Model):

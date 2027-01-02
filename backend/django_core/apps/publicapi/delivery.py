@@ -174,6 +174,9 @@ def _send(webhook, event, payload, extra_headers=None):
     en-têtes standards (ex. ``X-Taqinor-Delivery-Attempt`` posé par les
     reprises programmées `retry.py`) — jamais utilisé par l'envoi original.
     """
+    # REP-1 — envoi déjà en file, reprise ou rejeu : le rôle de l'auteur se relit ici.
+    if event in (webhook.events or []) and not webhook.subscribes_to(event):
+        return 'blocked', None, "Coupé : le rôle de l'auteur ne permet plus cet évènement."
     # ERR46 — garde-fou anti-SSRF AU MOMENT de la livraison (defense-in-depth) :
     # même si une URL interne a été stockée avant, ou si le DNS a été ré-pointé
     # (rebinding), on ne POST jamais vers un hôte interne.

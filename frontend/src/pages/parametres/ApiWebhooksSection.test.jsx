@@ -94,6 +94,19 @@ describe('ApiWebhooksSection — Monitoring des intégrations (NTAPI40)', () => 
 })
 
 describe("ApiWebhooksSection — clé d'un compte désactivé (TR-07)", () => {
+  it("dit les évènements qu'un rôle réduit a coupés à un abonnement (REP-1)", async () => {
+    const abonnement = { enabled: true, target_url: 'https://exemple.ma/x', events: ['lead.created', 'facture.paid'] }
+    publicapiApi.getWebhooks.mockResolvedValueOnce({ data: { results: [
+      { ...abonnement, id: 1, label: 'Compta', evenements_coupes: ['facture.paid'] },
+      { ...abonnement, id: 2, label: 'Ancien', evenements_coupes: abonnement.events },
+      { ...abonnement, id: 3, label: 'Entier', evenements_coupes: [] },
+    ] } })
+    render(<ApiWebhooksSection />)
+    expect(await screen.findByText(/^Évènements coupés : facture.paid —/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByText(/^Coupé — le rôle de la personne/)).toBeInTheDocument()
+    expect(screen.getAllByText(/[Cc]oupé/)).toHaveLength(2)
+  })
+
   it('dit laquelle est coupée, et seulement celle-là', async () => {
     const cle = { scopes: [], enabled: true, prefix: 'tqk_x', environnement: 'live' }
     publicapiApi.getKeys.mockResolvedValueOnce({ data: { results: [

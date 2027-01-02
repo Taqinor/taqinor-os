@@ -810,6 +810,13 @@ export default function ApiWebhooksSection() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-medium">{h.label || h.target_url}</div>
+                    {h.evenements_coupes?.length > 0 && (
+                      <Badge variant="secondary">
+                        {h.evenements_coupes.length === (h.events || []).length
+                          ? "Coupé — le rôle de la personne qui l'a créé ne permet plus cet abonnement"
+                          : `Évènements coupés : ${h.evenements_coupes.join(', ')} — le rôle de la personne qui l'a créé ne les permet plus`}
+                      </Badge>
+                    )}
                     <div className="break-all text-xs text-muted-foreground">
                       {h.target_url} · {(h.events || []).join(', ') || 'aucun évènement'}
                     </div>
