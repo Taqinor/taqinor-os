@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import {
-  StatusPill,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '../../../ui'
 import { DropdownMenuLabel } from '../../../ui/DropdownMenu'
@@ -203,7 +202,10 @@ export default function StageControl({
                   aria-label={ici ? `${label}, en cours` : label}
                   onClick={() => choisir(key)}
                 >
-                  <StatusPill status={key} label={OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label} />
+                  <span className="lw-menu-etapes__nom">
+                    <BarresEtape etape={key} />
+                    {OUVRE_UNE_FENETRE.includes(key) ? `${label}…` : label}
+                  </span>
                   {ici && <span className="lw-etapes__encours">en cours</span>}
                 </button>
               )
