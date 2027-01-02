@@ -16,7 +16,7 @@ import installationsApi from '../../../api/installationsApi'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
 
-const [suivi, dossier] = contrat.exemple
+const { exemple: suivi, exemple_dossier: dossier } = contrat
 const ouvrir = (lignes) => {
   portailApi.admin.liensEnvoyes.liste.mockResolvedValue({ data: lignes })
   render(<MemoryRouter><ThemeProvider><ConfirmProvider><LiensEnvoyesAdmin /></ConfirmProvider></ThemeProvider></MemoryRouter>)
