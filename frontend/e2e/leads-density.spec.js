@@ -934,9 +934,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   })
 }
 
-// L5F-178 — des leads tous en retard, noms d'une ligne : la pastille et l'action partagent leur ligne.
+// L5F-178 — le pire cas de L5F-176 : tous en retard, devis envoyé, lieu complet, noms de 28 caractères sur deux lignes.
 for (const { ecran, entieres } of [
   { ecran: { width: 1440, height: 900 }, entieres: 5 }, { ecran: { width: 1366, height: 768 }, entieres: 4 },
+  { ecran: { width: 1920, height: 950 }, entieres: 5 }, // carte large : le devis reste dans la ligne
 ]) {
   test.describe(`Colonne de retards, ${ecran.width} px`, () => {
     test.use({ viewport: ecran })
@@ -945,25 +946,39 @@ for (const { ecran, entieres } of [
         const reponse = await route.fetch()
         const corps = await reponse.json()
         const results = Array.from({ length: 12 }, (_, i) => ({
-          ...corps.results[0], id: 900000 + i, nom: `Essai ${i}`, prenom: '', societe: '', stage: 'NEW',
-          ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5', devis: [],
+          ...corps.results[0], id: 900000 + i, nom: 'Benjelloun Essaidi Abdelkrim', prenom: '', societe: '', stage: 'NEW',
+          ville: 'Casablanca', type_installation: 'residentiel', taille_souhaitee_kwc: '6.5',
+          devis: [{ id: 1, reference: 'DEV-ESSAI', statut: 'envoye', retenu: true, total_ttc: '38900', date_creation: '2026-12-01' }],
           is_archived: false, perdu: false, ne_plus_contacter: false, prochaine_touche_at: null,
           touche_en_retard: true, jours_ouvres_retard: 123, relance_date: '2026-06-10',
-          next_activity: { state: 'overdue', summary: 'Relance commerciale', due_date: '2026-06-10' },
+          next_activity: { state: 'overdue', summary: i === 1 ? 'Rappeler' : 'Relance commerciale', due_date: '2026-06-10' },
         }))
         await route.fulfill({ response: reponse, json: { ...corps, results, count: 12, next: null } })
       })
       await ouvrirLeads(page, 'kanban')
       await expect(page.locator('article.kb-card').first()).toContainText('Relance commerciale')
       const vu = await page.evaluate(() => {
-        const bas = Math.min(window.innerHeight, document.querySelector('.lp-view-area').getBoundingClientRect().bottom)
+        // Une carte sous le lien épinglé « Voir les N suivantes » n'est pas entière.
+        const bas = document.querySelector('.kb-voir-suivantes').getBoundingClientRect().top
         return {
+          chevauchent: [...document.querySelectorAll('article.kb-card')].filter((carte) => {
+            const d = carte.querySelector('.kb-card-devis svg').getBoundingClientRect()
+            return [...carte.querySelectorAll('.sg-jr, .kb-quoi-texte, .kb-quoi-date, .kb-card-assignee')].some((e) => {
+              const b = e.getBoundingClientRect()
+              return b.right > d.left + 1 && b.left < d.right - 1 && b.bottom > d.top + 2 && b.top < d.bottom - 2
+            })
+          }).length,
+          pictos: document.querySelectorAll('.kb-card-devis svg').length,
           entieres: [...document.querySelectorAll('article.kb-card')].filter((e) => e.getBoundingClientRect().bottom <= bas).length,
-          coupees: [...document.querySelectorAll('.kb-quoi-texte')].filter((e) => e.scrollWidth > e.clientWidth).length,
+          coupees: [...document.querySelectorAll('.kb-quoi-texte, .kb-card-lieu, .kb-card-name')]
+            .filter((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1).length,
+          hauteurs: [...document.querySelectorAll('article.kb-card')].map((e) => Math.round(e.getBoundingClientRect().height)),
         }
       })
+      expect(vu.pictos).toBe(entieres)
+      expect(vu.chevauchent).toBe(0)
       expect(vu.coupees).toBe(0)
-      expect(vu.entieres).toBeGreaterThanOrEqual(entieres)
+      expect(vu.entieres, `hauteurs : ${vu.hauteurs}`).toBeGreaterThanOrEqual(entieres)
     })
   })
 }
