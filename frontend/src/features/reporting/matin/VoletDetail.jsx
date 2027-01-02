@@ -35,7 +35,7 @@ function Lignes({ donnees }) {
                 <td className="py-2 pr-3">
                   {vers ? <Link to={vers} className="text-foreground underline underline-offset-4">{nom}</Link> : nom}
                   <div className="text-xs text-muted-foreground">
-                    {[l.reference, l.date && formatDate(l.date)].filter(Boolean).join(' · ')}
+                    {[l.type === 'avoir' && 'Avoir', l.reference, l.date && formatDate(l.date)].filter(Boolean).join(' · ')}
                   </div>
                 </td>
                 <td className="num whitespace-nowrap py-2 text-right">

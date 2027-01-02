@@ -176,9 +176,10 @@ class PeriodesTests(SimpleTestCase):
 
 
 class EncaisseTests(BaseChiffres):
-    def test_total_du_proprietaire_rejet_escompte_et_avance(self):
-        """Au centime, l'« encaissé » que le tableau Quote-to-Cash affiche au
-        MÊME compte sur la même période."""
+    def test_argent_recu_sans_escompte_rejet_et_avance(self):
+        """L'escompte n'est jamais encaissé. Le tableau Quote-to-Cash compte
+        les mêmes paiements et ajoute encore l'escompte (12,50) : le seul
+        écart admis entre les deux, à retirer avec L5F956."""
         du, au = date(2026, 12, 1), date(2026, 12, 31)
         mienne = self.facture(auteur=self.commercial, emise=du)
         autre = self.facture(auteur=self.collegue, emise=du)
@@ -188,19 +189,20 @@ class EncaisseTests(BaseChiffres):
         self.paiement(None, '150', au)
         periode = {'du': '2026-12-01', 'au': '2026-12-31'}
         for user, attendu, nombre in (
-                (self.direction, '862.50', 3), (self.commercial, '312.50', 1)):
+                (self.direction, '850.00', 3), (self.commercial, '300.00', 1)):
             with self.subTest(user=user.username):
                 carte = self.carte(user, 'encaisse', **periode)
                 self.assertEqual((carte['montant'], carte['nombre']), (attendu, nombre))
                 tableau = self.lire(
                     user, url='/api/django/ventes/dashboard/',
                     start=periode['du'], end=periode['au'])
-                self.assertEqual(tableau['factures']['montant_encaisse'], attendu)
+                self.assertEqual(Decimal(tableau['factures']['montant_encaisse']) - Decimal('12.50'),
+                                 Decimal(attendu))
                 detail = self.assertDetailEgal(user, 'encaisse', **periode)
                 self.assertEqual(detail['montant'], attendu)
         cumul = self.lire(self.direction, **periode)['encaisse_cumule']['periode']
-        self.assertEqual(cumul, [{'jour': '2026-12-01', 'cumul': '312.50'},
-                                 {'jour': '2026-12-31', 'cumul': '862.50'}])
+        self.assertEqual(cumul, [{'jour': '2026-12-01', 'cumul': '300.00'},
+                                 {'jour': '2026-12-31', 'cumul': '850.00'}])
 
     def test_facture_de_decembre_payee_en_janvier(self):
         facture = self.facture(emise=date(2026, 12, 20))
@@ -262,6 +264,7 @@ class VentesTests(BaseChiffres):
             company=self.co, reference=self.ref('AV'), facture=facture, client=self.cli)
         LigneAvoir.objects.create(avoir=avoir, designation='Avoir', quantite=Decimal('1'),
                                   prix_unitaire=Decimal('250'))
+        Avoir.objects.filter(pk=avoir.pk).update(date_emission=self.au)
         self.facture('333.33', emise=self.au, auteur=self.collegue)
         self.facture('77.77', emise=self.au, statut='brouillon')
         for user, attendu in ((self.direction, '1083.33'), (self.commercial, '750.00')):
@@ -270,6 +273,36 @@ class VentesTests(BaseChiffres):
             self.assertEqual(Decimal(detail['montant']), ca_facture_ht_periode(
                 self.co, self.du, self.au, user=user).quantize(Decimal('0.01')))
             self.assertEqual(self.carte(user, 'ca_facture', **self.periode)['montant'], attendu)
+
+    def avoir(self, facture, ht, emis, **champs):
+        avoir = Avoir.objects.create(
+            company=self.co, reference=self.ref('AV'), facture=facture, client=self.cli, **champs)
+        LigneAvoir.objects.create(avoir=avoir, designation='Avoir', quantite=Decimal('1'),
+                                  prix_unitaire=Decimal(ht))
+        Avoir.objects.filter(pk=avoir.pk).update(date_emission=emis)
+        return avoir
+
+    def test_un_avoir_baisse_son_mois_jamais_celui_de_sa_facture(self):
+        decembre = {'du': '2026-12-01', 'au': '2026-12-31'}
+        remisee = self.facture('1000', emise=self.du, auteur=self.commercial)
+        annulee = self.facture('2000', emise=self.du, auteur=self.commercial)
+        clos = self.carte(self.direction, 'ca_facture', **self.periode)
+        self.assertEqual((clos['nombre'], clos['montant']), (2, '3000.00'))
+        emis = date(2026, 12, 5)
+        partiel = self.avoir(remisee, '250', emis)
+        self.avoir(remisee, '70', emis, statut='annulee')
+        self.avoir(annulee, '2000', emis)
+        Facture.objects.filter(pk=annulee.pk).update(statut='annulee')
+        self.facture('5000', emise=emis, statut='annulee')  # jamais émise : sans avoir
+        for user in (self.direction, self.commercial):
+            # Le mois clos n'a pas bougé, ni par l'avoir ni par l'annulation.
+            self.assertEqual(self.carte(user, 'ca_facture', **self.periode)['montant'], '3000.00')
+            detail = self.assertDetailEgal(user, 'ca_facture', **decembre)
+            self.assertEqual((detail['nombre'], detail['montant']), (2, '-2250.00'))
+        ligne = next(li for li in detail['lignes'] if li['id'] == partiel.pk)
+        self.assertEqual((ligne['type'], ligne['montant'], ligne['lien_id'], ligne['date']),
+                         ('avoir', '-250.00', remisee.pk, '2026-12-05'))
+        self.assertEqual(self.carte(self.collegue, 'ca_facture', **decembre)['montant'], '0.00')
 
     def test_signe_reste_malgre_une_revision_plus_chere(self):
         from apps.reporting.metriques_ca import ca_signe_ht

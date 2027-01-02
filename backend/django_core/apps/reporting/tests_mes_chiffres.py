@@ -2,6 +2,7 @@
 objectif du CRM, portée (un collègue hors portée → 403), requêtes bornées."""
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -108,8 +109,9 @@ class MesChiffresTests(BaseChiffres):
         self.commercial.save()
         self.moi(self.commercial, attendu=403)
 
-    def test_objectif_du_crm(self):
-        from apps.crm.clients_selectors import compute_attainment
+    def test_objectif_en_ht_et_cible_ttc_a_ressaisir(self):
+        """Le réalisé est le signé HT de la carte ; une cible déjà saisie, en
+        TTC, n'est ni convertie ni comparée tant qu'elle n'est pas ressaisie."""
         self.assertIsNone(self.moi(self.commercial)['objectif'])
         commun = {'company': self.co, 'metric': 'ca_signe', 'period_year': 2026}
         ObjectifCommercial.objects.create(
@@ -120,16 +122,20 @@ class MesChiffresTests(BaseChiffres):
         lead = Lead.objects.create(company=self.co, nom='A', owner=self.commercial)
         self.devis('1000', statut='accepte', envoi=DEBUT, signe=FIN,
                    auteur=self.commercial, lead=lead)
-        mois = ObjectifCommercial.objects.create(
+        self.devis('500', statut='accepte', envoi=DEBUT, signe=FIN, auteur=self.commercial)
+        ObjectifCommercial.objects.create(
             owner=self.commercial, period_type='month', period_month=11,
             cible=Decimal('3000'), **commun)
         objectif = self.moi(self.commercial)['objectif']
-        realise = Decimal(str(compute_attainment(mois)['realise']))
-        self.assertGreater(realise, 0)
-        self.assertEqual((objectif['du'], objectif['au'], objectif['base']),
-                         ('2026-11-01', '2026-11-30', 'TTC'))
-        self.assertEqual(Decimal(objectif['realise']), realise)
-        self.assertEqual(Decimal(objectif['reste']), 3000 - realise)
+        attendu = {'du': '2026-11-01', 'au': '2026-11-30', 'cible': '3000.00',
+                   'realise': '1500.00', 'base': 'HT'}
+        self.assertEqual(objectif, {
+            **attendu, 'cible_base': 'TTC', 'reste': None, 'pct': None})
+        self.assertEqual(self.cartes(self.commercial)['devis_signes']['montant'],
+                         objectif['realise'])
+        with mock.patch.object(ObjectifCommercial, 'base_saisie', 'HT', create=True):
+            self.assertEqual(self.moi(self.commercial)['objectif'], {
+                **attendu, 'cible_base': 'HT', 'reste': '1500.00', 'pct': 50.0})
 
     def test_relances_de_la_personne(self):
         for owner, recul in ((self.commercial, 30), (self.commercial, 0), (self.collegue, 30)):

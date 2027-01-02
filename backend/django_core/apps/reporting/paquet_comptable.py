@@ -58,7 +58,8 @@ A_FAIRE = ('Ouvrez la facture et générez son PDF, puis préparez de nouveau le
            'paquet.')
 ENTETES_ENCAISSEMENTS = [
     'Date', 'Client', 'ICE', 'Mode', 'Facture',
-    'Montant TTC encaissé (escompte compris)', 'Dont escompte',
+    'Montant TTC encaissé',
+    'Escompte accordé sur ce paiement (hors montant encaissé)',
     'Retenue à la source constatée sur ce paiement (hors montant encaissé)',
 ]
 DROITS = [IsResponsableOrAdmin, lecture_source('ventes'),

@@ -15,7 +15,7 @@ from apps.ventes.models import (
     AffectationPaiement, Avoir, Facture, LigneAvoir, LigneFacture, Paiement, RetenueSubie,
 )
 
-from .tests_regard_matin import BaseChiffres, contrat
+from .tests_regard_matin import URL as MATIN, BaseChiffres, contrat
 
 URL = '/api/django/reporting/paquet-comptable/'
 DECEMBRE = {'mois': '2026-12'}
@@ -104,10 +104,15 @@ class PaquetTests(PaquetBase):
         tva = self.piece(corps, 'resume_tva')
         self.assertEqual((tva['lignes'], tva['ttc']), (2, journal['ttc']))
         encaisse = self.piece(corps, 'encaissements')
-        self.assertEqual((encaisse['lignes'], encaisse['ttc']), (2, '860.00'))
+        self.assertEqual((encaisse['lignes'], encaisse['ttc']), (2, '850.00'))
         tableau = self.lire(self.direction, url='/api/django/ventes/dashboard/',
                             start='2026-12-01', end='2026-12-31')
-        self.assertEqual(tableau['factures']['montant_encaisse'], encaisse['ttc'])
+        # Quote-to-Cash ajoute encore l'escompte de 10 (L5F956).
+        self.assertEqual(Decimal(tableau['factures']['montant_encaisse']) - 10,
+                         Decimal(encaisse['ttc']))
+        # Le CA du regard du matin est le HT du journal des ventes du mois.
+        self.assertEqual(self.carte(self.direction, 'ca_facture', url=MATIN, du='2026-12-01',
+                                    au='2026-12-31')['montant'], journal['ht'])
         self.assertEqual([(r['cle'], r['conforme'], r['ecart']) for r in corps['rapprochements']],
                          [('journal_tva', True, '0.00')])
         self.assertIn('à confirmer', corps['regime_tva'])
@@ -133,9 +138,9 @@ class PaquetTests(PaquetBase):
         tete = next(i for i, li in enumerate(lignes) if li[0] == 'Date')
         self.assertIn('hors montant encaissé', lignes[tete][7])
         premier, avance, total = lignes[tete + 1:]
-        self.assertEqual(premier[1:8], ['Ferme', 'sans ICE', 'Virement', multi.reference, 710, 10, 187.5])
+        self.assertEqual(premier[1:8], ['Ferme', 'sans ICE', 'Virement', multi.reference, 700, 10, 187.5])
         self.assertEqual(avance[4:6], ['avance', 150])
-        self.assertEqual((total[0], total[5]), ('Total', 860))
+        self.assertEqual((total[0], total[5]), ('Total', 850))
         texte = archive.read('LISEZ-MOI.txt').decode('utf-8')
         self.assertIn('Régime de TVA (débits ou encaissements) : à confirmer avec votre comptable', texte)
         self.assertIn(simple.reference, texte)

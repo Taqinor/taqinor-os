@@ -261,23 +261,29 @@ class Lecture:
             self._devis_du_compte(devis_envoyes_qs(self.company, du, au)))
 
     def ca_facture(self, du, au):
-        """Part HT nette d'avoirs de chaque facture émise dans la période : les
-        termes mêmes de ``metriques_ca.ca_facture_ht_periode``."""
+        """Une ligne par facture (+) et par avoir (−) émis dans la période :
+        les termes mêmes de ``metriques_ca.ca_facture_ht_periode``."""
         from django.db.models import prefetch_related_objects
 
-        from .metriques_ca import STATUTS_CA, _factures, ht_net
-        factures = _factures(self.company, (du, au),
-                             {'statut__in': list(STATUTS_CA)}, self.user)
-        prefetch_related_objects(factures, 'client')
-        return chiffre_de('ca_facture', 'HT', [
-            _ligne_facture(f, f.date_emission, ht_net(f)) for f in factures])
+        from .metriques_ca import STATUTS_CA, documents_ca
+        documents = documents_ca(self.company, (du, au),
+                                 {'statut__in': list(STATUTS_CA)}, self.user)
+        prefetch_related_objects(
+            [d.document for d in documents if d.type == 'facture'], 'client')
+        return chiffre_de('ca_facture', 'HT', [Ligne(
+            d.document.pk, d.type, d.document.reference,
+            nom_client(d.document.client), d.document.date_emission, d.ht,
+            d.document.facture_id if d.type == 'avoir' else d.document.pk,
+            d.document) for d in documents])
 
     def encaisse(self, du, au):
-        """Argent reçu, à la date du paiement, escompte compris : les paiements
-        qu'additionne le tableau Quote-to-Cash (rejetés et saisies annulées
-        exclus ; une avance sans facture n'a pas d'auteur : elle n'existe qu'en
-        portée « tout »). ``ventes.selectors`` n'exporte pas
-        ``kpis_q2c_periode`` : un test tient l'égalité avec ce tableau."""
+        """Argent reçu, à la date du paiement : l'escompte accordé n'est jamais
+        de l'argent reçu (décision du 02/01/2027, anciens paiements compris).
+        Mêmes paiements que le tableau Quote-to-Cash (rejetés et saisies
+        annulées exclus ; une avance sans facture n'a pas d'auteur : elle
+        n'existe qu'en portée « tout »), qui, lui, ajoute encore l'escompte :
+        un test tient cet écart et rien d'autre. ``ventes.selectors``
+        n'exporte pas ``kpis_q2c_periode`` (L5F956)."""
         from apps.ventes.models import Paiement
 
         paiements = Paiement.objects.filter(
@@ -290,7 +296,7 @@ class Lecture:
             p.pk, 'paiement',
             p.facture.reference if p.facture_id else (p.reference or ''),
             nom_client(p.client or (p.facture.client if p.facture_id else None)),
-            p.date_paiement, p.montant + (p.escompte_montant or ZERO),
+            p.date_paiement, p.montant,
             p.facture_id, p) for p in paiements.order_by('date_paiement', 'pk')]
         return chiffre_de('encaisse', 'TTC', lignes)
 
