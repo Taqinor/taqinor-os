@@ -705,9 +705,9 @@ class LeadIntakeActionsMixin:
                 return Response(
                     {'count': 0, 'sla_hours': 0, 'ids': [], 'results': []})
             return Response({'sla_hours': 0, 'count': 0, 'results': []})
-        en_retard = leads_sla_depasse(company, seuil_heures=sla)
-        qs = self.get_queryset().filter(
-            pk__in=en_retard.values('pk')).order_by('date_creation', 'pk')
+        qs = leads_sla_depasse(
+            company, seuil_heures=sla,
+            leads=self.get_queryset()).order_by('date_creation', 'pk')
         if resume:
             ids, lignes = resume_leads_sla(qs, limite)
             return Response({'count': len(ids), 'sla_hours': sla,

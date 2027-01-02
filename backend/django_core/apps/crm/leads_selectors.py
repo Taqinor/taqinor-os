@@ -149,7 +149,7 @@ def find_lead_id_by_phone(company, phone, *, archives=False):
 
 # YLEAD14 — Recyclage des leads non travaillés (SLA speed-to-lead) ───────────
 
-def leads_sla_depasse(company, now=None, seuil_heures=None):
+def leads_sla_depasse(company, now=None, seuil_heures=None, leads=None):
     """YLEAD14 — Leads NEW non contactés au-delà du SLA (réutilise FG28).
 
     Même logique que l'action LECTURE-SEULE ``LeadViewSet.sla_breach`` :
@@ -161,6 +161,10 @@ def leads_sla_depasse(company, now=None, seuil_heures=None):
 
     L5F-019 — un lead perdu ou « ne plus contacter » n'attend personne : il
     est écarté, comme dans ``escalader_premier_contact``.
+
+    L5S-256 — ``leads`` : le queryset à filtrer (la portée de l'appelant), au
+    lieu de tous les leads. La règle s'y pose directement, jamais par un
+    ``pk__in`` qui rejoindrait la table à elle-même.
     """
     from django.utils import timezone as _timezone
     import datetime as _dt
@@ -175,7 +179,7 @@ def leads_sla_depasse(company, now=None, seuil_heures=None):
         return Lead.objects.none()
 
     cutoff = now - _dt.timedelta(hours=seuil_heures)
-    return Lead.objects.filter(
+    return (Lead.objects if leads is None else leads).filter(
         company=company,
         is_archived=False,
         stage='NEW',

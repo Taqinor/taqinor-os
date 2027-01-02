@@ -727,6 +727,57 @@ class TestL5F278SlaBreachResume(TestCase):
             (resp.data['count'], len(resp.data['results'])), (948, 10))
         self.assertLess(len(resp.content), 100 * 1000)
 
+    def test_memes_fiches_que_le_tri_en_python_sans_croiser_la_table(self):
+        """L5S-256 — la réponse est celle du même tri fait en Python, pour
+        chaque portée ; la requête lit la table des leads UNE fois. Rejointe à
+        elle-même, sans statistiques à jour, elle croisait chaque fiche avec
+        toutes les autres : 2,1 s pour 1 088 fiches sur 2 400."""
+        import datetime
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.utils import timezone
+
+        pks = self._leads(20) + self._leads(20, owner=self.masque)
+        self._leads(3, company=make_company('l5s256-autre', 'L5S256 Autre'))
+        maintenant = timezone.now()
+        for i, champs in enumerate((
+                {'perdu': True}, {'ne_plus_contacter': True},
+                {'is_archived': True}, {'stage': stages.CONTACTED},
+                {'first_contacted_at': maintenant}, {'is_deleted': True},
+                {'date_creation': maintenant - datetime.timedelta(hours=2)})):
+            Lead.all_objects.filter(pk__in=(pks[i], pks[20 + i])).update(**champs)
+        # Deux fiches à la même seconde : l'identifiant départage.
+        Lead.objects.filter(pk__in=pks[10:12]).update(
+            date_creation=maintenant - datetime.timedelta(hours=60))
+
+        def attendu(garder):
+            return [x.pk for x in sorted(
+                (x for x in Lead.objects.filter(company=self.company)
+                 if garder(x) and x.stage == stages.NEW and not (
+                     x.perdu or x.ne_plus_contacter or x.is_archived
+                     or x.first_contacted_at)
+                 and x.date_creation <= maintenant - datetime.timedelta(
+                     hours=24)),
+                key=lambda x: (x.date_creation, x.pk))]
+
+        for user, garder, nombre in (
+                (self.direction, lambda x: True, 26),
+                (self.commercial, lambda x: x.owner_id == self.commercial.pk,
+                 13)):
+            with CaptureQueriesContext(connection) as ctx:
+                resume = self._lire(self.RESUME, user)
+            lectures = [q['sql'] for q in ctx.captured_queries
+                        if 'FROM "crm_lead"' in q['sql']]
+            self.assertEqual(len(resume['ids']), nombre)
+            self.assertEqual(resume['ids'], attendu(garder))
+            self.assertEqual([x['id'] for x in resume['results']],
+                             resume['ids'][:10])
+            self.assertEqual(
+                resume['ids'],
+                [x['id'] for x in self._lire(self.URL, user)['results']])
+            self.assertEqual([sql.count('FROM "crm_lead"')
+                              for sql in lectures], [1], lectures)
+
     def test_l5s223_le_nombre_de_clients_sans_les_telecharger(self):
         """L5S-223 — ``clients/?page_size=1`` : ``count`` est le nombre de
         clients de la société, une seule fiche servie."""
