@@ -173,13 +173,39 @@ describe('TT-50 — « Fait » s’annule et les faites se retrouvent', () => {
   })
 })
 
-describe('TT-66 — la ligne de la file porte le nom de la fiche', () => {
-  it('activité sur un lead : le nom est sur sa ligne', async () => {
-    serveur.mine = { ...vide(), aujourdhui: [{ id: 5, summary: 'Rappeler', due_date: '2027-01-02', target_label: 'Benali Sara' }] }
-    serveur.file = fileAvec([{ kind: 'activite', title: 'Rappeler', urgency: 'today', due: '2027-01-02', activity_id: 5 }])
+describe('C19 — une activité n’est écrite qu’une fois à l’écran', () => {
+  const relance = (id, objet, jour, nom) => ({ id, summary: 'Relance commerciale', due_date: jour,
+    auto_relance: true, target_model: 'crm.lead', object_id: objet, target_label: nom })
+  const enFile = (kind, title, jour, extra) => ({ kind, title, due: jour, urgency: 'overdue', ...extra })
+
+  it('deux relances en retard : deux lignes, là où l’on agit, et les compteurs les comptent', async () => {
+    serveur.mine = { ...vide(), en_retard: [
+      relance(1, 11, '2027-01-04', 'Bouazza Hamid'), relance(2, 12, '2027-01-05', 'Idrissi Mehdi')] }
+    serveur.file = fileAvec([
+      enFile('relance', 'Relancer Bouazza Hamid', '2027-01-04', { link: '/crm/leads?lead=11' }),
+      enFile('relance', 'Relancer Idrissi Mehdi', '2027-01-05', { link: '/crm/leads?lead=12' }),
+      enFile('activite', 'Relance commerciale', '2027-01-04', { activity_id: 1 }),
+      enFile('activite', 'Relance commerciale', '2027-01-05', { activity_id: 2 })])
+    rendre()
+    await waitFor(() => expect(screen.getAllByText('Relance commerciale')).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('table', { name: 'Ma file' })).toBeNull())
+    expect(screen.queryByText(/Relancer/)).toBeNull()
+    expect(screen.getByText('2 en retard')).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: 'En retard' })).getByRole('button', { name: /Bouazza Hamid/ })).toBeInTheDocument()
+  })
+
+  it('ce qui n’est pas dans « Mes activités » reste dans la file, et les compteurs le comptent aussi', async () => {
+    serveur.mine = { ...vide(), a_venir: [relance(1, 11, '2099-01-11', 'Bouazza Hamid')] }
+    serveur.file = fileAvec([
+      enFile('relance', 'Relancer Bouazza Hamid', '2027-01-04', { link: '/crm/leads?lead=11' }),
+      enFile('devis_expire', 'Devis D1', '2027-01-03', { link: '/crm/leads?lead=11' })])
     rendre()
     const file = await screen.findByRole('table', { name: 'Ma file' })
-    await waitFor(() => expect(file).toHaveTextContent('Benali Sara'))
+    await screen.findByRole('table', { name: 'À venir' })
+    expect(file).toHaveTextContent('Relancer Bouazza Hamid')
+    expect(file).toHaveTextContent('Devis D1')
+    expect(screen.getByText('2 en retard')).toBeInTheDocument()
+    expect(screen.getByTitle('Vous concerne personnellement').nextSibling).toHaveTextContent('2')
   })
 })
 

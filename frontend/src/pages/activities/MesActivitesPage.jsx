@@ -157,12 +157,30 @@ const URGENCY_DOT = {
   overdue: 'bg-destructive', today: 'bg-warning', upcoming: 'bg-success',
 }
 
-// TT-66 — le nom de la fiche (lead) d'une activité de la file, déjà servi par « Mes activités ».
-const nomDeFiche = (data, id) => [...data.en_retard, ...data.aujourdhui, ...data.a_venir]
-  .find((a) => a.id === id)?.target_label
+// C19 — une activité n'est écrite qu'une fois : « Mes activités » la garde (c'est là qu'on agit), la file ne la répète
+// pas, ni la relance d'un lead que son activité automatique porte déjà à la même échéance (TT-73).
+function lignesDeLaFile(items, data) {
+  const miennes = [...data.en_retard, ...data.aujourdhui, ...data.a_venir]
+  const activites = new Set(miennes.map((a) => a.id))
+  const relances = new Set(miennes.filter((a) => a.auto_relance).map((a) => `${targetLink(a)} ${a.due_date}`))
+  return items.filter((it) => !(it.kind === 'activite' && activites.has(it.activity_id))
+    && !(it.kind === 'relance' && relances.has(`${it.link} ${it.due}`)))
+}
+
+// L'en-tête compte les lignes écrites à l'écran : celles de la file et celles de « Mes activités ».
+function resumeEcran(file, data) {
+  const retard = data.en_retard.length + file.filter((it) => it.urgency === 'overdue' && it.kind !== 'approbation').length
+  const jour = data.aujourdhui.length + file.filter((it) => it.urgency === 'today' && it.kind !== 'approbation').length
+  const approbations = file.filter((it) => it.kind === 'approbation').length
+  return [
+    retard ? `${retard} en retard` : null,
+    jour ? `${jour} aujourd'hui` : null,
+    approbations ? `${approbations} approbation${approbations > 1 ? 's' : ''}` : null,
+  ].filter(Boolean).join(' · ')
+}
 
 // Colonnes de la « File de travail » (bureau : tableau ; téléphone : cartes, TT-49).
-const colonnesFile = ({ navigate, reporterApprobation, tactile, activites }) => [
+const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
   {
     key: 'urgence',
     header: '',
@@ -184,7 +202,6 @@ const colonnesFile = ({ navigate, reporterApprobation, tactile, activites }) => 
           <span className="inline-flex items-center gap-2">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>{it.title}</span>
-            {it.activity_id && <span className="text-muted-foreground">{nomDeFiche(activites, it.activity_id)}</span>}
           </span>
         </AttentionPeek>
       )
@@ -556,8 +573,6 @@ export default function MesActivitesPage() {
   const total = data.en_retard.length + data.aujourdhui.length + data.a_venir.length
   const groupes = parGroupe(data)
 
-  // VX83 — en-tête compté « X en retard · Y aujourd'hui · Z approbation(s) ».
-  const resume = maFile.resume || {}
   // TT-48 — la file doit avoir été LUE et ne rien porter de dû pour annoncer que tout est à jour.
   const resteDu = maFile.items.some((it) => it.urgency !== 'upcoming')
   const texteVide = resteDu
@@ -571,6 +586,8 @@ export default function MesActivitesPage() {
   const maFileItemsSorted = useMemo(
     () => sortMaFileItems(maFile.items, { roleNom, quickWinsFirst }),
     [maFile.items, roleNom, quickWinsFirst])
+  const lignesFile = lignesDeLaFile(maFileItemsSorted, data)
+  const aLEcran = lignesFile.length + total
 
   return (
     <div className="page">
@@ -580,17 +597,13 @@ export default function MesActivitesPage() {
           remonte simplement dans le hero. */}
       <ModuleHero
         title="Ma file"
-        subtitle={[
-          resume.en_retard ? `${resume.en_retard} en retard` : null,
-          resume.aujourdhui ? `${resume.aujourdhui} aujourd'hui` : null,
-          resume.approbations ? `${resume.approbations} approbation${resume.approbations > 1 ? 's' : ''}` : null,
-        ].filter(Boolean).join(' · ')
+        subtitle={resumeEcran(lignesFile, data)
           || 'Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent.'}
         accent="var(--module-accent-azur)"
         headingAs="h2"
         className="mb-3"
-        actions={maFile.total > 0
-          ? <Badge tone="primary">{maFile.total}</Badge>
+        actions={aLEcran > 0
+          ? <Badge tone="primary">{aLEcran}</Badge>
           : null}
       />
 
@@ -650,7 +663,7 @@ export default function MesActivitesPage() {
           serveur ; décider une approbation ouvre l'écran /approbations (le
           `decider` existant). N'affiche RIEN si la file est vide (l'écran
           d'activités détaillé ci-dessous reste la vue de travail). */}
-      {maFile.items.length > 0 && (
+      {lignesFile.length > 0 && (
         <Card className="mb-5 overflow-hidden">
           <CardHeader className="flex-row items-center gap-2">
             <ListChecks className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -668,14 +681,14 @@ export default function MesActivitesPage() {
                 pleine, jamais la variante société ici. */}
             <span className="vx-pastille vx-pastille-mine" aria-hidden="true"
                   title="Vous concerne personnellement" />
-            <Badge tone="primary">{maFile.total}</Badge>
+            <Badge tone="primary">{lignesFile.length}</Badge>
           </CardHeader>
           <CardContent className="p-0 sm:p-0">
             <Liste
               aria-label="Ma file"
               getRowKey={(it, i) => `${it.kind}-${it.activity_id ?? it.notification_id ?? it.source_id ?? it.link ?? i}`}
-              columns={colonnesFile({ navigate, reporterApprobation: snoozeApprobationItem, tactile, activites: data })}
-              rows={maFileItemsSorted}
+              columns={colonnesFile({ navigate, reporterApprobation: snoozeApprobationItem, tactile })}
+              rows={lignesFile}
             />
           </CardContent>
         </Card>
