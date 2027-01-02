@@ -453,22 +453,19 @@ def bloc_des_retards(company, user, owner, rangees, calendrier):
 PHRASE_MAX = 90
 #: Les lectures de devis déjà faites pour la réponse, dans le contexte.
 _LECTURES = '_l5s070_lectures'
-#: Le début des notes que le MOTEUR écrit sur une étape : ce n'est la note de
-#: personne. Aucune colonne ne dit qui a écrit ``RelanceEtape.note`` ; la seule
-#: marque sûre est « annulée sans auteur » (``_annulee_par_le_moteur``). Le
-#: reste se reconnaît au texte, ICI et nulle part ailleurs, par les constantes
-#: mêmes qui servent à l'écrire (``_marques_du_moteur`` ajoute celles des
-#: modules chargés plus tard).
-_NOTES_MOTEUR = (
-    'Posée automatiquement', 'Posée : ', 'Annulée : ', 'Rappel convenu —',
-    'Rappel demandé le ', 'Mise en veille ', 'La proposition ',
-    'Pièce reçue — ', 'Garde de parcours — ', DEBUT_NOTE_INFOS)
-#: Les notes du moteur écrites d'UN bloc : reconnues entières, jamais à leur
-#: début (« visite planifiée samedi avec le mari » est une note humaine).
+#: Les notes que le MOTEUR écrit d'UN bloc sur une étape. Aucune colonne ne
+#: dit qui a écrit ``RelanceEtape.note`` : la reconnaissance se fait ICI et
+#: nulle part ailleurs (``_note_de_la_personne``), sur la FORME COMPLÈTE de
+#: la phrase écrite — ``_marques_du_moteur`` ajoute celles des modules chargés
+#: plus tard et les phrases à variables.
 _NOTES_MOTEUR_ENTIERES = (
     NOTE_RELEVE_POINT_EAU, NOTE_FIN_DES_REVEILS, MOTIF_SUIVI_EN_PAUSE,
-    'visite planifiée', 'visite retirée', 'devis envoyé',
-    'reprise : déjà passée')
+    "Annulée : le dossier de subvention n'est plus « accordé ».",
+    'Prise dans la liste froide.', 'visite planifiée', 'visite retirée',
+    'devis envoyé', 'reprise : déjà passée')
+#: La partie VARIABLE d'une phrase du moteur : jamais de point, la phrase
+#: finit au sien — « … . Il préfère samedi » n'est donc plus cette phrase.
+_VARIABLE = '[^.]*'
 #: Mots de métier interne qu'aucune phrase servie ne reprend.
 _MOTS_INTERNES = re.compile(r'\b(touches?|cadences?)\b', re.IGNORECASE)
 #: La fin de validité d'un devis se dit à partir de ces jours avant (EX-15).
@@ -535,12 +532,15 @@ def _citer(debut, texte):
 
 @functools.cache
 def _marques_du_moteur():
-    """``(débuts, notes entières, libellés de réponse)`` — toutes les notes
-    que le code écrit lui-même sur une étape. Import tardif : ces modules
-    chargent le moteur entier."""
+    """``(notes entières, formes à variables, libellés de réponse)`` — toutes
+    les notes que le code écrit lui-même sur une étape, chacune dans sa forme
+    COMPLÈTE. Import tardif : ces modules chargent le moteur entier."""
+    from .cadence_filet import DEBUT_NOTE_INFOS_MANQUANTES
+    from .cadence_messages import RAISONS_ATTENTE
     from .cadence_placement import PLACEMENT_NOTE_PASSEE
     from .cadence_reponses import (
         NOTE_VISITE_ABANDONNEE, NOTES_DECISION_B2B, REPONSES_TOUCHE,
+        TYPES_PIECE_RECUE, _texte_validite_a_renouveler,
     )
     from .cadence_signaux import LIBELLE_DEMANDE_VISITE_CLIENT
     from .cadence_visite import (
@@ -549,18 +549,35 @@ def _marques_du_moteur():
     )
     from .leads_fusion import FUSION_TOUCHE_NOTE
 
-    debuts = _NOTES_MOTEUR + (
-        f'{LIBELLE_DEMANDE_VISITE_CLIENT}.',
-        f'{LIBELLE_DEMANDE_VISITE_CLIENT} : ',
-        'Prise dans la liste froide.')
     entieres = frozenset(_NOTES_MOTEUR_ENTIERES + (
         PLACEMENT_NOTE_PASSEE, NOTE_VISITE_ABANDONNEE, FUSION_TOUCHE_NOTE,
         NOTE_CONFIRMATION_VISITE_FAITE, NOTE_DEVIS_APRES_VISITE,
-        NOTE_RETOUR_SANS_DEVIS))
+        NOTE_RETOUR_SANS_DEVIS,
+    ) + tuple(f'Rappel convenu — {raison[1]}' for raison in RAISONS_ATTENTE))
+    # La validité à renouveler : la phrase même du moteur, ses trois
+    # variables (référence, deux dates) remplacées par leur motif.
+    validite = re.escape(_texte_validite_a_renouveler(
+        'REFERENCE', datetime.date(2000, 2, 1), datetime.date(2000, 4, 3)))
+    for variable, motif in (('REFERENCE', r'\S+'), ('01/02', r'\d\d/\d\d'),
+                            ('03/04', r'\d\d/\d\d')):
+        validite = validite.replace(re.escape(variable), motif)
+    e = re.escape
+    formes = re.compile('|'.join(f'(?:{forme})' for forme in (
+        rf'Posée automatiquement : {_VARIABLE}\.'
+        rf'(?: {e(DEBUT_NOTE_INFOS_MANQUANTES)}{_VARIABLE}\.)?',
+        rf'Posée : {_VARIABLE}\.',
+        rf'{e(DEBUT_NOTE_INFOS)}{_VARIABLE}\.',
+        rf'{e(LIBELLE_DEMANDE_VISITE_CLIENT)}(?: : {_VARIABLE})?\.',
+        rf'Suite posée par {_VARIABLE}\.',
+        validite,
+    )), re.DOTALL)
     reponses = sorted(
         {spec['note'] for spec in REPONSES_TOUCHE.values()}
-        | set(NOTES_DECISION_B2B.values()), key=len, reverse=True)
-    return debuts, entieres, tuple(reponses)
+        | set(NOTES_DECISION_B2B.values())
+        | {f'Pièce reçue — {piece.lower()}'
+           for piece in TYPES_PIECE_RECUE.values()},
+        key=len, reverse=True)
+    return entieres, formes, tuple(reponses)
 
 
 def _annulee_par_le_moteur(etape):
@@ -572,14 +589,24 @@ def _annulee_par_le_moteur(etape):
 
 def _note_de_la_personne(etape):
     """Ce qu'une PERSONNE a écrit dans la note de l'étape, entier ; ``''``
-    pour une note du moteur. Une réponse typée (« Client joint au téléphone
-    — il rappelle jeudi ») ne garde que sa note libre. Le sens des mots n'y
-    change rien : « Il touche son salaire le 5 » est une note humaine."""
+    pour une note du moteur.
+
+    RÈGLE DE FOND — dans le doute, la note est HUMAINE et elle est servie :
+    une note du moteur affichée par erreur est un défaut mineur, une note de
+    personne cachée est un bloquant. Une note n'est donc « du moteur » que si
+    elle correspond à la FORME COMPLÈTE de la phrase que le code écrit —
+    égalité stricte, ou expression ancrée au début ET à la fin, construite à
+    partir de la constante et de ses variables — JAMAIS à son début.
+
+    Une réponse typée (« Client joint au téléphone — il rappelle jeudi »,
+    « Pièce reçue — facture — il envoie le verso jeudi ») ne garde que sa
+    note libre. Le sens des mots n'y change rien : « Il touche son salaire
+    le 5 » est une note humaine."""
     note = (etape.note or '').strip()
     if not note or _annulee_par_le_moteur(etape):
         return ''
-    debuts, entieres, reponses = _marques_du_moteur()
-    if note in entieres or note.startswith(debuts):
+    entieres, formes, reponses = _marques_du_moteur()
+    if note in entieres or formes.fullmatch(note):
         return ''
     for libelle in reponses:
         if note == libelle:

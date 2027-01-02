@@ -1587,6 +1587,7 @@ class NoteDeLaPersonneTests(MontantDuDevisTests):
         from apps.crm.cadence_filet import (
             DEBUT_NOTE_INFOS, NOTE_RELEVE_POINT_EAU,
         )
+        from apps.crm.cadence_reponses import _texte_validite_a_renouveler
         from apps.crm.cadence_signaux import LIBELLE_DEMANDE_VISITE_CLIENT
 
         directeur = self._compte(self.company, 'Directeur')
@@ -1609,6 +1610,15 @@ class NoteDeLaPersonneTests(MontantDuDevisTests):
         reportee = notee('Rappeler après la paie', nb_reports=2)
         entiere = notee(longue)
         commence_comme = notee('visite planifiée samedi avec le mari')
+        # Le DÉBUT d'une phrase du moteur ne suffit jamais : servies entières.
+        debuts = [notee(note) for note in (
+            'La proposition est trop chère, il veut moins de panneaux',
+            'Le client a demandé une visite. Il préfère samedi',
+            'Rappel demandé le soir, après 19 h',
+            'Mise en veille à sa demande, il rappelle en mars',
+            'Posée automatiquement par erreur, à revoir avec lui',
+            'Rappel convenu — sa sœur décide',
+        )]
         moteur = [notee(note) for note in (
             'Posée automatiquement : aucune autre relance ouverte.',
             'Posée : créneau d’appel convenu avec le client.',
@@ -1616,9 +1626,11 @@ class NoteDeLaPersonneTests(MontantDuDevisTests):
             f'{LIBELLE_DEMANDE_VISITE_CLIENT} : samedi matin.',
             f'{LIBELLE_DEMANDE_VISITE_CLIENT}.',
             NOTE_RELEVE_POINT_EAU,
-            'Rappel convenu — accord de la banque',
-            'La proposition DEV-1 expire le 05/01, avant la décision '
-            'attendue le 09/01 : prévenez le client',
+            'Rappel convenu — La direction / le comité',
+            _texte_validite_a_renouveler(
+                'DEV-2701-0007', datetime.date(2027, 1, 5),
+                datetime.date(2027, 1, 9)),
+            'Suite posée par Meryem.',
             'Prise dans la liste froide.',
             'visite planifiée : le devis se prépare après la visite',
         )]
@@ -1641,6 +1653,10 @@ class NoteDeLaPersonneTests(MontantDuDevisTests):
         for pk in moteur:
             self.assertIsNone(lignes[pk]['note_personne'],
                               RelanceEtape.objects.get(pk=pk).note)
+        for pk in debuts:
+            self.assertEqual(lignes[pk]['note_personne'], {
+                'texte': RelanceEtape.objects.get(pk=pk).note,
+                'report': False})
         self.assertEqual(
             self._lire(ailleurs)[0][ailleurs_pk]['note_personne'],
             {'texte': 'Note de l’autre société', 'report': False})
@@ -1660,32 +1676,70 @@ class NoteDeLaPersonneTests(MontantDuDevisTests):
                 note='Client joint au téléphone — il rappelle jeudi'),
             {'texte': 'il rappelle jeudi', 'report': False})
         self.assertIsNone(lue(statut=A.FAIT, note='Pièce reçue — facture'))
+        self.assertEqual(
+            lue(statut=A.FAIT,
+                note='Pièce reçue — facture — il envoie le verso jeudi'),
+            {'texte': 'il envoie le verso jeudi', 'report': False})
         self.assertIsNone(lue(statut=A.FAIT, note='annulée — fusion de fiches'))
 
-    def test_chaque_note_ecrite_par_le_code_est_reconnue(self):
-        """Toute constante de note du moteur et tout libellé de réponse typée
-        rend ``None`` : une note ajoutée au code sans passer ici casse."""
+    def test_chaque_note_du_moteur_entiere_et_jamais_a_son_debut(self):
+        """PROPRIÉTÉ — pour chaque note que le code écrit : la note exacte
+        rend ``None`` ET la même note suivie d'un texte humain est servie,
+        entière. Une note ajoutée au code sans passer ici casse."""
         from apps.crm import (
-            cadence_filet, cadence_placement, cadence_reponses, cadence_visite,
-            file_suivi, leads_fusion,
+            cadence_filet, cadence_messages, cadence_placement,
+            cadence_reponses, cadence_signaux, cadence_visite, file_suivi,
+            leads_fusion, liste_froide, suite_choisie,
         )
+        visite = cadence_signaux.LIBELLE_DEMANDE_VISITE_CLIENT
         notes = [
             cadence_filet.NOTE_RELEVE_POINT_EAU,
             cadence_filet.NOTE_FIN_DES_REVEILS,
             cadence_filet.MOTIF_SUIVI_EN_PAUSE,
-            cadence_filet.DEBUT_NOTE_INFOS + 'facture.',
+            cadence_filet.DEBUT_NOTE_INFOS + 'facture, adresse.',
+            'Posée automatiquement : aucune autre relance ouverte.',
+            ('Posée automatiquement : aucune autre relance ouverte. '
+             f'{cadence_filet.DEBUT_NOTE_INFOS_MANQUANTES}facture, adresse.'),
+            'Posée automatiquement : visite technique planifiée.',
+            'Posée : créneau d’appel convenu avec le client.',
+            'Posée : pièce reçue du client (facture).',
+            "Annulée : le dossier de subvention n'est plus « accordé ».",
+            f'{visite}.', f'{visite} : samedi matin ou lundi 10 h.',
+            'Suite posée par Meryem.',
+            'Prise dans la liste froide.',
+            cadence_reponses._texte_validite_a_renouveler(
+                'DEV-2701-0007', datetime.date(2027, 1, 5),
+                datetime.date(2027, 1, 9)),
             cadence_placement.PLACEMENT_NOTE_PASSEE,
             cadence_reponses.NOTE_VISITE_ABANDONNEE,
             cadence_visite.NOTE_DEVIS_APRES_VISITE,
             cadence_visite.NOTE_RETOUR_SANS_DEVIS,
             cadence_visite.NOTE_CONFIRMATION_VISITE_FAITE,
             leads_fusion.FUSION_TOUCHE_NOTE,
+            'visite planifiée', 'visite retirée', 'devis envoyé',
+            'reprise : déjà passée',
+            *[f'Rappel convenu — {raison[1]}'
+              for raison in cadence_messages.RAISONS_ATTENTE],
             *[spec['note'] for spec in cadence_reponses.REPONSES_TOUCHE.values()],
             *cadence_reponses.NOTES_DECISION_B2B.values(),
+            *[f'Pièce reçue — {piece.lower()}'
+              for piece in cadence_reponses.TYPES_PIECE_RECUE.values()],
         ]
+        # Les phrases écrites en dur ailleurs existent toujours telles quelles.
+        import inspect
+        self.assertIn("'Prise dans la liste froide.'",
+                      inspect.getsource(liste_froide))
+        self.assertIn("f'Suite posée par {auteur}.'",
+                      inspect.getsource(suite_choisie))
+
+        def lue(note):
+            return file_suivi.note_personne(RelanceEtape(
+                statut=RelanceEtape.Statut.FAIT, nb_reports=0, note=note))
         for note in notes:
             with self.subTest(note=note):
-                self.assertIsNone(file_suivi.note_personne(RelanceEtape(
-                    statut=RelanceEtape.Statut.FAIT, nb_reports=0, note=note)))
+                self.assertIsNone(lue(note))
+                suivie = f'{note}. Il préfère samedi'
+                self.assertEqual(lue(suivie),
+                                 {'texte': suivie, 'report': False})
 
     test_le_montant_pour_qui_lit_les_ventes_absent_sinon = None

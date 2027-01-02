@@ -78,8 +78,8 @@
       "jusqu_a": "2026-10-01T10:00:00+01:00"
     },
     "phrase": {
-      "code": "note",
-      "texte": "Note : « Pièce reçue — facture »"
+      "code": "ordinaire",
+      "texte": "Message de suivi du devis."
     },
     "file": {
       "lignes_retirees": [418],
