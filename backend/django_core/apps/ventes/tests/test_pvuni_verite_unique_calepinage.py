@@ -1114,6 +1114,22 @@ class ApercuDeuxTaillesTest(_ecart.BaseApiCalepinage):
                                 self._apercu(imposes=self.sans, imposes_avec=self.avec), 'sans')})
         self.assertEqual(lus, dict.fromkeys(lus, lus['sans batterie simulée : PDF']))
 
+    def test_l96f5_la_carte_tailles_d_un_brouillon_range_avant_la_regle_relit_son_etude(self):
+        """L96F-5 — la carte « Tailles » lisait l'étude RANGÉE (5 538) à côté de la tuile calculée en direct (5 814).
+        À la lecture, l'étude périmée d'un BROUILLON est rafraîchie ; un devis envoyé garde la sienne."""
+        journees = self._document()  # l'étude rangée avant la simulation : douze journées types
+        self.journees = Devis.objects.get(pk=self.devis.pk).etude_params['etude_horaire_sans']
+        lecture_pose, lecture_devis, _batterie = self._simulation_sans_batterie()
+        with lecture_pose, lecture_devis:
+            range_avant = Devis.objects.get(pk=self.devis.pk).etude_params
+            Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+            self.assertEqual(self._carte_tailles(), journees)
+            self.assertEqual(Devis.objects.get(pk=self.devis.pk).etude_params, range_avant)
+            Devis.objects.filter(pk=self.devis.pk).update(statut='brouillon')
+            carte = self._carte_tailles()
+            self.assertGreater(carte, journees)
+            self.assertEqual(carte, self._economie(self._apercu(imposes=self.sans, imposes_avec=self.avec), 'sans'))
+
     def test_d_acal_416_brouillon_un_seul_calcul_sans_batterie_a_l_apercu_au_pdf_et_sur_la_carte_du_lead(self):
         """D-ACAL-416 (L93K-4) — la colonne « sans batterie » d'un brouillon à deux options lit la simulation heure par
         heure du calepinage, comme un devis sans batterie : l'aperçu de l'éditeur, le PDF et la carte du lead disent

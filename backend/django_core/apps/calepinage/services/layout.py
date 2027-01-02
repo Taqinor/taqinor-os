@@ -55,6 +55,8 @@ from core.events import pose_enregistree
 #:   haut numéro de module jamais attribué par pan, TENUE DE COMPTE de
 #:   l'atelier (aucun module, aucun chiffre) ; elle ne bouge qu'avec un retrait
 #:   de modules, déjà versionné par ``zones``.
+#: * ``memoireNumerotation`` — ACAL1720 (D-ACAL-427) : les numéros des places
+#:   quittées d'un pan câblé à la main, même tenue de compte.
 #:
 #: ``pin`` n'y est PAS : un recentrage de l'épingle est versionné (D-ACAL-13).
 CLES_VOLATILES = (
@@ -63,6 +65,7 @@ CLES_VOLATILES = (
     'zones[].geometry.solarAccess.computedAt',
     'consumption.source.saisi_le',
     'plafondsNumerotation',
+    'memoireNumerotation',
 )
 
 _ALIAS_PANS = ('zones', 'areas', 'pans')
@@ -268,15 +271,45 @@ def avec_plafonds_gardes(remplace, entrant):
         plafond = max(anciens.get(pan, 0), neufs.get(pan, 0))
         if plafond > poses.get(pan, 0):
             plafonds[pan] = plafond
-    if plafonds == entrant.get(CLE_PLAFONDS_NUMEROTATION) or (
-            not plafonds and CLE_PLAFONDS_NUMEROTATION not in entrant):
+    tenue = {CLE_PLAFONDS_NUMEROTATION: plafonds, CLE_MEMOIRE_NUMEROTATION: _memoire_gardee(remplace, entrant)}
+    if all(valeur == entrant.get(cle) or (not valeur and cle not in entrant) for cle, valeur in tenue.items()):
         return entrant
     sortie = copy.deepcopy(entrant)
-    if plafonds:
-        sortie[CLE_PLAFONDS_NUMEROTATION] = plafonds
-    else:
-        sortie.pop(CLE_PLAFONDS_NUMEROTATION, None)
+    for cle, valeur in tenue.items():
+        if valeur:
+            sortie[cle] = valeur
+        else:
+            sortie.pop(cle, None)
     return sortie
+
+
+#: ACAL1720 (D-ACAL-427) — la clé racine des numéros des places quittées
+#: (même nom que ``roofPro11/numerotation.ts::CLE_MEMOIRE``).
+CLE_MEMOIRE_NUMEROTATION = 'memoireNumerotation'
+
+
+def _memoire_gardee(remplace, entrant):
+    """``{pan: {emplacement: numéro}}`` d'``entrant`` quand il remplace
+    ``remplace`` : sa mémoire, complétée de celle du document remplacé (le
+    plus récent, qui fait foi à place égale), pour les seuls pans d'``entrant``
+    et sans aucun numéro qu'``entrant`` pose (un numéro posé n'est pas une
+    place quittée)."""
+    poses = {}
+    for zone in next((entrant[a] for a in _ALIAS_PANS if isinstance(entrant.get(a), list)), []):
+        if isinstance(zone, dict) and isinstance(zone.get('id'), str) and isinstance(zone.get('geometry'), dict):
+            panneaux = zone['geometry'].get('panels')
+            poses.setdefault(zone['id'], set()).update(
+                p.get('n') for p in (panneaux if isinstance(panneaux, list) else ()) if isinstance(p, dict))
+    memoire = {}
+    for document in (entrant, remplace):
+        lue = document.get(CLE_MEMOIRE_NUMEROTATION) if isinstance(document, dict) else None
+        for pan, places in (lue.items() if isinstance(lue, dict) else ()):
+            if pan not in poses or not isinstance(places, dict):
+                continue
+            memoire.setdefault(pan, {}).update({
+                place: n for place, n in places.items()
+                if isinstance(n, int) and not isinstance(n, bool) and n >= 1 and n not in poses[pan]})
+    return {pan: dict(sorted(places.items(), key=lambda p: p[1])) for pan, places in sorted(memoire.items()) if places}
 
 
 def _est_nombre(valeur):

@@ -35,6 +35,7 @@ CLASSEMENT_RACINE = {
     'activeAreaId': VOLATILE,
     'scene': VOLATILE,
     'plafondsNumerotation': VOLATILE,  # suite ACAL1720 : tenue de compte des numéros
+    'memoireNumerotation': VOLATILE,  # D-ACAL-427 : numéros des places quittées d'un pan câblé à la main
     'zones': IMPRIMEE,
     'result': IMPRIMEE,
     'scenario': IMPRIMEE,

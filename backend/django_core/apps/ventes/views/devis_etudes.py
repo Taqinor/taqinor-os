@@ -67,6 +67,12 @@ class DevisEtudesActionsMixin:
         try:
             # L93J-2 — l'étude, la batterie et les tailles relisent la simulation du même calepinage : une fois.
             with une_publication_par_dossier():
+                if devis.statut == 'brouillon':
+                    # L96F-5 — l'étude rangée d'un BROUILLON, périmée (rangée avant une règle, ou avant la simulation
+                    # du calepinage), est relue ici : la carte dit le chiffre de la tuile. Jamais un envoyé ni un signé.
+                    from ..domain.etudes import rafraichir_etudes_du_devis
+                    rafraichir_etudes_du_devis(devis)
+                    devis.refresh_from_db(fields=['etude_params'])
                 data = build_quote_data(devis, {'pdf_mode': 'full'})
                 bloc = deriver(devis, data)
         except Exception:  # noqa: BLE001 — un écran d'édition ne tombe jamais (D-ENF22-BLE001)
