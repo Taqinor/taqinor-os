@@ -5,7 +5,7 @@ approbateur désigné, droit ``approuver_demande_achat``) : c'est lui qui refuse
 au moment de décider. Ce module répond à la même question AVANT le geste, sans
 effet de bord (ni ligne de journal, ni exception), pour que la file ne montre
 que ce que le compte peut décider. Le test croisé
-``tests_approbations.TestDroitEgalDecision`` prouve, rôle par rôle et source
+``tests_approbations_l5.TestDroitEgalDecision`` prouve, rôle par rôle et source
 par source, que les deux réponses sont la même.
 
 Une seule requête par source, plus une lecture des réglages : le nombre de

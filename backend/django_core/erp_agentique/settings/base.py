@@ -1119,6 +1119,7 @@ SPECTACULAR_SETTINGS = {
         'SourcePertesEnum': 'apps.calepinage.services.pertes_politique.SOURCES_ADMISES',
         # Clés de `_SOURCE_LOADERS` (déjà triées : le ChoiceField les trie).
         'SourceApprobationEnum': 'apps.reporting.approbations._SOURCE_LOADERS',
+        'SourceBoiteApprobationsEnum': 'apps.reporting.approbations.SOURCES',
         'TypeInstallationLeadEnum': 'apps.crm.models.Lead.TypeInstallation',
         'TypeInstallationChantierEnum':
             'apps.installations.models_installation.Installation.TypeInstallation',
@@ -1294,6 +1295,8 @@ CELERY_WORKER_CONCURRENCY = 2
 CELERY_TASK_ROUTES = {
     'ventes.generate_devis_pdf': {'queue': 'interactive'},
     'ventes.generate_facture_pdf': {'queue': 'interactive'},
+    # TR-15 — la personne attend son courriel devant l'écran.
+    'authentication.envoyer_lien_mot_de_passe': {'queue': 'interactive'},
     # SCA41 — export xlsx volumineux déclenché par une action utilisateur → même
     # queue `interactive` que les rendus PDF (pilote de NTPLT29/30).
     'ventes.build_async_export': {'queue': 'interactive'},

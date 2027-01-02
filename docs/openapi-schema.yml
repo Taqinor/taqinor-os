@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5575, operations: 8463, components: 4368}
+counts: {paths: 5583, operations: 8471, components: 4376}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -483,6 +483,9 @@ operations:
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
+- post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
+- post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
+- post /api/django/auth/mot-de-passe-oublie/lien/ -> django_auth_mot_de_passe_oublie_lien_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
 - post /api/django/auth/sessions/{id}/revoke/ -> django_auth_sessions_revoke_create
@@ -2851,6 +2854,7 @@ operations:
 - post /api/django/reporting/approbations-en-attente/decider-en-masse/ -> django_reporting_approbations_en_attente_decider_en_masse_create
 - post /api/django/reporting/approbations-en-attente/decider-push/ -> django_reporting_approbations_en_attente_decider_push_create
 - post /api/django/reporting/approbations-en-attente/decider/ -> django_reporting_approbations_en_attente_decider_create
+- get /api/django/reporting/approbations-en-attente/demande_libre/{id}/pieces/{piece}/ -> django_reporting_approbations_en_attente_demande_libre_pieces_piece
 - get /api/django/reporting/approbations-en-attente/{source}/{id}/ -> django_reporting_approbations_en_attente_fiche
 - get /api/django/reporting/archive/chantier/{id}/ -> django_reporting_archive_chantier_retrieve
 - get /api/django/reporting/archive/client/{id}/ -> django_reporting_archive_client_retrieve
@@ -4761,6 +4765,9 @@ operations:
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
+- post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
+- post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
+- post /api/v1/auth/mot-de-passe-oublie/lien/ -> v1_auth_mot_de_passe_oublie_lien_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
 - post /api/v1/auth/sessions/{id}/revoke/ -> v1_auth_sessions_revoke_create
@@ -7084,6 +7091,7 @@ operations:
 - post /api/v1/reporting/approbations-en-attente/decider-en-masse/ -> v1_reporting_approbations_en_attente_decider_en_masse_create
 - post /api/v1/reporting/approbations-en-attente/decider-push/ -> v1_reporting_approbations_en_attente_decider_push_create
 - post /api/v1/reporting/approbations-en-attente/decider/ -> v1_reporting_approbations_en_attente_decider_create
+- get /api/v1/reporting/approbations-en-attente/demande_libre/{id}/pieces/{piece}/ -> v1_reporting_approbations_en_attente_demande_libre_pieces_piece
 - get /api/v1/reporting/approbations-en-attente/{source}/{id}/ -> v1_reporting_approbations_en_attente_fiche
 - get /api/v1/reporting/archive/chantier/{id}/ -> v1_reporting_archive_chantier_retrieve
 - get /api/v1/reporting/archive/client/{id}/ -> v1_reporting_archive_client_retrieve
@@ -10932,6 +10940,8 @@ components:
 - ChecklistTemplate
 - ChecklistTemplateRequest
 - ChoisirKitRequeteRequest
+- ChoisirMotDePasseReponse
+- ChoisirMotDePasseRequeteRequest
 - ChoixEnum
 - ChoixPhotosRequeteRequest
 - CibleTypeEnum
@@ -11260,6 +11270,8 @@ components:
 - DemandeInfoRequest
 - DemandeInscription
 - DemandeInscriptionStatutEnum
+- DemandeLienReponse
+- DemandeLienRequeteRequest
 - DemandeSignatureDocument
 - DemandeSignatureDocumentRoutageEnum
 - DemandeSignatureDocumentStatutEnum
@@ -11566,6 +11578,8 @@ components:
 - EtapePlanActiviteRequest
 - EtatActePublic
 - EtatConstateEnum
+- EtatDuLienReponse
+- EtatDuLienReponseEtatEnum
 - EtatEssaiRecetteEnum
 - EtatEtapeDemarrageEnum
 - EtatStockEnum
@@ -12011,6 +12025,7 @@ components:
 - LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienRequeteRequest
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
 - LigneAvoir
@@ -13841,6 +13856,7 @@ components:
 - SortieGroupeeServie
 - SoumettreDemandeRequest
 - SourceApprobationEnum
+- SourceBoiteApprobationsEnum
 - SourceEauEnum
 - SourceIrradianceEnum
 - SourcePertesEnum

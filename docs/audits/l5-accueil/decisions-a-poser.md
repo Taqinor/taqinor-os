@@ -94,6 +94,12 @@ Une règle écrite y répond déjà, ou aucune autre option sérieuse n'existe. 
   Dynamics au téléphone. Adresses : `recherche/SYNTHESE-RECHERCHE.md` § 3.3.
 - **Mots d'ambiance** : calme, net, rangé, franc, lumineux sur nuit.
 
+## D. Apparue en construisant (pas tranchée, rien n'a été changé)
+
+Les chiffres de relance CRM de l'accueil suivent ce que le rôle voit dans le CRM. « Commercial responsable » voit tous les
+leads, donc reçoit les relances de toute la société, alors que H3 dit « ceux de la personne » hors Directeur et
+Administrateur. Deux choix : garder (il dirige l'équipe), ou ne lui montrer que les siennes. Gardé tel quel en attendant.
+
 ## À dire en montrant les maquettes
 - « Approuver et envoyer » est une proposition : aujourd'hui, approuver une remise débloque l'envoi sans envoyer.
 - Une remise n'est pas encore une source de la boîte ; le seuil de 10 % de la fiche est un exemple.

@@ -2,13 +2,11 @@
 
 ## Reprendre ici (02/01/2027, session cloud)
 
-Branche `l5-accueil/campagne` (partie de `origin/main@6376250dd`, sans conflit avec `main` au 01/01 au soir). Régime :
+Branche `l5-accueil/campagne` (`main` du 02/01 fusionné dedans). Régime :
 EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822, **FERMÉE par le poste sans fusion** (une
 seule PR à la fois pour toute la campagne L5). Le poste la rouvre à son tour : 1827 (ventes lot 1), ventes lot 2, SAV,
 Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre.
 **Rien n'est fusionné, rien n'est en ligne.**
-
-`main` du 01/01 au soir est fusionné dans la branche, sans conflit.
 
 **LE PLUS URGENT, à fusionner seul si le poste le veut** : `0cd7be05af6e2c9e1d3ab7d0cb60b4110ced4131`, un seul commit posé
 directement sur `main` (`f719622de6`), deux fichiers serveur : une étape 2 ne se décide plus avant l'étape 1. Rien ne change à
@@ -40,7 +38,10 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
 8. Chaque ligne de la bande ouvre une liste de la même longueur (liens déduits du code) : relances en retard, relances du jour,
    visites (`/visites` montre aussi les visites closes du jour), tâches, approbations.
 9. Boîte (5C, 5E) : quatre onglets, fiche, « Approuvé · Annuler » 8 s, envoi à la fermeture, dialogue du Directeur.
-10. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
+10. À jouer, ajoutés le 02/01 : un technicien et un compte « Utilisateur » devant un document sans approbateur ; une note de frais
+    avec photo envoyée du téléphone, puis ouverte par le responsable avant de décider (le stockage de fichiers manque ici :
+    jamais vu en vrai) ; « 1.250 » en montant ; le Directeur sur sa propre demande d'achat ; demande complétée ⇒ avis.
+11. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 
 **CI** : verte sur `201f416954` (lots 1 et 2). Les lots 3 et 4 n'ont PAS passé la CI (PR fermée).
 
@@ -56,30 +57,17 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
 | Lots 1 à 4 | code, § 2 | sur la branche |
 
 ### 2. Le code sur la branche
-**Lots 1 et 2.** Serveur : le demandeur affiché d'une réquisition est son auteur ; celui d'une étape de circuit est
-l'initiateur ; le suppléant ne change plus la délégation reçue ; un fournisseur de chiffres en panne ne vide plus les
-pastilles ; le chiffre du calepinage a sa propre clé. Écran : les liens des relances ouvrent la boîte (avant : « page
-introuvable ») ; priorité « Urgente » ; erreurs avec « Réessayer » et le vrai message du serveur ; le lot dit la raison de
-chaque échec ; les pastilles d'un compte ne passent plus au compte suivant ; « Révoquer » suit la règle du serveur ;
-l'onglet Délégations s'ouvre pour un compte sans accès à la liste des comptes.
-**Lot 3.** L'écran d'arrivée choisi ne mène plus à une page interdite (E8) ; la file se relit sur place (A9, **à prouver à
-l'écran**) ; après un changement de filtre, « Approuver » ne ramène plus la liste de l'ancien filtre ; tests qui protègent
-la grille (E9 : mêmes tuiles, même ordre, trois profils ; E12 : chaque source en panne à son tour).
-Critique adverse du serveur : `critique-serveur-lot1.md` (aucun bloquant). Les lots 3 et 4 n'ont pas eu de critique à part ;
-l'orchestrateur a relu leurs différences.
-**Lot 4.** Écran : points 2 à 6 ci-dessus. Serveur : la boîte sert `sla_jours` (le seuil de retard de la société) ; tests
-neufs (ordre « urgence », un avis en panne ne bloque pas la décision, pour les quatre sources).
+Lots 1 à 4 : défauts corrigés et protégés par des tests (demandeurs affichés, liens des relances, erreurs avec « Réessayer »,
+pastilles d'un compte à l'autre, écran d'arrivée interdit, file relue sur place, tri par retard, seuil servi). Critique du serveur
+du lot 1 : `critique-serveur-lot1.md` ; les lots 3 et 4 n'ont été relus que par l'orchestrateur.
 **Défaut trouvé et corrigé au lot 4 : une étape 2 d'un circuit était visible et décidable avant l'étape 1.** Le moteur crée
 toutes les étapes en attente au démarrage et la boîte les montrait toutes ; approuver l'étape 2 passait. La boîte ne sert et
 ne décide plus que l'étape dont c'est le tour (groupes parallèles gardés). Le moteur lui-même reste à fermer par son
 propriétaire : ASEC98. Production jamais lue : on ne sait pas si c'est arrivé.
 
-Tests serveur joués ici sur Postgres 16 et Python 3.11, base construite depuis les modèles SANS les migrations. Les 5 échecs :
-trois veulent les migrations (`test_parquer_app` ×2, `test_makemigrations_notifications…`), un veut MinIO
-(`test_mandatory_attachment_allows…`), un lit des guillemets réécrits par un formateur de code (`test_startapp_erp`). Aucun
-n'a été rejoué sur `main` : la CI tranchera.
-Ordre des étapes, prouvé par exécution : ancien code, étape 2 approuvée (200) pendant que l'étape 1 attendait ; nouveau code,
-refus (404) et rien ne change. Remettre l'ancien code fait échouer les deux tests neufs.
+Tests serveur joués sur Postgres 16 et Python 3.11, base construite depuis les modèles SANS les migrations ni stockage de
+fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la CI tranchera) : `test_parquer_app` ×2,
+`test_makemigrations_notifications…`, `test_mandatory_attachment_allows…`, `test_startapp_erp`.
 
 **Lot 5, critique adverse des droits (01/01 au soir), par exécution :**
 | Constat | État |
@@ -92,12 +80,24 @@ refus (404) et rien ne change. Remettre l'ancien code fait échouer les deux tes
 | Trouvé en fusionnant : un responsable retournait SA suppléance vers un autre absent | corrigé, test rouge d'abord |
 | Trouvé à l'écran : un champ propre à la société (« motif ») n'arrivait jamais à celui qui décide | corrigé |
 | Une demande complétée ne prévenait personne | corrigé |
-| « Ma file » compte des approbations que le compte ne peut pas décider | ASEC101 |
+| « Ma file » compte des approbations que le compte ne peut pas décider | ASEC101 ; la branche n'y ajoute plus les demandes libres |
+
+**Relecture indépendante du 02/01 (poste Ventes), huit points vérifiés dans le code :**
+| Point | État |
+|---|---|
+| Un document sans approbateur désigné était décidable par tout compte interne | corrigé : même droit que la route de la GED (écrire dans les documents, document visible). Un technicien y a droit, là-bas aussi |
+| Montant « 1.250 » lu 1,25 MAD ; « 1 250 DH » non lu | corrigé : un montant incertain reste un texte |
+| Pièce jointe fermée à celui qui décide | corrigé, et « Nouvelle demande » permet d'en joindre une |
+| Achats et circuits décidés absents des onglets de suivi | l'écran le dit ; les servir : ACHT2038, ASEC102 |
+| L'achat du Directeur lui-même passait sans motif | corrigé dans la boîte ; route directe et séparation stricte : ACHT2037 |
+| Lot du moteur de circuits : ordre des étapes, propre demande du Directeur | PAS corrigé sur la branche (fichiers de `securite`, hors périmètre) : `circuits-et-ma-file.patch`, prêt et testé, règle ASEC98, ASEC100, ASEC101 |
+| Le suppléant et la demande de l'absent | le texte était faux, pas le code (§ 5) |
+| Chiffres de relance de « Commercial responsable » | à Reda : `decisions-a-poser.md` § D |
 
 | Contrôle joué ici le 02/01, lot 5 entier | Résultat |
 |---|---|
-| Suites `reporting`, `automation`, `notifications`, `records`, `core` | @@DJ@@ |
-| `vitest run`, tout l'écran | @@VI@@ |
+| Suites `reporting`, `automation`, `notifications`, `records`, `core`, `main` du 02/01 compris | 5 768 jouées, 5 échecs connus (plus bas) |
+| `vitest run` approbations, accueil, menu, api, reporting | 704 sur 704 ; tout l'écran : arrêté deux fois avant la fin, non établi |
 | Contrôle du schéma d'API en mode strict, migrations manquantes, toutes les gardes | sans erreur |
 
 ### 3. Attend le poste
@@ -120,8 +120,8 @@ Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par 
 ### 5. Choix pris seul (réversibles ; jamais des décisions de Reda)
 - Délégation : la posent, la changent et la retirent l'absent lui-même ou un administrateur. Un responsable ne le fait plus pour
   un tiers (il le pouvait avant la campagne) : c'était le moyen d'approuver sa propre demande par un complice.
-- Suppléance : le droit propre du suppléant passe d'abord ; pas de suppléant du suppléant ; il ne décide jamais la demande d'une
-  personne qu'il remplace. Sa propre demande depuis une notification de téléphone : refusée au Directeur, il l'ouvre dans la boîte.
+- Suppléance : le droit propre du suppléant passe d'abord ; pas de suppléant du suppléant ; il ne décide jamais, AU TITRE de la
+  suppléance, la demande d'une personne qu'il remplace ; s'il a déjà lui-même le droit de la décider, il le garde. Sa propre demande depuis une notification de téléphone : refusée au Directeur, il l'ouvre dans la boîte.
 - Étape de circuit lancée par le système : `demandeur` vide plutôt que la personne assignée.
 - Route `/approbations/<source>/<id>` : ouvre la boîte filtrée sur la source, sans ouvrir la ligne (la fiche sur place
   dépend de H10).
@@ -141,13 +141,12 @@ Non vérifié dans le code : l'historique « un rappel vous a été envoyé » d
 demandeur d'un circuit n'apprend jamais la réponse), ADOC203 (le second approbateur d'un document n'est jamais averti),
 ADEP110 (page interdite après un changement de société ; correctif prêt : `e8-bascule-societe.patch`), ADOC204, ADOC205,
 ACHT2036, ACHT2037 (suppléance et passe-outre du Directeur pour documents et achats), ASEC100, ASEC101, ACHT2038 et ASEC102
-(achats et circuits décidés absents des onglets de suivi), ASEC103 (un responsable n'ouvre pas le justificatif), ADEP111 (le
+(achats et circuits décidés absents des onglets de suivi), ADEP111 (le
 bandeau « Installer » couvre les formulaires au téléphone).
 **Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
 commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé « contrats »
 (`components/ApprobationsAttentionCard.jsx`) ; une connexion avec `?next=` laisse voir les favoris du compte précédent
 jusqu'au premier passage par l'accueil (`Login.jsx`, `PortailMotDePasse.jsx`) ; écran d'arrivée et reprise d'application
 encore communs aux comptes d'un même navigateur ; A13 (un seul rappel par jour) attend la mesure du volume par le poste.
-**Chez nous, pas fait** : joindre un fichier depuis « Nouvelle demande » (après ASEC103, sinon celui qui décide ne l'ouvre pas) ;
-la pastille du menu suit une décision avec 30 s de retard au plus (`useApprobationsCount.js`).
+**Chez nous, pas fait** : la pastille du menu suit une décision avec 30 s de retard au plus (`useApprobationsCount.js`).
 **Après décision** : tout est construit, hors achats et documents (ligne ci-dessus).

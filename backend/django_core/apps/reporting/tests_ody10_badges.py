@@ -33,7 +33,7 @@ from apps.visites.models import VisiteTerrain
 from apps.reporting.reports import (
     _badges_depuis_tuiles, _cle_app_depuis_provider, _valeur_de_badge,
 )
-from apps.reporting.tests_approbations import VuesBase
+from apps.reporting.tests_approbations_l5 import VuesBase
 
 User = get_user_model()
 
