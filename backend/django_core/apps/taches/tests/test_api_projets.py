@@ -995,6 +995,17 @@ class DecalerTests(_Base):
         self.assertEqual(Tache.objects.get(pk=faite.pk).jour_prevu, _j(2))
         self.assertEqual(Tache.objects.get(pk=tache.pk).reports, 0)
 
+    def test_reculer_rectifie_vers_le_jour_travaille_precedent(self):
+        """TT-41 : un lundi reculé d'un jour tombe sur le jour travaillé d'AVANT, jamais le lundi même."""
+        projet = fabriques.projet(self.u1)
+        lundi = _j(14 - timezone.localdate().weekday())
+        tache = fabriques.tache(self.u1, projet=projet, jour_prevu=lundi)
+        cible = lundi - datetime.timedelta(days=1)
+        attendu = max(jours_travailles_de(self.u1, cible - datetime.timedelta(days=10), cible))
+        self._api(self.u1).post(_url(f'projets/{projet.pk}/decaler/'), {'delta_jours': -1, 'apercu': False},
+                                format='json')
+        self.assertEqual(Tache.objects.get(pk=tache.pk).jour_prevu, attendu)
+
     def test_refus_quand_une_tache_passerait_avant_aujourd_hui(self):
         projet = fabriques.projet(self.u1)
         fabriques.tache(self.u1, projet=projet, jour_prevu=_j(0))
