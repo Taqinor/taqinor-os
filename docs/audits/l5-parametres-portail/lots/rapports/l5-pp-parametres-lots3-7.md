@@ -31,16 +31,23 @@ Reste hors lot : « Placeholders » est aussi écrit dans `SavParametresPage.jsx
 | D-PP-36 | pas construit ici : demande à Ventes dans `demande-ventes-gel-reglages-envoi.md` |
 | D-PP-37, 41 | six familles et « État du système », plus d'« Avancé » (la section devient « Calculs, chantiers et champs ») ; section interdite au rôle : cachée |
 | D-PP-38 | « Enregistrer » paraît au premier changement, dans une barre en bas de l'écran ; Statuts garde un bouton par liste modifiée |
-| D-PP-39 | fait partie des interrupteurs (D-PP-44) |
+| D-PP-39 | le code de signature n'a pas d'interrupteur ; exceptions ci-dessous |
 | D-PP-40 | huit sections suivent leur module : stock, supervision, checklists, étapes, documentation terrain, kits, automatisations, notifications |
 | D-PP-42 | aucun blocage propre au téléphone trouvé |
 | D-PP-43 | RIB, banque, rôle d'une personne, permissions d'un rôle : e-mail et notification aux Directeurs, 4 derniers chiffres du RIB seulement (`apps/parametres/alertes.py`) |
-| D-PP-44 | **pas construit** : une migration attend l'accord direct du fondateur dans cette session |
+| D-PP-44 | construit (TP-48, 50 à 54), accord direct du fondateur le 02/01/2027 : migration `parametres/0152_envois_client_coupes`, une colonne, vide par défaut |
 | D-PP-45, 48 | phrases ajoutées aux écrans |
 | D-PP-46 | équipes modifiées dans Équipe seulement ; archiver, réactiver et supprimer y ont été ajoutés |
 | D-PP-47 | accolade seule refusée ; un texte à `{lien}` part avec le vrai lien client |
 
 TP-02, champs « Jalon » : aucun ne dépasse à 390, 360 et 320 px sur cette branche (réglé par a23bc552).
+
+**Interrupteurs des messages** (« Ce que vos clients reçoivent »). Huit messages se coupent : relance de facture impayée, relevé du mois, rappel de rendez-vous, confirmation de devis accepté, livraison, étape de chantier, rappels de signature, accusé WhatsApp de publicité. Chaque code d'envoi lit `selectors.envoi_client_coupe` ; un test échoue si un interrupteur n'est lu nulle part.
+- Sans interrupteur sur cette page : rappel avant la date limite (0 jour le coupe), suivi SAV (réglages du SAV), code de lecture d'un devis et code de document (choisis pour chaque lien ou demande), lien de mot de passe (demandé par le client ; son envoi est dans `authentication/`, hors de notre périmètre).
+- Rendez-vous ou livraison coupés : l'équipe ne reçoit plus non plus le brouillon WhatsApp.
+- Relance coupée : niveau et date gardés. Remise en marche, chaque facture en retard reçoit son prochain niveau au passage suivant. Les niveaux « appel », « courrier » et « WhatsApp » donnent toujours une tâche à l'équipe.
+- Confirmation coupée : le vendeur garde sa copie, qui dit que le client n'a rien reçu.
+- Vérifié en vrai (Directeur, 1440 et 390 px) : couper, recharger, remettre. Aucun vrai e-mail envoyé.
 
 **À savoir**
 - Relance automatique du matin : elle n'a pas de requête, le lien vient donc de `PUBLIC_BASE_URL`. Sans ce réglage sur le serveur, le texte standard part, alors que l'aperçu montre le texte de la société. Non vérifiable ici.

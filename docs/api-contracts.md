@@ -450,6 +450,8 @@
     overrides:inconnu
 - frontend/src/api/parametresApi.js :: getUsageLimites -> /api/django/core/usage-limites
     genere_le:texte, ressources:inconnu
+- frontend/src/api/parametresApi.js :: reglerEnvoiClient -> /api/django/parametres/envois-clients
+    email_branche:inconnu, envois:inconnu, rappel_avant_echeance_jours:inconnu
 - frontend/src/api/parametresApi.js :: saveEmailTemplates -> /api/django/parametres/email-templates/bulk
     detail:texte, results:inconnu
 - frontend/src/api/parametresApi.js :: saveStatuts -> /api/django/parametres/statuts/bulk
