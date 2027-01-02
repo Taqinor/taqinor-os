@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5645, operations: 8535, components: 4460}
+counts: {paths: 5645, operations: 8535, components: 4458}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -9155,9 +9155,9 @@ query_params:
   get /api/django/reporting/reports/service/: export from sortie to
   get /api/django/reporting/reports/stock/: export from sortie to
   get /api/django/reporting/saved-reports/: ordering page page_size search
-  get /api/django/reporting/saved-reports/anciens/: ordering page page_size search
+  get /api/django/reporting/saved-reports/anciens/: ordering search
   get /api/django/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
-  get /api/django/reporting/saved-reports/destinataires/: ordering page page_size search
+  get /api/django/reporting/saved-reports/destinataires/: ordering search
   get /api/django/reporting/search/: q
   get /api/django/reporting/search/suggest/: q
   get /api/django/reporting/vitals/p75/: route
@@ -10048,9 +10048,9 @@ query_params:
   get /api/v1/reporting/reports/service/: export from sortie to
   get /api/v1/reporting/reports/stock/: export from sortie to
   get /api/v1/reporting/saved-reports/: ordering page page_size search
-  get /api/v1/reporting/saved-reports/anciens/: ordering page page_size search
+  get /api/v1/reporting/saved-reports/anciens/: ordering search
   get /api/v1/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
-  get /api/v1/reporting/saved-reports/destinataires/: ordering page page_size search
+  get /api/v1/reporting/saved-reports/destinataires/: ordering search
   get /api/v1/reporting/search/: q
   get /api/v1/reporting/search/suggest/: q
   get /api/v1/reporting/vitals/p75/: route
@@ -12477,7 +12477,6 @@ components:
 - PaginatedAdsTestLeadList
 - PaginatedAlarmeOnduleurList
 - PaginatedAlerteRappelList
-- PaginatedAncienEnvoiList
 - PaginatedAnnonceList
 - PaginatedAnnotationDocumentList
 - PaginatedAnnotationList
@@ -12788,7 +12787,6 @@ components:
 - PaginatedSafetyChecklistSlotList
 - PaginatedSalleVenteList
 - PaginatedSandboxEnvironmentList
-- PaginatedSavedReportDestinataireList
 - PaginatedSavedReportList
 - PaginatedSerieNommeeList
 - PaginatedServiceAccountList

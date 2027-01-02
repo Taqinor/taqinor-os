@@ -1,0 +1,45 @@
+diff --git a/backend/django_core/apps/roles/tests.py b/backend/django_core/apps/roles/tests.py
+index 6ae9e0afb02..545a72ad5e8 100644
+--- a/backend/django_core/apps/roles/tests.py
++++ b/backend/django_core/apps/roles/tests.py
+@@ -999,7 +999,9 @@ class CodesGrilleAppliquesTests(TestCase):
+         # (``users_voir`` le donne) : sans lui, le refus n'est pas celui du code.
+         scorecard = (b + ['installation_voir', 'users_voir'], (
+             'insights/technicien-scorecard/?export=xlsx',))
+-        sav = (b + ['sav_voir'], (
++        # Le revenu récurrent montre des prix de contrat : il exige en plus
++        # ``prix_vente_voir`` (D-ACAL-165).
++        sav = (b + ['sav_voir', 'prix_vente_voir'], (
+             'insights/sav-sla/?export=xlsx',
+             'insights/recurring-revenue/?export=xlsx',
+             # APFS4 — le pivot lit le jeu ``sav_tickets``.
+diff --git a/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py b/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py
+index 5e35e4a55c8..1806425460a 100644
+--- a/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py
++++ b/backend/django_core/apps/ventes/tests/test_adev9_devis_en_jeu.py
+@@ -147,6 +147,9 @@ class SignesEnVigueurParcoursTests(TestCase):
+         lead = Lead.objects.create(
+             company=self.company, nom='Lead ADEV46', stage=stages.SIGNED,
+             owner=self.user)
++        # D3 — la vélocité part du premier contact noté (pas de la création).
++        Lead.objects.filter(pk=lead.pk).update(
++            first_contacted_at=timezone.now())
+         self.v1 = make_devis(self.company, self.user, client, 'DEV-ADEV46-01')
+         Devis.objects.filter(pk=self.v1.pk).update(lead=lead)
+         self.api = APIClient()
+diff --git a/frontend/src/ui/module/listShellHeader.apx32.test.mjs b/frontend/src/ui/module/listShellHeader.apx32.test.mjs
+index 9bc5fbec9cd..332120f1993 100644
+--- a/frontend/src/ui/module/listShellHeader.apx32.test.mjs
++++ b/frontend/src/ui/module/listShellHeader.apx32.test.mjs
+@@ -94,7 +94,10 @@ test('(b) Calendrier et Carte rendent les mêmes états vide/chargement', () =>
+ test('(c) la balance âgée n’a plus de marge en style inline', () => {
+   const src = read('pages/reporting/BalanceAgeePage.jsx')
+   assert.doesNotMatch(src, /style=\{\{ marginBottom/)
+-  assert.match(src, /className="page-header mb-5"/)
++  // L5 Reporting (01/2027) : l'écran passe par l'en-tête UNIQUE de l'app, qui
++  // porte sa propre marge (même bascule que (e) pour la GED).
++  assert.match(src, /import \{ PageHeader \} from '\.\.\/\.\.\/ui\/PageHeader'/)
++  assert.match(src, /<PageHeader title="Balance âgée"/)
+ })
+ 
+ test('(d) ApprobationPage n’a plus un seul style inline en px', () => {

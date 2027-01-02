@@ -442,3 +442,7 @@ Voir la dernière ligne du journal ci-dessous.
   (20 fichiers de test neufs) : il n'accepte que des fichiers cités par une tâche COCHÉE. L5F952 les cite déjà tous ; essai local avec la case cochée : vert.
   Sans cette case, la PR sera rouge. Deux autres rouges propres à cette machine : `test_nightly_qa_scripts` (`pwsh` absent), `test_ci_guards` (mêmes
   2 échecs ici sur `origin/main`). Avec l'historique git complet, `check_forme_code.py` et `check_test_placement.py` tournent maintenant en local.
+- 02/01/2027 — première CI de la PR 1824 (`26f005396f`). Corrigé ici : `saved-reports/destinataires/` et `saved-reports/anciens/` rendent une liste simple et le
+  contrat le dit enfin. Trois tests HORS périmètre lisent l'ancien comportement : correctif prêt pour le BUREAU dans `tests-hors-perimetre.patch` (à appliquer avec
+  `git apply` puis à supprimer) — en-tête de la balance âgée (en-tête unique de l'app), `test_adev9_devis_en_jeu` (D3 : délai depuis le premier contact),
+  `apps/roles/tests.py` (le revenu récurrent exige `prix_vente_voir`). Sans ce correctif, `frontend-static` et deux lots de tests serveur restent rouges.

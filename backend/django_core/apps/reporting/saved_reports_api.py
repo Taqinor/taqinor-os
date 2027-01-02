@@ -424,7 +424,7 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
             'nom': serializers.CharField(),
             'email': serializers.EmailField(allow_blank=True),
             'telephone': serializers.CharField(allow_blank=True)}, many=True))
-    @action(detail=False, methods=['get'], url_path='destinataires')
+    @action(detail=False, methods=['get'], url_path='destinataires', pagination_class=None)
     def destinataires(self, request):
         """D16 — collègues internes qui ont une adresse ou un numéro."""
         collegues = get_user_model().objects.filter(
@@ -436,7 +436,7 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
         } for u in collegues if u.email or u.phone_number] if request.user.company else [])
 
     @extend_schema(request=None, responses=AncienEnvoi(many=True))
-    @action(detail=False, methods=['get'], url_path='anciens')
+    @action(detail=False, methods=['get'], url_path='anciens', pagination_class=None)
     def anciens(self, request):
         """D16 — anciens abonnements : toujours envoyés, en lecture seule."""
         visibles = RapportDefinition.objects.filter(
