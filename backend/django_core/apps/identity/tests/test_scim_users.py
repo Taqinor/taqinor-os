@@ -4,7 +4,10 @@ Garanties : jeton requis (401), scope société strict (slug≠société → 404
 création scopée société, désactivation (DELETE/active=false) qui révoque les
 sessions, jamais d'accès cross-tenant.
 """
+from datetime import timedelta
+
 from django.test import TestCase
+from django.utils import timezone
 
 from rest_framework.test import APIClient
 
@@ -90,9 +93,14 @@ class ScimUsersTests(TestCase):
 
     def test_l_annuaire_ne_desactive_jamais_le_dernier_directeur(self):
         """D-CHL5-95 — 409, rien n'est écrit et la session reste ; un Directeur
-        déjà inactif ou celui d'une autre société ne compte pas."""
+        déjà inactif, celui d'une autre société, celui dont l'accès est terminé ou
+        va finir et un compte client ne comptent pas."""
         UserFactory(company=self.company, role_legacy=CustomUser.ROLE_ADMIN, is_active=False)
         UserFactory(company=self.other, role_legacy=CustomUser.ROLE_ADMIN)
+        hier, demain = (timezone.localdate() + timedelta(days=j) for j in (-1, 1))
+        for reste in ({'acces_jusquau': hier}, {'acces_jusquau': demain},
+                      {'portee': CustomUser.PORTEE_PORTAIL_CLIENT}):
+            UserFactory(company=self.company, role_legacy=CustomUser.ROLE_ADMIN, **reste)
         for champs in ({'role_legacy': CustomUser.ROLE_ADMIN}, {'is_superuser': True}):
             cible = UserFactory(company=self.company, **champs)
             session = UserSession.objects.create(

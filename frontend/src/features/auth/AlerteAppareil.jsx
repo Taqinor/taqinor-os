@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Button, Card } from '../../ui'
-import { formatDateTime } from '../../lib/format'
+import { jourEtHeure } from './quandEnMots'
 
 /** TR-71 — ce qu'ouvre l'alerte « nouvel appareil » (`?alerte=<séance>`) : c'était moi, ou pas. */
 export default function AlerteAppareil({ appareil, occupe, onMoi, onPasMoi }) {
@@ -18,7 +18,7 @@ export default function AlerteAppareil({ appareil, occupe, onMoi, onPasMoi }) {
     corps = (
       <>
         <p className="text-sm">
-          <strong>{appareil.appareil}</strong>, le {formatDateTime(appareil.created_at)}. Était-ce vous ?
+          <strong>{appareil.appareil}</strong>, {jourEtHeure(appareil.created_at)}. Était-ce vous ?
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="destructive" className="min-h-11" loading={occupe} disabled={occupe} onClick={onPasMoi}>Ce n&apos;était pas moi</Button>

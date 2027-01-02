@@ -15,7 +15,7 @@ function Ligne({ role, choisi, onChoisir }) {
           choisi ? 'lg:bg-muted' : 'hover:bg-muted/50')}>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-foreground">{nomDuRole(role.nom)}</span>
-          {noms.length > 0 && <span className="block truncate text-xs text-muted-foreground">{noms.join(', ')}</span>}
+          {noms.length > 0 && <span className="block truncate text-[13px] text-muted-foreground">{noms.join(', ')}</span>}
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
@@ -47,7 +47,7 @@ export default function ListeRoles({ roles, choisi, onChoisir }) {
           {montrer && lignes(vides)}
         </>
       )}
-      <p className="px-3 pt-2 text-xs text-muted-foreground">
+      <p className="px-3 pt-2 text-[13px] text-muted-foreground">
         Un rôle dit ce qu&apos;une personne voit, fait, et ne fera jamais. Chaque personne a un seul rôle.
       </p>
     </nav>

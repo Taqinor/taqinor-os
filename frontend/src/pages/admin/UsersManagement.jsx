@@ -34,7 +34,7 @@ import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
   nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
-import { derniereConnexion, etatDuCompte } from './etatCompte'
+import { compteDesPersonnes, derniereConnexion, etatDuCompte } from './etatCompte'
 import { debloquerCompte, fermerAppareils, peutFermerAppareils, peutRetirerDoubleVerification, retirerDoubleVerification } from './gestesCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
 import { nomDuRole } from '../../lib/nomDuRole'
@@ -42,6 +42,12 @@ import { nomDuRole } from '../../lib/nomDuRole'
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
 // qu'il tait, est dit ici (jamais deux toasts pour une erreur).
 const signaler404 = (e, message) => { if (e?.response?.status === 404) toast.error(message) }
+
+// Fonction et e-mail restent cherchables et se remettent par « Colonnes » : huit colonnes coupaient l'écran.
+const COLONNES = {
+  order: ['username', 'role', 'last_login', 'totp_enabled', 'is_active', 'poste', 'email'],
+  hidden: { poste: true, email: true }, pinned: {}, widths: {},
+}
 
 // Teinte de pastille dérivée du nom de rôle (admin → ambre, responsable →
 // violet, sinon vert) — purement visuel, ne change rien à la sémantique RBAC.
@@ -333,10 +339,10 @@ export default function UsersManagement() {
     return askConfirm({
       title: seul ? `Désactiver le compte ${de(nomDe(comptes[0]))} ?` : `Désactiver ${comptes.length} comptes ?`,
       description: (seul
-        ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place.'
-        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place.`) + suite,
-      confirmLabel: 'Désactiver',
-      cancelLabel: 'Annuler',
+        ? 'Cette personne est déconnectée tout de suite de tous ses appareils et ne peut plus se connecter. Les clés d\'accès qu\'elle a créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu\'elle a enregistré reste en place, à son nom. Vous pouvez le réactiver : la personne devra alors se reconnecter.'
+        : `${comptes.map(nomDe).join(', ')} : ces personnes sont déconnectées tout de suite de tous leurs appareils et ne peuvent plus se connecter. Les clés d'accès qu'elles ont créées (Paramètres, « API & Webhooks ») ne répondent plus. Ce qu'elles ont enregistré reste en place, à leur nom. Vous pouvez les réactiver : ces personnes devront alors se reconnecter.`) + suite,
+      confirmLabel: seul ? `Désactiver ${nomDe(comptes[0])}` : `Désactiver ${comptes.length} comptes`,
+      cancelLabel: seul ? 'Garder son compte' : 'Garder ces comptes',
       destructive: true,
     })
   }
@@ -417,8 +423,9 @@ export default function UsersManagement() {
           <span className="flex flex-wrap items-center gap-1.5">
             <span className="flex flex-col">
               <span className="font-medium text-foreground">{nomDe(u)}</span>
-              {nomDe(u) !== u.username && <span className="text-xs text-muted-foreground">{u.username}</span>}
-              {u.invitation && <span className="whitespace-normal text-xs text-muted-foreground">{phraseInvitation(u.invitation)}</span>}
+              {u.username === currentUsername ? <span className="text-[13px] text-muted-foreground">Vous</span>
+                : nomDe(u) !== u.username && <span className="text-[13px] text-muted-foreground">{u.username}</span>}
+              {u.invitation && <span className="whitespace-normal text-[13px] text-muted-foreground">{phraseInvitation(u.invitation)}</span>}
             </span>
             {u.is_protected && (
               <Badge tone="warning">Propriétaire protégé</Badge>
@@ -444,7 +451,7 @@ export default function UsersManagement() {
       accessor: (u) => u.last_login || '',
       cell: (_value, u) => {
         const { texte, alerte } = derniereConnexion(u)
-        return <span className={alerte ? 'whitespace-normal font-semibold text-foreground' : 'text-muted-foreground'}>{texte}</span>
+        return <span className={alerte ? 'whitespace-normal font-semibold text-foreground' : 'whitespace-normal text-muted-foreground'}>{texte}</span>
       },
     },
     {
@@ -452,7 +459,8 @@ export default function UsersManagement() {
       header: 'Double vérification',
       width: 150,
       searchable: false,
-      accessor: (u) => (u.totp_enabled == null ? '—' : u.totp_enabled ? 'Oui' : 'Non'),
+      accessor: (u) => (u.totp_enabled == null ? '—' : u.totp_enabled ? 'Active' : 'Absente'),
+      cell: (value, u) => <span className={u.totp_enabled ? 'font-medium text-success' : 'text-muted-foreground'}>{value}</span>,
     },
     {
       id: 'is_active',
@@ -475,7 +483,7 @@ export default function UsersManagement() {
       accessor: (u) => u.email || '',
       cell: (value) => value || '—',
     },
-  ], [])
+  ], [currentUsername])
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
@@ -784,6 +792,7 @@ export default function UsersManagement() {
             <DataTable
               data={FiltresComptes.retenir(users, filtre)}
               columns={columns}
+              initialColumnState={COLONNES}
               getRowId={(u) => u.id}
               loading={loading && users.length === 0}
               searchable
@@ -796,6 +805,11 @@ export default function UsersManagement() {
               emptyDescription="Aucun utilisateur ne correspond à cette recherche."
               aria-label="Liste des utilisateurs"
             />
+            {users.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {compteDesPersonnes(users)} Personne ne peut désactiver son propre compte.
+              </p>
+            )}
           </>
         )}
 

@@ -55,6 +55,7 @@ import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
 import { errorMessageFrom } from '../../lib/toast'
 import { mockMatchMedia } from '../../test/matchMedia'
+import { derniereConnexion } from './etatCompte'
 import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import referents from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 
@@ -609,7 +610,7 @@ describe('UsersManagement — DataTable (J145)', () => {
 
     expect(await screen.findByText(motif, { exact: false })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Désactiver le compte' }))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Désactiver' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Désactiver / }))
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/11/', { is_active: false }))
     await waitFor(() => {
       const ligne = [...container.querySelectorAll('table tbody tr')]
@@ -650,14 +651,14 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(apiMock.patch).not.toHaveBeenCalled()
 
     // Annuler n'écrit rien et ne dit rien.
-    await repondre(user, 'Annuler')
+    await repondre(user, /^Garder /)
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(apiMock.patch).not.toHaveBeenCalled()
     expect(succes).not.toHaveBeenCalled()
     expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
 
     await choisir(user, container, 'sami', 'Désactiver')
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est désactivé.', { id: 'etat-compte' }))
     expect(apiMock.patch.mock.calls).toEqual([['/users/11/', { is_active: false }]])
     expect(ligneDe(container, 'sami')).toHaveTextContent('Inactif')
@@ -692,7 +693,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     const { container } = renderPage()
     await screen.findAllByText('sami')
     await choisir(user, container, 'sami', 'Désactiver')
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(succes).not.toHaveBeenCalled()
@@ -714,7 +715,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(boite).toHaveTextContent('Karim Alami')
     expect(boite).toHaveTextContent('nour')
     expect(apiMock.patch).not.toHaveBeenCalled()
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.', { id: 'etat-compte' }))
     expect(apiMock.patch.mock.calls.map(([url]) => url).sort()).toEqual(['/users/11/', '/users/15/'])
   })
@@ -744,7 +745,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     fireEvent.change(fiche.querySelector('#edit-password2'), { target: { value: 'Nouveau-mdp-456!' } })
     await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
     await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
-    await repondre(user, 'Annuler')
+    await repondre(user, /^Garder /)
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(apiMock.post).not.toHaveBeenCalled()
     expect(apiMock.patch).not.toHaveBeenCalled()
@@ -753,7 +754,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     // une personne qui annule puis recommence met plus longtemps ; l'essai attend donc cette fenêtre.
     await new Promise((resolve) => setTimeout(resolve, 450))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }))
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
       '/users/11/', expect.objectContaining({ is_active: false })))
     await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.', { id: 'etat-compte' }))
@@ -794,7 +795,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     // Depuis la ligne : `api/axios` affiche déjà ce texte ; la page n'en ajoute pas un second.
     expect(errorMessageFrom(refus)).toBe(detail)
     await choisir(user, container, 'sami', 'Désactiver')
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(erreur).not.toHaveBeenCalled()
@@ -805,7 +806,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     const fiche = await screen.findByRole('dialog')
     await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
     await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
-    await repondre(user, 'Désactiver')
+    await repondre(user, /^Désactiver /)
     expect(await screen.findByText(detail)).toBeInTheDocument()
     erreur.mockRestore()
   })
@@ -1153,13 +1154,30 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     const { container } = renderPage()
     const karim = await ligneDe(container, 'karim')
     expect(karim.getByText('Jamais connecté')).toHaveClass('font-semibold')
-    expect(karim.getByText('Non')).toBeInTheDocument()
+    expect(karim.getByText('Absente')).toBeInTheDocument()
     expect((await ligneDe(container, 'hind')).getByText(/, il y a 120 jours$/)).toHaveClass('font-semibold')
     // Qui lit les comptes sans les gérer ne reçoit pas cette réponse : ni oui, ni non.
-    expect((await ligneDe(container, 'hind')).queryByText('Non')).toBeNull()
+    expect((await ligneDe(container, 'hind')).queryByText('Absente')).toBeNull()
     const nour = await ligneDe(container, 'nour')
-    expect(nour.getByText('Oui')).toBeInTheDocument()
+    expect(nour.getByText('Active')).toBeInTheDocument()
     expect(nour.queryByText(/il y a/)).toBeNull()
+  })
+
+  it('maquette Équipe : « Vous », dernière connexion en mots, et pas de colonne coupée', async () => {
+    const maintenant = new Date(2027, 0, 2, 12, 0)
+    const dit = (...d) => derniereConnexion({ last_login: new Date(...d).toISOString(), is_active: true }, maintenant.getTime()).texte
+    expect(dit(2027, 0, 2, 8, 42)).toBe('Aujourd\'hui, 08:42')
+    expect(dit(2027, 0, 1, 17, 20)).toBe('Hier, 17:20')
+    expect(dit(2026, 11, 28, 17, 20)).toBe('Lundi, 17:20')
+    expect(dit(2026, 11, 22, 9, 0)).toBe('22 décembre')
+    expect(dit(2025, 11, 22, 9, 0)).toMatch(/^22 décembre 2025, il y a/)
+    apiMock.get.mockResolvedValue({ data: [
+      { ...USERS[0], first_name: 'Reda', is_active: true }, NOUR, { ...NOUR, id: 21, username: 'karim', is_active: false },
+    ] })
+    const { container } = renderPage()
+    expect(await screen.findByText(/^3 personnes, dont 1 inactive\. Personne ne peut/)).toBeInTheDocument()
+    expect((await ligneDe(container, 'Reda')).getByText('Vous')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /Email/ })).toBeNull()
   })
   const ouvrirFiche = async (donnees = [USERS[0], NOUR]) => {
     apiMock.get.mockResolvedValue({ data: donnees })
@@ -1296,7 +1314,7 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     const boite = await screen.findByRole('alertdialog')
     expect(apiMock.post).not.toHaveBeenCalled()
     await user.click(within(boite).getByRole('button', { name: 'Retirer la double vérification' }))
-    expect(await within(fiche).findByText(/Double vérification : non/)).toBeInTheDocument()
+    expect(await within(fiche).findByText(/Double vérification : absente/)).toBeInTheDocument()
     expect(apiMock.post.mock.calls[0][0]).toBe('/users/20/retirer-double-verification/')
     expect(within(fiche).queryByRole('button', { name: 'Téléphone perdu' })).toBeNull()
     await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))

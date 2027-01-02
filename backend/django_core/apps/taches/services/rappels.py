@@ -301,15 +301,17 @@ def _resonner(tache):
     ops, poses = [], set(Rappel.objects.filter(tache=tache, statut=StatutRappel.EN_ATTENTE).values_list(
         'ancre', 'decalage_jours', 'heure'))
     envoyes = Rappel.objects.filter(company_id=tache.company_id, tache_id=tache.pk, statut=StatutRappel.ENVOYE)
-    for r in envoyes.exclude(ancre='').exclude(source=SourceRappel.REPETITION).order_by('-jour', 'pk'):
-        base, cle = getattr(tache, r.ancre), (r.ancre, r.decalage_jours, r.heure)
-        jour = base + datetime.timedelta(days=r.decalage_jours) if base is not None else None
-        if jour is None or cle in poses or jour <= r.jour or _passe(jour, r.heure):
+    lus = envoyes.exclude(ancre='').exclude(source=SourceRappel.REPETITION).order_by('-jour', 'pk').values_list(
+        'proprietaire_id', 'ancre', 'decalage_jours', 'heure', 'jour', 'source')  # des valeurs : rien n'est réécrit
+    for proprietaire_id, ancre, decalage, heure, sonne_le, source in lus:
+        base, cle = getattr(tache, ancre), (ancre, decalage, heure)
+        jour = base + datetime.timedelta(days=decalage) if base is not None else None
+        if jour is None or cle in poses or jour <= sonne_le or _passe(jour, heure):
             continue
         poses.add(cle)
         ops.append(op_creation('rappel', Rappel.objects.create(
-            company_id=r.company_id, proprietaire_id=r.proprietaire_id, tache=tache, ancre=r.ancre, jour=jour,
-            decalage_jours=r.decalage_jours, heure=r.heure, source=r.source)))
+            company_id=tache.company_id, proprietaire_id=proprietaire_id, tache=tache, ancre=ancre, jour=jour,
+            decalage_jours=decalage, heure=heure, source=source)))
     return ops
 
 

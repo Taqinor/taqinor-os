@@ -33,6 +33,7 @@ describe('Mes appareils, où mène l’alerte « nouvel appareil »', () => {
     api.post.mockResolvedValue({ data: {} })
     monter()
     expect(await screen.findByText('Cet appareil')).toBeInTheDocument()
+    expect(screen.getByText(/^Connecté mercredi 30 décembre.* à \d{2}:\d{2} · adresse 41\.0\.0\.1$/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Déconnecter Safari sur iPhone' }))
     expect(api.post).toHaveBeenCalledWith('/auth/sessions/2/revoke/')
     await waitFor(() => expect(screen.queryByText('Safari sur iPhone')).toBeNull())

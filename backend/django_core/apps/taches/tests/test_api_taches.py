@@ -1082,16 +1082,18 @@ class AttendreEtRecuTests(BaseApi):
             with self.subTest(jour=jour):
                 tache = fabriques.tache(self.u1, jour_prevu=jour)
                 reponse = self._post(f'taches/{tache.pk}/attendre/', {'en_attente_de': 'Lydec'})
+                message = 'Dis quand relancer : choisis une date.'
                 self.assertEqual((reponse.status_code, champs(reponse.json())),
-                                 (400, {'relancer_le': ['Dis quand relancer : choisis une date.']}))
+                                 (409, {'relancer_le': [message], 'detail': message, 'code': 'state_conflict'}))
                 self.assertEqual(_relue(tache).statut, StatutTache.A_FAIRE)
 
     def test_attendre_avec_une_date_passee_est_refuse(self):
         tache = fabriques.tache(self.u1)
         reponse = self._post(f'taches/{tache.pk}/attendre/',
                              {'en_attente_de': 'Lydec', 'relancer_le': _j(-1).isoformat()})
+        message = "Choisis aujourd'hui ou un jour à venir."
         self.assertEqual((reponse.status_code, champs(reponse.json())),
-                         (400, {'relancer_le': ["Choisis aujourd'hui ou un jour à venir."]}))
+                         (409, {'relancer_le': [message], 'detail': message, 'code': 'state_conflict'}))
 
     def test_attendre_pose_le_jour_de_relance_efface_l_heure_et_s_annule(self):
         tache = fabriques.tache(self.u1, jour_prevu=_j(1), heure_debut=datetime.time(9, 30))
