@@ -7,7 +7,7 @@ import NoterConfier from './NoterConfier'
 import { messageRefus } from './brouillonTouche'
 import { placerALecran } from './placerALecran'
 import suiviApi, { LONGUEUR_SIGNAL } from './suiviApi'
-import { noterSignalCree } from './signauxLigne'
+import { noterSignalCree, phraseServie } from './signauxLigne'
 
 const MODES = {
   remarque: {
@@ -16,13 +16,6 @@ const MODES = {
   decision: {
     question: 'Quelle décision demandez-vous ?', manque: 'Écrivez ce que vous voulez savoir.',
   },
-}
-
-/** Le refus du serveur : le message du champ quand il en sert un, sinon la phrase commune. */
-function refusDuSignal(err, champ) {
-  const donnees = err?.response?.data
-  const dit = [donnees?.[champ] ?? donnees?.erreurs?.[champ]].flat()[0]
-  return typeof dit === 'string' && dit ? dit : messageRefus(err)
 }
 
 /** Le champ, son compteur, « rien ne part au client », et l'envoi. Le formulaire est amené entier à l'écran. */
@@ -48,7 +41,7 @@ export function FormulaireSignal({ id, question, manque, bouton, champRefus, env
     try {
       await envoyer(propre)
     } catch (err) {
-      setRefus(refusDuSignal(err, champRefus))
+      setRefus(phraseServie(err, champRefus) || messageRefus(err))
       setOccupe(false)
     }
   }

@@ -18,9 +18,8 @@ function ageDe(creeLe) {
 
 function Demande({ signal, onTraitee }) {
   const [repond, setRepond] = useState(false)
-  const lead = signal.lead?.id ?? signal.lead
-  const nom = signal.lead_nom ?? signal.lead?.nom ?? `Fiche n° ${lead}`
-  const auteur = signal.auteur?.nom
+  const { lead, auteur_nom: auteur } = signal
+  const nom = signal.lead_nom ?? `Fiche n° ${lead}`
   const envoyer = async (reponse) => {
     await suiviApi.traiterSignal(signal.id, reponse)
     onTraitee(signal.id)
@@ -47,6 +46,8 @@ function Demande({ signal, onTraitee }) {
 export default function DecisionsAttendues() {
   const [demandes, setDemandes] = useState(null)
   const [incomplete, setIncomplete] = useState(false)
+  // Un serveur sans la route des signaux (404) : le bloc ne paraît pas.
+  const [absent, setAbsent] = useState(false)
   const [panne, setPanne] = useState(false)
   const [essai, setEssai] = useState(0)
   useEffect(() => {
@@ -54,17 +55,22 @@ export default function DecisionsAttendues() {
     suiviApi.signaux({ statut: 'ouvert', type: 'decision' })
       .then(({ data }) => {
         if (!actif) return
-        const liste = Array.isArray(data) ? data : data?.results
-        if (!liste) { setPanne(true); return }
+        const liste = data?.results
+        if (!Array.isArray(liste)) { setPanne(true); return }
         setDemandes(liste)
-        setIncomplete(Boolean(data.next))
+        setIncomplete(data.count > liste.length)
         setPanne(false)
       })
-      .catch(() => { if (actif) setPanne(true) })
+      .catch((err) => {
+        if (!actif) return
+        if (err?.response?.status === 404) setAbsent(true)
+        else setPanne(true)
+      })
     return () => { actif = false }
   }, [essai])
 
   const retirer = (id) => setDemandes((d) => d.filter((s) => s.id !== id))
+  if (absent) return null
   return (
     <Piece className="cs-bloc cs-bloc--equipe cs-decisions" data-testid="controle-decisions">
       <header className="cs-carte__tete"><h2 className="cs-carte__titre">Décisions attendues</h2></header>

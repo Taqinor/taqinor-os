@@ -645,7 +645,7 @@ describe('L5S-189 — « Numéro à corriger »', () => {
   })
 
   it('le refus se lit sous le champ, le formulaire reste ; au-delà de 500 signes, rien ne part', async () => {
-    const envoi = vi.spyOn(suiviApi, 'creerSignal').mockRejectedValue({ response: { data: { texte: ['Texte refusé.'] } } })
+    const envoi = vi.spyOn(suiviApi, 'creerSignal').mockRejectedValue({ response: { data: { erreurs: { texte: ['Texte refusé.'] } } } })
     monter()
     fireEvent.click(within(menu()).getByRole('button', { name: 'Numéro à corriger' }))
     fireEvent.change(within(formulaire()).getByRole('textbox'), { target: { value: 'x'.repeat(501) } })

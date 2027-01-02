@@ -45,11 +45,14 @@ vi.mock('../../features/sav/useDroitMetier', () => ({ default: (code) => droit(c
 import crmApi from '../../api/crmApi'
 import { toastError, toastSuccess } from '../../lib/toast'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
+import suiviApi from '../../features/crm/relances/suiviApi'
 
 // Les tests d'ACTION n'affichent qu'UNE ligne (sinon `getByRole('button')`
 // tombe sur deux boutons homonymes) ; la ligne reste celle du contrat, jamais
 // un objet retapé. Le test de LISTE, lui, sert l'exemple complet.
 beforeEach(() => {
+  // Une ligne ouverte lit les signaux de sa fiche : aucun ici.
+  vi.spyOn(suiviApi, 'signaux').mockResolvedValue({ data: { count: 0, results: [] } })
   crmApi.getRelanceEtapesDues.mockResolvedValue(
     { data: { count: 1, results: [PREMIERE] } })
   crmApi.getRelanceEtapeMessage.mockResolvedValue(reponseContrat('crm', 'relance_etape_message'))

@@ -40,15 +40,15 @@ function Numero({ numero, sansContact }) {
    servie (`phrase.texte`) la coupe à 68 signes : elle ne la remplace jamais ici. */
 const noteDuReport = (etape) => etape.note && <span dir="auto">Note du report : « {etape.note} »</span>
 
-/* L5S-188 — la ligne dit ce qui est ouvert sur elle, fermée ou non ; ouverte, elle dit le reste. */
+/* L5S-188 — la ligne dit ce qui vient d'être signalé ici, fermée ou non ; ouverte, elle dit le reste et lit les signaux. */
 export default function LigneDepliee({ etape, ouvert = true, sansAppel = false }) {
   const neufs = useSignauxCrees(etape)
-  const annonce = phraseOuverts(compteOuverts(etape, neufs))
+  const annonce = phraseOuverts(compteOuverts(neufs))
   return (
     <>
       {annonce && <p className="cs-ligne__motif" data-testid="signaux-ouverts">{annonce}</p>}
       {ouvert && <Detail etape={etape} sansAppel={sansAppel} />}
-      {ouvert && etape.lead && compteOuverts(etape, neufs).nombre > 0 && <SignauxFiche lead={etape.lead} crees={neufs} />}
+      {ouvert && etape.lead && !etape.exemple && <SignauxFiche lead={etape.lead} crees={neufs} />}
     </>
   )
 }

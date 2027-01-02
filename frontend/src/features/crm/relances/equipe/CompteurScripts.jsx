@@ -27,15 +27,20 @@ export default function CompteurScripts({ jours }) {
   useEffect(() => {
     let actif = true
     suiviApi.compteursScripts(depuis)
-      .then((r) => { if (actif) setLu({ depuis, scripts: r?.data?.scripts }) })
-      .catch(() => { if (actif) setLu({ depuis, panne: true }) })
+      .then((r) => { if (actif) setLu({ depuis, scripts: r?.data?.scripts, servi: r?.data?.depuis }) })
+      .catch((err) => {
+        if (actif) setLu({ depuis, [err?.response?.status === 404 ? 'absent' : 'panne']: true })
+      })
     return () => { actif = false }
   }, [depuis, tentative])
   const etat = lu && lu.depuis === depuis ? lu : null
+  // Un serveur sans la route des compteurs (404) : le bloc ne paraît pas.
+  if (etat?.absent) return null
+  const compteDepuis = etat?.servi ?? depuis
   return (
     <Piece className="cs-bloc cs-bloc--equipe" data-testid="controle-scripts">
       <header className="cs-carte__tete"><h2 className="cs-carte__titre">Script d’appel</h2></header>
-      <p className="cs-controle__nom">{depuis ? `Compté depuis le ${leJour(depuis)}, sans classer les personnes.` : 'Sans classer les personnes.'}</p>
+      <p className="cs-controle__nom">{compteDepuis ? `Compté depuis le ${leJour(compteDepuis)}, sans classer les personnes.` : 'Sans classer les personnes.'}</p>
       {!etat && <p className="text-sm">Chargement des compteurs…</p>}
       {etat?.panne && (
         <BlocPanne onReessayer={() => { setLu(null); setTentative((t) => t + 1) }}>Les compteurs du script ne sont pas arrivés.</BlocPanne>
@@ -47,7 +52,7 @@ export default function CompteurScripts({ jours }) {
           {etat.scripts.map((s) => (
             <li key={s.script_cle}>
               <b className="block">{nomDuScript(s.script_cle)}</b>
-              {compte(s.ouvertures, 'ouverture', 'ouvertures')} · {compte(s.appels_avec_script, 'appel noté script ouvert', 'appels notés script ouvert')}
+              {compte(s.ouvertures, 'ouverture', 'ouvertures')} · {compte(s.appels_notes, 'appel noté script ouvert', 'appels notés script ouvert')}
             </li>
           ))}
         </ul>

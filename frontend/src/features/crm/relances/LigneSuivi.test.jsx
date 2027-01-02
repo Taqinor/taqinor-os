@@ -1001,44 +1001,53 @@ describe('LigneSuivi — L5S-188 une remarque, une demande de décision', () => 
     expect(screen.queryByTestId('signaux-ouverts')).not.toBeInTheDocument()
   })
 
-  it('ce que le serveur sert se dit sur la ligne fermée ; champ absent : rien', () => {
-    monter({ signaux_ouverts: { nombre: 2, types: ['remarque', 'decision'] } })
-    expect(screen.getByTestId('signaux-ouverts')).toHaveTextContent('2 points ouverts : remarque, demande de décision.')
-    cleanup()
-    monter()
-    expect(screen.queryByTestId('signaux-ouverts')).not.toBeInTheDocument()
+  it('le refus servi sous `erreurs` se lit en phrase sous le champ', async () => {
+    vi.spyOn(suiviApi, 'creerSignal').mockRejectedValue({ response: { status: 400, data: { erreurs: { texte: ['Texte refusé.'] } } } })
+    ouvrirSignal('Laisser une remarque')
+    saisir('Texte')
+    enregistrer()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Texte refusé.')
   })
 })
 
 describe('LigneSuivi — L5S-188 la réponse se lit sur la ligne', () => {
   afterEach(() => vi.restoreAllMocks())
-  const SIGNAL = { id: 4, lead: 10, type: 'decision', texte: 'Remise ?', auteur: { id: 1, nom: 'Compte A' }, statut: 'traite', reponse: 'Non, parlez de la visite.', traite_par: { id: 2, nom: 'Compte B' } }
+  const SIGNAL = { id: 4, lead: 10, type: 'decision', type_libelle: 'Décision demandée', texte: 'Remise ?', auteur: 1, auteur_nom: 'Compte A', statut: 'traite', reponse: 'Non, parlez de la visite.', traite_par: 2, traite_par_nom: 'Compte B' }
+  const servis = (...results) => ({ data: { count: results.length, results } })
   const deplier = () => fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
 
-  it('rien d’ouvert : aucune lecture', () => {
+  it('ligne fermée : aucune lecture, rien sur les signaux', () => {
     const lire = vi.spyOn(suiviApi, 'signaux')
-    monter({ signaux_ouverts: { nombre: 0, types: [] } })
-    deplier()
+    monter()
     expect(lire).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('signaux-ouverts')).not.toBeInTheDocument()
     expect(screen.queryByTestId('signaux-ligne')).not.toBeInTheDocument()
   })
 
-  it('ligne ouverte : type, texte, auteur, réponse et qui a traité', async () => {
-    const lire = vi.spyOn(suiviApi, 'signaux').mockResolvedValue({ data: { results: [SIGNAL] } })
-    monter({ signaux_ouverts: { nombre: 1, types: ['decision'] } })
-    expect(lire).not.toHaveBeenCalled()
+  it('ligne ouverte : une lecture ; type servi, texte, auteur, réponse et qui a traité', async () => {
+    const lire = vi.spyOn(suiviApi, 'signaux').mockResolvedValue(servis(SIGNAL))
+    monter()
     deplier()
     const zone = await screen.findByTestId('signaux-ligne')
-    await waitFor(() => expect(zone).toHaveTextContent('Demande de décision de Compte A : Remise ?'))
+    expect(zone).toHaveTextContent('Décision demandée de Compte A : Remise ?')
     expect(zone).toHaveTextContent('Réponse : Non, parlez de la visite. (traité par Compte B)')
-    expect(lire.mock.calls[0][0]).toEqual({ lead: 10 })
+    expect(lire.mock.calls).toEqual([[{ lead: 10 }]])
+  })
+
+  it('ancien serveur (404) : rien, aucune erreur', async () => {
+    const lire = vi.spyOn(suiviApi, 'signaux').mockRejectedValue({ response: { status: 404 } })
+    monter()
+    deplier()
+    await waitFor(() => expect(lire).toHaveBeenCalled())
+    expect(screen.queryByTestId('signaux-ligne')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('panne de lecture : le message et « Réessayer », qui relit', async () => {
     vi.spyOn(suiviApi, 'signaux')
       .mockRejectedValueOnce(new Error('panne'))
-      .mockResolvedValue({ data: [SIGNAL] })
-    monter({ signaux_ouverts: { nombre: 1, types: ['decision'] } })
+      .mockResolvedValue(servis(SIGNAL))
+    monter()
     deplier()
     expect(await screen.findByRole('alert')).toHaveTextContent('la lecture n’est pas arrivée')
     fireEvent.click(within(screen.getByTestId('signaux-ligne')).getByRole('button', { name: 'Réessayer' }))

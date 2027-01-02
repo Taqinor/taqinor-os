@@ -373,7 +373,7 @@ describe('La pièce Contrôle en page entière', () => {
 
   let signaux
   beforeEach(() => {
-    signaux = vi.spyOn(suiviApi, 'signaux').mockResolvedValue({ data: [] })
+    signaux = vi.spyOn(suiviApi, 'signaux').mockResolvedValue({ data: { count: 0, results: [] } })
     servi = DONNEES
     crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [] } })
     crmApi.getControleSuivi.mockImplementation(({ liste, page, owner }) => {
@@ -392,7 +392,7 @@ describe('La pièce Contrôle en page entière', () => {
   const bouton = (zone, name) => within(zone).getByRole('button', { name })
   const listesLues = () => crmApi.getControleSuivi.mock.calls.map(([p]) => p).filter((p) => p.liste)
 
-  const DEMANDE = { id: 8, lead: 71, type: 'decision', texte: 'Remise ?', auteur: { id: 1, nom: 'Compte Auteur' }, statut: 'ouvert', created_at: `${decalerJour(aujourdhuiCasa(), -3)}T12:00:00Z` }
+  const DEMANDE = { id: 8, lead: 71, type: 'decision', texte: 'Remise ?', auteur: 1, auteur_nom: 'Compte Auteur', statut: 'ouvert', created_at: `${decalerJour(aujourdhuiCasa(), -3)}T12:00:00Z` }
   const decisions = async () => (await monterPage()) && screen.getByTestId('controle-decisions')
 
   it('L5S-188 aucune demande : « Aucune décision attendue »', async () => {
@@ -402,7 +402,7 @@ describe('La pièce Contrôle en page entière', () => {
   })
 
   it('L5S-188 fiche, texte, auteur, âge ; « Répondre » envoie la réponse et la demande part', async () => {
-    signaux.mockResolvedValue({ data: { results: [DEMANDE] } })
+    signaux.mockResolvedValue({ data: { count: 1, results: [DEMANDE] } })
     const traiter = vi.spyOn(suiviApi, 'traiterSignal').mockResolvedValue({ data: {} })
     const zone = await decisions()
     const ligne = await within(zone).findByTestId('decision-8')
@@ -416,6 +416,22 @@ describe('La pièce Contrôle en page entière', () => {
     expect(traiter.mock.calls).toEqual([[8, 'Non.']])
     expect(await within(zone).findByText('Aucune décision attendue')).toBeInTheDocument()
     traiter.mockRestore()
+  })
+
+  it('L5S-188 seul le responsable répond : le 403 servi se lit sous le champ ; ancien serveur : pas de bloc', async () => {
+    signaux.mockResolvedValue({ data: { count: 1, results: [DEMANDE] } })
+    const phrase = 'Seul le responsable de l’auteur répond.'
+    const traiter = vi.spyOn(suiviApi, 'traiterSignal').mockRejectedValue({ response: { status: 403, data: { erreurs: { reponse: phrase } } } })
+    const ligne = await within(await decisions()).findByTestId('decision-8')
+    await userEvent.click(bouton(ligne, 'Répondre'))
+    await userEvent.type(within(ligne).getByRole('textbox'), 'Non.')
+    await userEvent.click(bouton(ligne, 'Enregistrer la réponse'))
+    expect(await within(ligne).findByRole('alert')).toHaveTextContent(phrase)
+    traiter.mockRestore()
+    cleanup()
+    signaux.mockRejectedValue({ response: { status: 404 } })
+    await monterPage()
+    await waitFor(() => expect(screen.queryByTestId('controle-decisions')).not.toBeInTheDocument())
   })
 
   it('L5S-188 panne : le message et « Réessayer », jamais « aucune décision »', async () => {
@@ -1023,7 +1039,7 @@ describe('L5S-190 — le compteur du script d’appel', () => {
     expect(compteurs).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
     vue.unmount()
     compteurs.mockResolvedValue({
-      data: { scripts: [{ script_cle: 'cle_a', ouvertures: 12, appels_avec_script: 1 }, { script_cle: 'cle_b', ouvertures: 2 }] },
+      data: { scripts: [{ script_cle: 'cle_a', ouvertures: 12, appels_notes: 1 }, { script_cle: 'cle_b', ouvertures: 2 }] },
     })
     await page()
     await waitFor(() => expect(bloc()).toHaveTextContent('12 ouvertures · 1 appel noté script ouvert'))

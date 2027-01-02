@@ -1,17 +1,14 @@
-// L5S-188 — la ligne ouverte : les signaux de la fiche et les réponses. Lus seulement s'il y en a d'ouverts ou
-// si l'un vient d'être créé ici. Une lecture en panne se dit : ce qui était lu reste à l'écran.
+// L5S-188 — la ligne ouverte : les signaux de la fiche et les réponses, lus une fois à chaque ouverture. Une lecture
+// en panne se dit ; un serveur sans la route (404) n'affiche rien.
 import { useEffect, useState } from 'react'
 import suiviApi from './suiviApi'
 import { nomDuSignal } from './signauxLigne'
 
-const nomDe = (qui) => (typeof qui === 'string' ? qui : qui?.nom)
-
 function Signal({ signal }) {
-  const auteur = nomDe(signal.auteur)
-  const traitant = nomDe(signal.traite_par)
+  const { auteur_nom: auteur, traite_par_nom: traitant } = signal
   return (
     <li>
-      <b>{nomDuSignal(signal.type)}</b>
+      <b>{signal.type_libelle || nomDuSignal(signal.type)}</b>
       {auteur && <> de <bdi>{auteur}</bdi></>} : <span dir="auto">{signal.texte}</span>
       {signal.statut === 'traite' && (
         <p className="cs-signal__reponse">
@@ -32,22 +29,24 @@ export default function SignauxFiche({ lead, crees }) {
     suiviApi.signaux({ lead })
       .then(({ data }) => {
         if (!actif) return
-        setLus(Array.isArray(data) ? data : data?.results ?? [])
+        if (!Array.isArray(data?.results)) { setPanne(true); return }
+        setLus(data)
         setPanne(false)
       })
-      .catch(() => { if (actif) setPanne(true) })
+      .catch((err) => { if (actif && err?.response?.status !== 404) setPanne(true) })
     return () => { actif = false }
-  }, [lead, crees, essai])
+  }, [lead, essai])
 
-  // Ce qui vient d'être créé ici se lit tout de suite, même si la relecture n'est pas arrivée.
-  const connus = new Set((lus ?? []).map((s) => s.id))
-  const signaux = [...(lus ?? []), ...crees.filter((s) => s.id == null || !connus.has(s.id))]
+  // Ce qui vient d'être créé ici se lit tout de suite, sans relire.
+  const connus = new Set((lus?.results ?? []).map((s) => s.id))
+  const signaux = [...(lus?.results ?? []), ...crees.filter((s) => s.id == null || !connus.has(s.id))]
+  if (!signaux.length && !panne) return null
   return (
     <div className="cs-signal__liste" data-testid="signaux-ligne">
       {signaux.length > 0 && (
         <ul>{signaux.map((s, i) => <Signal key={s.id ?? `neuf-${i}`} signal={s} />)}</ul>
       )}
-      {lus === null && !panne && <p role="status">Lecture des remarques et des décisions…</p>}
+      {lus?.count > lus?.results.length && <p>D’autres points existent sur cette fiche : la liste n’est pas complète.</p>}
       {panne && (
         <div>
           <p role="alert" className="cs-refus">Remarques et décisions : la lecture n’est pas arrivée.</p>

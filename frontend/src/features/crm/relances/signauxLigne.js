@@ -1,6 +1,6 @@
-// L5S-188 — les signaux de suivi d'une ligne : leurs mots, et ce qui vient d'être créé ici. La mémoire est
-// attachée à l'objet « étape » servi : la file relue rend des objets neufs, qui portent leurs `signaux_ouverts`,
-// et rien ne se compte deux fois.
+// L5S-188 — les signaux de suivi : leurs mots, le refus que le serveur en dit, et ce qui vient d'être créé ici. La
+// file ne dit rien des signaux d'une ligne : ils se lisent à son ouverture. La mémoire des créations est attachée à
+// l'objet « étape » servi : la file relue rend des objets neufs, et la ligne fermée n'en dit plus rien.
 import { useSyncExternalStore } from 'react'
 import { LEXIQUE } from './lexique'
 
@@ -31,12 +31,17 @@ export function noterSignalCree(etape, signal) {
 
 export const useSignauxCrees = (etape) => useSyncExternalStore(abonner, () => crees.get(etape) ?? AUCUN)
 
-/** Ce qui est ouvert sur la ligne : servi (`signaux_ouverts`, absent = rien) et créé ici. */
-export function compteOuverts(etape, neufs) {
-  const servis = etape.signaux_ouverts
-  const nombre = (Number(servis?.nombre) || 0) + neufs.length
-  const types = [...new Set([...(servis?.types ?? []), ...neufs.map((s) => s.type)])]
-  return { nombre, types }
+/** Le refus servi : `erreurs.<champ>` (liste ou phrase), sinon la première erreur servie, sinon `detail` ; '' si rien. */
+export function phraseServie(err, champ) {
+  const donnees = err?.response?.data
+  const erreurs = donnees?.erreurs
+  const dit = [erreurs?.[champ] ?? Object.values(erreurs ?? {})[0] ?? donnees?.detail].flat()[0]
+  return typeof dit === 'string' ? dit : ''
+}
+
+/** Ce qui vient d'être créé ici sur la ligne : combien, et de quels types. */
+export function compteOuverts(neufs) {
+  return { nombre: neufs.length, types: [...new Set(neufs.map((s) => s.type))] }
 }
 
 export function phraseOuverts({ nombre, types }) {

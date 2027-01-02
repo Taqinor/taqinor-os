@@ -6,15 +6,10 @@ import BoutonDore from './BoutonDore'
 import { phraseSansRefus } from './brouillonTouche'
 import { marquerNumeroACorriger } from './numeroACorriger'
 import { placerALecran } from './placerALecran'
+import { phraseServie } from './signauxLigne'
 import suiviApi, { LONGUEUR_SIGNAL } from './suiviApi'
 
 const LIBELLE = 'Numéro à corriger'
-
-function phraseDuRefus(err) {
-  const donnees = err?.response?.data
-  const message = [donnees?.texte ?? donnees?.erreurs?.texte ?? donnees?.detail].flat()[0]
-  return typeof message === 'string' && message ? message : phraseSansRefus(err)
-}
 
 export default function NumeroACorriger({ etape, onFait, onFerme }) {
   const [texte, setTexte] = useState('')
@@ -41,7 +36,7 @@ export default function NumeroACorriger({ etape, onFait, onFerme }) {
     try {
       await suiviApi.creerSignal({ lead: etape.lead, etape: etape.id, type: 'numero_a_corriger', texte: dit })
     } catch (err) {
-      setRefus(phraseDuRefus(err))
+      setRefus(phraseServie(err, 'texte') || phraseSansRefus(err))
       setOccupe(false)
       return
     }
