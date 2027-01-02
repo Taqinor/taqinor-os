@@ -345,3 +345,13 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - Attend : « rendu » de l'ERP d'essai (calepinage depuis 01:25, puis fiche 60 min), puis signal de l'aiguilleur (1833 d'abord).
 - Fiche a accepté les cinq demandes du 02/01 (models.py:1682, mots dans workspace, frise 09:00, note du report, module.config, deleguer lead_ids). L5S-160 « décisions attendues » : pas de source sans L5S-091, rien de prévu chez fiche.
 - Lots en cours : A = groupe10 (assemblage C + D, 167 écran, 286 a-e, 255, 226, 231) ; C = 286 autres écarts, « dossier », 189, 177, 187 ; D = 271/254, 255, 262, 160, absences, lexique serveur ; serveur A = assistant_touches, tests, 266, 226.
+
+## 02/01 ~08:45 UTC — jugement du groupe 8 sur l'ERP d'essai : PAS PRÊT
+
+- Livré e069ee1b7 à 07:10, deux relecteurs opus (JUGEMENT-G8-TEL / JUGEMENT-G8-ORDI du 02/01). ERP d'essai rendu à fiche ~08:45.
+- Bloquants téléphone : « À rappeler le… » du panneau script enregistre sans date (144) ; bandeau « Annuler » hors écran après une issue notée dans le panneau (187, 145) ; cockpit première ligne 464 px (176, correctif de C dans groupe 10).
+- Bloquants ordinateur (serveur) : « déjà en retard… 4 jours ouvrés » sur une étape à venir (cadence_views.py) ; « promis au client » écrit par un simple Reporter (file_suivi.py ~86), « Le client nous attend » pollué.
+- Prouvé à l'écran (à cocher APRÈS fusion) : 134, 135, 139, 140, 142, 145, 155, 160, 161, 163, 165, 166, 173, 181, 182, 184, 187, 252, 255, 288 (ordi) ; 178, 174, 251, 155, 139, 182/213 (tél.). Points A : « Client joint », « Rangées avant la règle » (266 fiches), « Pas sur WhatsApp », D1 4,94, D2 150 ms.
+- Temps : cockpit 8,2 s ; « Leads actifs » 5,4 s (256 non tenu) ; controle 1,75 s, scope=all 1,95 s / 1,51 Mo (227 non tenu) ; sla-breach réduit 0,2 s / 7 ko (225 tenu côté cockpit).
+- Des 502 par moments sur l'instrument (non tranché : instrument ou produit).
+- Décision : la PR partira de `suivi/groupe10-ecran` une fois corrigée (A : B1-B3 écran + F2-F6 ; D : deux bloquants serveur, 227 charge utile, 226, découpe du test). Nouveau jugement requis.
