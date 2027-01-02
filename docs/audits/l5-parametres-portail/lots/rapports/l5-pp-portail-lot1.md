@@ -237,6 +237,81 @@ Chaque geste joué sur le serveur d'essai : réseau coupé, réponse perdue apr�
 
 Questions J à M : toujours en attente du fondateur. Aucune nouvelle.
 
+## Le bureau par rôle, les messages au client, le rejeu du bureau de campagne (02/01/2027, nuit)
+
+**Migration `portail/0015` : juste, rien à corriger.** `makemigrations --check` : aucun changement. Jouée sur une copie de la base d'essai (3 annonces de virement, 9 liens de dossier) : appliquée, lignes gardées, dates remplies. Les migrations plus anciennes étaient marquées comme jouées ; toute la chaîne depuis une base vide n'a pas été rejouée ici.
+
+### 1. Ce que chaque rôle voit et peut faire
+Écran « Portail client, Administration », puis la panne du client dans le SAV, à 1440 et 390 px. Tests : `test_bur_roles.py` (serveur), `PortailAdminPage.test.jsx`, `ComptesPortailAdmin.test.jsx`, `PaiementsFacturePortailAdmin.test.jsx`, `LiensEnvoyesAdmin.test.jsx` (écran).
+
+| | Directeur | Responsable | Commercial responsable | Commercial | Test serveur |
+|---|---|---|---|---|---|
+| Ouvrir l'écran | oui, 7 onglets | oui, 7 | oui, 6 (sans les jalons) | non, `/403` | `test_bur1_ce_que_chaque_role_lit` |
+| Ouvrir ou rouvrir un accès, renvoyer les identifiants, copier l'adresse | oui | non, bouton gris et raison dite | non, pareil | non | `test_bur1_le_responsable_ferme_un_acces_seul_le_directeur_le_rouvre` |
+| Fermer un accès | oui | oui | oui | non | le même, et `test_reactivation_par_le_commercial_refusee` |
+| Liens envoyés : envoyer, copier, couper | oui | oui | oui | non | `test_bur3_le_commercial_responsable_remet_le_lien` |
+| Virements annoncés : lire | oui | oui | oui | non | `test_bur5_le_bureau_lit_les_virements_annonces` |
+| « Rapprocher » un paiement | oui | non (pas le droit « Encaisser »), dit à l'écran | non, pareil | non | `test_bur4_enregistrer_un_reglement_demande_le_droit_d_encaisser` |
+| Panne signalée par le lien : lire et traiter | oui | oui | oui | non : « Ticket introuvable » | `test_bur6_la_panne_signalee_par_le_lien_selon_le_role` |
+
+| N° | Ce qui n'allait pas | Maintenant |
+|---|---|---|
+| BUR-1 | L'écran était fermé au Commercial, mais par l'adresse du serveur il lisait comptes, liens et paiements, ajoutait un client et **fermait l'accès d'un client**. Un Technicien lisait les jalons et traitait les demandes | Tout est refusé (403) |
+| BUR-2 | Des onglets échouaient toujours : jalons pour le Commercial responsable, 7 pour l'Admin RH. Des boutons actifs étaient refusés par le serveur | Seuls les onglets permis ; boutons gris, raison écrite |
+| BUR-3 | « Envoyer » et « Copier » un lien de suivi échouaient pour le Commercial responsable | Ils marchent ; client opposé au contact ou chantier annulé : refus expliqué |
+| BUR-4 | « Rapprocher » était montré à un Responsable qui n'a pas le droit d'encaisser | Bouton retiré, raison écrite |
+| BUR-5 | L'onglet promettait les paiements annoncés, mais les virements n'y étaient pas | Liste « Virements annoncés » : montant, reste dû, date, reçu, lien vers la facture |
+| BUR-6 | Panne par lien : rien à corriger | Un test la tient désormais |
+
+Deux anciens tests disaient qu'un Commercial peut fermer un accès ou atteindre la route : mis à jour, l'écran lui étant fermé. Capture 10.
+
+### 2. Ce que le client reçoit
+Cas rendu : Nadia Alaoui, chantier CHT-202701-0002, client réglé en français puis en arabe. 2 e-mails d'accès, 5 étapes de chantier, 3 messages SAV et 2 de livraison (e-mail et WhatsApp), le lien de suivi. Aucun message n'est parti. Tests : `test_txt_messages_client.py`. Capture 9.
+
+| N° | Trouvé | Corrigé |
+|---|---|---|
+| TXT-1 | « Étape franchie » : le lien « Régler ou arrêter cet envoi » menait le client aux réglages de l'ERP, qui lui sont fermés | Lien retiré ; bouton « Ouvrir votre espace client » |
+| TXT-2 | « Bonjour, » sans nom ; objet « Pose atteint » | « Bonjour Nadia, » ; « étape « Pose » franchie » |
+| TXT-3 | « Bonjour », deux espaces, puis le nom, dans tous les e-mails à modèle | Un seul espace ; sans nom : « Bonjour, » |
+| TXT-4 | Le mot de passe provisoire arrivait sans nom de client | Le client est nommé |
+| TXT-5 | L'invitation d'un collègue ne disait pas de quel client est l'espace | « l'espace client de Nadia Alaoui chez … » |
+
+- **Liens** : les adresses sont complètes et leurs pages existent. Une réserve : livraison, plus bas.
+- **Montants** : aucun de ces messages n'en porte. **Dates** : une seule, la fin de l'invitation, avec son année.
+- **Arabe : aucun texte arabe n'existe pour ces messages.** Un client réglé en arabe les reçoit en français. Les e-mails se saisissent en arabe dans les Paramètres (testé) ; pour WhatsApp, l'écran ne propose que le français et la darija, et la darija ne sert pas à ces envois ; les deux e-mails d'accès et les étapes sont en français seulement. Voir question N.
+
+### 3. Rejeu de la demande 1836
+| N° | Corrigé | Preuve |
+|---|---|---|
+| F2 | « Ouvrir un accès » demande d'abord. Annuler : aucune ligne, aucun e-mail. Client sans e-mail : dit avant toute écriture | Test « F2 » ; rejoué au navigateur : annulé, page rechargée, aucune ligne, aucune écriture envoyée |
+| F4 | La page du client dit « Le mot de passe que vous avez reçu est temporaire ». Le bureau lit « Il n'a pas été envoyé : donnez-le vous-même ». Le mot de passe n'est jamais affiché | Tests « F4 » (page du client, Équipe) ; pas rejoué au navigateur |
+
+Captures demandées : **11**, la page de suivi en arabe (390 px, de droite à gauche, rien ne dépasse ; les trois photos cassées viennent de mon stockage d'essai) ; **12**, l'arrivée d'un virement au bureau : la liste, la cloche (rangé sous « Factures impayées »), puis la facture en surbrillance.
+
+F4 touche deux fichiers de la session Rôles : `FichePersonne.jsx` et `UsersManagement.jsx` (une phrase). TXT-1 touche `notifications/services.py`, TXT-3 `parametres/models_email.py`.
+
+### Demandes précises aux propriétaires
+- **Notifications, rouge sur la branche commune** : `tests_notif_liens_wir176` échoue, car `/mon-compte` (avis « rôle changé » et « double vérification retirée ») n'a pas de règle dans la table des écrans. À y ajouter.
+- **Bureau de la campagne** : `check_forme_code.py` a 2 constats sur la branche commune : `sav/services.py` a grossi de 5 lignes ; une entrée ajoutée pour `taches/services/rappels.py::_resonner`.
+- **Chantiers** : la livraison renvoie vers l'espace à mot de passe ; un client sans compte y est arrêté. Mettre le lien de suivi si l'accès n'est pas ouvert (`portail.selectors.acces_portail_client` le dit).
+- **Chantiers** : messages WhatsApp préparés à l'écran sans le nom du client, et la date de pose sans son année (`useRappelPose.jsx`, `PlanificationPage.jsx`, `MaterielChantiers.jsx`, `AujourdhuiChantiers.jsx`, `PhotosDuClient.jsx`, `FinDeJournee.jsx`). `whatsapp_client._bonjour` donne déjà la bonne salutation.
+- **Chantiers** : une photo introuvable laisse une image cassée sur la page du client ; la cacher.
+- **SAV** : « Votre intervention est planifiée » ne dit pas quel jour. Ajouter la date avec son année.
+
+### Nouvelle question
+| | Question | Options | Conseillé |
+|---|---|---|---|
+| N | Un client réglé en arabe doit-il recevoir ses messages en arabe ? | 1. oui, courts, relus avec les pages arabes puis allumés ensemble ; 2. non, seules les pages sont en arabe | **1** : sinon un message français ouvre une page arabe |
+
+Questions J à M : toujours en attente. **Tâches décidées de mon lot : il n'en reste pas.** PT-46 et PT-52 restent « en partie » : le reste est aux Chantiers et aux Ventes.
+
+### Vérifié, et limites
+- Django `apps.portail`, `authentication`, `apps.notifications`, à la fin : 1 952 tests, 3 rouges, aucun de mes fichiers : `/mon-compte` (ci-dessus), `test_ntdmo22_demo_kit` (le kit de démo ne cite plus `/ventes/devis/nouveau`), et `test_makemigrations_notifications_sans_changement`, propre à ma base sans migrations.
+- Avant F2 et F4, 7 565 tests avec `apps.sav`, `apps.parametres` et `core` : mes ruptures corrigées ; le reste est connu ici, sans service de stockage ni migrations. Les 29 modules qui lisent les modèles d'e-mail : 360 tests, 4 rouges faute de stockage de fichiers (`tests_revue_chantier_reception`).
+- Écrans, suite entière : `vitest` 20 983 verts, 3 rouges hors de mes fichiers : `AnnoncesPage.test.jsx` (`/outillage` fermé à qui a `installations_voir`) et 2 dans `ParametresChantier.acht77.test.jsx` (`useNavigate` sans routeur). À corriger par leurs sessions. Ils restent rouges relancés seuls. La suite tournait pendant F2 et F4 : leurs fichiers ont été relancés ensuite, verts.
+- `backend-lint-fast` : 59 gardes OK ; `check_openapi_schema.py` et `check_openapi_shapes.py` OK.
+- Chromium seulement. Aucun e-mail réel envoyé.
+
 ## Lots 1 à 7 : choix faits, à connaître
 - **« Dossier complet »** : chantier clôturé ET dossier 82-21 ni « à déposer » ni « déposé » (ignoré si le régime est « non concerné »). Le lien se ferme un jour après la dernière date utile. Conséquence : un chantier réceptionné jamais clôturé garde son lien ouvert.
 - **Lien refait** : si l'ancien est mort, « Générer le lien de suivi » donne un jeton neuf, ouvert **30 jours** (mon choix : `DUREE_LIEN_REFAIT`) ; l'ancien reste mort. Le jour est écrit dans le jeton, donc pas de colonne. Chantier annulé : refus expliqué.
