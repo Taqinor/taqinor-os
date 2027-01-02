@@ -71,4 +71,17 @@ describe('SecuriteCompteSection', () => {
     await waitFor(() => expect(screen.getByText("Trop d'essais. Recommencez dans une heure.")).toBeInTheDocument())
     expect(apiMock.post.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
   })
+
+  it('retirer la double vérification : trop d’essais se dit une fois, avec l’attente', async () => {
+    apiMock.get.mockResolvedValue({ data: { enabled: true, recovery_codes_remaining: 8 } })
+    render(<MemoryRouter><SecuriteCompteSection /></MemoryRouter>)
+    const bouton = await screen.findByRole('button', { name: 'Désactiver' })
+    fireEvent.change(screen.getAllByLabelText('Mot de passe').at(-1), { target: { value: 'faux' } })
+    apiMock.post.mockClear()
+    apiMock.post.mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '720' }, data: { detail: 'Trop de demandes.' } } })
+    fireEvent.click(bouton)
+    expect(await screen.findByText("Trop d'essais. Recommencez dans 12 minutes.")).toBeInTheDocument()
+    expect(apiMock.post.mock.calls[0][0]).toBe('/auth/2fa/disable/')
+    expect(apiMock.post.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
+  })
 })

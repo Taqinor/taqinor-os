@@ -38,9 +38,10 @@ export function refusDeConnexion(err, { codeEnvoye = false } = {}) {
   }
 }
 
-/** L'attente que le serveur demande sur un 429 (en-tête `Retry-After`). */
-export function attenteDemandee(err, sinon = 3600) {
-  return dureeEnMots(Number(err?.response?.headers?.['retry-after']) || sinon)
+/** L'attente que le serveur demande sur un 429 (en-tête `Retry-After`). Sans cet
+    en-tête, le refus vient de la porte d'entrée (nginx), qui rouvre dans la minute. */
+export function attenteDemandee(err) {
+  return dureeEnMots(Number(err?.response?.headers?.['retry-after']) || 60)
 }
 
 /** TR-15 — le refus d'une demande de lien ou de son ouverture. */

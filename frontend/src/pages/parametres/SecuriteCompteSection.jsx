@@ -16,6 +16,9 @@ import { frenchError } from '../../lib/frenchError'
 import { Card, CardContent, Button, Input, Spinner } from '../../ui'
 import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
 
+const tropDEssais = (err) => (err?.response?.status === 429
+  ? `Trop d'essais. Recommencez dans ${attenteDemandee(err)}.` : null)
+
 // Mot de passe et double vérification servent aussi à « Mon compte » (TP-01), qui
 // les affiche en version « sobre » (mots simples, un seul bouton doré).
 
@@ -43,9 +46,8 @@ export function MotDePasse({ sobre = false }) {
       }, { suppressErrorToast: true }) // le refus se lit au-dessus du formulaire, une fois
       setCurrent(''); setNext(''); setConfirm(''); setDone(true)
     } catch (err) {
-      setError(err?.response?.status === 429
-        ? `Trop d'essais. Recommencez dans ${attenteDemandee(err)}.`
-        : frenchError(err, "Le mot de passe n'a pas changé. Recommencez dans une minute."))
+      setError(tropDEssais(err)
+        || frenchError(err, "Le mot de passe n'a pas changé. Recommencez dans une minute."))
     } finally { setBusy(false) }
   }
 
@@ -133,7 +135,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
   useEffect(() => { loadStatus() }, [])
 
   const errMsg = (e, fallback) =>
-    e?.response?.data?.detail || fallback
+    tropDEssais(e) || e?.response?.data?.detail || fallback
 
   // Démarre la configuration : récupère un secret + l'URI otpauth (QR).
   const startSetup = async () => {
@@ -169,7 +171,7 @@ export function DoubleAuthentification({ sobre = false, children }) {
       await api.post('/auth/2fa/disable/', {
         code: disableCode.trim() || undefined,
         password: disablePwd || undefined,
-      })
+      }, { suppressErrorToast: true })
       setDisableCode(''); setDisablePwd('')
       loadStatus()
     } catch (e) {

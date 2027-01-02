@@ -540,6 +540,9 @@ class DebitEtDiscretionTests(_Societe):
                  for nom in ('cible', 'personne', 'cible', 'x', 'y', 'cible', 'personne')]
         ailleurs = self._poster('token/', {'username': 'cible', 'password': MDP}, '10.1.0.2')
         self.assertEqual(codes, [401] * 5 + [429] * 2)
+        refus = self._poster('token/', {'username': 'cible', 'password': MDP})
+        self.assertEqual(refus.status_code, 429)
+        self.assertTrue(1 <= int(refus['Retry-After']) <= 60, refus['Retry-After'])
         self.assertEqual(ailleurs.status_code, 200)
 
     def test_oubli_et_invitation_trente_appels_par_heure_et_par_adresse(self):
@@ -555,7 +558,10 @@ class DebitEtDiscretionTests(_Societe):
             self.assertNotIn(429, codes)
             for chemin, corps in appels + [
                     ('auth/mot-de-passe-oublie/choisir/', {'jeton': jeton, 'mot_de_passe': MDP})]:
-                self.assertEqual(self._poster(chemin, corps).status_code, 429, chemin)
+                refus = self._poster(chemin, corps)
+                self.assertEqual(refus.status_code, 429, chemin)
+                # L'attente que l'écran dit : au plus l'heure de la limite.
+                self.assertTrue(1 <= int(refus['Retry-After']) <= 3600, chemin)
             self.assertEqual(self._poster(*appels[0], ip='10.1.0.2').status_code, 200)
 
     @staticmethod

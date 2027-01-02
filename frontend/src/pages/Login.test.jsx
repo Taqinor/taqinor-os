@@ -386,6 +386,7 @@ describe('Mot de passe oublié', () => {
     api.post.mockRejectedValueOnce({ response: { status: 429, data: {} } })
     appuyer('Renvoyer le lien')
     await waitFor(() => expect(zone).toHaveTextContent('Trop de demandes depuis votre connexion internet.'))
+    expect(zone).toHaveTextContent('Recommencez dans 60 secondes.')
   })
 
   it('l’attente descend à l’écran, puis dit qu’on peut redemander', async () => {
@@ -442,6 +443,24 @@ describe('Mot de passe oublié', () => {
     ouvrir('/nouveau-mot-de-passe#vieux')
     expect(await screen.findByRole('heading', { name: 'Cette invitation ne sert plus' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Renvoyer un lien' })).toBeNull()
+  })
+
+  it.each([
+    [{ 'retry-after': '900' }, 'Recommencez dans 15 minutes.'],
+    [{}, 'Recommencez dans 60 secondes.'],
+  ])('invitation : trop de demandes, à l’ouverture puis à l’enregistrement, avec l’attente (%j)', async (headers, attente) => {
+    const limite = { response: { status: 429, headers, data: {} } }
+    api.post.mockRejectedValueOnce(limite)
+    ouvrir('/nouveau-mot-de-passe#recu')
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Trop de demandes depuis votre connexion internet. ${attente}`)
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma', invitation: true } })
+    appuyer('Recommencer')
+    await screen.findByRole('heading', { name: 'Bienvenue' })
+    taper('Mot de passe', 'Toiture-solaire-2027')
+    api.post.mockRejectedValueOnce(limite)
+    appuyer('Enregistrer')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(attente))
+    expect(screen.getByLabelText('Mot de passe')).toHaveValue('Toiture-solaire-2027')
   })
 
   it('une coupure n’est pas un mauvais lien', async () => {
