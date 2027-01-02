@@ -123,7 +123,7 @@ export default function AccueilReglages({ search, setSearch, resultats, onOuvrir
         </CardContent>
       </Card>
       <div className="flex flex-col gap-5">
-        {peutRegler && <ResteARegler profile={profile} onOuvrir={onOuvrir} />}
+        {peutRegler && profile && <ResteARegler profile={profile} onOuvrir={onOuvrir} />}
         <DerniersChangements />
       </div>
     </div>
