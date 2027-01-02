@@ -13,9 +13,10 @@ export default function useDocumentCible({ ouvrirDossier, ouvrirApercu }) {
   const adresse = useSearchParams()[0]
   const seul = !adresse.get('document')
   const id = adresse.get('document') || adresse.get('dossier')
+  const cible = `${seul ? 'dossier' : 'document'} ${id}` // le dossier 8 n'est pas le document 8
   const [faite, setFaite] = useState(null)
   useEffect(() => {
-    if (!/^\d+$/.test(id ?? '') || faite === id) return undefined
+    if (!/^\d+$/.test(id ?? '') || faite === cible) return undefined
     let alive = true
     const lu = seul
       ? gedApi.getDossier(id).then(({ data }) => ({ dossier: data }))
@@ -24,18 +25,18 @@ export default function useDocumentCible({ ouvrirDossier, ouvrirApercu }) {
     lu
       .then(({ doc, dossier }) => {
         if (!alive) return
-        setFaite(id)
+        setFaite(cible)
         ouvrirDossier(dossier, parents(dossier))
         if (doc) ouvrirApercu(doc)
       })
       .catch((err) => {
         if (!alive) return
-        setFaite(id)
+        setFaite(cible)
         // 404 = supprimé ou hors de ses droits ; le reste est déjà dit (axios).
         if (err?.response?.status === 404) {
           toast.error(`Ce ${seul ? 'dossier' : 'document'} n'existe plus, ou vous n'y avez pas accès.`)
         }
       })
     return () => { alive = false }
-  }, [id, seul, faite, ouvrirDossier, ouvrirApercu])
+  }, [id, seul, cible, faite, ouvrirDossier, ouvrirApercu])
 }
