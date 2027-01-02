@@ -18,6 +18,8 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from authentication.selectors import peut_se_connecter
+
 from .models import (
     Channel,
     Notification,
@@ -530,11 +532,15 @@ def resolve_recipients(company, event_type):
             company=company, event_type=event_type, enabled=True
         ).select_related('target_user'))
 
-        from .selectors import utilisateurs_internes_actifs
+        from .selectors import (
+            sans_acces_termine, utilisateurs_internes_actifs)
         internes = utilisateurs_internes_actifs(company)
-        if not rules:
+
+        def par_defaut():
             return internes.filter(pk__in=[
                 u.pk for u in destinataires_par_defaut(internes, event_type)])
+        if not rules:
+            return par_defaut()
 
         # Construire l'ensemble des PKs destinataires depuis les règles actives.
         user_pks = set()
@@ -553,7 +559,11 @@ def resolve_recipients(company, event_type):
             q |= Q(pk__in=[
                 u.pk for u in internes.select_related('role')
                 if palier_utilisateur(u) in role_targets])
-        return User.objects.filter(q, company=company, is_active=True)
+        choisis = User.objects.filter(q, company=company)
+        presents = sans_acces_termine(choisis.filter(is_active=True))
+        # Une règle dont la seule personne n'a plus d'accès : les responsables.
+        return par_defaut() if choisis.exists() and not presents.exists() \
+            else presents
     except Exception as exc:  # pragma: no cover - défensif
         logger.warning('resolve_recipients échoué : %s', exc)
         from django.contrib.auth import get_user_model
@@ -711,10 +721,10 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
 
 
 def destinataire_actif(user, *, lead=None):
-    """ASOC1 — ``user`` s'il est actif, sinon le responsable ACTIF du lead
+    """ASOC1 — ``user`` s'il peut se connecter, sinon le responsable ACTIF du lead
     (``lead.owner``), sinon None (l'appelant retombe sur les managers)."""
     for candidat in (user, getattr(lead, 'owner', None)):
-        if candidat is not None and getattr(candidat, 'is_active', False):
+        if peut_se_connecter(candidat):
             return candidat
     return None
 
@@ -788,8 +798,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
         return None
 
     prefs = resolve_prefs(user, event_type)
-    if not getattr(user, 'is_active', True):
-        # ASOC1 — compte désactivé : jamais rien hors de l'app (patron de
+    if not peut_se_connecter(user):
+        # ASOC1 — compte désactivé ou accès terminé : jamais rien hors de l'app (patron de
         # ``_livrer_differee``).
         prefs = {'in_app': prefs.get('in_app')}
     from .models import NotificationReason
@@ -887,8 +897,8 @@ def notifier_portail_client(company, client_id, event_type, title, body='',
     User = get_user_model()
     if not (company and client_id) or compte_portail_client_actif(company.id, client_id) is False:
         return 0
-    comptes = User.objects.filter(company=company, portail_client_id=client_id,
-                                  portee=User.PORTEE_PORTAIL_CLIENT, is_active=True)
+    comptes = filter(peut_se_connecter, User.objects.filter(
+        company=company, portail_client_id=client_id, portee=User.PORTEE_PORTAIL_CLIENT))
     return sum(1 for compte in comptes if notify(
         compte, event_type, title, body=body, link=link, company=company, skip_email=skip_email))
 
@@ -928,8 +938,8 @@ def _livrer_differee(pk, maintenant):
         ligne.delete()
         return False
     prefs = resolve_prefs(user, event_type)
-    if not getattr(user, 'is_active', True):
-        # Compte désactivé pendant la nuit : rien ne part hors de l'app.
+    if not peut_se_connecter(user):
+        # Compte désactivé ou accès terminé pendant la nuit : rien ne part hors de l'app.
         prefs = {'in_app': prefs.get('in_app')}
     en_attente = Notification.objects.filter(
         pk=pk, programmee_pour__isnull=False)

@@ -20,7 +20,7 @@ import logging
 from django.db.models import Q
 from django.utils import timezone
 
-from authentication.selectors import active_companies
+from authentication.selectors import active_companies, peut_se_connecter
 
 from . import services
 from .droits import compte_dans
@@ -209,7 +209,6 @@ def _a_reprendre(maintenant):
         | Q(envois={}) | Q(envois__push__etat=ECHEC)
         | Q(envois__email__etat=ECHEC),
         company__in=active_companies(), envois__isnull=False,
-        recipient__is_active=True,
         created_at__gte=maintenant - RELAIS_MAX,
         created_at__lte=maintenant - DELAI_RELAIS,
         read=False, vue_le__isnull=True, terminee_le__isnull=True,
@@ -222,6 +221,8 @@ def relayer(maintenant=None):
     maintenant = maintenant or timezone.now()
     relayees, ouvertes = 0, {}
     for ligne in _a_reprendre(maintenant):
+        if not peut_se_connecter(ligne.recipient):
+            continue
         if ligne.event_type not in A_TOUTE_HEURE:
             # Un week-end, chaque passage relit toutes les lignes en attente :
             # la fenêtre se calcule une fois par personne.

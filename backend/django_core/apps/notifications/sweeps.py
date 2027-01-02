@@ -19,6 +19,8 @@ from datetime import date, timedelta
 from celery import shared_task
 from django.utils.timezone import localdate
 
+from authentication.selectors import peut_se_connecter
+
 from .calendar_utils import is_jour_ouvre
 from .etats import mettre_a_jour, reserver_emission as _reserver_emission
 from .gabarit import jours, le_jour, objet_de
@@ -78,10 +80,9 @@ def _is_manager(user):
 
 def _notify_user_or_managers(user, company, event_type, title, body, link='',
                              objet='', phrase=''):
-    """Notifie `user` s'il est valide ET actif (ASOC1), sinon les managers
+    """Notifie `user` s'il peut se connecter (ASOC1), sinon les managers
     de la société. `objet`/`phrase` : la ligne de la cloche (`gabarit.py`)."""
-    if (user is not None and getattr(user, 'pk', None)
-            and getattr(user, 'is_active', True)):
+    if peut_se_connecter(user):
         notify(user, event_type, title, body=body, link=link, company=company,
                objet=objet, phrase=phrase)
         return

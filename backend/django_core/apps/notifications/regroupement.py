@@ -17,6 +17,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from authentication.selectors import peut_se_connecter
 from core.audit_registry import current_request
 
 from .gabarit import PHRASE_MAX, confie
@@ -307,7 +308,7 @@ def envoyer(pk, touchee):
         programmee_pour__isnull=True).first()
     if ligne is None or ligne.created_at.isoformat() != touchee:
         return False
-    if not ligne.recipient.is_active or not _relire(ligne):
+    if not peut_se_connecter(ligne.recipient) or not _relire(ligne):
         return False
     user = compte_dans(ligne.recipient, ligne.company)
     _diffuser_hors_app(

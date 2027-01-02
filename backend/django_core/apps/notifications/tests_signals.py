@@ -589,6 +589,161 @@ class DestinatairesLiesTests(SocleRoles):
             self.company, EventType.STOCK_LOW))
 
 
+class AccesTermineTests(SocleRoles):
+    """D1 — un accès terminé hier : plus rien ne sort pour cette personne, et
+    ce qui n'attendait qu'elle va à qui répond de la société."""
+
+    def setUp(self):
+        super().setUp()
+        self.fin(self.commercial)
+        for canal, rend in (('email', True), ('webpush', 1)):
+            envoi = mock.patch(
+                f'apps.notifications.services._dispatch_{canal}',
+                return_value=rend)
+            setattr(self, canal, envoi.start())
+            self.addCleanup(envoi.stop)
+
+    def fin(self, compte, jours=-1):
+        compte.acces_jusquau = timezone.localdate() + datetime.timedelta(
+            days=jours)
+        compte.save(update_fields=['acces_jusquau'])
+
+    def sortis(self):
+        """Les comptes qu'un e-mail ou un push a visés."""
+        return {appel.args[0].username for appel in
+                self.email.call_args_list + self.webpush.call_args_list}
+
+    def prevenir(self, user, event_type=EventType.LEAD_NEW):
+        with self.captureOnCommitCallbacks(execute=True):
+            return notify(user, event_type, 'Karim Bennani attend',
+                          link='/crm/leads?lead=7', company=self.company,
+                          respect_quiet_hours=False)
+
+    def test_rien_ne_sort_de_l_application(self):
+        self.prevenir(self.commercial)
+        self.assertEqual(self.sortis(), set())
+        self.fin(self.commercial, jours=0)  # son dernier jour
+        self.prevenir(self.commercial)
+        self.assertEqual(self.sortis(), {'nt-commercial'})
+
+    def test_ni_ce_que_la_nuit_retenait_ni_un_envoi_a_reprendre(self):
+        from apps.notifications.envois import relayer
+        retenue = self.prevenir(self.commercial)
+        Notification.objects.filter(pk=retenue.pk).update(
+            programmee_pour=timezone.now())
+        reprise = self.prevenir(self.commercial)
+        Notification.objects.filter(pk=reprise.pk).update(
+            envois={}, created_at=timezone.now() - datetime.timedelta(
+                minutes=30))
+        with self.captureOnCommitCallbacks(execute=True):
+            livrer_notifications_differees()
+            relayer()
+        self.assertEqual(self.sortis(), set())
+
+    def test_ni_un_prospect_confie_juste_avant_la_fin(self):
+        self.fin(self.commercial, jours=0)
+        ligne = self.prevenir(self.commercial, EventType.LEAD_ASSIGNED)
+        self.fin(self.commercial)
+        self.email.reset_mock()
+        self.webpush.reset_mock()
+        self.assertFalse(regroupement.envoyer(
+            ligne.pk, ligne.created_at.isoformat()))
+        self.assertEqual(self.sortis(), set())
+
+    def test_la_garantie_de_son_chantier_va_aux_responsables(self):
+        from apps.notifications.sweeps import _notify_user_or_managers
+        _notify_user_or_managers(
+            self.commercial, self.company, EventType.WARRANTY_EXPIRING,
+            'Garantie bientôt expirée', '', '/equipements')
+        self.assertEqual(
+            set(Notification.objects.values_list(
+                'recipient__username', flat=True)),
+            {'nt-directeur', 'nt-resp'})
+
+    def test_une_regle_vers_cette_seule_personne_va_aux_responsables(self):
+        from apps.notifications.models import NotificationRoutingRule
+        from apps.notifications.services import resolve_recipients
+        regle = NotificationRoutingRule.objects.create(
+            company=self.company, event_type=EventType.APPROVAL_REQUESTED,
+            target_user=self.commercial)
+
+        def vises():
+            return {u.username for u in resolve_recipients(
+                self.company, regle.event_type)}
+        self.assertEqual(vises(), {'nt-directeur', 'nt-resp'})
+        NotificationRoutingRule.objects.create(
+            company=self.company, event_type=regle.event_type,
+            target_user=self.responsable)
+        self.assertEqual(vises(), {'nt-resp'})
+
+    def test_les_listes_de_la_societe_ne_la_citent_plus(self):
+        from apps.notifications.selectors import utilisateurs_internes_actifs
+        from apps.notifications.tasks import _admins_rh
+        self.assertEqual(
+            set(utilisateurs_internes_actifs(self.company)),
+            {self.directeur, self.responsable})
+        self.fin(self.directeur)
+        self.assertNotIn(self.directeur, _admins_rh(self.company))
+
+    def test_le_resume_d_un_directeur_parti_ne_part_pas(self):
+        self.prevenir(self.directeur, EventType.STOCK_LOW)
+        attente = resume_directeur.destinataires_en_attente
+        self.assertEqual(attente(self.company), [self.directeur])
+        self.fin(self.directeur)
+        self.assertEqual(attente(self.company), [])
+
+    def test_le_devis_de_deux_personnes_parties_va_au_directeur(self):
+        from apps.notifications.destinataires import personnes_du_devis
+        from apps.notifications.services import destinataire_actif
+        lead = Lead.objects.create(
+            company=self.company, nom='X', owner=self.commercial)
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-FIN-1', lead=lead,
+            client=Client.objects.create(company=self.company, nom='C'),
+            taux_tva=Decimal('20'), created_by=self.commercial)
+        self.assertEqual(personnes_du_devis(devis), [self.directeur])
+        self.assertIsNone(destinataire_actif(self.commercial, lead=lead))
+        devis.created_by = self.responsable
+        self.assertEqual(personnes_du_devis(devis), [self.responsable])
+
+    def test_ce_qui_l_attendait_monte_sans_la_rappeler(self):
+        lead = Lead.objects.create(company=self.company, nom='X')
+        Notification.objects.all().delete()
+        ligne = notify(
+            self.commercial, EventType.LEAD_CALLBACK_REQUESTED, 'À rappeler',
+            link=f'/crm/leads?lead={lead.pk}', company=self.company,
+            respect_quiet_hours=False)
+        Notification.objects.filter(pk=ligne.pk).update(
+            created_at=timezone.now() - datetime.timedelta(days=20))
+        self.fin(self.responsable)
+        self.commercial.supervisor = self.responsable
+        self.commercial.save()
+        relancer(self.company)
+        montee = self.recues(self.directeur).get()
+        self.assertIn('est terminé', montee.phrase)
+        self.assertFalse(self.recues(self.responsable).exists())
+
+    def test_ni_message_d_accueil_ni_portail(self):
+        from rest_framework.exceptions import APIException
+
+        from apps.notifications.serializers import MessageAccueilSerializer
+        from apps.notifications.services import notifier_portail_client
+        with self.assertRaises(APIException):
+            MessageAccueilSerializer().validate_destinataire(self.commercial)
+        client = Client.objects.create(company=self.company, nom='C')
+        acces = User.objects.create_user(
+            username='nt-portail', password='x', company=self.company,
+            portee=User.PORTEE_PORTAIL_CLIENT, portail_client_id=client.pk)
+        with mock.patch('apps.portail.selectors.compte_portail_client_actif',
+                        return_value=True):
+            envoyer = [notifier_portail_client(
+                self.company, client.pk, EventType.PORTAIL_TICKET_MAJ, 'T')]
+            self.fin(acces)
+            envoyer.append(notifier_portail_client(
+                self.company, client.pk, EventType.PORTAIL_TICKET_MAJ, 'T'))
+        self.assertEqual(envoyer, [1, 0])
+
+
 class ResumeDuDirecteurTests(SocleRoles):
     """D-PP-7 — ce qui l'attend sonne, le reste est dans le résumé."""
 

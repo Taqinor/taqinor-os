@@ -4,6 +4,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
+from authentication.selectors import peut_se_connecter
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import (
     MOTIF_NON_BLANC_SANS_NUL, ChampsStrictsSansDecimalMixin, EntierStrict,
@@ -359,7 +360,7 @@ class MessageAccueilSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         ]
 
     def validate_destinataire(self, value):
-        if not value.is_active:
+        if not peut_se_connecter(value):
             raise ConflitEtat("Ce destinataire n'est pas actif.")
         request = self.context.get('request')
         company_id = getattr(getattr(request, 'user', None), 'company_id', None)
