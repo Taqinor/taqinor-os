@@ -1,7 +1,7 @@
 // Fonctions et listes pures d'une ligne du tableau des leads.
 import {
   PIPELINE_STAGES,
-  STAGE_LABELS,
+  STAGE_LABELS, isFroidRefuse, libelleEtapeProposee,
   PRIORITE_LABELS,
 } from '../../../../features/crm/stages'
 
@@ -17,8 +17,8 @@ import {
 // un rang de funnel localement.
 export const stageOptionsFor = (currentStage) => PIPELINE_STAGES.map((s) => ({
   value: s,
-  label: STAGE_LABELS[s] ?? s,
-  disabled: s === currentStage,
+  label: libelleEtapeProposee(currentStage, s),
+  disabled: s === currentStage || isFroidRefuse(currentStage, s),
 }))
 export const PRIORITE_OPTIONS = [
   { value: 'basse', label: PRIORITE_LABELS.basse },

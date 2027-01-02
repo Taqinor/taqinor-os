@@ -8,6 +8,15 @@
 
 const FUSEAU_MAROC = 'Africa/Casablanca'
 
+// Construire un formateur coûte bien plus que formater : chaque réglage est construit UNE fois. La liste des leads en
+// construisait plusieurs par lead et par rendu (les deux tiers du calcul d'une création, mesuré le 02/01/2027).
+const formateurs = new Map()
+export function formateurDate(locale, options) {
+  const cle = locale + JSON.stringify(options)
+  if (!formateurs.has(cle)) formateurs.set(cle, new Intl.DateTimeFormat(locale, options))
+  return formateurs.get(cle)
+}
+
 /* P94-08 — le Maroc est à l'heure GMT toute l'année depuis le 20/09/2026, 01:00 UTC (décret n° 2.26.530, la règle que le
    serveur applique avec tzdata). Un navigateur dont la base de fuseaux est plus ancienne rendrait encore UTC+1. */
 const RETOUR_GMT_MAROC = Date.UTC(2026, 8, 20, 1)
@@ -22,14 +31,14 @@ export const fuseauSociete = (instant, timeZone = FUSEAU_MAROC) => (timeZone ===
 export function heureMaroc(instant) {
   const d = new Date(instant)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(d) })
+  return formateurDate('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(d) }).format(d)
 }
 
 /** « 23 déc. » : le jour du Maroc d'un instant, même règle que `heureMaroc` ; '' pour un instant illisible. */
 export function jourCourtMaroc(instant) {
   const d = new Date(instant)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: fuseauMaroc(d) })
+  return formateurDate('fr-FR', { day: 'numeric', month: 'short', timeZone: fuseauMaroc(d) }).format(d)
 }
 
 /**
@@ -40,7 +49,7 @@ export function jourCourtMaroc(instant) {
  * @param {Date} [maintenant] instant de reference (defaut : maintenant) - injectable en test.
  */
 export function todayLocalIso(maintenant, timeZone = maintenant ? FUSEAU_MAROC : fuseauMaroc(Date.now())) {
-  const parties = new Intl.DateTimeFormat('en-CA', {
+  const parties = formateurDate('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(maintenant ?? new Date())
   const get = (type) => parties.find((p) => p.type === type).value

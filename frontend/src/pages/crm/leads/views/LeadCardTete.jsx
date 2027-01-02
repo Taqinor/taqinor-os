@@ -3,7 +3,7 @@
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { Zap, MoreHorizontal } from 'lucide-react'
 import RondPersonne from '../../../../features/crm/signes/RondPersonne'
-import { COLD_STAGE, CONVERSION_STAGE, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
+import { COLD_STAGE, CONVERSION_STAGE, isFroidRefuse, libelleEtapeProposee, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
@@ -15,8 +15,9 @@ import PerduPopover from '../PerduPopover'
 // de suspension annoncent les étapes qui ouvrent d'abord une fenêtre.
 const libelleDeplacement = (etape, courante) => {
   if (etape === courante) return `${STAGE_LABELS[etape]} (en cours)`
-  const fenetre = etape === CONVERSION_STAGE || etape === COLD_STAGE
-  return fenetre ? `${STAGE_LABELS[etape]}…` : STAGE_LABELS[etape]
+  const fenetre = etape === CONVERSION_STAGE
+    || (etape === COLD_STAGE && !isFroidRefuse(courante, etape))
+  return `${libelleEtapeProposee(courante, etape)}${fenetre ? '…' : ''}`
 }
 
 export default function LeadCardTete({
@@ -105,7 +106,7 @@ export default function LeadCardTete({
                       {PIPELINE_STAGES.map((etape) => (
                         <DropdownMenuItem
                           key={etape}
-                          disabled={etape === lead.stage}
+                          disabled={etape === lead.stage || isFroidRefuse(lead.stage, etape)}
                           // Différé d'un frame, comme « Marquer perdu » : le menu
                           // se referme avant que la question s'ouvre.
                           onSelect={() => requestAnimationFrame(() => onDeplacer(lead, etape))}

@@ -164,7 +164,8 @@
 }
 
 /* L5F-170 — la prochaine action : pastille ou signe, puis ses mots. */
-.lv-quoi { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; vertical-align: middle; }
+/* Sans place sur la ligne, l'action passe dessous, entière ; seul un texte libre plus long que la colonne se coupe. */
+.lv-quoi { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 9px; max-width: 100%; vertical-align: middle; }
 .lv-quoi-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
 .lv-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; }
 .lv-etat + .lv-quoi-action { margin-left: -4px; }
@@ -173,8 +174,8 @@
 .lv-quoi-rappel .lv-quoi-action { overflow: visible; white-space: normal; }
 /* Lot 2 — les deux lignes (2 × 18 px) tiennent dans la rangée de 38 px : la rangée n'en grandit pas. */
 @media (min-width: 769px) and (pointer: fine) {
-  .lv-quoi-rappel { display: flex; }
-  .lv-quoi-rappel .sg-jr, .lv-quoi-rappel .lv-quoi-action, .lv-quoi-rappel .lv-etat { height: 18px; line-height: 18px; }
+  .lv-quoi { display: flex; line-height: 18px; }
+  .lv-quoi .sg-jr, .lv-quoi .lv-quoi-action, .lv-quoi .lv-etat { height: 18px; line-height: 18px; }
 }
 /* Le triangle dit déjà le retard : la date et l'action gardent la place. */
 .lv-quoi .quoi-mot { font-size: 0; }
@@ -547,7 +548,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .lv-tl .lv-quoi { gap: 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
+  .lv-tl .lv-quoi { gap: 0 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
   .lv-tl .lv-quoi-rappel { display: flex; column-gap: 6px; white-space: normal; }
   .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
   .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
@@ -749,10 +750,10 @@
 @media (max-height: 800px) {
   [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
 }
-/* Au téléphone, au-dessus de la barre du pouce. */
+/* Au téléphone, au-dessus de la barre du pouce et de « + Nouveau lead » (120 px). */
 @media (max-width: 640px) {
   [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
-    bottom: calc(96px + env(safe-area-inset-bottom));
+    bottom: calc(132px + env(safe-area-inset-bottom));
   }
   [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
   [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }

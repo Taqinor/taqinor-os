@@ -24,7 +24,9 @@
 //      pendant le défilement (position:sticky résolue contre .kb-board).
 //   4. En liste, le `thead` reste épinglé en haut du scrolleur après défilement.
 import { test, expect } from '@playwright/test'
-import { gotoLeads, setLeadsView, createLead, uniq } from './helpers'
+import {
+  API_DJANGO, gotoLeads, lireJson, setLeadsView, telephoneMobileUnique, uniq,
+} from './helpers'
 
 // Tolérance sous-pixel : un layout borné peut rapporter 0-2px d'arrondi ; la
 // régression, elle, rouvre des MILLIERS de px — la marge sépare proprement
@@ -32,17 +34,18 @@ import { gotoLeads, setLeadsView, createLead, uniq } from './helpers'
 const PX = 4
 
 test('LB33: le board kanban tient dans l’écran et défile en interne (jamais la page)', async ({ page }) => {
-  // 20 créations réelles : une colonne assez haute pour DÉBORDER le viewport si
-  // elle n'était pas bornée (le seuil qui rend l'invariant 1 sensible à la
-  // régression). Coûteux → test.slow().
-  test.slow()
-  await gotoLeads(page)
-
+  // 20 leads réels, créés par l'API : une colonne assez haute pour DÉBORDER le
+  // viewport si elle n'était pas bornée (le seuil qui rend l'invariant 1 sensible
+  // à la régression). La création à l'écran a ses propres tests (leads.spec.js).
   const names = []
   for (let i = 0; i < 20; i += 1) {
-    // Créations séquentielles voulues : un seul board, une seule colonne à remplir.
-    names.push(await createLead(page, { nom: uniq('Board') }))
+    const nom = uniq('Board')
+    await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+      data: { nom, ville: 'Casablanca', telephone: telephoneMobileUnique() },
+    }), `création du lead ${nom}`)
+    names.push(nom)
   }
+  await gotoLeads(page)
 
   await setLeadsView(page, 'kanban')
   const board = page.locator('.kb-board')

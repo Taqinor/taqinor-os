@@ -1153,6 +1153,299 @@ class DepartUneBatterieRemiseTests(ciq120.RecomposerBatteriesTests):
         self.assertEqual(Decimal(str(remise['total_ttc'])), totaux['ttc'])
         self.assertEqual(Decimal(str(remise['total_ht'])), totaux['ht'])
 
+    # ── ADNV32 — la capacité NOMINALE rangée à côté de l'utile ──────────────
+
+    #: ``kwh_nominal`` des fiches Dyness semées (utiles : 4,60 / 9,22 / 15,27).
+    NOMINAUX = (('b5', '5.12'), ('b10', '10.24'), ('b16', '16.07'))
+
+    def _publier_nominaux(self, publier=True):
+        from decimal import Decimal
+        for attribut, nominal in self.NOMINAUX:
+            ciq120.FicheTechnique.objects.filter(produit_id=getattr(self, attribut).id).update(
+                bat_kwh_nominal=Decimal(nominal) if publier else None)
+
+    def _nominal_de(self, produit_id):
+        return {getattr(self, a).id: float(v) for a, v in self.NOMINAUX}[produit_id]
+
+    def _devis_coche(self):
+        devis, _reco = self._devis()
+        self.assertEqual(self._cocher(devis).status_code, 200)
+        return devis
+
+    def _etude(self, devis):
+        return ciq120.Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+
+    def test_capacite_nominale_rangee_option_avec_et_depart(self):
+        self._publier_nominaux()
+        etude = self._etude(self._devis_coche())
+        banque = etude['option_avec']['batterie']
+        unitaire = self._nominal_de(banque['produit'])
+        depart = etude['depart_une_batterie']
+        self.assertIn('capacite_nominale_kwh', banque)
+        self.assertAlmostEqual(banque['capacite_nominale_kwh'],
+                               unitaire * banque['quantite'], places=2)
+        self.assertAlmostEqual(depart.get('capacite_nominale_kwh') or 0, unitaire, places=2)
+        # L'utile (calculs) ne bouge pas.
+        self.assertLess(banque['capacite_utile_kwh'], banque['capacite_nominale_kwh'])
+        self.assertLess(depart['capacite_utile_kwh'], depart['capacite_nominale_kwh'])
+
+    def test_capacite_nominale_null_sans_nominal_publie(self):
+        self._publier_nominaux(False)
+        etude = self._etude(self._devis_coche())
+        for bloc in (etude['option_avec']['batterie'], etude['depart_une_batterie']):
+            self.assertIn('capacite_nominale_kwh', bloc)
+            self.assertIsNone(bloc['capacite_nominale_kwh'])
+
+    def test_devis_existant_a_empreinte_egale_recoit_la_cle(self):
+        """Étude rangée SANS la clé (d'avant la correction), rafraîchie sans
+        changement d'entrée, devis envoyé compris : la seule clé est posée."""
+        import copy
+        self._publier_nominaux()
+        devis = self._devis_coche()
+        params = copy.deepcopy(ciq120.Devis.objects.get(pk=devis.pk).etude_params)
+        etude = params['etude_ci']
+        etude['option_avec']['batterie'].pop('capacite_nominale_kwh', None)
+        etude['depart_une_batterie'].pop('capacite_nominale_kwh', None)
+        ciq120.Devis.objects.filter(pk=devis.pk).update(
+            etude_params=params, statut=ciq120.Devis.Statut.ENVOYE)
+        avant = copy.deepcopy(etude)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        with mock.patch.object(ciq120.tarif_ci, 'tarif_applicable', side_effect=ciq120._tarif_grille):
+            ciq120.etude_ci.rafraichir_etude_ci_devis(relu)
+        apres = self._etude(devis)
+        unitaire = self._nominal_de(apres['option_avec']['batterie']['produit'])
+        quantite = apres['option_avec']['batterie']['quantite']
+        pose = apres['option_avec']['batterie'].pop('capacite_nominale_kwh', None)
+        self.assertAlmostEqual(pose or 0, unitaire * quantite, places=2)
+        pose = apres['depart_une_batterie'].pop('capacite_nominale_kwh', None)
+        self.assertAlmostEqual(pose or 0, unitaire, places=2)
+        # Rien d'autre n'a changé : empreinte, utile, totaux.
+        self.assertEqual(apres, avant)
+
+    def test_la_nominale_ne_bouge_aucun_dirham_banque_melee_comprise(self):
+        """Devis envoyé à banque mêlée (2 × 16 + 1 × 5 kWh) recalculé en entier :
+        fiches muettes ou nominales publiées, l'option « avec » est la même au
+        centime, à la seule ``capacite_nominale_kwh`` près."""
+        from decimal import Decimal
+        devis, reco = self._devis()
+        ligne = devis.lignes.get(produit_id=reco['produit'])
+        ligne.produit, ligne.quantite, ligne.prix_unitaire = self.b16, 2, Decimal('40000')
+        ligne.save()
+        ligne.pk, ligne.produit, ligne.quantite, ligne.prix_unitaire = None, self.b5, 1, Decimal('11666.67')
+        ligne.save()
+        ciq120.Devis.objects.filter(pk=devis.pk).update(statut=ciq120.Devis.Statut.ENVOYE)
+        options = []
+        for publier in (False, True):
+            self._publier_nominaux(publier)
+            with mock.patch.object(ciq120.tarif_ci, 'tarif_applicable', side_effect=ciq120._tarif_grille):
+                ciq120.etude_ci.rafraichir_etude_ci_devis(ciq120.Devis.objects.get(pk=devis.pk), force=True)
+            options.append(self._etude(devis)['option_avec'])
+        self.assertEqual([o['batterie'].pop('capacite_nominale_kwh') for o in options], [None, 37.26])
+        self.assertEqual(options[0]['batterie']['capacite_utile_kwh'], 35.14)
+        self.assertGreater(options[0]['economie_annuelle_mad'], 0)
+        self.assertEqual(options[0], options[1])
+
+    def test_recalcul_force_d_un_envoye_complete_le_depart_repris(self):
+        """Le bloc du départ d'un envoyé est REPRIS, jamais recalculé : il
+        reçoit la seule clé nominale, ses totaux et son utile restent."""
+        self._publier_nominaux()
+        devis = self._devis_coche()
+        params = ciq120.Devis.objects.get(pk=devis.pk).etude_params
+        avant = params['etude_ci']['depart_une_batterie']
+        unitaire = avant.pop('capacite_nominale_kwh')
+        ciq120.Devis.objects.filter(pk=devis.pk).update(
+            etude_params=params, statut=ciq120.Devis.Statut.ENVOYE)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        with mock.patch.object(ciq120.tarif_ci, 'tarif_applicable', side_effect=ciq120._tarif_grille):
+            ciq120.etude_ci.rafraichir_etude_ci_devis(relu, force=True)
+        self.assertEqual(self._etude(devis)['depart_une_batterie'],
+                         dict(avant, capacite_nominale_kwh=unitaire))
+
+
+class RecompositionGardeOptionSansTests(ciq120.RecomposerBatteriesTests):
+    """ADNV1 — « Batteries au départ » ne recompose que l'option « avec » :
+    l'option « sans », le prix négocié et les lignes ajoutées à la main
+    survivent (jeux de ``RecomposerBatteriesTests``)."""
+
+    @staticmethod
+    def _lignes_sans(devis):
+        from apps.ventes.utils.options import SANS_BATTERIE, filter_lines_for_option
+        lignes = list(devis.lignes.select_related('produit').order_by('ordre', 'id'))
+        return sorted(
+            (li.produit_id or 0, li.designation, li.quantite, li.prix_unitaire)
+            for li in filter_lines_for_option(lignes, SANS_BATTERIE, devis=devis))
+
+    def _total_sans(self, devis):
+        from apps.ventes.utils.options import SANS_BATTERIE, option_totaux
+        return option_totaux(ciq120.Devis.objects.get(pk=devis.pk), SANS_BATTERIE)['ht']
+
+    def _retoucher(self, devis):
+        """Panneau baissé de 50 HT dans les deux options (elles n'ont pas le
+        même nombre de panneaux : une ligne « sans », une ligne « avec »,
+        aucune commune) + ligne manuelle « Transport »."""
+        from decimal import Decimal
+
+        from apps.ventes.domain.lignes import creer_ligne
+        from apps.ventes.models import LigneDevis
+        panneaux = LigneDevis.objects.filter(devis=devis, produit_id=self.panneau.id)
+        prix = panneaux.first().prix_unitaire - Decimal('50')
+        panneaux.update(prix_unitaire=prix)
+        creer_ligne(devis, designation='Transport', quantite=Decimal('1'),
+                    prix_unitaire=Decimal('3000'), ligne_composee=False, ordre=99)
+        return prix
+
+    def _transport(self, devis):
+        return [(li.quantite, li.prix_unitaire, li.variante or '')
+                for li in devis.lignes.filter(designation='Transport')]
+
+    def _prix_panneaux(self, devis):
+        return {li.prix_unitaire for li in devis.lignes.filter(produit_id=self.panneau.id)}
+
+    def test_prix_retouche_et_ligne_manuelle_gardes(self):
+        from decimal import Decimal
+        devis, reco = self._devis()
+        prix = self._retoucher(devis)
+        sans_avant, total_avant = self._lignes_sans(devis), self._total_sans(devis)
+        panneaux_avant = self._panneaux_avec(devis)
+        transport = [(Decimal('1'), Decimal('3000'), '')]
+        r = self._post(devis.pk, 1)
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(self._lignes_sans(relu), sans_avant)
+        self.assertEqual(self._total_sans(relu), total_avant)
+        self.assertEqual(self._transport(relu), transport)
+        # L'option « avec » : 1 batterie, panneaux réduits, au prix négocié.
+        self.assertEqual(sum(li.quantite for li in relu.lignes.filter(produit_id=reco['produit'])), 1)
+        self.assertLess(self._panneaux_avec(relu), panneaux_avant)
+        self.assertEqual(self._prix_panneaux(relu), {prix})
+        # Retour à R : prix repris, « sans » et « Transport » toujours là.
+        r = self._post(devis.pk, reco['quantite'])
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(self._lignes_sans(relu), sans_avant)
+        self.assertEqual(self._transport(relu), transport)
+        self.assertEqual(self._prix_panneaux(relu), {prix})
+        self.assertEqual(self._panneaux_avec(relu), panneaux_avant)
+
+    def test_article_ajoute_a_la_main_et_note_restent_communs(self):
+        from decimal import Decimal
+
+        from apps.stock.models import Produit
+        from apps.ventes.domain.lignes import creer_ligne
+        devis, _reco = self._devis()
+        pompe = Produit.objects.create(
+            company=self.co, nom='Afficheur mural', sku='ADNV1-AFF',
+            prix_vente=Decimal('2500'), prix_achat=Decimal('100'))
+        creer_ligne(devis, produit=pompe, designation='Afficheur mural', quantite=Decimal('1'),
+                    prix_unitaire=Decimal('2200'), ligne_composee=False, ordre=98)
+        creer_ligne(devis, type_ligne='note', designation='Accès par la cour', ordre=97,
+                    quantite=Decimal('0'), prix_unitaire=Decimal('0'), ligne_composee=False)
+        r = self._post(devis.pk, 1)
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual([(li.quantite, li.prix_unitaire, li.variante or '')
+                          for li in relu.lignes.filter(produit_id=pompe.id)],
+                         [(Decimal('1'), Decimal('2200'), '')])
+        self.assertEqual(relu.lignes.filter(type_ligne='note',
+                                            designation='Accès par la cour').count(), 1)
+
+    # ── Critique du lot 2 — un équipement posé à la main n'est jamais compté deux fois ──
+
+    def _refus_ligne_a_la_main(self, devis, designation):
+        """409 qui nomme la ligne ; ni ligne ni nombre de batteries réécrit."""
+        def photo():
+            relu = ciq120.Devis.objects.get(pk=devis.pk)
+            return (sorted(relu.lignes.values_list(
+                'id', 'produit_id', 'designation', 'quantite', 'prix_unitaire', 'variante')),
+                (relu.etude_params.get('options') or {}).get('nb_batteries'))
+        avant = photo()
+        r = self._post(devis.pk, 1)
+        self.assertEqual((r.status_code, r.data.get('field')), (409, 'lignes'), r.data)
+        self.assertIn(designation, r.data['detail'])
+        self.assertEqual(photo(), avant)
+
+    def _remplacer_avec(self, devis, produit_id, nouveau):
+        from apps.ventes.domain.lignes_assistant import appliquer_operation
+        appliquer_operation(devis, 'remplacer', {
+            'ligne': devis.lignes.exclude(variante='sans').get(produit_id=produit_id).pk,
+            'produit': nouveau.pk, 'variante': 'avec'}, utilisateur=self.user)
+
+    def test_batterie_remplacee_a_la_main_refus_nomme(self):
+        devis, reco = self._devis()
+        autre = next(b for b in (self.b10, self.b16) if b.pk != reco['produit'])
+        self._remplacer_avec(devis, reco['produit'], autre)
+        self._refus_ligne_a_la_main(devis, autre.nom)
+
+    def test_structure_remplacee_a_la_main_refus_nomme(self):
+        from decimal import Decimal
+
+        from apps.stock.models import Produit
+        devis, _reco = self._devis()
+        autre = Produit.objects.create(
+            company=self.co, nom='Ombrière acier', sku='ADNV1-OMB', role_ci='structure_ci',
+            prix_vente=Decimal('900'), prix_achat=Decimal('100'))
+        ancienne = next(li for li in devis.lignes.select_related('produit')
+                        if li.produit_id and li.produit.role_ci == 'structure_ci' and li.variante != 'sans')
+        self._remplacer_avec(devis, ancienne.produit_id, autre)
+        self._refus_ligne_a_la_main(devis, autre.nom)
+
+    def test_batterie_ajoutee_a_cote_de_celle_du_calcul_refus_nomme(self):
+        from decimal import Decimal
+
+        from apps.ventes.domain.lignes import creer_ligne
+        devis, reco = self._devis()
+        creer_ligne(devis, produit_id=reco['produit'], designation='Batterie de plus', variante='avec',
+                    quantite=Decimal('2'), prix_unitaire=Decimal('9000'), ligne_composee=False, ordre=98)
+        self._refus_ligne_a_la_main(devis, 'Batterie de plus')
+
+    def test_panneaux_au_prix_tape_enregistres_par_le_generateur_comptes_une_fois(self):
+        """Prix du panneau retouché dans la fiche du devis, puis devis
+        enregistré par le générateur (``composeRelu`` : prix tapé = ligne à la
+        main) : la ligne tient lieu de celle du calcul, à son prix."""
+        from decimal import Decimal
+
+        from rest_framework.test import APIClient
+        devis, _reco = self._devis()
+        api = APIClient()
+        api.force_authenticate(self.user)
+        prix = devis.lignes.filter(produit_id=self.panneau.id).first().prix_unitaire - Decimal('50')
+        for ligne in devis.lignes.filter(produit_id=self.panneau.id):
+            r = api.patch('/api/django/ventes/devis-lignes/%s/' % ligne.pk,
+                          {'prix_unitaire': str(prix)}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        r = api.post('/api/django/ventes/devis/%s/replace-lines/' % devis.pk, {'lignes': [{
+            'produit': li.produit_id, 'designation': li.designation, 'quantite': str(li.quantite),
+            'prix_unitaire': str(li.prix_unitaire), 'remise': str(li.remise), 'variante': li.variante,
+            'taux_tva': str(li.taux_tva) if li.taux_tva is not None else None,
+            'prix_manuel': li.prix_manuel, 'quantite_manuelle': li.quantite_manuelle,
+            'ligne_composee': not li.prix_manuel,
+        } for li in devis.lignes.order_by('ordre', 'id')]}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(set(relu.lignes.filter(produit_id=self.panneau.id).values_list(
+            'ligne_composee', 'prix_manuel')), {(False, True)})
+        sans_avant, panneaux_avant = self._lignes_sans(relu), self._panneaux_avec(relu)
+        r = self._post(devis.pk, 1)
+        self.assertEqual(r.status_code, 200, r.data)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(self._panneaux_avec(relu), r.data['nb_panneaux_avec'])
+        self.assertLess(self._panneaux_avec(relu), panneaux_avant)
+        self.assertEqual(self._prix_panneaux(relu), {prix})
+        self.assertEqual(self._lignes_sans(relu), sans_avant)
+
+    def test_instantane_du_geste_porte_les_lignes_sans_article(self):
+        """Revenir à la version du geste ne perd pas « Transport » (3 000 HT) :
+        l'unique instantané du geste est pris toutes lignes écrites."""
+        devis, _reco = self._devis()
+        self._retoucher(devis)
+        avant = devis.config_snapshots.count()
+        self.assertEqual(self._post(devis.pk, 1).status_code, 200)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        self.assertEqual(relu.config_snapshots.count(), avant + 1)
+        lignes = relu.config_snapshots.last().contenu['lignes']
+        self.assertIn('Transport', [li['designation'] for li in lignes])
+        self.assertEqual(len(lignes), relu.lignes.count())
+
 
 class DevisFinalEnregistreTests(ciq120.RecomposerBatteriesTests):
     """Fondateur 19/11/2026 (« where is final quote button ») — la case
@@ -1215,6 +1508,7 @@ _sans_tests_herites(RemplacementCyclesNiveau13DevisTests)
 _sans_tests_herites(SensibilitesNiveau14DevisTests)
 _sans_tests_herites(DepartUneBatterieRemiseTests)
 _sans_tests_herites(DevisFinalEnregistreTests)
+_sans_tests_herites(RecompositionGardeOptionSansTests)
 
 
 class ContratDixiemeEtLibellePosteTests(SimpleTestCase):

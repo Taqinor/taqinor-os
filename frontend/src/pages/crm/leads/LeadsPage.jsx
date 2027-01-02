@@ -87,7 +87,7 @@ export default function LeadsPage() {
   const isMobile = useIsMobile()
   // Une première réponse (ou son échec) : les lectures annexes peuvent partir.
   const { users, slaBreach, messageTemplates, doublonsCount, refreshDoublonsCount } = useLecturesAnnexes(
-    leads.length > 0 || premierePageVenue)
+    leads.length > 0 || premierePageVenue, premierePageVenue && !fetchLeadsInFlight)
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
@@ -157,9 +157,11 @@ export default function LeadsPage() {
   // L5F-311 — le tri, dit au magasin AVANT la lecture ci-dessous (ordre des
   // effets) : en changer ne relit rien, et partir de l'écran l'oublie.
   useEffect(() => {
-    dispatch(leadsUrgenceDAbord(filters.tri === 'urgence'))
+    // L5F-188 — « Par étape » met les retards en tête de colonne : les lire d'abord, rien ne s'insère au-dessus.
+    const ordre = view === 'kanban' && filters.tri === 'recent' ? 'retard' : filters.tri === 'urgence'
+    dispatch(leadsUrgenceDAbord(ordre))
     return () => { dispatch(leadsUrgenceDAbord(false)) }
-  }, [dispatch, filters.tri])
+  }, [dispatch, filters.tri, view])
   // Le filtre « Archivés » est une dimension SERVEUR : on refait l'appel avec
   // le bon paramètre quand il change (les autres filtres restent côté client).
   // LB6 — useCallback : `refetch` entre dans `viewProps` (onRefetch) — une

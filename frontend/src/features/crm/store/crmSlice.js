@@ -195,7 +195,7 @@ const ordreParDefaut = (a, b) =>
 export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thunkAPI) =>
   // Une lecture partie avant le dernier geste ne se partage pas : elle peut l'ignorer.
   // Une lecture d'urgence ne se partage pas non plus avec une lecture par défaut.
-  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}:${thunkAPI.getState()?.crm?.fetchLeadsUrgence ? 'urgence' : ''}`,
+  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}:${thunkAPI.getState()?.crm?.fetchLeadsUrgence || ''}`,
     () => lireTout(params, thunkAPI),
   thunkAPI.signal).catch((err) => {
     if (isCancelledError(err)) throw err
@@ -228,7 +228,7 @@ function lireLaListe(params, thunkAPI, onPage) {
 async function lireTout(params, thunkAPI) {
   const urgence = thunkAPI.getState()?.crm?.fetchLeadsUrgence
   const liste = await lireLaListe(
-    urgence ? { ...params, ordering: 'urgence' } : params,
+    urgence ? { ...params, ordering: urgence === true ? 'urgence' : urgence } : params,
     thunkAPI,
     (results, { first }) => thunkAPI.dispatch(
       leadsChunkReceived({ requestId: thunkAPI.requestId, results, first }),
@@ -332,7 +332,7 @@ const crmSlice = createSlice({
     // de la liste actuellement en mémoire : différents = liste neuve.
     fetchLeadsParams: null,
     leadsParams: null,
-    // L5F-311 — le tri de l'écran est « urgence » ; `fetchLeadsUrgence` le
+    // L5F-311 — l'ordre de lecture : `true` (tri « urgence »), 'retard' (« Par étape ») ou false ; `fetchLeadsUrgence` le
     // fige pour la lecture en cours (hors paramètres : il ne choisit pas les leads).
     leadsUrgenceDAbord: false,
     fetchLeadsUrgence: false,
@@ -527,7 +527,9 @@ export const chercherLeadsServeur = (search, signal) => async (dispatch, getStat
       dispatch(leadsChunkReceived({ requestId, results: data.results, first: false }))
       suite = Boolean(data.next)
     }
-  } catch { /* voir plus haut */ }
+  } catch (err) {
+    return err // rendue à l'appelant, sans message : voir plus haut
+  }
 }
 
 const relireLead = (id) => async (dispatch, getState) => {
