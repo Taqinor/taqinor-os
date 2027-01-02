@@ -494,6 +494,8 @@ base.describe('suivi : les cibles au téléphone', () => {
     const deplier = (nom) => (page) => page.locator('.cs-etages').getByRole('button', { name: nom }).click()
     const AU_TELEPHONE = [
       ['menu « ⋯ »', '/crm/relances', (page) => premiere(page).locator('.cs-plus__bouton').click(), '.cs-plus__feuille'],
+      // N6 — une ligne ouverte SANS phrase sous ses gestes : le numéro les suit à 8 px.
+      ['troisième ligne ouverte', '/crm/relances', (page) => lignes(page).nth(2).locator('.cs-ligne__phrase').click()],
       ['pendant l’appel', '/crm/relances', async (page) => {
         await ouvrir(page)
         await premiere(page).getByRole('button', { name: /Script d/ }).click()
