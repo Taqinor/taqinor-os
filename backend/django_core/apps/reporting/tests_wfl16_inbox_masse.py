@@ -140,3 +140,174 @@ class Wfl16InboxMasseTests(TestCase):
             'source': 'workflow', 'id': 999999, 'ok': False,
             'detail': 'Introuvable.',
         }])
+
+    def test_la_boite_dit_ce_qui_ne_passe_pas_en_lot(self):
+        """La propre demande du Directeur porte son motif ; celle d'un autre
+        n'en porte pas — la case « Tout cocher » s'y fie."""
+        from apps.roles.models import Role
+        directeur = User.objects.create_user(
+            username='wfl16_dir', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Directeur', est_systeme=True,
+                permissions=['roles_gerer', 'passe_outre_directeur']))
+        wf = _definition(self.company, 'wfl16-inbox-lot')
+        for cible, demandeur in zip(self.cibles, (directeur, self.user)):
+            core_workflow.demarrer_workflow(
+                wf, cible, self.company, user=demandeur, now=NOW)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}')
+        items = api.get(URL_MASSE.replace('decider-en-masse/', '')).data['items']
+        self.assertEqual(
+            {i['ma_demande']: i['motif_hors_lot'] for i in items},
+            {True: 'À décider seule, avec un motif.', False: None})
+
+
+class EtapeAuRoleRequisTests(TestCase):
+    """L5 G1 — une étape qui demande un rôle n'est vue et décidée que par un
+    compte qui le porte (ou le Directeur) : la boîte, la route directe et la
+    route du lot répondent pareil."""
+
+    def setUp(self):
+        from apps.roles.models import Role
+        self.company = Company.objects.create(slug='g1-co', nom='G1 Co')
+        self.comptes = {
+            nom: User.objects.create_user(
+                username=f'g1 {nom}', password='x', company=self.company,
+                role=Role.objects.create(
+                    company=self.company, nom=nom, permissions=droits))
+            for nom, droits in (
+                ('Directeur', ['roles_gerer', 'passe_outre_directeur']),
+                ('Administrateur', ['roles_gerer']),
+                ('Commercial responsable', ['users_voir']),
+                ('Technicien responsable', ['users_voir']),
+                ('Commercial', ['crm_voir']),
+                ('Technicien', ['installations_voir']),
+                ('Magasinier', ['stock_voir']))}
+
+    def _etape(self, role, demandeur=None):
+        wf = WorkflowDefinition.objects.create(
+            company=self.company, code=f'g1-{role}', nom=role)
+        WorkflowStepDefinition.objects.create(
+            definition=wf, ordre=1, nom='Accord', role_requis=role,
+            type_approbation=WorkflowStepDefinition.APPROBATION_ROLE)
+        return core_workflow.etape_courante_de(
+            core_workflow.demarrer_workflow(
+                wf, self.company, self.company, user=demandeur, now=NOW))
+
+    def _accepte_par(self, compte, step):
+        """Les quatre réponses, chaque décision annulée après lecture."""
+        from django.db import transaction
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+        boite = URL_MASSE.replace('decider-en-masse/', '')
+        reponses = {'boite': any(
+            i.get('peut_decider', True) for i in api.get(boite).data['items']
+            if i['id'] == step.pk)}
+        for cle, url, corps in (
+                ('directe', f'{boite}decider/',
+                 {'source': 'workflow', 'id': step.pk,
+                  'decision': 'approuver'}),
+                ('lot', URL_MASSE,
+                 {'items': [{'source': 'workflow', 'id': step.pk}],
+                  'decision': 'approuver'}),
+                ('lot du moteur',
+                 '/api/django/core/workflows/approuver-en-masse/',
+                 {'step_ids': [step.pk]})):
+            with transaction.atomic():
+                api.post(url, corps, format='json')
+                step.refresh_from_db()
+                reponses[cle] = (
+                    step.statut == WorkflowStepInstance.STATUT_APPROUVE)
+                transaction.set_rollback(True)
+            step.refresh_from_db()
+        return reponses
+
+    def test_seul_le_role_requis_ou_le_directeur_decide(self):
+        responsables = {'Commercial responsable', 'Technicien responsable'}
+        for role, attendus in (
+                ('Administrateur', {'Administrateur'}),
+                ('admin', {'Administrateur'}),
+                ('Responsable', {'Administrateur', *responsables}),
+                ('Responsable commercial', {'Commercial responsable'}),
+                ('Directeur', set()),
+                ('Commercial', {'Commercial'}),
+                ('Technicien', {'Technicien'}),
+                ('Magasinier', {'Magasinier'}),
+                ('Chef de chantier', set()),
+                ('', {'Administrateur', *responsables})):
+            step = self._etape(role)
+            for nom, compte in self.comptes.items():
+                with self.subTest(role=role, compte=nom):
+                    oui = nom == 'Directeur' or nom in attendus
+                    self.assertEqual(
+                        self._accepte_par(compte, step),
+                        dict.fromkeys(
+                            ('boite', 'directe', 'lot', 'lot du moteur'),
+                            oui))
+
+    def test_le_refus_du_lot_nomme_le_role_de_chaque_etape(self):
+        """R4-2 — jamais « palier Responsable ou Admin » pour une étape
+        réservée à un autre rôle."""
+        roles = ('Magasinier', 'Commercial')
+        steps = [self._etape(role) for role in roles]
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION='Bearer ' + str(
+            AccessToken.for_user(self.comptes['Technicien'])))
+        resultats = api.post(URL_MASSE, {
+            'items': [{'source': 'workflow', 'id': s.pk} for s in steps],
+            'decision': 'approuver'}, format='json').data['resultats']
+        self.assertEqual(
+            {r['id']: r['detail'] for r in resultats},
+            {s.pk: f'Cette étape se décide par un compte au rôle « {role} ».'
+             for s, role in zip(steps, roles)})
+
+    def test_le_suppleant_decide_avec_le_role_de_l_absent(self):
+        from apps.automation.models import ApprovalDelegation
+        now = timezone.now()
+        suppleant = self.comptes['Commercial responsable']
+        step = self._etape('Administrateur')
+        ApprovalDelegation.objects.create(
+            company=self.company, suppleant=suppleant,
+            delegant=self.comptes['Administrateur'],
+            date_debut=now - datetime.timedelta(days=1),
+            date_fin=now + datetime.timedelta(days=1))
+        reponses = self._accepte_par(suppleant, step)
+        self.assertEqual(
+            (reponses['boite'], reponses['directe'], reponses['lot']),
+            (True, True, True))
+
+    def test_un_commercial_absent_se_fait_remplacer_pour_son_etape(self):
+        from apps.automation.models import ApprovalDelegation
+        now = timezone.now()
+        suppleant = self.comptes['Technicien']
+        step = self._etape('Commercial')
+        ApprovalDelegation.objects.create(
+            company=self.company, suppleant=suppleant,
+            delegant=self.comptes['Commercial'],
+            date_debut=now - datetime.timedelta(days=1),
+            date_fin=now + datetime.timedelta(days=1))
+        reponses = self._accepte_par(suppleant, step)
+        self.assertEqual(
+            (reponses['boite'], reponses['directe'], reponses['lot']),
+            (True, True, True))
+
+    def test_le_demandeur_ne_decide_jamais_sa_propre_etape(self):
+        compte = self.comptes['Commercial']
+        self.assertEqual(
+            self._accepte_par(compte, self._etape('Commercial', compte)),
+            dict.fromkeys(
+                ('boite', 'directe', 'lot', 'lot du moteur'), False))
+
+    def test_un_role_nomme_directeur_sans_son_droit_ne_decide_pas(self):
+        from apps.roles.models import Role
+        faux = User.objects.create_user(
+            username='g1 faux', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='directeur',
+                permissions=['crm_voir']))
+        self.assertEqual(
+            self._accepte_par(faux, self._etape('Directeur')),
+            dict.fromkeys(
+                ('boite', 'directe', 'lot', 'lot du moteur'), False))

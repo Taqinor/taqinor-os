@@ -9,6 +9,7 @@ pas par société.
 """
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -19,9 +20,12 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.automation import services
 from apps.automation.models import (
     ActionType, ApprovalDelegation, ApprovalRequest, ApprovalRequestType,
-    AutomationRule, IncomingWebhookTrigger, TriggerType,
+    AutomationApproval, AutomationRule, IncomingWebhookTrigger, TriggerType,
 )
+from apps.notifications.models import Notification
 from authentication.models import Company
+from core import workflow
+from core.models import WorkflowDefinition, WorkflowStepDefinition
 
 User = get_user_model()
 BASE = '/api/django/automation'
@@ -272,3 +276,211 @@ class AutomationFkTests(TestCase):
                 self.assertTrue(ser.is_valid(), ser.errors)
                 self.assertNotIn(champ, ser.validated_data)
                 self.assertIn(champ, cls.same_company_fields)
+
+    def test_un_responsable_ne_se_nomme_pas_suppleant(self):
+        """L5 (H5) — une suppléance donne le pouvoir de l'absent : un
+        responsable ne prend pas celui de l'administrateur, ni en créant la
+        ligne, ni en changeant une ligne existante."""
+        resp, autre = (User.objects.create_user(
+            username=f'asec30_resp_{n}', password='x',
+            role_legacy='responsable', company=self.a) for n in ('1', '2'))
+        api, url = _api(resp), f'{BASE}/approval-delegations/'
+
+        def creer(delegant, suppleant):
+            return api.post(url, {
+                'delegant': delegant.pk, 'suppleant': suppleant.pk,
+                'date_debut': self.debut.isoformat(),
+                'date_fin': self.fin.isoformat()}, format='json')
+
+        for delegant, suppleant in (
+                (self.admin_a, resp), (self.admin_a, autre), (autre, resp),
+                # un complice, nommé à la place d'un autre responsable
+                (autre, self.collegue_a)):
+            r = creer(delegant, suppleant)
+            self.assertEqual(r.status_code, 403, r.data)
+        # Pour lui-même : permis.
+        r = creer(resp, self.collegue_a)
+        self.assertEqual(r.status_code, 201, r.data)
+        # Sa propre ligne ne se retourne pas vers un autre absent.
+        self.assertEqual(api.patch(
+            f"{url}{r.data['id']}/", {'delegant': autre.pk},
+            format='json').status_code, 403)
+        # La suppléance de l'administrateur ne se détourne ni ne se prolonge.
+        sienne = f'{url}{self.delegation.pk}/'
+        for corps in ({'suppleant': resp.pk}, {'date_fin': (
+                self.fin + timedelta(days=90)).isoformat()}):
+            self.assertEqual(
+                api.patch(sienne, corps, format='json').status_code, 403)
+        self.assertEqual(api.delete(sienne).status_code, 403)
+
+    def test_la_suppleance_dit_des_noms(self):
+        self.collegue_a.first_name = 'Youssef'
+        self.collegue_a.save()
+        ligne = ApprovalDelegation.objects.create(
+            company=self.a, delegant=self.admin_a, suppleant=self.collegue_a,
+            date_debut=self.debut, date_fin=self.fin)
+        data = _api(self.admin_a).get(
+            f'{BASE}/approval-delegations/{ligne.pk}/').data
+        self.assertEqual((data['delegant_nom'], data['suppleant_nom']),
+                         ('asec30_admin_a', 'Youssef'))
+
+    def test_seul_le_delegant_ou_un_admin_modifie_la_delegation(self):
+        """L5 accueil S3 — le suppléant lit la délégation reçue sans la
+        changer ; le délégant et un admin de la société la modifient."""
+        now = timezone.now()
+        suppleant = User.objects.create_user(
+            username='asec30_suppleant_a', password='x',
+            role_legacy='normal', company=self.a)
+        deleg = ApprovalDelegation.objects.create(
+            company=self.a, delegant=self.collegue_a, suppleant=suppleant,
+            date_debut=now, date_fin=now + timedelta(days=1))
+        url = f'{BASE}/approval-delegations/{deleg.pk}/'
+        corps = {'date_fin': (now + timedelta(days=30)).isoformat()}
+        api = _api(suppleant)
+        self.assertEqual(api.get(url).status_code, 200)
+        self.assertEqual(
+            api.patch(url, corps, format='json').status_code, 403)
+        self.assertEqual(api.delete(url).status_code, 403)
+        autre = _api(self.user_b)
+        self.assertEqual(
+            autre.patch(url, corps, format='json').status_code, 404)
+        self.assertEqual(autre.delete(url).status_code, 404)
+        responsable = User.objects.create_user(
+            username='asec30_resp_a', password='x',
+            role_legacy='responsable', company=self.a)
+        self.assertEqual(_api(responsable).patch(
+            url, corps, format='json').status_code, 403)
+        for autorise in (self.collegue_a, self.admin_a):
+            resp = _api(autorise).patch(url, corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(_api(self.collegue_a).delete(url).status_code, 204)
+
+
+class AvisDuSuppleantTests(TestCase):
+    """L5 (H5) — le suppléant est prévenu quand on le nomme, puis reçoit les
+    avis « approbation demandée » de la personne qu'il remplace."""
+
+    def setUp(self):
+        self.co = Company.objects.create(nom='Avis H5', slug='avis-h5')
+        self.dg = self._compte('avis_dg', 'admin', 'Nadia', 'Alaoui')
+        self.resp = self._compte('avis_resp', 'responsable', 'Omar', 'Tazi')
+        self.sup = self._compte('avis_sup', 'normal')
+        self.emp = self._compte('avis_emp', 'normal')
+        self.type = ApprovalRequestType.objects.create(
+            company=self.co, nom='Avance', champs_requis=[])
+
+    def _compte(self, login, palier, prenom='', nom=''):
+        return User.objects.create_user(
+            username=login, password='x', role_legacy=palier, company=self.co,
+            first_name=prenom, last_name=nom)
+
+    def _remplace(self, delegant, suppleant=None, decalage=0):
+        ici = timezone.now() + timedelta(days=decalage)
+        return ApprovalDelegation.objects.create(
+            company=self.co, delegant=delegant,
+            suppleant=suppleant or self.sup,
+            date_debut=ici - timedelta(days=1),
+            date_fin=ici + timedelta(days=1))
+
+    def _avis(self, compte):
+        return list(Notification.objects.filter(
+            recipient=compte, event_type='approval_requested').order_by('id'))
+
+    def _demande_libre(self, demandeur=None):
+        return services.submit_request(
+            request_type=self.type, demandeur=demandeur or self.emp,
+            company=self.co, payload={})
+
+    def _automation(self, demandeur=None):
+        return AutomationApproval.objects.create(
+            company=self.co, rule=_regle(self.co, 'Règle'),
+            description='Remise de 12 %', requested_by=demandeur or self.emp)
+
+    def _etape(self, demandeur=None):
+        wf = WorkflowDefinition.objects.create(
+            company=self.co, nom='Avis',
+            code=f'avis-h5-{WorkflowDefinition.objects.count()}')
+        WorkflowStepDefinition.objects.create(
+            definition=wf, ordre=1, nom='Visa')
+        return workflow.demarrer_workflow(
+            wf, self.co, self.co, user=demandeur or self.emp)
+
+    def _nommer(self, compte, **corps):
+        return _api(compte).post(
+            f'{BASE}/approval-delegations/',
+            {'suppleant': self.sup.pk, 'date_debut': '2099-08-03T08:00:00Z',
+             'date_fin': '2099-08-10T18:00:00Z', **corps}, format='json')
+
+    def test_prevenu_quand_on_le_nomme(self):
+        rep = self._nommer(self.dg)
+        self.assertEqual(rep.status_code, 201, rep.data)
+        (avis,) = self._avis(self.sup)
+        self.assertIn('Nadia Alaoui', avis.body)
+        self.assertIn('du 03/08/2099 au 10/08/2099', avis.body)
+        self.assertEqual(avis.link, '/approbations')
+        self.assertEqual(self._avis(self.dg), [])
+
+    def test_prevenu_du_changement_de_periode_ou_de_personne(self):
+        pk = self._nommer(self.dg).data['id']
+        url = f'{BASE}/approval-delegations/{pk}/'
+        api = _api(self.dg)
+        memes = {'date_fin': '2099-08-10T18:00:00Z'}
+        self.assertEqual(api.patch(url, memes, format='json').status_code, 200)
+        self.assertEqual(len(self._avis(self.sup)), 1)
+        api.patch(url, {'date_fin': '2099-08-12T18:00:00Z'}, format='json')
+        self.assertIn('au 12/08/2099', self._avis(self.sup)[-1].body)
+        api.patch(url, {'suppleant': self.emp.pk}, format='json')
+        self.assertEqual(len(self._avis(self.emp)), 1)
+        self.assertEqual(len(self._avis(self.sup)), 2)
+
+    def test_recoit_les_avis_de_la_personne_remplacee(self):
+        self._remplace(self.dg)
+        for demander in (self._demande_libre, self._automation, self._etape):
+            with self.subTest(source=demander.__name__):
+                Notification.objects.all().delete()
+                demander()
+                (avis,) = self._avis(self.sup)
+                self.assertIn('au nom de Nadia Alaoui', avis.body)
+                self.assertTrue(avis.link.startswith('/approbations'))
+                (sien,) = self._avis(self.dg)
+                self.assertNotIn('au nom de', sien.body)
+
+    def test_jamais_en_double(self):
+        self._remplace(self.dg, self.resp)
+        self._remplace(self.dg)
+        self._remplace(self.resp)
+        for demander in (self._demande_libre, self._automation, self._etape):
+            with self.subTest(source=demander.__name__):
+                Notification.objects.all().delete()
+                demander()
+                (avis,) = self._avis(self.resp)
+                self.assertNotIn('au nom de', avis.body)
+                self.assertEqual(len(self._avis(self.sup)), 1)
+
+    def test_rien_hors_periode_ni_pour_ce_qu_il_ne_peut_pas_decider(self):
+        self._remplace(self.dg, decalage=10)
+        self._demande_libre()
+        self.assertEqual(self._avis(self.sup), [])
+        ApprovalDelegation.objects.all().delete()
+        self._remplace(self.resp)
+        for demander in (self._demande_libre, self._automation, self._etape):
+            with self.subTest(source=demander.__name__):
+                # La sienne, et celle de la personne qu'il remplace.
+                demander(demandeur=self.sup)
+                demander(demandeur=self.resp)
+                self.assertEqual(self._avis(self.sup), [])
+        # Un type réservé aux administrateurs dépasse le responsable absent.
+        self.type.palier_approbateur = 'admin'
+        self.type.save()
+        self._demande_libre()
+        self.assertEqual(self._avis(self.sup), [])
+
+    def test_un_avis_en_panne_ne_bloque_rien(self):
+        with mock.patch('apps.automation.selectors.suppleances_en_cours',
+                        side_effect=RuntimeError('panne')):
+            self._demande_libre()
+            self._automation()
+        self.assertEqual(len(self._avis(self.dg)), 2)
+        with mock.patch('apps.notifications.services.notify',
+                        side_effect=RuntimeError('panne')):
+            self.assertEqual(self._nommer(self.dg).status_code, 201)

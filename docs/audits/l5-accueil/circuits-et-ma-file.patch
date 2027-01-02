@@ -1,0 +1,134 @@
+diff --git a/backend/django_core/apps/records/views.py b/backend/django_core/apps/records/views.py
+index b2ceee506e..1a7f382824 100644
+--- a/backend/django_core/apps/records/views.py
++++ b/backend/django_core/apps/records/views.py
+@@ -573,9 +573,12 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
+         if company is not None:
+             try:
+                 from apps.reporting import approbations as appro
+-                appro_items = []
+-                for source in appro._SOURCE_LOADERS:
+-                    appro_items.extend(appro._SOURCE_LOADERS[source](company))
++                from apps.reporting import approbations_droits
++                appro_items = [
++                    appro._ligne(source, objet) for source, objet, droit
++                    in approbations_droits.examiner(
++                        approbations_droits.Decideur(request.user))
++                    if droit.peut]
+                 appro._enrichir_urgence(appro_items, company)
+                 # VX210(b) — masque les items SNOOZÉS depuis « Ma file »
+                 # (`SnoozedItem`, jamais retiré de l'inbox dédiée
+diff --git a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+index 2e92bfdca5..742e3a25bd 100644
+--- a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
++++ b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+@@ -15,6 +15,7 @@ from django.utils import timezone
+ 
+ from authentication.models import Company, CustomUser
+ from testkit.base import TenantAPITestCase
++from testkit.factories import UserFactory
+ 
+ from core import workflow
+ from core.models import (
+@@ -223,6 +224,29 @@ class ApprobationGroupeeApiTests(TenantAPITestCase):
+                 commentaire='OK lot').count(),
+             len(steps))
+ 
++    def test_ni_avant_son_tour_ni_la_sienne(self):
++        """ASEC98 / ASEC100."""
++        from unittest import mock
++        (etape1,) = self._steps(self.company, 'api-tour', nb=1)
++        etape2 = etape1.instance.step_instances.get(ordre=2)
++        admin = UserFactory(
++            company=self.company, role_legacy=CustomUser.ROLE_ADMIN)
++        with self.assertRaises(ValueError):
++            workflow.decide_step(
++                etape2, approve=False,
++                user=admin)
++        client = self.client_as(admin)
++        r = client.post(URL_MASSE, {'step_ids': [etape2.pk]}, format='json')
++        self.assertEqual(r.json()['approuves'], [], r.content)
++        self.assertIn('tour', r.json()['exclusions'][0]['motif'])
++        with mock.patch('core.workflow.passe_outre.est_directeur',
++                        return_value=True):
++            etape1.instance.demandeur = admin
++            etape1.instance.save()
++            r = client.post(URL_MASSE, {'step_ids': [etape1.pk]}, format='json')
++        self.assertEqual(r.json()['approuves'], [], r.content)
++        self.assertIn('seule', r.json()['exclusions'][0]['motif'])
++
+     def test_etape_dune_autre_societe_introuvable(self):
+         autres = self._steps(self.other_company, 'api-autre')
+         r = self.client_as(role=CustomUser.ROLE_ADMIN).post(
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index 84ba17bd7a..5013692fbd 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -69,6 +69,7 @@ from django.contrib.contenttypes.models import ContentType
+ from django.db import transaction
+ from django.utils import timezone
+ 
++from core import passe_outre
+ from core.models import (
+     WorkflowInstance,
+     WorkflowStepInstance,
+@@ -505,6 +506,24 @@ def _relire_sous_verrou(instance, step):
+     return instance, cible
+ 
+ 
++MOTIF_PAS_SON_TOUR = (
++    "Ce n'est pas encore le tour de cette étape : la précédente attend "
++    'toujours sa décision.')
++
++
++def est_son_tour(step, instance=None):
++    """L'étape courante de son instance, ou un membre de son groupe parallèle
++    (NTWFL10). Le moteur crée TOUTES les étapes ``en_attente`` au démarrage :
++    le statut seul ne dit pas que c'est leur tour."""
++    instance = instance or step.instance
++    if step.ordre == instance.etape_courante:
++        return True
++    groupe = step.step_def.groupe_parallele if step.step_def_id else ''
++    return bool(groupe) and instance.step_instances.filter(
++        ordre=instance.etape_courante,
++        step_def__groupe_parallele=groupe).exists()
++
++
+ @transaction.atomic
+ def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
+     """Approuve l'étape courante puis avance séquentiellement.
+@@ -526,6 +545,8 @@ def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
+         raise ValueError("Aucune étape en attente à approuver.")
+     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
+         raise ValueError("Aucune étape en attente à approuver.")
++    if not est_son_tour(cible, instance):
++        raise ValueError(MOTIF_PAS_SON_TOUR)
+     if _formulaire_incomplet(cible):
+         raise ValueError(
+             "Le formulaire de cette étape doit être complété avant "
+@@ -561,6 +582,8 @@ def rejeter_etape(instance, user=None, commentaire='', now=None, step=None):
+         raise ValueError("Aucune étape en attente à rejeter.")
+     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
+         raise ValueError("Aucune étape en attente à rejeter.")
++    if not est_son_tour(cible, instance):
++        raise ValueError(MOTIF_PAS_SON_TOUR)
+     cible.statut = WorkflowStepInstance.STATUT_REJETE
+     cible.assignee = user
+     cible.decided_le = moment
+@@ -863,6 +886,16 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
+                 'motif': "Le processus de cet élément n'est plus en cours.",
+             })
+             continue
++        if not est_son_tour(step):
++            exclusions.append({'step_id': step.pk, 'motif': MOTIF_PAS_SON_TOUR})
++            continue
++        # H7 — la sienne se décide seule, avec un motif écrit.
++        if (user is not None and step.instance.demandeur_id == user.pk
++                and passe_outre.est_directeur(user)):
++            exclusions.append({
++                'step_id': step.pk,
++                'motif': 'À décider seule, avec un motif.'})
++            continue
+         if decide_sa_propre_demande(user, step.instance.demandeur):  # APAR76
+             exclusions.append({'step_id': step.pk, 'motif': MOTIF_PROPRE_DEMANDE})
+             continue

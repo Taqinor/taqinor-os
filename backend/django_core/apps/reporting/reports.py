@@ -8,6 +8,7 @@ présent dans le rapport stock (usage interne), jamais dans un export client.
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import Count, Sum, F, DecimalField
 from django.db.models.functions import Coalesce
 from rest_framework.decorators import api_view, permission_classes
@@ -598,7 +599,15 @@ def kpi_federes(request):
         except (ImportError, AttributeError):
             # Provider déclaré mais introuvable : ignoré, jamais un 500.
             continue
-        for tuile in (provider(company) or []):
+        try:
+            # Savepoint : une requête en échec ne casse pas la transaction
+            # des providers suivants.
+            with transaction.atomic():
+                resultats = list(provider(company) or [])
+        except Exception:  # noqa: BLE001 — un module en panne se tait seul
+            logger.exception('kpi_federes : provider %s en erreur', dotted)
+            continue
+        for tuile in resultats:
             if (not isinstance(tuile, dict) or 'id' not in tuile
                     or 'label' not in tuile or 'valeur' not in tuile):
                 continue  # tuile non conforme à la forme normalisée : ignorée
@@ -624,6 +633,12 @@ def kpi_federes(request):
 
 # ── ODY10 — dérivation des badges d'app (aucune requête, aucun modèle) ───────
 
+#: Providers hébergés hors de leur app : la clé de la tuile qu'ils nourrissent.
+_APP_DU_PROVIDER = {
+    'apps.reporting.calepinage_kpis.kpi_calepinage': 'calepinage',
+}
+
+
 def _cle_app_depuis_provider(dotted):
     """``apps.stock.selectors.kpi_x`` → ``'stock'`` (la clé de module du
     manifest).
@@ -634,6 +649,8 @@ def _cle_app_depuis_provider(dotted):
     ne suit pas la forme ``apps.<label>....`` (provider hors app métier)
     renvoie ``None`` et n'a donc pas de badge : jamais une clé inventée.
     """
+    if dotted in _APP_DU_PROVIDER:
+        return _APP_DU_PROVIDER[dotted]
     parties = dotted.split('.')
     if len(parties) >= 3 and parties[0] == 'apps' and parties[1]:
         return parties[1]
