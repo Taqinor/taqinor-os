@@ -1,4 +1,5 @@
 import api from './axios'
+import { dedupeInFlight } from '../lib/thunkHelpers.js'
 
 const crmApi = {
   // VX55 — `config` optionnel (ex. { signal }) pour l'annulation
@@ -243,7 +244,10 @@ const crmApi = {
   // Doublons + fusion de leads (sans perte).
   getLeadDuplicates: (id) => api.get(`/crm/leads/${id}/duplicates/`),
   // Atelier doublons : tous les clusters de la société (survivant suggéré).
-  getDoublons: (params) => api.get('/crm/leads/doublons/', { params }),
+  // L5F-168 — la recherche compare toutes les fiches (12 à 14 s mesurées) : plus long que les
+  // 20 s communes ; deux demandes identiques en même temps (pastille, fenêtre) n'en font qu'une.
+  getDoublons: (params) => dedupeInFlight(`crm/doublons:${JSON.stringify(params ?? {})}`,
+    () => api.get('/crm/leads/doublons/', { params, timeout: 90000 })),
   mergeLeads: (id, others) => api.post(`/crm/leads/${id}/merge/`, { others }),
   // Envoyer par WhatsApp : construit un lien wa.me prêt à envoyer pour un ou
   // plusieurs devis du lead (le commercial appuie lui-même sur Envoyer).

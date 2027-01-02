@@ -8,7 +8,7 @@ import { refusEtape } from '../../../features/crm/raisonsFroid'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import {
-  toggleId, toggleAll, pruneSelection, bulkResultMessage, rejouerSautsPasseOutre,
+  toggleId, toggleAll, pruneSelection, bulkResultMessage, rejouerSautsPasseOutre, sautsLisibles,
 } from '../../../features/crm/bulk'
 import { avecPasseOutre, CHAMP_MOTIF_PASSE_OUTRE, demanderPasseOutre } from '../../../lib/passeOutre'
 import { toastWithUndo, toastError } from '../../../lib/toast'
@@ -22,6 +22,9 @@ export function echapDejaPris(e) {
     '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper]',
   ))
 }
+
+const enLot = (corps, options) => crmApi.bulkLeads(corps, ...(options ? [options] : []))
+  .then((r) => ({ ...r, data: sautsLisibles(r?.data) }))
 
 const signeesEcartees = (n) => (n ? `${n} fiche${n > 1 ? 's signées écartées' : ' signée écartée'} : une fiche `
   + 'signée ne passe pas au Froid. Revenez d\'abord sur la signature en choisissant une autre étape.' : '')
@@ -129,7 +132,7 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
     ? rejouerSautsPasseOutre(data, {
       demander: demanderPasseOutre,
       // Le motif, facultatif, part dans le corps s'il est écrit (décision du 25/12/2026).
-      relancer: async (sautes, motif) => (await ecrireEnMasse(sautes, action, () => crmApi.bulkLeads(
+      relancer: async (sautes, motif) => (await ecrireEnMasse(sautes, action, () => enLot(
         { ids: sautes, action, ...(motif ? { [CHAMP_MOTIF_PASSE_OUTRE]: motif } : {}) }, avecPasseOutre()))).data,
     })
     : data)
@@ -173,7 +176,7 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
       : []
     setBulkBusy(true)
     try {
-      const envoyer = () => crmApi.bulkLeads({ ids, action, ...params })
+      const envoyer = () => enLot({ ids, action, ...params })
       const { data } = await (action === 'prepare_whatsapp' ? envoyer() : ecrireEnMasse(ids, action, envoyer))
       // WIR229/FG33 — `prepare_whatsapp` ne modifie rien côté serveur : il
       // renvoie une file de liens wa.me à ouvrir un par un, jamais un bilan

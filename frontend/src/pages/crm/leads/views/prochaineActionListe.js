@@ -33,7 +33,8 @@ const jourEnClair = (jour, semaine = true) => {
 }
 
 /** `{ etat, date, action, jours }` ; `jours` : le nombre servi, sinon null ;
-    `rappel` (seulement s'il y en a un) : la date du rappel manuel dépassé. */
+    `rappel` (seulement s'il y en a un) : la date écrite à côté du retard, celle du
+    rappel manuel dépassé ou d'un retard sans nombre. */
 export function prochaineActionListe(lead) {
   // Un lead perdu n'a rien à faire et n'est jamais en retard.
   if (isPerdu(lead)) return { etat: 'rien', date: 'Perdu', action: null, jours: null }
@@ -47,8 +48,9 @@ export function prochaineActionListe(lead) {
     : VERBES[lead.stage] ?? null
   if (estEnRetard(lead)) {
     const jours = lead.jours_ouvres_retard
-    // Un rappel manuel dépassé s'écrit avec sa date, nombre servi ou non.
-    const rappel = relanceEnRetard(lead, { rappelSeul: true })
+    // Un rappel manuel dépassé s'écrit avec sa date, nombre servi ou non ; un
+    // retard sans jour ouvré entier (tombé un jour férié) aussi, faute de nombre.
+    const rappel = relanceEnRetard(lead, { rappelSeul: true }) || (!(jours >= 1) && jour)
     const enClair = rappel && jourEnClair(rappel, false)
     const date = enClair ? `En retard · ${enClair}` : 'En retard'
     return {

@@ -87,7 +87,7 @@ export default function LeadsPage() {
   const isMobile = useIsMobile()
   // Une première réponse (ou son échec) : les lectures annexes peuvent partir.
   const { users, slaBreach, messageTemplates, doublonsCount, refreshDoublonsCount } = useLecturesAnnexes(
-    leads.length > 0 || premierePageVenue)
+    leads.length > 0 || premierePageVenue, premierePageVenue && !fetchLeadsInFlight)
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {

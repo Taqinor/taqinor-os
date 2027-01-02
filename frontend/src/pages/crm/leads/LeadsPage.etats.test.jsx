@@ -458,7 +458,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(within(question).getAllByRole('button').at(-1))
     await waitFor(() => expect(ECRITS()).toEqual([[1, { stage: ETAPE_1, confirme_recul: true }]]))
 
-    await annuler(/^Étape modifiée/)
+    await annuler(`Passée de ${STAGE_LABELS[ETAPE_2]} à ${STAGE_LABELS[ETAPE_1]}`)
     await waitFor(() => expect(ECRITS()[1]).toEqual([1, { stage: ETAPE_2, undo: true }]))
     expect(lectures()).toBe(avant)
   })

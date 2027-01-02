@@ -12,7 +12,7 @@ import {
 import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
 } from '../../../features/crm/stages'
-import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import { RAISONS_FROID, RAISONS_INTERNES } from '../../../features/crm/raisonsFroid'
 import { DUREE_ANNULER_MS } from '../../../features/crm/signesListe/annulerEtape'
 import {
   LISTE, lead, LEADS, PERMISSIONS, monter, attendreLead, attendreCarte,
@@ -66,7 +66,7 @@ describe('LeadsPage — barre d\'actions en masse', () => {
     // Le contrat serveur fait foi : tous ses codes sauf ceux en attente.
     const attendus = Object.entries(documentContrat('crm', 'lead').notes.codes_raison)
       .filter(([, etat]) => etat !== 'standby').map(([code]) => code).sort()
-    expect(RAISONS_FROID.map(([code]) => code).sort()).toEqual(attendus)
+    expect([...RAISONS_FROID.map(([code]) => code), ...RAISONS_INTERNES].sort()).toEqual(attendus)
     expect(attendus).not.toContain('plus_tard_date')
 
     const [code, libelle] = RAISONS_FROID[0]
@@ -465,6 +465,8 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await confirmer('Fusionner')
+    await waitFor(() => expect(pages()).toBe(avant + 1))
+    await userEvent.click(document.querySelector('.dbl-panel .modal-close'))
     await waitFor(() => expect(rangee('Bravo')).toBeNull())
     expect(rangee('Alpha')).not.toBeNull()
     expect(pages()).toBe(avant + 1)
@@ -577,6 +579,25 @@ describe('LeadsPage — « Annuler » après un déplacement en masse', () => {
 /* ── WhatsApp en masse : des liens à ouvrir à la main, jamais un envoi ───── */
 
 describe('LeadsPage — WhatsApp en masse', () => {
+  it.each([
+    ['aucun modèle', { count: 0, results: [], next: null }, /^Aucun modèle de message/],
+    ['lecture refusée', null, /ne sont pas encore lus/],
+  ])('%s : le panneau le dit au lieu d\'une bande vide', async (_, servis, texte) => {
+    crmApi.getMessageTemplates.mockImplementation(async () => {
+      if (!servis) throw new Error('hors ligne')
+      return { data: servis }
+    })
+    await ouvrirListeEtCocher('Alpha')
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: "Plus d'actions en masse" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'WhatsApp en masse' }))
+    expect(within(barreMasse()).getByRole('status')).toHaveTextContent(texte)
+    expect(within(barreMasse()).queryByRole('button', { name: 'Préparer les liens' })).toBeNull()
+    if (servis) {
+      expect(within(barreMasse()).getByRole('link', { name: 'Paramètres › Leads' }))
+        .toHaveAttribute('href', '/parametres?onglet=leads')
+    }
+  })
+
   const MODELES = [{ id: 3, nom: 'Relance douce' }, { id: 4, nom: 'Premier contact' }]
   const file = () => screen.getByTestId('lp-wa-queue')
 
@@ -1032,6 +1053,22 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(screen.queryByLabelText('Raison de mise au Froid')).toBeNull()
     await waitFor(() => expect(carteDans(CONVERSION_STAGE)).not.toBeNull())
+  })
+
+  // Le choix dans la cellule part tout de suite ; au clavier, parcourir n'est pas choisir.
+  it('étape choisie dans la cellule : enregistrée sans Entrée ni clic ailleurs, et dite', async () => {
+    ecrire()
+    monter({ url: '/crm/leads?view=liste' })
+    const ligne = (await attendreLead('Alpha')).closest('tr')
+    await userEvent.click(within(ligne).getByRole('button', { name: STAGE_LABELS[ETAPE_1] }))
+    const choix = within(ligne).getByRole('combobox')
+    fireEvent.keyDown(choix, { key: 'ArrowDown' })
+    fireEvent.change(choix, { target: { value: ETAPE_2 } })
+    expect(ecrits()).toEqual([])
+    fireEvent.pointerDown(choix)
+    fireEvent.change(choix, { target: { value: ETAPE_3 } })
+    await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_3 }]]))
+    expect(await screen.findByText(`Passée de ${STAGE_LABELS[ETAPE_1]} à ${STAGE_LABELS[ETAPE_3]}`)).toBeInTheDocument()
   })
 
   // La sortie de « Signé » demande avant et n'offre pas « Annuler » après.

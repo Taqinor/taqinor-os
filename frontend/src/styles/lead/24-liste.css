@@ -750,10 +750,10 @@
 @media (max-height: 800px) {
   [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
 }
-/* Au téléphone, au-dessus de la barre du pouce. */
+/* Au téléphone, au-dessus de la barre du pouce et de « + Nouveau lead » (120 px). */
 @media (max-width: 640px) {
   [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
-    bottom: calc(96px + env(safe-area-inset-bottom));
+    bottom: calc(132px + env(safe-area-inset-bottom));
   }
   [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
   [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
