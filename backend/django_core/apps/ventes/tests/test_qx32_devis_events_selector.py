@@ -30,6 +30,29 @@ class Qx32DevisEventsTests(TestCase):
             company=self.company, reference=ref, client=self.client_obj,
             lead=self.lead, taux_tva=Decimal('20'), **kw)
 
+    def test_devis_ids_des_sujets(self):
+        """ATCH60 — ids des devis d'un lead ou client effacé, tous statuts,
+        bornés à la société."""
+        from apps.ventes.selectors_libelles import devis_ids_des_sujets
+        lead_41 = Lead.objects.create(company=self.company, nom='L41')
+        client_30 = Client.objects.create(company=self.company, nom='C30')
+        autre = Company.objects.create(nom='ATCH60 B')
+        client_b = Client.objects.create(company=autre, nom='CB')
+
+        def mk(ref, company=self.company, client=self.client_obj, **kw):
+            return Devis.objects.create(
+                company=company, reference=f'DEV-{MONTH}-{ref}',
+                client=client, taux_tva=Decimal('20'), **kw)
+        d1 = mk('A6001', lead=self.lead)
+        d2 = mk('A6002', client=client_30, statut=Devis.Statut.REFUSE)
+        mk('A6003', lead=lead_41)
+        mk('A6004', company=autre, client=client_b, lead=self.lead)
+        ids = devis_ids_des_sujets(
+            self.company.pk, leads=[self.lead.pk], clients=[client_30.pk])
+        self.assertEqual(sorted(ids), sorted([d1.pk, d2.pk]))
+        with self.assertNumQueries(0):
+            self.assertEqual(devis_ids_des_sujets(self.company.pk), [])
+
     def test_sent_and_signed_events(self):
         d = self._devis(
             f'DEV-{MONTH}-QX3201', statut=Devis.Statut.ACCEPTE,

@@ -24,11 +24,14 @@ et résolveur réels. Routes publiques à jeton : hors périmètre (portée = je
 import io
 import re
 import zipfile
+from datetime import timedelta
 from decimal import Decimal
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import URLPattern, URLResolver
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client, Lead
@@ -36,7 +39,9 @@ from apps.roles.models import Role
 from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 from apps.stock.models import Produit
 from apps.ventes.models import (
-    ConfigurationDevisSnapshot, Devis, DevisActivity, LigneDevis, ShareLink)
+    ConfigurationDevisSnapshot, Devis, DevisActivity, Facture, LigneDevis,
+    LigneFacture, ShareLink)
+from apps.ventes.models_facturation import FactureActivity
 from authentication.models import Company
 
 User = get_user_model()
@@ -429,3 +434,95 @@ class GardePorteeVentesTests(TestCase):
             BASE + 'devis-lignes/', {'devis': self.d1.pk})
         self.assertEqual(resp.status_code, 200, resp.content[:300])
         self.assertTrue(self._fuites(resp), _contenu(resp)[:300])
+
+
+class PerimetreEntiteAssistantFacturesTests(TestCase):
+    """ADNV37 — les factures lues et relancées par l'assistant suivent le
+    périmètre d'entités du rôle (``Role.entites_visibles``), comme la liste des
+    factures : un rôle limité à l'entité A ne trouve ni ne relance une facture
+    de l'entité B."""
+
+    URL = BASE + 'assistant/factures/'
+
+    def setUp(self):
+        Entite = django_apps.get_model('entites', 'Entite')
+        self.company = Company.objects.create(nom='ADNV37', slug='adnv37')
+        self.a = Entite.objects.create(company=self.company, nom='A', code='A')
+        self.b = Entite.objects.create(company=self.company, nom='B', code='B')
+        droits = ['ventes_voir', 'ventes_modifier']
+        restreint = Role.objects.create(
+            company=self.company, nom='Limité A', permissions=droits)
+        restreint.entites_visibles.add(self.a)
+        libre = Role.objects.create(
+            company=self.company, nom='Sans périmètre', permissions=droits)
+        self.limite = User.objects.create_user(
+            username='adnv37_a', password='x', company=self.company, role=restreint)
+        self.sans_perimetre = User.objects.create_user(
+            username='adnv37_libre', password='x', company=self.company, role=libre)
+        client = Client.objects.create(
+            company=self.company, nom='Lahlou', telephone='+212600003737')
+        autre = Company.objects.create(nom='ADNV37 B', slug='adnv37-b')
+        self.etranger = User.objects.create_user(
+            username='adnv37_autre', password='x', role_legacy='responsable',
+            company=autre)
+
+        def facture(ref, entite, auteur):
+            piece = Facture.objects.create(
+                company=self.company, reference=ref, client=client, entite=entite,
+                statut='emise', taux_tva=Decimal('20.00'), created_by=auteur,
+                date_echeance=timezone.localdate() - timedelta(days=9))
+            LigneFacture.objects.create(
+                facture=piece, designation='Pose', quantite=Decimal('1'),
+                prix_unitaire=Decimal('1000'), remise=Decimal('0'),
+                taux_tva=Decimal('20.00'),
+                produit=Produit.objects.create(
+                    company=self.company, nom=ref, sku=ref,
+                    prix_vente=Decimal('1000')))
+            return piece
+
+        self.fac_a = facture('FAC-ADNV37-A', self.a, self.limite)
+        self.fac_b = facture('FAC-ADNV37-B', self.b, self.limite)
+        self.fac_libre = facture('FAC-ADNV37-N', None, self.limite)
+        self.fac_b_libre = facture('FAC-ADNV37-L', self.b, self.sans_perimetre)
+
+    def _api(self, user):
+        api = APIClient()
+        api.force_authenticate(user=user)
+        return api
+
+    def _trouvees(self, user, q='ADNV37'):
+        resp = self._api(user).get(self.URL, {'q': q})
+        self.assertEqual(resp.status_code, 200, resp.content[:300])
+        ids = {ligne['facture_id'] for ligne in resp.data['lignes']}
+        self.assertEqual(resp.data['total'], len(ids))
+        return ids
+
+    def _relancer(self, user, facture):
+        return self._api(user).post(
+            f'{self.URL}{facture.pk}/relance-whatsapp/', {}, format='json')
+
+    def _traces(self, facture):
+        return FactureActivity.objects.filter(facture=facture).count()
+
+    def test_lecture_bornee_au_perimetre_du_role(self):
+        self.assertEqual(self._trouvees(self.limite, self.fac_b.reference), set())
+        self.assertEqual(self._trouvees(self.limite),
+                         {self.fac_a.pk, self.fac_libre.pk})
+
+    def test_relance_hors_perimetre_404_sans_trace(self):
+        resp = self._relancer(self.limite, self.fac_b)
+        self.assertEqual(resp.status_code, 404, resp.content[:300])
+        self.assertEqual(self._traces(self.fac_b), 0)
+
+    def test_perimetre_absent_ou_entite_visible_inchanges_autre_societe_rien(self):
+        for facture in (self.fac_a, self.fac_libre):
+            with self.subTest(facture=facture.reference):
+                resp = self._relancer(self.limite, facture)
+                self.assertEqual(resp.status_code, 200, resp.content[:300])
+        self.assertEqual(self._trouvees(self.sans_perimetre,
+                                        self.fac_b_libre.reference),
+                         {self.fac_b_libre.pk})
+        resp = self._relancer(self.sans_perimetre, self.fac_b_libre)
+        self.assertEqual(resp.status_code, 200, resp.content[:300])
+        self.assertEqual(self._trouvees(self.etranger), set())
+        self.assertEqual(self._relancer(self.etranger, self.fac_a).status_code, 404)

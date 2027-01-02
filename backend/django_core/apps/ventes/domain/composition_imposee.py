@@ -114,11 +114,21 @@ def batterie_imposee_du_devis(devis):
     return produit, max(1, int(produits.get('batterie_nombre') or 1))
 
 
+def _onduleur_impose_en_place(devis):
+    """ADNV6 — l'onduleur du marqueur est-il ENCORE sur une ligne du devis ?
+    Faux sans onduleur imposé, ou dès qu'un humain l'a remplacé à l'écran."""
+    produit_id = ((marqueur(devis) or {}).get('produits') or {}).get('onduleur')
+    return bool(produit_id) and any(li.produit_id == produit_id for li in devis.lignes.all())
+
+
 def batterie_de_resynchro(devis, batterie, avertissements):
     """La resynchronisation reprend la batterie IMPOSÉE (jamais le choix
     catalogue ``batterie``) : rend ``(batterie, nombre, manquante)``.
     ``manquante`` — imposée mais plus tarifée : rien n'est posé, et c'est
-    DIT ici (une seule phrase, pas celle du catalogue)."""
+    DIT ici (une seule phrase, pas celle du catalogue). ADNV6 — l'onduleur
+    imposé a été remplacé : la batterie imposée AVEC lui ne vaut plus."""
+    if ((marqueur(devis) or {}).get('produits') or {}).get('onduleur') and not _onduleur_impose_en_place(devis):
+        return batterie, 0, False
     imposee, nombre = batterie_imposee_du_devis(devis)
     if imposee is False:
         avertissements.append(
@@ -131,11 +141,12 @@ def batterie_de_resynchro(devis, batterie, avertissements):
 
 def abstention_onduleur(devis, ligne, avertissements):
     """Un onduleur IMPOSÉ n'est jamais permuté : rend ``True`` (abstention
-    DITE) quand le marqueur porte un ONDULEUR imposé, ``False`` sinon — un
+    DITE) quand le marqueur porte un ONDULEUR imposé encore sur le devis,
+    ``False`` sinon (ADNV6 : remplacé à la main, il n'est plus imposé) — un
     marqueur sans onduleur (panneaux seuls imposés) laisse la permutation
     du catalogue jouer, sans quoi la batterie ajoutée resterait derrière un
     onduleur réseau (batterie fantôme)."""
-    if not ((marqueur(devis) or {}).get('produits') or {}).get('onduleur'):
+    if not _onduleur_impose_en_place(devis):
         return False
     avertissements.append(
         'L\'onduleur « %s » a été imposé à la création du devis : '
@@ -380,7 +391,8 @@ def _onduleur(imposes, entrees, *, company, famille, hors_reseau,
         resolution = _resolu_ou_409(
             rc.resoudre_onduleur(
                 company, entrees, kw=imposes['onduleur_kw'],
-                phase=imposes.get('onduleur_phase') or None,
+                # ADNV5 — un lead monophasé ne reçoit que du monophasé : la taille se résout dans SA phase.
+                phase=imposes.get('onduleur_phase') or (phase_lead if phase_lead == rc.PHASE_MONO else None),
                 famille=None if hors_reseau else famille,
                 hors_reseau=hors_reseau),
             champ_id='onduleur_produit_id', champ_taille='onduleur_kw',
