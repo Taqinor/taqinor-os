@@ -639,8 +639,17 @@ class TestLecturesDeLaFicheLegeres(TestCase):
         accepte = Devis.objects.filter(lead=self.lead).order_by(
             'date_creation', 'id').first()
         Devis.objects.filter(pk=accepte.pk).update(statut=Devis.Statut.ACCEPTE)
-        servi = self._lire(self.base)[0].data['conception']['devis']
+        from unittest import mock
+        with mock.patch('apps.ventes.domain.scenario.puissance_kwc_du_devis',
+                        side_effect=lambda d: 7.87 if d.pk == accepte.pk else 14.3), \
+                mock.patch('apps.ventes.selectors_calepinage._kwc_de_la_conception',
+                           return_value=(14.3, True)):
+            conception = self._lire(self.base)[0].data['conception']
+        servi = conception['devis']
         self.assertEqual((servi['id'], servi['statut']), (accepte.pk, 'accepte'))
+        # Le chiffre signé, pas celui du brouillon ni du recalcul.
+        self.assertEqual((conception['kwc'], servi['kwc']), (7.87, 7.87))
+        self.assertNotIn('estime', conception)
 
     def test_la_fiche_dit_qu_un_calcul_est_en_cours(self):
         from unittest import mock

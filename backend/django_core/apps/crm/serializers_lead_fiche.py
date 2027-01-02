@@ -61,7 +61,14 @@ class LeadSerializerFicheMixin(metaclass=serializers.SerializerMetaclass):
         vides, jamais une clé absente.
         """
         from .selectors import conception_3d_du_lead
-        return conception_3d_du_lead(obj)
+        servie = conception_3d_du_lead(obj)
+        # Un devis ACCEPTÉ fixe la puissance de la fiche : ni un brouillon ni
+        # une facture changée après la signature ne la remplacent.
+        devis = servie.get('devis') or {}
+        if devis.get('statut') == 'accepte' and devis.get('kwc'):
+            servie['kwc'] = devis['kwc']
+            servie.pop('estime', None)
+        return servie
 
     @extend_schema_field(serializers.DictField())
     def get_entrees_ci(self, obj):
