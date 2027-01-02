@@ -238,12 +238,10 @@ def _responsable(company_id, lead_id):
 def _destinataire_admis(user, reglages, famille, cible, cible_id):
     """Conditions de regles.md §9 : compte actif interne, `taches_voir`, module actif, une
     `ReglagesRythme` (IR14), famille allumée, ET cible visible par lui (A3 ; sinon rien, sans trace)."""
-    from apps.taches.auth_jeton import DROIT, MODULE, _compte_interne_actif
+    from apps.taches.auth_jeton import DROIT, MODULE
     from core.feature_flags import module_actif
 
-    if reglages is None or famille not in (reglages.familles_suggestions or []):
-        return False
-    if not _compte_interne_actif(user) or not user.has_erp_permission(DROIT):
+    if famille not in (reglages.familles_suggestions or []) or not user.has_erp_permission(DROIT):
         return False
     if not module_actif(user.company, MODULE):
         return False
@@ -252,17 +250,20 @@ def _destinataire_admis(user, reglages, famille, cible, cible_id):
 
 def _destinataires(company_id, famille, lead_id, cible, cible_id):
     """Le responsable du lead (sinon personne) et les administrateurs qui ont choisi
-    `suggestions_societe` ; chacun passe les mêmes contrôles."""
+    `suggestions_societe` ; chacun passe les mêmes contrôles, avec le rôle qu'il a dans CETTE société
+    (D-PP-31 : un compte rattaché à une autre société y travaille aussi)."""
     from django.contrib.auth import get_user_model
+
+    from apps.taches.auth_jeton import _compte_interne_actif, _poser_societe
 
     responsable = _responsable(company_id, lead_id)
     reglages = {r.proprietaire_id: r for r in ReglagesRythme.objects.filter(company_id=company_id).filter(
-        Q(proprietaire_id=responsable) | Q(suggestions_societe=True))}
+        Q(proprietaire_id=responsable) | Q(suggestions_societe=True)).select_related('company')}
     ids = set(reglages) & ({responsable} | {pk for pk, r in reglages.items() if r.suggestions_societe})
-    comptes = (get_user_model().objects.filter(pk__in=ids, company_id=company_id)
-               .select_related('company', 'role').order_by('pk'))
+    comptes = get_user_model().objects.filter(pk__in=ids).select_related('company', 'role').order_by('pk')
     return [user for user in comptes
-            if (user.pk == responsable or user.is_admin_role)
+            if _compte_interne_actif(user) and _poser_societe(user, reglages[user.pk])
+            and (user.pk == responsable or user.is_admin_role)
             and _destinataire_admis(user, reglages[user.pk], famille, cible, cible_id)]
 
 

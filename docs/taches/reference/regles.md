@@ -1088,6 +1088,8 @@ l'explication d'une confidentielle omet le fait « en attente de : {qui} », et 
   sa propre ligne, mêmes contrôles.
 - **Anti-doublon** : `get_or_create` sur (`company`, `proprietaire`, `cle`) ; refusée ou acceptée = jamais reproposée ; retirée (annulation de l'événement) = reproposée, comme neuve, quand l'événement se reproduit ; accepter une suggestion dont la cible n'est plus lisible crée la tâche sans lien.
   `devis_acceptation_annulee` → suggestion `proposee` du devis → `retiree`.
+- **Société** (D-PP-31) : un compte rattaché à une autre société reçoit les suggestions de celle où il travaille, avec le
+  rôle qu'il y a (`_poser_societe`).
 - **Vie** : visible 7 jours (`suggestions/` ≤ 20, les plus récentes), purgée à 30 ; aucun push, hors plafond. Accepter
   → `creer_taches(source='suggestion', lien=cible)` avec `titre_propose` (ou le titre édité) ; Refuser → `refusee`.
 - **Effacement 09-08, deux portes** (verif-plan M24) : (1) récepteur `lead_erased(company, crm_lead_id)` ; (2)
