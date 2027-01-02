@@ -139,6 +139,8 @@ class _HeureStrictePubliee(OpenApiSerializerFieldExtension):
 
 
 #: L'heure telle que l'app la SERT (`FORMAT_HEURE` = « %H:%M ») : jamais de secondes.
+#: L'heure que garde une série : « HH:MM », ou rien (« sans heure »).
+MOTIF_HEURE_OU_RIEN = r'^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9])?$'
 MOTIF_HEURE_SERVIE = r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]$'
 
 

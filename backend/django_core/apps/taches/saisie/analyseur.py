@@ -961,7 +961,7 @@ def _sans_doublons(codes):
 
 
 def analyser(texte, aujourdhui, maintenant, projets=(), sections=(), etiquettes=(),
-             porte='rapide', ignorer=(), est_ouvre=None):
+             porte='rapide', ignorer=(), est_ouvre=None, jours_passes=0):
     """Lit une ligne de saisie rapide.
 
     `aujourdhui` (date) et `maintenant` (heure murale, `time` ou `datetime`)
@@ -969,14 +969,18 @@ def analyser(texte, aujourdhui, maintenant, projets=(), sections=(), etiquettes=
     `(projet_id, section_id, nom)`, `etiquettes` `(id, nom)` décrivent ce qui
     existe déjà ; `ignorer` = `[{type, source}]` (effet du × sur une puce) ;
     `porte` = `rapide` ou `capture` ; `est_ouvre(date)` sert la récurrence
-    « jours ouvrés » (lundi-vendredi à défaut).
+    « jours ouvrés » (lundi-vendredi à défaut). `jours_passes` (liste collée) : une date sans année passée
+    depuis autant de jours au plus reste passée, sauf dans une répétition.
     """
     texte = unicodedata.normalize('NFC', texte)  # ATCH37 : une lettre accentuée = un caractère
     ctx = ContexteSaisie(
         aujourdhui=aujourdhui, maintenant=_heure_murale(maintenant), porte=porte,
         projets=tuple(projets), sections=tuple(sections), etiquettes=tuple(etiquettes),
-        ignorer=tuple(ignorer), est_ouvre=est_ouvre)
+        ignorer=tuple(ignorer), est_ouvre=est_ouvre, jours_passes=jours_passes)
     retenus, alertes_lecture = lire(texte, ctx)
+    if jours_passes and any(c.type in ('recurrence', 'fin_serie') for c in retenus):
+        ctx = replace(ctx, jours_passes=0)
+        retenus, alertes_lecture = lire(texte, ctx)
     retenus, champs, alertes = assembler(retenus, ctx, texte)
     titre = titre_de(texte, retenus)
     return Analyse(

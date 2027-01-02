@@ -1487,7 +1487,7 @@ propres à `taches`, tous distincts, + 2 routes étrangères consommées.
 
 ## 4. Corps de requête et erreurs (réponses : annexe A)
 
-**`saisie-rapide/`** — aperçu : `{"textes":["Courses\nlait\npain","Appeler Karim demain #SiteWeb"],"client_id":"c1f4b2a0-5d1e-4b9a-9a51-2b7f0c3e8d11","projet_id":null,"lien":null,"parent_id":null,"proprietaire_attendu":7,"ignorer":[],"apercu":true}`
+**`saisie-rapide/`** — aperçu : `{"textes":["Courses\nlait\npain","Appeler Karim demain #SiteWeb"],"client_id":"c1f4b2a0-5d1e-4b9a-9a51-2b7f0c3e8d11","projet_id":null,"lien":null,"parent_id":null,"proprietaire_attendu":7,"ignorer":[],"apercu":true}` ; `liste:true` (facultatif) : cette ligne, relue seule, vient d'une liste collée — une date sans année passée depuis 60 jours au plus reste passée
 (ou `"texte":"…"` pour un seul collage ; ou `"ids":[41,42]` pour proposer un projet à des tâches existantes, appliqué
 par `lot/` `deplacer` `valeurs.par_tache`) ; création : `{"lignes":[{"index":0,"collage":0,"client_id":"c1f4b2a0-5d1e-4b9a-9a51-2b7f0c3e8d11:0","titre":"Appeler Karim","projet_id":null,"nouveau_projet":{"nom":"SiteWeb","priorite":2},"section_id":null,"nouvelle_section":null,"priorite":0,"jour_prevu":"2026-11-18","moment":"","heure_debut":null,"echeance":null,"echeance_heure":null,"quelque_jour":false,"estimation_minutes":null,"etiquettes":[2,{"nom":"magasin"}],"recurrence":null,"rappel":{"jour":"2026-11-18","heure":"09:00"},"notes":"","checklist":["Numéro"],"lien":{"cible":"crm.lead","id":1637}}],"proprietaire_attendu":7,"apercu":false}` ; LIGNE = un élément de `lignes`, forme ci-contre.
 (`projet_id` et `nouveau_projet` exclusifs ; `section_id` et `nouvelle_section` exclusifs ; `rappel` absolu ou
@@ -1637,7 +1637,7 @@ facultative `nuls` (liste de chemins) dit ce que l'exemple ne montre pas nul mai
 |---|---|---|
 | `/taches` | mène à `/taches/aujourdhui` | — |
 | `/taches/aujourdhui` | Aujourd'hui (accueil : `MOBILE_HOME_ALLOWED_ROUTES` + `setLandingModule('taches')`) | `tache=<id>`, `ouvrir=bilan` (ouvre le bilan du soir ; `ouvrir=plan` n'existe pas : le plan est la carte du moment), `tout=1` |
-| `/taches/a-trier` | À trier (pastille d'onglet = `a_trier.boite_reception`) | `tache` |
+| `/taches/a-trier` | À trier (pastille d'onglet, = `a_trier.boite_reception`, bleue : le rouge est gardé pour les alertes, fondateur 02/01/2027) | `tache` |
 | `/taches/projets` · `/taches/projets/:id` | Projets · Un projet | `vue`, `planifier=1`, `tache` |
 | `/taches/projets/archive` · `/taches/projets/modeles` | Archive · Modèles | — |
 | `/taches/agenda` | Agenda | `vue=jour\|semaine\|mois\|a-venir`, `jour`, `projet`, `placer=1` (volet À placer ouvert, fin de Revue) |

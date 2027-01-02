@@ -24,11 +24,12 @@ from apps.taches.choix import (
 )
 from apps.taches.confidentialite import ASSISTANT, ECRAN, nom_pour
 from apps.taches.entrees import (
-    MOTIF_ANNEE_BORNEE, MOTIF_SEMAINE, Choix, ChoixEntier, DateBornee, HeureStricte, MotifPublie, champ_heure,
+    MOTIF_ANNEE_BORNEE, MOTIF_HEURE_OU_RIEN, MOTIF_SEMAINE, Choix, ChoixEntier, DateBornee, HeureStricte, MotifPublie,
+    champ_heure,
 )
 from apps.taches.saisie.analyseur import analyser
 from apps.taches.saisie.collage import (
-    MAX_LIGNES, MESSAGE_TROP_DE_LIGNES, decouper_collage, erreurs_limites, marquer_doublons,
+    MAX_LIGNES, MESSAGE_TROP_DE_LIGNES, decouper_collage, erreurs_limites, jours_passes, marquer_doublons,
 )
 from apps.taches.saisie.grammaire import ProjetConnu
 from apps.taches.selectors.base import (
@@ -303,6 +304,7 @@ CHAMPS_SAISIE = {
     'proprietaire_attendu': _facultatif(EntierStrict),
     'ignorer': _facultatif(serializers.ListField, child=IgnorerSerializer(), max_length=100),
     'apercu': _facultatif(BooleenStrict),
+    'liste': _facultatif(BooleenStrict),  # une ligne relue seule, mais venue d'une liste collée (dates passées)
     'il_y_a': _facultatif(EntierStrict, min_value=0, max_value=AGE_MAX),
 }
 SaisieEntreeSerializer = type('SaisieEntreeSerializer', (serializers.Serializer,), {
@@ -444,10 +446,11 @@ def apercu_saisie(user, donnees, *, assistant=False, aujourdhui=None, maintenant
     apercu = decouper_collage(
         textes, aujourdhui, maintenant, projets=connus['projets'], sections=connus['sections'],
         etiquettes=connus['etiquettes'], taches_ouvertes=_taches_ouvertes(user, assistant),
-        est_ouvre=est_ouvre, projet_impose=imposer)
+        est_ouvre=est_ouvre, projet_impose=imposer, liste=donnees.get('liste'))
     if donnees.get('ignorer'):
         base = {'aujourdhui': aujourdhui, 'maintenant': maintenant, 'projets': connus['projets'],
-                'sections': connus['sections'], 'etiquettes': connus['etiquettes'], 'est_ouvre': est_ouvre}
+                'sections': connus['sections'], 'etiquettes': connus['etiquettes'], 'est_ouvre': est_ouvre,
+                'jours_passes': jours_passes(textes, donnees.get('liste'))}
         _relire_ignorees(apercu['lignes'], donnees['ignorer'], base)
     doublons = _projets_des_doublons(user, apercu['lignes'], assistant)
     return {'projets_communs': apercu['projets_communs'],
@@ -713,7 +716,7 @@ class RecurrenceEntreeSerializer(CorpsTaches):
     appliquer_a_l_ouverte = BooleenStrict(required=False)
     suivre_l_ouverte = BooleenStrict(required=False)
     heure_serie = ChaineStricte(required=False, allow_null=True, allow_blank=True, trim_whitespace=False,
-                                validators=[MotifPublie(r'^(([01][0-9]|2[0-3]):[0-5][0-9])?$', MESSAGE_VALEUR_INCONNUE)],
+                                validators=[MotifPublie(MOTIF_HEURE_OU_RIEN, MESSAGE_VALEUR_INCONNUE)],
                                 error_messages={'invalid': MESSAGE_VALEUR_INCONNUE})
 
     regles_croisees = ((valeur('jour_du_mois', None, *JOURS_DU_MOIS),),

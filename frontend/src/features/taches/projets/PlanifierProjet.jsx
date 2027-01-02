@@ -149,8 +149,9 @@ function resumeDuPlan(sections) {
 
 /** Les dates lues dans une tâche de la liste (elles ont quitté son titre). */
 function datesLues(tache, aujourdhui) {
+  const passee = [tache.jour_prevu, tache.echeance].some((d) => d && d < aujourdhui)
   return [tache.jour_prevu && jourCourt(tache.jour_prevu, aujourdhui),
-    tache.echeance && `échéance ${jourCourt(tache.echeance, aujourdhui)}`].filter(Boolean).map((d) => ` · ${d}`).join('')
+    tache.echeance && `échéance ${jourCourt(tache.echeance, aujourdhui)}`, passee && 'date passée'].filter(Boolean).map((d) => ` · ${d}`).join('')
 }
 
 function Plus({ etat, maj, apercu, onApercu, erreurs, occupe, aujourdhui }) {

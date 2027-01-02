@@ -83,6 +83,7 @@ class ContexteSaisie:
     etiquettes: tuple = ()       # (etiquette_id, nom)
     ignorer: tuple = ()          # ({type, source}, …) : effet du × d'une puce
     est_ouvre: object = None     # fonction date -> bool (récurrence jours ouvrés)
+    jours_passes: int = 0        # liste collée : une date sans année passée depuis N jours au plus reste passée
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,18 @@ def prochaine_date_sans_annee(jj, mm, aujourdhui):
         except ValueError:
             continue
         if d >= aujourdhui:
+            return d
+    return None
+
+
+def date_passee_sans_annee(jj, mm, aujourdhui, jours):
+    """La date `jj/mm` passée depuis `jours` jours au plus, ou None (29/02 : l'année où il existe)."""
+    for annee in (aujourdhui.year, aujourdhui.year - 1):
+        try:
+            d = date(annee, mm, jj)
+        except ValueError:
+            continue
+        if 0 < (aujourdhui - d).days <= jours:
             return d
     return None
 
@@ -236,6 +249,9 @@ def _date_lue(jj, mm, annee_txt, ctx):
     """Date `jj/mm[/annee]` lue : `Lu`, ou `Rejet` si elle n'existe pas (IR4)."""
     if not (1 <= mm <= 12 and 1 <= jj <= 31):
         return Rejet(AlerteSaisie.DATE_INVALIDE.value)
+    passee = date_passee_sans_annee(jj, mm, ctx.aujourdhui, ctx.jours_passes) if annee_txt is None else None
+    if passee is not None:
+        return Lu(passee, libelle_jour(passee, ctx.aujourdhui), (AlerteSaisie.DATE_PASSEE.value,))
     if annee_txt is None:
         d = prochaine_date_sans_annee(jj, mm, ctx.aujourdhui)
         return Lu(d, libelle_jour(d, ctx.aujourdhui)) if d else Rejet(AlerteSaisie.DATE_INVALIDE.value)
