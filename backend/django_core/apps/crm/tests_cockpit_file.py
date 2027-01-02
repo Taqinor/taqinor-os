@@ -1066,9 +1066,11 @@ class PhraseDeLaLigneTests(_Base):
             api.credentials(HTTP_AUTHORIZATION=(
                 f'Bearer {AccessToken.for_user(self.acteur)}'))
             self.api = api
+            # Un report décidé par le commercial : sa note, jamais une
+            # promesse au client.
             self.assertEqual(self._phrases()[etape.pk], {
-                'code': 'rappel',
-                'texte': 'Rappel promis au client à 11 h : « Après la paie »'})
+                'code': 'note',
+                'texte': 'Note du report : « Après la paie »'})
 
     def test_la_reponse_notee_est_servie(self):
         etape = self._etape(_a(0, 16), cadence='apres_devis')
