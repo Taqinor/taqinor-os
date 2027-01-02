@@ -289,9 +289,9 @@ etape('P4.5', ['AARG38'], async ({ page, testInfo }) => {
   const l = f.lignes[0]
   const poster = (ligne) => r.post(`${API}/ventes/factures/${f.id}/creer-avoir/`, { ...T, data: { motif: 'AARG38', type: 'correction', lignes: [ligne] } })
   const base = { produit: l.produit, designation: 'Panneau', quantite: '2', prix_unitaire: '1000', taux_tva: '20' }
-  await refus(await poster({ ...base, quantite: '3' }), 400, /quantité créditée supérieure à la quantité facturée restante \(2/)
-  await refus(await poster({ ...base, quantite: '1', taux_tva: '10' }), 400, /taux de TVA absent de la facture/)
-  await refus(await poster({ ...base, quantite: '1', prix_unitaire: '1200' }), 400, /Ligne 1/)
+  await refus(await poster({ ...base, quantite: '3' }), 409, /quantité créditée supérieure à la quantité facturée restante \(2/)
+  await refus(await poster({ ...base, quantite: '1', taux_tva: '10' }), 409, /taux de TVA absent de la facture/)
+  await refus(await poster({ ...base, quantite: '1', prix_unitaire: '1200' }), 409, /Ligne 1/)
   expect(f2((await lireFacture(r, f.id)).avoirs_total || 0), 'rien écrit').toBe('0.00')
   // Écran : un avoir partiel d'une quantité.
   const ligne = await ligneFacture(page, f)
@@ -309,12 +309,12 @@ etape('P4.5', ['AARG38'], async ({ page, testInfo }) => {
   expect(cents(apres.avoirs_total), 'avoir partiel 1 000 HT = 1 200 TTC').toBe(120000)
   await page.reload()
   await expect(page.locator(`#facture-row-${f.id}`).first()).toBeVisible({ timeout: 60_000 })
-  // Facture sans ligne produit (acompte) : ligne libre au plafond, au taux porté (201) ; autre taux : 400.
+  // Facture sans ligne produit (acompte) : ligne libre au plafond, au taux porté (201) ; autre taux : 409.
   const dA = await vente(r)
   const acompte = await lireJson(await r.post(`${API}/ventes/devis/${dA.id}/facturer/`, { ...T, data: { nature: 'acompte', emettre: true } }), 'acompte émis')
   const fa = await lireFacture(r, acompte.facture.id)
   const libre = { produit: null, designation: 'Acompte', quantite: '1', prix_unitaire: f2(fa.total_ht), taux_tva: '20' }
-  await refus(await r.post(`${API}/ventes/factures/${fa.id}/creer-avoir/`, { ...T, data: { motif: 'AARG38 libre', type: 'correction', lignes: [{ ...libre, taux_tva: '10' }] } }), 400, /taux de TVA absent/)
+  await refus(await r.post(`${API}/ventes/factures/${fa.id}/creer-avoir/`, { ...T, data: { motif: 'AARG38 libre', type: 'correction', lignes: [{ ...libre, taux_tva: '10' }] } }), 409, /taux de TVA absent/)
   await lireJson(await r.post(`${API}/ventes/factures/${fa.id}/creer-avoir/`, { ...T, data: { motif: 'AARG38 libre', type: 'correction', lignes: [libre] } }), 'ligne libre au plafond')
 })
 

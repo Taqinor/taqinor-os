@@ -58,6 +58,8 @@ contact `.ma` ; échéancier 30/60/10 gardé et mesuré.
   classe `report-table` et le pliage en cartes du téléphone ne visait que `.data-table`. La classe `cartes-telephone`
   le demande maintenant ; le bureau garde son habillage. Âge, nombre de relances et mode restent masqués au téléphone
   (`m-hide`, choix déjà écrit dans la page, sans effet jusque-là).
+- Adresse e-mail du client sur les factures (quatre endroits), correctif et test prêts à poser après le merge du lot 7, et état
+  des specs de parcours : `lot9/ETAT.md`.
 
 ### Ce qui attend
 - Lot 1 : CI, critique du diff serveur, puis merge par la file. Pas de deploy (geste de Reda).
