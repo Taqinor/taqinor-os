@@ -77,7 +77,7 @@
 - frontend/src/api/coreApi.js :: installer -> /api/django/core/workflow-templates/installer
     code:inconnu, created:inconnu, definition_id:inconnu, detail:texte, nb_etapes:nombre, nom:inconnu
 - frontend/src/api/coreApi.js :: listPending -> /api/django/reporting/approbations-en-attente
-    items:inconnu, total:nombre
+    a_decider:inconnu, items:inconnu, sla_jours:inconnu, total:nombre, voit_tout:inconnu, vue:inconnu
 - frontend/src/api/coreApi.js :: run -> /api/django/core/jobs/run
     detail:texte, status:texte, task:inconnu, task_id:inconnu
 - frontend/src/api/crmApi.js :: arreterCadence -> /api/django/crm/leads/<>/relance/arreter
@@ -424,6 +424,8 @@
     imported:inconnu, ok:booleen, provider:inconnu, ratio_pct:inconnu, ticket:inconnu, underperforming:inconnu
 - frontend/src/api/notificationsApi.js :: accuserLectureAnnonce -> /api/django/notifications/annonces/<>/accuser-lecture
     lu:booleen
+- frontend/src/api/notificationsApi.js :: approbationsAMoi -> /api/django/notifications/approbations-a-moi
+    [liste] demandeur:texte, id:inconnu, libelle:inconnu, montant:inconnu, source:inconnu
 - frontend/src/api/notificationsApi.js :: attentionSummary -> /api/django/notifications/attention-summary
     approbations:inconnu
 - frontend/src/api/notificationsApi.js :: calendarCheck -> /api/django/notifications/calendar/check
@@ -534,14 +536,18 @@
     detail:texte, ok:booleen
 - frontend/src/api/recordsApi.js :: unfollow -> /api/django/records/followers/<>
     detail:texte
+- frontend/src/api/reportingApi.js :: aTraiter -> /api/django/reporting/a-traiter
+    lignes:inconnu, non_charge:inconnu
 - frontend/src/api/reportingApi.js :: apercuEnvoi -> /api/django/reporting/saved-reports/apercu
     email_configure:inconnu, periode_au:inconnu, periode_du:inconnu, prochain_envoi:inconnu, whatsapp_configure:inconnu
 - frontend/src/api/reportingApi.js :: approbationsEnAttente -> /api/django/reporting/approbations-en-attente
-    items:inconnu, total:nombre
+    a_decider:inconnu, items:inconnu, sla_jours:inconnu, total:nombre, voit_tout:inconnu, vue:inconnu
 - frontend/src/api/reportingApi.js :: auditAnalytics -> /api/django/audit/analytics
     action_mix:inconnu, daily_counts:inconnu, detail:texte, failed_logins:inconnu, from:texte, object_churn:inconnu, to:texte, top_users:inconnu, total_entries:inconnu, window_days:inconnu
 - frontend/src/api/reportingApi.js :: commercialDashboard -> /api/django/reporting/commercial/dashboard
     detail:texte, funnel:inconnu, leaderboard:inconnu, sales_velocity:inconnu, time_in_stage:inconnu, time_to_first_touch:inconnu, total_leads:nombre, total_signes:inconnu, win_rate_pct:inconnu
+- frontend/src/api/reportingApi.js :: complementApprobation -> /api/django/reporting/approbations-en-attente/complement
+    detail:texte
 - frontend/src/api/reportingApi.js :: couperPartageSavedReport -> /api/django/reporting/saved-reports/<>/couper-partage
     partage_revoque_le:inconnu
 - frontend/src/api/reportingApi.js :: effectiveDashboardConfig -> /api/django/reporting/dashboard-config/effective
@@ -566,8 +572,6 @@
     probabilites:inconnu
 - frontend/src/api/reportingApi.js :: integriteInsight -> /api/django/reporting/insights/integrite
     detail:texte, familles:inconnu, total_anomalies:inconnu
-- frontend/src/api/reportingApi.js :: kpiBadges -> /api/django/reporting/reports/kpi-federes
-    badges:inconnu, count:nombre, tuiles:inconnu
 - frontend/src/api/reportingApi.js :: kpiFederes -> /api/django/reporting/reports/kpi-federes
     badges:inconnu, count:nombre, tuiles:inconnu
 - frontend/src/api/reportingApi.js :: kpiP2p -> /api/django/reporting/p2p/kpi
@@ -974,7 +978,7 @@
     palier_approbateur ∈ {admin, responsable}
     sequence_approbateurs ∈ {parallele, sequentiel}
 - frontend/src/api/automationApi.js :: getApprovals -> /api/django/automation/approvals  [AutomationApprovalSerializer]
-    champs: context, date_creation, decided_at, decided_by, decided_by_nom, description, id, requested_by, requested_by_nom, rule, rule_nom, status, status_display, target_id, target_model
+    champs: context, date_creation, decided_at, decided_by, decided_by_nom, decision_note, description, id, requested_by, requested_by_nom, rule, rule_nom, status, status_display, target_id, target_model
     status ∈ {approved, pending, rejected}
 - frontend/src/api/automationApi.js :: getDelegations -> /api/django/automation/approval-delegations  [ApprovalDelegationSerializer]
     champs: date_creation, date_debut, date_fin, delegant, delegant_nom, id, suppleant, suppleant_nom
