@@ -55,6 +55,17 @@ Point 6 : `check_api_shapes` et `check_liste_page1` vertes sur ma tête (e8ca58c
   suivi actif, alors que le PATCH reporte la touche (`fiche_ecritures.py:636-661`). Demande, `chatter_views.py:224-236` :
   y reporter la touche comme le PATCH, accepter `objet`, publier `relance_heure`, vérifier `lock_version` avant d'écrire
   le journal. Ensuite l'écran passe de trois envois à un.
+- **Lane B fusionnée (c1c1f7cc5d)** : la pastille de puissance dit le recalcul en cours (`PucesIdentite.jsx`, L5F-229) ;
+  L5F-211 : un seul `SEGMENTS_PRO` ; L5F-207, 208, 209 : restes retirés ; L5F-228 : champ date vide au même aspect que les
+  autres, au téléphone aussi (mesuré en e2e ; thème sombre du champ date non vérifié).
+  - Demandes : `relances/PanneauScriptAppel.jsx:153` doit importer `SEGMENTS_PRO` de `./appelGuidance` (suivi) ;
+    `pages/crm/leads/LeadDetailPage.jsx:23` : commentaire `LeadForm` à remplacer par `LeadWorkspace` (moteur).
+- **L5F-287, joué sur la pile (environ 1120 leads)** : *recherche sans résultat* : 34 saisies (nom, société, e-mail,
+  téléphone), la recherche globale trouve tout. **Défaut confirmé, à la LISTE** : liste ouverte, lead créé hors de
+  l'onglet puis cherché : l'écran dit « Aucun lead actif ne correspond », il apparaît après rechargement
+  (`LeadsPage.jsx:172-175` ne relit pas la liste ; la relire au retour sur l'onglet ou avant d'affirmer « aucun »). Rien
+  ne prouve que ce soit le cas observé à l'origine. *Plantage au téléphone* : NON reproduit à 390×844 (vues, 5 ouvertures
+  de fiche au toucher, 10 allers-retours, défilement, erreurs 500, coupure réseau) : aucune exception. Safari/iOS non essayé.
 - **Moteur, L5F-218** : en pleine page, `pages/crm/leads/LeadDetailPage.jsx:141-149` ne passe ni `leadsQueue` ni
   `onNavigateLead` à la fiche : pas de flèches précédent / suivant. Fichier interdit pour moi.
 - **Liste** : `frontend/src/pages/crm/leads/views/EtatVideVueLeads.test.jsx` (arrivé avec f1fef96ecc) est un fichier de
