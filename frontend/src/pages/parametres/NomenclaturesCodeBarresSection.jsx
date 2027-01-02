@@ -12,6 +12,9 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { SectionTitle } from './peComponents'
+import { RefusSousChamp } from './ChampLigne'
+import useRefusCreation from './useRefusCreation'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 import toutesLesPages from './toutesLesPages'
 import usePeutEcrireStock from '../stock/usePeutEcrireStock'
 import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
@@ -47,6 +50,9 @@ function ReglesTable({ nomenclature, onChanged }) {
   const [error, setError] = useState(null)
   const [nouvelle, setNouvelle] = useState({ motif: '', est_regex: false, encode: 'produit', priorite: 100 })
 
+  const creation = useRefusCreation()
+  useDirtyGuard(Boolean(nouvelle.motif.trim()))
+
   const regles = [...(nomenclature.regles ?? [])].sort((a, b) => a.priorite - b.priorite)
 
   const ajouter = async () => {
@@ -61,9 +67,11 @@ function ReglesTable({ nomenclature, onChanged }) {
         priorite: Number(nouvelle.priorite) || 100,
       })
       setNouvelle({ motif: '', est_regex: false, encode: 'produit', priorite: 100 })
+      creation.effacer()
       onChanged?.()
     } catch (err) {
-      setError(frErr(err, "L'ajout de la règle a échoué."))
+      setError(creation.noter(err, ['motif', 'priorite'])
+        ? null : frErr(err, "L'ajout de la règle a échoué."))
     } finally { setBusy(false) }
   }
 
@@ -97,7 +105,7 @@ function ReglesTable({ nomenclature, onChanged }) {
       {peutEcrire && <div className="mt-1 flex flex-wrap items-center gap-1.5">
         <Input className="h-8 w-32 text-sm" placeholder="Motif (ex. 22)"
                value={nouvelle.motif}
-               onChange={(e) => setNouvelle((n) => ({ ...n, motif: e.target.value }))} />
+               onChange={(e) => { creation.effacer(); setNouvelle((n) => ({ ...n, motif: e.target.value })) }} />
         <Select value={nouvelle.encode} onValueChange={(v) => setNouvelle((n) => ({ ...n, encode: v }))}>
           <SelectTrigger className="h-8 w-36 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -106,11 +114,13 @@ function ReglesTable({ nomenclature, onChanged }) {
         </Select>
         <Input type="number" className="h-8 w-20 text-sm" placeholder="Priorité"
                value={nouvelle.priorite}
-               onChange={(e) => setNouvelle((n) => ({ ...n, priorite: e.target.value }))} />
+               onChange={(e) => { creation.effacer(); setNouvelle((n) => ({ ...n, priorite: e.target.value })) }} />
         <Button type="button" size="sm" disabled={busy} onClick={ajouter}>
           <Plus className="size-3.5" /> Ajouter
         </Button>
       </div>}
+      <RefusSousChamp champ="motif" phrase={creation.refus.motif} />
+      <RefusSousChamp champ="priorite" phrase={creation.refus.priorite} />
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   )
@@ -129,6 +139,9 @@ export default function NomenclaturesCodeBarresSection() {
   const [nouveauType, setNouveauType] = useState('default')
   const [busy, setBusy] = useState(false)
 
+  const creation = useRefusCreation()
+  useDirtyGuard(Boolean(nouveauNom.trim()))
+
   const reload = () => {
     toutesLesPages((params) => stockApi.getNomenclaturesCodeBarres(params))
       .then(setItems)
@@ -144,9 +157,10 @@ export default function NomenclaturesCodeBarresSection() {
     try {
       await stockApi.createNomenclatureCodeBarres({ nom: nouveauNom.trim(), type_nomenclature: nouveauType })
       setNouveauNom('')
+      creation.effacer()
       reload()
     } catch (err) {
-      setError(frErr(err, 'La création a échoué.'))
+      setError(creation.noter(err, ['nom']) ? null : frErr(err, 'La création a échoué.'))
     } finally { setBusy(false) }
   }
 
@@ -216,7 +230,7 @@ export default function NomenclaturesCodeBarresSection() {
 
         {peutEcrire && <div className="flex flex-wrap items-center gap-1.5">
           <Input className="h-9 flex-1" placeholder="Nom de la nomenclature"
-                 value={nouveauNom} onChange={(e) => setNouveauNom(e.target.value)}
+                 value={nouveauNom} onChange={(e) => { creation.effacer(); setNouveauNom(e.target.value) }}
                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); creer() } }} />
           <Select value={nouveauType} onValueChange={setNouveauType}>
             <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
@@ -228,6 +242,7 @@ export default function NomenclaturesCodeBarresSection() {
             <Plus className="size-4" /> Créer
           </Button>
         </div>}
+        <RefusSousChamp champ="nom" phrase={creation.refus.nom} />
         {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
       </CardContent>
     </Card>

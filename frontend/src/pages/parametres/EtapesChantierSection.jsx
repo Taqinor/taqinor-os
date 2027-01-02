@@ -19,6 +19,9 @@ import {
 import { SectionTitle } from './peComponents'
 import toutesLesPages from './toutesLesPages'
 import { toast, useConfirmDialog } from '../../ui/confirm'
+import ChampLigne, { RefusSousChamp } from './ChampLigne'
+import useRefusCreation from './useRefusCreation'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Les exigences attachables à un gate (miroir des champs `exige_*` serveur).
 const EXIGENCES = [
@@ -52,6 +55,11 @@ export default function EtapesChantierSection() {
     .catch(() => setLoadError(true))
     .finally(() => setLoading(false))
   useEffect(() => { load() }, [])
+  const relire = (id) => () => toutesLesPages((params) => installationsApi.getStagesChantier(params))
+    .then(rows => rows.find(r => r.id === id))
+  const ecrire = (id) => (changes) => installationsApi.saveStageChantier(id, changes).then(load)
+  const creation = useRefusCreation()
+  useDirtyGuard(Boolean(newLibelle.trim()))
 
   const addStage = async () => {
     const libelle = newLibelle.trim()
@@ -61,13 +69,10 @@ export default function EtapesChantierSection() {
         cle: slugify(libelle) || `etape_${Date.now()}`,
         libelle, ordre: stages.length,
       })
-      setNewLibelle(''); load()
-    } catch (e) { toast.error(apiErrorMessage(e, 'Ajout impossible.')) }
-  }
-  const renameStage = async (s, libelle) => {
-    if (!libelle.trim() || libelle === s.libelle) return
-    try { await installationsApi.saveStageChantier(s.id, { libelle }); load() }
-    catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
+      setNewLibelle(''); creation.effacer(); load()
+    } catch (e) {
+      if (!creation.noter(e, ['libelle'])) toast.error(apiErrorMessage(e, 'Ajout impossible.'))
+    }
   }
   const toggleBloquant = async (s) => {
     try { await installationsApi.saveStageChantier(s.id, { bloquant: !s.bloquant }); load() }
@@ -83,11 +88,9 @@ export default function EtapesChantierSection() {
   }
   // CHT23 — exigences de comptage configurables (additif : défauts 0/100 =
   // comportement historique octet pour octet).
-  const updateSeuil = async (s, key, min, max, valeur) => {
-    const n = Number(valeur)
-    if (!Number.isFinite(n) || n < min || n > max) return
-    try { await installationsApi.saveStageChantier(s.id, { [key]: n }); load() }
-    catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
+  const seuil = (min, max) => (texte) => {
+    const n = Number(texte)
+    return Number.isFinite(n) && n >= min && n <= max ? n : undefined
   }
   const moveStage = async (idx, dir) => {
     const j = idx + dir
@@ -145,11 +148,9 @@ export default function EtapesChantierSection() {
               <CardContent className="py-3 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-muted-foreground w-6">{idx + 1}</span>
-                  <Input
-                    defaultValue={s.libelle}
-                    disabled={!canEdit}
-                    onBlur={(e) => canEdit && renameStage(s, e.target.value)}
-                    className="min-w-[10rem] flex-1"
+                  <ChampLigne ligne={s} champ="libelle" nom="Libellé de l'étape"
+                    disabled={!canEdit} classeBoite="min-w-[10rem] flex-1"
+                    relire={relire(s.id)} ecrire={ecrire(s.id)}
                   />
                   {s.protege && <Badge variant="secondary">Système</Badge>}
                   <Badge variant={s.bloquant ? 'destructive' : 'outline'}>
@@ -206,28 +207,23 @@ export default function EtapesChantierSection() {
                 {s.bloquant && s.exige_photos && (
                   <div className="flex items-center gap-2 pl-8 text-xs text-muted-foreground">
                     <label htmlFor={`photos-min-${s.id}`}>Photos minimum</label>
-                    <Input
-                      id={`photos-min-${s.id}`}
-                      type="number" min={0} step={1}
-                      defaultValue={s.photos_min ?? 0}
-                      disabled={!canEdit}
-                      onBlur={(e) => canEdit
-                        && updateSeuil(s, 'photos_min', 0, 999, e.target.value)}
-                      className="w-20"
+                    <ChampLigne ligne={{ photos_min: s.photos_min ?? 0 }} champ="photos_min"
+                      nom="Photos minimum" id={`photos-min-${s.id}`}
+                      type="number" min={0} step={1} valeurDe={seuil(0, 999)} regle="Un nombre entre 0 et 999."
+                      disabled={!canEdit} className="w-20"
+                      relire={relire(s.id)} ecrire={ecrire(s.id)}
                     />
                   </div>
                 )}
                 {s.bloquant && s.exige_checklist && (
                   <div className="flex items-center gap-2 pl-8 text-xs text-muted-foreground">
                     <label htmlFor={`checklist-pct-min-${s.id}`}>% de checklist minimum</label>
-                    <Input
+                    <ChampLigne ligne={{ checklist_pct_min: s.checklist_pct_min ?? 100 }}
+                      champ="checklist_pct_min" nom="% de checklist minimum"
                       id={`checklist-pct-min-${s.id}`}
-                      type="number" min={0} max={100} step={1}
-                      defaultValue={s.checklist_pct_min ?? 100}
-                      disabled={!canEdit}
-                      onBlur={(e) => canEdit
-                        && updateSeuil(s, 'checklist_pct_min', 0, 100, e.target.value)}
-                      className="w-20"
+                      type="number" min={0} max={100} step={1} valeurDe={seuil(0, 100)} regle="Un nombre entre 0 et 100."
+                      disabled={!canEdit} className="w-20"
+                      relire={relire(s.id)} ecrire={ecrire(s.id)}
                     />
                   </div>
                 )}
@@ -242,7 +238,7 @@ export default function EtapesChantierSection() {
           <Input
             placeholder="Nouvelle étape…"
             value={newLibelle}
-            onChange={(e) => setNewLibelle(e.target.value)}
+            onChange={(e) => { creation.effacer(); setNewLibelle(e.target.value) }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return
               e.preventDefault() // la section vit dans le <form> du profil
@@ -252,6 +248,7 @@ export default function EtapesChantierSection() {
           <Button type="button" onClick={addStage}><Plus size={16} /> Ajouter</Button>
         </div>
       )}
+      <RefusSousChamp champ="libelle" phrase={creation.refus.libelle} />
     </div>
   )
 }

@@ -8,7 +8,8 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { proposerRamadan, datesRamadanASaisir } from '../../lib/hijriDate'
-import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
+import { SectionTitle, Field, ChampMontant } from './peComponents'
+import ChampLigne from './ChampLigne'
 import EquipesCommercialesSection from './EquipesCommercialesSection'
 import MessageTemplatesCrmSection from './MessageTemplatesCrmSection'
 import parametresApi from '../../api/parametresApi'
@@ -43,9 +44,9 @@ function messageErreurChamp(err, champ) {
 
 export default function LeadsSection({
   form, set, setForm, assignables, profile, dispatch,
-  tags, newTag, setNewTag, addTag, renameTag, delTag, archiveTag, setTagColor,
-  motifs, newMotif, setNewMotif, addMotif, renameMotif, delMotif, archiveMotif,
-  canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
+  tags, newTag, setNewTag, addTag, nomTag, delTag, archiveTag, setTagColor,
+  motifs, newMotif, setNewMotif, addMotif, nomMotif, delMotif, archiveMotif,
+  canaux, newCanal, setNewCanal, addCanal, nomCanal, delCanal, archiveCanal,
   refLoading = {}, echecs = {}, relire = {},
 }) {
   // TP-42 — étiquettes, motifs et canaux s'écrivent par l'administrateur seul.
@@ -365,11 +366,7 @@ export default function LeadsSection({
                        value={t.couleur || '#6b7280'}
                        onChange={e => setTagColor(t, e.target.value)}
                        className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px]" />
-                {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={t.nom} className="min-w-[10rem] flex-1" defaultValue={t.nom}
-                       disabled={!admin}
-                       onBlur={e => renameTag(t, e.target.value)} />
-                <ErreurChamp champ={`etiquette-${t.id}-nom`} />
+                <ChampLigne {...nomTag(t)} classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
                 {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
                 {t.en_usage > 0 && <Badge tone="neutral">{t.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
@@ -411,11 +408,7 @@ export default function LeadsSection({
               <div key={m.id}
                    className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      m.archived ? 'opacity-50' : ''].join(' ')}>
-                {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={m.nom} className="min-w-[10rem] flex-1" defaultValue={m.nom}
-                       disabled={!admin}
-                       onBlur={e => renameMotif(m, e.target.value)} />
-                <ErreurChamp champ={`motif-${m.id}-nom`} />
+                <ChampLigne {...nomMotif(m)} classeBoite="min-w-[10rem] flex-1" disabled={!admin} />
                 {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
                 {m.en_usage > 0 && <Badge tone="neutral">{m.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
@@ -471,13 +464,8 @@ export default function LeadsSection({
                      c.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L783 — un canal protégé est en lecture seule avec indice. */}
                 <div className="relative min-w-[10rem] flex-1">
-                  {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-                  <Input key={c.libelle} className="w-full" defaultValue={c.libelle}
-                         readOnly={c.protege}
-                         disabled={!admin}
-                         title={c.protege ? 'protégé (webhook site)' : undefined}
-                         onBlur={c.protege ? undefined : e => renameCanal(c, e.target.value)} />
-                  <ErreurChamp champ={`canal-${c.id}-nom`} />
+                  <ChampLigne {...nomCanal(c)} className="w-full" readOnly={c.protege} disabled={!admin}
+                              title={c.protege ? 'protégé (webhook site)' : undefined} />
                 </div>
                 {/* L782 — compte de leads en_usage en badge. */}
                 <Badge tone="neutral">{c.en_usage ?? 0} lead(s)</Badge>

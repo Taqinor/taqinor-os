@@ -9,14 +9,14 @@
 // (parametresApi.saveStatuts). Tant que rien n'est modifié, l'affichage reste
 // identique aux libellés codés en dur.
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronUp, ChevronDown, Eye, EyeOff, RotateCcw, Save, CheckCircle2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '../../ui'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, ErreurChamp } from './peComponents'
 import { BoutonEnregistrer } from './SectionEnregistrement'
-import { useResultatEnregistrement } from './enregistrement'
-import { useBrouillon } from './useBrouillonGarde'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { ErreursChamps } from './valeursAvant'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 
@@ -46,20 +46,53 @@ const DOMAINES = [
   },
 ]
 
+// La liste mise à plat, un champ par statut : on ne compare et ne remplace que
+// ce qui a changé.
+const versSaisie = (rows) => Object.fromEntries([
+  ['ordre', rows.map(r => r.cle)],
+  ...rows.flatMap(r => [
+    [`libelle:${r.cle}`, (r.libelle || '').trim() || r.libelle_defaut],
+    [`actif:${r.cle}`, !!r.actif],
+  ]),
+])
+
+const appliquer = (rows, valeurs) => {
+  const { ordre } = valeurs
+  const rangees = ordre
+    ? [...rows].sort((a, b) => ordre.indexOf(a.cle) - ordre.indexOf(b.cle)) : rows
+  return rangees.map(r => ({
+    ...r,
+    libelle: valeurs[`libelle:${r.cle}`] ?? r.libelle,
+    actif: valeurs[`actif:${r.cle}`] ?? r.actif,
+  }))
+}
+
 // Une sous-liste éditable pour UN domaine. Charge l'effectif, édite en local,
 // enregistre via l'endpoint bulk. Réordonne par flèches ; masque par l'œil.
 function DomaineList({ domaine, label, hint, icon }) {
   const [rows, setRows] = useState(null) // null = en cours de chargement
   const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
-  const [saving, setSaving] = useState(false)
   const peutModifier = useCanModifierParametres() // TP-42
-  const { resultat, reussir, echouer } = useResultatEnregistrement(rows)
-  const { recaler, modifie } = useBrouillon(rows)
+  const relues = useRef([])
+
+  const lireRows = useCallback(() => parametresApi.getStatutsEffective(domaine)
+    .then(r => (r.data?.results ?? []).map(x => ({ ...x }))), [domaine])
+  const reglage = useFormulaireReglage(rows && versSaisie(rows), {
+    lire: () => lireRows().then(l => { relues.current = l; return versSaisie(l) }),
+    poser: (lu) => setRows(rs => appliquer(rs, lu)),
+    noms: {
+      ordre: 'Ordre des statuts',
+      ...Object.fromEntries((rows ?? []).flatMap(r => [
+        [`libelle:${r.cle}`, r.libelle_defaut],
+        [`actif:${r.cle}`, `Affichage de « ${r.libelle_defaut} »`],
+      ])),
+    },
+  })
+  const { recaler } = reglage
 
   const charger = useCallback(() => suivre('liste',
-    parametresApi.getStatutsEffective(domaine)
-      .then(r => { setRows((r.data?.results ?? []).map(x => ({ ...x }))); recaler() })),
-  [domaine, recaler, suivre])
+    lireRows().then(l => { setRows(l); recaler() })),
+  [lireRows, recaler, suivre])
   useEffect(() => { charger() }, [charger])
 
   const setLibelle = (cle, libelle) =>
@@ -80,11 +113,11 @@ function DomaineList({ domaine, label, hint, icon }) {
     })
   }
 
-  const save = async () => {
+  const save = () => {
     if (!rows) return
-    setSaving(true)
-    try {
-      const payload = rows.map((r, i) => ({
+    reglage.enregistrer(async (changes) => {
+      // Le serveur attend la liste entière : celle d'à l'instant, plus ma saisie.
+      const payload = appliquer(relues.current, changes).map((r, i) => ({
         cle: r.cle,
         libelle: (r.libelle || '').trim() || r.libelle_defaut,
         ordre: i,
@@ -92,9 +125,7 @@ function DomaineList({ domaine, label, hint, icon }) {
       }))
       const res = await parametresApi.saveStatuts(domaine, payload)
       setRows((res.data?.results ?? payload).map(x => ({ ...x })))
-      recaler()
-      reussir()
-    } catch (e) { echouer(e) } finally { setSaving(false) }
+    })
   }
 
   return (
@@ -156,7 +187,12 @@ function DomaineList({ domaine, label, hint, icon }) {
               ))}
             </div>
 
-            {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
+            <ErreursChamps.Provider value={reglage.erreurs}>
+              <ErreurChamp champ="statuts" />
+            </ErreursChamps.Provider>
+
+            {peutModifier && <BoutonEnregistrer save={save} saving={reglage.enCours} resultat={reglage.resultat}
+              modifie={reglage.modifie} changements={reglage.changements} onAnnuler={reglage.annuler}
               portee={domaine === 'bon_commande' ? undefined : 'statuts'} />}
           </>
         )}

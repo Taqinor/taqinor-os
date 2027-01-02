@@ -94,7 +94,7 @@ export function BoutonEnregistrer({ save, saving, resultat, desactive = false, l
           {modifie && onAnnuler && (
             <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onAnnuler}>Annuler</Button>
           )}
-          <Button type="button" size="sm" onClick={save} loading={saving}
+          <Button type="button" size="sm" onClick={modifie ? save : undefined} loading={saving}
             disabled={saving || desactive} variant={saved ? 'success' : 'default'}>
             {saved
               ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>

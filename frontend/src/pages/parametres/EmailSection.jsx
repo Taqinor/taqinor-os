@@ -19,6 +19,8 @@ import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import { useResultatEnregistrement } from './enregistrement'
 import { EtatEnregistrement, PhrasePortee } from './SectionEnregistrement'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { ErreursChamps, erreursDeReponse } from './valeursAvant'
 import EmailApercu from './EmailApercu'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
@@ -37,6 +39,14 @@ const differeDeLOrigine = (t) => t.personnalise
 // TP-58 — les textes qu'un utilisateur saisit dans un modèle.
 const CHAMPS_SAISIS = ['sujet', 'corps', ...LANGUES_TRADUITES.flatMap(
   ({ code }) => [`sujet_${code}`, `corps_${code}`])]
+const NOMS = Object.fromEntries([
+  ['sujet', 'Sujet'], ['corps', 'Corps'],
+  ...LANGUES_TRADUITES.flatMap(({ code, libelle }) => [
+    [`sujet_${code}`, `Sujet (${libelle.toLowerCase()})`],
+    [`corps_${code}`, `Corps (${libelle.toLowerCase()})`],
+  ]),
+])
+const listeDe = (data) => data.results ?? data
 
 export default function EmailSection() {
   const peutModifier = useCanModifierParametres() // TP-42
@@ -54,6 +64,8 @@ export default function EmailSection() {
   const [cleRetour, setCleRetour] = useState(null)
   const { resultat, reussir, echouer, effacer } = useResultatEnregistrement(templates)
   const [echecs, suivre] = useEchecsLecture()
+  const verifier = useEcritureSure()
+  const [refus, setRefus] = useState({}) // refus du serveur : { cle, champs }
 
   const modifies = templates.filter(t => {
     const lu = lus.find(x => x.cle === t.cle)
@@ -67,7 +79,7 @@ export default function EmailSection() {
     .then(res => setConfig(res.data))), [suivre])
   const lireModeles = useCallback(() => suivre('modeles', parametresApi.getEmailTemplates()
     .then(res => {
-      const liste = res.data.results ?? res.data
+      const liste = listeDe(res.data)
       setLus(liste)
       setTemplates(liste)
     })), [suivre])
@@ -79,13 +91,18 @@ export default function EmailSection() {
 
   const setTemplateField = (cle, field, value) => {
     setCleSaisie(cle)
+    setRefus(r => {
+      if (r.cle !== cle || !r.champs[field]) return r
+      const { [field]: _corrige, ...champs } = r.champs
+      return { cle, champs }
+    })
     setTemplates(ts => ts.map(t => (t.cle === cle ? { ...t, [field]: value } : t)))
   }
 
   // Le serveur renvoie tous les modèles : seule la ligne écrite est reprise,
   // la saisie non enregistrée des autres reste à l'écran.
   const reprendre = (cle, data) => {
-    const ligne = (data.results ?? data).find(x => x.cle === cle)
+    const ligne = listeDe(data).find(x => x.cle === cle)
     const remplacer = liste => liste.map(x => (x.cle === cle ? ligne ?? x : x))
     setLus(remplacer)
     setTemplates(remplacer)
@@ -94,18 +111,20 @@ export default function EmailSection() {
   const saveTemplate = async (t) => {
     setCleRetour(t.cle)
     effacer()
+    setRefus({})
     try {
-      const res = await parametresApi.saveEmailTemplates([
-        {
-          cle: t.cle, sujet: t.sujet, corps: t.corps,
-          sujet_en: t.sujet_en ?? '', corps_en: t.corps_en ?? '',
-          sujet_ar: t.sujet_ar ?? '', corps_ar: t.corps_ar ?? '',
-        },
-      ])
+      const changes = await verifier({
+        lire: () => parametresApi.getEmailTemplates()
+          .then(r => listeDe(r.data).find(x => x.cle === t.cle)),
+        lu: lus.find(x => x.cle === t.cle), saisi: t, champs: CHAMPS_SAISIS, noms: NOMS,
+      })
+      if (!changes) return
+      const res = await parametresApi.saveEmailTemplates([{ cle: t.cle, ...changes }])
       reprendre(t.cle, res.data)
       reussir()
     } catch (e) {
       echouer(e)
+      setRefus({ cle: t.cle, champs: erreursDeReponse(e) })
     }
   }
 
@@ -209,7 +228,8 @@ export default function EmailSection() {
           </p>
           {peutModifier && <PhrasePortee section="messages" />}
           {templates.map(t => (
-            <div key={t.cle} className="mt-2.5 border-t border-border pt-2.5">
+            <ErreursChamps.Provider key={t.cle} value={refus.cle === t.cle ? refus.champs : null}>
+            <div className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">
                 {t.label}
                 {t.placeholders?.length > 0 && (
@@ -229,7 +249,7 @@ export default function EmailSection() {
                   avant ce modèle : il sert quand le niveau n&apos;a pas de message.
                 </p>
               )}
-              <Field label="Sujet" htmlFor={`pe-email-sujet-${t.cle}`}>
+              <Field champ="sujet" label="Sujet" htmlFor={`pe-email-sujet-${t.cle}`}>
                 <Input id={`pe-email-sujet-${t.cle}`} value={t.sujet}
                        onChange={e => setTemplateField(t.cle, 'sujet', e.target.value)} />
               </Field>
@@ -239,7 +259,7 @@ export default function EmailSection() {
                   Le texte de ce rappel suit le modèle de message WhatsApp du rappel de rendez-vous ; seul le sujet se règle ici.
                 </p>
               ) : (
-                <Field label="Corps" htmlFor={`pe-email-corps-${t.cle}`}>
+                <Field champ="corps" label="Corps" htmlFor={`pe-email-corps-${t.cle}`}>
                   <Textarea id={`pe-email-corps-${t.cle}`} className="min-h-[80px] resize-y"
                             value={t.corps}
                             onChange={e => setTemplateField(t.cle, 'corps', e.target.value)} />
@@ -250,13 +270,13 @@ export default function EmailSection() {
                   <summary className="cursor-pointer text-[11.5px] font-medium text-muted-foreground">
                     {libelle}
                   </summary>
-                  <Field label={`Sujet (${libelle.toLowerCase()})`} htmlFor={`pe-email-sujet-${code}-${t.cle}`}>
+                  <Field champ={`sujet_${code}`} label={`Sujet (${libelle.toLowerCase()})`} htmlFor={`pe-email-sujet-${code}-${t.cle}`}>
                     <Input id={`pe-email-sujet-${code}-${t.cle}`} dir={dir}
                            value={t[`sujet_${code}`] ?? ''}
                            onChange={e => setTemplateField(t.cle, `sujet_${code}`, e.target.value)} />
                   </Field>
                   {t.corps_modifiable !== false && (
-                    <Field label={`Corps (${libelle.toLowerCase()})`} htmlFor={`pe-email-corps-${code}-${t.cle}`}>
+                    <Field champ={`corps_${code}`} label={`Corps (${libelle.toLowerCase()})`} htmlFor={`pe-email-corps-${code}-${t.cle}`}>
                       <Textarea id={`pe-email-corps-${code}-${t.cle}`} dir={dir}
                                 className="min-h-[80px] resize-y"
                                 value={t[`corps_${code}`] ?? ''}
@@ -267,14 +287,16 @@ export default function EmailSection() {
               ))}
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 {peutModifier && (<>
-                  <Button type="button" size="sm"
-                          variant={cleRetour === t.cle && resultat?.ok
-                            ? 'success' : cleDoree === t.cle ? 'default' : 'outline'}
-                          onClick={() => saveTemplate(t)}>
-                    {cleRetour === t.cle && resultat?.ok ? (
-                      <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
-                    ) : 'Enregistrer'}
-                  </Button>
+                  {(modifies.includes(t) || (cleRetour === t.cle && resultat?.ok)) && (
+                    <Button type="button" size="sm"
+                            variant={cleRetour === t.cle && resultat?.ok
+                              ? 'success' : cleDoree === t.cle ? 'default' : 'outline'}
+                            onClick={() => saveTemplate(t)}>
+                      {cleRetour === t.cle && resultat?.ok ? (
+                        <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
+                      ) : 'Enregistrer'}
+                    </Button>
+                  )}
                   {differeDeLOrigine(t) && (
                     <Button type="button" size="sm" variant="outline"
                             onClick={() => resetTemplate(t)}>
@@ -286,6 +308,7 @@ export default function EmailSection() {
               </div>
               <EmailApercu modele={t} />
             </div>
+            </ErreursChamps.Provider>
           ))}
           <EchecLecture erreur={echecs.modeles} onRetry={lireModeles} />
           {!echecs.modeles && templates.length === 0 && (

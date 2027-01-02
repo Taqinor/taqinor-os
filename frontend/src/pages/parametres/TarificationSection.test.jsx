@@ -188,7 +188,8 @@ describe('CALX72 — refus avant envoi et refus du serveur sous le bon champ', (
     const envoye = updateTariffSettings.mock.calls[0][0]
     expect(envoye.amortissement_mode).toBe('degressif')
     expect(envoye.amortissement_duree_ans).toBe('5')
-    expect(envoye.amortissement_coefficient).toBeNull()
+    // Non changé : il n'est pas envoyé.
+    expect(envoye).not.toHaveProperty('amortissement_coefficient')
 
     const refus = await screen.findByTestId('erreur-amortissement_coefficient')
     expect(refus).toHaveTextContent(message)
@@ -317,13 +318,8 @@ describe('AGR210 — Pompage agricole (charges + règle FDA, usage interne)', ()
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(1))
     const premier = updateTariffSettings.mock.calls[0][0]
-    expect(premier.charges_pompage_solaire).toEqual(CHARGES_CONTRAT)
-    expect(premier.regle_fda_pompage).toEqual(REGLE_CONTRAT)
-    await user.click(screen.getByRole('button', { name: /Enregistr/ }))
-    await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(2))
-    const second = updateTariffSettings.mock.calls[1][0]
-    expect(second.charges_pompage_solaire).toEqual(CHARGES_CONTRAT)
-    expect(second.regle_fda_pompage).toEqual(REGLE_CONTRAT)
+    // Seul le champ changé part : barème et règle restent ceux du serveur.
+    expect(premier).toEqual({ pays_tarif: 'MAROC' })
   })
 })
 
@@ -407,14 +403,8 @@ describe('CIQ227 — Études commerciales et industrielles', () => {
     await user.click(screen.getByRole('button', { name: /^Enregistrer$/ }))
     await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(1))
     const premier = updateTariffSettings.mock.calls[0][0]
-    expect(premier.sensibilites_ci).toEqual(SCENARIOS_CI)
-    expect(premier.mention_credit_bail_autorisee).toBe(true)
-    expect(premier.mention_credit_bail_source).toBe('Avis cabinet X, 12/10/2026')
-    await user.click(screen.getByRole('button', { name: /Enregistr/ }))
-    await waitFor(() => expect(updateTariffSettings).toHaveBeenCalledTimes(2))
-    const second = updateTariffSettings.mock.calls[1][0]
-    expect(second.sensibilites_ci).toEqual(SCENARIOS_CI)
-    expect(second.mention_credit_bail_source).toBe(premier.mention_credit_bail_source)
+    // Seul le champ changé part : scénarios et mention restent ceux du serveur.
+    expect(premier).toEqual({ pays_tarif: 'MAROC' })
   })
 })
 

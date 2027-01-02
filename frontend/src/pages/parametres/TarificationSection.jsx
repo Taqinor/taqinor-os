@@ -31,6 +31,7 @@ import SettingsAuditFeed from './SettingsAuditFeed'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { useBrouillon } from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
+import { listerChangements, useEcritureSure } from './ecrituresConcurrentes'
 
 // Champ numérique étiqueté + indice. step="any" : la frappe reste souveraine.
 function NumField({ label, value, onChange, hint, suffix }) {
@@ -73,44 +74,32 @@ export default function TarificationSection() {
   const [lectureEchouee, setLectureEchouee] = useState(false)
   const { resultat, reussir, echouer, effacer } =
     useResultatEnregistrement([form, tiers, lot5, pompage, ci])
-  const { recaler, modifie } = useBrouillon([form, tiers, lot5, pompage, ci])
+  const { recaler, modifie, lu } = useBrouillon([form, tiers, lot5, pompage, ci])
+  // On compare ce qui partirait au serveur, pas la frappe.
+  const verifier = useEcritureSure()
+  const changements = modifie && lu && form
+    ? listerChangements(corpsEnvoye(lu), corpsEnvoye([form, tiers, lot5, pompage, ci]), LIBELLES_CHAMPS)
+    : []
+
+  const poser = useCallback(([f, t, l, p, c]) => {
+    setForm(f)
+    setTiers(t)
+    setLot5(l)
+    setPompage(p)
+    setCi(c)
+  }, [])
 
   const charger = useCallback(() => {
     parametresApi.getTariffSettings()
       .then(r => {
         setLectureEchouee(false)
         const d = r.data || {}
-        setForm({
-          tolerance_kwh: d.tolerance_kwh ?? 10,
-          selective_threshold_kwh: d.selective_threshold_kwh ?? 150,
-          force_motrice_prix_kwh_ttc: d.force_motrice_prix_kwh_ttc ?? '0.9500',
-          surplus_injecte_compense: !!d.surplus_injecte_compense,
-          surplus_prix_kwh_ttc: d.surplus_prix_kwh_ttc ?? '0.0000',
-          autoconsommation_pct_defaut: d.autoconsommation_pct_defaut ?? '70.00',
-          pertes_systeme_pct: d.pertes_systeme_pct ?? '20.00',
-          pvgis_actif: d.pvgis_actif ?? true,
-          productible_manuel_kwh_kwc: d.productible_manuel_kwh_kwc ?? '1500.0',
-          inclinaison_defaut_deg: d.inclinaison_defaut_deg ?? 20, // fondateur 03/12/2026 : 20° (défaut du modèle)
-          azimut_defaut_deg: d.azimut_defaut_deg ?? 0,
-          // Charges fixes d'abonnement : vide = non déclarées (jamais 0 inventé).
-          redevance_compteur_mad_mois: d.redevance_compteur_mad_mois ?? '',
-        })
-        // Paliers : on travaille sur des chaînes éditables. La liste renvoyée
-        // par le serveur (ou vide) sera celle des défauts ONEE.
-        setTiers(Array.isArray(d.residential_tiers) && d.residential_tiers.length
-          ? d.residential_tiers.map(t => ({
-            max_kwh: t.max_kwh == null ? '' : String(t.max_kwh),
-            prix_kwh_ttc: String(t.prix_kwh_ttc),
-          }))
-          : DEFAULT_TIERS.map(t => ({ ...t })))
+        poser(etatDepuisServeur(d))
         setVersion(d.version || 1)
-        setLot5(lot5DepuisServeur(d))
-        setPompage(pompageDepuisServeur(d))
-        setCi(ciDepuisServeur(d))
         recaler()
       })
       .catch(() => setLectureEchouee(true))
-  }, [recaler])
+  }, [recaler, poser])
   useEffect(() => { charger() }, [charger])
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
@@ -222,27 +211,14 @@ export default function TarificationSection() {
     }
     setSaving(true)
     try {
-      // Paliers : max_kwh vide → null (palier ouvert) ; prix en chaîne.
-      const cleanedTiers = tiers
-        .filter(t => String(t.prix_kwh_ttc).trim() !== '')
-        .map(t => ({
-          max_kwh: String(t.max_kwh).trim() === '' ? null : Number(t.max_kwh),
-          prix_kwh_ttc: String(t.prix_kwh_ttc).trim(),
-        }))
-      const payload = {
-        ...form,
-        ...(lot5 ? payloadLot5(lot5) : {}),
-        ...(pompage ? payloadPompage(pompage) : {}),
-        ...(ci ? payloadCi(ci) : {}),
-        tolerance_kwh: Number(form.tolerance_kwh) || 0,
-        selective_threshold_kwh: Number(form.selective_threshold_kwh) || 150,
-        inclinaison_defaut_deg: Number(form.inclinaison_defaut_deg) || 0,
-        azimut_defaut_deg: Number(form.azimut_defaut_deg) || 0,
-        redevance_compteur_mad_mois:
-          String(form.redevance_compteur_mad_mois ?? '').trim() === ''
-            ? null : String(form.redevance_compteur_mad_mois).trim(),
-        residential_tiers: cleanedTiers.length ? cleanedTiers : null,
-      }
+      const payload = await verifier({
+        lire: () => parametresApi.getTariffSettings()
+          .then(r => corpsEnvoye(etatDepuisServeur(r.data || {}))),
+        lu: corpsEnvoye(lu),
+        saisi: corpsEnvoye([form, tiers, lot5, pompage, ci]),
+        noms: LIBELLES_CHAMPS,
+      })
+      if (!payload) return
       const res = await parametresApi.updateTariffSettings(payload)
       setVersion(res.data?.version || version)
       if (lot5 && res.data) setLot5(lot5DepuisServeur(res.data))
@@ -474,7 +450,8 @@ export default function TarificationSection() {
         </div>
       )}
 
-      {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
+      {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={changements.length > 0} changements={changements}
+        onAnnuler={() => { poser(lu); setErreurs({}) }}
         desactive={lectureEchouee} portee="tarification" />}
 
       {/* VX233 — historique des changements de la TARIFICATION (section
@@ -591,6 +568,76 @@ const LIBELLES_CHAMPS = {
   // CIQ227 — études commerciales et industrielles.
   sensibilites_ci: 'Scénarios de sensibilité commerce et industrie',
   mention_credit_bail_source: 'Avis juridique (crédit-bail)',
+  mention_credit_bail_autorisee: 'Mention « crédit-bail »',
+  tolerance_kwh: 'Tolérance (kWh)',
+  selective_threshold_kwh: 'Seuil de facturation sélective',
+  force_motrice_prix_kwh_ttc: 'Prix force motrice',
+  surplus_injecte_compense: 'Surplus injecté compensé',
+  surplus_prix_kwh_ttc: 'Prix du surplus',
+  autoconsommation_pct_defaut: 'Autoconsommation par défaut',
+  pertes_systeme_pct: 'Pertes système',
+  pvgis_actif: 'PVGIS',
+  productible_manuel_kwh_kwc: 'Productible manuel',
+  inclinaison_defaut_deg: 'Inclinaison par défaut',
+  azimut_defaut_deg: 'Azimut par défaut',
+  redevance_compteur_mad_mois: 'Redevance compteur',
+}
+
+/** L'écran tel que le serveur l'a servi : [form, tiers, lot5, pompage, ci]. */
+function etatDepuisServeur(d) {
+  return [
+    {
+      tolerance_kwh: d.tolerance_kwh ?? 10,
+      selective_threshold_kwh: d.selective_threshold_kwh ?? 150,
+      force_motrice_prix_kwh_ttc: d.force_motrice_prix_kwh_ttc ?? '0.9500',
+      surplus_injecte_compense: !!d.surplus_injecte_compense,
+      surplus_prix_kwh_ttc: d.surplus_prix_kwh_ttc ?? '0.0000',
+      autoconsommation_pct_defaut: d.autoconsommation_pct_defaut ?? '70.00',
+      pertes_systeme_pct: d.pertes_systeme_pct ?? '20.00',
+      pvgis_actif: d.pvgis_actif ?? true,
+      productible_manuel_kwh_kwc: d.productible_manuel_kwh_kwc ?? '1500.0',
+      inclinaison_defaut_deg: d.inclinaison_defaut_deg ?? 20, // fondateur 03/12/2026 : 20° (défaut du modèle)
+      azimut_defaut_deg: d.azimut_defaut_deg ?? 0,
+      // Charges fixes d'abonnement : vide = non déclarées (jamais 0 inventé).
+      redevance_compteur_mad_mois: d.redevance_compteur_mad_mois ?? '',
+    },
+    // Paliers : on travaille sur des chaînes éditables. La liste renvoyée
+    // par le serveur (ou vide) sera celle des défauts ONEE.
+    Array.isArray(d.residential_tiers) && d.residential_tiers.length
+      ? d.residential_tiers.map(t => ({
+        max_kwh: t.max_kwh == null ? '' : String(t.max_kwh),
+        prix_kwh_ttc: String(t.prix_kwh_ttc),
+      }))
+      : DEFAULT_TIERS.map(t => ({ ...t })),
+    lot5DepuisServeur(d),
+    pompageDepuisServeur(d),
+    ciDepuisServeur(d),
+  ]
+}
+
+/** Le corps complet tel qu'il partirait ; seuls les champs changés sont envoyés. */
+function corpsEnvoye([form, tiers, lot5, pompage, ci]) {
+  // Paliers : max_kwh vide → null (palier ouvert) ; prix en chaîne.
+  const cleanedTiers = tiers
+    .filter(t => String(t.prix_kwh_ttc).trim() !== '')
+    .map(t => ({
+      max_kwh: String(t.max_kwh).trim() === '' ? null : Number(t.max_kwh),
+      prix_kwh_ttc: String(t.prix_kwh_ttc).trim(),
+    }))
+  return {
+    ...form,
+    ...(lot5 ? payloadLot5(lot5) : {}),
+    ...(pompage ? payloadPompage(pompage) : {}),
+    ...(ci ? payloadCi(ci) : {}),
+    tolerance_kwh: Number(form.tolerance_kwh) || 0,
+    selective_threshold_kwh: Number(form.selective_threshold_kwh) || 150,
+    inclinaison_defaut_deg: Number(form.inclinaison_defaut_deg) || 0,
+    azimut_defaut_deg: Number(form.azimut_defaut_deg) || 0,
+    redevance_compteur_mad_mois:
+      String(form.redevance_compteur_mad_mois ?? '').trim() === ''
+        ? null : String(form.redevance_compteur_mad_mois).trim(),
+    residential_tiers: cleanedTiers.length ? cleanedTiers : null,
+  }
 }
 
 const HEURES = Array.from({ length: 24 }, (_, h) => h)

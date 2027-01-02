@@ -30,12 +30,15 @@ import {
   Card, CardContent, Input, Textarea, Button, Badge, EmptyState, Select,
   SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
-import { SectionTitle } from './peComponents'
+import { SectionTitle, ErreurChamp } from './peComponents'
 import {
   ChargementTexte, ErreurChargementListe, BoutonSupprimerLigne, ZoneCreation, LigneChamps,
 } from './EtatsSection'
 import { toastErreurNonAffichee } from '../../lib/toast'
-import useDirtyGuard from '../../ui/useDirtyGuard'
+import useDirtyGuard, { confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
+import { champsChanges, useEcritureSure } from './ecrituresConcurrentes'
+import { ErreursChamps } from './valeursAvant'
+import useRefusCreation from './useRefusCreation'
 import { useResultatEnregistrement } from './enregistrement'
 import { EtatEnregistrement } from './SectionEnregistrement'
 
@@ -57,6 +60,11 @@ const CONTEXTE_EXEMPLE = {
 }
 
 const VIDE = { kind: 'email', code: '', nom: '', sujet: '', corps: '' }
+const NOMS = { nom: 'Nom', sujet: 'Sujet / titre', corps: 'Corps', actif: 'Actif' }
+const copieDe = (row) => ({
+  nom: row.nom ?? '', sujet: row.sujet ?? '', corps: row.corps ?? '',
+  actif: row.actif !== false,
+})
 
 // BrandedTemplateViewSet : pagination_class = None (core/views.py) — lecture simple, tableau servi.
 const lireModeles = () => api.get('/core/branded-templates/').then((r) => (Array.isArray(r.data) ? r.data : []))
@@ -68,11 +76,16 @@ export default function ModelesBrandesSection() {
   } = useSectionListeAdmin(lireModeles)
 
   const [draft, setDraft] = useState(VIDE)
+  const creation = useRefusCreation()
+  const majDraft = (patch) => { setDraft((d) => ({ ...d, ...patch })); creation.effacer() }
   const [selectedId, setSelectedId] = useState(null)
   const [edit, setEdit] = useState(null)   // copie éditable du modèle choisi
-  const [dirty, setDirty] = useState(false)
-  const retour = useResultatEnregistrement([selectedId, edit])
-  useDirtyGuard(dirty)
+  const [lu, setLu] = useState(null)       // le même, tel que lu à l'ouverture
+  const dirty = Boolean(edit && lu) && Object.keys(champsChanges(lu, edit)).length > 0
+  const retour = useResultatEnregistrement(edit ?? VIDE)
+  const verifier = useEcritureSure()
+  const [refusId, setRefusId] = useState(null) // le modèle dont le serveur a refusé un champ
+  useDirtyGuard(dirty || ['code', 'nom', 'sujet', 'corps'].some((c) => draft[c] !== ''))
 
   const [contexteTexte, setContexteTexte] = useState(
     () => JSON.stringify(CONTEXTE_EXEMPLE, null, 2))
@@ -87,21 +100,22 @@ export default function ModelesBrandesSection() {
     items: rows.filter((r) => r.kind === kind),
   })).filter((g) => g.items.length > 0), [rows])
 
-  const choisir = (row) => {
+  const ouvrir = (row) => {
     setSelectedId(row.id)
-    setEdit({
-      nom: row.nom ?? '', sujet: row.sujet ?? '', corps: row.corps ?? '',
-      actif: row.actif !== false,
-    })
-    setDirty(false)
+    setEdit(copieDe(row))
+    setLu(copieDe(row))
+    retour.effacer()
     setApercu(null)
     setApercuErreur('')
   }
 
-  const majEdit = (patch) => {
-    setEdit((e) => ({ ...e, ...patch }))
-    setDirty(true)
+  // Changer de modèle avec une saisie en cours : on demande une fois.
+  const choisir = (row, ensuite = () => {}) => {
+    if (row.id === selectedId) { ensuite(); return }
+    confirmLeaveIfDirty(dirty).then((ok) => { if (ok) { ouvrir(row); ensuite() } })
   }
+
+  const majEdit = (patch) => setEdit((e) => ({ ...e, ...patch }))
 
   // Contexte d'exemple saisi : JSON invalide → on renvoie null (message clair,
   // jamais un plantage).
@@ -145,13 +159,14 @@ export default function ModelesBrandesSection() {
       setDraft(VIDE)
       await charger()
       if (cree.id) {
-        choisir(cree)
         // Le modèle vient d'être enregistré : son aperçu serveur est
         // immédiatement fidèle — on l'ouvre pour vérifier le rendu.
-        previsualiser(cree.id)
+        choisir(cree, () => previsualiser(cree.id))
       }
     } catch (e) {
-      toastErreurNonAffichee(e, 'Création impossible.')
+      if (!creation.noter(e, ['code', 'nom', 'sujet', 'corps'])) {
+        toastErreurNonAffichee(e, 'Création impossible.')
+      }
     } finally { setBusy(false) }
   }
 
@@ -159,13 +174,20 @@ export default function ModelesBrandesSection() {
     if (!selectedId || !edit) return
     setBusy(true)
     try {
-      await api.patch(`/core/branded-templates/${selectedId}/`, {
-        nom: edit.nom, sujet: edit.sujet, corps: edit.corps, actif: edit.actif,
+      const changes = await verifier({
+        lire: () => lireModeles().then((liste) => {
+          const row = liste.find((r) => r.id === selectedId)
+          return row && copieDe(row)
+        }),
+        lu, saisi: edit, noms: NOMS,
       })
-      setDirty(false)
+      if (!changes) return
+      await api.patch(`/core/branded-templates/${selectedId}/`, changes)
+      setLu(edit)
       retour.reussir()
       charger()
     } catch (e) {
+      setRefusId(selectedId)
       retour.echouer(e)
     } finally { setBusy(false) }
   }
@@ -233,7 +255,7 @@ export default function ModelesBrandesSection() {
                       <div className="ml-auto flex items-center gap-1">
                         {canManage && (
                         <Button type="button" size="sm" variant="outline"
-                          onClick={() => { choisir(row); previsualiser(row.id) }}>
+                          onClick={() => choisir(row, () => previsualiser(row.id))}>
                           <Eye className="size-4" aria-hidden="true" /> Aperçu
                         </Button>
                         )}
@@ -251,10 +273,11 @@ export default function ModelesBrandesSection() {
 
           {/* ── Création (admin/responsable) ──────────────────────────────── */}
           <ZoneCreation visible={canManage}>
+            <ErreursChamps.Provider value={creation.refus}>
               <LigneChamps>
                 <div className="min-w-[140px] flex-1">
                   <Select value={draft.kind}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, kind: v }))}>
+                    onValueChange={(v) => majDraft({ kind: v })}>
                     <SelectTrigger aria-label="Canal du modèle"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {KINDS.map(([k, label]) => (
@@ -266,27 +289,32 @@ export default function ModelesBrandesSection() {
                 <Input className="min-w-[140px] flex-[1_1_140px]"
                   placeholder="Code d'usage (ex. relance_devis)"
                   value={draft.code}
-                  onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))} />
+                  onChange={(e) => majDraft({ code: e.target.value })} />
                 <Input className="min-w-[160px] flex-[2_1_160px]"
                   placeholder="Nom (ex. Relance de devis)"
                   value={draft.nom}
-                  onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))} />
+                  onChange={(e) => majDraft({ nom: e.target.value })} />
               </LigneChamps>
+              <ErreurChamp champ="code" />
+              <ErreurChamp champ="nom" />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 <Input className="min-w-[200px] flex-1"
                   placeholder="Sujet / titre (variables autorisées)"
                   value={draft.sujet}
-                  onChange={(e) => setDraft((d) => ({ ...d, sujet: e.target.value }))} />
+                  onChange={(e) => majDraft({ sujet: e.target.value })} />
               </div>
+              <ErreurChamp champ="sujet" />
               <Textarea className="mt-1.5" rows={4}
                 placeholder="Corps du message — ex. Bonjour {{ client.nom }}, votre devis {{ devis.numero }}…"
                 value={draft.corps}
-                onChange={(e) => setDraft((d) => ({ ...d, corps: e.target.value }))} />
+                onChange={(e) => majDraft({ corps: e.target.value })} />
+              <ErreurChamp champ="corps" />
               <div className="mt-1.5 flex justify-end">
                 <Button type="button" onClick={creer} disabled={busy}>
                   <Plus className="size-4" aria-hidden="true" /> Créer le modèle
                 </Button>
               </div>
+            </ErreursChamps.Provider>
             </ZoneCreation>
         </CardContent>
       </Card>
@@ -306,14 +334,19 @@ export default function ModelesBrandesSection() {
               </div>
             )}
 
+            <ErreursChamps.Provider value={refusId === selectedId ? retour.erreurs : null}>
             <div className="flex flex-col gap-1.5">
               <Input placeholder="Nom" value={edit.nom} disabled={!canManage}
                 onChange={(e) => majEdit({ nom: e.target.value })} />
+              <ErreurChamp champ="nom" />
               <Input placeholder="Sujet / titre" value={edit.sujet} disabled={!canManage}
                 onChange={(e) => majEdit({ sujet: e.target.value })} />
+              <ErreurChamp champ="sujet" />
               <Textarea rows={6} placeholder="Corps" value={edit.corps} disabled={!canManage}
                 onChange={(e) => majEdit({ corps: e.target.value })} />
+              <ErreurChamp champ="corps" />
             </div>
+            </ErreursChamps.Provider>
 
             {canManage && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -322,9 +355,11 @@ export default function ModelesBrandesSection() {
                   onClick={() => majEdit({ actif: !edit.actif })}>
                   {edit.actif ? 'Actif' : 'Inactif'}
                 </Button>
-                <Button type="button" onClick={enregistrer} disabled={busy || !dirty}>
-                  <Save className="size-4" aria-hidden="true" /> Enregistrer
-                </Button>
+                {dirty && (
+                  <Button type="button" onClick={enregistrer} disabled={busy}>
+                    <Save className="size-4" aria-hidden="true" /> Enregistrer
+                  </Button>
+                )}
                 <EtatEnregistrement resultat={retour.resultat} />
               </div>
             )}

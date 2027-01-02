@@ -19,6 +19,9 @@ import {
 import { SectionTitle, CarteSection } from './peComponents'
 import { EtatChargementSection, ActionsLigneParam } from './EtatsSection'
 import { slugifyCle as slugify, permuterOrdre } from './listeOrdonnee'
+import ChampLigne, { RefusSousChamp } from './ChampLigne'
+import useRefusCreation from './useRefusCreation'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 
 const PHASES = [
@@ -44,6 +47,10 @@ export default function ShotListSection() {
     .catch(() => setLoadError(true))
     .finally(() => setLoading(false))
   useEffect(() => { load() }, [])
+  const relire = (id) => () => toutesLesPages((params) => api.get('/installations/shotlist-slots/', { params }))
+    .then((rows) => rows.find((r) => r.id === id))
+  const creation = useRefusCreation()
+  useDirtyGuard(Boolean(newLibelle.trim()))
 
   const add = async () => {
     const libelle = newLibelle.trim()
@@ -53,13 +60,10 @@ export default function ShotListSection() {
         cle: slugify(libelle) || `shot_${Date.now()}`,
         libelle, phase: newPhase, ordre: slots.length,
       })
-      setNewLibelle(''); setNewPhase('avant'); load()
-    } catch (e) { toast.error(apiErrorMessage(e, 'Ajout impossible.')) }
-  }
-  const rename = async (s, libelle) => {
-    if (!libelle.trim() || libelle === s.libelle) return
-    try { await installationsApi.saveShotlistSlot(s.id, { libelle }); load() }
-    catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
+      setNewLibelle(''); setNewPhase('avant'); creation.effacer(); load()
+    } catch (e) {
+      if (!creation.noter(e, ['libelle'])) toast.error(apiErrorMessage(e, 'Ajout impossible.'))
+    }
   }
   const setPhase = async (s, phase) => {
     try { await installationsApi.saveShotlistSlot(s.id, { phase }); load() } catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
@@ -105,9 +109,11 @@ export default function ShotListSection() {
           )}
           {slots.map((s, i) => (
             <div key={s.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
-              {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-              <Input key={s.libelle} className={['min-w-[140px] flex-[1_1_140px]', s.actif ? '' : 'opacity-50'].join(' ')}
-                defaultValue={s.libelle} onBlur={(e) => rename(s, e.target.value)} />
+              <ChampLigne ligne={s} champ="libelle" nom="Libellé du créneau"
+                classeBoite="min-w-[140px] flex-[1_1_140px]"
+                className={s.actif ? '' : 'opacity-50'}
+                relire={relire(s.id)}
+                ecrire={(c) => installationsApi.saveShotlistSlot(s.id, c).then(load)} />
               <div className="w-[120px]">
                 <Select value={s.phase} onValueChange={(v) => setPhase(s, v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -133,7 +139,7 @@ export default function ShotListSection() {
         {/* ── Ajout d'un créneau ── */}
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Nouveau créneau (ex. Toiture après pose)"
-            value={newLibelle} onChange={(e) => setNewLibelle(e.target.value)}
+            value={newLibelle} onChange={(e) => { creation.effacer(); setNewLibelle(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
           <div className="w-[140px]">
             <Select value={newPhase} onValueChange={setNewPhase}>
@@ -149,6 +155,7 @@ export default function ShotListSection() {
             <Plus className="size-4" aria-hidden="true" /> Ajouter
           </Button>
         </div>
+        <RefusSousChamp champ="libelle" phrase={creation.refus.libelle} />
     </CarteSection>
   )
 }

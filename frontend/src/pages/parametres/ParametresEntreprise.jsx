@@ -287,22 +287,13 @@ export default function ParametresEntreprise() {
     ...Object.fromEntries(Object.entries(champs).map(([c, phrase]) => [prefixe + c, phrase])),
   }))
   const ecritureSure = useEcritureSure()
-  // Renommer une ligne en quittant son champ : rien n'est écrit sans changement,
-  // et un nom changé entre-temps par quelqu'un d'autre est demandé.
-  const renommer = async ({ prefixe, ligne, champ, valeur, lire, ecrire, recharger }) => {
-    poserRefus(prefixe, {})
-    try {
-      const changes = await ecritureSure({
-        lire: async () => (await lire()).find(x => x.id === ligne.id),
-        lu: ligne, saisi: { [champ]: valeur }, noms: { [champ]: 'Nom' },
-      })
-      if (changes && Object.keys(changes).length === 0) return
-      if (changes) await ecrire(changes)
-      recharger()
-    } catch (e) {
-      poserRefus(prefixe, { nom: frenchError(e, 'Renommage impossible.') })
-    }
-  }
+  // Le nom d'une ligne de liste (`ChampLigne`) ; `recharger` reflète une
+  // normalisation du nom par le serveur (ERR102).
+  const nomDeLigne = (champ, lire, ecrire, recharger) => (ligne) => ({
+    ligne, champ, nom: 'Nom',
+    relire: async () => (await toutesLesPages(lire)).find(x => x.id === ligne.id),
+    ecrire: async (changes) => { await ecrire(ligne.id, changes); recharger() },
+  })
   // Listes gérées additives (T6) : canaux, types d'intervention, marques.
   const [canaux, setCanaux] = useState([])
   const [typesItv, setTypesItv] = useState([])
@@ -472,10 +463,7 @@ export default function ParametresEntreprise() {
       setNewCanal(''); loadCanaux()
     } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  // ERR102 — `recharger` reflète une normalisation du nom par le serveur.
-  const renameCanal = (c, libelle) => renommer({
-    prefixe: `canal-${c.id}-`, ligne: c, champ: 'libelle', valeur: libelle, recharger: loadCanaux,
-    lire: () => toutesLesPages(p => crmApi.getCanaux(p)), ecrire: x => crmApi.saveCanal(c.id, x) })
+  const nomCanal = nomDeLigne('libelle', p => crmApi.getCanaux(p), (id, x) => crmApi.saveCanal(id, x), loadCanaux)
   const delCanal = async (c) => {
     if (!(await confirmerSuppression({ title: `Supprimer le canal « ${c.libelle} » ?` }))) return
     try { await crmApi.deleteCanal(c.id); loadCanaux() }
@@ -494,10 +482,7 @@ export default function ParametresEntreprise() {
       setNewType(''); loadTypesItv()
     } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  const renameType = (t, libelle) => renommer({
-    prefixe: `type-${t.id}-`, ligne: t, champ: 'libelle', valeur: libelle, recharger: loadTypesItv,
-    lire: () => toutesLesPages(p => installationsApi.getTypesIntervention(p)),
-    ecrire: x => installationsApi.saveTypeIntervention(t.id, x) })
+  const nomType = nomDeLigne('libelle', p => installationsApi.getTypesIntervention(p), (id, x) => installationsApi.saveTypeIntervention(id, x), loadTypesItv)
   const delType = async (t) => {
     if (!(await confirmerSuppression({ title: `Supprimer le type « ${t.libelle} » ?` }))) return
     try { await installationsApi.deleteTypeIntervention(t.id); loadTypesItv() }
@@ -562,9 +547,7 @@ export default function ParametresEntreprise() {
     if (!nom) return
     try { await crmApi.saveTag(null, { nom }); setNewTag(''); loadTags() } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  const renameTag = (t, nom) => renommer({
-    prefixe: `etiquette-${t.id}-`, ligne: t, champ: 'nom', valeur: nom, recharger: loadTags,
-    lire: () => toutesLesPages(p => crmApi.getTags(p)), ecrire: x => crmApi.saveTag(t.id, x) })
+  const nomTag = nomDeLigne('nom', p => crmApi.getTags(p), (id, x) => crmApi.saveTag(id, x), loadTags)
   // L781 — couleur d'une étiquette (color-picker), persistée immédiatement.
   const setTagColor = async (t, couleur) => {
     setTags(ts => ts.map(x => (x.id === t.id ? { ...x, couleur } : x)))
@@ -587,9 +570,7 @@ export default function ParametresEntreprise() {
     if (!nom) return
     try { await crmApi.saveMotifPerte(null, { nom }); setNewMotif(''); loadMotifs() } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
   }
-  const renameMotif = (m, nom) => renommer({
-    prefixe: `motif-${m.id}-`, ligne: m, champ: 'nom', valeur: nom, recharger: loadMotifs,
-    lire: () => toutesLesPages(p => crmApi.getMotifsPerte(p)), ecrire: x => crmApi.saveMotifPerte(m.id, x) })
+  const nomMotif = nomDeLigne('nom', p => crmApi.getMotifsPerte(p), (id, x) => crmApi.saveMotifPerte(id, x), loadMotifs)
   const delMotif = async (m) => {
     if (!(await confirmerSuppression({ title: `Supprimer le motif « ${m.nom} » ?` }))) return
     // L779 — bloqué (409) si le motif est utilisé : on remonte le message
@@ -1035,10 +1016,10 @@ export default function ParametresEntreprise() {
     categories, fournisseurs,
     assignables,
     niveaux, niveauxModifies, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
-    tags, newTag, setNewTag, addTag, renameTag, delTag, archiveTag, setTagColor,
-    motifs, newMotif, setNewMotif, addMotif, renameMotif, delMotif, archiveMotif,
+    tags, newTag, setNewTag, addTag, nomTag, delTag, archiveTag, setTagColor,
+    motifs, newMotif, setNewMotif, addMotif, nomMotif, delMotif, archiveMotif,
     messages, messageModifie, setMsgField, saveMessage, resetMessage, msgSavedCle,
-    canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
+    canaux, newCanal, setNewCanal, addCanal, nomCanal, delCanal, archiveCanal,
     refLoading,
     echecs,
     relire: {
@@ -1047,7 +1028,7 @@ export default function ParametresEntreprise() {
       marques: loadMarques, cf: () => loadCfDefs(cfModule), niveaux: loadNiveaux,
       messages: loadMessages, numerotation: loadNumberingPreview,
     },
-    typesItv, newType, setNewType, addType, renameType, delType,
+    typesItv, newType, setNewType, addType, nomType, delType,
     checklistEtapes,
     marques, newMarque, setNewMarque, addMarque, delMarque,
     cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,

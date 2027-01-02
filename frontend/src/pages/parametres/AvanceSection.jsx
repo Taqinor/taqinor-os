@@ -18,6 +18,7 @@ import useAccesMontant from '../../features/parametres/useAccesMontant'
 import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import { SectionTitle, Field, ChampMontant, CarteSection, ErreurChamp, SelectTypeChamp } from './peComponents'
+import ChampLigne from './ChampLigne'
 import { BoutonActifInactif, BoutonSupprimerLigne } from './EtatsSection'
 import { CHAMP_ECART_RECETTE, erreurDuChamp } from './peConstants'
 import {
@@ -175,7 +176,7 @@ export default function AvanceSection({
   profile = null,
   profileError = null,
   assignables = [], echecs = {}, relire = {},
-  typesItv, newType, setNewType, addType, renameType, delType,
+  typesItv, newType, setNewType, addType, nomType, delType,
   checklistEtapes,
   cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
   cfEditId, cfEdit, cfModifie = false, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
@@ -395,10 +396,7 @@ export default function AvanceSection({
         <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
         {typesItv.map(t => (
           <div key={t.id} className="mb-1.5 flex items-center gap-1.5">
-            {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-            <Input key={t.libelle} className="flex-1" defaultValue={t.libelle}
-                   onBlur={e => renameType(t, e.target.value)} />
-            <ErreurChamp champ={`type-${t.id}-nom`} />
+            <ChampLigne {...nomType(t)} classeBoite="flex-1" />
             {t.protege
               ? <Badge tone="info">système</Badge>
               : (
