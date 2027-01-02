@@ -45,7 +45,7 @@ test('VX230 : FactureList monte le PaiementDialog partagé et rafraîchit la lis
 })
 
 test('VX230 : le reste à payer de la vue entière est en tête, sans appel réseau', () => {
-  assert.match(FACTURE_LIST, /total: totalReste\(visibles\)/)
+  assert.match(FACTURE_LIST, /total: totalReste\(deLaVue\)/)
   assert.match(FACTURE_LIST, /data-testid="factures-total"/)
 })
 
