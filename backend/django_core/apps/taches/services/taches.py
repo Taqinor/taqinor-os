@@ -648,7 +648,7 @@ def _fin_de_serie(user, t, maintenant, aujourdhui, ops, *, apres_fait):
     suivante = _occurrence_suivante(user, t, maintenant, aujourdhui, apres_fait=apres_fait)
     if suivante is not None:
         ops.append(op_creation('tache', suivante))
-        heriter_rappels(user, t, suivante.pk, suivante.jour_prevu, ops)
+        heriter_rappels(user, t, suivante, ops)
     return suivante
 
 

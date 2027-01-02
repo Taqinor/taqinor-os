@@ -417,7 +417,7 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
 - Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Posé dans la fiche, N compte celle-ci et les suivantes : `date_debut` devient l'occurrence ouverte (PT-15). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
   recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. L'HEURE passe à la suivante ;
-  changée, l'écran demande : « celle-ci seulement » écrit `heure_serie`, que les suivantes gardent jusqu'à un « toutes ». Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
+  changée, l'écran demande : « celle-ci seulement » écrit `heure_serie`, que les suivantes gardent jusqu'à un « toutes » ; un rappel lié à l'heure la suit. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.
 - **« Celle-ci seulement » / « Toutes les suivantes » (PT-18)** : déplacer une occurrence ne touche jamais la règle ;
   l'écran demande ensuite, seulement si le nouveau jour n'est pas déjà un jour de la série (jamais pour une routine,
@@ -806,7 +806,7 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
 
 - **Hors ligne (A16-N11, `api.md` §5)** : quatre gestes en file — ajouter (`saisie-rapide/`, `client_id`), cocher
   (`terminer/`), reporter (`planifier/`, `lock_version` du cache), cocher un point de check-list (`checklist/{id}/`,
-  fondateur 02/01/2027 : le dernier état du point part UNE fois, avec sa clé ; un point retiré ailleurs est dit par son nom) ; chaque op porte `proprietaire_attendu` ; 409
+  fondateur 02/01/2027 : le dernier état du point part UNE fois, avec sa clé, même après un refus ou une réponse perdue ; un point retiré ailleurs est dit par son nom) ; chaque op porte `proprietaire_attendu` ; 409
   `autre_compte` → op jetée ; tout autre geste est grisé (« Possible une fois connecté ») ; la saisie en cours est
   gardée ; le Copilote dit une phrase. Reporter depuis la fiche part aussi dans la file. App rouverte sans réseau : la
   journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.

@@ -372,22 +372,23 @@ def annuler_rappels(tache, collecte=None):
     return ops
 
 
-def heriter_rappels(acteur, close, suivante_id, premier_jour, ops):
-    """L'occurrence suivante d'une série (prévue `premier_jour`) reprend les rappels ancrés de celle qui se
+def heriter_rappels(acteur, close, suivante, ops):
+    """L'occurrence `suivante` d'une série reprend les rappels ancrés de celle qui se
     clôt : ceux qui ont sonné et ceux que cette clôture (`ops`) vient d'annuler, jamais un rappel retiré par son
-    propriétaire."""
+    propriétaire. Après « Celle-ci seulement », elle retrouve l'heure de la série : un rappel lié à l'heure la suit."""
     tus = [op['id'] for op in ops if op.get('objet') == 'rappel' and op.get('champ') == 'statut']
     anciens = (Rappel.objects.select_for_update()
                .filter(company_id=close.company_id, tache_id=close.pk, ancre=AncreRappel.JOUR_PREVU)
                .filter(Q(pk__in=tus) | Q(statut__in=(StatutRappel.ENVOYE, StatutRappel.MANQUE))).order_by('jour', 'pk'))
     poses, libres = {}, MAX_PAR_COMPTE - rappels_de(acteur).filter(statut=StatutRappel.EN_ATTENTE).count()
     for r in anciens:
-        jour = premier_jour + datetime.timedelta(days=r.decalage_jours)
-        if len(poses) < min(libres, MAX_PAR_TACHE) and not _passe(jour, r.heure):
-            poses.setdefault((r.decalage_jours, r.heure), (jour, r.source))
+        jour = suivante.jour_prevu + datetime.timedelta(days=r.decalage_jours)
+        heure = (datetime.datetime.combine(jour, r.heure) + _glissement(suivante, r, close.heure_debut)).time()
+        if len(poses) < min(libres, MAX_PAR_TACHE) and not _passe(jour, heure):
+            poses.setdefault((r.decalage_jours, heure), (jour, r.source))
     for (decalage, heure), (jour, source) in poses.items():
         ops.append(op_creation('rappel', Rappel.objects.create(
-            company_id=close.company_id, proprietaire_id=close.proprietaire_id, tache_id=suivante_id, jour=jour,
+            company_id=close.company_id, proprietaire_id=close.proprietaire_id, tache_id=suivante.pk, jour=jour,
             heure=heure, ancre=AncreRappel.JOUR_PREVU, decalage_jours=decalage, source=source)))
 
 

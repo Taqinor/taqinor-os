@@ -96,7 +96,8 @@ export async function repondreSerie(toutes) {
       },
     })
   } catch (err) {
-    proposerAnnuler({ message: frenchError(err) })
+    // rien n'est écrit : sans cette reprise, « celle-ci seulement » deviendrait « toutes » sans le dire
+    proposerAnnuler({ message: frenchError(err), libelle: 'Réessayer', onAnnuler: () => poser(posee) })
   }
 }
 

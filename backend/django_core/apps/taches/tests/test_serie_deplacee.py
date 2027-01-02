@@ -5,7 +5,7 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.taches.models.taches import RegleRecurrence, Tache
+from apps.taches.models.taches import Rappel, RegleRecurrence, Tache
 from apps.taches.moteur.recurrence import prochaine_occurrence, regle_deplacee
 from apps.taches.tests import fabriques
 
@@ -163,6 +163,17 @@ class SuivreLOuverteTests(TestCase):
             with self.subTest(fixee=fixee):
                 r, tache = self.serie()
                 self.assertEqual(self.heure(tache, r, heure_serie=fixee)[0], attendue)
+
+    def test_heure_le_rappel_de_la_suivante_suit_l_heure_de_la_serie(self):
+        for fixee, attendu in (('09:00', '08:45'), (None, '10:45')):  # celle-ci seulement ; toutes les suivantes
+            with self.subTest(fixee=fixee):
+                r, tache = self.serie(heure_serie=fixee)
+                Tache.objects.filter(pk=tache.pk).update(heure_debut=datetime.time(11))
+                Rappel.objects.create(company_id=tache.company_id, proprietaire=self.u, tache=tache, jour=self.j,
+                                      heure=datetime.time(10, 45), ancre='jour_prevu', statut='envoye')
+                suivante = Tache.objects.get(pk=self.suivante(tache)['id'])
+                heures = Rappel.objects.filter(tache=suivante).values_list('heure', flat=True)
+                self.assertEqual([h.strftime('%H:%M') for h in heures], [attendu])
 
     def test_heure_toutes_les_suivantes_la_prennent(self):
         r, tache = self.serie()
