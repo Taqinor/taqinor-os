@@ -1292,8 +1292,9 @@ const contratSuivi = (app, nom) => JSON.parse(readFileSync(
   new URL(`../../backend/django_core/apps/${app}/contract_samples/${nom}.json`, import.meta.url), 'utf8',
 ))
 
-/** Dix étapes d'aujourd'hui (trois en retard, un appel promis, un nom de quarante lettres), à la forme du contrat. */
-export function etapesSimulees() {
+/** Dix étapes d'aujourd'hui (trois en retard, un appel promis, un nom de quarante lettres), à la forme du contrat ;
+ *  au-delà de dix (`nombre`), des appels et des messages du jour. */
+export function etapesSimulees(nombre = 10) {
   const base = contratSuivi('crm', 'relance_etape_v2').exemple.results[0]
   const casa = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d)
   const jour = casa(new Date())
@@ -1306,6 +1307,7 @@ export function etapesSimulees() {
     { ...APPEL, ...RETARD, libelle: 'Rappeler : il attendait le devis corrigé depuis lundi' }, { ...MESSAGE, ...RETARD }, { ...APPEL, ...RETARD },
     APPEL, MESSAGE, { ...MESSAGE, canal: 'email', libelle: 'E-mail de présentation' }, APPEL, MESSAGE,
     { ...APPEL, lead_nom: 'Client Essai Au Nom De Quarante Lettres.' },
+    ...Array.from({ length: nombre - 10 }, (_, i) => (i % 4 === 0 ? MESSAGE : APPEL)),
   ].map((plus, i) => ({
     ...base, id: 900 + i, lead: 800 + i, lead_nom: `Client Essai ${i + 1}`, lead_owner_nom: 'commerciale', lead_email: 'client@example.test',
     lead_telephone: '+212500000001', lead_whatsapp: '+212500000001', groupe: 'aujourd_hui', promis_le: null,
@@ -1313,11 +1315,29 @@ export function etapesSimulees() {
   }))
 }
 
+/** La file « Maintenant » par pages, comme le contrat (`ajout_l5s074_pages`) : les nombres sont ceux de la file entière,
+ *  le curseur dit la dernière étape rendue, et chaque jeu de suites n'est servi qu'une fois. */
+function filePaginee(dues, compteurs, params) {
+  const canal = (e) => ({ whatsapp: 'message' }[e.canal] ?? e.canal)
+  const canaux = { appel: 0, message: 0, tache: 0, email: 0 }
+  dues.forEach((e) => { canaux[canal(e)] += 1 })
+  const file = { ...compteurs, maintenant: dues.length, canaux }
+  const limite = Number(params.get('limite'))
+  if (!limite) return { count: dues.length, results: dues, file }
+  const voulues = dues.filter((e) => e.id > Number(params.get('curseur') ?? 0) && [null, canal(e)].includes(params.get('canal')))
+  const page = voulues.slice(0, limite)
+  return {
+    count: dues.length, file, curseur_suivant: voulues.length > limite ? String(page.at(-1).id) : null,
+    suites_par_type: Object.fromEntries(page.map((e) => [e.type_etape, e.suites])),
+    results: page.map((e) => ({ ...e, suites: undefined, suites_ref: e.type_etape })),
+  }
+}
+
 /** Simule toute l'API pour les écrans du suivi. `tenir` : la file n'arrive qu'après `lacher()` ; `refuser` : chaque
- *  écriture est refusée (400, cette phrase). Rend les écritures vues. */
-export async function simulerSuivi(page, { tenir = false, refuser = null } = {}) {
+ *  écriture est refusée (400, cette phrase) ; `nombre` : la longueur de la file. Rend les écritures vues. */
+export async function simulerSuivi(page, { tenir = false, refuser = null, nombre = 10 } = {}) {
   const crm = (nom, cle = 'exemple') => contratSuivi('crm', nom)[cle]
-  const etapes = Object.assign(etapesSimulees(), { jour: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date()) })
+  const etapes = Object.assign(etapesSimulees(nombre), { jour: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date()) })
   const file = contratSuivi('crm', 'relance_etape_v2').ajout_l5s063_groupes_de_la_file.exemple.file
   // Les jours à toucher de « Reporter » : ceux du contrat sont passés, les mêmes heures sur les sept jours qui viennent.
   const jours_ouvres = Array.from({ length: 7 }, (_, i) => ({ ...file.jours_ouvres[0], date: new Date(Date.now() + (i + 1) * 864e5).toISOString().slice(0, 10) }))
@@ -1333,12 +1353,12 @@ export async function simulerSuivi(page, { tenir = false, refuser = null } = {})
   const reponses = [
     [/\/auth\/me\/$/, () => ({ id: 42, username: 'essai', email: 'essai@example.test', menu_tier: 'admin', role: 'admin', role_nom: 'Direction', permissions: [], modules_desactives: ['prise_en_main'], company: 1 })],
     [/\/relance-etapes\/suivi\/$/, (u) => ({ count: etapes.length, date_debut: etapes[1].due_date, date_fin: etapes[0].due_date, resume: { a_faire: 10, en_retard: 3, fait: 0, sautee: 0, annulee: 0 }, jours_ouvres, results: etapes.filter((e) => dansLesBornes(u, e)) })],
-    [/\/relance-etapes\/$/, (u) => (u.searchParams.get('scope') === 'faites' ? { count: 0, results: etapes.filter((e) => e.statut === 'fait') } : { count: dues().length, results: dues(), file: { ...crm('relance_etape_v2').file, ...file, groupes, jours_ouvres } })],
+    [/\/relance-etapes\/$/, (u) => (u.searchParams.get('scope') === 'faites' ? { count: 0, results: etapes.filter((e) => e.statut === 'fait') } : filePaginee(dues(), { ...crm('relance_etape_v2').file, ...file, groupes, jours_ouvres }, u.searchParams))],
     [/\/relance-etapes\/controle\/$/, (u) => {
       const cle = u.searchParams.get('liste')
       if (!cle) return controle
       const ligne = crm('controle_suivi', 'exemple_liste').lignes?.[0] ?? crm('controle_suivi', 'exemple_liste').liste.lignes[0]
-      return { ...controle, liste: { cle, page: 1, par_page: 50, total: 1, lignes: [ligne] } }
+      return { ...controle, liste: { cle, page: 1, par_page: 50, total: nombre > 10 ? nombre : 1, lignes: nombre > 10 ? etapes.slice(0, 50).map((e) => ({ ...ligne, etape: e.id, lead: e.lead, lead_nom: e.lead_nom })) : [ligne] } }
     }],
     [/\/relance-etapes\/cadences-echues\/$/, () => crm('cadences_echues', 'exemple_vide')],
     [/\/relance-etapes\/\d+\/message\/$/, () => crm('relance_etape_message')],

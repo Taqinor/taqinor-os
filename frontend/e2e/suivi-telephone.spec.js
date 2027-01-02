@@ -637,3 +637,53 @@ base.describe('suivi : les gestes, joués jusqu’au serveur simulé', () => {
     }
   })
 })
+
+// L5S-136 / L5S-227 — 393 étapes : chaque écran s'ouvre sur 50 lignes, et la première lecture de la file reste légère.
+base.describe('suivi : une longue file', () => {
+  base.use({ ...bureau, viewport: { width: 1440, height: 900 } })
+  base.describe.configure({ timeout: 120_000 })
+  const lignes = (page) => page.locator('.cs-file [data-ligne]')
+
+  base('L5S-227 cockpit : une première requête sous 150 ko, 50 lignes, puis la suite sans que rien ne bouge', async ({ page }) => {
+    const lues = []
+    page.on('response', async (r) => {
+      const u = new URL(r.url())
+      if (u.pathname.endsWith('/relance-etapes/') && u.searchParams.get('scope') === 'all') lues.push({ query: u.search, octets: (await r.body()).length })
+    })
+    await simulerSuivi(page, { nombre: 393 })
+    await page.goto('/crm/cockpit')
+    await expect(lignes(page)).toHaveCount(50, { timeout: 30_000 })
+    await page.waitForLoadState('networkidle').catch(() => {})
+    // En développement, React monte deux fois (StrictMode) : la même lecture peut partir deux fois, jamais une autre.
+    expect([...new Set(lues.map((l) => l.query))]).toEqual(['?scope=all&limite=50'])
+    base.info().annotations.push({ type: 'octets', description: String(lues[0].octets) })
+    console.log(`L5S-227 première requête : ${lues[0].octets} octets pour 50 étapes sur 393`)
+    expect(lues[0].octets).toBeLessThan(150 * 1024)
+    await expect(page.getByRole('button', { name: /^Tout\s*393$/ })).toBeVisible()
+    const suite = page.getByRole('button', { name: 'Voir les 50 suivantes' })
+    await suite.scrollIntoViewIfNeeded()
+    const place = () => lignes(page).nth(49).evaluate((e) => Math.round(e.getBoundingClientRect().top))
+    const avant = await place()
+    await suite.click()
+    await expect(lignes(page)).toHaveCount(100)
+    expect(Math.abs(await place() - avant)).toBeLessThanOrEqual(1)
+    expect(lues.filter((l) => l.query.includes('curseur='))).toHaveLength(1)
+  })
+
+  base('L5S-136 suivi : 50 lignes à l’ouverture, puis 100', async ({ page }) => {
+    await simulerSuivi(page, { nombre: 393 })
+    await page.goto('/crm/relances')
+    await expect(lignes(page)).toHaveCount(50, { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Voir les 50 suivantes' }).click()
+    await expect(lignes(page)).toHaveCount(100)
+  })
+
+  base('L5S-136 équipe : les retards d’une personne s’ouvrent sur 50 lignes', async ({ page }) => {
+    await simulerSuivi(page, { nombre: 393 })
+    await page.goto('/crm/cockpit-equipe')
+    await expect(page.getByTestId('equipe-jour-total')).toBeVisible({ timeout: 30_000 })
+    await page.getByRole('button', { name: /retard/i }).first().click()
+    const liste = page.getByRole('region', { name: /^Retards de/ })
+    await expect(liste.getByRole('listitem')).toHaveCount(50)
+  })
+})
