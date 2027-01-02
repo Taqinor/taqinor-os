@@ -548,6 +548,10 @@ class EntreeElectrique:
     #: conçoit ses chaînes, octet pour octet comme avant ; sinon il pose
     #: celles-ci (``core.electrique.chaines_imposees``) et les contrôle.
     onduleurs_imposes: Tuple[OnduleurImpose, ...] = ()
+    #: ``((libellé de pan, °C), …)`` : la température de cellule par forte chaleur de la pose réelle d'un pan, à la
+    #: place de ``temp_chaud_c``. Vide (défaut) : tous les pans à ``temp_chaud_c``. Hors de toute empreinte d'entrée
+    #: (posé sur ``GroupePan``, il aurait périmé la conception rangée de chaque devis).
+    temps_chaudes_par_pan: tuple = ()
 
     @property
     def nb_modules(self):
