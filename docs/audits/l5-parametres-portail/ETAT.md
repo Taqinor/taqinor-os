@@ -1,5 +1,35 @@
 # L5 Paramètres, Portail client, Documents, Notifications, Tâches, Rôles et connexion — état de la campagne (à lire EN PREMIER pour reprendre)
 
+## 02/01/2027, 9 h — PR 1832 en ligne, PR 1836 ouverte (LIRE CE BLOC D'ABORD)
+
+- **En ligne** : la production sert `ef56b63f1e` (PR 1832, cinq modules, et PR 1835, index repris). Migrations
+  appliquées jusqu'à `notifications.0091`, index `notif_dossier_ouvert_idx` valide. Vérifié de l'extérieur.
+- **Seule PR ouverte : Taqinor/taqinor-os#1836**, branche `l5-pp/pr4-lots`, worktree `l5pp-pr3`, les six modules
+  assemblés sur main. Auto-fix allumé, **fusion automatique PAS armée**. Tête poussée : `f34098ee3e`.
+- **Ce qui est fait sur #1836** : première critique de sécurité (`revues/pr4/securite.md`, « ne pas fusionner » :
+  B1 erreur d'assemblage dans `authentication/selectors.py`, corrigée ; A1 et A2 corrigées par la session Rôles,
+  `343b36d558` et `d0ceb8f0d4`, pliées) ; relevé de CI (`revues/pr4/ci-1836.md`, 15 causes, toutes corrigées par
+  une lane, un commit chacune) ; rejeu en direct (`revues/pr4/rejeu/constats.md`) : connexion et comptes tiennent,
+  aucune perte ni fuite.
+- **Reste avant d'armer la fusion** : (1) CI verte sur la tête courante — le correctif F15 (`core/test_runner.py`,
+  types de contenu recréés après la purge d'une classe à `available_apps`) n'a été vérifié qu'avec un double, la CI
+  est son vrai essai ; s'il est faux, le retirer et reprendre `DeuxConnexionsTests` côté code des tâches ;
+  (2) instantané `docs/openapi-schema.yml` à rafraîchir depuis l'artefact `openapi-schema-regenere` du run ;
+  (3) verdict de la contre-critique (`revues/pr4/securite-2.md`, opus) ; (4) plier les correctifs du rejeu poussés
+  par les sessions (Documents F6 et F7, Portail F2 et F4, Rôles F3) puis contre-rejeu court de ces cinq points.
+- **Après la fusion** : `scripts/deploy-prod.ps1` (script de `origin/main`, jamais pendant un autre déploiement),
+  puis dans `erp-agentique-django_core-1` : `classer_anciennes_notifications --avant=<heure du déploiement>` d'abord
+  sans `--appliquer` (compte), puis avec ; contrôle extérieur de `dernier_demarrage.sha` ; dire « en ligne » à Reda.
+- **Sessions cloud** : les six poussent (dernier contrôle 9 h). Rappels faits : aucune PR, rester dans ses fichiers
+  (Paramètres a retiré son commit dans `core`, Notifications ses retouches dans les fichiers de Rôles).
+- **Questions en attente de Reda (il dort, aucune ne bloque)** : Rôles ×6 (longueur du mot de passe ; Directeur et
+  « Mot de passe oublié » ; mot de passe posé par un administrateur, TR-27 ; clé d'accès d'une personne au rôle
+  réduit ; qui agit sur un Directeur ; un Administrateur peut-il débloquer un Directeur), Documents ×3,
+  Notifications ×1, Paramètres ×1 (refuser un message avec une accolade seule), Portail J, K, L, Tâches ×6.
+- **Notes hors campagne à dire à Reda** : conteneurs `essai-*` de nouveau allumés sur le serveur (pas par cette
+  session, laissés) ; CRM : des rôles en lecture voient « Nouveau lead », « Nouveau client », « Importer » ;
+  environ 150 `IconButton` sans `type` ; CRM C21 ; `node_modules` partagé vidé dans `agent-aa69a77792459368f`.
+
 ## 02/01/2027, 5 h 30 — PR 1832 fusionnée, déploiement échoué puis correctif
 
 - **PR 1832 fusionnée** (`fc02e14ae5`) après rejeu en direct, contre-rejeu et critique de sécurité finale (`revues/pr3/`).
