@@ -1,6 +1,7 @@
 // L5S-161/162 — le contrôle du suivi en page entière (maquette, écran « Contrôle ») : le bloc bleu nuit des
 // retards, une barre par personne, les nombres de tête, les six sorts qui font le total, puis les listes.
-// Aucun appel ici pour les nombres : tout vient de la réponse que le bloc a lue. « Décisions attendues » et le
+// Aucun appel ici pour les nombres : tout vient de la réponse que le bloc a lue. « Décisions attendues » (sa place est
+// tenue par « Premier contact hors délai », servi) et le
 // compte du script ne sont pas servis : absents, jamais un zéro.
 import { useState } from 'react'
 import { dontRappelsManuels, joursOuvres, nombre, phrasePeriode, pl } from '../../../../pages/crm/controleSuiviTexte'
@@ -182,6 +183,10 @@ export default function PageControle({
         <Chiffre
           nom="Passées au Froid" n={total(donnees, 'mises_au_froid')} un="fiche" plusieurs="fiches"
           phrase={`Sur les 7 derniers jours.${froidAvant === undefined ? '' : ` Les 7 jours d’avant : ${nombre(froidAvant)}.`}`} testId="controle-carte-froid"
+        />
+        <Chiffre
+          nom="Premier contact hors délai" n={total(donnees, 'premier_contact_hors_delai')} un="fiche" plusieurs="fiches"
+          phrase="Jamais contactées. Le bon nombre est 0." testId="controle-carte-premier-contact"
         />
       </div>
       {retards !== null && (

@@ -565,7 +565,7 @@ span.cs-action__forme::before { content: none; }
 /* L5S-181 — l'or va à l'action suivante, à rien d'autre : un lien du suivi est bleu. */
 .cs-coque a.text-primary-text { color: var(--lien); }
 .cs-carte__lien--suite { margin-left: 0; }
-/* L5S-161 — le contrôle en page entière : une tête (retards, puis deux nombres), une grille de deux colonnes. */
+/* L5S-161 — le contrôle en page entière : une tête (retards, puis trois nombres), une grille de deux colonnes. */
 .cs-pile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--marge); min-width: 0; }
 .cs-controle__haut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .cs-controle__points { margin: 0; font-family: var(--police-titre); font-size: var(--t-24); font-weight: 700; }
@@ -621,9 +621,9 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   /* Le nom est un lien : sans détail dessous, il touche presque les gestes ; 8 px entre eux comme entre eux et leur panneau. */
   .cs-ctl-ligne { row-gap: 8px; }
 }
-@media (min-width: 768px) { .cs-controle__tete { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; } }
+@media (min-width: 768px) { .cs-controle__tete { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; } }
 @media (min-width: 1280px) {
-  .cs-controle__tete { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cs-controle__tete { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .cs-controle__tete > .cs-nuit { grid-column: span 2; }
   .cs-controle__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
@@ -650,9 +650,9 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .crm-jetons.cs-panneau { width: min(960px, calc(100% - 108px)); gap: var(--marge); padding: 16px 20px 24px; border: 0; background: var(--fond); color: var(--texte-1); }
 .cs-panneau__tete { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; padding-right: 48px; }
 .cs-panneau .cs-controle__grille { grid-template-columns: minmax(0, 1fr); }
-.cs-panneau .cs-controle__tete { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-panneau .cs-controle__tete { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cs-panneau .cs-controle__tete > .cs-nuit { grid-column: 1 / -1; }
-@media (max-width: 767px) { .crm-jetons.cs-panneau { width: 100%; padding: 12px 12px 24px; } }
+@media (max-width: 767px) { .cs-panneau .cs-controle__tete { grid-template-columns: minmax(0, 1fr); } .crm-jetons.cs-panneau { width: 100%; padding: 12px 12px 24px; } }
 /* L5S-168 — la page Équipe : le tableau du jour à gauche, ce qui se confie et la permanence à droite. */
 .cs-equipe-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--marge); align-items: start; }
 @media (min-width: 1280px) { .cs-equipe-grille { grid-template-columns: minmax(0, 1fr) 400px; } }

@@ -717,6 +717,14 @@ describe('La pièce Contrôle en page entière', () => {
       expect(screen.getByTestId('controle-carte-froid')).toHaveTextContent('Les 7 jours d’avant : 5.')
     })
 
+    it('L5S-161 quatre cartes en tête : les retards, puis trois nombres servis', async () => {
+      const servie = DONNEES.exceptions.premier_contact_hors_delai
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, premier_contact_hors_delai: { ...servie, total: 4 } } }
+      await monterPage()
+      expect(screen.getByTestId('controle-nuit').parentElement.children).toHaveLength(4)
+      expect(screen.getByTestId('controle-carte-premier-contact')).toHaveTextContent('Premier contact hors délai4 fiches')
+    })
+
     it('sans période d’avant servie : rien d’inventé', async () => {
       servi = { ...DONNEES, periode_precedente: null }
       await monterPage()

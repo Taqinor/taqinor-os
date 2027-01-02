@@ -188,7 +188,7 @@ base.describe('suivi : les mesures au bureau', () => {
     expect(await corps.evaluate((e) => e.scrollTop)).toBe(avant)
     await page.goto('/crm/cockpit?vue=controle')
     const cartes = page.locator('.cs-controle__tete > *')
-    await expect(cartes).toHaveCount(3)
+    await expect(cartes).toHaveCount(4)
     const hauts = await page.locator('.cs-controle__tete .cs-nuit__nombre, .cs-controle__tete .cs-controle__nombre').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
     const boitesCartes = await cartes.evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
     expect(new Set(boitesCartes).size, `hauteurs des cartes ${boitesCartes}, des nombres ${hauts}`).toBe(1)
