@@ -628,5 +628,7 @@ describe('lexique du suivi — aucun mot interne à l’écran', () => {
     const codes = Object.keys(PHRASES.effets)
     expect(codes.length).toBeGreaterThan(8)
     expect(codes.filter((code) => emploieMotInterdit(PHRASES.effets[code]))).toEqual([])
+    // 183 — le mot du lexique est « fiche », pas « dossier ».
+    expect(PHRASES.effets.rien_apres_signature).toMatch(/^La fiche est signée/)
   })
 })
