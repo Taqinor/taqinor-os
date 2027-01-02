@@ -1,0 +1,189 @@
+diff --git a/backend/django_core/core/apps.py b/backend/django_core/core/apps.py
+index 3c8d4e92c3..ac94931707 100644
+--- a/backend/django_core/core/apps.py
++++ b/backend/django_core/core/apps.py
+@@ -99,7 +99,14 @@ class CoreConfig(AppConfig):
+         # APFS103 — créateur supprimé ⇒ ses extraits planifiés suspendus
+         # (référence paresseuse : aucun import d'app ici).
+         from django.conf import settings
+-        from django.db.models.signals import pre_delete
++        from django.db.models.signals import post_delete, pre_delete
+         from .scheduled_export import suspendre_exports_du_createur
+         pre_delete.connect(suspendre_exports_du_createur, sender=settings.AUTH_USER_MODEL,
+                            dispatch_uid='core_apfs103_suspendre_exports_du_createur')
++
++        # L5 accueil — objet supprimé ⇒ ses circuits d'approbation annulés
++        # (modèles désignés par CHAÎNE : aucun import d'app métier ici).
++        from .workflow import OBJETS_DE_CIRCUIT, objet_de_circuit_supprime
++        for libelle in OBJETS_DE_CIRCUIT:
++            post_delete.connect(objet_de_circuit_supprime, sender=libelle,
++                                dispatch_uid=f'core_circuits_de_{libelle}')
+diff --git a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+index 742e3a25bd..89e222556f 100644
+--- a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
++++ b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+@@ -271,6 +271,69 @@ class ApprobationGroupeeApiTests(TenantAPITestCase):
+                 r = client.post(URL_MASSE, corps, format='json')
+                 self.assertEqual(r.status_code, 400, r.content)
+ 
++    def test_plus_de_decision_quand_l_objet_est_supprime(self):
++        """Par chaque route : refus en clair, circuit annulé, étape 2 jamais
++        ouverte. ``_raw_delete`` : l'objet part sans prévenir le moteur."""
++        from core.models import Dossier
++        boite = '/api/django/reporting/approbations-en-attente/'
++        client = self.client_as(role=CustomUser.ROLE_ADMIN)
++        for nom, url, corps in (
++                ('moteur', URL_MASSE, lambda pk: {'step_ids': [pk]}),
++                ('lot', f'{boite}decider-en-masse/', lambda pk: {
++                    'decision': 'approuver',
++                    'items': [{'source': 'workflow', 'id': pk}]}),
++                ('approuver', f'{boite}decider/', lambda pk: {
++                    'source': 'workflow', 'id': pk, 'decision': 'approuver'}),
++                ('refuser', f'{boite}decider/', lambda pk: {
++                    'source': 'workflow', 'id': pk, 'decision': 'refuser',
++                    'motif': 'Non'})):
++            with self.subTest(route=nom):
++                cible = Dossier.objects.create(
++                    company=self.company, titre=nom)
++                etape = workflow.etape_courante_de(workflow.demarrer_workflow(
++                    _definition(self.company, f'orphelin-{nom}'), cible,
++                    self.company))
++                Dossier.objects.filter(pk=cible.pk)._raw_delete('default')
++                r = client.post(url, corps(etape.pk), format='json')
++                self.assertIn(workflow.MOTIF_OBJET_SUPPRIME, str(r.json()))
++                etape.refresh_from_db()
++                etape.instance.refresh_from_db()
++                self.assertEqual(
++                    (etape.statut, etape.commentaire, etape.instance.statut,
++                     etape.instance.etape_courante),
++                    ('en_attente', workflow.MOTIF_OBJET_SUPPRIME, 'annule', 1))
++                self.assertIsNotNone(etape.instance.ended_le)
++
++    def test_supprimer_l_objet_annule_son_circuit_et_lui_seul(self):
++        from django.apps import apps
++        Dossier, BonCommandeFournisseur, DemandeAchat = map(
++            apps.get_model, workflow.OBJETS_DE_CIRCUIT)
++        fournisseur = apps.get_model('stock.Fournisseur').objects.create(
++            company=self.company, nom='F')
++        client = self.client_as(role=CustomUser.ROLE_ADMIN)
++        wf = _definition(self.company, 'suppression')
++        for creer, url in (
++                (lambda i: Dossier.objects.create(
++                    company=self.company, titre=f'D{i}'), 'core/dossiers'),
++                (lambda i: BonCommandeFournisseur.objects.create(
++                    company=self.company, reference=f'B{i}',
++                    fournisseur=fournisseur), 'stock/bons-commande-fournisseur'),
++                (lambda i: DemandeAchat.objects.create(
++                    company=self.company, reference=f'A{i}', objet='x'), None)):
++            parti, garde = creer(1), creer(2)
++            with self.subTest(modele=type(parti).__name__):
++                circuits = [workflow.demarrer_workflow(
++                    wf, objet, self.company) for objet in (parti, garde)]
++                if url:
++                    r = client.delete(f'/api/django/{url}/{parti.pk}/')
++                    self.assertEqual(r.status_code, 204, r.content)
++                else:
++                    parti.delete()
++                for circuit in circuits:
++                    circuit.refresh_from_db()
++                self.assertEqual(
++                    [c.statut for c in circuits], ['annule', 'en_cours'])
++
+     def test_selection_heterogene_refusee_avec_message(self):
+         steps = self._steps(self.company, 'api-hetero', nb=2)
+         instance = steps[0].instance
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index ba62ceb6d7..d15cb76d94 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -482,6 +482,47 @@ def _terminer(instance, moment):
+     instance.save(update_fields=['statut', 'ended_le', 'updated_at'])
+ 
+ 
++MOTIF_OBJET_SUPPRIME = (
++    "L'objet de ce circuit a été supprimé : le circuit est annulé, il n'y a "
++    'plus rien à décider.')
++
++
++def objet_existe(instance):
++    """L'objet que vise ``instance`` est-il toujours en base ?"""
++    modele = instance.content_type.model_class()
++    return modele is not None and modele._base_manager.filter(
++        pk=instance.object_id).exists()
++
++
++@transaction.atomic
++def annuler_circuits_de(content_type, object_id, now=None):
++    """Annule les circuits en cours d'un objet supprimé, motif écrit sur leurs
++    étapes en attente."""
++    moment = _resolve_now(now)
++    for instance in WorkflowInstance.objects.select_for_update().filter(
++            content_type=content_type, object_id=object_id,
++            statut=WorkflowInstance.STATUT_EN_COURS):
++        instance.step_instances.filter(
++            statut=WorkflowStepInstance.STATUT_EN_ATTENTE).update(
++                commentaire=MOTIF_OBJET_SUPPRIME, updated_at=moment)
++        instance.statut = WorkflowInstance.STATUT_ANNULE
++        instance.ended_le = moment
++        instance.save(update_fields=['statut', 'ended_le', 'updated_at'])
++
++
++#: Les objets sur lesquels un circuit démarre : leur suppression l'annule
++#: aussitôt. Tout autre objet : à la première décision tentée.
++OBJETS_DE_CIRCUIT = (
++    'core.Dossier', 'achats.BonCommandeFournisseur',
++    'installations.DemandeAchat')
++
++
++def objet_de_circuit_supprime(sender, instance, **kwargs):
++    """``post_delete`` des ``OBJETS_DE_CIRCUIT`` (``core.apps``)."""
++    annuler_circuits_de(
++        ContentType.objects.get_for_model(sender), instance.pk)
++
++
+ def _recopier_colonnes(source, destination):
+     """Recopie les colonnes relues sous verrou sur l'objet de l'appelant."""
+     for champ in source._meta.concrete_fields:
+@@ -545,6 +586,8 @@ def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
+         raise ValueError("Aucune étape en attente à approuver.")
+     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
+         raise ValueError("Aucune étape en attente à approuver.")
++    if not objet_existe(instance):
++        raise ValueError(MOTIF_OBJET_SUPPRIME)
+     if not est_son_tour(cible, instance):
+         raise ValueError(MOTIF_PAS_SON_TOUR)
+     if _formulaire_incomplet(cible):
+@@ -582,6 +625,8 @@ def rejeter_etape(instance, user=None, commentaire='', now=None, step=None):
+         raise ValueError("Aucune étape en attente à rejeter.")
+     if cible is None or cible.statut != WorkflowStepInstance.STATUT_EN_ATTENTE:
+         raise ValueError("Aucune étape en attente à rejeter.")
++    if not objet_existe(instance):
++        raise ValueError(MOTIF_OBJET_SUPPRIME)
+     if not est_son_tour(cible, instance):
+         raise ValueError(MOTIF_PAS_SON_TOUR)
+     cible.statut = WorkflowStepInstance.STATUT_REJETE
+@@ -846,6 +891,11 @@ def decide_step(
+     verifier_decideur(  # APAR46 (palier) + APAR76 (séparation des tâches)
+         user, on_behalf_of=on_behalf_of, demandeur=step.instance.demandeur,
+         step=step)
++    if not objet_existe(step.instance):
++        # Hors de la transaction de la décision : l'annulation reste écrite.
++        annuler_circuits_de(
++            step.instance.content_type, step.instance.object_id, now=now)
++        raise ValueError(MOTIF_OBJET_SUPPRIME)
+     if on_behalf_of is not None:
+         commentaire = (
+             f'[Décidé par {user} au nom de {on_behalf_of}] {commentaire}'
+@@ -958,6 +1008,12 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
+             exclusions.append({
+                 'step_id': step.pk, 'motif': motif_refus_etape(step)})
+             continue
++        if not objet_existe(step.instance):
++            annuler_circuits_de(
++                step.instance.content_type, step.instance.object_id, now=moment)
++            exclusions.append({
++                'step_id': step.pk, 'motif': MOTIF_OBJET_SUPPRIME})
++            continue
+         # H7 — la sienne se décide seule, avec un motif écrit.
+         if (user is not None and step.instance.demandeur_id == user.pk
+                 and passe_outre.est_directeur(user)):

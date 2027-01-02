@@ -1,0 +1,574 @@
+diff --git a/backend/django_core/apps/ged/chaine_approbation.py b/backend/django_core/apps/ged/chaine_approbation.py
+index 69657dfd87..67f60b9fc1 100644
+--- a/backend/django_core/apps/ged/chaine_approbation.py
++++ b/backend/django_core/apps/ged/chaine_approbation.py
+@@ -26,10 +26,11 @@ def _prevenir_approbateur(demande):
+ 
+ 
+ def avancer_chaine_verrouillee(demande, chaine, *, user, commentaire,
+-                               get_user_model, _tz):
++                               get_user_model, _tz, absent=None,
++                               passe_outre=False):
+     """ADOC14 — corps de `avancer_chaine_approbation_ged`, appelé sous
+     verrou de ligne (demande + chaîne)."""
+-    from .services import approve_demande
++    from .services import _noter_suppleance, approve_demande
+ 
+     etapes = list(chaine.etapes or [])
+     idx = chaine.etape_courante
+@@ -37,6 +38,7 @@ def avancer_chaine_verrouillee(demande, chaine, *, user, commentaire,
+         etapes[idx]['statut'] = 'approuve'
+         etapes[idx]['decision_le'] = _tz.now().isoformat()
+     if idx + 1 < len(etapes):
++        _noter_suppleance(demande, user, absent)
+         # Étape suivante : réassigne l'approbateur actif, la demande reste
+         # « en_attente » (décision globale pas encore prise).
+         etapes[idx + 1]['statut'] = 'en_cours'
+@@ -55,7 +57,8 @@ def avancer_chaine_verrouillee(demande, chaine, *, user, commentaire,
+     # Dernière étape : décision définitive (réutilise GED18, jamais dupliqué).
+     chaine.etapes = etapes
+     chaine.save(update_fields=['etapes', 'updated_at'])
+-    return approve_demande(demande, user=user, commentaire=commentaire)
++    return approve_demande(
++        demande, user=user, commentaire=commentaire, passe_outre=passe_outre)
+ 
+ 
+ def reprendre_chaine_a_l_etape_1(document, *, utilisateur=None):
+diff --git a/backend/django_core/apps/ged/selectors.py b/backend/django_core/apps/ged/selectors.py
+index 752f4245f7..0629c9089a 100644
+--- a/backend/django_core/apps/ged/selectors.py
++++ b/backend/django_core/apps/ged/selectors.py
+@@ -649,6 +649,33 @@ def demandes_approbation_for_company(company):
+     return DemandeApprobation.objects.filter(company=company)
+ 
+ 
++def avec_suppleances(demandes):
++    """ADOC204 — pose ``au_nom_de`` sur chaque demande tranchée : le compte
++    absent que le décideur remplaçait, relu dans le journal du document."""
++    from django.contrib.auth import get_user_model
++
++    from .models import DocumentActivity
++    from .services import note_suppleance
++    demandes = list(demandes)
++    lignes = list(DocumentActivity.objects.filter(
++        document_id__in={d.document_id for d in demandes},
++        message__contains=' au nom de ')
++        .order_by('pk').values_list('message', flat=True))
++    noms = {}
++    for demande in demandes:
++        demande.au_nom_de = None
++        debut = note_suppleance(demande, demande.approbateur)
++        for message in lignes:
++            if message.startswith(debut):
++                noms[demande] = message[len(debut):-1]
++    comptes = {(c.company_id, c.username): c
++               for c in get_user_model().objects.filter(
++                   username__in=set(noms.values()))} if noms else {}
++    for demande, nom in noms.items():
++        demande.au_nom_de = comptes.get((demande.company_id, nom))
++    return demandes
++
++
+ def demandes_approbation_for_document(document):
+     """GED18 — Demandes d'approbation d'un document (QuerySet, récentes d'abord)."""
+     return DemandeApprobation.objects.filter(
+diff --git a/backend/django_core/apps/ged/services.py b/backend/django_core/apps/ged/services.py
+index ab07d3802b..a5863fca9d 100644
+--- a/backend/django_core/apps/ged/services.py
++++ b/backend/django_core/apps/ged/services.py
+@@ -14,6 +14,7 @@ from django.db import models, transaction
+ from django.db.models import F, Value
+ 
+ from core.conflit_etat import ConflitEtat
++from core.passe_outre import est_directeur
+ from core.parseurs import sans_nul
+ from core.pdf import render_pdf
+ 
+@@ -1821,7 +1822,8 @@ def request_review(document, *, user, approbateur=None, commentaire=''):
+     return demande
+ 
+ 
+-def _decide_demande(demande, *, user, statut_cible, commentaire=''):
++def _decide_demande(demande, *, user, statut_cible, commentaire='',
++                    passe_outre=False):
+     """GED18 — Tranche une demande d'approbation (approbation OU rejet).
+ 
+     Garde commune à `approve_demande`/`reject_demande` : seule une demande
+@@ -1843,7 +1845,8 @@ def _decide_demande(demande, *, user, statut_cible, commentaire=''):
+         if dem.statut != APPROBATION_EN_ATTENTE:
+             raise ValueError(
+                 f"La demande est déjà « {dem.statut} » — décision impossible.")
+-        _assert_peut_decider(dem, user)
++        _noter_suppleance(
++            dem, user, _assert_peut_decider(dem, user, passe_outre))
+         dem.statut = statut_cible
+         dem.approbateur = user
+         dem.decision_le = timezone.now()
+@@ -1859,21 +1862,53 @@ def _decide_demande(demande, *, user, statut_cible, commentaire=''):
+     return dem
+ 
+ 
+-def _assert_peut_decider(demande, user):
+-    """ADOC14 — seul l'approbateur DÉSIGNÉ de l'étape courante (ou un admin)
+-    tranche une demande ; JAMAIS le demandeur, admin compris. Sans
+-    approbateur désigné, tout décideur autorisé par la vue (hors demandeur)."""
++def _refus_de_decider(demande, user, passe_outre=False):
++    """Pourquoi ``user`` ne peut pas trancher, ou ``None`` : seul l'approbateur
++    DÉSIGNÉ de l'étape courante (ou un admin) tranche ; JAMAIS le demandeur,
++    admin compris, sauf le Directeur en passe-outre (ADOC205). Sans approbateur
++    désigné, tout décideur autorisé par la vue (hors demandeur)."""
+     if demande.demandeur_id is not None and demande.demandeur_id == user.pk:
+-        raise PermissionError(
+-            "Le demandeur ne peut pas approuver sa propre demande.")
++        if passe_outre and est_directeur(user):
++            return None
++        return "Le demandeur ne peut pas approuver sa propre demande."
+     est_admin = getattr(user, 'is_admin_role', False) or user.is_superuser
+     if (demande.approbateur_id is not None
+             and demande.approbateur_id != user.pk and not est_admin):
+-        raise PermissionError(
+-            "Ce n'est pas votre étape d'approbation.")
++        return "Ce n'est pas votre étape d'approbation."
++    return None
++
++
++def _assert_peut_decider(demande, user, passe_outre=False):
++    """ADOC14 — lève ``PermissionError`` si ``user`` ne peut pas trancher.
++    ADOC204 — rend l'approbateur absent qu'il remplace, ou ``None``."""
++    refus = _refus_de_decider(demande, user, passe_outre)
++    if refus is None:
++        return None
++    from apps.automation.services import delegant_pour
++    absent = delegant_pour(
++        user, company_id=demande.company_id,
++        demandeur_id=demande.demandeur_id,
++        peut=lambda compte: _refus_de_decider(demande, compte) is None)
++    if absent is None:
++        raise PermissionError(refus)
++    return absent
++
++
++def note_suppleance(demande, user):
++    """Le début de la ligne du journal, relue par
++    ``selectors.avec_suppleances``."""
++    return f'Approbation n° {demande.pk} décidée par {user} au nom de '
++
++
++def _noter_suppleance(demande, user, absent):
++    if absent is not None:
++        journaliser_evenement(
++            demande.document, type_evenement='changement_statut',
++            message=f'{note_suppleance(demande, user)}{absent}.',
++            utilisateur=user)
+ 
+ 
+-def approve_demande(demande, *, user, commentaire=''):
++def approve_demande(demande, *, user, commentaire='', passe_outre=False):
+     """GED18 — Approuve une demande de revue et fait avancer le document.
+ 
+     Tranche la demande (« approuve », horodatage + approbateur côté serveur),
+@@ -1888,7 +1923,7 @@ def approve_demande(demande, *, user, commentaire=''):
+     )
+     dem = _decide_demande(
+         demande, user=user, statut_cible=APPROBATION_APPROUVE,
+-        commentaire=commentaire)
++        commentaire=commentaire, passe_outre=passe_outre)
+     document = dem.document
+     if document.statut == LIFECYCLE_REVUE:
+         change_lifecycle_status(document, LIFECYCLE_APPROUVE, user=user,
+@@ -1896,7 +1931,7 @@ def approve_demande(demande, *, user, commentaire=''):
+     return dem
+ 
+ 
+-def reject_demande(demande, *, user, commentaire=''):
++def reject_demande(demande, *, user, commentaire='', passe_outre=False):
+     """GED18 — Rejette une demande de revue et renvoie le document en correction.
+ 
+     Tranche la demande (« rejete », horodatage + approbateur côté serveur),
+@@ -1910,7 +1945,7 @@ def reject_demande(demande, *, user, commentaire=''):
+     )
+     dem = _decide_demande(
+         demande, user=user, statut_cible=APPROBATION_REJETE,
+-        commentaire=commentaire)
++        commentaire=commentaire, passe_outre=passe_outre)
+     document = dem.document
+     if document.statut == LIFECYCLE_REVUE:
+         change_lifecycle_status(document, LIFECYCLE_BROUILLON, user=user)
+@@ -6060,7 +6095,8 @@ def request_review_avec_routage(document, *, user, commentaire=''):
+     return demande
+ 
+ 
+-def avancer_chaine_approbation_ged(demande, *, user, commentaire=''):
++def avancer_chaine_approbation_ged(demande, *, user, commentaire='',
++                                   passe_outre=False):
+     """XGED20 — Avance la chaîne séquentielle d'une demande (si une
+     `ChaineApprobationGed` existe) : l'étape courante est marquée approuvée,
+     puis soit l'étape SUIVANTE devient l'approbateur actif (demande reste
+@@ -6079,7 +6115,9 @@ def avancer_chaine_approbation_ged(demande, *, user, commentaire=''):
+         logger.warning("ged.avancer_chaine_approbation_ged : exception ignorée", exc_info=True)
+         chaine = None
+     if chaine is None:
+-        return approve_demande(demande, user=user, commentaire=commentaire)
++        return approve_demande(
++            demande, user=user, commentaire=commentaire,
++            passe_outre=passe_outre)
+ 
+     # ADOC14 — sous verrou de ligne : seul l'approbateur de l'étape COURANTE
+     # (ou un admin) avance la chaîne, jamais le demandeur ; deux décisions
+@@ -6093,12 +6131,13 @@ def avancer_chaine_approbation_ged(demande, *, user, commentaire=''):
+             raise ValueError(
+                 f"La demande est déjà « {demande.statut} » — décision "
+                 f"impossible.")
+-        _assert_peut_decider(demande, user)
++        absent = _assert_peut_decider(demande, user, passe_outre)
+         chaine = type(chaine).objects.select_for_update().get(pk=chaine.pk)
+         from .chaine_approbation import avancer_chaine_verrouillee
+         return avancer_chaine_verrouillee(
+             demande, chaine, user=user, commentaire=commentaire,
+-            get_user_model=get_user_model, _tz=_tz)
++            get_user_model=get_user_model, _tz=_tz, absent=absent,
++            passe_outre=passe_outre)
+ 
+ 
+ # ── XGED23 — Disposition fin de rétention (revue + certificat) ─────────────
+diff --git a/backend/django_core/apps/ged/tests/test_adoc_approbation.py b/backend/django_core/apps/ged/tests/test_adoc_approbation.py
+index e6747ba569..e75545ae42 100644
+--- a/backend/django_core/apps/ged/tests/test_adoc_approbation.py
++++ b/backend/django_core/apps/ged/tests/test_adoc_approbation.py
+@@ -55,6 +55,78 @@ class ApprobationTests(TestCase):
+         self.demande = services.request_review_avec_routage(
+             self.doc, user=self.admin)
+ 
++    def _deleguer(self, debut, fin):
++        import datetime
++
++        from django.utils import timezone
++
++        from apps.automation.models import ApprovalDelegation
++        ici = timezone.now()
++        salma = User.objects.create_user(
++            username='adoc204-salma', password='x', company=self.co,
++            role_legacy='responsable')
++        ApprovalDelegation.objects.create(
++            company=self.co, delegant=self.appr1, suppleant=salma,
++            date_debut=ici + datetime.timedelta(days=debut),
++            date_fin=ici + datetime.timedelta(days=fin))
++        return salma
++
++    def _au_journal(self, texte):
++        return DocumentActivity.objects.filter(
++            document=self.doc, message__contains=texte).count()
++
++    def test_adoc204_le_suppleant_decide_au_nom_de_l_absent(self):
++        salma = self._deleguer(-1, 1)
++        for etape, demande in enumerate((self.demande, None)):
++            # Avec une chaîne (l'étape 1 de l'absent), puis sans.
++            if demande is None:
++                seul = Document.objects.create(
++                    company=self.co, folder=self.folder, nom='Seul')
++                self.demande = services.request_review(
++                    seul, user=self.admin, approbateur=self.appr1)
++                self.doc = seul
++            with self.subTest(etape=etape):
++                self.assertEqual(self._approuver(salma).status_code, 200)
++                self.assertEqual(self._au_journal(
++                    'décidée par adoc204-salma au nom de adoc14-appr1'), 1)
++        self.demande.refresh_from_db()
++        self.assertEqual((self.demande.statut, self.demande.approbateur),
++                         ('approuve', salma))
++
++    def test_adoc204_jamais_hors_periode_ni_pour_sa_demande(self):
++        salma = self._deleguer(-9, -1)
++        self.assertEqual(self._approuver(salma).status_code, 403)
++        salma.delete()
++        salma = self._deleguer(-1, 1)
++        for demandeur in (salma, self.appr1):
++            DemandeApprobation.objects.update(demandeur=demandeur)
++            self.assertEqual(self._approuver(salma).status_code, 403)
++        self.demande.refresh_from_db()
++        self.assertEqual(self.demande.statut, 'en_attente')
++
++    def test_adoc205_seul_le_directeur_passe_outre(self):
++        """La boîte ne le demande qu'avec un motif ; le service refuse tout
++        autre compte, même si on le lui demande."""
++        from unittest import mock
++        for directeur in (False, True):
++            with self.subTest(directeur=directeur), mock.patch(
++                    'apps.ged.services.est_directeur',
++                    return_value=directeur):
++                if not directeur:
++                    with self.assertRaises(PermissionError):
++                        services.avancer_chaine_approbation_ged(
++                            self.demande, user=self.admin, passe_outre=True)
++                    continue
++                with self.assertRaises(PermissionError):
++                    services.avancer_chaine_approbation_ged(
++                        self.demande, user=self.admin)
++                for _ in range(2):
++                    services.avancer_chaine_approbation_ged(
++                        self.demande, user=self.admin, passe_outre=True)
++        self.demande.refresh_from_db()
++        self.assertEqual((self.demande.statut, self.demande.approbateur),
++                         ('approuve', self.admin))
++
+     def _approuver(self, user):
+         return auth(user).post(
+             f'{BASE}demandes-approbation/{self.demande.pk}/approuver/')
+diff --git a/backend/django_core/apps/reporting/approbations.py b/backend/django_core/apps/reporting/approbations.py
+index 1ec01563a5..e3899e60bc 100644
+--- a/backend/django_core/apps/reporting/approbations.py
++++ b/backend/django_core/apps/reporting/approbations.py
+@@ -647,16 +647,14 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
+                        .filter(id=obj_id).first())
+             if demande is None:
+                 return 404, {'detail': 'Introuvable.'}
+-            droit = approbations_droits.droit_sur(
+-                source, demande, approbations_droits.Decideur(user))
++            objet = demande
++            droit = _droit_avec_accord(source, objet, user, request)
+             if not droit.peut:
+                 return 403, {'detail': droit.motif}
+-            if approve:
+-                ged_services.avancer_chaine_approbation_ged(
+-                    demande, user=user, commentaire=motif)
+-            else:
+-                ged_services.reject_demande(
+-                    demande, user=user, commentaire=motif)
++            decider = (ged_services.avancer_chaine_approbation_ged if approve
++                       else ged_services.reject_demande)
++            decider(demande, user=user, commentaire=motif,
++                    passe_outre=droit.passe_outre)
+ 
+         elif source == 'installations':
+             from apps.installations import selectors as installations_selectors
+diff --git a/backend/django_core/apps/reporting/approbations_droits.py b/backend/django_core/apps/reporting/approbations_droits.py
+index bd1051d88b..7e4903b877 100644
+--- a/backend/django_core/apps/reporting/approbations_droits.py
++++ b/backend/django_core/apps/reporting/approbations_droits.py
+@@ -43,6 +43,15 @@ class Droit:
+ _OUI = Droit(True)
+ 
+ 
++def ecrit_dans_les_documents(compte):
++    """Le droit de la route de la GED elle-même (``approuver`` /
++    ``rejeter``) : un rôle qui ÉCRIT dans les documents."""
++    from authentication.permissions import IsResponsableOrAdmin
++    return IsResponsableOrAdmin().has_permission(
++        SimpleNamespace(user=compte, method='POST'),
++        SimpleNamespace(permission_module='ged'))
++
++
+ class Decideur:
+     """Le compte qui regarde la file, avec les réglages que les règles lisent
+     (gardés en mémoire : une lecture par appel, pas par demande)."""
+@@ -66,14 +75,6 @@ class Decideur:
+             self._delegants = delegants_actifs(self.user)
+         return self._delegants
+ 
+-    def droit_documents(self):
+-        """Le droit de la route de la GED elle-même (``approuver`` /
+-        ``rejeter``) : un rôle qui ÉCRIT dans les documents."""
+-        from authentication.permissions import IsResponsableOrAdmin
+-        return IsResponsableOrAdmin().has_permission(
+-            SimpleNamespace(user=self.user, method='POST'),
+-            SimpleNamespace(permission_module='ged'))
+-
+     def voit_document(self, document_id):
+         """Une lecture pour toute la file : les documents en attente qu'il
+         peut ouvrir."""
+@@ -233,21 +234,38 @@ def _droit_workflow(step, decideur):
+ 
+ 
+ def _droit_ged(demande, decideur):
+-    """``ged.services._assert_peut_decider`` : jamais le demandeur, même
+-    administrateur ; sinon l'approbateur désigné, ou un administrateur. Avant
+-    lui, les deux gardes de la route de la GED : un rôle qui écrit dans les
+-    documents, et un document que le compte peut ouvrir."""
+-    if not decideur.droit_documents():
+-        return Droit(False, MOTIF_DROIT_DOCUMENT)
++    """``ged.services._assert_peut_decider`` : l'approbateur désigné ou un
++    administrateur, jamais le demandeur — sauf le Directeur, en passe-outre
++    (H7) — ; sinon l'approbateur absent qu'il remplace (H5). Avant lui, les
++    deux gardes de la route de la GED : un rôle qui écrit dans les documents
++    (le sien ou celui de l'absent), et un document que LUI peut ouvrir."""
++    from apps.automation.services import delegant_pour
++
++    sienne = decideur.est(demande.demandeur_id)
++
++    def refus_pour(compte):
++        if not ecrit_dans_les_documents(compte):
++            return MOTIF_DROIT_DOCUMENT
++        if (demande.approbateur_id not in (None, compte.pk)
++                and not getattr(compte, 'is_admin_role', False)):
++            return MOTIF_AUTRE_APPROBATEUR
++        return None
++
++    refus = refus_pour(decideur.user)
++    if sienne:
++        refus = None if decideur.directeur else MOTIF_PROPRE_DEMANDE
++    absent = None
++    if refus is not None:
++        absent = delegant_pour(
++            decideur.user, company_id=demande.company_id,
++            demandeur_id=demande.demandeur_id,
++            peut=lambda compte: refus_pour(compte) is None,
++            delegants=decideur.delegants())
++        if absent is None:
++            return Droit(False, refus)
+     if not decideur.voit_document(demande.document_id):
+         return Droit(False, MOTIF_DOCUMENT_NON_VISIBLE)
+-    if decideur.est(demande.demandeur_id):
+-        return Droit(False, MOTIF_PROPRE_DEMANDE)
+-    if (demande.approbateur_id is not None
+-            and not decideur.est(demande.approbateur_id)
+-            and not decideur.admin):
+-        return Droit(False, MOTIF_AUTRE_APPROBATEUR)
+-    return _OUI
++    return Droit(True, au_nom_de=absent, passe_outre=sienne)
+ 
+ 
+ def _droit_installations(da, decideur):
+diff --git a/backend/django_core/apps/reporting/approbations_vues.py b/backend/django_core/apps/reporting/approbations_vues.py
+index 37a6165266..6b9a06d19b 100644
+--- a/backend/django_core/apps/reporting/approbations_vues.py
++++ b/backend/django_core/apps/reporting/approbations_vues.py
+@@ -76,10 +76,12 @@ class Attendus:
+ 
+ 
+ def _ged_de(user):
+-    from apps.ged.selectors import demandes_approbation_for_company
+-    return (demandes_approbation_for_company(user.company)
+-            .filter(demandeur=user)
+-            .select_related('document', 'demandeur', 'approbateur'))
++    from apps.ged.selectors import (
++        avec_suppleances, demandes_approbation_for_company)
++    return avec_suppleances(
++        demandes_approbation_for_company(user.company)
++        .filter(demandeur=user)
++        .select_related('document', 'demandeur', 'approbateur'))
+ 
+ 
+ def _achats_de(user):
+@@ -130,12 +132,13 @@ def etat_de(source, objet):
+ def _ged_decidees(company, depuis, compte):
+     """Une fois la demande tranchée, ``approbateur`` est celui qui l'a
+     décidée."""
+-    from apps.ged.selectors import demandes_approbation_for_company
+-    decidees = (demandes_approbation_for_company(company)
+-                .filter(decision_le__gte=depuis,
+-                        statut__in=('approuve', 'rejete'))
+-                .select_related('document', 'demandeur', 'approbateur'))
+-    return decidees if compte is None else decidees.filter(approbateur=compte)
++    from apps.ged.selectors import (
++        avec_suppleances, demandes_approbation_for_company)
++    return [d for d in avec_suppleances(
++        demandes_approbation_for_company(company)
++        .filter(decision_le__gte=depuis, statut__in=('approuve', 'rejete'))
++        .select_related('document', 'demandeur', 'approbateur'))
++        if compte is None or compte in (d.approbateur, d.au_nom_de)]
+ 
+ 
+ def _automation_decidees(company, depuis, compte):
+@@ -202,7 +205,7 @@ class Suivi:
+             return None, None, None, None
+         if source == 'ged':
+             return (objet.approbateur, objet.decision_le, objet.commentaire,
+-                    None)
++                    objet.au_nom_de)
+         if source == 'workflow':
+             return objet.assignee, objet.decided_le, objet.motif, objet.au_nom_de
+         if source == 'automation':
+diff --git a/backend/django_core/apps/reporting/tests_ody10_badges.py b/backend/django_core/apps/reporting/tests_ody10_badges.py
+index 227232274e..26e56accfa 100644
+--- a/backend/django_core/apps/reporting/tests_ody10_badges.py
++++ b/backend/django_core/apps/reporting/tests_ody10_badges.py
+@@ -723,6 +723,8 @@ class TestDroitEgalDecision(RolesBase):
+                     4 if delegant.is_admin_role else 2)}
+                 if delegant.menu_tier not in ('admin', 'responsable'):
+                     attendu = {}
++                elif delegant.is_admin_role:
++                    attendu['ged'] = 2  # désignés à un autre (ADOC204)
+                 self.assertEqual(
+                     Counter(it['source'] for it in confiees), attendu)
+                 for it in confiees:
+@@ -861,7 +863,8 @@ class TestDroitEgalDecision(RolesBase):
+         self.assertFalse(refus['ok'])
+         self.assertIn('seule', refus['detail'])
+ 
+-    SOURCES_PASSE_OUTRE = ('automation', 'demande_libre', 'workflow')
++    SOURCES_PASSE_OUTRE = (
++        'automation', 'demande_libre', 'ged', 'workflow')
+ 
+     def _siennes(self, compte, sources=SOURCES_PASSE_OUTRE):
+         """Les demandes de ``compte`` en attente, lues dans sa file."""
+@@ -879,7 +882,7 @@ class TestDroitEgalDecision(RolesBase):
+         for decision in ('approuver', 'refuser'):
+             self._demandes(directeur, self.tiers)
+             siennes = self._siennes(directeur)
+-            self.assertEqual(len(siennes), 4)
++            self.assertEqual(len(siennes), 6)
+             for it in siennes:
+                 with self.subTest(source=it['source'], decision=decision):
+                     self.assertTrue(it['peut_decider'])
+@@ -966,8 +969,15 @@ class TestDroitEgalDecision(RolesBase):
+         """Le nombre de l'onglet est celui de la pastille, pas la longueur de
+         la liste ; « Mes demandes » et la fiche disent aussi le passe-outre."""
+         from apps.reporting.approbations_droits import compter_a_decider
++        from apps.automation.services import decide_request
+         directeur = self.comptes['Directeur']
+         self._demandes(directeur, self.tiers)
++        # Il a donné sa voix ; la seconde se fait attendre.
++        decide_request(ApprovalRequest.objects.create(
++            company=self.company, demandeur=self.tiers,
++            request_type=ApprovalRequestType.objects.create(
++                company=self.company, nom='Deux voix', min_approbations=2)),
++            decider=directeur, approve=True, note='')
+         api = self._api(directeur)
+         data = api.get(self._url()).data
+         self.assertEqual(data['a_decider'], compter_a_decider(directeur))
+@@ -1196,7 +1206,9 @@ class TestDroitEgalDecision(RolesBase):
+             with self.subTest(role=nom), transaction.atomic():
+                 self._demandes(compte, self.tiers)
+                 from apps.reporting import approbations
+-                attendu = {'Administrateur': {200}}.get(nom, {403})
++                attendu = {403}
++                if nom == 'Administrateur':
++                    attendu = {200, 403}  # 403 : un document (ADOC14)
+                 if nom in ('Directeur', 'sans rôle fin, admin',
+                            'superutilisateur'):
+                     attendu = {409}
+@@ -1284,7 +1296,7 @@ class TestDroitEgalDecision(RolesBase):
+                     format='json',
+                     headers={'X-Taqinor-Passe-Outre': 'directeur'})
+                 self.assertEqual(resp.status_code, 403, resp.data)
+-        self.assertEqual(len(self._siennes(directeur)), 4)
++        self.assertEqual(len(self._siennes(directeur)), 6)
+         self.assertFalse(self._passe_outre_au_journal().exists())
+ 
+     def test_suppleant_du_directeur_ne_passe_pas_outre(self):
+@@ -1555,6 +1567,25 @@ class TestDecidees(VuesBase):
+                 self.assertEqual(it['au_nom_de'], {
+                     'id': absent.pk, 'nom': absent.username}, it)
+ 
++    def test_un_document_decide_au_nom_de_l_absent(self):
++        """Celui dont l'approbateur désigné est remplacé, et lui seul."""
++        absent, suppleant = self.resp_user, self.comptes['Commercial']
++        self._demandes(self.tiers, absent)
++        self._deleguer(absent, suppleant)
++        for it in self._vue(suppleant, 'a_decider', source='ged'):
++            self.assertEqual(self._decider_seule(
++                suppleant, 'ged', it['id']).status_code, 200)
++        vus = {it['libelle']: it['au_nom_de']
++               for it in self._vue(suppleant, 'decidees', source='ged')}
++        nom = {'id': absent.pk, 'nom': absent.username}
++        self.assertEqual(
++            vus, {'Document libre': None, 'Document désigné': nom})
++        self.assertEqual(
++            [it['libelle'] for it in self._vue(
++                absent, 'decidees', source='ged')], ['Document désigné'])
++        self.assertIn(nom, [it['au_nom_de'] for it in self._vue(
++            self.tiers, source='ged')])
++
+     def test_une_voix_sur_deux_reste_en_attente(self):
+         from apps.automation.services import decide_request
+         demande = ApprovalRequest.objects.create(

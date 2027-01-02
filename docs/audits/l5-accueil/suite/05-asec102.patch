@@ -1,0 +1,208 @@
+diff --git a/backend/django_core/apps/reporting/approbations_vues.py b/backend/django_core/apps/reporting/approbations_vues.py
+index 8713dbe59c..37a6165266 100644
+--- a/backend/django_core/apps/reporting/approbations_vues.py
++++ b/backend/django_core/apps/reporting/approbations_vues.py
+@@ -93,10 +93,15 @@ def _achats_de(user):
+ 
+ 
+ def _etapes_de(user):
+-    """Les étapes en cours des circuits que le compte a démarrés : ``core`` ne
+-    sert pas encore les étapes décidées."""
++    """Les étapes en cours des circuits que le compte a démarrés, et celle qui
++    a clos chacun de ses circuits finis."""
++    from core.workflow import etapes_decidees_pour_societe
++    closes = {}
++    for etape in etapes_decidees_pour_societe(user.company, demandeur=user):
++        if etape.instance.statut != etape.instance.STATUT_EN_COURS:
++            closes.setdefault(etape.instance_id, etape)
+     return [etape for etape in objets_en_attente('workflow', user.company)
+-            if etape.instance.demandeur_id == user.pk]
++            if etape.instance.demandeur_id == user.pk] + list(closes.values())
+ 
+ 
+ def _automation_de(user):
+@@ -119,9 +124,6 @@ _DEMANDEES = {
+ 
+ 
+ def etat_de(source, objet):
+-    """Une étape de circuit servie ici est toujours en attente."""
+-    if source == 'workflow':
+-        return ETAT_EN_ATTENTE
+     return _ETATS[getattr(objet, 'status', None) or objet.statut]
+ 
+ 
+@@ -146,11 +148,17 @@ def _demandes_libres_decidees(company, depuis, compte):
+     return demandes_libres_decidees(company, depuis, compte)
+ 
+ 
+-#: ``installations`` et ``core`` ne servent pas encore leurs décisions.
++def _etapes_decidees(company, depuis, compte):
++    from core.workflow import etapes_decidees_pour_societe
++    return etapes_decidees_pour_societe(company, depuis, compte)
++
++
++#: ``installations`` ne sert pas encore ses décisions.
+ _DECIDEES = {
+     'automation': _automation_decidees,
+     'demande_libre': _demandes_libres_decidees,
+     'ged': _ged_decidees,
++    'workflow': _etapes_decidees,
+ }
+ 
+ 
+@@ -195,6 +203,8 @@ class Suivi:
+         if source == 'ged':
+             return (objet.approbateur, objet.decision_le, objet.commentaire,
+                     None)
++        if source == 'workflow':
++            return objet.assignee, objet.decided_le, objet.motif, objet.au_nom_de
+         if source == 'automation':
+             from apps.automation.selectors import suppleances_notees
+             absent = suppleances_notees([objet]).get(objet.pk)
+diff --git a/backend/django_core/apps/reporting/tests_ody10_badges.py b/backend/django_core/apps/reporting/tests_ody10_badges.py
+index b8668a0ae5..227232274e 100644
+--- a/backend/django_core/apps/reporting/tests_ody10_badges.py
++++ b/backend/django_core/apps/reporting/tests_ody10_badges.py
+@@ -1379,6 +1379,24 @@ class TestMesDemandes(VuesBase):
+             'Document libre': [],
+             'Document désigné': [self.comptes['Commercial'].username]})
+ 
++    def test_un_circuit_fini_reste_dans_mes_demandes(self):
++        moi = self.comptes['Commercial']
++        for decision, etat in (
++                ('approuver', 'approuvee'), ('refuser', 'refusee')):
++            with self.subTest(decision), transaction.atomic():
++                self._demandes(moi, None)
++                (it,) = self._vue(moi, source='workflow')
++                self.assertEqual(it['etat'], 'en_attente')
++                while it['etat'] == 'en_attente':
++                    self.assertEqual(self._decider_seule(
++                        self.resp_user, 'workflow', it['id'],
++                        decision).status_code, 200)
++                    (it,) = self._vue(moi, source='workflow')
++                self.assertEqual(
++                    (it['etat'], it['decide_par'], it['attend']),
++                    (etat, self.resp_user.username, []))
++                transaction.set_rollback(True)
++
+     def test_etats_du_contrat(self):
+         from apps.automation.services import decide_request, request_more_info
+         from apps.ged.models import DemandeApprobation
+@@ -1456,7 +1474,7 @@ class TestDecidees(VuesBase):
+     """L5 (H4) — « Décidées » : 60 jours de décisions, les siennes et celles
+     prises en son nom ; toutes pour le Directeur."""
+ 
+-    SOURCES = ('automation', 'demande_libre', 'ged')
++    SOURCES = ('automation', 'demande_libre', 'ged', 'workflow')
+ 
+     def _decider_tout(self, compte, decision='approuver'):
+         """``compte`` décide une demande neuve de chaque source suivie."""
+@@ -1499,6 +1517,7 @@ class TestDecidees(VuesBase):
+     def test_soixante_jours(self):
+         from apps.automation.models import ApprovalDecision
+         from apps.ged.models import DemandeApprobation
++        from core.models import WorkflowStepInstance
+         self._decider_tout(self.resp_user)
+ 
+         def dater(jours):
+@@ -1507,7 +1526,8 @@ class TestDecidees(VuesBase):
+                     (ApprovalRequest, 'decided_at'),
+                     (ApprovalDecision, 'date_creation'),
+                     (AutomationApproval, 'decided_at'),
+-                    (DemandeApprobation, 'decision_le')):
++                    (DemandeApprobation, 'decision_le'),
++                    (WorkflowStepInstance, 'decided_le')):
+                 modele.objects.exclude(**{champ: None}).update(**{champ: le})
+             return {source for source, _ in self._decidees(self.resp_user)}
+         self.assertEqual(dater(59), set(self.SOURCES))
+@@ -1520,18 +1540,18 @@ class TestDecidees(VuesBase):
+         self._demandes(self.tiers, self.comptes['Technicien'])
+         confiees = set()
+         for it in self._confiees(suppleant):
+-            if it['source'] == 'workflow':
+-                continue
+             self.assertEqual(self._decider_seule(
+                 suppleant, it['source'], it['id']).status_code, 200)
+             confiees.add((it['source'], it['id']))
+         self.assertEqual({s for s, _ in confiees},
+-                         {'automation', 'demande_libre'})
++                         {'automation', 'demande_libre', 'workflow'})
+         for compte in (absent, suppleant, self.comptes['Directeur']):
+             lignes = self._decidees(compte)
+             self.assertEqual(set(lignes), confiees)
+             for it in lignes.values():
+-                self.assertEqual(it['decide_par'], suppleant.username)
++                self.assertEqual(
++                    (it['decide_par'], it['motif']),
++                    (suppleant.username, 'Essai'))
+                 self.assertEqual(it['au_nom_de'], {
+                     'id': absent.pk, 'nom': absent.username}, it)
+ 
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index 577eae7018..b60f82a9fa 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -764,6 +764,53 @@ def pending_steps_for_company(company):
+     )
+ 
+ 
++def _note_suppleance(user, absent):
++    return f'[Décidé par {user} au nom de {absent}]'
++
++
++def etapes_decidees_pour_societe(
++        company, depuis=None, compte=None, demandeur=None):
++    """ASEC102 — étapes approuvées ou refusées par une personne depuis
++    ``depuis`` ; avec ``compte``, les siennes et celles décidées en son nom ;
++    avec ``demandeur``, celles des circuits qu'il a lancés. Chacune porte
++    ``au_nom_de`` (le compte absent, ou ``None``) et ``motif`` (le commentaire
++    sans la note de suppléance). LECTURE SEULE."""
++    from django.contrib.auth import get_user_model
++    from django.db.models import Q
++
++    etapes = WorkflowStepInstance.objects.filter(
++        company=company, assignee__isnull=False, decided_le__isnull=False,
++        statut__in=(WorkflowStepInstance.STATUT_APPROUVE,
++                    WorkflowStepInstance.STATUT_REJETE),
++    ).select_related('instance__demandeur', 'step_def', 'assignee')
++    if depuis is not None:
++        etapes = etapes.filter(decided_le__gte=depuis)
++    if demandeur is not None:
++        etapes = etapes.filter(instance__demandeur=demandeur)
++    if compte is not None:
++        etapes = etapes.filter(
++            Q(assignee=compte)
++            | Q(commentaire__contains=f' au nom de {compte}]'))
++    etapes = list(etapes.order_by('-decided_le', '-id'))
++    notees = {}
++    for etape in etapes:
++        etape.au_nom_de, etape.motif = None, etape.commentaire
++        debut = _note_suppleance(etape.assignee, '')[:-1]
++        if etape.commentaire.startswith(debut):
++            nom, _, etape.motif = (
++                etape.commentaire[len(debut):].partition(']'))
++            etape.motif = etape.motif.strip()
++            notees[etape] = nom
++    absents = {
++        str(c): c for c in get_user_model().objects.filter(
++            company=company, username__in=set(notees.values()))
++    } if notees else {}
++    for etape, nom in notees.items():
++        etape.au_nom_de = absents.get(nom)
++    return [e for e in etapes if compte is None or e.assignee_id == compte.pk
++            or e.au_nom_de == compte]
++
++
+ # ── APAR46 — « qui peut décider » porté par le SERVICE ────────────────────
+ #
+ # La garde de palier n'existait que sur certaines VUES : la boîte unifiée
+@@ -913,8 +960,7 @@ def decide_step(
+         raise ValueError(MOTIF_OBJET_SUPPRIME)
+     if on_behalf_of is not None:
+         commentaire = (
+-            f'[Décidé par {user} au nom de {on_behalf_of}] {commentaire}'
+-        ).strip()
++            f'{_note_suppleance(user, on_behalf_of)} {commentaire}'.strip())
+     if approve:
+         return approuver_etape(
+             step.instance, user=user, commentaire=commentaire, now=now,

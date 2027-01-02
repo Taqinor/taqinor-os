@@ -1,0 +1,99 @@
+diff --git a/backend/django_core/apps/ged/chaine_approbation.py b/backend/django_core/apps/ged/chaine_approbation.py
+index b972cb967c..69657dfd87 100644
+--- a/backend/django_core/apps/ged/chaine_approbation.py
++++ b/backend/django_core/apps/ged/chaine_approbation.py
+@@ -11,6 +11,20 @@ de ``services.py``, mur de ~7 000 lignes, pour qu'il ne grossisse pas).
+ from django.db import transaction
+ 
+ 
++def _prevenir_approbateur(demande):
++    """ADOC203 — le même avis qu'à la création, une fois la chaîne avancée
++    pour de bon ; un envoi en panne ne défait rien."""
++    from apps.notifications.services import notify
++    from apps.notifications.types_evenements import EventType
++    notify(
++        demande.approbateur, EventType.APPROVAL_REQUESTED,
++        'Approbation demandée',
++        body=('Votre avis est demandé sur le document '
++              f'« {demande.document.nom} ».'),
++        link='/approbations?source=ged', company=demande.company,
++        dossier=f'ged:{demande.pk}', reason='assigne_a_vous')
++
++
+ def avancer_chaine_verrouillee(demande, chaine, *, user, commentaire,
+                                get_user_model, _tz):
+     """ADOC14 — corps de `avancer_chaine_approbation_ged`, appelé sous
+@@ -34,6 +48,9 @@ def avancer_chaine_verrouillee(demande, chaine, *, user, commentaire,
+         chaine.etapes = etapes
+         chaine.etape_courante = idx + 1
+         chaine.save(update_fields=['etapes', 'etape_courante', 'updated_at'])
++        if suivant is not None:
++            transaction.on_commit(
++                lambda: _prevenir_approbateur(demande), robust=True)
+         return demande
+     # Dernière étape : décision définitive (réutilise GED18, jamais dupliqué).
+     chaine.etapes = etapes
+diff --git a/backend/django_core/apps/ged/tests/test_xged20_routage_approbation.py b/backend/django_core/apps/ged/tests/test_xged20_routage_approbation.py
+index 27dab4499c..5037c7a99d 100644
+--- a/backend/django_core/apps/ged/tests/test_xged20_routage_approbation.py
++++ b/backend/django_core/apps/ged/tests/test_xged20_routage_approbation.py
+@@ -69,6 +69,59 @@ class ResoudreRegleTests(XGed20Base):
+         self.assertIsNone(services.resoudre_regle_approbation_ged(doc))
+ 
+ 
++class AvisALEtapeSuivanteTests(XGed20Base):
++    """ADOC203 — la chaîne avance : un avis à l'approbateur suivant, à lui
++    seul ; rien de plus à la dernière étape."""
++
++    def setUp(self):
++        from apps.notifications.models import Notification
++        super().setUp()
++        RegleApprobationGed.objects.create(
++            company=self.co_a, libelle='Deux niveaux',
++            condition_group={'field': 'custom_data.type', 'operator': 'eq',
++                             'value': 'gros'},
++            approbateurs=[self.approbateur1.pk, self.approbateur2.pk])
++        self.demande = services.request_review_avec_routage(
++            Document.objects.create(
++                company=self.co_a, folder=self.folder_a, nom='Contrat Atlas',
++                custom_data={'type': 'gros'}),
++            user=self.admin_a)
++        Notification.objects.all().delete()
++
++    def _avancer(self, user):
++        with self.captureOnCommitCallbacks(execute=True):
++            services.avancer_chaine_approbation_ged(self.demande, user=user)
++        self.demande.refresh_from_db()
++
++    def _demandes(self):
++        from apps.notifications.models import Notification
++        return list(Notification.objects.filter(
++            event_type='approval_requested').values_list(
++                'recipient', 'body', 'link'))
++
++    def test_le_suivant_est_averti_et_lui_seul(self):
++        self._avancer(self.approbateur1)
++        self.assertEqual(
++            (self.demande.approbateur, self.demande.statut),
++            (self.approbateur2, 'en_attente'))
++        attendu = [(
++            self.approbateur2.pk,
++            'Votre avis est demandé sur le document « Contrat Atlas ».',
++            '/approbations?source=ged')]
++        self.assertEqual(self._demandes(), attendu)
++        self._avancer(self.approbateur2)
++        self.assertEqual(self.demande.statut, APPROBATION_APPROUVE)
++        self.assertEqual(self._demandes(), attendu)
++
++    def test_envoi_en_panne_la_chaine_a_avance(self):
++        from unittest import mock
++        with mock.patch('apps.notifications.services.notify',
++                        side_effect=RuntimeError('panne')):
++            self._avancer(self.approbateur1)
++        self.assertEqual(self.demande.approbateur, self.approbateur2)
++        self.assertEqual(self._demandes(), [])
++
++
+ class ChaineSequentielleTests(XGed20Base):
+     def test_deux_documents_suivent_chaines_differentes(self):
+         RegleApprobationGed.objects.create(

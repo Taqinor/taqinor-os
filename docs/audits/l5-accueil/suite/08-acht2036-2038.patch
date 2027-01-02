@@ -1,0 +1,520 @@
+diff --git a/backend/django_core/apps/installations/selectors.py b/backend/django_core/apps/installations/selectors.py
+index dc3e39c0f6..bb4bc14adf 100644
+--- a/backend/django_core/apps/installations/selectors.py
++++ b/backend/django_core/apps/installations/selectors.py
+@@ -2163,6 +2163,50 @@ def demandes_achat_en_attente(company):
+             .order_by('date_besoin', 'id'))
+ 
+ 
++def _avec_suppleances(demandes):
++    """Pose ``au_nom_de`` sur chaque demande : le compte absent que le décideur
++    remplaçait, relu dans le fil où ``decider_demande_achat`` le note."""
++    from django.contrib.auth import get_user_model
++
++    from apps.records.selectors import notes_du_champ
++    demandes = list(demandes)
++    absents = notes_du_champ(demandes, 'au_nom_de')
++    comptes = {str(c.pk): c for c in get_user_model().objects.filter(
++        pk__in=absents.values())} if absents else {}
++    for da in demandes:
++        compte = comptes.get(absents.get(da.pk))
++        da.au_nom_de = (compte if compte is not None
++                        and compte.company_id == da.company_id else None)
++    return demandes
++
++
++def _demandes_achat_suivies(company):
++    from .models import DemandeAchat
++    return (DemandeAchat.objects
++            .filter(company=company)
++            .exclude(statut=DemandeAchat.Statut.BROUILLON)
++            .select_related('chantier', 'programme', 'created_by',
++                            'approuvee_par')
++            .prefetch_related('lignes'))
++
++
++def demandes_achat_de(user):
++    """ACHT2038 — les demandes d'achat soumises par ``user``, dans tous leurs
++    états (jamais un brouillon). Lecture seule."""
++    return _avec_suppleances(
++        _demandes_achat_suivies(user.company).filter(created_by=user))
++
++
++def demandes_achat_decidees(company, depuis):
++    """ACHT2038 — celles approuvées (ou déjà commandées) et refusées depuis
++    ``depuis``. Lecture seule."""
++    from .models import DemandeAchat
++    return _avec_suppleances(
++        _demandes_achat_suivies(company)
++        .exclude(statut=DemandeAchat.Statut.SOUMISE)
++        .filter(date_decision__gte=depuis))
++
++
+ def demandes_achat_soumises_depuis(company, seuil_date):
+     """NTP2P30 — TOUTES les ``DemandeAchat`` SOUMISE (approbation directe OU
+     plan d'approbation NTP2P2 en cours — contrairement à
+diff --git a/backend/django_core/apps/installations/services.py b/backend/django_core/apps/installations/services.py
+index ac9794816f..2b4c553bf1 100644
+--- a/backend/django_core/apps/installations/services.py
++++ b/backend/django_core/apps/installations/services.py
+@@ -4550,8 +4550,14 @@ class DecisionError(Exception):
+     """Décision invalide sur une réquisition d'achat (statut non éligible)."""
+ 
+ 
++def _peut_decider_achat(compte):
++    from core.permissions import _user_has_or_legacy
++    return _user_has_or_legacy(compte, 'approuver_demande_achat')
++
++
+ @sous_verrou('demande_achat')
+-def decider_demande_achat(demande_achat, *, approuver, user, motif_refus=''):
++def decider_demande_achat(demande_achat, *, approuver, user, motif_refus='',
++                          passe_outre=False):
+     """XKB1 — approuve/refuse une réquisition d'achat (FG310) depuis
+     l'agrégateur d'approbations cross-app (``apps/reporting``).
+ 
+@@ -4570,21 +4576,29 @@ def decider_demande_achat(demande_achat, *, approuver, user, motif_refus=''):
+     AAPV32 — la boîte d'approbations n'exigeait que le palier Responsable :
+     le service exige désormais ``approuver_demande_achat`` (``PermissionDenied``,
+     403) et la séparation créateur/décideur sous ``sod_stricte`` (409).
++    ACHT2036 — à défaut, le droit d'un absent que ``user`` remplace, noté « au
++    nom de ». ACHT2037 — ``passe_outre`` : le Directeur sur sa propre demande.
+     """
+     from django.core.exceptions import PermissionDenied
+     from django.utils import timezone
+ 
+     from core.documents import TransitionRefusee
+-    from core.permissions import _user_has_or_legacy
+ 
+     from .models import DemandeAchat, EtapeApprobationAchat
+ 
+-    if not _user_has_or_legacy(user, 'approuver_demande_achat'):
+-        raise PermissionDenied(
+-            "Permission « approuver_demande_achat » requise pour décider une "
+-            "demande d'achat.")
++    absent = None
++    if not _peut_decider_achat(user):
++        from apps.automation.services import delegant_pour
++        absent = delegant_pour(
++            user, company_id=demande_achat.company_id,
++            demandeur_id=demande_achat.created_by_id,
++            peut=lambda c: c.is_responsable and _peut_decider_achat(c))
++        if absent is None:
++            raise PermissionDenied(
++                "Permission « approuver_demande_achat » requise pour décider "
++                "une demande d'achat.")
+     try:
+-        verifier_separation_taches_achat(demande_achat, user)
++        verifier_separation_taches_achat(demande_achat, user, passe_outre)
+     except ApprobationAchatError as exc:
+         raise DecisionError(str(exc))
+ 
+@@ -4617,6 +4631,11 @@ def decider_demande_achat(demande_achat, *, approuver, user, motif_refus=''):
+                     'motif_refus': motif})
+     except TransitionRefusee as exc:
+         raise DecisionError(str(exc))
++    if absent is not None:
++        from apps.records.services import log_activity
++        log_activity(demande_achat, 'note', user=user, field='au_nom_de',
++                     new_value=str(absent.pk),
++                     body=f'Décidée par {user} au nom de {absent}.')
+     if not approuver:
+         # AUD312 — miroir exact du refus par la vue : plus d'étape orpheline.
+         demande_achat.etapes_approbation.filter(
+@@ -7336,7 +7355,7 @@ def prochaine_etape_approbation_achat(demande):
+     ).order_by('niveau', 'id').first()
+ 
+ 
+-def verifier_separation_taches_achat(demande, approbateur):
++def verifier_separation_taches_achat(demande, approbateur, passe_outre=False):
+     """NTP2P37 — SoD : le demandeur ne peut pas approuver sa propre demande.
+ 
+     Contrôle SERVEUR (jamais un simple masquage d'écran), activé par
+@@ -7344,12 +7363,15 @@ def verifier_separation_taches_achat(demande, approbateur):
+     casser les petites structures à un seul décideur. Lecture cross-app via
+     ``stock.selectors`` uniquement. AAPV32 — prend la DEMANDE (les étapes
+     passent ``etape.demande``) : décision directe et boîte comprises.
++    ACHT2037 — ``passe_outre`` ne sert qu'au Directeur.
+     """
+     if approbateur is None or not getattr(approbateur, 'pk', None):
+         return
+     createur_id = getattr(demande, 'created_by_id', None)
+     if createur_id is None or createur_id != approbateur.pk:
+         return
++    if passe_outre and est_directeur(approbateur):
++        return
+     from apps.stock.selectors import sod_stricte_active
+     if sod_stricte_active(demande.company):
+         raise ApprobationAchatError(
+diff --git a/backend/django_core/apps/records/selectors.py b/backend/django_core/apps/records/selectors.py
+index 84b0798940..e4a1c5e971 100644
+--- a/backend/django_core/apps/records/selectors.py
++++ b/backend/django_core/apps/records/selectors.py
+@@ -162,3 +162,15 @@ def champs_pointant_une_piece(app_label):
+                 and rel.related_model._meta.app_label == app_label):
+             yield (f'{rel.related_model._meta.label_lower}.{rel.field.name}',
+                    rel.related_model, rel.field.name)
++
++
++def notes_du_champ(cibles, champ):
++    """``{pk de la cible: valeur}`` : la dernière note du fil posée par le
++    système sur ``champ``, pour des cibles d'un même modèle."""
++    from django.contrib.contenttypes.models import ContentType
++    if not cibles:
++        return {}
++    return dict(Activity.objects.filter(
++        content_type=ContentType.objects.get_for_model(type(cibles[0])),
++        object_id__in=[c.pk for c in cibles], kind=Activity.Kind.NOTE,
++        field=champ).order_by('pk').values_list('object_id', 'new_value'))
+diff --git a/backend/django_core/apps/reporting/approbations.py b/backend/django_core/apps/reporting/approbations.py
+index e3899e60bc..c01530d468 100644
+--- a/backend/django_core/apps/reporting/approbations.py
++++ b/backend/django_core/apps/reporting/approbations.py
+@@ -605,11 +605,9 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
+         return 400, {'detail': 'Décision invalide.'}
+     # VX101 — [BUG AUTH] `decider_demande_achat` (installations) ne vérifiait
+     # AUCUN rôle au-delà de `IsAnyRole` : un commercial ou un technicien
+-    # pouvait approuver une réquisition d'achat. Point d'ancrage unique des
+-    # sources (`_decider_approbation_core`) : exige le tier Responsable/Admin
+-    # pour DÉCIDER (approuver/refuser) la source `installations`.
+-    if source == 'installations' and not user.is_responsable:
+-        return 403, {'detail': 'Réservé au Responsable ou à l\'Admin.'}
++    # pouvait approuver une réquisition d'achat : DÉCIDER la source
++    # `installations` exige le palier Responsable/Admin, plus bas, ou celui
++    # d'un absent que le compte remplace (ACHT2036).
+     approve = decision == 'approuver'
+     if not approve and not motif:
+         return 400, {'detail': 'Un motif de refus est obligatoire.'}
+@@ -665,8 +663,12 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif,
+                 return 404, {'detail': 'Introuvable.'}
+             objet = da
+             droit = _droit_avec_accord(source, objet, user, request)
++            if not user.is_responsable and droit.au_nom_de is None:
++                return 403, {
++                    'detail': "Réservé au Responsable ou à l'Admin."}
+             installations_services.decider_demande_achat(
+-                da, approuver=approve, user=user, motif_refus=motif)
++                da, approuver=approve, user=user, motif_refus=motif,
++                passe_outre=droit.passe_outre)
+ 
+         else:  # workflow
+             from core import workflow as core_workflow
+diff --git a/backend/django_core/apps/reporting/approbations_droits.py b/backend/django_core/apps/reporting/approbations_droits.py
+index 7e4903b877..3bb666b8d7 100644
+--- a/backend/django_core/apps/reporting/approbations_droits.py
++++ b/backend/django_core/apps/reporting/approbations_droits.py
+@@ -270,14 +270,25 @@ def _droit_ged(demande, decideur):
+ 
+ def _droit_installations(da, decideur):
+     """Le palier de la boîte (VX101), puis les deux gardes de
+-    ``installations.services.decider_demande_achat``."""
++    ``installations.services.decider_demande_achat`` ; sinon le droit d'un
++    absent qu'il remplace (H5). H7 — la sienne revient au Directeur, même en
++    séparation stricte."""
++    from apps.automation.services import delegant_pour
+     from core.permissions import _user_has_or_legacy
+ 
+-    if not (decideur.user.is_responsable
+-            and _user_has_or_legacy(decideur.user, 'approuver_demande_achat')):
+-        return Droit(False, MOTIF_DROIT_ACHAT)
++    def peut(compte):
++        return bool(compte.is_responsable and _user_has_or_legacy(
++            compte, 'approuver_demande_achat'))
++
++    if not peut(decideur.user):
++        absent = delegant_pour(
++            decideur.user, company_id=da.company_id,
++            demandeur_id=da.created_by_id, peut=peut,
++            delegants=decideur.delegants())
++        return (Droit(False, MOTIF_DROIT_ACHAT) if absent is None
++                else Droit(True, au_nom_de=absent))
+     if decideur.est(da.created_by_id):
+-        if decideur.separation_achats():
++        if decideur.separation_achats() and not decideur.directeur:
+             return Droit(False, MOTIF_PROPRE_DEMANDE)
+         return Droit(True, passe_outre=decideur.directeur)
+     return _OUI
+diff --git a/backend/django_core/apps/reporting/approbations_vues.py b/backend/django_core/apps/reporting/approbations_vues.py
+index 6b9a06d19b..6c6d5fce51 100644
+--- a/backend/django_core/apps/reporting/approbations_vues.py
++++ b/backend/django_core/apps/reporting/approbations_vues.py
+@@ -31,6 +31,8 @@ _ETATS = {
+     'rejected': ETAT_REFUSEE, 'info_requested': ETAT_COMPLEMENT,
+     'en_attente': ETAT_EN_ATTENTE, 'approuve': ETAT_APPROUVEE,
+     'rejete': ETAT_REFUSEE, 'soumise': ETAT_EN_ATTENTE,
++    'approuvee': ETAT_APPROUVEE, 'commandee': ETAT_APPROUVEE,
++    'refusee': ETAT_REFUSEE,
+ }
+ 
+ 
+@@ -85,13 +87,8 @@ def _ged_de(user):
+ 
+ 
+ def _achats_de(user):
+-    """Les demandes d'achat SOUMISES du compte, circuit par étapes compris :
+-    aucun sélecteur ne sert encore celles qui sont approuvées ou refusées."""
+-    from apps.installations.selectors import demandes_achat_soumises_stale
+-    return (demandes_achat_soumises_stale(user.company, timezone.now())
+-            .filter(created_by=user)
+-            .select_related('chantier', 'created_by')
+-            .prefetch_related('lignes'))
++    from apps.installations.selectors import demandes_achat_de
++    return demandes_achat_de(user)
+ 
+ 
+ def _etapes_de(user):
+@@ -156,11 +153,17 @@ def _etapes_decidees(company, depuis, compte):
+     return etapes_decidees_pour_societe(company, depuis, compte)
+ 
+ 
+-#: ``installations`` ne sert pas encore ses décisions.
++def _achats_decides(company, depuis, compte):
++    from apps.installations.selectors import demandes_achat_decidees
++    return [da for da in demandes_achat_decidees(company, depuis)
++            if compte is None or compte in (da.approuvee_par, da.au_nom_de)]
++
++
+ _DECIDEES = {
+     'automation': _automation_decidees,
+     'demande_libre': _demandes_libres_decidees,
+     'ged': _ged_decidees,
++    'installations': _achats_decides,
+     'workflow': _etapes_decidees,
+ }
+ 
+@@ -206,6 +209,9 @@ class Suivi:
+         if source == 'ged':
+             return (objet.approbateur, objet.decision_le, objet.commentaire,
+                     objet.au_nom_de)
++        if source == 'installations':
++            return (objet.approuvee_par, objet.date_decision,
++                    objet.motif_refus, objet.au_nom_de)
+         if source == 'workflow':
+             return objet.assignee, objet.decided_le, objet.motif, objet.au_nom_de
+         if source == 'automation':
+diff --git a/backend/django_core/apps/reporting/tests_ody10_badges.py b/backend/django_core/apps/reporting/tests_ody10_badges.py
+index 26e56accfa..00006cdd6a 100644
+--- a/backend/django_core/apps/reporting/tests_ody10_badges.py
++++ b/backend/django_core/apps/reporting/tests_ody10_badges.py
+@@ -707,6 +707,7 @@ class TestDroitEgalDecision(RolesBase):
+         self.assertEqual(resp.status_code, 400)
+ 
+     def test_suppleant_de_chaque_role(self):
++        from core.permissions import _user_has_or_legacy
+         suppleant = self.comptes['Commercial']
+         for demandeur in (self.tiers, suppleant, None):
+             self._demandes(demandeur, self.tiers)
+@@ -725,6 +726,9 @@ class TestDroitEgalDecision(RolesBase):
+                     attendu = {}
+                 elif delegant.is_admin_role:
+                     attendu['ged'] = 2  # désignés à un autre (ADOC204)
++                if delegant.is_responsable and _user_has_or_legacy(
++                        delegant, 'approuver_demande_achat'):
++                    attendu['installations'] = 2
+                 self.assertEqual(
+                     Counter(it['source'] for it in confiees), attendu)
+                 for it in confiees:
+@@ -1223,6 +1227,55 @@ class TestDroitEgalDecision(RolesBase):
+                 self.assertFalse(self._passe_outre_au_journal().exists())
+                 transaction.set_rollback(True)
+ 
++    def test_achat_du_suppleant_note_et_montant_cache(self):
++        """ACHT2036 — au nom de l'absent, sans le montant s'il n'a pas le
++        droit de voir les prix d'achat ; plus rien la période finie."""
++        from apps.records.models import Activity
++        suppleant = self.comptes['Technicien']
++        self._demandes(self.tiers, self.tiers)
++        ligne = self._deleguer(self.resp_user, suppleant)
++        (it,) = [x for x in self._confiees(suppleant)
++                 if x['source'] == 'installations']
++        self.assertIsNone(it['montant'])
++        ApprovalDelegation.objects.filter(pk=ligne.pk).update(
++            date_fin=timezone.now() - datetime.timedelta(minutes=1))
++        self.assertEqual(self._decider_seule(
++            suppleant, 'installations', it['id']).status_code, 403)
++        ligne.save()
++        self.assertEqual(self._decider_seule(
++            suppleant, 'installations', it['id']).status_code, 200)
++        da = DemandeAchat.objects.get(pk=it['id'])
++        self.assertEqual(
++            (da.statut, da.approuvee_par), ('approuvee', suppleant))
++        self.assertTrue(Activity.objects.filter(
++            object_id=da.pk, body__contains=(
++                f'{suppleant} au nom de {self.resp_user}')).exists())
++
++    def test_directeur_sur_son_achat_en_separation_stricte(self):
++        """ACHT2037 — 409 sans accord, 200 avec ; un responsable reste
++        refusé, sans qu'un passe-outre lui soit proposé."""
++        from apps.stock.models import AchatsParametres
++        AchatsParametres.objects.update_or_create(
++            company=self.company, defaults={'sod_stricte': True})
++        for nom in ('Directeur', 'Responsable'):
++            compte = self.comptes[nom]
++            self._demandes(compte, self.tiers)
++            pk = DemandeAchat.objects.latest('pk').pk
++            seule = self._decider_seule(compte, 'installations', pk)
++            ecrite = self._decider_seule(
++                compte, 'installations', pk, motif_passe_outre='Urgence')
++            if nom == 'Directeur':
++                self.assertEqual(
++                    (seule.status_code, seule.data['passe_outre'],
++                     ecrite.status_code), (409, 'directeur', 200))
++            else:
++                self.assertNotIn('passe_outre', seule.data)
++                self.assertNotEqual(ecrite.status_code, 200)
++        self.assertEqual(DemandeAchat.objects.filter(
++            statut='approuvee').count(), 1)
++        self.assertIn(
++            'Urgence', self._passe_outre_au_journal().get().detail)
++
+     def test_directeur_sur_son_propre_achat(self):
+         """Un motif écrit et sa ligne au journal, comme les autres sources ;
+         la demande d'achat d'un autre se décide sans rien de plus."""
+@@ -1391,6 +1444,31 @@ class TestMesDemandes(VuesBase):
+             'Document libre': [],
+             'Document désigné': [self.comptes['Commercial'].username]})
+ 
++    def test_un_achat_decide_reste_dans_mes_demandes(self):
++        """ACHT2038 — jamais un brouillon ; commandée vaut approuvée."""
++        moi = self.comptes['Commercial']
++        for decision, statut, attendu in (
++                ('approuver', None, ('approuvee', None)),
++                ('approuver', 'commandee', ('approuvee', None)),
++                ('refuser', None, ('refusee', 'Essai'))):
++            with self.subTest(decision, statut=statut), transaction.atomic():
++                self._demandes(moi, None)
++                da = DemandeAchat.objects.latest('pk')
++                DemandeAchat.objects.create(
++                    company=self.company, created_by=moi, reference='L5-B',
++                    objet='Brouillon')
++                self.assertEqual(self._decider_seule(
++                    self.resp_user, 'installations', da.pk,
++                    decision).status_code, 200)
++                if statut:
++                    DemandeAchat.objects.filter(pk=da.pk).update(statut=statut)
++                (it,) = self._vue(moi, source='installations')
++                self.assertEqual(
++                    (it['id'], it['decide_par'], it['attend'], it['montant'],
++                     it['etat'], it['motif']),
++                    (da.pk, self.resp_user.username, [], None, *attendu))
++                transaction.set_rollback(True)
++
+     def test_un_circuit_fini_reste_dans_mes_demandes(self):
+         moi = self.comptes['Commercial']
+         for decision, etat in (
+@@ -1486,7 +1564,8 @@ class TestDecidees(VuesBase):
+     """L5 (H4) — « Décidées » : 60 jours de décisions, les siennes et celles
+     prises en son nom ; toutes pour le Directeur."""
+ 
+-    SOURCES = ('automation', 'demande_libre', 'ged', 'workflow')
++    SOURCES = (
++        'automation', 'demande_libre', 'ged', 'installations', 'workflow')
+ 
+     def _decider_tout(self, compte, decision='approuver'):
+         """``compte`` décide une demande neuve de chaque source suivie."""
+@@ -1511,10 +1590,12 @@ class TestDecidees(VuesBase):
+         lignes = self._decidees(self.resp_user)
+         self.assertEqual(set(lignes), siennes)
+         for it in lignes.values():
++            # Un achat ne garde un motif que refusé.
++            motif = None if it['source'] == 'installations' else 'Essai'
+             self.assertEqual(
+                 (it['etat'], it['decide_par'], it['motif'], it['au_nom_de'],
+                  it['peut_decider'], it['en_retard'], it['attend']),
+-                ('approuvee', self.resp_user.username, 'Essai', None,
++                ('approuvee', self.resp_user.username, motif, None,
+                  False, False, []), it)
+         toutes = self._decidees(directeur)
+         self.assertEqual(set(toutes), refusees | siennes)
+@@ -1538,6 +1619,7 @@ class TestDecidees(VuesBase):
+                     (ApprovalRequest, 'decided_at'),
+                     (ApprovalDecision, 'date_creation'),
+                     (AutomationApproval, 'decided_at'),
++                    (DemandeAchat, 'date_decision'),
+                     (DemandeApprobation, 'decision_le'),
+                     (WorkflowStepInstance, 'decided_le')):
+                 modele.objects.exclude(**{champ: None}).update(**{champ: le})
+@@ -1556,14 +1638,16 @@ class TestDecidees(VuesBase):
+                 suppleant, it['source'], it['id']).status_code, 200)
+             confiees.add((it['source'], it['id']))
+         self.assertEqual({s for s, _ in confiees},
+-                         {'automation', 'demande_libre', 'workflow'})
++                         {'automation', 'demande_libre', 'installations',
++                          'workflow'})
+         for compte in (absent, suppleant, self.comptes['Directeur']):
+             lignes = self._decidees(compte)
+             self.assertEqual(set(lignes), confiees)
+             for it in lignes.values():
+                 self.assertEqual(
+                     (it['decide_par'], it['motif']),
+-                    (suppleant.username, 'Essai'))
++                    (suppleant.username, None
++                     if it['source'] == 'installations' else 'Essai'))
+                 self.assertEqual(it['au_nom_de'], {
+                     'id': absent.pk, 'nom': absent.username}, it)
+ 
+diff --git a/frontend/src/pages/approbations/ApprobationsPage.test.jsx b/frontend/src/pages/approbations/ApprobationsPage.test.jsx
+index 27dc03e8b3..b977a482c2 100644
+--- a/frontend/src/pages/approbations/ApprobationsPage.test.jsx
++++ b/frontend/src/pages/approbations/ApprobationsPage.test.jsx
+@@ -720,15 +720,6 @@ describe('ApprobationsPage — L5 H4/H6 quatre onglets et boutons selon le droit
+       request_type: '5', payload: {}, fichier: recu }))
+   })
+ 
+-  it('« Mes demandes » et « Décidées » disent ce qu’elles ne montrent pas', async () => {
+-    serveurAvecVues({ a_decider: [], mes_demandes: [], decidees: [] })
+-    renderAt('/approbations')
+-    await userEvent.click(await screen.findByRole('tab', { name: 'Mes demandes' }))
+-    expect(await screen.findByText(/quitte cette liste une fois décidé/)).toBeInTheDocument()
+-    await userEvent.click(screen.getByRole('tab', { name: 'Décidées' }))
+-    expect(await screen.findByText(/circuits décidés n’y figurent pas encore/)).toBeInTheDocument()
+-  })
+-
+   it('un type se crée avec des cases, sans mot-clé à connaître', async () => {
+     automationApi.saveApprovalRequestType.mockResolvedValue({ data: {} })
+     renderAt('/approbations')
+diff --git a/frontend/src/pages/approbations/Decidees.jsx b/frontend/src/pages/approbations/Decidees.jsx
+index 7c87d521ec..ba6e365a6d 100644
+--- a/frontend/src/pages/approbations/Decidees.jsx
++++ b/frontend/src/pages/approbations/Decidees.jsx
+@@ -8,9 +8,6 @@ import { aUnMontant, cleDe, ecritDe, jourEnMots, nomDe, titreDe } from './mots'
+ /* Onglet « Décidées » : les décisions déjà prises (`?vue=decidees`, 60 jours
+    côté serveur), dans l'ordre servi. Lecture seule. */
+ 
+-// Leurs propriétaires ne servent pas encore ces décisions (ACHT2038, ASEC102).
+-const ABSENTES = 'Les demandes d’achat et les circuits décidés n’y figurent pas encore.'
+-
+ // « par Karim au nom de Reda » ; chaque morceau non servi est omis.
+ function auteur(r) {
+   const par = nomDe(r.decide_par)
+@@ -30,12 +27,12 @@ export default function Decidees() {
+   }
+   if (lignes.length === 0) {
+     return <EmptyState icon={Inbox} title="Aucune décision récente"
+-                       description={`Les décisions prises apparaîtront ici. ${ABSENTES}`} />
++                       description="Les décisions prises apparaîtront ici." />
+   }
+ 
+   return (
+     <div className="flex flex-col gap-2">
+-      <p className="text-sm text-muted-foreground">Les décisions déjà prises, la plus récente d’abord. {ABSENTES}</p>
++      <p className="text-sm text-muted-foreground">Les décisions déjà prises, la plus récente d’abord.</p>
+       <ul className="flex flex-col gap-2">
+         {lignes.map((r) => {
+           const refusee = r.etat === 'refusee'
+diff --git a/frontend/src/pages/approbations/MesDemandes.jsx b/frontend/src/pages/approbations/MesDemandes.jsx
+index a0220b447f..52215f7d3d 100644
+--- a/frontend/src/pages/approbations/MesDemandes.jsx
++++ b/frontend/src/pages/approbations/MesDemandes.jsx
+@@ -338,11 +338,6 @@ export default function MesDemandes() {
+         </Button>
+       </div>
+ 
+-      {/* Ces deux sources ne servent que ce qui attend (ACHT2038, ASEC102). */}
+-      <p className="text-sm text-muted-foreground">
+-        Une demande d’achat ou un circuit quitte cette liste une fois décidé ; les autres demandes y restent.
+-      </p>
+-
+       {etat === 'chargement' ? (
+         <Spinner />
+       ) : etat === 'echec' ? (

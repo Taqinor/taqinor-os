@@ -1,0 +1,144 @@
+diff --git a/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx b/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
+index 11eb5559e6..829a8e7101 100644
+--- a/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
++++ b/frontend/src/pages/activities/MesActivitesPage.chargeEquipe.test.jsx
+@@ -256,7 +256,7 @@ describe('Ma file — identité CRM', () => {
+       + ' · 1 chantier à la pose en retard · 1 ticket SAV ouvert avant aujourd’hui')).toBeInTheDocument()
+     expect(screen.getByText('Demandé par omar')).toBeInTheDocument()
+     expect(screen.getByText('Demandé par lina · Montant (MAD) : 1.250')).toBeInTheDocument()
+-    expect(screen.getByText('1250.00 DH')).toBeInTheDocument()
++    expect(screen.getByText((t) => t.replace(/\s/g, ' ') === '1 250,00 MAD')).toBeInTheDocument()
+     file.items = []
+   })
+ })
+diff --git a/frontend/src/pages/activities/MesActivitesPage.gestes.test.jsx b/frontend/src/pages/activities/MesActivitesPage.gestes.test.jsx
+index 7f67076dbd..afc17dd289 100644
+--- a/frontend/src/pages/activities/MesActivitesPage.gestes.test.jsx
++++ b/frontend/src/pages/activities/MesActivitesPage.gestes.test.jsx
+@@ -65,6 +65,36 @@ describe('TT-48 — « Tout est à jour » jamais avec des éléments en retard
+   })
+ })
+ 
++describe('File de travail — sa lecture se voit', () => {
++  const TROIS = { ...vide(), aujourdhui: [{ id: 1, summary: 'Seule activité', due_date: '2020-01-01' }] }
++
++  it('file lente : dite en chargement, aucun compte partiel, puis le vrai', async () => {
++    serveur.mine = TROIS
++    let servir
++    serveur.file = () => new Promise((r) => { servir = r })
++    rendre()
++    await screen.findByText('Seule activité')
++    expect(await screen.findByText(/File de travail : chargement…/)).toBeInTheDocument()
++    expect(screen.queryByText("1 aujourd'hui")).toBeNull()
++    servir({ data: { items: [
++      { kind: 'approbation', title: 'Achat', urgency: 'overdue', due: null, montant: '22000.00' }] } })
++    const ligne = (await screen.findByText('Achat')).closest('tr')
++    expect(ligne.textContent.replace(/\s/g, ' ')).toContain('22 000,00 MAD')
++    expect(screen.queryByText(/chargement…/)).toBeNull()
++    expect(screen.getByText(/1 approbation dont 1 en retard/)).toBeInTheDocument()
++  })
++
++  it('file en panne : dite, et « Réessayer » la relit', async () => {
++    serveur.file = () => Promise.reject(new Error('panne'))
++    rendre()
++    await screen.findByText(/File de travail : non chargée/)
++    serveur.file = fileAvec([{ kind: 'mention', title: 'Vous êtes cité', urgency: 'today', due: null }])
++    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
++    expect(await screen.findByText('Vous êtes cité')).toBeInTheDocument()
++    expect(screen.queryByText(/non chargée/)).toBeNull()
++  })
++})
++
+ describe('TT-51 — une tâche sans date est dite « Sans date »', () => {
+   it('liste : sous « Sans date », pas sous « À venir »', async () => {
+     serveur.mine = { ...vide(), a_venir: [
+diff --git a/frontend/src/pages/activities/MesActivitesPage.jsx b/frontend/src/pages/activities/MesActivitesPage.jsx
+index 46e513f39c..b54a5ddc26 100644
+--- a/frontend/src/pages/activities/MesActivitesPage.jsx
++++ b/frontend/src/pages/activities/MesActivitesPage.jsx
+@@ -19,6 +19,7 @@ import {
+ import recordsApi from '../../api/recordsApi'
+ import fetchAllPages from '../../utils/fetchAllPages'
+ import { jourEcheanceSociete } from '../../lib/dateLocale'
++import { formatMAD } from '../../lib/format'
+ import {
+   Button, Badge, Card, CardHeader, CardTitle, CardContent,
+   EmptyState, Spinner, Input,
+@@ -252,7 +253,7 @@ const colonnesFile = ({ navigate, peutOuvrir, reporterApprobation, tactile }) =>
+     header: 'Montant',
+     cellClassName: 'tabular-nums',
+     align: 'right',
+-    cell: (it) => (it.montant ? `${it.montant} DH` : '—'),
++    cell: (it) => (it.montant ? formatMAD(it.montant) : '—'),
+   },
+   {
+     key: 'urgency_badge',
+@@ -399,6 +400,9 @@ function ActionsActivite({ a, tactile, report, markDone }) {
+   )
+ }
+ 
++// Ni lue (`lue`) ni en panne (`panne`) : la lecture est en cours.
++const FILE_VIDE = { items: [], total: 0, resume: {} }
++
+ export default function MesActivitesPage() {
+   const navigate = useNavigate()
+   const isAdmin = useIsAdmin()
+@@ -427,7 +431,8 @@ export default function MesActivitesPage() {
+   // VX83 — « Ma file » : la file de travail unique cross-module (union classée
+   // des activités + approbations + mentions + items commerciaux). Chargée à
+   // part des buckets pour NE PAS régresser l'écran d'activités existant.
+-  const [maFile, setMaFile] = useState({ items: [], total: 0, resume: {} })
++  const [maFile, setMaFile] = useState(FILE_VIDE)
++  const lectureFile = useDelayedLoading(!maFile.lue && !maFile.panne)
+   // VX211 — persona (ordre des `kind`) déduite de `state.auth.role_nom` ;
+   // départage « Victoires rapides d'abord » opt-in, persisté localStorage.
+   const roleNom = useSelector((s) => s.auth.role_nom)
+@@ -475,7 +480,7 @@ export default function MesActivitesPage() {
+   const loadMaFile = () => {
+     recordsApi.getMaFile()
+       .then(r => setMaFile({ items: [], total: 0, resume: {}, ...r.data, lue: true }))
+-      .catch(() => setMaFile({ items: [], total: 0, resume: {} }))
++      .catch(() => setMaFile({ items: [], total: 0, resume: {}, panne: true }))
+   }
+ 
+   const [versionFaites, setVersionFaites] = useState(0)
+@@ -633,7 +638,8 @@ export default function MesActivitesPage() {
+     () => sortMaFileItems(maFile.items, { roleNom, quickWinsFirst }),
+     [maFile.items, roleNom, quickWinsFirst])
+   const lignesFile = lignesDeLaFile(maFileItemsSorted, data)
+-  const aLEcran = lignesFile.length + total
++  // Un compte seulement quand la file est lue : avant, il serait partiel.
++  const aLEcran = maFile.lue ? lignesFile.length + total : 0
+ 
+   return (
+     <div className="page">
+@@ -643,7 +649,7 @@ export default function MesActivitesPage() {
+           remonte simplement dans le hero. */}
+       <ModuleHero
+         title="Ma file"
+-        subtitle={resumeEcran(lignesFile, data)
++        subtitle={(maFile.lue && resumeEcran(lignesFile, data))
+           || 'Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent.'}
+         accent="var(--module-accent-azur)"
+         headingAs="h2"
+@@ -715,6 +721,20 @@ export default function MesActivitesPage() {
+           serveur ; décider une approbation ouvre l'écran /approbations (le
+           `decider` existant). N'affiche RIEN si la file est vide (l'écran
+           d'activités détaillé ci-dessous reste la vue de travail). */}
++      {(lectureFile.showSpinner || lectureFile.showSkeleton) && (
++        <p role="status" className="mb-5 flex items-center gap-2 text-sm text-muted-foreground">
++          <Spinner /> File de travail : chargement…
++        </p>
++      )}
++      {maFile.panne && (
++        <p role="status" className="mb-5 flex flex-wrap items-center gap-2 text-sm">
++          File de travail : non chargée.
++          <Button size="sm" variant="outline" className={tactile && 'min-h-11'}
++                  onClick={() => { setMaFile(FILE_VIDE); loadMaFile() }}>
++            Réessayer
++          </Button>
++        </p>
++      )}
+       {lignesFile.length > 0 && (
+         <Card className="mb-5 overflow-hidden">
+           <CardHeader className="flex-row items-center gap-2">

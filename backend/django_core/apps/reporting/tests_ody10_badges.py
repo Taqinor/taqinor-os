@@ -1834,7 +1834,9 @@ class TestFiche(VuesBase):
         self.assertNotIn('2331', str(sans_prix))
         self.assertIn('BCF-L5-7', str(sans_prix['champs']))
 
-        bon.delete()
+        # Parti sans prévenir le moteur, qui sinon annule le circuit.
+        bon.lignes.all().delete()
+        BonCommandeFournisseur.objects.filter(pk=bon.pk)._raw_delete('default')
         self.assertEqual(
             self._fiche(directeur, 'workflow', etape.pk).data['alertes'],
             ["L'objet de ce circuit a été supprimé."])

@@ -17,13 +17,13 @@ async function approuverEtLaisserPartir(bouton) {
   vi.useRealTimers()
 }
 
-function renderPage(ui) {
+function renderPage(ui, url = '/') {
   const store = configureStore({
     reducer: { auth: (s = { user: { id: 1 }, role: 'admin', permissions: [] }) => s },
   })
   return render(
     <Provider store={store}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <ThemeProvider>
           <ConfirmProvider>{ui}</ConfirmProvider>
         </ThemeProvider>
@@ -1121,5 +1121,23 @@ describe('ApprobationsPage — L5 H5 suppléant', () => {
     fireEvent.change(screen.getByLabelText(/^Du/), { target: { value: '2026-11-10' } })
     expect(screen.getByRole('button', { name: 'Activer la délégation' })).toBeDisabled()
     expect(screen.getByText(/Sans date de fin, la délégation ne peut pas être activée/)).toBeInTheDocument()
+  })
+})
+
+describe('le lien d’une notification ouvre le bon onglet', () => {
+  it.each([
+    ['/approbations?vue=mes_demandes', 'Mes demandes'],
+    ['/approbations?vue=decidees', 'Décidées'],
+    ['/approbations?vue=nimporte', /^À décider/],
+    ['/approbations', /^À décider/],
+  ])('%s', async (url, nom) => {
+    renderPage(<ApprobationsPage />, url)
+    expect(await screen.findByRole('tab', { name: nom })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('changer d’onglet reste possible', async () => {
+    renderPage(<ApprobationsPage />, '/approbations?vue=mes_demandes')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Décidées' }))
+    expect(screen.getByRole('tab', { name: 'Décidées' })).toHaveAttribute('aria-selected', 'true')
   })
 })

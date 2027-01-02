@@ -1,0 +1,118 @@
+diff --git a/backend/django_core/apps/reporting/approbations_droits.py b/backend/django_core/apps/reporting/approbations_droits.py
+index 6545fa2c03..bd1051d88b 100644
+--- a/backend/django_core/apps/reporting/approbations_droits.py
++++ b/backend/django_core/apps/reporting/approbations_droits.py
+@@ -107,15 +107,8 @@ def etapes_actives(company):
+ 
+     from core import workflow as core_workflow
+ 
+-    etapes = core_workflow.pending_steps_for_company(company)
+-    groupes = {
+-        s.instance_id: s.step_def.groupe_parallele for s in etapes
+-        if s.ordre == s.instance.etape_courante}
+-    actives = [
+-        s for s in etapes
+-        if s.ordre == s.instance.etape_courante
+-        or (groupes.get(s.instance_id)
+-            and s.step_def.groupe_parallele == groupes[s.instance_id])]
++    actives = core_workflow.etapes_du_tour(
++        core_workflow.pending_steps_for_company(company))
+     prefetch_related_objects(
+         actives, 'instance__demandeur', 'step_def__formulaire')
+     return actives
+diff --git a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+index 89e222556f..f7bb5fa44f 100644
+--- a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
++++ b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
+@@ -262,6 +262,52 @@ class ApprobationGroupeeApiTests(TenantAPITestCase):
+             URL_MASSE, {'commentaire': 'rien'}, format='json')
+         self.assertEqual(r.status_code, 400, r.content)
+ 
++    def test_asec98_hors_de_son_tour_rien_ne_bouge(self):
++        """Ni décision ni relance de l'étape 2 tant que l'étape 1 attend."""
++        import datetime
++        (etape1,) = self._steps(self.company, 'asec98', nb=1)
++        instance = etape1.instance
++        etape2 = instance.step_instances.get(ordre=2)
++        for geste in (workflow.approuver_etape, workflow.rejeter_etape):
++            with self.assertRaisesMessage(
++                    ValueError, workflow.MOTIF_PAS_SON_TOUR):
++                geste(instance, step=etape2)
++        instance.refresh_from_db()
++        etape2.refresh_from_db()
++        self.assertEqual(
++            (instance.statut, instance.etape_courante, etape2.statut),
++            ('en_cours', 1, 'en_attente'))
++        fin = instance.started_le + datetime.timedelta(hours=2)
++        instance.step_instances.update(sla_echeance=fin)
++        self.assertEqual(
++            workflow.etapes_a_mi_sla(self.company, now=fin), [etape1])
++        workflow.approuver_etape(instance, step=etape1)
++        self.assertEqual(
++            workflow.etapes_a_mi_sla(self.company, now=fin), [etape2])
++        workflow.approuver_etape(instance, step=etape2)
++        etape2.refresh_from_db()
++        self.assertEqual(etape2.statut, 'approuve')
++
++    def test_asec100_le_lot_laisse_au_directeur_sa_propre_etape(self):
++        from django.apps import apps
++        Role = apps.get_model('roles', 'Role')
++        directeur = UserFactory(
++            company=self.company, role=Role.objects.create(
++                company=self.company, nom='Directeur', permissions=[
++                    'roles_gerer', 'passe_outre_directeur']))
++        sienne, autre = self._steps(self.company, 'asec100', nb=2)
++        sienne.instance.demandeur = directeur
++        sienne.instance.save()
++        r = self.client_as(directeur).post(
++            URL_MASSE, {'step_ids': [sienne.pk, autre.pk]}, format='json')
++        self.assertEqual(r.json()['approuves'], [autre.pk], r.content)
++        self.assertEqual(r.json()['exclusions'], [{
++            'step_id': sienne.pk, 'motif': 'À décider seule, avec un motif.'}])
++        sienne.refresh_from_db()
++        autre.refresh_from_db()
++        self.assertEqual(
++            (sienne.statut, autre.statut), ('en_attente', 'approuve'))
++
+     def test_corps_hors_schema_400_jamais_500(self):
+         # ERR-ENF11-FUZZ-CORE — corps tableau (500 avant) et liste vide
+         # (``minItems: 1`` désormais publié).
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index d15cb76d94..16756a40ba 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -565,6 +565,16 @@ def est_son_tour(step, instance=None):
+         step_def__groupe_parallele=groupe).exists()
+ 
+ 
++def etapes_du_tour(etapes):
++    """Celles de ``etapes`` dont c'est le tour (``est_son_tour``, en lot)."""
++    groupes = {
++        s.instance_id: s.step_def.groupe_parallele for s in etapes
++        if s.ordre == s.instance.etape_courante}
++    return [s for s in etapes if s.ordre == s.instance.etape_courante
++            or (groupes.get(s.instance_id)
++                and s.step_def.groupe_parallele == groupes[s.instance_id])]
++
++
+ @transaction.atomic
+ def approuver_etape(instance, user=None, commentaire='', now=None, step=None):
+     """Approuve l'étape courante puis avance séquentiellement.
+@@ -701,7 +711,7 @@ def etapes_a_mi_sla(company, now):
+             instance__statut=WorkflowInstance.STATUT_EN_COURS,
+             instance__started_le__isnull=False,
+         )
+-        .select_related('instance')
++        .select_related('instance', 'step_def')
+         .order_by('sla_echeance', 'id')
+     )
+     resultat = []
+@@ -711,7 +721,7 @@ def etapes_a_mi_sla(company, now):
+         if fin <= debut:
+             continue
+         mi_chemin = debut + (fin - debut) / 2
+-        if now >= mi_chemin:
++        if now >= mi_chemin and est_son_tour(step):
+             resultat.append(step)
+     return resultat
+ 

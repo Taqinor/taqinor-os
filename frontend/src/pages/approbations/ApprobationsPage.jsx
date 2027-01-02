@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../ui'
 import ADecider from './ADecider'
 import MesDemandes from './MesDemandes'
 import Decidees from './Decidees'
 import DelegationsTab from './DelegationsTab'
+
+const ONGLETS = ['a_decider', 'mes_demandes', 'decidees', 'delegations']
 
 /* Boîte d'approbations centralisée (XKB1/ZCTR7-9, L5 H4/H6) : un écran, quatre
    onglets. Les demandes libres sont des demandes comme les autres : elles se
@@ -13,6 +16,13 @@ export default function ApprobationsPage() {
   // lue (jamais un compte d'une liste filtrée).
   const [compte, setCompte] = useState(null)
   const retrait = useCallback(() => setCompte((n) => (n === null ? n : Math.max(0, n - 1))), [])
+  // `/approbations?vue=mes_demandes` : le lien d'une notification ouvre l'onglet.
+  const [params, setParams] = useSearchParams()
+  const onglet = ONGLETS.includes(params.get('vue')) ? params.get('vue') : ONGLETS[0]
+  const ouvrir = (vue) => setParams((p) => {
+    p.set('vue', vue)
+    return p
+  }, { replace: true })
 
   return (
     <div className="page">
@@ -24,7 +34,7 @@ export default function ApprobationsPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="a_decider">
+      <Tabs value={onglet} onValueChange={ouvrir}>
         <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="a_decider">{compte === null ? 'À décider' : `À décider (${compte})`}</TabsTrigger>
           <TabsTrigger value="mes_demandes">Mes demandes</TabsTrigger>

@@ -1,5 +1,5 @@
 diff --git a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
-index 742e3a25bd..45ee3cdd7d 100644
+index f7bb5fa44f..869765629f 100644
 --- a/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
 +++ b/backend/django_core/core/tests/test_ntwfl16_approbation_groupee.py
 @@ -247,6 +247,28 @@ class ApprobationGroupeeApiTests(TenantAPITestCase):
@@ -32,7 +32,7 @@ index 742e3a25bd..45ee3cdd7d 100644
          autres = self._steps(self.other_company, 'api-autre')
          r = self.client_as(role=CustomUser.ROLE_ADMIN).post(
 diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
-index ba62ceb6d7..0f0c2dfa6b 100644
+index 16756a40ba..8a679335a7 100644
 --- a/backend/django_core/core/workflow.py
 +++ b/backend/django_core/core/workflow.py
 @@ -66,6 +66,7 @@ import json
@@ -43,7 +43,7 @@ index ba62ceb6d7..0f0c2dfa6b 100644
  from django.db import transaction
  from django.utils import timezone
  
-@@ -804,8 +805,6 @@ def verifier_decideur(
+@@ -859,8 +860,6 @@ def verifier_decideur(
      palier du délégant. ``user=None`` (système) passe toujours. APAR76 —
      refuse aussi le ``demandeur`` qui déciderait sa propre étape. L5 G1 —
      avec ``step``, c'est ``peut_decider_etape`` qui répond."""
@@ -52,7 +52,7 @@ index ba62ceb6d7..0f0c2dfa6b 100644
      if user is None:
          return
      if decide_sa_propre_demande(user, demandeur):
-@@ -923,8 +922,10 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
+@@ -983,8 +982,10 @@ def approuver_en_masse(steps, *, user=None, commentaire='', now=None):
      moment = _resolve_now(now)
      selection = list(steps)
      # APAR46 — avant tout : qui ne peut en décider aucune est refusé.

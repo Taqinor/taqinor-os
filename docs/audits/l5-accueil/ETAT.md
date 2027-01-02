@@ -2,18 +2,17 @@
 
 ## Reprendre ici (02/01/2027, session cloud)
 
-Branche `l5-accueil/campagne` (`main` du 02/01 fusionné dedans). Régime :
-EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822, **rouverte par le poste**,
-seule PR ouverte de la campagne L5. **Rien n'est fusionné, rien n'est en ligne.**
+**La PR https://github.com/Taqinor/taqinor-os/pull/1822 est FUSIONNÉE (02/01, `e5f14b91ef`).** Mise en ligne : par le poste, non
+vérifiée d'ici. Régime : EXISTANT, niveau L5. **Suite après la fusion : sans PR, elle part avec le prochain lot du poste.**
 
-**Revue d'écran du poste sur `4ce630374` : traitée le 02/01, détail dans `revue-ecran-0201.md`.** Les deux correctifs
-(rôle exigé par une étape, **défaut présent aussi sur `main`** ; « Ma file ») sont APPLIQUÉS par le poste : `c0d681fc08`, ne pas les
-réappliquer. **§ E RÉPONDUE (« Named role + Director », 02/01) : règle (`dd17d84afb`) et avis (`c21939fcd8`) APPLIQUÉS par le poste. Rejeu : R4-1 (la fiche dit l'objet) et R4-2 (refus en lot, route de la boîte) corrigés ici ; R4-2 sur la route du moteur : `refus-lot-moteur.patch`, `core`, à appliquer APRÈS la fusion de la PR**, puis rejouer.
-**Rejeu du poste sur `325fbf18f`, trois points (détail : fin de `revue-ecran-0201.md`)** : total d'un lot, corrigé ; « Ma file », correctif
-appliqué par le poste (`ma-file-retards-nommes.patch`) ; ≡ couvert au téléphone : **`main` fait pareil, pas corrigé ici**.
+**Sur la branche (nos fichiers)** : `/approbations?vue=mes_demandes` ouvre le bon onglet (l'avis « approuvée / refusée » y mène) ;
+un test de la bande adapté au retrait des étapes orphelines.
+**À appliquer par le poste : `suite/01` à `suite/10`, DANS CET ORDRE, `git apply --index`** (détail, preuves et limites :
+`suite/LISEZMOI.md`). 01, 02, 03, 06, 09 et 10 s'appliquent aussi seuls ; 04, 05, 07 et 08 demandent les précédents.
+`refus-lot-moteur.patch` est devenu `suite/03`. **Change ce que voit l'utilisateur (05 à 10) : à prouver à l'écran d'essai avant fusion.**
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
-**Le lot 5 est entier sur la branche** (`BRIEF-LOT5.md`, 5A à 5F ; migration additive `automation/0023`). Restent chez leurs propriétaires : achats, documents.
+**Le lot 5 est entier sur la branche** (`BRIEF-LOT5.md`, 5A à 5F ; migration additive `automation/0023`). Achats et documents : `suite/07` et `08`.
 
 **Vu à l'écran ici** (Chromium, ordinateur et iPhone 13 émulé ; serveur local jetable, base construite depuis les modèles, comptes
 de démonstration ; ce n'est PAS l'ERP d'essai et ne remplace pas la preuve du poste) : accueil et bande (pleine : réponse
@@ -44,7 +43,7 @@ contradictoire, bande trop haute, montant coupé en deux lignes, champs nommés 
 11. Specs `adrg8`, `adrg13`, `aerr4`, `aerr5` et `apar` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 12. La revue d'écran du 02/01, à rejouer : liste dans `revue-ecran-0201.md`.
 
-**CI** : aucun contrôle n'a tourné sur `dd17d84afb` (conflit avec `main`) ; `main` est refusionné le 02/01, lire la CI sur la tête de la PR. Joué ici sur la fusion : 6 122 tests serveur, seuls les 5 échecs connus. À REVOIR À L'ÉCRAN : « Ma file » (écran de `main`, nos mots pour les retards). L'avis et la relance vont à qui peut décider, règle de la boîte. **Établi par exécution, branche ET `main` (`1fcefd3119`)** : un bon de commande fournisseur ou un dossier supprimé par l'API (204) laisse son étape dans la boîte, et l'approuver passe (200). NON corrigé (moteur, `core`) ; la fiche le dit désormais en alerte. Une approbation en boîte ne nomme pas l'objet sur la LIGNE, seulement sur la fiche.
+**Objet supprimé** : fermé par `suite/01`. Une approbation ne nomme l'objet que sur la fiche, pas sur la LIGNE.
 
 ### 1. Fait
 | Étape | Fichier | État |
@@ -89,8 +88,8 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Un document sans approbateur désigné était décidable par tout compte interne | corrigé : même droit que la route de la GED (écrire dans les documents, document visible). Un technicien y a droit, là-bas aussi |
 | Montant « 1.250 » lu 1,25 MAD ; « 1 250 DH » non lu | corrigé : un montant incertain reste un texte |
 | Pièce jointe fermée à celui qui décide | corrigé, et « Nouvelle demande » permet d'en joindre une |
-| Achats et circuits décidés absents des onglets de suivi | l'écran le dit ; les servir : ACHT2038, ASEC102 |
-| L'achat du Directeur lui-même passait sans motif | corrigé dans la boîte ; route directe et séparation stricte : ACHT2037 |
+| Achats et circuits décidés absents des onglets de suivi | servis par `suite/05` et `suite/08`, qui retirent la phrase de l'écran |
+| L'achat du Directeur lui-même passait sans motif | corrigé dans la boîte ; route directe et séparation stricte : `suite/08` |
 | Lot du moteur de circuits : ordre des étapes, propre demande du Directeur ; « Ma file » | corrigé : le poste a appliqué `circuits-et-ma-file.patch` tel quel (commit `c648adc06b`, même empreinte vérifiée). **Ne pas le réappliquer.** Coche : § 7 |
 | Le suppléant et la demande de l'absent | le texte était faux, pas le code (§ 5) |
 | Chiffres de relance de « Commercial responsable » | répondu « Whole team » (02/01, par le poste) ; l'écran écrit « équipe ». Écart sur trois autres rôles : `decisions-a-poser.md` § D |
@@ -102,7 +101,8 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Contrôle du schéma d'API en mode strict, migrations manquantes, toutes les gardes | sans erreur |
 
 ### 3. Attend le poste
-1. Après la fusion : appliquer `refus-lot-moteur.patch`. Lire la CI de la PR 1822, prouver la file à l'écran (ordinateur, téléphone, WebKit).
+1. Appliquer `suite/01` à `10`, puis rejouer à l'écran (ordinateur, téléphone, WebKit) ce que `suite/LISEZMOI.md` liste.
+   « Ma file » à 15 s : chronométrer `records/activities/ma-file/` sur l'ERP d'essai ; ici 0,2 s et 29 requêtes pour 3 000 leads.
 2. Ligne de base de K6 (clics, écrans) et K7 (tailles, cibles) sur l'ERP d'essai, avec chaque rôle.
 3. Production, lecture seule : approbations par semaine et par source, délai de décision, part au téléphone et en lot,
    demandes bloquées par une absence, avis envoyés par personne et par jour, premier écran ouvert après connexion.
@@ -110,8 +110,7 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 5. Captures des écrans de référence, puis jugement par paires (K8).
 6. Fixer k et le budget du contrat (§ 2 du contrat) : le quota n'est pas lisible d'ici. Pas d'outil « Auto-fix » ici.
 Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par le poste.
-7. Production, lecture seule : des circuits à plusieurs étapes existent-ils, et une étape a-t-elle été décidée avant la
-   précédente ? (défaut du § 2)
+7. Production, lecture seule : une étape de circuit a-t-elle été décidée avant la précédente ? (défaut du § 2)
 
 ### 4. Attend le fondateur
 - § E est répondue. Restent ses références visuelles et ses mots d'ambiance (`decisions-a-poser.md` § C).
@@ -140,13 +139,14 @@ Non vérifié dans le code : l'historique « un rappel vous a été envoyé » d
 | Tâche | Verdict sur cette branche |
 |---|---|
 | ASEC101 | **PROUVÉE** : `tests_ody10_badges.py::test_ma_file_dit_qui_et_combien_comme_la_boite` (mêmes lignes et même nombre, chaque rôle) |
-| ASEC98 | construite, RESTE OUVERTE : `etapes_a_mi_sla` rend encore une étape dont ce n'est pas le tour (joué : étapes 1 et 2 rendues à mi-délai) ; manquent un test de `approuver_etape(step=étape 2)` et de `etape_courante` relue |
-| ASEC100 | construite, RESTE OUVERTE : son test n'affirme ni l'AUTRE étape approuvée, ni la sienne relue `en_attente` |
-| Au plan transverse : ASEC99, ACHT2036, ACHT2037, ADOC204, ADOC205. Chez leur propriétaire : ASEC102, ADEP110 (correctif prêt : `e8-bascule-societe.patch`), ADEP111, ADOC203, ACHT2038 | OUVERTES, non construites |
+| ASEC98, ASEC100 | la partie qui manquait est dans `suite/02` (relance à mi-délai, tests) ; ouvertes tant qu'elle n'est pas appliquée |
+| ASEC99, ASEC102, ADOC203, ADOC204, ADOC205, ACHT2036, ACHT2037, ACHT2038 | construites dans `suite/04` à `08`, jouées au navigateur ici ; OUVERTES jusqu'à l'application et la preuve du poste |
+| ASTK355 (nouvelle, plan transverse) | un bon de commande au-dessus du seuil ne peut être approuvé depuis aucun écran ; OUVERTE |
+| ADEP110 (correctif prêt : `e8-bascule-societe.patch`), ADEP111 | OUVERTES |
 | ADEV116, ATCH11 | OUVERTES, hors de ce lot (`tri.md`) |
 **Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
 commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé « contrats »
 (`components/ApprobationsAttentionCard.jsx`) ; une connexion avec `?next=` laisse voir les favoris du compte précédent
 jusqu'au premier passage par l'accueil (`Login.jsx`, `PortailMotDePasse.jsx`) ; écran d'arrivée et reprise d'application
 encore communs aux comptes d'un même navigateur ; A13 (un seul rappel par jour) attend la mesure du volume par le poste.
-**Après décision** : tout est construit, hors achats et documents (tableau ci-dessus).
+**Après décision** : tout est construit (tableau ci-dessus).

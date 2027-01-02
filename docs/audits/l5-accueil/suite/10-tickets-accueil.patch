@@ -1,0 +1,330 @@
+diff --git a/backend/django_core/apps/reporting/a_traiter.py b/backend/django_core/apps/reporting/a_traiter.py
+index 3657501dc6..c2cb4d54e2 100644
+--- a/backend/django_core/apps/reporting/a_traiter.py
++++ b/backend/django_core/apps/reporting/a_traiter.py
+@@ -8,6 +8,7 @@ restent. Lecture seule : la société et le compte viennent de la requête.
+ """
+ import datetime
+ import logging
++from urllib.parse import urlencode
+ 
+ from django.db import transaction
+ from django.utils import timezone
+@@ -118,6 +119,27 @@ def _visites(request):
+     return _famille(len(ouvertes), en_retard, precision)
+ 
+ 
++def _tickets(request):
++    """``/sav?technicien=<soi>`` : les tickets ouverts qui lui sont confiés ;
++    en retard = au-delà de l'échéance promise (la règle du SAV)."""
++    from apps.sav.selectors import ticket_en_retard_sla, tickets_ouverts_de
++
++    tickets = list(tickets_ouverts_de(request.user))
++    if not tickets:
++        return None
++    jour = timezone.localdate()
++    ancien = tickets[0]
++    precision = f'Le plus ancien : {ancien.reference}'
++    if ancien.date_ouverture:
++        precision += f', ouvert le {ancien.date_ouverture:%d/%m}'
++    ligne = _famille(
++        len(tickets),
++        sum(bool(ticket_en_retard_sla(t, jour)) for t in tickets),
++        f'{precision}.')
++    return {**ligne, 'lien': '/sav?' + urlencode(
++        {'technicien': request.user.username})}
++
++
+ def _taches(request):
+     """``/taches/aujourdhui`` : les éléments ouverts gardés (la pastille, sans
+     son plafond d'affichage)."""
+@@ -150,6 +172,8 @@ FAMILLES = (
+      _relances_jour, '/crm/leads?relance=aujourdhui'),
+     ('visites', 'visites', _droit(HasPermissionOrLegacy('visites_voir')),
+      _visites, '/visites'),
++    ('tickets', 'sav', _droit(HasPermissionOrLegacy('sav_voir')),
++     _tickets, '/sav'),
+     ('taches', 'taches',
+      lambda request: request.user.has_erp_permission('taches_voir'),
+      _taches, '/taches/aujourdhui'),
+@@ -192,5 +216,5 @@ def a_traiter(request):
+             non_charge.append(cle)
+             continue
+         if ligne:
+-            lignes.append({'cle': cle, **ligne, 'lien': lien})
++            lignes.append({'cle': cle, 'lien': lien, **ligne})
+     return Response({'lignes': lignes, 'non_charge': non_charge})
+diff --git a/backend/django_core/apps/reporting/tests_ody10_badges.py b/backend/django_core/apps/reporting/tests_ody10_badges.py
+index 00006cdd6a..e4320e1e37 100644
+--- a/backend/django_core/apps/reporting/tests_ody10_badges.py
++++ b/backend/django_core/apps/reporting/tests_ody10_badges.py
+@@ -25,12 +25,13 @@ from core import workflow as core_workflow
+ from core.models import ModuleToggle, WorkflowDefinition, WorkflowStepDefinition, WorkflowStepInstance
+ 
+ from apps.automation.models import ApprovalDelegation, ApprovalRequest, ApprovalRequestType, AutomationApproval
+-from apps.crm.models import Lead, RelanceEtape
++from apps.crm.models import Client, Lead, RelanceEtape
+ from apps.ged.models import Cabinet, Document, Folder
+ from apps.installations.models_demande_achat import (
+     DemandeAchat, DemandeAchatLigne)
+ from apps.roles.models import Role
+ from apps.roles.permissions_registre import SCOPE_SELF
++from apps.sav.models import Ticket
+ from apps.taches.models.taches import Tache
+ from apps.visites.models import VisiteTerrain
+ from apps.reporting.reports import (
+@@ -205,7 +206,7 @@ class BadgeEndpointTests(TestCase):
+ 
+ URL_A_TRAITER = '/api/django/reporting/a-traiter/'
+ RESUME_APPROBATIONS = 'apps.reporting.approbations.resume_a_decider'
+-DROITS = ['crm_voir', 'visites_voir', 'taches_voir']
++DROITS = ['crm_voir', 'visites_voir', 'taches_voir', 'sav_voir']
+ 
+ 
+ class ATraiterBase(TestCase):
+@@ -260,12 +261,22 @@ class ATraiterBase(TestCase):
+         return Tache.objects.create(
+             company=compte.company, proprietaire=compte, **champs)
+ 
++    def _ticket(self, technicien, il_y_a=0, **champs):
++        return Ticket.objects.create(
++            company=technicien.company, technicien_responsable=technicien,
++            reference=f'SAV-{Ticket.objects.count():03d}',
++            client=Client.objects.get_or_create(
++                company=technicien.company, nom='Atlas')[0],
++            date_ouverture=self.jour - datetime.timedelta(days=il_y_a),
++            **champs)
++
+     def _remplir(self):
+-        """De quoi servir les cinq familles à ``moi``."""
++        """De quoi servir les six familles à ``moi``."""
+         self.a_decider = 2
+         self._etape(self.moi, 5)
+         self._lead(self.moi, relance_date=self.jour)
+         self._visite(self.moi)
++        self._ticket(self.moi)
+         self._tache(self.moi)
+ 
+     # ── Lectures ──────────────────────────────────────────────────────────
+@@ -389,6 +400,33 @@ class TestEgaliteAvecLaListe(ATraiterBase):
+                          'La prochaine : Commander les câbles.')
+         self.assertNotIn('taches', self._lignes(self.directeur))
+ 
++    def test_tickets(self):
++        """La liste ouverte par le lien, technicien par son identifiant ; en
++        retard au-delà de l'échéance promise, pas à l'ouverture."""
++        hier = self.jour - datetime.timedelta(days=1)
++        for il_y_a, echeance in ((9, hier), (4, None)):
++            ticket = self._ticket(self.moi, il_y_a=il_y_a)
++            Ticket.objects.filter(pk=ticket.pk).update(
++                sla_due_at=echeance, sla_echeance_at=None)
++        self._ticket(self.moi, statut='cloture')
++        self._ticket(self.moi, annule=True)
++        self._ticket(self.collegue)
++        ligne = self._lignes(self.moi)['tickets']
++        reponse = auth(self.moi).get('/api/django/sav/tickets/')
++        corps = reponse.json()
++        liste = [t for t in corps.get('results', corps)
++                 if t['technicien_nom'] == 'l5b_moi']
++        self.assertEqual(ligne, {
++            'cle': 'tickets', 'n': len(liste), 'en_retard': 1,
++            'precision': ligne['precision'],
++            'lien': '/sav?technicien=l5b_moi'})
++        self.assertEqual(ligne['n'], 2)
++        neuf = self.jour - datetime.timedelta(days=9)
++        self.assertEqual(
++            ligne['precision'],
++            f'Le plus ancien : SAV-000, ouvert le {neuf:%d/%m}.')
++        self.assertNotIn('tickets', self._lignes(self.directeur))
++
+     def test_approbations(self):
+         self.a_decider = 3
+         self.assertEqual(self._lire(self.moi)['lignes'], [{
+@@ -419,12 +457,13 @@ class TestDroits(ATraiterBase):
+         self._etape(user, 5)
+         self._lead(user, relance_date=self.jour)
+         self._visite(user)
++        self._ticket(user)
+         self._tache(user)
+         self.assertEqual(self._lire(user), {'lignes': [], 'non_charge': []})
+ 
+     def test_module_eteint_famille_absente(self):
+         self._remplir()
+-        for module in ('crm', 'visites', 'taches'):
++        for module in ('crm', 'visites', 'taches', 'sav'):
+             ModuleToggle.objects.create(
+                 company=self.company, module=module, actif=False)
+         self.assertEqual(list(self._lignes(self.moi)), ['approbations'])
+@@ -449,6 +488,7 @@ class TestPanneDUneSource(ATraiterBase):
+         'relances_retard': 'apps.crm.selectors.relance_etapes_periode',
+         'relances_jour': 'apps.crm.selectors.relances_du_jour',
+         'visites': 'apps.visites.selectors.ma_journee_du_commercial',
++        'tickets': 'apps.sav.selectors.tickets_ouverts_de',
+         'taches': 'apps.taches.selectors.journee.lire_journee',
+     }
+ 
+@@ -493,15 +533,16 @@ class TestRequetesBornees(ATraiterBase):
+             self._lead(self.moi, relance_date=self.jour)
+             self._visite(self.moi)
+             self._visite(self.moi, il_y_a=2, gabarit='ci')
++            self._ticket(self.moi, il_y_a=2)
+             self._tache(self.moi)
+         apres, grand = self._compter(self.moi)
+         equipe_apres, _ = self._compter(self.directeur)
+         self.assertEqual(petit, {
+             'approbations': 2, 'relances_retard': 1, 'relances_jour': 1,
+-            'visites': 2, 'taches': 1})
++            'visites': 2, 'tickets': 1, 'taches': 1})
+         self.assertEqual(grand, {
+             'approbations': 2, 'relances_retard': 6, 'relances_jour': 6,
+-            'visites': 12, 'taches': 6})
++            'visites': 12, 'tickets': 6, 'taches': 6})
+         self.assertEqual(apres, avant)
+         self.assertEqual(equipe_apres, equipe_avant)
+ 
+diff --git a/backend/django_core/apps/sav/selectors.py b/backend/django_core/apps/sav/selectors.py
+index da6f5719a2..507ed1e49a 100644
+--- a/backend/django_core/apps/sav/selectors.py
++++ b/backend/django_core/apps/sav/selectors.py
+@@ -1420,6 +1420,19 @@ def ticket_chatter_envelope(ticket):
+ 
+ # ── VX214 — kinds d'EXÉCUTION pour « Ma file » (jamais une 2ᵉ boîte) ────────
+ 
++def tickets_ouverts_de(user):
++    """Les tickets ouverts non annulés dont ``user`` est le technicien : la
++    liste que ``/sav?technicien=<identifiant>`` affiche, le plus ancien en
++    tête. Lecture seule, dans sa société."""
++    from .models import Ticket
++
++    return (Ticket.objects
++            .filter(company=user.company, technicien_responsable=user,
++                    statut__in=Ticket.OPEN_STATUTS, annule=False)
++            .select_related('client', 'company')
++            .order_by('date_ouverture', 'id'))
++
++
+ def affectations_pour(user):
+     """VX214 — tickets SAV ouverts affectés à `user` (technicien responsable),
+     prêts pour l'union « Ma file » (``apps.records.views.ma_file``) — contrat
+@@ -1436,18 +1449,10 @@ def affectations_pour(user):
+         return []
+     from django.utils import timezone
+ 
+-    from .models import Ticket
+-
+-    company = user.company
+     today = timezone.localdate()
+     items = []
+ 
+-    tickets = (Ticket.objects
+-               .filter(company=company, technicien_responsable=user,
+-                       statut__in=Ticket.OPEN_STATUTS)
+-               .select_related('client')
+-               .order_by('date_ouverture'))
+-    for t in tickets:
++    for t in tickets_ouverts_de(user):
+         due = t.date_ouverture
+         if due is None:
+             urgency = 'today'
+diff --git a/frontend/src/lib/apps/useAppBadges.js b/frontend/src/lib/apps/useAppBadges.js
+index bd64363ec9..67957cd895 100644
+--- a/frontend/src/lib/apps/useAppBadges.js
++++ b/frontend/src/lib/apps/useAppBadges.js
+@@ -15,6 +15,7 @@ const plur = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+ const TUILES = {
+   relances_retard: ['crm', (n, l) => `${n} en retard${l.equipe ? ' (équipe)' : ''}`],
+   visites: ['visites', (n) => plur(n, 'visite')],
++  tickets: ['sav', (n) => plur(n, 'ticket')],
+   taches: ['taches', (n) => plur(n, 'tâche')],
+   approbations: ['approbations', (n) => `${n} à approuver`],
+ }
+@@ -30,7 +31,7 @@ export function badgesDepuisLignes(lignes) {
+ /* ── L5 H1 — `GET reporting/a-traiter/` : ce qui attend CE compte ──────────────
+    Relu à chaque montage de l'accueil (le nombre doit être la longueur de la
+    liste ouverte) ; la dernière réponse s'affiche en attendant la suivante. */
+-const FAMILLES = ['approbations', 'relances_retard', 'relances_jour', 'visites', 'taches']
++const FAMILLES = ['approbations', 'relances_retard', 'relances_jour', 'visites', 'tickets', 'taches']
+ const RIEN = { lignes: [], nonCharge: [] }
+ 
+ let dernier = null
+diff --git a/frontend/src/pages/home/BandeATraiter.jsx b/frontend/src/pages/home/BandeATraiter.jsx
+index 9e14231002..de92f3efea 100644
+--- a/frontend/src/pages/home/BandeATraiter.jsx
++++ b/frontend/src/pages/home/BandeATraiter.jsx
+@@ -38,6 +38,11 @@ const FAMILLES = {
+       ? <>{plur(l.n, 'visite', 'visites')}{dontRetard(l)}</>
+       : `${plur(l.n, 'visite', 'visites')} aujourd’hui`),
+   },
++  tickets: {
++    nom: 'Tickets SAV',
++    action: 'Voir mes tickets',
++    mots: (l) => <>{plur(l.n, 'ticket SAV ouvert', 'tickets SAV ouverts')}{dontRetard(l)}</>,
++  },
+   taches: {
+     nom: 'Tâches',
+     action: 'Commencer',
+diff --git a/frontend/src/pages/home/HomeMenu.test.jsx b/frontend/src/pages/home/HomeMenu.test.jsx
+index cf206ed432..9e3db3a532 100644
+--- a/frontend/src/pages/home/HomeMenu.test.jsx
++++ b/frontend/src/pages/home/HomeMenu.test.jsx
+@@ -811,6 +811,7 @@ describe('L5 H1 — la bande « À traiter »', () => {
+       ligne('relances_retard', 1, { en_retard: 1 }),
+       ligne('relances_jour', 2),
+       ligne('visites', 1),
++      ligne('tickets', 2, { en_retard: 1 }),
+       ligne('taches', 2),
+     ]))
+     renderHome()
+@@ -819,6 +820,7 @@ describe('L5 H1 — la bande « À traiter »', () => {
+     expect(bande()).toHaveTextContent('1relance en retard')
+     expect(bande()).toHaveTextContent('2relances aujourd’hui')
+     expect(bande()).toHaveTextContent('1visite aujourd’hui')
++    expect(bande()).toHaveTextContent('2tickets SAV ouverts, dont 1 en retard')
+     expect(bande()).toHaveTextContent('2tâches pour aujourd’hui')
+     expect(within(bande()).getByRole('link', { name: /relance en retard/ }))
+       .toHaveAttribute('href', '/liste/relances_retard')
+diff --git a/frontend/src/pages/sav/TicketsPage.jsx b/frontend/src/pages/sav/TicketsPage.jsx
+index aa9030cfe2..1d3573456e 100644
+--- a/frontend/src/pages/sav/TicketsPage.jsx
++++ b/frontend/src/pages/sav/TicketsPage.jsx
+@@ -1577,9 +1577,11 @@ export default function TicketsPage() {
+   useStatutConfig('sav')
+   const dispatch = useDispatch()
+   const { items, loading, error, refuse } = useSelector((s) => s.tickets)
+-  const [filters, setFilters] = useState(EMPTY_TICKET_FILTERS)
+-  const [selected, setSelected] = useState(null)
+   const [searchParams, setSearchParams] = useSearchParams()
++  // `/sav?technicien=<identifiant>` (accueil) : la liste s'ouvre déjà filtrée.
++  const [filters, setFilters] = useState(() => (
++    { ...EMPTY_TICKET_FILTERS, technicien: searchParams.get('technicien') ?? '' }))
++  const [selected, setSelected] = useState(null)
+   const [view, setView] = useState('table') // L295/ZMFG3 — 'table' | 'kanban' | 'calendrier'
+   // VX172 — pending visible sur « Exporter Excel » (VX49 pose déjà le toast
+   // d'erreur ; ceci ajoute juste l'état chargement manquant).
+diff --git a/frontend/src/pages/sav/TicketsPage.test.jsx b/frontend/src/pages/sav/TicketsPage.test.jsx
+index ea5537c620..90165904cb 100644
+--- a/frontend/src/pages/sav/TicketsPage.test.jsx
++++ b/frontend/src/pages/sav/TicketsPage.test.jsx
+@@ -352,6 +352,22 @@ describe('TicketsPage — ADRG22 « Assigner à … » en masse', () => {
+   }, 60000)
+ })
+ 
++// Le lien « tickets SAV ouverts » de l'accueil ouvre la liste d'un technicien.
++describe('TicketsPage — ouverte depuis l’accueil', () => {
++  it.each([
++    ['/sav?technicien=Karim', ['SAV-1']],
++    ['/sav', ['SAV-1', 'SAV-2']],
++  ])('%s', async (adresse, attendus) => {
++    mockMatchMedia(true)
++    render(<ThemeProvider><Provider store={storeAdrg22(TECHNICIEN)}><MemoryRouter initialEntries={[adresse]}>
++      <TicketsPage />
++    </MemoryRouter></Provider></ThemeProvider>)
++    await screen.findAllByText('SAV-1', { exact: false })
++    const vus = ['SAV-1', 'SAV-2'].filter((r) => screen.queryAllByText(r, { exact: false }).length)
++    expect(vus).toEqual(attendus)
++  }, 60000)
++})
++
+ /* AERR27 — J/K/Entrée/Échap de l'écran se taisent quand une boîte est posée
+    par-dessus ou qu'une liste déroulante est ouverte. */
+ describe('TicketsPage — AERR27 raccourcis clavier gardés', () => {

@@ -1,0 +1,330 @@
+diff --git a/backend/django_core/apps/notifications/signals.py b/backend/django_core/apps/notifications/signals.py
+index a78768d0af..4695095621 100644
+--- a/backend/django_core/apps/notifications/signals.py
++++ b/backend/django_core/apps/notifications/signals.py
+@@ -330,6 +330,20 @@ def workflow_etape_activee_receiver(sender, step, company, **kwargs):
+         peut=lambda compte: peut_decider_etape(compte, step))
+ 
+ 
++@abonne_best_effort
++def workflow_termine_receiver(sender, instance, etape_refusee, company,
++                              **kwargs):
++    """ASEC99 — celui qui a lancé un circuit apprend sa réponse, une fois."""
++    if instance.demandeur is None:
++        return
++    mot = 'approuvée' if etape_refusee is None else 'refusée'
++    body = f'Votre demande « {instance.definition.nom} » a été {mot}.'
++    if etape_refusee is not None and etape_refusee.commentaire:
++        body += f' Motif : {etape_refusee.commentaire}'
++    notify(instance.demandeur, EventType.APPROVAL_DECIDED, f'Demande {mot}',
++           body=body, link='/approbations?vue=mes_demandes', company=company)
++
++
+ # ── Ticket SAV résolu → SAV_TICKET_RESOLU (ARC37) ───────────────────────────
+ # S'abonne à ``core.events.ticket_resolu`` (nouveau signal, sav devient
+ # émetteur du bus). Notifie le technicien assigné, repli managers.
+@@ -692,7 +706,7 @@ def connect():
+     from core.events import (
+         bon_commande_cree, devis_expired,
+         dossier_echeance_depassee, equipement_remplace, facture_payee,
+-        ticket_resolu, workflow_etape_activee,
++        ticket_resolu, workflow_etape_activee, workflow_termine,
+     )
+ 
+     pre_save.connect(lead_pre_save, sender=Lead,
+@@ -720,6 +734,9 @@ def connect():
+     workflow_etape_activee.connect(
+         workflow_etape_activee_receiver,
+         dispatch_uid='notifications_workflow_etape_activee')
++    workflow_termine.connect(
++        workflow_termine_receiver,
++        dispatch_uid='notifications_workflow_termine')
+     # NTWFL18 — dossier transverse en retard (core.dossiers, balayage beat).
+     dossier_echeance_depassee.connect(
+         dossier_echeance_depassee_receiver,
+diff --git a/backend/django_core/apps/notifications/test_ntwfl5_workflow_notify.py b/backend/django_core/apps/notifications/test_ntwfl5_workflow_notify.py
+index 4df312927d..6a2a8631fe 100644
+--- a/backend/django_core/apps/notifications/test_ntwfl5_workflow_notify.py
++++ b/backend/django_core/apps/notifications/test_ntwfl5_workflow_notify.py
+@@ -50,6 +50,62 @@ class DemarrerWorkflowNotifieLesManagersTests(TestCase):
+         self.assertTrue(notifs.exists())
+ 
+ 
++class ReponseAuDemandeurTests(TestCase):
++    """ASEC99 — celui qui a lancé un circuit apprend sa réponse, une fois."""
++
++    def setUp(self):
++        self.company = _company('asec99')
++        self.admin = _admin(self.company, 'asec99-admin')
++        self.salma = User.objects.create_user(
++            username='asec99-salma', password='x', company=self.company)
++        self.wf = WorkflowDefinition.objects.create(
++            company=self.company, code='asec99', nom='Achat de matériel')
++        for ordre in (1, 2):
++            WorkflowStepDefinition.objects.create(
++                definition=self.wf, ordre=ordre, nom=f'Étape {ordre}')
++
++    def _demarrer(self, user):
++        return workflow.demarrer_workflow(
++            self.wf, self.company, self.company, user=user)
++
++    def _avis(self):
++        return list(Notification.objects.filter(
++            event_type=EventType.APPROVAL_DECIDED)
++            .values_list('recipient__username', 'title', 'body'))
++
++    def test_un_avis_a_la_fin_et_pas_avant(self):
++        circuit = self._demarrer(self.salma)
++        workflow.approuver_etape(circuit, user=self.admin)
++        self.assertEqual(self._avis(), [])
++        workflow.approuver_etape(circuit, user=self.admin)
++        self.assertEqual(self._avis(), [(
++            'asec99-salma', 'Demande approuvée',
++            'Votre demande « Achat de matériel » a été approuvée.')])
++
++    def test_un_avis_au_refus_avec_le_motif(self):
++        workflow.rejeter_etape(
++            self._demarrer(self.salma), user=self.admin,
++            commentaire='Trop cher')
++        self.assertEqual(self._avis(), [(
++            'asec99-salma', 'Demande refusée',
++            'Votre demande « Achat de matériel » a été refusée. '
++            'Motif : Trop cher')])
++
++    def test_circuit_du_systeme_aucun_avis(self):
++        workflow.rejeter_etape(self._demarrer(None), user=self.admin)
++        self.assertEqual(self._avis(), [])
++
++    def test_envoi_en_panne_la_decision_reste(self):
++        from unittest import mock
++        circuit = self._demarrer(self.salma)
++        with mock.patch('apps.notifications.signals.notify',
++                        side_effect=RuntimeError('panne')):
++            workflow.rejeter_etape(circuit, user=self.admin)
++        circuit.refresh_from_db()
++        self.assertEqual(circuit.statut, 'termine')
++        self.assertEqual(self._avis(), [])
++
++
+ class EtapeDUnRoleNommeTests(TestCase):
+     """Fondateur, 02/01/2027 (« Named role + Director ») : l'avis et la relance
+     d'une étape réservée à un rôle arrivent à qui peut la décider — ses
+diff --git a/backend/django_core/core/event_catalog.py b/backend/django_core/core/event_catalog.py
+index ac8c84b2ad..351f9dd143 100644
+--- a/backend/django_core/core/event_catalog.py
++++ b/backend/django_core/core/event_catalog.py
+@@ -381,6 +381,11 @@ CATALOG = {
+         'Une étape de workflow BPM devient la nouvelle étape ACTIVE '
+         "(manuelle / par rôle, en attente d'une décision).",
+         ['step', 'company']),
++    # ASEC99 — émis par ``core.workflow`` à la fin d'un circuit.
++    'workflow_termine': _e(
++        "Un circuit d'approbation se termine : dernière étape approuvée, ou "
++        'étape refusée.',
++        ['instance', 'etape_refusee', 'company']),
+     # NTJUR26 — émis par la clôture de dossier du module juridique (l'un des
+     # quatre statuts ``clos_*``).
+     # GARANTIE : cet événement ne poste JAMAIS d'écriture comptable — la
+diff --git a/backend/django_core/core/events/__init__.py b/backend/django_core/core/events/__init__.py
+index 417ab14eb3..f92a78e80b 100644
+--- a/backend/django_core/core/events/__init__.py
++++ b/backend/django_core/core/events/__init__.py
+@@ -85,8 +85,8 @@ son erreur annule l'action en bloc. Jamais d'``except: pass`` nu.
+ 
+ * ``facture_payee`` — best-effort : onboarding, notifications.
+ * ``intervention_completed`` — best-effort : onboarding, sav.
+-* ``workflow_etape_activee`` — best-effort : notifications (l'émetteur
+-  ``core.workflow._emit_etape_activee`` isole aussi l'envoi).
++* ``workflow_etape_activee`` / ``workflow_termine`` — best-effort :
++  notifications (l'émetteur ``core.workflow._emettre`` isole aussi l'envoi).
+ * ``reception_fournisseur_confirmee`` / ``reception_fournisseur_annulee`` /
+   ``bon_commande_cree`` / ``facture_fournisseur_creee`` — best-effort :
+   installations (GR/IR, séries, réservations, rattachement BC).
+@@ -439,6 +439,13 @@ def emit_reliable(event, *, sender=None, company=None, emitted_by=None,
+ # d'assignation par utilisateur, seulement ``step_def.role_requis``).
+ workflow_etape_activee = django.dispatch.Signal()
+ 
++# ASEC99 — Émis par ``core.workflow`` quand un circuit se TERMINE, par l'accord
++# de sa dernière étape ou par un refus. Best-effort. Arguments : ``instance``
++# (``core.WorkflowInstance``), ``etape_refusee`` (l'étape refusée, ou ``None``
++# quand le circuit est approuvé), ``company``. Abonné : notifications (dit la
++# réponse à celui qui a lancé le circuit).
++workflow_termine = django.dispatch.Signal()
++
+ 
+ # ── NTUX32 — Événements des objets UX (apps.uxviews / apps.trash) ───────────
+ # Émis par les apps NTUX (le SEUL point d'écriture de leur état), abonnés par
+diff --git a/backend/django_core/core/tests/test_events_split_golden.py b/backend/django_core/core/tests/test_events_split_golden.py
+index 5f6b8de406..461e4747c6 100644
+--- a/backend/django_core/core/tests/test_events_split_golden.py
++++ b/backend/django_core/core/tests/test_events_split_golden.py
+@@ -1,6 +1,6 @@
+ """SPL283 — golden du bus d'événements (core/events.py), AVANT tout découpage.
+ 
+-Capture seule : aucun code de production n'est modifié. Les 79 ``Signal`` de
++Capture seule : aucun code de production n'est modifié. Les 80 ``Signal`` de
+ ``core.events`` sont figés par nom (plancher : un signal légitime ajouté plus
+ tard ne rougit pas ; jamais de retrait ni de non-``Signal``). Ces tests
+ servent de filet aux extractions SPL284-SPL290 : aucun signal, aucune
+@@ -16,7 +16,7 @@ from django.test import TestCase
+ 
+ from core import event_coverage, events
+ 
+-NOMS_79 = [
++NOMS_80 = [
+     'meta_lead_captured', 'lead_erased', 'lead_created', 'devis_accepted',
+     'devis_sent', 'layout_finalise', 'visite_validee', 'visite_planifiee',
+     'visite_terminee', 'devis_refused', 'devis_expired',
+@@ -37,7 +37,7 @@ NOMS_79 = [
+     'ao_gagne', 'module_toggled', 'bulk_edit_applied',
+     'salle_vente_signal_interet', 'lead_maturite_changee',
+     'dossier_export_cloture', 'scm_rupture_imminente_detectee',
+-    'scm_cycle_sop_cloture', 'workflow_etape_activee',
++    'scm_cycle_sop_cloture', 'workflow_etape_activee', 'workflow_termine',
+     'dossier_juridique_clos', 'btp_reserve_levee', 'btp_rfi_repondu',
+     'btp_visa_approuve', 'btp_dgd_finalise', 'saved_view_shared',
+     'record_restored', 'dossier_echeance_depassee', 'demande_achat_approuvee',
+@@ -118,12 +118,13 @@ OWNER_MODULE = {
+     'calepinage': ['calepinage_simule'],
+ }
+ 
+-# SPL290 — le socle du bus : ces 17 signaux restent DÉFINIS dans
++# SPL290 — le socle du bus : ces 18 signaux restent DÉFINIS dans
+ # ``core/events/__init__.py`` (avec la machinerie emit_reliable & co.).
+-SOCLE_17 = [
++SOCLE_18 = [
+     'document_statut_change', 'entite_created', 'entite_deactivated',
+     'record_soft_deleted', 'module_toggled', 'bulk_edit_applied',
+-    'workflow_etape_activee', 'saved_view_shared', 'record_restored',
++    'workflow_etape_activee', 'workflow_termine', 'saved_view_shared',
++    'record_restored',
+     'dossier_echeance_depassee', 'langue_changed', 'incident_opened',
+     'incident_resolved', 'maintenance_window_announced',
+     'maintenance_window_created', 'export_reversibilite_declenche',
+@@ -144,19 +145,19 @@ def _affectations_top_level(chemin):
+ 
+ 
+ class EventsSplitGoldenTests(TestCase):
+-    def test_79_noms_et_ce_sont_des_signaux(self):
+-        self.assertEqual(len(NOMS_79), 79)
+-        self.assertEqual(len(set(NOMS_79)), 79)
+-        manquants = [n for n in NOMS_79 if n not in vars(events)]
++    def test_80_noms_et_ce_sont_des_signaux(self):
++        self.assertEqual(len(NOMS_80), 80)
++        self.assertEqual(len(set(NOMS_80)), 80)
++        manquants = [n for n in NOMS_80 if n not in vars(events)]
+         self.assertEqual(manquants, [])
+-        pas_signal = [n for n in NOMS_79
++        pas_signal = [n for n in NOMS_80
+                       if not isinstance(getattr(events, n),
+                                         django.dispatch.Signal)]
+         self.assertEqual(pas_signal, [])
+ 
+     def test_emit_reliable_pour_les_79_noms(self):
+         from core.models import OutboxEvent
+-        for nom in NOMS_79:
++        for nom in NOMS_80:
+             with self.subTest(signal=nom):
+                 ligne = events.emit_reliable(nom, company=None, x=1)
+                 self.assertIsInstance(ligne, OutboxEvent)
+@@ -172,7 +173,7 @@ class EventsSplitGoldenTests(TestCase):
+ 
+     def test_event_coverage_declared_signals(self):
+         declares = set(event_coverage.declared_signals())
+-        self.assertEqual([n for n in NOMS_79 if n not in declares], [])
++        self.assertEqual([n for n in NOMS_80 if n not in declares], [])
+ 
+     def test_owner_module_table(self):
+         for module, noms in OWNER_MODULE.items():
+@@ -190,16 +191,16 @@ class EventsSplitGoldenTests(TestCase):
+ 
+     def test_socle_reste_dans_init_et_couverture_complete(self):
+         init = _affectations_top_level(INIT_EVENTS)
+-        self.assertEqual([n for n in SOCLE_17 if n not in init], [])
+-        # Chaque signal des 79 est soit du socle, soit rangé chez un
++        self.assertEqual([n for n in SOCLE_18 if n not in init], [])
++        # Chaque signal des 80 est soit du socle, soit rangé chez un
+         # propriétaire : aucun oubli, aucun doublon entre modules.
+         ranges = [n for noms in OWNER_MODULE.values() for n in noms]
+         self.assertEqual(len(ranges), len(set(ranges)))
+-        self.assertEqual(set(ranges) & set(SOCLE_17), set())
++        self.assertEqual(set(ranges) & set(SOCLE_18), set())
+         self.assertEqual(
+-            [n for n in NOMS_79 if n not in ranges and n not in SOCLE_17],
++            [n for n in NOMS_80 if n not in ranges and n not in SOCLE_18],
+             [])
+-        self.assertTrue(set(NOMS_79) <= set(vars(events)))
++        self.assertTrue(set(NOMS_80) <= set(vars(events)))
+         # La machinerie ne quitte jamais __init__.py (emit_reliable résout
+         # les noms par globals()).
+         arbre = ast.parse(INIT_EVENTS.read_text(encoding='utf-8'))
+diff --git a/backend/django_core/core/workflow.py b/backend/django_core/core/workflow.py
+index 8a679335a7..577eae7018 100644
+--- a/backend/django_core/core/workflow.py
++++ b/backend/django_core/core/workflow.py
+@@ -335,26 +335,26 @@ def _router_vers_alternative(step, instance, moment):
+     return True
+ 
+ 
+-def _emit_etape_activee(step, company):
+-    """NTWFL5 — émet ``core.events.workflow_etape_activee`` (best-effort,
+-    jamais bloquant : une notification cassée ne doit jamais empêcher le
+-    moteur BPM d'avancer).
++def _emettre(nom, envoyer):
++    """NTWFL5 — émet un événement de ``core.events`` (best-effort, jamais
++    bloquant : une notification cassée ne doit jamais empêcher le moteur BPM
++    d'avancer).
+ 
+     APAR48 — l'envoi tourne dans un point de sauvegarde et une erreur est
+     journalisée (plus d'``except: pass`` nu) : même un abonné non décoré
+     ``@abonne_best_effort`` ne peut laisser la transaction de ``avancer``
+     interrompue."""
+     try:
+-        from core.events import workflow_etape_activee
+         with transaction.atomic():
+-            workflow_etape_activee.send(
+-                sender='core.workflow', step=step, company=company)
++            envoyer()
+     except Exception:  # noqa: BLE001 — best-effort, journalisé (D-ENF22-BLE001)
+-        logger.warning("emit etape activee : échec ignoré, comportement dégradé", exc_info=True)
+-        import logging
+-        logging.getLogger(__name__).exception(
+-            'APAR48 : émission workflow_etape_activee échouée (étape %s)',
+-            getattr(step, 'pk', None))
++        logger.exception('APAR48 : émission %s échouée', nom)
++
++
++def _emit_etape_activee(step, company):
++    from core.events import workflow_etape_activee
++    _emettre('workflow_etape_activee', lambda: workflow_etape_activee.send(
++        sender='core.workflow', step=step, company=company))
+ 
+ 
+ def _steps_apres(instance, ordre):
+@@ -477,10 +477,16 @@ def _avancer_pointeur(instance, step, moment):
+     instance.save(update_fields=['etape_courante', 'updated_at'])
+ 
+ 
+-def _terminer(instance, moment):
++def _terminer(instance, moment, etape_refusee=None):
++    deja = instance.statut == WorkflowInstance.STATUT_TERMINE
+     instance.statut = WorkflowInstance.STATUT_TERMINE
+     instance.ended_le = moment
+     instance.save(update_fields=['statut', 'ended_le', 'updated_at'])
++    if not deja:
++        from core.events import workflow_termine
++        _emettre('workflow_termine', lambda: workflow_termine.send(
++            sender='core.workflow', instance=instance,
++            etape_refusee=etape_refusee, company=instance.company))
+ 
+ 
+ MOTIF_OBJET_SUPPRIME = (
+@@ -647,7 +653,7 @@ def rejeter_etape(instance, user=None, commentaire='', now=None, step=None):
+         cible.commentaire = commentaire
+     cible.save(update_fields=[
+         'statut', 'assignee', 'decided_le', 'commentaire', 'updated_at'])
+-    _terminer(instance, moment)
++    _terminer(instance, moment, etape_refusee=cible)
+     return cible
+ 
+ 
