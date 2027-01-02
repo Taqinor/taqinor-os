@@ -662,6 +662,24 @@ class ChaqueTypeChaqueCanalTests(_Base):
             self.partis, sonnent + self._attendus([EventType.DIGEST]))
         self.assertEqual(self._visibles(), set(EventType.values))
 
+    def test_le_recapitulatif_du_jour_remplace_celui_de_la_veille(self):
+        """SEM-27 — le Directeur gardait un récapitulatif par matin ;
+        l'hebdomadaire reste à côté du quotidien."""
+        from apps.notifications.digests import _envoyer
+        for moment, titres in (
+                (MARDI_10H, ('Quotidien', 'Hebdomadaire')),
+                (MERCREDI_09H, ('Quotidien',))):
+            with frozen(moment):
+                for titre in titres:
+                    _envoyer(self.meryem, self.company, titre,
+                             [('SAV ouverts', 1)], 'du jour', False)
+        self.assertEqual(
+            [(ligne.title, ligne.terminee_le is None)
+             for ligne in Notification.objects.filter(
+                 recipient=self.meryem).order_by('pk')],
+            [('Quotidien', False), ('Hebdomadaire', True),
+             ('Quotidien', True)])
+
     def test_le_code_de_signature_part_a_toute_heure_tout_coupe(self):
         """D-PP-39 — le client attend ce code devant son écran : ni les heures
         calmes, ni un jour chômé, ni les envois coupés ne le retiennent."""
