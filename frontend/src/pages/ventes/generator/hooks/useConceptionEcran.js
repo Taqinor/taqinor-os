@@ -217,7 +217,7 @@ export const conceptionRangee = (data) => (data?.etat && !['aucune', 'en_calcul'
  *  rangée (404) est prévisualisé sur ses seules colonnes (corps vide).
  *  Un DÉLAI dépassé n'est pas un refus : les derniers chiffres restent, et `perimee` (`heure` du dernier calcul
  *  réussi, `null` pour la version rangée) les marque « pas à jour ». */
-export function useConceptionEcran({ leadId, corps, composition = null, attendre = false }) {
+export function useConceptionEcran({ leadId, corps, composition = null }) {
   const [rangee, setRangee] = useState({ lead: null, donnees: null })
   const [apercu, setApercu] = useState({ donnees: null, chargement: false, erreur: null, cle: '' })
   const [essai, setEssai] = useState(0)  // E7d (M2) — « Réessayer » relance le même corps
@@ -241,7 +241,7 @@ export function useConceptionEcran({ leadId, corps, composition = null, attendre
 
   const servie = rangee.lead === leadId ? rangee.donnees : null
   const sansVersion = Boolean(leadId) && rangee.lead === leadId && !rangee.donnees
-  const corpsEffectif = attendre ? null : corps
+  const corpsEffectif = corps
     ?? (sansVersion ? { lead: Number(leadId), calepinage: null, entrees: {}, imposes: {} } : null)
   const cleLibre = corpsEffectif ? JSON.stringify(corpsEffectif) : ''
   // E7d (CI e2e figures-parite) — d'abord la conception sur les valeurs du porteur

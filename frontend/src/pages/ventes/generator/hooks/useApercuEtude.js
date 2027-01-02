@@ -169,11 +169,7 @@ export function useApercuEtude(ctx) {
     avec: showAvec ? compositionDesLignes(lines, 'avec', produits, parRole) : null,
     deux: Boolean(showSans && showAvec),
   } : null
-  // Lot 96 (ACAL2148) — la fiche du lead pas encore lue : l'aperçu ATTEND. Parti avant elle, il portait un corps sans la
-  // facture du lead, puis était annulé et relancé dès qu'elle arrivait (un calcul du serveur pour rien à chaque ouverture).
-  // `leadDuDevis` : `null` tant que le chargeur du devis relit le lead, la fiche une fois lue, `false` si elle n'a pas pu l'être.
-  const attendreLead = Boolean(editId && leadId) && leadDuDevis === null && !selectedLead
-  const conceptionEcran = useConceptionEcran({ leadId, corps: corpsConception, composition, attendre: attendreLead })
+  const conceptionEcran = useConceptionEcran({ leadId, corps: corpsConception, composition })
   const chiffres = conceptionEcran.autreTaille ? null : chiffresConception(conceptionEcran.conception)
   // La conception affichée est-elle l'APERÇU de cet écran (payback sur ses lignes) ?
   // La version rangée porte le payback d'un devis de RÉFÉRENCE : jamais affiché ici.
