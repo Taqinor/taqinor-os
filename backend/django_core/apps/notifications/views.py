@@ -21,7 +21,7 @@ from rest_framework.decorators import (
     authentication_classes, action, api_view, parser_classes,
     permission_classes,
 )
-from rest_framework.filters import SearchFilter
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -218,8 +218,9 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificationSerializer
     permission_classes = [IsAnyRole]
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
-    filter_backends = [_RechercheSansAccents]
+    filter_backends = [_RechercheSansAccents, OrderingFilter]
     search_fields = ['cherche']
+    ordering_fields = ['created_at']
 
     def get_queryset(self):
         # Scope société (TenantMixin) PUIS destinataire courant : un utilisateur
