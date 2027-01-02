@@ -156,8 +156,12 @@ const URGENCY_DOT = {
   overdue: 'bg-destructive', today: 'bg-warning', upcoming: 'bg-success',
 }
 
+// TT-66 — le nom de la fiche (lead) d'une activité de la file, déjà servi par « Mes activités ».
+const nomDeFiche = (data, id) => [...data.en_retard, ...data.aujourdhui, ...data.a_venir]
+  .find((a) => a.id === id)?.target_label
+
 // Colonnes de la « File de travail » (bureau : tableau ; téléphone : cartes, TT-49).
-const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
+const colonnesFile = ({ navigate, reporterApprobation, tactile, activites }) => [
   {
     key: 'urgence',
     header: '',
@@ -179,6 +183,7 @@ const colonnesFile = ({ navigate, reporterApprobation, tactile }) => [
           <span className="inline-flex items-center gap-2">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>{it.title}</span>
+            {it.activity_id && <span className="text-muted-foreground">{nomDeFiche(activites, it.activity_id)}</span>}
           </span>
         </AttentionPeek>
       )
@@ -666,7 +671,7 @@ export default function MesActivitesPage() {
             <Liste
               aria-label="Ma file"
               getRowKey={(it, i) => `${it.kind}-${it.activity_id ?? it.notification_id ?? it.source_id ?? it.link ?? i}`}
-              columns={colonnesFile({ navigate, reporterApprobation: snoozeApprobationItem, tactile })}
+              columns={colonnesFile({ navigate, reporterApprobation: snoozeApprobationItem, tactile, activites: data })}
               rows={maFileItemsSorted}
             />
           </CardContent>

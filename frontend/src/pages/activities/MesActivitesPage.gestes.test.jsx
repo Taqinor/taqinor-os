@@ -171,3 +171,13 @@ describe('TT-50 — « Fait » s’annule et les faites se retrouvent', () => {
     expect(bloc).toHaveTextContent('01/01/2027')
   })
 })
+
+describe('TT-66 — la ligne de la file porte le nom de la fiche', () => {
+  it('activité sur un lead : le nom est sur sa ligne', async () => {
+    serveur.mine = { ...vide(), aujourdhui: [{ id: 5, summary: 'Rappeler', due_date: '2027-01-02', target_label: 'Benali Sara' }] }
+    serveur.file = fileAvec([{ kind: 'activite', title: 'Rappeler', urgency: 'today', due: '2027-01-02', activity_id: 5 }])
+    rendre()
+    const file = await screen.findByRole('table', { name: 'Ma file' })
+    await waitFor(() => expect(file).toHaveTextContent('Benali Sara'))
+  })
+})

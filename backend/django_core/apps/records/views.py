@@ -472,12 +472,13 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                             status=status.HTTP_400_BAD_REQUEST)
         ser = self.get_serializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        ser.save(
+        act = ser.save(
             company=company, content_type=ct,
             object_id=oid,
             created_by=request.user,
             assigned_to=ser.validated_data.get('assigned_to') or request.user,
         )
+        _notify_reassignment(act, request.user)  # TT-66
         return Response(ser.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses=_MINE)
@@ -739,6 +740,8 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                     due_date=nxt.get('due_date') or None,
                     assigned_to=act.assigned_to or request.user,
                     created_by=request.user)
+                if not act.personnelle:
+                    _notify_reassignment(created, request.user)  # TT-66
             except Exception:
                 logger.warning("views.ActivityViewSet.marquer_fait : erreur ignorée (mode dégradé)", exc_info=True)
                 created = None
@@ -846,7 +849,8 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
 
 
 def _notify_reassignment(act, actor):
-    """VX85(c) — notifie le nouveau `assigned_to` d'une activité réaffectée.
+    """VX85(c)/TT-66 — notifie l'`assigned_to` d'une activité réaffectée ou
+    créée à l'écran pour un autre compte.
 
     Best-effort (jamais d'exception remontée) : company/link/notify passent
     tous par leurs conventions habituelles (jamais un import de modèle
@@ -859,10 +863,14 @@ def _notify_reassignment(act, actor):
         from apps.notifications.services import notify
         link = _deep_link(act.content_type, act.object_id)
         actor_label = getattr(actor, 'username', '') or 'Quelqu\'un'
+        fiche = (ActivitySerializer().get_target_label(act)
+                 if act.content_type is not None else None)
+        resume = sans_montant(
+            act.summary or '', user=user, objet=act, champ='summary')
         notify(
             user, ET.LEAD_ASSIGNED,
             f'{actor_label} vous a assigné une activité',
-            body=sans_montant(act.summary or '', user=user, objet=act, champ='summary'),
+            body=' — '.join(t for t in (fiche, resume) if t),
             link=link, company=act.company)
     except Exception:  # pragma: no cover - défensif, jamais de 500
         logger.warning("views._notify_reassignment : erreur ignorée (mode dégradé)", exc_info=True)
