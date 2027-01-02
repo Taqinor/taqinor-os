@@ -6,17 +6,37 @@ Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspac
 
 ## Message à l'orchestrateur
 
-**prêt pour refusion : acb7bef99c** (le commit qui porte cette ligne ne change que ce rapport).
+**prêt pour refusion : 0c994bae87** (le commit qui porte cette ligne ne change que ce rapport).
 
-Contrôles joués sur cette tête (02/01/2027), dans `frontend` :
+### Septième poussée (02/01/2027) : ajouts du vérificateur et demandes du suivi
+
+Chemins sous `frontend/src/` ; W = `features/crm/workspace`, R = `features/crm/relances`.
+
+| Point | État | Preuve ou reste |
+|---|---|---|
+| L5F-234, une écriture par appel noté | **fait en partie** | `features/crm/CallLogPopover.jsx::submit` : l'appel et sa relance partent en UN envoi (`log-interaction` avec `relance_date`) quand la relance est une date seule. Tests qui comptent les requêtes : `features/crm/CallLogPopover.test.jsx` (« pose la relance dans le MÊME geste » : 1 `logInteraction`, 0 lecture, 0 PATCH, 0 activité ; « L5F-234 — plan de relance en cours » ; « L5F-234 — un autre refus… »), `W/LeadWorkspace.prefetch.test.jsx` (« appel journalisé depuis la fiche avec une relance »). **Restent à plusieurs envois, faute du serveur** : relance avec heure (le serveur ne lit pas `relance_heure` ici), relance avec objet (activité à part), et lead dont le plan de relance est en cours (le serveur refuse 409 sous `relance_date` sans rien écrire ; l'écran rejoue alors l'appel seul puis le report par la fiche : 1 envoi refusé + 2 écritures). Le chronométrage « trois fois avant et après » de la tâche n'est pas fait |
+| L5F-234, demande au serveur | à faire par la session serveur | `apps/crm/chatter_views.py` (`log_interaction`) : accepter `relance_heure` et `objet`, vérifier `lock_version`, et sous plan en cours reporter l'étape comme le PATCH au lieu de refuser. Ensuite l'écran passe à un envoi dans tous les cas (retirer le repli de `submit`) |
+| L5F-269, test « 2 sur 3 » par le suivi | fait | `pages/crm/RelancesDuJourWidget.file.test.jsx` (« L5F-269 trois étapes : la fiche ouverte sur la deuxième ligne est la 2e de 3… » ; « file du suivi en échec / absente : … sans file ») ; `W/LeadWorkspace.test.jsx` (« L5F-269 — file du suivi de trois étapes : … « 2 sur 3 » ; file vide : ni rang ni flèches »). « Une saisie en cours est enregistrée avant de changer » : tenu par la garde de sortie déjà en place (`goToLead` passe par `leaveGuard`), pas de test neuf de ma part |
+| L5F-233 | rien à faire de mon côté | la page existe (`lots/ANALYSE-APPEL-GUIDE.md`) ; il ne manque que la réponse de la session suivi à la question de sa dernière ligne. À ne pas cocher |
+| L5F-270 | rien à faire sans le texte du suivi | lignes de menu et titres déjà présents (`features/crm/module.config.jsx:135,143`, `components/layout/routes.meta.js:51-52`) ; rôle sans droit refusé : `features/crm/module.config.test.jsx:257`. **Dépend du suivi** : le texte exact des lignes, introuvable dans ses documents. À ne pas cocher |
+| Suivi 1, mots interdits dans la fiche | fait | « cadence » devient « suivi », « touche » devient « étape », « Annulée (moteur) » devient « Annulée » ; raccourcis : « (raccourci K) ». 12 fichiers de `W/` (menu, bloc et frise du suivi, journal, questions de relance, fenêtre d'appel, messages). Tests mis à jour dans `W/` et `W/sections/` ; `e2e/acceptation/aerr2.spec.js:934-960` mis à jour, **non joué**. Aucune garde de lexique ne couvre la fiche (celle du suivi, `R/lexique.ecrans.test.jsx`, ne monte que ses écrans). Les noms de plans servis par le serveur ne sont pas touchés |
+| Suivi 2, report sans heure | fait | `R/RelanceEtapeRow.jsx:547` n'invente plus 09:00 : sans heure saisie, `rappel_heure` n'est pas envoyé (fiche et widget). Tests : `W/sections/CadenceFrise.suivi_blocage.test.jsx:181`, `R/RelanceEtapeRow.test.jsx` (6 cas), `R/RelanceEtapeRow.refus_geste.test.jsx:185` |
+| Suivi 2, note du report | déjà fait | `api/crmApi.js:186-189` envoie `note` ; test `api/crmApi.reporterRelance.test.js:14`. Le contournement `R/suiviApi.js::reporterAvecNote` peut être retiré par le suivi |
+| Suivi 3, libellé « Cockpit d'équipe » et titre coupé au téléphone | **pas fait, à préciser** | L5S-252 (cahier du suivi, `TACHES.md:1937`) demande seulement que l'entrée ne soit montrée qu'aux rôles concernés : déjà tenu (`visibleSi`, `lib/apps/ActiveAppContext.test.jsx:102-104`). Aucun nouveau libellé n'y est écrit, et je n'ai pas le fichier ni la capture du titre coupé. Il me faut le texte exact voulu et l'écran concerné |
+| Suivi 4, `ProchaineAction.jsx` | noté, rien fait | comme demandé |
+
+Contrôles joués sur cette tête, dans `frontend` :
 - `npm run lint` : propre.
-- `npx vitest run` (tout) : **15 tests rouges, aucun dans mes fichiers**, deux causes, toutes deux déjà dans l'assemblage :
-  - 14 dans `pages/ventes/DevisGeneratorGolden.test.jsx` (7), `DevisGeneratorGoldenGestes.test.jsx` (6), `DevisGeneratorEditBlocs.test.jsx` (1) : le titre du bloc des pièces jointes est passé de « 0 pièce(s) jointe(s) » à « Pièces jointes » dans `components/AttachmentsPanel.jsx` (commit `753c71b959`, L5F-216, session écran) ; les instantanés du générateur de devis n'ont pas suivi. Rejoués seuls : 13 écarts d'instantané sur cette seule ligne, 1 « Found multiple elements with the text: Pièces jointes ». Je n'ai pas touché ce composant (`git diff 2a86087df1 HEAD` : aucun changement). **À la session écran : régénérer ces instantanés ou rendre l'ancien titre.**
-  - 1 dans `P/LeadsPage.gestes.test.jsx` (« la sortie de « Signé » vers le Froid ») : déjà rouge à la cinquième poussée, session liste.
+- `npx vitest run` (tout) : 16 rouges sur 20 738.
+  - 14 : instantanés du générateur de devis (titre « Pièces jointes », commit `753c71b959`, session écran), inchangé depuis la sixième poussée.
+  - 1 : `pages/crm/leads/LeadsPage.gestes.test.jsx` (sortie de « Signé » vers le Froid), session liste, inchangé.
+  - 1 : `W/LeadWorkspace.etatEnregistrement.test.jsx` (« une seule bulle pendant la panne ») : rouge dans la suite complète cette fois, **vert rejoué seul trois fois de suite** et vert dans les deux suites complètes précédentes. Instable sous charge ; cause non cherchée.
 - `node --test "src/**/*.test.mjs"` : 4 673 réussis, 0 échec.
 - `npm run build` : réussi.
-- Gardes (code de sortie 0) : forme du code, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête, étapes, choix déclarés, raisons Froid. `check_test_placement` : rouge pour un fichier de la session liste (`P/views/EtatVideVueLeads.test.jsx`), pas pour les miens.
-- Non joué : Playwright (dont `e2e/activities.spec.js` modifié), ERP d'essai.
+- Gardes (code 0) : forme du code, doublons, routes appelées, formes d'API, liste page 1, paramètres de requête, étapes. `check_test_placement` : rouge pour le fichier de la session liste (`pages/crm/leads/views/EtatVideVueLeads.test.jsx`).
+- Non joué : Playwright, ERP d'essai, serveur.
+
+### Sixième poussée
 
 Sixième poussée (02/01/2027), sur l'assemblage `origin/l5-crm-fiche/fiche` à `2a86087df1` (avance rapide, aucun conflit). Chemins sous `frontend/src/` ; W = `features/crm/workspace`, P = `pages/crm/leads`.
 
