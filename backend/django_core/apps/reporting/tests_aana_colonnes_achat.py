@@ -71,7 +71,7 @@ class TestColonnesAchat(TestCase):
         self.assertEqual(_entetes_xlsx(contenu), ['nom'])
 
         # Lien PUBLIC partagé : même rendu, même filtre.
-        reponse = APIClient().get(lien_rapport(rapport))
+        reponse = APIClient().get(lien_rapport(rapport, [self.admin]))
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(_entetes_xlsx(reponse.content), ['nom'])
 

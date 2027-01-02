@@ -1,11 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Banknote, Clock, Percent, TrendingUp } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import { formatMAD } from '../../lib/format'
-import { Card, CardContent, EmptyState, Skeleton } from '../../ui'
-import PageHeader from '../../components/layout/PageHeader'
+import { Card, CardContent, EmptyState } from '../../ui'
+import { PageHeader } from '../../ui/PageHeader'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
+import { useChargementRapport } from './useChargementRapport'
+import StateBlock from '../../components/StateBlock'
+import { usePeriode } from '../../features/reporting/socle/usePeriode'
+import { pct, jours } from '../../features/reporting/socle/formats'
+import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
+import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
 
 /* ============================================================================
    WIR84 — Écran consommateur des trois agrégateurs Quote-to-Cash de `ventes`.
@@ -27,8 +33,6 @@ import KpiCard from './KpiCard'
    ========================================================================== */
 
 const mad = (v) => formatMAD(v, { decimals: 0 })
-const pct = (v) => (v == null ? '—' : `${v} %`)
-const jours = (v) => (v == null ? '—' : `${v} j`)
 
 // Libellés d'affichage des buckets de cash-flow (clés serveur → français).
 const BUCKET_LABELS = [
@@ -41,38 +45,36 @@ const BUCKET_LABELS = [
   ['sans_echeance', 'Sans échéance'],
 ]
 
-export default function QuoteToCashPage() {
-  const [dash, setDash] = useState(null)
-  const [cash, setCash] = useState(null)
-  const [analyse, setAnalyse] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [errDash, setErrDash] = useState(false)
-  const [errCash, setErrCash] = useState(false)
-  const [errAnalyse, setErrAnalyse] = useState(false)
+const isoLocal = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+  .map((n) => String(n).padStart(2, '0')).join('-')
 
-  useEffect(() => {
-    let active = true
-    // Les trois sources sont chargées en parallèle et en best-effort : une
-    // source en erreur (ou un 403 sur l'analyse de facturation, réservée
-    // responsable/admin) n'empêche pas les autres de s'afficher.
-    Promise.allSettled([
-      ventesApi.getDashboardQuoteToCash()
-        .then((r) => { if (active) { setDash(r.data); setErrDash(false) } })
-        .catch(() => { if (active) setErrDash(true) }),
-      ventesApi.getCashFlowForecast()
-        .then((r) => { if (active) { setCash(r.data); setErrCash(false) } })
-        .catch(() => { if (active) setErrCash(true) }),
-      ventesApi.getAnalyseFacturation()
-        .then((r) => {
-          if (active) {
-            setAnalyse(Array.isArray(r.data) ? r.data : [])
-            setErrAnalyse(false)
-          }
-        })
-        .catch(() => { if (active) setErrAnalyse(true) }),
-    ]).finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [])
+// Défaut de `ventes/dashboard/` : les 365 jours jusqu'à la date de fin (à
+// défaut aujourd'hui). Une fin choisie seule garde cette durée.
+const fenetreDe = ({ from, to }) => {
+  const fin = to ? new Date(`${to}T00:00:00`) : new Date()
+  const debut = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() - 365)
+  return { from: from || isoLocal(debut), to: to || isoLocal(fin) }
+}
+
+export default function QuoteToCashPage() {
+  // `ventes/dashboard/` et l'analyse de facturation lisent `start`+`end` (les
+  // deux ensemble) ; leurs défauts diffèrent. La prévision d'encaissement est
+  // une photo à ce jour : aucune période. Chaque source échoue pour elle seule
+  // (l'analyse est réservée responsable/admin).
+  const { periode, changer } = usePeriode()
+  const choisie = Boolean(periode.from || periode.to)
+  const fenetre = fenetreDe(periode)
+  const bornes = useMemo(
+    () => (choisie ? { start: fenetre.from, end: fenetre.to } : undefined),
+    [choisie, fenetre.from, fenetre.to])
+  const tableau = useChargementRapport(ventesApi.getDashboardQuoteToCash, bornes)
+  const prevision = useChargementRapport(ventesApi.getCashFlowForecast)
+  const facturation = useChargementRapport(ventesApi.getAnalyseFacturation, bornes)
+  const dash = tableau.data
+  const cash = prevision.data
+  const analyse = facturation.data && (Array.isArray(facturation.data) ? facturation.data : [])
+  const dates = periodeEnPhrase(fenetre)
+  const periodeAnalyse = choisie ? dates : 'Mois en cours'
 
   const bucketRows = useMemo(() => {
     const b = cash?.buckets || {}
@@ -93,61 +95,75 @@ export default function QuoteToCashPage() {
         subtitle="Conversion devis → facture → encaissement, DSO, cycle moyen, prévision d'encaissement et analyse de facturation."
       />
 
-      {loading && <Skeleton className="h-24 w-full" />}
+      <SelecteurPeriode periode={fenetre} onChange={changer} saisie={periode} libelleTout="12 derniers mois" />
 
       {/* ── KPI (FG45) ─────────────────────────────────────────────────── */}
-      {!loading && errDash && (
-        <EmptyState title="Tableau de bord indisponible" description="Le tableau de bord Quote-to-Cash n'a pas pu être chargé." />
-      )}
-      {!loading && !errDash && dash && (
+      <StateBlock loading={tableau.loading} error={tableau.error} onRetry={tableau.recharger}
+        errorText="Le tableau de bord Quote-to-Cash n'a pas pu être chargé." />
+      {dash && (
         <>
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <KpiCard
               icon={<Percent size={18} aria-hidden="true" />}
               label="Taux d'acceptation"
               value={pct(dash.devis?.taux_acceptation_pct)}
+              periode={`Devis envoyés ${dates}`}
               hint={`${dash.devis?.acceptes_periode ?? 0} / ${dash.devis?.envoyes_periode ?? 0} devis envoyés`}
+              definition="Devis acceptés divisés par les devis envoyés sur la période (date d'envoi)."
             />
             <KpiCard
               icon={<TrendingUp size={18} aria-hidden="true" />}
               label="Valeur pipeline"
               value={mad(dash.devis?.valeur_pipeline)}
+              base="brut, TTC"
+              periode={`Devis créés ${dates}`}
+              definition="Total TTC des devis envoyés encore ouverts, créés sur la période. Non pondéré par une probabilité."
             />
             <KpiCard
               icon={<Clock size={18} aria-hidden="true" />}
               label="DSO"
               value={jours(dash.dso_jours)}
+              periode={`Factures émises ${dates}`}
+              definition="Restant dû des factures de la période, divisé par leur montant facturé, fois le nombre de jours."
             />
             <KpiCard
               icon={<Clock size={18} aria-hidden="true" />}
               label="Cycle quote-to-cash"
               value={jours(dash.cycle_moyen_jours)}
+              periode={`Devis créés ${dates}`}
+              definition="Moyenne des jours entre la création d'un devis signé et son dernier paiement (200 devis au plus)."
             />
             <KpiCard
               icon={<Banknote size={18} aria-hidden="true" />}
               label="Facturé"
               value={mad(dash.factures?.montant_facture)}
+              base="brut, TTC"
+              periode={`Factures émises ${dates}`}
+              definition="Factures émises, en retard ou payées (ni brouillons ni annulées). Les avoirs ne sont pas déduits."
             />
             <KpiCard
               icon={<Banknote size={18} aria-hidden="true" />}
               label="Encaissé"
               value={mad(dash.factures?.montant_encaisse)}
+              base="TTC"
+              periode={`Paiements reçus ${dates}`}
+              definition="Paiements non rejetés reçus sur la période, escompte compris."
             />
           </div>
 
           <Card className="mt-4">
-            <CardContent className="p-0">
+            <CardContent className="p-0 sm:p-0">
               <Table
                 aria-label="Pipeline par commercial"
-                caption="Devis actifs et valeur de pipeline par commercial"
+                caption={`Devis envoyés encore ouverts par commercial. Devis créés ${dates}`}
                 columns={[
                   { key: 'commercial', header: 'Commercial' },
                   { key: 'devis_actifs', header: 'Devis actifs', align: 'right' },
                   {
                     key: 'valeur_pipeline',
-                    header: 'Valeur pipeline',
+                    header: 'Valeur pipeline brute TTC',
                     align: 'right',
-                    cell: (r) => mad(r.valeur_pipeline),
+                    cell: (r) => formatMAD(r.valeur_pipeline),
                   },
                 ]}
                 rows={dash.par_commercial || []}
@@ -160,19 +176,18 @@ export default function QuoteToCashPage() {
       )}
 
       {/* ── Prévision d'encaissement (FG47) ────────────────────────────── */}
-      {!loading && errCash && (
-        <EmptyState title="Prévision d'encaissement indisponible" description="La prévision de trésorerie n'a pas pu être chargée." />
-      )}
-      {!loading && !errCash && cash && (
+      <StateBlock loading={prevision.loading} error={prevision.error} onRetry={prevision.recharger}
+        errorText="La prévision de trésorerie n'a pas pu être chargée." />
+      {cash && (
         <Card className="mt-4">
-          <CardContent className="p-0">
+          <CardContent className="p-0 sm:p-0">
             <Table
               aria-label="Prévision d'encaissement"
-              caption="Montants dûs par échéance"
+              caption="Restant dû par échéance, à ce jour : ne suit pas la période"
               columns={[
                 { key: 'label', header: 'Échéance' },
                 { key: 'count', header: 'Factures', align: 'right' },
-                { key: 'montant', header: 'Montant dû', align: 'right', cell: (r) => mad(r.montant) },
+                { key: 'montant', header: 'Montant dû TTC', align: 'right', cell: (r) => formatMAD(r.montant) },
               ]}
               rows={bucketRows}
               getRowKey={(r) => r.key}
@@ -181,7 +196,7 @@ export default function QuoteToCashPage() {
                 <tr>
                   <td className="px-3 py-2 font-semibold">Total en cours</td>
                   <td className="px-3 py-2" />
-                  <td className="px-3 py-2 text-right font-semibold">{mad(cash.total_en_cours)}</td>
+                  <td className="px-3 py-2 text-right font-semibold">{formatMAD(cash.total_en_cours)}</td>
                 </tr>
               )}
             />
@@ -190,26 +205,26 @@ export default function QuoteToCashPage() {
       )}
 
       {/* ── Analyse de facturation (ZFAC10) ────────────────────────────── */}
-      {!loading && errAnalyse && (
-        <EmptyState title="Analyse de facturation indisponible" description="L'analyse de facturation n'a pas pu être chargée (réservée aux responsables et administrateurs)." />
-      )}
-      {!loading && !errAnalyse && analyse && (
+      <StateBlock loading={facturation.loading} error={facturation.error}
+        onRetry={facturation.recharger}
+        errorText="L'analyse de facturation n'a pas pu être chargée (réservée aux responsables et administrateurs)." />
+      {analyse && (
         <Card className="mt-4">
-          <CardContent className="p-0">
+          <CardContent className="p-0 sm:p-0">
             <Table
               aria-label="Analyse de facturation"
-              caption="Factures par mois, client et statut"
+              caption={`Factures non annulées (brouillons compris) par mois, client et statut. ${periodeAnalyse}`}
               columns={[
                 { key: 'mois', header: 'Mois' },
                 { key: 'client_nom', header: 'Client' },
                 { key: 'statut', header: 'Statut' },
                 { key: 'nb_factures', header: 'Nb', align: 'right' },
-                { key: 'total_ht', header: 'Total HT', align: 'right', cell: (r) => mad(r.total_ht) },
-                { key: 'total_ttc', header: 'Total TTC', align: 'right', cell: (r) => mad(r.total_ttc) },
+                { key: 'total_ht', header: 'Total HT', align: 'right', cell: (r) => formatMAD(r.total_ht) },
+                { key: 'total_ttc', header: 'Total TTC', align: 'right', cell: (r) => formatMAD(r.total_ttc) },
               ]}
               rows={analyse}
               getRowKey={(r, i) => `${r.mois}-${r.client_id}-${r.statut}-${i}`}
-              empty={<EmptyState title="Aucune facture sur la période" />}
+              empty={<EmptyState title="Aucune facture" description={periodeAnalyse} />}
             />
           </CardContent>
         </Card>

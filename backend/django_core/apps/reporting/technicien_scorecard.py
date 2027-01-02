@@ -14,7 +14,9 @@ techniciens actifs sur la période).
 """
 from datetime import date
 
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import (
+    PARAM_SORTIE, export_xlsx, sortie_demandee, valider_sortie,
+)
 from authentication.permissions import (IsAdminOrResponsableTier,  # ALEC27
                                         IsResponsableOrAdmin)
 from .gardes_lecture import lecture_source  # ADRG70
@@ -134,6 +136,7 @@ _TECHNICIEN_SCORECARD_TECHNICIEN_SCORECARD_REPONSE = inline_serializer(
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('technicien', OpenApiTypes.INT, required=True),
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
@@ -145,6 +148,7 @@ _TECHNICIEN_SCORECARD_TECHNICIEN_SCORECARD_REPONSE = inline_serializer(
 @permission_classes([IsResponsableOrAdmin, IsAdminOrResponsableTier,
                      lecture_source('installations'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def technicien_scorecard(request):
     """XFSM17 — Scorecard technicien (`insights/technicien-scorecard/`).
 
@@ -230,10 +234,16 @@ def technicien_scorecard(request):
              moyenne_equipe['ponctualite_pct'],
              moyenne_equipe['utilisation_pct']],
         ]
-        return build_xlsx_response(
+        nom = technicien.get_full_name() or technicien.username
+        libelle = ''
+        if sortie_demandee(request) == 'donnees':
+            # F27 — la ligne du technicien seule : la moyenne est un agrégat.
+            libelle, rows = 'Technicien', [[nom, *rows[0][1:]]]
+        return export_xlsx(
             'scorecard-technicien.xlsx',
-            ['', 'Interventions terminées', 'Durée réelle moy. (j)',
+            [libelle, 'Interventions terminées', 'Durée réelle moy. (j)',
              '% récidive', '% ponctualité', '% utilisation'],
-            rows, sheet_title='Scorecard')
+            rows, 'Scorecard', debut=start, fin=end,
+            filtres={'Technicien': nom}, request=request)
 
     return Response(result)
