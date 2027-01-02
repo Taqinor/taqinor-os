@@ -93,7 +93,6 @@ def conception_pour_lead(lead, company):
     from apps.crm.devis_selectors import devis_retenu_de
     retenu = devis_retenu_de(lead, tous.defer('roof_layout', 'electrical_design', 'pdf_render_meta'))
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
-    calepinage = ouvert['calepinage'] if ouvert else None
     kwc, estime = _kwc_de_la_conception(company, lead_id)
 
     image_url = None
@@ -101,8 +100,8 @@ def conception_pour_lead(lead, company):
         from .domain.stockage_toiture import url_fichier_toiture_devis
         image_url = url_fichier_toiture_devis(devis.pk)
     # Clé ADDITIVE (statut : « vendus » ne se dit que d'un devis accepté).
-    servie = {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-              'devis': _devis_servi(retenu)}
+    servie = {'kwc': kwc, 'image_url': image_url,
+              'calepinage': ouvert['calepinage'] if ouvert else None, 'devis': _devis_servi(retenu)}
     if estime:  # Y-3 — clé ADDITIVE : aucun panneau posé, ce kWc est un besoin estimé
         servie['estime'] = True
     return servie
