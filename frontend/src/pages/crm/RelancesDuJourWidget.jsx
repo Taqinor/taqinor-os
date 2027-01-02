@@ -159,13 +159,6 @@ function ArreterCadenceControl({ leadId, onArreter }) {
 // ni la tâche ni un réglage société ne le portent. C'est une valeur
 // d'AFFICHAGE, visible et modifiable à l'écran (« en retard de plus de N
 // jours »), jamais une règle métier — elle ne ferme rien, ne déplace rien.
-/** L5S-096 — les fiches de la file, une fois chacune, pour « Confier seulement certaines fiches ». */
-function fichesDe(etapes) {
-  const fiches = new Map()
-  for (const e of etapes ?? []) if (!e.exemple && !fiches.has(e.lead)) fiches.set(e.lead, { id: e.lead, nom: e.lead_nom })
-  return [...fiches.values()]
-}
-
 const SEUIL_ECHUES_DEFAUT = 7
 
 // CAD99 — la liste des dossiers dont la cadence est ÉCHUE et que personne n'a
@@ -359,7 +352,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         Voir le suivi
       </Link>
       {/* 17/11/2026 — confier ses dossiers (et leurs touches) à un collègue. */}
-      <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} fiches={fichesDe(etapes)} />
+      <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
     </>
   )
   // L5S-286 (maquette) — dans la coque, le titre et les pastilles sont au-dessus de la pièce blanche ; les périodes et
