@@ -85,6 +85,11 @@ function FichesDeLaListe({ fiches, total, ouverte, onBasculer }) {
               </li>
             ))}
           </ul>
+          {total > fiches.length && (
+            <p className="mt-1.5 text-xs text-muted-foreground" data-testid="liste-froide-reste">
+              Encore {total - fiches.length}, après celles-ci : elles se montrent ici à mesure que les premières sont prises.
+            </p>
+          )}
         </div>
       )}
     </div>

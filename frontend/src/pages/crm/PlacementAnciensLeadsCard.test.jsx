@@ -322,6 +322,7 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     const { unmount } = render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Voir la liste' }))
     expect(screen.getByText('1 sur 217, dans l’ordre où elles se prennent.')).toBeInTheDocument()
+    expect(screen.getByTestId('liste-froide-reste')).toHaveTextContent(/^Encore 216, après celles-ci/)
     unmount()
     crmApi.getListeFroide.mockResolvedValue({ data: { ...etat, dossiers: undefined } })
     render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)

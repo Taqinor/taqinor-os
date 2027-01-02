@@ -117,7 +117,7 @@ const LISTES = [
     cle: 'mises_au_froid',
     titre: () => 'Fiches passées au Froid',
     tone: 'warning',
-    detail: (l) => [l.date ? `passée au Froid le ${jjmm(l.date)}` : '', l.raison ?? '']
+    detail: (l) => [l.date ? `passée au Froid le ${jjmm(l.date)}` : '', l.raison?.trim() || 'raison non notée']
       .filter(Boolean).join(' — '),
   },
 ]

@@ -734,6 +734,16 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       expect(ligne).toHaveTextContent(`passée au Froid le 28/09 — ${LIGNE.raison}`)
       expect(ligne).toHaveTextContent(`Responsable : ${LIGNE.owner_nom}`)
     })
+
+    it.each([[null], [''], ['  ']])('L5S-166 zéro raison vide : une raison servie « %s » se dit « raison non notée »', async (raison) => {
+      const froid = ALERTE.exceptions.mises_au_froid
+      crmApi.getControleSuivi.mockResolvedValue({
+        data: { ...ALERTE, exceptions: { ...ALERTE.exceptions, mises_au_froid: { ...froid, lignes: [{ ...froid.lignes[0], raison }] } } },
+      })
+      monter()
+      await attendreVerdict()
+      expect(within(bloc('mises_au_froid')).getByTestId('controle-exception-ligne')).toHaveTextContent('passée au Froid le 28/09 — raison non notée')
+    })
   })
 
   describe('« Standby en retard » (CADV88, ligne fixée par exemple_alerte)', () => {
