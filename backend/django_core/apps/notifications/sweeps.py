@@ -22,7 +22,8 @@ from django.utils.timezone import localdate
 from authentication.selectors import peut_se_connecter
 
 from .calendar_utils import is_jour_ouvre
-from .etats import mettre_a_jour, reserver_emission as _reserver_emission
+from .etats import (
+    deja_annoncee, mettre_a_jour, reserver_emission as _reserver_emission)
 from .gabarit import jours, le_jour, litteral, objet_de
 from .traitees import dossier_du_lien
 from .types_evenements import EventType
@@ -379,7 +380,9 @@ def _sweep_facture_overdue(company):
                 if not _reserver_emission(
                         company, EventType.FACTURE_OVERDUE,
                         f'facture:{facture.pk}',
-                        facture.echeance_exigible.isoformat()):
+                        facture.echeance_exigible.isoformat()
+                ) or deja_annoncee(
+                        company, EventType.FACTURE_OVERDUE, link=link):
                     mettre_a_jour(company, EventType.FACTURE_OVERDUE,
                                   f'facture:{facture.pk}', title, body, **ligne)
                     continue
@@ -442,7 +445,10 @@ def _sweep_da_soumise_stale(company):
                                f'{jours(anciennete)}.')}
                 if not _reserver_emission(
                         company, EventType.DA_SOUMISE_STALE, f'da:{da.pk}',
-                        tz.localdate(dm).isoformat() if dm else ''):
+                        tz.localdate(dm).isoformat() if dm else ''
+                ) or deja_annoncee(
+                        company, EventType.DA_SOUMISE_STALE,
+                        link__in=(link, link.replace('?da=', '?demande='))):
                     mettre_a_jour(company, EventType.DA_SOUMISE_STALE,
                                   dossier_du_lien(link), title, body, **ligne)
                     continue
@@ -754,8 +760,13 @@ def _leads_deja_escalades(company):
         company=company, event_type=EventType.HOT_LEAD_UNREAD,
         title=HOT_LEAD_TITRE,
     ).values_list('link', flat=True)
-    ids |= {i for i in (_lead_id_from_link(lien) for lien in liens) if i}
-    return ids
+    anciens = {i for i in (_lead_id_from_link(lien) for lien in liens) if i} - ids
+    # La purge supprime ces lignes après 60 jours : le marqueur les remplace.
+    MarqueurEmissionBalayage.objects.bulk_create([
+        MarqueurEmissionBalayage(
+            company=company, event_type=EventType.HOT_LEAD_UNREAD,
+            cle=f'lead:{pk}') for pk in sorted(anciens)], ignore_conflicts=True)
+    return ids | anciens
 
 
 def _sweep_hot_leads(company, now=None):

@@ -10,9 +10,11 @@ balayage d'un autre jour : un aller-retour autour du seuil n'envoie rien.
 """
 from __future__ import annotations
 
+import datetime
 import logging
 
 from django.db import IntegrityError, transaction
+from django.db.models import F
 from django.utils import timezone
 
 from .gabarit import OBJET_MAX, PHRASE_MAX, au_format
@@ -22,6 +24,9 @@ from .traitees import classer
 logger = logging.getLogger(__name__)
 
 TITRE_MAX = 255
+#: Après la mise en ligne, le temps pendant lequel une ligne classée d'office
+#: vaut encore annonce.
+VEILLE = datetime.timedelta(days=7)
 
 
 def reserver_emission(company, event_type, cle, periode=''):
@@ -46,6 +51,16 @@ def reserver_emission(company, event_type, cle, periode=''):
         return True
 
 
+def deja_annoncee(company, event_type, **ligne):
+    """D-PP-33 — la ligne qu'on s'apprête à envoyer pour la première fois sous
+    son marqueur vient d'être classée à la mise en ligne : les personnes l'ont
+    déjà reçue, parfois chaque jour. Sans cela, le premier matin ressortirait
+    tout ce qui vient d'être rangé. Au-delà de la semaine, ne joue plus."""
+    return Notification.objects.filter(
+        company=company, event_type=event_type, terminee_le=F('created_at'),
+        created_at__gte=timezone.now() - VEILLE, **ligne).exists()
+
+
 def alerter_une_fois(company, event_type, cle, periode, destinataires,
                      **ligne):
     """Une alerte par élément et par échéance ; rend True si elle est
@@ -55,7 +70,11 @@ def alerter_une_fois(company, event_type, cle, periode, destinataires,
     if not destinataires:
         return False
     with transaction.atomic():
-        if not reserver_emission(company, event_type, cle, str(periode)):
+        lien = ligne.get('link')
+        if not reserver_emission(
+                company, event_type, cle, str(periode)) or deja_annoncee(
+                company, event_type,
+                **({'link': lien} if lien else {'title': ligne['title']})):
             return False
         notify_many(destinataires, event_type, company=company, **ligne)
     return True
@@ -102,7 +121,8 @@ def _rouvrir(company, event_type, dossier):
     lignes = Notification.objects.filter(
         company=company, event_type=event_type, dossier=dossier)
     dernieres = dict(lignes.order_by('pk').values_list('recipient_id', 'pk'))
-    lignes.filter(pk__in=dernieres.values()).update(terminee_le=None)
+    lignes.filter(pk__in=dernieres.values()).update(
+        terminee_le=None, archived=False)
 
 
 def alerter_etat(company, event_type, famille, cles, title='', body='',
@@ -116,7 +136,13 @@ def alerter_etat(company, event_type, famille, cles, title='', body='',
     if cles and not destinataires:
         return False
     with transaction.atomic():
+        premiere = not MarqueurEmissionBalayage.objects.filter(
+            company=company, event_type=event_type,
+            cle__startswith=f'{famille}:').exists()
         nouvelles, rechute = _entrees(company, event_type, famille, cles)
+        if cles and premiere and link and deja_annoncee(
+                company, event_type, link__startswith=link):
+            return False
         if cles and not nouvelles:
             if rechute:
                 _rouvrir(company, event_type, dossier)
