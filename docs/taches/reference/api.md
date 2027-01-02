@@ -1500,7 +1500,9 @@ Moyenne (2) par défaut. Erreurs : `{"lignes":{"3":{"titre":["Le titre est vide 
 (tout champ facultatif sauf `lock_version`) → `tache_ecrite.json` ; 400 `{"bloquee_par_id":["Boucle : « B » attend déjà « T »."]}`,
 `{"jour_prevu":["Passe par « Quand »."]}`.
 **`planifier/`** `{"jour_prevu":"2026-11-19","moment":"","heure_debut":"10:00","quelque_jour":false,"lock_version":4,"proprietaire_attendu":7}`
-→ `tache_ecrite.json` ; 400 `{"heure_debut":["Une heure demande un jour prévu."]}`. **`terminer/`** (corps facultatif
+→ `tache_ecrite.json` ; 400 `{"heure_debut":["Une heure demande un jour prévu."]}`. Clé `heure_debut` **absente** avec un
+jour : l'heure d'avant reste (sauf nouveau jour = aujourd'hui et heure déjà passée, ou `moment` dit qui la contredit) ;
+`null` l'efface ; sans jour, elle part. **`terminer/`** (corps facultatif
 `{"proprietaire_attendu":7}`) → `tache_ecrite.json` (`tache_recurrente_ecrite.json` si récurrente).
 **`trancher/`** `{"choix":"garder"}` ou `{"choix":"jour","jour":"2026-11-19"}`. **`attendre/`**
 `{"en_attente_de":"Lydec"}` (400 `{"en_attente_de":["Dis de qui ou de quoi tu attends."]}`) ; l'attente d'une tâche passe

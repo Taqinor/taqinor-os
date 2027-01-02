@@ -209,7 +209,7 @@ describe('R4-27 — « Premières actions » : les dates lues comme dans la sais
     }))
     expect(api.planifierTache).toHaveBeenCalledTimes(1)
     expect(api.planifierTache).toHaveBeenCalledWith(71, {
-      jour_prevu: '2026-11-21', moment: '', heure_debut: null, quelque_jour: false, lock_version: 1,
+      jour_prevu: '2026-11-21', moment: '', quelque_jour: false, lock_version: 1,
     })
     // l'écran reçoit la tâche du samedi à son jour
     expect(onTermine.mock.calls[0][0].creees.find((c) => c.id === 71).jour_prevu).toBe('2026-11-21')

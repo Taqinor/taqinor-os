@@ -39,6 +39,9 @@ MESSAGE_CONFLIT = "Cet enregistrement a été modifié par quelqu'un d'autre dep
 MESSAGE_HEURE_SANS_JOUR = 'Une heure demande un jour prévu.'
 MESSAGE_VALEUR_INCONNUE = 'Valeur inconnue.'
 
+#: `heure_debut` non donnée (≠ `None`, qui l'efface) : changer seulement le jour garde l'heure.
+NON_DONNEE = object()
+
 #: Colonnes écrites par `planifier` (toutes dans la liste blanche de l'annulation, §4).
 CHAMPS_ECRITS = ('jour_prevu', 'moment', 'heure_debut', 'quelque_jour', 'premier_jour_prevu',
                  'triee_le', 'rang_jour')
@@ -96,6 +99,17 @@ def _normaliser(jour_prevu, moment, heure_debut, quelque_jour):
     if moment not in Moment.values:
         raise serializers.ValidationError({'moment': [MESSAGE_VALEUR_INCONNUE]})
     return jour, (moment if jour is not None else ''), None
+
+
+def _heure_gardee(t, jour, moment, maintenant, aujourdhui):
+    """L'heure d'avant suit la tâche sur son nouveau jour ; elle part sans jour, sous un autre moment dit,
+    ou quand le nouveau jour est aujourd'hui et qu'elle est déjà passée."""
+    heure = t.heure_debut
+    if heure is None or jour is None or (moment and moment != moment_de(heure)):
+        return None
+    if jour != t.jour_prevu and jour == aujourdhui and heure <= timezone.localtime(maintenant).time():
+        return None
+    return heure
 
 
 def etat_minimal(tache):
@@ -242,16 +256,20 @@ def _suivre_les_lignes_du_plan(t, ancien, ops):
             remplacer_ligne(ligne, ops, reportee=reportee)
 
 
-def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=None, quelque_jour=False,
+def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=NON_DONNEE, quelque_jour=False,
               compter_report=True, version=None, collecte=None):
     """Pose le jour, l'heure, le moment ou « Plus tard » de `tache` (à `acteur`) → résultat
     (tâche relue, avertissements, geste ou `None` quand `collecte` est fournie)."""
-    jour, moment, heure = _normaliser(jour_prevu, moment, heure_debut, quelque_jour)
+    heure_donnee = heure_debut is not NON_DONNEE
+    jour, moment, heure = _normaliser(jour_prevu, moment, heure_debut if heure_donnee else None, quelque_jour)
     quelque_jour = bool(quelque_jour)
     aujourdhui, maintenant = timezone.localdate(), timezone.now()
     with transaction.atomic():
         t = _verrouiller(acteur, tache, version)
         avant = {champ: getattr(t, champ) for champ in CHAMPS_ECRITS + ('reports',)}
+        if not heure_donnee:
+            heure = _heure_gardee(t, jour, moment, maintenant, aujourdhui)
+            moment = moment_de(heure) if heure is not None else moment
         report = compter_report and _compte_un_report(t.jour_prevu, jour, quelque_jour, aujourdhui)
         _ecrire(t, jour, moment, heure, quelque_jour, maintenant, report)
         ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()

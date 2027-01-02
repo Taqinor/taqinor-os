@@ -320,7 +320,7 @@ export default function PlanifierProjet({ projet, onTermine, onPasser, aujourdhu
       if (!tache) continue
       try {
         const { data: ecrite } = await planifierTache(tache.id, {
-          jour_prevu: action.jour, moment: '', heure_debut: null, quelque_jour: false, lock_version: tache.lock_version,
+          jour_prevu: action.jour, moment: '', quelque_jour: false, lock_version: tache.lock_version,
         })
         creees[rang] = { ...tache, ...(ecrite?.tache ?? {}) }
       } catch (err) {

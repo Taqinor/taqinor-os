@@ -15,6 +15,7 @@ import BarreSelection from './BarreSelection'
 import BoutonCopilote, { PHRASE_HORS_LIGNE, PHRASE_SANS_CLE } from './BoutonCopilote'
 import FeuilleACrans, { naviguerApresFeuille } from './FeuilleACrans'
 import SelecteurProjet from './SelecteurProjet'
+import { corpsQuand, quandAffiche } from '../lib/textes'
 import SelecteurQuand from './SelecteurQuand'
 
 /* TCH45 — FeuilleACrans (crans 50 / 85 %, clavier ouvert), SelecteurProjet (« Nouveau projet »
@@ -646,6 +647,30 @@ describe('TCH45 — FeuilleACrans', () => {
     render(<FeuilleACrans ouverte titre="Fiche" historique={false} onFermer={() => {}}><button type="button">x</button></FeuilleACrans>)
     await new Promise((fin) => { setTimeout(fin, 5) })
     expect(pose).not.toHaveBeenCalled()
+  })
+})
+
+describe('C12 — changer seulement le jour garde l\'heure', () => {
+  const item = { jour_prevu: '2026-11-17', heure_debut: '11:00:00' }
+
+  it('un report ne dit rien de l\'heure au serveur, et l\'écran la garde', () => {
+    const corps = corpsQuand({ jour_prevu: '2026-11-18' })
+    expect(corps).not.toHaveProperty('heure_debut')
+    expect(quandAffiche(corps, item, '2026-11-17').heure_debut).toBe('11:00:00')
+    expect(quandAffiche(corpsQuand({ quelque_jour: true }), item, '2026-11-17').heure_debut).toBeNull()
+    expect(quandAffiche({ ...corps, heure_debut: null }, item, '2026-11-17').heure_debut).toBeNull()
+  })
+
+  it('la tuile « Aujourd\'hui » laisse tomber une heure déjà passée ; « Demain » la garde', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 17, 15, 0))
+    const onChoisir = vi.fn()
+    const valeur = { jour_prevu: '2026-11-16', moment: '', heure_debut: '11:00', quelque_jour: false }
+    render(<SelecteurQuand valeur={valeur} aujourdhui="2026-11-17" onChoisir={onChoisir} />)
+    fireEvent.click(screen.getByRole('radio', { name: /^Aujourd/ }))
+    expect(onChoisir).toHaveBeenLastCalledWith(expect.objectContaining({ jour_prevu: '2026-11-17', heure_debut: null }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Demain/ }))
+    expect(onChoisir).toHaveBeenLastCalledWith(expect.objectContaining({ jour_prevu: '2026-11-18', heure_debut: '11:00' }))
   })
 })
 

@@ -184,3 +184,20 @@ const RAISONS_ERP = {
   devis_accepte: 'devis accepté', devis_refuse: 'devis refusé', devis_expire: 'devis expiré', chantier_annule: 'chantier annulé',
 }
 export const phraseCloseParErp = (raison) => (RAISONS_ERP[raison] ? `Close par l'ERP : ${RAISONS_ERP[raison]}` : '')
+
+/** Le corps de `planifier/` : sans clé `heure_debut`, le serveur garde l'heure ; `null` l'efface. */
+export const corpsQuand = (quand) => ({ jour_prevu: null, moment: '', quelque_jour: false, ...quand })
+
+/** L'heure qui suit la tâche sur un autre jour (même règle que le serveur) : déjà passée aujourd'hui, elle part. */
+export function heureSurJour(heure, jour, ancienJour, aujourdhui) {
+  if (!heure || !jour) return null
+  const passee = jour !== ancienJour && jour === aujourdhui && heure.slice(0, 5) <= new Date().toTimeString().slice(0, 5)
+  return passee ? null : heure
+}
+
+/** Le « Quand » à AFFICHER pour ce corps (l'affichage optimiste). */
+export function quandAffiche(corps, item, aujourdhui) {
+  if ('heure_debut' in corps) return corps
+  const jour = corps.quelque_jour ? null : corps.jour_prevu
+  return { ...corps, heure_debut: heureSurJour(item.heure_debut, jour, item.jour_prevu, aujourdhui) }
+}

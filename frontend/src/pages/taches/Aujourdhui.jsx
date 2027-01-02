@@ -22,7 +22,7 @@ import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
-import { accord, aujourdhuiIso, heureDuConflit, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
+import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
 import recordsApi from '../../api/recordsApi'
@@ -636,12 +636,13 @@ export default function Aujourdhui() {
     // la pastille dit OÙ (« → ven. 20 ») ; « échéance aujourd'hui » est déjà écrit sous le titre (méta de la ligne) : une
     // pastille plus longue mangeait le titre au bureau
     const estampille = vers
-    const avant = Object.fromEntries(Object.keys(champs).map((k) => [k, item[k] ?? QUAND_VIDE[k] ?? null]))
+    const vu = quandAffiche(champs, item, aujourdhui)
+    const avant = Object.fromEntries(Object.keys(vu).map((k) => [k, item[k] ?? QUAND_VIDE[k] ?? null]))
     const quitte = part && !reste // une ★ ouverte qui quitte Essentiel : « essentiel f/p » suit (R3-020)
     const poser = () => {
       if (estampille) setEstampilles((e) => ({ ...e, [cle]: estampille }))
       if (reste) setRestes((r) => new Set(r).add(cle))
-      patcher(cle, (it) => ({ ...it, ...champs }))
+      patcher(cle, (it) => ({ ...it, ...vu }))
       if (quitte) setDonnees((d) => (d ? { ...d, progression: progressionApres(d.progression, item, { quitte: true }) } : d))
     }
     const oter = () => {
@@ -663,7 +664,7 @@ export default function Aujourdhui() {
     if (!enLigne) {
       // hors ligne (TCH100) : reporter / choisir un jour part dans la file, avec le `lock_version` du cache
       try {
-        await enfilerReport(item.id, { ...QUAND_VIDE, ...champs, lock_version: lockVersion })
+        await enfilerReport(item.id, { ...corpsQuand(champs), lock_version: lockVersion })
       } catch (err) {
         annoncer(frenchError(err))
         return

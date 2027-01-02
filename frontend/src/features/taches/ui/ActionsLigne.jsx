@@ -9,8 +9,8 @@ import { MESSAGE_EN_FILE, enfilerReport } from '../horsligne/captureQueue'
 import { estEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { annulerEtRecaler, versionDe } from '../lib/versions'
-import { aujourdhuiIso, heureDuConflit, jourCourt, jourNomme } from '../lib/textes'
-import SelecteurQuand, { QUAND_VIDE } from './SelecteurQuand'
+import { corpsQuand, quandAffiche, aujourdhuiIso, heureDuConflit, jourCourt, jourNomme } from '../lib/textes'
+import SelecteurQuand from './SelecteurQuand'
 
 /* ============================================================================
    Raccord F2 — LE gestionnaire des actions d'une ligne de tâche (menu ⋯ et gestes de `LigneTache`), partagé par
@@ -125,7 +125,8 @@ export function useActionsLigne({
   }, [])
 
   const planifier = useCallback(async (item, quand, message, lockVersion = item.lock_version) => {
-    const corps = { ...QUAND_VIDE, ...quand, lock_version: lockVersion }
+    const corps = { ...corpsQuand(quand), lock_version: lockVersion }
+    const vu = pris(quandAffiche(corps, item, aujourdhui), CHAMPS_QUAND)
     if (!estEnLigne()) {
       try {
         await enfilerReport(item.id, corps)
@@ -133,11 +134,11 @@ export function useActionsLigne({
         annoncer(frenchError(err))
         return
       }
-      poser('planifier', item, pris(corps, CHAMPS_QUAND))
+      poser('planifier', item, vu)
       proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: message })
       return
     }
-    const defaire = poser('planifier', item, pris(corps, CHAMPS_QUAND))
+    const defaire = poser('planifier', item, vu)
     try {
       const { data } = await planifierTache(item.id, corps)
       setConflit(null)
@@ -160,7 +161,7 @@ export function useActionsLigne({
       }
       annoncer(frenchError(err))
     }
-  }, [poser, annuler])
+  }, [poser, annuler, aujourdhui])
   useEffect(() => { relancer.current = planifier }, [planifier])
 
   const reporter = useCallback((item) => {

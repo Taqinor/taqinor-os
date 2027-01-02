@@ -477,7 +477,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
     if (r) annulable(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
   }
   const reporter = async (jour) => {
-    const r = await ecrire((lock) => planifierTache(id, { jour_prevu: jour, moment: '', heure_debut: null, quelque_jour: false, lock_version: lock }), 'quand')
+    const r = await ecrire((lock) => planifierTache(id, { jour_prevu: jour, moment: '', quelque_jour: false, lock_version: lock }), 'quand')
     if (r) annulable(`Reportée à ${jourNomme(jour, aujourdhui)}`, r.geste)
   }
   const terminer = async () => {

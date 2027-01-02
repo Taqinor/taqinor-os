@@ -40,7 +40,7 @@ from apps.taches.services.etiquettes import (
 )
 from apps.taches.services.gestes import annuler_geste, titres_des_gestes
 from apps.taches.services import rythme
-from apps.taches.services.planification import planifier
+from apps.taches.services.planification import NON_DONNEE, planifier
 from apps.taches.services.rappels import poser_rappel, repeter_rappel, retirer_rappel
 from apps.taches.services.taches import (
     ajouter_element, apercu_changement, attendre_tache, avertissement_hors_fenetre, avertissements_du_jour,
@@ -270,7 +270,7 @@ class TachePlanifierVue(IdempotentCreateMixin, APIView):
         try:
             resultat = planifier(
                 id, acteur=request.user, jour_prevu=donnees.get('jour_prevu'), moment=donnees.get('moment', ''),
-                heure_debut=donnees.get('heure_debut'), quelque_jour=donnees.get('quelque_jour', False),
+                heure_debut=donnees.get('heure_debut', NON_DONNEE), quelque_jour=donnees.get('quelque_jour', False),
                 version=donnees['lock_version'])
         except ConflitVersion as exc:
             raise _conflit_complet(request, exc, id)

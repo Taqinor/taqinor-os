@@ -653,6 +653,13 @@ class PlanifierActionTests(BaseApi):
                          (_j(2), datetime.time(10, 0), 'matin', 0))
         self.assertIsNotNone(reponse.json()['geste_id'])
 
+    def test_cle_heure_absente_la_garde_null_l_efface(self):
+        tache = fabriques.tache(self.u1, jour_prevu=_j(0), heure_debut=datetime.time(11, 0), moment='matin')
+        self._planifier(tache, {'jour_prevu': _j(1).isoformat(), 'moment': ''})
+        self.assertEqual(_relue(tache).heure_debut, datetime.time(11, 0))
+        self._planifier(tache, {'jour_prevu': _j(2).isoformat(), 'heure_debut': None})
+        self.assertIsNone(_relue(tache).heure_debut)
+
     def test_lock_version_est_requis(self):
         tache = fabriques.tache(self.u1)
         reponse = self._post(f'taches/{tache.pk}/planifier/', {'jour_prevu': _j(1).isoformat()})
