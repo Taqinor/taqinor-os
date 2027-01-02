@@ -847,8 +847,7 @@ Même compte à 1440 et à 390 px, débordement 0, reçus ouverts depuis la list
 Chaque phrase des pages a été jouée au navigateur, en français puis en arabe, sauf trois cas rares et les menus partenaire et
 fournisseur, marqués « sans capture ». Trois phrases que plus aucune page n'affiche ont été retirées d'`arabe.js`.
 
-**Lead « Darija »** (`e38c00d742`) : ce client lit le français et reçoit ses messages en français ; il garde le bouton. Patch pour Documents :
-`reponse-documents-partage-depot-darija.md`.
+**Lead « Darija »** (`e38c00d742`) : ce client lit le français et reçoit ses messages en français ; il garde le bouton. Documents fait pareil chez lui (`9511c8a2ca`).
 
 ### 3. Partage et dépôt par l'entrée légère (`d505cbe228`, capture 11)
 
@@ -871,6 +870,9 @@ télécharger, mot de passe faux puis bon, deux documents en ZIP, lien mort, lie
 `installations/liens_envoyes.py` et `sav/signalement_client.py` (exceptions du bureau) ; `frontend/nginx.conf` et son essai ;
 `frontend/vite.config.js` (une icône de l'entrée légère) ; `InterventionPublicPages.test.jsx` (un refus du serveur y était joué comme une
 coupure de réseau). La branche de Documents a été fusionnée : ses fichiers sont les siens.
+
+### Demandes à Documents (`reponse-documents-partage-depot-darija.md`)
+Le nombre de fichiers encore acceptés ne baisse pas après un dépôt ; deux gardes de la CI sont rouges sur sa route `aucune_fiche`.
 
 ### Question nouvelle
 - **T.** Un client venu d'un lead « Darija » reçoit encore son **devis PDF en arabe** : c'est la règle du CRM, antérieure. La garder, ou français

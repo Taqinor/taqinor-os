@@ -11,7 +11,7 @@ nombre, corriger l'exemple suffit. Les captures sont dans `captures-arabe/`. Pou
 **Rien ne s'allume avant son retour**, sauf les deux premières parties, déjà en ligne avant cette règle. Au retour, les corrections se
 reportent dans `frontend/src/features/lien/arabe.js` (pages), `frontend/src/features/portail/langue.js` (invitation et menu) et
 `backend/django_core/apps/portail/messages_arabe.py` (messages), puis `ARABE_RELU` passe à vrai aux deux endroits, ensemble.
-Les pages de partage, de dépôt et de signature ont leur propre liste : `documents-arabe-a-relire.md`.
+Les pages de partage, de dépôt et de signature ont leur propre liste : `arabe-a-relire-documents.md`.
 
 ## Page d'invitation (17)
 
