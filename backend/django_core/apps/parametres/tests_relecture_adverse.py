@@ -130,7 +130,6 @@ class ImportTests(Base):
         self.assertEqual(AutomationRuleVersion.objects.get().snapshot[
             'action_config'], {'body': 'Avant'})
 
-
     def test_un_texte_de_document_suit_la_regle_de_l_ecran(self):
         r = self.importer(document_templates={'bpa_mention': 'Bon {nom}'})
         self.assertEqual(r.status_code, 400, r.content)
@@ -233,9 +232,9 @@ class ApprobationTests(Base):
         self.assertEqual(delegation.date_fin, fin)
         self.assertEqual(self.api().delete(url).status_code, 204)
 
-
     def test_un_responsable_ne_se_donne_pas_une_delegation(self):
         jour = timezone.localdate()
+
         def deleguer(qui, suppleant):
             return self.api('resp').post(A + 'approval-delegations/', {
                 'delegant': self.comptes[qui].pk,
@@ -279,7 +278,6 @@ class TextesTests(Base):
         rendu = EmailTemplate.render(self.societe, 'devis', nom='Ali\nBen')
         self.assertEqual(rendu['sujet'], 'Objet suite Ali Ben')
         self.assertEqual(rendu['corps'], 'a\nb')
-
 
     def test_la_verification_d_un_long_texte_reste_rapide(self):
         debut = time.monotonic()
