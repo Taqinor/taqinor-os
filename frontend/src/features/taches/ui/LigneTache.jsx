@@ -303,7 +303,10 @@ export default function LigneTache({
   const cochable = !activite || item.peut_cloturer
   const balayable = !selection?.actif && !activite
 
-  const reporter = () => { onReporter?.(item); if (reporterLibelle) onAnnonce?.(`Reportée à ${reporterLibelle}`) }
+  const reporter = () => {
+    if (fait) return // une tâche faite ne se reporte pas
+    onReporter?.(item); if (reporterLibelle) onAnnonce?.(`Reportée à ${reporterLibelle}`)
+  }
   const terminer = async (suivant) => {
     await onTerminer?.(item, suivant)
     onAnnonce?.(suivant ? `Fait : ${item.titre}` : `Rouverte : ${item.titre}`)
@@ -336,7 +339,7 @@ export default function LigneTache({
   const actions = activite
     ? [{ cle: 'lier', libelle: 'Lier une tâche', faire: action('lier') }]
     : [
-      ...(reporterLibelle ? [{ cle: 'reporter', libelle: `Reporter à ${reporterLibelle}`, faire: reporter }] : []),
+      ...(reporterLibelle && !fait ? [{ cle: 'reporter', libelle: `Reporter à ${reporterLibelle}`, faire: reporter }] : []),
       { cle: 'choisir_jour', libelle: 'Choisir un jour', faire: action('choisir_jour') },
       ...(item.quelque_jour ? [] : [{ cle: 'reserve', libelle: 'Plus tard', faire: action('reserve') }]),
       { cle: 'deplacer', libelle: 'Changer de projet…', faire: action('deplacer') },
@@ -389,12 +392,14 @@ export default function LigneTache({
             onClick={() => { balayage.fermer(); onChoisirJour?.(item) }}>
             <Calendar className="i" aria-hidden="true" />Choisir<br />un jour
           </button>
-          <button type="button" className="action reporter" aria-label={reporterLibelle ? `Reporter à ${reporterLibelle}` : 'Reporter'}
-            style={balayage.glisse ? BOUTON_PROPORTIONNEL : undefined}
-            onClick={() => { balayage.fermer(); reporter() }}>
-            <ArrowRight className="i" aria-hidden="true" />Reporter
-            {reporterLibelle ? <small className="chiffres">{reporterLibelle}</small> : null}
-          </button>
+          {fait ? null : (
+            <button type="button" className="action reporter" aria-label={reporterLibelle ? `Reporter à ${reporterLibelle}` : 'Reporter'}
+              style={balayage.glisse ? BOUTON_PROPORTIONNEL : undefined}
+              onClick={() => { balayage.fermer(); reporter() }}>
+              <ArrowRight className="i" aria-hidden="true" />Reporter
+              {reporterLibelle ? <small className="chiffres">{reporterLibelle}</small> : null}
+            </button>
+          )}
         </div>
       ) : null}
 

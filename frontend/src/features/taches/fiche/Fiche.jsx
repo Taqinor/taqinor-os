@@ -889,7 +889,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
         ) : null}
         {tache ? (
           <div className="feuille-pied">
-            {jourReport && !abandonnee ? (
+            {jourReport && !abandonnee && !fait ? (
               <button type="button" className="bouton second accent" onClick={() => reporter(jourReport)}>
                 {`Reporter à ${jourNomme(jourReport, aujourdhui)}`}
               </button>

@@ -762,6 +762,13 @@ describe('TT-44 — « Reporter » mène au jour travaillé servi, le même que 
     await screen.findByRole('textbox', { name: 'Ajouter un point' })
     expect(screen.queryByRole('button', { name: /^Reporter à/ })).not.toBeInTheDocument()
   })
+
+  it('C16 — une tâche faite n\'offre plus « Reporter » sur sa fiche', async () => {
+    api.lireTache.mockResolvedValue({ data: { ...duVendredi, statut: 'fait' } })
+    monter({ aujourdhui: VENDREDI })
+    await screen.findByRole('button', { name: 'Rouvrir' })
+    expect(screen.queryByRole('button', { name: /^Reporter à/ })).toBeNull()
+  })
 })
 
 const coupure = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
@@ -814,4 +821,5 @@ describe('TT-102 — titre et notes tapés : le sens de lecture suit le texte', 
     expect(await screen.findByRole('textbox', { name: 'Titre' })).toHaveAttribute('dir', 'auto')
     expect(await screen.findByRole('textbox', { name: 'Notes' })).toHaveAttribute('dir', 'auto')
   })
+
 })

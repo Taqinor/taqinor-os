@@ -141,6 +141,15 @@ describe('TCH44 — clavier : Tab → Actions → item (sans balayage ni glisser
     expect(onAnnonce).toHaveBeenCalledWith('Reportée à lun. 23')
   })
 
+  it('C16 — une tâche faite n\'offre « Reporter » ni au menu ni au balayage', async () => {
+    const user = userEvent.setup()
+    const { container } = monter({ item: { ...item(), statut: 'fait' }, reporterLibelle: 'lun. 23' })
+    await user.click(screen.getByRole('button', { name: 'Actions pour « Devis Settat »' }))
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: /^Reporter/ })).toBeNull()
+    expect(container.querySelector('.action.reporter')).toBeNull()
+  })
+
   it('le clic-droit ouvre le même menu', async () => {
     monter()
     fireEvent.contextMenu(document.querySelector('.ligne'))
