@@ -656,6 +656,8 @@ def _resolve_target(target_model, target_id, company):
         model = django_apps.get_model(app_label, model_name)
         lookup = {'pk': target_id}
         if company is not None:
+            if isinstance(company, model):  # la fiche société : la sienne seule
+                return company if str(target_id) == str(company.pk) else None
             if not _has_company_fk(model):
                 return None
             lookup['company'] = company

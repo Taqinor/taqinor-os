@@ -37,10 +37,10 @@ function motsInconnus({ corps_fr, corps_darija, placeholders }) {
 // Même règle que le serveur (texte_modele.accolade_fautive) : le morceau dont
 // l'accolade est seule ou doublée.
 function accoladeFautive(texte) {
-  const doublee = (texte || '').match(/\{{2,}[^{}]*\}+|\{[^{}]*\}{2,}/)
+  const doublee = (texte || '').match(/(?<!\{)\{{2,}[^{}]*\}+|\{[^{}]*\}{2,}/)
   if (doublee) return doublee[0]
   const reste = (texte || '').replace(/\{[^{}]*\}/g, ' ')
-  return reste.match(/\{[^\s{}.,;:!?]*|[^\s{}.,;:!?]*\}/)?.[0] ?? null
+  return reste.match(/\{[^\s{}.,;:!?]*|(?<![^\s{}.,;:!?])[^\s{}.,;:!?]*\}/)?.[0] ?? null
 }
 function AlerteAccolade({ texte, champ }) {
   const fautif = accoladeFautive(texte)

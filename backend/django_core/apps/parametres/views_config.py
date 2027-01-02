@@ -489,6 +489,7 @@ def _import_document_templates(company, data, overwrite, user=None):
     from django.db.models import F
 
     from .serializers_documents import DocumentTemplatesSerializer
+    from .views_documents import _refuser_accolades
     if not data or not overwrite:
         return 0
     row, _ = DocumentTemplates.objects.get_or_create(company=company)
@@ -500,6 +501,13 @@ def _import_document_templates(company, data, overwrite, user=None):
     ser = DocumentTemplatesSerializer(row, data=valeurs, partial=True)
     if not ser.is_valid():
         _refuser(_prefixer('document_templates', ser.errors))
+        return 0
+    try:
+        _refuser_accolades({f: getattr(row, f, None) for f in valeurs},
+                           ser.validated_data)
+    except ConflitEtat as exc:
+        _refuser(_prefixer('document_templates', {
+            f: phrase for f, phrase in exc.detail.items() if f != 'detail'}))
         return 0
     changed = []
     for f, new in ser.validated_data.items():
@@ -796,7 +804,7 @@ def _import_statuts(company, rows, overwrite, user=None):
             'domaine': domaine, 'cle': cle,
             'libelle': r.get('libelle', '') or '',
             'ordre': r.get('ordre') or 0,
-            'actif': bool(r.get('actif', True))})
+            'actif': r.get('actif', True)})
         if not ser.is_valid():
             _refuser(_prefixer(f'statuts[{i}]', ser.errors))
             continue

@@ -1,5 +1,6 @@
 """Chaque test rejoue une requête qui passait le 02/01/2027 et ne doit plus."""
 import io
+import time
 from datetime import timedelta
 from unittest import mock
 
@@ -13,12 +14,18 @@ from apps.automation.models import (
     ActionType, ApprovalDelegation, ApprovalRequest, ApprovalRequestType,
     AutomationRule, AutomationRuleVersion, IncomingWebhookTrigger, TriggerType,
 )
+from apps.automation.engine import _resolve_target
+from apps.automation.services import (
+    DraftRuleError, create_draft_rule_from_agent,
+)
 from apps.roles import permissions_registre as registre
 from apps.roles.models import Role
 from authentication.models import Company, CustomUser
 
 from .models import CompanyProfile, SettingsAuditLog
 from .models_email import EmailTemplate, erreur_de_rendu
+from .statuses_defaults import CHANTIER, default_keys
+from .texte_modele import refus_accolade, sur_une_ligne
 
 P = '/api/django/parametres/'
 A = '/api/django/automation/'
@@ -123,6 +130,20 @@ class ImportTests(Base):
         self.assertEqual(AutomationRuleVersion.objects.get().snapshot[
             'action_config'], {'body': 'Avant'})
 
+    def test_un_texte_de_document_suit_la_regle_de_l_ecran(self):
+        r = self.importer(document_templates={'bpa_mention': 'Bon {nom}'})
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn('document_templates.bpa_mention', r.json())
+        r = self.importer(document_templates={'acceptance_stamp': 'Signé {nom}'})
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_un_statut_eteint_en_toutes_lettres_reste_eteint(self):
+        cle = default_keys(CHANTIER)
+        r = self.importer(statuts=[{
+            'domaine': CHANTIER, 'cle': sorted(cle)[0], 'actif': 'false'}])
+        # Comme l'écran : un booléen en texte est refusé, jamais lu « allumé ».
+        self.assertEqual(r.status_code, 400, r.content)
+
 
 class SansSocieteTests(Base):
     def test_un_compte_sans_societe_ne_touche_aux_reglages_de_personne(self):
@@ -141,6 +162,9 @@ class SansSocieteTests(Base):
         r = api.patch('/api/django/notifications/working-hours/1/',
                       {'hours_per_day': '7'}, format='json')
         self.assertEqual(r.status_code, 409)
+        r = api.post(P + 'email-templates/', {
+            'cle': 'relance', 'sujet': 'S', 'corps': 'C'}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
         self.assertEqual(CompanyProfile.objects.get(pk=1).nom, 'Alpha')
 
 
@@ -153,6 +177,15 @@ class SimulerTests(Base):
             'target_model': 'authentication.company',
             'target_id': self.autre.pk}, format='json')
         self.assertEqual(r.status_code, 409)
+
+
+class FicheSocieteTests(Base):
+    def test_une_action_approuvee_sur_la_fiche_societe_la_retrouve(self):
+        cible = 'authentication.company'
+        self.assertEqual(
+            _resolve_target(cible, self.societe.pk, self.societe), self.societe)
+        self.assertIsNone(
+            _resolve_target(cible, self.autre.pk, self.societe))
 
 
 class ApprobationTests(Base):
@@ -199,6 +232,23 @@ class ApprobationTests(Base):
         self.assertEqual(delegation.date_fin, fin)
         self.assertEqual(self.api().delete(url).status_code, 204)
 
+    def test_un_responsable_ne_se_donne_pas_une_delegation(self):
+        jour = timezone.localdate()
+
+        def deleguer(qui, suppleant):
+            return self.api('resp').post(A + 'approval-delegations/', {
+                'delegant': self.comptes[qui].pk,
+                'suppleant': self.comptes[suppleant].pk,
+                'date_debut': str(jour),
+                'date_fin': str(jour + timedelta(days=5))}, format='json')
+        for qui, suppleant in (('directeur', 'resp'), ('directeur', 'commercial'),
+                               ('technicien', 'resp')):
+            r = deleguer(qui, suppleant)
+            self.assertEqual(r.status_code, 403, r.content)
+        # La sienne, ou celle d'un tiers de l'équipe : toujours.
+        self.assertEqual(deleguer('resp', 'commercial').status_code, 201)
+        self.assertEqual(deleguer('technicien', 'commercial').status_code, 201)
+
 
 class TextesTests(Base):
     def test_aucune_mise_en_forme_ne_remplit_la_memoire(self):
@@ -228,6 +278,32 @@ class TextesTests(Base):
         rendu = EmailTemplate.render(self.societe, 'devis', nom='Ali\nBen')
         self.assertEqual(rendu['sujet'], 'Objet suite Ali Ben')
         self.assertEqual(rendu['corps'], 'a\nb')
+
+    def test_la_verification_d_un_long_texte_reste_rapide(self):
+        debut = time.monotonic()
+        for texte in ('{' * 40000, 'a' * 40000, '}' * 40000, '{a' * 20000):
+            refus_accolade(texte)
+        sur_une_ligne(' ' * 40000)
+        self.assertLess(time.monotonic() - debut, 2)
+        self.assertEqual(sur_une_ligne(' Objet \r\n \n suite '), 'Objet suite')
+
+    def test_une_regle_de_l_agent_suit_la_meme_regle(self):
+        for config in ({'body': 'Bonjour {{nom}}'},
+                       {'object_code': 'x', 'data': {'a': 'Bonjour {{nom}}'}}):
+            with self.assertRaisesMessage(DraftRuleError, '{nom}'):
+                create_draft_rule_from_agent(
+                    company=self.societe, nom='R', trigger_config={},
+                    trigger_type=TriggerType.DEVIS_ACCEPTED,
+                    action_type=ActionType.SEND_EMAIL, action_config=config)
+
+    def test_un_gabarit_whatsapp_n_accepte_que_les_mots_de_meta(self):
+        url = '/api/django/notifications/whatsapp-templates/'
+        for n, texte in enumerate(('Bonjour {1}', 'Bonjour {nom}', 'Bonjour {{}}')):
+            r = self.api().post(url, {'name': f'g{n}', 'body_fr': texte}, format='json')
+            self.assertEqual(r.status_code, 409, r.content)
+        r = self.api().post(url, {'name': 'ok', 'body_fr': 'Bonjour {{1}}, {{ 2 }}'},
+                            format='json')
+        self.assertEqual(r.status_code, 201, r.content)
 
 
 class ProfilTests(Base):
@@ -271,3 +347,7 @@ class WebhookTests(Base):
                 r = self.client.post(
                     url, corps, content_type='application/json')
                 self.assertEqual(r.status_code, 400)
+        # Écrit en toutes lettres, ce n'est pas un caractère nul.
+        r = self.client.post(url, rb'{"a":"le texte \\u0000"}',
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 202, r.content)

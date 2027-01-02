@@ -11,6 +11,7 @@ La confirmation est une ligne du journal des réglages (qui, quand), jamais
 purgée (``retention``) : aucune colonne de plus.
 """
 import re
+import unicodedata
 
 from core.conflit_etat import ConflitEtat
 
@@ -22,9 +23,14 @@ A_FAIRE, A_COMPLETER, REMPLIE, CONFIRMEE, A_SAVOIR = (
 #: (D-PP-51), et le nom et l'adresse de la société (siège).
 _EXIGEES = {'nom', 'adresse', 'ice', 'identifiant_fiscal', 'rc', 'patente',
             'forme_juridique', 'capital_social'}
-#: Les formes qui ont un capital à imprimer.
-_A_CAPITAL = re.compile(
-    r'\b(SA|SARL|SARLAU|SAS|SASU|SASAU|SCA)\b|ANONYME|RESPONSABILIT|ACTIONS')
+#: Les seules formes sans capital à imprimer. Toute autre forme, si mal écrite
+#: soit-elle (« S. à r.l. »), doit dire le sien.
+_SANS_CAPITAL = re.compile(
+    r'\bAUTO ?ENTREPRENEU|PERSONNE PHYSIQUE|(ENTREPRISE|AFFAIRE) INDIVIDUELLE'
+    r'|ENTREPRENEUR INDIVIDUEL|PROFESSION LIBERALE|\bASSOCIATION\b'
+    r'|\b(GIE|FONDATION)\b|GROUPEMENT D INTERET ECONOMIQUE')
+#: Écrits pour passer l'étape : ils ne disent rien.
+_SANS_REPONSE = {'N A', 'NA', 'A COMPLETER', 'A RENSEIGNER', 'A REMPLIR'}
 
 #: (clé, titre, où c'est imprimé, [(champ du profil, libellé, champ à l'écran)]).
 _ETAPES_A_REMPLIR = (
@@ -50,13 +56,21 @@ def _nombre(valeur):
     return f'{valeur:f}'.rstrip('0').rstrip('.').replace('.', ',')
 
 
+def _mots(valeur):
+    """Les lettres et chiffres de ``valeur``, sans accent, en majuscules : vide
+    pour un tiret, un point ou un caractère invisible."""
+    nu = ''.join(c for c in unicodedata.normalize('NFKD', str(valeur or ''))
+                 if unicodedata.category(c) not in ('Cf', 'Mn'))
+    return ' '.join(re.findall(r'[^\W_]+', nu)).upper()
+
+
 def _vide(profil, champ):
     """Le champ manque-t-il ? Le capital ne manque pas à qui n'en a pas."""
-    if (getattr(profil, champ, '') or '').strip():
+    mots = _mots(getattr(profil, champ, ''))
+    if mots and mots not in _SANS_REPONSE:
         return False
-    forme = (profil.forme_juridique or '').replace('.', '').upper().strip()
-    return champ != 'capital_social' or not forme or bool(
-        _A_CAPITAL.search(forme))
+    return champ != 'capital_social' or not _SANS_CAPITAL.search(
+        _mots(profil.forme_juridique))
 
 
 def _passer(etape, profil):

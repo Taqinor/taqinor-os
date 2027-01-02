@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -26,6 +27,9 @@ from core.idempotency import dedupe_event
 from .models import IncomingWebhookTrigger
 
 logger = logging.getLogger(__name__)
+
+#: Un vrai caractère nul, pas le texte « \\u0000 » écrit par quelqu'un.
+_CARACTERE_NUL = re.compile(r'(?<!\\)(?:\\\\)*\\u0000')
 
 
 class _WebhookTokenThrottle(SimpleRateThrottle):
@@ -147,7 +151,7 @@ def incoming_webhook(request, token):
         # (``encode`` lève sur ces derniers).
         texte = json.dumps(data, ensure_ascii=False)
         texte.encode('utf-8')
-        if '\\u0000' in texte:
+        if _CARACTERE_NUL.search(texte):
             raise ValueError('caractère nul')
     except (ValueError, RecursionError):
         return JsonResponse({'detail': 'JSON invalide.'}, status=400)

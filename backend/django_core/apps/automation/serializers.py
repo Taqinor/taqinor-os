@@ -35,7 +35,10 @@ def _refus_accolades_config(cfg):
         return next(filter(None, map(_refus_accolades_config, cfg)), None)
     if not isinstance(cfg, dict):
         return None
-    textes = (cfg[cle] for cle in CLES_TEXTE if isinstance(cfg.get(cle), str))
+    valeurs = [cfg.get(cle) for cle in CLES_TEXTE]
+    if isinstance(cfg.get('data'), dict):  # champs d'un objet personnalisé
+        valeurs += cfg['data'].values()
+    textes = (v for v in valeurs if isinstance(v, str))
     return (next(filter(None, map(refus_accolade, textes)), None)
             or _refus_accolades_config(cfg.get('sous_actions'))
             or _refus_accolades_config(cfg.get('action_config')))

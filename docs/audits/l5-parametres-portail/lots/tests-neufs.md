@@ -150,3 +150,4 @@ Une ligne par tâche livrée qui a créé un fichier de test (garde AMET84). Une
 - [x] TT-86 — un essai par canal par où une tâche privée pourrait sortir. Nouveau fichier car : aucun module ne jouait tous les canaux d'un seul tenant : `backend/django_core/apps/taches/tests/test_canaux.py`.
 - [x] GAR-1 — les papiers d'un appareil du parc. Nouveau fichier car : nouveau module `appareils.py` : `backend/django_core/apps/ged/tests/test_appareils.py`.
 - [x] JL-1 — le jeton d'un lien client n'entre dans aucun journal de Django. Nouveau fichier car : il teste une déclaration de `apps.py`, sans base de données : `backend/django_core/apps/ged/tests/test_journal_sans_jeton.py`.
+- [x] TP-18 — la recherche ramène le réglage à l'écran quand une liste se charge au-dessus. Nouveau fichier car : `viserChamp.js` n'avait pas de test à lui : `frontend/src/pages/parametres/viserChamp.test.js`.
