@@ -1,13 +1,14 @@
 # Lot 5 de Ventes, l'éditeur de devis — état et gestes à jouer à l'écran
 
 Dernière écriture : 02/01/2027 (UTC), session cloud, branche `l5-ventes/lot5-editeur`, `origin/main` du 02/01/2027 fusionné
-dedans. Aucune PR (choix de la campagne). Écran seul : aucun fichier serveur, calcul solaire ni PDF changé.
+dedans. Aucune PR (choix de la campagne). Écran seul, sauf la portée de deux
+aperçus (voir « Constats côté serveur ») : aucun calcul solaire ni PDF changé.
 Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit entre les lots.
 
 ## Ce qui est prouvé, et comment
 - Tests d'écran (vitest) et douze essais au navigateur (quatre gestes à 390, 1024 et 1440 px), **avec un serveur simulé**.
-- **Vrai serveur, joué par le poste à `87c8ffcfee9`** : gestes 1, 2, 4 à 10 et 12 vus conformes. Le geste 3 n'est pas dans
-  sa liste. **Restent à jouer : 11, 13, et la moitié du 14** (le PDF au nouveau prix).
+- **Vrai serveur, joué par le poste à `87c8ffcfee9`** : gestes 1, 2, 4 à 10 et 12 vus conformes. Le geste 3 a été
+  vu aussi. **Restent à jouer : 11, 13, et la moitié du 14** (le PDF au nouveau prix).
 - Les corrections de la relecture ci-dessous sont plus récentes : prouvées au serveur simulé, pas encore revues par le poste.
 
 ## Relecture du poste : ce qui a été fait
@@ -20,13 +21,14 @@ Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit 
   d'Ariane qui se chevauche à 1024 px sont dans la navigation, tenue par d'autres sessions : pas touchés.
 - **« 11,5 » qui revient « 11.5 »** : pas touché, la valeur est la même et l'écran ne doit jamais réécrire une saisie.
 
-## Constats côté serveur, hors du lot (rien de changé)
-- **404 sur `etude-ci/preview/` : un vrai défaut, reproduit sur le vrai code serveur (PostgreSQL 16).** Un commercial ouvre
-  le devis d'un collègue posé sur SON lead : la fiche répond 200, l'aperçu 404 « Devis introuvable. ». `etude-pompage/preview/`
-  fait pareil. Cause : `views/devis.py` montre un devis par son auteur OU par le responsable du lead (règle du
-  08/10/2026) ; `etude_ci_view.py::_devis_de_la_societe` ne regarde que l'auteur. Son propre devis répond 200 ; un devis
-  supprimé répond aussi 404. Pour savoir lequel des deux cas le poste a vu : comparer l'auteur du devis et le
-  responsable du lead au compte `anon_*` utilisé. Piste : reprendre `selectors_libelles.py::_devis_visibles`.
+## Constats côté serveur
+- **404 sur `etude-ci/preview/` et `etude-pompage/preview/` (corrigé, à la demande du poste).** Un commercial ouvrait le devis
+  d'un collègue posé sur SON lead mais l'aperçu répondait 404 : il ne regardait que l'auteur. Les deux aperçus passent
+  maintenant par la règle de lecture des devis déjà partagée (`selectors_assistant.py::devis_ouvert_par` : garde de lecture
+  du module Ventes, puis `_devis_visibles`). L'inverse est fermé aussi : un compte sans droit Ventes, à qui la fiche
+  répond 403, recevait l'étude (200) ; il reçoit 404. Essais `test_adev21_portee_lignes.py`, rouges avant, verts après.
+- **Pas touché, même ancienne règle (auteur seul)** : `etude-horaire`, `economie-ci`, « réviser après visite », « recomposer les
+  batteries », schéma électrique, déclaration de raccordement. À décider par le poste.
 - **« Auto-remplir » environ 60 s.** En commercial et industriel, le bouton attend l'aperçu serveur, que l'écran abandonne à
   60 s exactement. À froid, cet aperçu télécharge la série météo PVGIS (environ 8 Mo). Son délai de 30 s n'est pas un
   plafond : il compte le silence, pas la durée (mesuré : délai de 3 s, réponse au compte-gouttes, 12 s d'attente). PVGIS

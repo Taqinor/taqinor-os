@@ -120,6 +120,7 @@ def etude_ci_preview(request):
     """POST /ventes/etude-ci/preview/ — calcule, n'écrit rien."""
     from .domain.etude_ci import CLE_TAILLE_CREATION, devis_auto_possible, etudier_ci
     from .domain.etude_ci_batterie import CLE as CLE_OPTION_AVEC
+    from .selectors_assistant import devis_ouvert_par
 
     # CI #997 — corps non objet (``[null, null]``) : 400, plus un calcul
     # « omis » rendu 200 sur un corps hors schéma.
@@ -128,7 +129,7 @@ def etude_ci_preview(request):
         raise ParseError('Corps JSON objet attendu.')
     corps = request.data
     company = getattr(request.user, 'company', None)
-    devis = _devis_de_la_societe(company, corps.get('devis'), request.user)
+    devis = devis_ouvert_par(request.user, corps.get('devis'))
     if corps.get('devis') not in (None, '') and devis is None:
         # ADEV21 — un devis désigné mais hors société ou hors portée : 404,
         # jamais un calcul silencieux sur ses données.

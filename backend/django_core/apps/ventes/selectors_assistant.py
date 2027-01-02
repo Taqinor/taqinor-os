@@ -329,6 +329,18 @@ def devis_ouvrable_par(user, devis_id):
     return bool(devis_id and lit_les_devis(user) and _devis_visibles(user).filter(pk=devis_id).exists())
 
 
+def devis_ouvert_par(user, devis_id):
+    """Le devis ``devis_id`` si ``user`` peut l'ouvrir (même règle que :func:`devis_ouvrable_par`), sinon ``None``."""
+    from .selectors_libelles import _devis_visibles
+
+    if not devis_id or not lit_les_devis(user):
+        return None
+    try:
+        return _devis_visibles(user).filter(pk=int(devis_id)).first()
+    except (TypeError, ValueError):
+        return None
+
+
 def ecrit_l_etude_du_devis(user, devis_id):
     """R2-02 — vrai si ``user`` peut PATCHer ``etude-params`` (case « Devis final ») du devis
     ``devis_id``, évalué telle quelle : la garde DÉCLARÉE de l'action

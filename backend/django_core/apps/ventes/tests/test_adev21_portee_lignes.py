@@ -104,6 +104,46 @@ class PorteeLignesTests(TestCase):
                                  format='json')
             self.assertEqual(resp.status_code, 404, url)
 
+    def _codes(self, compte, devis):
+        """Statuts de (lecture du devis, aperçu C&I, aperçu pompage)."""
+        api = APIClient()
+        api.force_authenticate(compte)
+        return (
+            api.get('/api/django/ventes/devis/%s/' % devis.pk).status_code,
+            *(api.post(url, {'devis': devis.pk}, format='json').status_code
+              for url in ('/api/django/ventes/etude-ci/preview/', URL_POMPAGE)))
+
+    def test_apercus_ouverts_au_responsable_du_lead(self):
+        """Qui peut ouvrir le devis d'un collègue sur SON lead en voit l'étude."""
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(
+            lead=self._lead(self.commercial))
+        self.assertEqual(self._codes(self.commercial, self.devis_autrui),
+                         (200, 200, 200))
+
+    def test_apercus_fermes_a_qui_ne_lit_pas_le_devis(self):
+        lead = self._lead(self.auteur)
+        Devis.objects.filter(pk=self.devis_autrui.pk).update(lead=lead)
+        self.assertEqual(self._codes(self.commercial, self.devis_autrui),
+                         (404, 404, 404))
+        # Autre société : même « voit tout », rien.
+        autre = Company.objects.create(nom='ADEV21 B', slug='adev21-b')
+        etranger = User.objects.create_user(
+            username='adev21_etr', password='x', role_legacy='admin',
+            company=autre)
+        self.assertEqual(self._codes(etranger, self.devis_autrui),
+                         (404, 404, 404))
+        # Un rôle sans aucun droit du module Ventes ne lit pas les devis (403),
+        # même responsable du lead : ses aperçus n'en disent rien (404).
+        sans_ventes = User.objects.create_user(
+            username='adev21_sv', password='x', role_legacy='normal',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom='Magasin',
+                permissions=['stock_voir'], est_systeme=False))
+        lead.owner = sans_ventes
+        lead.save(update_fields=['owner'])
+        self.assertEqual(self._codes(sans_ventes, self.devis_autrui),
+                         (403, 404, 404))
+
     def test_propres_lignes_ok(self):
         url = '%s%s/' % (URL_LIGNES, self.ligne_propre.pk)
         self.assertEqual(self.api.get(url).status_code, 200)
