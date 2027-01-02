@@ -51,5 +51,19 @@ Chaque test a été lancé sur le code d'avant (rouge), puis sur le nouveau (ver
 ## Correction d'un rapport précédent
 La première semaine disait qu'aucun e-mail ne partait vers l'équipe. C'était une clé mal nommée dans l'essai : il en part, comptés ci-dessus.
 
-## Question au fondateur, toujours ouverte
-Le lundi à 7 h 30, le résumé du jour et celui de la semaine portent les mêmes chiffres. Garder seulement celui de la semaine ce jour-là ? (recommandé)
+## Coupes proposées, pas construites : au fondateur de dire
+Comptées du lundi au vendredi dans la semaine rejouée. « Envoi » : un push sur le téléphone. Aucune ne retire une ligne qui attend un geste.
+
+| N° | Proposition | Gagné par personne et par jour | Avis |
+|---|---|---|---|
+| F1 | Le lundi, le Directeur ne reçoit que le résumé de la semaine (celui du jour porte les mêmes chiffres) | Directeur : 1 ligne et 1 envoi, le lundi | **Oui** |
+| F2 | Pas d'e-mail « attend depuis 5 min » quand le téléphone a reçu l'alerte ; il reste si l'envoi a raté ou sans appareil | Commerciale : 6, 4, 5, 4, 4 e-mails, sur 7, 5, 6, 5, 5 | **Oui** ; revient sur une décision antérieure |
+| F3 | « Lead non contacté » ne sonne plus si « attend depuis 5 min » a déjà sonné pour le même prospect ; la ligne reste | Commerciale : jusqu'à 0, 2, 1, 5, 1 envois | **Oui** |
+| F4 | Les devis à relancer du matin en un seul envoi, « 3 devis à relancer » ; les lignes restent séparées | Commerciale : 0, 0, 1, 2, 2 envois | **Oui** |
+| F5 | « Aucune relance due aujourd'hui » n'est plus envoyé : il n'y a rien à faire | Commerciale : 1 ligne, 1 envoi et 1 e-mail les jours sans relance (le lundi ici) | **Oui** |
+| F6 | Le plan du matin de Tâches rejoint le résumé de 7 h 30 | Directeur : 0, 1, 1, 1, 1 envoi | Oui, si Tâches garde son plan à l'écran |
+| F7 | Les six rappels « Nouveau lead assigné » de 8 h 30 en un seul envoi | Directeur : 5 envois les mercredi, jeudi, vendredi ; 0 sonnerie de moins, le téléphone les réunit déjà | Sans urgence |
+| F8 | Un prospect du soir ou du week-end attend l'ouverture | Directeur : 2 sonneries les jours travaillés, 1 le week-end | **Non** : décision du 04/10/2026, un prospect rappelé vite signe mieux |
+
+Technicien : rien à couper. Ses 6 à 8 envois par jour sont des interventions, des tickets et des réponses qui le concernent.
+F1 et F7 se font dans ce module ; F2, F3, F4 et F5 avec le CRM ; F6 avec Tâches.
