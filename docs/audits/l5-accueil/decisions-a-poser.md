@@ -110,7 +110,11 @@ Administrateur. Deux choix : garder (il dirige l'équipe), ou ne lui montrer que
 
 **Ses mots : « Named role + Director ».** La question posée recommandait : le rôle que nomme l'étape (plus le Directeur), et un
 modèle qui nomme un rôle inexistant ne s'installe pas tant qu'un rôle n'est pas choisi. Aucun circuit n'est installé en production
-(selon le poste). Sa réponse porte sur qui décide ; l'installation est la **recommandation du poste jointe à sa réponse**.
+(selon le poste). Cette première réponse portait sur qui décide ; l'installation, ajoutée par le poste, lui a été reposée à part.
+
+**L'installation est aussi SA décision : « Yes, keep it »** (Reda, 02/01/2027, transmis par le poste). La question : un modèle de
+circuit dont une étape nomme un rôle absent de la société ne s'installe pas tant qu'un rôle n'est pas choisi pour elle ; la garder ?
+Déjà construit ainsi, aucun changement de code.
 
 **Construit et appliqué par le poste (`dd17d84afb`)** :
 - une étape réservée à un rôle est vue et décidée par un compte qui porte CE rôle, même sous le niveau responsable, et par le
