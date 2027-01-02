@@ -835,11 +835,20 @@ describe('F15 — jours fériés non saisis', () => {
     const d = agenda()
     d.feries_manquants = [{ annee: 2027, manque: 'tous' }, { annee: 2028, manque: 'tous' }]
     lireAgenda.mockResolvedValue({ data: d })
-    monter()
+    monter('/taches/agenda?vue=semaine')
     expect(await screen.findByText(/Aucun jour férié saisi pour 2027 et 2028 : Tâches les compte comme des jours travaillés\./))
       .toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Saisir les jours fériés' }))
       .toHaveAttribute('href', '/parametres?onglet=notifications')
+  })
+
+  it('pas en vue Jour : la grille y commence haut (R2-110)', async () => {
+    const d = agenda()
+    d.feries_manquants = [{ annee: 2027, manque: 'tous' }]
+    lireAgenda.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByRole('tab', { name: 'Mercredi 18 novembre' })
+    expect(screen.queryByRole('link', { name: 'Saisir les jours fériés' })).toBeNull()
   })
 
   it('rien quand la liste servie est vide (les autres comptes)', async () => {
