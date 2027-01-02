@@ -167,6 +167,29 @@ class PortailFaceAuBureauTests(_Societe):
                 compte.refresh_from_db()
                 self.assertIsNone(compte.role_id)
 
+    def test_il_n_entre_ni_dans_une_equipe_ni_a_sa_tete(self):
+        from apps.roles.models import EquipeOrg
+        for sorte in self.externes:
+            with self._neuf(sorte) as compte:
+                equipe = EquipeOrg.objects.create(company=self.co, nom='Bureau')
+                fiche = f'{A}roles/equipes/{equipe.pk}/'
+                for methode, adresse, corps, champ in (
+                        ('patch', fiche, {'chef': compte.pk}, 'chef'),
+                        ('patch', fiche, {'membres': [self.cible.pk, compte.pk]}, 'membres'),
+                        ('post', f'{A}roles/departements/',
+                         {'nom': 'Achats', 'responsable': compte.pk}, 'responsable'),
+                        ('patch', f'{A}users/{self.cible.pk}/',
+                         {'supervisor': compte.pk}, 'supervisor')):
+                    resp = getattr(self.chef, methode)(adresse, corps, format='json')
+                    self.assertEqual(resp.status_code, 400, (champ, resp.data))
+                    self.assertIn(champ, resp.data)
+                # Déjà membre : il n'empêche pas de renommer l'équipe ni de l'en retirer.
+                equipe.membres.add(compte)
+                self.assertEqual(self.chef.patch(
+                    fiche, {'nom': 'Siège', 'membres': [compte.pk]}, format='json').status_code, 200)
+                self.assertEqual(self.chef.patch(
+                    fiche, {'membres': [self.cible.pk]}, format='json').status_code, 200)
+
     def test_le_portail_d_un_autre_reste_ferme(self):
         for sorte in ACCUEIL:
             with self._neuf(sorte) as compte:

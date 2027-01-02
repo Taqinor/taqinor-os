@@ -635,6 +635,10 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         if company is not None and value.company_id != company.id:
             raise serializers.ValidationError(
                 'Superviseur hors de votre entreprise.')
+        if value.est_externe and value.pk != getattr(self.instance, 'supervisor_id', None):
+            raise serializers.ValidationError(
+                "Ce compte est celui d'un client, d'un fournisseur ou d'un "
+                "partenaire : il ne dirige personne dans l'équipe.")
         # api-fuzz full 24/10 — soi-même / cycle : le corps est conforme (un
         # id de compte), c'est la CHAÎNE de supervision en base qui s'y
         # oppose — refus d'état, 409 (plus 400).
