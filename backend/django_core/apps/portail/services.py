@@ -697,6 +697,22 @@ def revoquer_acces_client(company, client_id):
     return _basculer_acces_portail_client(company, client_id, actif=False)
 
 
+def effacer_identites_portail(company, client_id):
+    """SEC-8 (loi 09-08) — e-mail, identifiant, nom, téléphone et adresse des comptes portail
+    d'un client effacé, et e-mail de ses invitations. Les lignes restent (qui, quand, quel rôle)."""
+    from authentication.models import CustomUser
+
+    from .models import InvitationPortail
+    for pk in CustomUser.objects.filter(
+            company=company, portee=CustomUser.PORTEE_PORTAIL_CLIENT,
+            portail_client_id=client_id).values_list('pk', flat=True):
+        CustomUser.objects.filter(pk=pk).update(
+            username=f'portail-efface-{pk}', email='', first_name='', last_name='',
+            phone_number=None, address=None)
+    InvitationPortail.objects.filter(
+        company=company, compte_portail_client__client_id=client_id).update(email='')
+
+
 def reactiver_acces_client(company, client_id):
     """AUD138 — Rouvre l'accès portail d'un client (action ADMIN explicite).
 

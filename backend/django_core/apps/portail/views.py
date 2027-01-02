@@ -190,7 +190,7 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
         pendant l'attente laisse un accès entier ou rien ; refaite, la demande rend le même
         accès (``cree`` faux) sans second e-mail."""
         client_id = str(request.data.get('client') or '')
-        if not client_id.isdigit():
+        if not (client_id.isascii() and client_id.isdigit()):
             raise ValidationError({'client': 'Choisissez un client.'})
         return self._ouvrir(request, int(client_id))
 

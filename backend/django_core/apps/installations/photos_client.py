@@ -290,6 +290,7 @@ def _lien_du_client_servi(installation):
     client encore servi (jeton présent, non expiré) : la page qui montre la
     photo existe toujours."""
     from .models import Intervention
-    return any(not i.lien_client_expire for i in Intervention.objects.filter(
+    from .public_views import chantier_ferme_au_public
+    return not chantier_ferme_au_public(installation) and any(not i.lien_client_expire for i in Intervention.objects.filter(
         installation=installation, company_id=installation.company_id,
         annulee=False, lien_client_token__isnull=False))

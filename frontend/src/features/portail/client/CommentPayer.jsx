@@ -3,6 +3,12 @@ import { useT } from '../../lien/langueLien'
 import { formatMAD } from '../../../lib/format'
 import { Button } from '../../../ui/Button'
 
+// Banque, ville, compte, clé : lu par groupes comme sur un relevé, copié sans espace. Autre longueur : tel que saisi.
+const ribLisible = (rib) => {
+  const g = /^(\d{3})(\d{3})(\d{16})(\d{2})$/.exec(rib.replace(/\s/g, ''))
+  return g ? g.slice(1).join(' ') : rib
+}
+
 /* MAQ-3 (maquette Portail-TelPayer) — chaque valeur du virement se copie d'un appui : un RIB
    de 24 chiffres ne se recopie pas à la main. */
 function Champ({ nom, copie, children }) {
@@ -35,7 +41,7 @@ export default function CommentPayer({ paiement }) {
         {virement.beneficiaire}{virement.banque ? ` (${virement.banque})` : ''}
       </Champ>
       <Champ nom="RIB :" copie={virement.rib.replace(/\s/g, '')}>
-        <bdi dir="ltr" className="break-all tabular-nums">{virement.rib}</bdi>
+        <bdi dir="ltr" className="break-all tabular-nums">{ribLisible(virement.rib)}</bdi>
       </Champ>
       <Champ nom="Montant à virer :" copie={String(paiement.montant).replace('.', ',')}>
         <bdi className="tabular-nums">{formatMAD(paiement.montant)}</bdi>
