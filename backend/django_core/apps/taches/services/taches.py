@@ -46,11 +46,10 @@ from apps.taches.services.gestes import (
     op_suppression_dure,
 )
 from apps.taches.services.planification import (
-    MESSAGE_CONFLIT, planifier, etat_minimal, avertissements_du_jour,
+    CODE_DEJA_CLOSE, avertissements_du_jour, phrase_close, planifier, refus_close, verifier_version,
 )
 from apps.taches.services.rappels import est_hors_fenetre
 from apps.taches.services.rappels import annuler_rappels, recalculer_ancres, reposer_rappels
-from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
 
 OUVERTES = (StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)
 PAS_RANG = 1024
@@ -257,11 +256,7 @@ def verrouiller(user, pk, version):
     """La tâche de `user` relue SOUS VERROU ; la version envoyée est comparée sous ce verrou (409
     `conflit_version` : la vue remplace `actuel` par la forme TACHE complète de `exc.tache`)."""
     tache = tache_du_compte(user, pk, verrou=True)
-    if version is not None and tache.lock_version != int(version):
-        exc = ConflitVersion({'detail': MESSAGE_CONFLIT, 'code': CODE_CONFLIT_VERSION,
-                              CHAMP_VERSION: tache.lock_version, 'actuel': etat_minimal(tache)})
-        exc.tache = tache
-        raise exc
+    verifier_version(tache, version)
     return tache
 
 
@@ -638,14 +633,21 @@ def _fin_de_serie(user, t, maintenant, aujourdhui, ops, *, apres_fait):
     return suivante
 
 
+def _deja_close(t):
+    """Geste sans effet sur une tâche close ailleurs : la réponse le dit, rien n'est écrit."""
+    return ResultatEcriture(t, avertissements=({'code': CODE_DEJA_CLOSE, 'message': phrase_close(t)},))
+
+
 def terminer_tache(user, pk, *, maintenant=None, aujourdhui=None):
     """Coche `pk` : fait, sous-tâches ouvertes faites, rappels annulés, occurrence suivante née (série) —
-    en UN geste annulable. Déjà faite : rien ne bouge (idempotent)."""
+    en UN geste annulable. Déjà faite : rien ne bouge (idempotent) ; abandonnée ailleurs : 409."""
     maintenant, aujourdhui = maintenant or timezone.now(), aujourdhui or timezone.localdate()
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut == StatutTache.FAIT:
-            return ResultatEcriture(t)
+            return _deja_close(t)
+        if t.statut == StatutTache.ANNULE:
+            raise refus_close(t)
         ops = []
         suivante = _terminer_dans(user, t, maintenant, aujourdhui, ops)
         message = 'Faite'
@@ -670,7 +672,7 @@ def sauter_occurrence(user, pk, *, maintenant=None, aujourdhui=None):
         if t.recurrence_id is None:
             raise refus_etat({'recurrence': [MESSAGE_PAS_RECURRENTE]})
         if t.statut not in OUVERTES:
-            return ResultatEcriture(t)
+            return _deja_close(t)
         ops = []
         _clore(user, t, StatutTache.ANNULE, maintenant, ops, enfants=False)
         suivante = _fin_de_serie(user, t, maintenant, aujourdhui, ops, apres_fait=False)
@@ -729,14 +731,15 @@ def _jour_de_relance(t, relancer_le):
     return t.jour_prevu
 
 
-def attendre_tache(user, pk, texte, relancer_le=None):
+def attendre_tache(user, pk, texte, relancer_le=None, *, version=None):
     """« En attente de… » quelqu'un ou quelque chose (une autre tâche passe par `PATCH bloquee_par_id`) :
     qui = `en_attente_de`, quand relancer = `jour_prevu` (l'heure et le moment s'effacent)."""
     texte = _attente(texte)
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut not in OUVERTES:
-            raise refus_etat({'statut': [MESSAGE_VALEUR_INCONNUE]})  # tâche close : état
+            raise refus_close(t)
+        verifier_version(t, version)
         ops = []
         t = planifier(t, acteur=user, jour_prevu=_jour_de_relance(t, relancer_le), heure_debut=None,
                       compter_report=False, collecte=ops).tache
@@ -756,7 +759,7 @@ def recevoir_tache(user, pk):
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
         if t.statut != StatutTache.EN_ATTENTE:
-            return ResultatEcriture(t)
+            return ResultatEcriture(t) if t.statut in OUVERTES else _deja_close(t)
         ops, libelle = [], 'Reçue'
         if t.en_attente_de and t.jour_prevu is not None and t.jour_prevu > aujourdhui:
             t = planifier(t, acteur=user, jour_prevu=aujourdhui, compter_report=False, collecte=ops).tache
@@ -790,7 +793,16 @@ def _message_tranche(choix, t, aujourdhui):
     return f'Prévue {format_jour(t.jour_prevu, aujourdhui)}'
 
 
-def trancher_tache(user, pk, choix, jour=None, *, maintenant=None, aujourdhui=None):
+def _garde_trancher(t, choix, version):
+    """Décision prise sur un écran périmé : rien n'est rouvert ni re-daté. Abandonner une tâche FAITE reste
+    possible depuis un écran à jour (`version` égale)."""
+    if t.statut in OUVERTES:
+        verifier_version(t, version)
+    elif choix != 'abandonner' or version is None or t.lock_version != int(version):
+        raise refus_close(t)
+
+
+def trancher_tache(user, pk, choix, jour=None, *, version=None, maintenant=None, aujourdhui=None):
     """« À revoir » : `aujourdhui`, `garder`, `jour` (une date), `un_jour` (Plus tard) ou `abandonner`.
     `aujourdhui`, `garder` et `jour` posent `reports_tranches = reports` : la question ne revient que
     3 reports plus tard (invariant 4). Un seul geste."""
@@ -799,6 +811,9 @@ def trancher_tache(user, pk, choix, jour=None, *, maintenant=None, aujourdhui=No
     maintenant, aujourdhui = maintenant or timezone.now(), aujourdhui or timezone.localdate()
     with transaction.atomic():
         t = tache_du_compte(user, pk, verrou=True)
+        if choix == 'abandonner' and t.statut == StatutTache.ANNULE:
+            return _deja_close(t)
+        _garde_trancher(t, choix, version)
         ops = []
         if choix == 'abandonner':
             _clore(user, t, StatutTache.ANNULE, maintenant, ops, enfants=False)
@@ -1078,6 +1093,7 @@ MESSAGE_LOT_LONG = '200 au plus.'
 RAISON_INTROUVABLE = 'introuvable'
 RAISON_SOUS_TACHE = 'sous_tache'
 RAISON_CLOSE = 'close'
+RAISON_MODIFIEE = 'modifiee'
 #: Le message du geste d'un lot : (singulier, pluriel) du participe, `{n}` devant.
 MOTS_LOT = {
     'deplacer': ('déplacée', 'déplacées'), 'prioriser': ('priorisée', 'priorisées'),
@@ -1188,6 +1204,8 @@ def _lot_etiqueter(user, t, v, ctx, ops):
 
 
 def _lot_terminer(user, t, v, ctx, ops):
+    if t.statut == StatutTache.ANNULE:
+        return RAISON_CLOSE
     if t.statut != StatutTache.FAIT:
         _terminer_dans(user, t, ctx['maintenant'], ctx['aujourdhui'], ops)
     return None
@@ -1238,9 +1256,18 @@ def _ids_du_lot(ids):
     return ids
 
 
+def _perimee(t, versions):
+    """La raison de refus d'une ligne changée depuis que l'écran l'a lue, sinon `None`."""
+    vue = versions.get(str(t.pk))
+    if vue is None or t.lock_version == vue:
+        return None
+    return RAISON_MODIFIEE if t.statut in OUVERTES else RAISON_CLOSE
+
+
 def _traiter_le_lot(user, action, ids, valeurs, ctx):
     """`(appliquées, refusées, opérations)` : chaque tâche relue sous verrou, puis refusée avec sa raison
-    (`introuvable` : inconnue ou d'un autre compte ; `sous_tache` ; `close`) ou appliquée."""
+    (`introuvable` : inconnue ou d'un autre compte ; `sous_tache` ; `close` ; `modifiee` : changée depuis la version
+    que l'écran envoie) ou appliquée."""
     par_id = {t.pk: t for t in taches_de(user).select_for_update().filter(pk__in=ids)}
     ops, appliquees, refusees = [], [], []
     for pk in ids:
@@ -1248,7 +1275,8 @@ def _traiter_le_lot(user, action, ids, valeurs, ctx):
         if t is not None:
             t.refresh_from_db()
         raison = RAISON_INTROUVABLE if t is None else (
-            None if t.is_deleted else TRAITEMENTS_LOT[action](user, t, valeurs, ctx, ops))
+            None if t.is_deleted else
+            _perimee(t, ctx['versions']) or TRAITEMENTS_LOT[action](user, t, valeurs, ctx, ops))
         if raison is None:
             appliquees.append(pk)
         else:
@@ -1256,7 +1284,7 @@ def _traiter_le_lot(user, action, ids, valeurs, ctx):
     return appliquees, refusees, ops
 
 
-def lot_taches(user, ids, action, valeurs=None, *, maintenant=None, aujourdhui=None):
+def lot_taches(user, ids, action, valeurs=None, *, versions=None, maintenant=None, aujourdhui=None):
     """`POST taches/lot/` : applique `action` à `ids` (≤ 200) en UN geste → `{"appliquees", "refusees",
     "geste_id"}` (`lot.json`). Un id étranger est refusé `introuvable` ; une tâche refusée ne bloque pas
     les autres. Les arguments sont revérifiés AVANT d'écrire quoi que ce soit."""
@@ -1264,7 +1292,8 @@ def lot_taches(user, ids, action, valeurs=None, *, maintenant=None, aujourdhui=N
         raise serializers.ValidationError({'action': [MESSAGE_VALEUR_INCONNUE]})
     ids = _ids_du_lot(ids)
     valeurs = _valeurs_du_lot(user, action, valeurs or {})
-    ctx = {'maintenant': maintenant or timezone.now(), 'aujourdhui': aujourdhui or timezone.localdate()}
+    ctx = {'maintenant': maintenant or timezone.now(), 'aujourdhui': aujourdhui or timezone.localdate(),
+           'versions': versions or {}}
     with transaction.atomic():
         appliquees, refusees, ops = _traiter_le_lot(user, action, ids, valeurs, ctx)
         geste = None

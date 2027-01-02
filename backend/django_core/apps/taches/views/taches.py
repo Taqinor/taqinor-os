@@ -313,7 +313,8 @@ class TacheTrancherVue(APIView):
     @extend_schema(request=TrancherEntreeSerializer, responses=ECRITE)
     def post(self, request, id):
         donnees = lire_corps(TrancherEntreeSerializer, request.data)
-        return _reponse(request, trancher_tache(request.user, id, donnees['choix'], donnees.get('jour')))
+        return _reponse(request, trancher_tache(request.user, id, donnees['choix'], donnees.get('jour'),
+                                                version=donnees.get('lock_version')))
 
 
 class TacheSauterVue(APIView):
@@ -338,7 +339,8 @@ class TacheAttendreVue(APIView):
     def post(self, request, id):
         donnees = lire_corps(AttendreEntreeSerializer, request.data)
         return _reponse(request, attendre_tache(request.user, id, donnees['en_attente_de'],
-                                                donnees.get('relancer_le')))
+                                                donnees.get('relancer_le'),
+                                                version=donnees.get('lock_version')))
 
 
 class TacheRecuVue(APIView):
@@ -425,7 +427,7 @@ class LotVue(IdempotentCreateMixin, APIView):
         donnees = lire_corps(LotEntreeSerializer, request.data)
         return self._avec_idempotence(
             request, lambda: Response(lot_taches(request.user, donnees['ids'], donnees['action'],
-                                                 donnees.get('valeurs'))),
+                                                 donnees.get('valeurs'), versions=donnees.get('versions'))),
             suffixe=f'u{request.user.pk}')
 
 

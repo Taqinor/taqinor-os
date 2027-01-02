@@ -28,6 +28,12 @@ aucun marqueur).
   `version_envoyee()` sous `select_for_update()` dans `planifier(version=…)`. Le front garde la saisie en cours et
   propose « Garder la mienne » (renvoi avec `actuel.lock_version`) ou « Prendre l'autre » (A16-N8). Services partagés
   (lot, rituels, alléger, retour) : `select_for_update()` sans version.
+- **Écran périmé** (deux écrans du même compte) : `trancher/` et `attendre/` acceptent `lock_version` (facultatif),
+  `taches/lot/` accepte `versions` `{"<id>": lock_version}` (ligne changée → refus `modifiee`, ou `close`). Une tâche
+  close ailleurs n'est jamais rouverte ni re-datée : 409 `deja_close` « Déjà faite sur un autre écran. » (ou « Déjà
+  abandonnée… » ; `actuel`, `lock_version`). Le même geste rejoué (`terminer/`, `sauter/`, `recu/`, abandonner une
+  abandonnée) : 200 sans effet, avertissement `{"code":"deja_close","message":…}`. Abandonner une tâche FAITE demande
+  sa `lock_version` courante.
 - **Autres 409** (toujours un `code`) : `nom_pris`, `proposition_expiree`, `autre_compte`, `deja_lie`,
   `effacement_occupe` (`tout-effacer/` : une ligne du compte était verrouillée par une autre écriture plus de
   5 s — `lock_timeout` posé dans la transaction —, ou la suppression a dépassé le `statement_timeout` : la
@@ -2275,7 +2281,7 @@ jour »), compté en UNE requête pour toutes les cartes ; 0 quand il n'y en a p
   vide quand une `raison` est servie ; `erreurs.json` aligné (409 `deja_lie` « Cette activité a déjà sa tâche. »,
   `proposition_expiree` « Cette proposition a expiré. », `autre_compte`, `nom_pris` sans clé `nom`).
 - **Plafonds** : `recherche/` `limite` 25 par défaut, 100 au plus ; `supprimees/` et `gestes/` 200 lignes au plus ;
-  `taches/lot/` 200 ids au plus, raisons de refus `introuvable`, `sous_tache`, `close`.
+  `taches/lot/` 200 ids au plus, raisons de refus `introuvable`, `sous_tache`, `close`, `modifiee`.
 
 ## Révision 3.1
 

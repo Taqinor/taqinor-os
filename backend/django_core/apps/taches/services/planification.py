@@ -25,7 +25,7 @@ from django.http import Http404
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.taches.choix import Moment
+from apps.taches.choix import Moment, StatutTache
 from apps.taches.entrees import MESSAGE_DATE, jour_dans_bornes
 from apps.taches.models.journee import LignePlanJour
 from apps.taches.moteur.gabarits import format_heure, format_jour
@@ -36,6 +36,8 @@ from apps.taches.services.rappels import recalculer_ancres, taire_insistances
 from core.verrou_optimiste import CHAMP_VERSION, CODE_CONFLIT_VERSION, ConflitVersion
 
 MESSAGE_CONFLIT = "Cet enregistrement a été modifié par quelqu'un d'autre depuis son ouverture."
+#: Écran périmé sur une tâche close ailleurs : code et phrase (409, ou avertissement d'un geste sans effet).
+CODE_DEJA_CLOSE = 'deja_close'
 MESSAGE_HEURE_SANS_JOUR = 'Une heure demande un jour prévu.'
 MESSAGE_VALEUR_INCONNUE = 'Valeur inconnue.'
 
@@ -124,6 +126,30 @@ def etat_minimal(tache):
             CHAMP_VERSION: tache.lock_version, 'updated_at': iso(tache.updated_at)}
 
 
+def phrase_close(t):
+    return f"Déjà {'faite' if t.statut == StatutTache.FAIT else 'abandonnée'} sur un autre écran."
+
+
+def _conflit(t, code, message):
+    exc = ConflitVersion({'detail': message, 'code': code, CHAMP_VERSION: t.lock_version, 'actuel': etat_minimal(t)})
+    exc.tache = t
+    return exc
+
+
+def refus_close(t):
+    return _conflit(t, CODE_DEJA_CLOSE, phrase_close(t))
+
+
+def verifier_version(t, version):
+    """Refuse une écriture partie d'une version périmée de `t` (verrouillée) : `deja_close` si elle a été close
+    entre-temps, `conflit_version` sinon. Sans version (ancien appel), rien n'est comparé."""
+    if version is None or t.lock_version == int(version):
+        return
+    if t.statut in (StatutTache.FAIT, StatutTache.ANNULE):
+        raise refus_close(t)
+    raise _conflit(t, CODE_CONFLIT_VERSION, MESSAGE_CONFLIT)
+
+
 def _verrouiller(acteur, tache, version):
     """La tâche de `acteur` relue SOUS VERROU (404 si elle n'est pas à lui ou plus vivante) ; la
     version envoyée est comparée sous ce verrou (409 `conflit_version`)."""
@@ -131,11 +157,7 @@ def _verrouiller(acteur, tache, version):
     t = taches_de(acteur).select_for_update().filter(pk=pk).first()
     if t is None:
         raise Http404('Introuvable.')
-    if version is not None and t.lock_version != int(version):
-        exc = ConflitVersion({'detail': MESSAGE_CONFLIT, 'code': CODE_CONFLIT_VERSION,
-                              CHAMP_VERSION: t.lock_version, 'actuel': etat_minimal(t)})
-        exc.tache = t
-        raise exc
+    verifier_version(t, version)
     return t
 
 
