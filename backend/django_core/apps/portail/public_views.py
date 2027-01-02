@@ -193,4 +193,4 @@ def verifier_invitation_portail_public(request):
     page = services.invitation_ouverte(corps.validated_data['token'])
     if page is None:
         return Response({'detail': INVITATION_MORTE}, status=status.HTTP_404_NOT_FOUND)
-    return Response(page)
+    return Response({'marque': page['marque'], 'langue': page['langue']})

@@ -24,8 +24,7 @@ from apps.parametres import envois_clients
 from apps.parametres.models_email import EmailTemplate
 from erp_agentique.celery import app
 
-#: Tâches qui n'écrivent jamais d'elles-mêmes au client (ménage, calculs, avis à
-#: l'équipe, lien de mot de passe demandé par la personne elle-même).
+#: Tâches qui n'écrivent jamais au client (ménage, calculs, avis à l'équipe).
 TACHES_SANS_CLIENT = frozenset("""
 adminops.cloner_sandbox adminops.perimer_demandes_impersonation
 adminops.purger_config_packages_anciens adminops.purger_evenements_usage
@@ -44,7 +43,6 @@ adsengine.run_reward_divergence_check adsengine.sync_breakdowns_weekly
 adsengine.sync_insights_daily adsengine.veille_etape
 adsengine.watch_graph_version_eol
 authentication.desactiver_comptes_dormants
-authentication.envoyer_lien_mot_de_passe
 authentication.purger_societes_demo_expirees
 authentication.seed_demo_company_wizard
 calepinage.balayer calepinage.calculer calepinage.juger_simulations
@@ -78,8 +76,8 @@ installations.meteo_planning_j3 installations.purger_demandes_achat_brouillon
 installations.purger_positions_gps installations.relancer_rfq_en_attente
 installations.signaler_interruptions_gps
 monitoring.balayage_quotidien
-notifications.envoyer_apres_retouches
-notifications.daily_digest notifications.purge_notifications_anciennes
+notifications.daily_digest notifications.envoyer_apres_retouches
+notifications.purge_notifications_anciennes
 notifications.rappel_fetes_mobiles notifications.reveiller_snoozes
 notifications.sweep_daily notifications.sweep_hot_leads
 notifications.weekly_digest

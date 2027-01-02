@@ -14,6 +14,8 @@ from django.db import transaction
 from django.db.models.signals import post_save
 from django.utils import timezone
 
+from core.events import abonne_best_effort
+
 from .types_evenements import EventType as E
 
 logger = logging.getLogger(__name__)
@@ -113,6 +115,7 @@ def devis_tranche(sender, instance, created, update_fields=None, **kwargs):
                 DEVIS_EN_ATTENTE | {E.DEVIS_EXPIRED})
 
 
+@abonne_best_effort
 def facture_reglee(sender, instance, company, **kwargs):
     classer(company, [f'facture:{instance.pk}'], {E.FACTURE_OVERDUE})
 

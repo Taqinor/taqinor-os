@@ -117,7 +117,7 @@ def _creer(acteur, tache, *, heure, jour, ancre, decalage_jours, source, refuser
     jour = _jour_du_rappel(t, _jour(jour), ancre or '', decalage_jours or 0)
     minute = timezone.now().replace(second=0, microsecond=0)
     if refuser_passe and timezone.make_aware(datetime.datetime.combine(jour, heure)) < minute:
-        raise serializers.ValidationError({'jour': ['Ce moment est passé.']})
+        raise refus_etat({'jour': ['Ce moment est passé.']})  # l'heure qu'il est : 409
     reglages = _verifier_plafonds(acteur, t)
     rappel = Rappel.objects.create(
         company_id=acteur.company_id, proprietaire=acteur, tache=t, ancre=ancre or '',

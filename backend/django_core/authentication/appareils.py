@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.settings import api_settings
 
+from .permissions import IsAuthenticatedInterne
 from .serializers import UserSessionSerializer
 from .views import SessionListView
 
@@ -52,6 +53,8 @@ class MesAppareilsView(SessionListView):
     prolongation : une séance plus ancienne est déjà fermée, même si personne
     ne l'a révoquée. Celle de l'appareil courant est toujours montrée."""
     serializer_class = MonAppareilSerializer
+    #: Écran de l'application interne seulement : fermé au compte portail.
+    permission_classes = [IsAuthenticatedInterne]
 
     def get_queryset(self):
         debut = timezone.now() - api_settings.REFRESH_TOKEN_LIFETIME

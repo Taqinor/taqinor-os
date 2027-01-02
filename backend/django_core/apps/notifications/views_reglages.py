@@ -1,5 +1,6 @@
 """Les réglages de notification d'une personne, hors la liste par type."""
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import (
+    extend_schema, extend_schema_field, inline_serializer)
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes)
@@ -13,13 +14,18 @@ from . import envois, heures
 _HEURE = {'format': '%H:%M', 'input_formats': ['%H:%M']}
 
 
+@extend_schema_field({'type': 'string', 'pattern': r'^\d{2}:\d{2}$'})
+class _Heure(serializers.TimeField):
+    """« HH:MM » en lecture comme en écriture, et publié comme tel."""
+
+
 class MesHeuresSerializer(serializers.Serializer):
     """Sans heures : celles de la société."""
-    debut = serializers.TimeField(required=False, allow_null=True, **_HEURE)
-    fin = serializers.TimeField(required=False, allow_null=True, **_HEURE)
+    debut = _Heure(required=False, allow_null=True, **_HEURE)
+    fin = _Heure(required=False, allow_null=True, **_HEURE)
     personnelles = serializers.BooleanField(read_only=True)
-    societe_debut = serializers.TimeField(read_only=True, **_HEURE)
-    societe_fin = serializers.TimeField(read_only=True, **_HEURE)
+    societe_debut = _Heure(read_only=True, **_HEURE)
+    societe_fin = _Heure(read_only=True, **_HEURE)
 
 
 @extend_schema(
@@ -36,7 +42,11 @@ def mes_heures(request):
     user, company = request.user, request.user.company
     if request.method == 'PUT':
         corps = MesHeuresSerializer(data=request.data)
-        corps.is_valid(raise_exception=True)
+        if not corps.is_valid():
+            # La forme publiée du refus porte toujours un ``detail``.
+            return Response(
+                {'detail': 'Saisissez les heures au format HH:MM.', **corps.errors},
+                status=status.HTTP_400_BAD_REQUEST)
         refus = heures.regler(user, company, **corps.validated_data)
         if refus:
             return Response(

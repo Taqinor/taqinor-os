@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5633, operations: 8521, components: 4408}
+counts: {paths: 5625, operations: 8515, components: 4409}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1593,6 +1593,8 @@ operations:
 - patch /api/django/ged/partages/{id}/ -> django_ged_partages_partial_update
 - put /api/django/ged/partages/{id}/ -> django_ged_partages_update
 - post /api/django/ged/partages/{id}/revoquer/ -> django_ged_partages_revoquer_create
+- get /api/django/ged/pieces/ -> django_ged_pieces_list
+- get /api/django/ged/pieces/recherche/ -> django_ged_pieces_recherche_retrieve
 - get /api/django/ged/planifications/ -> django_ged_planifications_list
 - post /api/django/ged/planifications/ -> django_ged_planifications_create
 - delete /api/django/ged/planifications/{id}/ -> django_ged_planifications_destroy
@@ -1690,6 +1692,8 @@ operations:
 - get /api/django/ged/versions/{id}/ -> django_ged_versions_retrieve
 - get /api/django/ged/versions/{id}/apercu/ -> django_ged_versions_apercu_retrieve
 - get /api/django/ged/versions/{id}/pages/ -> django_ged_versions_pages_retrieve
+- get /api/django/ged/vignettes/document/{id}/ -> django_ged_vignettes_document_retrieve
+- get /api/django/ged/vignettes/piece/{id}/ -> django_ged_vignettes_piece_retrieve
 - get /api/django/ged/vues/ -> django_ged_vues_list
 - post /api/django/ged/vues/ -> django_ged_vues_create
 - delete /api/django/ged/vues/{id}/ -> django_ged_vues_destroy
@@ -2482,12 +2486,16 @@ operations:
 - get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
 - get /api/django/notifications/calendar/check/ -> django_notifications_calendar_check_retrieve
+- post /api/django/notifications/essai/ -> django_notifications_essai_create
+- post /api/django/notifications/etat-canaux/ -> django_notifications_etat_canaux_create
 - get /api/django/notifications/holidays/ -> django_notifications_holidays_list
 - post /api/django/notifications/holidays/ -> django_notifications_holidays_create
 - delete /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_destroy
 - get /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_retrieve
 - patch /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_partial_update
 - put /api/django/notifications/holidays/{id}/ -> django_notifications_holidays_update
+- get /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_retrieve
+- put /api/django/notifications/mes-heures/ -> django_notifications_mes_heures_update
 - get /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_list
 - post /api/django/notifications/messages-accueil/ -> django_notifications_messages_accueil_create
 - get /api/django/notifications/messages-accueil/a-lire/ -> django_notifications_messages_accueil_a_lire_retrieve
@@ -2507,6 +2515,7 @@ operations:
 - post /api/django/notifications/notifications/{id}/terminer/ -> django_notifications_notifications_terminer_create
 - post /api/django/notifications/notifications/{id}/unread/ -> django_notifications_notifications_unread_create
 - get /api/django/notifications/preferences/ -> django_notifications_preferences_list
+- post /api/django/notifications/preferences/lot/ -> django_notifications_preferences_lot_create
 - patch /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_partial_update
 - put /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_update
 - post /api/django/notifications/push/subscribe/ -> django_notifications_push_subscribe_create
@@ -5889,6 +5898,8 @@ operations:
 - patch /api/v1/ged/partages/{id}/ -> v1_ged_partages_partial_update
 - put /api/v1/ged/partages/{id}/ -> v1_ged_partages_update
 - post /api/v1/ged/partages/{id}/revoquer/ -> v1_ged_partages_revoquer_create
+- get /api/v1/ged/pieces/ -> v1_ged_pieces_list
+- get /api/v1/ged/pieces/recherche/ -> v1_ged_pieces_recherche_retrieve
 - get /api/v1/ged/planifications/ -> v1_ged_planifications_list
 - post /api/v1/ged/planifications/ -> v1_ged_planifications_create
 - delete /api/v1/ged/planifications/{id}/ -> v1_ged_planifications_destroy
@@ -5986,6 +5997,8 @@ operations:
 - get /api/v1/ged/versions/{id}/ -> v1_ged_versions_retrieve
 - get /api/v1/ged/versions/{id}/apercu/ -> v1_ged_versions_apercu_retrieve
 - get /api/v1/ged/versions/{id}/pages/ -> v1_ged_versions_pages_retrieve
+- get /api/v1/ged/vignettes/document/{id}/ -> v1_ged_vignettes_document_retrieve
+- get /api/v1/ged/vignettes/piece/{id}/ -> v1_ged_vignettes_piece_retrieve
 - get /api/v1/ged/vues/ -> v1_ged_vues_list
 - post /api/v1/ged/vues/ -> v1_ged_vues_create
 - delete /api/v1/ged/vues/{id}/ -> v1_ged_vues_destroy
@@ -6778,12 +6791,16 @@ operations:
 - get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
 - get /api/v1/notifications/calendar/check/ -> v1_notifications_calendar_check_retrieve
+- post /api/v1/notifications/essai/ -> v1_notifications_essai_create
+- post /api/v1/notifications/etat-canaux/ -> v1_notifications_etat_canaux_create
 - get /api/v1/notifications/holidays/ -> v1_notifications_holidays_list
 - post /api/v1/notifications/holidays/ -> v1_notifications_holidays_create
 - delete /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_destroy
 - get /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_retrieve
 - patch /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_partial_update
 - put /api/v1/notifications/holidays/{id}/ -> v1_notifications_holidays_update
+- get /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_retrieve
+- put /api/v1/notifications/mes-heures/ -> v1_notifications_mes_heures_update
 - get /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_list
 - post /api/v1/notifications/messages-accueil/ -> v1_notifications_messages_accueil_create
 - get /api/v1/notifications/messages-accueil/a-lire/ -> v1_notifications_messages_accueil_a_lire_retrieve
@@ -6803,6 +6820,7 @@ operations:
 - post /api/v1/notifications/notifications/{id}/terminer/ -> v1_notifications_notifications_terminer_create
 - post /api/v1/notifications/notifications/{id}/unread/ -> v1_notifications_notifications_unread_create
 - get /api/v1/notifications/preferences/ -> v1_notifications_preferences_list
+- post /api/v1/notifications/preferences/lot/ -> v1_notifications_preferences_lot_create
 - patch /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_partial_update
 - put /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_update
 - post /api/v1/notifications/push/subscribe/ -> v1_notifications_push_subscribe_create
@@ -8839,6 +8857,8 @@ query_params:
   get /api/django/ged/mes-recents/: limit
   get /api/django/ged/modeles-document/: actif ordering page page_size search
   get /api/django/ged/partages/: actif document ordering page page_size
+  get /api/django/ged/pieces/: id model
+  get /api/django/ged/pieces/recherche/: client depuis jusqua q tag type
   get /api/django/ged/planifications/: document ordering page page_size
   get /api/django/ged/politiques-retention/: actif ordering page page_size search
   get /api/django/ged/politiques-retention/echus/: ordering search
@@ -9020,7 +9040,7 @@ query_params:
   get /api/django/notifications/calendar/check/: date
   get /api/django/notifications/holidays/: ordering page page_size search year
   get /api/django/notifications/messages-accueil/: ordering page page_size search
-  get /api/django/notifications/notifications/: ordering page page_size search unread vue
+  get /api/django/notifications/notifications/: avant page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
@@ -9719,6 +9739,8 @@ query_params:
   get /api/v1/ged/mes-recents/: limit
   get /api/v1/ged/modeles-document/: actif ordering page page_size search
   get /api/v1/ged/partages/: actif document ordering page page_size
+  get /api/v1/ged/pieces/: id model
+  get /api/v1/ged/pieces/recherche/: client depuis jusqua q tag type
   get /api/v1/ged/planifications/: document ordering page page_size
   get /api/v1/ged/politiques-retention/: actif ordering page page_size search
   get /api/v1/ged/politiques-retention/echus/: ordering search
@@ -9900,7 +9922,7 @@ query_params:
   get /api/v1/notifications/calendar/check/: date
   get /api/v1/notifications/holidays/: ordering page page_size search year
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
-  get /api/v1/notifications/notifications/: ordering page page_size search unread vue
+  get /api/v1/notifications/notifications/: avant page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
@@ -10972,7 +10994,7 @@ components:
 - ChoisirKitRequeteRequest
 - ChoisirMotDePasseReponse
 - ChoisirMotDePasseRequeteRequest
-- Choix521Enum
+- ChoixEnum
 - ChoixPhotosRequeteRequest
 - CibleTypeEnum
 - CiviliteEnum
@@ -11604,7 +11626,11 @@ components:
 - ErreurRelanceWhatsappAssistant
 - ErreurReponseDatePose
 - ErreurTailleAssistant
+- EssaiCanalEnum
 - EssaiEmail
+- EssaiRequest
+- EssaiResultat
+- EssaiResultatEtatEnum
 - EtapeApprobationAchat
 - EtapeAssemblage
 - EtapeAssemblageRequest
@@ -11613,6 +11639,7 @@ components:
 - EtapePlanActivite
 - EtapePlanActiviteRequest
 - EtatActePublic
+- EtatCanaux
 - EtatConstateEnum
 - EtatDuLienReponse
 - EtatDuLienReponseEtatEnum
@@ -11874,6 +11901,7 @@ components:
 - GedProlongerCorpsRequest
 - GedPublicDetail
 - GedQuotaEtat
+- GedRecherchePieces
 - GedRechercheSemantiqueReponse
 - GedScanLotCorpsRequest
 - GedScanLotReponse
@@ -12177,6 +12205,9 @@ components:
 - MesDocumentsPortailLigneRequest
 - MesFacturesPortailLigne
 - MesFacturesPortailListe
+- MesHeures
+- MesHeuresRefusees
+- MesHeuresRequest
 - MesLivraisonsPortail
 - MesLivraisonsPortailArticle
 - MesLivraisonsPortailLigne
@@ -12361,6 +12392,7 @@ components:
 - OrdresDepuisDevisRequeteRequest
 - Organisation
 - OrientationEnum
+- OrigineDePiece
 - OrigineQuantiteEnum
 - OuiNonEnum
 - OutboxEvent
@@ -13164,6 +13196,8 @@ components:
 - PickListRequest
 - PickListStatutEnum
 - PieceConsommee
+- PieceFiche
+- PieceFicheSourceEnum
 - PieceRetiree
 - PieceRetireeDestinationEnum
 - PieceRetireeOperationEnum
@@ -13648,7 +13682,6 @@ components:
 - ReserveStatutEnum
 - ReserverSerieRequeteRequest
 - ResetDemoReponse
-- ResolutionConflitChoixEnum
 - ResolutionConflitReponse
 - ResolutionConflitRequest
 - ResoudreReserveRequeteRequest
@@ -14646,6 +14679,7 @@ components:
 - _Equipe
 - _Etape
 - _EtapeCleEnum
+- _EtatCanauxRequest
 - _Fait
 - _Import
 - _ImportAnnule
@@ -14656,5 +14690,8 @@ components:
 - _Lieux
 - _LigneACorriger
 - _LigneServie
+- _ReglageEventTypeEnum
+- _ReglageRequest
+- _ReglagesRequest
 - _ResoudreRequeteRequest
 - _TransitionRequeteRequest
