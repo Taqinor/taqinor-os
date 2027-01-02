@@ -36,7 +36,7 @@ export default function CompteurScripts({ jours }) {
     <Piece className="cs-bloc cs-bloc--equipe" data-testid="controle-scripts">
       <header className="cs-carte__tete"><h2 className="cs-carte__titre">Script d’appel</h2></header>
       <p className="cs-controle__nom">{depuis ? `Compté depuis le ${leJour(depuis)}, sans classer les personnes.` : 'Sans classer les personnes.'}</p>
-      {!etat && <p role="status" className="text-sm">Chargement des compteurs…</p>}
+      {!etat && <p className="text-sm">Chargement des compteurs…</p>}
       {etat?.panne && (
         <BlocPanne onReessayer={() => { setLu(null); setTentative((t) => t + 1) }}>Les compteurs du script ne sont pas arrivés.</BlocPanne>
       )}

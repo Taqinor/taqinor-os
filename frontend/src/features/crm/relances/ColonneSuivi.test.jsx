@@ -964,3 +964,41 @@ describe('La pièce Contrôle en page entière', () => {
     })
   })
 })
+
+describe('L5S-190 — le compteur du script d’appel', () => {
+  const CONTROLE = exempleContrat('crm', 'controle_suivi')
+  const bloc = () => screen.getByTestId('controle-scripts')
+  const page = async () => {
+    const vue = render(<MemoryRouter><ControleSuiviPanel pleine /></MemoryRouter>)
+    await screen.findByTestId('controle-page')
+    return vue
+  }
+  let compteurs
+  beforeEach(() => {
+    crmApi.getControleSuivi.mockResolvedValue({ data: CONTROLE })
+    compteurs = vi.spyOn(suiviApi, 'compteursScripts').mockResolvedValue({ data: { scripts: [] } })
+  })
+  afterEach(() => { cleanup(); compteurs.mockRestore() })
+
+  it('vide, puis plein : par script, sans aucun nom de personne ; un nombre absent se dit', async () => {
+    const vue = await page()
+    await waitFor(() => expect(bloc()).toHaveTextContent('Aucune ouverture de script sur la période.'))
+    expect(compteurs).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+    vue.unmount()
+    compteurs.mockResolvedValue({
+      data: { scripts: [{ script_cle: 'cle_a', ouvertures: 12, appels_avec_script: 1 }, { script_cle: 'cle_b', ouvertures: 2 }] },
+    })
+    await page()
+    await waitFor(() => expect(bloc()).toHaveTextContent('12 ouvertures · 1 appel noté script ouvert'))
+    expect(bloc()).toHaveTextContent('2 ouvertures · appels notés script ouvert : donnée absente')
+    for (const { nom } of CONTROLE.commerciaux) expect(bloc()).not.toHaveTextContent(nom)
+  })
+
+  it('panne : elle se dit, « Réessayer » relit', async () => {
+    compteurs.mockRejectedValueOnce(new Error('réseau'))
+    await page()
+    await waitFor(() => expect(bloc()).toHaveTextContent('Les compteurs du script ne sont pas arrivés.'))
+    fireEvent.click(within(bloc()).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(bloc()).toHaveTextContent('Aucune ouverture de script sur la période.'))
+  })
+})
