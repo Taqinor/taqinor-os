@@ -77,6 +77,8 @@ ROUTES_SONDEES = {
     # ADEV148 (relecture E4 M4) — « Mettre à jour » un brouillon sur la
     # conception (``<devis_id>``) : portée ``leads_visibles``, 404 avant tout.
     'devis-mettre-a-jour-conception',
+    # L5V-601 — page « À faire » : factures et devis dans la portée du lecteur.
+    'ventes-a-faire',
 }
 
 #: Routes sondées dont la fuite est CONNUE et portée par une tâche ouverte :

@@ -41,7 +41,7 @@ describe('menu Ventes sur ordinateur', () => {
     monter(<Sidebar />, '/ventes/devis')
     const nav = screen.getByRole('navigation', { name: /Navigation/ })
     expect(libelles(nav)).toEqual(COURANTS)
-    expect(await within(nav).findByLabelText('11 choses à faire')).toHaveTextContent('11')
+    expect(await within(nav).findByLabelText('12 choses à faire')).toHaveTextContent('12')
     const plus = within(nav).getByRole('button', { name: 'Plus' })
     expect(plus).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(plus)
@@ -77,10 +77,10 @@ describe('menu Ventes sur ordinateur', () => {
 })
 
 describe('menu Ventes au téléphone', () => {
-  it('« À faire (11) », Devis, Factures, puis « Plus » ouvre le reste', async () => {
+  it('« À faire (12) », Devis, Factures, puis « Plus » ouvre le reste', async () => {
     monter(<BottomTabBar />, '/ventes/a-faire')
-    expect(await screen.findByText('À faire (11)')).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Apps', 'À faire (11)', 'Devis', 'Factures'])
+    expect(await screen.findByText('À faire (12)')).toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Apps', 'À faire (12)', 'Devis', 'Factures'])
     await userEvent.click(screen.getByRole('button', { name: /Plus de sections/ }))
     const tiroir = screen.getByRole('dialog')
     expect(libelles(tiroir)).toEqual([...COURANTS.slice(3), ...PEU_SERVIS])
