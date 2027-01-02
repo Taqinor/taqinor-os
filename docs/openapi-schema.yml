@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5625, operations: 8515, components: 4409}
+counts: {paths: 5633, operations: 8525, components: 4420}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -483,6 +483,7 @@ operations:
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - get /api/django/auth/mes-appareils/ -> django_auth_mes_appareils_list
+- post /api/django/auth/mes-appareils/deconnecter/ -> django_auth_mes_appareils_deconnecter_create
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
 - post /api/django/auth/mot-de-passe-oublie/ -> django_auth_mot_de_passe_oublie_create
 - post /api/django/auth/mot-de-passe-oublie/choisir/ -> django_auth_mot_de_passe_oublie_choisir_create
@@ -2476,6 +2477,7 @@ operations:
 - get /api/django/monitoring/warranties/{id}/status/ -> django_monitoring_warranties_status_retrieve
 - get /api/django/notifications/annonces/ -> django_notifications_annonces_list
 - post /api/django/notifications/annonces/ -> django_notifications_annonces_create
+- get /api/django/notifications/annonces/cibles/ -> django_notifications_annonces_cibles_retrieve
 - delete /api/django/notifications/annonces/{id}/ -> django_notifications_annonces_destroy
 - get /api/django/notifications/annonces/{id}/ -> django_notifications_annonces_retrieve
 - patch /api/django/notifications/annonces/{id}/ -> django_notifications_annonces_partial_update
@@ -2486,6 +2488,9 @@ operations:
 - get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
 - get /api/django/notifications/calendar/check/ -> django_notifications_calendar_check_retrieve
+- get /api/django/notifications/chiffres/ -> django_notifications_chiffres_list
+- get /api/django/notifications/defauts-role/ -> django_notifications_defauts_role_retrieve
+- post /api/django/notifications/defauts-role/ -> django_notifications_defauts_role_create
 - post /api/django/notifications/essai/ -> django_notifications_essai_create
 - post /api/django/notifications/etat-canaux/ -> django_notifications_etat_canaux_create
 - get /api/django/notifications/holidays/ -> django_notifications_holidays_list
@@ -4788,6 +4793,7 @@ operations:
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - get /api/v1/auth/mes-appareils/ -> v1_auth_mes_appareils_list
+- post /api/v1/auth/mes-appareils/deconnecter/ -> v1_auth_mes_appareils_deconnecter_create
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
 - post /api/v1/auth/mot-de-passe-oublie/ -> v1_auth_mot_de_passe_oublie_create
 - post /api/v1/auth/mot-de-passe-oublie/choisir/ -> v1_auth_mot_de_passe_oublie_choisir_create
@@ -6781,6 +6787,7 @@ operations:
 - get /api/v1/monitoring/warranties/{id}/status/ -> v1_monitoring_warranties_status_retrieve
 - get /api/v1/notifications/annonces/ -> v1_notifications_annonces_list
 - post /api/v1/notifications/annonces/ -> v1_notifications_annonces_create
+- get /api/v1/notifications/annonces/cibles/ -> v1_notifications_annonces_cibles_retrieve
 - delete /api/v1/notifications/annonces/{id}/ -> v1_notifications_annonces_destroy
 - get /api/v1/notifications/annonces/{id}/ -> v1_notifications_annonces_retrieve
 - patch /api/v1/notifications/annonces/{id}/ -> v1_notifications_annonces_partial_update
@@ -6791,6 +6798,9 @@ operations:
 - get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
 - get /api/v1/notifications/calendar/check/ -> v1_notifications_calendar_check_retrieve
+- get /api/v1/notifications/chiffres/ -> v1_notifications_chiffres_list
+- get /api/v1/notifications/defauts-role/ -> v1_notifications_defauts_role_retrieve
+- post /api/v1/notifications/defauts-role/ -> v1_notifications_defauts_role_create
 - post /api/v1/notifications/essai/ -> v1_notifications_essai_create
 - post /api/v1/notifications/etat-canaux/ -> v1_notifications_etat_canaux_create
 - get /api/v1/notifications/holidays/ -> v1_notifications_holidays_list
@@ -9038,6 +9048,7 @@ query_params:
   get /api/django/monitoring/warranties/{id}/status/: year
   get /api/django/notifications/annonces/: active epinglee ordering page page_size search
   get /api/django/notifications/calendar/check/: date
+  get /api/django/notifications/defauts-role/: role
   get /api/django/notifications/holidays/: ordering page page_size search year
   get /api/django/notifications/messages-accueil/: ordering page page_size search
   get /api/django/notifications/notifications/: avant ordering page page_size search unread vue
@@ -9920,6 +9931,7 @@ query_params:
   get /api/v1/monitoring/warranties/{id}/status/: year
   get /api/v1/notifications/annonces/: active epinglee ordering page page_size search
   get /api/v1/notifications/calendar/check/: date
+  get /api/v1/notifications/defauts-role/: role
   get /api/v1/notifications/holidays/: ordering page page_size search year
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
   get /api/v1/notifications/notifications/: avant ordering page page_size search unread vue
@@ -10541,6 +10553,7 @@ components:
 - AppareilEquipe
 - AppareilEquipeCeNavigateurRequestRequest
 - AppareilEquipeRequest
+- AppareilsDeconnectes
 - AppelCommande
 - AppelCommandeRequest
 - AppliesToEnum
@@ -10991,12 +11004,16 @@ components:
 - ChecklistPhotoRequeteRequest
 - ChecklistTemplate
 - ChecklistTemplateRequest
+- ChiffresNotification
 - ChoisirKitRequeteRequest
 - ChoisirMotDePasseReponse
 - ChoisirMotDePasseRequeteRequest
 - ChoixEnum
 - ChoixPhotosRequeteRequest
+- CiblePersonne
+- CibleRole
 - CibleTypeEnum
+- CiblesAnnonce
 - CiviliteEnum
 - ClasseAbcEnum
 - ClasseAbcPlanComptageTournantEnum
@@ -11299,6 +11316,8 @@ components:
 - DeclarerConsommationCorpsRequest
 - DeclarerRebutRequeteRequest
 - DeclencheurEnum
+- DeconnecterRequest
+- DefautsNotificationRole
 - Defi
 - DefiRequest
 - DegradedModeEntree
@@ -13728,9 +13747,11 @@ components:
 - RoleAutoCompositionEnum
 - RoleCiEnum
 - RoleComposantFixationEnum
+- RoleInconnu
 - RoleLegacyEnum
 - RolePerimetreEnum
 - RolePompageEnum
+- RoleReglable
 - RoleRequest
 - RoleSignataire
 - RoleSignataireRequest
@@ -13870,6 +13891,7 @@ components:
 - SchemaUnifilaireJson
 - SchemaUnifilaireRequestRequest
 - ScopesEnum
+- SeanceCouranteInconnue
 - SearchGlobalSearchReponse
 - SearchNotificationsReponse
 - SearchSuggestReponse
@@ -14674,6 +14696,7 @@ components:
 - _CorpsImportRequest
 - _DecisionGabaritRequest
 - _DecisionGabaritStatutApprobationEnum
+- _DefautsRoleRequest
 - _Demarrage
 - _DernierComptage
 - _Equipe
