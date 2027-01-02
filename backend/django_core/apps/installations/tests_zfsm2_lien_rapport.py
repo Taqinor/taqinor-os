@@ -176,7 +176,7 @@ class TestLienRapportToken(TestCase):
         d'elle ; un lien refusé n'en dit rien (D-CHL5-16)."""
         from apps.parametres.models import CompanyProfile
         CompanyProfile.objects.update_or_create(
-            company=self.company, defaults={'nom': 'Solaire Essai', 'telephone': '0522000000', 'adresse': None})
+            company=self.company, defaults={'nom': 'Solaire Essai', 'telephone': '0522000000'})
         token = self.interv.ensure_lien_rapport_token()
         resp = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/')
         self.assertEqual(resp.status_code, 200, resp.content)
