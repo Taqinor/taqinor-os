@@ -12,7 +12,6 @@ Rien n'est envoyé au client. Résoudre, clôturer ou annuler un ticket met fin
 """
 from django.db import transaction
 from django.utils import timezone
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -30,8 +29,10 @@ CHAMPS = (
 _CLIENT = Ticket.AttenteMotif.CLIENT
 
 
-# Texte au schéma : la liste fermée y porte déjà le nom du champ du modèle.
-@extend_schema_field(OpenApiTypes.STR)
+# Motif au schéma, pas ``enum`` : la liste fermée y porte déjà le nom du champ du
+# modèle. Sans lui, le schéma promettait un texte libre que la vue refuse (400).
+@extend_schema_field({'type': 'string', 'pattern': (
+    '^(%s)$' % '|'.join(Ticket.AttenteMotif.values))})
 class _Motif(serializers.ChoiceField):
     pass
 

@@ -279,6 +279,22 @@ class D5AttenteMotifTest(TestCase):
         self.assertIsNone(self.ticket.attente_motif)
         self.assertFalse(self.ticket.en_attente_client)
 
+    def test_le_schema_publie_les_seuls_motifs_acceptes(self):
+        """api-fuzz-pr 02/01 : un texte libre était promis, ``''`` répondait 400."""
+        import re
+
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+
+        from apps.sav import urls as sav_urls
+        schema = SchemaGenerator(patterns=[
+            path('api/django/sav/', include(sav_urls))]).get_schema(request=None, public=True)
+        motif = schema['components']['schemas']['MiseEnAttenteRequeteRequest']['properties']['motif']
+        for valeur in Ticket.AttenteMotif.values:
+            self.assertRegex(valeur, motif['pattern'])
+        for valeur in ('', 'autre', 'clients'):
+            self.assertIsNone(re.search(motif['pattern'], valeur), valeur)
+
     def test_geste_juge_l_etat_a_jour_sous_verrou(self):
         from apps.sav import attente
         perime = Ticket.objects.get(pk=self.ticket.pk)
