@@ -23,6 +23,10 @@ const signatureLignes = (ls) => JSON.stringify(ls.map((l) => [
 const CHAMPS_DU_DEVIS = ['input:not([role="combobox"])', 'textarea', 'select']
   .map((champ) => `#gen-form ${champ}:not([aria-hidden])`).join(', ')
 
+// Un état posé PENDANT la capture est rendu par le navigateur avant que le champ n'ait reçu sa frappe : React y remettait
+// l'ancienne valeur et la première touche était perdue (« 2600 » tapé sur 1700 donnait 1700600). Il attend donc la fin.
+const apresLEvenement = (faire) => { setTimeout(faire, 0) }
+
 export function useBrouillonEcran(ctx) {
   const {
     editId, leadId, clientId, dateValidite, scenario, recommendedChoice, note, fHiver, fEte,
@@ -169,7 +173,7 @@ export function useBrouillonEcran(ctx) {
       // Compte : une frappe dans un champ, ou un bouton du formulaire (« Auto-remplir », « + Ligne », une liste).
       const surSaisie = (e) => {
         const cible = e.target
-        if (e.type === 'click' ? cible?.closest?.('#gen-form button') : cible?.matches?.(CHAMPS_DU_DEVIS)) setGesteSur('creation')
+        if (e.type === 'click' ? cible?.closest?.('#gen-form button') : cible?.matches?.(CHAMPS_DU_DEVIS)) apresLEvenement(() => setGesteSur('creation'))
       }
       const gestes = ['input', 'change', 'click']
       gestes.forEach((nom) => document.addEventListener(nom, surSaisie, { capture: true }))
@@ -185,9 +189,9 @@ export function useBrouillonEcran(ctx) {
     // dite « non enregistrée », jamais gardée sur l'appareil. La référence se fige donc à l'écran d'avant la frappe.
     const surFrappe = (e) => {
       if (referenceFigeeRef.current || Date.now() >= captureReferenceJusqua.current || !e.target?.matches?.(CHAMPS_DU_DEVIS)) return
-      setReferenceEcran(snapshotRef.current)
-      setGesteSur(editId)
+      const avant = snapshotRef.current
       referenceFigeeRef.current = true
+      apresLEvenement(() => { setReferenceEcran(avant); setGesteSur(editId) })
     }
     const frappes = ['input', 'change']
     frappes.forEach((nom) => document.addEventListener(nom, surFrappe, { capture: true }))

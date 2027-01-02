@@ -115,6 +115,14 @@ test('BRANCHE ÉCHEC — un échec NON ATTRIBUABLE à un corps est traité comme
   assert.equal(d.raison, 'echec-perime')
 })
 
+test('D1 — échec du corps COURANT avec les chiffres d’un AUTRE corps gardés à l’écran : refus dit, jamais une attente sans fin', () => {
+  const d = decisionSizing({
+    attente: true, donnees: { dimensionnement: { recommandation: RECO } }, erreur: 'délai dépassé',
+    cleServie: 'rangee', cleErreur: CORPS, cleCourante: CORPS,
+  })
+  assert.deepEqual(d, { action: 'refuser', motif: 'délai dépassé' })
+})
+
 test('les DEUX branches redeviennent consommables dès que la clé concorde', () => {
   assert.equal(
     surLeCorpsAffiche({ donnees: { dimensionnement: { recommandation: RECO } } }).action,

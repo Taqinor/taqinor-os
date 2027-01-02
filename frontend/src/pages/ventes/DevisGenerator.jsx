@@ -929,7 +929,7 @@ function EcranDevis({
     facturesSaisies, facturesLues, moisNonSaisis, leadsListe,
     selectedLead, typeLeadEffectif, marcheSegment,
     bandeauSegment, rappelIce, rappelIceAcceptation, changerTypeLead, roi,
-    villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees,
+    villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees, conseilMoteur,
     etudeHoraireChargement, etudeHoraireErreur,
     etudeHoraireAnnuel, etudeHoraireSourceServeur,
     etudeHoraireAnnuelAvec, etudeHoraireLignes,
@@ -1070,7 +1070,7 @@ function EcranDevis({
   // par-dessus un choix déjà fait par l'utilisateur.
   const resolveKwcAvec = () => {
     if (toucheNbPanneauxPourComposition(sizing)) return kwp
-    const backendAvec = etudeHoraireDonnees?.dimensionnement?.recommandation_avec
+    const backendAvec = (conseilMoteur ?? etudeHoraireDonnees?.dimensionnement)?.recommandation_avec
     if (Number(backendAvec?.kwc) > 0) return Number(backendAvec.kwc)
     // U3-MOTEUR (fondateur 29/08/2026) — le repli local (balayage par paliers
     // `computeAutoSizing`, objectif avecBatterie) est RETIRÉ : ce kWc part au
@@ -1433,7 +1433,7 @@ function EcranDevis({
     produits, setErrors, dispatchSizing, panelW, scenario, modeInstallation, structureType,
     structureProduitId, recalcDimTick, setPompageAutoFilled, setOnduleursIncomplets,
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
-    etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
+    etudeHoraireDonnees, conseilMoteur, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
     recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, phaseSansLead: sansLead.phase, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
   })
 

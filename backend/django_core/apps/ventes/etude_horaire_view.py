@@ -169,6 +169,10 @@ def _champ_hors_forme(corps):
     return None
 
 
+MESSAGE_SANS_PRIX_DE_VENTE = ('Tableau des tailles non affiché : il chiffre des prix de vente, que votre profil '
+                              'ne permet pas de voir.')
+
+
 class _DevisDepuisLead:
     """L-QA1 (24/08/2026) FIX1 — duck-type minimal exposant SEULEMENT
     ``.lead``, pour réutiliser TELS QUELS les sélecteurs devis→lead
@@ -622,7 +626,11 @@ def etude_horaire_preview(request):
                 'chantier non résolue par PVGIS (ni GPS, ni ville reconnue).')
 
     dimensionnement = None
-    if _drapeau(corps, 'dimensionner'):
+    if _drapeau(corps, 'dimensionner') and not request.user.can_view_sale_prices:
+        # D-ACAL-165 (un technicien ne voit aucun prix de vente dans l'ERP) : ce tableau EST fait de prix de
+        # vente (coûts, prix de chaque ligne, retours d'où le coût se déduit) ; l'étude en kWh reste servie.
+        avertissements.append(MESSAGE_SANS_PRIX_DE_VENTE)
+    elif _drapeau(corps, 'dimensionner'):
         dimensionnement = _dimensionner(
             company=company, conso=conso, ville=ville, lat=lat, lon=lon,
             occupation=occupation, equipements=equipements, corps=corps,

@@ -187,6 +187,7 @@ export function useApercuEtude(ctx) {
     () => donneesHorairesDeConception(modeInstallation === 'residentiel' ? conceptionEcran.conception : null),
     [modeInstallation, conceptionEcran.conception])
   const etudeHoraireDonnees = horaires?.sans ?? null
+  const conseilMoteur = modeInstallation === 'residentiel' ? conceptionEcran.conseil : null
   const etudeHoraireDonneesPourAvec = horaires?.avec ?? etudeHoraireDonnees
   const etudeHoraireChargement = conceptionEcran.chargement
   const refusDesigne = conceptionEcran.conception?.etat === 'refus' ? conceptionEcran.conception.refus : null
@@ -231,6 +232,12 @@ export function useApercuEtude(ctx) {
       dispatchSizing({ type: 'MOTEUR_A_REPONDU' })
     }
   }, [actionMoteur, recoMoteur, motifMoteurServeur]) // eslint-disable-line react-hooks/exhaustive-deps -- dispatchSizing : dispatch de useReducer (stable), reçu du ctx (D-ENF22)
+  // D1 — tout « Réessayer » rouvre AUSSI l'attente de la taille (sans effet si une taille saisie tient) : sinon la réponse
+  // revenue ne remplissait plus le nombre de panneaux et Auto-remplir disait « Aucune taille ».
+  const reessayerMoteur = conceptionEcran.reessayer && (() => {
+    dispatchSizing({ type: 'MOTEUR_RELANCE' })
+    conceptionEcran.reessayer()
+  })
   const etudeHoraireAnnuel = etudeHoraireDonnees?.etude?.annuel || null
   const etudeHoraireSourceServeur = !!etudeHoraireAnnuel
   const etudeHoraireAnnuelAvec = etudeHoraireDonneesPourAvec?.etude?.annuel || null
@@ -312,7 +319,7 @@ export function useApercuEtude(ctx) {
   const modeleServi = refusDesigne ? 'refus' : chiffres ? 'conception' : refusConception ? 'refus' : null
   const roi = (modeleServi || conceptionEcran.chargement)
     ? { modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
-        champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: conceptionEcran.reessayer,
+        champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: reessayerMoteur,
         perimee: conceptionEcran.perimee, delai: conceptionEcran.delai,
         surApercu, surPose: surApercu && calepinagePose != null, surPoseDuLead,
         estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null && !surPoseDuLead }
@@ -339,7 +346,7 @@ export function useApercuEtude(ctx) {
     facturesLues,
     capaciteBatterieInconnue, consoAnnuelleReelle, facturesSaisies, moisNonSaisis, leadsListe,
     selectedLead, typeLeadEffectif, marcheSegment, bandeauSegment, rappelIce, rappelIceAcceptation, changerTypeLead, roi,
-    villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees, etudeHoraireChargement,
+    villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees, conseilMoteur, etudeHoraireChargement,
     etudeHoraireErreur, etudeHoraireAnnuel, etudeHoraireSourceServeur, etudeHoraireAnnuelAvec,
     etudeHoraireLignes, etudeHoraireSourceLabel, etudeHoraireFalaise, etudeHoraireGlitch,
     etudeHoraireEstimationConso, ligneStockageOuverte, setLigneStockageOuverte,

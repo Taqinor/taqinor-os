@@ -58,6 +58,27 @@ Fichier à part de `../ETAT.md` (campagne), que le poste tient : pas de conflit 
   muet, lui, coûte 6 s au premier appel puis plus rien. Une pile au cache vide et au réseau lent suffit donc à
   l'expliquer ; un second essai, cache rempli, le dira.
 
+## Deuxième revue d'écran (02/01/2027)
+- **D1, « Auto-remplir » bloqué sur « Dimensionnement en cours… » (corrigé ; `main` a le même code).** Après un délai
+  dépassé, l'écran garde les derniers chiffres ; l'attente les prenait pour une réponse à venir et ne se fermait jamais.
+  L'échec est maintenant dit avec « Réessayer », et un clic sur « Auto-remplir » relance. Rejoué appel muet : 60 s, puis la phrase.
+- **D2, deux clics et deux totaux (corrigé ; `main` a le même code).** La taille conseillée venait de l'aperçu des LIGNES, qui
+  simule le toit avec leur onduleur : elle bougeait d'un panneau après le premier clic. Elle vient désormais toujours de
+  l'aperçu libre, comme pour le devis automatique. Rejoué sur cinq leads : les deux clics donnent le même total. Le défaut
+  n'apparaît que si le toit supposé est vraiment simulé (mode météo choisi et fiche du panneau complète).
+  Conséquence : le second clic ne change plus le montant ; les calculs du serveur et le PDF n'ont pas changé.
+- **Première frappe perdue (trouvé par les rejeux, corrigé ; défaut DE CE LOT, absent de `main`).** Sur un nouveau devis,
+  la première touche dans un champ pré-rempli était effacée : « 2600 » tapé sur 1700 donnait 1700,00600.
+- **D3, format non dit dans l'aperçu du PDF (pas touché).** Le texte est dans `DevisList.jsx` et la demande dans
+  `devisList/useDevisPdf.js`, fichiers que `l5-ventes/lot7-liste-devis` réécrit. À faire là : y écrire
+  `libelleFormatComplet(...)`. L'aperçu demande toujours le document complet, même sur un devis sans onduleur, que la
+  fenêtre PDF ouvre en une page.
+- **D4, prix de vente servis au Technicien par l'aperçu horaire (corrigé ; `main` a le même code).** Aucun écran n'appelle
+  plus cette adresse, mais elle répond à tout compte interne. Sans `prix_vente_voir`, le tableau des tailles n'est plus
+  servi et c'est dit (D-ACAL-165) ; l'étude en kWh reste.
+- **Laissé, défaut ancien.** La composition ignore le raccordement déclaré sur la fiche : un lead monophasé à forte facture
+  reçoit un onduleur triphasé, et l'aperçu le refuse. Le corriger change des montants : à décider par le fondateur.
+
 ## Avant de commencer
 - Servir cette branche sur la pile de revue, compte commercial `anon_*`, même compte tout du long (sauf geste 9).
 - Largeurs : 1440, 1024 et 390 px pour les gestes 1 et 2 ; 1440 et 390 pour 3 à 5 ; 1440 pour le reste.

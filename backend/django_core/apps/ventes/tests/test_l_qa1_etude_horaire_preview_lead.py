@@ -80,6 +80,28 @@ class PreviewAvecLeadTests(_LeadPreviewBase):
                 self.assertGreater(saut['montant_au_dessus_du_saut_mad'], 900)
         self.assertIsNone(sauts(831.61, {'lead': lead.id}))
 
+    def test_d4_sans_le_droit_aux_prix_de_vente_aucun_prix_n_est_servi(self):
+        """D-ACAL-165 — un Technicien ne voit aucun prix de vente dans l'ERP : le tableau des tailles (coûts, prix des
+        lignes, retours) ne lui est pas servi et c'est dit ; l'étude en kWh reste ; un compte qui y a droit le garde."""
+        from unittest import mock
+
+        from apps.roles.models import Role
+        corps = {'facture_hiver': 1800, 'ville': 'Casablanca', 'dimensionner': True}
+        tableau = {'tableau': [{'cout_sans_ttc': 75039.9, 'lignes_sans': [{'prix_unitaire_ht': 16666.67}]}]}
+        for nom, droits, attendu in (('Technicien', ['sav_voir'], None),
+                                     ('Commercial', ['ventes_voir', 'prix_vente_voir'], tableau)):
+            role = Role.objects.create(company=self.company, nom='D4 %s' % nom, permissions=droits)
+            user = User.objects.create_user(username='d4_%s' % nom, password=None, company=self.company, role=role)
+            api = APIClient()
+            api.force_authenticate(user)
+            with self.subTest(nom), mock.patch('apps.ventes.dimensionnement.recommander_taille', return_value=tableau):
+                resp = api.post('/api/django/ventes/etude-horaire/preview/', corps, format='json')
+                self.assertEqual(resp.status_code, 200, resp.content)
+                self.assertEqual(resp.data['dimensionnement'], attendu)
+                self.assertTrue(resp.data['consommation']['kwh_mensuels'])
+                self.assertEqual(any('prix de vente' in a for a in resp.data['avertissements']), attendu is None)
+                self.assertEqual(b'prix_unitaire_ht' in resp.content, attendu is not None)
+
     def test_lead_seul_pose_occupation_et_equipements_actifs(self):
         """LE BUG LIVE : sans ce correctif, occupation=None et
         equipements_actifs=[] même avec un script d'appel complet."""

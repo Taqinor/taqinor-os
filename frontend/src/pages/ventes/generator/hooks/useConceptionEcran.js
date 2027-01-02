@@ -176,6 +176,18 @@ export function reunirOptions(sans, avec) {
   }
 }
 
+/** D2 (revue d'écran de l'éditeur) — la TAILLE CONSEILLÉE est celle de l'aperçu LIBRE (le moteur choisit tout, comme
+ *  pour le devis automatique). Un aperçu imposé chiffre les LIGNES : il simule le toit avec leur onduleur, et son
+ *  propre conseil bouge d'un panneau selon ce qui est déjà à l'écran (9 panneaux composés, puis 10 « conseillés »). */
+const CLES_CONSEIL = ['recommandation', 'motivation', 'recommandation_avec', 'motivation_avec']
+export function avecLeConseil(conception, libre) {
+  const bloc = conception?.blocs?.dimensionnement
+  const conseil = libre?.blocs?.dimensionnement
+  if (!bloc || !conseil) return conception
+  return { ...conception, blocs: { ...conception.blocs, dimensionnement: { ...bloc,
+    ...Object.fromEntries(CLES_CONSEIL.filter((c) => c in conseil).map((c) => [c, conseil[c]])) } } }
+}
+
 /** Les chiffres AFFICHÉS d'une conception servie (aucun calcul : des lectures).
  *  `null` tant qu'elle n'est pas complète. */
 export function chiffresConception(conception) {
@@ -234,6 +246,8 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const corpsEffectif = corps
     ?? (sansVersion ? { lead: Number(leadId), calepinage: null, entrees: {}, imposes: {} } : null)
   const cleLibre = corpsEffectif ? JSON.stringify(corpsEffectif) : ''
+  // Le conseil ne dépend pas du prix des lignes : il reste connu quand elles changent, et quand leur aperçu échoue.
+  const cleConseil = corpsEffectif ? JSON.stringify({ ...corpsEffectif, investissement: undefined }) : ''
   // E7d (CI e2e figures-parite) — d'abord la conception sur les valeurs du porteur
   // (aucun nombre de panneaux imposé : le moteur sert ses deux options, comme au
   // devis automatique) ; SEULEMENT si elle ne porte pas les panneaux des lignes,
@@ -263,8 +277,9 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
         const [premier, second] = reponses.map((r) => (r?.data?.etat ? r.data : null))
         const donnees = premier && second ? reunirOptions(premier, second) : premier
         if (!ctrl.signal.aborted) {
-          setApercu((a) => ({ donnees, chargement: false, erreur: null, cle, porteur: leadId, luA: new Date(),
-            libre: cle === cleLibre ? { cle, donnees } : a.libre }))
+          setApercu((a) => ({ donnees: cle === cleLibre ? donnees : avecLeConseil(donnees, a.libre?.donnees),
+            chargement: false, erreur: null, cle, porteur: leadId, luA: new Date(),
+            libre: cle === cleLibre ? { cle, cleConseil, donnees } : a.libre }))
         }
       } catch (err) {
         if (ctrl.signal.aborted) return
@@ -297,6 +312,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const conception = refuse ? null : (apercu.donnees ?? servie)
   return {
     conception, servie, chargement: apercu.chargement,
+    conseil: apercu.libre?.cleConseil === cleConseil ? (apercu.libre?.donnees?.blocs?.dimensionnement ?? null) : null,
     // L93F-18 — la réponse affichée porte d'autres panneaux que les lignes, celle des lignes n'est pas encore là :
     // ses économies sont celles d'une taille que le devis ne vend pas (7 935 pour 8 panneaux, l'option en vend 5).
     // L93F-21 — la version rangée du lead aussi, dès le premier appel : son nombre de panneaux n'est pas celui des lignes.
@@ -306,7 +322,11 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
     perimee: retard && (apercu.donnees ?? servie) ? { heure: apercu.donnees ? apercu.luA : null } : null,
     delai: retard,
     erreur: apercu.erreur, champErreur: refuse ? (apercu.champ || null) : null, compteImpose: Boolean(impose),
-    reessayer: echec ? () => setEssai((n) => n + 1) : null,
+    // D1 — l'échec précédent s'efface AVEC le clic : encore là au rendu suivant, il refermait aussitôt l'attente rouverte.
+    reessayer: echec ? () => {
+      setApercu((a) => ({ ...a, chargement: true, erreur: null, delai: false }))
+      setEssai((n) => n + 1)
+    } : null,
     cleCourante: cle || (surRangee ? 'rangee' : null),
     cleServie: apercu.donnees ? apercu.cle : (surRangee ? 'rangee' : null),
     cleErreur: apercu.erreur ? apercu.cleErreur : null,
