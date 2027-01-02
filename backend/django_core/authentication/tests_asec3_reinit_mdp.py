@@ -391,14 +391,23 @@ class MotDePasseOublieTests(TestCase):
                 self._demander(saisi)
             file.assert_called_once_with(saisi, 'https://erp.exemple.ma')
 
-    def test_le_compte_d_un_directeur_ne_recoit_pas_de_lien(self):
-        # D-CHL5-73 ; la décision 7 du tri reste à prendre.
-        directeur = Role.objects.create(company=self.co, nom='Directeur',
-                                        permissions=list(DIRECTEUR_PERMISSIONS))
-        User.objects.create_user(username='dir', email='d@taqinor.ma', password='x',
-                                 company=self.co, role=directeur)
-        self.assertEqual(self._demander('dir').data, self._demander('personne').data)
-        self.assertEqual(mail.outbox, [])
+    def test_un_directeur_recoit_son_lien_a_sa_seule_adresse(self):
+        """Décision du 02/01/2027 — et un Administrateur ne détourne pas ce lien :
+        l'adresse d'un Directeur ne change que par un Directeur."""
+        def compte(nom, droits):
+            return User.objects.create_user(
+                username=nom, email=f'{nom}@taqinor.ma', password='x', company=self.co,
+                role=Role.objects.create(company=self.co, nom=nom, permissions=list(droits)))
+        directeur, admin = compte('dir', DIRECTEUR_PERMISSIONS), compte('adm', ADMIN_PERMISSIONS)
+        api = APIClient()
+        api.force_authenticate(admin)
+        resp = api.patch(f'/api/django/users/{directeur.pk}/', {'email': 'adm@taqinor.ma'}, format='json')
+        self.assertEqual((resp.status_code, resp.data['code']), (403, 'role_directeur'))
+        self._demander('dir')
+        self.assertEqual([m.to for m in mail.outbox], [['dir@taqinor.ma']])
+        self.assertEqual(self._choisir(self._jeton()).status_code, 200)
+        directeur.refresh_from_db()
+        self.assertTrue(directeur.check_password(NOUVEAU))
 
     def test_le_lien_part_de_l_adresse_publique_jamais_de_l_hote_envoye(self):
         self.api.post(_OUBLI, {'identifiant': 'salma'}, format='json', HTTP_HOST='testserver')

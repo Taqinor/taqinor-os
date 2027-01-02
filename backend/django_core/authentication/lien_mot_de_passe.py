@@ -86,19 +86,16 @@ def compte_servi(user):
     """Ce compte peut-il choisir un mot de passe par un lien ?
 
     Jamais un compte désactivé, d'une société suspendue, sans adresse, ou
-    dont la connexion passe par l'annuaire de la société. Jamais non plus
-    celui d'un Directeur tant que la décision 7 du tri « Rôles » n'est pas
-    prise : son mot de passe ne se donne aujourd'hui que par un Directeur
-    (D-CHL5-73) ; ouvrir le lien aux Directeurs = retirer la dernière
-    condition."""
+    dont la connexion passe par l'annuaire de la société. Un Directeur y a
+    droit comme les autres (décidé le 02/01/2027) : le lien ne part qu'à
+    l'adresse de son compte, que seul un Directeur change (D-CHL5-73)."""
     from apps.identity.selectors import local_password_login_blocked
 
-    from .services import est_compte_de_directeur, refus_de_rafraichir
+    from .services import refus_de_rafraichir
     return bool(
         user is not None and (user.email or '').strip()
         and refus_de_rafraichir(user) is None
-        and not local_password_login_blocked(user)
-        and not est_compte_de_directeur(user))
+        and not local_password_login_blocked(user))
 
 
 def creer_lien(user, nature=LienMotDePasse.OUBLI, duree=DUREE):
@@ -160,8 +157,7 @@ def envoyer_lien(identifiant, base):
 
 # ── Le lien ouvert ───────────────────────────────────────────────────────────
 def _compte_du_lien_servi(lien):
-    """Une invitation ouvre aussi le compte d'un Directeur : il faut en être un
-    pour la faire (``passe_outre.exiger_attribution``, ``exiger_reinitialisation``)."""
+    """Un lien d'invitation copié ouvre aussi un compte sans adresse."""
     if lien.nature != LienMotDePasse.INVITATION:
         return compte_servi(lien.user)
     from apps.identity.selectors import local_password_login_blocked
