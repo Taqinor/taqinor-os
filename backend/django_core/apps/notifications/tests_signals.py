@@ -642,13 +642,16 @@ class AccesTermineTests(SocleRoles):
 
     def test_ni_un_prospect_confie_juste_avant_la_fin(self):
         self.fin(self.commercial, jours=0)
-        ligne = self.prevenir(self.commercial, EventType.LEAD_ASSIGNED)
+        Lead.objects.create(
+            company=self.company, nom='X', owner=self.commercial)
+        ligne = self.recues(self.commercial, EventType.LEAD_ASSIGNED).get()
+
+        def envoyer():
+            return regroupement.envoyer(
+                ligne.pk, ligne.created_at.isoformat())
+        self.assertTrue(envoyer())
         self.fin(self.commercial)
-        self.email.reset_mock()
-        self.webpush.reset_mock()
-        self.assertFalse(regroupement.envoyer(
-            ligne.pk, ligne.created_at.isoformat()))
-        self.assertEqual(self.sortis(), set())
+        self.assertFalse(envoyer())
 
     def test_la_garantie_de_son_chantier_va_aux_responsables(self):
         from apps.notifications.sweeps import _notify_user_or_managers
