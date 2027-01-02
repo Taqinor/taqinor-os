@@ -44,7 +44,7 @@ export default function DashboardFilterBar({ dashboardId, layout, onLayoutChange
     try {
       await coreApi.dashboards.updateLayout(dashboardId, nextLayout)
     } catch {
-      toast.error('Le filtre n’a pas pu être enregistré (resterá actif pour cette session).')
+      toast.error('Le filtre n’a pas pu être enregistré (restera actif pour cette session).')
     } finally {
       setSaving(false)
     }
