@@ -9,7 +9,7 @@
 // Les gardes : `rechercheReglages.test.js` (40 recherches, et chaque endroit
 // existe bien dans les écrans).
 import { idBloc, sansAccents } from './ancres'
-import { TOUS_LES_ONGLETS } from './peConstants'
+import { TOUS_LES_ONGLETS, PRESTATIONS_CI, DOC_TYPES } from './peConstants'
 
 const bloc = (titre) => `#${idBloc(titre)}`
 const libre = (aria) => `[aria-label="${aria}"]`
@@ -126,7 +126,7 @@ export const SETTINGS_SEARCH_INDEX = [
     ['#pe-delai-visite', 'Délai de visite technique', 'visite technique'],
     ['#pe-delai-installation', 'Délai d’installation', 'délai de pose, délai de livraison'],
     ['#pe-commission-mode', 'Commission commerciale', 'commission, prime du commercial, mode de commission'],
-    ['#pe-pump-hours', 'Heures de pompage de repli', 'pompage, heures de repli par jour, irradiation du site indisponible, agricole'],
+    ['#pe-pump-hours', 'Heures de pompage par défaut', 'pompage, ensoleillement inconnu, heures de repli par jour, irradiation du site indisponible, agricole'],
     ['#pe-agricole_part_debit_forage_pct', 'Part du débit du forage', 'forage, débit, pompage'],
     ['#pe-agricole_marge_cable_descente_m', 'Marge du câble de descente', 'câble de pompe, pompage'],
     ['#pe-agricole_salissure_supp_pct', 'Supplément de salissure', 'poussière, pompage'],
@@ -134,6 +134,11 @@ export const SETTINGS_SEARCH_INDEX = [
     ['#pe-repere-gasoil_litre-valeur', 'Prix du litre de gasoil', 'gasoil, diesel, carburant'],
     ['#prestations-ci', 'Prestations commerce et industrie', 'études et ingénierie, pose, raccordement, transport, prix au kwc, industriel'],
     ['#pe-bande-ci-min_ht', 'Bande de prix au kWc (commerce et industrie)', 'contrôle du prix, prix au kwc, source et date de la bande de prix'],
+    // Un bloc replié par prestation et par pièce : la recherche l'ouvre.
+    ...PRESTATIONS_CI.map(([cle, libelle]) => [
+      `#pe-ci-${cle}-fixe_ht`, `Forfait : ${libelle}`, 'forfait commerce et industrie']),
+    ...DOC_TYPES.map(([cle, libelle]) => [
+      `#pe-prefixe-${cle}`, `Préfixe : ${libelle}`, 'largeur du numéro, réinitialisation']),
   ] },
   { tab: 'documents', mots: 'modèles de documents, textes du devis', reglages: [
     [bloc('Conditions générales du devis'), 'Conditions générales du devis', 'cgv, conditions de vente, texte du devis'],

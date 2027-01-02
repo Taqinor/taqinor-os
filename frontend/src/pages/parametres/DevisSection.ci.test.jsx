@@ -23,6 +23,8 @@ vi.mock('../../api/stockApi', () => ({ default: { getPretDevisCi } }))
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import DevisSection from './DevisSection'
+import { searchSettings } from './rechercheReglages'
+import viserChamp from './viserChamp'
 import { formDevisBase } from '../../test/fixtures/devisSectionForm'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import ventesApi from '../../api/ventesApi'
@@ -41,7 +43,7 @@ const store = configureStore({
 const baseForm = formDevisBase({ forfaits_ci: {}, bande_prix_kwc_ci: null })
 
 // Harnais à état : `setForm` réel, et chaque nouvel état est journalisé.
-function rendre(formInitial = baseForm) {
+function rendre(formInitial = baseForm, props = {}) {
   const journal = []
   function Harnais() {
     const [form, setFormEtat] = useState(formInitial)
@@ -53,7 +55,7 @@ function rendre(formInitial = baseForm) {
     return (
       <DevisSection form={form} set={vi.fn()} setForm={setForm} setPT={vi.fn()}
                     setPrefix={vi.fn()} setNumbering={vi.fn()}
-                    numberingPreview={() => 'DEV-1'} canManageSensitive />
+                    numberingPreview={() => 'DEV-1'} canManageSensitive {...props} />
     )
   }
   render(<MemoryRouter><Provider store={store}><ThemeProvider><ConfirmProvider><Harnais /></ConfirmProvider></ThemeProvider></Provider></MemoryRouter>)
@@ -139,16 +141,43 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
     expect(ancre).toHaveTextContent('Prestations commerce et industrie')
   })
 
-  // CCAT103 — tableau compact : en-têtes une fois, intro de calcul, effet de la bande.
-  it('CCAT103 — tableau : en-têtes une seule fois, une ligne par prestation', () => {
-    rendre()
+  // CCAT103 — un bloc replié par prestation, dont la ligne dit les montants.
+  it('une prestation par bloc fermé, qui dit ses montants ou « prix à renseigner »', () => {
+    rendre({
+      ...baseForm,
+      forfaits_ci: { pose_modules: { fixe_ht: '5000', par_kwc_ht: '120.5', source: 'Offre' } },
+    })
     const bloc = screen.getByTestId('prestations-ci')
-    const entetes = within(bloc).getAllByRole('columnheader').map((th) => th.textContent)
-    expect(entetes).toEqual(['Prestation', 'Fixe HT', 'Par kWc HT', 'Par panneau HT', 'Source', 'Date'])
     expect(within(bloc).getAllByTestId(/^prestation-ci-/)).toHaveLength(8)
+    for (const ligne of within(bloc).getAllByTestId(/^prestation-ci-/)) {
+      expect(ligne.querySelector('details').open).toBe(false)
+    }
+    expect(screen.getByTestId('prestation-ci-pose_modules').querySelector('summary'))
+      .toHaveTextContent('Pose des modulesFixe 5000 DH, 120.5 DH par kWc')
+    expect(screen.getByTestId('prestation-ci-transport_ci').querySelector('summary'))
+      .toHaveTextContent('prix à renseigner')
     // Les ids historiques sont conservés.
     expect(document.getElementById('pe-ci-transport_ci-par_panneau_ht')).not.toBeNull()
     expect(document.getElementById('pe-ci-etudes_ingenierie-date')).not.toBeNull()
+  })
+
+  it('« À enregistrer » sur la ligne de la seule prestation changée', () => {
+    rendre(baseForm, { formLu: baseForm })
+    expect(screen.queryByText('À enregistrer')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Transport commerce et industrie — Fixe HT'), { target: { value: '900' } })
+    const ligne = screen.getByTestId('prestation-ci-transport_ci')
+    expect(within(ligne.querySelector('summary')).getByText('À enregistrer')).toBeInTheDocument()
+    expect(screen.getAllByText('À enregistrer')).toHaveLength(1)
+  })
+
+  it('un refus du serveur ouvre le bloc de la prestation nommée et le dit', () => {
+    rendre(baseForm, {
+      profileError: { forfaits_ci: ['forfaits_ci.levage_acces : la source est obligatoire.'] },
+    })
+    const ligne = screen.getByTestId('prestation-ci-levage_acces')
+    expect(ligne.querySelector('details').open).toBe(true)
+    expect(within(ligne).getByTestId('erreur-forfaits_ci')).toHaveTextContent('source est obligatoire')
+    expect(screen.getByTestId('prestation-ci-transport_ci').querySelector('details').open).toBe(false)
   })
 
   it('CCAT103 — intro du calcul du prix et effet de la bande prix/kWc', () => {
@@ -196,7 +225,7 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
   it('la bande prix/kWc sans source affiche aussi l’erreur', () => {
     rendre()
     fireEvent.change(screen.getByLabelText('Maximum HT / kWc'), { target: { value: '6000' } })
-    expect(screen.getByLabelText('Bande prix/kWc — source'))
+    expect(screen.getByLabelText('Source de ces prix'))
       .toHaveAttribute('aria-invalid', 'true')
   })
 
@@ -221,6 +250,84 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     // Rien n'a été touché : aucun nouvel état, donc rien de neuf à envoyer.
     expect(journal).toHaveLength(0)
+  })
+})
+
+describe('Contrôle du prix au kWc et numérotation repliés', () => {
+  const resume = (id) => document.getElementById(id).closest('details').querySelector('summary')
+
+  it('fermés, leurs lignes disent les valeurs en cours', () => {
+    rendre({
+      ...baseForm,
+      bande_prix_kwc_ci: { min_ht: '4000', max_ht: '6000', source: 'Offres' },
+      doc_prefixes: { devis: 'DEV' },
+    })
+    expect(resume('pe-bande-ci-min_ht')).toHaveTextContent('De 4000 à 6000 DH HT par kWc')
+    expect(resume('pe-prefixe-devis')).toHaveTextContent('DevisDEV, 4 chiffres, repart chaque mois')
+    expect(resume('pe-prefixe-devis').closest('details').open).toBe(false)
+  })
+
+  it('« À enregistrer » sur la seule pièce changée', () => {
+    const lu = { ...baseForm, doc_prefixes: { facture: 'FAC' } }
+    rendre({ ...baseForm, doc_prefixes: { facture: 'FA' } }, { formLu: lu })
+    expect(resume('pe-prefixe-facture')).toHaveTextContent('À enregistrer')
+    expect(screen.getAllByText('À enregistrer')).toHaveLength(1)
+  })
+
+  it('un refus du serveur ouvre le bloc concerné', () => {
+    rendre(baseForm, {
+      profileError: {
+        bande_prix_kwc_ci: ['bande_prix_kwc_ci : le minimum dépasse le maximum.'],
+        doc_numbering: ['La largeur du numéro (« avoir ») va de 1 à 12 chiffres.'],
+      },
+    })
+    expect(resume('pe-bande-ci-min_ht').closest('details').open).toBe(true)
+    expect(screen.getByTestId('erreur-bande_prix_kwc_ci')).toHaveTextContent('minimum dépasse')
+    expect(resume('pe-prefixe-avoir').closest('details').open).toBe(true)
+    expect(resume('pe-prefixe-devis').closest('details').open).toBe(false)
+  })
+})
+
+describe('La recherche des réglages ouvre le bloc qui range le champ', () => {
+  it.each([
+    ['pompage', 'gasoil', 'pe-repere-gasoil_litre-valeur'],
+    ['pompage (heures)', 'heures de pompage', 'pe-pump-hours'],
+    ['prestation', 'forfait pose des modules', 'pe-ci-pose_modules-fixe_ht'],
+    ['contrôle du prix', 'bande de prix au kwc', 'pe-bande-ci-min_ht'],
+    ['numérotation', 'préfixe facture', 'pe-prefixe-facture'],
+  ])('%s', (_bloc, recherche, id) => {
+    rendre()
+    const { champs } = searchSettings(recherche).find(r => r.tab === 'devis')
+    expect(champs[0]).toBe(`#${id}`)
+    const vise = document.getElementById(id)
+    expect(vise.closest('details').open).toBe(false)
+    viserChamp(champs[0])
+    expect(vise.closest('details').open).toBe(true)
+  })
+})
+
+describe('Échéancier refusé : le bloc du marché s’ouvre', () => {
+  const jalons = (pct) => [{ jalon: 'acompte', pct }, { jalon: 'solde', pct: 40 }]
+  const form = { ...baseForm, payment_terms: { residentiel: jalons(130), agricole: jalons(60) } }
+  const blocDe = (mode) => screen.getByTestId(`echeancier-${mode}`).querySelector('details')
+
+  it.each([
+    'Résidentiel, ligne 1 : le pourcentage va de 0 à 100.',
+    'L\'échéancier du mode « Résidentiel » doit totaliser 100 % (total 170).',
+  ])('%s', (message) => {
+    rendre(form, { profileError: { payment_terms: [message] } })
+    expect(blocDe('residentiel').open).toBe(true)
+    expect(blocDe('agricole').open).toBe(false)
+  })
+
+  it('sans marché nommé, ouvre celui qui a été modifié', () => {
+    rendre(form, {
+      formLu: { ...form, payment_terms: { ...form.payment_terms, residentiel: jalons(60) } },
+      profileError: { payment_terms: ['Valeur refusée.'] },
+    })
+    expect(blocDe('residentiel').open).toBe(true)
+    expect(blocDe('agricole').open).toBe(false)
+    expect(within(screen.getByTestId('echeancier-residentiel')).getByText('À enregistrer')).toBeInTheDocument()
   })
 })
 

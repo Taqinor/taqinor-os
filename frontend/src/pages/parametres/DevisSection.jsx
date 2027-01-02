@@ -1,9 +1,7 @@
 // Onglet « Devis & Factures » de la page Paramètres (échéancier, validité,
 // pompage, numérotation, commission, TVA/Taxes). Restylé sur le système de
 // design (@/ui) ; champs, libellés et comportement identiques.
-import { ancre } from './ancres'
 import { useEffect, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import {
   Button, Card, CardContent, Input, Label, Switch,
@@ -13,12 +11,14 @@ import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
 import { SectionTitle, Field, ChampMontant, ErreurChamp } from './peComponents'
 import PrestationsCiTable from './PrestationsCiTable'
+import Pli from './Pli'
+import { aChange } from './plisDevis'
+import PompageAgricole from './PompageAgricole'
+import BandePrixCi from './BandePrixCi'
+import NumerotationPieces from './NumerotationPieces'
 import {
   JALONS_SOCIETE, jalonsDuMode, sommeJalons,
-  DOC_TYPES, REGLAGES_POMPAGE, REPERES_ENERGIE, joursDepuisReleve,
-  sourceManquante, MSG_SOURCE,
 } from './peConstants'
-import EchecLecture from './EchecLecture'
 import { useFormulaireReglage } from './useFormulaireReglage'
 import { ChampsReglage } from './FormulaireReglage'
 import { EtatEnregistrement } from './SectionEnregistrement'
@@ -33,8 +33,6 @@ import { EtatEnregistrement } from './SectionEnregistrement'
    ADRG12 — l'ÉCRITURE suit le droit `parametres_modifier` (D-ADRG-5), jamais
    un nom de rôle : l'écran reflète la garde serveur plutôt que de laisser
    partir une requête vouée au refus. La LECTURE reste ouverte à tous. */
-
-const MONTANTS_BANDE_CI = [['min_ht', 'Minimum HT / kWc'], ['max_ht', 'Maximum HT / kWc']]
 
 // CIQ225 — un échéancier à N jalons par marché (le serveur valide : jalons
 // connus, somme = 100 %, refus affiché sous la liste).
@@ -54,11 +52,11 @@ export default function DevisSection({
   echecs = {}, relire = {},
   form, set, setForm, setPrefix, setNumbering, numberingPreview,
   canManageSensitive = false, profileError = null,
+  formLu = null,
 }) {
   const peutReglerVariante = useCanModifierParametres()
 
   // AGR209 — repères énergie {cle: {valeur, source, releve_le}} (vide = '').
-  const reperes = form.reperes_energie_agricole || {}
   const setRepere = (cle, cleChamp, valeur) => setForm(p => ({
     ...p,
     reperes_energie_agricole: {
@@ -109,6 +107,15 @@ export default function DevisSection({
   })
 
   const erreurEcheancier = messageServeur(profileError, 'payment_terms')
+  // Le serveur nomme le marché refusé (industriel et commercial partagent un
+  // nom) ; sans nom reconnu, on ouvre ceux qui ont été modifiés.
+  const modesNommes = MODES_ECHEANCIER.filter(([mode, libelle]) =>
+    erreurEcheancier.includes(libelle)
+    || (mode === 'commercial' && erreurEcheancier.includes('Industriel / Commercial'))
+  ).map(([mode]) => mode)
+  const modeRefuse = (mode) => Boolean(erreurEcheancier) && (modesNommes.length
+    ? modesNommes.includes(mode)
+    : aChange(jalonsDuMode(formLu?.payment_terms?.[mode]), jalonsDe(mode)))
   const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
   const lireVariante = () => ventesApi.getVarianteConfig().then((r) => {
@@ -163,16 +170,12 @@ export default function DevisSection({
             const somme = sommeJalons(jalons)
             return (
               <div key={mode} className="border-t border-border" data-testid={`echeancier-${mode}`}>
-                <details className="group">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="text-sm font-medium text-foreground">{libelleMode}</span>
-                    <span className="block text-[11.5px] text-muted-foreground group-open:hidden">
-                      {jalons.map(j => `${NOMS_JALONS[j.jalon] ?? j.jalon} ${j.pct} %`).join(', ')}
-                    </span>
-                  </span>
-                </summary>
+                {/* Un refus du serveur ouvre le marché qu'il nomme. */}
+                <Pli titre={libelleMode} niveau="h4" signal={profileError}
+                     ouvre={modeRefuse(mode)}
+                     aEnregistrer={Boolean(formLu) && aChange(
+                       jalonsDuMode(formLu.payment_terms?.[mode]), jalons)}
+                     valeurs={jalons.map(j => `${NOMS_JALONS[j.jalon] ?? j.jalon} ${j.pct} %`).join(', ')}>
                 <div className="grid grid-cols-1 gap-3 pb-3 sm:gap-1.5">
                 {jalons.map((j, i) => (
                   <div key={i} className="sm:flex sm:items-end sm:gap-2">
@@ -216,7 +219,7 @@ export default function DevisSection({
                         data-testid={`echeancier-${mode}-somme`}>Total : {somme} %</span>
                 </div>
                 </div>
-                </details>
+                </Pli>
                 {jalons.length > 0 && somme !== 100 && (
                   <p role="alert" className="pb-3 text-xs text-destructive">
                     Les jalons de « {libelleMode} » doivent totaliser 100 % (total {somme} %).
@@ -262,72 +265,9 @@ export default function DevisSection({
               <Input id="pe-validity" type="number" step="any" name="quote_validity_days"
                      value={form.quote_validity_days} onChange={set} />
             </Field>
-            <Field label="Heures de repli / jour si l'irradiation du site est indisponible (agricole)"
-                   htmlFor="pe-pump-hours">
-              <Input id="pe-pump-hours" type="number" step="any" name="agricole_pump_hours"
-                     value={form.agricole_pump_hours} onChange={set} />
-            </Field>
           </div>
-          {/* AGR108 — réglages pompage société SANS défaut (AGR107) : un
-              champ vide reste vide et part `null` ; l'indication sourcée est
-              affichée À CÔTÉ, jamais pré-remplie. */}
-          <div className="pe-grid-2 mt-2.5" data-testid="reglages-pompage">
-            {REGLAGES_POMPAGE.map(({ champ, libelle, indication }) => (
-              <Field key={champ} label={libelle} htmlFor={`pe-${champ}`}>
-                <Input id={`pe-${champ}`} type="number" step="any" name={champ}
-                       value={form[champ] ?? ''} onChange={set} />
-                <p className="text-[11px] text-muted-foreground">{indication}</p>
-              </Field>
-            ))}
-          </div>
-          {/* AGR209 — REPÈRES énergie agricole datés et sourcés (ex-réglages
-              « bonbonne » Q4). Une indication montrée À CÔTÉ du champ du
-              générateur, seulement si elle a une source ; aucun moteur ne la
-              lit comme prix : le prix retenu est celui DÉCLARÉ par le client.
-              Aucun défaut, aucun repli numérique ; « relevé il y a N jours »
-              sans seuil. */}
-          <div className="mt-2.5 flex flex-col gap-2" data-testid="reperes-energie">
-            <p className="text-[11px] text-muted-foreground">
-              Indication datée montrée à côté du champ du générateur ; le prix
-              retenu est celui DÉCLARÉ par le client. Un repère sans source
-              n&apos;est pas affiché au générateur.
-            </p>
-            {REPERES_ENERGIE.map(({ cle, libelle, interne }) => {
-              const r = reperes[cle] || {}
-              const jours = joursDepuisReleve(r.releve_le)
-              return (
-                <div key={cle} role="group" aria-label={`Repère : ${libelle}`} className="pe-grid-2" data-testid={`repere-${cle}`}>
-                  <Field label={libelle} htmlFor={`pe-repere-${cle}-valeur`}>
-                    <Input id={`pe-repere-${cle}-valeur`} type="number" step="any"
-                           value={r.valeur ?? ''}
-                           onChange={e => setRepere(cle, 'valeur', e.target.value)} />
-                    {interne && (
-                      <p className="text-[11px] text-muted-foreground">
-                        Interne, jamais sur un devis.
-                      </p>
-                    )}
-                  </Field>
-                  <div className="pe-grid-2">
-                    <Field label="Source" htmlFor={`pe-repere-${cle}-source`}>
-                      <Input id={`pe-repere-${cle}-source`}
-                             value={r.source ?? ''}
-                             onChange={e => setRepere(cle, 'source', e.target.value)} />
-                    </Field>
-                    <Field label="Relevé le" htmlFor={`pe-repere-${cle}-date`}>
-                      <Input id={`pe-repere-${cle}-date`} type="date"
-                             value={r.releve_le ?? ''}
-                             onChange={e => setRepere(cle, 'releve_le', e.target.value)} />
-                      {jours !== null && (
-                        <p className="text-[11px] text-muted-foreground">
-                          relevé il y a {jours} jour{jours > 1 ? 's' : ''}
-                        </p>
-                      )}
-                    </Field>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <PompageAgricole form={form} set={set} setRepere={setRepere}
+                           lu={formLu} profileError={profileError} />
           {accesMontant === 'reserve' && (
             <div id="prestations-ci" tabIndex={-1} className="mt-4 grid gap-2.5">
               <ChampMontant label="Prestations commerce et industrie" />
@@ -345,45 +285,15 @@ export default function DevisSection({
             Prix d&apos;une prestation = fixe + par kWc × puissance + par panneau ×
             nombre de panneaux. Sur le devis du client, les 8 prestations forment
             une seule ligne « Installation clé en main » ; le détail reste sur le
-            devis interne.
+            devis interne.{' '}
+            Sans montant : « prix à renseigner » sur le devis (jamais le barème
+            résidentiel). Tout montant exige sa source.
           </p>
-          <p className="mb-2 text-[11px] text-muted-foreground">
-            Forfaits HT des prestations commerciales et industrielles. Une
-            prestation sans montant reste « prix à renseigner » sur le devis commerce et industrie
-            (jamais le barème résidentiel) ; tout montant exige sa source.
-          </p>
-          <PrestationsCiTable forfaits={forfaitsCi} onChange={setForfaitCi} />
-          {/* CIQ106 — contrôle INTERNE du prix au kWc (QXG6(b)) : jamais
-              imprimé au client, servi au vendeur seulement. */}
-          <div className="mb-1 mt-4 text-xs font-semibold text-foreground">
-            Contrôle interne du prix au kWc (commerce et industrie)
-          </div>
-          <p className="mb-2 text-[11px] text-muted-foreground">
-            Jamais imprimé au client. Bande issue de trois offres réelles ;
-            vide = aucun contrôle. Hors de cette bande, le vendeur voit une alerte
-            interne sur le devis ; jamais montré au client.
-          </p>
-          <div className="pe-grid-2" data-testid="bande-prix-kwc-ci">
-            {MONTANTS_BANDE_CI.map(([k, lbl]) => (
-              <Field key={k} label={lbl} htmlFor={`pe-bande-ci-${k}`}>
-                <Input id={`pe-bande-ci-${k}`} type="number" step="any"
-                       value={bandeCi[k] ?? ''}
-                       onChange={e => setBandeCi(k, e.target.value)} />
-              </Field>
-            ))}
-            <Field label="Bande prix/kWc — source" htmlFor="pe-bande-ci-source">
-              <Input id="pe-bande-ci-source" value={bandeCi.source ?? ''}
-                     aria-invalid={sourceManquante(bandeCi, MONTANTS_BANDE_CI)}
-                     onChange={e => setBandeCi('source', e.target.value)} />
-              {sourceManquante(bandeCi, MONTANTS_BANDE_CI) && (
-                <p role="alert" className="text-[11px] text-destructive">{MSG_SOURCE}</p>
-              )}
-            </Field>
-            <Field label="Bande prix/kWc — date" htmlFor="pe-bande-ci-date">
-              <Input id="pe-bande-ci-date" type="date" value={bandeCi.date ?? ''}
-                     onChange={e => setBandeCi('date', e.target.value)} />
-            </Field>
-          </div>
+          <PrestationsCiTable forfaits={forfaitsCi} onChange={setForfaitCi}
+                              lus={formLu ? formLu.forfaits_ci ?? {} : undefined}
+                              profileError={profileError} />
+          <BandePrixCi bande={bandeCi} lu={formLu} onChange={setBandeCi}
+                       profileError={profileError} />
           </>)}
           {/* Q5 (fondateur, 20/08/2026) — délais commerciaux INDICATIFS.
               Ils étaient codés en dur dans les renderers PDF et rendus dans la
@@ -405,52 +315,10 @@ export default function DevisSection({
                      value={form.delai_installation} onChange={set} />
             </Field>
           </div>
-          <h4 {...ancre('Numérotation des pièces')} className="mb-1 mt-3 text-xs font-semibold text-foreground">
-            Numérotation des pièces
-          </h4>
-          <EchecLecture erreur={echecs.numerotation} onRetry={relire.numerotation}
-                        precision="L’aperçu montre seulement le format, pas le prochain numéro réel." />
-          {DOC_TYPES.map(([k, lbl]) => (
-            <div key={k} className="mb-2.5">
-              <div className="mb-1 text-[11px] font-semibold text-muted-foreground">{lbl}</div>
-              <div className="pe-grid-3">
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor={`pe-prefixe-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Préfixe</Label>
-                  <Input id={`pe-prefixe-${k}`} aria-label={`Préfixe, ${lbl}`} value={form.doc_prefixes?.[k] ?? ''}
-                         onChange={e => setPrefix(k, e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor={`pe-largeur-${k}`} className="text-[10.5px] font-normal text-muted-foreground">Largeur (1 à 12 chiffres)</Label>
-                  <Input id={`pe-largeur-${k}`} aria-label={`Largeur (1 à 12 chiffres), ${lbl}`} type="number" step="any"
-                         value={form.doc_numbering?.[k]?.padding ?? 4}
-                         onChange={e => setNumbering(k, 'padding', e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <Label className="text-[10.5px] font-normal text-muted-foreground">Réinitialisation</Label>
-                  <Select value={form.doc_numbering?.[k]?.reset ?? 'monthly'}
-                          onValueChange={v => setNumbering(k, 'reset', v)}>
-                    <SelectTrigger aria-label={`Réinitialisation, ${lbl}`}><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="monthly">Mensuelle</SelectItem>
-                      <SelectItem value="yearly">Annuelle</SelectItem>
-                      <SelectItem value="none">Continue</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
-                Aperçu : {numberingPreview(k)}
-              </div>
-            </div>
-          ))}
-          <ErreurChamp champ="doc_prefixes" />
-          <ErreurChamp champ="doc_numbering" />
-          <p className="mt-2.5 text-[11px] text-muted-foreground">
-            Les numéros déjà émis ne changent pas ; seuls les nouveaux suivent ces
-            réglages. « Mensuelle » repart à 1 chaque mois (comportement actuel),
-            « Annuelle » chaque année, « Continue » ne repart jamais. La
-            numérotation reste sans trou et sans collision.
-          </p>
+          <NumerotationPieces form={form} lu={formLu} setPrefix={setPrefix}
+                              setNumbering={setNumbering} numberingPreview={numberingPreview}
+                              echec={echecs.numerotation} relire={relire.numerotation}
+                              profileError={profileError} />
           <div className="mb-1 mt-4 text-xs font-semibold text-foreground">
             Commission commerciale
           </div>
