@@ -785,7 +785,11 @@ describe('L5S-144 « Il a répondu » : les réponses et leur suite', () => {
     const bouton_ = (issue) => panneau().getByText(offertes.find((r) => r.outcome === issue).label, { selector: 'b' }).closest('button')
     expect(bouton_('joint')).toBeDisabled()
     expect(bouton_('refuse')).toBeEnabled()
+    // Le gris est expliqué, à l'œil et au lecteur d'écran, et la phrase part avec lui.
+    expect(bouton_('joint')).toHaveAccessibleDescription(/^Les réponses grisées parlent de ce message.*cochez la case/)
+    expect(bouton_('refuse')).not.toHaveAccessibleDescription()
     fireEvent.click(panneau().getByRole('checkbox'))
+    expect(panneau().queryByText(/réponses grisées/)).toBeNull()
     fireEvent.click(bouton_('joint'))
     expect(onFait.mock.calls).toEqual([[ETAPE.id, { outcome: 'joint', body: 'Marquée faite sans ouverture du message depuis l’ERP.' }]])
   })

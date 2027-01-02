@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '../../../ui'
 import BoutonDore from './BoutonDore'
 import ReporterRapide from './ReporterRapide'
@@ -21,6 +21,7 @@ export default function PanneauReponse({
   const [choisie, setChoisie] = useState(null)
   const [cochee, setCochee] = useState(false)
   const [confirmee, setConfirmee] = useState(false)
+  const idGrise = useId()
   const attendCase = (r) => ouvertureInconnue && !cochee && confirmationMessageExigee(r)
   const choisir = (r) => {
     if (r.date && !joursOuvres?.length) onAutre(r)
@@ -36,9 +37,15 @@ export default function PanneauReponse({
         <>
           <p className="text-sm font-medium">Qu’a-t-il répondu ? Votre choix arrête les relances en cours ou pose la suite : c’est écrit sous chaque réponse.</p>
           {ouvertureInconnue && <CaseOuverture cochee={cochee} onCocher={setCochee} />}
+          {/* L5S-144 — pourquoi des réponses sont grises, dit avant elles ; la phrase part avec le gris. */}
+          {montrees.some(attendCase) && (
+            <p id={idGrise} className="text-xs text-muted-foreground">
+              Les réponses grisées parlent de ce message, qui n’a pas été ouvert depuis l’ERP : cochez la case s’il est parti de votre téléphone.
+            </p>
+          )}
           <div className="cs-reponses">
             {montrees.map((r) => (
-              <button key={r.id} type="button" className="cs-reponse" disabled={occupe || attendCase(r)} onClick={() => choisir(r)}>
+              <button key={r.id} type="button" className="cs-reponse" disabled={occupe || attendCase(r)} aria-describedby={attendCase(r) ? idGrise : undefined} onClick={() => choisir(r)}>
                 <b>{r.label}</b>
                 <span data-suite>{suiteAnnoncee(etape, r)}</span>
                 {r.avertissement && <span className="cs-reponse__alerte">{r.avertissement}</span>}
