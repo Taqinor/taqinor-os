@@ -15,6 +15,7 @@ from apps.taches.saisie.analyseur import analyser, resoudre_projet
 from apps.taches.saisie.grammaire import ContexteSaisie
 from apps.taches.saisie.normalisation import cle_nom, normaliser
 
+JOURS_PASSES_LISTE = 60
 MAX_LIGNES = 200
 MAX_CARACTERES = 20_000
 MAX_COLLAGES = 10
@@ -349,7 +350,8 @@ def _lignes_du_collage(numero, nettes, base, projets, depart, commun):
         sous = _est_sous_tache(nette, base_retrait)
         lecture = analyser(nette.texte, base['aujourdhui'], base['maintenant'],
                            projets=projets, sections=base['sections'],
-                           etiquettes=base['etiquettes'], est_ouvre=base['est_ouvre'])
+                           etiquettes=base['etiquettes'], est_ouvre=base['est_ouvre'],
+                           jours_passes=base['jours_passes'])
         index = depart + len(lignes)
         lignes.append(_ligne_apercu(index, numero, nette, lecture,
                                     parent if sous else None, projet))
@@ -422,8 +424,16 @@ def erreurs_limites(textes):
     return {'texte': messages} if messages else {}
 
 
+def jours_passes(textes, liste=False):
+    """Décision du fondateur (02/01/2027) : dans une liste (deux lignes au moins), « avant le 03/01 » collé le 4 est
+    d'hier, pas de l'an prochain ; une phrase tapée seule garde la prochaine date.
+    `liste` : une ligne relue seule après correction, mais venue d'une liste."""
+    lignes = sum(1 for t in textes for ligne in t.splitlines() if ligne.strip())
+    return JOURS_PASSES_LISTE if liste or lignes > 1 else 0
+
+
 def decouper_collage(textes, aujourdhui, maintenant, projets=(), sections=(), etiquettes=(),
-                     taches_ouvertes=(), est_ouvre=None, projet_impose=None):
+                     taches_ouvertes=(), est_ouvre=None, projet_impose=None, liste=False):
     """Aperçu d'un ou plusieurs collages (rien n'est écrit).
 
     `textes` : un collage par élément (un par note). `taches_ouvertes` :
@@ -436,7 +446,7 @@ def decouper_collage(textes, aujourdhui, maintenant, projets=(), sections=(), et
     textes = [unicodedata.normalize('NFC', texte) for texte in textes]
     projets = tuple(projets)
     base = {'aujourdhui': aujourdhui, 'maintenant': maintenant, 'sections': tuple(sections),
-            'etiquettes': tuple(etiquettes), 'est_ouvre': est_ouvre}
+            'etiquettes': tuple(etiquettes), 'est_ouvre': est_ouvre, 'jours_passes': jours_passes(textes, liste)}
     lignes, communs = [], []
     for numero, texte in enumerate(textes):
         du_collage, commun = _analyser_collage(

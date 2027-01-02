@@ -60,6 +60,8 @@ class RegleRecurrence(StrNeutreMixin, TenantModel):
     date_debut = models.DateField()
     date_fin = models.DateField(null=True, blank=True)
     fin_apres = models.PositiveSmallIntegerField(null=True, blank=True)
+    # « celle-ci seulement » pour l'heure : NULL = les suivantes ont l'heure de l'occurrence close ; '' = sans heure
+    heure_serie = models.CharField(max_length=5, null=True, blank=True)
     actif = models.BooleanField(default=True)
 
     class Meta:

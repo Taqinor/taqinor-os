@@ -38,10 +38,18 @@ describe('PT-18 — quand la question se pose', () => {
     ['remise à son jour de série', tache(LUNDI), false],
     ['sans répétition', { ...tache('2027-01-12'), recurrence: null }, false],
     ['sans jour', tache(null), false],
-  ])('%s', (_cas, t, attendu) => { expect(serieADemander(t, '2027-01-10')).toBe(attendu) })
+  ])('%s', (_cas, t, attendu) => { expect(serieADemander(t, { jour_prevu: '2027-01-10' })).toEqual(attendu ? { jour: true, heure: false } : null) })
 
-  it('changer l\'heure seule ne demande rien', () => {
-    expect(serieADemander(tache('2027-01-12'), '2027-01-12')).toBe(false)
+  it.each([
+    ['heure changée', '11:00', '09:00', null, true],
+    ['heure posée sur une série sans heure', '11:00', null, null, true],
+    ['heure retirée', null, '09:00', null, true],
+    ['heure gardée', '09:00', '09:00', null, false],
+    ['remise à l\'heure de la série', '09:00', '11:00', '09:00', false],
+    ['encore une autre heure', '12:00', '11:00', '09:00', true],
+  ])('%s', (_cas, apres, avant, heureSerie, attendu) => {
+    const t = { ...tache(LUNDI, { heure_serie: heureSerie }), heure_debut: apres }
+    expect(serieADemander(t, { jour_prevu: LUNDI, heure_debut: avant })).toEqual(attendu ? { jour: false, heure: true } : null)
   })
 })
 
@@ -51,7 +59,7 @@ describe('PT-18 — la réponse', () => {
   const apres = vi.fn()
   const poser = () => {
     render(<div className="tch"><QuestionSerie /><Toast /></div>)
-    act(() => { expect(demanderSerie({ tache: tache('2027-01-12'), avant: LUNDI, toast: { message: 'Prévue mar. 12', onAnnuler: defaire }, apres })).toBe(true) })
+    act(() => { expect(demanderSerie({ tache: tache('2027-01-12'), avant: { jour_prevu: LUNDI }, toast: { message: 'Prévue mar. 12', onAnnuler: defaire }, apres })).toBe(true) })
   }
   beforeEach(() => {
     api.modifierRecurrence.mockResolvedValue({ data: { geste_id: 77, tache: { ...tache('2027-01-12'), recurrence: regle({ libelle: 'chaque mardi' }) } } })
@@ -84,5 +92,32 @@ describe('PT-18 — la réponse', () => {
     await act(async () => { await annulerToast() })
     expect(api.annulerGeste).toHaveBeenCalledWith(77)
     expect(defaire).toHaveBeenCalledTimes(1)
+  })
+
+  const poserHeure = (champs = {}) => {
+    render(<div className="tch"><QuestionSerie /><Toast /></div>)
+    const t = { ...tache(LUNDI, champs), heure_debut: '11:00' }
+    act(() => { demanderSerie({ tache: t, avant: { jour_prevu: LUNDI, heure_debut: '09:00' }, toast: { message: 'Placée à 11:00', onAnnuler: defaire }, apres }) })
+  }
+
+  it('heure : « Celle-ci seulement » écrit l\'heure que gardent les suivantes, « Annuler » la défait avant l\'heure', async () => {
+    poserHeure()
+    expect(screen.getByText('« Rapport » se répète chaque lundi. Celle-ci passe à 11 h.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Celle-ci seulement' }))
+    expect(api.modifierRecurrence).toHaveBeenCalledWith(9, { heure_serie: '09:00' })
+    expect(await screen.findByText('Placée à 11:00')).toBeInTheDocument()
+    await act(async () => { await annulerToast() })
+    expect(api.annulerGeste).toHaveBeenCalledWith(77)
+    expect(defaire).toHaveBeenCalledTimes(1)
+  })
+
+  it('heure : « Toutes les suivantes » ne part que si la série gardait une autre heure', async () => {
+    poserHeure()
+    await userEvent.click(screen.getByRole('button', { name: 'Toutes les suivantes' }))
+    expect(api.modifierRecurrence).not.toHaveBeenCalled()
+    expect(await screen.findByText('Toutes les suivantes aussi : chaque lundi à 11 h')).toBeInTheDocument()
+    act(() => { demanderSerie({ tache: { ...tache(LUNDI, { heure_serie: '08:00' }), heure_debut: '11:00' }, avant: { jour_prevu: LUNDI, heure_debut: '09:00' }, toast: { message: '' } }) })
+    await userEvent.click(screen.getByRole('button', { name: 'Toutes les suivantes' }))
+    expect(api.modifierRecurrence).toHaveBeenCalledWith(9, { heure_serie: null })
   })
 })

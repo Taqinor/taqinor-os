@@ -202,7 +202,7 @@ export function useActionsLigne({
       if (data?.tache?.lock_version != null) rappels.current.maj(item.id, { lock_version: data.tache.lock_version })
       rappels.current.apresEcriture?.(data)
       const toast = { message, onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined }
-      if (!serie || !demanderSerie({ tache: data?.tache, avant: item.jour_prevu, toast })) proposerAnnuler(toast)
+      if (!serie || !demanderSerie({ tache: data?.tache, avant: item, toast })) proposerAnnuler(toast)
     } catch (err) {
       const classee = classerErreur(err)
       defaire()

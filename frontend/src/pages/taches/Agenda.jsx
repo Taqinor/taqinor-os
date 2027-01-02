@@ -774,7 +774,7 @@ function usePlacement(setDonnees, setErreur, aujourdhui) {
     }
     annulerPose.current = annuler
     const toast = { message: heureDebut ? `Placée à ${heureDebut}` : `Placée ${jourNomme(jour, aujourdhui)}`, onAnnuler: annuler }
-    if (!demanderSerie({ tache: reponse?.data?.tache, avant: item.jour_prevu, toast })) proposerAnnuler(toast)
+    if (!demanderSerie({ tache: reponse?.data?.tache, avant: item, toast })) proposerAnnuler(toast)
   }, [setDonnees, setErreur, aujourdhui])
 
   /** Durée de la tâche posée, par pas de 15 min (Maj+↓ / Maj+↑, ou 30 min · 1 h · 2 h) ; ou de `bloc`, dont le bas a été tiré à

@@ -8,6 +8,7 @@ import { lireDetailsHorsLigne } from '../../../api/tachesApi'
 import { heureMaroc } from '../../../lib/dateLocale'
 import { aujourdhuiIso } from '../lib/textes'
 import { ecrireTexte, lireTexte, viderALaDeconnexion } from '../lib/stockage'
+import { avecPointsEnAttente, pointsEnAttente } from './captureQueue'
 
 export const PREFIXE_DETAILS = 'taches:details:'
 export const RELIRE_APRES_MS = 5 * 60 * 1000
@@ -37,8 +38,10 @@ export async function rafraichirDetails(userId, societe, maintenant = new Date()
   const age = a - lire(cle).relu
   if (age >= 0 && age < RELIRE_APRES_MS) return
   try {
-    const { data } = await lireDetailsHorsLigne()
-    const jour = Object.fromEntries((data?.taches ?? []).map((t) => [t.id, detail(t, a)]))
+    // ce qui attendait de partir au moment de la lecture l'emporte : la coche vient de partir, ou va partir
+    const [attente, { data }] = await Promise.all([pointsEnAttente(), lireDetailsHorsLigne()])
+    const jour = Object.fromEntries((data?.taches ?? []).map((t) => [
+      t.id, detail({ ...t, elements_checklist: avecPointsEnAttente(t.elements_checklist ?? [], attente) }, a)]))
     ecrireTexte(cle, JSON.stringify({ ...lire(cle), jour, relu: a }))
   } catch {
     return // confort : la journée, elle, est déjà à l'écran et gardée
@@ -54,6 +57,17 @@ export function retenirDetail(userId, societe, tache, maintenant = new Date()) {
   const anciennes = Object.keys(lues).sort((x, y) => lues[y].a - lues[x].a).slice(MAX_LUES)
   anciennes.forEach((id) => { delete lues[id] })
   ecrireTexte(cle, JSON.stringify({ ...garde, lues }))
+}
+
+/** Un point coché sans réseau : la check-list gardée le montre tout de suite, même l'application rouverte. */
+export function cocherPointGarde(userId, societe, tacheId, pointId, fait) {
+  if (userId === null) return
+  const cle = cleDetails(userId, societe)
+  const garde = lire(cle)
+  const poser = (details) => (details[tacheId] ? { ...details, [tacheId]: {
+    ...details[tacheId], points: details[tacheId].points.map((p) => (p.id === pointId ? { ...p, fait } : p)),
+  } } : details)
+  ecrireTexte(cle, JSON.stringify({ ...garde, jour: poser(garde.jour), lues: poser(garde.lues) }))
 }
 
 /** `{ notes, points, jour, heure }` gardés pour la tâche `id` (`jour`, `heure` : quand ils ont été lus), ou `null`. */

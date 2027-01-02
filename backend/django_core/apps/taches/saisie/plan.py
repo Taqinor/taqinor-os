@@ -113,11 +113,11 @@ def decouper_plan(texte, mode='plan'):
     return {'sections': sections}
 
 
-def _sans_la_date(titre, aujourdhui, maintenant):
+def _sans_la_date(titre, aujourdhui, maintenant, jours):
     """La tâche lue comme une phrase de saisie, mais seuls les mots de date (jour, échéance) quittent le titre."""
     ignorer = []
     while True:
-        lue = analyser(titre, aujourdhui, maintenant, ignorer=ignorer)
+        lue = analyser(titre, aujourdhui, maintenant, ignorer=ignorer, jours_passes=jours)
         autres = [{'type': j['type'], 'source': j['source']} for j in lue.jetons
                   if j['type'] not in ('jour', 'echeance')]
         autres = [a for a in autres if a not in ignorer]
@@ -128,11 +128,12 @@ def _sans_la_date(titre, aujourdhui, maintenant):
     return {'titre': lue.titre, **dates} if dates and lue.titre else {}
 
 
-def dater_taches(plan, aujourdhui, maintenant):
-    """`plan` dont chaque tâche datée porte `jour_prevu` / `echeance` (les sous-tâches restent telles qu'écrites)."""
+def dater_taches(plan, aujourdhui, maintenant, jours=0):
+    """`plan` dont chaque tâche datée porte `jour_prevu` / `echeance` (les sous-tâches restent telles qu'écrites) ;
+    `jours` : `collage.jours_passes` de la liste collée."""
     for section in plan['sections']:
         for tache in section['taches']:
-            tache.update(_sans_la_date(tache['titre'], aujourdhui, maintenant))
+            tache.update(_sans_la_date(tache['titre'], aujourdhui, maintenant, jours))
     return plan
 
 

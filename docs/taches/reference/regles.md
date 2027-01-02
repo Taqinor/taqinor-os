@@ -77,7 +77,7 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `jour` de semaine | lundi…dimanche [prochain], le lundi | monday…sunday, next monday, on monday | prochaine date de ce jour, **J exclu** (dit un lundi : J+7) |
 | `jour` période | semaine prochaine ; ce week-end, ce weekend ; fin de semaine | next week ; this weekend ; end of week | lundi suivant (J exclu) ; J si J est samedi ou dimanche, sinon samedi suivant ; vendredi de la semaine courante (J si J est vendredi), samedi/dimanche → vendredi suivant |
 | `jour` décalage | dans N jour(s) / semaine(s) / mois (N ≥ 1 ; N en chiffres, ou en lettres de un à trente : « dans quinze jours », « dans vingt et un jours », « dans une semaine » — R3-047) | in N day(s) / week(s) / month(s) | J+N ; J+7N ; même quantième N mois plus tard, borné à la fin du mois |
-| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J, l'année dite sur la puce si ce n'est pas celle de J ou à plus de six mois ; avec année passée : gardée + alerte `date_passee` |
+| `jour` date | [le] JJ/MM[/AAAA], [le] JJ mois [AAAA], [le] 1er mois | DD MMM, MMM DD, AAAA-MM-JJ | **jour d'abord** ; sans année : prochaine date ≥ J, l'année dite sur la puce si ce n'est pas celle de J ou à plus de six mois ; avec année passée : gardée + alerte `date_passee` ; **dans une liste collée (≥ 2 lignes), une date sans année passée depuis 60 jours au plus reste passée**, même alerte, sauf dans une répétition (fondateur 02/01/2027) |
 | `jour` de semaine + date | [le] mardi[,] 15 décembre, le mardi 15/12 | Monday, Dec 14 ; on Monday 14 December | la date gagne et le tout quitte le titre ; jour de semaine qui ne concorde pas : date gardée + alerte `deux_jour` |
 | `jour` nom du jour + numéro | lundi 11, le lundi 11, lundi 11 à 10h | monday 11 | le prochain 11 (numéro 1 à 31) ; jour de semaine discordant : le numéro gagne, `deux_jour` ; pas un numéro s'il est suivi d'une unité ou d'un nom (« lundi 18 panneaux », « lundi 18h », « vendredi 15 min ») |
 | `jour` fin de mois | fin de mois | end of month | dernier jour du mois courant (J si c'est aujourd'hui) |
@@ -416,7 +416,8 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
   28/03) ; + n ans bornés.
 - Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Posé dans la fiche, N compte celle-ci et les suivantes : `date_debut` devient l'occurrence ouverte (PT-15). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
-  recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
+  recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. L'HEURE passe à la suivante ;
+  changée, l'écran demande : « celle-ci seulement » écrit `heure_serie`, que les suivantes gardent jusqu'à un « toutes ». Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.
 - **« Celle-ci seulement » / « Toutes les suivantes » (PT-18)** : déplacer une occurrence ne touche jamais la règle ;
   l'écran demande ensuite, seulement si le nouveau jour n'est pas déjà un jour de la série (jamais pour une routine,
@@ -803,14 +804,15 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
 
 ### 4.11 Hors ligne et conflit entre appareils
 
-- **Hors ligne (A16-N11, `api.md` §5)** : trois gestes en file — ajouter (`saisie-rapide/`, `client_id`), cocher
-  (`terminer/`), reporter (`planifier/`, `lock_version` du cache) ; chaque op porte `proprietaire_attendu` ; 409
+- **Hors ligne (A16-N11, `api.md` §5)** : quatre gestes en file — ajouter (`saisie-rapide/`, `client_id`), cocher
+  (`terminer/`), reporter (`planifier/`, `lock_version` du cache), cocher un point de check-list (`checklist/{id}/`,
+  fondateur 02/01/2027 : le dernier état du point part UNE fois, avec sa clé ; un point retiré ailleurs est dit par son nom) ; chaque op porte `proprietaire_attendu` ; 409
   `autre_compte` → op jetée ; tout autre geste est grisé (« Possible une fois connecté ») ; la saisie en cours est
   gardée ; le Copilote dit une phrase. Reporter depuis la fiche part aussi dans la file. App rouverte sans réseau : la
   journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.
 - **Notes et check-lists sans réseau (PT-19)** : avec la journée, l'appareil garde celles des tâches ouvertes prévues, à
   rendre ou gardées jusqu'à DEMAIN (200 au plus, relues toutes les 5 min au plus) et celles des 50 dernières fiches
-  lues. Elles se LISENT (aucun champ, aucune case), avec l'heure de lecture ; par compte et société, vidées à la
+  lues. Elles se LISENT, avec l'heure de lecture ; un point s'y coche, rien ne s'y écrit ni ne s'y ajoute ; par compte et société, vidées à la
   déconnexion ; une tâche confidentielle n'est pas servie à une session d'assistance.
 - **Phrase tapée sans réseau** : « demain », « ce soir », « à 15 h » se lisent au moment où elle a été ÉCRITE, pas à
   celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche faite

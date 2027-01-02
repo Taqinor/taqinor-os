@@ -492,8 +492,8 @@ class ChecklistVue(APIView):
         return reponse
 
 
-class ElementChecklistVue(APIView):
-    """PATCH · DELETE checklist/{id}/."""
+class ElementChecklistVue(IdempotentCreateMixin, APIView):
+    """PATCH · DELETE checklist/{id}/ ; un point coché sans réseau arrive avec sa clé : compté une fois."""
 
     permission_classes = PERMISSIONS
     parser_classes = PARSEURS
@@ -501,7 +501,10 @@ class ElementChecklistVue(APIView):
     @extend_schema(request=ElementChecklistEntreeSerializer, responses=ECRITE)
     def patch(self, request, id):
         donnees = lire_corps(ElementChecklistEntreeSerializer, request.data)
-        return _reponse(request, modifier_element(request.user, id, donnees))
+        verifier_proprietaire(request.user, donnees.get('proprietaire_attendu'))
+        return self._avec_idempotence(
+            request, lambda: _reponse(request, modifier_element(request.user, id, donnees)),
+            suffixe=f'point.{id}.u{request.user.pk}')
 
     @extend_schema(request=None, responses=reponses(TacheEcriteSerializer, erreurs=(404,)))
     def delete(self, request, id):

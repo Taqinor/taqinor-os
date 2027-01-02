@@ -78,7 +78,8 @@ LISTE_BLANCHE = {
     'etiquette': frozenset({'nom', 'couleur'}),
     'vue_enregistree': frozenset({'nom', 'filtres', 'rang'}),
     # PT-18 : « toutes les suivantes » déplace la règle, et la date de série de l'occurrence ouverte.
-    'regle_recurrence': frozenset({'jours_semaine', 'jour_du_mois', 'rang_dans_mois', 'date_debut', 'fin_apres'}),
+    'regle_recurrence': frozenset({'jours_semaine', 'jour_du_mois', 'rang_dans_mois', 'date_debut', 'fin_apres',
+                                   'heure_serie'}),
 }
 #: Objets dont seules la création et la suppression s'annulent.
 SANS_CHAMP = frozenset({'etiquette_tache', 'ligne_plan_jour', 'revue_projet'})

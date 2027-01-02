@@ -801,6 +801,22 @@ class CollageTests(unittest.TestCase):
                          [{'nom': n, 'priorite': 2, 'ressemble_a': None}
                           for n in ('Courses', 'Chantier Settat', 'Idées')])
 
+    def test_une_date_passee_reste_passee_dans_une_liste_seulement(self):
+        """Fondateur, 02/01/2027 : 60 jours ; phrase seule, répétition et année écrite : inchangées."""
+        le4, dix = date(2027, 1, 4), time(10)
+
+        def lues(texte):
+            return [(lig['champs'].get('echeance') or lig['champs'].get('jour_prevu'), 'date_passee' in lig['alertes'])
+                    for lig in decouper_collage(texte, le4, dix)['lignes']]
+        self.assertEqual(
+            lues('- Payer le loyer avant le 03/01\n- Relancer Ali le 28 décembre\n- Visite le 05/11\n- Salon le 04/11\n'
+                 '- Appeler le 04/01\n- Assurance chaque année le 03/01\n- Bilan le 03/01/2028'),
+            [('2027-01-03', True), ('2026-12-28', True), ('2026-11-05', True), ('2027-11-04', False),
+             ('2027-01-04', False), ('2028-01-03', False), ('2028-01-03', False)])
+        self.assertEqual(lues('Payer le loyer avant le 03/01'), [('2028-01-03', False)])
+        relue = decouper_collage('Payer le loyer avant le 03/01', le4, dix, liste=True)['lignes'][0]
+        self.assertEqual(relue['champs']['echeance'], '2027-01-03')
+
     def test_dix_collages_et_le_onzieme_est_refuse(self):
         dix = [f'Liste {i}\nUne\nDeux' for i in range(10)]
         self.assertEqual(erreurs_limites(dix), {})

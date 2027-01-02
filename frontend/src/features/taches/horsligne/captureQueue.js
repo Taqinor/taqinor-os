@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Outbox, majAtomique } from '../../../lib/offlineOutbox'
 import { createModuleOutboxStore } from '../../../lib/offlineStore'
 import {
-  classerErreur, planifierTache, saisieRapide, terminerTache,
+  classerErreur, modifierPoint, planifierTache, saisieRapide, terminerTache,
 } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom, toastError } from '../../../lib/toast'
@@ -16,9 +16,9 @@ const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisi
 
 /* ============================================================================
    TCH100 — La file d'envoi hors ligne du module Tâches : UN `Outbox` (lib/offlineOutbox.js — le moteur unique de
-   l'application, jamais un second) sur `createModuleOutboxStore('taches')`. Trois gestes se mettent en file quand
+   l'application, jamais un second) sur `createModuleOutboxStore('taches')`. Quatre gestes se mettent en file quand
    le réseau manque : AJOUTER (`saisie-rapide/`, `client_id`), COCHER (`terminer/`), REPORTER (`planifier/`,
-   `lock_version` du cache). Le reste de l'app est grisé hors ligne (coquille, `useEnLigne`).
+   `lock_version` du cache), cocher un POINT de check-list (`checklist/{id}/`). Le reste de l'app est grisé hors ligne (coquille, `useEnLigne`).
    Sources : reference/api.md §5, reference/regles.md « Hors ligne et conflit entre appareils » ; textes.md §2.1.
    RÈGLES (donnees.md inv. 31) :
      · chaque op porte le compte qui l'a faite (`user_id`, `company_id`) et envoie `proprietaire_attendu` ;
@@ -30,7 +30,7 @@ const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisi
      · tout (file, cache) est vidé à `taqinor:auth-logout` (poste partagé).
    ========================================================================== */
 
-export const TYPES = { AJOUTER: 'ajouter', COCHER: 'cocher', REPORTER: 'reporter' }
+export const TYPES = { AJOUTER: 'ajouter', COCHER: 'cocher', REPORTER: 'reporter', POINT: 'point' }
 export const MESSAGE_AUTRE_COMPTE = "Une action d'un autre compte a été retirée de la file."
 export const MESSAGE_AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
 /** Toast d'un geste mis en file (textes.md §2.15 « Hors ligne »). */
@@ -169,6 +169,7 @@ async function envoyer(op) {
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
   }
   if (op.op_type === TYPES.COCHER) return terminerTache(tacheId, ageDe(op), options) // PT-21 : compte pour son jour
+  if (op.op_type === TYPES.POINT) return modifierPoint(op.payload.pointId, corps, { ...options, cle: op.client_op_id })
   return planifierTache(tacheId, corps, { ...options, cle: op.client_op_id })
 }
 
@@ -296,6 +297,54 @@ export async function cocherTache(tache, corps = {}) {
   const opId = await enfilerCoche(tache)
   proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `Fait : ${tache.titre}` })
   return { data: { enFile: true, opId, tache: { ...tache, statut: 'fait' } } }
+}
+
+const pointsEnFile = async (f) => (await f.pending()).filter((op) => op.op_type === TYPES.POINT && !op.serverError
+  && op.payload.userId === compte?.userId)
+
+/** Les points cochés (ou décochés) ici et pas encore partis : `Map(id du point → fait)`. */
+export async function pointsEnAttente(f = fileTaches()) {
+  const ops = compte ? await pointsEnFile(f).catch(() => []) : []
+  return new Map(ops.map((op) => [op.payload.pointId, op.payload.corps.fait]))
+}
+
+/** Une check-list lue du serveur, avec ce qui attend encore de partir. */
+export const avecPointsEnAttente = (points, attente) => (attente.size === 0 ? points
+  : points.map((p) => (attente.has(p.id) ? { ...p, fait: attente.get(p.id) } : p)))
+
+async function oublierPoint(pointId, f = fileTaches()) {
+  const avant = (await pointsEnFile(f).catch(() => [])).filter((op) => op.payload.pointId === pointId)
+  for (const op of avant) await f.discard(op.client_op_id)
+  if (avant.length) notifier()
+}
+
+/** Fondateur, 02/01/2027 — cocher (ou décocher) un point sans réseau : le dernier état du même point gagne.
+ *  `faits` : le nombre de points faits après ce geste (la ligne de la journée le montre en attendant). */
+export async function enfilerPoint(tache, point, { fait, faits }, f = fileTaches()) {
+  const avant = (await pointsEnFile(f)).filter((op) => op.payload.pointId === point.id)
+  const id = await enfiler(TYPES.POINT, {
+    tacheId: tache.id, titre: `${point.libelle} (${tache.titre})`, pointId: point.id, faits, corps: { fait },
+  }, `point:${point.id}`, f)
+  for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de coche perdue
+  notifier()
+  return id
+}
+
+/** Cocher un point : en ligne, tout de suite ; sans réseau ou sans réponse, dans la file (un refus est relancé). */
+export async function cocherPoint(tache, point, fait, points = []) {
+  if (estEnLigne()) {
+    // un état encore en file pour ce point est dépassé : il ne doit pas repasser par-dessus celui-ci
+    if (compte) await oublierPoint(point.id)
+    try {
+      return await modifierPoint(point.id, { fait }, { cle: null, suppressErrorToast: true })
+    } catch (err) {
+      if (err?.response || !compte) throw err
+    }
+  }
+  const faits = points.filter((p) => (p.id === point.id ? fait : p.fait)).length
+  const opId = await enfilerPoint(tache, point, { fait, faits })
+  proposerAnnuler({ message: MESSAGE_EN_FILE, annonce: `${fait ? 'Fait' : 'Rouvert'} : ${point.libelle}` })
+  return { data: { enFile: true, opId } }
 }
 
 /** Un report fondu qui ne dit rien de l'heure garde ce que le précédent en disait (effacée, ou choisie). */

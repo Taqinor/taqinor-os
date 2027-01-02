@@ -15,7 +15,7 @@ import { retenirDetail } from '../horsligne/cacheDetails'
 import Fiche from './Fiche'
 import * as toast from '../../../lib/toast'
 import { memoryStore } from '../../../lib/offlineOutbox'
-import { creerFile, definirCompteFile, rejouerFile, remplacerFile } from '../horsligne/captureQueue'
+import { creerFile, definirCompteFile, enfilerPoint, rejouerFile, remplacerFile } from '../horsligne/captureQueue'
 
 const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), planifierTache: vi.fn(), terminerTache: vi.fn(), rouvrirTache: vi.fn(),
@@ -180,12 +180,12 @@ describe('TCH84 — fiche d\'une tâche', () => {
   })
 
   it('T5 — « Connexion perdue » d\'un geste de check-list s\'efface au retour du réseau, ou au geste réussi suivant', async () => {
-    api.modifierPoint.mockRejectedValue(new Error('Network Error'))
+    api.retirerPoint.mockRejectedValue(new Error('Network Error'))
     const user = userEvent.setup()
     monter()
     const ajout = await screen.findByRole('textbox', { name: 'Ajouter un point' })
     const liste = ajout.closest('ul')
-    const cocher = () => user.click(within(liste).getAllByRole('checkbox')[0])
+    const cocher = () => user.click(within(liste).getAllByRole('button', { name: /^Retirer le point/ })[0])
     await cocher()
     expect(await screen.findByText(/Connexion perdue/)).toBeInTheDocument()
     act(() => { window.dispatchEvent(new Event('online')) })
@@ -888,17 +888,32 @@ describe('la fiche ouverte ou touchée sans réseau', () => {
     expect(screen.queryByText(/s'afficheront au retour/)).toBeNull()
   })
 
-  it('PT-19 — notes et check-list gardées sur l\'appareil : elles se lisent sans réseau, sans champ ni case', async () => {
+  it('PT-19 — notes et check-list gardées sur l\'appareil : elles se lisent sans réseau, et un point s\'y coche', async () => {
     const store = { getState: () => ({ auth: { user: { id: 42, company_id: 7 } } }), subscribe: () => () => {}, dispatch: () => {} }
     retenirDetail(42, 7, { id: 20, notes: 'Code du portail 4512', elements_checklist: [{ id: 1, libelle: 'Harnais', fait: true }, { id: 2, libelle: 'Échelle', fait: false }] }, new Date('2026-11-17T09:12:00Z'))
     api.lireTache.mockRejectedValue(coupe())
-    render(<ReactReduxContext.Provider value={{ store }}><div className="tch"><Fiche id={20} aujourdhui={AUJOURDHUI} onFermer={() => {}} /></div></ReactReduxContext.Provider>)
+    render(<ReactReduxContext.Provider value={{ store }}><div className="tch"><Fiche id={20} aujourdhui={AUJOURDHUI} onFermer={() => {}} /><ZoneAnnonces /></div></ReactReduxContext.Provider>)
     expect(await screen.findByText('Hors ligne : notes et check-list lues à 09:12.')).toBeInTheDocument()
     expect(screen.getByText('Code du portail 4512')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Notes' })).toBeNull()
-    const points = within(screen.getByRole('list', { name: 'Check-list, à lire seulement' })).getAllByRole('listitem')
-    expect(points.map((p) => p.textContent)).toEqual(['Harnaisfait', 'Échelleà faire'])
     expect(screen.queryByRole('textbox', { name: 'Ajouter un point' })).toBeNull()
+    expect(screen.getByText('1/2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Fait : Échelle' }))
+    expect(await screen.findByRole('checkbox', { name: 'Rouvrir : Échelle' })).toBeChecked()
+    expect(screen.getByText('2/2')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Partira dès le retour du réseau')
+    const [op] = await file.pending()
+    expect(op.payload).toMatchObject({ pointId: 2, faits: 2, corps: { fait: true }, titre: 'Échelle (Devis Settat)' })
+    expect(api.modifierPoint).not.toHaveBeenCalled()
+  })
+
+  it('un point coché sans réseau reste coché quand la fiche se relit avant son arrivée', async () => {
+    const lue = { ...exempleContrat('taches', 'tache'), id: 20, elements_checklist: [{ id: 2, libelle: 'Échelle', fait: false, fait_le: null, rang: 1024 }] }
+    await enfilerPoint(ligne, { id: 2, libelle: 'Échelle' }, { fait: true, faits: 1 })
+    reseau(true)
+    api.lireTache.mockResolvedValue({ data: lue })
+    monter()
+    expect(await screen.findByRole('checkbox', { name: 'Rouvrir : Échelle' })).toBeChecked()
   })
 
   it('« Quand je la fais » : le report part dans la file, comme depuis la liste ; un seul message', async () => {

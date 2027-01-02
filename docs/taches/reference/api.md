@@ -1402,9 +1402,9 @@ Auth : S / J:x · 409 : oui = `lock_version` requis · Idem. : C `client_id`, K 
 | POST | `/api/django/taches/convertir-activite/` | convertir `{activite_ids}` ou `{toutes}` (200 partiel) | S | — | N | bandeau d'À trier | s2, s6a, C20 |
 | DELETE | `/api/django/taches/rappels/{id}/` | retirer | S | — | N | fiche | s3 |
 | POST | `/api/django/taches/rappels/{id}/repeter/` | « Encore 10 min · 1 h · Demain 9 h » · « Insister » | S | — | — | fiche ouverte par le rappel | s3, A17 |
-| PATCH | `/api/django/taches/recurrences/{id}/` | modifier (+ `appliquer_a_l_ouverte` ; `suivre_l_ouverte` : la règle prend le jour de l'occurrence ouverte, PT-18), arrêter (`actif:false`) | S | — | — | fiche → Répéter | s2 |
+| PATCH | `/api/django/taches/recurrences/{id}/` | modifier (+ `appliquer_a_l_ouverte` ; `suivre_l_ouverte` : la règle prend le jour de l'occurrence ouverte, PT-18 ; `heure_serie` : « HH:MM », « » ou `null`), arrêter (`actif:false`) | S | — | — | fiche → Répéter | s2 |
 | POST | `/api/django/taches/checklist/` | ajouter un point `{"tache_id","libelle"}` | S | — | — | Fiche | T10 |
-| PATCH | `/api/django/taches/checklist/{id}/` | `{"libelle"?,"fait"?}` | S | — | — | Fiche | T10 |
+| PATCH | `/api/django/taches/checklist/{id}/` | `{"libelle"?,"fait"?,"proprietaire_attendu"?}` | S | — | K | Fiche, file hors ligne | T10 |
 | DELETE | `/api/django/taches/checklist/{id}/` | retirer | S | — | N | Fiche | T10 |
 | POST | `/api/django/taches/checklist/{id}/reordonner/` | ordre | S | — | N | Fiche | T10 |
 | GET | `/api/django/taches/etiquettes/` | liste paginée | S | — | — | Fiche → Plus, filtres | s2 |
@@ -1487,7 +1487,7 @@ propres à `taches`, tous distincts, + 2 routes étrangères consommées.
 
 ## 4. Corps de requête et erreurs (réponses : annexe A)
 
-**`saisie-rapide/`** — aperçu : `{"textes":["Courses\nlait\npain","Appeler Karim demain #SiteWeb"],"client_id":"c1f4b2a0-5d1e-4b9a-9a51-2b7f0c3e8d11","projet_id":null,"lien":null,"parent_id":null,"proprietaire_attendu":7,"ignorer":[],"apercu":true}`
+**`saisie-rapide/`** — aperçu : `{"textes":["Courses\nlait\npain","Appeler Karim demain #SiteWeb"],"client_id":"c1f4b2a0-5d1e-4b9a-9a51-2b7f0c3e8d11","projet_id":null,"lien":null,"parent_id":null,"proprietaire_attendu":7,"ignorer":[],"apercu":true}` ; `liste:true` (facultatif) : cette ligne, relue seule, vient d'une liste collée — une date sans année passée depuis 60 jours au plus reste passée
 (ou `"texte":"…"` pour un seul collage ; ou `"ids":[41,42]` pour proposer un projet à des tâches existantes, appliqué
 par `lot/` `deplacer` `valeurs.par_tache`) ; création : `{"lignes":[{"index":0,"collage":0,"client_id":"c1f4b2a0-5d1e-4b9a-9a51-2b7f0c3e8d11:0","titre":"Appeler Karim","projet_id":null,"nouveau_projet":{"nom":"SiteWeb","priorite":2},"section_id":null,"nouvelle_section":null,"priorite":0,"jour_prevu":"2026-11-18","moment":"","heure_debut":null,"echeance":null,"echeance_heure":null,"quelque_jour":false,"estimation_minutes":null,"etiquettes":[2,{"nom":"magasin"}],"recurrence":null,"rappel":{"jour":"2026-11-18","heure":"09:00"},"notes":"","checklist":["Numéro"],"lien":{"cible":"crm.lead","id":1637}}],"proprietaire_attendu":7,"apercu":false}` ; LIGNE = un élément de `lignes`, forme ci-contre.
 (`projet_id` et `nouveau_projet` exclusifs ; `section_id` et `nouvelle_section` exclusifs ; `rappel` absolu ou
@@ -1615,8 +1615,9 @@ revérifié à chaque lecture (`donnees.md` inv. 33). **`tout-effacer/`** `{"con
 ## 5. Hors ligne et brouillon (A16-N11)
 
 `features/taches/captureQueue.js` = `Outbox` du module (classe `Outbox`, `lib/offlineOutbox.js:304`) sur
-`createModuleOutboxStore('taches')` (`lib/offlineStore.js:137`) ; `OFFLINE_MODULES` et `offlinesync` intacts. Trois ops :
-ajouter (`saisie-rapide/`, `client_id`), cocher (`terminer/`), reporter (`planifier/`, `lock_version` du cache). Chaque
+`createModuleOutboxStore('taches')` (`lib/offlineStore.js:137`) ; `OFFLINE_MODULES` et `offlinesync` intacts. Quatre ops :
+ajouter (`saisie-rapide/`, `client_id`), cocher (`terminer/`), reporter (`planifier/`, `lock_version` du cache), point de
+check-list (`checklist/{id}/`, `Idempotency-Key` = l'op). Chaque
 op porte `(company_id, user_id)` ; `proprietaire_attendu` envoyé ; une phrase non lue envoie aussi `il_y_a` (son âge en
 secondes, ≤ 30 jours) : le serveur la lit au jour où elle a été écrite ; 409 `autre_compte` → op jetée ; 409
 `conflit_version` → bandeau de conflit, gardé au-delà d'un rechargement sous `taches:conflits:<user_id>`. Cache de lecture `taches:aujourdhui:<user_id>:<societe_id>:<jour>` (projets : `taches:projets:<user_id>:<societe_id>:<clé>` ; notes et check-lists : `taches:details:<user_id>:<societe_id>`, PT-19). Brouillon de saisie :
@@ -1637,7 +1638,7 @@ facultative `nuls` (liste de chemins) dit ce que l'exemple ne montre pas nul mai
 |---|---|---|
 | `/taches` | mène à `/taches/aujourdhui` | — |
 | `/taches/aujourdhui` | Aujourd'hui (accueil : `MOBILE_HOME_ALLOWED_ROUTES` + `setLandingModule('taches')`) | `tache=<id>`, `ouvrir=bilan` (ouvre le bilan du soir ; `ouvrir=plan` n'existe pas : le plan est la carte du moment), `tout=1` |
-| `/taches/a-trier` | À trier (pastille d'onglet = `a_trier.boite_reception`) | `tache` |
+| `/taches/a-trier` | À trier (pastille d'onglet, = `a_trier.boite_reception`, bleue : le rouge est gardé pour les alertes, fondateur 02/01/2027) | `tache` |
 | `/taches/projets` · `/taches/projets/:id` | Projets · Un projet | `vue`, `planifier=1`, `tache` |
 | `/taches/projets/archive` · `/taches/projets/modeles` | Archive · Modèles | — |
 | `/taches/agenda` | Agenda | `vue=jour\|semaine\|mois\|a-venir`, `jour`, `projet`, `placer=1` (volet À placer ouvert, fin de Revue) |

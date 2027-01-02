@@ -148,3 +148,34 @@ class SuivreLOuverteTests(TestCase):
         voisin = APIClient()
         voisin.force_authenticate(fabriques.compte(self.u.company, nom='voisin'))
         self.assertEqual(voisin.patch(f'{URL}recurrences/{r.pk}/', {'suivre_l_ouverte': True}).status_code, 404)
+
+    def heure(self, tache, r, **corps):
+        """`tache` (09:00) passe à 11:00, la réponse `corps` part, on la fait : l'heure de la suivante."""
+        Tache.objects.filter(pk=tache.pk).update(heure_debut=datetime.time(11))
+        reponse = self.client_.patch(f'{URL}recurrences/{r.pk}/', corps, format='json') if corps else None
+        if reponse is not None:
+            self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+            self.assertEqual(reponse.json()['tache']['recurrence']['heure_serie'], corps['heure_serie'])
+        return self.suivante(tache)['heure_debut'], reponse
+
+    def test_heure_celle_ci_seulement_les_suivantes_gardent_la_leur(self):
+        for fixee, attendue in (('09:00', '09:00'), ('', None)):  # '' : la série n'avait pas d'heure
+            with self.subTest(fixee=fixee):
+                r, tache = self.serie()
+                self.assertEqual(self.heure(tache, r, heure_serie=fixee)[0], attendue)
+
+    def test_heure_toutes_les_suivantes_la_prennent(self):
+        r, tache = self.serie()
+        self.assertEqual(self.heure(tache, r)[0], '11:00')
+        r, tache = self.serie(heure_serie='09:00')
+        self.assertEqual(self.heure(tache, r, heure_serie=None)[0], '11:00')
+
+    def test_heure_annuler_et_valeur_refusee(self):
+        r, tache = self.serie()
+        url = f'{URL}recurrences/{r.pk}/'
+        geste = self.client_.patch(url, {'heure_serie': '09:00'}, format='json').json()['geste_id']
+        self.assertEqual(self.post(f'gestes/{geste}/annuler/').json()['conflits'], [])
+        r.refresh_from_db()
+        self.assertIsNone(r.heure_serie)
+        for valeur in ('9:00', '24:00', '09:60', 9):
+            self.assertEqual(self.client_.patch(url, {'heure_serie': valeur}, format='json').status_code, 400)

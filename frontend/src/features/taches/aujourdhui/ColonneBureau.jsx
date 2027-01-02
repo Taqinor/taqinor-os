@@ -145,7 +145,7 @@ export default function ColonneBureau({ jour, maintenant = '', items = null, gli
         onRetiree?.({ ...item, lock_version: versionDe(retour, item.id, item.lock_version) })
       },
     }
-    if (!demanderSerie({ tache: data?.tache, avant: item.jour_prevu, toast })) proposerAnnuler(toast)
+    if (!demanderSerie({ tache: data?.tache, avant: item, toast })) proposerAnnuler(toast)
   }
 
   const placement = glisse ? { onPoser: (_jour, heure) => placer(glisse, heure) } : null
