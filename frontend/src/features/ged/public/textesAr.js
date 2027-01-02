@@ -16,6 +16,8 @@ export const TEXTES_AR = {
   '{societe} vous demande un document': '{societe} تطلب منكم وثيقة',
   'De la part de {nom}.': 'من طرف {nom}.',
   'Fichier': 'الملف',
+  'Choisir des fichiers': 'اختيار الملفات',
+  "Demandez un nouveau lien à la personne qui vous l'a envoyé.": 'اطلبوا رابطًا جديدًا من الشخص الذي أرسله إليكم.',
   '{formats}, {taille} au plus.': 'الصيغ المقبولة: {formats}. الحجم الأقصى: {taille}.',
   'Fichiers encore acceptés : {reste}': 'عدد الملفات التي ما زال بإمكانكم إرسالها: {reste}',
   "« {nom} » n'est pas accepté. Envoyez un fichier {formats}.": 'الملف «{nom}» غير مقبول. أرسلوا ملفًا بإحدى هذه الصيغ: {formats}.',

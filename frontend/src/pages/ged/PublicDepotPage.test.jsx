@@ -64,6 +64,8 @@ describe('XGED7 PublicDepotPage', () => {
     renderAt('/ged/depot/bad')
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(/introuvable|expiré/i))
+    // SEM-09 — et ce qu'il faut faire ensuite.
+    expect(screen.getByText("Demandez un nouveau lien à la personne qui vous l'a envoyé.")).toBeInTheDocument()
   })
 })
 
@@ -80,6 +82,9 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     expect(await screen.findByRole('heading', { name: 'Atlas Énergie vous demande un document' })).toBeInTheDocument()
     expect(screen.getByText('PDF, JPEG, 2 Mo au plus.')).toBeInTheDocument()
     const champ = screen.getByLabelText('Fichier')
+    // SEM-08 — le bouton est le nôtre : il ouvre le champ, qui ne redit plus « No file chosen ».
+    expect(champ).toHaveClass('sr-only')
+    expect(screen.getByText('Choisir des fichiers')).toHaveAttribute('for', champ.id)
     await user.upload(champ, new File(['x'], 'contrat.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('alert')).toHaveTextContent("« contrat.docx » n'est pas accepté. Envoyez un fichier PDF, JPEG.")

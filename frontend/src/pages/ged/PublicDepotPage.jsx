@@ -9,13 +9,14 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { Paperclip } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import SuiviEnvois from '../../components/SuiviEnvois'
 import { useLanguePublique } from '../../features/ged/public/langue'
 import useEnvois from '../../hooks/useEnvois'
 import { Button, Input } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
-import PagePublique, { Carte, PanneReseau } from './PagePublique'
+import PagePublique, { Carte, LienMort, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
 
 const NOMS = {
@@ -84,9 +85,14 @@ function Formulaire({ token, info, langue }) {
       <form onSubmit={envoyer} noValidate className="grid gap-3">
         <div className="grid gap-1">
           <label className="form-label" htmlFor="ged-depot-file">{t('Fichier')}</label>
-          <input id="ged-depot-file" type="file" multiple className="form-control"
+          {/* Le champ du navigateur parle sa langue à lui, et redit « aucun fichier » après le choix : il reste, caché. */}
+          <input id="ged-depot-file" type="file" multiple className="peer sr-only"
             accept={info.formats?.join(',')} aria-describedby="ged-depot-regles"
             disabled={envois.enCours} onChange={choisir} />
+          <Button asChild variant="outline" size="lg"
+            className="cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50">
+            <label htmlFor="ged-depot-file"><Paperclip aria-hidden="true" /> {t('Choisir des fichiers')}</label>
+          </Button>
           <Consignes info={info} langue={langue} />
         </div>
         {refus.map((r) => <p key={r.file.name} role="alert" className="page-error">{r.error(t)}</p>)}
@@ -138,7 +144,7 @@ export default function PublicDepotPage() {
     <PagePublique langue={langue} titre={titre} telephone={info?.telephone}>
       {status === 'loading' && <p role="status">{t('Chargement…')}</p>}
       {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
-      {status === 'invalid' && <p role="alert" className="page-error">{t(error)}</p>}
+      {status === 'invalid' && <LienMort raison={error} />}
       {status === 'valid' && (
         <Carte>
           {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">{t('De la part de {nom}.', { nom: info.envoye_par })}</p>}
