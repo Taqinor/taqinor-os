@@ -71,10 +71,13 @@ def notify_livraison_transition(livraison, statut, *, request=None, user=None):
     try:
         from apps.parametres.models import MessageTemplate
         from apps.parametres.models_email import EmailTemplate
+        from apps.parametres.selectors import envoi_client_coupe
         from apps.ventes.utils.whatsapp import (
             render_message_template, build_wa_url,
         )
 
+        if envoi_client_coupe(livraison.company, 'livraison'):  # TP-52
+            return result
         installation = livraison.installation
         client = getattr(installation, 'client', None) if installation else None
         if client is None:

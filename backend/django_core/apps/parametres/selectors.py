@@ -825,6 +825,17 @@ _REGLAGES_DES_DOCUMENTS = (
 )
 
 
+def envoi_client_coupe(company, cle) -> bool:
+    """TP-48 — la société a-t-elle coupé l'envoi automatique ``cle`` (une clé
+    de ``envois_clients.ENVOIS``) ? Lu par CHAQUE code qui fait partir un
+    message, juste avant l'envoi."""
+    from .models import CompanyProfile
+    if company is None:
+        return False
+    return cle in (CompanyProfile.lire(company=company).envois_client_coupes
+                   or [])
+
+
 def reste_a_regler(company) -> list:
     """Les réglages des documents encore vides pour CETTE société.
 

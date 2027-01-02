@@ -65,7 +65,7 @@ CHAMPS_ONGLET = {
         'round_robin_plafond_leads_ouverts premier_contact_objectif_min '
         'referral_enabled referral_reward appel_heure_debut appel_heure_fin '
         'message_heure_debut'),
-    'envois': 'rappel_pre_echeance_jours',
+    'envois': 'rappel_pre_echeance_jours envois_client_coupes',
     'stock': 'stock_colisage_actif stock_lots_series_actif stock_scan_actif',
 }
 _ONGLET_DU_CHAMP = {champ: onglet for onglet, champs in CHAMPS_ONGLET.items()

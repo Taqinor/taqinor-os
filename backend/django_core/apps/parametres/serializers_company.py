@@ -301,6 +301,8 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
             # (``fuseau_horaire``, validé IANA) ; l'ancien champ NTOBS23 reste
             # servi en lecture mais n'est plus inscriptible par ce PATCH.
             'timezone_affichage',
+            # TP-48 — chaque interrupteur s'écrit par ``envois-clients/``.
+            'envois_client_coupes',
         ]
         # ENF11 — ``validate_forfaits_ci`` / ``validate_reperes_energie_agricole``
         # lisent ``null`` comme « vide » ({}) mais DRF le refusait AVANT eux

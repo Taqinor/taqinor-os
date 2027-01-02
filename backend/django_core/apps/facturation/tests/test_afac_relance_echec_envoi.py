@@ -72,6 +72,30 @@ class RelanceEchecEnvoiTests(TestCase):
         self.assertEqual(EmailLog.objects.filter(
             facture=f, statut=EmailLog.Statut.ECHEC).count(), 3)
 
+    def test_relance_coupee_par_la_societe_garde_niveau_et_date(self):
+        """TP-53 — coupée : aucun e-mail, rien de consommé ; remise, la
+        relance repart au même niveau."""
+        from apps.ventes.models import EmailLog, RelanceLog
+        from apps.ventes.scheduled import relance_reminders
+        f = self._facture(self._client(email='c@example.invalid'),
+                          prochaine_relance=self.today)
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(company=self.company)
+        profil.envois_client_coupes = ['facture_impayee']
+        profil.save()
+        with patch('apps.ventes.email_service.send_relance_email',
+                   return_value=EmailLog(
+                       statut=EmailLog.Statut.ENVOYE)) as envoi:
+            self.assertEqual(relance_reminders(), 0)
+            envoi.assert_not_called()
+            f.refresh_from_db()
+            self.assertEqual(f.prochaine_relance, self.today)
+            self.assertFalse(RelanceLog.objects.filter(facture=f).exists())
+            profil.envois_client_coupes = []
+            profil.save()
+            self.assertEqual(relance_reminders(), 1)
+        self.assertEqual(RelanceLog.objects.get(facture=f).niveau, 1)
+
     def test_trois_echecs_arretent_et_notifient(self):
         """AARG42 (C-AARG-045) — 3 échecs consécutifs : `prochaine_relance`
         à None et UNE notification au créateur ; 4e jour : rien ; un envoi

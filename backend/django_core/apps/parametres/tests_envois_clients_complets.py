@@ -170,6 +170,32 @@ def ecarts():
             if reel != connu}
 
 
+class InterrupteursLusTests(SimpleTestCase):
+    def test_chaque_interrupteur_est_lu_par_le_code_d_envoi(self):
+        """Un interrupteur que personne ne lit serait un faux bouton."""
+        import re
+        from pathlib import Path
+        racine = Path(__file__).resolve().parents[1]
+        lues = set()
+        for chemin in racine.rglob('*.py'):
+            if 'test' in chemin.name or 'tests' in chemin.parts:
+                continue
+            texte = chemin.read_text(encoding='utf-8')
+            if 'envoi_client_coupe(' in texte:
+                lues |= set(re.findall(
+                    r"envoi_client_coupe\([^()]*?'(\w+)'\)", texte))
+        self.assertEqual(lues, set(envois_clients.TITRES_COUPABLES))
+
+    def test_seuls_les_codes_et_liens_demandes_restent_sans_arret(self):
+        """D-PP-39 — la liste de ce qui n'a pas d'interrupteur ici, et rien
+        d'autre : les réponses que la personne demande elle-même, et les deux
+        envois qui ont déjà leur arrêt (0 jour, réglages du SAV)."""
+        self.assertEqual(
+            {e.cle for e in envois_clients.ENVOIS if not e.interrupteur},
+            {'facture_avant_echeance', 'suivi_sav', 'code_signature_devis',
+             'code_lecture_devis', 'code_document', 'lien_mot_de_passe'})
+
+
 class ListeCompleteTests(SimpleTestCase):
     def test_chaque_envoi_possible_est_declare(self):
         self.assertEqual(ecarts(), {}, (

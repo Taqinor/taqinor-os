@@ -134,9 +134,9 @@ class EtatsReelsTests(EnvoisClientsBase):
                 self.lignes()['accuse_whatsapp']['etat'], 'en_marche')
 
     def test_un_envoi_sans_interrupteur_le_dit(self):
-        ligne = self.lignes()['devis_accepte']
-        self.assertEqual(ligne['reglage'], {
-            'texte': "Ne peut pas être coupé aujourd'hui.", 'lien': ''})
+        for cle, ligne in self.lignes().items():
+            if not ligne['interrupteur']:
+                self.assertTrue(ligne['reglage']['texte'], cle)
 
 
 class ReglesAutomatisationTests(EnvoisClientsBase):
@@ -185,3 +185,68 @@ class AccesEtContratTests(EnvoisClientsBase):
                          [li['cle'] for li in reel['envois']])
         for voulu, recu in zip(exemple['envois'], reel['envois']):
             self.assertEqual(voulu, recu)
+
+
+class InterrupteursTests(EnvoisClientsBase):
+    """TP-48 — couper ou remettre un envoi, par la vraie route."""
+
+    def regler(self, cle, actif, api=None):
+        return (api or self.api).patch(
+            URL, {'cle': cle, 'actif': actif}, format='json')
+
+    def coupes(self, societe):
+        return CompanyProfile.get(company=societe).envois_client_coupes
+
+    def test_couper_puis_remettre_un_seul_envoi(self):
+        with BRANCHE:
+            rep = self.regler('livraison', False)
+            self.assertEqual(rep.status_code, 200, rep.content)
+            self.assertEqual(self.regler('releve_mensuel', False).status_code, 200)
+            lignes = self.lignes()
+            self.assertEqual(
+                (lignes['livraison']['etat'], lignes['livraison']['actif']),
+                ('coupe', False))
+            self.assertIn('votre réglage', lignes['livraison']['raison'])
+            self.assertEqual(lignes['rappel_rendez_vous']['etat'], 'en_marche')
+            self.regler('livraison', True)
+            self.assertEqual(self.lignes()['livraison']['etat'], 'en_marche')
+        self.assertEqual(self.coupes(self.societe), ['releve_mensuel'])
+        self.assertEqual(self.coupes(self.autre), [])
+
+    def test_ce_qui_ne_se_coupe_pas_est_refuse_en_francais(self):
+        for cle in ('code_signature_devis', 'inconnu'):
+            rep = self.regler(cle, False)
+            self.assertEqual(rep.status_code, 400)
+            self.assertIn('ne se coupe pas ici', str(rep.json()))
+        self.assertEqual(self.coupes(self.societe), [])
+
+    def test_sans_le_droit_de_modifier_la_page_se_lit_seulement(self):
+        role = Role.objects.create(
+            company=self.societe, nom='Lecteur',
+            permissions=[p for p in DIRECTEUR_PERMISSIONS
+                         if p != 'parametres_modifier'])
+        lecteur = User.objects.create_user(
+            'envois_lect', password='x', role=role, company=self.societe,
+            role_legacy='responsable')
+        api = self.client_pour(lecteur)
+        self.assertEqual(self.regler('livraison', False, api).status_code, 403)
+        self.assertEqual(self.coupes(self.societe), [])
+
+    def test_le_changement_est_au_journal_une_seule_fois(self):
+        from apps.parametres.models_audit import SettingsAuditLog
+        from apps.parametres.selectors import derniere_modification_par_onglet
+        self.regler('livraison', False)
+        self.regler('livraison', False)
+        trace = SettingsAuditLog.objects.get(
+            company=self.societe, field='envois_client_coupes')
+        self.assertEqual(
+            (trace.old_value, trace.new_value), ('En marche', 'Coupé'))
+        self.assertIn('Livraison en route', trace.field_label)
+        self.assertIn('envois', derniere_modification_par_onglet(self.societe))
+
+    def test_le_formulaire_general_ne_coupe_rien(self):
+        rep = self.api.patch('/api/django/parametres/update/',
+                             {'envois_client_coupes': ['livraison']},
+                             format='json')
+        self.assertEqual(rep.status_code, 200)
+        self.assertEqual(self.coupes(self.societe), [])

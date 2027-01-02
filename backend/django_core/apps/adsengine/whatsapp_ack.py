@@ -96,7 +96,11 @@ def envoyer_accuse_si_du(company, lead, created_time=None):
     """Envoie l'accusé s'il est dû ; ``True`` si un message est parti."""
     from apps.crm.services import ajouter_note_lead_si_nouvelle
 
+    from apps.parametres.selectors import envoi_client_coupe
+
     trio = configuration()
+    if envoi_client_coupe(company, 'accuse_whatsapp'):  # TP-48
+        return False
     if trio is None or not _accuse_du(company, lead, created_time):
         return False
     numero, prenom = _numero(lead), _prenom(lead)

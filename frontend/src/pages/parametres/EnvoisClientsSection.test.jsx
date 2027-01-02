@@ -1,6 +1,6 @@
 // « Ce que vos clients reçoivent » : la liste du serveur, sans rien inventer.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -11,6 +11,7 @@ vi.mock('../../api/parametresApi', () => ({
   default: {
     getEnvoisClients: vi.fn(),
     updateProfile: vi.fn(),
+    reglerEnvoiClient: vi.fn(),
     getAuditDernieres: vi.fn(() => Promise.resolve({ data: { onglets: {} } })),
   },
 }))
@@ -51,12 +52,45 @@ describe('Ce que vos clients reçoivent', () => {
     expect((await ligne('accuse_whatsapp')).getByText('Rien ne part')).toBeInTheDocument()
   })
 
-  it('un envoi sans interrupteur le dit, sans bouton ni lien trompeur', async () => {
+  it('un interrupteur par message que le serveur sait couper, jamais sur le code de signature', async () => {
     monter()
-    const devis = await ligne('devis_accepte')
-    expect(devis.getByText(/Ne peut pas être coupé aujourd'hui/)).toBeInTheDocument()
-    expect(devis.queryByRole('switch')).toBeNull()
-    expect(devis.queryByRole('link')).toBeNull()
+    await screen.findByText('Ce que vos clients reçoivent')
+    expect(screen.getAllByRole('switch')).toHaveLength(EXEMPLE.envois.filter(e => e.interrupteur).length)
+    const code = await ligne('code_signature_devis')
+    expect(code.queryByRole('switch')).toBeNull()
+    expect(code.queryByRole('link')).toBeNull()
+  })
+
+  it('couper un message l’enregistre tout de suite et montre la réponse du serveur', async () => {
+    parametresApi.reglerEnvoiClient.mockResolvedValue({ data: {
+      ...EXEMPLE,
+      envois: EXEMPLE.envois.map(e => (e.cle === 'livraison'
+        ? { ...e, actif: false, etat: 'coupe', raison: 'Coupé par votre réglage, sur cette page.' } : e)),
+    } })
+    monter()
+    const livraison = await ligne('livraison')
+    const bouton = livraison.getByRole('switch')
+    expect(bouton).toBeChecked()
+    fireEvent.click(bouton)
+    expect(await livraison.findByText('Coupé')).toBeInTheDocument()
+    expect(parametresApi.reglerEnvoiClient).toHaveBeenCalledWith('livraison', false)
+    expect(bouton).not.toBeChecked()
+  })
+
+  it('un refus laisse l’interrupteur tel qu’il était', async () => {
+    parametresApi.reglerEnvoiClient.mockRejectedValue(new Error('panne'))
+    monter()
+    const bouton = (await ligne('livraison')).getByRole('switch')
+    fireEvent.click(bouton)
+    await waitFor(() => expect(bouton).toBeEnabled())
+    expect(bouton).toBeChecked()
+  })
+
+  it('sans le droit de modifier, les interrupteurs se lisent seulement', async () => {
+    droit.modifier = false
+    monter()
+    await screen.findByText('Ce que vos clients reçoivent')
+    screen.getAllByRole('switch').forEach(b => expect(b).toBeDisabled())
   })
 
   it('mène au réglage et au texte de chaque envoi', async () => {

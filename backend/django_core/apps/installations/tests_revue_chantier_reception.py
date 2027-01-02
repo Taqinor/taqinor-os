@@ -356,6 +356,21 @@ class PortailDocumentsRemiseTests(TestCase):
         self.assertEqual(len(lignes), 1)
         return lignes[0].body
 
+    def test_avis_d_etape_coupe_par_la_societe(self):
+        """TP-54 — coupé : aucun avis, même si le client le voulait."""
+        jalon = self._jalon(JalonProjet.Phase.RECEPTION, 'Réception')
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(company=self.company)
+        profil.envois_client_coupes = ['etape_chantier']
+        profil.save()
+        with patch('apps.notifications.services.notifier_portail_client') as avis:
+            _notifier_client_jalon_atteint(self.inst, jalon)
+            avis.assert_not_called()
+            profil.envois_client_coupes = []
+            profil.save()
+            _notifier_client_jalon_atteint(self.inst, jalon)
+            avis.assert_called_once()
+
     def test_email_reception_mentionne_les_documents(self):
         corps = self._avis_portail(
             self._jalon(JalonProjet.Phase.RECEPTION, 'Réception'))
