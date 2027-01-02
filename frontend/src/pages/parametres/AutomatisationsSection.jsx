@@ -9,12 +9,15 @@
 //
 // Section autonome : charge ses propres données et s'enregistre seule (sans le
 // bouton « Enregistrer » global). Texte en français ; clés techniques en anglais.
+// Le formulaire, l'essai et l'historique d'une règle ont leur fichier.
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, RefreshCw, Wand2, Sparkles } from 'lucide-react'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import automationApi from '../../api/automationApi'
 import useBrouillonGarde from './useBrouillonGarde'
 import useRefusCreation from './useRefusCreation'
+import useEchecsLecture from './useEchecsLecture'
+import EchecLecture from './EchecLecture'
 import { ErreursChamps } from './valeursAvant'
 import { formatDateTime } from '../../lib/format'
 import {
@@ -23,63 +26,24 @@ import {
 } from '../../ui'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
-import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { SectionTitle, CarteSection, ErreurChamp } from './peComponents'
 import ConfigAutomatisation from './ConfigAutomatisation'
-import { conditionEnMots } from './reglesAutomatisation'
+import FormulaireRegle from './FormulaireRegle'
+import EssaiRegle from './EssaiRegle'
+import HistoriqueRegle from './HistoriqueRegle'
+import {
+  TRIGGERS, NOMS_FICHES, actionsProposees, conditionEnMots, enMots, ficheVisee, lire,
+  libelleAction, libelleDeclencheur, manquesDeLAction,
+} from './reglesAutomatisation'
 import { BoutonSupprimerLigne } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
-// Déclencheurs (événements internes) — libellés FR, clés EN alignées sur le
-// backend (apps.automation.models.TriggerType).
-const TRIGGERS = [
-  { key: 'lead_stage_change', label: "Changement d'étape d'un lead" },
-  { key: 'devis_accepted', label: 'Devis accepté' },
-  { key: 'chantier_status', label: 'Chantier atteint un statut' },
-  { key: 'facture_overdue', label: 'Facture en retard' },
-  { key: 'warranty_expiring', label: 'Garantie proche expiration' },
-  { key: 'maintenance_due', label: 'Visite de maintenance due' },
-  { key: 'stock_below_threshold', label: 'Stock sous le seuil' },
-  // WIR61 — les 5 déclencheurs backend jusqu'ici invisibles côté UI.
-  { key: 'date_echeance_champ', label: 'Échéance de champ (± N jours)' },
-  { key: 'webhook_inbound', label: 'Webhook entrant' },
-  { key: 'record_state_change', label: "Changement d'état d'un enregistrement" },
-  // APAR43 — émetteur parqué (gestion_projet) : libellé gardé pour les règles
-  // existantes, jamais proposé à la création (refusé 400 côté serveur).
-  { key: 'projet_status_change', label: 'Changement de statut de projet', indisponible: true },
-  { key: 'projet_phase_change', label: 'Changement de phase de projet', indisponible: true },
-]
 const TRIGGERS_PROPOSES = TRIGGERS.filter((t) => !t.indisponible)
-
-// Actions — clés EN alignées sur ActionType.
-const ACTIONS = [
-  { key: 'send_whatsapp', label: 'Envoyer un WhatsApp' },
-  { key: 'send_email', label: 'Envoyer un email' },
-  { key: 'create_activity', label: 'Créer une activité / tâche' },
-  { key: 'assign_record', label: 'Assigner un enregistrement' },
-  { key: 'set_field', label: 'Mettre à jour un champ' },
-  { key: 'create_sav_ticket', label: 'Créer un ticket SAV' },
-]
-
-const triggerLabel = (k) => TRIGGERS.find((t) => t.key === k)?.label ?? k
-const actionLabel = (k) => ACTIONS.find((a) => a.key === k)?.label ?? k
 
 const RUN_TONE = {
   success: 'success', noop: 'info', skipped: 'neutral',
   pending_approval: 'warning', failed: 'danger',
-}
-
-function safeParse(text) {
-  const t = (text || '').trim()
-  if (!t) return {}
-  try { return JSON.parse(t) } catch { return null }
-}
-
-// FG3 — formatte la config JSON pour affichage dans le textarea.
-function toJson(obj) {
-  if (!obj || !Object.keys(obj).length) return ''
-  try { return JSON.stringify(obj, null, 2) } catch { return '' }
 }
 
 // WIR61 / XPLT4 — Panneau des webhooks entrants tokenisés. Chaque webhook est
@@ -98,9 +62,10 @@ function IncomingWebhookPanel({ rules }) {
   const saisie = { rule: ruleId, hmac_secret: secret }
   useBrouillonGarde(saisie, { depuisLeDepart: true })
   const refus = useRefusCreation()
+  const [echecs, suivre] = useEchecsLecture()
 
-  const load = () => toutesLesPages((params) => automationApi.getWebhooks(params))
-    .then((rows) => setHooks(rows)).catch(() => {})
+  const load = () => suivre('hooks', toutesLesPages((params) => automationApi.getWebhooks(params))
+    .then((rows) => setHooks(rows)))
   useEffect(() => { load() }, [])
 
   // Seules les règles de type `webhook_inbound` peuvent porter un webhook.
@@ -120,16 +85,16 @@ function IncomingWebhookPanel({ rules }) {
   const rotate = async (h) => {
     try {
       const r = await automationApi.rotateWebhook(h.id)
-      setUrlNeuve(r?.data?.url_path || null); load(); toast.success('Token régénéré.')
+      setUrlNeuve(r?.data?.url_path || null); load(); toast.success('Adresse changée.')
     }
-    catch (e) { toastErreurNonAffichee(e, 'Rotation impossible.') }
+    catch (e) { toastErreurNonAffichee(e, 'Changement impossible.') }
   }
   const toggle = async (h) => {
     try { await automationApi.updateWebhook(h.id, { enabled: !h.enabled }); load() }
     catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
   }
   const remove = async (h) => {
-    if (!(await confirmerSuppression({ title: 'Supprimer ce webhook ? Son URL cessera de fonctionner.' }))) return
+    if (!(await confirmerSuppression({ title: 'Supprimer ce webhook ? Son adresse cessera de fonctionner.' }))) return
     try { await automationApi.deleteWebhook(h.id); load() }
     catch (e) { toastErreurNonAffichee(e, 'Suppression impossible.') }
   }
@@ -139,10 +104,10 @@ function IncomingWebhookPanel({ rules }) {
         <SectionTitle label="Webhooks entrants"
           icon={<><path d="M18 16.98h-5.99c-1.66 0-3.01-1.34-3.01-3s1.34-3 3.01-3H18"/><path d="m21 12-3-3v6z"/><circle cx="6" cy="18" r="3"/></>}/>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-          Attachez une URL tokenisée à une règle « Webhook entrant » : un POST
-          externe reçu sur cette URL déclenche la règle. Ajoutez un secret HMAC
-          pour exiger une signature. La rotation invalide immédiatement l'ancien
-          token.
+          Donnez une adresse web secrète à une règle « Webhook entrant » : quand
+          un autre logiciel envoie des informations à cette adresse, la règle se
+          déclenche. Vous pouvez aussi exiger un mot de passe partagé. Changer
+          l’adresse coupe tout de suite l’ancienne.
         </p>
 
         {webhookRules.length === 0 ? (
@@ -163,21 +128,22 @@ function IncomingWebhookPanel({ rules }) {
               <ErreurChamp champ="rule" />
             </div>
             <div className="max-w-[220px]">
-              <Input placeholder="Secret HMAC (optionnel)" value={secret}
+              <Input placeholder="Mot de passe partagé (optionnel)" value={secret}
                 onChange={(e) => setSecret(e.target.value)} />
               <ErreurChamp champ="hmac_secret" />
             </div>
-            <Button onClick={create} disabled={busy}><Plus size={16} /> Générer l'URL</Button>
+            <Button onClick={create} disabled={busy}><Plus size={16} /> Créer l’adresse</Button>
           </div>
           </ErreursChamps.Provider>
         )}
 
         {urlNeuve && (
           <div role="status" className="mb-3 rounded-lg border border-border bg-muted p-3 text-xs">
-            URL complète — copiez-la maintenant, elle ne sera plus affichée :
+            Adresse complète. Copiez-la maintenant, elle ne sera plus affichée :
             <code className="mt-1 block break-all">{urlNeuve}</code>
           </div>
         )}
+        <EchecLecture erreur={echecs.hooks} onRetry={load} />
         <div className="flex flex-col gap-2">
           {hooks.map((h) => (
             <div key={h.id} role="group" aria-label={h.rule_nom ?? `Règle #${h.rule}`} className="rounded-lg border border-border p-3 text-xs">
@@ -190,7 +156,7 @@ function IncomingWebhookPanel({ rules }) {
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Button size="sm" variant="ghost" onClick={() => rotate(h)}>
-                  <RefreshCw size={14} /> Rotation du token
+                  <RefreshCw size={14} /> Changer l’adresse
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => toggle(h)}>
                   {h.enabled ? 'Désactiver' : 'Activer'}
@@ -213,7 +179,6 @@ export default function AutomatisationsSection() {
   const [rules, setRules] = useState([])
   const [runs, setRuns] = useState([])
   const [approvals, setApprovals] = useState([])
-  const accesSeuil = useAccesMontant()
   // TP-42 — règles, modèles, IA et webhooks : administrateur ; approuver ou
   // rejeter : palier responsable.
   const { admin, decideur, reglages } = useDroitsReglages()
@@ -232,24 +197,21 @@ export default function AutomatisationsSection() {
   const [aiDraftBusy, setAiDraftBusy] = useState(false)
   const [aiDraftError, setAiDraftError] = useState(null)
   const [aiDraftResult, setAiDraftResult] = useState(null)
-  // Brouillon de nouvelle règle.
-  const [draft, setDraft] = useState({
-    nom: '', trigger_type: 'lead_stage_change', trigger_config: '',
-    action_type: 'create_activity', action_config: '',
-    requires_approval: false, approval_threshold: '',
-  })
-  // AMSG94 — refus du serveur par champ (`{action_config: […]}`), sous le champ.
-  useBrouillonGarde(draft, { depuisLeDepart: true })
-  const refus = useRefusCreation()
+  // Modèle choisi : le formulaire d'ajout repart de lui.
+  const [modele, setModele] = useState({ rang: 0, depart: null })
+  // La règle en cours de modification, et le volet ouvert (essai ou historique).
+  const [enModification, setEnModification] = useState(null)
+  const [volet, setVolet] = useState(null)
+  const [echecs, suivre] = useEchecsLecture()
   const recalerAi = useBrouillonGarde(aiDraft, { depuisLeDepart: true })
   const refusAi = useRefusCreation()
 
-  const loadRules = () => toutesLesPages((params) => automationApi.getRules(params))
-    .then((rows) => setRules(rows)).catch(() => {})
-  const loadRuns = () => toutesLesPages((params) => automationApi.getRuns(params), { ordering: '-timestamp' })
-    .then((rows) => setRuns(rows.slice(0, 30))).catch(() => {})
-  const loadApprovals = () => toutesLesPages((params) => automationApi.getApprovals(params), { status: 'pending' })
-    .then((rows) => setApprovals(rows)).catch(() => {})
+  const loadRules = () => suivre('regles', toutesLesPages((params) => automationApi.getRules(params))
+    .then((rows) => setRules(rows)))
+  const loadRuns = () => suivre('journal', toutesLesPages((params) => automationApi.getRuns(params), { ordering: '-timestamp' })
+    .then((rows) => setRuns(rows.slice(0, 30))))
+  const loadApprovals = () => suivre('approbations', toutesLesPages((params) => automationApi.getApprovals(params), { status: 'pending' })
+    .then((rows) => setApprovals(rows)))
 
   useEffect(() => {
     Promise.all([loadRules(), loadRuns(), loadApprovals()])
@@ -262,15 +224,7 @@ export default function AutomatisationsSection() {
 
   // FG3 — préremplir le formulaire depuis un modèle.
   const applyTemplate = (tpl) => {
-    setDraft({
-      nom: tpl.nom,
-      trigger_type: tpl.trigger_type,
-      trigger_config: toJson(tpl.trigger_config),
-      action_type: tpl.action_type,
-      action_config: toJson(tpl.action_config),
-      requires_approval: Boolean(tpl.requires_approval),
-      approval_threshold: '',
-    })
+    setModele((m) => ({ rang: m.rang + 1, depart: { ...tpl, approval_threshold: '' } }))
     setShowTemplates(false)
   }
 
@@ -280,12 +234,15 @@ export default function AutomatisationsSection() {
   const proposeAiDraft = async () => {
     const nom = aiDraft.nom.trim()
     if (!nom) { setAiDraftError('Décrivez la règle souhaitée.'); return }
-    const trigCfg = safeParse(aiDraft.trigger_config)
-    const actCfg = safeParse(aiDraft.action_config)
+    const trigCfg = lire(aiDraft.trigger_config)
+    const actCfg = lire(aiDraft.action_config)
     if (trigCfg === null || actCfg === null) {
       setAiDraftError('Le réglage avancé est mal écrit (déclencheur ou action).')
       return
     }
+    const [manque] = Object.values(manquesDeLAction(
+      aiDraft.action_type, actCfg, ficheVisee(aiDraft.trigger_type, trigCfg)))
+    if (manque) { setAiDraftError(manque); return }
     setAiDraftBusy(true); setAiDraftError(null); setAiDraftResult(null)
     try {
       const { data } = await automationApi.proposeDraft({
@@ -313,41 +270,19 @@ export default function AutomatisationsSection() {
     setAiDraftError(null); setAiDraftResult(null)
   }
 
-  const addRule = async () => {
-    const nom = draft.nom.trim()
-    if (!nom) return
-    const trigCfg = safeParse(draft.trigger_config)
-    const actCfg = safeParse(draft.action_config)
-    if (trigCfg === null || actCfg === null) {
-      toast.error('Le réglage avancé est mal écrit (déclencheur ou action).')
-      return
-    }
-    try {
-      await automationApi.saveRule(null, {
-        nom,
-        trigger_type: draft.trigger_type,
-        trigger_config: trigCfg,
-        action_type: draft.action_type,
-        action_config: actCfg,
-        requires_approval: draft.requires_approval,
-        ...(accesSeuil === 'visible' && {
-          approval_threshold: draft.approval_threshold === ''
-            ? null : Number(draft.approval_threshold),
-        }),
-        ordre: rules.length,
-      })
-      setDraft({
-        nom: '', trigger_type: 'lead_stage_change', trigger_config: '',
-        action_type: 'create_activity', action_config: '',
-        requires_approval: false, approval_threshold: '',
-      })
-      refus.effacer()
-      loadRules()
-    } catch (e) {
-      const champs = ['nom', 'trigger_config', 'action_config',
-        ...(accesSeuil === 'visible' ? ['approval_threshold'] : [])]
-      if (!refus.noter(e, champs)) toastErreurNonAffichee(e, 'Ajout impossible.')
-    }
+  const ajouter = async (charge) => {
+    await automationApi.saveRule(null, { ...charge, ordre: rules.length })
+    loadRules()
+  }
+  const modifier = async (r, charge) => {
+    await automationApi.saveRule(r.id, charge)
+    setEnModification(null)
+    toast.success('Règle modifiée.')
+    loadRules()
+  }
+  const ouvrir = (r, panneau) => {
+    setEnModification(null)
+    setVolet((v) => (v?.id === r.id && v.panneau === panneau ? null : { id: r.id, panneau }))
   }
 
   const toggle = async (r) => {
@@ -383,11 +318,14 @@ export default function AutomatisationsSection() {
             Composez des règles « si ceci → alors cela » sur les événements de
             votre activité (étape d'un lead, devis accepté, statut de chantier,
             facture en retard, stock sous le seuil…). Chaque règle est
-            activable/désactivable et chaque exécution est journalisée. Sans
-            règle activée, rien ne change.
+            activable/désactivable et chaque exécution est notée dans le journal.
+            Sans règle activée, rien ne change.
           </p>
           {!admin && reglages && <PhraseLectureSeule />}
 
+          <EchecLecture erreur={echecs.regles} onRetry={loadRules} />
+          {!echecs.regles && (
+          <>
           <div className="flex flex-col gap-3">
             {rules.length === 0 && (
               <EmptyState title="Aucune règle"
@@ -395,35 +333,61 @@ export default function AutomatisationsSection() {
             )}
             {rules.map((r) => (
               <div key={r.id} role="group" aria-label={r.nom} className="rounded-lg border border-border p-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={['min-w-[8.75rem] flex-[1_1_8.75rem] font-medium text-sm',
-                    r.enabled ? '' : 'opacity-50'].join(' ')}>{r.nom}</span>
-                  <Badge tone="info">{triggerLabel(r.trigger_type)}</Badge>
-                  {conditionEnMots(r) && <Badge tone="info">{conditionEnMots(r)}</Badge>}
-                  <span className="text-muted-foreground text-xs">→</span>
-                  <Badge tone="primary">{actionLabel(r.action_type)}</Badge>
-                  {r.requires_approval && (
-                    <Badge tone="warning">Approbation requise</Badge>
-                  )}
-                  <div className="ml-auto flex items-center gap-1">
-                    {admin ? (
-                      <>
-                        <Button type="button" size="sm"
-                          variant={r.enabled ? 'success' : 'secondary'}
-                          title={r.enabled ? 'Désactiver' : 'Activer'}
-                          onClick={() => toggle(r)}>
-                          {r.enabled ? 'Activée' : 'Désactivée'}
-                        </Button>
-                        <BoutonSupprimerLigne label="Supprimer la règle"
-                          onClick={() => delRule(r)} />
-                      </>
-                    ) : (
+                {enModification === r.id ? (
+                  <FormulaireRegle depart={r} onEnregistrer={(charge) => modifier(r, charge)}
+                    onAnnuler={() => setEnModification(null)} />
+                ) : (
+                  <>
+                    <div className="flex items-start gap-1.5">
+                      <span className={['min-w-0 flex-1 self-center font-medium text-sm', r.enabled ? '' : 'opacity-50'].join(' ')}>
+                        {r.nom}
+                      </span>
+                      {admin && (
+                        <BoutonSupprimerLigne label="Supprimer la règle" onClick={() => delRule(r)} />
+                      )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <Badge tone={r.enabled ? 'success' : 'neutral'}>
                         {r.enabled ? 'Activée' : 'Désactivée'}
                       </Badge>
+                      <Badge tone="info">{libelleDeclencheur(r)}</Badge>
+                      {conditionEnMots(r) && <Badge tone="info">{conditionEnMots(r)}</Badge>}
+                      <span className="text-muted-foreground text-xs">→</span>
+                      <Badge tone="primary">{libelleAction(r)}</Badge>
+                      {r.requires_approval && (
+                        <Badge tone="warning">Approbation requise</Badge>
+                      )}
+                    </div>
+                    {admin && (
+                      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
+                        <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0"
+                          onClick={() => toggle(r)}>
+                          {r.enabled ? 'Désactiver' : 'Activer'}
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0"
+                          onClick={() => { setVolet(null); setEnModification(r.id) }}>
+                          Modifier
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0"
+                          aria-expanded={volet?.id === r.id && volet.panneau === 'essai'}
+                          onClick={() => ouvrir(r, 'essai')}>
+                          Essayer
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0"
+                          aria-expanded={volet?.id === r.id && volet.panneau === 'historique'}
+                          onClick={() => ouvrir(r, 'historique')}>
+                          Historique
+                        </Button>
+                      </div>
                     )}
-                  </div>
-                </div>
+                    {admin && volet?.id === r.id && volet.panneau === 'essai' && (
+                      <EssaiRegle regle={r} onEssaye={loadRuns} />
+                    )}
+                    {admin && volet?.id === r.id && volet.panneau === 'historique' && (
+                      <HistoriqueRegle regle={r} onRestaure={loadRules} />
+                    )}
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -453,7 +417,10 @@ export default function AutomatisationsSection() {
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     <div className="min-w-[11.25rem] flex-1">
                       <Select value={aiDraft.trigger_type}
-                        onValueChange={(v) => setAiDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
+                        onValueChange={(v) => setAiDraft((d) => ({
+                          ...d, trigger_type: v, trigger_config: '',
+                          ...(d.action_type === 'set_field' && { action_type: 'create_activity', action_config: '' }),
+                        }))}>
                         <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {TRIGGERS_PROPOSES.map((t) => (
@@ -467,7 +434,9 @@ export default function AutomatisationsSection() {
                         onValueChange={(v) => setAiDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
                         <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          {ACTIONS.map((a) => (
+                          {actionsProposees(
+                            ficheVisee(aiDraft.trigger_type, lire(aiDraft.trigger_config)), aiDraft.action_type,
+                          ).map((a) => (
                             <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
                           ))}
                         </SelectContent>
@@ -479,6 +448,7 @@ export default function AutomatisationsSection() {
                       texte={aiDraft.trigger_config}
                       onChange={(v) => setAiDraft((d) => ({ ...d, trigger_config: v }))} />
                     <ConfigAutomatisation type={aiDraft.action_type} placeholder='Config action (JSON, optionnel)'
+                      fiche={ficheVisee(aiDraft.trigger_type, lire(aiDraft.trigger_config))}
                       texte={aiDraft.action_config}
                       onChange={(v) => setAiDraft((d) => ({ ...d, action_config: v }))} />
                   </div>
@@ -490,7 +460,7 @@ export default function AutomatisationsSection() {
                   )}
                   {aiDraftResult && (
                     <p className="mt-1.5 text-xs text-success">
-                      Brouillon « {aiDraftResult.nom} » créé, désactivé — activez-le
+                      Brouillon « {aiDraftResult.nom} » créé, désactivé. Activez-le
                       dans la liste ci-dessus pour le confirmer.
                     </p>
                   )}
@@ -536,79 +506,10 @@ export default function AutomatisationsSection() {
             </>
           )}
 
-          {/* Sans `parametres_modifier`, la page fige déjà ce formulaire. */}
-          {(admin || !reglages) && (
-            <ErreursChamps.Provider value={refus.refus}>
-            <div className="mt-3 rounded-lg border border-dashed border-border p-3">
-              <div className="flex flex-wrap gap-1.5">
-                <div className="min-w-[10rem] flex-[1_1_10rem]">
-                  <Input placeholder="Nom de la règle"
-                    value={draft.nom} onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))} />
-                  <ErreurChamp champ="nom" />
-                </div>
-              </div>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <div className="min-w-[11.25rem] flex-1">
-                  <Select value={draft.trigger_type}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, trigger_type: v, trigger_config: '' }))}>
-                    <SelectTrigger aria-label="Quand"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {TRIGGERS_PROPOSES.map((t) => (
-                        <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="min-w-[11.25rem] flex-1">
-                  <Select value={draft.action_type}
-                    onValueChange={(v) => setDraft((d) => ({ ...d, action_type: v, action_config: '' }))}>
-                    <SelectTrigger aria-label="Alors"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {ACTIONS.map((a) => (
-                        <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <ConfigAutomatisation type={draft.trigger_type}
-                  placeholder='Config déclencheur (JSON, ex. {"stage": "SIGNED"})'
-                  texte={draft.trigger_config}
-                  onChange={(v) => setDraft((d) => ({ ...d, trigger_config: v }))} />
-                <ErreurChamp champ="trigger_config" />
-                <div className="min-w-[10rem] flex-1">
-                  <ConfigAutomatisation type={draft.action_type}
-                    placeholder='Config action (JSON, ex. {"body": "..."} )'
-                    invalide={!!refus.refus.action_config}
-                    texte={draft.action_config}
-                    // Le refus s'efface dès qu'on retouche ce qui a été refusé.
-                    onChange={(v) => { refus.effacer(); setDraft((d) => ({ ...d, action_config: v })) }} />
-                  <ErreurChamp champ="action_config" />
-                </div>
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1.5 text-sm">
-                  <input type="checkbox" checked={draft.requires_approval}
-                    onChange={(e) => setDraft((d) => ({ ...d, requires_approval: e.target.checked }))} />
-                  Exiger une approbation
-                </label>
-                {draft.requires_approval && accesSeuil === 'reserve' && (
-                  <span className="text-sm text-muted-foreground">Seuil : réservé</span>
-                )}
-                {draft.requires_approval && accesSeuil === 'visible' && (
-                  <Input className="w-[170px]" type="number" step="any"
-                    placeholder="Seuil (ex. remise %)"
-                    value={draft.approval_threshold}
-                    onChange={(e) => setDraft((d) => ({ ...d, approval_threshold: e.target.value }))} />
-                )}
-                <Button type="button" className="ml-auto" onClick={addRule}>
-                  <Plus className="size-4" aria-hidden="true" /> Ajouter la règle
-                </Button>
-              </div>
-              <ErreurChamp champ="approval_threshold" />
-            </div>
-            </ErreursChamps.Provider>
+          {admin && (
+            <FormulaireRegle key={modele.rang} depart={modele.depart} onEnregistrer={ajouter} />
+          )}
+          </>
           )}
       </CarteSection>
 
@@ -616,7 +517,9 @@ export default function AutomatisationsSection() {
       <CarteSection>
           <SectionTitle label="Approbations en attente"
             icon={<><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>}/>
-          {approvals.length === 0 ? (
+          {echecs.approbations ? (
+            <EchecLecture erreur={echecs.approbations} onRetry={loadApprovals} />
+          ) : approvals.length === 0 ? (
             <EmptyState title="Aucune approbation en attente"
               description="Les actions exigeant une validation apparaîtront ici." className="py-6" />
           ) : (
@@ -624,10 +527,10 @@ export default function AutomatisationsSection() {
               {approvals.map((a) => (
                 <div key={a.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2.5">
                   <span className="min-w-[10rem] flex-[1_1_10rem] text-sm">
-                    {a.description || a.rule_nom || `Règle #${a.rule}`}
+                    {enMots(a.description || a.rule_nom || `Règle n° ${a.rule}`)}
                   </span>
                   {a.target_model && (
-                    <Badge tone="info">{a.target_model} #{a.target_id}</Badge>
+                    <Badge tone="info">{NOMS_FICHES[a.target_model] ?? 'Fiche'} n° {a.target_id}</Badge>
                   )}
                   {decideur && (
                     <div className="ml-auto flex items-center gap-1">
@@ -653,7 +556,9 @@ export default function AutomatisationsSection() {
               <RefreshCw className="size-4" aria-hidden="true" />
             </IconButton>
           </div>
-          {runs.length === 0 ? (
+          {echecs.journal ? (
+            <EchecLecture erreur={echecs.journal} onRetry={loadRuns} />
+          ) : runs.length === 0 ? (
             <EmptyState title="Aucune exécution"
               description="Les déclenchements de vos règles seront tracés ici." className="py-6" />
           ) : (
@@ -662,7 +567,7 @@ export default function AutomatisationsSection() {
                 <div key={run.id} className="flex flex-wrap items-center gap-1.5 text-xs">
                   <Badge tone={RUN_TONE[run.status] ?? 'neutral'}>{run.status_display}</Badge>
                   <span className="font-medium">{run.rule_nom ?? `Règle #${run.rule}`}</span>
-                  <span className="text-muted-foreground">{run.message}</span>
+                  <span className="text-muted-foreground">{enMots(run.message)}</span>
                   <span className="ml-auto text-muted-foreground">
                     {run.timestamp ? formatDateTime(run.timestamp) : ''}
                   </span>
@@ -673,7 +578,7 @@ export default function AutomatisationsSection() {
       </CarteSection>
 
       {/* WIR61 / XPLT4 — Webhooks entrants tokenisés (par règle webhook_inbound). */}
-      {admin && <IncomingWebhookPanel rules={rules} />}
+      {admin && !echecs.regles && <IncomingWebhookPanel rules={rules} />}
     </div>
   )
 }

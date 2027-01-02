@@ -17,6 +17,11 @@ const automationApi = {
     : api.post('/automation/rules/', data),
   deleteRule: (id) => api.delete(`/automation/rules/${id}/`),
   toggleRule: (id) => api.post(`/automation/rules/${id}/toggle/`),
+  // Essai : décrit ce que ferait la règle sur un enregistrement, sans rien envoyer.
+  simuler: (id, data) => api.post(`/automation/rules/${id}/simuler/`, data),
+  // Versions d'une règle (`?rule=<id>`) et retour à l'une d'elles.
+  getVersions: (params) => api.get('/automation/rule-versions/', { params }),
+  restaurerVersion: (id) => api.post(`/automation/rule-versions/${id}/restaurer/`),
 
   // ── Journal d'exécutions (N72) ──
   getRuns: (params) => api.get('/automation/runs/', { params }),

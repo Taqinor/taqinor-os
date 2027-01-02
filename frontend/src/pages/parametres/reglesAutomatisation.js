@@ -1,5 +1,7 @@
 // M-17 — ce qu'il y a à préciser pour chaque déclencheur et chaque action.
-import { PIPELINE_STAGES, STAGE_LABELS } from '../../features/crm/stages'
+import {
+  PIPELINE_STAGES, STAGE_LABELS, CANAL_LABELS, PRIORITE_LABELS, TYPE_INSTALLATION_LABELS,
+} from '../../features/crm/stages'
 import { INSTALLATION_STATUSES, STATUS_LABELS } from '../../features/installations/statuses'
 
 const choix = (cles, noms) => cles.map((k) => [k, noms[k] ?? k])
@@ -17,6 +19,117 @@ export const CHAMPS = {
   create_sav_ticket: [{ cle: 'description', label: 'Description du ticket', long: true }],
   assign_record: [{ cle: 'user_id', label: 'Personne', personnes: true }],
 }
+// Déclencheurs (événements internes) — libellés FR, clés EN alignées sur le
+// backend (apps.automation.models.TriggerType).
+export const TRIGGERS = [
+  { key: 'lead_stage_change', label: "Changement d'étape d'un lead" },
+  { key: 'devis_accepted', label: 'Devis accepté' },
+  { key: 'chantier_status', label: 'Chantier atteint un statut' },
+  { key: 'facture_overdue', label: 'Facture en retard' },
+  { key: 'warranty_expiring', label: 'Garantie proche expiration' },
+  { key: 'maintenance_due', label: 'Visite de maintenance due' },
+  { key: 'stock_below_threshold', label: 'Stock sous le seuil' },
+  // WIR61 — les 5 déclencheurs backend jusqu'ici invisibles côté UI.
+  { key: 'date_echeance_champ', label: 'Échéance de champ (± N jours)' },
+  { key: 'webhook_inbound', label: 'Webhook entrant' },
+  { key: 'record_state_change', label: "Changement d'état d'un enregistrement" },
+  // APAR43 — émetteur parqué (gestion_projet) : libellé gardé pour les règles
+  // existantes, jamais proposé à la création (refusé 400 côté serveur).
+  { key: 'projet_status_change', label: 'Changement de statut de projet', indisponible: true },
+  { key: 'projet_phase_change', label: 'Changement de phase de projet', indisponible: true },
+]
+
+// Actions — clés EN alignées sur ActionType.
+export const ACTIONS = [
+  { key: 'send_whatsapp', label: 'Envoyer un WhatsApp' },
+  { key: 'send_email', label: 'Envoyer un email' },
+  { key: 'create_activity', label: 'Créer une activité / tâche' },
+  { key: 'assign_record', label: 'Assigner un enregistrement' },
+  { key: 'set_field', label: 'Mettre à jour un champ' },
+  { key: 'create_sav_ticket', label: 'Créer un ticket SAV' },
+]
+
+export const libelleDeclencheur = (regle) => TRIGGERS.find((t) => t.key === regle.trigger_type)?.label
+  ?? regle.trigger_type_display ?? 'Autre événement'
+export const libelleAction = (regle) => ACTIONS.find((a) => a.key === regle.action_type)?.label
+  ?? regle.action_type_display ?? 'Autre action'
+
+// ── Sorte de fiche visée ──
+export const NOMS_FICHES = {
+  'crm.lead': 'Lead',
+  'ventes.devis': 'Devis',
+  'ventes.facture': 'Facture',
+  'installations.installation': 'Chantier',
+  'sav.ticket': 'Ticket SAV',
+  'sav.equipement': 'Équipement',
+  'sav.contratmaintenance': 'Contrat de maintenance',
+  'stock.produit': 'Produit',
+}
+const FICHE_DU_DECLENCHEUR = {
+  lead_stage_change: 'crm.lead',
+  devis_accepted: 'ventes.devis',
+  chantier_status: 'installations.installation',
+  facture_overdue: 'ventes.facture',
+  warranty_expiring: 'sav.equipement',
+  maintenance_due: 'sav.contratmaintenance',
+  stock_below_threshold: 'stock.produit',
+}
+
+/** La fiche que la règle recevra (`null` si on ne peut pas le savoir). */
+export function ficheVisee(declencheur, reglage) {
+  return FICHE_DU_DECLENCHEUR[declencheur]
+    ?? (typeof reglage?.model === 'string' ? reglage.model.toLowerCase() : null)
+}
+
+// « crm.lead » ne se montre jamais : les textes du serveur sont redits.
+export const enMots = (texte) => String(texte ?? '').replace(
+  new RegExp(`\\b(${Object.keys(NOMS_FICHES).join('|').replaceAll('.', '\\.')})\\b`, 'g'),
+  (cle) => NOMS_FICHES[cle])
+
+// ── « Mettre à jour un champ » ──
+// Sous-ensemble du registre fermé du serveur (apps/automation/actions.py,
+// SET_FIELD_TARGETS), qui ne le publie pas : un test vérifie la concordance.
+const PRIORITES = Object.entries(PRIORITE_LABELS)
+export const CHAMPS_MODIFIABLES = {
+  'crm.lead': [
+    { cle: 'priorite', label: 'Priorité', choix: PRIORITES },
+    { cle: 'canal', label: 'Canal', choix: Object.entries(CANAL_LABELS) },
+    { cle: 'type_installation', label: 'Type d’installation', choix: Object.entries(TYPE_INSTALLATION_LABELS) },
+    { cle: 'langue_preferee', label: 'Langue préférée', choix: [['fr', 'Français'], ['darija', 'Darija'], ['en', 'Anglais']] },
+    { cle: 'relance_date', label: 'Date de relance', date: true },
+    { cle: 'tags', label: 'Étiquettes' },
+    { cle: 'note', label: 'Note', long: true },
+  ],
+  'ventes.devis': [{ cle: 'note', label: 'Note', long: true }],
+  'sav.ticket': [
+    { cle: 'priorite', label: 'Priorité', choix: [...PRIORITES, ['urgente', 'Urgente']] },
+    { cle: 'date_tournee', label: 'Date de tournée', date: true },
+    { cle: 'en_attente_client', label: 'En attente du client', choix: [[true, 'Oui'], [false, 'Non']] },
+    { cle: 'instructions', label: 'Instructions', long: true },
+  ],
+}
+
+/** Les actions à proposer : « Mettre à jour un champ » seulement s'il y a un champ. */
+export const actionsProposees = (fiche, actuelle) => ACTIONS.filter(
+  (a) => a.key !== 'set_field' || CHAMPS_MODIFIABLES[fiche] || actuelle === 'set_field')
+
+const vide = (v) => v == null || String(v).trim() === ''
+
+/** Ce qui manque avant l'envoi : `{ champ: phrase }`, à dire sous le champ. */
+export function manquesDeLAction(action, reglage, fiche) {
+  if (action === 'assign_record' && vide(reglage.user_id)) {
+    return { user_id: 'Choisissez une personne.' }
+  }
+  if (action === 'set_field') {
+    const champs = CHAMPS_MODIFIABLES[fiche]
+    if (vide(reglage.field) || (champs && !champs.some((c) => c.cle === reglage.field))) {
+      return { field: 'Choisissez le champ à modifier.' }
+    }
+    if (vide(reglage.value)) return { value: 'Indiquez la nouvelle valeur.' }
+  }
+  return {}
+}
+
 // Rien à préciser : l'événement suffit.
 export const SANS_PRECISION = [
   'devis_accepted', 'facture_overdue', 'warranty_expiring', 'maintenance_due',
