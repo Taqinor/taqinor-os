@@ -7,7 +7,7 @@ import { heureDue, heureTraite, messageRefus, lireBrouillon, ecrireBrouillon, ef
 import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
-import { envoyerDirect, reponseDirecte } from './envoiFait'
+import { envoyerDirect, reponseDirecte, reponseSansSaisie } from './envoiFait'
 import RetourAppel from './RetourAppel'
 import GrilleIssues from './GrilleIssues'
 import { enregistrerAppel, useRetourAppel } from './appelPasse'
@@ -356,7 +356,8 @@ export default function LigneSuivi(props) {
     if (code === 'composer') { enregistrerAppel(etape.id); return }
     if (busyId === etape.id) return
     const reponse = issuesEtape.find((r) => r.id === code)
-    if (reponse && reponseDirecte(etape, reponse) && !lireBrouillon(etape.id)) { envoyer(reponse); return }
+    // L5S-144 — « À rappeler le… » attend sa date, comme depuis la ligne : il ouvre « Fait », rien ne part.
+    if (reponse && reponseSansSaisie(etape, reponse) && !lireBrouillon(etape.id)) { envoyer(reponse); return }
     // Le script reste ouvert pendant qu'on note l'issue : aucun doré avant la fin de l'appel.
     if (code === 'fermer') { setAppel(false); setOuvert(false) }
     else ouvrirPanneau(['Fait', ...(reponse ? cheminVers(reponsesDeLEtape(type, etape), reponse) : [])])

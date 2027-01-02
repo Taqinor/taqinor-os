@@ -316,6 +316,18 @@ describe('LigneSuivi — L5S-155 l’appel : le numéro et les issues toujours s
     fireEvent.click(within(grille).getByRole('button', { name: /^Pas de réponse/ }))
     await waitFor(() => expect(gestes.onFait).toHaveBeenCalledWith(1, expect.objectContaining({ outcome: 'non_joint' })))
   })
+
+  it.each([['large', true], ['étroite', false]])('L5S-144 %s : « À rappeler le… » pendant l’appel demande sa date ; rien ne part avant', async (_nom, large) => {
+    const grille = await appeler(large)
+    gestes.onFait.mockClear()
+    fireEvent.click(within(grille).getByRole('button', { name: /^À rappeler le…/ }))
+    const date = await screen.findByLabelText('Rappeler le')
+    expect(gestes.onFait).not.toHaveBeenCalled()
+    fireEvent.change(date, { target: { value: '2099-03-02' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(gestes.onFait).toHaveBeenCalledTimes(1))
+    expect(gestes.onFait).toHaveBeenCalledWith(1, expect.objectContaining({ outcome: 'rappel', rappel_le: '2099-03-02' }))
+  })
 })
 
 describe('LigneSuivi — la ligne dépliée', () => {

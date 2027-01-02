@@ -108,6 +108,9 @@ export function envoyerDirect(etape, reponse, { rappelLe = '', rappelHeure = '',
   }), reponse.message, { etape, fermer: rien, annoncer: false, ...contexte })
 }
 
+/** Vrai quand une réponse n'attend plus rien : ni date, ni confirmation, ni ce que « Fait » demande. */
+export const reponseSansSaisie = (etape, reponse) => reponseDirecte(etape, reponse) && !reponse.date && !reponse.confirmation
+
 /** Vrai quand une réponse peut partir sans passer par « Fait » (le panneau de la ligne demande lui-même la
  *  date d'un rappel et la confirmation de « Ne plus me contacter »). */
 export function reponseDirecte(etape, reponse) {
