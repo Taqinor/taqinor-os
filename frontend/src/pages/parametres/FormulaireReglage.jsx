@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
+import viserChamp from './viserChamp'
 import { ErreursChamps, ValeursAvant } from './valeursAvant'
 import { BoutonEnregistrer } from './SectionEnregistrement'
 
@@ -24,6 +27,9 @@ export function BarreReglage({ formulaire, save, ...props }) {
 /** Le formulaire entier d'une page de réglages : champs inertes sans le droit
     d'écrire, puis la barre. */
 export function FormulairePage({ formulaire, save, peutModifier, desactive, children }) {
+  // « Ouvrir le réglage » depuis la recherche : l'adresse nomme le champ.
+  const { hash } = useLocation()
+  useEffect(() => (/^#[\w-]+$/.test(hash) ? viserChamp(hash) : undefined), [hash])
   return (
     <form noValidate className="flex flex-col gap-4"
       onSubmit={(e) => { e.preventDefault(); save() }}>

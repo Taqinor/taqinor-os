@@ -1,3 +1,4 @@
+import { ancre } from './ancres'
 import { useIsAdmin } from '../../hooks/useHasPermission'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Send, CheckCircle2, XCircle } from 'lucide-react'
@@ -107,7 +108,7 @@ function RoutingRulesPanel() {
 
   return (
     <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
-      <h3 className="mb-3 text-lg font-semibold">Qui reçoit quoi</h3>
+      <h3 {...ancre('Qui reçoit quoi')} className="mb-3 text-lg font-semibold">Qui reçoit quoi</h3>
       <p className="mb-3 text-sm text-muted-foreground">
         Le groupe prévenu quand une notification n’a pas de destinataire désigné.
       </p>
@@ -474,7 +475,7 @@ function WhatsAppTemplatesPanel() {
 
   return (
     <Card className="mb-4"><CardContent className="pt-4 sm:pt-5">
-      <h3 className="mb-3 text-lg font-semibold">Modèles de messages WhatsApp</h3>
+      <h3 {...ancre('Modèles de messages WhatsApp')} className="mb-3 text-lg font-semibold">Modèles de messages WhatsApp</h3>
       <ErreursChamps.Provider value={erreurs}>
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>

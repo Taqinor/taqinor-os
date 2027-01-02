@@ -1,6 +1,7 @@
 // Onglet « Devis & Factures » de la page Paramètres (échéancier, validité,
 // pompage, numérotation, commission, TVA/Taxes). Restylé sur le système de
 // design (@/ui) ; champs, libellés et comportement identiques.
+import { ancre } from './ancres'
 import { useEffect, useState } from 'react'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import {
@@ -386,9 +387,9 @@ export default function DevisSection({
                      value={form.delai_installation} onChange={set} />
             </Field>
           </div>
-          <div className="mb-1 mt-3 text-xs font-semibold text-foreground">
+          <h4 {...ancre('Numérotation des pièces')} className="mb-1 mt-3 text-xs font-semibold text-foreground">
             Numérotation des pièces
-          </div>
+          </h4>
           <EchecLecture erreur={echecs.numerotation} onRetry={relire.numerotation}
                         precision="L’aperçu montre seulement le format, pas le prochain numéro réel." />
           {DOC_TYPES.map(([k, lbl]) => (

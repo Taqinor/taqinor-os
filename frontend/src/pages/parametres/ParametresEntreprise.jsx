@@ -32,12 +32,13 @@ import {
 import { useConfirmDialog } from '../../ui/confirm'
 import {
   DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
-  searchSettings, saveModelForTab, SAVE_MODEL_HINTS,
+  saveModelForTab, SAVE_MODEL_HINTS,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload, jalonsDuMode,
 } from './peConstants'
 import SettingsSidebar from './SettingsSidebar'
 import { useMenuReglages } from './menuReglages'
+import { searchSettings } from './rechercheReglages'
 import AccueilReglages from './AccueilReglages'
 import { ErreursChamps, ValeursAvant, erreursDeReponse } from './valeursAvant'
 import { estUnReglage, lireReglage } from './valeursReglages'
@@ -157,7 +158,7 @@ export default function ParametresEntreprise() {
 
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
-  const { onglets: allTabs, groupes: tabGroups } = useMenuReglages()
+  const { onglets: allTabs, groupes: tabGroups, horsMenu } = useMenuReglages()
   // TP-19 — la section ouverte EST celle de l'adresse (`?onglet=<clé>`, liens
   // déjà partagés) : Retour et Avancer la changent. Absente, inconnue ou non
   // proposée : l'accueil (chercher un réglage). Le chemin ne bouge pas, la garde de saisie non plus.
@@ -174,7 +175,8 @@ export default function ParametresEntreprise() {
   }
   // VX35 — onglets rangés en familles : la même liste que les écrans à adresse
   // propre (`useMenuReglages`).
-  const entrees = tabGroups.flatMap(g => g.tabs)
+  const entrees = [...tabGroups.flatMap(g => g.tabs), ...horsMenu]
+  const familleDe = (key) => tabGroups.find(g => g.tabs.some(t => t.key === key))?.label ?? 'Autres réglages'
   const tabLabel = (key) => (entrees.find(t => t.key === key)?.label ?? key)
   // TP-18 — seules les sections que la personne voit sont proposées
   // (« Applications » est fermée à qui n'est pas administrateur).
@@ -1049,11 +1051,12 @@ export default function ParametresEntreprise() {
   //    inchangée. ──
   // TP-26 — un résultat par réglage trouvé, sinon un par section.
   const lignesRecherche = searchResults.flatMap((r) => {
-    const reglages = r.champs.filter(estUnReglage)
-    if (!reglages.length) return [{ ...r, id: r.tab }]
-    return reglages.map((champ) => ({
+    if (!r.champs.length) return [{ ...r, id: r.tab }]
+    return r.champs.map((champ) => ({
       ...r, champ, id: r.tab + champ,
-      reglage: lireReglage(champ, { form, assignables, niveaux }, { montant: accesMontant, admin: accesAdmin }),
+      reglage: estUnReglage(champ)
+        ? lireReglage(champ, { form, assignables, niveaux }, { montant: accesMontant, admin: accesAdmin })
+        : { libelle: r.libelles[champ], valeur: null },
     }))
   })
 
@@ -1074,15 +1077,15 @@ export default function ParametresEntreprise() {
         </button>
       )}
       {search.trim().length >= 2 && (
-        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-ui-md">
+        <div className="absolute z-20 mt-1 max-h-[60vh] w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-ui-md">
           {lignesRecherche.length === 0 ? (
             <p className="px-3 py-2.5 text-xs text-muted-foreground">Aucun réglage correspondant.</p>
           ) : (
-            lignesRecherche.slice(0, 8).map(({ id, tab: rt, hits, champ, reglage }) => {
+            lignesRecherche.map(({ id, tab: rt, hits, champ, reglage }) => {
               // TP-25 — un résultat à route propre est un lien vers son adresse.
               const Resultat = rt.startsWith('/') ? Link : 'button'
-              const cible = rt.startsWith('/') ? { to: rt } : { type: 'button', onClick: () => jumpToTab(rt, champ) }
-              const famille = tabGroups.find(g => g.tabs.some(t => t.key === rt))?.label
+              const cible = rt.startsWith('/') ? { to: rt + (champ ?? '') } : { type: 'button', onClick: () => jumpToTab(rt, champ) }
+              const famille = familleDe(rt)
               // TP-26 — un réglage : son nom, son chemin, sa valeur actuelle.
               return (
                 <Resultat key={id} {...cible} data-resultat-reglage
@@ -1181,9 +1184,9 @@ export default function ParametresEntreprise() {
           <AccueilReglages search={search} setSearch={setSearch} profile={profile} peutRegler={canModifier}
             onOuvrir={jumpToTab}
             resultats={lignesRecherche.map(({ id, tab: rt, hits, champ, reglage }) => {
-              const famille = tabGroups.find(g => g.tabs.some(t => t.key === rt))?.label
+              const famille = familleDe(rt)
               return {
-                id, champ, tab: rt, to: rt.startsWith('/') ? rt : null,
+                id, champ, tab: rt, to: rt.startsWith('/') ? rt + (champ ?? '') : null,
                 titre: reglage?.libelle ?? tabLabel(rt),
                 chemin: reglage ? `${famille} › ${tabLabel(rt)}` : famille,
                 valeur: reglage?.valeur ?? null, mots: hits.slice(0, 4).join(' · '),

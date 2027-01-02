@@ -57,7 +57,7 @@ describe('TP-26 — la valeur actuelle se voit dans les résultats', () => {
     rendreParametresEntreprise(ADMIN)
     await chercher('mot de passe actuel')
     await chercher('mot de passe')
-    const compte = textes().find((t) => t[0] === 'Sécurité du compte' || t[0] === 'Mon compte')
-    expect(compte?.length).toBe(3)
+    // Son nom et son chemin, rien d'autre.
+    expect(textes().find((t) => t[0] === 'Mot de passe')?.length).toBe(2)
   })
 })

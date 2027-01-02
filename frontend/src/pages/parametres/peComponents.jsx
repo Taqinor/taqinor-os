@@ -9,6 +9,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
+import { ancre } from './ancres'
 import { ACCEPTED, MAX_MB, mediaUrl } from './peConstants'
 import { useConfirmDialog } from '../../ui/confirm'
 import { PhraseLectureSeule } from './SectionEnregistrement'
@@ -80,7 +81,7 @@ export function SectionTitle({ icon, label }) {
           <Ic size={15} color="currentColor" sw={1.8}>{icon}</Ic>
         </span>
       )}
-      <span className="text-sm font-semibold tracking-tight text-foreground">{label}</span>
+      <h3 {...ancre(label)} className="rounded-sm text-sm font-semibold tracking-tight text-foreground focus:outline-2 focus:outline-offset-4 focus:outline-ring">{label}</h3>
     </div>
   )
 }
