@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { ouvrirLaFile, lignesDeLaFile, noterClientJoint } from '../../features/crm/relances/ouvrirLigne.testutil'
 import { mount } from '../../test/relancesWidgetHarness'
-import { screen, cleanup, waitFor, fireEvent, render, act } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, render, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 /* MRY14 — Cockpit « Relances du jour » v2 : message prêt + WhatsApp (aperçu-
@@ -379,6 +379,71 @@ describe('Déléguer mes fiches (17/11/2026)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Déléguer' }))
     await waitFor(() => expect(crmApi.deleguerDossiers).toHaveBeenCalledWith(
       { vers: 12, prevenir_clients: false, de: 3 }))
+  })
+
+  // L5S-096 — « Confier seulement les fiches cochées ».
+  const FICHES = [{ id: 12, nom: 'Essai Un' }, { id: 15, nom: 'Essai Deux' }, { id: 20, nom: 'Essai Trois' }]
+  async function ouvrirLesFiches(cochees) {
+    render(<BoutonDeleguerDossiers fiches={FICHES} />)
+    await ouvrirEtChoisir()
+    fireEvent.click(screen.getByRole('button', { name: 'Confier seulement certaines fiches' }))
+    for (const nom of cochees) fireEvent.click(within(screen.getByTestId('delegation-fiches')).getByLabelText(nom))
+  }
+
+  it('L5S-096 : les fiches cochées partent seules, aperçu et écriture portent `lead_ids`', async () => {
+    crmApi.apercuDelegation.mockImplementation((params) => Promise.resolve({
+      data: { ...APERCU, dossiers: params.lead_ids ? params.lead_ids.split(',').length : APERCU.dossiers },
+    }))
+    crmApi.deleguerDossiers.mockResolvedValue({ data: { ...RESULTAT, confies: 2 } })
+    await ouvrirLesFiches([])
+    // Rien de coché : rien ne part, et la boîte le dit sous la liste.
+    expect(within(screen.getByTestId('delegation-fiches')).getByRole('alert')).toHaveTextContent('Cochez au moins une fiche.')
+    expect(screen.getByRole('button', { name: 'Déléguer' })).toBeDisabled()
+    fireEvent.click(screen.getByLabelText('Essai Trois'))
+    fireEvent.click(screen.getByLabelText('Essai Un'))
+    const confier = await screen.findByRole('button', { name: 'Confier les 2 fiches cochées' })
+    await waitFor(() => expect(crmApi.apercuDelegation).toHaveBeenLastCalledWith({ vers: '12', lead_ids: '12,20' }))
+    await waitFor(() => expect(confier).toBeEnabled())
+    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent(/^2 fiches, dont/)
+    fireEvent.click(confier)
+    await waitFor(() => expect(crmApi.deleguerDossiers).toHaveBeenCalledWith(
+      { vers: 12, prevenir_clients: false, lead_ids: [12, 20] }))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('2 fiches confiées à Commerciale Test.'))
+  })
+
+  it('L5S-096 : un serveur qui ignore la sélection ne confie rien', async () => {
+    // L'aperçu annonce les 26 fiches du responsable alors qu'une seule est cochée.
+    await ouvrirLesFiches(['Essai Deux'])
+    const confier = await screen.findByRole('button', { name: 'Confier la fiche cochée' })
+    expect(await within(screen.getByTestId('delegation-fiches')).findByRole('alert')).toHaveTextContent(
+      'Le serveur annonce 26 fiches au lieu des 1 cochées : rien ne sera confié ainsi.')
+    expect(confier).toBeDisabled()
+    fireEvent.click(confier)
+    expect(crmApi.deleguerDossiers).not.toHaveBeenCalled()
+    // Revenir à « toutes les fiches » rend le geste d'avant, sans `lead_ids`.
+    fireEvent.click(screen.getByRole('button', { name: 'Confier toutes les fiches' }))
+    await waitFor(() => expect(crmApi.apercuDelegation).toHaveBeenLastCalledWith({ vers: '12' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Déléguer' }))
+    await waitFor(() => expect(crmApi.deleguerDossiers).toHaveBeenCalledWith({ vers: 12, prevenir_clients: false }))
+  })
+
+  it('L5S-096 : le refus du serveur sur `lead_ids` se lit sous la liste des fiches', async () => {
+    crmApi.apercuDelegation.mockImplementation((params) => (params.lead_ids
+      ? Promise.reject({ response: { status: 404, data: { lead_ids: ['La fiche 15 n’est pas à confier.'] } } })
+      : Promise.resolve({ data: APERCU })))
+    await ouvrirLesFiches(['Essai Deux'])
+    const alerte = await within(screen.getByTestId('delegation-fiches')).findByRole('alert')
+    expect(alerte).toHaveTextContent('« Fiches cochées » : La fiche 15 n’est pas à confier.')
+    expect(screen.getByRole('button', { name: 'Confier la fiche cochée' })).toBeDisabled()
+  })
+
+  it('L5S-096 : la file passe ses fiches au bouton, une fois chacune', async () => {
+    mount()
+    await ouvrirEtChoisir()
+    fireEvent.click(screen.getByRole('button', { name: 'Confier seulement certaines fiches' }))
+    const liste = within(screen.getByTestId('delegation-fiches'))
+    expect(liste.getAllByRole('checkbox').length).toBeGreaterThan(0)
+    expect(liste.getAllByLabelText(PREMIERE.lead_nom)).toHaveLength(1)
   })
 
   it('un refus du serveur s’affiche sous le champ, sans toast', async () => {
