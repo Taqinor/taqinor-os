@@ -221,6 +221,10 @@
   "message_ouvert_le": null,
   "nb_reports": 1,
   "note": "report golden",
+  "note_personne": {
+   "report": true,
+   "texte": "report golden"
+  },
   "ordre": 1,
   "overdue": false,
   "passage": null,

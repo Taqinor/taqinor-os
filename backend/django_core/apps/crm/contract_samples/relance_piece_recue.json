@@ -28,6 +28,7 @@
     "devis": 903,
     "devis_reference": "DEV-2609-0042",
     "devis_montant": {"ttc": "58800.00", "options": null},
+    "note_personne": null,
     "traite_le": "2026-09-05T13:20:00Z",
     "traite_par_nom": "commerciale",
     "statut_libelle": "Fait",

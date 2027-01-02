@@ -141,6 +141,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # L5S-072 (contrat `relance_etape_v2.json`, additif) — le total TTC du
     # devis de l'étape, ABSENT pour qui ne lit pas les ventes.
     devis_montant = serializers.SerializerMethodField()
+    note_personne = serializers.SerializerMethodField()
 
     class Meta:
         model = RelanceEtape
@@ -197,6 +198,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'lead_stage',
             # L5S-072 — additif (contrat `relance_etape_v2.json`).
             'devis_montant',
+            'note_personne',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -236,6 +238,14 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         if jusqu_a is not None:
             jusqu_a = serializers.DateTimeField().to_representation(jusqu_a)
         return {'possible': possible, 'motif': motif, 'jusqu_a': jusqu_a}
+
+    @extend_schema_field(inline_serializer('RelanceEtapeNotePersonne', {
+        'texte': serializers.CharField(),
+        'report': serializers.BooleanField(),
+    }, allow_null=True))
+    def get_note_personne(self, obj):
+        """``file_suivi.note_personne`` : la note humaine entière, ou rien."""
+        return file_suivi.note_personne(obj)
 
     @extend_schema_field(inline_serializer('RelanceEtapePhrase', {
         'code': serializers.ChoiceField(choices=(
