@@ -13,13 +13,14 @@ vi.mock('../../../api/tachesApi', async (original) => ({
   saisieRapide: vi.fn(),
   terminerTache: vi.fn(),
   planifierTache: vi.fn(),
+  modifierPoint: vi.fn(),
 }))
 
 const api = await import('../../../api/tachesApi')
 const {
   abandonner, brancherRejeu, creerFile, definirCompteFile, enfilerAjout, enfilerCoche, enfilerPhrase, enfilerReport, etatFile,
   garderLaMienne, prendreLAutre, remplacerFile, rejouerFile,
-  cocherTache, brancherChangementDeCompte,
+  cocherPoint, cocherTache, brancherChangementDeCompte, titreDeLOp,
 } = await import('./captureQueue')
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
@@ -46,6 +47,8 @@ beforeEach(() => {
   enLigne(true)
   api.saisieRapide.mockResolvedValue({ data: {} })
   api.terminerTache.mockResolvedValue({ data: {} })
+  api.modifierPoint.mockReset()
+  api.modifierPoint.mockResolvedValue({ data: {} })
   api.planifierTache.mockReset()
   api.planifierTache.mockResolvedValue({ data: {} })
   window.localStorage.clear()
@@ -69,6 +72,46 @@ describe('C12 — un report fondu ne perd pas ce que le précédent disait de l\
     await enfilerReport(42, { jour_prevu: null, moment: '', quelque_jour: true, lock_version: 3 })
     await enfilerReport(42, { jour_prevu: '2026-11-23', moment: '', quelque_jour: false, lock_version: 3 })
     expect((await dernier()).heure_debut).toBeNull()
+  })
+})
+
+describe('Fondateur, 02/01/2027 — un point de check-list se coche sans réseau', () => {
+  const tache = { id: 41, titre: 'Visite Atlas' }
+  const point = { id: 5, libelle: 'Harnais', fait: false }
+
+  it('part UNE fois au retour, avec sa clé ; coché puis décoché : seul le dernier état part', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true, [point, { id: 6, fait: true }])
+    await cocherPoint(tache, { ...point, fait: true }, false)
+    await cocherPoint(tache, { id: 6, libelle: 'Casque' }, true)
+    expect(api.modifierPoint).not.toHaveBeenCalled()
+    enLigne(true)
+    await rejouerFile(file)
+    await rejouerFile(file)
+    expect(api.modifierPoint.mock.calls).toEqual([
+      [5, { fait: false }, { proprietaire: 7, cle: expect.any(String) }], [6, { fait: true }, { proprietaire: 7, cle: expect.any(String) }]])
+    expect(await file.count()).toBe(0)
+  })
+
+  it('une coupure garde la coche ET sa clé ; un point retiré ailleurs est dit par son nom', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockRejectedValueOnce(new Error('Network Error'))
+    await rejouerFile(file)
+    expect(await file.count()).toBe(1)
+    api.modifierPoint.mockRejectedValueOnce(erreurHttp(404, { detail: 'Introuvable.' }))
+    await rejouerFile(file)
+    expect(api.modifierPoint.mock.calls[1][2].cle).toBe(api.modifierPoint.mock.calls[0][2].cle)
+    expect((await etatFile(file)).refusees.map(titreDeLOp)).toEqual(['Harnais (Visite Atlas)'])
+  })
+
+  it('en ligne : tout de suite, sans file ; sans réponse du serveur, dans la file', async () => {
+    await cocherPoint(tache, point, true)
+    expect(await file.count()).toBe(0)
+    api.modifierPoint.mockRejectedValueOnce(new Error('Network Error'))
+    expect((await cocherPoint(tache, point, true)).data.enFile).toBe(true)
+    expect(await file.count()).toBe(1)
   })
 })
 

@@ -1404,7 +1404,7 @@ Auth : S / J:x · 409 : oui = `lock_version` requis · Idem. : C `client_id`, K 
 | POST | `/api/django/taches/rappels/{id}/repeter/` | « Encore 10 min · 1 h · Demain 9 h » · « Insister » | S | — | — | fiche ouverte par le rappel | s3, A17 |
 | PATCH | `/api/django/taches/recurrences/{id}/` | modifier (+ `appliquer_a_l_ouverte` ; `suivre_l_ouverte` : la règle prend le jour de l'occurrence ouverte, PT-18 ; `heure_serie` : « HH:MM », « » ou `null`), arrêter (`actif:false`) | S | — | — | fiche → Répéter | s2 |
 | POST | `/api/django/taches/checklist/` | ajouter un point `{"tache_id","libelle"}` | S | — | — | Fiche | T10 |
-| PATCH | `/api/django/taches/checklist/{id}/` | `{"libelle"?,"fait"?}` | S | — | — | Fiche | T10 |
+| PATCH | `/api/django/taches/checklist/{id}/` | `{"libelle"?,"fait"?,"proprietaire_attendu"?}` | S | — | K | Fiche, file hors ligne | T10 |
 | DELETE | `/api/django/taches/checklist/{id}/` | retirer | S | — | N | Fiche | T10 |
 | POST | `/api/django/taches/checklist/{id}/reordonner/` | ordre | S | — | N | Fiche | T10 |
 | GET | `/api/django/taches/etiquettes/` | liste paginée | S | — | — | Fiche → Plus, filtres | s2 |
@@ -1615,8 +1615,9 @@ revérifié à chaque lecture (`donnees.md` inv. 33). **`tout-effacer/`** `{"con
 ## 5. Hors ligne et brouillon (A16-N11)
 
 `features/taches/captureQueue.js` = `Outbox` du module (classe `Outbox`, `lib/offlineOutbox.js:304`) sur
-`createModuleOutboxStore('taches')` (`lib/offlineStore.js:137`) ; `OFFLINE_MODULES` et `offlinesync` intacts. Trois ops :
-ajouter (`saisie-rapide/`, `client_id`), cocher (`terminer/`), reporter (`planifier/`, `lock_version` du cache). Chaque
+`createModuleOutboxStore('taches')` (`lib/offlineStore.js:137`) ; `OFFLINE_MODULES` et `offlinesync` intacts. Quatre ops :
+ajouter (`saisie-rapide/`, `client_id`), cocher (`terminer/`), reporter (`planifier/`, `lock_version` du cache), point de
+check-list (`checklist/{id}/`, `Idempotency-Key` = l'op). Chaque
 op porte `(company_id, user_id)` ; `proprietaire_attendu` envoyé ; une phrase non lue envoie aussi `il_y_a` (son âge en
 secondes, ≤ 30 jours) : le serveur la lit au jour où elle a été écrite ; 409 `autre_compte` → op jetée ; 409
 `conflit_version` → bandeau de conflit, gardé au-delà d'un rechargement sous `taches:conflits:<user_id>`. Cache de lecture `taches:aujourdhui:<user_id>:<societe_id>:<jour>` (projets : `taches:projets:<user_id>:<societe_id>:<clé>` ; notes et check-lists : `taches:details:<user_id>:<societe_id>`, PT-19). Brouillon de saisie :

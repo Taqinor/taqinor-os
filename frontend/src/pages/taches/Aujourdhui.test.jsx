@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../lib/offlineOutbox'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { reinitialiserGestes } from '../../features/taches/lib/gestes'
-import { creerFile, definirCompteFile, enfilerAjout, remplacerFile } from '../../features/taches/horsligne/captureQueue'
+import { creerFile, definirCompteFile, enfilerAjout, enfilerPoint, remplacerFile } from '../../features/taches/horsligne/captureQueue'
 
 vi.mock('../../api/axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -224,6 +224,16 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
       const [, report] = await file.pending()
       expect(report.payload.corps).toMatchObject({ jour_prevu: donnees().prochain_jour_ouvre, lock_version: expect.any(Number) })
       expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it('un point de check-list coché sans réseau : la ligne compte comme la fiche', async () => {
+      const d = donnees()
+      d.essentiel = [{ ...d.essentiel[0], id: 612, checklist: { faits: 1, total: 3 } }]
+      servir(d)
+      monterConnecte()
+      expect(await screen.findByText('1/3', { exact: false })).toBeInTheDocument()
+      await act(async () => { await enfilerPoint({ id: 612, titre: 'x' }, { id: 5, libelle: 'y' }, { fait: true, faits: 2 }) })
+      expect(await screen.findByText('2/3', { exact: false })).toBeInTheDocument()
     })
 
     it('R3-025 — revenir sur Aujourd\'hui : la dernière journée connue est là AU MONTAGE (aucun squelette), puis se relit en silence', async () => {

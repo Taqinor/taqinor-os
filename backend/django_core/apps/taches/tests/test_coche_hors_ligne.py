@@ -1,4 +1,5 @@
-"""PT-21 — une coche faite sans réseau compte pour SON jour, la veille au plus, même si ce jour est déjà clos."""
+"""PT-21 — une coche faite sans réseau compte pour SON jour, la veille au plus, même si ce jour est déjà clos ;
+un point de check-list coché sans réseau compte une seule fois."""
 import datetime
 
 from django.test import TestCase
@@ -7,6 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.taches.choix import StatutJour, StatutTache
 from apps.taches.models.journee import PlanJour
+from apps.taches.models.taches import ElementChecklist
 from apps.taches.services.gestes import annuler_geste
 from apps.taches.services.journee import clore_jour_precedent
 from apps.taches.tests import fabriques
@@ -85,3 +87,21 @@ class CocheHorsLigneTests(TestCase):
             annuler_geste(self.u1, geste)
         tache.refresh_from_db()
         self.assertEqual((tache.statut, tache.fait_le), (StatutTache.A_FAIRE, None))
+
+    def test_un_point_coche_sans_reseau_compte_une_seule_fois(self):
+        """Renvoyé avec la même clé après une réponse perdue, il ne défait pas ce qui a changé entre-temps."""
+        point = ElementChecklist.objects.create(
+            company=self.a, tache=fabriques.tache(self.u1), libelle='Harnais', rang=1024)
+        api = APIClient()
+        api.force_authenticate(self.u1)
+
+        def envoyer(fait, **entetes):
+            corps = {'fait': fait, 'proprietaire_attendu': self.u1.pk}
+            return api.patch(f'/api/django/taches/checklist/{point.pk}/', corps, format='json', **entetes).status_code
+        self.assertEqual(envoyer(True, HTTP_IDEMPOTENCY_KEY='op-1'), 200)
+        self.assertEqual(envoyer(False), 200)  # décoché sur l'autre appareil
+        self.assertEqual(envoyer(True, HTTP_IDEMPOTENCY_KEY='op-1'), 200)
+        point.refresh_from_db()
+        self.assertFalse(point.fait)
+        api.force_authenticate(fabriques.compte(self.a, nom='u2'))
+        self.assertEqual(envoyer(True, HTTP_IDEMPOTENCY_KEY='op-2'), 409)  # la file d'un autre compte n'écrit rien

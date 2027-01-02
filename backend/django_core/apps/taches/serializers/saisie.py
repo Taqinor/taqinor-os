@@ -778,6 +778,7 @@ class ElementChecklistEntreeSerializer(CorpsTaches):
     libelle = ChaineStricte(required=False, max_length=255, error_messages={
         'blank': MESSAGE_LIBELLE_VIDE, 'max_length': MESSAGE_LIBELLE_LONG})
     fait = BooleenStrict(required=False)
+    proprietaire_attendu = EntierStrict(required=False)
 
 
 @extend_schema_serializer(component_name='TachesCorpsReordonnerElement')

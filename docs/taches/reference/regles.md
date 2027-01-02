@@ -804,14 +804,15 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
 
 ### 4.11 Hors ligne et conflit entre appareils
 
-- **Hors ligne (A16-N11, `api.md` §5)** : trois gestes en file — ajouter (`saisie-rapide/`, `client_id`), cocher
-  (`terminer/`), reporter (`planifier/`, `lock_version` du cache) ; chaque op porte `proprietaire_attendu` ; 409
+- **Hors ligne (A16-N11, `api.md` §5)** : quatre gestes en file — ajouter (`saisie-rapide/`, `client_id`), cocher
+  (`terminer/`), reporter (`planifier/`, `lock_version` du cache), cocher un point de check-list (`checklist/{id}/`,
+  fondateur 02/01/2027 : le dernier état du point part UNE fois, avec sa clé ; un point retiré ailleurs est dit par son nom) ; chaque op porte `proprietaire_attendu` ; 409
   `autre_compte` → op jetée ; tout autre geste est grisé (« Possible une fois connecté ») ; la saisie en cours est
   gardée ; le Copilote dit une phrase. Reporter depuis la fiche part aussi dans la file. App rouverte sans réseau : la
   journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.
 - **Notes et check-lists sans réseau (PT-19)** : avec la journée, l'appareil garde celles des tâches ouvertes prévues, à
   rendre ou gardées jusqu'à DEMAIN (200 au plus, relues toutes les 5 min au plus) et celles des 50 dernières fiches
-  lues. Elles se LISENT (aucun champ, aucune case), avec l'heure de lecture ; par compte et société, vidées à la
+  lues. Elles se LISENT, avec l'heure de lecture ; un point s'y coche, rien ne s'y écrit ni ne s'y ajoute ; par compte et société, vidées à la
   déconnexion ; une tâche confidentielle n'est pas servie à une session d'assistance.
 - **Phrase tapée sans réseau** : « demain », « ce soir », « à 15 h » se lisent au moment où elle a été ÉCRITE, pas à
   celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche faite

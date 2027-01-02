@@ -409,11 +409,12 @@ function titresEnFile(op) {
 /**
  * R2-008b — les tâches ajoutées HORS LIGNE (file `captureQueue`, op « ajouter » de CE compte) : l'écran les montre tout
  * de suite, grisées « En attente d'envoi », jusqu'au rejeu (la journée se relit alors et elles y prennent leur place) ;
- * et les reports en attente (`reports` : clé de la ligne → jour), et les coches.
+ * et les reports en attente (`reports` : clé de la ligne → jour), les coches, et les points de
+ * check-list cochés.
  */
 function useFileDuJour(surRefus) {
   const version = useVersionFile()
-  const [file, setFile] = useState({ ajouts: [], reports: {}, coches: [] })
+  const [file, setFile] = useState({ ajouts: [], reports: {}, coches: [], points: [] })
   useEffect(() => {
     let courant = true
     const moi = compteFile()?.userId
@@ -428,6 +429,7 @@ function useFileDuJour(surRefus) {
         ajouts: miens.filter((op) => op.op_type === OPS_FILE.AJOUTER)
           .flatMap((op) => titresEnFile(op).map((titre, rang) => ({ cle: `${op.client_op_id}:${rang}`, titre }))),
         coches: miens.filter((op) => op.op_type === OPS_FILE.COCHER).map((op) => `tache:${op.target}`),
+        points: miens.filter((op) => op.op_type === OPS_FILE.POINT).map((op) => [`tache:${op.payload.tacheId}`, op.payload.faits]),
         reports: Object.fromEntries(miens.filter((op) => op.op_type === OPS_FILE.REPORTER)
           .map((op) => [`tache:${op.target}`, op.payload.corps?.jour_prevu ?? null])),
       })
@@ -446,6 +448,10 @@ function faiteHorsLigne(donnees, cle) {
     progression: progressionApres(donnees.progression, item, { fait: true }),
   }
 }
+
+/** Des points cochés en attente d'envoi : la ligne dit « 2/3 » comme la fiche. */
+const pointsHorsLigne = (donnees, [cle, faits]) => (donnees ? mapItems(donnees, (it) => (
+  cleDe(it) === cle && it.checklist ? { ...it, checklist: { ...it.checklist, faits } } : it)) : donnees)
 
 /** Les lignes reportées hors ligne gardent « → lun. 4 » quand l'app est rouverte avant le retour du réseau : sans cela,
  *  la journée gardée les remontrait comme si rien n'avait été fait. Une ligne que son échéance garde ici n'en a pas. */
@@ -560,7 +566,8 @@ export default function Aujourdhui() {
   }, []))
   useEffect(() => {
     if (fileDuJour.coches.length > 0) setDonnees((d) => fileDuJour.coches.reduce(faiteHorsLigne, d))
-  }, [fileDuJour.coches, setDonnees])
+    if (fileDuJour.points.length > 0) setDonnees((d) => fileDuJour.points.reduce(pointsHorsLigne, d))
+  }, [fileDuJour.coches, fileDuJour.points, setDonnees])
   const enEnvoi = useEnvois(donnees?.jour ?? null, setDonnees)
   const [glisse, setGlisse] = useState(null) // la ligne qu'on glisse vers une heure de l'Agenda (bureau seulement)
 
