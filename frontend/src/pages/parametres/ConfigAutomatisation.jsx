@@ -7,6 +7,7 @@ import { CHAMPS, CHAMPS_MODIFIABLES, SANS_PRECISION, lire } from './reglesAutoma
 import { ErreursChamps } from './valeursAvant'
 import { ErreurChamp } from './peComponents'
 import { Input, Textarea, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
+import { nomPersonne } from './nomPersonne'
 
 const TOUS = '__tous__'
 
@@ -20,7 +21,7 @@ function usePersonnes(actif) {
       .catch(() => {})
     return () => { vivant = false }
   }, [actif])
-  return personnes.map((u) => [u.id, [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username])
+  return personnes.map((u) => [u.id, nomPersonne(u)])
 }
 
 function Champ({ champ, valeur, onChange }) {

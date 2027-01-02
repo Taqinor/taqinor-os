@@ -18,6 +18,7 @@ import EchecLecture from './EchecLecture'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 import { ErreursChamps } from './valeursAvant'
+import { nomPersonne } from './nomPersonne'
 
 // Sentinel pour l'option « aucun » : Radix Select n'autorise pas la valeur ''.
 const NONE = '__none__'
@@ -181,19 +182,15 @@ export default function LeadsSection({
                     onValueChange={setFk('responsable_defaut_leads')}>
               <SelectTrigger id="pe-resp-leads"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>— Aucun (laisser non assigné) —</SelectItem>
+                <SelectItem value={NONE}>Personne</SelectItem>
                 {assignables.map(u => (
                   <SelectItem key={u.id} value={String(u.id)}>
-                    {u.username}{u.poste ? ` — ${u.poste}` : ''}
+                    {nomPersonne(u)}{u.poste ? ` — ${u.poste}` : ''}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
-          <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
-            Responsable des leads de type commercial ou industriel. Laisser
-            « Comme les autres leads » = le responsable par défaut ci-dessus.
-          </p>
           <Field label="Responsable des leads commerciaux et industriels" htmlFor="pe-resp-leads-pro">
             <Select value={respPro ? String(respPro) : NONE}
                     onValueChange={choisirRespPro}>
@@ -206,7 +203,7 @@ export default function LeadsSection({
                 <SelectItem value={NONE}>Comme les autres leads</SelectItem>
                 {assignables.map(u => (
                   <SelectItem key={u.id} value={String(u.id)}>
-                    {u.username}{u.poste ? ` — ${u.poste}` : ''}
+                    {nomPersonne(u)}{u.poste ? ` — ${u.poste}` : ''}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -218,20 +215,15 @@ export default function LeadsSection({
               {respProErreur}
             </p>
           )}
-          <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
-            Installateur (technicien) assigné automatiquement aux nouveaux
-            chantiers quand aucun n'est choisi. Laisser vide = le créateur
-            du chantier (comportement actuel).
-          </p>
           <Field label="Installateur des nouveaux chantiers" htmlFor="pe-default-installer">
             <Select value={form.default_installer ? String(form.default_installer) : NONE}
                     onValueChange={setFk('default_installer')}>
               <SelectTrigger id="pe-default-installer"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>— Aucun (créateur du chantier) —</SelectItem>
+                <SelectItem value={NONE}>Celui qui crée le chantier</SelectItem>
                 {assignables.map(u => (
                   <SelectItem key={u.id} value={String(u.id)}>
-                    {u.username}{u.poste ? ` — ${u.poste}` : ''}
+                    {nomPersonne(u)}{u.poste ? ` — ${u.poste}` : ''}
                   </SelectItem>
                 ))}
               </SelectContent>

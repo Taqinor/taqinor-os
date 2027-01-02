@@ -16,6 +16,7 @@ import { ErreursChamps } from './valeursAvant'
 import { ErreurChamp } from './peComponents'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isAnyFormDirty } from '../../ui/useDirtyGuard'
+import { nomPersonne } from './nomPersonne'
 
 /* ============================================================================
    WIR282/XSAL6 — Écran « Plans de commission » (Paramètres).
@@ -254,7 +255,7 @@ export default function PlansCommissionPage() {
                     onChange={(e) => setOwnerTest(e.target.value)}>
               <option value="">— Société (plan par défaut) —</option>
               {users.map((u) => (
-                <option key={u.id} value={u.id}>{u.username}</option>
+                <option key={u.id} value={u.id}>{nomPersonne(u)}</option>
               ))}
             </select>
           </div>
@@ -342,7 +343,7 @@ export default function PlansCommissionPage() {
                         onChange={set('owner')}>
                   <option value="">— Plan par défaut société —</option>
                   {users.map((u) => (
-                    <option key={u.id} value={u.id}>{u.username}</option>
+                    <option key={u.id} value={u.id}>{nomPersonne(u)}</option>
                   ))}
                 </select>
                   <ErreurChamp champ="owner" />

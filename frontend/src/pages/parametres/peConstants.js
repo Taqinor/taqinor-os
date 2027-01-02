@@ -181,6 +181,7 @@ export const SAVE_MODEL_BY_TAB = {
   devis: 'form',
   avance: 'form',
   envois: 'tout_de_suite',
+  applications: 'tout_de_suite',
 }
 export const SAVE_MODEL_HINTS = {
   form:    'Le bouton « Enregistrer » apparaît en bas de l’écran dès que vous modifiez un réglage.',

@@ -9,6 +9,7 @@ import { Button, Spinner } from '../../ui'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import { formatDateTime } from '../../lib/format'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import { nomPersonne } from './nomPersonne'
 
 export default function HistoriqueRegle({ regle, onRestaure }) {
   const { confirm } = useConfirmDialog()
@@ -31,9 +32,8 @@ export default function HistoriqueRegle({ regle, onRestaure }) {
     // Le nom complet de l'auteur, à défaut son identifiant.
     crmApi.getAssignableUsers()
       .then((r) => {
-        const nomme = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
-        setNoms(new Map((r.data ?? []).map((u) => [u.username, nomme(u)])))
-        setPersonnes(new Map((r.data ?? []).map((u) => [String(u.id), nomme(u)])))
+        setNoms(new Map((r.data ?? []).map((u) => [u.username, nomPersonne(u)])))
+        setPersonnes(new Map((r.data ?? []).map((u) => [String(u.id), nomPersonne(u)])))
       })
       .catch(() => {})
   }, [charger])

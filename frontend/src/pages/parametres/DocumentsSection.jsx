@@ -236,15 +236,21 @@ export default function DocumentsSection() {
     })
   }
 
-  // La ligne fermée dit si les textes sont d'origine ; un refus ouvre le bloc.
+  // La ligne fermée dit si les textes sont d'origine ; un texte pas
+  // encore enregistré ou refusé ouvre le sien.
   const personnalise = {
     cgv_bullets: Boolean(bullets),
     cgv_par_mode: Object.values(cgvPro ?? {}).some(v => v.titre.trim() || v.bullets.some(b => b.trim())),
   }
-  const etatDe = (cles) => ({
-    valeurs: enMotsModifies(cles.filter(c => personnalise[c] ?? Boolean(form[c]?.trim())).length),
-    ouvre: cles.some(c => reglage.erreurs?.[c]), signal: reglage.erreurs,
-  })
+  const saisi = form && corpsEnvoye({ form, bullets, cgvPro })
+  const etatDe = (cles) => {
+    const aEnregistrer = Boolean(reglage.lu) && cles.some(
+      c => JSON.stringify(saisi[c]) !== JSON.stringify(reglage.lu[c]))
+    return {
+      valeurs: enMotsModifies(cles.filter(c => personnalise[c] ?? Boolean(form[c]?.trim())).length),
+      aEnregistrer, ouvre: aEnregistrer || cles.some(c => reglage.erreurs?.[c]), signal: reglage.erreurs,
+    }
+  }
 
   if (lectureEchouee) return <LectureEchouee onRetry={charger} />
   if (form === null) {

@@ -74,7 +74,7 @@ describe.each(['Commercial responsable', 'Technicien responsable'])('%s, section
   // Rien à régler, ou phrase propre à la section, rendue une fois sa liste lue.
   const SANS_COMMANDE = ['i18n_couverture', 'monitoring', 'securite']
   // Recherche, filtre, export, raccourci ou choix de la cadence affichée ne changent rien : ils restent ouverts en lecture.
-  const LECTURES = /recherche|exporter|réessayer|^kit$|choisir un kit|quantité|exploser|ex\. 1\.67|^(régler |après|contact|générique|réveil|visite technique)/i
+  const LECTURES = /recherche|exporter|réessayer|^kit$|choisir un kit|quantité|voir le contenu|ex\. 1\.67|^(régler |après|contact|générique|réveil|visite technique)/i
   it.each(onglets.filter((s) => s.acces[nom] === 'voit').map((s) => s.cle))(
     '« %s » en lecture : rien ne s’y saisit ni ne s’y enregistre', async (cle) => {
       rendreParametresEntreprise(auth(nom), `/?onglet=${cle}`)

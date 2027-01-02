@@ -1,3 +1,5 @@
+import { nomPersonne } from './nomPersonne'
+
 // TP-26 — le libellé court et la valeur actuelle des réglages que la recherche
 // désigne par leur champ. La valeur vient de ce que la page a DÉJÀ chargé
 // (formulaire, responsables, niveaux) : aucune lecture de plus. Un champ absent
@@ -11,7 +13,7 @@ const date = (cle) => ({ form }) => String(form[cle] || '').split('-').reverse()
 // Une personne choisie dont la liste n'est pas là : on ne dit rien (`null`).
 const personne = (cle) => ({ form, assignables }) => {
   if (vide(form[cle])) return ''
-  return assignables.find((u) => String(u.id) === String(form[cle]))?.username ?? null
+  return nomPersonne(assignables.find((u) => String(u.id) === String(form[cle]))) || null
 }
 
 // [libellé, lecture, droit] — `droit` : 'montant' ou 'admin' (réglage d'argent).

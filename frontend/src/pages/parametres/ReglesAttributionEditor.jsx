@@ -17,6 +17,7 @@ import { ErreursChamps, erreursDeReponse } from './valeursAvant'
 import ChampLigne, { RefusSousChamp } from './ChampLigne'
 import { ErreurChamp } from './peComponents'
 import { EtatEnregistrement } from './SectionEnregistrement'
+import { nomPersonne } from './nomPersonne'
 
 const VIDE = {
   villes: '', types_installation: [], sources: [], facture_min: '', facture_max: '',
@@ -106,7 +107,7 @@ function LigneRegle({
         <select className="form-control" value={r.membre ?? ''}
                 onChange={(e) => maj('membre', e.target.value)}>
           <option value="">— Choisir —</option>
-          {membres.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+          {membres.map((u) => <option key={u.id} value={u.id}>{nomPersonne(u)}</option>)}
         </select>
         <ErreurChamp champ="membre" />
       </div>
@@ -270,7 +271,7 @@ export default function ReglesAttributionEditor({
                   commercial_par_defaut: e.target.value === '' ? null : Number(e.target.value),
                 })}>
           <option value="">— Aucun (rotation équilibrée) —</option>
-          {membres.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+          {membres.map((u) => <option key={u.id} value={u.id}>{nomPersonne(u)}</option>)}
         </select>
         <RefusSousChamp champ="commercial_par_defaut" phrase={refusReglages.commercial_par_defaut} />
         <p className="mt-1 text-[11.5px] text-muted-foreground">

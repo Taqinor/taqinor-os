@@ -40,6 +40,7 @@ import {
 import { BoutonSupprimerLigne } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import { nomPersonne } from './nomPersonne'
 
 const TRIGGERS_PROPOSES = TRIGGERS.filter((t) => !t.indisponible)
 
@@ -240,7 +241,7 @@ export default function AutomatisationsSection() {
       .catch(() => {})
     crmApi.getAssignableUsers()
       .then((r) => setPersonnes(new Map((r.data ?? []).map((u) => [String(u.id),
-        [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username]))))
+        nomPersonne(u)]))))
       .catch(() => {})
   }, [])
 

@@ -24,6 +24,7 @@ import { Field } from './peComponents'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { nomPersonne } from './nomPersonne'
 
 /* ============================================================================
    XPLT6 — CRUD des alertes de seuil sur KPI AGRÉGÉS (`reporting/kpi-alertes/`).
@@ -110,7 +111,7 @@ export default function KpiAlertesPage() {
   const verifier = useEcritureSure()
 
   const userOptions = useMemo(
-    () => comptesProposes(users, editing?.destinataires_utilisateurs ?? []).map((u) => ({ value: u.id, label: u.username })),
+    () => comptesProposes(users, editing?.destinataires_utilisateurs ?? []).map((u) => ({ value: u.id, label: nomPersonne(u) })),
     [users, editing],
   )
 

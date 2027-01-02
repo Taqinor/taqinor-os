@@ -11,6 +11,7 @@ import {
   CHAMPS_MODIFIABLES, NOMS_FICHES, enMots, ficheVisee,
 } from './reglesAutomatisation'
 import { Button, Input, Spinner, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
+import { nomPersonne } from './nomPersonne'
 
 // Où lire les fiches ; `cherche` : la liste sait filtrer par `search`.
 const LISTES = {
@@ -89,7 +90,7 @@ export default function EssaiRegle({ regle, onEssaye }) {
     if (regle.action_type !== 'assign_record') return
     crmApi.getAssignableUsers()
       .then((r) => setPersonnes(new Map((r.data ?? []).map((u) => [String(u.id),
-        [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username]))))
+        nomPersonne(u)]))))
       .catch(() => {})
   }, [regle.action_type])
 

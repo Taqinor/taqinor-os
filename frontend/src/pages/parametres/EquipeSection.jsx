@@ -28,6 +28,7 @@ import useDroitsReglages from './useDroitsReglages'
 import EchecLecture from './EchecLecture'
 import { useConfirmDialog } from '../../ui/confirm'
 import { confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
+import { nomPersonne } from './nomPersonne'
 
 const selectCls =
   'h-[var(--control-h)] w-full rounded-md border border-input '
@@ -62,9 +63,8 @@ const ARBRE_CSS = `
 .org-tree .org-teams{border-left:2px solid var(--org-line);margin-left:10px;padding-left:12px}
 `
 
-const nomUtilisateur = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.nom || u.username
 // Un compte externe ne reste dans une liste que pour être retiré : on le dit.
-const libelleCompte = (u) => nomUtilisateur(u) + (estCompteExterne(u) ? ' (compte externe, à retirer)' : '')
+const libelleCompte = (u) => nomPersonne(u) + (estCompteExterne(u) ? ' (compte externe, à retirer)' : '')
 
 function Champ({ label, htmlFor, children, hint }) {
   return (
@@ -838,7 +838,7 @@ function FonctionsTab({ postes, departements, roles, canEdit, onEdit, onToggle }
 function DepartementsTab({ departements, users, canEdit, onEdit }) {
   const resp = (id) => {
     const u = users.find((x) => x.id === id)
-    return u ? nomUtilisateur(u) : '—'
+    return u ? nomPersonne(u) : '—'
   }
   return (
     <div className="flex flex-col gap-3">
