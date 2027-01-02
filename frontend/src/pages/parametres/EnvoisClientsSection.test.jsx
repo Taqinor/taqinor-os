@@ -113,3 +113,10 @@ describe('Délai du rappel avant la date limite', () => {
     expect(screen.queryByRole('button', { name: 'Enregistrer le délai' })).toBeNull()
   })
 })
+
+describe('D-PP-48 — l’accusé WhatsApp des publicités part seul', () => {
+  it('la page ne laisse pas croire que rien ne part seul par WhatsApp', async () => {
+    monter()
+    expect(await screen.findByText(/publicité, lui, part tout seul par WhatsApp une fois branché/)).toBeInTheDocument()
+  })
+})

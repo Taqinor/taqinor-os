@@ -140,6 +140,7 @@ export default function EnvoisClientsSection() {
         Ce que quelqu’un envoie en cliquant n’est pas dans cette liste : un devis par
         e-mail, un reçu, une réponse à une demande de dépannage, une invitation à l’espace client.
         Un message WhatsApp préparé pour votre équipe ne part que si quelqu’un l’envoie.
+        L’accusé d’une demande venue d’une publicité, lui, part tout seul par WhatsApp une fois branché.
       </p>
     </CarteSection>
   )
