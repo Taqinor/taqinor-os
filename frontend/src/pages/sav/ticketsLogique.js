@@ -210,12 +210,11 @@ export const assistantRequis = (fields, current) => fields.statut !== current.st
 
 /**
  * XS-F5 — la date à envoyer à `replanifier` (`date_tournee` est en lecture seule
- * au PATCH) : '' si elle n'a pas changé. L'action exige une date : un champ vidé
- * n'est jamais envoyé.
+ * au PATCH) : `undefined` si elle n'a pas changé, `null` si le champ est vidé (la
+ * date est retirée).
  */
 export const dateAPoser = (fields, current) => (
-  fields.date_tournee && fields.date_tournee !== (current.date_tournee ?? '')
-    ? fields.date_tournee : '')
+  memeValeur(fields.date_tournee, current.date_tournee) ? undefined : fields.date_tournee || null)
 
 /**
  * Relecture B1 — l'enregistrement se fait en trois temps (champs, date de

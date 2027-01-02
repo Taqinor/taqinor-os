@@ -84,6 +84,25 @@ class ZMFG3ReplanifierTicketTest(TestCase):
         self.assertEqual(t.statut, Ticket.Statut.EN_COURS)
         self.assertIsNone(t.technicien_responsable_id)
 
+    def test_date_vide_retire_la_date(self):
+        t = _ticket(self.company, self.client_obj, self.inst, 'SAV-RET',
+                    date_tournee=date.today() + timedelta(days=3))
+        r = self.api.post(
+            self._url(t.id), {'date_tournee': None}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIsNone(r.data['date_tournee'])
+        t.refresh_from_db()
+        self.assertIsNone(t.date_tournee)
+
+    def test_cle_oubliee_ne_retire_rien(self):
+        quand = date.today() + timedelta(days=3)
+        t = _ticket(self.company, self.client_obj, self.inst, 'SAV-OUB',
+                    date_tournee=quand)
+        r = self.api.post(self._url(t.id), {}, format='json')
+        self.assertEqual(r.status_code, 400)
+        t.refresh_from_db()
+        self.assertEqual(t.date_tournee, quand)
+
     def test_invalid_date_returns_400(self):
         t = _ticket(self.company, self.client_obj, self.inst, 'SAV-1')
         r = self.api.post(

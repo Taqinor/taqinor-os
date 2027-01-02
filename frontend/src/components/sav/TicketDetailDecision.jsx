@@ -127,7 +127,7 @@ function ChampTournee({ datePosee, value, set, peutGerer }) {
       {peutGerer && <RaccourcisDate value={value} set={set} />}
       {datePosee && !value && (
         <p className="text-xs text-muted-foreground">
-          Une date de tournée se remplace, elle ne se retire pas ici.
+          La date du {jourLong(datePosee)} sera retirée avec « Mettre à jour ».
         </p>
       )}
     </Champ>

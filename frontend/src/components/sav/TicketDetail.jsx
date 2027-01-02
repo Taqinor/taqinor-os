@@ -337,7 +337,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
 
   // XS-F5 — `date_tournee` ne se PATCHe pas : l'action du calendrier la pose.
   const poserDate = async (date) => {
-    if (!date) return
+    if (date === undefined) return
     const r = await savApi.replanifierTicket(id, date)
     if (r?.data) setCurrent(r.data)
   }
@@ -350,9 +350,9 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     const assistant = cibleDirecte ?? (assistantRequis(fields, current) ? fields.statut : null)
     if (cibleDirecte) set('statut', current.statut)
     const date = dateAPoser(fields, current)
+    const avecDate = date !== undefined
     const champsEnvoyes = Object.keys(chargeFicheTicket(fields, current)).length > 0
-    if (current.date_tournee && !fields.date_tournee) set('date_tournee', current.date_tournee)
-    if (assistant && !champsEnvoyes && !date) { setClotureCible(assistant); return }
+    if (assistant && !champsEnvoyes && !avecDate) { setClotureCible(assistant); return }
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
@@ -362,10 +362,10 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       // Relecture B1 — champs d'abord, action de statut ensuite : un refus des champs
       // ne change PAS le statut. ASAV14 — date_resolution posée par le serveur.
       // Rien d'autre que la date : pas de PATCH vide.
-      if (champsEnvoyes || !date) await envoyerChamps()
+      if (champsEnvoyes || !avecDate) await envoyerChamps()
       etape = 'date'
       await poserDate(date)
-      if (date && !assistant) proposer(messageRdv(current, current.date_tournee, date))
+      if (avecDate && !assistant) proposer(messageRdv(current, current.date_tournee, date))
       etape = 'statut'
       // Déjà enregistré : la liste le montre, même si l'assistant est annulé.
       if (assistant) { setClotureCible(assistant); onSaved?.(); return }
@@ -377,7 +377,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       toast.success('Ticket mis à jour')
       onSaved?.()
     } catch (err) {
-      setSaveError(messageRefusFiche(etape, frError(err, 'Échec de la mise à jour.'), { champsEnvoyes, avecDate: !!date }))
+      setSaveError(messageRefusFiche(etape, frError(err, 'Échec de la mise à jour.'), { champsEnvoyes, avecDate }))
       setForcerSansFacture(err?.response?.data?.code === 'ticket_non_facture')
       // ASAV42 — refus : rien n'a été écrit, la fiche reprend l'état serveur.
       try {

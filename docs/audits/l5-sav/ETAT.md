@@ -6,7 +6,12 @@
 Branche : `l5-sav/campagne`, `main` du 02/01/2027 (Reporting compris) fusionné dedans. **PR 1823 fermée le 02/01 par le poste**, le temps que
 Reporting passe (fusionné depuis) ; les correctifs sont poussés, le poste la rouvre à son tour. **Rien n'est fusionné dans `main` ni déployé.** La fusion attend le rejeu, par le poste, des points ci-dessous.
 
-### Troisième rejeu du poste (commit `d5aed21d1`) : corrigé, à rejouer
+### Quatrième rejeu du poste (commit `27397d0b3`) : rien de bloquant ; trois points traités
+- R4-1 : vider « Date de tournée » la retire, l'écran l'annonce, et le message « rendez-vous annulé » est proposé (la nuit, il ne se reprend pas).
+- R4-2 : aucun changement. « Planifié » sur un ticket clôturé est une réouverture, règle écrite (`machine_etats.py`, XSAV11), comptée et tracée ; essai ajouté.
+- Réserve levée : cause et remède offerts au bouton « Résoudre » de l'intervention, dans `LOT11` (écran des Chantiers). À appliquer par le poste.
+
+### Troisième rejeu du poste (commit `d5aed21d1`) : corrigé, rejoué
 - **R1, résolu tout seul.** Deux chemins automatiques, pas un de plus : intervention terminée (`sav/receivers.py`), réserve levée
   (`installations/services.py`). Tous deux reprennent ce que le technicien a écrit : lignes « Cause : … », « Remède : … », « Cause non trouvée : … »,
   « Sans remède : … » du compte rendu, champs de même nom de la fiche d'intervention, texte de levée de la réserve. Le compte rendu n'a **pas** de champ
@@ -18,10 +23,7 @@ Reporting passe (fusionné depuis) ; les correctifs sont poussés, le poste la r
 - **Joués ici dans un navigateur.** Kanban : **il n'y a pas de glisser** (carte tirée : rien ne bouge ; un clic ouvre la fiche). Réponses types : créées dans les
   réglages, insérées, variables remplies ; celle qui résout est refusée sans cause ni remède. Clôture automatique (7 jours, tickets vieux de 30) : avec cause
   et remède, clôturé et noté ; sans, reste « Résolu » avec la mention. Intervention : signal de fin émis à la main (l'écran exige six photos), la route est essayée côté serveur.
-- **P121.1, cause trouvée** : défaut de l'essai. Le devis « ACC SAV Reception » d'`asav.spec.js` n'a que deux onduleurs, aucun panneau : économie 0, et la
-  règle `ETU_I6_ECONOMIES` de Ventes avertit à raison. À corriger là-bas : une ligne de panneaux. Même échec sur `main`.
-- **ACSV114, ACSV115, P114.10 : rouges sur `main` (1fcefd311), même ligne, même erreur** : `acsv.spec.js:92` (rechargement, 30 s), `:179` (onglet « Fiche », 60 s),
-  `asav.spec.js:40` (409, aucun bon de commande fournisseur envoyé).
+- P121.1 et P114.10 : données d'essai corrigées (`LOT9`, `LOT10`). ACSV114, ACSV115 : rouges aussi sur `main`, même erreur, cause non cherchée (`preuves.md`).
 
 ### Deuxième rejeu (commit `fa8886bb4`) : corrigé
 D1 (règle « cause et remède, ou un motif écrit » sur le serveur, `cause_remede.py`), « Demain » (jour ouvré de la société), N2 (codes), N3 (choix du client), N4 (« Remplacé »), N5 (Kanban et compteurs).
@@ -43,10 +45,9 @@ répondre s'éteint 90 jours après la clôture, comme la page ; une panne signa
 
 
 ### À appliquer par le poste (dossier `a-appliquer/`, hors du périmètre SAV)
-- `LOT8-message-modification-en-lot.patch` : **nouveau.** `ui/datatable/BulkEditDialog.jsx` disait « les autres lignes ont bien été appliquées » même quand toutes
-  échouaient ; il dit maintenant « aucune ligne n'a été modifiée ». Essai compris, joué vert ici.
+- `LOT11-cause-remede-reserve-levee.patch` : **nouveau**, essais compris. L'écran de réception des Chantiers a sa propre levée de réserve : non touché.
 Rouge en CI, non expliqué : `TicketsPage.asav54` « Clôturer sans facture », vert ici. Migration `0078` : champs facultatifs, rien de modifié ni supprimé.
-### Autres correctifs (`LOT1-*` à `LOT7-*`, `MEMOIRE-*`) : APPLIQUÉS (`d5caf7c50b`, `fa8886bb4`, `74527041c`, `3348f8f017`), ne pas les rejouer
+### Autres correctifs (`LOT1-*` à `LOT10-*`, `MEMOIRE-*`) : APPLIQUÉS (le dernier : `823cc0403b`), ne pas les rejouer
 Adresse de notification (ASAV115), chemin de la fiche (EZ15), dix fichiers d'essais navigateur et leur aide, mémoire du SAV.
 
 ### Lot 3 : ce que chaque réponse a construit
@@ -120,7 +121,7 @@ Joués ici sur la base de démonstration (captures `captures/lot3-*`) : R à 144
 375 : lecture de 10 ; 11 : ticket en attente seulement. 1 : les quatre nouveaux messages joués ici, heure ouvrée simulée. Jamais joués ici : 7 sur ce lot, saisies de 10.
 
 ### Ce qui attend le poste, dans l'ordre
-1. Appliquer `LOT8`, rejouer les points du troisième rejeu ; jamais joué : envoi WhatsApp.
+1. Appliquer `LOT11` ; jamais joué : envoi WhatsApp.
 2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
    maquette (`maquettes/`), puis PR.
 3. Lot 3 : jouer les gestes ci-dessus, la migration `0078` sur une vraie base, puis PR.

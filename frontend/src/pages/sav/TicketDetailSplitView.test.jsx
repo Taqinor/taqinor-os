@@ -326,13 +326,15 @@ describe('TicketDetail — XS-F5 date de tournée dans l\'en-tête', () => {
     expect(savApi.replanifierTicket).not.toHaveBeenCalled()
   })
 
-  it('une date vidée n\'est pas envoyée, et l\'écran dit pourquoi', async () => {
+  it('une date vidée est annoncée puis retirée', async () => {
     const date = await ouvrir()
     fireEvent.change(date, { target: { value: '' } })
-    expect(screen.getByText('Une date de tournée se remplace, elle ne se retire pas ici.')).toBeInTheDocument()
+    expect(screen.getByText('La date du vendredi 10 juillet sera retirée avec « Mettre à jour ».')).toBeInTheDocument()
     enregistrer()
-    await waitFor(() => expect(date).toHaveValue('2026-07-10'))
-    expect(savApi.replanifierTicket).not.toHaveBeenCalled()
+    await waitFor(() => expect(savApi.replanifierTicket).toHaveBeenCalledWith(1, null))
+    await waitFor(() => expect(screen.queryByText(/sera retirée/)).toBeNull())
+    expect(date).toHaveValue('')
+    expect(savApi.updateTicket).not.toHaveBeenCalled()
   })
 
   it('sans « sav_gerer », la date se lit seulement', async () => {

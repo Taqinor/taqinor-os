@@ -100,6 +100,18 @@ describe('TicketDetail — D18 rendez-vous : prévenir le client', () => {
     expect(savApi.traceMessageClient).not.toHaveBeenCalled()
   }, 60000)
 
+  it('date vidée puis « Mettre à jour » : retirée, et le message d’annulation est proposé', async () => {
+    savApi.replanifierTicket = vi.fn(() => Promise.resolve({ data: { ...TICKET, date_tournee: null } }))
+    savApi.getMessageClient = vi.fn(() => Promise.resolve({ data: PRET }))
+    const user = userEvent.setup()
+    renderDetail(TICKET)
+    fireEvent.change(await screen.findByLabelText('Date de tournée'), { target: { value: '' } })
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await screen.findByRole('dialog', { name: 'Message « rendez-vous annulé » prêt' })
+    expect(savApi.replanifierTicket).toHaveBeenCalledWith(1, null)
+    expect(savApi.getMessageClient).toHaveBeenCalledWith(1, { cas: 'rdv_annule', ancienne_date: '2099-03-04' })
+  }, 60000)
+
   it('ticket annulé avec une date à venir : le message d’annulation est proposé', async () => {
     savApi.annulerTicket = vi.fn(() => Promise.resolve({ data: {} }))
     savApi.getTicket = vi.fn(() => Promise.resolve({ data: { ...TICKET, annule: true } }))

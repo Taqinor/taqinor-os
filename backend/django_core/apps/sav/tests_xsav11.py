@@ -79,6 +79,19 @@ class XSAV11ReopenTest(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp.data['reopen_count'], 1)
 
+    def test_planifier_un_ticket_cloture_est_une_reouverture(self):
+        """XSAV11 : ``machine_etats`` ouvre « clôturé → planifié », compté et tracé ;
+        la date de résolution est vidée et la fiche propose ce statut."""
+        self.ticket.statut = Ticket.Statut.CLOTURE
+        self.ticket.save(update_fields=['statut'])
+        url = f'/api/django/sav/tickets/{self.ticket.pk}/'
+        self.assertIn('planifie', self.api.get(url).data['statuts_suivants'])
+        resp = self.api.post(f'{url}planifier/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.data['reopen_count'], 1)
+        self.assertIsNone(resp.data['date_resolution'])
+        self.assertTrue(self.ticket.activites.filter(field='statut').exists())
+
     def test_jamais_decremente(self):
         self.api.post(
             f'/api/django/sav/tickets/{self.ticket.pk}/planifier/',

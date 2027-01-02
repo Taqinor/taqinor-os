@@ -1,0 +1,183 @@
+diff --git a/frontend/src/features/installations/InterventionCapturePanels.jsx b/frontend/src/features/installations/InterventionCapturePanels.jsx
+index a078fd304e..a0c8206d7a 100644
+--- a/frontend/src/features/installations/InterventionCapturePanels.jsx
++++ b/frontend/src/features/installations/InterventionCapturePanels.jsx
+@@ -24,6 +24,7 @@ import {
+ import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
+ import { libelleRetrait } from './statuses'
+ import InterventionLecteurSon from './InterventionLecteurSon'
++import LeverReserveTicket from './LeverReserveTicket'
+ import { ecritureOuverte } from './ecritures'
+ import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
+ import { suivreEnvoi } from './offline/envoisEnCours'
+@@ -936,6 +937,7 @@ export function ReservesPanel({ intervention, onChanged }) {
+   const [desc, setDesc] = useState('')
+   const [creerTicket, setCreerTicket] = useState(false)
+   const [creerSuivi, setCreerSuivi] = useState(false)
++  const [aLever, setALever] = useState(null) // réserve née d'un ticket SAV : cause et remède d'abord
+   const [echec, setEchec] = useState(null) // AERR78 — illisible ≠ aucun
+ 
+   const load = useCallback(() => installationsApi.getReserves(id)
+@@ -963,9 +965,9 @@ export function ReservesPanel({ intervention, onChanged }) {
+       await load(); onChanged?.()
+     } catch (err) { toastErreurNonAffichee(err, 'Ajout impossible.') } finally { setBusy(false) }
+   }
+-  const resolve = async (rid) => {
++  const resolve = async (rid, resolution = '') => {
+     setBusy(true)
+-    try { await suivreEnvoi(() => installationsApi.resoudreReserve(id, { reserve: rid, resolution: '' })); await load(); onChanged?.() }
++    try { await suivreEnvoi(() => installationsApi.resoudreReserve(id, { reserve: rid, resolution })); setALever(null); await load(); onChanged?.() }
+     catch (err) { toastErreurNonAffichee(err, 'Résolution impossible.') } finally { setBusy(false) }
+   }
+ 
+@@ -1008,8 +1010,8 @@ export function ReservesPanel({ intervention, onChanged }) {
+       {!enLigne && ecritureOuverte(intervention, 'resoudre_reserve') && enVigueur.some((r) => r.statut !== 'resolue') && (
+         <DemandeReseau>Résoudre une réserve demande du réseau.</DemandeReseau>)}
+       {!echec && [...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
+-          <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
+-            <div className="min-w-0">
++          <div key={r.id} className="flex flex-wrap items-start justify-between gap-2 rounded border border-border p-2">
++            <div className="min-w-0 flex-1">
+               <div className="truncate">{r.description}</div>
+               <div className="text-[12px] text-muted-foreground">
+                 {r.retrait ? libelleRetrait(r.retrait)
+@@ -1017,8 +1019,15 @@ export function ReservesPanel({ intervention, onChanged }) {
+                 {r.ticket && <span className="ml-1">· Ticket #{r.ticket}</span>}
+               </div>
+             </div>
+-            {!r.retrait && r.statut !== 'resolue' && ecritureOuverte(intervention, 'resoudre_reserve') && (
+-              <Button size="sm" variant="outline" disabled={busy || !enLigne} onClick={() => resolve(r.id)}>Résoudre</Button>)}
++            {!r.retrait && r.statut !== 'resolue' && aLever !== r.id && ecritureOuverte(intervention, 'resoudre_reserve') && (
++              <Button size="sm" variant="outline" disabled={busy || !enLigne}
++                onClick={() => (r.ticket ? setALever(r.id) : resolve(r.id))}>Résoudre</Button>)}
++            {aLever === r.id && (
++              <div className="w-full">
++                <LeverReserveTicket ticket={r.ticket} busy={busy || !enLigne}
++                  onLever={(texte) => resolve(r.id, texte)} onFermer={() => setALever(null)} />
++              </div>
++            )}
+           </div>
+       ))}
+     </div>
+diff --git a/frontend/src/features/installations/InterventionCapturePanels.wir210.test.jsx b/frontend/src/features/installations/InterventionCapturePanels.wir210.test.jsx
+index d4fe912ddd..ae0a472b7b 100644
+--- a/frontend/src/features/installations/InterventionCapturePanels.wir210.test.jsx
++++ b/frontend/src/features/installations/InterventionCapturePanels.wir210.test.jsx
+@@ -61,7 +61,7 @@ const api = vi.hoisted(() => ({
+   getFiche: vi.fn(),
+   renseignerFiche: vi.fn(),
+   getReserves: vi.fn(),
+-  ajouterReserve: vi.fn(),
++  ajouterReserve: vi.fn(), resoudreReserve: vi.fn(),
+   getMemos: vi.fn(), modifierMemo: vi.fn(), supprimerMemo: vi.fn(), getToolReturn: vi.fn(), getSerialsAttendus: vi.fn(),
+   getSafety: vi.fn(), cocherSafety: vi.fn(), signerSafety: vi.fn(),
+ }))
+@@ -76,6 +76,11 @@ vi.mock('../../ui', (importOriginal) => (
+   import('./InterventionCapturePanels.testkit.js').then((m) => m.uiMock(importOriginal, toasts))
+ ))
+ 
++vi.mock('../../api/savApi', () => ({ default: {
++  getCausesDefaillance: () => Promise.resolve({ data: [{ id: 3, nom: 'Câblage' }] }),
++  getRemedesDefaillance: () => Promise.resolve({ data: [{ id: 5, nom: 'Câble refait' }] }),
++} }))
++
+ import { exempleContrat } from '../../test/fixtures/contractSamples'
+ import {
+   SerialsPanel, ConsommationPanel, FichePanel, MemosPanel, ReservesPanel, SafetyPanel, ToolReturnPanel,
+@@ -522,6 +527,44 @@ describe('ReservesPanel — ACHT1528 réserve retirée', () => {
+   })
+ })
+ 
++describe('ReservesPanel — réserve née d\'un ticket SAV : cause et remède', () => {
++  const reserve = (ticket) => ({ id: 16, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null, ticket })
++  const ouvrir = async (ticket) => {
++    api.getReserves.mockResolvedValue({ data: [reserve(ticket)] })
++    api.resoudreReserve.mockReset().mockResolvedValue({ data: {} })
++    const user = userEvent.setup()
++    render(<ReservesPanel intervention={INTERVENTION} />)
++    await user.click(await screen.findByRole('button', { name: 'Résoudre' }))
++    return user
++  }
++
++  it('avec un ticket : les deux choix sont offerts et partent dans le texte de levée', async () => {
++    const user = await ouvrir(9)
++    expect(api.resoudreReserve).not.toHaveBeenCalled()
++    await user.click(await screen.findByRole('button', { name: 'Câblage' }))
++    await user.click(screen.getByRole('button', { name: 'Câble refait' }))
++    await user.click(screen.getByRole('button', { name: 'Résoudre' }))
++    await waitFor(() => expect(api.resoudreReserve).toHaveBeenCalledWith(
++      42, { reserve: 16, resolution: 'Cause : Câblage\nRemède : Câble refait' }))
++  })
++
++  it('« Cause non trouvée » demande son motif ; sans rien, l\'écran dit ce qui reste à faire', async () => {
++    const user = await ouvrir(9)
++    expect(screen.getByText(/restera à renseigner sur le ticket/)).toBeInTheDocument()
++    await user.click(screen.getByRole('button', { name: 'Cause non trouvée' }))
++    expect(screen.getByRole('button', { name: 'Résoudre' })).toBeDisabled()
++    await user.type(screen.getByLabelText(/Pourquoi la cause/), 'accès impossible')
++    await user.click(screen.getByRole('button', { name: 'Résoudre' }))
++    await waitFor(() => expect(api.resoudreReserve).toHaveBeenCalledWith(
++      42, { reserve: 16, resolution: 'Cause non trouvée : accès impossible' }))
++  })
++
++  it('sans ticket : un seul clic, comme avant', async () => {
++    await ouvrir(null)
++    await waitFor(() => expect(api.resoudreReserve).toHaveBeenCalledWith(42, { reserve: 16, resolution: '' }))
++  })
++})
++
+ describe('Panneaux de saisie — droits, quantités et phrases dites', () => {
+   const INTERVENTION = { id: 7 }
+   const PHRASE_BUREAU = 'La validation, qui sort le matériel du stock, se fait au bureau.'
+diff --git a/frontend/src/features/installations/LeverReserveTicket.jsx b/frontend/src/features/installations/LeverReserveTicket.jsx
+new file mode 100644
+index 0000000000..aa80d6790d
+--- /dev/null
++++ b/frontend/src/features/installations/LeverReserveTicket.jsx
+@@ -0,0 +1,46 @@
++// Lever une réserve résout le ticket SAV né d'elle : la cause et le remède se choisissent ici,
++// sinon le ticket reste « à renseigner ». Ils partent dans le texte de levée, que le SAV relit
++// (`apps/sav/cause_remede.py::du_terrain`).
++import { useState } from 'react'
++import { Button } from '../../ui'
++import { ChoixReferentiel } from '../../components/sav/cloture/Champs'
++import { saisieInitiale, texteMotifs } from '../../components/sav/cloture/saisie'
++import { useReferentiels } from '../../components/sav/cloture/useDonneesCloture'
++
++const nomChoisi = (options, id) => options.find((o) => String(o.id) === id)?.nom
++
++export default function LeverReserveTicket({ ticket, busy, onLever, onFermer }) {
++  const { causes, remedes, erreur } = useReferentiels()
++  const [saisie, setSaisie] = useState(() => saisieInitiale(null))
++  const maj = (champs) => setSaisie((s) => ({ ...s, ...champs }))
++  const cause = nomChoisi(causes, saisie.cause)
++  const remede = nomChoisi(remedes, saisie.remede)
++  const motifManquant = (saisie.sansCause && !saisie.motifCause.trim())
++    || (saisie.sansRemede && !saisie.motifRemede.trim())
++  const incomplet = !(cause || saisie.sansCause) || !(remede || saisie.sansRemede)
++  const lever = () => onLever([
++    cause && `Cause : ${cause}`, remede && `Remède : ${remede}`, texteMotifs(saisie),
++  ].filter(Boolean).join('\n'))
++  return (
++    <div role="group" aria-label={`Résoudre la réserve et le ticket SAV #${ticket}`}
++      className="flex flex-col gap-3 rounded border border-border p-2">
++      <p className="text-[13px]">Le ticket SAV #{ticket} sera résolu avec la réserve.</p>
++      {erreur && <p role="status" className="text-[13px] text-muted-foreground">{erreur}</p>}
++      <ChoixReferentiel champ="cause" titre="Cause" requis={false} options={causes}
++        sortie="Cause non trouvée" question="Pourquoi la cause n'est pas trouvée ?"
++        saisie={saisie} maj={maj} verrou={busy} />
++      <ChoixReferentiel champ="remede" titre="Remède" requis={false} options={remedes}
++        sortie="Sans remède" question="Pourquoi aucun remède ?"
++        saisie={saisie} maj={maj} verrou={busy} />
++      {incomplet && (
++        <p className="text-[13px] text-muted-foreground">
++          Ce qui manque restera à renseigner sur le ticket avant sa clôture.
++        </p>
++      )}
++      <div className="flex gap-2">
++        <Button size="sm" disabled={busy || motifManquant} onClick={lever}>Résoudre</Button>
++        <Button size="sm" variant="outline" disabled={busy} onClick={onFermer}>Annuler</Button>
++      </div>
++    </div>
++  )
++}

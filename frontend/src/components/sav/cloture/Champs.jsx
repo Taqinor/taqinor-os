@@ -53,13 +53,13 @@ function Options({ champ, titre, options, saisie, maj, verrou }) {
 
 // Cause ou remède, avec sa sortie honnête et son motif court (XS-S12).
 export function ChoixReferentiel(props) {
-  const { champ, titre, sortie, question, manque, saisie, maj, verrou, erreur } = props
+  const { champ, titre, sortie, question, manque, saisie, maj, verrou, erreur, requis = true } = props
   const drapeau = champ === 'cause' ? 'sansCause' : 'sansRemede'
   const motif = champ === 'cause' ? 'motifCause' : 'motifRemede'
   const idTitre = `cloture-titre-${champ}`
   return (
     <section className="flex flex-col gap-2">
-      <Titre id={idTitre} texte={titre} requis />
+      <Titre id={idTitre} texte={titre} requis={requis} />
       <div role="group" aria-labelledby={idTitre} className="grid grid-cols-2 gap-2">
         <Options {...props} />
         <Bascule sortie choisi={saisie[drapeau]} disabled={verrou} className="col-span-2"

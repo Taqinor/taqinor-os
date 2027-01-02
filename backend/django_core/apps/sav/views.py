@@ -233,7 +233,8 @@ class SavCloturerRequete(cause_remede.SavResoudreRequete):
 
 
 class SavReplanifierRequete(drf_serializers.Serializer):
-    date_tournee = drf_serializers.DateField()
+    # ``null`` retire la date, comme en lot ; la clé reste exigée.
+    date_tournee = drf_serializers.DateField(allow_null=True)
 
 
 class SavReaffecterEquipeRequete(drf_serializers.Serializer):
