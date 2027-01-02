@@ -125,9 +125,11 @@ class DecouperProduitTests(Xstk16Base):
         self.assertEqual(result['produit_source'].quantite_stock, 3)
 
     def test_propage_lot_et_peremption(self):
+        # Date relative : une date fixe finit par périmer le lot et bloquer la sortie.
+        peremption = datetime.date.today() + datetime.timedelta(days=365)
         lot = LotEntrepot.objects.create(
             company=self.company, produit=self.touret, numero_lot='LOT-A',
-            date_peremption=datetime.date(2027, 1, 1),
+            date_peremption=peremption,
             quantite_recue=1, quantite_restante=1)
         result = decouper_produit(
             company=self.company, produit_source=self.touret,
@@ -138,7 +140,7 @@ class DecouperProduitTests(Xstk16Base):
         self.assertEqual(result['numero_lot'], 'LOT-A')
         nouveau_lot = LotEntrepot.objects.get(
             produit=self.coupe, numero_lot='LOT-A')
-        self.assertEqual(nouveau_lot.date_peremption, datetime.date(2027, 1, 1))
+        self.assertEqual(nouveau_lot.date_peremption, peremption)
         self.assertEqual(nouveau_lot.quantite_restante, 10)
 
 

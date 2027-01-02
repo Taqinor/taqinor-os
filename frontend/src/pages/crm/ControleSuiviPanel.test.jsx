@@ -44,7 +44,7 @@ vi.mock('../../api/crmApi', () => ({
   },
 }))
 
-// « Anciens leads à placer » : l'aide sous « Dossiers sans prochaine étape » ne se montre
+// « Anciens leads à placer » : l'aide sous « Fiches sans prochaine étape » ne se montre
 // qu'au responsable / à l'admin (le hook lit le rôle dans le store Redux).
 const estResponsable = vi.fn(() => true)
 vi.mock('../../hooks/useHasPermission', () => ({
@@ -108,7 +108,7 @@ describe('ControleSuiviPanel — en-tête et chargement', () => {
     monter()
     await attendreVerdict()
     expect(screen.getByTestId('controle-suivi-panel'))
-      .toHaveTextContent('Les chiffres portent sur les dossiers que votre compte peut voir.')
+      .toHaveTextContent('Les chiffres portent sur les fiches que votre compte peut voir.')
     expect(screen.queryByText(/Mêmes chiffres pour tous les rôles/)).not.toBeInTheDocument()
   })
 
@@ -185,7 +185,7 @@ describe('ControleSuiviPanel — verdict', () => {
     // Le dossier sorti du suivi entre dans la phrase, à sa place (avant le premier contact).
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, 1 étape reportée plusieurs fois, '
-      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai, 1 fiche passée au Froid.')
+      + '1 fiche sans prochaine étape, 1 standby en retard, 1 premier contact hors délai, 1 fiche passée au Froid.')
   })
 
   it('« ok » : ● vert, « Tout est à jour » — la phrase dit que rien n\'est en retard', async () => {
@@ -325,15 +325,16 @@ describe('ControleSuiviPanel — frise', () => {
     expect(glyphe('2026-09-20')).toHaveTextContent('–')
   })
 
-  it('les jours non ouvrés sont estompés, aujourd\'hui est cerclé et le dit', async () => {
+  it('les jours non ouvrés ont un trait pointillé sans pâlir le texte, aujourd\'hui est cerclé et le dit', async () => {
     monter()
     await attendreVerdict()
     const dimanche = screen.getByTestId('controle-jour-2026-09-20')
-    expect(dimanche).toHaveClass('opacity-50')
+    expect(dimanche).toHaveClass('border-dashed')
+    expect(dimanche.className).not.toMatch(/opacity/)
     expect(dimanche).toHaveAccessibleName('dimanche 20 septembre (jour non ouvré) : rien de dû')
     const aujourdhui = screen.getByTestId('controle-jour-2026-09-30')
     expect(aujourdhui).toHaveClass('ring-2')
-    expect(aujourdhui).not.toHaveClass('opacity-50')
+    expect(aujourdhui).not.toHaveClass('border-dashed')
     expect(aujourdhui).toHaveAccessibleName(
       'mercredi 30 septembre (aujourd\'hui) : 7 dues, 3 à temps, 4 encore ouvertes')
   })
@@ -641,7 +642,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('en_retard')).getByTestId('controle-exception-ligne')
-    expect(ligne).toHaveTextContent('en retard de 1 jour ouvré · reportée 1 fois · Responsable : commerciale')
+    expect(ligne).toHaveTextContent('en retard de 1 jour ouvré · reportée 1 fois, prévue au départ le 29/09 · Responsable : commerciale')
   })
 
   it('la liste « Reportées » garde SA phrase (pas de « reportée N fois » en double)', async () => {
@@ -718,7 +719,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     })
   })
 
-  describe('« Standby échus » (CADV88, ligne fixée par exemple_alerte)', () => {
+  describe('« Standby en retard » (CADV88, ligne fixée par exemple_alerte)', () => {
     it('la liste se rend depuis le contrat : lien du lead, retard en jours ouvrés servi, responsable', async () => {
       const LIGNE = ALERTE.exceptions.standby_echus.lignes[0]
       crmApi.getControleSuivi.mockResolvedValue({ data: ALERTE })
@@ -728,7 +729,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       const ligne = within(bloc('standby_echus')).getByTestId('controle-exception-ligne')
       expect(within(ligne).getByRole('link', { name: LIGNE.lead_nom }))
         .toHaveAttribute('href', `/crm/leads?lead=${LIGNE.lead}`)
-      expect(ligne).toHaveTextContent(`échu depuis ${LIGNE.depuis_jours_ouvres} jours ouvrés`)
+      expect(ligne).toHaveTextContent(`en retard de ${LIGNE.depuis_jours_ouvres} jours ouvrés`)
       expect(ligne).toHaveTextContent(`Responsable : ${LIGNE.owner_nom}`)
     })
 
@@ -740,7 +741,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     })
   })
 
-  describe('« Dossiers sans prochaine étape » (ligne fixée par exemple_alerte)', () => {
+  describe('« Fiches sans prochaine étape » (ligne fixée par exemple_alerte)', () => {
     const LIGNE = ALERTE.exceptions.sans_prochaine_etape.lignes[0]
 
     /** L'exemple d'alerte dont on ne change que la ligne du dossier sans étape. */
@@ -831,7 +832,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       monter()
       const verdict = await attendreVerdict()
       expect(verdict).toHaveAttribute('data-niveau', 'alerte')
-      expect(verdict).toHaveTextContent('1 dossier sans prochaine étape')
+      expect(verdict).toHaveTextContent('1 fiche sans prochaine étape')
     })
 
     it('responsable / admin : une aide sous la liste renvoie à la carte « Anciens leads à placer »', async () => {
@@ -1624,7 +1625,7 @@ describe('ControleSuiviPanel — « Comment lire ce bloc »', () => {
       'Reportée : échéance repoussée par la commerciale (« Reporter », « Mettre en veille ») — l\'échéance d\'origine reste affichée.',
       'Week-ends, jours fériés et absences déclarées ne comptent pas dans les retards ; '
         + 'les étapes annulées par le moteur (client joint, devis accepté…) ne comptent ni pour ni contre.',
-      '« Action requise » : un retard de 2 jours ouvrés ou plus, un dossier sans prochaine étape ou un premier contact hors délai. '
+      '« Action requise » : un retard de 2 jours ouvrés ou plus, une fiche sans prochaine étape ou un premier contact hors délai. '
         + '« À surveiller » : un retard, une tâche en attente depuis 2 jours ouvrés, ou une étape reportée 2 fois.',
     ])
     fireEvent.click(ouvrir())

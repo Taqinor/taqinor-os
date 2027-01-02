@@ -163,12 +163,44 @@
       }
     },
     {
+      "id": "passer", "label": "Passer",
+      "effet": "Va à la ligne suivante de la file. Rien n’est enregistré : l’étape reste à faire, et un appel déjà composé reste à noter."
+    },
+    {
       "id": "sauter", "label": "Sauter",
       "effet": "La touche est notée « sautée » et la touche suivante du protocole est programmée, comme après un « pas de réponse ». Absent des tâches (préparer le devis, devis modifié, planifier la visite, décider la suite, question de prix), qui ont chacune leurs réponses."
     },
     {
       "id": "annuler", "label": "Annuler (24 h)",
       "effet": "Une touche cochée par erreur redevient à faire, et ce que sa réponse avait déclenché est défait — pendant 24 heures, tant que rien d’irréversible n’a suivi."
+    },
+    {
+      "id": "noter", "label": "Noter",
+      "effet": "Écrit une note libre dans l’historique de la fiche. L’étape reste à faire : rien d’autre ne change."
+    },
+    {
+      "id": "confier", "label": "Confier",
+      "effet": "Demande à qui : la fiche passe à ce collègue, avec ses étapes ouvertes. Refusé, avec la raison, si vous n’avez pas le droit de changer le responsable d’une fiche."
+    },
+    {
+      "id": "classer", "label": "Classer",
+      "effet": "Demande pourquoi : toucher une des quatre raisons met la fiche au « Froid », avec cette raison écrite dans l’historique. Elle se reprend à tout moment. Refusé, avec l’explication, si la raison ne tient pas (« Injoignable » sans assez d’appels notés). Pour une fiche perdue, c’est la réponse « Perdu » de l’étape."
+    },
+    {
+      "id": "arreter", "label": "Arrêter le suivi",
+      "effet": "Demande un motif, obligatoire : toutes les étapes encore à faire de la fiche sont annulées, et le motif est écrit dans l’historique. La fiche garde son étape de vente. Réservé au responsable et à l’administrateur."
+    },
+    {
+      "id": "sans_reponse", "label": "Sans réponse",
+      "effet": "Sur un message déjà ouvert depuis l’ERP : un clic note « pas de réponse », sans autre question. « Annuler » reste possible pendant 24 heures."
+    },
+    {
+      "id": "pas_ouvert", "label": "Pas ouvert", "nom_lu": "Pas encore ouvert",
+      "effet": "Prend la place de « Sans réponse » tant que le message n’a pas été ouvert depuis l’ERP. Une case à cocher demande d’abord s’il est parti de votre téléphone ; rien n’est noté avant."
+    },
+    {
+      "id": "repondu", "label": "Il a répondu",
+      "effet": "Montre les réponses les plus courantes, chacune avec ce qu’elle entraîne : en toucher une l’enregistre. Un rappel demande d’abord son jour, « Ne plus me contacter » sa confirmation, « Perdu » son motif. Les autres réponses restent sous « Autre réponse »."
     }
   ],
   "etapes": [

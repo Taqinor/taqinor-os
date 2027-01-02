@@ -368,6 +368,130 @@ class EcritureDuRoleTest(TestCase):
                             utilisateur=self.user)
         self.assertEqual(list(self.devis.lignes.values_list('role_devis', flat=True)), ['batterie'])
 
+    def _deux_options(self):
+        """Un devis à deux options (lignes variantées), pergola des deux côtés."""
+        from apps.ventes.utils.options import deux_options_declarees
+        lignes = {}
+        for rang, (nom, prix, variante) in enumerate((
+                ('Panneau Jinko 710W', '980', ''),
+                ('Onduleur réseau Huawei 5kW Monophasé', '10000', 'sans'),
+                ('Onduleur hybride Deye 5kW Monophasé', '15000', 'avec'),
+                ('Pergola aluminium', '2000', 'sans'),
+                ('Pergola aluminium', '2000', 'avec'))):
+            produit, _ = Produit.objects.get_or_create(
+                company=self.company, nom=nom, defaults={
+                    'sku': 'ADNV31-%d' % rang, 'prix_vente': Decimal(prix),
+                    'prix_achat': Decimal('1')})
+            lignes[nom, variante] = creer_ligne(
+                self.devis, produit=produit, designation=nom, quantite=Decimal('1'),
+                prix_unitaire=Decimal(prix), variante=variante, ordre=rang)
+        self.assertTrue(deux_options_declarees(self.devis))
+        return lignes
+
+    def _photo(self):
+        return sorted(self.devis.lignes.values_list(
+            'designation', 'quantite', 'prix_unitaire', 'variante'))
+
+    def _total_sans(self):
+        from apps.ventes.models import Devis
+        from apps.ventes.utils.options import SANS_BATTERIE, option_totaux
+        return option_totaux(Devis.objects.get(pk=self.devis.pk), SANS_BATTERIE)['ttc']
+
+    def _refus_hors_option(self, operation, corps):
+        from apps.ventes.domain.lignes_assistant import LignesRefusees, appliquer_operation
+        avant = self._photo()
+        with self.assertRaises(LignesRefusees) as ctx:
+            appliquer_operation(self.devis, operation, corps, utilisateur=self.user)
+        self.assertEqual((ctx.exception.statut, ctx.exception.corps['field'],
+                          ctx.exception.corps['code']), (409, 'variante', 'produit_hors_option'))
+        self.assertEqual(self._photo(), avant)
+
+    def test_assistant_batterie_sans_option_va_dans_avec_seulement(self):
+        """ADNV31 — une batterie ajoutée sans option nommée n'entre que dans
+        « avec », et c'est dit ; une structure va dans les deux."""
+        from apps.ventes.domain.lignes_assistant import appliquer_operation
+        self._deux_options()
+        batterie = self._batterie_bos('ADNV31-BOS')
+        total_sans = self._total_sans()
+        resultat = appliquer_operation(self.devis, 'ajouter', {
+            'produit': batterie.id, 'quantite': '1'}, utilisateur=self.user)
+        self.assertEqual(list(self.devis.lignes.filter(produit_id=batterie.id)
+                              .values_list('variante', flat=True)), ['avec'])
+        self.assertEqual(self._total_sans(), total_sans)
+        (alerte,) = [a for a in resultat['alertes'] if a['code'] == 'option_batterie']
+        self.assertIn('option avec batterie', alerte['message'])
+        structure = Produit.objects.create(
+            company=self.company, nom='Structure acier galvanisé', sku='ADNV31-STR',
+            prix_vente=Decimal('1500'), prix_achat=Decimal('1'))
+        appliquer_operation(self.devis, 'ajouter', {
+            'produit': structure.id, 'quantite': '1'}, utilisateur=self.user)
+        self.assertEqual(sorted(self.devis.lignes.filter(produit_id=structure.id)
+                                .values_list('variante', flat=True)), ['avec', 'sans'])
+
+    def test_assistant_batterie_option_sans_refusee(self):
+        """ADNV31 — l'option « sans » demandée pour une batterie : 409."""
+        lignes = self._deux_options()
+        batterie = self._batterie_bos('ADNV31-BOS')
+        self._refus_hors_option('ajouter', {
+            'produit': batterie.id, 'quantite': '1', 'variante': 'sans'})
+        self._refus_hors_option('remplacer', {
+            'ligne': lignes['Pergola aluminium', 'sans'].id, 'produit': batterie.id,
+            'variante': 'sans'})
+
+    def test_assistant_remplacer_par_batterie_avec_jumelle_refuse(self):
+        """ADNV31 — remplacer sans option une ligne jumelée par une batterie
+        poserait une batterie « sans » : remplacement entier refusé."""
+        lignes = self._deux_options()
+        batterie = self._batterie_bos('ADNV31-BOS')
+        self._refus_hors_option('remplacer', {
+            'ligne': lignes['Pergola aluminium', 'avec'].id, 'produit': batterie.id})
+
+    def test_assistant_remplacer_une_ligne_commune_par_batterie_refuse(self):
+        """Critique du lot 2 — remplacer sans option les panneaux COMMUNS par
+        une batterie les ôtait des deux options : 409. Pour « avec » seule,
+        « sans » garde ses panneaux."""
+        from apps.ventes.domain.lignes_assistant import appliquer_operation
+        lignes = self._deux_options()
+        batterie = self._batterie_bos('ADNV31-BOS')
+        commune = lignes['Panneau Jinko 710W', '']
+        for extra in ({}, {'variante': 'les_deux'}, {'variante': 'sans'}):
+            with self.subTest(extra=extra):
+                self._refus_hors_option('remplacer', {
+                    'ligne': commune.id, 'produit': batterie.id, **extra})
+        total_sans = self._total_sans()
+        appliquer_operation(self.devis, 'remplacer', {
+            'ligne': commune.id, 'produit': batterie.id, 'variante': 'avec'}, utilisateur=self.user)
+        self.assertEqual(self._total_sans(), total_sans)
+
+    def test_assistant_batterie_sans_option_ecrite_reste_dans_avec(self):
+        """Critique du lot 2 — une batterie rangée SANS option écrite n'est que
+        dans « avec » : aucun geste ne la sépare en une ligne « sans »."""
+        from apps.ventes.domain.lignes_assistant import LignesRefusees, appliquer_operation
+        self._deux_options()
+        batterie, autre = self._batterie_bos('ADNV31-BOS'), self._batterie_bos('ADNV31-BOS2')
+        ligne = creer_ligne(self.devis, produit=batterie, designation=batterie.nom,
+                            quantite=Decimal('2'), prix_unitaire=Decimal('36400'), ordre=9)
+        self.assertEqual(ligne.variante or '', '')
+        total_sans, avant = self._total_sans(), self._photo()
+        for operation, corps in (('modifier', {'quantite': '1'}), ('supprimer', {})):
+            with self.subTest(operation=operation), self.assertRaises(LignesRefusees) as ctx:
+                appliquer_operation(self.devis, operation, {
+                    'ligne': ligne.id, 'variante': 'sans', **corps}, utilisateur=self.user)
+            self.assertEqual(ctx.exception.corps['code'], 'ligne_hors_option')
+            self.assertEqual(self._photo(), avant)
+        appliquer_operation(self.devis, 'modifier', {
+            'ligne': ligne.id, 'quantite': '1', 'variante': 'avec'}, utilisateur=self.user)
+        self.assertEqual(list(self.devis.lignes.filter(produit_id=batterie.id).values_list(
+            'quantite', 'variante')), [(Decimal('1'), '')])
+        # Une batterie par une autre, puis par un article commun : « sans » ne bouge pas.
+        pergola = Produit.objects.get(nom='Pergola aluminium', company=self.company)
+        for remplacant in (autre, pergola):
+            appliquer_operation(self.devis, 'remplacer', {
+                'ligne': ligne.id, 'produit': remplacant.id}, utilisateur=self.user)
+            self.assertEqual(self._total_sans(), total_sans)
+            self.assertFalse(self.devis.lignes.filter(pk=ligne.pk).exists())
+            ligne = self.devis.lignes.get(ordre=9)
+
     def test_lecteurs_aval_l_api_d_une_ligne_seule_range_le_role_par_la_fiche(self):
         """Constat 6 — ``POST /devis-lignes/`` range le rôle du générateur."""
         from rest_framework.test import APIClient
