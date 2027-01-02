@@ -14,7 +14,7 @@ import LigneProjet, { PRIORITES } from './LigneProjet'
 import FeuilleACrans, { naviguerApresFeuille } from '../ui/FeuilleACrans'
 import ChargementTardif from '../ui/ChargementTardif'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
-import { accord, aujourdhuiIso } from '../lib/textes'
+import { accord, useJourCourant } from '../lib/textes'
 import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { BandeauPasAJour } from '../aujourdhui/Sections'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../horsligne/cacheProjets'
@@ -130,7 +130,7 @@ function FormulaireNouveau({ onCreer, onModeles }) {
  */
 export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const navigate = useNavigate()
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const { userId, societe } = useCompteTaches()
   const depart = useMemo(() => (hydrater ? lireProjetsCache(userId, societe, 'liste')?.donnees ?? null : null), [hydrater, userId, societe])
   const [actifs, setActifs] = useState(() => depart?.actifs ?? [])

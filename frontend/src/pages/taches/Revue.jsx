@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight, Star, TriangleAlert } from 'lucide-react'
 import { deciderRevue, lireRevue, lireVueProjet } from '../../api/tachesApi'
@@ -6,7 +6,7 @@ import { frenchError } from '../../lib/frenchError'
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
 import { avancementDe, echeanceProjet } from '../../features/taches/projets/LigneProjet'
 import { annoncer } from '../../features/taches/lib/gestes'
-import { accord, aujourdhuiIso } from '../../features/taches/lib/textes'
+import { accord, useJourCourant } from '../../features/taches/lib/textes'
 
 /* ============================================================================
    TCH93 — Écran Revue de la semaine (`/taches/revue`). Maquette : docs/taches/maquettes/revue-semaine.html.
@@ -165,7 +165,7 @@ function Carte({ carte, index, total, aujourdhui, intention, focusId, onFocus, o
 
 export default function Revue() {
   const navigate = useNavigate()
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const [revue, setRevue] = useState(null)
   // R2-068 — où en est la revue : la décision de chaque projet cette semaine (servie, puis écrite au fil du parcours) ;
   // la carte montrée est la première non décidée (reprise après une interruption) ; UNE intention, en tête

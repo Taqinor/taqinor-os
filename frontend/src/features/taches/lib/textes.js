@@ -11,6 +11,8 @@
    Durées : « 45 min », « 1 h », « 3 h 10 ». Accord : 0 et 1 au singulier, ≥ 2 au pluriel.
    ========================================================================== */
 
+import { useEffect, useState } from 'react'
+
 export const ABR_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
 export const ABR_MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -24,6 +26,27 @@ const JOUR_MAROC = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablan
 /** Le jour de Casablanca, en ISO `AAAA-MM-JJ`, quel que soit le fuseau de l'appareil (textes.md §6). */
 export function aujourdhuiIso(date = new Date()) {
   return JOUR_MAROC.format(date)
+}
+
+const HORLOGE_MAROC = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+
+/** Le jour courant d'un écran resté ouvert (ATCH13) : relu au premier plan et au minuit suivant de Casablanca. */
+export function useJourCourant() {
+  const [jour, setJour] = useState(() => aujourdhuiIso())
+  useEffect(() => {
+    let minuteur
+    const relire = () => {
+      setJour(aujourdhuiIso())
+      const [h, m, s] = HORLOGE_MAROC.format(new Date()).split(':').map(Number)
+      clearTimeout(minuteur)
+      minuteur = setTimeout(relire, (86401 - (h * 3600 + m * 60 + s)) * 1000)
+    }
+    const auPremierPlan = () => { if (document.visibilityState === 'visible') relire() }
+    relire()
+    document.addEventListener('visibilitychange', auPremierPlan)
+    return () => { clearTimeout(minuteur); document.removeEventListener('visibilitychange', auPremierPlan) }
+  }, [])
+  return jour
 }
 
 function composants(iso) {

@@ -29,7 +29,7 @@ import { estEnLigne, useCompteTaches } from '../../features/taches/lib/enLigne'
 import { cocherTache } from '../../features/taches/horsligne/captureQueue'
 import { ecrireProjetsCache, lireProjetsCache, viderCacheProjetsALaDeconnexion } from '../../features/taches/horsligne/cacheProjets'
 import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
-import { accord, aujourdhuiIso, jourCourt, jourNomme } from '../../features/taches/lib/textes'
+import { accord, jourCourt, jourNomme, useJourCourant } from '../../features/taches/lib/textes'
 
 /* ============================================================================
    TCH89 — Écran « Un projet », vue Liste (`/taches/projets/:id`). Maquette : docs/taches/maquettes/projet-liste.html.
@@ -295,7 +295,7 @@ export default function Projet() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const planifier = params.get('planifier') === '1'
-  const aujourdhui = useMemo(() => aujourdhuiIso(), [])
+  const aujourdhui = useJourCourant()
   const [vue, setVue] = useState(null)
   const [erreur, setErreur] = useState('')
   const [introuvable, setIntrouvable] = useState(false)
