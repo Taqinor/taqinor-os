@@ -440,6 +440,20 @@ def _jeton_servi(installation):
     return next((i.lien_client_token for i in interventions if not i.lien_client_expire), None)
 
 
+def page_de_suivi_du_devis(company, devis_id):
+    """Question O (fondateur, 02/01/2027) — LA page de suivi du chantier né de ce devis,
+    pour que le devis signé l'ouvre aussi. Chemin relatif, ou ``None`` : chantier pas
+    encore ouvert ou annulé, ou aucun lien en service ; rien n'est créé ici, et un lien
+    coupé par le bureau ne revient pas."""
+    from .public_views import chantier_ferme_au_public
+    for chantier in Installation.objects.select_related('company', 'client').filter(
+            company=company, devis_id=devis_id, annule=False).order_by('-id') if devis_id else ():
+        jeton = None if chantier_ferme_au_public(chantier) else _jeton_servi(chantier)
+        if jeton:
+            return f'/intervention/{jeton}'
+    return None
+
+
 def _comptes_rendus(installation):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
