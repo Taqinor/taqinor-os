@@ -191,6 +191,18 @@ _UNREAD_VALEURS = ['1', 'true', 'True']
 # Le cloche de l'écran envoie ``unread=0`` pour « toutes » : valeurs « non »
 # publiées au schéma, sans filtre (au lieu d'un 400 qui casserait l'écran).
 _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
+#: Le lien d'UN objet (`?lead=12`, `/visites/12`) : la cloche en fait une ligne.
+_LIEN_D_UN_OBJET = _re.compile(r'[=/][^=/?&]*[0-9]')
+
+
+def nombre_de_lignes(notifications):
+    """SEM-13 — ce que la personne voit : deux notifications de la même
+    fiche tiennent en une ligne (`regrouperParFiche`), donc comptent pour une."""
+    return len({
+        lien if _LIEN_D_UN_OBJET.search(lien or '') else pk
+        for pk, lien in notifications.values_list('pk', 'link')})
+
+
 # NT-19 — les deux vues de la cloche.
 _VUES = ['a_faire', 'info', 'terminees']  # NT-34 — la dernière : la page complète.
 _REPORT = inline_serializer('NotificationReport', {
@@ -318,8 +330,8 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             'non_vues': vues.count(None),
             # NT-19 — toute la vue « À faire », lues comprises : une ligne lue
             # attend toujours son geste.
-            'a_faire': ouvertes.filter(
-                event_type__in=ACTION_EVENT_TYPES).count(),
+            'a_faire': nombre_de_lignes(ouvertes.filter(
+                event_type__in=ACTION_EVENT_TYPES)),
         })
 
     @extend_schema(request=EncoreDuesSerializer, responses=EncoreDuesSerializer)

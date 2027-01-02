@@ -262,6 +262,8 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
   const deux = [
     { id: 1, title: 'Ticket confié', read: false, is_action: true, link: '/sav?id=1' },
     { id: 2, title: 'Visite à valider', read: true, is_action: true, link: '/visites/2' },
+    // SEM-13 — même fiche : une seule ligne, donc une seule au compte.
+    { id: 3, title: 'Visite demandée', read: true, is_action: true, link: '/visites/2' },
   ]
   beforeEach(async () => {
     vi.useFakeTimers()
@@ -283,9 +285,10 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
     await attendre()
     expect(notificationsApi.terminer).toHaveBeenCalledWith(1)
 
-    notificationsApi.terminer.mockRejectedValueOnce(new Error('boom'))
+    notificationsApi.terminer.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce({ data: {} })
     fireEvent.click(screen.getByRole('button', { name: 'Terminé' }))
     expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'À faire' })).toBeInTheDocument()
     await attendre()
     expect(screen.getByText('Visite à valider')).toBeInTheDocument()
   })

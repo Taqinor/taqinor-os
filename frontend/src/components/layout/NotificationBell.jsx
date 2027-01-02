@@ -309,7 +309,7 @@ export default function NotificationBell() {
     }
     basculer(ids, true)
     setFeed((prev) => prev.filter((f) => !ids.includes(f.id)))
-    setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - ids.length) }))
+    setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - 1) }))  // SEM-13 : une ligne, quel que soit son ×N
     Promise.all(ids.map(geste)).then(() => toastWithUndo({
       message,
       onUndo: () => Promise.all(ids.map((id) => notificationsApi.rouvrir(id)))

@@ -103,6 +103,13 @@ class AttentionCountersTests(TestCase):
         compte = self.api.get(f'{base}unread-count/').data
         self.assertEqual((compte['a_faire'], compte['infos']), (1, 40))
         self.assertEqual(self.api.get(f'{base}?vue=zz').status_code, 400)
+        # SEM-13 — la même fiche fait une ligne, la même liste en fait deux.
+        for lien in ('/crm/leads?lead=7', '/crm/leads?lead=7', '/stock', '/stock'):
+            Notification.objects.create(
+                company=self.company, recipient=self.user, link=lien,
+                event_type=EventType.LEAD_ASSIGNED, title='À faire')
+        self.assertEqual(
+            self.api.get(f'{base}unread-count/').data['a_faire'], 4)
 
     def test_serializer_exposes_severity_category_is_action(self):
         Notification.objects.create(
