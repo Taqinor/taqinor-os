@@ -77,16 +77,21 @@ export function productionAtelierDepuisChiffrage(chiffrage) {
 // L66R-G1-02 (lot 67) — conception en recalcul : les chaînes servies vont changer seules, aucune teinte n'en est tirée.
 const tableServie = (resultat) => (resultat?.conception?.en_recalcul === true ? null : resultat?.electrique?.affectation ?? null)
 
+// D-ACAL-426 — les lignes à la main périmées suivent la table (3e argument, omis quand il n'y en a aucune).
+const perimees = (resultat) => (resultat?.electrique?.affectation_obsolete?.length ? [resultat.electrique.affectation_obsolete] : [])
+
 export async function pousserAffectationAtelier(builder, calepinageId) {
   if (!builder || typeof builder.setAffectationChaines !== 'function' || !calepinageId) return
   let lignes = null
+  let obsoletes = []
   try {
     const res = await calepinageApi.calepinages.resultat(calepinageId)
     lignes = tableServie(res?.data)
+    obsoletes = perimees(res?.data)
   } catch {
     lignes = null
   }
-  builder.setAffectationChaines(Array.isArray(lignes) ? lignes : null, 'chaine')
+  builder.setAffectationChaines(Array.isArray(lignes) ? lignes : null, 'chaine', ...(Array.isArray(lignes) ? obsoletes : []))
   return Array.isArray(lignes) // ACAL1641 — `false` : la table reste attendue
 }
 
@@ -709,7 +714,7 @@ export function useAtelierBoot(ctx) {
       const lignes = tableServie(resultat)
       if (!tableAttendue.current || !Array.isArray(lignes)) return
       tableAttendue.current = false
-      builderApi.current?.setAffectationChaines?.(lignes, 'chaine')
+      builderApi.current?.setAffectationChaines?.(lignes, 'chaine', ...perimees(resultat))
     })
     return () => { tableAttendue.current = false; arreter() }
   }, [calepinageId, builderApi])

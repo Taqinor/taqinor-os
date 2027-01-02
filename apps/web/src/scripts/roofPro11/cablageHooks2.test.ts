@@ -473,7 +473,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     expect(bulle.texte()).not.toMatch(/chaîne|raccordé/i);
     expect(bulle.texte()).not.toBe('');
     expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); brancherPoseDuPanActif(() => poseDessineeDuPanActif(ctx)); // ACAL1641');
-    expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
+    expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode, obsoletes); // ACAL1641');
   });
 
   // E110-13 — la bulle de module (fixe, au curseur) se posait sur la bulle qui dit la cause du refus d'un glissé.

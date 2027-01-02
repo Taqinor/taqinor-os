@@ -35,7 +35,7 @@ import { resolveSetbacks, PERIMETER_SETBACK_M, type PerimeterSetbacks } from '..
 import { serializeHorizonProfile, type HorizonProfile } from '../../lib/horizonEngine';
 export { serializeHorizonProfile, deserializeHorizonProfileFromLayout } from '../../lib/horizonEngine'; // ACAL517 : déplacées, ré-exportées
 import { lireCoucheElectrique, type CoucheElectrique, type DocumentElectrique } from './electrique3d';
-import { numeroterDocument, pansCablesDesModules, registreAtelier } from './numerotation'; // CALX111
+import { numeroterDocument, registreAtelier } from './numerotation'; // CALX111
 
 import { emettreBatiments, type Batiment } from './batiment'; // CALX100
 // CALX110 — le catalogue de modules et le module de chaque pan (CALX82). `prefill.ts`
@@ -901,6 +901,8 @@ export interface SerializedLayout {
   /** Suite ACAL1720 — par pan, le plus haut numéro de module JAMAIS attribué, quand il dépasse le plus haut `n`
    *  encore posé (`numerotation.ts::ecrirePlafonds`). Absente = le plafond est le plus haut `n` posé. */
   plafondsNumerotation?: Record<string, number>;
+  /** D-ACAL-427 — par pan, emplacement → numéro des places quittées (`numerotation.ts::CLE_MEMOIRE`). */
+  memoireNumerotation?: Record<string, Record<string, number>>;
 }
 
 /** Centroïde {lat,lng} d'un contour lng/lat, ou null si < 1 sommet. */
@@ -1250,9 +1252,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // ou pan sans pose relue) sont numérotés d'office ; un pan dont la pose est celle du
   // document n'est jamais renuméroté par un simple enregistrement.
   // Suite ACAL1720 — seule la sérialisation ENREGISTRÉE engage des numéros (`meta.engagerNumeros`).
-  // Lot 69 — un pan repavé entièrement et qu'aucune chaîne servie ne référence repart du premier numéro. Revue : table
+  // Lot 69 / D-ACAL-426 — un pan repavé entièrement et non câblé à la main repart du premier numéro. Revue : table
   // d'affectation non servie (chargement, échec, recalcul — `affectationServie` faux) ⇒ `pansCables` indéfini ⇒ rien ne repart.
-  numeroterDocument(layout, undefined, undefined, { pansPaves: pansPavesDansLaSession(layout, ctx), engager: meta?.engagerNumeros === true, pansCables: ctx.affectationServie === true ? pansCablesDesModules(ctx.affectationColoration?.labelByModule.keys()) : undefined });
+  numeroterDocument(layout, undefined, undefined, { pansPaves: pansPavesDansLaSession(layout, ctx), engager: meta?.engagerNumeros === true, pansCables: ctx.affectationServie === true ? ctx.pansCablesMain ?? new Set() : undefined });
   // CALX110 — le catalogue `modules[]` + le `moduleId` de chaque pan (contrat CALX82) :
   // le kWc de chaque pan est recalculé depuis SON module, le total du site en devient la
   // somme, et `panelWatt` racine reste servi (watt du module MAJORITAIRE). Sans catalogue
@@ -1317,7 +1319,7 @@ const CLES_RACINE_ATELIER = new Set([
   'poseSurfaces', 'consumption', 'modules', 'optimisation', 'motifsPansVides', 'electrical', 'parcelle', 'alleeTechnique',
   'pinSource', 'repereAcquitte', // ACAL193 — réémises par `emettreProvenanceEpingle`
   'freeMargins', // ACAL549 — réémise par `emettreMargesLibres` (retirée aux valeurs de l'étude)
-  'plafondsNumerotation', // suite ACAL1720 — réémise (ou retirée) par `numeroterDocument`, jamais recopiée telle quelle
+  'plafondsNumerotation', 'memoireNumerotation', // suite ACAL1720 — réémises (ou retirées) par `numeroterDocument`, jamais recopiées telles quelles
 ]);
 /** Clés de PAN que l'atelier écrit lui-même ; toute autre clé relue est transmise telle quelle. */
 const CLES_PAN_ATELIER = new Set([

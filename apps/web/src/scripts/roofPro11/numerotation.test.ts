@@ -373,6 +373,7 @@ describe('CALX111 — étiquettes de la vue plan', () => {
 import { hydrateFromDevis, serializeLayout } from './prefill';
 import { type Ctx } from './context';
 import { type AreaRecord } from './types';
+import { poserAffectationChaines } from './survolModules';
 
 const VERTS: [number, number][] = [[-7.6, 33.59], [-7.599, 33.59], [-7.599, 33.591], [-7.6, 33.591]];
 function plan(cellules: ModulePose[]) {
@@ -394,11 +395,16 @@ function ctxPave(cellules: ModulePose[], documentRelu?: Record<string, unknown>)
   } as unknown as Ctx;
 }
 
-/** Lot 69 — le même pan, dont un module est référencé par une chaîne SERVIE (`<pan>#<n>`, ACAL265) : pan câblé. */
+/** Lot 69 — le même pan, câblé À LA MAIN (D-ACAL-426) : la table servie porte une ligne `affectation manuelle` sur lui. */
 function ctxCable(cellules: ModulePose[], documentRelu?: Record<string, unknown>): Ctx {
+  return ctxServi(cellules, documentRelu, [ligne('z1#1', 'affectation manuelle')]);
+}
+/** Une ligne de `electrique.affectation` telle que le serveur la sert (`chaines.py`, `source`). */
+const ligne = (module: string, source: string) => ({ module, chaine: 1, mppt: 1, couleur_chaine: 'rgb(1, 2, 3)', source });
+/** La table servie posée par le chemin réel de l'atelier (`setAffectationChaines`). */
+function ctxServi(cellules: ModulePose[], documentRelu: Record<string, unknown> | undefined, lignes: ReturnType<typeof ligne>[], obsoletes?: { module: string }[]): Ctx {
   const ctx = ctxPave(cellules, documentRelu);
-  ctx.affectationColoration = { colorByModule: new Map(), labelByModule: new Map([['z1#1', 'chaîne 1']]), legend: [] };
-  ctx.affectationServie = true;
+  poserAffectationChaines(ctx, lignes, 'chaine', obsoletes);
   return ctx;
 }
 /** Revue lot 69 — le même pan, table d'affectation SERVIE et VIDE (aucun module raccordé) : pan connu sans chaîne. */
@@ -709,5 +715,55 @@ describe('Numérotation stable — un numéro engagé désigne une seule place',
     expect(n[0]).toBe(1);
     expect(n.slice(-2)).toEqual([41, 42]);
     expect(new Set(n).size).toBe(n.length);
+  });
+});
+// D-ACAL-426 / D-ACAL-427 — « câblé » veut dire câblé À LA MAIN ; et sur un tel pan, une place qui retrouve sa pose
+// d'avant retrouve son numéro, même après enregistrement et réouverture (`memoireNumerotation`).
+describe('ACAL1720 — seul le câblage à la main protège les numéros ; une place reprise retrouve le sien', () => {
+  const portrait = (): ModulePose[] => Array.from({ length: 12 }, (_, i) => ({ cx: (i % 6) * 1.2, cy: Math.floor(i / 6) * 2.1 }));
+  const paysage = (): ModulePose[] => Array.from({ length: 10 }, (_, i) => ({ cx: (i % 5) * 2.1 + 0.4, cy: Math.floor(i / 5) * 1.2 + 0.3 }));
+  const numeros = (doc: ReturnType<typeof serializeLayout>) => (doc.zones[0].geometry!.panels as ModuleNumerote[]).map((m) => m.n);
+  const plage = (debut: number, compte: number) => Array.from({ length: compte }, (_, i) => debut + i);
+  const enregistrer = (ctx: Ctx) => JSON.parse(JSON.stringify(serializeLayout(ctx, null, { engagerNumeros: true }))) as ReturnType<typeof serializeLayout>;
+  const rouvrir = (doc: unknown) => {
+    reinitialiserNumerotation();
+    hydrateFromDevis({ id: 1, geometrie: { roof_layout: JSON.parse(JSON.stringify(doc)) }, cibleVendue: false });
+    return doc as Record<string, unknown>;
+  };
+
+  it('chaînes posées par le calcul : deux poses entièrement refaites se numérotent 1…6, ni 13…18 ni 19…24', () => {
+    const auto = [ligne('z1#1', 'automatique')];
+    let relu = rouvrir(enregistrer(ctxPave(portrait())));
+    for (const dx of [0.3, 0.6]) {
+      const six = portrait().slice(0, 6).map((m) => ({ ...m, cx: m.cx + dx }));
+      const doc = enregistrer(ctxServi(six, relu, auto));
+      expect(numeros(doc)).toEqual(plage(1, 6));
+      expect('plafondsNumerotation' in doc).toBe(false);
+      expect('memoireNumerotation' in doc).toBe(false);
+      relu = rouvrir(doc);
+    }
+  });
+
+  it('câblé à la main : Paysage, enregistrer, rouvrir, Portrait ⇒ 1…12 aux mêmes places ; rouvert ⇒ identique', () => {
+    const depart = rouvrir(enregistrer(ctxPave(portrait())));
+    const couche = enregistrer(ctxCable(paysage(), depart));
+    expect(numeros(couche)).toEqual(plage(13, 10));
+    const relu = rouvrir(couche);
+    const recalcul = ctxPave(paysage(), relu); // table pas encore relue : la mémoire des places n'est pas perdue
+    expect(enregistrer(recalcul)).toEqual(couche);
+    const retour = enregistrer(ctxCable(portrait(), relu));
+    expect(numeros(retour)).toEqual(plage(1, 12));
+    const encore = rouvrir(retour);
+    expect(enregistrer(ctxCable(portrait(), encore))).toEqual(retour);
+    // Les places Paysage gardent les leurs : aucun numéro n'est redonné à une autre place.
+    expect(numeros(enregistrer(ctxCable(paysage(), encore)))).toEqual(plage(13, 10));
+    const neuve = portrait().map((m) => ({ ...m, cx: m.cx + 0.6 }));
+    expect(numeros(enregistrer(ctxCable(neuve, encore)))).toEqual(plage(23, 12));
+  });
+
+  it('câblé à la main dont TOUTES les lignes sont devenues périmées : le pan reste protégé', () => {
+    const depart = rouvrir(enregistrer(ctxPave(portrait())));
+    const perime = ctxServi(paysage(), depart, [ligne('z1#13', 'automatique')], [{ module: 'z1#1' }]);
+    expect(numeros(enregistrer(perime))).toEqual(plage(13, 10));
   });
 });
