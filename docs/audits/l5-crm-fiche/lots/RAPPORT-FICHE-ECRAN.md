@@ -4,7 +4,14 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027) — tête pour essai 5 : 89e866e6ee (code ; les commits suivants ne touchent que ce rapport)
+## Message à l'orchestrateur (02/01/2027, 10:27 UTC) — PAS ENCORE « tête finale de la PR » : j'attends les deux marqueurs
+
+Essai 5 lu. Plus aucun changement de produit de ma part. J'attends « Sans responsable corrigé : <sha> » (liste, vu à
+10:26 : absent de 8c5698b4a6) et « Sans responsable serveur : <sha> » (serveur, absent de a55b03584e) ; je revérifie
+toutes les 10 minutes. Ensuite : fusion de ces deux têtes, puis `origin/main` (163 commits à prendre à 10:26), puis tous
+les contrôles demandés. Outils prêts ici : `pwsh` 7.4.6 (pour `ci_guards.py stage-names` en entier) et `bandit` 1.9.4.
+
+### Message précédent — tête pour essai 5 : 89e866e6ee
 
 **Refusion courte faite** : serveur d430f908fe, moteur aa288d3f71, liste 36017f24d4 (main ef56b63f1e déjà dedans). Un seul
 conflit, `docs/CODEMAP.md` (empreinte régénérée, verte). Aucune migration nouvelle.
