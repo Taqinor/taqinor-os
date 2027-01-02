@@ -6,6 +6,7 @@ import { jourMoisCasablanca } from './brouillonTouche'
 import { numeroLisible } from './marqueSuivi'
 import { typeEtape } from './parcours'
 import { STAGE_LABELS } from '../stages'
+import { compteOuverts, phraseOuverts, useSignauxCrees } from './signauxLigne'
 
 /* L5S-140 — ce que la ligne ouverte dit avant les gestes : le numéro et pourquoi elle est là. Seuls les
    champs servis sont écrits. L5S-293 — l'étape de la fiche se lit dès que la file la sert (`lead_stage`,
@@ -38,7 +39,19 @@ function Numero({ numero, sansContact }) {
    c'est elle qui s'écrit ; sinon (rappel, réponse, remarque, devis devant) la note brute reste lisible ici. */
 const noteLisible = (etape) => (etape.phrase?.code === 'note' ? etape.phrase.texte : etape.note)
 
-export default function LigneDepliee({ etape }) {
+/* L5S-188 — la ligne dit ce qui est ouvert sur elle, fermée ou non ; ouverte, elle dit le reste. */
+export default function LigneDepliee({ etape, ouvert = true }) {
+  const neufs = useSignauxCrees(etape)
+  const annonce = phraseOuverts(compteOuverts(etape, neufs))
+  return (
+    <>
+      {annonce && <p className="cs-ligne__motif" data-testid="signaux-ouverts">{annonce}</p>}
+      {ouvert && <Detail etape={etape} />}
+    </>
+  )
+}
+
+function Detail({ etape }) {
   const origine = jourMoisCasablanca(etape.due_initial_at)
   const visite = typeEtape(etape).famille === 'Visite technique' ? null : jourMoisCasablanca(etape.visite_prevue_le)
   const servi = etape.devis_montant?.ttc

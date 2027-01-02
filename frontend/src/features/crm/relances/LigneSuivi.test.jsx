@@ -14,6 +14,7 @@ import { PARCOURS, reponsesDeLEtape, typeEtape } from './parcours'
 import { AnnulerArreterControl } from './AnnulerArreter'
 import { ecrireBrouillon } from './brouillonTouche'
 import { STAGE_LABELS } from '../stages'
+import suiviApi from './suiviApi'
 
 const ETAPE = {
   id: 1, lead: 10, lead_nom: 'Société Exemple du Nord et Associés Fils', libelle: 'Appel de suivi', canal: 'appel',
@@ -944,3 +945,61 @@ describe('L5S-157/178 — appeler, puis revenir', () => {
   })
 })
 
+
+describe('LigneSuivi — L5S-188 une remarque, une demande de décision', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const ouvrirSignal = (nom, etape) => {
+    monter(etape)
+    fireEvent.click(screen.getByRole('button', { name: `Plus de gestes pour ${ETAPE.lead_nom}` }))
+    fireEvent.click(screen.getByRole('button', { name: nom }))
+  }
+  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  const saisir = (texte) => fireEvent.change(screen.getByRole('textbox'), { target: { value: texte } })
+
+  it.each([
+    ['Laisser une remarque', 'remarque', 'Une remarque est ouverte.'],
+    ['Demander une décision', 'decision', 'Une demande de décision est ouverte.'],
+  ])('« %s » envoie le corps exact, ferme le formulaire et la ligne le dit', async (nom, type, annonce) => {
+    const creer = vi.spyOn(suiviApi, 'creerSignal').mockResolvedValue({ data: { id: 5, type, texte: 'Texte', statut: 'ouvert' } })
+    ouvrirSignal(nom)
+    expect(screen.getByTestId(`panneau-${type}`)).toHaveTextContent('Rien ne part au client.')
+    saisir('  Texte  ')
+    enregistrer()
+    expect(await screen.findByTestId('signaux-ouverts')).toHaveTextContent(annonce)
+    expect(creer).toHaveBeenCalledTimes(1)
+    expect(creer.mock.calls[0][0]).toEqual({ lead: 10, etape: 1, type, texte: 'Texte' })
+    expect(screen.queryByTestId(`panneau-${type}`)).not.toBeInTheDocument()
+  })
+
+  it('vide ou trop long : l’erreur sous le champ, rien ne part', () => {
+    const creer = vi.spyOn(suiviApi, 'creerSignal')
+    ouvrirSignal('Laisser une remarque')
+    enregistrer()
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez la remarque avant de l’enregistrer.')
+    expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true')
+    saisir('a'.repeat(503))
+    enregistrer()
+    expect(screen.getByRole('alert')).toHaveTextContent('500 signes au plus : enlevez-en 3.')
+    expect(screen.getByTestId('panneau-remarque')).toHaveTextContent('503 / 500 signes')
+    expect(creer).not.toHaveBeenCalled()
+  })
+
+  it('le refus du serveur se lit sous le champ, la saisie reste', async () => {
+    vi.spyOn(suiviApi, 'creerSignal').mockRejectedValue({ response: { status: 409, data: { detail: 'Déjà demandée.' } } })
+    ouvrirSignal('Demander une décision')
+    saisir('Remise ?')
+    enregistrer()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Déjà demandée.')
+    expect(screen.getByRole('textbox')).toHaveValue('Remise ?')
+    expect(screen.queryByTestId('signaux-ouverts')).not.toBeInTheDocument()
+  })
+
+  it('ce que le serveur sert se dit sur la ligne fermée ; champ absent : rien', () => {
+    monter({ signaux_ouverts: { nombre: 2, types: ['remarque', 'decision'] } })
+    expect(screen.getByTestId('signaux-ouverts')).toHaveTextContent('2 points ouverts : remarque, demande de décision.')
+    cleanup()
+    monter()
+    expect(screen.queryByTestId('signaux-ouverts')).not.toBeInTheDocument()
+  })
+})

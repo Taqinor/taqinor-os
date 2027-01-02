@@ -15,6 +15,9 @@ export const LEXIQUE = Object.freeze({
   reporter: 'reporter',
   confier: 'confier',
   classer: 'classer',
+  remarque: 'remarque',
+  decision: 'demande de décision',
+  numero_a_corriger: 'numéro à corriger',
 })
 
 /** Les mots du moteur qui ne doivent jamais se lire à l'écran. */
