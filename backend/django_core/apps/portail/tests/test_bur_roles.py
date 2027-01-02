@@ -156,6 +156,8 @@ class BureauPortailTests(TestCase):
         self.assertIsNone(lien['wa_url'])
         with patch('apps.crm.selectors.peut_contacter', return_value=False):
             self.assertEqual(api.post(url).status_code, 409)
+        # Le refus reste écrit dans le journal du chantier.
+        self.assertTrue(self.chantier.activites.filter(body__startswith='Lien de suivi non envoyé').exists())
         Installation.objects.filter(pk=self.chantier.pk).update(annule=True)
         self.assertEqual(api.post(url).status_code, 409)
         ailleurs = APIClient()
@@ -281,20 +283,40 @@ class BureauPortailTests(TestCase):
         self.assertEqual([(x['type'], x['id']) for x in lu.pop('liens')], [('suivi', pose.pk)])
         # Question U : le problème de SON client et où il en est ; rien à ouvrir, aucun nom, aucun montant.
         contrat = _contrat('a_traiter.json')['exemple_commerciale']
-        demande = DemandeTicketPortail.objects.create(
-            company=self.co, client=a_elle, sujet='Bruit', statut=DemandeTicketPortail.Statut.PRISE_EN_CHARGE)
+        DemandeTicketPortail.objects.create(company=self.co, client=a_elle, sujet='Bruit')
         ticket = chantier.tickets.get()
-        type(ticket).objects.filter(pk=ticket.pk).update(statut=ticket.Statut.EN_COURS)
+        type(ticket).objects.filter(pk=ticket.pk).update(
+            statut=ticket.Statut.EN_COURS, description='Onduleur à 4 500 DH, facturé 7 200 DH')
         pannes = api.get(f'{P}a-traiter/').json()['pannes']
         self.assertEqual(lu.pop('pannes')[0]['etat'], 'Nouveau')
         self.assertEqual([(p['objet'], p['etat'], p['lien'], p['confie_a']) for p in pannes],
-                         [(ticket.reference, 'En cours', None, None), ('Bruit', 'Prise en charge', None, None)])
+                         [(ticket.reference, 'En cours', None, None),
+                          ('Bruit', 'Pas encore prise en charge', None, None)])
+        self.assertNotRegex(pannes[0]['texte'], '500|200')
         self.assertEqual(set(pannes[0]), set(contrat))
         self.assertEqual(lu, {'virements': None, 'invites': None})
-        # Réglé : la ligne part.
-        type(ticket).objects.filter(pk=ticket.pk).update(statut=ticket.Statut.RESOLU)
-        DemandeTicketPortail.objects.filter(pk=demande.pk).update(statut=DemandeTicketPortail.Statut.RESOLUE)
-        self.assertEqual(api.get(f'{P}a-traiter/').json()['pannes'], [])
+        # La demande devient ce ticket : une seule ligne, l'état du ticket ; réglé elle part, rouvert elle revient.
+        DemandeTicketPortail.objects.filter(client=a_elle).update(
+            ticket=ticket, statut=DemandeTicketPortail.Statut.RESOLUE)
+        for statut, annule, attendu in ((ticket.Statut.EN_COURS, False, [('Bruit', 'En cours')]),
+                                        (ticket.Statut.RESOLU, False, []), (ticket.Statut.EN_COURS, True, []),
+                                        (ticket.Statut.NOUVEAU, False, [('Bruit', 'Nouveau')])):
+            type(ticket).objects.filter(pk=ticket.pk).update(statut=statut, annule=annule)
+            pannes = api.get(f'{P}a-traiter/').json()['pannes']
+            self.assertEqual([(p['objet'], p['etat']) for p in pannes], attendu, (statut, annule))
+
+    def test_v_la_demande_du_client_reste_sur_le_lien_qui_existe(self):
+        seconde = Intervention.objects.create(
+            company=self.co, installation=self.chantier,
+            type_intervention=Intervention.Type.POSE, date_prevue=date.today())
+        seconde.ensure_lien_client_token()
+        Activity.objects.create(company=self.co, content_object=self.chantier, summary=RESUME_TACHE)
+        api = self._api('Directeur')
+        for intervention, attendu in ((seconde, {self.pose.pk: True, seconde.pk: False}),
+                                      (self.pose, {self.pose.pk: False, seconde.pk: True})):
+            self.assertEqual(api.delete(f'{P}liens-envoyes/suivi/{intervention.pk}/').status_code, 204)
+            lignes = api.get(P + 'liens-envoyes/').json()
+            self.assertEqual({x['id']: bool(x['demande_le']) for x in lignes}, attendu)
 
     def test_v_un_lien_coupe_dit_par_qui_avant_d_en_rendre_un_neuf(self):
         api = self._api('Commercial')

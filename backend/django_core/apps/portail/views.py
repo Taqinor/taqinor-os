@@ -322,7 +322,7 @@ class AcceptationDevisPortailViewSet(_PortailBaseViewSet):
     (``apps.portail.views_client.MesDevisPortailViewSet.accepter``, qui signe
     au nom du CLIENT connecté).
     """
-    queryset = AcceptationDevisPortail.objects.prefetch_related('devis')
+    queryset = AcceptationDevisPortail.objects.prefetch_related('devis__client')
     serializer_class = AcceptationDevisPortailSerializer
     permission_module = 'ventes'  # AARG8
     filter_backends = [filters.OrderingFilter]
@@ -347,7 +347,7 @@ class PaiementFacturePortailViewSet(_PortailBaseViewSet):
     (``apps.portail.views_client.MesFacturesPortailViewSet.payer``), qui appelle
     ``services.initier_paiement_facture``.
     """
-    queryset = PaiementFacturePortail.objects.prefetch_related('facture')
+    queryset = PaiementFacturePortail.objects.prefetch_related('facture__client')
     serializer_class = PaiementFacturePortailSerializer
     permission_module = 'ventes'  # AARG8
     filter_backends = [filters.OrderingFilter]

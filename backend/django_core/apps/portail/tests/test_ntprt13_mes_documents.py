@@ -190,6 +190,23 @@ class DeposerJustificatifPortailTests(TestCase):
         self.assertEqual(doc.client_id, self.client_crm.id)
         self.assertEqual(doc.company_id, self.company.id)
 
+    def test_le_client_voit_ses_depots_jamais_ceux_du_bureau(self):
+        DocumentClientPortail.objects.create(
+            company=self.company, client_id=self.client_crm.id, libelle='Saisi par le bureau')
+        with patch('apps.records.storage.store_attachment',
+                   return_value=({'file_key': f'attachments/{self.company.id}/f.pdf',
+                                  'filename': 'facture.pdf', 'size': 8,
+                                  'mime': 'application/pdf'}, None)):
+            depot = self.api.post(self.url, {
+                'type_document': 'facture_onee',
+                'fichier': SimpleUploadedFile('facture.pdf', b'%PDF-1.4', 'application/pdf'),
+            }, format='multipart')
+        self.assertEqual(depot.status_code, 201, depot.data)
+        envoyes = self.api.get(self.url).data['envoyes']
+        self.assertEqual([(e['id'], e['nom'], e['type']) for e in envoyes],
+                         [(depot.data['id'], 'facture.pdf', 'Facture ONEE')])
+        self.assertEqual(set(envoyes[0]), {'id', 'nom', 'type', 'date'})
+
     def test_membre_lecture_ne_peut_pas_deposer(self):
         invitation = inviter_membre_portail(
             self.company, self.client_crm.id, 'lecteur@example.invalid',

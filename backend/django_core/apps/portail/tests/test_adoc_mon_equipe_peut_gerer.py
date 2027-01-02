@@ -9,11 +9,14 @@ Run :
 import itertools
 import json
 import pathlib
+from datetime import timedelta
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
+from apps.portail.models import InvitationPortail
 from apps.portail.services import (
     accepter_invitation_portail,
     inviter_membre_portail,
@@ -55,6 +58,30 @@ class MonEquipePeutGererTests(TestCase):
         res = api.get(URL)
         self.assertEqual(res.status_code, 200, res.content)
         return res.json()
+
+    def test_renvoyer_une_invitation_en_attente(self):
+        attente = InvitationPortail.objects.get(company=self.co, statut='en_attente')
+        InvitationPortail.objects.filter(pk=attente.pk).update(expire_le=timezone.now())
+        api = APIClient()
+        url = f'{URL}{attente.pk}/renvoyer/'
+        api.force_authenticate(user=self.membre)
+        self.assertEqual(api.post(url).status_code, 403)
+        api.force_authenticate(user=self.admin)
+        res = api.post(url)
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(set(res.json()), set(CONTRAT['renvoi']['reponses']['200']))
+        attente.refresh_from_db()
+        self.assertGreater(attente.expire_le, timezone.now() + timedelta(days=6))
+        acceptee = InvitationPortail.objects.get(company=self.co, statut='acceptee')
+        self.assertEqual(api.post(f'{URL}{acceptee.pk}/renvoyer/').status_code, 404)
+
+    def test_renvoyer_linvitation_dune_autre_societe_404(self):
+        attente = InvitationPortail.objects.get(company=self.co, statut='en_attente')
+        autre = MonEquipePeutGererTests('setUp')
+        autre.setUp()
+        api = APIClient()
+        api.force_authenticate(user=autre.admin)
+        self.assertEqual(api.post(f'{URL}{attente.pk}/renvoyer/').status_code, 404)
 
     def test_peut_gerer_conforme_contrat(self):
         self.assertEqual(CONTRAT['forme_serveur'], 'complete')

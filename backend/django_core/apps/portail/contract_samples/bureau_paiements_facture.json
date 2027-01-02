@@ -1,0 +1,16 @@
+{
+  "endpoint": "GET /api/django/portail/paiements-facture-portail/",
+  "pourquoi": "F12 — une ligne de la liste du bureau, client nommé.",
+  "exemple": {
+    "id": 5,
+    "facture_id": 3,
+    "facture_reference": "FAC-202612-0003",
+    "client_nom": "Nadia Alaoui",
+    "montant": "900.00",
+    "methode": "virement",
+    "statut": "initie",
+    "reference": "",
+    "paye_le": null,
+    "date_creation": "2026-12-01T08:00:00Z"
+  }
+}

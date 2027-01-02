@@ -111,7 +111,9 @@ describe('PT-44 — les liens envoyés', () => {
 
   it('question V — lien coupé : qui et quand, puis une confirmation, avant un lien neuf', async () => {
     const coupe = contrat.exemple_coupe
-    ouvrir([coupe], { commerciale: true })
+    ouvrir([coupe, { ...coupe, id: 33, demande_le: '2027-01-02' }], { commerciale: true })
+    expect((await screen.findAllByText('Lien coupé, le client en demande un nouveau')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Pas encore')).toBeNull()
     expect((await screen.findAllByText(/par Salma Idrissi, le/)).length).toBeGreaterThan(0)
     fireEvent.click(await bouton(/^Envoyer à Nadia Alaoui/))
     const dialogue = await screen.findByRole('alertdialog')
@@ -133,5 +135,18 @@ describe('PT-44 — les liens envoyés', () => {
     expect((await screen.findAllByText('Client à rappeler')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Envoyer|Copier le lien/ })).toBeNull()
     expect(screen.getAllByRole('link', { name: /Chantier annulé/ })[0]).toHaveAttribute('href', '/chantiers?id=12')
+  })
+})
+
+describe('F4 — la recherche', () => {
+  it('trouve par le nom du client puis par la référence du chantier', async () => {
+    ouvrir([suivi, { ...dossier, client: 77, client_nom: 'Autre Personne' }])
+    await screen.findAllByText('Autre Personne')
+    fireEvent.change(screen.getAllByPlaceholderText('Rechercher…')[0], { target: { value: suivi.client_nom } })
+    await waitFor(() => expect(screen.queryByText('Autre Personne')).toBeNull())
+    expect(screen.getAllByText(suivi.client_nom).length).toBeGreaterThan(0)
+    fireEvent.change(screen.getAllByPlaceholderText('Rechercher…')[0], { target: { value: suivi.objet } })
+    await waitFor(() => expect(screen.getAllByText(suivi.client_nom).length).toBeGreaterThan(0))
+    expect(screen.queryByText('Autre Personne')).toBeNull()
   })
 })

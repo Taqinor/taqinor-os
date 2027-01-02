@@ -203,6 +203,21 @@ class TableauDeBordClientTests(TestCase):
         self.assertEqual(jalon['chantier_id'], self.chantier.id)
         self.assertEqual(jalon['libelle'], 'Installation')
 
+    def test_pose_annoncee_quand_aucun_jalon(self):
+        """C1 — sans jalon, la carte dit la pose que « Mes chantiers » annonce."""
+        from apps.portail.models import JalonChantierPortail
+        JalonChantierPortail.objects.filter(chantier_id=self.chantier.id).delete()
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            date_pose_prevue=date(date.today().year + 1, 1, 1))
+        self.api.force_authenticate(user=self.user_a)
+        jalon = self.api.get(URL).data['prochain_jalon']
+        self.assertEqual(set(jalon), set(CONTRAT['exemple']['prochain_jalon']))
+        self.assertRegex(jalon['libelle'], r'^Votre pose est prévue (\w+di|dimanche) 1er janvier$')
+        self.assertEqual(jalon['date_jalon'], f'{date.today().year + 1}-01-01')
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            date_pose_prevue=date.today() - timedelta(days=1))
+        self.assertIsNone(self.api.get(URL).data['prochain_jalon'])
+
     # ── PACT10 : la forme servie EST celle du contrat committé ──────────────
     def test_la_reponse_a_exactement_les_cles_du_contrat(self):
         self.api.force_authenticate(user=self.user_a)

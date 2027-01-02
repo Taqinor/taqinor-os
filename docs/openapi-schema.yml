@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5739, operations: 8653, components: 4542}
+counts: {paths: 5745, operations: 8659, components: 4544}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2765,6 +2765,7 @@ operations:
 - get /api/django/portail/mes-devis/ -> django_portail_mes_devis_list
 - get /api/django/portail/mes-devis/{id}/ -> django_portail_mes_devis_retrieve
 - post /api/django/portail/mes-devis/{id}/accepter/ -> django_portail_mes_devis_accepter_create
+- post /api/django/portail/mes-devis/{id}/reponse/ -> django_portail_mes_devis_reponse_create
 - get /api/django/portail/mes-documents/ -> django_portail_mes_documents_list
 - post /api/django/portail/mes-documents/ -> django_portail_mes_documents_create
 - get /api/django/portail/mes-documents/{id}/ -> django_portail_mes_documents_retrieve
@@ -2772,6 +2773,7 @@ operations:
 - get /api/django/portail/mes-factures/ -> django_portail_mes_factures_list
 - get /api/django/portail/mes-factures/{id}/ -> django_portail_mes_factures_retrieve
 - post /api/django/portail/mes-factures/{id}/payer/ -> django_portail_mes_factures_payer_create
+- get /api/django/portail/mes-factures/{id}/pdf/ -> django_portail_mes_factures_pdf_retrieve
 - post /api/django/portail/mes-factures/{id}/virement-effectue/ -> django_portail_mes_factures_virement_effectue_create
 - get /api/django/portail/mes-livraisons/ -> django_portail_mes_livraisons_list
 - get /api/django/portail/mes-livraisons/{id}/preuve-photo/ -> django_portail_mes_livraisons_preuve_photo_retrieve
@@ -2781,6 +2783,7 @@ operations:
 - get /api/django/portail/mes-soumissions/{id}/ -> django_portail_mes_soumissions_retrieve
 - get /api/django/portail/mon-equipe/ -> django_portail_mon_equipe_list
 - post /api/django/portail/mon-equipe/ -> django_portail_mon_equipe_create
+- post /api/django/portail/mon-equipe/{id}/renvoyer/ -> django_portail_mon_equipe_renvoyer_create
 - post /api/django/portail/mon-equipe/{id}/revoquer/ -> django_portail_mon_equipe_revoquer_create
 - get /api/django/portail/paiements-facture-portail/ -> django_portail_paiements_facture_portail_list
 - get /api/django/portail/paiements-facture-portail/{id}/ -> django_portail_paiements_facture_portail_retrieve
@@ -7140,6 +7143,7 @@ operations:
 - get /api/v1/portail/mes-devis/ -> v1_portail_mes_devis_list
 - get /api/v1/portail/mes-devis/{id}/ -> v1_portail_mes_devis_retrieve
 - post /api/v1/portail/mes-devis/{id}/accepter/ -> v1_portail_mes_devis_accepter_create
+- post /api/v1/portail/mes-devis/{id}/reponse/ -> v1_portail_mes_devis_reponse_create
 - get /api/v1/portail/mes-documents/ -> v1_portail_mes_documents_list
 - post /api/v1/portail/mes-documents/ -> v1_portail_mes_documents_create
 - get /api/v1/portail/mes-documents/{id}/ -> v1_portail_mes_documents_retrieve
@@ -7147,6 +7151,7 @@ operations:
 - get /api/v1/portail/mes-factures/ -> v1_portail_mes_factures_list
 - get /api/v1/portail/mes-factures/{id}/ -> v1_portail_mes_factures_retrieve
 - post /api/v1/portail/mes-factures/{id}/payer/ -> v1_portail_mes_factures_payer_create
+- get /api/v1/portail/mes-factures/{id}/pdf/ -> v1_portail_mes_factures_pdf_retrieve
 - post /api/v1/portail/mes-factures/{id}/virement-effectue/ -> v1_portail_mes_factures_virement_effectue_create
 - get /api/v1/portail/mes-livraisons/ -> v1_portail_mes_livraisons_list
 - get /api/v1/portail/mes-livraisons/{id}/preuve-photo/ -> v1_portail_mes_livraisons_preuve_photo_retrieve
@@ -7156,6 +7161,7 @@ operations:
 - get /api/v1/portail/mes-soumissions/{id}/ -> v1_portail_mes_soumissions_retrieve
 - get /api/v1/portail/mon-equipe/ -> v1_portail_mon_equipe_list
 - post /api/v1/portail/mon-equipe/ -> v1_portail_mon_equipe_create
+- post /api/v1/portail/mon-equipe/{id}/renvoyer/ -> v1_portail_mon_equipe_renvoyer_create
 - post /api/v1/portail/mon-equipe/{id}/revoquer/ -> v1_portail_mon_equipe_revoquer_create
 - get /api/v1/portail/paiements-facture-portail/ -> v1_portail_paiements_facture_portail_list
 - get /api/v1/portail/paiements-facture-portail/{id}/ -> v1_portail_paiements_facture_portail_retrieve
@@ -12435,6 +12441,7 @@ components:
 - MesDevisPortailLigne
 - MesDevisPortailListe
 - MesDocumentsPortail
+- MesDocumentsPortailEnvoi
 - MesDocumentsPortailLigne
 - MesDocumentsPortailLigneRequest
 - MesFacturesPortailLigne
@@ -12525,6 +12532,7 @@ components:
 - MonEquipePortailInviterRoleEnum
 - MonEquipePortailLigne
 - MonEquipePortailLigneRequest
+- MonEquipePortailRenvoi
 - MonTelephoneReponse
 - MonitoringAbonnementResilierRequest
 - MonitoringConfig

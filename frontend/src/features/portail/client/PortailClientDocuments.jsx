@@ -30,6 +30,7 @@ const TYPES_DEPOT = [
 
 export default function PortailClientDocuments() {
   const [rows, setRows] = useState([])
+  const [envoyes, setEnvoyes] = useState([])
   const [loading, setLoading] = useState(true)
   useElementCherche(!loading)
   const [erreur, setErreur] = useState(false)
@@ -42,7 +43,7 @@ export default function PortailClientDocuments() {
 
   const charger = () => {
     portailApi.documents.liste()
-      .then((r) => { setRows(r.data?.results ?? []); setErreur(false) })
+      .then((r) => { setRows(r.data?.results ?? []); setEnvoyes(r.data?.envoyes ?? []); setErreur(false) })
       .catch(() => setErreur(true))
       .finally(() => setLoading(false))
   }
@@ -132,6 +133,20 @@ export default function PortailClientDocuments() {
             </Card>
           ))}
         </ul>
+      )}
+
+      {envoyes.length > 0 && (
+        <section aria-labelledby="documents-envoyes" className="flex flex-col gap-3">
+          <h2 id="documents-envoyes" className="font-medium">Ce que vous nous avez envoyé</h2>
+          <ul className="flex flex-col gap-3">
+            {envoyes.map((d) => (
+              <Card as="li" key={d.id} className="p-4">
+                <p className="break-words font-medium">{d.nom}</p>
+                <p className="text-xs text-muted-foreground">{`${d.type} · envoyé le ${formatDate(d.date)}`}</p>
+              </Card>
+            ))}
+          </ul>
+        </section>
       )}
 
       <Card className="p-4">

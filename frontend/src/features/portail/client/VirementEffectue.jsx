@@ -67,7 +67,7 @@ export default function VirementEffectue({ facture, principal = false, onAnnonce
   if (!ouvert) {
     return (
       <div ref={zone}>
-        <Button size="sm" className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal" variant={principal ? 'default' : 'outline'} onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
+        <Button size="sm" className="h-auto min-h-11 sm:min-h-[var(--control-h-sm)] max-w-full whitespace-normal" variant={principal ? 'default' : 'outline'} onClick={() => setOuvert(true)}>{t('J’ai effectué le virement')}{' '}<span className="sr-only">{t(`de la facture ${facture.reference}`)}</span></Button>
       </div>
     )
   }
