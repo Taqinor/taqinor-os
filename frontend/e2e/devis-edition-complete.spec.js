@@ -5,6 +5,7 @@
 // barre horizontale collante quand elle déborde, Entrée qui n'enregistre
 // jamais, Échap qui prévient, enregistrement qui ne quitte plus l'éditeur,
 // page pleine sans débordement avec le rail replié.
+import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import {
   gotoLeads, createLead, openLead, generateAutoDevis, uniq, API_DJANGO, lireJson, listeDe,
@@ -212,6 +213,11 @@ const DEVIS = {
     taux_tva: i === 1 ? '20.00' : '10.00', type_ligne: 'produit', optionnelle: false,
   })),
 }
+const OFFRES_TAILLES = {
+  editable: true,
+  ...JSON.parse(readFileSync(
+    new URL('../../backend/django_core/apps/ventes/contract_samples/offres_tailles.json', import.meta.url), 'utf8')).exemple,
+}
 const TAILLES = [[390, 844], [1024, 768], [1440, 900]]
 
 /** L'API simulée ; `session.expiree` : toute écriture est refusée en 401. */
@@ -370,5 +376,41 @@ for (const [width, height] of TAILLES) {
       await expect(page.getByRole('button', { name: 'Créer le devis' })).toBeVisible()
       await expect(page.getByTestId('draft-repris-banner')).toHaveCount(0)
     })
+
+    if (width < 768) {
+      for (const [nom, adresse] of [['édition', '/ventes/devis/nouveau?edit=42'], ['création', '/ventes/devis/nouveau']]) {
+        test(`F1 — ${nom} au téléphone : rien ne déborde, toute commande fait au moins 44 px`, async ({ page }) => {
+          await simulerApi(page)
+          // Un nom de catalogue réel, long : c'est lui qui élargissait les listes « Substituer ».
+          const long = { ...PRODUITS[0], id: 977, nom: `${PRODUITS[0].nom} monocristallin bifacial N-Type TOPCon double verre cadre noir` }
+          await page.route('**/stock/produits/**', (route) => route.fulfill({ json: { results: [...PRODUITS, long], count: 3, next: null } }))
+          await page.route('**/ventes/devis/42/offres-tailles/', (route) => route.fulfill({ json: OFFRES_TAILLES }))
+          await page.goto(adresse)
+          await expect(page.locator('tr[data-line-key]').first()).toBeVisible()
+          if (nom === 'édition') await expect(page.getByTestId('offres-tailles-cartes')).toBeVisible()
+          const { deborde, coupes, petites } = await page.evaluate(() => {
+            const racine = document.querySelector('.gen-root')
+            const main = document.querySelector('main.layout-content')
+            const nommer = (e, r) => `${e.tagName} « ${(e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 40)} » ${Math.round(r.width)}×${Math.round(r.height)}, x ${Math.round(r.left)}–${Math.round(r.right)}`
+            const vus = [...racine.querySelectorAll('button, a[href], input, select, textarea, [role="combobox"]')]
+              .filter((e) => e.checkVisibility() && e.tabIndex >= 0 && e.getAttribute('aria-hidden') !== 'true')
+            return {
+              deborde: main.scrollWidth - main.clientWidth,
+              // La rangée des sections se balaie du doigt, exprès.
+              coupes: vus.filter((e) => !e.closest('.gen-nav-liste')).map((e) => [e, e.getBoundingClientRect()])
+                .filter(([, r]) => r.left < -0.5 || r.right > window.innerWidth + 0.5).map(([e, r]) => nommer(e, r)),
+              // Une case à cocher se touche aussi par son libellé ; un lien dans une phrase suit le texte (WCAG 2.5.8) ;
+              // un champ masqué de 1 px (choix de fichier) se touche par son bouton.
+              petites: vus.filter((e) => !(e.tagName === 'A' && e.closest('p, li, span')))
+                .map((e) => [e, ((e.matches('[type="checkbox"], [type="radio"]') && e.closest('label')) || e).getBoundingClientRect()])
+                .filter(([, r]) => r.width > 1 && (r.width < 43.5 || r.height < 43.5)).map(([e, r]) => nommer(e, r)),
+            }
+          })
+          expect.soft(deborde, 'défilement de côté').toBeLessThanOrEqual(0)
+          expect.soft(coupes, 'commandes coupées').toEqual([])
+          expect([...new Set(petites)], 'commandes trop petites au doigt').toEqual([])
+        })
+      }
+    }
   })
 }

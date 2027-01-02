@@ -58,7 +58,7 @@ export function GenCardHeader({
       {Icon && <Icon className="size-4 text-primary" aria-hidden="true" />}
       <span className="font-display text-base font-semibold tracking-tight">{title}</span>
       {(children || repliable) && (
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
           {children}
           {repliable && (
             <Button type="button" size="sm" variant="ghost" className="gen-carte-repli"

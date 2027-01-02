@@ -195,7 +195,7 @@ function TierCard({
             const materielActuel = (donneesVariante?.materiel || []).find(m => m.role === role)
             const erreursRole = errorsAt(erreurs, 'config', 'equipements', role)
             return (
-              <div key={role} className="flex flex-col gap-0.5">
+              <div key={role} className="flex min-w-0 flex-col gap-0.5">
                 <label className="text-xs text-muted-foreground" htmlFor={`ot-${offre.cle}-${role}`}>
                   {materielActuel
                     ? `${materielActuel.marque ? materielActuel.marque + ' — ' : ''}${materielActuel.modele || ''}`
@@ -204,7 +204,7 @@ function TierCard({
                 <select
                   id={`ot-${offre.cle}-${role}`}
                   data-testid={`offre-taille-${offre.cle}-equip-${role}`}
-                  className="h-[var(--control-h-sm)] rounded-md border border-input bg-card px-2 text-xs text-foreground"
+                  className="h-[var(--control-h-sm)] w-full min-w-0 rounded-md border border-input bg-card px-2 text-xs text-foreground"
                   disabled={saving}
                   value={pending.equipements?.[role] ?? ''}
                   onChange={(e) => onEquipement(role, e.target.value ? parseInt(e.target.value, 10) : undefined)}
@@ -545,7 +545,7 @@ export default function DevisOffresTailles({
 
   return (
     <Card data-testid="offres-tailles-section">
-      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <CardTitle className="flex items-center gap-2">
           <Layers3 className="size-4 text-muted-foreground" aria-hidden="true" />
           Tailles Éco / Recommandé / Max
@@ -574,7 +574,7 @@ export default function DevisOffresTailles({
           </p>
         )}
         {!loading && !loadError && block?.editable && block.offres_tailles?.offres?.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="offres-tailles-cartes">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="offres-tailles-cartes">
             {block.offres_tailles.offres.map(offre => (
               <TierCard
                 key={offre.cle}

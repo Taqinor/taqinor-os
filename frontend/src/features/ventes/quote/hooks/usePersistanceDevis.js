@@ -13,6 +13,7 @@ import { CATEGORIE_NON_PRECISEE } from '../../../../pages/ventes/generator/Panne
 import { choixDeEtat, etatVersEcritures, etudeDeCreation, facturesHiverEte, serieMixte } from '../etatDevis'
 import ventesApi from '../../../../api/ventesApi'
 import { creerUneSeuleFois } from '../creationUnique'
+import { SESSION_RESTORED_EVENT } from '../../../../providers/session-bridge'
 import { erreursTarifDeclare } from '../etudeMarcheBloc'
 import { avecPasseOutre, estRefusFranchissable } from '../../../../lib/passeOutre'
 import { toast } from '../../../../ui/confirm'
@@ -20,7 +21,7 @@ import { formatNumber } from '../../../../lib/format'
 import { ecartsAuRegistre } from '../overrides'
 import { getApiError } from '../../../../lib/apiError'
 import { erreursBaseLegaleServeur, lignesServeurVersEcran, lignesEnvoyees, lignesNonEnvoyees } from '../lignesEcran'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { todayLocalIso } from '../../../../lib/dateLocale.js'
 import { withKeys } from '../ligneFabrique.js'
 import { titreAjustementsEnregistrement } from '../../autoQuote'
@@ -91,6 +92,9 @@ export async function lierDevisALAtelier({ atelier, mode, leadId, devisId }) {
       : 'Devis enregistré, mais il n’a pas pu être rattaché à son calepinage.'
   }
 }
+
+const SESSION_EXPIREE = 'Votre session a expiré : rien n’est enregistré. Reconnectez-vous, votre saisie est gardée.'
+const SESSION_ROUVERTE = 'Vous êtes reconnecté. Rien n’est encore enregistré : cliquez à nouveau sur le bouton d’enregistrement.'
 
 export function usePersistanceDevis(ctx) {
   const {
@@ -494,6 +498,13 @@ export function usePersistanceDevis(ctx) {
   // APOD70 — refus décliné : rien à dire. QJR549 — 409 `devis_modifie` :
   // quelqu'un (ou le catalogue) a écrit ce devis depuis l'ouverture ; bannière
   // NON bloquante, rien d'autre écrit.
+  // Reconnexion SUR PLACE : l'erreur d'authentification ne reste pas affichée, l'écran dit ce qu'il reste à faire.
+  useEffect(() => {
+    const rouverte = () => setErrors((e) => (e.submit === SESSION_EXPIREE ? { ...e, submit: SESSION_ROUVERTE } : e))
+    window.addEventListener(SESSION_RESTORED_EVENT, rouverte)
+    return () => window.removeEventListener(SESSION_RESTORED_EVENT, rouverte)
+  }, [setErrors])
+
   const refusDejaDit = (err) => {
     if (estRefusFranchissable(err)) return true
     const { status, data } = err?.response ?? {}
@@ -721,6 +732,8 @@ export function usePersistanceDevis(ctx) {
       } else if (!editDevis && issueInconnue(err)) {
         // AGNR40 — jamais « vérifiez les champs » quand le devis a pu être créé.
         msg = 'La connexion a été interrompue — vérifiez la liste des devis avant de recréer.'
+      } else if (err?.response?.status === 401) {
+        msg = SESSION_EXPIREE
       } else if (typeof raw?.detail === 'string') {
         msg = raw.detail
       } else {

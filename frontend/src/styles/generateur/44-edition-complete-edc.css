@@ -380,3 +380,23 @@
    long se coupe en « … » comme prévu (`truncate`). Le menu déroulant garde
    sa largeur mesurée (`--radix-popover-trigger-width`), hors flux. */
 .lines-table td[data-label="Produit (stock)"] > button { contain: inline-size; }
+
+/* ── F1 (Ventes L5, lot 5) — TÉLÉPHONE : au moins 44 × 44 px sous le doigt ── */
+/* Le plancher tactile commun (`pointer: coarse`) ne tient que la hauteur des boutons : les champs faisaient
+   32 à 40 px de haut, « Monter », « Descendre » et « Supprimer » 38 px de large. Dans `@layer base`, comme lui :
+   une hauteur plus grande posée par une classe reste plus grande. Une case se touche par son libellé. */
+@media (max-width: 768px) {
+  @layer base {
+    .gen-root :is(button, select, textarea, [role="button"], [role="combobox"],
+      input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"])) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .gen-root label:has(> :is([type="checkbox"], [type="radio"])) {
+      display: inline-flex;
+      align-items: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}

@@ -412,10 +412,12 @@ function DevisLineRowImpl({
       {/* XSAL5 — case « option » : coché = ligne optionnelle (add-on) exclue du
           total tant qu'elle n'est pas activée par le client sur la proposition. */}
       <td data-label="Option" className="ta-center">
-        <input type="checkbox" checked={!!l.optionnelle}
-               aria-label="Ligne optionnelle (add-on hors total)"
-               title="Add-on proposé au client hors total (activable avant signature)"
-               onChange={e => onSetField(l._key, 'optionnelle', e.target.checked)} />
+        <label className="justify-center">
+          <input type="checkbox" checked={!!l.optionnelle}
+                 aria-label="Ligne optionnelle (add-on hors total)"
+                 title="Add-on proposé au client hors total (activable avant signature)"
+                 onChange={e => onSetField(l._key, 'optionnelle', e.target.checked)} />
+        </label>
       </td>
       <td data-label="Ordre" className="ta-center">{reorderButtons}</td>
       <td>

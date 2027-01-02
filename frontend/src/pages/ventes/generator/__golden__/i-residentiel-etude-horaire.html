@@ -457,7 +457,7 @@
 </path>
 </svg>
 <span class="font-display text-base font-semibold tracking-tight">Aperçu de la Simulation</span>
-<div class="ml-auto flex items-center gap-2">
+<div class="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
 <button class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-ring disabled:pointer-events-none disabled:opacity-50 [@media(hover:hover)]:active:scale-[0.97] aria-busy:cursor-progress [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80 h-[var(--control-h-sm)] px-3 text-xs [&amp;_svg]:size-3.5 gen-carte-repli" type="button" aria-expanded="false" aria-controls="gen-sec-simulation-contenu" aria-label="Déplier « Aperçu de la Simulation »">
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down gen-carte-repli-icone" aria-hidden="true" data-replie="true">
 <path d="m6 9 6 6 6-6">
@@ -524,7 +524,7 @@
 </div>
 </div>
 <div class="rounded-xl border border-border bg-card text-card-foreground shadow-card" data-testid="offres-tailles-section">
-<div class="flex p-4 sm:p-5 flex-row items-center justify-between gap-2 space-y-0">
+<div class="flex p-4 sm:p-5 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
 <h3 class="font-display text-base font-semibold leading-tight tracking-tight flex items-center gap-2">
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layers lucide-layers-3 size-4 text-muted-foreground" aria-hidden="true">
 <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z">
@@ -553,7 +553,7 @@
 </circle>
 </svg>
 <span class="font-display text-base font-semibold tracking-tight">Lignes de Produits</span>
-<div class="ml-auto flex items-center gap-2">
+<div class="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
 <button class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-ring disabled:pointer-events-none disabled:opacity-50 [@media(hover:hover)]:active:scale-[0.97] aria-busy:cursor-progress [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80 h-[var(--control-h-sm)] px-3 text-xs [&amp;_svg]:size-3.5" type="button" title="Ajouter un intertitre de section (sans prix)">+ Section</button>
 <button class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-ring disabled:pointer-events-none disabled:opacity-50 [@media(hover:hover)]:active:scale-[0.97] aria-busy:cursor-progress [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80 h-[var(--control-h-sm)] px-3 text-xs [&amp;_svg]:size-3.5" type="button" title="Ajouter une note (texte sans prix)">+ Note</button>
 <button class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-ring disabled:pointer-events-none disabled:opacity-50 [@media(hover:hover)]:active:scale-[0.97] aria-busy:cursor-progress [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 border border-input bg-card text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80 h-[var(--control-h-sm)] px-3 text-xs [&amp;_svg]:size-3.5" type="button">
@@ -620,7 +620,9 @@
 <td class="line-total" data-label="Total TTC">10 560 MAD<div class="mt-0.5 text-xs text-muted-foreground">HT : 9 600 MAD</div>
 </td>
 <td data-label="Option" class="ta-center">
+<label class="justify-center">
 <input aria-label="Ligne optionnelle (add-on hors total)" title="Add-on proposé au client hors total (activable avant signature)" type="checkbox">
+</label>
 </td>
 <td data-label="Ordre" class="ta-center">
 <div class="line-reorder-buttons">
@@ -677,7 +679,9 @@
 <td class="line-total" data-label="Total TTC">10 800 MAD<div class="mt-0.5 text-xs text-muted-foreground">HT : 9 000 MAD</div>
 </td>
 <td data-label="Option" class="ta-center">
+<label class="justify-center">
 <input aria-label="Ligne optionnelle (add-on hors total)" title="Add-on proposé au client hors total (activable avant signature)" type="checkbox">
+</label>
 </td>
 <td data-label="Ordre" class="ta-center">
 <div class="line-reorder-buttons">
@@ -968,7 +972,7 @@
 <span class="font-display text-base font-semibold tracking-tight">Modification du devis DEV-202610-037</span>
 </div>
 <div class="p-4 sm:p-5 sm:pt-0 pt-4">
-<p class="text-sm text-muted-foreground">Vérifiez les informations ci-dessus puis créez le devis. Le PDF premium se génère ensuite depuis la liste des devis (bouton « PDF »).</p>
+<p class="text-sm text-muted-foreground">Vérifiez les informations ci-dessus puis enregistrez les modifications. Le PDF premium se génère ensuite depuis la liste des devis (bouton « PDF »).</p>
 <div class="gen-actions-sticky mt-3 flex flex-wrap items-center justify-end gap-3">
 <div class="gen-ttc-condense mr-auto flex items-baseline gap-1.5 text-sm">
 <span class="text-muted-foreground">Total TTC</span>

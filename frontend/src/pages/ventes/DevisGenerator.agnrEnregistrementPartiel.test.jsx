@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 
 import { DATE_FIGEE, LEAD, monter, attendreStable, DEVIS_REGISTRE, autoRemplirAvecPanneaux } from './DevisGeneratorGoldenHarnais'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { emitSessionRestored } from '../../providers/session-bridge'
 
 vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
@@ -54,6 +55,24 @@ describe('AGNR21 — enregistrement partiel', () => {
     await cliquerEnregistrer(/Enregistrer les modifications/)
     await waitFor(() => expect(vue.ventesApi.replaceLignesDevis).toHaveBeenCalledTimes(2))
     expect(vue.ventesApi.createDevisAtomic).not.toHaveBeenCalled()
+  }, 60000)
+
+  it('session expirée à l’enregistrement : une fois reconnecté, l’écran dit de cliquer à nouveau', async () => {
+    const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_REGISTRE.id}`, {
+      devis: DEVIS_REGISTRE,
+      avant: ({ ventesApi }) => {
+        ventesApi.replaceLignesDevis.mockRejectedValue({
+          response: { status: 401, data: { detail: 'Informations d’authentification non fournies.' } },
+        })
+      },
+    })
+    await attendreStable(vue.container, act)
+    expect(document.getElementById('gen-sec-enregistrer')).toHaveTextContent(/puis enregistrez les modifications/)
+    await cliquerEnregistrer(/Enregistrer les modifications/)
+    const erreur = await screen.findByTestId('erreur-enregistrement')
+    expect(erreur).toHaveTextContent(/session a expiré.*votre saisie est gardée/)
+    act(() => emitSessionRestored())
+    expect(screen.getByTestId('erreur-enregistrement')).toHaveTextContent(/reconnecté.*cliquez à nouveau/)
   }, 60000)
 
   it('T4-X6-008 — édition : ce que le serveur a ajusté en enregistrant est dit tout de suite', async () => {
