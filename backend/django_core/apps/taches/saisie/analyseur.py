@@ -13,6 +13,7 @@ portes (§1.8) : `rapide` lit tout, `capture` ne lit que sept types et un projet
 EXISTANT.
 """
 import re
+import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
@@ -724,6 +725,7 @@ def analyser(texte, aujourdhui, maintenant, projets=(), sections=(), etiquettes=
     `porte` = `rapide` ou `capture` ; `est_ouvre(date)` sert la récurrence
     « jours ouvrés » (lundi-vendredi à défaut).
     """
+    texte = unicodedata.normalize('NFC', texte)  # ATCH37 : une lettre accentuée = un caractère
     ctx = ContexteSaisie(
         aujourdhui=aujourdhui, maintenant=_heure_murale(maintenant), porte=porte,
         projets=tuple(projets), sections=tuple(sections), etiquettes=tuple(etiquettes),

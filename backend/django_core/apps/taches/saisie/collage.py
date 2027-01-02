@@ -7,6 +7,7 @@ par liste) en lignes analysées : puces et cases retirées, titres de groupe
 résultat est l'aperçu que l'écran montre avant « Créer N tâches ».
 """
 import re
+import unicodedata
 from dataclasses import dataclass, replace
 
 from apps.taches.choix import AlerteSaisie
@@ -411,6 +412,7 @@ def decouper_collage(textes, aujourdhui, maintenant, projets=(), sections=(), et
     'lignes', 'projets_nouveaux'}` (forme de `saisie_apercu.json`).
     """
     textes = [textes] if isinstance(textes, str) else list(textes)
+    textes = [unicodedata.normalize('NFC', texte) for texte in textes]
     projets = tuple(projets)
     base = {'aujourdhui': aujourdhui, 'maintenant': maintenant, 'sections': tuple(sections),
             'etiquettes': tuple(etiquettes), 'est_ouvre': est_ouvre}

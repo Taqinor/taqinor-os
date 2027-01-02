@@ -46,6 +46,7 @@ mois, jour_semaine, rang)` (−1 = dernier) · `semaine_iso(d)`.
 
 | Étape | Règle | Source |
 |---|---|---|
+| Composition | à l'entrée (`analyser`, `decouper_collage`, `cle_nom`), le texte est composé (NFC) : une lettre accentuée = un caractère, même collée décomposée | ATCH37 |
 | Apostrophes | `’` U+2019, `‘` U+2018, `ʼ` U+02BC, `′` U+2032 → `'` | verif-specs-2-3 M12 |
 | Espaces | U+00A0, U+202F, U+2007, U+2009 → espace ; tabulation → espace APRÈS la mesure du retrait (§1.10) | M12 |
 | Traits d'union | U+2010, U+2011 → `-` (« après‑demain ») | IR3 |

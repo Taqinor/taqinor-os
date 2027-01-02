@@ -6,6 +6,7 @@ Repère §0 : mardi 17/11/2026 10:00 ; projets Polydesign (id 3, actif) et Maiso
 actif, étape Achats id 8) ; aucun férié, aucune étiquette existante.
 """
 import unittest
+import unicodedata
 from datetime import date, datetime, time
 from pathlib import Path
 
@@ -306,6 +307,18 @@ def lire(saisie, repere=MARDI, **kw):
 
 class SortieEtOptionsTests(unittest.TestCase):
     """Ce que la table ne dit pas : jetons, ignorer, existants, rappel, portes, bornes."""
+
+    def test_texte_nfd_lu_comme_nfc(self):
+        def nfd(texte):
+            return unicodedata.normalize('NFD', texte)
+        a = lire(nfd('Relancer après-demain'))
+        self.assertEqual((a.titre, a.champs['jour_prevu']), ('Relancer', j(19)))
+        a = lire(nfd('Point chaque jour ouvré'))
+        self.assertEqual(a.titre, 'Point')
+        self.assertIn('recurrence', a.champs)
+        apercu = coller(nfd('Réunions\nAppeler après-demain'), taches_ouvertes=[(11, 'Réunions')])
+        self.assertEqual(titres(apercu), ['Réunions', 'Appeler'])
+        self.assertEqual(apercu['lignes'][0]['doublon_de'], 11)
 
     def test_jetons_disent_ou_et_quoi(self):
         a = lire('Appeler Karim demain #SiteWeb')
