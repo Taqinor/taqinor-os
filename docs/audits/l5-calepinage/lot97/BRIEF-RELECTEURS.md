@@ -42,3 +42,11 @@ for; if something is not yet verified, say so explicitly. If tests fail, say so 
 3. ACAL1833 : « Conforme » en vert et « Voir les valeurs » en or là où l'écran peut les montrer ; dis ce qui reste non montrable.
 4. ACAL1286, ACAL1312 : rejoue les specs nommées dans le rapport B (dont `calepinage-atelier-telephone.spec.js -g "ACAL482"` sous
    WebKit et `calepinage-parcours.spec.js` entier) contre l'ERP d'essai ; sortie citée.
+
+## Ajouts après le deuxième tour de cloud A (code servi : 1e7d823a3a)
+- Relecteur J, point 5 — L96F-5 : un BROUILLON enregistré avant la règle relit son étude à l'ouverture (carte « Tailles » = tuile) ;
+  un devis envoyé ne bouge pas (lecture seule, ne le modifie pas). Point 4 — L96F-6 : « Devis à jour » doit être faux dès
+  l'ouverture du dossier quand le brouillon porte un autre matériel, sans passer par l'étape Documents.
+- Relecteur K, point 5 — constat G1 : planche d'un plan Paysage serré (72 panneaux) : chaque numéro et chaque repère + / − tient
+  dans son panneau, lu sur le PDF de la planche. Point 1 — la mémoire des numéros doit survivre à un enregistrement puis à un
+  rechargement de la page.
