@@ -5,8 +5,7 @@
 Branche `l5-accueil/campagne` (`main` du 02/01 fusionné dedans). Régime :
 EXISTANT, niveau L5. PR unique : https://github.com/Taqinor/taqinor-os/pull/1822, **FERMÉE par le poste sans fusion** (une
 seule PR à la fois pour toute la campagne L5). Le poste la rouvre à son tour : 1827 (ventes lot 1), ventes lot 2, SAV,
-Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre.
-**Rien n'est fusionné, rien n'est en ligne.**
+Reporting, puis l'accueil. La session cloud ne la rouvre pas et n'en ouvre pas d'autre. **Rien n'est fusionné, rien n'est en ligne.**
 
 **LE PLUS URGENT, à fusionner seul si le poste le veut** : `0cd7be05af6e2c9e1d3ab7d0cb60b4110ced4131`, un seul commit posé
 directement sur `main` (`f719622de6`), deux fichiers serveur : une étape 2 ne se décide plus avant l'étape 1. Rien ne change à
@@ -63,8 +62,8 @@ pastilles d'un compte à l'autre, écran d'arrivée interdit, file relue sur pla
 du lot 1 : `critique-serveur-lot1.md` ; les lots 3 et 4 n'ont été relus que par l'orchestrateur.
 **Défaut trouvé et corrigé au lot 4 : une étape 2 d'un circuit était visible et décidable avant l'étape 1.** Le moteur crée
 toutes les étapes en attente au démarrage et la boîte les montrait toutes ; approuver l'étape 2 passait. La boîte ne sert et
-ne décide plus que l'étape dont c'est le tour (groupes parallèles gardés). Le moteur lui-même reste à fermer par son
-propriétaire : ASEC98. Production jamais lue : on ne sait pas si c'est arrivé.
+ne décide plus que l'étape dont c'est le tour (groupes parallèles gardés). Le moteur lui-même est
+fermé depuis le 02/01 (ASEC98, commit du poste). Production jamais lue : on ne sait pas si c'est arrivé.
 
 Tests serveur joués sur Postgres 16 et Python 3.11, base construite depuis les modèles SANS les migrations ni stockage de
 fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la CI tranchera) : `test_parquer_app` ×2,
@@ -91,7 +90,7 @@ fichiers. Échecs connus, hors de nos fichiers, jamais rejoués sur `main` (la C
 | Pièce jointe fermée à celui qui décide | corrigé, et « Nouvelle demande » permet d'en joindre une |
 | Achats et circuits décidés absents des onglets de suivi | l'écran le dit ; les servir : ACHT2038, ASEC102 |
 | L'achat du Directeur lui-même passait sans motif | corrigé dans la boîte ; route directe et séparation stricte : ACHT2037 |
-| Lot du moteur de circuits : ordre des étapes, propre demande du Directeur | PAS corrigé sur la branche (fichiers de `securite`, hors périmètre) : `circuits-et-ma-file.patch`, prêt, règle ASEC98, ASEC100, ASEC101. Le poste Ventes propose d'élargir le périmètre : cette session a reçu l'interdit dans le brief de Reda et attend son mot à lui ; **le poste l'applique**. Essayé sur une copie jetable : `core` + `records` 3 985 tests, 3 échecs d'environnement connus ; `lint-imports` 23 gardés, 0 cassé |
+| Lot du moteur de circuits : ordre des étapes, propre demande du Directeur ; « Ma file » | corrigé : le poste a appliqué `circuits-et-ma-file.patch` tel quel (commit `c648adc06b`, même empreinte vérifiée). **Ne pas le réappliquer.** ASEC98, ASEC100, ASEC101 restent à cocher selon L5.md § 5 |
 | Le suppléant et la demande de l'absent | le texte était faux, pas le code (§ 5) |
 | Chiffres de relance de « Commercial responsable » | répondu « Whole team » (02/01, par le poste) ; l'écran écrit « équipe ». Écart sur trois autres rôles : `decisions-a-poser.md` § D |
 
@@ -138,10 +137,10 @@ regardées que par leur auteur et l'orchestrateur. Chaque question a maintenant 
 Non vérifié dans le code : l'historique « un rappel vous a été envoyé » de la fiche ; qu'un technicien n'a pas « Mes relances ».
 
 ### 7. Reste à construire
-**Chez d'autres propriétaires (tâches écrites, non construites)** : ASEC98 (ordre des étapes dans le moteur), ASEC99 (le
+**Chez d'autres propriétaires (tâches écrites, non construites)** : ASEC99 (le
 demandeur d'un circuit n'apprend jamais la réponse), ADOC203 (le second approbateur d'un document n'est jamais averti),
 ADEP110 (page interdite après un changement de société ; correctif prêt : `e8-bascule-societe.patch`), ADOC204, ADOC205,
-ACHT2036, ACHT2037 (suppléance et passe-outre du Directeur pour documents et achats), ASEC100, ASEC101, ACHT2038 et ASEC102
+ACHT2036, ACHT2037 (suppléance et passe-outre du Directeur pour documents et achats), ACHT2038 et ASEC102
 (achats et circuits décidés absents des onglets de suivi), ADEP111 (le
 bandeau « Installer » couvre les formulaires au téléphone).
 **Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
