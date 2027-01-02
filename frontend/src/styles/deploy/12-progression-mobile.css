@@ -429,7 +429,7 @@
      rythme propre (padding fixe ci-dessous, inchangé) et `--row-py` est réarmé
      à la valeur confortable pour toute règle qui en dériverait sous ce
      point de rupture. */
-  :is(.data-table, .cartes-telephone) { --row-py: 0.625rem; }
+  .data-table { --row-py: 0.625rem; }
   :is(.data-table, .cartes-telephone) td {
     display: flex;
     justify-content: space-between;
