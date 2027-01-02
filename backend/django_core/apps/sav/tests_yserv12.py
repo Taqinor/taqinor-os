@@ -160,6 +160,20 @@ class D21RegleADistanceTest(TestCase):
             self.assertTrue(all(a.created_at for a in lignes))
             self.assertEqual(ticket.interventions.count(), 0)
 
+    def test_page_publique_sans_etape_intervention(self):
+        ticket = self._ticket('SAV-D21-9', statut=Ticket.Statut.PLANIFIE)
+        Ticket.objects.filter(pk=ticket.pk).update(
+            date_tournee=date(2026, 12, 1))
+        auth(self.admin).post(self._url(ticket), {}, format='json')
+        ticket.refresh_from_db()
+        url = f'/api/django/public/sav/ticket/{ticket.ensure_share_token()}/'
+        resp = APIClient().get(url)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(
+            [(e['cle'], e['etat']) for e in resp.data['etapes']],
+            [('recue', 'fait'), ('prise_en_charge', 'fait'),
+             ('resolu', 'fait')])
+
     def test_second_envoi_ne_resout_pas_deux_fois(self):
         ticket = self._ticket('SAV-D21-2', statut=Ticket.Statut.NOUVEAU)
         api = auth(self.admin)
@@ -174,8 +188,29 @@ class D21RegleADistanceTest(TestCase):
             f'/api/django/sav/tickets/{ticket.pk}/resoudre/',
             {'canal_resolution': 'sur_site'}, format='json')
         self.assertEqual(resp.status_code, 409, resp.data)
+        # Dit quoi faire, sans code technique.
+        self.assertIn('démarrez-le', str(resp.data))
+        self.assertIn('« À distance »', str(resp.data))
+        self.assertNotIn('→', str(resp.data))
         ticket.refresh_from_db()
         self.assertEqual(ticket.statut, Ticket.Statut.NOUVEAU)
+
+    def test_reouvert_le_canal_repart_de_zero(self):
+        ticket = self._ticket('SAV-D21-10', statut=Ticket.Statut.NOUVEAU)
+        api = auth(self.admin)
+        api.post(self._url(ticket), {}, format='json')
+        base = f'/api/django/sav/tickets/{ticket.pk}/'
+        resp = api.post(base + 'reouvrir/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        ticket.refresh_from_db()
+        self.assertIsNone(ticket.canal_resolution)
+        # Seconde résolution : jamais comptée « à distance » sans le dire.
+        for geste in ('demarrer', 'resoudre'):
+            resp = api.post(f'{base}{geste}/', {}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.statut, Ticket.Statut.RESOLU)
+        self.assertIsNone(ticket.canal_resolution)
 
     def test_ticket_annule_ou_deja_resolu_sur_site_refuse(self):
         annule = self._ticket('SAV-D21-4', statut=Ticket.Statut.NOUVEAU)

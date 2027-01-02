@@ -126,6 +126,13 @@ def changer_statut(ticket, statut_cible, *, persister=True, systeme=False):
         return ticket
 
     if not transition_permise(statut_courant, statut_cible, systeme=systeme):
+        S = _statuts()
+        if statut_cible == S.RESOLU and statut_courant in (
+                S.NOUVEAU, S.PLANIFIE):
+            raise TransitionInterdite(
+                f"Ce ticket est encore « {S(statut_courant).label} » : "
+                "démarrez-le d'abord (statut « En cours »), puis résolvez-le. "
+                "Réglé sans visite ? Choisissez « À distance ».")
         raise TransitionInterdite(
             f"Transition de statut interdite : "
             f"« {statut_courant} » → « {statut_cible} ». "

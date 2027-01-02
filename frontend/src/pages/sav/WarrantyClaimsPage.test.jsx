@@ -121,6 +121,21 @@ describe('DossierFabricant — XS-F10 / D4', () => {
       7, { etape: 'accord', date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }))
   })
 
+  it('« Régler les délais » seulement pour qui ouvre les réglages', async () => {
+    savApi.getDossiersFabricant.mockResolvedValue({ data: [DOSSIER] })
+    const avec = (role) => {
+      const auth = { role, permissions: ['sav_voir'] }
+      const store = configureStore({ reducer: { auth: (state = auth) => state } })
+      render(<Provider store={store}><MemoryRouter><DossierFabricant reclamationId={7} /></MemoryRouter></Provider>)
+      return screen.findByText('Échéances')
+    }
+    await avec('normal')
+    expect(screen.queryByRole('link', { name: /Régler les délais/ })).toBeNull()
+    cleanup()
+    await avec('responsable')
+    expect(screen.getByRole('link', { name: /Régler les délais/ })).toBeInTheDocument()
+  })
+
   it('s\'ouvre depuis la liste des réclamations', async () => {
     savApi.getWarrantyClaims.mockResolvedValue({
       data: [{ id: 7, equipement_produit: 'Onduleur', statut: 'envoye' }],

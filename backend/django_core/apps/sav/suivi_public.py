@@ -68,7 +68,7 @@ def _dates_des_etapes(ticket):
 
 def etapes(ticket):
     """Les quatre étapes ; une date seulement pour une étape faite et datée.
-    Ticket annulé : aucune étape."""
+    Réglé à distance : aucune visite annoncée. Ticket annulé : aucune étape."""
     if ticket.annule:
         return []
     rang = _RANG.get(ticket.statut, 1)
@@ -78,6 +78,8 @@ def etapes(ticket):
         lignes.append({
             'cle': cle, 'etat': etat,
             'date': jour.isoformat() if jour and etat == 'fait' else None})
+    if rang > 2 and ticket.canal_resolution == 'a_distance':
+        lignes = [e for e in lignes if e['cle'] != 'intervention']
     return lignes
 
 

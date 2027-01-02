@@ -25,6 +25,24 @@ from .serializers import TicketSerializer
 DEPART = (Ticket.Statut.NOUVEAU, Ticket.Statut.PLANIFIE, Ticket.Statut.EN_COURS)
 A_DISTANCE = Ticket.CanalResolution.A_DISTANCE
 
+
+def canal_de_la_transition(ticket, avant, cible, impose=None):
+    """YSERV12 — pose le canal de résolution au passage à « Résolu » (jamais
+    écrasé), le vide à la réouverture. Un ticket rouvert n'est compté « à
+    distance » que si on le dit. Rend les champs à enregistrer."""
+    if cible == Ticket.Statut.RESOLU and avant.statut != cible:
+        if not ticket.canal_resolution:
+            propose = impose or avant.canal_resolution_propose()
+            if impose or not (avant.reopen_count and propose == A_DISTANCE):
+                ticket.canal_resolution = propose
+    elif (avant.statut not in Ticket.OPEN_STATUTS
+          and ticket.statut in Ticket.OPEN_STATUTS):
+        ticket.canal_resolution = None
+    else:
+        return []
+    return ['canal_resolution']
+
+
 _COMPTE = inline_serializer('SavReglesADistance', {
     'regles_a_distance': serializers.IntegerField()})
 

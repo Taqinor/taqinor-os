@@ -52,16 +52,25 @@ def refus_fusion_doublon_facture(company, facture_id):
             'annulez sa facture avant de fusionner.')
 
 
+#: D22 — ce qu'un ticket confié ouvre sur l'appareil du chantier : ses
+#: lectures, plus le relevé et l'arrêt que D7 ouvre au technicien. Le partage
+#: QR n'y est pas : son GET crée un jeton public.
+ACTIONS_D22 = (
+    'list', 'retrieve', 'historique', 'fiabilite', 'disponibilite',
+    'estimations_maintenance', 'releves_compteur', 'downtime',
+    'cloturer_downtime')
+
+
 def portee_du_parc(user, ids, action):
     """Appareils créés par soi ou l'équipe, OU d'un chantier visible
-    (ACSV58, D-ACSV-2). D22 / XS-F4 : en LECTURE seule (liste, fiche), aussi
-    ceux du chantier d'un ticket non annulé confié à ``user`` ; un chantier
-    d'un autre client que celui du ticket n'ouvre rien."""
+    (ACSV58, D-ACSV-2). D22 / XS-F4 : pour ``ACTIONS_D22``, aussi ceux du
+    chantier d'un ticket non annulé confié à ``user`` ; un chantier d'un
+    autre client que celui du ticket n'ouvre rien."""
     from apps.installations.selectors import chantiers_visibles
 
     portee = (Q(created_by__in=ids)
               | Q(installation__in=chantiers_visibles(user)))
-    if action in ('list', 'retrieve'):
+    if action in ACTIONS_D22:
         portee |= Q(installation_id__in=Ticket.objects.filter(
             company_id=user.company_id, technicien_responsable=user,
             annule=False, installation__isnull=False,

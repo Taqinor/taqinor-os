@@ -112,7 +112,7 @@ def _pieces(claim):
             for c, lib, ok, v, m in lignes]
 
 
-def _qui_agit(claim):
+def _qui_agit(claim, dates):
     if claim.statut in _CLOS:
         return None
     if not _envoye(claim):
@@ -121,7 +121,9 @@ def _qui_agit(claim):
         return 'fabricant'
     if claim.ancienne_piece_renvoyee_le:
         return 'nous'
-    return 'nous' if claim.piece_recue_le else 'fabricant'
+    # Notre délai de renvoi de l'ancienne pièce court : c'est à nous.
+    a_renvoyer = any(e['cle'] == 'renvoyer' and e['date'] for e in dates)
+    return 'nous' if claim.piece_recue_le or a_renvoyer else 'fabricant'
 
 
 def _echeance(cle, libelle, depart, jours, attente=''):
@@ -155,6 +157,7 @@ def dossier(claim, delais):
     pieces = _pieces(claim)
     manquent = [p['manque'] for p in pieces if not p['fourni']]
     produit = claim.equipement.produit
+    dates = echeances(claim, delais)
     return {
         'id': claim.pk, 'statut': claim.statut,
         'equipement': claim.equipement_id,
@@ -166,8 +169,8 @@ def dossier(claim, delais):
         'incomplet': (f"Incomplet : il manque {', '.join(manquent)}"
                       if manquent else ''),
         'rappel': '' if claim.statut in _CLOS else RAPPEL,
-        'qui_agit': _qui_agit(claim), 'relance_le': claim.relance_le,
-        'echeances': echeances(claim, delais),
+        'qui_agit': _qui_agit(claim, dates), 'relance_le': claim.relance_le,
+        'echeances': dates,
     }
 
 

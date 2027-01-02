@@ -191,6 +191,18 @@ class DossierFabricantTests(TestCase):
         r = self._post('etape', {'etape': 'renvoyee'})
         self.assertEqual(r.json()['echeances'], [])
 
+    def test_renvoi_a_faire_c_est_a_nous(self):
+        jour = timezone.localdate()
+        WarrantyClaim.objects.filter(pk=self.claim.pk).update(
+            statut='envoye', date_envoi_fournisseur=jour - timedelta(days=9),
+            accord_recu_le=jour - timedelta(days=8))
+        # Aucun délai réglé : on attend la pièce du fabricant.
+        self.assertEqual(self._dossier()['qui_agit'], 'fabricant')
+        self._reglage({'Déyé': {'renvoyer_jours': 3}})
+        d = self._dossier()
+        self.assertTrue(d['echeances'][0]['en_retard'])
+        self.assertEqual(d['qui_agit'], 'nous')
+
     def test_relance_arrivee(self):
         jour = timezone.localdate()
         r = self._post('relance', {'date': str(jour + timedelta(days=2))})

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Check, X } from 'lucide-react'
 import savApi from '../../api/savApi'
 import useDroitBureau from '../../features/sav/useDroitBureau'
+import useOuvreReglages from '../../features/sav/useOuvreReglages'
 import { Button, Card, Input, toast } from '../../ui'
 
 const jourFR = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR') : '')
@@ -95,14 +96,17 @@ function Pieces({ dossier, peutEcrire, envoyer }) {
 }
 
 function Echeances({ dossier }) {
+  const ouvreReglages = useOuvreReglages()
   if (!dossier.echeances.length) return null
   return (
     <section aria-label="Échéances" className="flex flex-col gap-1 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold">Échéances</h4>
-        <Link to="/sav/parametres" className="focus-ring inline-flex min-h-11 items-center underline">
-          Régler les délais {dossier.marque}
-        </Link>
+        {ouvreReglages && (
+          <Link to="/sav/parametres" className="focus-ring inline-flex min-h-11 items-center underline">
+            Régler les délais {dossier.marque}
+          </Link>
+        )}
       </div>
       {dossier.echeances.map((e) => (
         <p key={e.cle} className="flex flex-wrap justify-between gap-2">

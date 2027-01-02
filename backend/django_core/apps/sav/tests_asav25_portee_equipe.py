@@ -318,6 +318,45 @@ class D22AppareilsDuChantierDuTicketTests(TestCase):
         self.e1.refresh_from_db()
         self.assertEqual(self.e1.numero_serie, 'D22-1')
 
+    def test_sous_routes_de_lecture_et_saisie_du_suivi(self):
+        """D22 étendu aux sous-routes de lecture ; D7 : relevé et arrêt."""
+        def url(equipement, suite):
+            return f'{BASE}/equipements/{equipement.pk}/{suite}/'
+
+        for suite in ('couverture', 'deux-garanties', 'historique',
+                      'fiabilite', 'disponibilite', 'estimations-maintenance',
+                      'downtime', 'releves-compteur'):
+            r = self.api.get(url(self.e1, suite))
+            self.assertEqual(r.status_code, 200, f'{suite} {r.content}')
+            r = self.api.get(url(self.e2, suite))
+            self.assertEqual(r.status_code, 404, suite)
+        # Lu par D22 seulement : l'écran n'offre aucune écriture.
+        r = self.api.get(url(self.e1, 'deux-garanties'))
+        self.assertFalse(r.data['peut_modifier'])
+        r = self.api.get(url(self.e1, 'couverture'))
+        self.assertFalse(r.data['peut_decider'])
+        corps = {'type': 'heures', 'valeur': '12'}
+        r = self.api.post(
+            url(self.e1, 'releves-compteur'), corps, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        r = self.api.post(url(self.e1, 'downtime'), {}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        r = self.api.post(
+            url(self.e1, f'downtime/{r.data["id"]}/cloturer'), {},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        for suite in ('releves-compteur', 'downtime'):
+            r = self.api.post(url(self.e2, suite), corps, format='json')
+            self.assertEqual(r.status_code, 404, suite)
+        # Les autres écritures restent refusées (le partage pose un jeton).
+        self.assertEqual(
+            self.api.get(url(self.e1, 'partage-qr')).status_code, 404)
+        for suite, donnees in (
+                ('garantie-fabricant', {'fin': '2030-01-01', 'source': 'x'}),
+                ('couverture/decider', {'ligne': 'materiel'})):
+            r = self.api.post(url(self.e1, suite), donnees, format='json')
+            self.assertIn(r.status_code, (403, 404), suite)
+
     def test_lie_un_appareil_du_chantier_seulement(self):
         r = self._patch(equipement=self.e2.pk)
         self.assertEqual(r.status_code, 400, r.content)
