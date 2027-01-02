@@ -1081,7 +1081,7 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
 - **Ramadan** (D-ATCH-10) : pendant la période saisie par la société, une heure hors de la fenêtre des messages
   est ramenée au bord, dans [début, fin − 15 min] (`heure_effective`) ; hors période, l'heure dite.
 - **Le droit, relu à chaque passage** (`views/base.a_le_droit`, LA garde du module) : un compte sans `taches_voir`
-  ne reçoit ni sollicitation ni rappel ; ses rappels dus ne partent pas et deviennent `manque` après 2 h ; la
+  (ou dont l'accès est terminé, « Accès jusqu'au ») ne reçoit ni sollicitation ni rappel ; ses rappels dus ne partent pas et deviennent `manque` après 2 h ; la
   nuit ne lui sert ni carte ni révélation.
 - **Sauté, jamais différé** si l'une est vraie : fenêtre de la société fermée ; maintenant ≥ `heure_limite` (20:00) ;
   jour non travaillé pour lui ; congé ; type `off` ou dans `pauses_sollicitations` ; compte inactif ou non interne ;
@@ -1110,7 +1110,10 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
   maintenant) ; retard > 2 h → `manque`, jamais envoyé ; tâche close, abandonnée ou supprimée → `annule` ; ≤ 5 en
   attente par tâche, ≤ 100 par utilisateur ; posé hors fenêtre → avertissement `hors_fenetre` (par le Copilote :
   carte-écho, verif-securite m9) ; ancré : `jour` recalculé quand l'ancre bouge, ancre effacée → `annule` ; déjà envoyé et tâche reportée plus loin → un
-  nouveau rappel, même heure.
+  nouveau rappel, même heure ; posé dans l'heure qui précède celle de la tâche (« rappelle-moi », « 15 min avant »),
+  il garde cet écart quand l'heure de la tâche change ; l'occurrence suivante d'une série reprend les rappels ancrés
+  de celle qui se clôt ; deux poses du même rappel (même tâche, même minute) n'en font qu'un ; un « Annuler » qui
+  referme une tâche fait taire ses rappels ; l'envoi relit compte actif et tâche ouverte.
 - **Question du premier rappel (A17-T4)** : à la pose d'un rappel tant que `titres_notifications_demande_le` est nul,
   la réponse porte `question_titres: true` ; l'écran demande « Montrer le titre sur l'écran verrouillé ? » ; la
   réponse passe par `PATCH reglages/` (`titres_notifications`, qui pose `titres_notifications_demande_le`) ; sans

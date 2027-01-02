@@ -296,7 +296,8 @@ def planifier(tache, *, acteur, jour_prevu, moment='', heure_debut=NON_DONNEE, q
         _ecrire(t, jour, moment, heure, quelque_jour, maintenant, report)
         ops = [op_champ('tache', t, champ, valeur) for champ, valeur in avant.items()
                if getattr(t, champ) != valeur]
-        ops_rappels = recalculer_ancres(t)  # rappels ancrés sur le jour prévu (TCH35)
+        # rappels ancrés sur le jour prévu (TCH35)
+        ops_rappels = recalculer_ancres(t, ancienne_heure=avant['heure_debut'])
         ops += ops_rappels + taire_insistances(t, avant['jour_prevu'])
         _suivre_les_lignes_du_plan(t, avant['jour_prevu'], ops)
         geste = None

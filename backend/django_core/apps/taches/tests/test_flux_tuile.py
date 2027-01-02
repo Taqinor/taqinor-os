@@ -235,11 +235,15 @@ class FluxTests(_Monde):
         clair_inactif = fabriques.jeton(inactif, 'flux')[1]
         inactif.is_active = False
         inactif.save()
+        fini = fabriques.compte(self.moi.company, nom='fini')  # « Accès jusqu'au » passé, compte encore actif
+        clair_fini = fabriques.jeton(fini, 'flux')[1]
+        type(fini).objects.filter(pk=fini.pk).update(acces_jusquau=timezone.localdate() - datetime.timedelta(days=1))
         reference = self._flux('tqf_' + 'x' * 43)
         self.assertEqual(reference.status_code, 404)
         capture = fabriques.jeton(self.moi, 'capture')[1]
         for nom, clair in (('jeton tuile', self.clair_tuile), ('jeton capture', capture),
-                           ('révoqué', clair_revoque), ('compte désactivé', clair_inactif)):
+                           ('révoqué', clair_revoque), ('compte désactivé', clair_inactif),
+                           ('accès terminé', clair_fini)):
             with self.subTest(cas=nom):
                 reponse = self._flux(clair)
                 self.assertEqual(_neutre(reponse), _neutre(reference))

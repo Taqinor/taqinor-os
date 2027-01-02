@@ -51,6 +51,7 @@ from apps.taches.selectors.projets import bilan_de_semaine
 from apps.taches.services import journee as service_journee
 from apps.taches.services import rythme as service_rythme
 from apps.taches.views.base import a_le_droit
+from authentication.selectors import peut_se_connecter
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,8 @@ def _balayer_societe(company_id, maintenant):
     fenetre = None
     for reglages in comptes:
         user = reglages.proprietaire
-        if not _poser_societe(user, reglages) or not a_le_droit(user):  # rôle vidé de `taches_voir` : rien (inv. 28)
+        # accès terminé (« Accès jusqu'au »), ou rôle vidé de `taches_voir` : rien (inv. 28)
+        if not (peut_se_connecter(user) and _poser_societe(user, reglages) and a_le_droit(user)):
             continue
         fenetre = fenetre or fenetre_messages(reglages.company, maintenant.date())
         envoye = _isoler(user.pk, 'sollicitation', _solliciter, reglages, maintenant, fenetre)
@@ -150,6 +152,11 @@ def fenetre_messages(company, jour):
 
 # --- 1. Rappels posés ----------------------------------------------------------------------------------
 
+#: Un rappel ne sonne que pour un compte actif et une tâche ouverte ; sinon il devient `manque` après 2 h.
+SONNABLE = Q(proprietaire__is_active=True, tache__is_deleted=False,
+             tache__statut__in=(StatutTache.A_FAIRE, StatutTache.EN_ATTENTE))
+
+
 def _instant_q(instant):
     """Rappels à l'heure murale ≤ `instant` (jour antérieur, ou même jour et heure ≤)."""
     return Q(jour__lt=instant.date()) | Q(jour=instant.date(), heure__lte=instant.time())
@@ -163,7 +170,7 @@ def _rappels_dus(company_id, maintenant):
     manques = trop_tard.update(statut=StatutRappel.MANQUE, updated_at=timezone.now())
     groupes = {}
     for pk, proprietaire_id, jour, heure in (en_attente.filter(_instant_q(maintenant))
-                                             .filter(proprietaire__is_active=True, tache__is_deleted=False)
+                                             .filter(SONNABLE)
                                              .order_by('jour', 'heure', 'pk')
                                              .values_list('pk', 'proprietaire_id', 'jour', 'heure')):
         groupes.setdefault((proprietaire_id, jour, heure.replace(second=0, microsecond=0)), []).append(pk)
@@ -189,7 +196,7 @@ def _comptes_admis(ids, company_id):
     from django.contrib.auth import get_user_model
     ligne = Rappel(company_id=company_id)  # jamais enregistré : porte la société, lue une seule fois
     return {user.pk for user in get_user_model().objects.filter(pk__in=ids).select_related('role')
-            if _poser_societe(user, ligne) and a_le_droit(user)}
+            if peut_se_connecter(user) and _poser_societe(user, ligne) and a_le_droit(user)}
 
 
 def _phrase_du_rappel(pris):
@@ -208,7 +215,7 @@ def _envoyer_rappels(ids, maintenant):
     dans la même transaction ; rien si un autre passage l'a déjà pris."""
     with transaction.atomic():
         pris = list(Rappel.objects.select_for_update(skip_locked=True, of=('self',))
-                    .filter(pk__in=ids, statut=StatutRappel.EN_ATTENTE)
+                    .filter(SONNABLE, pk__in=ids, statut=StatutRappel.EN_ATTENTE)
                     .select_related(*CHARGEMENT_RAPPEL, 'company', 'proprietaire', 'proprietaire__role')
                     .order_by('pk'))
         if not pris or not _poser_societe(pris[0].proprietaire, pris[0]):
@@ -218,6 +225,7 @@ def _envoyer_rappels(ids, maintenant):
         if n == 0:
             return 0
         premier, user = pris[0], pris[0].proprietaire
+        n = len({r.tache_id for r in pris})  # des tâches, pas des rappels
         reglages = sel.reglages_de(user)
         heure, variante = _phrase_du_rappel(pris)
         variables = {'heure': format_heure_dite(heure), 'n': n, 'titre': premier.tache,
