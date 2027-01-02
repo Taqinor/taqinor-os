@@ -199,6 +199,7 @@ describe('Achats : tolérances hors bornes', () => {
     expect(screen.getByTestId('erreur-tolerance_prix_absolu_mad'))
       .toHaveTextContent('Le montant ne peut pas être négatif.')
     expect(pct).toHaveValue(250)
+    expect(screen.getByText(/Écart de prix toléré \(%\) : Le pourcentage/)).toBeInTheDocument()
     expect(stockApi.updateAchatsParametres).not.toHaveBeenCalled()
   })
 })

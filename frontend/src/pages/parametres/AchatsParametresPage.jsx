@@ -105,7 +105,12 @@ export default function AchatsParametresPage() {
     if (!id || !formulaire.modifie) return
     formulaire.enregistrer((changes) => {
       const refus = refusTolerances(changes)
-      if (refus) return Promise.reject({ response: { status: 400, data: refus } })
+      if (refus) {
+        // La phrase près du bouton reprend le libellé d'écran, pas le nom interne.
+        const [cle, [message]] = Object.entries(refus)[0]
+        const data = { detail: `${NOMS[cle]} : ${message}`, ...refus }
+        return Promise.reject({ response: { status: 400, data } })
+      }
       return stockApi.updateAchatsParametres(id, changes)
         .then((r) => {
           setForm((f) => depuisServeur({ ...f, ...(r.data ?? {}) }))
