@@ -102,6 +102,19 @@
   .lw-dernier-appel__date { color: var(--texte-3); font-size: var(--t-12); }
   .lw-dernier-appel__texte { color: var(--texte-2); font-size: var(--t-13); overflow-wrap: anywhere; }
 
+  /* L5F-244 — pas plus de couleur vive que la maquette, écran entier : « Appeler » pèse à lui seul plus
+     de 2 points sur 2,47. La note épinglée garde son fond et son filet ambre mais s'écrit à l'encre ;
+     le surtitre du panneau aussi (le doré reste au bouton). */
+  .lw-root .lw-apercu .lw-fil__epingle,
+  .lw-root .lw-apercu .lw-fil__epingle :is(svg, .lw-fil__epingler) { color: var(--texte-1); }
+  .lw-root .lw-action .cs-action__surtitre { color: var(--nuit-texte); }
+  /* En sombre « --nuit » est l'or : le filtre choisi du fil ne prend pas l'or du bouton « Appeler ». */
+  :root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .lw-fil__puce[aria-pressed='true'],
+  :root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .lw-fil__puce[aria-pressed='true'] b {
+    background: var(--texte-1);
+    color: var(--surface);
+  }
+
   /* La carte « La fiche » : son titre, Énergie, Le fil, puis les groupes ; le type du lead ferme la liste. */
   .lw-root .lw-bas { display: flex; flex-direction: column; gap: 0; }
   .lw-bas > .lw-bas-droite,
@@ -203,6 +216,8 @@
      (en sombre « --nuit » est l'or et « --or-haut » une encre foncée). */
   background: var(--or) linear-gradient(180deg, color-mix(in srgb, var(--or) 82%, var(--surface)), var(--or));
   color: var(--panneau-nuit);
+  /* Le liseré et le reflet du bouton or de la maquette. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--or) 28%, transparent), inset 0 1px 0 color-mix(in srgb, var(--surface) 55%, transparent);
 }
 @media (hover: hover) {
   .lw-root.crm-jetons .lw-thumbbar-btn:hover:not(:disabled) { filter: brightness(0.97); }
