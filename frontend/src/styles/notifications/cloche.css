@@ -243,7 +243,7 @@
 /* NT-23 — la panne se voit, « à jour » aussi. */
 .nb-panne { margin: 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--destructive) 8%, var(--card)); }
 .nb-panne > svg, .nb-panne strong { color: var(--destructive); }
-.nb-reessayer { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.nb-reessayer { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
 .nb-a-jour {
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
   background: color-mix(in srgb, var(--success) 12%, var(--card)); color: var(--success);
