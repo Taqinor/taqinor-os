@@ -423,6 +423,13 @@ class DemandeDePiece(s.Serializer):
     peut_annuler = s.BooleanField()
 
 
+class OutilsGed(s.Serializer):
+    """Ce qui demande un réglage du serveur, et s'il est fait."""
+    office = s.BooleanField()
+    ocr = s.BooleanField()
+    assistant = s.BooleanField()
+
+
 class PieceAttendue(s.Serializer):
     """DT-49 — une pièce que le chantier attend, et si elle est là."""
     libelle = s.CharField()

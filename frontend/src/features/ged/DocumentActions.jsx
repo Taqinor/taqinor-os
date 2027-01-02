@@ -81,8 +81,8 @@ export default function DocumentActions({ doc, gestes, peutGerer }) {
           <DropdownMenuSeparator />
           <Geste icone={Pencil} libelle="Modifier…" onSelect={() => gestes.modifier(doc)} />
           <Geste icone={FileUp} libelle="Nouvelle version…" onSelect={() => gestes.nouvelleVersion(doc)} />
-          <Geste icone={AppWindow} libelle="Ouvrir dans l'éditeur (Office)" onSelect={() => gestes.office(doc)} />
-          <Geste icone={ScanText} libelle="Lire le texte du scan (OCR)" onSelect={() => gestes.ocr(doc)} />
+          {gestes.office && <Geste icone={AppWindow} libelle="Ouvrir dans l'éditeur (Office)" onSelect={() => gestes.office(doc)} />}
+          {gestes.ocr && <Geste icone={ScanText} libelle="Lire le texte du scan (OCR)" onSelect={() => gestes.ocr(doc)} />}
           <Geste icone={Workflow} libelle="Cycle de vie…" onSelect={() => gestes.cycleVie(doc)} />
           <DropdownMenuSeparator />
         </>}

@@ -264,6 +264,8 @@ const gedApi = {
   // Lève ce hold (et tout hold actif du même document). Renvoie { leves }.
   leverLegalHold: (id) => api.post(`/ged/legal-holds/${id}/lever/`),
 
+  // Ce qui est branché sur ce serveur : { office, ocr, assistant }.
+  getOutils: () => api.get('/ged/outils/', SANS_TOAST),
   // GED20 — Partages publics tokenisés. `params` : { document, actif }.
   getPartages: (params) => api.get('/ged/partages/', { params }),
   // Crée un partage. `data` : { document, expires_at?, password?, quota_max?, watermark? }.

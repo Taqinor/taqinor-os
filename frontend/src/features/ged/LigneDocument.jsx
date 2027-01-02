@@ -1,7 +1,7 @@
 /* DT-23, DT-44 — une ligne de la liste des documents : la case, la vignette ou
    l'icône, le nom sur une ligne avec son type, son client, son auteur et sa date
    dessous ; les gestes à droite, ou sous le nom quand la place manque. */
-import { Lock } from 'lucide-react'
+import { Lock, ShieldAlert } from 'lucide-react'
 import { Badge } from '../../ui'
 import { detailsDuDocument } from '../../components/provenancePiece'
 import Vignette from '../../components/Vignette'
@@ -24,6 +24,15 @@ export function EnteteDocuments({ toutCoche, onToutCocher }) {
       <th scope="col" className="w-10 pl-2 max-md:pl-0"><Case libelle="Tout sélectionner" checked={toutCoche} onChange={onToutCocher} /></th>
       <th scope="col" className="px-2 text-left">Document</th>
     </>
+  )
+}
+
+function Avertissement({ doc: d }) {
+  if (!d.est_verrouille_avertissement) return null
+  return (
+    <Badge tone="warning" className="ml-1.5 inline-flex items-center gap-0.5">
+      <ShieldAlert className="size-3" aria-hidden="true" /> Ne pas modifier
+    </Badge>
   )
 }
 
@@ -51,7 +60,7 @@ export default function LigneDocument({ doc: d, coche, onCocher, gestes, peutGer
               className="flex min-h-6 min-w-0 items-center text-left font-medium max-md:min-h-11 hover:underline" onClick={() => gestes.apercu(d)}>
               <NomDeFichier nom={d.nom} />
             </button>
-            <p className="text-xs text-muted-foreground">{detailsDuDocument(d)}<Reserve doc={d} /></p>
+            <p className="text-xs text-muted-foreground">{detailsDuDocument(d)}<Reserve doc={d} /><Avertissement doc={d} /></p>
           </div>
           <DocumentActions doc={d} gestes={gestes} peutGerer={peutGerer} />
         </div>
