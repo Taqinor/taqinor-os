@@ -11,6 +11,8 @@ Branche `l5-pp/roles-lot2`, `l5-pp/pr4-lots` fusionnée. Captures (maquette à g
 
 Les quatre rouges du serveur existaient avant la fusion et tiennent à ce poste (migrations coupées, fichiers absents) ; à confirmer par la CI. Les deux rouges de l'écran : `ParametresChantier.acht77.test.jsx` monte `EquipeSection` sans routeur alors qu'elle appelle maintenant `useNavigate`. Il suffit de l'entourer d'un `MemoryRouter`. B1 de la critique (`revoke_user_sessions`) est corrigé ici comme dans `l5-pp/pr4-lots`.
 
+Gardes rouges à cause d'autres modules, fichiers identiques dans `l5-pp/pr4-lots` : `features/lien/useBrouillon.js` (erreur avalée en silence) ; `taches/services/planification.py::etat_minimal` (jamais appelé) ; `apps/sav/services.py` (+5 lignes, fichier plafonné) ; `read_modify_write_allow.txt` (+1 entrée). Un essai de `test_ci_guards` (nouvelle feuille de style) est rouge ici, « non jugé : node:test interrompu » : cause non établie, aucun fichier de `scripts/` n'a changé depuis le commit de départ.
+
 ## 2. Différences corrigées
 - Équipe : colonne e-mail coupée à 1440 ; e-mail et fonction sont masqués au départ, se remettent par « Colonnes », et l'export suit les colonnes affichées. « Vous », « Hier, 17:20 », « Active / Absente », pied « 7 personnes, dont 1 invitée ».
 - Désactiver : « Désactiver Karim », « Garder son compte », et la phrase sur la réactivation.
