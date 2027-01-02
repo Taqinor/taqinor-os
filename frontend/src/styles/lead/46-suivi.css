@@ -823,6 +823,9 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-ligne__quand { flex: 0 0 auto; max-width: 60%; float: none; margin-left: auto; white-space: normal; text-align: right; }
   .cs-ligne__phrase { width: 100%; min-height: 0; line-height: 18px; }
   .cs-ligne__phrase::after { content: ''; position: absolute; inset: 0; }
+  /* Le retrait à l'appui (`button:active`) ferait du bouton le repère de sa zone étendue : elle se
+     réduirait sous le doigt, et un appui sur le nom resterait sans effet. */
+  .cs-ligne__phrase:active { transform: none; }
   .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
   .cs-geste__long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cs-geste__mot { display: inline-block; }

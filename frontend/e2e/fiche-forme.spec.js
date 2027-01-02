@@ -1214,3 +1214,25 @@ for (const taille of [...BUREAUX, { width: 1920, height: 1080 }]) {
     })
   })
 }
+
+test.describe('la fiche ouverte depuis le suivi au téléphone', () => {
+  test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+  test('un appui sur le nom déplie la ligne, « Ouvrir la fiche » l’ouvre, la fermer revient au suivi', async ({ page }) => {
+    await page.goto('/crm/relances')
+    await page.getByRole('tab', { name: '7 prochains jours' }).click()
+    const ligne = page.locator('[data-ligne]').first()
+    // Tout le bloc de texte déplie la ligne : on appuie sur le nom, pas sur la phrase.
+    const nom = await ligne.locator('.cs-ligne__nom').boundingBox()
+    await page.touchscreen.tap(nom.x + nom.width / 2, nom.y + nom.height / 2)
+    await expect(ligne.locator('.cs-ligne__phrase')).toHaveAttribute('aria-expanded', 'true')
+    await ligne.getByRole('link', { name: 'Ouvrir la fiche' }).tap()
+    await expect(page).toHaveURL(/\/crm\/relances\?.*file=suivi/)
+    await expect(page.locator(`${CORPS} .cs-action__titre`)).toBeVisible()
+    expect((await boite(page.locator(`${CORPS} .lw-haut-gauche`))).w).toBeCloseTo(TELEPHONE.width, 0)
+    await expect(page.locator('.lw-thumbbar')).toBeVisible()
+    await page.getByRole('button', { name: 'Leads, fermer la fiche' }).tap()
+    await expect(page).toHaveURL(/\/crm\/relances$/)
+    await expect(ligne).toBeVisible()
+  })
+})
