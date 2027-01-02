@@ -20,6 +20,9 @@ _RAISONS = {
         'par froid, la tension des panneaux ({v}) dépasse la plage de travail de cet onduleur ({b})', None),
     'vmp_hot_over_mppt_min': (
         None, 'par forte chaleur, la tension des panneaux ({v}) tombe sous la plage de travail de cet onduleur ({b})'),
+    'vmp_hot_over_demarrage': (  # D-ACAL-422
+        None, 'par forte chaleur, la tension des panneaux ({v}) reste sous la tension de démarrage de cet onduleur '
+              '({b}) : il risque de ne pas démarrer'),
 }
 
 
@@ -62,6 +65,10 @@ _DETAILS = {
         'Chaîne la plus courte par forte chaleur{t}', ('le', 'bas de la plage MPPT de l’onduleur'),
         'la tension est trop basse',
         'ajouter des panneaux à la chaîne ou choisir un onduleur dont la plage commence plus bas'),
+    'vmp_hot_over_demarrage': (
+        'Chaîne la plus courte par forte chaleur{t}', ('la', 'tension de démarrage de l’onduleur'),
+        'la tension est trop basse, l’onduleur risque de ne pas démarrer',
+        'ajouter des panneaux à la chaîne ou choisir un onduleur qui démarre plus bas'),
 }
 
 

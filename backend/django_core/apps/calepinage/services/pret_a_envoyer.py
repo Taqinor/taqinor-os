@@ -448,8 +448,8 @@ def _geste_et_onglet(code, libelle, defaut):
         return 'Revoir l’affectation des chaînes', _ONGLET_DU_CONTROLE['verdict_electrique']
     if code in ('voc_cold_under_vmax', CODE_ORGANES_DC):
         return 'Revoir les chaînes', _ONGLET_DU_CONTROLE['verdict_electrique']
-    if code == 'vmp_hot_over_mppt_min':
-        return GESTE_TENSION_CHAUD, _ONGLET_DU_CONTROLE['verdict_electrique']
+    if code in GESTES_A_CHAUD:
+        return GESTES_A_CHAUD[code], _ONGLET_DU_CONTROLE['verdict_electrique']
     return defaut, _ONGLET_DU_CONTROLE['verdict_electrique']
 
 
@@ -487,7 +487,8 @@ def _ligne_detaillant(code):
         return 'orientation_mppt'
     if code == CODE_FICHE_INCOMPLETE:
         return 'materiel_designe'
-    return {'voc_cold_under_vmax': 'tension_froid', 'vmp_hot_over_mppt_min': 'tension_chaud'}.get(code)
+    return {'voc_cold_under_vmax': 'tension_froid', 'vmp_hot_over_mppt_min': 'tension_chaud',
+            'vmp_hot_over_demarrage': 'tension_demarrage'}.get(code)
 
 
 def _verdict_electrique(publication, autres=()):
@@ -555,7 +556,8 @@ def _non_calcule(code, libelle, ligne, motif_fiche):
 LIGNE_DU_VERDICT = {
     'courant_par_entree_mppt': 'Courant des panneaux face à l’entrée de l’onduleur',
     'voc_cold_under_vmax': 'Tension des chaînes par grand froid',
-    'vmp_hot_over_mppt_min': 'Tension des chaînes par forte chaleur'}
+    'vmp_hot_over_mppt_min': 'Tension des chaînes par forte chaleur',
+    'vmp_hot_over_demarrage': 'Tension de démarrage de l’onduleur'}
 
 
 #: ACAL2013 — le texte d'une ligne de chaîne quand AUCUNE chaîne n'est servie.
@@ -732,6 +734,33 @@ def _tension_chaud(verdicts, pourquoi=None):
         filter(None, (CAUSE_TENSION_CHAUD, mention)))
     controle = _elec('tension_chaud', libelle, etat, valeur, cause=cause,
                      geste='' if etat == 'ok' else GESTE_TENSION_CHAUD)
+    controle['seuil_source'] = ligne.get('source')
+    return controle
+
+
+#: D-ACAL-422 — le sixième contrôle : la chaîne la plus courte reste sous la tension de démarrage de l'onduleur.
+GESTE_DEMARRAGE = 'Ajoutez des panneaux à la chaîne ou choisissez un onduleur qui démarre plus bas'
+CAUSE_DEMARRAGE = ('La chaîne est trop courte : quand les panneaux chauffent, sa tension reste sous la '
+                   'tension de démarrage de l’onduleur, qui risque de ne pas démarrer.')
+GESTES_A_CHAUD = {'vmp_hot_over_mppt_min': GESTE_TENSION_CHAUD, 'vmp_hot_over_demarrage': GESTE_DEMARRAGE}
+
+
+def _tension_demarrage(verdicts, pourquoi=None):
+    """D-ACAL-422 — la ligne du verdict servi ``vmp_hot_over_demarrage``, rangée comme :func:`_tension_chaud` :
+    sous le démarrage ⇒ « à régler » (le devis n'est plus prêt à envoyer) ; tension de démarrage absente de la
+    fiche ⇒ « non calculé » qui nomme le champ, jamais vert."""
+    libelle = LIGNE_DU_VERDICT['vmp_hot_over_demarrage']
+    ligne = next((v for v in verdicts if v.get('code') == 'vmp_hot_over_demarrage'), None)
+    if ligne is None:
+        return _sans_chaine('tension_demarrage', libelle, pourquoi)
+    if ligne.get('conforme') is None:
+        return _non_calcule('tension_demarrage', libelle, ligne,
+                            'Non calculé : tension de démarrage manquante sur la fiche de l’onduleur')
+    etat = 'ok' if ligne.get('conforme') else 'a_regler'
+    valeur = _phrase_du_verdict(ligne, _avec_temperature(ligne.get('detail') or '', ligne.get('temperature_c')))
+    mention = ligne.get('temperature_mention') or ''
+    controle = _elec('tension_demarrage', libelle, etat, valeur, geste='' if etat == 'ok' else GESTE_DEMARRAGE,
+                     cause=mention if etat == 'ok' else ' '.join(filter(None, (CAUSE_DEMARRAGE, mention))))
     controle['seuil_source'] = ligne.get('source')
     return controle
 
@@ -976,7 +1005,7 @@ def _refuse_par_le_catalogue(calepinage, materiel):
 
 
 def controles_electriques(calepinage):
-    """ACAL858 — les neuf contrôles électriques (T4-U4-012 : la chaleur), LUS. Ne lève pas.
+    """ACAL858 — les dix contrôles électriques (T4-U4-012 : la chaleur ; D-ACAL-422 : le démarrage), LUS. Ne lève pas.
 
     Le verdict est celui de ``verdict_publiable`` (``_rapport_publication``
     en est le seul calcul : son matériel est gardé pour ACAL906)."""
@@ -1050,7 +1079,7 @@ def controles_electriques(calepinage):
     detail = [
         materiel,
         _tension_froid(verdicts, pourquoi), _tension_chaud(verdicts, pourquoi),
-        _courant_entree(verdicts, pourquoi),
+        _tension_demarrage(verdicts, pourquoi), _courant_entree(verdicts, pourquoi),
         _depuis_motifs('orientation_mppt', 'Une seule orientation par entrée',
                        poly, geste='Revoir l’affectation des chaînes'),
         _ratio_hors_usage(
