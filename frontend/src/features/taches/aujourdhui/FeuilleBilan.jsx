@@ -8,6 +8,7 @@ import CaseRonde from '../ui/CaseRonde'
 import { annoncer } from '../lib/gestes'
 import { accord, jourLong, jourNomme } from '../lib/textes'
 import { useCompteTaches } from '../lib/enLigne'
+import { cocherTache } from '../horsligne/captureQueue'
 import { ecrireTexte, lireTexte, viderALaDeconnexion } from '../lib/stockage'
 
 /* ============================================================================
@@ -275,7 +276,7 @@ export default function FeuilleBilan({ jour = null, aujourdhui, maintenant = '',
     })
     poser(suivant) // optimiste : le rond se remplit et les choix partent au toucher
     try {
-      if (suivant) await client.terminerTache(item.id)
+      if (suivant) { if ((await cocherTache(item))?.data?.enFile) return }
       else await client.rouvrirTache(item.id)
       annoncer(suivant ? `Fait : ${item.titre}` : `Rouverte : ${item.titre}`)
     } catch (err) {

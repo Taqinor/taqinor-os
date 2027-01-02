@@ -22,6 +22,8 @@ import gedApi from '../../api/gedApi'
 import { Button } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
 import NoIndex from '../../components/NoIndex'
+import { PanneReseau } from './PagePublique'
+import { estPanne } from './panneReseau'
 
 // Types de champ dont la VALEUR doit être saisie par le signataire (XGED3).
 const CHAMP_SAISIE = new Set(['texte', 'date', 'case'])
@@ -30,7 +32,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
   const { token } = useParams()
   const signataireMode = mode === 'signataire'
 
-  // loading | valid | invalid | done
+  // loading | panne | valid | invalid | done
   const [status, setStatus] = useState('loading')
   const [demande, setDemande] = useState(null)
   const [error, setError] = useState(null)
@@ -62,6 +64,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
         setStatus('valid')
       }
     } catch (err) {
+      if (estPanne(err)) { setStatus('panne'); return }
       const st = err?.response?.status
       // 410 = déjà traitée / expirée : on l'affiche comme un état terminal
       // honnête plutôt qu'une erreur brute.
@@ -182,7 +185,7 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
   const signataireNom = demande?.signataire_nom || demande?.nom
 
   return (
-    <div className="ui-root page" style={{ maxWidth: 640, margin: '40px auto', padding: '0 16px' }}>
+    <div className="ui-root page page-publique" style={{ maxWidth: 640, margin: '40px auto', padding: '0 16px' }}>
       <NoIndex />
       <h2>Signature électronique</h2>
       <p className="text-sm text-muted-foreground">
@@ -190,6 +193,8 @@ export default function PublicSignaturePage({ mode = 'signature' }) {
       </p>
 
       {status === 'loading' && <p role="status">Chargement…</p>}
+
+      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); consulter() }} />}
 
       {status === 'invalid' && (
         <p role="alert" className="page-error">{error}</p>

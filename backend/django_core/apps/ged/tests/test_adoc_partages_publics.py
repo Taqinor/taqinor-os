@@ -5,14 +5,16 @@ Rejoue les sondes #41/#49 de l'audit documents (2026-10-05) : un employé
 responsable partageait un document qu'il ne voit pas (201) ; un PATCH
 réactivait un lien révoqué ; un document en corbeille restait servi (200).
 """
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.ged import services
+from apps.ged import selectors, services
 from apps.ged.models import (
     Cabinet, Coffre, Document, DocumentVersion, Folder, PartageGed,
 )
@@ -82,6 +84,86 @@ class PartagesPublicsTests(TestCase):
         ligne = next(r for r in lignes(resp) if r['id'] == self.partage_public.pk)
         self.assertEqual(ligne['token'], self.partage_public.token)
 
+    def test_dt02_liste_refusee_sans_droit_du_module(self):
+        """DT-02 — un rôle sans aucun code du module Documents ne lit ni les
+        noms ni les échéances des partages ; avec ``ged_voir``, il les lit."""
+        from apps.roles.models import Role
+        for nom, codes, attendu in (('Sans GED', ['stock_voir'], 403),
+                                    ('Avec GED', ['ged_voir'], 200)):
+            role = Role.objects.create(
+                company=self.co, nom=nom, permissions=codes)
+            compte = User.objects.create_user(
+                username=f'dt02-{attendu}', password='x', company=self.co,
+                role=role)
+            for url in ('partages/', f'partages/{self.partage_public.pk}/'):
+                resp = auth(compte).get(f'{BASE}{url}')
+                self.assertEqual(resp.status_code, attendu, (nom, url))
+
+    def test_dt13_partage_sans_date_dure_trente_jours_puis_le_dit(self):
+        """D-PP-12 — rien de réglé : 30 jours, ligne à ligne comme en lot ;
+        la date se change ; échu, la page publique le dit."""
+        api = auth(self.admin)
+        cree = api.post(f'{BASE}partages/', {'document': self.doc_public.pk},
+                        format='json')
+        self.assertEqual(cree.status_code, 201, cree.content)
+        partage = PartageGed.objects.get(pk=cree.data['id'])
+        for lien in (partage, self.partage_public):
+            self.assertIsNotNone(lien.expires_at)
+            reste = lien.expires_at - timezone.now()
+            self.assertTrue(timedelta(days=29) < reste <= timedelta(days=31))
+        change = api.patch(f'{BASE}partages/{partage.pk}/', {
+            'expires_at': (timezone.now() - timedelta(days=1)).isoformat()},
+            format='json')
+        self.assertEqual(change.status_code, 200, change.content)
+        echu = APIClient().get(f'{BASE}public/{partage.token}/')
+        self.assertEqual(echu.status_code, 410)
+        self.assertIn('expiré', echu.data['detail'])
+
+    def test_dt16_la_page_dit_qui_envoie_quoi_sans_user_le_lien(self):
+        self.admin.first_name, self.admin.last_name = 'Salma', 'Idrissi'
+        self.admin.save(update_fields=['first_name', 'last_name'])
+        partage = services.create_partage(
+            document=self.doc_public, company=self.co, created_by=self.admin,
+            quota_max=1)
+        url = f'{BASE}public/{partage.token}/infos/'
+        lu = APIClient().get(url)
+        self.assertEqual(lu.status_code, 200, lu.content)
+        self.assertEqual(lu.data['societe'], 'ADOC6')
+        self.assertEqual(lu.data['document_nom'], self.doc_public.nom)
+        self.assertEqual(lu.data['envoye_par'], 'Salma Idrissi')
+        self.assertEqual(lu.data['expires_at'], partage.expires_at)
+        self.assertFalse(lu.data['mot_de_passe_requis'])
+        self.assertNotIn('prix', lu.content.decode())
+        self.assertIn('noindex', lu['X-Robots-Tag'])
+        partage.refresh_from_db()
+        self.assertEqual(partage.telechargements, 0)
+
+        # Gardé par un mot de passe : son nom ne sort pas avant.
+        garde = services.create_partage(
+            document=self.doc_public, company=self.co, created_by=self.admin,
+            password='s3cret')
+        lu = APIClient().get(f'{BASE}public/{garde.token}/infos/')
+        self.assertTrue(lu.data['mot_de_passe_requis'])
+        self.assertNotIn(self.doc_public.nom, lu.content.decode())
+
+        services.revoke_partage(partage)
+        self.assertEqual(APIClient().get(url).status_code, 404)
+
+    def test_dt22_un_morceau_du_nom_de_fichier_suffit(self):
+        doc = Document.objects.create(
+            company=self.co, folder=self.doc_public.folder, nom='Pièce du client')
+        DocumentVersion.objects.create(
+            company=self.co, document=doc, version=1, file_key='k/1',
+            filename='2027-01_facture_Benzorgati_2027.pdf')
+        autre = Document.objects.create(
+            company=self.co, folder=self.doc_public.folder, nom='Plan de toiture')
+        for mot in ('Benzorgati', 'fact', 'benzor fact'):
+            with self.subTest(mot=mot):
+                ids = [d.id for d in selectors.search_documents(self.admin, mot)]
+                self.assertEqual(ids, [doc.id])
+        ids = [d.id for d in selectors.search_documents(self.admin, 'toit')]
+        self.assertEqual(ids, [autre.id])
+
     def test_creation_doc_invisible_404_comme_absent(self):
         api = auth(self.resp)
         self.assertEqual(
@@ -138,3 +220,230 @@ class PartagesPublicsTests(TestCase):
         self.assertEqual(apres.content, inconnu.content)
         statut, _ = services.resolve_partage_public(self.partage_public.token)
         self.assertEqual(statut, services.PARTAGE_INTROUVABLE)
+
+
+class PiecesDUneFicheTests(TestCase):
+    """DT-35, DT-39 — les pièces d'une fiche en une liste, d'où qu'elles viennent."""
+
+    def setUp(self):
+        from django.apps import apps
+        self.co, self.autre = (
+            Company.objects.create(nom=nom, slug=nom) for nom in ('pieces-a', 'pieces-b'))
+        self.chef, self.voisin = (
+            User.objects.create_user(username=f'chef-{co.slug}', password='x', company=co, role_legacy='admin')
+            for co in (self.co, self.autre))
+        modele = apps.get_model
+        self.client_crm = modele('crm', 'Client').objects.create(company=self.co, nom='Benzorgati')
+        self.lead = modele('crm', 'Lead').objects.create(
+            company=self.co, nom='Benzorgati', client=self.client_crm)
+        self.facture = modele('facturation', 'Facture').objects.create(
+            company=self.co, client=self.client_crm, reference='FAC-202701-0007', created_by=self.chef)
+        self.chantier = modele('installations', 'Installation').objects.create(
+            company=self.co, client=self.client_crm, reference='CHT-202701-0003', created_by=self.chef)
+        self.etranger = modele('crm', 'Client').objects.create(company=self.autre, nom='Benzorgati')
+        self.joindre(self.chantier, 'toit.jpg', 'image/jpeg')
+        self.joindre(self.lead, 'facade.jpg', 'image/jpeg')
+        self.joindre(self.etranger, 'secret.jpg', 'image/jpeg', co=self.autre, qui=self.voisin)
+        self.classer('FAC-202701-0007.pdf', self.co, routage_source='ventes_facture',
+                     routage_reference='FAC-202701-0007', routage_client_id=self.client_crm.pk)
+        self.classer('ailleurs.pdf', self.autre, routage_client_id=self.client_crm.pk)
+
+    def joindre(self, fiche, nom, mime, co=None, qui=None):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Attachment
+        return Attachment.objects.create(
+            company=co or self.co, content_type=ContentType.objects.get_for_model(type(fiche)),
+            object_id=fiche.pk, filename=nom, mime=mime, size=10, file_key=f'attachments/{nom}',
+            uploaded_by=qui or self.chef)
+
+    def classer(self, nom, co, **donnees):
+        cab = Cabinet.objects.create(company=co, nom=f'Cab {nom}')
+        dossier = Folder.objects.create(company=co, cabinet=cab, nom='Factures')
+        doc = Document.objects.create(company=co, folder=dossier, nom=nom, custom_data=donnees)
+        DocumentVersion.objects.create(
+            company=co, document=doc, version=1, file_key=f'attachments/{nom}', filename=nom,
+            mime='application/pdf', size=20)
+        return doc
+
+    def pieces(self, fiche, modele, user=None):
+        resp = auth(user or self.chef).get(f'{BASE}pieces/', {'model': modele, 'id': fiche.pk})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def test_dt35_pieces_du_client_jointes_et_classees_en_une_liste(self):
+        pieces = {p['nom']: p for p in self.pieces(self.client_crm, 'crm.client')}
+        self.assertEqual(set(pieces), {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'})
+        self.assertEqual(pieces['toit.jpg']['origine'], {
+            'model': 'installations.installation', 'id': self.chantier.pk, 'libelle': 'chantier CHT-202701-0003'})
+        self.assertEqual(pieces['facade.jpg']['origine']['model'], 'crm.lead')
+        facture = pieces['FAC-202701-0007.pdf']
+        self.assertEqual(facture['origine']['libelle'], 'facture FAC-202701-0007')
+        self.assertEqual((facture['source'], facture['mime']), ('document', 'application/pdf'))
+
+    def test_dt35_chaque_piece_s_ouvre_a_son_adresse(self):
+        pieces = self.pieces(self.client_crm, 'crm.client')
+        with mock.patch('apps.ged.views.fetch_attachment', return_value=(b'%PDF-', None)), \
+                mock.patch('apps.records.views.fetch_attachment', return_value=(b'jpeg', None)):
+            codes = {p['nom']: auth(self.chef).get(p['url']).status_code for p in pieces}
+        self.assertEqual(codes, {'toit.jpg': 200, 'facade.jpg': 200, 'FAC-202701-0007.pdf': 200})
+
+    def test_dt46_vignette_des_photos_seulement(self):
+        import io
+
+        from PIL import Image
+        photo = io.BytesIO()
+        Image.new('RGB', (1600, 900), 'navy').save(photo, 'JPEG')
+        pieces = {p['nom']: p for p in self.pieces(self.client_crm, 'crm.client')}
+        adresse = {nom: f"{BASE}vignettes/{p['source']}/{p['id']}/" for nom, p in pieces.items()}
+        with mock.patch('apps.ged.vignettes.fetch_attachment', return_value=(photo.getvalue(), None)):
+            resp = auth(self.chef).get(adresse['toit.jpg'])
+            facture = auth(self.chef).get(adresse['FAC-202701-0007.pdf'])
+            ailleurs = auth(self.voisin).get(adresse['toit.jpg'])
+        self.assertEqual((resp.status_code, resp['Content-Type']), (200, 'image/jpeg'))
+        self.assertLessEqual(max(Image.open(io.BytesIO(resp.content)).size), 128)
+        self.assertEqual((facture.status_code, ailleurs.status_code), (404, 404))
+        with mock.patch('apps.ged.vignettes.fetch_attachment', return_value=(b'pas une image', None)):
+            self.assertEqual(auth(self.chef).get(adresse['toit.jpg']).status_code, 404)
+
+    def test_dt44_la_liste_dit_le_client(self):
+        doc = Document.objects.get(company=self.co, nom='FAC-202701-0007.pdf')
+        self.classer('notice.pdf', self.co)
+        lignes = auth(self.chef).get(f'{BASE}documents/').data['results']
+        self.assertEqual({d['nom']: d['client_nom'] for d in lignes},
+                         {doc.nom: 'Benzorgati', 'notice.pdf': ''})
+
+    def test_dt35_rien_d_une_autre_societe(self):
+        resp = auth(self.voisin).get(f'{BASE}pieces/', {'model': 'crm.client', 'id': self.client_crm.pk})
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual([p['nom'] for p in self.pieces(self.etranger, 'crm.client', self.voisin)], ['secret.jpg'])
+
+    def test_dt35_selon_les_droits(self):
+        vendeuse = self.compte('Commercial responsable')
+        noms = {p['nom'] for p in self.pieces(self.client_crm, 'crm.client', vendeuse)}
+        self.assertIn('facade.jpg', noms)
+        self.assertNotIn('toit.jpg', noms)  # chantier : module hors du rôle
+
+    def trouver(self, user=None, **criteres):
+        resp = auth(user or self.chef).get(f'{BASE}pieces/recherche/', criteres)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['total'], len(resp.data['pieces']))
+        return {p['nom']: p for p in resp.data['pieces']}
+
+    def test_dt39_le_nom_du_client_ramene_sa_facture_et_la_photo_du_lead(self):
+        trouvees = self.trouver(q='benzorg')
+        self.assertEqual(set(trouvees), {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'})
+        self.assertEqual({p['client_nom'] for p in trouvees.values()}, {'Benzorgati'})
+        self.assertEqual(trouvees['facade.jpg']['origine']['model'], 'crm.lead')
+        self.assertEqual(set(self.trouver(q='facad')), {'facade.jpg'})
+        self.assertEqual(set(self.trouver(q='benzorgati toit')), {'toit.jpg'})
+        self.assertEqual(set(self.trouver(q='benzorgati', user=self.voisin)), {'secret.jpg'})
+        self.assertEqual(self.trouver(q='zzz'), {})
+
+    def test_dt42_les_filtres_se_cumulent(self):
+        from apps.ged.models import DocumentTag, DocumentTagAssignment
+        from apps.records.models import Attachment
+        hier = timezone.now() - timedelta(days=1)
+        autre = type(self.client_crm).objects.create(company=self.co, nom='Fassi')
+        self.joindre(autre, 'toit-fassi.jpg', 'image/jpeg')
+        notice = self.classer('notice.pdf', self.co)
+        Attachment.objects.filter(filename='facade.jpg').update(created_at=hier)
+        jour, moi = timezone.localdate().isoformat(), self.client_crm.pk
+        for criteres, attendus in (
+                ({'client': moi}, {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'}),
+                ({'client': moi, 'type': 'photo'}, {'toit.jpg', 'facade.jpg'}),
+                ({'client': moi, 'type': 'photo', 'depuis': jour}, {'toit.jpg'}),
+                ({'client': moi, 'type': 'photo', 'q': 'facade'}, {'facade.jpg'}),
+                ({'type': 'photo', 'q': 'toit'}, {'toit.jpg', 'toit-fassi.jpg'}),
+                ({'type': 'pdf'}, {'FAC-202701-0007.pdf', 'notice.pdf'}),
+                ({'type': 'autre'}, set()),
+                ({'q': 'benzorgati', 'jusqua': timezone.localdate(hier).isoformat()}, {'facade.jpg'}),
+                ({}, set())):
+            self.assertEqual(set(self.trouver(**criteres)), attendus, criteres)
+        tag = DocumentTag.objects.create(company=self.co, nom='Technique')
+        DocumentTagAssignment.objects.create(company=self.co, document=notice, tag=tag)
+        self.assertEqual(set(self.trouver(tag=tag.pk)), {'notice.pdf'})
+
+    def test_dt42_filtre_illisible_ou_client_d_ailleurs(self):
+        api = auth(self.chef)
+        for criteres, code in (
+                ({'type': 'video'}, 400), ({'depuis': 'hier'}, 400), ({'client': 'x'}, 400),
+                ({'client': self.etranger.pk}, 404)):
+            self.assertEqual(api.get(f'{BASE}pieces/recherche/', criteres).status_code, code, criteres)
+
+    def test_dt39_le_cout_ne_suit_pas_le_nombre_de_pieces(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def cout():
+            with CaptureQueriesContext(connection) as lues:
+                self.trouver(q='benzorgati')
+            return len(lues)
+        self.trouver(q='benzorgati')
+        avant = cout()
+        for i in range(12):
+            self.joindre(self.chantier, f'pose-{i}.jpg', 'image/jpeg')
+            self.classer(f'Benzorgati {i}.pdf', self.co)
+        self.assertEqual(cout(), avant)
+
+    def test_dt39_la_recherche_suit_les_droits(self):
+        trouvees = self.trouver(q='benzorgati', user=self.compte('Magasinier'))
+        self.assertIn('toit.jpg', trouvees)
+        self.assertNotIn('facade.jpg', trouvees)
+
+    def compte(self, nom):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        role, _ = Role.objects.get_or_create(company=self.co, nom=nom, defaults={
+            'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[nom]), 'est_systeme': True})
+        return User.objects.create_user(
+            username=f'dt40-{nom}', password='x', company=self.co, role_legacy='normal', role=role)
+
+    def deposer(self, qui, fiche, modele):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with mock.patch('apps.records.views.store_attachment', return_value=({
+                'file_key': f'attachments/{qui.pk}.jpg', 'filename': 'terrain.jpg',
+                'size': 3, 'mime': 'image/jpeg'}, None)):
+            return auth(qui).post('/api/django/records/attachments/', {
+                'model': modele, 'id': fiche.pk,
+                'file': SimpleUploadedFile('terrain.jpg', b'abc', 'image/jpeg')}, format='multipart').status_code
+
+    def test_dt40_qui_voit_la_fiche_y_ajoute_une_photo(self):
+        self.lead.owner = tech = self.compte('Technicien')
+        self.lead.save(update_fields=['owner'])
+        self.chantier.technicien_responsable = tech
+        self.chantier.save(update_fields=['technicien_responsable'])
+        self.assertEqual(self.deposer(tech, self.chantier, 'installations.installation'), 201)
+        self.assertIn('terrain.jpg', [p['nom'] for p in self.pieces(
+            self.chantier, 'installations.installation', tech)])
+        self.assertEqual(self.deposer(self.compte('Viewer'), self.chantier, 'installations.installation'), 201)
+        # Sans la fiche, rien : ni l'autre société, ni un module hors du rôle.
+        self.assertEqual(self.deposer(self.voisin, self.chantier, 'installations.installation'), 404)
+        self.assertEqual(self.deposer(self.compte('Magasinier'), self.lead, 'crm.lead'), 404)
+
+    def test_dt40_seuls_les_responsables_envoient_un_lien(self):
+        doc = self.classer('plan.pdf', self.co)
+        for nom, attendu in (
+                ('Technicien', 403), ('Commercial', 403), ('Viewer', 403), ('Technicien responsable', 201),
+                ('Commercial responsable', 201), ('Directeur', 201)):
+            api = auth(self.compte(nom))
+            self.assertEqual(
+                api.post(f'{BASE}partages/', {'document': doc.pk}, format='json').status_code, attendu, nom)
+            self.assertEqual(api.post(
+                f'{BASE}depots-publics/', {'folder': doc.folder_id}, format='json').status_code, attendu, nom)
+
+    def test_dt37_retirer_de_la_fiche_garde_le_document(self):
+        doc = self.classer('contrat.pdf', self.co)
+        api = auth(self.chef)
+        corps = {'document': doc.pk, 'model': 'crm.client', 'id': self.client_crm.pk}
+        self.assertEqual(api.post(f'{BASE}liens/', corps, format='json').status_code, 201)
+        ligne = next(p for p in self.pieces(self.client_crm, 'crm.client') if p['nom'] == 'contrat.pdf')
+        self.assertIsNone(ligne['origine'])
+        self.assertEqual(api.delete(f"{BASE}liens/{ligne['lien']}/").status_code, 204)
+        self.assertNotIn('contrat.pdf', [p['nom'] for p in self.pieces(self.client_crm, 'crm.client')])
+        self.assertEqual(api.get(f'{BASE}documents/{doc.pk}/').status_code, 200)
+
+    def test_dt35_fiche_absente_ou_non_precisee(self):
+        api = auth(self.chef)
+        self.assertEqual(api.get(f'{BASE}pieces/', {'model': 'crm.client', 'id': 999999}).status_code, 404)
+        self.assertEqual(api.get(f'{BASE}pieces/').status_code, 400)

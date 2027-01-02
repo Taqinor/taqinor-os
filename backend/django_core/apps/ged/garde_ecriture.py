@@ -7,6 +7,7 @@ qui modifient un document exigent l'ACL d'écriture
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from . import selectors
+from .liens import fin_de_lien
 
 #: Actions de ``DocumentViewSet`` soumises à l'ACL d'écriture (ASEC59).
 ACTIONS_ECRITURE_ASEC59 = (
@@ -38,6 +39,15 @@ class LienEcritureMixin:
         super().perform_destroy(instance)
 
 
+def gardes_d_un_lien_client(action):
+    """DT-40 (D-PP-20) — un lien qui sort de la société (partage, dépôt) part
+    d'un responsable ou de la direction ; le couper reste ouvert à qui gère."""
+    from authentication.permissions import IsAdminOrResponsableTier, IsResponsableOrAdmin
+    if action in ('create', 'update', 'partial_update'):
+        return [IsResponsableOrAdmin(), IsAdminOrResponsableTier()]
+    return [IsResponsableOrAdmin()]
+
+
 class PartageEcritureMixin:
     """Partage public : document visible (404) puis écriture (403).
     company + created_by posés côté serveur (jamais du corps) ; le document
@@ -48,7 +58,8 @@ class PartageEcritureMixin:
                         self.request.user, visible=True)
         serializer.save(
             company=self.request.user.company,
-            created_by=self.request.user)
+            created_by=self.request.user,
+            expires_at=fin_de_lien(serializer.validated_data.get('expires_at')))
 
     def perform_update(self, serializer):
         exiger_ecriture(serializer.validated_data.get(

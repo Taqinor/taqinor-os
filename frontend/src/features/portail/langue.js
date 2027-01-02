@@ -25,12 +25,60 @@ const CHROME = {
     deconnexion: 'Se déconnecter',
     navigation: 'Navigation du portail',
     langue: 'Langue',
+    motDePasse: 'Mon mot de passe',
   },
   ar: {
     deconnexion: 'تسجيل الخروج',
     navigation: 'تصفح البوابة',
     langue: 'اللغة',
+    motDePasse: 'كلمة المرور',
   },
+}
+
+/* PT-09 — page publique d'invitation (hors coquille) : toutes ses phrases. Les
+   refus du serveur (politique du mot de passe) restent en français. */
+const INVITATION = {
+  fr: {
+    titre: 'Rejoindre l’espace client',
+    incomplet: 'Ce lien d’invitation est incomplet. Ouvrez-le depuis l’e-mail reçu.',
+    verification: 'Vérification de votre invitation…',
+    mort: 'Ce lien d’invitation n’est plus valable : il a expiré, a déjà servi ou a été retiré.',
+    suite: 'Demandez une nouvelle invitation à la personne qui vous a invité.',
+    dejaCompte: 'Vous avez déjà créé votre compte ? Connectez-vous.',
+    panne: 'La vérification n’a pas abouti. Votre connexion est peut-être coupée.',
+    reessayer: 'Réessayer',
+    consigne: 'Choisissez le mot de passe de votre compte.',
+    motDePasse: 'Mot de passe',
+    confirmation: 'Confirmez le mot de passe',
+    differents: 'Les deux mots de passe ne correspondent pas.',
+    creer: 'Créer mon compte',
+    cree: 'Compte créé — vous pouvez maintenant vous connecter.',
+    echec: 'L’invitation n’a pas pu être acceptée.',
+    connexion: 'Se connecter',
+  },
+  ar: {
+    titre: 'الانضمام إلى فضاء الزبون',
+    incomplet: 'رابط الدعوة غير كامل. افتحه من البريد الإلكتروني الذي توصلت به.',
+    verification: 'جارٍ التحقق من دعوتك…',
+    mort: 'رابط الدعوة لم يعد صالحًا: انتهت مدته أو سبق استعماله أو تم سحبه.',
+    suite: 'اطلب دعوة جديدة من الشخص الذي دعاك.',
+    dejaCompte: 'هل سبق أن أنشأت حسابك؟ سجّل الدخول.',
+    panne: 'تعذر التحقق. ربما انقطع الاتصال بالإنترنت.',
+    reessayer: 'إعادة المحاولة',
+    consigne: 'اختر كلمة المرور لحسابك.',
+    motDePasse: 'كلمة المرور',
+    confirmation: 'تأكيد كلمة المرور',
+    differents: 'كلمتا المرور غير متطابقتين.',
+    creer: 'إنشاء حسابي',
+    cree: 'تم إنشاء الحساب. يمكنك الآن تسجيل الدخول.',
+    echec: 'تعذر قبول الدعوة.',
+    connexion: 'تسجيل الدخول',
+  },
+}
+
+/** Phrase de la page d'invitation dans `langue`, repli français. */
+export function phraseInvitation(langue, cle) {
+  return INVITATION[langue]?.[cle] || INVITATION[LANGUE_PAR_DEFAUT][cle] || ''
 }
 
 /** Chaîne de chrome dans `langue`, repli français. */

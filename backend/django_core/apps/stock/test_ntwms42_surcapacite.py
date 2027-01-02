@@ -110,7 +110,7 @@ class Ntwms42TacheTests(Ntwms42Base):
         self.assertEqual(resultat.get(self.company.id), 1)
         self.assertTrue(Notification.objects.filter(
             company=self.company,
-            link__startswith=f'stock-surcapacite-{self.company.id}-',
+            link=f'stock-surcapacite-{self.company.id}',
         ).exists())
 
     def _destinataires_surcapacite(self):
@@ -118,7 +118,7 @@ class Ntwms42TacheTests(Ntwms42Base):
 
         return set(Notification.objects.filter(
             company=self.company,
-            link__startswith=f'stock-surcapacite-{self.company.id}-',
+            link=f'stock-surcapacite-{self.company.id}',
         ).values_list('recipient__username', flat=True))
 
     def test_regle_stock_low_respectee(self):

@@ -22,6 +22,8 @@ const { apiMock, rolesApiMock, compteMock } = vi.hoisted(() => ({
 }))
 vi.mock('../../api/axios', () => ({ default: apiMock }))
 vi.mock('../../api/rolesApi', () => ({ default: rolesApiMock }))
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }))
+vi.mock('react-router-dom', async (importer) => ({ ...(await importer()), useNavigate: () => navigateMock }))
 
 // useSelector → username courant (sert à masquer la suppression de soi-même).
 vi.mock('react-redux', () => ({
@@ -468,6 +470,7 @@ describe('UsersManagement — DataTable (J145)', () => {
 
   it('VX104 — création SANS superviseur affiche un toast de rappel avec lien', async () => {
     const messageSpy = vi.spyOn(toast, 'message')
+    apiMock.post.mockResolvedValueOnce({ data: { id: 41 } })
     const user = userEvent.setup()
     renderPage()
     await screen.findAllByText('sami')
@@ -489,6 +492,8 @@ describe('UsersManagement — DataTable (J145)', () => {
       description: 'Pensez à définir son responsable direct.',
       action: expect.objectContaining({ label: 'Ouvrir sa fiche' }),
     })))
+    messageSpy.mock.calls[0][1].action.onClick()
+    expect(navigateMock).toHaveBeenCalledWith('/admin/users?compte=41')
     messageSpy.mockRestore()
   })
 
