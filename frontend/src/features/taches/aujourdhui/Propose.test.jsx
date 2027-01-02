@@ -62,6 +62,14 @@ describe('TCH78 — Proposé pour aujourd\'hui', () => {
     expect(within(bloc).queryByRole('checkbox', { name: /Essentielle/ })).toBeNull()
   })
 
+  it('jour non travaillé : la liste seule, ni « Garder ces 3 » ni « 1 sur 5 »', async () => {
+    servir({ ...journee(), jour_ouvre: false })
+    monter()
+    await screen.findByText('Déclaration TVA')
+    expect(within(proposé()).queryByRole('button', { name: 'Garder ces 3' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Détail de la journée/ })).toHaveTextContent(/^1 faite$/)
+  })
+
   it('la prochaine action d\'un projet de priorité haute : « En tête : priorité haute. »', async () => {
     const d = journee()
     d.propose.pour_objectif = [d.propose.pour_objectif[2]]

@@ -743,6 +743,36 @@ def fenetre_de_travail(company, jour):
     return Fenetre(datetime.time.fromisoformat(connue[0]), datetime.time.fromisoformat(connue[1]))
 
 
+def appels_du_ramadan(company, ouvres):
+    """PT-12 : `{jour: {"debut","fin"}}` des jours ouvrés `ouvres` qui tombent dans le Ramadan SAISI par la société — la
+    fenêtre d'appels de `crm.horaires`, la même tout le mois. Vide sans dates saisies. UNE lecture (le profil), quel que
+    soit le nombre de jours, gardée 15 minutes comme `fenetre_de_travail` ; un jour fermé n'a pas de fenêtre."""
+    from django.core.cache import cache
+    if not ouvres:
+        return {}
+    cle = f'taches:ramadan:{getattr(company, "pk", None)}:{min(ouvres).isoformat()}:{max(ouvres).isoformat()}'
+    connus = cache.get(cle)
+    if connus is None:
+        connus = _ramadan_lu(company, ouvres)
+        cache.set(cle, connus, FENETRE_CACHE_SECONDES)
+    return connus
+
+
+def _ramadan_lu(company, ouvres):
+    try:
+        from apps.crm import horaires  # module pur, lu comme le fait notifications.selectors
+        with horaires.cache_local():
+            jours = sorted(jour for jour in ouvres if horaires.est_en_ramadan(jour, company))
+            plage = horaires.fenetre_du_jour(jours[0], company) if jours else None
+    except Exception:  # noqa: BLE001 — horaires illisibles : rien de grisé, jamais une erreur
+        logger.warning('taches : Ramadan illisible (société %s)', getattr(company, 'pk', '?'), exc_info=True)
+        return {}
+    if not plage:
+        return {}
+    forme = {'debut': plage[0].strftime('%H:%M'), 'fin': plage[1].strftime('%H:%M')}
+    return {jour: forme for jour in jours}
+
+
 def _fenetre_lue(company, jour):
     """`crm.horaires.fenetre_du_jour` (la fenêtre des messages que lit aussi `notifications`) ;
     repli 08:30-19:00 de `notifications.selectors`."""

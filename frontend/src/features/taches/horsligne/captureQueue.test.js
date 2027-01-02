@@ -159,6 +159,16 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
     expect(op.serverError).toContain('Serveur indisponible')
   })
 
+  it('PT-21 — la coche part avec son âge : le serveur la compte pour son jour', async () => {
+    await enfilerCoche(41)
+    const maintenant = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 12 * 3600 * 1000)
+    await rejouerFile(file)
+    maintenant.mockRestore()
+    const { il_y_a: age } = api.terminerTache.mock.calls[0][1]
+    expect(age).toBeGreaterThanOrEqual(12 * 3600)
+    expect(age).toBeLessThan(12 * 3600 + 60)
+  })
+
   it('un ajout refusé n\'arrête pas la suite : le même rejeu envoie aussi la coche', async () => {
     api.saisieRapide.mockRejectedValue(erreurHttp(400, { detail: 'Refus.' }))
     await enfilerAjout([LIGNE])

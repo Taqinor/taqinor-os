@@ -28,6 +28,7 @@ from apps.taches.serializers.saisie import (
     ElementChecklistEntreeSerializer, EtiquetteEntreeSerializer, EtiquettePatchSerializer, forme_etiquette,
     forme_vue, lire_corps, LotEntreeSerializer, PlanifierEntreeSerializer,
     ProprietaireEntreeSerializer, RappelEntreeSerializer, RecurrenceEntreeSerializer,
+    TerminerEntreeSerializer,
     ReordonnerElementEntreeSerializer, ReordonnerEntreeSerializer, RepeterEntreeSerializer, calculs_du_plan,
     reponse_ecrite,
     reponse_etiquette, reponse_gestes, reponse_recherche, reponse_supprimees, reponse_vue, TacheCreationSerializer,
@@ -284,11 +285,11 @@ class TacheTerminerVue(APIView):
     permission_classes = PERMISSIONS
     parser_classes = PARSEURS
 
-    @extend_schema(request=ProprietaireEntreeSerializer, responses=ECRITE_AVEC_COMPTE)
+    @extend_schema(request=TerminerEntreeSerializer, responses=ECRITE_AVEC_COMPTE)
     def post(self, request, id):
-        donnees = lire_corps(ProprietaireEntreeSerializer, request.data)
+        donnees = lire_corps(TerminerEntreeSerializer, request.data)
         verifier_proprietaire(request.user, donnees.get('proprietaire_attendu'))
-        return _reponse(request, terminer_tache(request.user, id))
+        return _reponse(request, terminer_tache(request.user, id, il_y_a=donnees.get('il_y_a') or 0))
 
 
 class TacheRouvrirVue(APIView):

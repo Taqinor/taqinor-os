@@ -1,0 +1,150 @@
+"""PT-18 — « toutes les suivantes » : la règle prend le jour de l'occurrence déplacée (`suivre_l_ouverte`)."""
+import datetime
+
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.taches.models.taches import RegleRecurrence, Tache
+from apps.taches.moteur.recurrence import prochaine_occurrence, regle_deplacee
+from apps.taches.tests import fabriques
+
+URL = '/api/django/taches/'
+
+
+def d(mois, jour, annee=2027):
+    return datetime.date(annee, mois, jour)
+
+
+def regle(frequence, debut, **champs):
+    return RegleRecurrence(frequence=frequence, date_debut=debut, **{'intervalle': 1, **champs})
+
+
+class RegleDeplaceeTests(SimpleTestCase):
+    def change(self, r, de, vers, attendu, suivante):
+        """Les champs changés, puis la date qui suit vraiment l'occurrence déplacée."""
+        change = regle_deplacee(r, de, vers)
+        self.assertEqual(change, attendu)
+        for champ, valeur in change.items():
+            setattr(r, champ, valeur)
+        self.assertEqual(prochaine_occurrence(r, vers, vers), suivante)
+
+    def test_hebdo_le_nouveau_jour_remplace_l_ancien_et_lui_seul(self):
+        # 04/01/2027 = lundi
+        self.change(regle('hebdo', d(1, 4), jours_semaine='1000000'), d(1, 11), d(1, 12),
+                    {'jours_semaine': '0100000'}, d(1, 19))
+        self.change(regle('hebdo', d(1, 4), jours_semaine='1001000'), d(1, 11), d(1, 12),
+                    {'jours_semaine': '0101000'}, d(1, 14))
+        self.change(regle('hebdo', d(1, 4), jours_semaine='0000000'), d(1, 11), d(1, 13),
+                    {'jours_semaine': '0010000'}, d(1, 20))
+
+    def test_hebdo_un_jour_deja_dans_la_serie_ne_change_rien(self):
+        self.change(regle('hebdo', d(1, 4), jours_semaine='1001000'), d(1, 11), d(1, 14), {}, d(1, 18))
+
+    def test_une_semaine_sur_deux_repart_de_la_semaine_choisie(self):
+        self.change(regle('hebdo', d(1, 4), intervalle=2, jours_semaine='1000000'), d(1, 18), d(1, 25),
+                    {'date_debut': d(1, 25)}, d(2, 8))
+
+    def test_mensuel_garde_sa_forme(self):
+        self.change(regle('mensuel', d(1, 5), jour_du_mois=5), d(2, 5), d(2, 8), {'jour_du_mois': 8}, d(3, 8))
+        self.change(regle('mensuel', d(1, 5)), d(2, 5), d(2, 8), {'jour_du_mois': 8}, d(3, 8))
+        # premier lundi → deuxième mercredi ; dernier vendredi → dernier jeudi ; un 5e mardi = « le dernier »
+        self.change(regle('mensuel', d(1, 4), rang_dans_mois=1, jours_semaine='1000000'), d(2, 1), d(2, 10),
+                    {'rang_dans_mois': 2, 'jours_semaine': '0010000'}, d(3, 10))
+        self.change(regle('mensuel', d(1, 29), rang_dans_mois=-1, jours_semaine='0000100'), d(2, 26), d(2, 25),
+                    {'jours_semaine': '0001000'}, d(3, 25))
+        self.change(regle('mensuel', d(1, 4), rang_dans_mois=4, jours_semaine='1000000'), d(3, 22), d(3, 30),
+                    {'rang_dans_mois': -1, 'jours_semaine': '0100000'}, d(4, 27))
+
+    def test_mensuel_le_dernier_jour_et_tous_les_n_mois(self):
+        self.change(regle('mensuel', d(1, 31), jour_du_mois=-1), d(1, 31), d(2, 28), {}, d(3, 31))
+        self.change(regle('mensuel', d(1, 5), intervalle=3, jour_du_mois=5), d(4, 5), d(5, 3),
+                    {'jour_du_mois': 3, 'date_debut': d(5, 3)}, d(8, 3))
+
+    def test_annuel_et_tous_les_n_jours_repartent_du_jour_choisi(self):
+        self.change(regle('annuel', d(1, 15)), d(1, 15), d(1, 20), {'date_debut': d(1, 20)}, d(1, 20, 2028))
+        self.change(regle('quotidien', d(1, 1), intervalle=3), d(1, 7), d(1, 8), {'date_debut': d(1, 8)}, d(1, 11))
+
+    def test_ce_qui_ne_se_deplace_pas(self):
+        for r in (regle('jours_ouvres', d(1, 4)), regle('mensuel', d(1, 4), mode='apres_fait')):
+            self.assertEqual(regle_deplacee(r, d(1, 11), d(1, 12)), {})
+        # jamais un départ après la fin de la série : elle s'arrête avec cette occurrence
+        fin = regle('quotidien', d(1, 1), intervalle=3, date_fin=d(1, 9))
+        self.change(fin, d(1, 7), d(1, 10), {}, None)
+
+
+class SuivreLOuverteTests(TestCase):
+    def setUp(self):
+        self.u = fabriques.compte(fabriques.societe('serie'))
+        self.client_ = APIClient()
+        self.client_.force_authenticate(self.u)
+        self.j = timezone.localdate()
+
+    def le(self, jours):
+        return self.j + datetime.timedelta(days=jours)
+
+    def occurrence(self, r, jour, **champs):
+        return fabriques.tache(self.u, recurrence=r, occurrence_du=jour, jour_prevu=jour, **champs)
+
+    def serie(self, **champs):
+        r = regle('quotidien', self.le(-6), intervalle=3, **champs)
+        r.company_id, r.proprietaire = self.u.company_id, self.u
+        r.save()
+        for jours in (-6, -3):
+            self.occurrence(r, self.le(jours), statut='fait')
+        return r, self.occurrence(r, self.j)
+
+    def post(self, chemin, corps=None):
+        return self.client_.post(URL + chemin, corps or {}, format='json')
+
+    def deplacer(self, tache, jour):
+        tache.refresh_from_db()
+        reponse = self.post(f'taches/{tache.pk}/planifier/', {
+            'jour_prevu': jour.isoformat(), 'moment': '', 'quelque_jour': False, 'lock_version': tache.lock_version})
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return reponse.json()
+
+    def suivre(self, r):
+        reponse = self.client_.patch(f'{URL}recurrences/{r.pk}/', {'suivre_l_ouverte': True}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return reponse.json()
+
+    def suivante(self, tache):
+        return self.post(f'taches/{tache.pk}/terminer/').json()['suivante']
+
+    def test_sans_repondre_seule_celle_ci_bouge(self):
+        r, tache = self.serie()
+        self.deplacer(tache, self.le(1))
+        self.assertEqual(self.suivante(tache)['jour_prevu'], self.le(3).isoformat())
+
+    def test_toutes_les_suivantes_partent_du_nouveau_jour(self):
+        r, tache = self.serie()
+        self.deplacer(tache, self.le(1))
+        self.assertIsNotNone(self.suivre(r)['geste_id'])
+        self.assertEqual(self.suivante(tache)['jour_prevu'], self.le(4).isoformat())
+
+    def test_n_fois_garde_son_compte(self):
+        r, tache = self.serie(fin_apres=4)  # deux faites, celle-ci, une encore
+        self.deplacer(tache, self.le(1))
+        self.suivre(r)
+        r.refresh_from_db()
+        self.assertEqual(r.fin_apres, 2)
+        suivante = self.suivante(tache)
+        self.assertEqual(suivante['jour_prevu'], self.le(4).isoformat())
+        self.assertIsNone(self.suivante(Tache.objects.get(pk=suivante['id'])))
+
+    def test_annuler_remet_la_regle_et_la_date_de_serie(self):
+        r, tache = self.serie(fin_apres=4)
+        self.deplacer(tache, self.le(1))
+        geste = self.suivre(r)['geste_id']
+        retour = self.post(f'gestes/{geste}/annuler/')
+        self.assertEqual((retour.status_code, retour.json()['conflits']), (200, []))
+        r.refresh_from_db()
+        tache.refresh_from_db()
+        self.assertEqual((r.date_debut, r.fin_apres, tache.occurrence_du), (self.le(-6), 4, self.j))
+
+    def test_la_regle_d_un_autre_est_introuvable(self):
+        r, _ = self.serie()
+        voisin = APIClient()
+        voisin.force_authenticate(fabriques.compte(self.u.company, nom='voisin'))
+        self.assertEqual(voisin.patch(f'{URL}recurrences/{r.pk}/', {'suivre_l_ouverte': True}).status_code, 404)

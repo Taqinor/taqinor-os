@@ -1,0 +1,20 @@
+{
+  "endpoint": "GET /api/django/taches/journee/hors-ligne/",
+  "pourquoi": "PT-19 : notes et check-lists des tâches du jour et du lendemain, gardées sur l'appareil pour se lire sans réseau. Consommateur : fiche hors ligne.",
+  "exemple": {
+    "jour": "2026-11-17",
+    "taches": [
+      {
+        "id": 12,
+        "notes": "Code du portail : demander au gardien",
+        "elements_checklist": [
+          {
+            "id": 5,
+            "libelle": "Harnais",
+            "fait": false
+          }
+        ]
+      }
+    ]
+  }
+}

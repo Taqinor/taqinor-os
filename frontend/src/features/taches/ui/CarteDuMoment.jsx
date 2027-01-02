@@ -135,18 +135,43 @@ function CarteRetour({ proposition, onRepondre, desactive }) {
   )
 }
 
-function CarteGarder({ donnees, prevues, onGarder, desactive }) {
+/** Accord du 02/01/2027 (point 3) — pourquoi « Garder ces 9 » quand l'objectif est 5 : « 5 pour ton objectif, 4 qui
+ *  pressent » ; objectif déjà couvert par les tâches prévues : tout ce qui est proposé presse. */
+function pourquoiCesTaches(n, objectif, prevues) {
+  if (!objectif) return n > 1 ? 'les plus utiles maintenant' : 'la plus utile maintenant'
+  const pourObjectif = Math.max(0, objectif - prevues)
+  if (n <= pourObjectif) return `pour atteindre ton objectif de ${objectif} tâche${objectif > 1 ? 's' : ''}`
+  const pressent = `${n - pourObjectif} qui ${n - pourObjectif > 1 ? 'pressent' : 'presse'}`
+  return pourObjectif ? `${pourObjectif} pour ton objectif, ${pressent}` : `${pressent}, en plus de ton objectif`
+}
+
+function CarteGarder({ donnees, prevues, onGarder, onAlleger, desactive }) {
   const n = Number(donnees.n) || 0
-  const couvert = prevues >= donnees.objectif // la journée suffit déjà : seul ce qui presse est proposé
+  const garder = n >= 2 ? `Garder ces ${n}` : 'Garder celle-ci'
+  // point 4 — « 8 h pour 2 h de libre » : alléger d'abord, garder tout ensuite
+  if (donnees.trop) {
+    const { minutes, disponible_minutes: dispo } = donnees.trop
+    return (
+      <div className="moment trop" role="region" aria-label="Proposé pour aujourd'hui">
+        <div className="moment-texte">
+          <b>{n >= 2 ? `${n} tâches proposées` : '1 tâche proposée'}</b>
+          <span>{`${duree(minutes)} pour ${duree(dispo) || '0 min'} de libre`}</span>
+        </div>
+        <div className="carte-actions">
+          <button type="button" className="bouton second" aria-disabled={desactive || undefined} onClick={onAlleger}>Alléger ma journée</button>
+          <button type="button" className="bouton discret" aria-disabled={desactive || undefined} onClick={onGarder}>{garder}</button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="moment" role="region" aria-label="Proposé pour aujourd'hui">
       <div className="moment-texte">
         <b>{n >= 2 ? `${n} tâches proposées` : '1 tâche proposée'}</b>
-        {/* F6 — l'urgent passe en entier : au-delà de l'objectif (ou l'objectif déjà couvert), « pour atteindre » se contredit */}
-        <span>{`${n > donnees.objectif || couvert ? 'ton objectif du jour :' : 'pour atteindre ton objectif de'} ${donnees.objectif} tâche${donnees.objectif > 1 ? 's' : ''}`}</span>
+        <span>{pourquoiCesTaches(n, donnees.objectif, prevues)}</span>
       </div>
       <button type="button" className="bouton second" aria-disabled={desactive || undefined} onClick={onGarder}>
-        {n >= 2 ? `Garder ces ${n}` : 'Garder celle-ci'}
+        {garder}
       </button>
     </div>
   )
@@ -283,7 +308,7 @@ export default function CarteDuMoment({
       />
     )
   }
-  if (type === 'garder') return <CarteGarder donnees={carte.donnees ?? {}} prevues={prevues} onGarder={prise(onGarder)} desactive={desactive} />
+  if (type === 'garder') return <CarteGarder donnees={carte.donnees ?? {}} prevues={prevues} onGarder={prise(onGarder)} onAlleger={prise(() => onAlleger({ matin: true }))} desactive={desactive} />
   // R4-04 — après « Bilan enregistré », plus jamais « Alléger » (même si une lecture d'avant le servait encore)
   if (type === 'alleger' && !ecartee('alleger') && !bilanFait) {
     const servies = Number(carte.donnees?.faites) || 0
@@ -292,7 +317,7 @@ export default function CarteDuMoment({
         etiquette="Alléger ma journée"
         texte={texteAlleger({ faites: Number.isFinite(faites) ? faites : servies, objectif, maintenant, charge })}
         actions={[
-          { libelle: 'Alléger ma journée', principal: true, onClick: prise(onAlleger), desactive },
+          { libelle: 'Alléger ma journée', principal: true, onClick: prise(() => onAlleger()), desactive },
           { libelle: 'Pas maintenant', onClick: () => ecarter('alleger') },
         ]}
       />

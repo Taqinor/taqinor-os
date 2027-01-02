@@ -10,6 +10,7 @@ import { MESSAGE_EN_FILE, enfilerReport } from '../horsligne/captureQueue'
 import { estEnLigne } from '../lib/enLigne'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { signalerEcrite } from '../lib/fiche'
+import { demanderSerie } from '../lib/serie'
 import { annulerEtRecaler, refusPerime, versionDe, versionVue, versionsVues } from '../lib/versions'
 import { corpsQuand, quandAffiche, aujourdhuiIso, heureDuConflit, jourCourt, jourNomme } from '../lib/textes'
 import SelecteurQuand, { ajouterJours } from './SelecteurQuand'
@@ -180,7 +181,7 @@ export function useActionsLigne({
     if (perime) signalerEcrite() // CONC — l'écran se relit
   }, [])
 
-  const planifier = useCallback(async (item, quand, message, lockVersion = item.lock_version) => {
+  const planifier = useCallback(async (item, quand, message, lockVersion = item.lock_version, serie = false) => {
     const corps = { ...corpsQuand(quand), lock_version: lockVersion }
     const vu = pris(quandAffiche(corps, item, aujourdhui), CHAMPS_QUAND)
     if (!estEnLigne()) {
@@ -200,17 +201,15 @@ export function useActionsLigne({
       setConflit(null)
       if (data?.tache?.lock_version != null) rappels.current.maj(item.id, { lock_version: data.tache.lock_version })
       rappels.current.apresEcriture?.(data)
-      proposerAnnuler({
-        message,
-        onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined,
-      })
+      const toast = { message, onAnnuler: data?.geste_id ? () => annuler(data.geste_id, item, defaire) : undefined }
+      if (!serie || !demanderSerie({ tache: data?.tache, avant: item.jour_prevu, toast })) proposerAnnuler(toast)
     } catch (err) {
       const classee = classerErreur(err)
       defaire()
       if (classee.code === 'conflit_version') {
         setConflit({
           heure: heureDuConflit(classee.actuel),
-          onGarder: () => { setConflit(null); relancer.current?.(item, quand, message, classee.lockVersion ?? classee.actuel?.lock_version) },
+          onGarder: () => { setConflit(null); relancer.current?.(item, quand, message, classee.lockVersion ?? classee.actuel?.lock_version, serie) },
           onPrendre: () => { if (classee.actuel) rappels.current.maj(item.id, classee.actuel); setConflit(null) },
         })
         return
@@ -376,7 +375,7 @@ export function useActionsLigne({
             setFeuille(null)
             const message = quand.quelque_jour ? 'Plus tard'
               : quand.jour_prevu ? `Prévue ${jourCourt(quand.jour_prevu, aujourdhui)}` : 'Sans jour'
-            planifier(item, quand, message)
+            planifier(item, quand, message, undefined, true)
           }}
         />
       ),

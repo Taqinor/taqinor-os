@@ -12,6 +12,7 @@ import BandeauConflit from '../ui/BandeauConflit'
 import BarreSelection from '../ui/BarreSelection'
 import BoutonCopilote from '../ui/BoutonCopilote'
 import FeuilleACrans from '../ui/FeuilleACrans'
+import QuestionSerie from '../ui/QuestionSerie'
 import SelecteurProjet from '../ui/SelecteurProjet'
 import { useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { definirProprietaire } from '../../../api/tachesApi'
@@ -562,6 +563,7 @@ export default function CoquilleTaches({
       <FeuilleACrans ouverte={aideTouches} onFermer={() => setAideTouches(false)} titre="Touches de Tâches" cranInitial="85">
         <AideTouches ecran={ecran} />
       </FeuilleACrans>
+      <QuestionSerie />
       <ZoneAnnonces />
       {selecteurProjet ? (
         <FeuilleACrans

@@ -1354,6 +1354,8 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch .moment .bouton {
   flex: none; background: var(--tch-surface);
 }
+.tch .moment.trop { flex-wrap: wrap; row-gap: 8px; }
+.tch .moment.trop .moment-texte { flex: 1 1 220px; }
 .tch .bande-journee {
   display: flex; align-items: center; gap: 8px; max-width: calc(100% - 2 * var(--tch-gouttiere)); width: fit-content;
   min-height: 36px; margin: 18px var(--tch-gouttiere) 0; padding: 0 14px 0 12px; border-radius: var(--tch-rayon-puce);

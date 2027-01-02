@@ -22,6 +22,8 @@ import { annoncer, annulerToast, fermerToast, proposerAnnuler, useEtatGestes } f
 import { useClavierListe } from '../../features/taches/lib/clavierListe'
 import { useCompteTaches, useEnLigne, useRetourReseau } from '../../features/taches/lib/enLigne'
 import { ecrireJournee, lireJournee } from '../../features/taches/horsligne/cacheJournee'
+import { demanderSerie } from '../../features/taches/lib/serie'
+import { rafraichirDetails } from '../../features/taches/horsligne/cacheDetails'
 import { MESSAGE_EN_FILE as TOAST_EN_FILE, abandonner, cocherTache, compteFile, enfilerReport, fileTaches, TYPES as OPS_FILE, useVersionFile } from '../../features/taches/horsligne/captureQueue'
 import { corpsQuand, quandAffiche, accord, aujourdhuiIso, heureDuConflit, jourChome, jourCourt, jourLong, jourNomme } from '../../features/taches/lib/textes'
 import * as client from '../../api/tachesApi'
@@ -139,6 +141,7 @@ function useAujourdhui(tout, userId, societe) {
       poserDonnees(data)
       setErreur(false)
       setDerniere(heureDe(data.maintenant))
+      rafraichirDetails(userId, societe) // PT-19 — notes et check-lists du jour, pour les lire sans réseau
     } catch {
       if (!vivant.current) return
       setErreur(true)
@@ -669,7 +672,7 @@ export default function Aujourdhui() {
    * (« → ven. 20 », « → Sans jour ») et porte ses nouveaux champs : un autre jour ne compte plus dans la journée
    * affichée (« essentiel f/p », gardées — R2-019).
    */
-  const poserJour = useCallback(async (item, quand, message, lockVersion = item.lock_version) => {
+  const poserJour = useCallback(async (item, quand, message, lockVersion = item.lock_version, serie = false) => {
     const cle = cleDe(item)
     const champs = typeof quand === 'string' ? { jour_prevu: quand } : { ...QUAND_VIDE, ...quand }
     const jour = champs.jour_prevu ?? null
@@ -725,13 +728,7 @@ export default function Aujourdhui() {
       const geste = { annule: false }
       poser()
       const envoi = enchainer(cle, () => client.planifierTache(item.id, { ...champs, lock_version: version }))
-      const toast = reste && jour ? proposerAnnuler({
-        // R3-021 — le geste dit ce qui se passe : prévue ce jour-là, mais l'échéance la garde aujourd'hui
-        message: `Prévue ${jourCourt(jour, aujourdhui)} — l'échéance reste aujourd'hui`,
-        libelle: "Repousser l'échéance",
-        apres: null,
-        onAnnuler: () => enchainer(cle, repousser),
-      }) : proposerAnnuler({
+      const annonce = {
         message: reste ? `${message} — l'échéance reste aujourd'hui` : message,
         onAnnuler: async () => {
           geste.annule = true
@@ -746,11 +743,20 @@ export default function Aujourdhui() {
             throw err
           }
         },
-      })
+      }
+      const toast = reste && jour ? proposerAnnuler({
+        // R3-021 — le geste dit ce qui se passe : prévue ce jour-là, mais l'échéance la garde aujourd'hui
+        message: `Prévue ${jourCourt(jour, aujourdhui)} — l'échéance reste aujourd'hui`,
+        libelle: "Repousser l'échéance",
+        apres: null,
+        onAnnuler: () => enchainer(cle, repousser),
+      }) : proposerAnnuler(annonce)
       envoi.then(({ data }) => {
         setConflit(null)
         patcher(cle, (it) => ({ ...it, lock_version: data.tache?.lock_version ?? it.lock_version }))
         if (!geste.annule) poserProgression(data.progression) // `tache_ecrite.progression` : la progression suit sans relire la journée
+        // PT-18 — un jour CHOISI (jamais « Reporter ») demande si la série suit
+        if (serie && !geste.annule) demanderSerie({ tache: data.tache, avant: item.jour_prevu, toast: annonce })
       }, (err) => {
         if (geste.annule) return
         oter()
@@ -897,16 +903,18 @@ export default function Aujourdhui() {
     }
   }, [garde, setDonnees, charger])
 
-  const alleger = useCallback(async (ids) => {
+  const alleger = useCallback(async (ids, proposees = []) => {
     try { garde() } catch { return }
     try {
-      const { data } = await client.alleger({ jour: donnees.jour, garder: ids })
+      const { data } = await client.alleger({ jour: donnees.jour, garder: ids, ...(proposees.length ? { proposees } : {}) })
       setDonnees(data.aujourdhui)
       setFeuille(null)
       setParams((actuels) => { const suite = new URLSearchParams(actuels); suite.delete('ouvrir'); return suite }, { replace: true })
       const n = data.renvoyees?.length ?? 0
       proposerAnnuler({
-        message: `${n} ${n >= 2 ? 'retournées' : 'retournée'} aux projets`,
+        message: proposees.length && ids.length
+          ? accord(ids.length, "prévue aujourd'hui", "prévues aujourd'hui")
+          : `${n} ${n >= 2 ? 'retournées' : 'retournée'} aux projets`,
         onAnnuler: async () => { await client.annulerGeste(data.geste_id); await charger() },
       })
     } catch (err) {
@@ -1113,7 +1121,7 @@ export default function Aujourdhui() {
             setFeuille(null)
             // pour plus tard, la ligne quitte la journée : le geste commun du menu ⋯ (optimiste, Annuler)
             if (quand.quelque_jour) actions.surAction('reserve', feuille.item)
-            else poserJour(feuille.item, quand, messageQuand(quand, jourFeuille, donnees?.prochain_jour_ouvre))
+            else poserJour(feuille.item, quand, messageQuand(quand, jourFeuille, donnees?.prochain_jour_ouvre), undefined, true)
           }}
         />
       ),
@@ -1129,7 +1137,7 @@ export default function Aujourdhui() {
         setFeuille(null)
         setParams((actuels) => { const suite = new URLSearchParams(actuels); suite.delete('ouvrir'); return suite }, { replace: true })
       },
-      children: <FeuilleAlleger donnees={donnees} enLigne={enLigne} onGarder={alleger} />,
+      children: <FeuilleAlleger donnees={donnees} enLigne={enLigne} matin={Boolean(feuille?.matin)} onGarder={alleger} />,
     }
   } else if (feuille?.type === 'lier') {
     laFeuille = {
@@ -1215,7 +1223,7 @@ export default function Aujourdhui() {
           avecAstuce={aDesTaches(donnees)}
           onRepondre={repondre}
           onGarder={() => garder(donnees.propose?.pour_objectif ?? [])}
-          onAlleger={() => ouvrirFeuille('alleger')}
+          onAlleger={(options) => ouvrirFeuille('alleger', options)}
           onBilan={(jourBilan) => ouvrirFeuille('bilan', { jour: jourBilan })}
           bilanFait={Boolean(donnees.plan?.cloture_le)}
           onNaviguer={navigate}

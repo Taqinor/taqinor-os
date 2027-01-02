@@ -238,6 +238,7 @@ class ComplementsTests(unittest.TestCase):
              'tous les 3 jours après fait'),
             (Regle('hebdo', d, jours_semaine=masque(LUN), date_fin=date(2026, 12, 31)),
              "chaque lundi jusqu'au 31/12/2026"),
+            (Regle('hebdo', d, jours_semaine=masque(LUN), fin_apres=5), 'chaque lundi, 5 fois'),
         ]
         for regle, attendu in cas:
             with self.subTest(attendu=attendu):

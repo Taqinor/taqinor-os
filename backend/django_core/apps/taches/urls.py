@@ -1,4 +1,4 @@
-"""Routes de l'app `taches` — les 106 couples méthode × chemin de reference/api.md §3, déclarés ici
+"""Routes de l'app `taches` — les 107 couples méthode × chemin de reference/api.md §3, déclarés ici
 UNE fois (monté par `path('taches/', include('apps.taches.urls'))` en fin de `_APP_URLS`).
 
 Une vue non construite lève `PasEncore` (501) : les tâches de construction remplissent les vues,
@@ -34,6 +34,7 @@ journee_urls = [
     path('journee/alleger/', journee.AllegerVue.as_view(), name='taches-journee-alleger'),
     path('journee/cloture/', journee.ClotureVue.as_view(), name='taches-journee-cloture'),
     path('journee/cloturer/', journee.CloturerVue.as_view(), name='taches-journee-cloturer'),
+    path('journee/hors-ligne/', journee.HorsLigneVue.as_view(), name='taches-journee-hors-ligne'),
     path('agenda/', agenda.AgendaVue.as_view(), name='taches-agenda'),
     path('recherche/', taches.RechercheVue.as_view(), name='taches-recherche'),
 ]

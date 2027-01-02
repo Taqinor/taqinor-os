@@ -171,6 +171,7 @@ def lire_agenda(user, du, au, vue, maintenant_, *, projet_id=None, assistant=Fal
     cles = _ajouter_periode(journee, de_periode, focus)
     travailles = _travailles_de(user, journee.travailles, J, du, au)
     ouvres = set(jours_ouvres_entre(user.company, du, au))
+    ramadan = sel.appels_du_ramadan(user.company, ouvres)
     obligations = sel.obligations_du_jour(user, J) if journee.erp and du <= J <= au else sel.Obligations()
     # « Toute la journée » ne porte que les éléments de l'ERP SANS heure (visites, poses, interventions : textes.md
     # §2, SCENARIO §4) ; « Suivi des relances » est une ligne de Prévu d'Aujourd'hui, jamais une bande d'agenda.
@@ -193,6 +194,8 @@ def lire_agenda(user, du, au, vue, maintenant_, *, projet_id=None, assistant=Fal
         entree['rendez_vous_minutes'] = sel.minutes_de_rendez_vous(user, jour, externes)
         # R2-102 — « faites » = finies CE jour-là (règle C-12), le nombre de Mon rythme ; 0 pour un jour à venir
         entree['faites_nb'] = faites.get(jour, 0)
+        # PT-12 — pendant le Ramadan, l'Agenda grise les heures hors de la fenêtre d'appels ; tout reste possible
+        entree['appels_ramadan'] = ramadan.get(jour)
         # R4-01 — LA charge du jour (`selectors.journee.charge_du_jour`, celle d'Aujourd'hui et du Copilote) : ce qui
         # reste à faire contre la capacité moins les rendez-vous de CE jour ; nulle pour un jour passé (ses faites).
         # Critique serveur n° 5 — chaque jour a SA capacité : 0 un jour non travaillé (calendrier de la société, jours

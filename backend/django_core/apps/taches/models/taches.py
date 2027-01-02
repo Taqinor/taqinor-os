@@ -59,6 +59,7 @@ class RegleRecurrence(StrNeutreMixin, TenantModel):
     mode = models.CharField(max_length=12, choices=ModeRecurrence.choices, default=ModeRecurrence.CALENDRIER)
     date_debut = models.DateField()
     date_fin = models.DateField(null=True, blank=True)
+    fin_apres = models.PositiveSmallIntegerField(null=True, blank=True)
     actif = models.BooleanField(default=True)
 
     class Meta:

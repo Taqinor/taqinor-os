@@ -90,8 +90,8 @@ garde `’`, les accents et la casse), espaces fusionnés en une espace ASCII, b
 | `priorite` | `!!` = 2, `!!!` = 3 ; `p1` = 3, `p2` = 2, `p3` = 1 | idem | `priorite` |
 | `etiquette` | `%mot` (lettre après `%`) | idem | existante (par `cle_nom`), sinon créée |
 | `duree` | N min, N mn, N minutes, ~Nm, ~Nh ; `Nh`/`NhMM` nus si N ≤ 6 (NhMM : N ≤ 4) ; après « pendant / durée » : Nh, NhMM, N heures jusqu'à 16 h ; après « pour » : formes ≤ 6 h | N min, ~30m, N hours ; après « for » : formes ≤ 6 h ; après « during » : jusqu'à 16 h | `estimation_minutes`, borné 5-960 |
-| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
-| `fin_serie` (seulement avec une `recurrence`) | jusqu'au / jusqu'à + date (« chaque lundi jusqu'au 29/03 ») | until / till + date | `date_fin` de la règle (comprise) ; avant la première date de la série : reste du texte + `date_passee` |
+| `recurrence` | tous les [N] jours ; chaque lundi ; tous les lundis [et jeudis] ; toutes les N semaines ; chaque jour ouvré, chaque jour travaillé, en semaine ; chaque mois [le J] ; le J[er] de chaque mois ; tous les N mois ; chaque fin de mois ; chaque premier / deuxième / troisième / quatrième / dernier vendredi ; chaque année ; chaque week-end ; chaque jour sauf dimanche ; une semaine (un lundi, un jour, un mois) sur deux ; chaque trimestre / semestre ; chaque 5 du mois (PT-16, PT-17) ; suffixe « après fait » | every [N] day(s), every monday, every weekday, every N weeks, every month [on the J], on the Jth of every month, every N months, every year ; `every!` = après fait | `RegleRecurrence` (§2) ; 1re occurrence → `jour_prevu` |
+| `fin_serie` (seulement avec une `recurrence`) | jusqu'au / jusqu'à + date (« chaque lundi jusqu'au 29/03 ») ; pendant N jours / semaines / mois ; pendant N fois ; N fois (N ≥ 3, après la répétition, sans « par » derrière) | until / till + date ; for N days / weeks / months ; N times | « N fois » → `fin_apres` ; « pendant N semaines » → `date_fin` = 1re occurrence + N semaines − 1 jour (PT-14) ; sinon `date_fin` de la règle (comprise) ; avant la première date de la série : reste du texte + `date_passee` |
 | `rappel` | rappel [date] [à] heure ; rappelle-moi [date] [à] heure ; [avec un] rappel / rappelle-moi N min (heures) avant (N en chiffres ou en lettres) ; « rappelle-moi » en fin de ligne ; « rappelle-moi de … » en tête | remind [me] [date] at heure ; remind me en fin de ligne | `rappel` (§1.6) |
 
 Ambiguïtés tranchées : « 5/6 » = 5 juin (jamais 6 mai, même en anglais : choix Maroc) ; « 2h » = durée, « à 2h » =
@@ -135,8 +135,9 @@ heure ; « pour / for » + durée = durée, + date ou heure = échéance (« pou
    sans `deux_jour` ; « à partir du / de, dès (le), from, starting » collé devant quitte le titre avec lui ; un
    mensuel sans quantième écrit et un hebdo sans jour de semaine écrit prennent ceux de la date. Une date < J reste du
    texte avec `deux_jour`. « jusqu'au / jusqu'à / until » devant une date en fait la FIN (`fin_serie` → `date_fin`),
-   jamais le départ ; une date précédée de « sauf / hors / except » n'est pas lue (« tous les jours sauf dimanche » :
-   chaque jour, « sauf dimanche » reste dans le titre). « chaque week-end » n'est pas lu (ni « chaque semaine »).
+   jamais le départ ; une date précédée de « sauf / hors / except » n'est pas lue, sauf un jour de semaine juste après
+   « chaque jour » (« chaque jour sauf dimanche », « sauf le week-end » : les autres jours, PT-17). « chaque
+   week-end » = samedi et dimanche (PT-16).
 2. `heure` sans jour : J si heure > maintenant (strictement), sinon J+1 + alerte `heure_passee` ; si le moment
    commence par ce/cet/this/tonight : J, et `heure_passee` si l'heure est passée. Avec un jour venu d'une
    récurrence ou d'un jeton : le jour ne bouge pas ; `heure_passee` si jour = J et heure ≤ maintenant.
@@ -413,10 +414,15 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
 - **`apres_fait`** : depuis la date locale de `fait_le` : + n jours ; + n jours ouvrés ; `hebdo` = premier jour du
   masque ≥ fait + 7n − 6 (IR8) ; + n mois bornés au quantième de `fait_le` (le décalage s'enchaîne : 31/01 → 28/02 →
   28/03) ; + n ans bornés.
-- Au-delà de `date_fin` → `None` et `actif = False`. Une seule occurrence ouverte (invariant 5) ; une manquée reste
+- Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Posé dans la fiche, N compte celle-ci et les suivantes : `date_debut` devient l'occurrence ouverte (PT-15). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
-  recale l'ouverte sur la première date ≥ J. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
+  recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.
+- **« Celle-ci seulement » / « Toutes les suivantes » (PT-18)** : déplacer une occurrence ne touche jamais la règle ;
+  l'écran demande ensuite, seulement si le nouveau jour n'est pas déjà un jour de la série (jamais pour une routine,
+  les jours travaillés, ni « après fait » sans jour fixe ; jamais depuis « Reporter » ou sans réseau). « Toutes » :
+  hebdo = ce jour en remplace UN dans la semaine ; mensuel = même forme (rang + jour, 5e → dernier ; ou quantième) ;
+  annuel et « tous les N » = la série repart de ce jour ; « N fois » garde son compte. « Annuler » remet tout.
 - **Routine** (compte du rythme 0, puce « routine ») ⇔ `frequence ∈ {quotidien, jours_ouvres}` ET `intervalle = 1`.
 
 **Les 26 cas datés (B1-B25 : annexe B d'origine, recalculés exacts par `verif23/recurrence.py`, 25/25 — repris
@@ -507,7 +513,7 @@ activité ERP : `priorite = pmax = 0` ; `n` = jours travaillés d avec J < d ≤
 | — | 52 · 53 | Salon · Jeudi | `quelque_jour` · prévue 19/11 | — | absentes |
 
 Ordres à l'écran : **Prévu** = 12, 101, 15, 42, 43, 44 ; **À revoir** = 40, 50 (`cle_tri`) ; **Proposé**, objectif 5,
-aucune faite, 6 gardées ouvertes : N = 0, mais ce qui presse est toujours montré (IR21) : 41, 7, 20, 21 ; tour : rien.
+aucune faite, 6 gardées ouvertes : N = 0, mais ce qui presse est toujours montré (IR21) : 7, 41, 20, 21 ; tour : rien.
 
 ### 3.4 `proposer_plan(items, J, travailles, objectif, faites, gardees_ouvertes, exclure, inclure, plan) -> PlanPropose`
 
@@ -551,10 +557,10 @@ sans projet triées S1, S2 — 30 tâches. Faites 0, gardées 0 ; N = l'objectif
 
 | N | `pour_objectif` (raison) |
 |---|---|
-| 2 | R1 (`retard`), R2 (`echeance_passee`), A1 (`echeance_proche`) — ce qui presse dépasse N et reste entier |
-| 3 | R1, R2, A1 |
-| 5 | R1, R2, A1, V1 (`prochaine_action`), M2 (`prochaine_action`) |
-| 8 | R1, R2, A1, V1, M2, D3, A2, S1 (tous `prochaine_action`) |
+| 2 | R2 (`echeance_passee`), R1 (`retard`), A1 (`echeance_proche`) — ce qui presse dépasse N et reste entier |
+| 3 | R2, R1, A1 |
+| 5 | R2, R1, A1, V1 (`prochaine_action`), M2 (`prochaine_action`) |
+| 8 | R2, R1, A1, V1, M2, D3, A2, S1 (tous `prochaine_action`) |
 | 13 | … + V2, M3, D4, A3, S2 (`action_suivante`) |
 
 À revoir : R4 (`reportee_3_fois`), R3 (`retard_ancien`). Absentes : Salon (en pause), D1 (pour plus tard), D2 (bloquée), M1
@@ -620,7 +626,7 @@ a une tâche ouverte (A11) : à défaut de toute ligne, Proposé montre au moins
    `echeance_aujourdhui` (R3-002, choix C-13 — rien ne disparaît puis ne revient ; « Repousser l'échéance » =
    `PATCH echeance`).
 5. `jour_prevu < J − 7` ∨ `echeance < J − 7` → `a_decider`, motif `retard_ancien`.
-6. Ce qui presse (`retard`, `echeance_passee`, `echeance_proche`, §3.4) → `propose`, en tête, avec sa `raison`.
+6. Ce qui presse (`echeance_passee`, `retard`, `echeance_proche`, §3.4) → `propose`, en tête, avec sa `raison`.
 7. Candidate du tour des projets (§3.4) → `propose` (`pour_objectif` ou suite dépliée).
 8. Sinon absente (prévue plus tard — visible dans la suite dépliée et l'agenda —, Plus tard, À trier, bloquée…).
 
@@ -639,6 +645,8 @@ famille en échec absente. TT-73 : l'activité AUTOMATIQUE (`auto_relance`) d'un
 n'est pas montrée en plus (`activites_de_la_journee`), sauf si elle est au plan ou si le suivi est illisible. Cocher une activité = `POST records/activities/{id}/done/` (close dans l'ERP, sans
 `geste_id`). « Lier une tâche » (`taches/lier-activite/`) crée une tâche à `activite_origine` et laisse l'activité ouverte
 (invariant 30).
+**Activité passée à un collègue (PT-22, fondateur 02/01/2027, change D-ATCH-8)** : le nouveau titulaire peut la lier ; celui
+qui l'avait garde sa tâche, sans le lien, et rien n'est dit à l'un de l'autre. 409 `deja_lie` : seulement pour SA tâche.
 
 ### 4.3 Ce qui compte comme un report (invariant 4)
 
@@ -676,6 +684,12 @@ lignes de plan (essentielles comprises) sont retirées ; activités ERP, obligat
 `PlanJour.allege_le` est posé (remis à nul par l'annulation du geste) : jusqu'au lendemain, Proposé est **replié et
 vide** (`replie: true`, `places = 0`, A16-N6).
 
+**Le matin** (fondateur, 02/01/2027) : ouvert depuis la carte `garder` qui dit « 8 h pour 2 h de libre », la feuille liste
+aussi les tâches de Proposé (`proposees`), celles dont l'échéance est atteinte cochées d'avance, et compare le total
+coché au temps libre. Gardées : prévues aujourd'hui et plan validé, comme « Garder ces N ». Non gardées : celles qui
+avaient glissé (`jour_prevu` < J, sans échéance ≤ J) retournent à leur projet, sans report ; une échéance n'est jamais
+effacée. Un seul geste, annulable.
+
 ### 4.6 Bilan du soir (`journee/cloture/`, `journee/cloturer/`)
 
 - `restes` = tâches ouvertes d'Essentiel, Prévu, Ce soir ; `a_trancher` = tâches `reportee_3_fois` à `jour_prevu = J` ; activités
@@ -688,7 +702,8 @@ vide** (`replie: true`, `places = 0`, A16-N6).
   (≤ 280). Possible jusqu'à J+1 12:00 (`possible_jusqua`) ; « demain » est relatif au jour clos.
 - Contenu affiché : « N sur OBJECTIF » sur UNE ligne (R3-001, choix C-14 : plus de « gardées faites »), UN constat au plus
   (A14-M4, §6.9). Sauté : rien ne bouge, aucune trace négative. **Bilan d'hier** : `journee/cloture/?jour=` J−1 reste
-  ouvert jusqu'à J 12:00 ; la carte du moment `bilan_hier` le propose si hier a des restes et `cloture_le` est nul.
+  ouvert jusqu'à J 12:00 ; la carte du moment `bilan_hier` le propose si hier a des restes et `cloture_le` est nul. Un reste
+  existait hier : une tâche créée ce matin avec une date passée (liste collée, premier matin) n'en est pas un.
 
 ### 4.7 Passage à minuit
 
@@ -760,7 +775,7 @@ saisie gardé) juste après `retour`, et l'astuce de geste avant la révélation
 | `retour` | carte `retour` du jour non répondue (§4.8) | PROPOSITION |
 | `bilan_hier` | avant 12:00, hier a des restes et le `cloture_le` d'hier est nul | `{"jour"}` |
 | `faire_bilan` | à partir de `heure_soir`, `cloture_le` nul, plan validé ou ≥ 1 faite — R4-02 : il passe AVANT `garder` et `alleger` (le soir d'un jour en retard est celui où il sert le plus) | `{}` |
-| `garder` | rien n'est encore gardé (`planifie_le` nul), le bilan n'est pas fait (`cloture_le` nul) et `pour_objectif` non vide | `{"n","objectif"}` |
+| `garder` | jour travaillé, rien n'est encore gardé (`planifie_le` nul), le bilan n'est pas fait (`cloture_le` nul) et `pour_objectif` non vide ; un jour NON travaillé montre Proposé sans carte, sans « Garder ces N » et sans « sur {objectif} » (fondateur, 02/01/2027) | `{"n","objectif"}`, plus `"trop":{"minutes","disponible_minutes"}` quand la charge proposée dépasse le temps libre : la carte propose alors d'abord « Alléger ma journée » (§4.5) |
 | `alleger` | R4-04 — entre `relance_jour` et `heure_soir` (jamais le soir : le bilan prend la place) ; objectif DIT (`nb` non nul et `source` ≠ `defaut` : jamais le premier jour ni sur l'objectif par défaut, on ne lit pas « 0 sur 5 ») ; ni `allege_le` ni `cloture_le` (jamais après « Bilan enregistré ») ; au moins une tâche qu'Alléger peut renvoyer (gardée ouverte prévue aujourd'hui sans échéance ≤ aujourd'hui, §4.5) ; et la journée est en retard (`faites` < objectif / 2, le seuil de la dérive, §7) OU trop pleine (`progression.charge.deborde_minutes` > 0, §4.9) | `{"faites","prevues"}` |
 | `rythme` | une PROPOSITION ouverte (`proposition_palier`, `derive_tenir`, `garde_taille`, ou un `constat` qui pose une QUESTION — jamais C5) et aucun conseil répondu aujourd'hui | PROPOSITION |
 | `pause` | une carte `pause` non répondue (type de sollicitation mis en pause) et aucun conseil répondu aujourd'hui | PROPOSITION |
@@ -793,9 +808,14 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
   `autre_compte` → op jetée ; tout autre geste est grisé (« Possible une fois connecté ») ; la saisie en cours est
   gardée ; le Copilote dit une phrase. Reporter depuis la fiche part aussi dans la file. App rouverte sans réseau : la
   journée gardée porte ce qui attend (coche comptée, « → lun. 4 »). Au retour, l'écran se relit, même si tout est refusé.
+- **Notes et check-lists sans réseau (PT-19)** : avec la journée, l'appareil garde celles des tâches ouvertes prévues, à
+  rendre ou gardées jusqu'à DEMAIN (200 au plus, relues toutes les 5 min au plus) et celles des 50 dernières fiches
+  lues. Elles se LISENT (aucun champ, aucune case), avec l'heure de lecture ; par compte et société, vidées à la
+  déconnexion ; une tâche confidentielle n'est pas servie à une session d'assistance.
 - **Phrase tapée sans réseau** : « demain », « ce soir », « à 15 h » se lisent au moment où elle a été ÉCRITE, pas à
-  celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche compte
-  le jour où le serveur la reçoit.
+  celui de l'envoi ; le téléphone envoie une durée (`il_y_a`), juste même si son horloge est fausse. Une coche faite
+  sans réseau compte pour SON jour, la veille au plus (PT-21) : hier, même clos, est recompté (faites, essentiels et
+  lignes tenues ; ni l'objectif ni le prévu) ; plus ancienne, elle compte le jour où elle arrive.
 - **Horloge de l'appareil** : `badge/` et `aujourdhui/` rendent `maintenant` ; « aujourd'hui », « demain » et l'heure
   proposée suivent l'heure du serveur, même sur un téléphone mal réglé, en voyage, ou aux fuseaux périmés. Tout est à
   l'heure du Maroc : un rappel de 9 h sonne à 9 h au Maroc, où que soit la personne.
@@ -818,7 +838,7 @@ vit dans Mon rythme (« Ce que j'ai remarqué ») et, une fois, au bilan du soir
 | `sans_prochaine_action` | ≥ 1 ouverte ∧ 0 actionnable ; phrase selon la cause (tout pour plus tard / tout attend / tout bloqué) |
 | `tout_fait` | 0 ouverte ∧ F ≥ 1 → « Tout est fait : terminer le projet ? » |
 | `a_l_arret` | ≥ 1 ouverte ∧ jours travaillés dans ]réf, J] ≥ N ; réf = max(dernier `fait_le` du projet, tous niveaux ; date de `statut_depuis`) ; N = `projet_arret_jours` (10, 5-30) |
-| `echeance_menacee` | `echeance` ∧ ≥ 1 ouverte ∧ un signal : (a) `echeance < J` ; (b) k ouvertes datées (`jour_prevu` ou `echeance`) après elle ; (c) une étape finit après elle ; (d) si « comprendre mon rythme » allumé ET F28 ≥ 5 : besoin = ⌈O × J28 / F28⌉ > reste |
+| `echeance_menacee` | `echeance` ∧ ≥ 1 ouverte ∧ un signal : (a) `echeance < J` ; (b) k ouvertes datées (`jour_prevu` ou `echeance`) après elle ; (c) une étape finit après elle ; (d) si « comprendre mon rythme » allumé ET F28 ≥ 5 : besoin = ⌈O × J28 / F28⌉ > reste ; (e) F28 < 5 et plus d'une ouverte par jour travaillé, aujourd'hui compris (fondateur, 02/01/2027 ; ne lit pas le rythme, donc vrai aussi rythme éteint) |
 | `neglige(projets, faites_14j)` | P actif, ≥ 1 actionnable, `statut_depuis` ≤ J − 14 : négligé ⇔ d(P) = 0 ∧ ∃ Q actif de priorité strictement inférieure avec d(Q) ≥ 1 ; d = tâches du projet faites (tous niveaux) sur 14 jours calendaires ; Q nommé = le plus avancé (d max), égalité → priorité plus haute, puis `rang` |
 | `constat_projets` | « {actifs} projets actifs, {k} ont avancé ces 7 jours » (≥ 1 faite tous niveaux en 7 jours calendaires) ; seuls les projets actifs nés il y a 7 jours ou plus comptent, aucun → constat omis (R3-010) |
 
@@ -833,10 +853,10 @@ m10). Ordre des signaux affichés : `echeance_menacee`, `a_l_arret`, `neglige`, 
 | Projet neuf | créé aujourd'hui, 0 tâche | aucun ; « À planifier » (actif ∧ `planification_le` nul ∧ 0 ouverte) |
 | Neuf resté vide 10 jours | créé 03/11, 0 tâche | aucun (0 ouverte : ni arrêt, ni prochaine action) ; « À planifier » |
 | Neuf avec tâches, rien fait | créé 03/11, 3 ouvertes | `a_l_arret` (10 jours travaillés depuis `statut_depuis`) |
-| 2 tâches | 1 faite le 03/11, 1 ouverte ; F28 = 1 | « 1 sur 2 » ; `a_l_arret` (10) ; signal (d) muet (F28 < 5) |
+| 2 tâches | 1 faite le 03/11, 1 ouverte ; F28 = 1 | « 1 sur 2 » ; `a_l_arret` (10) ; signal (d) muet (F28 < 5), (e) seulement s'il y a une échéance |
 | 2 tâches, férié | idem, 06/11 férié | 9 jours travaillés → pas à l'arrêt |
 | Sans échéance | — | jamais `echeance_menacee` |
-| Échéance tenable ? | F28 8, J28 20, O 12, reste 15 | (d) : besoin 30 > 15 → `echeance_menacee` ; F28 = 4 → (d) absent |
+| Échéance tenable ? | F28 8, J28 20, O 12, reste 15 | (d) : besoin 30 > 15 → `echeance_menacee` ; F28 = 4 → (d) absent, (e) absent (12 ≤ 16) |
 | Retour de congé | dernière faite 30/10, congé 02-13/11, 06/11 férié | 2 jours travaillés (16, 17/11) → pas à l'arrêt |
 | Tout pour plus tard | 2 ouvertes `quelque_jour` | `sans_prochaine_action` (« tout est pour plus tard ») |
 | Tout fait | 5 faites, 0 ouverte | `tout_fait` |
@@ -864,7 +884,8 @@ activités ERP closes par lui ce jour (moins celles qu'une tâche porte, déjà 
 
 Écran Mon rythme (rév. 3.1) : la série montrée (`RYTHME.serie`) est la fenêtre de la proposition, les 10 derniers
 jours TRAVAILLÉS ; un jour férié ou en congé n'y a pas de barre d'objectif (il est nommé sous la trace) ; un jour
-`sans_donnees` a une barre vide. R3-003 (choix C-21) : un jour NON travaillé (`non_ouvre`, `conge`) de la même fenêtre
+`sans_donnees` a une barre vide, qui ne prend la place d'aucun jour évalué (PT-8 : la fenêtre remonte, 12 barres au
+plus) ; la trace ne compte que les jours évalués, comme la proposition. R3-003 (choix C-21) : un jour NON travaillé (`non_ouvre`, `conge`) de la même fenêtre
 où il a fait au moins une chose est servi à sa date avec `hors_objectif: true` (barre grise, le compte de la nuit),
 jamais dans la trace, un bloc ni l'objectif — le calendrier de la société fait foi (§0).
 
@@ -1110,12 +1131,13 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
   projet de plus haute priorité), au plus une fois par projet et par 7 jours (IR13). Deux types dus au même tick :
   `plan_matin` > `relance` > `bilan_soir`/`revue_semaine`, l'autre est sauté.
 - **Ignorée** = non ouverte dans les 3 h et aucun `POST vu/` dans ces 3 h (`vu/` pose `ouvert_le` sur les push du
-  jour encore dans leurs 3 h) ; marquée `ignoree` par la nocturne. **Pause** d'un type après 14 ignorées de suite
+  jour encore dans leurs 3 h) ; marquée `ignoree` par la nocturne. Le plan du matin déjà dit par le récapitulatif de 7 h 30 n'a pas
+  sonné : jamais ignoré (fondateur 02/01/2027). **Pause** d'un type après 14 ignorées de suite
   (`etat_decroissance`) : type ajouté à `pauses_sollicitations` + carte `pause` ; « Le réactiver » le retire ; une
   ouverture remet la série à zéro.
 - **Rotation** : `variante(J.toordinal())` = `% 3` (17/11/2026 → 2).
 - **Liens** (`api.md` §7) : `plan_matin`, `relance` → `/taches/aujourdhui` (la carte du moment y porte Garder ou
-  Alléger) ; `bilan_soir` → `/taches/aujourdhui?ouvrir=bilan` (critique m1) ; `revue_semaine` → `/taches/revue` ; rappel → `/taches/aujourdhui?tache=<id>`
+  Alléger), sauf la relance « projet négligé » → `/taches/projets/<id>` ; `bilan_soir` → `/taches/aujourdhui?ouvrir=bilan` (critique m1) ; `revue_semaine` → `/taches/revue` ; rappel → `/taches/aujourdhui?tache=<id>`
   (fiche avec « Encore 10 min · 1 h · Demain 9 h » en tête) ; test → `/taches/reglages/iphone`.
 - **Rappels posés par l'utilisateur** : hors plafond, à l'heure demandée même hors fenêtre, après l'heure limite et
   en congé (`NOTIFICATIONS_TOUJOURS_IMMEDIATES`) ; groupés par minute ; dus = `jour < J` ou (`jour = J` ∧ `heure ≤`
@@ -1133,7 +1155,8 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
 - **Idempotence** : sollicitation = `get_or_create` du marqueur `IncitationCoach` (unicité `taches_incit_uniq`) +
   `notify` dans la même transaction ; rappel = `UPDATE … WHERE statut='en_attente'` (1 ligne = à moi) puis `notify`
   dans la même transaction. Rejouer le balayage n'envoie rien de plus.
-- **Corps** : des comptes (`textes.md` §3) ; titres seulement si `titres_notifications` ET non confidentielle ; le
+- **Corps** : des comptes (`textes.md` §3) ; titres seulement si `titres_notifications` ET non confidentielle. La cloche
+  nomme toujours une tâche non confidentielle (`notify(phrase=…)`, PT-10), jamais le push ni l'e-mail. Le
   matin ne compte que les tâches du jour (A14-B1) ; `badge` = `compter_journee()` à l'envoi.
 
 ## 8. La confidentialité — `apps/taches/confidentialite.py`
@@ -1158,6 +1181,10 @@ Les phrases composées (explication, santé, constats, revue « attend X », « 
 changement) appellent `nom_pour` pour CHAQUE objet cité, avec l'usage de la route. Hors de l'écran,
 l'explication d'une confidentielle omet le fait « en attente de : {qui} », et le message de geste
 « En attente de : {qui} » d'une confidentielle (`gestes/`) devient « En attente de… » (TCH127).
+- **Chez personne d'autre** (`tests/test_canaux.py`) : aucun titre, même ordinaire, n'arrive chez un autre compte,
+  Administrateur et Directeur compris, par aucun canal : push, récapitulatifs, WhatsApp, cloche, exports, journal,
+  corbeille, et toutes les pages GET de l'ERP sans identifiant. Une session d'assistance (revendication `imp` du jeton)
+  reçoit 403 sur tout le module : c'est l'Administrateur qui l'a autorisée, pas la personne.
 - **Test canari** : un projet confidentiel « Canari-7Q9 » portant une tâche « Canari-X3K », une sous-tâche, et une
   tâche ordinaire bloquée par elle, toutes du jour, avec un rappel dû et `titres_notifications`, `titres_calendrier`,
   `titres_tuile` allumés ; on lit avec l'en-tête assistant `aujourdhui/`, `journee/proposition/`, `recherche/?q=Canari`,
@@ -1412,7 +1439,7 @@ Mon rythme montre les 10 derniers jours travaillés (§6.2) ; textes des maquett
 1. Primauté A1-A18, `critique-finale.md`, `verif-plan-a-blanc.md`, référence rév. 3 ; noms revérifiés par script.
 2. §0.1 : types d'entrée des modules purs (`ItemPur`, `LignePure`, `PlanPur`, `EtatRythme`, `JourCompte`,
    `RendezVousPur`, `Fenetre`, `Analyse`, `PlanPropose`) et fonctions de `saisie/dates_pures.py`.
-3. §3 : Proposé = ce qui presse (retard ≤ 7 j, échéance passée ≤ 7 j, échéance dans 2 jours travaillés) puis tour des
+3. §3 : Proposé = ce qui presse (échéance passée ≤ 7 j, retard ≤ 7 j, échéance dans 2 jours travaillés) puis tour des
    projets par prochaine action ; raisons par ligne ; suite par projet ; où s'applique `cle_tri`.
 4. Nouveau jeu de Proposé (30 tâches, 5 projets + sans projet, N = 2, 3, 5, 8, 13, monopole) ; `cle_tri` 300/300 inchangé.
 5. À revoir = reportées 3 fois, retards de plus de 7 jours, activités ERP en retard.

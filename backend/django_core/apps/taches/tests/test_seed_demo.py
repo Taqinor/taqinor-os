@@ -243,7 +243,8 @@ class ScenarioTests(TestCase):
         self.assertEqual(_titres(forme['a_decider']), list(commande.A_REVOIR))  # S1 : À revoir 2
         self.assertEqual(_titres(forme['en_attente']), ['Poser la structure'])  # En attente 1
         self.assertEqual(forme['carte_du_moment']['type'], 'garder')  # S2 : « Garder ces 3 »
-        self.assertEqual(forme['carte_du_moment']['donnees'], {'n': 3, 'objectif': 5})
+        self.assertEqual(forme['carte_du_moment']['donnees'], {
+            'n': 3, 'objectif': 5, 'trop': {'minutes': 270, 'disponible_minutes': 240}})
         self.assertEqual([i['titre'] for i in forme['journee'] if i['type'] == 'activite'], [commande.ACTIVITE_APPEL])
         # ERR-PLAN 3 / ERR-SCENARIO : la facture d'acompte est l'à-faire d'Activités (échéance ven. 27) que le
         # bandeau convertit (TCH136 étape 5) ; convertie, elle sera PRÉVUE ven. 27 (spec-2 §3.8) : À trier 4 + 1

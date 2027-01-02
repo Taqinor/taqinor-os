@@ -20,6 +20,7 @@ from datetime import date, datetime, time, timedelta
 from apps.taches.choix import AlerteSaisie, Frequence, ModeRecurrence
 from apps.taches.moteur.recurrence import (
     RegleRecurrencePure, libelle_regle, premiere_occurrence)
+from apps.taches.saisie.dates_pures import ajouter_mois_borne
 from apps.taches.saisie.grammaire import (
     _ALT_NOMBRES_LETTRES, CONVERTISSEURS, JOURS_SEMAINE, MOTIFS, TYPES_CAPTURE, Candidat, ContexteSaisie,
     HeureLue, Lu, Motif, _heure_apres, _nombre_ecrit, candidats, choisir, composer_echeances, filtrer_contexte,
@@ -158,7 +159,8 @@ def regle_en_champ(regle):
             'jours_semaine': regle.jours_semaine, 'jour_du_mois': regle.jour_du_mois,
             'rang_dans_mois': regle.rang_dans_mois, 'mode': str(regle.mode),
             'date_debut': regle.date_debut.isoformat(),
-            **({'date_fin': regle.date_fin.isoformat()} if regle.date_fin else {})}
+            **({'date_fin': regle.date_fin.isoformat()} if regle.date_fin else {}),
+            **({'fin_apres': regle.fin_apres} if regle.fin_apres else {})}
 
 
 def _lire_regle(m, ctx, frequence, **champs):
@@ -186,6 +188,44 @@ def conv_rec_hebdo(m, ctx, texte):
     else:
         masque = ''.join('1' if i == ctx.aujourdhui.weekday() else '0' for i in range(7))
     return _lire_regle(m, ctx, Frequence.HEBDO, jours_semaine=masque)
+
+
+def conv_rec_week_end(m, ctx, texte):
+    """PT-16 — « chaque week-end » : samedi et dimanche."""
+    return _lire_regle(m, ctx, Frequence.HEBDO, jours_semaine='0000011')
+
+
+def conv_rec_sauf(m, ctx, texte):
+    """PT-17 — « chaque jour sauf dimanche » : les autres jours de la semaine."""
+    sautes = '0000011' if m.group('we') else _masque_jours(m.group('liste'))
+    if '0' not in sautes:
+        return None
+    return _lire_regle(m, ctx, Frequence.HEBDO, jours_semaine=''.join('0' if c == '1' else '1' for c in sautes))
+
+
+def conv_rec_un_sur(m, ctx, texte):
+    """PT-17 — « une semaine sur deux », « un lundi sur deux », « un jour sur trois »."""
+    n, quoi = _nombre_ecrit(m.group('sur')), m.group('quoi')
+    if not 2 <= n <= INTERVALLE_MAX:
+        return None
+    champs = {'intervalle': n, 'date_debut': ctx.aujourdhui, 'mode': _mode(m)}
+    if quoi == 'jour':
+        regle = RegleRecurrencePure(frequence=Frequence.QUOTIDIEN.value, **champs)
+    elif quoi == 'mois':
+        regle = RegleRecurrencePure(frequence=Frequence.MENSUEL.value, jour_du_mois=ctx.aujourdhui.day, **champs)
+    else:
+        jours = {'semaine': ctx.aujourdhui.weekday()}.get(quoi)
+        masque = ('0000011' if quoi.startswith('week') else _masque_jours(quoi) if jours is None
+                  else ''.join('1' if i == jours else '0' for i in range(7)))
+        regle = RegleRecurrencePure(frequence=Frequence.HEBDO.value, jours_semaine=masque, **champs)
+    return Lu(regle, libelle_regle(regle))
+
+
+def conv_rec_periode(m, ctx, texte):
+    """PT-17 — « chaque trimestre », « chaque semestre » : tous les 3 ou 6 mois."""
+    regle = RegleRecurrencePure(frequence=Frequence.MENSUEL.value, jour_du_mois=ctx.aujourdhui.day, mode=_mode(m),
+                                date_debut=ctx.aujourdhui, intervalle=6 if m.group('p').startswith('s') else 3)
+    return Lu(regle, libelle_regle(regle))
 
 
 def conv_rec_fin_mois(m, ctx, texte):
@@ -219,7 +259,21 @@ def conv_rec_annuel(m, ctx, texte):
     return _lire_regle(m, ctx, Frequence.ANNUEL)
 
 
+def conv_fin_fois(m, ctx, texte):
+    """PT-14 — « pendant 5 fois », « 5 fois » : N occurrences. Seul, un nombre sous 3 dirait « deux fois par jour »."""
+    n = _nombre_ecrit(m.group('n'))
+    return Lu(('fois', n), f'{n} fois') if (1 if m.group('pendant') else 3) <= n <= 999 else None
+
+
+def conv_fin_duree(m, ctx, texte):
+    """PT-14 — « pendant 5 semaines » : lue avec la série, sa fin se compte depuis la première date."""
+    n = _nombre_ecrit(m.group('n'))
+    return Lu((m.group('u')[0], n), '') if 1 <= n <= 999 else None
+
+
 CONVERTISSEURS_ANALYSEUR = {
+    'fin_fois': conv_fin_fois,
+    'fin_duree': conv_fin_duree,
     'quelque_jour': conv_quelque_jour,
     'projet': conv_projet,
     'section': conv_section,
@@ -227,6 +281,10 @@ CONVERTISSEURS_ANALYSEUR = {
     'rec_quotidien': conv_rec_quotidien,
     'rec_jours_ouvres': conv_rec_jours_ouvres,
     'rec_hebdo': conv_rec_hebdo,
+    'rec_week_end': conv_rec_week_end,
+    'rec_sauf': conv_rec_sauf,
+    'rec_un_sur': conv_rec_un_sur,
+    'rec_periode': conv_rec_periode,
     'rec_fin_mois': conv_rec_fin_mois,
     'rec_rang': conv_rec_rang,
     'rec_mensuel': conv_rec_mensuel,
@@ -250,6 +308,11 @@ MOTIFS_ANALYSEUR = (
     _m('projet', _NOM.format('#'), 'projet'),
     _m('section', _NOM.format('/'), 'section'),
     _m('etiquette', _NOM.format('%'), 'etiquette'),
+    # PT-14 : la fin d'une série, lue seulement avec une récurrence (`_avec_bornes_de_serie`)
+    _m('fin_serie', rf'(?<!\w)(?P<pendant>(?:pendant|for)\s+)?(?P<n>\d+|{_ALT_NOMBRES_LETTRES})\s+(?:fois|times)'
+       r'(?!\w|\s+(?:par|a|per|de|sur)\b)', 'fin_fois'),
+    _m('fin_serie', rf'(?<!\w)(?:pendant|durant|for|during)\s+(?P<n>\d+|{_ALT_NOMBRES_LETTRES})\s+'
+       r'(?P<u>jours?|days?|semaines?|weeks?|mois|months?)(?!\w)', 'fin_duree'),
     # récurrence : une famille par motif, un convertisseur par famille
     _m('recurrence', rf'(?<!\w){_EV}\s+(?:(?P<n>\d+)\s+)?(?:jours?|days?)(?!\w)' + _AF,
        'rec_quotidien'),
@@ -259,6 +322,12 @@ MOTIFS_ANALYSEUR = (
     _m('recurrence', rf'(?<!\w){_EV}\s+(?P<liste>{_LISTE})(?!\w)' + _AF, 'rec_hebdo'),
     _m('recurrence', rf'(?<!\w){_EV}\s+(?:(?P<n>\d+)\s+)?(?:semaines?|weeks?)(?![\s-]?end)'
        rf'(?:\s+(?:le|on)\s+(?P<liste>{_LISTE}))?(?!\w)' + _AF, 'rec_hebdo'),
+    _m('recurrence', rf'(?<!\w){_EV}\s+week[\s-]?ends?(?!\w)' + _AF, 'rec_week_end'),
+    _m('recurrence', rf'(?<!\w){_EV}\s+(?:jours?|days?)\s+(?:sauf|hors|except)\s+(?:(?:le|les|on)\s+)?'
+       rf'(?:(?P<we>week[\s-]?ends?)|(?P<liste>{_LISTE}))(?!\w)' + _AF, 'rec_sauf'),
+    _m('recurrence', rf'(?<!\w)une?\s+(?P<quoi>jour|semaine|mois|week[\s-]?end|{_DOW})\s+sur\s+'
+       rf'(?P<sur>\d+|{_ALT_NOMBRES_LETTRES})(?!\w)' + _AF, 'rec_un_sur'),
+    _m('recurrence', rf'(?<!\w){_EV}\s+(?P<p>trimestres?|semestres?|quarters?)(?!\w)' + _AF, 'rec_periode'),
     _m('recurrence', r'(?<!\w)(?:chaque\s+fin\s+de\s+mois|every(?P<bang>!)?\s+end\s+of\s+'
        r'(?:the\s+)?month)(?!\w)' + _AF, 'rec_fin_mois'),
     _m('recurrence', rf'(?<!\w){_EV}\s+(?P<rang>premier|deuxieme|troisieme|quatrieme|dernier'
@@ -270,6 +339,8 @@ MOTIFS_ANALYSEUR = (
     # le quantième écrit avant : « le 1er de chaque mois », « on the 1st of every month »
     _m('recurrence', rf'(?<!\w)(?:(?:on\s+)?the|le)\s+(?P<j>\d{{1,2}})(?:er|st|nd|rd|th)?\s+(?:de|of)\s+{_EV}\s+'
        r'(?:(?P<n>\d+)\s+)?(?:mois|months?)(?!\w)' + _AF, 'rec_mensuel'),
+    # PT-17 : « chaque 5 du mois », « tous les 5 du mois »
+    _m('recurrence', rf'(?<!\w){_EV}\s+(?P<j>\d{{1,2}})(?:er)?\s+(?:du|de\s+chaque)\s+mois(?!\w)' + _AF, 'rec_mensuel'),
     _m('recurrence', r'(?<!\w)(?:chaque\s+(?:annee|an)|tous\s+les\s+(?:(?P<n>\d+)\s+)?ans)(?!\w)'
        + _AF, 'rec_annuel'),
     _m('recurrence', r'(?<!\w)every(?P<bang>!)?\s+(?:(?P<n>\d+)\s+)?years?(?!\w)' + _AF,
@@ -445,8 +516,12 @@ _PREFIXE_SAUF = re.compile(r'(?<!\w)(?:sauf|hors|except)\s+(?:(?:le|les|on)\s+)?
 def _avec_bornes_de_serie(cands, masque):
     """Autour d'une récurrence : « à partir du / de, dès (le), from, starting » collé devant une date part avec elle
     (le départ) ; « jusqu'au / jusqu'à / until » en fait la FIN de la série ; « sauf dimanche » n'est pas une date."""
-    lus = []
+    lus, series = [], [c for c in cands if c.type == 'recurrence']
     for c in cands:
+        if c.type == 'fin_serie':  # « 3 fois » dit AVANT la répétition est « trois fois chaque jour », pas une fin
+            bare = c.valeur[0] == 'fois' and not masque.startswith(('pendant', 'for'), c.debut)
+            lus += [] if bare and c.debut < min(s.debut for s in series) else [c]
+            continue
         if c.type != 'jour' or _PREFIXE_SAUF.search(masque, 0, c.debut):
             lus += [] if c.type == 'jour' else [c]
             continue
@@ -529,6 +604,8 @@ def lire(texte, ctx):
     bases += projets_nommes_en_entier(masque, texte, ctx)
     if any(c.type == 'recurrence' for c in retirer_ignores(bases, ctx.ignorer, texte)):
         bases = _avec_bornes_de_serie(bases, masque)
+    else:
+        bases = [c for c in bases if c.type != 'fin_serie']
     bases = filtrer_contexte(retirer_ignores(bases, ctx.ignorer, texte), masque)
     retenus, doubles = _choisir(bases, _composes(masque, texte, bases, ctx), ctx)
     alertes = list(rejets) + doubles
@@ -751,11 +828,29 @@ def _finir_au_jour_dit(retenus, alertes, ctx):
     fin = next((c for c in retenus if c.type == 'fin_serie'), None)
     if fin is None:
         return retenus
-    bornee = replace(rec.valeur, date_fin=fin.valeur) if rec is not None else None
+    if rec is not None:
+        fin_lue, fin = fin, _fin_chiffree(fin, rec.valeur, ctx)
+        retenus = [fin if c is fin_lue else c for c in retenus]
+    bornee = None
+    if rec is not None:
+        fois = isinstance(fin.valeur, tuple)
+        bornee = replace(rec.valeur, **({'fin_apres': fin.valeur[1]} if fois else {'date_fin': fin.valeur}))
     if bornee is None or premiere_occurrence(bornee, ctx.est_ouvre) is None:
         alertes.append(AlerteSaisie.DATE_PASSEE.value)
         return [c for c in retenus if c is not fin]
     return [replace(c, valeur=bornee) if c is rec else c for c in retenus]
+
+
+def _fin_chiffree(fin, regle, ctx):
+    """« pendant 5 semaines » → la date : N unités depuis la première occurrence, la veille comprise."""
+    if not isinstance(fin.valeur, tuple) or fin.valeur[0] == 'fois':
+        return fin
+    unite, n = fin.valeur
+    premiere = premiere_occurrence(regle, ctx.est_ouvre) or regle.date_debut
+    suite = ajouter_mois_borne(premiere, n) if unite == 'm' else premiere + timedelta(
+        days=n * (1 if unite in 'jd' else 7))
+    jour = suite - timedelta(days=1)
+    return replace(fin, valeur=jour, libelle=f"jusqu'au {jour.day:02d}/{jour.month:02d}/{jour.year}")
 
 
 def _regle_au_depart(regle, jour, source):
@@ -815,7 +910,7 @@ def _libelle_rappel(valeur, aujourdhui):
 
 _VALEURS_PUBLIQUES = {
     'jour': date.isoformat,
-    'fin_serie': date.isoformat,
+    'fin_serie': lambda v: v[1] if isinstance(v, tuple) else v.isoformat(),
     'heure': lambda v: _hhmm(v.en_time()),
     'moment': lambda v: v[0],
     'echeance': _valeur_echeance,

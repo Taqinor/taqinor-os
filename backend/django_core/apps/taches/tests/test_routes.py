@@ -1,6 +1,6 @@
 """TCH15 — toutes les routes de l'app `taches` déclarées, gardées, et pas encore construites.
 
-Sans base (SimpleTestCase) : les 106 couples méthode × chemin de reference/api.md §3 résolvent,
+Sans base (SimpleTestCase) : les 107 couples méthode × chemin de reference/api.md §3 résolvent,
 chaque chemin sert EXACTEMENT ses méthodes, chaque vue lève `PasEncore` (501) et porte la
 permission STRICTE ; `est_assistant`, la permission et l'authentification des routes à jeton (chacune
 celle de SON usage, TCH95).
@@ -32,11 +32,12 @@ PREFIXE = '/api/django/taches/'
 API_MD = Path(__file__).resolve().parents[5] / 'docs' / 'taches' / 'reference' / 'api.md'
 METHODES_HTTP = ('get', 'post', 'put', 'patch', 'delete')
 
-#: reference/api.md §3 — les 106 couples, dans l'ordre des tableaux.
+#: reference/api.md §3 — les 107 couples, dans l'ordre des tableaux.
 ROUTES_TEXTE = """
 GET aujourdhui/
 GET aujourdhui/ailleurs/
 GET badge/
+GET journee/hors-ligne/
 POST vu/
 GET journee/proposition/
 GET journee/priorites/
@@ -186,9 +187,9 @@ def couples_d_api_md():
 
 
 class RoutesSansBaseTests(SimpleTestCase):
-    def test_106_couples_distincts(self):
-        self.assertEqual(len(ROUTES), 106)
-        self.assertEqual(len(set(ROUTES)), 106)
+    def test_107_couples_distincts(self):
+        self.assertEqual(len(ROUTES), 107)
+        self.assertEqual(len(set(ROUTES)), 107)
 
     def test_table_conforme_a_api_md(self):
         # docs/ est présent là où tournent les tests (patron de crm/tests_cad163_objectif_sans_8221.py).
@@ -285,7 +286,7 @@ class SchemaTests(SimpleTestCase):
             schema = self.schema['components']['schemas'][schema['$ref'].rsplit('/', 1)[-1]]
         return set(schema.get('properties', {}))
 
-    def test_106_operations_generees(self):
+    def test_107_operations_generees(self):
         operations = {(m.upper(), p.removeprefix(PREFIXE)) for p, item in self.schema['paths'].items()
                       for m in item if m in METHODES_HTTP}
         self.assertEqual(operations, set(ROUTES))
@@ -306,7 +307,7 @@ class SchemaTests(SimpleTestCase):
                 self.assertTrue(succes)
 
     def test_aucun_avertissement_du_tout(self):
-        """Les 106 opérations sont schématisées : le générateur ne dit plus RIEN (mode strict)."""
+        """Les 107 opérations sont schématisées : le générateur ne dit plus RIEN (mode strict)."""
         self.assertEqual(set(MODULES_SCHEMATISES), {module_de(c) for _, c in ROUTES})
         self.assertEqual(self.messages, [])
 
@@ -769,7 +770,7 @@ class EntreesMalFormeesTests(TestCase):
 
 
 class AccesTests(TestCase):
-    """Les 106 routes, par de vraies requêtes : 403 sans le droit, 501 avec, refus neutre sur les jetons."""
+    """Les 107 routes, par de vraies requêtes : 403 sans le droit, 501 avec, refus neutre sur les jetons."""
 
     @classmethod
     def setUpTestData(cls):

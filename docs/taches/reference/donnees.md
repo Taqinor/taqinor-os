@@ -63,7 +63,7 @@ Règles transverses (chaque modèle) :
 | `StatutJour` | `conge` · `non_ouvre` · `sans_donnees` · `evalue` | s5a §3.2 |
 | Sections de la journée | `essentiel` « Essentiel » · `journee` « Prévu » · `ce_soir` · `propose` « Proposé pour aujourd'hui » · `a_decider` « À revoir » · `en_attente` · `faites` | spec-7 r3 §4 |
 | `MotifRevoir` (« À revoir » ne garde que ce qui demande une vraie décision) | `reportee_3_fois` · `retard_ancien` (jour prévu ou échéance passés depuis plus de 7 jours) · `activite_passee` (activité ERP due avant J) | A18-M2, A17 |
-| `RaisonPropose` (raison de chaque ligne de Proposé, dans cet ordre) | `retard` (jour prévu passé depuis 7 jours au plus : « prévue hier ») · `echeance_passee` (7 jours au plus) · `echeance_proche` (dans les 2 jours travaillés : « échéance jeudi ») · `prochaine_action` (« prochaine action de {projet} ») · `action_suivante` (2e, 3e… action d'un projet) | A18-M1, M2 |
+| `RaisonPropose` (raison de chaque ligne de Proposé, dans cet ordre) | `echeance_passee` (7 jours au plus ; la première : c'est la seule qui peut faire rater quelque chose, accord du 02/01/2027) · `retard` (jour prévu passé depuis 7 jours au plus : « prévue hier ») · `echeance_proche` (dans les 2 jours travaillés : « échéance jeudi ») · `prochaine_action` (« prochaine action de {projet} ») · `action_suivante` (2e, 3e… action d'un projet) | A18-M1, M2 |
 | `Decision` (sous-ensembles par route, api.md) | `aujourdhui` · `garder` (sa date si ≥ J, sinon J) · `prochain_jour_ouvre` « Reporter à lun. 23 » · `jour` (+ date) · `un_jour` « Plus tard » · `abandonner` | s3, A17 (MAJ-5), spec-7 r3 |
 | `FamilleObligation` | `visite` · `pose` · `intervention` (date seule, bande « Toute la journée », N4) · `touches` (« Suivi des relances ») | s6a, A16-N4, min-21 |
 | `CarteDuMoment` (ordre de priorité) | `retour` · `bilan_hier` · `garder` · `alleger` · `faire_bilan` · `rythme` · `pause` (sollicitation mise en pause) · `revelation` (le brouillon et l'astuce de geste sont posés par le navigateur, spec-7 r3 §4) | spec-7 r3 §4, A17-M1 |
@@ -254,6 +254,7 @@ Contrainte `taches_etiqt_uniq` (company, tache, etiquette).
 | `mode` | `CharField(12, choices=ModeRecurrence)` | `calendrier` | s2 |
 | `date_debut` | `DateField` | — | s2 |
 | `date_fin` | `DateField` | `null` | s2 |
+| `fin_apres` | `PositiveSmallIntegerField` | `null` | « 5 fois » : 1-999 occurrences depuis `date_debut` (PT-14, migration 0003) |
 | `actif` | `BooleanField` | `True` | « Arrêter » = `False` |
 
 ### 2.8 `PlanJour` (`TenantModel`) — compteurs du jour, SANS aucun titre
@@ -593,7 +594,8 @@ Contrainte `taches_regsoc_uniq` (company). Écrit par un administrateur seulemen
     aucune suggestion (IR14), `vu/` n'écrit rien.
 30. Une activité ERP liée garde `activite_origine` et n'est PAS close ; seule la conversion d'un à-faire personnel
     clôt sa source (`records.services.cloturer_a_faire_personnel`). Une tâche restaurée dont
-    l'activité a reçu une autre tâche entre-temps revient sans ce lien.
+    l'activité a reçu une autre tâche entre-temps revient sans ce lien. Passée à un collègue, l'activité se lie chez lui
+    et la tâche du premier perd seulement ce lien (PT-22).
 31. Hors ligne : toute op envoyée porte `proprietaire_attendu` ; une op d'un autre compte est refusée (409
     `autre_compte`) et jetée.
 32. **Ordre d'affichage d'une section** (M13) : `rang_jour` s'il est posé, sinon `cle_tri` ; `reordonner` numérote
@@ -605,7 +607,7 @@ Contrainte `taches_regsoc_uniq` (company). Écrit par un administrateur seulemen
     l'adresse vérifiée ; aucune redirection suivie vers une adresse non publique (chaque saut revérifié) ; corps ≤ 2 Mo et
     délai ≤ 10 s ; résultat mis en cache 15 minutes ; tout échec → `dernier_etat` (texte lisible), jamais d'exception à l'écran ;
     lecture côté serveur seulement, jamais par le navigateur.
-34. **Proposé** (A18-M1/M2, règle exacte `regles.md` §3.4) : d'abord ce qui presse (`retard`, `echeance_passee`,
+34. **Proposé** (A18-M1/M2, règle exacte `regles.md` §3.4) : d'abord ce qui presse (`echeance_passee`, `retard`,
     `echeance_proche`), puis la PROCHAINE ACTION de chaque projet actif (sa première tâche `a_faire`, non bloquée,
     hors Plus tard, `parent` nul, dans l'ordre `rang_projet`, `id`), projets pris par priorité décroissante puis
     `rang`, puis la 2e action de chaque projet, et ainsi de suite, jusqu'à N = objectif − faites − gardées ouvertes ; ce qui presse s'affiche EN ENTIER, même au-delà de N ; le temps
@@ -636,7 +638,7 @@ Opérations : `{"op":"champ","objet","id","champ","avant","apres"}` · `{"op":"c
 
 | `objet` | Champs restaurables |
 |---|---|
-| `tache` | titre, notes, statut, fait_le, annule_le, priorite, jour_prevu, moment, heure_debut, echeance, echeance_heure, quelque_jour, estimation_minutes, projet, section, reports, reports_tranches, premier_jour_prevu, rang_projet, rang_jour, triee_le, en_attente_de, bloquee_par, jalon, confidentiel, clos_par_erp, `lien` (revalidé par `resolve_target`) |
+| `tache` | titre, notes, statut, fait_le, annule_le, priorite, jour_prevu, moment, heure_debut, echeance, echeance_heure, quelque_jour, estimation_minutes, projet, section, reports, reports_tranches, premier_jour_prevu, rang_projet, rang_jour, triee_le, en_attente_de, bloquee_par, jalon, confidentiel, clos_par_erp, `lien` (revalidé par `resolve_target`), occurrence_du |
 | `projet` | nom, objectif, icone, couleur, priorite, statut, statut_depuis, date_debut, echeance, termine_le, issue, bilan, risque, domaine, planification_le, rang, confidentiel, affichage |
 | `section` | nom, rang, date_debut, date_fin |
 | `element_checklist` | libelle, fait, fait_le, rang |
@@ -647,6 +649,7 @@ Opérations : `{"op":"champ","objet","id","champ","avant","apres"}` · `{"op":"c
 | `reglages_rythme` | mode, palier, palier_source, bloc_debut, refus_montee, blocs_a_sauter, baisse_refusee, essai_restant, tenir_reference, tenir_fixee_le, tenir_silence_jusquau, pauses_sollicitations |
 | `suggestion_tache` | statut, tache, decidee_le |
 | `incitation_coach` | reponse, repondu_le |
+| `regle_recurrence` | jours_semaine, jour_du_mois, rang_dans_mois, date_debut, fin_apres (« toutes les suivantes », PT-18) |
 
 Jamais : `proprietaire`, `company`, `parent`, `content_type`/`object_id` bruts, `activite_origine`, `client_id`,
 `source`, `lock_version`, `JetonAcces`, « Tout effacer ». Sans `geste_id` (pas d'Annuler) : jetons, `vu/`,

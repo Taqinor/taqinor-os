@@ -15,6 +15,7 @@ import { ChampRelance, useRelance } from '../ui/ActionsLigne'
 import CaseRonde from '../ui/CaseRonde'
 import NomModifiable from '../ui/NomModifiable'
 import { ajouterJours } from '../ui/SelecteurQuand'
+import ReglageRepetition from './ReglageRepetition'
 
 /* ============================================================================
    TCH85 — « Plus » d'une fiche : Rappel (avec la question du titre au 1er rappel) · Répéter ·
@@ -27,6 +28,7 @@ import { ajouterJours } from '../ui/SelecteurQuand'
    ========================================================================== */
 
 const JOURS_SEMAINE = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+const RANGS = ['premier', 'deuxième', 'troisième', 'quatrième']
 
 const dateDe = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
@@ -41,11 +43,14 @@ function reglesProposees(jour) {
   const masque = Array.from({ length: 7 }, (_, i) => (i === (sem + 6) % 7 ? '1' : '0')).join('')
   const jj = String(d.getUTCDate()).padStart(2, '0')
   const mm = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const rang = Math.ceil(d.getUTCDate() / 7) // le 29, 30 ou 31 : le dernier, « cinquième » n'existe pas tous les mois
+  const nomRang = `${RANGS[rang - 1] ?? 'dernier'} ${JOURS_SEMAINE[sem]}`
   return [
     { cle: 'jour', libelle: 'chaque jour', regle: { frequence: 'quotidien', intervalle: 1 } },
     { cle: 'ouvre', libelle: 'chaque jour travaillé', regle: { frequence: 'jours_ouvres', intervalle: 1 } },
     { cle: 'semaine', libelle: `chaque ${JOURS_SEMAINE[sem]}`, regle: { frequence: 'hebdo', intervalle: 1, jours_semaine: masque } },
     { cle: 'mois', libelle: `chaque mois le ${d.getUTCDate()}`, regle: { frequence: 'mensuel', intervalle: 1, jour_du_mois: d.getUTCDate() } },
+    { cle: 'rang', libelle: `chaque ${nomRang} du mois`, regle: { frequence: 'mensuel', intervalle: 1, jours_semaine: masque, rang_dans_mois: rang > 4 ? -1 : rang } },
     { cle: 'an', libelle: `chaque année le ${jj}/${mm}`, regle: { frequence: 'annuel', intervalle: 1 } },
   ]
 }
@@ -53,8 +58,8 @@ function reglesProposees(jour) {
 /** Ce que chaque choix remet à zéro : une règle déjà posée ne garde ni ses jours, ni son quantième, ni son rang. */
 const REGLE_NUE = { jours_semaine: '0000000', jour_du_mois: null, rang_dans_mois: null }
 
-/** Le libellé du serveur sans « après fait » ni « jusqu'au … » : la façon de répéter seule. */
-const facon = (libelle) => String(libelle ?? '').replace(/ (après fait|jusqu'au) ?.*$/, '')
+/** Le libellé du serveur sans « après fait », « jusqu'au … » ni « , 5 fois » : la façon de répéter seule. */
+const facon = (libelle) => String(libelle ?? '').replace(/( (après fait|jusqu'au)|, \d+ fois).*$/, '')
 
 /** R2-046 — un rappel ancré, dit comme on le dirait : « Le jour prévu à 22:00 », « Le jour même à 09:00 » (échéance,
  *  décalage 0), « 1 jour avant l'échéance à 18:00 », « 2 jours avant le jour prévu à 08:00 » — jamais « 0 jour avant ». */
@@ -172,7 +177,7 @@ function Repeter({ tache, aujourdhui, ecrire, patcher, erreur }) {
   const choisir = async (proposition) => {
     const corps = { ...proposition.regle, mode: apresFait ? 'apres_fait' : 'calendrier', date_debut: debut }
     if (regle) await modifier({ ...REGLE_NUE, ...corps })
-    else if (tache.recurrence) await modifier({ ...REGLE_NUE, ...corps, date_fin: null, actif: true })
+    else if (tache.recurrence) await modifier({ ...REGLE_NUE, ...corps, date_fin: null, fin_apres: null, actif: true })
     else await patcher({ recurrence: corps }, 'repeter')
   }
   const basculerApresFait = async (coche) => {
@@ -206,6 +211,7 @@ function Repeter({ tache, aujourdhui, ecrire, patcher, erreur }) {
         <input type="checkbox" checked={apresFait} onChange={(e) => basculerApresFait(e.target.checked)} />
         <span>après fait</span>
       </label>
+      {regle ? <ReglageRepetition regle={regle} jour={dateDe(debut)} aujourdhui={aujourdhui} modifier={modifier} /> : null}
       {regle ? (
         <div className="carte-actions">
           <button type="button" className="bouton second" onClick={sauter}>Sauter cette fois</button>

@@ -14,7 +14,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import {
-  API, attendreAujourdhui, creerProjet, creerTaches, ouvrirEcran, poserObjectif, reinitialiser, titreUnique,
+  API, attendreAujourdhui, creerProjet, creerTaches, garderLaJournee, ouvrirEcran, poserObjectif, reinitialiser, titreUnique,
 } from './taches-aides'
 
 const VIEWPORTS = [
@@ -61,7 +61,7 @@ const ECRANS = [
     ouvrir: async (page) => {
       await attendreAujourdhui(page)
       // le nombre proposé dépend de ce que le compte a DÉJÀ fait ce jour (activités ERP closes) : « Garder ces N » ou « Garder celle-ci »
-      await page.getByRole('button', { name: /^Garder (ces \d+|celle-ci)$/ }).first().click()
+      await garderLaJournee(page)
       await expect(page.getByRole('heading', { name: 'Prévu', exact: true })).toBeVisible()
     },
   },
@@ -504,7 +504,7 @@ for (const vp of VIEWPORTS) {
 
     // Aujourd'hui : ★ déplace la tâche dans Essentiel, le focus reste sur elle
     await attendreAujourdhui(page)
-    await page.getByRole('button', { name: /^Garder (ces \d+|celle-ci)$/ }).first().click()
+    await garderLaJournee(page)
     await expect(page.getByRole('heading', { name: 'Prévu', exact: true })).toBeVisible()
     const etoile = page.locator('[data-ligne^="tache:"]:not(:has(.faite))').getByRole('checkbox', { name: /^Essentielle/, checked: false }).first()
     await expect(etoile).toBeVisible()
