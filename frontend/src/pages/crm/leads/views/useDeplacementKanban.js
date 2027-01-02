@@ -4,12 +4,13 @@
 // en cours de glisser.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  COLD_STAGE, isFroidRefuse, isStageMoveAllowed, isStageMoveBackward,
+  COLD_STAGE, REFUS_FROID_SIGNE, isFroidRefuse, isStageMoveAllowed, isStageMoveBackward,
 } from '../../../../features/crm/stages'
 // ORDRE FONDATEUR 2026-08-01 — un recul d'étape se DEMANDE. La formulation
 // (elle nomme le lead et les deux étapes) est mutualisée avec la fenêtre lead :
 // une seule phrase pour tous les gestes qui font reculer un lead.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
+import { toastError } from '../../../../lib/toast'
 import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
 
 export function useDeplacementKanban(onChangeStage) {
@@ -44,7 +45,7 @@ export function useDeplacementKanban(onChangeStage) {
     const enArriere = isStageMoveBackward(lead.stage, cible)
     if (!enAvant && !enArriere) return
     if (isFroidRefuse(lead.stage, cible)) {
-      onChangeStage(lead, cible)  // le serveur refuse et dit quoi faire
+      toastError(REFUS_FROID_SIGNE)
       return
     }
     if (enArriere && !(await confirmerRecul(lead, cible))) return

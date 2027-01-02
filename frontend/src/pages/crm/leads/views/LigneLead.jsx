@@ -11,7 +11,6 @@ import {
   RAISON_WHATSAPP_OPPOSE,
   isStageMoveBackward,
   isPerdu,
-  isFroidRefuse,
   tagList,
   tagColor,
   COLD_STAGE,
@@ -174,7 +173,7 @@ function StadeEnPlace({
           if (enArriere && !(await confirmerRecul(lead, v))) return
           // ACVI9 — le Froid exige une raison : demandée avant le PATCH.
           // L5F-308 — et l'écriture part du dialogue : le refus reste sous la raison.
-          if (v === COLD_STAGE && !isFroidRefuse(lead.stage, v)) {
+          if (v === COLD_STAGE) {
             await demanderRaisonFroid(lead, async (parcRaison) => {
               try {
                 await onInlineSave(lead, 'stage', v, {

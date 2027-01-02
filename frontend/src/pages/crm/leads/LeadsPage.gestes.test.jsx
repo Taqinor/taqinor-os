@@ -11,6 +11,7 @@ import {
 } from 'react-router-dom'
 import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
+  REFUS_FROID_SIGNE,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID, RAISONS_PROPOSEES } from '../../../features/crm/raisonsFroid'
 import { DUREE_ANNULER_MS } from '../../../features/crm/signesListe/annulerEtape'
@@ -1042,20 +1043,26 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     }, DUREE_ANNULER_MS + 20000)
   })
 
-  // Une fiche signée ne passe pas au Froid : ni question ni raison, le refus du serveur est montré.
-  const REFUS_SIGNE = 'Cette fiche est signée : elle ne passe pas au Froid. Revenez d\'abord sur la signature en choisissant une autre étape.'
-  it.each([
-    ['le dépôt', () => deposer(CONVERSION_STAGE, COLD_STAGE)],
-    ['le menu de la carte', () => deplacerParMenu(CONVERSION_STAGE, COLD_STAGE)],
-  ])('« Signé » vers le Froid par %s : le refus s\'affiche, la carte reste', async (_, geste) => {
+  // Une fiche signée ne passe pas au Froid : rien ne part ; grisé là où on choisit, dit là où on dépose.
+  it('« Signé » déposé sur le Froid : le refus et quoi faire, sans rien envoyer', async () => {
     toutMontrer()
-    crmApi.updateLead.mockRejectedValue({ response: { status: 409, data: { stage: [REFUS_SIGNE] } } })
-    await geste()
-    expect((await screen.findAllByText(REFUS_SIGNE, { exact: false })).length).toBeGreaterThan(0)
-    expect(ecrits()).toEqual([[1, { stage: COLD_STAGE }]])
+    await deposer(CONVERSION_STAGE, COLD_STAGE)
+    expect((await screen.findAllByText(REFUS_FROID_SIGNE)).length).toBeGreaterThan(0)
+    expect(ecrits()).toEqual([])
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(screen.queryByLabelText('Raison de mise au Froid')).toBeNull()
-    await waitFor(() => expect(carteDans(CONVERSION_STAGE)).not.toBeNull())
+    expect(carteDans(CONVERSION_STAGE)).not.toBeNull()
+  })
+
+  it('fiche signée dans la liste : « Froid » est grisé et dit pourquoi', async () => {
+    toutMontrer()
+    servir(lead(1, 'Alpha', { stage: CONVERSION_STAGE }))
+    monter({ url: VUE_LISTE_ })
+    const ligne = (await attendreLead('Alpha')).closest('tr')
+    await userEvent.click(within(ligne).getByRole('button', { name: new RegExp(STAGE_LABELS[CONVERSION_STAGE]) }))
+    const froid = within(ligne).getByRole('option', { name: `${STAGE_LABELS[COLD_STAGE]} (pas sur une fiche signée)` })
+    expect(froid).toBeDisabled()
+    expect(within(ligne).getAllByRole('option').filter((o) => !o.disabled)).toHaveLength(PIPELINE_STAGES.length - 2)
   })
 
   // Le choix dans la cellule part tout de suite ; au clavier, parcourir n'est pas choisir.
