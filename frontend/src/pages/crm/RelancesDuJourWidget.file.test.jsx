@@ -1578,7 +1578,7 @@ describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
     champ.remove()
     expect(document.querySelector(panneau)).toBeNull()
     touche('?')
-    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces touches dans la file' }))
+    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces raccourcis dans la file' }))
     fireEvent.keyDown(screen.getByTestId('aide-clavier'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('aide-clavier')).toBeNull())
     touche(key)
@@ -1597,7 +1597,7 @@ describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
   it('L5S-179 « ? » montre l’aide ; on y éteint les touches, et le choix est gardé', async () => {
     await ouvrirAuClavier()
     touche('?')
-    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces touches dans la file' }))
+    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces raccourcis dans la file' }))
     fireEvent.keyDown(screen.getByTestId('aide-clavier'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('aide-clavier')).toBeNull())
     touche('j')
@@ -1607,7 +1607,7 @@ describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
     touche('j')
     expect(marquee()).toBe('Client Un')
     fireEvent.click(screen.getByRole('button', { name: /^Clavier/ }))
-    expect(await screen.findByRole('checkbox', { name: 'Utiliser ces touches dans la file' })).not.toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: 'Utiliser ces raccourcis dans la file' })).not.toBeChecked()
   })
 
   it('L5S-180 un geste : une seule annonce, et « Annuler » s’atteint et se joue au clavier', async () => {

@@ -8,7 +8,7 @@ export default function AideClavier({ ouverte, onOuvrir, actif, onChoisir }) {
       <DialogContent className="crm-jetons cs-clavier" data-testid="aide-clavier">
         <DialogHeader>
           <DialogTitle>La file au clavier</DialogTitle>
-          <DialogDescription>Ces touches ne font rien pendant que vous écrivez. Aucune ne clôt une étape, ne classe ni n’arrête un suivi.</DialogDescription>
+          <DialogDescription>Ces raccourcis ne font rien pendant que vous écrivez. Aucune ne clôt une étape, ne classe ni n’arrête un suivi.</DialogDescription>
         </DialogHeader>
         <dl className="cs-touches">
           {TOUCHES_FILE.map(({ touches, effet }) => (
@@ -20,7 +20,7 @@ export default function AideClavier({ ouverte, onOuvrir, actif, onChoisir }) {
         </dl>
         <label className="cs-ligne__case">
           <input type="checkbox" checked={actif} onChange={(e) => onChoisir(e.target.checked)} />
-          <span>Utiliser ces touches dans la file</span>
+          <span>Utiliser ces raccourcis dans la file</span>
         </label>
       </DialogContent>
     </Dialog>
