@@ -1,16 +1,19 @@
 // « Ce que vos clients reçoivent » : la liste du serveur, sans rien inventer.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { toast } from '../../ui/confirm'
+import { mockMatchMedia } from '../../test/matchMedia'
 import contrat from '../../../../backend/django_core/apps/parametres/contract_samples/envois_clients.json'
 
 const droit = vi.hoisted(() => ({ modifier: true }))
 vi.mock('../../api/parametresApi', () => ({
   default: {
     getEnvoisClients: vi.fn(),
+    getEmailTemplates: vi.fn(),
+    apercuEmail: vi.fn(),
     updateProfile: vi.fn(),
     reglerEnvoiClient: vi.fn(),
     getAuditDernieres: vi.fn(() => Promise.resolve({ data: { onglets: {} } })),
@@ -35,20 +38,29 @@ const monter = () => {
   render(<Provider store={store}><MemoryRouter><EnvoisClientsSection /></MemoryRouter></Provider>)
   return store
 }
+const choisir = async cle => fireEvent.click(
+  within(await screen.findByTestId(`envoi-${cle}`)).getAllByRole('button')[0])
 const ligne = async cle => within(await screen.findByTestId(`envoi-${cle}`))
 
 beforeEach(() => {
   vi.clearAllMocks()
   droit.modifier = true
   parametresApi.getEnvoisClients.mockResolvedValue({ data: EXEMPLE })
+  parametresApi.getEmailTemplates.mockResolvedValue({ data: { results: [
+    { cle: 'livraison_en_transit', label: 'Livraison en route', sujet: 'En route', corps: 'Bonjour' },
+    { cle: 'livraison_livree', label: 'Livraison livrée', sujet: 'Livrée', corps: 'Bonjour' },
+  ] } })
+  parametresApi.apercuEmail.mockImplementation(c => Promise.resolve(
+    { data: { sujet: `Rendu : ${c.sujet}`, corps: '', remplaces: [], repli_francais: false } }))
 })
+afterEach(() => { delete window.matchMedia })
 
 describe('Ce que vos clients reçoivent', () => {
   it('montre une ligne par envoi du serveur, avec son état', async () => {
     monter()
     await screen.findByText('Ce que vos clients reçoivent')
     expect(screen.getAllByTestId(/^envoi-/)).toHaveLength(EXEMPLE.envois.length)
-    expect((await ligne('rappel_rendez_vous')).getByText('En marche')).toBeInTheDocument()
+    expect((await ligne('rappel_rendez_vous')).getByRole('switch')).toBeChecked()
     expect((await ligne('releve_mensuel')).getByText('Coupé')).toBeInTheDocument()
     expect((await ligne('accuse_whatsapp')).getByText('Rien ne part')).toBeInTheDocument()
   })
@@ -99,9 +111,29 @@ describe('Ce que vos clients reçoivent', () => {
 
   it('mène au réglage et au texte de chaque envoi', async () => {
     monter()
-    const sav = await ligne('suivi_sav')
+    await choisir('suivi_sav')
+    const sav = within(screen.getByTestId('detail-envoi'))
     expect(sav.getByRole('link', { name: 'Ouvrir le réglage' })).toHaveAttribute('href', '/sav/parametres')
     expect(sav.getByRole('link', { name: "Modèles d'e-mail" })).toHaveAttribute('href', '/parametres?onglet=email')
+  })
+
+  it('le message choisi montre ses e-mails tels que le client les lit', async () => {
+    monter()
+    await choisir('livraison')
+    expect(await screen.findByText('Rendu : En route')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Message à voir'), { target: { value: 'livraison_livree' } })
+    expect(await screen.findByText('Rendu : Livrée')).toBeInTheDocument()
+  })
+
+  it('au téléphone, le détail s’ouvre sous la ligne touchée et se referme', async () => {
+    mockMatchMedia(true)
+    monter()
+    await screen.findByTestId('envoi-suivi_sav')
+    expect(screen.queryByTestId('detail-envoi')).toBeNull()
+    await choisir('suivi_sav')
+    expect((await ligne('suivi_sav')).getByTestId('detail-envoi')).toBeInTheDocument()
+    await choisir('suivi_sav')
+    expect(screen.queryByTestId('detail-envoi')).toBeNull()
   })
 
   it('une lecture en échec se dit et se reprend', async () => {

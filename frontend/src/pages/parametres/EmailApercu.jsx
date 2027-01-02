@@ -22,10 +22,9 @@ const texteSaisi = (modele, langue) => ({
 })
 
 // Rend `{ rendu }` ou `{ erreur }` pour la saisie courante, jamais un mélange.
-function useApercu(demande, ouvert) {
+function useApercu(demande) {
   const [etat, setEtat] = useState({})
   useEffect(() => {
-    if (!ouvert) return undefined
     let actif = true
     const minuterie = setTimeout(() => {
       parametresApi.apercuEmail(JSON.parse(demande))
@@ -33,7 +32,7 @@ function useApercu(demande, ouvert) {
         .catch(e => { if (actif) setEtat({ erreur: frenchError(e, 'Aperçu impossible pour le moment.') }) })
     }, ATTENTE_SAISIE_MS)
     return () => { actif = false; clearTimeout(minuterie) }
-  }, [demande, ouvert])
+  }, [demande])
   return etat
 }
 
@@ -88,11 +87,27 @@ function EssaiEmail({ demande }) {
   )
 }
 
-export default function EmailApercu({ modele }) {
-  const [ouvert, setOuvert] = useState(false)
+/** L'e-mail rendu dans la langue choisie, et l'essai envoyé à soi-même. */
+export function ApercuEmail({ modele, intro }) {
   const [langue, setLangue] = useState('fr')
   const demande = JSON.stringify(texteSaisi(modele, langue))
-  const { rendu, erreur } = useApercu(demande, ouvert)
+  const { rendu, erreur } = useApercu(demande)
+  return (
+    <>
+      <Segmented size="sm" aria-label="Langue de l'aperçu" options={LANGUES}
+                 value={langue} onChange={setLangue} />
+      <p className="my-2 text-xs text-muted-foreground">{intro}</p>
+      <div aria-live="polite">
+        {erreur && <p role="alert" className="text-[12.5px] text-destructive">{erreur}</p>}
+        {rendu && <TexteRendu rendu={rendu} langue={langue} />}
+      </div>
+      <EssaiEmail key={demande} demande={demande} />
+    </>
+  )
+}
+
+export default function EmailApercu({ modele }) {
+  const [ouvert, setOuvert] = useState(false)
   const zone = useId()
 
   return (
@@ -106,17 +121,8 @@ export default function EmailApercu({ modele }) {
       <div id={zone} hidden={!ouvert}>
         {ouvert && (
           <div className="mt-2 rounded-md border border-dashed border-border bg-muted/40 p-3">
-            <Segmented size="sm" aria-label="Langue de l'aperçu" options={LANGUES}
-                       value={langue} onChange={setLangue} />
-            <p className="my-2 text-[11.5px] text-muted-foreground">
-              Voici ce que le client recevra une fois ce texte enregistré. Le nom, la référence
-              et les liens sont des exemples.
-            </p>
-            <div aria-live="polite">
-              {erreur && <p role="alert" className="text-[12.5px] text-destructive">{erreur}</p>}
-              {rendu && <TexteRendu rendu={rendu} langue={langue} />}
-            </div>
-            <EssaiEmail key={demande} demande={demande} />
+            <ApercuEmail modele={modele}
+              intro="Voici ce que le client recevra une fois ce texte enregistré. Le nom, la référence et les liens sont des exemples." />
           </div>
         )}
       </div>
