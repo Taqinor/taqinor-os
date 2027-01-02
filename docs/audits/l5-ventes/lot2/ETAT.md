@@ -87,6 +87,7 @@ Deux constats optionnels, NON traités : « 3 × PowerBrick SC 16 kWh » (`Carte
 - Devis C&I envoyés encore ouverts : les basculer d'un coup vers la capacité nominale, ou au prochain geste de chacun (voir `RENDUS-QUI-CHANGENT.md`).
 
 ## Notes hors périmètre (rien touché)
+- **Stock, test à date écrite en dur** : `apps/stock/test_xstk16_decoupe_reconditionnement.py::DecouperProduitTests::test_propage_lot_et_peremption` crée un lot périmé au 01/01/2027 ; depuis le 02/01/2027 la sortie est refusée (« Le lot LOT-A est périmé »). Rejoué sur `origin/main` e9e648d0 : même erreur. La CI de toute branche est rouge tant que cette date n'est pas repoussée.
 - **Isolation** : `apps/facturation/recouvrement.py::factures_dues_qs` ignore le périmètre d'entités ; `assistant/impayes/` sert donc encore des factures d'une autre entité (joué par la critique : 4 factures au lieu de 2). `_factures_compactes` (ventes) n'est borné que par la société (lu).
 - `apps/installations/views/assistant.py` : même lecture d'entier fragile que « ² » possible, non vérifié.
 - `apps/taches` : l'appel de `devis_ids_des_sujets` (ATCH62) reste à faire.
