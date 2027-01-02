@@ -964,7 +964,6 @@ class EnMasseTests(SocleRoles):
         self.assertEqual(
             push.call_args.kwargs['notification'].body, '50 prospects')
 
-
     def test_un_prospect_et_ses_relances_heritees_une_seule_ligne(self):
         """SEM-06 — « Nouveau lead » puis « Dossier repris » disaient le même
         geste deux fois, à la même personne."""
