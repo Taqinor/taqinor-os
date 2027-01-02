@@ -1004,8 +1004,9 @@ def _log_done_to_chatter(activity, user):
     # AttributeError (500) au « Fait » : libellé générique.
     # Un montant réservé à qui clôture ne se recopie pas dans une note à son nom.
     resume = '' if reserve(activity, 'summary', user) else activity.summary
-    label = getattr(activity.activity_type, 'nom', None) or resume or 'Activité'
-    actor = getattr(user, 'username', '?')
+    # Le type seul (« À faire ») ne disait pas LAQUELLE, trois lignes de suite.
+    label = ' : '.join(t for t in (getattr(activity.activity_type, 'nom', ''), resume) if t) or 'Activité'
+    actor = user.get_full_name() or user.username
     body = f"Activité « {label} » faite par {actor}"
     try:
         target = activity.content_object
