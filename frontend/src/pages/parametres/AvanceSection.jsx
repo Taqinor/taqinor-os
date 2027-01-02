@@ -238,9 +238,8 @@ export default function AvanceSection({
       <CarteContenu contenu="pt-4 sm:pt-5">
         <SectionTitle label="Hypothèses ROI" icon={<><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>}/>
         <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-          Constantes utilisées pour les estimations d'économies/rentabilité.
-          Les valeurs par défaut reprennent l'historique du simulateur — rien
-          ne change tant que vous ne les modifiez pas.
+          Ces valeurs servent à estimer les économies et la rentabilité. Rien
+          ne change tant que vous n'y touchez pas.
         </p>
         <div className="pe-grid-2">
           <Field label="Tarif ONEE moyen (MAD/kWh)" aide="Utilisé quand le distributeur n’est pas connu." htmlFor="pe-onee">
@@ -344,15 +343,9 @@ export default function AvanceSection({
           </div>
       </CarteSection>
 
-      {/* Logique de devis (avancé) — paramètres implicites du simulateur (D5) */}
+      {/* Logique de devis (avancé) — paramètres implicites du générateur (D5) */}
       <CarteSection>
           <SectionTitle label="Logique de devis (avancé)" icon={<><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></>}/>
-          <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-            Paramètres implicites du générateur de devis, rendus modifiables.
-            Les valeurs par défaut reprennent EXACTEMENT les constantes du
-            simulateur — le devis reste identique tant que vous ne les
-            modifiez pas. Chaque changement est tracé (journal d'audit).
-          </p>
           <div className="pe-grid-2">
             <ChampMontant administrateur label="Prix cible /kWc par défaut (MAD)" htmlFor="pe-prix-cible">
               <Input id="pe-prix-cible" type="number" step="any"
@@ -366,19 +359,9 @@ export default function AvanceSection({
             </ChampMontant>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            Le productible et le tarif ONEE (ci-dessus) pilotent les économies
-            estimées ; le prix cible pré-remplit le générateur ; la limite de
-            remise affiche un repère (sans bloquer la saisie).
-            {' '}
-            U3-900 (fondateur 29/08/2026) : le réglage « panneaux par tranche
-            de 900 MAD » a été RETIRÉ — le dimensionnement (résidentiel) passe
-            désormais entièrement par le moteur horaire serveur, qui chiffre
-            une taille réelle à partir de la facture et du site plutôt que
-            d'une règle forfaitaire par tranche.
-            {' '}
-            Les tables tarifaires ONEE par tranche et les facteurs de
-            production par région restent un raffinement futur (modèle de
-            calcul à valider avec le founder).
+            Le prix cible pré-remplit le devis. La limite de remise affiche un
+            repère, sans bloquer la saisie. Chaque changement est noté dans le
+            journal.
           </p>
       </CarteSection>
 
