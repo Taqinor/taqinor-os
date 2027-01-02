@@ -326,6 +326,11 @@ Ligne optionnelle (add-on hors total)=on [ ]
   "crmApi.getClients": [
     [
       {
+        "page_size": 20
+      }
+    ],
+    [
+      {
         "search": "Golden",
         "page_size": 20
       }

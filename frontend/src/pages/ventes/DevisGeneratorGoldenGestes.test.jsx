@@ -298,6 +298,7 @@ describe('SPL41 — golden des gestes du générateur', () => {
     await stable(vue)
     // Combobox client : ouvrir, chercher (onSearchClient), choisir.
     await cliquer(document.getElementById('gen-client'))
+    await stable(vue) // les 20 premiers clients arrivent 200 ms après l'ouverture : attendus, comme pour le lead
     const recherche = document.querySelector('input[placeholder="Nom ou ICE…"]')
     if (recherche) await taper(recherche, 'Golden')
     await stable(vue)
