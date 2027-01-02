@@ -1,5 +1,6 @@
 import apiErp from './axios'
 import { errorMessageFrom, toastError } from '../lib/toast'
+import { calerHorloge } from '../features/taches/lib/horloge'
 import { fetchAllPages } from '../utils/fetchAllPages'
 
 /* ============================================================================
@@ -100,6 +101,7 @@ function appeler(verbe, args) {
     if (reponse?.status === 409) throw refusResolu(reponse, { toaster: !nomme409(reponse) })
     // 400 de forme, ou 404 sans champ (le pont ne toaste jamais un 404 non plus) : dits par l'écran
     if (sousLeChamp && (reponse?.status === 400 || reponse?.status === 404)) throw refusResolu(reponse, { toaster: false })
+    calerHorloge(reponse?.data?.maintenant)
     return reponse
   })
 }

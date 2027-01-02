@@ -146,6 +146,12 @@ class Notification(models.Model):
                 fields=['company', 'dossier'], name='notif_dossier_ouvert_idx',
                 condition=models.Q(terminee_le__isnull=True)
                 & ~models.Q(dossier='')),
+            # Ce que la cloche lit : jamais l'historique archivé, qui grandit
+            # sans fin.
+            models.Index(
+                fields=['recipient', 'read', 'created_at'],
+                name='notif_cloche_idx',
+                condition=models.Q(terminee_le__isnull=True, archived=False)),
         ]
 
     def __str__(self):

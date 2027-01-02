@@ -172,6 +172,8 @@ Tableaux complets, tirés des tests : `l5-pp-parametres-roles-et-effets.md`.
 
 **Gardes rouges reçues de la branche assemblée** (pas à nous) : `features/lien/useBrouillon.js` avale une erreur et `api/portailApi.js:102, 114`, `TicketSuiviPage.jsx:69` illisibles par la garde des paramètres (Portail) ; `taches/services/planification.py:117` `etat_minimal` sans appelant et une entrée gelée de trop (Tâches) ; `sav/services.py` grossit de 5 lignes (SAV). `/mon-compte` absent de `acces_ecrans.json` : déjà corrigé sur `l5-pp/notifications-lot1`.
 
+**Lancé pour cette partie** : `parametres` 1 446 tests ; `automation`, `notifications`, `audit`, `sav`, `monitoring` avec lui, 4 129 ; `core`, `tests`, `uxviews`, `publicapi`, `reporting`, `facturation`, 5 926 (une base locale abîmée en route : les 140 fichiers touchés rejoués sur base neuve, 1 478 tests) ; écrans 1 651. Rouges restants, tous tenant à cette machine ou à une autre session : `tests_ntadm41_webhook_plan` (3), `test_avec_plan_assigne`, `test_parquer_app` (2), `test_startapp_erp`, trois contrôles de migrations, `/mon-compte` ci-dessus. Non lancé : base avec toutes les migrations, CI.
+
 **À décider** : le registre CNDP refuse deux lignes au même code ; une ligne ne peut donc être ni corrigée ni désactivée.
 
 ## Tâches faites

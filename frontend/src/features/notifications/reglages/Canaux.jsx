@@ -21,8 +21,8 @@ const ETATS = {
 function Canal({ titre, texte, children }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="min-w-0 flex-1 basis-40">
-        <p className="font-semibold">{titre}</p>
+      <div className="min-w-0 flex-1 basis-[min(10rem,100%)]">
+        <p className="font-semibold wrap-anywhere">{titre}</p>
         <p className="text-sm text-muted-foreground">{texte}</p>
       </div>
       {children}
@@ -82,7 +82,7 @@ export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail })
   }
 
   return (
-    <ul className="grid gap-3 lg:grid-cols-3" aria-label="Par où vous êtes prévenu">
+    <ul className="grid grid-cols-1 gap-3 lg:grid-cols-3" aria-label="Par où vous êtes prévenu">
       <Canal titre={surTelephone() ? 'Sur ce téléphone' : 'Sur cet ordinateur'} texte={texte}>
         {geste && (
           <Button variant={canaux.push === 'actif' ? 'outline' : 'default'}

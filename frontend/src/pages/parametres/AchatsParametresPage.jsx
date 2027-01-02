@@ -4,11 +4,13 @@ import useFormulaireReglages from './useFormulaireReglages'
 import { Link } from 'react-router-dom'
 import { CalendarCheck2, ShieldCheck } from 'lucide-react'
 import stockApi from '../../api/stockApi'
-import { Button, Card, CardContent, Input, Label, Switch } from '../../ui'
+import { Button, Card, CardContent, Input, Switch } from '../../ui'
 import { toast } from '../../ui/confirm'
 import ReglesApprobationAchatSection from './ReglesApprobationAchatSection'
-import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
-import useBrouillonGarde from './useBrouillonGarde'
+import { PageChargement, PageReglages } from './EtatsSection'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { FormulairePage } from './FormulaireReglage'
+import { Field } from './peComponents'
 
 /* ============================================================================
    WIR26 — Paramètres → Achats (`stock.AchatsParametres`, singleton par
@@ -40,15 +42,34 @@ const emptyForm = {
   relance_bcf_actif: false,  // ACEL42 — relance proposée des BCF en retard (tâche de nuit)
 }
 
+const NOMS = {
+  bloquer_paiement_conformite_expiree: 'Blocage sur conformité expirée',
+  ras_tva_actif: 'RAS-TVA',
+  tolerance_prix_pct: 'Écart de prix toléré (%)',
+  tolerance_prix_absolu_mad: 'Écart de prix toléré (MAD)',
+  tolerance_quantite_pct: 'Écart de quantité toléré (%)',
+  budget_departement_actif: 'Contrôle budgétaire par département',
+  onboarding_fournisseur_obligatoire: 'Dossier d’onboarding obligatoire',
+  sod_stricte: 'Séparation des tâches',
+  plafond_notes_frais_actif: 'Alerte note de frais escaladée',
+  relance_bcf_actif: 'Relance des BCF en retard',
+}
+
+const depuisServeur = (d = {}) => Object.fromEntries(Object.entries(emptyForm).map(
+  ([cle, defaut]) => [cle, typeof defaut === 'boolean' ? !!d[cle] : d[cle] ?? defaut]))
+
 export default function AchatsParametresPage() {
-  const {
-    id, setId, form, setForm, loading, setLoading, saving, setSaving, setField, ...retour
-  } = useFormulaireReglages(emptyForm)
+  const { id, setId, form, setForm, loading, setLoading, setField } = useFormulaireReglages(emptyForm)
   const peutModifier = useCanModifierParametres() // TP-42
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }  // AERR124 — fini le « Enregistrer » muet
-  const recaler = useBrouillonGarde(form)
+  const formulaire = useFormulaireReglage(form, {
+    lire: () => stockApi.getAchatsParametres().then((r) => depuisServeur(r.data ?? {})),
+    poser: setForm,
+    noms: NOMS,
+  })
+  const { recaler } = formulaire
 
   useEffect(() => {
     let active = true
@@ -57,18 +78,7 @@ export default function AchatsParametresPage() {
         if (!active) return
         const data = r.data ?? {}
         setId(data.id ?? null)
-        setForm({
-          bloquer_paiement_conformite_expiree: !!data.bloquer_paiement_conformite_expiree,
-          ras_tva_actif: !!data.ras_tva_actif,
-          tolerance_prix_pct: data.tolerance_prix_pct ?? '0',
-          tolerance_prix_absolu_mad: data.tolerance_prix_absolu_mad ?? '0',
-          tolerance_quantite_pct: data.tolerance_quantite_pct ?? '0',
-          budget_departement_actif: !!data.budget_departement_actif,
-          onboarding_fournisseur_obligatoire: !!data.onboarding_fournisseur_obligatoire,
-          sod_stricte: !!data.sod_stricte,
-          plafond_notes_frais_actif: !!data.plafond_notes_frais_actif,
-          relance_bcf_actif: !!data.relance_bcf_actif,
-        })
+        setForm(depuisServeur(data))
         setEchecLecture(false)
         recaler()
       })
@@ -77,26 +87,13 @@ export default function AchatsParametresPage() {
     return () => { active = false }
   }, [setId, setForm, setLoading, essai, recaler])
 
-  const submit = (e) => {
-    e.preventDefault()
-    if (!id) return
-    setSaving(true)
-    stockApi.updateAchatsParametres(id, form)
+  const enregistrer = () => {
+    if (!id || !formulaire.modifie) return
+    formulaire.enregistrer((changes) => stockApi.updateAchatsParametres(id, changes)
       .then((r) => {
-        const data = r.data ?? {}
-        setForm((f) => ({
-          ...f,
-          ...data,
-          tolerance_prix_pct: data.tolerance_prix_pct ?? f.tolerance_prix_pct,
-          tolerance_prix_absolu_mad: data.tolerance_prix_absolu_mad ?? f.tolerance_prix_absolu_mad,
-          tolerance_quantite_pct: data.tolerance_quantite_pct ?? f.tolerance_quantite_pct,
-        }))
-        recaler()
-        retour.reussir()
+        setForm((f) => depuisServeur({ ...f, ...(r.data ?? {}) }))
         toast.success('Paramètres achats enregistrés.')
-      })
-      .catch(retour.refuser)
-      .finally(() => setSaving(false))
+      }))
   }
 
   if (loading) return <PageChargement />
@@ -127,24 +124,25 @@ export default function AchatsParametresPage() {
           Réglages illisibles — paramètres achats non lus, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <FormulaireReglages onSubmit={submit} saving={saving} resultat={retour.resultat}
-        lectureSeule={!peutModifier} disabled={!id || echecLecture}>
+      <FormulairePage formulaire={formulaire} save={enregistrer} peutModifier={peutModifier} desactive={!id || echecLecture}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
               Conformité fournisseur
             </h2>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch
-                id="ap-bloquer-conformite"
-                aria-label="Bloquer le paiement si conformité expirée"
-                checked={form.bloquer_paiement_conformite_expiree}
-                onCheckedChange={(v) => setField('bloquer_paiement_conformite_expiree', v)}
-              />
-              Bloquer le paiement si un document de conformité obligatoire est
-              manquant ou expiré
-            </label>
+            <Field champ="bloquer_paiement_conformite_expiree">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch
+                  id="ap-bloquer-conformite"
+                  aria-label="Bloquer le paiement si conformité expirée"
+                  checked={form.bloquer_paiement_conformite_expiree}
+                  onCheckedChange={(v) => setField('bloquer_paiement_conformite_expiree', v)}
+                />
+                Bloquer le paiement si un document de conformité obligatoire est
+                manquant ou expiré
+              </label>
+            </Field>
           </CardContent>
         </Card>
 
@@ -154,46 +152,54 @@ export default function AchatsParametresPage() {
               <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
               Procure-to-Pay
             </h2>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch
-                id="ap-budget-departement"
-                aria-label="Activer le contrôle budgétaire par département"
-                checked={form.budget_departement_actif}
-                onCheckedChange={(v) => setField('budget_departement_actif', v)}
-              />
-              Refuser une demande d&apos;achat qui dépasse le budget restant du
-              département
-            </label>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch
-                id="ap-onboarding-obligatoire"
-                aria-label="Exiger un dossier d’onboarding fournisseur validé"
-                checked={form.onboarding_fournisseur_obligatoire}
-                onCheckedChange={(v) => setField('onboarding_fournisseur_obligatoire', v)}
-              />
-              Exiger un dossier d&apos;onboarding VALIDÉ avant tout bon de
-              commande fournisseur
-            </label>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch
-                id="ap-sod-stricte"
-                aria-label="Activer la séparation des tâches stricte"
-                checked={form.sod_stricte}
-                onCheckedChange={(v) => setField('sod_stricte', v)}
-              />
-              Séparation des tâches : interdire au créateur d&apos;approuver sa
-              propre demande ou note de frais escaladée
-            </label>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch
-                id="ap-plafond-notes-frais-actif"
-                aria-label="Notifier immédiatement la direction sur une note de frais escaladée"
-                checked={form.plafond_notes_frais_actif}
-                onCheckedChange={(v) => setField('plafond_notes_frais_actif', v)}
-              />
-              Notifier immédiatement le valideur direction quand une note de
-              frais dépasse le seuil d&apos;escalade
-            </label>
+            <Field champ="budget_departement_actif">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch
+                  id="ap-budget-departement"
+                  aria-label="Activer le contrôle budgétaire par département"
+                  checked={form.budget_departement_actif}
+                  onCheckedChange={(v) => setField('budget_departement_actif', v)}
+                />
+                Refuser une demande d&apos;achat qui dépasse le budget restant du
+                département
+              </label>
+            </Field>
+            <Field champ="onboarding_fournisseur_obligatoire">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch
+                  id="ap-onboarding-obligatoire"
+                  aria-label="Exiger un dossier d’onboarding fournisseur validé"
+                  checked={form.onboarding_fournisseur_obligatoire}
+                  onCheckedChange={(v) => setField('onboarding_fournisseur_obligatoire', v)}
+                />
+                Exiger un dossier d&apos;onboarding VALIDÉ avant tout bon de
+                commande fournisseur
+              </label>
+            </Field>
+            <Field champ="sod_stricte">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch
+                  id="ap-sod-stricte"
+                  aria-label="Activer la séparation des tâches stricte"
+                  checked={form.sod_stricte}
+                  onCheckedChange={(v) => setField('sod_stricte', v)}
+                />
+                Séparation des tâches : interdire au créateur d&apos;approuver sa
+                propre demande ou note de frais escaladée
+              </label>
+            </Field>
+            <Field champ="plafond_notes_frais_actif">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch
+                  id="ap-plafond-notes-frais-actif"
+                  aria-label="Notifier immédiatement la direction sur une note de frais escaladée"
+                  checked={form.plafond_notes_frais_actif}
+                  onCheckedChange={(v) => setField('plafond_notes_frais_actif', v)}
+                />
+                Notifier immédiatement le valideur direction quand une note de
+                frais dépasse le seuil d&apos;escalade
+              </label>
+            </Field>
             <p className="text-xs text-muted-foreground">
               Les quatre sont désactivés par défaut : tant qu&apos;ils le sont,
               le cycle achats reste exactement celui d&apos;avant.
@@ -204,15 +210,17 @@ export default function AchatsParametresPage() {
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="text-sm font-semibold">RAS-TVA (loi de finances 2024)</h2>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch
-                id="ap-ras-tva-actif"
-                aria-label="Activer la RAS-TVA"
-                checked={form.ras_tva_actif}
-                onCheckedChange={(v) => setField('ras_tva_actif', v)}
-              />
-              Calculer et retenir la RAS-TVA à chaque paiement fournisseur
-            </label>
+            <Field champ="ras_tva_actif">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch
+                  id="ap-ras-tva-actif"
+                  aria-label="Activer la RAS-TVA"
+                  checked={form.ras_tva_actif}
+                  onCheckedChange={(v) => setField('ras_tva_actif', v)}
+                />
+                Calculer et retenir la RAS-TVA à chaque paiement fournisseur
+              </label>
+            </Field>
             <p className="text-xs text-muted-foreground">
               Désactivé par défaut (comportement historique — paiement
               intégral, aucune retenue).
@@ -222,11 +230,13 @@ export default function AchatsParametresPage() {
 
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch id="ap-relance-bcf" aria-label="Proposer la relance des BCF en retard"
-                checked={form.relance_bcf_actif} onCheckedChange={(v) => setField('relance_bcf_actif', v)} />
-              Chaque nuit, proposer aux acheteurs la relance des bons de commande fournisseur en retard
-            </label>
+            <Field champ="relance_bcf_actif">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Switch id="ap-relance-bcf" aria-label="Proposer la relance des BCF en retard"
+                  checked={form.relance_bcf_actif} onCheckedChange={(v) => setField('relance_bcf_actif', v)} />
+                Chaque nuit, proposer aux acheteurs la relance des bons de commande fournisseur en retard
+              </label>
+            </Field>
           </CardContent>
         </Card>
 
@@ -240,29 +250,25 @@ export default function AchatsParametresPage() {
               la facture en exception).
             </p>
             <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="ap-tol-prix-pct">Écart de prix toléré (%)</Label>
+              <Field label="Écart de prix toléré (%)" htmlFor="ap-tol-prix-pct" champ="tolerance_prix_pct">
                 <Input id="ap-tol-prix-pct" type="number" step="any" noValidate
                        value={form.tolerance_prix_pct}
                        onChange={(e) => setField('tolerance_prix_pct', e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="ap-tol-prix-abs">Écart de prix toléré (MAD)</Label>
+              </Field>
+              <Field label="Écart de prix toléré (MAD)" htmlFor="ap-tol-prix-abs" champ="tolerance_prix_absolu_mad">
                 <Input id="ap-tol-prix-abs" type="number" step="any" noValidate
                        value={form.tolerance_prix_absolu_mad}
                        onChange={(e) => setField('tolerance_prix_absolu_mad', e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="ap-tol-qte-pct">Écart de quantité toléré (%)</Label>
+              </Field>
+              <Field label="Écart de quantité toléré (%)" htmlFor="ap-tol-qte-pct" champ="tolerance_quantite_pct">
                 <Input id="ap-tol-qte-pct" type="number" step="any" noValidate
                        value={form.tolerance_quantite_pct}
                        onChange={(e) => setField('tolerance_quantite_pct', e.target.value)} />
-              </div>
+              </Field>
             </div>
           </CardContent>
         </Card>
-
-      </FormulaireReglages>
+      </FormulairePage>
 
       {/* NTP2P32 — CRUD des règles d'approbation d'achat (seuil/chantier/nb
           approbateurs), écran autonome (ses propres appels API, jamais

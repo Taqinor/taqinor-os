@@ -9,6 +9,8 @@ nom corrigé entre deux rendus).
 from .models import Document
 
 CLE_CLIENT = 'routage_client_id'
+#: Posée sur une copie (``copies.py``) : jamais le document d'un nouveau rendu.
+COPIE_DE = 'copie_de'
 
 
 def _id_client(donnees, cle):
@@ -51,4 +53,4 @@ def document_deja_route(company, reference, contexte):
     return choisir(Document.objects.filter(
         company=company, supprime_le__isnull=True,
         custom_data__routage_reference=reference,
-    ).order_by('id'), (contexte or {}).get('client_id'))
+    ).exclude(custom_data__has_key=COPIE_DE).order_by('id'), (contexte or {}).get('client_id'))

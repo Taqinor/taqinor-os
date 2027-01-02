@@ -25,6 +25,7 @@ from .views import (
 )
 from .views_console_create import TenantConsoleCreateView
 from .views_gestes_compte import GestesUrgentsViewSet
+from .views_journal_compte import JournalCompteViewSet
 from .views_invitations import InvitationViewSet
 from .views_mot_de_passe_oublie import (
     ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
@@ -133,6 +134,11 @@ urlpatterns = [
         {'post': 'renvoyer', 'delete': 'annuler'}), name='users-invitation'),
     path('users/<int:pk>/invitation/lien/', InvitationViewSet.as_view(
         {'post': 'copier_lien'}), name='users-invitation-lien'),
+    # L'histoire d'un compte, sur la fiche de la personne.
+    path('users/<int:pk>/journal/', JournalCompteViewSet.as_view({'get': 'lire'}),
+         name='users-journal'),
+    path('users/<int:pk>/journal/export/', JournalCompteViewSet.as_view(
+        {'get': 'exporter'}), name='users-journal-export'),
     # TR-36 et TR-37 — débloquer un compte ; fermer tous ses appareils.
     path('users/<int:pk>/debloquer/', GestesUrgentsViewSet.as_view(
         {'post': 'debloquer'}), name='users-debloquer'),

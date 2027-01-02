@@ -132,7 +132,8 @@ export default function Reglages() {
           <button type="button" className="bouton lien" onClick={() => setEssai((n) => n + 1)}>Réessayer</button>
         </div>
       ) : null}
-      <AvisFeries feries={reglages?.feries_manquants} />
+      {/* à l'accueil des Réglages : il poussait le texte de chaque rubrique (Vie privée, Mes données…) sans rapport avec elle */}
+      {sousPage ? null : <AvisFeries feries={reglages?.feries_manquants} />}
       <div className={`es-reglages-grille${nom ? ' es-ouverte' : ''}`}>
         <ListeRubriques
           courante={courante}

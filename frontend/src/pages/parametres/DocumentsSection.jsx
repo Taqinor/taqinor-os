@@ -8,14 +8,15 @@
 // Section autonome (comme StatutsSection) : charge ses propres réglages, édite
 // en local, enregistre via parametresApi.updateDocumentTemplates.
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
+import { useLectureReglage } from './useFormulaireReglages'
 import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Input, Textarea, Button, IconButton, Spinner } from '../../ui'
-import { SectionTitle, CarteSection } from './peComponents'
+import { SectionTitle, CarteSection, ErreurChamp } from './peComponents'
 import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionEnregistrement'
-import { useResultatEnregistrement } from './enregistrement'
-import { useBrouillon } from './useBrouillonGarde'
+import { useFormulaireReglage } from './useFormulaireReglage'
+import { ErreursChamps } from './valeursAvant'
 
 // Ce que le devis imprime quand un champ reste vide, servi par le moteur
 // (`textes_par_defaut`) : jamais recopié ici. Un texte vide est composé par le
@@ -92,9 +93,62 @@ function EditeurCgvPro({ mode, libelle, variante, onChange }) {
   )
 }
 
+const NOMS = {
+  validite_badge_p1: 'Badge (page 1)',
+  validite_onepage: 'Format une page',
+  cgv_titre: 'Titre des conditions générales',
+  garantie_titre: 'Titre des garanties',
+  garantie_detail: 'Détail des garanties',
+  bpa_titre: 'Titre « Bon pour accord »',
+  bpa_mention: 'Mention manuscrite',
+  acceptance_stamp: 'Libellé du tampon d’acceptation',
+  cgv_bullets: 'Puces des conditions générales',
+  cgv_par_mode: 'CGV commerciales et industrielles',
+}
+
+/** L'écran tel que le serveur l'a servi. */
+function etatDepuisServeur(d) {
+  return {
+    form: {
+      validite_badge_p1: d.validite_badge_p1 || '',
+      validite_onepage: d.validite_onepage || '',
+      cgv_titre: d.cgv_titre || '',
+      garantie_titre: d.garantie_titre || '',
+      garantie_detail: d.garantie_detail || '',
+      bpa_titre: d.bpa_titre || '',
+      bpa_mention: d.bpa_mention || '',
+      acceptance_stamp: d.acceptance_stamp || '',
+    },
+    bullets: Array.isArray(d.cgv_bullets) && d.cgv_bullets.length ? d.cgv_bullets : null,
+    cgvPro: 'cgv_par_mode' in d
+      ? Object.fromEntries(MODES_CGV_PRO.map(([m]) => [m, variantePro(d, m)]))
+      : null,
+  }
+}
+
+/** Ce qui partirait au serveur : seuls les champs changés sont envoyés. */
+function corpsEnvoye({ form, bullets, cgvPro }) {
+  const corps = { ...form }
+  // Puces : on envoie la liste seulement si elle a été personnalisée
+  // (sinon null = repli sur les puces historiques côté moteur).
+  corps.cgv_bullets = bullets && bullets.length ? bullets : null
+  // CIQ313 — seules les variantes saisies partent ; une variante vide
+  // reprend les CGV standard (le serveur écarte les lignes vides).
+  if (cgvPro) {
+    corps.cgv_par_mode = Object.fromEntries(MODES_CGV_PRO
+      .map(([m]) => [m, {
+        titre: cgvPro[m].titre.trim(),
+        bullets: cgvPro[m].bullets.filter(b => b.trim()),
+      }])
+      .filter(([, v]) => v.titre || v.bullets.length))
+  }
+  return corps
+}
+
 // Un champ texte mono-ligne avec libellé + indice du défaut.
-function TextField({ label, value, hint, onChange, multiline }) {
+function TextField({ champ, label, value, hint, onChange, multiline }) {
   return (
+    <div>
     <label className="block">
       <span className="mb-1 block text-[12.5px] font-medium text-foreground">{label}</span>
       {multiline ? (
@@ -108,6 +162,8 @@ function TextField({ label, value, hint, onChange, multiline }) {
         Vide = texte par défaut : <em>{hint}</em>
       </span>
     </label>
+      <ErreurChamp champ={champ} />
+    </div>
   )
 }
 
@@ -118,40 +174,29 @@ export default function DocumentsSection() {
   // CIQ313 — variantes C&I ; `null` = non servies (jamais renvoyées).
   const [cgvPro, setCgvPro] = useState(null)
   const [version, setVersion] = useState(1)
-  const { resultat, reussir, echouer } = useResultatEnregistrement([form, bullets, cgvPro])
-  const [saving, setSaving] = useState(false)
   const peutModifier = useCanModifierParametres() // TP-42
-  // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
-  const [lectureEchouee, setLectureEchouee] = useState(false)
-  const { recaler, modifie } = useBrouillon([form, bullets, cgvPro])
 
-  const charger = useCallback(() => {
-    parametresApi.getDocumentTemplates()
-      .then(r => {
-        setLectureEchouee(false)
-        const d = r.data || {}
-        setDefauts(d.textes_par_defaut || {})
-        setForm({
-          validite_badge_p1: d.validite_badge_p1 || '',
-          validite_onepage: d.validite_onepage || '',
-          cgv_titre: d.cgv_titre || '',
-          garantie_titre: d.garantie_titre || '',
-          garantie_detail: d.garantie_detail || '',
-          bpa_titre: d.bpa_titre || '',
-          bpa_mention: d.bpa_mention || '',
-          acceptance_stamp: d.acceptance_stamp || '',
-        })
-        setBullets(Array.isArray(d.cgv_bullets) && d.cgv_bullets.length
-          ? d.cgv_bullets : null)
-        setCgvPro('cgv_par_mode' in d
-          ? Object.fromEntries(MODES_CGV_PRO.map(([m]) => [m, variantePro(d, m)]))
-          : null)
-        setVersion(d.version || 1)
-        recaler()
-      })
-      .catch(() => setLectureEchouee(true))
-  }, [recaler])
-  useEffect(() => { charger() }, [charger])
+  const poser = useCallback((d) => {
+    const etat = etatDepuisServeur(d)
+    setForm(etat.form)
+    setBullets(etat.bullets)
+    setCgvPro(etat.cgvPro)
+  }, [])
+
+  const lire = () => parametresApi.getDocumentTemplates()
+    .then(r => corpsEnvoye(etatDepuisServeur(r.data || {})))
+  const reglage = useFormulaireReglage(
+    form && corpsEnvoye({ form, bullets, cgvPro }), { lire, poser, noms: NOMS })
+  const { recaler } = reglage
+
+  const recevoir = useCallback((d) => {
+    setDefauts(d.textes_par_defaut || {})
+    poser(d)
+    setVersion(d.version || 1)
+    recaler()
+  }, [recaler, poser])
+  // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
+  const { lectureEchouee, charger } = useLectureReglage(parametresApi.getDocumentTemplates, recevoir)
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
 
@@ -167,33 +212,15 @@ export default function DocumentsSection() {
     setBullets(b => (b ?? pucesDefaut).filter((_, j) => j !== i))
   const resetBullets = () => setBullets(null)
 
-  const save = async () => {
+  const save = () => {
     if (!form || lectureEchouee) return
-    setSaving(true)
-    try {
-      const payload = { ...form }
-      // Puces : on envoie la liste seulement si elle a été personnalisée
-      // (sinon null = repli sur les puces historiques côté moteur).
-      payload.cgv_bullets = bullets && bullets.length ? bullets : null
-      // CIQ313 — seules les variantes saisies partent ; une variante vide
-      // reprend les CGV standard (le serveur écarte les lignes vides).
-      if (cgvPro) {
-        payload.cgv_par_mode = Object.fromEntries(MODES_CGV_PRO
-          .map(([m]) => [m, {
-            titre: cgvPro[m].titre.trim(),
-            bullets: cgvPro[m].bullets.filter(b => b.trim()),
-          }])
-          .filter(([, v]) => v.titre || v.bullets.length))
-      }
-      const res = await parametresApi.updateDocumentTemplates(payload)
+    reglage.enregistrer(async (changes) => {
+      const res = await parametresApi.updateDocumentTemplates(changes)
       setVersion(res.data?.version || version)
       if (cgvPro && res.data && 'cgv_par_mode' in res.data) {
-        setCgvPro(Object.fromEntries(
-          MODES_CGV_PRO.map(([m]) => [m, variantePro(res.data, m)])))
+        setCgvPro(etatDepuisServeur(res.data).cgvPro)
       }
-      recaler()
-      reussir()
-    } catch (e) { echouer(e) } finally { setSaving(false) }
+    })
   }
 
   if (lectureEchouee) return <LectureEchouee onRetry={charger} />
@@ -202,7 +229,7 @@ export default function DocumentsSection() {
   }
 
   return (
-    <>
+    <ErreursChamps.Provider value={reglage.erreurs}>
       <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground">
         Personnalisez les <strong>textes</strong> imprimés sur le devis (proposition).
         Laisser un champ <strong>vide</strong> conserve le texte par défaut : le PDF
@@ -211,7 +238,7 @@ export default function DocumentsSection() {
       </div>
 
       {/* Validité de l'offre */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Validité de l’offre" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Validité de l’offre"
             icon={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} />
           <OuImprime>
@@ -219,18 +246,18 @@ export default function DocumentsSection() {
             tous les devis d’une page.
           </OuImprime>
           <TextField label="Badge (page 1)" hint={indice('validite_badge_p1')}
-            value={form.validite_badge_p1} onChange={v => set('validite_badge_p1', v)} />
+            champ="validite_badge_p1" value={form.validite_badge_p1} onChange={v => set('validite_badge_p1', v)} />
           <TextField label="Format une page" hint={indice('validite_onepage')}
-            value={form.validite_onepage} onChange={v => set('validite_onepage', v)} />
+            champ="validite_onepage" value={form.validite_onepage} onChange={v => set('validite_onepage', v)} />
       </CarteSection>
 
       {/* Conditions générales */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Conditions générales du devis" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Conditions générales du devis"
             icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></>} />
           <OuImprime>tous les devis, sauf un marché qui a ses propres conditions plus bas.</OuImprime>
           <TextField label="Titre" hint={indice('cgv_titre')}
-            value={form.cgv_titre} onChange={v => set('cgv_titre', v)} />
+            champ="cgv_titre" value={form.cgv_titre} onChange={v => set('cgv_titre', v)} />
           <div>
             <span className="mb-1 block text-[12.5px] font-medium text-foreground">Puces</span>
             <p className="mb-2 text-[11px] text-muted-foreground">
@@ -245,7 +272,7 @@ export default function DocumentsSection() {
                   <Input className="flex-1" value={b}
                     aria-label={`Puce ${i + 1}`}
                     onChange={e => setBullet(i, e.target.value)} />
-                  <IconButton size="sm" variant="ghost" label="Supprimer cette puce"
+                  <IconButton size="sm" variant="ghost" label={`Supprimer la puce ${i + 1}`}
                     onClick={() => removeBullet(i)}>
                     <Trash2 className="size-3.5" aria-hidden="true" />
                   </IconButton>
@@ -268,11 +295,12 @@ export default function DocumentsSection() {
                 </Button>
               )}
             </div>
+            <ErreurChamp champ="cgv_bullets" />
           </div>
       </CarteSection>
 
       {/* Garanties */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Garanties" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Garanties"
             icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>} />
           <OuImprime>
@@ -280,13 +308,13 @@ export default function DocumentsSection() {
             des fiches produits.
           </OuImprime>
           <TextField label="Titre" hint={indice('garantie_titre')}
-            value={form.garantie_titre} onChange={v => set('garantie_titre', v)} />
+            champ="garantie_titre" value={form.garantie_titre} onChange={v => set('garantie_titre', v)} />
           <TextField label="Détail" hint={indice('garantie_detail')} multiline
-            value={form.garantie_detail} onChange={v => set('garantie_detail', v)} />
+            champ="garantie_detail" value={form.garantie_detail} onChange={v => set('garantie_detail', v)} />
       </CarteSection>
 
       {/* Bon pour accord + tampon d'acceptation */}
-      <CarteSection className="space-y-3 pt-4 sm:pt-5">
+      <CarteSection role="group" aria-label="Signature & acceptation" className="space-y-3 pt-4 sm:pt-5">
           <SectionTitle label="Signature & acceptation"
             icon={<><path d="M12 19l7-7 3 3-7 7-3-3z" /><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" /><path d="M2 2l7.586 7.586" /></>} />
           <OuImprime>
@@ -294,12 +322,12 @@ export default function DocumentsSection() {
             étude. Le tampon, sur le devis résidentiel avec étude seulement.
           </OuImprime>
           <TextField label="Titre « Bon pour accord »" hint={indice('bpa_titre')}
-            value={form.bpa_titre} onChange={v => set('bpa_titre', v)} />
+            champ="bpa_titre" value={form.bpa_titre} onChange={v => set('bpa_titre', v)} />
           <TextField label="Mention manuscrite" hint={indice('bpa_mention')} multiline
-            value={form.bpa_mention} onChange={v => set('bpa_mention', v)} />
+            champ="bpa_mention" value={form.bpa_mention} onChange={v => set('bpa_mention', v)} />
           <TextField label="Libellé du tampon d’acceptation"
             hint={indice('acceptance_stamp')}
-            value={form.acceptance_stamp} onChange={v => set('acceptance_stamp', v)} />
+            champ="acceptance_stamp" value={form.acceptance_stamp} onChange={v => set('acceptance_stamp', v)} />
           <p className="text-[11px] text-muted-foreground">
             Le tampon n’apparaît que lorsqu’un devis est accepté (nom + date saisis).
             Les marqueurs <code>{'{date}'}</code> et <code>{'{nom}'}</code> sont remplis automatiquement.
@@ -316,11 +344,13 @@ export default function DocumentsSection() {
                 variante={cgvPro[mode]}
                 onChange={v => setCgvPro(c => ({ ...c, [mode]: v }))} />
             ))}
+            <ErreurChamp champ="cgv_par_mode" />
         </CarteSection>
       )}
 
-      {peutModifier && <BoutonEnregistrer save={save} saving={saving} resultat={resultat} modifie={modifie}
+      {peutModifier && <BoutonEnregistrer save={save} saving={reglage.enCours} resultat={reglage.resultat}
+        modifie={reglage.modifie} changements={reglage.changements} onAnnuler={reglage.annuler}
         desactive={lectureEchouee} portee="documents" />}
-    </>
+    </ErreursChamps.Provider>
   )
 }

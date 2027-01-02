@@ -8,9 +8,12 @@ import {
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { frenchError } from '../../lib/frenchError'
+import { useHasPermission } from '../../hooks/useHasPermission'
 import CeQuePeutFaire from './CeQuePeutFaire'
 import EcartDeDroits from './EcartDeDroits'
-import { derniereConnexion, heureDuBlocage, sorteExterne } from './etatCompte'
+import HistoriqueCompte from './HistoriqueCompte'
+import { derniereConnexion, heureDuBlocage, peutSeConnecter, sorteExterne } from './etatCompte'
+import { de } from '../../features/onboarding/priseEnMain/outils'
 import { isPortalUser } from '../../features/portail/portalScope'
 import {
   isAdminRole, motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE,
@@ -62,6 +65,8 @@ export default function FichePersonne({
   })
   const externe = sorteExterne(compte) // client, fournisseur ou partenaire : ni rôle de l'équipe, ni fonction, ni responsable
   const [voirDroits, setVoirDroits] = useState(false)
+  const [voirHistorique, setVoirHistorique] = useState(false)
+  const litLeJournal = useHasPermission('journal_activite_voir')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [erreurMotDePasse, setErreurMotDePasse] = useState(null)
@@ -177,6 +182,7 @@ export default function FichePersonne({
               <Button key={g.id} type="button" size="sm" variant="outline" onClick={g.onClick}><g.icon /> {g.label}</Button>
             ))}
             {!externe && <Button type="button" size="sm" variant="outline" onClick={() => setVoirDroits(true)}>Ce que cette personne peut faire</Button>}
+            {litLeJournal && <Button type="button" size="sm" variant="outline" onClick={() => setVoirHistorique(true)}>Historique du compte</Button>}
           </div>
         </div>
 
@@ -225,8 +231,9 @@ export default function FichePersonne({
                 <SelectValue placeholder="—" />
               </SelectTrigger>
               <SelectContent>
-                {/* Propriétaire protégé : il garde un rôle administrateur. */}
-                {!compte.is_protected && <SelectItem value={AUCUN}>—</SelectItem>}
+                {/* Un rôle se remplace, il ne se vide pas : le moins large est « Utilisateur ».
+                    Propriétaire protégé : il garde un rôle administrateur. */}
+                {!compte.role && <SelectItem value={AUCUN}>—</SelectItem>}
                 {(compte.is_protected ? roles.filter(isAdminRole) : roles).map((r) => (
                   <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur, compte.role)}>
                     {roleOptionLabel(r)}{roleReserve(r, estDirecteur, compte.role) && SUFFIXE_RESERVE}
@@ -239,7 +246,7 @@ export default function FichePersonne({
           <ChampChoix id="edit-supervisor" label="Responsable direct" valeur={form.supervisor}
             hint="Recalculé quand la personne entre dans une équipe ou change de fonction."
             choix={comptes.filter((u) => u.id !== compte.id && !isPortalUser(u)
-              && (u.is_active || u.id === compte.supervisor)).map((u) => [u.id, nomDe(u)])}
+              && (peutSeConnecter(u) || u.id === compte.supervisor)).map((u) => [u.id, nomDe(u)])}
             onChange={(v) => poser({ supervisor: v })} />
           </>}
         </FormSection>
@@ -247,7 +254,7 @@ export default function FichePersonne({
         {roleChange && (
           <div role="status" className="flex flex-col gap-2 rounded-lg border border-border bg-muted/50 p-3">
             <p className="text-sm font-semibold text-foreground">
-              {roleApres ? `${nomDe(compte)} devient ${nomDuRole(roleApres.nom)}` : `${nomDe(compte)} n'a plus de rôle`}
+              {nomDe(compte)} devient {nomDuRole(roleApres?.nom)}
             </p>
             {roleAvant && roleApres && <EcartDeDroits avant={roleAvant.permissions} apres={roleApres.permissions} />}
             <FormField label="Pourquoi (facultatif, gardé au journal)" htmlFor="edit-motif">
@@ -337,6 +344,11 @@ export default function FichePersonne({
           <div className="max-h-[70vh] overflow-y-auto">
             <CeQuePeutFaire permissions={compte.permissions ?? []} roleNom={compte.role_nom ?? roleAvant?.nom} />
           </div>
+        </ResponsiveDialog>
+      )}
+      {voirHistorique && (
+        <ResponsiveDialog open onOpenChange={setVoirHistorique} className="max-w-xl" title={`Historique du compte ${de(nomDe(compte))}`}>
+          <div className="max-h-[70vh] overflow-y-auto"><HistoriqueCompte compte={compte} /></div>
         </ResponsiveDialog>
       )}
     </ResponsiveDialog>

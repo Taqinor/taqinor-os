@@ -11,7 +11,11 @@ import { Button, Checkbox, IconButton, Input, Label, Switch } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { phraseNonEnregistre } from './enregistrement'
-import useBrouillonGarde from './useBrouillonGarde'
+import { useBrouillon } from './useBrouillonGarde'
+import { useEcritureSure } from './ecrituresConcurrentes'
+import { ErreursChamps, erreursDeReponse } from './valeursAvant'
+import ChampLigne, { RefusSousChamp } from './ChampLigne'
+import { ErreurChamp } from './peComponents'
 import { EtatEnregistrement } from './SectionEnregistrement'
 
 const VIDE = {
@@ -21,6 +25,24 @@ const VIDE = {
 
 // Le serveur attend les montants en CHAÎNE décimale (« 1500.00 »), jamais un flottant.
 const num = (v) => (v === '' || v == null ? null : Number(v).toFixed(2))
+
+const NOMS = {
+  villes: 'Villes', types_installation: 'Type de client', sources: 'Source',
+  facture_min: 'Facture min', facture_max: 'Facture max', membre: 'Membre proposé',
+  actif: 'Règle active',
+}
+
+// Listes triées : décocher puis recocher n'est pas un changement.
+const normaliser = (regle) => ({
+  ...regle,
+  types_installation: [...(regle.types_installation ?? [])].sort(),
+  sources: [...(regle.sources ?? [])].sort(),
+})
+
+const versCorps = (r) => ({
+  ...r, facture_min: num(r.facture_min), facture_max: num(r.facture_max),
+  membre: r.membre ? Number(r.membre) : null,
+})
 
 // Filtre à choix multiples : rien de coché = « tous ».
 function CasesMultiples({ titre, options, valeur, onChange }) {
@@ -45,29 +67,40 @@ function CasesMultiples({ titre, options, valeur, onChange }) {
 
 function LigneRegle({
   regle, membres, canaux, typesClient, onSave, onDelete, onMove, busy, lectureSeule,
-  resultat, onModif,
+  resultat, erreurs, onModif,
 }) {
   const [r, setR] = useState(regle)
-  const recaler = useBrouillonGarde(r, { depuisLeDepart: true }) // TP-08
+  const { recaler, modifie, lu } = useBrouillon(normaliser(r), { depuisLeDepart: true }) // TP-08
   // « Enregistré » ne couvre jamais une modification faite après coup.
-  const maj = (k, v) => { onModif(); setR((cur) => ({ ...cur, [k]: v })) }
-  const enregistrer = () => onSave({
-    ...r, types_installation: r.types_installation ?? [], sources: r.sources ?? [],
-    facture_min: num(r.facture_min), facture_max: num(r.facture_max),
-    membre: r.membre ? Number(r.membre) : null,
-  }).then((ok) => { if (ok) recaler() })
+  const maj = (k, v) => {
+    onModif()
+    setR((cur) => ({ ...cur, [k]: v }))
+  }
+  const enregistrer = () => onSave(r, lu).then((ecrit) => {
+    if (!ecrit) return
+    setR((cur) => normaliser({ ...cur, ...ecrit }))
+    recaler()
+  })
   return (
+    <ErreursChamps.Provider value={erreurs}>
     <div className="mb-2 grid grid-cols-2 items-end gap-2 rounded-md border border-border p-2 sm:grid-cols-4"
          data-testid="regle-attribution">
       <div>
         <Label>Villes</Label>
         <Input value={r.villes ?? ''} placeholder="Casablanca, Rabat"
                onChange={(e) => maj('villes', e.target.value)} />
+        <ErreurChamp champ="villes" />
       </div>
-      <CasesMultiples titre="Type de client" options={typesClient}
-                      valeur={r.types_installation} onChange={(v) => maj('types_installation', v)} />
-      <CasesMultiples titre="Source" options={canaux.map((c) => [c.value, c.label])}
-                      valeur={r.sources} onChange={(v) => maj('sources', v)} />
+      <div>
+        <CasesMultiples titre="Type de client" options={typesClient}
+                        valeur={r.types_installation} onChange={(v) => maj('types_installation', v)} />
+        <ErreurChamp champ="types_installation" />
+      </div>
+      <div>
+        <CasesMultiples titre="Source" options={canaux.map((c) => [c.value, c.label])}
+                        valeur={r.sources} onChange={(v) => maj('sources', v)} />
+        <ErreurChamp champ="sources" />
+      </div>
       <div>
         <Label>Membre proposé</Label>
         <select className="form-control" value={r.membre ?? ''}
@@ -75,16 +108,19 @@ function LigneRegle({
           <option value="">— Choisir —</option>
           {membres.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
         </select>
+        <ErreurChamp champ="membre" />
       </div>
       <div>
         <Label>Facture min (DH)</Label>
         <Input type="number" step="any" value={r.facture_min ?? ''}
                onChange={(e) => maj('facture_min', e.target.value)} />
+        <ErreurChamp champ="facture_min" />
       </div>
       <div>
         <Label>Facture max (DH)</Label>
         <Input type="number" step="any" value={r.facture_max ?? ''}
                onChange={(e) => maj('facture_max', e.target.value)} />
+        <ErreurChamp champ="facture_max" />
       </div>
       <label className="flex items-center gap-2 text-sm">
         <Switch checked={!!r.actif} aria-label="Règle active"
@@ -101,9 +137,12 @@ function LigneRegle({
                       onClick={() => onMove.bas()}>
             <ArrowDown className="size-4" aria-hidden="true" />
           </IconButton>
-          <Button type="button" size="sm" disabled={busy || !r.membre} onClick={enregistrer}>
-            Enregistrer
-          </Button>
+          {/* Une règle neuve garde son bouton ; une règle lue ne le montre qu'au changement. */}
+          {(!r.id || modifie) && (
+            <Button type="button" size="sm" disabled={busy || !r.membre} onClick={enregistrer}>
+              Enregistrer
+            </Button>
+          )}
           <IconButton size="md" variant="outline" label="Supprimer la règle"
                       className="text-destructive hover:text-destructive"
                       disabled={busy} onClick={onDelete}>
@@ -113,11 +152,20 @@ function LigneRegle({
         </div>
       )}
     </div>
+    </ErreursChamps.Provider>
   )
+}
+
+const minutes = (texte) => {
+  const n = Math.round(Number(texte))
+  return texte.trim() && n >= 1 && n <= 480 ? n : undefined
 }
 
 export default function ReglesAttributionEditor({
   equipe, assignables = [], membres: membresProp = null, onSaveReglages, busy,
+  // Sans relecture fournie (écran « Attribution des leads »), la valeur affichée sert.
+  relireReglages = async (eq) => ({ delai_minutes: eq.delai_minutes ?? eq.delai_attribution_minutes }),
+  ecrireReglages = onSaveReglages,
   lectureSeule = false,
 }) {
   const { options: canaux } = useCanaux()
@@ -130,15 +178,28 @@ export default function ReglesAttributionEditor({
   const delai = equipe.delai_minutes ?? equipe.delai_attribution_minutes
   const typesClient = Object.entries(TYPE_INSTALLATION_LABELS)
 
-  const charger = useCallback(() =>
+  const verifier = useEcritureSure()
+
+  // Le refus d'un réglage d'équipe se lit sous ce réglage.
+  const [refusReglages, setRefusReglages] = useState({})
+  const regler = async (patch) => {
+    setRefusReglages({})
+    setRefusReglages((await onSaveReglages(equipe, patch)) ?? {})
+  }
+
+  const lireRegles = useCallback(() =>
     fetchAllPages((page, o) => crmApi.getReglesAttribution(equipe.id, { page, ...o }).then((r) => r?.data))
-      .then((data) => {
-        const rows = Array.isArray(data) ? data : (data?.results ?? [])
+      .then((data) => (Array.isArray(data) ? data : (data?.results ?? [])).map(normaliser)),
+  [equipe.id])
+
+  const charger = useCallback(() =>
+    lireRegles()
+      .then((rows) => {
         setRegles([...rows].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)))
         setErreur(null)
       })
       .catch((e) => setErreur(apiErrorMessage(e, 'Impossible de charger les règles de proposition.'))),
-  [equipe.id])
+  [lireRegles])
 
   useEffect(() => { charger() }, [charger])
 
@@ -147,19 +208,32 @@ export default function ReglesAttributionEditor({
 
   const cleDe = (regle) => regle.id ?? regle._nouvelle
 
-  const enregistrer = (regle, ordre) => {
+  // Règle lue : seuls les champs changés partent, après relecture ; l'ordre
+  // se change par les flèches. Rend la règle écrite, ou `null`.
+  const enregistrer = async (regle, lu, ordre) => {
     setRetour(null)
-    return crmApi.saveRegleAttribution(regle.id ?? null, { ...regle, equipe: equipe.id, ordre })
-      .then((res) => charger().then(() => {
-        setRetour({ cle: regle.id ?? res?.data?.id, resultat: { ok: true } })
-        return true
-      }))
-      .catch((e) => {
-        setRetour({
-          cle: cleDe(regle), resultat: { ok: false, phrase: phraseNonEnregistre(e) },
+    try {
+      let corps = { ...versCorps(regle), equipe: equipe.id, ordre }
+      if (regle.id) {
+        const changes = await verifier({
+          lire: () => lireRegles().then((rows) => rows.find((x) => x.id === regle.id)),
+          lu, saisi: normaliser(regle), champs: Object.keys(NOMS), noms: NOMS,
         })
-        return false
+        if (!changes) return null
+        const complet = versCorps(regle)
+        corps = Object.fromEntries(Object.keys(changes).map((c) => [c, complet[c]]))
+      }
+      const res = await crmApi.saveRegleAttribution(regle.id ?? null, corps)
+      await charger()
+      setRetour({ cle: regle.id ?? res?.data?.id, resultat: { ok: true } })
+      return res?.data ?? {}
+    } catch (e) {
+      setRetour({
+        cle: cleDe(regle), resultat: { ok: false, phrase: phraseNonEnregistre(e) },
+        erreurs: erreursDeReponse(e),
       })
+      return null
+    }
   }
 
   const deplacer = (i, delta) => {
@@ -181,9 +255,10 @@ export default function ReglesAttributionEditor({
       <label className="mb-2 flex items-center gap-2 text-sm text-foreground">
         <Switch checked={!!equipe.confirmation_responsable} disabled={busy}
                 aria-label={`Le responsable confirme chaque lead — ${equipe.nom}`}
-                onCheckedChange={(v) => onSaveReglages(equipe, { confirmation_responsable: v })} />
+                onCheckedChange={(v) => regler({ confirmation_responsable: v })} />
         Le responsable confirme chaque lead
       </label>
+      <RefusSousChamp champ="confirmation_responsable" phrase={refusReglages.confirmation_responsable} />
       {/* Fondateur 13/11/2026 — choisi par le responsable : un lead qu'il
           n'attribue pas lui-même (aucune règle ni permanence) est proposé à
           ce commercial et part chez lui au délai. Vide = rotation équilibrée. */}
@@ -191,12 +266,13 @@ export default function ReglesAttributionEditor({
         <Label htmlFor={`defaut-attr-${equipe.id}`}>Commercial par défaut</Label>
         <select id={`defaut-attr-${equipe.id}`} className="form-control" disabled={busy}
                 value={equipe.commercial_par_defaut ?? ''}
-                onChange={(e) => onSaveReglages(equipe, {
+                onChange={(e) => regler({
                   commercial_par_defaut: e.target.value === '' ? null : Number(e.target.value),
                 })}>
           <option value="">— Aucun (rotation équilibrée) —</option>
           {membres.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
         </select>
+        <RefusSousChamp champ="commercial_par_defaut" phrase={refusReglages.commercial_par_defaut} />
         <p className="mt-1 text-[11.5px] text-muted-foreground">
           Reçoit les leads que le responsable n’a pas attribués avant le délai.
         </p>
@@ -207,15 +283,11 @@ export default function ReglesAttributionEditor({
             <Label htmlFor={`delai-attr-${equipe.id}`}>
               Délai avant attribution automatique (minutes ouvrées)
             </Label>
-            <Input id={`delai-attr-${equipe.id}`} type="number" step="any" min="1" max="480"
-                   key={delai}
-                   defaultValue={delai ?? ''}
-                   onBlur={(e) => {
-                     const v = e.target.value
-                     if (v !== '' && Number(v) !== delai) {
-                       onSaveReglages(equipe, { delai_minutes: Math.round(Number(v)) })
-                     }
-                   }} />
+            <ChampLigne id={`delai-attr-${equipe.id}`} type="number" step="any" min="1" max="480"
+                        ligne={{ delai_minutes: delai }} champ="delai_minutes" nom="Délai"
+                        relire={() => relireReglages(equipe)}
+                        ecrire={(changes) => ecrireReglages(equipe, changes)}
+                        valeurDe={minutes} regle="Un nombre entre 1 et 480." />
           </div>
           <Label className="mb-1 block">Règles de proposition</Label>
           <p className="mb-2 text-[11.5px] text-muted-foreground">
@@ -227,8 +299,9 @@ export default function ReglesAttributionEditor({
                         canaux={canaux} typesClient={typesClient} busy={busy}
                         lectureSeule={lectureSeule}
                         resultat={retour?.cle === cleDe(r) ? retour.resultat : null}
+                        erreurs={retour?.cle === cleDe(r) ? retour.erreurs ?? null : null}
                         onModif={() => setRetour(null)}
-                        onSave={(x) => enregistrer(x, i)}
+                        onSave={(x, lu) => enregistrer(x, lu, i)}
                         onDelete={() => (r.id
                           ? agir(crmApi.deleteRegleAttribution(r.id), 'La suppression de la règle a échoué.')
                           : setRegles((l) => l.filter((x) => x !== r)))}

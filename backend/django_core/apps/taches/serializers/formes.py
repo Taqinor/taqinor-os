@@ -326,7 +326,7 @@ class ItemSerializer(_FormeSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_recurrente(self, obj):
-        return obj.recurrence_id is not None
+        return obj.recurrence_id is not None and obj.recurrence.actif  # arrêtée : plus de signe « se répète »
 
     @extend_schema_field(serializers.BooleanField())
     def get_routine(self, obj):

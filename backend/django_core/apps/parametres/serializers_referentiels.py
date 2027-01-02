@@ -12,6 +12,9 @@ from rest_framework import serializers
 from core.conflit_etat import ConflitEtat
 from core.unicite import ConflitUnicite
 
+from .bornes import (
+    BORNES_CONDITION_PAIEMENT, BORNES_TAUX_TVA, kwargs_bornes,
+)
 from .montants_reglages import SansClesArgentMixin
 from .requetes_strictes import TypageStrictParametres
 
@@ -94,6 +97,7 @@ class TauxTVASerializer(TypageStrictParametres, UniciteSocieteMixin, serializers
     class Meta:
         model = TauxTVA
         fields = ['id', 'code', 'libelle', 'taux', 'actif']
+        extra_kwargs = kwargs_bornes(TauxTVA, BORNES_TAUX_TVA)
 
     def validate_code(self, value):
         value = (value or '').strip()
@@ -124,6 +128,8 @@ class ConditionPaiementSerializer(SansClesArgentMixin, TypageStrictParametres, U
             'id', 'libelle', 'delai_jours', 'fin_de_mois', 'escompte_pct',
             'actif',
         ]
+        extra_kwargs = kwargs_bornes(
+            ConditionPaiement, BORNES_CONDITION_PAIEMENT)
 
     def validate_libelle(self, value):
         value = (value or '').strip()

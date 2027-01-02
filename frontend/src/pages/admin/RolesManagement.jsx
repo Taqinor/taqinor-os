@@ -107,6 +107,7 @@ export default function RolesManagement() {
   if (choisi && params.has('avec')) {
     return (
       <ComparerRoles roles={roles} gauche={choisi} onChoisir={comparer} onRetour={() => choisir(choisi.id)}
+        onDonne={() => enregistre(Number(params.get('avec')))}
         droite={roles.find((r) => r.id === Number(params.get('avec')) && r.id !== choisi.id)} />
     )
   }

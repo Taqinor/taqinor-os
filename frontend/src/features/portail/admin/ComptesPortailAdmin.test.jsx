@@ -11,6 +11,7 @@ vi.mock('../../../api/portailApi', () => ({
       comptes: {
         liste: vi.fn(),
         creer: vi.fn(),
+        ouvrirAcces: vi.fn(),
         patch: vi.fn(),
         provisionnerAcces: vi.fn(),
         renvoyerIdentifiants: vi.fn(),
@@ -71,8 +72,8 @@ describe('ComptesPortailAdmin — PACT96', () => {
   it('PT-47 — ouvre l’accès du client choisi dans la foulée, après confirmation', async () => {
     portailApi.admin.comptes.liste.mockResolvedValue({ data: enveloppe([]) })
     crmApi.getClients.mockResolvedValue({ data: [{ id: 5, nom: 'Alaoui', prenom: 'Nadia', email: 'n@x.ma' }, { id: 6, nom: 'Alaoui', prenom: 'Omar', telephone: '+212600000000' }] })
-    portailApi.admin.comptes.creer.mockResolvedValue({ data: { id: 31, client: 5, client_nom: 'ACME Solaire', actif: true, identifiant: '' } })
-    portailApi.admin.comptes.provisionnerAcces.mockResolvedValue({ data: { username: 'acme', email_envoye: true, detail: 'Accès portail créé.' } })
+    let repondre
+    portailApi.admin.comptes.ouvrirAcces.mockReturnValue(new Promise((ok) => { repondre = ok }))
     const user = userEvent.setup()
     renderPage(<ComptesPortailAdmin />)
     await user.click(await screen.findByRole('combobox', { name: 'Client' }))
@@ -81,11 +82,21 @@ describe('ComptesPortailAdmin — PACT96', () => {
     await user.click(screen.getAllByRole('button', { name: 'Ouvrir un accès' })[0])
     // F2 — la question est posée, rien n'est encore écrit.
     await screen.findByText(/Ouvrir l'accès de Nadia Alaoui — n@x.ma/)
-    expect(portailApi.admin.comptes.creer).not.toHaveBeenCalled()
+    expect(portailApi.admin.comptes.ouvrirAcces).not.toHaveBeenCalled()
     await confirmer('Ouvrir l’accès')
-    await waitFor(() => expect(portailApi.admin.comptes.creer)
-      .toHaveBeenCalledWith({ client: '5' }))
-    await waitFor(() => expect(portailApi.admin.comptes.provisionnerAcces).toHaveBeenCalledWith(31))
+    // N2 — l'attente se voit, et un second appui ne peut rien envoyer.
+    const attente = await screen.findByRole('button', { name: 'En cours…' })
+    expect(attente).toBeDisabled()
+    expect(screen.getByText(/Ouverture de l’accès de Nadia Alaoui — n@x.ma en cours/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    fireEvent.submit(attente.closest('form'))
+    await new Promise((ok) => { setTimeout(ok, 50) })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    repondre({ data: { compte_id: 31, cree: true, username: 'acme', email_envoye: true, detail: 'Accès portail créé.' } })
+    expect(await screen.findByText('Accès portail créé.')).toBeInTheDocument()
+    expect(portailApi.admin.comptes.ouvrirAcces.mock.calls).toEqual([['5']])
+    expect(portailApi.admin.comptes.creer).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByText(/en cours/)).toBeNull())
   })
 
   it('F2 — annuler la question, ou un client sans e-mail : aucune ligne, aucun envoi', async () => {
@@ -103,7 +114,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
     await confirmer('Annuler')
     await choisirPuisOuvrir('Omar Alaoui — +212600000000')
     await waitFor(() => expect(erreur).toHaveBeenCalledWith(expect.stringMatching(/adresse e-mail du client/)))
-    expect(portailApi.admin.comptes.creer).not.toHaveBeenCalled()
+    expect(portailApi.admin.comptes.ouvrirAcces).not.toHaveBeenCalled()
     expect(portailApi.admin.comptes.provisionnerAcces).not.toHaveBeenCalled()
     erreur.mockRestore()
   })

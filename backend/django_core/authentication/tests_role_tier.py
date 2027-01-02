@@ -14,6 +14,7 @@ Comportement attendu :
 """
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -218,6 +219,22 @@ class TestRoleLegacyStaysConsistent(RoleTierBase):
         self.assertEqual(promoted.role_legacy, 'admin')
         self.assertEqual(promoted.menu_tier, 'admin')
 
+    def test_aucun_geste_ne_laisse_un_compte_sans_role(self):
+        """Sans rôle, un compte lirait les prix d'achat et les marges par
+        le repli hérité : « Utilisateur » prend la place."""
+        api = self._client_for(self.owner)
+        cible = User.objects.create_user(
+            username='retire', password='x', role=self.commercial_role,
+            role_legacy='normal', company=self.company)
+        self.assertEqual(api.patch(f'/api/django/users/{cible.id}/',
+                                   {'role': None}, format='json').status_code, 200)
+        self.assertEqual(api.post('/api/django/users/', {
+            'username': 'sansrole', 'password': 'Sup3rSecret!'}, format='json').status_code, 201)
+        for nom in ('retire', 'sansrole'):
+            compte = User.objects.get(username=nom)
+            self.assertEqual(compte.role, self.user_role, nom)
+            self.assertFalse(compte.can_view_buy_prices or compte.can_view_marge, nom)
+
 
 class TestBackfillExistingAccounts(RoleTierBase):
     """Les comptes existants déjà dérivés (role_legacy figé) sont réalignés sans
@@ -341,3 +358,160 @@ class TestProfilDuSuperUtilisateur(RoleTierBase):
         lignes = lignes['results'] if isinstance(lignes, dict) else lignes
         self.assertEqual(
             [x['permissions'] for x in lignes if x['username'] == 'su-liste'], [[]])
+
+
+class TestAucunCheminSansRole(RoleTierBase):
+    """TR-49 — par quelque porte qu'un compte de l'équipe arrive, il a un rôle
+    (sans rôle, il lirait prix d'achat et marges) ; un compte du portail n'en
+    reçoit jamais un de l'équipe."""
+
+    def _role(self, nom):
+        compte = User.objects.get(username=nom)
+        self.assertIsNotNone(compte.role, nom)
+        self.assertEqual(compte.role.company_id, compte.company_id, nom)
+        return compte.role.nom
+
+    def _admin(self):
+        from django.test import Client
+        racine = User.objects.create_superuser('racine49', password='x')
+        http = Client()
+        http.force_login(racine)
+        return http
+
+    def test_inscription_par_l_administrateur(self):
+        self.user_role.delete()  # même si la société a perdu son rôle « Utilisateur »
+        r = self._client_for(self.owner).post('/api/django/register/', {
+            'username': 'inscrit', 'password': 'Sup3rSecret!'}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(self._role('inscrit'), 'Utilisateur')
+
+    def test_invitation(self):
+        api, corps = self._client_for(self.owner), {'email': 'invitee49@exemple.ma'}
+        for sans in ({}, {'role': None}, {'role': ''}):
+            r = api.post('/api/django/users/inviter/', {**corps, **sans}, format='json')
+            self.assertEqual((r.status_code, 'role' in r.data), (400, True), r.data)
+        self.assertFalse(User.objects.filter(email=corps['email']).exists())
+        r = api.post('/api/django/users/inviter/',
+                     {**corps, 'role': self.commercial_role.pk}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(self._role(r.data['compte']['username']), self.commercial_role.nom)
+
+    def test_admin_django_creation(self):
+        http = self._admin()
+        for nom, palier, attendu in (
+                ('adm-normal', 'normal', 'Utilisateur'), ('adm-resp', 'responsable', 'Responsable'),
+                ('adm-admin', 'admin', 'Administrateur')):
+            r = http.post(reverse('admin:authentication_customuser_add'), {
+                'username': nom, 'usable_password': 'true', 'password1': 'Sup3rSecret!49',
+                'password2': 'Sup3rSecret!49', 'role_legacy': palier, 'role': '',
+                'company': self.company.pk})
+            self.assertEqual(r.status_code, 302, r.context and r.context['errors'])
+            self.assertEqual(self._role(nom), attendu)
+
+    def _fiche(self, http, compte, **changements):
+        url = reverse('admin:authentication_customuser_change', args=[compte.pk])
+        champs = http.get(url).context['adminform'].form
+        corps = {n: v for n, v in ((b.name, b.value()) for b in champs) if v not in (None, False)}
+        corps.pop('password', None)
+        corps.pop('last_login', None)
+        vu = compte.date_joined
+        corps.update({'date_joined_0': vu.strftime('%Y-%m-%d'), 'date_joined_1': vu.strftime('%H:%M:%S')})
+        corps.update(changements)
+        return http.post(url, corps)
+
+    def test_admin_django_modification(self):
+        from apps.roles.permissions_registre import PORTAIL_CLIENT_PERMISSIONS
+        http = self._admin()
+        cible = User.objects.create_user(
+            username='fiche49', password='x', role=self.commercial_role, company=self.company)
+        r = self._fiche(http, cible, role='')
+        self.assertEqual(r.status_code, 302, r.context and r.context['errors'])
+        self.assertEqual(self._role('fiche49'), 'Utilisateur')
+
+        ailleurs = Company.objects.create(nom='Ailleurs 49', slug='ailleurs-49')
+        etranger = Role.objects.create(company=ailleurs, nom='Chef', permissions=ALL_PERMISSIONS)
+        r = self._fiche(http, cible, role=etranger.pk)
+        self.assertContains(r, 'appartient pas à la société du compte')
+
+        portail = Role.objects.create(
+            company=self.company, nom='Portail — Client', permissions=list(PORTAIL_CLIENT_PERMISSIONS))
+        client = User.objects.create_user(
+            username='portail49', password='x', role=portail, company=self.company,
+            portee=User.PORTEE_PORTAIL_CLIENT, portail_client_id=1)
+        for role in ('', self.user_role.pk):
+            self.assertContains(self._fiche(http, client, role=role), 'ne reçoit pas un rôle')
+        self.assertEqual(self._role('portail49'), portail.nom)
+        self.assertEqual(http.post(
+            reverse('admin:roles_role_delete', args=[self.user_role.pk]), {'post': 'yes'}).status_code, 403)
+
+    def test_commandes_et_jeux_de_demonstration(self):
+        import os
+        from io import StringIO
+        from unittest import mock
+
+        from django.core.management import call_command
+        User.objects.create_user(username='avant-societes', password='x')
+        User.objects.create_user(username='promu', password='x')
+        with mock.patch.dict(os.environ, {'OWNER_PASSWORD': 'Sup3rSecret!49'}):
+            call_command('recover_owner', username='proprio49', company=self.company.slug,
+                         password='Sup3rSecret!49', stdout=StringIO())
+        call_command('seed_demo', force=True, stdout=StringIO())
+        call_command('seed_demo_company', force=True, stdout=StringIO())
+        with self.settings(DEBUG=True):
+            call_command('seed_taches_demo', stdout=StringIO())
+        call_command('init_tenant', admin_username='promu', stdout=StringIO())
+        call_command('init_roles', stdout=StringIO())
+        self.assertEqual(self._role('promu'), 'Administrateur')
+        self.assertEqual(self._role('avant-societes'), 'Utilisateur')
+        self.assertEqual(self._role('demo_resp'), 'Responsable')
+        sans = User.objects.filter(role__isnull=True, company__isnull=False)
+        self.assertEqual(list(sans.values_list('username', flat=True)), [])
+
+    def test_comptes_du_portail(self):
+        """Client, partenaire, fournisseur : un rôle de portail, aucun droit interne."""
+        from django.apps import apps
+        from apps.portail.services import (
+            provisionner_compte_partenaire, provisionner_compte_portail_client)
+        from apps.stock.services import provisionner_compte_fournisseur
+        fiches = {
+            'portail_client': (provisionner_compte_portail_client, apps.get_model('crm', 'Client')),
+            'portail_partenaire': (provisionner_compte_partenaire, apps.get_model('crm', 'Partenaire')),
+            'portail_fournisseur': (provisionner_compte_fournisseur, apps.get_model('stock', 'Fournisseur')),
+        }
+        for portee, (creer, modele) in fiches.items():
+            fiche = modele.objects.create(
+                company=self.company, nom=portee, email=f'{portee}@exemple.ma')
+            compte = creer(self.company, fiche.pk)[0]
+            compte.refresh_from_db()
+            codes = set(compte.role.permissions)
+            self.assertTrue(codes and all(c.startswith('portail_') for c in codes), codes)
+            self.assertEqual((compte.portee, compte.role_legacy, compte.est_externe), (portee, 'normal', True))
+            self.assertFalse(
+                compte.is_staff or compte.is_superuser or compte.is_admin_role
+                or compte.can_view_buy_prices or compte.can_view_marge)
+
+    def test_comptes_herites_repares_au_deploiement(self):
+        """Le compte qui existe déjà sans rôle reçoit celui de son palier ; celui
+        du portail et celui qui a déjà un rôle ne bougent pas ; rejouable."""
+        from io import StringIO
+
+        from django.core.management import call_command
+        attendus = {'normal': 'Utilisateur', 'responsable': 'Responsable', 'admin': 'Administrateur'}
+        for palier in attendus:
+            User.objects.create_user(
+                username=f'herite-{palier}', password='x', role_legacy=palier, company=self.company)
+        garde = User.objects.create_user(
+            username='garde49', password='x', role=self.commercial_role, company=self.company)
+        portail = User.objects.create_user(
+            username='portail-nu', password='x', company=self.company,
+            portee=User.PORTEE_PORTAIL_CLIENT, portail_client_id=1)
+        for _ in range(2):
+            call_command('init_roles', stdout=StringIO())
+            for palier, nom in attendus.items():
+                self.assertEqual(self._role(f'herite-{palier}'), nom)
+            garde.refresh_from_db()
+            portail.refresh_from_db()
+            self.assertEqual(garde.role_id, self.commercial_role.pk)
+            self.assertIsNone(portail.role_id)
+        self.assertFalse(User.objects.get(username='herite-normal').can_view_buy_prices)
+        self.assertFalse(portail.can_view_buy_prices or portail.can_view_marge)

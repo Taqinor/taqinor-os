@@ -3,7 +3,8 @@
 // identiques. Le champ Email reste <Input name="email" type="email"> (contrat
 // e2e : input[name="email"]). La couleur d'accent (donnée utilisateur) pilote
 // encore les aperçus de couleur via styles en ligne.
-import { useEffect } from 'react'
+import { useContext, useEffect } from 'react'
+import { ErreursChamps } from './valeursAvant'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { AlertTriangle, ChevronRight } from 'lucide-react'
@@ -72,11 +73,13 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
   // APAR31 — toute erreur 400 du profil s'affiche SOUS son champ (ICE, RIB,
   // IF…), plus seulement e-mail/téléphone ; la frappe efface le rouge.
   const onField = (e) => { clearField(e.target.name); set(e) }
+  // Dans la page, `Field` dit déjà le refus sous le champ : ne pas le répéter.
+  const dits = useContext(ErreursChamps)
   const errProps = (name) => ({
     invalid: !!fieldErrors[name],
-    'aria-describedby': fieldErrors[name] ? `pe-${name}-error` : undefined,
+    'aria-describedby': fieldErrors[name] && !dits?.[name] ? `pe-${name}-error` : undefined,
   })
-  const fieldErr = (name) => (fieldErrors[name] ? (
+  const fieldErr = (name) => (fieldErrors[name] && !dits?.[name] ? (
     <p id={`pe-${name}-error`} role="alert" className="text-[11px] text-destructive">
       {fieldErrors[name]}
     </p>

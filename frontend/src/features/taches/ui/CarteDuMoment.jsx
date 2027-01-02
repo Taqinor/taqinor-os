@@ -135,14 +135,15 @@ function CarteRetour({ proposition, onRepondre, desactive }) {
   )
 }
 
-function CarteGarder({ donnees, onGarder, desactive }) {
+function CarteGarder({ donnees, prevues, onGarder, desactive }) {
   const n = Number(donnees.n) || 0
+  const couvert = prevues >= donnees.objectif // la journée suffit déjà : seul ce qui presse est proposé
   return (
     <div className="moment" role="region" aria-label="Proposé pour aujourd'hui">
       <div className="moment-texte">
         <b>{n >= 2 ? `${n} tâches proposées` : '1 tâche proposée'}</b>
-        {/* F6 — l'urgent passe en entier : au-delà de l'objectif, « pour atteindre » se contredit */}
-        <span>{`${n > donnees.objectif ? 'ton objectif du jour :' : 'pour atteindre ton objectif de'} ${donnees.objectif} tâche${donnees.objectif > 1 ? 's' : ''}`}</span>
+        {/* F6 — l'urgent passe en entier : au-delà de l'objectif (ou l'objectif déjà couvert), « pour atteindre » se contredit */}
+        <span>{`${n > donnees.objectif || couvert ? 'ton objectif du jour :' : 'pour atteindre ton objectif de'} ${donnees.objectif} tâche${donnees.objectif > 1 ? 's' : ''}`}</span>
       </div>
       <button type="button" className="bouton second" aria-disabled={desactive || undefined} onClick={onGarder}>
         {n >= 2 ? `Garder ces ${n}` : 'Garder celle-ci'}
@@ -230,6 +231,7 @@ export default function CarteDuMoment({
   maintenant = '',
   objectif = 0,
   faites = null,
+  prevues = 0, // faites + gardées du jour (`progression.prevues`)
   charge = null,
   compte = null,
   conseilDonne = false,
@@ -281,7 +283,7 @@ export default function CarteDuMoment({
       />
     )
   }
-  if (type === 'garder') return <CarteGarder donnees={carte.donnees ?? {}} onGarder={prise(onGarder)} desactive={desactive} />
+  if (type === 'garder') return <CarteGarder donnees={carte.donnees ?? {}} prevues={prevues} onGarder={prise(onGarder)} desactive={desactive} />
   // R4-04 — après « Bilan enregistré », plus jamais « Alléger » (même si une lecture d'avant le servait encore)
   if (type === 'alleger' && !ecartee('alleger') && !bilanFait) {
     const servies = Number(carte.donnees?.faites) || 0

@@ -61,6 +61,16 @@ def pour_le_bureau(company, clients):
     return sorted(lignes, key=lambda x: not x['a_verifier'])
 
 
+def fermer_taches(company, facture_id, user=None):
+    """VIR-1 — coche les tâches ouvertes des avis d'une facture réglée."""
+    from apps.records.models import Activity
+    Activity.objects.filter(
+        company=company, done=False,
+        pk__in=AvisVirementPortail.objects.filter(
+            company=company, facture_id=facture_id).values('tache')).update(
+        done=True, done_at=timezone.now(), done_by=user)
+
+
 def servi(avis):
     """Ce que le client relit de son avis (``null`` : aucun en cours)."""
     if avis is None:
@@ -120,7 +130,7 @@ def annoncer(facture, date_virement, montant, recu=None):
                   f'{date_virement:%d/%m/%Y}. '
                   + ('Son reçu est joint à la facture. ' if piece else 'Aucun reçu joint. ')
                   + "La facture reste due : si l'argent est arrivé, enregistrez le règlement ; "
-                    'sinon, appelez le client. Puis cochez cette tâche.'))
+                    'sinon, appelez le client. Une fois la facture réglée, cette tâche se coche toute seule.'))
         return AvisVirementPortail.objects.create(
             company=facture.company, facture=facture, date_virement=date_virement,
             montant=montant, reste_du_avant=facture.montant_du, recu=piece, tache=tache)

@@ -1,16 +1,20 @@
 // « Ce que vos clients reçoivent » : la liste du serveur, sans rien inventer.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import ConfirmProvider from '../../providers/ConfirmProvider'
 import { toast } from '../../ui/confirm'
+import { mockMatchMedia } from '../../test/matchMedia'
 import contrat from '../../../../backend/django_core/apps/parametres/contract_samples/envois_clients.json'
 
 const droit = vi.hoisted(() => ({ modifier: true }))
 vi.mock('../../api/parametresApi', () => ({
   default: {
     getEnvoisClients: vi.fn(),
+    getEmailTemplates: vi.fn(),
+    apercuEmail: vi.fn(),
     updateProfile: vi.fn(),
     reglerEnvoiClient: vi.fn(),
     getAuditDernieres: vi.fn(() => Promise.resolve({ data: { onglets: {} } })),
@@ -32,30 +36,38 @@ import EnvoisClientsSection from './EnvoisClientsSection'
 const EXEMPLE = contrat.exemple
 const monter = () => {
   const store = configureStore({ reducer: { parametres: parametresReducer } })
-  render(<Provider store={store}><MemoryRouter><EnvoisClientsSection /></MemoryRouter></Provider>)
+  render(<Provider store={store}><ConfirmProvider><MemoryRouter><EnvoisClientsSection /></MemoryRouter></ConfirmProvider></Provider>)
   return store
 }
+const choisir = async cle => fireEvent.click(
+  within(await screen.findByTestId(`envoi-${cle}`)).getAllByRole('button')[0])
 const ligne = async cle => within(await screen.findByTestId(`envoi-${cle}`))
 
 beforeEach(() => {
   vi.clearAllMocks()
   droit.modifier = true
   parametresApi.getEnvoisClients.mockResolvedValue({ data: EXEMPLE })
+  parametresApi.getEmailTemplates.mockResolvedValue({ data: { results: [
+    { cle: 'livraison_en_transit', label: 'Livraison en route', sujet: 'En route', corps: 'Bonjour' },
+    { cle: 'livraison_livree', label: 'Livraison livrée', sujet: 'Livrée', corps: 'Bonjour' },
+  ] } })
+  parametresApi.apercuEmail.mockImplementation(c => Promise.resolve(
+    { data: { sujet: `Rendu : ${c.sujet}`, corps: '', remplaces: [], repli_francais: false } }))
 })
+afterEach(() => { delete window.matchMedia })
 
 describe('Ce que vos clients reçoivent', () => {
   it('montre une ligne par envoi du serveur, avec son état', async () => {
     monter()
-    await screen.findByText('Ce que vos clients reçoivent')
+    await screen.findByTestId('envoi-livraison')
     expect(screen.getAllByTestId(/^envoi-/)).toHaveLength(EXEMPLE.envois.length)
-    expect((await ligne('rappel_rendez_vous')).getByText('En marche')).toBeInTheDocument()
-    expect((await ligne('releve_mensuel')).getByText('Coupé')).toBeInTheDocument()
+    expect((await ligne('rappel_rendez_vous')).getByRole('switch')).toBeChecked()
     expect((await ligne('accuse_whatsapp')).getByText('Rien ne part')).toBeInTheDocument()
   })
 
   it('un interrupteur par message que le serveur sait couper, jamais sur le code de signature', async () => {
     monter()
-    await screen.findByText('Ce que vos clients reçoivent')
+    await screen.findByTestId('envoi-livraison')
     expect(screen.getAllByRole('switch')).toHaveLength(EXEMPLE.envois.filter(e => e.interrupteur).length)
     const code = await ligne('code_signature_devis')
     expect(code.queryByRole('switch')).toBeNull()
@@ -93,28 +105,56 @@ describe('Ce que vos clients reçoivent', () => {
   it('sans le droit de modifier, les interrupteurs se lisent seulement', async () => {
     droit.modifier = false
     monter()
-    await screen.findByText('Ce que vos clients reçoivent')
+    await screen.findByTestId('envoi-livraison')
     screen.getAllByRole('switch').forEach(b => expect(b).toBeDisabled())
   })
 
   it('mène au réglage et au texte de chaque envoi', async () => {
     monter()
-    const sav = await ligne('suivi_sav')
+    await choisir('suivi_sav')
+    const sav = within(screen.getByTestId('detail-envoi'))
     expect(sav.getByRole('link', { name: 'Ouvrir le réglage' })).toHaveAttribute('href', '/sav/parametres')
     expect(sav.getByRole('link', { name: "Modèles d'e-mail" })).toHaveAttribute('href', '/parametres?onglet=email')
+  })
+
+  it('le message choisi montre ses e-mails tels que le client les lit', async () => {
+    monter()
+    await choisir('livraison')
+    expect(await screen.findByText('Rendu : En route')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Message à voir'), { target: { value: 'livraison_livree' } })
+    expect(await screen.findByText('Rendu : Livrée')).toBeInTheDocument()
+  })
+
+  it('au téléphone, le détail s’ouvre sous la ligne touchée et se referme', async () => {
+    mockMatchMedia(true)
+    monter()
+    await screen.findByTestId('envoi-suivi_sav')
+    expect(screen.queryByTestId('detail-envoi')).toBeNull()
+    await choisir('suivi_sav')
+    expect((await ligne('suivi_sav')).getByTestId('detail-envoi')).toBeInTheDocument()
+    await choisir('suivi_sav')
+    expect(screen.queryByTestId('detail-envoi')).toBeNull()
   })
 
   it('une lecture en échec se dit et se reprend', async () => {
     parametresApi.getEnvoisClients.mockRejectedValueOnce(new Error('panne'))
     monter()
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('Ce que vos clients reçoivent')).toBeInTheDocument()
+    expect(await screen.findByTestId('envoi-livraison')).toBeInTheDocument()
   })
 })
 
 describe('Délai du rappel avant la date limite', () => {
   const champ = () => screen.findByLabelText('Jours avant la date limite')
   const bouton = () => screen.getByRole('button', { name: 'Enregistrer le délai' })
+
+  it('interrupteur allumé sans destinataire : « Rien ne part », jamais « Coupé »', async () => {
+    monter()
+    const releve = await ligne('releve_mensuel')
+    expect(releve.getByRole('switch')).toBeChecked()
+    expect(releve.getByText('Rien ne part')).toBeInTheDocument()
+    expect(releve.queryByText('Coupé')).toBeNull()
+  })
 
   it('0 se règle ici et la ligne passe à Coupé', async () => {
     parametresApi.updateProfile.mockResolvedValue({ data: { updated_at: '2026-10-01T10:00:00Z' } })
@@ -131,6 +171,17 @@ describe('Délai du rappel avant la date limite', () => {
     expect(await champ()).toHaveValue(0)
     // Le verrou du formulaire voisin avance : son « Enregistrer » ne sera pas refusé.
     expect(store.getState().parametres.verrouUpdatedAt).toBe('2026-10-01T10:00:00Z')
+  })
+
+  it('délai changé ailleurs : demande quoi garder, et n’écrase rien', async () => {
+    monter()
+    expect(await champ()).toHaveValue(5)
+    parametresApi.getEnvoisClients.mockResolvedValue({ data: { ...EXEMPLE, rappel_avant_echeance_jours: 9 } })
+    fireEvent.change(await champ(), { target: { value: '6' } })
+    fireEvent.click(bouton())
+    fireEvent.click(await screen.findByRole('button', { name: 'Ne pas enregistrer' }))
+    expect(parametresApi.updateProfile).not.toHaveBeenCalled()
+    expect(await champ()).toHaveValue(6)
   })
 
   it('un refus du serveur se lit et garde la saisie', async () => {

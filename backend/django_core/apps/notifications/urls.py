@@ -9,7 +9,8 @@ from .views import (
     calendar_check, etat_canaux, push_subscribe, push_unsubscribe, vapid_public_key,
 )
 from .views_reglages import (
-    chiffres_par_type, defauts_par_role, essai, mes_heures)
+    chiffres_par_type, defauts_par_role, essai, mes_heures,
+    suivi_des_envois)
 from .views_whatsapp_bsp import WhatsAppBspWebhookView
 
 router = DefaultRouter()
@@ -42,6 +43,7 @@ urlpatterns = [
     path('mes-heures/', mes_heures, name='notification-mes-heures'),
     path('essai/', essai, name='notification-essai'),
     path('chiffres/', chiffres_par_type, name='notification-chiffres'),
+    path('suivi/', suivi_des_envois, name='notification-suivi'),
     path('defauts-role/', defauts_par_role, name='notification-defauts-role'),
     # QJ23 — WhatsApp BSP webhook (Meta verify handshake + statut callbacks).
     # Public (pas de JWT) ; securise par verify_token (GET) et signature HMAC (POST).

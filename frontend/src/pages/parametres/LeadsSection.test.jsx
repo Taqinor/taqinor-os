@@ -50,17 +50,21 @@ function renderSection(form, setForm = noop, listes = {}) {
     <LeadsSection
       form={form} set={noop} setForm={setForm}
       {...LISTES}
-      setNewTag={noop} addTag={noop} renameTag={noop} delTag={noop}
+      setNewTag={noop} addTag={noop} nomTag={ligneNom} delTag={noop}
       archiveTag={noop} setTagColor={noop}
-      setNewMotif={noop} addMotif={noop} renameMotif={noop} delMotif={noop}
+      setNewMotif={noop} addMotif={noop} nomMotif={ligneNom} delMotif={noop}
       archiveMotif={noop}
-      setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
+      setNewCanal={noop} addCanal={noop} nomCanal={ligneLibelle} delCanal={noop}
       archiveCanal={noop}
       {...listes}
     />,
     { wrapper: MemoryRouter },
   )
 }
+
+// Les lignes de listes reçoivent de la page de quoi se renommer.
+const ligneNom = (ligne) => ({ ligne, champ: 'nom' })
+const ligneLibelle = (ligne) => ({ ligne, champ: 'libelle' })
 
 describe('CAD37 — dates de Ramadan : rappel et proposition', () => {
   beforeEach(() => {
@@ -163,11 +167,11 @@ describe('CIQ417 — responsable des leads commerciaux et industriels', () => {
       <LeadsSection
         form={{ ...CHAMPS_VIDES }} set={noop} setForm={noop}
         {...LISTES} assignables={USERS} profile={profile}
-        setNewTag={noop} addTag={noop} renameTag={noop} delTag={noop}
+        setNewTag={noop} addTag={noop} nomTag={ligneNom} delTag={noop}
         archiveTag={noop} setTagColor={noop}
-        setNewMotif={noop} addMotif={noop} renameMotif={noop} delMotif={noop}
+        setNewMotif={noop} addMotif={noop} nomMotif={ligneNom} delMotif={noop}
         archiveMotif={noop}
-        setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
+        setNewCanal={noop} addCanal={noop} nomCanal={ligneLibelle} delCanal={noop}
         archiveCanal={noop}
       />,
       { wrapper: MemoryRouter },
@@ -252,11 +256,11 @@ describe('TP-42 référentiels des leads en lecture seule', () => {
       tags={[{ id: 1, nom: 'Chaud', en_usage: 0 }]}
       motifs={[{ id: 2, nom: 'Prix', en_usage: 0 }]}
       canaux={[{ id: 3, libelle: 'Salon', en_usage: 0 }]}
-      setNewTag={noop} addTag={noop} renameTag={noop} delTag={noop}
+      setNewTag={noop} addTag={noop} nomTag={ligneNom} delTag={noop}
       archiveTag={noop} setTagColor={noop}
-      setNewMotif={noop} addMotif={noop} renameMotif={noop} delMotif={noop}
+      setNewMotif={noop} addMotif={noop} nomMotif={ligneNom} delMotif={noop}
       archiveMotif={noop}
-      setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
+      setNewCanal={noop} addCanal={noop} nomCanal={ligneLibelle} delCanal={noop}
       archiveCanal={noop}
     />, auth)
 
@@ -286,7 +290,7 @@ describe('Listes des leads au téléphone', () => {
   it('la ligne d’une étiquette passe à la ligne au lieu d’écraser son nom', () => {
     renderSection(CHAMPS_VIDES, noop,
       { tags: [{ id: 1, nom: 'Toiture à revoir', couleur: '#2563eb', en_usage: 2 }] })
-    expect(screen.getByDisplayValue('Toiture à revoir').parentElement).toHaveClass('flex-wrap')
+    expect(screen.getByDisplayValue('Toiture à revoir').closest('.flex-wrap')).not.toBeNull()
   })
 })
 

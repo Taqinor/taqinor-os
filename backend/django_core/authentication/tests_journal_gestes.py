@@ -11,6 +11,7 @@ import pyotp
 from django.core.management import call_command
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.crm.models import Client
@@ -30,7 +31,7 @@ class JournalDesGestesTests(_Societe):
     def setUp(self):
         super().setUp()
         self.chef = self._entrer(self.patron)
-        self.debut = timezone.now()
+        self.debut, self.vu = timezone.now(), ''
         SettingsAuditLog.objects.all().delete()
 
     def _ligne(self, champ, cible, acteur, compte=1):
@@ -43,14 +44,33 @@ class JournalDesGestesTests(_Societe):
             (self.co.pk, acteur and acteur.pk, 'utilisateurs'))
         self.assertGreaterEqual(ligne.timestamp, self.debut)
         self.assertTrue(ligne.field_label)
+        self._sur_la_fiche(ligne, cible, acteur)
         return ligne
+
+    def _sur_la_fiche(self, ligne, cible, acteur):
+        """La même ligne, lue par le Directeur sur la fiche de la personne, puis
+        dans le fichier qu'il emporte."""
+        api = APIClient()
+        api.force_authenticate(self.second)
+        journal = f'{A}users/{cible.pk}/journal/'
+        resp = api.get(journal)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        lue = next(x for x in resp.data['lignes'] if x['id'] == ligne.pk)
+        qui = (acteur.get_full_name() or acteur.username) if acteur else 'Automatique'
+        self.assertEqual((lue['geste'], lue['qui']), (ligne.field_label, qui))
+        fichier = api.get(journal + 'export/')
+        self.assertEqual(fichier.status_code, 200)
+        fichier = fichier.content.decode('utf-8-sig')
+        self.assertIn(ligne.field_label.replace('"', '""'), fichier)
+        self.vu = f'{resp.content.decode()} {fichier}'
 
     def _aucun_secret(self, *secrets):
         """Ni dans le journal des comptes, ni dans le journal d'activité."""
         texte = ' '.join(
             [str(v) for v in SettingsAuditLog.objects.values_list(
                 'field', 'field_label', 'old_value', 'new_value')]
-            + [str(v) for v in AuditLog.objects.values_list('detail', 'changes', 'object_repr')])
+            + [str(v) for v in AuditLog.objects.values_list('detail', 'changes', 'object_repr')]
+            + [self.vu])
         for secret in secrets:
             self.assertTrue(secret)
             self.assertNotIn(secret, texte)
@@ -64,7 +84,9 @@ class JournalDesGestesTests(_Societe):
                 ('role', 'patch', fiche, {'role': magasin, 'motif_role': 'congé'}, 'cible', 'Magasin'),
                 ('motif_role', 'patch', fiche, {'role': magasin, 'motif_role': 'congé'}, '', 'congé'),
                 ('actif', 'patch', fiche, {'is_active': False}, 'actif', 'désactivé'),
-                ('acces_jusquau', 'patch', fiche, {'acces_jusquau': '2099-01-31'}, '', '2099-01-31'),
+                ('courriel', 'patch', fiche, {'email': 'neuve@x.ma'}, '', 'neuve@x.ma'),
+                ('superviseur', 'patch', fiche, {'supervisor': self.second.pk}, 'personne', 'second'),
+                ('acces_jusquau', 'patch', fiche, {'acces_jusquau': '2099-01-31'}, 'sans fin', '31/01/2099'),
                 ('mot_de_passe', 'post', fiche + 'reinitialiser-mot-de-passe/', {'password': NEUF},
                  '', 'réinitialisé'),
                 ('verrou', 'post', fiche + 'debloquer/', None, '', 'débloqué'),
@@ -101,6 +123,99 @@ class JournalDesGestesTests(_Societe):
         fini = alertes.last()
         self.assertIsNone(fini.user)
         self.assertIn('révoqué (compte cible)', fini.detail)
+        recente = self._ligne('acces_urgence', self.cible, None, compte=2)
+        self.assertEqual(recente.field_label, "Accès d'urgence terminé")
+        premiere = SettingsAuditLog.objects.filter(field='user:cible:acces_urgence').last()
+        self.assertEqual((premiere.user, premiere.field_label), (self.patron, "Accès d'urgence donné"))
+        self.assertIn('panne du soir', premiere.new_value)
+
+    def test_invitation_envoyee_renvoyee_copiee_acceptee(self):
+        resp = self.chef.post(f'{A}users/inviter/', {
+            'email': 'neuf@x.ma', 'role': self.ids['magasin']}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        invitee = CustomUser.objects.get(pk=resp.data['compte']['id'])
+        self.assertEqual(self._ligne('invitation', invitee, self.patron).field_label, 'Personne invitée')
+        SettingsAuditLog.objects.all().delete()
+        porte = f'{A}users/{invitee.pk}/invitation/'
+        self.assertEqual(self.chef.post(porte).status_code, 200)
+        self.assertEqual(self._ligne('invitation', invitee, self.patron).field_label, 'Invitation renvoyée')
+        SettingsAuditLog.objects.all().delete()
+        lien = self.chef.post(porte + 'lien/').data['lien']
+        self._ligne('invitation', invitee, self.patron)
+        jeton = lien.split('#')[1]
+        SettingsAuditLog.objects.all().delete()
+        self.assertEqual(self._entrer(self.second).post(f'{A}auth/mot-de-passe-oublie/choisir/', {
+            'jeton': jeton, 'mot_de_passe': NEUF}, format='json').status_code, 200)
+        self.assertEqual(self._ligne('invitation', invitee, invitee).new_value, 'acceptée')
+        self._aucun_secret(jeton, NEUF)
+
+    def test_compte_cree_a_la_main(self):
+        resp = self.chef.post(f'{A}users/', {
+            'username': 'lea', 'password': NEUF, 'role': self.ids['magasin']}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        ligne = SettingsAuditLog.objects.get(field='user:lea')
+        self.assertEqual(ligne.field_label, 'Utilisateur créé')
+        self._sur_la_fiche(ligne, CustomUser.objects.get(username='lea'), self.patron)
+        self._aucun_secret(NEUF)
+
+    def test_connexion_bloquee_apres_trop_d_essais(self):
+        for _essai in range(10):
+            APIClient().post(f'{A}token/', {'username': 'cible', 'password': 'faux'}, format='json')
+        ligne = self._ligne('verrou', self.cible, None)
+        self.assertEqual(ligne.field_label, 'Connexion bloquée')
+        self.assertIn('10 échecs', ligne.new_value)
+
+    # ── La fiche : à qui, et rien que cette personne ─────────────────────────
+    def _journal(self, cible, api=None, suite=''):
+        return (api or self.chef).get(f'{A}users/{cible.pk}/journal/{suite}')
+
+    def test_un_identifiant_change_garde_son_histoire(self):
+        fiche = f'{A}users/{self.cible.pk}/'
+        self.chef.post(fiche + 'debloquer/')
+        for nom in ('cible2', 'cible3'):
+            self.assertEqual(self.chef.patch(fiche, {'username': nom}, format='json').status_code, 200)
+        # L'ancien identifiant repris par une autre personne : deux histoires.
+        autre = self._compte('cible', role=self.libre)
+        self.chef.post(f'{A}users/{autre.pk}/fermer-appareils/')
+        self.assertEqual(
+            [(x['geste'], x['apres']) for x in self._journal(self.cible).data['lignes']],
+            [("Nom d'utilisateur", 'cible3'), ("Nom d'utilisateur", 'cible2'), ('Compte débloqué', 'débloqué')])
+        self.assertEqual([x['geste'] for x in self._journal(autre).data['lignes']], ['Appareils fermés'])
+
+    def test_un_identifiant_voisin_ne_se_melange_pas(self):
+        voisin = self._compte('cible.bis', role=self.libre)
+        self.chef.post(f'{A}users/{voisin.pk}/debloquer/')
+        self.assertEqual(self._journal(self.cible).data['lignes'], [])
+
+    def test_une_page_apres_l_autre(self):
+        SettingsAuditLog.objects.bulk_create([SettingsAuditLog(
+            company=self.co, section='utilisateurs', field='user:cible:verrou', field_label=f'n{i}')
+            for i in range(51)])
+        premiere = self._journal(self.cible).data
+        self.assertEqual((premiere['total'], premiere['suite'], len(premiere['lignes'])), (51, 50, 50))
+        derniere = self._journal(self.cible, suite='?debut=50').data
+        self.assertEqual((derniere['suite'], len(derniere['lignes'])), (None, 1))
+        self.assertEqual(self._journal(self.cible, suite='?debut=-1').status_code, 400)
+        fichier = self._journal(self.cible, suite='export/').content.decode('utf-8-sig')
+        self.assertEqual(len(fichier.strip().splitlines()), 52)
+
+    def test_l_export_laisse_une_trace(self):
+        self._journal(self.cible, suite='export/')
+        trace = AuditLog.objects.get(action=AuditLog.Action.EXPORT)
+        self.assertEqual((trace.user, trace.company), (self.patron, self.co))
+        self.assertIn('cible', trace.detail)
+
+    def test_qui_lit_l_histoire_d_un_compte(self):
+        """Gérer les comptes ne suffit pas : il faut aussi le droit du journal."""
+        gerant = self._compte('gerant', ['roles_gerer', 'users_gerer'])
+        lecteur = self._compte('lecteur', ['journal_activite_voir'])
+        voisin = self._compte('voisin', role=self._role(
+            'Directeur', self.patron.role.permissions, company=self.ailleurs), company=self.ailleurs)
+        for acteur, attendu in ((gerant, 403), (lecteur, 403), (voisin, 404), (self.second, 200)):
+            api = self._entrer(acteur)
+            for suite in ('', 'export/'):
+                with self.subTest(acteur=acteur.username, suite=suite):
+                    self.assertEqual(self._journal(self.cible, api, suite).status_code, attendu)
 
     def test_acces_du_portail_ferme_et_rouvert_par_le_bureau(self):
         client = Client.objects.create(company=self.co, nom='Alami', email='a@x.ma')
@@ -196,7 +311,6 @@ class JournalDesGestesTests(_Societe):
 
     # ── Sans personne : l'annuaire, la tâche de nuit, le serveur ─────────────
     def test_l_annuaire_de_la_societe(self):
-        from rest_framework.test import APIClient
         _, jeton = ScimToken.issue(company=self.co)
         api = APIClient()
         api.credentials(HTTP_AUTHORIZATION=f'Bearer {jeton}')
@@ -207,7 +321,7 @@ class JournalDesGestesTests(_Societe):
             self.assertEqual(api.patch(compte, {'active': actif}, format='json').status_code, 200)
             ligne = self._ligne('actif', self.cible, None)
             self.assertEqual(ligne.new_value, apres)
-            self.assertIn('annuaire', ligne.field_label)
+            self.assertEqual(ligne.field_label, "Accès au compte, changé par l'annuaire de la société")
         # Redit la même chose : rien n'a changé, aucune ligne de plus.
         api.patch(compte, {'active': True}, format='json')
         self._ligne('actif', self.cible, None)

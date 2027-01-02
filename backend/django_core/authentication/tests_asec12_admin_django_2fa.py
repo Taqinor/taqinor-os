@@ -4,10 +4,13 @@ Superuser 2FA : sans code / code faux → formulaire en erreur et compteur
 d'échecs incrémenté ; bon code → accès et une ``UserSession`` tracée. Un
 compte ``is_staff`` non superuser est refusé.
 """
+from datetime import timedelta
+
 import pyotp
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.parametres.models import CompanyProfile
 from authentication.models import Company, UserSession
@@ -76,3 +79,14 @@ class AdminDjango2faTests(TestCase):
         # Même avec une session ouverte autrement, le site admin reste fermé.
         client.force_login(self.staff)
         self.assertNotEqual(client.get(self.index).status_code, 200)
+
+    def test_acces_termine_refuse(self):
+        """TR-76 — le dernier jour passé : ni entrée, ni séance qui continue."""
+        client, resp = self._post('asec12_su', otp=pyotp.TOTP(self.secret).now())
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(client.get(self.index).status_code, 200)
+        User.objects.filter(pk=self.su.pk).update(
+            acces_jusquau=timezone.localdate() - timedelta(days=1), totp_dernier_pas=0)
+        self.assertEqual(client.get(self.index).status_code, 302)
+        _client, resp = self._post('asec12_su', otp=pyotp.TOTP(self.secret).now())
+        self.assertEqual(resp.status_code, 200)

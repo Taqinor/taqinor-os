@@ -365,7 +365,12 @@ const enTexte = (noeud) => (Array.isArray(noeud) ? noeud.map(enTexte).join('')
 function titreDit(titre, t) {
   const phrase = enTexte(titre)
   const traduit = t(phrase)
-  return traduit === phrase ? titre : traduit
+  if (traduit === phrase) return titre
+  // MAQ-5 (maquette Portail-TelEtapeArabe) — la date garde sa couleur, traduite elle aussi.
+  const fort = (Array.isArray(titre?.props?.children) ? titre.props.children : []).find((n) => n?.type === Fort)
+  const mis = fort ? t(enTexte(fort)) : ''
+  const debut = mis ? traduit.indexOf(mis) : -1
+  return debut < 0 ? traduit : <>{traduit.slice(0, debut)}<Fort>{mis}</Fort>{traduit.slice(debut + mis.length)}</>
 }
 /* PC4-01 — dès l'étape « Pose », son jour est `pose.date_debut` (date servie, celle de la
    fiche) : la date portée par l'étape peut être celle du changement de statut, elle n'est lue
@@ -446,13 +451,16 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const t = useT()
   const s = suivi || {}
   const [photo, setPhoto] = useState(null) // PT-17 — la photo ouverte en grand
+  const [cassees, setCassees] = useState([])
   // Le prochain passage est choisi par le SERVEUR, une fois pour l'aperçu du bureau et pour
   // chaque lien du client : aucune page n'en choisit un autre.
   const intervention = s.prochain_passage ?? null
   const { etapes, nouvelles: servies } = avecLeJourDeLaPose(Array.isArray(s.etapes) ? s.etapes : [],
     Array.isArray(s.nouvelles) ? s.nouvelles : [], s.pose)
   const documents = Array.isArray(s.documents) ? s.documents : []
-  const nouvelles = lignesNouvelles(servies)
+  // MAQ-6 — une photo que le stockage ne rend pas n'est jamais montrée cassée ; sans photo, sa ligne part aussi.
+  const nouvelles = lignesNouvelles(servies).map((n) => ({ ...n, photos: n.photos.filter((url) => !cassees.includes(url)), avait: n.photos.length }))
+    .filter((n) => !n.avait || n.photos.length)
   const garanties = ligneGaranties(s.garanties)
   const dossier = ligneDossier(s.dossier_reseau)
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
@@ -534,7 +542,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
       </header>
 
       <section className="ch-suivi__une" aria-label={t('Votre prochaine étape')}>
-        <svg className="ch-suivi__lueur" width="200" height="140" viewBox="0 0 200 140" aria-hidden="true" focusable="false">
+        <svg className="ch-suivi__lueur" width="200" height="140" viewBox="0 0 200 140" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" focusable="false">
           <circle cx="172" cy="24" r="54" fill="none" stroke="currentColor" strokeOpacity="0.16" />
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
@@ -593,14 +601,19 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                 <li key={`${n.date}|${n.texte}|${n.photos[0] || ''}`} className="ch-suivi__nouvelle">
                   {n.date && <span className="ch-suivi__nouvelle-date">{t(dateCourte(n.date))}</span>}
                   <span className="ch-suivi__nouvelle-texte">{t(n.texte)}</span>
-                  {n.photos.map((url, i) => (
-                    <button key={url} type="button" className="ch-suivi__vignette"
-                      onClick={() => setPhoto({
-                        url, titre: t(`Photo de votre chantier${dateLongue(n.date) ? `, ${dateLongue(n.date)}` : ''}`) })}
-                      aria-label={t(`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`)}>
-                      <img src={url} alt="" width="44" height="44" loading="lazy" />
-                    </button>
-                  ))}
+                  {n.photos.length > 0 && (
+                    <span className="ch-suivi__vignettes" data-rangee={n.photos.length > 3 ? 'entiere' : undefined}>
+                      {n.photos.map((url, i) => (
+                        <button key={url} type="button" className="ch-suivi__vignette"
+                          onClick={() => setPhoto({
+                            url, titre: t(`Photo de votre chantier${dateLongue(n.date) ? `, ${dateLongue(n.date)}` : ''}`) })}
+                          aria-label={t(`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`)}>
+                          <img src={url} alt="" width="44" height="44" loading="lazy"
+                            onError={() => setCassees((c) => [...c, url])} />
+                        </button>
+                      ))}
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>

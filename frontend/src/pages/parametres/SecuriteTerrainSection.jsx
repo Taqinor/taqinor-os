@@ -9,10 +9,9 @@ import { useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Plus, Trash2, ChevronUp, ChevronDown, AlertCircle } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
-import toutesLesPages from './toutesLesPages'
+import toutesLesPages, { relecture } from './toutesLesPages'
 import api from '../../api/axios'
 import { apiErrorMessage } from '../../lib/apiError'
-import { frenchError } from '../../lib/frenchError'
 import parametresApi from '../../api/parametresApi'
 import { saveProfile as saveProfileThunk } from '../../features/parametres/store/parametresSlice'
 import {
@@ -21,10 +20,12 @@ import {
 } from '../../ui'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { SectionTitle, CarteSection } from './peComponents'
-import { EtatChargementSection, ActionsLigneParam } from './EtatsSection'
+import { EtatChargementSection, ActionsLigneParam, BoutonAjouter } from './EtatsSection'
 import useDroitsReglages from './useDroitsReglages'
 import { PhraseLectureSeule } from './SectionEnregistrement'
 import { slugifyCle as slugify, permuterOrdre } from './listeOrdonnee'
+import ChampLigne, { RefusSousChamp } from './ChampLigne'
+import useRefusCreation from './useRefusCreation'
 
 
 export default function SecuriteTerrainSection() {
@@ -53,6 +54,8 @@ export default function SecuriteTerrainSection() {
     setLoadError(false)
   }).catch((e) => setLoadError(e?.response?.status === 403 ? 'refus' : true)).finally(() => setLoading(false))
   useEffect(() => { load() }, [])
+  const relireConsigne = relecture((params) => api.get('/installations/consignes-securite/', { params }))
+  const creation = useRefusCreation(newLibelle)
 
   const add = async () => {
     const libelle = newLibelle.trim()
@@ -62,12 +65,10 @@ export default function SecuriteTerrainSection() {
         cle: slugify(libelle) || `consigne_${Date.now()}`,
         libelle, ordre: slots.length,
       })
-      setNewLibelle(''); load()
-    } catch (e) { toast.error(apiErrorMessage(e, 'Ajout impossible.')) }
-  }
-  const rename = async (s, libelle) => {
-    if (!libelle.trim() || libelle === s.libelle) return
-    try { await installationsApi.saveConsigneSecurite(s.id, { libelle }); load() } catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
+      setNewLibelle(''); creation.effacer(); load()
+    } catch (e) {
+      if (!creation.noter(e, ['libelle'])) toast.error(apiErrorMessage(e, 'Ajout impossible.'))
+    }
   }
   const toggleActif = async (s) => {
     try { await installationsApi.saveConsigneSecurite(s.id, { actif: !s.actif }); load() } catch (e) { toast.error(apiErrorMessage(e, 'Modification impossible.')) }
@@ -93,13 +94,17 @@ export default function SecuriteTerrainSection() {
     }
   }
   const saveProfile = async (patch) => {
-    try {
-      // APAR82 — par le thunk du store : le profil du store (donc le verrou
-      // `updated_at` que « Enregistrer » enverra) suit la réponse du serveur.
-      setProfile(await dispatch(saveProfileThunk(patch)).unwrap())
-      toast.success('Enregistré.')
-    } catch (e) { toast.error(frenchError(e, 'Enregistrement impossible.')) }
+    // APAR82 — par le thunk du store : le profil du store (donc le verrou
+    // `updated_at` que « Enregistrer » enverra) suit la réponse du serveur.
+    setProfile(await dispatch(saveProfileThunk(patch)).unwrap())
+    toast.success('Enregistré.')
   }
+  // Réglage de société : relu avant écriture, comme une ligne de liste. Un
+  // champ vidé part aussi (il désactive le service).
+  const reglage = (champ, nom) => ({
+    ligne: profile, champ, nom, valeurDe: (v) => v, disabled: !reglages,
+    relire: () => parametresApi.getProfile().then((r) => r.data), ecrire: saveProfile,
+  })
 
   // Un refus de droit n'est pas une panne : ni « serveur ? », ni « Réessayer ».
   if (loadError === 'refus') {
@@ -127,11 +132,12 @@ export default function SecuriteTerrainSection() {
                 description="Ajoutez votre première consigne ci-dessous." className="py-6" />
             )}
             {slots.map((s, i) => (
-              <div key={s.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
-                {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-                <Input key={s.libelle} className={['min-w-[200px] flex-[1_1_200px]', s.actif ? '' : 'opacity-50'].join(' ')}
-                  defaultValue={s.libelle} onBlur={(e) => rename(s, e.target.value)}
-                  disabled={!admin} />
+              <div key={s.id} role="group" aria-label={s.libelle} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-2">
+                <ChampLigne ligne={s} champ="libelle" nom="Libellé de la consigne"
+                  classeBoite="min-w-[12.5rem] flex-[1_1_12.5rem]"
+                  className={s.actif ? '' : 'opacity-50'}
+                  disabled={!admin} relire={relireConsigne(s.id)}
+                  ecrire={(c) => installationsApi.saveConsigneSecurite(s.id, c).then(load)} />
                 {admin && (
                   <ActionsLigneParam s={s} i={i} total={slots.length} move={move} toggleActif={toggleActif} del={del}
                     labelSupprimer="Supprimer" />
@@ -141,15 +147,14 @@ export default function SecuriteTerrainSection() {
           </div>
           {admin && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <Input className="min-w-[200px] flex-[1_1_200px]"
+              <Input className="min-w-[12.5rem] flex-[1_1_12.5rem]"
                 placeholder="Nouvelle consigne (ex. Harnais antichute si > 2 m)"
-                value={newLibelle} onChange={(e) => setNewLibelle(e.target.value)}
+                value={newLibelle} onChange={(e) => { creation.effacer(); setNewLibelle(e.target.value) }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-              <Button type="button" onClick={add}>
-                <Plus className="size-4" aria-hidden="true" /> Ajouter
-              </Button>
+              <BoutonAjouter onClick={add} />
             </div>
           )}
+          <RefusSousChamp champ="libelle" phrase={creation.refus.libelle} />
       </CarteSection>
 
       {/* ── F12 — Seuil de dépassement de consommation ── */}
@@ -162,9 +167,8 @@ export default function SecuriteTerrainSection() {
           </p>
           {admin && !reglages && <PhraseLectureSeule />}
           <div className="flex max-w-xs items-center gap-2">
-            <Input type="number" step="any" defaultValue={profile?.overage_seuil_pct}
-              disabled={!reglages}
-              onBlur={(e) => saveProfile({ overage_seuil_pct: e.target.value })} />
+            <ChampLigne {...reglage('overage_seuil_pct', 'Seuil de dépassement (%)')}
+              type="number" step="any" />
             <span className="text-sm text-muted-foreground">%</span>
           </div>
       </CarteSection>
@@ -182,24 +186,18 @@ export default function SecuriteTerrainSection() {
           <div className="grid max-w-xl gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Fournisseur OCR n° de série (F9)
-              <Input defaultValue={profile?.ocr_serie_provider}
-                disabled={!reglages}
-                placeholder="vide = désactivé"
-                onBlur={(e) => saveProfile({ ocr_serie_provider: e.target.value })} />
+              <ChampLigne {...reglage('ocr_serie_provider', 'Fournisseur OCR')}
+                placeholder="vide = désactivé" />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Fournisseur de transcription (F14)
-              <Input defaultValue={profile?.transcription_provider}
-                disabled={!reglages}
-                placeholder="vide = désactivé"
-                onBlur={(e) => saveProfile({ transcription_provider: e.target.value })} />
+              <ChampLigne {...reglage('transcription_provider', 'Fournisseur de transcription')}
+                placeholder="vide = désactivé" />
             </label>
             <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Fournisseur QA photo IA (F20)
-              <Input defaultValue={profile?.photo_qa_provider}
-                disabled={!reglages}
-                placeholder="vide = désactivé"
-                onBlur={(e) => saveProfile({ photo_qa_provider: e.target.value })} />
+              <ChampLigne {...reglage('photo_qa_provider', 'Fournisseur QA photo')}
+                placeholder="vide = désactivé" />
             </label>
           </div>
       </CarteSection>

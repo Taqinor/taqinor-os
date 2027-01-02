@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- POI-2 : page des liens envoyés au client. Elle charge le code du client seul (src/client.jsx),
+         jamais l'application interne. nginx.conf la sert aux adresses de
+         src/features/lien/entree/adresses.js. Même règle de contenu qu'index.html (VX200). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: http: https:; connect-src 'self' http: https:; frame-src 'self' http: https:; object-src 'self'; base-uri 'self';" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Votre espace en ligne</title>
+    <meta property="og:title" content="Votre espace en ligne" />
+    <meta property="og:description" content="Ouvrez ce lien pour consulter votre dossier." />
+    <meta name="description" content="Ouvrez ce lien pour consulter votre dossier." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="preload" href="/fonts/hanken-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/fonts/brand.css" />
+    <style>
+      html { color-scheme: light dark; }
+      body { margin: 0; }
+      html, body {
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"><p role="status" style="margin:0;padding:24px 20px;font:500 14px system-ui,sans-serif">Chargement de votre page…</p></div>
+    <script type="module" src="/src/client.jsx"></script>
+  </body>
+</html>

@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { CalendarDays, Check, Star } from 'lucide-react'
 import { retenirApercu } from '../lib/fiche'
 import { heureMaroc } from '../../../lib/dateLocale'
-import { heure } from '../lib/textes'
+import useAppuiLong from '../lib/appuiLong'
+import { duree as dureeTexte, heure } from '../lib/textes'
 
 /* ============================================================================
    TCH104 — LA grille horaire de l'Agenda : un jour (vue Jour) ou sept (vue Semaine), une
@@ -149,14 +150,68 @@ function depotDeBloc(saisie, jour, debut, fin, onPoser) {
   }
 }
 
-function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, onCocher, onOuvrir, onDeplacer }) {
+/** regles.md §1.7 — tirer le BAS d'un bloc à la souris change sa durée, par pas de 15 min dans [15, 960] ; au doigt et au clavier
+ *  la fiche et « 30 min · 1 h · 2 h » la changent. Rien n'est rendu pendant le geste : le bloc suit le pointeur, la poignée dit la
+ *  durée (`data-duree`), et la page n'écrit qu'au lâcher. Échap abandonne. La mesure est prise dans la COLONNE : la grille peut
+ *  défiler pendant le geste. */
+const DUREE_MINI = 15
+const DUREE_MAXI = 960
+function etirerBloc(e, item, heures, onEtirer) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  const poignee = e.currentTarget
+  const bloc = poignee.parentElement
+  const colonne = bloc.closest('.ag-colonne')
+  const auPointeur = (y) => y - colonne.getBoundingClientRect().top
+  const minuteParPixel = (heures * 60) / colonne.getBoundingClientRect().height
+  const depart = auPointeur(e.clientY)
+  const initiale = item.estimation_minutes || DUREE_DEFAUT
+  const hauteur = bloc.style.height
+  let minutes = initiale
+  const suivre = (m) => {
+    const brut = initiale + (auPointeur(m.clientY) - depart) * minuteParPixel
+    minutes = Math.min(DUREE_MAXI, Math.max(DUREE_MINI, Math.round(brut / PAS_GLISSER) * PAS_GLISSER))
+    if (Math.abs(auPointeur(m.clientY) - depart) < 4) minutes = initiale // un simple clic ne change rien
+    poignee.dataset.duree = dureeTexte(minutes)
+    bloc.style.height = `calc(var(--tch-heure-h) * ${minutes / 60} - 2px)`
+  }
+  const finir = (garder) => {
+    window.removeEventListener('pointermove', suivre)
+    window.removeEventListener('pointerup', lacher)
+    window.removeEventListener('pointercancel', abandonner)
+    window.removeEventListener('keydown', surEchap, true)
+    delete poignee.dataset.duree
+    bloc.style.height = hauteur
+    if (garder && minutes !== initiale) onEtirer(item, minutes)
+  }
+  const lacher = () => finir(true)
+  const abandonner = () => finir(false)
+  const surEchap = (k) => { if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); finir(false) } }
+  window.addEventListener('pointermove', suivre)
+  window.addEventListener('pointerup', lacher)
+  window.addEventListener('pointercancel', abandonner)
+  window.addEventListener('keydown', surEchap, true)
+}
+
+/** `mousedown` refusé : sinon le navigateur commence le glisser du bloc entier et coupe le geste (`pointercancel`). */
+function PoigneeDuree({ item, heures, onEtirer }) {
+  return (
+    <span className="ag-etirer" aria-hidden="true" onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => etirerBloc(e, item, heures, onEtirer)} />
+  )
+}
+
+function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, heures, onEtirer = null, onAppuiLong = null, onCocher, onOuvrir, onDeplacer }) {
   const { item } = ev
+  // textes.md §2.8 « iPhone : bloc → Déplacer → créneau » : l'appui long choisit le bloc, le créneau touché ensuite le reprend
+  const appui = useAppuiLong(() => onAppuiLong?.(item), { clicDroit: false })
   const fait = item.statut === 'fait'
   const plage = ev.sansDuree ? `${heure(item.heure_debut)} · durée non estimée` : ev.plage
   const classes = ['bloc', ...classesBloc(ev), fait ? 'fait-bloc' : '', choisi ? 'choisi' : '',
     item.essentielle ? 'essentielle' : '', ev.caches.length ? 'a-plus' : '', deplacable ? 'deplacable' : ''].filter(Boolean).join(' ')
   return (
-    <div className={classes} data-p={item.projet?.couleur || undefined} style={style} data-bloc={item.id} {...glisser}>
+    <div className={classes} data-p={item.projet?.couleur || undefined} style={style} data-bloc={item.id} {...glisser}
+      {...(onAppuiLong ? appui.gestes : null)}>
       <button
         type="button"
         className="ag-bc"
@@ -179,6 +234,7 @@ function BlocTache({ ev, style, choisi, deplacable = false, glisser = null, onCo
         <small className="chiffres">{plage}</small>
       </button>
       {item.essentielle ? <Star className="i i-14 etoile" role="img" aria-label="Essentielle" /> : null}
+      {onEtirer ? <PoigneeDuree item={item} heures={heures} onEtirer={onEtirer} /> : null}
     </div>
   )
 }
@@ -350,7 +406,7 @@ function EtiquetteMaintenant({ maintenant, debut, fin }) {
 
 function Colonne({ jour, nomJour, props, versGauche = false }) {
   const { aujourdhui, maintenant, debut, fin, pas, placement, onDepot, choisi, onCreneau, onCocher, onOuvrir, onDeplacer } = props
-  const { saisie, onGlisserBloc } = props
+  const { saisie, onGlisserBloc, onEtirerBloc, onAppuiLong } = props
   const heures = props.heuresParJour[jour.jour]
   const [ouvert, setOuvert] = useState(null)
   const repos = !jour.ouvre || jour.ferie
@@ -377,9 +433,12 @@ function Colonne({ jour, nomJour, props, versGauche = false }) {
             />
           )
         }
+        const ouvertAuGeste = !ev.suite && ev.item.statut !== 'fait' // un bloc fini, ou la suite de la veille, ne bouge pas
         return (
           <BlocTache key={ev.cle} ev={ev} style={style} choisi={choisi === ev.item.id}
-            glisser={onGlisserBloc && !ev.suite && ev.item.statut !== 'fait' && aLaSouris() ? glisserBloc(saisie, ev.item) : null}
+            heures={fin - debut} onEtirer={ouvertAuGeste && aLaSouris() ? onEtirerBloc : null}
+            onAppuiLong={ouvertAuGeste && !placement ? onAppuiLong : null}
+            glisser={onGlisserBloc && ouvertAuGeste && aLaSouris() ? glisserBloc(saisie, ev.item) : null}
             deplacable={Boolean(placement && onDeplacer)} onCocher={onCocher} onOuvrir={onOuvrir} onDeplacer={onDeplacer} />
         )
       })}
@@ -421,6 +480,8 @@ const colonnesSemaine = (jours) => ['56px', ...jours.map((j) => (jourEtroit(j) ?
  * `onDepot(jour, 'HH:MM')` : le dépôt d'une tâche glissée depuis « À placer » (R3-120), accepté sans état « placement » ;
  * `ligneJournee` : la rangée « Toute la journée » de la Semaine, posée sous la tête des jours, dans la grille ;
  * `onGlisserBloc(item, jour, 'HH:MM')` : un bloc glissé à la souris vers une autre heure (TT-62) ;
+ * `onGlisserBloc(item, jour, null)` : lâché dans la rangée « Toute la journée » (`data-journee`), le bloc perd son heure ;
+ * `onEtirerBloc(item, minutes)` : le bas d'un bloc tiré à la souris ; `onAppuiLong(item)` : un bloc tenu au doigt ;
  * `creneauxLibres` : n'offrir aucun créneau sous un bloc ou un rendez-vous (R2-107 ; l'Agenda le demande).
  */
 /** R2-107 — au clavier la grille est UN seul arrêt de Tab (créneau d'arrêt, `tabIndex=0`) ; ↑ ↓ passent d'un créneau à
@@ -472,7 +533,7 @@ function useOuvrirPresDeMaintenant(racine) {
 export default function GrilleAgenda({
   jours, aujourdhui, maintenant = null, debut: debutVoulu = 7, fin: finVoulue = 21, pas = 30, nomsJours = {},
   placement = null, onDepot = undefined, choisi = null, ligneJournee = null, creneauxLibres = false, onCreneau, onCocher, onOuvrir,
-  onDeplacer = undefined, onGlisserBloc = undefined,
+  onDeplacer = undefined, onGlisserBloc = undefined, onEtirerBloc = undefined, onAppuiLong = undefined,
 }) {
   const racine = useRef(null)
   const saisie = useRef(null) // TT-62 — le bloc en cours de glisser (d'une colonne à l'autre en Semaine)
@@ -488,11 +549,23 @@ export default function GrilleAgenda({
   const arret = dernier && heuresParJour[dernier.jour]?.includes(dernier.m) ? dernier : premier
   const props = {
     aujourdhui, maintenant, debut, fin, pas, placement, onDepot, choisi, onCreneau, onCocher, onOuvrir, onDeplacer, plusieurs,
-    heuresParJour, arret, onArret: setDernier, saisie, onGlisserBloc,
+    heuresParJour, arret, onArret: setDernier, saisie, onGlisserBloc, onEtirerBloc, onAppuiLong,
+  }
+  // le dépôt sur la rangée « Toute la journée » : un bloc de la grille, ou une tâche glissée depuis « À placer »
+  const caseJournee = (e) => (onGlisserBloc ? e.target.closest?.('[data-journee]') : null)
+  const deposerSansHeure = (e) => {
+    const jour = caseJournee(e)?.dataset.journee
+    if (!jour) return
+    e.preventDefault()
+    const item = saisie.current?.item
+    saisie.current = null
+    if (item) onGlisserBloc(item, jour, null)
+    else onDepot?.(jour, null)
   }
   return (
     <div ref={racine} className={plusieurs ? 'semaine grille-agenda chiffres' : 'agenda grille-agenda chiffres'}
-      style={plusieurs ? { gridTemplateColumns: colonnesSemaine(jours) } : undefined} onKeyDown={surTouche}>
+      style={plusieurs ? { gridTemplateColumns: colonnesSemaine(jours) } : undefined} onKeyDown={surTouche}
+      onDragOver={(e) => { if (caseJournee(e)) e.preventDefault() }} onDrop={deposerSansHeure}>
       {plusieurs ? (
         <div className="semaine-tete">
           <div />

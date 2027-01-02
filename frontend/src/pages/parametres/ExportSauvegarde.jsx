@@ -235,7 +235,7 @@ export default function ExportSauvegarde() {
       <div className="p-4 sm:p-6">
         <PageHeader title="Export & sauvegarde" />
         <Card>
-          <CardContent className="pt-5 text-sm text-muted-foreground">
+          <CardContent className="pt-5 sm:pt-5 text-sm text-muted-foreground">
             Accès réservé aux administrateurs.
           </CardContent>
         </Card>
@@ -246,7 +246,7 @@ export default function ExportSauvegarde() {
   const formatOptions = formats.map((f) => ({ value: f.key, label: f.label }))
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="pe-ecran p-4 sm:p-6">
       <PageHeader
         title="Export & sauvegarde"
         subtitle={
@@ -264,7 +264,7 @@ export default function ExportSauvegarde() {
       />
 
       <Card className="mt-4">
-        <CardContent className="pt-5 space-y-4">
+        <CardContent className="pt-5 sm:pt-5 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm font-medium">Format :</span>
             {/* MB5 — la liste de formats vient du serveur (longueur non bornée) :
@@ -276,7 +276,7 @@ export default function ExportSauvegarde() {
               onChange={setFormat}
             />
             <span className="text-sm text-muted-foreground">
-              {selected.size} objet(s) sélectionné(s)
+              {selected.size} {selected.size > 1 ? 'listes choisies' : 'liste choisie'}
             </span>
           </div>
 
@@ -290,7 +290,7 @@ export default function ExportSauvegarde() {
               Tout sélectionner
             </label>
             {objects.map((o) => (
-              <div key={o.key} className="flex items-center gap-3 px-3 py-2">
+              <div key={o.key} role="group" aria-label={o.label} className="flex items-center gap-3 px-3 py-2">
                 <Checkbox
                   checked={selected.has(o.key)}
                   onCheckedChange={() => toggle(o.key)}
@@ -320,7 +320,7 @@ export default function ExportSauvegarde() {
       {/* FG24 — Configuration (réplication entre sociétés). Jamais de secrets
           ni de données métier ; import additif (admin uniquement). */}
       <Card className="mt-4">
-        <CardContent className="pt-5 space-y-3">
+        <CardContent className="pt-5 sm:pt-5 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Settings className="h-4 w-4" /> Configuration (réplication entre sociétés)
           </div>

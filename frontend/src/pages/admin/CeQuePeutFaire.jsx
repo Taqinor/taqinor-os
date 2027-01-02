@@ -18,10 +18,10 @@ export default function CeQuePeutFaire({ permissions = [], roleNom, moi = false 
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-foreground">
-        {roleNom ? <>Tout vient du rôle <strong>{nomDuRole(roleNom)}</strong>. Un droit noté « non » n&apos;y est pas coché.</>
+        {roleNom ? <>Tout vient du rôle <strong>{nomDuRole(roleNom)}</strong>. Une croix marque ce qu&apos;il ne donne pas.</>
           : 'Ce compte a tous les droits de la société.'}
       </p>
-      <Resume permissions={permissions} />
+      <Resume permissions={permissions} moi={moi} />
       <DroitsDuRole permissions={permissions}
         groupes={[...PERMISSION_GROUPS.filter(tient), ...PERMISSION_GROUPS.filter((g) => !tient(g))]} />
     </div>

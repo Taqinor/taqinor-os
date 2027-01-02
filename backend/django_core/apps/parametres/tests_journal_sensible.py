@@ -40,9 +40,9 @@ PROFIL_SENSIBLE = {
     'identifiant_fiscal': ('identifiant_fiscal', '20', '21'),
     'patente': ('patente', '30', '31'), 'cnss': ('cnss', '40', '41'),
     'conditions_generales': ('conditions_generales', 'Avant', 'Après'),
-    'remise_maximale': ('remise_max_pct', '5.00', '8.00'),
-    'commission': ('commission_valeur', '1.00', '2.00'),
-    'tva': ('tva_standard', '20.00', '19.00'),
+    'remise_maximale': ('remise_max_pct', '5', '8'),
+    'commission': ('commission_valeur', '1', '2'),
+    'tva': ('tva_standard', '20', '19'),
     'validite_des_devis': ('quote_validity_days', 30, 45),
     'rappel_avant_echeance': ('rappel_pre_echeance_jours', 3, 0),
     'session': ('session_idle_minutes', 30, 60),
@@ -164,7 +164,7 @@ class JournalParReglageTests(_Journal):
         taux = TauxTVA.objects.create(
             company=self.co, code='T', libelle='Taux essai', taux='7.00')
         self._lu(self._jouer('patch', f'parametres/taux-tva/{taux.pk}/', {'taux': '9.00'}),
-                 'Taux de TVA « Taux essai » : modification', '7.00', '9.00')
+                 'Taux de TVA « Taux essai » : modification', '7', '9')
 
     def test_niveau_de_relance(self):
         from apps.facturation.models import FollowupLevel
@@ -275,7 +275,7 @@ class JournalDUnImportTests(_Journal):
     def test_remise_maximale(self):
         self._poser(remise_max_pct='5.00')
         self._lu(self._importer(profile={'remise_max_pct': '8.00'}),
-                 'emise', '5.00', '8.00')
+                 'emise', '5', '8')
 
     def test_messages_au_client_coupes_et_remis(self):
         self._poser(envois_client_coupes=['livraison'])

@@ -203,7 +203,8 @@ _PROFILE_AUDIT_FIELDS = _build_profile_audit_fields()
 _NOMS_ONGLETS = {
     'societe': 'Société & identité', 'devis': 'Devis & Factures',
     'leads': 'Leads', 'envois': 'Ce que vos clients reçoivent',
-    'stock': 'Stock',
+    'stock': 'Stock', 'securite': 'Sécurité & terrain',
+    'avance': 'Calculs, chantiers et champs',
 }
 
 

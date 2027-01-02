@@ -9,6 +9,7 @@ import api from '../../api/axios'
 import SuiviClient from '../installations/client/SuiviClient'
 import DossierClientPage from '../portail/dossier/DossierClientPage'
 import { traduire } from './arabe'
+import { arabeCharge } from './langueLien'
 import PageBilingue from './PageBilingue'
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
@@ -22,11 +23,14 @@ const motsFrancais = (texte, permis) => (texte.replace(/^Français/, '').replace
   .filter((mot) => !permis.includes(mot))
 
 describe('PT-41, PT-42 — l’arabe des pages par lien', () => {
-  it('avant la relecture : ni bouton ni arabe, sauf pour qui relit avec ?langue=ar', () => {
+  it('avant la relecture : ni bouton ni arabe, sauf pour qui relit avec ?langue=ar', async () => {
     ouvrir('/lien/x', <PageBilingue><p>Bonjour</p></PageBilingue>)
     expect(screen.queryByRole('button')).toBeNull()
+    expect(arabeCharge()).toBeNull() // POI-1 : en français, les phrases arabes ne se téléchargent pas
     cleanup()
     const { container } = ouvrir('/lien/x?langue=ar', <PageBilingue><p>Bonjour</p></PageBilingue>)
+    expect(container.firstChild).toHaveAttribute('dir', 'ltr') // lisible en attendant
+    await screen.findByRole('button', { name: 'Français' })
     expect(container.firstChild).toHaveAttribute('dir', 'rtl')
     fireEvent.click(screen.getByRole('button', { name: 'Français' }))
     expect(container.firstChild).toHaveAttribute('dir', 'ltr')
@@ -39,7 +43,7 @@ describe('PT-41, PT-42 — l’arabe des pages par lien', () => {
     fireEvent.click(screen.getByRole('button', { name: 'الأداء بتحويل بنكي' }))
     fireEvent.click(screen.getByRole('button', { name: 'رفض' }))
     expect(motsFrancais(container.textContent, ['Soleil', 'Atlas', 'SARL', 'Banque', 'Exemple', 'Nadia', 'Alaoui',
-      'DEV', 'FAC', 'MAD', 'PDF', 'RIB',
+      'DEV', 'FAC', 'MAD', 'PDF', 'RIB', 'WhatsApp',
       // le nom d'un document partagé est celui que le bureau a écrit
       'Attestation', 'de', 'conformité'])).toEqual([])
   })
@@ -73,10 +77,13 @@ describe('PT-41, PT-42 — l’arabe des pages par lien', () => {
       + 'nouvelle date n\'est pas fixée avec vous, la pose reste prévue mercredi 23\u00a0décembre.',
     'La pose du mercredi 23\u00a0décembre\u00a0: confirmée avec vous par téléphone.',
     'Ce devis a expiré. Demandez une modification pour en recevoir un à jour.',
+    'La signature se fait sur le devis final, après une visite technique gratuite.', 'Demander votre visite gratuite',
+    'Visite technique demandée : nous vous contactons pour fixer le jour.', 'Avant la signature de votre devis DEV-1.',
+    'Visite technique prévue le 12/01/2027 à 09:30.', 'Visite technique faite : votre devis final est en préparation.', 'À régler',
     'Vous avez annoncé 34\u202f000,00 MAD virés le 15/12/2026, avec votre reçu. La facture reste due jusqu’à ce que nous '
       + 'ayons vu l’argent sur notre compte.',
   ])('dit en arabe : %s', (phrase) => {
-    expect(motsFrancais(traduire(phrase), ['Hamza', 'ONEE', 'MAD'])).toEqual([])
+    expect(motsFrancais(traduire(phrase), ['Hamza', 'ONEE', 'MAD', 'DEV'])).toEqual([])
   })
 
   it('le jour et son mois ne se séparent pas ; la virgule du contact est arabe', () => {

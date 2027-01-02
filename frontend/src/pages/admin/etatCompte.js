@@ -33,6 +33,9 @@ export const derniereConnexion = (compte, maintenant = Date.now()) => {
 /** TR-76 — le dernier jour d'accès est passé (règle serveur : `CustomUser.acces_termine`). */
 const accesTermine = (compte) => !!compte.acces_jusquau && compte.acces_jusquau < new Date().toLocaleDateString('en-CA')
 
+/** Peut se connecter aujourd'hui (règle serveur : `authentication.selectors.peut_se_connecter`). */
+export const peutSeConnecter = (compte) => !!compte.is_active && !accesTermine(compte)
+
 /** La pastille d'état : un seul mot, le plus utile. */
 export const etatDuCompte = (compte) => {
   if (!compte.is_active) return { label: 'Inactif', tone: 'neutral' }

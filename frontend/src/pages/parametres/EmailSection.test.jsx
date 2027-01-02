@@ -62,8 +62,8 @@ describe('EmailSection — ZSAL5 modèles d\'e-mail', () => {
     fireEvent.change(sujetInput, { target: { value: 'Nouveau sujet' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(parametresApi.saveEmailTemplates).toHaveBeenCalledWith([
-      expect.objectContaining(
-        { cle: 'envoi_devis', sujet: 'Nouveau sujet', corps: 'Bonjour {nom}, voici votre devis.' }),
+      // Seul le texte changé part.
+      { cle: 'envoi_devis', sujet: 'Nouveau sujet' },
     ]))
     expect(await screen.findByText('Enregistré')).toBeInTheDocument()
     expect(await screen.findByText('Modifié')).toBeInTheDocument()
@@ -202,13 +202,17 @@ describe('TP-58 e-mail : un modèle à la fois', () => {
   it('seul le bouton du modèle modifié est doré', async () => {
     afficher(<EmailSection />)
     const a = await screen.findByDisplayValue('Votre devis {reference}')
-    const dores = () => boutons().map((x) => x.classList.contains('bg-primary'))
-    expect(dores()).toEqual([false, false])
-    fireEvent.change(screen.getByDisplayValue('Votre facture'), { target: { value: 'Saisie B' } })
-    expect(dores()).toEqual([false, true])
+    const b = screen.getByDisplayValue('Votre facture')
+    const dores = () => screen.queryAllByRole('button', { name: /^Enregistr/ })
+      .map((x) => x.classList.contains('bg-primary'))
+    expect(dores()).toEqual([])
+    fireEvent.change(b, { target: { value: 'Saisie B' } })
+    expect(dores()).toEqual([true])
     // Deux modèles modifiés : le doré suit le dernier saisi, jamais deux.
     fireEvent.change(a, { target: { value: 'Saisie A' } })
     expect(dores()).toEqual([true, false])
+    fireEvent.change(a, { target: { value: 'Votre devis {reference}' } })
+    expect(dores()).toEqual([true])
   })
 })
 

@@ -10,7 +10,7 @@
 // `CameraCapture` : ce composant ne fait AUCUN appel réseau).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Eraser } from 'lucide-react'
-import { Button } from '../../ui'
+import { Button } from '../../ui/Button'
 import { hapticTap } from '../../lib/haptics'
 
 // `libelles` (facultatif) : { zone, effacer, vide } — les trois textes du
