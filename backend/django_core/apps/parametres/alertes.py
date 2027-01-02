@@ -13,6 +13,9 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+# La page que le message demande d'ouvrir.
+LIEN_JOURNAL = '/parametres/journal'
+
 
 def _fin_rib(valeur):
     """Les 4 derniers caractères seulement, jamais le numéro entier."""
@@ -87,7 +90,8 @@ def alerter_directeurs(ligne):
             role__nom='Directeur')
         for directeur in directeurs:
             notify_security_change(
-                directeur, titre, corps, company=ligne.company)
+                directeur, titre, corps, link=LIEN_JOURNAL,
+                company=ligne.company)
     except Exception:  # noqa: BLE001 — l'alerte ne bloque jamais l'écriture
         logger.warning('Alerte Directeur non envoyée (ligne %s)', ligne.pk,
                        exc_info=True)

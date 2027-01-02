@@ -12,8 +12,8 @@ from authentication.models import Company
 
 User = get_user_model()
 
-RIB_A = '011 780 0000112233445566'
-RIB_B = '230 810 0000998877665544'
+RIB_A = '00011 780 0000112233445566'
+RIB_B = '00230 810 0000998877665544'
 
 
 @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
@@ -55,6 +55,10 @@ class AlertesDirecteurTests(TestCase):
         self._profil(rib=RIB_B)
         self.assertEqual(
             [m.to for m in mail.outbox], [['dpp43_dir@exemple.ma']])
+        from apps.notifications.models import Notification
+        self.assertEqual(
+            Notification.objects.filter(recipient__username='dpp43_dir')
+            .latest('pk').link, '/parametres/journal')
         corps = mail.outbox[0].body
         self.assertIn('5566', corps)
         self.assertIn('5544', corps)
