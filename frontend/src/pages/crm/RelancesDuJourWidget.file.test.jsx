@@ -1640,9 +1640,8 @@ describe('L5S-189 — « Pas sur WhatsApp » dans la file du cockpit', () => {
     choisir('Autre réponse')
     choisir('Pas sur WhatsApp')
     const l = within(ligne(message))
-    expect(l.queryByRole('checkbox', { name: /perdu/i })).toBeNull()
-    expect(l.queryByTestId('proposition-perdu-junk')).toBeNull()
-    expect(l.queryByTestId('motif-perte')).toBeNull()
+    const perdus = [l.queryByRole('checkbox', { name: /perdu/i }), l.queryByTestId('proposition-perdu-junk'), l.queryByTestId('motif-perte')]
+    expect(perdus).toEqual([null, null, null])
     expect(l.queryAllByRole('button', { name: /perdu|classer la fiche/i })).toEqual([])
     choisir('Confirmer')
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait.mock.calls)
