@@ -22,12 +22,14 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from .envois import COUPE, INTERROMPU, relayer
+from .liens import lien_suivi
 from .regroupement import envoyer
+from .resume_directeur import ranger
 from .models import (
     Notification, NotificationPreference, PushSubscription)
 from .services import (
-    _dispatch_email, _dispatch_whatsapp, livrer_notifications_differees,
-    notify, notify_security_change)
+    _dispatch_email, _dispatch_whatsapp, envoyer_par,
+    livrer_notifications_differees, notify, notify_security_change)
 from .types_evenements import EventType
 
 User = get_user_model()
@@ -93,6 +95,32 @@ class EmailReussiTests(TestCase):
         with mock.patch('apps.notifications.services._is_email_configured',
                         return_value=True):
             self.assertTrue(_dispatch_email(user, 'Titre', 'Corps'))
+
+    def test_objet_apercu_mode_sombre_et_reglage(self):
+        """NT-48 — lu sur un téléphone : un objet d'une ligne coupé entre deux
+        mots, le titre entier dans le corps, le message à côté de l'objet, des
+        couleurs de mode sombre et le lien de réglage."""
+        user = User.objects.create_user(
+            username='apar19_tel', password='x', email='tel@example.com',
+            company=Company.objects.create(nom='Tel Co', slug='apar19-tel'))
+        titre = ('Réponse de Karim Bennani-Smirès, Coopérative Al Amal de '
+                 'Sidi Kacem, sur le devis DEV-202701-0042')
+        with override_settings(PUBLIC_BASE_URL='https://erp.exemple.ma'), \
+                mock.patch('apps.notifications.services._is_email_configured',
+                           return_value=True):
+            self.assertTrue(envoyer_par(
+                'email', user, EventType.DEVIS_REPLY, titre,
+                'Ajoutez la batterie.', '/ventes/devis?devis=1'))
+        message = mail.outbox[-1]
+        self.assertEqual(
+            message.subject, 'Réponse de Karim Bennani-Smirès, Coopérative '
+            'Al Amal de Sidi Kacem, sur le…')
+        self.assertTrue(message.body.startswith(f'{titre}\n\nAjoutez'))
+        html = message.alternatives[0][0]
+        self.assertRegex(html, r'display:none[^>]*>Ajoutez la batterie\.')
+        self.assertIn('prefers-color-scheme: dark', html)
+        self.assertIn(
+            'https://erp.exemple.ma/parametres/notifications#devis_reply', html)
 
 
 @override_settings(VAPID_PUBLIC_KEY='pub', VAPID_PRIVATE_KEY='priv')
@@ -233,6 +261,16 @@ class RepriseApresEchecTests(TestCase):
     def echecs_au_journal(self, canal):
         return AuditLog.objects.filter(
             detail__contains=f'{canal} (échec)').count()
+
+    def test_la_fenetre_se_calcule_une_fois_par_personne(self):
+        """Le week-end, 200 lignes en attente relues toutes les 5 minutes."""
+        for _ in range(3):
+            self.prevenir(EventType.APPROVAL_REQUESTED)
+        from apps.notifications import heures
+        with mock.patch.object(
+                heures, 'fenetre_de', wraps=heures.fenetre_de) as fenetre:
+            self.passer(60 * 24 * 3)  # samedi
+        fenetre.assert_called_once()
 
     def test_une_information_est_reprise_trois_fois_puis_abandonnee(self):
         self.regler(EventType.DEVIS_OPENED)
@@ -379,3 +417,179 @@ class RepriseApresEchecTests(TestCase):
         self.assertEqual(
             (self.push.call_args.kwargs['timeout'],
              connexion.call_args.kwargs['timeout']), (10, 10))
+
+
+@override_settings(VAPID_PUBLIC_KEY='pub', VAPID_PRIVATE_KEY='priv',
+                   PUBLIC_BASE_URL='https://erp.example')
+class SuiviDesEnvoisTests(TestCase):
+    """Le suivi de l'administration : un test par état."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Suivi')
+        self.user = User.objects.create_user(
+            username='suivie', password='pw', company=self.company,
+            role_legacy='responsable', email='suivie@example.ma')
+        self.chef = User.objects.create_user(
+            username='chef', password='pw', company=self.company,
+            role_legacy='admin')
+        self.api = APIClient()
+        self.api.force_authenticate(self.chef)
+        courrier = mock.patch(
+            'apps.notifications.services._is_email_configured',
+            return_value=True)
+        envoi = mock.patch('pywebpush.webpush')
+        self.addCleanup(courrier.stop)
+        self.addCleanup(envoi.stop)
+        courrier.start()
+        self.push = envoi.start()
+        NotificationPreference.objects.create(
+            user=self.user, company=self.company, push=True, email=True,
+            event_type=EventType.CHAT_MENTION)
+        PushSubscription.objects.create(
+            company=self.company, user=self.user, p256dh='p', auth='a',
+            endpoint='https://push.example/suivie')
+
+    def prevenir(self, a=_MERCREDI_14H):
+        with frozen(a), self.captureOnCommitCallbacks(execute=True), \
+                override_settings(NOTIFICATIONS_QUIET_HOURS_ENABLED=True):
+            return notify(self.user, EventType.CHAT_MENTION, 'Citation',
+                          body='Texte privé', link='/annonces',
+                          company=self.company)
+
+    def suivi(self, **params):
+        rep = self.api.get('/api/django/notifications/suivi/', params)
+        self.assertEqual(rep.status_code, 200, rep.data)
+        return rep.data['lignes']
+
+    def etats(self, **params):
+        ligne = self.suivi(**params)[0]
+        return tuple(ligne[c]['etat'] for c in ('cloche', 'push', 'email'))
+
+    def lire(self, ligne, **corps):
+        api = APIClient()
+        api.force_authenticate(self.user)
+        return api.post(
+            f'/api/django/notifications/notifications/{ligne.pk}/read/',
+            corps, format='json')
+
+    def test_partie_puis_vue_puis_ouverte_dans_la_cloche(self):
+        ligne = self.prevenir()
+        self.assertEqual(self.etats(), ('recue', 'parti', 'parti'))
+        Notification.objects.update(vue_le=_MERCREDI_14H)
+        self.assertEqual(self.etats()[0], 'vue')
+        self.lire(ligne)
+        self.assertEqual(self.etats(), ('ouverte', 'parti', 'parti'))
+        Notification.objects.update(terminee_le=_MERCREDI_14H)
+        self.assertEqual(self.etats()[0], 'terminee')
+
+    def test_ouverte_depuis_le_telephone_ou_l_e_mail(self):
+        ligne = self.prevenir()
+        self.assertEqual(self.lire(ligne, par='push').status_code, 200)
+        self.assertEqual(self.etats(), ('ouverte', 'ouvert', 'parti'))
+        premiere = self.suivi()[0]['push']['le']
+        self.lire(ligne, par='push')
+        self.assertEqual(self.suivi()[0]['push']['le'], premiere)
+        self.lire(ligne, par='email')
+        self.assertEqual(self.etats(), ('ouverte', 'ouvert', 'ouvert'))
+        self.assertEqual(self.lire(ligne, par='pigeon').status_code, 400)
+
+    def test_l_e_mail_porte_la_marque_de_sa_notification(self):
+        ligne = self.prevenir()
+        self.assertIn(
+            f'https://erp.example/annonces?notif={ligne.pk}.email',
+            mail.outbox[0].body)
+        self.assertEqual(
+            lien_suivi('/crm/leads?lead=4#notes', ligne, 'email'),
+            f'/crm/leads?lead=4&notif={ligne.pk}.email#notes')
+
+    def test_ratee_dit_sa_reprise_puis_son_abandon(self):
+        self.push.side_effect = OSError('coupé')
+        with self.settings(EMAIL_BACKEND=f'{__name__}.BackendQuiEchoue'):
+            self.prevenir()
+            ligne = self.suivi(filtre='echecs')[0]
+            self.assertEqual(ligne['push']['etat'], 'echec')
+            self.assertIn('refusé', ligne['push']['motif'])
+            self.assertEqual(ligne['reprise'], {
+                'le': _MERCREDI_14H + timedelta(minutes=15),
+                'canaux': ['push', 'email'], 'essai': 1, 'sur': 3})
+            relayer(_MERCREDI_14H + timedelta(minutes=16))
+            reprise = self.suivi()[0]['reprise']
+            self.assertEqual((reprise['essai'], reprise['le']), (
+                2, _MERCREDI_14H + timedelta(minutes=76)))
+            Notification.objects.update(vue_le=_MERCREDI_14H)
+            self.assertIsNone(self.suivi()[0]['reprise'])
+            Notification.objects.update(vue_le=None)
+            relayer(_MERCREDI_14H + timedelta(minutes=77))
+            relayer(_MERCREDI_14H + timedelta(hours=19))  # jeudi, 9 h
+            self.assertIsNone(self.suivi()[0]['reprise'])
+
+    def test_non_envoyee_dit_pourquoi(self):
+        PushSubscription.objects.all().delete()
+        self.prevenir()
+        self.assertEqual(self.suivi()[0]['push']['motif'],
+                         'aucun appareil activé')
+        self.assertEqual(self.etats(), ('recue', 'non_envoye', 'parti'))
+        self.assertEqual(self.suivi(filtre='echecs'), [])
+
+    def test_un_email_de_secours_ne_se_dit_pas_coupe(self):
+        """Éteint au départ, jamais coupé par la personne : il part si rien
+        d'autre n'a porté la notification, et le suivi ne se contredit pas."""
+        PushSubscription.objects.all().delete()
+        NotificationPreference.objects.all().delete()
+        self.prevenir()
+        ligne = self.suivi()[0]
+        self.assertEqual(ligne['reprise']['canaux'], ['email'])
+        self.assertEqual(ligne['email']['motif'], 'gardé en secours')
+        Notification.objects.update(vue_le=timezone.now())
+        self.assertEqual(
+            self.suivi()[0]['email']['motif'], 'pas prévu pour ce type')
+        NotificationPreference.objects.create(
+            user=self.user, company=self.company, push=True, email=False,
+            event_type=EventType.CHAT_MENTION)
+        ligne = self.suivi()[0]
+        self.assertIsNone(ligne['reprise'])
+        self.assertEqual(ligne['email']['motif'], 'coupé dans les réglages')
+
+    def test_en_attente_la_nuit(self):
+        self.prevenir(_MERCREDI_14H + timedelta(hours=9))
+        self.assertEqual(
+            self.etats(filtre='attente'), ('attente', 'attente', 'attente'))
+        self.assertIsNotNone(self.suivi()[0]['cloche']['le'])
+
+    def test_comptee_dans_le_resume_du_directeur(self):
+        ligne = Notification.objects.create(
+            company=self.company, recipient=self.chef, title='x', envois={},
+            event_type=EventType.LEAD_NEW, au_resume=True,
+            programmee_pour=_MERCREDI_14H)
+        self.assertEqual(self.etats(filtre='attente'),
+                         ('resume', 'non_envoye', 'non_envoye'))
+        self.assertIn('résumé', self.suivi()[0]['push']['motif'])
+        ranger(self.company, [ligne.pk])
+        self.assertEqual(self.etats()[0], 'resumee')
+        self.assertEqual(self.suivi(filtre='attente'), [])
+
+    def test_d_avant_le_suivi(self):
+        self.prevenir()
+        Notification.objects.update(envois=None)
+        self.assertEqual(self.etats(), ('recue', 'inconnu', 'inconnu'))
+
+    def test_reserve_a_la_direction_et_a_sa_societe_sans_le_texte(self):
+        self.prevenir()
+        ligne = self.suivi()[0]
+        self.assertNotIn('Texte privé', str(ligne))
+        self.assertNotIn('title', ligne)
+        self.api.force_authenticate(self.user)
+        url = '/api/django/notifications/suivi/'
+        self.assertEqual(self.api.get(url).status_code, 403)
+        self.api.force_authenticate(User.objects.create_user(
+            username='ailleurs', password='pw', role_legacy='admin',
+            company=Company.objects.create(nom='Ailleurs')))
+        self.assertEqual(self.suivi(), [])
+
+    def test_par_pages(self):
+        Notification.objects.bulk_create([Notification(
+            company=self.company, recipient=self.user, title='x',
+            event_type=EventType.DIGEST) for _ in range(31)])
+        page = self.api.get('/api/django/notifications/suivi/').data
+        self.assertEqual((len(page['lignes']), page['suite']), (30, True))
+        self.assertEqual(len(self.suivi(avant=page['lignes'][-1]['id'])), 1)

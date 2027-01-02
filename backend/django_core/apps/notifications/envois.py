@@ -20,7 +20,7 @@ import logging
 from django.db.models import Q
 from django.utils import timezone
 
-from authentication.selectors import active_companies
+from authentication.selectors import active_companies, peut_se_connecter
 
 from . import services
 from .droits import compte_dans
@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 PARTI, ECHEC, NON_ENVOYE = 'parti', 'echec', 'non_envoye'
 COUPE = 'coupé dans les réglages'
 PAR_L_EMETTEUR = 'e-mail envoyé par ailleurs'
+EN_RAFALE = 'le téléphone a sonné, et un e-mail pareil vient de partir'
+DEJA_SONNE = 'déjà annoncé par une autre ligne du même prospect'
 #: Le message a pu partir : ce canal-là n'est pas retenté.
 INTERROMPU = 'envoi interrompu, résultat inconnu'
 
@@ -153,6 +155,25 @@ def _essais(ligne, maintenant):
     return faits if maintenant - dernier >= PAUSES[faits - 1] else None
 
 
+def prochaine_reprise(ligne):
+    """``{'le', 'canaux', 'essai', 'sur'}`` de la prochaine reprise de
+    ``ligne``, ou ``None`` : vue, portée par un canal, ou abandonnée. Elle
+    attend encore les heures de la personne."""
+    if (not ligne.envois or ligne.read or ligne.vue_le or ligne.terminee_le
+            or ligne.programmee_pour or ligne.archived):
+        return None
+    relais = ligne.envois.get('relais') or {}
+    faits = relais.get('essais', 0)
+    if relais.get('etat') == PARTI or faits >= ESSAIS_MAX:
+        return None
+    le = ligne.created_at + DELAI_RELAIS if not faits else (
+        datetime.datetime.fromisoformat(relais['le']) + PAUSES[faits - 1])
+    canaux = [] if le > ligne.created_at + RELAIS_MAX \
+        else _canaux_a_reprendre(ligne)
+    return {'le': le, 'canaux': canaux, 'essai': faits + 1,
+            'sur': ESSAIS_MAX} if canaux else None
+
+
 def _reprendre(ligne, maintenant):
     """Une reprise de ``ligne`` ; vrai si un canal l'a portée."""
     user = compte_dans(ligne.recipient, ligne.company)
@@ -207,7 +228,6 @@ def _a_reprendre(maintenant):
         | Q(envois={}) | Q(envois__push__etat=ECHEC)
         | Q(envois__email__etat=ECHEC),
         company__in=active_companies(), envois__isnull=False,
-        recipient__is_active=True,
         created_at__gte=maintenant - RELAIS_MAX,
         created_at__lte=maintenant - DELAI_RELAIS,
         read=False, vue_le__isnull=True, terminee_le__isnull=True,
@@ -218,11 +238,19 @@ def relayer(maintenant=None):
     """NT-42 — balayage ; rend le nombre de lignes relayées."""
     from .heures import fenetre_de
     maintenant = maintenant or timezone.now()
-    relayees = 0
+    relayees, ouvertes = 0, {}
     for ligne in _a_reprendre(maintenant):
-        if ligne.event_type not in A_TOUTE_HEURE and not fenetre_de(
-                ligne.recipient, ligne.company, maintenant).ouverte:
+        if not peut_se_connecter(ligne.recipient):
             continue
+        if ligne.event_type not in A_TOUTE_HEURE:
+            # Un week-end, chaque passage relit toutes les lignes en attente :
+            # la fenêtre se calcule une fois par personne.
+            cle = (ligne.recipient_id, ligne.company_id)
+            if cle not in ouvertes:
+                ouvertes[cle] = fenetre_de(
+                    ligne.recipient, ligne.company, maintenant).ouverte
+            if not ouvertes[cle]:
+                continue
         try:
             relayees += bool(
                 _reprendre(ligne, maintenant) if ligne.envois

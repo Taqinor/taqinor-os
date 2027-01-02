@@ -13,6 +13,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { StaleWhileRevalidate } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { afficherRegroupee } from './features/pwa/regrouperPush.js'
+import { lienOuvert } from './features/notifications/ouverture.js'
 
 cleanupOutdatedCaches()
 
@@ -217,6 +218,10 @@ function postApprovalToken(token) {
     .catch(() => undefined)
 }
 
+// Une alerte qui réunit plusieurs dossiers ouvre la liste : rien n'y est encore lu.
+const lienDuClic = ({ link = '/', liens = [], id, ids }) => (
+  liens.length > 1 ? link : lienOuvert(link, ids ?? (id ? [id] : [])))
+
 self.addEventListener('notificationclick', (event) => {
   const approval = event.notification.data && event.notification.data.approval
   // NTMOB7 — action native tapée directement SUR la notification : on POSTe
@@ -233,7 +238,8 @@ self.addEventListener('notificationclick', (event) => {
   }
 
   event.notification.close()
-  const link = (event.notification.data && event.notification.data.link) || '/'
+  const donnees = event.notification.data || {}
+  const link = lienDuClic(donnees)
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       .then((clientList) => {

@@ -30,6 +30,8 @@ function Choix({ nom, complet = nom, valeur, offertes, onChange }) {
   )
 }
 
+const enListe = (noms) => new Intl.ListFormat('fr', { type: 'conjunction' }).format(noms)
+
 /* NT-40 — les heures calmes de la personne ; par défaut, celles de la société.
    `noter(texte, annuler)` : la ligne « Enregistré » de la page ; `null` l'efface. */
 export default function Heures({ noter }) {
@@ -63,9 +65,9 @@ export default function Heures({ noter }) {
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <p className="min-w-0 flex-1 basis-64 text-muted-foreground">
           Heures calmes : de {enFrancais(fin)} à {enFrancais(debut)} et les jours non travaillés.
-          Ce qui arrive alors attend votre retour, sauf une alerte de sécurité.
+          Ce qui arrive alors attend votre retour, sauf {enListe(heures.a_toute_heure)}.
         </p>
-        <Button variant="ghost" className="min-h-11 text-info" aria-expanded={ouvert}
+        <Button variant="ghost" className="min-h-11 text-info max-sm:px-0" aria-expanded={ouvert}
                 aria-label={ouvert ? 'Fermer le choix des heures' : undefined}
                 onClick={() => setOuvert(!ouvert)}>
           {ouvert ? 'Fermer' : 'Changer mes heures'}

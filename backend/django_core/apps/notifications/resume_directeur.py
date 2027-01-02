@@ -90,10 +90,11 @@ def destinataires_en_attente(company):
     """Les comptes actifs qui ont des lignes masquées : leur résumé part même
     si une règle de routage réserve le récapitulatif à quelqu'un d'autre."""
     from django.contrib.auth import get_user_model
-    return list(get_user_model().objects.filter(
+    from .selectors import sans_acces_termine
+    return list(sans_acces_termine(get_user_model().objects.filter(
         is_active=True, notifications__company=company,
         notifications__au_resume=True,
-        notifications__programmee_pour__isnull=False).distinct())
+        notifications__programmee_pour__isnull=False).distinct()))
 
 
 def lignes_du_resume(attente):

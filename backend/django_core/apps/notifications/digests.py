@@ -29,6 +29,7 @@ from .types_evenements import EventType
 from .droits import a_le_droit
 from .resume_directeur import destinataires_en_attente
 from .services import notify
+from .traitees import terminer
 
 logger = logging.getLogger(__name__)
 
@@ -194,6 +195,16 @@ def _deja_servis(company, title):
         created_at__date=localdate()).values_list('recipient_id', flat=True))
 
 
+def _terminer_precedents(user, company, title):
+    """SEM-27 — le récapitulatif du jour remplace celui d'avant : chaque ligne
+    qu'il annonçait est déjà dans la liste, à son nom. Par titre : l'hebdomadaire
+    reste à côté du quotidien."""
+    terminer(Notification.objects.filter(
+        recipient=user, company=company, event_type=EventType.DIGEST,
+        title__startswith=title, created_at__date__lt=localdate(),
+        terminee_le__isnull=True))
+
+
 def _envoyer(user, company, title, summary, periode, quotidien):
     """Émet le récapitulatif de ``user`` ; rend 1 s'il est parti. Celui du
     Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
@@ -209,6 +220,7 @@ def _envoyer(user, company, title, summary, periode, quotidien):
             respect_quiet_hours=not a_un_resume(user)) is None:
         return 0
     ranger(company, pks)
+    _terminer_precedents(user, company, title)
     return 1
 
 

@@ -24,13 +24,15 @@ async function joindre(registration, title, options) {
     : (await registration.getNotifications()).filter((n) => (
       n.data?.titre === title && n.body === options.body && !n.data.approval))
   data.liens = [...new Set(pareilles.flatMap((n) => n.data.liens).concat(link))]
-  if (data.liens.length === 1) return registration.showNotification(title, { ...options, data })
-
   data.ids = [...new Set(pareilles.flatMap((n) => n.data.ids).concat(data.ids))]
-  data.link = '/notifications'
+  // SEM-20 — quatre citations sur le même dossier : elles se comptent aussi, et ouvrent ce dossier.
+  const nombre = Math.max(data.liens.length, data.ids.length)
+  if (nombre === 1) return registration.showNotification(title, { ...options, data })
+
+  if (data.liens.length > 1) data.link = '/notifications'
   const rafale = pareilles.some((n) => data.recue - n.data.recue < RAFALE_MS)
   pareilles.forEach((n) => n.close())
-  return registration.showNotification(`${title} · ${data.liens.length}`, {
+  return registration.showNotification(`${title} · ${nombre}`, {
     ...options,
     data,
     tag: `groupe:${title}`,

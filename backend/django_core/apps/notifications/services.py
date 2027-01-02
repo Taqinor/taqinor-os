@@ -18,6 +18,8 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from authentication.selectors import peut_se_connecter
+
 from .models import (
     Channel,
     Notification,
@@ -28,7 +30,8 @@ from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
 from .gabarit import (
-    au_format, champs_de_ligne, cle_d_approbation, push_discret)
+    accorde, au_format, champs_de_ligne, cle_d_approbation, pour_l_email,
+    push_discret)
 from .types_evenements import POUR_LE_PORTAIL, EventType
 
 logger = logging.getLogger(__name__)
@@ -162,6 +165,8 @@ def pied_de_l_email(event_type, link, instance=None):
     publique de l'ERP (``PUBLIC_BASE_URL``) ni bouton ni lien : un lien
     relatif ne s'ouvre pas dans une messagerie."""
     from django.conf import settings
+
+    from .liens import lien_suivi
     base = (getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
     if event_type in POUR_LE_PORTAIL:
         # TXT-1 — lu par un client : les réglages de l'ERP lui sont fermés.
@@ -178,7 +183,8 @@ def pied_de_l_email(event_type, link, instance=None):
         if link and str(link).startswith('/'):
             pied['bouton'] = (
                 'Ouvrir ma liste' if event_type == EventType.DIGEST
-                else 'Ouvrir le dossier', f'{base}{link}')
+                else 'Ouvrir le dossier',
+                base + lien_suivi(link, instance, 'email'))
     return pied
 
 
@@ -208,13 +214,14 @@ def _dispatch_email(user, title, body, **pied):
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'noreply@erp.local'
         connection = get_connection(
             fail_silently=True, timeout=ATTENTE_RESEAU)
-        corps = body or title
+        objet, corps = pour_l_email(title, body)
         msg = EmailMultiAlternatives(
-            subject=title[:300], body=corps + _pied_en_texte(**pied),
+            subject=objet, body=corps + _pied_en_texte(**pied),
             from_email=from_email, to=[dest], connection=connection,
         )
         html = _branded_html(
-            getattr(user, 'company', None), title, corps, **pied)
+            getattr(user, 'company', None), objet, corps,
+            apercu=body or '', **pied)
         if html:
             msg.attach_alternative(html, 'text/html')
         # APAR19 — le VRAI résultat du backend (nombre de messages remis ;
@@ -530,11 +537,15 @@ def resolve_recipients(company, event_type):
             company=company, event_type=event_type, enabled=True
         ).select_related('target_user'))
 
-        from .selectors import utilisateurs_internes_actifs
+        from .selectors import (
+            sans_acces_termine, utilisateurs_internes_actifs)
         internes = utilisateurs_internes_actifs(company)
-        if not rules:
+
+        def par_defaut():
             return internes.filter(pk__in=[
                 u.pk for u in destinataires_par_defaut(internes, event_type)])
+        if not rules:
+            return par_defaut()
 
         # Construire l'ensemble des PKs destinataires depuis les règles actives.
         user_pks = set()
@@ -553,7 +564,11 @@ def resolve_recipients(company, event_type):
             q |= Q(pk__in=[
                 u.pk for u in internes.select_related('role')
                 if palier_utilisateur(u) in role_targets])
-        return User.objects.filter(q, company=company, is_active=True)
+        choisis = User.objects.filter(q, company=company)
+        presents = sans_acces_termine(choisis.filter(is_active=True))
+        # Une règle dont la seule personne n'a plus d'accès : les responsables.
+        return par_defaut() if choisis.exists() and not presents.exists() \
+            else presents
     except Exception as exc:  # pragma: no cover - défensif
         logger.warning('resolve_recipients échoué : %s', exc)
         from django.contrib.auth import get_user_model
@@ -579,7 +594,8 @@ def notify_many(recipients, event_type, title, body='', link=None, company=None,
     return created
 
 
-def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None):
+def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None,
+                         maintenant=None):
     """N1 — l'instant où une notification émise MAINTENANT doit être livrée,
     ou ``None`` si elle part tout de suite.
 
@@ -614,7 +630,7 @@ def _report_hors_fenetre(event_type, company, respect_quiet_hours, user=None):
         return None
     try:
         from .heures import fenetre_de  # NT-40
-        fenetre = fenetre_de(user, company, timezone.now())
+        fenetre = fenetre_de(user, company, maintenant or timezone.now())
     except Exception:  # pragma: no cover - défensif
         logger.warning("report hors fenetre : échec ignoré, comportement dégradé", exc_info=True)
         return None
@@ -632,18 +648,25 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
     from . import envois
     from .liens import lien_a_ouvrir
+    from .regroupement import deja_sonne, email_de_trop
     if not envois.reserver(instance, [
             c for c in ('push', 'email') if prefs.get(c)]):
         return {}
     link = lien_a_ouvrir(user, event_type, link) or None
     resultats = {}
-    for canal in ('email', 'whatsapp', 'push'):
+    for canal in ('push', 'email', 'whatsapp'):
         if not prefs.get(canal):
             if canal != 'whatsapp':
                 resultats[canal] = (envois.NON_ENVOYE, envois.COUPE)
             continue
         if canal == 'email' and skip_email:
             resultats[canal] = (envois.PARTI, envois.PAR_L_EMETTEUR)
+            continue
+        if canal == 'push' and deja_sonne(instance):
+            resultats[canal] = (envois.PARTI, envois.DEJA_SONNE)
+            continue
+        if canal == 'email' and email_de_trop(instance, resultats):
+            resultats[canal] = (envois.PARTI, envois.EN_RAFALE)
             continue
         resultats[canal] = resultat = envois.etat(user, canal, envoyer_par(
             canal, user, event_type, title, body, link, instance,
@@ -654,6 +677,18 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
             statut=envois.statut_du_journal(*resultat))
     envois.noter(instance, **resultats)
     return resultats
+
+
+def ecrire_sans_sonner(ligne):
+    """Une ligne visible tout de suite dans la cloche, dont une autre ligne du
+    même dossier vient déjà de prévenir la personne."""
+    from . import envois
+    ecrite = Notification.objects.create(**ligne, envois={})
+    envois.noter(ecrite, push=(envois.PARTI, envois.DEJA_SONNE),
+                 email=(envois.PARTI, envois.DEJA_SONNE))
+    _audit_notify(ligne['recipient'], ligne['company'], ligne['event_type'],
+                  channel='in_app', ok=True, instance=ecrite)
+    return ecrite
 
 
 def _diffuser_sans_cloche(user, prefs, essais=0, **ligne):
@@ -684,14 +719,17 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
     Push (N92) : chaque appareil s'active à part ; sans clé ni appareil, rien
     ne part. Son texte ne montre ni nom de client ni montant (NT-15)."""
     try:
+        title, body = accorde(event_type, title), accorde(event_type, body)
         if canal == 'email':
             return _dispatch_email(
-                user, str(title), str(body or ''),
+                user, title, body,
                 **pied_de_l_email(event_type, link, instance))
         if canal == 'whatsapp':
-            return _dispatch_whatsapp(user, str(title), str(body or ''))
+            return _dispatch_whatsapp(user, title, body)
         return bool(_dispatch_webpush(
-            user, *push_discret(event_type, title, body), link=link,
+            user, *push_discret(
+                event_type, title, body,
+                rappel=bool(getattr(instance, 'rappels', 0))), link=link,
             approval_action=approval_action, badge=badge,
             notification=instance))
     except Exception as exc:  # pragma: no cover - défensif
@@ -700,10 +738,10 @@ def envoyer_par(canal, user, event_type, title, body, link, instance=None,
 
 
 def destinataire_actif(user, *, lead=None):
-    """ASOC1 — ``user`` s'il est actif, sinon le responsable ACTIF du lead
+    """ASOC1 — ``user`` s'il peut se connecter, sinon le responsable ACTIF du lead
     (``lead.owner``), sinon None (l'appelant retombe sur les managers)."""
     for candidat in (user, getattr(lead, 'owner', None)):
-        if candidat is not None and getattr(candidat, 'is_active', False):
+        if peut_se_connecter(candidat):
             return candidat
     return None
 
@@ -777,8 +815,8 @@ def notify(user, event_type, title, body='', link=None, company=None,
         return None
 
     prefs = resolve_prefs(user, event_type)
-    if not getattr(user, 'is_active', True):
-        # ASOC1 — compte désactivé : jamais rien hors de l'app (patron de
+    if not peut_se_connecter(user):
+        # ASOC1 — compte désactivé ou accès terminé : jamais rien hors de l'app (patron de
         # ``_livrer_differee``).
         prefs = {'in_app': prefs.get('in_app')}
     from .models import NotificationReason
@@ -876,8 +914,8 @@ def notifier_portail_client(company, client_id, event_type, title, body='',
     User = get_user_model()
     if not (company and client_id) or compte_portail_client_actif(company.id, client_id) is False:
         return 0
-    comptes = User.objects.filter(company=company, portail_client_id=client_id,
-                                  portee=User.PORTEE_PORTAIL_CLIENT, is_active=True)
+    comptes = filter(peut_se_connecter, User.objects.filter(
+        company=company, portail_client_id=client_id, portee=User.PORTEE_PORTAIL_CLIENT))
     return sum(1 for compte in comptes if notify(
         compte, event_type, title, body=body, link=link, company=company, skip_email=skip_email))
 
@@ -909,6 +947,7 @@ def _livrer_differee(pk, maintenant):
     if ligne is None:
         return False
     from .droits import compte_dans
+    from .envois import A_TOUTE_HEURE
     company, event_type = ligne.company, ligne.event_type
     user = compte_dans(ligne.recipient, company)
     from .module_gating import event_module_disabled
@@ -916,11 +955,18 @@ def _livrer_differee(pk, maintenant):
         ligne.delete()
         return False
     prefs = resolve_prefs(user, event_type)
-    if not getattr(user, 'is_active', True):
-        # Compte désactivé pendant la nuit : rien ne part hors de l'app.
+    if not peut_se_connecter(user):
+        # Compte désactivé ou accès terminé pendant la nuit : rien ne part hors de l'app.
         prefs = {'in_app': prefs.get('in_app')}
     en_attente = Notification.objects.filter(
         pk=pk, programmee_pour__isnull=False)
+    plus_tard = ligne.reportee_le is None and _report_hors_fenetre(
+        event_type, company, event_type not in A_TOUTE_HEURE, user, maintenant)
+    if plus_tard:
+        # Un férié annoncé la veille (l'Aïd), des heures changées dans la nuit
+        # ou un balayage en retard : l'heure notée le soir ne vaut plus.
+        en_attente.update(programmee_pour=plus_tard)
+        return False
     if not prefs.get('in_app'):
         # Le support disparaît avant l'envoi : il ne s'affiche jamais, et un
         # second passage ne trouve plus rien à envoyer.
@@ -1341,6 +1387,15 @@ def lien_annonce(annonce):
     return f'/annonces?annonce={annonce.pk}'
 
 
+def classer_annonce(annonce):
+    """Une annonce supprimée ne laisse dans la cloche ni ligne qui n'ouvrirait
+    plus rien, ni envoi encore à venir."""
+    from .traitees import terminer
+    terminer(Notification.objects.filter(
+        company=annonce.company, link=lien_annonce(annonce),
+        terminee_le__isnull=True))
+
+
 def lecteurs_attendus(annonce):
     """Ceux dont on attend la lecture : les destinataires, sans l'auteur."""
     return [u for u in annonce_recipients(annonce) if u.pk != annonce.auteur_id]
@@ -1484,7 +1539,7 @@ def sweep_annonce_reminders(company, *, delay_days=None, today=None):
                     continue  # déjà relancé aujourd'hui → idempotent.
                 notify(
                     user, EventType.ANNONCE_READ_REMINDER,
-                    f"Lecture obligatoire en attente : {annonce.titre}",
+                    f"À lire et à confirmer : {annonce.titre}",
                     body=annonce.corps, link=link, company=company)
                 # ENF28 — incrément atomique (F) : pas de lecture-modif-écriture.
                 AnnonceRelance.objects.filter(pk=relance.pk).update(

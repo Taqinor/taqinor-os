@@ -4,6 +4,8 @@ NT-04 : personne n'est prévenu de son propre geste. L'auteur est le compte de
 la requête en cours (``core.audit_registry.current_user``) ; hors requête
 (tâche planifiée, page publique du client) il n'y en a pas, rien ne change.
 """
+from authentication.selectors import peut_se_connecter
+
 from .types_evenements import EventType
 
 #: NT-04 — valeur par défaut de ``notify(auteur=…)`` : l'auteur est lu dans la
@@ -92,12 +94,17 @@ def destinataires_par_defaut(internes, event_type):
 
 
 def personnes_du_devis(devis):
-    """NT-05 — les personnes ACTIVES liées à un devis, sans doublon : son
-    créateur, la commerciale du lead, le responsable du chantier lié."""
+    """NT-05 — les personnes liées à un devis qui peuvent se connecter, sans
+    doublon : son créateur, la commerciale du lead, le responsable du chantier
+    lié ; si aucune ne le peut plus, qui répond de la société."""
     from apps.installations.selectors import installation_for_devis
 
     chantier = installation_for_devis(devis)
     liees = (devis.created_by, getattr(devis.lead, 'owner', None),
              getattr(chantier, 'technicien_responsable', None))
-    return list({u.pk: u for u in liees
-                 if u is not None and u.is_active}.values())
+    presents = {u.pk: u for u in liees if peut_se_connecter(u)}
+    if presents or not any(liees):
+        return list(presents.values())
+    from .selectors import utilisateurs_internes_actifs
+    return destinataires_par_defaut(
+        utilisateurs_internes_actifs(devis.company), EventType.DEVIS_ACCEPTED)

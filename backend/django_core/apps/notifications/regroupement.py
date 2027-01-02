@@ -17,8 +17,10 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from authentication.selectors import peut_se_connecter
 from core.audit_registry import current_request
 
+from .envois import DEJA_SONNE
 from .gabarit import PHRASE_MAX, confie
 from .models import Notification
 from .traitees import classer, classer_lien
@@ -35,6 +37,8 @@ RETOUCHES = frozenset({
     EventType.SAV_TICKET_ASSIGNE,
 })
 ATTENTE = datetime.timedelta(minutes=1)
+#: Deux e-mails du même type à moins de cela : le second n'apprend rien.
+RAFALE = datetime.timedelta(minutes=5)
 #: Ce que deux écrans disent du même geste, sous le même titre : la première
 #: ligne suffit.
 MEME_FAIT = frozenset({EventType.DA_DECIDEE})
@@ -42,17 +46,84 @@ MEME_FAIT = frozenset({EventType.DA_DECIDEE})
 #: « À faire » garde une ligne périmée par jour.
 RAPPELS_DU_JOUR = frozenset({
     EventType.ANNONCE_READ_REMINDER, EventType.RELANCE_DUE,
+    # SEM-24 — trois « Message de 15 h » en trois jours, tous ouverts.
+    EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_RELANCE,
+    EventType.TACHES_BILAN_SOIR,
 })
 #: SEM-11 — le même prospect sans premier contact, à 5 puis à 30 minutes, puis
 #: chaque jour : la dernière alerte remplace les précédentes.
 SANS_CONTACT = frozenset({
     EventType.PREMIER_CONTACT_DEPASSE, EventType.LEAD_NON_CONTACTE,
 })
+#: SEM-23 — « Non ouverte depuis 24 h » puis « Ouverte mais non signée,
+#: appelez » sur le même devis : la dernière dit où il en est.
+#: SEM-26 — de même une intervention confiée, puis déplacée, puis annulée.
+SE_REMPLACENT = (
+    SANS_CONTACT, frozenset({EventType.DEVIS_NUDGE_DUE}),
+    frozenset({EventType.INTERVENTION_ASSIGNEE,
+               EventType.INTERVENTION_REPLANIFIEE,
+               EventType.INTERVENTION_ANNULEE}))
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
 TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
 #: SEM-06 — le second message d'une même passation : ses relances héritées.
 TITRE_HERITAGE = 'Dossier repris — relances héritées'
+
+
+def _meme_arrivee(ligne, event_type):
+    """Les lignes ouvertes du même prospect, chez la même personne, sous
+    l'autre type, nées avec elle."""
+    return Notification.objects.filter(
+        recipient=ligne['recipient'], dossier=ligne['dossier'],
+        event_type=event_type, terminee_le__isnull=True,
+        created_at__gte=timezone.now() - ATTENTE)
+
+
+def _deja_confie(ligne):
+    """SEM-18 — chez le Directeur, la demande d'un prospect qu'on vient de lui
+    confier se lit tout de suite dans la cloche, en entier ; la passation a
+    sonné, et le résumé du lendemain ne la compte pas."""
+    from .resume_directeur import a_un_resume
+    from .services import ecrire_sans_sonner
+    if ligne['event_type'] != EventType.LEAD_NEW or not ligne['dossier'] \
+            or not a_un_resume(ligne['recipient']):
+        return None
+    if not _meme_arrivee(ligne, EventType.LEAD_ASSIGNED).filter(
+            title=TITRE_LEAD_ASSIGNE).exists():
+        return None
+    return ecrire_sans_sonner(ligne)
+
+
+def deja_sonne(ligne):
+    """SEM-18 — un prospect arrivé et confié à la même personne dans le même
+    geste ne sonne qu'une fois : l'alerte de la demande suffit."""
+    from .services import resolve_prefs
+    if ligne is None or ligne.event_type != EventType.LEAD_ASSIGNED \
+            or ligne.title != TITRE_LEAD_ASSIGNE or not ligne.dossier:
+        return False
+    return Notification.objects.filter(
+        recipient=ligne.recipient_id, dossier=ligne.dossier,
+        event_type=EventType.LEAD_NEW, au_resume=False,
+        terminee_le__isnull=True,
+        created_at__range=(ligne.created_at - ATTENTE,
+                           ligne.created_at + ATTENTE),
+    ).exclude(envois__push__motif=DEJA_SONNE).exists() and resolve_prefs(
+        ligne.recipient, EventType.LEAD_NEW)['push']
+
+
+def email_de_trop(ligne, resultats):
+    """SEM-21 — cinq prospects qui attendent à la même minute : un e-mail, pas
+    cinq ; chacun a déjà été annoncé à son arrivée. Seulement si le push de
+    CETTE ligne est parti : sans téléphone activé, chaque e-mail part."""
+    from . import envois
+    if ligne is None or resultats.get('push', ('',))[0] != envois.PARTI \
+            or ligne.event_type not in SANS_CONTACT:
+        return False
+    return Notification.objects.filter(
+        recipient=ligne.recipient_id, event_type=ligne.event_type,
+        created_at__gte=ligne.created_at - RAFALE,
+        envois__email__etat=envois.PARTI, envois__email__motif='',
+    ).exclude(pk=ligne.pk).exists()
 
 
 def est_retouche(event_type, title, dossier):
@@ -134,10 +205,14 @@ def regrouper(ligne, maintenant=None):
         classer_lien(ligne['recipient'], {
             ligne['event_type'], EventType.ANNONCE_PUBLISHED}, ligne['link'])
         return None
-    if ligne['event_type'] in SANS_CONTACT and ligne['dossier']:
-        classer(ligne['company'], [ligne['dossier']], SANS_CONTACT,
-                ligne['recipient'].pk)
-        return None
+    for types in SE_REMPLACENT:
+        if ligne['event_type'] in types and ligne['dossier']:
+            classer(ligne['company'], [ligne['dossier']], types,
+                    ligne['recipient'].pk)
+            return None
+    deja_recue = _deja_confie(ligne)
+    if deja_recue is not None:
+        return deja_recue
     if ligne['event_type'] in MEME_FAIT:
         return Notification.objects.filter(
             recipient=ligne['recipient'], event_type=ligne['event_type'],
@@ -234,7 +309,7 @@ def envoyer(pk, touchee):
         programmee_pour__isnull=True).first()
     if ligne is None or ligne.created_at.isoformat() != touchee:
         return False
-    if not ligne.recipient.is_active or not _relire(ligne):
+    if not peut_se_connecter(ligne.recipient) or not _relire(ligne):
         return False
     user = compte_dans(ligne.recipient, ligne.company)
     _diffuser_hors_app(
