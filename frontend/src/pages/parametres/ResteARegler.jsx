@@ -24,7 +24,9 @@ export default function ResteARegler({ profile, onOuvrir }) {
     }),
   ), [suivre])
 
-  useEffect(() => { lire() }, [lire, profile])
+  // Relu quand le profil change vraiment, pas quand le même profil est relu.
+  const contenu = JSON.stringify(profile ?? null)
+  useEffect(() => { lire() }, [lire, contenu])
 
   if (echecs.manques) {
     return (

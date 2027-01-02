@@ -1,7 +1,7 @@
 // Onglet « Avancé » de la page Paramètres (hypothèses ROI, logique de devis,
 // types d'intervention, checklist d'exécution, champs personnalisés). Restylé
 // sur le système de design (@/ui) ; champs, libellés et comportement identiques.
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Plus, Trash2, Pencil, Check, X, ChevronUp, ChevronDown, BarChart3, Download,
@@ -21,6 +21,7 @@ import { SectionTitle, Field, ChampMontant, CarteSection, ErreurChamp, SelectTyp
 import ChampLigne from './ChampLigne'
 import { BoutonActifInactif, BoutonSupprimerLigne } from './EtatsSection'
 import { CHAMP_ECART_RECETTE, erreurDuChamp } from './peConstants'
+import { ErreursChamps } from './valeursAvant'
 import {
   CHAMPS_SEUILS_8221, REGLAGES_CI_NOMBRES, REGLAGES_CI_BOOLEENS,
   CHAMP_GARANTIE_VALIDATION, versTexte, erreurGarantieLocale,
@@ -63,7 +64,7 @@ const CUSTOMFIELD_MODULES = [
    telle quelle (step="any", jamais arrondie) ; le refus 400 du serveur
    s'affiche SOUS le champ. */
 export function EcartRecettePompageField({ form, set, erreur }) {
-  const message = erreurDuChamp(erreur, CHAMP_ECART_RECETTE)
+  const message = useRefusLocal(erreur)(CHAMP_ECART_RECETTE)
   const valeur = form?.[CHAMP_ECART_RECETTE] ?? ''
   const vide = String(valeur).trim() === ''
   return (
@@ -94,6 +95,12 @@ export function EcartRecettePompageField({ form, set, erreur }) {
    affiché sans verdict » / « non engagé ». Valeurs tapées envoyées telles
    quelles (step="any"), refus 400 du serveur sous le champ fautif. */
 
+// Dans la page, `Field` dit déjà le refus sous le champ : ne pas le répéter.
+function useRefusLocal(erreur) {
+  const dits = useContext(ErreursChamps)
+  return champ => (dits?.[champ] ? '' : erreurDuChamp(erreur, champ))
+}
+
 function ErreurSous({ id, message }) {
   if (!message) return null
   return (
@@ -106,13 +113,14 @@ function ErreurSous({ id, message }) {
 export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
   const f = form || {}
   const garantieLocale = erreurGarantieLocale(f)
-  const garantieMessage = erreurDuChamp(erreur, CHAMP_GARANTIE_VALIDATION) || garantieLocale
+  const refus = useRefusLocal(erreur)
+  const garantieMessage = refus(CHAMP_GARANTIE_VALIDATION) || garantieLocale
   return (
     <>
       <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Seuils de la loi 82-21</h4>
       {CHAMPS_SEUILS_8221.map(({ champ, cle, label }) => {
         const source = seuilsSources?.[cle]
-        const message = erreurDuChamp(erreur, champ)
+        const message = refus(champ)
         const id = `pe-${champ}`
         return (
           <Field key={champ} label={label} htmlFor={id}>
@@ -131,7 +139,7 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
       })}
       <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Recette et suivi des chantiers</h4>
       {REGLAGES_CI_NOMBRES.map(({ champ, label, aide }) => {
-        const message = erreurDuChamp(erreur, champ)
+        const message = refus(champ)
         const id = `pe-${champ}`
         const vide = versTexte(f[champ]).trim() === ''
         return (
@@ -491,13 +499,13 @@ export default function AvanceSection({
             // L809 — éditeur inline (libellé/type/options/obligatoire/visible).
             <div key={d.id} role="group" aria-label={d.libelle} className="mb-2 rounded-md border border-border p-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Input className="min-w-[140px] flex-[1_1_140px]"
+                <Input className="min-w-[8.75rem] flex-[1_1_8.75rem]"
                        placeholder="Libellé du champ" value={cfEdit?.libelle ?? ''}
                        onChange={e => setCfEdit(c => ({ ...c, libelle: e.target.value }))} />
                 <SelectTypeChamp value={cfEdit?.type}
                                  onValueChange={v => setCfEdit(c => ({ ...c, type: v }))} />
                 {cfEdit?.type === 'choice' && (
-                  <Input className="min-w-[160px] flex-[1_1_160px]"
+                  <Input className="min-w-[10rem] flex-[1_1_10rem]"
                          placeholder="Options (a, b, c)" value={cfEdit?.options ?? ''}
                          onChange={e => setCfEdit(c => ({ ...c, options: e.target.value }))} />
                 )}
@@ -567,12 +575,12 @@ export default function AvanceSection({
           )
         ))}
         <div className="flex flex-wrap items-center gap-1.5">
-          <Input className="min-w-[140px] flex-[1_1_140px]" placeholder="Libellé du champ"
+          <Input className="min-w-[8.75rem] flex-[1_1_8.75rem]" placeholder="Libellé du champ"
                  value={newCf.libelle} onChange={e => setNewCf(c => ({ ...c, libelle: e.target.value }))} />
           <SelectTypeChamp value={newCf.type}
                            onValueChange={v => setNewCf(c => ({ ...c, type: v }))} />
           {newCf.type === 'choice' && (
-            <Input className="min-w-[160px] flex-[1_1_160px]" placeholder="Options (a, b, c)"
+            <Input className="min-w-[10rem] flex-[1_1_10rem]" placeholder="Options (a, b, c)"
                    value={newCf.options} onChange={e => setNewCf(c => ({ ...c, options: e.target.value }))} />
           )}
           {/* L811 — obligatoire à la création ; L812 — visible en liste. */}

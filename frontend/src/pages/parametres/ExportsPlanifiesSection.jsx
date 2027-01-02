@@ -186,7 +186,7 @@ export default function ExportsPlanifiesSection() {
                 <div key={row.id} role="group" aria-label={row.titre} data-testid={`export-planifie-${row.id}`}
                   className="rounded-lg border border-border p-3">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
+                    <span className={['min-w-[8.75rem] flex-[1_1_8.75rem] font-medium text-sm',
                       row.actif ? '' : 'opacity-50'].join(' ')}>{row.titre}</span>
                     <Badge tone="neutral">{row.dataset}</Badge>
                     <Badge tone="neutral">{(row.format || '').toUpperCase()}</Badge>
@@ -247,11 +247,11 @@ export default function ExportsPlanifiesSection() {
           <ZoneCreation visible={canManage}>
             <ErreursChamps.Provider value={erreurs}>
               <LigneChamps>
-                <Input className="min-w-[160px] flex-[2_1_160px]"
+                <Input className="min-w-[10rem] flex-[2_1_10rem]"
                   placeholder="Titre (ex. Ventes du mois vers le comptable)"
                   value={draft.titre}
                   onChange={(e) => setDraft((d) => ({ ...d, titre: e.target.value }))} />
-                <Input className="min-w-[140px] flex-[1_1_140px]"
+                <Input className="min-w-[8.75rem] flex-[1_1_8.75rem]"
                   list="exports-planifies-datasets"
                   placeholder="Jeu de données"
                   value={draft.dataset}
@@ -265,7 +265,7 @@ export default function ExportsPlanifiesSection() {
               <ErreurChamp champ="titre" />
               <ErreurChamp champ="dataset" />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <div className="min-w-[120px] flex-1">
+                <div className="min-w-[7.5rem] flex-1">
                   <Select value={draft.format}
                     onValueChange={(v) => setDraft((d) => ({ ...d, format: v }))}>
                     <SelectTrigger aria-label="Format du fichier"><SelectValue /></SelectTrigger>
@@ -276,7 +276,7 @@ export default function ExportsPlanifiesSection() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="min-w-[120px] flex-1">
+                <div className="min-w-[7.5rem] flex-1">
                   <Select value={draft.destination}
                     onValueChange={(v) => setDraft((d) => ({ ...d, destination: v }))}>
                     <SelectTrigger aria-label="Destination"><SelectValue /></SelectTrigger>
@@ -287,7 +287,7 @@ export default function ExportsPlanifiesSection() {
                     </SelectContent>
                   </Select>
                 </div>
-                <Input className="min-w-[160px] flex-[1_1_160px]"
+                <Input className="min-w-[10rem] flex-[1_1_10rem]"
                   placeholder="Planification cron (ex. 0 6 * * 1)"
                   value={draft.cron}
                   onChange={(e) => setDraft((d) => ({ ...d, cron: e.target.value }))} />

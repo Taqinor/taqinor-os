@@ -129,7 +129,7 @@ function RegistreTraitements() {
           {rows.map((row) => (
             <div key={row.id} className="rounded-lg border border-border p-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className={['min-w-[140px] flex-[1_1_140px] font-medium text-sm',
+                <span className={['min-w-[8.75rem] flex-[1_1_8.75rem] font-medium text-sm',
                   row.actif ? '' : 'opacity-50'].join(' ')}>{row.code}</span>
                 <span className="text-xs text-muted-foreground">{row.finalite}</span>
                 {!row.actif && <Badge tone="muted" className="ml-auto">Inactif</Badge>}
@@ -144,19 +144,19 @@ function RegistreTraitements() {
         <ErreursChamps.Provider value={refus.refus}>
         <div className="mt-3 rounded-lg border border-dashed border-border p-3">
           <div className="flex flex-wrap gap-1.5">
-            <div className="min-w-[140px] flex-[1_1_140px]">
+            <div className="min-w-[8.75rem] flex-[1_1_8.75rem]">
               <Input placeholder="Code (ex. leads_clients)"
                 value={draft.code} onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))} />
               <ErreurChamp champ="code" />
             </div>
-            <div className="min-w-[200px] flex-[2_1_200px]">
+            <div className="min-w-[12.5rem] flex-[2_1_12.5rem]">
               <Input placeholder="Finalité (ex. gestion des prospects)"
                 value={draft.finalite} onChange={(e) => setDraft((d) => ({ ...d, finalite: e.target.value }))} />
               <ErreurChamp champ="finalite" />
             </div>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <div className="min-w-[200px] flex-1">
+            <div className="min-w-[12.5rem] flex-1">
               <Input placeholder="Base légale (ex. consentement, contrat)"
                 value={draft.base_legale} onChange={(e) => setDraft((d) => ({ ...d, base_legale: e.target.value }))} />
               <ErreurChamp champ="base_legale" />
@@ -265,7 +265,7 @@ function DsrRequests() {
           {rows.map((row) => (
             <div key={row.id} data-testid="dsr-row"
               className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-3">
-              <span className="min-w-[140px] flex-[1_1_140px] font-medium text-sm">
+              <span className="min-w-[8.75rem] flex-[1_1_8.75rem] font-medium text-sm">
                 {row.subject_identifier}
               </span>
               <Badge tone="info">{KIND_LABELS[row.kind] ?? row.kind}</Badge>
@@ -305,14 +305,14 @@ function DsrRequests() {
         <ErreursChamps.Provider value={refus.refus}>
         <div className="mt-3 rounded-lg border border-dashed border-border p-3">
           <div className="flex flex-wrap gap-1.5">
-            <div className="min-w-[200px] flex-[2_1_200px]">
+            <div className="min-w-[12.5rem] flex-[2_1_12.5rem]">
               <Input
                 placeholder="Email ou téléphone de la personne concernée"
                 value={draft.subject_identifier}
                 onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
               <ErreurChamp champ="subject_identifier" />
             </div>
-            <div className="min-w-[160px] flex-1">
+            <div className="min-w-[10rem] flex-1">
               <Select value={draft.kind} onValueChange={(v) => setDraft((d) => ({ ...d, kind: v }))}>
                 <SelectTrigger aria-label="Type de demande"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -417,7 +417,7 @@ function ConsentRecords() {
           {rows.map((row) => (
             <div key={row.id} data-testid="consent-row"
               className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border p-3">
-              <span className="min-w-[140px] flex-[1_1_140px] font-medium text-sm">
+              <span className="min-w-[8.75rem] flex-[1_1_8.75rem] font-medium text-sm">
                 {row.subject_identifier}
               </span>
               <Badge tone="info">{row.purpose}</Badge>
@@ -447,14 +447,14 @@ function ConsentRecords() {
         <ErreursChamps.Provider value={refus.refus}>
         <div className="mt-3 rounded-lg border border-dashed border-border p-3">
           <div className="flex flex-wrap gap-1.5">
-            <div className="min-w-[200px] flex-[2_1_200px]">
+            <div className="min-w-[12.5rem] flex-[2_1_12.5rem]">
               <Input
                 placeholder="Email ou téléphone de la personne concernée"
                 value={draft.subject_identifier}
                 onChange={(e) => setDraft((d) => ({ ...d, subject_identifier: e.target.value }))} />
               <ErreurChamp champ="subject_identifier" />
             </div>
-            <div className="min-w-[140px] flex-[1_1_140px]">
+            <div className="min-w-[8.75rem] flex-[1_1_8.75rem]">
               <Input
                 placeholder="Finalité (ex. marketing)"
                 value={draft.purpose}
@@ -463,7 +463,7 @@ function ConsentRecords() {
             </div>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <div className="min-w-[160px] flex-1">
+            <div className="min-w-[10rem] flex-1">
               <Input
                 placeholder="Version du texte (ex. v1-2026-07)"
                 value={draft.version_texte}

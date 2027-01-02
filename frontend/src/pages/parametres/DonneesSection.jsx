@@ -46,6 +46,13 @@ async function toutesLesPages(appel) {
   return Array.isArray(res) ? res : (res?.results ?? [])
 }
 
+// Deux cartes montrent le catalogue : ouvertes ensemble, elles partagent la lecture.
+let lectureProduits = null
+function lireProduits() {
+  lectureProduits ??= toutesLesPages(stockApi.getProduits).finally(() => { lectureProduits = null })
+  return lectureProduits
+}
+
 const INV_STATUT = {
   brouillon: { label: 'Brouillon', tone: 'warning' },
   valide: { label: 'Validé', tone: 'success' },
@@ -492,7 +499,7 @@ function FichesTechniques({ peutEcrire, peutSupprimer }) {
   // asynchrones (jamais synchrone dans l'effet).
   useEffect(() => {
     load()
-    toutesLesPages(stockApi.getProduits)
+    lireProduits()
       .then(setProduits).catch(() => {})
   }, [])
 
@@ -796,7 +803,7 @@ function RemplacementComposant() {
   const [done, setDone] = useState(null)
 
   useEffect(() => {
-    toutesLesPages(stockApi.getProduits)
+    lireProduits()
       .then(setProduits)
       .catch(() => {})
   }, [])

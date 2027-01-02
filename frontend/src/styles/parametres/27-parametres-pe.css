@@ -268,7 +268,7 @@
 /* Écran étroit ou texte agrandi (les rem suivent la taille du texte) : un
    bouton passe à la ligne, rien ne sort de l'écran. */
 @media (max-width: 30rem) {
-  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content button:not([role]) {
+  body:has(:is(.pe-settings-sidebar, .pe-ecran)) .layout-content :is(button, a.whitespace-nowrap):not([role]) {
     max-width: 100%;
     height: auto;
     min-height: var(--control-h-sm);

@@ -99,7 +99,7 @@ export default function FicheInterventionModelesSection() {
         ))}
 
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <Input className="flex-[2_1_160px]" placeholder="Nom du modèle" value={newNom}
+          <Input className="flex-[2_1_10rem]" placeholder="Nom du modèle" value={newNom}
             onChange={(e) => { creation.effacer(); setNewNom(e.target.value) }} />
           <Input className="flex-1" placeholder="Type d'intervention" value={newType}
             onChange={(e) => { creation.effacer(); setNewType(e.target.value) }}
@@ -224,7 +224,7 @@ function TemplateBlock({ template, busy, onDelete, onChanged }) {
             <Input id={`ch-cle-${template.id}`} value={cle} onChange={(e) => { creation.effacer(); setCle(e.target.value) }} placeholder="ex. tension_v" />
           </Field>
         </div>
-        <div className="flex-[2_1_140px]">
+        <div className="flex-[2_1_8.75rem]">
           <Field label="Libellé" champ="libelle" htmlFor={`ch-lib-${template.id}`}>
             <Input id={`ch-lib-${template.id}`} value={libelle} onChange={(e) => { creation.effacer(); setLibelle(e.target.value) }} placeholder="ex. Tension mesurée" />
           </Field>

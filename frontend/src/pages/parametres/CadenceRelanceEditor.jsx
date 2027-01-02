@@ -112,6 +112,8 @@ const asList = (data) => (Array.isArray(data) ? data : (data?.results ?? []))
 
 // CAD53 — la phrase que l'écran doit dire, et qu'il ne disait pas : modifier
 // le gabarit ne touche AUCUN plan en cours.
+const ID_LIMITE = 'cre-limite-delai'
+const LIMITE_DELAI = 'Un délai va de 0 à 3 650 jours, plus 0 à 1 439 minutes.'
 const AVERTISSEMENT_NON_RETROACTIF = (
   'Ces réglages ne s’appliquent qu’aux relances à venir : un plan déjà lancé '
   + 'garde ses touches, ses libellés et ses dates.'
@@ -288,7 +290,7 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground"
            role="note">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          {AVERTISSEMENT_NON_RETROACTIF}
+          <span>{AVERTISSEMENT_NON_RETROACTIF} <span id={ID_LIMITE}>{LIMITE_DELAI}</span></span>
         </p>
         {/* D3 — ces deux cadences n'acceptent plus l'ajout à la main (le
             serveur le refuse, 400 nommé sur `cadence`) : le bouton n'a plus
@@ -374,10 +376,10 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
             <Input id={`cre-jours-${row.id}`} className="w-28" type="number" min="0" step="1"
                    defaultValue={row.delai_jours}
                    aria-invalid={!!erreurDe(row, 'delai_jours') || undefined}
-                   aria-describedby={erreurDe(row, 'delai_jours') ? `cre-jours-${row.id}-err` : undefined}
+                   aria-describedby={erreurDe(row, 'delai_jours') ? `cre-jours-${row.id}-err ${ID_LIMITE}` : ID_LIMITE}
                    onChange={e => saisir(row, 'delai_jours', e.target.value, row.delai_jours)}
                    onBlur={e => {
-                     const v = Math.max(0, Math.trunc(Number(e.target.value) || 0))
+                     const v = Math.trunc(Number(e.target.value) || 0)
                      if (v !== row.delai_jours) patch(row, { delai_jours: v })
                    }} />
             <ErreurChamp id={`cre-jours-${row.id}-err`} message={erreurDe(row, 'delai_jours')} />
@@ -387,10 +389,10 @@ function CadenceTable({ cadence, gabarits, lectureSeule }) {
             <Input id={`cre-min-${row.id}`} className="w-28" type="number" min="0" max="1439" step="1"
                    defaultValue={row.delai_minutes}
                    aria-invalid={!!erreurDe(row, 'delai_minutes') || undefined}
-                   aria-describedby={erreurDe(row, 'delai_minutes') ? `cre-min-${row.id}-err` : undefined}
+                   aria-describedby={erreurDe(row, 'delai_minutes') ? `cre-min-${row.id}-err ${ID_LIMITE}` : ID_LIMITE}
                    onChange={e => saisir(row, 'delai_minutes', e.target.value, row.delai_minutes)}
                    onBlur={e => {
-                     const v = Math.max(0, Math.trunc(Number(e.target.value) || 0))
+                     const v = Math.trunc(Number(e.target.value) || 0)
                      if (v !== row.delai_minutes) patch(row, { delai_minutes: v })
                    }} />
             <ErreurChamp id={`cre-min-${row.id}-err`} message={erreurDe(row, 'delai_minutes')} />

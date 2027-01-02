@@ -115,7 +115,18 @@ describe('CAD113 — le champ fautif, le message exact', () => {
     // Le champ se déclare invalide et pointe son message.
     const champ = screen.getByLabelText('Délai (min)', { selector: '#cre-min-52' })
     expect(champ).toHaveAttribute('aria-invalid', 'true')
-    expect(champ).toHaveAttribute('aria-describedby', 'cre-min-52-err')
+    expect(champ).toHaveAttribute('aria-describedby', expect.stringContaining('cre-min-52-err'))
+  })
+
+  it('dit la limite sous les yeux, et envoie un délai négatif tel quel : le serveur le refuse', async () => {
+    parametresApi.updateCadenceRelanceEtape.mockRejectedValue(
+      refus400({ delai_minutes: [MESSAGE_SERVEUR] }))
+    await renderEditor()
+    expect(screen.getByLabelText('Délai (min)', { selector: '#cre-min-52' }))
+      .toHaveAccessibleDescription('Un délai va de 0 à 3 650 jours, plus 0 à 1 439 minutes.')
+    await taperDelaiMinutes(-5)
+    expect(parametresApi.updateCadenceRelanceEtape).toHaveBeenCalledWith(52, { delai_minutes: -5 })
+    await screen.findByText(MESSAGE_SERVEUR, { selector: '#cre-min-52-err' })
   })
 
   it('nomme le champ dans un bandeau qui y renvoie', async () => {

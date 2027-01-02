@@ -2,6 +2,7 @@
 import {
   definirProfil, rendreParametresAvecRouteur, updateProfile,
 } from '../../test/parametresEntrepriseHarness'
+import { lireReglage } from './valeursReglages'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import parametresApi from '../../api/parametresApi'
@@ -69,6 +70,12 @@ describe('Barre d’enregistrement du profil', () => {
 })
 
 describe('valeurs comparées et dates dites', () => {
+  it('une heure se dit sans ses secondes', () => {
+    const lu = (valeur) => lireReglage('#pe-heure-depart-depot', { form: { heure_depart_depot: valeur } }, {}).valeur
+    expect(lu('07:30:00')).toBe('07:30')
+    expect(lu('')).toBe('non renseigné')
+  })
+
   it('« 7.00 » et 7 sont la même valeur, « 007 » et « 7 » non ; un groupe se compare en entier', () => {
     expect(champsChanges({ a: '7.00', b: '007', c: { x: 1 } }, { a: 7, b: '7', c: { x: 1 } })).toEqual({ b: '7' })
     expect(listerChangements({ a: true }, { a: false }, { a: 'Actif' }))

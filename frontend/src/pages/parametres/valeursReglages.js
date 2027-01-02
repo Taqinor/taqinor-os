@@ -71,5 +71,7 @@ export function lireReglage(champ, donnees, acces) {
   }
   const brut = lire(donnees)
   if (brut === null) return { libelle, valeur: null }
-  return { libelle, valeur: vide(brut) ? 'non renseigné' : String(brut) }
+  // Une heure se lit sans ses secondes (« 09:00 »).
+  const lisible = String(brut).replace(/^(\d\d:\d\d):00$/, '$1')
+  return { libelle, valeur: vide(brut) ? 'non renseigné' : lisible }
 }
