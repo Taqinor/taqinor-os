@@ -1,4 +1,4 @@
-# Arabe des pages de documents : 140 phrases à relire par le fondateur
+# Arabe des pages de documents : 141 phrases à relire par le fondateur
 
 **Comment faire.** Écrire l'arabe corrigé dans la colonne « Correction ». Une case laissée vide veut dire « c'est bon ». La première
 phrase est la plus importante : c'est l'accord que la personne donne avant de signer.
@@ -150,6 +150,7 @@ fin de son lien.
 | Demandez un nouveau lien à la personne qui vous l'a envoyé. | <span dir="rtl">اطلبوا رابطًا جديدًا من الشخص الذي أرسله إليكم.</span> | Partout : le lien ne marche plus | |
 | Trop d’essais en peu de temps. Patientez une minute, puis réessayez. | <span dir="rtl">محاولات كثيرة في وقت قصير. انتظروا دقيقة ثم أعيدوا المحاولة.</span> | Partout : trop d’essais | |
 | Trop de tentatives échouées sur ce lien. Il est temporairement verrouillé, réessayez dans quelques minutes. | <span dir="rtl">محاولات فاشلة كثيرة. تم إيقاف هذا الرابط مؤقتًا، أعيدوا المحاولة بعد بضع دقائق.</span> | Partout : trop d’essais | |
+| « {nom} » dépasse le nombre de fichiers accepté. | <span dir="rtl">الملف «{nom}» يتجاوز عدد الملفات المسموح به.</span> | Envoi de fichiers : fichier refusé (**ajoutée après le premier envoi du fichier**) | |
 
 Au retour : les corrections se reportent dans `frontend/src/features/ged/public/textesAr.js`, puis `ARABE_RELU` passe à `true` dans
 `relecture.js`.

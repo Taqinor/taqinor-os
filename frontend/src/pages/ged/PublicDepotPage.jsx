@@ -76,7 +76,12 @@ function Formulaire({ token, info, langue, onArrives }) {
   const arrives = envois.lignes.filter((l) => l.etat === 'fait').length
 
   const choisir = (e) => {
-    const choisis = [...e.target.files].map((file) => ({ file, error: raisonDuRefus(file, info) }))
+    let places = info.quota_fichiers_restant ?? Infinity
+    const choisis = [...e.target.files].map((file) => {
+      const error = raisonDuRefus(file, info)
+      if (!error) places -= 1
+      return { file, error: error ?? (places < 0 ? (t) => t('« {nom} » dépasse le nombre de fichiers accepté.', { nom: file.name }) : null) }
+    })
     setRefus(choisis.filter((c) => c.error))
     setFichiers(choisis.filter((c) => !c.error).map((c) => c.file))
     e.target.value = ''

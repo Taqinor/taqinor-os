@@ -23,6 +23,7 @@ export const TEXTES_AR = {
   'Fichiers encore acceptés : {reste}': 'عدد الملفات التي ما زال بإمكانكم إرسالها: {reste}',
   "« {nom} » n'est pas accepté. Envoyez un fichier {formats}.": 'الملف «{nom}» غير مقبول. أرسلوا ملفًا بإحدى هذه الصيغ: {formats}.',
   '« {nom} » est vide.': 'الملف «{nom}» فارغ.',
+  '« {nom} » dépasse le nombre de fichiers accepté.': 'الملف «{nom}» يتجاوز عدد الملفات المسموح به.',
   '« {nom} » est trop lourd ({taille}). La limite est de {max}.': 'حجم الملف «{nom}» كبير جدًا ({taille}). الحد الأقصى هو {max}.',
   'Prêt à partir : {noms}': 'جاهز للإرسال: {noms}',
   'Votre nom (optionnel)': 'اسمكم (اختياري)',
