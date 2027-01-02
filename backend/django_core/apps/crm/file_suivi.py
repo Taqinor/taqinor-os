@@ -476,7 +476,7 @@ _RAISONS = {
     'rappel_convenu': 'Rappel convenu à passer.',
     'pieces_recues': 'Pièce reçue du client : à traiter.',
     'infos_devis': 'Informations à demander au client avant de chiffrer.',
-    'decider_suite': 'Suite du dossier à décider.',
+    'decider_suite': 'Suite de la fiche à décider.',
     'suivi_appel': 'Appel de suivi du devis.',
     'suivi_message': 'Message de suivi du devis.',
     'question_prix': 'Question de prix à traiter.',
