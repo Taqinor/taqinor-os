@@ -106,6 +106,9 @@ export default function GedNavigator() {
   // GED32/WIR249 — import en masse (CSV + ZIP optionnel) dans le dossier courant.
   const [importMasseDlg, setImportMasseDlg] = useState(false)
   // FG352/XKB20/WIR249 — assistant documentaire (DocQA).
+  // Ce qui n'est pas branché sur ce serveur ne se propose pas.
+  const [outils, setOutils] = useState({})
+  useEffect(() => { gedApi.getOutils().then((r) => setOutils(r.data ?? {})).catch(() => {}) }, [])
   const [docQaOpen, setDocQaOpen] = useState(false)
 
   // ── Chargement des cabinets (armoires racines) ──
@@ -356,8 +359,8 @@ export default function GedNavigator() {
 
   const gestes = {
     partager: (doc) => setPartageDoc({ document: doc }), lier: setLierDoc, apercu: (doc) => setApercu({ doc }), deplacer: setDeplacerDoc, details: setInsightsDoc,
-    modifier: setModifierDoc, nouvelleVersion: setNouvelleVersionDoc, office: officeOuvrirAction,
-    ocr: ocrPieceAction, cycleVie: setCycleVieDoc, reserver: checkOut, liberer: checkIn,
+    modifier: setModifierDoc, nouvelleVersion: setNouvelleVersionDoc, office: outils.office && officeOuvrirAction,
+    ocr: outils.ocr && ocrPieceAction, cycleVie: setCycleVieDoc, reserver: checkOut, liberer: checkIn,
     prevenir: toggleVerrouAvertissement, corbeille: mettreEnCorbeille,
   }
 
@@ -412,12 +415,12 @@ export default function GedNavigator() {
             peutRanger={peutRanger && hasCabinet} onChoisir={selectFolder} onBasculer={toggle} onCreer={() => setFolderDlg({ mode: 'create' })} />
         )}
         <GedSearch accueil={!selected} onOpenDocument={(doc, suite) => setApercu({ doc, suite })}>
-          <div className="flex justify-end">
+          {outils.assistant && <div className="flex justify-end">
             {/* FG352/XKB20/WIR249 — DocQA : question en langage naturel → fragments (KEY-GATED). */}
             <Button size="sm" variant="ghost" onClick={() => setDocQaOpen(true)}>
               <MessageCircleQuestion className="size-4" aria-hidden="true" /> Assistant documentaire
             </Button>
-          </div>
+          </div>}
       {error ? (
         <EtatErreur erreur={error} onReessayer={recharger} />
       ) : loadingTree ? (
@@ -477,7 +480,7 @@ export default function GedNavigator() {
                 </div>
                 {/* XGED14 — barre d'actions par lot (visible dès qu'une case est cochée). */}
                 {selectedIds.size > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-2">
+                  <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-2 sticky top-0 z-10">
                     <span className="text-sm font-medium">
                       {selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}
                     </span>

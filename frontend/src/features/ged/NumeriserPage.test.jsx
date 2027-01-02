@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // XGED12 — écran « Numériser » : capture successive de photos (caméra ou
@@ -45,6 +45,8 @@ vi.mock('../pwa/CameraCapture.jsx', () => ({
 import gedApi from '../../api/gedApi'
 import { toast } from '../../ui/Toaster'
 import NumeriserPage from './NumeriserPage.jsx'
+import { RouterProvider, createMemoryRouter } from 'react-router-dom'
+import ConfirmProvider from '../../providers/ConfirmProvider'
 
 const ok = (data) => Promise.resolve({ data })
 
@@ -215,5 +217,61 @@ describe('NumeriserPage (XGED12)', () => {
     await waitFor(() => expect(gedApi.getDossiers).toHaveBeenCalled())
     const submit = screen.getByRole('button', { name: /^Importer \(0\)$/i })
     expect(submit).toBeDisabled()
+  })
+
+  it('photos non classées : quitter l’écran pose la question, « Rester » les garde', async () => {
+    const user = userEvent.setup()
+    const routeur = createMemoryRouter([
+      { path: '/ged/numeriser', element: <NumeriserPage /> },
+      { path: '/ged', element: <p>Bibliothèque</p> },
+    ], { initialEntries: ['/ged/numeriser'] })
+    render(<ConfirmProvider><RouterProvider router={routeur} /></ConfirmProvider>)
+    await user.click(await screen.findByRole('button', { name: /prendre la première photo/i }))
+    await user.click(screen.getByRole('button', { name: /prendre la photo \(mock\)/i }))
+
+    // Fermer ou recharger la page est retenu.
+    const fermeture = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(fermeture)
+    expect(fermeture.defaultPrevented).toBe(true)
+
+    act(() => { routeur.navigate('/ged') })
+    expect(await screen.findByText(/photos ne sont pas encore classées/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rester sur la page' }))
+    expect(screen.getByRole('button', { name: /assembler en pdf et classer \(1\)/i })).toBeInTheDocument()
+
+    // Sans photo, on part sans question.
+    await user.click(screen.getByRole('button', { name: /tout effacer/i }))
+    await act(() => routeur.navigate('/ged'))
+    expect(await screen.findByText('Bibliothèque')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['un accepté, un refusé', 1, '1 document importé, 1 fichier refusé.'],
+    ['tout refusé (réponse 400)', 0, 'Aucun document importé, 1 fichier refusé.'],
+  ])('import : %s — le refusé est nommé, avec sa raison, et reste choisi', async (_cas, recus, bilan) => {
+    const user = userEvent.setup()
+    const data = {
+      documents: recus ? [{ id: 1, nom: 'a.pdf' }] : [],
+      erreurs: [{ filename: 'tableau.xlsx', detail: 'Format non supporté (PDF, PNG, JPEG ou WebP uniquement).' }],
+    }
+    if (recus) gedApi.scanLot.mockResolvedValue(ok(data))
+    else gedApi.scanLot.mockRejectedValue({ response: { status: 400, data } })
+    render(<NumeriserPage />)
+    await waitFor(() => expect(gedApi.getDossiers).toHaveBeenCalled())
+    await user.click(screen.getByLabelText(/choisir le dossier/i))
+    await user.click(await screen.findByText('Numérisations'))
+    const fichiers = [new File(['x'], 'tableau.xlsx')]
+    if (recus) fichiers.unshift(new File(['%PDF'], 'a.pdf'))
+    await user.upload(screen.getByLabelText('Fichiers à numériser'), fichiers)
+    await user.click(screen.getByRole('button', { name: /^Importer \(\d\)$/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(bilan)
+    expect(screen.getByText(/tableau\.xlsx/).closest('li'))
+      .toHaveTextContent('Format non supporté')
+    expect(screen.queryByText('a.pdf')).toBeNull()
+    // Le geste pour réessayer est toujours là, sur le seul fichier refusé.
+    await user.click(screen.getByRole('button', { name: /^Importer \(1\)$/ }))
+    await waitFor(() => expect(gedApi.scanLot).toHaveBeenCalledTimes(2))
+    expect(gedApi.scanLot.mock.calls[1][0].files.map((f) => f.name)).toEqual(['tableau.xlsx'])
   })
 })

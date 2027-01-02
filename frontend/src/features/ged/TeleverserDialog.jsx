@@ -18,6 +18,10 @@ import ZoneDeDepot from './ZoneDeDepot'
 
 const MAX_SIZE = 10 * 1024 * 1024
 const alleger = (file) => photoAEnvoyer(file, MAX_SIZE)
+/* La colonne ne s'élargit jamais avec un nom long, et la liste d'envoi (dont le
+   nom est coupé ailleurs, `NomDeFichier`) le montre ici sur plusieurs lignes. */
+const NOMS_ENTIERS = 'grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere] [&_span[title]]:!block '
+  + '[&_span[title]>span]:!inline [&_span[title]>span]:!whitespace-normal'
 
 /** Sans dossier ouvert : la personne dit où ranger, avant d'envoyer. */
 function ChoixDossier({ folders, folder, onChoisir }) {
@@ -95,7 +99,7 @@ function Formulaire({ folder, onUploaded, fermer, onRelier, children }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3">
+    <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {children}
       <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp" multiple
         maxSize={MAX_SIZE} allegees aria-label="Fichiers à téléverser" tabIndex={-1} disabled={envois.enCours} onChoix={choisir}>
@@ -143,7 +147,7 @@ export default function TeleverserDialog({ open, onOpenChange, folder, folders =
   const dossier = folder ?? choisi
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <ContenuFenetre>
+      <ContenuFenetre className={NOMS_ENTIERS}>
         <DialogHeader>
           <DialogTitle>Téléverser des documents</DialogTitle>
           <DialogDescription>{folder ? `Dans le dossier « ${folder.nom} ».` : 'Choisissez le dossier, puis les fichiers.'}</DialogDescription>

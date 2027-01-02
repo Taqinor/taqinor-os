@@ -6,7 +6,7 @@
 | Demande | État |
 |---|---|
 | Deux contrôles CI rouges sur « Ne concerne aucune fiche » | Réparés : le document se cherche dans la société de la personne, et le geste exige le droit « Classer et modifier les documents », comme le bouton à l'écran. Testé |
-| « Fichiers encore acceptés » après un dépôt | Réparé et testé : le nombre baisse après chaque envoi, y compris après « Réessayer », et le choix se ferme à 0 |
+| « Fichiers encore acceptés » après un dépôt | Réparé et testé : le nombre baisse à la fin de chaque envoi ; un envoi raté relit le lien ; à 0 le choix se ferme ; un fichier en trop est écarté avant l'envoi, avec la raison |
 | Garanties, étapes 1 et 2 | Part de Documents construite et testée ; demande au SAV : [demande-sav-garanties.md](demande-sav-garanties.md) |
 | Sous-traitants | Proposition : [documents-proposition-sous-traitants.md](documents-proposition-sous-traitants.md) |
 | Devis PDF des prospects « Darija » | Restent en arabe ; rien touché |

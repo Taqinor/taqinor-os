@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { toutesLesPages, toastSiMuet } from './listesGed'
+import { useDirtyGuard } from '../../ui/useDirtyGuard'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 // APX32 (e) — en-tête UNIQUE de l'app (VX28), fin du 4ᵉ idiome.
 import EnteteGed from './EnteteGed'
 import {
@@ -28,6 +30,10 @@ import {
 } from './capture.js'
 
 let nextPageId = 1
+
+const PHOTOS_A_CLASSER = 'Vos photos ne sont pas encore classées : elles seront perdues si vous quittez.'
+
+const compte = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 export default function NumeriserPage() {
   const [cabinets, setCabinets] = useState([])
@@ -51,6 +57,13 @@ export default function NumeriserPage() {
   // ADOC27 — « un document par séparateur » (page blanche / QR) au lieu
   // d'un document par fichier.
   const [separerLot, setSeparerLot] = useState(false)
+  // Ce que le dernier import a refusé : son bilan et la raison par nom de fichier.
+  const [refus, setRefus] = useState(null) // { bilan, motifs }
+  const choisirScans = (files) => { setScanFiles(files); setRefus(null) }
+
+  // Des photos pas encore classées : on demande avant de quitter ou de fermer.
+  useDirtyGuard(pages.length > 0, PHOTOS_A_CLASSER)
+  useNavigationGuard(pages.length > 0, PHOTOS_A_CLASSER)
 
   useEffect(() => {
     let alive = true
@@ -118,6 +131,23 @@ export default function NumeriserPage() {
     }
   }
 
+  // Les fichiers refusés restent choisis, chacun avec sa raison.
+  const apresImport = ({ documents = [], erreurs = [] }) => {
+    if (!erreurs.length) {
+      toast.success(`${compte(documents.length, 'document')} importé${documents.length > 1 ? 's' : ''}.`)
+      choisirScans([])
+      return
+    }
+    const recus = documents.length
+      ? `${compte(documents.length, 'document')} importé${documents.length > 1 ? 's' : ''}`
+      : 'Aucun document importé'
+    const bilan = `${recus}, ${compte(erreurs.length, 'fichier')} refusé${erreurs.length > 1 ? 's' : ''}.`
+    const motifs = Object.fromEntries(erreurs.map((e) => [e.filename, e.detail]))
+    setScanFiles((choisis) => choisis.filter((f) => motifs[f.name]))
+    setRefus({ bilan, motifs })
+    toast.error(bilan)
+  }
+
   // GED31/WIR249 — soumet le lot de fichiers scannés (chacun devient son
   // propre Document, contrairement à l'assemblage photo ci-dessus). Un
   // fichier au format refusé est listé dans `erreurs` sans bloquer le reste.
@@ -130,21 +160,15 @@ export default function NumeriserPage() {
         const res = await gedApi.deposerLotScansSepare({ folder: folderId, files: scanFiles })
         const n = (res?.data?.documents || []).length
         toast.success(`${n} document${n > 1 ? 's' : ''} créé${n > 1 ? 's' : ''}.`)
-        setScanFiles([])
+        choisirScans([])
         return
       }
       const res = await gedApi.scanLot({ folder: folderId, files: scanFiles })
-      const erreurs = res?.data?.erreurs || []
-      const documents = res?.data?.documents || []
-      if (erreurs.length) {
-        toast.error(`${documents.length} document(s) importé(s), ${erreurs.length} refusé(s).`)
-      } else {
-        toast.success(
-          `${documents.length} document${documents.length > 1 ? 's' : ''} importé${documents.length > 1 ? 's' : ''}.`)
-      }
-      setScanFiles([])
+      apresImport(res?.data || {})
     } catch (err) {
-      toastSiMuet(err, 'Import impossible.')
+      // Tout le lot refusé : le serveur répond 400, avec le détail par fichier.
+      if (err?.response?.data?.erreurs?.length) apresImport(err.response.data)
+      else toastSiMuet(err, 'Import impossible.')
     } finally {
       setScanBusy(false)
     }
@@ -164,7 +188,7 @@ export default function NumeriserPage() {
         <EmptyState title="Erreur" description={error} />
       ) : (
         <>
-        <div className="grid gap-4 md:grid-cols-[minmax(240px,340px)_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(240px,340px)_minmax(0,1fr)]">
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">
               <label className="grid gap-1 text-[13px]">
@@ -260,7 +284,7 @@ export default function NumeriserPage() {
                 </ul>
               )}
 
-              <div className="mt-4 flex items-center gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button variant="default" onClick={submit}
                   disabled={!folderId || pages.length === 0 || busy}>
                   {busy
@@ -301,19 +325,25 @@ export default function NumeriserPage() {
             <input type="file" multiple
               aria-label="Fichiers à numériser"
               disabled={!hasCabinet || !folderId}
-              onChange={(e) => setScanFiles(Array.from(e.target.files || []))}
-              className="text-[13px] max-md:min-h-11" />
+              onChange={(e) => choisirScans(Array.from(e.target.files || []))}
+              className="w-full min-w-0 text-[13px] max-md:min-h-11" />
             <label className="flex items-center max-md:min-h-11 gap-2 text-[12.5px]">
               <input type="checkbox" checked={separerLot}
                 onChange={(e) => setSeparerLot(e.target.checked)} />
               Séparer par page blanche ou QR (un document par séparateur, images)
             </label>
             {scanFiles.length > 0 && (
-              <ul className="flex flex-col gap-0.5 text-[12.5px] text-muted-foreground">
-                {scanFiles.map((f, i) => <li key={`${f.name}-${i}`}>{f.name}</li>)}
+              <ul className="flex flex-col gap-0.5 text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]">
+                {scanFiles.map((f, i) => (
+                  <li key={`${f.name}-${i}`}>
+                    {f.name}
+                    {refus?.motifs[f.name] && <span className="block text-destructive">{refus.motifs[f.name]}</span>}
+                  </li>
+                ))}
               </ul>
             )}
-            <div className="flex items-center gap-2">
+            {refus && <p role="alert" className="text-[13px] text-destructive">{refus.bilan}</p>}
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="default" onClick={submitScanLot}
                 disabled={!folderId || scanFiles.length === 0 || scanBusy}>
                 {scanBusy
@@ -322,7 +352,7 @@ export default function NumeriserPage() {
                 Importer ({scanFiles.length})
               </Button>
               {scanFiles.length > 0 && !scanBusy && (
-                <Button variant="ghost" onClick={() => setScanFiles([])}>
+                <Button variant="ghost" onClick={() => choisirScans([])}>
                   <Trash2 className="size-4" aria-hidden="true" /> Tout effacer
                 </Button>
               )}

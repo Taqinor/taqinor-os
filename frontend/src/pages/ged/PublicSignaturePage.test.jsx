@@ -87,6 +87,19 @@ describe('XGED1 PublicSignaturePage (mono-signataire)', () => {
     expect(await screen.findByText('NDA.pdf')).toBeInTheDocument()
   })
 
+  it('réseau coupé au moment de signer : on parle de la connexion, et le nom connu est déjà écrit', async () => {
+    gedApi.getSignaturePublique.mockResolvedValue({
+      data: { document_nom: 'NDA.pdf', document_id: 7, signataire_nom: 'Amine', statut: 'en_attente', champs: [] },
+    })
+    gedApi.signerPublique.mockRejectedValueOnce(new Error('Network Error'))
+    renderAt('/ged/signature/tok-1', <PublicSignaturePage mode="signature" />)
+    expect(await screen.findByRole('textbox')).toHaveValue('Amine')
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: /Signer le document/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez votre connexion internet')
+    expect(screen.getByRole('checkbox')).toBeChecked()
+  })
+
   it('trop d’essais ou serveur qui redémarre : une phrase claire, jamais la page HTML du serveur', async () => {
     const page = (status) => ({ response: { status, data: `<html><title>${status} Bad Gateway</title></html>` } })
     gedApi.getSignaturePublique.mockRejectedValueOnce(page(429)).mockResolvedValue({

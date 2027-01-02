@@ -6,9 +6,9 @@ servi ici : lire ces lignes n'use pas un téléchargement.
 from apps.parametres.selectors import company_identity, nom_intervenant
 from apps.records.storage import regles_de_fichier
 
-from . import selectors
 from .langue_client import langue_du_lien
-from .partage_plusieurs import documents_du_partage
+from .models import DepotPublic
+from .partage_plusieurs import documents_du_partage, liste_du_partage
 
 
 def de_qui(lien):
@@ -26,17 +26,14 @@ def infos_partage(partage):
     """DT-16 — le nom du document, et la langue de la personne (D-PP-34), restent
     cachés tant qu'un mot de passe les garde."""
     protege = partage.has_password
-    documents = documents_du_partage(partage)
-    lisibles = [] if protege else [
-        {'id': d.pk, 'nom': d.nom, 'mime': (v.mime or '') if (v := selectors.latest_version(d)) else ''}
-        for d in documents]
+    lisibles = [] if protege else liste_du_partage(partage)
     return {
         **de_qui(partage),
         **({'langue': ''} if protege else {}),
         'mot_de_passe_requis': protege,
         'document_nom': '' if protege else partage.document.nom,
         'mime': lisibles[0]['mime'] if lisibles else '',
-        'nombre': len(documents),
+        'nombre': len(documents_du_partage(partage)),
         'documents': lisibles,
     }
 
@@ -51,7 +48,48 @@ def infos_depot(depot):
         **de_qui(depot),
         **regles,
         'message': depot.message,
-        'quota_fichiers_restant': (
-            None if depot.quota_fichiers is None
-            else max(0, depot.quota_fichiers - depot.depots_effectues)),
+        **_compte(depot),
     }
+
+
+def _compte(depot):
+    return {'quota_fichiers_restant': _fichiers_restants(depot), 'deja_recus': depot.depots_effectues}
+
+
+def lien_rempli(token):
+    """Le lien encore ouvert mais qui a reçu tous les fichiers prévus, ou ``None`` : il n'a pas « expiré »."""
+    depot = DepotPublic.objects.filter(token=token, actif=True).select_related('folder').first()
+    rempli = depot and depot.quota_fichiers_exhausted and not depot.is_expired
+    return depot if rempli and depot.folder.company_id == depot.company_id else None
+
+
+def reponse_lien_ferme(token, file=None):
+    """``(corps, code)`` d'un lien expiré ou rempli. Le dernier fichier renvoyé après une réponse perdue est bien là."""
+    depot = lien_rempli(token)
+    deja = depot and file and deja_recu_par_le_lien(depot, file)[0]
+    if deja:
+        return recu_par_le_lien(depot, deja), 200
+    corps = {'detail': "Ce lien de dépôt a expiré ou n'accepte plus de fichiers."}
+    return {**corps, **({'code': 'rempli', 'deja_recus': depot.depots_effectues} if depot else {})}, 410
+
+
+def _fichiers_restants(depot):
+    return None if depot.quota_fichiers is None else max(0, depot.quota_fichiers - depot.depots_effectues)
+
+
+def deja_recu_par_le_lien(depot, file):
+    """``(document ou None, empreinte)`` : le même contenu, déjà arrivé par ce lien."""
+    from .models import DocumentVersion
+    from .services import compute_checksum
+    empreinte = compute_checksum(file.read())
+    file.seek(0)
+    version = DocumentVersion.objects.filter(
+        company_id=depot.company_id, checksum=empreinte, document__custom_data__depot_public_id=depot.pk,
+        document__supprime_le__isnull=True).select_related('document').first()
+    return version and version.document, empreinte
+
+
+def recu_par_le_lien(depot, document):
+    """La réponse à un dépôt, avec le compte du lien après lui."""
+    depot.refresh_from_db(fields=['depots_effectues'])
+    return {'detail': 'Fichier déposé avec succès.', 'document': document.pk, **_compte(depot)}

@@ -69,6 +69,9 @@ export default function PublicPartagePage() {
   const [fichier, setFichier] = useState('repos')
   const [throttled, setThrottled] = useState(false)
 
+  // Le mot de passe n'a plus à être demandé : la page montre alors chaque document.
+  const [ouverts, setOuverts] = useState(null)
+
   const refuser = (err, fallback) => {
     const code = err?.response?.status
     setError(errMessage(err, fallback))
@@ -89,25 +92,33 @@ export default function PublicPartagePage() {
   const protege = infos?.mot_de_passe_requis
   const nombre = infos?.nombre ?? 1
   const plusieurs = nombre > 1
+  const aOuvrir = protege && plusieurs && !ouverts // le mot de passe d'abord, le choix ensuite
   const telecharger = async (e, un = null) => {
     e?.preventDefault?.()
     if (throttled || fichier === 'envoi') return
-    const sortie = downloadBlobInGesture()
+    const sortie = aOuvrir ? null : downloadBlobInGesture()
     setError(null)
     setFichier('envoi')
-    if (protege) {
+    if (protege && !ouverts) {
       setThrottled(true)
       setTimeout(() => setThrottled(false), THROTTLE_MS)
     }
     try {
       const voulu = un ? { document: un.id } : { tout: 1 }
       const mdp = protege ? password : undefined
+      if (aOuvrir) {
+        const { data } = await gedApi.listerPartagePublic(token, mdp)
+        setOuverts(data.documents)
+        setFichier('repos')
+        setThrottled(false)
+        return
+      }
       const res = await (plusieurs
         ? gedApi.ouvrirPartagePublic(token, mdp, voulu) : gedApi.ouvrirPartagePublic(token, mdp))
       sortie.deliver(res.data, filenameFromResponse(res, un?.nom || (plusieurs ? 'documents.zip' : infos.document_nom) || 'document'))
       setFichier('fini')
     } catch (err) {
-      sortie.win?.close()
+      sortie?.win?.close()
       const panne = etatDePanne(err)
       if (panne) { setFichier(panne); return }
       setFichier('repos')
@@ -129,16 +140,16 @@ export default function PublicPartagePage() {
           <div className="flex items-start gap-3">
             <FileText className="mt-1 size-6 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <p dir="auto" className="break-words font-semibold">{titreDuContenu(infos, nombre, t)}</p>
+              <p dir="auto" className="break-words font-semibold">{titreDuContenu(ouverts ? { ...infos, mot_de_passe_requis: false } : infos, nombre, t)}</p>
               {!protege && !plusieurs && <p className="text-sm text-muted-foreground">{t(typeLisible(infos.mime))}</p>}
             </div>
           </div>
-          {plusieurs && <LesDocuments documents={infos.documents} occupe={fichier === 'envoi'} onTelecharger={(d) => telecharger(null, d)} />}
+          {plusieurs && <LesDocuments documents={ouverts ?? infos.documents} occupe={fichier === 'envoi'} onTelecharger={(d) => telecharger(null, d)} />}
           {infos.expires_at && (
             <p className="text-sm text-muted-foreground">{t("Ce lien marche jusqu'au {date}.", { date: langue.date(infos.expires_at) })}</p>
           )}
           <form onSubmit={telecharger} noValidate className="grid gap-3">
-            {protege && (
+            {protege && !ouverts && (
               <div className="grid gap-1">
                 <label className="form-label" htmlFor="ged-partage-mdp">{t('Mot de passe')}</label>
                 <Input id="ged-partage-mdp" type="password" dir="ltr" autoComplete="off"
@@ -148,10 +159,10 @@ export default function PublicPartagePage() {
             {error && <p role="alert" className="page-error">{t(error)}</p>}
             {fichier !== 'panne' && (
               <Button type="submit" size="lg" disabled={fichier === 'envoi' || throttled || (protege && !password)}>
-                <Download aria-hidden="true" /> {t(fichier === 'envoi' ? 'Téléchargement…' : plusieurs ? 'Tout télécharger' : 'Télécharger')}
+                {!aOuvrir && <Download aria-hidden="true" />} {t(fichier === 'envoi' ? (aOuvrir ? 'Un instant…' : 'Téléchargement…') : aOuvrir ? 'Voir les documents' : plusieurs ? 'Tout télécharger' : 'Télécharger')}
               </Button>
             )}
-            {plusieurs && <p className="text-sm text-muted-foreground">{t('« Tout télécharger » donne un seul fichier ZIP.')}</p>}
+            {plusieurs && !aOuvrir && <p className="text-sm text-muted-foreground">{t('« Tout télécharger » donne un seul fichier ZIP.')}</p>}
             {throttled && fichier === 'repos' && (
               <p className="text-sm text-muted-foreground">{t('Patientez quelques secondes avant de réessayer.')}</p>
             )}

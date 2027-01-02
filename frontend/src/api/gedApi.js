@@ -264,6 +264,8 @@ const gedApi = {
   // Lève ce hold (et tout hold actif du même document). Renvoie { leves }.
   leverLegalHold: (id) => api.post(`/ged/legal-holds/${id}/lever/`),
 
+  // Ce qui est branché sur ce serveur : { office, ocr, assistant }.
+  getOutils: () => api.get('/ged/outils/', SANS_TOAST),
   // GED20 — Partages publics tokenisés. `params` : { document, actif }.
   getPartages: (params) => api.get('/ged/partages/', { params }),
   // Crée un partage. `data` : { document, expires_at?, password?, quota_max?, watermark? }.
@@ -378,6 +380,8 @@ const gedApi = {
       throw err
     })
   },
+  // Le bon mot de passe d'un lien à plusieurs documents en montre la liste (aucun téléchargement compté).
+  listerPartagePublic: (token, password) => api.post(`/ged/public/${token}/`, { password }, { ...SANS_TOAST, params: { liste: 1 } }),
   // Dépose un fichier via le lien. `data` : { file, nom?, email? }.
   deposerPublique: (token, { file, nom, email }) => {
     const fd = new FormData()

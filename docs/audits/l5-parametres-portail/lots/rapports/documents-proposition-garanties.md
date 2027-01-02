@@ -16,7 +16,8 @@ Je propose de laisser le SAV propriétaire et d'y ajouter trois choses simples. 
 ## Ce qui manque
 
 1. **Le certificat du fabricant n'a pas de place** : un fichier s'attache à un client, un chantier ou un ticket, pas à un appareil.
-2. **« Non renseignée » reste muet** : sans date de pose ou sans durée au catalogue, aucune date, donc aucune alerte.
+2. **« Non renseignée » reste muet** : sans date de pose, aucune date ni alerte. Sans durée au catalogue, l'ERP compte les 12 mois légaux
+   sans dire que la durée du fabricant manque.
 3. **Le client lit d'autres durées** : son espace montre celles saisies sur le chantier, pas celles calculées par le SAV. Les deux
    peuvent se contredire.
 4. **Attestations des sous-traitants** : voir la proposition à part, qui corrige ce point (Stock les tient déjà).
@@ -34,7 +35,7 @@ Je propose de laisser le SAV propriétaire et d'y ajouter trois choses simples. 
 | Étape | Ce que l'équipe verrait | Propriétaire | Taille |
 |---|---|---|---|
 | 1. Le certificat sur l'appareil | « Certificat » sur la fiche de l'appareil et dans le registre ; il apparaît aussi dans les documents du client | SAV, Documents | Petite : l'appareil devient une fiche à documents, aucune table nouvelle |
-| 2. Les trous, montrés | « 12 appareils sans date de garantie », avec ce qui manque à chacun | SAV | Petite : le registre les compte déjà |
+| 2. Les trous, montrés | « 12 appareils sans date de garantie », avec ce qui manque à chacun | SAV | Petite : le registre compte ceux sans date de pose, pas ceux sans durée |
 | 3. Une seule durée pour le client | L'espace client montre la date du SAV ; la durée du chantier sert quand l'appareil n'est pas encore au parc | Chantiers, SAV, Portail | Moyenne : d'abord compter les écarts réels |
 | 4. Attestations des sous-traitants | Voir [documents-proposition-sous-traitants.md](documents-proposition-sous-traitants.md) | Stock | |
 

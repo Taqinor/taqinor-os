@@ -79,10 +79,11 @@ def pieces_lisibles(user):
 
 def ligne_de_piece(piece, user, fiche):
     from apps.records.corbeille_pieces import peut_retirer
-    from apps.records.selectors import nom_lu
+    from apps.records.selectors import creneau_du_nom, nom_lu
 
+    nom = nom_lu(piece, user)
     return {
-        'source': 'piece', 'id': piece.pk, 'nom': nom_lu(piece, user), 'mime': piece.mime,
+        'source': 'piece', 'id': piece.pk, 'nom': type(nom)(nom[len(creneau_du_nom(piece)):]), 'mime': piece.mime,
         'taille': piece.size, 'date': piece.created_at, 'auteur': _nom_de(piece.uploaded_by),
         'origine': _origine(fiche), 'client_nom': (fiche or {}).get('client_nom', ''),
         'url': f'/api/django/records/attachments/{piece.pk}/download/',

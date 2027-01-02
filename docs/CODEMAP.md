@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: b3171367faf76fff030aca0b586b3fce6bc959bdafdc0b07ecb2127e0f5e47f4
+Structure fingerprint: 8c1fc1a4d78ec6215b0311d5e769fb48dbb4c0e8c804f06ba7aa2b186c111745
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -221,7 +221,7 @@ Model counts are the real class count across `models*.py`/`models/`.
 
 | App | Prefix | Models | Role |
 |---|---|---|---|
-| `authentication` | `/` | 2 (+CustomUser) | **Tenant root**: `Company`, `CustomUser`, `UserSession`, `LienMotDePasse` (lien à usage unique du mot de passe oublié, `lien_mot_de_passe.py`, routes publiques `auth/mot-de-passe-oublie/…`), `AppartenanceSociete` (through de `societes_autorisees` : rôle PAR société, bascule refusée sans rôle — APFS66); `selectors.compte_de_connexion` = le compte qu'un identifiant ouvre, `cookie_auth.refuser_geste_durable_en_assistance` = ce qu'une session d'assistance ne fait pas; JWT, registration, per-user locale/calendar. NOT under `apps/`. |
+| `authentication` | `/` | 2 (+CustomUser) | **Tenant root**: `Company`, `CustomUser`, `UserSession`, `LienMotDePasse` (lien à usage unique du mot de passe oublié, `lien_mot_de_passe.py`, routes publiques `auth/mot-de-passe-oublie/…`), `AppartenanceSociete` (through de `societes_autorisees` : rôle PAR société, bascule refusée sans rôle — APFS66); JWT, registration, per-user locale/calendar. NOT under `apps/`. |
 | `crm` | `crm/` | 44 | Leads (funnel via STAGES.py), Clients, chatter (`LeadActivity`), canaux/tags/motifs de perte (+`MotifPerteStandardPropose`, ACRM25), `SiteProfile`, salle de vente, forecast, parrainage, playbooks, équipes. Emprise OSM du toit : `roof_views.py` (`GET leads/<id>/roof-footprint/` synchrone 5 s ; ACAL421 tâche de fond `POST leads/<id>/roof-footprint/recherche/` 202 + `GET leads/roof-footprint/recherche/<job_id>/`, tâche `crm.chercher_emprise_toit` via `core.jobs.submit`). |
 | `visites` | `visites/` | 3 | Visites techniques terrain (`VisiteTerrain`, `VisiteMedia`, `PreVisiteLien`) — autonomous app; the field rep has no CRM access. `VisiteTerrain.assemblage_demande_le` (ACEL77, migration 0010) expires a stale assembly request after 10 min. L5 Visites vague 1 (AVIS, 05/12/2026): créneau `heure_debut`/`duree_minutes` (0011), GPS d'arrivée (0012), signature client (0013, `views_compte_rendu.py`), compte rendu PDF sans prix (`compte_rendu.py`, `GET <pk>/compte-rendu.pdf/`), résumé `GET visites/resume/?lead|client|installation=` (`selectors.visites_resume`, lu par `frontend/src/features/visites/VisitesResumeBloc.jsx` sur fiche client / devis / chantier), `visites_pour_calendrier` (calendrier + carte de `reporting`), messages client `GET <pk>/messages-client/`. Vague 2 : annotation des photos (AVIS44, migration 0015 `VisiteMedia.annotation`, `annotation.py`, `PATCH <pk>/photos/<media_id>/annotation/`, éditeur `frontend/src/pages/visites/PhotoAnnotation.jsx`) ; tableau de bord du responsable (AVIS70) `GET visites/tableau-de-bord/` + `tableau-de-bord/liste/` (`views_tableau.py`, `selectors.tableau_de_bord_visites`/`liste_tableau_de_bord`, moteur `selectors_tableau.py`, `visites_valider`, lecture seule) ; tableau des délais (AVIS300) `GET visites/visites/delais/?jours=30` (`selectors.delais_visites`, contrat `delais.json`, droit `visites_valider`, sans prix) ; photo servie par la visite `GET <pk>/photos/<media_id>/fichier/?taille=` (AVIS302). Hors ligne iPhone (AVIS71) : `frontend/src/features/visites/visitesOffline.js` (stockage persistant, sonde réseau réelle, brouillons du texte tapé) + `EtatFileVisites.jsx` (« N en attente » en tête des écrans terrain). Pré-visite à distance (AVIS150, 0016) : `visites/<pk>/pre-visite/` (+`journaliser/`, `views_pre_visite.py`), page publique `/api/django/public/visites/pre-visite/<token>/` (+`photos/`, `reponses/` — `public_views.py`, logique `pre_visite.py`), `VisiteMedia.provenance` (`client` = jamais compté). |
 | `calepinage` | `calepinage/` | 13 | Roof design studio: `Calepinage` + variantes/versions (`CalepinageVariante.devis` : un second devis actif du lead = variante du calepinage ouvert, ACON6), `ReleveTerrain`, `PhotoSite`, `PoseReelle`, `DossierReglementaire`. Holds the villa engine + kit catalogue + roof-marker helper repatriated from `ao`. |
@@ -538,7 +538,7 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 | `adminops` | `/admin/sante`, `/admin/sandbox`, `/admin/config-packages`, `/admin/adoption`, `/admin/diagnostic`, `/admin/licences`, `/admin/reglages-admin` |
 | `entites` | `/parametres/entites`, `/admin/groupe` |
 | `offlinesync` | `/mobile/commercial`, `/mobile/cockpit`, `/mobile/equipe-terrain`, `/mobile/equipe-commerciale`, `/synchro/conflits` |
-| `portail` | `/portail/administration`, `/portail/liens-envoyes` (commerciale : ses clients, leurs demandes, envoyer et copier le lien de suivi, jamais couper) |
+| `portail` | `/portail/administration` |
 | `core` | `/donnees/explorateur`, `/parametres/fiabilite-reglages` |
 | `tiers` | `/tiers` |
 | `ia` | `/ia` |

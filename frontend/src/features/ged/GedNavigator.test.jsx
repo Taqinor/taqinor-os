@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // U14 — la GED n'est plus en lecture seule : on couvre les NOUVEAUX chemins
@@ -25,6 +25,8 @@ vi.mock('../../api/gedApi', () => ({
     getDocument: vi.fn(),
     getDossier: vi.fn(),
     telechargerVersion: vi.fn(() => Promise.resolve({ data: new Blob(['x']), headers: {} })),
+    getOutils: vi.fn(() => Promise.resolve({ data: { office: true, ocr: true, assistant: true } })),
+    deleteLien: vi.fn(() => Promise.resolve({ status: 204 })),
     createLien: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     getPartages: vi.fn(() => Promise.resolve({ data: [] })),
     createPartage: vi.fn(() => Promise.resolve({ data: { id: 4, public_url: '/ged/partage/jeton-4' } })),
@@ -922,11 +924,17 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(within(ligne).getByRole('button', { name: "Plus d'actions pour plan.pdf" }))
     const libelles = (await screen.findAllByRole('menuitem')).map((m) => m.textContent.trim())
     expect(new Set(libelles.map((l) => l.split(' ')[0])).size).toBe(libelles.length)
+    gedApi.createLien.mockResolvedValueOnce({ status: 201, data: { id: 77 } })
     await userEvent.click(screen.getByRole('menuitem', { name: 'Lier à une fiche…' }))
     await userEvent.type(await screen.findByLabelText('Nom de la fiche'), 'Benn')
     await userEvent.click(await screen.findByRole('button', { name: 'Bennani Amal' }))
     expect(screen.queryByText('Bennani (panneau)')).toBeNull()
     expect(gedApi.createLien).toHaveBeenCalledWith({ document: 8, model: 'crm.client', id: 31 })
+    // Le lien qui vient d'être posé se défait depuis l'annonce.
+    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith(
+      '« plan.pdf » est lié à Bennani Amal.', expect.objectContaining({ action: expect.anything() })))
+    await act(async () => { await toast.success.mock.lastCall[1].action.onClick() })
+    expect(gedApi.deleteLien).toHaveBeenCalledWith(77)
   })
 
   it('DT-40 — un Technicien dépose et lie, mais n’envoie aucun lien', async () => {
@@ -1361,7 +1369,8 @@ describe('GedNavigator — écriture (U14)', () => {
 
     await waitFor(() => expect(gedApi.verrouillerDocument).toHaveBeenCalledWith(8))
 
-    // Après rechargement, le document est verrouillé : le libellé bascule.
+    // Après rechargement, la ligne le dit à tous, et le libellé bascule.
+    expect(await screen.findByText('Ne pas modifier')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: /Plus d'actions pour plan\.pdf/i }))
     await userEvent.click(await screen.findByText("Retirer l'avertissement"))
 
@@ -1410,6 +1419,18 @@ describe('GedNavigator — écriture (U14)', () => {
     await waitFor(() => expect(gedApi.officeOuvrir).toHaveBeenCalledWith(8))
     expect(openSpy).toHaveBeenCalledWith('https://office.example/edit/8', '_blank', 'noopener')
     openSpy.mockRestore()
+  })
+
+  it('Office et OCR non branchés sur le serveur : ni entrée de menu, ni assistant', async () => {
+    gedApi.getOutils.mockResolvedValueOnce(ok({ office: false, ocr: false, assistant: false }))
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'contrat.docx', updated_at: '2026-06-01T10:00:00Z' }]))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: /Plus d'actions pour contrat\.docx/i }))
+    expect(await screen.findByText('Nouvelle version…')).toBeInTheDocument()
+    expect(screen.queryByText(/Office|OCR|Assistant documentaire/)).toBeNull()
   })
 
   it("ADRG23 — sans `ged_gerer` : aucun téléversement ni renommer ni corbeille ; avec : tous présents", async () => {

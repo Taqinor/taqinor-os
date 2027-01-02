@@ -44,3 +44,14 @@ Hors de cette liste : les rendus qui appellent le moteur sans passer par `core/p
 1. Logo du thème : le lire une fois côté serveur et l'inclure en `data:`, comme les autres logos.
 2. `parametres/gabarits.py` : passer le HTML par `html_sans_ressource`, à déplacer alors dans `core`.
 3. Ensuite seulement, limiter `core/pdf.py`, avec un test par appelant du premier tableau.
+
+## Ce qui peut se faire tout de suite, sans toucher aux autres PDF
+
+Ajouté le 02/01/2027. Un paramètre facultatif de `render_pdf`, par exemple `images_incluses_seulement=False` : à vrai, le moteur reçoit un
+chargeur d'adresses qui ne rend que les adresses `data:` et refuse les autres. Par défaut, rien ne change pour personne.
+
+- Documents l'allume pour ses modèles (une ligne dans `services.rendre_modele`) : c'est une seconde barrière, derrière le nettoyage du HTML.
+- `parametres/gabarits.py` peut l'allumer le même jour : rien dans son code n'a besoin d'une adresse.
+
+Documents ne peut pas poser cette barrière seul : `core/pdf.py` est la seule porte autorisée vers le moteur (contrôle
+`scripts/check_platform.py`), et elle n'accepte pas de chargeur aujourd'hui.

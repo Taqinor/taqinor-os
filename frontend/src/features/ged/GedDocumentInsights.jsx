@@ -10,7 +10,7 @@ import {
   Switch, toast,
 } from '../../ui'
 import { formatDate } from '../../lib/format'
-import { libelleEvenement, libelleNiveau, libelleOrigine } from './libellesDetails'
+import { libelleAccesDe, libelleEvenement, libelleNiveau, libelleRaison } from './libellesDetails'
 import { toutesLesPages } from './advanced/shared.js'
 import useDroitMetier from '../sav/useDroitMetier'
 import { useConfirmDialog } from '../../ui/confirm'
@@ -219,10 +219,8 @@ export default function GedDocumentInsights({ document, onClose }) {
                 {acl.map((l, i) => (
                   <li key={i} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
                     <span className="font-medium">{l.label}</span>
-                    <Badge tone={l.niveau && l.niveau !== 'aucune' ? 'success' : 'neutral'}>
-                      {libelleNiveau(l.niveau)}
-                    </Badge>
-                    <span className="ml-auto text-xs text-muted-foreground">{libelleOrigine(l.source)}</span>
+                    <Badge tone={l.voit ? 'success' : 'neutral'}>{libelleAccesDe(l)}</Badge>
+                    <span className="ml-auto text-xs text-muted-foreground">{libelleRaison(l)}</span>
                   </li>
                 ))}
               </ul>

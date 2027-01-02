@@ -197,15 +197,15 @@ etape('PF4.2-ADRG85', ['ADRG85'], async ({ page, suivi, testInfo }) => {
     await expect(ligne.getByRole('button', { name: 'Restaurer' }), `${nomRole} : Restaurer`).toBeVisible()
     await expect(ligne.getByRole('button', { name: 'Supprimer définitivement' }), `${nomRole} : purge`).toHaveCount(gouv ? 1 : 0)
     await s.p.goto('/ged/retention')
-    await s.p.getByRole('tab', { name: 'Legal holds' }).click()
+    await s.p.getByRole('tab', { name: 'Documents bloqués' }).click()
     const lh = s.p.getByRole('row').filter({ hasText: motif })
     await expect(lh, `${nomRole} : hold listé`).toBeVisible({ timeout: 60_000 })
-    await expect(s.p.getByRole('button', { name: /Poser un hold/ }), `${nomRole} : Poser un hold`).toHaveCount(gouv ? 1 : 0)
+    await expect(s.p.getByRole('button', { name: /Bloquer un document/ }), `${nomRole} : Bloquer un document`).toHaveCount(gouv ? 1 : 0)
     const kebab = lh.getByRole('button', { name: "Plus d'actions sur la ligne" })
     if (gouv) {
       await kebab.click()
       const actions = await entreesMenu(s.p)
-      expect(actions.some((x) => /Lever le hold/.test(x)), `Directeur : Lever ${J(actions)}`).toBe(true)
+      expect(actions.some((x) => /Lever le blocage/.test(x)), `Directeur : Lever ${J(actions)}`).toBe(true)
     } else {
       await expect(kebab, 'Commercial responsable : aucune action sur le hold').toHaveCount(0)
     }

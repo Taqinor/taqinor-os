@@ -24,6 +24,7 @@ vi.mock('../../api/gedApi', () => ({
   default: {
     getDepotPublic: vi.fn(),
     deposerPublique: vi.fn(),
+    listerPartagePublic: vi.fn(),
     ouvrirPartagePublic: vi.fn(),
     getPartagePublic: vi.fn(),
   },
@@ -123,8 +124,12 @@ describe('pages publiques — panne et consignes du dépôt', () => {
   it('le nombre de fichiers encore acceptés baisse après chaque dépôt, jusqu’à fermer le choix', async () => {
     const user = userEvent.setup()
     gedApi.getDepotPublic.mockClear().mockResolvedValue({ data: { ...LIEN, quota_fichiers_restant: 3 } })
-    gedApi.deposerPublique.mockResolvedValue({ data: {} })
-      .mockResolvedValueOnce({ data: {} }).mockRejectedValueOnce(new Error('Network Error'))
+    let reste = 3
+    const recu = async () => ({ data: { quota_fichiers_restant: (reste -= 1), deja_recus: 3 - reste } })
+    gedApi.deposerPublique.mockImplementation(recu)
+      .mockImplementationOnce(recu).mockRejectedValueOnce(new Error('Network Error'))
+    gedApi.getDepotPublic.mockResolvedValueOnce({ data: { ...LIEN, quota_fichiers_restant: 3 } })
+      .mockRejectedValueOnce(new Error('Network Error'))
     renderAt('/ged/depot/dep-8')
     const pdf = (n) => new File(['x'], n, { type: 'application/pdf' })
     await user.upload(await screen.findByLabelText('Fichier'), [pdf('a.pdf'), pdf('b.pdf')])
@@ -133,11 +138,42 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     expect(await screen.findByText('Fichiers encore acceptés : 2')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Réessayer b.pdf' }))
     expect(await screen.findByText('Fichiers encore acceptés : 1')).toBeInTheDocument()
-    await user.upload(screen.getByLabelText('Fichier'), pdf('c.pdf'))
+    expect(screen.getByText('Fichiers déjà reçus par ce lien : 2.')).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Fichier'), [pdf('c.pdf'), pdf('d.pdf')])
+    expect(screen.getByRole('alert')).toHaveTextContent('« d.pdf » dépasse le nombre de fichiers accepté.')
     await user.click(screen.getByRole('button', { name: 'Envoyer le fichier' }))
-    expect(await screen.findByText('Fichiers encore acceptés : 0')).toBeInTheDocument()
+    expect(gedApi.deposerPublique.mock.calls.at(-1)[1].file.name).toBe('c.pdf')
+    expect(await screen.findByText('Ce lien a reçu tous les fichiers prévus : 3.')).toBeInTheDocument()
     expect(screen.getByLabelText('Fichier')).toBeDisabled()
-    expect(gedApi.getDepotPublic).toHaveBeenCalledTimes(1)
+    expect(gedApi.getDepotPublic).toHaveBeenCalledTimes(2)
+  })
+
+  it('un envoi raté relit le lien : réponse perdue comptée, lien rempli ailleurs fermé', async () => {
+    const user = userEvent.setup()
+    gedApi.getDepotPublic.mockReset().mockResolvedValueOnce({ data: { ...LIEN, quota_fichiers_restant: 3 } })
+      .mockResolvedValueOnce({ data: { ...LIEN, quota_fichiers_restant: 2 } })
+      .mockRejectedValueOnce({ response: { status: 410 } })
+    gedApi.deposerPublique.mockReset().mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce({ response: { status: 410, data: { detail: 'Ce lien de dépôt a expiré ou n\'accepte plus de fichiers.' } } })
+    renderAt('/ged/depot/dep-9')
+    const pdf = (n) => new File(['x'], n, { type: 'application/pdf' })
+    await user.upload(await screen.findByLabelText('Fichier'), pdf('a.pdf'))
+    await user.click(screen.getByRole('button', { name: 'Envoyer le fichier' }))
+    expect(await screen.findByText('Fichiers encore acceptés : 2')).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Fichier'), pdf('b.pdf'))
+    await user.click(screen.getByRole('button', { name: 'Envoyer le fichier' }))
+    expect(await screen.findByText(/introuvable ou a expiré/)).toBeInTheDocument()
+    expect(screen.queryByText(/tous les fichiers prévus/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Fichier')).toBeDisabled()
+  })
+
+  it('lien rempli : rouvert, il dit que tout est arrivé, sans erreur ni nouveau lien à demander', async () => {
+    gedApi.getDepotPublic.mockReset().mockRejectedValueOnce({ response: { status: 410, data: {
+      detail: "Ce lien de dépôt a expiré ou n'accepte plus de fichiers.", code: 'rempli', deja_recus: 3 } } })
+    renderAt('/ged/depot/dep-10')
+    expect(await screen.findByText('Ce lien a reçu tous les fichiers prévus : 3.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText(/nouveau lien/)).not.toBeInTheDocument()
   })
 
   it('photo de 25 Mo et photo HEIC : allégées et converties avant l’envoi', async () => {
@@ -309,6 +345,22 @@ describe('ASEC77 PublicPartagePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }))
     await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenLastCalledWith('tok-9', undefined, { tout: 1 }))
     await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'documents.zip'))
+  })
+
+  it('plusieurs documents protégés : le bon mot de passe les montre, puis chacun se télécharge', async () => {
+    gedApi.getPartagePublic.mockResolvedValue({ data: { ...GARDE, nombre: 2, documents: [] } })
+    gedApi.listerPartagePublic.mockResolvedValue({ data: { documents: [
+      { id: 1, nom: 'plan.pdf', mime: 'application/pdf' }, { id: 2, nom: 'toit.jpg', mime: 'image/jpeg' }] } })
+    gedApi.ouvrirPartagePublic.mockClear().mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    renderPartage('/ged/partage/tok-9')
+    await userEvent.type(await screen.findByLabelText(/Mot de passe/i), 's3cret')
+    await userEvent.click(screen.getByRole('button', { name: 'Voir les documents' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Télécharger toit.jpg' }))
+    expect(gedApi.listerPartagePublic).toHaveBeenCalledWith('tok-9', 's3cret')
+    await waitFor(() => expect(gedApi.ouvrirPartagePublic).toHaveBeenCalledWith('tok-9', 's3cret', { document: 2 }))
+    expect(screen.queryByLabelText(/Mot de passe/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(livrer).toHaveBeenLastCalledWith(expect.anything(), 'toit.jpg'))
+    expect(screen.getByRole('button', { name: 'Tout télécharger' })).toBeEnabled()
   })
 
   it('demande le mot de passe, envoyé hors de l’adresse, sans dire le nom du document', async () => {

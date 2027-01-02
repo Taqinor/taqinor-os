@@ -36,6 +36,8 @@ GENERIQUES = frozenset((
 RANGS = ('crm.client', 'crm.lead', 'installations.installation', 'ventes.devis', 'facturation.facture',
          'sav.equipement')
 REFERENCE = re.compile(r'[A-Za-z]{2,}-\d[\d-]*\d')
+# Un numéro de série n'a pas de forme à lui (« 2207123456 », « HV-2A31-7 ») ; une date, si.
+NUMERO = re.compile(r'(?<![\w-])(?!(?:19|20)\d\d-?\d\d-?\d\d(?![\w-]))(?=(?:[\w-]*?\d){4})[A-Za-z0-9-]{6,}(?![\w-])')
 
 
 #: Posé par une personne : un papier de la société, qui ne concerne aucune fiche.
@@ -76,7 +78,8 @@ def _mots(texte):
     # « Tazi-2027-12 » a la forme d'une référence, et c'est un nom suivi d'une date :
     # au-delà de trois lettres, le mot est gardé aussi.
     reste = REFERENCE.sub(lambda r: f" {r[0].split('-')[0]} " if r[0].index('-') > 3 else ' ', texte)
-    return [trouvee.upper() for trouvee in REFERENCE.findall(texte)] + [
+    numeros = dict.fromkeys(trouvee.upper() for trouvee in REFERENCE.findall(texte) + NUMERO.findall(texte))
+    return list(numeros) + [
         mot for mot in re.findall(r'[^\W\d]{3,}', reste) if _simple(mot) not in GENERIQUES]
 
 

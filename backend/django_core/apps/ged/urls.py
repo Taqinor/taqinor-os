@@ -24,6 +24,7 @@ from .views import (  # ADOC67 — aperçu du document à signer par jeton.
     public_signataire_document, public_signature_document,
 )
 from .vues_demandes import DemandesDePieces, annuler_demande_de_piece
+from .vues_outils import outils
 from .vues_pieces import (
     aucune_fiche, document_deja_la, documents_a_classer, pieces_attendues_de_la_fiche, pieces_fiche, recherche_pieces,
 )
@@ -72,6 +73,7 @@ router.register(r'planifications', PlanificationDocumentViewSet)
 urlpatterns = [
     path('vignettes/piece/<int:pk>/', vignette, {'source': 'piece'}, name='ged-vignette-piece'),
     path('vignettes/document/<int:pk>/', vignette, {'source': 'document'}, name='ged-vignette-document'),
+    path('outils/', outils, name='ged-outils'),
     path('pieces/', pieces_fiche, name='ged-pieces-fiche'),
     path('pieces/attendues/', pieces_attendues_de_la_fiche, name='ged-pieces-attendues'),
     path('pieces/demandes/', DemandesDePieces.as_view(), name='ged-pieces-demandes'),

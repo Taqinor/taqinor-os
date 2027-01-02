@@ -119,7 +119,7 @@ export default function RetentionPage() {
     { id: 'nom', header: 'Politique', accessor: (r) => r.nom },
     { id: 'scope', header: 'Portée', accessor: (r) => r.cabinet_nom || r.folder_nom || r.type_document || 'Société', width: 160 },
     {
-      id: 'duree', header: 'Conservation', width: 140, align: 'right',
+      id: 'duree', header: 'Conservation', width: 140,
       accessor: (r) => r.duree_conservation_jours,
       cell: (v) => `${formatNumber(v)} j`,
     },
@@ -150,7 +150,7 @@ export default function RetentionPage() {
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom },
     { id: 'politique', header: 'Politique', accessor: (r) => r.politique_nom, width: 180 },
     {
-      id: 'depasses', header: 'Jours dépassés', width: 150, align: 'right',
+      id: 'depasses', header: 'Jours dépassés', width: 150,
       accessor: (r) => r.jours_depasses,
       cell: (v) => <span className="font-medium text-destructive">{formatNumber(v)} j</span>,
     },
@@ -192,10 +192,10 @@ export default function RetentionPage() {
 
   const holdActions = (r) => (r.actif && peutGouverner ? [
     {
-      id: 'lever', label: 'Lever le hold', icon: Unlock,
+      id: 'lever', label: 'Lever le blocage', icon: Unlock,
       onClick: async () => {
         const nom = r.motif || r.document_nom || `#${r.document}`
-        if (!await confirmDelete({ title: `Lever le gel « ${nom} » ?`, description: 'Le document redevient supprimable.', confirmLabel: 'Lever le gel' })) return
+        if (!await confirmDelete({ title: `Lever le blocage « ${nom} » ?`, description: 'Le document redevient supprimable.', confirmLabel: 'Lever le blocage' })) return
         try {
           const res = await gedApi.leverLegalHold(r.id)
           toast.success(`${res.data?.leves ?? 0} rétention(s) levée(s).`)
@@ -222,7 +222,7 @@ export default function RetentionPage() {
       accessor: (r) => r.expires_at, cell: (v) => (v ? formatDateTime(v) : 'Jamais'),
     },
     {
-      id: 'quota', header: 'Téléch.', width: 120, align: 'right',
+      id: 'quota', header: 'Téléch.', width: 120,
       accessor: (r) => r.telechargements,
       cell: (v, r) => `${formatNumber(v)}${r.quota_max ? ` / ${formatNumber(r.quota_max)}` : ''}`,
     },
@@ -263,7 +263,7 @@ export default function RetentionPage() {
       accessor: (r) => ACTION_DISPOSITION_LABELS[r.action] || r.action,
     },
     {
-      id: 'documents', header: 'Documents', width: 100, align: 'right',
+      id: 'documents', header: 'Documents', width: 100,
       accessor: (r) => r.documents?.length ?? 0,
     },
     {
@@ -273,7 +273,7 @@ export default function RetentionPage() {
     { id: 'demandeur', header: 'Demandeur', accessor: (r) => r.demandeur_nom || '—', width: 140 },
     { id: 'approbateur', header: 'Approbateur', accessor: (r) => r.approbateur_nom || '—', width: 140 },
     {
-      id: 'certificats', header: 'Certificats', width: 100, align: 'right',
+      id: 'certificats', header: 'Certificats', width: 100,
       accessor: (r) => r.certificats?.length ?? 0,
     },
   ], [])
@@ -302,7 +302,7 @@ export default function RetentionPage() {
           <TabsTrigger value="politiques">Politiques</TabsTrigger>
           <TabsTrigger value="echus">Échus</TabsTrigger>
           <TabsTrigger value="archivages">Archivages légaux</TabsTrigger>
-          <TabsTrigger value="holds">Legal holds</TabsTrigger>
+          <TabsTrigger value="holds">Documents bloqués</TabsTrigger>
           <TabsTrigger value="partages">Partages</TabsTrigger>
           <TabsTrigger value="dispositions">Dispositions</TabsTrigger>
           <TabsTrigger value="stockage">Stockage</TabsTrigger>
@@ -332,7 +332,7 @@ export default function RetentionPage() {
         <TabsContent value="archivages">
           <ListShell
             title="Archivages légaux"
-            subtitle="Documents figés à valeur probante (write-once, immuables)."
+            subtitle="Documents figés à valeur probante (copies figées, non modifiables)."
             actions={<Button onClick={() => setShowArchivage(true)}><Archive /> Archiver un document</Button>}
             columns={archivageColumns} rows={archivages} loading={loading} error={error}
             searchable exportName="archivages-legaux"
@@ -342,19 +342,19 @@ export default function RetentionPage() {
 
         <TabsContent value="holds">
           <ListShell
-            title="Rétentions légales (legal holds)"
-            subtitle="Gel anti-suppression : un document sous hold ne peut être supprimé."
-            actions={peutGouverner && <Button onClick={() => setShowHold(true)}><Lock /> Poser un hold</Button>}
+            title="Documents bloqués"
+            subtitle="Blocage légal : un document bloqué ne peut pas être supprimé."
+            actions={peutGouverner && <Button onClick={() => setShowHold(true)}><Lock /> Bloquer un document</Button>}
             columns={holdColumns} rows={holds} loading={loading} error={error}
-            rowActions={holdActions} searchable exportName="legal-holds"
-            emptyTitle="Aucune rétention" emptyDescription="Placez un legal hold sur un document."
+            rowActions={holdActions} searchable exportName="documents-bloques"
+            emptyTitle="Aucun document bloqué" emptyDescription="Bloquez un document pour empêcher sa suppression."
           />
         </TabsContent>
 
         <TabsContent value="partages">
           <ListShell
             title="Partages publics"
-            subtitle="Liens tokenisés (expiration, quota de téléchargements, révocation)."
+            subtitle="Liens de partage : date de fin, nombre de téléchargements, désactivation."
             actions={<Button onClick={() => setShowPartage(true)}><Link2 /> Nouveau partage</Button>}
             columns={partageColumns} rows={partages} loading={loading} error={error}
             rowActions={partageActions} searchable exportName="partages"
@@ -395,7 +395,7 @@ export default function RetentionPage() {
             </div>
             <ListShell
               title="Journal d'accès"
-              subtitle="Audit des consultations / téléchargements (append-only)."
+              subtitle="Audit des consultations / téléchargements (historique conservé tel quel)."
               columns={journalColumns} rows={journal} loading={loading} error={error}
               searchable exportName="journal-acces"
               emptyTitle="Aucun accès journalisé" emptyDescription="Les accès aux documents apparaîtront ici."
@@ -530,13 +530,13 @@ function HoldDialog({ documents, onClose, onDone }) {
     setSaving(true)
     try {
       await gedApi.createLegalHold({ document: Number(documentId), motif })
-      toast.success('Legal hold posé.')
+      toast.success('Document bloqué : il ne peut plus être supprimé.')
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
   return (
-    <DialogueFormulaire titre="Poser un legal hold" onClose={onClose} submit={submit} saving={saving} libelle="Poser le hold" libelleEnCours="Pose…">
+    <DialogueFormulaire titre="Bloquer un document" onClose={onClose} submit={submit} saving={saving} libelle="Bloquer" libelleEnCours="Blocage…">
       <ChampDocument documents={documents} documentId={documentId} setDocumentId={setDocumentId} />
       <div>
         <Label>Motif (optionnel)</Label>
