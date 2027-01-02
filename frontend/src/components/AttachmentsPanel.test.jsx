@@ -341,6 +341,23 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     vi.unstubAllGlobals()
   })
 
+  it('SEM-10 — dans une fiche en édition, aucun geste sur les pièces n’enregistre la fiche', async () => {
+    const enregistrer = vi.fn((e) => e.preventDefault())
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.getPiecesDemandees.mockResolvedValueOnce({ data: [demande(1, { peut_annuler: true })] })
+    api.post.mockResolvedValueOnce({ data: { id: 8, filename: 'IMG_1234.jpg', fiche_nom: 'Benzorgati' } })
+    const { container } = render(
+      <ConfirmProvider><form onSubmit={enregistrer}><VoletPieces model="crm.client" id={4} /></form></ConfirmProvider>)
+    choisir(container, 'IMG_1234.pdf')
+    const nom = await screen.findByLabelText('Nouveau nom de IMG_1234.jpg')
+    fireEvent.change(nom, { target: { value: 'Toit sud.jpg' } })
+    fireEvent.keyDown(nom, { key: 'Enter' })
+    await waitFor(() => expect(recordsApi.renommerAttachment).toHaveBeenCalledWith(8, 'Toit sud.jpg'))
+    fireEvent.click(await screen.findByRole('button', { name: "Fermer la liste d'envoi" }))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler la demande : CIN' }))
+    expect(enregistrer).not.toHaveBeenCalled()
+  })
+
   it('DT-50 — attendue, en retard, reçue ; annuler dit que le lien ne marchera plus', async () => {
     gedApi.getPieces.mockResolvedValue({ data: [] })
     gedApi.getPiecesDemandees.mockResolvedValueOnce({ data: [

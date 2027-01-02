@@ -43,7 +43,7 @@ export default function SuiviEnvois({ envois, onRelier }) {
         {!enCours && rejouables.length > 1 && (
           <Button type="button" size="sm" variant="outline" onClick={() => reessayer()}>{t('Tout réessayer')}</Button>
         )}
-        {!enCours && <IconButton label={t("Fermer la liste d'envoi")} variant="ghost" onClick={vider}><X /></IconButton>}
+        {!enCours && <IconButton type="button" label={t("Fermer la liste d'envoi")} variant="ghost" onClick={vider}><X /></IconButton>}
       </div>
       {enCours && <p className="font-medium text-warning">{t('Gardez cette page ouverte.')}</p>}
       <ul className="grid gap-1">

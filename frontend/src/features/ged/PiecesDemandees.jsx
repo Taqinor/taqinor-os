@@ -78,7 +78,7 @@ function LigneDemandee({ demande: d, onAnnuler }) {
         </Button>
       )}
       {d.peut_annuler && (
-        <IconButton variant="ghost" label={`Annuler la demande : ${d.libelle}`} onClick={onAnnuler}><X /></IconButton>
+        <IconButton type="button" variant="ghost" label={`Annuler la demande : ${d.libelle}`} onClick={onAnnuler}><X /></IconButton>
       )}
     </li>
   )
