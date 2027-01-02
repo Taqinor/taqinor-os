@@ -151,7 +151,10 @@ class NotifyServiceTests(TestCase):
         prefs = merged_preferences(self.user)
         self.assertEqual(
             {p['event_type'] for p in prefs},
-            set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION]))
+            set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION])
+            # Des files qu'un compte sans rôle ne peut pas ouvrir.
+            - {EventType.PORTAIL_DEMANDE_CLIENT,
+               EventType.VISITE_TERRAIN_A_VALIDER})
         # Un type envoyé a sa famille ; ajouter un type sans la choisir échoue.
         self.assertEqual(
             set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL,

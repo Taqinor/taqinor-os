@@ -57,7 +57,7 @@ class DemandeAchatNotifyTests(TestCase):
 
     def test_montant_reserve_aux_destinataires_a_prix_achat(self):
         """ALEC13 — « Montant estimé » seulement au destinataire qui voit les
-        prix d'achat : le Commercial responsable LIVRÉ reçoit la référence et
+        prix d'achat : un rôle qui décide sans les voir reçoit la référence et
         l'objet sans le montant, le Directeur LIVRÉ avec."""
         from decimal import Decimal
         from unittest import mock
@@ -69,7 +69,8 @@ class DemandeAchatNotifyTests(TestCase):
             role = Role.objects.create(company=self.company, nom=nom, permissions=list(perms))
             return User.objects.create_user(
                 username=f'alec13-{role.pk}', password='pw', company=self.company, role=role)
-        cr = compte('Commercial responsable', reg.COMMERCIAL_RESP_PERMISSIONS)
+        cr = compte('Décide sans les prix', [
+            *reg.COMMERCIAL_RESP_PERMISSIONS, 'approuver_demande_achat'])
         directeur = compte('Directeur', reg.DIRECTEUR_PERMISSIONS)
         da = self._make_da('DA-ALEC13')
         Notification.objects.all().delete()
