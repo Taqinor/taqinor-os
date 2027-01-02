@@ -2,7 +2,8 @@
 
 Élève un compte au rôle Administrateur pour une durée bornée (contourne
 ``enforce_sso``), journalise l'octroi, notifie tous les Directeurs, et
-s'auto-révoque à l'échéance (commande de nettoyage + check on-the-fly).
+s'auto-révoque à l'échéance (tâche planifiée, et chaque requête de la personne :
+``authentication.cookie_auth``).
 """
 from __future__ import annotations
 
@@ -104,17 +105,22 @@ def revoke_break_glass(grant):
     return grant
 
 
-def revoke_expired(company=None):
-    """Révoque tous les octrois échus non encore révoqués. Idempotent."""
+def revoke_expired(company=None, user=None):
+    """Révoque les octrois échus non encore révoqués (de ``company``, de
+    ``user``). Idempotent, aussi entre deux requêtes simultanées."""
     from .models import BreakGlassGrant
     qs = BreakGlassGrant.objects.filter(
         revoque_le__isnull=True, active_jusqu_a__lte=timezone.now())
     if company is not None:
         qs = qs.filter(company=company)
+    if user is not None:
+        qs = qs.filter(user_id=user.pk)
     n = echecs = 0
     for grant in qs:
         try:  # ACEL16 — un octroi en échec n'arrête jamais les suivants
             with transaction.atomic():
+                if not qs.select_for_update().filter(pk=grant.pk).exists():
+                    continue  # une autre requête vient de le faire
                 revoke_break_glass(grant)
             n += 1
         except Exception:  # noqa: BLE001 — journalisé et compté (D-ENF22-BLE001)

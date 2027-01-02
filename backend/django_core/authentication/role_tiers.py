@@ -252,15 +252,36 @@ def codes_plus_larges(permissions_acteur, permissions_role):
 
 def role_plus_large(acteur, permissions):
     """Vrai si un acteur non administrateur vise un jeu de permissions portant
-    un code qu'il n'a pas lui-même (sans rôle fin = jeu vide)."""
-    return not getattr(acteur, 'is_admin_role', False) and bool(
-        codes_plus_larges(_perms(acteur), permissions))
+    un code qu'il n'a pas lui-même (sans rôle fin = jeu vide). Administrateur le
+    temps d'un accès d'urgence : ses permissions d'avant font foi."""
+    if not getattr(acteur, 'is_admin_role', False):
+        return bool(codes_plus_larges(_perms(acteur), permissions))
+    from importlib import import_module  # sans arête statique core → apps
+    avant = import_module('apps.identity.selectors').permissions_avant_urgence(acteur)
+    return avant is not None and bool(codes_plus_larges(avant, permissions))
 
 
-def exiger_role_pas_plus_large(acteur, permissions):
+def leve_sa_propre_limite(acteur, permissions):
+    """Vrai si ce jeu, pris pour soi, ferait voir plus d'enregistrements que la
+    portée ``records_scope_*`` portée aujourd'hui (aucun marqueur = tout)."""
+    from types import SimpleNamespace
+
+    from core.scoping import record_scope_for
+    ordre = ('self', 'team', 'subtree', 'all')
+    apres = SimpleNamespace(
+        is_authenticated=True, is_superuser=False, is_admin_role=False,
+        role=SimpleNamespace(permissions=list(permissions or [])))
+    avant = record_scope_for(acteur)
+    return avant != 'all' and ordre.index(record_scope_for(apres)) > ordre.index(avant)
+
+
+def exiger_role_pas_plus_large(acteur, permissions, cible=None):
     """ASEC2/ASEC55/TR-10 — LE refus de toutes les portes du même geste (attribuer,
-    définir, modifier ou supprimer un rôle) : 403 ``role_plus_large``."""
-    if role_plus_large(acteur, permissions):
+    définir, modifier ou supprimer un rôle) : 403 ``role_plus_large``. ``cible`` :
+    le compte qui reçoit le rôle (on ne lève pas sa propre portée)."""
+    if role_plus_large(acteur, permissions) or (
+            cible is not None and cible.pk == getattr(acteur, 'pk', None)
+            and leve_sa_propre_limite(acteur, permissions)):
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied({
             'detail': "Ce rôle est plus large que le vôtre : vous ne pouvez "

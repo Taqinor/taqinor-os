@@ -170,7 +170,7 @@ class BreakGlassEndpointTests(TenantAPITestCase):
         for n in range(3):
             BreakGlassGrant.objects.create(
                 company=self.company, user=admin, motif=f'panne {n}',
-                active_jusqu_a=timezone.now())
+                active_jusqu_a=timezone.now(), revoque_le=timezone.now())
         pages = [self.client_as(user=admin).get(
             self.URL, {'page': n, 'page_size': 2}).json() for n in (1, 2)]
         self.assertEqual(
@@ -207,3 +207,74 @@ class BreakGlassEndpointTests(TenantAPITestCase):
             self.URL, {'user_id': foreign.id, 'motif': 'urgence'},
             format='json')
         self.assertEqual(r.status_code, 400)
+
+
+class AccesUrgenceBorneTests(TestCase):
+    """L'accès d'urgence finit à l'heure, et rien de ce qu'il a permis ne lui survit."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from authentication.views import _create_system_roles
+        from testkit.factories import CompanyFactory
+        self.company = CompanyFactory()
+        self.roles = _create_system_roles(self.company)
+        self.cible = UserFactory(company=self.company, role=self.roles['Commercial'], role_legacy='normal')
+        self.complice = UserFactory(company=self.company, role=self.roles['Commercial'], role_legacy='normal')
+        self.octroi = grant_break_glass(
+            target=self.cible, motif='panne', duree_minutes=30, accorde_par=None)
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.cible)}')
+
+    def test_fin_appliquee_a_la_premiere_requete(self):
+        self.assertEqual(self.api.get('/api/django/users/').status_code, 200)
+        BreakGlassGrant.objects.update(active_jusqu_a=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.api.get('/api/django/users/').status_code, 403)
+        self.cible.refresh_from_db()
+        self.octroi.refresh_from_db()
+        self.assertEqual(self.cible.role, self.roles['Commercial'])
+        self.assertIsNotNone(self.octroi.revoque_le)
+        self.assertEqual(revoke_expired(), 0)  # une seule fois
+
+    def test_fin_impossible_a_appliquer_ferme_la_porte(self):
+        BreakGlassGrant.objects.update(active_jusqu_a=timezone.now() - timedelta(seconds=1))
+        with mock.patch('apps.identity.breakglass.revoke_break_glass', side_effect=RuntimeError):
+            self.assertEqual(self.api.get('/api/django/users/').status_code, 401)
+
+    def test_rien_ne_survit_a_l_acces(self):
+        admin = self.roles['Administrateur']
+        essais = (
+            ('post', 'roles/', {'nom': 'Copie', 'permissions': admin.permissions}),
+            ('patch', f'users/{self.cible.pk}/', {'role': admin.pk}),
+            ('patch', f'users/{self.complice.pk}/', {'role': admin.pk}),
+            ('post', 'users/', {'username': 'neuf', 'password': 'Sup3rSecret!49', 'role': admin.pk}),
+            ('post', 'register/', {'username': 'neuf', 'password': 'Sup3rSecret!49', 'role': admin.pk}),
+            ('post', 'users/inviter/', {'email': 'neuf@exemple.ma', 'role': admin.pk}),
+            ('post', 'roles/postes/', {'intitule': 'Chef', 'role': admin.pk}),
+            ('post', 'publicapi/keys/', {'label': 'k', 'scopes': ['read:leads']}),
+        )
+        for methode, chemin, corps in essais:
+            with self.subTest(chemin=chemin, corps=corps):
+                r = getattr(self.api, methode)(f'/api/django/{chemin}', corps, format='json')
+                if (chemin, corps) == (f'users/{self.cible.pk}/', {'role': admin.pk}):
+                    self.assertEqual(r.status_code, 200)  # rôle déjà porté : rien ne change
+                    continue
+                self.assertEqual(r.status_code, 403, r.content)
+        self.assertFalse(CustomUser.objects.filter(username='neuf').exists())
+        # Réparer reste possible : un rôle qui ne dépasse pas le sien d'avant.
+        r = self.api.patch(f'/api/django/users/{self.complice.pk}/',
+                           {'role': self.roles['Commercial'].pk}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.api.get('/api/django/publicapi/keys/').status_code, 200)
+        BreakGlassGrant.objects.update(active_jusqu_a=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.api.get('/api/django/users/').status_code, 403)
+
+    def test_un_directeur_depanne_garde_ses_gestes(self):
+        """Il avait déjà ces droits : rien ne lui est refusé pendant l'accès."""
+        from apps.identity.selectors import permissions_avant_urgence
+        chef = UserFactory(company=self.company, role=self.roles['Directeur'], role_legacy='admin')
+        grant_break_glass(target=chef, motif='panne', duree_minutes=30, accorde_par=None)
+        self.assertIsNone(permissions_avant_urgence(chef))
+        self.assertIsNone(permissions_avant_urgence(self.complice))
+        self.assertEqual(permissions_avant_urgence(self.cible), self.roles['Commercial'].permissions)

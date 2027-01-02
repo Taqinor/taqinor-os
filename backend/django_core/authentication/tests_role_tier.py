@@ -515,3 +515,25 @@ class TestAucunCheminSansRole(RoleTierBase):
             self.assertIsNone(portail.role_id)
         self.assertFalse(User.objects.get(username='herite-normal').can_view_buy_prices)
         self.assertFalse(portail.can_view_buy_prices or portail.can_view_marge)
+
+
+class TestSaPropreLimite(RoleTierBase):
+    def test_on_ne_leve_pas_sa_propre_portee(self):
+        """Un chef d'équipe qui voit les siens ne se donne pas un rôle qui voit tout."""
+        codes = ['users_voir', 'users_gerer', 'crm_voir']
+        borne, large, serre = (
+            Role.objects.create(company=self.company, nom=nom, permissions=codes + portee)
+            for nom, portee in (('Borné', ['records_scope_equipe']), ('Sans borne', []),
+                                ('Serré', ['records_scope_soi'])))
+        chef = User.objects.create_user(
+            username='chef-equipe', password='x', role=borne, company=self.company)
+        collegue = User.objects.create_user(
+            username='collegue', password='x', role=serre, company=self.company, supervisor=chef)
+        api = self._client_for(chef)
+        r = api.patch(f'/api/django/users/{chef.pk}/', {'role': large.pk}, format='json')
+        self.assertEqual((r.status_code, r.data['code']), (403, 'role_plus_large'), r.data)
+        chef.refresh_from_db()
+        self.assertEqual(chef.role, borne)
+        for cible, role in ((collegue, large), (chef, serre)):  # autrui, ou plus étroit : permis
+            r = api.patch(f'/api/django/users/{cible.pk}/', {'role': role.pk}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
