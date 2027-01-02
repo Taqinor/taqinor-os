@@ -109,7 +109,7 @@ describe('Chiffres et réglages par rôle', () => {
       roles: [{ id: 7, nom: 'Magasinier' }], types: [{ ...stock, ...plus }] } })
     apiMock.defautsRole.mockImplementation(() => rendre({}))
     apiMock.reglerDefautsRole.mockImplementation((_, [r]) => rendre(
-      r.defaut ? {} : { push: r.push, personnel: true }))
+      r.defaut ? {} : { push: r.push }))
     afficher(<NotificationsAdminSection />)
     await screen.findByRole('option', { name: 'Magasinier' })
     fireEvent.change(screen.getByLabelText('Rôle'), { target: { value: '7' } })

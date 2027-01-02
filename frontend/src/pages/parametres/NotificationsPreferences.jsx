@@ -55,7 +55,8 @@ export default function NotificationsPreferences() {
   }, [vise])
 
   const regler = (reglages, texte, annulable = true) => {
-    if (annulable && dejaRegle(types, reglages)) return
+    // « Garder » un réglage par défaut en fait un choix : celui-là s'enregistre.
+    if (annulable && dejaRegle(types.filter((t) => t.personnel), reglages)) return
     const numero = ++dernier.current
     const retour = pourAnnuler(types, reglages)
     const par = new Map(reglages.map((r) => [r.event_type, r]))
