@@ -21,7 +21,7 @@ from core.audit_registry import current_request
 
 from .gabarit import PHRASE_MAX, confie
 from .models import Notification
-from .traitees import classer_lien
+from .traitees import classer, classer_lien
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -42,6 +42,11 @@ MEME_FAIT = frozenset({EventType.DA_DECIDEE})
 #: « À faire » garde une ligne périmée par jour.
 RAPPELS_DU_JOUR = frozenset({
     EventType.ANNONCE_READ_REMINDER, EventType.RELANCE_DUE,
+})
+#: SEM-11 — le même prospect sans premier contact, à 5 puis à 30 minutes, puis
+#: chaque jour : la dernière alerte remplace les précédentes.
+SANS_CONTACT = frozenset({
+    EventType.PREMIER_CONTACT_DEPASSE, EventType.LEAD_NON_CONTACTE,
 })
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
@@ -126,6 +131,10 @@ def regrouper(ligne, maintenant=None):
     notification à écrire) est la répétition, et la rend ; sinon ``None``."""
     if ligne['event_type'] in RAPPELS_DU_JOUR and not ligne['dossier']:
         classer_lien(ligne['recipient'], {ligne['event_type']}, ligne['link'])
+        return None
+    if ligne['event_type'] in SANS_CONTACT and ligne['dossier']:
+        classer(ligne['company'], [ligne['dossier']], SANS_CONTACT,
+                ligne['recipient'].pk)
         return None
     if ligne['event_type'] in MEME_FAIT:
         return Notification.objects.filter(

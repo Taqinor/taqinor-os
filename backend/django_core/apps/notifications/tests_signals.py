@@ -997,6 +997,27 @@ class RappelDuJourTests(SocleRoles):
                 terminee_le__isnull=True).values_list('title', flat=True)),
             ['6 relances à faire', 'Visite sans retour'])
 
+    def test_un_prospect_sans_contact_n_a_qu_une_alerte_par_personne(self):
+        """SEM-11 — 5 minutes, 30 minutes, puis chaque jour : une ligne."""
+        for event_type in (EventType.PREMIER_CONTACT_DEPASSE,
+                           EventType.LEAD_NON_CONTACTE,
+                           EventType.LEAD_NON_CONTACTE):
+            for user, lead in ((self.commercial, 7), (self.commercial, 8),
+                               (self.responsable, 7)):
+                notify(user, event_type, 'T', company=self.company,
+                       link=f'/crm/leads?lead={lead}')
+        self.assertEqual(
+            sorted(Notification.objects.filter(
+                terminee_le__isnull=True,
+                event_type=EventType.LEAD_NON_CONTACTE,
+            ).values_list('recipient__username', 'dossier')),
+            sorted([(self.commercial.username, 'lead:7'),
+                    (self.commercial.username, 'lead:8'),
+                    (self.responsable.username, 'lead:7')]))
+        self.assertFalse(Notification.objects.filter(
+            terminee_le__isnull=True,
+            event_type=EventType.PREMIER_CONTACT_DEPASSE).exists())
+
 
 class RegroupementTests(SocleRoles):
     def setUp(self):
