@@ -79,7 +79,7 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | PT-15, 16, 17 | `2d74dd553a7` | répétition réglable dans la fiche ; « chaque week-end » ; phrases en plus |
 | PT-18 | `b3830a50951` `fa8356e7c47` | « celle-ci seulement » ou « toutes les suivantes », pour le jour puis pour l'heure (migration `0004_recurrence_heure_serie`) |
 | PT-19 | `261e0f9f5ea` `e246526bfe1` | notes et check-lists sans réseau ; un point s'y coche |
-| PT-18, 19, après relecture | `e488644a971` `e1c9715b7c4` | le rappel suit l'heure de la série ; une vieille coche ne repasse plus |
+| PT-18, 19, après relecture | `e488644a971` `e1c9715b7c4` `beff5f00a35` `d2c1f3b4926` `660e8d5c7c1` `e68b39d084c` `1bd30dc35d6` `c61d2301897` `037c98615d2` | le rappel suit l'heure de la série ; une vieille coche ne repasse plus |
 | TT-79, 117, écrans faibles | `36ccb813852` `846786b7c72` | « Abandonner » au menu, À revoir, « Faites » ; Chronologie et Semaine |
 | PT-23, 24 | `eaa97d8dd5f` `1fdbcbf9352` | date passée gardée dans une liste collée ; pastille « À trier » bleue |
 | PT-21, 22 | `098fd974d63` | coche sans réseau comptée à son jour ; activité passée à un collègue |
