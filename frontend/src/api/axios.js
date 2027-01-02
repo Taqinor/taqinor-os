@@ -6,7 +6,7 @@ import axios from 'axios'
 import { originFrom } from './origin'
 // L53 (toast d'erreur global) + L57 (session expirée). Ces modules sont
 // volontairement sans React : ils émettent un toast / un événement window.
-import { errorMessageFrom, toastError } from '../lib/toast'
+import { errorMessageFrom, toastError as leverErreur } from '../lib/toast'
 import { apiErrorMessageServi } from '../lib/apiError'
 import {
   estEcritureExpiree, finDeCoupure, MESSAGE_DELAI_DEPASSE, MESSAGE_ECRITURE_EXPIREE, premiereErreurDeLaCoupure,
@@ -42,6 +42,9 @@ const REQUEST_TIMEOUT_MS = 20000
 // J3 — UN seul toast d'expiration à la fois : avec cet id fixe, sonner remplace le toast déjà
 // affiché au lieu d'en empiler un par requête expirée (4 vus au relevé du téléphone, 22/11).
 const ID_TOAST_EXPIRATION = 'connexion-expiree'
+// C12 — même id pour le même message : une panne qui fait échouer trente lectures montre UN avis,
+// pas trente identiques empilés.
+const toastError = (message, options) => leverErreur(message, { id: message, ...options })
 
 const api = axios.create({
   baseURL: ORIGIN,
@@ -246,12 +249,9 @@ api.interceptors.response.use(
         // toast dit le message SERVI, jamais le générique « Une erreur est survenue. ».
         const corps = error.response?.data
         if ((typeof Blob !== 'undefined' && corps instanceof Blob) || corps?.erreurs) {
-          return apiErrorMessageServi(error).then((m) => { toastError(m, { id: m }); return Promise.reject(error) })
+          return apiErrorMessageServi(error).then((m) => { toastError(m); return Promise.reject(error) })
         }
-        // C12 — même id pour le même message : une panne qui fait échouer trente lectures
-        // montre UN avis, pas trente identiques empilés.
-        const message = errorMessageFrom(error)
-        toastError(message, { id: message })
+        toastError(errorMessageFrom(error))
       }
     }
     return Promise.reject(error)
