@@ -74,7 +74,7 @@ export default function AnnoncesPanel({ idTitre }) {
       )}
       {!toutes && annonces.length > D_ABORD && (
         <Button variant="ghost" className="mt-2 min-h-11 px-0 text-info" onClick={() => setToutes(true)}>
-          Voir les précédentes
+          Voir les autres annonces
         </Button>
       )}
     </CardContent></Card>

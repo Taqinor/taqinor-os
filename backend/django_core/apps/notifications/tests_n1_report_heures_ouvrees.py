@@ -238,6 +238,11 @@ class ReportHorsFenetreTests(_Base):
             with frozen(LUNDI_08H30):
                 reporter(n, 'demain')
             self.assertTrue(n.sans_email)
+        # Rangée au résumé : aucun e-mail n'est jamais parti.
+        n.envois, n.sans_email, n.au_resume = None, False, True
+        with frozen(LUNDI_08H30):
+            reporter(n, 'demain')
+        self.assertFalse(n.sans_email)
         n.envois = {
             'push': {'etat': 'echec', 'motif': 'refusé'},
             'email': {'etat': 'parti', 'motif': 'e-mail envoyé par ailleurs'}}

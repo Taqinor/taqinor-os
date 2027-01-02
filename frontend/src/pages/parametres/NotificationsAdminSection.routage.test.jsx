@@ -115,6 +115,13 @@ describe('Chiffres et réglages par rôle', () => {
     fireEvent.change(screen.getByLabelText('Rôle'), { target: { value: '7' } })
     expect(apiMock.defautsRole).toHaveBeenLastCalledWith('7')
     const famille = await screen.findByRole('radiogroup', { name: 'Stock et achats' })
+    // Se raviser avant la réponse : le dernier geste part aussi.
+    apiMock.reglerDefautsRole.mockReturnValueOnce(new Promise(() => {}))
+    fireEvent.click(within(famille).getByRole('radio', { name: 'Rien' }))
+    fireEvent.click(within(famille).getByRole('radio', { name: 'Tout' }))
+    expect(apiMock.reglerDefautsRole).toHaveBeenCalledTimes(2)
+    await screen.findByRole('button', { name: 'Annuler' })
+    apiMock.reglerDefautsRole.mockClear()
     fireEvent.click(within(famille).getByRole('radio', { name: 'Rien' }))
     expect(apiMock.reglerDefautsRole).toHaveBeenCalledWith(
       7, [{ event_type: 'stock_low', push: false, email: false }])
@@ -238,7 +245,7 @@ describe('Administration au téléphone', () => {
       { id, titre: `Annonce ${id}`, publiee: true })) })
     afficher(<NotificationsAdminSection />)
     const bloc = within(screen.getByRole('group', { name: 'Annonces internes' }))
-    const suite = await bloc.findByRole('button', { name: 'Voir les précédentes' })
+    const suite = await bloc.findByRole('button', { name: 'Voir les autres annonces' })
     expect(bloc.getAllByRole('listitem')).toHaveLength(5)
     fireEvent.click(suite)
     expect(bloc.getAllByRole('listitem')).toHaveLength(7)

@@ -38,7 +38,8 @@ export default function DefautsRole() {
     poser(notificationsApi.defautsRole(id))
   }
   const regler = (reglages, texte, annulable = true) => {
-    if (annulable && dejaRegle(types, reglages)) return
+    // Envoi en vol (pas encore de « Annuler ») : `types` date d'avant, on envoie.
+    if (annulable && message?.annuler && dejaRegle(types, reglages)) return
     const retour = pourAnnuler(types, reglages)
     setMessage(null)
     const famille = types.find((t) => t.event_type === reglages[0].event_type)?.famille

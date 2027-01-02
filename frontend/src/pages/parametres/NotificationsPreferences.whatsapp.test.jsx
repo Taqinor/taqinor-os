@@ -70,6 +70,8 @@ describe('Mes notifications — par famille (NT-30)', () => {
       { event_type: 'stock_low', push: false, email: false },
       { event_type: 'bcf_late', push: false, email: false },
     ])
+    fireEvent.click(within(stock).getByRole('radio', { name: 'Rien' }))
+    expect(notificationsApi.regler).toHaveBeenCalledTimes(1) // double tape
     expect(await screen.findByText('Enregistré : Stock et achats sur « Rien »')).toBeInTheDocument()
     expect(within(stock).getByRole('radio', { name: 'Rien' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: /^Annuler : / }))

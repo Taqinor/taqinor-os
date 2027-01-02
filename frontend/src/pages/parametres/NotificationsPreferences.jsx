@@ -60,7 +60,10 @@ export default function NotificationsPreferences() {
     const numero = ++dernier.current
     const retour = pourAnnuler(types, reglages)
     const par = new Map(reglages.map((r) => [r.event_type, r]))
-    setTypes(types.map((t) => ({ ...t, ...par.get(t.event_type) })))
+    setTypes(types.map((t) => {
+      const voulu = par.get(t.event_type)
+      return voulu ? { ...t, ...voulu, personnel: !voulu.defaut } : t
+    }))
     setEnregistre(null)
     notificationsApi.regler(reglages)
       .then((r) => {

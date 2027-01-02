@@ -108,7 +108,8 @@ def reporter(notif, choix, maintenant=None):
     # Le retour sonne en cloche et en push. L'e-mail ne part pas deux fois ;
     # celui d'un prospect du soir, encore dû (F8), partira au retour.
     email = (notif.envois or {}).get('email', {})
-    notif.sans_email = notif.sans_email or notif.envois is None \
+    ancienne = notif.envois is None and not notif.au_resume
+    notif.sans_email = notif.sans_email or ancienne \
         or email.get('etat') == PARTI or email.get('motif') == INTERROMPU
     notif.au_resume = False  # sinon le résumé la reprendrait, lue
     notif.save(update_fields=[
