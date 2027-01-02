@@ -85,7 +85,7 @@ def marque_preferee(company, gamme_nom, role):
     role = str(role or '').strip()
     if role not in ROLES_AUTO_COMPOSITION:
         return None
-    params = ParametresGammes.objects.filter(company=company).first()
+    params = _reglage_des_gammes(company)
     if params is None:
         return None
     nom = str(gamme_nom or '').strip()
@@ -110,6 +110,18 @@ def marque_preferee(company, gamme_nom, role):
         return None
     marque = str(carte.get(role) or '').strip()
     return marque or None
+
+
+def _reglage_des_gammes(company):
+    """L93K-1 — le réglage des gammes de ``company``, lu UNE fois par requête (``core.request_cache``) : composer un
+    devis le demandait pour chaque rôle de chaque composition (60 des 141 requêtes d'un aperçu de l'éditeur). Hors
+    requête : relu à chaque appel, comme avant."""
+    from core import request_cache
+
+    from ..models import ParametresGammes
+
+    return request_cache.memoize(('ventes.parametres_gammes', getattr(company, 'pk', company)),
+                                 lambda: ParametresGammes.objects.filter(company=company).first())
 
 
 def empreinte_des_marques_preferees(company):
@@ -206,9 +218,7 @@ def ordre_lignes_societe(company):
     Même contrat que ``carte_marques_composition`` : lecture unique du réglage,
     absence de réglage ⇒ ``None`` ⇒ ordre canonique du simulateur.
     """
-    from ..models import ParametresGammes
-
-    params = ParametresGammes.objects.filter(company=company).first()
+    params = _reglage_des_gammes(company)
     if params is None:
         return None
     ordre = params.ordre_lignes

@@ -819,6 +819,18 @@ def _parafoudre_a_prevoir(entree):
             or dc_m > LONGUEUR_DC_SANS_PARAFOUDRE_M)
 
 
+def fenetre_du_pan(entree, pan, fenetre=None):
+    """La fenêtre des chaînes du pan nommé ``pan`` : ``fenetre`` (celle de l'entrée), ou la même à la température chaude
+    de CE pan quand il en porte une."""
+    chaud = dict(entree.temps_chaudes_par_pan).get(pan)
+    if chaud is None:
+        return fenetre
+    return fenetre_admissible(
+        entree.module, entree.onduleur, entree.temp_froid_c, chaud,
+        temp_source=getattr(entree, "temp_source", None), temp_mention=getattr(entree, "temp_mention", ""),
+        limites_organes=limites_des_organes(entree, parafoudre=_parafoudre_a_prevoir(entree)))
+
+
 def concevoir_chaines(entree):
     """PV34 — conçoit les chaînes de TOUS les pans d'une ``EntreeElectrique``.
 
@@ -941,15 +953,14 @@ def concevoir_chaines(entree):
             borne=float(n_mppt), valeur=float(len(groupes)),
             source=SOURCE_FICHE_ONDULEUR)
 
-    chaines = []
-    repartitions = []
-    numero = 0
+    chaines, repartitions, numero = [], [], 0
     # « tout » (calepinage : écrêtage compris) / « bloquant » (devis, D-ACAL-139).
     inegales = ("tout" if getattr(entree, "chaines_inegales_entre_entrees", False)
                 else "bloquant" if getattr(
                     entree, "chaines_inegales_sur_bloquant_seul", False)
                 else None)
     for index, groupe in enumerate(groupes):
+        sienne = fenetre_du_pan(entree, groupe.label, fenetre)
         nb_modules = _entier(groupe.nb_modules)
         entrees = blocs[index] if index < len(blocs) else (1,)
         # L'équilibrage vise les entrées RÉELLEMENT allouées à ce pan.
@@ -959,14 +970,14 @@ def concevoir_chaines(entree):
             nb_chaines = nb_modules // longueur
         else:
             choix = _choisir_longueur(
-                nb_modules, len(entrees), fenetre.longueur_min,
-                fenetre.longueur_max, module.imp_a, onduleur.i_max_mppt_a)
+                nb_modules, len(entrees), sienne.longueur_min,
+                sienne.longueur_max, module.imp_a, onduleur.i_max_mppt_a)
             longueur, nb_chaines = choix
 
         if inegales and choix is not None:
             posee = _tenter_chaines_inegales(
                 (chaines, repartitions, verdicts), numero, groupe, entrees,
-                fenetre, module, onduleur, choix, mode=inegales)
+                sienne, module, onduleur, choix, mode=inegales)
             if posee is not None:
                 numero = posee
                 continue
@@ -975,7 +986,7 @@ def concevoir_chaines(entree):
         if longueur <= 0 or nb_chaines <= 0:
             # Aucun découpage égal — repli borné par la plage, reste annoncé.
             homogene = False
-            longueur = max(1, min(nb_modules, fenetre.longueur_max))
+            longueur = max(1, min(nb_modules, sienne.longueur_max))
             nb_chaines = nb_modules // longueur
             if nb_chaines <= 0:
                 nb_chaines = 1
@@ -985,7 +996,7 @@ def concevoir_chaines(entree):
                 STATUT_ALERTE,
                 "pan « %s » : aucune découpe en chaînes égales de %s — retenu "
                 "%d chaîne(s) de %d module(s), %d module(s) en réserve"
-                % (groupe.label, fenetre.texte, nb_chaines, longueur,
+                % (groupe.label, sienne.texte, nb_chaines, longueur,
                    nb_modules - nb_chaines * longueur),
                 valeur=float(nb_modules - nb_chaines * longueur),
                 source=SOURCE_REPARTITION)
@@ -1008,9 +1019,9 @@ def concevoir_chaines(entree):
                     pan=groupe.label,
                     nb_modules=longueur,
                     mppt=entree_mppt,
-                    voc_froid_v=fenetre.voc_froid_unitaire_v * longueur,
-                    vmp_froid_v=fenetre.vmp_froid_unitaire_v * longueur,
-                    vmp_chaud_v=fenetre.vmp_chaud_unitaire_v * longueur,
+                    voc_froid_v=sienne.voc_froid_unitaire_v * longueur,
+                    vmp_froid_v=sienne.vmp_froid_unitaire_v * longueur,
+                    vmp_chaud_v=sienne.vmp_chaud_unitaire_v * longueur,
                     vmp_stc_v=module.vmp_v * longueur,
                     isc_a=module.isc_a,
                     imp_a=module.imp_a,
