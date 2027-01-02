@@ -82,6 +82,13 @@ sans droit d'export ; double envoi d'une même adresse ; envoi repris le lendema
 Un test par chiffre, rouge sur l'ancien code (7 échecs sur `ca7e9f2bb1`), vert ici. « Taux de victoire » du Tableau commercial (leads signés ÷ leads non
 perdus) garde son nom et sa définition : il ne s'appelle pas « taux de signature ».
 
+Preuves du 02/01/2027, sur la tête de 7e (campagne comprise), EN LOCAL : 2 096 tests serveur, 1 échec (`adsengine test_backlog_drop_asset`, exige MinIO,
+absent ici) ; 2 041 tests d'écran verts ; `eslint`, construction, 23 contrats de couches ; gardes : aucun rouge de plus que `main`. Les tests d'envoi
+neufs échouent sur `4fad065280`. Dans le navigateur, base de démonstration, compte administrateur : cohortes 40 % et 9 j, « 1 devis, non mesurés »,
+« dont 1 sans devis signé », même « 20 000 MAD HT » au regard du matin et dans « Mes chiffres », adresse sans compte nommée ; aucune erreur de console ni
+réponse 4xx/5xx. La table « Créances » n'y a pas été vue (aucun impayé de démonstration) : par test. NON vérifié : CI GitHub, scénarios
+`e2e/acceptation`, courrier réel, données réelles, comptes restreints à l'écran.
+
 **Questions pour Reda (rien n'est décidé ici).**
 - **A. Objectif en TTC ou en HT ?** La cible du CRM se saisit en « CA signé (MAD TTC) » (`crm/models_clients.py`, métrique `ca_signe`), son réalisé
   est TTC et ne compte que les devis des leads dont la personne est responsable ; « Mes équipes » lit le même. « Signé » est HT partout
