@@ -200,16 +200,16 @@ class ExportsHorsDeLeurEcranTests(TestCase):
     « le Directeur seul »."""
 
     def setUp(self):
-        from apps.roles.permissions_registre import ADMIN_PERMISSIONS, DIRECTEUR_PERMISSIONS
-        from apps.roles.models import Role
+        Role = apps.get_model('roles', 'Role')
+        registre = import_module('apps.roles.permissions_registre')
         self.co = Company.objects.create(nom='Hors écran', slug='hors-ecran')
         self.comptes = [
             (User.objects.create_user(username=nom, password='x', company=self.co, role=Role.objects.create(
                 company=self.co, nom=nom, permissions=list(droits))), voit)
             for nom, droits, voit in (
                 ('vendeur', ['crm_voir'], False),
-                ('gerant', [c for c in ADMIN_PERMISSIONS if c != 'passe_outre_directeur'], False),
-                ('patron', DIRECTEUR_PERMISSIONS, True))]
+                ('gerant', [c for c in registre.ADMIN_PERMISSIONS if c != 'passe_outre_directeur'], False),
+                ('patron', registre.DIRECTEUR_PERMISSIONS, True))]
         ScheduledExport.objects.create(
             company=self.co, titre='Vers le comptable', dataset='devis', dernier_statut='echec')
 
