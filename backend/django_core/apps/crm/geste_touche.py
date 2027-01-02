@@ -230,7 +230,8 @@ def refus_issue_obligatoire(etape, statut, outcome, canal_reel=None):
 def _fait_sans_issue_permis(etape):
     """L5S-053 — les seuls « Fait » d'une étape d'appel qui passent sans
     issue : la TÂCHE « devis modifié », une étape de filet à laquelle l'écran
-    propose une réponse sans issue (``sans_issue`` dans la table du parcours),
+    propose une réponse sans issue (``sans_issue`` dans la table du parcours ;
+    jamais un signal « appeler », D-SUIVI-28),
     et la touche traitée par écrit (CAD45)."""
     from .cadence_config import CLE_DEVIS_MODIFIE, est_etape
     from .cadence_views import _message_ouvert_sur_touche

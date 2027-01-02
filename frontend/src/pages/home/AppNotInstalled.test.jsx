@@ -44,10 +44,10 @@ describe('ODY8 — écran « App non activée »', () => {
     expect(screen.getByText(/n’est pas activée pour votre société/)).toBeInTheDocument()
   })
 
-  it('admin : le CTA « Activer » pointe vers les Paramètres (ODX5)', () => {
+  it('admin : le CTA « Activer » ouvre la section Applications', () => {
     renderEcran({ role: 'admin' })
     const cta = screen.getByRole('link', { name: 'Activer' })
-    expect(cta).toHaveAttribute('href', '/parametres')
+    expect(cta).toHaveAttribute('href', '/parametres?onglet=applications')
   })
 
   it('non-admin : aucun CTA « Activer », un renvoi vers l’administrateur', () => {

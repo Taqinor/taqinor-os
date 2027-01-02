@@ -53,3 +53,12 @@ def factures_ouvertes_du_client(client):
         client=client,
         statut__in=(Facture.Statut.EMISE, Facture.Statut.EN_RETARD),
     ).prefetch_related('paiements', 'avoirs')
+
+
+def niveaux_de_relance(company):
+    """TP-47 — ``[(délai en jours, canal)]`` des niveaux de relance réglés par
+    la société, dans l'ordre de la cadence (vide tant qu'aucun n'est posé)."""
+    from .models import FollowupLevel
+    return list(FollowupLevel.objects.filter(company=company)
+                .order_by('ordre', 'delai_jours', 'id')
+                .values_list('delai_jours', 'canal'))

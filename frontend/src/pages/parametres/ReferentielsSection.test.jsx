@@ -165,7 +165,7 @@ describe('ReferentielsSection — escompte selon le profil (D-CHL5-69)', () => {
     return within(await screen.findByTestId('ref-conditions'))
   }
   it('Technicien responsable : « réservé », sans champ de saisie, et rien d’envoyé', async () => {
-    const bloc = await conditions({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['parametres_voir'] })
+    const bloc = await conditions({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['parametres_voir', 'parametres_modifier'] })
     expect(bloc.getByText(/30 j — escompte réservé/)).toBeInTheDocument()
     expect(bloc.queryByPlaceholderText('Escompte %')).toBeNull()
     fireEvent.change(bloc.getByPlaceholderText('Libellé'), { target: { value: 'Comptant' } })
@@ -177,5 +177,70 @@ describe('ReferentielsSection — escompte selon le profil (D-CHL5-69)', () => {
     expect(bloc.getByText('30 j')).toBeInTheDocument()
     expect(bloc.queryByText(/escompte/i)).toBeNull()
     expect(bloc.queryByPlaceholderText('Escompte %')).toBeNull()
+  })
+})
+
+// TP-11 — lecture ratée : dit près de la liste, avec « Réessayer ».
+describe('TP-11 référentiels illisibles', () => {
+  it.each([
+    ['getTauxTva', 'Taux relu'],
+    ['getConditionsPaiement', 'Condition relue'],
+    ['getUnitesMesure', 'Unité relue'],
+  ])('%s : « Chargement impossible » puis relecture', async (methode, ligne) => {
+    parametresApi[methode].mockImplementationOnce(() => Promise.reject({ response: { status: 500 } }))
+    await renderSection()
+    expect(await screen.findByText('Chargement impossible.')).toBeInTheDocument()
+    parametresApi[methode].mockImplementationOnce(async () => ({
+      data: [{ id: 9, code: 'X', libelle: ligne, taux: '20', actif: true }],
+    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText(ligne)).toBeInTheDocument()
+    expect(screen.queryByText('Chargement impossible.')).toBeNull()
+  })
+})
+
+// TP-42 — sans le droit d'écrire, la section le dit et n'offre aucun geste.
+describe('TP-42 référentiels en lecture seule', () => {
+  const monter = async (permissions) => {
+    parametresApi.getCadenceRelance.mockResolvedValueOnce({
+      data: [{ id: 5, cadence: 'devis_envoye', position: 1, libelle: 'Rappel', jours: 2, canal: 'appel', actif: true }],
+    })
+    // Les tests de pagination ci-dessus laissent leurs propres réponses.
+    parametresApi.getTauxTva.mockResolvedValueOnce({
+      data: [{ id: 1, code: 'tva20', libelle: 'Normal', taux: '20', actif: true }],
+    })
+    await act(async () => {
+      renderAvecAuth(<ReferentielsSection />,
+        { role: 'responsable', role_nom: 'Chef', permissions }, { theme: true })
+    })
+    await screen.findByText('Normal')
+    await screen.findByDisplayValue('Rappel')
+  }
+
+  it('lecteur : phrase, ni ajout ni suppression, interrupteurs figés', async () => {
+    await monter(['parametres_voir'])
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ajouter/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Supprimer/ })).toBeNull()
+    for (const s of screen.getAllByRole('switch')) expect(s).toBeDisabled()
+    expect(screen.getByDisplayValue('Rappel')).toBeDisabled()
+  })
+
+  it('avec le droit de modifier les paramètres : rien ne change', async () => {
+    await monter(['parametres_voir', 'parametres_modifier'])
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Ajouter/ }).length).toBeGreaterThan(3)
+    expect(screen.getByDisplayValue('Rappel')).toBeEnabled()
+  })
+})
+
+describe('Référentiels à 390 px', () => {
+  it('les champs d’ajout et l’onglet de cadence au long nom passent à la ligne', async () => {
+    await renderSection()
+    for (const [bloc, champ] of [['ref-tva', 'Code'], ['ref-conditions', 'Libellé'], ['ref-unites', 'Code']]) {
+      expect(within(screen.getByTestId(bloc)).getByPlaceholderText(champ).parentElement)
+        .toHaveClass('flex-wrap')
+    }
+    expect(screen.getByRole('tab', { name: /Générique/ })).toHaveClass('whitespace-normal')
   })
 })

@@ -15,7 +15,7 @@ import { PERIODES_SUIVI } from '../libellesSuivi'
 const NIVEAUX = {
   ok: {
     glyphe: '●', mot: MOTS_NIVEAU.ok,
-    bande: 'border-success/40 bg-success/10', texte: 'text-success',
+    bande: 'border-success/40 bg-success/10', texte: 'text-success-text',
   },
   attention: {
     glyphe: '◆', mot: MOTS_NIVEAU.attention,

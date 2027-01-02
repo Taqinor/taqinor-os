@@ -17,6 +17,9 @@ active, module actif, coupe-circuit `ReglagesSociete.balayage_actif` relu À CHA
    jamais une sollicitation : la fenêtre de la société est contrôlée ICI, avant (sautée, jamais
    différée — invariant 22).
 
+La société et le rôle lus sont ceux de la LIGNE (rappel, réglages), jamais l'attache du compte : un compte
+qui n'opère plus dans cette société est sauté (ATCH70).
+
 Rejouer le balayage n'envoie rien de plus. Le corps d'une notification ne porte un titre que si
 `titres_notifications` ET l'objet n'est pas confidentiel (`confidentialite.nom_pour`, usage
 `notification`) ; par défaut, aucun titre (textes.md §3). Un compte (ou un groupe de rappels) en échec
@@ -34,6 +37,7 @@ from django.utils import timezone
 from apps.notifications.services import notify
 from apps.notifications.types_evenements import EventType
 from apps.taches import confidentialite
+from apps.taches.auth_jeton import _poser_societe
 from apps.taches.choix import CanalIncitation, ClePreference, ModeRythme, StatutProjet, StatutRappel, StatutTache
 from apps.taches.models.presence import ReglagesSociete
 from apps.taches.models.rythme import IncitationCoach, ReglagesRythme
@@ -104,17 +108,15 @@ def _balayer_societe(company_id, maintenant):
     envoyees = 0
     comptes = (ReglagesRythme.objects.filter(company_id=company_id, proprietaire__is_active=True,
                                              proprietaire__portee='interne')
-               .select_related('proprietaire', 'proprietaire__company', 'proprietaire__role')
+               .select_related('company', 'proprietaire', 'proprietaire__role')
                .order_by('proprietaire_id'))
-    fenetres = {}
+    fenetre = None
     for reglages in comptes:
-        if not a_le_droit(reglages.proprietaire):  # rôle vidé de `taches_voir` : plus rien (inv. 28)
+        user = reglages.proprietaire
+        if not _poser_societe(user, reglages) or not a_le_droit(user):  # rôle vidé de `taches_voir` : rien (inv. 28)
             continue
-        company = reglages.proprietaire.company
-        if company.pk not in fenetres:
-            fenetres[company.pk] = fenetre_messages(company, maintenant.date())
-        envoye = _isoler(reglages.proprietaire_id, 'sollicitation', _solliciter, reglages, maintenant,
-                         fenetres[company.pk])
+        fenetre = fenetre or fenetre_messages(reglages.company, maintenant.date())
+        envoye = _isoler(user.pk, 'sollicitation', _solliciter, reglages, maintenant, fenetre)
         if envoye is None:
             echecs += 1
         else:
@@ -140,7 +142,9 @@ def fenetre_messages(company, jour):
     fermée un jour non ouvré."""
     from apps.crm import horaires  # module pur, lu comme le fait notifications.selectors
     plage = horaires.fenetre_du_jour(jour, company, canal=CANAL_MESSAGES)
-    return regles.Fenetre(plage[0], plage[1]) if plage else FERMEE
+    if not plage:
+        return FERMEE
+    return regles.Fenetre(plage[0], plage[1], ramener=horaires.est_en_ramadan(jour, company))
 
 
 # --- 1. Rappels posés ----------------------------------------------------------------------------------
@@ -158,11 +162,11 @@ def _rappels_dus(company_id, maintenant):
     manques = trop_tard.update(statut=StatutRappel.MANQUE, updated_at=timezone.now())
     groupes = {}
     for pk, proprietaire_id, jour, heure in (en_attente.filter(_instant_q(maintenant))
-                                             .filter(proprietaire__is_active=True)
+                                             .filter(proprietaire__is_active=True, tache__is_deleted=False)
                                              .order_by('jour', 'heure', 'pk')
                                              .values_list('pk', 'proprietaire_id', 'jour', 'heure')):
         groupes.setdefault((proprietaire_id, jour, heure.replace(second=0, microsecond=0)), []).append(pk)
-    admis = _comptes_admis({proprietaire_id for proprietaire_id, _jour, _heure in groupes})
+    admis = _comptes_admis({proprietaire_id for proprietaire_id, _jour, _heure in groupes}, company_id)
     envoyes = echecs = 0
     for (proprietaire_id, _jour, _heure), ids in groupes.items():
         if proprietaire_id not in admis:
@@ -175,15 +179,16 @@ def _rappels_dus(company_id, maintenant):
     return manques, envoyes, echecs
 
 
-def _comptes_admis(ids):
-    """Les comptes de `ids` qui ont le droit du module à cet instant (`a_le_droit`, la garde des
-    routes), en UNE requête ; aucune si rien n'est dû. Un rappel d'un compte sans le droit reste en
+def _comptes_admis(ids, company_id):
+    """Les comptes de `ids` qui ont le droit du module DANS la société à cet instant (`a_le_droit`, la garde
+    des routes) ; aucune requête si rien n'est dû. Un rappel d'un compte sans le droit reste en
     attente : jamais pris, il devient `manque` après 2 h (aucune rafale si le droit revient)."""
     if not ids:
         return set()
     from django.contrib.auth import get_user_model
+    ligne = Rappel(company_id=company_id)  # jamais enregistré : porte la société, lue une seule fois
     return {user.pk for user in get_user_model().objects.filter(pk__in=ids).select_related('role')
-            if a_le_droit(user)}
+            if _poser_societe(user, ligne) and a_le_droit(user)}
 
 
 def _envoyer_rappels(ids, maintenant):
@@ -192,8 +197,9 @@ def _envoyer_rappels(ids, maintenant):
     with transaction.atomic():
         pris = list(Rappel.objects.select_for_update(skip_locked=True, of=('self',))
                     .filter(pk__in=ids, statut=StatutRappel.EN_ATTENTE)
-                    .select_related(*CHARGEMENT_RAPPEL, 'proprietaire').order_by('pk'))
-        if not pris:
+                    .select_related(*CHARGEMENT_RAPPEL, 'company', 'proprietaire', 'proprietaire__role')
+                    .order_by('pk'))
+        if not pris or not _poser_societe(pris[0].proprietaire, pris[0]):
             return 0
         n = Rappel.objects.filter(pk__in=[r.pk for r in pris], statut=StatutRappel.EN_ATTENTE).update(
             statut=StatutRappel.ENVOYE, envoye_le=maintenant, updated_at=timezone.now())
@@ -206,7 +212,7 @@ def _envoyer_rappels(ids, maintenant):
         corps = texte('notification', 'rappel', variables, _variante(maintenant), _nommer(reglages))
         lien = f'{LIEN_AUJOURDHUI}?tache={premier.tache_id}' if n == 1 else LIEN_AUJOURDHUI
         notify(user, EventType.TACHES_RAPPEL, texte('notification', 'titre.rappel', {}), body=corps,
-               link=lien, company=user.company, badge=sel.compter_journee(user, maintenant.date()))
+               link=lien, company=premier.company, badge=sel.compter_journee(user, maintenant.date()))
     return 1
 
 

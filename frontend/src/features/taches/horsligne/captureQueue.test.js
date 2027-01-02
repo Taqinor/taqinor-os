@@ -23,6 +23,7 @@ const {
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
 const { derniereSynchro, ecrireJournee, lireJournee, viderCache, viderCacheALaDeconnexion, cleCache } = await import('./cacheJournee')
+const { ecrireProjetsCache, lireProjetsCache } = await import('./cacheProjets')
 
 /* TCH100 — la file d'envoi hors ligne : 3 ops (ajouter, cocher, reporter) rejouées après `online` ; l'op d'un autre
    compte est jetée (donnees.md inv. 31) ; un 409 `conflit_version` reste en file et se règle (Garder la mienne /
@@ -75,7 +76,7 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
       { proprietaire: 7, cle: expect.any(String) },
     )
     expect(api.terminerTache).toHaveBeenCalledWith(41, {}, { proprietaire: 7 })
-    expect(api.planifierTache).toHaveBeenCalledWith(42, REPORT, { proprietaire: 7 })
+    expect(api.planifierTache).toHaveBeenCalledWith(42, REPORT, { proprietaire: 7, cle: expect.any(String) })
     expect(api.saisieRapide.mock.invocationCallOrder[0]).toBeLessThan(api.terminerTache.mock.invocationCallOrder[0])
     expect(api.terminerTache.mock.invocationCallOrder[0]).toBeLessThan(api.planifierTache.mock.invocationCallOrder[0])
   })
@@ -97,18 +98,71 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
     expect(await file.count()).toBe(1)
   })
 
-  it('une coupure en plein rejeu laisse la file intacte, sans rien marquer en erreur', async () => {
+  it('un report dont la réponse s\'est perdue repart avec la clé de son op (ATCH2)', async () => {
+    const opId = await enfilerReport(42, REPORT)
+    api.planifierTache.mockRejectedValueOnce(new Error('Network Error'))
+    await rejouerFile(file)
+    await rejouerFile(file)
+    expect(api.planifierTache.mock.calls).toEqual([
+      [42, REPORT, { proprietaire: 7, cle: opId }],
+      [42, REPORT, { proprietaire: 7, cle: opId }],
+    ])
+    expect(await file.count()).toBe(0)
+  })
+
+  it('une coupure en plein rejeu garde l\'op coupée et les suivantes, sans rien marquer en erreur', async () => {
     await mettreTroisOpsHorsLigne()
     enLigne(true)
     api.planifierTache.mockRejectedValue(new Error('Network Error'))
     await rejouerFile(file)
+    // ATCH3 — une op à la fois : l'ajout et la coche sont passés, seul le report reste
     const restantes = await file.pending()
-    expect(restantes).toHaveLength(3)
+    expect(restantes.map((op) => op.op_type)).toEqual(['reporter'])
     expect(restantes.some((op) => op.serverError)).toBe(false)
-    // le réseau revient : le rejeu aboutit, les envois déjà passés repartent avec la même clé
+    // le réseau revient : le rejeu aboutit, sans rien renvoyer de ce qui est passé
     api.planifierTache.mockResolvedValue({ data: {} })
     await rejouerFile(file)
     expect(await file.count()).toBe(0)
+    expect(api.saisieRapide).toHaveBeenCalledTimes(1)
+    expect(api.terminerTache).toHaveBeenCalledTimes(1)
+  })
+
+  it('un 503 répété sur t12 ne renvoie ni ne marque t11 déjà appliquée', async () => {
+    api.planifierTache.mockImplementation((id) => (id === 12
+      ? Promise.reject(erreurHttp(503, {})) : Promise.resolve({ data: {} })))
+    await enfilerReport(11, { ...REPORT, lock_version: 5 })
+    await enfilerReport(12, { ...REPORT, lock_version: 7 })
+    const envois = (id) => api.planifierTache.mock.calls.filter(([t]) => t === id).length
+    for (const essai of [1, 2]) {
+      await rejouerFile(file)
+      expect(envois(12)).toBe(essai) // un 503 non final n'enchaîne aucune nouvelle passe
+      expect((await file.pending()).map((op) => [op.target, op.serverError ?? null])).toEqual([[12, null]])
+    }
+    await rejouerFile(file)
+    expect(envois(11)).toBe(1)
+    const [op, ...autres] = await file.pending()
+    expect(autres).toEqual([])
+    expect(op.target).toBe(12)
+    expect(op.serverError).toContain('Serveur indisponible')
+  })
+
+  it('un ajout refusé n\'arrête pas la suite : le même rejeu envoie aussi la coche', async () => {
+    api.saisieRapide.mockRejectedValue(erreurHttp(400, { detail: 'Refus.' }))
+    await enfilerAjout([LIGNE])
+    await enfilerCoche(41)
+    expect(await rejouerFile(file)).toEqual(expect.objectContaining({ flushed: 1, failed: 1, remaining: 1, jetees: [] }))
+    expect(api.terminerTache).toHaveBeenCalledTimes(1)
+  })
+
+  it('quand il ne reste que des ops marquées, un rejeu les retente toutes : la seconde part', async () => {
+    api.terminerTache.mockImplementation((id) => (id === 41
+      ? Promise.reject(erreurHttp(400, { detail: 'Refus.' })) : Promise.resolve({ data: {} })))
+    await enfilerCoche(41)
+    await enfilerCoche(42)
+    await file.store.save((await file.store.load()).map((op) => ({ ...op, serverError: 'Refus.' })))
+    await rejouerFile(file)
+    expect(api.terminerTache).toHaveBeenCalledWith(42, {}, { proprietaire: 7 })
+    expect((await file.pending()).map((op) => op.target)).toEqual([41])
   })
 })
 
@@ -157,6 +211,23 @@ describe('R2-008a — hors ligne, la PHRASE part en file : le serveur la lit au 
     expect(op.serverError ?? null).toBeNull()
   })
 
+  it('une phrase déjà créée au rejeu précédent sort de la file sans refus', async () => {
+    const doublon = lue('Rappeler Karim', { priorite: 0 })
+    Object.assign(doublon.data.lignes[0], { cochee: false, doublon_de: 88 })
+    api.saisieRapide.mockResolvedValue(doublon)
+    await enfilerPhrase({ textes: ['Rappeler Karim'], cid: 'k5' })
+    await rejouerFile(file)
+    expect((await file.pending()).map((op) => op.serverError)).toEqual([])
+    expect(creations()).toHaveLength(0)
+  })
+
+  it('une phrase sans aucune ligne lue reste refusée', async () => {
+    api.saisieRapide.mockResolvedValue({ data: { lignes: [] } })
+    await enfilerPhrase({ textes: ['…'], cid: 'k6' })
+    await rejouerFile(file)
+    expect((await file.pending()).map((op) => op.serverError)).toEqual(['Aucune ligne lisible.'])
+  })
+
   it('une op ANCIENNE (format `lignes`, déjà en file sur un appareil) se rejoue toujours telle quelle', async () => {
     await file.enqueue('ajouter', { type: 'ajouter', corps: { lignes: [LIGNE] }, userId: 7, companyId: 1 }, { queuedAt: '2026-11-16T10:00:00Z' })
     await rejouerFile(file)
@@ -179,6 +250,33 @@ describe('TCH100 — file d\'envoi : autre compte (invariant 31)', () => {
     expect(await file.count()).toBe(0)
   })
 
+  const AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
+
+  it('une op faite en société 1 ne part jamais sous la société 2', async () => {
+    await enfilerAjout([LIGNE])
+    definirCompteFile(7, 2)
+    await enfilerCoche(41)
+    await rejouerFile(file)
+    expect(api.saisieRapide).not.toHaveBeenCalled()
+    expect(api.terminerTache).toHaveBeenCalledTimes(1) // le geste fait en société 2 part quand même
+    expect((await file.pending()).map((op) => [op.op_type, op.serverError])).toEqual([['ajouter', AUTRE_SOCIETE]])
+    definirCompteFile(7, 1)
+    await rejouerFile(file)
+    expect(api.saisieRapide).toHaveBeenCalledTimes(1)
+    expect(await file.count()).toBe(0)
+  })
+
+  it('revenu en société 1, l\'op repart même derrière une op refusée et devant une op neuve', async () => {
+    await enfilerCoche(41)
+    await enfilerCoche(42)
+    await enfilerCoche(43)
+    const motifs = ['Refus.', AUTRE_SOCIETE]
+    await file.store.save((await file.store.load()).map((op, i) => (motifs[i] ? { ...op, serverError: motifs[i] } : op)))
+    await rejouerFile(file)
+    expect(api.terminerTache.mock.calls.map(([id]) => id)).toEqual([42, 43])
+    expect((await file.pending()).map((op) => [op.target, op.serverError])).toEqual([[41, 'Refus.']])
+  })
+
   it('un 409 `autre_compte` du serveur jette l\'op, sans la marquer en erreur', async () => {
     await enfilerCoche(41)
     api.terminerTache.mockRejectedValue(erreurHttp(409, { detail: 'Autre compte.', code: 'autre_compte' }))
@@ -198,6 +296,27 @@ describe('TCH100 — file d\'envoi : conflit entre appareils', () => {
     }))
   })
 
+  it('deux reports hors ligne de la même tâche : le dernier gagne sans conflit', async () => {
+    let version = 5
+    api.planifierTache.mockReset()
+    api.planifierTache.mockImplementation((id, corps) => {
+      if (corps.lock_version !== version) {
+        return Promise.reject(erreurHttp(409, { code: 'conflit_version', lock_version: version, actuel }))
+      }
+      version += 1
+      return Promise.resolve({ data: {} })
+    })
+    enLigne(false)
+    await enfilerReport(11, { ...REPORT, jour_prevu: '2026-12-07', lock_version: 5 })
+    await enfilerReport(11, { ...REPORT, jour_prevu: '2026-12-09', lock_version: 5 })
+    expect((await etatFile(file)).enAttente).toBe(1)
+    enLigne(true)
+    await rejouerFile(file)
+    expect(api.planifierTache.mock.calls.map(([id, c]) => [id, c.jour_prevu, c.lock_version])).toEqual([[11, '2026-12-09', 5]])
+    expect((await etatFile(file)).conflits).toEqual([])
+    expect(await file.count()).toBe(0)
+  })
+
   it('un 409 `conflit_version` garde l\'op en file et rend le conflit à l\'écran (jamais écrasé)', async () => {
     await enfilerReport(42, REPORT)
     await rejouerFile(file)
@@ -213,7 +332,7 @@ describe('TCH100 — file d\'envoi : conflit entre appareils', () => {
     const [{ opId }] = (await etatFile(file)).conflits
     await garderLaMienne(opId, file)
     await rejouerFile(file)
-    expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7 })
+    expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7, cle: expect.any(String) })
     expect(await file.count()).toBe(0)
   })
 
@@ -224,6 +343,36 @@ describe('TCH100 — file d\'envoi : conflit entre appareils', () => {
     expect(await prendreLAutre(opId, file)).toEqual(actuel)
     expect(await file.count()).toBe(0)
     expect(api.planifierTache).toHaveBeenCalledTimes(1)
+  })
+
+  it('un conflit survit au rechargement de la page', async () => {
+    const store = memoryStore()
+    const avant = creerFile({ store })
+    await enfilerReport(42, REPORT, avant)
+    await rejouerFile(avant)
+    await enfilerAjout([LIGNE], avant) // une autre op attend : le conflit n'est pas retenté au rechargement
+
+    vi.resetModules() // rechargement : la mémoire du module est perdue, le stockage de l'appareil reste
+    const page = await import('./captureQueue')
+    const apiPage = await import('../../../api/tachesApi')
+    const relue = page.creerFile({ store })
+    page.definirCompteFile(7, 1)
+    const etat = await page.etatFile(relue)
+    expect(etat.conflits).toEqual([expect.objectContaining({ lockVersion: 5, actuel })])
+    expect(etat.refusees).toEqual([])
+    expect(etat.enAttente).toBe(1)
+
+    // un autre compte ne voit jamais ce conflit ; le premier le retrouve
+    page.definirCompteFile(8, 1)
+    expect((await page.etatFile(relue)).conflits).toEqual([])
+    page.definirCompteFile(7, 1)
+    await page.garderLaMienne(etat.conflits[0].opId, relue)
+    expect(window.localStorage.getItem('taches:conflits:7')).toBeNull()
+    apiPage.planifierTache.mockResolvedValue({ data: {} })
+    apiPage.saisieRapide.mockResolvedValue({ data: {} })
+    await page.rejouerFile(relue)
+    expect(apiPage.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7, cle: expect.any(String) })
+    expect(await relue.count()).toBe(0)
   })
 
   it('un refus 400 reste en file, marqué avec son message, jusqu\'à un abandon explicite', async () => {
@@ -242,37 +391,52 @@ describe('TCH100 — cache par compte et par jour, vidé à la déconnexion', ()
   const MAINTENANT = new Date('2026-11-17T15:02:00')
 
   it('une journée par compte : un autre jour remplace le précédent, un autre compte n\'est jamais lu', () => {
-    expect(ecrireJournee(7, '2026-11-16', { a: 1 }, MAINTENANT)).toBe(true)
-    expect(ecrireJournee(7, '2026-11-17', { a: 2 }, MAINTENANT)).toBe(true)
-    expect(ecrireJournee(8, '2026-11-17', { a: 3 }, MAINTENANT)).toBe(true)
-    expect(lireJournee(7, '2026-11-16')).toBeNull()
-    expect(lireJournee(7, '2026-11-17').donnees).toEqual({ a: 2 })
-    expect(lireJournee(8, '2026-11-17').donnees).toEqual({ a: 3 })
-    expect(window.localStorage.getItem(cleCache(7, '2026-11-17'))).not.toBeNull()
+    expect(ecrireJournee(7, 1, '2026-11-16', { a: 1 }, MAINTENANT)).toBe(true)
+    expect(ecrireJournee(7, 1, '2026-11-17', { a: 2 }, MAINTENANT)).toBe(true)
+    expect(ecrireJournee(8, 1, '2026-11-17', { a: 3 }, MAINTENANT)).toBe(true)
+    expect(lireJournee(7, 1, '2026-11-16')).toBeNull()
+    expect(lireJournee(7, 1, '2026-11-17').donnees).toEqual({ a: 2 })
+    expect(lireJournee(8, 1, '2026-11-17').donnees).toEqual({ a: 3 })
+    expect(window.localStorage.getItem(cleCache(7, 1, '2026-11-17'))).not.toBeNull()
   })
 
   it('« dernière synchro » est l\'heure de la dernière lecture gardée pour CE compte', () => {
-    expect(derniereSynchro(7)).toBeNull()
-    ecrireJournee(7, '2026-11-17', {}, MAINTENANT)
-    expect(derniereSynchro(7)).toBe('15:02')
-    expect(derniereSynchro(8)).toBeNull()
+    expect(derniereSynchro(7, 1)).toBeNull()
+    ecrireJournee(7, 1, '2026-11-17', {}, MAINTENANT)
+    expect(derniereSynchro(7, 1)).toBe('15:02')
+    expect(derniereSynchro(8, 1)).toBeNull()
+  })
+
+  it('la société 2 ne lit jamais la journée gardée en société 1', () => {
+    const jour = '2026-12-05'
+    ecrireJournee(7, 1, jour, { titre: 'Société 1' }, MAINTENANT)
+    ecrireProjetsCache(7, 1, 'liste', { titre: 'Projets 1' })
+    expect(lireJournee(7, 2, jour)).toBeNull()
+    expect(derniereSynchro(7, 2)).toBeNull()
+    expect(lireProjetsCache(7, 2, 'liste')).toBeNull()
+    // une lecture en ligne en société 2, puis retour en 1 hors ligne : la journée de 1 est toujours là
+    ecrireJournee(7, 2, jour, { titre: 'Société 2' }, new Date('2026-12-05T16:00:00'))
+    expect(lireJournee(7, 1, jour).donnees).toEqual({ titre: 'Société 1' })
+    expect(derniereSynchro(7, 1)).toBe('15:02')
+    expect(lireProjetsCache(7, 1, 'liste').donnees).toEqual({ titre: 'Projets 1' })
+    expect(window.localStorage.getItem('taches:aujourdhui:7:1:2026-12-05')).not.toBeNull()
   })
 
   it('`taqinor:auth-logout` vide le cache et la file', async () => {
-    ecrireJournee(7, '2026-11-17', {}, MAINTENANT)
+    ecrireJournee(7, 1, '2026-11-17', {}, MAINTENANT)
     await enfilerCoche(41)
     const retirerCache = viderCacheALaDeconnexion()
     const retirer = brancherRejeu({ f: file })
     window.dispatchEvent(new Event('taqinor:auth-logout'))
     await vi.waitFor(async () => expect(await file.count()).toBe(0))
-    expect(lireJournee(7, '2026-11-17')).toBeNull()
+    expect(lireJournee(7, 1, '2026-11-17')).toBeNull()
     retirer()
     retirerCache()
   })
 
   it('le stockage refusé ne casse rien : on lit « rien »', () => {
     const espion = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('plein') })
-    expect(ecrireJournee(7, '2026-11-17', {}, MAINTENANT)).toBe(false)
+    expect(ecrireJournee(7, 1, '2026-11-17', {}, MAINTENANT)).toBe(false)
     espion.mockRestore()
     expect(viderCache()).toBe(0)
   })
@@ -289,7 +453,7 @@ describe('TCH100 — dans la coquille', () => {
   afterEach(() => { reinitialiserGestes() })
 
   it('hors ligne : « Hors ligne · dernière synchro à 15:02 » (heure du cache du compte) et « En attente d\'envoi (2) »', async () => {
-    ecrireJournee(7, '2026-11-17', {}, new Date('2026-11-17T15:02:00'))
+    ecrireJournee(7, 1, '2026-11-17', {}, new Date('2026-11-17T15:02:00'))
     enLigne(false)
     await enfilerCoche(41)
     await enfilerReport(42, REPORT)
@@ -304,6 +468,69 @@ describe('TCH100 — dans la coquille', () => {
     monter()
     await vi.waitFor(() => expect(api.terminerTache).toHaveBeenCalledWith(41, {}, { proprietaire: 7 }))
     await vi.waitFor(() => expect(screen.queryByText(/En attente d'envoi/)).toBeNull())
+  })
+
+  it('au montage, une op d\'un autre compte retirée est dite', async () => {
+    const phrase = "Une action d'un autre compte a été retirée de la file."
+    const sans = monter()
+    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Geste effectué' })).toBeNull())
+    sans.unmount()
+
+    await file.enqueue('cocher', { tacheId: 41, userId: 8, companyId: 1 })
+    monter()
+    window.dispatchEvent(new Event('online')) // les deux rejeux courent ensemble : un seul message à l'écran
+    expect(await screen.findByRole('group', { name: 'Geste effectué' })).toHaveTextContent(phrase)
+    expect(screen.getAllByRole('group', { name: 'Geste effectué' })).toHaveLength(1)
+    expect(api.terminerTache).not.toHaveBeenCalled()
+    expect(await file.count()).toBe(0)
+  })
+
+  it('un geste refusé reste dit avec son motif et s\'abandonne', async () => {
+    const motif = 'Le module Tâches n\'est pas activé pour votre rôle.'
+    api.saisieRapide.mockRejectedValue(erreurHttp(403, { detail: motif }))
+    api.planifierTache.mockRejectedValue(erreurHttp(409, {
+      detail: 'Modifiée.', code: 'conflit_version', lock_version: 5, actuel: exempleContrat('taches', 'tache'),
+    }))
+    enLigne(false)
+    await enfilerAjout([LIGNE])
+    await enfilerReport(42, REPORT)
+    enLigne(true)
+    const ligne = () => screen.queryByText(`Non envoyée : ${motif}`)
+
+    const { unmount } = monter()
+    await screen.findByRole('group', { name: 'Conflit entre appareils' })
+    await vi.waitFor(() => expect(ligne()).toBeInTheDocument())
+    expect(ligne().closest('[role="status"]')).not.toBeNull()
+    // l'op en conflit garde son bandeau, jamais une ligne « Non envoyée »
+    expect(screen.getAllByText(/^Non envoyée/)).toHaveLength(1)
+    unmount()
+
+    monter() // rechargement de l'écran : l'op marquée est relue de la file
+    await vi.waitFor(() => expect(ligne()).toBeInTheDocument())
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Abandonner' }))
+    await vi.waitFor(() => expect(ligne()).toBeNull())
+    expect((await file.pending()).map((op) => op.op_type)).toEqual(['reporter'])
+  })
+
+  it('au plus trois lignes refusées, puis « et {k} autres » ; jamais celles d\'un autre compte', async () => {
+    enLigne(false)
+    for (const [i, userId] of [7, 7, 7, 7, 7, 8].entries()) {
+      await file.enqueue('cocher', { tacheId: i, userId, companyId: 1 }, { clientOpId: `op${i}` })
+    }
+    await file.store.save((await file.store.load()).map((op) => ({ ...op, serverError: `Refus ${op.client_op_id}` })))
+    monter()
+    expect(await screen.findByText('et 2 autres')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Abandonner' })).toHaveLength(3)
+    expect(screen.queryByText('Non envoyée : Refus op5')).toBeNull()
+  })
+
+  it('un conflit dont le détail est perdu est dit en français, jamais son code', async () => {
+    enLigne(false)
+    await file.enqueue('reporter', { tacheId: 42, userId: 7, companyId: 1 }, { clientOpId: 'perdu' })
+    await file.store.save((await file.store.load()).map((op) => ({ ...op, serverError: 'conflit_version' })))
+    monter()
+    expect(await screen.findByText('Non envoyée : Modifiée sur ton autre appareil')).toBeInTheDocument()
+    expect(screen.queryByText(/conflit_version/)).toBeNull()
   })
 
   it('hors ligne, un geste marqué `data-necessite-reseau` est grisé : rien ne part, « Possible une fois connecté »', async () => {
@@ -331,7 +558,7 @@ describe('TCH100 — dans la coquille', () => {
     const bandeau = await screen.findByRole('group', { name: 'Conflit entre appareils' })
     expect(bandeau).toHaveTextContent('Modifiée sur ton autre appareil à 10:42')
     await userEvent.setup().click(within(bandeau).getByRole('button', { name: 'Garder la mienne' }))
-    await vi.waitFor(() => expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7 }))
+    await vi.waitFor(() => expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7, cle: expect.any(String) }))
     await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Conflit entre appareils' })).toBeNull())
   })
 })

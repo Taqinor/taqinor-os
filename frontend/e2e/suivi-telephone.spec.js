@@ -2,7 +2,7 @@
 // onglet des périodes (« 7 derniers jours ») s'amène à l'écran et se clique. Aucune donnée créée : les
 // onglets existent que la file soit vide ou non.
 import { expect, test as base } from '@playwright/test'
-import { ciblesFautives, simulerSuivi, testSessionFraiche as test } from './helpers'
+import { ciblesFautives, lisibilite, simulerSuivi, testSessionFraiche as test } from './helpers'
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -97,7 +97,7 @@ const coupes = (page) => page.locator('.cs-file .cs-ligne__nom, .cs-file .cs-lig
   return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'
 }).map((e) => e.textContent))
 // Les boutons dorés visibles, panneaux compris : un fond doré, ou le bouton principal de l'ERP.
-const dores = (page) => page.locator('.cs-coque').evaluate((zone) => [...zone.querySelectorAll('button, a')].filter((e) => {
+const dores = (page, zone = '.cs-coque') => page.locator(zone).first().evaluate((zone) => [...zone.querySelectorAll('button, a')].filter((e) => {
   if (!e.getClientRects().length) return false
   return /(^|\s)bg-primary(\s|$)/.test(e.className) || /gradient/.test(getComputedStyle(e).backgroundImage)
 }).map((e) => e.textContent.trim()))
@@ -124,6 +124,17 @@ base.describe('suivi : les mesures au bureau', () => {
         await poser(page)
         const rangs = await boites(page)
         expect(Math.max(...rangs.map((r) => r.hauteur)), `hauteur des lignes à ${largeur}`).toBeLessThanOrEqual(64.5)
+        // Trois couleurs de texte et deux fonds au plus par ligne, la pastille de retard à part.
+        const teintes = await lignes(page).evaluateAll((lis) => lis.map((li) => {
+          const vus = [li, ...li.querySelectorAll('*')].filter((e) => e.getClientRects().length && !e.closest('.cs-pastille, svg'))
+          const ecrit = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+          const de = (es, prop) => [...new Set(es.map((e) => getComputedStyle(e)[prop]))]
+          return { textes: de(vus.filter(ecrit), 'color'), fonds: de(vus, 'backgroundColor').filter((c) => c !== 'rgba(0, 0, 0, 0)') }
+        }))
+        for (const t of teintes) {
+          expect(t.textes.length, `couleurs de texte à ${largeur} : ${t.textes}`).toBeLessThanOrEqual(3)
+          expect(t.fonds.length, `fonds à ${largeur} : ${t.fonds}`).toBeLessThanOrEqual(2)
+        }
         if (largeur === 1440) expect(rangs.filter((r) => r.bas <= 900).length, 'lignes entières à 1440 x 900').toBeGreaterThanOrEqual(7)
         expect(await debord(page), `défilement de côté à ${largeur}`).toBeLessThanOrEqual(0)
         // Chaque colonne de gestes commence au même endroit sur toutes les lignes.
@@ -177,7 +188,7 @@ base.describe('suivi : les mesures au bureau', () => {
     expect(await corps.evaluate((e) => e.scrollTop)).toBe(avant)
     await page.goto('/crm/cockpit?vue=controle')
     const cartes = page.locator('.cs-controle__tete > *')
-    await expect(cartes).toHaveCount(3)
+    await expect(cartes).toHaveCount(4)
     const hauts = await page.locator('.cs-controle__tete .cs-nuit__nombre, .cs-controle__tete .cs-controle__nombre').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
     const boitesCartes = await cartes.evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)))
     expect(new Set(boitesCartes).size, `hauteurs des cartes ${boitesCartes}, des nombres ${hauts}`).toBe(1)
@@ -278,3 +289,223 @@ base.describe('suivi : les mesures au téléphone', () => {
   })
 })
 
+
+// ── Les deux thèmes, un seul doré, et les gestes joués jusqu'au serveur simulé. ─────────────────────────────
+const premiere = (page) => lignes(page).first()
+const duMenu = (nom) => async (page) => {
+  await premiere(page).locator('.cs-plus__bouton').click()
+  await page.getByRole('button', { name: nom, exact: true }).click()
+}
+// [nom, adresse, geste qui ouvre l'état, zone jugée]. Une fenêtre modale se juge seule : derrière elle, tout est inerte.
+const ETATS = [
+  ['file', '/crm/relances'],
+  ['ligne ouverte', '/crm/relances', (page) => premiere(page).locator('.cs-ligne__phrase').click()],
+  ['il a répondu', '/crm/relances', (page) => premiere(page).locator('.cs-geste[data-code="repondu"]').click()],
+  ['reporter', '/crm/relances', (page) => premiere(page).locator('.cs-geste[data-code="reporter"]').click()],
+  ['noter', '/crm/relances', duMenu('Noter')],
+  ['confier', '/crm/relances', duMenu('Confier')],
+  ['classer', '/crm/relances', duMenu('Classer')],
+  ['dernier geste', '/crm/relances', async (page) => {
+    await premiere(page).locator('.cs-geste[data-code="pasjoint"]').click()
+    await expect(page.getByTestId('bandeau-geste')).toContainText('Annuler')
+  }],
+  ['message', '/crm/relances', async (page) => {
+    await page.locator('.cs-file .cs-geste--wa').first().click()
+    await expect(page.getByRole('group', { name: 'Langue du message' })).toBeVisible()
+  }, '[role="dialog"]'],
+  ['déléguer', '/crm/relances', (page) => page.getByRole('button', { name: /^Déléguer/ }).first().click(), '[role="dialog"]'],
+  ['cockpit', '/crm/cockpit'],
+  ['contrôle', '/crm/cockpit?vue=controle', (page) => expect(page.getByTestId('controle-page')).toBeVisible()],
+  ['équipe', '/crm/cockpit-equipe', (page) => expect(page.getByTestId('equipe-jour-total')).toBeVisible()],
+]
+const choisirTheme = (page, theme) => page.addInitScript((t) => localStorage.setItem('taqinor-theme', t), theme)
+async function posee(page) {
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
+}
+
+for (const [nom, cadre] of [['1440', { ...bureau, viewport: { width: 1440, height: 900 } }], ['1279', { ...bureau, viewport: { width: 1279, height: 900 } }], ['390', telephone]]) {
+  base.describe(`suivi : lisible dans les deux thèmes, ${nom} px`, () => {
+    base.use(cadre)
+    base.describe.configure({ timeout: 150_000 })
+
+    for (const theme of ['light', 'dark']) {
+      base(`L5S-181 L5S-182 L5S-213 L5S-288 ${theme} : texte à 4,5 pour 1, aucun bloc blanc en sombre, un doré au plus`, async ({ page }) => {
+        await choisirTheme(page, theme)
+        for (const [etat, chemin, geste, zone = '.cs-coque'] of ETATS) {
+          await simulerSuivi(page)
+          await page.goto(chemin)
+          await expect(page.locator('.cs-coque')).toBeVisible()
+          await page.waitForLoadState('networkidle')
+          await geste?.(page)
+          await posee(page)
+          expect(await page.evaluate(() => document.documentElement.classList.contains('dark')), etat).toBe(theme === 'dark')
+          const vu = await lisibilite(page, zone)
+          expect(vu.textes, `${etat} : textes jugés`).toBeGreaterThan(3)
+          expect(vu.faibles, `${etat} : textes trop pâles`).toEqual([])
+          if (theme === 'dark') expect(vu.blancs, `${etat} : blocs blancs`).toEqual([])
+          expect((await dores(page, zone)).length, `${etat} : boutons dorés`).toBeLessThanOrEqual(1)
+          await page.unrouteAll({ behavior: 'ignoreErrors' })
+        }
+      })
+    }
+  })
+}
+
+base.describe('suivi : les gestes, joués jusqu’au serveur simulé', () => {
+  base.use({ ...bureau, viewport: { width: 1440, height: 900 }, permissions: [] })
+
+  for (const theme of ['light', 'dark']) {
+    base(`L5S-182 L5S-288 ${theme} : un refus du serveur se lit, sur la ligne et sous « Classer »`, async ({ page }) => {
+      await choisirTheme(page, theme)
+      await monter(page, '/crm/relances', { refuser: 'Refusé pour cet essai.' })
+      await premiere(page).locator('.cs-geste[data-code="pasjoint"]').click()
+      await expect(page.getByTestId('refus-ligne')).toContainText('Refusé pour cet essai.')
+      await posee(page)
+      expect((await lisibilite(page)).faibles).toEqual([])
+      await page.reload()
+      await duMenu('Classer')(page)
+      await page.getByTestId('panneau-classer').getByRole('button').first().click()
+      await expect(page.getByTestId('panneau-classer').getByRole('alert')).toContainText('Refusé pour cet essai.')
+      await posee(page)
+      expect((await lisibilite(page)).faibles).toEqual([])
+    })
+  }
+
+  base('L5S-140 la ligne ouverte : numéro groupé par deux, « Copier » met ce numéro', async ({ page, context, browserName }) => {
+    base.skip(browserName !== 'chromium', 'lire le presse-papiers demande Chromium')
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await monter(page, '/crm/relances')
+    await premiere(page).locator('.cs-ligne__phrase').click()
+    const ouverte = page.getByTestId('ligne-depliee')
+    await expect(ouverte).toContainText('05 00 00 00 01')
+    await expect(ouverte).toContainText('Étape de la fiche : Contacté')
+    await expect(ouverte).not.toContainText('Montant du devis')
+    await ouverte.getByRole('button', { name: /Copier/ }).click()
+    expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\D/g, '')).toMatch(/^(0|212)500000001$/)
+  })
+
+  base('L5S-142 « Pas joint », puis « Ouvrir le WhatsApp prêt » : deux gestes, rien ne part seul', async ({ page }) => {
+    const { ecritures } = await monter(page, '/crm/relances')
+    const id = await premiere(page).getAttribute('data-ligne')
+    await premiere(page).locator('.cs-geste[data-code="pasjoint"]').click()
+    await page.getByTestId('bandeau-geste').getByRole('button', { name: 'Ouvrir le WhatsApp prêt' }).click()
+    await expect(page.getByRole('dialog').getByRole('group', { name: 'Langue du message' })).toBeVisible()
+    expect(ecritures.filter((e) => e.includes('/relance-etapes/'))).toEqual([`POST /api/django/crm/relance-etapes/${id}/fait/`])
+    expect(page.context().pages()).toHaveLength(1)
+  })
+
+  base('L5S-145 moins d’animations : la ligne part d’un coup, la suivante est marquée et montrée', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await monter(page, '/crm/relances')
+    await page.evaluate(() => {
+      window.__mouvements = 0
+      const vrai = Element.prototype.animate
+      Element.prototype.animate = function animer(...args) { window.__mouvements += 1; return vrai.apply(this, args) }
+    })
+    const suivante = await lignes(page).nth(1).getAttribute('data-ligne')
+    const nom = (await lignes(page).nth(1).locator('.cs-ligne__nom').innerText()).trim()
+    await premiere(page).locator('.cs-geste[data-code="pasjoint"]').click()
+    await expect(page.locator(`[data-ligne="${suivante}"]`)).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByRole('region', { name: 'Prochaine action' })).toContainText(nom)
+    expect(await page.evaluate(() => window.__mouvements)).toBe(0)
+  })
+
+  base('L5S-152 reporter avec une note : elle se relit sur la ligne, au jour choisi', async ({ page }) => {
+    await monter(page, '/crm/relances')
+    const id = await premiere(page).getAttribute('data-ligne')
+    await premiere(page).locator('.cs-geste[data-code="reporter"]').click()
+    await page.getByLabel('Note', { exact: true }).fill('Voir le toit avec lui')
+    await page.getByRole('button', { name: /^Demain/ }).click()
+    await expect(lignes(page)).toHaveCount(9)
+    await page.getByRole('tab', { name: 'Demain' }).click()
+    const reportee = page.locator(`[data-ligne="${id}"]`)
+    await expect(reportee).toBeVisible()
+    await reportee.locator('.cs-ligne__phrase').click()
+    await expect(reportee).toContainText('Voir le toit avec lui')
+  })
+
+  base('L5S-164 les nombres d’une même colonne finissent au même endroit, à chasse fixe', async ({ page }) => {
+    await simulerSuivi(page)
+    for (const [chemin, repere] of [['/crm/cockpit-equipe', 'equipe-jour-total'], ['/crm/cockpit?vue=controle', 'controle-page']]) {
+      await page.goto(chemin)
+      await expect(page.getByTestId(repere)).toBeVisible()
+      if (chemin.includes('controle')) await page.getByRole('button', { name: /^Détail par étape/ }).click()
+      await posee(page)
+      const ecarts = await page.locator('.cs-coque table').evaluateAll((tables) => tables.filter((t) => t.checkVisibility()).flatMap((t, rang) => {
+        const colonnes = new Map()
+        for (const cellule of t.querySelectorAll('tbody td, tfoot td')) {
+          if (!/^\d[\d\s]*$/.test(cellule.textContent.trim())) continue
+          const marche = document.createTreeWalker(cellule, NodeFilter.SHOW_TEXT)
+          let noeud
+          while (marche.nextNode()) if (marche.currentNode.textContent.trim()) noeud = marche.currentNode
+          const texte = document.createRange()
+          texte.selectNodeContents(noeud)
+          const c = colonnes.get(cellule.cellIndex) ?? []
+          colonnes.set(cellule.cellIndex, [...c, { droite: texte.getBoundingClientRect().right, fixe: /tabular-nums/.test(getComputedStyle(noeud.parentElement).fontVariantNumeric) }])
+        }
+        return [...colonnes].map(([i, c]) => ({ nom: `table ${rang}, colonne ${i}`, n: c.length, ecart: Math.max(...c.map((x) => x.droite)) - Math.min(...c.map((x) => x.droite)), fixe: c.every((x) => x.fixe) }))
+      }))
+      expect(ecarts.filter((c) => c.n > 1).length, `${chemin} : colonnes jugées`).toBeGreaterThan(0)
+      expect(ecarts.filter((c) => c.ecart > 1 || !c.fixe), chemin).toEqual([])
+    }
+  })
+
+  base('L5S-173 trois écrans vides : trois textes, trois gestes', async ({ page }) => {
+    await monter(page, '/crm/relances')
+    // Un filtre sans résultat.
+    await page.locator('.cs-filtres button', { hasText: 'Tâches' }).click()
+    const file = page.locator('.cs-file')
+    await expect(file.getByRole('button', { name: 'Enlever le filtre' })).toBeVisible()
+    await file.getByRole('button', { name: 'Enlever le filtre' }).click()
+    await expect(lignes(page)).toHaveCount(10)
+    // Tout est fait.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    const { etapes } = await simulerSuivi(page)
+    etapes.length = 0
+    await page.goto('/crm/cockpit')
+    await expect(page.getByTestId('file-vide')).toContainText('C’est fait pour aujourd’hui')
+    await expect(page.getByTestId('file-vide').getByRole('button', { name: /^Voir demain/ })).toBeVisible()
+    // Pas arrivée : ni félicitation, ni nombre.
+    await page.route(/\/relance-etapes\/\?/, (route) => route.fulfill({ status: 503, json: {} }))
+    await page.route(/\/relance-etapes\/$/, (route) => route.fulfill({ status: 503, json: {} }))
+    await page.reload()
+    await expect(file.getByRole('button', { name: 'Réessayer' }).first()).toBeVisible()
+    await expect(file).not.toContainText('C’est fait')
+    await expect(page.locator('.cs-filtres')).not.toContainText(/\d/)
+  })
+
+  base('L5S-208 L5S-209 « Prochaine action » : nom arabe et six gestes à 400 et 358 px ; en attente, même hauteur', async ({ page }) => {
+    const { lacher } = await monter(page, '/crm/cockpit', { tenir: true })
+    const bloc = page.locator('.cs-action')
+    await expect(bloc).toHaveAttribute('aria-busy', 'true')
+    await page.evaluate(() => document.fonts.ready)
+    const attente = (await bloc.boundingBox()).height
+    lacher()
+    await expect(bloc.getByRole('button', { name: 'Appeler' }).or(bloc.getByRole('link', { name: 'Appeler' }))).toBeVisible()
+    await posee(page)
+    // Même raison sur une ligne, sans la phrase de suite (elle n'est connue qu'avec l'étape).
+    const pleine = await bloc.evaluate((e) => {
+      const suites = [...e.querySelectorAll('.cs-action__effets')]
+      suites.forEach((s) => { s.hidden = true; s.style.display = 'none' })
+      return e.getBoundingClientRect().height
+    })
+    expect(Math.abs(pleine - attente), `attente ${attente}, plein ${pleine}`).toBeLessThanOrEqual(1)
+    for (const largeur of [400, 358]) {
+      const dehors = await bloc.evaluate((e, px) => {
+        e.style.width = `${px}px`
+        e.querySelector('.cs-action__titre').innerHTML = 'Rappeler <bdi>عبد الرحمن بن عبد العزيز الإدريسي العلوي</bdi>'
+        const rangee = e.querySelector('.cs-action__suite')
+        rangee.style.setProperty('--cs-colonnes', 3)
+        while (rangee.children.length < 6) rangee.append(rangee.children[1].cloneNode(true))
+        const cadre = e.getBoundingClientRect()
+        const sortis = [...e.querySelectorAll('*')].filter((n) => {
+          const r = n.getBoundingClientRect()
+          return r.width > 0 && !n.closest('.sr-only') && (r.left < cadre.left - 0.5 || r.right > cadre.right + 0.5 || n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline')
+        }).map((n) => `${n.className} « ${n.textContent.slice(0, 30)} »`)
+        return { sortis, rangs: new Set([...rangee.children].map((g) => Math.round(g.getBoundingClientRect().top))).size, gestes: rangee.children.length }
+      }, largeur)
+      expect(dehors, `à ${largeur}`).toEqual({ sortis: [], rangs: 2, gestes: 6 })
+    }
+  })
+})

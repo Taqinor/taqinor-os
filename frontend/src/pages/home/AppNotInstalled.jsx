@@ -57,7 +57,7 @@ export default function AppNotInstalled() {
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
           {estAdmin && (
             <Button asChild>
-              <Link to="/parametres">Activer</Link>
+              <Link to="/parametres?onglet=applications">Activer</Link>
             </Button>
           )}
           <Button asChild variant="outline">

@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from apps.parametres.models import SettingsAuditLog
 from apps.parametres.models_email import (
     EMAIL_TEMPLATE_DEFAULTS,
     EmailTemplate,
@@ -115,6 +116,55 @@ class EmailTemplateApiTest(TestCase):
         # Le défaut reste exposé (bouton « réinitialiser »).
         self.assertEqual(rows2['devis']['sujet_defaut'],
                          EMAIL_TEMPLATE_DEFAULTS['devis']['sujet'])
+
+    # ── Marque « modifié » et retour au texte d'origine ─────────────────
+    def _ligne(self, cle='ticket_recu'):
+        r = self.api.get(BASE + 'effective/')
+        return next(x for x in r.data['results'] if x['cle'] == cle)
+
+    def _enregistrer(self, **ligne):
+        r = self.api.put(
+            BASE + 'bulk/', {'templates': [{'cle': 'ticket_recu', **ligne}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_la_marque_suit_le_texte_et_non_la_presence_d_une_ligne(self):
+        origine = EMAIL_TEMPLATE_DEFAULTS['ticket_recu']
+        self._enregistrer(sujet='Autre {reference}')
+        self.assertTrue(self._ligne()['personnalise'])
+        self._enregistrer(sujet=origine['sujet'], corps=origine['corps'])
+        self.assertFalse(self._ligne()['personnalise'])
+        self._enregistrer(corps_ar='مرحبا')
+        self.assertTrue(self._ligne()['personnalise'])
+
+    def test_remettre_le_texte_d_origine_efface_tout_et_se_lit_au_journal(self):
+        origine = EMAIL_TEMPLATE_DEFAULTS['ticket_recu']
+        self._enregistrer(sujet='Autre {reference}', corps='Mon texte', corps_en='Mine')
+        SettingsAuditLog.objects.all().delete()
+        self._enregistrer(reset=True)
+        ligne = self._ligne()
+        self.assertFalse(ligne['personnalise'])
+        self.assertEqual((ligne['sujet'], ligne['corps'], ligne['corps_en']),
+                         (origine['sujet'], origine['corps'], ''))
+        self.assertEqual(
+            EmailTemplate.get_template(self.company, 'ticket_recu', 'en'), origine)
+        traces = SettingsAuditLog.objects.filter(
+            company=self.company, section='emails', user=self.admin)
+        self.assertTrue(all("remis au texte d'origine" in t.field_label for t in traces))
+        anciens = ' '.join(t.old_value for t in traces)
+        self.assertIn('Mon texte', anciens)
+        self.assertIn('Mine', anciens)
+        # Une seconde remise à l'origine ne change rien et n'écrit rien.
+        avant = traces.count()
+        self._enregistrer(reset=True)
+        self.assertEqual(traces.count(), avant)
+
+    def test_remettre_a_l_origine_ne_touche_pas_une_autre_societe(self):
+        autre = _company(slug='mail-reset', nom='Autre')
+        EmailTemplate.objects.create(company=autre, cle='ticket_recu', sujet='Le sien')
+        self._enregistrer(reset=True)
+        self.assertEqual(
+            EmailTemplate.objects.get(company=autre, cle='ticket_recu').sujet, 'Le sien')
 
     def test_effective_rappel_rdv_sujet_seul(self):
         """AMSG89 — l'envoi du rappel J-1 ne lit que le sujet : la ligne

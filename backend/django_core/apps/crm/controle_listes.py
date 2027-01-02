@@ -13,6 +13,11 @@ from . import horaires, stages
 MISES_AU_FROID_JOURS = 7
 
 
+#: D-SUIVI-29 — le jour où le journal des raisons (``CHAMP_MISE_AU_FROID``) est
+#: entré en service : avant lui, une mise au Froid ne pouvait pas dire la sienne.
+JOURNAL_DES_RAISONS_DEPUIS = datetime.date(2026, 12, 28)
+
+
 #: L5S-270 — la phrase servie pour une raison que personne ne sait dire.
 RAISON_FROID_AUTRE = 'autre raison'
 #: Une clé (``Lead.ParcRaison`` ou autre code) : ni espace ni majuscule.
@@ -99,6 +104,70 @@ def _restes_d_import(responsables):
     return restes
 
 
+def _sans_etape_ouverte(company, portee, proprietaire):
+    """Les fiches de la portée sans AUCUNE étape ouverte, hors perdues, « ne
+    plus contacter » et restes d'import, avec leur responsable."""
+    from django.db.models import Exists, OuterRef
+
+    return (portee
+            .filter(perdu=False, ne_plus_contacter=False)
+            .exclude(_restes_d_import(set(proprietaire.values()) - {None}))
+            .annotate(_une_ouverte=Exists(RelanceEtape.objects.filter(
+                company=company, lead_id=OuterRef('pk'),
+                statut=RelanceEtape.Statut.A_FAIRE)))
+            .filter(_une_ouverte=False)
+            # La portée d'un rôle restreint est un `DISTINCT` : on ne lit
+            # que les colonnes servies.
+            .select_related('owner')
+            .only('id', 'nom', 'prenom', 'stage', 'owner',
+                  'owner__username', 'owner__first_name',
+                  'owner__last_name'))
+
+
+def froid_avant_regle(company, portee, proprietaire):
+    """D-SUIVI-29 — ``[(owner_id, ligne)]`` des fiches rangées au Froid AVANT
+    ``JOURNAL_DES_RAISONS_DEPUIS`` et sans raison écrite : à part de
+    ``sans_prochaine_etape`` (mêmes autres exclusions), et sans raison
+    inventée. Une fiche passée au Froid depuis n'y est jamais. UNE requête.
+
+    ``date`` : le dernier passage au Froid lu au journal, nul s'il n'y a pas
+    laissé de trace ; le plus ancien d'abord, les inconnus à la fin."""
+    from django.db.models import Exists, OuterRef, Q, Subquery
+
+    from .serializers import nom_affichable_lead, nom_affichable_responsable
+
+    regle = datetime.datetime.combine(
+        JOURNAL_DES_RAISONS_DEPUIS, datetime.time(0, 0),
+        tzinfo=horaires.CASABLANCA)
+    notes = LeadActivity.objects.filter(
+        company=company, lead_id=OuterRef('pk'))
+    passage = (notes.filter(field='stage', new_value__in=(
+                   stages.COLD, stages.STAGE_LABELS[stages.COLD]))
+               .order_by('-created_at').values('created_at')[:1])
+    leads = (_sans_etape_ouverte(company, portee, proprietaire)
+             .filter(stage=stages.COLD)
+             .filter(Q(parc_raison__isnull=True) | Q(parc_raison=''))
+             .exclude(Exists(notes.filter(field=CHAMP_MISE_AU_FROID,
+                                          new_value__gt='')))
+             .annotate(_passage=Subquery(passage))
+             .filter(Q(_passage__lt=regle)
+                     | Q(_passage__isnull=True, date_creation__lt=regle)))
+    lignes = []
+    for lead in leads:
+        jour = (lead._passage.astimezone(horaires.CASABLANCA).date()
+                if lead._passage else None)
+        lignes.append((lead.owner_id, {
+            'lead': lead.pk,
+            'lead_nom': nom_affichable_lead(lead),
+            'lead_stage': lead.stage,
+            'owner_nom': nom_affichable_responsable(lead.owner),
+            'date': jour.isoformat() if jour else None,
+        }))
+    lignes.sort(key=lambda paire: (paire[1]['date'] is None,
+                                   paire[1]['date'] or '', paire[1]['lead']))
+    return lignes
+
+
 def sans_prochaine_etape(company, portee, proprietaire, today):
     """L5S-066 — ``[(owner_id, ligne)]`` de TOUTES les fiches sans suite : sans
     aucune étape ouverte, qu'elles en aient déjà eu une ou jamais. Écartées :
@@ -107,28 +176,17 @@ def sans_prochaine_etape(company, portee, proprietaire, today):
 
     ``derniere_etape_le`` / ``depuis_jours`` (jours calendaires) sont nuls pour
     une fiche jamais placée ; le plus ancien d'abord, les inconnus à la fin."""
-    from django.db.models import Exists, OuterRef, Subquery
+    from django.db.models import OuterRef, Subquery
 
     from .serializers import nom_affichable_lead, nom_affichable_responsable
 
-    etapes = RelanceEtape.objects.filter(company=company,
-                                         lead_id=OuterRef('pk'))
-    derniere = (etapes.filter(traite_le__isnull=False)
+    derniere = (RelanceEtape.objects
+                .filter(company=company, lead_id=OuterRef('pk'),
+                        traite_le__isnull=False)
                 .order_by('-traite_le').values('traite_le')[:1])
-    leads = (portee
-             .filter(perdu=False, ne_plus_contacter=False)
+    leads = (_sans_etape_ouverte(company, portee, proprietaire)
              .exclude(_deja_decidees())
-             .exclude(_restes_d_import(set(proprietaire.values()) - {None}))
-             .annotate(_une_ouverte=Exists(etapes.filter(
-                           statut=RelanceEtape.Statut.A_FAIRE)),
-                       _derniere_etape=Subquery(derniere))
-             .filter(_une_ouverte=False)
-             # La portée d'un rôle restreint est un `DISTINCT` : on ne lit
-             # que les colonnes servies.
-             .select_related('owner')
-             .only('id', 'nom', 'prenom', 'stage', 'owner',
-                   'owner__username', 'owner__first_name',
-                   'owner__last_name'))
+             .annotate(_derniere_etape=Subquery(derniere)))
     lignes = []
     for lead in leads:
         clos = lead._derniere_etape
@@ -218,7 +276,7 @@ def periode_precedente(debut, debut_courant, sorts, contact, resultats, froids):
 #: les comptes de ``verdict.comptes``. ``PAR_PAGE`` lignes à la fois.
 EXCEPTIONS = ('en_retard', 'taches_en_attente', 'reports',
               'sans_prochaine_etape', 'premier_contact_hors_delai',
-              'standby_echus', 'mises_au_froid')
+              'standby_echus', 'mises_au_froid', 'froid_avant_regle')
 LISTES = EXCEPTIONS + SORTS
 PAR_PAGE = 50
 MESSAGE_LISTE = f'Liste inconnue. Valeurs admises : {", ".join(LISTES)}.'

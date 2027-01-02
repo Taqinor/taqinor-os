@@ -11,6 +11,9 @@ import {
 } from '../lib/fiche'
 import { reinitialiserGestes } from '../lib/gestes'
 import Fiche from './Fiche'
+import * as toast from '../../../lib/toast'
+import { memoryStore } from '../../../lib/offlineOutbox'
+import { creerFile, definirCompteFile, rejouerFile, remplacerFile } from '../horsligne/captureQueue'
 
 const api = vi.hoisted(() => ({
   lireTache: vi.fn(), modifierTache: vi.fn(), planifierTache: vi.fn(), terminerTache: vi.fn(), rouvrirTache: vi.fn(),
@@ -619,5 +622,91 @@ describe('Couture r2 — un nom de projet refusé se dit SOUS le champ Projet, s
     await user.click(await screen.findByRole('option', { name: 'Créer « Chantier »' }))
     expect(api.creerProjet).toHaveBeenCalledWith({ nom: 'Chantier' }, { erreurSousLeChamp: true })
     expect(await screen.findByText('Ce nom est trop long.')).toBeInTheDocument()
+  })
+})
+
+describe('TT-44 — « Reporter » mène au jour travaillé servi, le même que les autres voies', () => {
+  const VENDREDI = '2026-11-20'
+  const duVendredi = { ...tache, jour_prevu: VENDREDI, echeance: null, prochain_jour_ouvre: '2026-11-23' }
+  const reportee = {
+    ...ecrite,
+    tache: { ...(ecrite.tache ?? ecrite), jour_prevu: '2026-11-23', lock_version: 5 },
+    avertissements: [{ code: 'jour_non_travaille', message: 'Demain n\'est pas un jour travaillé.' }],
+    geste_id: 91,
+  }
+
+  it('un vendredi, le pied et la tuile du sélecteur disent lundi, et c\'est lundi qui part', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: duVendredi })
+    api.planifierTache.mockResolvedValue({ data: reportee })
+    monter({ aujourdhui: VENDREDI })
+    const pied = await screen.findByRole('button', { name: 'Reporter à lun. 23' })
+    await user.click(screen.getByRole('button', { name: /Quand je la fais/ }))
+    expect(screen.getByRole('radio', { name: /Reporter à lun\. 23/ })).toBeInTheDocument()
+    await user.click(pied)
+    await waitFor(() => expect(api.planifierTache).toHaveBeenCalledWith(20, expect.objectContaining({ jour_prevu: '2026-11-23' })))
+  })
+
+  it('après « Annuler » le report, la phrase du jour non travaillé n\'est plus là', async () => {
+    const user = userEvent.setup()
+    api.lireTache.mockResolvedValue({ data: duVendredi })
+    api.planifierTache.mockResolvedValue({ data: reportee })
+    monter({ aujourdhui: VENDREDI })
+    await user.click(await screen.findByRole('button', { name: 'Reporter à lun. 23' }))
+    expect(await screen.findByText('Demain n\'est pas un jour travaillé.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByText('Demain n\'est pas un jour travaillé.')).not.toBeInTheDocument())
+  })
+
+  it('sans le jour servi (lecture ancienne), aucun « Reporter » inventé', async () => {
+    const { prochain_jour_ouvre: _absent, ...ancienne } = duVendredi
+    api.lireTache.mockResolvedValue({ data: ancienne })
+    monter({ aujourdhui: VENDREDI })
+    await screen.findByRole('textbox', { name: 'Ajouter un point' })
+    expect(screen.queryByRole('button', { name: /^Reporter à/ })).not.toBeInTheDocument()
+  })
+})
+
+const coupure = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+
+describe('TT-58 — cocher quand le réseau manque, depuis la fiche', () => {
+  let file
+  beforeEach(() => {
+    file = creerFile({ store: memoryStore() })
+    remplacerFile(file)
+    definirCompteFile(42, 7)
+  })
+  afterEach(() => { remplacerFile(null); definirCompteFile(null) })
+
+  const cocher = async () => {
+    const user = userEvent.setup()
+    monter()
+    await screen.findByRole('textbox', { name: 'Titre' })
+    await user.click(screen.getByRole('button', { name: 'Fait' }))
+  }
+
+  it('la coche part dans la file, la tâche est montrée faite, un seul message ; rejeu : une seule requête', async () => {
+    api.terminerTache.mockRejectedValueOnce(coupure())
+    await cocher()
+    await waitFor(async () => expect(await file.pending()).toHaveLength(1))
+    expect(await screen.findByRole('button', { name: 'Rouvrir' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Geste effectué' })).toHaveTextContent('Partira dès le retour du réseau')
+    expect(api.terminerTache.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
+
+    api.terminerTache.mockClear()
+    await rejouerFile(file)
+    await rejouerFile(file)
+    expect(api.terminerTache).toHaveBeenCalledTimes(1)
+    expect(await file.pending()).toHaveLength(0)
+  })
+
+  it('un refus du serveur garde son message et rien n\'est mis en file', async () => {
+    const toasts = vi.spyOn(toast, 'toastError')
+    api.terminerTache.mockRejectedValueOnce(erreurHttp({ detail: 'Refusé par le serveur.' }, 403))
+    await cocher()
+    await waitFor(() => expect(toasts).toHaveBeenCalledWith('Refusé par le serveur.'))
+    expect(await file.pending()).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Fait' })).toBeInTheDocument()
+    toasts.mockRestore()
   })
 })

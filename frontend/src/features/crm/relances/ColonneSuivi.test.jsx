@@ -563,11 +563,43 @@ describe('La pièce Contrôle en page entière', () => {
   })
 
   describe('Contrôle en page entière : les gestes des lignes', () => {
-    it('chaque ligne de chaque liste montrée porte au moins un geste', async () => {
+    it('chaque ligne de chaque liste montrée porte au moins un geste, sauf celles à lire seulement (D-SUIVI-29)', async () => {
       const page = await monterPage()
-      const rangs = within(page).getAllByTestId('controle-exception-ligne')
+      const aLire = screen.getByTestId('controle-avant-regle')
+      const rangs = within(page).getAllByTestId('controle-exception-ligne').filter((r) => !aLire.contains(r))
       expect(rangs.length).toBeGreaterThan(3)
       for (const r of rangs) expect(within(r).getAllByRole('button').length).toBeGreaterThan(0)
+    })
+
+    it('D-SUIVI-29 « Rangées avant la règle » : à part, son total, sa liste entière, aucun geste ni raison inventée', async () => {
+      const LIGNE = BASE.exceptions.froid_avant_regle.lignes[0]
+      const fiches = Array.from({ length: 12 }, (_, i) => ({ ...LIGNE, lead: 800 + i, lead_nom: `Ancienne ${i}`, date: i === 1 ? null : '2026-09-03' }))
+      const total = { ...DONNEES, exceptions: { ...DONNEES.exceptions, froid_avant_regle: { total: 12, lignes: fiches.slice(0, 10) } } }
+      crmApi.getControleSuivi.mockImplementation(({ liste }) => Promise.resolve({
+        data: liste ? { ...total, liste: { cle: liste, page: 1, par_page: 50, total: 12, lignes: fiches } } : total,
+      }))
+      await monterPage()
+      const zone = screen.getByTestId('controle-avant-regle')
+      expect(zone).toHaveTextContent('Rangées avant la règle12 fiches')
+      const rangs = within(zone).getAllByTestId('controle-exception-ligne')
+      expect(rangs).toHaveLength(10)
+      expect(rangs[0]).toHaveTextContent(`Ancienne 0au Froid depuis le 03/09 · Responsable : ${LIGNE.owner_nom}`)
+      expect(rangs[1]).toHaveTextContent('date du passage au Froid inconnue')
+      for (const r of rangs) {
+        expect(within(r).queryByRole('button')).toBeNull()
+        expect(r).not.toHaveTextContent(/raison/i)
+      }
+      // Ni un point à voir, ni une fiche sans suite.
+      expect(screen.getByTestId('controle-carte-sans-suite')).toHaveTextContent('1 fiche')
+      fireEvent.click(bouton(zone, 'Voir la suite (encore 2 lignes)'))
+      await waitFor(() => expect(within(zone).getAllByTestId('controle-exception-ligne')).toHaveLength(12))
+      expect(listesLues()).toEqual([expect.objectContaining({ liste: 'froid_avant_regle', page: 1 })])
+    })
+
+    it('D-SUIVI-29 sans fiche rangée avant la règle : pas de ligne', async () => {
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, froid_avant_regle: { total: 0, lignes: [] } } }
+      await monterPage()
+      expect(screen.queryByTestId('controle-avant-regle')).toBeNull()
     })
 
     it('« Reprendre » envoie le canal `reprise` et la ligne part sans attendre la relecture', async () => {
@@ -683,6 +715,14 @@ describe('La pièce Contrôle en page entière', () => {
         expect(screen.getByTestId(`controle-sort-${cle}`)).toHaveTextContent(`période d’avant : ${comptes[cle]}`)
       }
       expect(screen.getByTestId('controle-carte-froid')).toHaveTextContent('Les 7 jours d’avant : 5.')
+    })
+
+    it('L5S-161 quatre cartes en tête : les retards, puis trois nombres servis', async () => {
+      const servie = DONNEES.exceptions.premier_contact_hors_delai
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, premier_contact_hors_delai: { ...servie, total: 4 } } }
+      await monterPage()
+      expect(screen.getByTestId('controle-nuit').parentElement.children).toHaveLength(4)
+      expect(screen.getByTestId('controle-carte-premier-contact')).toHaveTextContent('Premier contact hors délai4 fiches')
     })
 
     it('sans période d’avant servie : rien d’inventé', async () => {

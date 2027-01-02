@@ -36,13 +36,15 @@ from apps.crm import controle_listes as cl
 from apps.crm import controle_suivi as cs
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import suite_touche as st
-from apps.crm.cadence_reperes import journaliser_mise_au_froid
+from apps.crm.cadence_reperes import (
+    RAISON_FROID_REVEILS, journaliser_mise_au_froid)
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
 from apps.roles.models import Role
 from apps.crm.tests_cockpit_controle import URL, _JeuDesListes, _jour
 from apps.crm.tests_cockpit_controle import _Base as _BaseControle
+from apps.crm.tests_cockpit_controle import _a as _instant
 
 User = get_user_model()
 
@@ -380,7 +382,7 @@ class BudgetDesListesTests(_JeuDesListes):
                 self.assertGreater(grosse[cle][2], pleine[cle][2])
                 # Mesuré : une page d'étapes lit ses lignes en une requête de
                 # plus que les listes d'exceptions, déjà lues pour le nombre.
-                attendu = 39 if cle in cl.SORTS else 38
+                attendu = 40 if cle in cl.SORTS else 39
                 self.assertEqual((pleine[cle][0], grosse[cle][0]),
                                  (attendu, attendu))
 
@@ -762,3 +764,76 @@ class DateDOrigineTests(_BaseControle):
         [ligne] = resp.data['liste']['lignes']
         self.assertEqual((ligne['nb_reports'], ligne['prevu_au_depart']),
                          (0, _jour(-3).isoformat()))
+
+
+class FroidAvantRegleTests(_BaseControle):
+    """D-SUIVI-29 — les fiches rangées au Froid sans raison écrite avant le
+    28/12/2026 : à part, jamais « sans suite », sans raison inventée."""
+
+    def _passe_au_froid(self, quand, **champs):
+        lead = self._lead(stage=stages.COLD, **champs)
+        note = LeadActivity.objects.create(
+            company=self.company, lead=lead, user=self.acteur,
+            kind=LeadActivity.Kind.MODIFICATION, field='stage',
+            old_value=stages.STAGE_LABELS[stages.CONTACTED],
+            new_value=stages.STAGE_LABELS[stages.COLD])
+        LeadActivity.objects.filter(pk=note.pk).update(created_at=quand)
+        return lead
+
+    def _exceptions(self, **kw):
+        return self._controle(**kw)['exceptions']
+
+    def test_servies_a_part_et_jamais_sans_suite(self):
+        recente = self._passe_au_froid(_instant(_jour(-3)))
+        ancienne = self._passe_au_froid(_instant(_jour(-20)))
+        muette = self._lead(stage=stages.COLD)
+        oubliee = self._lead()
+        exceptions = self._exceptions()
+        bloc = exceptions['froid_avant_regle']
+        self.assertEqual(bloc['total'], 3)
+        self.assertEqual(
+            [(x['lead'], x['date']) for x in bloc['lignes']],
+            [(ancienne.pk, _jour(-20).isoformat()),
+             (recente.pk, _jour(-3).isoformat()), (muette.pk, None)])
+        self.assertTrue(all('raison' not in x for x in bloc['lignes']))
+        self.assertEqual(
+            [x['lead'] for x in exceptions['sans_prochaine_etape']['lignes']],
+            [oubliee.pk])
+        self.assertEqual(exceptions['mises_au_froid']['total'], 0)
+
+    def test_ce_qui_n_y_est_pas(self):
+        avec_raison = self._passe_au_froid(_instant(_jour(-3)))
+        journaliser_mise_au_froid(avec_raison, RAISON_FROID_REVEILS)
+        self._passe_au_froid(_instant(_jour(-3)), parc_raison='budget')
+        self._passe_au_froid(_instant(_jour(-3)), perdu=True)
+        self._passe_au_froid(_instant(_jour(-3)), ne_plus_contacter=True)
+        self._etape(self._passe_au_froid(_instant(_jour(-3))), _jour(2))
+        self.assertEqual(self._exceptions()['froid_avant_regle']['total'], 0)
+
+    def test_la_regle_commence_le_28_decembre(self):
+        veille = self._passe_au_froid(
+            _instant(datetime.date(2026, 12, 27), 23, 59))
+        self._passe_au_froid(_instant(datetime.date(2026, 12, 28), 0))
+        self.assertEqual(
+            [x['lead'] for x in
+             self._exceptions()['froid_avant_regle']['lignes']], [veille.pk])
+
+    def test_elle_ne_pese_sur_aucun_niveau_et_s_ouvre(self):
+        avant = self._controle()['verdict']['niveau']
+        lead = self._passe_au_froid(_instant(_jour(-3)))
+        servi = self._controle(ouverte=('froid_avant_regle', 1))
+        self.assertEqual(servi['verdict']['niveau'], avant)
+        self.assertEqual(
+            (servi['liste']['total'],
+             [x['lead'] for x in servi['liste']['lignes']]), (1, [lead.pk]))
+
+    def test_une_autre_societe_ne_voit_rien(self):
+        self._passe_au_froid(_instant(_jour(-3)))
+        autre = Company.objects.create(
+            nom=f'Froid autre {self.n}', slug=f'froid-autre-{self.n}')
+        voisin = User.objects.create_user(
+            username=f'froid-{self.n}-voisin', password='x',
+            role_legacy='responsable', company=autre)
+        controle = cs.controle_suivi(autre, voisin)
+        self.assertEqual(
+            controle['exceptions']['froid_avant_regle']['total'], 0)

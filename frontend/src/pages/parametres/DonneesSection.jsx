@@ -26,6 +26,7 @@ import { SectionTitle } from './peComponents'
 import { useConfirmDialog } from '../../ui/confirm'
 import { frErrChamps } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
+import useBrouillonGarde from './useBrouillonGarde'
 
 const frErr = (err, fallback = 'Une erreur est survenue. Réessayez.') => frErrChamps(err, fallback)
 
@@ -85,7 +86,14 @@ function InventaireSessions() {
   }
 
   const annuler = async (s) => {
-    if (!(await confirmerAction({ title: `Annuler la session ${s.reference} ?` }))) return
+    // TP-43 — la fenêtre nomme l'acte (jamais le « Confirmer » par défaut).
+    const accord = await confirmerAction({
+      title: `Annuler la session ${s.reference} ?`,
+      description: 'Le stock ne change pas. Une session annulée ne peut plus être validée.',
+      confirmLabel: 'Annuler la session',
+      cancelLabel: 'Garder la session',
+    })
+    if (!accord) return
     setBusyId(s.id); setError(null); setInfo(null)
     try {
       await stockApi.annulerInventaireSession(s.id)
@@ -119,7 +127,7 @@ function InventaireSessions() {
         <EmptyState icon={ClipboardCheck} title="Aucune session d'inventaire"
                     description="Les sessions de comptage physique apparaîtront ici." />
       ) : (
-        <TableauLignes enveloppe="overflow-x-auto rounded-lg border border-border" className="w-full min-w-[32rem] text-sm"
+        <TableauLignes enveloppe="pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[32rem] text-sm"
           tete={(
             <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -293,7 +301,7 @@ function KitExplosion() {
         revisions.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">Ce kit n&apos;a aucune révision enregistrée.</p>
         ) : (
-          <TableauLignes enveloppe="mt-2 overflow-x-auto rounded-lg border border-border" className="w-full min-w-[26rem] text-sm"
+          <TableauLignes enveloppe="mt-2 pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[26rem] text-sm"
             tete={(
               <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -336,7 +344,7 @@ function KitExplosion() {
         lignes.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">Ce kit n&apos;a aucun composant.</p>
         ) : (
-          <TableauLignes enveloppe="mt-3 overflow-x-auto rounded-lg border border-border" className="w-full min-w-[30rem] text-sm"
+          <TableauLignes enveloppe="mt-3 pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[30rem] text-sm"
             tete={(
               <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -440,6 +448,8 @@ function FichesTechniques() {
   const [vals, setVals] = useState({})
   const [pdfFile, setPdfFile] = useState(null)
   const [busy, setBusy] = useState(false)
+  const recaler = useBrouillonGarde(
+    [produitId, typeFiche, vals, Boolean(pdfFile)], { depuisLeDepart: true })
 
   const load = () => {
     toutesLesPages((p) => stockApi.getFichesTechniques(undefined, p))
@@ -470,6 +480,7 @@ function FichesTechniques() {
     setEditingId(null); setPdfActuelUrl(null)
     setProduitId(''); setTypeFiche(''); setVals({}); setPdfFile(null)
     setError(null)
+    recaler()
   }
 
   const commencerEdition = (f) => {
@@ -486,6 +497,7 @@ function FichesTechniques() {
     v.serrage_source = f.serrage_source || ''
     if (f.ond_phases != null) v.ond_phases = String(f.ond_phases)
     setVals(v); setPdfFile(null); setError(null)
+    recaler()
   }
 
   const buildPayload = () => {
@@ -529,7 +541,12 @@ function FichesTechniques() {
   }
 
   const supprimer = async (f) => {
-    if (!(await confirmerSuppression({ title: `Supprimer la fiche de « ${f.produit_nom} » ?` }))) return
+    const accord = await confirmerSuppression({
+      title: `Supprimer la fiche de « ${f.produit_nom} » ?`,
+      description: 'La fiche, ses valeurs et son PDF seront supprimés définitivement.',
+      confirmLabel: 'Supprimer la fiche',
+    })
+    if (!accord) return
     setError(null)
     try {
       await stockApi.deleteFicheTechnique(f.id)
@@ -560,7 +577,7 @@ function FichesTechniques() {
         <EmptyState icon={FileText} title="Aucune fiche technique"
                     description="Ajoutez-en une pour un produit ci-dessous." />
       ) : (
-        <TableauLignes enveloppe="overflow-x-auto rounded-lg border border-border" className="w-full min-w-[36rem] text-sm"
+        <TableauLignes enveloppe="pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[36rem] text-sm"
           tete={(
             <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -759,8 +776,8 @@ function RemplacementComposant() {
       <p className="mb-3.5 text-[11.5px] text-muted-foreground">
         Remplace un produit par un autre dans toutes les nomenclatures
         (kits stock et kits de pré-assemblage). Prévisualisez d&apos;abord les
-        kits impactés, puis confirmez : l&apos;application est atomique et
-        chaque kit modifié garde une révision de sa composition.
+        kits touchés, puis remplacez : tout change en une fois et chaque kit
+        modifié garde une révision de sa composition.
       </p>
 
       <div className="flex flex-wrap items-end gap-2">
@@ -807,7 +824,7 @@ function RemplacementComposant() {
           </p>
         ) : (
           <div className="mt-3">
-            <TableauLignes enveloppe="overflow-x-auto rounded-lg border border-border" className="w-full min-w-[28rem] text-sm"
+            <TableauLignes enveloppe="pe-grand-tableau rounded-lg border border-border" className="w-full min-w-[28rem] text-sm"
               tete={(
                 <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -829,7 +846,7 @@ function RemplacementComposant() {
             </TableauLignes>
             <div className="mt-2 flex items-center gap-2">
               <Button type="button" loading={busy} onClick={confirmer}>
-                Confirmer le remplacement ({preview.nb_total} kit{preview.nb_total > 1 ? 's' : ''})
+                Remplacer le composant dans {preview.nb_total} kit{preview.nb_total > 1 ? 's' : ''}
               </Button>
               <Button type="button" variant="outline" onClick={() => setPreview(null)}>Annuler</Button>
             </div>
@@ -853,7 +870,6 @@ export default function DonneesSection() {
     <div className="flex flex-col gap-4">
       <InventaireSessions />
       <KitExplosion />
-      <RemplacementComposant />
       <FichesTechniques />
 
       {/* Export / sauvegarde : surface existante (page dédiée). */}
@@ -870,6 +886,15 @@ export default function DonneesSection() {
           <ExternalLink className="size-3.5" aria-hidden="true" />
         </Button>
       </CarteContenu>
+
+      {/* TP-43 — les gestes qui écrasent beaucoup de données : en bas, à part. */}
+      <section aria-labelledby="donnees-gestes-a-risque"
+               className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
+        <h3 id="donnees-gestes-a-risque" className="text-sm font-semibold text-destructive">
+          Gestes à risque
+        </h3>
+        <RemplacementComposant />
+      </section>
     </div>
   )
 }

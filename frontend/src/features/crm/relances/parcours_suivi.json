@@ -37,6 +37,10 @@
       "label": "Numéro invalide", "outcome": "non_joint", "note": "Numéro invalide", "junk": "Numéro invalide", "groupe": "pas_joint",
       "precision": "L’étape est close « non joint » avec la note « Numéro invalide ». Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic."
     },
+    "pas_sur_whatsapp": {
+      "label": "Pas sur WhatsApp", "outcome": "non_joint", "note": "Pas sur WhatsApp",
+      "precision": "L’étape est close « non joint » avec la note « Pas sur WhatsApp ». Le numéro peut encore s’appeler."
+    },
     "bloque": {
       "label": "A bloqué / signalé", "outcome": "non_joint", "note": "A bloqué / signalé", "junk": "Jamais répondu", "groupe": "pas_joint",
       "precision": "L’étape est close « non joint » avec la note « A bloqué / signalé ». Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic."
@@ -307,7 +311,8 @@
         { "modele": "attente_accord", "effet": "Étiquette de la raison de l’attente (« Attend un accord (DPA / banque) » pour l’administration), puis la veille de « Plus tard » : cette même touche revient à la date convenue.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "question_prix", "effet": "La prise de contact s’arrête, le dossier passe « Contacté ». Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
-        { "modele": "numero_invalide", "label": "Numéro invalide / pas sur WhatsApp", "rang": "autre", "effet": "Le numéro n’existe pas ou n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "numero_invalide", "rang": "autre", "effet": "Le numéro n’existe pas : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "pas_sur_whatsapp", "rang": "autre", "effet": "Le numéro existe mais n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Pas sur WhatsApp ».", "suite": { "type": "barreau_suivant" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
     },
@@ -527,7 +532,8 @@
         { "modele": "devis_modifie", "effet": "Étape « Préparer le devis modifié » pour demain.", "suite": { "type": "etape", "cle": "devis_modifie", "jour": "demain" } },
         { "modele": "decision_famille", "effet": "Étiquette « Décision à plusieurs » ; touche suivante programmée. Sur la dernière touche du suivi : l’étiquette, puis « Décider la suite » pour demain.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "derniere_touche", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } }] },
         { "modele": "decision_proprietaire", "effet": "Étiquette « Décision à plusieurs » (propriétaire à joindre) ; touche suivante programmée. Sur la dernière touche du suivi : l’étiquette, puis « Décider la suite » pour demain.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "derniere_touche", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } }] },
-        { "modele": "numero_invalide", "label": "Numéro invalide / pas sur WhatsApp", "rang": "autre", "effet": "Le numéro n’existe pas ou n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "numero_invalide", "rang": "autre", "effet": "Le numéro n’existe pas : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "pas_sur_whatsapp", "rang": "autre", "effet": "Le numéro existe mais n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Pas sur WhatsApp ».", "suite": { "type": "barreau_suivant" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
     },
@@ -654,7 +660,8 @@
         { "modele": "attente_accord", "effet": "Étiquette de la raison de l’attente (« Attend un accord (DPA / banque) » pour l’administration), puis la veille de « Plus tard » : ce même réveil revient à la date convenue.", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "question_prix", "effet": "Le dossier sort du Froid, les réveils restants sont annulés. Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "effet": "Les réveils s’arrêtent ; le dossier reste au Froid.", "suite": { "type": "fin", "etat": "froid" } },
-        { "modele": "numero_invalide", "label": "Numéro invalide / pas sur WhatsApp", "rang": "autre", "effet": "Le numéro n’existe pas ou n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "numero_invalide", "rang": "autre", "effet": "Le numéro n’existe pas : comme « Pas de réponse », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "barreau_suivant" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "pas_sur_whatsapp", "rang": "autre", "effet": "Le numéro existe mais n’est pas sur WhatsApp : comme « Pas de réponse », avec la note « Pas sur WhatsApp ».", "suite": { "type": "barreau_suivant" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ]
     },
@@ -671,7 +678,8 @@
         { "modele": "rappel", "effet": "L’étape reste ouverte, déplacée à la date choisie (sur un barreau de l’ancien plan : la touche suivante est programmée à cette date).", "suite": { "type": "meme_etape", "jour": "date_choisie" } },
         { "modele": "question_prix", "effet": "Étape « Question de prix — préparer l’appel du fondateur » pour demain ; aucune offre n’est envoyée avant sa décision.", "suite": { "type": "etape", "id_etape": "question_prix", "jour": "demain" } },
         { "modele": "refus", "label": "Client refuse", "effet": "Toutes les relances s’arrêtent ; étape « Décider la suite ».", "suite": { "type": "etape", "cle": "decider_suite", "jour": "demain" } },
-        { "modele": "numero_invalide", "label": "Numéro invalide / pas sur WhatsApp", "rang": "autre", "masquee_si": "touche_appel", "effet": "Sur un message : le numéro n’existe pas ou n’est pas sur WhatsApp. Comme « Fait — passer à la suite », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "reprise" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "numero_invalide", "rang": "autre", "masquee_si": "touche_appel", "effet": "Sur un message : le numéro n’existe pas. Comme « Fait — passer à la suite », avec la note « Numéro invalide ». Case cochée : le lead passe Perdu (motif junk) et tout s’arrête.", "suite": { "type": "reprise" }, "variantes": [{ "contexte": "perdu_junk", "suite": { "type": "fin", "etat": "perdu" } }] },
+        { "modele": "pas_sur_whatsapp", "rang": "autre", "masquee_si": "touche_appel", "effet": "Sur un message : le numéro existe mais n’est pas sur WhatsApp. Comme « Fait — passer à la suite », avec la note « Pas sur WhatsApp ».", "suite": { "type": "reprise" } },
         { "modele": "ne_plus_contacter", "effet": "Tout s’arrête définitivement.", "suite": { "type": "fin", "etat": "ne_plus_contacter" } }
       ],
       "reponses_appel": [

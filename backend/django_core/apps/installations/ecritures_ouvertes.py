@@ -78,8 +78,7 @@ def _peut_joindre(installation, user):
     if not la_route_accepte(_vue_de_la_route('attachment-detail'), 'create', user):
         return False
     try:
-        resolve_target('installations.installation', installation.pk,
-                       user.company, user=user, ecriture=True)
+        resolve_target('installations.installation', installation.pk, user.company, user=user)
     except ValueError:
         return False
     return True
