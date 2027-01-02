@@ -1,5 +1,5 @@
 /* Pièces communes aux pages publiques du SAV (/suivi/:token, /e/:token). */
-import { Button } from '../../ui'
+import { Button } from '../../ui/Button'
 import { useT } from '../../features/lien/langueLien'
 import { BOUTON, CARTE } from './pagePublique'
 

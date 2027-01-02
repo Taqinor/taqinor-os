@@ -1,7 +1,7 @@
 /* L5 SAV — D2 / XS-F2 : ce que la page publique de suivi dit d'une demande :
    l'attente en clair, la prochaine date, les étapes et comment nous joindre.
    Tout vient du serveur ; ce qui est inconnu n'est pas affiché. */
-import { Button } from '../../ui'
+import { Button } from '../../ui/Button'
 import { formatDate } from '../../lib/format'
 import { useT } from '../../features/lien/langueLien'
 import { BOUTON, CARTE, NOMS } from './pagePublique'
