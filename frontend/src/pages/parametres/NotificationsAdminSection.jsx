@@ -118,7 +118,7 @@ function RoutingRulesPanel() {
           <Label>Notification</Label>
           <Select value={form.event_type}
                   onValueChange={(v) => setForm((f) => ({ ...f, event_type: v }))}>
-            <SelectTrigger className="w-64 max-sm:w-full" aria-label="Notification"><SelectValue placeholder="Choisir une notification" /></SelectTrigger>
+            <SelectTrigger className="min-h-11 w-64 max-sm:w-full" aria-label="Notification"><SelectValue placeholder="Choisir une notification" /></SelectTrigger>
             <SelectContent>
               {routables.map((p) => (
                 <SelectItem key={p.event_type} value={p.event_type}>{p.event_label}</SelectItem>

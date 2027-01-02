@@ -35,7 +35,7 @@ ouverte par la commerciale visée, suivi relu. Ni débordement ni erreur. Captur
 |---|---|
 | D1 | « Modifier » sur un brouillon. Une annonce publiée ne se modifie plus (refusé aussi par le serveur) : on la remplace |
 | D2 | « Qui a lu » sur une lecture obligatoire publiée : les noms de ceux qui ont lu, de ceux qui manquent |
-| D3 | « Publier à 6 personnes ? » ; le nombre compte l'auteur, qui n'est pas prévenu de sa propre annonce |
+| D3 | « Publier à 6 personnes ? » : ceux qui seront prévenus, sans l'auteur |
 | D4 | Un jour de publication ; elle part à 8 h. Aujourd'hui après 8 h est refusé : « Publier » le fait tout de suite |
 | D5 | Un dernier jour, facultatif ; passé ce jour, elle ne se publie plus et sort de la liste |
 | D7 | « Qui reçoit quoi » vise un niveau d'accès, un rôle de la société ou une personne (migration 0096) |

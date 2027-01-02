@@ -66,7 +66,7 @@ from .reglages import regler
 from .silence import adresse_push
 from .services import (
     acknowledge_annonce, annonce_compliance_report, annonce_recipients,
-    annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce,
+    annonces_adressees, appareil_connu, cibles_d_annonce, classer_annonce, lecteurs_attendus,
     _is_email_configured, merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
@@ -856,9 +856,9 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='nombre-destinataires',
             permission_classes=[IsAdminRole])
     def nombre_destinataires(self, request, pk=None):
-        """Combien de personnes la publication viserait maintenant."""
-        return Response(
-            {'nombre': annonce_recipients(self.get_object()).count()})
+        """Combien de personnes la publication préviendrait : sans l'auteur,
+        le même compte que « Ont lu » et « N'ont pas lu »."""
+        return Response({'nombre': len(lecteurs_attendus(self.get_object()))})
 
     # ── XKB6 — Accusé de lecture obligatoire + rapport de conformité ────────
 

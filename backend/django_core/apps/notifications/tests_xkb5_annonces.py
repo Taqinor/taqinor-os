@@ -386,6 +386,10 @@ class CorrectionDeBrouillonTests(TestCase):
         annonce = Annonce.objects.create(company=self.company, titre='Combien')
         url = f'{self.URL}{annonce.pk}/nombre-destinataires/'
         self.assertEqual(self.api.get(url).data, {'nombre': 2})
+        # L'auteur n'est pas prévenu de sa propre annonce.
+        Annonce.objects.filter(pk=annonce.pk).update(
+            auteur=User.objects.get(username='corrige_collegue'))
+        self.assertEqual(self.api.get(url).data, {'nombre': 1})
         autre = Annonce.objects.create(company=ailleurs, titre='Autre')
         self.assertEqual(self.api.get(
             f'{self.URL}{autre.pk}/nombre-destinataires/').status_code, 404)
