@@ -18,6 +18,7 @@ CLAUDE.md — les lectures cross-app passent par les selectors de l'app cible).
 """
 from django.utils import timezone
 
+from .messages_client import CHAMP_TRACE
 from .models import (
     ContratMaintenance, Equipement, EquipeMaintenance, KbArticle, Ticket,
     TicketActivity, TicketSatisfaction,
@@ -1773,13 +1774,12 @@ def taux_resolution_premier_contact(company, *, date_debut=None,
         qs = qs.filter(date_creation__date__lte=date_fin)
 
     clotures = list(qs.filter(statut=Ticket.Statut.CLOTURE)
-                    .only('id', 'reference', 'reopen_count',
-                          'technicien_responsable_id')
+                    .only('id', 'reference', 'reopen_count', 'technicien_responsable_id')
                     .order_by('reference', 'id'))
     nb_periode = qs.count()
 
     echanges = dict(
-        TicketActivity.objects
+        TicketActivity.objects.exclude(field=CHAMP_TRACE)  # brouillons : pas un échange
         .filter(ticket_id__in=[t.pk for t in clotures],
                 kind__in=FCR_KINDS_ECHANGE)
         .values('ticket_id')
@@ -1792,8 +1792,7 @@ def taux_resolution_premier_contact(company, *, date_debut=None,
     for ticket in clotures:
         nb_echanges = echanges.get(ticket.pk, 0)
         reouvert = (ticket.reopen_count or 0) > 0
-        trop_d_echanges = nb_echanges > FCR_ECHANGES_MAX
-        fcr = not reouvert and not trop_d_echanges
+        fcr = not reouvert and nb_echanges <= FCR_ECHANGES_MAX
         if fcr:
             nb_fcr += 1
             motif = ''

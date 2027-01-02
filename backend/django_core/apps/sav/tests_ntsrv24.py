@@ -84,6 +84,13 @@ class NTSRV24FcrTest(TestCase):
         data = taux_resolution_premier_contact(self.company)
         self.assertEqual(data['nb_fcr'], 1)
 
+    def test_brouillon_whatsapp_ouvert_n_est_pas_un_echange(self):
+        from apps.sav.messages_client import tracer_ouverture
+        ticket = self._ticket(echanges=2)
+        tracer_ouverture(ticket, self.admin, 'recue', 'Bonjour')
+        data = taux_resolution_premier_contact(self.company)
+        self.assertEqual(data['nb_fcr'], 1)
+
     def test_cumul_des_deux_defauts_compte_une_seule_exclusion(self):
         self._ticket(reopen=1, echanges=5)
         data = taux_resolution_premier_contact(self.company)

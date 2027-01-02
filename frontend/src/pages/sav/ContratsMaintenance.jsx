@@ -37,6 +37,8 @@ import {
   DataTable,
   toast,
 } from '../../ui'
+import { FileMessages } from '../../components/sav/MessageClient'
+import { messageRdv } from '../../components/sav/messagesRendezVous'
 import { ErreurChargement, ErreurFormulaire, OptionsChantier, SqueletteListe } from './SavCommun'
 
 const PERIODES = [
@@ -284,6 +286,7 @@ export function Component() {
   const [tourneeDate, setTourneeDate] = useState('')
   const [tourneeTechnicien, setTourneeTechnicien] = useState('')
   const [tourneeBusy, setTourneeBusy] = useState(false)
+  const [aPrevenir, setAPrevenir] = useState([]) // D18 — un par un, jamais en rafale.
   const [users, setUsers] = useState([]) // technicien assignable (best-effort, réservé admin)
 
   // WIR231 — Rentabilité par contrat (XSAV18) : revenu/coût/marge, triés par
@@ -344,6 +347,8 @@ export function Component() {
         technicien_id: (peutReassigner && tourneeTechnicien) || null,
       })
       toast.success('Tournée planifiée.')
+      setAPrevenir(tournee.filter((t) => tourneeSelected.has(t.id))
+        .map((t) => messageRdv(t, t.date_tournee, tourneeDate)).filter(Boolean))
       setTourneeSelected(new Set())
       loadTournee()
     } catch (e) {
@@ -969,6 +974,7 @@ export function Component() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <FileMessages messages={aPrevenir} setMessages={setAPrevenir} />
       </div>
     </TooltipProvider>
   )
