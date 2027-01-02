@@ -416,7 +416,8 @@ contexte)` (§1.6, appelle `deriver_heure`, `deriver_rappel`) · `analyser` (orc
   28/03) ; + n ans bornés.
 - Au-delà de `date_fin` → `None` et `actif = False`. `fin_apres` = N (PT-14) : la série s'arrête de même quand elle a N occurrences vivantes depuis `date_debut`, sautées comprises (rouvrir ou annuler retire la suivante, donc rend la fois). Posé dans la fiche, N compte celle-ci et les suivantes : `date_debut` devient l'occurrence ouverte (PT-15). Une seule occurrence ouverte (invariant 5) ; une manquée reste
   seule. Sauter = occurrence `annule` + suivante. Modifier la règle vaut pour la suivante ; `appliquer_a_l_ouverte`
-  recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
+  recale l'ouverte sur la première date ≥ J ; `suivre_l_ouverte` (PT-18) fait l'inverse. L'HEURE passe à la suivante ;
+  changée, l'écran demande : « celle-ci seulement » écrit `heure_serie`, que les suivantes gardent jusqu'à un « toutes ». Arrêter = `actif = False`. Rouvrir supprime (`record=False`) la suivante
   née si sa `lock_version` n'a pas bougé.
 - **« Celle-ci seulement » / « Toutes les suivantes » (PT-18)** : déplacer une occurrence ne touche jamais la règle ;
   l'écran demande ensuite, seulement si le nouveau jour n'est pas déjà un jour de la série (jamais pour une routine,

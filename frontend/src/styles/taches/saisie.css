@@ -455,7 +455,7 @@
 .tch .atrier-bandeau .bandeau-titre { margin: 5px 0 0; }
 .tch .atrier-bandeau .tri-gestes { margin: 2px 0 0; }
 
-/* PT-18 — « Déplacer aussi les suivantes ? » : deux réponses de même poids, l'une sous l'autre (pouce) */
+/* PT-18 — « Changer aussi les suivantes ? » : deux réponses de même poids, l'une sous l'autre (pouce) */
 .tch .question-serie { display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
 .tch .question-serie p { margin: 0; overflow-wrap: anywhere; }
 .tch .question-serie-choix { display: flex; flex-direction: column; gap: 8px; }

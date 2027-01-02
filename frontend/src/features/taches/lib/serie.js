@@ -4,11 +4,13 @@ import { annulerGeste, modifierRecurrence } from '../../../api/tachesApi'
 import { frenchError } from '../../../lib/frenchError'
 import { signalerEcrite } from './fiche'
 import { fermerToast, proposerAnnuler } from './gestes'
+import { heureDite } from './textes'
 
 /* ============================================================================
-   PT-18 — « Celle-ci seulement » / « Toutes les suivantes » : une occurrence d'une série vient de changer de jour (le
+   PT-18 — « Celle-ci seulement » / « Toutes les suivantes » : une occurrence d'une série vient de changer de jour ou d'heure (le
    serveur l'a déplacée, elle seule) ; si ce jour n'est pas déjà un jour de la série, la question se pose UNE fois, dans
-   la feuille que la coquille monte (`QuestionSerie`). Fermer la feuille = celle-ci seulement : rien de plus ne part.
+   la feuille que la coquille monte (`QuestionSerie`). Fermer la feuille = celle-ci seulement. L'heure, elle, passe d'elle-même
+   à la suivante : « celle-ci seulement » écrit donc l'heure que la série garde (`heure_serie`, '' = sans heure).
    Jamais depuis « Reporter » (rattraper n'est pas changer l'habitude) ni sans réseau.
    ========================================================================== */
 
@@ -39,12 +41,16 @@ function dansLaSerie(regle, iso) {
   return quantieme(iso) === (regle.jour_du_mois ?? quantieme(regle.date_debut))
 }
 
-/** La série de `tache` (TACHE rendue par le serveur) a-t-elle une question à poser, partie du jour `avant` ? */
+const heureDe = (tache) => (tache?.heure_debut ?? '').slice(0, 5)
+
+/** Ce que la série de `tache` (TACHE rendue par le serveur) demande, partie de `avant` (`{ jour_prevu, heure_debut }`) :
+ *  `{ jour, heure }`, ou `null` quand il n'y a rien à demander. */
 export function serieADemander(tache, avant) {
   const regle = tache?.recurrence
-  if (!regle?.id || !regle.actif || !tache.jour_prevu || !tache.occurrence_du) return false
-  if (tache.jour_prevu === avant || tache.jour_prevu === tache.occurrence_du) return false
-  return !dansLaSerie(regle, tache.jour_prevu)
+  if (!regle?.id || !regle.actif || !tache.jour_prevu || !tache.occurrence_du) return null
+  const jour = tache.jour_prevu !== avant.jour_prevu && tache.jour_prevu !== tache.occurrence_du && !dansLaSerie(regle, tache.jour_prevu)
+  const heure = heureDe(tache) !== heureDe(avant) && heureDe(tache) !== (regle.heure_serie ?? null)
+  return jour || heure ? { jour, heure } : null
 }
 
 /**
@@ -52,25 +58,38 @@ export function serieADemander(tache, avant) {
  * `toast` = celui du déplacement (`{ message, onAnnuler }`) ; `apres(data)` : l'écran prend la réponse du serveur.
  */
 export function demanderSerie({ tache, avant, toast, apres }) {
-  if (!serieADemander(tache, avant)) return false
+  const change = serieADemander(tache, avant)
+  if (!change) return false
   fermerToast()
-  poser({ tache, toast, apres })
+  poser({ tache, change, heureAvant: heureDe(avant), toast, apres })
   return true
 }
 
-/** La réponse : `toutes` → la règle suit ; son « Annuler » remet la règle PUIS le jour. */
+/** Ce qui part au serveur pour cette réponse ; vide : la règle dit déjà cela. */
+function corpsDeLaReponse({ tache, change, heureAvant }, toutes) {
+  const fixee = tache.recurrence.heure_serie ?? null
+  if (toutes) return { ...(change.jour ? { suivre_l_ouverte: true } : {}), ...(change.heure && fixee !== null ? { heure_serie: null } : {}) }
+  return change.heure && fixee === null ? { heure_serie: heureAvant } : {}
+}
+
+/** La réponse : `toutes` → la règle suit ; « Annuler » remet la règle PUIS le jour et l'heure. */
 export async function repondreSerie(toutes) {
   const posee = question
   if (!posee) return
   poser(null)
-  const { tache, toast, apres } = posee
-  if (!toutes) { proposerAnnuler(toast); return }
+  const { tache, change, toast, apres } = posee
+  const corps = corpsDeLaReponse(posee, toutes)
   try {
-    const { data } = await modifierRecurrence(tache.recurrence.id, { suivre_l_ouverte: true })
-    apres?.(data)
-    signalerEcrite(data?.tache ?? null)
+    let data = null
+    if (Object.keys(corps).length) {
+      data = (await modifierRecurrence(tache.recurrence.id, corps)).data
+      apres?.(data)
+      signalerEcrite(data?.tache ?? null)
+    }
+    const libelle = (data?.tache ?? tache).recurrence.libelle
+    const heure = change.heure && heureDe(tache) ? ` à ${heureDite(tache.heure_debut)}` : ''
     proposerAnnuler({
-      message: `Toutes les suivantes aussi : ${data?.tache?.recurrence?.libelle ?? 'série déplacée'}`,
+      message: toutes ? `Toutes les suivantes aussi : ${libelle}${heure}` : toast.message,
       onAnnuler: async () => {
         if (data?.geste_id) await annulerGeste(data.geste_id)
         await toast.onAnnuler?.()

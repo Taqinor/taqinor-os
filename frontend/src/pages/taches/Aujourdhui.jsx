@@ -756,7 +756,7 @@ export default function Aujourdhui() {
         patcher(cle, (it) => ({ ...it, lock_version: data.tache?.lock_version ?? it.lock_version }))
         if (!geste.annule) poserProgression(data.progression) // `tache_ecrite.progression` : la progression suit sans relire la journée
         // PT-18 — un jour CHOISI (jamais « Reporter ») demande si la série suit
-        if (serie && !geste.annule) demanderSerie({ tache: data.tache, avant: item.jour_prevu, toast: annonce })
+        if (serie && !geste.annule) demanderSerie({ tache: data.tache, avant: item, toast: annonce })
       }, (err) => {
         if (geste.annule) return
         oter()

@@ -574,11 +574,17 @@ def _poser_statut(t, statut, maintenant, ops, *, clos_par_erp=''):
                if getattr(t, champ) != valeur)
 
 
+def _heure_de_la_suivante(t):
+    """L'heure de l'occurrence close, sauf si « celle-ci seulement » a fixé celle de la série (`heure_serie`)."""
+    fixee = t.recurrence.heure_serie
+    return t.heure_debut if fixee is None else (datetime.time.fromisoformat(fixee) if fixee else None)
+
+
 def _ligne_de_la_suivante(t, jour, etiquettes, checklist):
     return {'titre': t.titre, 'notes': t.notes, 'priorite': t.priorite, 'jalon': t.jalon,
             'confidentiel': t.confidentiel, 'estimation_minutes': t.estimation_minutes,
             'projet_id': t.projet_id, 'section_id': t.section_id, 'jour_prevu': jour,
-            'heure_debut': t.heure_debut, 'recurrence': t.recurrence_id, 'occurrence_du': jour,
+            'heure_debut': _heure_de_la_suivante(t), 'recurrence': t.recurrence_id, 'occurrence_du': jour,
             'etiquettes': etiquettes, 'checklist': checklist}
 
 
@@ -1099,7 +1105,8 @@ def _suivre_l_ouverte(user, ouverte, regle, ops):
 def modifier_regle(user, regle_id, donnees, *, aujourdhui=None):
     """`PATCH recurrences/{id}/` : modifie la règle (elle vaut pour la SUIVANTE), l'arrête (`actif: false`)
     ou, avec `appliquer_a_l_ouverte`, recale l'occurrence ouverte → `ResultatEcriture` de la série ;
-    `suivre_l_ouverte` (PT-18) fait l'inverse : la règle prend le jour de l'occurrence ouverte."""
+    `suivre_l_ouverte` (PT-18) fait l'inverse : la règle prend le jour de l'occurrence ouverte ;
+    `heure_serie` fixe l'heure des suivantes (`null` : elles prennent celle de l'occurrence close)."""
     aujourdhui = aujourdhui or timezone.localdate()
     with transaction.atomic():
         regle = _regle_du_compte(user, regle_id, verrou=True)
@@ -1113,6 +1120,9 @@ def modifier_regle(user, regle_id, donnees, *, aujourdhui=None):
         ops = []
         if donnees.get('suivre_l_ouverte') and ouverte is not None:
             _suivre_l_ouverte(user, ouverte, regle, ops)
+        if 'heure_serie' in donnees and regle.heure_serie != donnees['heure_serie']:
+            ancienne, regle.heure_serie = regle.heure_serie, donnees['heure_serie']
+            ops.append(op_champ('regle_recurrence', regle, 'heure_serie', ancienne))
         regle.save()
         if donnees.get('appliquer_a_l_ouverte') and ouverte is not None:
             _recaler_l_ouverte(user, ouverte, regle, aujourdhui, ops)

@@ -255,6 +255,7 @@ Contrainte `taches_etiqt_uniq` (company, tache, etiquette).
 | `date_debut` | `DateField` | — | s2 |
 | `date_fin` | `DateField` | `null` | s2 |
 | `fin_apres` | `PositiveSmallIntegerField` | `null` | « 5 fois » : 1-999 occurrences depuis `date_debut` (PT-14, migration 0003) |
+| `heure_serie` | `CharField(5)` | `null` | heure gardée par les suivantes après « celle-ci seulement » ; `''` = sans heure ; `null` = celle de l'occurrence close (migration 0004) |
 | `actif` | `BooleanField` | `True` | « Arrêter » = `False` |
 
 ### 2.8 `PlanJour` (`TenantModel`) — compteurs du jour, SANS aucun titre
@@ -649,7 +650,7 @@ Opérations : `{"op":"champ","objet","id","champ","avant","apres"}` · `{"op":"c
 | `reglages_rythme` | mode, palier, palier_source, bloc_debut, refus_montee, blocs_a_sauter, baisse_refusee, essai_restant, tenir_reference, tenir_fixee_le, tenir_silence_jusquau, pauses_sollicitations |
 | `suggestion_tache` | statut, tache, decidee_le |
 | `incitation_coach` | reponse, repondu_le |
-| `regle_recurrence` | jours_semaine, jour_du_mois, rang_dans_mois, date_debut, fin_apres (« toutes les suivantes », PT-18) |
+| `regle_recurrence` | jours_semaine, jour_du_mois, rang_dans_mois, date_debut, fin_apres, heure_serie (« toutes les suivantes », PT-18) |
 
 Jamais : `proprietaire`, `company`, `parent`, `content_type`/`object_id` bruts, `activite_origine`, `client_id`,
 `source`, `lock_version`, `JetonAcces`, « Tout effacer ». Sans `geste_id` (pas d'Annuler) : jetons, `vu/`,

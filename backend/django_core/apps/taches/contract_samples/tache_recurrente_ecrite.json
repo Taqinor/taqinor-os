@@ -206,6 +206,7 @@
         "date_debut": "2026-11-17",
         "date_fin": null,
         "fin_apres": null,
+        "heure_serie": null,
         "actif": true,
         "libelle": "chaque lundi"
       },

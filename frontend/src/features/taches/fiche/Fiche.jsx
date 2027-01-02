@@ -530,7 +530,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
   }
 
   const planifier = async (quand) => {
-    const avant = tache.jour_prevu
+    const avant = tache
     const r = await ecrire((lock) => planifierOuEnfiler({ ...tache, id }, quand, lock, aujourdhui), 'quand')
     if (!r || r.data?.enFile) return
     const toast = toastDe(quand.quelque_jour ? 'Plus tard' : `Prévue ${jourCourt(quand.jour_prevu, aujourdhui) || 'sans jour'}`, r.geste)
