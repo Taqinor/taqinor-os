@@ -56,7 +56,7 @@ export function MotDePasse({ sobre = false }) {
           icon={<><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>}
         />
         {!sobre && (
-          <p className="mb-4 text-[11.5px] text-muted-foreground">
+          <p className="mb-4 text-[13px] text-muted-foreground">
             Choisissez un mot de passe fort et unique. Si un administrateur vous a
             demandé de le changer, faites-le ici.
           </p>
@@ -75,25 +75,25 @@ export function MotDePasse({ sobre = false }) {
 
         <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
           <div>
-            <label htmlFor="mdp-actuel" className="mb-1 block text-[11px] text-muted-foreground">Mot de passe actuel</label>
+            <label htmlFor="mdp-actuel" className="mb-1 block text-sm font-medium text-foreground">Mot de passe actuel</label>
             <Input id="mdp-actuel" type="password" value={current}
                    onChange={e => setCurrent(e.target.value)}
                    autoComplete="current-password" />
           </div>
           <div>
-            <label htmlFor="mdp-nouveau" className="mb-1 block text-[11px] text-muted-foreground">Nouveau mot de passe</label>
+            <label htmlFor="mdp-nouveau" className="mb-1 block text-sm font-medium text-foreground">Nouveau mot de passe</label>
             <Input id="mdp-nouveau" type="password" value={next}
                    onChange={e => setNext(e.target.value)}
                    autoComplete="new-password" />
           </div>
           <div>
-            <label htmlFor="mdp-confirmation" className="mb-1 block text-[11px] text-muted-foreground">Confirmer le nouveau mot de passe</label>
+            <label htmlFor="mdp-confirmation" className="mb-1 block text-sm font-medium text-foreground">Confirmer le nouveau mot de passe</label>
             <Input id="mdp-confirmation" type="password" value={confirm}
                    onChange={e => setConfirm(e.target.value)}
                    autoComplete="new-password" />
           </div>
           {sobre && (
-            <p className="text-[11.5px] text-muted-foreground">Vos autres appareils seront déconnectés.</p>
+            <p className="text-[13px] text-muted-foreground">Vos autres appareils seront déconnectés.</p>
           )}
           <div>
             <Button type="submit" loading={busy} className={sobre ? 'w-full' : undefined}
@@ -188,11 +188,11 @@ export function DoubleAuthentification({ sobre = false, children }) {
           icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></>}
         />
         {sobre ? (
-          <p className="mb-3 text-[12px] text-muted-foreground">
+          <p className="mb-3 text-[13px] text-muted-foreground">
             Un code en plus du mot de passe. {enabled ? 'Activée.' : 'Non activée.'}
           </p>
         ) : (
-          <p className="mb-4 text-[11.5px] text-muted-foreground">
+          <p className="mb-4 text-[13px] text-muted-foreground">
             Renforce la sécurité de votre compte en demandant, à chaque connexion,
             un code à 6 chiffres généré par une application d'authentification
             (Google Authenticator, Authy, etc.). Cette protection est
@@ -240,17 +240,17 @@ export function DoubleAuthentification({ sobre = false, children }) {
         {enabled && !recovery && (
           <div className="rounded-lg border border-border p-3">
             {remaining > 0 && (
-              <p className="mb-2 text-[11.5px] text-muted-foreground">
+              <p className="mb-2 text-[13px] text-muted-foreground">
                 {remaining} code(s) de secours restant(s).
               </p>
             )}
-            <p className="mb-2 text-[11.5px] text-muted-foreground">
+            <p className="mb-2 text-[13px] text-muted-foreground">
               Pour désactiver la double vérification, fournissez un code de
               votre application (ou votre mot de passe).
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <div className="mb-1 text-[11px] text-muted-foreground">Code à 6 chiffres</div>
+                <div className="mb-1 text-sm font-medium text-foreground">Code à 6 chiffres</div>
                 <Input
                   value={disableCode}
                   onChange={e => setDisableCode(e.target.value)}
@@ -261,9 +261,9 @@ export function DoubleAuthentification({ sobre = false, children }) {
                   className="w-32 font-mono"
                 />
               </div>
-              <span className="pb-2 text-[11px] text-muted-foreground">ou</span>
+              <span className="pb-2 text-[13px] text-muted-foreground">ou</span>
               <div>
-                <div className="mb-1 text-[11px] text-muted-foreground">Mot de passe</div>
+                <div className="mb-1 text-sm font-medium text-foreground">Mot de passe</div>
                 <Input
                   type="password"
                   value={disablePwd}
