@@ -162,6 +162,12 @@ def _record(webhook, event, payload, *, status, response_status, error):
     return enregistrement
 
 
+#: L'essai lancé depuis Paramètres : hors du catalogue des évènements.
+EVENEMENT_ESSAI = 'webhook.test'
+#: Écrit dans l'historique ; n'est pas une panne de la cible (``webhook_health``).
+COUPURE_ROLE = "Coupé : abonnement retiré, ou le rôle de son auteur ne permet plus cet évènement."
+
+
 def _send(webhook, event, payload, extra_headers=None):
     """Effectue UNE tentative HTTP signée. Retourne
     ``(outcome, response_status, error)`` avec ``outcome`` ∈
@@ -174,9 +180,10 @@ def _send(webhook, event, payload, extra_headers=None):
     en-têtes standards (ex. ``X-Taqinor-Delivery-Attempt`` posé par les
     reprises programmées `retry.py`) — jamais utilisé par l'envoi original.
     """
-    # REP-1 — envoi déjà en file, reprise ou rejeu : le rôle de l'auteur se relit ici.
-    if event in (webhook.events or []) and not webhook.subscribes_to(event):
-        return 'blocked', None, "Coupé : le rôle de l'auteur ne permet plus cet évènement."
+    # REP-1 — envoi déjà en file, reprise ou rejeu : l'abonnement et le rôle de
+    # l'auteur se relisent ici. L'essai depuis l'écran ne porte aucune donnée.
+    if event != EVENEMENT_ESSAI and not webhook.subscribes_to(event):
+        return 'blocked', None, COUPURE_ROLE
     # ERR46 — garde-fou anti-SSRF AU MOMENT de la livraison (defense-in-depth) :
     # même si une URL interne a été stockée avant, ou si le DNS a été ré-pointé
     # (rebinding), on ne POST jamais vers un hôte interne.

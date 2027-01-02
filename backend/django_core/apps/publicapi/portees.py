@@ -148,7 +148,8 @@ PORTEES_TOUS_DOSSIERS = frozenset({
 })
 #: … et les évènements qui partent pour tout dossier (le stock n'a pas d'auteur).
 PREFIXES_TOUS_DOSSIERS = frozenset(
-    {'lead', 'devis', 'facture', 'paiement', 'chantier', 'intervention', 'ticket', 'calepinage'})
+    {'lead', 'devis', 'facture', 'paiement', 'chantier', 'intervention', 'ticket', 'calepinage',
+     'langue_changed'})
 # Même règle pour l'abonnement webhook : préfixe d'évènement → codes de ce qu'il porte.
 CODE_DE_PREFIXE_EVENEMENT = {
     'lead': ('crm_voir', 'client_pii_voir'), 'devis': ('ventes_voir', 'prix_vente_voir'),
@@ -156,5 +157,5 @@ CODE_DE_PREFIXE_EVENEMENT = {
     'paiement': ('ventes_voir', 'prix_vente_voir'), 'chantier': 'installation_voir',
     'intervention': 'installation_voir', 'ticket': 'sav_voir',
     'stock': 'stock_voir', 'livraison': 'stock_voir',
-    'calepinage': 'calepinage_voir',
+    'calepinage': 'calepinage_voir', 'langue_changed': 'crm_voir',
 }

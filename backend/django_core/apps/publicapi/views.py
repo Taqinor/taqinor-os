@@ -551,19 +551,35 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
-        # APUB52 — PATCH/PUT : même refus par évènement que `create`.
-        if 'events' in serializer.validated_data and (refus := portees_non_detenues(
-                self.request.user, events=serializer.validated_data['events'] or [])):
-            raise ValidationError(refus)
+        # APUB52 — PATCH/PUT : même refus par évènement que `create`. REP-1 — et
+        # dès que le geste change ce qui part, ou vers où. Couper reste permis.
+        avant, apres = serializer.instance, serializer.validated_data
+        if ('events' in apres or any(c in apres and apres[c] != getattr(avant, c)
+                                     for c in ('target_url', 'filtres'))
+                or (apres.get('enabled') and not avant.enabled)):
+            self._exiger_evenements(apres.get('events', avant.events))
         serializer.save()
+
+    def _exiger_evenements(self, events):
+        if refus := portees_non_detenues(self.request.user, events=events or []):
+            raise ValidationError(refus)
+
+    def _sans_contenu_non_detenu(self, lignes):
+        """REP-1 — l'historique d'un évènement que le lecteur n'a pas le droit de
+        lire garde sa date et son résultat, jamais son contenu."""
+        caches = {e for e in {ligne['event'] for ligne in lignes}
+                  if portees_non_detenues(self.request.user, events=[e])}
+        for ligne in lignes:
+            if ligne['event'] in caches:
+                ligne['payload'] = {}
+        return lignes
 
     @extend_schema(request=WebhookSerializer,
                    responses={201: WebhookSecretSerializer})
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if refus := portees_non_detenues(request.user, events=serializer.validated_data.get('events') or []):
-            raise ValidationError(refus)
+        self._exiger_evenements(serializer.validated_data.get('events'))
         self.perform_create(serializer)
         data = serializer.data
         # Le secret en clair n'est disponible QU'ICI, à la création.
@@ -577,6 +593,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
     def rotate_secret(self, request, pk=None):
         """Régénère le secret du webhook ; renvoie le nouveau une seule fois."""
         instance = self.get_object()
+        self._exiger_evenements(instance.events)
         instance.secret = Webhook.generate_secret()
         instance.save(update_fields=['secret'])
         data = WebhookSerializer(instance).data
@@ -594,6 +611,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         désactivation (raison + horodatage). Toujours scopé société via
         ``get_object()``."""
         instance = self.get_object()  # lève 404 si mauvaise société
+        self._exiger_evenements(instance.events)
         from .webhook_health import reactiver_webhook
         reactiver_webhook(instance, user=request.user)
         return Response(WebhookSerializer(instance).data)
@@ -609,7 +627,8 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         qs = WebhookDelivery.objects.filter(
             webhook=instance, company=request.user.company
         ).order_by('-created_at')[:50]
-        return Response(WebhookDeliverySerializer(qs, many=True).data)
+        return Response(self._sans_contenu_non_detenu(
+            WebhookDeliverySerializer(qs, many=True).data))
 
     def _deliveries_avec_archive(self, request, instance):
         """NTPLT38 — ``?archive=1`` : UNION livraisons vives +
@@ -621,16 +640,16 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         def _vif(r):
             d = dict(WebhookDeliverySerializer(r).data)
             d['archive'] = False
-            return d
+            return self._sans_contenu_non_detenu([d])[0]
 
         def _froid(r):
-            return {
+            return self._sans_contenu_non_detenu([{
                 'id': r.original_id, 'webhook': r.webhook_id,
                 'event': r.event, 'payload': r.payload, 'status': r.status,
                 'response_status': r.response_status, 'error': r.error,
                 'created_at': r.created_at, 'idempotency_key': None,
                 'archive': True,
-            }
+            }])[0]
 
         return reponse_union_archive(
             request,
@@ -667,6 +686,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
                 {"detail": "Livraison introuvable."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        self._exiger_evenements([original.event])
         # Réutilise la fonction de livraison existante (signature HMAC incluse).
         delivery_service._deliver_one(webhook, original.event, original.payload)
         # Renvoie le dernier enregistrement créé pour ce webhook (la nouvelle tentative).
@@ -691,7 +711,7 @@ class WebhookViewSet(_CompanyScopedMixin, viewsets.ModelViewSet):
         Toujours company-scoped.
         """
         webhook = self.get_object()  # lève 404 si mauvaise société
-        test_event = 'webhook.test'
+        test_event = delivery_service.EVENEMENT_ESSAI
         test_payload = {
             'event': test_event,
             'webhook_id': webhook.id,

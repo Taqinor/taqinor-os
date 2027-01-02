@@ -115,6 +115,14 @@ class Ntapi11WebhookAutoDisableTests(TestCase):
         self.assertTrue(self.webhook.enabled)
 
     # ── Idempotence, réglages, réactivation ───────────────────────────────
+    def test_une_coupure_par_le_role_n_est_pas_une_panne(self):
+        """REP-1 — rien n'est parti vers la cible : elle n'est pas morte."""
+        from .delivery import COUPURE_ROLE
+        for _ in range(3):
+            self._livraison(WebhookDelivery.Statut.FAILED)
+        WebhookDelivery.objects.filter(webhook=self.webhook).update(error=COUPURE_ROLE)
+        self.assertFalse(webhook_health.evaluer_sante(self.webhook))
+
     def test_deuxieme_evaluation_ne_renotifie_pas(self):
         for _ in range(3):
             self._livraison(WebhookDelivery.Statut.FAILED)

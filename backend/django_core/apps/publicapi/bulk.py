@@ -63,6 +63,21 @@ def _export_registry():
     }
 
 
+def _cle_coupee(job):
+    """REP-1 — la clé qui a demandé ce job l'ouvrirait-elle encore ? Relu au
+    départ du traitement : un job en file ne survit pas à une clé coupée. Clé
+    supprimée : coupée aussi."""
+    from .plafond import portees_actives
+    from .portees import EXPORT_SCOPE_BY_ENTITY, IMPORT_SCOPE_BY_ENTITY
+    portees = EXPORT_SCOPE_BY_ENTITY if job.type == BulkJob.TYPE_EXPORT else IMPORT_SCOPE_BY_ENTITY
+    cle = job.api_key
+    return (cle is None or not cle.enabled or cle.coupee or cle.est_expiree
+            or portees.get(job.entite) not in portees_actives(cle))
+
+
+MESSAGE_CLE_COUPEE = "La clé qui a demandé ce travail ne l'ouvre plus : rien n'a été traité."
+
+
 # ── NTAPI14 — Export ─────────────────────────────────────────────────────────
 
 def create_export_job(*, company, api_key, entite, fmt='csv', filtres=None):
@@ -120,6 +135,8 @@ def run_export_job(job_id, *, batch_size=DEFAULT_BATCH_SIZE):
         return
     if job.statut == BulkJob.STATUT_TERMINE:
         return  # déjà terminé : un rejeu (ex. tâche dupliquée) est un no-op
+    if _cle_coupee(job):
+        return job.marquer_echec(MESSAGE_CLE_COUPEE)
 
     viewset_cls = _export_registry().get(job.entite)
     if viewset_cls is None:
@@ -344,6 +361,8 @@ def run_import_job(job_id, *, batch_size=DEFAULT_BATCH_SIZE):
         return
     if job.statut == BulkJob.STATUT_TERMINE:
         return
+    if _cle_coupee(job):
+        return job.marquer_echec(MESSAGE_CLE_COUPEE)
 
     params = job.params or {}
     source_key = params.get('source_file_key')

@@ -274,6 +274,8 @@ class CleDUnCompteDesactiveTest(TestCase):
                 envoi.return_value.status_code = 200
                 recharge = Webhook.objects.get(pk=hook.pk)
                 envoyes = [_send(recharge, e, {})[0] == 'success' for e in hook.events]
+                self.assertEqual(_send(recharge, 'devis.accepted', {})[0], 'blocked')  # non abonné
+                self.assertEqual(_send(recharge, 'webhook.test', {})[0], 'success')  # l'essai, sans donnée
             self.assertEqual(lus, envoyes)
             return envoyes
 
@@ -298,6 +300,39 @@ class CleDUnCompteDesactiveTest(TestCase):
             role=self._role('Directeur', DIRECTEUR_PERMISSIONS, est_systeme=True))
         Webhook.objects.filter(pk=hook.pk).update(created_by=directeur)
         self.assertEqual(etat(), [True, True])  # celui d'un Directeur
+
+    def test_rep1_l_abonnement_d_un_autre_ne_se_detourne_pas(self):
+        """Qui n'a pas le droit de lire l'évènement ne change ni sa destination,
+        ni son secret, ni son arrêt ; il le renomme ou le coupe."""
+        from .models import Webhook, WebhookDelivery
+        hook = Webhook.objects.create(
+            company=self.co, created_by=self.admin, label='site', secret='s',
+            target_url='https://exemple.ma/recevoir', events=['lead.created'])
+        livree = WebhookDelivery.objects.create(
+            company=self.co, webhook=hook, event='lead.created', payload={'telephone': '0600'}, status='success')
+        simple = _session(User.objects.create_user(
+            username='tr07-simple', password='x', company=self.co, role_legacy='responsable',
+            role=self._role('Intégrations seules', ['users_voir', 'integrations_gerer'])))
+        url = f'/api/django/publicapi/webhooks/{hook.pk}/'
+        corps = {'label': 'x', 'target_url': 'https://ailleurs.ma/x', 'enabled': True}
+        with mock.patch('apps.publicapi.serializers.validate_webhook_target_url', side_effect=lambda v: v), \
+                mock.patch('apps.publicapi.delivery._send', return_value=('success', 200, '')) as envoi:
+            for geste, adresse, donnees in (
+                    ('patch', '', {'target_url': corps['target_url']}), ('put', '', corps),
+                    ('patch', '', {'filtres': {'lead.created': {'id__gte': 1}}}),
+                    ('post', 'rotate_secret/', {}), ('post', 'reactiver/', {}),
+                    ('post', f'deliveries/{livree.pk}/replay/', {})):
+                with self.subTest(geste=geste, adresse=adresse, donnees=list(donnees)):
+                    self.assertEqual(getattr(simple, geste)(
+                        url + adresse, donnees, format='json').status_code, 400)
+            self.assertFalse(envoi.called)
+            for donnees, attendu in (({'label': 'renommé'}, 200), ({'enabled': False}, 200), ({'enabled': True}, 400)):
+                self.assertEqual(simple.patch(url, donnees, format='json').status_code, attendu, donnees)
+            for archive in ('', '?archive=1'):
+                self.assertNotIn('0600', simple.get(f'{url}deliveries/{archive}').content.decode())
+                self.assertIn('0600', _session(self.admin).get(f'{url}deliveries/{archive}').content.decode())
+            self.assertEqual(_session(self.admin).patch(
+                url, {'target_url': corps['target_url']}, format='json').status_code, 200)
 
     def test_rep1_un_role_dont_on_retire_un_droit(self):
         """Le rôle de l'auteur change, pas son compte : même effet aussitôt."""
