@@ -44,6 +44,9 @@ from core.champs_stricts import EntierStrict
 from core.parametres_requete import choix_ou_400
 from core.texte_libre import ignores
 
+from core.conflit_etat import ConflitEtat
+
+from .journal_lisible import NOMS_CHAMPS, libelle_import
 from .models import CompanyProfile, MessageTemplate, SettingsAuditLog
 from .models_documents import DEVIS_TEXT_KEYS, DocumentTemplates
 from .models_email import EmailTemplate
@@ -258,28 +261,6 @@ def _ignorer(quoi, nom):
     _montrer('ignore', f'{quoi} « {nom or "sans nom"} » : non reconnu')
 
 
-#: Noms de champ montrés en français à l'aperçu.
-_MOTS = {
-    'corps_fr': 'texte français', 'corps_darija': 'texte darija',
-    'corps_en': 'texte anglais', 'corps_ar': 'texte arabe',
-    'sujet': 'objet', 'corps': 'texte', 'sujet_en': 'objet anglais',
-    'sujet_ar': 'objet arabe', 'libelle': 'libellé', 'actif': 'en service',
-    'enabled': 'en service', 'trigger_type': 'déclencheur',
-    'trigger_config': 'réglage du déclencheur', 'action_type': 'action',
-    'action_config': "réglage de l'action",
-    'requires_approval': 'accord demandé',
-    'approval_threshold': "seuil d'accord",
-}
-
-
-def _libelle_montre(field_label):
-    libelle = field_label.removesuffix(' — créé').removesuffix(' — créée')
-    tete, sep, champ = libelle.partition(' — ')
-    if not sep:
-        return tete
-    return f'{tete} : {_MOTS.get(champ, champ.replace("_", " "))}'
-
-
 _LISTES = {
     'roles': 'Rôles', 'message_templates': 'Modèles de message',
     'email_templates': "Modèles d'e-mail", 'statuts': 'Statuts',
@@ -298,7 +279,7 @@ def _lieu(champ):
     if reste:
         from .views_profile import _PROFILE_AUDIT_FIELDS
         morceaux.append(_PROFILE_AUDIT_FIELDS.get(
-            reste, _MOTS.get(reste, reste.replace('_', ' '))))
+            reste, NOMS_CHAMPS.get(reste, reste.replace('_', ' '))))
     return ', '.join(morceaux)
 
 
@@ -326,7 +307,7 @@ def _log_config_import_change(company, user, field, field_label, old, new,
         return
     _JOURNAL.get().effets.append([field, str(old), str(new)])
     if montre:
-        _montrer('cree' if cree else 'change', _libelle_montre(field_label))
+        _montrer('cree' if cree else 'change', libelle_import(field_label))
     SettingsAuditLog.log_change(
         company=company, user=user, section='config_import',
         field=field, field_label=field_label, old=old, new=new)
@@ -476,8 +457,8 @@ def _import_message_templates(company, rows, overwrite, user=None):
                 refuse = True
                 _refuser({
                     f'message_templates[{i}].{champ}': [
-                        f'Placeholder non supporté : {", ".join(inconnus)}. '
-                        f'Placeholders autorisés : '
+                        f'Mot entre accolades non reconnu : {", ".join(inconnus)}. '
+                        f'Mots possibles : '
                         f'{" ".join(placeholders_autorises(cle)) or "aucun"}.']})
         if refuse:
             continue
@@ -547,9 +528,9 @@ def _import_email_templates(company, rows, overwrite, user=None):
                     EMAIL_TEMPLATE_PLACEHOLDERS.get(cle, [])) or 'aucun'
                 refuse = True
                 _refuser({f'email_templates[{i}].{champ}': [
-                    erreur or (f'Placeholder non supporté : '
-                               f'{", ".join(inconnus)}. Placeholders '
-                               f'autorisés : {autorises}.')]})
+                    erreur or (f'Mot entre accolades non reconnu : '
+                               f'{", ".join(inconnus)}. Mots '
+                               f'possibles : {autorises}.')]})
         if refuse:
             continue
         valeurs = {f: r.get(f, '') or '' for f in EMAIL_FIELDS if f in r}
@@ -628,7 +609,9 @@ def _import_automation_rules(company, rows, overwrite, user=None,
 
 def _import_statuts(company, rows, overwrite, user=None):
     from .serializers_statuses import StatutConfigSerializer
-    from .statuses_defaults import VALID_DOMAINES, default_keys
+    from .statuses_defaults import (
+        VALID_DOMAINES, default_keys, nom_du_statut,
+    )
     created = updated = 0
     for i, r in enumerate(rows or []):
         domaine = r.get('domaine')
@@ -658,7 +641,7 @@ def _import_statuts(company, rows, overwrite, user=None):
                 actif=ser.validated_data.get('actif', True))
             _log_config_import_change(  # APAR29 — créations journalisées
                 company, user, f'statut.{domaine}.{cle}',
-                f'Statut « {domaine}/{cle} » — créé', None,
+                f'{nom_du_statut(domaine, cle)} — créé', None,
                 ser.validated_data.get('libelle', ''), cree=True)
             created += 1
         else:
@@ -670,7 +653,7 @@ def _import_statuts(company, rows, overwrite, user=None):
             for k, v in new_vals.items():
                 _log_config_import_change(
                     company, user, f'statut.{domaine}.{cle}.{k}',
-                    f'Statut « {domaine}/{cle} » — {k}',
+                    f'{nom_du_statut(domaine, cle)} — {k}',
                     getattr(existing, k, None), v)
                 setattr(existing, k, v)
             existing.save(update_fields=['libelle', 'ordre', 'actif'])
@@ -752,6 +735,10 @@ def config_import(request):
     apercu = choix_ou_400(request, 'dry_run', ('0', '1')) == '1'
     attendue = request.query_params.get('empreinte')
     data = valider_corps(ConfigImportRequestSerializer, request)
+    # S-11 — un autre fichier JSON se lisait « rien à changer ».
+    if request.data and not set(data) - {'version'}:
+        raise ConflitEtat("Ce fichier n'est pas une configuration exportée "
+                          'depuis ces réglages.')
 
     user = request.user
     # APAR29 — TOUT-OU-RIEN : une valeur refusée annule l'import entier

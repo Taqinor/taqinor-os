@@ -11,6 +11,7 @@ from django.db.models import Q
 
 from .models_email import EmailTemplate
 from .models_messages import MessageTemplate
+from .statuses_defaults import nom_du_statut
 
 #: Familles : les mêmes que le menu des Paramètres.
 FAMILLES = {
@@ -55,7 +56,8 @@ CHAMPS_ONGLET = {
     'societe': (
         'nom adresse email telephone banque rib rc identifiant_fiscal ice '
         'patente cnss capital_social forme_juridique siret tva_intra '
-        'couleur_principale instructions_paiement conditions_generales'),
+        'couleur_principale instructions_paiement conditions_generales '
+        'logo_key signature_key'),
     'devis': (
         'quote_validity_days payment_terms tva_standard tva_panneaux '
         'doc_numbering doc_prefixes delai_installation delai_visite_technique '
@@ -82,6 +84,33 @@ _NOMS = {
     'ville': 'Ville', 'couleur': 'Couleur', 'domaine': 'Domaine',
     'is_default': 'Par défaut', 'defaut': 'Par défaut',
     'heure_cible': 'Heure visée', 'url_page': 'Adresse de la page',
+}
+
+#: Noms de champ d'un import, dans l'aperçu comme dans le journal, et dans le
+#: refus d'un texte d'e-mail.
+NOMS_CHAMPS = {
+    'corps_fr': 'texte français', 'corps_darija': 'texte darija',
+    'corps_en': 'texte anglais', 'corps_ar': 'texte arabe',
+    'sujet': 'objet', 'corps': 'texte', 'sujet_en': 'objet anglais',
+    'sujet_ar': 'objet arabe', 'libelle': 'libellé', 'actif': 'en service',
+    'enabled': 'en service', 'trigger_type': 'déclencheur',
+    'trigger_config': 'réglage du déclencheur', 'action_type': 'action',
+    'action_config': "réglage de l'action",
+    'requires_approval': 'accord demandé',
+    'approval_threshold': "seuil d'accord", 'permissions': 'droits',
+}
+
+#: Droits : ``crm_export`` se lit « CRM : exporter ».
+_MODULES_DROITS = {
+    'ao': "Appels d'offres", 'btp': 'BTP', 'crm': 'CRM', 'ged': 'Documents',
+    'installation': 'Chantiers', 'intervention': 'Interventions',
+    'kb': 'Base de connaissances', 'parametres': 'Paramètres',
+    'qhse': 'QHSE', 'reporting': 'Rapports', 'rh': 'RH', 'roles': 'Rôles',
+    'sav': 'SAV', 'equipement': 'Équipements', 'taches': 'Tâches',
+}
+_GESTES_DROITS = {
+    'creer': 'créer', 'export': 'exporter', 'gerer': 'gérer',
+    'releve': 'relevé', 'mouvement': 'mouvements', 'cloturer': 'clôturer',
 }
 _SECTIONS_CHAMP_VALEUR = frozenset({
     'parametres', 'emails', 'realisations', 'referentiels', 'statuts',
@@ -172,7 +201,46 @@ def _nom_du_message(cle):
     return noms.get(cle, cle.replace('_', ' ')).replace(' — ', ', ')
 
 
+def libelle_import(libelle):
+    """« Statut … — libelle » → « Statut … : libellé »."""
+    libelle = libelle.removesuffix(' — créé').removesuffix(' — créée')
+    tete, sep, champ = libelle.partition(' — ')
+    # Anciennes lignes, écrites avec la clé.
+    tete = re.sub(r'« ([a-z_]+)/(\w+) »', lambda m: _ancien_statut(*m.groups()),
+                  tete)
+    tete = re.sub(r"(Modèle (?:de message|d'e-mail)) « (\w+) »",
+                  lambda m: f'{m[1]} « {_nom_du_message(m[2])} »', tete)
+    champ = {'corps FR': 'corps_fr', 'corps Darija': 'corps_darija'}.get(
+        champ, champ)
+    return (f"{tete} : {NOMS_CHAMPS.get(champ, champ.replace('_', ' '))}"
+            if sep else tete)
+
+
+def _ancien_statut(domaine, cle):
+    return nom_du_statut(domaine, cle).removeprefix('Statut ')
+
+
+def _nomme(champ, libelle):
+    """La personne ou le rôle dont parle la ligne, quand le libellé l'omet."""
+    genre, _sep, reste = champ.partition(':')
+    nom = reste.partition(':')[0] if genre == 'user' else reste
+    if genre not in ('user', 'role') or not nom or nom in libelle:
+        return libelle
+    return f'{libelle} : {nom}'
+
+
 def _reglage(section, champ, libelle):
+    if section in ('roles', 'utilisateurs'):
+        return _nomme(champ, libelle)
+    if section == 'config_import':
+        return libelle_import(libelle)
+    if section == 'profil':
+        from .views_profile import _PROFILE_AUDIT_FIELDS
+        return _PROFILE_AUDIT_FIELDS.get(champ, libelle)
+    if section == 'statuts':
+        domaine, _sep, cle = champ.partition('.')
+        if cle:
+            return nom_du_statut(domaine, cle)
     if section == 'messages' and libelle.startswith('Message '):
         langue = libelle.rpartition('(')[2].rstrip(')')
         langue = {'FR': 'français', 'Darija': 'darija'}.get(langue, langue)
@@ -188,12 +256,19 @@ def _reglage(section, champ, libelle):
     return libelle.replace('_', ' ') or champ
 
 
+def nom_du_droit(code):
+    module, _sep, geste = code.partition('_')
+    nom = _MODULES_DROITS.get(module, module.capitalize())
+    mots = ' '.join(_GESTES_DROITS.get(m, m) for m in geste.split('_'))
+    return f'{nom} : {mots}' if geste else nom
+
+
 def _droits(texte):
     """Écart de droits d'un rôle (JSON ``ajoutees``/``retirees``) en clair."""
     try:
         ecart = json.loads(texte)
         parties = [
-            f"{titre} : {', '.join(c.replace('_', ' ') for c in ecart[cle])}"
+            f"{titre} : {', '.join(f'« {nom_du_droit(c)} »' for c in ecart[cle])}"
             for cle, titre in (('ajoutees', 'Droits ajoutés'),
                                ('retirees', 'Droits retirés'))
             if ecart.get(cle)]

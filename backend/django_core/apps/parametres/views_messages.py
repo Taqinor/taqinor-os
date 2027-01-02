@@ -222,9 +222,9 @@ def _messages_save(request):
         if inconnus:
             autorises = ' '.join(placeholders_autorises(cle)) or 'aucun'
             return Response(
-                {'detail': f'Placeholder non supporté dans le message {langue} : '
+                {'detail': f'Mot entre accolades non reconnu dans le message {langue} : '
                            f'{", ".join(inconnus)}. '
-                           f'Placeholders autorisés : {autorises}.'},
+                           f'Mots possibles : {autorises}.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
     obj, _ = MessageTemplate.objects.get_or_create(company=company, cle=cle)

@@ -4,6 +4,7 @@ import re
 from rest_framework import serializers
 
 from core.conflit_etat import ConflitEtat
+from .journal_lisible import NOMS_CHAMPS
 from .gabarits_schema import motif_gabarit, promouvoir_texte_gabarit
 from .requetes_strictes import TypageStrictParametres
 
@@ -63,7 +64,8 @@ class EmailTemplateSerializer(TypageStrictParametres, serializers.ModelSerialize
         cle = attrs.get('cle') or getattr(self.instance, 'cle', None)
         if not cle:
             return
-        for champ, libelle in ((c, c) for c in CHAMPS_TEXTE):
+        for champ in CHAMPS_TEXTE:
+            libelle = NOMS_CHAMPS[champ]
             if champ not in attrs:
                 continue
             # APAR13 — validé par le RENDU réel : une accolade non appariée
@@ -77,9 +79,9 @@ class EmailTemplateSerializer(TypageStrictParametres, serializers.ModelSerialize
                     EMAIL_TEMPLATE_PLACEHOLDERS.get(cle, [])) or 'aucun'
                 raise serializers.ValidationError({
                     champ: (
-                        f'Placeholder non supporté dans le {libelle} : '
+                        f'Mot entre accolades non reconnu ({libelle}) : '
                         f'{", ".join(inconnus)}. '
-                        f'Placeholders autorisés : {autorises}.'),
+                        f'Mots possibles : {autorises}.'),
                 })
 
     def validate(self, attrs):

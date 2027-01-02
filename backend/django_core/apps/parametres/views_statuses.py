@@ -202,7 +202,8 @@ class StatutConfigViewSet(SettingsAuditedMixin, TenantMixin,
             return Response(
                 {'detail': 'Société requise.'},
                 status=status.HTTP_400_BAD_REQUEST)
-        valid = {cle for cle, _, _ in default_statuses(domaine)}
+        defauts = {cle: (libelle, ordre, True)
+                   for cle, libelle, ordre in default_statuses(domaine)}
         items = request.data.get('statuts') or []
         if not isinstance(items, list):
             return Response(
@@ -210,13 +211,16 @@ class StatutConfigViewSet(SettingsAuditedMixin, TenantMixin,
                 status=status.HTTP_400_BAD_REQUEST)
         for item in items:
             cle = (item or {}).get('cle')
-            if cle not in valid:
+            if cle not in defauts:
                 # On ignore silencieusement une clé inconnue plutôt que de
                 # tout rejeter — robuste à un statut retiré côté source.
                 continue
-            obj, _ = StatutConfig.objects.get_or_create(
+            obj, cree = StatutConfig.objects.get_or_create(
                 company=company, domaine=domaine, cle=cle)
-            before = (obj.libelle, obj.ordre, obj.actif)
+            # S-10 — une ligne neuve part du statut d'origine affiché jusque-là :
+            # un statut que personne n'a touché n'entre pas au journal.
+            before = defauts[cle] if cree else (
+                obj.libelle, obj.ordre, obj.actif)
             if 'libelle' in item and item['libelle'] is not None:
                 obj.libelle = str(item['libelle'])[:120]
             if 'ordre' in item and item['ordre'] is not None:
