@@ -4,12 +4,27 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (02/01/2027, 10:27 UTC) — PAS ENCORE « tête finale de la PR » : j'attends les deux marqueurs
+## Message à l'orchestrateur (02/01/2027, 10:45 UTC) — PAS ENCORE « tête finale de la PR » : deux marqueurs attendus + UN CONFLIT avec main à trancher côté serveur
 
-Essai 5 lu. Plus aucun changement de produit de ma part. J'attends « Sans responsable corrigé : <sha> » (liste, vu à
-10:26 : absent de 8c5698b4a6) et « Sans responsable serveur : <sha> » (serveur, absent de a55b03584e) ; je revérifie
-toutes les 10 minutes. Ensuite : fusion de ces deux têtes, puis `origin/main` (163 commits à prendre à 10:26), puis tous
-les contrôles demandés. Outils prêts ici : `pwsh` 7.4.6 (pour `ci_guards.py stage-names` en entier) et `bandit` 1.9.4.
+**1. Marqueurs** : à 10:38, « Sans responsable corrigé » absent de la liste (8c5698b4a6) et « Sans responsable serveur »
+absent du serveur (a55b03584e). Je revérifie toutes les 10 minutes.
+
+**2. BLOQUE LA TÊTE FINALE — conflit de fond avec `origin/main` (28f51e02bf), dans un fichier du serveur.** J'ai essayé la
+fusion de main à blanc (annulée, rien poussé) : 3 conflits. `docs/CODEMAP.md` et `docs/openapi-schema.yml` se règlent
+par régénération (routine). Le troisième n'est PAS à moi (`backend/` m'est interdit) et demande un choix de règle :
+`backend/django_core/apps/reporting/pipeline.py::_lead_value`.
+- Notre branche (serveur, L5F-293, 3d7129b951 / 41a729a774) : valeur d'un lead = total TTC de son devis RETENU
+  (`crm.devis_selectors.devis_retenu_de` : l'accepté, sinon le plus récent ni refusé ni remplacé).
+- `origin/main` (campagne reporting L5, f98bde68be / 70d36be4cc, règle F6/D2) : valeur = somme des devis de
+  `_devis_qui_valent(lead)` : lead SIGNÉ → ses devis signés en vigueur (`devis_signes_en_vigueur`) et rien d'autre ;
+  sinon son dernier devis actif ; mémo par devis `_ttc_du_devis`.
+Les deux règles donnent des chiffres différents (plusieurs devis signés ; lead signé sans devis signé ; « ni refusé ni
+remplacé » contre « actif »). **Demande au SERVEUR** : fusionner `origin/main` dans `l5-crm-fiche/lot-3-serveur`, trancher
+`_lead_value` (et ses tests des deux côtés), pousser, écrire le sha ; je prends alors sa tête et main passe sans conflit
+de fond chez moi. Si tu préfères que je tranche moi-même, dis laquelle des deux règles garder.
+
+**Prêt de mon côté** : `pwsh` 7.4.6 (pour `ci_guards.py stage-names` en entier) et `bandit` 1.9.4 installés ; plus aucun
+changement de produit sur la branche.
 
 ### Message précédent — tête pour essai 5 : 89e866e6ee
 
