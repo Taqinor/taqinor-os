@@ -19,6 +19,7 @@ import userEvent from '@testing-library/user-event'
 
 import LeadsSection from './LeadsSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { MemoryRouter } from 'react-router-dom'
 import parametresApi from '../../api/parametresApi'
 import crmApi from '../../api/crmApi'
 import { periodesRamadan, proposerRamadan, datesRamadanASaisir }
@@ -57,6 +58,7 @@ function renderSection(form, setForm = noop, listes = {}) {
       archiveCanal={noop}
       {...listes}
     />,
+    { wrapper: MemoryRouter },
   )
 }
 
@@ -168,6 +170,7 @@ describe('CIQ417 — responsable des leads commerciaux et industriels', () => {
         setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
         archiveCanal={noop}
       />,
+      { wrapper: MemoryRouter },
     )
   }
 
@@ -297,9 +300,9 @@ describe('Modèles et équipes au téléphone', () => {
       data: [{ id: 2, nom: 'Équipe de Casablanca', actif: true, membres: [] }],
     })
     renderSection(CHAMPS_VIDES)
-    for (const nom of ['Relance après visite', 'Équipe de Casablanca']) {
-      expect((await screen.findByDisplayValue(nom)).parentElement).toHaveClass('flex-wrap')
-    }
+    expect((await screen.findByDisplayValue('Relance après visite')).parentElement)
+      .toHaveClass('flex-wrap')
+    expect((await screen.findByText('Équipe de Casablanca')).parentElement).toHaveClass('flex-wrap')
   })
 })
 
