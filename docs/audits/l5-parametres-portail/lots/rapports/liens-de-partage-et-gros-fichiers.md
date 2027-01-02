@@ -49,3 +49,15 @@ lien de dépôt.
 
 Pas vérifié : la conversion HEIC sur un iPhone réel. Le navigateur d'essai ne lit pas ce format ; seul son refus a été
 vu en direct, la conversion est jouée avec un décodeur simulé.
+
+## Rejeu de la demande de fusion 1836 : F6 et F7
+
+- **F6, demande de signature simple** : elle se crée de nouveau. L'écran envoyait l'identifiant du document en texte, que
+  le serveur refuse. La même faute empêchait trois autres gestes, corrigés avec elle : poser un gel légal, proposer une
+  disposition, étiqueter ou déplacer une sélection. Sans document, le serveur dit « Le document à signer est requis. »
+  Joué sur la base locale à 1 280 et à 390 points : demande créée (201), lien affiché.
+- **F7, liste de documents vide** : « Aucun document pour le moment. Ajoutez-en un, puis revenez ici. », avec le bouton
+  « Ajouter un document ». Tous les choix de document des écrans avancés en profitent. Tant que la liste n'est pas lue,
+  l'écran dit qu'elle n'est pas encore chargée, jamais qu'elle est vide. Les maquettes ne dessinent pas ce cas : la
+  phrase est de cette session, le bouton reprend les mots de la maquette d'accueil. Joué aux deux largeurs, la réponse
+  vide étant simulée dans le navigateur.
