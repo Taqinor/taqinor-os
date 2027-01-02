@@ -423,6 +423,14 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
     })
   })
 
+  it('une tâche en attente dont l\'échéance est là le dit sur la section repliée', async () => {
+    const d = donnees()
+    d.en_attente = [{ ...d.en_attente[0], echeance: d.jour }]
+    servir(d)
+    monter()
+    expect(await screen.findByRole('button', { name: /En attente.*1 à échéance/ })).toBeInTheDocument()
+  })
+
   it('états extrêmes — un rendez-vous seul : « Aucune tâche prévue aujourd\'hui. », aucune astuce sur des lignes absentes', async () => {
     window.localStorage.removeItem('taches:astuces')
     const d = donnees()

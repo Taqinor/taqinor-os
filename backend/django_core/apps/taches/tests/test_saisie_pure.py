@@ -901,6 +901,17 @@ class CollageTests(unittest.TestCase):
             with self.subTest(nom):
                 self.assertEqual(coller(texte)['projets_communs'], [])
 
+    def test_une_liste_de_taches_sans_titre_ne_perd_pas_sa_premiere(self):
+        # semaine simulée : « Demander le devis… » devenait le NOM d'un projet et n'était plus une tâche
+        apercu = coller('Demander le devis assurance\nTrier les factures\nAppeler la mairie')
+        self.assertEqual(apercu['projets_communs'], [])
+        self.assertEqual(titres(apercu), ['Demander le devis assurance', 'Trier les factures', 'Appeler la mairie'])
+        for texte in ('Chantier Benali\nAppeler Karim\nTrier les factures',
+                      'Préparer le salon\n- Commander le stand\n- Payer la salle',
+                      'Préparer le salon\nStand\nKakémonos'):
+            with self.subTest(texte):
+                self.assertEqual(len(coller(texte)['projets_communs']), 1)
+
     def test_premiere_ligne_de_60_caracteres_reste_un_projet(self):
         apercu = coller('C' * 60 + '\nLait\nPain')
         self.assertEqual(len(apercu['projets_communs']), 1)

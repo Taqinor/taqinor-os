@@ -164,6 +164,7 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
   const aDecider = donnees.a_decider ?? []
   const enAttente = donnees.en_attente ?? []
   const faites = donnees.faites ?? []
+  const aEcheance = enAttente.filter((item) => item.echeance && item.echeance <= donnees.jour).length // repliée, elle se dirait nulle part
   const bloquees = donnees.a_trier?.bloquees ?? 0 // R2-027 : « En attente 1 · Bloquées 2 », jamais « en attente » deux fois
   const lignes = (items, avecActions = false) => (
     <div className="liste" role="list">
@@ -208,7 +209,7 @@ export default function Replies({ donnees, contexte, geste, revoir, enLigne, dep
         <Replie
           titre="En attente"
           compte={enAttente.length}
-          indice={bloquees > 0 ? `· Bloquées ${bloquees}` : ''}
+          indice={[aEcheance > 0 ? `· ${aEcheance} à échéance` : '', bloquees > 0 ? `· Bloquées ${bloquees}` : ''].filter(Boolean).join(' ')}
         >
           {lignes(enAttente)}
         </Replie>

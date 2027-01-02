@@ -208,7 +208,8 @@ Réponse de la capture : `dans` = `journee` si un jour est posé (quel qu'il soi
 5. **Première ligne = projet (A14-M9)**, PAR collage (`textes[i]` → l'élément de `projets_communs[]` d'index
    `collage = i`, champ `collage` sur chaque ligne de l'aperçu) : la première ligne retenue est proposée comme projet
    commun de son collage (`source = "premiere_ligne"`, `priorite` 2) si (a) elle n'est pas un titre de groupe, (b) elle n'avait ni puce
-   ni case, (c) aucun jeton n'y est reconnu, (d) ≤ 60 caractères, (e) au moins deux lignes la suivent. Projet
+   ni case, (c) aucun jeton n'y est reconnu, (d) ≤ 60 caractères, (e) au moins deux lignes la suivent, (f) elle n'est pas une tâche comme les
+   autres : sans puce en dessous, elle et la suivante commencent toutes deux par un verbe (liste fermée, `_VERBES_DE_TACHE`). Projet
    existant par `cle_nom` → `nouveau:false`, sinon « Nouveau projet : … ». Un tap la rend tâche.
 6. **Retrait** : ligne plus en retrait que la précédente (≥ 2 espaces de plus) → point de check-list de la dernière
    ligne non en retrait (bascule « En faire des sous-tâches »).

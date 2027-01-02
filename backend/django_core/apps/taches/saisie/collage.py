@@ -217,8 +217,23 @@ def _champs_projet(valeur):
     return {'projet_id': valeur['id']}
 
 
+#: Les verbes par lesquels commence une tâche : liste fermée, « Chantier » ou « Atelier » n'en sont pas.
+_VERBES_DE_TACHE = frozenset((
+    'acheter ajouter annuler appeler apporter archiver chercher choisir classer commander comparer completer confirmer '
+    'contacter controler corriger creer deposer demander donner ecrire envoyer faire fermer finir imprimer installer '
+    'lancer lire livrer mesurer mettre modifier nettoyer organiser parler passer payer planifier poser preparer prendre '
+    'programmer publier ranger rappeler recuperer rediger regler relancer remplacer remplir rendre renouveler reparer '
+    'repondre reserver retirer revoir scanner signer telecharger telephoner terminer transferer trier trouver valider '
+    'verifier voir').split())
+
+
+def _commence_par_un_verbe(nette):
+    mots = normaliser(nette.texte).split()
+    return len(mots) > 1 and mots[0] in _VERBES_DE_TACHE
+
+
 def projet_premiere_ligne(nettes, base, projets):
-    """(a)-(e) de §1.10.5 : la première ligne devient le projet commun de son collage.
+    """(a)-(f) de §1.10.5 : la première ligne devient le projet commun de son collage.
 
     Rend `(valeur de projet, nom)` ou None.
     """
@@ -229,6 +244,8 @@ def projet_premiere_ligne(nettes, base, projets):
         return None
     if len(premiere.texte) > LONGUEUR_MAX_PROJET_LIGNE:
         return None
+    if not nettes[1].avait_puce and all(_commence_par_un_verbe(n) for n in nettes[:2]):
+        return None  # « Demander le devis / Trier les factures » : une liste de tâches, sans titre
     lecture = analyser(premiere.texte, base['aujourdhui'], base['maintenant'], projets=projets)
     if lecture.jetons:
         return None

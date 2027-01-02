@@ -323,6 +323,7 @@ export default function LigneTache({
 
   const ouvrir = () => {
     if (balayage.ouvert) { balayage.fermer(); return }
+    if (selection?.actif) { selection.onBasculer?.(item); return } // on choisit : toute la ligne coche, comme le rond
     onOuvrir?.(item)
   }
   const action = (code) => () => onAction?.(code, item)
