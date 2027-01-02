@@ -15,7 +15,7 @@ SAUF si le journal la montre saisie AVANT le clic (``_jours_estampilles``).
 
 La MÊME règle vaut pour toutes les étapes dites au client
 (``dates_dites_au_client``) : date réelle, sinon date prévue dite « prévue »,
-sinon aucune. Le bureau, lui, garde le passage noté au journal (frise)."""
+sinon aucune ; un jour prévu qui est passé n'est jamais redit (D-PP-57). Le bureau, lui, garde le passage noté au journal (frise)."""
 from copy import copy
 from datetime import date
 
@@ -264,7 +264,7 @@ def jalons_dits_au_client(company, chantier_id, jalons):
             reelle, prevue = regle[jalon.cle_phase]
             reste = None if jour in clics else jour  # saisie au jalon interne
             jour = (reelle or reste) if jalon.atteint else None
-            if prevue and (jour is None if jalon.atteint else prevue >= aujourd_hui):
+            if prevue and prevue >= aujourd_hui and (jour is None or not jalon.atteint):
                 libelle = f'{libelle}, prévue le {_jour_en_lettres(prevue)}'
         dits.append((jalon, libelle, jour))
     return dits

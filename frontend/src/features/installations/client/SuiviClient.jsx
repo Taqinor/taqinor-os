@@ -434,6 +434,8 @@ function lignesDeLEtape(etapes, rang, datePose) {
   const date = rang > 4 ? dateLongue(etape.date) : null
   return [
     date ? `${etape.libelle}${NB}: ${date}.` : null,
+    // D-PP-57 — son jour prévu est passé, rien n'est noté : la phrase neutre, jamais l'ancienne date.
+    rang > 4 && !date && etape.date_depassee ? 'La nouvelle date est à fixer avec vous.' : null,
     rang > 4 && !suivante ? 'Toutes les étapes sont faites.' : null,
     suivante && (rang > 4 || (rang < 3 && !datePose)) ? `Étape suivante${NB}: ${suivante.libelle}.` : null,
     rang < 4 && !datePose ? `Date de votre pose${NB}: à fixer avec vous.` : null,
