@@ -112,7 +112,7 @@ class _SuiviSerializer(serializers.Serializer):
 
 def _canal_suivi(nom, etats):
     return inline_serializer(nom, {
-        'etat': serializers.ChoiceField(choices=etats),
+        'etat': serializers.CharField(help_text=', '.join(etats)),
         'le': serializers.DateTimeField(allow_null=True),
         'motif': serializers.CharField(allow_blank=True)})
 

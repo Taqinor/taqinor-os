@@ -128,7 +128,7 @@ class NotificationSerializer(serializers.ModelSerializer):
 
 class LectureSerializer(serializers.Serializer):
     """Par où la personne est entrée, quand ce n'est pas la cloche."""
-    par = serializers.ChoiceField(choices=['push', 'email'], required=False)
+    par = serializers.RegexField('^(push|email)$', required=False)
 
 
 class EncoreDuesSerializer(serializers.Serializer):

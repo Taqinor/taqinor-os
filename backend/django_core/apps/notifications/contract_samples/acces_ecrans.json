@@ -33,6 +33,7 @@
     {"chemin": "/prises-en-main", "droits": ["users_gerer"]},
     {"chemin": "/production", "module": "installations", "octroi": ["ventes_voir"], "api": "installations/chantiers/"},
     {"chemin": "/publicite", "paliers": ["responsable", "admin"], "droits": ["adsengine_view"], "api": "adsengine/alertes/"},
+    {"chemin": "/reporting/envois-programmes", "paliers": ["responsable", "admin"], "module": "reporting", "api": "reporting/envois-rapports/"},
     {"chemin": "/sav", "droits": ["sav_voir"], "api": "sav/tickets/"},
     {"chemin": "/sav/contrats", "module": "sav", "api": "sav/contrats-maintenance/"},
     {"chemin": "/stock", "module": "stock", "api": "stock/produits/"},
