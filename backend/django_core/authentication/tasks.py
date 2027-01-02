@@ -54,6 +54,20 @@ def desactiver_comptes_dormants_task():
     return {'ok': True}
 
 
+@shared_task(name='authentication.envoyer_lien_mot_de_passe')
+def envoyer_lien_mot_de_passe_task(identifiant, base):
+    """TR-15 — cherche le compte, crée le lien et l'envoie. Tout ce qui dépend
+    de l'existence du compte se passe ICI : la réponse publique ne le révèle
+    ni par son texte ni par son temps. Le jeton ne passe jamais par la file."""
+    from importlib import import_module
+
+    # Sans arête statique : ``core`` (ses tests lisent ce module) n'atteint
+    # aucune app de domaine (contrat import-linter, même forme que
+    # ``core.scoping``).
+    import_module('authentication.lien_mot_de_passe').envoyer_lien(
+        identifiant, base)
+
+
 @shared_task(name='authentication.seed_demo_company_wizard')
 def seed_demo_company_task(slug, profil='mixte', densite='complet'):
     """NTDMO25 — enveloppe Celery du wizard « Créer ma société de
