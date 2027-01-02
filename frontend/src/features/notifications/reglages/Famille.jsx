@@ -1,9 +1,9 @@
 import { ChevronDown } from 'lucide-react'
 import { Segmented, Switch } from '../../../ui'
-import { niveauDe, niveauxDe, reglagesPour } from './niveaux'
+import { QUAND, niveauDe, niveauxDe, reglagesPour } from './niveaux'
 
 /* Une famille de réglages : son niveau, et le détail replié (NT-30). */
-export default function Famille({ nom, types, ouverte, basculer, regler, vise, avecEmail }) {
+export default function Famille({ nom, types, ouverte, basculer, regler, vise, avecEmail, children }) {
   const niveaux = niveauxDe(types)
   const niveau = niveauDe(types)
   const detail = `detail-${nom.replace(/\W+/g, '-')}`
@@ -36,6 +36,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
                   vise === t.event_type ? 'rounded-md outline outline-2 outline-primary' : ''}`}>
               <span className="min-w-0 flex-1 basis-[min(12rem,100%)]">
                 {t.event_label}
+                {QUAND[t.event_type] && <span className="block text-sm text-muted-foreground">{QUAND[t.event_type]}</span>}
                 {t.du_role && <span className="block text-sm text-muted-foreground">Réglé pour votre rôle</span>}
               </span>
               <span className="flex flex-wrap items-center gap-4 text-sm">
@@ -64,6 +65,7 @@ export default function Famille({ nom, types, ouverte, basculer, regler, vise, a
           ))}
         </ul>
       )}
+      {children}
     </li>
   )
 }

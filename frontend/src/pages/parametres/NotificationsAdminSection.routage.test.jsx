@@ -45,6 +45,7 @@ vi.mock('../../api/notificationsApi', () => ({ default: apiMock }))
 
 import NotificationsAdminSection from './NotificationsAdminSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
 const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
@@ -155,5 +156,102 @@ describe('NT-53 — destinataires d’une annonce', () => {
     await waitFor(() => expect(apiMock.createAnnonce).toHaveBeenCalledWith(expect.objectContaining({
       titre: 'Inventaire', cible_type: 'role', cible_roles: [4], cible_personnes: [],
     })))
+  })
+})
+
+describe('Administration au téléphone', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
+  const regle = { id: 5, event_type: 'stock_low', event_label: 'Stock bas', target_role: 'responsable', enabled: true }
+
+  it('une seconde tape dans la demi-seconde ne confirme ni publication ni suppression', async () => {
+    const user = userEvent.setup()
+    let maintenant = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => maintenant)
+    apiMock.getRoutingRules.mockResolvedValueOnce({ data: [regle] })
+    const annonces = { data: [{ id: 7, titre: 'Toiture', publiee: false }] }
+    apiMock.getAnnonces.mockResolvedValueOnce(annonces).mockResolvedValueOnce(annonces)
+    apiMock.nombreDestinatairesAnnonce = vi.fn(() => Promise.resolve({ data: { nombre: 3 } }))
+    afficher(<ConfirmProvider><NotificationsAdminSection /></ConfirmProvider>)
+    const gestes = [
+      ['Publier : Toiture', 'Publier', apiMock.publierAnnonce],
+      ['Supprimer : Toiture', 'Supprimer', apiMock.deleteAnnonce],
+      [/^Supprimer : Stock bas/, 'Supprimer', apiMock.deleteRoutingRule],
+    ]
+    for (const [bouton, oui, appel] of gestes) {
+      await user.click(await screen.findByRole('button', { name: bouton }))
+      const dialogue = () => within(screen.getByRole('alertdialog'))
+      await screen.findByRole('alertdialog')
+      maintenant += 300
+      await user.click(dialogue().getByRole('button', { name: oui }))
+      expect(appel).not.toHaveBeenCalled()
+      maintenant += 600
+      await user.click(dialogue().getByRole('button', { name: oui }))
+      await waitFor(() => expect(appel).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    }
+  })
+
+  it('API en panne : chaque bloc le dit, « Réessayer » relit, jamais « Aucune »', async () => {
+    const lectures = [apiMock.getRoutingRules, apiMock.getWorkingHours, apiMock.getAnnonces, apiMock.getWhatsAppTemplates]
+    lectures.forEach((lire) => lire.mockRejectedValueOnce(new Error('panne')))
+    afficher(<NotificationsAdminSection />)
+    for (const [nom, texte] of [
+      ['Annonces internes', 'Les annonces n’ont pas pu être chargées.'],
+      ['Qui reçoit quoi', 'Les règles n’ont pas pu être chargées.'],
+      ['Calendrier ouvré & jours fériés', 'Le calendrier n’a pas pu être chargé.'],
+      ['Modèles de messages WhatsApp', 'Les modèles n’ont pas pu être chargés.'],
+    ]) {
+      const bloc = within(screen.getByRole('group', { name: nom }))
+      expect(await bloc.findByRole('alert')).toHaveTextContent(texte)
+      expect(bloc.queryByText(/^Aucune? /)).toBeNull()
+      fireEvent.click(bloc.getByRole('button', { name: 'Réessayer' }))
+    }
+    await waitFor(() => lectures.forEach((lire) => expect(lire).toHaveBeenCalledTimes(2)))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('les réglages d’abord, le journal tout en bas, cinq types avant le bouton', async () => {
+    apiMock.chiffres.mockResolvedValueOnce({ data: [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      event_type: `t${n}`, event_label: `t${n}`, volume: n, suivies: 0, coupees: 0 })) })
+    afficher(<NotificationsAdminSection />)
+    const envoye = await screen.findByRole('region', { name: 'Ce qui est envoyé' })
+    await within(envoye).findByRole('button', { name: 'Voir les 7 types' })
+    expect(within(envoye).getAllByRole('listitem')).toHaveLength(5)
+    await screen.findByText('Jours fériés')
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Annonces internes', 'Qui reçoit quoi', 'Réglages de départ par rôle',
+      'Calendrier ouvré & jours fériés', 'Modèles de messages WhatsApp',
+      'Ce qui est envoyé', 'Suivi des envois'])
+  })
+
+  it('un réglage de rôle se confirme, ou échoue, à côté de sa famille', async () => {
+    const type = (event_type, famille) => ({ event_type, event_label: event_type, famille,
+      in_app: true, push: true, push_conseille: true, email: false, obligatoire: false })
+    const reponse = () => Promise.resolve({ data: { roles: [{ id: 7, nom: 'Technicien' }],
+      types: [type('a', 'Stock'), type('b', 'Documents')] } })
+    apiMock.defautsRole.mockImplementation(reponse)
+    apiMock.reglerDefautsRole.mockImplementationOnce(reponse).mockRejectedValueOnce(new Error('réseau'))
+    afficher(<NotificationsAdminSection />)
+    await screen.findByRole('option', { name: 'Technicien' })
+    fireEvent.change(screen.getByLabelText('Rôle'), { target: { value: '7' } })
+    const famille = async (nom) => (await screen.findByRole('radiogroup', { name: nom })).closest('li')
+    fireEvent.click(within(await famille('Documents')).getByRole('radio', { name: 'Rien' }))
+    const documents = within(await famille('Documents'))
+    expect(await documents.findByText('Enregistré : Documents sur « Rien »')).toBeInTheDocument()
+    expect(documents.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    fireEvent.click(within(await famille('Stock')).getByRole('radio', { name: 'Rien' }))
+    expect(await within(await famille('Stock')).findByRole('alert'))
+      .toHaveTextContent('Ce réglage n’a pas été enregistré.')
+  })
+
+  it('« Titre requis. » marque le champ et lui rend le focus', async () => {
+    afficher(<NotificationsAdminSection />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Créer' })[0])
+    const titre = screen.getByLabelText('Titre')
+    expect(titre).toHaveAttribute('aria-invalid', 'true')
+    expect(titre).toHaveFocus()
+    expect(screen.getByTestId('erreur-titre')).toHaveTextContent('Titre requis.')
+    fireEvent.change(titre, { target: { value: 'Réunion' } })
+    expect(titre).toHaveAttribute('aria-invalid', 'false')
   })
 })

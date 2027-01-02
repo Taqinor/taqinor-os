@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import notificationsApi from '../../../api/notificationsApi'
 import { useIsAdmin } from '../../../hooks/useHasPermission'
 import { Card, CardContent, Spinner, toast } from '../../../ui'
-import { useConfirmDialog } from '../../../ui/confirm'
+import useConfirmationPosee from '../useConfirmationPosee'
+import PasCharge from './PasCharge'
 import { toastErreurNonAffichee } from '../../../lib/toast'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import FormulaireAnnonce from './FormulaireAnnonce'
@@ -11,13 +12,18 @@ import LigneAnnonce from './LigneAnnonce'
 /* XKB5 — annonces internes (Paramètres › Notifications). */
 export default function AnnoncesPanel({ idTitre }) {
   const estAdmin = useIsAdmin()
-  const { confirm, confirmDelete } = useConfirmDialog()
+  const { confirm, confirmDelete } = useConfirmationPosee()
   const [annonces, setAnnonces] = useState([])
   const [loading, setLoading] = useState(true)
+  const [panne, setPanne] = useState(false)
 
   const lire = () => toutesLesPages((params) => notificationsApi.getAnnonces(params))
-    .then((rows) => setAnnonces(rows))
-    .catch((err) => toastErreurNonAffichee(err, 'Chargement des annonces impossible.'))
+    .then((rows) => { setAnnonces(rows); setPanne(false) })
+    .catch((err) => {
+      console.warn('AnnoncesPanel.lire : échec', err)
+      setPanne(true)
+      toastErreurNonAffichee(err, 'Chargement des annonces impossible.')
+    })
     .finally(() => setLoading(false))
   // Lecture au montage.
   useEffect(() => { lire() }, [])
@@ -49,7 +55,10 @@ export default function AnnoncesPanel({ idTitre }) {
       <div className="mb-4">
         <FormulaireAnnonce idTitre={idTitre} estAdmin={estAdmin} onEnregistree={lire} />
       </div>
-      {loading ? <Spinner /> : annonces.length === 0 ? (
+      {loading ? <Spinner /> : panne ? (
+        <PasCharge texte="Les annonces n’ont pas pu être chargées."
+                   reessayer={() => { setLoading(true); lire() }} />
+      ) : annonces.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune annonce.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">

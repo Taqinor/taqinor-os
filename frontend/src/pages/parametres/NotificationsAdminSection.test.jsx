@@ -1,13 +1,9 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import { toast } from '../../ui/confirm'
 import userEvent from '@testing-library/user-event'
 
-/* CAD42 — cocher « Récurrent chaque année » sur un Aïd fige cette date
-   grégorienne pour toujours, alors qu'une fête lunaire tombe un jour
-   différent chaque année. On AVERTIT à la saisie plutôt que de refuser : la
-   case reste utilisable, l'utilisateur décide (règle fondateur du 08/09 —
-   normaliser ou expliquer, jamais un refus muet). */
+// CAD42 — « Chaque année » figerait une fête lunaire : on avertit, sans refuser.
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -53,6 +49,9 @@ const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['param
 const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 const AVERTISSEMENT = 'cad42-avertissement-recurrent'
+// Chaque confirmation est répondue bien après le délai d'une seconde tape.
+let horloge = 0
+beforeEach(() => { vi.spyOn(performance, 'now').mockImplementation(() => (horloge += 1000)) })
 
 async function rendreCalendrier() {
   afficher(<NotificationsAdminSection />)
