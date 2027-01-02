@@ -416,7 +416,7 @@ export default function LigneTache({
 
         <div className={!propose && metaCourte(meta) ? 'ligne-corps meta-courte' : 'ligne-corps'}>
           <button type="button" className="ligne-corps-bouton" onClick={ouvrir}>
-            <span className="titre">{surligne ? <TitreSurligne titre={item.titre} surligne={surligne} /> : item.titre}</span>
+            <span className="titre" dir="auto">{surligne ? <TitreSurligne titre={item.titre} surligne={surligne} /> : item.titre}</span>
           </button>
           {meta.length > 0 || propose ? (
             <div className="meta">

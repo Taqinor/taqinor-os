@@ -683,6 +683,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
             <input
               type="text"
               className="fiche-titre-champ"
+              dir="auto"
               aria-label="Titre"
               aria-invalid={erreurs.titre ? true : undefined}
               value={titre}
@@ -802,6 +803,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
               {complete ? <textarea
                 id="fiche-notes"
                 className="saisie-champ fiche-notes"
+                dir="auto"
                 // R2-045 — une invite, un nom lu, et une seule ligne quand c'est vide (le champ grandit avec le texte)
                 placeholder="Ajouter une note…"
                 aria-label="Notes"

@@ -1359,3 +1359,14 @@ describe('TCH82 — feuille de saisie', () => {
     expect(messageChamps({ error: ['validation'] })).toBe('')
   })
 })
+
+describe('TT-102 — le champ de saisie suit le sens du texte tapé', () => {
+  it('le champ et le calque de ses surlignages portent dir="auto" (ils restent superposés)', () => {
+    const source = 'demain'
+    const { container } = render(
+      <ChampSaisie valeur={`اتصل ${source}`} jetons={[{ type: 'date', source, debut: 5, fin: 11, libelle: 'sam. 2' }]} />,
+    )
+    expect(screen.getByRole('textbox', { name: 'Ajouter une tâche' })).toHaveAttribute('dir', 'auto')
+    expect(container.querySelector('.saisie-miroir')).toHaveAttribute('dir', 'auto')
+  })
+})

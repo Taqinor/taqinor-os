@@ -741,3 +741,11 @@ describe('TT-58 — cocher quand le réseau manque, depuis la fiche', () => {
     toasts.mockRestore()
   })
 })
+
+describe('TT-102 — titre et notes tapés : le sens de lecture suit le texte', () => {
+  it('le titre et les notes de la fiche portent dir="auto"', async () => {
+    monter()
+    expect(await screen.findByRole('textbox', { name: 'Titre' })).toHaveAttribute('dir', 'auto')
+    expect(await screen.findByRole('textbox', { name: 'Notes' })).toHaveAttribute('dir', 'auto')
+  })
+})
