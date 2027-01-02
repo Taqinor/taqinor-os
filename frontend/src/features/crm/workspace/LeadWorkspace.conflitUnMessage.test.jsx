@@ -72,6 +72,6 @@ describe('L5F-280 — un conflit, un seul message', () => {
   it('tout autre refus garde son message global', async () => {
     refus = { status: 409, detail: 'Étape refusée.' }
     await ecrireEnSecond()
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Étape refusée.'))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Étape refusée.', { id: 'Étape refusée.' }))
   })
 })
