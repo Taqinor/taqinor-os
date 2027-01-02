@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import CoquilleTaches, { EVENEMENT_SAISIE_FERMEE, EVENEMENT_SAISIR, SaisieBureau } from '../../features/taches/coquille/CoquilleTaches'
 import { EVENEMENT_ENVOI, lireBrouillon } from '../../features/taches/saisie/FeuilleSaisie'
 import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import Sections, {
   BandeauPasAJour, EtatVide, PHRASE_HORS_LIGNE, Squelette,
 } from '../../features/taches/aujourdhui/Sections'
@@ -921,18 +922,20 @@ export default function Aujourdhui() {
 
   /** R3-028 — une touche de tâche (`d`, `e`, `h`, `m`, `x`, Entrée sans adresse) sur une activité ERP : le dire, avec le
    *  chemin vers l'ERP quand l'activité en a un — jamais un geste qui ne fait rien sans un mot. */
+  const peutOuvrir = usePeutOuvrirLien()
+  const adresseErp = useCallback((item) => (item.lien?.url && peutOuvrir(item.lien.url) ? item.lien.url : null), [peutOuvrir])
   const direActiviteErp = useCallback((item) => {
     // R4-10 (R3-028) — la phrase MÈNE toujours à l'ERP : l'adresse de l'activité quand elle en a une, sinon « Mes
     // activités » de l'ERP (le même repli que « Ailleurs dans l'ERP » et À trier)
-    const url = item.lien?.url || ADRESSE_ACTIVITES
+    const url = adresseErp(item) || ADRESSE_ACTIVITES
     proposerAnnuler({ message: PHRASE_ACTIVITE_ERP, libelle: 'Ouvrir', apres: null, onAnnuler: () => navigate(url) })
-  }, [navigate])
+  }, [navigate, adresseErp])
 
   const geste = useMemo(() => ({
     terminer,
     reporter,
     choisirJour: (item) => setFeuille({ type: 'jour', item }),
-    ouvrir: (item) => (item.type === 'activite' ? (item.lien?.url ? navigate(item.lien.url) : direActiviteErp(item)) : ouvrirFiche(item.id)),
+    ouvrir: (item) => (item.type === 'activite' ? (adresseErp(item) ? navigate(adresseErp(item)) : direActiviteErp(item)) : ouvrirFiche(item.id)),
     decouper: (item) => ouvrirFiche(item.id, { section: 'decouper' }), // R2-021 : la fiche s'ouvre SUR « Découper en sous-tâches »
     action: actions.surAction,
     essentiel: (item, suivant) => { setInvite(false); return basculerEssentiel(item, suivant) },
@@ -951,7 +954,7 @@ export default function Aujourdhui() {
     refusEssentiel: refuserEssentielle,
     annoncer,
     naviguer: (url) => navigate(url),
-  }), [terminer, reporter, basculerEssentiel, garder, enLigne, navigate, ouvrirFiche, setParams, modes.deplacer, modes.selectionner, actions.surAction, direActiviteErp])
+  }), [terminer, reporter, basculerEssentiel, garder, enLigne, navigate, ouvrirFiche, setParams, modes.deplacer, modes.selectionner, actions.surAction, direActiviteErp, adresseErp])
 
   const glissable = useMemo(() => (bureau ? { onDebut: setGlisse, onFin: () => setGlisse(null) } : null), [bureau])
   // La ligne glissée peut quitter le DOM en cours de route (elle prend son heure et change de place) : `dragend` ne

@@ -110,9 +110,10 @@ class Candidat:
 
 # ---------------------------------------------------------------- libellés
 
-def libelle_jour(d):
-    """« mer. 18 nov. » (puce de jeton)."""
-    return f'{_JOURS_ABREGES[d.weekday()]} {d.day} {_MOIS_ABREGES[d.month - 1]}'
+def libelle_jour(d, aujourdhui=None):
+    """« mer. 18 nov. » (puce de jeton) ; l'année se dit si ce n'est pas celle d'`aujourdhui`."""
+    annee = f' {d.year}' if aujourdhui and d.year != aujourdhui.year else ''
+    return f'{_JOURS_ABREGES[d.weekday()]} {d.day} {_MOIS_ABREGES[d.month - 1]}{annee}'
 
 
 def libelle_duree(minutes):
@@ -232,7 +233,7 @@ def _date_lue(jj, mm, annee_txt, ctx):
         return Rejet(AlerteSaisie.DATE_INVALIDE.value)
     if annee_txt is None:
         d = prochaine_date_sans_annee(jj, mm, ctx.aujourdhui)
-        return Lu(d, libelle_jour(d)) if d else Rejet(AlerteSaisie.DATE_INVALIDE.value)
+        return Lu(d, libelle_jour(d, ctx.aujourdhui)) if d else Rejet(AlerteSaisie.DATE_INVALIDE.value)
     annee = int(annee_txt)
     annee += 2000 if annee < 100 else 0
     try:
@@ -240,7 +241,7 @@ def _date_lue(jj, mm, annee_txt, ctx):
     except ValueError:
         return Rejet(AlerteSaisie.DATE_INVALIDE.value)
     alertes = (AlerteSaisie.DATE_PASSEE.value,) if d < ctx.aujourdhui else ()
-    return Lu(d, libelle_jour(d), alertes)
+    return Lu(d, libelle_jour(d, ctx.aujourdhui), alertes)
 
 
 def conv_jour_date_slash(m, ctx, texte):

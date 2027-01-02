@@ -729,11 +729,11 @@ def _valeur_echeance(valeur):
             'heure': _hhmm(heure.en_time()) if heure else None}
 
 
-def _libelle_echeance(valeur):
+def _libelle_echeance(valeur, aujourdhui):
     jour, heure = valeur
     morceaux = ['échéance']
     if jour is not None:
-        morceaux.append(libelle_jour(jour))
+        morceaux.append(libelle_jour(jour, aujourdhui))
     if heure is not None:
         morceaux.append(('· ' if jour is not None else '') + _hhmm(heure.en_time()))
     return ' '.join(morceaux)
@@ -744,9 +744,9 @@ def _valeur_rappel(valeur):
     return {'jour': jour.isoformat() if jour else None, 'heure': _hhmm(heure.en_time())}
 
 
-def _libelle_rappel(valeur):
+def _libelle_rappel(valeur, aujourdhui):
     jour, heure = valeur
-    return ' '.join(['Rappel'] + ([libelle_jour(jour)] if jour else []) + [_hhmm(heure.en_time())])
+    return ' '.join(['Rappel'] + ([libelle_jour(jour, aujourdhui)] if jour else []) + [_hhmm(heure.en_time())])
 
 
 _VALEURS_PUBLIQUES = {
@@ -760,10 +760,10 @@ _VALEURS_PUBLIQUES = {
 _LIBELLES_CALCULES = {'echeance': _libelle_echeance, 'rappel': _libelle_rappel}
 
 
-def jeton_public(c, texte):
+def jeton_public(c, texte, aujourdhui):
     """Jeton tel que l'API le montre : type, source, positions, valeur sérialisable, libellé."""
     valeur = _VALEURS_PUBLIQUES.get(c.type, lambda v: v)(c.valeur)
-    libelle = _LIBELLES_CALCULES.get(c.type, lambda v: c.libelle)(c.valeur)
+    libelle = _LIBELLES_CALCULES.get(c.type, lambda v, j: c.libelle)(c.valeur, aujourdhui)
     return {'type': c.type, 'source': texte[c.debut:c.fin], 'debut': c.debut, 'fin': c.fin,
             'valeur': valeur, 'libelle': libelle}
 
@@ -820,7 +820,7 @@ def analyser(texte, aujourdhui, maintenant, projets=(), sections=(), etiquettes=
     retenus, champs, alertes = assembler(retenus, ctx, texte)
     titre = titre_de(texte, retenus)
     return Analyse(
-        titre=titre, jetons=tuple(jeton_public(c, texte) for c in retenus), champs=champs,
+        titre=titre, jetons=tuple(jeton_public(c, texte, ctx.aujourdhui) for c in retenus), champs=champs,
         alertes=_sans_doublons(alertes_lecture + alertes), erreurs=_erreurs_titre(titre))
 
 

@@ -1112,6 +1112,21 @@ describe('R2-021 / R2-025 — la fiche s\u2019ouvre sur sa cible (pli L4 : `sect
     expect(adresse().get('tache')).toBe('42')
   })
 
+  it('une activité sur une fiche que le compte ne peut pas ouvrir mène à « Mes activités », jamais à « Accès refusé »', async () => {
+    function Chemin() { const { pathname, search } = useLocation(); return <output data-testid="chemin">{pathname + search}</output> }
+    servir(donnees())
+    const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'taches_voir'], user: { id: 42, active_company_id: 7 } }
+    render(
+      <ReactReduxContext.Provider value={{ store: { getState: () => ({ auth }) } }}>
+        <MemoryRouter initialEntries={['/taches/aujourdhui']}><Aujourdhui /><Chemin /></MemoryRouter>
+      </ReactReduxContext.Provider>,
+    )
+    await screen.findByText('Rappeler Benali')
+    await userEvent.click(document.querySelector('[data-ligne="activite:101"] .ligne-corps-bouton'))
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Geste effectué' })).getByRole('button', { name: 'Ouvrir' }))
+    await waitFor(() => expect(screen.getByTestId('chemin')).toHaveTextContent('/activites'))
+  })
+
   it('R3-028 — `d` (ou `e`, `h`) sur une activité ERP le DIT : « Une activité ERP s\'ouvre dans l\'ERP · Ouvrir »', async () => {
     function Chemin() { const { pathname, search } = useLocation(); return <output data-testid="chemin">{pathname + search}</output> }
     servir(donnees())

@@ -36,7 +36,7 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 import CartesTelephone from './CartesTelephone'
 import FaitesSemaine from './FaitesSemaine'
 import ActiviteOuverte from './ActiviteOuverte'
-import usePeutOuvrirLien from './usePeutOuvrirLien'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import { toastWithUndo } from '../../lib/toast'
 // VX156 — la file vide porte la voix Taqinor (moment « file vide »).
 import { voice } from '../../lib/voice'

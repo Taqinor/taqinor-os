@@ -16,6 +16,7 @@ import {
 import GrilleAgenda from '../../features/taches/ui/GrilleAgenda'
 import LigneTache from '../../features/taches/ui/LigneTache'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
+import usePeutOuvrirLien from '../../features/taches/lib/usePeutOuvrirLien'
 import { retenirApercu, useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import VoletAPlacer from '../../features/taches/ui/VoletAPlacer'
 import ChargementTardif from '../../features/taches/ui/ChargementTardif'
@@ -250,7 +251,8 @@ function BandeJours({ dates, parJour, jour, aujourdhui, onChoisir }) {
 }
 
 function PuceJournee({ element }) {
-  if (element.url) {
+  const peutOuvrir = usePeutOuvrirLien()
+  if (element.url && peutOuvrir(element.url)) {
     return (
       <a className="ag-tj-item erp" href={element.url}>
         <MapPin className="i i-16" aria-hidden="true" />

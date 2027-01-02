@@ -381,6 +381,15 @@ class SortieEtOptionsTests(unittest.TestCase):
         self.assertEqual(projet['libelle'], 'Nouveau projet : SiteWeb')
         self.assertEqual(projet['valeur']['priorite'], 2)
 
+    def test_une_date_de_l_autre_annee_dit_son_annee(self):
+        # « 02/01 » relu en novembre 2026 part en 2027 : la puce le dit ; cette année, l'année se tait
+        def puces(texte):
+            return [j['libelle'] for j in lire(texte).jetons]
+        self.assertEqual(puces('Appeler Tazi 02/01'), ['sam. 2 janv. 2027'])
+        self.assertEqual(puces('Appeler Tazi 2 janvier'), ['sam. 2 janv. 2027'])
+        self.assertEqual(puces('Appeler Tazi 02/12'), ['mer. 2 déc.'])
+        self.assertEqual(puces('Payer Tazi avant le 02/01'), ['échéance sam. 2 janv. 2027'])
+
     def test_ignorer_remet_le_jeton_dans_le_titre(self):
         a = lire('Appeler Karim demain', ignorer=[{'type': 'jour', 'source': 'demain'}])
         self.assertEqual((a.titre, a.champs, a.jetons),

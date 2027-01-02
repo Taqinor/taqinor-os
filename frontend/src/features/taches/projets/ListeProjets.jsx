@@ -15,6 +15,7 @@ import FeuilleACrans, { naviguerApresFeuille } from '../ui/FeuilleACrans'
 import ChargementTardif from '../ui/ChargementTardif'
 import { annoncer, proposerAnnuler } from '../lib/gestes'
 import { lettreCoupee } from '../lib/clavierListe'
+import { useApresCreation } from '../lib/fiche'
 import { accord, useJourCourant } from '../lib/textes'
 import { estEnLigne, useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { BandeauPasAJour } from '../aujourdhui/Sections'
@@ -204,6 +205,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de l'écran (D-ENF22)
   useEffect(() => { lire() }, [lire])
+  useApresCreation(lire) // une liste collée crée des projets : ils s'affichent sans recharger
   useEffect(() => viderCacheProjetsALaDeconnexion(), [])
 
   const remplacer = (projet) => {
