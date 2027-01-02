@@ -334,7 +334,7 @@ export const PERMISSION_GROUPS = [
   {
     label: 'Dossiers visibles',
     codes: [
-      { code: 'records_scope_soi', label: "Limiter à ses dossiers et à ceux des personnes qu'il encadre" },
+      { code: 'records_scope_soi', label: "Limiter à ses dossiers et à ceux des personnes encadrées" },
       { code: 'records_scope_equipe', label: 'Limiter aux dossiers de son équipe' },
       { code: 'records_scope_sous_arbre', label: 'Limiter aux dossiers de toutes les personnes sous sa responsabilité' },
     ],
@@ -347,7 +347,7 @@ export const nomDuDroit = (code) => NOMS.get(code)
 
 /* Ni un métier ni une page : la portée des dossiers, les données sensibles, le droit du Directeur. */
 export const HORS_DOMAINES = new Set(['Direction', 'Dossiers visibles', 'Données sensibles'])
-export const LECTURE = /_(voir|view|consulter|consulter_tout)$/
+export const LECTURE = /^(?!taches_).*_(voir|view|consulter|consulter_tout)$/ // « Tâches » ouvre les siennes : on y écrit
 export const enListe = (noms) => (noms.length > 1
   ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])
 

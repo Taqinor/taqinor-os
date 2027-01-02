@@ -5,8 +5,8 @@ import { HORS_DOMAINES, LECTURE, PERMISSION_GROUPS, domainesDuRole, enListe, nom
 
 const PORTEES = [ // ordre de `core/scoping.py::record_scope_for`
   ['records_scope_sous_arbre', 'Ses dossiers, et ceux de toutes les personnes sous sa responsabilité'],
-  ['records_scope_equipe', 'Ses dossiers, ceux de son équipe et ceux des personnes qu\'il encadre'],
-  ['records_scope_soi', 'Ses dossiers, et ceux des personnes qu\'il encadre'],
+  ['records_scope_equipe', 'Ses dossiers, ceux de son équipe et ceux des personnes encadrées'],
+  ['records_scope_soi', 'Ses dossiers, et ceux des personnes encadrées'],
 ]
 const SENSIBLES = [
   ['prix_vente_voir', 'Les prix de vente'],

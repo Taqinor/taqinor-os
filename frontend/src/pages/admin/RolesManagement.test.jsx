@@ -317,7 +317,7 @@ describe('RolesManagement — un rôle en clair (lot 5)', () => {
     montrer()
     expect(await screen.findByRole('heading', { name: 'Vendeur' })).toBeInTheDocument()
     const bloc = (titre) => screen.getByRole('heading', { name: titre }).closest('section')
-    expect(within(bloc('Voit')).getByText("Ses dossiers, et ceux des personnes qu'il encadre")).toBeInTheDocument()
+    expect(within(bloc('Voit')).getByText('Ses dossiers, et ceux des personnes encadrées')).toBeInTheDocument()
     expect(within(bloc('Voit')).getByText('Sans rien y changer : Stock')).toBeInTheDocument()
     expect(within(bloc('Fait')).getByText('Créer un client')).toBeInTheDocument()
     expect(within(bloc('Ne fait jamais')).getByText('Modifier un client')).toBeInTheDocument()
