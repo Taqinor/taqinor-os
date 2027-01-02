@@ -22,7 +22,8 @@ from .models import (
     ParametresGammes,  # PVMRQ
     PlanCommission,  # WIR281/XSAL6
 )
-from .serializers_apercu import ChampsApercuMixin, ChampsEmailClientMixin, statut_affiche_facture
+from .serializers_apercu import (
+    ChampsApercuMixin, ChampsEmailClientMixin, NoteSansAdresseMixin, statut_affiche_facture)
 from .serializers_onglets import ChampsOngletsMixin
 from .serializers_offres_tailles import (  # noqa: F401 — déplacés, réexportés
     OffreTailleConfigSerializer, OffreTailleEcritureSerializer,
@@ -1457,7 +1458,7 @@ class DevisWriteSerializer(IdInconnu404Mixin, DecimalSoupleMixin,
         return super().create(validated_data)
 
 
-class DevisActivitySerializer(SansJetonMixin, SameCompanyFKSerializerMixin,
+class DevisActivitySerializer(NoteSansAdresseMixin, SansJetonMixin, SameCompanyFKSerializerMixin,
                               serializers.ModelSerializer):
     """Chatter d'un devis (N25) — lecture seule côté API."""
     # ENF17 — FK en lecture seule (read_only_fields = fields) ; bornées

@@ -1,6 +1,8 @@
 """Lot 8 (V-B-07) — ce que le devis ouvert à côté de la liste dit de plus : les
 panneaux qu'il vend et la suite prévue dans la file du CRM. DÉTAIL seulement :
 en liste, rien n'est calculé. Lecture seule, aucun prix."""
+import re
+
 from django.utils import timezone
 from drf_spectacular.utils import inline_serializer, extend_schema_field
 from rest_framework import serializers
@@ -124,3 +126,34 @@ class ChampsEmailClientMixin(serializers.Serializer):
 
     def get_client_a_email(self, obj) -> bool:
         return bool((getattr(obj.client, 'email', None) or '').strip())
+
+
+ADRESSE_MASQUEE = '(adresse masquée)'
+#: Les deux notes que le système écrit avec une adresse : l'envoi (``devis_envoi``,
+#: ``email_service``) et la réponse reçue (``inbound_email``).
+_NOTE_ENVOI = re.compile(r"^(Email du devis .+ — (?:envoyé|échec d'envoi)) \(à .*\)\.$", re.S)
+_NOTE_REPONSE = re.compile(r'^Réponse email reçue de .*? : «', re.S)
+
+
+def note_sans_adresse(texte, client):
+    """La note d'un devis sans adresse e-mail : celle des deux notes du système, quelle qu'elle
+    soit, et celle du client partout ailleurs (une note tapée à la main). Lecture seule."""
+    texte = _NOTE_ENVOI.sub(rf'\1 {ADRESSE_MASQUEE}.', texte)
+    texte = _NOTE_REPONSE.sub(f'Réponse email reçue {ADRESSE_MASQUEE} : «', texte)
+    adresse = (getattr(client, 'email', None) or '').strip()
+    return re.sub(re.escape(adresse), ADRESSE_MASQUEE, texte, flags=re.I) if adresse else texte
+
+
+class NoteSansAdresseMixin:
+    """Historique d'un devis : qui ne peut pas lire la fiche du client lit la note sans l'adresse.
+    Rien n'est réécrit en base."""
+
+    def to_representation(self, instance):
+        donnees = super().to_representation(instance)
+        request = self.context.get('request')
+        if request is None or adresse_client_lisible(request.user):
+            return donnees
+        for nom in ('old_value', 'new_value', 'body'):
+            if donnees.get(nom):
+                donnees[nom] = note_sans_adresse(donnees[nom], instance.devis.client)
+        return donnees

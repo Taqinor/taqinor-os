@@ -1,7 +1,8 @@
 """Liste des devis — l'adresse e-mail du client ne sort que pour un rôle qui peut lire
 la fiche client ; les autres reçoivent ``client_a_email``, un oui ou non.
 
-Réponses HTTP réelles : la liste, le détail et la réponse de « Envoyer par email »."""
+Réponses HTTP réelles : la liste, le détail, la réponse de « Envoyer par email » et
+l'historique du devis (la note écrite après l'envoi, la réponse reçue du client)."""
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -12,7 +13,8 @@ from apps.crm.models import Client
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     COMMERCIAL_PERMISSIONS, DIRECTEUR_PERMISSIONS, VIEWER_PERMISSIONS)
-from apps.ventes.models import Devis
+from apps.ventes.inbound_email import _notify_devis_reply
+from apps.ventes.models import Devis, DevisActivity
 from authentication.models import Company
 
 ADRESSE = 'client.secret@exemple.ma'
@@ -86,3 +88,44 @@ class EmailClientParRoleTests(TestCase):
                 self.assertEqual(reponse.status_code, 200, reponse.content)
                 self.assertEqual(envoi.call_args.args[2], ADRESSE)
                 self.assertEqual(ADRESSE in reponse.content.decode(), lisible)
+
+    def test_historique_par_role_apres_un_envoi_reel(self):
+        """La note est écrite par l'envoi lui-même ; seule sa lecture change, jamais la ligne en base."""
+        for nom, droits, lisible in ROLES:
+            with self.subTest(role=nom):
+                DevisActivity.objects.filter(devis=self.avec).delete()
+                # Un autre envoie : la lecture seule lit l'historique, elle n'envoie pas.
+                envoyeur = self._api(f'Envoyeur pour {nom}', DIRECTEUR_PERMISSIONS)
+                with patch('apps.ventes.views.devis_envoi._envoi_atomique', return_value='devis.pdf'):
+                    envoi = envoyeur.post(f'{URL}{self.avec.pk}/envoyer-email/', {}, format='json')
+                self.assertEqual(envoi.status_code, 200, envoi.content)
+                _notify_devis_reply(self.avec, ADRESSE, 'Votre offre')
+                en_base = list(self.avec.activites.values_list('body', flat=True))
+                reponse = self._api(nom, droits).get(f'{URL}{self.avec.pk}/historique/')
+                self.assertEqual(reponse.status_code, 200, reponse.content)
+                servis = [ligne['body'] for ligne in reponse.json()]
+                envoye = next(b for b in servis if b.startswith('Email du devis'))
+                recue = next(b for b in servis if b.startswith('Réponse email'))
+                if lisible:
+                    self.assertEqual(envoye, f'Email du devis DEV-MAIL-0 — envoyé (à {ADRESSE}).')
+                    self.assertEqual(recue, f'Réponse email reçue de {ADRESSE} : « Votre offre »')
+                else:
+                    self.assertEqual(envoye, 'Email du devis DEV-MAIL-0 — envoyé (adresse masquée).')
+                    self.assertEqual(recue, 'Réponse email reçue (adresse masquée) : « Votre offre »')
+                    self.assertNotIn(ADRESSE, reponse.content.decode())
+                self.assertEqual(
+                    list(self.avec.activites.values_list('body', flat=True)), en_base)
+                self.assertTrue(all(ADRESSE in b for b in en_base if 'mail' in b))
+
+    def test_historique_autres_notes_et_echec_d_envoi(self):
+        """Une note tapée à la main ne perd que l'adresse du client ; un échec d'envoi se lit toujours."""
+        for corps in (f"Email du devis DEV-MAIL-0 — échec d'envoi (à {ADRESSE}).",
+                      f'Le client écrit depuis {ADRESSE.upper()} (à rappeler lundi).',
+                      'Remise accordée (à valider).'):
+            DevisActivity.objects.create(
+                company=self.company, devis=self.avec, kind=DevisActivity.Kind.NOTE, body=corps)
+        reponse = self._api(*ROLES[-1][:2]).get(f'{URL}{self.avec.pk}/historique/')
+        self.assertCountEqual([ligne['body'] for ligne in reponse.json()], [
+            "Email du devis DEV-MAIL-0 — échec d'envoi (adresse masquée).",
+            'Le client écrit depuis (adresse masquée) (à rappeler lundi).',
+            'Remise accordée (à valider).'])

@@ -1008,7 +1008,8 @@ class DevisCycleActionsMixin:
         """Chatter du devis (notes + acceptation)."""
         devis = self.get_object()
         return Response(
-            DevisActivitySerializer(devis.activites.all(), many=True).data)
+            DevisActivitySerializer(
+                devis.activites.all(), many=True, context={'request': request}).data)
 
     @extend_schema(request=D.NoterRequest,
                    responses={201: DevisActivitySerializer})
@@ -1025,7 +1026,7 @@ class DevisCycleActionsMixin:
             return Response({'detail': 'Note vide.'},
                             status=status.HTTP_400_BAD_REQUEST)
         act = activity.log_devis_note(devis, request.user, body)
-        return Response(DevisActivitySerializer(act).data,
+        return Response(DevisActivitySerializer(act, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
 
 
