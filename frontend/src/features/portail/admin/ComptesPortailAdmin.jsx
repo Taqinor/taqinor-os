@@ -258,12 +258,12 @@ export default function ComptesPortailAdmin() {
               <Send /> Renvoyer les identifiants
             </Button>
           ) : (
-            <Button variant="outline" size="sm" disabled={busyId === row.id}
+            <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
                     onClick={() => provisionner(row)}>
               <KeyRound /> Ouvrir l'accès
             </Button>
           )}
-          <Button variant="outline" size="sm" disabled={busyId === row.id}
+          <Button variant="outline" size="sm" disabled={busyId === row.id || !estAdmin}
                   onClick={() => copierLien(row)}
                   aria-label={`Copier l'adresse de connexion pour ${row.email || row.client}`}>
             <Link2 /> Copier l'adresse de connexion
@@ -280,6 +280,7 @@ export default function ComptesPortailAdmin() {
         identifiant et un mot de passe temporaire. Si l'e-mail ne part pas,
         l'écran le dit et propose de le renvoyer. L'interrupteur « Accès »
         ferme tout de suite l'espace du client, même s'il est connecté.
+        {!estAdmin && ' Ouvrir ou rouvrir un accès, renvoyer les identifiants et copier l\'adresse sont réservés à un administrateur ; vous pouvez fermer un accès.'}
       </p>
 
       <Card className="p-4">

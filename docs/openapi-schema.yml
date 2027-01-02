@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5724, operations: 8630, components: 4490}
+counts: {paths: 5682, operations: 8590, components: 4459}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2730,6 +2730,7 @@ operations:
 - post /api/django/portail/jalons-chantier-portail/{id}/marquer_non_atteint/ -> django_portail_jalons_chantier_portail_marquer_non_atteint_create
 - get /api/django/portail/liens-envoyes/ -> django_portail_liens_envoyes_list
 - delete /api/django/portail/liens-envoyes/suivi/{intervention_id}/ -> django_portail_liens_envoyes_suivi_destroy
+- post /api/django/portail/liens-envoyes/suivi/{intervention_id}/ -> django_portail_liens_envoyes_suivi_create
 - get /api/django/portail/ma-preference/ -> django_portail_ma_preference_retrieve
 - put /api/django/portail/ma-preference/ -> django_portail_ma_preference_update
 - get /api/django/portail/mes-bons-commande/ -> django_portail_mes_bons_commande_list
@@ -2773,6 +2774,7 @@ operations:
 - get /api/django/portail/paiements-facture-portail/{id}/ -> django_portail_paiements_facture_portail_retrieve
 - post /api/django/portail/paiements-facture-portail/{id}/rapprocher/ -> django_portail_paiements_facture_portail_rapprocher_create
 - get /api/django/portail/partenaire/tableau-de-bord/ -> django_portail_partenaire_tableau_de_bord_retrieve
+- get /api/django/portail/virements-annonces/ -> django_portail_virements_annonces_list
 - get /api/django/public/bcf/{token}/ -> django_public_bcf_retrieve
 - get /api/django/public/document/{token}/ -> django_public_document_retrieve
 - get /api/django/public/documents/acte/{token}/ -> django_public_documents_acte_retrieve
@@ -7074,6 +7076,7 @@ operations:
 - post /api/v1/portail/jalons-chantier-portail/{id}/marquer_non_atteint/ -> v1_portail_jalons_chantier_portail_marquer_non_atteint_create
 - get /api/v1/portail/liens-envoyes/ -> v1_portail_liens_envoyes_list
 - delete /api/v1/portail/liens-envoyes/suivi/{intervention_id}/ -> v1_portail_liens_envoyes_suivi_destroy
+- post /api/v1/portail/liens-envoyes/suivi/{intervention_id}/ -> v1_portail_liens_envoyes_suivi_create
 - get /api/v1/portail/ma-preference/ -> v1_portail_ma_preference_retrieve
 - put /api/v1/portail/ma-preference/ -> v1_portail_ma_preference_update
 - get /api/v1/portail/mes-bons-commande/ -> v1_portail_mes_bons_commande_list
@@ -7117,6 +7120,7 @@ operations:
 - get /api/v1/portail/paiements-facture-portail/{id}/ -> v1_portail_paiements_facture_portail_retrieve
 - post /api/v1/portail/paiements-facture-portail/{id}/rapprocher/ -> v1_portail_paiements_facture_portail_rapprocher_create
 - get /api/v1/portail/partenaire/tableau-de-bord/ -> v1_portail_partenaire_tableau_de_bord_retrieve
+- get /api/v1/portail/virements-annonces/ -> v1_portail_virements_annonces_list
 - get /api/v1/publicapi/catalogue/ -> v1_publicapi_catalogue_retrieve
 - get /api/v1/publicapi/docs/ -> v1_publicapi_docs_retrieve
 - get /api/v1/publicapi/keys/ -> v1_publicapi_keys_list
@@ -11389,7 +11393,6 @@ components:
 - DeclarerConsommationCorpsRequest
 - DeclarerRebutRequeteRequest
 - DeclencheurEnum
-- DeconnecterRequest
 - DefautsNotificationRole
 - Defi
 - DefiRequest
@@ -12204,6 +12207,8 @@ components:
 - LienEnvoye
 - LienEnvoyeTypeEnum
 - LienRequeteRequest
+- LienSuiviARemettre
+- LienSuiviRefuse
 - LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
 - LigneAvoir
@@ -13994,7 +13999,6 @@ components:
 - SchemaUnifilaireJson
 - SchemaUnifilaireRequestRequest
 - ScopesEnum
-- SeanceCouranteInconnue
 - SearchGlobalSearchReponse
 - SearchNotificationsReponse
 - SearchSuggestReponse
@@ -14716,6 +14720,7 @@ components:
 - ViewsSecurityPostureViewGetReponse
 - ViewsStatsReponse
 - VirementAnnonce
+- VirementAnnonceBureau
 - VirementEffectueReponse
 - VirementEffectueRequeteRequest
 - VisibiliteEnum

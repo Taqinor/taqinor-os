@@ -299,3 +299,17 @@ describe('ADOC32 — toutes les pages des comptes portail', () => {
     await waitFor(() => expect(portailApi.admin.comptes.liste.mock.calls.length).toBeGreaterThanOrEqual(4))
   })
 })
+
+describe('BUR-2 — le responsable sans droit d\'administrateur', () => {
+  it('ferme un accès ; les gestes que le serveur lui refuse sont grisés et expliqués', async () => {
+    etatAdmin.admin = false
+    portailApi.admin.comptes.liste.mockResolvedValue({ data: enveloppe([{ id: 1, client: 12, client_nom: 'Omar Tazi',
+      email: 'o@exemple.ma', identifiant: '', actif: true, derniere_connexion: null, date_creation: '2026-08-01T10:00:00Z' }]) })
+    renderPage(<ComptesPortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('Omar Tazi').length).toBeGreaterThan(0))
+    for (const nom of [/Ouvrir l'accès/, /Copier l'adresse de connexion/]) {
+      screen.getAllByRole('button', { name: nom }).forEach((b) => expect(b).toBeDisabled())
+    }
+    expect(screen.getByText(/réservés à un administrateur/)).toBeInTheDocument()
+  })
+})

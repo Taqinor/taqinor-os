@@ -45,7 +45,9 @@ from .views_client import (
     recherche_portail_client,
     tableau_de_bord_client,
 )
-from .views_lien_dossier import CouperLienSuiviView, LienDossierClientView, LiensEnvoyesView
+from .views_lien_dossier import (
+    CouperLienSuiviView, LienDossierClientView, LiensEnvoyesView, VirementsAnnoncesView,
+)
 from .views_externes import (
     MesBcfPortailFournisseurViewSet,
     MesCommissionsPortailPartenaireViewSet,
@@ -128,6 +130,8 @@ urlpatterns = [
     path('liens-envoyes/', LiensEnvoyesView.as_view(), name='portail-liens-envoyes'),
     path('liens-envoyes/suivi/<int:intervention_id>/', CouperLienSuiviView.as_view(),
          name='portail-couper-lien-suivi'),
+    # BUR-5 — les virements que les clients disent avoir faits.
+    path('virements-annonces/', VirementsAnnoncesView.as_view(), name='portail-virements-annonces'),
     path('client/tableau-de-bord/', tableau_de_bord_client,
          name='portail-client-tableau-de-bord'),
     # NTPRT15 — « Ma consommation » : série de production + alertes de
