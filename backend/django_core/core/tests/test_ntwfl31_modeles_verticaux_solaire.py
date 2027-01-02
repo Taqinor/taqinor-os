@@ -11,6 +11,7 @@ from core import workflow_templates
 from core.models import (
     FormulaireDefinition, WorkflowDefinition, WorkflowStepDefinition,
 )
+from core.tests.test_workflow_templates import roles_des_modeles
 
 CODES_VERTICAUX = (
     'validation_devis_forte_remise',
@@ -91,6 +92,8 @@ class InstallationModelesVerticauxTests(TestCase):
     def setUpTestData(cls):
         cls.company = make_company('ntwfl31', 'NTWFL31')
         cls.autre = make_company('ntwfl31-autre', 'NTWFL31 Autre')
+        for company in (cls.company, cls.autre):
+            roles_des_modeles(company)
 
     def test_reclamation_sav_complexe_trois_etapes_avec_formulaire(self):
         definition, created = workflow_templates.installer_modele_workflow(
