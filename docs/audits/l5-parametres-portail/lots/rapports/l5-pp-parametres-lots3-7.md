@@ -116,6 +116,27 @@ Un Directeur monte une société vide, puis un Directeur et un Commercial respon
 
 **À vérifier en production** : M-0 a pu laisser « 30 jours » ou un délai fixe dans les conditions enregistrées. Paramètres → Modèles de documents le signale désormais.
 
+## Rôles et effets des réglages (02/01/2027, demande du bureau)
+
+Tableaux complets, tirés des tests : `l5-pp-parametres-roles-et-effets.md`.
+
+- **Rôle × section** : 59 sections, 256 routes, cinq rôles livrés. Jouées par le serveur (`tests_acces_par_role.py`) et par l'écran (`accesParRole.test.jsx`) depuis le même fichier, puis rejouées dans la vraie application au téléphone et à l'ordinateur.
+- **Fermé au serveur, déjà caché à l'écran** : règles, exécutions, approbations et modèles d'automatisation, routage des notifications, alertes KPI, modèles brandés, exports planifiés, modèles de documents et d'e-mails, e-mail des ventes, sauvegardes, limites d'usage. Le forfait API demande aussi « gérer les intégrations » ; les réglages d'affichage, `parametres_modifier` ; les playbooks, un responsable.
+- **Écran** : Checklists, Étapes, Kits et Documentation terrain se lisent sans boutons pour un responsable, avec la raison. Une page refusée dit à qui s'adresser (TP-30).
+- **Effets** : chaque réglage est prouvé ou déclaré sans effet ; `tests_effets_couverture.py` refuse l'oubli.
+- **Ventes, Chantiers (TP-29)** : une adresse de Paramètres vise maintenant le champ. À brancher sur vos écrans : validité du devis `/parametres?onglet=devis#pe-validity` ; délai de visite `/parametres?onglet=devis#pe-delai-visite` ; délai d'installation `/parametres?onglet=devis#pe-delai-installation` ; horaires d'appel `/parametres?onglet=leads#pe-appel-heure-debut` ; cadence `/parametres?onglet=referentiels` ; niveaux de relance de facture `/parametres?onglet=messages` ; checklists `/parametres?onglet=checklists`. Le lien ne paraît qu'à qui voit la section (tableau ci-dessus).
+
+**Défauts vus, non corrigés (hors de nos fichiers)**
+
+- Stock : `jours_alerte_peremption` (`stock/tasks.py:341`) et `atp_horizon_jours` (`stock/selectors_negoce.py:31`) mis à 0 redeviennent 30. Lu dans le code ; aucun écran ne les règle.
+- Ventes : « Tolérance » (kWh) ne change aucune facture ; `validite_onepage` est sans effet avec les conditions générales livrées.
+- Chantiers et SAV : ignorent la visibilité réglée dans Statuts.
+- Messages `j9_validite`, `j14_pause`, `offre_reda` : ne partent que s'ils sont affectés à une étape de la cadence.
+- Bandeau de maintenance : description seulement pendant, impact seulement avant.
+- Rôles et connexion : les gestes de démonstration demandent `is_staff`, que `/auth/me` ne dit pas ; un Directeur qui ne l'est pas voit des boutons que le serveur refuse. `POST /api/django/roles/` répond 400, pas 403, à un responsable.
+
+**À décider** : le registre CNDP refuse deux lignes au même code ; une ligne ne peut donc être ni corrigée ni désactivée.
+
 ## Tâches faites
 
 | tâche | commit |
