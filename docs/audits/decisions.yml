@@ -11020,4 +11020,37 @@ decisions:
     date: "2027-01-02"
     source: "fondateur, 02/01/2027, après la liste affichée dans la conversation (« Oui, construis »)"
     taches: [ACAL2147, ACAL2148]
+  - id: D-ACAL-426
+    question: "ACAL1720 : « un pan câblé garde ses numéros » (D-ACAL-361) — le calcul pose lui-même des chaînes, donc un toit que personne n'a câblé compte comme câblé et 6 panneaux s'impriment 34 à 39. « Câblé » veut dire quoi ?"
+    options:
+      - cle: cable_a_la_main
+        texte: "Câblé à la main : seul un câblage dessiné à la main protège les numéros ; un toit aux chaînes automatiques repart de 1 après une pose refaite ; code à écrire, coche au lot suivant"
+      - cle: toute_chaine
+        texte: "Toute chaîne, même automatique"
+    reponse: cable_a_la_main
+    date: "2027-01-02"
+    source: "fondateur, réponse du 02/01/2027 (« Câblé à la main », outil de question)"
+    taches: [ACAL1720]
+  - id: D-ACAL-427
+    question: "ACAL1720 : sur un toit câblé à la main, Paysage puis retour en Portrait renumérote les 90 mêmes places de 1…90 à 163…252. Que fait-on ?"
+    options:
+      - cle: corriger_lot_suivant
+        texte: "Corriger au lot suivant : une place qui retrouve sa pose d'avant retrouve son numéro"
+      - cle: accepter
+        texte: "Accepter"
+    reponse: corriger_lot_suivant
+    date: "2027-01-02"
+    source: "fondateur, réponse du 02/01/2027 (« Corriger au lot suivant », outil de question)"
+    taches: [ACAL1720]
+  - id: D-ACAL-428
+    question: "ACAL1833 : deux états (« Conforme » en vert, « Voir les valeurs → » en or) ne se montrent à l'écran qu'en vidant des réglages de la société d'essai. Comment les prouver ?"
+    options:
+      - cle: test_automatique
+        texte: "Par un test automatique du composant sur un état fabriqué ; le reste est prouvé à l'écran ; aucun réglage touché"
+      - cle: vider_reglages
+        texte: "Vider les réglages sur la copie d'essai"
+    reponse: test_automatique
+    date: "2027-01-02"
+    source: "fondateur, réponse du 02/01/2027 (« Par un test automatique », outil de question)"
+    taches: [ACAL1833]
 

@@ -293,3 +293,7 @@ Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
 - Numéros des panneaux après une pose refaite (D-ACAL-361, ACAL1720) : CONFIRMÉ par le fondateur le 02/01/2027 — un pan câblé garde ses numéros, les autres repartent de 1 ; aucun code neuf.
 - Soleil animé de la vue 3D publique (D-ACAL-424, ACAL487) : passe au plan du site web avec ACAL1026 ; hors du compte du calepinage.
 - Liste des devis touchés (ACAL2147, ACAL2148) : tirée du vrai ERP en lecture seule et montrée au fondateur le 02/01/2027 — 6 devis, tous sur l'option « avec batterie » (3 brouillons, 3 envoyés), aucun sur les deux productions.
+- « Câblé » pour les numéros des panneaux (D-ACAL-426, ACAL1720) : câblé À LA MAIN seulement ; un toit aux chaînes automatiques repart de 1 après une pose refaite.
+- Aller-retour Paysage / Portrait sur un toit câblé à la main (D-ACAL-427, ACAL1720) : une place qui retrouve sa pose d'avant retrouve son numéro ; à corriger.
+- États non montrables sans vider des réglages (D-ACAL-428, ACAL1833) : preuve par un test automatique du composant, le reste à l'écran.
+- ACAL2147 et ACAL2148 (D-ACAL-425) : liste des devis touchés vue le 02/01/2027, « Oui, construis ».
