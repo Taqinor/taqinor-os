@@ -1209,7 +1209,7 @@ function ReglagesPompage({
         <SectionTitle label="Pompage agricole"
           icon={<><path d="M12 2v6" /><path d="M8 8h8l-1 6H9z" /><path d="M6 22h12" /><path d="M12 14v8" /></>} />
         <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-[12px] text-muted-foreground">
-          Usage interne : aucun montant d’aide n’est imprimé pour un client (D-AGR-6).
+          Usage interne : aucun montant d’aide n’est imprimé pour un client.
         </p>
 
         <p className="text-[12.5px] font-medium text-foreground">
