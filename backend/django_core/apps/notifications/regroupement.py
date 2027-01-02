@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from core.audit_registry import current_request
 
-from .gabarit import confie
+from .gabarit import PHRASE_MAX, confie
 from .models import Notification
 from .traitees import classer_lien
 from .types_evenements import EventType
@@ -46,6 +46,8 @@ RAPPELS_DU_JOUR = frozenset({
 #: D'autres messages passent par le type « lead assigné » (activité confiée,
 #: score franchi) : seul celui-ci se retouche et se relit.
 TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
+#: SEM-06 — le second message d'une même passation : ses relances héritées.
+TITRE_HERITAGE = 'Dossier repris — relances héritées'
 
 
 def est_retouche(event_type, title, dossier):
@@ -68,12 +70,27 @@ def _lot_de(ligne):
     return lot if ligne['dossier'] in lot['dossiers'] else None
 
 
+def _heritage(ligne):
+    """SEM-06 — un prospect confié avec ses relances : la ligne qui le confie
+    dit aussi les relances, sans seconde ligne ni second envoi."""
+    garde = Notification.objects.filter(
+        recipient=ligne['recipient'], event_type=ligne['event_type'],
+        dossier=ligne['dossier'], title=TITRE_LEAD_ASSIGNE,
+        terminee_le__isnull=True).order_by('-pk').first()
+    if garde is not None:
+        garde.phrase = f"{garde.phrase} {ligne['body']}".strip()[:PHRASE_MAX]
+        garde.save(update_fields=['phrase'])
+    return garde
+
+
 def en_masse(ligne):
     """NT-49 — un seul geste qui confie plusieurs prospects à une personne
     tient en UNE ligne, qui les compte. Rend cette ligne, sinon ``None``."""
     lot = _lot_de(ligne)
-    if lot is None or len(lot['dossiers']) < 2:
+    if lot is None:
         return None
+    if len(lot['dossiers']) < 2:
+        return _heritage(ligne) if ligne['title'] == TITRE_HERITAGE else None
     if lot['ligne'] is None:
         emises = Notification.objects.filter(
             recipient=ligne['recipient'], event_type=ligne['event_type'],

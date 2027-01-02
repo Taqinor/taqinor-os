@@ -960,6 +960,23 @@ class EnMasseTests(SocleRoles):
             push.call_args.kwargs['notification'].body, '50 prospects')
 
 
+    def test_un_prospect_et_ses_relances_heritees_une_seule_ligne(self):
+        """SEM-06 — « Nouveau lead » puis « Dossier repris » disaient le même
+        geste deux fois, à la même personne."""
+        from apps.crm.models import RelanceEtape
+        lead = Lead.objects.create(
+            company=self.company, nom='P', owner=self.compte('sem-6'))
+        RelanceEtape.objects.create(
+            company=self.company, lead=lead, ordre=90, canal='appel',
+            due_date=timezone.localdate())
+        rep = self.api(self.directeur).post('/api/django/crm/leads/bulk/', {
+            'action': 'reassign', 'ids': [lead.pk],
+            'owner': self.commercial.pk}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        ligne = self.recues(self.commercial, EventType.LEAD_ASSIGNED).get()
+        self.assertRegex(ligne.phrase, r'vous confie ce prospect\. 1 relance')
+
+
 class RappelDuJourTests(SocleRoles):
     def test_le_rappel_des_relances_du_jour_remplace_celui_de_la_veille(self):
         """SEM-02 — une seule ligne « relances à faire » reste ouverte ; une
