@@ -30,7 +30,12 @@ export default function ActiviteOuverte({ version, columns, liste }) {
   return (
     <div ref={bloc} className="mb-4">
       <Card className="overflow-hidden border-2 border-primary">
-        <CardHeader><CardTitle>Activité ouverte depuis le calendrier</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Activité ouverte depuis le calendrier</CardTitle>
+          {courante.activite.assigned_to_nom && (
+            <p className="text-sm text-muted-foreground">Confiée à {courante.activite.assigned_to_nom}</p>
+          )}
+        </CardHeader>
         <CardContent className="p-0 sm:p-0">
           <Liste aria-label="Activité ouverte" getRowKey={(a) => a.id} columns={columns} rows={[courante.activite]} />
         </CardContent>
