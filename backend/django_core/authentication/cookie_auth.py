@@ -53,6 +53,18 @@ def _impersonation_revoquee(validated_token):
 _BEARER_BIEN_FORME = re.compile(r'^Bearer [A-Za-z0-9\-._~+/]+=*$')
 
 
+def refuser_societe_suspendue(user):
+    """SCA18 — 403 si la société EFFECTIVE de ``user`` n'est pas active. Le code
+    stable laisse l'écran s'arrêter une fois, au lieu d'un avis par appel."""
+    from rest_framework.exceptions import PermissionDenied
+    company = getattr(user, 'company', None)
+    if (company is not None and not user.is_superuser
+            and not getattr(company, 'est_operationnel', True)):
+        raise PermissionDenied({
+            'code': 'societe_suspendue',
+            'detail': "L'accès de votre société est suspendu."})
+
+
 class CookieJWTAuthentication(BaseAuthentication):
     """
     Lit le JWT depuis le cookie httpOnly 'access_token'.
@@ -190,18 +202,9 @@ class CookieJWTAuthentication(BaseAuthentication):
         # la société EFFECTIVE (post-switch XPLT19) ; superuser exempté ; les
         # chemins /auth/ et /token/ restent joignables (cycle de vie du jeton
         # — le refresh porte sa propre garde SCA18 côté vue).
-        from rest_framework.exceptions import PermissionDenied
         path = getattr(request, 'path', '') or ''
-        exempt = path.startswith(('/api/django/auth/', '/api/django/token/'))
-        company = getattr(user, 'company', None)
-        if (company is not None and not exempt
-                and not user.is_superuser
-                and not getattr(company, 'est_operationnel', True)):
-            # Le code stable laisse l'écran s'arrêter une fois, au lieu d'un
-            # avis par appel refusé.
-            raise PermissionDenied({
-                'code': 'societe_suspendue',
-                'detail': "L'accès de votre société est suspendu."})
+        if not path.startswith(('/api/django/auth/', '/api/django/token/')):
+            refuser_societe_suspendue(user)
 
         try:
             porteur._taqinor_jwt_auth = (token, (user, validated))

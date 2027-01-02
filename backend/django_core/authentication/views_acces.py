@@ -7,6 +7,7 @@ from rest_framework import serializers as drf_serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .cookie_auth import refuser_societe_suspendue
 from .models import CustomUser
 from .permissions import IsAuthenticatedInterne
 
@@ -20,6 +21,7 @@ class QuiOuvreView(APIView):
 
     @extend_schema(responses=PERSONNE)
     def get(self, request):
+        refuser_societe_suspendue(request.user)  # /auth/ est exempté ailleurs
         if request.user.company_id is None:
             return Response([])
         comptes = (CustomUser.admins_actifs_qs(request.user.company)
