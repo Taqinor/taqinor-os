@@ -203,7 +203,19 @@ class NotificationRoutingRuleSerializer(IdInconnu404Mixin,
                 from core.conflit_etat import ConflitEtat
                 raise ConflitEtat(message)
             raise serializers.ValidationError(message)
+        self._refuser_un_double(data, role, cible)
         return data
+
+    def _refuser_un_double(self, data, role, cible):
+        """Deux règles pareilles : en supprimer une laisserait croire le
+        groupe retiré alors qu'il reste prévenu."""
+        request = self.context.get('request')
+        type_ = data.get('event_type', getattr(self.instance, 'event_type', None))
+        if request is not None and NotificationRoutingRule.objects.filter(
+                company=request.user.company, event_type=type_,
+                target_role=role, target_user=cible).exclude(
+                    pk=getattr(self.instance, 'pk', None)).exists():
+            raise ConflitEtat('Cette règle existe déjà.')
 
 
 #: ENF11 (nocturne 15/10, phase stateful) — la forme que ``DecimalLitteral``
@@ -284,6 +296,8 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     auteur_nom = serializers.SerializerMethodField()
     is_expiree = serializers.SerializerMethodField()
     lus_count = serializers.SerializerMethodField()
+    # NT-53 — les rôles ou les personnes visés, en toutes lettres.
+    cible_noms = serializers.SerializerMethodField()
     # NT-52 — MON accusé de lecture, le même après rechargement.
     lu_par_moi = serializers.SerializerMethodField()
     # ENF11 (api-fuzz-full) — dates rendues en UTC (``…Z``) : le fuseau local
@@ -302,7 +316,7 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         fields = [
             'id', 'titre', 'corps', 'auteur', 'auteur_username', 'auteur_nom',
             'cible_type', 'cible_type_label', 'cible_role',
-            'cible_roles', 'cible_personnes', 'lu_par_moi',
+            'cible_roles', 'cible_personnes', 'cible_noms', 'lu_par_moi',
             'cible_departement_nom', 'date_publication', 'date_expiration',
             'publiee', 'date_publication_effective', 'epinglee',
             'lecture_obligatoire', 'is_expiree', 'lus_count',
@@ -317,6 +331,14 @@ class AnnonceSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     @extend_schema_field(OpenApiTypes.STR)
     def get_auteur_nom(self, obj):
         return nom_de(obj.auteur)
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_cible_noms(self, obj):
+        if obj.cible_type == Annonce.Cible.ROLE:
+            return sorted(r.nom for r in obj.cible_roles.all())
+        if obj.cible_type == Annonce.Cible.PERSONNES:
+            return sorted(nom_de(u) for u in obj.cible_personnes.all())
+        return []
 
     @extend_schema_field(OpenApiTypes.BOOL)
     def get_is_expiree(self, obj):

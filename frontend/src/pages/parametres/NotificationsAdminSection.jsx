@@ -109,7 +109,7 @@ function RoutingRulesPanel() {
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div className="max-sm:w-full">
           <Label>Notification</Label>
-          <Select value={form.event_type || undefined}
+          <Select value={form.event_type}
                   onValueChange={(v) => setForm((f) => ({ ...f, event_type: v }))}>
             <SelectTrigger className="w-64 max-sm:w-full" aria-label="Notification"><SelectValue placeholder="Choisir une notification" /></SelectTrigger>
             <SelectContent>
@@ -361,9 +361,10 @@ function AnnoncesPanel() {
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{a.titre}</span>
-                <span className="text-muted-foreground">{a.cible_type_label}</span>
+                <span className="text-muted-foreground">{a.cible_noms?.join(', ') || a.cible_type_label}</span>
                 <Badge tone={a.publiee ? 'success' : 'neutral'}>{a.publiee ? 'Publiée' : 'Brouillon'}</Badge>
                 {a.lecture_obligatoire && <Badge tone="warning">Lecture obligatoire</Badge>}
+                {a.corps && <span className="w-full whitespace-pre-line text-muted-foreground">{a.corps}</span>}
               </span>
               <span className="ml-auto flex shrink-0 items-center gap-1.5">
                 {!a.publiee && (

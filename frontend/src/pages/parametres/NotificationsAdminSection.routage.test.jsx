@@ -63,6 +63,25 @@ describe('APAR21 — événements routables seulement', () => {
   })
 })
 
+describe('Une règle après l’autre', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('le choix se vide après l’ajout, et la même notification se rechoisit', async () => {
+    const user = userEvent.setup()
+    afficher(<NotificationsAdminSection />)
+    const choix = screen.getByRole('combobox', { name: 'Notification' })
+    const poser = async () => {
+      await user.click(choix)
+      await user.click(await screen.findByRole('option', { name: 'Approbation demandée' }))
+      await user.click(screen.getAllByRole('button', { name: 'Ajouter' })[0])
+    }
+    await poser()
+    await waitFor(() => expect(choix).toHaveTextContent('Choisir une notification'))
+    await poser()
+    await waitFor(() => expect(apiMock.saveRoutingRule).toHaveBeenCalledTimes(2))
+  })
+})
+
 describe('Chiffres et réglages par rôle', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks() })
   const chiffre = (event_type, volume, suivies, coupees) => ({

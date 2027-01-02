@@ -14,6 +14,7 @@ from .models import Notification
 from .serializers import nom_de
 
 PAR_PAGE = 30
+EN_SECOURS = 'gardé en secours'
 AU_RESUME = 'compté dans le résumé du jour'
 TOUT, ECHECS, ATTENTE = 'tout', 'echecs', 'attente'
 FILTRES = {
@@ -68,12 +69,18 @@ def decrire(ligne):
     """Une ligne du suivi. Ni titre ni texte : ils peuvent citer un client ou
     un message adressé à cette seule personne."""
     etat, le = _cloche(ligne)
+    push, email = _envoi(ligne, 'push'), _envoi(ligne, 'email')
+    reprise = envois.prochaine_reprise(ligne)
+    # Un canal éteint au départ sert de secours à un « à faire » que rien n'a
+    # porté : le dire « coupé » démentirait l'essai annoncé juste dessous.
+    for canal, envoi in (('push', push), ('email', email)):
+        if reprise and canal in reprise['canaux'] and envoi['motif'] == envois.COUPE:
+            envoi['motif'] = EN_SECOURS
     return {
         'id': ligne.pk, 'event_label': ligne.get_event_type_display(),
         'personne': nom_de(ligne.recipient), 'creee_le': ligne.created_at,
         'cloche': {'etat': etat, 'le': le, 'motif': ''},
-        'push': _envoi(ligne, 'push'), 'email': _envoi(ligne, 'email'),
-        'reprise': envois.prochaine_reprise(ligne),
+        'push': push, 'email': email, 'reprise': reprise,
     }
 
 

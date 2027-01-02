@@ -28,8 +28,8 @@ from .resume_directeur import ranger
 from .models import (
     Notification, NotificationPreference, PushSubscription)
 from .services import (
-    _dispatch_email, _dispatch_whatsapp, livrer_notifications_differees,
-    notify, notify_security_change)
+    _dispatch_email, _dispatch_whatsapp, envoyer_par,
+    livrer_notifications_differees, notify, notify_security_change)
 from .types_evenements import EventType
 
 User = get_user_model()
@@ -95,6 +95,32 @@ class EmailReussiTests(TestCase):
         with mock.patch('apps.notifications.services._is_email_configured',
                         return_value=True):
             self.assertTrue(_dispatch_email(user, 'Titre', 'Corps'))
+
+    def test_objet_apercu_mode_sombre_et_reglage(self):
+        """NT-48 — lu sur un téléphone : un objet d'une ligne coupé entre deux
+        mots, le titre entier dans le corps, le message à côté de l'objet, des
+        couleurs de mode sombre et le lien de réglage."""
+        user = User.objects.create_user(
+            username='apar19_tel', password='x', email='tel@example.com',
+            company=Company.objects.create(nom='Tel Co', slug='apar19-tel'))
+        titre = ('Réponse de Karim Bennani-Smirès, Coopérative Al Amal de '
+                 'Sidi Kacem, sur le devis DEV-202701-0042')
+        with override_settings(PUBLIC_BASE_URL='https://erp.exemple.ma'), \
+                mock.patch('apps.notifications.services._is_email_configured',
+                           return_value=True):
+            self.assertTrue(envoyer_par(
+                'email', user, EventType.DEVIS_REPLY, titre,
+                'Ajoutez la batterie.', '/ventes/devis?devis=1'))
+        message = mail.outbox[-1]
+        self.assertEqual(
+            message.subject, 'Réponse de Karim Bennani-Smirès, Coopérative '
+            'Al Amal de Sidi Kacem, sur le…')
+        self.assertTrue(message.body.startswith(f'{titre}\n\nAjoutez'))
+        html = message.alternatives[0][0]
+        self.assertRegex(html, r'display:none[^>]*>Ajoutez la batterie\.')
+        self.assertIn('prefers-color-scheme: dark', html)
+        self.assertIn(
+            'https://erp.exemple.ma/parametres/notifications#devis_reply', html)
 
 
 @override_settings(VAPID_PUBLIC_KEY='pub', VAPID_PRIVATE_KEY='priv')
@@ -504,6 +530,22 @@ class SuiviDesEnvoisTests(TestCase):
                          'aucun appareil activé')
         self.assertEqual(self.etats(), ('recue', 'non_envoye', 'parti'))
         self.assertEqual(self.suivi(filtre='echecs'), [])
+
+    def test_un_email_de_secours_ne_se_dit_pas_coupe(self):
+        """Éteint au départ, jamais coupé par la personne : il part si rien
+        d'autre n'a porté la notification, et le suivi ne se contredit pas."""
+        PushSubscription.objects.all().delete()
+        NotificationPreference.objects.all().delete()
+        self.prevenir()
+        ligne = self.suivi()[0]
+        self.assertEqual(ligne['reprise']['canaux'], ['email'])
+        self.assertEqual(ligne['email']['motif'], 'gardé en secours')
+        NotificationPreference.objects.create(
+            user=self.user, company=self.company, push=True, email=False,
+            event_type=EventType.CHAT_MENTION)
+        ligne = self.suivi()[0]
+        self.assertIsNone(ligne['reprise'])
+        self.assertEqual(ligne['email']['motif'], 'coupé dans les réglages')
 
     def test_en_attente_la_nuit(self):
         self.prevenir(_MERCREDI_14H + timedelta(hours=9))

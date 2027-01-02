@@ -760,7 +760,8 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
     modifier/supprimer) : admin seulement. company + auteur posés côté serveur.
     `?active=1` restreint aux annonces publiées et non expirées (pour le
     bandeau/carte du dashboard)."""
-    queryset = Annonce.objects.all()
+    queryset = Annonce.objects.select_related('auteur').prefetch_related(
+        'cible_roles', 'cible_personnes')
     serializer_class = AnnonceSerializer
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload
     READ_ACTIONS = ['list', 'retrieve']

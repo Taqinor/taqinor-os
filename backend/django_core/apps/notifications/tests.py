@@ -1158,6 +1158,23 @@ class RoutingRuleTests(TestCase):
         res = api.delete(f'/api/django/notifications/routing-rules/{rule_id}/')
         self.assertEqual(res.status_code, 204)
 
+    def test_une_regle_deja_posee_est_refusee(self):
+        api = APIClient()
+        api.force_authenticate(self.admin)
+
+        def poser(role):
+            return api.post('/api/django/notifications/routing-rules/', {
+                'event_type': EventType.FACTURE_OVERDUE,
+                'target_role': role}, format='json')
+        regle = poser('admin')
+        self.assertEqual(regle.status_code, 201)
+        self.assertEqual(poser('admin').status_code, 409)
+        self.assertEqual(poser('responsable').status_code, 201)
+        # Enregistrer de nouveau la même règle n'est pas un double.
+        self.assertEqual(api.patch(
+            f"/api/django/notifications/routing-rules/{regle.data['id']}/",
+            {'enabled': False}, format='json').status_code, 200)
+
     def test_routing_rule_sur_utilisateur_libelle_de_role_null(self):
         """CI #997 fuzz : une règle qui vise une personne n'a pas de rôle —
         ``target_role_label`` est ``null`` (et publié nullable)."""
