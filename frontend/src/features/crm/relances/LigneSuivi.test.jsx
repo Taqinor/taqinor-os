@@ -66,7 +66,7 @@ describe('LigneSuivi — la phrase longue', () => {
   const PHRASE = 'Rappeler le client au sujet de son devis et de la visite technique. '.repeat(3).trim()
   const NOM = 'Abderrahmane Bennani-Lahlou Essaidi Filsx'
 
-  it('la phrase reste entière dans le nom lu ; la coupe ne vise que la ligne fermée ; le nom n’est jamais coupé', () => {
+  it('la phrase reste entière dans le nom lu ; la coupe ne vise que la ligne fermée ; le nom n’est coupé que plié, au téléphone', () => {
     monter({ libelle: PHRASE, lead_nom: NOM })
     const bouton = screen.getByRole('button', { name: PHRASE })
     expect(bouton.querySelector('.cs-ligne__coupe')).toHaveTextContent(PHRASE)
@@ -77,7 +77,11 @@ describe('LigneSuivi — la phrase longue', () => {
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
     // En début de ligne : la règle n'est sous aucune requête de largeur.
     expect(css).toMatch(/^\.cs-ligne__phrase\[aria-expanded='false'\] \.cs-ligne__coupe \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/m)
-    expect(css).not.toMatch(/\.cs-ligne__nom[^{]*\{[^}]*(line-clamp|ellipsis|nowrap)/)
+    // L5S-176 — une seule coupe du nom : deux lignes, au téléphone, sur la ligne fermée ; la toucher le rend entier.
+    const coupesDuNom = css.match(/^.*\.cs-ligne__nom[^{]*\{[^}]*(line-clamp|ellipsis|nowrap)[^}]*\}/gm) ?? []
+    expect(coupesDuNom).toHaveLength(1)
+    expect(coupesDuNom[0]).toMatch(/\[data-disposition='etroite'\].*\.cs-ligne__phrase\[aria-expanded='false'\].*-webkit-line-clamp: 2;/)
+    expect(coupesDuNom[0]).not.toMatch(/ellipsis|nowrap/)
   })
 })
 
