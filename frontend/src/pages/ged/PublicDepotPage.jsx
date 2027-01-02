@@ -62,7 +62,7 @@ function Consignes({ info, langue: { t, date } }) {
   )
 }
 
-function Formulaire({ token, info, langue }) {
+function Formulaire({ token, info, langue, onArrives }) {
   const { t } = langue
   const [fichiers, setFichiers] = useState([])
   const [refus, setRefus] = useState([])
@@ -71,7 +71,8 @@ function Formulaire({ token, info, langue }) {
   const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui }), [token])
   const max = info.taille_max_octets
   const alleger = useCallback((file) => photoAEnvoyer(file, max ?? Infinity), [max])
-  const envois = useEnvois(envoyerUn, undefined, undefined, alleger)
+  const envois = useEnvois(envoyerUn, onArrives, undefined, alleger)
+  const complet = info.quota_fichiers_restant === 0
   const arrives = envois.lignes.filter((l) => l.etat === 'fait').length
 
   const choisir = (e) => {
@@ -97,7 +98,7 @@ function Formulaire({ token, info, langue }) {
           {/* Le champ du navigateur parle sa langue à lui, et redit « aucun fichier » après le choix : il reste, caché. */}
           <input id="ged-depot-file" type="file" multiple className="peer sr-only"
             accept={info.formats?.join(',')} aria-describedby="ged-depot-regles"
-            disabled={envois.enCours} onChange={choisir} />
+            disabled={envois.enCours || complet} onChange={choisir} />
           <Button asChild variant="outline" size="lg"
             className="cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50">
             <label htmlFor="ged-depot-file"><Paperclip aria-hidden="true" /> {t('Choisir des fichiers')}</label>
@@ -147,6 +148,9 @@ export default function PublicDepotPage() {
     }), [token])
 
   useEffect(() => { lire() }, [lire])
+  // Le compte baisse avec ce qui vient d'arriver, sans relire le lien : ses lectures sont comptées.
+  const onArrives = useCallback((arrives) => setInfo((i) => (typeof i?.quota_fichiers_restant === 'number'
+    ? { ...i, quota_fichiers_restant: Math.max(0, i.quota_fichiers_restant - arrives) } : i)), [])
 
   const titre = info?.societe && status === 'valid'
     ? t('{societe} vous demande un document', { societe: info.societe }) : t('Déposer un document')
@@ -159,7 +163,7 @@ export default function PublicDepotPage() {
         <Carte>
           {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">{t('De la part de {nom}.', { nom: info.envoye_par })}</p>}
           {info.message && <p dir="auto">{info.message}</p>}
-          <Formulaire token={token} info={info} langue={langue} />
+          <Formulaire token={token} info={info} langue={langue} onArrives={onArrives} />
         </Carte>
       )}
     </PagePublique>

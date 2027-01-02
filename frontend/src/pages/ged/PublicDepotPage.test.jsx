@@ -120,6 +120,26 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     expect(screen.getByText(/Vos 4 fichiers ont bien été déposés/)).toBeInTheDocument()
   })
 
+  it('le nombre de fichiers encore acceptés baisse après chaque dépôt, jusqu’à fermer le choix', async () => {
+    const user = userEvent.setup()
+    gedApi.getDepotPublic.mockClear().mockResolvedValue({ data: { ...LIEN, quota_fichiers_restant: 3 } })
+    gedApi.deposerPublique.mockResolvedValue({ data: {} })
+      .mockResolvedValueOnce({ data: {} }).mockRejectedValueOnce(new Error('Network Error'))
+    renderAt('/ged/depot/dep-8')
+    const pdf = (n) => new File(['x'], n, { type: 'application/pdf' })
+    await user.upload(await screen.findByLabelText('Fichier'), [pdf('a.pdf'), pdf('b.pdf')])
+    expect(screen.getByText('Fichiers encore acceptés : 3')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Envoyer les 2 fichiers' }))
+    expect(await screen.findByText('Fichiers encore acceptés : 2')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Réessayer b.pdf' }))
+    expect(await screen.findByText('Fichiers encore acceptés : 1')).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Fichier'), pdf('c.pdf'))
+    await user.click(screen.getByRole('button', { name: 'Envoyer le fichier' }))
+    expect(await screen.findByText('Fichiers encore acceptés : 0')).toBeInTheDocument()
+    expect(screen.getByLabelText('Fichier')).toBeDisabled()
+    expect(gedApi.getDepotPublic).toHaveBeenCalledTimes(1)
+  })
+
   it('photo de 25 Mo et photo HEIC : allégées et converties avant l’envoi', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const jpeg = new File(['x'], 'IMG_1.jpg', { type: 'image/jpeg' })
