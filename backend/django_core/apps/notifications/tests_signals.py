@@ -641,6 +641,22 @@ class ResumeDuDirecteurTests(SocleRoles):
         self.assertEqual(self.recues(self.directeur).filter(
             au_resume=True, read=True).count(), 3)
 
+    def test_le_resume_se_rejoue_sur_une_base_d_essai_seulement(self):
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+        with self.assertRaises(CommandError):  # DEBUG est éteint ici
+            call_command('rejouer_resume_directeur', self.directeur.username)
+        self.assertFalse(self.recues(self.directeur).exists())
+        with self.settings(DEBUG=True):
+            call_command('rejouer_resume_directeur', self.directeur.username,
+                         stdout=StringIO())
+        ligne = self.recues(self.directeur, EventType.STOCK_LOW).get()
+        self.assertTrue(ligne.au_resume and ligne.read)
+        self.assertIsNone(ligne.programmee_pour)
+        self.assertEqual(
+            self.recues(self.directeur, EventType.DIGEST).count(), 1)
+
     def test_une_regle_ou_un_recapitulatif_coupe_fait_sonner(self):
         from apps.notifications.models import (
             NotificationPreference, NotificationRoutingRule)
@@ -1129,22 +1145,6 @@ class GestesTests(TestCase):
         livrer_notifications_differees(now=retour)
         self.assertEqual(self.titres(), ['Lead confié'])
 
-    def test_une_ligne_du_resume_reportee_revient_aussi(self):
-        # Déjà annoncée par le résumé de 7 h 30 : lue, masque levé.
-        Notification.objects.filter(pk=self.notif.pk).update(
-            au_resume=True, read=True)
-        retour = self.api.post(
-            f'{CLOCHE}{self.notif.pk}/reporter/', {'report': 'demain'},
-            format='json').data['retour']
-        self.assertEqual(
-            list(resume_directeur.en_attente(self.user, self.company)), [])
-        livrer_notifications_differees(now=retour)
-        self.assertEqual(self.titres(), ['Lead confié'])
-        self.notif.refresh_from_db()
-        self.assertFalse(self.notif.read)
-
-    def test_un_report_s_annule_mais_jamais_une_retenue_de_nuit(self):
-        url = f'{CLOCHE}{self.notif.pk}/'
     def test_une_ligne_reportee_se_retrouve_avec_son_heure(self):
         """Elle quitte « À faire » mais pas l'application : la vue
         « Reportées » dit quand elle revient. Une retenue de nuit, non."""
@@ -1172,6 +1172,22 @@ class GestesTests(TestCase):
         self.assertEqual(reportees(), [])
         self.assertEqual(self.titres(), ['Lead confié'])
 
+    def test_une_ligne_du_resume_reportee_revient_aussi(self):
+        # Déjà annoncée par le résumé de 7 h 30 : lue, masque levé.
+        Notification.objects.filter(pk=self.notif.pk).update(
+            au_resume=True, read=True)
+        retour = self.api.post(
+            f'{CLOCHE}{self.notif.pk}/reporter/', {'report': 'demain'},
+            format='json').data['retour']
+        self.assertEqual(
+            list(resume_directeur.en_attente(self.user, self.company)), [])
+        livrer_notifications_differees(now=retour)
+        self.assertEqual(self.titres(), ['Lead confié'])
+        self.notif.refresh_from_db()
+        self.assertFalse(self.notif.read)
+
+    def test_un_report_s_annule_mais_jamais_une_retenue_de_nuit(self):
+        url = f'{CLOCHE}{self.notif.pk}/'
         self.api.post(f'{url}reporter/', {'report': 'demain'}, format='json')
         self.assertEqual(self.api.post(f'{url}rouvrir/').status_code, 200)
         self.assertEqual(self.titres(), ['Lead confié'])
