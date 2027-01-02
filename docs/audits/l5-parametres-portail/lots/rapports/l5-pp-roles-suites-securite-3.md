@@ -31,4 +31,4 @@ Corrigé : refusé par la porte d'entrée (nginx), l'écran disait « une heure 
 Plus aucune tâche décidée dans mes classes : TR-06 attend quatre autres applications, TR-63 et les lignes H une décision du fondateur.
 
 ## Contrôles
-Serveur : 1105 essais, les deux rouges locaux déjà connus. Après les derniers changements, journal et matrice des accès rejoués : 60 verts. Écran : 315 verts. eslint, flake8 et `lint-imports` propres ; `views.py` n'a pas grossi. Rouges hors module, inchangés : `apps/sav/services.py` +5, `read_modify_write_allow.txt` +1, un essai de `test_ci_guards` (feuille de style neuve).
+Après la fusion. Serveur : 1106 essais, les deux rouges locaux déjà connus. Écran (admin, connexion, sécurité du compte) : 220 verts. `check_forme_code`, eslint, flake8 et `lint-imports` propres. Gardes : tout vert, sauf un essai de `test_ci_guards` (feuille de style neuve, déjà rouge avant ce lot, cause inconnue) et un essai de `deploy-prod.ps1` qui demande `pwsh`, absent ici.
