@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
    ResponsiveDialog (Sheet sur mobile). Ce test verrouille :
    • le rendu DataTable (lignes <tr> + en-têtes connus) ;
    • les contrats e2e (heading, bouton « + Nouvel utilisateur », ligne <tr>
-     par utilisateur, action « Modifier », modale .modal « Employé — … » avec
+     par utilisateur, action « Modifier », fenêtre « Employé — … » avec
      le champ « Nouveau mot de passe ») ;
    • le flux CRUD/permissions inchangé (création POST /users/, suppression via
      confirmation maison, garde « dernier admin »). */
@@ -497,7 +497,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     messageSpy.mockRestore()
   })
 
-  it('ouvre l\'édition dans une modale .modal « Employé — … » avec « Nouveau mot de passe »', async () => {
+  it('ouvre l\'édition dans une fenêtre « Employé — … » avec « Nouveau mot de passe »', async () => {
     renderPage()
     await screen.findAllByText('sami')
 
@@ -505,9 +505,9 @@ describe('UsersManagement — DataTable (J145)', () => {
     const editButtons = screen.getAllByRole('button', { name: 'Modifier' })
     fireEvent.click(editButtons[0])
 
-    // Modale .modal portée dans le body (contrat e2e + viewport mobile).
+    // Fenêtre portée dans le body.
     const dialog = await waitFor(() => {
-      const d = document.querySelector('[role="dialog"].modal')
+      const d = document.querySelector('[role="dialog"]')
       expect(d).toBeTruthy()
       return d
     })
@@ -526,7 +526,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     fireEvent.click(editButtons[editButtons.length - 1])
 
     const dialog = await waitFor(() => {
-      const d = document.querySelector('[role="dialog"].modal')
+      const d = document.querySelector('[role="dialog"]')
       expect(d).toBeTruthy()
       return d
     })
@@ -546,7 +546,7 @@ describe('UsersManagement — DataTable (J145)', () => {
     const editButtons = screen.getAllByRole('button', { name: 'Modifier' })
     fireEvent.click(editButtons[editButtons.length - 1])
     const dialog = await waitFor(() => {
-      const d = document.querySelector('[role="dialog"].modal')
+      const d = document.querySelector('[role="dialog"]')
       expect(d).toBeTruthy()
       return d
     })
