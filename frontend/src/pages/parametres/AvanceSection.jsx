@@ -14,7 +14,6 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   CarteContenu,
 } from '../../ui'
-import useAccesMontant from '../../features/parametres/useAccesMontant'
 import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import { SectionTitle, Field, ChampMontant, CarteSection, ErreurChamp, SelectTypeChamp } from './peComponents'
@@ -68,16 +67,12 @@ export function EcartRecettePompageField({ form, set, erreur }) {
   const valeur = form?.[CHAMP_ECART_RECETTE] ?? ''
   const vide = String(valeur).trim() === ''
   return (
-    <Field label="Écart de recette pompage toléré (%)" htmlFor="pe-ecart-recette">
+    <Field label="Écart de recette pompage toléré (%)" htmlFor="pe-ecart-recette"
+           aide={vide && !message ? "Non saisi : l'écart sera affiché sans verdict." : undefined}>
       <Input id="pe-ecart-recette" type="number" step="any"
              name={CHAMP_ECART_RECETTE} value={valeur} onChange={set}
              invalid={Boolean(message)}
              aria-describedby={message ? 'pe-ecart-recette-erreur' : undefined} />
-      {vide && (
-        <p className="text-[11px] text-muted-foreground">
-          Non saisi : l&apos;écart sera affiché sans verdict.
-        </p>
-      )}
       {message && (
         <p id="pe-ecart-recette-erreur" role="alert"
            className="text-[11.5px] font-medium text-destructive">
@@ -118,21 +113,24 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
   return (
     <>
       <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Seuils de la loi 82-21</h4>
+      <p className="sm:col-span-2 text-[11px] text-muted-foreground">
+        À la création d&apos;un chantier, un régime est proposé selon la
+        puissance, et reste modifiable. Sous le 1er seuil : Déclaration. Entre
+        les deux : Accord de raccordement. Au-dessus du 2nd : Autorisation.
+      </p>
       {CHAMPS_SEUILS_8221.map(({ champ, cle, label }) => {
         const source = seuilsSources?.[cle]
         const message = refus(champ)
         const id = `pe-${champ}`
         return (
-          <Field key={champ} label={label} htmlFor={id}>
+          <Field key={champ} label={label} htmlFor={id}
+                 aide={source
+                   ? `Vide : seuil de la loi, ${source.valeur_kw} kW (${source.source}).`
+                   : 'Vide : seuil de la loi.'}>
             <Input id={id} type="number" step="any" name={champ}
                    value={versTexte(f[champ])} onChange={set}
                    invalid={Boolean(message)}
                    aria-describedby={message ? `${id}-erreur` : undefined} />
-            <p className="text-[11px] text-muted-foreground">
-              {source
-                ? `Seuil des textes : ${source.valeur_kw} kW — ${source.source}. Vide = seuil des textes.`
-                : 'Vide = seuil des textes.'}
-            </p>
             <ErreurSous id={`${id}-erreur`} message={message} />
           </Field>
         )
@@ -143,14 +141,12 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
         const id = `pe-${champ}`
         const vide = versTexte(f[champ]).trim() === ''
         return (
-          <Field key={champ} label={label} htmlFor={id}>
+          <Field key={champ} label={label} htmlFor={id}
+                 aide={vide && !message ? aide : undefined}>
             <Input id={id} type="number" step="any" name={champ}
                    value={versTexte(f[champ])} onChange={set}
                    invalid={Boolean(message)}
                    aria-describedby={message ? `${id}-erreur` : undefined} />
-            {vide && !message && (
-              <p className="text-[11px] text-muted-foreground">{aide}</p>
-            )}
             <ErreurSous id={`${id}-erreur`} message={message} />
           </Field>
         )
@@ -192,7 +188,6 @@ export default function AvanceSection({
 }) {
   // ALEC28 (D-ALEC-3) — le journal des réglages exige `journal_activite_voir`.
   const voitJournal = useHasPermission('journal_activite_voir')
-  const accesMontant = useAccesMontant()
   const lireChantiers = useCanLireInterventions()
   // L787 — impact inline de l'économie : production annuelle d'1 kWc valorisée
   // au tarif ONEE, recalculée en direct à l'édition (repère pédagogique ;
@@ -272,7 +267,8 @@ export default function AvanceSection({
             distributeur connu (sinon la grille du distributeur s'applique).
           </p>
           <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Remise</h4>
-          <ChampMontant label="Seuil d'approbation de remise (%)" htmlFor="pe-discount-thr">
+          <ChampMontant label="Seuil d'approbation de remise (%)" htmlFor="pe-discount-thr"
+                        aide="Au-delà, un administrateur approuve le devis avant l'envoi. Vide : désactivé.">
             <Input id="pe-discount-thr" type="number" step="any"
                    name="discount_approval_threshold" placeholder="vide = désactivé"
                    value={form.discount_approval_threshold} onChange={set} />
@@ -282,19 +278,6 @@ export default function AvanceSection({
           <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Pompage</h4>
           <EcartRecettePompageField form={form} set={set} erreur={profileError} />
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          Seuils loi 82-21 proposés à la création d'un chantier (régime
-          suggéré, modifiable) : sous le 1er seuil = Déclaration, entre les
-          deux = Accord de raccordement, au-dessus du 2nd = Autorisation.
-          Ils viennent des textes ; une surcharge ne se saisit que par choix
-          délibéré de la société.
-        </p>
-        {accesMontant === 'visible' && (
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Au-delà de ce seuil de remise, un devis exige l'approbation d'un
-            administrateur avant l'envoi. Vide = désactivé (défaut).
-          </p>
-        )}
       </CarteContenu>
 
       {/* FG22 — Politique de sécurité (mot de passe & verrouillage), par

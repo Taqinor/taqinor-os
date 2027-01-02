@@ -3,9 +3,9 @@
 
 export const CHAMPS_SEUILS_8221 = [
   { champ: 'seuil_regime_declaration_kwc', cle: 'declaration',
-    label: 'Surcharge du seuil « Déclaration » (kW)' },
+    label: 'Seuil « Déclaration » (kW)' },
   { champ: 'seuil_regime_anre_kwc', cle: 'autorisation',
-    label: 'Surcharge du seuil « Autorisation » (kW)' },
+    label: 'Seuil « Autorisation » (kW)' },
 ]
 const AIDE_SANS_VERDICT = "Vide : l'écart sera affiché sans verdict."
 const AIDE_NON_ENGAGE = 'Vide : non engagé.'

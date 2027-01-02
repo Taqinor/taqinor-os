@@ -35,11 +35,11 @@ describe('CIQ639 — seuils 82-21 sourcés et réglages C&I', () => {
     const form = formReglagesCi(PROFIL_VIERGE)
     render(<SeuilsEtReglagesCiFields form={form} set={vi.fn()}
                                       seuilsSources={SOURCES} />)
-    const anre = screen.getByLabelText('Surcharge du seuil « Autorisation » (kW)')
+    const anre = screen.getByLabelText('Seuil « Autorisation » (kW)')
     expect(anre).toHaveValue(null)
     expect(anre).toHaveAttribute('step', 'any')
-    expect(screen.getByLabelText('Surcharge du seuil « Déclaration » (kW)')).toHaveValue(null)
-    expect(screen.getByText(/Seuil des textes : 5000 kW — décret 2.25.100 art. 5, 18/))
+    expect(screen.getByLabelText('Seuil « Déclaration » (kW)')).toHaveValue(null)
+    expect(screen.getByText(/Vide : seuil de la loi, 5000 kW \(décret 2.25.100 art. 5, 18\)/))
       .toBeInTheDocument()
     expect(screen.queryByDisplayValue('1000')).toBeNull()
     for (const label of [
