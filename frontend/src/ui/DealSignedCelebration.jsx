@@ -54,6 +54,12 @@ function useFirstName() {
   }
 }
 
+/** Le montant à écrire pendant la montée : sans centimes tant que la cible n'est pas atteinte, pour qu'un chiffre de
+ *  passage ne se lise jamais comme un total ; la cible, elle, s'écrit entière. */
+export function texteMontant(montant, cible) {
+  return montant >= cible ? formatMAD(cible) : formatMAD(Math.floor(montant), { decimals: 0 })
+}
+
 // Montant qui défile de 0 au TTC réel (≈ 3 s, ease-out).
 function useCountUp(target, enabled, ms = 3200) {
   const [progress, setProgress] = useState(0)
@@ -150,7 +156,7 @@ export default function DealSignedCelebration({
           {reduced ? voice.dealSigned : CHEERS[cheer]}
         </p>
         <p className="deal-party__amount tabular-nums">
-          {formatMAD(reduced ? montantTtc : montant)}
+          {reduced ? formatMAD(montantTtc) : texteMontant(montant, Number(montantTtc) || 0)}
         </p>
         {kwc != null && (
           <p className="deal-party__meta tabular-nums">

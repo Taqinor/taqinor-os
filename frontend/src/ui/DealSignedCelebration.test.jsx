@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ReactReduxContext } from 'react-redux'
-import DealSignedCelebration from './DealSignedCelebration'
+import DealSignedCelebration, { texteMontant } from './DealSignedCelebration'
 import { PARTY_ID } from './celebrate'
 
 // VX155 — la carte de victoire du devis SIGNÉ : montant + kWc réels, CO₂
@@ -37,6 +37,19 @@ describe('VX155 — DealSignedCelebration', () => {
     expect(await screen.findByText(/150\s000,00 MAD/, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByText(/^7,1 kWc · ≈ 9,2 t CO₂/)).toBeInTheDocument()
     expect(screen.getByText(/t CO₂ évitées\/an/)).toBeInTheDocument()
+  })
+
+  it('pendant la montée, aucun centime : un chiffre de passage ne se lit pas comme un total ; la cible s’écrit entière', () => {
+    expect(texteMontant(42450.12, 42500)).toMatch(/^42\s450 MAD$/)
+    expect(texteMontant(0, 42500)).toBe('0 MAD')
+    expect(texteMontant(42500, 42500)).toMatch(/^42\s500,00 MAD$/)
+    expect(texteMontant(75500.5, 75500.5)).toMatch(/^75\s500,50 MAD$/)
+  })
+
+  it('« réduire les animations » : le total s’affiche d’emblée, sans montée', () => {
+    mockMatchMedia(true)
+    render(<DealSignedCelebration open reference="DEV-0045" montantTtc={42500} kwc={null} onClose={() => {}} />)
+    expect(screen.getByText(/^42\s500,00 MAD$/)).toBeInTheDocument()
   })
 
   it('omet la ligne kWc/CO₂ quand le kWc n’est pas connu (jamais un chiffre inventé)', () => {
