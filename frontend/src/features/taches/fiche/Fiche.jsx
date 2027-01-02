@@ -24,7 +24,7 @@ import {
   phraseAbandon, phraseCloseParErp, phraseRappel,
 } from '../lib/textes'
 import BandeauConflit from '../ui/BandeauConflit'
-import FichePlus from './FichePlus'
+import FichePlus, { AttenteEnTete } from './FichePlus'
 import Joindre from './Joindre'
 import CaseRonde from '../ui/CaseRonde'
 import Etoile from '../ui/Etoile'
@@ -719,6 +719,7 @@ export default function Fiche({ id, onFermer, aujourdhui = aujourdhuiIso(), sect
               onQuitter={() => enregistrerTexte('titre')} />
             <Erreur message={erreurs.titre} />
             <Lien lien={tache.lien} />
+            <AttenteEnTete tache={tache} aujourdhui={aujourdhui} ecrire={ecrire} annulable={annulable} />
             {tache.lien && <Joindre lien={tache.lien} />}
 
             {/* Quand je la fais · Échéance · Projet · Priorité : des PUCES (ecran-fiche.html) ; un toucher ouvre le champ dessous */}

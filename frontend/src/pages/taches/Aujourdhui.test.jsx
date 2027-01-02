@@ -423,6 +423,15 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
     })
   })
 
+  it('un travail de l\'ERP prévu un jour passé le dit, jamais « Toute la journée »', async () => {
+    const d = donnees()
+    d.obligations[0].en_retard_depuis = '2026-11-14'
+    servir(d)
+    const { container } = monter()
+    await screen.findByText('Devis Settat')
+    expect(container.querySelector('.bande-journee small')).toHaveTextContent('en retard, prévue le 14/11')
+  })
+
   it('une tâche en attente dont l\'échéance est là le dit sur la section repliée', async () => {
     const d = donnees()
     d.en_attente = [{ ...d.en_attente[0], echeance: d.jour }]

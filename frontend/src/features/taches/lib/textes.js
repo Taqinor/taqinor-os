@@ -158,6 +158,12 @@ export function echeanceTexte(echeance, aujourdhui = aujourdhuiIso()) {
   return { texte: `échéance ${jourCourt(echeance, aujourdhui)}`, ton: 'fort' }
 }
 
+/** Une obligation de l'ERP prévue un jour passé et pas finie : jamais « Toute la journée » d'aujourd'hui. */
+export function texteRetard(iso) {
+  const c = composants(iso)
+  return c ? `en retard, prévue le ${deux(c.jour)}/${deux(c.mois)}` : 'en retard'
+}
+
 /** Ce que dit l'écran d'un lien ERP qui n'est plus lisible (textes.md « Lien ERP ») : jamais un libellé ni une adresse. */
 export const ETATS_LIEN = {
   archive: 'Élément archivé', introuvable: 'Élément introuvable ou hors de ta portée', inaccessible: 'Hors de ta portée', efface: 'Lead effacé',

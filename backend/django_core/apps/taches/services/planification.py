@@ -228,7 +228,7 @@ def _avertissement_echeance(t, ancien_jour, aujourdhui):
 def _avertissement_rappel(t, ops_rappels):
     """TT-35 : un jour posé qui met un rappel ancré dans le passé l'annule, et le geste le DIT (un jour
     retiré l'annule aussi, sans avertir)."""
-    if t.jour_prevu is None or not any(op['champ'] == 'statut' for op in ops_rappels):
+    if t.jour_prevu is None or not any(op.get('champ') == 'statut' for op in ops_rappels):
         return []
     return [{'code': AVERTISSEMENT_RAPPEL_PASSE, 'message': MESSAGE_RAPPEL_PASSE}]
 

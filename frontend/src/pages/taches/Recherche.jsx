@@ -365,16 +365,17 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       .finally(() => setEtiquettesLues(true))
   }, [replie, etiquettesLues])
 
-  // Les vues enregistrées (`vues/`, ≤ 30, `{"results"}`) : lues une fois, à l'ouverture des filtres repliés.
+  // Les vues enregistrées (`vues/`, ≤ 30, `{"results"}`) : lues une fois, à l'arrivée : leurs puces
+  // restent à l'écran (repliées avec les filtres, une vue enregistrée ne se retrouvait pas).
   const [vuesLues, setVuesLues] = useState(false)
   useEffect(() => {
-    if (!replie || vuesLues) return
-    listerVues()
+    if (vuesLues) return
+    listerVues({ suppressErrorToast: true })
       // liste fermée, plafonnée par le serveur (30 vues au plus, non paginée) : jamais de page suivante
       .then((r) => { const { results } = r.data; setVues(results ?? []) })
       .catch((err) => setErreurVue(frenchError(err)))
       .finally(() => setVuesLues(true))
-  }, [replie, vuesLues])
+  }, [vuesLues])
 
   const filtresAEnregistrer = filtresDeLEcran({ q: saisie, faites, haute, reserve, projetId, etiquetteId, puces, tri, semaine, recentes })
   const rouvrirVue = (vue) => {
@@ -556,6 +557,16 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
         <button type="button" className="puce vide" aria-expanded={replie} onClick={() => setReplie((v) => !v)}>Plus de filtres</button>
       </div>
 
+      {vues.length > 0 ? (
+        <div className="puces" role="group" aria-label="Mes vues">
+          {vues.map((vue) => (
+            <NomModifiable key={vue.id} nom={vue.nom} max={60} onRenommer={(nom) => renommerVue(vue.id, nom)} onSupprimer={() => oublierVue(vue.id)}>
+              <button type="button" className="puce" onClick={() => rouvrirVue(vue)}>{vue.nom}</button>
+            </NomModifiable>
+          ))}
+        </div>
+      ) : null}
+
       {replie ? (
         <div className="recherche-replies">
           <div className="puces" aria-label="Plus de filtres">
@@ -580,15 +591,6 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
               {TRIS.map(([cle, libelle]) => <option key={cle} value={cle}>{libelle}</option>)}
             </select>
           </label>
-          {vues.length > 0 ? (
-            <div className="puces" role="group" aria-label="Mes vues">
-              {vues.map((vue) => (
-                <NomModifiable key={vue.id} nom={vue.nom} max={60} onRenommer={(nom) => renommerVue(vue.id, nom)} onSupprimer={() => oublierVue(vue.id)}>
-                  <button type="button" className="puce" onClick={() => rouvrirVue(vue)}>{vue.nom}</button>
-                </NomModifiable>
-              ))}
-            </div>
-          ) : null}
           <div className="recherche-vue">
             <input
               type="text"

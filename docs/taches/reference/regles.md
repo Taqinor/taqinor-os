@@ -1109,7 +1109,8 @@ comptes du bloc (dataclass gelée, jamais l'ORM).
   en congé (`NOTIFICATIONS_TOUJOURS_IMMEDIATES`) ; groupés par minute ; dus = `jour < J` ou (`jour = J` ∧ `heure ≤`
   maintenant) ; retard > 2 h → `manque`, jamais envoyé ; tâche close, abandonnée ou supprimée → `annule` ; ≤ 5 en
   attente par tâche, ≤ 100 par utilisateur ; posé hors fenêtre → avertissement `hors_fenetre` (par le Copilote :
-  carte-écho, verif-securite m9) ; ancré : `jour` recalculé quand l'ancre bouge, ancre effacée → `annule`.
+  carte-écho, verif-securite m9) ; ancré : `jour` recalculé quand l'ancre bouge, ancre effacée → `annule` ; déjà envoyé et tâche reportée plus loin → un
+  nouveau rappel, même heure.
 - **Question du premier rappel (A17-T4)** : à la pose d'un rappel tant que `titres_notifications_demande_le` est nul,
   la réponse porte `question_titres: true` ; l'écran demande « Montrer le titre sur l'écran verrouillé ? » ; la
   réponse passe par `PATCH reglages/` (`titres_notifications`, qui pose `titres_notifications_demande_le`) ; sans

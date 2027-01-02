@@ -221,7 +221,7 @@ def _champs_projet(valeur):
 _VERBES_DE_TACHE = frozenset((
     'acheter ajouter annuler appeler apporter archiver chercher choisir classer commander comparer completer confirmer '
     'contacter controler corriger creer deposer demander donner ecrire envoyer faire fermer finir imprimer installer '
-    'lancer lire livrer mesurer mettre modifier nettoyer organiser parler passer payer planifier poser preparer prendre '
+    'lancer lire livrer mettre modifier nettoyer organiser parler passer payer planifier poser preparer prendre '
     'programmer publier ranger rappeler recuperer rediger regler relancer remplacer remplir rendre renouveler reparer '
     'repondre reserver retirer revoir scanner signer telecharger telephoner terminer transferer trier trouver valider '
     'verifier voir').split())

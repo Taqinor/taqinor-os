@@ -306,6 +306,7 @@ describe('TCH85 — fiche → Plus', () => {
     api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'en_attente', en_attente_de: 'Lydec', jour_prevu: '2026-11-20' } })
     api.recevoirTache.mockResolvedValue({ data: { tache: { ...tache, statut: 'a_faire', en_attente_de: '' }, geste_id: 9 } })
     monter()
+    expect(await screen.findByText('En attente de : Lydec')).toBeInTheDocument() // dit en haut, sans ouvrir « Plus »
     await ouvrirPlus(user)
     expect(screen.getByRole('textbox', { name: 'De qui ou de quoi ?' })).toHaveValue('Lydec')
     api.lireTache.mockResolvedValue({ data: { ...tache, statut: 'a_faire', en_attente_de: '', jour_prevu: '2026-11-17' } })

@@ -263,7 +263,8 @@ export const modifierEtiquette = (id, corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.patch(`/taches/etiquettes/${id}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const supprimerEtiquette = (id) => api.delete(`/taches/etiquettes/${id}/`)
-export const listerVues = () => api.get('/taches/vues/')
+// parametres-requete: (aucun — l'argument est la config axios, jamais des paramètres de requête)
+export const listerVues = (options) => api.get('/taches/vues/', ...[options].filter(Boolean))
 export const creerVue = (corps, options) =>
   // parametres-requete: (aucun — le 3e argument est la config axios `erreurSousLeChamp`, jamais des paramètres de requête)
   api.post('/taches/vues/', corps, ...[sousLeChamp(options)].filter(Boolean))

@@ -295,9 +295,27 @@ def _suivre_l_ancre(tache, rappel):
     return [op_champ('rappel', rappel, 'jour', avant)]
 
 
+def _resonner(tache):
+    """Un rappel ancré déjà envoyé sonne de nouveau quand sa tâche est reportée plus loin : sinon « demain 10 h
+    rappelle-moi », reportée, ne sonnait plus et rien ne le disait. Un seul par ancre, décalage et heure."""
+    ops, poses = [], set(Rappel.objects.filter(tache=tache, statut=StatutRappel.EN_ATTENTE).values_list(
+        'ancre', 'decalage_jours', 'heure'))
+    envoyes = Rappel.objects.filter(company_id=tache.company_id, tache_id=tache.pk, statut=StatutRappel.ENVOYE)
+    for r in envoyes.exclude(ancre='').exclude(source=SourceRappel.REPETITION).order_by('-jour', 'pk'):
+        base, cle = getattr(tache, r.ancre), (r.ancre, r.decalage_jours, r.heure)
+        jour = base + datetime.timedelta(days=r.decalage_jours) if base is not None else None
+        if jour is None or cle in poses or jour <= r.jour or _passe(jour, r.heure):
+            continue
+        poses.add(cle)
+        ops.append(op_creation('rappel', Rappel.objects.create(
+            company_id=r.company_id, proprietaire_id=r.proprietaire_id, tache=tache, ancre=r.ancre, jour=jour,
+            decalage_jours=r.decalage_jours, heure=r.heure, source=r.source)))
+    return ops
+
+
 def recalculer_ancres(tache, collecte=None):
-    """L'ancre a bougé : le `jour` de chaque rappel ancré en attente suit ; une ancre effacée,
-    ou qui le mettrait dans le passé, l'annule. Rend les opérations (ajoutées aussi à `collecte`).
+    """L'ancre a bougé : le `jour` de chaque rappel ancré en attente suit, un rappel déjà envoyé en repose un ;
+    une ancre effacée, ou qui le mettrait dans le passé, l'annule. Rend les opérations (ajoutées aussi à `collecte`).
     `tache` = déjà relue sous verrou par l'appelant (`planifier`, PATCH de l'échéance)."""
     ops = []
     with transaction.atomic():
@@ -306,6 +324,7 @@ def recalculer_ancres(tache, collecte=None):
             muet = premier.statut == StatutRappel.ANNULE  # un premier annulé n'insiste plus
             for rappel in suite:
                 ops += [_annuler(rappel)] if muet else _suivre_l_ancre(tache, rappel)
+        ops += _resonner(tache)
     if collecte is not None:
         collecte.extend(ops)
     return ops

@@ -484,7 +484,7 @@ describe('TCH82 — feuille de saisie', () => {
         Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true })
         window.dispatchEvent(new Event('offline'))
       })
-      expect(screen.getByText('Hors ligne : elle partira dès le retour du réseau.')).toBeInTheDocument()
+      expect(screen.getByText('Hors ligne : elle partira dès le retour du réseau. Une date écrite dans la phrase sera lue à ce moment-là.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Ajouter' }))
       await waitFor(async () => expect(await file.pending()).toHaveLength(1))
       // R4-22 — la feuille reste ouverte, prête pour la phrase suivante (comme en ligne)

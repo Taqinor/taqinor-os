@@ -747,6 +747,7 @@ la nuit mais ne sont plus montrés (aucun « x des y gardées », R3-001) ; `cha
 
 ## 2. `GET /api/django/taches/aujourdhui/?jour=&tout=` — LE contrat de la journée
 
+`obligations[].en_retard_depuis` (date, facultatif) : intervention prévue un jour passé et pas finie.
 Clés dans l'ORDRE VERTICAL (spec-7 r3 §4) : `progression` ; `carte_du_moment` ; `essentiel` ; `obligations` (bande
 « Toute la journée » : visites, poses, interventions, sans heure ; ligne « Suivi des relances ») ; `rendez_vous`
 (agendas externes, à leur heure, lecture seule) mêlés par le front à `journee` (« Prévu ») ; `ce_soir` ; `propose` ;

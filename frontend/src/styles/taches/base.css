@@ -1358,6 +1358,7 @@ body:has(.layout-content > .route-fade > .tch[data-hors-ligne]) [data-sonner-toa
 .tch .bande-journee small {
   font-size: var(--tch-meta); color: var(--tch-texte-doux); white-space: nowrap;
 }
+.tch .bande-journee small.alerte { color: var(--tch-alerte, var(--destructive)); }
 .tch .bande-journee small::before {
   content: "· ";
 }

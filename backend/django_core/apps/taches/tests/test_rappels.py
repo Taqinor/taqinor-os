@@ -278,6 +278,22 @@ class AnnulerUnRappelPasseTests(TestCase):
         return Rappel.objects.create(company=tache.company, proprietaire=self.u1, tache=tache, jour=_j(-1),
                                      heure=NEUF_H, **champs)
 
+    def test_un_rappel_deja_sonne_sonne_de_nouveau_le_jour_du_report(self):
+        # semaine simulée : « demain 10 h rappelle-moi », reportée au lendemain, ne sonnait plus
+        tache = fabriques.tache(self.u1, jour_prevu=_j(-1))
+        sonne = self._hier(tache, ancre='jour_prevu', statut=StatutRappel.ENVOYE)
+        self._hier(tache, ancre='jour_prevu', statut=StatutRappel.ENVOYE, source=SourceRappel.REPETITION)
+        geste = planifier(tache, acteur=self.u1, jour_prevu=_j(2)).geste
+        nouveau = Rappel.objects.get(tache=tache, statut=StatutRappel.EN_ATTENTE)
+        self.assertEqual((nouveau.jour, nouveau.heure, nouveau.ancre), (_j(2), NEUF_H, 'jour_prevu'))
+        planifier(tache, acteur=self.u1, jour_prevu=_j(3))
+        self.assertEqual(Rappel.objects.get(tache=tache, statut=StatutRappel.EN_ATTENTE).jour, _j(3))  # jamais deux
+        planifier(tache, acteur=self.u1, jour_prevu=_j(2))
+        annuler_geste(self.u1, geste.pk)
+        self.assertFalse(Rappel.objects.filter(tache=tache, statut=StatutRappel.EN_ATTENTE).exists())
+        sonne.refresh_from_db()
+        self.assertEqual(sonne.statut, StatutRappel.ENVOYE)
+
     def test_annuler_un_retrait_ne_repose_pas_un_rappel_passe(self):
         rappel = self._hier(fabriques.tache(self.u1))
         bilan = annuler_geste(self.u1, retirer_rappel(self.u1, rappel.pk).pk)

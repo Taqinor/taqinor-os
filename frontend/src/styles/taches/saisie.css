@@ -346,6 +346,7 @@
 .tch .fiche-rappel-ligne { display: flex; align-items: center; justify-content: space-between; margin: 0; min-height: 44px; }
 .tch .fiche-lien { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; }
 .tch .fiche-lien a { color: var(--tch-accent); }
+.tch .fiche-attente span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .tch .bouton.destructif { color: var(--destructive); }
 /* R2-047 — « Supprimer « {titre} » ? » : sa propre ligne, pleine largeur ; les deux boutons l'un sous l'autre, le titre
    long se replie dans son bouton au lieu de pousser « Annuler » hors de l'écran */

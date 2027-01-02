@@ -61,7 +61,7 @@ beforeEach(() => {
   api.listerToutesLesTaches.mockResolvedValue(MIXTE.taches)
   api.listerTousLesProjets.mockResolvedValue(projetsListe.results)
   api.listerToutesLesEtiquettes.mockResolvedValue(etiquettes.results)
-  api.listerVues.mockResolvedValue({ data: exempleContrat('taches', 'vues') }) // TCH166 : lues à l'ouverture des filtres repliés
+  api.listerVues.mockResolvedValue({ data: exempleContrat('taches', 'vues') }) // TCH166 : lues à l'arrivée
   api.listerSupprimees.mockResolvedValue({ data: supprimees })
   api.listerGestes.mockResolvedValue({ data: gestes })
   api.restaurerProjet.mockResolvedValue({ data: {} })
@@ -75,6 +75,12 @@ afterEach(() => {
 })
 
 describe('TCH87 — Recherche', () => {
+  it('les vues enregistrées se retrouvent en arrivant, filtres repliés', async () => {
+    monter('/taches/recherche')
+    expect(await screen.findByRole('button', { name: 'Haute cette semaine' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Plus de filtres' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('C6 — une tâche supprimée depuis sa fiche quitte les résultats sans nouvelle recherche, et revient par « Annuler »', async () => {
     monter()
     expect(await screen.findByText('Déclaration TVA')).toBeInTheDocument()
