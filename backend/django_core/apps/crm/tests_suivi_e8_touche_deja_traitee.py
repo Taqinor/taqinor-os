@@ -806,6 +806,11 @@ RESTES_ECRITS = frozenset({
     ('cadence_signaux.py',
      'Rappel demandé par le client : la prochaine touche est ramenée au'),
     ('cadence_touche.py', ': touche «'),
+    # Un motif de LECTURE des lignes de report déjà écrites dans l'historique
+    # (L5S-266), pas une phrase servie.
+    ('cadence_touche.py',
+     '[^—]* — touche « (?P<report>.*?) »'
+     '(?: \\(note : (?P<note_report>.*)\\))?'),
     ('cadence_views.py', 'Message de relance ouvert (touche #'),
     ('cadence_visite.py',
      'Relances recalées sur le retour de visite — prochaine touche le'),
