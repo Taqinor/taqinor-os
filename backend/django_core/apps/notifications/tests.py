@@ -1604,6 +1604,8 @@ class VolumeEtDeuxSocietesTests(TestCase):
             event_type=EventType.STOCK_LOW, title='Ancienne')
             for _ in range(5000)])
         with connection.cursor() as curseur:
+            # Des index laissés gonflés par d'autres tests fausseraient le choix.
+            curseur.execute('REINDEX TABLE notifications_notification')
             curseur.execute('ANALYZE notifications_notification')
         for suite in ('', '?vue=a_faire', '?vue=info', '?vue=terminees'):
             self.lire(suite, requetes=4)
