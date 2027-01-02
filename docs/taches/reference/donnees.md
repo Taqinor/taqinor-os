@@ -55,7 +55,7 @@ Règles transverses (chaque modèle) :
 | `Couleur` | `terre` · `ambre` · `olive` · `vert` · `menthe` · `ciel` · `bleu` · `indigo` · `prune` · `rose` | A15, spec-8 §3 |
 | `Visibilite` | `prive` | socle, D-TCH-1 |
 | `LienEtat` | `''` · `ok` · `archive` · `introuvable` · `inaccessible` · `efface` | s6a §3.2 |
-| `CibleLiable` | `crm.lead` · `crm.client` · `ventes.devis` | A3 |
+| `CibleLiable` | `crm.lead` · `crm.client` · `ventes.devis` · `installations.installation` (TT-75) | A3 |
 | `Frequence` / `ModeRecurrence` | `quotidien` · `jours_ouvres` · `hebdo` · `mensuel` · `annuel` / `calendrier` · `apres_fait` | s2 §3.5 |
 | `ModeRythme` | `pousser` « En faire plus » (défaut) · `tenir` « Garder ce rythme » · `libre` « Sans objectif » | s5a, s7 |
 | `SourceObjectif` | `defaut` · `calcule` · `accepte` · `dit` · `libre` | C13 |
@@ -801,7 +801,7 @@ privée (A9) est dans `textes.md` §6.
 - `JetonAcces.empreinte` → `jeton_hash` (M6) ; `cree_le` = `created_at`.
 - `Projet.planifie_le` → `planification_le` ; `visibilite = partage`.
 - `SuggestionTache.destinataire` → `proprietaire` ; `lien_libelle` et `{client}` dans les titres (A4, M5) ; cibles
-  facture, chantier, ticket et les 9 autres (A3).
+  facture, ticket et les 9 autres (A3).
 - `LignePlanJour.titre_fige` (I6) ; `taches_tache_cible_idx`.
 - Seuil 6/10 et « arrondi inférieur » → 5/10 et demie vers le bas (A2) ; journée type à chaque baisse (verif-5a c. 7).
 - Capture « sans analyse, toujours dans la Boîte » → A1, A14-M6 ; « Plus tard » non lu par la capture (A15).

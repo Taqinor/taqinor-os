@@ -179,7 +179,7 @@ def entete_de_liste(user, params, *, aujourdhui=None):
 
 
 def _filtrer_lien(qs, params):
-    cible = _choix(params, 'cible', ('crm.lead', 'crm.client', 'ventes.devis'))
+    cible = _choix(params, 'cible', CibleLiable.values)
     identifiant = _entier(params, 'cible_id')
     if cible is None:
         return qs.filter(parent__isnull=True)

@@ -1748,7 +1748,7 @@ l'échafaudage, deux beats, `NOTIFICATIONS_TOUJOURS_IMMEDIATES`), `celery.py` ·
 - Pastille avec Proposé → gardées seules (A16-N5) ; visites « à leur heure » → Toute la journée (A16-N4).
 - `mode:"complet"` et triage obligatoire (s3 §3.10) → express seul (A17-T2) ; choix `demain` au bilan ; 400 sur les
   reportées 3 fois.
-- Liens facture, chantier, ticket et 9 autres cibles (A3) ; `{"activite_id"}` singulier (s6a) → `activite_ids` ;
+- Liens facture, ticket et 9 autres cibles (A3) ; `{"activite_id"}` singulier (s6a) → `activite_ids` ;
   `corbeille` → `supprimer` ; messages en « vous » → tutoiement.
 - Un seul agenda externe, route `agenda-externe/` au singulier, dernière vague (rév. 2) → 3 agendas, ESSENTIELS (A18-M4).
 - `X-Taqinor-Assistant` posé par `internal_headers()` (rév. 2) → par `headers=` de `_django_call` (verif-plan B9).
@@ -1929,7 +1929,7 @@ heure ; Planifier ma semaine ; `lier-activite/`, `supprimees/` ; jeton : sociét
 
 **`liens_cibles.json`** — carte des URL de cibles (fichier, pas une route) · consommateurs : `selectors.url_de_cible`, `cibleEcran.js`
 ```json
-{"crm.lead":"/crm/leads?lead={id}","crm.client":"/crm?id={id}","ventes.devis":"/ventes/devis?devis={id}"}
+{"crm.lead":"/crm/leads?lead={id}","crm.client":"/crm?id={id}","ventes.devis":"/ventes/devis?devis={id}","installations.installation":"/chantiers?id={id}"}
 ```
 
 **`lier_activite.json`** — POST taches/lier-activite/ · consommateurs : appui long sur une activité

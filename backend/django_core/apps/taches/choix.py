@@ -88,6 +88,7 @@ class CibleLiable(models.TextChoices):
     LEAD = 'crm.lead', 'Lead'
     CLIENT = 'crm.client', 'Client'
     DEVIS = 'ventes.devis', 'Devis'
+    CHANTIER = 'installations.installation', 'Chantier'
 
 
 class Frequence(models.TextChoices):

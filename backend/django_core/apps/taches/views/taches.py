@@ -119,7 +119,8 @@ FILTRES_LISTE = [
     parametre('tri', OpenApiTypes.STR),
     parametre('groupe', OpenApiTypes.STR),
     parametre('inclure_faites', OpenApiTypes.BOOL),
-    parametre('cible', OpenApiTypes.STR, 'Fiche ERP liée (crm.lead, crm.client, ventes.devis).'),
+    parametre('cible', OpenApiTypes.STR, 'Fiche ERP liée (crm.lead, crm.client, ventes.devis, '
+              'installations.installation).'),
     parametre('cible_id', OpenApiTypes.INT),
     parametre('ouvertes', OpenApiTypes.BOOL),
     *PAGINATION,

@@ -104,6 +104,12 @@ describe('TCH102 — masqué sans le droit taches_voir', () => {
 })
 
 describe('TCH102 — BoutonTachesIci (✓+)', () => {
+  it('TT-75 — sur la fiche d\'un chantier : ses tâches liées', async () => {
+    monter('/chantiers?id=12')
+    expect(await screen.findByRole('button', { name: 'Tâches liées à cette fiche (1 ouvertes)' })).toBeInTheDocument()
+    expect(mocks.listerTaches).toHaveBeenCalledWith({ cible: 'installations.installation', cible_id: 12, ouvertes: 1 })
+  })
+
   it('sur la fiche d\'un lead : une requête filtrée par cible, le compte des ouvertes', async () => {
     monter('/crm/leads?lead=9')
     expect(await screen.findByRole('button', { name: 'Tâches liées à cette fiche (1 ouvertes)' })).toBeInTheDocument()

@@ -11,6 +11,7 @@ Trois fonctions, une seule vérité :
 
 Visibilité et libellé passent par les SEULES portes publiques des apps cibles
 (`apps.crm.selectors_libelles.libelles_crm`, `apps.ventes.selectors_libelles.libelles_ventes`,
+`apps.installations.selectors_libelles.libelles_installations`,
 patron `agent/views.py` « libellés des objets nommés ») : aucun modèle d'une autre app n'est lu ici.
 Appelants : TCH14 (forme LIEN), TCH36 (création), TCH49, TCH75, TCH102.
 """
@@ -31,6 +32,7 @@ _PORTES = {
     CibleLiable.LEAD.value: ('crm', 'lead'),
     CibleLiable.CLIENT.value: ('crm', 'client'),
     CibleLiable.DEVIS.value: ('ventes', 'devis'),
+    CibleLiable.CHANTIER.value: ('installations', 'chantier'),
 }
 
 
@@ -66,6 +68,9 @@ def _par_la_porte(user, app, cle, pk):
     if app == 'crm':
         from apps.crm.selectors_libelles import libelles_crm
         return libelles_crm(user, **{cle: pk})
+    if app == 'installations':
+        from apps.installations.selectors_libelles import libelles_installations
+        return libelles_installations(user, **{cle: pk})
     from apps.ventes.selectors_libelles import libelles_ventes
     return libelles_ventes(user, **{cle: pk})
 
