@@ -791,8 +791,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 /* L5S-138 — deux fonds au plus sur une ligne : son papier et celui du premier geste ; WhatsApp se lit à son signe. */
 .cs-geste--wa svg { color: var(--wa); }
 /* Une tâche n'a rien en colonnes 2 et 3 : son geste les prend, son libellé tient sur une ligne (comme la maquette). */
-.cs-ligne__gestes > .cs-geste--un:has(+ span:empty + span:empty) { grid-column: span 3; justify-self: start; min-width: 104px; padding-inline: 8px; white-space: nowrap; }
-.cs-ligne__gestes > .cs-geste--un:has(+ span:empty + span:empty) + span, .cs-ligne__gestes > .cs-geste--un:has(+ span:empty + span:empty) + span + span { display: none; }
+.cs-ligne__gestes > .cs-geste--un:has(+ span:empty + span:empty) { grid-area: 1 / 1 / auto / span 3; justify-self: start; min-width: 104px; padding-inline: 8px; white-space: nowrap; }
+.cs-ligne__gestes > .cs-geste--un:has(+ span:empty + span:empty) + span, .cs-ligne__gestes > .cs-geste--un:has(+ span:empty + span:empty) + span + span { grid-area: 1 / 3; }
 .cs-plus { position: relative; grid-column: -2; }
 .cs-plus__bouton { width: 32px; justify-content: center; padding: 0; }
 .cs-plus__menu { position: absolute; right: 0; top: 100%; z-index: var(--z-dropdown); display: flex; min-width: 220px; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; border-radius: var(--r-tuile); background: var(--surface); box-shadow: inset 0 0 0 1px var(--filet-fort), var(--ombre-menu); color: var(--texte-1); }
