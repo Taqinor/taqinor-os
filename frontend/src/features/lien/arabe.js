@@ -165,7 +165,6 @@ const EXACTES = {
   "Aucune réponse : nous ne savons pas si votre envoi est arrivé. Réessayez, il ne comptera qu'une fois.":
     'لم نتلق أي رد: لا نعرف هل وصل إرسالكم. أعيدوا المحاولة، ولن يُحتسب إلا مرة واحدة.',
   'Suivi de votre ticket': 'متابعة طلبكم',
-  'Ce lien de suivi est invalide ou introuvable.': 'رابط المتابعة هذا غير صالح أو غير موجود.',
   'Lien invalide ou expiré.': 'رابط غير صالح أو منتهي الصلاحية.',
   Référence: 'المرجع',
   Statut: 'الحالة',
@@ -194,10 +193,7 @@ const EXACTES = {
   'Votre dossier': 'ملفكم',
   'Votre lien reste valable.': 'رابطكم ما زال صالحًا.',
   'Votre lien reste valable. Réessayez dans un instant.': 'رابطكم ما زال صالحًا. أعيدوا المحاولة بعد لحظات.',
-  "Répondez au message qui vous l'a apporté : nous vous en renvoyons un.":
-    'ردوا على الرسالة التي وصلكم فيها: سنرسل إليكم رابطًا جديدًا.',
   'Ce lien vous est réservé : ne le transmettez pas.': 'هذا الرابط خاص بكم: لا تشاركوه مع أحد.',
-  'Une question ?': 'لديكم سؤال؟',
   'À faire de votre côté': 'المطلوب منكم',
   "Rien pour le moment. Vous n'avez aucune action à faire.": 'لا شيء حاليًا. ليس مطلوبًا منكم أي إجراء.',
   'Suivre ou signaler une panne': 'تتبع التركيب أو الإبلاغ عن عطل',

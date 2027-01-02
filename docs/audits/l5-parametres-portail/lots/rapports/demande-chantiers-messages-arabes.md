@@ -11,5 +11,5 @@ Origine : session Portail client, 02/01/2027. Décision du fondateur (question N
 | Compte rendu d'intervention | `apps/installations/whatsapp_client.py`, `corps_lien_rapport` |
 | Étape du chantier franchie (e-mail) | `apps/installations/services.py`, `_notifier_client_jalon_atteint` |
 
-**À faire** : lire la même règle par une fonction de `apps/portail/selectors.py` (modèle : `message_arabe_du_suivi`), ajouter les phrases à `l5-pp-portail-arabe-a-relire.md`, finir l'adresse par `?langue=ar`.
+**À faire** : lire la même règle par une fonction de `apps/portail/selectors.py` (modèle : `message_arabe_du_suivi`), ajouter les phrases à `arabe-a-relire-portail.md`, finir l'adresse par `?langue=ar`.
 **Non vérifié** : les messages de Ventes et les rappels de la veille, que je n'ai pas relevés un par un.

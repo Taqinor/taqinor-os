@@ -50,7 +50,7 @@ I à S : **toutes répondues le 02/01/2027** et construites (sections « Répons
 | I | PT-13 | inchangé | | Phrase neutre |
 
 ### À faire au bureau de la campagne
-- **Arabe à relire** : toutes les phrases sont dans `l5-pp-portail-arabe-a-relire.md` (même dossier), avec une colonne pour corriger. Écrites par Claude, relues par personne. Aucun client ne voit le bouton tant que `ARABE_RELU` vaut `false` (`features/lien/langueLien.js`) ; pour relire à l'écran, ajouter `?langue=ar` à un lien.
+- **Arabe à relire** : toutes les phrases sont dans `arabe-a-relire-portail.md` (même dossier), avec une colonne pour corriger. Écrites par Claude, relues par personne. Aucun client ne voit le bouton tant que `ARABE_RELU` vaut `false` (`features/lien/langueLien.js`) ; pour relire à l'écran, ajouter `?langue=ar` à un lien.
 - **Migrations**, additives : `portail/0012` (avis de virement) et `portail/0013` (lien « Votre dossier »).
 - **Garde rouge, à trancher au pliage** : `check_forme_code.py` refuse la ligne ajoutée à `scripts/tenant_view_allowlist.txt` (`ticket_public_repondre`). C'est une page à jeton : le ticket vient du jeton et tout ce qui est écrit prend la société de ce ticket. Je n'ai pas contourné la garde ; la ligne demande votre accord.
 
@@ -826,3 +826,55 @@ Déjà tranchées, pas à reposer : durée du lien (D-PP-9), virement seul avec 
 - **Hors de mes dossiers** : `installations/suivi_client.py`, `jours_reels.py` et leurs tests (C3, date servie par ces deux seuls endroits), `SuiviClient.jsx`, `frontend/nginx.conf` et son essai (demandés).
 - **Arabe à relire** : cinq phrases neuves ou changées, dans la liste.
 - **Pas vérifié** : nginx dans son image Docker (essai fait avec nginx 1.24 installé, appel à Django coupé).
+
+## Matin du responsable, arabe à relire, partage et dépôt (02/01/2027)
+
+### 1. Le matin du responsable (`5afbfb5f2e`, capture 10)
+
+| | Avant | Après |
+|---|---|---|
+| Virements annoncés | 3 clics, sans dire qu'un client avait corrigé son annonce, ni montrer son reçu | 2 clics, « À traiter » ; 3e clic : la facture |
+| Invitations non acceptées | visibles nulle part | 2 clics |
+| Demandes de lien | « Votre dossier » seulement ; celles du suivi de chantier ne se fermaient jamais | 2 clics ; envoyer le lien ferme la demande |
+| Pannes signalées | dans le SAV | 2 clics ; 3e clic : le ticket |
+
+Même compte à 1440 et à 390 px, débordement 0, reçus ouverts depuis la liste.
+**Demande à Ventes** : à 390 px, l'en-tête de `/ventes/factures?facture=…` est serré et « Historique » est coupé.
+
+### 2. Arabe à relire
+
+`arabe-a-relire-portail.md` : 375 phrases, rangées par page, 98 captures, colonne de correction vide. Il remplace l'ancienne liste.
+Chaque phrase des pages a été jouée au navigateur, en français puis en arabe, sauf trois cas rares et les menus partenaire et
+fournisseur, marqués « sans capture ». Trois phrases que plus aucune page n'affiche ont été retirées d'`arabe.js`.
+
+**Lead « Darija »** (`e38c00d742`) : ce client lit le français et reçoit ses messages en français ; il garde le bouton. Patch pour Documents :
+`reponse-documents-partage-depot-darija.md`.
+
+### 3. Partage et dépôt par l'entrée légère (`d505cbe228`, capture 11)
+
+| | Avant | Après | Plafond |
+|---|---|---|---|
+| Partage, fichiers chargés | 117 | 23 (222 Ko) | 250 Ko |
+| Dépôt, fichiers chargés | 119 | 26 (226 Ko) | 250 Ko |
+
+« Avant » : mesuré le même jour, liste d'adresses pas encore lue par le serveur d'essai. Joué avec de vrais liens, version construite :
+télécharger, mot de passe faux puis bon, deux documents en ZIP, lien mort, lien abîmé (390 et 1440 px) ; déposer deux PDF, refus d'un
+`.exe` (390 px). Débordement 0.
+
+### 4. Les autres demandes
+
+- `origin/l5-pp/pr5-lots` : déjà dans la branche, rien à fusionner.
+- Les 9 contrôles rouges `installations-suivi-client-tailles` : le test cherche l'heure à son ancienne place ; aucun défaut visible. Demande à
+  Chantiers plus haut (« Les neuf contrôles rouges »).
+
+### Fichiers touchés hors de mes dossiers
+`installations/liens_envoyes.py` et `sav/signalement_client.py` (exceptions du bureau) ; `frontend/nginx.conf` et son essai ;
+`frontend/vite.config.js` (une icône de l'entrée légère) ; `InterventionPublicPages.test.jsx` (un refus du serveur y était joué comme une
+coupure de réseau). La branche de Documents a été fusionnée : ses fichiers sont les siens.
+
+### Question nouvelle
+- **T.** Un client venu d'un lead « Darija » reçoit encore son **devis PDF en arabe** : c'est la règle du CRM, antérieure. La garder, ou français
+  là aussi ? Rien n'est changé. Ma recommandation : français partout, pour une seule règle.
+
+### Pas vérifié
+nginx dans son image Docker ; partage et dépôt sur un vrai téléphone ; l'arabe lui-même, que personne n'a relu.
