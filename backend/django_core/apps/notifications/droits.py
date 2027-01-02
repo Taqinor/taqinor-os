@@ -23,14 +23,24 @@ def a_le_droit(user, code):
     return user.has_erp_permission(code)
 
 
-def peut_voir(user, event_type):
+def _droit_du_lien(link):
+    chemin = str(link or '').split('?')[0].strip('/').split('/')[0]
+    return DROIT_DU_MODULE.get(
+        'installations' if chemin == 'chantiers' else chemin)
+
+
+def peut_voir(user, event_type, link=''):
     """``user`` peut-il ouvrir l'objet qu'annonce ``event_type`` ? Un type
-    sans droit connu n'est jamais retenu."""
+    sans droit connu n'est jamais retenu. Une ligne qui mène à un écran que la
+    personne peut ouvrir (la demande d'un client sur un chantier) passe."""
     if event_type in SANS_DROIT:
         return True
     code = DROIT_DU_TYPE.get(event_type) or DROIT_DU_MODULE.get(
         EVENT_MODULE.get(event_type))
-    return code is None or a_le_droit(user, code)
+    if code is None or a_le_droit(user, code):
+        return True
+    autre = _droit_du_lien(link)
+    return autre is not None and a_le_droit(user, autre)
 
 
 def _achats_a_decider(user, company):

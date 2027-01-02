@@ -313,13 +313,6 @@ class AnnonceSerializer(ChampsStrictsBornesMixin, serializers.ModelSerializer):
     def validate_cible_personnes(self, valeurs):
         return self._hors_societe(valeurs)
 
-    def validate_cible_type(self, valeur):
-        if valeur == Annonce.Cible.DEPARTEMENT:
-            raise serializers.ValidationError(
-                'Aucune personne n’est rattachée à un service : choisissez '
-                'un rôle ou des personnes.')
-        return valeur
-
 
 class MessageAccueilSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                                ChampsStrictsBornesMixin,

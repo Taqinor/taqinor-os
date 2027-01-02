@@ -663,6 +663,16 @@ class DroitDeVoirTests(SocleRoles):
         self.assertIsNotNone(
             notify(self.commercial, EventType.FACTURE_OVERDUE, 'F'))
 
+    def test_la_demande_d_un_client_sur_un_chantier_atteint_son_technicien(
+            self):
+        from apps.notifications.services import notify
+        technicien = self.compte_role('nt-tech', ['installation_voir'])
+        type_ = EventType.CLIENT_CONTACT_REQUEST
+        self.assertIsNone(
+            notify(technicien, type_, 'D', link='/crm/leads?lead=1'))
+        self.assertIsNotNone(
+            notify(technicien, type_, 'D', link='/chantiers?id=1'))
+
     def test_le_recapitulatif_ne_montre_que_les_sections_permises(self):
         from unittest import mock
 

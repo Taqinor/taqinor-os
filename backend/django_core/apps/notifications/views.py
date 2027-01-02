@@ -130,6 +130,18 @@ class _ReglagesSerializer(serializers.Serializer):
     reglages = _ReglageSerializer(many=True, allow_empty=False, max_length=200)
 
 
+class _ReglagesBornesPubliees(OpenApiSerializerExtension):
+    """Les bornes de ``reglages``, dites aussi dans le schéma."""
+    target_class = _ReglagesSerializer
+    match_subclasses = True
+
+    def map_serializer(self, auto_schema, direction):
+        schema = auto_schema._map_serializer(
+            self.target, direction, bypass_extensions=True)
+        schema['properties']['reglages'].update(minItems=1, maxItems=200)
+        return schema
+
+
 _PREFERENCE_ID = OpenApiParameter(
     'id', OpenApiTypes.STR, OpenApiParameter.PATH,
     enum=list(EventType.values), description="Clé du type d'événement.")
@@ -766,8 +778,9 @@ class AnnonceViewSet(TenantMixin, viewsets.ModelViewSet):
         """Publie immédiatement l'annonce (idempotent si déjà publiée)."""
         annonce = self.get_object()
         if not annonce.publiee and not annonce_recipients(annonce).exists():
-            raise serializers.ValidationError({'detail': (
-                'Personne ne correspond à cette cible : rien n’a été publié.')})
+            return Response({'detail': (
+                'Personne ne correspond à cette cible : rien n’a été publié.')},
+                status=status.HTTP_409_CONFLICT)
         publish_annonce(annonce)
         annonce.refresh_from_db()
         return Response(self.get_serializer(annonce).data)

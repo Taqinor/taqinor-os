@@ -3,7 +3,7 @@ heures, l'essai d'envoi, et côté administration les chiffres et les défauts p
 rôle."""
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
-    OpenApiParameter, extend_schema, inline_serializer)
+    OpenApiParameter, extend_schema, extend_schema_field, inline_serializer)
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes)
@@ -16,23 +16,32 @@ from authentication.permissions import (
 from . import chiffres, defauts_role, envois, heures
 from .views import _PREFERENCE_LIGNE, _ReglagesSerializer
 
-_HEURE = {'format': '%H:%M', 'input_formats': ['%H:%M']}
+
+@extend_schema_field({
+    'type': 'string', 'pattern': r'^([01][0-9]|2[0-3]):[0-5][0-9]$'})
+class _HeureMinute(serializers.TimeField):
+    """« 08:30 », à la lecture comme à l'écriture."""
+
+    def __init__(self, **options):
+        super().__init__(format='%H:%M', input_formats=['%H:%M'], **options)
+
 
 
 class MesHeuresSerializer(serializers.Serializer):
     """Sans heures : celles de la société."""
-    debut = serializers.TimeField(required=False, allow_null=True, **_HEURE)
-    fin = serializers.TimeField(required=False, allow_null=True, **_HEURE)
+    debut = _HeureMinute(required=False, allow_null=True)
+    fin = _HeureMinute(required=False, allow_null=True)
     personnelles = serializers.BooleanField(read_only=True)
-    societe_debut = serializers.TimeField(read_only=True, **_HEURE)
-    societe_fin = serializers.TimeField(read_only=True, **_HEURE)
+    societe_debut = _HeureMinute(read_only=True)
+    societe_fin = _HeureMinute(read_only=True)
 
 
 @extend_schema(
     methods=['GET'], responses=MesHeuresSerializer)
 @extend_schema(
     methods=['PUT'], request=MesHeuresSerializer,
-    responses={200: MesHeuresSerializer, 400: inline_serializer(
+    responses={200: MesHeuresSerializer, 400: OpenApiTypes.OBJECT,
+               409: inline_serializer(
         'MesHeuresRefusees', {'detail': serializers.CharField()})})
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAnyRole])
@@ -46,7 +55,7 @@ def mes_heures(request):
         refus = heures.regler(user, company, **corps.validated_data)
         if refus:
             return Response(
-                {'detail': refus}, status=status.HTTP_400_BAD_REQUEST)
+                {'detail': refus}, status=status.HTTP_409_CONFLICT)
     return Response(MesHeuresSerializer(heures.lire(user, company)).data)
 
 

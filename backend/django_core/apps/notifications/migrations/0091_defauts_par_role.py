@@ -21,13 +21,16 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(
                     auto_created=True, primary_key=True, serialize=False,
                     verbose_name='ID')),
+                ('created_at', models.DateTimeField(auto_now_add=True)),
+                ('updated_at', models.DateTimeField(auto_now=True)),
                 ('event_type', models.CharField(
                     choices=EventType.choices, max_length=40)),
                 ('push', models.BooleanField()),
                 ('email', models.BooleanField()),
                 ('company', models.ForeignKey(
                     on_delete=django.db.models.deletion.CASCADE,
-                    related_name='+', to='authentication.company')),
+                    related_name='%(app_label)s_%(class)s_set',
+                    to='authentication.company', verbose_name='Société')),
                 ('role', models.ForeignKey(
                     on_delete=django.db.models.deletion.CASCADE,
                     related_name='defauts_notification', to='roles.role')),

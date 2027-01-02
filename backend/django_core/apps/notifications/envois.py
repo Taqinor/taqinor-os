@@ -87,9 +87,12 @@ def _a_relayer(ligne):
 
 def relayer(maintenant=None):
     """NT-42 — balayage ; rend le nombre de lignes relayées."""
+    from authentication.selectors import active_companies
+
     from .heures import fenetre_de
     maintenant = maintenant or timezone.now()
     lignes = Notification.objects.select_related('recipient', 'company').filter(
+        company__in=active_companies(),
         event_type__in=ACTION_EVENT_TYPES, envois__isnull=False,
         envois__relais__isnull=True, recipient__is_active=True,
         recipient__portee='interne',

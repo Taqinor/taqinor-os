@@ -734,7 +734,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
     if event_module_disabled(event_type, company):
         return None
     from .droits import peut_voir
-    if not peut_voir(user, event_type):  # NT-07
+    if not peut_voir(user, event_type, link):  # NT-07
         return None
 
     prefs = resolve_prefs(user, event_type)

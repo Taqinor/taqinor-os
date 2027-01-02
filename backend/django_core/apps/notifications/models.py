@@ -152,12 +152,9 @@ class Notification(models.Model):
         return f'{self.get_event_type_display()} → {self.recipient_id}'
 
 
-class HeuresNotification(models.Model):
+class HeuresNotification(TenantModel):
     """NT-40 — les heures où une personne veut être prévenue ; sans ligne,
     celles de sa société. Lecture et écriture : ``heures.py``."""
-    company = models.ForeignKey(
-        'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
-        related_name='+')
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: composition (utilisateur)
         related_name='heures_notification')
@@ -172,12 +169,9 @@ class HeuresNotification(models.Model):
         return f'{self.user_id} : {self.debut:%H:%M}-{self.fin:%H:%M}'
 
 
-class DefautNotification(models.Model):
+class DefautNotification(TenantModel):
     """NT-45 — ce qu'un rôle reçoit sur ses appareils et par e-mail tant que
     la personne n'a rien choisi. Lecture et écriture : ``defauts_role.py``."""
-    company = models.ForeignKey(
-        'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
-        related_name='+')
     role = models.ForeignKey(
         'roles.Role', on_delete=models.CASCADE,  # on_delete: composition (rôle)
         related_name='defauts_notification')

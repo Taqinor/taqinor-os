@@ -235,18 +235,17 @@ class CiblesReellesTests(TestCase):
         """Une personne d'ailleurs, un service, ou personne du tout."""
         ailleurs = _make_user(_make_company('AilleursCo'), 'cible_ailleurs')
         self.api.force_authenticate(self.admin)
-        for cible in ({'cible_type': 'personnes',
-                       'cible_personnes': [ailleurs.pk]},
-                      {'cible_type': 'departement'}):
-            rep = self.api.post(
-                self.URL, {'titre': 'T', **cible}, format='json')
-            self.assertEqual(rep.status_code, 400, rep.data)
-        vide = Annonce.objects.create(
-            company=self.company, titre='Vide', cible_type='personnes')
-        self.assertEqual(
-            self.api.post(f'{self.URL}{vide.pk}/publier/').status_code, 400)
-        vide.refresh_from_db()
-        self.assertFalse(vide.publiee)
+        rep = self.api.post(self.URL, {
+            'titre': 'T', 'cible_type': 'personnes',
+            'cible_personnes': [ailleurs.pk]}, format='json')
+        self.assertEqual(rep.status_code, 400, rep.data)
+        for cible in ('personnes', 'departement'):
+            vide = Annonce.objects.create(
+                company=self.company, titre='Vide', cible_type=cible)
+            self.assertEqual(self.api.post(
+                f'{self.URL}{vide.pk}/publier/').status_code, 409)
+            vide.refresh_from_db()
+            self.assertFalse(vide.publiee)
 
     def test_j_ai_lu_tient_apres_rechargement(self):
         annonce = self.publier(lecture_obligatoire=True)
