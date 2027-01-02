@@ -14,6 +14,7 @@ import { toast, useConfirmDialog } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { toutesLesPages, useChargementGed } from './shared.js'
+import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 import { toastSiMuet } from '../listesGed'
 import { usePeutCouperUnLien, usePeutEnvoyerUnLien } from '../droits'
 import { copierAdresse } from '../dureeLien'
@@ -151,6 +152,7 @@ export default function LiensOuvertsPage() {
 
   return (
     <ListShell
+      className={CARTES_AU_DOIGT}
       title={loading || error ? 'Liens ouverts' : `Liens ouverts · ${liens.length}`}
       subtitle="Tout ce qu'une personne sans compte peut ouvrir ou envoyer aujourd'hui."
       filters={(

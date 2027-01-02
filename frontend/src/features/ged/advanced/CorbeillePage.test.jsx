@@ -62,6 +62,9 @@ describe('GED26 CorbeillePage', () => {
     await screen.findAllByText('ancien.pdf')
     const carte = within(container.querySelector('[data-dt-cards]'))
     expect(carte.getByText('Supprimé le').nextSibling).toHaveTextContent('10/06/2026')
+    // 44 px au doigt, pour chaque bouton des cartes.
+    expect(container.querySelector('[class*="[data-dt-cards]_button]:min-h-11"]')).toContainElement(
+      carte.getByRole('button', { name: 'Restaurer' }))
   })
 
   it('purge définitivement après confirmation', async () => {

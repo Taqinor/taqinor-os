@@ -1,5 +1,6 @@
 // Ajouter et supprimer une pièce jointe d'une fiche (`model` + `id`), partagé
 // par AttachmentsPanel (pièces de la fiche) et VoletPieces (toutes les pièces).
+import { annonceAnnulable } from '../components/annonceAnnulable'
 import { useCallback } from 'react'
 import api from '../api/axios'
 import recordsApi from '../api/recordsApi'
@@ -60,9 +61,7 @@ export function useSuppressionPiece(apres) {
     try { await recordsApi.deleteAttachment(piece.id) } catch { return }
     apres()
     if (corbeille) {
-      toast.success(`« ${piece.nom} » est dans la corbeille.`, {
-        duration: 10000, action: { label: 'Annuler', onClick: () => remettre(piece) },
-      })
+      annonceAnnulable(`« ${piece.nom} » est dans la corbeille.`, () => remettre(piece))
     }
   }
 }

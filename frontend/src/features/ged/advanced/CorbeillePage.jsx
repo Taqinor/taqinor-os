@@ -16,6 +16,7 @@ import { formatDateTime } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { errMessage, toutesLesPages } from './shared.js'
 import { useDroitGed } from '../droits'
+import { CARTES_AU_DOIGT } from '../../../components/annonceAnnulable'
 import { toastSiMuet } from '../listesGed'
 
 function unpage(data) {
@@ -90,6 +91,7 @@ export default function CorbeillePage() {
   return (
     <>
       <ListShell
+        className={CARTES_AU_DOIGT}
         title="Corbeille"
         subtitle={peutGouverner
           ? 'Documents supprimés : restaurez-les ou supprimez-les définitivement.'

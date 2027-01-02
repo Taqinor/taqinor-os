@@ -8,11 +8,12 @@ import { useDroitGed, usePeutEnvoyerUnLien } from '../features/ged/droits'
 import { LierDocumentDialog } from '../features/ged/LierDialog'
 import { toastSiMuet } from '../features/ged/listesGed'
 import PartageDialog from '../features/ged/PartageDialog'
-import { Button, IconButton, toast } from '../ui'
+import { Button, IconButton } from '../ui'
 import { FileUpload } from '../ui/FileUpload'
 import NomDeFichier from '../ui/NomDeFichier'
 import useEstTelephone from '../hooks/useEstTelephone'
 import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
+import { annonceAnnulable } from './annonceAnnulable'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
 import { estPhoto, provenance } from './provenancePiece'
 import SuiviEnvois from './SuiviEnvois'
@@ -93,12 +94,8 @@ function usePieces(model, id) {
 function retirer(piece, { model, id, apres }) {
   return gedApi.deleteLien(piece.lien).then(() => {
     apres()
-    toast.success(`« ${piece.nom} » n'est plus sur la fiche. Il reste dans la bibliothèque.`, {
-      action: {
-        label: 'Annuler',
-        onClick: () => gedApi.createLien({ document: piece.id, model, id }).then(apres, toastSiMuet),
-      },
-    })
+    annonceAnnulable(`« ${piece.nom} » n'est plus sur la fiche. Il reste dans la bibliothèque.`,
+      () => gedApi.createLien({ document: piece.id, model, id }).then(apres, toastSiMuet))
   }, (err) => toastSiMuet(err, 'Le document n’a pas pu être retiré.'))
 }
 
