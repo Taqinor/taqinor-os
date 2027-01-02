@@ -269,11 +269,12 @@ class VieDUnLienTests(TestCase):
     def test_duree_vider_la_date_ne_rend_pas_le_lien_eternel(self):
         """D-PP-12 — sans date, trente jours ; à la modification comme à la création."""
         lien = self.lien()
-        change = auth(self.chef).patch(f'{BASE}partages/{lien.pk}/', {'expires_at': None}, format='json')
+        instant = timezone.now()
+        with mock.patch('django.utils.timezone.now', return_value=instant):
+            change = auth(self.chef).patch(f'{BASE}partages/{lien.pk}/', {'expires_at': None}, format='json')
         self.assertEqual(change.status_code, 200, change.data)
         lien.refresh_from_db()
-        self.assertIsNotNone(lien.expires_at)
-        self.assertTrue(timedelta(days=29) < lien.expires_at - timezone.now() <= timedelta(days=30))
+        self.assertEqual(lien.expires_at, instant + timedelta(days=30))
         depot = services.create_depot_public(folder=self.doc.folder, company=self.co, created_by=self.chef)
         change = auth(self.chef).patch(f'{BASE}depots-publics/{depot.pk}/', {'expires_at': None}, format='json')
         self.assertEqual(change.status_code, 200, change.data)
