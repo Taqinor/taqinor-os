@@ -446,6 +446,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
     from django.utils.crypto import get_random_string
 
     from apps.crm.selectors import get_company_client
+    from authentication.journal_comptes import COURANT, tracer
     from authentication.selectors import fermer_liens, revoke_user_sessions
 
     client = get_company_client(company, client_id) if company and client_id else None
@@ -468,6 +469,7 @@ def renvoyer_identifiants_portail_client(company, client_id, adresse=''):
         if envoye:
             revoke_user_sessions(user)
             fermer_liens(user)
+            tracer(COURANT, user, 'Nouveaux identifiants envoyés', 'réinitialisé', champ='mot_de_passe')
         else:
             transaction.set_rollback(True)
     return user, envoye

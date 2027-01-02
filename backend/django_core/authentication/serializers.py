@@ -752,7 +752,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
 
     def _tracer(self, instance, role_avant, fin_avant):
         """TR-73, TR-76 — le motif d'un changement de rôle et la fin d'accès."""
-        from .lien_mot_de_passe import tracer
+        from .journal_comptes import tracer
         acteur = getattr(self.context.get('request'), 'user', None)
         if self._motif_role and instance.role_id != role_avant:
             tracer(acteur, instance, f'Motif du changement de rôle de {instance.username}',

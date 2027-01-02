@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
+from .journal_comptes import tracer
 from .models import CustomUser, LienMotDePasse
 
 logger = logging.getLogger(__name__)
@@ -254,15 +255,3 @@ def _avertir(user):
             "personne qui gère votre entreprise."))
     except Exception:
         logger.exception('TR-15 : avertissement de changement non émis')
-
-
-def tracer(acteur, cible, libelle, valeur, champ='invitation', avant=None):
-    """Une ligne au journal des changements de comptes ; jamais un jeton."""
-    try:
-        from apps.parametres.models import SettingsAuditLog
-        SettingsAuditLog.log_change(
-            company=cible.company, user=acteur, section='utilisateurs',
-            field=f'user:{cible.username}:{champ}', field_label=libelle,
-            old=avant, new=valeur)
-    except Exception:
-        logger.exception('TR-15 : journal du changement non écrit')

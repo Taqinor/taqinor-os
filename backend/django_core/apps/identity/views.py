@@ -17,6 +17,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from authentication.journal_comptes import tracer
 from authentication.permissions import IsAdminRole
 from core.champs_stricts import ChaineStricte
 from core.conflit_etat import ConflitEtat
@@ -143,6 +144,7 @@ class TrustedDeviceViewSet(TenantMixin,
         from django.utils import timezone
         instance.revoque_le = timezone.now()
         instance.save(update_fields=['revoque_le'])
+        tracer(self.request.user, instance.user, 'Appareil retenu oublié', '1', champ='appareils')
 
 
 def _client_ip(request):

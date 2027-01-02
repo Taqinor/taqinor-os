@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from .corps_requetes import ID_COMPTE
-from .lien_mot_de_passe import tracer
+from .journal_comptes import tracer
 from .models import CustomUser
 from .password_policy import debloquer
 from .selectors import revoke_user_sessions

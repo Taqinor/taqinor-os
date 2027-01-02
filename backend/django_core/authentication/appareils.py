@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings
 
+from .journal_comptes import tracer
 from .permissions import IsAuthenticatedInterne
 from .selectors import revoke_user_sessions
 from .serializers import UserSessionSerializer
@@ -81,4 +82,5 @@ class FermerLesAutresView(APIView):
         fermes = revoke_user_sessions(
             request.user, sauf_jti=courante,
             sauf_appareil=request.COOKIES.get('device_trust_id', ''))
+        tracer(request.user, request.user, 'Autres appareils fermés', str(fermes), champ='appareils')
         return Response({'fermes': fermes})

@@ -431,3 +431,15 @@ def refus_de_rafraichir(user):
         return {'detail': "L'accès de votre société est suspendu.",
                 'code': 'societe_suspendue'}, 403
     return None
+
+
+def tracer_et_prevenir(user, titre, message, valeur, champ):
+    """La personne a changé sa propre protection : une ligne au journal et le
+    message obligatoire (NTSEC30), qui n'empêche jamais le geste."""
+    from .journal_comptes import tracer
+    tracer(user, user, titre, valeur, champ=champ)
+    try:
+        from apps.notifications.services import notify_security_change
+        notify_security_change(user, titre, message)
+    except Exception:
+        logger.exception('NTSEC30 : message de sécurité non émis')

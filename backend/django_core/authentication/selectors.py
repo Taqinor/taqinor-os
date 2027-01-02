@@ -255,11 +255,15 @@ def basculer_acces_comptes(actif, **filtre):
     ``filtre`` porte toujours la société (``company=...``). Renvoie le nombre
     de comptes touchés.
     """
+    from authentication.journal_comptes import tracer_acces
     from authentication.models import CustomUser
     comptes = CustomUser.objects.filter(**filtre)
-    a_fermer = [] if actif else list(comptes.filter(is_active=True))
+    changes = list(comptes.exclude(is_active=actif))
+    a_fermer = [] if actif else changes
     nb = comptes.update(is_active=actif)
     for compte in a_fermer:
         compte.is_active = False
         revoke_user_sessions(compte)
+    for compte in changes:
+        tracer_acces(compte, actif)
     return nb

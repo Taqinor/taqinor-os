@@ -12,7 +12,8 @@ from core.conflit_etat import ConflitEtat
 
 from . import invitations
 from .corps_requetes import ID_COMPTE
-from .lien_mot_de_passe import base_des_liens, tracer
+from .journal_comptes import tracer
+from .lien_mot_de_passe import base_des_liens
 from .models import CustomUser
 from .serializers import UserSerializer
 from .services import exiger_reinitialisation

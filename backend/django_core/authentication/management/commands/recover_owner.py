@@ -33,6 +33,8 @@ import secrets
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from authentication.journal_comptes import tracer
+
 
 class Command(BaseCommand):
     help = (
@@ -142,6 +144,8 @@ class Command(BaseCommand):
                 user.role = admin_role
                 user.save(update_fields=['role'])
 
+        tracer(None, user, 'Accès du propriétaire rétabli depuis le serveur',
+               'mot de passe réinitialisé', champ='mot_de_passe')
         self.stdout.write(self.style.SUCCESS(
             f"Propriétaire '{username}' rétabli (actif, admin, protégé)."))
         if generated:
