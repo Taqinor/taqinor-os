@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react'
    sa première ouverture ; changer de rubrique puis revenir ne relit rien. */
 export const LISTES_PAR_ONGLET = {
   leads: ['assignables', 'tags', 'motifs', 'canaux', 'messages'],
-  equipe: ['assignables'],
   devis: ['numerotation'],
   messages: ['niveaux', 'messages'],
   avance: ['assignables', 'typesItv', 'checklist', 'cf'],

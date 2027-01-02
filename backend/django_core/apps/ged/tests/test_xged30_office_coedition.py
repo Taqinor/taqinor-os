@@ -74,6 +74,13 @@ class ServiceTests(XGed30Base):
 
 
 class ViewTests(XGed30Base):
+    def test_outils_dit_ce_qui_est_branche(self):
+        for url, ocr in (('', False), ('https://office.example.com', True)):
+            with override_settings(GED_OFFICE_URL=url, GED_OCR_ENABLED=ocr, GED_EMBEDDING_ENABLED=False):
+                lus = auth(self.admin_a).get('/api/django/ged/outils/')
+            self.assertEqual(lus.data, {'office': bool(url), 'ocr': ocr, 'assistant': False})
+        self.assertEqual(APIClient().get('/api/django/ged/outils/').status_code, 401)
+
     def test_endpoint_sans_url_409(self):
         # ENF50 (Iz5I0g) : document existant, co-édition non configurée =
         # état du serveur, 409 (règle d'ENF40) — plus le 404 du GATED.

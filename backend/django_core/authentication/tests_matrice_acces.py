@@ -41,6 +41,7 @@ A = '/api/django/'
 # terminé : 401 partout, sans exception.
 MATRICE = [
     ('qui ouvre un droit', 'get', 'auth/qui-ouvre/', None, (200, 200, 403, 403, 200)),
+    ('demander un accès', 'post', 'auth/demander-acces/', {'page': '/paie'}, (200, 409, 403, 403, 200)),
     ('mes appareils', 'get', 'auth/mes-appareils/', None, (200, 200, 403, 200, 200)),
     ('fermer mes autres appareils', 'post', 'auth/mes-appareils/fermer-les-autres/', None,
      (200, 200, 403, 200, 200)),
@@ -214,6 +215,21 @@ class MatriceAccesTests(_Societe):
                 self._jouer(api, self._colonne(REDUIT))
                 transaction.savepoint_rollback(repere)
 
+    def test_deux_directeurs_au_meme_instant_en_laissent_un(self):
+        """L'autre Directeur perd son rôle entre la garde et l'écriture : 409."""
+        from authentication import role_tiers
+        garde = role_tiers.exiger_retrait_directeur
+
+        def entre_deux(*args):
+            garde(*args)
+            User.objects.filter(pk=self.second.pk).update(role=self.libre)
+        with mock.patch('authentication.serializers.exiger_retrait_directeur', entre_deux):
+            resp = self._entrer(self.second).patch(
+                f'{A}users/{self.patron.pk}/', {'role': self.libre.pk}, format='json')
+        self.assertEqual((resp.status_code, resp.data['code']), (409, 'dernier_directeur'))
+        self.patron.refresh_from_db()
+        self.assertNotEqual(self.patron.role_id, self.libre.pk)
+
     def test_rien_ne_s_ecrit_chez_l_autre_societe(self):
         """Les gestes permis au voisin restent dans SA société."""
         voisin = self._compte('voisin', DIRECTEUR_PERMISSIONS, nom='Directeur',
@@ -236,6 +252,198 @@ class MatriceAccesTests(_Societe):
             with self.subTest(compte=compte.username):
                 fiche = self._entrer(compte).get(f'{A}users/{self.cible.pk}/')
                 self.assertEqual((fiche.status_code, fiche.data['totp_enabled']), (200, vu))
+
+
+@mock.patch('authentication.permissions.SANS_ROLE_REFUSE', True)
+class CompteSansRoleTests(_Societe):
+    """REP-3 (décidé le 02/01/2027) — un compte de l'équipe sans rôle ne voit
+    rien, quel que soit son ancien palier ; les autres sortes de comptes
+    continuent. Le réglage est allumé partout sauf sous les essais."""
+
+    def _sans_role(self, username='ancien', palier='admin', **plus):
+        return User.objects.create_user(
+            username=username, password=MDP, company=self.co, role_legacy=palier, **plus)
+
+    def _lecture(self, api, adresse='stock/produits/'):
+        return api.get(A + adresse)
+
+    def test_toutes_les_adresses_connues_refusent(self):
+        """Chaque route de l'application protégée par la connexion de l'équipe,
+        liste comme fiche, dans chacun de ses verbes de lecture ou d'écriture."""
+        import re
+
+        from django.urls import Resolver404, resolve
+        from drf_spectacular.generators import EndpointEnumerator
+
+        from authentication.cookie_auth import CookieJWTAuthentication
+        from authentication.permissions import VUES_ADMISES_SANS_ROLE
+        api = self._entrer(self._sans_role())
+        ouvertes, essayees = [], 0
+        for chemin, _regex, verbe, vue in EndpointEnumerator().get_api_endpoints():
+            classe = vue.cls
+            classes = vue.initkwargs.get('authentication_classes', classe.authentication_classes)
+            if (CookieJWTAuthentication not in classes
+                    or f'{classe.__module__}.{classe.__qualname__}' in VUES_ADMISES_SANS_ROLE):
+                continue
+            adresse = re.sub(r'{[^}]+}', '1', chemin)
+            try:
+                if getattr(resolve(adresse).func, 'cls', None) is not classe:
+                    continue  # « 1 » mène à une autre vue, essayée sous son adresse
+            except Resolver404:
+                continue  # « 1 » n'est pas une valeur admise ici
+            resp = getattr(api, verbe.lower())(adresse, {}, format='json')
+            essayees += 1
+            code = resp.data.get('code') if isinstance(getattr(resp, 'data', None), dict) else None
+            if (resp.status_code, code) != (403, 'compte_sans_role'):
+                ouvertes.append((verbe, chemin, resp.status_code, code))
+        self.assertGreater(essayees, 1000)
+        self.assertEqual(ouvertes, [])
+
+    def test_chaque_ancien_palier_est_refuse(self):
+        for palier in ('normal', 'responsable', 'admin'):
+            with self.subTest(palier=palier):
+                api = self._entrer(self._sans_role(f'ancien-{palier}', palier))
+                for adresse in ('stock/produits/', 'ventes/devis/', 'users/', 'auth/sessions/'):
+                    resp = self._lecture(api, adresse)
+                    self.assertEqual((resp.status_code, resp.data['code']), (403, 'compte_sans_role'))
+
+    def test_il_sait_qui_il_est_et_peut_sortir(self):
+        api = self._entrer(self._sans_role())
+        moi = api.get(f'{A}auth/me/')
+        self.assertEqual((moi.status_code, moi.data['role'], moi.data['permissions']), (200, None, []))
+        self.assertEqual(api.post(f'{A}auth/token/refresh/').status_code, 200)
+        self.assertEqual(api.post(f'{A}auth/change-password/', {
+            'current_password': MDP, 'new_password': 'Panneaux-du-toit-2028'},
+            format='json').status_code, 200)
+        api = APIClient()
+        api.post(f'{A}token/', {'username': 'ancien', 'password': 'Panneaux-du-toit-2028'}, format='json')
+        self.assertEqual(api.post(f'{A}auth/logout/').status_code, 200)
+
+    def test_un_role_donne_ouvre_aussitot_un_role_retire_ferme(self):
+        compte = self._sans_role()
+        api = self._entrer(compte)
+        for role, attendu in ((self.libre, 200), (None, 403), (self.libre, 200)):
+            User.objects.filter(pk=compte.pk).update(role=role)
+            self.assertEqual(self._lecture(api).status_code, attendu)
+
+    def test_les_comptes_du_portail_continuent(self):
+        """Client, fournisseur, partenaire : avec leur rôle du portail, ou sans."""
+        for portee in ('portail_client', 'portail_fournisseur', 'portail_partenaire'):
+            for role in (self._role(portee, ['portail_client_acces']), None):
+                with self.subTest(portee=portee, role=bool(role)):
+                    compte = User.objects.create_user(
+                        username=f'{portee}-{bool(role)}', password=MDP, company=self.co,
+                        role=role, portee=portee)
+                    resp = self._entrer(compte).get(f'{A}identity/trusted-devices/')
+                    self.assertEqual(resp.status_code, 200, resp.data)
+
+    def test_le_super_administrateur_continue(self):
+        for societe in (self.co, None):
+            with self.subTest(societe=societe):
+                compte = User.objects.create_superuser(
+                    username=f'super-{bool(societe)}', password=MDP, company=societe)
+                self.assertEqual(self._entrer(compte).get(f'{A}companies/').status_code, 200)
+
+    def test_le_support_garde_ses_seuls_ecrans(self):
+        api = self._entrer(self._sans_role('support', 'normal', is_taqinor_support=True))
+        self.assertEqual(api.get(f'{A}adminops/impersonation/').status_code, 200)
+        resp = self._lecture(api)
+        # Pas le code qui arrête son écran : il a le sien.
+        self.assertEqual((resp.status_code, resp.data.get('code')), (403, None))
+        # Une vue dont les gardes lisent le compte refuse aussi, sans planter.
+        self.assertEqual(self._lecture(api, 'ventes/factures/').status_code, 403)
+
+    def test_un_compte_sans_role_ne_remplace_pas_le_dernier_directeur(self):
+        self._sans_role()
+        User.objects.filter(pk=self.second.pk).update(role=self.libre)
+        api = self._entrer(self.patron)
+        for corps in ({'role': self.libre.pk}, {'acces_jusquau': '2099-01-31'}):
+            resp = api.patch(f'{A}users/{self.patron.pk}/', corps, format='json')
+            self.assertEqual(resp.status_code, 409, resp.data)
+        # Ni pour la fermeture des comptes dormants : le vrai Directeur reste.
+        from .role_tiers import sans_le_dernier_directeur
+        ancien = User.objects.get(username='ancien')
+        self.patron.derniere_activite, ancien.derniere_activite = None, timezone.now()
+        self.assertEqual(sans_le_dernier_directeur(self.co.pk, [self.patron, ancien]),
+                         ([ancien], self.patron))
+
+    def test_un_administrateur_donne_un_role_a_un_ancien_admin(self):
+        """Son panneau dit « demandez-en un à un administrateur » ; le rôle de
+        Directeur reste au Directeur."""
+        ancien = self._sans_role()
+        gerant = self._compte('gerant', [
+            c for c in DIRECTEUR_PERMISSIONS if c != 'passe_outre_directeur'], nom='Gérant')
+        api = self._entrer(gerant)
+        for role, attendu in ((self.patron.role, 403), (self.libre, 200)):
+            resp = api.patch(f'{A}users/{ancien.pk}/', {'role': role.pk}, format='json')
+            self.assertEqual(resp.status_code, attendu, resp.data)
+
+    def test_un_role_dans_une_seconde_societe(self):
+        """Sans rôle chez soi : rien, mais on peut passer là où on en a un."""
+        from authentication.models import AppartenanceSociete
+        compte = self._sans_role()
+        AppartenanceSociete.objects.create(
+            user=compte, company=self.ailleurs, role=self._role('Là-bas', ['stock_voir'], self.ailleurs))
+        fermee = Company.objects.create(nom='Sans rôle non plus', slug='sans-role-non-plus')
+        AppartenanceSociete.objects.create(user=compte, company=fermee)
+        api = self._entrer(compte)
+        # Le panneau n'offre que les sociétés où la bascule aboutit.
+        self.assertEqual([x['id'] for x in api.get(f'{A}auth/me/').data['societes_operables']],
+                         [self.co.pk, self.ailleurs.pk])
+        self.assertEqual(self._lecture(api).status_code, 403)
+        self.assertEqual(api.post(
+            f'{A}auth/switch-company/', {'company_id': self.ailleurs.pk}, format='json').status_code, 200)
+        self.assertEqual(self._lecture(api).status_code, 200)
+        # Et on revient chez soi, même sans appartenance écrite pour sa société.
+        self.assertEqual([x['id'] for x in api.get(f'{A}auth/me/').data['societes_operables']],
+                         [self.co.pk, self.ailleurs.pk])
+        self.assertEqual(api.post(
+            f'{A}auth/switch-company/', {'company_id': self.co.pk}, format='json').status_code, 200)
+
+    def test_le_directeur_d_une_autre_societe_reste_un_directeur(self):
+        """Un Administrateur d'ici ne prend pas le compte de qui dirige ailleurs."""
+        from authentication.models import AppartenanceSociete
+        gerant = self._entrer(self._compte(
+            'gerant', [c for c in DIRECTEUR_PERMISSIONS if c != 'passe_outre_directeur']))
+        for role in (None, self.libre):
+            with self.subTest(role=role and role.nom):
+                compte = self._sans_role(f'double-{bool(role)}', role=role)
+                lien = AppartenanceSociete.objects.create(
+                    user=compte, company=self.ailleurs,
+                    role=self._role(f'Patron {bool(role)}', DIRECTEUR_PERMISSIONS, self.ailleurs))
+                fiche = f'{A}users/{compte.pk}/'
+                resp = gerant.patch(fiche, {'email': 'pris@x.ma'}, format='json')
+                self.assertEqual((resp.status_code, resp.data['code']), (403, 'role_directeur'))
+                lien.delete()
+                # Chez lui, l'appartenance garde son rôle du premier jour : le compte fait foi.
+                AppartenanceSociete.objects.update_or_create(
+                    user=compte, company=self.co, defaults={'role': self.patron.role})
+                self.assertEqual(gerant.patch(
+                    fiche, {'email': 'pris@x.ma'}, format='json').status_code, 200)
+
+    def test_un_compte_cree_ou_dont_on_retire_le_role_en_garde_un(self):
+        api = self._entrer(self.patron)
+        cree = api.post(f'{A}users/', {
+            'username': 'neuf', 'password': MDP, 'email': 'n@x.ma'}, format='json')
+        retire = api.patch(f'{A}users/{self.cible.pk}/', {'role': None}, format='json')
+        for resp, code in ((cree, 201), (retire, 200)):
+            self.assertEqual((resp.status_code, resp.data['role_nom']), (code, 'Utilisateur'))
+
+    def test_allume_hors_des_essais(self):
+        """Comme le serveur : l'application chargée sans lanceur d'essais ; une
+        variable d'environnement du même nom n'y change rien."""
+        import os
+        import subprocess
+        import sys
+
+        from django.conf import settings
+        sortie = subprocess.run(
+            [sys.executable, '-c', 'import django; django.setup(); '
+             'from authentication import permissions as p; print(p.SANS_ROLE_REFUSE)'],
+            capture_output=True, text=True, cwd=settings.BASE_DIR, timeout=300,
+            env={c: v for c, v in os.environ.items() if c != 'PYTEST_CURRENT_TEST'}
+            | {'SANS_ROLE_REFUSE': '0'})
+        self.assertEqual(sortie.stdout.strip().splitlines()[-1:], ['True'], sortie.stderr[-500:])
 
 
 class JetonsEtLiensTests(_Societe):
@@ -288,19 +496,14 @@ class JetonsEtLiensTests(_Societe):
             self.assertEqual(appel(api), 401, cookie)
 
     def test_les_jetons_de_seance_finissent_avec_le_mot_de_passe_ou_le_compte(self):
-        """Gérant qui réinitialise, lien utilisé, compte désactivé puis rouvert."""
-        def reinitialise():
-            self.assertEqual(self.chef.post(
-                f'{A}users/{self.cible.pk}/reinitialiser-mot-de-passe/',
-                {'password': self.NEUF}, format='json').status_code, 200)
-
+        """Lien utilisé, compte désactivé puis rouvert."""
         def par_lien():
             self.assertEqual(self._choisir(self._lien(self.cible)), 200)
 
         def desactive_puis_rouvert():
             for actif in (False, True):
                 self._modifier(self.cible, is_active=actif)
-        for geste in (reinitialise, par_lien, desactive_puis_rouvert):
+        for geste in (par_lien, desactive_puis_rouvert):
             with self.subTest(geste=geste.__name__):
                 repere = transaction.savepoint()
                 api = self._entrer(self.cible)
@@ -340,11 +543,6 @@ class JetonsEtLiensTests(_Societe):
                 {'current_password': MDP, 'new_password': self.NEUF},
                 format='json').status_code, 200)
 
-        def reinitialise_par_un_gerant():
-            self.assertEqual(self.chef.post(
-                f'{A}users/{self.cible.pk}/reinitialiser-mot-de-passe/',
-                {'password': self.NEUF}, format='json').status_code, 200)
-
         def autre_lien_utilise():
             self.assertEqual(self._choisir(self._lien(self.cible)), 200)
 
@@ -375,13 +573,12 @@ class JetonsEtLiensTests(_Societe):
             self.co.save()
         for geste, oubli, invitation in (
                 (change_par_la_personne, 'expire', 'expire'),
-                (reinitialise_par_un_gerant, 'expire', 'expire'),
                 (autre_lien_utilise, 'expire', 'expire'), (adresse_changee, 'expire', 'expire'),
                 (desactive, 'inconnu', 'inconnu'), (desactive_puis_rouvert, 'expire', 'expire'),
                 (ferme_hors_de_l_ecran, 'expire', 'expire'),
                 (acces_termine, 'inconnu', 'inconnu'),
-                # Le rôle a changé : l'invitation est finie pour tout nouveau rôle.
-                (devenu_directeur, 'inconnu', 'expire'),
+                # Le rôle a changé : tout lien parti avant est fini.
+                (devenu_directeur, 'expire', 'expire'),
                 (societe_suspendue, 'inconnu', 'inconnu')):
             for nature, etat in ((LienMotDePasse.OUBLI, oubli),
                                  (LienMotDePasse.INVITATION, invitation)):
@@ -415,11 +612,6 @@ class JetonsEtLiensTests(_Societe):
                 {'current_password': MDP, 'new_password': self.NEUF},
                 format='json').status_code, 200)
 
-        def par_un_gerant():
-            self.assertEqual(self.chef.post(
-                f'{A}users/{self.cible.pk}/reinitialiser-mot-de-passe/',
-                {'password': self.NEUF}, format='json').status_code, 200)
-
         def par_un_lien():
             self.assertEqual(self._choisir(self._lien(self.cible)), 200)
 
@@ -430,7 +622,7 @@ class JetonsEtLiensTests(_Societe):
         def desactive():
             self._modifier(self.cible, is_active=False)
         self.assertEqual(DUREE_CONFIANCE_JOURS, 30)
-        for geste, restants in ((par_la_personne, ['ici']), (par_un_gerant, []), (par_un_lien, []),
+        for geste, restants in ((par_la_personne, ['ici']), (par_un_lien, []),
                                 (appareils_fermes, []), (desactive, [])):
             with self.subTest(geste=geste.__name__):
                 repere = transaction.savepoint()

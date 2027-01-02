@@ -15,6 +15,7 @@ Run :
 """
 import itertools
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
@@ -112,6 +113,18 @@ class MesFacturesIsolationTests(TestCase):
         res = self.api.get(
             f'/api/django/portail/mes-factures/{self.facture_b.id}/')
         self.assertEqual(res.status_code, 404)
+
+    def test_la_facture_s_ouvre_jamais_celle_d_autrui_ni_une_annulee(self):
+        self.api.force_authenticate(user=self.user_a)
+        annulee = make_facture(self.company, self.client_a, statut=Facture.Statut.ANNULEE)
+        with patch('apps.ventes.selectors_portail.pdf_facture_portail',
+                   side_effect=lambda f: (b'%PDF', f'{f.reference}.pdf')):
+            for facture, code in ((self.facture_a, 200), (self.facture_b, 404),
+                                  (self.brouillon_a, 404), (annulee, 404)):
+                res = self.api.get(f'/api/django/portail/mes-factures/{facture.id}/pdf/')
+                self.assertEqual(res.status_code, code, facture.statut)
+                if code == 200:
+                    self.assertEqual(res['Content-Type'], 'application/pdf')
 
     def test_compte_portail_fournisseur_refuse(self):
         fournisseur = make_portal_user(

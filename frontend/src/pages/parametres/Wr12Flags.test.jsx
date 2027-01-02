@@ -74,7 +74,8 @@ describe('WR12 — DevisSection (commission N99 + DGI N105, admin only)', () => 
   it('cache les réglages sensibles pour un non-admin', () => {
     render(withStore(<DevisSection {...devisProps} canManageSensitive={false} />))
     // Commission verrouillée : message + pas de sélecteur de mode.
-    expect(screen.getByText(/Réservé à l'administrateur/)).toBeInTheDocument()
+    // La recherche « commission » y mène, même réservée.
+    expect(screen.getByText(/Réservé à l'administrateur/)).toHaveAttribute('id', 'pe-commission-mode')
     expect(screen.queryByLabelText('Mode')).not.toBeInTheDocument()
     // DGI non affiché.
     expect(screen.queryByText("Activer l'export DGI")).not.toBeInTheDocument()

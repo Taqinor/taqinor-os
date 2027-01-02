@@ -15,8 +15,9 @@ import {
 
 /** Le bouton de progression (R3-020) : son nom lu = son texte visible « {faites} sur {objectif}{ · essentiel f/p} »,
  *  puis « . Détail de la journée » (axe 4.14 label-content-name-mismatch). */
-const progression = (page, { faites, objectif }, suite = '') => page.getByRole('button', {
-  name: new RegExp(`^${faites} sur ${objectif}${suite.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. Détail de la journée$`),
+const progression = (page, { faites, objectif, ouvre }, suite = '') => page.getByRole('button', {
+  name: ouvre ? new RegExp(`^${faites} sur ${objectif}${suite.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. Détail de la journée$`)
+    : new RegExp(`^${faites} faites?\\. Détail de la journée$`), // PT-2 : un jour non travaillé n'a pas d'objectif
 })
 
 /** Un projet actif de 4 tâches. `gardees` = déjà prévues aujourd'hui (elles sont dans Prévu d'emblée) ; sinon sans
@@ -69,6 +70,10 @@ test.describe('Tâches — la journée', () => {
     for (const tache of proposees) await expect(ligne(page, tache.id)).toBeVisible()
     await expect(section(page, 'Prévu')).toHaveCount(0)
 
+    if (!base.ouvre) { // PT-2 : la liste seule, sans bouton
+      await expect(boutonGarder(page, base.lignes)).toHaveCount(0)
+      return
+    }
     await boutonGarder(page, base.lignes).click()
 
     // « Garder » : toast, invite ★, focus sur Prévu (critère 8 de spec-7 « Accessibilité »)

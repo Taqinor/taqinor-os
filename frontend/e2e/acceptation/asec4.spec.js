@@ -65,7 +65,7 @@ sortie([u.check_password(${JSON.stringify(MDP_ESSAI)}), u.email, u.is_active, bo
   const avant = await etat()
   // Les 4 portes : 403 role_plus_large.
   const portes = [
-    await tr.ctx.post(`${API}/users/${cr.id}/reinitialiser-mot-de-passe/`, { ...T, data: { password: 'Qz7#wLp2!vR9-mK4@tH6' } }),
+    await tr.ctx.post(`${API}/users/${cr.id}/reinitialiser-mot-de-passe/`, T),
     await tr.ctx.patch(`${API}/users/${cr.id}/`, { ...T, data: { email: `pirate_${m}@example.invalid` } }),
     await tr.ctx.post(`${API}/users/${cr.id}/avatar/`, { ...T, multipart: { avatar: { name: 'a.png', mimeType: 'image/png', buffer: PNG } } }),
     await tr.ctx.delete(`${API}/users/${cr.id}/`, T),
@@ -77,10 +77,11 @@ sortie([u.check_password(${JSON.stringify(MDP_ESSAI)}), u.email, u.is_active, bo
   }
   expect(await etat(), 'cible relue : mot de passe, e-mail, actif, avatar inchangés').toEqual(avant)
   // Rôles légitimes inchangés : Commercial responsable → Commercial, Directeur → Commercial responsable, soi-même.
-  const a = await cr.ctx.post(`${API}/users/${co.id}/reinitialiser-mot-de-passe/`, { ...T, data: { password: 'Nw4!kPz8#rT2-vQ6@mL9' } })
-  expect(a.status(), `Commercial resp → Commercial : ${(await a.text()).slice(0, 200)}`).toBe(200)
-  const b = await di.ctx.post(`${API}/users/${cr.id}/reinitialiser-mot-de-passe/`, { ...T, data: { password: 'Hj5@xRt7!pW3-zK8#nB2' } })
-  expect(b.status(), `Directeur → Commercial resp : ${(await b.text()).slice(0, 200)}`).toBe(200)
+  // TR-27 (02/01/2027) : un lien part, aucun mot de passe ne se tape ; 409 quand l'envoi n'est pas réglé.
+  const a = await cr.ctx.post(`${API}/users/${co.id}/reinitialiser-mot-de-passe/`, T)
+  expect([200, 409], `Commercial resp → Commercial : ${(await a.text()).slice(0, 200)}`).toContain(a.status())
+  const b = await di.ctx.post(`${API}/users/${cr.id}/reinitialiser-mot-de-passe/`, T)
+  expect([200, 409], `Directeur → Commercial resp : ${(await b.text()).slice(0, 200)}`).toContain(b.status())
   const c = await tr.ctx.patch(`${API}/users/${tr.id}/`, { ...T, data: { email: `asec66tr_${m}@accept.test` } })
   expect(c.status(), `soi-même : ${(await c.text()).slice(0, 200)}`).toBe(200)
   for (const x of [tr, cr, co, di]) await x.ctx.dispose()

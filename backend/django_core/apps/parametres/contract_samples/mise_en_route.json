@@ -1,0 +1,98 @@
+{
+  "endpoint": "GET /api/django/parametres/mise-en-route/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Première mise en route d'une société neuve : huit étapes pour le Directeur, finie quand 1 à 6 sont remplies ou confirmées. `onglet` est la clé `?onglet=`, `champ` l'identifiant du champ à l'écran ; `confirmer` est le mot du bouton (vide : rien à confirmer). `POST {etape}` confirme et rend la même forme.",
+  "exemple": {
+    "terminee": false,
+    "etapes": [
+      {
+        "cle": "identite",
+        "titre": "Identité",
+        "detail": "Il manque : adresse, téléphone, e-mail.",
+        "imprime": "Sur vos devis et factures.",
+        "statut": "a_faire",
+        "confirmer": "Continuer sans",
+        "onglet": "societe",
+        "champ": "pe-adresse",
+        "numero": 1
+      },
+      {
+        "cle": "mentions",
+        "titre": "Mentions légales",
+        "detail": "Il manque : ICE, IF, RC, patente, forme juridique, capital.",
+        "imprime": "Sur vos devis et factures.",
+        "statut": "a_faire",
+        "confirmer": "Continuer sans",
+        "onglet": "societe",
+        "champ": "pe-ice",
+        "numero": 2
+      },
+      {
+        "cle": "logo",
+        "titre": "Logo",
+        "detail": "Il manque : logo.",
+        "imprime": "Sur vos devis et factures.",
+        "statut": "a_faire",
+        "confirmer": "Continuer sans",
+        "onglet": "societe",
+        "champ": "pe-logo",
+        "numero": 3
+      },
+      {
+        "cle": "tva",
+        "titre": "TVA",
+        "imprime": "",
+        "detail": "20 % en général, 10 % sur les panneaux.",
+        "statut": "a_faire",
+        "confirmer": "C'est bon",
+        "onglet": "devis",
+        "champ": "pe-tva-standard",
+        "numero": 4
+      },
+      {
+        "cle": "rib",
+        "titre": "RIB",
+        "detail": "Il manque : RIB, banque.",
+        "imprime": "Sur vos factures, jamais sur le devis.",
+        "statut": "a_faire",
+        "confirmer": "Continuer sans",
+        "onglet": "societe",
+        "champ": "pe-rib",
+        "numero": 5
+      },
+      {
+        "cle": "numerotation",
+        "titre": "Numérotation",
+        "imprime": "",
+        "detail": "Vos devis commencent par DEV, vos factures par FAC.",
+        "statut": "a_faire",
+        "confirmer": "C'est bon",
+        "onglet": "devis",
+        "champ": "pe-prefixe-devis",
+        "numero": 6
+      },
+      {
+        "cle": "textes",
+        "titre": "Textes",
+        "imprime": "",
+        "detail": "Vos messages WhatsApp et vos e-mails sont déjà écrits. Relisez-les quand vous voulez.",
+        "statut": "a_savoir",
+        "confirmer": "",
+        "onglet": "messages",
+        "champ": "",
+        "numero": 7
+      },
+      {
+        "cle": "envoi_emails",
+        "titre": "Envoi des e-mails",
+        "imprime": "",
+        "detail": "Le compte d'envoi n'est pas branché : aucun e-mail ne part.",
+        "statut": "a_savoir",
+        "confirmer": "",
+        "onglet": "email",
+        "champ": "",
+        "numero": 8
+      }
+    ]
+  }
+}

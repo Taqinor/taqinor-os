@@ -29,6 +29,8 @@ from apps.taches.services.rythme import etat_rythme
 STATUTS_TRAVAILLES = frozenset({StatutJour.EVALUE, StatutJour.SANS_DONNEES})
 #: La fenêtre de la proposition : les 10 derniers jours travaillés.
 SERIE_JOURS = moteur.BLOC_JOURS
+#: PT-8 : au plus deux jours sans données en plus des dix, pour tenir en barres sur un téléphone.
+SERIE_MAX = SERIE_JOURS + 2
 
 #: Révélations (textes.md « Révélations ») : une phrase, un seul bouton « OK ».
 TEXTES_REVELATION = {
@@ -138,6 +140,21 @@ def _barre(plan, hors_objectif=False):
             'plan_lignes': plan.plan_prevues, 'hors_objectif': hors_objectif}
 
 
+def _evalues(barres):
+    return [b for b in barres if b['statut_jour'] in STATUTS_TRAVAILLES and b['statut_jour'] != StatutJour.SANS_DONNEES]
+
+
+def _fenetre(barres):
+    """PT-8 : la proposition de rythme lit dix jours ÉVALUÉS ; un jour sans données au milieu ne prend la place d'aucun
+    d'eux — la fenêtre remonte d'autant (douze barres au plus, jamais en commençant par un jour vide)."""
+    n = min(SERIE_JOURS, len(barres))
+    while n < min(SERIE_MAX, len(barres)) and len(_evalues(barres[-n:])) < SERIE_JOURS:
+        n += 1
+    while n > SERIE_JOURS and not _evalues(barres[-n:][:1]):
+        n -= 1
+    return barres[-n:] if n else []
+
+
 def _serie(user, plans, jour, prefs=None):
     """Les 10 derniers jours TRAVAILLÉS (R2-120, regles.md §6.2) : une entrée par jour travaillé (calendrier de
     la société ∩ ses jours dits − ses congés), du premier jour lu à la veille. Un jour évalué porte ses
@@ -159,7 +176,7 @@ def _serie(user, plans, jour, prefs=None):
                 barres[date] = _sans_donnees(date)
         elif plan.statut_jour in STATUTS_TRAVAILLES:
             barres[date] = _barre(plan)
-    serie = [barres[date] for date in sorted(barres)][-SERIE_JOURS:]
+    serie = _fenetre([barres[date] for date in sorted(barres)])
     if not serie:
         return serie
     debut = datetime.date.fromisoformat(serie[0]['jour'])
@@ -174,12 +191,13 @@ def _serie_d_objectif(serie):
 
 
 def _trace(nb, serie):
-    """« {N} faites ou plus {tenus} jour(s) sur {sur} » sur la série (« jour » à 0 ou 1, comme la revue) ;
-    `None` sans objectif ni série."""
-    if nb is None or not serie:
+    """« {N} faites ou plus {tenus} jour(s) sur {sur} » (« jour » à 0 ou 1, comme la revue) sur les seuls jours ÉVALUÉS,
+    comme la proposition de rythme (PT-8) ; `None` sans objectif ni jour évalué."""
+    evalues = _evalues(serie)
+    if nb is None or not evalues:
         return None
-    tenus = sum(1 for jour in serie if jour['faites'] >= nb)
-    return f"{nb} faites ou plus {tenus} jour{'s' if tenus > 1 else ''} sur {len(serie)}"
+    tenus = sum(1 for jour in evalues if jour['faites'] >= nb)
+    return f"{nb} faites ou plus {tenus} jour{'s' if tenus > 1 else ''} sur {len(evalues)}"
 
 
 def _bloc(etat):

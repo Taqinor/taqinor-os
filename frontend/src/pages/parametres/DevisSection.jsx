@@ -444,7 +444,8 @@ export default function DevisSection({
           </p>
           {/* WR12/N99 — réglage sensible : édition réservée à l'admin. */}
           {!canManageSensitive ? (
-            <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-[11.5px] text-muted-foreground">
+            <p id="pe-commission-mode"
+               className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-[11.5px] text-muted-foreground">
               Réservé à l'administrateur. Contactez un administrateur pour
               configurer la commission commerciale.
             </p>

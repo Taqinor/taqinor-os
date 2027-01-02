@@ -37,7 +37,7 @@ function DejaEnvoyes({ liens, onCouper, onDate }) {
       <h3 className="text-sm font-semibold">Déjà envoyé pour ce fichier</h3>
       <ul className="grid gap-2">
         {liens.map((l) => (
-          <li key={l.id} className="flex items-center gap-2 text-sm">
+          <li key={l.id} className="flex flex-wrap items-center gap-2 text-sm sm:flex-nowrap">
             <Link2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="block">Créé le {formatDate(l.created_at)}{l.created_by_nom ? ` par ${l.created_by_nom}` : ''}</span>
@@ -46,14 +46,18 @@ function DejaEnvoyes({ liens, onCouper, onDate }) {
                 {l.expires_at ? ` · se termine le ${formatDate(l.expires_at)}` : ' · sans date de fin'}
               </span>
             </span>
-            <Button size="sm" variant="outline" aria-label={`Changer la date du lien créé le ${formatDate(l.created_at)}`}
-              onClick={() => onDate(l)}>
-              <CalendarClock aria-hidden="true" /> Date
-            </Button>
-            <Button size="sm" variant="outline" aria-label={`Couper le lien créé le ${formatDate(l.created_at)}`}
-              onClick={() => onCouper(l)}>
-              <X aria-hidden="true" /> Couper
-            </Button>
+            {/* Au téléphone, les gestes passent sous le texte : il garde la largeur. */}
+            <div role="group" aria-label={`Gestes sur le lien du ${formatDate(l.created_at)}`}
+              className="flex w-full gap-2 pl-6 max-sm:[&>*]:min-h-11 sm:w-auto sm:pl-0">
+              <Button size="sm" variant="outline" aria-label={`Changer la date du lien créé le ${formatDate(l.created_at)}`}
+                onClick={() => onDate(l)}>
+                <CalendarClock aria-hidden="true" /> Date
+              </Button>
+              <Button size="sm" variant="outline" aria-label={`Couper le lien créé le ${formatDate(l.created_at)}`}
+                onClick={() => onCouper(l)}>
+                <X aria-hidden="true" /> Couper
+              </Button>
+            </div>
           </li>
         ))}
       </ul>

@@ -196,6 +196,7 @@ export const estAutreCompte = (err) => classerErreur(err).code === 'autre_compte
 
 // ── 3.1 Journée, rituels, agenda ──────────────────────────────────────────────
 
+export const lireDetailsHorsLigne = () => api.get('/taches/journee/hors-ligne/', MUET)
 export const lireAujourdhui = (params, options) => api.get('/taches/aujourdhui/', { params, ...silencieux(options) })
 export const lireAilleurs = () => api.get('/taches/aujourdhui/ailleurs/')
 export const lireBadge = () => api.get('/taches/badge/', MUET)
@@ -256,7 +257,9 @@ export const repeterRappel = (id, corps, options) =>
   api.post(`/taches/rappels/${id}/repeter/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const modifierRecurrence = (id, corps) => api.patch(`/taches/recurrences/${id}/`, corps)
 export const ajouterPoint = (corps) => api.post('/taches/checklist/', corps)
-export const modifierPoint = (id, corps) => api.patch(`/taches/checklist/${id}/`, corps)
+/** Un point, modifié tout de suite ou depuis la file hors ligne : sa clé le fait alors compter une seule fois. */
+export const modifierPoint = (id, corps, options = { cle: null }) =>
+  api.patch(`/taches/checklist/${id}/`, avecProprietaire(corps, options), avecCle(options))
 export const retirerPoint = (id) => api.delete(`/taches/checklist/${id}/`)
 export const reordonnerPoint = (id, corps) => api.post(`/taches/checklist/${id}/reordonner/`, corps)
 export const listerEtiquettes = (params) => api.get('/taches/etiquettes/', { params })

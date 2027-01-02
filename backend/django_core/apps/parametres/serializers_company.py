@@ -11,6 +11,8 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from authentication.permissions import IsAdminOrResponsableTier
+
 from .champs_url import UrlHttp
 from .bornes import BORNES_PROFIL, kwargs_bornes
 from .erreurs_metier import refus_metier, regle_metier
@@ -179,6 +181,19 @@ class _FuseauHoraireField(OpenApiSerializerFieldExtension):
         if direction == 'request':
             schema = {**schema, 'enum': sorted(zoneinfo.available_timezones())}
         return schema
+
+
+#: Tous les écrans lisent le profil (nom, devise, TVA…). Ces champs-là sont des
+#: familles que le tableau des rôles cache au Commercial et au Technicien :
+#: seuls le Directeur et les responsables les reçoivent.
+CHAMPS_DIRECTION = (
+    'rib', 'banque', 'cnss', 'signature_key', 'signature_url',
+    'password_min_length', 'password_require_complexity',
+    'password_expiry_days', 'lockout_max_attempts', 'lockout_duration_minutes',
+    'session_absolute_hours', 'session_idle_minutes', 'max_concurrent_sessions',
+    'step_up_actions', 'allow_device_trust', 'audit_retention_days',
+    'dormant_days',
+)
 
 
 class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer):
@@ -688,8 +703,13 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
         return value
 
     def to_representation(self, instance):
-        return retirer(super().to_representation(instance),
-                       self.context.get('request'))
+        request = self.context.get('request')
+        donnees = retirer(super().to_representation(instance), request)
+        if request is not None and not IsAdminOrResponsableTier().has_permission(
+                request, None):
+            for champ in CHAMPS_DIRECTION:
+                donnees.pop(champ, None)
+        return donnees
 
     def to_internal_value(self, data):
         if isinstance(data, dict):

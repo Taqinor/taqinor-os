@@ -4,7 +4,9 @@
 parallèles. Ré-exportées ici pour que ``urls.py`` (``from . import views`` →
 ``views.get_profile`` …) et tout import existant continuent de résoudre vers
 les mêmes fonctions, aux mêmes endpoints, sans changement de comportement."""
-from .views_profile import get_profile, get_reste_a_regler, update_profile
+from .views_profile import (
+    get_profile, get_reste_a_regler, premiere_mise_en_route, update_profile,
+)
 from .views_uploads import (
     delete_logo,
     delete_signature,
@@ -30,7 +32,7 @@ from .views_tariff import (
 
 __all__ = [
     'get_profile',
-    'get_reste_a_regler',
+    'get_reste_a_regler', 'premiere_mise_en_route',
     'update_profile',
     'upload_logo',
     'upload_signature',

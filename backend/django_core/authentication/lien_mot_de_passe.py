@@ -6,8 +6,9 @@ Règles tenues ici :
   travail dans la requête (tout le reste se fait dans la tâche d'envoi) ;
 * le lien sert une fois, pendant ``DUREE`` ; seule son empreinte est gardée ;
 * choisir un mot de passe suit la politique de la société, ferme toutes les
-  séances, avertit la personne et laisse une trace, comme la réinitialisation
-  par un gérant (``services.reinitialiser_mot_de_passe``).
+  séances, avertit la personne et laisse une trace ;
+* un gérant envoie ce même lien à l'adresse du compte et ne le voit jamais :
+  personne ne tape le mot de passe d'un autre (décidé le 02/01/2027).
 """
 import hashlib
 import logging
@@ -18,7 +19,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
+from rest_framework.exceptions import APIException, Throttled
 
+from .adresse_courriel import en_attente, lever_attente, moment
 from .journal_comptes import tracer
 from .models import CustomUser, LienMotDePasse
 
@@ -39,6 +42,14 @@ def _empreinte(jeton):
                        algorithm='sha256').hexdigest()
 
 
+class EnvoiIndisponible(APIException):
+    """L'envoi ne répond pas ; en public, même réponse pour tout le monde."""
+    status_code = 503
+    default_detail = ("L'envoi du courriel ne marche pas pour le moment. "
+                      'Réessayez dans quelques minutes.')
+    default_code = 'envoi_indisponible'
+
+
 # ── La demande ───────────────────────────────────────────────────────────────
 def reserver_envoi(identifiant):
     """TR-16 — ``(accepte, secondes avant la prochaine demande possible)``.
@@ -46,7 +57,8 @@ def reserver_envoi(identifiant):
     Cache en panne : rien n'est compté (comme les limites de débit)."""
     from django.core.cache import cache
     cle = 'tr16:%s' % hashlib.sha256(
-        identifiant.strip().lower().encode('utf-8')).hexdigest()
+        # Majuscules puis minuscules, comme la recherche du compte : « cıble » = « cible ».
+        identifiant.strip().upper().lower().encode('utf-8')).hexdigest()
     maintenant = int(timezone.now().timestamp())
     try:
         fin_pause = maintenant + PAUSE_SECONDES
@@ -85,19 +97,16 @@ def compte_servi(user):
     """Ce compte peut-il choisir un mot de passe par un lien ?
 
     Jamais un compte désactivé, d'une société suspendue, sans adresse, ou
-    dont la connexion passe par l'annuaire de la société. Jamais non plus
-    celui d'un Directeur tant que la décision 7 du tri « Rôles » n'est pas
-    prise : son mot de passe ne se donne aujourd'hui que par un Directeur
-    (D-CHL5-73) ; ouvrir le lien aux Directeurs = retirer la dernière
-    condition."""
+    dont la connexion passe par l'annuaire de la société. Un Directeur y a
+    droit comme les autres (décidé le 02/01/2027) : le lien ne part qu'à
+    l'adresse de son compte, que seul un Directeur change (D-CHL5-73)."""
     from apps.identity.selectors import local_password_login_blocked
 
-    from .services import est_compte_de_directeur, refus_de_rafraichir
+    from .services import refus_de_rafraichir
     return bool(
         user is not None and (user.email or '').strip()
         and refus_de_rafraichir(user) is None
-        and not local_password_login_blocked(user)
-        and not est_compte_de_directeur(user))
+        and not local_password_login_blocked(user))
 
 
 def creer_lien(user, nature=LienMotDePasse.OUBLI, duree=DUREE):
@@ -118,15 +127,16 @@ def courriel_possible():
     return settings.DEBUG or is_email_configured()
 
 
-def _compte_de(identifiant):
-    """Le compte de cet identifiant ; une différence de majuscules est admise
-    quand elle ne désigne qu'un seul compte."""
-    proches = CustomUser.objects.select_related('company', 'role').filter(
-        username__iexact=identifiant)
-    exact = proches.filter(username=identifiant).first()
-    if exact is not None:
-        return exact
-    proches = list(proches[:2])
+def _compte_de(saisi):
+    """Le compte de cet identifiant, sinon celui de cette adresse e-mail. Une
+    différence de majuscules est admise ; une saisie qui désigne plusieurs
+    comptes n'en désigne aucun (décidé le 02/01/2027 pour l'adresse)."""
+    comptes = CustomUser.objects.select_related('company', 'role')
+    proches = list(comptes.filter(username__iexact=saisi))
+    exact = [u for u in proches if u.username == saisi]
+    if not proches and '@' in saisi:
+        proches = list(comptes.filter(email__iexact=saisi)[:2])
+    proches = exact or proches
     return proches[0] if len(proches) == 1 else None
 
 
@@ -139,7 +149,29 @@ def envoyer_lien(identifiant, base):
         logger.error("TR-15 : aucun envoi de courriel configuré, lien de mot "
                      "de passe non envoyé")
         return False
+    if en_attente(user):
+        return _dire_l_attente(user)
+    return _envoyer(user, base, "Si vous n'avez rien demandé, ne faites rien : "
+                                'votre mot de passe ne change pas.')
+
+
+def _dire_l_attente(user):
+    """REP-4 — pas de lien vers une adresse trop récente ; elle sait quand."""
     from django.core.mail import send_mail
+    return bool(send_mail(
+        subject='Votre mot de passe : revenez un peu plus tard',
+        message=(
+            f'Bonjour {user.get_full_name() or user.username},\n\n'
+            "L'adresse e-mail de votre compte vient de changer. Par sécurité, vous "
+            'pourrez demander un lien de mot de passe à partir du '
+            f'{moment(user.liens_a_partir_de)}. Pour ne pas attendre, demandez à un '
+            'Directeur de vous envoyer le lien.\n'),
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
+        recipient_list=[user.email.strip()]))
+
+
+def _envoyer(user, base, fin, delai=None):
+    from django.core.mail import get_connection, send_mail
     lien = f'{base}/nouveau-mot-de-passe#{creer_lien(user)}'
     minutes = int(DUREE.total_seconds() // 60)
     return bool(send_mail(
@@ -150,16 +182,66 @@ def envoyer_lien(identifiant, base):
             f'{lien}\n\n'
             f'Il sert une seule fois, pendant {minutes} minutes.\n'
             f'Votre identifiant : {user.username}\n\n'
-            "Si vous n'avez rien demandé, ne faites rien : votre mot de passe "
-            'ne change pas.\n'),
+            f'{fin}\n'),
         from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-        recipient_list=[user.email.strip()]))
+        recipient_list=[user.email.strip()],
+        connection=get_connection(timeout=delai) if delai else None))
+
+
+def envoyer_par_un_gerant(acteur, cible, base):
+    """TR-27 — le lien part à l'adresse du compte, dans la requête : le gérant
+    sait s'il est parti, jamais ce qu'il contient. Le mot de passe actuel sert
+    jusqu'au choix du nouveau."""
+    from core.conflit_etat import ConflitEtat
+    from core.passe_outre import est_directeur
+
+    from .invitations import DELAI_ENVOI_S, est_en_attente
+    if est_en_attente(cible):
+        raise ConflitEtat({
+            'detail': "Cette personne n'a pas encore choisi son premier mot de "
+                      "passe : renvoyez-lui son invitation.",
+            'code': 'invitation_en_attente'})
+    if not (cible.email or '').strip():
+        raise ConflitEtat({
+            'detail': "Ce compte n'a pas d'adresse e-mail : ajoutez-la sur sa "
+                      'fiche, puis envoyez le lien.',
+            'code': 'sans_adresse'})
+    if not compte_servi(cible):
+        raise ConflitEtat({
+            'detail': 'Ce compte est fermé, ou se connecte par l\'annuaire de '
+                      "l'entreprise : aucun mot de passe à choisir.",
+            'code': 'lien_sans_objet'})
+    if en_attente(cible) and not est_directeur(acteur):
+        raise ConflitEtat({
+            'detail': "L'adresse de ce compte vient de changer : le lien pourra partir à "
+                      f'partir du {moment(cible.liens_a_partir_de)}. Un Directeur peut '
+                      "l'envoyer tout de suite.",
+            'code': 'adresse_recente'})
+    if not base or not courriel_possible():
+        raise ConflitEtat({
+            'detail': "L'envoi de courriels n'est pas réglé : aucun lien n'est "
+                      'parti.',
+            'code': 'courriel_non_regle'})
+    # « \0 » ne se tape pas : compteur à part de celui des demandes publiques.
+    accepte, attente = reserver_envoi(f'\0gerant:{cible.pk}')
+    if not accepte:
+        raise Throttled(wait=attente)
+    qui = acteur.get_full_name() or acteur.username
+    try:
+        parti = _envoyer(cible, base, (
+            f'{qui} vous envoie ce lien. Votre mot de passe actuel marche tant '
+            "que vous n'en avez pas choisi un autre."), DELAI_ENVOI_S)
+    except Exception as exc:
+        logger.exception('TR-27 : lien de mot de passe non envoyé')
+        raise EnvoiIndisponible() from exc
+    if not parti:
+        raise EnvoiIndisponible()
+    lever_attente(acteur, cible)
 
 
 # ── Le lien ouvert ───────────────────────────────────────────────────────────
 def _compte_du_lien_servi(lien):
-    """Une invitation ouvre aussi le compte d'un Directeur : il faut en être un
-    pour la faire (``passe_outre.exiger_attribution``, ``exiger_reinitialisation``)."""
+    """Un lien d'invitation copié ouvre aussi un compte sans adresse."""
     if lien.nature != LienMotDePasse.INVITATION:
         return compte_servi(lien.user)
     from apps.identity.selectors import local_password_login_blocked
@@ -170,10 +252,11 @@ def _compte_du_lien_servi(lien):
 
 
 def _compte_change(lien):
-    """L'adresse ou le rôle du compte n'est plus celui du lien (un lien créé
-    avant que l'adresse soit gardée n'en porte aucune)."""
-    if lien.nature == LienMotDePasse.INVITATION \
-            and lien.role_id != lien.user.role_id:
+    """L'adresse ou le rôle du compte n'est plus celui du lien : une personne
+    devenue Directeur redemande le sien (un lien créé avant que l'adresse soit
+    gardée n'en porte aucune, ni de rôle)."""
+    if lien.role_id != lien.user.role_id and (
+            lien.nature == LienMotDePasse.INVITATION or lien.adresse):
         return True
     return bool(lien.adresse) and lien.adresse != lien.user.email
 
@@ -185,6 +268,7 @@ def _etat(lien):
         return UTILISE
     change_le = lien.user.password_changed_at
     if lien.expire_le <= timezone.now() or _compte_change(lien) or (
+            lien.nature != LienMotDePasse.INVITATION and en_attente(lien.user)) or (
             change_le is not None and change_le >= lien.cree_le):
         # Un mot de passe changé depuis (par la personne ou un gérant) ferme
         # aussi les liens partis avant lui.
@@ -193,16 +277,18 @@ def _etat(lien):
 
 
 def etat_du_lien(jeton):
-    """TR-17 — ``(état, identifiant, invitation ou non)`` ; l'identifiant n'est
-    rendu qu'au porteur d'un vrai lien, pour lui en renvoyer un sans rien
+    """TR-17 — ``(état, identifiant, invitation ou non, longueur minimale du mot
+    de passe)`` ; l'identifiant n'est rendu qu'au porteur d'un vrai lien, pour lui en renvoyer un sans rien
     retaper."""
+    from .password_policy import longueur_minimale
     lien = LienMotDePasse.objects.select_related('user__company').filter(
         token_hash=_empreinte(jeton)).first()
     etat = _etat(lien)
     if etat == INCONNU:
-        return etat, '', False
+        return etat, '', False, 0
     return (etat, lien.user.username,
-            lien.nature == LienMotDePasse.INVITATION)
+            lien.nature == LienMotDePasse.INVITATION,
+            longueur_minimale(lien.user.company, lien.user))
 
 
 def choisir_mot_de_passe(jeton, nouveau, ip=None):

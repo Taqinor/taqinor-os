@@ -31,6 +31,7 @@ from .views_mot_de_passe_oublie import (
     ChoisirMotDePasseView, DemanderLienView, EtatDuLienView,
 )
 from .views_telephone import MonTelephoneView
+from .demandes_acces import DemanderAccesView
 from .views_acces import QuiOuvreView
 from .views_console import (
     TenantConsoleListView,
@@ -83,6 +84,7 @@ urlpatterns = [
     # Sessions actives & révocation + rotation du mot de passe (N96).
     # D-PP-18 — « Mes appareils » : les séances ouvertes, en clair.
     path('auth/qui-ouvre/', QuiOuvreView.as_view(), name='auth_qui_ouvre'),
+    path('auth/demander-acces/', DemanderAccesView.as_view(), name='auth_demander_acces'),
     path('auth/mes-appareils/', MesAppareilsView.as_view(),
          name='auth_mes_appareils'),
     path('auth/mes-appareils/fermer-les-autres/', FermerLesAutresView.as_view(),
@@ -139,6 +141,9 @@ urlpatterns = [
          name='users-journal'),
     path('users/<int:pk>/journal/export/', JournalCompteViewSet.as_view(
         {'get': 'exporter'}), name='users-journal-export'),
+    # TR-27 — envoyer un lien pour choisir un nouveau mot de passe.
+    path('users/<int:pk>/reinitialiser-mot-de-passe/', GestesUrgentsViewSet.as_view(
+        {'post': 'reinitialiser_mot_de_passe'}), name='users-reinitialiser-mot-de-passe'),
     # TR-36 et TR-37 — débloquer un compte ; fermer tous ses appareils.
     path('users/<int:pk>/debloquer/', GestesUrgentsViewSet.as_view(
         {'post': 'debloquer'}), name='users-debloquer'),

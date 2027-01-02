@@ -845,6 +845,13 @@ def envoi_client_coupe(company, cle) -> bool:
                    or [])
 
 
+def manques_du_devis(company) -> list:
+    """Ce qui manque sur un devis prêt à partir : ICE, téléphone, logo. Pour
+    PRÉVENIR à l'envoi, jamais pour bloquer (fondateur, 02/01/2027)."""
+    return [m for m in reste_a_regler(company)
+            if m["cle"] in ("ice", "telephone", "logo")]
+
+
 def reste_a_regler(company) -> list:
     """Les réglages des documents encore vides pour CETTE société.
 

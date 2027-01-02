@@ -126,7 +126,7 @@ export default function Propose({ donnees, contexte, geste, enLigne, tout, carte
         ))}
       </div>
       <div className="propose-actions">
-        {!carteGarder ? (
+        {!carteGarder && donnees.jour_ouvre !== false ? (
           <button
             type="button"
             className="bouton second"

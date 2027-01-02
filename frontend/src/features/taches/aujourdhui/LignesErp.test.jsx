@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -237,5 +238,22 @@ describe('TCH81 — À revoir', () => {
     expect(bouton).toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(bouton)
     expect(api.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('« À revoir » au téléphone — les quatre gestes sur une ligne', () => {
+  it('« Choisir un jour » garde son nom et se dit « Un jour… » sur un écran étroit', () => {
+    const css = readFileSync('src/styles/taches/coeur.css', 'utf8')
+    expect(css).toMatch(/max-width: 374px[\s\S]*content: attr\(data-court\)/)
+    expect(css).toMatch(/\.revoir-actions \.puce \{[^}]*flex: 1 0 auto/)
+  })
+
+  it('le bouton porte le libellé court et le nom complet', async () => {
+    servir()
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: /^À revoir/ }))
+    const boutons = screen.getAllByRole('button', { name: 'Choisir un jour' })
+    expect(boutons[0]).toHaveAttribute('data-court', 'Un jour…')
+    expect(boutons[0]).toHaveAttribute('aria-label', 'Choisir un jour')
   })
 })

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Diamond } from 'lucide-react'
+import { retenirApercu, useOuvrirFiche } from '../lib/fiche'
 import { elementsChronologie, estPasse, jourFrise } from '../lib/projets'
 import { ecartJours, jourNomme } from '../lib/textes'
 
@@ -43,7 +44,7 @@ const jourDe = (t) => {
 function tachesDatees(vue) {
   const groupe = (taches) => (taches ?? [])
     .filter((t) => !t.jalon && t.statut !== 'fait' && jourDe(t))
-    .map((t) => ({ id: t.id, titre: t.titre, jour: jourDe(t) }))
+    .map((t) => ({ id: t.id, titre: t.titre, jour: jourDe(t), tache: t }))
     .sort((a, b) => (a.jour < b.jour ? -1 : a.jour > b.jour ? 1 : 0))
   const parEtape = { sans: groupe(vue.sans_section) }
   for (const s of vue.sections ?? []) parEtape[`e${s.id}`] = groupe(s.taches)
@@ -57,13 +58,24 @@ function pointsDe(taches) {
   return [...parJour].map(([jour, titres]) => ({ jour, titres }))
 }
 
-function ListeTaches({ taches, aujourdhui }) {
+/** Au téléphone, une ligne de tâche est un bouton (nommé par son texte) qui ouvre sa fiche, comme dans la vue Liste. */
+function LigneOuvrir({ tache, onOuvrir, children }) {
+  return (
+    <button type="button" className="ep-f-ouvrir" onClick={() => { retenirApercu(tache); onOuvrir(tache.id) }}>
+      {children}
+    </button>
+  )
+}
+
+function ListeTaches({ taches, aujourdhui, onOuvrir }) {
   if (taches.length === 0) return null
   return (
     <ul className="ep-f-taches">
       {taches.map((t) => (
         <li key={t.id} className={estPasse(t.jour, aujourdhui) ? 'retard' : undefined}>
-          <span className="chiffres">{jourFrise(t.jour, aujourdhui)}</span>{t.titre}
+          <LigneOuvrir tache={t.tache} onOuvrir={onOuvrir}>
+            <span className="chiffres">{jourFrise(t.jour, aujourdhui)}</span>{' '}<span>{t.titre}</span>
+          </LigneOuvrir>
         </li>
       ))}
     </ul>
@@ -80,7 +92,7 @@ const enRetard = (e, aujourdhui) => {
   return false
 }
 
-function FriseVerticale({ elements, taches, aujourdhui }) {
+function FriseVerticale({ elements, taches, aujourdhui, onOuvrir }) {
   const sans = taches.sans
   return (
     <div className="ep-frise" role="list" aria-label="Chronologie du projet jusqu'à l'échéance">
@@ -91,14 +103,14 @@ function FriseVerticale({ elements, taches, aujourdhui }) {
           {sansDate(e) && sansDate(elements[rang - 1]) ? null : <div className="ep-f-date"><EtiquetteDate element={e} aujourdhui={aujourdhui} /></div>}
           {e.nom ? <div className="ep-f-titre">{e.nom}</div> : null}
           {e.detail ? <div className="ep-f-detail">{e.detail}</div> : null}
-          {e.type === 'etape' ? <ListeTaches taches={taches[e.id] ?? []} aujourdhui={aujourdhui} /> : null}
+          {e.type === 'etape' ? <ListeTaches taches={taches[e.id] ?? []} aujourdhui={aujourdhui} onOuvrir={onOuvrir} /> : null}
         </div>
       ))}
       {sans.length > 0 ? (
         <div className="ep-f-item etape" role="listitem">
           <div className="ep-f-date">{jourFrise(sans[0].jour, aujourdhui)}</div>
           <div className="ep-f-titre">Sans étape</div>
-          <ListeTaches taches={sans} aujourdhui={aujourdhui} />
+          <ListeTaches taches={sans} aujourdhui={aujourdhui} onOuvrir={onOuvrir} />
         </div>
       ) : null}
     </div>
@@ -208,12 +220,23 @@ function FriseHorizontale({ elements, taches, aujourdhui }) {
 export default function VueChronologie({ vue, aujourdhui }) {
   const { elements, sansDate } = useMemo(() => elementsChronologie(vue, aujourdhui), [vue, aujourdhui])
   const taches = useMemo(() => tachesDatees(vue), [vue])
+  const onOuvrir = useOuvrirFiche()
   return (
     <div className="ep-vue-chronologie" data-p={vue.projet?.couleur}>
-      <FriseVerticale elements={elements} taches={taches} aujourdhui={aujourdhui} />
+      <FriseVerticale elements={elements} taches={taches} aujourdhui={aujourdhui} onOuvrir={onOuvrir} />
       <FriseHorizontale elements={elements} taches={taches} aujourdhui={aujourdhui} />
       {sansDate.length > 0 ? (
-        <div className="ep-sans-dates"><b>Sans date :</b>{` ${sansDate.map((t) => t.titre).join(', ')}`}</div>
+        <>
+          <div className="ep-sans-dates ep-sans-bureau"><b>Sans date :</b>{` ${sansDate.map((t) => t.titre).join(', ')}`}</div>
+          <section className="ep-sans-liste" aria-label="Sans date">
+            <h3>Sans date</h3>
+            <ul>
+              {sansDate.map((t) => (
+                <li key={t.id}><LigneOuvrir tache={t} onOuvrir={onOuvrir}>{t.titre}</LigneOuvrir></li>
+              ))}
+            </ul>
+          </section>
+        </>
       ) : null}
     </div>
   )

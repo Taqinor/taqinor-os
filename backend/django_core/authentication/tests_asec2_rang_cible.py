@@ -190,8 +190,7 @@ class RangCibleTests(TestCase):
         base = f'/api/django/users/{self.cresp.id}/'
         portes = [
             ('reinit', lambda: api.post(
-                base + 'reinitialiser-mot-de-passe/',
-                {'password': 'Qz7#wLp2!vR9-mK4@tH6'}, format='json')),
+                base + 'reinitialiser-mot-de-passe/')),
             ('email', lambda: api.patch(
                 base, {'email': 'pirate@x.ma'}, format='json')),
             ('avatar', lambda: api.post(
@@ -296,6 +295,7 @@ class SortieDirecteurSansBaseTests(_ComptesSansBase):
         self._poser(role_tiers, '_reste_un_directeur', True)
         self._poser(User, 'est_dernier_proprietaire', False)
         self._poser(selectors, 'retrouvera_role_directeur', False)
+        self._poser(role_tiers, 'dirige_une_autre_societe', False)
 
     def _poser(self, cible, nom, valeur):
         faux = mock.patch.object(cible, nom, return_value=valeur)

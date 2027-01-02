@@ -15,9 +15,9 @@ import { toast } from '../../../ui'
 import LiensEnvoyesAdmin from './LiensEnvoyesAdmin'
 
 const { exemple: suivi, exemple_dossier: dossier } = contrat
-const ouvrir = (lignes) => {
+const ouvrir = (lignes, props) => {
   portailApi.admin.liensEnvoyes.liste.mockResolvedValue({ data: lignes })
-  render(<MemoryRouter><ThemeProvider><ConfirmProvider><LiensEnvoyesAdmin /></ConfirmProvider></ThemeProvider></MemoryRouter>)
+  render(<MemoryRouter><ThemeProvider><ConfirmProvider><LiensEnvoyesAdmin {...props} /></ConfirmProvider></ThemeProvider></MemoryRouter>)
 }
 const bouton = async (nom) => (await screen.findAllByRole('button', { name: nom }))[0]
 
@@ -47,6 +47,16 @@ describe('PT-44 — les liens envoyés', () => {
     vi.unstubAllGlobals()
   })
 
+  it('questions M et S — la commerciale envoie et copie le lien de ses clients, sans pouvoir le couper', async () => {
+    ouvrir([suivi, { ...suivi, id: 99, annule: true }], { commerciale: true })
+    expect((await screen.findAllByText('Chantier annulé')).length).toBeGreaterThan(0)
+    expect(await bouton(/^Envoyer à Nadia Alaoui/)).toBeInTheDocument()
+    expect(await bouton(/^Copier/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Couper/ })).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText(/demandez à un responsable/)).toBeInTheDocument()
+  })
+
   it('MAQ-4 — trois vues comptées : tous, redemandés, pas encore ouverts', async () => {
     ouvrir([suivi, { ...dossier, client_nom: 'Omar Tazi' }])
     fireEvent.click(await screen.findByRole('button', { name: 'Nouveau lien demandé · 1' }))
@@ -64,10 +74,12 @@ describe('PT-44 — les liens envoyés', () => {
     fireEvent.click(await bouton(/Envoyer à Nadia Alaoui/))
     const dialogue = await screen.findByRole('dialog')
     expect(dialogue).toHaveTextContent(remise.exemple.message)
-    expect(portailApi.admin.liensEnvoyes.remettreSuivi).toHaveBeenCalledWith(31)
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi).toHaveBeenCalledWith(31, false, undefined)
     expect(fenetre).not.toHaveBeenCalled()
     fireEvent.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(fenetre).toHaveBeenCalledWith(remise.exemple.wa_url, '_blank', 'noopener')
+    // La demande du client est close par l'envoi, pas par la lecture du message.
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi.mock.calls).toEqual([[31, false, undefined], [31, true]])
   })
 
   it('BUR-3 — client sans numéro : aucun WhatsApp vide, la raison est dite', async () => {
@@ -97,10 +109,44 @@ describe('PT-44 — les liens envoyés', () => {
     await waitFor(() => expect(portailApi.admin.liensEnvoyes.couperSuivi).toHaveBeenCalledWith(31))
   })
 
+  it('question V — lien coupé : qui et quand, puis une confirmation, avant un lien neuf', async () => {
+    const coupe = contrat.exemple_coupe
+    ouvrir([coupe, { ...coupe, id: 33, demande_le: '2027-01-02' }], { commerciale: true })
+    expect((await screen.findAllByText('Lien coupé, le client en demande un nouveau')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Pas encore')).toBeNull()
+    expect((await screen.findAllByText(/par Salma Idrissi, le/)).length).toBeGreaterThan(0)
+    fireEvent.click(await bouton(/^Envoyer à Nadia Alaoui/))
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent(/coupé par Salma Idrissi le/)
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi).not.toHaveBeenCalled()
+    await new Promise((r) => { setTimeout(r, 450) })
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Laisser coupé' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.admin.liensEnvoyes.remettreSuivi).not.toHaveBeenCalled()
+    fireEvent.click(await bouton(/^Envoyer à Nadia Alaoui/))
+    const encore = await screen.findByRole('alertdialog')
+    await new Promise((r) => { setTimeout(r, 450) })
+    fireEvent.click(within(encore).getByRole('button', { name: 'Donner un nouveau lien' }))
+    await waitFor(() => expect(portailApi.admin.liensEnvoyes.remettreSuivi).toHaveBeenCalledWith(32, false, 812))
+  })
+
   it('chantier annulé : aucun lien à refaire, la fiche à ouvrir', async () => {
     ouvrir([{ ...suivi, annule: true }])
     expect((await screen.findAllByText('Client à rappeler')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Envoyer|Copier le lien/ })).toBeNull()
     expect(screen.getAllByRole('link', { name: /Chantier annulé/ })[0]).toHaveAttribute('href', '/chantiers?id=12')
+  })
+})
+
+describe('F4 — la recherche', () => {
+  it('trouve par le nom du client puis par la référence du chantier', async () => {
+    ouvrir([suivi, { ...dossier, client: 77, client_nom: 'Autre Personne' }])
+    await screen.findAllByText('Autre Personne')
+    fireEvent.change(screen.getAllByPlaceholderText('Rechercher…')[0], { target: { value: suivi.client_nom } })
+    await waitFor(() => expect(screen.queryByText('Autre Personne')).toBeNull())
+    expect(screen.getAllByText(suivi.client_nom).length).toBeGreaterThan(0)
+    fireEvent.change(screen.getAllByPlaceholderText('Rechercher…')[0], { target: { value: suivi.objet } })
+    await waitFor(() => expect(screen.getAllByText(suivi.client_nom).length).toBeGreaterThan(0))
+    expect(screen.queryByText('Autre Personne')).toBeNull()
   })
 })

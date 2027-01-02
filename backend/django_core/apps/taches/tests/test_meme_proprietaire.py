@@ -21,7 +21,7 @@ Le lien ERP (`lien`) suit la visibilité de l'app cible (invariant 23), pas le p
 `test_liens.py` et `test_erp.py` le prouvent. `proprietaire_attendu` (le compte de la file hors ligne,
 invariant 31) est essayé avec l'id d'un autre compte : 409 `autre_compte`, comme un id inconnu.
 
-Liste FERMÉE : `ListeFermeeTests` (sans base) — chacun des 106 couples de reference/api.md §3
+Liste FERMÉE : `ListeFermeeTests` (sans base) — chacun des 107 couples de reference/api.md §3
 (`test_routes.ROUTES`) est balayé (`CAS`, `SANS_ID`) ou inscrit dans `EXEMPTIONS` avec sa raison écrite ;
 la table balayée est EXACTEMENT l'ensemble des routes que `test_routes.est_construite` voit construites, et
 une exemption tombe dès que sa route est construite ; chaque route à id de chemin a son essai `chemin`.
@@ -153,6 +153,8 @@ CAS_JOURNEE = (
         lambda m, x: ('journee/essentiel/', {'tache_id': x.T.pk, 'essentielle': True})),
     Cas('POST', 'journee/alleger/', 'garder', ('T',),
         lambda m, x: ('journee/alleger/', {'jour': _iso(m.jour), 'garder': [x.T.pk]})),
+    Cas('POST', 'journee/alleger/', 'proposees', ('T',),
+        lambda m, x: ('journee/alleger/', {'jour': _iso(m.jour), 'garder': [], 'proposees': [x.T.pk]})),
     Cas('POST', 'journee/cloturer/', 'choix', ('T',),
         lambda m, x: ('journee/cloturer/', {'jour': _iso(m.jour), 'choix': [{'id': x.T.pk, 'choix': 'abandonner'}]})),
     Cas('GET', 'agenda/', '?projet', ('P',), lambda m, x: (f'agenda/?projet={x.P.pk}', None)),
@@ -357,6 +359,7 @@ SANS_ID = {
     ('GET', 'aujourdhui/'): lambda m: ('aujourdhui/', None),
     ('GET', 'aujourdhui/ailleurs/'): lambda m: ('aujourdhui/ailleurs/', None),
     ('GET', 'badge/'): lambda m: ('badge/', None),
+    ('GET', 'journee/hors-ligne/'): lambda m: ('journee/hors-ligne/', None),
     ('POST', 'vu/'): lambda m: ('vu/', {'ecran': 'aujourdhui'}),
     ('GET', 'journee/cloture/'): lambda m: ('journee/cloture/', None),
     ('GET', 'recherche/'): lambda m: ('recherche/?q=Projet', None),
@@ -406,7 +409,7 @@ AUSSI_SANS_ID = (
 #: Couples de reference/api.md §3 NON balayés, chacun avec sa raison : une route qui ne reçoit ni id ni
 #: donnée d'un compte. Une exemption tombe dès que la route est construite (`ListeFermeeTests`).
 #: VIDE depuis que `mon-iphone/test-notification/` est construite et balayée dans `SANS_ID` (push vers le seul
-#: compte appelant) : les 106 couples sont tous balayés. Une entrée ici = un bouchon 501 avec sa raison écrite.
+#: compte appelant) : les 107 couples sont tous balayés. Une entrée ici = un bouchon 501 avec sa raison écrite.
 EXEMPTIONS = {}
 #: Routes sans id dont la réponse, appelée par le compte MARQUÉ lui-même, montre sa marque (témoin de
 #: `test_sans_id_aucun_objet_d_un_autre_compte_n_est_servi`) : toutes celles qui nomment un objet. Les autres
@@ -577,10 +580,10 @@ class ListeFermeeTests(SimpleTestCase):
         self.assertEqual(sorted(construites - balayees), [], 'route construite absente du balayage')
         self.assertEqual(sorted(balayees - construites), [], 'route balayée mais pas construite ou inconnue')
 
-    def test_chacun_des_106_couples_est_balaye_ou_exempte_avec_sa_raison(self):
+    def test_chacun_des_107_couples_est_balaye_ou_exempte_avec_sa_raison(self):
         balayees = {(cas.methode, cas.chemin) for cas in CAS} | set(SANS_ID)
         couples, exemptes = set(ROUTES), set(EXEMPTIONS)
-        self.assertEqual(len(couples), 106)
+        self.assertEqual(len(couples), 107)
         self.assertEqual(sorted(couples - balayees - exemptes), [], 'couple ni balayé ni exempté')
         self.assertEqual(sorted(balayees & exemptes), [], 'couple balayé ET exempté')
         self.assertEqual(sorted(exemptes - couples), [], "exemption d'un couple inconnu d'api.md §3")

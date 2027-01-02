@@ -214,7 +214,7 @@ test.describe('Tâches — saisie', () => {
     }
     const etat = await etatJournee(page)
     expect(etat.lignes, `le serveur propose au moins une tâche (faites ${etat.faites}, objectif ${etat.objectif})`).toBeGreaterThan(0)
-    await expect(boutonGarder(page, etat.lignes)).toBeVisible()
+    await expect(boutonGarder(page, etat.lignes)).toHaveCount(etat.ouvre ? 1 : 0)
   })
 
   test('R2-004 — coller une liste « comme dans Notes » (titres sans « : ») : 7 groupes nommés AVANT « Créer »', async ({ page }) => {

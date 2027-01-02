@@ -18,8 +18,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from .corps_requetes import (
     CalendrierHegirienRequete, LangueInterfaceRequete, MobileHomeRouteRequete,
-    REPONSES_AVATAR_REFUS, REPONSES_REINIT, REQUETE_AVATAR, REQUETE_REINIT,
-    mot_de_passe_du_corps, statut_refus_avatar, statut_refus_mot_de_passe,
+    REPONSES_AVATAR_REFUS, REQUETE_AVATAR,
+    statut_refus_avatar,
     ID_COMPTE, REPONSE_400_COMPTE, SCHEMA_PATCH_HEGIRIEN, SCHEMA_PATCH_LANGUE, SwitchCompanyRequete,
     TwoFactorDisableRequete, TwoFactorEnableRequete, nom_requetable, role_demande,
 )
@@ -139,6 +139,8 @@ def _clear_auth_cookies(response):
 
 # NTSEC14 — durée par défaut de confiance d'un appareil (« se souvenir 30 j »).
 from .device import DUREE_CONFIANCE_JOURS as _DEVICE_TRUST_DAYS, case_confiance  # noqa: E402
+from .selectors import compte_de_connexion, identifiant_pris, oublier_appareils_retenus  # noqa: E402
+from .session_policy import suite_de_seance  # noqa: E402
 
 
 def _maybe_trust_device(user, request, response):
@@ -151,7 +153,8 @@ def _maybe_trust_device(user, request, response):
         if user is None:
             return
         data = getattr(request, 'data', {}) or {}
-        if not data.get('trust_device'):
+        # Un appareil ne se retient qu'après un code vérifié À CETTE connexion.
+        if not data.get('trust_device') or not getattr(request, 'code_verifie', False):
             return
         company = getattr(user, 'company', None)
         if company is None:
@@ -337,8 +340,8 @@ class CustomTokenObtainPairView(TokenObtainPairView):
         # VERROUILLÉ reçoit le même 401, bon mot de passe ou non (ASEC14-revue).
         raw_uname0 = str((request.data.get('username') if hasattr(request.data, 'get') else '')
                          or '').strip()  # ERR fuzz : liste/nul → 400, pas 500
-        locked_user = CustomUser.objects.filter(  # NUL : jamais en base (500) → 400 DRF
-            username__iexact=raw_uname0).first() if nom_requetable(raw_uname0) else None
+        # NUL : jamais en base (500) → 400 DRF
+        locked_user = compte_de_connexion(raw_uname0) if nom_requetable(raw_uname0) else None
         # ASEC4-revue — le plancher plateforme verrouille le couple
         # (compte, IP) : IP lue par LA primitive (ADOC79).
         from core.throttling import ip_de_requete
@@ -417,7 +420,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
             # ERR92 — sur un login RÉUSSI, résoudre l'objet utilisateur depuis
             # le username (insensible à la casse), source d'autorité.
             raw_uname = str(request.data.get('username') or '').strip()
-            u = CustomUser.objects.filter(username__iexact=raw_uname).first()
+            u = compte_de_connexion(raw_uname)
             # FG22 — connexion réussie : remet à zéro le compteur d'échecs et
             # lève tout verrou éventuel. No-op si rien n'était posé.
             reset_failed_login(u, ip)
@@ -696,7 +699,8 @@ class SwitchCompanyView(APIView):
         _set_auth_cookies(response, str(access), str(refresh), request=request)
         # Sessions actives (N96) — le nouveau refresh est tracé/révocable comme
         # une connexion. Best-effort, ne bloque jamais le switch.
-        _record_session(user, str(refresh), request)
+        with suite_de_seance(request.auth, refresh['jti']):  # durée et code vérifié : ceux d'avant
+            _record_session(user, str(refresh), request)
         # Journal d'activité — bascule de société active (best-effort).
         try:
             from apps.audit.recorder import record
@@ -808,7 +812,7 @@ class RegisterCompanyView(APIView):  # ENF15 : endpoint d'action, aucun queryset
         if errors:
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
 
-        if CustomUser.objects.filter(username=username).exists():
+        if identifiant_pris(username):
             return Response(
                 {'username': ["Ce nom d'utilisateur est deja utilise."]},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -1089,7 +1093,6 @@ class PeutGererComptes(permissions.BasePermission):
 
 _ACTIONS_ECRITURE_COMPTES = frozenset({
     'create', 'update', 'partial_update', 'destroy', 'avatar',
-    'reinitialiser_mot_de_passe',
 })
 
 
@@ -1180,13 +1183,13 @@ class UserViewSet(viewsets.ModelViewSet):
         sur un rôle étranger ou un rôle administrateur)."""
         actor = self.request.user
         role = serializer.validated_data.get('role')
-        if role is None or getattr(actor, 'is_admin_role', False):
+        if role is None:
             return
         instance = getattr(serializer, 'instance', None)
         if instance is not None and instance.role_id == role.pk:
             return  # rôle inchangé (PUT complet) : rien n'est attribué
         from .role_tiers import exiger_role_pas_plus_large
-        exiger_role_pas_plus_large(actor, role.permissions)
+        exiger_role_pas_plus_large(actor, role.permissions, cible=instance)
 
     def perform_create(self, serializer):
         self._garde_role_plus_large(serializer)
@@ -1199,12 +1202,11 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         # FG18 — journaliser les changements de rôle / activation / superviseur.
+        from .role_tiers import enregistrer_en_gardant_un_directeur
         target = serializer.instance
-        old_role_id = target.role_id
-        old_active = target.is_active
-        old_sup = target.supervisor
+        old_role_id, old_active, old_sup = target.role_id, target.is_active, target.supervisor
         self._garde_role_plus_large(serializer)
-        instance = serializer.save()
+        instance = enregistrer_en_gardant_un_directeur(serializer)
         uname = instance.username
         if instance.role_id != old_role_id:
             roles = self._role_label(old_role_id), self._role_label(instance.role_id)
@@ -1257,26 +1259,6 @@ class UserViewSet(viewsets.ModelViewSet):
         target.save(update_fields=['avatar_key'])
         return Response(
             UserSerializer(target, context={'request': request}).data)
-
-    @extend_schema(
-        request=REQUETE_REINIT, parameters=ID_COMPTE, responses=REPONSES_REINIT)
-    @action(detail=True, methods=['post'],
-            url_path='reinitialiser-mot-de-passe')
-    def reinitialiser_mot_de_passe(self, request, pk=None):
-        """ASEC3 — réinitialisation du mot de passe d'un compte par un gérant
-        de rang égal ou supérieur : politique de mot de passe, révocation des
-        sessions de la cible, rotation forcée, journal (jamais la valeur)."""
-        from .services import reinitialiser_mot_de_passe
-        target = self.get_object()
-        refus = self._refus_rang(target)
-        if refus is not None:
-            return refus
-        brut = mot_de_passe_du_corps(request)  # corps non objet → 400, jamais 500
-        if errors := reinitialiser_mot_de_passe(request.user, target, brut):
-            # ENF11 : forme publiée → 400 ; politique → 409 (corps_requetes).
-            return Response({'password': errors},
-                            status=statut_refus_mot_de_passe(brut))
-        return Response({'detail': 'Mot de passe réinitialisé.'})
 
     @extend_schema(
         parameters=[OpenApiParameter('key', OpenApiTypes.STR, required=True)],
@@ -1925,6 +1907,7 @@ class TwoFactorEnableView(APIView):
         user.totp_enabled = True
         user.totp_recovery_codes = hashed
         user.save(update_fields=['totp_enabled', 'totp_recovery_codes'])
+        oublier_appareils_retenus(user)  # retenus avant ce code : il leur est demandé
         # NTSEC30 — notification obligatoire de changement de sécurité.
         tracer_et_prevenir(
             user, 'Double authentification activée',
@@ -1968,9 +1951,8 @@ class TwoFactorDisableView(APIView):
             ok = True
         if not ok:
             return Response(
-                {'detail': 'Vérification requise : fournissez un code valide '
-                           'ou votre mot de passe pour désactiver la double '
-                           'authentification.'},
+                {'detail': ('Mot de passe incorrect.' if password else 'Code incorrect ou expiré.' if code
+                            else 'Donnez un code ou votre mot de passe pour retirer la double vérification.')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user.totp_enabled = False
@@ -1978,6 +1960,7 @@ class TwoFactorDisableView(APIView):
         user.totp_recovery_codes = []
         user.save(update_fields=[
             'totp_enabled', 'totp_secret', 'totp_recovery_codes'])
+        oublier_appareils_retenus(user)
         # NTSEC30 — notification obligatoire de changement de sécurité.
         tracer_et_prevenir(
             user, 'Double authentification désactivée',

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
-  Button, Label, Input, StatusPill, MultiSelect, Tag, toast,
+  Button, Label, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
+  StatusPill, MultiSelect, Tag, toast,
 } from '../../../ui'
 import gedApi from '../../../api/gedApi'
 import {
@@ -25,6 +26,36 @@ import { useConfirmDialog } from '../../../ui/confirm'
    inchangé (no-op).
    ========================================================================== */
 
+// Fichiers que l'application sait ranger aujourd'hui (la valeur envoyée reste le code).
+const SOURCES = [
+  { value: 'ventes_facture', label: 'Factures clients' },
+  { value: 'ventes_avoir', label: 'Avoirs clients' },
+  { value: 'ventes_note_debit', label: 'Notes de débit' },
+  { value: 'ventes_remise', label: 'Bordereaux de remise' },
+]
+const AUTRES_SOURCES = {
+  paie_bulletin: 'Bulletins de paie',
+  rh_document: 'Documents des ressources humaines',
+  sav_piece_jointe: 'Pièces jointes du service après-vente',
+}
+const libelleSource = (code) => SOURCES.find((s) => s.value === code)?.label
+  || AUTRES_SOURCES[code] || String(code || '—').replace(/_/g, ' ')
+
+// Exemple de ce que donne une partie variable du chemin.
+const EXEMPLES = {
+  annee: () => String(new Date().getFullYear()),
+  client: () => 'nom du client',
+  client_id: () => 'numéro du client',
+  reference: () => 'référence',
+}
+const avecExemples = (chemin) => String(chemin || '').replace(/\{\{\s*(\w+)\s*\}\}/g,
+  (_m, cle) => EXEMPLES[cle]?.() || cle.replace(/_/g, ' '))
+
+// Saisie « [année] » / « [client] » → écriture attendue par le serveur.
+const versServeur = (chemin) => chemin.trim()
+  .replace(/\[\s*ann[ée]e\s*\]/gi, '{{ annee }}')
+  .replace(/\[\s*(nom du )?client\s*\]/gi, '{{ client }}')
+
 function Segments({ dossierCible }) {
   const segments = (dossierCible || '').split('/').filter(Boolean)
   if (segments.length === 0) return <span className="text-muted-foreground">—</span>
@@ -33,7 +64,7 @@ function Segments({ dossierCible }) {
       {segments.map((seg, i) => (
         <span key={i} className="flex items-center gap-1">
           {i > 0 && <span className="text-muted-foreground">/</span>}
-          {seg.includes('{{') ? <Tag>{seg}</Tag> : <span>{seg}</span>}
+          {seg.includes('{{') ? <Tag>{avecExemples(seg)}</Tag> : <span>{seg}</span>}
         </span>
       ))}
     </div>
@@ -57,14 +88,15 @@ export default function RoutagesPage() {
     setRoutages(unpage(r.data))
     setCabinets(unpage(c.data))
     setTags(unpage(t.data))
-  }, 'Impossible de charger les routages.')
+  }, 'Impossible de charger les règles de rangement.')
 
   const columns = useMemo(() => [
-    { id: 'source', header: 'Source', accessor: (r) => r.source, width: 160 },
-    { id: 'cabinet', header: 'Cabinet cible', accessor: (r) => r.cabinet_cible_nom, width: 160 },
+    { id: 'source', header: 'Fichiers', accessor: (r) => libelleSource(r.source), width: 180 },
+    { id: 'cabinet', header: 'Cabinet', accessor: (r) => r.cabinet_cible_nom, width: 160 },
     {
-      id: 'dossier', header: 'Dossier cible (segments)',
-      accessor: (r) => r.dossier_cible, cell: (v) => <Segments dossierCible={v} />,
+      id: 'dossier', header: 'Dossier',
+      accessor: (r) => avecExemples(r.dossier_cible),
+      cell: (_v, r) => <Segments dossierCible={r.dossier_cible} />,
     },
     {
       id: 'actif', header: 'État', width: 100,
@@ -75,22 +107,22 @@ export default function RoutagesPage() {
 
   const toggleActif = (r) => actionAvecToast(
     () => gedApi.updateRoutageDocumentaire(r.id, { actif: !r.actif }),
-    r.actif ? 'Routage désactivé.' : 'Routage activé.', load)
+    r.actif ? 'Rangement désactivé.' : 'Rangement activé.', load)
 
-  const supprimer = async (r) => await confirmDelete({ title: 'Supprimer ce routage ?', description: `Le routage « ${r.source} » vers ${r.cabinet_cible_nom || 'son cabinet'} sera supprimé.` }) && actionAvecToast(
-    () => gedApi.deleteRoutageDocumentaire(r.id), 'Routage supprimé.', load)
+  const supprimer = async (r) => await confirmDelete({ title: 'Supprimer ce rangement ?', description: `Le rangement « ${libelleSource(r.source)} » vers ${r.cabinet_cible_nom || 'son cabinet'} sera supprimé.` }) && actionAvecToast(
+    () => gedApi.deleteRoutageDocumentaire(r.id), 'Rangement supprimé.', load)
 
   const rowActions = (r) => actionsActivation(r, toggleActif, supprimer)
 
   return (
     <>
       <ListShell
-        title="Routage documentaire"
-        subtitle="Centralisation automatique des fichiers d'un autre module vers un dossier GED (sans réglage : aucun effet)."
-        actions={<Button onClick={() => setShowCreate(true)}><Plus /> Nouveau routage</Button>}
+        title="Rangement automatique"
+        subtitle="Choisissez dans quel dossier ranger les fichiers créés ailleurs dans l'application. Sans réglage, rien ne change."
+        actions={<Button onClick={() => setShowCreate(true)}><Plus /> Nouveau rangement</Button>}
         columns={columns} rows={routages} loading={loading} error={error}
         rowActions={rowActions} searchable exportName="routages-documentaires"
-        emptyTitle="Aucun routage" emptyDescription="Créez un routage pour centraliser les fichiers d'un module."
+        emptyTitle="Aucun rangement automatique" emptyDescription="Créez-en un pour retrouver vos factures au même endroit."
       />
 
       {showCreate && (
@@ -118,42 +150,58 @@ function CreateRoutageDialog({ cabinets, tags, onClose, onDone }) {
     [tags],
   )
 
+  const ajouter = (partie) => setDossierCible(
+    (d) => (d && !d.endsWith('/') ? `${d}/${partie}` : `${d}${partie}`))
+
   const submit = async () => {
-    if (!source.trim()) { toast.error('Source requise (code de module).'); return }
-    if (!cabinetId) { toast.error('Choisissez un cabinet cible.'); return }
-    if (!dossierCible.trim()) { toast.error('Dossier cible requis.'); return }
+    if (!source) { toast.error('Choisissez les fichiers à ranger.'); return }
+    if (!cabinetId) { toast.error('Choisissez un cabinet.'); return }
+    if (!dossierCible.trim()) { toast.error('Indiquez le dossier de rangement.'); return }
     setSaving(true)
     try {
       await gedApi.createRoutageDocumentaire({
-        source: source.trim(),
+        source,
         cabinet_cible: cabinetId,
-        dossier_cible: dossierCible.trim(),
+        dossier_cible: versServeur(dossierCible),
         tags_defaut: tagIds,
       })
-      toast.success('Routage créé.')
+      toast.success('Rangement créé.')
       onDone()
     } catch (err) { toastSiMuet(err) } finally { setSaving(false) }
   }
 
   return (
-    <DialogueFormulaire titre="Nouveau routage documentaire" onClose={onClose} submit={submit} saving={saving}>
+    <DialogueFormulaire titre="Nouveau rangement automatique" onClose={onClose} submit={submit} saving={saving}>
       <div>
-        <Label>Source (code de module)</Label>
-        <Input aria-label="Source" placeholder="Ex. paie_bulletin, rh_document, sav_piece_jointe"
-          value={source} onChange={(e) => setSource(e.target.value)} />
+        <Label>Fichiers à ranger</Label>
+        <Select value={source} onValueChange={setSource}>
+          <SelectTrigger aria-label="Fichiers à ranger"><SelectValue placeholder="Choisir…" /></SelectTrigger>
+          <SelectContent>
+            {SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
-      <ChampCabinet label="Cabinet cible" ariaLabel="Choisir un cabinet cible"
+      <ChampCabinet label="Cabinet" ariaLabel="Choisir un cabinet cible"
         cabinets={cabinets} cabinetId={cabinetId} setCabinetId={setCabinetId} />
       <div>
-        <Label>Dossier cible</Label>
-        <Input aria-label="Dossier cible" placeholder="Ex. Paie/{{ annee }}"
+        <Label>Dossier de rangement</Label>
+        <Input aria-label="Dossier de rangement" placeholder="Ex. Factures/[année]"
           value={dossierCible} onChange={(e) => setDossierCible(e.target.value)} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => ajouter('[année]')}>Ajouter l’année</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => ajouter('[client]')}>Ajouter le nom du client</Button>
+        </div>
+        {dossierCible.trim() && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Exemple : <span>{avecExemples(versServeur(dossierCible))}</span>
+          </p>
+        )}
       </div>
       <div>
-        <Label htmlFor="routage-tags">Tags par défaut (optionnels)</Label>
+        <Label htmlFor="routage-tags">Étiquettes ajoutées (facultatif)</Label>
         <MultiSelect
           id="routage-tags" options={tagOptions} value={tagIds} onChange={setTagIds}
-          placeholder="Choisir des tags…"
+          placeholder="Choisir des étiquettes…"
         />
       </div>
     </DialogueFormulaire>

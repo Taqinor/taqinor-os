@@ -113,6 +113,10 @@ class PosteSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         passe_outre.exiger_attribution(
             getattr(self.context.get('request'), 'user', None), attrs.get('role'),
             getattr(self.instance, 'role_id', None))
+        role = attrs.get('role')
+        if role is not None and role.pk != getattr(self.instance, 'role_id', None):
+            from authentication.role_tiers import exiger_role_pas_plus_large
+            exiger_role_pas_plus_large(self.context['request'].user, role.permissions)
         return attrs
 
 

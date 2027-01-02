@@ -395,7 +395,15 @@
 .tch .ep-f-detail { font-size: var(--tch-meta); line-height: var(--tch-meta-lh); color: var(--tch-texte-doux); margin-top: 1px; }
 /* R2-066 — tâches datées sous leur étape (iPhone) */
 .tch .ep-f-taches { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--tch-meta); line-height: var(--tch-meta-lh); color: var(--tch-texte-doux); }
-.tch .ep-f-taches li { display: flex; gap: 8px; }
+.tch .ep-f-taches li { display: flex; }
+/* une ligne de tâche se touche (44 px) et ouvre sa fiche */
+.tch .ep-f-ouvrir { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; color: inherit; }
+.tch .ep-sans-liste { margin: 6px var(--tch-gouttiere) 0; }
+.tch .ep-sans-liste h3 { margin: 0; font-size: var(--tch-taille-meta); font-weight: 600; color: var(--tch-texte); }
+.tch .ep-sans-liste ul { list-style: none; margin: 0; padding: 0; font-size: var(--tch-meta); line-height: var(--tch-meta-lh); color: var(--tch-texte-doux); }
+@media (max-width: 767px) {
+  .tch .ep-sans-dates.ep-sans-bureau { display: none; }
+}
 .tch .ep-f-taches .chiffres { flex: none; font-weight: 600; color: var(--tch-texte); }
 .tch .ep-sans-dates { margin: 6px var(--tch-gouttiere) 0; padding: 12px 14px; border-radius: var(--tch-rayon-champ); background: var(--tch-panneau); font-size: var(--tch-taille-meta); color: var(--tch-texte-doux); }
 .tch .ep-sans-dates b { color: var(--tch-texte); font-weight: 600; }
@@ -403,6 +411,7 @@
 .tch .ep-frise-h { display: none; }
 @media (min-width: 768px) {
   .tch .ep-frise { display: none; }
+  .tch .ep-sans-liste { display: none; }
   .tch .ep-frise-h { display: block; margin: 8px 24px 0; }
   .tch .ep-fh-axe { position: relative; height: 22px; margin-top: 24px; font-size: var(--tch-taille-meta); font-weight: 600; color: var(--tch-texte-doux); }
   .tch .ep-fh-axe span { position: absolute; top: 0; white-space: nowrap; }

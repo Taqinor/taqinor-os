@@ -21,6 +21,6 @@ export const uiToastEspion = (actual) => ({
 export const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ged_voir', 'ged_gerer', 'ged_gouvernance'] }
 export const AUTH_COMMERCIAL_RESP = { role: 'responsable', role_nom: 'Commercial responsable', permissions: ['ged_voir', 'ged_gerer'] }
 
-export function renderGedPage(Page) {
-  return render(<MemoryRouter><ThemeProvider>{createElement(Page)}</ThemeProvider></MemoryRouter>)
+export function renderGedPage(Page, adresse = '/') {
+  return render(<MemoryRouter initialEntries={[adresse]}><ThemeProvider>{createElement(Page)}</ThemeProvider></MemoryRouter>)
 }

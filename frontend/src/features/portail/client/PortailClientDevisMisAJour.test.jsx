@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -12,7 +13,7 @@ import { formatDate } from '../../../lib/format'
    corrigé (mis_a_jour_le daté) et un accepté jamais corrigé (null). */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { devis: { liste: vi.fn(), accepter: vi.fn(), pdfUrl: (id) => `/pdf/${id}` } },
+  default: { devis: { liste: vi.fn(), accepter: vi.fn(), repondre: vi.fn(), pdfUrl: (id) => `/pdf/${id}` } },
 }))
 
 import portailApi from '../../../api/portailApi'
@@ -50,6 +51,35 @@ describe('PortailClientDevis — ERR-PORTAIL-ACCEPTER-DEVIS-REFUSE', () => {
     await screen.findByText(refuse.reference)
     expect(screen.getAllByRole('button', { name: 'Accepter' }))
       .toHaveLength(lignes.filter((l) => l.acceptable).length)
+  })
+})
+
+describe('PortailClientDevis — PT-33 « Demander une modification »', () => {
+  it('le client demande un changement, ses mots partent, et la carte dit que c’est reçu', async () => {
+    portailApi.devis.liste.mockResolvedValue(reponseContrat('portail', 'mes_devis_liste'))
+    portailApi.devis.repondre.mockResolvedValue({ data: { reponse: { type: 'modifier', le: '2027-01-02' } } })
+    const lignes = exempleContrat('portail', 'mes_devis_liste').results
+    const ouvert = lignes.find((l) => l.repondable)
+    renderPage()
+    await screen.findByText(ouvert.reference)
+    const boutons = screen.getAllByRole('button', { name: 'Demander une modification' })
+    expect(boutons).toHaveLength(lignes.filter((l) => l.repondable).length)
+    await userEvent.click(boutons[0])
+    await userEvent.type(await screen.findByRole('textbox', { name: /Que voulez-vous changer/ }), 'Six panneaux')
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer ma demande' }))
+    const dite = await screen.findByText(/Vous avez demandé une modification le 02\/01\/2027/)
+    await waitFor(() => expect(dite).toHaveFocus())
+    expect(portailApi.devis.repondre).toHaveBeenCalledWith(ouvert.id, { type: 'modifier', motif: '', texte: 'Six panneaux' })
+  })
+})
+
+describe('PortailClientDevis — refusé puis accepté', () => {
+  it('la carte d’un devis accepté ne dit plus « vous avez refusé »', async () => {
+    const accepte = exempleContrat('portail', 'mes_devis_liste').results.find((l) => l.statut === 'accepte')
+    portailApi.devis.liste.mockResolvedValue({ data: { results: [{ ...accepte, reponse: { type: 'refuser', le: '2027-01-02' } }] } })
+    renderPage()
+    await screen.findByText(accepte.reference)
+    expect(screen.queryByText(/Vous avez refusé/)).toBeNull()
   })
 })
 

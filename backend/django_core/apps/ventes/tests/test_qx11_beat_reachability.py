@@ -28,6 +28,10 @@ ON_DEMAND_ALLOWLIST = {
     # plus les rejetterait en silence (la visite resterait « assemblage en
     # cours » pour toujours). À retirer avec l'alias, au prochain groupe.
     'crm.assembler_photos_toit',
+    # Lecture du texte d'un PDF déposé en GED : mise en file par
+    # ``ged/texte_pdf.py`` (``.delay()`` à l'arrivée d'une version) ; jamais
+    # périodique — il n'y a rien à lire sans nouveau fichier.
+    'ged.lire_le_texte_du_pdf',
     # AUTO-PIPELINE (26/08/2026) — devis automatique depuis un lead du tunnel :
     # déclenché à l'ARRIVÉE DU WEBHOOK (``apply_async`` dans
     # ``crm/webhooks.py`` via ``ventes.services.planifier_devis_automatique_

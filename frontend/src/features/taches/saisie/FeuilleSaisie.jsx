@@ -168,12 +168,14 @@ function couperTitre(titre) {
 /** R2-002 — toast d'une tâche ajoutée depuis Aujourd'hui et posée aujourd'hui. */
 const TOAST_AJOUTEE_AUJOURDHUI = "Ajoutée à Aujourd'hui"
 
-/** TT-53 — ajoutée un autre jour, le toast dit où est la tâche : « Ajoutée à sam. 2, 10:00 ». */
+/** TT-53 — ajoutée un autre jour, le toast dit où est la tâche : « Ajoutée pour demain, 10:00 », sinon
+ *  « Ajoutée à sam. 2, 10:00 ». */
 function toastAjoutee(tache) {
   const jour = tache?.jour_prevu
   if (!jour || jour === aujourdhuiIso()) return 'Ajoutée'
   const h = heure(tache.heure_debut)
-  return `Ajoutée à ${jourNomme(jour)}${h ? `, ${h}` : ''}`
+  const ou = jourCourt(jour) === 'demain' ? 'pour demain' : `à ${jourNomme(jour)}`
+  return `Ajoutée ${ou}${h ? `, ${h}` : ''}`
 }
 
 /** L'écran Aujourd'hui (`/taches` y mène) : lu à la demande, la feuille se monte aussi hors d'un routeur. */

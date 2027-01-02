@@ -51,8 +51,9 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | TT-80 | `63491fe9a6b` `5dee9bfa815` | « À revoir » se trie en lot, annulable |
 | TT-82 | `24ff901641b` `5dee9bfa815` | créer une tâche par le partage du téléphone (saisie remplie, jamais créée sans un toucher) |
 | TT-83 | `2b00fc50ceb` | les faites se relisent sur 4 semaines, par jour |
-| TT-85 | `81ff8b85fcc` `27b3b66d0cd` `241ee07890b` `fb769edb48c` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
+| TT-85 | `81ff8b85fcc` `27b3b66d0cd` `241ee07890b` `fb769edb48c` `996140d6fa9` `da3652a9710` (titré TT-86 par erreur) | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
 | TT-87 | `81ff8b85fcc` | « Plus tard » jamais en retard ; l'heure est celle de Casablanca ; deux étoiles de suite gardent le bon compte |
+| TT-90 | `e648462def9` | « mardi le 15 décembre » et « remind me 15 min before » se lisent |
 | TT-95 | `b03352bfb48` | réglage « Raccourcis clavier » : les touches à une lettre se coupent, sur l'appareil |
 | TT-98 | `3ab7e46f4d7` | la pastille dit ce qu'elle compte, et peut n'être qu'un point (sur l'appareil) |
 | TT-102 | `2706060cc14` | un titre ou une note en arabe se lit de droite à gauche (dir=auto) |
@@ -65,5 +66,23 @@ Lu dans `git log` de la branche (titres qui commencent par le numéro). « Ce qu
 | TT-113 | `732f432e651` | changer d'étape au téléphone, une seule petite ligne par tâche, un rendez-vous se reconnaît sans couleur ; l'étoile de la fiche marche |
 | TT-118 | `72beea39052` | étiquettes et vues se renomment et se suppriment depuis l'écran |
 | TT-120 | `12598c34126` | la CI joue aussi les specs Agenda et Bureau de Tâches |
+
+| Point de la liste du fondateur | Commit | Ce que ça change |
+|---|---|---|
+| PT-1 | `a49793a217c` | une échéance dépassée passe en tête de Proposé |
+| PT-2, 3, 4 | `247da078627` | jour non travaillé : la liste seule ; « 5 pour ton objectif, 4 qui pressent » ; alléger d'abord quand il y a trop |
+| PT-7, 8 | `2880d8c87ae` | « lun. 11 · férié » avant de choisir ; seuls les jours évalués comptent |
+| PT-9 | `15df60884b5` | un projet trop chargé avertit sans attendre cinq tâches faites |
+| PT-10, 20 | `8d78e588c1f` | la cloche nomme la tâche ; Vie privée dit ce que peut un Administrateur |
+| PT-12 | `c9315cdf5d4` | Ramadan : heures hors appels grisées |
+| PT-14 | `6d0b0ca46c4` | « après N fois » (migration `0003_recurrence_fin_apres`) |
+| PT-15, 16, 17 | `2d74dd553a7` | répétition réglable dans la fiche ; « chaque week-end » ; phrases en plus |
+| PT-18 | `b3830a50951` `fa8356e7c47` | « celle-ci seulement » ou « toutes les suivantes », pour le jour puis pour l'heure (migration `0004_recurrence_heure_serie`) |
+| PT-19 | `261e0f9f5ea` `e246526bfe1` | notes et check-lists sans réseau ; un point s'y coche |
+| PT-18, 19, après relecture | `e488644a971` `e1c9715b7c4` | le rappel suit l'heure de la série ; une vieille coche ne repasse plus |
+| TT-79, 117, écrans faibles | `36ccb813852` `846786b7c72` | « Abandonner » au menu, À revoir, « Faites » ; Chronologie et Semaine |
+| PT-23, 24 | `eaa97d8dd5f` `1fdbcbf9352` | date passée gardée dans une liste collée ; pastille « À trier » bleue |
+| PT-21, 22 | `098fd974d63` | coche sans réseau comptée à son jour ; activité passée à un collègue |
+| Demandes de Notifications | `00268eb2231` `c3906bf9b36` | plan du matin jamais compté ignoré ; projet négligé ouvert |
 
 **Sans numéro TT**, parce que nés d'un constat et non du plan : ATCH62 `e3f2c41bf5f` ; semaines simulées (C1 à C27, F1 à F18), deux personnes à la fois (ATCH-C1 à C3), agenda, répétitions, téléphone sans réseau, maquettes, vitesse : commits dans le tableau du rapport.

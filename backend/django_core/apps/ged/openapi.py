@@ -342,16 +342,18 @@ ANALYTIQUE = S('AnalytiqueGed', {
     'approbations': s.DictField(),
     'signatures': s.DictField(),
 })
-_PUBLIC_DE_QUI = {
+_DE_QUI = {
     'societe': s.CharField(),
     'telephone': s.CharField(allow_blank=True),
     'envoye_par': s.CharField(allow_blank=True),
     'expires_at': s.DateTimeField(allow_null=True),
+    'langue': s.CharField(allow_blank=True, help_text='« ar » si le client lit ses documents en arabe.'),
 }
 PUBLIC_DEPOT_INFO = S('DepotPublicInfo', {
-    **_PUBLIC_DE_QUI,
+    **_DE_QUI,
     'message': s.CharField(allow_blank=True),
     'quota_fichiers_restant': s.IntegerField(allow_null=True),
+    'deja_recus': s.IntegerField(),
     'formats': s.ListField(child=s.CharField()),
     'taille_max_octets': s.IntegerField(),
 })
@@ -364,7 +366,7 @@ class DocumentDuLien(s.Serializer):
 
 
 PUBLIC_PARTAGE_INFO = S('PartagePublicInfo', {
-    **_PUBLIC_DE_QUI,
+    **_DE_QUI,
     'mot_de_passe_requis': s.BooleanField(),
     'document_nom': s.CharField(allow_blank=True),
     'mime': s.CharField(allow_blank=True),
@@ -416,8 +418,16 @@ class DemandeDePiece(s.Serializer):
     libelle = s.CharField()
     echeance = s.DateField(allow_null=True)
     recue = s.BooleanField()
+    document = s.IntegerField(allow_null=True)
     adresse = s.CharField(allow_blank=True)
     peut_annuler = s.BooleanField()
+
+
+class OutilsGed(s.Serializer):
+    """Ce qui demande un réglage du serveur, et s'il est fait."""
+    office = s.BooleanField()
+    ocr = s.BooleanField()
+    assistant = s.BooleanField()
 
 
 class PieceAttendue(s.Serializer):
@@ -465,13 +475,8 @@ PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'email': s.CharField(required=False, allow_blank=True),
 })
 PUBLIC_DEPOT_OK = S('DepotPublicReponse', {
-    'detail': s.CharField(), 'document': s.IntegerField()})
-_DE_QUI = {
-    'societe': s.CharField(),
-    'telephone': s.CharField(allow_blank=True),
-    'envoye_par': s.CharField(allow_blank=True),
-    'expires_at': s.DateTimeField(allow_null=True),
-}
+    'detail': s.CharField(), 'document': s.IntegerField(), 'quota_fichiers_restant': s.IntegerField(allow_null=True),
+    'deja_recus': s.IntegerField()})
 PUBLIC_SIGNATURE = S('SignaturePublique', {
     **_DE_QUI,
     'document_nom': s.CharField(),
@@ -528,6 +533,8 @@ PUBLIC_PARTAGE_PARAMETRES = [
                      description='Identifiant du document voulu (le premier du lien par défaut).'),
     OpenApiParameter('tout', OpenApiTypes.STR, required=False,
                      description='« 1 » : tous les documents du lien, en un fichier ZIP.'),
+    OpenApiParameter('liste', OpenApiTypes.STR, required=False,
+                     description='« 1 » : les noms des documents du lien, en JSON ; ne compte aucun téléchargement.'),
 ]
 PUBLIC_ERREUR = S('PublicDetail', {
     'detail': s.CharField(), 'code': s.CharField(required=False)})

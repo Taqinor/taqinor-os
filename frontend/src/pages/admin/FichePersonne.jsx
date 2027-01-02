@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react'
 import api from '../../api/axios'
 import Avatar from '../../components/Avatar'
 import {
-  Button, FileUpload, Form, FormField, FormSection, Input, Label,
+  Button, FileUpload, Form, FormField, FormSection, Input,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch,
 } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
@@ -22,7 +22,6 @@ import {
 import { nomDuRole } from '../../lib/nomDuRole'
 
 const AUCUN = '__none__'
-const texteDe = (valeur) => (Array.isArray(valeur) ? valeur.join(' ') : String(valeur))
 
 /** TR-39 — nom ET adresse changés sur un compte qui a déjà servi : sans doute quelqu'un d'autre. */
 const autrePersonne = (compte, form) => !!compte.last_login
@@ -46,7 +45,7 @@ function ChampChoix({ id, label, valeur, choix, onChange, hint, children }) {
 
 /** La fiche d'une personne : le seul endroit où son compte se modifie (TR-29, TR-30, TR-32). */
 export default function FichePersonne({
-  compte, comptes, roles, postes, soi, estDirecteur, confirmerDesactivation, onEnregistre, onPartiel, gestes, onAvatar, onInviter, onFermer,
+  compte, comptes, roles, postes, soi, estDirecteur, confirmerDesactivation, onEnregistre, gestes, onAvatar, onInviter, onFermer,
 }) {
   const [form, setForm] = useState({
     first_name: compte.first_name || '',
@@ -60,8 +59,6 @@ export default function FichePersonne({
     is_active: compte.is_active,
     acces_jusquau: compte.acces_jusquau || '',
     motif_role: '',
-    password: '',
-    password2: '',
   })
   const externe = sorteExterne(compte) // client, fournisseur ou partenaire : ni rôle de l'équipe, ni fonction, ni responsable
   const [voirDroits, setVoirDroits] = useState(false)
@@ -69,13 +66,14 @@ export default function FichePersonne({
   const litLeJournal = useHasPermission('journal_activite_voir')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
-  const [erreurMotDePasse, setErreurMotDePasse] = useState(null)
   const [photo, setPhoto] = useState(false)
   const poser = (champs) => setForm((f) => ({ ...f, ...champs }))
 
   const raisonActif = compte.is_active
     ? (compte.username === soi ? RAISON_PROPRE_COMPTE : raisonCompteGarde(compte, estDirecteur, comptes)) : null // TR-05, D-CHL5-95
-  const reserve = compte.username !== soi && motDePasseReserve(compte, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
+  const reserve = compte.username !== soi && motDePasseReserve(compte, estDirecteur) // D-CHL5-73, 89 : lien, adresse et rôle
+  // REP-4 — la règle du serveur (`adresse_courriel.py`) dite avant d'enregistrer ; une invitation jamais ouverte n'attend pas.
+  const adresseAttendra = !estDirecteur && !compte.invitation && form.email.trim() !== (compte.email || '')
 
   // TR-49 — un rôle qui change dit ce que la personne gagne et perd, avant d'écrire.
   const roleAvant = roles.find((r) => String(r.id) === String(compte.role || ''))
@@ -84,23 +82,19 @@ export default function FichePersonne({
 
   const enregistrer = async (e) => {
     e.preventDefault()
-    if (form.password && form.password !== form.password2) {
-      setErreur('Les deux mots de passe ne correspondent pas.')
-      return
-    }
     // Garde : le propriétaire protégé doit garder un rôle administrateur.
     if (compte.is_protected && !isAdminRole(roles.find((r) => String(r.id) === String(form.role)))) {
       setErreur('Le propriétaire protégé doit conserver un rôle administrateur.')
       return
     }
-    // TR-04 — éteindre « Compte actif » coupe l'accès : demandé avant toute écriture.
+    // TR-04 — éteindre « Compte actif », ou passer le dernier jour d'accès à une date passée, coupe l'accès : demandé avant toute écriture.
     const coupe = compte.is_active && !form.is_active
-    if (coupe && !await confirmerDesactivation([compte])) return
+    const finPassee = !coupe && peutSeConnecter(compte) && !peutSeConnecter(form)
+    if ((coupe || finPassee) && !await confirmerDesactivation([compte], [], { finPassee })) return
     setEnvoi(true)
     setErreur(null)
-    setErreurMotDePasse(null)
     try {
-      const { password, password2: _confirmation, ...champs } = form
+      const champs = { ...form }
       if (postes.length > 0) delete champs.poste // le serveur recopie l'intitulé de la fonction
       const corps = {
         ...champs,
@@ -113,20 +107,7 @@ export default function FichePersonne({
       }
       if (externe) for (const champ of ['role', 'motif_role', 'fonction', 'poste', 'supervisor']) delete corps[champ]
       await api.patch(`/users/${compte.id}/`, corps)
-      // TR-30 — le mot de passe en dernier : si le reste est refusé, il n'a pas
-      // changé. ASEC3 : toujours par l'action dédiée, jamais dans le PATCH.
-      if (password) {
-        try {
-          await api.post(`/users/${compte.id}/reinitialiser-mot-de-passe/`, { password })
-        } catch (err) {
-          const refus = err.response?.data?.password
-          setErreurMotDePasse(refus ? texteDe(refus) : frenchError(err, 'Mot de passe non changé.'))
-          setErreur('Le reste de la fiche est enregistré ; le mot de passe n\'a pas changé.')
-          onPartiel()
-          return
-        }
-      }
-      await onEnregistre({ coupe, rouvert: !compte.is_active && form.is_active, motDePasse: Boolean(password) })
+      await onEnregistre({ coupe, rouvert: !compte.is_active && form.is_active })
     } catch (err) {
       setErreur(frenchError(err, "Échec de l'enregistrement. Vérifiez les champs."))
     } finally {
@@ -158,6 +139,7 @@ export default function FichePersonne({
           <Avatar name={nomDe(compte)} src={compte.avatar_url} size={64} />
           <div className="flex-1">
             <FileUpload accept="image/png,image/jpeg,image/webp" maxSize={2 * 1024 * 1024} busy={photo}
+              aria-label={`Photo ${de(nomDe(compte))}`}
               onFiles={(files) => envoyerPhoto(files[0])} hint="PNG, JPEG ou WebP">
               <p className="text-sm font-medium text-foreground">
                 {photo ? 'Envoi…' : (compte.avatar_url ? 'Remplacer la photo' : 'Ajouter une photo')}
@@ -177,6 +159,7 @@ export default function FichePersonne({
             Dernière connexion : {derniereConnexion(compte).texte}.
             {compte.totp_enabled != null && ` Double vérification : ${compte.totp_enabled ? 'active' : 'absente'}.`}
           </p>
+          {reserve && <p className="text-muted-foreground">{RAISON_MOT_DE_PASSE_RESERVE}</p>}
           <div className="flex flex-wrap gap-2">
             {gestes.map((g) => (
               <Button key={g.id} type="button" size="sm" variant="outline" onClick={g.onClick}><g.icon /> {g.label}</Button>
@@ -198,9 +181,12 @@ export default function FichePersonne({
           </FormField>
           <FormField label="Email" htmlFor="edit-email">
             <Input id="edit-email" type="email" disabled={reserve}
-              aria-describedby={reserve ? 'edit-email-reserve' : undefined}
+              aria-describedby={reserve || adresseAttendra ? 'edit-email-reserve' : undefined}
               value={form.email} onChange={(e) => poser({ email: e.target.value })} />
             {reserve && <p id="edit-email-reserve" className="text-sm text-foreground">{RAISON_COURRIEL_RESERVE}</p>}
+            {adresseAttendra && <p id="edit-email-reserve" className="text-sm text-foreground">
+              L&apos;ancienne adresse sera prévenue. Aucun lien de mot de passe ne partira vers la nouvelle avant 24 heures, sauf envoyé par un Directeur.
+            </p>}
           </FormField>
           <FormField label="Téléphone" htmlFor="edit-phone">
             <Input id="edit-phone" type="tel" value={form.phone_number} onChange={(e) => poser({ phone_number: e.target.value })} />
@@ -299,34 +285,6 @@ export default function FichePersonne({
           <Input id="edit-fin" type="date" value={form.acces_jusquau} disabled={!!raisonActif && !form.acces_jusquau}
             onChange={(e) => poser({ acces_jusquau: e.target.value })} />
         </FormField>
-
-        <div className="rounded-lg border border-border bg-muted/30 p-3">
-          <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Mot de passe : on ne peut pas afficher l&apos;ancien (il est chiffré). Laissez vide pour ne pas le changer,
-              sinon saisissez un nouveau mot de passe.
-            </span>
-          </p>
-          {reserve && <p id="edit-password-reserve" className="mt-2 text-sm text-foreground">{RAISON_MOT_DE_PASSE_RESERVE}</p>}
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="edit-password">Nouveau mot de passe</Label>
-              <Input id="edit-password" type="password" autoComplete="new-password" disabled={reserve}
-                value={form.password} aria-invalid={erreurMotDePasse ? true : undefined}
-                aria-describedby={reserve ? 'edit-password-reserve' : (erreurMotDePasse ? 'edit-password-error' : undefined)}
-                onChange={(e) => poser({ password: e.target.value })} />
-              {erreurMotDePasse && (
-                <p id="edit-password-error" role="alert" className="text-sm text-destructive">{erreurMotDePasse}</p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="edit-password2">Confirmer</Label>
-              <Input id="edit-password2" type="password" autoComplete="new-password" disabled={reserve}
-                value={form.password2} onChange={(e) => poser({ password2: e.target.value })} />
-            </div>
-          </div>
-        </div>
 
         {erreur && (
           <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">

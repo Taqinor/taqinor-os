@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from unittest import mock
 
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -158,6 +159,21 @@ class AgendaTests(TestCase):
         self.assertEqual(self.le_jour(rendu, self.T)['rendez_vous_minutes'], 60)
         self.assertEqual(self.le_jour(rendu, self.jour(2))['rendez_vous_minutes'], 0)
         self.assertEqual(self.le_jour(rendu, self.jour(1))['rendez_vous_minutes'], 0)
+
+    def test_pt12_le_ramadan_donne_la_fenetre_d_appels_des_jours_ouvres(self):
+        from apps.parametres.models import CompanyProfile
+        lundi = datetime.date(2027, 2, 8)
+        url = f'{URL}?du={lundi}&au={lundi + datetime.timedelta(days=13)}'
+        self.assertEqual({j['appels_ramadan'] for j in self.client_.get(url).json()['jours']}, {None})  # rien de saisi
+        profil, _ = CompanyProfile.objects.get_or_create(company=self.societe)
+        profil.ramadan_debut, profil.ramadan_fin = datetime.date(2027, 2, 10), datetime.date(2027, 3, 10)
+        profil.ramadan_appel_debut, profil.ramadan_appel_fin = datetime.time(9, 30), datetime.time(14, 0)
+        profil.save()
+        cache.clear()  # la fenêtre est gardée 15 minutes
+        servis = {j['jour'][-2:]: j['appels_ramadan'] for j in self.client_.get(url).json()['jours']}
+        plage = {'debut': '09:30', 'fin': '14:00'}
+        self.assertEqual({jour for jour, vu in servis.items() if vu}, {'10', '11', '12', '15', '16', '17', '18', '19'})
+        self.assertEqual([vu for vu in servis.values() if vu], [plage] * 8)
 
     def test_faites_nb_finies_ce_jour_la(self):
         """R2-102 (règle C-12) — « faites » un jour = les tâches PASSÉES à `fait` CE jour-là (prévues ce jour-là ou

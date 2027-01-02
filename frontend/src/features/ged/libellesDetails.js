@@ -46,6 +46,15 @@ export const libelleAcces = (code) => ACCES[code] ?? lisible(code)
 export const libelleOrigine = (code) => ORIGINES[code] ?? lisible(code)
 export const libelleNiveau = (code) => NIVEAUX[code || 'aucune'] ?? lisible(code)
 
+/* « Qui voit ce document » : `voit` dit ce que la personne trouve vraiment dans ses
+   listes. Sans règle posée, c'est son rôle qui décide. */
+const sansNiveau = (ligne) => !ligne.niveau || ligne.niveau === 'aucune'
+export const libelleAccesDe = (ligne) => {
+  if (!ligne.voit) return NIVEAUX.aucune
+  return sansNiveau(ligne) ? 'Peut l’ouvrir' : libelleNiveau(ligne.niveau)
+}
+export const libelleRaison = (ligne) => (ligne.source === 'aucune' ? 'Selon son rôle' : libelleOrigine(ligne.source))
+
 /** DT-52 — « avec 3 autres documents », pour un lien qui en porte plusieurs. */
 export function avecLesAutres({ autres_documents: autres }, suite = '') {
   const n = autres?.length ?? 0

@@ -275,7 +275,7 @@ def proposer(n, items=None, **options):
     return proposer_plan(items, J, TRAVAILLES, n, 0, 0, **options)
 
 
-PRESSE = [('R1', R.RETARD), ('R2', R.ECHEANCE_PASSEE), ('A1', R.ECHEANCE_PROCHE)]
+PRESSE = [('R2', R.ECHEANCE_PASSEE), ('R1', R.RETARD), ('A1', R.ECHEANCE_PROCHE)]
 TOUR_1 = [(nom, R.PROCHAINE_ACTION) for nom in ('V1', 'M2', 'D3', 'A2', 'S1')]
 TOUR_2 = [(nom, R.ACTION_SUIVANTE) for nom in ('V2', 'M3', 'D4', 'A3', 'S2')]
 
@@ -357,7 +357,7 @@ class ProposeTests(unittest.TestCase):
         items = jeu_cle_tri() + jeu_hors_cle_tri()
         plan = proposer_plan(items, J, TRAVAILLES, 5, 0, 6)
         self.assertEqual([(i.id, r) for i, r in plan.pour_objectif],
-                         [(41, R.RETARD), (7, R.ECHEANCE_PASSEE), (20, R.ECHEANCE_PROCHE),
+                         [(7, R.ECHEANCE_PASSEE), (41, R.RETARD), (20, R.ECHEANCE_PROCHE),
                           (21, R.ECHEANCE_PROCHE)])
         self.assertEqual(plan.reste_nb, 2)  # 30 et 31 : le tour n'a rien pris
 
@@ -377,7 +377,7 @@ class ProposeTests(unittest.TestCase):
     def test_exclure_retire(self):
         nom = {v: k for k, v in NOMS.items()}
         self.assertEqual(lignes(proposer(5, exclure=[nom['R2'], nom['V1']])),
-                         [PRESSE[0], PRESSE[2], ('V2', R.PROCHAINE_ACTION), ('M2', R.PROCHAINE_ACTION),
+                         [PRESSE[1], PRESSE[2], ('V2', R.PROCHAINE_ACTION), ('M2', R.PROCHAINE_ACTION),
                           ('D3', R.PROCHAINE_ACTION)])
 
     def test_charge(self):
@@ -456,7 +456,7 @@ def scenario_24_11():
 class PrioritesTests(unittest.TestCase):
     """« Aide-moi à prioriser » (regles.md §12)."""
 
-    TETE = ['R1', 'R2', 'A1', 'V1', 'M2', 'D3', 'A2', 'S1', 'V2', 'M3', 'D4', 'A3', 'S2'] + [
+    TETE = ['R2', 'R1', 'A1', 'V1', 'M2', 'D3', 'A2', 'S1', 'V2', 'M3', 'D4', 'A3', 'S2'] + [
         f'V{k}' for k in range(3, 13)]
 
     def classer(self, n=5, items=None, **options):
@@ -478,12 +478,21 @@ class PrioritesTests(unittest.TestCase):
         haute) avant R3 (Admin, basse)."""
         self.assertEqual([NOMS[i.id] for i, _ in self.classer().lignes], self.TETE + ['R4', 'R3'])
 
+    def test_une_echeance_depassee_passe_avant_ce_qui_a_glisse(self):
+        """Mardi 12 du premier essai : priorité haute, échéance la veille, lue 8e sur 8 (point 1)."""
+        hier, avant_hier = J - timedelta(days=1), J - timedelta(days=2)
+        depot = [tache(k, priorite=3, jour_prevu=avant_hier) for k in range(1, 8)]
+        echafaudage = tache(8, priorite=3, jour_prevu=hier, echeance=hier)
+        lignes = self.classer(items=depot + [echafaudage]).lignes
+        self.assertEqual([(i.id, code) for i, code in lignes][0], (8, R.ECHEANCE_PASSEE))
+        self.assertEqual({code for _, code in lignes[1:]}, {R.RETARD})
+
     def test_une_raison_par_ligne(self):
         sortie = self.classer()
         self.assertEqual(len(sortie.lignes), 25)
         self.assertTrue(all(code for _, code in sortie.lignes))
         raisons = [code for _, code in sortie.lignes[:23]]
-        self.assertEqual(raisons[:3], [R.RETARD, R.ECHEANCE_PASSEE, R.ECHEANCE_PROCHE])
+        self.assertEqual(raisons[:3], [R.ECHEANCE_PASSEE, R.RETARD, R.ECHEANCE_PROCHE])
         self.assertEqual(set(raisons[3:8]), {R.PROCHAINE_ACTION})
         self.assertEqual(set(raisons[8:]), {R.ACTION_SUIVANTE})
 

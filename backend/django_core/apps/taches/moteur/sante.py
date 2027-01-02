@@ -197,11 +197,32 @@ def _signal_menace(code_cas, phrase, donnees):
     return Signal('echeance_menacee', phrase, dict(donnees, signal=code_cas))
 
 
+def _faites_28j(taches, J):
+    debut = J - timedelta(days=RYTHME_JOURS)
+    return sum(1 for t in _comptees(taches) if t.statut == FAIT and t.fait_le is not None
+               and debut < _jour(t.fait_le) <= J)
+
+
+def _trop_par_jour(taches, projet, J, travailles, ouvertes):
+    """Signal (e), sans historique (F28 < 5) : plus d'une tâche ouverte par jour travaillé, aujourd'hui compris.
+    (ouvertes, jours) ou None ; muet quand les jours travaillés ne sont pas connus jusqu'à l'échéance
+    (à dix jours près : elle peut tomber un week-end ou un férié)."""
+    connu = max(travailles, default=J) + timedelta(days=10)
+    if _faites_28j(taches, J) >= RYTHME_FAITES_MIN or connu < projet.echeance:
+        return None
+    jours = _jours_travailles(travailles, J - timedelta(days=1), projet.echeance)
+    return (len(ouvertes), jours) if len(ouvertes) > max(1, jours) else None
+
+
+def _quand(ech, J):
+    jour = format_jour(ech, J)
+    return jour if jour in ("aujourd'hui", 'demain') else f'le {jour}'
+
+
 def _besoin_rythme(taches, projet, J, travailles, ouvertes):
     """Signal (d) : (besoin, reste, f28, j28) si le rythme des 28 jours ne tient pas, sinon None."""
     debut = J - timedelta(days=RYTHME_JOURS)
-    f28 = sum(1 for t in _comptees(taches) if t.statut == FAIT and t.fait_le is not None
-              and debut < _jour(t.fait_le) <= J)
+    f28 = _faites_28j(taches, J)
     if f28 < RYTHME_FAITES_MIN:
         return None
     j28 = _jours_travailles(travailles, debut, J)
@@ -211,7 +232,8 @@ def _besoin_rythme(taches, projet, J, travailles, ouvertes):
 
 
 def echeance_menacee(taches, projet, J, travailles, rythme=False):
-    """Premier signal vrai parmi (a) dépassée, (b) tâches après, (c) étape après, (d) rythme (si `rythme`)."""
+    """Premier signal vrai parmi (a) dépassée, (b) tâches après, (c) étape après, (d) rythme (si `rythme`),
+    (e) plus d'une tâche par jour travaillé quand il y a trop peu de faites pour un rythme."""
     ouvertes = _ouvertes(taches)
     ech = projet.echeance
     if ech is None or not ouvertes:
@@ -228,14 +250,19 @@ def echeance_menacee(taches, projet, J, travailles, rythme=False):
             return _signal_menace('c', f'L\'étape « {nom} » finit après l\'échéance.', {'etape': nom})
     calcul = _besoin_rythme(taches, projet, J, travailles, ouvertes) if rythme else None
     if calcul is None:
-        return None
+        trop = _trop_par_jour(taches, projet, J, travailles, ouvertes)
+        if trop is None:
+            return None
+        k, jours = trop
+        mot = 'jours travaillés' if jours > 1 else 'jour travaillé'
+        phrase = f'{k} tâches pour {jours} {mot}, à finir pour {_quand(ech, J)}.'
+        return _signal_menace('e', phrase, {'k': k, 'jours': jours, 'echeance': ech.isoformat()})
     besoin, reste, f28, j28 = calcul
     # R2-034 — la conséquence d'abord ; R3-011 — UN chiffre à lire, déjà soustrait (« il manque environ 2 jours »),
     # jamais un calcul à refaire de tête ; le détail (besoin, reste, F28, J28) reste dans `donnees`
-    jour = format_jour(ech, J)
-    quand = jour if jour in ("aujourd'hui", 'demain') else f'le {jour}'
     manque = besoin - reste
-    phrase = f"À ce rythme, pas prêt pour {quand} : il manque environ {manque} jour{'s' if manque > 1 else ''}."
+    jours = f"{manque} jour{'s' if manque > 1 else ''}"
+    phrase = f"À ce rythme, pas prêt pour {_quand(ech, J)} : il manque environ {jours}."
     return _signal_menace('d', phrase, {'besoin': besoin, 'reste': reste, 'f28': f28, 'j28': j28,
                                         'echeance': ech.isoformat()})
 

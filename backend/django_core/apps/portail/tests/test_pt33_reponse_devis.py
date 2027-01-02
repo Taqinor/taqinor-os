@@ -1,6 +1,7 @@
 """PT-33 (D-PP-24) — demander une modification d'un devis, ou le refuser."""
 import json
 import pathlib
+from unittest.mock import patch
 
 from django.core.cache import cache
 from django.test import TestCase
@@ -8,7 +9,7 @@ from rest_framework.test import APIClient
 
 from apps.notifications.models import Notification
 from apps.portail import lien_dossier
-from apps.portail.tests.test_ntprt11_mes_factures import make_client, make_company
+from apps.portail.tests.test_ntprt11_mes_factures import make_client, make_company, make_portal_user
 from apps.ventes.models import Devis, DevisActivity, ShareLink
 from authentication.models import CustomUser
 
@@ -77,3 +78,22 @@ class ReponseDevisTests(TestCase):
         Devis.objects.filter(pk=self.devis.pk).update(statut='accepte')
         self.assertEqual(self._repondre(type='refuser', motif='prix').status_code, 409)
         self.assertFalse(DevisActivity.objects.filter(field='reponse_client').exists())
+
+    def test_depuis_l_espace_client_la_meme_reponse(self):
+        """C7 — le client connecté n'avait aucun moyen de demander un changement."""
+        autre = self._devis(make_client(self.company, 'Beta'), 'DEV-PT33-3')
+        api = APIClient()
+        api.force_authenticate(make_portal_user(
+            self.company, 'pt33-client', CustomUser.PORTEE_PORTAIL_CLIENT, self.client_.pk))
+        url = f'/api/django/portail/mes-devis/{self.devis.pk}/reponse/'
+        corps = {'type': 'modifier', 'texte': 'Six panneaux'}
+        with patch('apps.portail.services.peut_ecrire_portail_client', return_value=False):
+            self.assertEqual(api.post(url, corps, format='json').status_code, 403)
+            self.assertFalse(api.get('/api/django/portail/mes-devis/').json()['results'][0]['repondable'])
+        r = api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        ligne = api.get('/api/django/portail/mes-devis/').json()['results'][0]
+        self.assertEqual((ligne['repondable'], ligne['reponse']), (True, r.json()['reponse']))
+        self.assertEqual(self._ligne()['reponse'], r.json()['reponse'])
+        ailleurs = f'/api/django/portail/mes-devis/{autre.pk}/reponse/'
+        self.assertEqual(api.post(ailleurs, corps, format='json').status_code, 404)

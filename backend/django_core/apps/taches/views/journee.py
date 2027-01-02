@@ -20,6 +20,7 @@ from apps.taches.choix import Decision, RaisonPropose, SectionJournee, StatutTac
 from apps.taches.entrees import LONGUEUR_ID_MAX, MESSAGE_DATE, Choix, DateBornee, jour_dans_bornes, refus_etat
 from apps.taches.moteur import classement
 from apps.taches.selectors import journee as sel
+from apps.taches.selectors.hors_ligne import details_hors_ligne
 from apps.taches.serializers import journee as formes_journee
 from apps.taches.serializers.corps import DATE, CorpsTaches, present, valeur
 from apps.taches.serializers.formes import TacheEcriteSerializer, charger_items, contexte
@@ -120,6 +121,8 @@ class EssentielCorps(CorpsTaches):
 class AllegerCorps(CorpsTaches):
     jour = DateBornee()
     garder = serializers.ListField(child=EntierStrict(min_value=1), max_length=PLAFOND_LIGNES)
+    proposees = serializers.ListField(child=EntierStrict(min_value=1), max_length=PLAFOND_LIGNES, required=False,
+                                      default=list)
 
 
 @extend_schema_serializer(component_name='TachesJourneeChoixBilan')
@@ -163,6 +166,19 @@ class BadgeVue(APIView):
     @extend_schema(responses=reponses(forme_echantillon('badge')))
     def get(self, request):
         return Response(services.badge(request.user, timezone.localdate()))
+
+
+class HorsLigneVue(APIView):
+    """GET journee/hors-ligne/ — notes et check-lists à garder sur l'appareil (PT-19)."""
+
+    permission_classes = PERMISSIONS
+    parser_classes = PARSEURS
+
+    @extend_schema(responses=reponses(forme_echantillon('hors_ligne')))
+    def get(self, request):
+        jour = timezone.localdate()
+        return Response({'jour': jour.isoformat(),
+                         'taches': details_hors_ligne(request.user, jour, assistant=est_assistant(request))})
 
 
 class VuVue(APIView):
@@ -400,7 +416,7 @@ class AllegerVue(IdempotentCreateMixin, APIView):
     def _alleger(self, request):
         corps_ = valide(AllegerCorps, request.data)
         return Response(services.alleger(request.user, corps_['jour'], maintenant(), garder=corps_['garder'],
-                                         assistant=est_assistant(request)))
+                                         proposees=corps_['proposees'], assistant=est_assistant(request)))
 
 
 class ClotureVue(APIView):

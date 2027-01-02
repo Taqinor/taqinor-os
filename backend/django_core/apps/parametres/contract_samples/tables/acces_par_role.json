@@ -11,6 +11,8 @@
     "acces": {"Directeur": "modifie", "Commercial responsable": "voit", "Technicien responsable": "voit", "Commercial": "cache", "Technicien": "cache"},
     "routes": {
       "get /api/django/parametres/reste-a-regler/": ["Directeur", "Commercial responsable", "Technicien responsable"],
+      "get /api/django/parametres/mise-en-route/": ["Directeur"],
+      "post /api/django/parametres/mise-en-route/": ["Directeur"],
       "patch /api/django/parametres/update/": ["Directeur"],
       "post /api/django/parametres/upload-logo/": ["Directeur"],
       "delete /api/django/parametres/delete-logo/": ["Directeur"]
@@ -500,17 +502,16 @@
   {
     "cle": "exports_planifies",
     "nom": "Exports planifiés",
-    "acces": {"Directeur": "modifie", "Commercial responsable": "modifie", "Technicien responsable": "modifie", "Commercial": "cache", "Technicien": "cache"},
+    "acces": {"Directeur": "modifie", "Commercial responsable": "cache", "Technicien responsable": "cache", "Commercial": "cache", "Technicien": "cache"},
     "routes": {
       "get /api/django/core/saved-queries/datasets/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
-      "get /api/django/core/scheduled-exports/": ["Directeur", "Commercial responsable", "Technicien responsable", "Commercial", "Technicien"],
-      "post /api/django/core/scheduled-exports/": ["Directeur", "Commercial responsable", "Technicien responsable"],
-      "patch /api/django/core/scheduled-exports/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"],
-      "delete /api/django/core/scheduled-exports/999999/": ["Directeur", "Commercial responsable", "Technicien responsable"]
+      "get /api/django/core/scheduled-exports/": ["Directeur"],
+      "post /api/django/core/scheduled-exports/": ["Directeur"],
+      "patch /api/django/core/scheduled-exports/999999/": ["Directeur"],
+      "delete /api/django/core/scheduled-exports/999999/": ["Directeur"]
     },
     "ouvert_ailleurs": {
-      "get /api/django/core/saved-queries/datasets/": "requêtes enregistrées",
-      "get /api/django/core/scheduled-exports/": "lecture à fermer dans core, demandée à Sécurité (rapport « Demandes »)"
+      "get /api/django/core/saved-queries/datasets/": "requêtes enregistrées"
     }
   },
   {

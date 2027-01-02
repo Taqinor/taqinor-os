@@ -300,8 +300,9 @@ describe('TCH91 — Planifier le projet : liste collée, risque, Copilote', () =
 
   it('F3 — la liste lue montre la date de chaque tâche, et Terminer la renvoie', async () => {
     const tache = { titre: 'Assurer le local', jalon: false, sous_taches: [], echeance: '2030-01-11' }
+    const ancienne = { titre: 'Payer', jalon: false, sous_taches: [], echeance: '2020-01-03' }
     api.apercuPlanification.mockResolvedValue({ data: { projet: { id: 3, lock_version: 4 }, sections: [
-      { nom: 'Transport', taches: [tache] }] } })
+      { nom: 'Transport', taches: [tache, ancienne] }] } })
     monter()
     const user = utilisateur()
     await user.click(screen.getByRole('button', { name: 'Suivant' }))
@@ -309,9 +310,10 @@ describe('TCH91 — Planifier le projet : liste collée, risque, Copilote', () =
     await user.type(screen.getByLabelText('Étapes'), 'Transport')
     await user.click(screen.getByRole('button', { name: 'Lire la liste' }))
     const lues = await screen.findByRole('list', { name: 'Étapes lues' })
-    expect(within(lues).getByText(/échéance .*11\/01\/2030/)).toBeInTheDocument()
+    expect(within(lues).getByText(/échéance .*11\/01\/2030/)).not.toHaveTextContent('date passée')
+    expect(within(lues).getByText(/échéance .*03\/01\/2020 · date passée/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Terminer' }))
-    expect(api.planifierProjet.mock.calls[0][1].sections[0].taches).toEqual([tache])
+    expect(api.planifierProjet.mock.calls[0][1].sections[0].taches).toEqual([tache, ancienne])
   })
 
   it('R2-062 — « Transport / Hébergement / Sur place » : l\'aperçu dit « 3 étapes · 0 tâche » et Terminer envoie ces 3 étapes', async () => {

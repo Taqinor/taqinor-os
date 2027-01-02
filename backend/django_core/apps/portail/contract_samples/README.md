@@ -12,3 +12,8 @@ Même format que `apps/ventes/contract_samples/README.md` : chaque fichier porte
 | `ma_consommation.json` (ADOC111) | GET portail/client/ma-consommation/ : série de production + alertes ouvertes |
 | `recherche_portail.json` (ADOC111) | GET portail/client/recherche/?q= : quatre groupes devis/facture/ticket/document |
 | `invitation_accepter.json` (ADOC111) | POST public/portail/invitations/accepter/ : 200 / 400 `mot_de_passe` (ADOC122, partielle) / 400 jeton invalide |
+| `mes_commissions.json` | GET portail/partenaire/commissions/ : relevé, total hors annulées |
+| `mes_bcf_confirmation.json` | POST portail/fournisseur/bcf/<id>/confirmer/ : accusé ou refus de date passée |
+| `bureau_demandes_ticket.json` | GET portail/demandes-ticket-portail/ : un élément de la liste du bureau |
+| `bureau_paiements_facture.json` | GET portail/paiements-facture-portail/ : un élément de la liste du bureau |
+| `bureau_acceptations_devis.json` | GET portail/acceptations-devis-portail/ : un élément de la liste du bureau |

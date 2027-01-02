@@ -6,6 +6,9 @@ const parametresApi = {
   getProfile: (config) => (config ? api.get('/parametres/', config) : api.get('/parametres/')),
   // Les réglages vides qui servent aux documents (« Il reste à régler »).
   getResteARegler: () => api.get('/parametres/reste-a-regler/'),
+  // Les huit étapes de la première mise en route (Directeur).
+  getMiseEnRoute: () => api.get('/parametres/mise-en-route/'),
+  confirmerEtape: (etape) => api.post('/parametres/mise-en-route/', { etape }),
   updateProfile: (data) => api.patch('/parametres/update/', data),
   uploadLogo: (formData) => api.post('/parametres/upload-logo/', formData),
   deleteLogo: () => api.delete('/parametres/delete-logo/'),

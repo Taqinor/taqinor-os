@@ -35,14 +35,42 @@ function CeQuiSouvre() {
   )
 }
 
+/** TR-60 — prévenir les administrateurs, en un appui. Aucun droit n'est donné ici. */
+function DemanderAcces({ page, droit }) {
+  const [etat, setEtat] = useState('')
+  const [occupe, setOccupe] = useState(false)
+  const [envoyee, setEnvoyee] = useState(false)
+  const demander = async () => {
+    setOccupe(true)
+    try {
+      const { data } = await api.post('/auth/demander-acces/', { page, droit: droit || '' }, { suppressErrorToast: true })
+      setEnvoyee(true)
+      setEtat(data.detail)
+    } catch (e) {
+      setEtat(e?.response?.data?.detail || "La demande n'est pas partie. Réessayez.")
+    } finally {
+      setOccupe(false)
+    }
+  }
+  return (
+    <>
+      {!envoyee && <Button type="button" className="min-h-11" onClick={demander} disabled={occupe}>Demander l&apos;accès</Button>}
+      <p role="status" className={etat ? 'w-full text-sm font-medium text-foreground' : 'sr-only'}>{etat}</p>
+    </>
+  )
+}
+
 /** TR-59 — la page d'un refus : le droit qui manque, qui peut l'ouvrir, et un retour.
- *  `?droit=<code>` vient de la garde de la route ; sans lui, la page tient au niveau du compte. */
+ *  `?droit=<code>` vient de la garde de la route ; sans lui, la page tient au niveau du
+ *  compte, et `?niveau=admin` dit que les responsables n'y entrent pas non plus. */
 export default function AccesRefuse() {
   useDocumentTitle('Page non ouverte')
   const [params] = useSearchParams()
   const role = useSelector((s) => s.auth?.role_nom)
   const [personnes, setPersonnes] = useState([])
   const droit = nomDuDroit(params.get('droit'))
+  const page = params.get('page')
+  const reserveeAdmin = params.get('niveau') === 'admin'
 
   useEffect(() => {
     let vivant = true
@@ -63,12 +91,15 @@ export default function AccesRefuse() {
           <div className="flex flex-col gap-2 text-sm text-foreground">
             {role && <p>Votre rôle est <strong>{nomDuRole(role)}</strong>.</p>}
             <p>
-              {droit ? <>Il vous manque le droit <strong>{droit}</strong>.</> : 'Cette page est réservée aux responsables et aux administrateurs.'}
+              {droit ? <>Il vous manque le droit <strong>{droit}</strong>.</> : (reserveeAdmin
+                ? 'Cette page est réservée au Directeur et aux administrateurs.'
+                : 'Cette page est réservée aux responsables et aux administrateurs.')}
             </p>
             <p className="text-muted-foreground">Rien n&apos;est cassé, et vous n&apos;avez pas fait d&apos;erreur.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button asChild className="min-h-11"><Link to="/">Retour à l&apos;accueil</Link></Button>
+            {page && personnes.length > 0 && <DemanderAcces page={page} droit={params.get('droit')} />}
+            <Button asChild variant={page && personnes.length > 0 ? 'outline' : undefined} className="min-h-11"><Link to="/">Retour à l&apos;accueil</Link></Button>
             <Button asChild variant="outline" className="min-h-11"><Link to="/mes-droits">Ce que je peux faire</Link></Button>
           </div>
         </div>

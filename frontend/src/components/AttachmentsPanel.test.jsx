@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 
 vi.mock('../api/recordsApi', () => ({
   default: {
@@ -25,6 +25,7 @@ vi.mock('../api/gedApi', () => ({ default: {
   getPieces: vi.fn(), searchDocuments: vi.fn(), getDocumentDejaLa: vi.fn(() => Promise.resolve({ data: { document: null } })),
   getPiecesDemandees: vi.fn(() => Promise.resolve({ data: [] })), getPiecesAttendues: vi.fn(() => Promise.resolve({ data: [] })), demanderPiece: vi.fn(), annulerDemandePiece: vi.fn(() => Promise.resolve({})),
   createLien: vi.fn(() => Promise.resolve({})), deleteLien: vi.fn(() => Promise.resolve({})),
+  getPartages: vi.fn(() => Promise.resolve({ data: [] })), createPartage: vi.fn(),
 } }))
 const droit = vi.hoisted(() => ({ gerer: false, envoyer: false }))
 vi.mock('../features/ged/droits', () => ({ useDroitGed: () => droit.gerer, usePeutEnvoyerUnLien: () => droit.envoyer }))
@@ -286,7 +287,7 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     gedApi.getDocumentDejaLa.mockResolvedValueOnce(DEJA)
     const { container } = render(<VoletPieces model="crm.client" id={4} />)
     choisir(container, 'cin.pdf')
-    expect(await screen.findByText('Déjà là : « CIN Benzorgati.pdf », sur lead Benzorgati.')).toBeInTheDocument()
+    expect(await screen.findByText('Déjà là : « CIN Benzorgati.pdf », sur la fiche lead Benzorgati.')).toBeInTheDocument()
     expect(gedApi.getDocumentDejaLa).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f]{64}$/))
     expect(api.post).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'Relier l’existant : CIN Benzorgati.pdf' }))
@@ -357,6 +358,127 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
   })
 
   const volet = () => render(<ConfirmProvider><VoletPieces model="crm.client" id={4} /></ConfirmProvider>)
+  /* Une pièce déjà sur la fiche se renomme ; l'extension reste. */
+  const dialogueRenommer = () => screen.queryByRole('dialog', { name: /^Renommer/ })
+
+  it('« Renommer » : seulement sur une pièce jointe que la personne peut retirer', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [PIECES[0], PIECES[1],
+      ligne(31, { source: 'document', nom: 'contrat.pdf', peut_retirer: false })] })
+    render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('cin.pdf')
+    expect(screen.getAllByRole('button', { name: /^Renommer/ }).map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Renommer toit.jpg'])
+  })
+
+  it('« Renommer » : Entrée enregistre avec l’extension, Échap annule, un nom vide est refusé', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [PIECES[0]] })
+    render(<VoletPieces model="crm.client" id={4} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Renommer toit.jpg' }))
+    const champ = await screen.findByLabelText('Nouveau nom de toit.jpg')
+    expect(champ).toHaveValue('toit')
+    expect(screen.getByText('L’extension .jpg est gardée.')).toBeInTheDocument()
+    fireEvent.change(champ, { target: { value: 'autre' } })
+    fireEvent.keyDown(champ, { key: 'Escape' })
+    await waitFor(() => expect(dialogueRenommer()).toBeNull())
+    expect(recordsApi.renommerAttachment).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Renommer toit.jpg' }))
+    const encore = await screen.findByLabelText('Nouveau nom de toit.jpg')
+    fireEvent.change(encore, { target: { value: ' .jpg ' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Donnez un nom au fichier.')
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+    fireEvent.keyDown(encore, { key: 'Enter' })
+    expect(recordsApi.renommerAttachment).not.toHaveBeenCalled()
+
+    fireEvent.change(encore, { target: { value: 'Toit sud.JPG' } })
+    fireEvent.keyDown(encore, { key: 'Enter' })
+    await waitFor(() => expect(recordsApi.renommerAttachment).toHaveBeenCalledWith(1, 'Toit sud.jpg'))
+    await waitFor(() => expect(dialogueRenommer()).toBeNull())
+    await waitFor(() => expect(gedApi.getPieces).toHaveBeenCalledTimes(2))
+  })
+
+  it('« Renommer » : un échec garde la saisie ; le créneau d’une photo de terrain n’est pas montré', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(5, { nom: 'slot:toiture|IMG_9.jpg', peut_retirer: true })] })
+    recordsApi.renommerAttachment.mockRejectedValueOnce(new Error('panne'))
+    render(<VoletPieces model="installations.installation" id={4} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Renommer/ }))
+    const champ = await screen.findByRole('textbox', { name: /^Nouveau nom/ })
+    expect(champ).toHaveValue('IMG_9')
+    fireEvent.change(champ, { target: { value: 'Toit nord' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(recordsApi.renommerAttachment).toHaveBeenCalledWith(5, 'Toit nord.jpg'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled())
+    expect(screen.getByRole('textbox', { name: /^Nouveau nom/ })).toHaveValue('Toit nord')
+    expect(gedApi.getPieces).toHaveBeenCalledTimes(1)
+  })
+
+  const DOCS = [
+    ligne(31, { source: 'document', nom: 'contrat.pdf' }),
+    ligne(32, { source: 'document', nom: 'plan.pdf' }),
+    PIECES[1],
+  ]
+  const AIDE_LIEN = /Seuls les documents de la bibliothèque s’envoient par un lien\./
+
+  it('plusieurs documents de la bibliothèque partent dans un seul lien', async () => {
+    droit.envoyer = true
+    gedApi.getPieces.mockResolvedValue({ data: DOCS })
+    gedApi.createPartage.mockResolvedValue({ data: { public_url: '/ged/partage/x' } })
+    render(<ConfirmProvider><VoletPieces model="crm.client" id={4} /></ConfirmProvider>)
+    await screen.findByText('plan.pdf')
+    expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label')))
+      .toEqual(['Sélectionner contrat.pdf', 'Sélectionner plan.pdf'])
+    expect(screen.getByText(AIDE_LIEN)).toBeInTheDocument()
+    expect(screen.queryByText(/documents? choisi/)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner contrat.pdf' }))
+    expect(screen.getByText('1 document choisi')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tout décocher' }))
+    expect(screen.queryByText(/documents? choisi/)).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Sélectionner contrat.pdf' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner contrat.pdf' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner plan.pdf' }))
+    expect(screen.getByText('2 documents choisis')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Partager' }))
+    expect(await screen.findByRole('dialog', { name: 'Partager 2 documents' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Créer et copier le lien' }))
+    await waitFor(() => expect(gedApi.createPartage).toHaveBeenCalledWith(
+      expect.objectContaining({ document: 31, autres_documents: [32] })))
+  })
+
+  it('un seul document de bibliothèque, ou pas le droit d’envoyer : aucune case', async () => {
+    droit.envoyer = true
+    gedApi.getPieces.mockResolvedValue({ data: [DOCS[0], PIECES[1]] })
+    const { unmount } = render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('contrat.pdf')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    unmount()
+    gedApi.getPieces.mockResolvedValue({ data: [DOCS[0], DOCS[1]] })
+    const seconde = render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('plan.pdf')
+    expect(screen.queryByText(AIDE_LIEN)).toBeNull() // aucune pièce jointe : rien à expliquer
+    seconde.unmount()
+    droit.envoyer = false
+    gedApi.getPieces.mockResolvedValue({ data: DOCS })
+    render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('plan.pdf')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(AIDE_LIEN)).toBeNull()
+  })
+
+  it('à l’écran : les gestes d’une pièce, et ceux d’un lien envoyé, sont chacun dans un même bloc', async () => {
+    droit.envoyer = true
+    droit.gerer = true
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(31, { source: 'document', nom: 'contrat.pdf', lien: 88 })] })
+    gedApi.getPartages.mockResolvedValue({ data: [
+      { id: 3, created_at: '2027-01-02T09:00:00Z', is_accessible: true, autres_documents: [] }] })
+    render(<ConfirmProvider><VoletPieces model="crm.client" id={4} /></ConfirmProvider>)
+    const gestes = await screen.findByRole('group', { name: 'Gestes sur contrat.pdf' })
+    expect(within(gestes).getByRole('link', { name: 'Aperçu de contrat.pdf' })).toBeInTheDocument()
+    expect(within(gestes).getByRole('button', { name: 'Retirer contrat.pdf de la fiche' })).toBeInTheDocument()
+    fireEvent.click(within(gestes).getByRole('button', { name: 'Partager contrat.pdf' }))
+    const duLien = await screen.findByRole('group', { name: 'Gestes sur le lien du 02/01/2027' })
+    expect(within(duLien).getAllByRole('button')).toHaveLength(2)
+  })
+
   const demande = (id, champs) => ({ id, libelle: 'CIN', echeance: null, recue: false, adresse: '', peut_annuler: false, ...champs })
 
   it('DT-50 — demander une pièce : la ligne attendue apparaît, le lien est copié', async () => {
@@ -408,12 +530,14 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
   })
 
   it('DT-50 — attendue, en retard, reçue ; annuler dit que le lien ne marchera plus', async () => {
-    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(9, { source: 'document', nom: 'IMG_1235.jpg' })] })
     gedApi.getPiecesDemandees.mockResolvedValueOnce({ data: [
-      demande(1, { echeance: '2020-01-05', peut_annuler: true }), demande(2, { libelle: 'Facture', recue: true })] })
+      demande(1, { echeance: '2020-01-05', peut_annuler: true }), demande(2, { libelle: 'Facture', recue: true, document: 9 })] })
     volet()
     expect(await screen.findByText('· en retard, attendue le 05/01/2020')).toBeInTheDocument()
-    expect(screen.getByText('· reçue')).toBeInTheDocument()
+    // Ce qui est arrivé est replié, et dit sous quel nom le trouver.
+    expect(screen.getByText('1 pièce demandée reçue')).toBeInTheDocument()
+    expect(screen.getByText('· reçue : IMG_1235.jpg')).toBeInTheDocument()
     // Sans le droit d'envoyer un lien : on lit, on ne demande pas.
     expect(screen.queryByRole('button', { name: 'Demander une pièce' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Annuler la demande : CIN' }))

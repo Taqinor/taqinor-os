@@ -1,0 +1,17 @@
+{
+  "endpoint": "GET /api/django/portail/demandes-ticket-portail/",
+  "pourquoi": "F2 — une ligne de la liste du bureau : le texte du client (montants masqués sans le droit).",
+  "exemple": {
+    "id": 3,
+    "client_id": 9,
+    "chantier_id": 21,
+    "client_nom": "Nadia Alaoui",
+    "chantier_nom": "Nadia Alaoui (CHT-202701-0004)",
+    "ticket_reference": null,
+    "sujet": "Fuite au toit",
+    "description": "Bonjour,\nde l’eau coule sous les panneaux.",
+    "statut": "soumise",
+    "ticket_id": null,
+    "date_creation": "2026-12-01T08:00:00Z"
+  }
+}

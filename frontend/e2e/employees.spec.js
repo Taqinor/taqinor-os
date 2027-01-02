@@ -1,5 +1,5 @@
 // E8 — Employee management: create + edit an employee, upload a photo, and
-// reach the password-reset action.
+// reach the password-link action (nobody types someone else's password).
 import { test, expect } from '@playwright/test'
 import { uniq } from './helpers'
 
@@ -19,14 +19,19 @@ test('E8: create + edit an employee, upload a photo, reach password reset', asyn
   })
   await form.locator('input:not([type])').first().fill(username) // username
   await form.locator('input[type="email"]').fill(`${username}@e2e.local`)
-  await form.locator('input[type="password"]').fill('Az9ployxQ!') // passes Django validators
+  await expect(form.locator('input[type="password"]')).toHaveCount(0)
   await form.getByRole('button', { name: 'Créer', exact: true }).click()
+  // Sans envoi de courriels réglé (CI), la fenêtre du lien s'ouvre d'elle-même.
+  const lien = page.getByRole('dialog', { name: `Inviter ${username}@e2e.local` })
+  await lien.waitFor({ timeout: 5000 }).then(() => page.keyboard.press('Escape'), () => {})
+  await expect(lien).toHaveCount(0)
 
   const row = page.locator('tr', { hasText: username })
   await expect(row).toBeVisible()
 
-  // Edit.
-  await row.getByRole('button', { name: 'Modifier' }).click()
+  // Edit — sur une invitation, la ligne montre « Renvoyer » et « Copier » ; le reste est dans son menu.
+  await row.getByRole('button', { name: "Plus d'actions sur la ligne" }).click()
+  await page.getByRole('menuitem', { name: 'Modifier' }).click()
   const modal = page.getByRole('dialog', { name: /^Employé — / })
   await expect(modal.getByRole('heading', { name: new RegExp(`Employé — ${username}`) })).toBeVisible()
 
@@ -42,7 +47,7 @@ test('E8: create + edit an employee, upload a photo, reach password reset', asyn
   ])
   expect(resp.ok()).toBeTruthy()
 
-  // Password-reset action is reachable (set-a-new-password field in the modal).
-  // `exact` avoids also matching the helper hint "…saisissez un nouveau mot de passe".
-  await expect(modal.getByText('Nouveau mot de passe', { exact: true })).toBeVisible()
+  // Une personne invitée n'a pas encore de mot de passe : son geste est « Renvoyer l'invitation ».
+  await expect(modal.locator('input[type="password"]')).toHaveCount(0)
+  await expect(modal.getByRole('button', { name: 'Envoyer un lien de mot de passe' })).toHaveCount(0)
 })

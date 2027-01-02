@@ -30,6 +30,8 @@ from apps.roles.permissions_registre import (
     ROLE_PORTAIL_CLIENT,
     ROLE_PORTAIL_FOURNISSEUR,
 )
+from apps.portail.services import (
+    accepter_invitation_portail, inviter_membre_portail, provisionner_compte_portail_client)
 from authentication.models import Company, CustomUser
 
 _seq = itertools.count(1)
@@ -142,6 +144,16 @@ class AUD525DemandesSavClientTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         sujets = {ligne['sujet'] for ligne in resp.data['results']}
         self.assertEqual(sujets, {'À moi'})
+
+    def test_la_liste_dit_si_le_compte_peut_ecrire(self):
+        """C6 — l'écran n'offre le formulaire qu'à un compte qui peut écrire."""
+        self.assertIs(self.api.get(BASE).data['peut_ecrire'], True)
+        provisionner_compte_portail_client(self.company, self.client_a.id)
+        invitation = inviter_membre_portail(
+            self.company, self.client_a.id, 'aud525-lecteur@example.invalid', 'lecture')
+        self.api.force_authenticate(user=accepter_invitation_portail(
+            invitation.token_invitation, 'motdepasse-lecteur-1234'))
+        self.assertIs(self.api.get(BASE).data['peut_ecrire'], False)
 
     def test_detail_dun_autre_client_introuvable(self):
         autre = DemandeTicketPortail.objects.create(

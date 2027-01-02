@@ -392,11 +392,22 @@ class CustomUser(AbstractUser):
         # Repli : code de secours à usage unique (haché en base).
         for hashed in list(self.totp_recovery_codes or []):
             if check_password(code, hashed):
-                remaining = [h for h in self.totp_recovery_codes if h != hashed]
-                self.totp_recovery_codes = remaining
-                self.save(update_fields=['totp_recovery_codes'])
-                return True
+                return self._consommer_code_de_secours(hashed)
         return False
+
+    def _consommer_code_de_secours(self, hashed):
+        """Ligne verrouillée, liste relue : deux connexions simultanées n'usent pas
+        le même code et ne se rendent pas l'une l'autre un code consommé."""
+        from django.db import transaction
+        if self.pk is None:
+            return True
+        with transaction.atomic():
+            lignes = type(self).objects.select_for_update().filter(pk=self.pk)
+            codes = list(lignes.values_list('totp_recovery_codes', flat=True)[0] or [])
+            trouve = hashed in codes
+            self.totp_recovery_codes = [h for h in codes if h != hashed]
+            lignes.update(totp_recovery_codes=self.totp_recovery_codes)
+        return trouve
 
     @staticmethod
     def tier_for_role(role):
@@ -449,12 +460,12 @@ class CustomUser(AbstractUser):
     def admins_actifs_qs(company):
         """Ceux qui peuvent se connecter et ont le rôle propriétaire/admin.
 
-        Couvre les deux modèles de rôle : FK Role avec 'roles_gerer', et le
-        legacy role_legacy='admin'. Sert à empêcher la suppression/rétrogradation
-        du DERNIER propriétaire.
+        Le rôle doit porter 'roles_gerer' (``herite_sans_role`` : REP-3).
+        Sert à empêcher la suppression/rétrogradation du DERNIER propriétaire.
         """
         from django.db.models import Q
 
+        from .role_tiers import herite_sans_role
         from .selectors import peuvent_se_connecter
         qs = peuvent_se_connecter()
         if company is not None:
@@ -462,7 +473,7 @@ class CustomUser(AbstractUser):
         return qs.filter(
             Q(portee=CustomUser.PORTEE_INTERNE) & (
                 Q(role__permissions__contains=['roles_gerer'])
-                | Q(role__isnull=True, role_legacy=CustomUser.ROLE_ADMIN))
+                | herite_sans_role())
             | Q(is_superuser=True)
         )
 
@@ -647,6 +658,10 @@ class CustomUser(AbstractUser):
     # TR-76 — dernier jour d'accès (compris) ; vide : aucune fin.
     acces_jusquau = models.DateField(
         null=True, blank=True, verbose_name="Accès jusqu'au")
+    # REP-4 — adresse e-mail changée par une autre personne qu'un Directeur : aucun
+    # lien de mot de passe avant cette heure. Posé par ``adresse_courriel`` seul.
+    liens_a_partir_de = models.DateTimeField(
+        null=True, blank=True, verbose_name='Liens de mot de passe à partir de')
     failed_login_count = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     # Horodatage du dernier changement de mot de passe (informatif, affiché dans

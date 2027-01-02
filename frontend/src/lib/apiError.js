@@ -110,6 +110,11 @@ const LIBELLES_ECRAN = {
   dispositif_limitation_injection: 'Le dispositif qui limite l’injection',
   // ZB-1 — clé d'un référentiel (étape de chantier, checklist…) : « Clé », pas « Cle ».
   cle: 'Clé',
+  // API et webhooks, exports planifiés.
+  scopes: 'Droits',
+  events: 'Évènements',
+  target_url: 'Adresse',
+  dataset: 'Données',
 }
 
 // Libellé de la carte, sinon la clé lisible (« date_echeance » → « Date echeance »).

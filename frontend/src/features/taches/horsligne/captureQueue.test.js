@@ -13,13 +13,14 @@ vi.mock('../../../api/tachesApi', async (original) => ({
   saisieRapide: vi.fn(),
   terminerTache: vi.fn(),
   planifierTache: vi.fn(),
+  modifierPoint: vi.fn(),
 }))
 
 const api = await import('../../../api/tachesApi')
 const {
   abandonner, brancherRejeu, creerFile, definirCompteFile, enfilerAjout, enfilerCoche, enfilerPhrase, enfilerReport, etatFile,
   garderLaMienne, prendreLAutre, remplacerFile, rejouerFile,
-  cocherTache, brancherChangementDeCompte,
+  cocherPoint, cocherTache, brancherChangementDeCompte, titreDeLOp,
 } = await import('./captureQueue')
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
@@ -46,6 +47,8 @@ beforeEach(() => {
   enLigne(true)
   api.saisieRapide.mockResolvedValue({ data: {} })
   api.terminerTache.mockResolvedValue({ data: {} })
+  api.modifierPoint.mockReset()
+  api.modifierPoint.mockResolvedValue({ data: {} })
   api.planifierTache.mockReset()
   api.planifierTache.mockResolvedValue({ data: {} })
   window.localStorage.clear()
@@ -69,6 +72,154 @@ describe('C12 — un report fondu ne perd pas ce que le précédent disait de l\
     await enfilerReport(42, { jour_prevu: null, moment: '', quelque_jour: true, lock_version: 3 })
     await enfilerReport(42, { jour_prevu: '2026-11-23', moment: '', quelque_jour: false, lock_version: 3 })
     expect((await dernier()).heure_debut).toBeNull()
+  })
+})
+
+describe('Fondateur, 02/01/2027 — un point de check-list se coche sans réseau', () => {
+  const tache = { id: 41, titre: 'Visite Atlas' }
+  const point = { id: 5, libelle: 'Harnais', fait: false }
+
+  it('part UNE fois au retour, avec sa clé ; coché puis décoché : seul le dernier état part', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true, [point, { id: 6, fait: true }])
+    await cocherPoint(tache, { ...point, fait: true }, false)
+    await cocherPoint(tache, { id: 6, libelle: 'Casque' }, true)
+    expect(api.modifierPoint).not.toHaveBeenCalled()
+    enLigne(true)
+    await rejouerFile(file)
+    await rejouerFile(file)
+    expect(api.modifierPoint.mock.calls).toEqual([
+      [5, { fait: false }, { proprietaire: 7, cle: expect.any(String) }], [6, { fait: true }, { proprietaire: 7, cle: expect.any(String) }]])
+    expect(await file.count()).toBe(0)
+  })
+
+  it('une coupure garde la coche ET sa clé ; un point retiré ailleurs est dit par son nom', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockRejectedValueOnce(new Error('Network Error'))
+    await rejouerFile(file)
+    expect(await file.count()).toBe(1)
+    api.modifierPoint.mockRejectedValueOnce(erreurHttp(404, { detail: 'Introuvable.' }))
+    await rejouerFile(file)
+    expect(api.modifierPoint.mock.calls[1][2].cle).toBe(api.modifierPoint.mock.calls[0][2].cle)
+    expect((await etatFile(file)).refusees.map(titreDeLOp)).toEqual(['Harnais (Visite Atlas)'])
+  })
+
+  it('en ligne : tout de suite, sans file ; sans réponse du serveur, dans la file', async () => {
+    await cocherPoint(tache, point, true)
+    expect(await file.count()).toBe(0)
+    api.modifierPoint.mockRejectedValueOnce(new Error('Network Error'))
+    expect((await cocherPoint(tache, point, true)).data.enFile).toBe(true)
+    expect(await file.count()).toBe(1)
+    await rejouerFile(file) // la réponse perdue avait peut-être abouti : même clé, le serveur ne compte qu'une fois
+    expect(api.modifierPoint.mock.calls.at(-1)[2].cle).toBe(api.modifierPoint.mock.calls.at(-2)[2].cle)
+  })
+
+  it('une coche que le serveur a refusée trois fois ne repasse jamais par-dessus un geste plus récent', async () => {
+    const etats = () => api.modifierPoint.mock.calls.map(([, corps]) => corps.fait)
+    for (const ensuiteEnLigne of [true, false]) {
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockRejectedValue(erreurHttp(503, {}))
+      enLigne(false)
+      await cocherPoint(tache, point, true)
+      enLigne(true)
+      for (let i = 0; i < 3; i += 1) await rejouerFile(file)
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockResolvedValue({ data: {} })
+      enLigne(ensuiteEnLigne)
+      await cocherPoint(tache, { ...point, fait: true }, false)
+      enLigne(true)
+      await rejouerFile(file)
+      expect(etats()).toEqual([false])
+      expect(await file.count()).toBe(0)
+    }
+  })
+
+  it('deux gestes sur le même point partent l\'un après l\'autre, même si le premier tarde ou si la file part', async () => {
+    const ecrits = []
+    let repondre
+    const lente = (_id, { fait }) => new Promise((ok, non) => { repondre = { ok: () => { ecrits.push(fait); ok({ data: {} }) }, non } })
+    const directe = async (_id, { fait }) => { ecrits.push(fait); return { data: {} } }
+    const coupee = async () => { throw new Error('Network Error') }
+    const dernier = async () => { api.modifierPoint.mockImplementation(directe); await rejouerFile(file); return [ecrits.at(-1), await file.count()] }
+    // 1. la réponse du premier arrive après un second geste resté sans réponse : le second attend toujours
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementationOnce(coupee)
+    let un = cocherPoint(tache, point, true)
+    let deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    repondre.ok()
+    await Promise.all([un, deux])
+    expect(await dernier()).toEqual([false, 0])
+    // 2. le premier se perd pendant que le second attend : le second gagne
+    repondre = null
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementation(directe)
+    un = cocherPoint(tache, point, true)
+    deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    repondre.non(new Error('Network Error'))
+    await Promise.all([un, deux])
+    expect(await dernier()).toEqual([false, 0])
+    // 3. la file est en train de partir : le geste fait pendant ce temps passe après
+    repondre = null
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockReset()
+    api.modifierPoint.mockImplementationOnce(lente).mockImplementation(directe)
+    const rejeu = rejouerFile(file)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    deux = cocherPoint(tache, { ...point, fait: true }, false)
+    await new Promise((r) => { setTimeout(r, 20) })
+    repondre.ok()
+    await Promise.all([rejeu, deux])
+    expect(await dernier()).toEqual([false, 0])
+  })
+
+  it('deux rejeux à la fois, ou un rejeu lancé pendant une coche : le dernier état gagne quand même', async () => {
+    for (const ordre of ['rejeux', 'coche']) {
+      const ecrits = []
+      const portes = []
+      enLigne(false)
+      await cocherPoint(tache, point, true)
+      enLigne(true)
+      api.modifierPoint.mockReset()
+      api.modifierPoint.mockImplementation((_id, { fait }) => new Promise((ok) => { portes.push(() => { ecrits.push(fait); ok({ data: {} }) }) }))
+      const travaux = ordre === 'rejeux'
+        ? [rejouerFile(file), rejouerFile(file), cocherPoint(tache, { ...point, fait: true }, false)]
+        : [cocherPoint(tache, { ...point, fait: true }, false), rejouerFile(file)]
+      let fini = false
+      Promise.all(travaux).then(() => { fini = true })
+      // les réponses arrivent dans le pire ordre : la dernière demande partie répond la première
+      await vi.waitFor(() => { portes.pop()?.(); expect(fini).toBe(true) })
+      expect([ordre, ecrits.at(-1), await file.count()]).toEqual([ordre, false, 0])
+    }
+  })
+
+  it('gardée sur l\'appareil dès l\'appui, même quand la précédente n\'a pas répondu ; jamais envoyée sous un autre compte', async () => {
+    let repondre
+    api.modifierPoint.mockImplementationOnce(() => new Promise((ok) => { repondre = () => ok({ data: {} }) }))
+    const un = cocherPoint(tache, point, true)
+    await vi.waitFor(() => expect(repondre).toBeTruthy())
+    enLigne(false)
+    await cocherPoint(tache, { ...point, fait: true }, false)
+    expect((await file.pending()).at(-1).payload.corps).toEqual({ fait: false })
+    enLigne(true)
+    const trois = cocherPoint(tache, point, true)
+    definirCompteFile(99)
+    repondre()
+    await Promise.all([un, trois])
+    expect(api.modifierPoint).toHaveBeenCalledTimes(1)
+  })
+
+  it('un refus en ligne garde la coche qui attendait', async () => {
+    enLigne(false)
+    await cocherPoint(tache, point, true)
+    enLigne(true)
+    api.modifierPoint.mockRejectedValueOnce(erreurHttp(503, {}))
+    await expect(cocherPoint(tache, { ...point, fait: true }, false)).rejects.toBeTruthy()
+    expect((await file.pending()).map((op) => op.payload.corps.fait)).toEqual([true])
   })
 })
 
@@ -157,6 +308,16 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
     expect(autres).toEqual([])
     expect(op.target).toBe(12)
     expect(op.serverError).toContain('Serveur indisponible')
+  })
+
+  it('PT-21 — la coche part avec son âge : le serveur la compte pour son jour', async () => {
+    await enfilerCoche(41)
+    const maintenant = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 12 * 3600 * 1000)
+    await rejouerFile(file)
+    maintenant.mockRestore()
+    const { il_y_a: age } = api.terminerTache.mock.calls[0][1]
+    expect(age).toBeGreaterThanOrEqual(12 * 3600)
+    expect(age).toBeLessThan(12 * 3600 + 60)
   })
 
   it('un ajout refusé n\'arrête pas la suite : le même rejeu envoie aussi la coche', async () => {

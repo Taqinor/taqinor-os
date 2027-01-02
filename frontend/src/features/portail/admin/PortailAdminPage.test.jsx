@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 
 /* BUR-2 — chaque rôle ne voit que les onglets que le serveur lui lit
    (`apps/portail/tests/test_bur_roles.py::test_bur1_ce_que_chaque_role_lit`). */
+vi.mock('./ATraiterPortail', () => ({ default: () => 'écran à traiter' }))
 vi.mock('./ComptesPortailAdmin', () => ({ default: () => 'écran comptes' }))
 vi.mock('./LiensEnvoyesAdmin', () => ({ default: () => 'écran liens' }))
 vi.mock('./ActiviteClientsAdmin', () => ({ default: () => 'écran activité' }))
@@ -21,7 +22,7 @@ const ouvrir = (auth, onglet = '') => render(
     <MemoryRouter initialEntries={[`/portail/administration${onglet && `?onglet=${onglet}`}`]}><PortailAdminPage /></MemoryRouter>
   </Provider>)
 const onglets = () => screen.queryAllByRole('tab').map((t) => t.textContent)
-const TOUS = ["Comptes d'accès", 'Liens envoyés', 'Activité des clients', 'Acceptations de devis', 'Paiements de facture',
+const TOUS = ["À traiter", "Comptes d'accès", 'Liens envoyés', 'Activité des clients', 'Acceptations de devis', 'Paiements de facture',
   'Documents client', 'Jalons de chantier', 'Demandes de ticket']
 
 afterEach(cleanup)
@@ -35,13 +36,13 @@ describe('BUR-2 — les onglets suivent les droits', () => {
   it('Commercial responsable : pas les jalons, même par un lien gardé', () => {
     ouvrir({ role: 'responsable', role_nom: 'Commercial responsable', permissions: ['crm_voir', 'ventes_voir', 'encaisser', 'sav_voir'] }, 'jalons-chantier')
     expect(onglets()).toEqual(TOUS.filter((o) => o !== 'Jalons de chantier'))
-    expect(screen.getByText('écran comptes')).toBeInTheDocument()
+    expect(screen.getByText('écran à traiter')).toBeInTheDocument()
   })
 
   it('Technicien responsable : la page s\'ouvre sur un onglet qui répond', () => {
     ouvrir({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['installation_voir', 'sav_voir'] })
-    expect(onglets()).toEqual(['Jalons de chantier', 'Demandes de ticket'])
-    expect(screen.getByText('écran jalons')).toBeInTheDocument()
+    expect(onglets()).toEqual(['À traiter', 'Jalons de chantier', 'Demandes de ticket'])
+    expect(screen.getByText('écran à traiter')).toBeInTheDocument()
   })
 
   it('aucun de ces droits (Admin RH) : une phrase, pas des erreurs', () => {

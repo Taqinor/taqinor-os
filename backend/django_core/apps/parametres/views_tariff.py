@@ -34,7 +34,7 @@ from .models_tariff import TariffSettings
 from .serializers_tariff import (
     CHAMPS_CI, CHAMPS_LOT5, CHAMPS_POMPAGE, TariffSettingsSerializer)
 from .requetes_strictes import FlottantStrict, valider_corps
-from .views_common import _audit_company
+from .views_common import _audit_company, societe_exigee
 from . import tariff as tariff_service
 from . import pvgis as pvgis_client
 
@@ -69,9 +69,7 @@ _TARIFF_AUDIT_FIELDS.update({
 
 def _settings(request):
     """TariffSettings de la société de l'utilisateur (get-or-create)."""
-    return TariffSettings.get(
-        company=request.user.company if request.user.company_id else None
-    )
+    return TariffSettings.get(company=societe_exigee(request))
 
 
 @extend_schema(responses=TariffSettingsSerializer)

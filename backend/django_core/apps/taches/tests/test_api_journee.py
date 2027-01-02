@@ -568,6 +568,24 @@ class CarteDuMomentTests(_Base):
         self.tache()
         self.assertEqual(self.carte(), {'type': 'garder', 'proposition': None, 'donnees': {'n': 1, 'objectif': 5}})
 
+    def test_trop_pour_le_temps_libre_la_carte_le_dit(self):
+        """Mardi 12 : « 8 h pour 2 h de libre » (accord du fondateur, point 4)."""
+        for _ in range(3):
+            self.tache(jour_prevu=jours(-1), estimation_minutes=120)
+        donnees = self.carte()['donnees']
+        self.assertEqual(donnees['trop']['minutes'], 360)
+        self.assertLess(donnees['trop']['disponible_minutes'], 360)
+
+    def test_un_jour_non_travaille_montre_la_liste_sans_carte(self):
+        """Dimanche et férié (accord du fondateur, point 2) : Proposé est servi, « Garder ces N » non."""
+        from apps.taches.services import journee as services
+        dimanche = J + datetime.timedelta(days=6 - J.weekday())
+        self.tache(jour_prevu=dimanche - datetime.timedelta(days=1))
+        rendu = services.aujourdhui(self.u, dimanche, timezone.localtime(a(dimanche, 9)))
+        self.assertFalse(rendu['jour_ouvre'])
+        self.assertEqual(len(rendu['propose']['pour_objectif']), 1)
+        self.assertIsNone(rendu['carte_du_moment'])
+
     def test_bilan_fait_on_ne_propose_plus_de_remplir_la_journee(self):
         self.tache()
         fabriques.plan(self.u, J, cloture_le=a(J, 17, 30))
@@ -591,7 +609,7 @@ class CarteDuMomentTests(_Base):
         self.assertEqual(self.carte(18, 30)['type'], 'faire_bilan')
 
     def test_bilan_d_hier_avant_midi_seulement(self):
-        self.tache(jour_prevu=jours(-1))
+        self.posee_le(jours(-1), self.tache(jour_prevu=jours(-1)))
         fabriques.plan(self.u, J, planifie_le=a(J, 8))
         self.assertEqual(self.carte(9)['donnees'], {'jour': jours(-1).isoformat()})
         self.assertIsNone(self.carte(12, 5))
@@ -731,12 +749,29 @@ class CarteDuMomentTests(_Base):
 
     def test_le_retour_passe_avant_le_bilan_d_hier(self):
         fabriques.reglages(self.u)
-        self.tache(jour_prevu=jours(-1))
+        self.posee_le(jours(-1), self.tache(jour_prevu=jours(-1)))
         fabriques.plan(self.u, J, planifie_le=a(J, 8))
         self.incitation('retour', donnees={'jours': 10, 'taches': 1, 'ids': []})
         self.assertEqual(self.carte(9)['type'], 'retour')
         self.repondre_tout('retour')
         self.assertEqual(self.carte(9)['type'], 'bilan_hier')
+
+    @staticmethod
+    def posee_le(jour, tache):
+        type(tache).objects.filter(pk=tache.pk).update(created_at=a(jour, 10))
+
+    def test_le_premier_matin_ne_reproche_pas_un_bilan(self):
+        """Une liste collée ce matin porte des dates d'hier : la personne n'était pas là hier, aucun bilan
+        ne lui manque. Les mêmes tâches, posées avant-hier : le bilan d'hier est proposé."""
+        fabriques.reglages(self.u)
+        collees = [self.tache(jour_prevu=jours(-1)), self.tache(echeance=jours(-1))]
+        for tache in collees:
+            self.posee_le(J, tache)
+        self.assertEqual(self.carte(9)['type'], 'garder')
+        for tache in collees:
+            self.posee_le(jours(-2), tache)
+            self.assertEqual(self.carte(9)['type'], 'bilan_hier')
+            self.posee_le(J, tache)
 
     def test_garder_passe_avant_alleger(self):
         self.journee_en_retard()
@@ -1110,6 +1145,26 @@ class AllegerTests(_Base):
         self.assertIsNotNone(self.plan.allege_le)
         self.assertTrue(rendu['aujourdhui']['propose']['replie'])
         self.assertEqual(rendu['aujourdhui']['propose']['pour_objectif'], [])
+
+    def test_le_matin_garder_deux_glissees_renvoyer_le_reste(self):
+        from apps.taches.services import journee as services
+        from apps.taches.services.gestes import annuler_geste
+        gardee, glissee = (self.tache(jour_prevu=jours(-1), reports=1) for _ in range(2))
+        sans_jour, due = self.tache(), self.tache(jour_prevu=jours(-1), echeance=jours(-1))
+        proposees = [t.pk for t in (gardee, glissee, sans_jour, due)]
+        rendu = services.alleger(self.u, J, maintenant_a(9, 0), garder=[gardee.pk], proposees=proposees)
+        self.assertEqual(rendu['renvoyees'], [glissee.pk])
+        for t in (gardee, glissee, sans_jour, due):
+            t.refresh_from_db()
+        self.assertEqual((gardee.jour_prevu, glissee.jour_prevu, glissee.reports), (J, None, 1))
+        self.assertEqual((sans_jour.jour_prevu, due.jour_prevu), (None, jours(-1)))  # une échéance n'est jamais effacée
+        self.assertIsNotNone(rendu['aujourdhui']['plan']['planifie_le'])  # validé : la carte ne revient pas
+        self.assertIsNone(rendu['aujourdhui']['carte_du_moment'])
+        self.assertTrue(rendu['aujourdhui']['propose']['replie'])
+        annuler_geste(self.u, rendu['geste_id'])
+        for t in (gardee, glissee):
+            t.refresh_from_db()
+            self.assertEqual((t.jour_prevu, t.reports), (jours(-1), 1))
 
     def test_annuler_remet_tout(self):
         from apps.taches.services.gestes import annuler_geste
@@ -1646,10 +1701,9 @@ class ChiffresDuJourTests(_Base):
         self.assertEqual(self.nuit()[1:3], (2, 2))
 
     def test_activite_reassignee_close_compte_chez_celui_qui_clot(self):
-        """D-ATCH-8 : liée par X, réassignée puis close par Y, elle compte chez Y ; « Lier » reste neutre."""
+        """Liée par X, réassignée puis close par Y sans la lier, elle compte chez Y (la lier : PT-22, `test_erp`)."""
         from apps.taches.services import journee as services
         from apps.taches.services.erp import lier_activite
-        from apps.taches.views.base import exemple_de
         y = fabriques.compte(self.societe, nom='u2')
         fabriques.reglages(y)
         activite = fabriques.activite(self.u, due_date=J, personnelle=False)
@@ -1657,14 +1711,6 @@ class ChiffresDuJourTests(_Base):
         activite.assigned_to = y
         activite.save(update_fields=['assigned_to'])
         services.planifier_express(y, J, maintenant_a(9), lignes=[])
-        refus = client_de(y).post('/api/django/taches/taches/lier-activite/', {'activite_id': activite.pk},
-                                  format='json')
-        corps, attendu = refus.json(), exemple_de('erreurs')['deja_lie']
-        self.assertEqual((refus.status_code, corps['code'], corps['detail']),
-                         (409, attendu['code'], attendu['detail']))
-        self.assertEqual(set(corps) - set(attendu), {'error'})  # l'enveloppe commune, sans rien de X
-        for revele in (self.u.username, self.u.first_name):
-            self.assertNotIn(revele, str({**corps, 'error': {**corps['error'], 'request_id': None}}))
         activite.done, activite.done_by, activite.done_at = True, y, a(J, 12)
         activite.save(update_fields=['done', 'done_by', 'done_at'])
         self.assertEqual(sel.activites_closes_du_jour(y, J), [activite.pk])

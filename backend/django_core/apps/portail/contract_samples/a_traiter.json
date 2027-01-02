@@ -1,0 +1,38 @@
+{
+  "_doc": "MATIN-1 — GET portail/a-traiter/ : ce qui attend le bureau dans le portail client. virements et liens ont la forme de virements_annonces.json et liens_envoyes.json, réduits à ce qui attend un geste. Une partie que la personne n'a pas le droit de lire vaut null, jamais une liste vide. invites : les collègues que les clients ont invités depuis 30 jours ; l'adresse du lien n'y figure jamais. Question U : la commerciale lit les problèmes de ses clients avec lien et confie_a à null (rien à ouvrir, rien à traiter).",
+  "endpoint": "GET /api/django/portail/a-traiter/",
+  "forme_serveur": "complete",
+  "exemple": {
+    "virements": [],
+    "liens": [],
+    "pannes": [
+      {
+        "client_nom": "Yasmine Berrada",
+        "objet": "SAV-202701-0006",
+        "texte": "L'onduleur affiche un voyant rouge depuis ce matin.",
+        "etat": "Nouveau",
+        "confie_a": null,
+        "depuis": "2027-01-02T08:36:00Z",
+        "lien": "/sav?id=6"
+      }
+    ],
+    "invites": [
+      {
+        "client_nom": "Atlas Textile SARL",
+        "email": "compta@exemple.ma",
+        "role": "Lecture seule",
+        "etat": "en_attente",
+        "depuis": "2027-01-02T09:00:00Z"
+      }
+    ]
+  },
+  "exemple_commerciale": {
+    "client_nom": "Yasmine Berrada",
+    "objet": "SAV-202701-0006",
+    "texte": "L'onduleur affiche un voyant rouge depuis ce matin.",
+    "etat": "En cours",
+    "confie_a": null,
+    "depuis": "2027-01-02T08:36:00Z",
+    "lien": null
+  }
+}

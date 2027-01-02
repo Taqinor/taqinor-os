@@ -29,6 +29,7 @@ from rest_framework.response import Response
 
 from authentication.mixins import TenantMixin
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, non_blanc
+from core.texte_libre import EcritureSansMentionMixin
 from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole, IsResponsableOrAdmin,
 )
@@ -322,7 +323,7 @@ class AcceptationDevisPortailViewSet(_PortailBaseViewSet):
     (``apps.portail.views_client.MesDevisPortailViewSet.accepter``, qui signe
     au nom du CLIENT connecté).
     """
-    queryset = AcceptationDevisPortail.objects.prefetch_related('devis')
+    queryset = AcceptationDevisPortail.objects.prefetch_related('devis__client')
     serializer_class = AcceptationDevisPortailSerializer
     permission_module = 'ventes'  # AARG8
     filter_backends = [filters.OrderingFilter]
@@ -347,7 +348,7 @@ class PaiementFacturePortailViewSet(_PortailBaseViewSet):
     (``apps.portail.views_client.MesFacturesPortailViewSet.payer``), qui appelle
     ``services.initier_paiement_facture``.
     """
-    queryset = PaiementFacturePortail.objects.prefetch_related('facture')
+    queryset = PaiementFacturePortail.objects.prefetch_related('facture__client')
     serializer_class = PaiementFacturePortailSerializer
     permission_module = 'ventes'  # AARG8
     filter_backends = [filters.OrderingFilter]
@@ -531,7 +532,7 @@ class JalonChantierPortailViewSet(_PortailBaseViewSet):
         return Response(self.get_serializer(jalon).data)
 
 
-class DemandeTicketPortailViewSet(_PortailBaseViewSet):
+class DemandeTicketPortailViewSet(EcritureSansMentionMixin, _PortailBaseViewSet):
     """Demandes de ticket SAV ouvertes par le client depuis le portail (FG233).
     La société est posée côté serveur ; ``prendre_en_charge`` avance la demande
     et référence le ticket SAV créé (par id — le vrai ticket vit dans l'app sav,

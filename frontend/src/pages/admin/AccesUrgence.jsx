@@ -3,6 +3,8 @@ import { useSelector } from 'react-redux'
 import api from '../../api/axios'
 import identityApi from '../../api/identityApi'
 import { jourEtHeure } from '../../features/auth/quandEnMots'
+import { de } from '../../features/onboarding/priseEnMain/outils'
+import { useConfirmDialog } from '../../ui/confirm'
 import { frenchError } from '../../lib/frenchError'
 import { nomDuRole } from '../../lib/nomDuRole'
 import {
@@ -17,7 +19,7 @@ import { nomDe } from './roleReserveDirecteur'
 
 const DUREES = [['30', '30 minutes'], ['60', '1 heure'], ['240', '4 heures'], ['1440', '24 heures']]
 
-function Octrois({ octrois, nom }) {
+function Octrois({ octrois, nom, onArreter }) {
   if (octrois.length === 0) return <EmptyState title="Aucun accès d'urgence donné" className="py-4" />
   return (
     <ul className="flex flex-col gap-2">
@@ -30,6 +32,11 @@ function Octrois({ octrois, nom }) {
             {o.accorde_par ? `, donné par ${nom(o.accorde_par)}` : ''}
           </span>
           <Badge tone={o.actif ? 'warning' : 'neutral'} className="ml-auto">{o.actif ? 'En cours' : 'Terminé'}</Badge>
+          {o.actif && (
+            <Button size="sm" variant="outline" aria-label={`Mettre fin maintenant à l'accès ${de(nom(o.user))}`} onClick={() => onArreter(o)}>
+              Mettre fin maintenant
+            </Button>
+          )}
         </li>
       ))}
     </ul>
@@ -45,6 +52,7 @@ export default function AccesUrgence() {
   const [duree, setDuree] = useState('60')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
+  const { confirm } = useConfirmDialog()
 
   const lire = useCallback(() => Promise.all([
     fetchAllPages((page, { page_size: pageSize } = {}) =>
@@ -75,6 +83,26 @@ export default function AccesUrgence() {
     } catch (err) {
       setErreur(frenchError(err, 'L\'accès n\'a pas été donné.'))
     } finally { setEnvoi(false) }
+  }
+
+  const arreter = async (octroi) => {
+    const qui = nom(octroi.user)
+    const ok = await confirm({
+      title: `Mettre fin à l'accès d'urgence ${de(qui)} ?`,
+      description: 'La personne retrouve tout de suite son rôle d\'avant. Votre nom est noté dans l\'historique.',
+      confirmLabel: 'Mettre fin maintenant',
+      cancelLabel: 'Laisser l\'accès',
+      destructive: true,
+    })
+    if (!ok) return
+    setErreur(null)
+    try {
+      await identityApi.breakGlass.arreter(octroi.id)
+      toast.success(`L'accès d'urgence ${de(qui)} est terminé.`)
+    } catch (err) {
+      setErreur(frenchError(err, 'L\'accès n\'a pas été arrêté.'))
+    }
+    await lire()
   }
 
   return (
@@ -108,7 +136,7 @@ export default function AccesUrgence() {
           <Button type="submit" loading={envoi} disabled={envoi || !cible || !motif.trim()}>Donner l&apos;accès</Button>
         </form>
         {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
-        <Octrois octrois={octrois} nom={nom} />
+        <Octrois octrois={octrois} nom={nom} onArreter={arreter} />
       </CardContent>
     </Card>
   )
