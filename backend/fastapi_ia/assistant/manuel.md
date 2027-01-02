@@ -552,7 +552,7 @@ Le bloc « Contrôle du suivi » de `/crm/cockpit` répond à « le commercial a
 - **crm** : `/crm/cockpit`, `/crm`, `/crm/leads`, `/crm/leads/:id`, `/crm/relances`, `/activites`, `/calendrier`, `/carte`, `/crm/forecast`, `/crm/defis`, `/crm/parrainage`
 - **visites** : `/visites`, `/visites/toutes`, `/visites/planifier`, `/visites/revue`, `/visites/:id`
 - **calepinage** : `/calepinage`, `/calepinage/nouveau`, `/calepinage/bibliotheque`, `/calepinage/:id` (variantes, pompage, plan, photos, ombrage, production, pertes, dossiers…)
-- **ventes** : `/ventes/cockpit`, `/ventes/devis`, `/ventes/devis/nouveau`, `/ventes/devis/action-requise`, `/ventes/bons-commande`, `/ventes/factures`, `/ventes/avoirs`, `/ventes/relances`, `/ventes/paiements`, `/ventes/listes-prix`, `/ventes/dossiers-reglementaires`
+- **ventes** : `/ventes/a-faire`, `/ventes/devis`, `/ventes/devis/nouveau`, `/ventes/bons-commande`, `/ventes/factures`, `/ventes/avoirs`, `/ventes/relances`, `/ventes/paiements`, `/ventes/listes-prix`, `/ventes/dossiers-reglementaires`
 - **stock** : `/stock`, `/stock/mouvements`, `/stock/fournisseurs`, `/stock/bons-commande-fournisseur`, `/stock/receptions-fournisseur`, `/stock/factures-fournisseur`, `/stock/inventaires-annuels`
 - **installations** : `/chantiers`, `/chantiers/approvisionnement`, `/interventions`, `/planification`, `/ma-journee`, `/parc`, `/atelier`, `/production`
 - **sav** : `/sav/cockpit`, `/sav`, `/equipements`, `/sav/contrats`, `/sav/alarmes`, `/sav/kb`, `/sav/problemes`

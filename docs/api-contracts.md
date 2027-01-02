@@ -742,10 +742,10 @@
     demande:inconnu, detail:inconnu, field:texte, task_id:inconnu
 - frontend/src/api/ventesApi.js :: genererPdfFacture -> /api/django/ventes/factures/<>/generer-pdf
     detail:texte, task_id:inconnu
+- frontend/src/api/ventesApi.js :: getAFaire -> /api/django/ventes/a-faire
+    chantiers_a_facturer:objet, date:texte, devis_a_facturer:objet, devis_sans_suite:objet, factures_en_retard:objet, total:inconnu
 - frontend/src/api/ventesApi.js :: getCashFlowForecast -> /api/django/ventes/insights/cash-flow
     buckets:inconnu, mode:texte, rows:inconnu, total_en_cours:inconnu
-- frontend/src/api/ventesApi.js :: getDevisActionBoard -> /api/django/ventes/devis/action-requise
-    buckets:inconnu, devis:inconnu, wa_drafts:inconnu
 - frontend/src/api/ventesApi.js :: getDevisSynthese -> /api/django/ventes/devis/synthese
     a_relancer:inconnu, batterie:inconnu, par_statut:inconnu, remplaces:inconnu, total:inconnu, totaux_a_jour:inconnu, totaux_en_attente:inconnu
 - frontend/src/api/ventesApi.js :: getFacturesKpis -> /api/django/ventes/factures/kpis

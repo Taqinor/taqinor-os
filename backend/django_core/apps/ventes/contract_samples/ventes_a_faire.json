@@ -1,0 +1,47 @@
+{
+  "endpoint": "GET /api/django/ventes/a-faire/",
+  "pourquoi": "Ventes L5 (V-F-01, V-E-16) : la page « À faire » en un seul appel. Source : apps/ventes/selectors_a_faire.py::a_faire, forme déclarée par VentesAFaireSerializer. Les quatre groupes sont toujours présents ; count et total portent sur tout le groupe, lignes est borné à 20, sauf celles du groupe demandé par ?groupe=. reste_a_facturer : prix convenu moins les factures ÉMISES (un brouillon n'est pas facturé). chantiers_a_facturer : ventes dont le chantier est réceptionné ou clôturé et dont une échéance due n'a pas sa facture émise (lecture des Chantiers) ; une telle vente n'est pas répétée dans devis_a_facturer. retenue_garantie : encore détenue, hors de montant_du. Montants en texte décimal, jamais un prix d'achat ni une marge. message_prepare_le : rappel préparé, pas encore confirmé envoyé. relance_bloquee : pourquoi le serveur refuserait de préparer le WhatsApp, nul sinon ; l'écran ne propose alors pas « Relancer ». Une version de devis remplacée n'est dans aucun groupe de devis ni de chantiers (« Facturer » la refuse).",
+  "exemple": {
+    "date": "2027-01-14",
+    "total": 11,
+    "factures_en_retard": {
+      "count": 3,
+      "total": "107150.00",
+      "lien": "/ventes/a-faire?groupe=factures_en_retard",
+      "lignes": [
+        {"id": 11, "reference": "FAC-202612-0004", "client_nom": "Riad Zitoun", "jours_retard": 17, "montant_du": "62400.00", "montant_paye": "40000.00", "retenue_garantie": null, "derniere_relance": null, "message_prepare_le": "2027-01-12", "relance_bloquee": null},
+        {"id": 12, "reference": "FAC-202612-0007", "client_nom": "Salma Idrissi", "jours_retard": 9, "montant_du": "26250.00", "montant_paye": "0.00", "retenue_garantie": "2750.00", "derniere_relance": "2027-01-09", "message_prepare_le": null, "relance_bloquee": null},
+        {"id": 13, "reference": "FAC-202612-0009", "client_nom": "Karim Tazi", "jours_retard": 1, "montant_du": "18500.00", "montant_paye": "0.00", "retenue_garantie": null, "derniere_relance": null, "message_prepare_le": null, "relance_bloquee": "Numéro de téléphone invalide"}
+      ]
+    },
+    "devis_a_facturer": {
+      "count": 2,
+      "total": "241200.00",
+      "lien": "/ventes/a-faire?groupe=devis_a_facturer",
+      "lignes": [
+        {"id": 21, "reference": "DEV-202701-0003", "client_nom": "Villa Anfa", "total_ttc": "148000.00", "reste_a_facturer": "148000.00", "brouillon": "44400.00", "date_acceptation": "2027-01-12", "signee_par_client": true},
+        {"id": 22, "reference": "DEV-202701-0005", "client_nom": "Hind Bennis", "total_ttc": "93200.00", "reste_a_facturer": "93200.00", "brouillon": null, "date_acceptation": "2027-01-13", "signee_par_client": false}
+      ]
+    },
+    "chantiers_a_facturer": {
+      "count": 2,
+      "total": "52300.00",
+      "lien": "/ventes/a-faire?groupe=chantiers_a_facturer",
+      "lignes": [
+        {"id": 41, "reference": "CHT-202611-0006", "client_nom": "Hicham Lahlou", "devis_id": 24, "devis_reference": "DEV-202610-0014", "statut_libelle": "Réceptionné", "termine_le": "2026-12-18", "tranches": ["Solde"], "reste_a_facturer": "9300.00", "brouillon": "9300.00"},
+        {"id": 42, "reference": "CHT-202612-0002", "client_nom": "Sara Benjelloun", "devis_id": 25, "devis_reference": "DEV-202611-0003", "statut_libelle": "Clôturé", "termine_le": null, "tranches": ["Matériel", "Solde"], "reste_a_facturer": "43000.00", "brouillon": null}
+      ]
+    },
+    "devis_sans_suite": {
+      "count": 4,
+      "total": "312500.00",
+      "lien": "/ventes/a-faire?groupe=devis_sans_suite",
+      "lignes": [
+        {"id": 31, "reference": "DEV-202701-0001", "client_nom": "Omar Alaoui", "total_ttc": "84000.00", "date_envoi": "2027-01-08", "date_validite": "2027-02-07", "nombre_vues": 1, "derniere_vue": "2027-01-09", "parties_lues": ["économies", "options"], "derniere_relance": null, "message_prepare_le": null, "relance_bloquee": null},
+        {"id": 32, "reference": "DEV-202612-0018", "client_nom": "Nadia Fassi", "total_ttc": "72500.00", "date_envoi": "2026-12-21", "date_validite": "2027-01-20", "nombre_vues": 0, "derniere_vue": null, "parties_lues": [], "derniere_relance": "2027-01-05", "message_prepare_le": null, "relance_bloquee": null},
+        {"id": 33, "reference": "DEV-202701-0002", "client_nom": "Youssef Amrani", "total_ttc": "91000.00", "date_envoi": "2027-01-09", "date_validite": "2027-02-08", "nombre_vues": 5, "derniere_vue": "2027-01-13", "parties_lues": ["économies", "options", "signature", "production"], "derniere_relance": null, "message_prepare_le": "2027-01-14", "relance_bloquee": null},
+        {"id": 34, "reference": "DEV-202701-0004", "client_nom": "Leila Berrada", "total_ttc": "65000.00", "date_envoi": "2027-01-10", "date_validite": null, "nombre_vues": 0, "derniere_vue": null, "parties_lues": [], "derniere_relance": null, "message_prepare_le": null, "relance_bloquee": "Ne plus contacter"}
+      ]
+    }
+  }
+}

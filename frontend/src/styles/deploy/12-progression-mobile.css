@@ -290,6 +290,10 @@
     text-decoration: none;
     font-size: 0.88rem;
   }
+  .app-grid-items--ranges .app-grid-item { min-height: 48px; }
+  /* Ventes L5 — intitulé du groupe « Peu servis ». */
+  .app-grid-groupe { margin: 0; padding: 0.6rem 0.4rem 0.3rem; font-size: 0.8rem; color: #475569; }
+  .app-grid-groupe--filet { margin-top: 0.5rem; border-top: 1px solid #e2e8f0; }
   .app-grid-item:active { background: #f1f5f9; }
   .app-grid-item-icon { display: flex; color: #475569; }
 

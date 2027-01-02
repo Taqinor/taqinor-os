@@ -387,7 +387,18 @@
     [
       "ventesApi.noterDevis",
       102,
-      "Relance du devis DEV-F-ENVOYE envoyée par WhatsApp."
+      "Relance du devis DEV-F-ENVOYE préparée par WhatsApp."
+    ],
+    [
+      "toast.message",
+      "DEV-F-ENVOYE : message préparé. Envoyé ?",
+      {
+        "duration": null,
+        "action": {
+          "label": "Oui, envoyé",
+          "onClick": "[fn]"
+        }
+      }
     ],
     [
       "dispatch",

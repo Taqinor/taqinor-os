@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5645, operations: 8535, components: 4459}
+counts: {paths: 5647, operations: 8537, components: 4468}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -3904,6 +3904,7 @@ operations:
 - patch /api/django/uxviews/saved-views/{id}/ -> django_uxviews_saved_views_partial_update
 - put /api/django/uxviews/saved-views/{id}/ -> django_uxviews_saved_views_update
 - post /api/django/uxviews/saved-views/{id}/definir-par-defaut-role/ -> django_uxviews_saved_views_definir_par_defaut_role_create
+- get /api/django/ventes/a-faire/ -> django_ventes_a_faire_retrieve
 - get /api/django/ventes/assistant/catalogue/ -> django_ventes_assistant_catalogue_retrieve
 - get /api/django/ventes/assistant/factures/ -> django_ventes_assistant_factures_retrieve
 - post /api/django/ventes/assistant/factures/{id}/relance-whatsapp/ -> django_ventes_assistant_factures_relance_whatsapp_create
@@ -8169,6 +8170,7 @@ operations:
 - patch /api/v1/uxviews/saved-views/{id}/ -> v1_uxviews_saved_views_partial_update
 - put /api/v1/uxviews/saved-views/{id}/ -> v1_uxviews_saved_views_update
 - post /api/v1/uxviews/saved-views/{id}/definir-par-defaut-role/ -> v1_uxviews_saved_views_definir_par_defaut_role_create
+- get /api/v1/ventes/a-faire/ -> v1_ventes_a_faire_retrieve
 - get /api/v1/ventes/assistant/catalogue/ -> v1_ventes_assistant_catalogue_retrieve
 - get /api/v1/ventes/assistant/factures/ -> v1_ventes_assistant_factures_retrieve
 - post /api/v1/ventes/assistant/factures/{id}/relance-whatsapp/ -> v1_ventes_assistant_factures_relance_whatsapp_create
@@ -9366,6 +9368,7 @@ query_params:
   post /api/django/uxviews/favoris/{id}/reordonner/: ordering search
   get /api/django/uxviews/saved-views/: ecran ordering page page_size search
   get /api/django/uxviews/saved-views/toutes-company/: ordering search
+  get /api/django/ventes/a-faire/: groupe
   get /api/django/ventes/assistant/catalogue/: famille genre kw kwh limite phase q wc
   get /api/django/ventes/assistant/factures/: client limite q statut
   get /api/django/ventes/assistant/impayes/: client limite mes_relances q
@@ -10259,6 +10262,7 @@ query_params:
   post /api/v1/uxviews/favoris/{id}/reordonner/: ordering search
   get /api/v1/uxviews/saved-views/: ecran ordering page page_size search
   get /api/v1/uxviews/saved-views/toutes-company/: ordering search
+  get /api/v1/ventes/a-faire/: groupe
   get /api/v1/ventes/assistant/catalogue/: famille genre kw kwh limite phase q wc
   get /api/v1/ventes/assistant/factures/: client limite q statut
   get /api/v1/ventes/assistant/impayes/: client limite mes_relances q
@@ -10332,6 +10336,14 @@ query_params:
   get /api/v1/visites/visites/resume/: client installation lead mine page page_size
   get /api/v1/visites/visites/{id}/photos/{media_id}/fichier/: taille
 components:
+- AFaireAcceptes
+- AFaireChantier
+- AFaireChantiers
+- AFaireDevisAccepte
+- AFaireDevisSansSuite
+- AFaireFacture
+- AFaireFactures
+- AFaireSansSuite
 - ARendrePage
 - AbandonMotifEnum
 - Abime
@@ -14641,6 +14653,7 @@ components:
 - VenteEtatAssistantResponse
 - VenteEtatAssistantResponseAFaireEnum
 - VenteEtatAssistantRevision
+- VentesAFaire
 - VentesDetail
 - VentesEmailConfig
 - VentesExportAsync

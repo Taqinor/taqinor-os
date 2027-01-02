@@ -230,8 +230,6 @@ frontend/src/pages/stock/ProduitFormApx20FicheProduit.test.mjs  # ATST53 stock g
 frontend/src/pages/stock/ProduitFormVX249Suggested.test.mjs  # ATST53 stock gele
 frontend/src/pages/stock/entetes.apx24.test.mjs  # ATST53 stock gele
 frontend/src/pages/stock/reception.ez10.test.mjs  # ATST53 stock gele
-frontend/src/pages/ventes/DevisActionBoardEngagementQueue.test.mjs  # ATST53 stock gele
-frontend/src/pages/ventes/DevisActionBoardPage.test.mjs  # ATST53 stock gele
 frontend/src/pages/ventes/DevisLineRowReorder.test.mjs  # ATST53 stock gele
 frontend/src/pages/ventes/DevisListPdfEchec.test.mjs  # ATST53 stock gele
 frontend/src/pages/ventes/DevisListVX215SuperieurStatus.test.mjs  # ATST53 stock gele

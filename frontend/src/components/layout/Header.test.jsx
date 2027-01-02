@@ -154,7 +154,7 @@ describe('Header — ODY5 : la topbar dit dans quelle app on est, et comment en 
     expect(link).toBeInTheDocument()
     // ODY5 — pointe vers le cockpit de l'APP active (VX11), pas vers un
     // segment d'URL intermédiaire inexistant.
-    expect(link).toHaveAttribute('href', '/ventes/cockpit')
+    expect(link).toHaveAttribute('href', '/ventes/a-faire')
   })
 
   it('ODY5 — un titre de sous-route n’est plus masqué par le préfixe générique (/crm/cockpit ≠ « Clients »)', () => {

@@ -115,6 +115,11 @@
     color: var(--muted-foreground);
   }
 
+  .dark .app-grid-groupe {
+    color: var(--muted-foreground);
+    border-top-color: var(--border);
+  }
+
   .dark .app-grid-item-icon {
     color: var(--muted-foreground);
   }

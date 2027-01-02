@@ -353,6 +353,13 @@
   font-size: 0.66rem; font-weight: 700;
   line-height: 1;
 }
+.sidebar-nav-badge--calme {
+  min-width: 24px; height: 20px;
+  background: var(--color-nuit-700); color: var(--color-lune);
+  font-size: 0.75rem;
+}
+/* Ventes L5 — « Plus » : un bouton qui a l'allure d'un item de nav. */
+.sidebar-nav-plus { width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
 /* Tiroir replié : l'item est centré sur l'icône seule ; la pastille se pose
    en coin plutôt que de forcer l'item à s'élargir. */
 .sidebar--collapsed .sidebar-nav-badge {

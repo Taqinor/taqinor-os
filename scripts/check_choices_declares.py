@@ -712,8 +712,6 @@ REFUS = {
         # PV43 — DC_M_MINIMUM/DC_M_PAR_CHAINE : constantes scalaires de
         # préremplissage (la valeur AFFICHÉE vient du serveur), pas une liste.
         ("electrical_service.py", "SCALAIRE")],
-    "frontend/src/features/ventes/module.config.jsx": [
-        ("/sav/action-requise", "COMPORTEMENT")],
     # SPL195 — le modèle tarifaire (et sa promesse QF5) a quitté solar.js.
     "frontend/src/features/ventes/calc/tarifs.js": [("computeROI", "NOMBRES")],
     # SPL198 — les totaux canoniques (et leurs promesses) ont quitté solar.js.
@@ -918,9 +916,6 @@ REFUS = {
         ("familles indéterminées", "TEST")],
     "frontend/src/features/ventes/autoQuote.e2eSeedRepro.test.mjs": [
         ("LeadDevisPanel.jsx", "TEST")],
-    "frontend/src/pages/ventes/DevisActionBoardPage.jsx": [
-        ("Relances du jour", "COMPORTEMENT"),
-        ("wa.me", "MIROIR_JS")],
     "frontend/src/pages/ventes/factureKanban.js": [
         ("solde partiel", "MIROIR_JS"),
         ("isOverdue", "MIROIR_JS")],

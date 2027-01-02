@@ -106,7 +106,7 @@ class GardeContactTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(f"{rel}:2: Relance() - wa.me-front", sortie.getvalue())
         lus = {garde._rel(p) for p in garde._fichiers_front()}
-        self.assertIn("frontend/src/pages/ventes/DevisActionBoardPage.jsx", lus)
+        self.assertIn("frontend/src/pages/ventes/AFairePage.jsx", lus)
 
     def test_a_corriger_sans_tache_plafonne(self):
         """AMSG64 — le décompte des « A CORRIGER » sans identifiant de tâche ne
